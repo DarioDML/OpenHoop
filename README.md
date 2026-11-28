@@ -85,8 +85,23 @@ Every value carries a level that says how it relates to the vendor's equivalent.
 | A | SpO2, skin temperature, battery pack charge (experimental, as the band relays it from the pack) |
 | A/B | HRV, resting heart rate |
 | B | Respiratory rate, sleep periods, sleep need and debt, Sleep score, Readiness, Load, heart rate zones, the Load and zone split of an activity you add or record live |
-| C | Sleep consistency, sleep stages (estimate), automatic workouts, calories (estimate), coach check-ins (latest day against your own 30-day range), stress (estimate), muscular load and estimated 1RM (strength training), jet lag plan (rule-based guidance), VO2 max (estimate), healthspan pillars, body age (fitness age and Phenotypic Age, two estimates), route distance, pace, speed and elevation gain from the phone GPS (estimates) |
+| C | The values in the list below the table |
 | D | Raw records, for example optical and motion data, and the ECG trace. Also the values you enter by hand or read from Health Connect (weight, body fat, steps on days without band steps, lab results with the reference range you copied from your own report, periods, symptoms, due date) and the plain arithmetic on them (BMI, lean mass, change over a period, unit conversion, inside or outside the range you entered, average cycle and period length, next-period estimate, pregnancy week). OpenHoop ships no reference ranges of its own |
+
+Level C values:
+
+- Sleep consistency
+- Sleep stages (estimate)
+- Automatic workouts
+- Calories (estimate)
+- Coach check-ins (latest day against your own 30-day range)
+- Stress (estimate)
+- Muscular load and estimated 1RM (strength training)
+- Jet lag plan (rule-based guidance)
+- VO2 max (estimate)
+- Healthspan pillars
+- Body age (fitness age and Phenotypic Age, two estimates)
+- Route distance, pace, speed and elevation gain from the phone GPS (estimates)
 
 When the data does not support a number, the app shows the reason instead of a number.
 
@@ -102,6 +117,8 @@ An activity started "with route" also records the phone's GPS position while it 
 ## Scores
 
 The scores are called Readiness (0 to 100), Load (0 to 21) and Sleep score (0 to 100). They are OpenHoop's own models. Their constants come from the open reference project `wearable5.0` and were fitted on one wearer, so they are not the vendor's scores and may differ for you. The constants live in a `Calibration` object so they can be refitted without changing code. The first three nights are labelled "calibrating".
+
+Some values can get an alternative calculation beside the current one, for example a stricter way to clean heartbeats before HRV. The current calculation stays the default for everyone, and an alternative never changes a value's level. Before you switch, a preview from your own last 90 days shows both calculations day by day, the average difference, how many days would land in a different band and the largest single-day change; it says how many more nights it needs when there are fewer than 14, and says so when the difference is too small to see. Switching recalculates your history, and you can switch back at any time. Nothing about an alternative is stored until you choose it. The screens for this are still being designed, so for now every value uses the current calculation. [docs/evidence.md](docs/evidence.md) lists the studies behind each method and how deeply each was read.
 
 ## Sleep stages
 
@@ -285,6 +302,7 @@ Your rights over a donation:
 - [LEGAL.md](LEGAL.md): why this project exists, what it does not do, and trademark and patent notes.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): third-party licences.
 - [docs/provenance.md](docs/provenance.md): the source and test status of every protocol fact.
+- [docs/evidence.md](docs/evidence.md): the studies behind each metric method, how deeply each was read and what rests on it.
 - [docs/dag-1.md](docs/dag-1.md): the day-one runbook (Dutch).
 
 ## Licence
