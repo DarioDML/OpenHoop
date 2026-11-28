@@ -12,7 +12,7 @@
 
 **Tech Stack:** TypeScript strict; vitest (`npx vitest run <path>` from the repo root); jest (`cd apps/mobile && npx jest <path>`); SQLite migrations in `packages/core/src/store/migrations.ts`.
 
-**Spec:** the evidence review, `reports/Evidence for OpenHoop metric algorithms.md` in the owner's main checkout (not committed), section "Wrist motion counts reps and steps but does not measure bar speed". Runs beside PR 1 (`feature/calculation-choice`); Task 7 needs PR 1 on master.
+**Spec:** the literature review, section "Wrist motion counts reps and steps but does not measure bar speed". Runs beside PR 1 (`feature/calculation-choice`); Task 7 needs PR 1 on master.
 
 ## Global Constraints
 
@@ -49,7 +49,7 @@
 **Interfaces:**
 - Produces: `ONE_RM_MAX_REPS = 10`; `oneRepMaxSet(sets: readonly StrengthSet[]): StrengthSet | null` (weight > 0 and 1–10 reps; highest weight; ties to fewer reps); `topSetOf`, `bestOneRepMax` and `bestSet` estimate from `oneRepMaxSet` per session; `lowerConfidenceOneRm(exerciseKey: string): boolean` (keys containing `deadlift`). Copy `strength.oneRm.lowerConfidence` "Less certain for deadlifts" / "Minder zeker bij deadlifts".
 
-- [ ] **Step 0:** Read Reynolds et al. 2006 and LeSuer et al. 1997 (overview checks 19 and 20).
+- [ ] **Step 0:** Read Reynolds et al. 2006 and LeSuer et al. 1997.
 - [ ] **Step 1: Write the failing tests:** `epleyOneRepMax(100, 10)` → 133.33; `(100, 11)` → null; `[100 × 3, 90 × 10]` estimates 110 (the 90 × 10 set alone would give 120); `[100 × 5, 100 × 3]` estimates 110; `no estimate above 10 reps`; `a deadlift estimate is marked less certain`. Update the record and trend tests whose expected values used 11 or 12 reps.
 - [ ] **Step 2:** Run `cd apps/mobile && npx jest __tests__/strength.test.ts __tests__/strengthRecords.test.ts __tests__/strengthTrends.test.ts`. Expect FAIL.
 - [ ] **Step 3:** Implement.
@@ -139,7 +139,7 @@ ALTER TABLE strength_sessions ADD COLUMN session_rpe INTEGER CHECK (session_rpe 
 - UI on the summary, existing components only: the question "How hard was the whole session?" with chips 0 to 10 and the end labels; after a choice, a `StatRow` "Session load" `{load}` with caption `{rpe} × {minutes} min` and `explain` for `sessionLoad`; the rating can be changed later.
 - Copy (en / nl): `strength.rpe.ask` "How hard was the whole session?" / "Hoe zwaar was de hele sessie?"; `strength.rpe.low` "Rest" / "Rust"; `strength.rpe.high` "Maximal" / "Maximaal"; `metric.sessionLoad` "Session load" / "Sessiebelasting"; `strength.sessionLoad.caption` "{rpe} × {minutes} min"; `term.sessionLoad.full` "How hard the session was, times how long it lasted" / "Hoe zwaar de sessie was, maal hoe lang ze duurde"; `term.sessionLoad.line` "Your 0–10 rating of the whole session times its minutes." / "Je cijfer van 0 tot 10 voor de hele sessie maal het aantal minuten."; `term.sessionLoad.body` "Heart rate reads low on strength days, so a rating of the whole session gives those days a load of their own. It stays separate from the day's Load." / "Bij krachttraining leest de hartslag laag, dus een cijfer voor de hele sessie geeft die dagen een eigen belasting. Ze blijft los van de belasting van de dag."
 
-- [ ] **Step 0:** Read Haddad et al. 2017 and, if quoted, Day et al. 2004 (overview checks 21 and 22); read Foster et al. 2001 for the scale's anchors, their reuse and the timing of the question.
+- [ ] **Step 0:** Read Haddad et al. 2017 and, if quoted, Day et al. 2004; read Foster et al. 2001 for the scale's anchors, their reuse and the timing of the question.
 - [ ] **Step 1: Write the failing tests:** `V19 keeps old sessions and refuses 11` (a V18 database with a session migrates with `session_rpe` NULL; inserting 11 fails the check); `setSessionRpe stores 0 to 10 and refuses 7.5`; `the export has session_rpe`; `sessionLoad is rating times minutes` (rating 6 over 52 min → 312); `no load without an end or above 6 hours`; `the summary asks for the rating and then shows the session load`; `holds at 360 dp with font scale 1.3`.
 - [ ] **Step 2:** Run `npx vitest run packages/core/test/schemaVersion.test.ts packages/core/test/strength.test.ts` and `cd apps/mobile && npx jest __tests__/strength.test.ts __tests__/strengthScreens.test.tsx`. Expect FAIL.
 - [ ] **Step 3:** Implement.
