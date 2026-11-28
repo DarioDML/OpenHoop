@@ -40,10 +40,10 @@ export function readinessValues(d: DayInputs, night: NightValues['part'], score:
   if (sleepScore === null) return without(reasonOf(score), version.algo);
   if (rhr === null) return without(reasonOf(night.restingHr), version.algo);
   const result = runSlot(d.slots.readiness, version, { history, hrv, sleepScore, rhr, calibration: d.calibration }, 'readiness', d.shadow);
-  if (!result.ok) return without(result.reason, result.algo);
+  if (!result.ok) return without(result.reason, version.algo);
   const c = result.value.contributions;
   return {
-    readiness: { value: result.value.score, reason: null, coverage: result.coverage, algo: result.algo },
+    readiness: { value: result.value.score, reason: null, coverage: result.coverage, algo: version.algo },
     readinessCalibrating: result.value.calibrating,
     readinessContributions: { hrv: c.hrv + 0, sleep: c.sleep + 0, rhr: c.rhr + 0 },
   };

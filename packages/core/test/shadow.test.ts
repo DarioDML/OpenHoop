@@ -141,4 +141,27 @@ describe('recompute with choices and the shadow pass', () => {
       expect(values.readiness?.[0]?.features?.['z']).toEqual(expect.any(Number));
     }
   });
+
+  it('every stored value carries the chosen version even when its calculation reports another id', async () => {
+    const relabel: Slots = {
+      ...SLOTS,
+      hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.relabel@9', run: (i) => SLOTS.hrv.current.run(i) }] },
+      restingHr: { ...SLOTS.restingHr, candidates: [{ algo: 'rhr.relabel@9', run: (i) => SLOTS.restingHr.current.run(i) }] },
+      respiratory: { ...SLOTS.respiratory, candidates: [{ algo: 'resp.relabel@9', run: (i) => SLOTS.respiratory.current.run(i) }] },
+      readiness: { ...SLOTS.readiness, candidates: [{ algo: 'readiness.relabel@9', run: (i) => SLOTS.readiness.current.run(i) }] },
+      sleepScore: { ...SLOTS.sleepScore, candidates: [{ algo: 'sleep.relabel@9', run: (i) => SLOTS.sleepScore.current.run(i) }] },
+    };
+    const choices = { hrv: 'hrv.relabel@9', restingHr: 'rhr.relabel@9', respiratory: 'resp.relabel@9', readiness: 'readiness.relabel@9', sleepScore: 'sleep.relabel@9' };
+    await recomputeDays(store, opts({ slots: relabel, choices }));
+    for (const day of await stored()) {
+      expect([day.hrv.algo, day.restingHr.algo, day.respiratoryRate.algo, day.readiness.algo, day.sleep.score.algo]).toEqual([
+        'hrv.relabel@9',
+        'rhr.relabel@9',
+        'resp.relabel@9',
+        'readiness.relabel@9',
+        'sleep.relabel@9',
+      ]);
+    }
+    await recomputeDays(store, opts());
+  });
 });

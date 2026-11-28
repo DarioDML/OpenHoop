@@ -32,9 +32,9 @@ export function nightValues(d: DayInputs): NightValues {
   );
   return {
     part: {
-      hrv: derive(hrv),
-      restingHr: derive(rhr),
-      respiratoryRate: derive(respiratory),
+      hrv: derive(hrv, versions.hrv.algo),
+      restingHr: derive(rhr, versions.restingHr.algo),
+      respiratoryRate: derive(respiratory, versions.respiratory.algo),
       spo2: derive(unmeasuredAsMissing(nightlySpo2(samples, measured), measured)),
     },
     restingHrTonight: rhr.ok ? rhr.value : null,
