@@ -148,7 +148,10 @@ export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, 
   for (const session of (await listStrengthData(driver)).sessions.filter((s) => ids.has(s.id))) {
     const last = session.sets.reduce((latest, set) => Math.max(latest, set.doneAt), session.startedAt);
     const kept = await imuBetween(driver, deviceId, session.startedAt + offsetS - STRENGTH_MOTION.searchS, last + offsetS + DONE_PAD_S);
-    if (kept.length === 0) continue;
+    const firstKept = kept[0]?.t;
+    const lastKept = kept[kept.length - 1]?.t;
+    if (firstKept === undefined || lastKept === undefined) continue;
+    if (firstKept > session.startedAt + offsetS + 1 || lastKept + 1 < last + offsetS) continue;
     await computeSessionMotion(driver, deviceId, session, offsetS);
     redone += 1;
   }

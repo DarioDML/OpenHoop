@@ -153,6 +153,21 @@ describe('per-set motion', () => {
     expect(row).toMatchObject({ algo: 'strength.motion@1', status: 'readable', repsDetected: 8 });
   });
 
+  it('keeps version-1 rows of a session that retention cut in half', async () => {
+    const per = segmentSeconds([still(5), lift(8), still(5)]);
+    await storeMotion(T0, [still(5), lift(8), still(5), still(5), lift(8), still(5)]);
+    const session = await sessionWithSets(T0, [T0 + per, T0 + 2 * per]);
+    await computeSessionMotion(store.driver, deviceId, session, 0);
+    await store.driver.run("UPDATE strength_set_motion SET algo = 'strength.motion@1'");
+    await pruneSignalsBefore(store.driver, deviceId, T0 + per);
+    expect(await reanalyseStaleMotion(store.driver, deviceId, 0)).toBe(0);
+    const rows = [...(await listSetMotion(store.driver, [session.id])).values()];
+    expect(rows.map((r) => [r.algo, r.status])).toEqual([
+      ['strength.motion@1', 'readable'],
+      ['strength.motion@1', 'readable'],
+    ]);
+  });
+
   it('ECG movement is stored once and survives pruneSignalsBefore', async () => {
     await storeMotion(T0, [still(5), lift(12), still(5)]);
     await insertEcgRecording(store.driver, deviceId, { startedAt: T0 + 5, durationMs: 30_000, samples: [1, 2, 3], rateHz: 128, wrist: 'left' });
