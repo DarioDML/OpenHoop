@@ -21,9 +21,6 @@ export const STRENGTH_MOTION = {
   minReps: 2,
   minAmplitudeG: 0.03,
   minCoverage: 0.8,
-  referenceSets: 3,
-  factorMin: 0.7,
-  factorMax: 1.3,
 } as const;
 
 type Axes = [number[], number[], number[]];
@@ -273,13 +270,6 @@ export function analyseBout(seconds: readonly MotionSecond[], bout: Bout): SetMo
   const first = ((h[0] ?? 0) + (h[1] ?? 0)) / 2;
   const last = ((h[reps - 2] ?? 0) + (h[reps - 1] ?? 0)) / 2;
   return { status: 'readable', reps, tutS, tempoS: tutS / reps, intensityDrop: first > 0 ? 1 - last / first : null, coverage };
-}
-
-export function tempoFactor(tempoS: number | null, referenceTempos: readonly number[]): number {
-  if (tempoS === null || referenceTempos.length < C.referenceSets) return 1;
-  const reference = median(referenceTempos);
-  if (reference <= 0) return 1;
-  return Math.min(C.factorMax, Math.max(C.factorMin, tempoS / reference));
 }
 
 export function wristMovementG(seconds: readonly MotionSecond[], from: number, to: number): number | null {

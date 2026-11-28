@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, tempoFactor, wristMovementG } from '../src/index';
+import { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, wristMovementG } from '../src/index';
 import type { MotionSecond } from '../src/index';
 
 const T0 = 1_000;
@@ -93,9 +93,6 @@ describe('strength motion constants', () => {
       minReps: 2,
       minAmplitudeG: 0.03,
       minCoverage: 0.8,
-      referenceSets: 3,
-      factorMin: 0.7,
-      factorMax: 1.3,
     });
   });
 });
@@ -166,23 +163,6 @@ describe('bouts and reps', () => {
     const seconds = synthSession([{ kind: 'still', s: 20 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 25 }]);
     expect(lastBoutBefore(seconds, T0 + 60, T0 + 40)).toBeNull();
     expect(lastBoutBefore(seconds, T0 + 60, T0)).not.toBeNull();
-  });
-});
-
-describe('tempo factor', () => {
-  it('slower set gets the higher factor', () => {
-    expect(tempoFactor(3.5, [2.5, 2.4, 2.6])).toBeGreaterThan(1);
-    expect(tempoFactor(2.0, [2.5, 2.4, 2.6])).toBeLessThan(1);
-  });
-
-  it('factor 1 below three references or without a tempo', () => {
-    expect(tempoFactor(3.5, [2.5, 2.4])).toBe(1);
-    expect(tempoFactor(null, [2.5, 2.4, 2.6])).toBe(1);
-  });
-
-  it('factor clamps to 0.7-1.3', () => {
-    expect(tempoFactor(10, [2.5, 2.5, 2.5])).toBe(1.3);
-    expect(tempoFactor(0.5, [2.5, 2.5, 2.5])).toBe(0.7);
   });
 });
 

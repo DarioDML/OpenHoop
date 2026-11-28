@@ -13,7 +13,6 @@ import {
   heartRateStats,
   libraryIdOf,
   lowerConfidenceOneRm,
-  MOTION_FACTOR_ENABLED,
   muscleLoad,
   newRecords,
   oneRepMaxSet,
@@ -207,21 +206,13 @@ describe('muscular load with motion', () => {
   const bench = set({ id: 1, exerciseKey: 'lib:bench_press', muscle: 'chest', reps: 10, weightKg: 100 });
   const press = set({ id: 2, exerciseKey: 'lib:overhead_press', muscle: 'shoulders', reps: 10, weightKg: 40 });
 
-  it('stays plain volume while the motion factor is switched off', () => {
-    expect(MOTION_FACTOR_ENABLED).toBe(false);
-    const load = muscleLoad([bench, press], new Map([[1, 1.2]]));
+  it('is plain volume per muscle and counts the sets with readable motion', () => {
+    const load = muscleLoad([bench, press], new Set([1]));
     expect(load.map((row) => [row.muscle, row.volumeKg, row.motionSets])).toEqual([
       ['chest', 1000, 1],
       ['shoulders', 400, 0],
     ]);
-  });
-
-  it('weights a set with motion by its factor once the factor is switched on', () => {
-    const load = muscleLoad([bench, press], new Map([[1, 1.2]]), true);
-    expect(load.map((row) => [row.muscle, row.volumeKg])).toEqual([
-      ['chest', 1200],
-      ['shoulders', 400],
-    ]);
+    expect(muscleLoad([bench, press]).map((row) => row.motionSets)).toEqual([0, 0]);
   });
 });
 

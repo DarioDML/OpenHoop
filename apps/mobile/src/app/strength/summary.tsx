@@ -108,11 +108,8 @@ export default function StrengthSummaryScreen() {
   const exercises = exerciseVolumes(session.sets);
   const oneRepMaxRecords = newRecords(session, strength.sessions);
   const records = sessionRecords(session, strength.sessions);
-  const factors = new Map(session.sets.flatMap((set): [number, number][] => {
-    const view = motion.sets[set.id];
-    return view?.status === 'readable' ? [[set.id, view.factor]] : [];
-  }));
-  const muscles = muscleLoad(session.sets, factors);
+  const motionSetIds = new Set(session.sets.filter((set) => motion.sets[set.id]?.status === 'readable').map((set) => set.id));
+  const muscles = muscleLoad(session.sets, motionSetIds);
   const intensity = muscleIntensity(muscles);
   const volume = labels.volume(totals.volumeKg);
   const time = formatClockTimer(durationS(session, 0));
@@ -218,7 +215,7 @@ export default function StrengthSummaryScreen() {
         </AppText>
       </Card>
 
-      <LevelNote level={factors.size > 0 ? 'D' : 'C'} text={t(factors.size > 0 ? 'strength.summary.loadBodyMotion' : 'strength.summary.loadBody')} testID="summary-level" />
+      <LevelNote level={motionSetIds.size > 0 ? 'D' : 'C'} text={t(motionSetIds.size > 0 ? 'strength.summary.loadBodyMotion' : 'strength.summary.loadBody')} testID="summary-level" />
 
       <StatRow>
         <StatTile label={t('strength.summary.sets')} value={`${totals.sets}`} testID="summary-sets" />

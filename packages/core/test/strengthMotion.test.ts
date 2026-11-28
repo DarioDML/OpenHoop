@@ -111,7 +111,7 @@ describe('per-set motion', () => {
     expect((await computeSessionMotion(store.driver, deviceId, session, 30)).map((r) => r.status)).toEqual(['readable']);
   });
 
-  it('references exclude the current and later sets', async () => {
+  it('every stored set-motion row has factor 1', async () => {
     const quick: Segment[] = [still(10), lift(8, 2, 0.3), still(5)];
     const slow: Segment[] = [still(10), lift(6, 3.5, 0.3), still(5)];
     const history = await sessionWithSets(T0 - 10_000, [T0 - 9_970, T0 - 9_940, T0 - 9_910]);
@@ -123,10 +123,10 @@ describe('per-set motion', () => {
     const session = await sessionWithSets(T0, [T0 + q, T0 + q + s, T0 + 2 * q + s]);
     const rows = await computeSessionMotion(store.driver, deviceId, session, 0);
     expect(rows.map((r) => r.status)).toEqual(['readable', 'readable', 'readable']);
-    expect(rows[1]?.factor).toBeGreaterThan(1.2);
-    expect(rows[0]?.factor).toBeCloseTo(1, 1);
-    const again = await computeSessionMotion(store.driver, deviceId, session, 0);
-    expect(again[1]?.factor).toBeCloseTo(rows[1]?.factor ?? 0, 6);
+    expect(rows.every((r) => r.factor === 1)).toBe(true);
+    const stored = [...(await listSetMotion(store.driver, [history.id, session.id])).values()];
+    expect(stored.length).toBe(6);
+    expect(stored.every((r) => r.factor === 1)).toBe(true);
   });
 
   it('ECG movement is stored once and survives pruneSignalsBefore', async () => {
