@@ -165,6 +165,7 @@
   "strength.rpe.ask": "Hoe zwaar was de hele sessie?",
   "strength.rpe.low": "Rust",
   "strength.rpe.high": "Maximaal",
+  "strength.sessionLoad.none": "Geen sessiebelasting: de sessie moet zijn afgelopen en tussen 1 minuut en 6 uur hebben geduurd.",
   "strength.sessionLoad.caption": "{rpe} × {minutes} min",
   "metric.sessionLoad": "Sessiebelasting",
   "term.sessionLoad.full": "Hoe zwaar de sessie was, maal hoe lang ze duurde",

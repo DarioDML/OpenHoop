@@ -165,6 +165,7 @@
   "strength.rpe.ask": "How hard was the whole session?",
   "strength.rpe.low": "Rest",
   "strength.rpe.high": "Maximal",
+  "strength.sessionLoad.none": "No session load: it needs a session that ended and lasted from 1 minute to 6 hours.",
   "strength.sessionLoad.caption": "{rpe} × {minutes} min",
   "metric.sessionLoad": "Session load",
   "term.sessionLoad.full": "How hard the session was, times how long it lasted",

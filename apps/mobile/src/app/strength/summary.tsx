@@ -221,7 +221,13 @@ export default function StrengthSummaryScreen() {
             {t('strength.rpe.high')}
           </AppText>
         </View>
-        {rpeLoad === null ? null : (
+        {rpeLoad === null ? (
+          session.sessionRpe === null ? null : (
+            <AppText variant="caption" muted testID="summary-session-load-none">
+              {t('strength.sessionLoad.none')}
+            </AppText>
+          )
+        ) : (
           <View testID="summary-session-load-row" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.md, rowGap: spacing.xs }}>
             <MetricName target={sessionLoadTarget} label={t('metric.sessionLoad')} variant="capSmall" muted={false} testID="summary-session-load-name" />
             <Num size={30} testID="summary-session-load-value">

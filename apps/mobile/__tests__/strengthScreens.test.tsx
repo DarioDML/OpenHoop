@@ -917,6 +917,13 @@ describe('workout summary', () => {
     await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [long] }), actions())));
     expect(screen.getByTestId('summary-rpe-6')).toBeTruthy();
     expect(screen.queryByTestId('summary-session-load-value')).toBeNull();
+    expect(screen.getByTestId('summary-session-load-none')).toHaveTextContent('No session load: it needs a session that ended and lasted from 1 minute to 6 hours.');
+  });
+
+  it('gives no reason line before a rating is picked', async () => {
+    mockParams = { id: '2' };
+    await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [DAY_2] }), actions())));
+    expect(screen.queryByTestId('summary-session-load-none')).toBeNull();
   });
 
   it('shares the summary as an image through the existing share path', async () => {
