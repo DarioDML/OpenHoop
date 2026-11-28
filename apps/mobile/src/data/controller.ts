@@ -143,7 +143,7 @@ import {
   type DonationDay,
   type DonationProgress,
 } from '@openhoop/core';
-import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, toMotionSecond } from '@openhoop/core';
+import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
 import type { StrengthSession } from '@openhoop/core';
 import { ALGO, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
@@ -1001,6 +1001,7 @@ export class AppController {
         });
       }
       await this.backfillEcgMovement(deviceId, conn.session.clockOffsetS() ?? 0);
+      await this.reanalyseMotion(deviceId, conn.session.clockOffsetS() ?? 0);
       const computeMs = Date.now() - computeStarted;
       const after = await store.getSyncState(deviceId);
       this.lastSyncAt = after?.lastSyncAt ?? this.lastSyncAt;
@@ -1939,6 +1940,15 @@ export class AppController {
     const result = await afterSignals(driver, deviceId, range, offsetS);
     if (result.sessions > 0) await this.refreshSetMotion();
     if (result.ecg > 0 && this.deviceRow?.id === deviceId) this.patch({ ecgRecordings: await listEcgRecordings(driver, deviceId) });
+  }
+
+  private async reanalyseMotion(deviceId: number, offsetS: number): Promise<void> {
+    try {
+      const redone = await reanalyseStaleMotion(this.requireApp().driver, deviceId, offsetS);
+      if (redone > 0) await this.refreshSetMotion();
+    } catch (error) {
+      this.fail(error);
+    }
   }
 
   private async backfillEcgMovement(deviceId: number, offsetS: number): Promise<void> {

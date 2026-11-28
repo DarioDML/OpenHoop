@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, wristMovementG } from '../src/index';
+import { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, repPeriodS, wristMovementG } from '../src/index';
 import type { MotionSecond } from '../src/index';
 
 const T0 = 1_000;
@@ -73,14 +73,32 @@ function jolt(seconds: readonly MotionSecond[], from: number, count: number, amp
   }
 }
 
+function bump(seconds: readonly MotionSecond[], atS: number, ampG: number): void {
+  const axis = LIFT_AXIS.map((v) => v / Math.hypot(...LIFT_AXIS));
+  for (const second of seconds) {
+    if (second.t < Math.floor(atS) - 1 || second.t > Math.ceil(atS) + 1) continue;
+    for (let i = 0; i < RATE; i++) {
+      const pulse = ampG * Math.exp(-0.5 * ((second.t + i / RATE - atS) / 0.1) ** 2);
+      for (let k = 0; k < 3; k++) {
+        const channel = second.accel[k];
+        if (channel !== undefined) channel[i] = (channel[i] ?? 0) + pulse * (axis[k] ?? 0);
+      }
+    }
+  }
+}
+
+function sinusoid(periodS: number, reps: number): number[] {
+  return Array.from({ length: Math.round(periodS * reps * RATE) }, (_, i) => Math.sin((2 * Math.PI * i) / (periodS * RATE)));
+}
+
 function endOf(seconds: readonly MotionSecond[]): number {
   return (seconds[seconds.length - 1]?.t ?? T0) + 1;
 }
 
 describe('strength motion constants', () => {
-  it('uses the first-version values from the design', () => {
+  it('uses the values of the second version', () => {
     expect(STRENGTH_MOTION).toMatchObject({
-      algo: 'strength.motion@1',
+      algo: 'strength.motion@2',
       gravityWindowS: 3,
       envelopeWindowS: 0.5,
       searchS: 120,
@@ -113,13 +131,33 @@ describe('bouts and reps', () => {
     expect(result.coverage).toBe(1);
   });
 
-  it('counts slow 4 s reps', () => {
+  it('slow reps are counted', () => {
     const seconds = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 6, periodS: 4, ampG: 0.2 }, { kind: 'still', s: 5 }]);
     const bout = lastBoutBefore(seconds, endOf(seconds), T0);
     expect(bout).not.toBeNull();
     if (bout === null) return;
     expect(analyseBout(seconds, bout).reps).toBe(6);
     expect(STRENGTH_MOTION.gravityWindowS).toBe(3);
+  });
+
+  it('a two-rep set counts two', () => {
+    const seconds = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 2, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 5 }]);
+    expect(analyseBout(seconds, { start: T0 + 10, end: T0 + 15 }).reps).toBe(2);
+  });
+
+  it('a spurious bump inside one rep is not counted', () => {
+    const seconds = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 10, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 5 }]);
+    const bout = { start: T0 + 10, end: T0 + 35 };
+    expect(analyseBout(seconds, bout).reps).toBe(10);
+    bump(seconds, T0 + 10 + 2.5 * 4 + 1.9, 1);
+    expect(analyseBout(seconds, bout).reps).toBe(10);
+  });
+
+  it('an irregular set without a clear period keeps every peak', () => {
+    const periods = [1.0, 3.5, 1.7, 2.9, 1.3, 3.9, 1.1, 2.2];
+    const seconds = synthSession([{ kind: 'still', s: 10 }, ...periods.map((p): Segment => ({ kind: 'lift', reps: 1, periodS: p, ampG: 0.3 })), { kind: 'still', s: 5 }]);
+    const total = periods.reduce((a, b) => a + b, 0);
+    expect(analyseBout(seconds, { start: T0 + 10, end: T0 + 10 + total }).reps).toBe(8);
   });
 
   it('still wrist is unreadable', () => {
@@ -185,5 +223,29 @@ describe('wrist movement', () => {
     const seconds = synthSession([{ kind: 'still', s: 40 }]);
     jolt(seconds, T0 + 5, 10, 0.3);
     expect(wristMovementG(seconds, T0 + 5, T0 + 35)).toBeGreaterThan(0.08);
+  });
+});
+
+describe('rep period', () => {
+  it('repPeriodS finds a 2.5-s rep', () => {
+    const period = repPeriodS(sinusoid(2.5, 10), RATE);
+    expect(period).not.toBeNull();
+    expect(Math.abs((period ?? 0) - 2.5)).toBeLessThan(0.1);
+  });
+
+  it('repPeriodS finds a 4-s rep', () => {
+    expect(Math.abs((repPeriodS(sinusoid(4, 6), RATE) ?? 0) - 4)).toBeLessThan(0.1);
+  });
+
+  it('repPeriodS gives nothing for a signal without rhythm', () => {
+    const noise = seeded(3);
+    expect(repPeriodS(Array.from({ length: 2500 }, () => noise()), RATE)).toBeNull();
+    expect(repPeriodS([], RATE)).toBeNull();
+  });
+
+  it('declares its constants', () => {
+    expect(STRENGTH_MOTION.periodMaxS).toBe(8);
+    expect(STRENGTH_MOTION.periodMinAcf).toBe(0.3);
+    expect(STRENGTH_MOTION.periodSpacing).toBe(0.6);
   });
 });

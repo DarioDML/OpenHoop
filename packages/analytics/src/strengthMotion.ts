@@ -20,6 +20,10 @@ export const STRENGTH_MOTION = {
   prominence: 0.35,
   minReps: 2,
   minAmplitudeG: 0.03,
+  periodMaxS: 8,
+  periodMinAcf: 0.3,
+  periodSpacing: 0.6,
+  periodGapTolerance: 1.5,
   minCoverage: 0.8,
 } as const;
 
@@ -183,6 +187,51 @@ function findPeaks(x: readonly number[], minDistance: number, minProminence: num
   return accepted.sort((a, b) => a - b);
 }
 
+export function repPeriodS(signal: readonly number[], rate: number): number | null {
+  const n = signal.length;
+  const minLag = Math.ceil(C.minRepGapS * rate);
+  const maxLag = Math.min(Math.floor(C.periodMaxS * rate), n - 1);
+  if (maxLag <= minLag) return null;
+  const mean = signal.reduce((a, b) => a + b, 0) / n;
+  const x = signal.map((v) => v - mean);
+  const energy = x.reduce((a, v) => a + v * v, 0);
+  if (energy <= 0) return null;
+  let best = Number.NEGATIVE_INFINITY;
+  let bestLag = 0;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    let sum = 0;
+    for (let i = 0; i + lag < n; i++) sum += (x[i] ?? 0) * (x[i + lag] ?? 0);
+    if (sum / energy > best) {
+      best = sum / energy;
+      bestLag = lag;
+    }
+  }
+  return best >= C.periodMinAcf ? bestLag / rate : null;
+}
+
+function consistentPeriod(period: number | null, peaks: readonly number[], rate: number): number | null {
+  if (period === null) return null;
+  const gaps = peaks.slice(1).map((k, i) => (k - (peaks[i] ?? 0)) / rate);
+  const typical = median(gaps);
+  return typical > 0 && period <= typical * C.periodGapTolerance && period >= typical / C.periodGapTolerance ? period : null;
+}
+
+function spacedPeaks(peaks: readonly number[], signal: readonly number[], minSpacing: number): number[] {
+  const kept: number[] = [];
+  for (const k of peaks) {
+    let candidate = k;
+    for (let last = kept[kept.length - 1]; last !== undefined && candidate - last < minSpacing; last = kept[kept.length - 1]) {
+      if ((signal[last] ?? 0) >= (signal[candidate] ?? 0)) {
+        candidate = -1;
+        break;
+      }
+      kept.pop();
+    }
+    if (candidate >= 0) kept.push(candidate);
+  }
+  return kept.length >= 2 ? kept : [...peaks];
+}
+
 interface BoutSignal {
   peaks: number[];
   heights: number[];
@@ -209,7 +258,9 @@ function boutSignal(seconds: readonly MotionSecond[], bout: Bout): BoutSignal | 
   const sign = percentile(projected, 0.9) >= percentile(projected.map((v) => -v), 0.9) ? 1 : -1;
   const oriented = projected.map((v) => sign * v);
   const scale = percentile(oriented.map(Math.abs), 0.9);
-  const peaks = findPeaks(oriented, Math.round(C.minRepGapS * s.rate), C.prominence * scale);
+  const found = findPeaks(oriented, Math.round(C.minRepGapS * s.rate), C.prominence * scale);
+  const period = found.length > 2 ? consistentPeriod(repPeriodS(oriented, s.rate), found, s.rate) : null;
+  const peaks = period === null ? found : spacedPeaks(found, oriented, C.periodSpacing * period * s.rate);
   const troughBetween = (from: number, to: number): number => {
     let trough = Number.POSITIVE_INFINITY;
     for (let j = from; j < to; j++) trough = Math.min(trough, oriented[j] ?? 0);

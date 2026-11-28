@@ -137,6 +137,24 @@ export async function sessionsNeedingMotion(driver: SqlDriver, fromBand: number,
   return rows.map((r) => r.id);
 }
 
+export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, offsetS: number): Promise<number> {
+  const rows = await driver.all<{ id: number }>(
+    `SELECT DISTINCT st.session_id AS id FROM strength_set_motion m JOIN strength_sets st ON st.id = m.set_id WHERE m.algo != ? ORDER BY st.session_id`,
+    [STRENGTH_MOTION.algo],
+  );
+  if (rows.length === 0) return 0;
+  const ids = new Set(rows.map((r) => r.id));
+  let redone = 0;
+  for (const session of (await listStrengthData(driver)).sessions.filter((s) => ids.has(s.id))) {
+    const last = session.sets.reduce((latest, set) => Math.max(latest, set.doneAt), session.startedAt);
+    const kept = await imuBetween(driver, deviceId, session.startedAt + offsetS - STRENGTH_MOTION.searchS, last + offsetS + DONE_PAD_S);
+    if (kept.length === 0) continue;
+    await computeSessionMotion(driver, deviceId, session, offsetS);
+    redone += 1;
+  }
+  return redone;
+}
+
 export async function computeEcgMovement(
   driver: SqlDriver,
   deviceId: number,
