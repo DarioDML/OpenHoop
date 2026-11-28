@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { CliError, UsageError, parseCommandLine } from './args';
 import type { Command } from './command';
+import { compareCommand } from './commands/compare';
 import { decode } from './commands/decode';
 import { daysCommand } from './commands/days';
 import { exportCommand } from './commands/export';
@@ -15,7 +16,7 @@ import { BLUETOOTH_NOTICE, createContext } from './context';
 import type { Sink } from './context';
 import { errorMessage } from './format';
 
-const WORKING: readonly Command[] = [triage, live, sync, recompute, daysCommand, exportCommand, decode, sim, profileCommand];
+const WORKING: readonly Command[] = [triage, live, sync, recompute, daysCommand, exportCommand, decode, sim, profileCommand, compareCommand];
 const COMMANDS: readonly Command[] = [...WORKING, makeHelp(() => WORKING)];
 
 function withDefaultSim(argv: readonly string[], command: Command): string[] {

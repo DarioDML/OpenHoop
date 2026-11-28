@@ -24,6 +24,7 @@ export * from './pipeline';
 export type * from './day/inputs';
 export * from './day/shadow';
 export * from './preview';
+export * from './comparison';
 export * from './redecode';
 export * from './retention';
 export * from './batteryPack';
