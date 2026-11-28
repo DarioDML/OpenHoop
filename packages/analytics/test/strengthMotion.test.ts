@@ -146,12 +146,12 @@ describe('bouts and reps', () => {
     expect(sparse.reps).toBeNull();
   });
 
-  it('velocity loss rises with fatigue', () => {
+  it('movement-intensity drop rises with fatigue', () => {
     const tiring = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.4, decay: 0.9 }, { kind: 'still', s: 5 }]);
     const steady = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.4 }, { kind: 'still', s: 5 }]);
     const bout = { start: T0 + 10, end: T0 + 30 };
-    expect(analyseBout(tiring, bout).velocityLoss).toBeGreaterThan(0.3);
-    expect(Math.abs(analyseBout(steady, bout).velocityLoss ?? 1)).toBeLessThan(0.05);
+    expect(analyseBout(tiring, bout).intensityDrop).toBeGreaterThan(0.3);
+    expect(Math.abs(analyseBout(steady, bout).intensityDrop ?? 1)).toBeLessThan(0.05);
   });
 
   it('findBouts finds 3 bouts in 3 sets separated by walks', () => {

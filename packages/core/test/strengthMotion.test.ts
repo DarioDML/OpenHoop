@@ -62,6 +62,8 @@ describe('per-set motion', () => {
     const stored = await listSetMotion(store.driver, [session.id]);
     expect(stored.size).toBe(3);
     expect(stored.get(session.sets[1]?.id ?? -1)?.algo).toBe('strength.motion@1');
+    expect(stored.get(session.sets[1]?.id ?? -1)?.intensityDrop).toBe(rows[1]?.intensityDrop);
+    expect(typeof rows[1]?.intensityDrop).toBe('number');
   });
 
   it('sets logged after the lifting are matched in order', async () => {

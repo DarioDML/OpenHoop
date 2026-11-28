@@ -1913,7 +1913,7 @@ export class AppController {
       const rows = await listSetMotion(driver, this.snapshot.strength.sessions.map((session) => session.id));
       const sets: Record<number, SetMotionView> = {};
       for (const [id, row] of rows) {
-        sets[id] = { status: row.status, repsDetected: row.repsDetected, tutS: row.tutS, tempoS: row.tempoS, velocityLoss: row.velocityLoss, factor: row.factor };
+        sets[id] = { status: row.status, repsDetected: row.repsDetected, tutS: row.tutS, tempoS: row.tempoS, intensityDrop: row.intensityDrop, factor: row.factor };
       }
       this.patch({ motion: { ...this.snapshot.motion, sets } });
     } catch (error) {

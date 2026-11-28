@@ -214,7 +214,7 @@ export interface SetMotionView {
   repsDetected: number | null;
   tutS: number | null;
   tempoS: number | null;
-  velocityLoss: number | null;
+  intensityDrop: number | null;
   factor: number;
 }
 

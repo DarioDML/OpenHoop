@@ -495,8 +495,8 @@ describe('motion during a session', () => {
     exercises: [{ id: 12, sessionId: 4, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
     sets: [benchSet],
   };
-  const readable = { status: 'readable' as const, repsDetected: 8, tutS: 21, tempoS: 2.6, velocityLoss: 0.1, factor: 1.08 };
-  const motionOn = (sets: Record<number, typeof readable | { status: 'unreadable' | 'unmatched' | 'none'; repsDetected: null; tutS: null; tempoS: null; velocityLoss: null; factor: number }>) => ({
+  const readable = { status: 'readable' as const, repsDetected: 8, tutS: 21, tempoS: 2.6, intensityDrop: 0.1, factor: 1.08 };
+  const motionOn = (sets: Record<number, typeof readable | { status: 'unreadable' | 'unmatched' | 'none'; repsDetected: null; tutS: null; tempoS: null; intensityDrop: null; factor: number }>) => ({
     highRate: true,
     bandRecording: false,
     sets,
@@ -508,7 +508,7 @@ describe('motion during a session', () => {
   });
 
   it('says when motion could not be read or matched', async () => {
-    const unreadable = { status: 'unreadable' as const, repsDetected: null, tutS: null, tempoS: null, velocityLoss: null, factor: 1 };
+    const unreadable = { status: 'unreadable' as const, repsDetected: null, tutS: null, tempoS: null, intensityDrop: null, factor: 1 };
     const view = await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: motionOn({ 901: unreadable }) })));
     expect(screen.getByText('Motion not readable for this exercise')).toBeTruthy();
     await view.unmount();

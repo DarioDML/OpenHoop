@@ -57,7 +57,7 @@ function rowOf(set: StrengthSet, status: SetMotionStatus, motion: SetMotion | nu
     repsDetected: motion?.reps ?? null,
     tutS: motion?.tutS ?? null,
     tempoS: motion?.tempoS ?? null,
-    velocityLoss: motion?.velocityLoss ?? null,
+    intensityDrop: motion?.intensityDrop ?? null,
     coverage: Math.min(1, Math.max(0, motion?.coverage ?? 0)),
     factor,
     algo: STRENGTH_MOTION.algo,
@@ -69,7 +69,7 @@ async function writeRows(driver: SqlDriver, rows: readonly SetMotionRow[]): Prom
     await driver.run(
       `INSERT OR REPLACE INTO strength_set_motion (set_id, status, reps_detected, tut_s, tempo_s, velocity_loss, coverage, factor, algo)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [r.setId, r.status, r.repsDetected, r.tutS, r.tempoS !== null && r.tempoS > 0 ? r.tempoS : null, r.velocityLoss, r.coverage, r.factor, r.algo],
+      [r.setId, r.status, r.repsDetected, r.tutS, r.tempoS !== null && r.tempoS > 0 ? r.tempoS : null, r.intensityDrop, r.coverage, r.factor, r.algo],
     );
   }
 }
@@ -129,7 +129,7 @@ function rowFromDb(row: Record<string, SqlValue>): SetMotionRow | null {
   if (typeof setId !== 'number' || typeof coverage !== 'number' || typeof factor !== 'number' || typeof algo !== 'string') return null;
   if (status !== 'readable' && status !== 'unreadable' && status !== 'none' && status !== 'unmatched') return null;
   const n = (v: SqlValue | undefined): number | null => (typeof v === 'number' ? v : null);
-  return { setId, status, repsDetected: n(reps), tutS: n(tut), tempoS: n(tempo), velocityLoss: n(loss), coverage, factor, algo };
+  return { setId, status, repsDetected: n(reps), tutS: n(tut), tempoS: n(tempo), intensityDrop: n(loss), coverage, factor, algo };
 }
 
 export async function listSetMotion(driver: SqlDriver, sessionIds: readonly number[]): Promise<Map<number, SetMotionRow>> {

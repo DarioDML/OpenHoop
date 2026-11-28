@@ -45,7 +45,7 @@ export interface SetMotion {
   reps: number | null;
   tutS: number | null;
   tempoS: number | null;
-  velocityLoss: number | null;
+  intensityDrop: number | null;
   coverage: number;
 }
 
@@ -263,7 +263,7 @@ function coverageOf(seconds: readonly MotionSecond[], bout: Bout): number {
 
 export function analyseBout(seconds: readonly MotionSecond[], bout: Bout): SetMotion {
   const coverage = coverageOf(seconds, bout);
-  const empty = { reps: null, tutS: null, tempoS: null, velocityLoss: null, coverage };
+  const empty = { reps: null, tutS: null, tempoS: null, intensityDrop: null, coverage };
   if (coverage < C.minCoverage) return { status: 'none', ...empty };
   const signal = boutSignal(seconds, bout);
   if (signal === null || signal.amplitude < C.minAmplitudeG || signal.peaks.length < C.minReps) return { status: 'unreadable', ...empty };
@@ -272,7 +272,7 @@ export function analyseBout(seconds: readonly MotionSecond[], bout: Bout): SetMo
   const h = signal.heights;
   const first = ((h[0] ?? 0) + (h[1] ?? 0)) / 2;
   const last = ((h[reps - 2] ?? 0) + (h[reps - 1] ?? 0)) / 2;
-  return { status: 'readable', reps, tutS, tempoS: tutS / reps, velocityLoss: first > 0 ? 1 - last / first : null, coverage };
+  return { status: 'readable', reps, tutS, tempoS: tutS / reps, intensityDrop: first > 0 ? 1 - last / first : null, coverage };
 }
 
 export function tempoFactor(tempoS: number | null, referenceTempos: readonly number[]): number {
