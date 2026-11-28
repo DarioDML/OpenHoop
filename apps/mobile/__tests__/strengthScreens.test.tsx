@@ -939,7 +939,7 @@ describe('exercise details', () => {
   it('shows the estimated 1RM with its formula, history and heaviest set', async () => {
     mockParams = { key: 'lib:bench_press' };
     await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [DAY_1, DAY_2] }), actions())));
-    expect(screen.getByTestId('exercise-rm-value')).toHaveTextContent('99.2 kg');
+    expect(screen.getByTestId('exercise-rm-value')).toHaveTextContent('99 kg');
     expect(screen.getByText('Estimate')).toBeTruthy();
     expect(screen.getByText(/Epley’s formula \(1985\)/)).toBeTruthy();
     expect(within(screen.getByTestId('exercise-heaviest')).getByText(/90/)).toBeTruthy();
@@ -951,13 +951,23 @@ describe('exercise details', () => {
   it('leads with the best set and lists personal records', async () => {
     mockParams = { key: 'lib:bench_press' };
     await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [DAY_1, DAY_2] }), actions())));
-    expect(screen.getByTestId('exercise-best-value')).toHaveTextContent('85 × 5 kg');
-    expect(screen.getByText(/Est\. 1-rep max 99\.2 kg/)).toBeTruthy();
+    expect(screen.getByTestId('exercise-best-value')).toHaveTextContent('90 × 3 kg');
+    expect(screen.getByText(/Est\. 1-rep max 99 kg/)).toBeTruthy();
     expect(screen.getByTestId('exercise-heaviest')).toHaveTextContent(/90 kg × 3/);
     expect(screen.getByTestId('exercise-pr-reps')).toHaveTextContent(/Most reps at 80 kg.*5/);
     expect(screen.getByTestId('exercise-pr-volume')).toHaveTextContent(/Best volume.*800 kg/);
     expect(screen.getByTestId('exercise-entry-2')).toHaveTextContent(/5 × 85 kg · 3 × 90 kg/);
     expect(screen.getByTestId('exercise-entry-1')).toHaveTextContent(/2 × 5 · 80 kg/);
+  });
+
+  it('marks a deadlift estimate as less certain and leaves a bench estimate unmarked', async () => {
+    const lift = finished(3, '2026-11-25', NOW_S - 3_600, [set(3, 'lib:deadlift', 'Deadlift', 'back', 5, 120)]);
+    mockParams = { key: 'lib:deadlift' };
+    await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [lift] }), actions())));
+    expect(screen.getByTestId('exercise-rm-lower')).toHaveTextContent('Less certain for deadlifts');
+    mockParams = { key: 'lib:bench_press' };
+    await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [DAY_2] }), actions())));
+    expect(screen.queryByTestId('exercise-rm-lower')).toBeNull();
   });
 
   it('gives no estimate for bodyweight work', async () => {

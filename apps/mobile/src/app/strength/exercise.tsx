@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { singleParam } from '@/data/dailyDerived';
 import { useAppData } from '@/data/context';
-import { bestSet, exerciseHistory, exerciseRecords, exercisesUsed } from '@/data/strength';
+import { bestSet, exerciseHistory, lowerConfidenceOneRm, exerciseRecords, exercisesUsed } from '@/data/strength';
 import { useT } from '@/i18n/useT';
 import { weightIn } from '@/lib/units';
 import { StatRow, StatTile } from '@/ui/activity/parts';
@@ -185,6 +185,11 @@ export default function StrengthExerciseScreen() {
             <AppText variant="caption" muted numeric>
               {labels.day(history.bestOneRepMax.day)}
             </AppText>
+            {lowerConfidenceOneRm(info.key) ? (
+              <AppText variant="caption" muted testID="exercise-rm-lower">
+                {t('strength.oneRm.lowerConfidence')}
+              </AppText>
+            ) : null}
           </>
         )}
         <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>

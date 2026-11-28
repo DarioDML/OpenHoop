@@ -12,9 +12,11 @@ import {
   formatClockTimer,
   heartRateStats,
   libraryIdOf,
+  lowerConfidenceOneRm,
   MOTION_FACTOR_ENABLED,
   muscleLoad,
   newRecords,
+  oneRepMaxSet,
   restRemainingS,
   sessionTotals,
   sessionsThisWeek,
@@ -130,15 +132,47 @@ describe('estimated 1RM (Epley 1985)', () => {
     expect(epleyOneRepMax(100, 1)).toBe(100);
     expect(epleyOneRepMax(100, 5)).toBeCloseTo(116.667, 3);
     expect(epleyOneRepMax(80, 10)).toBeCloseTo(106.667, 3);
-    expect(epleyOneRepMax(60, 12)).toBeCloseTo(84, 5);
+    expect(epleyOneRepMax(100, 10)).toBeCloseTo(133.333, 3);
   });
 
-  it('gives no estimate for bodyweight, over 12 reps or invalid input', () => {
+  it('gives no estimate for bodyweight, over 10 reps or invalid input', () => {
     expect(epleyOneRepMax(0, 5)).toBeNull();
-    expect(epleyOneRepMax(100, 13)).toBeNull();
+    expect(epleyOneRepMax(100, 11)).toBeNull();
     expect(epleyOneRepMax(100, 0)).toBeNull();
     expect(epleyOneRepMax(100, 2.5)).toBeNull();
     expect(epleyOneRepMax(Number.NaN, 5)).toBeNull();
+  });
+});
+
+describe('1RM from the heaviest low-rep set', () => {
+  const bench = 'lib:bench_press';
+
+  it('estimates from the heaviest set of 1 to 10 reps, not the highest extrapolation', () => {
+    const sets = [set({ exerciseKey: bench, reps: 3, weightKg: 100 }), set({ exerciseKey: bench, reps: 10, weightKg: 90 })];
+    expect(oneRepMaxSet(sets)).toMatchObject({ reps: 3, weightKg: 100 });
+    const history = exerciseHistory([session(1, '2026-11-02', sets)], bench);
+    expect(history.bestOneRepMax?.kg).toBeCloseTo(110, 5);
+  });
+
+  it('gives a tie in weight to the set with fewer reps', () => {
+    const sets = [set({ exerciseKey: bench, reps: 5, weightKg: 100 }), set({ exerciseKey: bench, reps: 3, weightKg: 100 })];
+    expect(oneRepMaxSet(sets)).toMatchObject({ reps: 3 });
+    expect(exerciseHistory([session(1, '2026-11-02', sets)], bench).bestOneRepMax?.kg).toBeCloseTo(110, 5);
+  });
+
+  it('gives no estimate above 10 reps', () => {
+    const sets = [set({ exerciseKey: bench, reps: 12, weightKg: 60 }), set({ exerciseKey: bench, reps: 15, weightKg: 50 })];
+    expect(oneRepMaxSet(sets)).toBeNull();
+    expect(oneRepMaxSet([set({ exerciseKey: bench, reps: 8, weightKg: 0 })])).toBeNull();
+    const history = exerciseHistory([session(1, '2026-11-02', sets)], bench);
+    expect(history.bestOneRepMax).toBeNull();
+    expect(history.entries[0]?.topSet?.oneRepMaxKg).toBeNull();
+  });
+
+  it('marks a deadlift estimate as less certain', () => {
+    expect(lowerConfidenceOneRm('lib:deadlift')).toBe(true);
+    expect(lowerConfidenceOneRm('lib:romanian_deadlift')).toBe(true);
+    expect(lowerConfidenceOneRm('lib:bench_press')).toBe(false);
   });
 });
 
@@ -214,7 +248,7 @@ describe('history and records', () => {
     expect(history.entries.map((entry) => entry.day)).toEqual(['2026-11-16', '2026-11-09', '2026-11-02']);
     expect(history.totalSets).toBe(4);
     expect(history.bestOneRepMax?.day).toBe('2026-11-09');
-    expect(history.bestOneRepMax?.kg).toBeCloseTo(99.16667, 4);
+    expect(history.bestOneRepMax?.kg).toBeCloseTo(99, 4);
     expect(history.heaviest).toEqual({ weightKg: 90, reps: 3, day: '2026-11-09' });
     expect(exerciseHistory(sessions, 'lib:squat').entries).toEqual([]);
   });
