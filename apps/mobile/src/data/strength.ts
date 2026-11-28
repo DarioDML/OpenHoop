@@ -1,4 +1,5 @@
 import type {
+  SESSION_RPE_RANGE as CoreSessionRpeRange,
   STRENGTH_LIMITS as CoreLimits,
   CustomExercise,
   MuscleGroup,
@@ -235,7 +236,7 @@ export function epleyOneRepMax(weightKg: number, reps: number): number | null {
   return reps === 1 ? weightKg : weightKg * (1 + reps / 30);
 }
 
-export const SESSION_RPE_RANGE = { min: 0, max: 10 } as const;
+export const SESSION_RPE_RANGE = { min: 0, max: 10 } as const satisfies typeof CoreSessionRpeRange;
 
 export const SESSION_LOAD_MAX_S = 21_600;
 
