@@ -129,8 +129,8 @@ const EXPORTS: Record<ExportTable, ExportSpec> = {
     order: 'template_id, position, id',
   },
   strength_sessions: {
-    columns: ['id', 'template_id', 'name', 'day', 'started_at', 'ended_at'],
-    select: 'id, template_id, name, day, started_at, ended_at',
+    columns: ['id', 'template_id', 'name', 'day', 'started_at', 'ended_at', 'session_rpe'],
+    select: 'id, template_id, name, day, started_at, ended_at, session_rpe',
     order: 'started_at, id',
   },
   strength_session_exercises: {

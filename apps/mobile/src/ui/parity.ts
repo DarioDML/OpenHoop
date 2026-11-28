@@ -24,6 +24,7 @@ export const PARITY = {
   stages: 'C',
   jetLag: 'C',
   vo2max: 'C',
+  sessionLoad: 'C',
   pillars: 'C',
   bodyAge: 'C',
   route: 'C',

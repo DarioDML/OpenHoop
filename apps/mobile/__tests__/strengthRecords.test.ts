@@ -28,7 +28,7 @@ function set(exerciseKey: string, reps: number, weightKg: number, muscle: Streng
 
 function session(id: number, day: string, sets: StrengthSet[], minutes = 50, templateId: number | null = null): StrengthSession {
   const startedAt = id * 10_000;
-  return { id, templateId, name: `S${id}`, day, startedAt, endedAt: startedAt + minutes * 60, exercises: [], sets: sets.map((entry) => ({ ...entry, sessionId: id })) };
+  return { id, templateId, name: `S${id}`, day, startedAt, endedAt: startedAt + minutes * 60, sessionRpe: null, exercises: [], sets: sets.map((entry) => ({ ...entry, sessionId: id })) };
 }
 
 const BENCH = 'lib:bench_press';

@@ -149,6 +149,7 @@ export interface StrengthActions {
   logSet(sessionId: number, input: StrengthSetInput): Promise<boolean>;
   removeSet(id: number): Promise<boolean>;
   finishSession(id: number): Promise<boolean>;
+  setSessionRpe(id: number, rpe: number | null): Promise<boolean>;
   removeSession(id: number): Promise<boolean>;
 }
 

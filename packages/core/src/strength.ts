@@ -7,6 +7,8 @@ export function isMuscleGroup(value: unknown): value is MuscleGroup {
   return typeof value === 'string' && (MUSCLE_GROUPS as readonly string[]).includes(value);
 }
 
+export const SESSION_RPE_RANGE = { min: 0, max: 10 } as const;
+
 export const STRENGTH_LIMITS = {
   nameLength: { min: 1, max: 40 },
   templateNameLength: { min: 1, max: 60 },
@@ -82,6 +84,7 @@ export interface StrengthSession {
   day: string;
   startedAt: number;
   endedAt: number | null;
+  sessionRpe: number | null;
   exercises: SessionExercise[];
   sets: StrengthSet[];
 }
@@ -177,7 +180,7 @@ export async function listStrengthData(driver: SqlDriver): Promise<StrengthData>
     'SELECT id, session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at FROM strength_sets ORDER BY session_id, id',
   );
   const sets = groupBy(setRows, (row) => num(row, 'session_id'));
-  const sessionRows = await driver.all<Row>('SELECT id, template_id, name, day, started_at, ended_at FROM strength_sessions ORDER BY started_at, id');
+  const sessionRows = await driver.all<Row>('SELECT id, template_id, name, day, started_at, ended_at, session_rpe FROM strength_sessions ORDER BY started_at, id');
   const sessions = sessionRows.map((row): StrengthSession => {
     const id = num(row, 'id');
     return {
@@ -187,6 +190,7 @@ export async function listStrengthData(driver: SqlDriver): Promise<StrengthData>
       day: text(row, 'day'),
       startedAt: num(row, 'started_at'),
       endedAt: nullableNum(row, 'ended_at'),
+      sessionRpe: nullableNum(row, 'session_rpe'),
       exercises: (exercises.get(id) ?? []).map((exerciseRow) => ({
         ...plannedOf(exerciseRow),
         id: num(exerciseRow, 'id'),
@@ -313,6 +317,11 @@ export async function finishStrengthSession(driver: SqlDriver, id: number, nowS:
     [nowS, id],
   );
   return result.changes > 0;
+}
+
+export async function setSessionRpe(driver: SqlDriver, sessionId: number, rpe: number | null): Promise<void> {
+  if (rpe !== null && (!Number.isInteger(rpe) || rpe < SESSION_RPE_RANGE.min || rpe > SESSION_RPE_RANGE.max)) throw new Error(INVALID);
+  await driver.run('UPDATE strength_sessions SET session_rpe = ? WHERE id = ?', [rpe, sessionId]);
 }
 
 export async function deleteStrengthSession(driver: SqlDriver, id: number): Promise<boolean> {

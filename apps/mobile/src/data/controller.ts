@@ -14,6 +14,7 @@ import {
   deleteStrengthTemplate,
   emptyStrengthData,
   finishStrengthSession,
+  setSessionRpe,
   insertCustomExercise,
   listStrengthData,
   removeStrengthSessionExercise,
@@ -2019,6 +2020,11 @@ export class AppController {
         void this.syncWorkoutStream();
         return done;
       },
+      setSessionRpe: (id: number, rpe: number | null) =>
+        this.runStrength(async (driver) => {
+          await setSessionRpe(driver, id, rpe);
+          return true;
+        }, false),
       removeSession: (id: number) => this.afterStrength(this.runStrength((driver) => deleteStrengthSession(driver, id), false)),
     };
   }

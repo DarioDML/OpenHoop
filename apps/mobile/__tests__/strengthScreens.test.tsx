@@ -89,7 +89,7 @@ function set(session: number, key: string, name: string, muscle: StrengthSet['mu
 }
 
 function finished(id: number, day: string, startedAt: number, sets: StrengthSet[], name = `Push ${id}`): StrengthSession {
-  return { id, templateId: null, name, day, startedAt, endedAt: startedAt + 3_000, exercises: [], sets };
+  return { id, templateId: null, name, day, startedAt, endedAt: startedAt + 3_000, sessionRpe: null, exercises: [], sets };
 }
 
 const DAY_1 = finished(1, '2026-11-18', NOW_S - 7 * 86_400, [
@@ -491,7 +491,7 @@ describe('motion during a session', () => {
     name: 'Push day',
     day: '2026-11-25',
     startedAt: NOW_S - 300,
-    endedAt: null,
+    endedAt: null, sessionRpe: null,
     exercises: [{ id: 12, sessionId: 4, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
     sets: [benchSet],
   };
@@ -564,12 +564,12 @@ describe('motion during a session', () => {
     expect(screen.queryByTestId('live-motion')).toBeNull();
   });
 
-  it('marks the muscle rows that had motion and keeps plain volume until the factor is switched on', async () => {
+  it('marks the muscle rows that had motion and keeps plain volume', async () => {
     const done: StrengthSession = { ...running, endedAt: NOW_S, sets: [benchSet] };
     await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [done] }), actions(), { motion: motionOn({ 901: readable }) })));
     expect(screen.getByText('1 of 1 sets with motion')).toBeTruthy();
     expect(within(screen.getByTestId('summary-load-rows')).getByText(/480/)).toBeTruthy();
-    expect(screen.getByText(/weighted by rep tempo/)).toBeTruthy();
+    expect(screen.getByText(/does not change it/)).toBeTruthy();
   });
 });
 
@@ -580,7 +580,7 @@ describe('live session', () => {
     name: 'Push day',
     day: '2026-11-25',
     startedAt: NOW_S - 125,
-    endedAt: null,
+    endedAt: null, sessionRpe: null,
     exercises: [{ id: 11, sessionId: 3, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
     sets: [],
   };
@@ -891,6 +891,32 @@ describe('workout summary', () => {
     await waitFor(() => expect(screen.getByTestId('summary-load-value')).toHaveTextContent(/^\d+\.\d$/));
     await view.rerender(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [DAY_2] }), actions())));
     await waitFor(() => expect(screen.getByTestId('summary-load-missing')).toHaveTextContent('no Load: no heart rate recorded'));
+  });
+
+  it('the summary asks for the rating and then shows the session load', async () => {
+    mockParams = { id: '2' };
+    const setSessionRpe = jest.fn(async () => true);
+    const view = await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [DAY_2] }), actions({ setSessionRpe }))));
+    expect(screen.getByText('How hard was the whole session?')).toBeTruthy();
+    expect(screen.getByText('Rest')).toBeTruthy();
+    expect(screen.getByText('Maximal')).toBeTruthy();
+    expect(screen.queryByTestId('summary-session-load-value')).toBeNull();
+    for (let rating = 0; rating <= 10; rating++) expect(screen.getByTestId(`summary-rpe-${rating}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('summary-rpe-6'));
+    expect(setSessionRpe).toHaveBeenCalledWith(2, 6);
+    await view.rerender(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [{ ...DAY_2, sessionRpe: 6 }] }), actions({ setSessionRpe }))));
+    expect(screen.getByTestId('summary-session-load-value')).toHaveTextContent('300');
+    expect(screen.getByTestId('summary-session-load-caption')).toHaveTextContent('6 × 50 min');
+    await fireEvent.press(screen.getByTestId('summary-rpe-8'));
+    expect(setSessionRpe).toHaveBeenLastCalledWith(2, 8);
+  });
+
+  it('shows the rating but no session load for a session over 6 hours', async () => {
+    mockParams = { id: '2' };
+    const long = { ...DAY_2, sessionRpe: 6, endedAt: DAY_2.startedAt + 7 * 3_600 };
+    await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [long] }), actions())));
+    expect(screen.getByTestId('summary-rpe-6')).toBeTruthy();
+    expect(screen.queryByTestId('summary-session-load-value')).toBeNull();
   });
 
   it('shares the summary as an image through the existing share path', async () => {

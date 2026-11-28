@@ -35,6 +35,7 @@ export const TERM_IDS = [
   'level',
   'bodyAge',
   'vo2max',
+  'sessionLoad',
 ] as const;
 export type TermId = (typeof TERM_IDS)[number];
 export type TermCategory = 'recovery' | 'sleep' | 'effort';
@@ -108,6 +109,7 @@ export const TERMS: Readonly<Record<TermId, TermSpec>> = {
   wearTime: { id: 'wearTime', category: 'effort', window: 'day', name: 'metric.wearTime', short: null, body: 'term.wearTime.body', method: 'explain.method.band', level: PARITY.wearTime, lists: null },
   bodyAge: { id: 'bodyAge', category: 'effort', window: 'day', name: 'health.bodyAge.title', short: null, body: 'term.bodyAge.body', method: 'term.bodyAge.method', level: PARITY.bodyAge, lists: null },
   vo2max: { id: 'vo2max', category: 'effort', window: 'day', name: 'health.vo2max.title', short: null, body: 'term.vo2max.body', method: 'term.vo2max.method', level: PARITY.vo2max, lists: null },
+  sessionLoad: { id: 'sessionLoad', category: 'effort', window: 'day', name: 'metric.sessionLoad', short: null, body: 'term.sessionLoad.body', method: 'explain.method.own', level: PARITY.sessionLoad, lists: null },
   level: { id: 'level', category: 'effort', window: 'day', name: 'profile.level.title', short: null, body: 'term.level.body', method: 'explain.method.own', level: null, lists: null },
 };
 

@@ -17,6 +17,7 @@ import {
   newRecords,
   oneRepMaxSet,
   restRemainingS,
+  sessionRpeLoad,
   sessionTotals,
   sessionsThisWeek,
   setVolumeKg,
@@ -43,7 +44,7 @@ function set(overrides: Partial<StrengthSet> & Pick<StrengthSet, 'exerciseKey' |
 }
 
 function session(id: number, day: string, sets: StrengthSet[], endedAt: number | null = id * 100 + 60): StrengthSession {
-  return { id, templateId: null, name: `S${id}`, day, startedAt: id * 100, endedAt, exercises: [], sets: sets.map((entry) => ({ ...entry, sessionId: id })) };
+  return { id, templateId: null, name: `S${id}`, day, startedAt: id * 100, endedAt, sessionRpe: null, exercises: [], sets: sets.map((entry) => ({ ...entry, sessionId: id })) };
 }
 
 describe('library', () => {
@@ -213,6 +214,26 @@ describe('muscular load with motion', () => {
       ['shoulders', 400, 0],
     ]);
     expect(muscleLoad([bench, press]).map((row) => row.motionSets)).toEqual([0, 0]);
+  });
+});
+
+describe('session load from the session rating', () => {
+  const rated = (rpe: number | null, endedAt: number | null, minutes = 52): StrengthSession => ({
+    ...session(1, '2026-11-02', [], endedAt === null ? null : 100 + minutes * 60),
+    sessionRpe: rpe,
+  });
+
+  it('is rating times minutes', () => {
+    expect(sessionRpeLoad(rated(6, 1))).toEqual({ load: 312, rpe: 6, minutes: 52 });
+    expect(sessionRpeLoad(rated(0, 1))).toEqual({ load: 0, rpe: 0, minutes: 52 });
+    expect(sessionRpeLoad(rated(10, 1, 1))).toEqual({ load: 10, rpe: 10, minutes: 1 });
+  });
+
+  it('has no load without a rating, an end or above 6 hours', () => {
+    expect(sessionRpeLoad(rated(null, 1))).toBeNull();
+    expect(sessionRpeLoad(rated(6, null))).toBeNull();
+    expect(sessionRpeLoad(rated(6, 1, 360))?.load).toBe(2160);
+    expect(sessionRpeLoad(rated(6, 1, 361))).toBeNull();
   });
 });
 

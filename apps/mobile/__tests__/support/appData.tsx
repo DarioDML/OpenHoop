@@ -25,6 +25,7 @@ export function fixtureStrengthActions(): StrengthActions {
     logSet: async () => true,
     removeSet: async () => true,
     finishSession: async () => true,
+    setSessionRpe: async () => true,
     removeSession: async () => true,
   };
 }

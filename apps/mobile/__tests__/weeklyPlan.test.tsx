@@ -119,7 +119,7 @@ describe('plan progress', () => {
 
   it('counts strength minutes once when a session and an activity overlap', () => {
     const start = Date.UTC(2026, 10, 24, 18) / 1000;
-    const session: StrengthSession = { id: 1, templateId: null, name: 'Legs', day: '2026-11-24', startedAt: start, endedAt: start + 45 * 60, exercises: [], sets: [] };
+    const session: StrengthSession = { id: 1, templateId: null, name: 'Legs', day: '2026-11-24', startedAt: start, endedAt: start + 45 * 60, sessionRpe: null, exercises: [], sets: [] };
     const activity: ActivityRow = {
       id: 2,
       deviceId: 1,
@@ -144,7 +144,7 @@ describe('plan progress', () => {
   it('counts an open session only on the day it started and only up to now', () => {
     const today = Date.UTC(2026, 10, 25, 9) / 1000;
     const nowS = today + 20 * 60;
-    const open: StrengthSession = { id: 3, templateId: null, name: 'Push', day: '2026-11-25', startedAt: today, endedAt: null, exercises: [], sets: [] };
+    const open: StrengthSession = { id: 3, templateId: null, name: 'Push', day: '2026-11-25', startedAt: today, endedAt: null, sessionRpe: null, exercises: [], sets: [] };
     const abandoned: StrengthSession = { ...open, id: 4, day: '2026-11-23', startedAt: Date.UTC(2026, 10, 23, 18) / 1000 };
     expect(strengthIntervals([open, abandoned], [], nowS, '2026-11-25')).toEqual([{ start: today, end: nowS }]);
     const strength = planWeek(plan, input({ sessions: [open, abandoned], nowS })).goals[2];

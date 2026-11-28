@@ -13,6 +13,7 @@ import {
   openStore,
   removeStrengthSessionExercise,
   saveStrengthTemplate,
+  setSessionRpe,
   startStrengthSession,
 } from '../src/index';
 import type { MuscleGroup, PlannedExercise, SqlDriver, StrengthSetInput } from '../src/index';
@@ -135,10 +136,26 @@ describe('strength storage', () => {
     expect(await exportCsv(store, 'strength_exercises')).toBe('id,name,muscle,created_at\r\n1,"Sled, push",quads,5\r\n');
     expect(await exportCsv(store, 'strength_templates')).toBe('id,name,created_at,updated_at\r\n1,Leg day,10,10\r\n');
     expect(await exportCsv(store, 'strength_template_items')).toContain('1,1,0,lib:back_squat,Back squat,quads,3,5,100\r\n');
-    expect(await exportCsv(store, 'strength_sessions')).toBe('id,template_id,name,day,started_at,ended_at\r\n1,1,Leg day,2026-11-25,1000,\r\n');
+    expect(await exportCsv(store, 'strength_sessions')).toBe('id,template_id,name,day,started_at,ended_at,session_rpe\r\n1,1,Leg day,2026-11-25,1000,,\r\n');
     expect(await exportCsv(store, 'strength_session_exercises')).toContain('1,1,0,lib:back_squat,Back squat,quads,3,5,100\r\n');
     expect(await exportCsv(store, 'strength_sets')).toBe(
       'id,session_id,exercise_key,exercise_name,muscle,reps,weight_kg,rpe,done_at\r\n1,1,lib:back_squat,Back squat,quads,5,100,8,1100\r\n',
     );
+  });
+
+  it('setSessionRpe stores 0 to 10 and refuses 7.5', async () => {
+    const id = await startStrengthSession(driver, { templateId: null, name: 'Push', day: '2026-11-25', exercises: [] }, 1_000);
+    const rating = async (): Promise<number | null | undefined> => (await listStrengthData(driver)).sessions[0]?.sessionRpe;
+    expect(await rating()).toBeNull();
+    for (const value of [0, 6, 10]) {
+      await setSessionRpe(driver, id, value);
+      expect(await rating()).toBe(value);
+    }
+    await expect(setSessionRpe(driver, id, 7.5)).rejects.toThrow();
+    await expect(setSessionRpe(driver, id, 11)).rejects.toThrow();
+    await expect(setSessionRpe(driver, id, -1)).rejects.toThrow();
+    expect(await rating()).toBe(10);
+    await setSessionRpe(driver, id, null);
+    expect(await rating()).toBeNull();
   });
 });

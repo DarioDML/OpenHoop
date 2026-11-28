@@ -117,6 +117,21 @@ describe('store', () => {
     await raw.close();
   });
 
+  it('V19 keeps old sessions and refuses 11', async () => {
+    const raw = openStrictDriver();
+    for (const script of MIGRATIONS.slice(0, 18)) await raw.exec(script);
+    await raw.exec('PRAGMA user_version = 18');
+    await raw.exec("INSERT INTO strength_sessions (id, name, day, started_at, ended_at) VALUES (1, 'Push', '2026-11-28', 100, 4000)");
+    await openStore(raw);
+    expect(await raw.all('SELECT session_rpe FROM strength_sessions')).toEqual([{ session_rpe: null }]);
+    await expect(raw.exec('UPDATE strength_sessions SET session_rpe = 11')).rejects.toThrow();
+    await expect(raw.exec('UPDATE strength_sessions SET session_rpe = -1')).rejects.toThrow();
+    await raw.exec('UPDATE strength_sessions SET session_rpe = 0');
+    await raw.exec('UPDATE strength_sessions SET session_rpe = 10');
+    expect(await raw.all('PRAGMA user_version')).toEqual([{ user_version: 19 }]);
+    await raw.close();
+  });
+
   it('migration 17 keeps existing ECG recordings without symptom tags and adds cuff readings', async () => {
     const raw = openStrictDriver();
     for (const script of MIGRATIONS.slice(0, 16)) await raw.exec(script);

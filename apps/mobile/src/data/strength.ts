@@ -235,6 +235,24 @@ export function epleyOneRepMax(weightKg: number, reps: number): number | null {
   return reps === 1 ? weightKg : weightKg * (1 + reps / 30);
 }
 
+export const SESSION_RPE_RANGE = { min: 0, max: 10 } as const;
+
+export const SESSION_LOAD_MAX_S = 21_600;
+
+export interface SessionRpeLoad {
+  load: number;
+  rpe: number;
+  minutes: number;
+}
+
+export function sessionRpeLoad(session: StrengthSession): SessionRpeLoad | null {
+  if (session.sessionRpe === null || session.endedAt === null) return null;
+  const seconds = session.endedAt - session.startedAt;
+  const minutes = Math.round(seconds / 60);
+  if (seconds > SESSION_LOAD_MAX_S || minutes < 1) return null;
+  return { load: session.sessionRpe * minutes, rpe: session.sessionRpe, minutes };
+}
+
 export function oneRepMaxSet(sets: readonly StrengthSet[]): StrengthSet | null {
   let best: StrengthSet | null = null;
   for (const set of sets) {
