@@ -15,9 +15,10 @@ import {
 } from '@openhoop/analytics';
 import type { StressWindow } from '@openhoop/analytics';
 import { STRESS_HISTORY_DAYS } from '../thresholds';
-import type { DayRecord, WorkoutRecord } from '../store/types';
+import type { DayRecord, Derived, WorkoutRecord } from '../store/types';
 import { derive, lastValues, mean } from './derive';
 import type { DayInputs } from './inputs';
+import { runSlot } from './shadow';
 
 const BASELINE_DAYS = 14;
 const RESTING_HR_FALLBACK = 60;
@@ -34,10 +35,13 @@ function restingHrFor(d: DayInputs, restingHrTonight: number | null): number {
 export function effortValues(d: DayInputs, restingHrTonight: number | null): EffortPart {
   const { samples, start, end, calibration } = d;
   const rest = restingHrFor(d, restingHrTonight);
-  const maxHr = d.versions.maxHr.run({ profile: d.profile, year: d.year });
-
   const minuteHr = minuteMeans(samples, start, end);
-  const load = derive(dayLoad(minuteHr, rest, maxHr, calibration));
+  const loadWith = (max: number): Derived => derive(dayLoad(minuteHr, rest, max, calibration));
+  const maxHr = runSlot(d.slots.maxHr, d.versions.maxHr, { profile: d.profile, year: d.year }, 'maxHr', d.shadow, (max) => {
+    const { value, reason } = loadWith(max);
+    return { value, reason, features: { maxHr: max } };
+  });
+  const load = loadWith(maxHr);
   const counted = loadSum(minuteHr, rest, maxHr, calibration);
   const loadSoFar =
     load.value === null && counted.valid > 0 && counted.valid < LOAD_MIN_VALID_MINUTES && maxHr > rest

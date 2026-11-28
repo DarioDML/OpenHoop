@@ -1,0 +1,144 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ALGO, succeed } from '@openhoop/analytics';
+import type { Profile } from '@openhoop/analytics';
+import { ALGO_CHOICES_KEY, SLOTS, openStore, recomputeDays, shadowDays } from '../src/index';
+import type { DayRecord, DeviceRow, RecomputeOptions, SampleRow, Slots, Store } from '../src/index';
+import { openStrictDriver } from './strictDriver';
+import { TZ_S, simulateDays } from './sampleFactory';
+
+const PROFILE: Profile = { maxHr: 190, birthYear: null, restingHr: null };
+const DEVICE: Omit<DeviceRow, 'id'> = {
+  bleId: 'AA:BB:CC',
+  name: 'Band',
+  model: '5.0',
+  firmware: '50.43.2.0',
+  serial: 'SN1',
+  ownerSince: null,
+  configSnapshot: null,
+};
+
+const FAKE: Slots = {
+  ...SLOTS,
+  hrv: {
+    ...SLOTS.hrv,
+    candidates: [{ algo: 'hrv.fake@9', run: () => succeed(77, 1, 'hrv.fake@9') }],
+    probes: [{ algo: 'hrv.fake@9', probe: 'x=1', run: () => succeed(78, 1, 'hrv.fake@9') }],
+  },
+};
+
+function span(rows: SampleRow[]): { from: number; to: number } {
+  const first = rows[0];
+  const last = rows[rows.length - 1];
+  if (first === undefined || last === undefined) throw new Error('no rows');
+  return { from: first.t, to: last.t + 1 };
+}
+
+describe('recompute with choices and the shadow pass', () => {
+  let store: Store;
+  let deviceId: number;
+  let rows: SampleRow[];
+
+  const opts = (extra: Partial<RecomputeOptions> = {}): RecomputeOptions => ({
+    deviceId,
+    ...span(rows),
+    profile: PROFILE,
+    tzOffsetS: TZ_S,
+    slots: FAKE,
+    ...extra,
+  });
+
+  async function stored(): Promise<DayRecord[]> {
+    return store.listDays(deviceId, '0000-01-01', '9999-12-31');
+  }
+
+  async function snapshot(): Promise<string> {
+    const days = await stored();
+    const stages = await store.sleepStagesBetween(deviceId, 0, 4_000_000_000);
+    return JSON.stringify({ days, stages });
+  }
+
+  beforeAll(async () => {
+    store = await openStore(openStrictDriver());
+    deviceId = (await store.upsertDevice(DEVICE)).id;
+    rows = simulateDays(deviceId, { days: 3, workoutDays: [1] });
+    await store.insertSamples(rows);
+  });
+  afterAll(async () => {
+    await store.driver.close();
+  });
+
+  it('recompute uses the chosen version', async () => {
+    await recomputeDays(store, opts({ choices: { hrv: 'hrv.fake@9' } }));
+    const chosen = await stored();
+    expect(chosen).toHaveLength(3);
+    for (const day of chosen) expect(day.hrv).toMatchObject({ value: 77, algo: 'hrv.fake@9' });
+    await recomputeDays(store, opts());
+    for (const day of await stored()) {
+      expect(day.hrv.algo).toBe(ALGO.hrv);
+      expect(day.hrv.value).not.toBe(77);
+    }
+  });
+
+  it('recompute reads algo.choices from settings when choices are not passed', async () => {
+    await store.setSetting(ALGO_CHOICES_KEY, '{"hrv":"hrv.fake@9"}');
+    await recomputeDays(store, opts());
+    for (const day of await stored()) expect(day.hrv).toMatchObject({ value: 77, algo: 'hrv.fake@9' });
+    await store.setSetting(ALGO_CHOICES_KEY, '{}');
+    await recomputeDays(store, opts());
+  });
+
+  it('an unknown stored choice falls back to the current version', async () => {
+    await store.setSetting(ALGO_CHOICES_KEY, '{"hrv":"hrv.gone@4"}');
+    await recomputeDays(store, opts());
+    for (const day of await stored()) expect(day.hrv.algo).toBe(ALGO.hrv);
+    await store.setSetting(ALGO_CHOICES_KEY, '{}');
+  });
+
+  it('shadowDays writes nothing', async () => {
+    await recomputeDays(store, opts());
+    const before = await snapshot();
+    await shadowDays(store, opts({ choices: { hrv: 'hrv.fake@9' } }));
+    expect(await snapshot()).toBe(before);
+  });
+
+  it('shadowDays reports every version and probe per night', async () => {
+    const days = await shadowDays(store, opts());
+    expect(days).toHaveLength(3);
+    for (const day of days) {
+      const hrv = day.values.hrv ?? [];
+      expect(hrv.map((v) => [v.algo, v.probe])).toEqual([
+        [ALGO.hrv, null],
+        ['hrv.fake@9', null],
+        ['hrv.fake@9', 'x=1'],
+      ]);
+      expect(hrv[0]?.value).toBe(day.record.hrv.value);
+      expect(hrv.slice(1).map((v) => v.value)).toEqual([77, 78]);
+    }
+  });
+
+  it('the shadow record equals the stored record', async () => {
+    await recomputeDays(store, opts());
+    const days = await shadowDays(store, opts());
+    expect(days.map((d) => JSON.stringify(d.record))).toEqual((await stored()).map((d) => JSON.stringify(d)));
+  });
+
+  it('each slot reports the value the record shows under the current versions', async () => {
+    const days = await shadowDays(store, opts({ slots: SLOTS }));
+    for (const { record, values } of days) {
+      const only = (metric: keyof typeof values): number | null => {
+        const list = values[metric] ?? [];
+        expect(list).toHaveLength(1);
+        return list[0]?.value ?? null;
+      };
+      expect(only('hrv')).toBe(record.hrv.value);
+      expect(only('restingHr')).toBe(record.restingHr.value);
+      expect(only('respiratory')).toBe(record.respiratoryRate.value);
+      expect(only('skinTemp')).toBe(record.skinTempDeviationC.value);
+      expect(only('sleepScore')).toBe(record.sleep.score.value);
+      expect(only('readiness')).toBe(record.readiness.value);
+      expect(only('maxHr')).toBe(record.load.value);
+      expect(values.maxHr?.[0]?.features).toEqual({ maxHr: 190 });
+      expect(values.readiness?.[0]?.features?.['z']).toEqual(expect.any(Number));
+    }
+  });
+});

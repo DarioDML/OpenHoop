@@ -12,11 +12,15 @@ import {
 import type { Calibration, Night, Profile, Sample, SleepPeriod } from '@openhoop/analytics';
 import { FrameError, decodeFrame } from '@openhoop/protocol';
 import type { Packet } from '@openhoop/protocol';
+import { loadAlgoChoices } from './algoChoices';
+import type { AlgoChoices } from './algoChoices';
 import { SLOTS, activeVersions } from './candidates/index';
-import type { ActiveVersions } from './candidates/index';
+import type { ActiveVersions, Slots } from './candidates/index';
 import { missing } from './day/derive';
 import { effortValues } from './day/effort';
 import type { DayInputs, ShadowSink } from './day/inputs';
+import { shadowCollector } from './day/shadow';
+import type { ShadowDay } from './day/shadow';
 import { nightValues } from './day/night';
 import { readinessValues } from './day/readiness';
 import { skinValues } from './day/skin';
@@ -69,6 +73,8 @@ export interface RecomputeOptions {
   profile: Profile;
   tzOffsetS: number;
   calibration?: Calibration;
+  choices?: AlgoChoices;
+  slots?: Slots;
 }
 
 interface Context {
@@ -312,6 +318,7 @@ async function computeDay(
   start: number,
   end: number,
   history: readonly DayRecord[],
+  slots: Slots,
   versions: ActiveVersions,
   shadow: ShadowSink | null,
 ): Promise<ComputedDay | null> {
@@ -353,6 +360,7 @@ async function computeDay(
     existing: await ctx.store.getDay(ctx.deviceId, key),
     profile: ctx.profile,
     calibration: ctx.calibration,
+    slots,
     versions,
     shadow,
   };
@@ -404,7 +412,14 @@ async function firstAffectedDay(ctx: Context, from: number): Promise<number | nu
   return null;
 }
 
-export async function recomputeDays(store: Store, opts: RecomputeOptions): Promise<DayRecord[]> {
+type DayMode = 'store' | 'shadow';
+
+async function runDays(
+  store: Store,
+  opts: RecomputeOptions,
+  mode: DayMode,
+  onProgress?: (done: number, total: number) => void,
+): Promise<ShadowDay[]> {
   const { deviceId } = opts;
   const range = await store.sampleRange(deviceId);
   if (range === null) return [];
@@ -423,7 +438,8 @@ export async function recomputeDays(store: Store, opts: RecomputeOptions): Promi
     blocks: new Map(),
     wear: await loadWearChanges(store, deviceId),
   };
-  const versions = activeVersions(SLOTS, {});
+  const slots = opts.slots ?? SLOTS;
+  const versions = activeVersions(slots, opts.choices ?? (await loadAlgoChoices(store, slots)));
   const to = Math.min(opts.to, last + 1);
   let from = Math.max(opts.from, range.first);
   if (from >= to) return [];
@@ -437,22 +453,40 @@ export async function recomputeDays(store: Store, opts: RecomputeOptions): Promi
       continue;
     }
 
-    const out: DayRecord[] = [];
+    const total = Math.max(1, localDayIndex(to - 1, ctx.tz) - firstIndex + 1);
+    const out: ShadowDay[] = [];
     for (let index = firstIndex; ; index++) {
       const { start, end } = await dayWindow(ctx, index);
       if (start >= to || start > last) break;
+      onProgress?.(Math.min(index - firstIndex, total), total);
       if (end <= start) continue;
-      const computed = await computeDay(ctx, index, start, end, history, versions, null);
+      const collector = mode === 'shadow' ? shadowCollector() : null;
+      const computed = await computeDay(ctx, index, start, end, history, slots, versions, collector?.sink ?? null);
       if (computed === null) continue;
       const { record } = computed;
-      await store.replaceDay(record);
-      await store.replaceSleepStages(deviceId, start, end, computed.stages);
+      if (mode === 'store') {
+        await store.replaceDay(record);
+        await store.replaceSleepStages(deviceId, start, end, computed.stages);
+      }
       history.push(record);
       evictBefore(ctx, Math.min(end, localMidnight(index + 2, ctx.tz) - SCAN_BEFORE_S));
-      out.push(record);
+      out.push({ day: record.day, start, end, record, values: collector?.values() ?? {} });
     }
+    onProgress?.(total, total);
     return out;
   }
+}
+
+export async function recomputeDays(store: Store, opts: RecomputeOptions): Promise<DayRecord[]> {
+  return (await runDays(store, opts, 'store')).map((d) => d.record);
+}
+
+export async function shadowDays(
+  store: Store,
+  opts: RecomputeOptions,
+  onProgress?: (done: number, total: number) => void,
+): Promise<ShadowDay[]> {
+  return runDays(store, opts, 'shadow', onProgress);
 }
 
 export async function rebuildFromRaw(

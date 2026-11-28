@@ -4,6 +4,7 @@ import type { DayRecord, Derived } from '../store/types';
 import { missing } from './derive';
 import type { DayInputs } from './inputs';
 import type { NightValues } from './night';
+import { runSlot } from './shadow';
 
 type ReadinessPart = Pick<DayRecord, 'readiness' | 'readinessCalibrating' | 'readinessContributions'>;
 
@@ -38,7 +39,7 @@ export function readinessValues(d: DayInputs, night: NightValues['part'], score:
   if (hrv === null) return without(reasonOf(night.hrv), version.algo);
   if (sleepScore === null) return without(reasonOf(score), version.algo);
   if (rhr === null) return without(reasonOf(night.restingHr), version.algo);
-  const result = version.run({ history, hrv, sleepScore, rhr, calibration: d.calibration });
+  const result = runSlot(d.slots.readiness, version, { history, hrv, sleepScore, rhr, calibration: d.calibration }, 'readiness', d.shadow);
   if (!result.ok) return without(result.reason, result.algo);
   const c = result.value.contributions;
   return {

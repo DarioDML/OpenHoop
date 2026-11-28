@@ -2,6 +2,7 @@ import { ALGO, debtMs, sleepConsistency, sleepNeedMs } from '@openhoop/analytics
 import type { DayRecord } from '../store/types';
 import { derive, missing } from './derive';
 import type { DayInputs } from './inputs';
+import { runSlot } from './shadow';
 
 function mainNightSpan(day: DayRecord): { onset: number; offset: number } | null {
   const own = day.sleep.periods.filter((p) => !p.nap);
@@ -32,13 +33,8 @@ export function sleepScores(d: DayInputs): Pick<DayRecord['sleep'], 'need' | 'de
     return span === null ? [] : [span];
   });
   const consistency = sleepConsistency([...earlierNights.slice(-3), { onset: main.onset, offset: main.offset }], d.tz);
-  const score = d.versions.sleepScore.run({
-    asleepMs,
-    needMs,
-    consistency: consistency.ok ? consistency.value : null,
-    efficiency: null,
-    calibration,
-  });
+  const input = { asleepMs, needMs, consistency: consistency.ok ? consistency.value : null, efficiency: null, calibration };
+  const score = runSlot(d.slots.sleepScore, d.versions.sleepScore, input, 'sleepScore', d.shadow);
   return {
     need: { value: needMs / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed },
     debt: { value: debtMs(needMs, asleepMs, null, calibration) / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed },

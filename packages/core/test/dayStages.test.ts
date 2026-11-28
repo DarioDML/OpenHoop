@@ -86,6 +86,7 @@ function inputs(overrides: Partial<DayInputs>): DayInputs {
     existing: null,
     profile: PROFILE,
     calibration: DEFAULT_CALIBRATION,
+    slots: SLOTS,
     versions: activeVersions(SLOTS, {}),
     shadow: null,
     ...overrides,

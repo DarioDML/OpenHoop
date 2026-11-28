@@ -1,7 +1,9 @@
 import { ALGO, nightlySpo2 } from '@openhoop/analytics';
+import type { Outcome } from '@openhoop/analytics';
 import type { DayRecord } from '../store/types';
 import { derive, missing, unmeasuredAsMissing } from './derive';
 import type { DayInputs } from './inputs';
+import { runSlot } from './shadow';
 
 export interface NightValues {
   part: Pick<DayRecord, 'hrv' | 'restingHr' | 'respiratoryRate' | 'spo2'>;
@@ -9,7 +11,7 @@ export interface NightValues {
 }
 
 export function nightValues(d: DayInputs): NightValues {
-  const { measured, samples, versions } = d;
+  const { measured, samples, slots, versions, shadow } = d;
   if (measured === null) {
     return {
       part: {
@@ -22,9 +24,12 @@ export function nightValues(d: DayInputs): NightValues {
     };
   }
   const input = { samples, night: measured };
-  const hrv = unmeasuredAsMissing(versions.hrv.run(input), measured);
-  const rhr = unmeasuredAsMissing(versions.restingHr.run(input), measured);
-  const respiratory = unmeasuredAsMissing(versions.respiratory.run(input), measured);
+  const guarded = (outcome: Outcome<number>): Outcome<number> => unmeasuredAsMissing(outcome, measured);
+  const hrv = guarded(runSlot(slots.hrv, versions.hrv, input, 'hrv', shadow, (o) => slots.hrv.valueOf(guarded(o))));
+  const rhr = guarded(runSlot(slots.restingHr, versions.restingHr, input, 'restingHr', shadow, (o) => slots.restingHr.valueOf(guarded(o))));
+  const respiratory = guarded(
+    runSlot(slots.respiratory, versions.respiratory, input, 'respiratory', shadow, (o) => slots.respiratory.valueOf(guarded(o))),
+  );
   return {
     part: {
       hrv: derive(hrv),
