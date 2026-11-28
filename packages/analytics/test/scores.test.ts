@@ -103,6 +103,15 @@ describe('readiness', () => {
     }
   });
 
+  it('readiness exposes the summed z', () => {
+    const neutral = readiness({ history: [], hrv: 103.2555, sleepScore: 70, rhr: 59.08321 - c.rhrOffsetBpm });
+    expect(neutral.ok && neutral.value.z).toBeCloseTo(0, 9);
+    expect(neutral.ok && neutral.value.score).toBeCloseTo(100, 9);
+    const half = readiness({ history: [], hrv: 51.62775, sleepScore: 70, rhr: 59.08321 - c.rhrOffsetBpm });
+    expect(half.ok && half.value.z).toBeCloseTo(-0.7389, 4);
+    expect(half.ok && half.value.score).toBeCloseTo(47.76, 2);
+  });
+
   it('a strap RHR equal to the published reference reads as 4.6 bpm high', () => {
     const r = readiness({ history: [], hrv: 103.2555, sleepScore: 80, rhr: 59.08321 });
     expect(r.ok && r.value.score).toBeCloseTo(100 * Math.exp(-c.rhrWeight * c.rhrOffsetBpm), 9);

@@ -56,6 +56,28 @@ export const ALGO = {
   stages: 'stages.lr-hmm30s@1',
   strengthMotion: 'strength.motion@2',
   ecgMovement: 'ecg.movement-p75@1',
+  hrvTrend: 'hrv.trend7d@1',
+  offNight: 'flags.off-night@1',
+  sleepRegularity: 'sleep.regularity-sri@1',
+  sleepBank: 'sleep.bank@1',
+  hrDip: 'sleep.hr-dip@1',
+  loadTrend: 'load.trend-ewma@1',
+  hrRecovery: 'hrr.post-effort@1',
+  cadence: 'cadence.minute@1',
+  maxHr: 'hrmax.profile@1',
+  vo2max: 'vo2max.uth@1',
+  sessionLoad: 'strength.session-rpe@1',
+} as const;
+
+export const CANDIDATE_ALGO = {
+  hrv: 'hrv.rmssd5m@2',
+  restingHr: 'rhr.low3x5m@1',
+  respiratory: 'resp.rsa@2',
+  skinTemp: 'temp.night-mean@2',
+  readiness: 'readiness.rec-rhr@2',
+  readinessMapped: 'readiness.rec-rhr@3',
+  sleepScore: 'sleep.score@2',
+  maxHr: 'hrmax.observed60s@1',
 } as const;
 
 export type AlgoId = (typeof ALGO)[keyof typeof ALGO];

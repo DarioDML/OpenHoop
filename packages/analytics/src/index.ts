@@ -1,4 +1,4 @@
-export { ALGO } from './types';
+export { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 export type { AlgoId, BandStateName, Night, Outcome, Reason, Sample, SleepPeriod } from './types';
 export { cleanRr, rmssd } from './rr';
 export { nightlyHrv, restingHr } from './hrv';

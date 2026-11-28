@@ -18,6 +18,8 @@ export * from './rawStreams';
 export * from './strengthMotion';
 export * from './ecgSymptoms';
 export * from './ongoingNight';
+export * from './candidates/index';
+export * from './algoChoices';
 export * from './pipeline';
 export * from './redecode';
 export * from './retention';
