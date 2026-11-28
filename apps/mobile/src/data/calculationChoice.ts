@@ -87,20 +87,22 @@ export interface CalculationHost {
 }
 
 export async function switchCalculation(host: CalculationHost, metric: CandidateMetric, algo: string | null): Promise<void> {
-  host.patch({ calculation: { status: 'recalculating', metric, preview: null } });
+  const pending: CalculationState = { status: 'recalculating', metric, preview: null };
+  host.patch({ calculation: pending });
   try {
     await host.exclusive(async () => {
       host.patch({ algoChoices: await saveAlgoChoice(host.settings, metric, algo, host.slots) });
       await host.recomputeAll();
     });
-    host.patch({ calculation: IDLE_CALCULATION });
+    if (host.current().calculation === pending) host.patch({ calculation: IDLE_CALCULATION });
   } catch (error) {
-    host.patch({ calculation: { status: 'failed', metric, preview: null } });
+    if (host.current().calculation === pending) host.patch({ calculation: { status: 'failed', metric, preview: null } });
     host.fail(error);
   }
 }
 
 export async function runCalculationPreview(host: CalculationHost, metric: CandidateMetric, optionAlgo: string): Promise<void> {
+  if (host.current().calculation.status === 'recalculating') return;
   const pending: CalculationState = { status: 'previewing', metric, preview: null };
   host.patch({ calculation: pending });
   const { userData, vendorData } = host.current();

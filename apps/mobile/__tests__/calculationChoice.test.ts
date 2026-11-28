@@ -47,10 +47,10 @@ function series(optionAlgo: string): PreviewSeries {
   return { metric: 'hrv', inUseAlgo: ALGO.hrv, optionAlgo, points: [] };
 }
 
-function host(vendorUse: UserData['vendorUse'], hold = false): FakeHost {
+function host(vendorUse: UserData['vendorUse'], hold = false, holdRecompute = false): FakeHost {
   let chain: Promise<unknown> = Promise.resolve();
   let release = (): void => undefined;
-  const gate = hold ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve();
+  const gate = hold || holdRecompute ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve();
   const vendorData: VendorData = { cycles: [], sleeps: [], workouts: [], journal: [] };
   const h: FakeHost = {
     state: { calculation: IDLE_CALCULATION, algoChoices: {}, userData: { ...defaultUserData(), vendorUse }, vendorData },
@@ -67,10 +67,11 @@ function host(vendorUse: UserData['vendorUse'], hold = false): FakeHost {
     },
     recomputeAll: async () => {
       h.recomputes.push(h.state.calculation.status);
+      if (holdRecompute) await gate;
     },
     preview: async (_metric: CandidateMetric, optionAlgo: string, reference: VendorData | null) => {
       h.references.push(reference);
-      await gate;
+      if (hold) await gate;
       return series(optionAlgo);
     },
     current: () => h.state,
@@ -158,6 +159,30 @@ describe('calculation choice', () => {
     await Promise.all([preview, switching]);
     expect(h.recomputes).toEqual(['recalculating']);
     expect(h.state.calculation).toEqual(IDLE_CALCULATION);
+  });
+
+  it('a preview asked for while recalculating leaves the state at recalculating', async () => {
+    const h = host({ accuracy: true, history: true }, false, true);
+    const switching = switchCalculation(h, 'hrv', 'hrv.fake@9');
+    await Promise.resolve();
+    await runCalculationPreview(h, 'hrv', 'hrv.fake@9');
+    expect(h.state.calculation.status).toBe('recalculating');
+    h.release();
+    await switching;
+    expect(h.references).toEqual([]);
+    expect(h.state.calculation).toEqual(IDLE_CALCULATION);
+  });
+
+  it('a second switch keeps recalculating until the last one ends', async () => {
+    const h = host({ accuracy: true, history: true }, false, true);
+    const first = switchCalculation(h, 'hrv', 'hrv.fake@9');
+    const second = switchCalculation(h, 'hrv', null);
+    h.release();
+    await first;
+    expect(h.state.calculation.status).toBe('recalculating');
+    await second;
+    expect(h.state.calculation).toEqual(IDLE_CALCULATION);
+    expect(h.state.algoChoices).toEqual({});
   });
 
   it('an unknown calculation is refused without recomputing', async () => {
