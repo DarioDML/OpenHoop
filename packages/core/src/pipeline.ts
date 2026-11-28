@@ -19,7 +19,7 @@ import type { ActiveVersions, Slots } from './candidates/index';
 import { missing } from './day/derive';
 import { effortValues } from './day/effort';
 import type { DayInputs, ShadowSink } from './day/inputs';
-import { shadowCollector } from './day/shadow';
+import { activeAlgos, shadowCollector } from './day/shadow';
 import type { ShadowDay } from './day/shadow';
 import { nightValues } from './day/night';
 import { readinessValues } from './day/readiness';
@@ -440,6 +440,7 @@ async function runDays(
   };
   const slots = opts.slots ?? SLOTS;
   const versions = activeVersions(slots, opts.choices ?? (await loadAlgoChoices(store, slots)));
+  const active = activeAlgos(versions);
   const to = Math.min(opts.to, last + 1);
   let from = Math.max(opts.from, range.first);
   if (from >= to) return [];
@@ -470,7 +471,7 @@ async function runDays(
       }
       history.push(record);
       evictBefore(ctx, Math.min(end, localMidnight(index + 2, ctx.tz) - SCAN_BEFORE_S));
-      out.push({ day: record.day, start, end, record, values: collector?.values() ?? {} });
+      out.push({ day: record.day, start, end, record, active, values: collector?.values() ?? {} });
     }
     onProgress?.(total, total);
     return out;

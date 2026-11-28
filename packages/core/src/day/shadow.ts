@@ -1,15 +1,30 @@
-import type { AlgoSlot, AlgoVersion, CandidateMetric, ShadowNumber } from '../candidates/index';
+import type { ActiveVersions, AlgoSlot, AlgoVersion, CandidateMetric, ShadowNumber } from '../candidates/index';
 import type { DayRecord } from '../store/types';
 import type { ShadowSink, ShadowValue } from './inputs';
 
 export type ShadowValues = Readonly<Partial<Record<CandidateMetric, readonly ShadowValue[]>>>;
+
+export type ActiveAlgos = Readonly<Record<CandidateMetric, string>>;
 
 export interface ShadowDay {
   day: string;
   start: number;
   end: number;
   record: DayRecord;
+  active: ActiveAlgos;
   values: ShadowValues;
+}
+
+export function activeAlgos(versions: ActiveVersions): ActiveAlgos {
+  return {
+    hrv: versions.hrv.algo,
+    restingHr: versions.restingHr.algo,
+    respiratory: versions.respiratory.algo,
+    skinTemp: versions.skinTemp.algo,
+    readiness: versions.readiness.algo,
+    sleepScore: versions.sleepScore.algo,
+    maxHr: versions.maxHr.algo,
+  };
 }
 
 export function runSlot<I, O>(
