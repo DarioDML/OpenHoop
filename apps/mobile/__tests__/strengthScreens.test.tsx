@@ -89,7 +89,7 @@ function set(session: number, key: string, name: string, muscle: StrengthSet['mu
 }
 
 function finished(id: number, day: string, startedAt: number, sets: StrengthSet[], name = `Push ${id}`): StrengthSession {
-  return { id, templateId: null, name, day, startedAt, endedAt: startedAt + 3_000, exercises: [], sets };
+  return { id, templateId: null, name, day, startedAt, endedAt: startedAt + 3_000, sessionRpe: null, exercises: [], sets };
 }
 
 const DAY_1 = finished(1, '2026-11-18', NOW_S - 7 * 86_400, [
@@ -491,24 +491,33 @@ describe('motion during a session', () => {
     name: 'Push day',
     day: '2026-11-25',
     startedAt: NOW_S - 300,
-    endedAt: null,
+    endedAt: null, sessionRpe: null,
     exercises: [{ id: 12, sessionId: 4, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
     sets: [benchSet],
   };
-  const readable = { status: 'readable' as const, repsDetected: 8, tutS: 21, tempoS: 2.6, velocityLoss: 0.1, factor: 1.08 };
-  const motionOn = (sets: Record<number, typeof readable | { status: 'unreadable' | 'unmatched' | 'none'; repsDetected: null; tutS: null; tempoS: null; velocityLoss: null; factor: number }>) => ({
+  const readable = { status: 'readable' as const, repsDetected: 8, tutS: 21, tempoS: 2.6, intensityDrop: 0.1, factor: 1.08 };
+  const motionOn = (sets: Record<number, typeof readable | { status: 'unreadable' | 'unmatched' | 'none'; repsDetected: null; tutS: null; tempoS: null; intensityDrop: null; factor: number }>) => ({
     highRate: true,
     bandRecording: false,
     sets,
   });
 
-  it('shows what the band measured under a logged set', async () => {
+  it("the live screen shows the band's count as a suggestion", async () => {
     await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: motionOn({ 901: readable }) })));
-    expect(screen.getByText('Band: 8 reps · 21 s under tension · 2.6 s per rep')).toBeTruthy();
+    expect(screen.getByText('Band counted 8 reps, a suggestion beside your logged reps · 21 s · 2.6 s per rep')).toBeTruthy();
+  });
+
+  it('saving a set keeps the logged reps when the band counted more', async () => {
+    const logSet = jest.fn(async () => true);
+    const motionActions = { ...fixtureMotionActions(), liveReps: jest.fn(async () => 12) };
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions({ logSet }), { motion: motionOn({}), motionActions })));
+    await screen.findByText('Band counted 12 · Use');
+    await fireEvent.press(screen.getByTestId('live-log-lib:bench_press'));
+    await waitFor(() => expect(logSet).toHaveBeenCalledWith(4, expect.objectContaining({ exerciseKey: 'lib:bench_press', reps: 8 })));
   });
 
   it('says when motion could not be read or matched', async () => {
-    const unreadable = { status: 'unreadable' as const, repsDetected: null, tutS: null, tempoS: null, velocityLoss: null, factor: 1 };
+    const unreadable = { status: 'unreadable' as const, repsDetected: null, tutS: null, tempoS: null, intensityDrop: null, factor: 1 };
     const view = await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: motionOn({ 901: unreadable }) })));
     expect(screen.getByText('Motion not readable for this exercise')).toBeTruthy();
     await view.unmount();
@@ -555,12 +564,12 @@ describe('motion during a session', () => {
     expect(screen.queryByTestId('live-motion')).toBeNull();
   });
 
-  it('marks the muscle rows that had motion and keeps plain volume until the factor is switched on', async () => {
+  it('marks the muscle rows that had motion and keeps plain volume', async () => {
     const done: StrengthSession = { ...running, endedAt: NOW_S, sets: [benchSet] };
     await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [done] }), actions(), { motion: motionOn({ 901: readable }) })));
     expect(screen.getByText('1 of 1 sets with motion')).toBeTruthy();
     expect(within(screen.getByTestId('summary-load-rows')).getByText(/480/)).toBeTruthy();
-    expect(screen.getByText(/weighted by rep tempo/)).toBeTruthy();
+    expect(screen.getByText(/does not change it/)).toBeTruthy();
   });
 });
 
@@ -571,7 +580,7 @@ describe('live session', () => {
     name: 'Push day',
     day: '2026-11-25',
     startedAt: NOW_S - 125,
-    endedAt: null,
+    endedAt: null, sessionRpe: null,
     exercises: [{ id: 11, sessionId: 3, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
     sets: [],
   };
@@ -884,6 +893,39 @@ describe('workout summary', () => {
     await waitFor(() => expect(screen.getByTestId('summary-load-missing')).toHaveTextContent('no Load: no heart rate recorded'));
   });
 
+  it('the summary asks for the rating and then shows the session load', async () => {
+    mockParams = { id: '2' };
+    const setSessionRpe = jest.fn(async () => true);
+    const view = await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [DAY_2] }), actions({ setSessionRpe }))));
+    expect(screen.getByText('How hard was the whole session?')).toBeTruthy();
+    expect(screen.getByText('Rest')).toBeTruthy();
+    expect(screen.getByText('Maximal')).toBeTruthy();
+    expect(screen.queryByTestId('summary-session-load-value')).toBeNull();
+    for (let rating = 0; rating <= 10; rating++) expect(screen.getByTestId(`summary-rpe-${rating}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('summary-rpe-6'));
+    expect(setSessionRpe).toHaveBeenCalledWith(2, 6);
+    await view.rerender(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [{ ...DAY_2, sessionRpe: 6 }] }), actions({ setSessionRpe }))));
+    expect(screen.getByTestId('summary-session-load-value')).toHaveTextContent('300');
+    expect(screen.getByTestId('summary-session-load-caption')).toHaveTextContent('6 × 50 min');
+    await fireEvent.press(screen.getByTestId('summary-rpe-8'));
+    expect(setSessionRpe).toHaveBeenLastCalledWith(2, 8);
+  });
+
+  it('shows the rating but no session load for a session over 6 hours', async () => {
+    mockParams = { id: '2' };
+    const long = { ...DAY_2, sessionRpe: 6, endedAt: DAY_2.startedAt + 7 * 3_600 };
+    await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [long] }), actions())));
+    expect(screen.getByTestId('summary-rpe-6')).toBeTruthy();
+    expect(screen.queryByTestId('summary-session-load-value')).toBeNull();
+    expect(screen.getByTestId('summary-session-load-none')).toHaveTextContent('No session load: it needs a session that ended and lasted from 1 minute to 6 hours.');
+  });
+
+  it('gives no reason line before a rating is picked', async () => {
+    mockParams = { id: '2' };
+    await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [DAY_2] }), actions())));
+    expect(screen.queryByTestId('summary-session-load-none')).toBeNull();
+  });
+
   it('shares the summary as an image through the existing share path', async () => {
     mockParams = { id: '2' };
     jest.mocked(isAvailableAsync).mockResolvedValue(true);
@@ -939,7 +981,7 @@ describe('exercise details', () => {
   it('shows the estimated 1RM with its formula, history and heaviest set', async () => {
     mockParams = { key: 'lib:bench_press' };
     await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [DAY_1, DAY_2] }), actions())));
-    expect(screen.getByTestId('exercise-rm-value')).toHaveTextContent('99.2 kg');
+    expect(screen.getByTestId('exercise-rm-value')).toHaveTextContent('99 kg');
     expect(screen.getByText('Estimate')).toBeTruthy();
     expect(screen.getByText(/Epley’s formula \(1985\)/)).toBeTruthy();
     expect(within(screen.getByTestId('exercise-heaviest')).getByText(/90/)).toBeTruthy();
@@ -951,13 +993,23 @@ describe('exercise details', () => {
   it('leads with the best set and lists personal records', async () => {
     mockParams = { key: 'lib:bench_press' };
     await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [DAY_1, DAY_2] }), actions())));
-    expect(screen.getByTestId('exercise-best-value')).toHaveTextContent('85 × 5 kg');
-    expect(screen.getByText(/Est\. 1-rep max 99\.2 kg/)).toBeTruthy();
+    expect(screen.getByTestId('exercise-best-value')).toHaveTextContent('90 × 3 kg');
+    expect(screen.getByText(/Est\. 1-rep max 99 kg/)).toBeTruthy();
     expect(screen.getByTestId('exercise-heaviest')).toHaveTextContent(/90 kg × 3/);
     expect(screen.getByTestId('exercise-pr-reps')).toHaveTextContent(/Most reps at 80 kg.*5/);
     expect(screen.getByTestId('exercise-pr-volume')).toHaveTextContent(/Best volume.*800 kg/);
     expect(screen.getByTestId('exercise-entry-2')).toHaveTextContent(/5 × 85 kg · 3 × 90 kg/);
     expect(screen.getByTestId('exercise-entry-1')).toHaveTextContent(/2 × 5 · 80 kg/);
+  });
+
+  it('marks a deadlift estimate as less certain and leaves a bench estimate unmarked', async () => {
+    const lift = finished(3, '2026-11-25', NOW_S - 3_600, [set(3, 'lib:deadlift', 'Deadlift', 'back', 5, 120)]);
+    mockParams = { key: 'lib:deadlift' };
+    await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [lift] }), actions())));
+    expect(screen.getByTestId('exercise-rm-lower')).toHaveTextContent('Less certain for deadlifts');
+    mockParams = { key: 'lib:bench_press' };
+    await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [DAY_2] }), actions())));
+    expect(screen.queryByTestId('exercise-rm-lower')).toBeNull();
   });
 
   it('gives no estimate for bodyweight work', async () => {

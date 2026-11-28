@@ -48,6 +48,7 @@ const LABELS: Readonly<Record<keyof typeof PARITY, TranslationKey>> = {
   stages: 'stage.title',
   jetLag: 'sleepx.jetLag',
   vo2max: 'health.metrics.vo2max',
+  sessionLoad: 'metric.sessionLoad',
   pillars: 'health.hub.pillars',
   bodyAge: 'health.hub.bodyAge',
   route: 'route.accuracyLabel',

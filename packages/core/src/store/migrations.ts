@@ -538,7 +538,11 @@ CREATE TABLE strength_set_motion (
 ALTER TABLE ecg_recordings ADD COLUMN movement_g REAL CHECK (movement_g IS NULL OR movement_g >= 0);
 `;
 
-export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18];
+const V19 = `
+ALTER TABLE strength_sessions ADD COLUMN session_rpe INTEGER CHECK (session_rpe IS NULL OR (session_rpe BETWEEN 0 AND 10));
+`;
+
+export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

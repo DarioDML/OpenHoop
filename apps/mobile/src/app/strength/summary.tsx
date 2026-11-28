@@ -6,6 +6,7 @@ import { singleParam } from '@/data/dailyDerived';
 import { useAppData } from '@/data/context';
 import {
   LOAD_BUCKET_S,
+  SESSION_RPE_RANGE,
   durationS,
   exerciseVolumes,
   finishedSessions,
@@ -16,6 +17,7 @@ import {
   newRecords,
   sessionLoad,
   sessionRecords,
+  sessionRpeLoad,
   sessionTotals,
   type HeartRateStats,
   type SessionLoad,
@@ -25,7 +27,7 @@ import { useT } from '@/i18n/useT';
 import { StatRow, StatTile } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
-import { Chip } from '@/ui/Chip';
+import { Chip, Pill } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
 import type { ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
@@ -41,6 +43,7 @@ import { IconButton, goBack } from '@/ui/TopBar';
 import { spacing, useTheme } from '@/ui/theme';
 
 const HR_BUCKET_S = 10;
+const RATINGS = Array.from({ length: SESSION_RPE_RANGE.max - SESSION_RPE_RANGE.min + 1 }, (_, i) => SESSION_RPE_RANGE.min + i);
 
 export default function StrengthSummaryScreen() {
   const { t } = useT();
@@ -108,11 +111,8 @@ export default function StrengthSummaryScreen() {
   const exercises = exerciseVolumes(session.sets);
   const oneRepMaxRecords = newRecords(session, strength.sessions);
   const records = sessionRecords(session, strength.sessions);
-  const factors = new Map(session.sets.flatMap((set): [number, number][] => {
-    const view = motion.sets[set.id];
-    return view?.status === 'readable' ? [[set.id, view.factor]] : [];
-  }));
-  const muscles = muscleLoad(session.sets, factors);
+  const motionSetIds = new Set(session.sets.filter((set) => motion.sets[set.id]?.status === 'readable').map((set) => set.id));
+  const muscles = muscleLoad(session.sets, motionSetIds);
   const intensity = muscleIntensity(muscles);
   const volume = labels.volume(totals.volumeKg);
   const time = formatClockTimer(durationS(session, 0));
@@ -122,6 +122,12 @@ export default function StrengthSummaryScreen() {
     term: 'load',
     index: days.length === 0 ? 0 : dayIndex,
     shown: { value: loadValue, unit: null, reason: load === undefined || load.value !== null ? null : t(loadReasonKey(load.reason)) },
+  };
+  const rpeLoad = sessionRpeLoad(session);
+  const sessionLoadTarget: ExplainTarget = {
+    term: 'sessionLoad',
+    index: days.length === 0 ? 0 : dayIndex,
+    shown: { value: rpeLoad === null ? null : labels.num(rpeLoad.load, 0), unit: null, reason: null },
   };
   const trained = muscles.filter((row) => row.sets > 0);
   const figureSummary =
@@ -200,6 +206,40 @@ export default function StrengthSummaryScreen() {
         <MuscleLoadRows rows={muscles} testID="summary-load-rows" />
       </Card>
 
+      <Card testID="summary-rpe">
+        <CardHeader title={t('strength.rpe.ask')} />
+        <View testID="summary-rpe-chips" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {RATINGS.map((rating) => (
+            <Pill key={rating} label={`${rating}`} selected={session.sessionRpe === rating} onPress={() => void strengthActions.setSessionRpe(session.id, rating)} testID={`summary-rpe-${rating}`} />
+          ))}
+        </View>
+        <View testID="summary-rpe-ends" style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
+          <AppText variant="caption" muted>
+            {t('strength.rpe.low')}
+          </AppText>
+          <AppText variant="caption" muted>
+            {t('strength.rpe.high')}
+          </AppText>
+        </View>
+        {rpeLoad === null ? (
+          session.sessionRpe === null ? null : (
+            <AppText variant="caption" muted testID="summary-session-load-none">
+              {t('strength.sessionLoad.none')}
+            </AppText>
+          )
+        ) : (
+          <View testID="summary-session-load-row" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.md, rowGap: spacing.xs }}>
+            <MetricName target={sessionLoadTarget} label={t('metric.sessionLoad')} variant="capSmall" muted={false} testID="summary-session-load-name" />
+            <Num size={30} testID="summary-session-load-value">
+              {labels.num(rpeLoad.load, 0)}
+            </Num>
+            <AppText variant="caption" muted numeric testID="summary-session-load-caption">
+              {t('strength.sessionLoad.caption', { rpe: rpeLoad.rpe, minutes: rpeLoad.minutes })}
+            </AppText>
+          </View>
+        )}
+      </Card>
+
       <Card testID="summary-records">
         <CardHeader title={t('strength.summary.records')} />
         {records.length === 0 ? (
@@ -218,7 +258,7 @@ export default function StrengthSummaryScreen() {
         </AppText>
       </Card>
 
-      <LevelNote level={factors.size > 0 ? 'D' : 'C'} text={t(factors.size > 0 ? 'strength.summary.loadBodyMotion' : 'strength.summary.loadBody')} testID="summary-level" />
+      <LevelNote level={motionSetIds.size > 0 ? 'D' : 'C'} text={t(motionSetIds.size > 0 ? 'strength.summary.loadBodyMotion' : 'strength.summary.loadBody')} testID="summary-level" />
 
       <StatRow>
         <StatTile label={t('strength.summary.sets')} value={`${totals.sets}`} testID="summary-sets" />

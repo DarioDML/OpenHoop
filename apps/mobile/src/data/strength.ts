@@ -1,4 +1,5 @@
 import type {
+  SESSION_RPE_RANGE as CoreSessionRpeRange,
   STRENGTH_LIMITS as CoreLimits,
   CustomExercise,
   MuscleGroup,
@@ -227,12 +228,43 @@ export function setVolumeKg(set: { reps: number; weightKg: number }): number {
   return set.reps * set.weightKg;
 }
 
-export const ONE_RM_MAX_REPS = 12;
+export const ONE_RM_MAX_REPS = 10;
 
 /** Epley (1985): 1RM ≈ weight × (1 + reps / 30). An estimate, not a tested maximum. */
 export function epleyOneRepMax(weightKg: number, reps: number): number | null {
   if (!Number.isFinite(weightKg) || !Number.isInteger(reps) || weightKg <= 0 || reps < 1 || reps > ONE_RM_MAX_REPS) return null;
   return reps === 1 ? weightKg : weightKg * (1 + reps / 30);
+}
+
+export const SESSION_RPE_RANGE = { min: 0, max: 10 } as const satisfies typeof CoreSessionRpeRange;
+
+export const SESSION_LOAD_MAX_S = 21_600;
+
+export interface SessionRpeLoad {
+  load: number;
+  rpe: number;
+  minutes: number;
+}
+
+export function sessionRpeLoad(session: StrengthSession): SessionRpeLoad | null {
+  if (session.sessionRpe === null || session.endedAt === null) return null;
+  const seconds = session.endedAt - session.startedAt;
+  const minutes = Math.round(seconds / 60);
+  if (seconds > SESSION_LOAD_MAX_S || minutes < 1) return null;
+  return { load: session.sessionRpe * minutes, rpe: session.sessionRpe, minutes };
+}
+
+export function oneRepMaxSet(sets: readonly StrengthSet[]): StrengthSet | null {
+  let best: StrengthSet | null = null;
+  for (const set of sets) {
+    if (epleyOneRepMax(set.weightKg, set.reps) === null) continue;
+    if (best === null || set.weightKg > best.weightKg || (set.weightKg === best.weightKg && set.reps < best.reps)) best = set;
+  }
+  return best;
+}
+
+export function lowerConfidenceOneRm(exerciseKey: string): boolean {
+  return exerciseKey.includes('deadlift');
 }
 
 export interface SessionTotals {
@@ -255,14 +287,15 @@ export interface TopSet {
 }
 
 function topSetOf(sets: readonly StrengthSet[]): TopSet | null {
+  const estimated = oneRepMaxSet(sets);
+  if (estimated !== null) return { reps: estimated.reps, weightKg: estimated.weightKg, oneRepMaxKg: epleyOneRepMax(estimated.weightKg, estimated.reps) };
   let best: TopSet | null = null;
   let bestScore = -1;
   for (const set of sets) {
-    const oneRepMaxKg = epleyOneRepMax(set.weightKg, set.reps);
-    const score = oneRepMaxKg ?? (set.weightKg > 0 ? set.weightKg * (1 + set.reps / 30) : set.reps);
+    const score = set.weightKg > 0 ? set.weightKg * (1 + set.reps / 30) : set.reps;
     if (score > bestScore) {
       bestScore = score;
-      best = { reps: set.reps, weightKg: set.weightKg, oneRepMaxKg };
+      best = { reps: set.reps, weightKg: set.weightKg, oneRepMaxKg: null };
     }
   }
   return best;
@@ -308,23 +341,19 @@ export interface MuscleLoad {
   motionSets: number;
 }
 
-export const MOTION_FACTOR_ENABLED = false;
-
 /**
  * Muscular load: volume load (reps × weight, in kg) summed per primary muscle group, with the
  * set count next to it. No secondary muscles; bodyweight sets (weight 0) add sets but no volume.
- * A set the band measured carries a tempo factor (0.7–1.3); it weights the set's volume only
- * once the factor is switched on, and motionSets counts those sets either way.
+ * motionSets counts the sets whose wrist motion was readable.
  */
-export function muscleLoad(sets: readonly StrengthSet[], factors: ReadonlyMap<number, number> = new Map(), applyFactors: boolean = MOTION_FACTOR_ENABLED): MuscleLoad[] {
-  const volume = (set: StrengthSet): number => setVolumeKg(set) * (applyFactors ? (factors.get(set.id) ?? 1) : 1);
-  const total = sets.reduce((sum, set) => sum + volume(set), 0);
+export function muscleLoad(sets: readonly StrengthSet[], motionSetIds: ReadonlySet<number> = new Set()): MuscleLoad[] {
+  const total = sets.reduce((sum, set) => sum + setVolumeKg(set), 0);
   const rows: MuscleLoad[] = [];
   for (const muscle of MUSCLE_GROUPS) {
     const own = sets.filter((set) => set.muscle === muscle);
     if (own.length === 0) continue;
-    const volumeKg = own.reduce((sum, set) => sum + volume(set), 0);
-    rows.push({ muscle, sets: own.length, volumeKg, share: total > 0 ? volumeKg / total : null, motionSets: own.filter((set) => factors.has(set.id)).length });
+    const volumeKg = own.reduce((sum, set) => sum + setVolumeKg(set), 0);
+    rows.push({ muscle, sets: own.length, volumeKg, share: total > 0 ? volumeKg / total : null, motionSets: own.filter((set) => motionSetIds.has(set.id)).length });
   }
   return rows.sort((a, b) => b.volumeKg - a.volumeKg || b.sets - a.sets);
 }
@@ -368,12 +397,8 @@ export function activeSession(sessions: readonly StrengthSession[]): StrengthSes
 }
 
 function bestOneRepMax(sets: readonly StrengthSet[]): number | null {
-  let best: number | null = null;
-  for (const set of sets) {
-    const value = epleyOneRepMax(set.weightKg, set.reps);
-    if (value !== null && (best === null || value > best)) best = value;
-  }
-  return best;
+  const set = oneRepMaxSet(sets);
+  return set === null ? null : epleyOneRepMax(set.weightKg, set.reps);
 }
 
 export function newRecords(session: StrengthSession, all: readonly StrengthSession[]): string[] {
@@ -520,8 +545,9 @@ export interface BestSet extends DatedSet {
 export function bestSet(history: ExerciseHistory): BestSet | null {
   let best: BestSet | null = null;
   for (const entry of [...history.entries].reverse()) {
+    const estimated = oneRepMaxSet(entry.sets);
     for (const set of entry.sets) {
-      const oneRepMaxKg = epleyOneRepMax(set.weightKg, set.reps);
+      const oneRepMaxKg = set === estimated ? epleyOneRepMax(set.weightKg, set.reps) : null;
       const candidate: BestSet = { reps: set.reps, weightKg: set.weightKg, day: entry.day, oneRepMaxKg };
       if (best === null || betterSet(candidate, best)) best = candidate;
     }

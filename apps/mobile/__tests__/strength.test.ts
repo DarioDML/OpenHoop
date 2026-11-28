@@ -12,10 +12,12 @@ import {
   formatClockTimer,
   heartRateStats,
   libraryIdOf,
-  MOTION_FACTOR_ENABLED,
+  lowerConfidenceOneRm,
   muscleLoad,
   newRecords,
+  oneRepMaxSet,
   restRemainingS,
+  sessionRpeLoad,
   sessionTotals,
   sessionsThisWeek,
   setVolumeKg,
@@ -42,7 +44,7 @@ function set(overrides: Partial<StrengthSet> & Pick<StrengthSet, 'exerciseKey' |
 }
 
 function session(id: number, day: string, sets: StrengthSet[], endedAt: number | null = id * 100 + 60): StrengthSession {
-  return { id, templateId: null, name: `S${id}`, day, startedAt: id * 100, endedAt, exercises: [], sets: sets.map((entry) => ({ ...entry, sessionId: id })) };
+  return { id, templateId: null, name: `S${id}`, day, startedAt: id * 100, endedAt, sessionRpe: null, exercises: [], sets: sets.map((entry) => ({ ...entry, sessionId: id })) };
 }
 
 describe('library', () => {
@@ -130,15 +132,47 @@ describe('estimated 1RM (Epley 1985)', () => {
     expect(epleyOneRepMax(100, 1)).toBe(100);
     expect(epleyOneRepMax(100, 5)).toBeCloseTo(116.667, 3);
     expect(epleyOneRepMax(80, 10)).toBeCloseTo(106.667, 3);
-    expect(epleyOneRepMax(60, 12)).toBeCloseTo(84, 5);
+    expect(epleyOneRepMax(100, 10)).toBeCloseTo(133.333, 3);
   });
 
-  it('gives no estimate for bodyweight, over 12 reps or invalid input', () => {
+  it('gives no estimate for bodyweight, over 10 reps or invalid input', () => {
     expect(epleyOneRepMax(0, 5)).toBeNull();
-    expect(epleyOneRepMax(100, 13)).toBeNull();
+    expect(epleyOneRepMax(100, 11)).toBeNull();
     expect(epleyOneRepMax(100, 0)).toBeNull();
     expect(epleyOneRepMax(100, 2.5)).toBeNull();
     expect(epleyOneRepMax(Number.NaN, 5)).toBeNull();
+  });
+});
+
+describe('1RM from the heaviest low-rep set', () => {
+  const bench = 'lib:bench_press';
+
+  it('estimates from the heaviest set of 1 to 10 reps, not the highest extrapolation', () => {
+    const sets = [set({ exerciseKey: bench, reps: 3, weightKg: 100 }), set({ exerciseKey: bench, reps: 10, weightKg: 90 })];
+    expect(oneRepMaxSet(sets)).toMatchObject({ reps: 3, weightKg: 100 });
+    const history = exerciseHistory([session(1, '2026-11-02', sets)], bench);
+    expect(history.bestOneRepMax?.kg).toBeCloseTo(110, 5);
+  });
+
+  it('gives a tie in weight to the set with fewer reps', () => {
+    const sets = [set({ exerciseKey: bench, reps: 5, weightKg: 100 }), set({ exerciseKey: bench, reps: 3, weightKg: 100 })];
+    expect(oneRepMaxSet(sets)).toMatchObject({ reps: 3 });
+    expect(exerciseHistory([session(1, '2026-11-02', sets)], bench).bestOneRepMax?.kg).toBeCloseTo(110, 5);
+  });
+
+  it('gives no estimate above 10 reps', () => {
+    const sets = [set({ exerciseKey: bench, reps: 12, weightKg: 60 }), set({ exerciseKey: bench, reps: 15, weightKg: 50 })];
+    expect(oneRepMaxSet(sets)).toBeNull();
+    expect(oneRepMaxSet([set({ exerciseKey: bench, reps: 8, weightKg: 0 })])).toBeNull();
+    const history = exerciseHistory([session(1, '2026-11-02', sets)], bench);
+    expect(history.bestOneRepMax).toBeNull();
+    expect(history.entries[0]?.topSet?.oneRepMaxKg).toBeNull();
+  });
+
+  it('marks a deadlift estimate as less certain', () => {
+    expect(lowerConfidenceOneRm('lib:deadlift')).toBe(true);
+    expect(lowerConfidenceOneRm('lib:romanian_deadlift')).toBe(true);
+    expect(lowerConfidenceOneRm('lib:bench_press')).toBe(false);
   });
 });
 
@@ -173,21 +207,33 @@ describe('muscular load with motion', () => {
   const bench = set({ id: 1, exerciseKey: 'lib:bench_press', muscle: 'chest', reps: 10, weightKg: 100 });
   const press = set({ id: 2, exerciseKey: 'lib:overhead_press', muscle: 'shoulders', reps: 10, weightKg: 40 });
 
-  it('stays plain volume while the motion factor is switched off', () => {
-    expect(MOTION_FACTOR_ENABLED).toBe(false);
-    const load = muscleLoad([bench, press], new Map([[1, 1.2]]));
+  it('is plain volume per muscle and counts the sets with readable motion', () => {
+    const load = muscleLoad([bench, press], new Set([1]));
     expect(load.map((row) => [row.muscle, row.volumeKg, row.motionSets])).toEqual([
       ['chest', 1000, 1],
       ['shoulders', 400, 0],
     ]);
+    expect(muscleLoad([bench, press]).map((row) => row.motionSets)).toEqual([0, 0]);
+  });
+});
+
+describe('session load from the session rating', () => {
+  const rated = (rpe: number | null, endedAt: number | null, minutes = 52): StrengthSession => ({
+    ...session(1, '2026-11-02', [], endedAt === null ? null : 100 + minutes * 60),
+    sessionRpe: rpe,
   });
 
-  it('weights a set with motion by its factor once the factor is switched on', () => {
-    const load = muscleLoad([bench, press], new Map([[1, 1.2]]), true);
-    expect(load.map((row) => [row.muscle, row.volumeKg])).toEqual([
-      ['chest', 1200],
-      ['shoulders', 400],
-    ]);
+  it('is rating times minutes', () => {
+    expect(sessionRpeLoad(rated(6, 1))).toEqual({ load: 312, rpe: 6, minutes: 52 });
+    expect(sessionRpeLoad(rated(0, 1))).toEqual({ load: 0, rpe: 0, minutes: 52 });
+    expect(sessionRpeLoad(rated(10, 1, 1))).toEqual({ load: 10, rpe: 10, minutes: 1 });
+  });
+
+  it('has no load without a rating, an end or above 6 hours', () => {
+    expect(sessionRpeLoad(rated(null, 1))).toBeNull();
+    expect(sessionRpeLoad(rated(6, null))).toBeNull();
+    expect(sessionRpeLoad(rated(6, 1, 360))?.load).toBe(2160);
+    expect(sessionRpeLoad(rated(6, 1, 361))).toBeNull();
   });
 });
 
@@ -214,7 +260,7 @@ describe('history and records', () => {
     expect(history.entries.map((entry) => entry.day)).toEqual(['2026-11-16', '2026-11-09', '2026-11-02']);
     expect(history.totalSets).toBe(4);
     expect(history.bestOneRepMax?.day).toBe('2026-11-09');
-    expect(history.bestOneRepMax?.kg).toBeCloseTo(99.16667, 4);
+    expect(history.bestOneRepMax?.kg).toBeCloseTo(99, 4);
     expect(history.heaviest).toEqual({ weightKg: 90, reps: 3, day: '2026-11-09' });
     expect(exerciseHistory(sessions, 'lib:squat').entries).toEqual([]);
   });

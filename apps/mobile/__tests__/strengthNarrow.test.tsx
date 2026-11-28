@@ -1,0 +1,57 @@
+import type { StrengthSession, StrengthSet } from '@openhoop/core';
+import { render, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+
+import { FIXTURE_NOW, withAppData } from './support/appData';
+
+const mockWindow = { width: 360, height: 780, scale: 3, fontScale: 1.3 };
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => mockWindow,
+}));
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({ id: '2' }),
+  Stack: { Screen: () => null },
+  Link: ({ children }: { children: ReactNode }) => children,
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+import StrengthSummaryScreen from '@/app/strength/summary';
+
+const START = Math.floor(FIXTURE_NOW.getTime() / 1000) - 86_400;
+
+const BENCH: StrengthSet = { id: 1, sessionId: 2, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null, doneAt: START + 600 };
+
+function rated(sessionRpe: number | null): StrengthSession {
+  return { id: 2, templateId: null, name: 'Push', day: '2026-11-24', startedAt: START, endedAt: START + 3_120, sessionRpe, exercises: [], sets: [BENCH] };
+}
+
+function style(id: string): ViewStyle & TextStyle {
+  return StyleSheet.flatten<ViewStyle & TextStyle>(screen.getByTestId(id).props.style) ?? {};
+}
+
+beforeEach(() => {
+  jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+describe('Strength summary at 360 dp and 1.3x text', () => {
+  it('holds at 360 dp with font scale 1.3', async () => {
+    await render(withAppData(<StrengthSummaryScreen />, 'en', { strength: { customExercises: [], templates: [], sessions: [rated(6)] } }));
+    expect(style('summary-rpe-chips').flexWrap).toBe('wrap');
+    expect(style('summary-rpe-ends').flexDirection).toBe('row');
+    expect(style('summary-session-load-row').flexWrap).toBe('wrap');
+    expect(screen.getByTestId('summary-session-load-value')).toHaveTextContent('312');
+    expect(screen.getByTestId('summary-session-load-caption')).toHaveTextContent('6 × 52 min');
+  });
+});

@@ -157,7 +157,7 @@ describe('body age contributors', () => {
   });
 
   it('counts strength days per week against the WHO two days', () => {
-    const session = (id: number, day: string): StrengthSession => ({ id, templateId: null, name: 'Push', day, startedAt: 1000, endedAt: 1000 + 45 * 60, exercises: [], sets: [] });
+    const session = (id: number, day: string): StrengthSession => ({ id, templateId: null, name: 'Push', day, startedAt: 1000, endedAt: 1000 + 45 * 60, sessionRpe: null, exercises: [], sets: [] });
     const strength = contributorById(input({ sessions: [session(1, addDays(today, -2)), session(2, addDays(today, -9)), session(3, addDays(today, -40))] }), 'strength');
     expect(strength.value).toBeCloseTo(2 / 4, 9);
     expect(strength.minutes).toBeCloseTo(90 / 4, 9);

@@ -14,6 +14,7 @@ import {
   deleteStrengthTemplate,
   emptyStrengthData,
   finishStrengthSession,
+  setSessionRpe,
   insertCustomExercise,
   listStrengthData,
   removeStrengthSessionExercise,
@@ -143,7 +144,7 @@ import {
   type DonationDay,
   type DonationProgress,
 } from '@openhoop/core';
-import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, toMotionSecond } from '@openhoop/core';
+import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
 import type { StrengthSession } from '@openhoop/core';
 import { ALGO, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
@@ -1001,6 +1002,7 @@ export class AppController {
         });
       }
       await this.backfillEcgMovement(deviceId, conn.session.clockOffsetS() ?? 0);
+      await this.reanalyseMotion(deviceId, conn.session.clockOffsetS() ?? 0);
       const computeMs = Date.now() - computeStarted;
       const after = await store.getSyncState(deviceId);
       this.lastSyncAt = after?.lastSyncAt ?? this.lastSyncAt;
@@ -1913,7 +1915,7 @@ export class AppController {
       const rows = await listSetMotion(driver, this.snapshot.strength.sessions.map((session) => session.id));
       const sets: Record<number, SetMotionView> = {};
       for (const [id, row] of rows) {
-        sets[id] = { status: row.status, repsDetected: row.repsDetected, tutS: row.tutS, tempoS: row.tempoS, velocityLoss: row.velocityLoss, factor: row.factor };
+        sets[id] = { status: row.status, repsDetected: row.repsDetected, tutS: row.tutS, tempoS: row.tempoS, intensityDrop: row.intensityDrop, factor: row.factor };
       }
       this.patch({ motion: { ...this.snapshot.motion, sets } });
     } catch (error) {
@@ -1939,6 +1941,15 @@ export class AppController {
     const result = await afterSignals(driver, deviceId, range, offsetS);
     if (result.sessions > 0) await this.refreshSetMotion();
     if (result.ecg > 0 && this.deviceRow?.id === deviceId) this.patch({ ecgRecordings: await listEcgRecordings(driver, deviceId) });
+  }
+
+  private async reanalyseMotion(deviceId: number, offsetS: number): Promise<void> {
+    try {
+      const redone = await reanalyseStaleMotion(this.requireApp().driver, deviceId, offsetS);
+      if (redone > 0) await this.refreshSetMotion();
+    } catch (error) {
+      this.fail(error);
+    }
   }
 
   private async backfillEcgMovement(deviceId: number, offsetS: number): Promise<void> {
@@ -2009,6 +2020,11 @@ export class AppController {
         void this.syncWorkoutStream();
         return done;
       },
+      setSessionRpe: (id: number, rpe: number | null) =>
+        this.runStrength(async (driver) => {
+          await setSessionRpe(driver, id, rpe);
+          return true;
+        }, false),
       removeSession: (id: number) => this.afterStrength(this.runStrength((driver) => deleteStrengthSession(driver, id), false)),
     };
   }

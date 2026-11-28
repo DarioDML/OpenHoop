@@ -1,4 +1,4 @@
-import { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, tempoFactor, wristMovementG } from '@openhoop/analytics';
+import { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, wristMovementG } from '@openhoop/analytics';
 import type { Bout, MotionSecond, SetMotion } from '@openhoop/analytics';
 import { GYRO_INVALID } from '@openhoop/protocol';
 import type { ImuSecond } from './signals';
@@ -32,34 +32,16 @@ function hasMotion(seconds: readonly MotionSecond[], from: number, to: number): 
   return seconds.some((s) => s.t >= Math.floor(from) && s.t < to);
 }
 
-interface Reference {
-  exerciseKey: string;
-  doneAt: number;
-  tempoS: number;
-}
-
-async function otherSessionReferences(driver: SqlDriver, sessionId: number): Promise<Reference[]> {
-  const rows = await driver.all<Record<string, SqlValue>>(
-    `SELECT s.exercise_key, s.done_at, m.tempo_s FROM strength_set_motion m JOIN strength_sets s ON s.id = m.set_id
-     WHERE m.status = 'readable' AND m.tempo_s IS NOT NULL AND s.session_id != ?`,
-    [sessionId],
-  );
-  return rows.flatMap((row) => {
-    const { exercise_key: key, done_at: doneAt, tempo_s: tempo } = row;
-    return typeof key === 'string' && typeof doneAt === 'number' && typeof tempo === 'number' ? [{ exerciseKey: key, doneAt, tempoS: tempo }] : [];
-  });
-}
-
-function rowOf(set: StrengthSet, status: SetMotionStatus, motion: SetMotion | null, factor: number): SetMotionRow {
+function rowOf(set: StrengthSet, status: SetMotionStatus, motion: SetMotion | null): SetMotionRow {
   return {
     setId: set.id,
     status,
     repsDetected: motion?.reps ?? null,
     tutS: motion?.tutS ?? null,
     tempoS: motion?.tempoS ?? null,
-    velocityLoss: motion?.velocityLoss ?? null,
+    intensityDrop: motion?.intensityDrop ?? null,
     coverage: Math.min(1, Math.max(0, motion?.coverage ?? 0)),
-    factor,
+    factor: 1,
     algo: STRENGTH_MOTION.algo,
   };
 }
@@ -69,7 +51,7 @@ async function writeRows(driver: SqlDriver, rows: readonly SetMotionRow[]): Prom
     await driver.run(
       `INSERT OR REPLACE INTO strength_set_motion (set_id, status, reps_detected, tut_s, tempo_s, velocity_loss, coverage, factor, algo)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [r.setId, r.status, r.repsDetected, r.tutS, r.tempoS !== null && r.tempoS > 0 ? r.tempoS : null, r.velocityLoss, r.coverage, r.factor, r.algo],
+      [r.setId, r.status, r.repsDetected, r.tutS, r.tempoS !== null && r.tempoS > 0 ? r.tempoS : null, r.intensityDrop, r.coverage, r.factor, r.algo],
     );
   }
 }
@@ -96,7 +78,6 @@ export async function computeSessionMotion(driver: SqlDriver, deviceId: number, 
   if (missing * 2 > sets.length) fallback = findBouts(seconds, startBand, endBand);
   if (fallback !== null && fallback.length === sets.length) fallback.forEach((b, i) => (bouts[i] = b));
 
-  const others = await otherSessionReferences(driver, session.id);
   const rows: SetMotionRow[] = [];
   sets.forEach((set, i) => {
     const bout = bouts[i] ?? null;
@@ -105,20 +86,15 @@ export async function computeSessionMotion(driver: SqlDriver, deviceId: number, 
       const windowHasMotion = hasMotion(seconds, doneBand - STRENGTH_MOTION.searchS, doneBand + 1);
       let status: SetMotionStatus = windowHasMotion ? 'unreadable' : 'none';
       if (fallback !== null && fallback.length > 0 && fallback.length !== sets.length) status = 'unmatched';
-      rows.push(rowOf(set, status, null, 1));
+      rows.push(rowOf(set, status, null));
       return;
     }
     const motion = analyseBout(seconds, bout);
     if (motion.status !== 'readable') {
-      rows.push(rowOf(set, motion.status, motion, 1));
+      rows.push(rowOf(set, motion.status, motion));
       return;
     }
-    const earlierHere = rows.flatMap((r, k) => {
-      const prior = sets[k];
-      return prior !== undefined && prior.exerciseKey === set.exerciseKey && r.status === 'readable' && r.tempoS !== null && prior.doneAt < set.doneAt ? [r.tempoS] : [];
-    });
-    const earlierElsewhere = others.filter((r) => r.exerciseKey === set.exerciseKey && r.doneAt < set.doneAt).map((r) => r.tempoS);
-    rows.push(rowOf(set, 'readable', motion, tempoFactor(motion.tempoS, [...earlierElsewhere, ...earlierHere])));
+    rows.push(rowOf(set, 'readable', motion));
   });
   await driver.transaction((tx) => writeRows(tx, rows));
   return rows;
@@ -129,7 +105,7 @@ function rowFromDb(row: Record<string, SqlValue>): SetMotionRow | null {
   if (typeof setId !== 'number' || typeof coverage !== 'number' || typeof factor !== 'number' || typeof algo !== 'string') return null;
   if (status !== 'readable' && status !== 'unreadable' && status !== 'none' && status !== 'unmatched') return null;
   const n = (v: SqlValue | undefined): number | null => (typeof v === 'number' ? v : null);
-  return { setId, status, repsDetected: n(reps), tutS: n(tut), tempoS: n(tempo), velocityLoss: n(loss), coverage, factor, algo };
+  return { setId, status, repsDetected: n(reps), tutS: n(tut), tempoS: n(tempo), intensityDrop: n(loss), coverage, factor, algo };
 }
 
 export async function listSetMotion(driver: SqlDriver, sessionIds: readonly number[]): Promise<Map<number, SetMotionRow>> {
@@ -159,6 +135,27 @@ export async function sessionsNeedingMotion(driver: SqlDriver, fromBand: number,
     [offsetS, STRENGTH_MOTION.searchS, toBand, offsetS, DONE_PAD_S, fromBand],
   );
   return rows.map((r) => r.id);
+}
+
+export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, offsetS: number): Promise<number> {
+  const rows = await driver.all<{ id: number }>(
+    `SELECT DISTINCT st.session_id AS id FROM strength_set_motion m JOIN strength_sets st ON st.id = m.set_id WHERE m.algo != ? ORDER BY st.session_id`,
+    [STRENGTH_MOTION.algo],
+  );
+  if (rows.length === 0) return 0;
+  const ids = new Set(rows.map((r) => r.id));
+  let redone = 0;
+  for (const session of (await listStrengthData(driver)).sessions.filter((s) => ids.has(s.id))) {
+    const last = session.sets.reduce((latest, set) => Math.max(latest, set.doneAt), session.startedAt);
+    const kept = await imuBetween(driver, deviceId, session.startedAt + offsetS - STRENGTH_MOTION.searchS, last + offsetS + DONE_PAD_S);
+    const firstKept = kept[0]?.t;
+    const lastKept = kept[kept.length - 1]?.t;
+    if (firstKept === undefined || lastKept === undefined) continue;
+    if (firstKept > session.startedAt + offsetS + 1 || lastKept + 1 < last + offsetS) continue;
+    await computeSessionMotion(driver, deviceId, session, offsetS);
+    redone += 1;
+  }
+  return redone;
 }
 
 export async function computeEcgMovement(

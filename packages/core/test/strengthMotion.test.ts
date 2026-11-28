@@ -11,6 +11,7 @@ import {
   listStrengthData,
   openStore,
   pruneSignalsBefore,
+  reanalyseStaleMotion,
   startStrengthSession,
 } from '../src/index';
 import type { DeviceRow, StrengthSession, StrengthSetInput, Store } from '../src/index';
@@ -61,7 +62,9 @@ describe('per-set motion', () => {
     expect(rows.every((r) => r.factor === 1)).toBe(true);
     const stored = await listSetMotion(store.driver, [session.id]);
     expect(stored.size).toBe(3);
-    expect(stored.get(session.sets[1]?.id ?? -1)?.algo).toBe('strength.motion@1');
+    expect(stored.get(session.sets[1]?.id ?? -1)?.algo).toBe('strength.motion@2');
+    expect(stored.get(session.sets[1]?.id ?? -1)?.intensityDrop).toBe(rows[1]?.intensityDrop);
+    expect(typeof rows[1]?.intensityDrop).toBe('number');
   });
 
   it('sets logged after the lifting are matched in order', async () => {
@@ -109,7 +112,7 @@ describe('per-set motion', () => {
     expect((await computeSessionMotion(store.driver, deviceId, session, 30)).map((r) => r.status)).toEqual(['readable']);
   });
 
-  it('references exclude the current and later sets', async () => {
+  it('every stored set-motion row has factor 1', async () => {
     const quick: Segment[] = [still(10), lift(8, 2, 0.3), still(5)];
     const slow: Segment[] = [still(10), lift(6, 3.5, 0.3), still(5)];
     const history = await sessionWithSets(T0 - 10_000, [T0 - 9_970, T0 - 9_940, T0 - 9_910]);
@@ -121,10 +124,48 @@ describe('per-set motion', () => {
     const session = await sessionWithSets(T0, [T0 + q, T0 + q + s, T0 + 2 * q + s]);
     const rows = await computeSessionMotion(store.driver, deviceId, session, 0);
     expect(rows.map((r) => r.status)).toEqual(['readable', 'readable', 'readable']);
-    expect(rows[1]?.factor).toBeGreaterThan(1.2);
-    expect(rows[0]?.factor).toBeCloseTo(1, 1);
-    const again = await computeSessionMotion(store.driver, deviceId, session, 0);
-    expect(again[1]?.factor).toBeCloseTo(rows[1]?.factor ?? 0, 6);
+    expect(rows.every((r) => r.factor === 1)).toBe(true);
+    const stored = [...(await listSetMotion(store.driver, [history.id, session.id])).values()];
+    expect(stored.length).toBe(6);
+    expect(stored.every((r) => r.factor === 1)).toBe(true);
+  });
+
+  it('re-analyses version-1 rows when motion is still stored', async () => {
+    await storeMotion(T0, [lift(8), still(5)]);
+    const session = await sessionWithSets(T0, [T0 + segmentSeconds([lift(8)])]);
+    await computeSessionMotion(store.driver, deviceId, session, 0);
+    await store.driver.run("UPDATE strength_set_motion SET algo = 'strength.motion@1', reps_detected = 11");
+    expect(await reanalyseStaleMotion(store.driver, deviceId, 0)).toBe(1);
+    const [row] = [...(await listSetMotion(store.driver, [session.id])).values()];
+    expect(row?.algo).toBe('strength.motion@2');
+    expect(row?.repsDetected).toBe(8);
+    expect(await reanalyseStaleMotion(store.driver, deviceId, 0)).toBe(0);
+  });
+
+  it('keeps version-1 rows whose motion is gone', async () => {
+    await storeMotion(T0, [lift(8), still(5)]);
+    const session = await sessionWithSets(T0, [T0 + segmentSeconds([lift(8)])]);
+    await computeSessionMotion(store.driver, deviceId, session, 0);
+    await store.driver.run("UPDATE strength_set_motion SET algo = 'strength.motion@1'");
+    await pruneSignalsBefore(store.driver, deviceId, T0 + 1_000);
+    expect(await reanalyseStaleMotion(store.driver, deviceId, 0)).toBe(0);
+    const [row] = [...(await listSetMotion(store.driver, [session.id])).values()];
+    expect(row).toMatchObject({ algo: 'strength.motion@1', status: 'readable', repsDetected: 8 });
+  });
+
+  it('keeps version-1 rows of a session that retention cut in half', async () => {
+    const per = segmentSeconds([still(5), lift(8), still(5)]);
+    await storeMotion(T0, [still(5), lift(8), still(5), still(5), lift(8), still(5)]);
+    const session = await sessionWithSets(T0, [T0 + per, T0 + 2 * per]);
+    await computeSessionMotion(store.driver, deviceId, session, 0);
+    await store.driver.run("UPDATE strength_set_motion SET algo = 'strength.motion@1'");
+    await pruneSignalsBefore(store.driver, deviceId, T0 + per);
+    expect(await reanalyseStaleMotion(store.driver, deviceId, 0)).toBe(0);
+    const rows = [...(await listSetMotion(store.driver, [session.id])).values()];
+    expect(rows.map((r) => [r.algo, r.status])).toEqual([
+      ['strength.motion@1', 'readable'],
+      ['strength.motion@1', 'readable'],
+    ]);
   });
 
   it('ECG movement is stored once and survives pruneSignalsBefore', async () => {
