@@ -6,6 +6,8 @@ export const ALGO_CHOICES_KEY = 'algo.choices';
 
 export type AlgoChoices = Readonly<Partial<Record<CandidateMetric, string>>>;
 
+export type SettingsStore = Pick<Store, 'getSetting' | 'setSetting'>;
+
 export class AlgoChoiceError extends Error {
   constructor(metric: CandidateMetric, algo: string) {
     super(`${algo} is not a calculation that ${metric} can use`);
@@ -46,12 +48,12 @@ export function serializeAlgoChoices(choices: AlgoChoices): string {
   return JSON.stringify(sorted);
 }
 
-export async function loadAlgoChoices(store: Store, slots: Slots = SLOTS): Promise<AlgoChoices> {
+export async function loadAlgoChoices(store: SettingsStore, slots: Slots = SLOTS): Promise<AlgoChoices> {
   return parseAlgoChoices(await store.getSetting(ALGO_CHOICES_KEY), slots);
 }
 
 export async function saveAlgoChoice(
-  store: Store,
+  store: SettingsStore,
   metric: CandidateMetric,
   algo: string | null,
   slots: Slots = SLOTS,

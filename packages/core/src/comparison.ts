@@ -5,7 +5,7 @@ import type { AlgoSlot, CandidateMetric, Features, FitParams, FitRow, SkinBaseli
 import type { ShadowDay } from './day/shadow';
 import { shadowDays } from './pipeline';
 import type { RecomputeOptions } from './pipeline';
-import { dayNumber, pairedCycle, vendorValue } from './preview';
+import { dayNumber, pairedCycle, vendorValue } from './previewSummary';
 import type { Store } from './store/types';
 import type { VendorData } from './vendorImport';
 

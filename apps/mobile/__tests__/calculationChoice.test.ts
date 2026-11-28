@@ -1,0 +1,180 @@
+import { ALGO, succeed } from '@openhoop/analytics';
+import { ALGO_CHOICES_KEY, CANDIDATE_METRICS, SLOTS, alternativesOf } from '@openhoop/core/calculations';
+import type { AlgoChoices, CandidateMetric, PreviewSeries, SettingsStore, Slots } from '@openhoop/core/calculations';
+import type { VendorData } from '@openhoop/core';
+
+import {
+  IDLE_CALCULATION,
+  PREVIEW_RESOLUTION,
+  calculationOptions,
+  metricsWithChoice,
+  previewBand,
+  previewSummaries,
+  runCalculationPreview,
+  switchCalculation,
+} from '@/data/calculationChoice';
+import type { CalculationHost, CalculationPatch, CalculationState } from '@/data/calculationChoice';
+import { defaultUserData } from '@/data/userData';
+import type { UserData } from '@/data/userData';
+import { allTranslations } from '@/i18n';
+
+const FAKE: Slots = { ...SLOTS, hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed(77, 1, 'hrv.fake@9') }] } };
+
+function placeholders(text: string): string[] {
+  return [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1] ?? '').sort();
+}
+
+function settings(): SettingsStore & { values: Map<string, string> } {
+  const values = new Map<string, string>();
+  return {
+    values,
+    getSetting: async (key) => values.get(key) ?? null,
+    setSetting: async (key, value) => {
+      values.set(key, value);
+    },
+  };
+}
+
+interface FakeHost extends CalculationHost {
+  state: { calculation: CalculationState; algoChoices: AlgoChoices; userData: UserData; vendorData: VendorData };
+  recomputes: CalculationState['status'][];
+  references: (VendorData | null)[];
+  failures: unknown[];
+  release: () => void;
+}
+
+function series(optionAlgo: string): PreviewSeries {
+  return { metric: 'hrv', inUseAlgo: ALGO.hrv, optionAlgo, points: [] };
+}
+
+function host(vendorUse: UserData['vendorUse'], hold = false): FakeHost {
+  let chain: Promise<unknown> = Promise.resolve();
+  let release = (): void => undefined;
+  const gate = hold ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve();
+  const vendorData: VendorData = { cycles: [], sleeps: [], workouts: [], journal: [] };
+  const h: FakeHost = {
+    state: { calculation: IDLE_CALCULATION, algoChoices: {}, userData: { ...defaultUserData(), vendorUse }, vendorData },
+    recomputes: [],
+    references: [],
+    failures: [],
+    release: () => release(),
+    settings: settings(),
+    slots: FAKE,
+    exclusive: <T,>(task: () => Promise<T>): Promise<T> => {
+      const run = chain.then(task, task);
+      chain = run.catch(() => undefined);
+      return run;
+    },
+    recomputeAll: async () => {
+      h.recomputes.push(h.state.calculation.status);
+    },
+    preview: async (_metric: CandidateMetric, optionAlgo: string, reference: VendorData | null) => {
+      h.references.push(reference);
+      await gate;
+      return series(optionAlgo);
+    },
+    current: () => h.state,
+    patch: (change: CalculationPatch) => {
+      h.state = { ...h.state, ...change };
+    },
+    fail: (error: unknown) => {
+      h.failures.push(error);
+    },
+  };
+  return h;
+}
+
+describe('calculation choice', () => {
+  it('every alternative in SLOTS has a name and a line in both languages', () => {
+    const { en, nl } = allTranslations;
+    const keys = ['calc.current.name', 'calc.current.line'];
+    for (const metric of CANDIDATE_METRICS) {
+      for (const algo of alternativesOf(SLOTS, metric)) keys.push(`calc.${algo}.name`, `calc.${algo}.line`);
+    }
+    for (const key of keys) {
+      expect(en[key]?.length ?? 0).toBeGreaterThan(0);
+      expect(nl[key]?.length ?? 0).toBeGreaterThan(0);
+      expect(placeholders(nl[key] ?? '')).toEqual(placeholders(en[key] ?? ''));
+    }
+  });
+
+  it('calculationOptions lists Current first and marks the active one', () => {
+    expect(calculationOptions('hrv', {}, FAKE)).toEqual([
+      { algo: ALGO.hrv, name: 'calc.current.name', line: 'calc.current.line', active: true },
+      { algo: 'hrv.fake@9', name: 'calc.unnamed.name', line: 'calc.unnamed.line', active: false },
+    ]);
+    expect(calculationOptions('hrv', { hrv: 'hrv.fake@9' }, FAKE).map((o) => o.active)).toEqual([false, true]);
+    expect(calculationOptions('hrv', { hrv: 'hrv.gone@4' }, FAKE).map((o) => o.active)).toEqual([true, false]);
+    expect(metricsWithChoice(FAKE)).toEqual(['hrv']);
+    expect(metricsWithChoice()).toEqual(CANDIDATE_METRICS.filter((m) => alternativesOf(SLOTS, m).length > 0));
+  });
+
+  it('previewBand for Readiness uses high, medium and low', () => {
+    const band = previewBand('readiness');
+    const values = [70, 50, 20, null];
+    expect(values.map((_, i) => band(values, i))).toEqual(['high', 'medium', 'low', null]);
+  });
+
+  it("previewBand for HRV uses the series' own range", () => {
+    const band = previewBand('hrv');
+    const values = [48, 52, 48, 52, 50, 50, 60, 50, 40, null];
+    expect(values.map((_, i) => band(values, i))).toEqual([null, null, null, null, 'within', 'within', 'above', 'within', 'below', null]);
+  });
+
+  it('previewSummaries returns the 30- and 90-day windows', () => {
+    const points = Array.from({ length: 40 }, (_, i) => ({
+      day: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
+      inUse: 50,
+      option: 52,
+      reference: null,
+    }));
+    const summaries = previewSummaries({ metric: 'hrv', inUseAlgo: ALGO.hrv, optionAlgo: 'hrv.fake@9', points });
+    expect(summaries.map((s) => [s.windowDays, s.pairedDays, s.state])).toEqual([
+      [30, 30, 'ready'],
+      [90, 40, 'ready'],
+    ]);
+    expect(PREVIEW_RESOLUTION).toEqual({ hrv: 1, restingHr: 1, respiratory: 0.1, skinTemp: 0.05, readiness: 1, sleepScore: 1, maxHr: 0.1 });
+  });
+
+  it('setAlgoChoice recomputes once and shows recalculating', async () => {
+    const h = host({ accuracy: true, history: true });
+    await switchCalculation(h, 'hrv', 'hrv.fake@9');
+    expect(h.recomputes).toEqual(['recalculating']);
+    expect(h.state.algoChoices).toEqual({ hrv: 'hrv.fake@9' });
+    expect(h.state.calculation).toEqual(IDLE_CALCULATION);
+    expect(await h.settings.getSetting(ALGO_CHOICES_KEY)).toBe('{"hrv":"hrv.fake@9"}');
+    await switchCalculation(h, 'hrv', null);
+    expect(h.recomputes).toHaveLength(2);
+    expect(h.state.algoChoices).toEqual({});
+  });
+
+  it('a preview that finishes after a switch started is dropped', async () => {
+    const h = host({ accuracy: true, history: true }, true);
+    const preview = runCalculationPreview(h, 'hrv', 'hrv.fake@9');
+    expect(h.state.calculation.status).toBe('previewing');
+    const switching = switchCalculation(h, 'hrv', 'hrv.fake@9');
+    expect(h.state.calculation.status).toBe('recalculating');
+    h.release();
+    await Promise.all([preview, switching]);
+    expect(h.recomputes).toEqual(['recalculating']);
+    expect(h.state.calculation).toEqual(IDLE_CALCULATION);
+  });
+
+  it('an unknown calculation is refused without recomputing', async () => {
+    const h = host({ accuracy: true, history: true });
+    await switchCalculation(h, 'hrv', 'hrv.gone@4');
+    expect(h.recomputes).toEqual([]);
+    expect(h.state.calculation.status).toBe('failed');
+    expect(h.failures).toHaveLength(1);
+  });
+
+  it('previewCalculation leaves out the vendor reference when its use for accuracy is off', async () => {
+    const off = host({ accuracy: false, history: true });
+    await runCalculationPreview(off, 'hrv', 'hrv.fake@9');
+    expect(off.references).toEqual([null]);
+    expect(off.state.calculation).toEqual({ status: 'ready', metric: 'hrv', preview: series('hrv.fake@9') });
+    const on = host({ accuracy: true, history: true });
+    await runCalculationPreview(on, 'hrv', 'hrv.fake@9');
+    expect(on.references).toEqual([on.state.vendorData]);
+  });
+});

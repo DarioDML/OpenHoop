@@ -1,0 +1,114 @@
+import { CANDIDATE_METRICS, PREVIEW_WINDOWS, SLOTS, alternativesOf, saveAlgoChoice, summarisePreview } from '@openhoop/core/calculations';
+import type { AlgoChoices, BandOf, CandidateMetric, PreviewSeries, PreviewSummary, SettingsStore, Slots } from '@openhoop/core/calculations';
+import type { VendorData } from '@openhoop/core';
+
+import { isTranslationKey, type TranslationKey } from '@/i18n';
+
+import { BASELINE_DAYS, MIN_BASELINE_NIGHTS, mean, rangeStatus, stdev } from './derived';
+import { bandOf } from './readinessDerived';
+import type { UserData } from './userData';
+
+export const PREVIEW_RESOLUTION: Readonly<Record<CandidateMetric, number>> = {
+  hrv: 1,
+  restingHr: 1,
+  respiratory: 0.1,
+  skinTemp: 0.05,
+  readiness: 1,
+  sleepScore: 1,
+  maxHr: 0.1,
+};
+
+export interface CalculationState {
+  status: 'idle' | 'previewing' | 'ready' | 'recalculating' | 'failed';
+  metric: CandidateMetric | null;
+  preview: PreviewSeries | null;
+}
+
+export const IDLE_CALCULATION: CalculationState = { status: 'idle', metric: null, preview: null };
+
+export interface CalculationOption {
+  algo: string;
+  name: TranslationKey;
+  line: TranslationKey;
+  active: boolean;
+}
+
+function ownRange(values: readonly (number | null)[], index: number): string | null {
+  const earlier = values.slice(Math.max(0, index - BASELINE_DAYS), Math.max(0, index)).filter((v): v is number => v !== null);
+  if (earlier.length < MIN_BASELINE_NIGHTS) return null;
+  const m = mean(earlier);
+  const sd = stdev(earlier);
+  if (m === null || sd === null) return null;
+  return rangeStatus(values[index] ?? null, { mean: m, low: m - sd, high: m + sd, count: earlier.length });
+}
+
+export function previewBand(metric: CandidateMetric): BandOf {
+  if (metric === 'readiness') return (values, index) => bandOf(values[index] ?? null);
+  return ownRange;
+}
+
+function copyKey(algo: string, part: 'name' | 'line'): TranslationKey {
+  const key = `calc.${algo}.${part}`;
+  return isTranslationKey(key) ? key : `calc.unnamed.${part}`;
+}
+
+export function calculationOptions(metric: CandidateMetric, choices: AlgoChoices, slots: Slots = SLOTS): CalculationOption[] {
+  const alternatives = alternativesOf(slots, metric);
+  const chosen = choices[metric];
+  const active = chosen !== undefined && alternatives.includes(chosen) ? chosen : slots[metric].current.algo;
+  return [
+    { algo: slots[metric].current.algo, name: 'calc.current.name', line: 'calc.current.line', active: active === slots[metric].current.algo },
+    ...alternatives.map((algo) => ({ algo, name: copyKey(algo, 'name'), line: copyKey(algo, 'line'), active: active === algo })),
+  ];
+}
+
+export function metricsWithChoice(slots: Slots = SLOTS): CandidateMetric[] {
+  return CANDIDATE_METRICS.filter((metric) => alternativesOf(slots, metric).length > 0);
+}
+
+export function previewSummaries(series: PreviewSeries): PreviewSummary[] {
+  return PREVIEW_WINDOWS.map((window) => summarisePreview(series, window, previewBand(series.metric), PREVIEW_RESOLUTION[series.metric]));
+}
+
+export interface CalculationPatch {
+  algoChoices?: AlgoChoices;
+  calculation?: CalculationState;
+}
+
+export interface CalculationHost {
+  settings: SettingsStore;
+  slots?: Slots;
+  exclusive<T>(task: () => Promise<T>): Promise<T>;
+  recomputeAll(): Promise<void>;
+  preview(metric: CandidateMetric, optionAlgo: string, reference: VendorData | null): Promise<PreviewSeries>;
+  current(): { calculation: CalculationState; userData: UserData; vendorData: VendorData };
+  patch(change: CalculationPatch): void;
+  fail(error: unknown): void;
+}
+
+export async function switchCalculation(host: CalculationHost, metric: CandidateMetric, algo: string | null): Promise<void> {
+  host.patch({ calculation: { status: 'recalculating', metric, preview: null } });
+  try {
+    await host.exclusive(async () => {
+      host.patch({ algoChoices: await saveAlgoChoice(host.settings, metric, algo, host.slots) });
+      await host.recomputeAll();
+    });
+    host.patch({ calculation: IDLE_CALCULATION });
+  } catch (error) {
+    host.patch({ calculation: { status: 'failed', metric, preview: null } });
+    host.fail(error);
+  }
+}
+
+export async function runCalculationPreview(host: CalculationHost, metric: CandidateMetric, optionAlgo: string): Promise<void> {
+  const pending: CalculationState = { status: 'previewing', metric, preview: null };
+  host.patch({ calculation: pending });
+  const { userData, vendorData } = host.current();
+  const reference = userData.vendorUse.accuracy ? vendorData : null;
+  try {
+    const preview = await host.exclusive(() => host.preview(metric, optionAlgo, reference));
+    if (host.current().calculation === pending) host.patch({ calculation: { status: 'ready', metric, preview } });
+  } catch {
+    if (host.current().calculation === pending) host.patch({ calculation: { status: 'failed', metric, preview: null } });
+  }
+}

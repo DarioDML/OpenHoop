@@ -704,6 +704,10 @@
   "aboutx.accuracy.eyebrowOne": "Jouw gegevens · 1 nacht",
   "aboutx.accuracy.vsOfficialOne": "vs officiële app · 1 nacht",
   "aboutx.accuracy.summaryNoTargetOne": "1 waarde vergeleken",
+  "calc.current.name": "Huidige",
+  "calc.current.line": "De berekening die OpenHoop gebruikt, tenzij je een andere kiest.",
+  "calc.unnamed.name": "Andere berekening",
+  "calc.unnamed.line": "Een andere manier om deze waarde te berekenen.",
   "appSettings.presetLabel": "Hoeveel meldingen",
   "aboutx.sourceLabel": "{repo} op GitHub",
   "import.importDaysOne": "1 dag importeren"

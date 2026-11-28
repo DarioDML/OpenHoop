@@ -704,6 +704,10 @@
   "aboutx.accuracy.eyebrowOne": "Your data · 1 night",
   "aboutx.accuracy.vsOfficialOne": "vs official app · 1 night",
   "aboutx.accuracy.summaryNoTargetOne": "1 metric compared",
+  "calc.current.name": "Current",
+  "calc.current.line": "The calculation OpenHoop uses unless you choose another.",
+  "calc.unnamed.name": "Another calculation",
+  "calc.unnamed.line": "A different way to calculate this value.",
   "appSettings.presetLabel": "How many notifications",
   "aboutx.sourceLabel": "{repo} on GitHub",
   "import.importDaysOne": "Import 1 day"
