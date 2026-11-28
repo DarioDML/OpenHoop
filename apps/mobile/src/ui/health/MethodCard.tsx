@@ -12,10 +12,11 @@ interface Props {
   title: string;
   lines: readonly string[];
   level: ParityLevel;
+  basis?: string;
   testID?: string;
 }
 
-export function MethodCard({ title, lines, level, testID }: Props) {
+export function MethodCard({ title, lines, level, basis, testID }: Props) {
   const { colors } = useTheme();
   const { t } = useT();
   return (
@@ -33,6 +34,11 @@ export function MethodCard({ title, lines, level, testID }: Props) {
           </AppText>
         </View>
       ))}
+      {basis === undefined ? null : (
+        <AppText variant="caption" muted testID={testID ? `${testID}-basis` : undefined}>
+          {basis}
+        </AppText>
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
         <ParityBadge level={level} />
         <AppText variant="caption" muted style={{ flex: 1 }} testID={testID ? `${testID}-level` : undefined}>

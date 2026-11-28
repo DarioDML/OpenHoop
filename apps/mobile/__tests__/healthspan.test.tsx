@@ -142,6 +142,7 @@ describe('VO2 max screen', () => {
     expect(screen.getByText('Predicted from age 36: 208 − 0.7 × age')).toBeTruthy();
     expect(screen.getByText(/fitted on 46 well-trained men/)).toBeTruthy();
     expect(screen.getByTestId('vo2-method-level')).toBeTruthy();
+    expect(screen.getByTestId('vo2-method-basis')).toHaveTextContent('Based on: Uth 2004; Tanaka 2001');
     expect(screen.getByTestId('vo2-chart')).toBeTruthy();
   });
 

@@ -48,6 +48,18 @@ describe('explain sheets', () => {
     expect(sheet.getByLabelText('1 of 5 nights')).toBeTruthy();
   });
 
+  it('the about sheet shows Based on for stress', async () => {
+    await render(wrap(<Open mode="about" target={{ term: 'stress', index: 0, shown: null }} />));
+    await fireEvent.press(screen.getByTestId('open'));
+    expect(within(screen.getByTestId('about-level')).getByText('Based on: Task Force 1996; Munoz 2015; Leys 2013')).toBeTruthy();
+  });
+
+  it('the about sheet leaves out Based on where no study is named', async () => {
+    await render(wrap(<Open mode="about" target={hrv} />));
+    await fireEvent.press(screen.getByTestId('open'));
+    expect(within(screen.getByTestId('about-sheet')).queryByText(/^Based on/)).toBeNull();
+  });
+
   it('shows the missing status in the about sheet', async () => {
     await render(wrap(<Open mode="about" target={{ term: 'skinTempChange', index: 0, shown: { value: null, unit: null, reason: 'needs-history' } }} />));
     await fireEvent.press(screen.getByTestId('open'));

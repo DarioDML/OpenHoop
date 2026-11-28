@@ -6,7 +6,7 @@ import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS } from '@/data/derived';
 import type { MissingExplanation } from '@/data/explainMissing';
 import { buildingProgress } from '@/data/progress';
-import { TERMS, termFull, type TermId } from '@/data/terms';
+import { TERMS, basisKey, termFull, type TermId } from '@/data/terms';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
@@ -38,6 +38,7 @@ export function AboutSheet({ target, missing, onClose }: Props): ReactElement {
   const rangeProgress = RANGE_TERMS.includes(target.term) ? buildingProgress('normalRange', days, target.index) : null;
   const last = target.index === days.length - 1;
   const label = spec.window === 'night' ? t('explain.yourNight') : last ? t('explain.today') : t('explain.thatDay');
+  const basis = basisKey(spec, days[target.index] ?? days[days.length - 1]);
 
   const go = (href: Href): void => {
     onClose();
@@ -93,9 +94,16 @@ export function AboutSheet({ target, missing, onClose }: Props): ReactElement {
       )}
       <Card tone="outline" style={{ flexDirection: narrow ? 'column' : 'row', alignItems: 'flex-start', gap: spacing.md }} testID="about-level">
         {spec.level === null ? null : <ParityBadge level={spec.level} long />}
-        <AppText variant="label" muted style={{ flex: narrow ? undefined : 1 }}>
-          {t(spec.method)}
-        </AppText>
+        <View style={{ flex: narrow ? undefined : 1, gap: spacing.xs }}>
+          <AppText variant="label" muted>
+            {t(spec.method)}
+          </AppText>
+          {basis === null ? null : (
+            <AppText variant="caption" muted testID="about-basis">
+              {t('explain.basedOn', { sources: t(basis) })}
+            </AppText>
+          )}
+        </View>
       </Card>
       <Pressable accessibilityRole="link" onPress={() => go({ pathname: '/coach', params: { term: target.term } })} testID="about-coach" style={{ minHeight: 44, justifyContent: 'center' }}>
         <AppText variant="cap" muted>

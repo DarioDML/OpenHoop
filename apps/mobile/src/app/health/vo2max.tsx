@@ -15,6 +15,7 @@ import {
   type FitnessLevel,
   type NormComparison,
 } from '@/data/healthspanDerived';
+import { TERMS, basisKey } from '@/data/terms';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
@@ -97,6 +98,8 @@ function LevelScale({ vo2max, norm }: { vo2max: number; norm: NormComparison['no
     </View>
   );
 }
+
+const vo2Basis = basisKey(TERMS.vo2max, undefined);
 
 export default function Vo2maxScreen() {
   const { t, language } = useT();
@@ -247,6 +250,7 @@ export default function Vo2maxScreen() {
           t('health.vo2max.method.limit3'),
           t('health.vo2max.method.limit4'),
         ]}
+        basis={vo2Basis === null ? undefined : t('explain.basedOn', { sources: t(vo2Basis) })}
       />
     </HealthPage>
   );
