@@ -147,7 +147,7 @@
   "strength.summary.topSet": "Zwaarste set: {reps} × {weight}",
   "strength.summary.record": "Nieuw record",
   "strength.summary.load": "Spierbelasting",
-  "strength.motion.line": "Band: {reps} herhalingen · {tut} s onder spanning · {tempo} s per herhaling",
+  "strength.motion.line": "De band telde {reps} herhalingen, een suggestie naast je ingevoerde aantal · {tut} s · {tempo} s per herhaling",
   "strength.motion.unreadable": "Beweging niet leesbaar voor deze oefening",
   "strength.motion.unmatched": "Beweging opgenomen, maar niet aan je sets te koppelen",
   "strength.motion.none": "Geen beweging voor deze set",

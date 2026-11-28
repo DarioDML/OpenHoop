@@ -502,9 +502,18 @@ describe('motion during a session', () => {
     sets,
   });
 
-  it('shows what the band measured under a logged set', async () => {
+  it("the live screen shows the band's count as a suggestion", async () => {
     await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: motionOn({ 901: readable }) })));
-    expect(screen.getByText('Band: 8 reps · 21 s under tension · 2.6 s per rep')).toBeTruthy();
+    expect(screen.getByText('Band counted 8 reps, a suggestion beside your logged reps · 21 s · 2.6 s per rep')).toBeTruthy();
+  });
+
+  it('saving a set keeps the logged reps when the band counted more', async () => {
+    const logSet = jest.fn(async () => true);
+    const motionActions = { ...fixtureMotionActions(), liveReps: jest.fn(async () => 12) };
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions({ logSet }), { motion: motionOn({}), motionActions })));
+    await screen.findByText('Band counted 12 · Use');
+    await fireEvent.press(screen.getByTestId('live-log-lib:bench_press'));
+    await waitFor(() => expect(logSet).toHaveBeenCalledWith(4, expect.objectContaining({ exerciseKey: 'lib:bench_press', reps: 8 })));
   });
 
   it('says when motion could not be read or matched', async () => {

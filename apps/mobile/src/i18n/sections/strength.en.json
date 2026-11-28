@@ -147,7 +147,7 @@
   "strength.summary.topSet": "Top set: {reps} × {weight}",
   "strength.summary.record": "New record",
   "strength.summary.load": "Muscular load",
-  "strength.motion.line": "Band: {reps} reps · {tut} s under tension · {tempo} s per rep",
+  "strength.motion.line": "Band counted {reps} reps, a suggestion beside your logged reps · {tut} s · {tempo} s per rep",
   "strength.motion.unreadable": "Motion not readable for this exercise",
   "strength.motion.unmatched": "Motion recorded, but it could not be matched to your sets",
   "strength.motion.none": "No motion for this set",
