@@ -1,0 +1,37 @@
+import type { Calibration, Night, Profile, Sample } from '@openhoop/analytics';
+import type { ActiveVersions, CandidateMetric, Features } from '../candidates/index';
+import type { MergedSleepPeriod } from '../sleepEdits';
+import type { DayRecord, SleepPeriodRecord, StageEpochRow } from '../store/types';
+import type { WearChange } from '../wear';
+
+export interface ShadowValue {
+  algo: string;
+  probe: string | null;
+  value: number | null;
+  reason: string | null;
+  features: Features | null;
+}
+
+export interface ShadowSink {
+  add(metric: CandidateMetric, value: ShadowValue): void;
+}
+
+export interface DayInputs {
+  key: string;
+  start: number;
+  end: number;
+  tz: number;
+  year: number;
+  samples: Sample[];
+  main: Night<MergedSleepPeriod> | null;
+  measured: Night | null;
+  periods: readonly SleepPeriodRecord[];
+  stageEpochs: readonly StageEpochRow[];
+  wear: readonly WearChange[];
+  history: readonly DayRecord[];
+  existing: DayRecord | null;
+  profile: Profile;
+  calibration: Calibration;
+  versions: ActiveVersions;
+  shadow: ShadowSink | null;
+}
