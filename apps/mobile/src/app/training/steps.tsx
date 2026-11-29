@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import type { ReactElement } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { mergeSteps, stepsStats, type StepsDay } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
@@ -8,6 +9,7 @@ import type { RangeKey } from '@/data/viewRange';
 import { useViewRange } from '@/data/ViewRangeProvider';
 import { compactThousands, HOUR_TICK, hourAxis, hourlyStepBars, type HourBar } from '@/data/loadDerived';
 import { termName } from '@/data/terms';
+import { clampTarget, TARGET_LIMITS } from '@/data/weeklyPlan';
 import { useT } from '@/i18n/useT';
 import { appNameList } from '@/lib/appNames';
 import { formatNumber, formatShortDay } from '@/lib/format';
@@ -22,19 +24,16 @@ import { LevelNote } from '@/ui/LevelNote';
 import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
+import { TargetStepper } from '@/ui/plan/TargetStepper';
 import { weekdayShort } from '@/ui/readiness/format';
 import { RangeBar } from '@/ui/range/RangeBar';
 import { Ring } from '@/ui/Ring';
 import { Screen } from '@/ui/Screen';
-import { radius, spacing, useTheme } from '@/ui/theme';
+import { spacing, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
 import { ValueBars } from '@/ui/ValueBars';
 
 const RANGES: readonly RangeKey[] = ['week', 'month'];
-const GOAL_STEP = 500;
-const GOAL_MIN = 1000;
-const GOAL_MAX = 50000;
-const FIRST_GOAL = 10000;
 
 function HealthConnectSource({ entry }: { entry: StepsDay }) {
   const { t } = useT();
@@ -79,58 +78,34 @@ function HourChart({ bars }: { bars: readonly HourBar[] }) {
   );
 }
 
-function GoalButton({ direction, enabled, label, onPress }: { direction: -1 | 1; enabled: boolean; label: string; onPress: () => void }): ReactElement {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !enabled }}
-      disabled={!enabled}
-      hitSlop={8}
-      onPress={onPress}
-      testID={direction < 0 ? 'steps-goal-less' : 'steps-goal-more'}
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center', opacity: enabled ? (pressed ? 0.7 : 1) : 0.4 })}>
-      <AppText variant="bodyStrong" style={{ fontSize: 18, lineHeight: 22 }}>
-        {direction < 0 ? '−' : '+'}
-      </AppText>
-    </Pressable>
-  );
-}
-
 function GoalRow({ goal }: { goal: number | null }): ReactElement {
   const { updateUserData } = useAppData();
   const { t, language } = useT();
-  const save = (next: number): void => {
-    void updateUserData({ stepsGoal: Math.min(GOAL_MAX, Math.max(GOAL_MIN, next)) });
-  };
+  if (goal === null) {
+    return (
+      <Card testID="steps-goal-row">
+        <AppText variant="body" muted>
+          {t('steps.noGoal')}
+        </AppText>
+        <Button label={t('steps.setGoal')} variant="secondary" onPress={() => router.push('/you/edit')} testID="steps-set-goal" />
+      </Card>
+    );
+  }
+  const limits = TARGET_LIMITS.steps;
   return (
-    <Card testID="steps-goal-row" style={{ gap: spacing.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
-        <View style={{ flexShrink: 1, gap: 4 }}>
-          <AppText variant="capSmall" muted>
-            {t('training.steps.goal')}
-          </AppText>
-          <AppText variant="bodyStrong" numeric testID="steps-goal-value">
-            {goal === null ? t('training.steps.goalNone') : formatNumber(goal, 0, language)}
-          </AppText>
-        </View>
-        {goal !== null ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <GoalButton direction={-1} enabled={goal > GOAL_MIN} label={t('training.steps.goalLower')} onPress={() => save(goal - GOAL_STEP)} />
-            <GoalButton direction={1} enabled={goal < GOAL_MAX} label={t('training.steps.goalHigher')} onPress={() => save(goal + GOAL_STEP)} />
-          </View>
-        ) : null}
-      </View>
-      {goal === null ? (
-        <>
-          <AppText variant="body" muted>
-            {t('steps.noGoal')}
-          </AppText>
-          <Button label={t('training.steps.goalSet')} variant="secondary" onPress={() => save(FIRST_GOAL)} testID="steps-set-goal" />
-        </>
-      ) : null}
-    </Card>
+    <TargetStepper
+      label={t('profile.stepsGoal')}
+      hint={t('training.steps.goalHint')}
+      value={clampTarget('steps', goal)}
+      min={limits.min}
+      max={limits.max}
+      step={limits.step}
+      format={(value) => formatNumber(value, 0, language)}
+      onChange={(value) => {
+        void updateUserData({ stepsGoal: clampTarget('steps', value) });
+      }}
+      testID="steps-goal"
+    />
   );
 }
 
@@ -235,11 +210,6 @@ export default function StepsScreen() {
         </Card>
       ) : null}
 
-      {shown.length < span.days && span.to <= latest ? (
-        <AppText variant="label" muted>
-          {t('trends.fewDays', { count: shown.length })}
-        </AppText>
-      ) : null}
       <Card testID="steps-days-card" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <AppText variant="cap" muted testID="steps-days-title">
@@ -258,7 +228,7 @@ export default function StepsScreen() {
               fill
               height={110}
               barWidth={24}
-              highlight={shown.length - 1}
+              highlight={shown.findIndex((entry) => entry.day === day)}
               bars={shown.map((entry) => ({
                 key: entry.day,
                 value: entry.steps,

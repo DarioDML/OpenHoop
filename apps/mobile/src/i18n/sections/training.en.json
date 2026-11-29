@@ -24,11 +24,6 @@
   "training.target.counted.validSub": "Minutes with a usable heart rate. Load needs at least {min}.",
   "training.target.counted.minutes": "{value} min",
   "training.target.counted.none": "Not counted yet",
-  "training.steps.goal": "Steps goal",
-  "training.steps.goalNone": "No goal set",
-  "training.steps.goalLower": "Lower the steps goal",
-  "training.steps.goalHigher": "Raise the steps goal",
-  "training.steps.goalSet": "Set a goal",
   "training.steps.week": "This week",
   "training.steps.month": "This month",
   "training.calories.days": "Calories per day",
@@ -61,5 +56,6 @@
   "term.loadMaxHr.shortName": "Max HR used",
   "term.loadDose.shortName": "Load dose",
   "term.validMinutes.shortName": "Valid min",
-  "term.workoutTrigger.shortName": "Detected by"
+  "term.workoutTrigger.shortName": "Detected by",
+  "training.steps.goalHint": "Changes the goal in your profile too."
 }

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 
 import { addDays, weekStart } from '@/data/derived';
@@ -46,30 +47,41 @@ describe('Training › Steps', () => {
     expect(screen.getByTestId('steps-days-title')).toHaveTextContent('This month');
   });
 
-  it('edits the steps goal in place', async () => {
+  it('edits an existing steps goal in place with the plan stepper', async () => {
     const updateUserData = jest.fn(async () => true);
     await render(withAppData(<StepsScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, stepsGoal: 8000 }, updateUserData }));
     expect(screen.getByTestId('steps-goal-value')).toHaveTextContent('8000');
-    await fireEvent.press(screen.getByTestId('steps-goal-more'));
+    await fireEvent.press(screen.getByTestId('steps-goal-plus'));
     expect(updateUserData).toHaveBeenLastCalledWith({ stepsGoal: 8500 });
-    await fireEvent.press(screen.getByTestId('steps-goal-less'));
+    await fireEvent.press(screen.getByTestId('steps-goal-minus'));
     expect(updateUserData).toHaveBeenLastCalledWith({ stepsGoal: 7500 });
   });
 
-  it('keeps the goal inside the allowed range', async () => {
+  it('keeps the goal inside the plan limits', async () => {
     const updateUserData = jest.fn(async () => true);
     await render(withAppData(<StepsScreen />, 'en', { userData: { ...defaultUserData(), stepsGoal: 1000 }, updateUserData }));
-    expect(screen.getByTestId('steps-goal-less').props.accessibilityState).toEqual({ disabled: true });
-    await fireEvent.press(screen.getByTestId('steps-goal-more'));
+    expect(screen.getByTestId('steps-goal-minus').props.accessibilityState).toEqual({ disabled: true });
+    await fireEvent.press(screen.getByTestId('steps-goal-plus'));
     expect(updateUserData).toHaveBeenLastCalledWith({ stepsGoal: 1500 });
   });
 
-  it('sets a first goal from the goal row', async () => {
+  it('sends a missing goal to the profile instead of inventing one', async () => {
     const updateUserData = jest.fn(async () => true);
     await render(withAppData(<StepsScreen />, 'en', { userData: { ...defaultUserData(), stepsGoal: null }, updateUserData }));
-    expect(screen.getByTestId('steps-goal-value')).toHaveTextContent('No goal set');
+    expect(screen.queryByTestId('steps-goal-plus')).toBeNull();
+    expect(screen.getByTestId('steps-goal-row')).toHaveTextContent(/Set one in your profile/);
     await fireEvent.press(screen.getByTestId('steps-set-goal'));
-    expect(updateUserData).toHaveBeenLastCalledWith({ stepsGoal: 10000 });
+    expect(router.push).toHaveBeenLastCalledWith('/you/edit');
+    expect(updateUserData).not.toHaveBeenCalled();
+  });
+
+  it('highlights the viewed day in the week bars', async () => {
+    const past = days[days.length - 2];
+    if (past === undefined) throw new Error('fixture');
+    mockParams = { day: past.day };
+    await render(withAppData(<StepsScreen />));
+    expect(screen.getByTestId(`steps-week.bar.${past.day}`)).toHaveStyle({ borderWidth: 2 });
+    expect(screen.getByTestId(`steps-week.bar.${days[days.length - 1]?.day ?? ''}`)).not.toHaveStyle({ borderWidth: 2 });
   });
 
   it('shows a past day from ?day=', async () => {
@@ -86,6 +98,6 @@ describe('Training › Steps', () => {
     expect(screen.getByTestId('steps-ring')).toBeTruthy();
     await view.rerender(withAppData(<StepsScreen />, 'en', { days: [] }));
     expect(screen.getByTestId('steps-today-none')).toBeTruthy();
-    expect(screen.getByTestId('steps-goal-row')).toBeTruthy();
+    expect(screen.getByTestId('steps-set-goal')).toBeTruthy();
   });
 });

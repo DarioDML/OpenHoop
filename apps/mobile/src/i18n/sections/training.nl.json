@@ -24,11 +24,6 @@
   "training.target.counted.validSub": "Minuten met een bruikbare hartslag. Belasting heeft er minstens {min} nodig.",
   "training.target.counted.minutes": "{value} min",
   "training.target.counted.none": "Nog niet geteld",
-  "training.steps.goal": "Stappendoel",
-  "training.steps.goalNone": "Geen doel ingesteld",
-  "training.steps.goalLower": "Stappendoel verlagen",
-  "training.steps.goalHigher": "Stappendoel verhogen",
-  "training.steps.goalSet": "Doel instellen",
   "training.steps.week": "Deze week",
   "training.steps.month": "Deze maand",
   "training.calories.days": "Calorieën per dag",
@@ -61,5 +56,6 @@
   "term.loadMaxHr.shortName": "Gebruikte max-hartslag",
   "term.loadDose.shortName": "Belastingsdosis",
   "term.validMinutes.shortName": "Geldige min",
-  "term.workoutTrigger.shortName": "Herkend door"
+  "term.workoutTrigger.shortName": "Herkend door",
+  "training.steps.goalHint": "Past ook het doel in je profiel aan."
 }
