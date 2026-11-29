@@ -21,6 +21,7 @@ import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultUserData } from '@/data/userData';
 import { activeSeconds, hudFor, IDLE_SESSION, liveReducer, sessionWindow, type LiveSession } from '@/data/liveSession';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
+import { toDisplayLoad } from '@/lib/loadDisplay';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
@@ -525,7 +526,7 @@ describe('live activity screen', () => {
     jest.spyOn(Date, 'now').mockReturnValue(latest.end * 1000);
     await render(withAppData(<LiveActivityScreen />, 'en', { profile: { birthYear: null, maxHeartRate: 200 } }));
     const isToday = latest.day === unixToIsoDate(latest.end, deviceTzOffsetS(new Date(latest.end * 1000))) && latest.load.value !== null;
-    if (isToday) expect(screen.getByTestId('live-target-value')).toHaveTextContent(new RegExp(String(latest.load.value).replace('.', '\\.')));
+    if (isToday && latest.load.value !== null) expect(screen.getByTestId('live-target-value')).toHaveTextContent(new RegExp(`\\b${toDisplayLoad(latest.load.value)}\\b`));
     else expect(screen.getByTestId('live-target')).toBeTruthy();
   });
 });
