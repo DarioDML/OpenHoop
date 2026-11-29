@@ -42,6 +42,10 @@ export function RangeBar({ ranges = RANGE_KEYS }: { ranges?: readonly RangeKey[]
   const label = rangeLabel(window, shown, language);
   const canEarlier = first !== null && window.from > first;
   const canLater = first !== null && window.to < latest;
+  const step = (direction: -1 | 1): void => {
+    const target = stepDay(day, shown, direction);
+    setDay(first !== null && target < first ? first : target);
+  };
   const options = ranges.map((key) => ({
     value: key,
     label: t(`viewRange.${key}`),
@@ -53,7 +57,7 @@ export function RangeBar({ ranges = RANGE_KEYS }: { ranges?: readonly RangeKey[]
     <View testID="range-bar" accessibilityLabel={t('viewRange.group')} style={{ gap: spacing.sm }}>
       {ranges.length > 1 ? <Segmented options={options} value={shown} onChange={setRange} testID="range-segments" /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <StepButton direction={-1} enabled={canEarlier} label={t('viewRange.earlier')} onPress={() => setDay(stepDay(day, shown, -1))} />
+        <StepButton direction={-1} enabled={canEarlier} label={t('viewRange.earlier')} onPress={() => step(-1)} />
         <Pressable
           testID="range-label"
           accessibilityRole="button"
@@ -64,7 +68,7 @@ export function RangeBar({ ranges = RANGE_KEYS }: { ranges?: readonly RangeKey[]
             {label}
           </AppText>
         </Pressable>
-        <StepButton direction={1} enabled={canLater} label={t('viewRange.later')} onPress={() => setDay(stepDay(day, shown, 1))} />
+        <StepButton direction={1} enabled={canLater} label={t('viewRange.later')} onPress={() => step(1)} />
       </View>
     </View>
   );

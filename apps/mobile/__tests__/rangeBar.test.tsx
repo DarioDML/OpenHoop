@@ -8,6 +8,7 @@ import { withAppData } from './support/appData';
 
 const mockWindow = { width: 412, height: 915, scale: 3, fontScale: 1 };
 const mockPush = jest.fn();
+let mockParams: Record<string, string> = {};
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -16,7 +17,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 jest.mock('expo-router', () => ({
   router: { push: (href: string) => mockPush(href), back: jest.fn(), replace: jest.fn(), setParams: jest.fn() },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
 }));
 
 const days = createFixtureDays(new Date('2026-11-29T12:00:00Z'));
@@ -25,6 +26,7 @@ const latest = days[days.length - 1]?.day ?? '';
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2026-11-29T12:00:00') });
   mockPush.mockClear();
+  mockParams = {};
 });
 
 afterEach(() => {
@@ -97,6 +99,18 @@ describe('RangeBar', () => {
     await fireEvent.press(screen.getByTestId('range-label'));
     expect(mockPush).toHaveBeenCalledWith('/home/date-picker?day=2026-11-28&mode=view');
     expect(screen.getByTestId('range-label').props.accessibilityLabel).toBe('Pick a day, Sat 28 Nov');
+  });
+
+  it('stops on the first day with data instead of jumping to today', async () => {
+    expect(days[0]?.day).toBe('2026-10-21');
+    mockParams = { day: '2026-11-15' };
+    await render(withAppData(<RangeBar />, 'en', { days }));
+    await fireEvent.press(screen.getByTestId('range-month'));
+    await fireEvent.press(screen.getByTestId('range-earlier'));
+    expect(screen.getByTestId('range-label')).toHaveTextContent('October 2026');
+    expect(screen.getByTestId('range-earlier').props.accessibilityState).toEqual({ disabled: true });
+    await fireEvent.press(screen.getByTestId('range-day'));
+    expect(screen.getByTestId('range-label')).toHaveTextContent('Wed 21 Oct');
   });
 
   it('disables both steps with no data', async () => {
