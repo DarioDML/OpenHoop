@@ -33,6 +33,7 @@ export * from './retention';
 export * from './batteryPack';
 export * from './wear';
 export * from './bandStatus';
+export * from './syncDiagnostics';
 export * from './bodyMeasurements';
 export * from './cycle';
 export * from './cuffReadings';

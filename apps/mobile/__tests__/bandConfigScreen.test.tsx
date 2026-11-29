@@ -18,7 +18,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import BandConfigScreen from '@/app/settings/band-config';
+import BandConfigScreen from '@/app/band/configuration';
 
 const NOW_S = Math.floor(Date.now() / 1000);
 

@@ -8,6 +8,7 @@ import { pickDeviceState } from '@/ui/manage/deviceState';
 import { serialCode } from '@/ui/manage/safetyCode';
 import { donationUrl, parseDonationAmount } from '@/ui/manage/links';
 import { checkMeasure, checkProfile, defaultMaxHr } from '@/ui/manage/validation';
+import { StatesBoard } from '@/ui/band/StatesBoard';
 import { PARITY } from '@/ui/parity';
 
 import { FIXTURE_NOW, fixtureAppData, fixtureBandActions, fixtureMotionActions, withAppData } from './support/appData';
@@ -41,13 +42,12 @@ import WelcomeScreen from '@/app/onboarding/index';
 import AboutScreen from '@/app/settings/about';
 import AccuracyScreen from '@/app/settings/accuracy';
 import AppSettingsScreen from '@/app/settings/app';
-import BatteryPackScreen from '@/app/settings/battery-pack';
+import BatteryPackScreen from '@/app/band/battery-pack';
 import ConnectProviderScreen from '@/app/settings/connect-provider';
 import DeviceSettingsScreen from '@/app/band/index';
 import IntegrationsScreen from '@/app/settings/integrations';
 import PrivacyScreen from '@/app/settings/privacy';
 import SafetyLockScreen from '@/app/settings/safety-lock';
-import StatesGalleryScreen from '@/app/settings/states';
 import SupportScreen from '@/app/settings/support';
 
 const NOW_S = Math.floor(FIXTURE_NOW.getTime() / 1000);
@@ -135,12 +135,13 @@ describe('Device settings', () => {
     expect(setHeartRateBroadcast).toHaveBeenCalledWith(true);
   });
 
-  it('shows the serial and firmware in the hero, battery as a tile and battery health honestly', async () => {
+  it('shows the serial in the hero, battery and firmware once in the status list, and battery health honestly', async () => {
     const base = fixtureAppData();
     await render(withAppData(<DeviceSettingsScreen />, 'en', { device: { ...base.device, serial: '4A01-77A7' } }));
-    expect(screen.getByText(`SN 4A01-77A7 · FW ${base.device.firmware ?? ''}`)).toBeTruthy();
-    expect(screen.getByTestId('device-battery-value')).toHaveTextContent(`${base.device.batteryPercent ?? ''}%`);
-    expect(within(screen.getByTestId('device-battery-health')).getByText('Not reported')).toBeTruthy();
+    expect(screen.getByText('SN 4A01-77A7')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-battery-text')).getByText(new RegExp(`^${base.device.batteryPercent ?? ''}% · read `))).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-firmware-text')).getByText(base.device.firmware ?? '')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-battery-health')).getByText('Not reported')).toBeTruthy();
     expect(screen.getByText('Not read from the band yet')).toBeTruthy();
   });
 
@@ -269,28 +270,27 @@ describe('Band status on the device screen', () => {
   it('shows the wear state, charging and band info with their times', async () => {
     const base = fixtureAppData();
     await render(withAppData(<DeviceSettingsScreen />, 'en', { device: { ...base.device, band } }));
-    expect(within(screen.getByTestId('band-status-wear')).getByText('On your wrist')).toBeTruthy();
-    expect(within(screen.getByTestId('band-status-wear-since')).getByText(/ago/)).toBeTruthy();
-    expect(within(screen.getByTestId('band-status-charging')).getByText('Not charging')).toBeTruthy();
-    expect(within(screen.getByTestId('band-info-signal')).getByText('12.0.6')).toBeTruthy();
-    expect(within(screen.getByTestId('band-info-restarts')).getByText('31')).toBeTruthy();
-    expect(within(screen.getByTestId('band-info-reason')).getByText('0x1001')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-wear')).getByText(/^On your wrist · since .*ago$/)).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-charging')).getByText(/^Not charging · reported .*ago$/)).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-firmware')).getByText(/signal processing 12\.0\.6$/)).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-restarts')).getByText(/^31 · last /)).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-restarts')).getByText('Reason 0x1001. Details under Diagnostics.')).toBeTruthy();
   });
 
-  it('says the band status is unknown for a band without these reports', async () => {
+  it('says why the band status is missing for a band without these reports', async () => {
     const base = fixtureAppData();
     await render(withAppData(<DeviceSettingsScreen />, 'en', { device: { ...base.device, band: null } }));
-    expect(within(screen.getByTestId('band-status-wear')).getByText('Unknown')).toBeTruthy();
-    expect(within(screen.getByTestId('band-status-charging')).getByText('Unknown')).toBeTruthy();
-    expect(screen.queryByTestId('band-status-wear-since')).toBeNull();
-    expect(within(screen.getByTestId('band-info-restarts')).getByText('Unknown')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-wear')).getByText('The band has not sent this yet')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-charging')).getByText('The band has not sent this yet')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-restarts')).getByText('The band has not sent this yet')).toBeTruthy();
+    expect(screen.queryByText('Unknown')).toBeNull();
   });
 
   it('shows the band status in Dutch', async () => {
     const base = fixtureAppData();
     await render(withAppData(<DeviceSettingsScreen />, 'nl', { device: { ...base.device, band } }));
-    expect(within(screen.getByTestId('band-status-wear')).getByText('Om je pols')).toBeTruthy();
-    expect(within(screen.getByTestId('band-status-charging')).getByText('Laadt niet op')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-wear')).getByText(/^Om je pols · sinds /)).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-charging')).getByText(/^Laadt niet op · gemeld /)).toBeTruthy();
   });
 });
 
@@ -508,7 +508,9 @@ describe('About, accuracy and support', () => {
     expect(screen.getByTestId('about-contributors')).toBeTruthy();
     expect(screen.getByText('Not affiliated with WHOOP')).toBeTruthy();
     expect(screen.getByTestId('about-terms')).toBeTruthy();
-    expect(screen.getByTestId('about-developer')).toBeTruthy();
+    expect(within(screen.getByTestId('about-developer')).getByText('Raw data')).toBeTruthy();
+    expect(within(screen.getByTestId('about-developer')).queryByText('Developer')).toBeNull();
+    expect(screen.getByTestId('about-diagnostics')).toBeTruthy();
     expect(screen.getAllByText(/not a medical device/i).length).toBeGreaterThan(0);
   });
 
@@ -664,7 +666,7 @@ describe('About, accuracy and support', () => {
 
 describe('System states', () => {
   it('shows every example state labelled as an example', async () => {
-    await render(withAppData(<StatesGalleryScreen />));
+    await render(withAppData(<StatesBoard />));
     for (const id of ['notConnected', 'waitingForData', 'syncing', 'lowBattery', 'charging', 'calibrating', 'noData', 'needsMg', 'offline', 'dataAtRisk', 'firstDay']) {
       expect(screen.getByTestId(`state-example-${id}`)).toBeTruthy();
     }

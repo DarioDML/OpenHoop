@@ -263,7 +263,7 @@ describe('You', () => {
 describe('Band', () => {
   it('shows the device status that used to sit under More › Device', async () => {
     await render(withAppData(<BandScreen />));
-    expect(screen.getByTestId('device-settings')).toBeTruthy();
-    expect(screen.getByTestId('device-hero')).toBeTruthy();
+    expect(screen.getByTestId('band-page')).toBeTruthy();
+    expect(screen.getByTestId('band-hero')).toBeTruthy();
   });
 });

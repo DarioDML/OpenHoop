@@ -45,6 +45,11 @@ describe('route tree', () => {
     ['/community', 'community'],
     ['/find', 'find'],
     ['/settings/device', 'settings/device'],
+    ['/band/raw', 'band/raw'],
+    ['/band/diagnostics', 'band/diagnostics'],
+    ['/band/configuration', 'band/configuration'],
+    ['/band/battery-pack', 'band/battery-pack'],
+    ['/settings/safety-lock', 'settings/safety-lock'],
   ])('%s resolves to %s', async (url, file) => {
     await renderRouter(stubTree(), { initialUrl: url });
     expect(screen).toHaveSegments(file.split('/').filter((part) => part !== 'index'));

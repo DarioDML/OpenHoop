@@ -122,6 +122,13 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     exportData: noop,
     storageStats: async () => null,
     chargeHistory: async () => [],
+    bandEvents: async () => [],
+    consoleLines: async () => [],
+    syncDiagnostics: async () => ({ unknownFrames: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null }),
+    wearDetection: async () => null,
+    lastSignal: () => null,
+    historySamples: async () => null,
+    exportHistorySamples: async () => true,
     deleteAllData: async () => true,
     listDonationDays: async () => [],
     buildDonation: async () => {

@@ -104,7 +104,8 @@ export default function AboutScreen() {
 
       <ListGroup>
         <ListRow icon={tile(colors, 'help', 'info')} title={t('terms.title')} subtitle={t('terms.aboutBody')} href="/settings/terms" testID="about-terms" />
-        <ListRow icon={tile(colors, 'code', 'purple')} title={t('dev.title')} href="/settings/developer" testID="about-developer" />
+        <ListRow icon={tile(colors, 'code', 'purple')} title={t('bandPage.raw.title')} subtitle={t('bandPage.raw.rowBody')} href="/band/raw" testID="about-developer" />
+        <ListRow icon={tile(colors, 'layers', 'positive')} title={t('bandPage.diag.title')} subtitle={t('bandPage.diag.rowBody')} href="/band/diagnostics" testID="about-diagnostics" />
       </ListGroup>
     </Screen>
   );
