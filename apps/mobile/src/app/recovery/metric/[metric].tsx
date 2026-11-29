@@ -141,8 +141,8 @@ export default function MetricDetailScreen() {
             ))}
           </ScrollView>
           <View style={{ gap: spacing.sm }}>
-            <AppText variant="cap" soft>
-              {t('metricDetail.lastNight')}
+            <AppText variant="cap" soft testID="metric-hero-name">
+              {temp ? t('metricDetail.lastNightNamed', { name: termName('skinTempChange', t) }) : t('metricDetail.lastNight')}
             </AppText>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm }}>
               {heroValue === null ? (

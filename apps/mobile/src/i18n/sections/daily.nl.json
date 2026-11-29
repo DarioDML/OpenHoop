@@ -262,6 +262,7 @@
   "metricDetail.title": "Waarde",
   "metricDetail.unknown": "Deze waarde bestaat niet.",
   "metricDetail.lastNight": "Afgelopen nacht",
+  "metricDetail.lastNightNamed": "{name} · afgelopen nacht",
   "metricDetail.baseline": "Basislijn van 30 dagen",
   "metricDetail.normalRange": "Je normale bereik: {low}–{high} {unit}",
   "metricDetail.baselineNights": "Uit {count} nachten",

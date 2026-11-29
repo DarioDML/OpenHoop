@@ -262,6 +262,7 @@
   "metricDetail.title": "Metric",
   "metricDetail.unknown": "This metric does not exist.",
   "metricDetail.lastNight": "Last night",
+  "metricDetail.lastNightNamed": "{name} · last night",
   "metricDetail.baseline": "30-day baseline",
   "metricDetail.normalRange": "Your normal range: {low}–{high} {unit}",
   "metricDetail.baselineNights": "From {count} nights",
