@@ -118,6 +118,12 @@ export function choiceForTerm(term: TermId, slots: Slots = SLOTS): CandidateMetr
   return metric !== undefined && alternativesOf(slots, metric).length > 0 ? metric : null;
 }
 
+export function usesChosenCalculation(term: TermId, choices: AlgoChoices, slots: Slots = SLOTS): boolean {
+  const metric = choiceForTerm(term, slots);
+  if (metric === null) return false;
+  return calculationOptions(metric, choices, slots)[0]?.active === false;
+}
+
 export function firstSelection(options: readonly CalculationOption[]): string {
   return (options.find((o) => !o.active) ?? options[0])?.algo ?? '';
 }

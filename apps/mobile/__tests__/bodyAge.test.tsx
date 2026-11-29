@@ -204,7 +204,9 @@ describe('Body age hero, pace and contributors', () => {
     expect(screen.getByText('9 contributors · last 4 weeks')).toBeTruthy();
     expect(screen.getByTestId('body-age-contrib-leanMass')).toHaveTextContent(/No body measurement entered yet/);
     await fireEvent.press(screen.getByTestId('body-age-contrib-zones45'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/health/pillar', params: { contributor: 'zones45' } });
+    expect(screen.getByTestId('health-contributor-zones45')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('health-contributor-zones45-close'));
     await fireEvent.press(screen.getByTestId('body-age-about'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
   });

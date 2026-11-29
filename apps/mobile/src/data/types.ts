@@ -18,6 +18,7 @@ import type { ExportContent } from './exportData';
 import type { HcAvailability } from './healthConnectApi';
 import type { HealthConnectState } from './healthConnectState';
 import type { HistorySamplesView } from './historySamples';
+import type { HrvPoint, MotionPoint, RespiratoryPoint, SkinTempPoint } from './nightSeries';
 import type { HrBroadcastState } from './hrBroadcast';
 import type { PermissionState } from './notifier';
 
@@ -357,6 +358,11 @@ export interface AppData {
   removeVendorData(): Promise<boolean>;
   heartRateBetween(fromS: number, toS: number, bucketS?: number): Promise<HeartRatePoint[]>;
   spo2Between(fromS: number, toS: number): Promise<Spo2Point[]>;
+  hrvSeries(fromS: number, toS: number): Promise<HrvPoint[]>;
+  skinTempSeries(fromS: number, toS: number): Promise<SkinTempPoint[]>;
+  motionSeries(fromS: number, toS: number): Promise<MotionPoint[]>;
+  respiratorySeries(fromS: number, toS: number): Promise<RespiratoryPoint[]>;
+  beatIntervalsCsv(fromS: number, toS: number): Promise<string>;
   sleepStagesBetween(fromS: number, toS: number): Promise<StageEpochRow[]>;
   routeFor(activityId: number): Promise<RoutePoint[]>;
   saveSleepEdit(request: SleepEditRequest): Promise<SleepEditOutcome>;

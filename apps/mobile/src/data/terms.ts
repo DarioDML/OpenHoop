@@ -118,6 +118,7 @@ export const TERMS: Readonly<Record<TermId, TermSpec>> = {
   vo2max: { id: 'vo2max', category: 'effort', window: 'day', ...TERM_NAMES.vo2max, hint: null, body: 'term.vo2max.body', method: 'term.vo2max.method', level: PARITY.vo2max, lists: null, algo: () => ALGO.vo2max },
   sessionLoad: { id: 'sessionLoad', category: 'effort', window: 'day', ...TERM_NAMES.sessionLoad, hint: null, body: 'term.sessionLoad.body', method: 'explain.method.own', level: PARITY.sessionLoad, lists: null, algo: () => ALGO.sessionLoad },
   heartRate: { id: 'heartRate', category: 'effort', window: 'day', ...TERM_NAMES.heartRate, hint: null, body: 'term.heartRate.body', method: 'explain.method.band', level: PARITY.heartRate, lists: null, algo: () => null },
+  awakeHr: { id: 'awakeHr', category: 'effort', window: 'day', ...TERM_NAMES.awakeHr, hint: null, body: 'term.awakeHr.body', method: 'explain.method.own', level: PARITY.heartRate, lists: null, algo: () => ALGO.hrDip },
   level: { id: 'level', category: 'effort', window: 'day', ...TERM_NAMES.level, hint: null, body: 'term.level.body', method: 'explain.method.own', level: null, lists: null, algo: () => null },
 };
 

@@ -46,6 +46,9 @@ import AboutRedirect from '@/app/settings/about';
 import SupportRedirect from '@/app/settings/support';
 import SelfTestRedirect from '@/app/settings/selftest';
 import StatesRedirect from '@/app/settings/states';
+import VitalsRedirect from '@/app/health/vitals';
+import PillarRedirect from '@/app/health/pillar';
+import MetricRedirect from '@/app/recovery/metric/[metric]';
 import SleepAlarmRedirect from '@/app/sleep/alarm';
 import SleepJetLagRedirect from '@/app/sleep/jet-lag';
 import SleepLastNightRedirect from '@/app/sleep/last-night';
@@ -78,6 +81,7 @@ describe('retired routes', () => {
     ['/settings/accuracy', AccuracyRedirect, '/you/accuracy'],
     ['/settings/import', ImportRedirect, '/you/data'],
     ['/plan/setup', PlanSetupRedirect, '/week/setup'],
+    ['/health/vitals', VitalsRedirect, '/health'],
   ];
 
   it.each(cases)('%s redirects and keeps the day', async (_old, Route, target) => {
@@ -137,6 +141,55 @@ describe('retired settings routes that open one section of You', () => {
   it.each(cases)('%s lands on that section without a query', async (_old, Route, extra) => {
     await render(<Route />);
     expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { ...extra } });
+  });
+});
+
+describe('retired metric pages open the vital page for the same day', () => {
+  const cases: [string, string][] = [
+    ['hrv', 'hrv'],
+    ['rhr', 'resting-heart-rate'],
+    ['resp', 'respiratory-rate'],
+    ['spo2', 'blood-oxygen'],
+    ['temp', 'skin-temperature'],
+  ];
+
+  it.each(cases)('/recovery/metric/%s?day= lands on /health/vital/%s for that day', async (metric, vital) => {
+    mockParams = { metric, day: '2026-11-28' };
+    await render(<MetricRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/health/vital/[vital]', params: { day: '2026-11-28', vital } });
+  });
+
+  it.each(cases)('/recovery/metric/%s without a query lands on /health/vital/%s', async (metric, vital) => {
+    mockParams = { metric };
+    await render(<MetricRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/health/vital/[vital]', params: { vital } });
+  });
+
+  it('an unknown metric lands on Health and keeps the day', async () => {
+    mockParams = { metric: 'mood', day: '2026-11-28' };
+    await render(<MetricRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/health', params: { day: '2026-11-28' } });
+  });
+});
+
+describe('the retired pillar screen opens its sheet on Body age', () => {
+  const cases: [string, Record<string, string>, Record<string, string>][] = [
+    ['/health/pillar', {}, { sheet: 'pillars' }],
+    ['/health/pillar?id=recovery', { id: 'recovery' }, { id: 'recovery', sheet: 'pillar' }],
+    ['/health/pillar?contributor=zones45', { contributor: 'zones45' }, { contributor: 'zones45', sheet: 'contributor' }],
+    ['/health/pillar?id=age', { id: 'age' }, { id: 'age', sheet: 'pillars' }],
+  ];
+
+  it.each(cases)('%s keeps its query', async (_old, params, expected) => {
+    mockParams = { ...params, day: '2026-11-28' };
+    await render(<PillarRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/health/body-age', params: { day: '2026-11-28', ...expected } });
+  });
+
+  it.each(cases)('%s without a day', async (_old, params, expected) => {
+    mockParams = { ...params };
+    await render(<PillarRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/health/body-age', params: expected });
   });
 });
 

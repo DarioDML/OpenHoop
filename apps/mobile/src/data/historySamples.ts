@@ -96,7 +96,7 @@ function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-function localTime(unixS: number, tzOffsetS: number): string {
+export function localTime(unixS: number, tzOffsetS: number): string {
   const date = new Date((unixS + tzOffsetS) * 1000);
   return `${unixToIsoDate(unixS, tzOffsetS)} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
 }

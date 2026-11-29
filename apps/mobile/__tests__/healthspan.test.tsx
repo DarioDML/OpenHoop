@@ -11,7 +11,7 @@ import type { DayRecord } from '@openhoop/core';
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
 const mockPush = jest.fn();
-const mockParams: { id?: string; contributor?: string } = {};
+const mockParams: { id?: string; contributor?: string; sheet?: string } = {};
 
 jest.mock('expo-router', () => ({
   router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
@@ -24,7 +24,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import PillarScreen from '@/app/health/pillar';
+import BodyAgeScreen from '@/app/health/body-age';
 import Vo2maxScreen from '@/app/health/vo2max';
 
 const days = createFixtureDays(FIXTURE_NOW);
@@ -170,28 +170,48 @@ describe('VO2 max screen', () => {
   });
 });
 
-describe('Healthspan pillar screen', () => {
+describe('Healthspan pillars on Body age', () => {
   afterEach(() => {
     delete mockParams.id;
+    delete mockParams.sheet;
     mockPush.mockClear();
   });
 
-  it('lists the four pillars without a combined score and opens one', async () => {
-    await render(withAppData(<PillarScreen />, 'en', { profile: PROFILE, userData: MAN }));
-    for (const id of ['sleep', 'recovery', 'activity', 'fitness']) expect(screen.getByTestId(`pillar-row-${id}`)).toBeTruthy();
+  it('lists the four pillars as a section and opens one as a sheet', async () => {
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: MAN }));
+    for (const id of ['sleep', 'recovery', 'activity', 'fitness']) expect(screen.getByTestId(`body-age-pillar-${id}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('body-age-pillar-activity'));
+    expect(screen.getByTestId('health-pillar-activity')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('opens the overview sheet without a combined score and moves to one pillar', async () => {
+    mockParams.sheet = 'pillars';
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: MAN }));
+    expect(screen.getByTestId('health-pillar')).toBeTruthy();
     expect(screen.getByText(/There is no combined score/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('pillar-row-activity'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/health/pillar', params: { id: 'activity' } });
+    expect(screen.getByTestId('health-pillar-activity')).toBeTruthy();
+    expect(screen.queryByTestId('health-pillar')).toBeNull();
   });
 
   it('says there is not enough data with no days', async () => {
-    await render(withAppData(<PillarScreen />, 'en', { days: [] }));
+    await render(withAppData(<BodyAgeScreen />, 'en', { days: [] }));
     expect(screen.getAllByText('Not enough data yet')).toHaveLength(4);
   });
 
-  it('shows the sleep pillar with its reference, inputs and method', async () => {
+  it('closes the sheet', async () => {
+    mockParams.sheet = 'pillar';
     mockParams.id = 'sleep';
-    await render(withAppData(<PillarScreen />, 'en', { profile: PROFILE }));
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE }));
+    await fireEvent.press(screen.getByTestId('health-pillar-sleep-close'));
+    expect(screen.queryByTestId('health-pillar-sleep')).toBeNull();
+  });
+
+  it('shows the sleep pillar with its reference, inputs and method', async () => {
+    mockParams.sheet = 'pillar';
+    mockParams.id = 'sleep';
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE }));
     expect(screen.getByTestId('health-pillar-sleep')).toBeTruthy();
     expect(screen.getByTestId('pillar-sleep-reference')).toBeTruthy();
     expect(screen.getByText(/Watson et al., Sleep 2015/)).toBeTruthy();
@@ -199,49 +219,60 @@ describe('Healthspan pillar screen', () => {
   });
 
   it('compares recovery with the own baseline', async () => {
+    mockParams.sheet = 'pillar';
     mockParams.id = 'recovery';
-    await render(withAppData(<PillarScreen />, 'en', { profile: PROFILE }));
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE }));
     expect(screen.getByTestId('pillar-hrv-position')).toBeTruthy();
     expect(screen.getByTestId('pillar-rhr-position')).toBeTruthy();
   });
 
   it('explains missing recovery nights', async () => {
+    mockParams.sheet = 'pillar';
     mockParams.id = 'recovery';
-    await render(withAppData(<PillarScreen />, 'en', { days: withoutRestingHr(days) }));
+    await render(withAppData(<BodyAgeScreen />, 'en', { days: withoutRestingHr(days) }));
     expect(screen.getByTestId('pillar-rhr-missing')).toBeTruthy();
   });
 
   it('shows weekly activity against the WHO range', async () => {
+    mockParams.sheet = 'pillar';
     mockParams.id = 'activity';
-    await render(withAppData(<PillarScreen />, 'nl', { profile: PROFILE }));
+    await render(withAppData(<BodyAgeScreen />, 'nl', { profile: PROFILE }));
     expect(screen.getByTestId('pillar-activity-minutes')).toBeTruthy();
     expect(screen.getByText('WHO: 150 tot 300 minuten per week matig intensief bewegen')).toBeTruthy();
   });
 
   it('links the fitness pillar to the VO2 max screen', async () => {
+    mockParams.sheet = 'pillar';
     mockParams.id = 'fitness';
-    await render(withAppData(<PillarScreen />, 'en', { profile: PROFILE, userData: MAN }));
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: MAN }));
     expect(screen.getByTestId('pillar-fitness-position')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('pillar-fitness-open'));
     expect(mockPush).toHaveBeenCalledWith('/health/vo2max');
+    expect(screen.queryByTestId('health-pillar-fitness')).toBeNull();
   });
 
   it('falls back to the overview for an unknown id', async () => {
+    mockParams.sheet = 'pillar';
     mockParams.id = 'age';
-    await render(withAppData(<PillarScreen />, 'en'));
+    await render(withAppData(<BodyAgeScreen />, 'en'));
     expect(screen.getByTestId('health-pillar')).toBeTruthy();
   });
 });
 
-describe('Contributor detail', () => {
+describe('Contributor detail sheet', () => {
   beforeEach(() => {
     delete mockParams.id;
+    mockParams.sheet = 'contributor';
     mockPush.mockClear();
+  });
+
+  afterEach(() => {
+    delete mockParams.sheet;
   });
 
   it('shows one contributor against the WHO target with advice, labs and the way back to the pillars', async () => {
     mockParams.contributor = 'moderateVigorous';
-    await render(withAppData(<PillarScreen />, 'en', { profile: PROFILE, userData: MAN }));
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: MAN }));
     expect(screen.getByTestId('health-contributor-moderateVigorous')).toBeTruthy();
     expect(screen.getByTestId('contributor-gauge')).toBeTruthy();
     expect(screen.getByTestId('contributor-target')).toHaveTextContent('150–300 min/wk');
@@ -250,25 +281,26 @@ describe('Contributor detail', () => {
     expect(screen.getByTestId('contributor-labs')).toHaveTextContent(/None uploaded/);
     expect(screen.getByTestId('contributor-source')).toHaveTextContent(/WHO 2020/);
     await fireEvent.press(screen.getByTestId('contributor-pillars'));
-    expect(mockPush).toHaveBeenCalledWith('/health/pillar');
+    expect(screen.getByTestId('health-pillar')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('says plainly when no target is published and draws no gauge', async () => {
     mockParams.contributor = 'zones45';
-    await render(withAppData(<PillarScreen />, 'en', { profile: PROFILE, userData: MAN }));
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: MAN }));
     expect(screen.queryByTestId('contributor-gauge')).toBeNull();
     expect(screen.getByTestId('contributor-target-reason')).toHaveTextContent('No published target: follow your own trend');
   });
 
   it('explains a missing value', async () => {
     mockParams.contributor = 'leanMass';
-    await render(withAppData(<PillarScreen />, 'en', { profile: PROFILE, userData: MAN }));
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: MAN }));
     expect(screen.getByTestId('contributor-reason')).toHaveTextContent('No body measurement entered yet');
   });
 
   it('falls back to the pillar overview for an unknown contributor', async () => {
     mockParams.contributor = 'nonsense';
-    await render(withAppData(<PillarScreen />, 'en', { profile: PROFILE, userData: MAN }));
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: MAN }));
     expect(screen.getByTestId('health-pillar')).toBeTruthy();
     delete mockParams.contributor;
   });

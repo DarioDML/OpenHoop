@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import MetricDetailScreen from '@/app/recovery/metric/[metric]';
+import VitalScreen from '@/app/health/vital/[vital]';
 import MetricsScreen from '@/app/health/metrics';
-import VitalsScreen from '@/app/health/vitals';
+import HealthScreen from '@/app/(tabs)/health';
 import { createFixtureDevice } from '@/data/fixtureSource';
 import { CATALOGUE } from '@/data/healthDerived';
 import { TERMS, termLine } from '@/data/terms';
@@ -19,7 +19,7 @@ const mockPush = jest.fn();
 const mockParams: { value: Record<string, string> } = { value: {} };
 
 jest.mock('expo-router', () => ({
-  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams.value,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
@@ -39,7 +39,7 @@ beforeEach(() => {
 
 describe('explain on lists', () => {
   it('opens about from a tile name without navigating', async () => {
-    await render(wrap(<MetricTile testID="t" label="HRV" value={46.4} unit="ms" level="B" href="/recovery/metric/hrv" explain={{ term: 'hrv', index: 0 }} />));
+    await render(wrap(<MetricTile testID="t" label="HRV" value={46.4} unit="ms" level="B" href="/health/vital/hrv" explain={{ term: 'hrv', index: 0 }} />));
     await fireEvent.press(screen.getByTestId('t-name'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
@@ -51,25 +51,24 @@ describe('explain on lists', () => {
     expect(screen.getByTestId('why-sheet')).toBeTruthy();
   });
   it('opens about from a row name without navigating', async () => {
-    await render(wrap(<StatRow testID="r" label="HRV" value="46 ms" href="/recovery/metric/hrv" explain={{ term: 'hrv', index: 0, shown: { value: '46', unit: 'ms', reason: null } }} />));
+    await render(wrap(<StatRow testID="r" label="HRV" value="46 ms" href="/health/vital/hrv" explain={{ term: 'hrv', index: 0, shown: { value: '46', unit: 'ms', reason: null } }} />));
     await fireEvent.press(screen.getByTestId('r-name'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
   });
-  it('puts an info button on the metric detail and explains a missing value', async () => {
-    mockParams.value = { metric: 'hrv' };
-    await render(withAppData(<MetricDetailScreen />, 'en', { days: [firstNightDay({ hrv: { value: null, reason: 'low-coverage', coverage: null, algo: 'x' } })], device }, FIRST_NIGHT_NOW_S));
+  it('puts an info button on the vital page and explains a missing value', async () => {
+    mockParams.value = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { days: [firstNightDay({ hrv: { value: null, reason: 'low-coverage', coverage: null, algo: 'x' } })], device }, FIRST_NIGHT_NOW_S));
     expect(screen.getByTestId('metric-why')).toHaveTextContent('Too little signal ›');
     await fireEvent.press(screen.getByTestId('metric-about'));
     expect(within(screen.getByTestId('about-sheet')).getByText('Heart rate variability')).toBeTruthy();
   });
   it('explains vitals in place on the first night', async () => {
-    await render(wrap(<VitalsScreen />));
-    expect(screen.getByTestId('vitals-ranges-after')).toHaveTextContent('Your usual ranges show after 4 nights');
-    expect(screen.getByText('Tap a name to see what it means.')).toBeTruthy();
-    expect(within(screen.getByTestId('vital-hrv')).getByText('Rest signal from your heartbeat')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('vital-hrv-name'));
+    await render(wrap(<HealthScreen />));
+    expect(screen.getByTestId('health-vitals-nights-left')).toHaveTextContent('Your ranges show after 4 nights', { exact: false });
+    await fireEvent.press(screen.getByTestId('health-vital-hrv-name'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
   });
   it('keeps All metrics rows compact and moves the one-liner into the About sheet', async () => {
     await render(wrap(<MetricsScreen />));

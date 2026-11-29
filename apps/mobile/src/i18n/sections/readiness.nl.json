@@ -174,8 +174,6 @@
   "readinessImpacts.b.highStress": "Stressvolle dag",
   "readinessImpacts.b.water": "Water",
   "readinessImpacts.b.outdoors": "Tijd buiten",
-  "metricScreen.chartTitle": "{metric} · {days} dagen",
-  "metricScreen.status.within": "✓ binnen je bereik",
   "metricScreen.status.over": "! {value} boven basislijn",
   "metricScreen.status.under": "! {value} onder basislijn",
   "metricScreen.measuredTemp": "Gemeten huidtemperatuur: {value}"

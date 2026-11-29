@@ -37,6 +37,30 @@ export function isMetricSlug(value: string | null): value is MetricSlug {
   return value !== null && (METRIC_SLUGS as readonly string[]).includes(value);
 }
 
+export const VITAL_SLUGS = ['hrv', 'resting-heart-rate', 'respiratory-rate', 'blood-oxygen', 'skin-temperature'] as const;
+export type VitalSlug = (typeof VITAL_SLUGS)[number];
+export type VitalRoute = `/health/vital/${VitalSlug}`;
+
+export const VITAL_OF_METRIC: Readonly<Record<MetricSlug, VitalSlug>> = {
+  hrv: 'hrv',
+  rhr: 'resting-heart-rate',
+  resp: 'respiratory-rate',
+  spo2: 'blood-oxygen',
+  temp: 'skin-temperature',
+};
+
+export function isVitalSlug(value: string | null): value is VitalSlug {
+  return value !== null && (VITAL_SLUGS as readonly string[]).includes(value);
+}
+
+export function metricOfVital(slug: VitalSlug): MetricSlug {
+  return METRIC_SLUGS.find((metric) => VITAL_OF_METRIC[metric] === slug) ?? 'hrv';
+}
+
+export function vitalRoute(slug: MetricSlug): VitalRoute {
+  return `/health/vital/${VITAL_OF_METRIC[slug]}`;
+}
+
 export const TILE_TERM: Readonly<Record<DashboardTile, TermId>> = {
   hrv: 'hrv',
   restingHr: 'restingHr',

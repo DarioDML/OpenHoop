@@ -174,8 +174,6 @@
   "readinessImpacts.b.highStress": "Stressful day",
   "readinessImpacts.b.water": "Water",
   "readinessImpacts.b.outdoors": "Time outdoors",
-  "metricScreen.chartTitle": "{metric} · {days} days",
-  "metricScreen.status.within": "✓ within range",
   "metricScreen.status.over": "! {value} over baseline",
   "metricScreen.status.under": "! {value} under baseline",
   "metricScreen.measuredTemp": "Measured skin temperature: {value}"

@@ -12,6 +12,7 @@ interface Props {
   right?: ReactNode;
   back?: boolean;
   withTabBar?: boolean;
+  search?: boolean;
   footer?: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -19,7 +20,7 @@ interface Props {
   testID?: string;
 }
 
-export function HealthPage({ title, tint = 'health', hero, right, back = true, withTabBar = false, footer, refreshing, onRefresh, children, testID }: Props) {
+export function HealthPage({ title, tint = 'health', hero, right, back = true, withTabBar = false, search = true, footer, refreshing, onRefresh, children, testID }: Props) {
   return (
     <Screen
       tint={tint}
@@ -30,7 +31,7 @@ export function HealthPage({ title, tint = 'health', hero, right, back = true, w
       testID={testID}
       header={
         <>
-          {back ? <TopBar title={title} right={right} /> : <AppHeader title={title} right={right} search />}
+          {back ? <TopBar title={title} right={right} /> : <AppHeader title={title} right={right} search={search} />}
           {hero}
         </>
       }>
