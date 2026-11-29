@@ -5,6 +5,7 @@ import type { Language } from '@/data/types';
 import { KNOWN_REASONS, reasonKey, translate, type TranslationKey, type TranslationParams } from '@/i18n';
 
 import { formatAgo, formatNumber, formatShortDay } from './format';
+import { displayLoadRange, formatLoad } from './loadDisplay';
 
 export const WIDGET_NAMES = ['OpenHoopScores', 'OpenHoopOverview', 'OpenHoopReadiness', 'OpenHoopRings', 'OpenHoopDay'] as const;
 export type WidgetName = (typeof WIDGET_NAMES)[number];
@@ -233,7 +234,7 @@ export function widgetView(file: WidgetFile | null, { nowS, today, fallbackLangu
     else readinessLine.note = t('reason.needs-history');
   }
   const sleep = line('sleep', 'score.sleep', file.sleep, 0, '%', 'sleep', 100);
-  const load = line('load', 'score.load', file.load, 1, '', 'load', 21);
+  const load = { ...line('load', 'score.load', file.load, 0, '', 'load', 21), value: formatLoad(file.load.value, language) };
   const restingHr = line('restingHr', 'widget.restingHr', file.restingHr, 0, ` ${t('unit.bpm')}`, 'text');
   const hrv = line('hrv', 'metric.hrv', file.hrv, 0, ` ${t('unit.ms')}`, 'text');
 
@@ -250,13 +251,13 @@ export function widgetView(file: WidgetFile | null, { nowS, today, fallbackLangu
         : tone === 'readinessLow'
           ? t('widget.day.low')
           : t('widget.day.medium');
-  const target = file.loadTarget;
+  const target = file.loadTarget === null ? null : displayLoadRange(file.loadTarget.low, file.loadTarget.high);
   const loadLine =
     file.load.value === null
       ? `${load.label} ${load.note ?? '–'}`
       : target === null
         ? `${load.label} ${load.value}`
-        : t('widget.day.loadOf', { label: load.label, value: load.value, low: formatNumber(target.low, 1, language), high: formatNumber(target.high, 1, language) });
+        : t('widget.day.loadOf', { label: load.label, value: load.value, low: target.low, high: target.high });
   return { kind: 'values', scores: [readinessLine, sleep, load], vitals: [restingHr, hrv], age, stale, label, headline, loadLine };
 }
 

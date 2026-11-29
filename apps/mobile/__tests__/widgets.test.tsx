@@ -109,7 +109,7 @@ describe('widget rendering', () => {
   it('renders the scores, the reasons and the sync age in light and dark, and opens the app on tap', () => {
     const [light, dark] = both(renderWidget('OpenHoopOverview', currentView(VALUES, new Date('2026-11-25T12:00:00Z'))));
     expect(light.texts).toEqual(dark.texts);
-    expect(light.texts).toEqual(expect.arrayContaining(['Readiness', '72%', 'Sleep score', '–', 'No sleep recorded', 'Load', '12.4', 'Resting HR 52 bpm', 'HRV 64 ms']));
+    expect(light.texts).toEqual(expect.arrayContaining(['Readiness', '72%', 'Sleep score', '–', 'No sleep recorded', 'Load', '59', 'Resting HR 52 bpm', 'HRV 64 ms']));
     expect(light.texts.some((text) => text.startsWith('Synced'))).toBe(true);
     expect(light.clickActions).toEqual(['OPEN_APP']);
   });
@@ -135,13 +135,13 @@ describe('new widget styles', () => {
   it('draws three rings, with no arc for a missing score', () => {
     const [light] = both(renderWidget('OpenHoopRings', view));
     expect(light.svgs).toHaveLength(3);
-    expect(light.texts).toEqual(expect.arrayContaining(['72%', '–', '12.4', 'SLEEP SCORE', 'READINESS', 'LOAD']));
+    expect(light.texts).toEqual(expect.arrayContaining(['72%', '–', '59', 'SLEEP SCORE', 'READINESS', 'LOAD']));
     expect(light.svgs.filter((svg) => svg.includes('stroke-dasharray'))).toHaveLength(2);
   });
 
   it('draws the day widget with the load target and HRV', () => {
     const [light] = both(renderWidget('OpenHoopDay', view));
-    expect(light.texts).toEqual(expect.arrayContaining(['72', 'Ready for more', 'Load 12.4 of 7.6–15.6', 'HRV 64 ms']));
+    expect(light.texts).toEqual(expect.arrayContaining(['72', 'Ready for more', 'Load 59 of 36–74', 'HRV 64 ms']));
   });
 });
 

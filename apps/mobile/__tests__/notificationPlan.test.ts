@@ -114,8 +114,8 @@ describe('morning digest', () => {
     const plan = planDigests(input({ now: at(25, 6), factsFor: (day) => (day === localDay(at(25, 6)) ? facts : null) }));
     const [today, tomorrow] = plan;
     if (today?.kind !== 'digest' || tomorrow?.kind !== 'digest') throw new Error('expected digests');
-    expect(alertText('en', today)).toEqual({ title: 'Morning digest', body: "Readiness 72% · Sleep score 81 · Yesterday's Load 11.3" });
-    expect(alertText('nl', today).body).toBe('Paraatheid 72% · Slaapscore 81 · Belasting gisteren 11,3');
+    expect(alertText('en', today)).toEqual({ title: 'Morning digest', body: "Readiness 72% · Sleep score 81 · Yesterday's Load 54" });
+    expect(alertText('nl', today).body).toBe('Paraatheid 72% · Slaapscore 81 · Belasting gisteren 54');
     expect(alertText('en', tomorrow).body).toBe('No data for today yet. Open OpenHoop to sync your band.');
   });
 });

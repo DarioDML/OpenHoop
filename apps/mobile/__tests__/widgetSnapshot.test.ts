@@ -84,7 +84,7 @@ describe('widgetView', () => {
     expect(view.scores.map((line) => [line.label, line.value])).toEqual([
       ['Paraatheid', '72%'],
       ['Slaapscore', '81%'],
-      ['Belasting', '12,4'],
+      ['Belasting', '59'],
     ]);
     expect(view.vitals.map((line) => line.value)).toEqual(['52 bpm', '64 ms']);
     expect(view.scores[0].tone).toBe('readinessHigh');
@@ -139,12 +139,12 @@ describe('widget extras', () => {
     const view = widgetView(values({ loadTarget: { low: 7.6, high: 15.6 } }), context);
     if (view.kind !== 'values') throw new Error('expected values');
     expect(view.headline).toBe('Ready for more');
-    expect(view.loadLine).toBe('Load 12.4 of 7.6–15.6');
+    expect(view.loadLine).toBe('Load 59 of 36–74');
     expect(view.scores.map((line) => line.fraction)).toEqual([0.72, 0.81, 12.4 / 21]);
     const calibrating = widgetView(values({ calibrating: true }), context);
     if (calibrating.kind !== 'values') throw new Error('expected values');
     expect(calibrating.headline).toBe('No readiness yet');
-    expect(calibrating.loadLine).toBe('Load 12.4');
+    expect(calibrating.loadLine).toBe('Load 59');
     expect(calibrating.scores[0].fraction).toBeNull();
   });
 
