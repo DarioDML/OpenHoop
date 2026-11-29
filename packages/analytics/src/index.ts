@@ -50,6 +50,8 @@ export type { ReadinessNight, ReadinessResult } from './readiness';
 export { COMPARISON_MIN_HELD_OUT, LOA_Z, agreement, chronologicalSplit, concordance, noWorse } from './agreement';
 export type { Agreement, Series } from './agreement';
 export { READINESS_V2_NIGHTS, readinessV2 } from './readiness';
+export { SKIN_V2_MIN_NIGHTS, SKIN_V2_NIGHTS, skinBaselineMedian } from './temperature';
+export type { SkinNight } from './temperature';
 export { ZONE_EDGES_PERCENT, ZONE_FLOOR_MAX_BPM, ZONE_FLOOR_MIN_BPM, hrrZoneFloors, isZoneFloors, zoneSeconds } from './zones';
 export type { ZoneFloors, ZoneSeconds } from './zones';
 export { detectWorkouts } from './workouts';
