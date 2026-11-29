@@ -32,6 +32,18 @@ export function nextObservedMax(stored: ObservedMaxHr | null, found: ObservedMax
   return found;
 }
 
+export interface ObservedMaxUpdate {
+  next: ObservedMaxHr | null;
+  write: boolean;
+  changed: boolean;
+}
+
+export function observedMaxUpdate(stored: ObservedMaxHr | null, found: ObservedMaxHr | null, full: boolean): ObservedMaxUpdate {
+  const next = nextObservedMax(stored, found, full);
+  const same = JSON.stringify(stored) === JSON.stringify(next);
+  return { next, write: full || !same, changed: stored?.bpm !== next?.bpm };
+}
+
 export async function observedMaxHr(store: Store, deviceId: number, ageYears: number | null, since?: number): Promise<ObservedMaxHr | null> {
   let best: ObservedMaxHr | null = null;
   for (const activity of await bindActivityStore(store.driver).list(deviceId)) {

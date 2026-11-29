@@ -7,9 +7,10 @@ import {
   type HrrEvent,
   type LoadTrendState,
 } from '@openhoop/analytics';
-import type { ActivityRow, DayRecord, WorkoutRecord } from '@openhoop/core';
+import type { ActivityRow, DayRecord } from '@openhoop/core';
 
 import { toActivityType } from './activities';
+export { countedWorkouts, isPossibleWorkout } from './countedWorkouts';
 import type { ActivityType } from './activityDerived';
 import { addDays } from './derived';
 
@@ -43,7 +44,7 @@ function dayNumber(day: string): number {
   return Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / DAY_MS;
 }
 
-function calendarDoses(days: readonly DayRecord[], index: number): (number | null)[] {
+function calendarDoses(days: readonly DayRecord[], index: number, running: boolean): (number | null)[] {
   const last = days[index];
   const first = days[0];
   if (last === undefined || first === undefined) return [];
@@ -51,7 +52,7 @@ function calendarDoses(days: readonly DayRecord[], index: number): (number | nul
   for (const d of days.slice(0, index + 1)) byDay.set(dayNumber(d.day), d.loadDose?.value ?? null);
   const out: (number | null)[] = [];
   for (let n = dayNumber(first.day); n <= dayNumber(last.day); n++) out.push(byDay.get(n) ?? null);
-  return out;
+  return running ? out.slice(0, -1) : out;
 }
 
 export function daysUntilTrend(doses: readonly (number | null)[]): number | null {
@@ -64,18 +65,18 @@ export function daysUntilTrend(doses: readonly (number | null)[]): number | null
   return null;
 }
 
-export function loadTrendView(days: readonly DayRecord[], index: number): LoadTrendView {
+export function loadTrendView(days: readonly DayRecord[], index: number, running = false): LoadTrendView {
   const record = days[index]?.loadTrend;
   if (record !== undefined && record.state !== null && record.fatigue !== null && record.fitness !== null) {
     return { state: record.state, fatigue: record.fatigue, fitness: record.fitness };
   }
   if (record === undefined) return { reason: 'no-data', daysNeeded: null };
-  return { reason: record.reason ?? 'no-data', daysNeeded: daysUntilTrend(calendarDoses(days, index)) };
+  return { reason: record.reason ?? 'no-data', daysNeeded: daysUntilTrend(calendarDoses(days, index, running)) };
 }
 
-export function loadTrendCard(days: readonly DayRecord[], index: number): LoadTrendCard {
-  const view = loadTrendView(days, index);
-  const doses = calendarDoses(days, index);
+export function loadTrendCard(days: readonly DayRecord[], index: number, running = false): LoadTrendCard {
+  const view = loadTrendView(days, index, running);
+  const doses = calendarDoses(days, index, running);
   const recent = doses.slice(-LOAD_TREND_SEED_DAYS);
   const have = recent.filter((d) => d !== null).length;
   const day = days[index]?.day ?? null;
@@ -170,9 +171,6 @@ export function activityRecovery(days: readonly DayRecord[], activity: { start: 
   return hard >= HRR_HARD_ZONE_S ? { kind: 'moving' } : null;
 }
 
-export function isPossibleWorkout(workout: WorkoutRecord, activities: readonly ActivityRow[]): boolean {
-  return workout.possible === true && !activities.some((a) => a.detectedStart === workout.start);
-}
 
 export function effortType(activities: readonly ActivityRow[], stopT: number): ActivityType {
   const match = activities.find((a) => a.deletedAt === null && stopT >= a.start && stopT <= a.end + RECOVERY_STOP_AFTER_S);

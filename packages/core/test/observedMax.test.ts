@@ -1,7 +1,7 @@
 import { CANDIDATE_ALGO, ALGO } from '@openhoop/analytics';
 import type { Profile } from '@openhoop/analytics';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MAX_HR_SLOT, OBSERVED_MAX_KEY, SLOTS, bindActivityStore, calculationPreview, maxHrFor, nextObservedMax, observedMaxHr, openStore, parseObservedMaxHr } from '../src/index';
+import { MAX_HR_SLOT, OBSERVED_MAX_KEY, SLOTS, bindActivityStore, calculationPreview, maxHrFor, nextObservedMax, observedMaxHr, observedMaxUpdate, openStore, parseObservedMaxHr } from '../src/index';
 import type { ActivityInput, ActivityMetricsRecord, DeviceRow, SampleRow, Store } from '../src/index';
 import { TZ_S, awakeSamples, localMidnight, nightSamples } from './sampleFactory';
 import { openStrictDriver } from './strictDriver';
@@ -76,6 +76,15 @@ describe('observed maximum heart rate', () => {
     expect(nextObservedMax(stored, null, true)).toBeNull();
     expect(nextObservedMax(stored, { bpm: 180, activityId: 2, at: 20 }, true)).toEqual({ bpm: 180, activityId: 2, at: 20 });
     expect(nextObservedMax(null, null, false)).toBeNull();
+  });
+
+  it('a full scan is always written so the next start does not scan again', () => {
+    const stored = { bpm: 186, activityId: 1, at: 10 };
+    expect(observedMaxUpdate(null, null, true)).toEqual({ next: null, write: true, changed: false });
+    expect(observedMaxUpdate(stored, { ...stored }, true)).toEqual({ next: stored, write: true, changed: false });
+    expect(observedMaxUpdate(stored, null, false)).toEqual({ next: stored, write: false, changed: false });
+    expect(observedMaxUpdate(stored, { bpm: 190, activityId: 2, at: 20 }, false)).toEqual({ next: { bpm: 190, activityId: 2, at: 20 }, write: true, changed: true });
+    expect(observedMaxUpdate(stored, { bpm: 186, activityId: 3, at: 30 }, true)).toEqual({ next: { bpm: 186, activityId: 3, at: 30 }, write: true, changed: false });
   });
 
   it('reads a stored value only when it is a plausible observation', () => {

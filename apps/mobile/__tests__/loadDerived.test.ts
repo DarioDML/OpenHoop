@@ -80,6 +80,12 @@ describe('time to target', () => {
     expect(typicalTrainingHr(withWorkouts([workout(NOW_S - 40 * 86_400, 140)]), REF, NOW_S)).toBeCloseTo(fallback, 6);
   });
 
+  it('a possible workout does not set the typical training heart rate', () => {
+    const possible = { ...workout(NOW_S - 3600, 140), trigger: 'hr' as const, possible: true };
+    const fallback = REF.rest + 0.7 * (REF.max - REF.rest);
+    expect(typicalTrainingHr([{ ...last(), workouts: [possible] }], REF, NOW_S)).toBeCloseTo(fallback, 6);
+  });
+
   it('uses custom zone floors for the zone 2 to 3 heart rate', () => {
     const base = last();
     const ref = { ...REF, zoneFloors: [100, 120, 135, 150, 170] as const };

@@ -1,9 +1,10 @@
 import { zoneIndex, type ZoneFloors } from '@openhoop/analytics';
-import type { DayRecord, WorkoutRecord } from '@openhoop/core';
+import type { ActivityRow, DayRecord, WorkoutRecord } from '@openhoop/core';
 
 import type { HcStepsDay } from '@/lib/healthConnectMapping';
 
 import type { Language, Profile } from './types';
+import { countedWorkouts } from './countedWorkouts';
 import { addDays, baselineAt, mean, wearStreak, visibleReadiness, type Baseline } from './derived';
 
 export const LOAD_DAY_MIN = 7;
@@ -205,12 +206,12 @@ export interface Lifetime {
   wornS: number | null;
 }
 
-export function lifetimeStats(days: readonly DayRecord[]): Lifetime {
+export function lifetimeStats(days: readonly DayRecord[], activities: readonly ActivityRow[] = []): Lifetime {
   const worn = days.map((d) => d.worn?.value ?? null).filter((v): v is number => v !== null);
   return {
     daysTracked: days.length,
     nights: days.filter((d) => d.sleep.asleepS !== null).length,
-    workouts: days.reduce((sum, d) => sum + d.workouts.length, 0),
+    workouts: days.reduce((sum, d) => sum + countedWorkouts(d.workouts, activities).length, 0),
     steps: days.reduce((sum, d) => sum + (d.steps ?? 0), 0),
     memberSince: days[0]?.day ?? null,
     wornS: worn.length === 0 ? null : worn.reduce((a, b) => a + b, 0),
@@ -260,8 +261,8 @@ const TIERS: Record<AchievementGroup, readonly number[]> = {
   readyStreak: [3, 7],
 };
 
-export function achievements(days: readonly DayRecord[]): Achievement[] {
-  const stats = lifetimeStats(days);
+export function achievements(days: readonly DayRecord[], activities: readonly ActivityRow[] = []): Achievement[] {
+  const stats = lifetimeStats(days, activities);
   const currents: Record<AchievementGroup, number> = {
     streak: Math.max(wearStreak(days), longestStreak(days)),
     nights: stats.nights,

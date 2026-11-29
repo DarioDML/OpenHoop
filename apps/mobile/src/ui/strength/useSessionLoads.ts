@@ -1,14 +1,14 @@
-import { loadReference, type LoadReference } from '@openhoop/analytics';
+import type { LoadReference } from '@openhoop/analytics';
 import type { StrengthSession } from '@openhoop/core';
 import { useEffect, useRef, useState } from 'react';
 
 import { useAppData } from '@/data/context';
-import { analyticsProfileOf } from '@/data/profile';
+import { activeLoadReference } from '@/data/profile';
 import { LOAD_BUCKET_S, sessionLoad, type SessionLoad } from '@/data/strength';
 
 export function useLoadReference(): (atS: number) => LoadReference {
-  const { days, profile } = useAppData();
-  return (atS) => loadReference(days, analyticsProfileOf(profile), atS, new Date(atS * 1000).getFullYear());
+  const { days, profile, observedMaxHr, algoChoices } = useAppData();
+  return (atS) => activeLoadReference(days, profile, observedMaxHr, algoChoices, atS, new Date(atS * 1000).getFullYear());
 }
 
 export function referenceKey(ref: LoadReference): string {

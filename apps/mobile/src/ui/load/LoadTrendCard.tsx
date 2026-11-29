@@ -151,7 +151,7 @@ export function LoadTrendCard({ days, index, today }: Props): ReactElement {
   const { t, language } = useT();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
-  const model = loadTrendCard(days, index);
+  const model = loadTrendCard(days, index, today && index === days.length - 1);
   const { view } = model;
   const fmt = (v: number): string => formatNumber(v, 1, language);
   const target = { term: 'loadTrend' as const, index, shown: null };

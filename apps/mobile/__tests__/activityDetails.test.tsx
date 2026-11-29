@@ -125,6 +125,9 @@ describe('activity details', () => {
   it('says why a hard workout has no recovery reading', async () => {
     await render(withAppData(<ActivityDetailsScreen />, 'en', { activities: [activity()] }));
     expect(within(screen.getByTestId('detail-hrr')).getByText('No reading for this run')).toBeTruthy();
+    expect(within(screen.getByTestId('detail-hrr')).getByText("The run was hard enough, but OpenHoop found no still stop of 2 minutes with a clear heart-rate reading right after it, so the drop can't be measured.")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('detail-hrr-name'));
+    expect(screen.getByTestId('detail-hrr-sheet-this')).toHaveTextContent(/No still stop of 2 minutes with a clear heart-rate reading followed it\./);
     expect(within(screen.getByTestId('detail-hrr')).getByText('Stand or sit still for 2 minutes when you finish. The reading then shows here and on Load.')).toBeTruthy();
     await render(withAppData(<ActivityDetailsScreen />, 'en', { activities: [activity({ metrics: { ...activity().metrics, zoneSeconds: [600, 1_900, 30, 0, 0, 0] } })] }));
     expect(screen.queryByTestId('detail-hrr')).toBeNull();

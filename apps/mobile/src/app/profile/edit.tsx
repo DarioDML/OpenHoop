@@ -76,7 +76,7 @@ function sourceText(t: TFunction, reference: ZoneReference): { rest: string; max
 }
 
 export default function EditProfileScreen() {
-  const { userData, profile, days, updateUserData, updateProfile, observedMaxHr } = useAppData();
+  const { userData, profile, days, updateUserData, updateProfile, observedMaxHr, algoChoices } = useAppData();
   const { t } = useT();
   const { colors } = useTheme();
   const units = useUnits();
@@ -112,7 +112,7 @@ export default function EditProfileScreen() {
     maxHeartRate: typedMax !== null && inRange(typedMax, MAX_HR_LIMITS.min, MAX_HR_LIMITS.max) ? typedMax : null,
     restingHeartRate: typedRest !== null && inRange(typedRest, RESTING_HR_LIMITS.min, RESTING_HR_LIMITS.max) ? typedRest : null,
   };
-  const reference = zoneReference(days, draft, nowS);
+  const reference = zoneReference(days, draft, nowS, observedMaxHr, algoChoices);
   const auto = autoFloors(reference);
   const custom = parseFloors(floors);
   const shownFloors = zoneMode === 'custom' ? custom : auto;

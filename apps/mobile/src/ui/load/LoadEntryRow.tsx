@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import type { ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { ActivityType } from '@/data/activityDerived';
@@ -102,13 +102,21 @@ export function LoadEntryRow({ entry, href, tzOffsetS, max, testID }: Props): Re
 function PossibleFooter({ entry, title, testID }: { entry: ActivityEntry; title: string; testID?: string }): ReactElement {
   const { t } = useT();
   const { saveActivity } = useAppData();
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
   const confirm = (): void => {
-    void saveActivity({ source: 'auto', detectedStart: entry.detectedStart ?? entry.start, type: 'other', start: entry.start, end: entry.end, paused: [], note: null });
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    void saveActivity({ source: 'auto', detectedStart: entry.detectedStart ?? entry.start, type: 'other', start: entry.start, end: entry.end, paused: [], note: null }).finally(() => {
+      saving.current = false;
+      setBusy(false);
+    });
   };
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
       <Chip label={t('workout.possible')} tone="warning" />
-      <Button label={t('workout.confirm')} variant="secondary" compact onPress={confirm} accessibilityLabel={t('workout.confirmA11y', { name: title })} testID={testID} />
+      <Button label={t('workout.confirm')} variant="secondary" compact disabled={busy} onPress={confirm} accessibilityLabel={t('workout.confirmA11y', { name: title })} testID={testID} />
     </View>
   );
 }

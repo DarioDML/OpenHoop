@@ -51,13 +51,13 @@ function birthDateText(date: string, language: Language): string {
 }
 
 export default function ProfileScreen() {
-  const { days, userData, profile, device, labResults, observedMaxHr } = useAppData();
+  const { days, userData, profile, device, labResults, observedMaxHr, activities } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const units = useUnits();
   const initial = initialOf(userData.name);
-  const stats = lifetimeStats(days);
-  const list = achievements(days);
+  const stats = lifetimeStats(days, activities);
+  const list = achievements(days, activities);
   const level = levelOf(list);
   const runs = streaks(days);
   const bodyAge = bodyAgeSummary(days, labResults, profile, userData.sex, observedMaxHr?.bpm ?? null);

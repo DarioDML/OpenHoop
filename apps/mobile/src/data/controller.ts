@@ -147,7 +147,7 @@ import {
 } from '@openhoop/core';
 import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
 import type { StrengthSession } from '@openhoop/core';
-import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, nextObservedMax, observedMaxHr, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
+import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
 import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
 import { spo2Windows } from '@openhoop/analytics';
@@ -840,12 +840,12 @@ export class AppController {
     const birthYear = this.snapshot.profile.birthYear;
     const age = birthYear === null ? null : new Date().getFullYear() - birthYear;
     const found = await observedMaxHr(store, deviceId, age, since ?? undefined);
-    const previous = this.snapshot.observedMaxHr;
-    const next = nextObservedMax(previous, found, since === null);
-    if (JSON.stringify(previous) === JSON.stringify(next)) return false;
-    await store.setSetting(OBSERVED_MAX_KEY, next === null ? '' : JSON.stringify(next));
-    this.patch({ observedMaxHr: next });
-    return previous?.bpm !== next?.bpm;
+    const update = observedMaxUpdate(this.snapshot.observedMaxHr, found, since === null);
+    if (update.write) {
+      await store.setSetting(OBSERVED_MAX_KEY, update.next === null ? '' : JSON.stringify(update.next));
+      this.patch({ observedMaxHr: update.next });
+    }
+    return update.changed;
   }
 
   private async afterActivityChange(): Promise<void> {

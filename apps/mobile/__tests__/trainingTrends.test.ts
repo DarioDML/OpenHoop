@@ -5,6 +5,7 @@ import {
   RECOVERY_SHOWN,
   RECOVERY_TREND_MIN,
   activityRecovery,
+  countedWorkouts,
   effortType,
   isPossibleWorkout,
   loadTrendCard,
@@ -12,6 +13,8 @@ import {
   recoveryCard,
   recoveryTrend,
 } from '@/data/trainingTrends';
+
+import { addDays } from '@/data/derived';
 
 import { event, trainingDays } from './support/trainingDays';
 
@@ -131,5 +134,34 @@ describe('effort type', () => {
     expect(effortType(rows, 2_100)).toBe('running');
     expect(effortType(rows, 2_400)).toBe('other');
     expect(effortType(rows, 5_500)).toBe('other');
+  });
+});
+
+describe('counted workouts', () => {
+  it('leaves out possible workouts until they are confirmed', () => {
+    const list = [workout(1_000, true), workout(5_000, false)];
+    expect(countedWorkouts(list, []).map((w) => w.start)).toEqual([5_000]);
+    expect(countedWorkouts(list, [row({ detectedStart: 1_000 })]).map((w) => w.start)).toEqual([1_000, 5_000]);
+  });
+});
+
+describe('the running day on the load trend card', () => {
+  it('leaves the running day out like the stored trend', () => {
+    const days = trainingDays(Array.from({ length: 16 }, (_, i) => ({ dose: i === 15 ? 5 : 80 })));
+    expect(loadTrendView(days, 15, true)).toEqual({ reason: 'needs-history', daysNeeded: 13 });
+    expect(loadTrendView(days, 15, false)).toEqual({ reason: 'needs-history', daysNeeded: 12 });
+    const running = loadTrendCard(days, 15, true);
+    expect(running.have).toBe(15);
+    expect(running.soFarPoints).toHaveLength(15);
+    expect(running.soFar).toBeCloseTo(loadFromSum(80), 9);
+    expect(running.expectedDay).toBe(days[15] === undefined ? null : addDays(days[15].day, 13));
+    expect(loadTrendCard(days, 15, false).have).toBe(16);
+  });
+
+  it('on day 28 still says it calibrates until the next day', () => {
+    const days = trainingDays(Array.from({ length: 28 }, () => ({ dose: 80 })));
+    const card = loadTrendCard(days, 27, true);
+    expect(card.view).toEqual({ reason: 'needs-history', daysNeeded: 1 });
+    expect(card.expectedDay).toBe(days[27] === undefined ? null : addDays(days[27].day, 1));
   });
 });

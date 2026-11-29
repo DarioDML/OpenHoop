@@ -18,6 +18,7 @@ import {
 import { createFixtureDays } from '@/data/fixtureSource';
 import { parseProfileDetails, SETTING_KEYS, storeProfile } from '@/data/settingsCodec';
 import { ageOnDay } from '@/data/healthspanDerived';
+import { referenceFor } from '@/data/loadDerived';
 
 const TODAY = '2026-11-27';
 
@@ -153,5 +154,25 @@ describe('the load reference with the chosen maximum', () => {
     const ref = activeLoadReference(days, own, observed, { maxHr: CANDIDATE_ALGO.maxHr }, at, 2026);
     expect(ref.max).toBe(185);
     expect(ref.rest).toBe(activeLoadReference(days, own, null, {}, at, 2026).rest);
+  });
+});
+
+describe('every Load reference follows the chosen maximum', () => {
+  const days = createFixtureDays(new Date('2026-11-25T12:00:00Z'));
+  const profile = { ...emptyProfile(), birthYear: 1986 };
+  const observed = { bpm: 191, activityId: 4, at: 1_000 };
+  const at = days[days.length - 1]?.start ?? 0;
+  const chosen = { maxHr: CANDIDATE_ALGO.maxHr };
+
+  it('zone ranges use the observed maximum only when it is chosen', () => {
+    expect(zoneReference(days, profile, at).max).toBeCloseTo(180, 9);
+    expect(zoneReference(days, profile, at, observed, chosen)).toMatchObject({ max: 191, maxSource: 'observed' });
+    expect(zoneReference(days, profile, at, observed, {}).maxSource).toBe('age');
+    expect(zoneReference(days, { ...profile, maxHeartRate: 185 }, at, observed, chosen)).toMatchObject({ max: 185, maxSource: 'profile' });
+  });
+
+  it('the load target reference uses the observed maximum only when it is chosen', () => {
+    expect(referenceFor(days, profile, at).max).toBeCloseTo(180, 9);
+    expect(referenceFor(days, profile, at, observed, chosen).max).toBe(191);
   });
 });

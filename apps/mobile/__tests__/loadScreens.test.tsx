@@ -31,6 +31,7 @@ import LoadTargetScreen from '@/app/load/target';
 import LoadTrendsScreen from '@/app/load/trends';
 import LoadWeekScreen from '@/app/load/week';
 import StepsScreen from '@/app/steps';
+import EveningReviewScreen from '@/app/home/evening-review';
 
 const days = createFixtureDays(FIXTURE_NOW);
 
@@ -387,6 +388,20 @@ describe('training trend rows', () => {
     expect(screen.queryByTestId('steps-cadence')).toBeNull();
   });
 
+  it('confirming a possible workout twice saves it once', async () => {
+    const last = lastDay();
+    const start = last.start + 10 * 3_600;
+    const possible = { start, end: start + 1_200, zoneSeconds: [0, 0, 1_200, 0, 0, 0], avgHr: 140, maxHr: 150, source: 'auto' as const, label: null, trigger: 'hr' as const, possible: true };
+    let finish: (id: number) => void = () => undefined;
+    const saveActivity = jest.fn(() => new Promise<number>((resolve) => (finish = resolve)));
+    await render(withAppData(<LoadScreen />, 'en', { days: [...days.slice(0, -1), { ...last, workouts: [possible] }], activities: [], saveActivity }));
+    const confirm = screen.getByTestId(`entry-w:${start}-confirm`);
+    await fireEvent.press(confirm);
+    await fireEvent.press(confirm);
+    expect(saveActivity).toHaveBeenCalledTimes(1);
+    finish(7);
+  });
+
   it('a possible workout shows its label and confirm action', async () => {
     const last = lastDay();
     const start = last.start + 10 * 3_600;
@@ -425,8 +440,8 @@ describe('training trend cards', () => {
     await render(withAppData(<LoadScreen />, 'en', { days: days16 }));
     const card = within(screen.getByTestId('card-load-trend'));
     expect(card.getByText('Calibrating')).toBeTruthy();
-    expect(card.getByText('Load trend compares your last 7 days with your last 6 weeks, so it needs 4 weeks of wear first. You have 16 full days.')).toBeTruthy();
-    expect(screen.getByTestId('load-trend-progress').props.accessibilityLabel).toBe('16 of 28 days');
+    expect(card.getByText('Load trend compares your last 7 days with your last 6 weeks, so it needs 4 weeks of wear first. You have 15 full days.')).toBeTruthy();
+    expect(screen.getByTestId('load-trend-progress').props.accessibilityLabel).toBe('15 of 28 days');
     expect(screen.getByTestId('load-trend-expected')).toHaveTextContent(/^From /);
     expect(screen.getByTestId('load-trend-so-far')).toHaveTextContent(/\d/);
   });
@@ -453,7 +468,7 @@ describe('training trend cards', () => {
     expect(screen.getByTestId('hrr-after2')).toHaveTextContent(/49\s*bpm/);
     expect(JSON.stringify(card)).not.toMatch(/\bage\b|for your age|mortality|risk/i);
     await fireEvent.press(screen.getByTestId('hrr-name'));
-    expect(screen.getByTestId('hrr-sheet-basis')).toHaveTextContent('Based on: Cole 1999; Qiu 2017');
+    expect(screen.getByTestId('hrr-sheet-basis')).toHaveTextContent('Based on: Fecchio 2019; Mongin 2023');
     expect(screen.getByTestId('hrr-sheet-average')).toHaveTextContent(/25\.5|26/);
   });
 
@@ -469,5 +484,18 @@ describe('training trend cards', () => {
     await render(withAppData(<LoadScreen />, 'en', { days: withOne }));
     expect(within(screen.getByTestId('card-hr-recovery')).getByText('Your first reading')).toBeTruthy();
     expect(screen.getByTestId('hrr-progress').props.accessibilityLabel).toBe('1 of 3 efforts');
+  });
+});
+
+describe('possible workouts in counts', () => {
+  it('the evening review leaves possible workouts out', async () => {
+    const last = lastDay();
+    const start = last.start + 10 * 3_600;
+    const base = { start, end: start + 1_200, zoneSeconds: [0, 0, 1_200, 0, 0, 0], avgHr: 140, maxHr: 150, source: 'auto' as const, label: null };
+    const possibleDays = [...days.slice(0, -1), { ...last, workouts: [{ ...base, trigger: 'hr' as const, possible: true }] }];
+    await render(withAppData(<EveningReviewScreen />, 'en', { days: possibleDays, activities: [] }));
+    expect(screen.queryByTestId('behaviour-workouts')).toBeNull();
+    await render(withAppData(<EveningReviewScreen />, 'en', { days: [...days.slice(0, -1), { ...last, workouts: [{ ...base, trigger: 'hr+cadence' as const, possible: false }] }], activities: [] }));
+    expect(screen.getByTestId('behaviour-workouts')).toBeTruthy();
   });
 });

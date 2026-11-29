@@ -30,14 +30,14 @@ function rowsOf<T>(items: readonly T[]): T[][] {
 }
 
 export default function AchievementsScreen() {
-  const { days } = useAppData();
+  const { days, activities } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Achievement | null>(null);
   if (days.length === 0) return <NoDataScreen title={t('profile.achievements')} tint="community" />;
 
-  const shown = achievements(days).filter((a) => filter === 'all' || (filter === 'unlocked' ? a.unlocked : !a.unlocked));
+  const shown = achievements(days, activities).filter((a) => filter === 'all' || (filter === 'unlocked' ? a.unlocked : !a.unlocked));
 
   return (
     <Screen

@@ -12,6 +12,7 @@
   "profile.zones.max.profile": "your entry",
   "profile.zones.max.age": "from your age",
   "profile.zones.max.fallback": "a default until you add your birth year",
+  "profile.zones.max.observed": "your highest steady minute in a recorded activity",
   "profile.zones.rest.profile": "your entry",
   "profile.zones.rest.measured": "measured at night",
   "profile.zones.rest.fallback": "a default until nights are measured",

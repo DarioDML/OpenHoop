@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
+import { countedWorkouts } from '@/data/countedWorkouts';
 import { formatHm, formatLongDay, formatMinutes, planBedtime } from '@/data/dailyDerived';
 import { visibleReadiness } from '@/data/derived';
 import {
@@ -115,7 +116,7 @@ function BehaviourRow({ tile: style, title, sub, right, first, onPress, testID }
 }
 
 export default function EveningReviewScreen() {
-  const { days, userData, alarm, cycle } = useAppData();
+  const { days, userData, alarm, cycle, activities } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const units = useUnits();
@@ -214,14 +215,15 @@ export default function EveningReviewScreen() {
       />,
     );
   }
-  if (day.workouts.length > 0) {
+  const workouts = countedWorkouts(day.workouts, activities);
+  if (workouts.length > 0) {
     behaviourRows.push(
       <BehaviourRow
         key="workouts"
         testID="behaviour-workouts"
         first={behaviourRows.length === 0}
         tile={tile(colors, 'run', 'info')}
-        title={t('brief.workouts', { count: day.workouts.length })}
+        title={t('brief.workouts', { count: workouts.length })}
         sub={t('evening.workouts.sub')}
         onPress={() => router.push('/load')}
       />,

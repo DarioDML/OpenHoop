@@ -58,7 +58,7 @@ export default function ActivityDetailsScreen() {
 }
 
 function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
-  const { deleteActivity, userData, profile, days, heartRateBetween } = useAppData();
+  const { deleteActivity, userData, profile, days, heartRateBetween, observedMaxHr, algoChoices } = useAppData();
   const { t, language, reason } = useT();
   const { colors } = useTheme();
   const units = useUnits();
@@ -84,7 +84,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
   }, [entry.start, entry.end, bucketS, heartRateBetween]);
 
   const distanceM = useMemo(() => (route !== null && route.length >= 2 ? routeStats(route).distanceM : null), [route]);
-  const reference = zoneReference(days, profile, entry.start);
+  const reference = zoneReference(days, profile, entry.start, observedMaxHr, algoChoices);
   const ranges = zoneRangeLabels(customFloors(profile), reference.max);
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
   const day = unixToIsoDate(entry.start, tzOffsetS);
