@@ -20,6 +20,7 @@ import { metricValue } from '@/data/derived';
 import type { TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
+import { termName } from '@/data/terms';
 import type { Language } from '@/data/types';
 import { todayIso } from '@/lib/format';
 import { formatTemperatureDelta, useUnits } from '@/lib/units';
@@ -46,7 +47,7 @@ function chipColors(colors: ColorTokens, tone: DataChip['tone']): { fg: string; 
 }
 
 function bannerText(t: TFunction, checkIn: CheckIn, streak: number): string {
-  const metric = t(COACH_METRIC_SPECS[checkIn.metric].labelKey);
+  const metric = termName(COACH_METRIC_SPECS[checkIn.metric].term, t);
   if (checkIn.kind === 'week') return t('coach.checkIn.bannerWeek');
   if (streak >= 2) return t(checkIn.direction === 'down' ? 'coach.checkIn.bannerStreakDown' : 'coach.checkIn.bannerStreakUp', { metric, count: streak });
   return t(checkIn.direction === 'down' ? 'coach.checkIn.bannerDown' : 'coach.checkIn.bannerUp', { metric });
@@ -54,7 +55,7 @@ function bannerText(t: TFunction, checkIn: CheckIn, streak: number): string {
 
 function messageText(t: TFunction, language: Language, checkIn: CheckIn, streak: number, skin: string | null): string {
   const params = {
-    metric: t(COACH_METRIC_SPECS[checkIn.metric].labelKey),
+    metric: termName(COACH_METRIC_SPECS[checkIn.metric].term, t),
     value: formatMetric(t, language, checkIn.metric, checkIn.value),
     usual: formatMetric(t, language, checkIn.metric, checkIn.usual),
   };
@@ -111,13 +112,13 @@ export default function CoachCheckInScreen() {
             .filter((checkIn) => checkIn.kind !== 'week')
             .map((checkIn) => ({
               key: checkIn.id,
-              label: `${t(COACH_METRIC_SPECS[checkIn.metric].labelKey)} ${formatMetric(t, language, checkIn.metric, checkIn.value)}`,
+              label: `${termName(COACH_METRIC_SPECS[checkIn.metric].term, t, true)} ${formatMetric(t, language, checkIn.metric, checkIn.value)}`,
               tone: chipStatus(days, checkIn.metric, checkIn.day, checkIn.value).tone,
             })),
           ...(top.kind === 'week'
-            ? [{ key: 'week', label: `${t(COACH_METRIC_SPECS[top.metric].labelKey)} ${formatMetric(t, language, top.metric, top.value)}`, tone: top.direction === 'up' ? ('better' as const) : ('worse' as const) }]
+            ? [{ key: 'week', label: `${termName(COACH_METRIC_SPECS[top.metric].term, t, true)} ${formatMetric(t, language, top.metric, top.value)}`, tone: top.direction === 'up' ? ('better' as const) : ('worse' as const) }]
             : []),
-          ...(skinNotable && skinText !== null ? [{ key: 'skin', label: `${t('readinessShort.temp')} ${skinText}`, tone: 'usual' as const }] : []),
+          ...(skinNotable && skinText !== null ? [{ key: 'skin', label: `${termName('skinTempChange', t, true)} ${skinText}`, tone: 'usual' as const }] : []),
         ];
 
   const save = (next: CoachPrefs): void => {

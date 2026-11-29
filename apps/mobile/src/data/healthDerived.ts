@@ -3,8 +3,11 @@ import type { Href } from 'expo-router';
 
 import type { TranslationKey } from '@/i18n';
 import { toDisplayLoad } from '@/lib/loadDisplay';
+import type { UnitKey } from '@/lib/units';
 
-import type { TermId } from './terms';
+import type { TFunction } from '@/i18n/useT';
+
+import { termName, type TermId } from './terms';
 
 import { bodyAgeHeadline, latestFitnessAge, latestPhenoAge } from './bodyAgeDerived';
 import { addDays, baselineAt, mean, metricValue, rangeStatus, type Baseline, type MetricKey, type RangeStatus } from './derived';
@@ -21,16 +24,15 @@ export interface VitalSpec {
   key: MetricKey;
   level: ParityLevel;
   decimals: number;
-  labelKey: TranslationKey;
-  unitKey: TranslationKey;
+  unitKey: UnitKey;
 }
 
 export const VITALS: readonly VitalSpec[] = [
-  { id: 'hrv', term: 'hrv', key: 'hrv', level: 'B', decimals: 0, labelKey: 'metric.hrv', unitKey: 'unit.ms' },
-  { id: 'rhr', term: 'restingHr', key: 'restingHr', level: 'B', decimals: 0, labelKey: 'metric.restingHr', unitKey: 'unit.bpm' },
-  { id: 'resp', term: 'respiratoryRate', key: 'respiratoryRate', level: 'B', decimals: 1, labelKey: 'metric.respiratoryRate', unitKey: 'unit.perMin' },
-  { id: 'spo2', term: 'spo2', key: 'spo2', level: 'A', decimals: 0, labelKey: 'metric.spo2', unitKey: 'unit.percent' },
-  { id: 'temp', term: 'skinTemp', key: 'skinTemp', level: 'A', decimals: 1, labelKey: 'metric.skinTemp', unitKey: 'unit.celsius' },
+  { id: 'hrv', term: 'hrv', key: 'hrv', level: 'B', decimals: 0, unitKey: 'unit.ms' },
+  { id: 'rhr', term: 'restingHr', key: 'restingHr', level: 'B', decimals: 0, unitKey: 'unit.bpm' },
+  { id: 'resp', term: 'respiratoryRate', key: 'respiratoryRate', level: 'B', decimals: 1, unitKey: 'unit.perMin' },
+  { id: 'spo2', term: 'spo2', key: 'spo2', level: 'A', decimals: 0, unitKey: 'unit.percent' },
+  { id: 'temp', term: 'skinTemp', key: 'skinTemp', level: 'A', decimals: 1, unitKey: 'temperature' },
 ];
 
 export interface VitalReading {
@@ -120,17 +122,22 @@ export type MetricReading =
   | { kind: 'number'; value: number; decimals: number; unitKey: TranslationKey | null; noteKey?: TranslationKey }
   | { kind: 'duration'; seconds: number }
   | { kind: 'weight'; kg: number }
+  | { kind: 'temperature'; celsius: number; delta: boolean }
   | { kind: 'text'; key: TranslationKey; params: Record<string, number>; noteKey?: TranslationKey }
   | { kind: 'none'; reasonKey?: TranslationKey };
 
-export interface CatalogueItem {
+interface CatalogueBase {
   id: string;
-  term: TermId | null;
-  labelKey: TranslationKey;
   category: MetricCategory;
   level: ParityLevel | null;
   href: Href;
   read: (days: readonly DayRecord[], weightKg: number | null, profile: Profile, extra?: CatalogueExtra) => MetricReading;
+}
+
+export type CatalogueItem = CatalogueBase & ({ term: TermId } | { term: null; labelKey: TranslationKey });
+
+export function catalogueLabel(item: CatalogueItem, t: TFunction): string {
+  return item.term === null ? t(item.labelKey) : termName(item.term, t);
 }
 
 export interface CatalogueExtra {
@@ -158,27 +165,33 @@ function seconds(key: 'asleepH' | 'sleepNeedH' | 'sleepDebtH'): CatalogueItem['r
   };
 }
 
+function temperature(key: 'skinTemp' | 'skinTempDeviation'): CatalogueItem['read'] {
+  return (days) => {
+    const latest = latestValue(days, key);
+    return latest ? { kind: 'temperature', celsius: latest.value, delta: key === 'skinTempDeviation' } : { kind: 'none' };
+  };
+}
+
 const none: CatalogueItem['read'] = () => ({ kind: 'none' });
 
 export const CATALOGUE: readonly CatalogueItem[] = [
-  { id: 'readiness', term: 'readiness', labelKey: 'score.readiness', category: 'readiness', level: 'B', href: '/readiness', read: numeric('readiness', 0, null) },
-  { id: 'hrv', term: 'hrv', labelKey: 'metric.hrv', category: 'readiness', level: 'B', href: '/recovery/metric/hrv', read: numeric('hrv', 0, 'unit.ms') },
-  { id: 'rhr', term: 'restingHr', labelKey: 'metric.restingHr', category: 'readiness', level: 'B', href: '/recovery/metric/rhr', read: numeric('restingHr', 0, 'unit.bpm') },
-  { id: 'resp', term: 'respiratoryRate', labelKey: 'metric.respiratoryRate', category: 'readiness', level: 'B', href: '/recovery/metric/resp', read: numeric('respiratoryRate', 1, 'unit.perMin') },
-  { id: 'spo2', term: 'spo2', labelKey: 'metric.spo2', category: 'readiness', level: 'A', href: '/recovery/metric/spo2', read: numeric('spo2', 0, 'unit.percent') },
-  { id: 'temp', term: 'skinTemp', labelKey: 'metric.skinTemp', category: 'readiness', level: 'A', href: '/recovery/metric/temp', read: numeric('skinTemp', 1, 'unit.celsius') },
-  { id: 'tempDeviation', term: 'skinTempChange', labelKey: 'metric.skinTempDeviation', category: 'readiness', level: 'A', href: '/recovery/metric/temp', read: numeric('skinTempDeviation', 1, 'unit.celsiusDelta') },
-  { id: 'sleepScore', term: 'sleepScore', labelKey: 'score.sleep', category: 'sleep', level: 'B', href: '/sleep', read: numeric('sleepScore', 0, null) },
-  { id: 'asleep', term: 'asleep', labelKey: 'metric.asleep', category: 'sleep', level: 'B', href: '/sleep?range=day', read: seconds('asleepH') },
-  { id: 'need', term: 'sleepNeed', labelKey: 'metric.need', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepNeedH') },
-  { id: 'debt', term: 'sleepDebt', labelKey: 'metric.debt', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepDebtH') },
-  { id: 'consistency', term: 'consistency', labelKey: 'metric.consistency', category: 'sleep', level: 'C', href: '/sleep?range=week', read: numeric('consistency', 0, 'unit.percent') },
-  { id: 'load', term: 'load', labelKey: 'score.load', category: 'load', level: 'B', href: '/training', read: shownLoad },
-  { id: 'steps', term: 'steps', labelKey: 'metric.steps', category: 'load', level: 'A', href: '/steps', read: numeric('steps', 0, null) },
+  { id: 'readiness', term: 'readiness', category: 'readiness', level: 'B', href: '/readiness', read: numeric('readiness', 0, null) },
+  { id: 'hrv', term: 'hrv', category: 'readiness', level: 'B', href: '/recovery/metric/hrv', read: numeric('hrv', 0, 'unit.ms') },
+  { id: 'rhr', term: 'restingHr', category: 'readiness', level: 'B', href: '/recovery/metric/rhr', read: numeric('restingHr', 0, 'unit.bpm') },
+  { id: 'resp', term: 'respiratoryRate', category: 'readiness', level: 'B', href: '/recovery/metric/resp', read: numeric('respiratoryRate', 1, 'unit.perMin') },
+  { id: 'spo2', term: 'spo2', category: 'readiness', level: 'A', href: '/recovery/metric/spo2', read: numeric('spo2', 0, 'unit.percent') },
+  { id: 'temp', term: 'skinTemp', category: 'readiness', level: 'A', href: '/recovery/metric/temp', read: temperature('skinTemp') },
+  { id: 'tempDeviation', term: 'skinTempChange', category: 'readiness', level: 'A', href: '/recovery/metric/temp', read: temperature('skinTempDeviation') },
+  { id: 'sleepScore', term: 'sleepScore', category: 'sleep', level: 'B', href: '/sleep', read: numeric('sleepScore', 0, null) },
+  { id: 'asleep', term: 'asleep', category: 'sleep', level: 'B', href: '/sleep?range=day', read: seconds('asleepH') },
+  { id: 'need', term: 'sleepNeed', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepNeedH') },
+  { id: 'debt', term: 'sleepDebt', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepDebtH') },
+  { id: 'consistency', term: 'consistency', category: 'sleep', level: 'C', href: '/sleep?range=week', read: numeric('consistency', 0, 'unit.percent') },
+  { id: 'load', term: 'load', category: 'load', level: 'B', href: '/training', read: shownLoad },
+  { id: 'steps', term: 'steps', category: 'load', level: 'A', href: '/steps', read: numeric('steps', 0, null) },
   {
     id: 'heartRate24h',
-    term: null,
-    labelKey: 'health.metrics.heartRate24h',
+    term: 'heartRate',
     category: 'raw',
     level: 'A',
     href: '/health/heart-rate',
@@ -191,7 +204,6 @@ export const CATALOGUE: readonly CatalogueItem[] = [
   {
     id: 'bodyAge',
     term: 'bodyAge',
-    labelKey: 'health.metrics.bodyAge',
     category: 'health',
     level: 'C',
     href: '/health/body-age',
@@ -209,7 +221,6 @@ export const CATALOGUE: readonly CatalogueItem[] = [
   {
     id: 'vo2max',
     term: 'vo2max',
-    labelKey: 'health.metrics.vo2max',
     category: 'health',
     level: 'C',
     href: '/health/vo2max',
@@ -221,7 +232,6 @@ export const CATALOGUE: readonly CatalogueItem[] = [
   {
     id: 'stress',
     term: 'stress',
-    labelKey: 'health.metrics.stress',
     category: 'health',
     level: 'C',
     href: '/health/stress',

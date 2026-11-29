@@ -1,6 +1,7 @@
 import { reasonText, type TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { formatDuration, formatNumber, formatSigned } from '@/lib/format';
+import { formatTemperatureDelta, formatWeight } from '@/lib/units';
 
 import { formatConverted, formatEntered, type BiomarkerRef } from './labs';
 import {
@@ -14,7 +15,7 @@ import {
   type ReportSection,
   type TrendDirection,
 } from './healthReport';
-import type { Language, ParityLevel } from './types';
+import type { Language, ParityLevel, Units } from './types';
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 
@@ -88,6 +89,7 @@ const TREND_TEXT: Readonly<Record<TrendDirection, TranslationKey>> = {
 export interface ReportText {
   t: TFunction;
   language: Language;
+  units: Units;
 }
 
 export function sectionTitle(id: ReportSection['id'], t: TFunction): string {
@@ -104,7 +106,15 @@ export function missingText(reason: string, { t, language }: ReportText): string
   return reasonText(language, reason);
 }
 
-export function rowValue(row: ReportRow, value: number, { t, language }: ReportText): string {
+export function rowValue(row: ReportRow, value: number, { t, language, units }: ReportText): string {
+  if (row.kind === 'weight') {
+    const shown = formatWeight(value, units, language, row.decimals);
+    return `${shown.value} ${shown.unit}`;
+  }
+  if (row.kind === 'temperatureDelta') {
+    const shown = formatTemperatureDelta(value, units, language, row.decimals);
+    return `${shown.value} ${shown.unit}`;
+  }
   if (row.kind === 'duration') {
     const text = formatDuration(t, Math.abs(value));
     if (!row.signed) return text;

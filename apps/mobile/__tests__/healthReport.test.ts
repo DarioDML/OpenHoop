@@ -2,9 +2,9 @@ import type { BodyMeasurement, DayRecord, LabResult } from '@openhoop/core';
 
 import { createFixtureDays } from '@/data/fixtureSource';
 import { DEFAULT_REPORT_SECTIONS, REPORT_SECTIONS, buildReport, checkCustomRange, localDay, parseReportPeriod, periodDates, reportStats, trendOf, type ReportInput, type ReportModel, type ReportRow } from '@/data/healthReport';
-import { escapeHtml, labSpan, renderReportHtml, rowRange, sparklineSvg } from '@/data/healthReportHtml';
+import { escapeHtml, labSpan, renderReportHtml, rowRange, rowValue, sparklineSvg } from '@/data/healthReportHtml';
 import { buttonPairFits } from '@/ui/health/buttonPair';
-import type { Language } from '@/data/types';
+import type { Language, Units } from '@/data/types';
 import { defaultUserData } from '@/data/userData';
 import { translate } from '@/i18n';
 
@@ -38,8 +38,8 @@ function input(patch: Partial<ReportInput> = {}): ReportInput {
   };
 }
 
-function html(model: ReportModel, language: Language = 'en'): string {
-  return renderReportHtml(model, { t: (key, params) => translate(language, key, params), language });
+function html(model: ReportModel, language: Language = 'en', units: Units = 'metric'): string {
+  return renderReportHtml(model, { t: (key, params) => translate(language, key, params), language, units });
 }
 
 function row(model: ReportModel, id: string): ReportRow {
@@ -142,6 +142,28 @@ describe('buildReport', () => {
     expect(row(model, 'bodyFat').reason).toBe('no-body-fat');
   });
 
+  it('shows weight and the skin temperature change in the chosen units', () => {
+    const model = buildReport(input({ bodyMeasurements: [body(1, '2026-11-20', 80, 20)] }));
+    const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params);
+    const imperial = { t, language: 'en' as const, units: 'imperial' as const };
+    const metric = { ...imperial, units: 'metric' as const };
+    expect(rowValue(row(model, 'weight'), 80, imperial)).toBe('176.4 lb');
+    expect(rowValue(row(model, 'weight'), 80, metric)).toBe('80.0 kg');
+    expect(rowValue(row(model, 'tempDeviation'), 0.5, imperial)).toBe('+0.9 °F');
+    expect(rowValue(row(model, 'tempDeviation'), 0.5, metric)).toBe('+0.5 °C');
+    expect(rowValue(row(model, 'bodyFat'), 20, imperial)).toBe('20.0 %');
+    const page = html(model, 'en', 'imperial');
+    expect(page).toContain('176.4 lb');
+    expect(page).not.toMatch(/\d kg</);
+    expect(page).not.toContain('°C');
+  });
+
+  it('labels report rows with the term names', () => {
+    const page = html(buildReport(input()));
+    for (const name of ['Resting heart rate', 'Respiratory rate', 'Blood oxygen', 'Skin temperature change', 'Time asleep', 'Sleep need']) expect(page).toContain(name);
+    expect(page).not.toContain('Skin temp change');
+  });
+
   it('marks body rows as nothing entered when there are no entries', () => {
     const model = buildReport(input());
     expect(row(model, 'weight').reason).toBe('no-entries');
@@ -213,7 +235,7 @@ describe('sparklineSvg', () => {
 });
 
 describe('report ranges', () => {
-  const text = { t: (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params), language: 'en' as const };
+  const text = { t: (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params), language: 'en' as const, units: 'metric' as const };
 
   it('shows one value when the lowest and highest are the same', () => {
     const asleep = row(buildReport(input({ days: DAYS.slice(-1) })), 'asleep');

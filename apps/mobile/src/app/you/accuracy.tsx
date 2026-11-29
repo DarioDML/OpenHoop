@@ -5,6 +5,7 @@ import { Share, View } from 'react-native';
 
 import { MIN_PAIRS, STAGES_KAPPA_TARGET, compareWithOfficial, summarise, type AccuracyMetric, type MetricComparison } from '@/data/accuracy';
 import { useAppData } from '@/data/context';
+import { TERMS } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
 import { countKey, type TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
@@ -27,27 +28,27 @@ import { spacing, useTheme } from '@/ui/theme';
 import { IconButton, TopBar } from '@/ui/TopBar';
 
 const LABELS: Readonly<Record<keyof typeof PARITY, TranslationKey>> = {
-  heartRate: 'metric.heartRate',
+  heartRate: TERMS.heartRate.name,
   rr: 'metric.rr',
-  steps: 'metric.steps',
-  wearTime: 'metric.wearTime',
-  skinTemp: 'metric.skinTemp',
-  offNight: 'metric.offNight',
-  spo2: 'metric.spo2',
+  steps: TERMS.steps.name,
+  wearTime: TERMS.wearTime.name,
+  skinTemp: TERMS.skinTemp.name,
+  offNight: TERMS.offNight.name,
+  spo2: TERMS.spo2.name,
   batteryPack: 'device.pack.charge',
-  hrv: 'metric.hrv',
-  hrvTrend: 'metric.hrvTrend',
-  restingHr: 'metric.restingHr',
-  respiratoryRate: 'metric.respiratoryRate',
-  beatQuality: 'metric.beatQuality',
+  hrv: TERMS.hrv.name,
+  hrvTrend: TERMS.hrvTrend.name,
+  restingHr: TERMS.restingHr.name,
+  respiratoryRate: TERMS.respiratoryRate.name,
+  beatQuality: TERMS.beatQuality.name,
   sleep: 'sleep.summary',
-  sleepNeed: 'metric.need',
-  sleepScore: 'metric.sleepScore',
-  readiness: 'score.readiness',
-  load: 'score.load',
+  sleepNeed: TERMS.sleepNeed.name,
+  sleepScore: TERMS.sleepScore.name,
+  readiness: TERMS.readiness.name,
+  load: TERMS.load.name,
   zones: 'load.zones',
-  consistency: 'metric.consistency',
-  sleepRegularity: 'metric.sleepRegularity',
+  consistency: TERMS.consistency.name,
+  sleepRegularity: TERMS.sleepRegularity.name,
   sleepBank: 'metric.sleepBank',
   hrDip: 'metric.hrDip',
   workouts: 'load.workouts',
@@ -69,14 +70,14 @@ const LABELS: Readonly<Record<keyof typeof PARITY, TranslationKey>> = {
 const KEYS = Object.keys(PARITY) as ReadonlyArray<keyof typeof PARITY>;
 
 const METRIC_LABEL: Readonly<Record<AccuracyMetric, TranslationKey>> = {
-  readiness: 'score.readiness',
-  load: 'score.load',
-  sleepScore: 'metric.sleepScore',
-  hrv: 'metric.hrv',
-  restingHr: 'metric.restingHr',
-  respiratoryRate: 'metric.respiratoryRate',
-  spo2: 'metric.spo2',
-  skinTemp: 'metric.skinTemp',
+  readiness: TERMS.readiness.name,
+  load: TERMS.load.name,
+  sleepScore: TERMS.sleepScore.name,
+  hrv: TERMS.hrv.name,
+  restingHr: TERMS.restingHr.name,
+  respiratoryRate: TERMS.respiratoryRate.name,
+  spo2: TERMS.spo2.name,
+  skinTemp: TERMS.skinTemp.name,
 };
 
 function inUnits(metric: AccuracyMetric, value: number, units: Units): number {

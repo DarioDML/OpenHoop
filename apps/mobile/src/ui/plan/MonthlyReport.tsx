@@ -9,6 +9,7 @@ import { findQuestion } from '@/data/journalQuestions';
 import { averageConsistency, averageSleepScore, bestDay, deltaOf, monthFocus, monthHeadline, type Delta, type MonthFocus, type MonthHeadline } from '@/data/periodReport';
 import type { Language } from '@/data/types';
 import type { UserData } from '@/data/userData';
+import { termName } from '@/data/terms';
 import { countKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
@@ -186,7 +187,7 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
         <>
           <Card>
             <AppText variant="capSmall" muted>
-              {t('score.readiness')}
+              {termName('readiness', t)}
             </AppText>
             <LineChart
               data={current.map((d) => visibleReadiness(d).value)}
@@ -223,7 +224,7 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
           <StatGrid>
             <GridTile label={t('plan.report.sleepAvg')} value={cur.sleepH === null ? null : formatHm(cur.sleepH * 3600)} missing={missing} testID="report-sleep" />
             <GridTile label={t('plan.month.avgSleepScore')} value={sleepScore === null ? null : fmt(sleepScore)} unit="%" missing={missing} />
-            <GridTile label={t('metric.consistency')} value={consistency === null ? null : fmt(consistency)} unit="%" missing={missing} />
+            <GridTile label={termName('consistency', t)} value={consistency === null ? null : fmt(consistency)} unit="%" missing={missing} />
           </StatGrid>
           <ChangeRows current={cur} previous={prev} comparable={comparable} previousCount={previous.length} only={['sleep']} />
         </>
@@ -234,7 +235,7 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
         <>
           <Card>
             <AppText variant="capSmall" muted>
-              {t('score.load')}
+              {termName('load', t)}
             </AppText>
             <BarChart data={current.map((d) => toDisplayLoadOrNull(d.load.value))} max={LOAD_DISPLAY_MAX} formatTick={(v) => fmt(v)} startLabel={current[0] ? shortDate(current[0].day, language) : undefined} endLabel={shortDate(last.day, language)} testID="report-load-chart" />
           </Card>

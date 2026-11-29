@@ -101,11 +101,11 @@ describe('screens at S24 size', () => {
     expect(within(screen.getByTestId('accuracy-result-readiness-text')).queryByTestId('accuracy-result-readiness-status')).toBeNull();
   });
 
-  it('uses short vitals tile labels', async () => {
+  it('uses the long vitals names on the tiles', async () => {
     s24();
     await render(withAppData(<VitalsScreen />));
-    expect(within(screen.getByTestId('vital-rhr')).getByText('Resting HR')).toBeTruthy();
-    expect(within(screen.getByTestId('vital-resp')).getByText('Breathing')).toBeTruthy();
+    expect(within(screen.getByTestId('vital-rhr')).getByText('Resting heart rate')).toBeTruthy();
+    expect(within(screen.getByTestId('vital-resp')).getByText('Respiratory rate')).toBeTruthy();
   });
 
   it('keeps the whole unit beside the value and gives the label the full tile width', async () => {

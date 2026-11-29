@@ -2,11 +2,11 @@ import { useState, type ReactElement } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import { CATALOGUE, METRIC_CATEGORIES, type CatalogueExtra, type CatalogueItem, type MetricCategory, type MetricReading } from '@/data/healthDerived';
+import { CATALOGUE, METRIC_CATEGORIES, catalogueLabel, type CatalogueExtra, type CatalogueItem, type MetricCategory, type MetricReading } from '@/data/healthDerived';
 import type { TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatDuration, formatNumber } from '@/lib/format';
-import { formatWeight, useUnits } from '@/lib/units';
+import { formatTemperature, formatTemperatureDelta, formatWeight, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Pill } from '@/ui/Chip';
 import { useExplain } from '@/ui/explain/ExplainProvider';
@@ -46,13 +46,17 @@ function readingText(reading: MetricReading, t: TFunction, language: Language, u
     const shown = formatWeight(reading.kg, units, language);
     return `${shown.value} ${shown.unit}`;
   }
+  if (reading.kind === 'temperature') {
+    const shown = reading.delta ? formatTemperatureDelta(reading.celsius, units, language) : formatTemperature(reading.celsius, units, language);
+    return `${shown.value} ${shown.unit}`;
+  }
   if (reading.kind === 'text') return withNote(t(reading.key, reading.params), reading.noteKey, t);
   const number = formatNumber(reading.value, reading.decimals, language);
   return withNote(reading.unitKey ? `${number} ${t(reading.unitKey)}` : number, reading.noteKey, t);
 }
 
 function matches(item: CatalogueItem, query: string, t: TFunction): boolean {
-  return query === '' || t(item.labelKey).toLowerCase().includes(query) || t(CATEGORY_LABEL[item.category]).toLowerCase().includes(query);
+  return query === '' || catalogueLabel(item, t).toLowerCase().includes(query) || t(CATEGORY_LABEL[item.category]).toLowerCase().includes(query);
 }
 
 export default function MetricsScreen() {
@@ -78,14 +82,14 @@ export default function MetricsScreen() {
         {term === null ? null : (
           <IconButton
             icon="info"
-            label={t('explain.whatIs', { name: t(item.labelKey) })}
+            label={t('explain.whatIs', { name: catalogueLabel(item, t) })}
             onPress={() => explain.about({ term, index: days.length - 1, shown: { value: reading.kind === 'none' ? null : text, unit: null, reason: null } })}
             testID={`metric-${item.id}-about`}
           />
         )}
       </View>
     );
-    return <ListRow key={item.id} testID={`metric-${item.id}`} title={t(item.labelKey)} subtitle={text} right={right} href={item.href} />;
+    return <ListRow key={item.id} testID={`metric-${item.id}`} title={catalogueLabel(item, t)} subtitle={text} right={right} href={item.href} />;
   };
 
   return (

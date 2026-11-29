@@ -10,6 +10,7 @@ import { computeCycleStats, daysBetween } from './cycle';
 import { addDays, mean, stdev, visibleReadiness } from './derived';
 import { caloriesForDay } from './energyDerived';
 import { buildHistory, groupKey, parseBiomarkerKey, rangeStatus, resultsFor, sortResults, type BiomarkerRef, type RangeStatus } from './labs';
+import { TERMS } from './terms';
 import type { ParityLevel, Profile } from './types';
 import type { UserData } from './userData';
 
@@ -53,7 +54,7 @@ export function checkCustomRange(from: string, to: string, today: string): Range
   return { ok: true, range: { from, to }, days };
 }
 
-export type ReportValueKind = 'number' | 'duration';
+export type ReportValueKind = 'number' | 'duration' | 'temperatureDelta' | 'weight';
 export type TrendDirection = 'up' | 'down' | 'flat';
 
 export const MIN_TREND_VALUES = 6;
@@ -175,37 +176,37 @@ function sleepBalance(day: DayRecord): Reading {
 }
 
 const METRICS: readonly MetricSpec[] = [
-  { id: 'readiness', section: 'scores', labelKey: 'score.readiness', level: 'B', kind: 'number', decimals: 0, unitKey: null, read: (d) => visibleReadiness(d) },
-  { id: 'sleepScore', section: 'scores', labelKey: 'score.sleep', level: 'B', kind: 'number', decimals: 0, unitKey: null, read: (d) => d.sleep.score },
-  { id: 'load', section: 'scores', labelKey: 'score.load', level: 'B', kind: 'number', decimals: 0, unitKey: null, read: (d) => ({ value: toDisplayLoadOrNull(d.load.value), reason: d.load.reason }) },
+  { id: 'readiness', section: 'scores', labelKey: TERMS.readiness.name, level: 'B', kind: 'number', decimals: 0, unitKey: null, read: (d) => visibleReadiness(d) },
+  { id: 'sleepScore', section: 'scores', labelKey: TERMS.sleepScore.name, level: 'B', kind: 'number', decimals: 0, unitKey: null, read: (d) => d.sleep.score },
+  { id: 'load', section: 'scores', labelKey: TERMS.load.name, level: 'B', kind: 'number', decimals: 0, unitKey: null, read: (d) => ({ value: toDisplayLoadOrNull(d.load.value), reason: d.load.reason }) },
   {
     id: 'asleep',
     section: 'sleep',
-    labelKey: 'metric.asleep',
+    labelKey: TERMS.asleep.name,
     level: 'B',
     kind: 'duration',
     decimals: 0,
     unitKey: null,
     read: (d) => ({ value: d.sleep.asleepS, reason: d.sleep.asleepS === null ? 'no-sleep' : null }),
   },
-  { id: 'need', section: 'sleep', labelKey: 'metric.need', level: 'B', kind: 'duration', decimals: 0, unitKey: null, read: (d) => d.sleep.need },
+  { id: 'need', section: 'sleep', labelKey: TERMS.sleepNeed.name, level: 'B', kind: 'duration', decimals: 0, unitKey: null, read: (d) => d.sleep.need },
   { id: 'balance', section: 'sleep', labelKey: 'health.report.metric.sleepBalance', level: 'B', kind: 'duration', decimals: 0, unitKey: null, signed: true, read: sleepBalance },
-  { id: 'hrv', section: 'vitals', labelKey: 'metric.hrv', level: 'B', kind: 'number', decimals: 0, unitKey: 'unit.ms', read: (d) => d.hrv },
-  { id: 'rhr', section: 'vitals', labelKey: 'metric.restingHr', level: 'B', kind: 'number', decimals: 0, unitKey: 'unit.bpm', read: (d) => d.restingHr },
-  { id: 'resp', section: 'vitals', labelKey: 'metric.respiratoryRate', level: 'B', kind: 'number', decimals: 1, unitKey: 'unit.perMin', read: (d) => d.respiratoryRate },
-  { id: 'spo2', section: 'vitals', labelKey: 'metric.spo2', level: 'A', kind: 'number', decimals: 0, unitKey: 'unit.percent', read: (d) => d.spo2 },
+  { id: 'hrv', section: 'vitals', labelKey: TERMS.hrv.name, level: 'B', kind: 'number', decimals: 0, unitKey: 'unit.ms', read: (d) => d.hrv },
+  { id: 'rhr', section: 'vitals', labelKey: TERMS.restingHr.name, level: 'B', kind: 'number', decimals: 0, unitKey: 'unit.bpm', read: (d) => d.restingHr },
+  { id: 'resp', section: 'vitals', labelKey: TERMS.respiratoryRate.name, level: 'B', kind: 'number', decimals: 1, unitKey: 'unit.perMin', read: (d) => d.respiratoryRate },
+  { id: 'spo2', section: 'vitals', labelKey: TERMS.spo2.name, level: 'A', kind: 'number', decimals: 0, unitKey: 'unit.percent', read: (d) => d.spo2 },
   {
     id: 'tempDeviation',
     section: 'vitals',
-    labelKey: 'metric.skinTempDeviation',
+    labelKey: TERMS.skinTempChange.name,
     level: 'A',
-    kind: 'number',
+    kind: 'temperatureDelta',
     decimals: 1,
-    unitKey: 'unit.celsiusDelta',
+    unitKey: null,
     signed: true,
     read: (d) => d.skinTempDeviationC,
   },
-  { id: 'steps', section: 'activity', labelKey: 'metric.steps', level: 'A', kind: 'number', decimals: 0, unitKey: null, read: (d) => ({ value: d.steps, reason: d.steps === null ? 'no-data' : null }) },
+  { id: 'steps', section: 'activity', labelKey: TERMS.steps.name, level: 'A', kind: 'number', decimals: 0, unitKey: null, read: (d) => ({ value: d.steps, reason: d.steps === null ? 'no-data' : null }) },
   {
     id: 'zoneMinutes',
     section: 'activity',
@@ -338,10 +339,10 @@ function bodyRows(dates: readonly string[], measurements: readonly BodyMeasureme
   for (const entry of sortMeasurements(measurements)) byDay.set(entry.day, entry);
   const weight = dates.map((date) => byDay.get(date)?.weightKg ?? null);
   const fat = dates.map((date) => byDay.get(date)?.bodyFatPct ?? null);
-  const base = { level: 'D', kind: 'number', decimals: 1, signed: false } as const;
+  const base = { level: 'D', decimals: 1, signed: false } as const;
   return [
-    buildRow({ ...base, id: 'weight', labelKey: 'health.metrics.weight', unitKey: 'health.unit.kg' }, weight, [], REASON_NO_ENTRIES),
-    buildRow({ ...base, id: 'bodyFat', labelKey: 'health.bodyComposition.field.bodyFat', unitKey: 'unit.percent' }, fat, [], weight.some((v) => v !== null) ? 'no-body-fat' : REASON_NO_ENTRIES),
+    buildRow({ ...base, id: 'weight', labelKey: 'health.metrics.weight', kind: 'weight', unitKey: null }, weight, [], REASON_NO_ENTRIES),
+    buildRow({ ...base, id: 'bodyFat', kind: 'number', labelKey: 'health.bodyComposition.field.bodyFat', unitKey: 'unit.percent' }, fat, [], weight.some((v) => v !== null) ? 'no-body-fat' : REASON_NO_ENTRIES),
   ];
 }
 

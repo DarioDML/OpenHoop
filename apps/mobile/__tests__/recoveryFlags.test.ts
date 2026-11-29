@@ -51,8 +51,8 @@ describe('offNightView', () => {
     const view = offNightView(withFlag(flag('first')), last);
     expect(view?.level).toBe('first');
     expect(view?.signals).toEqual([
-      { signal: 'restingHr', label: 'offNight.signal.restingHr', z: 3 },
-      { signal: 'respiratory', label: 'offNight.signal.respiratory', z: 2.5 },
+      { signal: 'restingHr', label: 'metric.restingHr', z: 3 },
+      { signal: 'respiratory', label: 'metric.respiratoryRate', z: 2.5 },
     ]);
     expect(view?.run).toBe(1);
     expect(offNightView(withFlag(flag('repeat')), last)).toMatchObject({ level: 'repeat', run: 2 });
@@ -67,7 +67,7 @@ describe('offNightView', () => {
       ['lnRmssd', 'within'],
     ]);
     const [rhr, resp, temp, hrv] = view?.rows ?? [];
-    expect(rhr).toMatchObject({ label: 'offNight.signal.restingHr', value: 58, delta: 4, reason: null });
+    expect(rhr).toMatchObject({ label: 'metric.restingHr', value: 58, delta: 4, reason: null });
     expect(rhr?.usualLow).toBeCloseTo(54 - 2 * 1.3333, 6);
     expect(rhr?.usualHigh).toBeCloseTo(54 + 2 * 1.3333, 6);
     expect(rhr?.dot).toBeCloseTo(0.5 + 3 / (2 * OFF_NIGHT_TRACK_SPREADS), 9);

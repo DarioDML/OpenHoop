@@ -6,6 +6,7 @@ import { formatWeekday, isLoadDay, LOAD_DAY_MIN } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { addDays, daysInWeek, visibleReadiness, weekStart } from '@/data/derived';
 import { isoWeekNumber, weekBlockGaps, type WeekBlockGap } from '@/data/loadDerived';
+import { termName } from '@/data/terms';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
@@ -118,7 +119,7 @@ function DailyBlocks({ week, start, loads, readiness, fmt }: DailyBlocksProps) {
           return cell(i, true, block(value, value === null ? colors.surfaceAlt : readinessColor(colors, value), colors.primaryOn, `week-readiness-${i}`, `week-readiness-text-${i}`, value === null ? '' : fmt(value, 0)));
         })}
       </View>
-      {rowLabel(t('score.load'), 'week-row-load')}
+      {rowLabel(termName('load', t), 'week-row-load')}
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {week.map((_, i) => {
           const value = loads[i] ?? null;
@@ -243,7 +244,7 @@ export default function LoadWeekScreen() {
         testID="week-legend"
         items={[
           { label: t('loadWeek.legendReadiness'), color: colors.metric.readinessMid, series: readiness },
-          { label: t('score.load'), color: colors.metric.loadBright, series: loads },
+          { label: termName('load', t), color: colors.metric.loadBright, series: loads },
         ]}
       />
 

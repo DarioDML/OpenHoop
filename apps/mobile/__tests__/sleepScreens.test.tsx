@@ -85,11 +85,11 @@ describe('Sleep deep dive', () => {
     expect(screen.getByTestId('need-bar')).toBeTruthy();
     expect(screen.getByTestId('need-legend-baseline')).toHaveTextContent(/^Baseline 7:44$/);
     expect(screen.getByTestId('need-legend-load')).toHaveTextContent(/^Load \+\d:\d\d$/);
-    expect(within(screen.getByTestId('link-need')).getByText('Need for this night')).toBeTruthy();
+    expect(within(screen.getByTestId('link-need')).getByText('Sleep need tonight')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('link-need'));
     expect(mockPush).toHaveBeenCalledWith('/sleep/need');
     await render(withAppData(<SleepScreen />, 'nl'));
-    expect(within(screen.getByTestId('link-need')).getByText('Behoefte voor deze nacht')).toBeTruthy();
+    expect(within(screen.getByTestId('link-need')).getByText('Slaapbehoefte vannacht')).toBeTruthy();
   });
 
   it('shows tonight\'s plan and sets the alarm to the planned wake time', async () => {

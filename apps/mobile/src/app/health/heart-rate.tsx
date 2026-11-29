@@ -8,6 +8,7 @@ import { baselineAt } from '@/data/derived';
 import { latestHeartRateDayIndex } from '@/data/healthDerived';
 import { HR_TABS, bucketSpo2, hrStats, pointsIn, restingSeries, tabWindows, windowSpan, type HrStats, type HrTab, type HrWindow } from '@/data/heartRateView';
 import type { HeartRatePoint, Spo2Point } from '@/data/types';
+import { termName } from '@/data/terms';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
@@ -244,7 +245,7 @@ export default function HeartRateScreen() {
         <>
           <Card testID="hr-resting">
             <AppText variant="capLarge" muted>
-              {t('metric.restingHr')}
+              {termName('restingHr', t)}
             </AppText>
             {day?.restingHr.value !== null && day?.restingHr.value !== undefined ? (
               <Num size={52} unit={t('unit.bpm')} unitSize={18} unitColor={colors.textMuted} testID="hr-resting-value">

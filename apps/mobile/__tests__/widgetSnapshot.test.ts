@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'fs';
+import { dirname, join, relative, resolve, sep } from 'path';
+
 import { createFixtureDays } from '@/data/fixtureSource';
 import { buildWidgetFile, parseWidgetFile, ringSvg, serializeWidgetFile, widgetView, type WidgetFile, type WidgetValues } from '@/lib/widgetSnapshot';
 
@@ -153,4 +156,35 @@ describe('widget extras', () => {
     expect(ringSvg(null, '#FF0000', '#333333')).not.toContain('stroke-dasharray');
     expect(ringSvg(2, '#FF0000', '#333333')).toContain(`stroke-dasharray="${(2 * Math.PI * 29).toFixed(2)} `);
   });
+});
+
+const SRC = resolve(__dirname, '../src');
+
+function resolveLocal(from: string, spec: string): string | null {
+  const base = spec.startsWith('@/') ? join(SRC, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null;
+  if (base === null) return null;
+  return ['.ts', '.tsx', '/index.ts', '/index.tsx', ''].map((ext) => `${base}${ext}`).find((file) => existsSync(file) && /\.tsx?$/.test(file)) ?? null;
+}
+
+function runtimeFiles(entry: string): Set<string> {
+  const seen = new Set<string>();
+  const queue = [entry];
+  while (queue.length > 0) {
+    const file = queue.pop();
+    if (file === undefined || seen.has(file)) continue;
+    seen.add(file);
+    const source = readFileSync(file, 'utf8');
+    for (const match of source.matchAll(/^(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gm)) {
+      const local = match[1] === undefined ? null : resolveLocal(file, match[1]);
+      if (local !== null) queue.push(local);
+    }
+  }
+  return new Set([...seen].map((file) => relative(SRC, file).split(sep).join('/')));
+}
+
+it('gives the headless widget task the term names without the full term registry', () => {
+  const files = runtimeFiles(join(SRC, 'widgets/taskHandler.ts'));
+  expect(files).toContain('lib/widgetSnapshot.ts');
+  expect(files).toContain('data/termNames.ts');
+  expect(files).not.toContain('data/terms.ts');
 });

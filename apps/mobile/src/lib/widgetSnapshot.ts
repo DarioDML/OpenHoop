@@ -1,6 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { visibleReadiness } from '@/data/derived';
+import { termName, type TermId } from '@/data/termNames';
 import type { Language } from '@/data/types';
 import { KNOWN_REASONS, reasonKey, translate, type TranslationKey, type TranslationParams } from '@/i18n';
 
@@ -210,7 +211,7 @@ export function widgetView(file: WidgetFile | null, { nowS, today, fallbackLangu
   const show = (entry: WidgetMetric, decimals: number, unit: string): string => (entry.value === null ? '–' : `${formatNumber(entry.value, decimals, language)}${unit}`);
   const line = (
     key: WidgetLine['key'],
-    labelKey: TranslationKey,
+    term: TermId,
     entry: WidgetMetric,
     decimals: number,
     unit: string,
@@ -218,14 +219,14 @@ export function widgetView(file: WidgetFile | null, { nowS, today, fallbackLangu
     max: number | null = null,
   ): WidgetLine => ({
     key,
-    label: t(labelKey),
+    label: termName(term, t, true),
     value: show(entry, decimals, unit),
     note: reason(entry),
     tone: entry.value === null ? 'muted' : tone,
     fraction: entry.value === null || max === null ? null : Math.max(0, Math.min(1, entry.value / max)),
   });
 
-  const readinessLine = line('readiness', 'score.readiness', file.readiness, 0, '%', readinessTone(file.readiness, file.calibrating), 100);
+  const readinessLine = line('readiness', 'readiness', file.readiness, 0, '%', readinessTone(file.readiness, file.calibrating), 100);
   if (file.calibrating) {
     readinessLine.value = '–';
     readinessLine.tone = 'muted';
@@ -233,10 +234,10 @@ export function widgetView(file: WidgetFile | null, { nowS, today, fallbackLangu
     if (file.nightsLeft !== null) readinessLine.note = file.nightsLeft === 1 ? t('widget.nightsLeftOne') : t('widget.nightsLeft', { count: file.nightsLeft });
     else readinessLine.note = t('reason.needs-history');
   }
-  const sleep = line('sleep', 'score.sleep', file.sleep, 0, '%', 'sleep', 100);
-  const load = { ...line('load', 'score.load', file.load, 0, '', 'load', 21), value: formatLoad(file.load.value, language) };
-  const restingHr = line('restingHr', 'widget.restingHr', file.restingHr, 0, ` ${t('unit.bpm')}`, 'text');
-  const hrv = line('hrv', 'metric.hrv', file.hrv, 0, ` ${t('unit.ms')}`, 'text');
+  const sleep = line('sleep', 'sleepScore', file.sleep, 0, '%', 'sleep', 100);
+  const load = { ...line('load', 'load', file.load, 0, '', 'load', 21), value: formatLoad(file.load.value, language) };
+  const restingHr = line('restingHr', 'restingHr', file.restingHr, 0, ` ${t('unit.bpm')}`, 'text');
+  const hrv = line('hrv', 'hrv', file.hrv, 0, ` ${t('unit.ms')}`, 'text');
 
   const synced = file.syncedAt === null ? t('widget.notSynced') : t('home.syncedShort', { ago: formatAgo(t, nowS, file.syncedAt) });
   const oldDay = file.day !== today;

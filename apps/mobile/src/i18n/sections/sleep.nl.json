@@ -86,7 +86,7 @@
   "sleepHome.statusLower.poor": "zwak",
   "sleepHome.loading": "Bezig met lezen…",
   "sleepHome.lastNightHint": "Fasen, hartslag, onderbrekingen",
-  "sleepHome.needTitle": "Behoefte voor deze nacht",
+  "sleepHome.needTitle": "Slaapbehoefte vannacht",
   "sleepHome.need.baseline": "Basis {value}",
   "sleepHome.need.load": "Belasting {value}",
   "sleepHome.need.debt": "Slaapschuld {value}",
