@@ -1,4 +1,4 @@
-import type { BodyMeasurement, CycleData } from '@openhoop/core';
+import type { BodyMeasurement, CycleData, VendorData } from '@openhoop/core';
 import { render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -23,12 +23,21 @@ jest.mock('react-native-safe-area-context', () => ({
 import BodyCompositionScreen from '@/app/health/body-composition';
 import MetricsScreen from '@/app/health/metrics';
 import PregnancyScreen from '@/app/health/pregnancy';
+import ReportScreen from '@/app/health/report';
 import VitalsScreen from '@/app/health/vitals';
+import ImportExportScreen from '@/app/settings/import';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const PREGNANT: CycleData = { periods: [], symptoms: [], pregnancy: { dueDay: '2027-03-01', createdAt: 1 } };
 const userData = { ...defaultUserData(), onboardingDone: true, heightCm: 180, dashboardTiles: ['skinTemp' as const, 'hrv' as const] };
 const weighIn: BodyMeasurement = { id: 1, day: '2026-11-24', weightKg: 80, bodyFatPct: null, createdAt: 1, source: 'manual', origin: null };
+
+const vendorData: VendorData = {
+  cycles: [{ startT: 1_700_000_000, endT: null, tzOffsetS: 3_600, day: '2023-11-14', recoveryPct: 62, restingHr: 51, hrvMs: 74.5, skinTempC: 33.4, spo2Pct: 96.5, respiratoryRate: 14.2, dayStrain: 11.3 }],
+  sleeps: [],
+  workouts: [],
+  journal: [],
+};
 
 function settings(units: Units) {
   return { ...createFixtureSettings('en', FIXTURE_NOW), units };
@@ -73,9 +82,31 @@ describe('imperial units everywhere a temperature or weight appears', () => {
     const view = await render(withAppData(<BodyCompositionScreen />, 'en', { settings: settings('imperial'), userData, bodyMeasurements: [weighIn] }));
     expect(within(screen.getByTestId('body-latest')).getByText(/176.4/)).toBeTruthy();
     expect(screen.queryAllByText(/\bkg\b/)).toEqual([]);
-    view.unmount();
+    await view.unmount();
     await render(withAppData(<VitalsScreen />, 'en', { settings: settings('imperial') }));
     expect(screen.getByTestId('vital-temp')).toHaveTextContent(/°F/);
     expect(screen.getByTestId('vital-temp')).not.toHaveTextContent(/°C/);
+  });
+
+  it('shows the imported cycle skin temperature in °F', async () => {
+    await render(withAppData(<ImportExportScreen />, 'en', { settings: settings('imperial'), vendorData }));
+    const row = screen.getByTestId('import-cycle-1700000000');
+    expect(row).toHaveTextContent(/Skin temperature 92[.,]1 °F/);
+    expect(row).not.toHaveTextContent(/°C/);
+  });
+
+  it('shows the in-app report temperature change in °F and weight in lb', async () => {
+    await render(withAppData(<ReportScreen />, 'en', { settings: settings('imperial'), userData, bodyMeasurements: [weighIn] }));
+    expect(screen.getByTestId('report-average-tempDeviation')).toHaveTextContent(/°F/);
+    expect(screen.getByTestId('report-average-weight')).toHaveTextContent(/176[.,]4 lb/);
+    for (const id of ['report-row-tempDeviation', 'report-row-weight']) expect(screen.getByTestId(id)).not.toHaveTextContent(/°C|kg/);
+  });
+
+  it('shows the Vitals skin temperature baseline chip numbers in °F', async () => {
+    const view = await render(withAppData(<VitalsScreen />, 'en', { settings: settings('imperial') }));
+    expect(screen.getByTestId('vital-temp')).toHaveTextContent(/(within|above|below) 9\d[.,]\d–9\d[.,]\d/);
+    await view.unmount();
+    await render(withAppData(<VitalsScreen />, 'en', { settings: settings('metric') }));
+    expect(screen.getByTestId('vital-temp')).toHaveTextContent(/(within|above|below) 3\d[.,]\d–3\d[.,]\d/);
   });
 });
