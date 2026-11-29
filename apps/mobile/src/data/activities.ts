@@ -160,8 +160,10 @@ export function sameStrengthSession(entry: ActivityEntry, strength: readonly Str
   const length = entry.end - entry.start;
   if (length <= 0) return null;
   for (const session of strength) {
+    const shorter = Math.min(length, session.end - session.start);
+    if (shorter <= 0) continue;
     const overlap = Math.min(entry.end, session.end) - Math.max(entry.start, session.start);
-    if (overlap / length >= SAME_SESSION_SHARE) return session;
+    if (overlap / shorter >= SAME_SESSION_SHARE) return session;
   }
   return null;
 }

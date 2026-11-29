@@ -17,6 +17,7 @@ import {
   parseIdParam,
   recentActivityTypes,
   validateActivityForm,
+  type ActivityEntry,
   type ActivityForm,
 } from '@/data/activities';
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -254,13 +255,23 @@ describe('a band workout during a strength session', () => {
     expect(dayTotals(entries, strength).count).toBe(1);
   });
 
+  it('counts a short lift inside a long detected block as the same session', () => {
+    const day = lastDay();
+    const start = day.start + 8 * 3600;
+    const base = dayEntries(days, day, [activity()])[0];
+    if (base === undefined) throw new Error('fixture');
+    const block: ActivityEntry = { ...base, key: 'w:long', kind: 'detected', id: null, detectedStart: start, start, end: start + 75 * 60 };
+    const lift = dayStrength([{ ...lifting(start + 20 * 60, start + 50 * 60), day: day.day }], day.day);
+    expect(dayItems([block], lift).find((item) => item.kind === 'activity')).toMatchObject({ sameAs: 'Legs' });
+    expect(dayTotals([block], lift).count).toBe(1);
+  });
+
   it('stays its own session below half an overlap, or once edited', () => {
     const day = dayWithWorkout();
     const workout = day.workouts.find((w) => w.source === 'auto');
     if (workout === undefined) throw new Error('no detected workout');
     const entries = dayEntries(days, day, []).filter((e) => e.key === `w:${workout.start}`);
-    const length = workout.end - workout.start;
-    const short = dayStrength([{ ...lifting(workout.end - Math.floor(length / 4), workout.end + 600), day: day.day }], day.day);
+    const short = dayStrength([{ ...lifting(workout.end - 300, workout.end + 1800), day: day.day }], day.day);
     expect(dayItems(entries, short).find((item) => item.kind === 'activity')).toMatchObject({ sameAs: null });
     expect(dayTotals(entries, short).count).toBe(2);
     const edited = dayEntries(days, day, [activity({ id: 31, source: 'auto', detectedStart: workout.start, start: workout.start, end: workout.end })]).filter((e) => e.detectedStart === workout.start);

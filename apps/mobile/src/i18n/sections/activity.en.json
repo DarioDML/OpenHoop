@@ -77,7 +77,6 @@
   "loadx.week.prev": "Previous week",
   "loadx.week.next": "Next week",
   "loadx.week.empty": "No load recorded this week.",
-  "loadx.week.summary": "Total load {total} · {count} load days",
   "loadx.week.noData": "No data",
   "steps.none": "No steps recorded today.",
   "steps.ofGoal": "{percent}% of {goal}",

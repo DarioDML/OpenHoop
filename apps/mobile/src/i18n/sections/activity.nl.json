@@ -77,7 +77,6 @@
   "loadx.week.prev": "Vorige week",
   "loadx.week.next": "Volgende week",
   "loadx.week.empty": "Deze week is geen belasting vastgelegd.",
-  "loadx.week.summary": "Totale belasting {total} · {count} belastingdagen",
   "loadx.week.noData": "Geen data",
   "steps.none": "Vandaag geen stappen vastgelegd.",
   "steps.ofGoal": "{percent}% van {goal}",

@@ -392,7 +392,7 @@ describe('Weekly overview', () => {
     await fireEvent.press(screen.getByTestId('range-week'));
     await fireEvent.press(screen.getByTestId('range-earlier'));
     expect(screen.getByText(`Week ${isoWeekNumber(addDays(start, -7))}`)).toBeTruthy();
-    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Total load/);
+    expect(screen.getByTestId('trend-total')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('week-info'));
     expect(within(screen.getByTestId('week-about')).getByText('About this week')).toBeTruthy();
   });

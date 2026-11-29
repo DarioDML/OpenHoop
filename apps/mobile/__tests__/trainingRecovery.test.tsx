@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 describe('Training › Heart-rate recovery', () => {
-  it('shows the recovery card and every reading, newest first', async () => {
+  it('shows the recovery card and the best reading of each day, newest first', async () => {
     const list = withReadings(4);
     await render(withAppData(<RecoveryScreen />, 'en', { days: list }));
     expect(screen.getByTestId('card-hr-recovery')).toBeTruthy();

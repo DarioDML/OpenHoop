@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { formatWeekday, isLoadDay, LOAD_DAY_MIN, periodStats } from '@/data/activityDerived';
+import { formatWeekday, LOAD_DAY_MIN, periodStats } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { addDays, daysInWeek, visibleReadiness } from '@/data/derived';
 import { isoWeekNumber, weekBlockGaps, type WeekBlockGap } from '@/data/loadDerived';
@@ -150,7 +150,6 @@ export function WeekView({ start }: Props): ReactElement {
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
   const loads = week.map((d) => toDisplayLoadOrNull(d?.load.value ?? null));
   const present = loads.filter((v): v is number => v !== null);
-  const total = present.reduce((a, b) => a + b, 0);
   const range = `${formatShortDay(start, language)} – ${formatShortDay(addDays(start, 6), language)}`;
   const readiness = week.map((d) => {
     const value = d === null ? null : visibleReadiness(d).value;
@@ -182,11 +181,7 @@ export function WeekView({ start }: Props): ReactElement {
             {t('loadx.week.empty')}
           </AppText>
         </Card>
-      ) : (
-        <AppText variant="label" muted testID="week-summary">
-          {t('loadx.week.summary', { total: fmt(total), count: week.filter((d) => isLoadDay(d)).length })}
-        </AppText>
-      )}
+      ) : null}
 
       <Card testID="week-chart-card" style={{ gap: spacing.md }}>
         <AppText variant="cap" muted>

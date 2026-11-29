@@ -232,6 +232,11 @@ describe('Training tab, Week and longer', () => {
     expect(screen.getByTestId('trend-peak-value')).toHaveTextContent(String(toDisplayLoad(stats.peakLoad?.value ?? 0)));
     expect(screen.getByTestId('trend-ontarget-value')).toHaveTextContent(`${target.on}/${target.measured}`);
     expect(screen.getByTestId('trend-ontarget-note')).toBeTruthy();
+    const total = week.reduce((sum, d) => sum + (d.load.value === null ? 0 : toDisplayLoad(d.load.value)), 0);
+    expect(screen.getByTestId('trend-total-value')).toHaveTextContent(String(total));
+    expect(screen.getByTestId('trend-loaddays')).toHaveTextContent(`${week.filter((d) => isLoadDay(d)).length} of ${week.length} days were load days.`);
+    expect(screen.queryByTestId('week-summary')).toBeNull();
+    expect(screen.getAllByText(/load days/).length).toBe(1);
     expect(screen.getByTestId('week-legend')).toHaveTextContent(`Readiness (%) · avg ${Math.round(stats.readiness ?? 0)}`, { exact: false });
     expectNoRawLoadScale([treeText(screen.toJSON())]);
   });
