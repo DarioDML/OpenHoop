@@ -56,9 +56,8 @@ import { latestShareHref } from '@/ui/daily/shareTarget';
 import NotificationsScreen from '@/app/home/notifications';
 import WidgetsScreen from '@/app/home/widgets';
 import ReadinessScreen from '@/app/readiness/index';
-import ImpactsScreen from '@/app/recovery/impacts';
+import JournalScreen from '@/app/journal/index';
 import MetricDetailScreen from '@/app/recovery/metric/[metric]';
-import RecoveryTrendsScreen from '@/app/recovery/trends';
 import SleepAlarmScreen from '@/app/sleep/alarm';
 import SleepScreen from '@/app/(tabs)/sleep';
 import LastNightScreen from '@/app/sleep/last-night';
@@ -711,9 +710,11 @@ describe('Readiness', () => {
   });
 
   it('renders trends and an honest impacts screen', async () => {
-    await render(withAppData(<RecoveryTrendsScreen />));
+    mockParams = { range: 'week' };
+    await render(withAppData(<ReadinessScreen />));
     expect(screen.getByTestId('card-band-counts')).toBeTruthy();
-    await render(withAppData(<ImpactsScreen />, 'en', { days: days.slice(0, 5) }));
+    mockParams = { tab: 'impacts' };
+    await render(withAppData(<JournalScreen />, 'en', { days: days.slice(0, 5) }));
     expect(screen.getByTestId('impacts-empty')).toBeTruthy();
   });
 

@@ -211,6 +211,10 @@
   "journal.insights.needsWith": "{have} of {need} days logged",
   "journal.insights.needsWithout": "{have} of {need} days without it logged",
   "journal.insights.rowA11y": "{name}: {value} {metric}, {count} logged days, {confidence}",
+  "journal.pageTitle": "Journal & impacts",
+  "journal.tab.log": "Log",
+  "journal.tab.impacts": "Impacts",
+  "journal.tab.history": "History",
   "journal.customize.showAll": "Show all {count}",
   "journal.customize.showFewer": "Show fewer"
 }
