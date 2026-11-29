@@ -126,7 +126,7 @@
   "coach.settings.access.journal": "Dagboek",
   "coach.settings.access.journalBody": "Je dagboekantwoorden van de laatste 7 dagen.",
   "coach.settings.access.sensors": "Sensordetails",
-  "coach.settings.access.sensorsBody": "Ademhaling, bloedzuurstof, huidtemperatuur, hartslag, stappen en slaaptijd per dag. Nooit ruwe metingen.",
+  "coach.settings.access.sensorsBody": "Ademfrequentie, bloedzuurstof, huidtemperatuur, hartslag, stappen en slaaptijd per dag. Nooit ruwe metingen.",
   "coach.settings.access.memory": "Geheugen",
   "coach.settings.access.memoryBody": "De notities in het coachgeheugen.",
   "coach.settings.memoryCount": "{count} notities",

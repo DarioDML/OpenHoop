@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import { formatHm, sliceEndingAt, TREND_RANGES, type TrendRange } from '@/data/dailyDerived';
 import { RESTORATIVE_TYPICAL, contributorStatus, rangeFlag, sleepTrendStats, type ContributorStatus } from '@/data/sleepDerived';
+import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import type { ChipTone } from '@/ui/Chip';
@@ -58,7 +59,7 @@ export default function SleepTrendsScreen() {
           {...tile}
           testID="stat-consistency"
           explain={{ term: 'consistency', index }}
-          label={t('metric.consistency')}
+          label={termName('consistency', t)}
           value={stats.consistency}
           reason={missing}
           unit="%"
@@ -70,7 +71,7 @@ export default function SleepTrendsScreen() {
           {...tile}
           testID="stat-efficiency"
           explain={{ term: 'efficiency', index }}
-          label={t('sleepx.efficiency')}
+          label={termName('efficiency', t)}
           value={stats.efficiency}
           reason="no-sleep"
           unit="%"
@@ -82,7 +83,7 @@ export default function SleepTrendsScreen() {
           {...tile}
           testID="stat-debt"
           explain={{ term: 'sleepDebt', index }}
-          label={t('metric.debt')}
+          label={termName('sleepDebt', t)}
           value={stats.debtS}
           reason={missing}
           format={formatHm}
@@ -94,7 +95,7 @@ export default function SleepTrendsScreen() {
           {...tile}
           testID="stat-restorative"
           explain={{ term: 'restorative', index }}
-          label={t('term.restorative.name')}
+          label={termName('restorative', t)}
           value={stats.restorative}
           reason={slice.some((d) => d.sleep.stages?.totals) ? 'missing-signal' : 'no-sleep'}
           unit="%"
@@ -109,10 +110,10 @@ export default function SleepTrendsScreen() {
       <AppText variant="capLarge" muted accessibilityRole="header">
         {t('sleepTrends.more')}
       </AppText>
-      <TrendCard testID="asleep" title={t('metric.asleep')} slice={slice} pick={(d) => (d.sleep.asleepS === null ? null : d.sleep.asleepS / 3600)} decimals={1} minSpan={2} level={PARITY.sleep} color={colors.metric.sleep} unit="h" />
+      <TrendCard testID="asleep" title={termName('asleep', t)} slice={slice} pick={(d) => (d.sleep.asleepS === null ? null : d.sleep.asleepS / 3600)} decimals={1} minSpan={2} level={PARITY.sleep} color={colors.metric.sleep} unit="h" />
       <StageTrend slice={slice} />
-      <TrendCard testID="consistency" title={t('metric.consistency')} slice={slice} pick={(d) => d.sleep.consistency.value} decimals={0} minSpan={10} level={PARITY.consistency} color={colors.metric.sleep} unit="%" />
-      <TrendCard testID="debt" title={t('metric.debt')} slice={slice} pick={(d) => (d.sleep.debt.value === null ? null : d.sleep.debt.value / 3600)} decimals={1} minSpan={1} level={PARITY.sleepNeed} color={colors.metric.sleep} unit="h" />
+      <TrendCard testID="consistency" title={termName('consistency', t)} slice={slice} pick={(d) => d.sleep.consistency.value} decimals={0} minSpan={10} level={PARITY.consistency} color={colors.metric.sleep} unit="%" />
+      <TrendCard testID="debt" title={termName('sleepDebt', t)} slice={slice} pick={(d) => (d.sleep.debt.value === null ? null : d.sleep.debt.value / 3600)} decimals={1} minSpan={1} level={PARITY.sleepNeed} color={colors.metric.sleep} unit="h" />
     </Page>
   );
 }

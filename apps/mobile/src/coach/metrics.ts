@@ -1,6 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { metricValue } from '@/data/derived';
+import type { TermId } from '@/data/terms';
 import type { ParityLevel } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { toDisplayLoad } from '@/lib/loadDisplay';
@@ -10,7 +11,7 @@ export const COACH_METRICS = ['readiness', 'sleepScore', 'load', 'hrv', 'resting
 export type CoachMetric = (typeof COACH_METRICS)[number];
 
 export interface CoachMetricSpec {
-  labelKey: TranslationKey;
+  term: TermId;
   unitKey: TranslationKey | null;
   decimals: number;
   level: ParityLevel;
@@ -18,11 +19,11 @@ export interface CoachMetricSpec {
 }
 
 export const COACH_METRIC_SPECS: Readonly<Record<CoachMetric, CoachMetricSpec>> = {
-  readiness: { labelKey: 'score.readiness', unitKey: null, decimals: 0, level: PARITY.readiness, range: '0-100' },
-  sleepScore: { labelKey: 'metric.sleepScore', unitKey: null, decimals: 0, level: PARITY.sleepScore, range: '0-100' },
-  load: { labelKey: 'score.load', unitKey: null, decimals: 0, level: PARITY.load, range: '0-100' },
-  hrv: { labelKey: 'metric.hrv', unitKey: 'unit.ms', decimals: 0, level: PARITY.hrv, range: 'ms' },
-  restingHr: { labelKey: 'metric.restingHr', unitKey: 'unit.bpm', decimals: 0, level: PARITY.restingHr, range: 'bpm' },
+  readiness: { term: 'readiness', unitKey: null, decimals: 0, level: PARITY.readiness, range: '0-100' },
+  sleepScore: { term: 'sleepScore', unitKey: null, decimals: 0, level: PARITY.sleepScore, range: '0-100' },
+  load: { term: 'load', unitKey: null, decimals: 0, level: PARITY.load, range: '0-100' },
+  hrv: { term: 'hrv', unitKey: 'unit.ms', decimals: 0, level: PARITY.hrv, range: 'ms' },
+  restingHr: { term: 'restingHr', unitKey: 'unit.bpm', decimals: 0, level: PARITY.restingHr, range: 'bpm' },
 };
 
 export function isCoachMetric(value: string): value is CoachMetric {

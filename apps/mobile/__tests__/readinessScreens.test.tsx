@@ -444,7 +444,7 @@ describe('Readiness 7-day HRV and unusual night', () => {
     expect(screen.getByTestId('card-unusual-night-foot')).toHaveTextContent('This sits beside Readiness and doesn’t change it. One night on its own often means little.');
     await rerender(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, flagRecord('repeat')) }));
     expect(screen.getByTestId('card-unusual-night-headline')).toHaveTextContent('Second unusual night in a row');
-    expect(screen.getByTestId('card-unusual-night-sub')).toHaveTextContent('Resting heart rate and breathing rate were above your usual again.');
+    expect(screen.getByTestId('card-unusual-night-sub')).toHaveTextContent('Resting heart rate and respiratory rate were above your usual again.');
     expect(screen.getByTestId('card-unusual-night-foot')).toHaveTextContent('Two nights in a row is worth keeping in mind. Readiness is worked out as usual and doesn’t include this.');
     await rerender(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, flagRecord('repeat', 3)) }));
     expect(screen.getByTestId('card-unusual-night-headline')).toHaveTextContent('3 unusual nights in a row');
@@ -494,7 +494,7 @@ describe('Readiness 7-day HRV and unusual night', () => {
     expect(sheet.getByText('Several signals off at the same time')).toBeTruthy();
     expect(sheet.getByText('Last night')).toBeTruthy();
     expect(screen.getByTestId('about-fact-0')).toHaveTextContent(/Resting heart rate.*Usual 51–57 bpm.*58 bpm/);
-    expect(screen.getByTestId('about-fact-1')).toHaveTextContent(/Breathing rate.*Usual 14.2–15.8 \/min.*16.0/);
+    expect(screen.getByTestId('about-fact-1')).toHaveTextContent(/Respiratory rate.*Usual 14.2–15.8 \/min.*16.0/);
     expect(screen.getByTestId('about-fact-2')).toHaveTextContent(/Skin temperature.*Not recorded, too little signal/);
     expect(sheet.getByText('Never changes Readiness')).toBeTruthy();
     expect(sheet.getByText('Starts after 28 nights')).toBeTruthy();

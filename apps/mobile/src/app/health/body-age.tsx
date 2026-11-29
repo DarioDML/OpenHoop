@@ -25,6 +25,7 @@ import { CONTRIBUTOR_WINDOW_DAYS, bodyAgeContributors, type Contributor } from '
 import { VO2_MIN_NIGHTS, VO2_WINDOW_NIGHTS } from '@/data/healthspanDerived';
 import { formatConverted, formatEntered, parseBiomarkerKey } from '@/data/labs';
 import type { Language } from '@/data/types';
+import { termName } from '@/data/terms';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { formatNumber, todayIso } from '@/lib/format';
@@ -306,7 +307,7 @@ function Hero({ headline }: { headline: BodyAgeHeadline }) {
           </AppText>
         )}
         <AppText variant="capLarge" style={{ marginTop: spacing.xs }}>
-          {t('health.bodyAge.title')}
+          {termName('bodyAge', t)}
         </AppText>
       </DotCloud>
       {diff !== null ? (
@@ -366,7 +367,7 @@ export default function BodyAgeScreen() {
 
   return (
     <HealthPage
-      title={t('health.bodyAge.title')}
+      title={termName('bodyAge', t)}
       testID="health-body-age"
       right={
         <IconButton

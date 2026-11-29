@@ -8,6 +8,7 @@ import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { sliceEndingAt } from '@/data/dailyDerived';
+import { termName } from '@/data/terms';
 import { CaloriesCard, CaloriesTile } from '@/ui/activity/CaloriesCard';
 import { entryHref, UndoBar } from '@/ui/activity/entries';
 import { NoDataScreen, StatRow, StatTile } from '@/ui/activity/parts';
@@ -67,7 +68,7 @@ export default function LoadScreen() {
       withTabBar
       header={
         <>
-          <AppHeader title={t('tabs.training')} search right={<HeaderButton icon="info" label={t('explain.whatIs', { name: t('score.load') })} onPress={() => explain.about(target)} testID="load-about" />} />
+          <AppHeader title={t('tabs.training')} search right={<HeaderButton icon="info" label={t('explain.whatIs', { name: termName('load', t) })} onPress={() => explain.about(target)} testID="load-about" />} />
           <View style={{ alignItems: 'center', gap: spacing.lg }}>
             <PastDayLabel day={pastDay} />
             <LoadRing
@@ -137,7 +138,7 @@ export default function LoadScreen() {
         </AppText>
       </Card>
 
-      <Section title={t('metric.heartRate')}>
+      <Section title={termName('heartRate', t)}>
         <StatRow>
           <StatTile label={t('loadx.hr.min')} value={day.heartRate.min === null ? t('loadx.noValue') : fmt(day.heartRate.min)} unit={day.heartRate.min === null ? undefined : t('unit.bpm')} unitBelow testID="hr-min" />
           <StatTile label={t('loadx.hr.avg')} value={day.heartRate.avg === null ? t('loadx.noValue') : fmt(day.heartRate.avg)} unit={day.heartRate.avg === null ? undefined : t('unit.bpm')} unitBelow testID="hr-avg" />

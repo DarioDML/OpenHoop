@@ -16,7 +16,7 @@ import {
   type Contributor,
   type ContributorId,
 } from '@/data/sleepDerived';
-import type { TermId } from '@/data/terms';
+import { termName, type TermId } from '@/data/terms';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
@@ -125,7 +125,7 @@ export default function SleepScreen() {
           </AppText>
           <ScoreRing
             testID="ring-sleep-score"
-            label={t('metric.sleepScore')}
+            label={termName('sleepScore', t)}
             value={sleep.score.value}
             max={100}
             level={PARITY.sleepScore}
@@ -137,7 +137,7 @@ export default function SleepScreen() {
             unitSize={40}
             sublabelSize={12}
             unit="%"
-            sublabel={t('metric.sleepScore')}
+            sublabel={termName('sleepScore', t)}
             showLabel={false}
           />
           <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -284,23 +284,23 @@ export default function SleepScreen() {
         {t('sleep.summary')}
       </AppText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
-        <MetricTile {...tile} testID="tile-asleep" explain={{ term: 'asleep', index }} label={t('metric.asleep')} value={sleep.asleepS} reason={noSleepReason(sleep.asleepS)} format={duration} level={PARITY.sleep} />
-        <MetricTile {...tile} testID="tile-inbed" explain={{ term: 'inBed', index }} label={t('metric.inBed')} value={sleep.inBedS} reason={noSleepReason(sleep.inBedS)} format={duration} level={PARITY.sleep} />
-        <MetricTile {...tile} testID="tile-need" explain={{ term: 'sleepNeed', index }} label={t('metric.need')} value={sleep.need.value} reason={sleep.need.reason} format={duration} level={PARITY.sleepNeed} href="/sleep/need" />
-        <MetricTile {...tile} testID="tile-debt" explain={{ term: 'sleepDebt', index }} label={t('metric.debt')} value={sleep.debt.value} reason={sleep.debt.reason} format={duration} level={PARITY.sleepNeed} href="/sleep/need" />
-        <MetricTile {...tile} testID="tile-consistency" explain={{ term: 'consistency', index }} label={t('metric.consistency')} value={sleep.consistency.value} reason={sleep.consistency.reason} unit={t('unit.percent')} level={PARITY.consistency} />
+        <MetricTile {...tile} testID="tile-asleep" explain={{ term: 'asleep', index }} label={termName('asleep', t)} value={sleep.asleepS} reason={noSleepReason(sleep.asleepS)} format={duration} level={PARITY.sleep} />
+        <MetricTile {...tile} testID="tile-inbed" explain={{ term: 'inBed', index }} label={termName('inBed', t)} value={sleep.inBedS} reason={noSleepReason(sleep.inBedS)} format={duration} level={PARITY.sleep} />
+        <MetricTile {...tile} testID="tile-need" explain={{ term: 'sleepNeed', index }} label={termName('sleepNeed', t)} value={sleep.need.value} reason={sleep.need.reason} format={duration} level={PARITY.sleepNeed} href="/sleep/need" />
+        <MetricTile {...tile} testID="tile-debt" explain={{ term: 'sleepDebt', index }} label={termName('sleepDebt', t)} value={sleep.debt.value} reason={sleep.debt.reason} format={duration} level={PARITY.sleepNeed} href="/sleep/need" />
+        <MetricTile {...tile} testID="tile-consistency" explain={{ term: 'consistency', index }} label={termName('consistency', t)} value={sleep.consistency.value} reason={sleep.consistency.reason} unit={t('unit.percent')} level={PARITY.consistency} />
       </View>
 
       <AppText variant="capLarge" muted>
         {t('sleep.signals')}
       </AppText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
-        <MetricTile {...tile} explain={{ term: 'hrv', index }} label={t('metric.hrv')} value={day.hrv.value} reason={day.hrv.reason} unit={t('unit.ms')} level={PARITY.hrv} caption={coverage(day.hrv.coverage)} href={withDay('/recovery/metric/hrv', pastDay)} />
-        <MetricTile {...tile} explain={{ term: 'restingHr', index }} label={t('metric.restingHr')} value={day.restingHr.value} reason={day.restingHr.reason} unit={t('unit.bpm')} level={PARITY.restingHr} caption={coverage(day.restingHr.coverage)} href={withDay('/recovery/metric/rhr', pastDay)} />
-        <MetricTile {...tile} explain={{ term: 'respiratoryRate', index }} label={t('metric.respiratoryRate')} value={day.respiratoryRate.value} reason={day.respiratoryRate.reason} unit={t('unit.perMin')} level={PARITY.respiratoryRate} decimals={1} caption={coverage(day.respiratoryRate.coverage)} href={withDay('/recovery/metric/resp', pastDay)} />
-        <MetricTile {...tile} explain={{ term: 'spo2', index }} label={t('metric.spo2')} value={day.spo2.value} reason={day.spo2.reason} unit={t('unit.percent')} level={PARITY.spo2} decimals={1} caption={coverage(day.spo2.coverage)} href={withDay('/recovery/metric/spo2', pastDay)} />
-        <MetricTile {...tile} explain={{ term: 'skinTemp', index }} label={t('metric.skinTemp')} value={day.skinTempC.value} reason={day.skinTempC.reason} unit={temperatureUnit(units)} format={(v) => formatTemperature(v, units, language).value} level={PARITY.skinTemp} caption={coverage(day.skinTempC.coverage)} href={withDay('/recovery/metric/temp', pastDay)} />
-        <MetricTile {...tile} explain={{ term: 'skinTempChange', index }} label={t('metric.skinTempDeviation')} value={day.skinTempDeviationC.value} reason={day.skinTempDeviationC.reason} unit={temperatureUnit(units)} format={(v) => formatTemperatureDelta(v, units, language, 2).value} level={PARITY.skinTemp} caption={coverage(day.skinTempDeviationC.coverage)} />
+        <MetricTile {...tile} explain={{ term: 'hrv', index }} label={termName('hrv', t)} value={day.hrv.value} reason={day.hrv.reason} unit={t('unit.ms')} level={PARITY.hrv} caption={coverage(day.hrv.coverage)} href={withDay('/recovery/metric/hrv', pastDay)} />
+        <MetricTile {...tile} explain={{ term: 'restingHr', index }} label={termName('restingHr', t)} value={day.restingHr.value} reason={day.restingHr.reason} unit={t('unit.bpm')} level={PARITY.restingHr} caption={coverage(day.restingHr.coverage)} href={withDay('/recovery/metric/rhr', pastDay)} />
+        <MetricTile {...tile} explain={{ term: 'respiratoryRate', index }} label={termName('respiratoryRate', t)} value={day.respiratoryRate.value} reason={day.respiratoryRate.reason} unit={t('unit.perMin')} level={PARITY.respiratoryRate} decimals={1} caption={coverage(day.respiratoryRate.coverage)} href={withDay('/recovery/metric/resp', pastDay)} />
+        <MetricTile {...tile} explain={{ term: 'spo2', index }} label={termName('spo2', t)} value={day.spo2.value} reason={day.spo2.reason} unit={t('unit.percent')} level={PARITY.spo2} decimals={1} caption={coverage(day.spo2.coverage)} href={withDay('/recovery/metric/spo2', pastDay)} />
+        <MetricTile {...tile} explain={{ term: 'skinTemp', index }} label={termName('skinTemp', t)} value={day.skinTempC.value} reason={day.skinTempC.reason} unit={temperatureUnit(units)} format={(v) => formatTemperature(v, units, language).value} level={PARITY.skinTemp} caption={coverage(day.skinTempC.coverage)} href={withDay('/recovery/metric/temp', pastDay)} />
+        <MetricTile {...tile} explain={{ term: 'skinTempChange', index }} label={termName('skinTempChange', t)} value={day.skinTempDeviationC.value} reason={day.skinTempDeviationC.reason} unit={temperatureUnit(units)} format={(v) => formatTemperatureDelta(v, units, language, 2).value} level={PARITY.skinTemp} caption={coverage(day.skinTempDeviationC.coverage)} />
       </View>
 
       <LevelNote level={PARITY.sleepScore} text={t('sleepHome.level')} testID="sleep-level" />

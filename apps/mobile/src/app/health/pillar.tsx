@@ -18,6 +18,7 @@ import type { TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import type { Language } from '@/data/types';
+import { termName } from '@/data/terms';
 import { formatDuration, formatNumber, formatShortDay, todayIso } from '@/lib/format';
 import { useUnits } from '@/lib/units';
 import { StatRow, StatTile } from '@/ui/activity/parts';
@@ -156,8 +157,8 @@ function Detail({ id, pillars }: { id: PillarId; pillars: HealthspanPillars }) {
       method = 'health.pillar.recovery.method';
       body = (
         <>
-          <Baseline label={t('metric.hrv')} unit={t('unit.ms')} comparison={pillars.hrv} decimals={0} testID="pillar-hrv" />
-          <Baseline label={t('metric.restingHr')} unit={t('unit.bpm')} comparison={pillars.rhr} decimals={0} testID="pillar-rhr" />
+          <Baseline label={termName('hrv', t)} unit={t('unit.ms')} comparison={pillars.hrv} decimals={0} testID="pillar-hrv" />
+          <Baseline label={termName('restingHr', t)} unit={t('unit.bpm')} comparison={pillars.rhr} decimals={0} testID="pillar-rhr" />
         </>
       );
       break;

@@ -14,7 +14,6 @@ export interface MetricSpec {
   slug: MetricSlug;
   term: TermId;
   key: MetricKey;
-  label: TranslationKey;
   unit: TranslationKey;
   decimals: number;
   level: ParityLevel;
@@ -26,27 +25,27 @@ export interface MetricSpec {
 }
 
 export const METRIC_SPECS: Readonly<Record<MetricSlug, MetricSpec>> = {
-  hrv: { slug: 'hrv', term: 'hrv', key: 'hrv', label: 'metric.hrv', unit: 'unit.ms', decimals: 0, level: PARITY.hrv, minSpan: 10, meaning: 'metricDetail.meaning.hrv', method: 'metricDetail.method.hrv', tile: 'hrv', pick: (d) => d.hrv },
-  rhr: { slug: 'rhr', term: 'restingHr', key: 'restingHr', label: 'metric.restingHr', unit: 'unit.bpm', decimals: 0, level: PARITY.restingHr, minSpan: 6, meaning: 'metricDetail.meaning.rhr', method: 'metricDetail.method.rhr', tile: 'restingHr', pick: (d) => d.restingHr },
-  resp: { slug: 'resp', term: 'respiratoryRate', key: 'respiratoryRate', label: 'metric.respiratoryRate', unit: 'unit.perMin', decimals: 1, level: PARITY.respiratoryRate, minSpan: 2, meaning: 'metricDetail.meaning.resp', method: 'metricDetail.method.resp', tile: 'respiratoryRate', pick: (d) => d.respiratoryRate },
-  spo2: { slug: 'spo2', term: 'spo2', key: 'spo2', label: 'metric.spo2', unit: 'unit.percent', decimals: 1, level: PARITY.spo2, minSpan: 3, meaning: 'metricDetail.meaning.spo2', method: 'metricDetail.method.spo2', tile: 'spo2', pick: (d) => d.spo2 },
-  temp: { slug: 'temp', term: 'skinTemp', key: 'skinTemp', label: 'metric.skinTemp', unit: 'unit.celsius', decimals: 1, level: PARITY.skinTemp, minSpan: 1, meaning: 'metricDetail.meaning.temp', method: 'metricDetail.method.temp', tile: 'skinTemp', pick: (d) => d.skinTempC },
+  hrv: { slug: 'hrv', term: 'hrv', key: 'hrv', unit: 'unit.ms', decimals: 0, level: PARITY.hrv, minSpan: 10, meaning: 'metricDetail.meaning.hrv', method: 'metricDetail.method.hrv', tile: 'hrv', pick: (d) => d.hrv },
+  rhr: { slug: 'rhr', term: 'restingHr', key: 'restingHr', unit: 'unit.bpm', decimals: 0, level: PARITY.restingHr, minSpan: 6, meaning: 'metricDetail.meaning.rhr', method: 'metricDetail.method.rhr', tile: 'restingHr', pick: (d) => d.restingHr },
+  resp: { slug: 'resp', term: 'respiratoryRate', key: 'respiratoryRate', unit: 'unit.perMin', decimals: 1, level: PARITY.respiratoryRate, minSpan: 2, meaning: 'metricDetail.meaning.resp', method: 'metricDetail.method.resp', tile: 'respiratoryRate', pick: (d) => d.respiratoryRate },
+  spo2: { slug: 'spo2', term: 'spo2', key: 'spo2', unit: 'unit.percent', decimals: 1, level: PARITY.spo2, minSpan: 3, meaning: 'metricDetail.meaning.spo2', method: 'metricDetail.method.spo2', tile: 'spo2', pick: (d) => d.spo2 },
+  temp: { slug: 'temp', term: 'skinTemp', key: 'skinTemp', unit: 'unit.celsius', decimals: 1, level: PARITY.skinTemp, minSpan: 1, meaning: 'metricDetail.meaning.temp', method: 'metricDetail.method.temp', tile: 'skinTemp', pick: (d) => d.skinTempC },
 };
 
 export function isMetricSlug(value: string | null): value is MetricSlug {
   return value !== null && (METRIC_SLUGS as readonly string[]).includes(value);
 }
 
-export const TILE_LABEL: Readonly<Record<DashboardTile, TranslationKey>> = {
-  hrv: 'metric.hrv',
-  restingHr: 'metric.restingHr',
-  steps: 'metric.steps',
-  respiratoryRate: 'metric.respiratoryRate',
-  spo2: 'metric.spo2',
-  skinTemp: 'metric.skinTemp',
-  sleepDebt: 'metric.debt',
-  calories: 'daily.tile.calories',
-  wearTime: 'metric.wearTime',
+export const TILE_TERM: Readonly<Record<DashboardTile, TermId>> = {
+  hrv: 'hrv',
+  restingHr: 'restingHr',
+  steps: 'steps',
+  respiratoryRate: 'respiratoryRate',
+  spo2: 'spo2',
+  skinTemp: 'skinTemp',
+  sleepDebt: 'sleepDebt',
+  calories: 'calories',
+  wearTime: 'wearTime',
 };
 
 export function slugForTile(tile: DashboardTile): MetricSlug | null {

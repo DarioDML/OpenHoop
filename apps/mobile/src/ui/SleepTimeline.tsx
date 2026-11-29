@@ -4,6 +4,7 @@ import Svg, { G, Rect } from 'react-native-svg';
 
 import type { SleepPeriodRecord } from '@openhoop/core';
 
+import { termName } from '@/data/terms';
 import { formatClock, formatDuration } from '@/lib/format';
 import { useT } from '@/i18n/useT';
 
@@ -113,7 +114,7 @@ export function SleepTimeline({ periods, tzOffsetS }: Props) {
                 <View testID={`sleep-timeline-in-bed-${i}`} style={{ flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm }}>
                   <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: base, opacity: BED_OPACITY }} />
                   <AppText variant="body" numberOfLines={1} style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
-                    {t('metric.inBed')}
+                    {termName('inBed', t, true)}
                   </AppText>
                   <AppText variant="bodyStrong" numeric numberOfLines={1} style={{ flexShrink: 0 }}>
                     {formatClock(bedStart(p), tzOffsetS)}–{formatClock(bedEnd(p), tzOffsetS)}

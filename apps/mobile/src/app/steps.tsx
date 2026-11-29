@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { mergeSteps, stepsStats, type StepsDay } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { compactThousands, HOUR_TICK, hourAxis, hourlyStepBars, type HourBar } from '@/data/loadDerived';
+import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { appNameList } from '@/lib/appNames';
 import { formatNumber, formatShortDay } from '@/lib/format';
@@ -79,7 +80,7 @@ export default function StepsScreen() {
   const [range, setRange] = useState<Range>('7');
   const merged = mergeSteps(days, healthConnect.state.steps);
   const today = merged[merged.length - 1];
-  if (!today) return <NoDataScreen title={t('metric.steps')} />;
+  if (!today) return <NoDataScreen title={termName('steps', t)} />;
 
   const goal = userData.stepsGoal;
   const shown = merged.slice(-Number(range));
@@ -109,7 +110,7 @@ export default function StepsScreen() {
       testID="steps-screen"
       header={
         <>
-          <TopBar title={t('metric.steps')} />
+          <TopBar title={termName('steps', t)} />
           <View style={{ alignItems: 'center', gap: 14 }}>
             <Ring size={200} strokeWidth={10} fraction={today.steps === null || goal === null ? null : today.steps / goal} color={colors.accent} testID="steps-ring">
               {today.steps === null ? (

@@ -39,6 +39,7 @@ import { Num } from '@/ui/Num';
 import { PARITY } from '@/ui/parity';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
+import { termName } from '@/data/terms';
 
 const BEHAVIOUR_NAME: Readonly<Record<string, TranslationKey>> = {
   alcohol: 'evening.b.alcohol',
@@ -143,11 +144,11 @@ export default function EveningReviewScreen() {
   const { value: shownReadiness, reason: readinessReason } = visibleReadiness(day);
   const nightsLeft = readinessNightsLeft(days, index);
   const stats: BriefStat[] = [
-    { id: 'load', label: t('score.load'), value: day.load.value === null ? null : formatLoad(day.load.value, language), tone: 'info' },
-    { id: 'steps', label: t('metric.steps'), value: day.steps === null ? null : formatNumber(day.steps, 0, language) },
+    { id: 'load', label: termName('load', t), value: day.load.value === null ? null : formatLoad(day.load.value, language), tone: 'info' },
+    { id: 'steps', label: termName('steps', t), value: day.steps === null ? null : formatNumber(day.steps, 0, language) },
     {
       id: 'readiness',
-      label: t('score.readiness'),
+      label: termName('readiness', t),
       value: shownReadiness === null ? null : formatNumber(shownReadiness, 0, language),
       missing: nightsLeft === null ? undefined : t(countKey(nightsLeft, 'why.status.nightsOne', 'why.status.nights'), { count: nightsLeft }),
       unit: '%',

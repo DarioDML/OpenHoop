@@ -19,16 +19,16 @@ import { isTranslationKey, type TranslationKey } from '@/i18n';
 
 import { BASELINE_DAYS, MIN_BASELINE_NIGHTS, mean, rangeStatus, stdev } from './derived';
 import { bandOf } from './readinessDerived';
-import type { TermId } from './terms';
+import { TERMS, type TermId } from './terms';
 import type { UserData } from './userData';
 
 export const CHOICE_NAME: Readonly<Record<CandidateMetric, TranslationKey>> = {
-  hrv: 'metric.hrv',
-  restingHr: 'metric.restingHr',
-  respiratory: 'metric.respiratoryRate',
-  skinTemp: 'metric.skinTemp',
-  readiness: 'score.readiness',
-  sleepScore: 'metric.sleepScore',
+  hrv: TERMS.hrv.name,
+  restingHr: TERMS.restingHr.name,
+  respiratory: TERMS.respiratoryRate.name,
+  skinTemp: TERMS.skinTemp.name,
+  readiness: TERMS.readiness.name,
+  sleepScore: TERMS.sleepScore.name,
   maxHr: 'score.load',
 };
 

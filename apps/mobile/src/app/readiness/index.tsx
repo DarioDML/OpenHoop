@@ -11,7 +11,7 @@ import { pastDayOf, useDayIndex, withDay, type DayRoute } from '@/ui/daily/useDa
 import { baselineAt, shownLoad, visibleReadiness, type MetricKey } from '@/data/derived';
 import { buildingProgress, remaining } from '@/data/progress';
 import { contributorDelta, loadAimRange, readinessVerdict, type ContributorDelta, type ContributorId } from '@/data/readinessDerived';
-import type { TermId } from '@/data/terms';
+import { termName, type TermId } from '@/data/terms';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
@@ -38,7 +38,6 @@ import { ValueBars } from '@/ui/ValueBars';
 
 interface ContributorSpec {
   id: ContributorId;
-  label: TranslationKey;
   term: TermId;
   key: MetricKey;
   decimals: number;
@@ -48,11 +47,11 @@ interface ContributorSpec {
 }
 
 const CONTRIBUTORS: readonly ContributorSpec[] = [
-  { id: 'hrv', label: 'readinessShort.hrv', term: 'hrv', key: 'hrv', decimals: 0, unit: 'unit.ms', href: '/recovery/metric/hrv', pick: (d) => d.hrv },
-  { id: 'rhr', label: 'readinessShort.rhr', term: 'restingHr', key: 'restingHr', decimals: 0, unit: 'unit.bpm', href: '/recovery/metric/rhr', pick: (d) => d.restingHr },
-  { id: 'sleep', label: 'readinessShort.sleep', term: 'sleepScore', key: 'sleepScore', decimals: 0, unit: 'unit.percent', href: '/sleep', pick: (d) => d.sleep.score },
-  { id: 'resp', label: 'readinessShort.resp', term: 'respiratoryRate', key: 'respiratoryRate', decimals: 1, unit: 'unit.perMin', href: '/recovery/metric/resp', pick: (d) => d.respiratoryRate },
-  { id: 'spo2', label: 'readinessShort.spo2', term: 'spo2', key: 'spo2', decimals: 1, unit: 'unit.percent', href: '/recovery/metric/spo2', pick: (d) => d.spo2 },
+  { id: 'hrv', term: 'hrv', key: 'hrv', decimals: 0, unit: 'unit.ms', href: '/recovery/metric/hrv', pick: (d) => d.hrv },
+  { id: 'rhr', term: 'restingHr', key: 'restingHr', decimals: 0, unit: 'unit.bpm', href: '/recovery/metric/rhr', pick: (d) => d.restingHr },
+  { id: 'sleep', term: 'sleepScore', key: 'sleepScore', decimals: 0, unit: 'unit.percent', href: '/sleep', pick: (d) => d.sleep.score },
+  { id: 'resp', term: 'respiratoryRate', key: 'respiratoryRate', decimals: 1, unit: 'unit.perMin', href: '/recovery/metric/resp', pick: (d) => d.respiratoryRate },
+  { id: 'spo2', term: 'spo2', key: 'spo2', decimals: 1, unit: 'unit.percent', href: '/recovery/metric/spo2', pick: (d) => d.spo2 },
 ];
 
 const BAND_TINT: Readonly<Record<'high' | 'medium' | 'low', Tint>> = { high: 'recoveryHigh', medium: 'recovery', low: 'recoveryLow' };
@@ -103,7 +102,7 @@ export default function ReadinessScreen() {
     );
     return {
       id: spec.id,
-      name: t(spec.label),
+      name: termName(spec.term, t, true),
       caption: baseline === null ? t('readinessScreen.baselineNone') : t('readinessScreen.baseline', { value: `${formatNumber(baseline.mean, spec.decimals, language)}${unit === undefined ? '' : unit === '%' ? '%' : ` ${unit}`}` }),
       value: shown,
       unit,
@@ -118,7 +117,7 @@ export default function ReadinessScreen() {
   const tempChip = deltaChip(contributorDelta('temp', day.skinTempC.value, baselineAt(days, index, 'skinTemp')), (amount) => `${formatNumber(temperatureDeltaIn(amount, units), 1, language)} ${temperatureUnit(units)}`);
   rows.push({
     id: 'temp',
-    name: t('readinessShort.temp'),
+    name: termName('skinTempChange', t, true),
     caption: t('readinessScreen.tempCaption'),
     value: deviationShown?.value ?? null,
     unit: deviationShown?.unit,
@@ -132,13 +131,13 @@ export default function ReadinessScreen() {
       title={t('screen.readiness')}
       tint={band === null ? 'recovery' : BAND_TINT[band]}
       testID="recovery"
-      right={<IconButton icon="info" label={t('explain.whatIs', { name: t('score.readiness') })} onPress={() => explain.about(readinessTarget)} testID="readiness-about" />}
+      right={<IconButton icon="info" label={t('explain.whatIs', { name: termName('readiness', t) })} onPress={() => explain.about(readinessTarget)} testID="readiness-about" />}
       hero={
         <View style={{ alignItems: 'center', gap: 18 }}>
           <PastDayLabel day={pastDay} />
           <ScoreRing
             testID="ring-readiness-detail"
-            label={t('score.readiness')}
+            label={termName('readiness', t)}
             value={value}
             max={100}
             level={PARITY.readiness}
@@ -197,9 +196,9 @@ export default function ReadinessScreen() {
         </View>
         {contributions && value !== null ? (
           <>
-            <SignedBar label={t('readiness.contrib.hrv')} value={contributions.hrv} scale={scale} />
-            <SignedBar label={t('readiness.contrib.sleep')} value={contributions.sleep} scale={scale} />
-            <SignedBar label={t('readiness.contrib.rhr')} value={contributions.rhr} scale={scale} />
+            <SignedBar label={termName('hrv', t)} value={contributions.hrv} scale={scale} />
+            <SignedBar label={termName('sleepScore', t)} value={contributions.sleep} scale={scale} />
+            <SignedBar label={termName('restingHr', t)} value={contributions.rhr} scale={scale} />
           </>
         ) : (
           <MissingValue target={readinessTarget} testID="contributions" />

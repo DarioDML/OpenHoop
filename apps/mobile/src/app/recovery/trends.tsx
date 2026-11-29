@@ -7,6 +7,7 @@ import { readinessBandCounts, sliceEndingAt, TREND_RANGES, type TrendRange } fro
 import { baselineAt, mean, visibleReadiness } from '@/data/derived';
 import { lowestReadinessDay, readinessBars, READINESS_HIGH, type ReadinessBar } from '@/data/readinessDerived';
 import type { Language } from '@/data/types';
+import { termName } from '@/data/terms';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
 import { scaleLoadDifference, toDisplayLoadOrNull } from '@/lib/loadDisplay';
@@ -63,7 +64,7 @@ export default function RecoveryTrendsScreen() {
       <Card testID="card-readiness-bars" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <AppText variant="cap" muted accessibilityRole="header">
-            {t('score.readiness')}
+            {termName('readiness', t)}
           </AppText>
           {average === null ? null : (
             <AppText variant="label" muted testID="avg-readiness">
@@ -111,8 +112,8 @@ export default function RecoveryTrendsScreen() {
         band={hrvBand}
         unit={t('unit.ms')}
       />
-      <TrendCard testID="rhr" title={t('metric.restingHr')} slice={slice} pick={(d) => d.restingHr.value} decimals={0} minSpan={6} level={PARITY.restingHr} unit={t('unit.bpm')} />
-      <TrendCard testID="load" title={t('score.load')} slice={slice} pick={(d) => toDisplayLoadOrNull(d.load.value)} decimals={0} minSpan={scaleLoadDifference(4)} level={PARITY.load} color={colors.metric.loadBright} />
+      <TrendCard testID="rhr" title={termName('restingHr', t)} slice={slice} pick={(d) => d.restingHr.value} decimals={0} minSpan={6} level={PARITY.restingHr} unit={t('unit.bpm')} />
+      <TrendCard testID="load" title={termName('load', t)} slice={slice} pick={(d) => toDisplayLoadOrNull(d.load.value)} decimals={0} minSpan={scaleLoadDifference(4)} level={PARITY.load} color={colors.metric.loadBright} />
       <TrendCard testID="sleep" title={t('score.sleep')} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />
       {hrvBand ? (
         <AppText variant="caption" muted>

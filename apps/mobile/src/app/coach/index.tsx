@@ -13,7 +13,7 @@ import { useAppData } from '@/data/context';
 import { appendDictation } from '@/data/dictation';
 import { latestValue } from '@/data/healthDerived';
 import type { MetricKey } from '@/data/derived';
-import { TERMS, isTermId } from '@/data/terms';
+import { TERMS, isTermId, termName, type TermId } from '@/data/terms';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber, todayIso } from '@/lib/format';
@@ -30,15 +30,15 @@ import { IconButton, TopBar } from '@/ui/TopBar';
 
 interface ChipSpec {
   key: MetricKey;
-  labelKey: TranslationKey;
+  term: TermId;
   unitKey: TranslationKey | null;
   decimals: number;
 }
 
 const CHIPS: readonly ChipSpec[] = [
-  { key: 'readiness', labelKey: 'score.readiness', unitKey: null, decimals: 0 },
-  { key: 'hrv', labelKey: 'metric.hrv', unitKey: 'unit.ms', decimals: 0 },
-  { key: 'restingHr', labelKey: 'metric.restingHr', unitKey: 'unit.bpm', decimals: 0 },
+  { key: 'readiness', term: 'readiness', unitKey: null, decimals: 0 },
+  { key: 'hrv', term: 'hrv', unitKey: 'unit.ms', decimals: 0 },
+  { key: 'restingHr', term: 'restingHr', unitKey: 'unit.bpm', decimals: 0 },
 ];
 
 const PROMPTS: readonly TranslationKey[] = ['coach.prompt.compare', 'coach.prompt.sleep', 'coach.prompt.load', 'coach.prompt.today'];
@@ -231,7 +231,7 @@ export default function CoachScreen() {
               {chips.map(({ spec, latest }) => (
                 <View key={spec.key} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface }}>
                   <AppText variant="label" soft numeric>
-                    {`${t(spec.labelKey)} ${latest ? formatNumber(latest.value, spec.decimals, language) : ''}${spec.unitKey ? ` ${t(spec.unitKey)}` : ''}`}
+                    {`${termName(spec.term, t, true)} ${latest ? formatNumber(latest.value, spec.decimals, language) : ''}${spec.unitKey ? ` ${t(spec.unitKey)}` : ''}`}
                   </AppText>
                 </View>
               ))}

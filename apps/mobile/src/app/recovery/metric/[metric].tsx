@@ -8,6 +8,7 @@ import { sliceEndingAt, singleParam, TREND_RANGES, type TrendRange } from '@/dat
 import { PastDayLabel } from '@/ui/daily/PastDayLabel';
 import { pastDayOf, useDayIndex, withDay } from '@/ui/daily/useDayParam';
 import { baselineAt, percentFromBaseline, rangeStatus } from '@/data/derived';
+import { termName } from '@/data/terms';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay, formatSigned } from '@/lib/format';
@@ -54,7 +55,7 @@ function BeatsSetAside({ share, index }: { share: Derived | undefined; index: nu
   return (
     <Card testID="card-beats-set-aside">
       <StatRow
-        label={t('metric.beatQuality')}
+        label={termName('beatQuality', t)}
         value={percent === null ? '' : t('metricDetail.beatsSetAsideValue', { percent })}
         explain={explain}
         testID="row-beats-set-aside"
@@ -88,7 +89,7 @@ export default function MetricDetailScreen() {
 
   if (!isMetricSlug(slug)) return <NoDataPage title={t('metricDetail.title')} body={t('metricDetail.unknown')} />;
   const spec = METRIC_SPECS[slug];
-  const title = t(`readinessShort.${slug}`);
+  const title = termName(spec.term, t);
   if (!day) return <NoDataPage title={title} body={t('empty.body')} />;
 
   const temp = slug === 'temp';
@@ -105,7 +106,7 @@ export default function MetricDetailScreen() {
     return v === null ? null : show(v);
   });
   const first = slice[0];
-  const name = t(spec.label);
+  const name = title;
   const valueText = derived.value === null ? null : formatNumber(show(derived.value), spec.decimals, language);
   const target: ExplainTarget = { term: spec.term, index, shown: { value: valueText, unit, reason: derived.reason } };
   const deviation = temp ? day.skinTempDeviationC : null;
@@ -135,7 +136,7 @@ export default function MetricDetailScreen() {
           <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }} testID="metric-chips">
             {METRIC_SLUGS.map((s) => (
               <View key={s} onLayout={(event) => onChipLayout(s, event)} testID={`pill-wrap-${s}`}>
-                <Pill testID={`pill-${s}`} label={t(`readinessShort.${s}`)} selected={s === slug} onPress={() => router.replace(withDay(`/recovery/metric/${s}`, pastDay))} />
+                <Pill testID={`pill-${s}`} label={termName(METRIC_SPECS[s].term, t, true)} selected={s === slug} onPress={() => router.replace(withDay(`/recovery/metric/${s}`, pastDay))} />
               </View>
             ))}
           </ScrollView>
