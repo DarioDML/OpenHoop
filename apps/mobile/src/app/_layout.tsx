@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { CoachProvider } from '@/coach/CoachProvider';
 import { LiveProvider } from '@/data/LiveProvider';
 import { useNotificationOpen } from '@/data/useNotificationOpen';
+import { ViewRangeProvider } from '@/data/ViewRangeProvider';
 import { StravaProvider } from '@/strava/StravaProvider';
 import { ExplainProvider } from '@/ui/explain/ExplainProvider';
 import { useAppFonts } from '@/ui/fonts';
@@ -55,17 +56,19 @@ export default function RootLayout() {
   const { colors } = useTheme();
   return (
     <LiveProvider>
-      {fontsReady ? (
-        <CoachProvider>
-          <StravaProvider>
-            <ExplainProvider>
-              <RootStack />
-            </ExplainProvider>
-          </StravaProvider>
-        </CoachProvider>
-      ) : (
-        <View style={{ flex: 1, backgroundColor: colors.background }} />
-      )}
+      <ViewRangeProvider>
+        {fontsReady ? (
+          <CoachProvider>
+            <StravaProvider>
+              <ExplainProvider>
+                <RootStack />
+              </ExplainProvider>
+            </StravaProvider>
+          </CoachProvider>
+        ) : (
+          <View style={{ flex: 1, backgroundColor: colors.background }} />
+        )}
+      </ViewRangeProvider>
     </LiveProvider>
   );
 }

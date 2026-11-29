@@ -8,6 +8,7 @@ import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
+import { useDayIndexOr } from '@/ui/daily/useDayParam';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { SemiGauge } from '@/ui/Gauge';
 import { HealthPage } from '@/ui/health/HealthPage';
@@ -83,7 +84,8 @@ export default function StressScreen() {
   const { width, gutter } = useLayout();
   const explain = useExplain();
   const { days } = useAppData();
-  const [index, setIndex] = useState<number>(() => latestStressDayIndex(days));
+  const opened = useDayIndexOr(days, latestStressDayIndex(days));
+  const [index, setIndex] = useState<number>(opened);
   const day = days[index];
   const view = stressForDay(day);
   const timeline = day ? stressTimeline(view.windows, day.start, day.end) : [];

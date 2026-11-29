@@ -99,7 +99,7 @@ export default function MetricDetailScreen() {
   const baseline = baselineAt(days, index, spec.key);
   const status = rangeStatus(derived.value, baseline);
   const pct = percentFromBaseline(derived.value, baseline);
-  const slice = sliceEndingAt(days, TREND_RANGES[range]);
+  const slice = sliceEndingAt(days, TREND_RANGES[range], index);
   const values = slice.map((d) => {
     const v = spec.pick(d).value;
     return v === null ? null : show(v);

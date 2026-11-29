@@ -14,6 +14,7 @@ import { formatAgo, formatNumber, formatShortDay } from '@/lib/format';
 import { formatTemperature, formatTemperatureDelta, temperatureIn, temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
+import { useDayIndexOr } from '@/ui/daily/useDayParam';
 import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { ProgressDots } from '@/ui/explain/ProgressDots';
@@ -146,7 +147,7 @@ export default function VitalsScreen() {
   const units = useUnits();
   const { days, sync } = useAppData();
   const [refreshing, setRefreshing] = useState(false);
-  const index = latestVitalsIndex(days);
+  const index = useDayIndexOr(days, latestVitalsIndex(days));
   const day = days[index];
   const readings = index >= 0 ? vitalReadings(days, index) : [];
   const summary = vitalsSummary(readings);

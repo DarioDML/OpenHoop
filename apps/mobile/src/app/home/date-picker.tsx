@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
+import { useSetViewDay } from '@/data/ViewRangeProvider';
 import { visibleReadiness } from '@/data/derived';
 import { formatLongDay, formatMonthTitle, isDayString, monthGrid, shiftMonth, singleParam, weekdayInitials } from '@/data/dailyDerived';
 import { useT } from '@/i18n/useT';
@@ -39,7 +40,9 @@ function MonthButton({ direction, enabled, label, onPress }: { direction: 'prev'
 
 export default function DatePickerScreen() {
   const { days } = useAppData();
-  const params = useLocalSearchParams<{ day?: string | string[] }>();
+  const params = useLocalSearchParams<{ day?: string | string[]; mode?: string | string[] }>();
+  const setViewDay = useSetViewDay();
+  const forView = singleParam(params.mode) === 'view';
   const { t, language } = useT();
   const { colors } = useTheme();
   const first = days[0];
@@ -71,12 +74,14 @@ export default function DatePickerScreen() {
   ] as const;
 
   const pick = (day: string): void => {
-    if (day === last.day) router.replace('/');
+    setViewDay(day);
+    if (forView) router.back();
+    else if (day === last.day) router.replace('/');
     else router.replace(`/day/${day}`);
   };
 
   return (
-    <SheetScreen title={t('home.pickDay')} testID="date-picker" maxHeight={SHEET_TALL_HEIGHT} footer={<Button label={t('common.today')} onPress={() => router.replace('/')} testID="picker-today" />}>
+    <SheetScreen title={t('home.pickDay')} testID="date-picker" maxHeight={SHEET_TALL_HEIGHT} footer={<Button label={t('common.today')} onPress={() => pick(last.day)} testID="picker-today" />}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <MonthButton direction="prev" enabled={canPrev} label={t('home.previousMonth')} onPress={() => setShown(shiftMonth(shown.year, shown.month, -1))} />
         <AppText variant="cardTitle" testID="month-title" style={{ textTransform: 'capitalize' }}>

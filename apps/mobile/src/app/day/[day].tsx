@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
+import { useSetViewDay, useSyncViewDay } from '@/data/ViewRangeProvider';
 import { addDays } from '@/data/derived';
 import { formatLongDay, indexOfDay, isDayString, singleParam } from '@/data/dailyDerived';
 import { useT } from '@/i18n/useT';
@@ -21,6 +22,8 @@ export default function PastDayScreen() {
   const { days, userData } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
+  useSyncViewDay();
+  const setViewDay = useSetViewDay();
   const day = singleParam(params.day);
   const index = isDayString(day) ? indexOfDay(days, day) : -1;
   const record = days[index];
@@ -34,6 +37,7 @@ export default function PastDayScreen() {
   const nextDay = addDays(record.day, 1);
   const nextIndex = indexOfDay(days, nextDay);
   const goDay = (target: string, isToday: boolean): void => {
+    setViewDay(target);
     if (isToday) router.replace('/');
     else router.replace(`/day/${target}`);
   };
@@ -82,7 +86,7 @@ export default function PastDayScreen() {
             <Pressable
               testID="back-today"
               accessibilityRole="link"
-              onPress={() => router.replace('/')}
+              onPress={() => goDay(days[days.length - 1]?.day ?? record.day, true)}
               hitSlop={6}
               style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md }}>
               <AppText variant="cap" color={colors.primaryOn}>
