@@ -65,5 +65,7 @@
   "training.activeMinutes.subDay": "{today} on this day · {week} in its week (aim {low}–{high})",
   "training.strength.subDay.one": "1 session that week · {minutes} min",
   "training.strength.subDay.other": "{count} sessions that week · {minutes} min",
-  "training.strength.noneDay": "No strength sessions that week"
+  "training.strength.noneDay": "No strength sessions that week",
+  "workout.trigger.unknown": "Not recorded for older workouts.",
+  "workout.trigger.hrConfirmed": "Your heart rate stayed high, but the band saw little movement."
 }

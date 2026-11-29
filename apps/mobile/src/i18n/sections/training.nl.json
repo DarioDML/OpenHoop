@@ -65,5 +65,7 @@
   "training.activeMinutes.subDay": "{today} op deze dag · {week} in die week (doel {low}–{high})",
   "training.strength.subDay.one": "1 sessie die week · {minutes} min",
   "training.strength.subDay.other": "{count} sessies die week · {minutes} min",
-  "training.strength.noneDay": "Die week geen krachtsessies"
+  "training.strength.noneDay": "Die week geen krachtsessies",
+  "workout.trigger.unknown": "Niet bewaard voor oudere trainingen.",
+  "workout.trigger.hrConfirmed": "Je hartslag bleef hoog, maar de band zag weinig beweging."
 }

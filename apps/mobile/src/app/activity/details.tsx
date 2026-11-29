@@ -97,7 +97,16 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
   const calories = entry.hasLoad ? caloriesForActivity(m.activeMinutes, entry.start, userData, weightKg, profile) : null;
   const title = entryTitle(t, entry);
   const detectedFrom = workout ?? (entry.detectedStart === null ? null : (dayOfActivity(days, entry.detectedStart)?.workouts.find((w) => w.source === 'auto' && w.start === entry.detectedStart) ?? null));
-  const trigger = detectedFrom?.trigger ?? null;
+  const autoWorkout = detectedFrom !== null && detectedFrom.source === 'auto' ? detectedFrom : null;
+  const trigger = autoWorkout?.trigger ?? null;
+  const triggerText =
+    autoWorkout === null
+      ? null
+      : trigger === null
+        ? t('workout.trigger.unknown')
+        : trigger === 'hr' && entry.kind !== 'detected'
+          ? t('workout.trigger.hrConfirmed')
+          : t(`workout.trigger.${trigger}`);
   const share = (): void => router.push({ pathname: '/activity/share', params: query });
 
   const remove = async (): Promise<void> => {
@@ -171,11 +180,11 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
           {t('calories.needsProfile')}
         </AppText>
       ) : null}
-      {trigger !== null ? (
+      {triggerText !== null ? (
         <Card tone="outline" testID="detail-trigger" style={{ gap: 4 }}>
           <MetricName target={{ term: 'workoutTrigger', index: days.findIndex((d) => d.day === day), shown: null }} variant="capSmall" testID="detail-trigger-name" />
           <AppText variant="label" muted>
-            {t(`workout.trigger.${trigger}`)}
+            {triggerText}
           </AppText>
         </Card>
       ) : null}
