@@ -28,6 +28,7 @@ import { Sparkline } from '@/ui/Sparkline';
 import { StateCard } from '@/ui/StateCard';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { IconButton } from '@/ui/TopBar';
+import { useDayIndexOr } from '@/ui/daily/useDayParam';
 
 const GRID: ReadonlyArray<readonly VitalId[]> = [['hrv', 'rhr'], ['resp', 'spo2'], ['temp']];
 
@@ -146,7 +147,7 @@ export default function VitalsScreen() {
   const units = useUnits();
   const { days, sync } = useAppData();
   const [refreshing, setRefreshing] = useState(false);
-  const index = latestVitalsIndex(days);
+  const index = useDayIndexOr(days, latestVitalsIndex(days));
   const day = days[index];
   const readings = index >= 0 ? vitalReadings(days, index) : [];
   const summary = vitalsSummary(readings);

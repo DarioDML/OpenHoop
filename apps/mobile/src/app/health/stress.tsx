@@ -22,6 +22,7 @@ import { PARITY } from '@/ui/parity';
 import { StateCard } from '@/ui/StateCard';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { IconButton } from '@/ui/TopBar';
+import { useDayIndexOr } from '@/ui/daily/useDayParam';
 
 const SCALE_MAX = 3;
 const BAR_AREA = 150;
@@ -83,7 +84,8 @@ export default function StressScreen() {
   const { width, gutter } = useLayout();
   const explain = useExplain();
   const { days } = useAppData();
-  const [index, setIndex] = useState<number>(() => latestStressDayIndex(days));
+  const opened = useDayIndexOr(days, latestStressDayIndex(days));
+  const [index, setIndex] = useState<number>(opened);
   const day = days[index];
   const view = stressForDay(day);
   const timeline = day ? stressTimeline(view.windows, day.start, day.end) : [];

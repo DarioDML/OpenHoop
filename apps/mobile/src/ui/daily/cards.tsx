@@ -49,6 +49,7 @@ import { entryHref, entryTitle } from '@/ui/activity/entries';
 import { GoalSeal, IconTile, ProgressBar, SectionTitle, WeekDots, useRangeChip, weekDotsMinWidth } from './bits';
 import { briefLines, briefSlot, tonightBedtime } from './briefText';
 import { METRIC_SPECS, TILE_LABEL, slugForTile } from './metrics';
+import { pastDayOf, withDay } from './useDayParam';
 
 interface DayProps {
   days: readonly DayRecord[];
@@ -102,7 +103,7 @@ export function VitalsCard({ days, index, big = false }: TileCardProps) {
   const status = allIn ? t('home.vitalsAllIn') : t('home.vitalsOutside', { count: summary.outside.length });
   const style = tile(colors, allIn ? 'check' : 'alert', allIn ? 'positive' : 'warning');
   return (
-    <Card href="/health/vitals" testID="card-vitals" accessibilityLabel={t('home.vitals')} style={[halfCard(compact), { gap: 12 }]}>
+    <Card href={withDay('/health/vitals', pastDayOf(days, index))} testID="card-vitals" accessibilityLabel={t('home.vitals')} style={[halfCard(compact), { gap: 12 }]}>
       <AppText variant="capSmall" muted>
         {t('home.vitals')} ›
       </AppText>
@@ -159,7 +160,7 @@ export function StressCard({ days, index, big = false }: TileCardProps) {
   };
   const score = latest ? formatNumber(latest.score, 1, language) : null;
   return (
-    <Card href="/health/stress" testID="card-stress" accessibilityLabel={t('home.stress')} style={[halfCard(compact), { gap: 12 }]}>
+    <Card href={withDay('/health/stress', pastDayOf(days, index))} testID="card-stress" accessibilityLabel={t('home.stress')} style={[halfCard(compact), { gap: 12 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginVertical: -15 }}>
         <MetricName target={target} label={t('home.stress')} testID="stress-tile-name" />
         <ParityBadge level={PARITY.stress} />
