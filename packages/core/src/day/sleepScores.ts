@@ -47,12 +47,16 @@ function stateRunsOf(d: DayInputs): SleepStateRun[] {
   });
 }
 
+function ownNeedS(need: number | null, carriedDebtS: number | null): number | null {
+  return need === null ? null : need - (carriedDebtS ?? 0);
+}
+
 function bankOf(d: DayInputs, tonight: { needS: number | null; asleepS: number | null }): DayRecord['sleep']['bank'] {
-  const byDay = new Map(d.history.map((h) => [h.day, h]));
+  const byDay = new Map(d.history.map((h, i) => [h.day, { h, carried: d.history[i - 1]?.sleep.debt.value ?? null }]));
   const nights = Array.from({ length: BANK_NIGHTS }, (_, k) => {
     if (k === 0) return tonight;
-    const h = byDay.get(dayBefore(d.key, k));
-    return { needS: h?.sleep.need.value ?? null, asleepS: h?.sleep.asleepS ?? null };
+    const night = byDay.get(dayBefore(d.key, k));
+    return { needS: ownNeedS(night?.h.sleep.need.value ?? null, night?.carried ?? null), asleepS: night?.h.sleep.asleepS ?? null };
   });
   return derive(sleepBankS(nights));
 }
@@ -108,7 +112,7 @@ export function sleepScores(d: DayInputs): SleepScoresPart {
     score: derive(score, d.versions.sleepScore.algo),
     stateRuns,
     regularity,
-    bank: bankOf(d, { needS: needMs / 1000, asleepS: main.asleepS }),
+    bank: bankOf(d, { needS: (needMs - carriedDebtMs) / 1000, asleepS: main.asleepS }),
     hrDip: hrDipOf(d),
   };
 }

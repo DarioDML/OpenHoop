@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ALGO, CANDIDATE_ALGO, DEFAULT_CALIBRATION, sleepRegularity, sleepScoreRaw } from '@openhoop/analytics';
 import type { Profile } from '@openhoop/analytics';
-import { DAY_RECORD_VERSION, SLOTS, buildReport, openStore, recomputeDays, regularityRuns, regularityWindowEnd, shadowDays } from '../src/index';
-import type { DayRecord, DeviceRow, FitRow, SampleRow, Store, VendorSleep } from '../src/index';
+import { DAY_RECORD_VERSION, SLOTS, activeVersions, buildReport, openStore, recomputeDays, regularityRuns, regularityWindowEnd, shadowDays } from '../src/index';
+import type { DayRecord, Derived, DeviceRow, FitRow, SampleRow, Store, VendorSleep } from '../src/index';
+import type { DayInputs } from '../src/day/inputs';
+import { sleepScores } from '../src/day/sleepScores';
+import { blankDay, dayKeyAt, dayStartAt } from './dayFactory';
 import { openStrictDriver } from './strictDriver';
 import { TZ_S, simulateDays } from './sampleFactory';
 
@@ -161,5 +164,40 @@ describe('Sleep score with efficiency (fitted, developer only)', () => {
     const input = { asleepMs: 27e6, needMs: 30e6, consistency: 70, efficiency: 90, calibration: DEFAULT_CALIBRATION };
     expect(fitted.features(input)).toEqual({ base: sleepScoreRaw(input, DEFAULT_CALIBRATION), eff: 5 });
     expect(fitted.features({ ...input, efficiency: null })).toBeNull();
+  });
+});
+
+describe("sleep bank against each night's own need", () => {
+  const HOUR = 3_600;
+  const known = (value: number): Derived => ({ value, reason: null, coverage: 1, algo: ALGO.sleepNeed });
+  const history = Array.from({ length: 13 }, (_, i) =>
+    blankDay(i, {
+      sleep: { ...blankDay(i).sleep, need: known(8 * HOUR + (i === 0 ? 0 : HOUR / 2)), debt: known(HOUR / 2), asleepS: 7 * HOUR },
+    }),
+  );
+
+  it('leaves out the debt carried into each night', () => {
+    const d: DayInputs = {
+      key: dayKeyAt(13),
+      start: dayStartAt(13),
+      end: dayStartAt(13) + 86_400,
+      tz: 3_600,
+      year: 2026,
+      samples: [],
+      main: null,
+      measured: null,
+      periods: [],
+      stageEpochs: [],
+      wear: [],
+      history,
+      existing: null,
+      profile: PROFILE,
+      calibration: DEFAULT_CALIBRATION,
+      slots: SLOTS,
+      versions: activeVersions(SLOTS, {}),
+      shadow: null,
+    };
+    const expected = Array.from({ length: 13 }, (_, i) => Math.exp(-(i + 2) / 4) * HOUR).reduce((a, b) => a + b, 0);
+    expect(sleepScores(d).bank).toMatchObject({ reason: null, value: expect.closeTo(expected, 6), coverage: 13 / 14 });
   });
 });
