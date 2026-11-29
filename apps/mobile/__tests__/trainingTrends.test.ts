@@ -5,6 +5,7 @@ import {
   RECOVERY_SHOWN,
   RECOVERY_TREND_MIN,
   activityRecovery,
+  effortType,
   isPossibleWorkout,
   loadTrendCard,
   loadTrendView,
@@ -121,5 +122,14 @@ describe('possible workouts', () => {
     expect(isPossibleWorkout(w, [row({ detectedStart: 1_000 })])).toBe(false);
     expect(isPossibleWorkout(workout(1_000, false), [])).toBe(false);
     expect(isPossibleWorkout({ ...w, possible: undefined }, [])).toBe(false);
+  });
+});
+
+describe('effort type', () => {
+  it('names the activity around a stop, else a workout', () => {
+    const rows = [row({ type: 'running', start: 100, end: 2_000 }), row({ id: 2, type: 'cycling', start: 5_000, end: 6_000, deletedAt: 9 })];
+    expect(effortType(rows, 2_100)).toBe('running');
+    expect(effortType(rows, 2_400)).toBe('other');
+    expect(effortType(rows, 5_500)).toBe('other');
   });
 });

@@ -14,6 +14,7 @@ import { unixToIsoDate } from '@/lib/dates';
 import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
 import { formatDistance, useUnits } from '@/lib/units';
 import { entryTitle, kindLabel, UndoBar, useResolvedEntry, type ResolvedEntry } from '@/ui/activity/entries';
+import { ActivityRecoveryCard } from '@/ui/activity/ActivityRecoveryCard';
 import { NoDataScreen } from '@/ui/activity/parts';
 import { RouteSection } from '@/ui/activity/RouteSection';
 import { useActivityRoute } from '@/ui/activity/useActivityRoute';
@@ -200,6 +201,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
         )}
       </Card>
 
+      <ActivityRecoveryCard days={days} start={entry.start} end={entry.end} type={entry.type} zoneSeconds={m.zoneSeconds} />
       <ZoneRows zoneSeconds={m.zoneSeconds} ranges={ranges} testID="detail-zones" />
 
       {entry.note !== null ? (

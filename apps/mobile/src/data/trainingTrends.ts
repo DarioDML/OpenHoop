@@ -9,6 +9,8 @@ import {
 } from '@openhoop/analytics';
 import type { ActivityRow, DayRecord, WorkoutRecord } from '@openhoop/core';
 
+import { toActivityType } from './activities';
+import type { ActivityType } from './activityDerived';
 import { addDays } from './derived';
 
 export const LOAD_TREND_CHART_DAYS = 91;
@@ -170,4 +172,9 @@ export function activityRecovery(days: readonly DayRecord[], activity: { start: 
 
 export function isPossibleWorkout(workout: WorkoutRecord, activities: readonly ActivityRow[]): boolean {
   return workout.possible === true && !activities.some((a) => a.detectedStart === workout.start);
+}
+
+export function effortType(activities: readonly ActivityRow[], stopT: number): ActivityType {
+  const match = activities.find((a) => a.deletedAt === null && stopT >= a.start && stopT <= a.end + RECOVERY_STOP_AFTER_S);
+  return match === undefined ? 'other' : toActivityType(match.type);
 }
