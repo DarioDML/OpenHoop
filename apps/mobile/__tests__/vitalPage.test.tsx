@@ -1,6 +1,6 @@
 import { ALGO, CANDIDATE_ALGO } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -392,5 +392,32 @@ describe('review fixes', () => {
     mockParams = { vital: 'skin-temperature' };
     await render(withAppData(<VitalScreen />, 'en', { ...series, days: [...days.slice(0, -1), warm], settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
     expect(screen.getByTestId('metric-value')).toHaveTextContent(/^\+0[.,]5 °F$/);
+  });
+});
+
+describe('round 2 polish', () => {
+  it('shows the calculation note only on Day with a curve drawn', async () => {
+    mockParams = { vital: 'hrv' };
+    const view = await render(withAppData(<VitalScreen />, 'en', { ...series, algoChoices: { hrv: CANDIDATE_ALGO.hrv } }));
+    await waitFor(() => expect(screen.getByTestId('night-curve-note')).toBeTruthy());
+    expect(within(screen.getByTestId('method-calculation-block')).getByTestId('method-calculation-note')).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByTestId('range-month')));
+    expect(screen.queryByTestId('method-calculation-note')).toBeNull();
+    await view.unmount();
+    await render(withAppData(<VitalScreen />, 'en', { ...series, days: [], algoChoices: { hrv: CANDIDATE_ALGO.hrv } }));
+    expect(screen.queryByTestId('night-curve-note')).toBeNull();
+    expect(screen.queryByTestId('method-calculation-note')).toBeNull();
+  });
+
+  it('names the shaded band only when a band is drawn', async () => {
+    mockParams = { vital: 'hrv' };
+    const view = await render(withAppData(<VitalScreen />, 'en', series));
+    await act(async () => fireEvent.press(screen.getByTestId('range-month')));
+    expect(screen.getByTestId('vital-range-note')).toHaveTextContent(translate('en', 'metricDetail.bandNote'), { exact: false });
+    await view.unmount();
+    await render(withAppData(<VitalScreen />, 'en', { ...series, days: [latest] }));
+    await act(async () => fireEvent.press(screen.getByTestId('range-month')));
+    expect(screen.getByTestId('vital-range-note')).not.toHaveTextContent(translate('en', 'metricDetail.bandNote'), { exact: false });
+    expect(screen.getByTestId('vital-range-note')).toHaveTextContent(/not a medical reference range/);
   });
 });

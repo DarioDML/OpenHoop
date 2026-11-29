@@ -74,33 +74,35 @@ export function MethodRawSection({ term, derived, method, level, coverage, note 
 
   return (
     <ListGroup title={t('vital.method.title')}>
-      <ListRow
-        testID="method-calculation"
-        icon={tile(colors, 'gear')}
-        title={t('vital.method.calculation')}
-        subtitle={calc.name === null || calc.name === 'calc.current.name' ? t(calc.line) : `${t(calc.name)} · ${t(calc.line)}`}
-        chevron={false}
-        right={
-          calc.metric === null ? undefined : (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={t('vital.method.changeLabel')}
-              onPress={() => router.push({ pathname: '/settings/calculation', params: { metric: calc.metric ?? '' } })}
-              hitSlop={8}
-              testID="method-change"
-              style={{ minHeight: 44, justifyContent: 'center' }}>
-              <AppText variant="label" color={colors.primary} style={{ fontWeight: '600' }}>
-                {t('vital.method.change')}
-              </AppText>
-            </Pressable>
-          )
-        }
-      />
-      {note === null ? null : (
-        <AppText variant="caption" muted testID="method-calculation-note" style={{ paddingBottom: 8 }}>
-          {note}
-        </AppText>
-      )}
+      <View testID="method-calculation-block">
+        <ListRow
+          testID="method-calculation"
+          icon={tile(colors, 'gear')}
+          title={t('vital.method.calculation')}
+          subtitle={calc.name === null || calc.name === 'calc.current.name' ? t(calc.line) : `${t(calc.name)} · ${t(calc.line)}`}
+          chevron={false}
+          right={
+            calc.metric === null ? undefined : (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={t('vital.method.changeLabel')}
+                onPress={() => router.push({ pathname: '/settings/calculation', params: { metric: calc.metric ?? '' } })}
+                hitSlop={8}
+                testID="method-change"
+                style={{ minHeight: 44, justifyContent: 'center' }}>
+                <AppText variant="label" color={colors.primary} style={{ fontWeight: '600' }}>
+                  {t('vital.method.change')}
+                </AppText>
+              </Pressable>
+            )
+          }
+        />
+        {note === null ? null : (
+          <AppText variant="caption" muted testID="method-calculation-note" style={{ paddingBottom: 8 }}>
+            {note}
+          </AppText>
+        )}
+      </View>
       <ListRow testID="method-coverage" icon={tile(colors, 'pulse')} title={t('vital.method.coverage')} subtitle={coverage} chevron={false} right={<ParityBadge level={level} />} />
       {beatsTarget !== null ? (
         <View testID="method-beats">

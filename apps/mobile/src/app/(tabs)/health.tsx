@@ -244,7 +244,7 @@ export default function HealthScreen() {
         <View style={{ marginTop: spacing.sm }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t('explain.whatIs', { name: termName('normalRange', t) })}
+            accessibilityLabel={`${vitalsTitle}. ${t('explain.whatIs', { name: termName('normalRange', t) })}`}
             onPress={() => explain.about({ term: 'normalRange', index: anchor, shown: null })}
             testID="health-vitals-title"
             style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>

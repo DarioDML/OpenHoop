@@ -180,7 +180,7 @@ function RangeBody({ nights, days, spec, window, range, display, total }: { nigh
           />
         )}
         <AppText variant="caption" muted testID="vital-range-note">
-          {`${t('metricDetail.bandNote')} ${t('health.vitals.footnote')}`}
+          {baseline !== null && summary.measured > 0 ? `${t('metricDetail.bandNote')} ${t('health.vitals.footnote')}` : t('health.vitals.footnote')}
         </AppText>
       </Card>
       {weekly && summary.measured > 0 ? (
@@ -288,7 +288,7 @@ export default function VitalScreen() {
 
   const curveData = span === null ? [] : slottedWithin(curve.points, span.periods, span.from, span.to).map((v) => (v === null ? null : display.value(v)));
   const curveReason = span === null ? t('vital.curve.noNight') : curve.failed ? t('vital.curve.failed') : !curve.loading && curve.points.length === 0 ? t('vital.curve.none') : null;
-  const calcNote = (metric === 'hrv' || metric === 'resp') && usesChosenCalculation(spec.term, app.algoChoices) ? t('vital.curve.otherCalc') : null;
+  const calcNote = range === 'day' && curveReason === null && (metric === 'hrv' || metric === 'resp') && usesChosenCalculation(spec.term, app.algoChoices) ? t('vital.curve.otherCalc') : null;
   const hint = TERMS[spec.term].hint;
   const curveBand = metric === 'rhr' || baseline === null ? null : display.band(baseline);
 

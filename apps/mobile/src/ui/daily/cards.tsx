@@ -95,7 +95,6 @@ function TileLine({
   );
 }
 
-
 function vitalsHref(pastDay: string | null): Href {
   return pastDay === null ? '/health?range=day' : `/health?day=${encodeURIComponent(pastDay)}&range=day`;
 }

@@ -200,3 +200,12 @@ describe('review fixes', () => {
     expect(screen.getByTestId('range-label')).toHaveTextContent('20 Nov', { exact: false });
   });
 });
+
+describe('round 2 polish', () => {
+  it('reads the visible count in the header label', async () => {
+    await render(withAppData(<HealthScreen />, 'en'));
+    const label = String(screen.getByTestId('health-vitals-title').props.accessibilityLabel);
+    expect(label).toMatch(/^Vitals · \d of \d in your range\. /);
+    expect(label).toContain(translate('en', 'term.normalRange.name'));
+  });
+});
