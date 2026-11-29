@@ -8,7 +8,7 @@ import { formatHm, formatLongDay, indexOfDay, isDayString, mainNightSpan, single
 import { baselineAt } from '@/data/derived';
 import { fallAsleepS, nightEvents, restorativePct } from '@/data/sleepDerived';
 import { useT } from '@/i18n/useT';
-import { formatClock, formatDuration, formatNumber } from '@/lib/format';
+import { formatClock, formatDuration, formatNumber, formatSigned } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -77,6 +77,8 @@ export default function LastNightScreen() {
   const stageReason = staged ? (epochsLoaded ? 'missing-signal' : null) : (day.sleep.stages?.reason ?? 'no-sleep');
   const restorative = restorativePct(totals);
   const edited = day.sleep.periods.some((p) => !p.nap && p.source === 'edited');
+  const dip = day.sleep.hrDip?.value ?? null;
+  const dipText = dip === null ? null : dip < 0 ? formatSigned(dip, 0, language) : formatNumber(dip, 0, language);
   const tile = { style: { flexBasis: '47%', flexGrow: 1 } } as const;
 
   return (
@@ -151,6 +153,12 @@ export default function LastNightScreen() {
             {t('sleepx.noHr')}
           </AppText>
         )}
+        <StatRow
+          label={t('metric.hrDip')}
+          value={dipText === null ? '' : t('sleepx.hrDipValue', { value: dipText })}
+          explain={{ term: 'hrDip', index, shown: { value: dipText, unit: t('unit.percent'), reason: day.sleep.hrDip?.reason ?? 'no-data' } }}
+          testID="row-hr-dip"
+        />
       </Card>
 
       <StageCard

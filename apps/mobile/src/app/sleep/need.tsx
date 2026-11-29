@@ -58,6 +58,7 @@ export default function SleepNeedScreen() {
 
   const need = day.sleep.need.value;
   const debt = day.sleep.debt.value;
+  const bank = day.sleep.bank?.value ?? null;
   const recent = days.slice(Math.max(0, index - 30), index).map((d) => metricValue(d, 'sleepNeedH'));
   const typical = mean(recent);
   const present = recent.filter((v) => v !== null).length;
@@ -158,6 +159,13 @@ export default function SleepNeedScreen() {
         />
         <Divider />
         <StatRow label={t('sleepNeed.debtNow')} caption={t('sleepx.debtHint')} value={debt === null ? reason(day.sleep.debt.reason) : formatDuration(t, debt)} testID="debt" />
+        <Divider />
+        <StatRow
+          label={t('sleepx.bankRow')}
+          value={bank === null ? '' : formatDuration(t, bank)}
+          explain={{ term: 'sleepBank', index, shown: { value: bank === null ? null : formatDuration(t, bank), unit: null, reason: day.sleep.bank?.reason ?? 'no-data' } }}
+          testID="row-sleep-bank"
+        />
         <Divider />
         <StatRow label={t('sleepx.lastAsleep')} value={day.sleep.asleepS === null ? reason('no-sleep') : formatDuration(t, day.sleep.asleepS)} />
       </Card>

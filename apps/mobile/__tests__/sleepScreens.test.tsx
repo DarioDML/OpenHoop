@@ -149,6 +149,50 @@ describe('Last night', () => {
   });
 });
 
+describe('Heart-rate dip and sleep bank', () => {
+  const lastDay = (patch: (d: NonNullable<typeof last>) => NonNullable<typeof last>) => {
+    if (last === undefined) throw new Error('no fixture day');
+    return [...days.slice(0, -1), patch(last)];
+  };
+
+  it('last night shows the heart-rate dip with its explain sheet', async () => {
+    const withDip = lastDay((d) => ({ ...d, sleep: { ...d.sleep, hrDip: { value: 21.4, reason: null, coverage: 1, algo: 'sleep.hr-dip@1' } } }));
+    await render(withAppData(<LastNightScreen />, 'en', { days: withDip }));
+    expect(screen.getByTestId('row-hr-dip')).toHaveTextContent(/Heart-rate dip.*21 %/);
+    await fireEvent.press(screen.getByTestId('row-hr-dip-name'));
+    expect(screen.getByTestId('about-sheet')).toHaveTextContent(/How much lower your heart rate was asleep than awake/);
+    expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Baka 2021');
+  });
+
+  it('a rise in heart rate stays a number without a label', async () => {
+    const rise = lastDay((d) => ({ ...d, sleep: { ...d.sleep, hrDip: { value: -4.6, reason: null, coverage: 1, algo: 'sleep.hr-dip@1' } } }));
+    await render(withAppData(<LastNightScreen />, 'nl', { days: rise }));
+    expect(screen.getByTestId('row-hr-dip')).toHaveTextContent(/Hartslagdaling.*−5 %/);
+  });
+
+  it('says why the dip is missing', async () => {
+    const thin = lastDay((d) => ({ ...d, sleep: { ...d.sleep, hrDip: { value: null, reason: 'low-coverage', coverage: null, algo: 'sleep.hr-dip@1' } } }));
+    await render(withAppData(<LastNightScreen />, 'en', { days: thin }));
+    expect(screen.getByTestId('row-hr-dip-why')).toBeTruthy();
+  });
+
+  it('the need screen shows the sleep bank', async () => {
+    const banked = lastDay((d) => ({ ...d, sleep: { ...d.sleep, bank: { value: 12_292, reason: null, coverage: 1, algo: 'sleep.bank@1' } } }));
+    await render(withAppData(<SleepNeedScreen />, 'en', { days: banked }));
+    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/Sleep bank \(14 nights\).*3 h 25 min/);
+    await fireEvent.press(screen.getByTestId('row-sleep-bank-name'));
+    expect(screen.getByTestId('about-sheet')).toHaveTextContent(/does not change Sleep need or the Sleep score/);
+    expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Kitamura 2016; Rajdev 2013');
+  });
+
+  it('says how many nights the bank still needs', async () => {
+    const early = lastDay((d) => ({ ...d, sleep: { ...d.sleep, bank: { value: null, reason: 'needs-history', coverage: null, algo: 'sleep.bank@1' } } }));
+    await render(withAppData(<SleepNeedScreen />, 'nl', { days: early }));
+    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/Slaapbank \(14 nachten\)/);
+    expect(screen.getByTestId('row-sleep-bank-why')).toBeTruthy();
+  });
+});
+
 describe('Sleep need', () => {
   it('builds tonight\'s need from its parts with signed amounts', async () => {
     await render(withAppData(<SleepNeedScreen />));
