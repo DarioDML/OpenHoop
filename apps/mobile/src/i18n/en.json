@@ -94,6 +94,7 @@
   "trends.range30": "30 days",
   "trends.range180": "180 days",
   "trends.fewDays": "There are {count} days of data. The rest follows as you keep wearing the band.",
+  "trends.fewDaysOne": "There is 1 day of data. The rest follows as you keep wearing the band.",
   "trends.average": "Average {value}",
   "trends.noValues": "No values in this period",
   "band.model": "Model",

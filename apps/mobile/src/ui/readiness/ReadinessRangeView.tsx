@@ -9,6 +9,7 @@ import { lowestReadinessDay, readinessBars, READINESS_HIGH, type LowestDay, type
 import { termName } from '@/data/terms';
 import type { Language } from '@/data/types';
 import type { RangeKey, RangeWindow } from '@/data/viewRange';
+import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
 import { scaleLoadDifference, toDisplayLoadOrNull } from '@/lib/loadDisplay';
@@ -74,7 +75,7 @@ export function ReadinessRangeView({ days, window, range }: Props): ReactElement
     <View style={{ gap: spacing.md }} testID="readiness-range">
       {slice.length < expected ? (
         <AppText variant="label" muted testID="readiness-range-few">
-          {t('trends.fewDays', { count: slice.length })}
+          {t(countKey(slice.length, 'trends.fewDaysOne', 'trends.fewDays'), { count: slice.length })}
         </AppText>
       ) : null}
 

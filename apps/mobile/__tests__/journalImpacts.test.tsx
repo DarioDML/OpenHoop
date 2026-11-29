@@ -98,8 +98,9 @@ describe('Impacts', () => {
     expect(list.getByTestId('behaviour-sauna-detail')).toHaveTextContent(/^With: \d+ · without: \d+ · \d+ days with · \d+ days without$/);
     expect(screen.queryByTestId('card-behaviours')).toBeNull();
     expect(screen.queryByTestId('insights-ranked')).toBeNull();
-    const ids = ['sauna', 'alcohol'].map((id) => screen.getByTestId(`behaviour-${id}`));
-    expect(ids).toHaveLength(2);
+    const order = list.getAllByTestId(/^behaviour-[a-z]+$/).map((row) => row.props.testID);
+    expect(order.indexOf('behaviour-sauna')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('behaviour-sauna')).toBeLessThan(order.indexOf('behaviour-alcohol'));
   });
 
   it('lists the behaviours that need more logs', async () => {
@@ -157,7 +158,7 @@ describe('Impacts', () => {
     const { rerender } = await render(withAppData(<JournalScreen />, 'en', { days: [], userData: base }));
     expect(screen.getByTestId('impacts-empty')).toHaveTextContent(/You have 0 days so far/);
     await rerender(withAppData(<JournalScreen />, 'en', { days: days.slice(-1), userData: { ...base, journal: taggedJournal() } }));
-    expect(screen.getByTestId('impacts-empty')).toHaveTextContent(/You have 1 days so far/);
+    expect(screen.getByTestId('impacts-empty')).toHaveTextContent(/You have 1 day so far/);
   });
 });
 
@@ -174,6 +175,6 @@ describe('Journal & impacts at 360 dp, font 1.3, in Dutch', () => {
   it('keeps the segment labels on one line each', async () => {
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
     await render(withAppData(<JournalScreen />, 'nl', { userData: base }));
-    for (const label of ['Logboek', 'Invloeden', 'Geschiedenis']) expect(screen.getByText(label)).toBeTruthy();
+    for (const label of ['Invullen', 'Invloeden', 'Geschiedenis']) expect(screen.getByText(label)).toBeTruthy();
   });
 });

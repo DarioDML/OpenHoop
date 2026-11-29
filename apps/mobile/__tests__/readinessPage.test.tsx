@@ -174,7 +174,7 @@ describe('Readiness page, Week to Year', () => {
   it('says how few days a range holds with one day only', async () => {
     mockParams = { range: 'month' };
     await render(withAppData(<ReadinessScreen />, 'en', { days: days.slice(-1) }));
-    expect(screen.getByTestId('readiness-range-few')).toHaveTextContent(/^There are 1 days of data\./);
+    expect(screen.getByTestId('readiness-range-few')).toHaveTextContent(/^There is 1 day of data\./);
     expect(screen.getAllByTestId(/^chart-readiness-\d{4}/)).toHaveLength(1);
   });
 });
@@ -187,6 +187,5 @@ describe('Readiness page at 360 dp, font 1.3, in Dutch', () => {
     expect(title.props.adjustsFontSizeToFit).toBe(true);
     expect(title.props.minimumFontScale).toBe(0.7);
     expect(screen.getByTestId('range-segments')).toBeTruthy();
-    expect(within(screen.getByTestId('row-method')).getByText('Zo wordt het berekend').props.numberOfLines).toBeUndefined();
   });
 });

@@ -10,7 +10,7 @@ import { rankBehaviourImpacts, type UnderLogged } from '@/data/journalImpacts';
 import { sortNotesNewestFirst } from '@/data/journalNotes';
 import { findQuestion, trackedQuestions } from '@/data/journalQuestions';
 import { termName, type TermId } from '@/data/terms';
-import type { TranslationKey } from '@/i18n';
+import { countKey, type TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { formatLoad } from '@/lib/loadDisplay';
@@ -152,12 +152,12 @@ export function JournalImpacts({ infoOpen, onCloseInfo, onOpenLog }: Props): Rea
         </>
       )}
 
-      <CapRow title={t('readinessImpacts.fromData')} />
+      <CapRow title={`${t('readinessImpacts.fromData')} · ${termName('readiness', t)}`} />
       <AppText variant="label" muted>
         {t('readinessx.impactsIntro')}
       </AppText>
       {comparisons.length === 0 ? (
-        <StateCard testID="impacts-empty" icon="trends" tone="neutral" title={t('readinessx.impactsEmptyTitle')} body={t('readinessx.impactsEmptyBody', { days: days.length })} />
+        <StateCard testID="impacts-empty" icon="trends" tone="neutral" title={t('readinessx.impactsEmptyTitle')} body={t(countKey(days.length, 'readinessx.impactsEmptyBodyOne', 'readinessx.impactsEmptyBody'), { days: days.length })} />
       ) : (
         comparisons.map((impact) => {
           const sleepBased = impact.id === 'sleep';

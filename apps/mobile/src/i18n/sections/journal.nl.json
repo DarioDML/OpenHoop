@@ -212,7 +212,7 @@
   "journal.insights.needsWithout": "{have} van {need} dagen zonder ingevuld",
   "journal.insights.rowA11y": "{name}: {value} {metric}, {count} ingevulde dagen, {confidence}",
   "journal.pageTitle": "Dagboek & invloeden",
-  "journal.tab.log": "Logboek",
+  "journal.tab.log": "Invullen",
   "journal.tab.impacts": "Invloeden",
   "journal.tab.history": "Geschiedenis",
   "journal.customize.showAll": "Toon alle {count}",
