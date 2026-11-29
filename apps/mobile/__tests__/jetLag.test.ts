@@ -1,5 +1,6 @@
 import type { DayRecord } from '@openhoop/core';
 
+import { planBedtime } from '@/data/dailyDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import {
   anchorFromHistory,
@@ -24,6 +25,7 @@ import { formatMinutes } from '@/data/dailyDerived';
 import { isValidTimeZone, wallClockToEpoch, zoneOffsetS, zonedClock } from '@/lib/timeZones';
 
 import { FIXTURE_NOW } from './support/appData';
+import { LAST_NIGHT_NEED_S, TONIGHT_NEED_S, tonightDays } from './support/tonightDays';
 
 const ANCHOR: SleepAnchor = { bedMinutes: 23 * 60, wakeMinutes: 7 * 60, source: 'entered' };
 
@@ -288,6 +290,14 @@ describe('anchorFromHistory', () => {
     expect(anchor.wakeMinutes).toBeGreaterThanOrEqual(0);
     expect(anchor.wakeMinutes).toBeLessThan(1440);
     expect(anchor.bedMinutes).not.toBe(anchor.wakeMinutes);
+  });
+
+  it('plans the bedtime from tonight’s need, not last night’s', () => {
+    const shown = tonightDays();
+    const index = shown.length - 1;
+    const anchor = anchorFromHistory(shown);
+    expect(anchor?.bedMinutes).toBe(planBedtime(shown, index, TONIGHT_NEED_S)?.bedMinutes);
+    expect(anchor?.bedMinutes).not.toBe(planBedtime(shown, index, LAST_NIGHT_NEED_S)?.bedMinutes);
   });
 
   it('declines without history or without a sleep need', () => {
