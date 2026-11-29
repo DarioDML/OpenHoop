@@ -360,5 +360,6 @@
   "strength.trends.sessionsPer.month": "Sessies per maand",
   "strength.trends.volumePer.day": "Volume per dag ({unit})",
   "strength.trends.volumePer.week": "Volume per week ({unit})",
-  "strength.trends.volumePer.month": "Volume per maand ({unit})"
+  "strength.trends.volumePer.month": "Volume per maand ({unit})",
+  "basis.strength.session-rpe@1": "Haddad 2017; Day 2004"
 }
