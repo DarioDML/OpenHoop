@@ -57,5 +57,8 @@
   "term.loadDose.shortName": "Load dose",
   "term.validMinutes.shortName": "Valid min",
   "term.workoutTrigger.shortName": "Detected by",
-  "training.steps.goalHint": "Changes the goal in your profile too."
+  "training.steps.goalHint": "Changes the goal in your profile too.",
+  "training.target.counted.titleDay": "How this day was counted",
+  "training.target.counted.bodyDay": "The Load of this day comes from every minute of heart rate the band measured. These are the inputs behind its number.",
+  "training.target.pastBelow": "This day ended below its target of {low}–{high}."
 }

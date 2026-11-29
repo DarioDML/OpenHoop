@@ -7,9 +7,11 @@ import { formatNumber } from '@/lib/format';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
+let mockParams: Record<string, string> = {};
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -35,6 +37,10 @@ function withCounted(maxHr: number, dose: number | null, valid: number | undefin
     },
   ];
 }
+
+beforeEach(() => {
+  mockParams = {};
+});
 
 describe('Load target, how today was counted', () => {
   it('shows the max heart rate used, the load dose and the valid minutes', async () => {
@@ -66,5 +72,34 @@ describe('Load target, how today was counted', () => {
     await view.rerender(withAppData(<LoadTargetScreen />, 'en', { days: [] }));
     expect(screen.queryByTestId('target-counted')).toBeNull();
     expect(screen.getByText('No data yet')).toBeTruthy();
+  });
+});
+
+describe('Load target on a past day', () => {
+  it('follows the viewed day and leaves out the buzz and time-to-target', async () => {
+    const list = days.map((d, i) => (i === days.length - 3 ? { ...d, loadMaxHr: { value: 177, reason: null, coverage: null, algo: 'maxhr.profile@1' }, loadValidMinutes: 1001 } : d));
+    const past = list[list.length - 3];
+    if (past === undefined) throw new Error('fixture');
+    mockParams = { day: past.day };
+    await render(withAppData(<LoadTargetScreen />, 'en', { days: list }));
+    expect(screen.getByTestId('counted-max-hr-value')).toHaveTextContent('177 bpm');
+    expect(screen.getByTestId('counted-valid-value')).toHaveTextContent('1001 min');
+    expect(screen.getByTestId('target-counted')).toHaveTextContent(/How this day was counted/);
+    expect(screen.queryByTestId('buzz-target')).toBeNull();
+    expect(screen.queryByTestId('target-live')).toBeNull();
+    expect(screen.queryByTestId('target-basis')).toBeNull();
+    expect(screen.getByTestId('range-bar')).toBeTruthy();
+  });
+
+  it('keeps the buzz and the live card for the latest day', async () => {
+    await render(withAppData(<LoadTargetScreen />, 'en', { days: withCounted(188, 1000, 900) }));
+    expect(screen.getByTestId('target-live')).toBeTruthy();
+    expect(screen.getByTestId('target-counted')).toHaveTextContent(/How today was counted/);
+  });
+
+  it('names the progress card by its term', async () => {
+    await render(withAppData(<LoadTargetScreen />, 'en', { days: withCounted(188, 1000, 900) }));
+    expect(screen.getByTestId('target-progress-name')).toHaveTextContent('Load target');
+    expect(screen.getByTestId('target-progress')).toHaveTextContent(/Progress to target/);
   });
 });

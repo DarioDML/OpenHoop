@@ -7,7 +7,11 @@ import { View } from 'react-native';
 import { loadTargetBand, targetAdvice } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { rangeStatus } from '@/data/derived';
+import { indexOfDay } from '@/data/dailyDerived';
 import { MAX_ESTIMATE_MIN, minutesToLoad, roundMinutes } from '@/data/loadDerived';
+import { termName } from '@/data/terms';
+import type { RangeKey } from '@/data/viewRange';
+import { useViewRange } from '@/data/ViewRangeProvider';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { formatLoad } from '@/lib/loadDisplay';
@@ -25,6 +29,7 @@ import { TargetPill } from '@/ui/load/TargetPill';
 import { useLoadToday } from '@/ui/load/useLoadToday';
 import { Num } from '@/ui/Num';
 import { PARITY } from '@/ui/parity';
+import { RangeBar } from '@/ui/range/RangeBar';
 import { Screen } from '@/ui/Screen';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
@@ -36,7 +41,7 @@ interface CountedRow {
   testID: string;
 }
 
-function CountedCard({ day, index }: { day: DayRecord; index: number }): ReactElement {
+function CountedCard({ day, index, isToday }: { day: DayRecord; index: number; isToday: boolean }): ReactElement {
   const { t, language } = useT();
   const { colors } = useTheme();
   const none = t('training.target.counted.none');
@@ -51,9 +56,9 @@ function CountedCard({ day, index }: { day: DayRecord; index: number }): ReactEl
   ];
   return (
     <Card testID="target-counted">
-      <AppText variant="cardTitle">{t('training.target.counted.title')}</AppText>
+      <AppText variant="cardTitle">{isToday ? t('training.target.counted.title') : t('training.target.counted.titleDay')}</AppText>
       <AppText variant="body" muted>
-        {t('training.target.counted.body')}
+        {isToday ? t('training.target.counted.body') : t('training.target.counted.bodyDay')}
       </AppText>
       <View>
         {rows.map((row, i) => (
@@ -78,22 +83,27 @@ function CountedCard({ day, index }: { day: DayRecord; index: number }): ReactEl
   );
 }
 
+const RANGES: readonly RangeKey[] = ['day'];
+
 export default function LoadTargetScreen() {
   const { days } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
-  const today = useLoadToday();
+  const { day, isLatest } = useViewRange({ ranges: RANGES, defaultRange: 'day' });
+  const dayIndex = indexOfDay(days, day);
+  const today = useLoadToday(dayIndex === -1 ? days.length : dayIndex);
   if (today === null) return <NoDataScreen title={t('loadx.target.screen')} />;
 
-  const band = today.targetsHidden ? null : loadTargetBand(days);
+  const isToday = isLatest;
+  const band = today.targetsHidden ? null : loadTargetBand(days.slice(0, today.index + 1));
   const status = rangeStatus(today.day.load.value, band);
   const advice = targetAdvice(today.readiness);
   const fmt = (v: number): string => formatLoad(v, language);
   const view = today.view;
   const percent = view?.progress === null || view === null ? null : Math.round(view.progress * 100);
-  const caption = today.live ? t('loadTarget.ring.live') : today.soFar ? t('loadTarget.ring.soFar') : t('loadx.target.today');
+  const caption = today.live ? t('loadTarget.ring.live') : today.soFar ? t('loadTarget.ring.soFar') : isToday ? t('loadx.target.today') : termName('load', t);
   const explainTarget: ExplainTarget = { term: 'loadTarget', index: today.index, shown: view === null ? null : { value: `${fmt(view.aim.low)}–${fmt(view.aim.high)}`, unit: null, reason: null } };
-  const minutes = view !== null && view.status === 'below' && today.value !== null ? minutesToLoad(today.value, view.aim.low, today.trainingHr, today.ref) : null;
+  const minutes = isToday && view !== null && view.status === 'below' && today.value !== null ? minutesToLoad(today.value, view.aim.low, today.trainingHr, today.ref) : null;
 
   const progressText = today.targetsHidden
     ? t('loadTarget.hidden.body')
@@ -105,11 +115,13 @@ export default function LoadTargetScreen() {
           ? t('loadTarget.above', { high: fmt(view.aim.high) })
           : view.status === 'within'
             ? t('loadTarget.reached', { high: fmt(view.aim.high) })
-            : minutes === null
-              ? t('loadScreen.advice.noEstimate', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
-              : minutes > MAX_ESTIMATE_MIN
-                ? t('loadTarget.estimateFar', { hours: MAX_ESTIMATE_MIN / 60 })
-                : t('loadTarget.estimate', { minutes: roundMinutes(minutes) });
+            : !isToday
+              ? t('training.target.pastBelow', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
+              : minutes === null
+                ? t('loadScreen.advice.noEstimate', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
+                : minutes > MAX_ESTIMATE_MIN
+                  ? t('loadTarget.estimateFar', { hours: MAX_ESTIMATE_MIN / 60 })
+                  : t('loadTarget.estimate', { minutes: roundMinutes(minutes) });
 
   return (
     <Screen
@@ -117,6 +129,7 @@ export default function LoadTargetScreen() {
       header={
         <>
           <TopBar title={t('loadx.target.screen')} />
+          <RangeBar ranges={RANGES} defaultRange="day" />
           <View style={{ alignItems: 'center', gap: 14 }}>
             <LoadRing testID="target-ring" value={today.value} aim={today.aim} caption={caption} reason={today.reason} numberSize={100} />
             <TargetPill view={view} hidden={today.targetsHidden} testID="target-pill" />
@@ -125,13 +138,16 @@ export default function LoadTargetScreen() {
       }>
       <Card testID="target-progress" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-          <MetricName target={explainTarget} label={t('loadTarget.progress.title')} variant="cap" testID="target-progress-name" />
+          <MetricName target={explainTarget} label={termName('loadTarget', t)} variant="cap" testID="target-progress-name" />
           {percent !== null ? (
             <Num size={22} testID="target-progress-percent">
               {`${percent}%`}
             </Num>
           ) : null}
         </View>
+        <AppText variant="caption" muted testID="target-progress-caption">
+          {t('loadTarget.progress.title')}
+        </AppText>
         <View
           accessible
           accessibilityRole="progressbar"
@@ -149,9 +165,9 @@ export default function LoadTargetScreen() {
         ) : null}
       </Card>
 
-      <BuzzSwitches today={today} />
+      {isToday ? <BuzzSwitches today={today} /> : null}
 
-      <CountedCard day={today.day} index={today.index} />
+      <CountedCard day={today.day} index={today.index} isToday={isToday} />
 
       <Card>
         <AppText variant="cardTitle">{t('loadx.target.how.title')}</AppText>
@@ -186,13 +202,15 @@ export default function LoadTargetScreen() {
         ) : null}
       </Card>
 
-      <Card testID="target-live">
-        <AppText variant="cardTitle">{t('loadx.target.liveTitle')}</AppText>
-        <AppText variant="body" muted>
-          {t('loadx.target.live')}
-        </AppText>
-        <Button label={t('home.startActivity')} variant="secondary" icon="play" onPress={() => router.push('/activity/start')} testID="target-start" />
-      </Card>
+      {isToday ? (
+        <Card testID="target-live">
+          <AppText variant="cardTitle">{t('loadx.target.liveTitle')}</AppText>
+          <AppText variant="body" muted>
+            {t('loadx.target.live')}
+          </AppText>
+          <Button label={t('home.startActivity')} variant="secondary" icon="play" onPress={() => router.push('/activity/start')} testID="target-start" />
+        </Card>
+      ) : null}
 
       <LevelNote level={PARITY.load} text={t('loadTarget.levelNote')} testID="target-level" />
     </Screen>
