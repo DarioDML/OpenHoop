@@ -14,6 +14,7 @@ import { formatAgo, formatNumber, formatShortDay } from '@/lib/format';
 import { formatTemperature, formatTemperatureDelta, temperatureIn, temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
+import { useDayIndexOr } from '@/ui/daily/useDayParam';
 import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { ProgressDots } from '@/ui/explain/ProgressDots';
@@ -28,7 +29,6 @@ import { Sparkline } from '@/ui/Sparkline';
 import { StateCard } from '@/ui/StateCard';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { IconButton } from '@/ui/TopBar';
-import { useDayIndexOr } from '@/ui/daily/useDayParam';
 
 const GRID: ReadonlyArray<readonly VitalId[]> = [['hrv', 'rhr'], ['resp', 'spo2'], ['temp']];
 

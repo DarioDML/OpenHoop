@@ -8,6 +8,7 @@ import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
+import { useDayIndexOr } from '@/ui/daily/useDayParam';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { SemiGauge } from '@/ui/Gauge';
 import { HealthPage } from '@/ui/health/HealthPage';
@@ -22,7 +23,6 @@ import { PARITY } from '@/ui/parity';
 import { StateCard } from '@/ui/StateCard';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { IconButton } from '@/ui/TopBar';
-import { useDayIndexOr } from '@/ui/daily/useDayParam';
 
 const SCALE_MAX = 3;
 const BAR_AREA = 150;
