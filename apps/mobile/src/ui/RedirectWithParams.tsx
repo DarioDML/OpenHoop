@@ -1,6 +1,19 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
-export type RedirectTarget = '/band' | '/health/metrics' | '/readiness' | '/training' | '/you' | '/you/edit' | '/you/achievements' | '/you/accuracy' | '/you/data';
+export type RedirectTarget =
+  | '/band'
+  | '/band/battery-pack'
+  | '/band/configuration'
+  | '/band/diagnostics'
+  | '/band/raw'
+  | '/health/metrics'
+  | '/readiness'
+  | '/training'
+  | '/you'
+  | '/you/edit'
+  | '/you/achievements'
+  | '/you/accuracy'
+  | '/you/data';
 
 interface Props {
   to: RedirectTarget;

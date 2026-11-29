@@ -108,4 +108,10 @@ describe('raw data retention', () => {
     expect(await store.listDevices()).toEqual([]);
     expect(await store.getSetting('user.data')).toBeNull();
   });
+
+  it('wipes the stored band signal strength with everything else', async () => {
+    await store.setSetting('band.signal.AA:BB:CC', '{"rssi":-61,"at":1,"source":"pairing"}');
+    await wipeAllData(store.driver);
+    expect(await store.getSetting('band.signal.AA:BB:CC')).toBeNull();
+  });
 });

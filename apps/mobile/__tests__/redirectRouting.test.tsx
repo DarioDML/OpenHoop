@@ -4,6 +4,8 @@ import { renderRouter, screen } from 'expo-router/testing-library';
 import LoadRedirect from '@/app/load/index';
 import PrivacyRedirect from '@/app/settings/privacy';
 import EditProfileRedirect from '@/app/profile/edit';
+import DeveloperRedirect from '@/app/settings/developer';
+import SelfTestRedirect from '@/app/settings/selftest';
 
 function TrainingStub() {
   return <Text testID="training-stub">Training</Text>;
@@ -34,5 +36,28 @@ describe('saved settings links', () => {
     await renderRouter({ 'profile/edit': EditProfileRedirect, 'you/edit': YouStub }, { initialUrl: '/profile/edit' });
     expect(await screen.findByTestId('you-stub')).toBeTruthy();
     expect(screen).toHavePathname('/you/edit');
+  });
+});
+
+function RawStub() {
+  return <Text testID="raw-stub">Raw data</Text>;
+}
+
+function DiagnosticsStub() {
+  return <Text testID="diagnostics-stub">Diagnostics</Text>;
+}
+
+describe('a saved developer link', () => {
+  it('ends on Band raw data with its query kept', async () => {
+    await renderRouter({ 'settings/developer': DeveloperRedirect, 'band/raw': RawStub }, { initialUrl: '/settings/developer?day=2026-11-28' });
+    expect(await screen.findByTestId('raw-stub')).toBeTruthy();
+    expect(screen).toHavePathname('/band/raw');
+    expect(screen).toHaveSearchParams({ day: '2026-11-28' });
+  });
+
+  it('sends the self-test to Band diagnostics', async () => {
+    await renderRouter({ 'settings/selftest': SelfTestRedirect, 'band/diagnostics': DiagnosticsStub }, { initialUrl: '/settings/selftest' });
+    expect(await screen.findByTestId('diagnostics-stub')).toBeTruthy();
+    expect(screen).toHavePathname('/band/diagnostics');
   });
 });

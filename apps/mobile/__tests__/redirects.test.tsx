@@ -17,6 +17,9 @@ import FindRedirect from '@/app/find';
 import LoadRedirect from '@/app/load/index';
 import MoreRedirect from '@/app/more';
 import RecoveryRedirect from '@/app/recovery/index';
+import BandConfigRedirect from '@/app/settings/band-config';
+import BatteryPackRedirect from '@/app/settings/battery-pack';
+import DeveloperRedirect from '@/app/settings/developer';
 import DeviceRedirect from '@/app/settings/device';
 import ProfileRedirect from '@/app/profile/index';
 import EditProfileRedirect from '@/app/profile/edit';
@@ -29,6 +32,8 @@ import AccuracyRedirect from '@/app/settings/accuracy';
 import ImportRedirect from '@/app/settings/import';
 import AboutRedirect from '@/app/settings/about';
 import SupportRedirect from '@/app/settings/support';
+import SelfTestRedirect from '@/app/settings/selftest';
+import StatesRedirect from '@/app/settings/states';
 
 beforeEach(() => {
   mockRedirect.mockClear();
@@ -42,6 +47,11 @@ describe('retired routes', () => {
     ['/more', MoreRedirect, '/you'],
     ['/community', CommunityRedirect, '/you'],
     ['/settings/device', DeviceRedirect, '/band'],
+    ['/settings/band-config', BandConfigRedirect, '/band/configuration'],
+    ['/settings/battery-pack', BatteryPackRedirect, '/band/battery-pack'],
+    ['/settings/developer', DeveloperRedirect, '/band/raw'],
+    ['/settings/selftest', SelfTestRedirect, '/band/diagnostics'],
+    ['/settings/states', StatesRedirect, '/band/diagnostics'],
     ['/find', FindRedirect, '/health/metrics'],
     ['/profile', ProfileRedirect, '/you'],
     ['/profile/edit', EditProfileRedirect, '/you/edit'],

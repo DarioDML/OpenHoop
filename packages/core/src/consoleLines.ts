@@ -87,3 +87,14 @@ export async function consoleLines(store: Store, deviceId: number): Promise<Cons
   );
   return joinConsoleFragments(rows.filter(isFragment));
 }
+
+const FRAGMENTS_PER_LINE = 8;
+
+export async function latestConsoleLines(store: Store, deviceId: number, limit: number): Promise<ConsoleLine[]> {
+  if (limit <= 0) return [];
+  const rows = await store.driver.all<Record<string, SqlValue>>(
+    'SELECT id, t, sequence, text FROM console_log WHERE device_id = ? ORDER BY id DESC LIMIT ?',
+    [deviceId, limit * FRAGMENTS_PER_LINE],
+  );
+  return joinConsoleFragments(rows.filter(isFragment)).slice(-limit).reverse();
+}

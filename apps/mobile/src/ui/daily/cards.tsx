@@ -773,6 +773,7 @@ export function DashboardGrid({ days, index }: DayProps) {
               level={PARITY.wearTime}
               explain={explainOf('wearTime')}
               format={(v) => formatDuration(t, v)}
+              href="/band"
             />
           );
         }

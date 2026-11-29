@@ -24,5 +24,6 @@ export interface Transport {
     onData: (data: Uint8Array) => void,
   ): Promise<() => Promise<void>>;
   bond(): Promise<BondResult>;
+  readRssi?(): Promise<number | null>;
   onDisconnect(callback: () => void): () => void;
 }

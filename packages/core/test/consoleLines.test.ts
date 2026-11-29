@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { consoleLines, consoleLinesCsv, joinConsoleFragments, openStore } from '../src/index';
+import { consoleLines, consoleLinesCsv, joinConsoleFragments, latestConsoleLines, openStore } from '../src/index';
 import type { ConsoleFragment, DeviceRow, SqlDriver, Store } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 
@@ -91,5 +91,19 @@ describe('console lines from the store', () => {
     await insert(first, 1, '=SUM(1,2)\n"q"\n', 10);
     const csv = await consoleLinesCsv(store);
     expect(csv).toBe(`device_id,t,text\r\n${first},10,"'=SUM(1,2)"\r\n${first},10,"""q"""\r\n`);
+  });
+
+  it('returns the latest lines newest first, and nothing for a device without lines', async () => {
+    await insert(first, 1, 'one\n', 10);
+    await insert(first, 2, 'two\n', 11);
+    await insert(first, 3, 'three\n', 12);
+    await insert(second, 4, 'other\n', 13);
+    expect(await latestConsoleLines(store, first, 2)).toEqual([
+      { t: 12, text: 'three' },
+      { t: 11, text: 'two' },
+    ]);
+    expect(await latestConsoleLines(store, first, 10)).toHaveLength(3);
+    const third = (await store.upsertDevice({ bleId: 'ble-c', name: 'n', model: 'MG', firmware: null, serial: null, ownerSince: 1, configSnapshot: null })).id;
+    expect(await latestConsoleLines(store, third, 5)).toEqual([]);
   });
 });

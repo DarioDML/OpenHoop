@@ -208,6 +208,13 @@ describe('settings index', () => {
     }
   });
 
+  it('sends configuration, raw data and self-test results straight to their Band pages', () => {
+    const hrefOf = (id: string) => SETTINGS.find((setting) => setting.id === id)?.href;
+    for (const id of ['readConfiguration', 'bandFlags', 'bandDeviceSettings', 'restoreConfiguration', 'shareConfiguration']) expect(hrefOf(id)).toBe('/band/configuration');
+    for (const id of ['rawSessions', 'rawStreams']) expect(hrefOf(id)).toBe('/band/raw');
+    expect(hrefOf('selfTest')).toBe('/band/diagnostics');
+  });
+
   it('finds Units and nothing else for "units"', () => {
     expect(searchSettings('units', tEn).map((setting) => setting.id)).toEqual(['units']);
     expect(searchSettings('  UNITS ', tEn).map((setting) => setting.id)).toEqual(['units']);

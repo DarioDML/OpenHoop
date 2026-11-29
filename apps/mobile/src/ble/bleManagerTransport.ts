@@ -164,6 +164,17 @@ export class BleManagerTransport implements Transport {
     }
   }
 
+  async readRssi(): Promise<number | null> {
+    const id = this.peripheralId;
+    if (id === null) return null;
+    try {
+      const rssi = await BleManager.readRSSI(id);
+      return Number.isFinite(rssi) && rssi < 0 ? rssi : null;
+    } catch {
+      return null;
+    }
+  }
+
   async disconnect(): Promise<void> {
     const id = this.peripheralId;
     this.peripheralId = null;
