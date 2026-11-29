@@ -280,7 +280,7 @@
   "basis.rhr.min5m@1": "Dial 2025",
   "basis.rhr.low3x5m@1": "Dial 2025",
   "basis.resp.rsa@1": "Charlton 2018",
-  "basis.resp.rsa@2": "Charlton 2018",
+  "basis.resp.rsa@2": "Charlton 2018; Natarajan 2020",
   "calc.hrv.rmssd5m@2.name": "Strengere slagcontrole",
   "calc.hrv.rmssd5m@2.line": "Laat slagen weg die ver van je hartslag liggen en vensters waarin je bewoog, en vraagt 75 % van de slagen per 5 minuten.",
   "calc.rhr.low3x5m@1.name": "Gemiddelde van de drie rustigste blokken",

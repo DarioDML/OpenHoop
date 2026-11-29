@@ -84,7 +84,8 @@ it('beatQuality follows the HRV version and is an own method', () => {
   expect(translate('en', 'basis.hrv.rmssd5m@1')).toBe('Task Force 1996; Liang 2024');
   expect(translate('en', 'basis.hrv.rmssd5m@2')).toBe('Natarajan 2020; Altini 2021; Liang 2024');
   expect(translate('en', 'basis.rhr.low3x5m@1')).toBe('Dial 2025');
-  expect(translate('nl', 'basis.resp.rsa@2')).toBe('Charlton 2018');
+  expect(translate('nl', 'basis.resp.rsa@2')).toBe('Charlton 2018; Natarajan 2020');
+  expect(translate('en', 'basis.resp.rsa@1')).toBe('Charlton 2018');
   expect(translate('en', spec.name)).toBe('Beats set aside');
   expect(translate('nl', spec.name)).toBe('Weggelaten slagen');
 });
