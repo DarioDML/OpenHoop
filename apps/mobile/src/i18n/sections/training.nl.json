@@ -1,6 +1,6 @@
 {
   "training.day.none": "De band heeft geen gegevens voor {day}. Kies een andere dag met de pijlen.",
-  "training.calories.split": "kcal · rust {resting} + actief {active}",
+  "training.calories.split": "rust {resting} + actief {active}",
   "training.hr.spanToday": "00:00 – nu",
   "training.hr.spanDay": "00:00 – 24:00",
   "training.activeMinutes.title": "Actieve minuten",

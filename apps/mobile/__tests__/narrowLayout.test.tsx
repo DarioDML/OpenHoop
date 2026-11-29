@@ -45,6 +45,7 @@ import ReadinessScreen from '@/app/readiness/index';
 import { ALGO } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 import { createFixtureDays } from '@/data/fixtureSource';
+import { defaultUserData } from '@/data/userData';
 
 type Rendered = ReturnType<typeof screen.toJSON>;
 
@@ -182,15 +183,19 @@ describe('small labels at S24 size', () => {
 });
 
 describe('Training at S24 size in Dutch', () => {
-  it('keeps the new Day labels whole at 360 dp and font scale 1.3', async () => {
+  it('keeps the calories split short enough for a half-width tile and lets the headers wrap', async () => {
     s24();
-    await render(withAppData(<LoadScreen />, 'nl'));
-    for (const id of ['training-hr-link', 'calories-split', 'hrr-summary-title']) {
-      const node = screen.getByTestId(id);
-      expect(node.props.numberOfLines).toBeUndefined();
-    }
-    expect(screen.getByTestId('range-bar')).toBeTruthy();
-    expect(screen.getByTestId('training-active-minutes')).toHaveTextContent(/Actieve minuten/);
+    await render(withAppData(<LoadScreen />, 'nl', { userData: { ...defaultUserData(), onboardingDone: true, heightCm: 180, weightKg: 80, sex: 'male' }, profile: { birthYear: 1990, maxHeartRate: null } }));
+    const split = screen.getByTestId('calories-split');
+    expect(split).toHaveTextContent(/^rust \d+ \+ actief \d+$/);
+    expect(split.props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('calories-total').props.adjustsFontSizeToFit).toBe(true);
+    const heart = within(screen.getByTestId('training-hr-link')).getByText('Hartslag');
+    expect(heart.props.numberOfLines).toBeUndefined();
+    expect(StyleSheet.flatten(heart.props.style)).toMatchObject({ flexShrink: 1 });
+    const recovery = screen.getByTestId('hrr-summary-title');
+    expect(recovery.props.numberOfLines).toBeUndefined();
+    expect(StyleSheet.flatten(recovery.props.style)).toMatchObject({ flexShrink: 1 });
   });
 });
 

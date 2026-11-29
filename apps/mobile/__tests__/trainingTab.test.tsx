@@ -111,8 +111,8 @@ describe('Training tab, Day', () => {
     const estimate = caloriesForDay(lastDay(), BODY, 80, PROFILE).estimate;
     if (estimate === null) throw new Error('fixture has no estimate');
     await render(withAppData(<TrainingScreen />, 'en', { userData: BODY, profile: PROFILE }));
-    expect(screen.getByTestId('calories-total')).toHaveTextContent(formatNumber(estimate.totalKcal, 0, 'en'));
-    expect(screen.getByTestId('calories-split')).toHaveTextContent(`kcal · resting ${formatNumber(estimate.restingKcal, 0, 'en')} + active ${formatNumber(estimate.activeKcal, 0, 'en')}`);
+    expect(screen.getByTestId('calories-total')).toHaveTextContent(`${formatNumber(estimate.totalKcal, 0, 'en')} kcal`);
+    expect(screen.getByTestId('calories-split')).toHaveTextContent(`resting ${formatNumber(estimate.restingKcal, 0, 'en')} + active ${formatNumber(estimate.activeKcal, 0, 'en')}`);
   });
 
   it('lists a strength session of the day among the activities and opens its summary', async () => {
@@ -256,7 +256,7 @@ describe('Training tab without data', () => {
 
   it('shows the Dutch Day without leftover English labels', async () => {
     await render(withAppData(<TrainingScreen />, 'nl', { userData: BODY, profile: PROFILE }));
-    expect(screen.getByTestId('calories-split')).toHaveTextContent(/kcal · rust .+ \+ actief .+/);
+    expect(screen.getByTestId('calories-split')).toHaveTextContent(/^rust .+ \+ actief .+$/);
     expect(screen.getByTestId('training-active-minutes')).toHaveTextContent(/Actieve minuten/);
   });
 });

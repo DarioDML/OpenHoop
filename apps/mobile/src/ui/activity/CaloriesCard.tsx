@@ -45,7 +45,7 @@ export function CaloriesTile({ day, href }: { day: DayRecord; href: Href }) {
           {reason(view.reason)}
         </AppText>
       ) : (
-        <Num size={44} adjustsFontSizeToFit testID="calories-total" accessibilityLabel={`${fmt(estimate.totalKcal)} ${t('calories.unit')}`}>
+        <Num size={44} unit={t('calories.unit')} unitSize={16} unitColor={colors.textMuted} adjustsFontSizeToFit testID="calories-total" accessibilityLabel={`${fmt(estimate.totalKcal)} ${t('calories.unit')}`}>
           {fmt(estimate.totalKcal)}
         </Num>
       )}
