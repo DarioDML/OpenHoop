@@ -1,9 +1,11 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import type { ReactElement } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { mergeSteps, stepsStats, type StepsDay } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
+import { addDays } from '@/data/derived';
+import type { RangeKey } from '@/data/viewRange';
+import { useViewRange } from '@/data/ViewRangeProvider';
 import { compactThousands, HOUR_TICK, hourAxis, hourlyStepBars, type HourBar } from '@/data/loadDerived';
 import { useT } from '@/i18n/useT';
 import { appNameList } from '@/lib/appNames';
@@ -12,7 +14,7 @@ import { NoDataScreen, StatRow, StatTile } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { BarChart } from '@/ui/BarChart';
 import { Card } from '@/ui/Card';
-import { Button, Segmented } from '@/ui/controls';
+import { Button } from '@/ui/controls';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { LevelNote } from '@/ui/LevelNote';
@@ -20,13 +22,18 @@ import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { weekdayShort } from '@/ui/readiness/format';
+import { RangeBar } from '@/ui/range/RangeBar';
 import { Ring } from '@/ui/Ring';
 import { Screen } from '@/ui/Screen';
-import { spacing, useTheme } from '@/ui/theme';
+import { radius, spacing, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
 import { ValueBars } from '@/ui/ValueBars';
 
-type Range = '7' | '30';
+const RANGES: readonly RangeKey[] = ['week', 'month'];
+const GOAL_STEP = 500;
+const GOAL_MIN = 1000;
+const GOAL_MAX = 50000;
+const FIRST_GOAL = 10000;
 
 function HealthConnectSource({ entry }: { entry: StepsDay }) {
   const { t } = useT();
@@ -71,18 +78,80 @@ function HourChart({ bars }: { bars: readonly HourBar[] }) {
   );
 }
 
+function GoalButton({ direction, enabled, label, onPress }: { direction: -1 | 1; enabled: boolean; label: string; onPress: () => void }): ReactElement {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !enabled }}
+      disabled={!enabled}
+      hitSlop={8}
+      onPress={onPress}
+      testID={direction < 0 ? 'steps-goal-less' : 'steps-goal-more'}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center', opacity: enabled ? (pressed ? 0.7 : 1) : 0.4 })}>
+      <AppText variant="bodyStrong" style={{ fontSize: 18, lineHeight: 22 }}>
+        {direction < 0 ? '−' : '+'}
+      </AppText>
+    </Pressable>
+  );
+}
+
+function GoalRow({ goal }: { goal: number | null }): ReactElement {
+  const { updateUserData } = useAppData();
+  const { t, language } = useT();
+  const save = (next: number): void => {
+    void updateUserData({ stepsGoal: Math.min(GOAL_MAX, Math.max(GOAL_MIN, next)) });
+  };
+  return (
+    <Card testID="steps-goal-row" style={{ gap: spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+        <View style={{ flexShrink: 1, gap: 4 }}>
+          <AppText variant="capSmall" muted>
+            {t('training.steps.goal')}
+          </AppText>
+          <AppText variant="bodyStrong" numeric testID="steps-goal-value">
+            {goal === null ? t('training.steps.goalNone') : formatNumber(goal, 0, language)}
+          </AppText>
+        </View>
+        {goal !== null ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <GoalButton direction={-1} enabled={goal > GOAL_MIN} label={t('training.steps.goalLower')} onPress={() => save(goal - GOAL_STEP)} />
+            <GoalButton direction={1} enabled={goal < GOAL_MAX} label={t('training.steps.goalHigher')} onPress={() => save(goal + GOAL_STEP)} />
+          </View>
+        ) : null}
+      </View>
+      {goal === null ? (
+        <>
+          <AppText variant="body" muted>
+            {t('steps.noGoal')}
+          </AppText>
+          <Button label={t('training.steps.goalSet')} variant="secondary" onPress={() => save(FIRST_GOAL)} testID="steps-set-goal" />
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
+function windowDays(from: string, to: string, latest: string, merged: readonly StepsDay[]): StepsDay[] {
+  const out: StepsDay[] = [];
+  const end = to < latest ? to : latest;
+  for (let day = from; day <= end; day = addDays(day, 1)) out.push(merged.find((entry) => entry.day === day) ?? { day, steps: null, source: null, origins: [] });
+  return out;
+}
+
 export default function StepsScreen() {
   const { days, userData, healthConnect } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const nowS = useExplain().nowS();
-  const [range, setRange] = useState<Range>('7');
+  const { day, range, window: span } = useViewRange({ ranges: RANGES, defaultRange: 'week' });
   const merged = mergeSteps(days, healthConnect.state.steps);
-  const today = merged[merged.length - 1];
-  if (!today) return <NoDataScreen title={t('metric.steps')} />;
+  const latest = merged[merged.length - 1]?.day ?? day;
+  const today: StepsDay = merged.find((entry) => entry.day === day) ?? { day, steps: null, source: null, origins: [] };
 
   const goal = userData.stepsGoal;
-  const shown = merged.slice(-Number(range));
+  const shown = windowDays(span.from, span.to, latest, merged);
   const stats = stepsStats(shown, goal);
   const fromHc = shown.filter((entry) => entry.source === 'healthConnect').length;
   const fmt = (v: number): string => formatNumber(v, 0, language);
@@ -110,6 +179,7 @@ export default function StepsScreen() {
       header={
         <>
           <TopBar title={t('metric.steps')} />
+          <RangeBar ranges={RANGES} defaultRange="week" />
           <View style={{ alignItems: 'center', gap: 14 }}>
             <Ring size={200} strokeWidth={10} fraction={today.steps === null || goal === null ? null : today.steps / goal} color={colors.accent} testID="steps-ring">
               {today.steps === null ? (
@@ -136,14 +206,7 @@ export default function StepsScreen() {
           </View>
         </>
       }>
-      {goal === null ? (
-        <Card>
-          <AppText variant="body" muted>
-            {t('steps.noGoal')}
-          </AppText>
-          <Button label={t('steps.setGoal')} variant="secondary" onPress={() => router.push('/you/edit')} testID="steps-set-goal" />
-        </Card>
-      ) : null}
+      <GoalRow goal={goal} />
 
       <Card testID="steps-hour-card" style={{ gap: spacing.md }}>
         <AppText variant="cap" muted>
@@ -171,24 +234,15 @@ export default function StepsScreen() {
         </Card>
       ) : null}
 
-      <Segmented
-        testID="steps-range"
-        value={range}
-        onChange={setRange}
-        options={[
-          { value: '7', label: t('trends.range7') },
-          { value: '30', label: t('trends.range30') },
-        ]}
-      />
-      {shown.length < Number(range) ? (
+      {shown.length < span.days && span.to <= latest ? (
         <AppText variant="label" muted>
           {t('trends.fewDays', { count: shown.length })}
         </AppText>
       ) : null}
       <Card testID="steps-days-card" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText variant="cap" muted>
-            {range === '7' ? t('stepsScreen.last7') : t('stepsScreen.last30')}
+          <AppText variant="cap" muted testID="steps-days-title">
+            {range === 'week' ? t('training.steps.week') : t('training.steps.month')}
           </AppText>
           {stats.average !== null ? (
             <AppText variant="label" muted testID="steps-avg-short">
@@ -196,7 +250,7 @@ export default function StepsScreen() {
             </AppText>
           ) : null}
         </View>
-        {range === '7' ? (
+        {range === 'week' ? (
           <>
             <ValueBars
               testID="steps-week"
