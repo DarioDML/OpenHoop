@@ -12,6 +12,8 @@ export type RedirectTarget =
   | '/sleep'
   | '/sleep/tonight'
   | '/training'
+  | '/training/steps'
+  | '/training/target'
   | '/you'
   | '/you/edit'
   | '/you/achievements'

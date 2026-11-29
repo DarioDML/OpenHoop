@@ -187,7 +187,7 @@ export default function PlanScreen() {
       <ListGroup>
         <ListRow title={t('plan.link.weekly')} href="/plan/weekly-report" icon={{ icon: 'report', color: colors.accent, background: colors.accentSoft }} testID="plan-link-weekly" />
         <ListRow title={t('plan.link.monthly')} href="/plan/monthly-report" icon={{ icon: 'report', color: colors.accent, background: colors.accentSoft }} testID="plan-link-monthly" />
-        <ListRow title={t('plan.link.week')} href="/load/week" icon={{ icon: 'calendar', color: colors.accent, background: colors.accentSoft }} testID="plan-link-week" />
+        <ListRow title={t('plan.link.week')} href={{ pathname: '/training', params: { range: 'week' } }} icon={{ icon: 'calendar', color: colors.accent, background: colors.accentSoft }} testID="plan-link-week" />
       </ListGroup>
     </Screen>
   );

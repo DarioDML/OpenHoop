@@ -29,10 +29,11 @@ interface Props {
   entry: ActivityEntry;
   href: Href;
   tzOffsetS: number;
+  sameAs?: string | null;
   testID?: string;
 }
 
-export function LoadEntryRow({ entry, href, tzOffsetS, testID }: Props): ReactElement {
+export function LoadEntryRow({ entry, href, tzOffsetS, sameAs = null, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t, language } = useT();
   const title = entryTitle(t, entry);
@@ -83,6 +84,11 @@ export function LoadEntryRow({ entry, href, tzOffsetS, testID }: Props): ReactEl
         <AppText variant="caption" muted numeric>
           {detail}
         </AppText>
+        {sameAs !== null ? (
+          <AppText variant="caption" muted testID={testID === undefined ? undefined : `${testID}-same`}>
+            {t('training.strength.sameSession', { name: sameAs })}
+          </AppText>
+        ) : null}
         <View style={{ height: 2, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt }}>
           {fraction > 0 ? <View style={{ width: `${fraction * 100}%`, height: 2, borderRadius: radius.pill, backgroundColor: colors.metric.loadBright }} /> : null}
         </View>

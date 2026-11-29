@@ -1,10 +1,12 @@
-import type { ActivityRow, DayRecord } from '@openhoop/core';
+import type { ActivityRow, DayRecord, StrengthSession } from '@openhoop/core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import {
   dayEntries,
+  dayItems,
   dayOfActivity,
+  dayStrength,
   dayTotals,
   defaultForm,
   entryById,
@@ -15,6 +17,7 @@ import {
   parseIdParam,
   recentActivityTypes,
   validateActivityForm,
+  type ActivityEntry,
   type ActivityForm,
 } from '@/data/activities';
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -199,6 +202,82 @@ describe('day entries', () => {
     expect(entryById([activity({ deletedAt: 3 })], 7)).toBeNull();
     expect(entryById([activity({ source: 'live' })], 7)).toMatchObject({ kind: 'live', hasLoad: true });
     expect(dayEntries(days, lastDay(), [activity({ deletedAt: 3 })]).some((e) => e.id === 7)).toBe(false);
+  });
+});
+
+describe('strength sessions in the day list', () => {
+  const strengthSession = (id: number, day: string, startedAt: number, endedAt: number | null): StrengthSession => ({
+    id,
+    templateId: null,
+    name: 'Push day',
+    day,
+    startedAt,
+    endedAt,
+    sessionRpe: null,
+    exercises: [],
+    sets: [
+      { id: id * 10, sessionId: id, doneAt: startedAt + 60, exerciseKey: 'lib:bench', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null },
+      { id: id * 10 + 1, sessionId: id, doneAt: startedAt + 120, exerciseKey: 'lib:bench', exerciseName: 'Bench press', muscle: 'chest', reps: 6, weightKg: 70, rpe: null },
+    ],
+  });
+
+  it('lists finished sessions of that day with their sets and volume', () => {
+    const day = lastDay();
+    const sessions = [strengthSession(1, day.day, day.start + 3600, day.start + 3600 + 45 * 60), strengthSession(2, day.day, day.start + 7200, null), strengthSession(3, '2000-01-01', 0, 60)];
+    expect(dayStrength(sessions, day.day)).toEqual([{ key: 's:1', sessionId: 1, name: 'Push day', start: day.start + 3600, end: day.start + 3600 + 45 * 60, sets: 2, volumeKg: 8 * 60 + 6 * 70 }]);
+  });
+
+  it('sorts activities and strength sessions by start time and counts overlaps once', () => {
+    const day = lastDay();
+    const logged = activity({ id: 21, start: day.start + 3000, end: day.start + 4000 });
+    const entries = dayEntries(days, day, [logged]).filter((e) => e.key === 'a:21');
+    const strength = dayStrength([strengthSession(4, day.day, day.start + 3500, day.start + 5000)], day.day);
+    const items = dayItems(entries, strength);
+    expect(items.map((item) => item.key)).toEqual(['a:21', 's:4']);
+    expect(dayTotals(entries, strength)).toEqual({ count: 2, seconds: 2000 });
+    expect(dayTotals(entries)).toEqual({ count: 1, seconds: 1000 });
+  });
+});
+
+describe('a band workout during a strength session', () => {
+  const lifting = (start: number, end: number): StrengthSession => ({ id: 8, templateId: null, name: 'Legs', day: lastDay().day, startedAt: start, endedAt: end, sessionRpe: null, exercises: [], sets: [] });
+
+  it('is tagged as the same session when it overlaps by half or more, and counted once', () => {
+    const day = dayWithWorkout();
+    const workout = day.workouts.find((w) => w.source === 'auto');
+    if (workout === undefined) throw new Error('no detected workout');
+    const entries = dayEntries(days, day, []).filter((e) => e.key === `w:${workout.start}`);
+    const length = workout.end - workout.start;
+    const strength = dayStrength([{ ...lifting(workout.start + Math.floor(length / 4), workout.end + 600), day: day.day }], day.day);
+    const items = dayItems(entries, strength);
+    const band = items.find((item) => item.kind === 'activity');
+    expect(band).toMatchObject({ kind: 'activity', sameAs: 'Legs' });
+    expect(dayTotals(entries, strength).count).toBe(1);
+  });
+
+  it('counts a short lift inside a long detected block as the same session', () => {
+    const day = lastDay();
+    const start = day.start + 8 * 3600;
+    const base = dayEntries(days, day, [activity()])[0];
+    if (base === undefined) throw new Error('fixture');
+    const block: ActivityEntry = { ...base, key: 'w:long', kind: 'detected', id: null, detectedStart: start, start, end: start + 75 * 60 };
+    const lift = dayStrength([{ ...lifting(start + 20 * 60, start + 50 * 60), day: day.day }], day.day);
+    expect(dayItems([block], lift).find((item) => item.kind === 'activity')).toMatchObject({ sameAs: 'Legs' });
+    expect(dayTotals([block], lift).count).toBe(1);
+  });
+
+  it('stays its own session below half an overlap, or once edited', () => {
+    const day = dayWithWorkout();
+    const workout = day.workouts.find((w) => w.source === 'auto');
+    if (workout === undefined) throw new Error('no detected workout');
+    const entries = dayEntries(days, day, []).filter((e) => e.key === `w:${workout.start}`);
+    const short = dayStrength([{ ...lifting(workout.end - 300, workout.end + 1800), day: day.day }], day.day);
+    expect(dayItems(entries, short).find((item) => item.kind === 'activity')).toMatchObject({ sameAs: null });
+    expect(dayTotals(entries, short).count).toBe(2);
+    const edited = dayEntries(days, day, [activity({ id: 31, source: 'auto', detectedStart: workout.start, start: workout.start, end: workout.end })]).filter((e) => e.detectedStart === workout.start);
+    const full = dayStrength([{ ...lifting(workout.start, workout.end), day: day.day }], day.day);
+    expect(dayItems(edited, full).find((item) => item.kind === 'activity')).toMatchObject({ sameAs: null });
+    expect(dayTotals(edited, full).count).toBe(2);
   });
 });
 

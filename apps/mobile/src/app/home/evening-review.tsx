@@ -207,7 +207,7 @@ export default function EveningReviewScreen() {
         tile={tile(colors, 'walk', 'info')}
         title={t('evening.steps.title', { steps: formatNumber(steps.steps, 0, language) })}
         sub={steps.goal === null ? t('evening.steps.noGoal') : t('home.stepsGoal', { goal: formatNumber(steps.goal, 0, language) })}
-        onPress={() => router.push('/steps')}
+        onPress={() => router.push('/training/steps')}
         right={
           steps.met ? (
             <GoalSeal size={28} label={t('home.week.goalMet')} testID="behaviour-steps-seal" />

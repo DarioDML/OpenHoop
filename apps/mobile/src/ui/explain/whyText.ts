@@ -156,7 +156,7 @@ function causeRows(t: TFunction, language: Language, expl: MissingExplanation): 
 }
 
 function footerFor(t: TFunction, expl: MissingExplanation): string {
-  if (expl.kind !== 'not-recorded') return t(TERMS[expl.term].body);
+  if (expl.kind !== 'not-recorded') return t(TERMS[expl.term].body, TERMS[expl.term].bodyParams);
   return t(expl.window === 'night' ? 'why.footer.noGuessNight' : 'why.footer.noGuessDay');
 }
 

@@ -52,6 +52,11 @@ import VitalsScreen from '@/app/health/vitals';
 import JournalScreen from '@/app/journal/index';
 import ReadinessScreen from '@/app/readiness/index';
 import MetricDetailScreen from '@/app/recovery/metric/[metric]';
+import TrainingScreen from '@/app/(tabs)/training';
+import CaloriesScreen from '@/app/training/calories';
+import RecoveryScreen from '@/app/training/recovery';
+import StepsScreen from '@/app/training/steps';
+import LoadTargetScreen from '@/app/training/target';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const userData = { ...defaultUserData(), onboardingDone: true, dashboardTiles: ['hrv' as const, 'restingHr' as const, 'respiratoryRate' as const, 'spo2' as const, 'skinTemp' as const] };
@@ -193,6 +198,31 @@ describe.each(['en', 'nl'] as const)('each metric label is exactly its term name
   it('Health', async () => {
     await render(withAppData(<HealthScreen />, language));
     expect(within(screen.getByTestId('health-entry-heart-rate')).getByText(long('heartRate'))).toBeTruthy();
+  });
+
+  it('Training, Day', async () => {
+    await render(withAppData(<TrainingScreen />, language));
+    expectOnlyTermNames(language);
+    expect(within(screen.getByTestId('training-hr-link')).getByText(long('heartRate'))).toBeTruthy();
+    expect(within(screen.getByTestId('steps-card')).getByText(long('steps'))).toBeTruthy();
+    expect(within(screen.getByTestId('calories-tile')).getByText(long('calories'))).toBeTruthy();
+  });
+
+  it('Training › Load target, with each counted input named as its term', async () => {
+    await render(withAppData(<LoadTargetScreen />, language));
+    expectOnlyTermNames(language);
+    expect(labelOf('loadTarget')).toBe(long('loadTarget'));
+    for (const term of ['loadMaxHr', 'loadDose', 'validMinutes'] as const) expect(within(screen.getByTestId('target-counted')).getByText(long(term))).toBeTruthy();
+  });
+
+  it('Training › Steps, Calories and Heart-rate recovery titles', async () => {
+    const view = await render(withAppData(<StepsScreen />, language));
+    expect(screen.getAllByText(long('steps')).length).toBeGreaterThan(0);
+    await view.rerender(withAppData(<CaloriesScreen />, language));
+    expect(screen.getAllByText(long('calories')).length).toBeGreaterThan(0);
+    await view.rerender(withAppData(<RecoveryScreen />, language));
+    expect(screen.getAllByText(long('hrRecovery')).length).toBeGreaterThan(0);
+    expectOnlyTermNames(language);
   });
 
   it('the health report', async () => {

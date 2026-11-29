@@ -206,6 +206,15 @@ describe('settings index', () => {
     expect(SEARCH_ONLY.has('journal')).toBe(true);
   });
 
+  it('finds Strength by search and sends it to its home under Training', () => {
+    const found = searchSettings('lifting', tEn).map((setting) => setting.id);
+    expect(found).toContain('strength');
+    const strength = SETTINGS.find((setting) => setting.id === 'strength');
+    expect(strength).toMatchObject({ control: 'link', href: '/strength', sub: 'set.strength.sub' });
+    expect(SEARCH_ONLY.has('strength')).toBe(true);
+    expect(searchSettings('krachttraining', tNl).map((setting) => setting.id)).toContain('strength');
+  });
+
   it('gives every link row a target', () => {
     expect(SETTINGS.filter((setting) => setting.control === 'link' && setting.href === undefined).map((setting) => setting.id)).toEqual([]);
   });

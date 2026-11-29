@@ -1,9 +1,10 @@
 import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, sameSession, totalSeconds, type ActiveMinutes } from '@openhoop/analytics';
-import type { ActivityRow, DayRecord, WorkoutRecord } from '@openhoop/core';
+import type { ActivityRow, DayRecord, StrengthSession, WorkoutRecord } from '@openhoop/core';
 
 import { parseIsoDate, unixToIsoDate } from '@/lib/dates';
 
 import { ACTIVITY_TYPES, type ActivityType } from './activityDerived';
+import { sessionTotals } from './strength';
 
 export type EntryKind = 'detected' | 'edited' | 'manual' | 'live';
 
@@ -130,8 +131,55 @@ export interface DayTotals {
   seconds: number;
 }
 
-export function dayTotals(entries: readonly ActivityEntry[]): DayTotals {
-  return { count: entries.length, seconds: totalSeconds(entries.map((e) => ({ start: e.start, end: e.end }))) };
+export interface StrengthItem {
+  key: string;
+  sessionId: number;
+  name: string;
+  start: number;
+  end: number;
+  sets: number;
+  volumeKg: number;
+}
+
+export type DayItem = { kind: 'activity'; key: string; start: number; entry: ActivityEntry; sameAs: string | null } | { kind: 'strength'; key: string; start: number; session: StrengthItem };
+
+export function dayStrength(sessions: readonly StrengthSession[], day: string): StrengthItem[] {
+  const out: StrengthItem[] = [];
+  for (const session of sessions) {
+    if (session.day !== day || session.endedAt === null) continue;
+    const totals = sessionTotals(session.sets);
+    out.push({ key: `s:${session.id}`, sessionId: session.id, name: session.name, start: session.startedAt, end: session.endedAt, sets: totals.sets, volumeKg: totals.volumeKg });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+export const SAME_SESSION_SHARE = 0.5;
+
+export function sameStrengthSession(entry: ActivityEntry, strength: readonly StrengthItem[]): StrengthItem | null {
+  if (entry.id !== null || entry.kind !== 'detected') return null;
+  const length = entry.end - entry.start;
+  if (length <= 0) return null;
+  for (const session of strength) {
+    const shorter = Math.min(length, session.end - session.start);
+    if (shorter <= 0) continue;
+    const overlap = Math.min(entry.end, session.end) - Math.max(entry.start, session.start);
+    if (overlap / shorter >= SAME_SESSION_SHARE) return session;
+  }
+  return null;
+}
+
+export function dayItems(entries: readonly ActivityEntry[], strength: readonly StrengthItem[]): DayItem[] {
+  const items: DayItem[] = [
+    ...entries.map((entry): DayItem => ({ kind: 'activity', key: entry.key, start: entry.start, entry, sameAs: sameStrengthSession(entry, strength)?.name ?? null })),
+    ...strength.map((session): DayItem => ({ kind: 'strength', key: session.key, start: session.start, session })),
+  ];
+  return items.sort((a, b) => a.start - b.start);
+}
+
+export function dayTotals(entries: readonly ActivityEntry[], strength: readonly StrengthItem[] = []): DayTotals {
+  const windows = [...entries, ...strength].map((e) => ({ start: e.start, end: e.end }));
+  const separate = entries.filter((entry) => sameStrengthSession(entry, strength) === null).length;
+  return { count: separate + strength.length, seconds: totalSeconds(windows) };
 }
 
 export function entryById(rows: readonly ActivityRow[], id: number): ActivityEntry | null {

@@ -1,17 +1,16 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import { formatLongDay, indexOfDay, singleParam } from '@/data/dailyDerived';
+import { formatLongDay, indexOfDay } from '@/data/dailyDerived';
 import { useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
-import { RANGE_KEYS, type RangeKey } from '@/data/viewRange';
+import { RANGE_KEYS, rangeWindow } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { HeaderButton } from '@/ui/AppHeader';
 import { Page } from '@/ui/daily/bits';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { RangeBar } from '@/ui/range/RangeBar';
+import { useRangeParam } from '@/ui/range/useRangeParam';
 import { SleepDayHero, SleepDayView, SleepEditRow, SleepTonightCard } from '@/ui/sleep/SleepDayView';
 import { SleepRangeView } from '@/ui/sleep/SleepRangeView';
 import { StateCard } from '@/ui/StateCard';
@@ -19,35 +18,15 @@ import { spacing } from '@/ui/theme';
 
 const SLEEP_RANGES: ViewRangeOptions = { ranges: RANGE_KEYS, defaultRange: 'day' };
 
-function isRangeKey(value: string | null): value is RangeKey {
-  return value !== null && (RANGE_KEYS as readonly string[]).includes(value);
-}
-
-function useRangeParam(setRange: (range: RangeKey) => void): void {
-  const params = useLocalSearchParams<{ range?: string | string[] }>();
-  const requested = singleParam(params.range);
-  const applied = useRef<string | null>(null);
-  useEffect(() => {
-    if (requested === null) {
-      applied.current = null;
-      return;
-    }
-    if (requested === applied.current) return;
-    applied.current = requested;
-    if (isRangeKey(requested)) setRange(requested);
-    router.setParams({ range: undefined });
-  }, [requested, setRange]);
-}
-
 export default function SleepScreen() {
   const { days } = useAppData();
   const { t, language } = useT();
   const explain = useExplain();
   const view = useViewRange(SLEEP_RANGES);
-  useRangeParam(view.setRange);
+  const range = useRangeParam(view.range, view.setRange);
   const index = indexOfDay(days, view.day);
   const day = days[index];
-  const isDay = view.range === 'day';
+  const isDay = range === 'day';
 
   const about =
     day === undefined ? null : (
@@ -79,7 +58,7 @@ export default function SleepScreen() {
         </View>
       }>
       {!isDay ? (
-        <SleepRangeView days={days} window={view.window} range={view.range} />
+        <SleepRangeView days={days} window={rangeWindow(view.day, range)} range={range} />
       ) : day !== undefined ? (
         <SleepDayView days={days} index={index} day={day} />
       ) : (

@@ -122,6 +122,10 @@ function activityInput(day: DayRecord | null): ActivityDayInput | null {
   return { activeMinutes: minutes.activeHr.reduce((sum, bin) => sum + bin.minutes, 0), measuredMinutes: minutes.measuredMinutes };
 }
 
+export function activeMinutesOf(day: DayRecord | null): number | null {
+  return activityInput(day)?.activeMinutes ?? null;
+}
+
 export function healthspanPillars(days: readonly DayRecord[], profile: Profile, sex: UserData['sex'], observedMaxHr: number | null = null): HealthspanPillars {
   const endDay = latestDay(days);
   const fitness = latestVo2(days, profile, sex, observedMaxHr);

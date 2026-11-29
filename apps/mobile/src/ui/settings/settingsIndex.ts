@@ -55,6 +55,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'name', section: 'profile', label: 'set.name', keywords: ['set.kw.profile'], control: 'value', href: '/you/edit' },
   { id: 'goals', section: 'profile', label: 'set.goals', keywords: ['set.kw.goals'], control: 'value', href: '/you/edit' },
   { id: 'stepsGoal', section: 'profile', label: 'set.stepsGoal', keywords: ['set.kw.stepsGoal'], control: 'value', href: '/you/edit' },
+  { id: 'strength', section: 'profile', label: 'set.strength', sub: 'set.strength.sub', keywords: ['set.kw.strength'], control: 'link', href: '/strength' },
   { id: 'heartRateZones', section: 'profile', label: 'set.heartRateZones', keywords: ['set.kw.heartRate'], control: 'value', href: '/you/edit' },
   { id: 'maxHeartRate', section: 'profile', label: 'set.maxHeartRate', keywords: ['set.kw.heartRate'], control: 'value', href: '/you/edit' },
   { id: 'restingHeartRate', section: 'profile', label: 'set.restingHeartRate', keywords: ['set.kw.heartRate'], control: 'value', href: '/you/edit' },
@@ -134,6 +135,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
 ];
 
 export const SEARCH_ONLY: ReadonlySet<string> = new Set([
+  'strength',
   'editProfile',
   'achievements',
   'name',
