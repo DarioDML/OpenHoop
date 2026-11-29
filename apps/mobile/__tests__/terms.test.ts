@@ -1,5 +1,5 @@
 import { PARITY } from '@/ui/parity';
-import { ALGO } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 import { TERMS, TERM_IDS, basisKey, isTermId, termFull, termLine } from '@/data/terms';
 import { allTranslations, translate } from '@/i18n';
@@ -32,7 +32,20 @@ it('links every metric spec, vital and catalogue item to a valid term', () => {
 it('every basis key has text in both languages', () => {
   const { en, nl } = allTranslations;
   const keys = Object.keys(en).filter((key) => key.startsWith('basis.'));
-  expect(keys).toEqual(expect.arrayContaining(['basis.stress.hr-hrv-z5m@1', 'basis.energy.keytel-mifflin@1', 'basis.stages.lr-hmm30s@1', 'basis.vo2max.uth@1']));
+  expect(keys).toEqual(
+    expect.arrayContaining([
+      'basis.stress.hr-hrv-z5m@1',
+      'basis.energy.keytel-mifflin@1',
+      'basis.stages.lr-hmm30s@1',
+      'basis.vo2max.uth@1',
+      'basis.hrv.rmssd5m@1',
+      'basis.hrv.rmssd5m@2',
+      'basis.rhr.min5m@1',
+      'basis.rhr.low3x5m@1',
+      'basis.resp.rsa@1',
+      'basis.resp.rsa@2',
+    ]),
+  );
   for (const key of [...keys, 'explain.basedOn']) {
     expect(en[key]?.trim()).toBeTruthy();
     expect(nl[key]?.trim()).toBeTruthy();
@@ -56,4 +69,22 @@ it('basisKey follows the algo of the shown day', () => {
   expect(basisKey(TERMS.vo2max, day)).toBe('basis.vo2max.uth@1');
   expect(basisKey(TERMS.hrv, day)).toBeNull();
   expect(basisKey(TERMS.steps, day)).toBeNull();
+});
+it('beatQuality follows the HRV version and is an own method', () => {
+  const day: DayRecord | undefined = createFixtureDays(new Date('2026-11-25T12:00:00Z'))[0];
+  if (day === undefined) throw new Error('fixture has no day');
+  const spec = TERMS.beatQuality;
+  expect(spec).toMatchObject({ category: 'recovery', window: 'night', name: 'metric.beatQuality', method: 'explain.method.own', level: 'C', lists: null });
+  expect(PARITY.beatQuality).toBe('C');
+  expect(TERM_IDS.indexOf('beatQuality')).toBe(TERM_IDS.indexOf('respiratoryRate') + 1);
+  expect(spec.algo?.(undefined)).toBe(ALGO.hrv);
+  const stricter: DayRecord = { ...day, hrvBeatsRejected: { value: 0.02, reason: null, coverage: 1, algo: CANDIDATE_ALGO.hrv } };
+  expect(basisKey(spec, stricter)).toBe('basis.hrv.rmssd5m@2');
+  expect(basisKey(TERMS.hrv, { ...day, hrv: { ...day.hrv, algo: ALGO.hrv } })).toBe('basis.hrv.rmssd5m@1');
+  expect(translate('en', 'basis.hrv.rmssd5m@1')).toBe('Task Force 1996; Liang 2024');
+  expect(translate('en', 'basis.hrv.rmssd5m@2')).toBe('Natarajan 2020; Altini 2021; Liang 2024');
+  expect(translate('en', 'basis.rhr.low3x5m@1')).toBe('Dial 2025');
+  expect(translate('nl', 'basis.resp.rsa@2')).toBe('Charlton 2018');
+  expect(translate('en', spec.name)).toBe('Beats set aside');
+  expect(translate('nl', spec.name)).toBe('Weggelaten slagen');
 });

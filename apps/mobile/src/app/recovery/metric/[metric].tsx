@@ -1,3 +1,4 @@
+import type { Derived } from '@openhoop/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
@@ -14,7 +15,7 @@ import { formatTemperature, formatTemperatureDelta, temperatureDeltaIn, temperat
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip, Pill, type ChipTone } from '@/ui/Chip';
-import { NoDataPage, Page } from '@/ui/daily/bits';
+import { NoDataPage, Page, StatRow } from '@/ui/daily/bits';
 import { RangeSwitch } from '@/ui/daily/charts';
 import { isMetricSlug, METRIC_SLUGS, METRIC_SPECS } from '@/ui/daily/metrics';
 import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
@@ -42,6 +43,23 @@ function MissingHero({ target }: { target: ExplainTarget }) {
         {`${status} ›`}
       </AppText>
     </Pressable>
+  );
+}
+
+function BeatsSetAside({ share, index }: { share: Derived | undefined; index: number }) {
+  const { t, language } = useT();
+  const value = share?.value ?? null;
+  const percent = value === null ? null : formatNumber(Math.round(value * 100), 0, language);
+  const explain: ExplainTarget = { term: 'beatQuality', index, shown: { value: percent, unit: t('unit.percent'), reason: share?.reason ?? null } };
+  return (
+    <Card testID="card-beats-set-aside">
+      <StatRow
+        label={t('metric.beatQuality')}
+        value={percent === null ? '' : t('metricDetail.beatsSetAsideValue', { percent })}
+        explain={explain}
+        testID="row-beats-set-aside"
+      />
+    </Card>
   );
 }
 
@@ -185,6 +203,8 @@ export default function MetricDetailScreen() {
           </AppText>
         )}
       </Card>
+
+      {slug === 'hrv' ? <BeatsSetAside share={day.hrvBeatsRejected} index={index} /> : null}
 
       <RangeSwitch value={range} onChange={setRange} />
       <Card style={{ gap: spacing.md }}>

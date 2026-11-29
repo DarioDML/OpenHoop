@@ -11,6 +11,7 @@ export const PARITY = {
   hrv: 'B',
   restingHr: 'B',
   respiratoryRate: 'B',
+  beatQuality: 'C',
   sleep: 'B',
   sleepNeed: 'B',
   sleepScore: 'B',
