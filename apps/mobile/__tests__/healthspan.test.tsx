@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -136,21 +136,37 @@ describe('VO2 max screen', () => {
     if (!view.result.ok) throw new Error('fixture should give an estimate');
     await render(withAppData(<Vo2maxScreen />, 'en', { profile: PROFILE, userData: MAN }));
     expect(screen.getByText(`${Math.round(view.result.value.vo2max)} mL/kg/min`)).toBeTruthy();
-    expect(screen.getByText('Typical error in the original study: ±4.7 mL/kg/min. For you it can be larger.')).toBeTruthy();
+    expect(screen.getByText('Typical error for most people: ±5.0 mL/kg/min or more.')).toBeTruthy();
     expect(screen.getByText('Men 30 to 39: 49.1 ± 7.5 mL/kg/min (324 people)')).toBeTruthy();
     expect(screen.getByTestId('vo2-norm-position')).toBeTruthy();
     expect(screen.getByText('Predicted from age 36: 208 − 0.7 × age')).toBeTruthy();
-    expect(screen.getByText(/fitted on 46 well-trained men/)).toBeTruthy();
+    expect(screen.getByText(/came from 10 of 46 well-trained men/)).toBeTruthy();
     expect(screen.getByTestId('vo2-method-level')).toBeTruthy();
-    expect(screen.getByTestId('vo2-method-basis')).toHaveTextContent('Based on: Uth 2004; Tanaka 2001');
+    expect(screen.getByTestId('vo2-method-basis')).toHaveTextContent('Based on: Uth 2004; Tanaka 2001; Nes 2011; Molina-Garcia 2022');
     expect(screen.getByTestId('vo2-chart')).toBeTruthy();
   });
 
   it('uses the maximum from the profile and says why there is no comparison', async () => {
     await render(withAppData(<Vo2maxScreen />, 'nl', { profile: { birthYear: null, maxHeartRate: 190 }, userData: MAN }));
     expect(screen.getByText('Uit je profiel')).toBeTruthy();
-    expect(screen.getByText('Gebruikelijke afwijking in het oorspronkelijke onderzoek: ±2,7 ml/kg/min. Voor jou kan die groter zijn.')).toBeTruthy();
+    expect(screen.getByText('Gebruikelijke fout voor de meeste mensen: ±5,0 ml/kg/min of meer.')).toBeTruthy();
     expect(screen.getByTestId('vo2-norm-reason')).toBeTruthy();
+  });
+
+  it('the VO2 max screen shows the derivation note', async () => {
+    await render(withAppData(<Vo2maxScreen />, 'en', { profile: PROFILE, userData: MAN }));
+    expect(screen.getByText('The ratio comes from a study of well-trained men (Uth 2004). For most people, estimates from resting heart rate read about 2 points high (Molina-Garcia 2022).')).toBeTruthy();
+    await render(withAppData(<Vo2maxScreen />, 'nl', { profile: PROFILE, userData: MAN }));
+    expect(screen.getByText("De verhouding komt uit een studie bij goed getrainde mannen (Uth 2004). Bij de meeste mensen liggen schattingen uit de rusthartslag zo'n 2 punten te hoog (Molina-Garcia 2022).")).toBeTruthy();
+  });
+
+  it('uses the observed maximum above the age formula', async () => {
+    const observed = { bpm: 190, activityId: 3, at: 1_000 };
+    const view = latestVo2(days, PROFILE, 'male', observed.bpm);
+    expect(view.result.ok && view.result.value.inputs).toMatchObject({ maxHr: 190, maxHrSource: 'observed' });
+    await render(withAppData(<Vo2maxScreen />, 'en', { profile: PROFILE, userData: MAN, observedMaxHr: observed }));
+    expect(screen.getByText('Your highest steady minute in a recorded activity')).toBeTruthy();
+    expect(within(screen.getByTestId('vo2-input-max')).getByText('190.0 bpm')).toBeTruthy();
   });
 });
 

@@ -54,7 +54,7 @@ describe('fitness age data', () => {
     const view = latestFitnessAge(days, PROFILE, 'male');
     if (!vo2.result.ok || view.fitness === null) throw new Error('fixture should give an estimate');
     expect(view.fitness.vo2max).toBeCloseTo(vo2.result.value.vo2max, 9);
-    expect(view.fitness.seeMlKgMin).toBe(4.7);
+    expect(view.fitness.seeMlKgMin).toBe(5);
     expect(view.ageYears).toBe(45);
   });
 
@@ -134,7 +134,7 @@ describe('Body age screen', () => {
     await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: MAN, labResults: panel() }));
     expect(screen.getByTestId('body-age-fitness')).toBeTruthy();
     expect(screen.getByTestId('body-age-fitness-value')).toBeTruthy();
-    expect(screen.getByText(/Your VO₂ max estimate ± 4.7 mL\/kg\/min/)).toBeTruthy();
+    expect(screen.getByText(/Your VO₂ max estimate ± 5.0 mL\/kg\/min/)).toBeTruthy();
     expect(screen.getByText('Men (Loe 2013)')).toBeTruthy();
     expect(screen.getByText(`${Math.round(pheno.result.value.phenoAge)} years`)).toBeTruthy();
     expect(screen.getByText('Blood draw of 2026-11-01')).toBeTruthy();

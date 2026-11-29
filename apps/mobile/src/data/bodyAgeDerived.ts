@@ -18,8 +18,8 @@ export interface FitnessAgeView {
   ageYears: number | null;
 }
 
-export function latestFitnessAge(days: readonly DayRecord[], profile: Profile, sex: UserData['sex']): FitnessAgeView {
-  const { day, result } = latestVo2(days, profile, sex);
+export function latestFitnessAge(days: readonly DayRecord[], profile: Profile, sex: UserData['sex'], observedMaxHr: number | null = null): FitnessAgeView {
+  const { day, result } = latestVo2(days, profile, sex, observedMaxHr);
   const ageYears = day === null ? null : ageOnDay(profile, day);
   const base = { day, vo2: result, ageYears };
   if (!result.ok) return { ...base, fitness: null, reason: null };

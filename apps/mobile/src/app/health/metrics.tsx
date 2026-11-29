@@ -52,12 +52,12 @@ function matches(item: CatalogueItem, query: string, t: TFunction): boolean {
 export default function MetricsScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { days, userData, profile, labResults } = useAppData();
+  const { days, userData, profile, labResults, observedMaxHr } = useAppData();
   const explain = useExplain();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<MetricCategory | null>(null);
   const normalized = query.trim().toLowerCase();
-  const extra: CatalogueExtra = { sex: userData.sex, labResults };
+  const extra: CatalogueExtra = { sex: userData.sex, labResults, observedMaxHr: observedMaxHr?.bpm ?? null };
   const visible = CATALOGUE.filter((item) => matches(item, normalized, t) && (category === null || item.category === category));
 
   const row = (item: CatalogueItem): ReactElement => {

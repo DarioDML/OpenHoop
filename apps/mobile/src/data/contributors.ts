@@ -48,6 +48,7 @@ export interface ContributorInput {
   sessions: readonly StrengthSession[];
   bodyMeasurements: readonly BodyMeasurement[];
   today: string;
+  observedMaxHr?: number | null;
 }
 
 export function statusFor(value: number, target: ContributorTarget): ContributorStatus | null {
@@ -114,7 +115,7 @@ function steps(days: readonly DayRecord[], age: number | null): Contributor {
 }
 
 function vo2(input: ContributorInput): Contributor {
-  const view = latestVo2(input.days, input.profile, input.sex);
+  const view = latestVo2(input.days, input.profile, input.sex, input.observedMaxHr ?? null);
   if (!view.result.ok) return build('vo2max', null, 0, NO_TARGET, null, 'no-vo2');
   const { vo2max, inputs } = view.result.value;
   if (view.norm === null) return build('vo2max', vo2max, inputs.nights, NO_TARGET, view.normReason ?? 'no-age', null);
@@ -123,7 +124,7 @@ function vo2(input: ContributorInput): Contributor {
 }
 
 function restingHr(input: ContributorInput): Contributor {
-  const { rhr } = healthspanPillars(input.days, input.profile, input.sex);
+  const { rhr } = healthspanPillars(input.days, input.profile, input.sex, input.observedMaxHr ?? null);
   if (rhr === null) return build('restingHr', null, 0, NO_TARGET, null, 'needs-baseline');
   const target: ContributorTarget = { kind: 'range', low: rhr.baselineMean - rhr.baselineSd, high: rhr.baselineMean + rhr.baselineSd, basis: 'own' };
   return build('restingHr', rhr.recentMean, rhr.recentCount, target, null, null);

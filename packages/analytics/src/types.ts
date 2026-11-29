@@ -65,7 +65,7 @@ export const ALGO = {
   hrRecovery: 'hrr.post-effort@1',
   cadence: 'cadence.minute@1',
   maxHr: 'hrmax.profile@1',
-  vo2max: 'vo2max.uth@1',
+  vo2max: 'vo2max.uth@2',
   sessionLoad: 'strength.session-rpe@1',
 } as const;
 

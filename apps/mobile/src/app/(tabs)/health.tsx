@@ -61,7 +61,7 @@ function pairs<T>(items: readonly T[]): T[][] {
 export default function HealthScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { days, device, profile, userData, labResults, bodyMeasurements, cycle, ecgRecordings, settings } = useAppData();
+  const { days, device, profile, userData, labResults, bodyMeasurements, cycle, ecgRecordings, settings, observedMaxHr } = useAppData();
   const isMg = device.model === 'MG';
   const input: HubInput = {
     days,
@@ -74,6 +74,7 @@ export default function HealthScreen() {
     model: device.model,
     units: settings.units,
     today: todayIso(new Date(Date.now())),
+    observedMaxHr: observedMaxHr?.bpm ?? null,
   };
   const text = { t, language };
   const hr = days[latestHeartRateDayIndex(days)]?.heartRate;

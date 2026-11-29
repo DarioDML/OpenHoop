@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PHENO_AGE, UTH_SEE_ML_KG_MIN, fitnessAge, fitnessAgeAt, fitnessAnchors, phenotypicAge } from '../src';
+import { PHENO_AGE, UTH_SEE_ML_KG_MIN, estimateVo2max, fitnessAge, fitnessAgeAt, fitnessAnchors, phenotypicAge } from '../src';
 import type { PhenoAgeInputs } from '../src';
 
 describe('fitness age from the Loe 2013 norms', () => {
@@ -31,6 +31,15 @@ describe('fitness age from the Loe 2013 norms', () => {
     expect(result?.younger.age).toBeCloseTo(45 + (10 * (47.2 - 45.3)) / (47.2 - 42.6), 9);
     expect(result?.older.age).toBeCloseTo(55 + (10 * (42.6 - 39.9)) / (42.6 - 39.2), 9);
     expect(fitnessAge(42.6, -1, 'male')).toBeNull();
+  });
+
+  it('the fitness-age band widens to ±5', () => {
+    const estimate = estimateVo2max({ restingHrs: [60, 60, 60, 60, 60, 60, 60], maxHrSetting: 167, observedMaxHr: null, ageYears: null });
+    if (!estimate.ok) throw new Error('expected an estimate');
+    expect(estimate.value.seeMlKgMin).toBe(5);
+    const band = fitnessAge(estimate.value.vo2max, estimate.value.seeMlKgMin, 'male');
+    expect(band?.younger).toEqual(fitnessAgeAt(estimate.value.vo2max + 5, 'male'));
+    expect(band?.older).toEqual(fitnessAgeAt(estimate.value.vo2max - 5, 'male'));
   });
 });
 

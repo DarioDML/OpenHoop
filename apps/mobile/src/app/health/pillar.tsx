@@ -248,8 +248,11 @@ function ContributorDetail({ id }: { id: ContributorId }) {
   const { colors } = useTheme();
   const units = useUnits();
   const { width, gutter } = useLayout();
-  const { days, profile, userData, labResults, bodyMeasurements, strength } = useAppData();
-  const c = contributorById({ days, profile, sex: userData.sex, sessions: strength.sessions, bodyMeasurements, today: todayIso(new Date(Date.now())) }, id);
+  const { days, profile, userData, labResults, bodyMeasurements, strength, observedMaxHr } = useAppData();
+  const c = contributorById(
+    { days, profile, sex: userData.sex, sessions: strength.sessions, bodyMeasurements, today: todayIso(new Date(Date.now())), observedMaxHr: observedMaxHr?.bpm ?? null },
+    id,
+  );
   const text = { t, language, units };
   const value = contributorValue(c, text);
   const target = contributorTarget(c, text);
@@ -350,9 +353,9 @@ export default function PillarScreen() {
 
 function PillarOverview({ pillarId }: { pillarId: string | undefined }) {
   const { t, language } = useT();
-  const { days, profile, userData } = useAppData();
+  const { days, profile, userData, observedMaxHr } = useAppData();
   const id = isPillarId(pillarId) ? pillarId : null;
-  const pillars = healthspanPillars(days, profile, userData.sex);
+  const pillars = healthspanPillars(days, profile, userData.sex, observedMaxHr?.bpm ?? null);
   const title = id === null ? t('health.pillar.title') : t(`health.pillar.name.${id}`);
 
   return (

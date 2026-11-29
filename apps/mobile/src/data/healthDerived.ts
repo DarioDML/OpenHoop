@@ -134,6 +134,7 @@ export interface CatalogueItem {
 export interface CatalogueExtra {
   sex: UserData['sex'];
   labResults: readonly LabResult[];
+  observedMaxHr?: number | null;
 }
 
 function numeric(key: MetricKey, decimals: number, unitKey: TranslationKey | null): CatalogueItem['read'] {
@@ -189,7 +190,7 @@ export const CATALOGUE: readonly CatalogueItem[] = [
     href: '/health/body-age',
     read: (days, _weightKg, profile, extra) => {
       if (extra === undefined) return { kind: 'none' };
-      const headline = bodyAgeHeadline(latestFitnessAge(days, profile, extra.sex), latestPhenoAge(extra.labResults, profile));
+      const headline = bodyAgeHeadline(latestFitnessAge(days, profile, extra.sex, extra.observedMaxHr ?? null), latestPhenoAge(extra.labResults, profile));
       if (headline.kind === 'age') return { kind: 'number', value: headline.age, decimals: 1, unitKey: 'health.bodyAge.years', noteKey: `health.bodyAge.sourceShort.${headline.source}` };
       if (headline.kind === 'bound') {
         const key = headline.direction === 'younger-than' ? 'health.bodyAge.fitness.below' : 'health.bodyAge.fitness.above';
@@ -205,8 +206,8 @@ export const CATALOGUE: readonly CatalogueItem[] = [
     category: 'health',
     level: 'C',
     href: '/health/vo2max',
-    read: (days, _weightKg, profile) => {
-      const { result } = latestVo2(days, profile, null);
+    read: (days, _weightKg, profile, extra) => {
+      const { result } = latestVo2(days, profile, null, extra?.observedMaxHr ?? null);
       return result.ok ? { kind: 'number', value: result.value.vo2max, decimals: 0, unitKey: 'health.vo2max.unit' } : { kind: 'none' };
     },
   },
