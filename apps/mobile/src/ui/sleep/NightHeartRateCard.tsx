@@ -5,12 +5,15 @@ import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
 
 import { useAppData } from '@/data/context';
 import { mainNightSpan } from '@/data/dailyDerived';
-import { eveningAwakeHr, nightHeartRate, type HeartRateScale } from '@/data/nightHeartRate';
+import { eveningAwakeHr, eveningMissingReason, nightHeartRate, sleepingAverage, type HeartRateScale } from '@/data/nightHeartRate';
+import { termName, type TermId } from '@/data/terms';
+import type { HeartRatePoint } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatNumber, formatSigned } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
-import { WhyValue } from '@/ui/daily/bits';
+import { StatRow, WhyValue } from '@/ui/daily/bits';
+import { useExplain } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { stageRuns } from '@/ui/Hypnogram';
 import { Num } from '@/ui/Num';
@@ -20,23 +23,52 @@ import { stageColor } from '@/ui/StageSplit';
 import { spacing, useTheme } from '@/ui/theme';
 
 import { useNightHeartRate } from './useNightHeartRate';
-import { useNightStages } from './useNightStages';
+import { useNightStages, type NightStages } from './useNightStages';
 
 const BUCKET_S = 600;
 const CHART_H = 120;
 const PAD_Y = 10;
 const SCALE_W = 30;
 const LABEL_H = 14;
+const LABEL_GAP = 1;
 const STRIP_H = 8;
 const TICK_W = 40;
 const HOUR_S = 3600;
 const EDGE_GAP_S = 2700;
 const LABEL_SCALE = 1.2;
+const EVENING_LEFT = 0.35;
+const ASLEEP_LEFT = 0.6;
+
+export interface NightHeart {
+  points: HeartRatePoint[];
+  loaded: boolean;
+}
 
 interface Plot {
   width: number;
   x: (t: number) => number;
   y: (hr: number) => number;
+}
+
+export interface LabelLayoutInput {
+  eveningY: number | null;
+  averageY: number;
+  lowestY: number;
+  labelH: number;
+  chartH: number;
+}
+
+export function lineLabelTops({ eveningY, averageY, lowestY, labelH, chartH }: LabelLayoutInput): { evening: number | null; asleep: number } {
+  const clamp = (top: number): number => Math.min(chartH - labelH, Math.max(0, top));
+  const above = (y: number): number => clamp(y - labelH - LABEL_GAP);
+  const below = (y: number): number => clamp(y + LABEL_GAP + 1);
+  const eveningHigher = eveningY !== null && eveningY <= averageY;
+  const lowestClose = lowestY >= averageY && lowestY - averageY < 2 * labelH;
+  const asleepAbove = (eveningY !== null && !eveningHigher) || lowestClose;
+  return {
+    evening: eveningY === null ? null : eveningHigher ? above(eveningY) : below(eveningY),
+    asleep: asleepAbove ? above(averageY) : below(averageY),
+  };
 }
 
 function plotOf(width: number, from: number, to: number, scale: HeartRateScale): Plot {
@@ -58,7 +90,17 @@ function hourTicks(from: number, to: number, tzOffsetS: number): number[] {
   return ticks;
 }
 
-function ChartLabel({ text, left, top, color, align = 'left', testID }: { text: string; left: number; top: number; color: string; align?: 'left' | 'right'; testID?: string }): ReactElement {
+interface ChartLabelProps {
+  text: string;
+  left: number;
+  top: number;
+  color: string;
+  testID: string;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+}
+
+function ChartLabel({ text, left, top, color, testID, onPress, accessibilityLabel }: ChartLabelProps): ReactElement {
   return (
     <AppText
       variant="caption"
@@ -67,7 +109,11 @@ function ChartLabel({ text, left, top, color, align = 'left', testID }: { text: 
       maxFontSizeMultiplier={LABEL_SCALE}
       color={color}
       testID={testID}
-      style={{ position: 'absolute', top, left, textAlign: align, fontSize: 10, lineHeight: LABEL_H }}>
+      onPress={onPress}
+      accessibilityRole={onPress === undefined ? undefined : 'button'}
+      accessibilityLabel={accessibilityLabel}
+      suppressHighlighting
+      style={{ position: 'absolute', top, left, fontSize: 10, lineHeight: LABEL_H }}>
       {text}
     </AppText>
   );
@@ -78,7 +124,7 @@ function StatCell({ label, value, testID }: { label: ReactElement | string; valu
   return (
     <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
       {typeof label === 'string' ? (
-        <AppText variant="capSmall" color={colors.textMuted} numberOfLines={1} maxFontSizeMultiplier={LABEL_SCALE}>
+        <AppText variant="capSmall" color={colors.textMuted} numberOfLines={2} maxFontSizeMultiplier={LABEL_SCALE}>
           {label}
         </AppText>
       ) : (
@@ -95,13 +141,22 @@ function StatCell({ label, value, testID }: { label: ReactElement | string; valu
   );
 }
 
-export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
+interface Props {
+  day: DayRecord;
+  heart?: NightHeart;
+  stages?: NightStages;
+}
+
+export function NightHeartRateCard({ day, heart: sharedHeart, stages: sharedStages }: Props): ReactElement {
   const { t, language } = useT();
   const { colors } = useTheme();
+  const explain = useExplain();
   const { days } = useAppData();
   const night = mainNightSpan(day);
-  const heart = useNightHeartRate(night, BUCKET_S);
-  const stages = useNightStages(day);
+  const ownHeart = useNightHeartRate(sharedHeart === undefined ? night : null, BUCKET_S);
+  const ownStages = useNightStages(sharedStages === undefined ? day : undefined);
+  const heart = sharedHeart ?? ownHeart;
+  const stages = sharedStages ?? ownStages;
   const [width, setWidth] = useState(0);
   const onLayout = (event: LayoutChangeEvent): void => setWidth(event.nativeEvent.layout.width);
 
@@ -110,12 +165,14 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
   const summary = nightHeartRate(heart.points, evening);
   const bpm = (value: number): string => formatNumber(value, 0, language);
   const dip = day.sleep.hrDip?.value ?? null;
+  const average = sleepingAverage(evening, dip, summary.average);
   const dipText = dip === null ? null : dip < 0 ? formatSigned(dip, 0, language) : formatNumber(dip, 0, language);
   const dipTarget = { term: 'hrDip' as const, index, shown: { value: dipText, unit: t('unit.percent'), reason: day.sleep.hrDip?.reason ?? 'no-data' } };
+  const lineTarget = (term: TermId, value: number | null) => ({ term, index, shown: { value: value === null ? null : bpm(value), unit: t('unit.bpm'), reason: value === null ? eveningMissingReason(days, day) : null } });
 
   const from = night?.onset ?? 0;
   const to = (night?.offset ?? 0) + 1;
-  const { lowest, average, highest, scale } = summary;
+  const { lowest, highest, scale } = summary;
   const plotW = Math.max(0, width - SCALE_W);
   const plot = scale === null || plotW <= 0 ? null : plotOf(plotW, from, to, scale);
   const runs = stages.epochs.length > 0 ? stageRuns(stages.epochs) : [];
@@ -124,7 +181,7 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 }}>
         <AppText variant="cap" muted accessibilityRole="header">
-          {t('metric.heartRate')}
+          {termName('heartRate', t)}
         </AppText>
         <ParityBadge level={PARITY.heartRate} />
       </View>
@@ -144,7 +201,7 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
 
   const dipCell = (
     <StatCell
-      label={<MetricName target={dipTarget} label={t('nightHr.statDip')} variant="capSmall" numberOfLines={1} testID="hr-stat-dip-name" />}
+      label={<MetricName target={dipTarget} label={termName('hrDip', t, true)} variant="capSmall" testID="hr-stat-dip-name" />}
       value={dipText === null ? <WhyValue target={dipTarget} testID="hr-stat-dip" /> : t('nightHr.dipValue', { value: dipText })}
       testID="hr-stat-dip"
     />
@@ -152,6 +209,10 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
   const statRow = (cells: ReactElement): ReactElement => (
     <View style={{ flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border }}>{cells}</View>
   );
+  const eveningNone =
+    night !== null && evening === null ? (
+      <StatRow label={termName('eveningHr', t)} caption={t('nightHr.eveningNone')} value="" explain={lineTarget('eveningHr', null)} testID="hr-evening-none" />
+    ) : null;
 
   if (night === null || (heart.loaded && lowest === null)) {
     return (
@@ -160,6 +221,7 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
         <AppText variant="body" muted testID="hr-none">
           {t('sleepx.noHr')}
         </AppText>
+        {eveningNone}
         {night === null ? null : statRow(dipCell)}
       </Card>
     );
@@ -175,14 +237,17 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
   }
 
   const a11y = t('nightHr.a11y', { low: bpm(lowest.hr), time: formatClock(lowest.t, day.tzOffsetS), avg: bpm(average), high: bpm(highest) });
+  const tops = plot === null ? null : lineLabelTops({ eveningY: evening === null ? null : plot.y(evening), averageY: plot.y(average), lowestY: plot.y(lowest.hr), labelH: LABEL_H, chartH: CHART_H });
+  const eveningLabel = evening === null ? null : `${termName('eveningHr', t, true)} ${bpm(evening)}`;
+  const asleepLabel = `${termName('sleepingHr', t, true)} ${bpm(average)}`;
 
   return (
     <Card style={{ gap: spacing.md }} testID="card-hr">
       {header}
-      <View testID="chart-sleep-hr" onLayout={onLayout} accessible accessibilityRole="image" accessibilityLabel={a11y} style={{ height: CHART_H }}>
-        {plot !== null ? (
+      <View testID="chart-sleep-hr" onLayout={onLayout} accessible={false} style={{ height: CHART_H }}>
+        {plot !== null && tops !== null ? (
           <>
-            <Svg width={width} height={CHART_H}>
+            <Svg width={width} height={CHART_H} accessible accessibilityRole="image" accessibilityLabel={a11y}>
               {scale.ticks.map((tick) => (
                 <Line key={tick} x1={0} x2={plot.width} y1={plot.y(tick)} y2={plot.y(tick)} stroke={colors.border} strokeWidth={1} />
               ))}
@@ -194,10 +259,26 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
             {scale.ticks.map((tick) => (
               <ChartLabel key={tick} text={bpm(tick)} left={plot.width + 6} top={plot.y(tick) - LABEL_H / 2} color={colors.textMuted} testID={`hr-scale-${tick}`} />
             ))}
-            {evening !== null ? (
-              <ChartLabel text={t('nightHr.evening', { value: bpm(evening) })} left={plot.width * 0.35} top={plot.y(evening) - LABEL_H - 1} color={colors.warning} testID="hr-line-evening" />
+            {eveningLabel !== null && tops.evening !== null ? (
+              <ChartLabel
+                text={eveningLabel}
+                left={plot.width * EVENING_LEFT}
+                top={tops.evening}
+                color={colors.warning}
+                testID="hr-line-evening"
+                onPress={() => explain.about(lineTarget('eveningHr', evening))}
+                accessibilityLabel={`${termName('eveningHr', t)} ${bpm(evening ?? 0)} ${t('unit.bpm')}`}
+              />
             ) : null}
-            <ChartLabel text={t('nightHr.asleep', { value: bpm(average) })} left={Math.max(0, plot.width * 0.6)} top={plot.y(average) + 2} color={colors.textMuted} testID="hr-line-asleep" />
+            <ChartLabel
+              text={asleepLabel}
+              left={plot.width * ASLEEP_LEFT}
+              top={tops.asleep}
+              color={colors.textMuted}
+              testID="hr-line-asleep"
+              onPress={() => explain.about(lineTarget('sleepingHr', average))}
+              accessibilityLabel={`${termName('sleepingHr', t)} ${bpm(average)} ${t('unit.bpm')}`}
+            />
             <ChartLabel
               text={t('nightHr.lowest', { value: bpm(lowest.hr), time: formatClock(lowest.t, day.tzOffsetS) })}
               left={Math.min(plot.x(lowest.t) + 8, Math.max(0, plot.width - 72))}
@@ -244,6 +325,7 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
             })
           : null}
       </View>
+      {eveningNone}
       {statRow(
         <>
           <StatCell label={t('nightHr.statLowest')} value={bpm(lowest.hr)} testID="hr-stat-lowest" />

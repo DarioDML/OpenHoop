@@ -47,3 +47,12 @@ export function eveningAwakeHr(days: readonly DayRecord[], day: DayRecord): numb
   const before = days.find((d) => d.end === day.start);
   return before?.heartRate.awakeAvg ?? null;
 }
+
+export function eveningMissingReason(days: readonly DayRecord[], day: DayRecord): 'needs-history' | 'low-coverage' {
+  return days.some((d) => d.end === day.start) ? 'low-coverage' : 'needs-history';
+}
+
+export function sleepingAverage(evening: number | null, dipPct: number | null, chartMean: number | null): number | null {
+  if (evening !== null && dipPct !== null) return evening * (1 - dipPct / 100);
+  return chartMean;
+}
