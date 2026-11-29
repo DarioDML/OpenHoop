@@ -409,7 +409,7 @@ export function MyDayCard({ days, index, actions = true }: MyDayProps) {
           span={`${formatClock(main.onset, day.tzOffsetS)} – ${formatClock(main.offset, day.tzOffsetS)}`}
           fraction={need === null || need <= 0 ? null : main.asleepS / need}
           barColor={colors.metric.sleep}
-          href={`/sleep/last-night?day=${day.day}`}
+          href={`/sleep?day=${day.day}&range=day`}
           a11y={`${t('home.lastSleep')}, ${formatDuration(t, main.asleepS)}`}
         />
       ) : (

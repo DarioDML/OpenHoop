@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 
@@ -26,7 +26,6 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import SleepScreen from '@/app/(tabs)/sleep';
-import LastNightScreen from '@/app/sleep/last-night';
 import SleepNeedScreen from '@/app/sleep/need';
 
 function flat(style: unknown): ViewStyle & TextStyle {
@@ -50,9 +49,9 @@ const days = [
 
 describe('heart-rate dip and sleep bank rows at 360 dp and 1.3x text', () => {
   it('rows hold at 360 dp with font scale 1.3', async () => {
-    await render(withAppData(<LastNightScreen />, 'nl', { days }));
-    const dip = within(screen.getByTestId('row-hr-dip')).getByText('18 %');
-    expect(flat(dip.props.style)).toMatchObject({ flexShrink: 1, textAlign: 'right' });
+    await render(withAppData(<SleepScreen />, 'nl', { days }));
+    await waitFor(() => expect(screen.getByTestId('hr-stat-dip')).toHaveTextContent('18%'));
+    expect(flat(screen.getByTestId('hr-stat-dip').parent?.props.style)).toMatchObject({ flex: 1, minWidth: 0 });
     await render(withAppData(<SleepNeedScreen />, 'nl', { days }));
     const bank = within(screen.getByTestId('row-sleep-bank')).getByText('1 u 7 min');
     expect(flat(bank.props.style)).toMatchObject({ flexShrink: 1, textAlign: 'right' });

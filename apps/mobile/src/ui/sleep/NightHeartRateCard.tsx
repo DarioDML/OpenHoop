@@ -142,6 +142,17 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
     </View>
   );
 
+  const dipCell = (
+    <StatCell
+      label={<MetricName target={dipTarget} label={t('nightHr.statDip')} variant="capSmall" numberOfLines={1} testID="hr-stat-dip-name" />}
+      value={dipText === null ? <WhyValue target={dipTarget} testID="hr-stat-dip" /> : t('nightHr.dipValue', { value: dipText })}
+      testID="hr-stat-dip"
+    />
+  );
+  const statRow = (cells: ReactElement): ReactElement => (
+    <View style={{ flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border }}>{cells}</View>
+  );
+
   if (night === null || (heart.loaded && lowest === null)) {
     return (
       <Card style={{ gap: spacing.md }} testID="card-hr">
@@ -149,6 +160,7 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
         <AppText variant="body" muted testID="hr-none">
           {t('sleepx.noHr')}
         </AppText>
+        {night === null ? null : statRow(dipCell)}
       </Card>
     );
   }
@@ -232,16 +244,14 @@ export function NightHeartRateCard({ day }: { day: DayRecord }): ReactElement {
             })
           : null}
       </View>
-      <View style={{ flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border }}>
-        <StatCell label={t('nightHr.statLowest')} value={bpm(lowest.hr)} testID="hr-stat-lowest" />
-        <StatCell label={t('nightHr.statAverage')} value={bpm(average)} testID="hr-stat-average" />
-        <StatCell label={t('nightHr.statHighest')} value={bpm(highest)} testID="hr-stat-highest" />
-        <StatCell
-          label={<MetricName target={dipTarget} label={t('nightHr.statDip')} variant="capSmall" numberOfLines={1} testID="hr-stat-dip-name" />}
-          value={dipText === null ? <WhyValue target={dipTarget} testID="hr-stat-dip" /> : t('nightHr.dipValue', { value: dipText })}
-          testID="hr-stat-dip"
-        />
-      </View>
+      {statRow(
+        <>
+          <StatCell label={t('nightHr.statLowest')} value={bpm(lowest.hr)} testID="hr-stat-lowest" />
+          <StatCell label={t('nightHr.statAverage')} value={bpm(average)} testID="hr-stat-average" />
+          <StatCell label={t('nightHr.statHighest')} value={bpm(highest)} testID="hr-stat-highest" />
+          {dipCell}
+        </>,
+      )}
       <AppText variant="caption" muted testID="hr-note">
         {t('nightHr.note')}
       </AppText>

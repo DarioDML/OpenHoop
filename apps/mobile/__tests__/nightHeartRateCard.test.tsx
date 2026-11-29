@@ -87,6 +87,8 @@ describe('NightHeartRateCard', () => {
     await render(withAppData(<NightHeartRateCard day={day} />, 'en', { days, heartRateBetween: async () => [] }));
     await waitFor(() => expect(screen.getByTestId('hr-none')).toHaveTextContent('No heart rate readings for this night.'));
     expect(screen.queryByTestId('chart-sleep-hr')).toBeNull();
+    expect(screen.getByTestId('hr-stat-dip')).toHaveTextContent('10%');
+    expect(screen.queryByTestId('hr-stat-lowest')).toBeNull();
   });
 
   it('gives a reason on a day without a night', async () => {

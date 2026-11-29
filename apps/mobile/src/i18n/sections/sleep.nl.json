@@ -255,5 +255,19 @@
   "nightHr.statDip": "Daling",
   "nightHr.dipValue": "{value}%",
   "nightHr.note": "Strook = slaapfasen. Daling = hoeveel je hartslag in je slaap lager lag dan de avond ervoor.",
-  "nightHr.a11y": "Hartslag tijdens de slaap: laagste {low} om {time}, gemiddeld {avg}, hoogste {high} slagen per minuut."
+  "nightHr.a11y": "Hartslag tijdens de slaap: laagste {low} om {time}, gemiddeld {avg}, hoogste {high} slagen per minuut.",
+
+  "sleepDay.inBed": "In bed",
+  "sleepDay.asleep": "In slaap",
+  "sleepDay.woke": "Wakker",
+  "sleepDay.outOfBed": "Uit bed",
+  "sleepDay.nightVitals": "Nachtwaarden",
+  "sleepDay.fromBaseline": "{value} t.o.v. basislijn",
+  "sleepDay.noChange": "verschil met je basislijn nog niet bekend",
+  "sleepDay.alarmLine": "Wekker {time} · {mode}",
+  "sleepDay.alarmOff": "Wekker uit",
+  "sleepDay.editHint": "Tijden, dutjes, verwijderde slaap",
+  "sleepDay.noNight": "Geen nacht opgenomen voor {day}. Draag de band in bed, of voeg de nacht zelf toe onder Slaap bewerken.",
+
+  "lastNight.wakePct": "{pct}% van je tijd in bed"
 }

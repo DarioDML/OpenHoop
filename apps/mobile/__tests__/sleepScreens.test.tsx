@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { createFixtureDays } from '@/data/fixtureSource';
 import { formatHm, formatMinutes, mainNightSpan } from '@/data/dailyDerived';
+import { rangeWindow } from '@/data/viewRange';
 import type { HeartRatePoint } from '@/data/types';
 import { defaultUserData, type SavedJetLagPlan, type UserData } from '@/data/userData';
 import { defaultPlan } from '@/data/weeklyPlan';
@@ -30,9 +31,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import SleepScreen from '@/app/(tabs)/sleep';
-import LastNightScreen from '@/app/sleep/last-night';
 import SleepNeedScreen from '@/app/sleep/need';
-import SleepTrendsScreen from '@/app/sleep/trends';
 import TonightScreen from '@/app/sleep/tonight';
 import { AlarmSection } from '@/ui/sleep/tonight/AlarmSection';
 import { JetLagSection as JetLagScreen } from '@/ui/sleep/tonight/JetLagSection';
@@ -98,8 +97,8 @@ describe('Sleep deep dive', () => {
     expect(screen.getByTestId('planner-goal')).toHaveTextContent('Just get by');
     await fireEvent.press(screen.getByTestId('planner-set-alarm'));
     const href = String(mockPush.mock.calls[0]?.[0]);
-    expect(href).toMatch(/^\/sleep\/alarm\?minutes=\d+$/);
-    expect(screen.getByTestId('planner-wake')).toHaveTextContent(formatMinutes(Number(href.split('=')[1])));
+    expect(href).toMatch(/^\/sleep\/tonight\?section=alarm&minutes=\d+$/);
+    expect(screen.getByTestId('planner-wake')).toHaveTextContent(formatMinutes(Number(href.split('minutes=')[1])));
   });
 
   it('follows the weekly plan by default once there is one', async () => {
@@ -128,7 +127,7 @@ describe('Last night', () => {
     ]);
     const epochs = [stage(0, 'wake'), stage(1, 'wake'), stage(2, 'light'), stage(3, 'deep'), stage(4, 'wake'), stage(5, 'rem'), stage(6, 'light')];
     mockParams = { day: last?.day };
-    await render(withAppData(<LastNightScreen />, 'en', { heartRateBetween, sleepStagesBetween: async () => epochs }));
+    await render(withAppData(<SleepScreen />, 'en', { heartRateBetween, sleepStagesBetween: async () => epochs }));
     await waitFor(() => expect(screen.getByTestId('hr-min')).toHaveTextContent('Min58bpm'));
     expect(screen.getByTestId('chart-sleep-hr')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('kpi-latency-value')).toHaveTextContent('1'));
@@ -144,7 +143,7 @@ describe('Last night', () => {
     const totals = { wake: 97 * 60, light: 252 * 60, deep: 70 * 60, rem: 89 * 60 };
     const day = { ...last, sleep: { ...last.sleep, stages: { algo: 'x', reason: null, coverage: 0.9, totals } } };
     mockParams = { day: last.day };
-    await render(withAppData(<LastNightScreen />, 'en', { days: [...days.slice(0, -1), day] }));
+    await render(withAppData(<SleepScreen />, 'en', { days: [...days.slice(0, -1), day] }));
     expect(screen.getByTestId('time-in-stage-wake-flag')).toHaveTextContent('! above typical 0:00–0:50');
     expect(screen.queryByTestId('time-in-stage-deep-flag')).toBeNull();
     expect(screen.getByTestId('time-in-stage-wake')).toHaveTextContent('1:37');
@@ -153,9 +152,9 @@ describe('Last night', () => {
   it('says why latency is missing on a night without stages and opens the editor from the header', async () => {
     const thin = days.find((d) => d.sleep.stages?.reason === 'low-coverage');
     mockParams = { day: thin?.day };
-    await render(withAppData(<LastNightScreen />));
+    await render(withAppData(<SleepScreen />));
     expect(screen.getByTestId('kpi-latency-why')).toBeTruthy();
-    expect(screen.queryByTestId('card-time-in-stage')).toBeNull();
+    expect(screen.getByTestId('time-in-stage-reason')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('link-edit-sleep'));
     expect(mockPush).toHaveBeenCalledWith(`/sleep/edit?day=${thin?.day}`);
   });
@@ -236,23 +235,23 @@ describe('Heart-rate dip and sleep bank', () => {
 
   it('last night shows the heart-rate dip with its explain sheet', async () => {
     const withDip = lastDay((d) => ({ ...d, sleep: { ...d.sleep, hrDip: { value: 21.4, reason: null, coverage: 1, algo: 'sleep.hr-dip@1' } } }));
-    await render(withAppData(<LastNightScreen />, 'en', { days: withDip }));
-    expect(screen.getByTestId('row-hr-dip')).toHaveTextContent(/Heart-rate dip.*21 %/);
-    await fireEvent.press(screen.getByTestId('row-hr-dip-name'));
+    await render(withAppData(<SleepScreen />, 'en', { days: withDip }));
+    await waitFor(() => expect(screen.getByTestId('hr-stat-dip')).toHaveTextContent('21%'));
+    await fireEvent.press(screen.getByTestId('hr-stat-dip-name'));
     expect(screen.getByTestId('about-sheet')).toHaveTextContent(/How much lower your heart rate was asleep than awake/);
     expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Baka 2021');
   });
 
   it('a rise in heart rate stays a number without a label', async () => {
     const rise = lastDay((d) => ({ ...d, sleep: { ...d.sleep, hrDip: { value: -4.6, reason: null, coverage: 1, algo: 'sleep.hr-dip@1' } } }));
-    await render(withAppData(<LastNightScreen />, 'nl', { days: rise }));
-    expect(screen.getByTestId('row-hr-dip')).toHaveTextContent(/Hartslagdaling.*−5 %/);
+    await render(withAppData(<SleepScreen />, 'nl', { days: rise }));
+    await waitFor(() => expect(screen.getByTestId('hr-stat-dip')).toHaveTextContent('−5%'));
   });
 
   it('says why the dip is missing', async () => {
     const thin = lastDay((d) => ({ ...d, sleep: { ...d.sleep, hrDip: { value: null, reason: 'low-coverage', coverage: null, algo: 'sleep.hr-dip@1' } } }));
-    await render(withAppData(<LastNightScreen />, 'en', { days: thin }));
-    expect(screen.getByTestId('row-hr-dip-why')).toBeTruthy();
+    await render(withAppData(<SleepScreen />, 'en', { days: thin }));
+    await waitFor(() => expect(screen.getByTestId('hr-stat-dip-why')).toBeTruthy());
   });
 
   it('the need screen shows the sleep bank', async () => {
@@ -355,19 +354,22 @@ describe('Sleep need', () => {
 
 describe('Sleep trends', () => {
   it('opens on one week with four stat tiles and the bed and wake chart', async () => {
-    await render(withAppData(<SleepTrendsScreen />));
-    expect(within(screen.getByTestId('range-switch')).getByRole('tab', { selected: true })).toHaveTextContent('1W');
+    mockParams = { range: 'week' };
+    await render(withAppData(<SleepScreen />));
+    expect(within(screen.getByTestId('range-segments')).getByRole('tab', { selected: true })).toHaveTextContent('Week');
     for (const id of ['consistency', 'efficiency', 'debt', 'restorative']) expect(screen.getByTestId(`stat-${id}`)).toBeTruthy();
     expect(screen.getByTestId('stat-restorative')).toHaveTextContent(/within 33–48|above 33–48|below 33–48/);
     expect(screen.getByTestId('card-bed-wake-window')).toHaveTextContent(/^\d\d:00 → \d\d:00$/);
-    const week = days.slice(-7);
+    const window = rangeWindow(last?.day ?? '', 'week');
+    const week = days.filter((d) => d.day >= window.from && d.day <= window.to);
+    expect(week.length).toBeGreaterThan(0);
     for (const day of week) expect(screen.getByTestId(`card-bed-wake-bar-${day.day}`)).toBeTruthy();
     expect(screen.getByTestId('chart-asleep')).toBeTruthy();
   });
 
   it('groups six months into weekly bars', async () => {
-    await render(withAppData(<SleepTrendsScreen />));
-    await fireEvent.press(screen.getByText('6M'));
+    await render(withAppData(<SleepScreen />));
+    await fireEvent.press(screen.getByTestId('range-6m'));
     expect(screen.getByText('Averages per week')).toBeTruthy();
     expect(screen.getByTestId('card-stages-trend')).toBeTruthy();
   });

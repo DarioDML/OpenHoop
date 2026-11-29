@@ -36,7 +36,9 @@ import SelfTestRedirect from '@/app/settings/selftest';
 import StatesRedirect from '@/app/settings/states';
 import SleepAlarmRedirect from '@/app/sleep/alarm';
 import SleepJetLagRedirect from '@/app/sleep/jet-lag';
+import SleepLastNightRedirect from '@/app/sleep/last-night';
 import SleepPlannerRedirect from '@/app/sleep/planner';
+import SleepTrendsRedirect from '@/app/sleep/trends';
 
 beforeEach(() => {
   mockRedirect.mockClear();
@@ -102,6 +104,8 @@ describe('retired routes that open a section', () => {
     ['/sleep/planner', SleepPlannerRedirect, '/sleep/tonight', { section: 'planner' }],
     ['/sleep/alarm', SleepAlarmRedirect, '/sleep/tonight', { section: 'alarm' }],
     ['/sleep/jet-lag', SleepJetLagRedirect, '/sleep/tonight', { section: 'trip' }],
+    ['/sleep/last-night', SleepLastNightRedirect, '/sleep', { range: 'day' }],
+    ['/sleep/trends', SleepTrendsRedirect, '/sleep', { range: 'week' }],
   ];
 
   it.each(cases)('%s redirects and keeps its query', async (_old, Route, target, extra) => {

@@ -255,5 +255,19 @@
   "nightHr.statDip": "Dip",
   "nightHr.dipValue": "{value}%",
   "nightHr.note": "Strip = sleep stages. Dip = how far your sleeping heart rate fell below the evening before.",
-  "nightHr.a11y": "Heart rate while asleep: lowest {low} at {time}, average {avg}, highest {high} beats per minute."
+  "nightHr.a11y": "Heart rate while asleep: lowest {low} at {time}, average {avg}, highest {high} beats per minute.",
+
+  "sleepDay.inBed": "In bed",
+  "sleepDay.asleep": "Asleep",
+  "sleepDay.woke": "Woke",
+  "sleepDay.outOfBed": "Out of bed",
+  "sleepDay.nightVitals": "Night vitals",
+  "sleepDay.fromBaseline": "{value} from baseline",
+  "sleepDay.noChange": "change from baseline not known yet",
+  "sleepDay.alarmLine": "Alarm {time} · {mode}",
+  "sleepDay.alarmOff": "Alarm off",
+  "sleepDay.editHint": "Times, naps, removed sleeps",
+  "sleepDay.noNight": "No night recorded for {day}. Wear the band to bed, or add the night by hand under Edit sleep.",
+
+  "lastNight.wakePct": "{pct}% of time in bed"
 }

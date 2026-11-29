@@ -169,10 +169,10 @@ export const CATALOGUE: readonly CatalogueItem[] = [
   { id: 'temp', term: 'skinTemp', labelKey: 'metric.skinTemp', category: 'readiness', level: 'A', href: '/recovery/metric/temp', read: numeric('skinTemp', 1, 'unit.celsius') },
   { id: 'tempDeviation', term: 'skinTempChange', labelKey: 'metric.skinTempDeviation', category: 'readiness', level: 'A', href: '/recovery/metric/temp', read: numeric('skinTempDeviation', 1, 'unit.celsiusDelta') },
   { id: 'sleepScore', term: 'sleepScore', labelKey: 'score.sleep', category: 'sleep', level: 'B', href: '/sleep', read: numeric('sleepScore', 0, null) },
-  { id: 'asleep', term: 'asleep', labelKey: 'metric.asleep', category: 'sleep', level: 'B', href: '/sleep/last-night', read: seconds('asleepH') },
+  { id: 'asleep', term: 'asleep', labelKey: 'metric.asleep', category: 'sleep', level: 'B', href: '/sleep?range=day', read: seconds('asleepH') },
   { id: 'need', term: 'sleepNeed', labelKey: 'metric.need', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepNeedH') },
   { id: 'debt', term: 'sleepDebt', labelKey: 'metric.debt', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepDebtH') },
-  { id: 'consistency', term: 'consistency', labelKey: 'metric.consistency', category: 'sleep', level: 'C', href: '/sleep/trends', read: numeric('consistency', 0, 'unit.percent') },
+  { id: 'consistency', term: 'consistency', labelKey: 'metric.consistency', category: 'sleep', level: 'C', href: '/sleep?range=week', read: numeric('consistency', 0, 'unit.percent') },
   { id: 'load', term: 'load', labelKey: 'score.load', category: 'load', level: 'B', href: '/training', read: shownLoad },
   { id: 'steps', term: 'steps', labelKey: 'metric.steps', category: 'load', level: 'A', href: '/steps', read: numeric('steps', 0, null) },
   {
