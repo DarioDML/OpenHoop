@@ -33,9 +33,14 @@ import SleepScreen from '@/app/(tabs)/sleep';
 import LastNightScreen from '@/app/sleep/last-night';
 import SleepNeedScreen from '@/app/sleep/need';
 import SleepTrendsScreen from '@/app/sleep/trends';
-import HapticAlarmScreen from '@/app/sleep/alarm';
-import SleepPlannerScreen from '@/app/sleep/planner';
-import JetLagScreen from '@/app/sleep/jet-lag';
+import TonightScreen from '@/app/sleep/tonight';
+import { AlarmSection } from '@/ui/sleep/tonight/AlarmSection';
+import { JetLagSection as JetLagScreen } from '@/ui/sleep/tonight/JetLagSection';
+import { PlannerSection } from '@/ui/sleep/tonight/PlannerSection';
+
+const onAlarm = jest.fn();
+const HapticAlarmScreen = () => <AlarmSection fromPlanner={null} />;
+const SleepPlannerScreen = () => <PlannerSection onAlarm={onAlarm} />;
 
 const days = createFixtureDays(FIXTURE_NOW);
 const last = days[days.length - 1];
@@ -51,6 +56,7 @@ function nightPoints(surges: number): HeartRatePoint[] {
 beforeEach(() => {
   mockParams = {};
   mockPush.mockClear();
+  onAlarm.mockClear();
 });
 
 describe('Sleep deep dive', () => {
@@ -408,7 +414,7 @@ describe('Haptic alarm', () => {
   it('takes the planned wake time from the sleep planner', async () => {
     mockParams = { minutes: '405' };
     const save = jest.fn(async () => 'on-band' as const);
-    await render(withAppData(<HapticAlarmScreen />, 'en', { alarmActions: { ...fixtureAlarmActions(), save } }));
+    await render(withAppData(<TonightScreen />, 'en', { alarmActions: { ...fixtureAlarmActions(), save } }));
     expect(screen.getByTestId('alarm-time')).toHaveTextContent('06:45');
     expect(screen.getByTestId('alarm-from-planner')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('alarm-save'));
@@ -425,8 +431,8 @@ describe('Haptic alarm', () => {
   });
 
   it('ignores a damaged planner time', async () => {
-    mockParams = { minutes: '9999' };
-    await render(withAppData(<HapticAlarmScreen />));
+    mockParams = { section: 'alarm', minutes: '9999' };
+    await render(withAppData(<TonightScreen />));
     expect(screen.getByTestId('alarm-time')).toHaveTextContent('07:00');
     expect(screen.queryByTestId('alarm-from-planner')).toBeNull();
   });
@@ -509,7 +515,8 @@ describe('Sleep planner', () => {
   it('sends the planned wake time to the alarm', async () => {
     await render(withAppData(<SleepPlannerScreen />));
     await fireEvent.press(screen.getByTestId('planner-set-alarm'));
-    expect(String(mockPush.mock.calls[0]?.[0])).toMatch(/^\/sleep\/alarm\?minutes=\d+$/);
+    expect(onAlarm).toHaveBeenCalledWith(expect.any(Number));
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });
 

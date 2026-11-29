@@ -239,5 +239,10 @@
   "jetlagx.shiftAlarmHint": "Verzet het trilalarm naar het wektijdstip van elke plandag op de klok van je telefoon, ook op dagen zonder alarm. Een datum met twee wektijden uit het plan houdt het gewone tijdstip.",
   "jetlagx.shiftAlarmSave": "Bewaar eerst het plan om het alarm mee te laten schuiven",
   "jetlagx.shiftAlarmOff": "Zet het trilalarm aan om het mee te laten schuiven",
-  "jetlagx.planLink": "Je reis"
+  "jetlagx.planLink": "Je reis",
+
+  "tonight.title": "Vannacht",
+  "tonight.section.planner": "Planner",
+  "tonight.section.alarm": "Wekker",
+  "tonight.section.trip": "Reis"
 }

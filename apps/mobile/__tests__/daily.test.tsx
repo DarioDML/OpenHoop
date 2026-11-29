@@ -59,11 +59,11 @@ import ReadinessScreen from '@/app/readiness/index';
 import ImpactsScreen from '@/app/recovery/impacts';
 import MetricDetailScreen from '@/app/recovery/metric/[metric]';
 import RecoveryTrendsScreen from '@/app/recovery/trends';
-import SleepAlarmScreen from '@/app/sleep/alarm';
 import SleepScreen from '@/app/(tabs)/sleep';
 import LastNightScreen from '@/app/sleep/last-night';
-import SleepPlannerScreen from '@/app/sleep/planner';
 import SleepTrendsScreen from '@/app/sleep/trends';
+import { AlarmSection } from '@/ui/sleep/tonight/AlarmSection';
+import { PlannerSection } from '@/ui/sleep/tonight/PlannerSection';
 import { defaultUserData } from '@/data/userData';
 
 const days = createFixtureDays(FIXTURE_NOW);
@@ -291,9 +291,9 @@ describe('Home', () => {
     expect(screen.getByTestId('tonight-alarm-state')).toHaveTextContent('Not on the band yet');
     expect(screen.getByTestId('tonight-note')).toHaveTextContent(/Alarm mode: Sleep goal/);
     await fireEvent.press(screen.getByTestId('tonight-alarm'));
-    expect(mockPush).toHaveBeenCalledWith('/sleep/alarm');
+    expect(mockPush).toHaveBeenCalledWith('/sleep/tonight?section=alarm');
     await fireEvent.press(screen.getByTestId('tonight-planner'));
-    expect(mockPush).toHaveBeenCalledWith('/sleep/planner');
+    expect(mockPush).toHaveBeenCalledWith('/sleep/tonight');
   });
 
   it('builds the week card from the weekly plan, one row per goal', async () => {
@@ -562,7 +562,7 @@ describe('Home sub-screens', () => {
     expect(screen.getByTestId('evening-tonight-note')).toHaveTextContent('Bedtime · No alarm set');
     expect(screen.getByTestId('evening-tonight-need')).toHaveTextContent(/^Need tonight: \d+:\d\d · wake around \d\d:\d\d$/);
     await fireEvent.press(screen.getByTestId('card-evening-tonight'));
-    expect(mockPush).toHaveBeenCalledWith('/sleep/planner');
+    expect(mockPush).toHaveBeenCalledWith('/sleep/tonight');
   });
 
   it('asks for the journal when nothing was logged and uses imperial room temperature', async () => {
@@ -682,7 +682,7 @@ describe('Sleep', () => {
   });
 
   it('plans a bedtime and explains what it used', async () => {
-    await render(withAppData(<SleepPlannerScreen />));
+    await render(withAppData(<PlannerSection onAlarm={() => undefined} />));
     expect(screen.getByTestId('plan-bed')).toBeTruthy();
     expect(screen.getByTestId('plan-basis')).toBeTruthy();
     const before = screen.getByTestId('plan-wake').props.children;
@@ -697,7 +697,7 @@ describe('Sleep', () => {
     expect(screen.getByTestId('chart-asleep')).toBeTruthy();
     expect(screen.getByTestId('card-stages-trend')).toBeTruthy();
     expect(screen.getByTestId('stages-avg-deep')).toBeTruthy();
-    await render(withAppData(<SleepAlarmScreen />));
+    await render(withAppData(<AlarmSection fromPlanner={null} />));
     expect(screen.getByTestId('alarm-status-text').props.children).toBe('Off');
   });
 });

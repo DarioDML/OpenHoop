@@ -297,7 +297,7 @@ export default function EveningReviewScreen() {
           </View>
         ))}
       </Card>
-      <Card href="/sleep/planner" accessibilityLabel={t('evening.tonight')} testID="card-evening-tonight" style={{ gap: spacing.md }}>
+      <Card href="/sleep/tonight" accessibilityLabel={t('evening.tonight')} testID="card-evening-tonight" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <AppText variant="cardTitle">{t('evening.tonight')}</AppText>
           <Icon name="chevronRight" color={colors.textMuted} size={18} />
