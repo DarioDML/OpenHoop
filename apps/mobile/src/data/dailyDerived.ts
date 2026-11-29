@@ -1,3 +1,4 @@
+import { sleepEfficiencyPct } from '@openhoop/analytics';
 import type { DayRecord, SleepPeriodRecord } from '@openhoop/core';
 
 import { isLoadDay, sleepNightMet } from './activityDerived';
@@ -273,9 +274,5 @@ export function weekdayInitials(language: 'nl' | 'en'): string[] {
 
 export function sleepEfficiency(day: DayRecord): number | null {
   const { asleepS, inBedS, stages } = day.sleep;
-  if (inBedS === null || inBedS <= 0) return null;
-  const wake = stages?.totals?.wake;
-  const asleep = wake === undefined || asleepS === null ? asleepS : Math.min(asleepS, sleepWindowS(day) - wake);
-  if (asleep === null) return null;
-  return Math.min(100, Math.max(0, Math.round((asleep / inBedS) * 100)));
+  return sleepEfficiencyPct(asleepS, inBedS, stages?.totals?.wake ?? null, sleepWindowS(day));
 }

@@ -17,7 +17,7 @@ const ORDER: readonly SleepStage[] = ['wake', 'light', 'deep', 'rem'];
 const BAR_H = 10;
 const HOUR_S = 3600;
 
-function Hatch({ id, color, width, height }: { id: string; color: string; width: number | string; height: number }): ReactElement {
+export function Hatch({ id, color, width, height }: { id: string; color: string; width: number | string; height: number }): ReactElement {
   return (
     <Svg width={width} height={height}>
       <Defs>

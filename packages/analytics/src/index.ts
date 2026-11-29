@@ -13,7 +13,38 @@ export { BED_LEAD_IN_MAX_S, SLEEP_MAX_HR, groupNights, isAsleepSample, sleepPeri
 export { lowerBound, sortedUnique } from './series';
 export { DEFAULT_CALIBRATION, effectiveMaxHr } from './calibration';
 export type { Calibration, Profile } from './calibration';
-export { CONSISTENCY_MIN_NIGHTS, CONSISTENCY_NIGHTS, debtMs, sleepConsistency, sleepNeedMs, sleepScore, strainNeedMs } from './sleepNeed';
+export {
+  CONSISTENCY_MIN_NIGHTS,
+  CONSISTENCY_NIGHTS,
+  HR_DIP_MIN_AWAKE_S,
+  SLEEP_BANK_CAP_S,
+  SLEEP_BANK_MIN_NIGHTS,
+  SLEEP_BANK_NIGHTS,
+  SLEEP_BANK_TAU_NIGHTS,
+  SLEEP_EFFICIENCY_GOOD,
+  awakeMeanHr,
+  debtMs,
+  heartRateDip,
+  sleepBankS,
+  sleepConsistency,
+  sleepEfficiencyPct,
+  sleepMeanHr,
+  sleepNeedMs,
+  sleepScore,
+  sleepScoreRaw,
+  strainNeedMs,
+} from './sleepNeed';
+export {
+  SRI_MAX_PAIRS,
+  SRI_MIN_PAIRS,
+  SRI_MIN_SAMPLES_PER_MINUTE,
+  SRI_WINDOW_DAYS,
+  regularityPairs,
+  sleepRegularity,
+  sleepRegularityDaysNeeded,
+  sleepStateRuns,
+} from './regularity';
+export type { SleepStateRun, StateInputs } from './regularity';
 export { READINESS_CALIBRATING_NIGHTS, readiness } from './readiness';
 export type { ReadinessNight, ReadinessResult } from './readiness';
 export { COMPARISON_MIN_HELD_OUT, LOA_Z, agreement, chronologicalSplit, concordance, noWorse } from './agreement';

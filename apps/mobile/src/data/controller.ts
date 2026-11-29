@@ -87,6 +87,7 @@ import {
   listEcgRecordings,
   recordEcg,
   readNightNow,
+  type RecentWake,
   stopEcg,
   type EcgSummary,
   rebuildStaleSamples,
@@ -148,7 +149,7 @@ import {
 import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
 import type { StrengthSession } from '@openhoop/core';
 import { calculationPreview, loadAlgoChoices, type AlgoChoices, type CandidateMetric } from '@openhoop/core';
-import { ALGO, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
+import { ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
 import { spo2Windows } from '@openhoop/analytics';
 import type { Profile as AnalyticsProfile } from '@openhoop/analytics';
@@ -195,6 +196,7 @@ import {
   type WakeOverride,
 } from './alarm';
 import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, rearmDue, smartWakeDecision, wakeJob, windowStart } from './smartWake';
+import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, serializeSmartWakeLog, type SmartRingReason } from './smartWakeLog';
 import { jetLagWakeOverrides } from './jetLag';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
 import { newestChanged } from './bodyComposition';
@@ -522,7 +524,7 @@ export class AppController {
       healthConnect: { availability: 'checking', granted: [], state: defaultHealthConnectState(), syncing: false },
       activities: [],
       pendingDelete: null,
-      alarm: { plan: DEFAULT_ALARM_PLAN, armed: null, events: [], problem: null, smartAvailable: false },
+      alarm: { plan: DEFAULT_ALARM_PLAN, armed: null, events: [], problem: null, smartAvailable: false, smartLog: [] },
       ecgRecordings: [],
       ecgWrist: 'left',
       ecgLive: IDLE_ECG,
@@ -683,7 +685,12 @@ export class AppController {
       inbox: this.notificationState.inbox,
       healthConnect: { ...this.snapshot.healthConnect, state: healthConnectState },
       strength,
-      alarm: { ...this.snapshot.alarm, plan: parseAlarmPlan(await store.getSetting(ALARM_PLAN_KEY)), smartAvailable: this.smartWake.available() },
+      alarm: {
+        ...this.snapshot.alarm,
+        plan: parseAlarmPlan(await store.getSetting(ALARM_PLAN_KEY)),
+        smartAvailable: this.smartWake.available(),
+        smartLog: parseSmartWakeLog(await store.getSetting(SMART_WAKE_LOG_KEY)),
+      },
       ecgWrist: (await store.getSetting(ECG_WRIST_KEY)) === 'right' ? 'right' : 'left',
       motion: { ...this.snapshot.motion, highRate: (await store.getSetting(HIGH_RATE_MOTION_KEY)) === '1' },
     });
@@ -784,7 +791,29 @@ export class AppController {
     const sleepEdits = row === null ? [] : await store.listSleepEdits(row.id);
     const activities = row === null ? [] : await this.activityStore().list(row.id);
     this.patch({ days, sleepEdits, activities });
+    if (row !== null) await this.judgeSmartRings(row.id);
     void this.refreshWidgets();
+  }
+
+  private async judgeSmartRings(deviceId: number): Promise<void> {
+    const { store } = this.requireApp();
+    const log = parseSmartWakeLog(await store.getSetting(SMART_WAKE_LOG_KEY));
+    const range = await store.sampleRange(deviceId);
+    const open = log.filter((ring) => ring.morning === null && range !== null && range.last > ring.rangAt);
+    if (open.length === 0) return;
+    const epochs = (await Promise.all(open.map((ring) => store.sleepStagesBetween(deviceId, ring.epochT - STAGE_EPOCH_S, ring.epochT + STAGE_EPOCH_S)))).flat();
+    const judged = fillMorning(log, epochs);
+    if (judged.every((ring, i) => ring.morning === log[i]?.morning)) return;
+    await store.setSetting(SMART_WAKE_LOG_KEY, serializeSmartWakeLog(judged));
+    this.patchAlarm({ smartLog: judged });
+  }
+
+  private async logSmartRing(rangAt: number, reason: SmartRingReason, epoch: RecentWake | null): Promise<void> {
+    if (epoch === null) return;
+    const { store } = this.requireApp();
+    const log = appendRing(parseSmartWakeLog(await store.getSetting(SMART_WAKE_LOG_KEY)), { rangAt, epochT: epoch.t, reason, live: epoch.stage, morning: null });
+    await store.setSetting(SMART_WAKE_LOG_KEY, serializeSmartWakeLog(log));
+    this.patchAlarm({ smartLog: log });
   }
 
   private activityStore(): ActivityStore {
@@ -1342,13 +1371,13 @@ export class AppController {
       });
       if (decision.kind === 'check') this.queueSmartCheck(decision.at);
       else if (decision.kind === 'band') this.queueRearm(smart.live.wakeAt + REARM_AFTER_S);
-      else await this.ringSmartWake(smart.plan, smart.live);
+      else await this.ringSmartWake(smart.plan, smart.live, decision.reason, night.recent?.at(-1) ?? null);
     } catch (error) {
       this.patchAlarm({ problem: alarmProblem(error) });
     }
   };
 
-  private async ringSmartWake(plan: AlarmPlan, live: ArmedAlarm): Promise<void> {
+  private async ringSmartWake(plan: AlarmPlan, live: ArmedAlarm, reason: SmartRingReason, epoch: RecentWake | null): Promise<void> {
     await this.exclusive(async () => {
       const conn = await this.ensureConnection();
       const { store } = this.requireApp();
@@ -1358,6 +1387,7 @@ export class AppController {
       const rang: ArmedAlarm = { ...live, rangEarlyAt: rangAt };
       await store.setSetting(armedAlarmKey(conn.deviceId), serializeArmedAlarm(rang));
       this.patchAlarm({ armed: rang, problem: null });
+      await this.logSmartRing(rangAt, reason, epoch);
       this.smartWake.cancel();
       const following = followingWakeAt(plan.minutes, live.wakeAt, plan.days, this.alarmOverrides());
       try {

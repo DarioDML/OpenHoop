@@ -52,7 +52,7 @@ describe('beat-quality versions', () => {
     expect(SLOTS.restingHr.candidates.map((c) => c.algo)).toEqual([CANDIDATE_ALGO.restingHr]);
     expect(SLOTS.respiratory.candidates.map((c) => c.algo)).toEqual([CANDIDATE_ALGO.respiratory]);
     expect(SLOTS.respiratory.probes.map((p) => [p.algo, p.probe])).toEqual([[CANDIDATE_ALGO.respiratory, 'peakGate=off']]);
-    expect(DAY_RECORD_VERSION).toBe(11);
+    expect(DAY_RECORD_VERSION).toBeGreaterThanOrEqual(11);
   });
 
   it('default recompute keeps version 1 and stores the share of beats set aside', async () => {

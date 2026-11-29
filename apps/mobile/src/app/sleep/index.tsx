@@ -37,6 +37,7 @@ import { PARITY } from '@/ui/parity';
 import { ScoreRing } from '@/ui/ScoreRing';
 import { ContributorRow } from '@/ui/sleep/ContributorRow';
 import { NeedBar, NeedLegend } from '@/ui/sleep/NeedBar';
+import { RegularityCard } from '@/ui/sleep/RegularityCard';
 import { needReasonKey } from '@/ui/sleep/needReason';
 import { useNightHeartRate } from '@/ui/sleep/useNightHeartRate';
 import { SleepTimeline } from '@/ui/SleepTimeline';
@@ -181,6 +182,8 @@ export default function SleepScreen() {
           </AppText>
         </View>
       </Card>
+
+      <RegularityCard days={days} index={index} />
 
       <Card href="/sleep/need" testID="link-need" accessibilityLabel={t('metric.need')} style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.md }}>

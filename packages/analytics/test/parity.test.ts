@@ -185,7 +185,8 @@ describe('parity with wearable5.0 experimental.py', () => {
 
 describe('parity with wearable5.0 score_formulas.py', () => {
   it('debtMs matches debt_ms', () => {
-    for (const c of fx.scores.debtMs) expect(debtMs(c.need, c.asleep, c.rem)).toBe(c.expected);
+    // OpenHoop removed the reference project's REM factor, so only cases at or below its REM switch apply.
+    for (const c of fx.scores.debtMs.filter((x) => x.rem <= 6_800_000)) expect(debtMs(c.need, c.asleep)).toBe(c.expected);
   });
 
   it('strainNeedMs matches strain_need_ms', () => {

@@ -11,6 +11,7 @@ import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
 import type { AlarmView } from '@/data/types';
 
 import { FIXTURE_NOW, fixtureAlarmActions, withAppData } from './support/appData';
+import { regularityDays } from './support/regularityDays';
 
 let mockParams: Record<string, string | string[] | undefined> = {};
 const mockPush = jest.fn();
@@ -149,6 +150,117 @@ describe('Last night', () => {
   });
 });
 
+describe('Sleep regularity card', () => {
+  const cardText = (): string => {
+    const node = screen.getByTestId('card-regularity');
+    const parts: string[] = [];
+    const walk = (n: unknown): void => {
+      if (typeof n === 'string') parts.push(n);
+      else if (Array.isArray(n)) n.forEach(walk);
+      else if (typeof n === 'object' && n !== null && 'children' in n) walk((n as { children: unknown }).children);
+    };
+    walk(node.children);
+    return parts.join(' ');
+  };
+
+  it('the card shows the index', async () => {
+    await render(withAppData(<SleepScreen />, 'en', { days: regularityDays({ lateNightH: { 12: 2 }, napAtH: { 10: 14 } }) }));
+    expect(screen.getByTestId('regularity-value')).toHaveTextContent(/^\d+$/);
+    expect(screen.getByTestId('regularity-summary')).toHaveTextContent(/^How alike your last 7 days were in sleep and wake timing, naps included\. The week before: 100\.$/);
+    expect(screen.getByTestId('regularity-note')).toHaveTextContent("Monday's late night and Sunday's nap made the days less alike.");
+    expect(screen.getAllByTestId(/^regularity-row-/)).toHaveLength(7);
+    expect(screen.getByTestId('regularity-legend')).toHaveTextContent(/Asleep.*Awake.*No data/);
+    expect(screen.queryByTestId('regularity-expected')).toBeNull();
+  });
+
+  it('the card shows a day without data as missing, not awake', async () => {
+    await render(withAppData(<SleepScreen />, 'nl', { days: regularityDays({ missing: [10] }) }));
+    expect(screen.getByTestId('regularity-value')).toHaveTextContent('100');
+    expect(screen.getByTestId('regularity-note')).toHaveTextContent('Zondag heeft geen gegevens. Die dag telt niet mee en wordt niet als wakker geteld.');
+    await fireEvent.press(screen.getByTestId('regularity-name'));
+    expect(screen.getByTestId('regularity-sheet-now-sub')).toHaveTextContent('Op 100. Berekend uit 6 dagen, zondag niet meegeteld.');
+  });
+
+  it('the card shows the days still needed', async () => {
+    await render(withAppData(<SleepScreen />, 'en', { days: regularityDays({ count: 4 }) }));
+    expect(screen.getByTestId('regularity-needs')).toHaveTextContent('Needs 3 more days');
+    expect(screen.getByTestId('regularity-needs-body')).toHaveTextContent('Sleep regularity compares each day with the next, so it needs 5 days compared in the last 7. You have 2.');
+    await fireEvent.press(screen.getByTestId('regularity-name'));
+    expect(screen.getByTestId('regularity-sheet-now-sub')).toHaveTextContent('2 of the 5 compared days it needs. Expected Sat 28 Nov.');
+    expect(screen.getByTestId('regularity-sheet')).toHaveTextContent(/5 of the last 7 days compared.*A day without data takes up to two comparisons away\./);
+    expect(screen.getByTestId('regularity-expected')).toHaveTextContent(/Expected Sat 28 Nov.*If you wear the band day and night until then\./);
+    expect(screen.getByTestId('regularity-row-2026-11-19-none')).toBeTruthy();
+    expect(screen.queryByTestId('regularity-value')).toBeNull();
+  });
+
+  it('opens its explain sheet with both weeks and the sources', async () => {
+    await render(withAppData(<SleepScreen />, 'en', { days: regularityDays() }));
+    await fireEvent.press(screen.getByTestId('regularity-name'));
+    const sheet = screen.getByTestId('regularity-sheet');
+    expect(sheet).toHaveTextContent(/The Sleep Regularity Index takes pairs of moments exactly 24 hours apart/);
+    expect(screen.getByTestId('regularity-sheet-now')).toHaveTextContent('100');
+    expect(screen.getByTestId('regularity-sheet-now-sub')).toHaveTextContent('Out of 100, 19 to 25 Nov');
+    expect(screen.getByTestId('regularity-sheet-before')).toHaveTextContent('100');
+    expect(screen.getByTestId('regularity-sheet-before-sub')).toHaveTextContent('12 to 18 Nov');
+    expect(sheet).toHaveTextContent(/A study of about 60,000 people found a median of 81\./);
+    expect(sheet).toHaveTextContent(/Left out, never counted as awake\./);
+    expect(screen.getByTestId('regularity-sheet-basis')).toHaveTextContent('Based on: Phillips 2017; Windred 2024');
+  });
+
+  it('the card never calls a value good or bad', async () => {
+    for (const week of [{}, { count: 4 }, { missing: [10] }, { lateNightH: { 12: 2 } }]) {
+      for (const language of ['en', 'nl'] as const) {
+        await render(withAppData(<SleepScreen />, language, { days: regularityDays(week) }));
+        expect(cardText()).not.toMatch(/good|bad|poor|great|excellent|healthy|optimal|goed|slecht|gezond|uitstekend|optimaal/i);
+      }
+    }
+  });
+});
+
+describe('Heart-rate dip and sleep bank', () => {
+  const lastDay = (patch: (d: NonNullable<typeof last>) => NonNullable<typeof last>) => {
+    if (last === undefined) throw new Error('no fixture day');
+    return [...days.slice(0, -1), patch(last)];
+  };
+
+  it('last night shows the heart-rate dip with its explain sheet', async () => {
+    const withDip = lastDay((d) => ({ ...d, sleep: { ...d.sleep, hrDip: { value: 21.4, reason: null, coverage: 1, algo: 'sleep.hr-dip@1' } } }));
+    await render(withAppData(<LastNightScreen />, 'en', { days: withDip }));
+    expect(screen.getByTestId('row-hr-dip')).toHaveTextContent(/Heart-rate dip.*21 %/);
+    await fireEvent.press(screen.getByTestId('row-hr-dip-name'));
+    expect(screen.getByTestId('about-sheet')).toHaveTextContent(/How much lower your heart rate was asleep than awake/);
+    expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Baka 2021');
+  });
+
+  it('a rise in heart rate stays a number without a label', async () => {
+    const rise = lastDay((d) => ({ ...d, sleep: { ...d.sleep, hrDip: { value: -4.6, reason: null, coverage: 1, algo: 'sleep.hr-dip@1' } } }));
+    await render(withAppData(<LastNightScreen />, 'nl', { days: rise }));
+    expect(screen.getByTestId('row-hr-dip')).toHaveTextContent(/Hartslagdaling.*−5 %/);
+  });
+
+  it('says why the dip is missing', async () => {
+    const thin = lastDay((d) => ({ ...d, sleep: { ...d.sleep, hrDip: { value: null, reason: 'low-coverage', coverage: null, algo: 'sleep.hr-dip@1' } } }));
+    await render(withAppData(<LastNightScreen />, 'en', { days: thin }));
+    expect(screen.getByTestId('row-hr-dip-why')).toBeTruthy();
+  });
+
+  it('the need screen shows the sleep bank', async () => {
+    const banked = lastDay((d) => ({ ...d, sleep: { ...d.sleep, bank: { value: 12_292, reason: null, coverage: 1, algo: 'sleep.bank@1' } } }));
+    await render(withAppData(<SleepNeedScreen />, 'en', { days: banked }));
+    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/Sleep bank \(14 nights\).*3 h 25 min/);
+    await fireEvent.press(screen.getByTestId('row-sleep-bank-name'));
+    expect(screen.getByTestId('about-sheet')).toHaveTextContent(/does not change Sleep need or the Sleep score/);
+    expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Kitamura 2016; Rajdev 2013');
+  });
+
+  it('says how many nights the bank still needs', async () => {
+    const early = lastDay((d) => ({ ...d, sleep: { ...d.sleep, bank: { value: null, reason: 'needs-history', coverage: null, algo: 'sleep.bank@1' } } }));
+    await render(withAppData(<SleepNeedScreen />, 'nl', { days: early }));
+    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/Slaapbank \(14 nachten\)/);
+    expect(screen.getByTestId('row-sleep-bank-why')).toBeTruthy();
+  });
+});
+
 describe('Sleep need', () => {
   it('builds tonight\'s need from its parts with signed amounts', async () => {
     await render(withAppData(<SleepNeedScreen />));
@@ -200,7 +312,7 @@ describe('Sleep trends', () => {
 });
 
 describe('Haptic alarm', () => {
-  const alarm = (patch: Partial<AlarmView> = {}): AlarmView => ({ plan: { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 6 * 60 + 50 }, armed: null, events: [], problem: null, smartAvailable: true, ...patch });
+  const alarm = (patch: Partial<AlarmView> = {}): AlarmView => ({ plan: { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 6 * 60 + 50 }, armed: null, events: [], problem: null, smartAvailable: true, smartLog: [], ...patch });
 
   it('maps the alarm types and the smart window onto the smart wake modes', async () => {
     const save = jest.fn(async () => 'on-band' as const);
@@ -395,7 +507,7 @@ describe('Jet lag plan', () => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     const trip: SavedJetLagPlan = { ...TRIP, departureDate: localIso(tomorrow), homeZone: 'Europe/Brussels', destZone: 'America/New_York' };
-    const alarmView: AlarmView = { plan: { ...DEFAULT_ALARM_PLAN, enabled: true }, armed: null, events: [], problem: null, smartAvailable: true };
+    const alarmView: AlarmView = { plan: { ...DEFAULT_ALARM_PLAN, enabled: true }, armed: null, events: [], problem: null, smartAvailable: true, smartLog: [] };
     await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarmView, userData: { ...defaultUserData(), onboardingDone: true, jetLagPlan: trip, jetLagShiftAlarm: true } }));
     expect(screen.getByTestId('alarm-jetlag')).toHaveTextContent(/^Your jet lag plan moves the next alarm to /);
     await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarmView, userData: { ...defaultUserData(), onboardingDone: true, jetLagPlan: trip, jetLagShiftAlarm: false } }));

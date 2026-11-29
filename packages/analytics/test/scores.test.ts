@@ -2,16 +2,28 @@ import { describe, expect, it } from 'vitest';
 import {
   ALGO,
   DEFAULT_CALIBRATION,
+  HR_DIP_MIN_AWAKE_S,
+  SLEEP_BANK_CAP_S,
+  SLEEP_BANK_MIN_NIGHTS,
+  SLEEP_BANK_NIGHTS,
+  SLEEP_BANK_TAU_NIGHTS,
+  SLEEP_EFFICIENCY_GOOD,
   dayLoad,
   debtMs,
   detectWorkouts,
   effectiveMaxHr,
   hrrZoneFloors,
   isZoneFloors,
+  awakeMeanHr,
+  heartRateDip,
   readiness,
+  sleepBankS,
   sleepConsistency,
+  sleepEfficiencyPct,
+  sleepMeanHr,
   sleepNeedMs,
   sleepScore,
+  sleepScoreRaw,
   strainNeedMs,
   zoneIndex,
   zoneSeconds,
@@ -22,15 +34,10 @@ import { lcg, sample } from './helpers';
 const T0 = 1_764_000_000;
 
 describe('sleep need', () => {
-  it('ports the reference self-test assertions for debt', () => {
-    expect(debtMs(30e6, 20e6, 5e6)).toBe(5_000_000);
-    expect(debtMs(30e6, 20e6, 7e6)).toBe(6_428_571);
-    expect(debtMs(40e6, 20e6, 0)).toBe(7_668_000);
-    expect(debtMs(20e6, 25e6, 0)).toBe(0);
-  });
-
-  it('unknown REM uses the 1/2 factor', () => {
-    expect(debtMs(30e6, 20e6, null)).toBe(5_000_000);
+  it('debt is half the shortfall', () => {
+    expect(debtMs(30e6, 20e6)).toBe(5_000_000);
+    expect(debtMs(40e6, 20e6)).toBe(7_668_000);
+    expect(debtMs(20e6, 25e6)).toBe(0);
   });
 
   it('sleep need is baseline plus debt plus strain need minus naps', () => {
@@ -57,6 +64,123 @@ describe('sleep score', () => {
     expect(huge.ok && huge.value).toBeLessThanOrEqual(100);
     expect(huge.ok && huge.value).toBeGreaterThan(98);
     expect(sleepScore({ asleepMs: 0, needMs: 30e6, consistency: null })).toMatchObject({ ok: false, reason: 'no-sleep' });
+  });
+});
+
+describe('sleep bank', () => {
+  const NEED = 8 * 3600;
+  const short = (hours: number) => ({ needS: NEED, asleepS: NEED - hours * 3600 });
+  const even = { needS: NEED, asleepS: NEED };
+
+  it('weighs 14 nights with a four-night fade and a 10-hour cap', () => {
+    expect(SLEEP_BANK_NIGHTS).toBe(14);
+    expect(SLEEP_BANK_TAU_NIGHTS).toBe(4);
+    expect(SLEEP_BANK_CAP_S).toBe(36_000);
+    expect(SLEEP_BANK_MIN_NIGHTS).toBe(7);
+  });
+
+  it('14 nights each an hour short add up to about 3.4 hours', () => {
+    const bank = sleepBankS(Array.from({ length: 14 }, () => short(1)));
+    expect(bank).toMatchObject({ ok: true, algo: ALGO.sleepBank, coverage: 1 });
+    expect(bank.ok && bank.value).toBeCloseTo(12_292, 0);
+  });
+
+  it('a short last night counts most', () => {
+    const bank = sleepBankS([short(2), ...Array.from({ length: 13 }, () => even)]);
+    expect(bank.ok && bank.value).toBeCloseTo(5_607, 0);
+  });
+
+  it('a short night a week back has mostly faded', () => {
+    const nights = Array.from({ length: 14 }, (_, i) => (i === 6 ? short(2) : even));
+    const bank = sleepBankS(nights);
+    expect(bank.ok && bank.value).toBeCloseTo(1_251, 0);
+  });
+
+  it('is capped at 10 hours', () => {
+    expect(sleepBankS(Array.from({ length: 14 }, () => short(3)))).toMatchObject({ ok: true, value: 36_000 });
+  });
+
+  it('surplus nights add nothing', () => {
+    const surplus = { needS: NEED, asleepS: NEED + 3 * 3600 };
+    const nights = [surplus, short(2), ...Array.from({ length: 12 }, () => even)];
+    const bank = sleepBankS(nights);
+    expect(bank.ok && bank.value).toBeCloseTo(7_200 * Math.exp(-2 / 4), 6);
+    expect(sleepBankS(Array.from({ length: 14 }, () => surplus))).toMatchObject({ ok: true, value: 0 });
+  });
+
+  it('nights without a value add nothing and fewer than 7 known nights need history', () => {
+    const unknown = { needS: null, asleepS: null };
+    const seven = [short(1), unknown, ...Array.from({ length: 6 }, () => even)];
+    expect(sleepBankS(seven)).toMatchObject({ ok: true, coverage: 7 / 14 });
+    expect(sleepBankS(seven).ok && sleepBankS(seven)).toMatchObject({ value: expect.closeTo(3_600 * Math.exp(-1 / 4), 6) });
+    expect(sleepBankS([short(1), ...Array.from({ length: 5 }, () => even), unknown])).toMatchObject({ ok: false, reason: 'needs-history', algo: ALGO.sleepBank });
+  });
+
+  it('only the last 14 nights count', () => {
+    const nights = [...Array.from({ length: 14 }, () => even), short(5)];
+    expect(sleepBankS(nights)).toMatchObject({ ok: true, value: 0 });
+  });
+});
+
+describe('heart-rate dip', () => {
+  const hr = (from: number, seconds: number, value: number): Sample[] => Array.from({ length: seconds }, (_, i) => sample(from + i, { hr: value }));
+
+  it('is the drop from the awake mean in percent, a rise stays a number', () => {
+    expect(heartRateDip(56, 70)).toMatchObject({ ok: true, algo: ALGO.hrDip, coverage: 1 });
+    expect(heartRateDip(56, 70).ok && heartRateDip(56, 70)).toMatchObject({ value: expect.closeTo(20, 9) });
+    expect(heartRateDip(63, 60)).toMatchObject({ ok: true, value: expect.closeTo(-5, 9) });
+  });
+
+  it('needs 4 hours of awake heart rate', () => {
+    expect(HR_DIP_MIN_AWAKE_S).toBe(14_400);
+    const day = hr(T0, 3 * 3600, 70);
+    expect(awakeMeanHr(day, [], T0, T0 + 86_400)).toBeNull();
+    expect(heartRateDip(56, awakeMeanHr(day, [], T0, T0 + 86_400))).toMatchObject({ ok: false, reason: 'low-coverage', algo: ALGO.hrDip });
+    expect(heartRateDip(null, 70)).toMatchObject({ ok: false, reason: 'no-sleep' });
+  });
+
+  it('seconds inside a nap are not awake', () => {
+    const samples = [...hr(T0, 5 * 3600, 70), ...hr(T0 + 5 * 3600, 3600, 50), ...hr(T0 + 6 * 3600, 3600, 70)];
+    const nap = { start: T0 + 5 * 3600, end: T0 + 6 * 3600 };
+    expect(awakeMeanHr(samples, [nap], T0, T0 + 86_400)).toBeCloseTo(70, 9);
+    expect(awakeMeanHr(samples, [nap], T0 + 3600, T0 + 86_400)).toBeCloseTo(70, 9);
+    expect(awakeMeanHr(samples, [nap], T0 + 2 * 3600, T0 + 86_400)).toBeCloseTo(70, 9);
+    expect(awakeMeanHr(samples, [nap], T0 + 2 * 3600 + 1, T0 + 86_400)).toBeNull();
+    expect(sleepMeanHr(samples, [nap])).toBeCloseTo(50, 9);
+    expect(sleepMeanHr(samples, [])).toBeNull();
+  });
+
+  it('skips seconds without heart rate', () => {
+    const samples = [...hr(T0, 4 * 3600, 60), ...Array.from({ length: 3600 }, (_, i) => sample(T0 + 4 * 3600 + i))];
+    expect(awakeMeanHr(samples, [], T0, T0 + 86_400)).toBeCloseTo(60, 9);
+  });
+});
+
+describe('sleep efficiency', () => {
+  it('85 % is the good mark', () => {
+    expect(SLEEP_EFFICIENCY_GOOD).toBe(85);
+  });
+
+  it('matches the app rule: asleep over in bed, stage wake caps asleep inside the window', () => {
+    expect(sleepEfficiencyPct(31_860, 37_200, 0, 31_860)).toBe(86);
+    expect(sleepEfficiencyPct(27_000, 28_800, 3_600, 28_800)).toBe(88);
+    expect(sleepEfficiencyPct(27_000, 28_800, null, 28_800)).toBe(94);
+    expect(sleepEfficiencyPct(27_000, 28_800, 40_000, 28_800)).toBe(0);
+    expect(sleepEfficiencyPct(27_000, null, 0, 28_800)).toBeNull();
+    expect(sleepEfficiencyPct(null, 28_800, 0, 28_800)).toBeNull();
+  });
+});
+
+describe('raw sleep score', () => {
+  it('is the unclamped version-1 value', () => {
+    const tiny = { asleepMs: 1e6, needMs: 30e6, consistency: 50 };
+    expect(sleepScoreRaw(tiny)).toBeLessThan(0);
+    expect(sleepScore(tiny)).toMatchObject({ ok: true, value: 0 });
+    const usual = { asleepMs: 27e6, needMs: 30e6, consistency: 70 };
+    const score = sleepScore(usual);
+    expect(score.ok && score.value).toBeCloseTo(sleepScoreRaw(usual) ?? Number.NaN, 9);
+    expect(sleepScoreRaw({ asleepMs: 0, needMs: 30e6, consistency: null })).toBeNull();
+    expect(sleepScoreRaw({ asleepMs: 27e6, needMs: 0, consistency: null })).toBeNull();
   });
 });
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SLEEP_STAGES } from '@openhoop/analytics';
 import type { Sample } from '@openhoop/analytics';
 import { awakeNow, nightNow } from '../src/index';
 
@@ -24,6 +25,13 @@ describe('nightNow', () => {
     expect(night.recent?.length).toBeGreaterThan(0);
     expect(night.awake).toBe(false);
     for (const epoch of night.recent ?? []) expect(epoch.wake + epoch.light).toBeLessThanOrEqual(1);
+  });
+
+  it('recent epochs carry the live stage', () => {
+    const samples = [...stretch(NOW - 7 * 3600 - 600, NOW - 7 * 3600, 'WAKE', 70), ...stretch(NOW - 7 * 3600, NOW, 'SLEEP', 52)];
+    const recent = nightNow(samples, NOW).recent ?? [];
+    expect(recent.length).toBeGreaterThan(0);
+    for (const epoch of recent) expect(SLEEP_STAGES).toContain(epoch.stage);
   });
 
   it('reports no ongoing night once the sleep ended long ago, and that the wearer is awake', () => {

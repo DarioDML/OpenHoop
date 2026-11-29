@@ -9,8 +9,6 @@ export interface Profile {
 
 export interface Calibration {
   debtFactorLow: number;
-  debtFactorHigh: number;
-  debtRemSwitchMs: number;
   debtCapMs: number;
   strainNeedScaleMs: number;
   strainNeedExponent: number;
@@ -39,8 +37,6 @@ export interface Calibration {
 
 export const DEFAULT_CALIBRATION: Readonly<Calibration> = Object.freeze({
   debtFactorLow: 1 / 2,
-  debtFactorHigh: 9 / 14,
-  debtRemSwitchMs: 6_800_000,
   debtCapMs: 7_668_000,
   strainNeedScaleMs: 25995.162137,
   strainNeedExponent: 0.728090984,

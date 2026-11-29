@@ -23,6 +23,7 @@ export * from './algoChoices';
 export * from './pipeline';
 export type * from './day/inputs';
 export * from './day/shadow';
+export { regularityRuns, regularityWindowEnd } from './day/regularity';
 export * from './preview';
 export * from './comparison';
 export * from './redecode';

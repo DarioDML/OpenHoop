@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { DEFAULT_ALARM_PLAN, type AlarmPlan } from '@/data/alarm';
 import type { AlarmView } from '@/data/types';
+import { allTranslations } from '@/i18n';
 
 import { fixtureAlarmActions, withAppData } from './support/appData';
 
@@ -27,7 +28,7 @@ function inHours(hours: number): number {
 }
 
 function alarm(patch: Partial<AlarmView>): AlarmView {
-  return { plan: DEFAULT_ALARM_PLAN, armed: null, events: [], problem: null, smartAvailable: true, ...patch };
+  return { plan: DEFAULT_ALARM_PLAN, armed: null, events: [], problem: null, smartAvailable: true, smartLog: [], ...patch };
 }
 
 describe('Haptic alarm', () => {
@@ -120,6 +121,32 @@ describe('Haptic alarm', () => {
     await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: PLAN, armed: { wakeAt, armedAt: inHours(-8), confirmed: true, rangEarlyAt: inHours(-0.5) } }) }));
     expect(screen.getByTestId('alarm-status-text').props.children).toMatch(/^Rings /);
     expect(screen.getByTestId('alarm-rang-early').props.children).toMatch(/^Rang early at \d\d:\d\d$/);
+  });
+
+  it('the alarm screen shows the audit row', async () => {
+    const at = inHours(-30);
+    const smartLog = [
+      { rangAt: at, epochT: at - 40, reason: 'light' as const, live: 'light' as const, morning: 'deep' as const },
+      { rangAt: at + 86_400, epochT: at + 86_360, reason: 'light' as const, live: 'light' as const, morning: 'light' as const },
+      { rangAt: at + 90_000, epochT: at + 89_960, reason: 'awake' as const, live: 'wake' as const, morning: null },
+    ];
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: { ...PLAN, mode: 'window' }, smartLog }) }));
+    expect(screen.getByTestId('alarm-audit').props.children).toBe('Checked the next morning: 2 smart rings, 1 in deep sleep by then');
+    await render(withAppData(<HapticAlarmScreen />, 'nl', { alarm: alarm({ plan: { ...PLAN, mode: 'window' }, smartLog: smartLog.slice(0, 1) }) }));
+    expect(screen.getByTestId('alarm-audit').props.children).toBe('De volgende ochtend nagekeken: 1 slim wekmoment, waarvan 1 toen in diepe slaap');
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: { ...PLAN, mode: 'window' }, smartLog: smartLog.slice(2) }) }));
+    expect(screen.queryByTestId('alarm-audit')).toBeNull();
+  });
+
+  it('no smart-wake copy promises less grogginess or light sleep', () => {
+    const smartKey = /^(alarm\.smart\.|alarmx\.(green|smart|audit|goal)|sleepx\.alarm)/;
+    for (const language of ['en', 'nl'] as const) {
+      const entries = Object.entries(allTranslations[language]).filter(([key]) => smartKey.test(key));
+      expect(entries.length).toBeGreaterThan(8);
+      for (const [key, value] of entries) expect([key, value]).not.toEqual([key, expect.stringMatching(/groggy|\bsuf|light sleep|light-sleep|light moment|lichte slaap|licht moment|fris wakker|refreshed/i)]);
+    }
+    expect(allTranslations.en['alarmx.greenHint']).toMatch(/tries to avoid waking you from deep sleep/);
+    expect(allTranslations.nl['alarmx.greenHint']).toMatch(/probeert je niet uit diepe slaap te wekken/);
   });
 
   it('shows the planned time on the planner card', async () => {
