@@ -387,7 +387,13 @@ describe('Readiness 7-day HRV and unusual night', () => {
     await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords({ [lastIndex]: building }) }));
     expect(screen.getByTestId('card-hrv-trend-status')).toHaveTextContent('Still learning your normal');
     expect(screen.getByTestId('card-hrv-trend-value')).toHaveTextContent('58 ms');
-    expect(screen.getByTestId('card-hrv-trend-sub')).toHaveTextContent('This is your 7-day average. Your normal needs 28 nights to compare it with, and you have 16.');
+    expect(screen.getByTestId('card-hrv-trend-sub')).toHaveTextContent('This is your 7-day average. Your normal comes from the 28 nights before this week. You have 16 of them so far.');
+    await render(withAppData(<ReadinessScreen />, 'nl', { days: withRecords({ [lastIndex]: building }) }));
+    expect(screen.getByTestId('card-hrv-trend-sub')).toHaveTextContent('Dit is je gemiddelde over 7 dagen. Je normaal komt uit de 28 nachten voor deze week. Daarvan heb je er nu 16.');
+    await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords({ [lastIndex]: { ...building, referenceNights: 0 } }) }));
+    expect(screen.getByTestId('card-hrv-trend-sub')).toHaveTextContent('This is your 7-day average. Your normal comes from the 28 nights before this week. You have 0 of them so far.');
+    expect(screen.getByTestId('card-hrv-trend-progress')).toHaveProp('accessibilityLabel', '0 of 28 nights');
+    await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords({ [lastIndex]: building }) }));
     expect(screen.getByTestId('card-hrv-trend-progress')).toHaveProp('accessibilityLabel', '16 of 28 nights');
     expect(screen.getByTestId('card-hrv-trend-next')).toHaveTextContent(`Comparison from ${formatLongDay(addDays(lastDay, 12), 'en')}If you keep wearing the band at night.`);
     expect(screen.queryByTestId('card-hrv-trend-legend-normal')).toBeNull();
