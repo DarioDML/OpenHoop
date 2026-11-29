@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALGO,
+  CANDIDATE_ALGO,
   DEFAULT_CALIBRATION,
   HR_DIP_MIN_AWAKE_S,
   SLEEP_BANK_CAP_S,
@@ -8,6 +9,7 @@ import {
   SLEEP_BANK_NIGHTS,
   SLEEP_BANK_TAU_NIGHTS,
   SLEEP_EFFICIENCY_GOOD,
+  READINESS_V2_NIGHTS,
   dayLoad,
   debtMs,
   detectWorkouts,
@@ -18,6 +20,7 @@ import {
   heartRateDip,
   readiness,
   sleepBankS,
+  readinessV2,
   sleepConsistency,
   sleepEfficiencyPct,
   sleepMeanHr,
@@ -28,7 +31,7 @@ import {
   zoneIndex,
   zoneSeconds,
 } from '../src';
-import type { Sample } from '../src';
+import type { Outcome, ReadinessNight, ReadinessResult, Sample } from '../src';
 import { lcg, sample } from './helpers';
 
 const T0 = 1_764_000_000;
@@ -298,6 +301,67 @@ describe('readiness', () => {
       algo: ALGO.readiness,
     });
     expect(readiness({ history: [], hrv: 0, sleepScore: 80, rhr: 55 }).ok).toBe(false);
+  });
+});
+
+describe('readiness version 2', () => {
+  const night = (hrv: number, flagged = false): ReadinessNight => ({ hrv, sleepScore: 70, rhr: 55, flagged });
+  const nights = (count: number, hrv: number, flagged = false): ReadinessNight[] => Array.from({ length: count }, () => night(hrv, flagged));
+  const scoreOf = (r: Outcome<ReadinessResult>): number => (r.ok ? r.value.score : Number.NaN);
+
+  it('uses only the latest 28 qualifying nights', () => {
+    const history = [...nights(12, 50), ...nights(28, 70)];
+    const v1 = readiness({ history, hrv: 70, sleepScore: 70, rhr: 55 });
+    const v2 = readinessV2({ history, hrv: 70, sleepScore: 70, rhr: 55 });
+    expect(READINESS_V2_NIGHTS).toBe(28);
+    expect(scoreOf(v1)).toBe(100);
+    expect(v1.ok && 100 * Math.exp(v1.value.z)).toBeCloseTo(105.06, 1);
+    expect(scoreOf(v2)).toBeCloseTo(93.89, 1);
+    expect(v2.algo).toBe(CANDIDATE_ALGO.readiness);
+  });
+
+  it('tonight at 60 ms', () => {
+    const history = [...nights(12, 50), ...nights(28, 70)];
+    expect(scoreOf(readiness({ history, hrv: 60, sleepScore: 70, rhr: 55 }))).toBeCloseTo(89.14, 1);
+    expect(scoreOf(readinessV2({ history, hrv: 60, sleepScore: 70, rhr: 55 }))).toBeCloseTo(79.66, 1);
+  });
+
+  it('flagged nights stay out of version 2 but not version 1', () => {
+    const history = [...nights(28, 70), ...nights(5, 40, true)];
+    const v1 = readiness({ history, hrv: 70, sleepScore: 70, rhr: 55 });
+    expect(scoreOf(readinessV2({ history, hrv: 70, sleepScore: 70, rhr: 55 }))).toBeCloseTo(93.89, 1);
+    expect(v1.ok && 100 * Math.exp(v1.value.z)).toBeCloseTo(102.39, 1);
+  });
+
+  it('counts qualifying nights, not calendar nights', () => {
+    const history = Array.from({ length: 45 }, (_, i) => night(i % 3 === 2 ? Number.NaN : i < 2 ? 50 : 70));
+    expect(history.filter((h) => Number.isFinite(h.hrv))).toHaveLength(30);
+    expect(scoreOf(readinessV2({ history, hrv: 70, sleepScore: 70, rhr: 55 }))).toBeCloseTo(93.89, 1);
+  });
+
+  it('with fewer than 28 nights version 2 equals version 1', () => {
+    const rand = lcg(11);
+    const history = Array.from({ length: 20 }, () => ({ hrv: 30 + rand() * 90, sleepScore: 50 + rand() * 50, rhr: 45 + rand() * 20 }));
+    const v1 = readiness({ history, hrv: 64, sleepScore: 76, rhr: 52 });
+    const v2 = readinessV2({ history, hrv: 64, sleepScore: 76, rhr: 52 });
+    expect(v2).toEqual({ ...v1, algo: CANDIDATE_ALGO.readiness });
+  });
+
+  it('calibrates and switches to the own RHR on the unflagged nights only', () => {
+    const history = [night(70), night(70), ...nights(5, 70, true)];
+    const v1 = readiness({ history, hrv: 70, sleepScore: 70, rhr: 55 });
+    const v2 = readinessV2({ history, hrv: 70, sleepScore: 70, rhr: 55 });
+    expect(v1.ok && v1.value.calibrating).toBe(false);
+    expect(v2.ok && v2.value.calibrating).toBe(true);
+    expect(v2.ok && v2.value.contributions.rhr).toBeLessThan(0);
+  });
+
+  it('a missing HRV tonight returns a reason with its own id', () => {
+    expect(readinessV2({ history: [], hrv: Number.NaN, sleepScore: 80, rhr: 55 })).toEqual({
+      ok: false,
+      reason: 'missing-signal',
+      algo: CANDIDATE_ALGO.readiness,
+    });
   });
 });
 

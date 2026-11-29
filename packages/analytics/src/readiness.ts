@@ -1,15 +1,17 @@
 import { DEFAULT_CALIBRATION } from './calibration';
 import type { Calibration } from './calibration';
-import { ALGO, fail, succeed } from './types';
+import { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 import type { Outcome } from './types';
 
 export const READINESS_CALIBRATING_NIGHTS = 3;
 export const READINESS_OWN_RHR_NIGHTS = 4;
+export const READINESS_V2_NIGHTS = 28;
 
 export interface ReadinessNight {
   hrv: number;
   sleepScore: number;
   rhr: number;
+  flagged?: boolean;
 }
 
 export interface ReadinessResult {
@@ -23,14 +25,13 @@ function usable(n: ReadinessNight): boolean {
   return Number.isFinite(n.hrv) && n.hrv > 0 && Number.isFinite(n.sleepScore) && Number.isFinite(n.rhr);
 }
 
-export function readiness(
-  i: { history: readonly ReadinessNight[]; hrv: number; sleepScore: number; rhr: number },
-  c: Calibration = DEFAULT_CALIBRATION,
+function scoreFrom(
+  history: readonly ReadinessNight[],
+  i: { hrv: number; sleepScore: number; rhr: number },
+  c: Calibration,
+  algo: string,
 ): Outcome<ReadinessResult> {
-  if (!usable(i)) return fail('missing-signal', ALGO.readiness);
-  const history = i.history.filter(usable);
   const n = history.length;
-
   let logSum = 0;
   let sleepSum = 0;
   let rhrSum = 0;
@@ -60,6 +61,23 @@ export function readiness(
       contributions: { hrv: share(zHrv), sleep: share(zSleep), rhr: share(zRhr) },
     },
     1,
-    ALGO.readiness,
+    algo,
   );
+}
+
+export function readiness(
+  i: { history: readonly ReadinessNight[]; hrv: number; sleepScore: number; rhr: number },
+  c: Calibration = DEFAULT_CALIBRATION,
+): Outcome<ReadinessResult> {
+  if (!usable(i)) return fail('missing-signal', ALGO.readiness);
+  return scoreFrom(i.history.filter(usable), i, c, ALGO.readiness);
+}
+
+export function readinessV2(
+  i: { history: readonly ReadinessNight[]; hrv: number; sleepScore: number; rhr: number },
+  c: Calibration = DEFAULT_CALIBRATION,
+): Outcome<ReadinessResult> {
+  if (!usable(i)) return fail('missing-signal', CANDIDATE_ALGO.readiness);
+  const kept = i.history.filter((h) => usable(h) && h.flagged !== true);
+  return scoreFrom(kept.slice(-READINESS_V2_NIGHTS), i, c, CANDIDATE_ALGO.readiness);
 }
