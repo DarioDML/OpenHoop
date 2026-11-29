@@ -91,6 +91,10 @@ export function temperatureIn(celsius: number, units: Units): number {
   return units === 'imperial' ? (celsius * 9) / 5 + 32 : celsius;
 }
 
+export function temperatureRangeIn<T extends { mean: number; low: number; high: number }>(range: T, units: Units): T {
+  return { ...range, mean: temperatureIn(range.mean, units), low: temperatureIn(range.low, units), high: temperatureIn(range.high, units) };
+}
+
 export function temperatureDeltaIn(deltaCelsius: number, units: Units): number {
   return units === 'imperial' ? (deltaCelsius * 9) / 5 : deltaCelsius;
 }

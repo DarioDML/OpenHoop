@@ -5,11 +5,13 @@ import { useAppData } from '@/data/context';
 import { TIMELINE_RANGES, nightlySeries, parseTimelineRange, pregnancyProgress, validateDueDay } from '@/data/cycle';
 import { baselineAt, metricValue, rangeStatus, type MetricKey } from '@/data/derived';
 import { trimesterOf } from '@/data/pregnancyPrefs';
+import { termName, type TermId } from '@/data/terms';
 import type { ParityLevel } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { todayIsoDate } from '@/lib/dates';
 import { formatNumber, formatShortDay } from '@/lib/format';
+import { temperatureIn, temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import type { ChipTone } from '@/ui/Chip';
@@ -28,17 +30,17 @@ import { spacing, useTheme } from '@/ui/theme';
 
 interface TrendSpec {
   key: MetricKey;
-  label: TranslationKey;
-  unit: TranslationKey;
+  term: TermId;
+  unit: TranslationKey | 'temperature';
   decimals: number;
   level: ParityLevel;
   minSpan: number;
 }
 
 const TRENDS: readonly TrendSpec[] = [
-  { key: 'restingHr', label: 'metric.restingHr', unit: 'unit.bpm', decimals: 0, level: PARITY.restingHr, minSpan: 6 },
-  { key: 'hrv', label: 'metric.hrv', unit: 'unit.ms', decimals: 0, level: PARITY.hrv, minSpan: 10 },
-  { key: 'skinTemp', label: 'metric.skinTemp', unit: 'unit.celsius', decimals: 1, level: PARITY.skinTemp, minSpan: 1 },
+  { key: 'restingHr', term: 'restingHr', unit: 'unit.bpm', decimals: 0, level: PARITY.restingHr, minSpan: 6 },
+  { key: 'hrv', term: 'hrv', unit: 'unit.ms', decimals: 0, level: PARITY.hrv, minSpan: 10 },
+  { key: 'skinTemp', term: 'skinTemp', unit: 'temperature', decimals: 1, level: PARITY.skinTemp, minSpan: 1 },
 ];
 
 function hoursText(hours: number): string {
@@ -49,6 +51,7 @@ function hoursText(hours: number): string {
 export default function PregnancyScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
+  const units = useUnits();
   const { days, cycle, userData, updateUserData, savePregnancy, removePregnancy } = useAppData();
   const pregnancy = cycle.pregnancy;
   const [due, setDue] = useState<string>(pregnancy?.dueDay ?? '');
@@ -174,20 +177,20 @@ export default function PregnancyScreen() {
 
           <StatGrid testID="pregnancy-tiles">
             <GridTile
-              label={t('metric.restingHr')}
+              label={termName('restingHr', t)}
               value={restingHr === null ? null : formatNumber(restingHr, 0, language)}
               unit={t('unit.bpm')}
               missing={t('health.pregnancy.baseline.noValue')}
               chip={hrChip}
-              header={<MetricName target={{ term: 'restingHr', index, shown: null }} label={t('metric.restingHr')} testID="pregnancy-rhr-name" />}
+              header={<MetricName target={{ term: 'restingHr', index, shown: null }} label={termName('restingHr', t)} testID="pregnancy-rhr-name" />}
               testID="pregnancy-rhr"
             />
             <GridTile
-              label={t('health.pregnancy.baseline.sleep')}
+              label={termName('asleep', t)}
               value={asleep === null ? null : hoursText(asleep)}
               missing={t('health.pregnancy.baseline.noValue')}
               chip={sleepChip}
-              header={<MetricName target={{ term: 'asleep', index, shown: null }} label={t('health.pregnancy.baseline.sleep')} testID="pregnancy-sleep-name" />}
+              header={<MetricName target={{ term: 'asleep', index, shown: null }} label={termName('asleep', t)} testID="pregnancy-sleep-name" />}
               testID="pregnancy-sleep"
             />
           </StatGrid>
@@ -246,13 +249,15 @@ export default function PregnancyScreen() {
               options={TIMELINE_RANGES.map((value) => ({ value: `${value}` as const, label: t(`health.cycle.range.${value}`) }))}
             />
             {TRENDS.map((spec) => {
-              const series = nightlySeries(days, spec.key, today, rangeDays);
+              const temp = spec.unit === 'temperature';
+              const series = nightlySeries(days, spec.key, today, rangeDays).map((point) => (temp && point.value !== null ? { ...point, value: temperatureIn(point.value, units) } : point));
+              const unit = spec.unit === 'temperature' ? temperatureUnit(units) : t(spec.unit);
               const recent = [...series].reverse().find((point) => point.value !== null);
               return (
                 <Card key={spec.key} testID={`pregnancy-trend-${spec.key}`}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                     <AppText variant="bodyStrong" style={{ flex: 1 }}>
-                      {t(spec.label)}
+                      {termName(spec.term, t)}
                     </AppText>
                     <ParityBadge level={spec.level} />
                   </View>
@@ -267,7 +272,7 @@ export default function PregnancyScreen() {
                   />
                   {recent !== undefined && recent.value !== null ? (
                     <AppText variant="label" muted numeric testID={`pregnancy-latest-${spec.key}`}>
-                      {t('health.pregnancy.trends.latest', { value: `${formatNumber(recent.value, spec.decimals, language)} ${t(spec.unit)}` })}
+                      {t('health.pregnancy.trends.latest', { value: `${formatNumber(recent.value, spec.decimals, language)} ${unit}` })}
                     </AppText>
                   ) : null}
                 </Card>

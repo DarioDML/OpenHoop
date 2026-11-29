@@ -35,10 +35,12 @@ import {
   trendText,
   type ReportText,
 } from '@/data/healthReportHtml';
+import { termName, type TermId } from '@/data/terms';
 import { exportReportPdf, reportFileName, shareReportPdf } from '@/data/reportShare';
 import type { TranslationKey } from '@/i18n';
-import { useT } from '@/i18n/useT';
+import { useT, type TFunction } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
+import { useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { CheckChip } from '@/ui/Chip';
@@ -58,14 +60,21 @@ type Busy = 'export' | 'share' | null;
 const PERIOD_OPTIONS: readonly PeriodChoice[] = ['30', '90', 'custom'];
 const PERIOD_LABEL: Readonly<Record<PeriodChoice, TranslationKey>> = { '30': 'health.report.period.30', '90': 'health.report.period.90', custom: 'health.report.period.custom' };
 
-const STAT_LABEL: Readonly<Record<ReportStat['id'], TranslationKey>> = {
-  rhr: 'health.report.stat.rhr',
-  hrv: 'health.report.stat.hrv',
-  resp: 'health.report.stat.resp',
-  spo2: 'health.report.stat.spo2',
-  asleep: 'health.report.stat.asleep',
-  ecg: 'health.report.stat.ecg',
+type AverageStatId = Exclude<ReportStat['id'], 'ecg'>;
+
+const STAT_LABEL: Readonly<Record<AverageStatId, { key: TranslationKey; term: TermId }>> = {
+  rhr: { key: 'health.report.stat.rhr', term: 'restingHr' },
+  hrv: { key: 'health.report.stat.hrv', term: 'hrv' },
+  resp: { key: 'health.report.stat.resp', term: 'respiratoryRate' },
+  spo2: { key: 'health.report.stat.spo2', term: 'spo2' },
+  asleep: { key: 'health.report.stat.asleep', term: 'asleep' },
 };
+
+function statLabel(id: ReportStat['id'], t: TFunction): string {
+  if (id === 'ecg') return t('health.report.stat.ecg');
+  const { key, term } = STAT_LABEL[id];
+  return t(key, { name: termName(term, t, true) });
+}
 
 function PreviewRow({ row, text }: { row: ReportRow; text: ReportText }) {
   const { t } = text;
@@ -210,7 +219,7 @@ function StatRow({ stat, text, last }: { stat: ReportStat; text: ReportText; las
       testID={`report-stat-${stat.id}`}
       style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 36, paddingVertical: 5, borderBottomWidth: last ? 0 : 1, borderBottomColor: paper.rule }}>
       <AppText variant="label" color={paper.ink} style={{ flex: 1, minWidth: 0 }}>
-        {t(STAT_LABEL[stat.id])}
+        {statLabel(stat.id, t)}
       </AppText>
       {row !== null && row.average !== null ? <Sparkline data={row.series} width={48} height={18} color={paper.line} accessibilityLabel={trendText(row.trend, t)} /> : null}
       <AppText variant="label" numeric color={missing ? paper.inkMuted : paper.ink} style={{ flexShrink: 1, textAlign: 'right', fontWeight: '600' }} testID={`report-stat-${stat.id}-value`}>
@@ -222,6 +231,7 @@ function StatRow({ stat, text, last }: { stat: ReportStat; text: ReportText; las
 
 export default function ReportScreen() {
   const { t, language } = useT();
+  const units = useUnits();
   const { colors } = useTheme();
   const layout = useLayout();
   const { narrow } = layout;
@@ -237,7 +247,7 @@ export default function ReportScreen() {
   const [saved, setSaved] = useState<string | null>(null);
 
   const hasName = userData.name !== null;
-  const text: ReportText = useMemo(() => ({ t, language }), [t, language]);
+  const text: ReportText = useMemo(() => ({ t, language, units }), [t, language, units]);
   const range = useMemo(() => (period === 'custom' ? checkCustomRange(customFrom.trim(), customTo.trim(), today) : null), [period, customFrom, customTo, today]);
   const custom = range !== null && range.ok ? range.range : null;
   const model = useMemo(

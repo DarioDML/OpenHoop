@@ -10,7 +10,7 @@ import { coachCheckIns } from '@/coach/checkIns';
 import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS, baselineAt } from '@/data/derived';
 import { buildingProgress } from '@/data/progress';
-import type { TermId } from '@/data/terms';
+import { termName, type TermId } from '@/data/terms';
 import { caloriesForDay } from '@/data/energyDerived';
 import { useWeightKg } from '@/data/useWeight';
 import { stressForDay } from '@/data/stressDerived';
@@ -26,6 +26,7 @@ import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, todayIso } from '@/lib/format';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
+import { temperatureIn, temperatureRangeIn, temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -48,7 +49,7 @@ import { entryHref, entryTitle } from '@/ui/activity/entries';
 
 import { GoalSeal, IconTile, ProgressBar, SectionTitle, WeekDots, useRangeChip, weekDotsMinWidth } from './bits';
 import { briefLines, briefSlot, tonightBedtime } from './briefText';
-import { METRIC_SPECS, TILE_LABEL, slugForTile } from './metrics';
+import { METRIC_SPECS, TILE_TERM, slugForTile } from './metrics';
 import { pastDayOf, withDay } from './useDayParam';
 
 interface DayProps {
@@ -160,9 +161,9 @@ export function StressCard({ days, index, big = false }: TileCardProps) {
   };
   const score = latest ? formatNumber(latest.score, 1, language) : null;
   return (
-    <Card href={withDay('/health/stress', pastDayOf(days, index))} testID="card-stress" accessibilityLabel={t('home.stress')} style={[halfCard(compact), { gap: 12 }]}>
+    <Card href={withDay('/health/stress', pastDayOf(days, index))} testID="card-stress" accessibilityLabel={termName('stress', t)} style={[halfCard(compact), { gap: 12 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginVertical: -15 }}>
-        <MetricName target={target} label={t('home.stress')} testID="stress-tile-name" />
+        <MetricName target={target} label={termName('stress', t)} testID="stress-tile-name" />
         <ParityBadge level={PARITY.stress} />
       </View>
       {latest && day && score !== null && big ? (
@@ -521,7 +522,7 @@ function GoalRow({ goal, plan }: { goal: GoalProgress; plan: WeeklyPlan }) {
     const color = sleep ? colors.purple : colors.metric.loadBright;
     return (
       <WeekRow
-        label={sleep ? t('home.week.sleep') : t('score.load')}
+        label={sleep ? t('home.week.sleep') : termName('load', t)}
         a11y={t(sleep ? 'plan.goal.sleepScore.title' : 'plan.goal.loadDays.title')}
         value={t(sleep ? 'plan.count.nights' : 'plan.count.days', { done: goal.done, target: goal.target })}
         caption={sleep ? t('home.week.sleepRule', { min: plan.sleepScoreMin }) : undefined}
@@ -535,7 +536,7 @@ function GoalRow({ goal, plan }: { goal: GoalProgress; plan: WeeklyPlan }) {
   const strength = goal.goal === 'strength';
   return (
     <WeekRow
-      label={strength ? t('strength.week.label') : t('metric.steps')}
+      label={strength ? t('strength.week.label') : termName('steps', t)}
       a11y={t(strength ? 'plan.goal.strength.title' : 'plan.goal.steps.title')}
       value={
         strength
@@ -589,7 +590,7 @@ export function WeekCard({ days, index }: DayProps) {
   return (
     <Card href="/plan" testID="card-week" accessibilityLabel={t('home.thisWeek')} style={{ gap: spacing.lg }}>
       <CardHeader title={t('home.thisWeek')} action={`${t('home.weeklyPlan')} ›`} href="/plan" />
-      <WeekRow label={t('score.load')} a11y={t('home.weekActive')} value={t(countKey(progress.loadCount, 'home.week.daysCountOne', 'home.week.daysCount'), { count: progress.loadCount })} met={false} testID="week-load">
+      <WeekRow label={termName('load', t)} a11y={t('home.weekActive')} value={t(countKey(progress.loadCount, 'home.week.daysCountOne', 'home.week.daysCount'), { count: progress.loadCount })} met={false} testID="week-load">
         <WeekDots dots={progress.loadDots} color={colors.metric.loadBright} />
       </WeekRow>
       <WeekRow
@@ -716,6 +717,7 @@ export function DashboardGrid({ days, index }: DayProps) {
   const { userData, profile, healthConnect } = useAppData();
   const weightKg = useWeightKg();
   const { t } = useT();
+  const units = useUnits();
   const rangeChip = useRangeChip();
   const day = days[index];
   if (!day) return null;
@@ -724,7 +726,7 @@ export function DashboardGrid({ days, index }: DayProps) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }} testID="dashboard-grid">
       {userData.dashboardTiles.map((tile) => {
-        const label = t(TILE_LABEL[tile]);
+        const label = termName(TILE_TERM[tile], t);
         if (tile === 'calories') {
           const calories = caloriesForDay(day, userData, weightKg, profile);
           return (
@@ -797,20 +799,23 @@ export function DashboardGrid({ days, index }: DayProps) {
         if (slug === null) return null;
         const spec = METRIC_SPECS[slug];
         const derived = spec.pick(day);
+        const baseline = baselineAt(days, index, spec.key);
+        const temp = slug === 'temp';
+        const value = temp && derived.value !== null ? temperatureIn(derived.value, units) : derived.value;
         return (
           <MetricTile
             key={tile}
             style={tileStyle}
             testID={`tile-${tile}`}
             label={label}
-            value={derived.value}
+            value={value}
             reason={derived.reason}
-            unit={t(spec.unit)}
+            unit={temp ? temperatureUnit(units) : t(spec.unit)}
             decimals={spec.decimals}
             level={spec.level}
             explain={explainOf(spec.term)}
             href={`/recovery/metric/${slug}`}
-            chip={rangeChip(derived.value, baselineAt(days, index, spec.key), spec.decimals)}
+            chip={rangeChip(value, temp && baseline !== null ? temperatureRangeIn(baseline, units) : baseline, spec.decimals)}
           />
         );
       })}
