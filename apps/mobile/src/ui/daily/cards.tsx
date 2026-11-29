@@ -95,6 +95,11 @@ function TileLine({
   );
 }
 
+
+function vitalsHref(pastDay: string | null): Href {
+  return pastDay === null ? '/health?range=day' : `/health?day=${encodeURIComponent(pastDay)}&range=day`;
+}
+
 export function VitalsCard({ days, index, big = false }: TileCardProps) {
   const { t, reason } = useT();
   const { colors } = useTheme();
@@ -104,7 +109,7 @@ export function VitalsCard({ days, index, big = false }: TileCardProps) {
   const status = allIn ? t('home.vitalsAllIn') : t('home.vitalsOutside', { count: summary.outside.length });
   const style = tile(colors, allIn ? 'check' : 'alert', allIn ? 'positive' : 'warning');
   return (
-    <Card href={withDay('/health', pastDayOf(days, index))} testID="card-vitals" accessibilityLabel={t('home.vitals')} style={[halfCard(compact), { gap: 12 }]}>
+    <Card href={vitalsHref(pastDayOf(days, index))} testID="card-vitals" accessibilityLabel={t('home.vitals')} style={[halfCard(compact), { gap: 12 }]}>
       <AppText variant="capSmall" muted>
         {t('home.vitals')} ›
       </AppText>

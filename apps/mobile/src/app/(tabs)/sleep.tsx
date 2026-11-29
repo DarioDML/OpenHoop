@@ -1,43 +1,22 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import { formatLongDay, indexOfDay, singleParam } from '@/data/dailyDerived';
+import { formatLongDay, indexOfDay } from '@/data/dailyDerived';
 import { useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
-import { RANGE_KEYS, type RangeKey } from '@/data/viewRange';
+import { RANGE_KEYS } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { HeaderButton } from '@/ui/AppHeader';
 import { Page } from '@/ui/daily/bits';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { RangeBar } from '@/ui/range/RangeBar';
+import { useRangeParam } from '@/ui/range/useRangeParam';
 import { SleepDayHero, SleepDayView, SleepEditRow, SleepTonightCard } from '@/ui/sleep/SleepDayView';
 import { SleepRangeView } from '@/ui/sleep/SleepRangeView';
 import { StateCard } from '@/ui/StateCard';
 import { spacing } from '@/ui/theme';
 
 const SLEEP_RANGES: ViewRangeOptions = { ranges: RANGE_KEYS, defaultRange: 'day' };
-
-function isRangeKey(value: string | null): value is RangeKey {
-  return value !== null && (RANGE_KEYS as readonly string[]).includes(value);
-}
-
-function useRangeParam(setRange: (range: RangeKey) => void): void {
-  const params = useLocalSearchParams<{ range?: string | string[] }>();
-  const requested = singleParam(params.range);
-  const applied = useRef<string | null>(null);
-  useEffect(() => {
-    if (requested === null) {
-      applied.current = null;
-      return;
-    }
-    if (requested === applied.current) return;
-    applied.current = requested;
-    if (isRangeKey(requested)) setRange(requested);
-    router.setParams({ range: undefined });
-  }, [requested, setRange]);
-}
 
 export default function SleepScreen() {
   const { days } = useAppData();

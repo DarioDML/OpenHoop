@@ -1,9 +1,11 @@
 import type { EcgSummary } from '@openhoop/core';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { createFixtureDays, createFixtureDevice, createFixtureSettings } from '@/data/fixtureSource';
 import { translate } from '@/i18n';
+import { lightColors } from '@/ui/theme';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
@@ -145,5 +147,56 @@ describe('Dutch at 360 dp and 1.3x text', () => {
     expect(screen.getByTestId('app-header-title').props.adjustsFontSizeToFit).toBe(true);
     expect(screen.getByText(translate('nl', 'healthTab.mgOnly'))).toBeTruthy();
     expect(screen.getByTestId('health-vitals-title')).toHaveTextContent(/^Vitale waarden/);
+  });
+});
+
+describe('review fixes', () => {
+  it('names the range in place and says it is not a medical reference range', async () => {
+    await render(withAppData(<HealthScreen />, 'en'));
+    expect(screen.getByTestId('health-vitals-footnote')).toHaveTextContent(/not a medical reference range/);
+    await act(async () => fireEvent.press(screen.getByTestId('health-vitals-title')));
+    expect(screen.getByTestId('about-sheet')).toHaveTextContent(translate('en', 'term.normalRange.name'), { exact: false });
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('counts the vitals outside the range in the warning colour', async () => {
+    const base = createFixtureDays(FIXTURE_NOW);
+    const last = base[base.length - 1];
+    if (last === undefined) throw new Error('no day');
+    const high = [...base.slice(0, -1), { ...last, restingHr: { ...last.restingHr, value: 90, reason: null } }];
+    await render(withAppData(<HealthScreen />, 'en', { days: high }));
+    await act(async () => fireEvent.press(screen.getByTestId('range-day')));
+    const outside = screen.getByTestId('health-vitals-outside');
+    expect(outside).toHaveTextContent(/^Outside your range: [1-5]$/);
+    expect(StyleSheet.flatten(outside.props.style).color).toBe(lightColors.warning);
+  });
+
+  it('shows each vital hint line under its row', async () => {
+    await render(withAppData(<HealthScreen />, 'en'));
+    expect(screen.getByTestId('health-vital-hrv-hint')).toHaveTextContent(translate('en', 'term.hrv.short'));
+    expect(screen.getByTestId('health-vital-blood-oxygen-hint')).toHaveTextContent(translate('en', 'term.spo2.short'));
+  });
+
+  it('syncs when pulled down, as the old Vitals page did', async () => {
+    const sync = jest.fn(async () => undefined);
+    await render(withAppData(<HealthScreen />, 'en', { sync }));
+    await act(async () => screen.getByTestId('screen-scroll').props.refreshControl.props.onRefresh());
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a skin temperature change of 0.3 °C as +0.5 °F', async () => {
+    const base = createFixtureDays(FIXTURE_NOW);
+    const last = base[base.length - 1];
+    if (last === undefined) throw new Error('no day');
+    const warm = [...base.slice(0, -1), { ...last, skinTempDeviationC: { ...last.skinTempDeviationC, value: 0.3, reason: null } }];
+    await render(withAppData(<HealthScreen />, 'en', { days: warm, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
+    await act(async () => fireEvent.press(screen.getByTestId('range-day')));
+    expect(screen.getByTestId('health-vital-skin-temperature-sub')).toHaveTextContent(/\+0[.,]5 °F$/);
+  });
+
+  it('opens on Day when a link asks for it', async () => {
+    mockParams = { day: '2026-11-20', range: 'day' };
+    await render(withAppData(<HealthScreen />, 'en'));
+    expect(screen.getByTestId('range-label')).toHaveTextContent('20 Nov', { exact: false });
   });
 });

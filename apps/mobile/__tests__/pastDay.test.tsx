@@ -76,7 +76,7 @@ describe('a past day keeps its day', () => {
     mockParams = { day: PAST };
     await render(withAppData(<PastDayScreen />, 'en', { days }));
     await fireEvent.press(screen.getByTestId('card-vitals'));
-    expect(mockPush).toHaveBeenLastCalledWith(`/health?day=${PAST}`);
+    expect(mockPush).toHaveBeenLastCalledWith(`/health?day=${PAST}&range=day`);
     await fireEvent.press(screen.getByTestId('card-stress'));
     expect(mockPush).toHaveBeenLastCalledWith(`/health/stress?day=${PAST}`);
   });
@@ -85,7 +85,7 @@ describe('a past day keeps its day', () => {
     mockParams = { day: '2026-11-29' };
     await render(withAppData(<PastDayScreen />, 'en', { days }));
     await fireEvent.press(screen.getByTestId('card-vitals'));
-    expect(mockPush).toHaveBeenLastCalledWith('/health');
+    expect(mockPush).toHaveBeenLastCalledWith('/health?range=day');
   });
 
   it('shows the vitals of the day it was opened on', async () => {

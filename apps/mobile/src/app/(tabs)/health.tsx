@@ -1,11 +1,11 @@
 import { router, type Href } from 'expo-router';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS, mean, type Baseline, type MetricKey } from '@/data/derived';
 import { buildingProgress, remaining } from '@/data/progress';
-import { termName } from '@/data/terms';
+import { TERMS, termName } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
 import { useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
 import { RANGE_KEYS, type RangeKey } from '@/data/viewRange';
@@ -19,7 +19,7 @@ import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { METRIC_SLUGS, METRIC_SPECS, VITAL_OF_METRIC, vitalRoute, type MetricSlug } from '@/ui/daily/metrics';
 import { withDay } from '@/ui/daily/useDayParam';
-import type { ExplainTarget } from '@/ui/explain/ExplainProvider';
+import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { ProgressDots } from '@/ui/explain/ProgressDots';
 import { HealthPage } from '@/ui/health/HealthPage';
@@ -29,6 +29,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { ListGroup, ListRow, type IconTileStyle } from '@/ui/ListGroup';
 import { MissingValue } from '@/ui/MetricTile';
 import { RangeBar } from '@/ui/range/RangeBar';
+import { useRangeParam } from '@/ui/range/useRangeParam';
 import { Sparkline } from '@/ui/Sparkline';
 import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
 
@@ -99,6 +100,7 @@ function VitalRow({ metric, row, subtitle, target, href, series }: VitalRowProps
   const testID = `health-vital-${slug}`;
   const name = termName(METRIC_SPECS[metric].term, t);
   const points = series.filter((v) => v !== null).length;
+  const hint = TERMS[METRIC_SPECS[metric].term].hint;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={() => router.push(href)} testID={testID} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 68, paddingVertical: spacing.sm }}>
@@ -112,6 +114,11 @@ function VitalRow({ metric, row, subtitle, target, href, series }: VitalRowProps
           ) : (
             <AppText variant="label" muted numeric testID={`${testID}-sub`}>
               {subtitle}
+            </AppText>
+          )}
+          {hint === null ? null : (
+            <AppText variant="caption" muted testID={`${testID}-hint`}>
+              {t(hint)}
             </AppText>
           )}
         </View>
@@ -146,9 +153,17 @@ function Calibrating({ left }: { left: { count: number; progress: NonNullable<Re
 export default function HealthScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
+  const explain = useExplain();
   const units = useUnits();
-  const { days, device, profile, userData, labResults, bodyMeasurements, cycle, ecgRecordings, observedMaxHr } = useAppData();
-  const { day, range, window, isLatest } = useViewRange(HEALTH_RANGES);
+  const { days, device, profile, userData, labResults, bodyMeasurements, cycle, ecgRecordings, observedMaxHr, sync } = useAppData();
+  const { day, range, window, isLatest, setRange } = useViewRange(HEALTH_RANGES);
+  useRangeParam(setRange);
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async (): Promise<void> => {
+    setRefreshing(true);
+    await sync().catch(() => undefined);
+    setRefreshing(false);
+  };
   const live = useLiveHeartRate();
   const pastDay = isLatest ? null : day;
   const isMg = device.model === 'MG';
@@ -192,6 +207,8 @@ export default function HealthScreen() {
       title={t('tabs.health')}
       back={false}
       withTabBar
+      refreshing={refreshing}
+      onRefresh={() => void onRefresh()}
       testID="health-hub"
       right={<HeaderButton icon="file" label={t('health.hub.report')} onPress={() => router.push('/health/report')} testID="health-report-button" />}
       hero={
@@ -222,9 +239,24 @@ export default function HealthScreen() {
         </View>
       }>
       <View style={{ gap: spacing.sm }}>
-        <AppText variant="capLarge" muted testID="health-vitals-title" style={{ marginTop: spacing.sm }}>
-          {vitalsTitle}
-        </AppText>
+        <View style={{ marginTop: spacing.sm }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('explain.whatIs', { name: termName('normalRange', t) })}
+            onPress={() => explain.about({ term: 'normalRange', index: anchor, shown: null })}
+            testID="health-vitals-title"
+            style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <AppText variant="capLarge" muted style={{ flexShrink: 1 }}>
+              {vitalsTitle}
+            </AppText>
+            <Icon name="info" color={colors.textMuted} size={14} />
+          </Pressable>
+          {judged > within ? (
+            <AppText variant="label" color={colors.warning} testID="health-vitals-outside">
+              {t('health.vitals.someOutside', { count: judged - within })}
+            </AppText>
+          ) : null}
+        </View>
         {progress !== null ? <Calibrating left={{ count: remaining(progress), progress }} /> : null}
         <ListGroup>
           {rows.map(({ metric, row }) => {
@@ -247,6 +279,9 @@ export default function HealthScreen() {
             );
           })}
         </ListGroup>
+        <AppText variant="caption" muted testID="health-vitals-footnote">
+          {t('health.vitals.footnote')}
+        </AppText>
       </View>
 
       <ListGroup title={t('healthTab.heart')}>
