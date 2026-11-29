@@ -82,7 +82,16 @@ export {
   restingKcalPerDay,
 } from './energy';
 export type { ActiveHrBin, ActiveMinutes, BodyProfile, EnergyEstimate, EnergySex } from './energy';
-export { LOAD_MAX, LOAD_MIN_VALID_MINUTES, dayLoad, loadFromSum, loadSum, sumFromLoad } from './load';
+export { LOAD_MAX, LOAD_MIN_VALID_MINUTES, dayDose, dayLoad, loadFromSum, loadSum, sumFromLoad } from './load';
+export {
+  LOAD_TREND_BAND,
+  LOAD_TREND_FATIGUE_DAYS,
+  LOAD_TREND_FITNESS_DAYS,
+  LOAD_TREND_MIN_DOSES,
+  LOAD_TREND_SEED_DAYS,
+  loadTrend,
+} from './loadTrend';
+export type { LoadTrend, LoadTrendState } from './loadTrend';
 export {
   ACTIVITY_MAX_S,
   ACTIVITY_MIN_COVERAGE,

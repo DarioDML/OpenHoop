@@ -41,11 +41,16 @@ export function sumFromLoad(load: number, c: Calibration = DEFAULT_CALIBRATION):
   return (Math.min(LOAD_MAX, load) / c.loadScale) ** (1 / c.loadExponent);
 }
 
-export function dayLoad(minuteHr: (number | null)[], rest: number, max: number, c: Calibration = DEFAULT_CALIBRATION): Outcome<number> {
+export function dayDose(minuteHr: (number | null)[], rest: number, max: number, c: Calibration = DEFAULT_CALIBRATION): Outcome<number> {
   if (!Number.isFinite(rest) || !Number.isFinite(max) || max <= rest) return fail('missing-signal', ALGO.load);
   if (minuteHr.length === 0) return fail('no-data', ALGO.load);
   const { sum, valid } = loadSum(minuteHr, rest, max, c);
   if (valid === 0) return fail('no-data', ALGO.load);
   if (valid < LOAD_MIN_VALID_MINUTES) return fail('low-coverage', ALGO.load);
-  return succeed(loadFromSum(sum, c), valid / minuteHr.length, ALGO.load);
+  return succeed(sum, valid / minuteHr.length, ALGO.load);
+}
+
+export function dayLoad(minuteHr: (number | null)[], rest: number, max: number, c: Calibration = DEFAULT_CALIBRATION): Outcome<number> {
+  const dose = dayDose(minuteHr, rest, max, c);
+  return dose.ok ? succeed(loadFromSum(dose.value, c), dose.coverage, ALGO.load) : dose;
 }
