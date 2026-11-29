@@ -508,7 +508,8 @@ describe('About, accuracy and support', () => {
     expect(screen.getByTestId('about-contributors')).toBeTruthy();
     expect(screen.getByText('Not affiliated with WHOOP')).toBeTruthy();
     expect(screen.getByTestId('about-terms')).toBeTruthy();
-    expect(screen.getByTestId('about-developer')).toBeTruthy();
+    expect(within(screen.getByTestId('about-developer')).getByText('Raw data')).toBeTruthy();
+    expect(within(screen.getByTestId('about-developer')).queryByText('Developer')).toBeNull();
     expect(screen.getByTestId('about-diagnostics')).toBeTruthy();
     expect(screen.getAllByText(/not a medical device/i).length).toBeGreaterThan(0);
   });

@@ -20,8 +20,8 @@ describe('translation files', () => {
   });
 
   it('interpolates parameters', () => {
-    expect(translate('nl', 'band.backlogPages', { count: 3 })).toBe("3 pagina's");
-    expect(translate('en', 'band.backlogPages', { count: 3 })).toBe('3 pages');
+    expect(translate('nl', 'bandPage.status.waitingValue', { count: 3 })).toBe("Nog 3 pagina's te synchroniseren");
+    expect(translate('en', 'bandPage.status.waitingValue', { count: 3 })).toBe('3 pages left to sync');
   });
 });
 

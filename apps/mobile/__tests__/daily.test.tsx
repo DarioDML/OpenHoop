@@ -346,6 +346,8 @@ describe('Home', () => {
     expect(screen.getByTestId('tile-wearTime-value')).toHaveTextContent('15 h 12 min');
     expect(within(screen.getByTestId('tile-wearTime')).getByText('Worn')).toBeTruthy();
     expect(within(screen.getByTestId('tile-wearTime')).getByText('A')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('tile-wearTime'));
+    expect(mockPush).toHaveBeenCalledWith('/band');
   });
 
   it('says why wear time is missing on a day without wear data', async () => {
