@@ -32,6 +32,7 @@ describe('route tree', () => {
     ['/sleep', '(tabs)/sleep'],
     ['/sleep/need', 'sleep/need'],
     ['/sleep/planner', 'sleep/planner'],
+    ['/sleep/tonight', 'sleep/tonight'],
     ['/training', '(tabs)/training'],
     ['/load', 'load/index'],
     ['/load/target', 'load/target'],

@@ -10,7 +10,7 @@ import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Num } from '@/ui/Num';
-import { stageColor } from '@/ui/StageSplit';
+import { stageColor, stageTotalS } from '@/ui/StageSplit';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
 const ORDER: readonly SleepStage[] = ['wake', 'light', 'deep', 'rem'];
@@ -52,7 +52,7 @@ function stageLabel(stage: SleepStage): TranslationKey {
   return stage === 'deep' ? 'lastNight.deep' : `stage.${stage}`;
 }
 
-function StageRow({ stage, seconds, range, share, scaleS }: { stage: SleepStage; seconds: number; range: Range; share: number | null; scaleS: number }): ReactElement {
+function StageRow({ stage, seconds, range, share, scaleS }: { stage: SleepStage; seconds: number; range: Range; share: string | null; scaleS: number }): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
   const flag = rangeFlag(seconds, range);
@@ -65,8 +65,8 @@ function StageRow({ stage, seconds, range, share, scaleS }: { stage: SleepStage;
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, flexShrink: 1 }}>
           <AppText variant="cap">{t(stageLabel(stage))}</AppText>
           {share === null ? null : (
-            <AppText variant="caption" muted numeric>
-              {t('lastNight.stagePct', { pct: share })}
+            <AppText variant="caption" muted numeric testID={`time-in-stage-${stage}-share`}>
+              {share}
             </AppText>
           )}
         </View>
@@ -92,13 +92,18 @@ function StageRow({ stage, seconds, range, share, scaleS }: { stage: SleepStage;
   );
 }
 
-export function TimeInStage({ totals, testID = 'card-time-in-stage' }: { totals: StageTotals; testID?: string }): ReactElement {
+export function TimeInStage({ totals, inBedS = null, testID = 'card-time-in-stage' }: { totals: StageTotals; inBedS?: number | null; testID?: string }): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
   const ranges = typicalStageRanges(totals);
   const asleep = asleepFromTotals(totals);
   const top = Math.max(...SLEEP_STAGES.map((s) => Math.max(totals[s], ranges[s].high)), HOUR_S);
   const hours = Math.ceil(top / HOUR_S);
+  const inBed = stageTotalS(totals);
+  const shareOf = (stage: SleepStage): string | null => {
+    if (stage === 'wake') return inBed <= 0 ? null : t('lastNight.wakePct', { pct: Math.round((totals.wake / inBed) * 100) });
+    return asleep <= 0 ? null : t('lastNight.stagePct', { pct: Math.round((totals[stage] / asleep) * 100) });
+  };
   return (
     <Card testID={testID} style={{ gap: spacing.lg }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -120,7 +125,7 @@ export function TimeInStage({ totals, testID = 'card-time-in-stage' }: { totals:
           stage={stage}
           seconds={totals[stage]}
           range={ranges[stage]}
-          share={stage === 'wake' || asleep <= 0 ? null : Math.round((totals[stage] / asleep) * 100)}
+          share={shareOf(stage)}
           scaleS={hours * HOUR_S}
         />
       ))}
@@ -132,6 +137,9 @@ export function TimeInStage({ totals, testID = 'card-time-in-stage' }: { totals:
           {t('lastNight.axisEnd', { hours })}
         </AppText>
       </View>
+      <AppText variant="label" muted numeric testID={`${testID}-in-bed`}>
+        {t('lastNight.inBedTotal', { time: formatHm(inBedS ?? inBed) })}
+      </AppText>
       <AppText variant="caption" muted testID={`${testID}-note`}>
         {t('lastNight.typicalNote')}
       </AppText>

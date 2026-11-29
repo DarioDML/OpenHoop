@@ -11,6 +11,8 @@ export type RedirectTarget =
   | '/health/metrics'
   | '/health/vital/[vital]'
   | '/readiness'
+  | '/sleep'
+  | '/sleep/tonight'
   | '/training'
   | '/you'
   | '/you/edit'
