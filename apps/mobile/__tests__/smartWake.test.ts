@@ -1,5 +1,8 @@
 import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
-import { CHECK_EVERY_S, GOAL_WINDOW_S, REARM_AFTER_S, rearmDue, smartWakeDecision, wakeJob, windowStart, type RecentEpoch, type SmartWakeInput } from '@/data/smartWake';
+import { mainNightSpan } from '@/data/dailyDerived';
+import { CHECK_EVERY_S, GOAL_WINDOW_S, REARM_AFTER_S, rearmDue, smartWakeDecision, smartWakeNeedS, wakeJob, windowStart, type RecentEpoch, type SmartWakeInput } from '@/data/smartWake';
+
+import { LAST_NIGHT_NEED_S, TONIGHT_NEED_S, tonightDays } from './support/tonightDays';
 
 const WAKE = 1_800_000_000;
 const base: SmartWakeInput = { mode: 'window', wakeAt: WAKE, windowMin: 30, nowS: WAKE - 20 * 60, recent: null, awake: false, asleepS: null, needS: null };
@@ -39,6 +42,26 @@ describe('smartWakeDecision', () => {
     expect(smartWakeDecision({ ...goal, asleepS: 7.5 * 3600 }).kind).toBe('check');
     expect(smartWakeDecision({ ...goal, asleepS: 8 * 3600 })).toEqual({ kind: 'ring', reason: 'goal' });
     expect(smartWakeDecision({ ...goal, asleepS: 9 * 3600, needS: null }).kind).toBe('check');
+  });
+});
+
+describe('the need goal mode wakes for', () => {
+  const days = tonightDays();
+  const today = days[days.length - 1];
+  const lastNight = today === undefined ? null : mainNightSpan(today);
+  if (today === undefined || lastNight === null) throw new Error('no fixture night');
+
+  it('is tonight’s need while the newest day still ends with last night', () => {
+    const onset = today.end - 3600;
+    expect(smartWakeNeedS(days, onset)).toBe(TONIGHT_NEED_S);
+    const goal: SmartWakeInput = { ...base, mode: 'goal', nowS: WAKE - 3600, asleepS: (LAST_NIGHT_NEED_S + TONIGHT_NEED_S) / 2 };
+    expect(smartWakeDecision({ ...goal, needS: LAST_NIGHT_NEED_S })).toEqual({ kind: 'ring', reason: 'goal' });
+    expect(smartWakeDecision({ ...goal, needS: smartWakeNeedS(days, onset) }).kind).toBe('check');
+  });
+
+  it('is the stored need once the night in progress is the newest day’s own night', () => {
+    expect(smartWakeNeedS(days, lastNight.onset + 600)).toBe(LAST_NIGHT_NEED_S);
+    expect(smartWakeNeedS([], null)).toBeNull();
   });
 });
 

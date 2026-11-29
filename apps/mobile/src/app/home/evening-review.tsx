@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { useAppData } from '@/data/context';
 import { countedWorkouts } from '@/data/countedWorkouts';
 import { formatHm, formatLongDay, formatMinutes, planBedtime } from '@/data/dailyDerived';
+import { tonightNeedS } from '@/data/sleepDerived';
 import { visibleReadiness } from '@/data/derived';
 import {
   ROOM_TEMPERATURE_C,
@@ -153,7 +154,7 @@ export default function EveningReviewScreen() {
     },
   ];
 
-  const need = day.sleep.need.value;
+  const need = tonightNeedS(days, index);
   const plan = need === null ? null : planBedtime(days, index, need);
   const bed = plan === null ? null : formatMinutes(plan.bedMinutes);
   const room = formatTemperature(ROOM_TEMPERATURE_C, units, language, 0);

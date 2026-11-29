@@ -240,7 +240,7 @@ export function tonightNeed(days: readonly DayRecord[], index: number, calibrati
   const day = days[index];
   if (day === undefined || day.sleep.need.value === null || day.sleep.debt.value === null) return null;
   const carried = nextNightNeedInputs(day);
-  const load = day.load.value ?? day.loadSoFar ?? null;
+  const load = day.load.value ?? (index === days.length - 1 ? (day.loadSoFar ?? null) : null);
   return {
     totalS: sleepNeedMs({ ...carried, load: load ?? 0 }, calibration) / 1000,
     baselineS: calibration.sleepBaselineMs / 1000,
@@ -251,6 +251,10 @@ export function tonightNeed(days: readonly DayRecord[], index: number, calibrati
     load,
     napCount: day.sleep.periods.filter((p) => p.nap).length,
   };
+}
+
+export function tonightNeedS(days: readonly DayRecord[], index: number, calibration: Calibration = DEFAULT_CALIBRATION): number | null {
+  return tonightNeed(days, index, calibration)?.totalS ?? null;
 }
 
 export interface NeedSegment {
@@ -372,7 +376,7 @@ export interface TonightPlan {
 
 export function tonightPlan(days: readonly DayRecord[], index: number, goal: SleepGoal, planScore: number | null, wakeOverride: number | null = null): TonightPlan | null {
   const day = days[index];
-  const need = day?.sleep.need.value ?? null;
+  const need = tonightNeedS(days, index);
   if (day === undefined || need === null) return null;
   const found = goal === 'plan' && planScore !== null ? ratioForScore(planScore, day.sleep.consistency.value) : null;
   const ratio = found !== null && found <= MAX_PLAN_FRACTION ? found : null;

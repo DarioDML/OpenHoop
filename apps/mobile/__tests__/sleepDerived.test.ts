@@ -23,6 +23,7 @@ import {
   sleepStress,
   sleepTrendStats,
   tonightNeed,
+  tonightNeedS,
   typicalStageRanges,
   weakestContributor,
   windDownAt,
@@ -30,6 +31,7 @@ import {
 } from '@/data/sleepDerived';
 
 import { FIXTURE_NOW } from './support/appData';
+import { LAST_NIGHT_NEED_S, TONIGHT_NEED_S, tonightDays } from './support/tonightDays';
 
 const days = createFixtureDays(FIXTURE_NOW);
 
@@ -214,6 +216,12 @@ describe("tonight's need", () => {
     expect(tonightNeed([shown({ load: derived(null, 'low-coverage'), loadSoFar: null })], 0)).toMatchObject({ load: null, loadS: 0 });
   });
 
+  it('uses the Load so far only on the newest day, as the pipeline will store a closed day', () => {
+    const past = shown({ load: derived(null, 'low-coverage'), loadSoFar: 4.2 });
+    expect(tonightNeed([past, shown()], 0)).toMatchObject({ load: null, loadS: 0 });
+    expect(tonightNeedS([past, shown()], 0)).toBe(sleepNeedMs({ debtMs: Math.round(debtS * 1000), load: 0, napMs: 0 }) / 1000);
+  });
+
   it('has no need for tonight while last night is unknown', () => {
     expect(tonightNeed([withNeed(today, { need: derived(null, 'no-sleep'), debt: derived(null, 'no-sleep') })], 0)).toBeNull();
     expect(tonightNeed([], 0)).toBeNull();
@@ -265,9 +273,16 @@ describe('trend stats and goals', () => {
     expect(ratioForScore(100, 80)).toBeNull();
   });
 
+  it('plans tonight from tonight’s need, not the one stored for last night', () => {
+    const shown = tonightDays();
+    const index = shown.length - 1;
+    expect(tonightPlan(shown, index, 'peak', null)?.targetS).toBe(TONIGHT_NEED_S);
+    expect(TONIGHT_NEED_S).not.toBe(LAST_NIGHT_NEED_S);
+  });
+
   it('plans tonight for each goal and follows only a plan with a sleep score goal', () => {
     const index = days.length - 1;
-    const need = days[index]?.sleep.need.value ?? 0;
+    const need = tonightNeedS(days, index) ?? 0;
     expect(tonightPlan(days, index, 'peak', null)?.targetS).toBe(need);
     expect(tonightPlan(days, index, 'getBy', null)?.targetS).toBeCloseTo(need * 0.7, 6);
     const planned = tonightPlan(days, index, 'plan', 80);

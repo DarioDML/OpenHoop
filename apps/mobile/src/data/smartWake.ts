@@ -1,4 +1,8 @@
+import type { DayRecord } from '@openhoop/core';
+
 import { rangForThisAlarm, type AlarmMode, type AlarmPlan, type ArmedAlarm } from './alarm';
+import { mainNightSpan } from './dailyDerived';
+import { tonightNeedS } from './sleepDerived';
 
 export const CHECK_EVERY_S = 300;
 export const LEAVE_TO_BAND_S = 120;
@@ -40,6 +44,15 @@ function lightMoment(recent: readonly RecentEpoch[] | null, nowS: number): boole
   if (newest === undefined || newest.t < nowS - FRESH_S) return false;
   const score = last.reduce((sum, epoch) => sum + epoch.wake + epoch.light, 0) / last.length;
   return score >= LIGHT_THRESHOLD;
+}
+
+export function smartWakeNeedS(days: readonly DayRecord[], nightOnsetS: number | null): number | null {
+  const index = days.length - 1;
+  const newest = days[index];
+  if (newest === undefined) return null;
+  const own = mainNightSpan(newest);
+  if (own !== null && nightOnsetS !== null && own.offset >= nightOnsetS) return newest.sleep.need.value;
+  return tonightNeedS(days, index);
 }
 
 export function smartWakeDecision(input: SmartWakeInput): SmartWakeDecision {

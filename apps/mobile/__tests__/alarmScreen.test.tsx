@@ -6,6 +6,7 @@ import type { AlarmView } from '@/data/types';
 import { allTranslations } from '@/i18n';
 
 import { fixtureAlarmActions, withAppData } from './support/appData';
+import { LAST_NIGHT_HM, TONIGHT_HM, tonightDays } from './support/tonightDays';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
@@ -147,6 +148,14 @@ describe('Haptic alarm', () => {
     }
     expect(allTranslations.en['alarmx.greenHint']).toMatch(/tries to avoid waking you from deep sleep/);
     expect(allTranslations.nl['alarmx.greenHint']).toMatch(/probeert je niet uit diepe slaap te wekken/);
+  });
+
+  it('the goal alarm and the planner use tonight’s need, not last night’s', async () => {
+    expect(TONIGHT_HM).not.toBe(LAST_NIGHT_HM);
+    await render(withAppData(<HapticAlarmScreen />, 'en', { days: tonightDays(), alarm: alarm({ plan: PLAN }) }));
+    expect(screen.getByTestId('alarm-type-goal')).toHaveTextContent(new RegExp(`Buzz once you've slept ${TONIGHT_HM}$`));
+    await render(withAppData(<SleepPlannerScreen />, 'en', { days: tonightDays(), alarm: alarm({ plan: PLAN }) }));
+    expect(screen.getByTestId('goal-peak')).toHaveTextContent(new RegExp(`100% of need · ${TONIGHT_HM}$`));
   });
 
   it('shows the planned time on the planner card', async () => {
