@@ -12,6 +12,7 @@ import {
   nightlySpo2,
   respiratoryRate,
   restingHr,
+  restingHrLow3,
   rmssd,
   rmssdAccepted,
   sleepPeriods,
@@ -505,6 +506,41 @@ describe('HRV version 2', () => {
       expect(r.value.rejectedShare).toBeGreaterThan(0.01);
     }
     expect(nightlyHrvV1WithShare([], night)).toEqual({ ok: false, reason: 'no-data', algo: ALGO.hrv });
+  });
+});
+
+describe('resting HR from the three lowest blocks', () => {
+  const blocks = (hrs: readonly number[], validS: (block: number) => number = () => 300): Sample[] =>
+    hrs.flatMap((hr, b) => Array.from({ length: 300 }, (_, k) => sample(T0 + b * 300 + k, { hr: k < validS(b) ? hr : null })));
+
+  it('averages the three lowest 5-minute blocks', () => {
+    const samples = blocks([52, 50, 55, 51, 60]);
+    const night = wholeNight(samples);
+    expect(restingHr(samples, night)).toMatchObject({ ok: true, value: 50 });
+    const r = restingHrLow3(samples, night);
+    expect(r).toMatchObject({ ok: true, algo: CANDIDATE_ALGO.restingHr });
+    expect(r.algo).toBe('rhr.low3x5m@1');
+    if (r.ok) {
+      expect(r.value).toBeCloseTo(51, 9);
+      expect(r.coverage).toBeCloseTo(1, 9);
+    }
+  });
+
+  it('averages what there is below three blocks', () => {
+    const samples = blocks([50, 54]);
+    expect(restingHrLow3(samples, wholeNight(samples))).toMatchObject({ ok: true, value: 52 });
+  });
+
+  it('ignores a block with 200 valid seconds', () => {
+    const samples = blocks([52, 50, 55, 51, 60], (b) => (b === 1 ? 200 : 300));
+    const r = restingHrLow3(samples, wholeNight(samples));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value).toBeCloseTo((51 + 52 + 55) / 3, 9);
+  });
+
+  it('reports low-coverage without a full block', () => {
+    const samples = blocks([50], () => 200);
+    expect(restingHrLow3(samples, wholeNight(samples))).toEqual({ ok: false, reason: 'low-coverage', algo: CANDIDATE_ALGO.restingHr });
   });
 });
 

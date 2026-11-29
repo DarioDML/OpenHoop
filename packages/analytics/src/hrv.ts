@@ -10,6 +10,7 @@ export const HRV_MIN_BEAT_FRACTION = 0.6;
 export const HRV_MIN_WINDOWS = 20;
 export const RHR_WINDOW_S = 300;
 export const RHR_MIN_VALID_S = 240;
+export const RHR_LOW_BLOCKS = 3;
 export const HRV_V2_MIN_BEAT_FRACTION = 0.75;
 export const HRV_BEAT_SHARE_PROBES = [0.7, 0.8] as const;
 
@@ -156,12 +157,12 @@ export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: n
   return succeed({ rmssd: value, rejectedShare: total > 0 ? 1 - kept / total : null }, covered.seconds() / nightSeconds(night), algo);
 }
 
-export function restingHr(samples: Sample[], night: Night): Outcome<number> {
+function restBlockMeans(samples: Sample[], night: Night, algo: string): Outcome<number[]> {
   const guard = nightGuard(samples, night);
-  if (guard !== null) return fail(guard, ALGO.restingHr);
+  if (guard !== null) return fail(guard, algo);
   const slices = periodSlices(sortedUnique(samples), night);
-  if (slices.every((s) => s.length === 0)) return fail('no-data', ALGO.restingHr);
-  if (!slices.some((s) => s.some((x) => isValidHr(x.hr)))) return fail('missing-signal', ALGO.restingHr);
+  if (slices.every((s) => s.length === 0)) return fail('no-data', algo);
+  if (!slices.some((s) => s.some((x) => isValidHr(x.hr)))) return fail('missing-signal', algo);
 
   const means: number[] = [];
   for (let p = 0; p < night.periods.length; p++) {
@@ -185,6 +186,19 @@ export function restingHr(samples: Sample[], night: Night): Outcome<number> {
     if (count >= RHR_MIN_VALID_S) means.push(sum / count);
   }
 
-  if (means.length === 0) return fail('low-coverage', ALGO.restingHr);
-  return succeed(Math.min(...means), (means.length * RHR_WINDOW_S) / nightSeconds(night), ALGO.restingHr);
+  if (means.length === 0) return fail('low-coverage', algo);
+  return succeed(means, (means.length * RHR_WINDOW_S) / nightSeconds(night), algo);
+}
+
+export function restingHr(samples: Sample[], night: Night): Outcome<number> {
+  const blocks = restBlockMeans(samples, night, ALGO.restingHr);
+  if (!blocks.ok) return blocks;
+  return succeed(Math.min(...blocks.value), blocks.coverage, ALGO.restingHr);
+}
+
+export function restingHrLow3(samples: Sample[], night: Night): Outcome<number> {
+  const blocks = restBlockMeans(samples, night, CANDIDATE_ALGO.restingHr);
+  if (!blocks.ok) return blocks;
+  const lowest = blocks.value.slice().sort((a, b) => a - b).slice(0, RHR_LOW_BLOCKS);
+  return succeed(lowest.reduce((a, b) => a + b, 0) / lowest.length, blocks.coverage, CANDIDATE_ALGO.restingHr);
 }

@@ -2,7 +2,7 @@ export { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 export type { AlgoId, BandStateName, Night, Outcome, Reason, Sample, SleepPeriod } from './types';
 export { RR_ARTEFACT_BPM, RR_MEDIAN_SPAN, RR_NORMAL_NEIGHBOURS, cleanRr, cleanRrRelative, rmssd, rmssdAccepted, stepRejectedShare } from './rr';
 export type { RrCleaning } from './rr';
-export { HRV_BEAT_SHARE_PROBES, HRV_V2_MIN_BEAT_FRACTION, nightlyHrv, nightlyHrvV1WithShare, nightlyHrvV2, restingHr } from './hrv';
+export { HRV_BEAT_SHARE_PROBES, HRV_V2_MIN_BEAT_FRACTION, RHR_LOW_BLOCKS, nightlyHrv, nightlyHrvV1WithShare, nightlyHrvV2, restingHr, restingHrLow3 } from './hrv';
 export type { HrvNight } from './hrv';
 export { respiratoryRate, respiratoryWindows } from './respiratory';
 export type { RespiratoryOptions, RespiratoryWindow } from './respiratory';
