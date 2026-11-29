@@ -303,9 +303,9 @@ Dates and times are real, because every raw record carries the band's clock. Tha
 
 Your rights over a donation:
 
-- **Who is responsible.** The maintainer of this repository (GitHub user DarioDML, an individual in Belgium) receives the donations and uses them only to fit and check OpenHoop's models.
-- **Legal basis.** Your explicit consent (GDPR article 9(2)(a)), given with the checkbox in the app and in the issue form.
-- **Withdrawing.** You can withdraw at any time, without a reason: comment on your issue, or open an issue titled "Privacy request" and leave the data out of it. The maintainer then deletes the issue, deletes his own copies and leaves your data out of every later fit.
+- **Who is responsible.** The maintainer of this repository (GitHub user DarioDML, an individual in Belgium) receives the donations and uses them only to fit and check OpenHoop's models. Reach him at dario.demol@outlook.be.
+- **Legal basis.** Your consent (GDPR articles 6(1)(a) and 9(2)(a)), given with the checkbox in the app and in the issue form.
+- **Withdrawing.** You can withdraw at any time, without a reason: email dario.demol@outlook.be, comment on your issue, or open an issue titled "Privacy request" and leave the data out of it. The maintainer then deletes the issue, deletes his own copies and leaves your data out of every later fit.
 - **Limits you should know before you post.** A file attached on GitHub can stay reachable through its direct link until GitHub removes it on request. Copies that other people made in the meantime cannot be recalled.
 - **How long.** Donations are kept until you withdraw or the project ends.
 - **Other rights.** You can ask for a copy or a correction in the same way, and you can complain to your data protection authority (in Belgium the Gegevensbeschermingsautoriteit).
