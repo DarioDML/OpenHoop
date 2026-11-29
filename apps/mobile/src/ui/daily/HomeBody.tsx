@@ -99,7 +99,7 @@ export function HomeBody({ days, index }: Props) {
         <SectionTitle
           title={t('home.dashboard')}
           links={[
-            { label: t('home.allMetrics'), onPress: () => router.push('/health/metrics'), testID: 'link-all-metrics' },
+            { label: t('home.allMetrics'), onPress: () => router.push('/find'), testID: 'link-all-metrics' },
             { label: t('common.edit'), onPress: () => router.push('/home/customize'), testID: 'link-edit-dashboard' },
           ]}
         />

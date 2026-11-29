@@ -252,6 +252,12 @@ describe('Home', () => {
     expect(mockPush).toHaveBeenCalledWith('/home/date-picker');
   });
 
+  it('opens Find from the dashboard metric link', async () => {
+    await render(withAppData(<HomeScreen />));
+    await fireEvent.press(screen.getByTestId('link-all-metrics'));
+    expect(mockPush).toHaveBeenCalledWith('/find');
+  });
+
   it('draws the mockup tiles: vitals check tile, stress number tile, sleep row and the sync line under the dials', async () => {
     await render(withAppData(<HomeScreen />));
     expect(screen.getByTestId('vitals-count')).toHaveTextContent(/metrics in range/);

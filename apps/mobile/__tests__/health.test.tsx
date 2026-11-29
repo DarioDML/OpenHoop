@@ -26,7 +26,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import EcgScreen from '@/app/health/ecg';
 import HeartRateScreen from '@/app/health/heart-rate';
-import MetricsScreen from '@/app/health/metrics';
+import MetricsScreen from '@/app/find';
 import BodyAgeScreen from '@/app/health/body-age';
 import BreathingScreen from '@/app/health/breathing';
 import { blobPath } from '@/ui/health/BreathBlob';
@@ -195,7 +195,7 @@ describe('health screens', () => {
     await render(withAppData(<MetricsScreen />));
     expect(screen.getByTestId('metric-hrv')).toBeTruthy();
     expect(screen.getByTestId('metric-ecg')).toBeTruthy();
-    await fireEvent.changeText(screen.getByTestId('metrics-search'), 'ecg');
+    await fireEvent.changeText(screen.getByTestId('find-search'), 'ecg');
     expect(screen.queryByTestId('metric-hrv')).toBeNull();
     expect(screen.getAllByText('No data').length).toBeGreaterThan(0);
   });

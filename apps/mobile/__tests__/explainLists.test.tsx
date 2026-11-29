@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import type { ReactNode } from 'react';
 
 import VitalScreen from '@/app/health/vital/[vital]';
-import MetricsScreen from '@/app/health/metrics';
+import MetricsScreen from '@/app/find';
 import HealthScreen from '@/app/(tabs)/health';
 import { createFixtureDevice } from '@/data/fixtureSource';
 import { CATALOGUE } from '@/data/healthDerived';

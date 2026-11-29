@@ -13,7 +13,7 @@ jest.mock('expo-router', () => ({
 }));
 
 import CommunityRedirect from '@/app/community';
-import FindRedirect from '@/app/find';
+import MetricsRedirect from '@/app/health/metrics';
 import LoadRedirect from '@/app/load/index';
 import LoadTargetRedirect from '@/app/load/target';
 import LoadTrendsRedirect from '@/app/load/trends';
@@ -74,7 +74,7 @@ describe('retired routes', () => {
     ['/settings/developer', DeveloperRedirect, '/band/raw'],
     ['/settings/selftest', SelfTestRedirect, '/band/diagnostics'],
     ['/settings/states', StatesRedirect, '/band/diagnostics'],
-    ['/find', FindRedirect, '/health/metrics'],
+    ['/health/metrics', MetricsRedirect, '/find'],
     ['/profile', ProfileRedirect, '/you'],
     ['/profile/edit', EditProfileRedirect, '/you/edit'],
     ['/profile/achievements', AchievementsRedirect, '/you/achievements'],
@@ -93,6 +93,14 @@ describe('retired routes', () => {
   it.each(cases)('%s redirects without a query', async (_old, Route, target) => {
     await render(<Route />);
     expect(mockRedirect).toHaveBeenCalledWith({ pathname: target, params: {} });
+  });
+});
+
+describe('the retired metric list', () => {
+  it('keeps a search query for Find', async () => {
+    mockParams = { q: 'hrv', day: '2026-11-28' };
+    await render(<MetricsRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/find', params: { q: 'hrv', day: '2026-11-28' } });
   });
 });
 

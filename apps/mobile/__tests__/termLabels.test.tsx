@@ -46,7 +46,7 @@ jest.mock('@/ui/explain/MetricName', () => {
 import HealthScreen from '@/app/(tabs)/health';
 import SleepScreen from '@/app/(tabs)/sleep';
 import CycleScreen from '@/app/health/cycle';
-import MetricsScreen from '@/app/health/metrics';
+import MetricsScreen from '@/app/find';
 import ReportScreen from '@/app/health/report';
 import JournalScreen from '@/app/journal/index';
 import ReadinessScreen from '@/app/readiness/index';
