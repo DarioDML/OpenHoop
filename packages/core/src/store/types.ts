@@ -1,4 +1,4 @@
-import type { ActiveMinutes, SleepStage, StageTotals, StressDay } from '@openhoop/analytics';
+import type { ActiveMinutes, SleepStage, SleepStateRun, StageTotals, StressDay } from '@openhoop/analytics';
 import type { SignalRows } from '../signals';
 import type { EncodedChunk } from './chunkCodec';
 
@@ -173,6 +173,10 @@ export interface DayRecord {
     consistency: Derived;
     score: Derived;
     stages?: SleepStagesSummary;
+    stateRuns?: SleepStateRun[];
+    regularity?: Derived;
+    bank?: Derived;
+    hrDip?: Derived;
   };
   hrv: Derived;
   hrvBeatsRejected?: Derived;
@@ -190,7 +194,7 @@ export interface DayRecord {
   zoneSeconds: number[];
   steps: number | null;
   stepsByHour?: HourSteps[] | null;
-  heartRate: { min: number | null; avg: number | null; max: number | null };
+  heartRate: { min: number | null; avg: number | null; max: number | null; awakeAvg?: number | null };
   workouts: WorkoutRecord[];
   activeMinutes?: ActiveMinutes | null;
   stress?: StressDay | null;

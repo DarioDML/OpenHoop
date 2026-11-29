@@ -1,3 +1,4 @@
+import { awakeMeanHr } from '@openhoop/analytics';
 import type { Sample } from '@openhoop/analytics';
 import type { DayRecord, HourSteps } from '../store/types';
 import type { DayInputs } from './inputs';
@@ -53,6 +54,16 @@ export function daySummary(d: DayInputs): Pick<DayRecord, 'steps' | 'stepsByHour
   return {
     steps: countSteps(d.samples),
     stepsByHour: stepsPerHour(d.samples, d.tz),
-    heartRate: { min: hrMin, avg: hrCount > 0 ? hrSum / hrCount : null, max: hrMax },
+    heartRate: {
+      min: hrMin,
+      avg: hrCount > 0 ? hrSum / hrCount : null,
+      max: hrMax,
+      awakeAvg: awakeMeanHr(
+        d.samples,
+        d.periods.map((p) => ({ start: p.onset, end: p.offset + 1 })),
+        d.start,
+        d.end,
+      ),
+    },
   };
 }

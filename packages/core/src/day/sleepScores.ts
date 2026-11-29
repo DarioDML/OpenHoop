@@ -1,8 +1,16 @@
-import { ALGO, debtMs, sleepConsistency, sleepNeedMs } from '@openhoop/analytics';
+import { ALGO, debtMs, heartRateDip, sleepBankS, sleepConsistency, sleepMeanHr, sleepNeedMs, sleepRegularity, sleepStateRuns } from '@openhoop/analytics';
+import type { SleepStateRun } from '@openhoop/analytics';
+import { phaseAt } from '../wear';
 import type { DayRecord } from '../store/types';
 import { derive, missing } from './derive';
 import type { DayInputs } from './inputs';
+import { regularityRuns, regularityWindowEnd } from './regularity';
 import { runSlot } from './shadow';
+
+const DAY_MS = 86_400_000;
+const BANK_NIGHTS = 14;
+
+type SleepScoresPart = Pick<DayRecord['sleep'], 'need' | 'debt' | 'consistency' | 'score' | 'stateRuns' | 'regularity' | 'bank' | 'hrDip'>;
 
 function mainNightSpan(day: DayRecord): { onset: number; offset: number } | null {
   const own = day.sleep.periods.filter((p) => !p.nap);
@@ -11,14 +19,54 @@ function mainNightSpan(day: DayRecord): { onset: number; offset: number } | null
   return first === undefined || last === undefined ? null : { onset: first.onset, offset: last.offset };
 }
 
-export function sleepScores(d: DayInputs): Pick<DayRecord['sleep'], 'need' | 'debt' | 'consistency' | 'score'> {
+function dayBefore(key: string, days: number): string {
+  return new Date(Date.parse(`${key}T00:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10);
+}
+
+function stateRunsOf(d: DayInputs): SleepStateRun[] {
+  const phase = phaseAt(d.wear);
+  return sleepStateRuns({
+    samples: d.samples,
+    periods: d.periods,
+    wakeEpochs: d.stageEpochs.filter((e) => e.stage === 'wake').map((e) => e.t),
+    offWrist: (t) => phase(t) === 'off',
+    from: d.start,
+    to: d.end,
+  });
+}
+
+function bankOf(d: DayInputs, tonight: { needS: number | null; asleepS: number | null }): DayRecord['sleep']['bank'] {
+  const byDay = new Map(d.history.map((h) => [h.day, h]));
+  const nights = Array.from({ length: BANK_NIGHTS }, (_, k) => {
+    if (k === 0) return tonight;
+    const h = byDay.get(dayBefore(d.key, k));
+    return { needS: h?.sleep.need.value ?? null, asleepS: h?.sleep.asleepS ?? null };
+  });
+  return derive(sleepBankS(nights));
+}
+
+function hrDipOf(d: DayInputs): DayRecord['sleep']['hrDip'] {
+  const previous = d.history[d.history.length - 1];
+  const awake = previous !== undefined && previous.end === d.start ? (previous.heartRate.awakeAvg ?? null) : null;
+  const night = d.measured === null ? null : sleepMeanHr(d.samples, d.measured.periods.map((p) => ({ start: p.onset, end: p.offset + 1 })));
+  return derive(heartRateDip(night, awake));
+}
+
+export function sleepScores(d: DayInputs): SleepScoresPart {
   const { main, history, calibration } = d;
+  const stateRuns = stateRunsOf(d);
+  const windowEnd = regularityWindowEnd(d.start, d.periods);
+  const regularity = derive(sleepRegularity(regularityRuns(history, stateRuns, windowEnd), windowEnd));
   if (main === null) {
     return {
       need: missing('no-sleep', ALGO.sleepNeed),
       debt: missing('no-sleep', ALGO.sleepNeed),
       consistency: missing('no-sleep', ALGO.sleepConsistency),
       score: missing('no-sleep', d.versions.sleepScore.algo),
+      stateRuns,
+      regularity,
+      bank: bankOf(d, { needS: null, asleepS: null }),
+      hrDip: missing('no-sleep', ALGO.hrDip),
     };
   }
   const previous = history[history.length - 1] ?? null;
@@ -40,5 +88,9 @@ export function sleepScores(d: DayInputs): Pick<DayRecord['sleep'], 'need' | 'de
     debt: { value: debtMs(needMs, asleepMs, calibration) / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed },
     consistency: derive(consistency),
     score: derive(score, d.versions.sleepScore.algo),
+    stateRuns,
+    regularity,
+    bank: bankOf(d, { needS: needMs / 1000, asleepS: main.asleepS }),
+    hrDip: hrDipOf(d),
   };
 }
