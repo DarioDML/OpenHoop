@@ -49,7 +49,7 @@
   "term.loadDose.body": "Every minute adds strain that grows with how far your heart rate sits into your reserve. The sum over the day is the load dose. Load squeezes it onto a 0–100 scale, so a hard day and a very hard day stay apart without the number running away. The dose also feeds the Load trend.",
   "term.validMinutes.full": "Minutes with a usable heart rate",
   "term.validMinutes.line": "Minutes of the day with a heart rate the band could use.",
-  "term.validMinutes.body": "Only minutes with a usable heart rate count towards Load. Minutes off the wrist, while charging or with a lost signal are left out. With fewer than 600 valid minutes (10 hours) there is no Load for the day yet; the ring then shows the Load so far.",
+  "term.validMinutes.body": "Only minutes with a usable heart rate count towards Load. Minutes off the wrist, while charging or with a lost signal are left out. With fewer than {min} valid minutes there is no Load for the day yet; the ring then shows the Load so far.",
   "term.workoutTrigger.full": "What made the band mark this as a workout",
   "term.workoutTrigger.line": "Why a stretch of the day was detected as a workout.",
   "term.workoutTrigger.body": "A workout is detected when your heart rate stays at half your reserve or more for at least ten minutes, or when you keep a brisk step rate for that long. A high heart rate together with brisk steps or a lot of movement counts as a workout. A high heart rate with little movement is shown as a possible workout, so you can confirm it.",

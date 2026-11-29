@@ -49,7 +49,7 @@
   "term.loadDose.body": "Elke minuut voegt belasting toe die groeit met hoe diep je hartslag in je reserve zit. De som over de dag is de belastingsdosis. Belasting drukt die op een schaal van 0 tot 100, zodat een zware en een heel zware dag uit elkaar blijven zonder dat het getal wegloopt. De dosis voedt ook de belastingstrend.",
   "term.validMinutes.full": "Minuten met een bruikbare hartslag",
   "term.validMinutes.line": "Minuten van de dag met een hartslag die de band kon gebruiken.",
-  "term.validMinutes.body": "Alleen minuten met een bruikbare hartslag tellen mee voor de belasting. Minuten zonder band om, tijdens het laden of met een verloren signaal vallen weg. Met minder dan 600 geldige minuten (10 uur) is er nog geen belasting voor de dag; de ring toont dan de belasting tot nu toe.",
+  "term.validMinutes.body": "Alleen minuten met een bruikbare hartslag tellen mee voor de belasting. Minuten zonder band om, tijdens het laden of met een verloren signaal vallen weg. Met minder dan {min} geldige minuten is er nog geen belasting voor de dag; de ring toont dan de belasting tot nu toe.",
   "term.workoutTrigger.full": "Waarom de band dit als training markeerde",
   "term.workoutTrigger.line": "Waarom een stuk van de dag als training herkend werd.",
   "term.workoutTrigger.body": "Een training wordt herkend als je hartslag minstens tien minuten op de helft van je reserve of hoger blijft, of als je zo lang een stevig stappentempo houdt. Een hoge hartslag samen met stevige stappen of veel beweging telt als training. Een hoge hartslag met weinig beweging staat als mogelijke training, zodat je die kunt bevestigen.",

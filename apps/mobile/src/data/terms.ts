@@ -1,4 +1,4 @@
-import { ALGO, CANDIDATE_ALGO } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, LOAD_MIN_VALID_MINUTES } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 
 import { isTranslationKey, type TranslationKey } from '@/i18n';
@@ -29,6 +29,7 @@ export interface TermSpec {
   shortName: TranslationKey;
   hint: TranslationKey | null;
   body: TranslationKey;
+  bodyParams?: Readonly<Record<string, number>>;
   method: TranslationKey;
   level: ParityLevel | null;
   lists: readonly [TermList, TermList] | null;
@@ -103,7 +104,7 @@ export const TERMS: Readonly<Record<TermId, TermSpec>> = {
   loadTrend: { id: 'loadTrend', category: 'effort', window: 'day', ...TERM_NAMES.loadTrend, hint: null, body: 'term.loadTrend.body', method: 'explain.method.own', level: PARITY.loadTrend, lists: null, algo: (d) => d?.loadTrend?.algo ?? ALGO.loadTrend },
   loadMaxHr: { id: 'loadMaxHr', category: 'effort', window: 'day', ...TERM_NAMES.loadMaxHr, hint: null, body: 'term.loadMaxHr.body', method: 'explain.method.own', level: PARITY.load, lists: null, algo: (d) => d?.loadMaxHr?.algo ?? null },
   loadDose: { id: 'loadDose', category: 'effort', window: 'day', ...TERM_NAMES.loadDose, hint: null, body: 'term.loadDose.body', method: 'explain.method.own', level: PARITY.load, lists: null, algo: (d) => d?.loadDose?.algo ?? d?.load.algo ?? ALGO.load },
-  validMinutes: { id: 'validMinutes', category: 'effort', window: 'day', ...TERM_NAMES.validMinutes, hint: null, body: 'term.validMinutes.body', method: 'explain.method.own', level: PARITY.load, lists: null, algo: (d) => d?.load.algo ?? ALGO.load },
+  validMinutes: { id: 'validMinutes', category: 'effort', window: 'day', ...TERM_NAMES.validMinutes, hint: null, body: 'term.validMinutes.body', bodyParams: { min: LOAD_MIN_VALID_MINUTES }, method: 'explain.method.own', level: PARITY.load, lists: null, algo: (d) => d?.load.algo ?? ALGO.load },
   workoutTrigger: { id: 'workoutTrigger', category: 'effort', window: 'day', ...TERM_NAMES.workoutTrigger, hint: null, body: 'term.workoutTrigger.body', method: 'explain.method.own', level: PARITY.workouts, lists: null, algo: () => null },
   zones: { id: 'zones', category: 'effort', window: 'day', ...TERM_NAMES.zones, hint: null, body: 'term.zones.body', method: 'explain.method.calibrated', level: PARITY.zones, lists: null, algo: () => ALGO.zones },
   hrRecovery: { id: 'hrRecovery', category: 'effort', window: 'day', ...TERM_NAMES.hrRecovery, hint: null, body: 'term.hrRecovery.body', method: 'explain.method.own', level: PARITY.hrRecovery, lists: null, algo: (d) => d?.hrRecovery?.algo ?? ALGO.hrRecovery },

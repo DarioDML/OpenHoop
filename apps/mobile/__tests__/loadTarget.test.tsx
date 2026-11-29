@@ -65,6 +65,13 @@ describe('Load target, how today was counted', () => {
     expect(screen.getByText(/The sum over the day is the load dose/)).toBeTruthy();
   });
 
+  it('fills the valid-minute threshold into its explanation', async () => {
+    await render(withAppData(<LoadTargetScreen />, 'nl', { days: withCounted(188, 1000, 900) }));
+    await fireEvent.press(screen.getByTestId('counted-valid-name'));
+    expect(screen.getByText(/minder dan 600 geldige minuten/)).toBeTruthy();
+    expect(screen.queryByText(/\{min\}/)).toBeNull();
+  });
+
   it('renders with one day and with no days', async () => {
     const one = withCounted(188, 1000, 900).slice(-1);
     const view = await render(withAppData(<LoadTargetScreen />, 'en', { days: one }));
