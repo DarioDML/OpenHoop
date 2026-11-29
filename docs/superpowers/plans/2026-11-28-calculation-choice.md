@@ -12,7 +12,7 @@
 
 **Tech Stack:** TypeScript strict; vitest for `packages/*` and `apps/cli` (`npx vitest run <path>` from the repo root); jest for `apps/mobile` (`cd apps/mobile && npx jest <path>`); SQLite through `SqlDriver`; Expo / React Native with expo-router.
 
-**Spec:** the owner's evidence review (kept outside the repository), sections "Parity B makes the vendor export the referee" and "Validating on the owner's own band, export and donors", and the owner's decision of 2026-11-28: users choose per metric after a preview of their own data; the current calculation stays the default for everyone; no agreement statistics on screen.
+**Spec:** the literature review, sections "Parity B makes the vendor export the referee" and "Validating on the owner's own band, export and donors", and the owner's decision of 2026-11-28: users choose per metric after a preview of their own data; the current calculation stays the default for everyone; no agreement statistics on screen.
 
 ## Global Constraints
 
@@ -25,7 +25,7 @@
 - **Copy:** no medical claims; scores are estimates; every new string in en and nl with matching placeholders; Dutch written. "Based on" lines name author and year only.
 - **Evidence:** cite studies by author and year; `docs/evidence.md` citations copied from the linked record.
 - **Layout:** 360 dp at font scale 1.3; theme tokens and existing components.
-- **Git:** branch `feature/calculation-choice`. Conventional commits ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, via `git commit -F <file>`. Push after each task (batch pushes once the PR is open). One code review (`superpowers:requesting-code-review`) before the PR; PR body ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. Never commit `reports/` or `research_notes/`.
+- **Git:** branch `feature/calculation-choice`. Conventional commits ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, via `git commit -F <file>`. Push after each task (batch pushes once the PR is open). One code review (`superpowers:requesting-code-review`) before the PR; PR body ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - **Search scope:** `packages/*/src`, `packages/*/test`, `apps/*/src`, `apps/*/test`, `apps/mobile/__tests__`, `docs`.
 
 ## Review Focus
