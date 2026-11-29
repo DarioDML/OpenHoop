@@ -131,6 +131,7 @@
   "sleepNeed.loadNone": "No Load yet today, so nothing is added",
   "sleepNeed.debt": "Sleep debt",
   "sleepNeed.debtHint": "Part of last night's shortfall, capped at about 2 h",
+  "sleepNeed.debtNone": "Last night was not recorded, so no debt is carried",
   "sleepNeed.naps": "Naps",
   "sleepNeed.napsNone": "None logged today",
   "sleepNeed.napsOne": "1 nap today",

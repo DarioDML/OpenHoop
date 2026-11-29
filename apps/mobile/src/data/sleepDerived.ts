@@ -1,6 +1,7 @@
 import { DEFAULT_CALIBRATION, STAGE_EPOCH_S, STRESS_HIGH_FROM, STRESS_MIN_DAY_WINDOWS, STRESS_WINDOW_S, sleepNeedMs, strainNeedMs, type Calibration, type SleepStage, type StageTotals } from '@openhoop/analytics';
 import type { DayRecord, SleepPeriodRecord, StageEpochRow } from '@openhoop/core';
 import { nextNightNeedInputs } from '@openhoop/core/night-need';
+import { MAIN_NIGHT_LATEST_TOD_S } from '@openhoop/core/thresholds';
 
 import { localMinutes, mainNightSpan, planBedtime, sleepEfficiency, type BedtimePlan } from './dailyDerived';
 import { mean } from './derived';
@@ -202,6 +203,7 @@ export interface NeedBreakdown {
   baselineS: number;
   loadS: number;
   debtS: number;
+  debtKnown: boolean;
   napsS: number;
   otherS: number;
   load: number | null;
@@ -229,6 +231,7 @@ export function needBreakdown(days: readonly DayRecord[], index: number, calibra
     baselineS,
     loadS,
     debtS,
+    debtKnown: previous !== undefined && previous.sleep.debt.value !== null,
     napsS,
     otherS: Math.abs(other) < OTHER_TOLERANCE_S ? 0 : other,
     load,
@@ -236,9 +239,19 @@ export function needBreakdown(days: readonly DayRecord[], index: number, calibra
   };
 }
 
-export function tonightNeed(days: readonly DayRecord[], index: number, calibration: Calibration = DEFAULT_CALIBRATION): NeedBreakdown | null {
+export function tonightSourceIndex(days: readonly DayRecord[], index: number): number | null {
   const day = days[index];
-  if (day === undefined || day.sleep.need.value === null || day.sleep.debt.value === null) return null;
+  if (day === undefined) return null;
+  const ownNight = day.sleep.periods.some((p) => !p.nap);
+  const beforeCutoff = localMinutes(day.end - 1, day.tzOffsetS) * 60 < MAIN_NIGHT_LATEST_TOD_S;
+  if (index === days.length - 1 && !ownNight && beforeCutoff) return index > 0 ? index - 1 : null;
+  return index;
+}
+
+export function tonightNeed(days: readonly DayRecord[], index: number, calibration: Calibration = DEFAULT_CALIBRATION): NeedBreakdown | null {
+  const at = tonightSourceIndex(days, index);
+  const day = at === null ? undefined : days[at];
+  if (day === undefined || (day.sleep.need.value === null && day.sleep.need.reason !== 'no-sleep')) return null;
   const carried = nextNightNeedInputs(day);
   const load = day.load.value ?? (index === days.length - 1 ? (day.loadSoFar ?? null) : null);
   return {
@@ -246,6 +259,7 @@ export function tonightNeed(days: readonly DayRecord[], index: number, calibrati
     baselineS: calibration.sleepBaselineMs / 1000,
     loadS: strainNeedMs(load ?? 0, calibration) / 1000,
     debtS: carried.debtMs / 1000,
+    debtKnown: day.sleep.debt.value !== null,
     napsS: carried.napMs / 1000,
     otherS: 0,
     load,

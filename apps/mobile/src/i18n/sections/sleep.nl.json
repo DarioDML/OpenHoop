@@ -131,6 +131,7 @@
   "sleepNeed.loadNone": "Nog geen belasting vandaag, dus er komt niets bij",
   "sleepNeed.debt": "Slaapschuld",
   "sleepNeed.debtHint": "Een deel van het tekort van afgelopen nacht, hooguit ongeveer 2 u",
+  "sleepNeed.debtNone": "Afgelopen nacht is niet opgenomen, dus er gaat geen schuld mee",
   "sleepNeed.naps": "Dutjes",
   "sleepNeed.napsNone": "Vandaag geen dutjes",
   "sleepNeed.napsOne": "1 dutje vandaag",

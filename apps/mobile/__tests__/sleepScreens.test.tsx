@@ -13,6 +13,7 @@ import type { AlarmView } from '@/data/types';
 
 import { FIXTURE_NOW, fixtureAlarmActions, withAppData } from './support/appData';
 import { regularityDays } from './support/regularityDays';
+import { TONIGHT_HM, tonightDays } from './support/tonightDays';
 
 let mockParams: Record<string, string | string[] | undefined> = {};
 const mockPush = jest.fn();
@@ -312,10 +313,27 @@ describe('Sleep need', () => {
     expect(screen.getByTestId('need-part-naps')).toHaveTextContent(/Vandaag geen dutjes/);
   });
 
+  it('after midnight and before sleep, shows tonight’s need and last night from the day before', async () => {
+    const shown = tonightDays();
+    const today = shown[shown.length - 1];
+    if (today === undefined) throw new Error('no fixture day');
+    const DAY = 86_400;
+    const midnight = today.start - ((((today.start + today.tzOffsetS) % DAY) + DAY) % DAY) + DAY;
+    const missing = { value: null, reason: 'no-sleep', coverage: null, algo: 'test@1' };
+    const sliver = { ...today, start: midnight, end: midnight + 3600, loadSoFar: null, sleep: { ...today.sleep, need: missing, debt: missing, asleepS: null, periods: [] } };
+    await render(withAppData(<SleepNeedScreen />, 'en', { days: [...shown, sliver] }));
+    expect(screen.getByTestId('need-value')).toHaveTextContent(TONIGHT_HM);
+    expect(screen.getByTestId('debt')).toHaveTextContent(/7 min/);
+    const evening = { ...sliver, end: midnight + 20 * 3600 };
+    await render(withAppData(<SleepNeedScreen />, 'en', { days: [...shown, evening] }));
+    expect(screen.getByTestId('need-part-debt-value')).toHaveTextContent('+0:00');
+    expect(screen.getByTestId('need-part-debt')).toHaveTextContent(/Last night was not recorded, so no debt is carried/);
+    await render(withAppData(<SleepNeedScreen />, 'nl', { days: [...shown, evening] }));
+    expect(screen.getByTestId('need-part-debt')).toHaveTextContent(/Afgelopen nacht is niet opgenomen, dus er gaat geen schuld mee/);
+  });
+
   it('says the need waits for a recorded night when there is no sleep', async () => {
     const noSleep = days.map((d, i) => (i === days.length - 1 ? { ...d, sleep: { ...d.sleep, need: { ...d.sleep.need, value: null, reason: 'no-sleep' } } } : d));
-    await render(withAppData(<SleepNeedScreen />, 'en', { days: noSleep }));
-    expect(screen.getByTestId('need-reason')).toHaveTextContent('Known after a recorded night');
     await render(withAppData(<SleepScreen />, 'en', { days: noSleep }));
     expect(screen.getByTestId('needed')).toHaveTextContent(/Known after a recorded night/);
     expect(screen.queryByText(/Needed.*No sleep recorded/)).toBeNull();

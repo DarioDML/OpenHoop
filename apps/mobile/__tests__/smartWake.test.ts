@@ -59,6 +59,16 @@ describe('the need goal mode wakes for', () => {
     expect(smartWakeDecision({ ...goal, needS: smartWakeNeedS(days, onset) }).kind).toBe('check');
   });
 
+  it('is tonight’s need after midnight, before the night shows up in the newest day', () => {
+    const DAY = 86_400;
+    const midnight = today.start - ((((today.start + today.tzOffsetS) % DAY) + DAY) % DAY) + DAY;
+    const missing = { value: null, reason: 'no-sleep', coverage: null, algo: 'test@1' };
+    const sliver = { ...today, start: midnight, end: midnight + 2 * 3600, loadSoFar: null, sleep: { ...today.sleep, need: missing, debt: missing, asleepS: null, periods: [] } };
+    expect(smartWakeNeedS([...days, sliver], midnight + 1800)).toBe(TONIGHT_NEED_S);
+    const goal: SmartWakeInput = { ...base, mode: 'goal', nowS: WAKE - 3600, needS: smartWakeNeedS([...days, sliver], midnight + 1800), asleepS: TONIGHT_NEED_S };
+    expect(smartWakeDecision(goal)).toEqual({ kind: 'ring', reason: 'goal' });
+  });
+
   it('is the stored need once the night in progress is the newest day’s own night', () => {
     expect(smartWakeNeedS(days, lastNight.onset + 600)).toBe(LAST_NIGHT_NEED_S);
     expect(smartWakeNeedS([], null)).toBeNull();

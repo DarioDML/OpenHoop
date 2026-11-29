@@ -35,7 +35,7 @@ import type { MergedSleepPeriod } from './sleepEdits';
 import { loadWearChanges, phaseAt, wornSeconds } from './wear';
 import type { WearChange } from './wear';
 import { bindStore } from './store/store';
-import { SKIN_BASELINE_MIN_DAYS } from './thresholds';
+import { MAIN_NIGHT_LATEST_TOD_S, SKIN_BASELINE_MIN_DAYS } from './thresholds';
 import type {
   DayRecord,
   DeleteBeforeResult,
@@ -55,7 +55,6 @@ export { stepsPerHour } from './day/summary';
 const DAY_S = 86_400;
 const WEAR_ALGO = 'wear.time@1';
 const HOUR_S = 3_600;
-const MAIN_NIGHT_LATEST_TOD_S = 15 * HOUR_S;
 const BLOCK_S = HOUR_S;
 const SCAN_BEFORE_S = 12 * HOUR_S;
 const SCAN_AFTER_S = 18 * HOUR_S;
