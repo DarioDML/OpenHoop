@@ -28,6 +28,16 @@ export interface TabItem {
   focused: boolean;
 }
 
+const BAR_SIZES = {
+  compact: { side: 12, coach: 56, plus: 46, bar: 60, lift: 12, gap: 8 },
+  roomy: { side: 20, coach: 64, plus: 52, bar: 64, lift: 16, gap: 12 },
+} as const;
+
+export function tabBarFootprint(compact: boolean): number {
+  const size = BAR_SIZES[compact ? 'compact' : 'roomy'];
+  return size.lift + Math.max(size.bar, size.coach);
+}
+
 const SHADOW = { shadowColor: '#000000', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 12 }, elevation: 12 } as const;
 
 export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
@@ -43,10 +53,11 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const { compact } = useLayout();
-  const side = compact ? 12 : 20;
-  const coachSize = compact ? 56 : 64;
-  const plusSize = compact ? 46 : 52;
-  const barHeight = compact ? 60 : 64;
+  const size = BAR_SIZES[compact ? 'compact' : 'roomy'];
+  const side = size.side;
+  const coachSize = size.coach;
+  const plusSize = size.plus;
+  const barHeight = size.bar;
 
   const tab = (index: number) => {
     const item = items[index];
@@ -83,7 +94,7 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: side, right: side, bottom: insets.bottom + (compact ? 12 : 16), flexDirection: 'row', alignItems: 'center', gap: compact ? 8 : 12 }}>
+      style={{ position: 'absolute', left: side, right: side, bottom: insets.bottom + size.lift, flexDirection: 'row', alignItems: 'center', gap: size.gap }}>
       <View
         accessibilityRole="tablist"
         style={{

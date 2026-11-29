@@ -13,6 +13,7 @@ import { MyDayCard, StressCard, VitalsCard } from '@/ui/daily/cards';
 import { Hero } from '@/ui/daily/Hero';
 import { ChevronButton } from '@/ui/daily/HomeHeader';
 import { Notices } from '@/ui/daily/HomeBody';
+import { useLayout } from '@/ui/layout';
 import { Screen } from '@/ui/Screen';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { IconButton, TopBar } from '@/ui/TopBar';
@@ -22,6 +23,7 @@ export default function PastDayScreen() {
   const { days, userData } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
+  const { compact } = useLayout();
   useSyncViewDay();
   const setViewDay = useSetViewDay();
   const day = singleParam(params.day);
@@ -80,17 +82,18 @@ export default function PastDayScreen() {
               borderRadius: radius.pill,
               backgroundColor: colors.primary,
             }}>
-            <AppText variant="bodyStrong" color={colors.primaryOn} numberOfLines={1} style={{ flexShrink: 1 }}>
+            <AppText variant="bodyStrong" color={colors.primaryOn} testID="past-day-viewing" style={{ flex: 1 }}>
               {t('home.viewing', { day: label })}
             </AppText>
             <Pressable
               testID="back-today"
               accessibilityRole="link"
+              accessibilityLabel={t('daily.backToToday')}
               onPress={() => goDay(days[days.length - 1]?.day ?? record.day, true)}
               hitSlop={6}
-              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md }}>
+              style={{ minHeight: 44, flexShrink: 0, justifyContent: 'center', paddingHorizontal: compact ? spacing.sm : spacing.md }}>
               <AppText variant="cap" color={colors.primaryOn}>
-                {t('daily.backToToday')} →
+                {compact ? t('common.today') : t('daily.backToToday')} →
               </AppText>
             </Pressable>
           </View>
