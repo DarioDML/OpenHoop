@@ -84,6 +84,7 @@ export function PlanGoals({ days, today, thisWeek }: Props): ReactElement {
     today,
     nowS: Math.floor(now.getTime() / 1000),
     tzOffsetS: deviceTzOffsetS(now),
+    closed: !thisWeek,
   });
   const fmt = (value: number): string => formatNumber(value, 0, language);
   const latest = days[days.length - 1] ?? null;

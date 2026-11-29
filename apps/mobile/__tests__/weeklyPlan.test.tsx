@@ -98,6 +98,18 @@ describe('weekly plan model', () => {
 describe('plan progress', () => {
   const plan: WeeklyPlan = { ...defaultPlan(null), goals: ['loadDays', 'sleepScore', 'strength'] };
 
+  it('closes a finished week: the last day is never half done and no chances are left', () => {
+    const sunday = '2026-11-22';
+    const open = planWeek(plan, input({ today: sunday }));
+    const loadDone = open.goals[0]?.done ?? 0;
+    const shortPlan = { ...plan, loadDays: loadDone + 1, strengthMinutes: 15 };
+    const closed = planWeek(shortPlan, input({ today: sunday, closed: true }));
+    expect(closed.goals[0]).toMatchObject({ goal: 'loadDays', done: loadDone, state: 'behind' });
+    expect(closed.goals[2]).toMatchObject({ goal: 'strength', done: 0, state: 'behind' });
+    for (const goal of closed.goals) expect(goal.dots[6]).not.toBe('partial');
+    expect(closed.onTrack).toBe(closed.met);
+  });
+
   it('counts load days and the days left in the week', () => {
     const week = planWeek(plan, input());
     expect(week.start).toBe('2026-11-23');
@@ -244,6 +256,8 @@ describe('plan screen', () => {
     expect(screen.getByTestId('weekly-report')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('range-month'));
     expect(screen.getByTestId('monthly-report')).toBeTruthy();
+    expect(screen.queryByTestId('week-edit')).toBeNull();
+    await fireEvent.press(screen.getByTestId('range-week'));
     await fireEvent.press(screen.getByTestId('week-edit'));
     expect(router.push).toHaveBeenCalledWith('/week/setup');
   });

@@ -11,10 +11,11 @@ import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { termName, type TermId } from '@/data/terms';
 import type { Language } from '@/data/types';
 import { planWeek } from '@/data/weeklyPlan';
+import { countKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
-import { formatDuration, formatNumber } from '@/lib/format';
+import { formatDuration, formatNumber, formatShortDay } from '@/lib/format';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
 
 import { AppText } from '../AppText';
@@ -43,11 +44,22 @@ export interface ReportBodyProps {
   onCloseShare: () => void;
 }
 
+export function introText(t: TFunction, language: Language, length: 7 | 30, count: number, current: boolean, end: string): string {
+  const scope = length === 7 ? 'weekly' : 'monthly';
+  if (current) return t(countKey(count, `plan.${scope}.introOne`, `plan.${scope}.intro`), { count });
+  return t(countKey(count, `plan.${scope}.introPastOne`, `plan.${scope}.introPast`), { count, date: formatShortDay(end, language) });
+}
+
+export function spanText(t: TFunction, count: number, current: boolean, range: string): string {
+  return t(current ? 'plan.report.span' : 'plan.report.spanPast', { count, range });
+}
+
 interface Props extends ReportBodyProps {
+  today: string;
   thisWeek: boolean;
 }
 
-export function WeeklyReportBody({ days, thisWeek, sharing, onCloseShare }: Props): ReactElement | null {
+export function WeeklyReportBody({ days, today, thisWeek, sharing, onCloseShare }: Props): ReactElement | null {
   const { userData, strength, activities, healthConnect, cycle } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
@@ -79,7 +91,7 @@ export function WeeklyReportBody({ days, thisWeek, sharing, onCloseShare }: Prop
   const now = new Date();
   const week =
     plan !== null && plan.goals.length > 0
-      ? planWeek(plan, { days, sessions: strength.sessions, activities, steps: mergeSteps(days, healthConnect.state.steps), today: last.day, nowS: Math.floor(now.getTime() / 1000), tzOffsetS: deviceTzOffsetS(now) })
+      ? planWeek(plan, { days, sessions: strength.sessions, activities, steps: mergeSteps(days, healthConnect.state.steps), today, nowS: Math.floor(now.getTime() / 1000), tzOffsetS: deviceTzOffsetS(now), closed: !thisWeek })
       : null;
   const weekCaption = thisWeek ? t('plan.report.weekSoFar') : t('plan.report.thatWeek');
 
@@ -93,8 +105,8 @@ export function WeeklyReportBody({ days, thisWeek, sharing, onCloseShare }: Prop
     <View style={{ gap: spacing.md }} testID="weekly-report">
       {enough ? (
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="cap" soft>
-            {t('plan.report.verdictCap', { range })}
+          <AppText variant="cap" soft testID="report-verdict-cap">
+            {spanText(t, current.length, thisWeek, range)}
           </AppText>
           <AppText variant="h2" accessibilityRole="header" testID="report-verdict">
             {verdict}
@@ -102,7 +114,7 @@ export function WeeklyReportBody({ days, thisWeek, sharing, onCloseShare }: Prop
         </View>
       ) : (
         <AppText variant="lead" soft>
-          {t('plan.weekly.intro', { count: current.length })}
+          {introText(t, language, 7, current.length, thisWeek, last.day)}
         </AppText>
       )}
       {!enough ? (

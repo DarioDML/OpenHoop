@@ -156,7 +156,7 @@
   "sleepTrends.latest": "Newest night",
   "sleepTrends.more": "Per metric",
 
-  "planner.goal.plan": "Follow Week review goal",
+  "planner.goal.plan": "Follow your Week review",
   "planner.goal.peak": "Peak performance",
   "planner.goal.getBy": "Just get by",
   "planner.goal.planHint": "Hit {score}% sleep score at last night's consistency · {need}",

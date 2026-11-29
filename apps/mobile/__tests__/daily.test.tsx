@@ -311,6 +311,12 @@ describe('Home', () => {
     expect(mockPush).toHaveBeenCalledWith('/week/setup');
   });
 
+  it('opens the goals of the Week review from the This week card', async () => {
+    await render(withAppData(<HomeScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, weeklyPlan: defaultPlan(null) } }));
+    await fireEvent.press(screen.getByTestId('card-week'));
+    expect(mockPush).toHaveBeenCalledWith('/week?range=week');
+  });
+
   it('keeps the fixed week rows with a visible sleep definition when there is no plan', async () => {
     await render(withAppData(<HomeScreen />));
     expect(screen.getByTestId('week-sleep')).toHaveTextContent(/^(1 night|(\d*[02-9]|\d{2,}) nights)$/);

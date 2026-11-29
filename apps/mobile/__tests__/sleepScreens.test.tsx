@@ -105,7 +105,7 @@ describe('Sleep deep dive', () => {
 
   it('follows the weekly plan by default once there is one', async () => {
     await render(withAppData(<SleepScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, weeklyPlan: defaultPlan(null) } }));
-    expect(screen.getByTestId('planner-goal')).toHaveTextContent('Follow Week review goal');
+    expect(screen.getByTestId('planner-goal')).toHaveTextContent('Follow your Week review');
   });
 
   it('opens the score explanation from the header', async () => {

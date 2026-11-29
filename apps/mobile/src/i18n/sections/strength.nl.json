@@ -328,7 +328,7 @@
   "strength.trends.future": "moet nog komen",
   "strength.trends.minutesNote": "Minuten uit afgeronde krachtworkouts en krachtactiviteiten, op dezelfde manier geteld als de doelen in je weekterugblik.",
   "strength.trends.weekLabel": "W{week}",
-  "strength.trends.goal": "Weekdoel",
+  "strength.trends.goal": "Doelen weekterugblik",
   "strength.trends.goalValue": "{done} / {target}",
   "strength.trends.goalLeft": "Nog {left} min deze week.",
   "strength.trends.goalSessions": "Ongeveer {count} van je gewone sessies volstaan.",

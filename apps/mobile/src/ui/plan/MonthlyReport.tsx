@@ -29,7 +29,7 @@ import { goBack } from '../TopBar';
 import { formatDayRange } from './goals';
 import { ChangeRows, LoadDaysCard, tooFewText } from './reportParts';
 import { ReportShareSheet } from './ReportShareSheet';
-import { avgLabel, type ReportBodyProps } from './WeeklyReport';
+import { avgLabel, introText, spanText, type ReportBodyProps } from './WeeklyReport';
 
 const PAGES = 5;
 const MONTH = 30;
@@ -96,7 +96,7 @@ function PageDots({ page, onPick }: { page: number; onPick: (page: number) => vo
   );
 }
 
-export function MonthlyReportBody({ days, sharing, onCloseShare }: ReportBodyProps): ReactElement | null {
+export function MonthlyReportBody({ days, current: thisMonth, sharing, onCloseShare }: ReportBodyProps & { current: boolean }): ReactElement | null {
   const { userData } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
@@ -255,7 +255,7 @@ export function MonthlyReportBody({ days, sharing, onCloseShare }: ReportBodyPro
       {enough ? (
         <View style={{ gap: 10 }}>
           <AppText variant="cap" soft testID="report-page-label">
-            {t('plan.month.pageRange', { page: page + 1, total: PAGES, range })}
+            {t('plan.month.pageRange', { page: page + 1, total: PAGES, range: spanText(t, current.length, thisMonth, range) })}
           </AppText>
           <AppText variant="h2" accessibilityRole="header" testID="report-headline">
             {headline}
@@ -264,7 +264,7 @@ export function MonthlyReportBody({ days, sharing, onCloseShare }: ReportBodyPro
         </View>
       ) : (
         <AppText variant="lead" soft>
-          {t('plan.monthly.intro', { count: current.length })}
+          {introText(t, language, 30, current.length, thisMonth, last.day)}
         </AppText>
       )}
       {!enough ? (
