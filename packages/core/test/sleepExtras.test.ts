@@ -183,6 +183,7 @@ describe("sleep bank against each night's own need", () => {
       end: dayStartAt(13) + 86_400,
       tz: 3_600,
       year: 2026,
+      running: false,
       samples: [],
       main: null,
       measured: null,

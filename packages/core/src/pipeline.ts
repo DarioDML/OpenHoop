@@ -359,6 +359,7 @@ async function computeDay(
     end,
     tz,
     year: Number(key.slice(0, 4)),
+    running: end > ctx.last,
     samples,
     main,
     measured: main === null ? null : measuredNight(main),

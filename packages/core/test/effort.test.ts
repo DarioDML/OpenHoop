@@ -1,0 +1,174 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ALGO, CANDIDATE_ALGO, DEFAULT_CALIBRATION, sumFromLoad } from '@openhoop/analytics';
+import type { Profile, Sample } from '@openhoop/analytics';
+import { DAY_RECORD_VERSION, SLOTS, activeVersions, openStore, recomputeDays } from '../src/index';
+import type { DayRecord, DeviceRow, Store } from '../src/index';
+import { effortValues } from '../src/day/effort';
+import type { DayInputs } from '../src/day/inputs';
+import { blankDay, dayKeyAt, dayStartAt } from './dayFactory';
+import { TZ_S, simulateDays } from './sampleFactory';
+import { openStrictDriver } from './strictDriver';
+
+const PROFILE: Profile = { maxHr: 190, birthYear: null, restingHr: 50 };
+const TODAY = 40;
+
+function inputs(overrides: Partial<DayInputs>): DayInputs {
+  const start = dayStartAt(TODAY);
+  return {
+    key: dayKeyAt(TODAY),
+    start,
+    end: start + 86_400,
+    tz: TZ_S,
+    year: 2026,
+    running: false,
+    samples: [],
+    main: null,
+    measured: null,
+    periods: [],
+    stageEpochs: [],
+    wear: [],
+    history: [],
+    existing: null,
+    profile: PROFILE,
+    calibration: DEFAULT_CALIBRATION,
+    slots: SLOTS,
+    versions: activeVersions(SLOTS, {}),
+    shadow: null,
+    ...overrides,
+  };
+}
+
+interface Part {
+  seconds: number;
+  hr: number;
+  spm: number;
+  motion: number;
+}
+
+function day(parts: readonly Part[], start = dayStartAt(TODAY)): Sample[] {
+  const out: Sample[] = [];
+  let t = start;
+  let steps = 0;
+  for (const p of parts) {
+    for (let k = 0; k < p.seconds; k++) {
+      steps += p.spm / 60;
+      out.push({ t, hr: p.hr, rr: [], steps: Math.floor(steps), skinTempC: null, spo2Raw: null, state: 'WAKE', motionG: p.motion });
+      t++;
+    }
+  }
+  return out;
+}
+
+const calm = (seconds: number): Part => ({ seconds, hr: 70, spm: 0, motion: 0.02 });
+
+function doseDay(index: number, dose: number | null): DayRecord {
+  return blankDay(index, { loadDose: dose === null ? { value: null, reason: 'low-coverage', coverage: null, algo: ALGO.load } : { value: dose, reason: null, coverage: 1, algo: ALGO.load } });
+}
+
+describe('effort stage', () => {
+  it('stores the dose beside Load and the maximum heart rate behind it', () => {
+    const part = effortValues(inputs({ samples: day([calm(36_000), { seconds: 1_200, hr: 150, spm: 160, motion: 0.4 }, calm(3_600)]) }), null);
+    expect(part.load.value).not.toBeNull();
+    expect(part.loadDose?.value).toBeCloseTo(sumFromLoad(part.load.value ?? 0), 6);
+    expect(part.loadDose?.algo).toBe(ALGO.load);
+    expect(part.loadMaxHr).toEqual({ value: 190, reason: null, coverage: null, algo: ALGO.maxHr });
+  });
+
+  it('labels the maximum heart rate with the chosen version', () => {
+    const versions = activeVersions(SLOTS, { maxHr: CANDIDATE_ALGO.maxHr });
+    const profile: Profile = { maxHr: null, birthYear: 1986, restingHr: 50, observedMaxHr: 188 };
+    const part = effortValues(inputs({ samples: day([calm(36_000)]), versions, profile }), null);
+    expect(part.loadMaxHr).toEqual({ value: 188, reason: null, coverage: null, algo: CANDIDATE_ALGO.maxHr });
+  });
+
+  it('stores the trend from the 28th day', () => {
+    const samples = day([calm(36_000), { seconds: 1_200, hr: 150, spm: 160, motion: 0.4 }, calm(3_600)]);
+    const short = Array.from({ length: 26 }, (_, i) => doseDay(TODAY - 26 + i, 0));
+    expect(effortValues(inputs({ samples, history: short }), null).loadTrend).toEqual({ algo: ALGO.loadTrend, reason: 'needs-history', fatigue: null, fitness: null, state: null });
+    const full = Array.from({ length: 27 }, (_, i) => doseDay(TODAY - 27 + i, 0));
+    const trend = effortValues(inputs({ samples, history: full }), null).loadTrend;
+    expect(trend).toMatchObject({ algo: ALGO.loadTrend, reason: null, state: 'building' });
+    expect(trend?.fatigue).toBeGreaterThan(trend?.fitness ?? Infinity);
+  });
+
+  it('counts a day missing from the history as rest and leaves out a running day', () => {
+    const samples = day([calm(36_000)]);
+    const full = Array.from({ length: 30 }, (_, i) => doseDay(TODAY - 30 + i, 100));
+    const gappy = full.filter((_, i) => i !== 25);
+    const zeroed = full.map((d, i) => (i === 25 ? doseDay(TODAY - 30 + i, 0) : d));
+    expect(effortValues(inputs({ samples, history: gappy }), null).loadTrend).toEqual(effortValues(inputs({ samples, history: zeroed }), null).loadTrend);
+    const running = effortValues(inputs({ samples, history: full, running: true }), null).loadTrend;
+    expect(running).toMatchObject({ state: 'steady' });
+    expect(running?.fatigue).toBeCloseTo(100, 6);
+  });
+
+  it('stores a recovery event after a hard effort and a still stop', () => {
+    const stop: Part = { seconds: 200, hr: 130, spm: 0, motion: 0.02 };
+    const samples = day([calm(3_600), { seconds: 400, hr: 175, spm: 160, motion: 0.4 }, stop, calm(3_600)]);
+    const recovery = effortValues(inputs({ samples }), null).hrRecovery;
+    expect(recovery?.algo).toBe(ALGO.hrRecovery);
+    expect(recovery?.events).toHaveLength(1);
+    expect(recovery?.events[0]).toMatchObject({ stopT: dayStartAt(TODAY) + 4_000, peakHr: 175, hrr60: 45, hrr120: 45 });
+  });
+
+  it('stores cadence minutes', () => {
+    const samples = day([calm(600), { seconds: 900, hr: 100, spm: 120, motion: 0.2 }, { seconds: 300, hr: 140, spm: 140, motion: 0.3 }, calm(600)]);
+    expect(effortValues(inputs({ samples }), null).cadence).toEqual({ algo: ALGO.cadence, briskMin: 20, vigorousMin: 5, measuredMin: 40 });
+    expect(effortValues(inputs({ samples: samples.map((s) => ({ ...s, steps: null })) }), null).cadence).toBeNull();
+  });
+
+  it('a heart-rate-only stretch is stored as a possible workout', () => {
+    const samples = day([calm(3_600), { seconds: 900, hr: 160, spm: 0, motion: 0.01 }, calm(3_600)]);
+    const workouts = effortValues(inputs({ samples }), null).workouts;
+    expect(workouts).toEqual([expect.objectContaining({ source: 'auto', trigger: 'hr', possible: true, label: null })]);
+  });
+
+  it('keeps manual workouts as they were', () => {
+    const start = dayStartAt(TODAY);
+    const manual = { start: start + 100, end: start + 700, zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: 120, maxHr: 130, source: 'manual' as const, label: 'run' };
+    const workouts = effortValues(inputs({ samples: day([calm(3_600)]), existing: blankDay(TODAY, { workouts: [manual] }) }), null).workouts;
+    expect(workouts).toEqual([manual]);
+  });
+});
+
+describe('stored effort fields', () => {
+  let store: Store;
+  const DEVICE: Omit<DeviceRow, 'id'> = { bleId: 'AA', name: 'Band', model: '5.0', firmware: '1', serial: 'S', ownerSince: null, configSnapshot: null };
+
+  beforeEach(async () => {
+    store = await openStore(openStrictDriver());
+  });
+  afterEach(async () => {
+    await store.driver.close();
+  });
+
+  it('bumps the record version for the new fields', () => {
+    expect(DAY_RECORD_VERSION).toBeGreaterThanOrEqual(12);
+  });
+
+  it('older records without these fields still parse', async () => {
+    const deviceId = (await store.upsertDevice(DEVICE)).id;
+    const old = blankDay(3, { deviceId, workouts: [{ start: 1, end: 700, zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: 120, maxHr: 150, source: 'auto', label: null }] });
+    await store.replaceDay(old);
+    const [read] = await store.listDays(deviceId, '0000-01-01', '9999-12-31');
+    expect(read?.loadDose).toBeUndefined();
+    expect(read?.loadTrend).toBeUndefined();
+    expect(read?.hrRecovery).toBeUndefined();
+    expect(read?.cadence).toBeUndefined();
+    expect(read?.workouts[0]?.possible).toBeUndefined();
+  });
+
+  it('recompute stores the new fields on every day', async () => {
+    const deviceId = (await store.upsertDevice(DEVICE)).id;
+    const rows = simulateDays(deviceId, { days: 2 });
+    await store.insertSamples(rows);
+    const records = await recomputeDays(store, { deviceId, from: rows[0]?.t ?? 0, to: (rows[rows.length - 1]?.t ?? 0) + 1, profile: PROFILE, tzOffsetS: TZ_S });
+    for (const r of records) {
+      expect(r.loadDose?.algo).toBe(ALGO.load);
+      expect(r.loadTrend).toMatchObject({ algo: ALGO.loadTrend, reason: 'needs-history' });
+      expect(r.hrRecovery).toEqual({ algo: ALGO.hrRecovery, events: [] });
+      expect(r.cadence?.algo).toBe(ALGO.cadence);
+      expect(r.loadMaxHr?.algo).toBe(ALGO.maxHr);
+    }
+  }, 60_000);
+});

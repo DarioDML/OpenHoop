@@ -1,4 +1,4 @@
-import type { ActiveMinutes, HrvTrendStatus, OffNightCheck, OffNightLevel, OffNightSignal, SleepStage, SleepStateRun, StageTotals, StressDay } from '@openhoop/analytics';
+import type { ActiveMinutes, HrrEvent, HrvTrendStatus, LoadTrendState, OffNightCheck, OffNightLevel, OffNightSignal, SleepStage, SleepStateRun, StageTotals, StressDay, WorkoutTrigger } from '@openhoop/analytics';
 import type { SignalRows } from '../signals';
 import type { EncodedChunk } from './chunkCodec';
 
@@ -138,6 +138,28 @@ export interface WorkoutRecord {
   maxHr: number;
   source: 'auto' | 'manual';
   label: string | null;
+  trigger?: WorkoutTrigger;
+  possible?: boolean;
+}
+
+export interface LoadTrendRecord {
+  algo: string;
+  reason: string | null;
+  fatigue: number | null;
+  fitness: number | null;
+  state: LoadTrendState | null;
+}
+
+export interface HrRecoveryRecord {
+  algo: string;
+  events: HrrEvent[];
+}
+
+export interface CadenceRecord {
+  algo: string;
+  briskMin: number;
+  vigorousMin: number;
+  measuredMin: number;
 }
 
 export interface StageEpochRow {
@@ -219,6 +241,11 @@ export interface DayRecord {
   stepsByHour?: HourSteps[] | null;
   heartRate: { min: number | null; avg: number | null; max: number | null; awakeAvg?: number | null };
   workouts: WorkoutRecord[];
+  loadDose?: Derived;
+  loadMaxHr?: Derived;
+  loadTrend?: LoadTrendRecord;
+  hrRecovery?: HrRecoveryRecord;
+  cadence?: CadenceRecord | null;
   activeMinutes?: ActiveMinutes | null;
   stress?: StressDay | null;
   worn?: Derived;

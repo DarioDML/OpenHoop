@@ -22,6 +22,7 @@ export interface DayInputs {
   end: number;
   tz: number;
   year: number;
+  running: boolean;
   samples: Sample[];
   main: Night<MergedSleepPeriod> | null;
   measured: Night | null;
