@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { achievements, formatMonthYear, levelOf, LOAD_DAY_MIN, lifetimeStats } from '@/data/activityDerived';
@@ -10,6 +11,7 @@ import { countKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { displayLoadThreshold } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Chip, type ChipTone } from '@/ui/Chip';
 import { MetricName } from '@/ui/explain/MetricName';
@@ -46,10 +48,9 @@ export function ProfileCard() {
   const { t, language } = useT();
   const { colors } = useTheme();
   const initial = initialOf(userData.name);
-  const stats = lifetimeStats(days, activities);
-  const list = achievements(days, activities);
-  const level = levelOf(list);
-  const runs = streaks(days);
+  const stats = useMemo(() => lifetimeStats(days, activities), [days, activities]);
+  const level = useMemo(() => levelOf(achievements(days, activities)), [days, activities]);
+  const runs = useMemo(() => streaks(days), [days]);
   const bodyAge = bodyAgeSummary(days, labResults, profile, userData.sex, observedMaxHr?.bpm ?? null);
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const since = stats.memberSince ? t('profile.since', { month: formatMonthYear(stats.memberSince, language) }) : null;
@@ -139,7 +140,7 @@ export function ProfileCard() {
 
       <CapHeader title={t('profile.streaks.title')} />
       <ListGroup>
-        {streakRow('flame', colors.metric.streak, t('profile.streak.load', { threshold: LOAD_DAY_MIN }), runs.loadDays, 'streak-load')}
+        {streakRow('flame', colors.metric.streak, t('profile.streak.load', { threshold: displayLoadThreshold(LOAD_DAY_MIN) }), runs.loadDays, 'streak-load')}
         {streakRow('flame', colors.metric.readinessHigh, t('profile.streak.readiness'), runs.highReadiness, 'streak-readiness')}
         {streakRow('flame', colors.purple, t('profile.streak.sleep', { min: SLEEP_STREAK_MIN }), runs.sleepScore, 'streak-sleep')}
         {streakRow('band', colors.textMuted, t('profile.streak.data'), wearStreak(days), 'profile-streak')}

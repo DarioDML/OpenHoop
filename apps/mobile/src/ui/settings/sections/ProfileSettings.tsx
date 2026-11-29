@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 import { achievements, effectiveMaxHr, levelOf } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import type { Language } from '@/data/types';
@@ -19,7 +21,7 @@ export function ProfileSettings({ show }: { show: SettingFilter }) {
   const { days, userData, profile, activities } = useAppData();
   const units = useUnits();
   const current = useCurrentWeight();
-  const level = levelOf(achievements(days, activities));
+  const level = useMemo(() => levelOf(achievements(days, activities)), [days, activities]);
   const none = t('profile.notSet');
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const height = userData.heightCm === null ? null : formatHeight(userData.heightCm, units, language);
