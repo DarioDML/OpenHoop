@@ -29,10 +29,10 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import LoadScreen from '@/app/(tabs)/training';
-import LoadTargetScreen from '@/app/load/target';
-import LoadTrendsScreen from '@/app/load/trends';
-import LoadWeekScreen from '@/app/load/week';
-import StepsScreen from '@/app/steps';
+import LoadTargetScreen from '@/app/training/target';
+import LoadTrendsScreen from '@/ui/training/TrendsView';
+import LoadWeekScreen from '@/ui/training/WeekView';
+import StepsScreen from '@/app/training/steps';
 import EveningReviewScreen from '@/app/home/evening-review';
 
 const days = createFixtureDays(FIXTURE_NOW);

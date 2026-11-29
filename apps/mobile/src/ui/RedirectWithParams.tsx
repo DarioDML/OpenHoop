@@ -9,6 +9,8 @@ export type RedirectTarget =
   | '/health/metrics'
   | '/readiness'
   | '/training'
+  | '/training/steps'
+  | '/training/target'
   | '/you'
   | '/you/edit'
   | '/you/achievements'

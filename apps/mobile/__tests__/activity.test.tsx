@@ -43,9 +43,9 @@ import ActivityDetailsScreen from '@/app/activity/details';
 import LiveActivityScreen from '@/app/activity/live';
 import StartActivityScreen from '@/app/activity/start';
 import LoadScreen from '@/app/(tabs)/training';
-import LoadTargetScreen from '@/app/load/target';
-import LoadTrendsScreen from '@/app/load/trends';
-import LoadWeekScreen from '@/app/load/week';
+import LoadTargetScreen from '@/app/training/target';
+import LoadTrendsScreen from '@/ui/training/TrendsView';
+import LoadWeekScreen from '@/ui/training/WeekView';
 import PlanScreen from '@/app/plan/index';
 import MonthlyReportScreen from '@/app/plan/monthly-report';
 import PlanSetupScreen from '@/app/plan/setup';
@@ -53,7 +53,7 @@ import WeeklyReportScreen from '@/app/plan/weekly-report';
 import AchievementsScreen from '@/app/you/achievements';
 import EditProfileScreen from '@/app/you/edit';
 import ProfileScreen from '@/app/you/index';
-import StepsScreen from '@/app/steps';
+import StepsScreen from '@/app/training/steps';
 
 const days = createFixtureDays(FIXTURE_NOW);
 

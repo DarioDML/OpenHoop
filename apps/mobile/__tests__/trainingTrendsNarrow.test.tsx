@@ -27,7 +27,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import LoadScreen from '@/app/(tabs)/training';
 import EditProfileScreen from '@/app/you/edit';
-import StepsScreen from '@/app/steps';
+import StepsScreen from '@/app/training/steps';
 
 function flat(style: unknown): ViewStyle & TextStyle {
   return StyleSheet.flatten<ViewStyle & TextStyle>(style as ViewStyle & TextStyle) ?? {};

@@ -21,8 +21,8 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import LoadScreen from '@/app/(tabs)/training';
-import LoadTargetScreen from '@/app/load/target';
-import LoadTrendsScreen from '@/app/load/trends';
+import LoadTargetScreen from '@/app/training/target';
+import LoadTrendsScreen from '@/ui/training/TrendsView';
 import StartActivityScreen from '@/app/activity/start';
 import PregnancyScreen from '@/app/health/pregnancy';
 import RecoveryScreen from '@/app/readiness/index';

@@ -5,7 +5,7 @@ describe('notification targets', () => {
   const cases: [AlertKind, string][] = [
     ['digest', '/home/morning-brief'],
     ['goal', '/plan'],
-    ['stepsGoal', '/steps'],
+    ['stepsGoal', '/training/steps'],
     ['windDown', '/sleep/planner'],
     ['coachCheckin', '/coach/check-in'],
     ['syncFailed', '/band'],
