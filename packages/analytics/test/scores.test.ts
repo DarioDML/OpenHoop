@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALGO,
   DEFAULT_CALIBRATION,
+  HR_DIP_MIN_AWAKE_S,
   SLEEP_BANK_CAP_S,
   SLEEP_BANK_MIN_NIGHTS,
   SLEEP_BANK_NIGHTS,
@@ -15,7 +16,10 @@ import {
   readiness,
   sleepConsistency,
   sleepNeedMs,
+  awakeMeanHr,
+  heartRateDip,
   sleepBankS,
+  sleepMeanHr,
   sleepScore,
   strainNeedMs,
   zoneIndex,
@@ -117,6 +121,40 @@ describe('sleep bank', () => {
   it('only the last 14 nights count', () => {
     const nights = [...Array.from({ length: 14 }, () => even), short(5)];
     expect(sleepBankS(nights)).toMatchObject({ ok: true, value: 0 });
+  });
+});
+
+describe('heart-rate dip', () => {
+  const hr = (from: number, seconds: number, value: number): Sample[] => Array.from({ length: seconds }, (_, i) => sample(from + i, { hr: value }));
+
+  it('is the drop from the awake mean in percent, a rise stays a number', () => {
+    expect(heartRateDip(56, 70)).toMatchObject({ ok: true, algo: ALGO.hrDip, coverage: 1 });
+    expect(heartRateDip(56, 70).ok && heartRateDip(56, 70)).toMatchObject({ value: expect.closeTo(20, 9) });
+    expect(heartRateDip(63, 60)).toMatchObject({ ok: true, value: expect.closeTo(-5, 9) });
+  });
+
+  it('needs 4 hours of awake heart rate', () => {
+    expect(HR_DIP_MIN_AWAKE_S).toBe(14_400);
+    const day = hr(T0, 3 * 3600, 70);
+    expect(awakeMeanHr(day, [], T0, T0 + 86_400)).toBeNull();
+    expect(heartRateDip(56, awakeMeanHr(day, [], T0, T0 + 86_400))).toMatchObject({ ok: false, reason: 'low-coverage', algo: ALGO.hrDip });
+    expect(heartRateDip(null, 70)).toMatchObject({ ok: false, reason: 'no-sleep' });
+  });
+
+  it('seconds inside a nap are not awake', () => {
+    const samples = [...hr(T0, 5 * 3600, 70), ...hr(T0 + 5 * 3600, 3600, 50), ...hr(T0 + 6 * 3600, 3600, 70)];
+    const nap = { start: T0 + 5 * 3600, end: T0 + 6 * 3600 };
+    expect(awakeMeanHr(samples, [nap], T0, T0 + 86_400)).toBeCloseTo(70, 9);
+    expect(awakeMeanHr(samples, [nap], T0 + 3600, T0 + 86_400)).toBeCloseTo(70, 9);
+    expect(awakeMeanHr(samples, [nap], T0 + 2 * 3600, T0 + 86_400)).toBeCloseTo(70, 9);
+    expect(awakeMeanHr(samples, [nap], T0 + 2 * 3600 + 1, T0 + 86_400)).toBeNull();
+    expect(sleepMeanHr(samples, [nap])).toBeCloseTo(50, 9);
+    expect(sleepMeanHr(samples, [])).toBeNull();
+  });
+
+  it('skips seconds without heart rate', () => {
+    const samples = [...hr(T0, 4 * 3600, 60), ...Array.from({ length: 3600 }, (_, i) => sample(T0 + 4 * 3600 + i))];
+    expect(awakeMeanHr(samples, [], T0, T0 + 86_400)).toBeCloseTo(60, 9);
   });
 });
 

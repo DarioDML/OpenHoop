@@ -1,7 +1,7 @@
 import { DEFAULT_CALIBRATION } from './calibration';
 import type { Calibration } from './calibration';
 import { ALGO, fail, succeed } from './types';
-import type { Outcome } from './types';
+import type { Outcome, Sample } from './types';
 
 export const CONSISTENCY_NIGHTS = 4;
 export const CONSISTENCY_MIN_NIGHTS = 2;
@@ -30,6 +30,43 @@ export function sleepBankS(nights: readonly { needS: number | null; asleepS: num
   });
   if (known < SLEEP_BANK_MIN_NIGHTS) return fail('needs-history', ALGO.sleepBank);
   return succeed(Math.min(SLEEP_BANK_CAP_S, bank), known / SLEEP_BANK_NIGHTS, ALGO.sleepBank);
+}
+
+export const HR_DIP_MIN_AWAKE_S = 14_400;
+
+interface Span {
+  start: number;
+  end: number;
+}
+
+function inside(spans: readonly Span[], t: number): boolean {
+  return spans.some((s) => t >= s.start && t < s.end);
+}
+
+function meanHr(samples: readonly Sample[], keep: (t: number) => boolean): { mean: number | null; count: number } {
+  let sum = 0;
+  let count = 0;
+  for (const s of samples) {
+    if (s.hr === null || !keep(s.t)) continue;
+    sum += s.hr;
+    count++;
+  }
+  return { mean: count > 0 ? sum / count : null, count };
+}
+
+export function awakeMeanHr(samples: readonly Sample[], sleepSpans: readonly Span[], from: number, to: number): number | null {
+  const { mean, count } = meanHr(samples, (t) => t >= from && t < to && !inside(sleepSpans, t));
+  return count >= HR_DIP_MIN_AWAKE_S ? mean : null;
+}
+
+export function sleepMeanHr(samples: readonly Sample[], sleepSpans: readonly Span[]): number | null {
+  return meanHr(samples, (t) => inside(sleepSpans, t)).mean;
+}
+
+export function heartRateDip(nightMeanHr: number | null, awakeMeanHr: number | null): Outcome<number> {
+  if (nightMeanHr === null) return fail('no-sleep', ALGO.hrDip);
+  if (awakeMeanHr === null || awakeMeanHr <= 0) return fail('low-coverage', ALGO.hrDip);
+  return succeed(((awakeMeanHr - nightMeanHr) / awakeMeanHr) * 100, 1, ALGO.hrDip);
 }
 
 export function strainNeedMs(load: number, c: Calibration = DEFAULT_CALIBRATION): number {
