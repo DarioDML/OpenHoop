@@ -1,7 +1,7 @@
 import { PARITY } from '@/ui/parity';
 import { ALGO, CANDIDATE_ALGO } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
-import { TERMS, TERM_IDS, basisKey, isTermId, termFull, termLine } from '@/data/terms';
+import { TERMS, TERM_IDS, basisKey, isTermId, termFull, termLine, termName, type TermId } from '@/data/terms';
 import { allTranslations, translate } from '@/i18n';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { METRIC_SPECS } from '@/ui/daily/metrics';
@@ -9,7 +9,7 @@ import { CATALOGUE, VITALS } from '@/data/healthDerived';
 
 it.each(TERM_IDS)('%s has every text in both languages', (id) => {
   const spec = TERMS[id];
-  for (const key of [spec.name, spec.body, spec.method, termFull(id), termLine(id), ...(spec.short ? [spec.short] : [])])
+  for (const key of [spec.name, spec.body, spec.method, termFull(id), termLine(id), ...(spec.hint ? [spec.hint] : [])])
     for (const lang of ['en', 'nl'] as const) expect(translate(lang, key).trim()).not.toBe('');
 });
 it('takes levels from PARITY and lists only where the canvas has them', () => {
@@ -127,4 +127,40 @@ it('the unusual night never names an illness', () => {
 it('says where the zone reserve starts', () => {
   expect(translate('en', TERMS.zones.body)).toContain('the reserve starts from your resting heart rate in sleep, which is lower than a resting value taken awake, so each zone spans a little more.');
   expect(translate('nl', TERMS.zones.body)).toContain('begint de reserve bij je rusthartslag in slaap, die lager is dan een rustwaarde overdag, dus elke zone is iets breder.');
+});
+
+it.each(TERM_IDS)('%s has a name and a short name in both languages', (id) => {
+  for (const lang of ['en', 'nl'] as const) {
+    const t = (key: Parameters<typeof translate>[1]) => translate(lang, key);
+    expect(termName(id, t).trim()).not.toBe('');
+    expect(termName(id, t, true).trim()).not.toBe('');
+    expect(termName(id, t, true).length).toBeLessThanOrEqual(termName(id, t).length);
+  }
+});
+it('uses one canonical long and short name per term', () => {
+  const canonical: Partial<Record<TermId, { en: [string, string]; nl: [string, string] }>> = {
+    hrv: { en: ['HRV', 'HRV'], nl: ['HRV', 'HRV'] },
+    restingHr: { en: ['Resting heart rate', 'Resting HR'], nl: ['Rusthartslag', 'Rusthartslag'] },
+    respiratoryRate: { en: ['Respiratory rate', 'Resp. rate'], nl: ['Ademfrequentie', 'Ademfreq.'] },
+    spo2: { en: ['Blood oxygen', 'SpO₂'], nl: ['Bloedzuurstof', 'SpO₂'] },
+    skinTemp: { en: ['Skin temperature', 'Skin temp'], nl: ['Huidtemperatuur', 'Huidtemp.'] },
+    skinTempChange: { en: ['Skin temperature change', 'Skin temp change'], nl: ['Afwijking huidtemperatuur', 'Afwijking huidtemp.'] },
+    asleep: { en: ['Time asleep', 'Asleep'], nl: ['Slaaptijd', 'Geslapen'] },
+    sleepNeed: { en: ['Sleep need', 'Need'], nl: ['Slaapbehoefte', 'Behoefte'] },
+    loadTarget: { en: ['Load target', 'Load target'], nl: ['Belastingdoel', 'Belastingdoel'] },
+    heartRate: { en: ['Heart rate', 'Heart rate'], nl: ['Hartslag', 'Hartslag'] },
+  };
+  for (const [id, names] of Object.entries(canonical)) {
+    if (!isTermId(id) || names === undefined) throw new Error(`unknown term ${id}`);
+    for (const lang of ['en', 'nl'] as const) {
+      const t = (key: Parameters<typeof translate>[1]) => translate(lang, key);
+      expect([termName(id, t), termName(id, t, true)]).toEqual(names[lang]);
+    }
+  }
+});
+it('keeps "Breathing" for the breathing exercise only', () => {
+  const { en } = allTranslations;
+  const keys = Object.keys(en).filter((key) => en[key] === 'Breathing').sort();
+  expect(keys).toEqual(['health.breathing.title', 'health.hub.breathing', 'home.action.breathing']);
+  expect(Object.values(en).filter((value) => /breathing rate/i.test(value))).toEqual([]);
 });
