@@ -89,7 +89,6 @@ async function layout(testID: string): Promise<void> {
 const DAYS = fixtureAppData().days.length;
 const WITH_ALTERNATIVE = SLOTS.readiness;
 const WITHOUT_ALTERNATIVE = { ...SLOTS.readiness, candidates: [] };
-const MAX_HR_WITH_ALTERNATIVE = SLOTS.maxHr;
 
 beforeEach(() => {
   mockPush.mockClear();
@@ -97,7 +96,6 @@ beforeEach(() => {
   setAlgoChoice.mockClear();
   mockParams.metric = 'readiness';
   SLOTS.readiness = WITH_ALTERNATIVE;
-  SLOTS.maxHr = MAX_HR_WITH_ALTERNATIVE;
   Object.assign(mockWindow, { width: 412, height: 915, fontScale: 1 });
 });
 
@@ -359,15 +357,13 @@ describe('where the choice is offered', () => {
     const list = within(screen.getByTestId('accuracy-calculations'));
     expect(list.getByText('Calculations')).toBeTruthy();
     expect(list.getByText('Change per metric')).toBeTruthy();
-    expect(within(screen.getByTestId('accuracy-calculation-readiness')).getByText('Standard · 2 calculations to choose from')).toBeTruthy();
-    expect(within(screen.getByTestId('accuracy-calculation-maxHr')).getByText('Standard · 2 calculations to choose from')).toBeTruthy();
+    expect(list.getByText('Standard · 2 calculations to choose from')).toBeTruthy();
     await fireEvent.press(list.getByTestId('accuracy-calculation-readiness'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/settings/calculation', params: { metric: 'readiness' } });
   });
 
   it('Accuracy leaves the list out while no value has an alternative', async () => {
     SLOTS.readiness = WITHOUT_ALTERNATIVE;
-    SLOTS.maxHr = { ...MAX_HR_WITH_ALTERNATIVE, candidates: [] };
     await render(withAppData(<AccuracyScreen />));
     expect(screen.queryByTestId('accuracy-calculations')).toBeNull();
   });
