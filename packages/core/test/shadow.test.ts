@@ -67,6 +67,14 @@ describe('recompute with choices and the shadow pass', () => {
     await store.driver.close();
   });
 
+  it('recomputeDays reports its progress per day', async () => {
+    const seen: [number, number][] = [];
+    await recomputeDays(store, opts(), (done, total) => seen.push([done, total]));
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[seen.length - 1]).toEqual([3, 3]);
+    expect(seen.every(([done, total]) => total === 3 && done <= total)).toBe(true);
+  });
+
   it('recompute uses the chosen version', async () => {
     await recomputeDays(store, opts({ choices: { hrv: 'hrv.fake@9' } }));
     const chosen = await stored();

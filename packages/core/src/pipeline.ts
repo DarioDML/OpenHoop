@@ -478,8 +478,8 @@ async function runDays(
   }
 }
 
-export async function recomputeDays(store: Store, opts: RecomputeOptions): Promise<DayRecord[]> {
-  return (await runDays(store, opts, 'store')).map((d) => d.record);
+export async function recomputeDays(store: Store, opts: RecomputeOptions, onProgress?: (done: number, total: number) => void): Promise<DayRecord[]> {
+  return (await runDays(store, opts, 'store', onProgress)).map((d) => d.record);
 }
 
 export async function shadowDays(
