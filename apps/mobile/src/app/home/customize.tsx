@@ -8,7 +8,8 @@ import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Button, Segmented } from '@/ui/controls';
 import { Page } from '@/ui/daily/bits';
-import { TILE_LABEL } from '@/ui/daily/metrics';
+import { termName } from '@/data/terms';
+import { TILE_TERM } from '@/ui/daily/metrics';
 import { CapHeader } from '@/ui/ListGroup';
 import { ReorderList } from '@/ui/ReorderList';
 import { spacing, useTheme } from '@/ui/theme';
@@ -82,7 +83,7 @@ export default function CustomizeScreen() {
         {t('home.sectionsHint')}
       </AppText>
       <CapHeader title={t('home.dashboardMetrics')} />
-      <ReorderList all={DASHBOARD_TILES} shown={tiles} label={(tile) => t(TILE_LABEL[tile])} minimum={1} onChange={saveTiles} onDragChange={setDragging} testPrefix="" />
+      <ReorderList all={DASHBOARD_TILES} shown={tiles} label={(tile) => termName(TILE_TERM[tile], t)} minimum={1} onChange={saveTiles} onDragChange={setDragging} testPrefix="" />
       <AppText variant="caption" muted>
         {t('home.customizeHint')}
       </AppText>

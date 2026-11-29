@@ -10,6 +10,7 @@ import { useWeightKg } from '@/data/useWeight';
 import { customFloors, zoneReference } from '@/data/profile';
 import { routeStats } from '@/data/route';
 import type { HeartRatePoint, ParityLevel } from '@/data/types';
+import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { unixToIsoDate } from '@/lib/dates';
 import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
@@ -189,7 +190,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
       <Card testID="detail-hr" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <AppText variant="cap" muted>
-            {t('metric.heartRate')}
+            {termName('heartRate', t)}
           </AppText>
           <ParityBadge level={PARITY.heartRate} />
         </View>

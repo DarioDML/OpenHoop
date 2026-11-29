@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import { formatLongDay } from '@/data/dailyDerived';
 import { RECOVERY_TREND_MIN, effortType, recoveryCard, recoveryTrend, type RecoveryCard as CardModel, type RecoveryPoint } from '@/data/trainingTrends';
-import { TERMS, basisKey, termFull } from '@/data/terms';
+import { TERMS, basisKey, termFull, termName } from '@/data/terms';
 import type { Language } from '@/data/types';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
@@ -280,7 +280,7 @@ export function RecoverySummaryCard({ days, index, activities }: Props): ReactEl
   const { t } = useT();
   const { colors } = useTheme();
   const latest = recoveryCard(days, index).latest;
-  const title = latest === null ? t('metric.hrRecovery') : t('training.recovery.after', { noun: noun(t, activities, latest) });
+  const title = latest === null ? termName('hrRecovery', t) : t('training.recovery.after', { noun: noun(t, activities, latest) });
   return (
     <Pressable
       testID="hrr-summary"

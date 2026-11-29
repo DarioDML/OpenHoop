@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { caloriesForDay } from '@/data/energyDerived';
+import { termName } from '@/data/terms';
 import { useWeightKg } from '@/data/useWeight';
 import { useT } from '@/i18n/useT';
 import { formatDuration, formatNumber } from '@/lib/format';
@@ -30,12 +31,12 @@ export function CaloriesTile({ day, href }: { day: DayRecord; href: Href }) {
     <Pressable
       testID="calories-tile"
       accessibilityRole="link"
-      accessibilityLabel={t('calories.title')}
+      accessibilityLabel={termName('calories', t)}
       onPress={() => router.push(href)}
       style={({ pressed }) => ({ flex: 1, gap: 10, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
         <AppText variant="capSmall" muted>
-          {t('calories.title')}
+          {termName('calories', t)}
         </AppText>
         <Icon name="chevronRight" color={colors.textMuted} size={12} />
       </View>

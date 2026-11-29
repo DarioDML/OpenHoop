@@ -7,6 +7,7 @@ import { addDays } from '@/data/derived';
 import type { RangeKey } from '@/data/viewRange';
 import { useViewRange } from '@/data/ViewRangeProvider';
 import { compactThousands, HOUR_TICK, hourAxis, hourlyStepBars, type HourBar } from '@/data/loadDerived';
+import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { appNameList } from '@/lib/appNames';
 import { formatNumber, formatShortDay } from '@/lib/format';
@@ -178,7 +179,7 @@ export default function StepsScreen() {
       testID="steps-screen"
       header={
         <>
-          <TopBar title={t('metric.steps')} />
+          <TopBar title={termName('steps', t)} />
           <RangeBar ranges={RANGES} defaultRange="week" />
           <View style={{ alignItems: 'center', gap: 14 }}>
             <Ring size={200} strokeWidth={10} fraction={today.steps === null || goal === null ? null : today.steps / goal} color={colors.accent} testID="steps-ring">

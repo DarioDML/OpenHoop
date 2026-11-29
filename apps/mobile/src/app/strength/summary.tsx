@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { singleParam } from '@/data/dailyDerived';
 import { useAppData } from '@/data/context';
+import { termName } from '@/data/terms';
 import {
   LOAD_BUCKET_S,
   SESSION_RPE_RANGE,
@@ -179,7 +180,7 @@ export default function StrengthSummaryScreen() {
         'summary-duration',
       )}
       {heroItem(
-        <MetricName target={loadTarget} label={t('score.load')} variant="capSmall" muted={false} testID="summary-load-name" />,
+        <MetricName target={loadTarget} label={termName('load', t)} variant="capSmall" muted={false} testID="summary-load-name" />,
         loadValue === null ? (
           <AppText variant="label" soft testID="summary-load-missing" style={{ maxWidth: 120 }}>
             {load === undefined ? '' : t(loadReasonKey(load.reason))}
@@ -230,7 +231,7 @@ export default function StrengthSummaryScreen() {
           )
         ) : (
           <View testID="summary-session-load-row" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.md, rowGap: spacing.xs }}>
-            <MetricName target={sessionLoadTarget} label={t('metric.sessionLoad')} variant="capSmall" muted={false} testID="summary-session-load-name" />
+            <MetricName target={sessionLoadTarget} label={termName('sessionLoad', t)} variant="capSmall" muted={false} testID="summary-session-load-name" />
             <Num size={30} testID="summary-session-load-value">
               {labels.num(rpeLoad.load, 0)}
             </Num>
@@ -336,7 +337,7 @@ export default function StrengthSummaryScreen() {
         stats={[
           { label: t('strength.summary.volume'), value: volume.value, unit: volume.unit },
           { label: t('strength.summary.time'), value: time },
-          ...(loadValue === null ? [] : [{ label: t('score.load'), value: loadValue }]),
+          ...(loadValue === null ? [] : [{ label: termName('load', t), value: loadValue }]),
           { label: t('strength.summary.sets'), value: `${totals.sets}` },
         ]}
         fileName="openhoop-strength.png"

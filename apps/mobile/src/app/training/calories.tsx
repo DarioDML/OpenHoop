@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 
 import { useAppData } from '@/data/context';
 import { caloriesForDay } from '@/data/energyDerived';
+import { termName } from '@/data/terms';
 import { useWeightKg } from '@/data/useWeight';
 import type { RangeKey, RangeWindow } from '@/data/viewRange';
 import { useViewRange } from '@/data/ViewRangeProvider';
@@ -58,7 +59,7 @@ function CaloriesRange({ shown }: { shown: readonly DayRecord[] }): ReactElement
         {t('training.calories.average')}
       </AppText>
       <StatRow>
-        <StatTile label={t('calories.title')} value={fmt(average((e) => e.totalKcal))} unit={unit} testID="calories-avg-total" />
+        <StatTile label={termName('calories', t)} value={fmt(average((e) => e.totalKcal))} unit={unit} testID="calories-avg-total" />
         <StatTile label={t('calories.resting')} value={fmt(average((e) => e.restingKcal))} unit={unit} testID="calories-avg-resting" />
         <StatTile label={t('calories.active')} value={fmt(average((e) => e.activeKcal))} unit={unit} testID="calories-avg-active" />
       </StatRow>
@@ -82,7 +83,7 @@ export default function CaloriesScreen() {
       testID="calories-screen"
       header={
         <>
-          <TopBar title={t('training.calories.title')} />
+          <TopBar title={termName('calories', t)} />
           <RangeBar ranges={RANGES} defaultRange="day" />
         </>
       }>

@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { StepsDay } from '@/data/activityDerived';
+import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
@@ -27,12 +28,12 @@ export function StepsTile({ steps, goal, href }: Props): ReactElement {
     <Pressable
       testID="steps-card"
       accessibilityRole="link"
-      accessibilityLabel={t('metric.steps')}
+      accessibilityLabel={termName('steps', t)}
       onPress={() => router.push(href)}
       style={({ pressed }) => ({ flex: 1, gap: 10, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
         <AppText variant="capSmall" muted>
-          {t('metric.steps')}
+          {termName('steps', t)}
         </AppText>
         <Icon name="chevronRight" color={colors.textMuted} size={12} />
       </View>

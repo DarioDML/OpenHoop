@@ -1,6 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { useAppData } from '@/data/context';
+import { termName } from '@/data/terms';
 import type { RangeKey } from '@/data/viewRange';
 import { useViewRange } from '@/data/ViewRangeProvider';
 import { useT } from '@/i18n/useT';
@@ -32,7 +33,7 @@ export default function RecoveryScreen() {
       testID="recovery-screen"
       header={
         <>
-          <TopBar title={t('training.recovery.title')} />
+          <TopBar title={termName('hrRecovery', t)} />
           <RangeBar ranges={RANGES} defaultRange="day" />
         </>
       }>

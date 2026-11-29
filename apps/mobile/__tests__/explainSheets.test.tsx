@@ -81,7 +81,7 @@ describe('explain sheets', () => {
     await render(wrap(<Open mode="why" target={{ term: 'skinTempChange', index: 0, shown: { value: null, unit: null, reason: 'needs-history' } }} />));
     await fireEvent.press(screen.getByTestId('open'));
     const sheet = within(screen.getByTestId('why-sheet'));
-    for (const text of ['Skin temp change', 'No number yet', 'Your band is being read', 'Synced 10:21. The night was recorded.', 'It needs more nights', 'Expected Monday morning'])
+    for (const text of ['Skin temperature change', 'No number yet', 'Your band is being read', 'Synced 10:21. The night was recorded.', 'It needs more nights', 'Expected Monday morning'])
       expect(sheet.getByText(text)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('why-about'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();

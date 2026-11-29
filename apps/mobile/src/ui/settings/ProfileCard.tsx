@@ -4,6 +4,7 @@ import { formatMonthYear, LOAD_DAY_MIN } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { wearStreak } from '@/data/derived';
 import { bodyAgeSummary, SLEEP_STREAK_MIN, type BodyAgeSummary } from '@/data/profileSummary';
+import { termName } from '@/data/terms';
 import type { Language } from '@/data/types';
 import { initialOf } from '@/data/userData';
 import { countKey } from '@/i18n';
@@ -110,7 +111,7 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
           testID="profile-body-age"
         />
         <GridTile
-          label={t('profile.level.title')}
+          label={termName('level', t)}
           value={String(level.level)}
           chip={{ label: level.toNext === null ? t('profile.level.top') : level.toNext === 1 ? t('profile.level.toNext.one', { next: level.level + 1 }) : t('profile.level.toNext.other', { points: level.toNext, next: level.level + 1 }), tone: 'gold' }}
           caption={t('profile.level.points', { points: level.points, max: level.maxPoints, unlocked: level.unlocked, total: level.total })}
@@ -151,7 +152,7 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
       <StatGrid>
         <GridTile label={t('profile.nights')} value={fmt(stats.nights)} testID="life-nights" />
         <GridTile label={t('profile.workouts')} value={fmt(stats.workouts)} testID="life-workouts" />
-        <GridTile label={t('metric.steps')} value={compact(stats.steps, language)} accessibilityLabel={`${t('metric.steps')} ${fmt(stats.steps)}`} testID="life-steps" />
+        <GridTile label={termName('steps', t)} value={compact(stats.steps, language)} accessibilityLabel={`${termName('steps', t)} ${fmt(stats.steps)}`} testID="life-steps" />
         <GridTile
           label={t('profile.hoursWorn')}
           value={stats.wornS === null ? null : fmt(Math.round(stats.wornS / 3600))}

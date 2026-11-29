@@ -18,6 +18,7 @@ import type { TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import type { Language } from '@/data/types';
+import { termName } from '@/data/terms';
 import { formatDuration, formatNumber, formatShortDay, todayIso } from '@/lib/format';
 import { useUnits } from '@/lib/units';
 import { StatRow, StatTile } from '@/ui/activity/parts';
@@ -26,7 +27,7 @@ import { Card } from '@/ui/Card';
 import { Chip, type ChipTone } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
 import { SemiGauge } from '@/ui/Gauge';
-import { CONTRIBUTOR_NAME, contributorReason, contributorSource, contributorStatus, contributorTarget, contributorTone, contributorValue, targetBasis, zoneTone } from '@/ui/health/contributorText';
+import { contributorName, contributorReason, contributorSource, contributorStatus, contributorTarget, contributorTone, contributorValue, targetBasis, zoneTone } from '@/ui/health/contributorText';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { MethodCard } from '@/ui/health/MethodCard';
 import type { IconName } from '@/ui/Icon';
@@ -156,8 +157,8 @@ function Detail({ id, pillars }: { id: PillarId; pillars: HealthspanPillars }) {
       method = 'health.pillar.recovery.method';
       body = (
         <>
-          <Baseline label={t('metric.hrv')} unit={t('unit.ms')} comparison={pillars.hrv} decimals={0} testID="pillar-hrv" />
-          <Baseline label={t('metric.restingHr')} unit={t('unit.bpm')} comparison={pillars.rhr} decimals={0} testID="pillar-rhr" />
+          <Baseline label={termName('hrv', t)} unit={t('unit.ms')} comparison={pillars.hrv} decimals={0} testID="pillar-hrv" />
+          <Baseline label={termName('restingHr', t)} unit={t('unit.bpm')} comparison={pillars.rhr} decimals={0} testID="pillar-rhr" />
         </>
       );
       break;
@@ -265,7 +266,7 @@ function ContributorDetail({ id }: { id: ContributorId }) {
 
   return (
     <HealthPage
-      title={t(CONTRIBUTOR_NAME[id])}
+      title={contributorName(id, t)}
       testID={`health-contributor-${id}`}
       hero={
         <View style={{ gap: spacing.md, alignItems: 'center' }}>

@@ -11,6 +11,7 @@ import { sliceEndingAt } from '@/data/dailyDerived';
 import { addDays, weekStart } from '@/data/derived';
 import { activeMinutesOf } from '@/data/healthspanDerived';
 import { durationS, finishedSessions } from '@/data/strength';
+import { termName } from '@/data/terms';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
@@ -163,12 +164,12 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
         <Pressable
           testID="training-hr-link"
           accessibilityRole="link"
-          accessibilityLabel={isLatest ? t('training.hr.today') : t('training.hr.day')}
+          accessibilityLabel={termName('heartRate', t)}
           onPress={() => router.push(withDayParam('/health/heart-rate', pastDay))}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44, opacity: pressed ? 0.7 : 1 })}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 }}>
             <AppText variant="cap" muted style={{ flexShrink: 1 }}>
-              {isLatest ? t('training.hr.today') : t('training.hr.day')}
+              {termName('heartRate', t)}
             </AppText>
             <Icon name="chevronRight" color={colors.textMuted} size={12} />
           </View>

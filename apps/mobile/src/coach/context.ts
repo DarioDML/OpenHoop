@@ -1,7 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { addDays, metricValue, type MetricKey } from '@/data/derived';
-import type { Language } from '@/data/types';
+import type { Language, Units } from '@/data/types';
 import type { JournalAnswer } from '@/data/userData';
 
 import { COACH_METRICS, COACH_METRIC_SPECS, coachMetricValue, coachShownValue } from './metrics';
@@ -23,6 +23,12 @@ const INSTRUCTIONS = [
 const REPLY_LANGUAGE: Record<Language, string> = {
   en: '- Reply in English.',
   nl: '- Reply in Dutch (Nederlands).',
+};
+
+const UNITS: Record<Units, string> = {
+  metric: '- The wearer uses metric units. Write temperatures in °C and weights in kg.',
+  imperial:
+    '- The wearer uses imperial units. Write temperatures in °F and weights in lb. The tables give skin temperature only as a change from the wearer\'s baseline, in °C: convert a change by multiplying by 1.8, with no +32. Weights in the tables are in kg.',
 };
 
 const TONE: Record<CoachTone, string> = {
@@ -141,10 +147,11 @@ export interface SystemPromptInput {
   journal?: Readonly<Record<string, Readonly<Record<string, JournalAnswer>>>>;
   tone?: CoachTone;
   proactivity?: CoachProactivity;
+  units?: Units;
 }
 
-export function buildSystemPrompt({ days, today, language, memory, access = defaultCoachAccess(), journal, tone = 'neutral', proactivity = 'off' }: SystemPromptInput): string {
-  const rules = [...INSTRUCTIONS, TONE[tone], PROACTIVITY[proactivity], REPLY_LANGUAGE[language]];
+export function buildSystemPrompt({ days, today, language, memory, access = defaultCoachAccess(), journal, tone = 'neutral', proactivity = 'off', units = 'metric' }: SystemPromptInput): string {
+  const rules = [...INSTRUCTIONS, TONE[tone], PROACTIVITY[proactivity], REPLY_LANGUAGE[language], UNITS[units]];
   const parts = [rules.join('\n')];
   if (access.scores) parts.push(buildDataSummary(days, today));
   else parts.push(`Today is ${today}.\nThe wearer chose not to share scores and vitals. Say so when asked about them, and use an empty "chips" list.`);

@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { formatLongDay, indexOfDay } from '@/data/dailyDerived';
+import { termName } from '@/data/terms';
 import { rangeWindow } from '@/data/viewRange';
 import { useViewRange } from '@/data/ViewRangeProvider';
 import { useT } from '@/i18n/useT';
@@ -34,7 +35,7 @@ export default function TrainingScreen() {
       <AppHeader
         title={t('tabs.training')}
         search
-        right={target === null ? undefined : <HeaderButton icon="info" label={t('explain.whatIs', { name: t('score.load') })} onPress={() => explain.about(target)} testID="load-about" />}
+        right={target === null ? undefined : <HeaderButton icon="info" label={t('explain.whatIs', { name: termName('load', t) })} onPress={() => explain.about(target)} testID="load-about" />}
       />
       <RangeBar />
       {range === 'day' && today !== null && target !== null ? <DayHeader today={today} explainTarget={target} /> : null}

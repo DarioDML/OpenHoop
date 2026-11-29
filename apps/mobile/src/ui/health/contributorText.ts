@@ -1,4 +1,5 @@
 import type { Contributor, ContributorId, ScaleZone } from '@/data/contributors';
+import { termName, type TermId } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
@@ -6,17 +7,22 @@ import { formatNumber } from '@/lib/format';
 import { formatWeight } from '@/lib/units';
 import type { ChipTone } from '@/ui/Chip';
 
-export const CONTRIBUTOR_NAME: Readonly<Record<ContributorId, TranslationKey>> = {
-  sleepConsistency: 'health.contrib.sleepConsistency',
-  sleepHours: 'health.contrib.sleepHours',
-  moderateVigorous: 'health.contrib.moderateVigorous',
-  zones45: 'health.contrib.zones45',
-  strength: 'health.contrib.strength',
-  steps: 'health.contrib.steps',
-  vo2max: 'health.contrib.vo2max',
-  restingHr: 'health.contrib.restingHr',
-  leanMass: 'health.contrib.leanMass',
+const CONTRIBUTOR_NAME: Readonly<Record<ContributorId, { term: TermId } | { key: TranslationKey }>> = {
+  sleepConsistency: { key: 'health.contrib.sleepConsistency' },
+  sleepHours: { term: 'asleep' },
+  moderateVigorous: { key: 'health.contrib.moderateVigorous' },
+  zones45: { key: 'health.contrib.zones45' },
+  strength: { key: 'health.contrib.strength' },
+  steps: { term: 'steps' },
+  vo2max: { term: 'vo2max' },
+  restingHr: { term: 'restingHr' },
+  leanMass: { key: 'health.contrib.leanMass' },
 };
+
+export function contributorName(id: ContributorId, t: TFunction): string {
+  const name = CONTRIBUTOR_NAME[id];
+  return 'term' in name ? termName(name.term, t) : t(name.key);
+}
 
 export interface ContributorText {
   t: TFunction;

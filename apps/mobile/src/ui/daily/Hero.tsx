@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { metricValue, shownLoad, visibleReadiness } from '@/data/derived';
 import { buildingProgress, remaining } from '@/data/progress';
-import type { TermId } from '@/data/terms';
+import { termName, type TermId } from '@/data/terms';
 import type { HomeHero } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
@@ -275,7 +275,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }} testID="hero-compact">
           <HeroRing
             testID="ring-readiness"
-            label={t('score.readiness')}
+            label={termName('readiness', t)}
             value={v.readiness}
             max={100}
             color={v.readinessTone}
@@ -288,7 +288,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
           />
           <View style={{ flex: 1, gap: spacing.md }}>
             <CompactStat
-              label={t('metric.hrv')}
+              label={termName('hrv', t)}
               value={day.hrv.value === null ? null : formatNumber(day.hrv.value, 0, language)}
               unit={t('unit.ms')}
               href={withDay('/recovery/metric/hrv', pastDay)}
@@ -296,7 +296,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
               testID="stat-hrv"
             />
             <CompactStat
-              label={t('score.load')}
+              label={termName('load', t)}
               value={v.load.value === null ? null : formatLoad(v.load.value, language)}
               unit=""
               href={withDay('/training', pastDay)}
@@ -305,7 +305,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
               testID="stat-load"
             />
             <CompactStat
-              label={t('score.sleep')}
+              label={termName('sleepScore', t)}
               value={day.sleep.score.value === null ? null : formatNumber(day.sleep.score.value, 0, language)}
               unit="%"
               href={withDay('/sleep', pastDay)}
@@ -324,7 +324,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
       <View style={{ flexDirection: 'row', gap: spacing.sm }} testID="hero-classic">
         <HeroRing
           testID="ring-sleep"
-          label={t('score.sleep')}
+          label={termName('sleepScore', t)}
           value={day.sleep.score.value}
           max={100}
           color={colors.metric.sleep}
@@ -336,7 +336,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
         />
         <HeroRing
           testID="ring-readiness"
-          label={t('score.readiness')}
+          label={termName('readiness', t)}
           value={v.readiness}
           max={100}
           color={v.readinessTone}
@@ -350,7 +350,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
         />
         <HeroRing
           testID="ring-load"
-          label={t('score.load')}
+          label={termName('load', t)}
           value={toDisplayLoadOrNull(v.load.value)}
           max={LOAD_DISPLAY_MAX}
           color={colors.metric.loadBright}

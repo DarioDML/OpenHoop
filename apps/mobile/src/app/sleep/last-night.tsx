@@ -7,6 +7,7 @@ import { useAppData } from '@/data/context';
 import { formatHm, formatLongDay, indexOfDay, isDayString, mainNightSpan, singleParam } from '@/data/dailyDerived';
 import { baselineAt } from '@/data/derived';
 import { fallAsleepS, nightEvents, restorativePct } from '@/data/sleepDerived';
+import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatSigned } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
@@ -120,7 +121,7 @@ export default function LastNightScreen() {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <AppText variant="cap" muted>
-              {t('metric.heartRate')}
+              {termName('heartRate', t)}
             </AppText>
             <ParityBadge level={PARITY.heartRate} />
           </View>
@@ -154,7 +155,7 @@ export default function LastNightScreen() {
           </AppText>
         )}
         <StatRow
-          label={t('metric.hrDip')}
+          label={termName('hrDip', t)}
           value={dipText === null ? '' : t('sleepx.hrDipValue', { value: dipText })}
           explain={{ term: 'hrDip', index, shown: { value: dipText, unit: t('unit.percent'), reason: day.sleep.hrDip?.reason ?? 'no-data' } }}
           testID="row-hr-dip"
@@ -178,7 +179,7 @@ export default function LastNightScreen() {
           size={36}
           testID="kpi-restorative"
           explain={{ term: 'restorative', index }}
-          label={t('term.restorative.name')}
+          label={termName('restorative', t)}
           value={restorative}
           reason={day.sleep.stages?.reason ?? 'no-sleep'}
           unit="%"
@@ -190,7 +191,7 @@ export default function LastNightScreen() {
           size={36}
           testID="kpi-latency"
           explain={{ term: 'latency', index }}
-          label={t('term.latency.name')}
+          label={termName('latency', t)}
           value={latencyS === null ? null : Math.round(latencyS / 60)}
           reason={stageReason}
           unit={t('lastNight.minUnit')}
@@ -202,7 +203,7 @@ export default function LastNightScreen() {
           size={36}
           testID="kpi-disturbances"
           explain={{ term: 'disturbances', index }}
-          label={t('term.disturbances.name')}
+          label={termName('disturbances', t)}
           value={events === null ? null : events.disturbances}
           reason={stageReason}
           caption={t('lastNight.disturbancesHint')}
@@ -213,7 +214,7 @@ export default function LastNightScreen() {
           size={36}
           testID="kpi-resp"
           explain={{ term: 'respiratoryRate', index }}
-          label={t('metric.respiratoryRate')}
+          label={termName('respiratoryRate', t)}
           value={resp}
           reason={day.respiratoryRate.reason}
           unit={t('unit.perMin')}
@@ -236,9 +237,9 @@ export default function LastNightScreen() {
 
       <Card style={{ gap: 0 }} testID="card-in-bed">
         <CardHeader title={t('lastNight.inBedRows')} />
-        <StatRow label={t('metric.asleep')} value={day.sleep.asleepS === null ? t('reason.no-sleep') : formatDuration(t, day.sleep.asleepS)} testID="row-asleep" />
+        <StatRow label={termName('asleep', t)} value={day.sleep.asleepS === null ? t('reason.no-sleep') : formatDuration(t, day.sleep.asleepS)} testID="row-asleep" />
         <Divider />
-        <StatRow label={t('metric.inBed')} value={day.sleep.inBedS === null ? t('reason.no-sleep') : formatDuration(t, day.sleep.inBedS)} testID="row-in-bed" />
+        <StatRow label={termName('inBed', t)} value={day.sleep.inBedS === null ? t('reason.no-sleep') : formatDuration(t, day.sleep.inBedS)} testID="row-in-bed" />
       </Card>
 
       {naps.length > 0 ? (

@@ -1,8 +1,6 @@
 {
   "training.day.none": "The band has no data for {day}. Pick another day with the arrows.",
   "training.calories.split": "kcal · resting {resting} + active {active}",
-  "training.hr.today": "Heart rate today",
-  "training.hr.day": "Heart rate",
   "training.hr.spanToday": "00:00 – now",
   "training.hr.spanDay": "00:00 – 24:00",
   "training.activeMinutes.title": "Active minutes",
@@ -33,11 +31,9 @@
   "training.steps.goalSet": "Set a goal",
   "training.steps.week": "This week",
   "training.steps.month": "This month",
-  "training.calories.title": "Calories",
   "training.calories.days": "Calories per day",
   "training.calories.average": "Average per day",
   "training.calories.none": "No calorie estimate in this period yet.",
-  "training.recovery.title": "Heart-rate recovery",
   "training.recovery.history": "All readings",
   "training.recovery.historyNone": "No readings yet.",
   "training.recovery.row": "{noun} · from {peak} bpm",
@@ -61,5 +57,9 @@
   "term.validMinutes.body": "Only minutes with a usable heart rate count towards Load. Minutes off the wrist, while charging or with a lost signal are left out. With fewer than 600 valid minutes (10 hours) there is no Load for the day yet; the ring then shows the Load so far.",
   "term.workoutTrigger.full": "What made the band mark this as a workout",
   "term.workoutTrigger.line": "Why a stretch of the day was detected as a workout.",
-  "term.workoutTrigger.body": "A workout is detected when your heart rate stays at half your reserve or more for at least ten minutes, or when you keep a brisk step rate for that long. A high heart rate together with brisk steps or a lot of movement counts as a workout. A high heart rate with little movement is shown as a possible workout, so you can confirm it."
+  "term.workoutTrigger.body": "A workout is detected when your heart rate stays at half your reserve or more for at least ten minutes, or when you keep a brisk step rate for that long. A high heart rate together with brisk steps or a lot of movement counts as a workout. A high heart rate with little movement is shown as a possible workout, so you can confirm it.",
+  "term.loadMaxHr.shortName": "Max HR used",
+  "term.loadDose.shortName": "Load dose",
+  "term.validMinutes.shortName": "Valid min",
+  "term.workoutTrigger.shortName": "Detected by"
 }

@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { latestHeartRateDayIndex } from '@/data/healthDerived';
+import { termName } from '@/data/terms';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber, todayIso } from '@/lib/format';
@@ -142,7 +143,7 @@ export default function HealthScreen() {
       <ListGroup>
         <ListRow
           testID="health-entry-heart-rate"
-          title={t('health.hub.heartRate')}
+          title={termName('heartRate', t)}
           subtitle={
             hr && hr.avg !== null
               ? t('health.hr.summary', {

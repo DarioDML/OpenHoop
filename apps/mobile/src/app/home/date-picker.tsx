@@ -6,6 +6,7 @@ import { useAppData } from '@/data/context';
 import { useSetViewDay } from '@/data/ViewRangeProvider';
 import { visibleReadiness } from '@/data/derived';
 import { formatLongDay, formatMonthTitle, isDayString, monthGrid, shiftMonth, singleParam, weekdayInitials } from '@/data/dailyDerived';
+import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
@@ -129,7 +130,7 @@ export default function DatePickerScreen() {
                   accessibilityLabel={
                     shownReadiness === null || band === null
                       ? `${formatLongDay(record.day, language)}, ${t('home.pickNoReadiness')}`
-                      : `${formatLongDay(record.day, language)}, ${t('score.readiness')} ${formatNumber(shownReadiness, 0, language)}%, ${t(`readiness.${band}`)}`
+                      : `${formatLongDay(record.day, language)}, ${termName('readiness', t)} ${formatNumber(shownReadiness, 0, language)}%, ${t(`readiness.${band}`)}`
                   }
                   accessibilityState={{ selected: isSelected }}
                   onPress={() => pick(record.day)}

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { useLive } from '@/data/context';
 import { BREATH_PATTERNS, breathPositionAt, type BreathPattern, type BreathPatternId, type BreathPhase } from '@/data/healthDerived';
+import { termName } from '@/data/terms';
 import type { TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
@@ -123,7 +124,7 @@ export default function BreathingScreen() {
           {live.active && live.heartRate !== null ? (
             <View style={{ alignItems: 'center', gap: 2 }}>
               <AppText variant="capSmall" muted>
-                {t('metric.heartRate')}
+                {termName('heartRate', t)}
               </AppText>
               <Num size={40} unit={t('unit.bpm')} unitSize={16} unitColor={colors.textMuted} testID="breath-hr">
                 {live.heartRate}

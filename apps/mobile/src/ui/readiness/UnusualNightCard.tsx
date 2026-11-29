@@ -9,6 +9,7 @@ import type { TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber, formatSigned } from '@/lib/format';
 import type { Units } from '@/data/types';
+import { termName } from '@/data/terms';
 import { temperatureDeltaIn, temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -186,7 +187,7 @@ export function UnusualNightCard({ days, index, testID }: Props): ReactElement |
   return (
     <Card testID={testID} style={{ gap: 10, paddingBottom: spacing.xs }}>
       <View style={{ alignSelf: 'flex-start' }}>
-        <MetricName target={target} label={t('metric.offNight')} variant="cap" testID={`${testID}-name`} />
+        <MetricName target={target} label={termName('offNight', t)} variant="cap" testID={`${testID}-name`} />
       </View>
       <AppText variant="title" style={{ marginTop: -4 }} testID={`${testID}-headline`}>
         {headlineOf(view, t)}

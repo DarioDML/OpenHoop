@@ -5,6 +5,7 @@ import type { DayRecord, Derived, HrvTrendRecord } from '@openhoop/core';
 import type { TranslationKey } from '@/i18n';
 
 import { addDays } from './derived';
+import { TERMS } from './terms';
 
 export const OFF_NIGHT_TRACK_SPREADS = 6;
 export const OFF_NIGHT_USUAL_SPREADS = OFF_NIGHT_Z;
@@ -39,9 +40,9 @@ export interface OffNightView {
 }
 
 export const OFF_NIGHT_LABELS: Readonly<Record<OffNightSignal, TranslationKey>> = {
-  restingHr: 'offNight.signal.restingHr',
-  respiratory: 'offNight.signal.respiratory',
-  skinTemp: 'offNight.signal.skinTemp',
+  restingHr: TERMS.restingHr.name,
+  respiratory: TERMS.respiratoryRate.name,
+  skinTemp: TERMS.skinTemp.name,
   lnRmssd: 'offNight.signal.lnRmssd',
 };
 

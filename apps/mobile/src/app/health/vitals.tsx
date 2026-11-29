@@ -6,12 +6,11 @@ import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS, type Baseline } from '@/data/derived';
 import { latestVitalsIndex, vitalReadings, vitalsSummary, type VitalId, type VitalReading } from '@/data/healthDerived';
 import { buildingProgress, remaining } from '@/data/progress';
-import { TERMS, type TermId } from '@/data/terms';
+import { TERMS, termName, type TermId } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
-import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatAgo, formatNumber, formatShortDay } from '@/lib/format';
-import { formatTemperature, formatTemperatureDelta, temperatureIn, temperatureUnit, useUnits } from '@/lib/units';
+import { formatTemperature, formatTemperatureDelta, temperatureRangeIn, temperatureUnit, unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { useDayIndexOr } from '@/ui/daily/useDayParam';
@@ -32,14 +31,6 @@ import { IconButton } from '@/ui/TopBar';
 
 const GRID: ReadonlyArray<readonly VitalId[]> = [['hrv', 'rhr'], ['resp', 'spo2'], ['temp']];
 
-const SHORT_LABEL: Readonly<Record<VitalId, TranslationKey>> = {
-  hrv: 'health.vitals.short.hrv',
-  rhr: 'health.vitals.short.rhr',
-  resp: 'health.vitals.short.resp',
-  spo2: 'health.vitals.short.spo2',
-  temp: 'health.vitals.short.temp',
-};
-
 interface Shown {
   value: (v: number) => string;
   unit: string;
@@ -54,7 +45,7 @@ function shownFor(reading: VitalReading, units: Units, language: Language, unitT
   return {
     value: (v) => formatTemperature(v, units, language, reading.spec.decimals).value,
     unit: temperatureUnit(units),
-    baseline: baseline === null ? null : { ...baseline, mean: temperatureIn(baseline.mean, units), low: temperatureIn(baseline.low, units), high: temperatureIn(baseline.high, units) },
+    baseline: baseline === null ? null : temperatureRangeIn(baseline, units),
   };
 }
 
@@ -83,12 +74,12 @@ function VitalRow({ reading, index, shown, last, testID }: { reading: VitalReadi
   const { t } = useT();
   const { colors } = useTheme();
   const target: ExplainTarget = { term: reading.spec.term, index, shown: { value: reading.value === null ? null : shown.value(reading.value), unit: shown.unit, reason: reading.reason } };
-  const line = TERMS[reading.spec.term].short;
+  const line = TERMS[reading.spec.term].hint;
   const href: Href = `/recovery/metric/${reading.spec.id}`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t(reading.spec.labelKey)}
+      accessibilityLabel={termName(reading.spec.term, t)}
       onPress={() => router.push(href)}
       testID={testID}
       style={({ pressed }) => ({
@@ -102,7 +93,7 @@ function VitalRow({ reading, index, shown, last, testID }: { reading: VitalReadi
         opacity: pressed ? 0.8 : 1,
       })}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <MetricName target={target} label={t(reading.spec.labelKey)} variant="bodyStrong" muted={false} testID={`${testID}-name`} />
+        <MetricName target={target} label={termName(reading.spec.term, t)} variant="bodyStrong" muted={false} testID={`${testID}-name`} />
         {line === null ? null : (
           <AppText variant="label" muted>
             {t(line)}
@@ -154,7 +145,7 @@ export default function VitalsScreen() {
   const building = index >= 0 ? buildingProgress('normalRange', days, index) : null;
   const byId = new Map(readings.map((r) => [r.spec.id, r]));
   const shortLine = (term: TermId): string | undefined => {
-    const key = TERMS[term].short;
+    const key = TERMS[term].hint;
     return key === null ? undefined : t(key);
   };
 
@@ -165,14 +156,14 @@ export default function VitalsScreen() {
   };
 
   const tile = (reading: VitalReading, wide: boolean): ReactElement => {
-    const shown = shownFor(reading, units, language, t(reading.spec.unitKey));
+    const shown = shownFor(reading, units, language, unitText(reading.spec.unitKey, units, t));
     const deviation = reading.spec.id === 'temp' && day !== undefined ? day.skinTempDeviationC.value : null;
     const tempDelta = deviation === null ? null : formatTemperatureDelta(deviation, units, language);
     return (
       <MetricTile
         key={reading.spec.id}
         testID={`vital-${reading.spec.id}`}
-        label={t(SHORT_LABEL[reading.spec.id])}
+        label={termName(reading.spec.term, t)}
         value={reading.value}
         reason={reading.reason}
         level={reading.spec.level}
@@ -182,7 +173,7 @@ export default function VitalsScreen() {
         chip={rangeChip(t, language, reading.status, shown.baseline, reading.spec.decimals)}
         href={`/recovery/metric/${reading.spec.id}`}
         explain={{ term: reading.spec.term, index }}
-        caption={tempDelta === null ? shortLine(reading.spec.term) : t('health.vitals.vsUsual', { value: tempDelta.value, unit: tempDelta.unit })}
+        caption={tempDelta === null ? shortLine(reading.spec.term) : t('health.vitals.vsUsual', { name: termName('skinTempChange', t, true), value: tempDelta.value, unit: tempDelta.unit })}
         style={{ flex: 1 }}
       />
     );
@@ -258,7 +249,7 @@ export default function VitalsScreen() {
                   key={reading.spec.id}
                   reading={reading}
                   index={index}
-                  shown={shownFor(reading, units, language, t(reading.spec.unitKey))}
+                  shown={shownFor(reading, units, language, unitText(reading.spec.unitKey, units, t))}
                   last={i === readings.length - 1}
                   testID={`vital-${reading.spec.id}`}
                 />

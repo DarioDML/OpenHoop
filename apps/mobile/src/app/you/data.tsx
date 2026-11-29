@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
+import { termName } from '@/data/terms';
 import type { FileReport } from '@/data/vendorExport/parse';
 import { pickVendorFiles } from '@/data/vendorExport/pickFiles';
 import { previewCounts, totalBytes, vendorFrom } from '@/data/vendorExport/preview';
@@ -164,7 +165,7 @@ export default function DataScreen() {
           <PickedFileCard picked={picked} usable={found.days > 0} />
           <CapHeader title={t('import.found')} />
           <BigStatRow>
-            <BigStatTile label={t('score.readiness')} value={String(found.cycles)} testID="found-cycles" />
+            <BigStatTile label={termName('readiness', t)} value={String(found.cycles)} testID="found-cycles" />
             <BigStatTile label={t('import.found.sleeps')} value={String(found.sleeps)} testID="found-sleeps" />
           </BigStatRow>
           <BigStatRow>
