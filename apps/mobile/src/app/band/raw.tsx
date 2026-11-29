@@ -25,6 +25,11 @@ const DECODED_UNUSED: readonly { name: TranslationKey; body: TranslationKey }[] 
   { name: 'bandPage.raw.decoded.ecgLeads', body: 'bandPage.raw.decoded.ecgLeadsBody' },
 ];
 
+function opticsDecimals(value: number): number {
+  if (Number.isInteger(value)) return 0;
+  return Math.abs(value) < 1 ? 3 : 1;
+}
+
 type WearRead = { state: 'loading' } | { state: 'ready'; check: WearDetection | null };
 
 function WearDetectionSection() {
@@ -70,9 +75,9 @@ function WearDetectionSection() {
         {t('bandPage.raw.wearAt', { time })}
       </AppText>
       <ListGroup>
-        {row('bandPage.raw.wear.opticalNear', 'bandPage.raw.wear.opticalNearBody', formatNumber(check.opticalNear, 0, language), 'wear-detect-optical-near')}
-        {row('bandPage.raw.wear.opticalRatio', 'bandPage.raw.wear.opticalRatioBody', formatNumber(check.opticalRatio, 0, language), 'wear-detect-optical-ratio')}
-        {row('bandPage.raw.wear.ambient', 'bandPage.raw.wear.ambientBody', formatNumber(check.ambient, 0, language), 'wear-detect-ambient')}
+        {row('bandPage.raw.wear.opticalNear', 'bandPage.raw.wear.opticalNearBody', formatNumber(check.opticalNear, opticsDecimals(check.opticalNear), language), 'wear-detect-optical-near')}
+        {row('bandPage.raw.wear.opticalRatio', 'bandPage.raw.wear.opticalRatioBody', formatNumber(check.opticalRatio, opticsDecimals(check.opticalRatio), language), 'wear-detect-optical-ratio')}
+        {row('bandPage.raw.wear.ambient', 'bandPage.raw.wear.ambientBody', formatNumber(check.ambient, opticsDecimals(check.ambient), language), 'wear-detect-ambient')}
         {row('bandPage.raw.wear.skinTemp', 'bandPage.raw.wear.skinTempBody', skin === null ? t('bandPage.missing.notSent') : `${skin.value} ${skin.unit}`, 'wear-detect-skin-temp')}
       </ListGroup>
     </View>

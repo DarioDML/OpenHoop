@@ -92,8 +92,10 @@ describe('Band raw data', () => {
     const view = await render(withAppData(<BandRawScreen />, 'en', { settings, wearDetection: async () => ({ t: 1_000, opticalNear: 1, opticalRatio: 2, ambient: 3, skinTempC: 33 }) }));
     expect(within(await screen.findByTestId('wear-detect-skin-temp')).getByText('91.4 °F')).toBeTruthy();
     await view.unmount();
-    await render(withAppData(<BandRawScreen />, 'en', { wearDetection: async () => ({ t: 1_000, opticalNear: 1, opticalRatio: 2, ambient: 3, skinTempC: null }) }));
+    await render(withAppData(<BandRawScreen />, 'en', { wearDetection: async () => ({ t: 1_000, opticalNear: 1, opticalRatio: 9.5, ambient: 0.0625, skinTempC: null }) }));
     expect(within(await screen.findByTestId('wear-detect-skin-temp')).getByText('The band has not sent this yet')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-optical-ratio')).getByText('9.5')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-ambient')).getByText('0.063')).toBeTruthy();
   });
 
   it('says why there is no wear-detection check yet', async () => {
