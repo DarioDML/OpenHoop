@@ -134,10 +134,10 @@ describe('header fit at 360 dp, font 1.3, in Dutch', () => {
     expect(title.props.minimumFontScale).toBe(0.7);
   }
 
-  function expectCompactBattery(): void {
-    const chip = screen.getByTestId('battery-chip');
-    expect(screen.queryByTestId('battery-percent')).toBeNull();
-    expect(chip.props.accessibilityLabel).toContain(`${fixtureAppData().device.batteryPercent ?? ''}%`);
+  function expectBatteryPercent(): void {
+    const percent = `${fixtureAppData().device.batteryPercent ?? ''}%`;
+    expect(screen.getByTestId('battery-percent')).toHaveTextContent(percent);
+    expect(screen.getByTestId('battery-chip').props.accessibilityLabel).toContain(percent);
   }
 
   it.each([
@@ -147,7 +147,7 @@ describe('header fit at 360 dp, font 1.3, in Dutch', () => {
   ] as const)('fits the %s header title next to search and the battery chip', async (_name, Tab, key) => {
     await render(withAppData(<Tab />, 'nl'));
     expect(screen.getByTestId('header-search')).toBeTruthy();
-    expectCompactBattery();
+    expectBatteryPercent();
     const title = screen.getByTestId('app-header-title');
     expect(title).toHaveTextContent(translate('nl', key));
     expectFitted(title);
@@ -157,7 +157,7 @@ describe('header fit at 360 dp, font 1.3, in Dutch', () => {
     await render(withAppData(<HomeScreen />, 'nl'));
     expect(screen.getByTestId('avatar')).toBeTruthy();
     expect(screen.getByTestId('bell')).toBeTruthy();
-    expectCompactBattery();
+    expectBatteryPercent();
     expectFitted(screen.getByTestId('day-label-text'));
   });
 
