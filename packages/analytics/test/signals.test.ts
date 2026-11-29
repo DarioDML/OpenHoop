@@ -16,10 +16,12 @@ import {
   respiratoryRateV2,
   respiratoryWindows,
   respiratoryWindowsV2,
+  SKIN_V2_NIGHTS,
   restingHr,
   restingHrLow3,
   rmssd,
   rmssdAccepted,
+  skinBaselineMedian,
   sleepPeriods,
   spo2Windows,
   stepRejectedShare,
@@ -27,7 +29,7 @@ import {
   withStillLeadIn,
   withoutAwakeTails,
 } from '../src';
-import type { Sample, SleepPeriod } from '../src';
+import type { Sample, SkinNight, SleepPeriod } from '../src';
 import { beatSamples, lcg, nightOf, sample } from './helpers';
 
 const T0 = 1_764_000_000;
@@ -716,6 +718,27 @@ describe('skin temperature', () => {
   it('a handful of readings is low-coverage', () => {
     const samples = Array.from({ length: 3600 }, (_, i) => sample(T0 + i, { skinTempC: i < 100 ? 33 : null }));
     expect(nightlySkinTemp(samples, nightOf([[T0, T0 + 3599]]), null)).toMatchObject({ ok: false, reason: 'low-coverage' });
+  });
+
+  const nightsAt = (count: number, meanC: number | null, flagged = false): SkinNight[] => Array.from({ length: count }, () => ({ meanC, flagged }));
+
+  it('version 2 is the median of the last 28 nights', () => {
+    const history = [...nightsAt(24, 33.1), ...[33.9, 34.0, 33.8, 34.1].map((meanC) => ({ meanC }))];
+    expect(SKIN_V2_NIGHTS).toBe(28);
+    expect(skinBaselineMedian(history)).toBeCloseTo(33.1, 9);
+  });
+
+  it('version 2 looks at the last 28 entries only', () => {
+    expect(skinBaselineMedian([...nightsAt(30, 34), ...nightsAt(28, 33.1)])).toBeCloseTo(33.1, 9);
+  });
+
+  it('flagged nights stay out', () => {
+    expect(skinBaselineMedian([...nightsAt(14, 33.1), ...nightsAt(14, 33.9, true)])).toBeCloseTo(33.1, 9);
+  });
+
+  it('needs three unflagged nights', () => {
+    expect(skinBaselineMedian([...nightsAt(2, 33.1), ...nightsAt(10, null), ...nightsAt(16, 33.4, true)])).toBeNull();
+    expect(skinBaselineMedian(nightsAt(3, 33.1))).toBeCloseTo(33.1, 9);
   });
 });
 

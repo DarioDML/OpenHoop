@@ -1,5 +1,5 @@
 import { ALGO } from '@openhoop/analytics';
-import type { DayRecord, Derived } from '@openhoop/core';
+import type { DayRecord, Derived, HrvTrendRecord, OffNightRecord } from '@openhoop/core';
 
 import { formatLongDay } from '@/data/dailyDerived';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
@@ -293,5 +293,206 @@ describe('Metric detail', () => {
     expect(screen.getByTestId('metric-value')).toHaveTextContent('−0.7 °F');
     expect(screen.getByTestId('metric-absolute')).toHaveTextContent('Measured skin temperature: 93.2 °F');
     expect(screen.getByTestId('baseline-range')).toHaveTextContent(/°F$/);
+  });
+});
+
+describe('Readiness 7-day HRV and unusual night', () => {
+  const lastIndex = days.length - 1;
+  const lastDay = days[lastIndex]?.day ?? '';
+  const trendRecord = (o: Partial<HrvTrendRecord>): HrvTrendRecord => ({
+    algo: ALGO.hrvTrend,
+    reason: null,
+    meanLn: Math.log(54),
+    low: Math.log(56),
+    high: Math.log(64),
+    status: 'below',
+    nights: 7,
+    referenceNights: 28,
+    ...o,
+  });
+  const flagRecord = (level: OffNightRecord['level'], run = level === 'repeat' ? 2 : 1): OffNightRecord => ({
+    algo: ALGO.offNight,
+    reason: null,
+    flagged: true,
+    level,
+    run,
+    signals: [
+      { signal: 'restingHr', z: 3 },
+      { signal: 'respiratory', z: 2.5 },
+    ],
+    checks: [
+      { signal: 'restingHr', value: 58, centre: 54, spread: 1.3333, z: 3 },
+      { signal: 'respiratory', value: 16, centre: 15, spread: 0.4, z: 2.5 },
+      { signal: 'skinTemp', value: null, centre: 33.4, spread: 0.15, z: null },
+      { signal: 'lnRmssd', value: Math.log(52), centre: Math.log(60), spread: 0.08, z: (Math.log(52) - Math.log(60)) / 0.08 },
+    ],
+  });
+  const withRecords = (trend: Readonly<Record<number, HrvTrendRecord>>, flag: OffNightRecord | null = null): DayRecord[] =>
+    days.map((d, i) => ({
+      ...d,
+      ...(trend[i] === undefined ? {} : { hrvTrend: trend[i] }),
+      ...(flag !== null && i === lastIndex ? { offNight: flag, skinTempC: { ...d.skinTempC, value: null, reason: 'low-coverage' } } : {}),
+    }));
+
+  type Rendered = ReturnType<typeof screen.toJSON>;
+  const textOf = (node: Rendered): string => {
+    if (node === null) return '';
+    if (Array.isArray(node)) return node.map(textOf).join(' ');
+    return (node.children ?? []).map((child) => (typeof child === 'string' ? child : textOf(child))).join(' ');
+  };
+  const findNode = (node: Rendered, id: string): Rendered => {
+    if (node === null) return null;
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        const found = findNode(child, id);
+        if (found !== null) return found;
+      }
+      return null;
+    }
+    if (node.props.testID === id) return node;
+    for (const child of node.children ?? []) {
+      if (typeof child === 'string') continue;
+      const found = findNode(child, id);
+      if (found !== null) return found;
+    }
+    return null;
+  };
+  const textIn = (id: string): string => textOf(findNode(screen.toJSON(), id));
+  const idsOf = (node: Rendered): string[] => {
+    if (node === null) return [];
+    if (Array.isArray(node)) return node.flatMap(idsOf);
+    const own = typeof node.props.testID === 'string' ? [node.props.testID] : [];
+    return [...own, ...(node.children ?? []).flatMap((child) => (typeof child === 'string' ? [] : idsOf(child)))];
+  };
+
+  it('the trend card shows the status and the band', async () => {
+    await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords({ [lastIndex - 1]: trendRecord({}), [lastIndex]: trendRecord({}) }) }));
+    expect(screen.getByTestId('card-hrv-trend-status')).toHaveTextContent('Below your normal');
+    expect(screen.getByTestId('card-hrv-trend-value')).toHaveTextContent('54 ms');
+    expect(screen.getByTestId('card-hrv-trend-sub')).toHaveTextContent('Your normal is 56–64 ms. The 7-day average has been under it for 2 days.');
+    expect(screen.getByTestId('card-hrv-trend-chart')).toBeTruthy();
+    expect(screen.getByTestId('card-hrv-trend-legend')).toHaveTextContent(/7-day average.*Your normal/);
+    expect(screen.getByTestId('card-hrv-trend-end')).toHaveTextContent('Today');
+  });
+
+  it('says in weeks how long the average stayed inside the normal', async () => {
+    const all = Object.fromEntries(days.map((_, i) => [i, trendRecord({ status: 'within', meanLn: Math.log(59) })]));
+    await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords(all) }));
+    expect(screen.getByTestId('card-hrv-trend-status')).toHaveTextContent('Within your normal');
+    expect(screen.getByTestId('card-hrv-trend-sub')).toHaveTextContent('Your normal is 56–64 ms. The 7-day average has stayed inside it for the past 5 weeks.');
+  });
+
+  it('the trend card shows the reason while building', async () => {
+    const building = trendRecord({ reason: 'needs-history', low: null, high: null, status: null, meanLn: Math.log(58), referenceNights: 16 });
+    await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords({ [lastIndex]: building }) }));
+    expect(screen.getByTestId('card-hrv-trend-status')).toHaveTextContent('Still learning your normal');
+    expect(screen.getByTestId('card-hrv-trend-value')).toHaveTextContent('58 ms');
+    expect(screen.getByTestId('card-hrv-trend-sub')).toHaveTextContent('This is your 7-day average. Your normal needs 28 nights to compare it with, and you have 16.');
+    expect(screen.getByTestId('card-hrv-trend-progress')).toHaveProp('accessibilityLabel', '16 of 28 nights');
+    expect(screen.getByTestId('card-hrv-trend-next')).toHaveTextContent(`Comparison from ${formatLongDay(addDays(lastDay, 12), 'en')}If you keep wearing the band at night.`);
+    expect(screen.queryByTestId('card-hrv-trend-legend-normal')).toBeNull();
+  });
+
+  it('the trend card says how many more nights the week needs', async () => {
+    const needs = trendRecord({ reason: 'low-coverage', low: null, high: null, status: null, meanLn: null, nights: 2 });
+    const sparse = withRecords({ [lastIndex]: needs }).map((d, i) =>
+      i >= lastIndex - 6 && i !== lastIndex - 5 && i !== lastIndex - 2 ? { ...d, hrv: { ...d.hrv, value: null, reason: 'no-sleep' } } : d,
+    );
+    await render(withAppData(<ReadinessScreen />, 'en', { days: sparse }));
+    expect(screen.getByTestId('card-hrv-trend-status')).toHaveTextContent('Needs one more night');
+    expect(screen.getByTestId('card-hrv-trend-sub')).toHaveTextContent('The 7-day average uses at least 3 of the last 7 nights. The band recorded 2. It was off your wrist on the other 5.');
+    expect(screen.getByTestId('card-hrv-trend-week')).toHaveProp('accessibilityLabel', '2 of the last 7 nights recorded');
+    expect(screen.getAllByTestId(/^card-hrv-trend-night-/)).toHaveLength(7);
+    expect(screen.getByTestId('card-hrv-trend-next')).toHaveTextContent('Expected tomorrow morningIf you wear the band tonight.');
+    expect(screen.queryByTestId('card-hrv-trend-chart')).toBeNull();
+  });
+
+  it('hides the trend card when the day has no trend', async () => {
+    await render(withAppData(<ReadinessScreen />));
+    expect(screen.queryByTestId('card-hrv-trend')).toBeNull();
+  });
+
+  it('the trend card explains itself in place', async () => {
+    await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords({ [lastIndex]: trendRecord({}) }) }));
+    await fireEvent.press(screen.getByTestId('card-hrv-trend-name'));
+    const sheet = within(screen.getByTestId('about-sheet'));
+    expect(sheet.getByText('HRV, 7-day average')).toBeTruthy();
+    expect(sheet.getByText('Your week against your normal')).toBeTruthy();
+    expect(screen.getByTestId('about-fact-0')).toHaveTextContent(/Your 7-day average.*54 ms.*Average of the last 7 nights, 19 to 25 Nov/);
+    expect(screen.getByTestId('about-fact-1')).toHaveTextContent(/Your normal.*56–64 ms.*From the 28 nights before this week/);
+    expect(sheet.getByText('At least 3 of 7 nights')).toBeTruthy();
+    expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Plews 2014; Nuuttila 2022');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('the flag shows only for first and repeat levels', async () => {
+    const { rerender } = await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, flagRecord('first')) }));
+    expect(screen.getByTestId('card-unusual-night-headline')).toHaveTextContent('2 of 3 signals outside your usual range');
+    expect(screen.getByTestId('card-unusual-night-sub')).toHaveTextContent('Skin temperature wasn’t recorded, so 3 signals were compared.');
+    expect(screen.getByTestId('card-unusual-night-restingHr-delta')).toHaveTextContent('+4 bpm');
+    expect(screen.getByTestId('card-unusual-night-restingHr-detail')).toHaveTextContent('58 bpm. Usual 51–57');
+    expect(screen.getByTestId('card-unusual-night-respiratory-detail')).toHaveTextContent('16.0 /min. Usual 14.2–15.8');
+    expect(screen.getByTestId('card-unusual-night-lnRmssd-status')).toHaveTextContent('Within usual');
+    expect(screen.getByTestId('card-unusual-night-skinTemp-status')).toHaveTextContent('Not recorded');
+    expect(screen.queryByTestId('card-unusual-night-skinTemp-track')).toBeNull();
+    expect(screen.getByTestId('card-unusual-night-foot')).toHaveTextContent('This sits beside Readiness and doesn’t change it. One night on its own often means little.');
+    await rerender(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, flagRecord('repeat')) }));
+    expect(screen.getByTestId('card-unusual-night-headline')).toHaveTextContent('Second unusual night in a row');
+    expect(screen.getByTestId('card-unusual-night-sub')).toHaveTextContent('Resting heart rate and breathing rate were above your usual again.');
+    expect(screen.getByTestId('card-unusual-night-foot')).toHaveTextContent('Two nights in a row is worth keeping in mind. Readiness is worked out as usual and doesn’t include this.');
+    await rerender(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, flagRecord('repeat', 3)) }));
+    expect(screen.getByTestId('card-unusual-night-headline')).toHaveTextContent('3 unusual nights in a row');
+    expect(screen.getByTestId('card-unusual-night-foot')).toHaveTextContent('3 nights in a row is worth keeping in mind. Readiness is worked out as usual and doesn’t include this.');
+    await rerender(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, flagRecord('quiet')) }));
+    expect(screen.queryByTestId('card-unusual-night')).toBeNull();
+    await rerender(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, { ...flagRecord('none'), flagged: false }) }));
+    expect(screen.queryByTestId('card-unusual-night')).toBeNull();
+  });
+
+  it('the flag never changes the Readiness score', async () => {
+    const plain = withRecords({});
+    const { rerender } = await render(withAppData(<ReadinessScreen />, 'en', { days: plain }));
+    const without = textIn('ring-readiness-detail');
+    const flagged = withRecords({}, flagRecord('first')).map((d, i) => (i === lastIndex ? { ...d, skinTempC: plain[i]?.skinTempC ?? d.skinTempC } : d));
+    await rerender(withAppData(<ReadinessScreen />, 'en', { days: flagged }));
+    expect(screen.getByTestId('card-unusual-night')).toBeTruthy();
+    expect(without).not.toBe('');
+    expect(textIn('ring-readiness-detail')).toBe(without);
+  });
+
+  it('the flag never says illness', async () => {
+    for (const language of ['en', 'nl'] as const) {
+      await render(withAppData(<ReadinessScreen />, language, { days: withRecords({}, flagRecord('repeat')) }));
+      const card = textIn('card-unusual-night');
+      await fireEvent.press(screen.getByTestId('card-unusual-night-name'));
+      const text = `${card} ${textIn('about-sheet')}`.toLowerCase();
+      expect(text.length).toBeGreaterThan(200);
+      expect(text).not.toMatch(/\bill|ziek|infect|covid|fever|koorts/);
+    }
+  });
+
+  it('puts the unusual night above the load target and the 7-day HRV below it', async () => {
+    await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords({ [lastIndex]: trendRecord({}) }, flagRecord('first')) }));
+    const ids = idsOf(screen.toJSON());
+    const at = (id: string): number => ids.indexOf(id);
+    expect(at('card-unusual-night')).toBeGreaterThan(-1);
+    expect(at('card-unusual-night')).toBeLessThan(at('card-load-target'));
+    expect(at('card-load-target')).toBeLessThan(at('card-hrv-trend'));
+    expect(at('card-hrv-trend')).toBeLessThan(at('card-vs-baseline'));
+  });
+
+  it('the flag explains itself in place', async () => {
+    await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, flagRecord('first')) }));
+    await fireEvent.press(screen.getByTestId('card-unusual-night-name'));
+    const sheet = within(screen.getByTestId('about-sheet'));
+    expect(sheet.getByText('Several signals off at the same time')).toBeTruthy();
+    expect(sheet.getByText('Last night')).toBeTruthy();
+    expect(screen.getByTestId('about-fact-0')).toHaveTextContent(/Resting heart rate.*Usual 51–57 bpm.*58 bpm/);
+    expect(screen.getByTestId('about-fact-1')).toHaveTextContent(/Breathing rate.*Usual 14.2–15.8 \/min.*16.0/);
+    expect(screen.getByTestId('about-fact-2')).toHaveTextContent(/Skin temperature.*Not recorded, too little signal/);
+    expect(sheet.getByText('Never changes Readiness')).toBeTruthy();
+    expect(sheet.getByText('Starts after 28 nights')).toBeTruthy();
+    expect(sheet.getByText('Late nights, alcohol, travel and hard sessions can all move these signals together. False alarms are common, and it is not a diagnosis.')).toBeTruthy();
+    expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Mishra 2020; Natarajan 2020; Smarr 2020');
   });
 });

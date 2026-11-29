@@ -8,7 +8,7 @@ import { ListRow } from '@/ui/ListGroup';
 import { SHEET_MAX_HEIGHT, SHEET_TALL_HEIGHT } from '@/ui/SheetScreen';
 import { ACTION_LABEL_LINES } from '@/ui/Tiles';
 
-import { withAppData } from './support/appData';
+import { FIXTURE_NOW, withAppData } from './support/appData';
 
 const mockWindow = { width: 412, height: 915, scale: 3, fontScale: 1 };
 
@@ -41,6 +41,10 @@ import WelcomeScreen from '@/app/onboarding/index';
 import ConnectProviderScreen from '@/app/settings/connect-provider';
 import VitalsScreen from '@/app/health/vitals';
 import HapticAlarmScreen from '@/app/sleep/alarm';
+import ReadinessScreen from '@/app/recovery/index';
+import { ALGO } from '@openhoop/analytics';
+import type { DayRecord } from '@openhoop/core';
+import { createFixtureDays } from '@/data/fixtureSource';
 
 type Rendered = ReturnType<typeof screen.toJSON>;
 
@@ -249,5 +253,54 @@ describe('segmented labels that wrap', () => {
     );
     expect(screen.getByTestId('seg-none')).toHaveStyle({ paddingHorizontal: 10, paddingVertical: 6, minWidth: 0 });
     expect(screen.getByTestId('seg')).toHaveStyle({ padding: 4 });
+  });
+});
+
+describe('Readiness cards at S24 size', () => {
+  function cardDays(): DayRecord[] {
+    const fixture = createFixtureDays(FIXTURE_NOW);
+    const last = fixture.length - 1;
+    return fixture.map((d, i) =>
+      i !== last
+        ? d
+        : {
+            ...d,
+            hrvTrend: { algo: ALGO.hrvTrend, reason: null, meanLn: Math.log(54), low: Math.log(56), high: Math.log(64), status: 'below', nights: 7, referenceNights: 28 },
+            offNight: {
+              algo: ALGO.offNight,
+              reason: null,
+              flagged: true,
+              level: 'first',
+              run: 1,
+              signals: [
+                { signal: 'restingHr', z: 3 },
+                { signal: 'respiratory', z: 2.5 },
+              ],
+              checks: [
+                { signal: 'restingHr', value: 58, centre: 54, spread: 1.3333, z: 3 },
+                { signal: 'respiratory', value: 16, centre: 15, spread: 0.4, z: 2.5 },
+                { signal: 'skinTemp', value: 33.5, centre: 33.4, spread: 0.15, z: 0.67 },
+                { signal: 'lnRmssd', value: Math.log(52), centre: Math.log(60), spread: 0.08, z: -1.79 },
+              ],
+            },
+          },
+    );
+  }
+
+  it('both hold at 360 dp with font scale 1.3', async () => {
+    s24();
+    await render(withAppData(<ReadinessScreen />, 'en', { days: cardDays() }));
+    for (const signal of ['restingHr', 'respiratory', 'skinTemp', 'lnRmssd']) expect(screen.getByTestId(`card-unusual-night-${signal}-head`)).toHaveStyle({ flexWrap: 'wrap' });
+    expect(screen.getByTestId('card-unusual-night-restingHr-delta')).toHaveStyle({ flexShrink: 0 });
+    expect(screen.getByTestId('card-unusual-night-skinTemp-status')).toHaveStyle({ flexShrink: 0 });
+    expect(screen.getByTestId('card-unusual-night-headline').props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('card-hrv-trend-status').props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('card-hrv-trend-sub').props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('card-hrv-trend-legend')).toHaveStyle({ flexWrap: 'wrap' });
+  });
+
+  it('keeps each signal value beside its name on a roomy screen', async () => {
+    await render(withAppData(<ReadinessScreen />, 'en', { days: cardDays() }));
+    expect(screen.getByTestId('card-unusual-night-restingHr-head')).toHaveStyle({ flexWrap: 'nowrap' });
   });
 });

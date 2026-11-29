@@ -1,4 +1,4 @@
-import type { ActiveMinutes, SleepStage, SleepStateRun, StageTotals, StressDay } from '@openhoop/analytics';
+import type { ActiveMinutes, HrvTrendStatus, OffNightCheck, OffNightLevel, OffNightSignal, SleepStage, SleepStateRun, StageTotals, StressDay } from '@openhoop/analytics';
 import type { SignalRows } from '../signals';
 import type { EncodedChunk } from './chunkCodec';
 
@@ -157,6 +157,27 @@ export interface HourSteps {
   steps: number;
 }
 
+export interface OffNightRecord {
+  algo: string;
+  reason: string | null;
+  flagged: boolean;
+  level: OffNightLevel;
+  run: number;
+  signals: { signal: OffNightSignal; z: number }[];
+  checks: OffNightCheck[];
+}
+
+export interface HrvTrendRecord {
+  algo: string;
+  reason: string | null;
+  meanLn: number | null;
+  low: number | null;
+  high: number | null;
+  status: HrvTrendStatus | null;
+  nights: number;
+  referenceNights: number;
+}
+
 export interface DayRecord {
   deviceId: number;
   day: string;
@@ -188,6 +209,8 @@ export interface DayRecord {
   readiness: Derived;
   readinessCalibrating: boolean;
   readinessContributions: { hrv: number; sleep: number; rhr: number } | null;
+  offNight?: OffNightRecord;
+  hrvTrend?: HrvTrendRecord;
   load: Derived;
   loadSoFar?: number | null;
   loadValidMinutes?: number;

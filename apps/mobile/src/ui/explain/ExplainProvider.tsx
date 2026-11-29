@@ -14,10 +14,23 @@ export interface ExplainShown {
   reason: string | null;
 }
 
+export interface ExplainFact {
+  label: string;
+  value: string;
+  caption: string;
+}
+
+export interface ExplainFacts {
+  heading: string | null;
+  layout: 'stacked' | 'inline';
+  rows: readonly ExplainFact[];
+}
+
 export interface ExplainTarget {
   term: TermId;
   index: number;
   shown: ExplainShown | null;
+  facts?: ExplainFacts;
 }
 
 export interface ExplainApi {

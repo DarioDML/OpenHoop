@@ -49,6 +49,21 @@ export { READINESS_CALIBRATING_NIGHTS, readiness } from './readiness';
 export type { ReadinessNight, ReadinessResult } from './readiness';
 export { COMPARISON_MIN_HELD_OUT, LOA_Z, agreement, chronologicalSplit, concordance, noWorse } from './agreement';
 export type { Agreement, Series } from './agreement';
+export { READINESS_V2_NIGHTS, readinessV2 } from './readiness';
+export { SKIN_V2_MIN_NIGHTS, SKIN_V2_NIGHTS, skinBaselineMedian } from './temperature';
+export type { SkinNight } from './temperature';
+export {
+  OFF_NIGHT_BASELINE_NIGHTS,
+  OFF_NIGHT_MIN_NIGHTS,
+  OFF_NIGHT_MIN_SD,
+  OFF_NIGHT_MIN_SIGNALS,
+  OFF_NIGHT_QUIET_NIGHTS,
+  OFF_NIGHT_Z,
+  offNight,
+} from './offNight';
+export type { OffNightCheck, OffNightHistory, OffNightLevel, OffNightResult, OffNightSignal, OffNightValues } from './offNight';
+export { HRV_TREND_BAND_SD, HRV_TREND_LOOKBACK, HRV_TREND_MIN_NIGHTS, HRV_TREND_REFERENCE, HRV_TREND_WINDOW, hrvTrend, hrvTrendBand, hrvTrendInputs } from './hrvTrend';
+export type { HrvTrend, HrvTrendNight, HrvTrendStatus } from './hrvTrend';
 export { ZONE_EDGES_PERCENT, ZONE_FLOOR_MAX_BPM, ZONE_FLOOR_MIN_BPM, hrrZoneFloors, isZoneFloors, zoneSeconds } from './zones';
 export type { ZoneFloors, ZoneSeconds } from './zones';
 export { detectWorkouts } from './workouts';

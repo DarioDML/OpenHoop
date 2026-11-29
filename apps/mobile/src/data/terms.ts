@@ -9,12 +9,14 @@ import type { ParityLevel } from './types';
 export const TERM_IDS = [
   'readiness',
   'hrv',
+  'hrvTrend',
   'restingHr',
   'respiratoryRate',
   'beatQuality',
   'spo2',
   'skinTemp',
   'skinTempChange',
+  'offNight',
   'normalRange',
   'sleepScore',
   'asleep',
@@ -52,6 +54,11 @@ export interface TermList {
   items: TranslationKey;
 }
 
+export interface TermPoint {
+  title: TranslationKey;
+  body: TranslationKey;
+}
+
 export interface TermSpec {
   id: TermId;
   category: TermCategory;
@@ -63,6 +70,8 @@ export interface TermSpec {
   level: ParityLevel | null;
   lists: readonly [TermList, TermList] | null;
   algo?: (day: DayRecord | undefined) => string | null;
+  points?: readonly TermPoint[];
+  note?: TranslationKey;
 }
 
 const HRV_LISTS: readonly [TermList, TermList] = [
@@ -81,6 +90,16 @@ const SPO2_LISTS: readonly [TermList, TermList] = [
   { title: 'explain.list.readsLowerWith', items: 'term.spo2.lower' },
   { title: 'explain.list.readsBestWith', items: 'term.spo2.best' },
 ];
+const HRV_TREND_POINTS: readonly TermPoint[] = [
+  { title: 'term.hrvTrend.point1.title', body: 'term.hrvTrend.point1.body' },
+  { title: 'term.hrvTrend.point2.title', body: 'term.hrvTrend.point2.body' },
+  { title: 'term.hrvTrend.point3.title', body: 'term.hrvTrend.point3.body' },
+];
+const OFF_NIGHT_POINTS: readonly TermPoint[] = [
+  { title: 'term.offNight.point1.title', body: 'term.offNight.point1.body' },
+  { title: 'term.offNight.point2.title', body: 'term.offNight.point2.body' },
+  { title: 'term.offNight.point3.title', body: 'term.offNight.point3.body' },
+];
 const TEMP_LISTS: readonly [TermList, TermList] = [
   { title: 'explain.list.warmerWith', items: 'term.skinTemp.warmer' },
   { title: 'explain.list.coolerWith', items: 'term.skinTemp.cooler' },
@@ -89,12 +108,14 @@ const TEMP_LISTS: readonly [TermList, TermList] = [
 export const TERMS: Readonly<Record<TermId, TermSpec>> = {
   readiness: { id: 'readiness', category: 'recovery', window: 'night', name: 'score.readiness', short: null, body: 'term.readiness.body', method: 'explain.method.calibrated', level: PARITY.readiness, lists: null, algo: (d) => d?.readiness.algo ?? ALGO.readiness },
   hrv: { id: 'hrv', category: 'recovery', window: 'night', name: 'metric.hrv', short: 'term.hrv.short', body: 'metricDetail.meaning.hrv', method: 'metricDetail.method.hrv', level: PARITY.hrv, lists: HRV_LISTS, algo: (d) => d?.hrv.algo ?? ALGO.hrv },
+  hrvTrend: { id: 'hrvTrend', category: 'recovery', window: 'night', name: 'metric.hrvTrend', short: null, body: 'term.hrvTrend.body', method: 'explain.method.own', level: PARITY.hrvTrend, lists: null, algo: (d) => d?.hrvTrend?.algo ?? ALGO.hrvTrend, points: HRV_TREND_POINTS },
   restingHr: { id: 'restingHr', category: 'recovery', window: 'night', name: 'metric.restingHr', short: 'term.restingHr.short', body: 'metricDetail.meaning.rhr', method: 'metricDetail.method.rhr', level: PARITY.restingHr, lists: RHR_LISTS, algo: (d) => d?.restingHr.algo ?? ALGO.restingHr },
   respiratoryRate: { id: 'respiratoryRate', category: 'recovery', window: 'night', name: 'metric.respiratoryRate', short: 'term.respiratoryRate.short', body: 'metricDetail.meaning.resp', method: 'metricDetail.method.resp', level: PARITY.respiratoryRate, lists: RESP_LISTS, algo: (d) => d?.respiratoryRate.algo ?? ALGO.respiratory },
   beatQuality: { id: 'beatQuality', category: 'recovery', window: 'night', name: 'metric.beatQuality', short: null, body: 'term.beatQuality.body', method: 'explain.method.own', level: PARITY.beatQuality, lists: null, algo: (d) => d?.hrvBeatsRejected?.algo ?? ALGO.hrv },
   spo2: { id: 'spo2', category: 'recovery', window: 'night', name: 'metric.spo2', short: 'term.spo2.short', body: 'metricDetail.meaning.spo2', method: 'metricDetail.method.spo2', level: PARITY.spo2, lists: SPO2_LISTS, algo: (d) => d?.spo2.algo ?? ALGO.spo2 },
   skinTemp: { id: 'skinTemp', category: 'recovery', window: 'night', name: 'metric.skinTemp', short: 'term.skinTemp.short', body: 'metricDetail.meaning.temp', method: 'metricDetail.method.temp', level: PARITY.skinTemp, lists: TEMP_LISTS, algo: (d) => d?.skinTempC.algo ?? ALGO.skinTemp },
   skinTempChange: { id: 'skinTempChange', category: 'recovery', window: 'night', name: 'metric.skinTempDeviation', short: null, body: 'term.skinTempChange.body', method: 'metricDetail.method.temp', level: PARITY.skinTemp, lists: TEMP_LISTS, algo: (d) => d?.skinTempDeviationC.algo ?? ALGO.skinTemp },
+  offNight: { id: 'offNight', category: 'recovery', window: 'night', name: 'metric.offNight', short: null, body: 'term.offNight.body', method: 'explain.method.own', level: PARITY.offNight, lists: null, algo: (d) => d?.offNight?.algo ?? ALGO.offNight, points: OFF_NIGHT_POINTS, note: 'term.offNight.note' },
   normalRange: { id: 'normalRange', category: 'recovery', window: 'night', name: 'term.normalRange.name', short: null, body: 'term.normalRange.body', method: 'explain.method.range', level: null, lists: null, algo: () => null },
   sleepScore: { id: 'sleepScore', category: 'sleep', window: 'night', name: 'metric.sleepScore', short: null, body: 'term.sleepScore.body', method: 'explain.method.calibrated', level: PARITY.sleepScore, lists: null, algo: (d) => d?.sleep.score.algo ?? ALGO.sleepScore },
   asleep: { id: 'asleep', category: 'sleep', window: 'night', name: 'metric.asleep', short: null, body: 'term.asleep.body', method: 'term.asleep.method', level: PARITY.sleep, lists: null, algo: () => ALGO.sleep },

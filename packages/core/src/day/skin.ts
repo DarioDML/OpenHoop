@@ -16,7 +16,7 @@ export function skinValues(d: DayInputs): Pick<DayRecord, 'skinTempC' | 'skinTem
       : baseline === null
         ? { value: null, reason: 'needs-history', features: null }
         : { value: skin.value.meanC - baseline, reason: null, features: { baselineC: baseline } };
-  const history = d.history.map((h) => ({ meanC: h.skinTempC.value }));
+  const history = d.history.map((h) => ({ meanC: h.skinTempC.value, flagged: h.offNight?.flagged === true }));
   const baseline = runSlot(d.slots.skinTemp, version, { history }, 'skinTemp', d.shadow, deviation);
   if (!skin.ok) return { skinTempC: missing(skin.reason, algo), skinTempDeviationC: missing(skin.reason, algo) };
   const tonight = deviation(baseline);

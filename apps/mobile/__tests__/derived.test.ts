@@ -15,6 +15,16 @@ describe('baselines', () => {
     expect(baseline && baseline.low < baseline.mean && baseline.mean < baseline.high).toBe(true);
   });
 
+  it('flagged nights stay out of the normal range', () => {
+    const last = days.length - 1;
+    const flagged = { algo: 'flags.off-night@1', reason: null, flagged: true, level: 'first' as const, run: 1, signals: [], checks: [] };
+    const marked = days.map((d, i) => (i === last - 1 ? { ...d, hrv: { ...d.hrv, value: 500 }, offNight: flagged } : d));
+    const without = days.map((d, i) => (i === last - 1 ? { ...d, hrv: { ...d.hrv, value: null } } : d));
+    expect(baselineAt(marked, last, 'hrv')).toEqual(baselineAt(without, last, 'hrv'));
+    const unflagged = days.map((d, i) => (i === last - 1 ? { ...d, hrv: { ...d.hrv, value: 500 }, offNight: { ...flagged, flagged: false, level: 'none' as const } } : d));
+    expect(baselineAt(unflagged, last, 'hrv')?.mean).toBeGreaterThan(baselineAt(without, last, 'hrv')?.mean ?? Number.POSITIVE_INFINITY);
+  });
+
   it('classifies values against the range', () => {
     const baseline = { mean: 60, low: 55, high: 65, count: 10 };
     expect(rangeStatus(60, baseline)).toBe('within');

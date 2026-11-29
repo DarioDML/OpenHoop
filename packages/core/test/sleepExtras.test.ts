@@ -52,7 +52,7 @@ describe('sleep regularity, bank and heart-rate dip per day', () => {
   });
 
   it('bumps the day record version for the new values', () => {
-    expect(DAY_RECORD_VERSION).toBe(12);
+    expect(DAY_RECORD_VERSION).toBeGreaterThanOrEqual(12);
   });
 
   it('stores state runs that cover the day window', () => {

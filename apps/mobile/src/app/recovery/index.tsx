@@ -27,7 +27,9 @@ import { MissingValue } from '@/ui/MetricTile';
 import { PARITY } from '@/ui/parity';
 import { ContributorRow } from '@/ui/readiness/ContributorRow';
 import { weekdayShort } from '@/ui/readiness/format';
+import { HrvTrendCard } from '@/ui/readiness/HrvTrendCard';
 import { LoadTargetCard } from '@/ui/readiness/LoadTargetCard';
+import { UnusualNightCard } from '@/ui/readiness/UnusualNightCard';
 import { ScoreRing, type BuildingRing } from '@/ui/ScoreRing';
 import { SignedBar } from '@/ui/SignedBar';
 import { readinessBand, readinessColor, spacing, useTheme, type Tint } from '@/ui/theme';
@@ -162,7 +164,11 @@ export default function ReadinessScreen() {
       }>
       <FlagNotice flags={day.flags} />
 
+      <UnusualNightCard days={days} index={index} testID="card-unusual-night" />
+
       <LoadTargetCard aim={aim} hidden={targetsHidden} load={shownLoad(days, index).value} testID="card-load-target" />
+
+      <HrvTrendCard days={days} index={index} testID="card-hrv-trend" />
 
       <CapRow title={t('readinessScreen.contributors')} links={[{ label: t('readinessScreen.impactsLink'), onPress: () => router.push('/recovery/impacts'), testID: 'link-impacts' }]} />
       <Card testID="card-vs-baseline" style={{ gap: 0, paddingVertical: spacing.xs }}>
