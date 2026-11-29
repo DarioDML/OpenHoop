@@ -130,7 +130,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           }
           const entry = item.entry;
           const workoutIndex = entry.id === null ? day.workouts.findIndex((w) => w.start === entry.detectedStart) : null;
-          return <LoadEntryRow key={item.key} entry={entry} href={entryHref(entry, day.day, workoutIndex)} tzOffsetS={day.tzOffsetS} testID={`entry-${item.key}`} />;
+          return <LoadEntryRow key={item.key} entry={entry} href={entryHref(entry, day.day, workoutIndex)} tzOffsetS={day.tzOffsetS} sameAs={item.sameAs} testID={`entry-${item.key}`} />;
         })
       )}
       {totals.count > 0 ? (

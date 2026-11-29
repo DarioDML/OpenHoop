@@ -126,6 +126,18 @@ describe('Training tab, Day', () => {
     expect(screen.getByTestId('training-strength')).toHaveTextContent(/1 session this week · 40 min/);
   });
 
+  it('captions a band workout that is the same lifting session and counts it once', async () => {
+    const day = [...days].reverse().find((d) => d.workouts.some((w) => w.source === 'auto'));
+    if (day === undefined) throw new Error('fixture has no detected workout');
+    const workout = day.workouts.find((w) => w.source === 'auto');
+    if (workout === undefined) throw new Error('fixture');
+    mockParams = { day: day.day };
+    const session = { ...strengthSession(day), startedAt: workout.start, endedAt: workout.end };
+    await render(withAppData(<TrainingScreen />, 'nl', { strength: { customExercises: [], templates: [], sessions: [session] } }));
+    expect(screen.getByTestId(`entry-w:${workout.start}`)).toHaveTextContent(/Zelfde sessie als Upper body/);
+    expect(screen.getByTestId('entry-s:5')).toBeTruthy();
+  });
+
   it('shows a past day from ?day= and keeps it in the heart-rate link', async () => {
     const past = days[days.length - 3];
     if (past === undefined) throw new Error('fixture');

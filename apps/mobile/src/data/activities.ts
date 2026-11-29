@@ -141,7 +141,7 @@ export interface StrengthItem {
   volumeKg: number;
 }
 
-export type DayItem = { kind: 'activity'; key: string; start: number; entry: ActivityEntry } | { kind: 'strength'; key: string; start: number; session: StrengthItem };
+export type DayItem = { kind: 'activity'; key: string; start: number; entry: ActivityEntry; sameAs: string | null } | { kind: 'strength'; key: string; start: number; session: StrengthItem };
 
 export function dayStrength(sessions: readonly StrengthSession[], day: string): StrengthItem[] {
   const out: StrengthItem[] = [];
@@ -153,9 +153,22 @@ export function dayStrength(sessions: readonly StrengthSession[], day: string): 
   return out.sort((a, b) => a.start - b.start);
 }
 
+export const SAME_SESSION_SHARE = 0.5;
+
+export function sameStrengthSession(entry: ActivityEntry, strength: readonly StrengthItem[]): StrengthItem | null {
+  if (entry.id !== null || entry.kind !== 'detected') return null;
+  const length = entry.end - entry.start;
+  if (length <= 0) return null;
+  for (const session of strength) {
+    const overlap = Math.min(entry.end, session.end) - Math.max(entry.start, session.start);
+    if (overlap / length >= SAME_SESSION_SHARE) return session;
+  }
+  return null;
+}
+
 export function dayItems(entries: readonly ActivityEntry[], strength: readonly StrengthItem[]): DayItem[] {
   const items: DayItem[] = [
-    ...entries.map((entry): DayItem => ({ kind: 'activity', key: entry.key, start: entry.start, entry })),
+    ...entries.map((entry): DayItem => ({ kind: 'activity', key: entry.key, start: entry.start, entry, sameAs: sameStrengthSession(entry, strength)?.name ?? null })),
     ...strength.map((session): DayItem => ({ kind: 'strength', key: session.key, start: session.start, session })),
   ];
   return items.sort((a, b) => a.start - b.start);
@@ -163,7 +176,8 @@ export function dayItems(entries: readonly ActivityEntry[], strength: readonly S
 
 export function dayTotals(entries: readonly ActivityEntry[], strength: readonly StrengthItem[] = []): DayTotals {
   const windows = [...entries, ...strength].map((e) => ({ start: e.start, end: e.end }));
-  return { count: windows.length, seconds: totalSeconds(windows) };
+  const separate = entries.filter((entry) => sameStrengthSession(entry, strength) === null).length;
+  return { count: separate + strength.length, seconds: totalSeconds(windows) };
 }
 
 export function entryById(rows: readonly ActivityRow[], id: number): ActivityEntry | null {

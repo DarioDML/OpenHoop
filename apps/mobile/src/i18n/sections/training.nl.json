@@ -60,5 +60,6 @@
   "training.steps.goalHint": "Past ook het doel in je profiel aan.",
   "training.target.counted.titleDay": "Zo is deze dag geteld",
   "training.target.counted.bodyDay": "De belasting van deze dag komt uit elke minuut hartslag die de band mat. Dit zijn de invoerwaarden achter dat getal.",
-  "training.target.pastBelow": "Deze dag eindigde onder het doel van {low}–{high}."
+  "training.target.pastBelow": "Deze dag eindigde onder het doel van {low}–{high}.",
+  "training.strength.sameSession": "Zelfde sessie als {name}"
 }

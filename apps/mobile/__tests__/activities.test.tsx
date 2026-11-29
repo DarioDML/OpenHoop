@@ -238,6 +238,38 @@ describe('strength sessions in the day list', () => {
   });
 });
 
+describe('a band workout during a strength session', () => {
+  const lifting = (start: number, end: number): StrengthSession => ({ id: 8, templateId: null, name: 'Legs', day: lastDay().day, startedAt: start, endedAt: end, sessionRpe: null, exercises: [], sets: [] });
+
+  it('is tagged as the same session when it overlaps by half or more, and counted once', () => {
+    const day = dayWithWorkout();
+    const workout = day.workouts.find((w) => w.source === 'auto');
+    if (workout === undefined) throw new Error('no detected workout');
+    const entries = dayEntries(days, day, []).filter((e) => e.key === `w:${workout.start}`);
+    const length = workout.end - workout.start;
+    const strength = dayStrength([{ ...lifting(workout.start + Math.floor(length / 4), workout.end + 600), day: day.day }], day.day);
+    const items = dayItems(entries, strength);
+    const band = items.find((item) => item.kind === 'activity');
+    expect(band).toMatchObject({ kind: 'activity', sameAs: 'Legs' });
+    expect(dayTotals(entries, strength).count).toBe(1);
+  });
+
+  it('stays its own session below half an overlap, or once edited', () => {
+    const day = dayWithWorkout();
+    const workout = day.workouts.find((w) => w.source === 'auto');
+    if (workout === undefined) throw new Error('no detected workout');
+    const entries = dayEntries(days, day, []).filter((e) => e.key === `w:${workout.start}`);
+    const length = workout.end - workout.start;
+    const short = dayStrength([{ ...lifting(workout.end - Math.floor(length / 4), workout.end + 600), day: day.day }], day.day);
+    expect(dayItems(entries, short).find((item) => item.kind === 'activity')).toMatchObject({ sameAs: null });
+    expect(dayTotals(entries, short).count).toBe(2);
+    const edited = dayEntries(days, day, [activity({ id: 31, source: 'auto', detectedStart: workout.start, start: workout.start, end: workout.end })]).filter((e) => e.detectedStart === workout.start);
+    const full = dayStrength([{ ...lifting(workout.start, workout.end), day: day.day }], day.day);
+    expect(dayItems(edited, full).find((item) => item.kind === 'activity')).toMatchObject({ sameAs: null });
+    expect(dayTotals(edited, full).count).toBe(2);
+  });
+});
+
 describe('live session', () => {
   const T = 1_800_000_000;
 
