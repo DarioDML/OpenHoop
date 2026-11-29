@@ -2,6 +2,7 @@ import { ALGO, CANDIDATE_ALGO } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { mainPeriod } from '@/data/dailyDerived';
 import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
@@ -324,19 +325,66 @@ describe('review fixes', () => {
     await waitFor(() => expect(screen.getByTestId('night-curve-reason')).toHaveTextContent(translate('en', 'vital.curve.failed')));
   });
 
-  it('a split night draws and exports both main sleep periods', async () => {
+  it('a split night draws and exports only the sleep, never the awake gap between periods', async () => {
     const main = latest.sleep.periods.find((p) => !p.nap);
     if (main === undefined) throw new Error('no main period');
-    const first = { ...main, offset: main.onset + 7200 };
-    const second = { ...main, onset: main.onset + 9000 };
+    const first = { ...main, offset: main.onset + 3599 };
+    const second = { ...main, onset: main.onset + 5400, offset: main.onset + 8999 };
     const split: DayRecord = { ...latest, sleep: { ...latest.sleep, periods: [first, second, ...latest.sleep.periods.filter((p) => p.nap)] } };
-    const hrvSeries = jest.fn(series.hrvSeries);
-    const beatIntervalsCsv = jest.fn(async () => 'local_time,unix_s,rr_ms\r\nx,1,1000\r\n');
+    const from = first.onset;
+    const gapAt = from + 4200;
+    const hrvSeries = jest.fn(async () => [
+      ...Array.from({ length: 12 }, (_, i) => ({ t: from + i * 300, ms: 50 })),
+      { t: gapAt, ms: 99 },
+      ...Array.from({ length: 12 }, (_, i) => ({ t: second.onset + i * 300, ms: 55 })),
+    ]);
+    const beatIntervalsCsv = jest.fn(async (a: number) => `local_time,unix_s,rr_ms\r\nx,${a},1000\r\n`);
+    const sleepStagesBetween = jest.fn(async () => [
+      { t: from, stage: 'light' as const },
+      { t: from + 30, stage: 'deep' as const },
+      { t: second.onset, stage: 'rem' as const },
+    ]);
     mockParams = { vital: 'hrv' };
-    await render(withAppData(<VitalScreen />, 'en', { ...series, hrvSeries, beatIntervalsCsv, days: [...days.slice(0, -1), split] }));
-    await waitFor(() => expect(hrvSeries).toHaveBeenCalledWith(first.onset, second.offset + 1));
+    await render(withAppData(<VitalScreen />, 'en', { ...series, hrvSeries, beatIntervalsCsv, sleepStagesBetween, days: [...days.slice(0, -1), split] }));
+    await waitFor(() => expect(hrvSeries).toHaveBeenCalledWith(from, second.offset + 1));
+    await waitFor(() => expect(measured(chart('night-curve-chart'))).toBe(24));
+    const data = chart('night-curve-chart')?.data ?? [];
+    expect(data[Math.floor((gapAt - from) / 300)]).toBeNull();
+    expect(data).not.toContain(99);
+
+    const total = second.offset + 1 - from;
+    const flexOf = (id: string): number => Number(StyleSheet.flatten(screen.getByTestId(id, { includeHiddenElements: true }).props.style).flex ?? 0);
+    const runs = screen.getAllByTestId(/^night-curve-stage-(run|gap)-\d+$/, { includeHiddenElements: true }).map((node) => String(node.props.testID));
+    const before = runs.slice(0, runs.indexOf('night-curve-stage-run-2')).reduce((sum, id) => sum + flexOf(id), 0);
+    expect(before).toBeCloseTo((second.onset - from) / total, 6);
+
     await act(async () => fireEvent.press(screen.getByTestId('method-export')));
-    expect(beatIntervalsCsv).toHaveBeenCalledWith(first.onset, second.offset + 1);
+    expect(beatIntervalsCsv.mock.calls).toEqual([
+      [first.onset, first.offset + 1],
+      [second.onset, second.offset + 1],
+    ]);
+    const [, , csv] = mockShare.mock.calls[0] ?? [];
+    expect(csv?.trimEnd().split('\r\n')).toEqual(['local_time,unix_s,rr_ms', `x,${first.onset},1000`, `x,${second.onset},1000`]);
+  });
+
+  it('the curve export of a split night leaves the awake gap out', async () => {
+    const main = latest.sleep.periods.find((p) => !p.nap);
+    if (main === undefined) throw new Error('no main period');
+    const first = { ...main, offset: main.onset + 3599 };
+    const second = { ...main, onset: main.onset + 5400, offset: main.onset + 8999 };
+    const split: DayRecord = { ...latest, sleep: { ...latest.sleep, periods: [first, second] } };
+    const skinTempSeries = jest.fn(async () => [
+      { t: first.onset, c: 33 },
+      { t: first.onset + 4200, c: 30 },
+      { t: second.onset, c: 34 },
+    ]);
+    mockParams = { vital: 'skin-temperature' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, skinTempSeries, days: [...days.slice(0, -1), split] }));
+    await waitFor(() => expect(measured(chart('night-curve-chart'))).toBe(2));
+    await act(async () => fireEvent.press(screen.getByTestId('method-export')));
+    const [, , csv] = mockShare.mock.calls[0] ?? [];
+    expect(csv?.trimEnd().split('\r\n')).toHaveLength(3);
+    expect(csv).not.toContain(',30\r\n');
   });
 
   it('shows a skin temperature change of 0.3 °C as +0.5 °F', async () => {

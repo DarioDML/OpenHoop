@@ -14,6 +14,7 @@ export interface NightSpan {
   from: number;
   to: number;
   tzOffsetS: number;
+  periods: readonly { from: number; to: number }[];
 }
 
 interface Props {
@@ -45,7 +46,7 @@ function stageRuns(stages: readonly StageEpochRow[], span: NightSpan): StageRun[
   const runs: StageRun[] = [];
   const inside = stages.filter((s) => s.t >= span.from && s.t < span.to);
   inside.forEach((epoch, i) => {
-    const end = inside[i + 1]?.t ?? Math.min(span.to, epoch.t + 30);
+    const end = Math.min(inside[i + 1]?.t ?? span.to, epoch.t + 30, span.to);
     const last = runs[runs.length - 1];
     if (last !== undefined && last.stage === epoch.stage && last.to === epoch.t) last.to = end;
     else runs.push({ stage: epoch.stage, from: epoch.t, to: end });
@@ -58,12 +59,17 @@ function StageStrip({ stages, span }: { stages: readonly StageEpochRow[]; span: 
   const runs = stageRuns(stages, span);
   if (runs.length === 0) return null;
   const total = span.to - span.from;
-  const lead = (runs[0]?.from ?? span.from) - span.from;
+  const parts: { key: string; flex: number; color: string | null }[] = [];
+  let cursor = span.from;
+  runs.forEach((run, i) => {
+    if (run.from > cursor) parts.push({ key: `gap-${i}`, flex: (run.from - cursor) / total, color: null });
+    parts.push({ key: `run-${i}`, flex: (run.to - run.from) / total, color: stageColor(colors, run.stage) });
+    cursor = run.to;
+  });
   return (
     <View style={{ flexDirection: 'row', height: 8, borderRadius: 2, overflow: 'hidden' }} testID="night-curve-stages" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {lead > 0 ? <View style={{ flex: lead / total }} /> : null}
-      {runs.map((run) => (
-        <View key={run.from} style={{ flex: (run.to - run.from) / total, backgroundColor: stageColor(colors, run.stage) }} />
+      {parts.map((part) => (
+        <View key={part.key} testID={`night-curve-stage-${part.key}`} style={{ flex: part.flex, backgroundColor: part.color ?? undefined }} />
       ))}
     </View>
   );

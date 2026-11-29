@@ -8,7 +8,7 @@ import { shareCsvFile } from '@/data/csvShare';
 import { usesChosenCalculation } from '@/data/calculationChoice';
 import { indexOfDay, singleParam } from '@/data/dailyDerived';
 import { baselineAt, mean, percentFromBaseline, rangeStatus, type Baseline } from '@/data/derived';
-import { beatIntervalsFileName, nightlyCsv, nightSeriesFileName, seriesCsv, slotted } from '@/data/nightSeries';
+import { beatIntervalsFileName, insidePeriods, joinCsv, nightlyCsv, nightSeriesFileName, seriesCsv, slottedWithin } from '@/data/nightSeries';
 import { TERMS, termName } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
 import { useViewBounds, useViewRange } from '@/data/ViewRangeProvider';
@@ -227,7 +227,8 @@ function RangeBody({ nights, days, spec, window, range, display, total }: { nigh
 function nightSpanOf(day: DayRecord): NightSpan | null {
   const main = day.sleep.periods.filter((p) => !p.nap);
   if (main.length === 0) return null;
-  return { from: Math.min(...main.map((p) => p.onset)), to: Math.max(...main.map((p) => p.offset)) + 1, tzOffsetS: day.tzOffsetS };
+  const periods = main.map((p) => ({ from: p.onset, to: p.offset + 1 })).sort((a, b) => a.from - b.from);
+  return { from: Math.min(...periods.map((p) => p.from)), to: Math.max(...periods.map((p) => p.to)), tzOffsetS: day.tzOffsetS, periods };
 }
 
 function alsoReadiness(t: TFunction, language: Language, metric: MetricSlug, day: DayRecord | undefined): string {
@@ -285,7 +286,7 @@ export default function VitalScreen() {
   const previousMean = range === 'day' ? null : mean(nightsIn(days, previous, spec.key).map((n) => n.value));
   const dayLabel = formatShortDay(viewDay, language);
 
-  const curveData = span === null ? [] : slotted(curve.points, span.from, span.to).map((v) => (v === null ? null : display.value(v)));
+  const curveData = span === null ? [] : slottedWithin(curve.points, span.periods, span.from, span.to).map((v) => (v === null ? null : display.value(v)));
   const curveReason = span === null ? t('vital.curve.noNight') : curve.failed ? t('vital.curve.failed') : !curve.loading && curve.points.length === 0 ? t('vital.curve.none') : null;
   const calcNote = (metric === 'hrv' || metric === 'resp') && usesChosenCalculation(spec.term, app.algoChoices) ? t('vital.curve.otherCalc') : null;
   const hint = TERMS[spec.term].hint;
@@ -316,7 +317,7 @@ export default function VitalScreen() {
             subtitle: t('vital.export.beatsSub'),
             run: async () => {
               if (span === null || day === undefined) return 'empty';
-              const csv = await app.beatIntervalsCsv(span.from, span.to);
+              const csv = joinCsv(await Promise.all(span.periods.map((p) => app.beatIntervalsCsv(p.from, p.to))));
               return csv.trimEnd().split('\r\n').length <= 1 ? 'empty' : share(beatIntervalsFileName(day.day), csv);
             },
           }
@@ -324,8 +325,9 @@ export default function VitalScreen() {
             title: t('vital.export.curve'),
             subtitle: t('vital.export.curveSub'),
             run: async () => {
-              if (span === null || day === undefined || curve.points.length === 0) return 'empty';
-              const points = curve.points.map((p) => ({ t: p.t, value: Math.round(display.value(p.value) * 100) / 100 }));
+              const inside = span === null ? [] : curve.points.filter((p) => insidePeriods(p.t, span.periods));
+              if (span === null || day === undefined || inside.length === 0) return 'empty';
+              const points = inside.map((p) => ({ t: p.t, value: Math.round(display.value(p.value) * 100) / 100 }));
               return share(nightSeriesFileName(VITAL_OF_METRIC[metric], day.day), seriesCsv(column(CURVE_COLUMN[metric], metric, units), points, () => span.tzOffsetS));
             },
           };

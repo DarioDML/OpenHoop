@@ -120,6 +120,35 @@ export function nightlyCsv(column: string, rows: readonly NightlyRow[]): string 
   return `${lines.join('\r\n')}\r\n`;
 }
 
+export interface Period {
+  from: number;
+  to: number;
+}
+
+export function insidePeriods(t: number, periods: readonly Period[]): boolean {
+  return periods.some((p) => t >= p.from && t < p.to);
+}
+
+export function slottedWithin(points: readonly SeriesPoint[], periods: readonly Period[], fromS: number, toS: number, stepS: number = NIGHT_STEP_S): Array<number | null> {
+  const slots = slotted(
+    points.filter((p) => insidePeriods(p.t, periods)),
+    fromS,
+    toS,
+    stepS,
+  );
+  return slots.map((v, i) => {
+    const start = fromS + i * stepS;
+    return periods.some((p) => p.from < start + stepS && p.to > start) ? v : null;
+  });
+}
+
+export function joinCsv(parts: readonly string[]): string {
+  const [header, ...rest] = parts.map((part) => part.trimEnd().split('\r\n'));
+  if (header === undefined) return '';
+  const lines = [...header, ...rest.flatMap((lines) => lines.slice(1))].filter((line) => line !== '');
+  return `${lines.join('\r\n')}\r\n`;
+}
+
 export function slotted(points: readonly SeriesPoint[], fromS: number, toS: number, stepS: number = NIGHT_STEP_S): Array<number | null> {
   if (toS <= fromS || stepS <= 0) return [];
   const count = Math.ceil((toS - fromS) / stepS);
