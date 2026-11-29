@@ -93,6 +93,21 @@ export {
 } from './loadTrend';
 export type { LoadTrend, LoadTrendState } from './loadTrend';
 export {
+  HRR_EFFORT_RESERVE,
+  HRR_HARD_WINDOW_S,
+  HRR_HARD_ZONE,
+  HRR_HARD_ZONE_S,
+  HRR_MEAN_WINDOW_S,
+  HRR_MIN_COVERAGE,
+  HRR_MIN_GAP_S,
+  HRR_OFFSETS_S,
+  HRR_PEAK_WINDOW_S,
+  HRR_STILL_MOTION_G,
+  HRR_STILL_S,
+  recoveryEvents,
+} from './hrr';
+export type { HrrEvent } from './hrr';
+export {
   ACTIVITY_MAX_S,
   ACTIVITY_MIN_COVERAGE,
   ACTIVITY_MIN_S,
