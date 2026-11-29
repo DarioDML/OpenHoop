@@ -7,6 +7,7 @@ import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { useAppData } from '@/data/context';
 import { rangeStatus } from '@/data/derived';
 import { caloriesForActivity } from '@/data/energyDerived';
+import { useWeightKg } from '@/data/useWeight';
 import { aimAt } from '@/data/loadDerived';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
@@ -33,6 +34,7 @@ const HR_RING = 236;
 
 export default function LiveActivityScreen() {
   const { days, notice, userData, profile, cycle } = useAppData();
+  const weightKg = useWeightKg();
   const { t, language, reason } = useT();
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ type?: string; start?: string; live?: string }>();
@@ -52,7 +54,7 @@ export default function LiveActivityScreen() {
   const zoneColor = zone !== null && zone > 0 ? colors.zones[zone - 1] : undefined;
   const targetsHidden = loadTargetsHidden(userData.pregnancyPrefs, cycle);
   const band = targetsHidden ? null : loadTargetBand(days);
-  const calories = caloriesForActivity(hud.activeMinutes, session.startedAt ?? now, userData, profile);
+  const calories = caloriesForActivity(hud.activeMinutes, session.startedAt ?? now, userData, weightKg, profile);
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
   const noHr = t('activity.live.noHrYet');
 

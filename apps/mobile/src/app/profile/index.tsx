@@ -6,11 +6,13 @@ import { useAppData } from '@/data/context';
 import { wearStreak } from '@/data/derived';
 import { bodyAgeSummary, SLEEP_STREAK_MIN, streaks, type BodyAgeSummary } from '@/data/profileSummary';
 import type { Language } from '@/data/types';
+import { useCurrentWeight } from '@/data/useWeight';
 import { initialOf } from '@/data/userData';
 import { countKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
+import { todayIsoDate } from '@/lib/dates';
+import { formatNumber, formatShortDayIn } from '@/lib/format';
 import { formatHeight, formatWeight, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Chip, type ChipTone } from '@/ui/Chip';
@@ -55,6 +57,7 @@ export default function ProfileScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
   const units = useUnits();
+  const current = useCurrentWeight();
   const initial = initialOf(userData.name);
   const stats = lifetimeStats(days, activities);
   const list = achievements(days, activities);
@@ -67,7 +70,9 @@ export default function ProfileScreen() {
   const band = device.model ? t('profile.band', { model: device.model }) : null;
   const subtitle = [since, band].filter((part): part is string => part !== null).join(' · ');
   const height = userData.heightCm === null ? null : formatHeight(userData.heightCm, units, language);
-  const weight = userData.weightKg === null ? null : formatWeight(userData.weightKg, units, language);
+  const weight = current === null ? null : formatWeight(current.kg, units, language);
+  const loggedDay = current?.entry?.day;
+  const weightDay = loggedDay === undefined ? undefined : t('profile.weightLogged', { day: formatShortDayIn(loggedDay, language, todayIsoDate()) });
   const year = new Date().getFullYear();
   const lastIndex = Math.max(0, days.length - 1);
 
@@ -180,7 +185,7 @@ export default function ProfileScreen() {
 
       <ListGroup title={t('profile.body')}>
         <ListRow title={t('profile.height')} value={height === null ? none : `${height.value} ${height.unit}`.trim()} href="/profile/edit" testID="profile-row-height" />
-        <ListRow title={t('profile.weight')} value={weight === null ? none : `${weight.value} ${weight.unit}`} href="/profile/edit" testID="profile-row-weight" />
+        <ListRow title={t('profile.weight')} subtitle={weightDay} value={weight === null ? none : `${weight.value} ${weight.unit}`} href="/profile/edit" testID="profile-row-weight" />
         <ListRow title={t('profile.sex')} value={userData.sex === null ? none : t(`profile.sex.${userData.sex}`)} href="/profile/edit" />
         <ListRow
           title={t('profile.birthDate')}

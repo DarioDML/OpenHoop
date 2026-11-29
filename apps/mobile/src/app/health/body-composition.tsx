@@ -6,6 +6,7 @@ import {
   BODY_LIMITS,
   BODY_RANGES,
   computeTrend,
+  currentWeightKg,
   parseBodyRange,
   sortMeasurements,
   draftWeightKg,
@@ -71,7 +72,7 @@ export default function BodyCompositionScreen() {
 
   const today = todayIso();
   const trend = computeTrend(bodyMeasurements, parseBodyRange(range), today);
-  const index = trend.latest === null ? null : bmi(userData.heightCm, trend.latest.weightKg);
+  const index = bmi(userData.heightCm, currentWeightKg(bodyMeasurements, userData.weightKg));
   const fmt = (value: number, decimals = 1): string => formatNumber(value, decimals, language);
   const weight = (kg: number): string => {
     const shown = formatWeight(kg, units, language);

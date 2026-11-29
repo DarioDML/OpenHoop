@@ -6,6 +6,7 @@ import { formatElapsed, formatWeekday } from '@/data/activityDerived';
 import { chartBucketS } from '@/data/activities';
 import { useAppData, usePendingDelete } from '@/data/context';
 import { caloriesForActivity } from '@/data/energyDerived';
+import { useWeightKg } from '@/data/useWeight';
 import { customFloors, zoneReference } from '@/data/profile';
 import { routeStats } from '@/data/route';
 import type { HeartRatePoint, ParityLevel } from '@/data/types';
@@ -59,6 +60,7 @@ export default function ActivityDetailsScreen() {
 
 function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
   const { deleteActivity, userData, profile, days, heartRateBetween, observedMaxHr, algoChoices } = useAppData();
+  const weightKg = useWeightKg();
   const { t, language, reason } = useT();
   const { colors } = useTheme();
   const units = useUnits();
@@ -89,7 +91,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
   const day = unixToIsoDate(entry.start, tzOffsetS);
   const m = entry.metrics;
-  const calories = entry.hasLoad ? caloriesForActivity(m.activeMinutes, entry.start, userData, profile) : null;
+  const calories = entry.hasLoad ? caloriesForActivity(m.activeMinutes, entry.start, userData, weightKg, profile) : null;
   const title = entryTitle(t, entry);
   const share = (): void => router.push({ pathname: '/activity/share', params: query });
 

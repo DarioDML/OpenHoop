@@ -118,6 +118,7 @@ export const METRIC_CATEGORIES: readonly MetricCategory[] = ['readiness', 'sleep
 export type MetricReading =
   | { kind: 'number'; value: number; decimals: number; unitKey: TranslationKey | null; noteKey?: TranslationKey }
   | { kind: 'duration'; seconds: number }
+  | { kind: 'weight'; kg: number }
   | { kind: 'text'; key: TranslationKey; params: Record<string, number>; noteKey?: TranslationKey }
   | { kind: 'none'; reasonKey?: TranslationKey };
 
@@ -230,7 +231,7 @@ export const CATALOGUE: readonly CatalogueItem[] = [
     category: 'health',
     level: null,
     href: '/health/body-composition',
-    read: (_days, weightKg) => (weightKg === null ? { kind: 'none' } : { kind: 'number', value: weightKg, decimals: 1, unitKey: 'health.unit.kg' }),
+    read: (_days, weightKg) => (weightKg === null ? { kind: 'none' } : { kind: 'weight', kg: weightKg }),
   },
   { id: 'ecg', term: null, labelKey: 'health.metrics.ecg', category: 'health', level: null, href: '/health/ecg', read: none },
   { id: 'bloodPressure', term: null, labelKey: 'health.metrics.bloodPressure', category: 'health', level: null, href: '/health/blood-pressure', read: none },

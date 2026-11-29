@@ -137,6 +137,7 @@
   "profile.name": "Name",
   "profile.height": "Height",
   "profile.weight": "Weight",
+  "profile.weightLogged": "Last entry {day}",
   "profile.sex": "Sex",
   "profile.sex.female": "Female",
   "profile.sex.male": "Male",
