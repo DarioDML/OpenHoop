@@ -310,11 +310,12 @@ describe('Readiness 7-day HRV and unusual night', () => {
     referenceNights: 28,
     ...o,
   });
-  const flagRecord = (level: OffNightRecord['level']): OffNightRecord => ({
+  const flagRecord = (level: OffNightRecord['level'], run = level === 'repeat' ? 2 : 1): OffNightRecord => ({
     algo: ALGO.offNight,
     reason: null,
     flagged: true,
     level,
+    run,
     signals: [
       { signal: 'restingHr', z: 3 },
       { signal: 'respiratory', z: 2.5 },
@@ -439,6 +440,9 @@ describe('Readiness 7-day HRV and unusual night', () => {
     expect(screen.getByTestId('card-unusual-night-headline')).toHaveTextContent('Second unusual night in a row');
     expect(screen.getByTestId('card-unusual-night-sub')).toHaveTextContent('Resting heart rate and breathing rate were above your usual again.');
     expect(screen.getByTestId('card-unusual-night-foot')).toHaveTextContent('Two nights in a row is worth keeping in mind. Readiness is worked out as usual and doesn’t include this.');
+    await rerender(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, flagRecord('repeat', 3)) }));
+    expect(screen.getByTestId('card-unusual-night-headline')).toHaveTextContent('3 unusual nights in a row');
+    expect(screen.getByTestId('card-unusual-night-foot')).toHaveTextContent('3 nights in a row is worth keeping in mind. Readiness is worked out as usual and doesn’t include this.');
     await rerender(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, flagRecord('quiet')) }));
     expect(screen.queryByTestId('card-unusual-night')).toBeNull();
     await rerender(withAppData(<ReadinessScreen />, 'en', { days: withRecords({}, { ...flagRecord('none'), flagged: false }) }));
@@ -488,7 +492,7 @@ describe('Readiness 7-day HRV and unusual night', () => {
     expect(screen.getByTestId('about-fact-2')).toHaveTextContent(/Skin temperature.*Not recorded, too little signal/);
     expect(sheet.getByText('Never changes Readiness')).toBeTruthy();
     expect(sheet.getByText('Starts after 28 nights')).toBeTruthy();
-    expect(sheet.getByText('Late nights, alcohol, travel and hard sessions can all move these signals together.')).toBeTruthy();
+    expect(sheet.getByText('Late nights, alcohol, travel and hard sessions can all move these signals together. False alarms are common, and it is not a diagnosis.')).toBeTruthy();
     expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Mishra 2020; Natarajan 2020; Smarr 2020');
   });
 });

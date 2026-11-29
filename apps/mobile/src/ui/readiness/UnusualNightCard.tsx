@@ -98,7 +98,8 @@ function factsOf(view: OffNightView, t: TFunction, language: Language, units: Un
 }
 
 function headlineOf(view: OffNightView, t: TFunction): string {
-  return view.level === 'repeat' ? t('offNightCard.repeat') : t('offNightCard.headline', { outside: view.outside, compared: view.compared });
+  if (view.level === 'first') return t('offNightCard.headline', { outside: view.outside, compared: view.compared });
+  return view.run > 2 ? t('offNightCard.repeatMany', { count: view.run }) : t('offNightCard.repeat');
 }
 
 function subOf(view: OffNightView, t: TFunction): string {
@@ -199,7 +200,7 @@ export function UnusualNightCard({ days, index, testID }: Props): ReactElement |
         ))}
       </View>
       <AppText variant="label" soft testID={`${testID}-foot`} style={{ paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.border }}>
-        {view.level === 'repeat' ? t('offNightCard.footRepeat') : t('offNightCard.foot')}
+        {view.level === 'first' ? t('offNightCard.foot') : view.run > 2 ? t('offNightCard.footRepeatMany', { count: view.run }) : t('offNightCard.footRepeat')}
       </AppText>
     </Card>
   );

@@ -42,7 +42,7 @@ function measured(value: number, algo: string): Derived {
 }
 
 function offNightRecord(flagged: boolean, level: OffNightRecord['level'] = flagged ? 'first' : 'none'): OffNightRecord {
-  return { algo: ALGO.offNight, reason: null, flagged, level, signals: [], checks: [] };
+  return { algo: ALGO.offNight, reason: null, flagged, level, run: flagged ? 1 : 0, signals: [], checks: [] };
 }
 
 function historyDay(deviceId: number, i: number, usual: Usual, flagged: boolean | null): DayRecord {
@@ -137,7 +137,9 @@ describe('personal baselines in the pipeline', () => {
     expect(first?.offNight).toMatchObject({ algo: ALGO.offNight, reason: null, flagged: true, level: 'first' });
     expect(first?.offNight?.signals.map((s) => s.signal)).toEqual(['restingHr', 'respiratory']);
     expect(first?.offNight?.checks.map((c) => c.signal)).toEqual(['restingHr', 'respiratory', 'skinTemp', 'lnRmssd']);
-    expect(second?.offNight).toMatchObject({ flagged: true, level: 'repeat' });
+    expect(first?.offNight?.run).toBe(1);
+    expect(second?.offNight).toMatchObject({ flagged: true, level: 'repeat', run: 2 });
+    expect(raisedDays[2]?.offNight).toMatchObject({ flagged: true, level: 'repeat', run: 3 });
   });
 
   it('stores no flag on ordinary nights', () => {
@@ -146,7 +148,7 @@ describe('personal baselines in the pipeline', () => {
   });
 
   it('the flag waits for 28 nights of history', () => {
-    expect(probeDays[2]?.offNight).toEqual({ algo: ALGO.offNight, reason: 'needs-history', flagged: false, level: 'none', signals: [], checks: [] });
+    expect(probeDays[2]?.offNight).toEqual({ algo: ALGO.offNight, reason: 'needs-history', flagged: false, level: 'none', run: 0, signals: [], checks: [] });
   });
 
   it('the current versions ignore flags', () => {
@@ -248,7 +250,7 @@ describe('the recovery stage', () => {
       },
       { skinTempC: missing('no-sleep', ALGO.skinTemp), skinTempDeviationC: missing('no-sleep', ALGO.skinTemp) },
     );
-    expect(part.offNight).toEqual({ algo: ALGO.offNight, reason: 'no-sleep', flagged: false, level: 'none', signals: [], checks: [] });
+    expect(part.offNight).toEqual({ algo: ALGO.offNight, reason: 'no-sleep', flagged: false, level: 'none', run: 0, signals: [], checks: [] });
     expect(part.hrvTrend).toMatchObject({ reason: null, nights: 6, referenceNights: 28 });
   });
 

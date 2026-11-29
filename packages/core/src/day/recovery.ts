@@ -37,13 +37,13 @@ function offNightHistory(d: DayInputs): OffNightHistory[] {
 }
 
 function offNightRecord(d: DayInputs, night: NightValues['part'], skin: Pick<DayRecord, 'skinTempC'>): OffNightRecord {
-  const none = (reason: string): OffNightRecord => ({ algo: ALGO.offNight, reason, flagged: false, level: 'none', signals: [], checks: [] });
+  const none = (reason: string): OffNightRecord => ({ algo: ALGO.offNight, reason, flagged: false, level: 'none', run: 0, signals: [], checks: [] });
   if (d.measured === null) return none('no-sleep');
   const tonight = { restingHr: night.restingHr.value, respiratory: night.respiratoryRate.value, skinTempC: skin.skinTempC.value, hrvMs: night.hrv.value };
   const result = offNight(tonight, offNightHistory(d));
   if (!result.ok) return none(result.reason);
-  const { flagged, level, signals, checks } = result.value;
-  return { algo: result.algo, reason: null, flagged, level, signals: signals.map((s) => ({ ...s })), checks: checks.map((c) => ({ ...c })) };
+  const { flagged, level, run, signals, checks } = result.value;
+  return { algo: result.algo, reason: null, flagged, level, run, signals: signals.map((s) => ({ ...s })), checks: checks.map((c) => ({ ...c })) };
 }
 
 function hrvTrendRecord(d: DayInputs, night: NightValues['part'], flaggedTonight: boolean): HrvTrendRecord {

@@ -36,6 +36,7 @@ export interface OffNightCheck {
 export interface OffNightResult {
   flagged: boolean;
   level: OffNightLevel;
+  run: number;
   signals: readonly { signal: OffNightSignal; z: number }[];
   checks: readonly OffNightCheck[];
 }
@@ -62,6 +63,12 @@ function usualOf(values: readonly number[], floor: number): { centre: number; sp
   const mad = median(values.map((x) => Math.abs(x - centre)));
   if (mad === null) return null;
   return { centre, spread: Math.max(MAD_TO_SD * mad, floor) };
+}
+
+function runOf(history: readonly OffNightHistory[]): number {
+  let run = 1;
+  for (let i = history.length - 1; i >= 0 && history[i]?.flagged === true; i--) run++;
+  return run;
 }
 
 function levelOf(history: readonly OffNightHistory[]): OffNightLevel {
@@ -93,5 +100,5 @@ export function offNight(tonight: OffNightValues, history: readonly OffNightHist
   }
   if (counted < OFF_NIGHT_MIN_SIGNALS) return fail(present < OFF_NIGHT_MIN_SIGNALS ? 'missing-signal' : 'needs-history', ALGO.offNight);
   const flagged = signals.length >= OFF_NIGHT_MIN_SIGNALS;
-  return succeed({ flagged, level: flagged ? levelOf(history) : 'none', signals, checks }, counted / RULES.length, ALGO.offNight);
+  return succeed({ flagged, level: flagged ? levelOf(history) : 'none', run: flagged ? runOf(history) : 0, signals, checks }, counted / RULES.length, ALGO.offNight);
 }

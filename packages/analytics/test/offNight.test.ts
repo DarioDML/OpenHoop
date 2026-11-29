@@ -47,7 +47,7 @@ describe('unusual night', () => {
   });
 
   it('an ordinary night is not flagged', () => {
-    expect(value(offNight(ordinary, usual()))).toMatchObject({ flagged: false, level: 'none', signals: [] });
+    expect(value(offNight(ordinary, usual()))).toMatchObject({ flagged: false, level: 'none', run: 0, signals: [] });
   });
 
   it('one signal is not enough', () => {
@@ -79,6 +79,13 @@ describe('unusual night', () => {
   it('the next flagged night is a repeat', () => {
     const history = [...usual(), { ...raised, flagged: true }];
     expect(value(offNight(raised, history)).level).toBe('repeat');
+  });
+
+  it('counts how many unusual nights in a row end tonight', () => {
+    expect(value(offNight(raised, usual())).run).toBe(1);
+    expect(value(offNight(raised, [...usual(), { ...raised, flagged: true }])).run).toBe(2);
+    expect(value(offNight(raised, [...usual(), { ...raised, flagged: true }, { ...raised, flagged: true }])).run).toBe(3);
+    expect(value(offNight(ordinary, [...usual(), { ...raised, flagged: true }])).run).toBe(0);
   });
 
   it('a new flag within 7 nights of the last episode is quiet', () => {

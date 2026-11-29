@@ -17,7 +17,7 @@ describe('baselines', () => {
 
   it('flagged nights stay out of the normal range', () => {
     const last = days.length - 1;
-    const flagged = { algo: 'flags.off-night@1', reason: null, flagged: true, level: 'first' as const, signals: [], checks: [] };
+    const flagged = { algo: 'flags.off-night@1', reason: null, flagged: true, level: 'first' as const, run: 1, signals: [], checks: [] };
     const marked = days.map((d, i) => (i === last - 1 ? { ...d, hrv: { ...d.hrv, value: 500 }, offNight: flagged } : d));
     const without = days.map((d, i) => (i === last - 1 ? { ...d, hrv: { ...d.hrv, value: null } } : d));
     expect(baselineAt(marked, last, 'hrv')).toEqual(baselineAt(without, last, 'hrv'));

@@ -16,6 +16,7 @@ function flag(level: OffNightRecord['level'], flagged = level !== 'none'): OffNi
     reason: null,
     flagged,
     level,
+    run: level === 'repeat' ? 2 : flagged ? 1 : 0,
     signals: [
       { signal: 'restingHr', z: 3 },
       { signal: 'respiratory', z: 2.5 },
@@ -53,7 +54,8 @@ describe('offNightView', () => {
       { signal: 'restingHr', label: 'offNight.signal.restingHr', z: 3 },
       { signal: 'respiratory', label: 'offNight.signal.respiratory', z: 2.5 },
     ]);
-    expect(offNightView(withFlag(flag('repeat')), last)?.level).toBe('repeat');
+    expect(view?.run).toBe(1);
+    expect(offNightView(withFlag(flag('repeat')), last)).toMatchObject({ level: 'repeat', run: 2 });
   });
 
   it('describes every signal against its usual range', () => {

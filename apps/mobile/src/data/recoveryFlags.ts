@@ -30,6 +30,7 @@ export interface OffNightRow {
 
 export interface OffNightView {
   level: 'first' | 'repeat';
+  run: number;
   signals: readonly { signal: OffNightSignal; label: TranslationKey; z: number }[];
   rows: readonly OffNightRow[];
   compared: number;
@@ -99,6 +100,7 @@ export function offNightView(days: readonly DayRecord[], index: number): OffNigh
   const rows = flag.checks.map((check) => rowOf(day, check));
   return {
     level: flag.level,
+    run: flag.run,
     signals: flag.signals.map((s) => ({ signal: s.signal, label: OFF_NIGHT_LABELS[s.signal], z: s.z })),
     rows,
     compared: rows.filter((r) => r.status === 'outside' || r.status === 'within').length,

@@ -162,6 +162,7 @@ export interface OffNightRecord {
   reason: string | null;
   flagged: boolean;
   level: OffNightLevel;
+  run: number;
   signals: { signal: OffNightSignal; z: number }[];
   checks: OffNightCheck[];
 }

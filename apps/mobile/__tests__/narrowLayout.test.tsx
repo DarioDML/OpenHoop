@@ -271,6 +271,7 @@ describe('Readiness cards at S24 size', () => {
               reason: null,
               flagged: true,
               level: 'first',
+              run: 1,
               signals: [
                 { signal: 'restingHr', z: 3 },
                 { signal: 'respiratory', z: 2.5 },
