@@ -127,6 +127,15 @@ describe('You settings list', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/band');
   });
 
+  it('keeps the journal findable by search now that it lives under Readiness, not in Tools', async () => {
+    await render(<Stateful language="en" />);
+    expect(screen.queryByTestId('you-journal')).toBeNull();
+    expect(screen.queryByTestId('setting-row-journal')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('settings-search'), 'journal');
+    await fireEvent.press(screen.getByTestId('setting-row-journal'));
+    expect(mockPush).toHaveBeenLastCalledWith('/journal');
+  });
+
   it('changes switches and segments in place', async () => {
     await render(<Stateful language="en" />);
     expect(screen.getByTestId('local-only-toggle').props.value).toBe(true);

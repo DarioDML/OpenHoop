@@ -220,7 +220,6 @@ describe('You', () => {
     const rows: [string, string][] = [
       ['profile-edit', '/you/edit'],
       ['profile-achievements', '/you/achievements'],
-      ['you-journal', '/journal'],
       ['you-sleep-planner', '/sleep/planner'],
       ['you-strength', '/strength'],
       ['you-reports', '/plan/weekly-report'],

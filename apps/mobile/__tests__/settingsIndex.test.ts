@@ -198,6 +198,14 @@ describe('settings index', () => {
     }
   });
 
+  it('finds the journal by search and sends it to Journal & impacts', () => {
+    expect(searchSettings('journal', tEn).map((setting) => setting.id)).toContain('journal');
+    expect(searchSettings('habits', tEn).map((setting) => setting.id)).toContain('journal');
+    expect(searchSettings('dagboek', tNl).map((setting) => setting.id)).toContain('journal');
+    expect(SETTINGS.find((setting) => setting.id === 'journal')).toMatchObject({ control: 'link', href: '/journal', sub: 'set.journal.sub' });
+    expect(SEARCH_ONLY.has('journal')).toBe(true);
+  });
+
   it('gives every link row a target', () => {
     expect(SETTINGS.filter((setting) => setting.control === 'link' && setting.href === undefined).map((setting) => setting.id)).toEqual([]);
   });
