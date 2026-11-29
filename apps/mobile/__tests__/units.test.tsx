@@ -25,7 +25,7 @@ import MetricsScreen from '@/app/health/metrics';
 import PregnancyScreen from '@/app/health/pregnancy';
 import ReportScreen from '@/app/health/report';
 import VitalsScreen from '@/app/health/vitals';
-import ImportExportScreen from '@/app/settings/import';
+import ImportExportScreen from '@/app/you/data';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const PREGNANT: CycleData = { periods: [], symptoms: [], pregnancy: { dueDay: '2027-03-01', createdAt: 1 } };
