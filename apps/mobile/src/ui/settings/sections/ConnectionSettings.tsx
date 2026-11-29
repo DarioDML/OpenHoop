@@ -18,7 +18,10 @@ import { Sheet } from '@/ui/Sheet';
 import { stravaStatus } from '@/ui/strava/status';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
+import { SETTINGS } from '../settingsIndex';
 import { choice, SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
+
+const HC_ROWS: readonly string[] = ['healthConnect', 'healthConnectWrite', 'healthConnectRead'];
 
 const MODE_LABEL = { all: 'strava.autoShare.all', byType: 'strava.autoShare.byType', manual: 'strava.autoShare.manual' } as const;
 
@@ -41,6 +44,7 @@ export function ConnectionSettings({ show }: { show: SettingFilter }) {
   const { healthConnect, refreshHealthConnect, userData, updateUserData } = useAppData();
   const strava = useStrava();
   const [hcOpen, setHcOpen] = useState(false);
+  const hcHost = SETTINGS.find((setting) => HC_ROWS.includes(setting.id) && show(setting))?.id ?? null;
   const [explained, setExplained] = useState<Explained>(null);
   useEffect(() => {
     void refreshHealthConnect();
@@ -69,12 +73,21 @@ export function ConnectionSettings({ show }: { show: SettingFilter }) {
   const setMode = (mode: AutoShareMode): void => {
     void updateUserData({ stravaAutoShare: withMode(autoShare, mode, Math.floor(Date.now() / 1000)) });
   };
-  const openHc = ios ? { kind: 'info' as const } : { kind: 'press' as const, onPress: () => setHcOpen(true) };
+  const hcGroup = (id: string) =>
+    hcOpen && id === hcHost ? (
+      <View style={{ gap: spacing.sm }} testID="setting-row-healthConnect-group">
+        <AppText variant="caption" muted>
+          {t('appSettings.integrations.healthConnectBody')}
+        </AppText>
+        <HealthConnectPanel />
+      </View>
+    ) : undefined;
+  const openHc = (id: string) => (ios ? { kind: 'info' as const } : { kind: 'press' as const, onPress: () => setHcOpen((open) => !open), extra: hcGroup(id) });
 
   const bindings: SettingBindings = {
-    healthConnect: { ...openHc, status: hcStatus, statusRight: true, statusTestID: 'hc-status-slot' },
-    healthConnectWrite: openHc,
-    healthConnectRead: openHc,
+    healthConnect: { ...openHc('healthConnect'), status: hcStatus, statusRight: true, statusTestID: 'hc-status-slot' },
+    healthConnectWrite: openHc('healthConnectWrite'),
+    healthConnectRead: openHc('healthConnectRead'),
     appleHealth: { kind: 'info', sub: ios ? t('appSettings.integrations.appleHealthBody') : t('set.appleHealth.sub'), status: notBuilt('apple-health-status'), statusRight: true },
     smartScale: {
       kind: 'info',
@@ -156,9 +169,6 @@ export function ConnectionSettings({ show }: { show: SettingFilter }) {
           {t('appSettings.integrations.othersNotBuilt')}
         </AppText>
       }>
-      <Sheet visible={hcOpen} onClose={() => setHcOpen(false)} title={t('set.healthConnect')} subtitle={t('appSettings.integrations.healthConnectBody')} testID="hc-sheet">
-        <HealthConnectPanel />
-      </Sheet>
       <Sheet
         visible={explained !== null}
         onClose={() => setExplained(null)}
