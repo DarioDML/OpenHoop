@@ -40,7 +40,7 @@ OpenHoop is developed and given away free of charge, with no paid tier, no adver
 
 ## Personal data
 
-The app keeps its data on the user's device. The maintainer receives none of it, with one exception: files a user chooses to post in a public "Data donation" issue. For those the maintainer is the controller under the GDPR. The README section "Donate your data" says what is collected, on what basis, and how to withdraw.
+The app keeps its data on the user's device. The maintainer receives none of it, with one exception: files a user chooses to post in a public "Data donation" issue. For those the maintainer is the controller under the GDPR. The README section "Donate your data" says what is collected, on what basis, and how to withdraw. Privacy and data-protection requests go to dario.demol@outlook.be.
 
 ## Trademarks
 
@@ -59,4 +59,4 @@ Patents have not been assessed. This is an open question that must be looked at 
 
 ## Concerns and takedown requests
 
-If you think something in this repository infringes a right or should not be here, open an issue and describe the material and the right. No formal letter is needed to get an answer. The author replies in good faith, and changes or removes material where the concern is well-founded.
+If you think something in this repository infringes a right or should not be here, open an issue and describe the material and the right, or write to dario.demol@outlook.be. No formal letter is needed to get an answer. The author replies in good faith, and changes or removes material where the concern is well-founded.
