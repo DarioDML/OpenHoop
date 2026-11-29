@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { addDays, weekStart } from '@/data/derived';
 import { caloriesForDay } from '@/data/energyDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
-import { periodStats } from '@/data/activityDerived';
+import { isLoadDay, periodStats } from '@/data/activityDerived';
 import { daysOnTarget, isoWeekNumber } from '@/data/loadDerived';
 import { toDisplayLoad } from '@/lib/loadDisplay';
 import type { Profile } from '@/data/types';
@@ -242,7 +242,12 @@ describe('Training tab without data', () => {
     await fireEvent.press(screen.getByTestId('range-week'));
     expect(screen.getByTestId('week-blocks')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('range-month'));
-    expect(screen.getByTestId('trends-few')).toHaveTextContent(/1/);
+    expect(screen.getByTestId('trends-few')).toHaveTextContent('There are 1 days of data. The rest follows as you keep wearing the band.');
+    const only = one[0];
+    if (only === undefined || only.load.value === null) throw new Error('fixture day has no load');
+    expect(screen.getByTestId('trend-avg-value')).toHaveTextContent(String(toDisplayLoad(only.load.value)));
+    expect(screen.getByTestId('trend-peak-value')).toHaveTextContent(String(toDisplayLoad(only.load.value)));
+    expect(screen.getByTestId('trend-loaddays')).toHaveTextContent(`${isLoadDay(only) ? 1 : 0} of 1 days were load days.`);
   });
 
   it('says a day without a record has no data and still offers the range bar', async () => {
