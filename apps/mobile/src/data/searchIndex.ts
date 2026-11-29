@@ -2,13 +2,15 @@ import type { Href } from 'expo-router';
 
 import { translate, type TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
+import type { VitalRoute } from '@/ui/daily/metrics';
+import { withDay } from '@/ui/daily/useDayParam';
 import { SECTION_TITLE, SETTINGS, foldText, queryWords, type SettingDescriptor } from '@/ui/settings/settingsIndex';
 
 import { CATALOGUE, type MetricCategory } from './healthDerived';
 import { TERM_IDS, TERMS, termLine, termName, type TermId } from './terms';
 import type { Language } from './types';
 
-export type FindPath =
+type PlainPath =
   | '/'
   | '/sleep'
   | '/sleep/need'
@@ -30,11 +32,6 @@ export type FindPath =
   | '/home/customize'
   | '/home/widgets'
   | '/health'
-  | '/health/vital/hrv'
-  | '/health/vital/resting-heart-rate'
-  | '/health/vital/respiratory-rate'
-  | '/health/vital/blood-oxygen'
-  | '/health/vital/skin-temperature'
   | '/health/heart-rate'
   | '/health/ecg'
   | '/health/irregular-rhythm'
@@ -67,6 +64,8 @@ export type FindPath =
   | '/coach/memory'
   | '/coach/check-in'
   | '/coach/history';
+
+export type FindPath = PlainPath | VitalRoute;
 
 export type SearchKind = 'metric' | 'page' | 'setting' | 'term';
 
@@ -273,12 +272,17 @@ const CATALOGUE_OF_TERM: ReadonlyMap<TermId, { id: string; category: MetricCateg
 
 const CATEGORY_OF_CATALOGUE: ReadonlyMap<string, MetricCategory> = new Map(CATALOGUE.map((item) => [item.id, item.category]));
 
-function hrefOf(target: Target): Href {
-  return target.params === undefined ? target.path : { pathname: target.path, params: target.params };
+function isVitalRoute(path: FindPath): path is VitalRoute {
+  return path.startsWith('/health/vital/');
+}
+
+function hrefOf({ path, params }: Target): Href {
+  return params === undefined || isVitalRoute(path) ? path : { pathname: path, params };
 }
 
 export function entryHref(entry: SearchEntry, day: string | null): Href {
   if (!entry.takesDay || day === null) return entry.href;
+  if (isVitalRoute(entry.path)) return withDay(entry.path, day);
   return { pathname: entry.path, params: { ...entry.params, day } };
 }
 
@@ -360,12 +364,21 @@ function isFindPath(path: string): path is FindPath {
   return SETTING_PATHS.has(path);
 }
 
+function queryParams(query: string): Record<string, string> {
+  return Object.fromEntries(
+    query.split('&').map((pair) => {
+      const [key = '', value = ''] = pair.split('=');
+      return [key, decodeURIComponent(value)];
+    }),
+  );
+}
+
 function settingTarget(setting: SettingDescriptor, label: string): { href: Href; path: FindPath; params?: Readonly<Record<string, string>>; takesDay: boolean } {
   const href = setting.href;
   if (typeof href === 'string') {
     const [path, query] = href.split('?');
     if (path !== undefined && isFindPath(path)) {
-      const params = query === undefined ? undefined : Object.fromEntries(new URLSearchParams(query).entries());
+      const params = query === undefined ? undefined : queryParams(query);
       return { href, path, params, takesDay: path === '/week' || path === '/band' };
     }
   }

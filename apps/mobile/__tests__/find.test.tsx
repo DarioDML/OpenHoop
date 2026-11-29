@@ -95,7 +95,7 @@ describe('Find', () => {
     await render(withAppData(<FindScreen />));
     await fireEvent.changeText(screen.getByTestId('find-search'), 'blood oxygen');
     await fireEvent.press(screen.getByTestId('metric-spo2'));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/health/vital/blood-oxygen', params: { day: past } });
+    expect(mockPush).toHaveBeenLastCalledWith(`/health/vital/blood-oxygen?day=${past}`);
     await fireEvent.changeText(screen.getByTestId('find-search'), 'packet log');
     await fireEvent.press(screen.getByTestId('find-page-bandRaw'));
     expect(mockPush).toHaveBeenLastCalledWith('/band/raw');

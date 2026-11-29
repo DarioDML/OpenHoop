@@ -113,7 +113,7 @@ describe('search index', () => {
     const vital = search(en, 'blood oxygen')[0];
     expect(vital?.takesDay).toBe(true);
     if (vital === undefined) return;
-    expect(entryHref(vital, '2026-11-20')).toEqual({ pathname: '/health/vital/blood-oxygen', params: { day: '2026-11-20' } });
+    expect(entryHref(vital, '2026-11-20')).toBe('/health/vital/blood-oxygen?day=2026-11-20');
     expect(entryHref(vital, null)).toBe(vital.href);
     const consistency = en.find((entry) => entry.id === 'metric-consistency');
     expect(consistency === undefined ? null : entryHref(consistency, '2026-11-20')).toEqual({ pathname: '/sleep', params: { range: 'week', day: '2026-11-20' } });
