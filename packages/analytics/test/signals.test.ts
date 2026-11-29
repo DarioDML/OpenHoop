@@ -73,6 +73,13 @@ describe('relative artefact rule', () => {
     expect(cleanRr(rr)).toHaveLength(21);
   });
 
+  it('keeps a 20 % premature beat and its pause at 50 bpm, which the step rule drops', () => {
+    const rr = [...run(1200, 10), 960, 1440, ...run(1200, 10)];
+    const cleaned = cleanRrRelative(rr);
+    expect([cleaned.accepted[10], cleaned.accepted[11]]).toEqual([true, true]);
+    expect(cleanRr(rr)).toHaveLength(19);
+  });
+
   it('rejects a missed beat', () => {
     const rr = [...run(1000, 10), 2000, ...run(1000, 10)];
     expect(cleanRrRelative(rr).accepted[10]).toBe(false);
