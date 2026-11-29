@@ -61,5 +61,9 @@
   "training.target.counted.titleDay": "How this day was counted",
   "training.target.counted.bodyDay": "The Load of this day comes from every minute of heart rate the band measured. These are the inputs behind its number.",
   "training.target.pastBelow": "This day ended below its target of {low}–{high}.",
-  "training.strength.sameSession": "Same session as {name}"
+  "training.strength.sameSession": "Same session as {name}",
+  "training.activeMinutes.subDay": "{today} on this day · {week} in its week (aim {low}–{high})",
+  "training.strength.subDay.one": "1 session that week · {minutes} min",
+  "training.strength.subDay.other": "{count} sessions that week · {minutes} min",
+  "training.strength.noneDay": "No strength sessions that week"
 }

@@ -117,7 +117,7 @@ describe('Training tab, Day', () => {
 
   it('lists a strength session of the day among the activities and opens its summary', async () => {
     const day = lastDay();
-    await render(withAppData(<TrainingScreen />, 'en', { strength: { customExercises: [], templates: [], sessions: [strengthSession(day)] } }));
+    await render(withAppData(<TrainingScreen />, 'en', { strength: { customExercises: [], templates: [], sessions: [strengthSession(day)] } }, day.start + 20 * 3600));
     const row = screen.getByTestId('entry-s:5');
     expect(within(row).getByText('Upper body')).toBeTruthy();
     expect(within(row).getByText(/2 sets/)).toBeTruthy();
@@ -136,6 +136,27 @@ describe('Training tab, Day', () => {
     await render(withAppData(<TrainingScreen />, 'nl', { strength: { customExercises: [], templates: [], sessions: [session] } }));
     expect(screen.getByTestId(`entry-w:${workout.start}`)).toHaveTextContent(/Zelfde sessie als Upper body/);
     expect(screen.getByTestId('entry-s:5')).toBeTruthy();
+  });
+
+  it('says today only on the calendar day and names the viewed week on a past day', async () => {
+    const latest = lastDay();
+    const view = await render(withAppData(<TrainingScreen />, 'en', {}, latest.start + 12 * 3600));
+    expect(screen.getByTestId('training-hr-link')).toHaveTextContent(/00:00 – now/);
+    expect(screen.getByTestId('training-active-minutes')).toHaveTextContent(/ today · .* this week/);
+    expect(screen.getByTestId('training-strength')).toHaveTextContent(/this week/);
+    const past = days[days.length - 9];
+    if (past === undefined) throw new Error('fixture');
+    mockParams = { day: past.day };
+    await view.rerender(withAppData(<TrainingScreen />, 'en', {}, latest.start + 12 * 3600));
+    expect(screen.getByTestId('training-hr-link')).toHaveTextContent(/00:00 – 24:00/);
+    expect(screen.getByTestId('training-active-minutes')).not.toHaveTextContent(/today|this week/);
+    expect(screen.getByTestId('training-strength')).toHaveTextContent(/that week/);
+  });
+
+  it('does not call the latest synced day today once the calendar has moved on', async () => {
+    const latest = lastDay();
+    await render(withAppData(<TrainingScreen />, 'en', {}, latest.start + 36 * 3600));
+    expect(screen.getByTestId('training-hr-link')).toHaveTextContent(/00:00 – 24:00/);
   });
 
   it('shows a past day from ?day= and keeps it in the heart-rate link', async () => {

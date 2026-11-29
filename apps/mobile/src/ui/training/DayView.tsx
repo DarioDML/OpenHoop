@@ -174,7 +174,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
             <Icon name="chevronRight" color={colors.textMuted} size={12} />
           </View>
           <AppText variant="caption" muted>
-            {isLatest ? t('training.hr.spanToday') : t('training.hr.spanDay')}
+            {today.isToday ? t('training.hr.spanToday') : t('training.hr.spanDay')}
           </AppText>
         </Pressable>
         <StatRow>
@@ -192,7 +192,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           subtitle={
             activeToday === null
               ? t('training.activeMinutes.none')
-              : t('training.activeMinutes.sub', { today: fmt(activeToday), week: fmt(activeWeek ?? activeToday), low: WHO_WEEKLY_MINUTES.low, high: WHO_WEEKLY_MINUTES.high })
+              : t(today.isToday ? 'training.activeMinutes.sub' : 'training.activeMinutes.subDay', { today: fmt(activeToday), week: fmt(activeWeek ?? activeToday), low: WHO_WEEKLY_MINUTES.low, high: WHO_WEEKLY_MINUTES.high })
           }
           href={{ pathname: '/health/pillar', params: { id: 'activity' } }}
         />
@@ -221,8 +221,10 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           title={t('loadx.link.strength')}
           subtitle={
             weekSessions.length === 0
-              ? t('training.strength.none')
-              : t(countKey(weekSessions.length, 'training.strength.sub.one', 'training.strength.sub.other'), { count: weekSessions.length, minutes: weekMinutes })
+              ? t(today.isToday ? 'training.strength.none' : 'training.strength.noneDay')
+              : today.isToday
+                ? t(countKey(weekSessions.length, 'training.strength.sub.one', 'training.strength.sub.other'), { count: weekSessions.length, minutes: weekMinutes })
+                : t(countKey(weekSessions.length, 'training.strength.subDay.one', 'training.strength.subDay.other'), { count: weekSessions.length, minutes: weekMinutes })
           }
           href="/strength"
         />
