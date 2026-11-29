@@ -1,5 +1,5 @@
 import { classifyRecentStages, groupNights, isAsleepSample, sleepPeriods, withoutAwakeTails } from '@openhoop/analytics';
-import type { Sample } from '@openhoop/analytics';
+import type { Sample, SleepStage } from '@openhoop/analytics';
 import { samplesFromRows } from './pipeline';
 import type { Store } from './store/types';
 
@@ -14,6 +14,7 @@ export interface RecentWake {
   t: number;
   wake: number;
   light: number;
+  stage: SleepStage;
 }
 
 export interface NightNow {
@@ -39,7 +40,7 @@ export function nightNow(samples: Sample[], nowS: number): NightNow {
   const awake = awakeInBed || awakeNow(samples, nowS);
   if (night === undefined) return { onset: null, asleepS: null, recent: null, awake };
   const stages = classifyRecentStages(samples, night.onset, nowS, RECENT_EPOCHS);
-  const recent = stages.ok ? stages.value.map((e) => ({ t: e.t, wake: e.probabilities[0], light: e.probabilities[1] })) : null;
+  const recent = stages.ok ? stages.value.map((e) => ({ t: e.t, wake: e.probabilities[0], light: e.probabilities[1], stage: e.stage })) : null;
   return { onset: night.onset, asleepS: night.asleepS, recent, awake };
 }
 

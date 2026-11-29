@@ -124,7 +124,7 @@
   "alarmx.goalHint": "Trillen zodra je {need} hebt geslapen",
   "alarmx.goalHintNoNeed": "Trillen zodra je je slaapbehoefte hebt geslapen",
   "alarmx.green": "In het groen",
-  "alarmx.greenHint": "Trillen op een moment van lichte slaap in het venster",
+  "alarmx.greenHint": "Trilt in het venster en probeert je niet uit diepe slaap te wekken",
   "alarmx.smartWindow": "Slim venster",
   "alarmx.off": "Uit",
   "alarmx.goalWindow": "Het slaapdoel kijkt altijd naar de laatste 90 minuten.",
@@ -137,6 +137,8 @@
   "alarmx.rearmNote": "De band onthoudt één alarm tegelijk. Een paar minuten na elk alarm wordt OpenHoop even wakker om het volgende te zetten, dus laat Bluetooth aan en de telefoon bij de band.",
   "alarmx.rearmWarning": "De band onthoudt één alarm tegelijk en deze telefoon kan OpenHoop niet zelf wekken. Open de app na een alarm en vóór de volgende alarmdag, bijvoorbeeld in het weekend vóór maandag, zodat de band het volgende alarm krijgt.",
   "alarmx.jetLagMoves": "Je jetlagplan verzet het volgende alarm naar {when}.",
+  "alarmx.audit": "De volgende ochtend nagekeken: {judged} slimme wekmomenten, waarvan {deep} toen in diepe slaap",
+  "alarmx.auditOne": "De volgende ochtend nagekeken: 1 slim wekmoment, waarvan {deep} toen in diepe slaap",
 
   "editSleep.modeNight": "Afgelopen nacht",
   "editSleep.modeNap": "Dutje toevoegen",

@@ -21,6 +21,7 @@ import type { HrBroadcastState } from './hrBroadcast';
 import type { PermissionState } from './notifier';
 
 import type { EditableSleep, SleepEditRequest } from './sleepEditForm';
+import type { SmartRing } from './smartWakeLog';
 import type { UserData } from './userData';
 import type { FileReport } from './vendorExport/parse';
 import type { SourceFile } from './vendorExport/sources';
@@ -171,6 +172,7 @@ export interface AlarmView {
   events: AlarmEvent[];
   problem: Notice | null;
   smartAvailable: boolean;
+  smartLog: readonly SmartRing[];
 }
 
 export type AlarmSaveOutcome = 'on-band' | 'pending';

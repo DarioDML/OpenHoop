@@ -253,7 +253,7 @@ describe('Home', () => {
   });
 
   it('shows tonight’s haptic alarm as a large time with its mode and band state', async () => {
-    const alarm = { plan: { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 6 * 60 + 50, mode: 'goal' as const }, armed: null, events: [], problem: null, smartAvailable: true };
+    const alarm = { plan: { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 6 * 60 + 50, mode: 'goal' as const }, armed: null, events: [], problem: null, smartAvailable: true, smartLog: [] };
     await render(withAppData(<HomeScreen />, 'en', { alarm }));
     expect(screen.getByTestId('tonight-alarm-time')).toHaveTextContent('06:50');
     expect(screen.getByTestId('tonight-alarm-state')).toHaveTextContent('Not on the band yet');

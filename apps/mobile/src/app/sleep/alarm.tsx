@@ -5,9 +5,11 @@ import { Pressable, View } from 'react-native';
 
 import { MONDAY_FIRST, WINDOW_CHOICES_MIN, confirmedAlarm, nextWakeAt, rangEarly, sameDays, shiftMinutes, toggleDay, type AlarmMode, type AlarmPlan } from '@/data/alarm';
 import { GOAL_WINDOW_S } from '@/data/smartWake';
+import { smartWakeAudit } from '@/data/smartWakeLog';
 import { useAppData } from '@/data/context';
 import { formatHm, formatMinutes, singleParam } from '@/data/dailyDerived';
 import { jetLagWakeOverrides } from '@/data/jetLag';
+import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatClock, formatShortDay } from '@/lib/format';
@@ -106,6 +108,7 @@ export default function HapticAlarmScreen() {
   const early = rangEarly(alarm.armed, nowS);
   const status = armed !== null ? t('alarm.status.armed', { when: wakeLabel(t, language, armed.wakeAt, nowS) }) : t(alarm.plan.enabled ? 'alarm.status.pending' : 'alarm.status.off');
   const smartOk = alarm.smartAvailable;
+  const audit = smartWakeAudit(alarm.smartLog);
   const mode: AlarmMode = smartOk ? draft.mode : 'exact';
   const startMin = mode === 'goal' ? GOAL_WINDOW_S / 60 : draft.windowMin;
   const time = formatMinutes(draft.minutes);
@@ -307,6 +310,11 @@ export default function HapticAlarmScreen() {
         <AppText variant="label" muted>
           {smartOk ? t('alarm.smart.needs') : t('alarm.smart.unavailable')}
         </AppText>
+        {smartOk && audit.judged > 0 ? (
+          <AppText variant="label" muted testID="alarm-audit">
+            {t(countKey(audit.judged, 'alarmx.auditOne', 'alarmx.audit'), { judged: audit.judged, deep: audit.inDeep })}
+          </AppText>
+        ) : null}
       </View>
 
       <Callout title={t('alarm.howTitle')} body={t('alarm.howBody')} />

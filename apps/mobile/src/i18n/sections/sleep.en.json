@@ -124,7 +124,7 @@
   "alarmx.goalHint": "Buzz once you've slept {need}",
   "alarmx.goalHintNoNeed": "Buzz once you've slept your sleep need",
   "alarmx.green": "In the green",
-  "alarmx.greenHint": "Buzz at a light-sleep moment in the window",
+  "alarmx.greenHint": "Buzz in the window; tries to avoid waking you from deep sleep",
   "alarmx.smartWindow": "Smart window",
   "alarmx.off": "Off",
   "alarmx.goalWindow": "The sleep goal always watches the last 90 minutes.",
@@ -137,6 +137,8 @@
   "alarmx.rearmNote": "The band holds one alarm at a time. A few minutes after each ring, OpenHoop wakes briefly to set the next one, so keep Bluetooth on and the phone near the band.",
   "alarmx.rearmWarning": "The band holds one alarm at a time and this phone cannot wake OpenHoop by itself. Open the app after a ring and before the next alarm day, for example over the weekend before Monday, so the band gets the next alarm.",
   "alarmx.jetLagMoves": "Your jet lag plan moves the next alarm to {when}.",
+  "alarmx.audit": "Checked the next morning: {judged} smart rings, {deep} in deep sleep by then",
+  "alarmx.auditOne": "Checked the next morning: 1 smart ring, {deep} in deep sleep by then",
 
   "editSleep.modeNight": "Edit last night",
   "editSleep.modeNap": "Add nap",

@@ -200,7 +200,7 @@ describe('Sleep trends', () => {
 });
 
 describe('Haptic alarm', () => {
-  const alarm = (patch: Partial<AlarmView> = {}): AlarmView => ({ plan: { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 6 * 60 + 50 }, armed: null, events: [], problem: null, smartAvailable: true, ...patch });
+  const alarm = (patch: Partial<AlarmView> = {}): AlarmView => ({ plan: { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 6 * 60 + 50 }, armed: null, events: [], problem: null, smartAvailable: true, smartLog: [], ...patch });
 
   it('maps the alarm types and the smart window onto the smart wake modes', async () => {
     const save = jest.fn(async () => 'on-band' as const);
@@ -395,7 +395,7 @@ describe('Jet lag plan', () => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     const trip: SavedJetLagPlan = { ...TRIP, departureDate: localIso(tomorrow), homeZone: 'Europe/Brussels', destZone: 'America/New_York' };
-    const alarmView: AlarmView = { plan: { ...DEFAULT_ALARM_PLAN, enabled: true }, armed: null, events: [], problem: null, smartAvailable: true };
+    const alarmView: AlarmView = { plan: { ...DEFAULT_ALARM_PLAN, enabled: true }, armed: null, events: [], problem: null, smartAvailable: true, smartLog: [] };
     await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarmView, userData: { ...defaultUserData(), onboardingDone: true, jetLagPlan: trip, jetLagShiftAlarm: true } }));
     expect(screen.getByTestId('alarm-jetlag')).toHaveTextContent(/^Your jet lag plan moves the next alarm to /);
     await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarmView, userData: { ...defaultUserData(), onboardingDone: true, jetLagPlan: trip, jetLagShiftAlarm: false } }));
