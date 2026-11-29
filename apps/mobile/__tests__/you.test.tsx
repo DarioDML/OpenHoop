@@ -162,6 +162,20 @@ describe('You settings list', () => {
     expect(latest.userData?.notifications.coachCheckins).toBe(true);
   });
 
+  it('lets a check-in notification that is on be turned off while check-ins are Off', async () => {
+    await render(<Stateful language="en" />);
+    await fireEvent.press(screen.getByTestId('coach-checkins-weekly'));
+    await fireEvent(screen.getByTestId('toggle-coach-checkins'), 'valueChange', true);
+    await fireEvent.press(screen.getByTestId('coach-checkins-off'));
+    expect(screen.getByTestId('toggle-coach-checkins').props.value).toBe(true);
+    expect(screen.getByTestId('toggle-coach-checkins').props.disabled).toBe(false);
+    expect(screen.queryByTestId('coach-checkins-push-reason')).toBeNull();
+    await fireEvent(screen.getByTestId('toggle-coach-checkins'), 'valueChange', false);
+    expect(latest.userData?.notifications.coachCheckins).toBe(false);
+    expect(screen.getByTestId('toggle-coach-checkins').props.disabled).toBe(true);
+    expect(screen.getByTestId('coach-checkins-push-reason')).toHaveTextContent('Turn check-ins on above first.');
+  });
+
   it('keeps the check-in notification off and explains why while check-ins are Off', async () => {
     await render(<Stateful language="en" />);
     expect(screen.getByTestId('coach-checkins-off').props.accessibilityState.selected).toBe(true);
@@ -249,7 +263,9 @@ describe('You settings list', () => {
     await render(<Stateful language="en" />);
     expect(screen.queryByTestId('hc-sheet')).toBeNull();
     expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
+    expect(screen.getByTestId('setting-row-healthConnect').props.accessibilityState.expanded).toBe(false);
     await fireEvent.press(screen.getByTestId('setting-row-healthConnect'));
+    expect(screen.getByTestId('setting-row-healthConnect').props.accessibilityState.expanded).toBe(true);
     const row = screen.getByTestId('setting-row-healthConnect-group');
     expect(within(row).getByTestId('hc-toggle-sleep')).toBeTruthy();
     expect(within(row).getByTestId('hc-toggle-weight')).toBeTruthy();

@@ -195,8 +195,9 @@ function queryWords(query: string): string[] {
 }
 
 export function searchSettings(query: string, t: TFunction): SettingDescriptor[] {
+  if (query.trim() === '') return [...SETTINGS];
   const words = queryWords(query);
-  if (words.length === 0) return [...SETTINGS];
+  if (words.length === 0) return [];
   return SETTINGS.filter((setting) => {
     const text = haystack(setting, t);
     return words.every((word) => text.includes(word));

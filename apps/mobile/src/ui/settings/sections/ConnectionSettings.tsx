@@ -82,7 +82,8 @@ export function ConnectionSettings({ show }: { show: SettingFilter }) {
         <HealthConnectPanel />
       </View>
     ) : undefined;
-  const openHc = (id: string) => (ios ? { kind: 'info' as const } : { kind: 'press' as const, onPress: () => setHcOpen((open) => !open), extra: hcGroup(id) });
+  const openHc = (id: string) =>
+    ios ? { kind: 'info' as const } : { kind: 'press' as const, onPress: () => setHcOpen((open) => !open), expanded: hcOpen, extra: hcGroup(id) };
 
   const bindings: SettingBindings = {
     healthConnect: { ...openHc('healthConnect'), status: hcStatus, statusRight: true, statusTestID: 'hc-status-slot' },

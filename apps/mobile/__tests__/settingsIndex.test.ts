@@ -213,6 +213,16 @@ describe('settings index', () => {
     expect(searchSettings('  UNITS ', tEn).map((setting) => setting.id)).toEqual(['units']);
   });
 
+  it('matches nothing for a query of only punctuation', () => {
+    for (const query of ['-', '?', ' - ! ']) expect(searchSettings(query, tEn)).toEqual([]);
+  });
+
+  it('ignores filler words next to a real word, in both languages', () => {
+    expect(searchSettings('the units', tEn).map((setting) => setting.id)).toEqual(['units']);
+    expect(searchSettings('de eenheden', tNl).map((setting) => setting.id)).toEqual(['units']);
+    expect(searchSettings('the', tEn).length).toBeLessThan(SETTINGS.length);
+  });
+
   it('searches in the current language, by sub-label and keywords too', () => {
     expect(searchSettings('eenheden', tNl).map((setting) => setting.id)).toEqual(['units']);
     expect(searchSettings('eenheden', tEn)).toEqual([]);

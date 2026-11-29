@@ -64,7 +64,9 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
   const preset = presetOf(prefs);
   const coachReady = coachActive(userData.coach, userData.network);
   const proactivity = effectiveProactivity(userData.coach);
-  const pushDisabled = off || proactivity === 'off';
+  const pushOn = prefs.coachCheckins === true;
+  const pushWaitsForCheckIns = proactivity === 'off' && !pushOn;
+  const pushDisabled = off || pushWaitsForCheckIns;
   const savePrefs = (patch: Partial<NotificationPrefs>): void => {
     void updateUserData({ notifications: { ...prefs, ...patch } });
   };
@@ -123,7 +125,7 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
                 <AppText variant="body" style={{ fontWeight: '500' }}>
                   {t('set.coachCheckins.push')}
                 </AppText>
-                {proactivity === 'off' ? (
+                {pushWaitsForCheckIns ? (
                   <AppText variant="label" muted testID="coach-checkins-push-reason">
                     {t('set.coachCheckins.pushOff')}
                   </AppText>
@@ -131,7 +133,7 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
               </View>
               <Toggle
                 label={t('set.coachCheckins.push')}
-                value={prefs.coachCheckins === true}
+                value={pushOn}
                 onChange={(coachCheckins) => {
                   if (!pushDisabled) savePrefs({ coachCheckins });
                 }}

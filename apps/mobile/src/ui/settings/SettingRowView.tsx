@@ -31,7 +31,7 @@ interface BindingBase {
 export type SettingBinding =
   | (BindingBase & { kind: 'toggle'; on: boolean; onChange: (on: boolean) => void })
   | (BindingBase & { kind: 'segmented'; selected: string; options: readonly SegmentOption[]; onSelect: (value: string) => void; wrap?: boolean })
-  | (BindingBase & { kind: 'press'; onPress: () => void; destructive?: boolean })
+  | (BindingBase & { kind: 'press'; onPress: () => void; destructive?: boolean; expanded?: boolean })
   | (BindingBase & { kind: 'info' });
 
 export type SettingBindings = Readonly<Partial<Record<string, SettingBinding>>>;
@@ -145,6 +145,7 @@ export function SettingRowView({ setting, binding }: RowViewProps) {
         onPress={binding.onPress}
         destructive={binding.destructive}
         disabled={disabled}
+        expanded={binding.expanded}
         testID={testID}
       />
     ) : (

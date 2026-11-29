@@ -52,10 +52,11 @@ interface RowProps {
   chevron?: boolean;
   destructive?: boolean;
   disabled?: boolean;
+  expanded?: boolean;
   testID?: string;
 }
 
-export function ListRow({ title, subtitle, icon, leading, right, chip, value, href, onPress, chevron, destructive = false, disabled = false, testID }: RowProps) {
+export function ListRow({ title, subtitle, icon, leading, right, chip, value, href, onPress, chevron, destructive = false, disabled = false, expanded, testID }: RowProps) {
   const { colors } = useTheme();
   const { compact } = useLayout();
   const chipBelow = chip !== undefined && chip !== null && compact;
@@ -107,7 +108,7 @@ export function ListRow({ title, subtitle, icon, leading, right, chip, value, hr
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityState={expanded === undefined ? { disabled } : { disabled, expanded }}
       disabled={disabled}
       onPress={press}
       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
