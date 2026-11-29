@@ -2,7 +2,7 @@ import { decodeEventDetail, fromHex } from '@openhoop/protocol';
 import type { EventDetail } from '@openhoop/protocol';
 import type { EventRow, Store } from './store/types';
 import type { WearPhase } from './wear';
-import { loadWearChanges } from './wear';
+import { WEAR_EVENTS, loadWearChanges, wearPhaseOf } from './wear';
 
 export interface BandStatus {
   wear: { phase: WearPhase; since: number } | null;
@@ -94,4 +94,45 @@ export function chargeStartTimes(rows: readonly EventRow[]): number[] {
 export async function chargeStartsSince(store: Store, deviceId: number, sinceS: number): Promise<number[]> {
   const rows = await store.eventsOf(deviceId, CHARGING_EVENTS);
   return chargeStartTimes(rows).filter((t) => t >= sinceS);
+}
+
+export type RecentBandEventKind = 'wearOn' | 'wearOff' | 'chargeStart' | 'chargeStop' | 'reboot' | 'boot';
+
+export interface RecentBandEvent {
+  t: number;
+  kind: RecentBandEventKind;
+  reason: number | null;
+}
+
+const RECENT_EVENTS: readonly number[] = [...WEAR_EVENTS, ...CHARGING_EVENTS, BOOT, REBOOT_REASON];
+const ROWS_PER_EVENT = 8;
+
+function recentKind(row: EventRow, wear: { last: WearPhase | null }, charge: { last: boolean | null }): RecentBandEvent | null {
+  if (row.event === BOOT) return { t: row.t, kind: 'boot', reason: null };
+  if (row.event === REBOOT_REASON) {
+    const detail = detailOf(row);
+    return { t: row.t, kind: 'reboot', reason: detail?.kind === 'reboot' ? detail.preRebootReason : null };
+  }
+  const phase = wearPhaseOf(row);
+  if (phase !== null) {
+    if (phase === wear.last) return null;
+    wear.last = phase;
+    return { t: row.t, kind: phase === 'on' ? 'wearOn' : 'wearOff', reason: null };
+  }
+  const charging = chargingOf(row);
+  if (charging === null || charging === charge.last) return null;
+  charge.last = charging;
+  return { t: row.t, kind: charging ? 'chargeStart' : 'chargeStop', reason: null };
+}
+
+export async function recentBandEvents(store: Store, deviceId: number, limit: number): Promise<RecentBandEvent[]> {
+  const rows = await store.latestEventsOf(deviceId, RECENT_EVENTS, Math.max(1, limit) * ROWS_PER_EVENT);
+  const wear: { last: WearPhase | null } = { last: null };
+  const charge: { last: boolean | null } = { last: null };
+  const out: RecentBandEvent[] = [];
+  for (const row of [...rows].reverse()) {
+    const event = recentKind(row, wear, charge);
+    if (event !== null) out.push(event);
+  }
+  return out.reverse().slice(0, limit);
 }

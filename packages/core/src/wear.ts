@@ -13,7 +13,7 @@ const WRIST_OFF = 10;
 const WEAR_DETECT = 120;
 export const WEAR_EVENTS: readonly number[] = [WRIST_ON, WRIST_OFF, WEAR_DETECT];
 
-function phaseOf(row: EventRow): WearPhase | null {
+export function wearPhaseOf(row: EventRow): WearPhase | null {
   if (row.event === WRIST_ON) return 'on';
   if (row.event === WRIST_OFF) return 'off';
   if (row.event !== WEAR_DETECT || !/^(?:[0-9a-f]{2})*$/i.test(row.payloadHex)) return null;
@@ -27,7 +27,7 @@ export function wearChanges(rows: readonly EventRow[]): WearChange[] {
   const sorted = [...rows].sort((a, b) => a.t - b.t);
   const out: WearChange[] = [];
   for (const row of sorted) {
-    const phase = phaseOf(row);
+    const phase = wearPhaseOf(row);
     if (phase === null || out[out.length - 1]?.phase === phase) continue;
     out.push({ t: row.t, phase });
   }
