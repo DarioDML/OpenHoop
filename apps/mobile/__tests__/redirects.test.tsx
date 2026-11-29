@@ -46,7 +46,6 @@ describe('retired routes', () => {
     ['/profile', ProfileRedirect, '/you'],
     ['/profile/edit', EditProfileRedirect, '/you/edit'],
     ['/profile/achievements', AchievementsRedirect, '/you/achievements'],
-    ['/settings/app', AppSettingsRedirect, '/you'],
     ['/settings/accuracy', AccuracyRedirect, '/you/accuracy'],
     ['/settings/import', ImportRedirect, '/you/data'],
   ];
@@ -64,17 +63,23 @@ describe('retired routes', () => {
 });
 
 describe('retired settings routes that open one section of You', () => {
-  const cases: [string, ComponentType, string][] = [
-    ['/settings/privacy', PrivacyRedirect, 'privacy'],
-    ['/settings/integrations', IntegrationsRedirect, 'connections'],
-    ['/settings/connect-provider', ConnectProviderRedirect, 'connections'],
-    ['/settings/about', AboutRedirect, 'about'],
-    ['/settings/support', SupportRedirect, 'about'],
+  const cases: [string, ComponentType, Readonly<Record<string, string>>][] = [
+    ['/settings/app', AppSettingsRedirect, { section: 'general' }],
+    ['/settings/privacy', PrivacyRedirect, { section: 'privacy' }],
+    ['/settings/integrations', IntegrationsRedirect, { section: 'connections' }],
+    ['/settings/connect-provider', ConnectProviderRedirect, { section: 'connections' }],
+    ['/settings/about', AboutRedirect, { section: 'about', open: 'about' }],
+    ['/settings/support', SupportRedirect, { section: 'about', open: 'support' }],
   ];
 
-  it.each(cases)('%s lands on that section and keeps the query', async (_old, Route, section) => {
+  it.each(cases)('%s lands on that section and keeps the query', async (_old, Route, extra) => {
     mockParams = { day: '2026-11-28' };
     await render(<Route />);
-    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { day: '2026-11-28', section } });
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { day: '2026-11-28', ...extra } });
+  });
+
+  it.each(cases)('%s lands on that section without a query', async (_old, Route, extra) => {
+    await render(<Route />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { ...extra } });
   });
 });

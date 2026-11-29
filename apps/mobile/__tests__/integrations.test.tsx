@@ -260,10 +260,10 @@ describe('Strava auto-share runner', () => {
 });
 
 describe('Welcome (A1) "I already have data"', () => {
-  it('opens Integrations, where both Health Connect and file import live', async () => {
+  it('opens the data page, where the official export is imported, like the official-app step does', async () => {
     await render(withAppData(<WelcomeScreen />));
     await fireEvent.press(screen.getByTestId('welcome-have-data'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'connections' } });
+    expect(router.push).toHaveBeenCalledWith('/you/data');
   });
 });
 

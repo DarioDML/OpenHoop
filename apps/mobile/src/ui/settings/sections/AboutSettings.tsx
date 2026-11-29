@@ -9,11 +9,21 @@ import { AboutPanel } from '../AboutPanel';
 import { SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
 import { SupportPanel } from '../SupportPanel';
 
-type Open = 'about' | 'support' | null;
+export type AboutSheet = 'about' | 'support';
 
-export function AboutSettings({ show }: { show: SettingFilter }) {
+interface Props {
+  show: SettingFilter;
+  opened?: AboutSheet | null;
+}
+
+export function AboutSettings({ show, opened = null }: Props) {
   const { t } = useT();
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<AboutSheet | null>(opened);
+  const [linked, setLinked] = useState(opened);
+  if (opened !== linked) {
+    setLinked(opened);
+    setOpen(opened);
+  }
   const version = Constants.expoConfig?.version ?? '0';
   const build = (Platform.OS === 'ios' ? Constants.expoConfig?.ios?.buildNumber : Constants.expoConfig?.android?.versionCode) ?? null;
 
