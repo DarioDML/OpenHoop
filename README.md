@@ -91,6 +91,9 @@ Every value carries a level that says how it relates to the vendor's equivalent.
 Level C values:
 
 - Sleep consistency
+- Sleep regularity
+- Sleep bank (estimate)
+- Heart-rate dip
 - Sleep stages (estimate)
 - Share of beats set aside each night
 - Automatic workouts
