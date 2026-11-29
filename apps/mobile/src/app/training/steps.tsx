@@ -96,7 +96,7 @@ function GoalRow({ goal }: { goal: number | null }): ReactElement {
     <TargetStepper
       label={t('profile.stepsGoal')}
       hint={t('training.steps.goalHint')}
-      value={clampTarget('steps', goal)}
+      value={goal}
       min={limits.min}
       max={limits.max}
       step={limits.step}

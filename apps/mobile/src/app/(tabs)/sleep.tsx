@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import { formatLongDay, indexOfDay } from '@/data/dailyDerived';
 import { useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
-import { RANGE_KEYS } from '@/data/viewRange';
+import { RANGE_KEYS, rangeWindow } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { HeaderButton } from '@/ui/AppHeader';
@@ -58,7 +58,7 @@ export default function SleepScreen() {
         </View>
       }>
       {!isDay ? (
-        <SleepRangeView days={days} window={view.window} range={range} />
+        <SleepRangeView days={days} window={rangeWindow(view.day, range)} range={range} />
       ) : day !== undefined ? (
         <SleepDayView days={days} index={index} day={day} />
       ) : (

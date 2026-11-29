@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { addDays, weekStart } from '@/data/derived';
 import { caloriesForDay } from '@/data/energyDerived';
+import { activeMinutesOf } from '@/data/healthspanDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { isLoadDay, loadTargetBand, periodStats } from '@/data/activityDerived';
 import { daysOnTarget, isoWeekNumber } from '@/data/loadDerived';
@@ -151,6 +152,18 @@ describe('Training tab, Day', () => {
     expect(screen.getByTestId('training-hr-link')).toHaveTextContent(/00:00 – 24:00/);
     expect(screen.getByTestId('training-active-minutes')).not.toHaveTextContent(/today|this week/);
     expect(screen.getByTestId('training-strength')).toHaveTextContent(/that week/);
+  });
+
+  it('counts active minutes over the whole week of a past day, like Strength', async () => {
+    const latest = lastDay();
+    const past = [...days].reverse().find((d) => d.day < weekStart(latest.day) && addDays(weekStart(d.day), 6) !== d.day && weekStart(d.day) !== d.day);
+    if (past === undefined) throw new Error('fixture');
+    const start = weekStart(past.day);
+    let week = 0;
+    for (let d = start; d <= addDays(start, 6); d = addDays(d, 1)) week += activeMinutesOf(days.find((r) => r.day === d) ?? null) ?? 0;
+    mockParams = { day: past.day };
+    await render(withAppData(<TrainingScreen />, 'en', {}, latest.start + 12 * 3600));
+    expect(screen.getByTestId('training-active-minutes')).toHaveTextContent(`· ${week} that week (aim 150–300)`, { exact: false });
   });
 
   it('does not call the latest synced day today once the calendar has moved on', async () => {

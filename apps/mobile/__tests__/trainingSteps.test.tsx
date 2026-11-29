@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { addDays, weekStart } from '@/data/derived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultUserData } from '@/data/userData';
+import { clampTarget } from '@/data/weeklyPlan';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
@@ -55,6 +56,15 @@ describe('Training › Steps', () => {
     expect(updateUserData).toHaveBeenLastCalledWith({ stepsGoal: 8500 });
     await fireEvent.press(screen.getByTestId('steps-goal-minus'));
     expect(updateUserData).toHaveBeenLastCalledWith({ stepsGoal: 7500 });
+  });
+
+  it('shows a stored goal as it is and rounds only on a tap', async () => {
+    const updateUserData = jest.fn(async () => true);
+    await render(withAppData(<StepsScreen />, 'en', { userData: { ...defaultUserData(), stepsGoal: 8250 }, updateUserData }));
+    expect(screen.getByTestId('steps-goal-value')).toHaveTextContent('8250');
+    expect(updateUserData).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('steps-goal-plus'));
+    expect(updateUserData).toHaveBeenLastCalledWith({ stepsGoal: clampTarget('steps', 8750) });
   });
 
   it('keeps the goal inside the plan limits', async () => {

@@ -72,8 +72,9 @@ export function DayHeader({ today, explainTarget }: { today: LoadToday; explainT
 
 function weekActiveMinutes(days: readonly DayRecord[], day: string): number | null {
   const start = weekStart(day);
+  const end = addDays(start, 6);
   let total: number | null = null;
-  for (let d = start; d <= day; d = addDays(d, 1)) {
+  for (let d = start; d <= end; d = addDays(d, 1)) {
     const minutes = activeMinutesOf(days.find((record) => record.day === d) ?? null);
     if (minutes !== null) total = (total ?? 0) + minutes;
   }
