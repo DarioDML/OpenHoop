@@ -11,6 +11,7 @@ import { unreadCount } from '@/lib/notificationPlan';
 import { AppText } from '@/ui/AppText';
 import { BatteryChip, HeaderAvatar } from '@/ui/AppHeader';
 import { Icon } from '@/ui/Icon';
+import { useLayout } from '@/ui/layout';
 import { radius, useTheme } from '@/ui/theme';
 
 interface Props {
@@ -39,6 +40,7 @@ export function HomeHeader({ days, index }: Props) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const { inbox } = useAppData();
+  const { compact } = useLayout();
   const unread = unreadCount(inbox);
   const day = days[index];
   if (!day) return null;
@@ -53,10 +55,11 @@ export function HomeHeader({ days, index }: Props) {
     else router.replace(`/day/${target}`);
   };
   const dayLabel = day.day === todayIso(new Date()) ? t('common.today') : formatLongDay(day.day, language);
+  const side = compact ? { flexGrow: 1, flexShrink: 0 } : { flex: 1 };
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 6 }}>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: compact ? 4 : 6 }}>
+      <View style={{ ...side, flexDirection: 'row', alignItems: 'center', gap: compact ? 6 : 8 }}>
         <HeaderAvatar />
         {streak > 0 ? (
           <View
@@ -71,21 +74,21 @@ export function HomeHeader({ days, index }: Props) {
           </View>
         ) : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: 2 }}>
         <ChevronButton direction="prev" enabled={hasPrev} label={t('home.previousDay')} onPress={() => (isToday ? router.push(`/day/${prevDay}`) : goDay(prevDay, false))} />
         <Pressable
           testID="day-label"
           accessibilityRole="button"
           accessibilityLabel={`${dayLabel}. ${t('home.pickDay')}`}
           onPress={() => router.push('/home/date-picker')}
-          style={{ minHeight: 44, maxWidth: 140, alignItems: 'center', justifyContent: 'center' }}>
-          <AppText variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ letterSpacing: 2.7 }}>
+          style={{ minHeight: 44, maxWidth: 140, flexShrink: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' }}>
+          <AppText variant="screenTitle" testID="day-label-text" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, letterSpacing: 2.7 }}>
             {dayLabel}
           </AppText>
         </Pressable>
         <ChevronButton direction="next" enabled={hasNext} label={t('home.nextDay')} onPress={() => goDay(nextDay, indexOfDay(days, nextDay) === days.length - 1)} />
       </View>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
+      <View style={{ ...side, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: compact ? 4 : 6 }}>
         <Pressable
           testID="bell"
           accessibilityRole="button"

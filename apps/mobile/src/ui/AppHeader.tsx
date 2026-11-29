@@ -29,6 +29,7 @@ export function BatteryChip() {
   const { colors } = useTheme();
   const { t } = useT();
   const { device } = useAppData();
+  const { narrow } = useLayout();
   const percent = device.batteryPercent;
   const connectionColor =
     device.connection === 'connected' || device.connection === 'syncing' ? colors.positive : device.connection === 'connecting' ? colors.warning : colors.textFaint;
@@ -40,14 +41,16 @@ export function BatteryChip() {
       accessibilityLabel={label}
       onPress={() => router.push('/band')}
       hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}>
+      style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: narrow ? 4 : 6, minHeight: 44 }}>
       {percent === null ? (
         <Icon name="band" color={colors.textMuted} size={18} />
       ) : (
         <>
-          <AppText variant="label" numeric muted style={{ fontWeight: '600' }}>
-            {percent}%
-          </AppText>
+          {narrow ? null : (
+            <AppText variant="label" numeric muted numberOfLines={1} testID="battery-percent" style={{ fontWeight: '600' }}>
+              {percent}%
+            </AppText>
+          )}
           <BatteryGlyph percent={percent} />
         </>
       )}
@@ -123,12 +126,19 @@ export function AppHeader({ title, back = false, search = false, right }: Props)
       ) : (
         <HeaderAvatar />
       )}
-      <View style={{ flex: 1, minWidth: 0, paddingHorizontal: 4 }}>
-        <AppText variant="screenTitle" accessibilityRole="header" testID="app-header-title" style={{ textAlign: 'center' }}>
+      <View style={{ flex: 1, flexShrink: 1, minWidth: 0, paddingHorizontal: 4 }}>
+        <AppText
+          variant="screenTitle"
+          accessibilityRole="header"
+          testID="app-header-title"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          style={{ flexShrink: 1, minWidth: 0, textAlign: 'center' }}>
           {title}
         </AppText>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 2 : 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: compact ? 2 : 4 }}>
         {right}
         {search ? <HeaderButton icon="search" label={t('home.find')} onPress={() => router.push('/find')} testID="header-search" /> : null}
         <BatteryChip />

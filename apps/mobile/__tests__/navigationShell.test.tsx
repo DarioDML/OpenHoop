@@ -32,6 +32,8 @@ jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { 
 
 import HomeScreen from '@/app/(tabs)/index';
 import HealthScreen from '@/app/(tabs)/health';
+import SleepScreen from '@/app/(tabs)/sleep';
+import TrainingScreen from '@/app/(tabs)/training';
 import BandScreen from '@/app/band/index';
 import YouScreen from '@/app/you/index';
 
@@ -106,18 +108,6 @@ describe('app header', () => {
     expect(screen.getByLabelText('Back')).toBeTruthy();
   });
 
-  it.each(['tabs.today', 'tabs.sleep', 'tabs.training', 'tabs.health', 'you.title', 'device.title'] as const)(
-    'does not truncate the %s title at 360 dp, font 1.3, in Dutch',
-    async (key) => {
-      Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
-      await render(withAppData(<AppHeader title={translate('nl', key)} search right={<></>} />, 'nl'));
-      const title = screen.getByTestId('app-header-title');
-      expect(title.props.numberOfLines).toBeUndefined();
-      expect(title.props.adjustsFontSizeToFit).toBeUndefined();
-      expect(title).toHaveTextContent(translate('nl', key));
-    },
-  );
-
   it('opens You and Band from the Today header', async () => {
     await render(withAppData(<HomeScreen />));
     await fireEvent.press(screen.getByTestId('avatar'));
@@ -130,6 +120,52 @@ describe('app header', () => {
     await render(withAppData(<HealthScreen />));
     await fireEvent.press(screen.getByTestId('header-search'));
     expect(mockPush).toHaveBeenCalledWith('/find');
+  });
+});
+
+describe('header fit at 360 dp, font 1.3, in Dutch', () => {
+  beforeEach(() => {
+    Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
+  });
+
+  function expectFitted(title: ReturnType<typeof screen.getByTestId>): void {
+    expect(title.props.numberOfLines).toBe(1);
+    expect(title.props.adjustsFontSizeToFit).toBe(true);
+    expect(title.props.minimumFontScale).toBe(0.7);
+  }
+
+  function expectCompactBattery(): void {
+    const chip = screen.getByTestId('battery-chip');
+    expect(screen.queryByTestId('battery-percent')).toBeNull();
+    expect(chip.props.accessibilityLabel).toContain(`${fixtureAppData().device.batteryPercent ?? ''}%`);
+  }
+
+  it.each([
+    ['Sleep', SleepScreen, 'tabs.sleep'],
+    ['Training', TrainingScreen, 'tabs.training'],
+    ['Health', HealthScreen, 'tabs.health'],
+  ] as const)('fits the %s header title next to search and the battery chip', async (_name, Tab, key) => {
+    await render(withAppData(<Tab />, 'nl'));
+    expect(screen.getByTestId('header-search')).toBeTruthy();
+    expectCompactBattery();
+    const title = screen.getByTestId('app-header-title');
+    expect(title).toHaveTextContent(translate('nl', key));
+    expectFitted(title);
+  });
+
+  it('fits the Today day label next to the avatar, streak, stepper, bell and battery chip', async () => {
+    await render(withAppData(<HomeScreen />, 'nl'));
+    expect(screen.getByTestId('avatar')).toBeTruthy();
+    expect(screen.getByTestId('bell')).toBeTruthy();
+    expectCompactBattery();
+    expectFitted(screen.getByTestId('day-label-text'));
+  });
+
+  it('keeps the battery percent as text on a wide screen', async () => {
+    Object.assign(mockWindow, { width: 412, height: 915, fontScale: 1 });
+    await render(withAppData(<AppHeader title="Sleep" search />, 'nl'));
+    expect(screen.getByTestId('battery-percent')).toHaveTextContent(`${fixtureAppData().device.batteryPercent ?? ''}%`);
+    expectFitted(screen.getByTestId('app-header-title'));
   });
 });
 
