@@ -20,9 +20,7 @@ jest.mock('expo-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-jest.mock('@noble/hashes/sha2.js', () => ({
-  sha256: (data: Uint8Array): Uint8Array => new Uint8Array(jest.requireActual<typeof import('node:crypto')>('node:crypto').createHash('sha256').update(data).digest()),
-}));
+jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),

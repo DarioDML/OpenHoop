@@ -70,7 +70,7 @@ function useMissingFor(target: ExplainTarget | null, nowS: number): MissingExpla
       lastSyncAt: device.lastSyncAt,
       profileGaps: missingProfileFields(userData, weightKg, profile),
     });
-  }, [target, days, device.lastSyncAt, userData, profile, nowS]);
+  }, [target, days, device.lastSyncAt, userData, weightKg, profile, nowS]);
 }
 
 export function useMissing(target: ExplainTarget): MissingExplanation | null {
