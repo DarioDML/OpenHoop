@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALGO,
+  CANDIDATE_ALGO,
   cleanRr,
   cleanRrRelative,
   groupNights,
   nightlyHrv,
+  nightlyHrvV1WithShare,
+  nightlyHrvV2,
   nightlySkinTemp,
   nightlySpo2,
   respiratoryRate,
@@ -425,6 +428,83 @@ describe('HRV and resting heart rate', () => {
     expect(restingHr(samples, wholeNight(samples))).toMatchObject({ ok: true, value: 60 });
     const sparse = samples.map((s, i) => ({ ...s, hr: i % 2 === 0 ? s.hr : null }));
     expect(restingHr(sparse, wholeNight(sparse))).toMatchObject({ ok: false, reason: 'low-coverage' });
+  });
+});
+
+describe('HRV version 2', () => {
+  it('recovers a known RMSSD of 40 ms', () => {
+    const samples = beatSamples({ start: T0, seconds: 7200, rr: alternating() });
+    const r = nightlyHrvV2(samples, wholeNight(samples));
+    expect(r).toMatchObject({ ok: true, algo: CANDIDATE_ALGO.hrv });
+    if (r.ok) {
+      expect(r.algo).toBe('hrv.rmssd5m@2');
+      expect(r.value.rmssd).toBeCloseTo(40, 6);
+      expect(r.value.rejectedShare).toBeLessThan(0.01);
+      expect(r.coverage).toBeGreaterThan(0.95);
+    }
+  });
+
+  it('a 72 % beat share passes version 1 and the 0.70 probe but not 0.75', () => {
+    let beat = 0;
+    const samples = beatSamples({ start: T0, seconds: 7200, rr: alternating(), keep: () => beat++ % 25 < 18 });
+    const night = wholeNight(samples);
+    expect(nightlyHrv(samples, night).ok).toBe(true);
+    expect(nightlyHrvV2(samples, night, 0.7).ok).toBe(true);
+    expect(nightlyHrvV2(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: CANDIDATE_ALGO.hrv });
+  });
+
+  const restlessNight = (motion: boolean): Sample[] =>
+    beatSamples({ start: T0, seconds: 7200, rr: alternating() }).map((s, i) => ({
+      ...s,
+      motionG: motion ? (i % 240 < 5 ? 0.1 : 0.002) : null,
+    }));
+
+  it('restless seconds throughout the night leave too few windows', () => {
+    const samples = restlessNight(true);
+    const night = wholeNight(samples);
+    expect(nightlyHrvV2(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: CANDIDATE_ALGO.hrv });
+    expect(nightlyHrv(samples, night).ok).toBe(true);
+  });
+
+  it('a night without motion values is not gated', () => {
+    const samples = restlessNight(false);
+    expect(nightlyHrvV2(samples, wholeNight(samples)).ok).toBe(true);
+  });
+
+  it('a ten-minute gap costs only the windows that touch it', () => {
+    const full = beatSamples({ start: T0, seconds: 3 * 3600, rr: alternating() });
+    const gapped = full.filter((s) => s.t < T0 + 5400 || s.t >= T0 + 6000);
+    const night = wholeNight(full);
+    const whole = nightlyHrvV2(full, night);
+    const r = nightlyHrvV2(gapped, night);
+    expect(r.ok && whole.ok).toBe(true);
+    if (r.ok && whole.ok) {
+      expect(r.value.rmssd).toBeCloseTo(40, 0);
+      expect(r.coverage).toBeLessThan(whole.coverage);
+      expect(r.coverage).toBeGreaterThan(whole.coverage - 1200 / (3 * 3600));
+    }
+  });
+
+  it('stores the share of beats set aside', () => {
+    const samples = beatSamples({ start: T0, seconds: 1800, hr: 100, rr: (_t, i) => (i % 60 === 59 ? 720 : 600) });
+    const r = nightlyHrvV2(samples, wholeNight(samples));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.rejectedShare).toBeCloseTo(0.085, 2);
+  });
+
+  it('version 1 with its share keeps the version-1 value and adds what the step rule drops', () => {
+    const samples = beatSamples({ start: T0, seconds: 7200, rr: (_t, i) => (i % 50 === 49 ? 1300 : alternating()(0, i)) });
+    const night = wholeNight(samples);
+    const v1 = nightlyHrv(samples, night);
+    const r = nightlyHrvV1WithShare(samples, night);
+    expect(v1.ok && r.ok).toBe(true);
+    if (v1.ok && r.ok) {
+      expect(r).toMatchObject({ algo: ALGO.hrv, coverage: v1.coverage });
+      expect(r.value.rmssd).toBe(v1.value);
+      expect(r.value.rejectedShare).toBe(stepRejectedShare(samples.flatMap((s) => s.rr)));
+      expect(r.value.rejectedShare).toBeGreaterThan(0.01);
+    }
+    expect(nightlyHrvV1WithShare([], night)).toEqual({ ok: false, reason: 'no-data', algo: ALGO.hrv });
   });
 });
 

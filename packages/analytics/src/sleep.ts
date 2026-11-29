@@ -110,7 +110,7 @@ interface MinuteStats {
   hr: number[];
 }
 
-function restlessThreshold(rows: readonly Sample[], from: number, to: number): number {
+export function restlessThreshold(rows: readonly Sample[], from: number, to: number): number {
   const motion: number[] = [];
   for (let i = from; i < to; i++) {
     const m = rows[i]?.motionG;
