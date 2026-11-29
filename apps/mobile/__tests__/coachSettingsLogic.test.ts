@@ -75,7 +75,7 @@ describe('what the coach may read', () => {
 
   it('builds the prompt from the saved preferences, with memory behind its own switch', () => {
     const prefs = withProactivity({ ...defaultCoachPrefs(), tone: 'direct', memory: false, access: { scores: false, journal: true, sensors: false } }, 'patterns');
-    const ctx: Omit<SendContext, 'network'> = { days, today, language: 'en', prefs, journal };
+    const ctx: Omit<SendContext, 'network'> = { days, today, language: 'en', units: 'metric', prefs, journal };
     const prompt = promptFor(ctx, [{ id: 1, text: 'Runs on Sunday', source: 'user', createdAt: 1, updatedAt: 1 }]);
     expect(prompt).toContain('Tone: direct');
     expect(prompt).toContain('mention it');
@@ -88,7 +88,7 @@ describe('what the coach may read', () => {
     const send = jest.fn<ReturnType<GatedFetch>, Parameters<GatedFetch>>(async () => jsonResponse(200, replyBody({ chips: [], text: 'Fine.' })));
     const { controller } = makeController({ send });
     await controller.load();
-    const base: SendContext = { days, today, language: 'en', prefs: defaultCoachPrefs(), network: NETWORK, journal };
+    const base: SendContext = { days, today, language: 'en', units: 'metric', prefs: defaultCoachPrefs(), network: NETWORK, journal };
     await controller.send('How was yesterday?', base);
     expect(send.mock.calls[0]?.[2].body).not.toContain('alcohol 2');
     await controller.send('And now?', { ...base, prefs: { ...defaultCoachPrefs(), access: { scores: true, journal: true, sensors: false } } });
@@ -101,7 +101,7 @@ describe('coach on and off', () => {
     const send = jest.fn<ReturnType<GatedFetch>, Parameters<GatedFetch>>(async () => jsonResponse(200, replyBody({ chips: [], text: 'Hi' })));
     const { controller } = makeController({ send });
     await controller.load();
-    const sent = await controller.send('Hello', { days, today, language: 'en', prefs: { ...defaultCoachPrefs(), enabled: false }, network: NETWORK });
+    const sent = await controller.send('Hello', { days, today, language: 'en', units: 'metric', prefs: { ...defaultCoachPrefs(), enabled: false }, network: NETWORK });
     expect(sent).toBe(false);
     expect(send).not.toHaveBeenCalled();
     expect(coachActive({ ...defaultCoachPrefs(), enabled: false }, NETWORK)).toBe(false);
@@ -124,7 +124,7 @@ describe('coach on and off', () => {
     );
     const { controller, repo } = makeController({ send });
     await controller.load();
-    const pending = controller.send('Slow question', { days, today, language: 'en', prefs: defaultCoachPrefs(), network: NETWORK });
+    const pending = controller.send('Slow question', { days, today, language: 'en', units: 'metric', prefs: defaultCoachPrefs(), network: NETWORK });
     await Promise.resolve();
     await Promise.resolve();
     expect(controller.getState().sending).toBe(true);
@@ -149,7 +149,7 @@ describe('coach on and off', () => {
     const { controller } = makeController({ send, repo });
     holder.stop = controller.stop;
     await controller.load();
-    await controller.send('Remember I run on Sunday', { days, today, language: 'en', prefs: defaultCoachPrefs(), network: NETWORK });
+    await controller.send('Remember I run on Sunday', { days, today, language: 'en', units: 'metric', prefs: defaultCoachPrefs(), network: NETWORK });
     expect(await repo.memory()).toEqual([]);
     expect(controller.getState().messages).toEqual([]);
     expect(controller.getState().sending).toBe(false);

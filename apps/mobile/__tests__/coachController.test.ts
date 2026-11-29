@@ -16,6 +16,7 @@ function context(overrides: Partial<SendContext> = {}): SendContext {
     days,
     today,
     language: 'en',
+    units: 'metric',
     prefs: defaultCoachPrefs(),
     network: { enabled: true, features: { coach: true, maps: false, labs: false, strava: false } },
     ...overrides,

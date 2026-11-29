@@ -288,3 +288,13 @@ describe('API key storage', () => {
     expect(await secureKeyStore.load()).toBeNull();
   });
 });
+
+it('tells the coach the preferred units for temperature and weight', () => {
+  const imperial = buildSystemPrompt({ days: [], today: '2026-11-25', language: 'en', memory: null, units: 'imperial' });
+  expect(imperial).toMatch(/°F/);
+  expect(imperial).toMatch(/\blb\b/);
+  const metric = buildSystemPrompt({ days: [], today: '2026-11-25', language: 'en', memory: null, units: 'metric' });
+  expect(metric).toMatch(/°C/);
+  expect(metric).toMatch(/\bkg\b/);
+  expect(metric).not.toMatch(/°F|\blb\b/);
+});

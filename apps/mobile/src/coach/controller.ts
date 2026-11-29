@@ -1,6 +1,6 @@
 import type { CoachConversation, CoachMemoryNote, CoachMessage, DayRecord } from '@openhoop/core';
 
-import type { Language } from '@/data/types';
+import type { Language, Units } from '@/data/types';
 import type { JournalAnswer } from '@/data/userData';
 import { featureEnabled, type NetworkPrefs } from '@/net/features';
 import type { GatedFetch } from '@/net/gate';
@@ -40,6 +40,7 @@ export interface SendContext {
   days: readonly DayRecord[];
   today: string;
   language: Language;
+  units: Units;
   prefs: CoachPrefs;
   network: NetworkPrefs;
   journal?: Readonly<Record<string, Readonly<Record<string, JournalAnswer>>>>;
@@ -63,6 +64,7 @@ export function promptFor(ctx: Omit<SendContext, 'network'>, memory: readonly Co
     days: ctx.days,
     today: ctx.today,
     language: ctx.language,
+    units: ctx.units,
     memory: ctx.prefs.memory ? memory.map((note) => note.text) : null,
     access: ctx.prefs.access,
     journal: ctx.journal,
