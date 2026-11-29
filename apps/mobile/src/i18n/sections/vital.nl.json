@@ -82,5 +82,6 @@
   "hr.motion.title": "Beweging · g",
   "hr.motion.none": "Geen beweging bewaard voor dit tijdvak.",
   "hr.motion.label": "Beweging door het tijdvak",
-  "hr.live.title": "Live"
+  "hr.live.title": "Live",
+  "healthTab.pillarsUpTo": "{title} · tot {day}"
 }

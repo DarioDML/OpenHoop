@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -21,8 +21,8 @@ import {
   type PhenoMarkerRow,
 } from '@/data/bodyAgeDerived';
 import { useAppData } from '@/data/context';
-import { CONTRIBUTOR_WINDOW_DAYS, bodyAgeContributors, type Contributor } from '@/data/contributors';
-import { VO2_MIN_NIGHTS, VO2_WINDOW_NIGHTS } from '@/data/healthspanDerived';
+import { CONTRIBUTOR_WINDOW_DAYS, bodyAgeContributors, type Contributor, type ContributorId } from '@/data/contributors';
+import { VO2_MIN_NIGHTS, VO2_WINDOW_NIGHTS, healthspanPillars } from '@/data/healthspanDerived';
 import { formatConverted, formatEntered, parseBiomarkerKey } from '@/data/labs';
 import type { Language } from '@/data/types';
 import { termName } from '@/data/terms';
@@ -38,6 +38,7 @@ import { useExplain } from '@/ui/explain/ExplainProvider';
 import { contributorName, contributorReason, contributorTone, contributorValue } from '@/ui/health/contributorText';
 import { cloudClearWidth, DotCloud } from '@/ui/health/DotCloud';
 import { HealthPage } from '@/ui/health/HealthPage';
+import { PillarRows, PillarSheets, sheetFromParams, type BodyAgeSheet } from '@/ui/health/PillarSheets';
 import { bodyAgeMissing } from '@/ui/health/hubTiles';
 import { markerName } from '@/ui/health/labsText';
 import { MethodCard } from '@/ui/health/MethodCard';
@@ -324,7 +325,7 @@ function Hero({ headline }: { headline: BodyAgeHeadline }) {
   );
 }
 
-function Contributors({ list }: { list: readonly Contributor[] }) {
+function Contributors({ list, onOpen }: { list: readonly Contributor[]; onOpen: (id: ContributorId) => void }) {
   const { t, language } = useT();
   const units = useUnits();
   const text = { t, language, units };
@@ -343,7 +344,7 @@ function Contributors({ list }: { list: readonly Contributor[] }) {
               title={contributorName(c.id, t)}
               subtitle={value === null ? contributorReason(c, t) : undefined}
               right={value === null ? undefined : <Chip label={value} tone={contributorTone(c)} testID={`body-age-contrib-${c.id}-value`} />}
-              href={{ pathname: '/health/pillar', params: { contributor: c.id } }}
+              onPress={() => onOpen(c.id)}
             />
           );
         })}
@@ -364,6 +365,15 @@ export default function BodyAgeScreen() {
   const headline = bodyAgeHeadline(fitness, pheno);
   const pace = paceFromLabs(labResults, profile);
   const contributors = bodyAgeContributors({ days, profile, sex: userData.sex, sessions: strength.sessions, bodyMeasurements, today: todayIso(new Date(Date.now())), observedMaxHr: observed });
+  const pillars = healthspanPillars(days, profile, userData.sex, observed);
+  const params = useLocalSearchParams<{ sheet?: string; id?: string; contributor?: string }>();
+  const linked = `${params.sheet ?? ''}|${params.id ?? ''}|${params.contributor ?? ''}`;
+  const [open, setOpen] = useState<BodyAgeSheet | null>(() => sheetFromParams(params));
+  const [openedFrom, setOpenedFrom] = useState(linked);
+  if (openedFrom !== linked) {
+    setOpenedFrom(linked);
+    setOpen(sheetFromParams(params));
+  }
 
   return (
     <HealthPage
@@ -380,13 +390,12 @@ export default function BodyAgeScreen() {
       }
       hero={<Hero headline={headline} />}>
       <PaceCard pace={pace} />
-      <Contributors list={contributors} />
-      <ListGroup>
-        <ListRow testID="body-age-pillars" title={t('health.hub.pillars')} subtitle={t('health.hub.pillarsHint')} href="/health/pillar" />
-      </ListGroup>
+      <Contributors list={contributors} onOpen={(id) => setOpen({ kind: 'contributor', id })} />
+      <PillarRows pillars={pillars} prefix="body-age-pillar" onOpen={(id) => setOpen({ kind: 'pillar', id })} />
       <FitnessSection view={fitness} fmt={fmt} />
       <PhenoSection view={pheno} fmt={fmt} />
       <LevelNote level={PARITY.bodyAge} text={t('health.bodyAge.levelNote')} testID="body-age-level" />
+      <PillarSheets open={open} onChange={setOpen} />
     </HealthPage>
   );
 }

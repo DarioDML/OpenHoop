@@ -82,5 +82,6 @@
   "hr.motion.title": "Movement · g",
   "hr.motion.none": "No movement stored for this window.",
   "hr.motion.label": "Movement through the window",
-  "hr.live.title": "Live"
+  "hr.live.title": "Live",
+  "healthTab.pillarsUpTo": "{title} · up to {day}"
 }
