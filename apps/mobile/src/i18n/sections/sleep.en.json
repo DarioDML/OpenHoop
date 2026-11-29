@@ -76,6 +76,7 @@
   "term.disturbances.full": "Times you woke up in the night",
   "term.disturbances.line": "How often the sleep stages show you awake between falling asleep and waking up.",
   "term.disturbances.body": "Each stretch scored as awake between your first and last sleep of the night counts once, however short. Most people wake briefly several times a night without remembering it.",
+
   "sleepHome.about": "About the Sleep score",
   "sleepHome.status.optimal": "Optimal",
   "sleepHome.status.sufficient": "Sufficient",
@@ -99,6 +100,7 @@
   "sleepHome.ask.allGood": "How do I keep sleeping this well?",
   "sleepHome.ask.none": "How can I sleep better?",
   "sleepHome.level": "Sleep score is a calibrated model. Its gap to the reference app on your nights: not measured yet.",
+
   "lastNight.title": "Last night",
   "lastNight.edit": "Edit sleep",
   "lastNight.hrMin": "Min",
@@ -118,6 +120,7 @@
   "lastNight.noStages": "No sleep stages for this night",
   "lastNight.inBedRows": "Time in bed",
   "lastNight.level": "Stages come from OpenHoop's own open classifier, not the official model. Disturbances come from the stages; time to fall asleep comes from when you got into bed and fell asleep.",
+
   "sleepNeed.info": "How sleep need works",
   "sleepNeed.toWake": "to wake up fully rested",
   "sleepNeed.axisStart": "0 h",
@@ -136,6 +139,7 @@
   "sleepNeed.recent": "Your recent nights",
   "sleepNeed.debtNow": "Sleep debt after last night",
   "sleepNeed.level": "Sleep need is a fitted model. Its gap to the reference app on your nights: not measured yet.",
+
   "sleepTrends.bedWake": "Bed & wake times",
   "sleepTrends.window": "{from} → {to}",
   "sleepTrends.noNights": "No recorded nights in this range.",
@@ -151,6 +155,7 @@
   "sleepTrends.average": "Average over the range",
   "sleepTrends.latest": "Newest night",
   "sleepTrends.more": "Per metric",
+
   "planner.goal.plan": "Follow weekly plan",
   "planner.goal.peak": "Peak performance",
   "planner.goal.getBy": "Just get by",
@@ -169,6 +174,7 @@
   "planner.windDownPast": "Bedtime is less than {lead} minutes away, so there is nothing left to remind you of tonight.",
   "planner.windDownTitle": "Time to wind down",
   "planner.windDownBody": "Dim the lights and put the screen away. Aim to be in bed by {bed}.",
+
   "alarmx.window": "Wake window {start} – {end}",
   "alarmx.exactLine": "Buzzes at {time}",
   "alarmx.offLine": "The alarm is off",
@@ -194,6 +200,7 @@
   "alarmx.jetLagMoves": "Your jet lag plan moves the next alarm to {when}.",
   "alarmx.audit": "Checked the next morning: {judged} smart rings, {deep} in deep sleep by then",
   "alarmx.auditOne": "Checked the next morning: 1 smart ring, {deep} in deep sleep by then",
+
   "editSleep.modeNight": "Edit last night",
   "editSleep.modeNap": "Add nap",
   "editSleep.timelineLabel": "Sleep from {start} to {end} on a 24-hour timeline",
@@ -213,6 +220,7 @@
   "editSleep.removedChip": "Deleted",
   "editSleep.otherSleeps": "Sleep on this day",
   "editSleep.noNight": "No night was recorded for this day. Pick Add nap to add one by hand.",
+
   "jetlagx.trip": "Plan a trip",
   "jetlagx.route": "{shift} · {date}",
   "jetlagx.shiftPlan": "Shift plan",

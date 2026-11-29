@@ -76,6 +76,7 @@
   "term.disturbances.full": "Keren dat je 's nachts wakker werd",
   "term.disturbances.line": "Hoe vaak de slaapfasen je wakker tonen tussen inslapen en opstaan.",
   "term.disturbances.body": "Elk stuk dat als wakker telt tussen je eerste en laatste slaap van de nacht telt één keer, hoe kort ook. De meeste mensen worden 's nachts een paar keer kort wakker zonder het te onthouden.",
+
   "sleepHome.about": "Over de slaapscore",
   "sleepHome.status.optimal": "Optimaal",
   "sleepHome.status.sufficient": "Voldoende",
@@ -99,6 +100,7 @@
   "sleepHome.ask.allGood": "Hoe blijf ik zo goed slapen?",
   "sleepHome.ask.none": "Hoe kan ik beter slapen?",
   "sleepHome.level": "De slaapscore is een gekalibreerd model. Het verschil met de referentie-app op jouw nachten: nog niet gemeten.",
+
   "lastNight.title": "Afgelopen nacht",
   "lastNight.edit": "Slaap bewerken",
   "lastNight.hrMin": "Min",
@@ -118,6 +120,7 @@
   "lastNight.noStages": "Geen slaapfasen voor deze nacht",
   "lastNight.inBedRows": "Tijd in bed",
   "lastNight.level": "De fasen komen uit OpenHoops eigen open classificatie, niet uit het officiële model. Onderbrekingen komen uit de fasen; de inslaaptijd komt uit wanneer je in bed stapte en in slaap viel.",
+
   "sleepNeed.info": "Zo werkt slaapbehoefte",
   "sleepNeed.toWake": "om volledig uitgerust wakker te worden",
   "sleepNeed.axisStart": "0 u",
@@ -136,6 +139,7 @@
   "sleepNeed.recent": "Je recente nachten",
   "sleepNeed.debtNow": "Slaapschuld na afgelopen nacht",
   "sleepNeed.level": "Slaapbehoefte is een gefit model. Het verschil met de referentie-app op jouw nachten: nog niet gemeten.",
+
   "sleepTrends.bedWake": "Bed- en opstaantijden",
   "sleepTrends.window": "{from} → {to}",
   "sleepTrends.noNights": "Geen nachten vastgelegd in deze periode.",
@@ -151,6 +155,7 @@
   "sleepTrends.average": "Gemiddeld over de periode",
   "sleepTrends.latest": "Laatste nacht",
   "sleepTrends.more": "Per meetwaarde",
+
   "planner.goal.plan": "Volg je weekplan",
   "planner.goal.peak": "Topprestatie",
   "planner.goal.getBy": "Net genoeg",
@@ -169,6 +174,7 @@
   "planner.windDownPast": "Bedtijd is minder dan {lead} minuten weg, dus er valt vanavond niets meer te herinneren.",
   "planner.windDownTitle": "Tijd om tot rust te komen",
   "planner.windDownBody": "Dim het licht en leg je scherm weg. Probeer om {bed} in bed te liggen.",
+
   "alarmx.window": "Wekvenster {start} – {end}",
   "alarmx.exactLine": "Trilt om {time}",
   "alarmx.offLine": "Het alarm staat uit",
@@ -194,6 +200,7 @@
   "alarmx.jetLagMoves": "Je jetlagplan verzet het volgende alarm naar {when}.",
   "alarmx.audit": "De volgende ochtend nagekeken: {judged} slimme wekmomenten, waarvan {deep} toen in diepe slaap",
   "alarmx.auditOne": "De volgende ochtend nagekeken: 1 slim wekmoment, waarvan {deep} toen in diepe slaap",
+
   "editSleep.modeNight": "Afgelopen nacht",
   "editSleep.modeNap": "Dutje toevoegen",
   "editSleep.timelineLabel": "Slaap van {start} tot {end} op een tijdlijn van 24 uur",
@@ -213,6 +220,7 @@
   "editSleep.removedChip": "Verwijderd",
   "editSleep.otherSleeps": "Slaap op deze dag",
   "editSleep.noNight": "Voor deze dag is geen nacht vastgelegd. Kies Dutje toevoegen om er zelf een toe te voegen.",
+
   "jetlagx.trip": "Plan een reis",
   "jetlagx.route": "{shift} · {date}",
   "jetlagx.shiftPlan": "Verschuifplan",
