@@ -28,6 +28,7 @@ import { skinValues } from './day/skin';
 import { sleepScores } from './day/sleepScores';
 import { daySummary } from './day/summary';
 import { packEventFromPacket, sampleFromPacket } from './mapping';
+import { observedMaxHr } from './observedMax';
 import { emptySignals, insertSignals, mergeSignals, signalRangeOf, signalsFromPacket } from './signals';
 import { applySleepEdits, editsTouching, measuredNight } from './sleepEdits';
 import type { MergedSleepPeriod } from './sleepEdits';
@@ -112,6 +113,13 @@ function civilFromDays(days: number): { y: number; m: number; d: number } {
   const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
   const m = mp < 10 ? mp + 3 : mp - 9;
   return { y: yoe + era * 400 + (m <= 2 ? 1 : 0), m, d };
+}
+
+function ageAt(profile: Profile, unixS: number): number | null {
+  const birthYear = profile.birthYear;
+  if (birthYear === null || !Number.isFinite(birthYear)) return null;
+  const age = new Date(unixS * 1000).getUTCFullYear() - birthYear;
+  return age >= 0 ? age : null;
 }
 
 function formatDayIndex(index: number): string {
@@ -443,6 +451,9 @@ async function runDays(
   };
   const slots = opts.slots ?? SLOTS;
   const versions = activeVersions(slots, opts.choices ?? (await loadAlgoChoices(store, slots)));
+  if (ctx.profile.observedMaxHr === undefined && (mode === 'shadow' || versions.maxHr.algo !== slots.maxHr.current.algo)) {
+    ctx.profile = { ...ctx.profile, observedMaxHr: (await observedMaxHr(store, deviceId, ageAt(ctx.profile, last)))?.bpm ?? null };
+  }
   const active = activeAlgos(versions);
   const to = Math.min(opts.to, last + 1);
   let from = Math.max(opts.from, range.first);

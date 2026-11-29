@@ -1,4 +1,7 @@
+import { CANDIDATE_ALGO } from '@openhoop/analytics';
+
 import {
+  activeLoadReference,
   ageOn,
   analyticsChanged,
   analyticsProfileOf,
@@ -130,5 +133,25 @@ describe('saving the profile', () => {
     expect(saved.get(SETTING_KEYS.zoneMode)).toBe('custom');
     expect(saved.get(SETTING_KEYS.zoneFloors)).toBe('100,120,140,160,180');
     expect((await storeProfile(store, custom.profile, { zoneMode: 'custom' })).recompute).toBe(false);
+  });
+});
+
+describe('the load reference with the chosen maximum', () => {
+  const days = createFixtureDays(new Date('2026-11-25T12:00:00Z'));
+  const profile = { ...emptyProfile(), birthYear: 1986 };
+  const observed = { bpm: 191, activityId: 4, at: 1_000 };
+  const at = days[days.length - 1]?.start ?? 0;
+
+  it('uses the age formula until the observed maximum is chosen', () => {
+    expect(activeLoadReference(days, profile, observed, {}, at, 2026).max).toBeCloseTo(180, 9);
+    expect(activeLoadReference(days, profile, observed, { maxHr: CANDIDATE_ALGO.maxHr }, at, 2026).max).toBe(191);
+    expect(activeLoadReference(days, profile, null, { maxHr: CANDIDATE_ALGO.maxHr }, at, 2026).max).toBeCloseTo(180, 9);
+  });
+
+  it('keeps an explicit profile maximum and the resting heart rate', () => {
+    const own = { ...profile, maxHeartRate: 185 };
+    const ref = activeLoadReference(days, own, observed, { maxHr: CANDIDATE_ALGO.maxHr }, at, 2026);
+    expect(ref.max).toBe(185);
+    expect(ref.rest).toBe(activeLoadReference(days, own, null, {}, at, 2026).rest);
   });
 });

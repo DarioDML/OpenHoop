@@ -132,7 +132,7 @@ describe('calculation choice', () => {
     ]);
     expect(calculationOptions('hrv', { hrv: 'hrv.fake@9' }, FAKE).map((o) => o.active)).toEqual([false, true]);
     expect(calculationOptions('hrv', { hrv: 'hrv.gone@4' }, FAKE).map((o) => o.active)).toEqual([true, false]);
-    expect(metricsWithChoice(FAKE)).toEqual(['hrv']);
+    expect(metricsWithChoice(FAKE)).toEqual(['hrv', 'maxHr']);
     expect(metricsWithChoice()).toEqual(CANDIDATE_METRICS.filter((m) => alternativesOf(SLOTS, m).length > 0));
   });
 

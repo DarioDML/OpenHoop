@@ -14,6 +14,16 @@ export { lowerBound, sortedUnique } from './series';
 export { DEFAULT_CALIBRATION, effectiveMaxHr } from './calibration';
 export type { Calibration, Profile } from './calibration';
 export {
+  OBSERVED_MAX_ABOVE_FORMULA_BPM,
+  OBSERVED_MAX_LIMIT_BPM,
+  OBSERVED_MAX_MIN_VALID,
+  OBSERVED_MAX_WINDOW_S,
+  plausibleObservedMax,
+  sustainedPeak,
+  sustainedPeakHr,
+} from './observedMax';
+export type { SustainedPeak } from './observedMax';
+export {
   CONSISTENCY_MIN_NIGHTS,
   CONSISTENCY_NIGHTS,
   HR_DIP_MIN_AWAKE_S,

@@ -104,6 +104,7 @@ describe('algo choices', () => {
       expect(SLOTS[metric].metric).toBe(metric);
       for (const algo of alternativesOf(SLOTS, metric)) expect(Object.values(CANDIDATE_ALGO)).toContain(algo);
     }
+    expect(alternativesOf(SLOTS, 'maxHr')).toEqual([CANDIDATE_ALGO.maxHr]);
     expect(alternativesOf(FAKE, 'hrv')).toEqual(['hrv.fake@9']);
   });
 
