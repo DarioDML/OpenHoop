@@ -221,7 +221,7 @@ describe('You', () => {
       ['profile-edit', '/you/edit'],
       ['profile-achievements', '/you/achievements'],
       ['you-sleep-planner', '/sleep/tonight'],
-      ['you-reports', '/plan/weekly-report'],
+      ['you-reports', '/week'],
       ['setting-row-widgets', '/home/widgets'],
       ['setting-row-todayLayout', '/home/customize'],
       ['setting-row-wearLocation', '/band'],
@@ -252,7 +252,7 @@ describe('You', () => {
     await render(withAppData(<YouScreen />));
     expect(screen.getByTestId('community-share')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('community-report'));
-    expect(mockPush).toHaveBeenLastCalledWith('/plan/weekly-report');
+    expect(mockPush).toHaveBeenLastCalledWith('/week');
     await fireEvent.press(screen.getByTestId('setting-row-selfHost'));
     expect(open).toHaveBeenCalledWith(expect.stringContaining('/issues/'));
     expect(within(screen.getByTestId('setting-row-teams')).getByText('Not built')).toBeTruthy();

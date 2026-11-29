@@ -16,6 +16,8 @@ export type RedirectTarget =
   | '/training'
   | '/training/steps'
   | '/training/target'
+  | '/week'
+  | '/week/setup'
   | '/you'
   | '/you/edit'
   | '/you/achievements'

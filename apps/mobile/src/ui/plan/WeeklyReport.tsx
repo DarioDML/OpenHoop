@@ -1,27 +1,28 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { View } from 'react-native';
 
+import type { DayRecord } from '@openhoop/core';
+
 import { enoughForReport, formatWeekday, loadTargetBand, mergeSteps, periodStats, periodWindows } from '@/data/activityDerived';
-import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { useAppData } from '@/data/context';
 import { formatHm, formatMinutes } from '@/data/dailyDerived';
 import { balancePoints, balanceShade, bedtimePoints, bedtimeSpread, averageConsistency, clockFromNoon, weekVerdict, type WeekVerdict } from '@/data/periodReport';
+import { loadTargetsHidden } from '@/data/pregnancyPrefs';
+import { termName, type TermId } from '@/data/terms';
+import type { Language } from '@/data/types';
 import { planWeek } from '@/data/weeklyPlan';
+import { countKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
-import type { Language } from '@/data/types';
 import { deviceTzOffsetS } from '@/lib/dates';
-import { formatDuration, formatNumber } from '@/lib/format';
+import { formatDuration, formatNumber, formatShortDay } from '@/lib/format';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
-import { NoDataScreen } from '@/ui/activity/parts';
 
 import { AppText } from '../AppText';
 import { Card } from '../Card';
 import { hourDomain } from '../chartScale';
-import { Screen } from '../Screen';
 import { GridTile, StatGrid } from '../StatGrid';
 import { readinessColor, spacing, useTheme } from '../theme';
-import { IconButton, TopBar } from '../TopBar';
 import { formatDayRange } from './goals';
 import { ChangeRows, LoadDaysCard, tooFewText } from './reportParts';
 import { ReportShareSheet } from './ReportShareSheet';
@@ -33,14 +34,38 @@ export function verdictText(t: TFunction, verdict: WeekVerdict, language: Langua
   return t(`plan.verdict.${verdict.kind}`);
 }
 
-export function WeeklyReport({ testID }: { testID: string }): ReactElement {
-  const { days, userData, strength, activities, healthConnect, cycle } = useAppData();
+export function avgLabel(t: TFunction, term: TermId): string {
+  return t('plan.report.avg', { name: termName(term, t, true) });
+}
+
+export interface ReportBodyProps {
+  days: readonly DayRecord[];
+  sharing: boolean;
+  onCloseShare: () => void;
+}
+
+export function introText(t: TFunction, language: Language, length: 7 | 30, count: number, current: boolean, end: string): string {
+  const scope = length === 7 ? 'weekly' : 'monthly';
+  if (current) return t(countKey(count, `plan.${scope}.introOne`, `plan.${scope}.intro`), { count });
+  return t(countKey(count, `plan.${scope}.introPastOne`, `plan.${scope}.introPast`), { count, date: formatShortDay(end, language) });
+}
+
+export function spanText(t: TFunction, count: number, current: boolean, range: string): string {
+  return t(current ? 'plan.report.span' : 'plan.report.spanPast', { count, range });
+}
+
+interface Props extends ReportBodyProps {
+  today: string;
+  thisWeek: boolean;
+}
+
+export function WeeklyReportBody({ days, today, thisWeek, sharing, onCloseShare }: Props): ReactElement | null {
+  const { userData, strength, activities, healthConnect, cycle } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
-  const [sharing, setSharing] = useState(false);
   const first = days[0];
   const last = days[days.length - 1];
-  if (first === undefined || last === undefined) return <NoDataScreen title={t('plan.weekly.title')} tint="home" />;
+  if (first === undefined || last === undefined) return null;
 
   const { current, previous } = periodWindows(days, 7);
   const cur = periodStats(current);
@@ -66,37 +91,32 @@ export function WeeklyReport({ testID }: { testID: string }): ReactElement {
   const now = new Date();
   const week =
     plan !== null && plan.goals.length > 0
-      ? planWeek(plan, { days, sessions: strength.sessions, activities, steps: mergeSteps(days, healthConnect.state.steps), today: last.day, nowS: Math.floor(now.getTime() / 1000), tzOffsetS: deviceTzOffsetS(now) })
+      ? planWeek(plan, { days, sessions: strength.sessions, activities, steps: mergeSteps(days, healthConnect.state.steps), today, nowS: Math.floor(now.getTime() / 1000), tzOffsetS: deviceTzOffsetS(now), closed: !thisWeek })
       : null;
+  const weekCaption = thisWeek ? t('plan.report.weekSoFar') : t('plan.report.thatWeek');
 
   const readiness = cur.readiness === null ? null : fmt(cur.readiness, 0);
   const load = cur.load === null ? null : formatLoad(cur.load, language);
   const sleep = cur.sleepH === null ? null : formatHm(cur.sleepH * 3600);
   const missing = t('plan.report.notMeasured');
+  const labels = { readiness: avgLabel(t, 'readiness'), load: avgLabel(t, 'load'), sleep: avgLabel(t, 'asleep') };
 
   return (
-    <Screen
-      tint="home"
-      testID={testID}
-      header={
-        <>
-          <TopBar title={t('plan.weekly.title')} right={enough ? <IconButton icon="share" label={t('plan.share.title')} onPress={() => setSharing(true)} testID="report-share" /> : undefined} />
-          {enough ? (
-            <View style={{ gap: spacing.sm }}>
-              <AppText variant="cap" soft>
-                {t('plan.report.verdictCap', { range })}
-              </AppText>
-              <AppText variant="h2" accessibilityRole="header" testID="report-verdict">
-                {verdict}
-              </AppText>
-            </View>
-          ) : (
-            <AppText variant="lead" soft>
-              {t('plan.weekly.intro', { count: current.length })}
-            </AppText>
-          )}
-        </>
-      }>
+    <View style={{ gap: spacing.md }} testID="weekly-report">
+      {enough ? (
+        <View style={{ gap: spacing.sm }}>
+          <AppText variant="cap" soft testID="report-verdict-cap">
+            {spanText(t, current.length, thisWeek, range)}
+          </AppText>
+          <AppText variant="h2" accessibilityRole="header" testID="report-verdict">
+            {verdict}
+          </AppText>
+        </View>
+      ) : (
+        <AppText variant="lead" soft>
+          {introText(t, language, 7, current.length, thisWeek, last.day)}
+        </AppText>
+      )}
       {!enough ? (
         <Card testID="report-few">
           <AppText variant="body" muted>
@@ -148,20 +168,20 @@ export function WeeklyReport({ testID }: { testID: string }): ReactElement {
             ) : null}
           </Card>
           <StatGrid>
-            <GridTile label={t('plan.report.avgReadiness')} value={readiness} unit="%" missing={missing} testID="report-readiness" />
-            <GridTile label={t('plan.report.avgLoad')} value={load} missing={missing} testID="report-load" />
-            <GridTile label={t('plan.report.sleepAvg')} value={sleep} missing={missing} testID="report-sleep" />
+            <GridTile label={labels.readiness} value={readiness} unit="%" missing={missing} testID="report-readiness" />
+            <GridTile label={labels.load} value={load} missing={missing} testID="report-load" />
+            <GridTile label={labels.sleep} value={sleep} missing={missing} testID="report-sleep" />
             {week !== null ? (
+              <GridTile label={t('plan.report.planTile')} value={`${week.met}/${week.goals.length}`} chip={{ label: t('plan.report.goalsHit'), tone: 'neutral' }} caption={weekCaption} testID="report-plan" />
+            ) : (
               <GridTile
                 label={t('plan.report.planTile')}
-                value={`${week.met}/${week.goals.length}`}
-                chip={{ label: t('plan.report.goalsHit'), tone: 'neutral' }}
-                caption={t('plan.report.weekSoFar')}
-                href="/plan"
+                value={null}
+                missing={t('plan.report.noPlan')}
+                caption={weekCaption}
+                href={plan === null ? '/week/setup' : undefined}
                 testID="report-plan"
               />
-            ) : (
-              <GridTile label={t('plan.report.planTile')} value={null} missing={t('plan.report.noPlan')} caption={t('plan.report.weekSoFar')} href={plan === null ? '/plan/setup' : '/plan'} testID="report-plan" />
             )}
           </StatGrid>
           <ChangeRows current={cur} previous={prev} comparable={comparable} previousCount={previous.length} />
@@ -174,20 +194,20 @@ export function WeeklyReport({ testID }: { testID: string }): ReactElement {
       {enough ? (
         <ReportShareSheet
           visible={sharing}
-          onClose={() => setSharing(false)}
+          onClose={onCloseShare}
           title={t('plan.weekly.title')}
           range={range}
           headline={verdict}
           fileName="openhoop-week.png"
           testID="report-share-sheet"
           stats={[
-            { label: t('plan.report.avgReadiness'), value: readiness ?? missing, unit: readiness === null ? undefined : '%' },
-            { label: t('plan.report.avgLoad'), value: load ?? missing },
-            { label: t('plan.report.sleepAvg'), value: sleep ?? missing },
-            ...(week !== null ? [{ label: `${t('plan.report.planTile')} · ${t('plan.report.weekSoFar')}`, value: `${week.met}/${week.goals.length}` }] : []),
+            { label: labels.readiness, value: readiness ?? missing, unit: readiness === null ? undefined : '%' },
+            { label: labels.load, value: load ?? missing },
+            { label: labels.sleep, value: sleep ?? missing },
+            ...(week !== null ? [{ label: `${t('plan.report.planTile')} · ${weekCaption}`, value: `${week.met}/${week.goals.length}` }] : []),
           ]}
         />
       ) : null}
-    </Screen>
+    </View>
   );
 }

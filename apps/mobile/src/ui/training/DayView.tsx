@@ -229,7 +229,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           }
           href="/strength"
         />
-        <ListRow title={t('loadx.link.plan')} href="/plan" icon={{ icon: 'target', color: colors.accent, background: colors.accentSoft }} testID="training-plan" />
+        <ListRow title={t('loadx.link.plan')} href="/week?range=week" icon={{ icon: 'target', color: colors.accent, background: colors.accentSoft }} testID="training-plan" />
       </ListGroup>
 
       <LevelNote level={PARITY.load} text={t('loadScreen.levelNote')} testID="load-level" />

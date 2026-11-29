@@ -27,7 +27,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import PlanSetupScreen from '@/app/plan/setup';
+import PlanSetupScreen from '@/app/week/setup';
 import IntegrationsScreen from '@/app/you/index';
 
 function phone(fontScale: number, width = 360): void {

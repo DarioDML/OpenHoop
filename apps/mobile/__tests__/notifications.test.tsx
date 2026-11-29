@@ -95,7 +95,7 @@ describe('Notification groups and goals', () => {
     expect(screen.getByTestId('mark-all-read')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('filter-goals'));
     expect(screen.queryByText('Sync failed')).toBeNull();
-    expect(screen.getByText('Weekly plan: 4 of 4 nights at 80%+.')).toBeTruthy();
+    expect(screen.getByText('Week review: 4 of 4 nights at 80%+.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('notifications-settings'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'notifications' } });
   });

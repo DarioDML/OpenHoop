@@ -166,6 +166,7 @@ export interface PlanInput {
   today: string;
   nowS: number;
   tzOffsetS: number;
+  closed?: boolean;
 }
 
 function dayStartUnix(day: string, tzOffsetS: number): number {
@@ -199,10 +200,10 @@ function countState(done: number, target: number, chances: number): GoalState {
   return target - done <= chances ? 'onTrack' : 'behind';
 }
 
-function dotFor(index: number, todayIndex: number, value: boolean | null): DotState {
+function dotFor(index: number, todayIndex: number, value: boolean | null, closed = false): DotState {
   if (index > todayIndex) return 'open';
   if (value === true) return 'hit';
-  if (index === todayIndex) return 'partial';
+  if (index === todayIndex && !closed) return 'partial';
   return value === null ? 'none' : 'miss';
 }
 
@@ -215,6 +216,8 @@ export function planWeek(plan: WeeklyPlan, input: PlanInput): PlanWeek {
   const byDay = new Map(input.days.map((d) => [d.day, d]));
   const stepsByDay = new Map(input.steps.map((s) => [s.day, s.steps]));
   const intervals = strengthIntervals(input.sessions, input.activities, input.nowS, input.today);
+  const closed = input.closed === true;
+  const todayChance = closed ? 0 : 1;
 
   const progress = (goal: PlanGoal): GoalProgress => {
     if (goal === 'loadDays') {
@@ -223,9 +226,9 @@ export function planWeek(plan: WeeklyPlan, input: PlanInput): PlanWeek {
         const value = day === undefined ? null : (day.load.value ?? day.loadSoFar ?? null);
         return value === null ? null : value >= LOAD_DAY_MIN;
       });
-      const dots = values.map((v, i) => dotFor(i, todayIndex, v));
+      const dots = values.map((v, i) => dotFor(i, todayIndex, v, closed));
       const done = dots.filter((d) => d === 'hit').length;
-      const chances = remaining + (dots[todayIndex] === 'hit' ? 0 : 1);
+      const chances = remaining + (dots[todayIndex] === 'hit' ? 0 : todayChance);
       return { goal, done, target: plan.loadDays, left: Math.max(0, plan.loadDays - done), state: countState(done, plan.loadDays, chances), dots, measured: values.filter((v) => v !== null).length };
     }
     if (goal === 'sleepScore') {
@@ -233,25 +236,25 @@ export function planWeek(plan: WeeklyPlan, input: PlanInput): PlanWeek {
         const score = byDay.get(k)?.sleep.score.value ?? null;
         return score === null ? null : score >= plan.sleepScoreMin;
       });
-      const dots = values.map((v, i) => (i === todayIndex && v === false ? 'miss' : dotFor(i, todayIndex, v)));
+      const dots = values.map((v, i) => (i === todayIndex && v === false ? 'miss' : dotFor(i, todayIndex, v, closed)));
       const done = dots.filter((d) => d === 'hit').length;
       const chances = remaining + (dots[todayIndex] === 'partial' ? 1 : 0);
       return { goal, done, target: plan.sleepNights, left: Math.max(0, plan.sleepNights - done), state: countState(done, plan.sleepNights, chances), dots, measured: values.filter((v) => v !== null).length };
     }
     if (goal === 'strength') {
       const minutes = keys.map((k) => strengthMinutesBetween(intervals, { start: dayStartUnix(k, input.tzOffsetS), end: dayStartUnix(k, input.tzOffsetS) + DAY_S }));
-      const dots = minutes.map((m, i) => dotFor(i, todayIndex, m > 0));
+      const dots = minutes.map((m, i) => dotFor(i, todayIndex, m > 0, closed));
       const done = minutes.slice(0, elapsed).reduce((a, b) => a + b, 0);
       const left = Math.max(0, plan.strengthMinutes - done);
-      const state: GoalState = left === 0 ? 'met' : left <= (remaining + 1) * STRENGTH_MINUTES_PER_DAY ? 'onTrack' : 'behind';
+      const state: GoalState = left === 0 ? 'met' : left <= (remaining + todayChance) * STRENGTH_MINUTES_PER_DAY ? 'onTrack' : 'behind';
       return { goal, done, target: plan.strengthMinutes, left, state, dots, measured: minutes.filter((m) => m > 0).length };
     }
     const values = keys.map((k) => stepsByDay.get(k) ?? byDay.get(k)?.steps ?? null);
-    const dots = values.map((v, i) => dotFor(i, todayIndex, v === null ? null : v >= plan.steps));
+    const dots = values.map((v, i) => dotFor(i, todayIndex, v === null ? null : v >= plan.steps, closed));
     const total = values.slice(0, elapsed).reduce<number>((sum, v) => sum + (v ?? 0), 0);
     const weekTarget = plan.steps * 7;
     const left = Math.max(0, weekTarget - total);
-    const state: GoalState = left === 0 ? 'met' : left <= (remaining + 1) * plan.steps * STEPS_CATCH_UP ? 'onTrack' : 'behind';
+    const state: GoalState = left === 0 ? 'met' : left <= (remaining + todayChance) * plan.steps * STEPS_CATCH_UP ? 'onTrack' : 'behind';
     return { goal, done: total, target: weekTarget, left, state, dots, measured: values.filter((v) => v !== null).length };
   };
 

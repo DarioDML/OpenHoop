@@ -232,6 +232,13 @@ describe('settings index', () => {
     expect(hrefOf('selfTest')).toBe('/band/diagnostics');
   });
 
+  it('finds the Week review, home of the reports, in both languages', () => {
+    expect(SETTINGS.find((setting) => setting.id === 'weekReview')?.href).toBe('/week?range=week');
+    expect(SEARCH_ONLY.has('weekReview')).toBe(true);
+    for (const query of ['reports', 'weekly report', 'monthly report', 'week review', 'plan']) expect(searchSettings(query, tEn).map((setting) => setting.id)).toContain('weekReview');
+    for (const query of ['rapporten', 'weekrapport', 'maandrapport', 'weekterugblik', 'weekplan']) expect(searchSettings(query, tNl).map((setting) => setting.id)).toContain('weekReview');
+  });
+
   it('finds Units and nothing else for "units"', () => {
     expect(searchSettings('units', tEn).map((setting) => setting.id)).toEqual(['units']);
     expect(searchSettings('  UNITS ', tEn).map((setting) => setting.id)).toEqual(['units']);

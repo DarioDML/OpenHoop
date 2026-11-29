@@ -67,8 +67,8 @@ jest.mock('expo-file-system', () => {
   return { Directory: MockDirectory, File: MockFile, Paths: { cache: new MockDirectory('cache') } };
 });
 
-import MonthlyReportScreen from '@/app/plan/monthly-report';
-import WeeklyReportScreen from '@/app/plan/weekly-report';
+import { MonthReviewScreen as MonthlyReportScreen } from './support/weekReview';
+import WeekReviewScreen from '@/app/week/index';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const band = { mean: 10, low: 7, high: 13, count: 20 };
@@ -157,7 +157,7 @@ describe('weekly report screen', () => {
   });
 
   it('shows a verdict, both charts and the stat grid', async () => {
-    await render(withAppData(<WeeklyReportScreen />));
+    await render(withAppData(<WeekReviewScreen />));
     expect(screen.getByTestId('report-verdict')).toBeTruthy();
     expect(screen.getByTestId('report-balance')).toBeTruthy();
     expect(screen.getByTestId('report-bedtimes')).toBeTruthy();
@@ -167,8 +167,8 @@ describe('weekly report screen', () => {
 
   it('shows Load on the 0–100 scale', async () => {
     const cur = periodStats(periodWindows(days, 7).current);
-    await render(withAppData(<WeeklyReportScreen />));
-    expect(screen.getByTestId('report-load')).toHaveTextContent(`Avg load${formatLoad(cur.load, 'en')}`);
+    await render(withAppData(<WeekReviewScreen />));
+    expect(screen.getByTestId('report-load')).toHaveTextContent(`Load (avg)${formatLoad(cur.load, 'en')}`);
     expect(screen.getByTestId('report-loaddays')).toHaveTextContent(/had a load of 33 or more\./);
     if (cur.peakLoad !== null) expect(screen.getByText(new RegExp(`^Highest load: ${formatLoad(cur.peakLoad.value, 'en')} on `))).toBeTruthy();
     expect(screen.getByTestId('report-row-load-value', { includeHiddenElements: true })).toHaveTextContent(/^\d{1,3}$/);
@@ -176,7 +176,7 @@ describe('weekly report screen', () => {
   });
 
   it('counts plan goals hit this week', async () => {
-    await render(withAppData(<WeeklyReportScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: defaultPlan(null) } }));
+    await render(withAppData(<WeekReviewScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: defaultPlan(null) } }));
     expect(screen.getByTestId('report-plan-value')).toHaveTextContent(/^\d\/3$/);
     expect(screen.getByText('goals hit')).toBeTruthy();
   });
@@ -185,26 +185,26 @@ describe('weekly report screen', () => {
     jest.mocked(isAvailableAsync).mockResolvedValue(true);
     jest.mocked(captureRef).mockResolvedValue('aGk=');
     jest.mocked(shareAsync).mockResolvedValue();
-    await render(withAppData(<WeeklyReportScreen />));
-    await fireEvent.press(screen.getByTestId('report-share'));
+    await render(withAppData(<WeekReviewScreen />));
+    await fireEvent.press(screen.getByTestId('week-share'));
     await fireEvent.press(screen.getByTestId('report-share-sheet-send'));
     await waitFor(() => expect(shareAsync).toHaveBeenCalledWith(expect.stringContaining('openhoop-week.png'), expect.objectContaining({ mimeType: 'image/png' })));
   });
 
   it('says so when sharing is not available', async () => {
     jest.mocked(isAvailableAsync).mockResolvedValue(false);
-    await render(withAppData(<WeeklyReportScreen />));
-    await fireEvent.press(screen.getByTestId('report-share'));
+    await render(withAppData(<WeekReviewScreen />));
+    await fireEvent.press(screen.getByTestId('week-share'));
     await fireEvent.press(screen.getByTestId('report-share-sheet-send'));
     await waitFor(() => expect(screen.getByTestId('report-share-sheet-error')).toHaveTextContent('Sharing is not available on this device.'));
     expect(shareAsync).not.toHaveBeenCalled();
   });
 
   it('hides the verdict and share when there are too few days', async () => {
-    await render(withAppData(<WeeklyReportScreen />, 'en', { days: days.slice(-2) }));
+    await render(withAppData(<WeekReviewScreen />, 'en', { days: days.slice(-2) }));
     expect(screen.getByTestId('report-few')).toBeTruthy();
     expect(screen.queryByTestId('report-verdict')).toBeNull();
-    expect(screen.queryByTestId('report-share')).toBeNull();
+    expect(screen.queryByTestId('week-share')).toBeNull();
   });
 });
 
@@ -230,7 +230,7 @@ describe('monthly report story', () => {
     expect(screen.getByTestId('report-load-chart')).toBeTruthy();
     expect(screen.getByTestId('report-loaddays')).toBeTruthy();
     expect(within(screen.getByTestId('report-load-chart')).getByText('100')).toBeTruthy();
-    expect(screen.getByTestId('report-load')).toHaveTextContent(`Avg load${formatLoad(periodStats(periodWindows(days, 30).current).load, 'en')}`);
+    expect(screen.getByTestId('report-load')).toHaveTextContent(`Load (avg)${formatLoad(periodStats(periodWindows(days, 30).current).load, 'en')}`);
     expect(screen.getByTestId('report-loaddays')).toHaveTextContent(/load of 33 or more/);
     await fireEvent.press(screen.getByTestId('report-next'));
     expect(screen.getByTestId('report-headline')).toHaveTextContent('Compared with the 30 days before.');
@@ -266,7 +266,7 @@ describe('report comparison rows', () => {
   });
 
   it('shows units without repeating the row title and a readable peak date', async () => {
-    await render(withAppData(<WeeklyReportScreen />));
+    await render(withAppData(<WeekReviewScreen />));
     const hidden = { includeHiddenElements: true };
     expect(screen.getByTestId('report-row-hrv-value', hidden)).toHaveTextContent(/^\d+ ms$/);
     expect(screen.getByTestId('report-row-restingHr-value', hidden)).toHaveTextContent(/^\d+ bpm$/);
@@ -276,7 +276,7 @@ describe('report comparison rows', () => {
   });
 
   it('reads each comparison row as one sentence with value, earlier value and trend', async () => {
-    await render(withAppData(<WeeklyReportScreen />));
+    await render(withAppData(<WeekReviewScreen />));
     const row = screen.getByTestId('report-row-hrv');
     expect(row.props.accessible).toBe(true);
     expect(row.props.accessibilityLabel).toMatch(/^HRV: \d+ ms(, before \d+ ms, (higher|lower|about the same))?\.$/);
@@ -285,7 +285,7 @@ describe('report comparison rows', () => {
 
   it('keeps the empty balance note inside the plot, clear of the axis', async () => {
     const noLoad = days.map((d) => ({ ...d, load: { ...d.load, value: null } }));
-    await render(withAppData(<WeeklyReportScreen />, 'en', { days: noLoad }));
+    await render(withAppData(<WeekReviewScreen />, 'en', { days: noLoad }));
     const empty = screen.getByTestId('report-balance-chart-empty');
     expect(StyleSheet.flatten(empty.props.style).left).toBeGreaterThan(10);
     expect(within(empty).getByText('No days with both readiness and load yet.')).toBeTruthy();

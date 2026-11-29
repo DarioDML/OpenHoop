@@ -15,7 +15,6 @@ import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
-import { NoDataScreen } from '@/ui/activity/parts';
 
 import { AppText } from '../AppText';
 import { BarChart } from '../BarChart';
@@ -24,13 +23,13 @@ import { Chip, type ChipTone } from '../Chip';
 import { Button } from '../controls';
 import { LineChart } from '../LineChart';
 import { Num } from '../Num';
-import { Screen } from '../Screen';
 import { GridTile, StatGrid } from '../StatGrid';
 import { radius, spacing, useTheme } from '../theme';
-import { goBack, IconButton, TopBar } from '../TopBar';
+import { goBack } from '../TopBar';
 import { formatDayRange } from './goals';
 import { ChangeRows, LoadDaysCard, tooFewText } from './reportParts';
 import { ReportShareSheet } from './ReportShareSheet';
+import { avgLabel, introText, spanText, type ReportBodyProps } from './WeeklyReport';
 
 const PAGES = 5;
 const MONTH = 30;
@@ -97,14 +96,13 @@ function PageDots({ page, onPick }: { page: number; onPick: (page: number) => vo
   );
 }
 
-export function MonthlyReport({ testID }: { testID: string }): ReactElement {
-  const { days, userData } = useAppData();
+export function MonthlyReportBody({ days, current: thisMonth, sharing, onCloseShare }: ReportBodyProps & { current: boolean }): ReactElement | null {
+  const { userData } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const [page, setPage] = useState(0);
-  const [sharing, setSharing] = useState(false);
   const last = days[days.length - 1];
-  if (last === undefined) return <NoDataScreen title={t('plan.monthly.title')} tint="home" />;
+  if (last === undefined) return null;
 
   const { current, previous } = periodWindows(days, MONTH);
   const cur = periodStats(current);
@@ -114,6 +112,7 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
   const range = formatDayRange(current[0]?.day ?? last.day, last.day, language);
   const missing = t('plan.report.notMeasured');
+  const labels = { sleepScore: avgLabel(t, 'sleepScore'), readiness: avgLabel(t, 'readiness'), hrv: avgLabel(t, 'hrv'), load: avgLabel(t, 'load'), sleep: avgLabel(t, 'asleep') };
 
   const sleepScore = averageSleepScore(current);
   const consistency = averageConsistency(current);
@@ -139,9 +138,9 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
       return (
         <>
           <StatGrid>
-            <GridTile label={t('plan.month.avgSleepScore')} value={tiles.sleepScore.value} unit="%" missing={missing} chip={tiles.sleepScore.chip} testID="report-sleepscore" />
-            <GridTile label={t('plan.report.avgReadiness')} value={tiles.readiness.value} unit="%" missing={missing} chip={tiles.readiness.chip} testID="report-readiness" />
-            <GridTile label={t('plan.month.avgHrv')} value={tiles.hrv.value} unit={t('unit.ms')} missing={missing} chip={tiles.hrv.chip} testID="report-hrv" />
+            <GridTile label={labels.sleepScore} value={tiles.sleepScore.value} unit="%" missing={missing} chip={tiles.sleepScore.chip} testID="report-sleepscore" />
+            <GridTile label={labels.readiness} value={tiles.readiness.value} unit="%" missing={missing} chip={tiles.readiness.chip} testID="report-readiness" />
+            <GridTile label={labels.hrv} value={tiles.hrv.value} unit={t('unit.ms')} missing={missing} chip={tiles.hrv.chip} testID="report-hrv" />
             <GridTile label={t('plan.report.loadDays')} value={tiles.loadDays.value} chip={tiles.loadDays.chip} testID="report-loaddays-tile" />
           </StatGrid>
           {!comparable ? (
@@ -209,7 +208,7 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
         <>
           <Card>
             <AppText variant="capSmall" muted>
-              {t('plan.report.sleepAvg')}
+              {termName('asleep', t)}
             </AppText>
             <LineChart
               data={current.map((d) => (d.sleep.asleepS === null ? null : d.sleep.asleepS / 3600))}
@@ -222,8 +221,8 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
             />
           </Card>
           <StatGrid>
-            <GridTile label={t('plan.report.sleepAvg')} value={cur.sleepH === null ? null : formatHm(cur.sleepH * 3600)} missing={missing} testID="report-sleep" />
-            <GridTile label={t('plan.month.avgSleepScore')} value={sleepScore === null ? null : fmt(sleepScore)} unit="%" missing={missing} />
+            <GridTile label={labels.sleep} value={cur.sleepH === null ? null : formatHm(cur.sleepH * 3600)} missing={missing} testID="report-sleep" />
+            <GridTile label={labels.sleepScore} value={sleepScore === null ? null : fmt(sleepScore)} unit="%" missing={missing} />
             <GridTile label={termName('consistency', t)} value={consistency === null ? null : fmt(consistency)} unit="%" missing={missing} />
           </StatGrid>
           <ChangeRows current={cur} previous={prev} comparable={comparable} previousCount={previous.length} only={['sleep']} />
@@ -240,7 +239,7 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
             <BarChart data={current.map((d) => toDisplayLoadOrNull(d.load.value))} max={LOAD_DISPLAY_MAX} formatTick={(v) => fmt(v)} startLabel={current[0] ? shortDate(current[0].day, language) : undefined} endLabel={shortDate(last.day, language)} testID="report-load-chart" />
           </Card>
           <StatGrid>
-            <GridTile label={t('plan.report.avgLoad')} value={cur.load === null ? null : formatLoad(cur.load, language)} missing={missing} testID="report-load" />
+            <GridTile label={labels.load} value={cur.load === null ? null : formatLoad(cur.load, language)} missing={missing} testID="report-load" />
             <GridTile label={t('plan.report.loadDays')} value={fmt(cur.loadDays)} />
           </StatGrid>
           <LoadDaysCard stats={cur} total={current.length} />
@@ -252,29 +251,22 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
   };
 
   return (
-    <Screen
-      tint="home"
-      testID={testID}
-      header={
-        <>
-          <TopBar title={t('plan.monthly.title')} right={enough ? <IconButton icon="share" label={t('plan.share.title')} onPress={() => setSharing(true)} testID="report-share" /> : undefined} />
-          {enough ? (
-            <View style={{ gap: 10 }}>
-              <AppText variant="cap" soft testID="report-page-label">
-                {t('plan.month.pageRange', { page: page + 1, total: PAGES, range })}
-              </AppText>
-              <AppText variant="h2" accessibilityRole="header" testID="report-headline">
-                {headline}
-              </AppText>
-              <PageDots page={page} onPick={setPage} />
-            </View>
-          ) : (
-            <AppText variant="lead" soft>
-              {t('plan.monthly.intro', { count: current.length })}
-            </AppText>
-          )}
-        </>
-      }>
+    <View style={{ gap: spacing.md }} testID="monthly-report">
+      {enough ? (
+        <View style={{ gap: 10 }}>
+          <AppText variant="cap" soft testID="report-page-label">
+            {t('plan.month.pageRange', { page: page + 1, total: PAGES, range: spanText(t, current.length, thisMonth, range) })}
+          </AppText>
+          <AppText variant="h2" accessibilityRole="header" testID="report-headline">
+            {headline}
+          </AppText>
+          <PageDots page={page} onPick={setPage} />
+        </View>
+      ) : (
+        <AppText variant="lead" soft>
+          {introText(t, language, 30, current.length, thisMonth, last.day)}
+        </AppText>
+      )}
       {!enough ? (
         <Card testID="report-few">
           <AppText variant="body" muted>
@@ -297,20 +289,20 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
       {enough ? (
         <ReportShareSheet
           visible={sharing}
-          onClose={() => setSharing(false)}
+          onClose={onCloseShare}
           title={t('plan.monthly.title')}
           range={range}
           headline={headlines[0] ?? ''}
           fileName="openhoop-month.png"
           testID="report-share-sheet"
           stats={[
-            { label: t('plan.month.avgSleepScore'), value: tiles.sleepScore.value ?? missing, unit: tiles.sleepScore.value === null ? undefined : '%' },
-            { label: t('plan.report.avgReadiness'), value: tiles.readiness.value ?? missing, unit: tiles.readiness.value === null ? undefined : '%' },
-            { label: t('plan.month.avgHrv'), value: tiles.hrv.value ?? missing, unit: tiles.hrv.value === null ? undefined : t('unit.ms') },
+            { label: labels.sleepScore, value: tiles.sleepScore.value ?? missing, unit: tiles.sleepScore.value === null ? undefined : '%' },
+            { label: labels.readiness, value: tiles.readiness.value ?? missing, unit: tiles.readiness.value === null ? undefined : '%' },
+            { label: labels.hrv, value: tiles.hrv.value ?? missing, unit: tiles.hrv.value === null ? undefined : t('unit.ms') },
             { label: t('plan.report.loadDays'), value: tiles.loadDays.value },
           ]}
         />
       ) : null}
-    </Screen>
+    </View>
   );
 }

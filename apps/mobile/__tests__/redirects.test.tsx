@@ -20,6 +20,10 @@ import LoadTrendsRedirect from '@/app/load/trends';
 import LoadWeekRedirect from '@/app/load/week';
 import StepsRedirect from '@/app/steps';
 import MoreRedirect from '@/app/more';
+import PlanRedirect from '@/app/plan/index';
+import PlanMonthlyRedirect from '@/app/plan/monthly-report';
+import PlanSetupRedirect from '@/app/plan/setup';
+import PlanWeeklyRedirect from '@/app/plan/weekly-report';
 import RecoveryRedirect from '@/app/recovery/index';
 import RecoveryImpactsRedirect from '@/app/recovery/impacts';
 import RecoveryTrendsRedirect from '@/app/recovery/trends';
@@ -76,6 +80,7 @@ describe('retired routes', () => {
     ['/profile/achievements', AchievementsRedirect, '/you/achievements'],
     ['/settings/accuracy', AccuracyRedirect, '/you/accuracy'],
     ['/settings/import', ImportRedirect, '/you/data'],
+    ['/plan/setup', PlanSetupRedirect, '/week/setup'],
     ['/health/vitals', VitalsRedirect, '/health'],
   ];
 
@@ -213,6 +218,9 @@ describe('retired routes that open a section', () => {
     ['/sleep/jet-lag', SleepJetLagRedirect, '/sleep/tonight', { section: 'trip' }],
     ['/sleep/last-night', SleepLastNightRedirect, '/sleep', { range: 'day' }],
     ['/sleep/trends', SleepTrendsRedirect, '/sleep', { range: 'week' }],
+    ['/plan', PlanRedirect, '/week', { range: 'week' }],
+    ['/plan/weekly-report', PlanWeeklyRedirect, '/week', { range: 'week' }],
+    ['/plan/monthly-report', PlanMonthlyRedirect, '/week', { range: 'month' }],
   ];
 
   it.each(cases)('%s redirects and keeps its query', async (_old, Route, target, extra) => {
