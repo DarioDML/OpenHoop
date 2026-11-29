@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import { formatLongDay, indexOfDay } from '@/data/dailyDerived';
 import { useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
-import { RANGE_KEYS, type RangeKey } from '@/data/viewRange';
+import { RANGE_KEYS } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { HeaderButton } from '@/ui/AppHeader';

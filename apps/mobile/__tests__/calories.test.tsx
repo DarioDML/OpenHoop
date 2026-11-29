@@ -9,6 +9,7 @@ import { addDays, weekStart } from '@/data/derived';
 import { translate } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { formatDuration, formatNumber } from '@/lib/format';
+import type { BarChart as RealBarChart } from '@/ui/BarChart';
 import type { DayRecord } from '@openhoop/core';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
@@ -30,9 +31,9 @@ jest.mock('react-native-safe-area-context', () => ({
 const mockBarData: Array<ReadonlyArray<number | null>> = [];
 
 jest.mock('@/ui/BarChart', () => {
-  const actual = jest.requireActual<typeof import('@/ui/BarChart')>('@/ui/BarChart');
+  const actual = jest.requireActual<{ BarChart: typeof RealBarChart }>('@/ui/BarChart');
   return {
-    BarChart: (props: Parameters<typeof actual.BarChart>[0]) => {
+    BarChart: (props: Parameters<typeof RealBarChart>[0]) => {
       mockBarData.push(props.data);
       return actual.BarChart(props);
     },
