@@ -49,6 +49,7 @@ import {
   listLabResults,
   listRoute,
   loadReference,
+  lastVendorImportS,
   listVendorData,
   clearPregnancy,
   deleteAllCycleData,
@@ -323,6 +324,7 @@ export interface Snapshot {
   labResults: LabResult[];
   cuffReadings: CuffReading[];
   vendorData: VendorData;
+  vendorImportedAt: number | null;
   algoChoices: AlgoChoices;
   calculation: CalculationState;
   cycle: CycleData;
@@ -506,6 +508,7 @@ export class AppController {
       labResults: [],
       cuffReadings: [],
       vendorData: emptyVendorData(),
+      vendorImportedAt: null,
       algoChoices: {},
       calculation: IDLE_CALCULATION,
       cycle: emptyCycleData(),
@@ -658,6 +661,7 @@ export class AppController {
     const labResults = await listLabResults(this.app.driver);
     const cuffReadings = await listCuffReadings(this.app.driver);
     const vendorData = await listVendorData(this.app.driver);
+    const vendorImportedAt = await lastVendorImportS(this.app.driver);
     const algoChoices = await loadAlgoChoices(store);
     const cycle = await loadCycleData(this.app.driver);
     const strength = await listStrengthData(this.app.driver);
@@ -671,6 +675,7 @@ export class AppController {
       labResults,
       cuffReadings,
       vendorData,
+      vendorImportedAt,
       algoChoices,
       cycle,
       inbox: this.notificationState.inbox,
@@ -1060,16 +1065,20 @@ export class AppController {
     });
   }
 
-  private async recompute(deviceId: number, from: number | null): Promise<void> {
+  private async recompute(deviceId: number, from: number | null, onProgress?: (done: number, total: number) => void): Promise<void> {
     const { store } = this.requireApp();
     this.patch({ syncProgress: this.progressView('compute', this.snapshot.syncProgress?.chunks ?? 0, null, 0, 0) });
-    await recomputeDays(store, {
-      deviceId,
-      from: from ?? 0,
-      to: Number.MAX_SAFE_INTEGER,
-      profile: this.analyticsProfile(),
-      tzOffsetS: deviceTzOffsetS(new Date()),
-    });
+    await recomputeDays(
+      store,
+      {
+        deviceId,
+        from: from ?? 0,
+        to: Number.MAX_SAFE_INTEGER,
+        profile: this.analyticsProfile(),
+        tzOffsetS: deviceTzOffsetS(new Date()),
+      },
+      onProgress,
+    );
     await this.refreshActivityMetrics(deviceId, from);
     await this.refreshDays();
   }
@@ -1552,7 +1561,9 @@ export class AppController {
         if (deviceId === undefined) return;
         this.patch({ syncProgress: this.progressView('compute', 0, null, 0, 0) });
         try {
-          await this.recompute(deviceId, null);
+          await this.recompute(deviceId, null, (done, total) => {
+            this.patch({ syncProgress: this.progressView('compute', 0, null, done, total) });
+          });
         } finally {
           this.patch({ syncProgress: null });
         }
@@ -1769,7 +1780,7 @@ export class AppController {
         const { driver } = this.requireApp();
         const parsed = parseVendorSources(files);
         const written = await upsertVendorData(driver, vendorFrom(parsed.data, options.fromDay ?? null), nowSeconds());
-        this.patch({ vendorData: await listVendorData(driver) });
+        this.patch({ vendorData: await listVendorData(driver), vendorImportedAt: await lastVendorImportS(driver) });
         return summariseImport(parsed, written, rejected);
       } catch (error) {
         this.fail(error);
@@ -1784,7 +1795,7 @@ export class AppController {
     const run = this.userDataChain.then(async () => {
       try {
         await clearVendorData(this.requireApp().driver);
-        this.patch({ vendorData: emptyVendorData() });
+        this.patch({ vendorData: emptyVendorData(), vendorImportedAt: null });
         return true;
       } catch (error) {
         this.fail(error);

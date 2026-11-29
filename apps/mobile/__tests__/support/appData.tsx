@@ -97,6 +97,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     strengthActions: fixtureStrengthActions(),
     journalNotes: [],
     vendorData: { cycles: [], sleeps: [], workouts: [], journal: [] },
+    vendorImportedAt: null,
     algoChoices: {},
     calculation: IDLE_CALCULATION,
     scan: async () => [],

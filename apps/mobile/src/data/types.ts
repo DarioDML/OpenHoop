@@ -268,6 +268,7 @@ export interface AppData {
   strengthActions: StrengthActions;
   journalNotes: JournalNote[];
   vendorData: VendorData;
+  vendorImportedAt: number | null;
   algoChoices: AlgoChoices;
   calculation: CalculationState;
   notice: Notice | null;
