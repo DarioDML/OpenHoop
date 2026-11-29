@@ -116,6 +116,16 @@ describe.each(VITAL_SLUGS)('the %s page', (slug: VitalSlug) => {
   });
 });
 
+describe('night curve with nothing inside the sleep periods', () => {
+  it('gives the no-values reason instead of waiting forever', async () => {
+    const outside = (night?.onset ?? 0) - 7200;
+    const hrvSeries = jest.fn(async () => Array.from({ length: 6 }, (_, i) => ({ t: outside + i * 300, ms: 50 })));
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, hrvSeries }));
+    expect(await screen.findByText(translate('en', 'vital.curve.none'))).toBeTruthy();
+  });
+});
+
 describe('Method and raw data', () => {
   it('HRV names the standard calculation and links to change it', async () => {
     mockParams = { vital: 'hrv' };

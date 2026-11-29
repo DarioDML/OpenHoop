@@ -1,3 +1,4 @@
+import { STAGE_EPOCH_S } from '@openhoop/analytics';
 import type { StageEpochRow } from '@openhoop/core';
 import { View } from 'react-native';
 
@@ -46,7 +47,7 @@ function stageRuns(stages: readonly StageEpochRow[], span: NightSpan): StageRun[
   const runs: StageRun[] = [];
   const inside = stages.filter((s) => s.t >= span.from && s.t < span.to);
   inside.forEach((epoch, i) => {
-    const end = Math.min(inside[i + 1]?.t ?? span.to, epoch.t + 30, span.to);
+    const end = Math.min(inside[i + 1]?.t ?? span.to, epoch.t + STAGE_EPOCH_S, span.to);
     const last = runs[runs.length - 1];
     if (last !== undefined && last.stage === epoch.stage && last.to === epoch.t) last.to = end;
     else runs.push({ stage: epoch.stage, from: epoch.t, to: end });
