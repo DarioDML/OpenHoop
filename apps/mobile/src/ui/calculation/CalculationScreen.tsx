@@ -138,7 +138,7 @@ export function CalculationScreen({ metric }: Props): ReactElement {
   const [windowDays, setWindowDays] = useState<WindowValue>('30');
   const [showReference, setShowReference] = useState(true);
   const [confirming, setConfirming] = useState(false);
-  const [switchedTo, setSwitchedTo] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
   const [kept, setKept] = useState<PreviewSeries | null>(null);
 
   const ours = calculation.metric === metric;
@@ -172,14 +172,14 @@ export function CalculationScreen({ metric }: Props): ReactElement {
   const today = todayIso(new Date(explain.nowS() * 1000));
 
   const pick = (algo: string): void => {
-    if (algo !== selected) setSwitchedTo(null);
+    if (algo !== selected) setDone(false);
     setSelected(algo);
   };
 
   const switchTo = async (algo: string | null): Promise<void> => {
     setConfirming(false);
-    await setAlgoChoice(metric, algo);
-    setSwitchedTo(algo);
+    setDone(false);
+    setDone(await setAlgoChoice(metric, algo));
   };
 
   const axis = (): readonly [string, string, string] => {
@@ -290,7 +290,7 @@ export function CalculationScreen({ metric }: Props): ReactElement {
           <Button label={t('calc.retry')} variant="soft" compact onPress={() => void switchTo(failure.algo)} style={{ alignSelf: 'flex-start' }} testID="calc-switch-retry" />
         </View>
       )}
-      {switchedTo !== null && switchedTo === activeAlgo && !busy ? (
+      {done && !busy ? (
         <View testID="calc-done" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 14, borderRadius: radius.md, backgroundColor: colors.positiveSoft }}>
           <Icon name="check" size={22} color={colors.positive} strokeWidth={2.25} />
           <View style={{ flex: 1, gap: spacing.xs }}>

@@ -218,6 +218,33 @@ describe('choose a calculation', () => {
     expect(screen.getByText(`All ${DAYS} days were recalculated. Switch back here whenever you like.`)).toBeTruthy();
   });
 
+  it('says the history was recalculated only once the switch has finished', async () => {
+    let finish = (_ok: boolean): void => undefined;
+    setAlgoChoice.mockImplementationOnce(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    const { rerender } = await render(view({ calculation: ready() }));
+    await fireEvent.press(screen.getByTestId('calc-use'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('calc-confirm-use'));
+    });
+    await rerender(view({ algoChoices: { readiness: OPTION }, calculation: { status: 'idle', metric: null, preview: null } }));
+    expect(screen.queryByTestId('calc-done')).toBeNull();
+    await act(async () => {
+      finish(true);
+    });
+    expect(screen.getByText('Now using Another calculation')).toBeTruthy();
+  });
+
+  it('done follows the result of the switch, not the calculation in use', async () => {
+    setAlgoChoice.mockResolvedValueOnce(false);
+    const { rerender } = await render(view({ calculation: ready() }));
+    await fireEvent.press(screen.getByTestId('calc-use'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('calc-confirm-use'));
+    });
+    await rerender(view({ algoChoices: { readiness: OPTION }, calculation: { status: 'idle', metric: null, preview: null } }));
+    expect(screen.queryByTestId('calc-done')).toBeNull();
+  });
+
   it('a switch that did not finish shows no success and offers a retry', async () => {
     setAlgoChoice.mockResolvedValueOnce(false);
     const { rerender } = await render(view({ calculation: ready() }));
