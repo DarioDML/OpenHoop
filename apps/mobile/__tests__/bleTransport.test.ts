@@ -35,6 +35,7 @@ jest.mock('react-native-ble-manager', () => {
       requestConnectionPriority: jest.fn(() => Promise.resolve(true)),
       getMaximumWriteValueLengthForWithResponse: jest.fn(() => Promise.resolve(182)),
       write: jest.fn(() => Promise.resolve()),
+      readRSSI: jest.fn(() => Promise.resolve(-61)),
       getBondedPeripherals: jest.fn(() => Promise.reject(new Error('not supported'))),
       createBond: jest.fn(() => Promise.reject(new Error('not supported'))),
       onDidUpdateState: jest.fn((listener: StateListener) => {
@@ -139,5 +140,26 @@ describe('BleManagerTransport on Android', () => {
     await expect(transport.bond()).resolves.toBe('bonded');
     expect(ble.requestMTU).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF', 247);
     expect(ble.write).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF', 'fd4b0001', 'fd4b0002', [0], 244);
+  });
+});
+
+describe('BleManagerTransport signal strength', () => {
+  it('reads the signal strength of the connected band', async () => {
+    const transport = new BleManagerTransport();
+    await expect(transport.readRssi()).resolves.toBeNull();
+    await transport.connect('peripheral-uuid');
+    await expect(transport.readRssi()).resolves.toBe(-61);
+    expect(ble.readRSSI).toHaveBeenCalledWith('peripheral-uuid');
+  });
+
+  it('returns null for a positive, zero or NaN reading and for a failed read', async () => {
+    const transport = new BleManagerTransport();
+    await transport.connect('peripheral-uuid');
+    for (const value of [12, 0, Number.NaN]) {
+      ble.readRSSI.mockResolvedValueOnce(value);
+      await expect(transport.readRssi()).resolves.toBeNull();
+    }
+    ble.readRSSI.mockRejectedValueOnce(new Error('gone'));
+    await expect(transport.readRssi()).resolves.toBeNull();
   });
 });

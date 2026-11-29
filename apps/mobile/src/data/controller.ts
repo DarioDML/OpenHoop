@@ -228,7 +228,7 @@ import { removeLeftoverReports } from './reportFiles';
 import { removeLeftoverCuffFiles } from './cuffShare';
 import { removeCsvFolder, shareCsvFile } from './csvShare';
 import { bandEventViews } from './bandEvents';
-import { parseSignal, serializeSignal, signalKey } from './bandSignal';
+import { SignalMemory } from './bandSignal';
 import { mainPeriod } from './dailyDerived';
 import { historySamplesCsv, historySamplesFileName, historySamplesView, type HistorySamplesView } from './historySamples';
 import { removeLeftoverEcgFiles } from './ecgShare';
@@ -476,8 +476,7 @@ export class AppController {
   private backlogPages: number | null = null;
   private lastSyncAt: number | null = null;
   private lastSyncCounts: SyncCounts | null = null;
-  private signal: SignalSeen | null = null;
-  private readonly scanned = new Map<string, number>();
+  private readonly signals = new SignalMemory(nowSeconds);
   private chain: Promise<unknown> = Promise.resolve();
   private userDataChain: Promise<void> = Promise.resolve();
   private syncRun: Promise<void> | null = null;
@@ -783,7 +782,7 @@ export class AppController {
     this.batteryPack = null;
     this.bandStatus = null;
     this.hrBroadcast = null;
-    this.signal = bleId === null ? null : parseSignal(await store.getSetting(signalKey(bleId)));
+    await this.signals.load(store, bleId);
     let armed: ArmedAlarm | null = null;
     let alarmEvents: AlarmView['events'] = [];
     let ecgRecordings: EcgSummary[] = [];
@@ -805,14 +804,6 @@ export class AppController {
     this.patch({ settings: { ...this.snapshot.settings, ownerSince }, alarm: { ...this.snapshot.alarm, armed, events: alarmEvents, problem: null }, ecgRecordings });
     this.patchDevice();
     await this.refreshDays();
-  }
-
-  private async rememberSignal(bleId: string, rssi: number, source: SignalSeen['source']): Promise<void> {
-    const seen: SignalSeen = { rssi, at: nowSeconds(), source };
-    const stored = parseSignal(serializeSignal(seen));
-    if (stored === null) return;
-    await this.requireApp().store.setSetting(signalKey(bleId), serializeSignal(stored));
-    this.signal = stored;
   }
 
   private lockKey(deviceId: number): string {
@@ -984,8 +975,7 @@ export class AppController {
       }
       await this.streams.attach(conn);
       this.battery = await session.battery().catch(() => hello.batteryPercent);
-      const rssi = transport.readRssi === undefined ? null : await transport.readRssi().catch(() => null);
-      if (rssi !== null) await this.rememberSignal(bleId, rssi, 'connection');
+      await this.signals.atConnection(store, bleId, transport);
       this.setConnection('connected');
       return conn;
     } catch (error) {
@@ -1186,7 +1176,7 @@ export class AppController {
       const source = this.snapshot.settings.dataSource;
       const transport = await this.transportFor(source);
       const found = await transport.scan(SCAN_MS);
-      for (const device of found) if (device.rssi !== null) this.scanned.set(device.id, device.rssi);
+      this.signals.noteScan(found);
       return found.map((device) => ({ id: device.id, name: device.name ?? device.id, rssi: device.rssi ?? 0 }));
     } catch (error) {
       throw toAppError(error);
@@ -1201,8 +1191,7 @@ export class AppController {
       const { store } = this.requireApp();
       await this.stopLiveInternal();
       await this.dropConnection();
-      const scannedRssi = this.scanned.get(bandId);
-      if (scannedRssi !== undefined) await this.rememberSignal(bandId, scannedRssi, 'pairing');
+      await this.signals.atPairing(store, bandId);
       try {
         const conn = await this.openConnection(bandId, ownerSinceUnix);
         if (this.snapshot.settings.dataSource === 'band') await store.setSetting(SETTING_KEYS.bandBleId, bandId);
@@ -2772,7 +2761,7 @@ export class AppController {
     }
   };
 
-  lastSignal = (): SignalSeen | null => this.signal;
+  lastSignal = (): SignalSeen | null => this.signals.current();
 
   private lastNight(): { from: number; to: number } | null {
     for (let i = this.snapshot.days.length - 1; i >= 0; i--) {
@@ -2840,6 +2829,7 @@ export class AppController {
     setThemePreference(wiped.userData.theme);
     this.deviceRow = null;
     this.demoBand = null;
+    this.signals.clear();
     this.connection = 'disconnected';
     this.patch(wiped);
     await this.loadActiveDevice();
