@@ -1,0 +1,27 @@
+import { displayLoadRange, displayLoadThreshold, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
+
+describe('loadDisplay', () => {
+  it('maps the 0–21 model scale onto 0–100', () => {
+    expect(LOAD_DISPLAY_MAX).toBe(100);
+    expect(toDisplayLoad(21)).toBe(100);
+    expect(toDisplayLoad(7)).toBe(33);
+    expect(toDisplayLoad(10.5)).toBe(50);
+    expect(toDisplayLoad(0)).toBe(0);
+  });
+
+  it('clamps values outside the model scale', () => {
+    expect(toDisplayLoad(25)).toBe(100);
+    expect(toDisplayLoad(-3)).toBe(0);
+  });
+
+  it('formats a whole number, or a dash when missing', () => {
+    expect(formatLoad(null, 'en')).toBe('–');
+    expect(formatLoad(12.6, 'en')).toBe('60');
+    expect(formatLoad(12.6, 'nl')).toBe('60');
+  });
+
+  it('scales ranges and thresholds', () => {
+    expect(displayLoadRange(7, 10.5)).toEqual({ low: 33, high: 50 });
+    expect(displayLoadThreshold(7)).toBe(33);
+  });
+});
