@@ -186,6 +186,16 @@ describe('what the coach sees', () => {
     expect(prompt).not.toMatch(/sim:|WHOOP|serial/i);
   });
 
+  it('gives the coach Load on the 0–100 scale', () => {
+    const latest = days[days.length - 1];
+    if (!latest) throw new Error('fixture has no days');
+    const day = { ...latest, load: { ...latest.load, value: 10.5 } };
+    const summary = buildDataSummary([day], today);
+    expect(summary).toContain('load (0-100, level');
+    expect(summary).not.toContain('0-21');
+    expect(summary.split('\n').find((line) => line.startsWith(`${day.day} |`))?.split(' | ')[3]).toBe('50');
+  });
+
   it('marks missing values and says when there are no days', () => {
     const latest = days[days.length - 1];
     if (!latest) throw new Error('fixture has no days');

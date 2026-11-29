@@ -30,9 +30,9 @@ describe('plan and profile plurals', () => {
 
   it('uses the singular for a one-day or one-night target', () => {
     const plan = { ...defaultPlan(null), loadDays: 1, sleepNights: 1 };
-    expect(goalTarget(en, plan, 'loadDays', fmt)).toBe('1 day with a load of 7 or more');
+    expect(goalTarget(en, plan, 'loadDays', fmt)).toBe('1 day with a load of 33 or more');
     expect(goalTarget(en, plan, 'sleepScore', fmt)).toBe(`${plan.sleepScoreMin}% or higher, 1 night`);
-    expect(goalTarget(nl, { ...plan, loadDays: 3 }, 'loadDays', fmt)).toBe('3 dagen met een belasting van 7 of meer');
+    expect(goalTarget(nl, { ...plan, loadDays: 3 }, 'loadDays', fmt)).toBe('3 dagen met een belasting van 33 of meer');
   });
 
   it('describes first-tier badges in the singular', () => {

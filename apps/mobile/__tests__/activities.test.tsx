@@ -21,6 +21,7 @@ import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultUserData } from '@/data/userData';
 import { activeSeconds, hudFor, IDLE_SESSION, liveReducer, sessionWindow, type LiveSession } from '@/data/liveSession';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
+import { toDisplayLoad } from '@/lib/loadDisplay';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
@@ -336,7 +337,7 @@ describe('activity details, edit and delete with undo', () => {
   it('shows the load and zones of an own activity', async () => {
     mockParams = { id: '7' };
     await render(withAppData(<ActivityDetailsScreen />, 'en', { activities: [activity({ note: 'hills' })] }));
-    expect(screen.getByTestId('detail-load')).toHaveTextContent(/6\.2/);
+    expect(screen.getByTestId('detail-load')).toHaveTextContent(/30/);
     expect(screen.getByTestId('detail-note')).toHaveTextContent('hills');
     expect(screen.queryByTestId('detail-no-load')).toBeNull();
     expect(screen.getByTestId('detail-calories-value')).toHaveTextContent(/No value|profile/i);
@@ -431,8 +432,8 @@ describe('activity details, edit and delete with undo', () => {
 
   it('lists own activities with their load on the Load screen', async () => {
     await render(withAppData(<LoadScreen />, 'en', { activities: [activity()] }));
-    expect(screen.getByTestId('entry-a:7-load')).toHaveTextContent('6.2');
-    expect(screen.getByTestId('entry-a:7').props.accessibilityLabel).toMatch(/Load 6\.2/);
+    expect(screen.getByTestId('entry-a:7-load')).toHaveTextContent('30');
+    expect(screen.getByTestId('entry-a:7').props.accessibilityLabel).toMatch(/Load 30$/);
   });
 });
 
@@ -525,7 +526,7 @@ describe('live activity screen', () => {
     jest.spyOn(Date, 'now').mockReturnValue(latest.end * 1000);
     await render(withAppData(<LiveActivityScreen />, 'en', { profile: { birthYear: null, maxHeartRate: 200 } }));
     const isToday = latest.day === unixToIsoDate(latest.end, deviceTzOffsetS(new Date(latest.end * 1000))) && latest.load.value !== null;
-    if (isToday) expect(screen.getByTestId('live-target-value')).toHaveTextContent(new RegExp(String(latest.load.value).replace('.', '\\.')));
+    if (isToday && latest.load.value !== null) expect(screen.getByTestId('live-target-value')).toHaveTextContent(new RegExp(`\\b${toDisplayLoad(latest.load.value)}\\b`));
     else expect(screen.getByTestId('live-target')).toBeTruthy();
   });
 });

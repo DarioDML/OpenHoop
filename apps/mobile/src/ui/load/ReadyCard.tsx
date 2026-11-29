@@ -9,7 +9,7 @@ import { MAX_ESTIMATE_MIN, readyAdvice, type ReadyAdvice } from '@/data/loadDeri
 import type { Language } from '@/data/types';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { AppText, WordFitText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -21,7 +21,7 @@ import { radius, readinessBand, readinessColor, spacing, useTheme } from '@/ui/t
 import { useLoadBuzz, type LoadToday } from './useLoadToday';
 
 export function adviceText(t: TFunction, language: Language, advice: ReadyAdvice, today: LoadToday): string {
-  const fmt = (v: number): string => formatNumber(v, 1, language);
+  const fmt = (v: number): string => formatLoad(v, language);
   switch (advice.kind) {
     case 'calibrating':
       return t('loadScreen.advice.calibrating');
@@ -120,7 +120,7 @@ export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
   const title = band === null ? t('loadScreen.ready.today') : band === 'low' ? t('loadScreen.ready.easy') : t('loadScreen.ready.perform');
   const usual = today.targetsHidden ? null : loadTargetBand(days);
   const status = rangeStatus(today.value, usual);
-  const fmt = (v: number): string => formatNumber(v, 1, language);
+  const fmt = (v: number): string => formatLoad(v, language);
 
   return (
     <Card testID="load-ready" style={{ gap: 10 }}>

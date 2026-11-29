@@ -79,7 +79,7 @@ describe('profile screen', () => {
     expect(screen.getByTestId('profile-body-age')).toBeTruthy();
     expect(screen.getByTestId('profile-level-value')).toHaveTextContent(String(levelOf(achievements(days)).level));
     for (const id of ['streak-load', 'streak-readiness', 'streak-sleep', 'profile-streak', 'life-nights', 'life-workouts', 'life-steps', 'life-worn']) expect(screen.getByTestId(id)).toBeTruthy();
-    expect(screen.getByText('Load 7+ days')).toBeTruthy();
+    expect(screen.getByText('Load 33+ days')).toBeTruthy();
     expect(screen.getByText('Sleep score 70%+')).toBeTruthy();
   });
 

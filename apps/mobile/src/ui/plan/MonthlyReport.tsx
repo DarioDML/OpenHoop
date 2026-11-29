@@ -13,6 +13,7 @@ import { countKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { NoDataScreen } from '@/ui/activity/parts';
 
 import { AppText } from '../AppText';
@@ -158,7 +159,7 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
                 <AppText variant="label" muted>
                   {[
                     best.asleepS === null ? null : t('plan.month.bestSleep', { time: formatHm(best.asleepS) }),
-                    best.load === null ? null : t('plan.month.bestLoad', { value: fmt(best.load, 1) }),
+                    best.load === null ? null : t('plan.month.bestLoad', { value: formatLoad(best.load, language) }),
                     journalLine(t, userData.journal, best.day),
                   ]
                     .filter((part): part is string => part !== null)
@@ -235,10 +236,10 @@ export function MonthlyReport({ testID }: { testID: string }): ReactElement {
             <AppText variant="capSmall" muted>
               {t('score.load')}
             </AppText>
-            <BarChart data={current.map((d) => d.load.value)} max={21} formatTick={(v) => fmt(v)} startLabel={current[0] ? shortDate(current[0].day, language) : undefined} endLabel={shortDate(last.day, language)} testID="report-load-chart" />
+            <BarChart data={current.map((d) => toDisplayLoadOrNull(d.load.value))} max={LOAD_DISPLAY_MAX} formatTick={(v) => fmt(v)} startLabel={current[0] ? shortDate(current[0].day, language) : undefined} endLabel={shortDate(last.day, language)} testID="report-load-chart" />
           </Card>
           <StatGrid>
-            <GridTile label={t('plan.report.avgLoad')} value={cur.load === null ? null : fmt(cur.load, 1)} missing={missing} testID="report-load" />
+            <GridTile label={t('plan.report.avgLoad')} value={cur.load === null ? null : formatLoad(cur.load, language)} missing={missing} testID="report-load" />
             <GridTile label={t('plan.report.loadDays')} value={fmt(cur.loadDays)} />
           </StatGrid>
           <LoadDaysCard stats={cur} total={current.length} />

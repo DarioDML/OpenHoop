@@ -2,6 +2,7 @@ import type { Language } from '@/data/types';
 import { translate } from '@/i18n';
 
 import { formatNumber } from './format';
+import { formatLoad } from './loadDisplay';
 import type { AlertPayload } from './notificationPlan';
 
 export interface AlertText {
@@ -38,7 +39,7 @@ export function alertText(language: Language, alert: AlertPayload): AlertText {
   const parts: string[] = [];
   if (alert.readiness !== null) parts.push(translate(language, 'notif.digest.readiness', { value: Math.round(alert.readiness) }));
   if (alert.sleepScore !== null) parts.push(translate(language, 'notif.digest.sleep', { value: Math.round(alert.sleepScore) }));
-  if (alert.load !== null) parts.push(translate(language, 'notif.digest.load', { value: formatNumber(alert.load, 1, language) }));
+  if (alert.load !== null) parts.push(translate(language, 'notif.digest.load', { value: formatLoad(alert.load, language) }));
   return {
     title: translate(language, 'notif.digest.title'),
     body: parts.length > 0 ? parts.join(' · ') : translate(language, 'notif.digest.noData'),

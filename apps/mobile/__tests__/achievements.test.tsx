@@ -81,7 +81,7 @@ describe('achievements screen', () => {
     expect(unlocked.length).toBeGreaterThan(0);
     for (const a of unlocked) expect(screen.getByTestId(`ach-${a.id}-progress`)).toHaveTextContent(`${a.target} of ${a.target}`);
     expect(screen.getByText('First 10K day')).toBeTruthy();
-    expect(screen.getByText('Load 15+ ×10')).toBeTruthy();
+    expect(screen.getByText('Load 71+ ×10')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('ach-steps10k-50'));
     expect(within(screen.getByTestId('achievement-sheet')).getByText(`50 days with ${formatNumber(10000, 0, 'en')} steps or more`)).toBeTruthy();
   });

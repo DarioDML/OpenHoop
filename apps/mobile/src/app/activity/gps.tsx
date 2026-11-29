@@ -24,6 +24,7 @@ import {
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { distanceIn, distanceUnit, formatDistance, formatPace, formatShortDistance, formatSpeed, unitLengthM, useUnits, type Measure } from '@/lib/units';
 import { BuzzChip, LiveControls, LiveStatus, ZoneStrip } from '@/ui/activity/LiveParts';
 import { RouteMap } from '@/ui/activity/RouteMap';
@@ -254,9 +255,9 @@ export default function GpsActivityScreen() {
                   label={running && heartRate === null ? t('activity.live.noHrYet') : zone !== null && zone > 0 ? t(ZONE_KEYS[zone - 1] ?? 'activity.live.noZone') : t('activity.live.noZone')}
                   testID="gps-zone"
                 />
-                <View accessible accessibilityLabel={`${t('activity.live.load')} ${hud.load === null ? t('activity.live.noHrYet') : fmt(hud.load, 1)}`} testID="gps-load">
+                <View accessible accessibilityLabel={`${t('activity.live.load')} ${hud.load === null ? t('activity.live.noHrYet') : formatLoad(hud.load, language)}`} testID="gps-load">
                   <Num size={32} color={colors.metric.loadBright}>
-                    {hud.load === null ? '–' : fmt(hud.load, 1)}
+                    {formatLoad(hud.load, language)}
                   </Num>
                   <AppText variant="capSmall" muted>
                     {t('activity.live.load')}

@@ -8,6 +8,7 @@ import { gpsByDefault } from '@/data/route';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { ActivityGlyph } from '@/ui/activity/ActivityGlyph';
 import { bandLink, type BandLink } from '@/ui/activity/bandLink';
 import { AppText } from '@/ui/AppText';
@@ -221,7 +222,7 @@ function StartBuzzRow({ today }: { today: LoadToday }) {
   const { t, language } = useT();
   const buzz = useLoadBuzz(today);
   const aim = today.aim;
-  const base = today.targetsHidden ? t('loadTarget.hidden.buzz') : aim === null ? t('activity.start.buzz.noTarget') : t('activity.start.buzz.body', { value: formatNumber(aim.low, 1, language) });
+  const base = today.targetsHidden ? t('loadTarget.hidden.buzz') : aim === null ? t('activity.start.buzz.noTarget') : t('activity.start.buzz.body', { value: formatLoad(aim.low, language) });
   const subtitle = buzz.prefs.atTarget && buzz.doneToday.target ? t('loadBuzz.doneToday', { text: base }) : base;
   return <ToggleRow title={t('activity.start.buzz.title')} subtitle={subtitle} value={buzz.prefs.atTarget} onChange={(on) => buzz.set('target', on)} testID="start-buzz" />;
 }

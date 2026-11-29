@@ -7,7 +7,8 @@ import type { ActivityEntry } from '@/data/activities';
 import { reasonKey } from '@/i18n';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
-import { formatClock, formatDuration, formatNumber } from '@/lib/format';
+import { formatClock, formatDuration } from '@/lib/format';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
 import { entryTitle, kindLabel } from '@/ui/activity/entries';
 import { AppText } from '@/ui/AppText';
 import { Chip } from '@/ui/Chip';
@@ -28,11 +29,10 @@ interface Props {
   entry: ActivityEntry;
   href: Href;
   tzOffsetS: number;
-  max: number;
   testID?: string;
 }
 
-export function LoadEntryRow({ entry, href, tzOffsetS, max, testID }: Props): ReactElement {
+export function LoadEntryRow({ entry, href, tzOffsetS, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t, language } = useT();
   const title = entryTitle(t, entry);
@@ -45,12 +45,12 @@ export function LoadEntryRow({ entry, href, tzOffsetS, max, testID }: Props): Re
       : t('activity.noHr');
   const loadReason = entry.hasLoad && load === null ? t(reasonKey(entry.metrics.loadReason)) : null;
   const detail = [formatDuration(t, entry.metrics.activeS), hr, loadReason].filter((part): part is string => part !== null).join(' · ');
-  const fraction = load === null ? 0 : Math.min(1, Math.max(0, load / max));
+  const fraction = load === null ? 0 : Math.min(1, Math.max(0, toDisplayLoad(load) / LOAD_DISPLAY_MAX));
   const row = (
     <Pressable
       testID={entry.possible ? undefined : testID}
       accessibilityRole="button"
-      accessibilityLabel={load === null ? title : `${title}, ${t('activity.load.value', { value: formatNumber(load, 1, language) })}`}
+      accessibilityLabel={load === null ? title : `${title}, ${t('activity.load.value', { value: formatLoad(load, language) })}`}
       onPress={() => router.push(href)}
       style={({ pressed }) => ({
         flexDirection: 'row',
@@ -65,7 +65,7 @@ export function LoadEntryRow({ entry, href, tzOffsetS, max, testID }: Props): Re
         <Icon name={icon} color={colors.metric.loadBright} size={18} />
         {load !== null ? (
           <Num size={26} testID={testID === undefined ? undefined : `${testID}-load`}>
-            {formatNumber(load, 1, language)}
+            {formatLoad(load, language)}
           </Num>
         ) : (
           <AppText variant="caption" muted testID={testID === undefined ? undefined : `${testID}-load`}>

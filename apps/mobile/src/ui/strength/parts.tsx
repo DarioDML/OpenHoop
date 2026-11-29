@@ -10,6 +10,7 @@ import type { TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
+import { toDisplayLoad } from '@/lib/loadDisplay';
 import { useUnits, weightIn, weightUnit, type Measure } from '@/lib/units';
 import { ProgressBar } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
@@ -33,7 +34,7 @@ export function loadReasonKey(reason: string | null): TranslationKey {
 }
 
 export function loadText(t: TFunction, load: SessionLoad, num: (value: number, decimals?: number) => string): string {
-  return load.value === null ? t(loadReasonKey(load.reason)) : t('strength.load.value', { value: num(load.value, 1) });
+  return load.value === null ? t(loadReasonKey(load.reason)) : t('strength.load.value', { value: num(toDisplayLoad(load.value), 0) });
 }
 
 export function formatSessionDay(day: string, language: 'en' | 'nl'): string {

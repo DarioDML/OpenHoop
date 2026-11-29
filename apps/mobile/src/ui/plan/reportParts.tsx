@@ -1,12 +1,13 @@
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 
-import { MIN_REPORT_DAYS, trendOf, type PeriodStats, type Trend } from '@/data/activityDerived';
+import { LOAD_DAY_MIN, MIN_REPORT_DAYS, trendOf, type PeriodStats, type Trend } from '@/data/activityDerived';
 import { formatLongDay } from '@/data/dailyDerived';
 import type { Language } from '@/data/types';
 import { countKey, type TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatDuration, formatNumber } from '@/lib/format';
+import { displayLoadThreshold, formatLoad } from '@/lib/loadDisplay';
 
 import { AppText } from '../AppText';
 import { Card } from '../Card';
@@ -39,7 +40,7 @@ function rowsFor(current: PeriodStats, previous: PeriodStats): Row[] {
 
 export function changeValueText(t: TFunction, language: Language, id: RowId, value: number): string {
   if (id === 'readiness') return `${formatNumber(value, 0, language)}%`;
-  if (id === 'load') return formatNumber(value, 1, language);
+  if (id === 'load') return formatLoad(value, language);
   if (id === 'sleep') return formatDuration(t, value * 3600);
   if (id === 'hrv') return `${formatNumber(value, 0, language)} ${t('unit.ms')}`;
   return `${formatNumber(value, 0, language)} ${t('unit.bpm')}`;
@@ -109,11 +110,11 @@ export function LoadDaysCard({ stats, total }: { stats: PeriodStats; total: numb
     <Card>
       <AppText variant="cardTitle">{t('plan.report.loadDays')}</AppText>
       <AppText variant="body" muted testID="report-loaddays">
-        {t('plan.report.loadDaysSentence', { count: stats.loadDays, total })}
+        {t('plan.report.loadDaysSentence', { count: stats.loadDays, total, threshold: displayLoadThreshold(LOAD_DAY_MIN) })}
       </AppText>
       {stats.peakLoad ? (
         <AppText variant="label" muted>
-          {t('plan.report.peak', { value: formatNumber(stats.peakLoad.value, 1, language), day: formatLongDay(stats.peakLoad.day, language) })}
+          {t('plan.report.peak', { value: formatLoad(stats.peakLoad.value, language), day: formatLongDay(stats.peakLoad.day, language) })}
         </AppText>
       ) : null}
     </Card>

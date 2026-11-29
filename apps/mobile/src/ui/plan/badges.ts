@@ -3,6 +3,7 @@ import type { Language } from '@/data/types';
 import { countKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { displayLoadThreshold } from '@/lib/loadDisplay';
 import type { IconName } from '@/ui/Icon';
 
 export const BADGE_ICON: Readonly<Record<AchievementGroup, IconName>> = {
@@ -18,7 +19,7 @@ function thresholds(language: Language): { steps: string; stepsShort: string; lo
   return {
     steps: formatNumber(STEPS_BADGE_MIN, 0, language),
     stepsShort: `${formatNumber(STEPS_BADGE_MIN / 1000, 0, language)}K`,
-    load: HIGH_LOAD_MIN,
+    load: displayLoadThreshold(HIGH_LOAD_MIN),
     readiness: HIGH_READINESS_MIN,
   };
 }

@@ -23,6 +23,7 @@ import { readinessNightsLeft } from '@/data/progress';
 import { countKey, type TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { formatTemperature, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -142,7 +143,7 @@ export default function EveningReviewScreen() {
   const { value: shownReadiness, reason: readinessReason } = visibleReadiness(day);
   const nightsLeft = readinessNightsLeft(days, index);
   const stats: BriefStat[] = [
-    { id: 'load', label: t('score.load'), value: day.load.value === null ? null : formatNumber(day.load.value, 1, language), tone: 'info' },
+    { id: 'load', label: t('score.load'), value: day.load.value === null ? null : formatLoad(day.load.value, language), tone: 'info' },
     { id: 'steps', label: t('metric.steps'), value: day.steps === null ? null : formatNumber(day.steps, 0, language) },
     {
       id: 'readiness',
@@ -173,10 +174,10 @@ export default function EveningReviewScreen() {
     if (load === null) return '';
     const parts: string[] = [];
     if (load.low !== null && load.high !== null) {
-      const range = { low: formatNumber(load.low, 1, language), high: formatNumber(load.high, 1, language) };
+      const range = { low: formatLoad(load.low, language), high: formatLoad(load.high, language) };
       parts.push(loadMark === 'onTarget' ? t('evening.load.inside', range) : t('evening.load.target', range));
     }
-    if (load.weekAverage !== null) parts.push(t('evening.load.average', { avg: formatNumber(load.weekAverage, 1, language) }));
+    if (load.weekAverage !== null) parts.push(t('evening.load.average', { avg: formatLoad(load.weekAverage, language) }));
     return parts.length > 0 ? parts.join(' · ') : t('evening.load.noTarget');
   };
 
@@ -189,7 +190,7 @@ export default function EveningReviewScreen() {
         testID="behaviour-load"
         first={behaviourRows.length === 0}
         tile={tile(colors, 'load', 'info')}
-        title={t('evening.load.title', { value: formatNumber(load.value, 1, language) })}
+        title={t('evening.load.title', { value: formatLoad(load.value, language) })}
         sub={loadSub()}
         onPress={() => router.push('/training')}
         right={mark === null ? null : <TonePill label={t(mark.key)} tone={mark.tone} testID="behaviour-load-mark" />}

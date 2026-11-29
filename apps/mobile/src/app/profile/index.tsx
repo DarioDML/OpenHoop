@@ -13,6 +13,7 @@ import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { todayIsoDate } from '@/lib/dates';
 import { formatNumber, formatShortDayIn } from '@/lib/format';
+import { displayLoadThreshold } from '@/lib/loadDisplay';
 import { formatHeight, formatWeight, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Chip, type ChipTone } from '@/ui/Chip';
@@ -147,7 +148,7 @@ export default function ProfileScreen() {
 
       <CapHeader title={t('profile.streaks.title')} />
       <ListGroup>
-        {streakRow('flame', colors.metric.streak, t('profile.streak.load', { threshold: LOAD_DAY_MIN }), runs.loadDays, 'streak-load')}
+        {streakRow('flame', colors.metric.streak, t('profile.streak.load', { threshold: displayLoadThreshold(LOAD_DAY_MIN) }), runs.loadDays, 'streak-load')}
         {streakRow('flame', colors.metric.readinessHigh, t('profile.streak.readiness'), runs.highReadiness, 'streak-readiness')}
         {streakRow('flame', colors.purple, t('profile.streak.sleep', { min: SLEEP_STREAK_MIN }), runs.sleepScore, 'streak-sleep')}
         {streakRow('band', colors.textMuted, t('profile.streak.data'), wearStreak(days), 'profile-streak')}

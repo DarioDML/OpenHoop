@@ -2,6 +2,7 @@ import { LOAD_DAY_MIN } from '@/data/activityDerived';
 import type { Language } from '@/data/types';
 import type { PlanGoal, WeeklyPlan } from '@/data/weeklyPlan';
 import { countKey } from '@/i18n';
+import { displayLoadThreshold } from '@/lib/loadDisplay';
 import type { TFunction } from '@/i18n/useT';
 import type { IconName } from '@/ui/Icon';
 import type { ColorTokens } from '@/ui/theme';
@@ -13,7 +14,7 @@ export function goalColors(colors: ColorTokens, goal: PlanGoal): { fg: string; b
 }
 
 export function goalTarget(t: TFunction, plan: WeeklyPlan, goal: PlanGoal, fmt: (value: number) => string): string {
-  if (goal === 'loadDays') return t(countKey(plan.loadDays, 'plan.goal.loadDays.targetOne', 'plan.goal.loadDays.target'), { count: plan.loadDays, threshold: LOAD_DAY_MIN });
+  if (goal === 'loadDays') return t(countKey(plan.loadDays, 'plan.goal.loadDays.targetOne', 'plan.goal.loadDays.target'), { count: plan.loadDays, threshold: displayLoadThreshold(LOAD_DAY_MIN) });
   if (goal === 'sleepScore') return t(countKey(plan.sleepNights, 'plan.goal.sleepScore.targetOne', 'plan.goal.sleepScore.target'), { min: plan.sleepScoreMin, count: plan.sleepNights });
   if (goal === 'strength') return t('plan.goal.strength.target', { minutes: plan.strengthMinutes });
   return t('plan.goal.steps.target', { steps: fmt(plan.steps) });

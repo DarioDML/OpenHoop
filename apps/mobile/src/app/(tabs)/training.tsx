@@ -4,9 +4,9 @@ import { View } from 'react-native';
 import { stepsForDay } from '@/data/activityDerived';
 import { dayEntries, dayTotals } from '@/data/activities';
 import { useAppData } from '@/data/context';
-import { LOAD_SCALE_MAX } from '@/data/loadDerived';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { sliceEndingAt } from '@/data/dailyDerived';
 import { CaloriesCard, CaloriesTile } from '@/ui/activity/CaloriesCard';
 import { entryHref, UndoBar } from '@/ui/activity/entries';
@@ -52,12 +52,12 @@ export default function LoadScreen() {
   const zoneTotal = displayedZones(day.zoneSeconds).reduce((a, b) => a + b, 0);
   const steps = stepsForDay(day, healthConnect.state.steps);
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
-  const target: ExplainTarget = { term: 'load', index, shown: { value: today.value === null ? null : fmt(today.value, 1), unit: null, reason: today.reason } };
+  const target: ExplainTarget = { term: 'load', index, shown: { value: today.value === null ? null : formatLoad(today.value, language), unit: null, reason: today.reason } };
   const caption = today.live
-    ? t('loadScreen.ring.live', { max: LOAD_SCALE_MAX })
+    ? t('loadScreen.ring.live', { max: LOAD_DISPLAY_MAX })
     : today.soFar
-      ? t('loadScreen.ring.soFar', { max: LOAD_SCALE_MAX })
-      : t('loadScreen.ring.day', { max: LOAD_SCALE_MAX });
+      ? t('loadScreen.ring.soFar', { max: LOAD_DISPLAY_MAX })
+      : t('loadScreen.ring.day', { max: LOAD_DISPLAY_MAX });
   const entries = dayEntries(days, day, activities);
   const totals = dayTotals(entries);
 
@@ -73,7 +73,6 @@ export default function LoadScreen() {
             <LoadRing
               testID="ring-load-detail"
               value={today.value}
-              max={LOAD_SCALE_MAX}
               aim={today.aim}
               caption={caption}
               reason={today.reason}
@@ -110,7 +109,7 @@ export default function LoadScreen() {
       ) : (
         entries.map((entry) => {
           const workoutIndex = entry.id === null ? day.workouts.findIndex((w) => w.start === entry.detectedStart) : null;
-          return <LoadEntryRow key={entry.key} entry={entry} href={entryHref(entry, day.day, workoutIndex)} tzOffsetS={day.tzOffsetS} max={LOAD_SCALE_MAX} testID={`entry-${entry.key}`} />;
+          return <LoadEntryRow key={entry.key} entry={entry} href={entryHref(entry, day.day, workoutIndex)} tzOffsetS={day.tzOffsetS} testID={`entry-${entry.key}`} />;
         })
       )}
       {totals.count > 0 ? (
@@ -155,8 +154,8 @@ export default function LoadScreen() {
       <Section title={t('load.history')}>
         <Card>
           <BarChart
-            data={recent.map((d) => d.load.value)}
-            max={LOAD_SCALE_MAX}
+            data={recent.map((d) => toDisplayLoadOrNull(d.load.value))}
+            max={LOAD_DISPLAY_MAX}
             formatTick={(v) => fmt(v)}
             startLabel={formatShortDay(recent[0]?.day ?? '', language)}
             endLabel={formatShortDay(recent[recent.length - 1]?.day ?? '', language)}

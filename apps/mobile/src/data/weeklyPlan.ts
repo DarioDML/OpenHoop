@@ -4,6 +4,8 @@ import type { ActivityRow, DayRecord, StrengthSession } from '@openhoop/core';
 import type { TranslationKey, TranslationParams } from '@/i18n';
 import { isRecord, type Json } from '@/lib/json';
 
+import { displayLoadThreshold } from '@/lib/loadDisplay';
+
 import { LOAD_DAY_MIN, READINESS_HIGH, READINESS_LOW } from './activityDerived';
 import { addDays, visibleReadiness, weekdayIndex, weekStart } from './derived';
 import { finishedSessions } from './strength';
@@ -282,7 +284,7 @@ export function planAdvice(plan: WeeklyPlan, week: PlanWeek, today: DayRecord | 
       lines.push({ key: `plan.left.behind.${g.goal}` });
       continue;
     }
-    if (g.goal === 'loadDays') lines.push({ key: g.left === 1 ? 'plan.left.loadDays.one' : 'plan.left.loadDays.other', params: { count: g.left, threshold: LOAD_DAY_MIN } });
+    if (g.goal === 'loadDays') lines.push({ key: g.left === 1 ? 'plan.left.loadDays.one' : 'plan.left.loadDays.other', params: { count: g.left, threshold: displayLoadThreshold(LOAD_DAY_MIN) } });
     else if (g.goal === 'sleepScore') lines.push({ key: g.left === 1 ? 'plan.left.sleepScore.one' : 'plan.left.sleepScore.other', params: { count: g.left, min: plan.sleepScoreMin } });
     else if (g.goal === 'strength') lines.push({ key: 'plan.left.strength', params: { minutes: g.left } });
     else lines.push({ key: 'plan.left.steps', params: { steps: Math.ceil(g.left / daysToGo / 100) * 100 } });

@@ -13,6 +13,7 @@ import type { HeartRatePoint, ParityLevel } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { unixToIsoDate } from '@/lib/dates';
 import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
+import { LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { formatDistance, useUnits } from '@/lib/units';
 import { entryTitle, kindLabel, UndoBar, useResolvedEntry, type ResolvedEntry } from '@/ui/activity/entries';
 import { ActivityRecoveryCard } from '@/ui/activity/ActivityRecoveryCard';
@@ -135,10 +136,9 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
                 <ScoreRing
                   label={t('activity.live.load')}
                   sublabel={t('activity.live.load')}
-                  value={m.load}
+                  value={toDisplayLoadOrNull(m.load)}
                   reason={m.loadReason}
-                  max={21}
-                  decimals={1}
+                  max={LOAD_DISPLAY_MAX}
                   level={PARITY.load}
                   size={120}
                   strokeWidth={9}

@@ -30,6 +30,7 @@ import {
 import type { HeartRatePoint, SetMotionView } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { toDisplayLoad } from '@/lib/loadDisplay';
 import { weightIn } from '@/lib/units';
 import { ProgressBar } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
@@ -605,7 +606,7 @@ export default function StrengthLiveScreen() {
       <StatGrid testID="live-tiles">
         <GridTile
           label={t('strength.live.load')}
-          value={load.value === null ? null : labels.num(load.value, 1)}
+          value={load.value === null ? null : labels.num(toDisplayLoad(load.value), 0)}
           missing={t(liveLoadMissing(load.reason))}
           caption={t('strength.live.loadNote')}
           testID="live-load"

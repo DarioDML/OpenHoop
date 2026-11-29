@@ -9,6 +9,7 @@ import { lowestReadinessDay, readinessBars, READINESS_HIGH, type ReadinessBar } 
 import type { Language } from '@/data/types';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
+import { scaleLoadDifference, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { CoachAsk } from '@/ui/CoachAsk';
@@ -111,7 +112,7 @@ export default function RecoveryTrendsScreen() {
         unit={t('unit.ms')}
       />
       <TrendCard testID="rhr" title={t('metric.restingHr')} slice={slice} pick={(d) => d.restingHr.value} decimals={0} minSpan={6} level={PARITY.restingHr} unit={t('unit.bpm')} />
-      <TrendCard testID="load" title={t('score.load')} slice={slice} pick={(d) => d.load.value} decimals={1} minSpan={4} level={PARITY.load} color={colors.metric.loadBright} />
+      <TrendCard testID="load" title={t('score.load')} slice={slice} pick={(d) => toDisplayLoadOrNull(d.load.value)} decimals={0} minSpan={scaleLoadDifference(4)} level={PARITY.load} color={colors.metric.loadBright} />
       <TrendCard testID="sleep" title={t('score.sleep')} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />
       {hrvBand ? (
         <AppText variant="caption" muted>

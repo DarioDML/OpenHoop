@@ -5,7 +5,7 @@ import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { StyleSheet } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
-import { periodStats } from '@/data/activityDerived';
+import { periodStats, periodWindows } from '@/data/activityDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import {
   advisedMaxLoad,
@@ -23,6 +23,7 @@ import {
 import { defaultUserData } from '@/data/userData';
 import { defaultPlan } from '@/data/weeklyPlan';
 import { translate, type TranslationKey, type TranslationParams } from '@/i18n';
+import { formatLoad } from '@/lib/loadDisplay';
 import { changeValueText } from '@/ui/plan/reportParts';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
@@ -164,6 +165,16 @@ describe('weekly report screen', () => {
     expect(within(screen.getByTestId('report-plan')).getByText('No plan yet')).toBeTruthy();
   });
 
+  it('shows Load on the 0–100 scale', async () => {
+    const cur = periodStats(periodWindows(days, 7).current);
+    await render(withAppData(<WeeklyReportScreen />));
+    expect(screen.getByTestId('report-load')).toHaveTextContent(`Avg load${formatLoad(cur.load, 'en')}`);
+    expect(screen.getByTestId('report-loaddays')).toHaveTextContent(/had a load of 33 or more\./);
+    if (cur.peakLoad !== null) expect(screen.getByText(new RegExp(`^Highest load: ${formatLoad(cur.peakLoad.value, 'en')} on `))).toBeTruthy();
+    expect(screen.getByTestId('report-row-load-value', { includeHiddenElements: true })).toHaveTextContent(/^\d{1,3}$/);
+    expect(screen.getByTestId('report-load')).not.toHaveTextContent(/of 21|\/21|\d\.\d/);
+  });
+
   it('counts plan goals hit this week', async () => {
     await render(withAppData(<WeeklyReportScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: defaultPlan(null) } }));
     expect(screen.getByTestId('report-plan-value')).toHaveTextContent(/^\d\/3$/);
@@ -218,6 +229,9 @@ describe('monthly report story', () => {
     await fireEvent.press(screen.getByTestId('report-next'));
     expect(screen.getByTestId('report-load-chart')).toBeTruthy();
     expect(screen.getByTestId('report-loaddays')).toBeTruthy();
+    expect(within(screen.getByTestId('report-load-chart')).getByText('100')).toBeTruthy();
+    expect(screen.getByTestId('report-load')).toHaveTextContent(`Avg load${formatLoad(periodStats(periodWindows(days, 30).current).load, 'en')}`);
+    expect(screen.getByTestId('report-loaddays')).toHaveTextContent(/load of 33 or more/);
     await fireEvent.press(screen.getByTestId('report-next'));
     expect(screen.getByTestId('report-headline')).toHaveTextContent('Compared with the 30 days before.');
     for (const id of ['report-row-readiness', 'report-row-load', 'report-row-sleep', 'report-row-hrv', 'report-row-restingHr']) expect(screen.getByTestId(id)).toBeTruthy();
@@ -244,11 +258,11 @@ describe('report comparison rows', () => {
 
   it('formats each value with its unit', () => {
     expect(changeValueText(t, 'en', 'readiness', 61.4)).toBe('61%');
-    expect(changeValueText(t, 'en', 'load', 13.27)).toBe('13.3');
+    expect(changeValueText(t, 'en', 'load', 13.27)).toBe('63');
     expect(changeValueText(t, 'en', 'sleep', 7 + 11 / 60)).toBe('7 h 11 min');
     expect(changeValueText(t, 'en', 'hrv', 46.2)).toBe('46 ms');
     expect(changeValueText(t, 'en', 'restingHr', 53)).toBe('53 bpm');
-    expect(changeValueText(t, 'nl', 'load', 13.27)).toBe('13,3');
+    expect(changeValueText(t, 'nl', 'load', 13.27)).toBe('63');
   });
 
   it('shows units without repeating the row title and a readable peak date', async () => {

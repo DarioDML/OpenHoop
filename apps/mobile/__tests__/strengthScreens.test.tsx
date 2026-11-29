@@ -238,7 +238,7 @@ describe('strength home', () => {
   it('shows the Load of a recent session from its heart rate, or why there is none', async () => {
     const heartRateBetween = jest.fn(async (fromS: number, toS: number) => (fromS === DAY_2.startedAt ? steadyHeartRate(fromS, toS) : []));
     await render(withAppData(<StrengthHomeScreen />, 'en', app(data({ sessions: [DAY_1, DAY_2] }), actions(), { heartRateBetween })));
-    await waitFor(() => expect(within(screen.getByTestId('session-2')).getByText(/Load \d+\.\d/)).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByTestId('session-2')).getByText(/Load \d{1,3}$/)).toBeTruthy());
     expect(within(screen.getByTestId('session-1')).getByText(/no Load: no heart rate recorded/)).toBeTruthy();
     expect(heartRateBetween).toHaveBeenCalledWith(DAY_2.startedAt, DAY_2.endedAt, 1);
   });
@@ -801,7 +801,7 @@ describe('live session', () => {
     const withSet: StrengthSession = { ...running, sets: [set(3, 'lib:bench_press', 'Bench press', 'chest', 6, 62.5)] };
     const heartRateBetween = jest.fn(async (fromS: number, toS: number) => steadyHeartRate(fromS, toS, 160));
     await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [withSet] }), actions(), { heartRateBetween })));
-    await waitFor(() => expect(screen.getByTestId('live-load-value')).toHaveTextContent(/^\d+\.\d$/));
+    await waitFor(() => expect(screen.getByTestId('live-load-value')).toHaveTextContent(/^\d{1,3}$/));
     expect(screen.getByTestId('live-volume-value')).toHaveTextContent('375 kg');
     expect(heartRateBetween).toHaveBeenCalledWith(running.startedAt, expect.any(Number), 1);
   });
@@ -888,7 +888,7 @@ describe('workout summary', () => {
     mockParams = { id: '2' };
     const heartRateBetween = jest.fn(async (fromS: number, toS: number, bucketS?: number) => (bucketS === 1 ? steadyHeartRate(fromS, toS) : []));
     const view = await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [DAY_2] }), actions(), { heartRateBetween })));
-    await waitFor(() => expect(screen.getByTestId('summary-load-value')).toHaveTextContent(/^\d+\.\d$/));
+    await waitFor(() => expect(screen.getByTestId('summary-load-value')).toHaveTextContent(/^\d{1,3}$/));
     await view.rerender(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [DAY_2] }), actions())));
     await waitFor(() => expect(screen.getByTestId('summary-load-missing')).toHaveTextContent('no Load: no heart rate recorded'));
   });

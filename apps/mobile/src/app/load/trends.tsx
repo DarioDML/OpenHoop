@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { formatWeekday, isLoadDay, periodStats } from '@/data/activityDerived';
+import { formatWeekday, isLoadDay, LOAD_DAY_MIN, periodStats } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { series } from '@/data/derived';
-import { daysOnTarget, LOAD_SCALE_MAX } from '@/data/loadDerived';
+import { daysOnTarget } from '@/data/loadDerived';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
+import { displayLoadThreshold, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { NoDataScreen } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -34,11 +35,11 @@ export default function LoadTrendsScreen() {
   const shown = days.slice(-length);
   const stats = periodStats(shown);
   const fmt = (v: number, d = 1): string => formatNumber(v, d, language);
-  const total = shown.reduce((sum, d) => sum + (d.load.value ?? 0), 0);
+  const total = shown.reduce((sum, d) => sum + (d.load.value === null ? 0 : toDisplayLoad(d.load.value)), 0);
   const onTarget = daysOnTarget(days, days.length - shown.length, days.length);
   const loadDays = shown.filter((d) => isLoadDay(d)).length;
   const labels = shown.map((d) => (range === '7' ? weekdayShort(d.day, language) : formatShortDay(d.day, language)));
-  const loadSeries = series(shown, 'load');
+  const loadSeries = series(shown, 'load').map(toDisplayLoadOrNull);
   const readinessSeries = series(shown, 'readiness');
   const share = onTarget.measured === 0 ? null : Math.round((onTarget.on / onTarget.measured) * 100);
 
@@ -71,13 +72,13 @@ export default function LoadTrendsScreen() {
             {t('loadTrends.chartTitle')}
           </AppText>
           <AppText variant="label" muted testID="trend-chart-avg">
-            {stats.load === null ? t('trends.noValues') : t('loadTrends.avgShort', { value: fmt(stats.load) })}
+            {stats.load === null ? t('trends.noValues') : t('loadTrends.avgShort', { value: formatLoad(stats.load, language) })}
           </AppText>
         </View>
         <DualLineChart
           testID="trend-chart"
           accessibilityLabel={t('loadTrends.chartA11y', { count: shown.length })}
-          primary={{ data: loadSeries, max: LOAD_SCALE_MAX, color: colors.metric.loadBright, dots: true }}
+          primary={{ data: loadSeries, max: LOAD_DISPLAY_MAX, color: colors.metric.loadBright, dots: true }}
           secondary={{ data: readinessSeries, max: 100, color: colors.metric.readinessMid }}
           labels={labels}
         />
@@ -94,11 +95,10 @@ export default function LoadTrendsScreen() {
         ]}
       />
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <MetricTile label={t('loadTrends.avgLoad')} value={stats.load} decimals={1} level={PARITY.load} reason="no-data" size={40} style={{ flex: 1 }} testID="trend-avg" />
+        <MetricTile label={t('loadTrends.avgLoad')} value={toDisplayLoadOrNull(stats.load)} level={PARITY.load} reason="no-data" size={40} style={{ flex: 1 }} testID="trend-avg" />
         <MetricTile
           label={t('loadx.trends.highest')}
-          value={stats.peakLoad?.value ?? null}
-          decimals={1}
+          value={toDisplayLoadOrNull(stats.peakLoad?.value ?? null)}
           level={PARITY.load}
           reason="no-data"
           size={40}
@@ -130,13 +130,13 @@ export default function LoadTrendsScreen() {
             testID="trend-ontarget"
           />
         )}
-        <MetricTile label={t('loadTrends.total')} value={total} decimals={1} level={PARITY.load} size={40} style={{ flex: 1 }} testID="trend-total" />
+        <MetricTile label={t('loadTrends.total')} value={total} level={PARITY.load} size={40} style={{ flex: 1 }} testID="trend-total" />
       </View>
       <AppText variant="label" muted testID="trend-loaddays">
         {t('loadTrends.loadDays', { count: loadDays, total: shown.length })}
       </AppText>
       <AppText variant="caption" muted>
-        {t('loadx.trends.loadDayNote')}
+        {t('loadx.trends.loadDayNote', { threshold: displayLoadThreshold(LOAD_DAY_MIN) })}
       </AppText>
       <AppText variant="caption" muted testID="trend-ontarget-note">
         {targetsHidden ? t('loadTarget.hidden.body') : t('loadTrends.onTargetNote')}

@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import type { AimRange } from '@/data/readinessDerived';
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Num } from '@/ui/Num';
 import { Ring } from '@/ui/Ring';
@@ -20,8 +20,8 @@ interface Props {
 export function LoadTargetCard({ aim, hidden = false, load, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t, language } = useT();
-  const low = aim === null ? null : formatNumber(aim.low, 1, language);
-  const high = aim === null ? null : formatNumber(aim.high, 1, language);
+  const low = aim === null ? null : formatLoad(aim.low, language);
+  const high = aim === null ? null : formatLoad(aim.high, language);
   const fraction = aim === null || load === null || aim.high <= 0 ? null : load / aim.high;
   return (
     <Pressable

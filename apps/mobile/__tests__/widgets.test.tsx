@@ -10,6 +10,8 @@ import { renderWidget } from '@/widgets/OpenHoopWidget';
 import { widgetTaskHandler } from '@/widgets/taskHandler';
 import { currentView } from '@/widgets/currentView';
 
+import { expectLoadOnDisplayScale, expectNoRawLoadScale } from './support/loadScale';
+
 const mockFiles = new Map<string, string>();
 
 jest.mock('expo-file-system', () => ({
@@ -109,7 +111,7 @@ describe('widget rendering', () => {
   it('renders the scores, the reasons and the sync age in light and dark, and opens the app on tap', () => {
     const [light, dark] = both(renderWidget('OpenHoopOverview', currentView(VALUES, new Date('2026-11-25T12:00:00Z'))));
     expect(light.texts).toEqual(dark.texts);
-    expect(light.texts).toEqual(expect.arrayContaining(['Readiness', '72%', 'Sleep score', '–', 'No sleep recorded', 'Load', '12.4', 'Resting HR 52 bpm', 'HRV 64 ms']));
+    expect(light.texts).toEqual(expect.arrayContaining(['Readiness', '72%', 'Sleep score', '–', 'No sleep recorded', 'Load', '59', 'Resting HR 52 bpm', 'HRV 64 ms']));
     expect(light.texts.some((text) => text.startsWith('Synced'))).toBe(true);
     expect(light.clickActions).toEqual(['OPEN_APP']);
   });
@@ -135,13 +137,26 @@ describe('new widget styles', () => {
   it('draws three rings, with no arc for a missing score', () => {
     const [light] = both(renderWidget('OpenHoopRings', view));
     expect(light.svgs).toHaveLength(3);
-    expect(light.texts).toEqual(expect.arrayContaining(['72%', '–', '12.4', 'SLEEP SCORE', 'READINESS', 'LOAD']));
+    expect(light.texts).toEqual(expect.arrayContaining(['72%', '–', '59', 'SLEEP SCORE', 'READINESS', 'LOAD']));
     expect(light.svgs.filter((svg) => svg.includes('stroke-dasharray'))).toHaveLength(2);
   });
 
   it('draws the day widget with the load target and HRV', () => {
     const [light] = both(renderWidget('OpenHoopDay', view));
-    expect(light.texts).toEqual(expect.arrayContaining(['72', 'Ready for more', 'Load 12.4 of 7.6–15.6', 'HRV 64 ms']));
+    expect(light.texts).toEqual(expect.arrayContaining(['72', 'Ready for more', 'Load 59 of 36–74', 'HRV 64 ms']));
+  });
+
+  it('keeps every widget on the 0–100 Load scale, even above the model maximum', () => {
+    const heavy = currentView({ ...VALUES, load: { value: 25, reason: null }, loadTarget: { low: 19.5, high: 24 } }, new Date('2026-11-25T12:00:00Z'));
+    for (const name of ['OpenHoopOverview', 'OpenHoopScores', 'OpenHoopRings', 'OpenHoopDay'] as const) {
+      const [light, dark] = both(renderWidget(name, heavy));
+      for (const texts of [light.texts, dark.texts]) {
+        expectNoRawLoadScale(texts);
+        for (const text of texts.filter((line) => /^\d/.test(line) || /load/i.test(line))) expectLoadOnDisplayScale(text);
+      }
+    }
+    const [day] = both(renderWidget('OpenHoopDay', heavy));
+    expect(day.texts).toContain('Load 100 of 93–100');
   });
 });
 

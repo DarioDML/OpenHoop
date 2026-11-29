@@ -304,11 +304,11 @@ describe('Sleep need', () => {
     expect(formatHm(tonightS)).not.toBe('7:45');
     expect(screen.getByTestId('need-part-debt-value')).toHaveTextContent('+0:07');
     expect(screen.getByTestId('need-part-debt')).toHaveTextContent(/Part of last night's shortfall/);
-    expect(screen.getByTestId('need-part-load')).toHaveTextContent(/^Load todayToday's Load so far, 2\.5, adds this\+0:\d\d$/);
+    expect(screen.getByTestId('need-part-load')).toHaveTextContent(/^Load todayToday's Load so far, 12, adds this\+0:\d\d$/);
     expect(screen.getByTestId('need-part-naps')).toHaveTextContent(/None logged today/);
     expect(screen.getByTestId('debt')).toHaveTextContent(/7 min/);
     await render(withAppData(<SleepNeedScreen />, 'nl', { days: shown }));
-    expect(screen.getByTestId('need-part-load')).toHaveTextContent(/^Belasting vandaagJe belasting van vandaag tot nu, 2,5, voegt dit toe\+0:\d\d$/);
+    expect(screen.getByTestId('need-part-load')).toHaveTextContent(/^Belasting vandaagJe belasting van vandaag tot nu, 12, voegt dit toe\+0:\d\d$/);
     expect(screen.getByTestId('need-part-debt')).toHaveTextContent(/Een deel van het tekort van afgelopen nacht/);
     expect(screen.getByTestId('need-part-naps')).toHaveTextContent(/Vandaag geen dutjes/);
   });

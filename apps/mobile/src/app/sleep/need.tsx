@@ -6,7 +6,8 @@ import { mean, metricValue } from '@/data/derived';
 import { tonightNeed, tonightSourceIndex, type NeedBreakdown } from '@/data/sleepDerived';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
-import { formatDuration, formatNumber } from '@/lib/format';
+import { formatDuration } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
 import { Divider, NoDataPage, Page, StatRow } from '@/ui/daily/bits';
@@ -32,7 +33,7 @@ function parts(t: TFunction, language: 'nl' | 'en', b: NeedBreakdown): PartRow[]
     {
       id: 'load',
       title: t('sleepNeed.load'),
-      hint: b.load === null ? t('sleepNeed.loadNone') : t('sleepNeed.loadHint', { value: formatNumber(b.load, 1, language) }),
+      hint: b.load === null ? t('sleepNeed.loadNone') : t('sleepNeed.loadHint', { value: formatLoad(b.load, language) }),
       value: signedHm(b.loadS, '+'),
     },
     { id: 'debt', title: t('sleepNeed.debt'), hint: b.debtKnown ? t('sleepNeed.debtHint') : t('sleepNeed.debtNone'), value: signedHm(b.debtS, '+') },
