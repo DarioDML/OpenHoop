@@ -191,7 +191,8 @@ describe.each(['en', 'nl'] as const)('each metric label is exactly its term name
 
   it('Training › Load target, with each counted input named as its term', async () => {
     await render(withAppData(<LoadTargetScreen />, language));
-    for (const term of ['loadMaxHr', 'loadDose', 'validMinutes'] as const) expect(labelOf(term)).toBeUndefined();
+    expectOnlyTermNames(language);
+    expect(labelOf('loadTarget')).toBe(long('loadTarget'));
     for (const term of ['loadMaxHr', 'loadDose', 'validMinutes'] as const) expect(within(screen.getByTestId('target-counted')).getByText(long(term))).toBeTruthy();
   });
 
