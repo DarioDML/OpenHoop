@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import { useViewBounds, useViewRange } from '@/data/ViewRangeProvider';
-import { RANGE_KEYS, rangeLabel, rangeWindow, stepDay, type RangeKey } from '@/data/viewRange';
+import { useViewBounds, useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
+import { RANGE_KEYS, rangeLabel, stepDay } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Segmented } from '@/ui/controls';
@@ -32,18 +32,16 @@ function StepButton({ direction, enabled, label, onPress }: StepButtonProps) {
   );
 }
 
-export function RangeBar({ ranges = RANGE_KEYS }: { ranges?: readonly RangeKey[] }) {
+export function RangeBar({ ranges = RANGE_KEYS, defaultRange }: ViewRangeOptions) {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { day, range, setDay, setRange } = useViewRange();
+  const { day, range, window, setDay, setRange } = useViewRange({ ranges, defaultRange });
   const { latest, first } = useViewBounds();
-  const shown = ranges.includes(range) ? range : (ranges[0] ?? 'day');
-  const window = rangeWindow(day, shown);
-  const label = rangeLabel(window, shown, language);
+  const label = rangeLabel(window, range, language);
   const canEarlier = first !== null && window.from > first;
   const canLater = first !== null && window.to < latest;
   const step = (direction: -1 | 1): void => {
-    const target = stepDay(day, shown, direction);
+    const target = stepDay(day, range, direction);
     setDay(first !== null && target < first ? first : target);
   };
   const options = ranges.map((key) => ({
@@ -55,7 +53,7 @@ export function RangeBar({ ranges = RANGE_KEYS }: { ranges?: readonly RangeKey[]
 
   return (
     <View testID="range-bar" accessibilityLabel={t('viewRange.group')} style={{ gap: spacing.sm }}>
-      {ranges.length > 1 ? <Segmented options={options} value={shown} onChange={setRange} testID="range-segments" /> : null}
+      {ranges.length > 1 ? <Segmented options={options} value={range} onChange={setRange} testID="range-segments" /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <StepButton direction={-1} enabled={canEarlier} label={t('viewRange.earlier')} onPress={() => step(-1)} />
         <Pressable

@@ -1,19 +1,24 @@
-import { act, renderHook } from '@testing-library/react-native';
-import { createElement, type ReactNode } from 'react';
+import { act, render, renderHook } from '@testing-library/react-native';
+import { createContext, createElement, Profiler, useContext, type ReactNode } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { AppDataContext } from '@/data/context';
 import { createFixtureDays } from '@/data/fixtureSource';
-import { rangeWindow, resolveViewDay, stepDay, type RangeKey } from '@/data/viewRange';
-import { useViewRange, ViewRangeProvider } from '@/data/ViewRangeProvider';
+import { effectiveRange, RANGE_KEYS, rangeWindow, resolveViewDay, stepDay, type RangeKey } from '@/data/viewRange';
+import { useSyncViewDay, useViewRange, ViewRangeProvider, type ViewRange } from '@/data/ViewRangeProvider';
 
 import { fixtureAppData } from './support/appData';
 
-let mockParams: Record<string, string | string[] | undefined> = {};
+type Params = Record<string, string | string[] | undefined>;
+
+let mockParams: Params = {};
 const mockSetParams = jest.fn();
+const MockTabParams = createContext<Params | null>(null);
+const mockRouter = { useTabParams: (): Params => useContext(MockTabParams) ?? mockParams };
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: (params: Record<string, string>) => mockSetParams(params) },
-  useLocalSearchParams: () => mockParams,
+  useLocalSearchParams: () => mockRouter.useTabParams(),
 }));
 
 describe('rangeWindow', () => {
@@ -53,6 +58,23 @@ describe('stepDay', () => {
     ['year', '2026-11-27', 1, '2027-11-27'],
   ])('%s from %s by %i lands on %s', (range, day, direction, expected) => {
     expect(stepDay(day, range, direction)).toBe(expected);
+  });
+});
+
+describe('effectiveRange', () => {
+  it.each<[readonly RangeKey[], RangeKey | null, RangeKey, RangeKey]>([
+    [RANGE_KEYS, null, 'day', 'day'],
+    [RANGE_KEYS, 'year', 'day', 'year'],
+    [RANGE_KEYS, null, 'month', 'month'],
+    [RANGE_KEYS, 'week', 'month', 'week'],
+    [['week', 'month'], null, 'day', 'week'],
+    [['week', 'month'], 'year', 'day', 'week'],
+    [['week', 'month'], 'year', 'month', 'month'],
+    [['week', 'month'], 'month', 'week', 'month'],
+    [['day'], 'year', 'day', 'day'],
+    [['day'], 'week', 'month', 'day'],
+  ])('offered %j, chosen %s, default %s gives %s', (ranges, chosen, defaultRange, expected) => {
+    expect(effectiveRange(ranges, chosen, defaultRange)).toBe(expected);
   });
 });
 
@@ -102,7 +124,7 @@ describe('useViewRange', () => {
     expect(latest).toBe('2026-11-29');
     expect(result.current.day).toBe(latest);
     expect(result.current.range).toBe('day');
-    expect(result.current.isToday).toBe(true);
+    expect(result.current.isLatest).toBe(true);
     expect(result.current.window).toEqual({ from: latest, to: latest, days: 1 });
   });
 
@@ -110,7 +132,7 @@ describe('useViewRange', () => {
     mockParams = { day: '2026-11-27' };
     const { result } = await renderHook(() => useViewRange(), { wrapper });
     expect(result.current.day).toBe('2026-11-27');
-    expect(result.current.isToday).toBe(false);
+    expect(result.current.isLatest).toBe(false);
   });
 
   it('falls back to the latest day with data for an unknown ?day=', async () => {
@@ -155,7 +177,7 @@ describe('useViewRange', () => {
     const { result } = await renderHook(() => useViewRange(), { wrapper });
     await act(async () => result.current.setDay('2026-12-04'));
     expect(result.current.day).toBe(latest);
-    expect(result.current.isToday).toBe(true);
+    expect(result.current.isLatest).toBe(true);
   });
 
   it('resets to the new today at local midnight', async () => {
@@ -165,6 +187,179 @@ describe('useViewRange', () => {
     expect(result.current.day).toBe('2026-11-26');
     await act(async () => jest.advanceTimersByTime(3_600_000 + 1_000));
     expect(result.current.day).toBe(latest);
-    expect(result.current.isToday).toBe(true);
+    expect(result.current.isLatest).toBe(true);
+  });
+});
+
+describe('the effective range of a screen', () => {
+  const appData = fixtureAppData('en', { days: createFixtureDays(new Date('2026-11-29T12:00:00Z')) });
+
+  function wrapper({ children }: { children: ReactNode }) {
+    return createElement(AppDataContext.Provider, { value: appData }, createElement(ViewRangeProvider, null, children));
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-11-29T12:00:00') });
+    mockParams = {};
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('uses the first offered range when nothing is chosen', async () => {
+    const { result } = await renderHook(() => useViewRange({ ranges: ['week', 'month'] }), { wrapper });
+    expect(result.current.range).toBe('week');
+    expect(result.current.window).toEqual({ from: '2026-11-23', to: '2026-11-29', days: 7 });
+  });
+
+  it('falls back where the chosen range is not offered and keeps the choice on a full screen', async () => {
+    const { result } = await renderHook(
+      () => ({
+        full: useViewRange(),
+        subset: useViewRange({ ranges: ['week', 'month'] }),
+        subsetWithDefault: useViewRange({ ranges: ['week', 'month'], defaultRange: 'month' }),
+      }),
+      { wrapper },
+    );
+    await act(async () => result.current.full.setRange('year'));
+    expect(result.current.subset.range).toBe('week');
+    expect(result.current.subset.window.days).toBe(7);
+    expect(result.current.subsetWithDefault.range).toBe('month');
+    expect(result.current.subsetWithDefault.window.days).toBe(30);
+    expect(result.current.full.range).toBe('year');
+    expect(result.current.full.window.days).toBe(365);
+  });
+
+  it('opens on the screen default until the user picks, then follows the pick on every screen', async () => {
+    const { result } = await renderHook(() => ({ health: useViewRange({ defaultRange: 'month' }), other: useViewRange() }), { wrapper });
+    expect(result.current.health.range).toBe('month');
+    expect(result.current.health.window).toEqual({ from: '2026-11-01', to: '2026-11-30', days: 30 });
+    expect(result.current.other.range).toBe('day');
+    await act(async () => result.current.health.setRange('week'));
+    expect(result.current.health.range).toBe('week');
+    expect(result.current.other.range).toBe('week');
+  });
+
+  it('reports day on a single-range screen whatever is chosen', async () => {
+    const { result } = await renderHook(() => ({ full: useViewRange(), today: useViewRange({ ranges: ['day'] }) }), { wrapper });
+    for (const range of RANGE_KEYS) {
+      await act(async () => result.current.full.setRange(range));
+      expect(result.current.today.range).toBe('day');
+      expect(result.current.today.window.days).toBe(1);
+    }
+  });
+});
+
+describe('syncing the view day', () => {
+  const appData = fixtureAppData('en', { days: createFixtureDays(new Date('2026-11-29T12:00:00Z')) });
+  const seen: Record<string, ViewRange> = {};
+
+  function Tab({ params, children }: { params: Params; children?: ReactNode }) {
+    return createElement(MockTabParams.Provider, { value: params }, children);
+  }
+
+  function Probe({ name }: { name: string }) {
+    seen[name] = useViewRange();
+    return null;
+  }
+
+  function PathDay() {
+    useSyncViewDay();
+    return null;
+  }
+
+  function App({ children }: { children: ReactNode }) {
+    return createElement(AppDataContext.Provider, { value: appData }, createElement(ViewRangeProvider, null, children));
+  }
+
+  function view(name: string): ViewRange {
+    const found = seen[name];
+    if (found === undefined) throw new Error(`no view for ${name}`);
+    return found;
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-11-29T12:00:00') });
+    mockParams = {};
+    mockSetParams.mockClear();
+    for (const name of Object.keys(seen)) delete seen[name];
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('applies the path day to the other screens', async () => {
+    await render(
+      createElement(
+        App,
+        null,
+        createElement(Tab, { params: { day: '2026-11-26' } }, createElement(PathDay)),
+        createElement(Tab, { params: {} }, createElement(Probe, { name: 'other' })),
+      ),
+    );
+    expect(view('other').day).toBe('2026-11-26');
+  });
+
+  it('keeps a step on the focused tab when a hidden tab still holds a stale ?day=', async () => {
+    const tree = (focused: Params) =>
+      createElement(
+        App,
+        null,
+        createElement(Tab, { params: { day: '2026-11-20' } }, createElement(Probe, { name: 'hidden' })),
+        createElement(Tab, { params: focused }, createElement(Probe, { name: 'focused' })),
+      );
+    const screen = await render(tree({ day: '2026-11-27' }));
+    expect(view('focused').day).toBe('2026-11-27');
+    expect(view('hidden').day).toBe('2026-11-27');
+
+    await act(async () => view('focused').setDay('2026-11-25'));
+    expect(mockSetParams).toHaveBeenLastCalledWith({ day: '2026-11-25' });
+    await screen.rerender(tree({ day: '2026-11-25' }));
+    expect(view('focused').day).toBe('2026-11-25');
+    expect(view('hidden').day).toBe('2026-11-25');
+  });
+
+  it('does not update the store when the same day is applied again', async () => {
+    let commits = 0;
+    const counted = ({ children }: { children: ReactNode }) =>
+      createElement(
+        Profiler,
+        {
+          id: 'view-range',
+          onRender: () => {
+            commits += 1;
+          },
+        },
+        createElement(App, null, children),
+      );
+    const { result } = await renderHook(() => useViewRange(), { wrapper: counted });
+    await act(async () => result.current.setDay('2026-11-27'));
+    await act(async () => result.current.setDay('2026-11-27'));
+    const settled = commits;
+    await act(async () => result.current.setDay('2026-11-27'));
+    await act(async () => result.current.setDay('2026-11-27'));
+    expect(result.current.day).toBe('2026-11-27');
+    expect(commits).toBe(settled);
+  });
+
+  it('goes back to the latest day when the app comes back after midnight', async () => {
+    const listeners: Array<(state: AppStateStatus) => void> = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      listeners.push(listener);
+      return { remove: () => undefined };
+    });
+    const { result } = await renderHook(() => useViewRange(), { wrapper: App });
+    await act(async () => result.current.setDay('2026-11-28'));
+    expect(result.current.day).toBe('2026-11-28');
+
+    jest.setSystemTime(new Date('2026-11-30T07:15:00'));
+    await act(async () => listeners.forEach((listener) => listener('background')));
+    expect(result.current.day).toBe('2026-11-28');
+    await act(async () => listeners.forEach((listener) => listener('active')));
+    expect(result.current.day).toBe('2026-11-29');
+    expect(result.current.isLatest).toBe(true);
   });
 });

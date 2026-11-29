@@ -73,6 +73,12 @@ export function rangeWindow(day: string, range: RangeKey): RangeWindow {
   return windowOf(addMonths(monthStart(day), 1 - RANGE_MONTHS[range]), monthEnd(day));
 }
 
+export function effectiveRange(ranges: readonly RangeKey[], chosen: RangeKey | null, defaultRange: RangeKey): RangeKey {
+  if (chosen !== null && ranges.includes(chosen)) return chosen;
+  if (ranges.includes(defaultRange)) return defaultRange;
+  return ranges[0] ?? defaultRange;
+}
+
 export function stepDay(day: string, range: RangeKey, direction: -1 | 1): string {
   if (range === 'day') return addDays(day, direction);
   if (range === 'week') return addDays(day, 7 * direction);

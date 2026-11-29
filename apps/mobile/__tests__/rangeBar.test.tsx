@@ -1,10 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
 
 import { createFixtureDays } from '@/data/fixtureSource';
-import { rangeLabel, rangeWindow } from '@/data/viewRange';
+import { rangeLabel, rangeWindow, type RangeKey } from '@/data/viewRange';
+import { useViewRange } from '@/data/ViewRangeProvider';
 import { RangeBar } from '@/ui/range/RangeBar';
 
 import { withAppData } from './support/appData';
+
+function WindowProbe({ ranges, defaultRange }: { ranges?: readonly RangeKey[]; defaultRange?: RangeKey }) {
+  const { range, window } = useViewRange({ ranges, defaultRange });
+  return <Text testID="probe-range">{`${range} ${window.days}`}</Text>;
+}
 
 const mockWindow = { width: 412, height: 915, scale: 3, fontScale: 1 };
 const mockPush = jest.fn();
@@ -111,6 +118,59 @@ describe('RangeBar', () => {
     expect(screen.getByTestId('range-earlier').props.accessibilityState).toEqual({ disabled: true });
     await fireEvent.press(screen.getByTestId('range-day'));
     expect(screen.getByTestId('range-label')).toHaveTextContent('Wed 21 Oct');
+  });
+
+  it('agrees with the screen on a bar that does not offer the chosen range', async () => {
+    const ranges = ['week', 'month'] as const;
+    await render(
+      withAppData(
+        <>
+          <RangeBar ranges={ranges} />
+          <WindowProbe ranges={ranges} />
+        </>,
+        'en',
+        { days },
+      ),
+    );
+    expect(screen.getByTestId('range-week').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('range-label')).toHaveTextContent('23 – 29 Nov');
+    expect(screen.getByTestId('probe-range')).toHaveTextContent('week 7');
+  });
+
+  it('opens on the screen default until the user picks a range', async () => {
+    await render(
+      withAppData(
+        <>
+          <RangeBar defaultRange="month" />
+          <WindowProbe defaultRange="month" />
+        </>,
+        'en',
+        { days },
+      ),
+    );
+    expect(screen.getByTestId('range-month').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('range-label')).toHaveTextContent('November 2026');
+    expect(screen.getByTestId('probe-range')).toHaveTextContent('month 30');
+    await fireEvent.press(screen.getByTestId('range-week'));
+    expect(screen.getByTestId('range-label')).toHaveTextContent('23 – 29 Nov');
+    expect(screen.getByTestId('probe-range')).toHaveTextContent('week 7');
+  });
+
+  it('keeps a single-range bar on its range whatever is chosen', async () => {
+    await render(
+      withAppData(
+        <>
+          <RangeBar />
+          <RangeBar ranges={['day']} />
+        </>,
+        'en',
+        { days },
+      ),
+    );
+    await fireEvent.press(screen.getByTestId('range-year'));
+    const labels = screen.getAllByTestId('range-label');
+    expect(labels[0]).toHaveTextContent('Dec 2025 – Nov 2026');
+    expect(labels[1]).toHaveTextContent('Sun 29 Nov');
   });
 
   it('disables both steps with no data', async () => {

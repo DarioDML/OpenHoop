@@ -6,13 +6,13 @@ import { localDay } from '@/lib/notificationPlan';
 
 import { useAppData } from './context';
 import { singleParam } from './dailyDerived';
-import { rangeWindow, resolveViewDay, type RangeKey, type RangeWindow } from './viewRange';
+import { effectiveRange, RANGE_KEYS, rangeWindow, resolveViewDay, type RangeKey, type RangeWindow } from './viewRange';
 
 interface ViewRangeStore {
   day: string;
   latest: string;
   first: string | null;
-  range: RangeKey;
+  chosenRange: RangeKey | null;
   resolve: (day: string | null) => string;
   setDay: (day: string) => string;
   setRange: (range: RangeKey) => void;
@@ -21,10 +21,24 @@ interface ViewRangeStore {
 export interface ViewRange {
   day: string;
   range: RangeKey;
-  isToday: boolean;
+  isLatest: boolean;
   window: RangeWindow;
   setDay(day: string): void;
   setRange(range: RangeKey): void;
+}
+
+export interface ViewRangeOptions {
+  ranges?: readonly RangeKey[];
+  defaultRange?: RangeKey;
+}
+
+interface ChosenDay {
+  day: string;
+  on: string;
+}
+
+function sameChosen(a: ChosenDay | null, b: ChosenDay | null): boolean {
+  return a === b || (a !== null && b !== null && a.day === b.day && a.on === b.on);
 }
 
 const ViewRangeContext = createContext<ViewRangeStore | null>(null);
@@ -66,8 +80,8 @@ function useCalendarToday(): [string, () => string] {
 export function ViewRangeProvider({ children }: { children: ReactNode }) {
   const { days } = useAppData();
   const [today, refreshToday] = useCalendarToday();
-  const [chosen, setChosen] = useState<{ day: string; on: string } | null>(null);
-  const [range, setRange] = useState<RangeKey>('day');
+  const [chosen, setChosen] = useState<ChosenDay | null>(null);
+  const [chosenRange, setRange] = useState<RangeKey | null>(null);
   const recorded = useMemo(() => days.map((d) => d.day), [days]);
   const resolve = useCallback((day: string | null): string => resolveViewDay(day, recorded, today), [recorded, today]);
   const latest = resolve(null);
@@ -77,15 +91,16 @@ export function ViewRangeProvider({ children }: { children: ReactNode }) {
     (next: string): string => {
       const on = refreshToday();
       const resolved = resolveViewDay(next, recorded, on);
-      setChosen(resolved === resolveViewDay(null, recorded, on) ? null : { day: resolved, on });
+      const chosenDay: ChosenDay | null = resolved === resolveViewDay(null, recorded, on) ? null : { day: resolved, on };
+      setChosen((previous) => (sameChosen(previous, chosenDay) ? previous : chosenDay));
       return resolved;
     },
     [recorded, refreshToday],
   );
 
   const value = useMemo<ViewRangeStore>(
-    () => ({ day, latest, first: recorded[0] ?? null, range, resolve, setDay, setRange }),
-    [day, latest, recorded, range, resolve, setDay],
+    () => ({ day, latest, first: recorded[0] ?? null, chosenRange, resolve, setDay, setRange }),
+    [day, latest, recorded, chosenRange, resolve, setDay],
   );
   return <ViewRangeContext.Provider value={value}>{children}</ViewRangeContext.Provider>;
 }
@@ -106,19 +121,29 @@ export function useSetViewDay(): (day: string) => void {
   return setDay;
 }
 
-export function useViewRange(): ViewRange {
-  const store = useViewRangeStore();
-  const { setDay: setStoreDay, setRange, resolve } = store;
+function useParamDay(): { requested: string | null; fresh: boolean } {
+  const { setDay } = useViewRangeStore();
   const params = useLocalSearchParams<{ day?: string | string[] }>();
   const requested = singleParam(params.day);
   const applied = useRef<string | null>(null);
-  const fresh = requested !== null && requested !== applied.current;
 
   useEffect(() => {
     if (requested === null || requested === applied.current) return;
     applied.current = requested;
-    setStoreDay(requested);
-  }, [requested, setStoreDay]);
+    setDay(requested);
+  }, [requested, setDay]);
+
+  return { requested, fresh: requested !== null && requested !== applied.current };
+}
+
+export function useSyncViewDay(): void {
+  useParamDay();
+}
+
+export function useViewRange({ ranges = RANGE_KEYS, defaultRange = 'day' }: ViewRangeOptions = {}): ViewRange {
+  const store = useViewRangeStore();
+  const { setDay: setStoreDay, setRange, resolve } = store;
+  const { requested, fresh } = useParamDay();
 
   const setDay = useCallback(
     (next: string): void => {
@@ -129,6 +154,7 @@ export function useViewRange(): ViewRange {
   );
 
   const day = fresh ? resolve(requested) : store.day;
-  const window = useMemo(() => rangeWindow(day, store.range), [day, store.range]);
-  return { day, range: store.range, isToday: day === store.latest, window, setDay, setRange };
+  const range = effectiveRange(ranges, store.chosenRange, defaultRange);
+  const window = useMemo(() => rangeWindow(day, range), [day, range]);
+  return { day, range, isLatest: day === store.latest, window, setDay, setRange };
 }

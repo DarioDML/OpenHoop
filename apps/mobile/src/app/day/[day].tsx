@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import { useSetViewDay, useViewRange } from '@/data/ViewRangeProvider';
+import { useSetViewDay, useSyncViewDay } from '@/data/ViewRangeProvider';
 import { addDays } from '@/data/derived';
 import { formatLongDay, indexOfDay, isDayString, singleParam } from '@/data/dailyDerived';
 import { useT } from '@/i18n/useT';
@@ -22,7 +22,7 @@ export default function PastDayScreen() {
   const { days, userData } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
-  useViewRange();
+  useSyncViewDay();
   const setViewDay = useSetViewDay();
   const day = singleParam(params.day);
   const index = isDayString(day) ? indexOfDay(days, day) : -1;
