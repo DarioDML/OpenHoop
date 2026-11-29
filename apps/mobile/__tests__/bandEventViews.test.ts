@@ -1,5 +1,6 @@
 import { bandEventViews } from '@/data/bandEvents';
 import { parseSignal, serializeSignal } from '@/data/bandSignal';
+import { translate } from '@/i18n';
 
 describe('band event views', () => {
   it('merges the band events with the last sync, newest first, in plain text keys', () => {
@@ -27,6 +28,13 @@ describe('band event views', () => {
       { t: 10, kind: 'reboot', text: 'bandPage.event.rebootPlain' },
     ]);
     expect(bandEventViews([], null, 5)).toEqual([]);
+  });
+
+  it('says a sync of one reading in the singular, in English and Dutch', () => {
+    const [view] = bandEventViews([], { at: 20, counts: { saved: 1, discarded: 0 } }, 5);
+    expect(view).toEqual({ t: 20, kind: 'sync', text: 'bandPage.event.syncedOne', params: { count: 1 } });
+    expect(translate('en', 'bandPage.event.syncedOne', { count: 1 })).toBe('Synced 1 reading');
+    expect(translate('nl', 'bandPage.event.syncedOne', { count: 1 })).toBe('1 meting gesynchroniseerd');
   });
 });
 

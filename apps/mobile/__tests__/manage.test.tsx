@@ -277,12 +277,13 @@ describe('Band status on the device screen', () => {
     expect(within(screen.getByTestId('band-status-restarts')).getByText('Reason 0x1001. Details under Diagnostics.')).toBeTruthy();
   });
 
-  it('says the band status is unknown for a band without these reports', async () => {
+  it('says why the band status is missing for a band without these reports', async () => {
     const base = fixtureAppData();
     await render(withAppData(<DeviceSettingsScreen />, 'en', { device: { ...base.device, band: null } }));
-    expect(within(screen.getByTestId('band-status-wear')).getByText('Unknown')).toBeTruthy();
-    expect(within(screen.getByTestId('band-status-charging')).getByText('Unknown')).toBeTruthy();
-    expect(within(screen.getByTestId('band-status-restarts')).getByText('Unknown')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-wear')).getByText('The band has not sent this yet')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-charging')).getByText('The band has not sent this yet')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-restarts')).getByText('The band has not sent this yet')).toBeTruthy();
+    expect(screen.queryByText('Unknown')).toBeNull();
   });
 
   it('shows the band status in Dutch', async () => {

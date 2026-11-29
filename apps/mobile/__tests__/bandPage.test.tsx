@@ -8,6 +8,7 @@ import type { BandEventView, DeviceStatus } from '@/data/types';
 import { fixtureAppData, fixtureBandActions, fixtureMotionActions, withAppData } from './support/appData';
 
 const mockWindow = { width: 412, height: 915, scale: 3, fontScale: 1 };
+const mockParams: { day?: string } = {};
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -16,7 +17,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -43,6 +44,7 @@ function fullDevice(): DeviceStatus {
 
 beforeEach(() => {
   Object.assign(mockWindow, { width: 412, height: 915, fontScale: 1 });
+  delete mockParams.day;
   jest.mocked(router.push).mockClear();
 });
 
@@ -52,7 +54,7 @@ describe('Band page', () => {
     expect(screen.getAllByText(/72%/)).toHaveLength(1);
     expect(screen.getAllByText(/50\.36\.2\.0/)).toHaveLength(1);
     expect(screen.getAllByText('Connected')).toHaveLength(1);
-    for (const label of ['Connection', 'Battery', 'Charging', 'Last sync', 'Waiting on the band', 'Wear', 'History', 'Firmware', 'Restarts', 'Battery health', 'Signal strength']) {
+    for (const label of ['Connection', 'Battery', 'Charging', 'Last sync', 'Waiting on the band', 'Wear', 'Time worn', 'History', 'Firmware', 'Restarts', 'Battery health', 'Signal strength']) {
       expect(screen.getAllByText(label)).toHaveLength(1);
     }
     expect(within(screen.getByTestId('band-status-firmware-text')).getByText('50.36.2.0 · signal processing 12.0.6')).toBeTruthy();
@@ -100,12 +102,88 @@ describe('Band page', () => {
 
   it('shows the signal strength seen at pairing, or that it was not seen yet', async () => {
     const lastSignal = () => ({ rssi: -61, at: NOW_S - 120, source: 'pairing' as const });
-    const view = await render(withAppData(<BandScreen />, 'en', { lastSignal }));
+    const settings = { ...fixtureAppData().settings, dataSource: 'band' as const };
+    const view = await render(withAppData(<BandScreen />, 'en', { lastSignal, settings }));
     expect(within(screen.getByTestId('band-status-signal-text')).getByText('-61 dBm · medium signal')).toBeTruthy();
     expect(within(screen.getByTestId('band-status-signal-text')).getByText(/^Seen at pairing, /)).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-signal-text')).getByText('Measured in dBm: the closer to 0, the stronger the signal.')).toBeTruthy();
     await view.unmount();
-    await render(withAppData(<BandScreen />));
+    await render(withAppData(<BandScreen />, 'en', { settings }));
     expect(within(screen.getByTestId('band-status-signal-text')).getByText(/^Not seen yet/)).toBeTruthy();
+  });
+
+  it('says demo data has no radio signal', async () => {
+    const lastSignal = () => ({ rssi: -61, at: NOW_S - 120, source: 'pairing' as const });
+    await render(withAppData(<BandScreen />, 'en', { lastSignal }));
+    expect(within(screen.getByTestId('band-status-signal-text')).getByText('Demo data has no radio signal')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-signal-text')).queryByText(/dBm ·/)).toBeNull();
+  });
+
+  it('shows a warning verdict for a locked band and explains the lock once', async () => {
+    const base = fixtureAppData();
+    await render(withAppData(<BandScreen />, 'en', { device: { ...fullDevice(), lockState: 'locked' }, days: base.days }));
+    expect(within(screen.getByTestId('band-verdict')).getByText('Data withheld')).toBeTruthy();
+    expect(screen.queryByText('All good')).toBeNull();
+    expect(screen.getAllByText('The band is withholding its data')).toHaveLength(1);
+    expect(screen.getAllByText(/does not release its history to third-party apps/)).toHaveLength(1);
+    expect(screen.queryByText('Withheld by the band')).toBeNull();
+  });
+
+  it('explains every missing status value instead of saying Unknown', async () => {
+    const base = fixtureAppData().device;
+    const rows = ['band-status-wear', 'band-status-charging', 'band-status-firmware', 'band-status-restarts', 'band-status-waiting'];
+    const unpaired: DeviceStatus = { ...base, name: null, model: null, firmware: null, lastSyncAt: null, backlogPages: null, band: null, connection: 'disconnected', lockState: 'unknown' };
+    let view = await render(withAppData(<BandScreen />, 'en', { device: unpaired, days: [] }));
+    for (const id of rows) expect(within(screen.getByTestId(`${id}-text`)).getByText('Pair a band to see this')).toBeTruthy();
+    expect(screen.queryByText('Unknown')).toBeNull();
+    await view.unmount();
+
+    const firstSync: DeviceStatus = { ...base, firmware: null, lastSyncAt: null, backlogPages: null, band: null };
+    view = await render(withAppData(<BandScreen />, 'en', { device: firstSync }));
+    for (const id of rows) expect(within(screen.getByTestId(`${id}-text`)).getByText('Known after the first sync')).toBeTruthy();
+    expect(screen.queryByText('Unknown')).toBeNull();
+    await view.unmount();
+
+    const notSent: DeviceStatus = { ...base, backlogPages: null, band: { wear: null, charging: null, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null } } };
+    await render(withAppData(<BandScreen />, 'en', { device: notSent }));
+    for (const id of ['band-status-wear', 'band-status-charging', 'band-status-restarts']) {
+      expect(within(screen.getByTestId(`${id}-text`)).getByText('The band has not sent this yet')).toBeTruthy();
+    }
+    expect(within(screen.getByTestId('band-status-waiting-text')).getByText('Known at the next connection')).toBeTruthy();
+    expect(screen.queryByText('Unknown')).toBeNull();
+  });
+
+  it('shows the time worn for the viewed day and explains a missing one', async () => {
+    const worn = (value: number) => ({ value, reason: null, coverage: 1, algo: 'wear@1' });
+    const days = fixtureAppData().days.map((day, index, all) => ({
+      ...day,
+      worn: index === all.length - 1 ? worn(50_400) : index === all.length - 2 ? worn(36_000) : undefined,
+    }));
+    const previous = days[days.length - 2];
+    const first = days[0];
+    if (previous === undefined || first === undefined) throw new Error('fixture has too few days');
+    const view = await render(withAppData(<BandScreen />, 'en', { days }));
+    expect(within(screen.getByTestId('band-status-worn')).getByText('Time worn')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-worn')).getByText(/^14 ?h/)).toBeTruthy();
+    await view.unmount();
+
+    mockParams.day = previous.day;
+    const past = await render(withAppData(<BandScreen />, 'en', { days }));
+    expect(within(screen.getByTestId('band-status-worn')).getByText(/^10 ?h/)).toBeTruthy();
+    await past.unmount();
+
+    mockParams.day = first.day;
+    await render(withAppData(<BandScreen />, 'en', { days }));
+    expect(screen.getByTestId('band-status-worn-value-why')).toBeTruthy();
+  });
+
+  it('counts one reading in the singular', async () => {
+    const device = { ...fullDevice(), lastSyncCounts: { saved: 1, discarded: 0 } };
+    const view = await render(withAppData(<BandScreen />, 'en', { device }));
+    expect(within(screen.getByTestId('band-status-last-sync-text')).getByText(/· 1 reading saved$/)).toBeTruthy();
+    await view.unmount();
+    await render(withAppData(<BandScreen />, 'nl', { device }));
+    expect(within(screen.getByTestId('band-status-last-sync-text')).getByText(/· 1 meting bewaard$/)).toBeTruthy();
   });
 
   it('syncs, pairs and opens the sub-pages', async () => {

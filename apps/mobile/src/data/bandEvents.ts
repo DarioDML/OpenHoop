@@ -1,5 +1,7 @@
 import type { RecentBandEvent } from '@openhoop/core';
 
+import { countKey } from '@/i18n';
+
 import type { BandEventView, SyncCounts } from './types';
 
 function hex(reason: number): string {
@@ -31,7 +33,7 @@ export function bandEventViews(events: readonly RecentBandEvent[], sync: { at: n
     views.push(
       sync.counts === null
         ? { t: sync.at, kind: 'sync', text: 'bandPage.event.syncedPlain' }
-        : { t: sync.at, kind: 'sync', text: 'bandPage.event.synced', params: { count: sync.counts.saved } },
+        : { t: sync.at, kind: 'sync', text: countKey(sync.counts.saved, 'bandPage.event.syncedOne', 'bandPage.event.synced'), params: { count: sync.counts.saved } },
     );
   }
   return views.sort((a, b) => b.t - a.t).slice(0, limit);

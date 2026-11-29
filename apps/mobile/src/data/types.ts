@@ -1,6 +1,6 @@
 import type { Interval, ZoneFloors } from '@openhoop/analytics';
 import type { Wrist } from '@openhoop/protocol';
-import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, StorageStats, StreamKind, SyncDiagnostics } from '@openhoop/core';
+import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
 import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
 
 import type { StorageProblem } from '@/data/storageProblem';
@@ -323,6 +323,7 @@ export interface AppData {
   bandEvents(limit: number): Promise<BandEventView[]>;
   consoleLines(limit: number): Promise<ConsoleLineView[]>;
   syncDiagnostics(): Promise<SyncDiagnostics>;
+  wearDetection(): Promise<WearDetection | null>;
   lastSignal(): SignalSeen | null;
   historySamples(): Promise<HistorySamplesView | null>;
   exportHistorySamples(): Promise<boolean>;

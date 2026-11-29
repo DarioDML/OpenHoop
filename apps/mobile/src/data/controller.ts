@@ -42,6 +42,8 @@ import {
   recentBandEvents,
   syncDiagnostics as readSyncDiagnostics,
   type SyncDiagnostics,
+  latestWearDetection,
+  type WearDetection,
   exportCsv,
   importBodyMeasurements,
   emptyVendorData,
@@ -2761,6 +2763,15 @@ export class AppController {
     }
   };
 
+  wearDetection = async (): Promise<WearDetection | null> => {
+    if (this.app === null || this.deviceRow === null) return null;
+    try {
+      return await latestWearDetection(this.app.store, this.deviceRow.id);
+    } catch {
+      return null;
+    }
+  };
+
   lastSignal = (): SignalSeen | null => this.signals.current();
 
   private lastNight(): { from: number; to: number } | null {
@@ -2910,6 +2921,7 @@ export class AppController {
       bandEvents: this.bandEvents,
       consoleLines: this.consoleLines,
       syncDiagnostics: this.syncDiagnostics,
+      wearDetection: this.wearDetection,
       lastSignal: this.lastSignal,
       historySamples: this.historySamples,
       exportHistorySamples: this.exportHistorySamples,

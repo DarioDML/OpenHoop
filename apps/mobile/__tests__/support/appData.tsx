@@ -125,6 +125,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     bandEvents: async () => [],
     consoleLines: async () => [],
     syncDiagnostics: async () => ({ unknownFrames: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null }),
+    wearDetection: async () => null,
     lastSignal: () => null,
     historySamples: async () => null,
     exportHistorySamples: async () => true,

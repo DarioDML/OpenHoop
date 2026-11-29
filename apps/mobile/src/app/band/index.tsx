@@ -1,21 +1,27 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { changeSummary, parseBandConfig } from '@/data/bandConfig';
 import { useAppData, useSyncProgress } from '@/data/context';
 import { signalStrength } from '@/data/onboarding';
-import type { BandEventView, LockState } from '@/data/types';
+import type { BandEventView } from '@/data/types';
 import { WEAR_LOCATIONS, type WearLocation } from '@/data/userData';
+import { useViewRange } from '@/data/ViewRangeProvider';
+import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
-import { formatAgo, formatClock, formatNumber, formatShortDay } from '@/lib/format';
+import { formatAgo, formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
+import { bandPaired, missingBacklog, missingBandValue } from '@/ui/band/missing';
 import { Card } from '@/ui/Card';
 import { Chip, type ChipTone } from '@/ui/Chip';
 import { Button, RadioRow, Toggle } from '@/ui/controls';
+import type { ExplainTarget } from '@/ui/explain/ExplainProvider';
+import { MetricName } from '@/ui/explain/MetricName';
 import { Icon } from '@/ui/Icon';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
+import { MissingValue } from '@/ui/MetricTile';
 import { pickDeviceState, type DeviceStateId } from '@/ui/manage/deviceState';
 import { PageHero, StatusDotChip } from '@/ui/manage/PageHero';
 import { NoticeCard } from '@/ui/NoticeCard';
@@ -43,27 +49,42 @@ function WearLocationSheet({ visible, value, onPick, onClose }: { visible: boole
 
 interface StatusRowProps {
   label: string;
-  value: string;
+  value: string | ReactElement;
   detail?: string;
+  note?: string;
+  explain?: ExplainTarget;
   chip?: ReactNode;
   onPress?: () => void;
   testID: string;
 }
 
-function StatusRow({ label, value, detail, chip, onPress, testID }: StatusRowProps) {
+function StatusRow({ label, value, detail, note, explain, chip, onPress, testID }: StatusRowProps) {
   const { colors } = useTheme();
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.md }}>
       <View style={{ flex: 1, gap: 3, minWidth: 0 }} testID={`${testID}-text`}>
-        <AppText variant="body" style={{ fontWeight: '500' }}>
-          {label}
-        </AppText>
-        <AppText variant="label" muted>
-          {value}
-        </AppText>
+        {explain === undefined ? (
+          <AppText variant="body" style={{ fontWeight: '500' }}>
+            {label}
+          </AppText>
+        ) : (
+          <MetricName target={explain} label={label} variant="body" muted={false} testID={`${testID}-name`} />
+        )}
+        {typeof value === 'string' ? (
+          <AppText variant="label" muted>
+            {value}
+          </AppText>
+        ) : (
+          value
+        )}
         {detail === undefined ? null : (
           <AppText variant="caption" soft>
             {detail}
+          </AppText>
+        )}
+        {note === undefined ? null : (
+          <AppText variant="caption" muted>
+            {note}
           </AppText>
         )}
         {chip === undefined ? null : <View style={{ flexDirection: 'row', marginTop: 3 }}>{chip}</View>}
@@ -140,7 +161,8 @@ function EventList({ events }: { events: readonly BandEventView[] | null }) {
 }
 
 export default function BandScreen() {
-  const { device, days, sync, bandActions, userData, updateUserData, motion, motionActions, bandEvents, lastSignal } = useAppData();
+  const { device, days, settings, sync, bandActions, userData, updateUserData, motion, motionActions, bandEvents, lastSignal } = useAppData();
+  const { day: viewedDay, isLatest } = useViewRange();
   const syncProgress = useSyncProgress();
   const { t, language } = useT();
   const { colors } = useTheme();
@@ -173,34 +195,38 @@ export default function BandScreen() {
 
   const syncing = device.connection === 'syncing' || syncProgress !== null;
   const blocked = busy !== null || device.connection === 'syncing' || device.connection === 'connecting';
-  const unknown = t('band.unknown');
+  const missing = t(missingBandValue(device));
   const nowS = Math.floor(Date.now() / 1000);
   const wear = device.band?.wear ?? null;
   const charging = device.band?.charging ?? null;
   const boot = device.band?.boot ?? null;
   const serial = device.serial ?? null;
-  const paired = device.name !== null || device.model !== null;
-  const lockBody: Record<LockState, string> = {
-    open: t('lock.open.body'),
-    locked: t('lock.locked.body'),
-    'no-data': t('lock.no-data.body'),
-    unknown: t('lock.unknown.body'),
-  };
-  const heroTitle = device.model === null ? (device.name ?? unknown) : t('more.deviceModel', { model: device.model });
+  const paired = bandPaired(device);
+  const heroTitle = device.model === null ? (device.name ?? t('bandPage.noBand')) : t('more.deviceModel', { model: device.model });
   const summary = config.status === 'ok' ? changeSummary(config.snapshot) : null;
   const hr = device.hrBroadcast;
   const hrStatus =
     hr === null ? t('device.actions.hrUnknown') : t('device.actions.hrLastSet', { state: t(hr.on ? 'bandConfig.on' : 'bandConfig.off'), ago: formatAgo(t, nowS, hr.at) });
-  const signal = lastSignal();
+  const demo = settings.dataSource === 'demo';
+  const signal = demo ? null : lastSignal();
   const strength = signal === null ? null : signalStrength(signal.rssi);
   const pack = device.batteryPack;
   const packAt = pack === null ? null : (pack.socAt ?? pack.infoAt);
   const verdictId = pickDeviceState({ device, days, syncProgress, nowS });
-  const verdict = verdictColors(colors, verdictId === null ? 'positive' : VERDICT_TONE[verdictId]);
-  const verdictText =
-    verdictId === null
+  const locked = device.lockState === 'locked' && verdictId !== 'syncing';
+  const verdict = verdictColors(colors, locked ? 'warning' : verdictId === null ? 'positive' : VERDICT_TONE[verdictId]);
+  const verdictText = locked
+    ? t('bandPage.verdict.locked')
+    : verdictId === null
       ? t('bandPage.verdict.ok')
       : t(`states.${verdictId}.title`, verdictId === 'lowBattery' ? { percent: device.batteryPercent ?? 0 } : undefined);
+  const wornIndex = days.findIndex((record) => record.day === viewedDay);
+  const worn = wornIndex < 0 ? undefined : days[wornIndex]?.worn;
+  const wornShown = worn?.value == null ? null : formatDuration(t, worn.value);
+  const wornTarget: ExplainTarget | undefined =
+    wornIndex < 0 ? undefined : { term: 'wearTime', index: wornIndex, shown: { value: wornShown, unit: null, reason: worn === undefined ? 'no-data' : worn.reason } };
+  const wornValue = wornTarget === undefined ? missing : wornShown === null ? <MissingValue target={wornTarget} testID="band-status-worn-value" /> : wornShown;
+  const wornDetail = isLatest || wornIndex < 0 ? undefined : t('bandPage.status.wornOn', { day: formatShortDay(viewedDay, language) });
 
   const run = async (label: Exclude<Busy, null>, task: () => Promise<boolean>): Promise<boolean> => {
     setBusy(label);
@@ -225,7 +251,7 @@ export default function BandScreen() {
         : t('bandPage.status.batteryValue', { percent: device.batteryPercent, ago: formatAgo(t, nowS, device.lastSyncAt) });
   const chargingValue =
     charging === null
-      ? unknown
+      ? missing
       : t('bandPage.status.chargingValue', {
           state: t(charging.charging ? 'device.status.chargingYes' : 'device.status.chargingNo'),
           ago: formatAgo(t, nowS, charging.at),
@@ -235,23 +261,32 @@ export default function BandScreen() {
       ? t('band.neverSynced')
       : device.lastSyncCounts === null
         ? formatAgo(t, nowS, device.lastSyncAt)
-        : t('bandPage.status.lastSyncValue', { ago: formatAgo(t, nowS, device.lastSyncAt), count: device.lastSyncCounts.saved });
-  const wearValue = wear === null ? unknown : t('bandPage.status.wearValue', { state: t(wear.phase === 'on' ? 'device.status.onWrist' : 'device.status.offWrist'), ago: formatAgo(t, nowS, wear.since) });
+        : t(countKey(device.lastSyncCounts.saved, 'bandPage.status.lastSyncValueOne', 'bandPage.status.lastSyncValue'), {
+            ago: formatAgo(t, nowS, device.lastSyncAt),
+            count: device.lastSyncCounts.saved,
+          });
+  const waitingValue =
+    device.backlogPages === null
+      ? t(missingBacklog(device))
+      : t(countKey(device.backlogPages, 'bandPage.status.waitingValueOne', 'bandPage.status.waitingValue'), { count: device.backlogPages });
+  const wearValue = wear === null ? missing : t('bandPage.status.wearValue', { state: t(wear.phase === 'on' ? 'device.status.onWrist' : 'device.status.offWrist'), ago: formatAgo(t, nowS, wear.since) });
   const firmwareValue =
     device.firmware === null
-      ? unknown
+      ? missing
       : boot?.signalProcessingVersion == null
         ? device.firmware
         : t('bandPage.status.firmwareValue', { firmware: device.firmware, version: boot.signalProcessingVersion });
   const restartsValue =
-    boot?.bootCount == null ? unknown : boot.lastBootAt === null ? String(boot.bootCount) : t('bandPage.status.restartsValue', { count: boot.bootCount, ago: formatAgo(t, nowS, boot.lastBootAt) });
+    boot?.bootCount == null ? missing : boot.lastBootAt === null ? String(boot.bootCount) : t('bandPage.status.restartsValue', { count: boot.bootCount, ago: formatAgo(t, nowS, boot.lastBootAt) });
   const restartsDetail = boot?.rebootReason == null ? undefined : t('bandPage.status.restartsReason', { reason: `0x${boot.rebootReason.toString(16).padStart(4, '0')}` });
-  const signalValue =
-    signal === null
+  const signalUnit = t('bandPage.signal.unit');
+  const signalValue = demo
+    ? t('bandPage.signal.demo')
+    : signal === null
       ? t('bandPage.signal.none')
       : strength === null
-        ? `${signal.rssi} dBm`
-        : t('bandPage.signal.value', { rssi: signal.rssi, strength: t(`onboarding.pair.signal.${strength}`) });
+        ? t('bandPage.signal.valuePlain', { rssi: signal.rssi, unit: signalUnit })
+        : t('bandPage.signal.value', { rssi: signal.rssi, unit: signalUnit, strength: t(`onboarding.pair.signal.${strength}`) });
   const signalDetail = signal === null ? undefined : t(signal.source === 'pairing' ? 'bandPage.signal.atPairing' : 'bandPage.signal.atConnection', { ago: formatAgo(t, nowS, signal.at) });
 
   const header = (
@@ -273,7 +308,7 @@ export default function BandScreen() {
           <AppText variant="bodyStrong" color={colors.warning}>
             {t('lock.locked.title')}
           </AppText>
-          <AppText variant="body">{lockBody.locked}</AppText>
+          <AppText variant="body">{t('lock.locked.body')}</AppText>
         </Card>
       ) : null}
 
@@ -283,12 +318,9 @@ export default function BandScreen() {
         <StatusRow testID="band-status-battery" label={t('band.battery')} value={batteryValue} />
         <StatusRow testID="band-status-charging" label={t('device.status.charging')} value={chargingValue} />
         <StatusRow testID="band-status-last-sync" label={t('band.lastSync')} value={lastSyncValue} />
-        <StatusRow
-          testID="band-status-waiting"
-          label={t('bandPage.status.waiting')}
-          value={device.backlogPages === null ? unknown : t('bandPage.status.waitingValue', { count: device.backlogPages })}
-        />
+        <StatusRow testID="band-status-waiting" label={t('bandPage.status.waiting')} value={waitingValue} />
         <StatusRow testID="band-status-wear" label={t('device.status.wear')} value={wearValue} />
+        <StatusRow testID="band-status-worn" label={t('bandPage.status.worn')} value={wornValue} detail={wornDetail} explain={wornTarget} />
         <StatusRow testID="band-status-history" label={t('bandPage.status.history')} value={t(`bandPage.history.${device.lockState}`)} />
         <StatusRow testID="band-status-firmware" label={t('band.firmware')} value={firmwareValue} />
         <StatusRow testID="band-status-restarts" label={t('device.info.restarts')} value={restartsValue} detail={restartsDetail} onPress={() => router.push('/band/diagnostics')} />
@@ -298,13 +330,14 @@ export default function BandScreen() {
           value={t('bandPage.notReported')}
           chip={<Chip label={t('device.pack.notReported')} small />}
         />
-        <StatusRow testID="band-status-signal" label={t('bandPage.status.signal')} value={signalValue} detail={signalDetail} />
+        <StatusRow
+          testID="band-status-signal"
+          label={t('bandPage.status.signal')}
+          value={signalValue}
+          detail={signalDetail}
+          note={demo ? undefined : t('bandPage.signal.explain', { unit: signalUnit })}
+        />
       </ListGroup>
-      {device.lockState !== 'open' && device.lockState !== 'locked' ? (
-        <AppText variant="label" muted>
-          {lockBody[device.lockState]}
-        </AppText>
-      ) : null}
       <Card style={{ flexDirection: 'row', gap: spacing.md, backgroundColor: colors.surfaceAlt }}>
         <Icon name="lock" color={colors.textSoft} size={16} />
         <View style={{ flex: 1, gap: 4 }}>
