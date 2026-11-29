@@ -1,7 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { visibleReadiness } from '@/data/derived';
-import { termName, type TermId } from '@/data/terms';
+import { termName, type TermId } from '@/data/termNames';
 import type { Language } from '@/data/types';
 import { KNOWN_REASONS, reasonKey, translate, type TranslationKey, type TranslationParams } from '@/i18n';
 
