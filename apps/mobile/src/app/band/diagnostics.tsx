@@ -8,6 +8,7 @@ import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatAgo, formatClock } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
+import { missingBandValue } from '@/ui/band/missing';
 import { SelfTestSection } from '@/ui/band/SelfTestSection';
 import { StatesBoard } from '@/ui/band/StatesBoard';
 import { VersionsList } from '@/ui/band/VersionsList';
@@ -48,13 +49,15 @@ function ConsoleLog({ lines }: { lines: readonly ConsoleLineView[] | null }) {
   );
 }
 
+type SyncRead = { state: 'loading' } | { state: 'ready'; sync: SyncDiagnostics } | { state: 'failed' };
+
 export default function BandDiagnosticsScreen() {
   const { t } = useT();
   const { colors } = useTheme();
   const { device, days, settings, updateSettings, consoleLines, syncDiagnostics } = useAppData();
   const [lines, setLines] = useState<ConsoleLineView[] | null>(null);
-  const [sync, setSync] = useState<SyncDiagnostics | null>(null);
-  const unknown = t('band.unknown');
+  const [read, setRead] = useState<SyncRead>({ state: 'loading' });
+  const missing = t(missingBandValue(device));
   const notKnown = t('bandPage.diag.notKnown');
   const nowS = Math.floor(Date.now() / 1000);
   const boot = device.band?.boot ?? null;
@@ -70,19 +73,22 @@ export default function BandDiagnosticsScreen() {
       },
     );
     void syncDiagnostics().then(
-      (next) => {
-        if (alive) setSync(next);
+      (sync) => {
+        if (alive) setRead({ state: 'ready', sync });
       },
-      () => undefined,
+      () => {
+        if (alive) setRead({ state: 'failed' });
+      },
     );
     return () => {
       alive = false;
     };
   }, [consoleLines, syncDiagnostics, device.lastSyncAt]);
 
-  const known = (value: number | null | undefined): string => (value === null || value === undefined ? notKnown : String(value));
+  const sync = read.state === 'ready' ? read.sync : null;
+  const known = (value: number | null | undefined): string => (read.state === 'loading' ? '' : value === null || value === undefined ? notKnown : String(value));
   const offset = sync?.clockOffsetS ?? null;
-  const syncEmpty = sync === null || Object.values(sync).every((value) => value === null);
+  const syncEmpty = sync !== null && Object.values(sync).every((value) => value === null);
   const syncRow = (title: string, body: string, value: string, testID: string) => <ListRow title={title} subtitle={body} value={value} chevron={false} testID={testID} />;
 
   return (
@@ -104,25 +110,37 @@ export default function BandDiagnosticsScreen() {
 
       <CapHeader title={t('bandPage.diag.restartsSection')} />
       <ListGroup>
-        <KeyValueRow testID="band-info-restarts" label={t('device.info.restarts')} value={boot?.bootCount == null ? unknown : String(boot.bootCount)} />
-        <KeyValueRow testID="band-info-last" label={t('device.info.lastRestart')} value={boot?.lastBootAt == null ? unknown : formatAgo(t, nowS, boot.lastBootAt)} />
+        <KeyValueRow testID="band-info-restarts" label={t('device.info.restarts')} value={boot?.bootCount == null ? missing : String(boot.bootCount)} />
+        <KeyValueRow testID="band-info-last" label={t('device.info.lastRestart')} value={boot?.lastBootAt == null ? missing : formatAgo(t, nowS, boot.lastBootAt)} />
         <KeyValueRow
           testID="band-info-reason"
           label={t('device.info.restartReason')}
-          value={boot?.rebootReason == null ? unknown : `0x${boot.rebootReason.toString(16).padStart(4, '0')}`}
+          value={boot?.rebootReason == null ? missing : `0x${boot.rebootReason.toString(16).padStart(4, '0')}`}
         />
-        <KeyValueRow testID="band-info-signal" label={t('device.info.signalProcessing')} value={boot?.signalProcessingVersion ?? unknown} />
       </ListGroup>
 
       <CapHeader title={t('bandPage.diag.syncSection')} />
       <ListGroup>
         {syncRow(t('bandPage.diag.unknownFrames'), t('bandPage.diag.unknownFramesBody'), known(sync?.unknownFrames), 'sync-unknown-frames')}
-        {syncRow(t('bandPage.diag.clockOffset'), t('bandPage.diag.clockOffsetBody'), offset === null ? notKnown : t('bandPage.diag.clockOffsetValue', { seconds: offset }), 'sync-clock-offset')}
+        {syncRow(
+          t('bandPage.diag.clockOffset'),
+          t('bandPage.diag.clockOffsetBody'),
+          offset === null ? known(null) : t('bandPage.diag.clockOffsetValue', { seconds: offset }),
+          'sync-clock-offset',
+        )}
         {syncRow(t('bandPage.diag.readPage'), t('bandPage.diag.readPageBody'), known(sync?.readPage), 'sync-read-page')}
         {syncRow(t('bandPage.diag.writePage'), t('bandPage.diag.writePageBody'), known(sync?.writePage), 'sync-write-page')}
         {syncRow(t('bandPage.diag.trimPage'), t('bandPage.diag.trimPageBody'), known(sync?.trimPage), 'sync-trim-page')}
       </ListGroup>
-      {syncEmpty ? (
+      {read.state === 'loading' ? (
+        <AppText variant="caption" muted testID="sync-loading">
+          {t('bandPage.diag.loading')}
+        </AppText>
+      ) : read.state === 'failed' ? (
+        <AppText variant="caption" color={colors.negative} testID="sync-failed">
+          {t('bandPage.diag.readFailed')}
+        </AppText>
+      ) : syncEmpty ? (
         <AppText variant="caption" muted testID="sync-empty">
           {t('bandPage.diag.syncEmpty')}
         </AppText>

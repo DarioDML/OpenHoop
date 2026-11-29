@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
+import { missingBandValue } from '@/ui/band/missing';
 import { CapHeader, ListGroup } from '@/ui/ListGroup';
 import { fonts, spacing, useTheme } from '@/ui/theme';
 
@@ -14,6 +15,7 @@ export function VersionsList() {
   const { colors } = useTheme();
   const { device } = useAppData();
   const unknown = t('band.unknown');
+  const missing = t(missingBandValue(device));
   const mono = { fontFamily: fonts.mono, fontWeight: '400' as const };
   const versionRow = (label: string, value: string, testID: string) => (
     <View key={testID} testID={testID} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 52 }}>
@@ -35,8 +37,8 @@ export function VersionsList() {
         {versionRow(t('dev.version.dayRecord'), `v${DAY_RECORD_VERSION}`, 'version-day-record')}
         {versionRow(t('dev.version.schema'), `v${SCHEMA_VERSION}`, 'version-schema')}
         {versionRow(t('dev.version.app'), Constants.expoConfig?.version ?? unknown, 'version-app')}
-        {versionRow(t('dev.version.firmware'), device.firmware ?? unknown, 'version-firmware')}
-        {versionRow(t('dev.version.signal'), device.band?.boot.signalProcessingVersion ?? unknown, 'version-signal')}
+        {versionRow(t('dev.version.firmware'), device.firmware ?? missing, 'version-firmware')}
+        {versionRow(t('dev.version.signal'), device.band?.boot.signalProcessingVersion ?? missing, 'version-signal')}
       </ListGroup>
     </>
   );

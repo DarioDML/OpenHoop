@@ -1,3 +1,4 @@
+import type { SyncDiagnostics } from '@openhoop/core';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -74,10 +75,52 @@ describe('Band diagnostics', () => {
     expect(within(screen.getByTestId('state-days')).getByText(String(base.days.length))).toBeTruthy();
     expect(within(screen.getByTestId('band-info-restarts')).getByText('31')).toBeTruthy();
     expect(within(screen.getByTestId('band-info-reason')).getByText('0x1001')).toBeTruthy();
-    expect(within(screen.getByTestId('band-info-signal')).getByText('12.0.6')).toBeTruthy();
+    expect(screen.queryByTestId('band-info-signal')).toBeNull();
+    expect(within(screen.getByTestId('version-signal')).getByText('12.0.6')).toBeTruthy();
+    expect(screen.getAllByText('12.0.6')).toHaveLength(1);
     expect(within(screen.getByTestId('diagnostics-level')).getByLabelText(/^Level D/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'Real band' }));
     expect(updateSettings).toHaveBeenCalledWith({ dataSource: 'band' });
+  });
+
+  it('says why restart facts and versions are missing instead of Unknown', async () => {
+    const base = fixtureAppData();
+    const unpaired = { ...base.device, name: null, model: null, firmware: null, lastSyncAt: null, band: null };
+    const view = await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: unpaired, days: [] }));
+    for (const id of ['band-info-restarts', 'band-info-last', 'band-info-reason', 'version-firmware', 'version-signal']) {
+      expect(within(screen.getByTestId(id)).getByText('Pair a band to see this')).toBeTruthy();
+    }
+    expect(screen.queryByText('Unknown')).toBeNull();
+    await view.unmount();
+
+    const band = { wear: null, charging: null, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null } };
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: { ...base.device, band } }));
+    for (const id of ['band-info-restarts', 'band-info-last', 'band-info-reason', 'version-signal']) {
+      expect(within(screen.getByTestId(id)).getByText('The band has not sent this yet')).toBeTruthy();
+    }
+    expect(screen.queryByText('Unknown')).toBeNull();
+  });
+
+  it('shows a loading state, not the empty text, while the sync diagnostics are read', async () => {
+    let finish: (value: SyncDiagnostics) => void = () => undefined;
+    const syncDiagnostics = () =>
+      new Promise<SyncDiagnostics>((resolve) => {
+        finish = resolve;
+      });
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { syncDiagnostics }));
+    expect(screen.getByTestId('sync-loading')).toBeTruthy();
+    expect(screen.queryByTestId('sync-empty')).toBeNull();
+    expect(screen.queryByText('Not known yet')).toBeNull();
+    finish({ unknownFrames: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null });
+    expect(await screen.findByTestId('sync-empty')).toBeTruthy();
+    expect(screen.queryByTestId('sync-loading')).toBeNull();
+  });
+
+  it('says the diagnostics could not be read when the read fails', async () => {
+    const syncDiagnostics = () => Promise.reject(new Error('store closed'));
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { syncDiagnostics }));
+    expect(await screen.findByText("Couldn't read the diagnostics")).toBeTruthy();
+    expect(screen.queryByTestId('sync-empty')).toBeNull();
   });
 
   it('runs the phone self-test and shows every system state example', async () => {
