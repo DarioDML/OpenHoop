@@ -128,3 +128,17 @@ it('says where the zone reserve starts', () => {
   expect(translate('en', TERMS.zones.body)).toContain('the reserve starts from your resting heart rate in sleep, which is lower than a resting value taken awake, so each zone spans a little more.');
   expect(translate('nl', TERMS.zones.body)).toContain('begint de reserve bij je rusthartslag in slaap, die lager is dan een rustwaarde overdag, dus elke zone is iets breder.');
 });
+
+it('names the inputs behind the day Load and why a workout was detected', () => {
+  const day: DayRecord | undefined = createFixtureDays(new Date('2026-11-25T12:00:00Z'))[0];
+  if (day === undefined) throw new Error('fixture has no day');
+  expect(TERM_IDS.slice(TERM_IDS.indexOf('loadTrend') + 1, TERM_IDS.indexOf('loadTrend') + 4)).toEqual(['loadMaxHr', 'loadDose', 'validMinutes']);
+  for (const id of ['loadMaxHr', 'loadDose', 'validMinutes', 'workoutTrigger'] as const) {
+    expect(TERMS[id]).toMatchObject({ category: 'effort', window: 'day', method: 'explain.method.own', lists: null });
+  }
+  expect(translate('en', TERMS.loadMaxHr.name)).toBe('Max heart rate used');
+  expect(translate('nl', TERMS.loadDose.name)).toBe('Loaddosis');
+  expect(translate('en', TERMS.validMinutes.name)).toBe('Valid minutes');
+  expect(translate('en', TERMS.workoutTrigger.name)).toBe('Why this was detected');
+  expect(TERMS.loadDose.algo?.({ ...day, loadDose: { value: 3, reason: null, coverage: 1, algo: 'load.dose@9' } })).toBe('load.dose@9');
+});

@@ -1,4 +1,7 @@
+import { LOAD_MIN_VALID_MINUTES } from '@openhoop/analytics';
+import type { DayRecord } from '@openhoop/core';
 import { router } from 'expo-router';
+import type { ReactElement } from 'react';
 import { View } from 'react-native';
 
 import { loadTargetBand, targetAdvice } from '@/data/activityDerived';
@@ -6,6 +9,7 @@ import { useAppData } from '@/data/context';
 import { rangeStatus } from '@/data/derived';
 import { MAX_ESTIMATE_MIN, minutesToLoad, roundMinutes } from '@/data/loadDerived';
 import { useT } from '@/i18n/useT';
+import { formatNumber } from '@/lib/format';
 import { formatLoad } from '@/lib/loadDisplay';
 import { NoDataScreen } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
@@ -24,6 +28,55 @@ import { PARITY } from '@/ui/parity';
 import { Screen } from '@/ui/Screen';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
+
+interface CountedRow {
+  term: 'loadMaxHr' | 'loadDose' | 'validMinutes';
+  value: string;
+  sub: string | null;
+  testID: string;
+}
+
+function CountedCard({ day, index }: { day: DayRecord; index: number }): ReactElement {
+  const { t, language } = useT();
+  const { colors } = useTheme();
+  const none = t('training.target.counted.none');
+  const fmt = (v: number): string => formatNumber(v, 0, language);
+  const maxHr = day.loadMaxHr?.value ?? null;
+  const dose = day.loadDose?.value ?? null;
+  const valid = day.loadValidMinutes ?? null;
+  const rows: CountedRow[] = [
+    { term: 'loadMaxHr', value: maxHr === null ? none : `${fmt(maxHr)} ${t('unit.bpm')}`, sub: null, testID: 'counted-max-hr' },
+    { term: 'loadDose', value: dose === null ? none : fmt(dose), sub: t('training.target.counted.doseSub'), testID: 'counted-dose' },
+    { term: 'validMinutes', value: valid === null ? none : t('training.target.counted.minutes', { value: fmt(valid) }), sub: t('training.target.counted.validSub', { min: LOAD_MIN_VALID_MINUTES }), testID: 'counted-valid' },
+  ];
+  return (
+    <Card testID="target-counted">
+      <AppText variant="cardTitle">{t('training.target.counted.title')}</AppText>
+      <AppText variant="body" muted>
+        {t('training.target.counted.body')}
+      </AppText>
+      <View>
+        {rows.map((row, i) => (
+          <View key={row.testID} testID={row.testID} style={[{ gap: 4, paddingVertical: spacing.md }, i > 0 ? { borderTopWidth: 1, borderTopColor: colors.border } : null]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+              <View style={{ flexShrink: 1 }}>
+                <MetricName target={{ term: row.term, index, shown: null }} variant="label" testID={`${row.testID}-name`} />
+              </View>
+              <AppText variant="bodyStrong" numeric testID={`${row.testID}-value`}>
+                {row.value}
+              </AppText>
+            </View>
+            {row.sub !== null ? (
+              <AppText variant="caption" muted>
+                {row.sub}
+              </AppText>
+            ) : null}
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
 
 export default function LoadTargetScreen() {
   const { days } = useAppData();
@@ -97,6 +150,8 @@ export default function LoadTargetScreen() {
       </Card>
 
       <BuzzSwitches today={today} />
+
+      <CountedCard day={today.day} index={today.index} />
 
       <Card>
         <AppText variant="cardTitle">{t('loadx.target.how.title')}</AppText>
