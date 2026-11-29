@@ -114,7 +114,7 @@ describe('Notification groups and goals', () => {
     await render(withAppData(<NotificationsScreen />, 'en', { ...granted(), inbox: INBOX, markInboxRead }));
     await fireEvent.press(screen.getByTestId('inbox-sync:2'));
     expect(markInboxRead).toHaveBeenCalledWith(['sync:2']);
-    expect(mockPush).toHaveBeenCalledWith('/settings/device');
+    expect(mockPush).toHaveBeenCalledWith('/band');
     markInboxRead.mockClear();
     await fireEvent.press(screen.getByTestId('inbox-digest:2026-11-25'));
     expect(markInboxRead).not.toHaveBeenCalled();

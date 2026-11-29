@@ -2273,7 +2273,7 @@ export class AppController {
       try {
         if (active) {
           const channel = translate(settings.language, 'notif.channel');
-          const texts = pending.map((alert) => ({ id: alert.id, at: alert.at, ...alertText(settings.language, alert) }));
+          const texts = pending.map((alert) => ({ id: alert.id, kind: alert.kind, at: alert.at, ...alertText(settings.language, alert) }));
           await this.notifier.replaceAll(texts, channel, now.getTime());
         } else {
           await this.notifier.cancelAll();

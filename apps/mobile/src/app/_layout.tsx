@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { CoachProvider } from '@/coach/CoachProvider';
 import { LiveProvider } from '@/data/LiveProvider';
 import { expoNotifier } from '@/data/notifier';
+import { targetOf } from '@/lib/notificationTargets';
 import { StravaProvider } from '@/strava/StravaProvider';
 import { ExplainProvider } from '@/ui/explain/ExplainProvider';
 import { useAppFonts } from '@/ui/fonts';
@@ -24,7 +25,7 @@ const SHEET_OPTIONS: ScreenOptions = {
 
 function RootStack() {
   const { colors, dark } = useTheme();
-  useEffect(() => expoNotifier.onOpened(() => router.push('/home/notifications')), []);
+  useEffect(() => expoNotifier.onOpened((kind) => router.push(kind === null ? '/home/notifications' : targetOf(kind))), []);
   const base = dark ? DarkTheme : DefaultTheme;
   const navTheme: Theme = {
     ...base,
