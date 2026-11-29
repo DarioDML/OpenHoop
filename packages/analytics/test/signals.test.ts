@@ -2,15 +2,20 @@ import { describe, expect, it } from 'vitest';
 import {
   ALGO,
   CANDIDATE_ALGO,
+  RESP_MIN_PEAK_FRACTION,
   cleanRr,
   cleanRrRelative,
   groupNights,
+  median,
   nightlyHrv,
   nightlyHrvV1WithShare,
   nightlyHrvV2,
   nightlySkinTemp,
   nightlySpo2,
   respiratoryRate,
+  respiratoryRateV2,
+  respiratoryWindows,
+  respiratoryWindowsV2,
   restingHr,
   restingHrLow3,
   rmssd,
@@ -555,6 +560,92 @@ describe('respiratory rate', () => {
     const r = respiratoryRate(samples, wholeNight(samples));
     expect(r.ok).toBe(true);
     if (r.ok) expect(Math.abs(r.value - bpm)).toBeLessThanOrEqual(0.3);
+  });
+});
+
+describe('respiratory rate version 2', () => {
+  function breathing(bpm: number, beats: number, insertAt: number | null = null): number[] {
+    const rand = lcg(bpm);
+    const rr: number[] = [];
+    let t = 0;
+    for (let i = 0; i < beats; i++) {
+      const v = i === insertAt ? 2000 : Math.round(950 + 45 * Math.sin((2 * Math.PI * bpm * t) / 60) + (rand() - 0.5) * 10);
+      rr.push(v);
+      t += v / 1000;
+    }
+    return rr;
+  }
+
+  function whiteNoise(): number[] {
+    const rand = lcg(7);
+    return Array.from({ length: 3000 }, () => Math.round(1000 + (rand() - 0.5) * 120));
+  }
+
+  it.each([9, 14, 18])('recovers %i breaths per minute within 0.3', (bpm) => {
+    const rand = lcg(bpm);
+    const samples = beatSamples({
+      start: T0,
+      seconds: 1800,
+      rr: (t) => 950 + 45 * Math.sin((2 * Math.PI * bpm * t) / 60) + (rand() - 0.5) * 10,
+    });
+    const r = respiratoryRateV2(samples, wholeNight(samples));
+    expect(r).toMatchObject({ ok: true, algo: CANDIDATE_ALGO.respiratory });
+    expect(r.algo).toBe('resp.rsa@2');
+    if (r.ok) expect(Math.abs(r.value - bpm)).toBeLessThanOrEqual(0.3);
+  });
+
+  it('drops windows of white R-R noise', () => {
+    const rr = whiteNoise();
+    const v2 = respiratoryWindowsV2(rr);
+    expect(v2.length).toBeGreaterThan(40);
+    expect(v2.filter((w) => w.breathsPerMin === null).length / v2.length).toBeGreaterThanOrEqual(0.95);
+    expect(respiratoryWindows(rr).every((w) => w.breathsPerMin !== null)).toBe(true);
+  });
+
+  it('keeps the true time across a rejected interval', () => {
+    const rr = breathing(15, 1800, 900);
+    let end = 0;
+    for (let i = 0; i <= 900; i++) end += (rr[i] ?? 0) / 1000;
+    const hit = respiratoryWindowsV2(rr).find((w) => w.startS <= end && end < w.endS);
+    expect(hit?.breathsPerMin ?? 0).toBeCloseTo(15, 0);
+    if (hit?.breathsPerMin !== null && hit?.breathsPerMin !== undefined) expect(Math.abs(hit.breathsPerMin - 15)).toBeLessThanOrEqual(0.3);
+    const samples = beatSamples({ start: T0, seconds: 1800, rr: (_t, i) => rr[i] ?? 950 });
+    const r = respiratoryRateV2(samples, wholeNight(samples));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(Math.abs(r.value - 15)).toBeLessThanOrEqual(0.3);
+  });
+
+  it('keeps the true time when merged beats are set aside', () => {
+    const rand = lcg(15);
+    const rr: number[] = [];
+    let t = 0;
+    let carry = 0;
+    for (let i = 0; i < 3000; i++) {
+      const v = Math.round(950 + 45 * Math.sin((2 * Math.PI * 15 * t) / 60) + (rand() - 0.5) * 10);
+      t += v / 1000;
+      if (i % 30 === 29) {
+        carry = v;
+        continue;
+      }
+      rr.push(v + carry);
+      carry = 0;
+    }
+    const rates = respiratoryWindowsV2(rr).flatMap((w) => (w.breathsPerMin === null ? [] : [w.breathsPerMin]));
+    expect(rates.length).toBeGreaterThan(40);
+    expect(Math.abs((median(rates) ?? 0) - 15)).toBeLessThanOrEqual(0.3);
+  });
+
+  it('minPeakFraction 0 keeps every window that has a peak', () => {
+    const windows = respiratoryWindowsV2(whiteNoise(), { minPeakFraction: 0 });
+    expect(windows.length).toBeGreaterThan(40);
+    expect(windows.every((w) => w.breathsPerMin !== null && w.peakFraction !== null)).toBe(true);
+  });
+
+  it('a gated window still reports its peak share', () => {
+    const windows = respiratoryWindowsV2(whiteNoise());
+    const gated = windows.filter((w) => w.breathsPerMin === null);
+    expect(gated.length).toBeGreaterThan(0);
+    expect(gated.every((w) => w.peakFraction !== null && w.peakFraction < RESP_MIN_PEAK_FRACTION)).toBe(true);
   });
 });
 
