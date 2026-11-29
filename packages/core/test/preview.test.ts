@@ -125,7 +125,21 @@ describe('calculation preview', () => {
     const summary = summarisePreview(series(points), 30, readinessBand, 1);
     expect(summary).toMatchObject({ windowDays: 30, pairedDays: 30, state: 'ready', neededDays: 0, bandChanges: 10 });
     expect(summary.meanDifference).toBeCloseTo(-1, 9);
-    expect(summary.largest).toEqual({ day: blankDay(15).day, difference: -3 });
+    expect(summary.largest).toEqual({ day: blankDay(15).day, inUse: 68, option: 65, difference: -3 });
+    expect(summary.bandMoves).toEqual([{ from: 'high', to: 'medium', days: 10 }]);
+  });
+
+  it('lists each band move, most days first', () => {
+    const points = Array.from({ length: 30 }, (_, i) => (i < 3 ? { inUse: 60, option: 70 } : i < 4 ? { inUse: 20, option: 40 } : { inUse: 50, option: 51 }));
+    expect(summarisePreview(series(points), 30, readinessBand, 1).bandMoves).toEqual([
+      { from: 'medium', to: 'high', days: 3 },
+      { from: 'low', to: 'medium', days: 1 },
+    ]);
+  });
+
+  it('a band change is never shown as no visible difference', () => {
+    const points = Array.from({ length: 20 }, (_, i) => (i === 7 ? { inUse: 66.8, option: 67.2 } : { inUse: 50, option: 50.3 }));
+    expect(summarisePreview(series(points), 30, readinessBand, 1)).toMatchObject({ state: 'ready', bandChanges: 1 });
   });
 
   it('not-enough below 14 paired days, with the count still needed', () => {
@@ -135,7 +149,7 @@ describe('calculation preview', () => {
 
   it('no-difference below the display resolution', () => {
     const points = Array.from({ length: 20 }, (_, i) => ({ inUse: 50 + i, option: 50.4 + i }));
-    expect(summarisePreview(series(points), 30, readinessBand, 1)).toMatchObject({ pairedDays: 20, state: 'no-difference', neededDays: 0 });
+    expect(summarisePreview(series(points), 30, readinessBand, 1)).toMatchObject({ pairedDays: 20, state: 'no-difference', neededDays: 0, bandChanges: 0, bandMoves: [] });
   });
 
   it('the 90-day window counts its own paired days', () => {

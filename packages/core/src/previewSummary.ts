@@ -27,6 +27,19 @@ export interface PreviewSeries {
 
 export type BandOf = (values: readonly (number | null)[], index: number) => string | null;
 
+export interface BandMove {
+  from: string;
+  to: string;
+  days: number;
+}
+
+export interface LargestChange {
+  day: string;
+  inUse: number;
+  option: number;
+  difference: number;
+}
+
 export interface PreviewSummary {
   windowDays: number;
   pairedDays: number;
@@ -34,7 +47,8 @@ export interface PreviewSummary {
   neededDays: number;
   meanDifference: number | null;
   bandChanges: number;
-  largest: { day: string; difference: number } | null;
+  bandMoves: readonly BandMove[];
+  largest: LargestChange | null;
 }
 
 function overlapS(aStart: number, aEnd: number, bStart: number, bEnd: number): number {
@@ -137,27 +151,33 @@ export function summarisePreview(series: PreviewSeries, windowDays: number, band
   let sum = 0;
   let bandChanges = 0;
   let visible = false;
-  let largest: PreviewSummary['largest'] = null;
+  let largest: LargestChange | null = null;
+  const moves = new Map<string, BandMove>();
   points.forEach((p, i) => {
     if (p.inUse === null || p.option === null || dayNumber(p.day) < from) return;
     const difference = p.option - p.inUse;
     pairedDays++;
     sum += difference;
     if (Math.abs(difference) >= resolution) visible = true;
-    if (largest === null || Math.abs(difference) > Math.abs(largest.difference)) largest = { day: p.day, difference };
+    if (largest === null || Math.abs(difference) > Math.abs(largest.difference)) largest = { day: p.day, inUse: p.inUse, option: p.option, difference };
     const before = bandOf(inUse, i);
     const after = bandOf(option, i);
-    if (before !== null && after !== null && before !== after) bandChanges++;
+    if (before === null || after === null || before === after) return;
+    bandChanges++;
+    const key = `${before}>${after}`;
+    const move = moves.get(key) ?? { from: before, to: after, days: 0 };
+    moves.set(key, { ...move, days: move.days + 1 });
   });
   const neededDays = Math.max(0, PREVIEW_MIN_DAYS - pairedDays);
-  if (neededDays > 0) return { windowDays, pairedDays, state: 'not-enough', neededDays, meanDifference: null, bandChanges: 0, largest: null };
+  if (neededDays > 0) return { windowDays, pairedDays, state: 'not-enough', neededDays, meanDifference: null, bandChanges: 0, bandMoves: [], largest: null };
   return {
     windowDays,
     pairedDays,
-    state: visible ? 'ready' : 'no-difference',
+    state: visible || bandChanges > 0 ? 'ready' : 'no-difference',
     neededDays,
     meanDifference: sum / pairedDays,
     bandChanges,
+    bandMoves: [...moves.values()].sort((a, b) => b.days - a.days),
     largest,
   };
 }
