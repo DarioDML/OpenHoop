@@ -183,6 +183,50 @@ describe('activity details', () => {
     await waitFor(() => expect(screen.getByTestId('detail-zones')).toBeTruthy());
   });
 
+  it('says why a workout was detected', async () => {
+    const withWorkout = days.find((d) => d.workouts.some((w) => w.source === 'auto'));
+    if (withWorkout === undefined) throw new Error('fixture has no detected workout');
+    const index = withWorkout.workouts.findIndex((w) => w.source === 'auto');
+    const workout = withWorkout.workouts[index];
+    if (workout === undefined) throw new Error('fixture');
+    const tagged = days.map((d) => (d === withWorkout ? { ...d, workouts: d.workouts.map((w, i) => (i === index ? { ...w, trigger: 'hr+cadence' as const } : w)) } : d));
+    mockParams = { day: withWorkout.day, index: String(index) };
+    const view = await render(withAppData(<ActivityDetailsScreen />, 'en', { days: tagged }));
+    expect(screen.getByTestId('detail-trigger')).toHaveTextContent(/Why this was detected/);
+    expect(screen.getByTestId('detail-trigger')).toHaveTextContent(/brisk step rate/);
+    const edited = activity({ id: 9, source: 'auto', detectedStart: workout.start, start: workout.start, end: workout.end });
+    mockParams = { id: '9' };
+    await view.rerender(withAppData(<ActivityDetailsScreen />, 'nl', { days: tagged, activities: [edited] }));
+    expect(screen.getByTestId('detail-trigger')).toHaveTextContent(/stevig stappentempo/);
+  });
+
+  it('shows no detection reason for a logged activity, and says when an older workout has none', async () => {
+    const view = await render(withAppData(<ActivityDetailsScreen />, 'en', { activities: [activity()] }));
+    expect(screen.queryByTestId('detail-trigger')).toBeNull();
+    const withWorkout = days.find((d) => d.workouts.some((w) => w.source === 'auto'));
+    const index = withWorkout?.workouts.findIndex((w) => w.source === 'auto') ?? 0;
+    const untagged = days.map((d) => (d === withWorkout ? { ...d, workouts: d.workouts.map((w) => ({ ...w, trigger: undefined })) } : d));
+    mockParams = { day: withWorkout?.day ?? '', index: String(index) };
+    await view.rerender(withAppData(<ActivityDetailsScreen />, 'en', { days: untagged }));
+    expect(screen.getByTestId('detail-trigger')).toHaveTextContent(/Not recorded for older workouts/);
+  });
+
+  it('does not call a confirmed workout possible', async () => {
+    const withWorkout = days.find((d) => d.workouts.some((w) => w.source === 'auto'));
+    if (withWorkout === undefined) throw new Error('fixture');
+    const index = withWorkout.workouts.findIndex((w) => w.source === 'auto');
+    const workout = withWorkout.workouts[index];
+    if (workout === undefined) throw new Error('fixture');
+    const tagged = days.map((d) => (d === withWorkout ? { ...d, workouts: d.workouts.map((w, i) => (i === index ? { ...w, trigger: 'hr' as const, possible: true } : w)) } : d));
+    mockParams = { day: withWorkout.day, index: String(index) };
+    const view = await render(withAppData(<ActivityDetailsScreen />, 'en', { days: tagged }));
+    expect(screen.getByTestId('detail-trigger')).toHaveTextContent(/marked as possible/);
+    mockParams = { id: '12' };
+    await view.rerender(withAppData(<ActivityDetailsScreen />, 'en', { days: tagged, activities: [activity({ id: 12, source: 'auto', detectedStart: workout.start, start: workout.start, end: workout.end })] }));
+    expect(screen.getByTestId('detail-trigger')).toHaveTextContent(/little movement/);
+    expect(screen.getByTestId('detail-trigger')).not.toHaveTextContent(/possible/);
+  });
+
   it('shows Dutch zone headings', async () => {
     await render(withAppData(<ActivityDetailsScreen />, 'nl', { activities: [activity()] }));
     expect(screen.getByTestId('detail-zones')).toHaveTextContent(/% hartslagreserve/);

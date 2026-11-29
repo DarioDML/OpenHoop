@@ -171,3 +171,9 @@ it('counts from today once the band has sent nothing for over a day', () => {
   const day = firstNightDay({ end: Date.UTC(2026, 10, 27, 18, 36) / 1000 });
   expect(explainMissing(input('readiness', 'needs-history', { days: [day], nowS: later, lastSyncAt: day.end })).expectedDay).toBe('2026-12-03');
 });
+
+it('fills term parameters into the why-sheet footer, so valid minutes never show a raw {min}', () => {
+  const w = whyText(tNl, 'nl', explainMissing(input('validMinutes', 'needs-history')));
+  expect(w.footer).toContain('600');
+  expect(w.footer).not.toContain('{min}');
+});

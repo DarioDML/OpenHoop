@@ -3,6 +3,7 @@ import type { DayRecord } from '@openhoop/core';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import { useAppData } from '@/data/context';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultLoadBuzzPrefs } from '@/data/loadBuzz';
 import { periodStats } from '@/data/activityDerived';
@@ -18,7 +19,7 @@ import { expectLoadOnDisplayScale, expectNoRawLoadScale, textOf, treeText } from
 import { event, trainingDays } from './support/trainingDays';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
   Stack: { Screen: () => null },
   Link: ({ children }: { children: React.ReactNode }) => children,
@@ -29,13 +30,25 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import LoadScreen from '@/app/(tabs)/training';
-import LoadTargetScreen from '@/app/load/target';
-import LoadTrendsScreen from '@/app/load/trends';
-import LoadWeekScreen from '@/app/load/week';
-import StepsScreen from '@/app/steps';
+import LoadTargetScreen from '@/app/training/target';
+import RecoveryScreen from '@/app/training/recovery';
+import { TrendsView } from '@/ui/training/TrendsView';
+import { WeekView } from '@/ui/training/WeekView';
+import StepsScreen from '@/app/training/steps';
 import EveningReviewScreen from '@/app/home/evening-review';
 
 const days = createFixtureDays(FIXTURE_NOW);
+
+function LoadTrendsScreen({ length = 7 }: { length?: number }) {
+  const { days: list } = useAppData();
+  const to = list[list.length - 1]?.day ?? '2026-11-25';
+  return <TrendsView span={{ from: addDays(to, 1 - length), to, days: length }} />;
+}
+
+function LoadWeekScreen() {
+  const { days: list } = useAppData();
+  return <WeekView start={weekStart(list[list.length - 1]?.day ?? '2026-11-25')} />;
+}
 
 function lastDay(list: readonly DayRecord[] = days): DayRecord {
   const day = list[list.length - 1];
@@ -71,7 +84,7 @@ describe('Load screen', () => {
     expect(ring.queryByText(/21/)).toBeNull();
     expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent('Target 33–46 · 28 to go');
     await fireEvent.press(screen.getByTestId('load-target-pill'));
-    expect(router.push).toHaveBeenCalledWith('/load/target');
+    expect(router.push).toHaveBeenCalledWith('/training/target');
   });
 
   it('keeps the Training tab on the 0–100 Load scale, even above the model maximum', async () => {
@@ -84,10 +97,10 @@ describe('Load screen', () => {
   });
 
   it('gives a time-based advice below the target and plain advice inside or above it', async () => {
-    const view = await render(withAppData(<LoadScreen />, 'en', { days: withLoad(1) }));
+    const view = await render(withAppData(<LoadScreen />, 'en', { days: withLoad(1) }, todayClock(lastDay())));
     expect(screen.getByTestId('load-ready-advice')).toHaveTextContent(/min in zone 2–3 lands you inside/);
     expect(screen.getByTestId('load-ready-basis')).toHaveTextContent(/^Estimated at \d+ bpm, your usual heart rate in zone 2–3\.$/);
-    await view.rerender(withAppData(<LoadScreen />, 'en', { days: withLoad(20.5) }));
+    await view.rerender(withAppData(<LoadScreen />, 'en', { days: withLoad(20.5) }, todayClock(lastDay())));
     expect(screen.getByTestId('load-ready-advice')).toHaveTextContent("You're past the top of today's target. Keep the rest of the day easy so you recover for tomorrow.");
     expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent(/past the top$/);
     expect(screen.queryByTestId('load-ready-basis')).toBeNull();
@@ -158,21 +171,21 @@ describe('Load screen', () => {
     expect(screen.getByTestId('steps-card-value')).toHaveTextContent(String(lastDay().steps));
     expect(screen.getByText(new RegExp(`^${Math.round(((lastDay().steps ?? 0) / 8000) * 100)}% of 8000$`))).toBeTruthy();
     expect(screen.getByTestId('calories-tile')).toBeTruthy();
-    expect(screen.getByTestId('calories-card')).toBeTruthy();
+    expect(screen.getByTestId('calories-split')).toBeTruthy();
     expect(screen.getByText('Load, last 14 days')).toBeTruthy();
-    expect(screen.getByText('Load trends')).toBeTruthy();
+    expect(screen.getByTestId('range-month')).toBeTruthy();
     expect(screen.getByTestId('load-level')).toHaveTextContent(/Cardio load only/);
     await fireEvent.press(screen.getByTestId('steps-card'));
-    expect(router.push).toHaveBeenCalledWith('/steps');
+    expect(router.push).toHaveBeenCalledWith('/training/steps');
     await fireEvent.press(screen.getByTestId('load-target-card'));
-    expect(router.push).toHaveBeenCalledWith('/load/target');
+    expect(router.push).toHaveBeenCalledWith('/training/target');
   });
 });
 
 describe('Load target screen', () => {
   it('shows progress to the target with a time estimate', async () => {
     const list = withLoad(1);
-    await render(withAppData(<LoadTargetScreen />, 'en', { days: list }));
+    await render(withAppData(<LoadTargetScreen />, 'en', { days: list }, todayClock(lastDay(list))));
     expect(within(screen.getByTestId('target-ring')).getByText('5')).toBeTruthy();
     expect(screen.getByTestId('target-progress-percent')).toHaveTextContent('15%');
     expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^About \d+ min in zone 2–3 gets you there\.$/);
@@ -184,12 +197,12 @@ describe('Load target screen', () => {
   it('says when the target is reached or passed', async () => {
     const list = withLoad(20.9);
     const aim = aimAt(list, list.length - 1);
-    const view = await render(withAppData(<LoadTargetScreen />, 'en', { days: list }));
+    const view = await render(withAppData(<LoadTargetScreen />, 'en', { days: list }, todayClock(lastDay(list))));
     expect(screen.getByTestId('target-estimate')).toHaveTextContent("You passed the top of today's target (46).");
     expect(screen.getByTestId('target-progress-percent')).toHaveTextContent('100%');
     expect(screen.queryByTestId('target-basis')).toBeNull();
     const inside = withLoad(((aim?.low ?? 0) + (aim?.high ?? 0)) / 2);
-    await view.rerender(withAppData(<LoadTargetScreen />, 'en', { days: inside }));
+    await view.rerender(withAppData(<LoadTargetScreen />, 'en', { days: inside }, todayClock(lastDay(inside))));
     expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^You reached today's target\./);
   });
 
@@ -235,7 +248,7 @@ describe('Load target screen', () => {
 });
 
 describe('Steps screen', () => {
-  it('shows a ring against the goal, the hours of today and the last 7 days', async () => {
+  it('shows a ring against the goal, the hours of today and this week', async () => {
     const last = lastDay();
     const goal = 20_000;
     await render(withAppData(<StepsScreen />, 'en', { userData: { ...defaultUserData(), stepsGoal: goal } }));
@@ -250,7 +263,7 @@ describe('Steps screen', () => {
     for (const tick of ['0', '6', '12', '18']) expect(chart.getByText(tick, { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId('steps-by-hour-h0', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByTestId('steps-by-hour-h0')).toBeNull();
-    const week = days.slice(-7);
+    const week = days.filter((d) => d.day >= weekStart(last.day));
     for (const day of week) expect(screen.getByTestId(`steps-week-${day.day}`)).toBeTruthy();
     expect(screen.getByTestId(`steps-week-${last.day}`)).toHaveTextContent(new RegExp(`^${(Math.round(steps / 100) / 10).toFixed(1).replace('.', '\\.')}`));
     expect(screen.getByTestId('steps-avg-short')).toHaveTextContent(/^avg \d+\.\dk$/);
@@ -274,10 +287,10 @@ describe('Steps screen', () => {
     expect(screen.getByTestId('steps-hour-note')).toHaveTextContent(/Health Connect only gives a day total/);
   });
 
-  it('switches to 30 days', async () => {
+  it('switches to the month', async () => {
     await render(withAppData(<StepsScreen />));
-    await fireEvent.press(screen.getByText('30 days'));
-    expect(screen.getByText('Last 30 days')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('range-month'));
+    expect(screen.getByText('This month')).toBeTruthy();
     expect(screen.queryByTestId('steps-week')).toBeNull();
   });
 });
@@ -309,8 +322,7 @@ describe('Load trends screen', () => {
   });
 
   it('shows the start and end date on longer ranges', async () => {
-    await render(withAppData(<LoadTrendsScreen />));
-    await fireEvent.press(screen.getByText('1M'));
+    await render(withAppData(<LoadTrendsScreen length={30} />));
     expect(screen.getByLabelText('Load and readiness over 30 days')).toBeTruthy();
     const month = days.slice(-30);
     expect(screen.getByText(`${Number(month[0]?.day.slice(5, 7))}/${Number(month[0]?.day.slice(8))}`)).toBeTruthy();
@@ -338,7 +350,7 @@ describe('Weekly overview', () => {
     });
     expect(week).toHaveLength(7);
     for (let i = 0; i < 7; i++) expect(screen.getByTestId(`week-day-${i}`)).toBeTruthy();
-    expect(screen.getByTestId('week-legend')).toHaveTextContent('Readiness %Load');
+    expect(screen.getByTestId('week-legend')).toHaveTextContent(/^Readiness \(%\) · avg \d+Load$/);
     expect(screen.getByTestId('week-row-readiness')).toHaveTextContent('Readiness %');
     expect(screen.getByTestId('week-row-load')).toHaveTextContent('Load');
     expect(screen.queryByTestId('week-day-load-0')).toBeNull();
@@ -376,10 +388,11 @@ describe('Weekly overview', () => {
 
   it('goes to the previous week and opens the explanation', async () => {
     const start = weekStart(lastDay().day);
-    await render(withAppData(<LoadWeekScreen />));
-    await fireEvent.press(screen.getByLabelText('Previous week'));
+    await render(withAppData(<LoadScreen />));
+    await fireEvent.press(screen.getByTestId('range-week'));
+    await fireEvent.press(screen.getByTestId('range-earlier'));
     expect(screen.getByText(`Week ${isoWeekNumber(addDays(start, -7))}`)).toBeTruthy();
-    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Total load/);
+    expect(screen.getByTestId('trend-total')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('week-info'));
     expect(within(screen.getByTestId('week-about')).getByText('About this week')).toBeTruthy();
   });
@@ -491,7 +504,7 @@ describe('training trend cards', () => {
   it('the recovery card shows the personal trend without an age rating', async () => {
     const days10 = trainingDays(Array.from({ length: 10 }, (_, i) => ({ dose: 200, events: [event(0, 172, 20 + i, 40 + i)] })).map((d) => d));
     const withStops = days10.map((d) => ({ ...d, hrRecovery: { algo: 'hrr.post-effort@1', events: (d.hrRecovery?.events ?? []).map((e) => ({ ...e, stopT: d.start + 3_600 })) } }));
-    await render(withAppData(<LoadScreen />, 'en', { days: withStops }));
+    await render(withAppData(<RecoveryScreen />, 'en', { days: withStops }));
     const card = screen.getByTestId('card-hr-recovery');
     expect(within(card).getByText(/^Quicker than (in|on) /)).toBeTruthy();
     expect(within(card).getByText('Your 1-minute drop went from 22 to 29 bpm over your last 8 hard efforts.')).toBeTruthy();
@@ -505,7 +518,7 @@ describe('training trend cards', () => {
   });
 
   it('the recovery card says what it needs before the first reading', async () => {
-    await render(withAppData(<LoadScreen />, 'en', { days: trainingDays([{ dose: 200 }, { dose: 200 }]) }));
+    await render(withAppData(<RecoveryScreen />, 'en', { days: trainingDays([{ dose: 200 }, { dose: 200 }]) }));
     const card = within(screen.getByTestId('card-hr-recovery'));
     expect(card.getByText('No reading yet')).toBeTruthy();
     expect(card.getByText('At least 3 minutes in zone 4 or 5.')).toBeTruthy();
@@ -513,7 +526,7 @@ describe('training trend cards', () => {
     const last1 = one[1];
     if (last1 === undefined) throw new Error('day');
     const withOne = [one[0] ?? last1, { ...last1, hrRecovery: { algo: 'hrr.post-effort@1', events: [event(last1.start + 3_600, 172, 28, 41)] } }];
-    await render(withAppData(<LoadScreen />, 'en', { days: withOne }));
+    await render(withAppData(<RecoveryScreen />, 'en', { days: withOne }));
     expect(within(screen.getByTestId('card-hr-recovery')).getByText('Your first reading')).toBeTruthy();
     expect(screen.getByTestId('hrr-progress').props.accessibilityLabel).toBe('1 of 3 efforts');
   });

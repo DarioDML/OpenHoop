@@ -28,7 +28,7 @@ export function LoadTargetCard({ aim, hidden = false, load, testID }: Props): Re
       testID={testID}
       accessibilityRole="link"
       accessibilityLabel={low === null || high === null ? `${t('readinessScreen.target.title')}. ${hidden ? t('loadTarget.hidden.pill') : t('readinessScreen.target.calibrating')}` : t('readinessScreen.target.a11y', { low, high })}
-      onPress={() => router.push('/load/target')}
+      onPress={() => router.push('/training/target')}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',

@@ -82,7 +82,7 @@ function PointsAbout({ target, spec, onClose }: { target: ExplainTarget; spec: T
   return (
     <Sheet visible onClose={onClose} title={t(spec.name)} subtitle={t(termFull(target.term))} testID="about-sheet">
       <AppText variant="body" soft>
-        {t(spec.body)}
+        {t(spec.body, spec.bodyParams)}
       </AppText>
       {target.facts === undefined ? null : <FactsCard facts={target.facts} />}
       <View>
@@ -140,7 +140,7 @@ function MetricAbout({ target, missing, onClose }: Props): ReactElement {
   return (
     <Sheet visible onClose={onClose} title={t(spec.name)} subtitle={t(termFull(target.term))} testID="about-sheet">
       <AppText variant="lead" soft>
-        {t(spec.body)}
+        {t(spec.body, spec.bodyParams)}
       </AppText>
       {shown === null ? null : (
         <Card style={{ gap: spacing.sm }} testID="about-shown">

@@ -758,7 +758,7 @@ export function DashboardGrid({ days, index }: DayProps) {
               reason={steps.steps === null ? 'no-data' : null}
               level={fromHc ? 'D' : PARITY.steps}
               explain={explainOf('steps')}
-              href="/steps"
+              href="/training/steps"
               caption={fromHc ? t('steps.fromHealthConnect') : userData.stepsGoal === null ? undefined : t('home.stepsGoal', { goal: userData.stepsGoal })}
             />
           );
