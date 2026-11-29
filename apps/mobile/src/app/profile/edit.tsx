@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { parseDecimal, parseWholeNumber } from '@/data/activityDerived';
+import { todayWeightEntry } from '@/data/bodyComposition';
 import { useAppData } from '@/data/context';
 import {
   autoFloors,
@@ -16,6 +17,7 @@ import {
   type ZoneReference,
 } from '@/data/profile';
 import type { Profile, Units, ZoneMode } from '@/data/types';
+import { useWeightKg } from '@/data/useWeight';
 import { GOALS, type Goal, type Sex } from '@/data/userData';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
@@ -76,7 +78,8 @@ function sourceText(t: TFunction, reference: ZoneReference): { rest: string; max
 }
 
 export default function EditProfileScreen() {
-  const { userData, profile, days, updateUserData, updateProfile, observedMaxHr, algoChoices } = useAppData();
+  const { userData, profile, days, bodyMeasurements, updateUserData, updateProfile, saveBodyMeasurement, observedMaxHr, algoChoices } = useAppData();
+  const currentKg = useWeightKg();
   const { t } = useT();
   const { colors } = useTheme();
   const units = useUnits();
@@ -85,7 +88,7 @@ export default function EditProfileScreen() {
   const [sex, setSex] = useState<SexChoice>(userData.sex ?? 'unset');
   const [goals, setGoals] = useState<Goal[]>(userData.goals);
   const [height, setHeight] = useState(heightText(userData.heightCm, units));
-  const [weight, setWeight] = useState(weightText(userData.weightKg, units));
+  const [weight, setWeight] = useState(weightText(currentKg, units));
   const [stepsGoal, setStepsGoal] = useState(userData.stepsGoal?.toString() ?? '');
   const [birthDay, setBirthDay] = useState(born ? String(born.day) : '');
   const [birthMonth, setBirthMonth] = useState(born ? String(born.month) : '');
@@ -137,7 +140,7 @@ export default function EditProfileScreen() {
     const heightValue = filled(height) ? (metric ? parseWholeNumber(height) : parseDecimal(height)) : null;
     const weightValue = filled(weight) ? parseDecimal(weight) : null;
     const heightCm = height === heightText(userData.heightCm, units) ? userData.heightCm : heightValue === null ? null : Math.round(heightToCm(heightValue, units));
-    const weightKg = weight === weightText(userData.weightKg, units) ? userData.weightKg : weightValue === null ? null : Math.round(weightToKg(weightValue, units) * 100) / 100;
+    const weightKg = weight === weightText(currentKg, units) ? currentKg : weightValue === null ? null : Math.round(weightToKg(weightValue, units) * 100) / 100;
     const goal = filled(stepsGoal) ? parseWholeNumber(stepsGoal) : null;
     const hr = filled(maxHr) ? parseWholeNumber(maxHr) : null;
     const rest = filled(restHr) ? parseWholeNumber(restHr) : null;
@@ -168,6 +171,13 @@ export default function EditProfileScreen() {
       if (!stored) {
         setState('idle');
         return;
+      }
+      if (weightKg !== null && weightKg !== currentKg) {
+        const entry = todayWeightEntry(bodyMeasurements, weightKg, today);
+        if (!(await saveBodyMeasurement(entry.id, entry.input))) {
+          setState('idle');
+          return;
+        }
       }
       await updateProfile({
         birthYear: birth.birthYear,

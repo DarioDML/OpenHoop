@@ -2,9 +2,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { todayWeightEntry } from '@/data/bodyComposition';
 import { useAppData } from '@/data/context';
 import { birthDateParts, parseBirthFields } from '@/data/profile';
 import type { Units } from '@/data/types';
+import { useWeightKg } from '@/data/useWeight';
 import type { Sex } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 import { todayIsoDate } from '@/lib/dates';
@@ -49,11 +51,12 @@ export default function BodyScreen() {
   const { t } = useT();
   const { narrow } = useLayout();
   const { colors } = useTheme();
-  const { profile, settings, userData, updateProfile, updateSettings, updateUserData } = useAppData();
+  const { profile, settings, userData, bodyMeasurements, updateProfile, updateSettings, updateUserData, saveBodyMeasurement } = useAppData();
+  const currentKg = useWeightKg();
   const born = birthDateParts(profile.birthDate);
   const [units, setUnits] = useState<Units>(settings.units);
   const [height, setHeight] = useState<TypedMeasure>({ text: heightText(userData.heightCm, settings.units), units: settings.units, stored: true });
-  const [weight, setWeight] = useState<TypedMeasure>({ text: weightText(userData.weightKg, settings.units), units: settings.units, stored: true });
+  const [weight, setWeight] = useState<TypedMeasure>({ text: weightText(currentKg, settings.units), units: settings.units, stored: true });
   const [birth, setBirth] = useState<Record<BirthPart, string>>({
     day: born ? String(born.day).padStart(2, '0') : '',
     month: born ? String(born.month).padStart(2, '0') : '',
@@ -89,10 +92,14 @@ export default function BodyScreen() {
       return;
     }
     const heightCm = height.stored ? userData.heightCm : heightCheck.value === null ? null : Math.round(heightToCm(heightCheck.value, height.units) * 10) / 10;
-    const weightKg = weight.stored ? userData.weightKg : weightCheck.value === null ? null : Math.round(weightToKg(weightCheck.value, weight.units) * 100) / 100;
+    const weightKg = weight.stored ? currentKg : weightCheck.value === null ? null : Math.round(weightToKg(weightCheck.value, weight.units) * 100) / 100;
     try {
       await updateProfile({ birthYear: birthCheck.birthYear, birthDate: birthCheck.birthDate, maxHeartRate: profileCheck.maxHeartRate });
       if (!(await updateUserData({ heightCm, weightKg, sex: sex === 'none' ? null : sex }))) return;
+      if (weightKg !== null && weightKg !== currentKg) {
+        const entry = todayWeightEntry(bodyMeasurements, weightKg, today);
+        if (!(await saveBodyMeasurement(entry.id, entry.input))) return;
+      }
     } catch {
       return;
     }
