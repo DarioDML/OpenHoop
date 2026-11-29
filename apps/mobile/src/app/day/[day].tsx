@@ -71,12 +71,14 @@ export default function PastDayScreen() {
             }
           />
           <View
+            testID="past-day-banner"
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: spacing.md,
               minHeight: 48,
+              paddingVertical: spacing.sm,
               paddingLeft: spacing.lg,
               paddingRight: spacing.xs,
               borderRadius: radius.pill,

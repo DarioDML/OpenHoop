@@ -1,6 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { mainNightSpan } from '@/data/dailyDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -20,7 +21,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import { TERMS } from '@/data/terms';
 import { translate } from '@/i18n';
-import { NightHeartRateCard, lineLabelTops } from '@/ui/sleep/NightHeartRateCard';
+import { NightHeartRateCard, clearLabelLeft, lineLabelTops, placeAsleepLabel, timeAxisTicks, type Box } from '@/ui/sleep/NightHeartRateCard';
 
 const fixture = createFixtureDays(FIXTURE_NOW);
 
@@ -169,5 +170,171 @@ describe('NightHeartRateCard labels', () => {
     const tops = lineLabelTops({ eveningY: 2, averageY: 118, lowestY: 60, labelH: 14, chartH: 120 });
     expect(tops.evening).toBeGreaterThanOrEqual(0);
     expect(tops.asleep).toBeLessThanOrEqual(120 - 14);
+  });
+});
+
+describe('NightHeartRateCard time axis', () => {
+  const HOUR = 3600;
+  const midnight = 1_767_225_600;
+  const from = midnight - HOUR / 2;
+  const to = midnight + 6 * HOUR + 50 * 60;
+  const width = 258;
+  const x = (t: number): number => ((t - from) / (to - from)) * width;
+  const hourTicks = [2, 4, 6].map((hours) => midnight + hours * HOUR);
+
+  it('drops a tick whose label would run into the end label', () => {
+    const shown = timeAxisTicks({ ticks: [from, ...hourTicks, to], x, width, labelW: 45, gap: 4 });
+    for (let i = 1; i < shown.length; i += 1) {
+      const prev = shown[i - 1];
+      const next = shown[i];
+      if (prev === undefined || next === undefined) throw new Error('missing tick');
+      expect(next.left).toBeGreaterThanOrEqual(prev.left + 45 + 4);
+    }
+    expect(shown[0]?.tick).toBe(from);
+    expect(shown.at(-1)?.tick).toBe(to);
+    expect(shown.map((tick) => tick.tick)).not.toContain(hourTicks[2]);
+    expect(shown).toHaveLength(4);
+  });
+
+  it('keeps every tick when the chart is wide enough', () => {
+    const wide = (t: number): number => ((t - from) / (to - from)) * 900;
+    expect(timeAxisTicks({ ticks: [from, ...hourTicks, to], x: wide, width: 900, labelW: 45, gap: 4 })).toHaveLength(5);
+  });
+
+  it('never overlaps two time labels on a narrow card', async () => {
+    const { days, day, onset } = nightDays(62, 14);
+    const heartRateBetween = async () => [
+      { t: onset, hr: 60 },
+      { t: onset + 600, hr: 50 },
+    ];
+    await render(withAppData(<NightHeartRateCard day={day} />, 'en', { days, heartRateBetween }));
+    await waitFor(() => expect(screen.getByTestId('hr-min')).toBeTruthy());
+    await fireEvent(screen.getByTestId('chart-sleep-hr'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 200, height: 120 } } });
+    const boxes = screen.getAllByTestId(/^hr-tick-/).map((label) => StyleSheet.flatten(label.props.style));
+    expect(boxes.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < boxes.length; i += 1) {
+      expect(Number(boxes[i]?.left)).toBeGreaterThanOrEqual(Number(boxes[i - 1]?.left) + Number(boxes[i - 1]?.width));
+    }
+  });
+});
+
+describe('NightHeartRateCard asleep label', () => {
+  it('moves along its line to where the trace is not', () => {
+    const points = Array.from({ length: 40 }, (_, i) => ({ x: i * 8, y: i >= 18 && i <= 30 ? 70 : 40 }));
+    const left = clearLabelLeft({ points, top: 62, height: 14, width: 60, plotWidth: 320, preferred: 192, avoid: [] });
+    const inside = points.filter((p) => p.x >= left - 2 && p.x <= left + 62 && p.y >= 60 && p.y <= 78);
+    expect(inside).toHaveLength(0);
+    expect(left).toBe(248);
+  });
+
+  it('may use the last spot at the right edge', () => {
+    const points = [0, 65, 130, 195, 260.5].map((x) => ({ x, y: 70 })).concat([{ x: 262, y: 20 }]);
+    expect(clearLabelLeft({ points, top: 62, height: 14, width: 60, plotWidth: 323, preferred: 0, avoid: [] })).toBe(263);
+  });
+
+  it('drops below its line when the evening label leaves no room beside it on a low-dip night', () => {
+    const chartH = 120;
+    const labelH = 14;
+    const plotWidth = 256;
+    const eveningY = 60;
+    const averageY = 64;
+    const lowestY = 72;
+    const tops = lineLabelTops({ eveningY, averageY, lowestY, labelH, chartH });
+    if (tops.evening === null) throw new Error('evening label expected');
+    const evening: Box = { left: plotWidth * 0.35, top: tops.evening, width: 128, height: labelH };
+    const lowest: Box = { left: 30, top: lowestY + 2, width: 72, height: labelH };
+    const points = Array.from({ length: 33 }, (_, i) => ({ x: i * 8, y: lowestY - (i % 3) * 4 }));
+    const asleep = placeAsleepLabel({ points, tops: { primary: tops.asleep, alternate: tops.asleepAlt }, height: labelH, width: 100, plotWidth, preferred: plotWidth * 0.6, evening, lowest });
+    const box: Box = { left: asleep.left, top: asleep.top, width: 100, height: labelH };
+    const intersects = (a: Box, b: Box): boolean => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+    expect(intersects(box, evening)).toBe(false);
+    expect(intersects(box, lowest)).toBe(false);
+    expect(asleep.top).toBeGreaterThan(averageY);
+    expect(asleep.top + labelH).toBeLessThanOrEqual(chartH);
+  });
+
+  it('keeps the side with the smaller overlap when both sides hit a label', () => {
+    const primaryHit: Box = { left: 0, top: 40, width: 256, height: 14 };
+    const alternateHit: Box = { left: 0, top: 70, width: 256, height: 6 };
+    const asleep = placeAsleepLabel({ points: [], tops: { primary: 40, alternate: 70 }, height: 14, width: 100, plotWidth: 256, preferred: 150, evening: primaryHit, lowest: alternateHit });
+    expect(asleep.top).toBe(70);
+  });
+
+  it('stays put when its spot is already clear', () => {
+    const points = Array.from({ length: 40 }, (_, i) => ({ x: i * 8, y: 20 }));
+    expect(clearLabelLeft({ points, top: 62, height: 14, width: 60, plotWidth: 320, preferred: 192, avoid: [] })).toBe(192);
+  });
+
+  it('keeps clear of the lowest-point label', () => {
+    const points = Array.from({ length: 40 }, (_, i) => ({ x: i * 8, y: 20 }));
+    const left = clearLabelLeft({ points, top: 62, height: 14, width: 60, plotWidth: 320, preferred: 192, avoid: [{ left: 170, top: 60, width: 72, height: 14 }] });
+    expect(left + 60 <= 170 || left >= 242).toBe(true);
+  });
+
+  it('sits on a pill in the card colour so the line never crosses the text', async () => {
+    const { days, day, onset } = nightDays(62, 14);
+    const heartRateBetween = async () => [
+      { t: onset, hr: 60 },
+      { t: onset + 600, hr: 50 },
+    ];
+    await render(withAppData(<NightHeartRateCard day={day} />, 'en', { days, heartRateBetween }));
+    await waitFor(() => expect(screen.getByTestId('hr-min')).toBeTruthy());
+    await layout();
+    const cardColour = StyleSheet.flatten(screen.getByTestId('card-hr').props.style).backgroundColor;
+    expect(cardColour).toBeDefined();
+    expect(screen.getByTestId('hr-line-asleep')).toHaveStyle({ backgroundColor: cardColour });
+  });
+});
+
+describe('NightHeartRateCard stat row', () => {
+  it('gives all four cells the same label box so every value sits on one line', async () => {
+    const { days, day, onset } = nightDays(62, 14);
+    const heartRateBetween = async () => [
+      { t: onset, hr: 60 },
+      { t: onset + 600, hr: 50 },
+    ];
+    await render(withAppData(<NightHeartRateCard day={day} />, 'en', { days, heartRateBetween }));
+    await waitFor(() => expect(screen.getByTestId('hr-min')).toBeTruthy());
+    const cells = ['lowest', 'average', 'highest', 'dip'].map((cell) => screen.getByTestId(`hr-stat-${cell}-label`));
+    const styles = cells.map((cell) => JSON.stringify(StyleSheet.flatten(cell.props.style)));
+    expect(new Set(styles).size).toBe(1);
+    expect(within(screen.getByTestId('hr-stat-dip-label')).getByTestId('hr-stat-dip-name')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId('hr-stat-dip-name').props.style).minHeight).toBeUndefined();
+    await fireEvent.press(screen.getByTestId('hr-stat-dip-name'));
+    expect(screen.getByTestId('about-sheet')).toBeTruthy();
+  });
+
+  it('keeps a 48 dp touch target on the dip name without growing its label box', async () => {
+    const { days, day, onset } = nightDays(62, 14);
+    const heartRateBetween = async () => [
+      { t: onset, hr: 60 },
+      { t: onset + 600, hr: 50 },
+    ];
+    await render(withAppData(<NightHeartRateCard day={day} />, 'en', { days, heartRateBetween }));
+    await waitFor(() => expect(screen.getByTestId('hr-min')).toBeTruthy());
+    const name = screen.getByTestId('hr-stat-dip-name');
+    const slop = name.props.hitSlop as { top: number; bottom: number; left: number; right: number };
+    const lineH = 14;
+    const gapToValue = 4;
+    expect(lineH + slop.top + Math.min(slop.bottom, gapToValue)).toBeGreaterThanOrEqual(48);
+    expect(StyleSheet.flatten(name.props.style).minHeight).toBeUndefined();
+  });
+
+  it('puts a missing dip on the same line as the other values', async () => {
+    const { days, day, onset } = nightDays(null, null);
+    const heartRateBetween = async () => [
+      { t: onset, hr: 55 },
+      { t: onset + 600, hr: 50 },
+    ];
+    await render(withAppData(<NightHeartRateCard day={day} />, 'en', { days, heartRateBetween }));
+    await waitFor(() => expect(screen.getByTestId('hr-min')).toBeTruthy());
+    const boxes = ['lowest', 'average', 'highest', 'dip'].map((cell) => JSON.stringify(StyleSheet.flatten(screen.getByTestId(`hr-stat-${cell}-value`).props.style)));
+    expect(new Set(boxes).size).toBe(1);
+    const why = screen.getByTestId('hr-stat-dip-why');
+    expect(within(screen.getByTestId('hr-stat-dip-value')).getByTestId('hr-stat-dip-why')).toBeTruthy();
+    expect(screen.getByTestId('hr-stat-dip-value')).toHaveStyle({ justifyContent: 'flex-start' });
+    expect(why).toHaveStyle({ minHeight: 44, justifyContent: 'flex-start' });
+    await fireEvent.press(why);
+    expect(screen.getByTestId('why-sheet')).toBeTruthy();
   });
 });

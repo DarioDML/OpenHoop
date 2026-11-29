@@ -1,6 +1,6 @@
 import type { DayRecord } from '@openhoop/core';
 import { useState, type ReactElement } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
 
 import { useAppData } from '@/data/context';
@@ -13,9 +13,10 @@ import { formatClock, formatNumber, formatSigned } from '@/lib/format';
 import { AppText, WordFitText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { StatRow, WhyValue } from '@/ui/daily/bits';
-import { useExplain } from '@/ui/explain/ExplainProvider';
-import { MetricName } from '@/ui/explain/MetricName';
+import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { stageRuns } from '@/ui/Hypnogram';
+import { Icon } from '@/ui/Icon';
+import { useLayout } from '@/ui/layout';
 import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
@@ -33,6 +34,20 @@ const LABEL_H = 14;
 const LABEL_GAP = 1;
 const STRIP_H = 8;
 const TICK_W = 40;
+const TICK_GAP = 4;
+const CLOCK_CHARS = 5;
+const DIGIT_EM = 0.62;
+const CAPTION_SIZE = 12;
+const LINE_LABEL_SIZE = 10;
+const LINE_LABEL_EM = 0.6;
+const LINE_LABEL_PAD = 3;
+const LOWEST_LABEL_W = 72;
+const LABEL_STEP = 4;
+const STAT_LABEL_H = 34;
+const STAT_VALUE_H = 22;
+const NAME_SLOP = { top: 30, bottom: 4, left: 12, right: 12 } as const;
+const SEGMENT_SAMPLES = 4;
+const HIT_MARGIN = 2;
 const HOUR_S = 3600;
 const EDGE_GAP_S = 2700;
 const LABEL_SCALE = 1.2;
@@ -58,7 +73,7 @@ export interface LabelLayoutInput {
   chartH: number;
 }
 
-export function lineLabelTops({ eveningY, averageY, lowestY, labelH, chartH }: LabelLayoutInput): { evening: number | null; asleep: number } {
+export function lineLabelTops({ eveningY, averageY, lowestY, labelH, chartH }: LabelLayoutInput): { evening: number | null; asleep: number; asleepAlt: number } {
   const clamp = (top: number): number => Math.min(chartH - labelH, Math.max(0, top));
   const above = (y: number): number => clamp(y - labelH - LABEL_GAP);
   const below = (y: number): number => clamp(y + LABEL_GAP + 1);
@@ -68,7 +83,121 @@ export function lineLabelTops({ eveningY, averageY, lowestY, labelH, chartH }: L
   return {
     evening: eveningY === null ? null : eveningHigher ? above(eveningY) : below(eveningY),
     asleep: asleepAbove ? above(averageY) : below(averageY),
+    asleepAlt: asleepAbove ? below(averageY) : above(averageY),
   };
+}
+
+export interface TimeTick {
+  tick: number;
+  left: number;
+  align: 'left' | 'center' | 'right';
+}
+
+interface TimeAxisInput {
+  ticks: readonly number[];
+  x: (t: number) => number;
+  width: number;
+  labelW: number;
+  gap: number;
+}
+
+export function timeAxisTicks({ ticks, x, width, labelW, gap }: TimeAxisInput): TimeTick[] {
+  const first = ticks[0];
+  if (first === undefined) return [];
+  const last = ticks.length > 1 ? ticks[ticks.length - 1] : undefined;
+  const start: TimeTick = { tick: first, left: 0, align: 'left' };
+  const end: TimeTick | null = last === undefined || width - labelW < labelW + gap ? null : { tick: last, left: width - labelW, align: 'right' };
+  const limit = end === null ? width : end.left - gap;
+  const shown: TimeTick[] = [start];
+  for (const tick of ticks.slice(1, -1)) {
+    const left = x(tick) - labelW / 2;
+    const prev = shown[shown.length - 1] ?? start;
+    if (left >= prev.left + labelW + gap && left + labelW <= limit) shown.push({ tick, left, align: 'center' });
+  }
+  return end === null ? shown : [...shown, end];
+}
+
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface ClearLabelInput {
+  points: ReadonlyArray<{ x: number; y: number }>;
+  top: number;
+  height: number;
+  width: number;
+  plotWidth: number;
+  preferred: number;
+  avoid: readonly Box[];
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+}
+
+function traceSamples(points: ClearLabelInput['points']): Array<{ x: number; y: number }> {
+  return points.flatMap((point, i) => {
+    const next = points[i + 1];
+    if (next === undefined) return [point];
+    return Array.from({ length: SEGMENT_SAMPLES }, (_, k) => ({ x: point.x + ((next.x - point.x) * k) / SEGMENT_SAMPLES, y: point.y + ((next.y - point.y) * k) / SEGMENT_SAMPLES }));
+  });
+}
+
+export function clearLabelLeft({ points, top, height, width, plotWidth, preferred, avoid }: ClearLabelInput): number {
+  const maxLeft = Math.max(0, plotWidth - width);
+  const samples = traceSamples(points);
+  const cost = (left: number): number => {
+    const right = left + width + HIT_MARGIN;
+    const hits = samples.filter((p) => p.x >= left - HIT_MARGIN && p.x <= right && p.y >= top - HIT_MARGIN && p.y <= top + height + HIT_MARGIN).length;
+    return hits + (avoid.some((other) => overlaps({ left, top, width, height }, other)) ? samples.length + 1 : 0);
+  };
+  const start = Math.min(maxLeft, Math.max(0, preferred));
+  const candidates = [start, ...Array.from({ length: Math.floor(maxLeft / LABEL_STEP) + 1 }, (_, i) => i * LABEL_STEP), maxLeft];
+  let best = start;
+  let bestCost = cost(start);
+  for (const left of candidates) {
+    const next = cost(left);
+    if (next < bestCost || (next === bestCost && Math.abs(left - start) < Math.abs(best - start))) {
+      best = left;
+      bestCost = next;
+    }
+  }
+  return best;
+}
+
+function overlapArea(a: Box, b: Box | null): number {
+  if (b === null) return 0;
+  const w = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+  const h = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+interface AsleepPlacementInput {
+  points: ClearLabelInput['points'];
+  tops: { primary: number; alternate: number };
+  height: number;
+  width: number;
+  plotWidth: number;
+  preferred: number;
+  evening: Box | null;
+  lowest: Box | null;
+}
+
+export function placeAsleepLabel({ points, tops, height, width, plotWidth, preferred, evening, lowest }: AsleepPlacementInput): { left: number; top: number } {
+  const avoid = [evening, lowest].filter((box): box is Box => box !== null);
+  const at = (top: number): { left: number; top: number; overlap: number } => {
+    const left = clearLabelLeft({ points, top, height, width, plotWidth, preferred, avoid });
+    const box = { left, top, width, height };
+    return { left, top, overlap: overlapArea(box, evening) + overlapArea(box, lowest) };
+  };
+  const primary = at(tops.primary);
+  if (primary.overlap === 0 || tops.alternate === tops.primary) return { left: primary.left, top: primary.top };
+  const alternate = at(tops.alternate);
+  const pick = alternate.overlap < primary.overlap ? alternate : primary;
+  return { left: pick.left, top: pick.top };
 }
 
 function plotOf(width: number, from: number, to: number, scale: HeartRateScale): Plot {
@@ -98,9 +227,10 @@ interface ChartLabelProps {
   testID: string;
   onPress?: () => void;
   accessibilityLabel?: string;
+  pill?: string;
 }
 
-function ChartLabel({ text, left, top, color, testID, onPress, accessibilityLabel }: ChartLabelProps): ReactElement {
+function ChartLabel({ text, left, top, color, testID, onPress, accessibilityLabel, pill }: ChartLabelProps): ReactElement {
   return (
     <AppText
       variant="caption"
@@ -113,30 +243,58 @@ function ChartLabel({ text, left, top, color, testID, onPress, accessibilityLabe
       accessibilityRole={onPress === undefined ? undefined : 'button'}
       accessibilityLabel={accessibilityLabel}
       suppressHighlighting
-      style={{ position: 'absolute', top, left, fontSize: 10, lineHeight: LABEL_H }}>
+      style={[
+        { position: 'absolute', top, left, fontSize: LINE_LABEL_SIZE, lineHeight: LABEL_H },
+        pill === undefined ? null : { backgroundColor: pill, paddingHorizontal: LINE_LABEL_PAD, borderRadius: LINE_LABEL_PAD, overflow: 'hidden' },
+      ]}>
       {text}
     </AppText>
   );
 }
 
-function StatCell({ label, value, testID }: { label: ReactElement | string; value: ReactElement | string; testID: string }): ReactElement {
+interface StatCellProps {
+  label: string;
+  value: ReactElement | string;
+  testID: string;
+  explain?: ExplainTarget;
+}
+
+function StatCell({ label, value, testID, explain }: StatCellProps): ReactElement {
+  const { t } = useT();
   const { colors } = useTheme();
+  const { about } = useExplain();
+  const text = (
+    <WordFitText variant="capSmall" color={colors.textMuted} numberOfLines={2} maxFontSizeMultiplier={LABEL_SCALE} style={{ flexShrink: 1 }}>
+      {label}
+    </WordFitText>
+  );
   return (
     <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-      {typeof label === 'string' ? (
-        <WordFitText variant="capSmall" color={colors.textMuted} numberOfLines={2} maxFontSizeMultiplier={LABEL_SCALE}>
-          {label}
-        </WordFitText>
-      ) : (
-        label
-      )}
-      {typeof value === 'string' ? (
-        <Num size={20} testID={testID}>
-          {value}
-        </Num>
-      ) : (
-        value
-      )}
+      <View testID={`${testID}-label`} style={{ minHeight: STAT_LABEL_H, justifyContent: 'flex-end' }}>
+        {explain === undefined ? (
+          text
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('explain.whatIs', { name: label })}
+            onPress={() => about(explain)}
+            hitSlop={NAME_SLOP}
+            testID={`${testID}-name`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            {text}
+            <Icon name="info" size={14} color={colors.textMuted} />
+          </Pressable>
+        )}
+      </View>
+      <View testID={`${testID}-value`} style={{ minHeight: STAT_VALUE_H, justifyContent: 'flex-start', alignItems: 'flex-start' }}>
+        {typeof value === 'string' ? (
+          <Num size={20} testID={testID}>
+            {value}
+          </Num>
+        ) : (
+          value
+        )}
+      </View>
     </View>
   );
 }
@@ -157,6 +315,7 @@ export function NightHeartRateCard({ day, heart: sharedHeart, stages: sharedStag
   const ownStages = useNightStages(sharedStages === undefined ? day : undefined);
   const heart = sharedHeart ?? ownHeart;
   const stages = sharedStages ?? ownStages;
+  const { fontScale } = useLayout();
   const [width, setWidth] = useState(0);
   const onLayout = (event: LayoutChangeEvent): void => setWidth(event.nativeEvent.layout.width);
 
@@ -201,8 +360,9 @@ export function NightHeartRateCard({ day, heart: sharedHeart, stages: sharedStag
 
   const dipCell = (
     <StatCell
-      label={<MetricName target={dipTarget} label={termName('hrDip', t, true)} variant="capSmall" testID="hr-stat-dip-name" />}
-      value={dipText === null ? <WhyValue target={dipTarget} testID="hr-stat-dip" /> : t('nightHr.dipValue', { value: dipText })}
+      label={termName('hrDip', t, true)}
+      explain={dipTarget}
+      value={dipText === null ? <WhyValue target={dipTarget} testID="hr-stat-dip" inline /> : t('nightHr.dipValue', { value: dipText })}
       testID="hr-stat-dip"
     />
   );
@@ -240,6 +400,31 @@ export function NightHeartRateCard({ day, heart: sharedHeart, stages: sharedStag
   const tops = plot === null ? null : lineLabelTops({ eveningY: evening === null ? null : plot.y(evening), averageY: plot.y(average), lowestY: plot.y(lowest.hr), labelH: LABEL_H, chartH: CHART_H });
   const eveningLabel = evening === null ? null : `${termName('eveningHr', t, true)} ${bpm(evening)}`;
   const asleepLabel = `${termName('sleepingHr', t, true)} ${bpm(average)}`;
+  const textScale = Math.min(fontScale, LABEL_SCALE);
+  const tickW = Math.max(TICK_W, Math.ceil(CAPTION_SIZE * DIGIT_EM * CLOCK_CHARS * textScale));
+  const lineLabelW = (text: string): number => Math.ceil(text.length * LINE_LABEL_SIZE * LINE_LABEL_EM * textScale) + LINE_LABEL_PAD * 2;
+  const lowestBox: Box | null =
+    plot === null
+      ? null
+      : { left: Math.min(plot.x(lowest.t) + 8, Math.max(0, plot.width - LOWEST_LABEL_W)), top: Math.min(CHART_H - LABEL_H, plot.y(lowest.hr) + 2), width: LOWEST_LABEL_W, height: LABEL_H };
+  const eveningBox: Box | null =
+    plot === null || tops === null || tops.evening === null || eveningLabel === null
+      ? null
+      : { left: plot.width * EVENING_LEFT, top: tops.evening, width: lineLabelW(eveningLabel), height: LABEL_H };
+  const asleepSpot =
+    plot === null || tops === null
+      ? { left: 0, top: 0 }
+      : placeAsleepLabel({
+          points: heart.points.map((p) => ({ x: plot.x(p.t), y: plot.y(p.hr) })),
+          tops: { primary: tops.asleep, alternate: tops.asleepAlt },
+          height: LABEL_H,
+          width: lineLabelW(asleepLabel),
+          plotWidth: plot.width,
+          preferred: plot.width * ASLEEP_LEFT,
+          evening: eveningBox,
+          lowest: lowestBox,
+        });
+  const timeTicks = plot === null ? [] : timeAxisTicks({ ticks: [from, ...hourTicks(from, to, day.tzOffsetS), to - 1], x: plot.x, width: plot.width, labelW: tickW, gap: TICK_GAP });
 
   return (
     <Card style={{ gap: spacing.md }} testID="card-hr">
@@ -272,8 +457,9 @@ export function NightHeartRateCard({ day, heart: sharedHeart, stages: sharedStag
             ) : null}
             <ChartLabel
               text={asleepLabel}
-              left={plot.width * ASLEEP_LEFT}
-              top={tops.asleep}
+              left={asleepSpot.left}
+              pill={colors.surface}
+              top={asleepSpot.top}
               color={colors.textMuted}
               testID="hr-line-asleep"
               onPress={() => explain.about(lineTarget('sleepingHr', average))}
@@ -281,8 +467,8 @@ export function NightHeartRateCard({ day, heart: sharedHeart, stages: sharedStag
             />
             <ChartLabel
               text={t('nightHr.lowest', { value: bpm(lowest.hr), time: formatClock(lowest.t, day.tzOffsetS) })}
-              left={Math.min(plot.x(lowest.t) + 8, Math.max(0, plot.width - 72))}
-              top={Math.min(CHART_H - LABEL_H, plot.y(lowest.hr) + 2)}
+              left={lowestBox?.left ?? 0}
+              top={lowestBox?.top ?? 0}
               color={colors.text}
               testID="hr-lowest"
             />
@@ -307,23 +493,19 @@ export function NightHeartRateCard({ day, heart: sharedHeart, stages: sharedStag
         </AppText>
       ) : null}
       <View style={{ height: LABEL_H + 4, width: plotW > 0 ? plotW : '100%' }}>
-        {plot !== null
-          ? [from, ...hourTicks(from, to, day.tzOffsetS), to - 1].map((tick, i, all) => {
-              const left = i === 0 ? 0 : i === all.length - 1 ? plot.width - TICK_W : plot.x(tick) - TICK_W / 2;
-              return (
-                <AppText
-                  key={tick}
-                  variant="caption"
-                  muted
-                  numeric
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={LABEL_SCALE}
-                  style={{ position: 'absolute', left, width: TICK_W, textAlign: i === 0 ? 'left' : i === all.length - 1 ? 'right' : 'center' }}>
-                  {formatClock(tick, day.tzOffsetS)}
-                </AppText>
-              );
-            })
-          : null}
+        {timeTicks.map(({ tick, left, align }) => (
+          <AppText
+            key={tick}
+            variant="caption"
+            muted
+            numeric
+            numberOfLines={1}
+            maxFontSizeMultiplier={LABEL_SCALE}
+            testID={`hr-tick-${tick}`}
+            style={{ position: 'absolute', left, width: tickW, textAlign: align }}>
+            {formatClock(tick, day.tzOffsetS)}
+          </AppText>
+        ))}
       </View>
       {eveningNone}
       {statRow(

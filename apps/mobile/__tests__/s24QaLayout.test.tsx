@@ -102,6 +102,18 @@ describe('past-day banner at 360 dp, font 1.3', () => {
     expect(back).toHaveStyle({ flexShrink: 0 });
   });
 
+  it('pads the banner pill so a wrapped Dutch date keeps clear of its rounded ends', async () => {
+    s24();
+    const wednesday = days.find((d) => new Date(`${d.day}T12:00:00Z`).getUTCDay() === 3)?.day ?? past;
+    mockParams = { day: wednesday };
+    await render(withAppData(<PastDayScreen />, 'nl', { days }));
+    const viewing = screen.getByTestId('past-day-viewing');
+    expect(viewing).toHaveTextContent(translate('nl', 'home.viewing', { day: formatLongDay(wednesday, 'nl') }));
+    expect(viewing.props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('past-day-banner')).toHaveStyle({ paddingVertical: spacing.sm });
+    expect(within(screen.getByTestId('past-day-banner')).getByTestId('past-day-viewing')).toBeTruthy();
+  });
+
   it('keeps the full Back to today label on a roomy screen', async () => {
     mockParams = { day: past };
     await render(withAppData(<PastDayScreen />, 'en', { days }));

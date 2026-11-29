@@ -51,7 +51,8 @@ describe('heart-rate dip and sleep bank rows at 360 dp and 1.3x text', () => {
   it('rows hold at 360 dp with font scale 1.3', async () => {
     await render(withAppData(<SleepScreen />, 'nl', { days }));
     await waitFor(() => expect(screen.getByTestId('hr-stat-dip')).toHaveTextContent('18%'));
-    expect(flat(screen.getByTestId('hr-stat-dip').parent?.props.style)).toMatchObject({ flex: 1, minWidth: 0 });
+    expect(flat(screen.getByTestId('hr-stat-dip-value').parent?.props.style)).toMatchObject({ flex: 1, minWidth: 0 });
+    expect(within(screen.getByTestId('hr-stat-dip-value')).getByTestId('hr-stat-dip')).toBeTruthy();
     await render(withAppData(<SleepNeedScreen />, 'nl', { days }));
     const bank = within(screen.getByTestId('row-sleep-bank')).getByText('1 u 7 min');
     expect(flat(bank.props.style)).toMatchObject({ flexShrink: 1, textAlign: 'right' });
