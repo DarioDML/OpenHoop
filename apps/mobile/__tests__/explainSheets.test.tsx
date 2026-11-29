@@ -55,7 +55,7 @@ describe('explain sheets', () => {
   });
 
   it('the about sheet leaves out Based on where no study is named', async () => {
-    await render(wrap(<Open mode="about" target={hrv} />));
+    await render(wrap(<Open mode="about" target={{ term: 'spo2', index: 0, shown: { value: '96', unit: '%', reason: null } }} />));
     await fireEvent.press(screen.getByTestId('open'));
     expect(within(screen.getByTestId('about-sheet')).queryByText(/^Based on/)).toBeNull();
   });

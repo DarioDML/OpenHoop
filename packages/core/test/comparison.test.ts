@@ -25,6 +25,7 @@ const FAKE: Slots = {
   hrv: {
     ...SLOTS.hrv,
     candidates: [{ algo: CANDIDATE, run: () => ({ ok: false, reason: 'no-data', algo: CANDIDATE }) }],
+    probes: [],
     fitted: [
       {
         algo: FITTED,

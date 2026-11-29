@@ -1,11 +1,12 @@
-import { cleanRr } from './rr';
+import { cleanRr, cleanRrRelative } from './rr';
 import { median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
-import { ALGO, fail, succeed } from './types';
+import { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 import type { Night, Outcome, Sample } from './types';
 
 export const RESP_WINDOW_S = 60;
 export const RESP_MIN_WINDOWS = 20;
 export const RESP_MIN_COVERAGE = 0.5;
+export const RESP_MIN_PEAK_FRACTION = 0.1;
 
 export interface RespiratoryWindow {
   startS: number;
@@ -176,4 +177,69 @@ export function respiratoryRate(samples: Sample[], night: Night): Outcome<number
     return fail('low-coverage', ALGO.respiratory);
   }
   return succeed(value, coverage, ALGO.respiratory);
+}
+
+export function respiratoryWindowsV2(
+  rrMs: readonly number[],
+  options: RespiratoryOptions & { minPeakFraction?: number } = {},
+): RespiratoryWindow[] {
+  const windowS = options.windowS ?? RESP_WINDOW_S;
+  const fs = options.fs ?? 4;
+  const loHz = options.loHz ?? 0.1;
+  const hiHz = options.hiHz ?? 0.5;
+  const stepHz = options.stepHz ?? 0.005;
+  const minPeakFraction = options.minPeakFraction ?? RESP_MIN_PEAK_FRACTION;
+  const { accepted } = cleanRrRelative(rrMs);
+  const times: number[] = [];
+  const values: number[] = [];
+  let acc = 0;
+  for (let k = 0; k < rrMs.length; k++) {
+    const x = rrMs[k] ?? 0;
+    if (Number.isFinite(x) && x > 0) acc += x / 1000;
+    if (accepted[k] === true) {
+      times.push(acc);
+      values.push(x);
+    }
+  }
+  const out: RespiratoryWindow[] = [];
+  let start = 0;
+  let i = 0;
+  while (rrMs.length > 0 && start + windowS <= acc) {
+    const end = start + windowS;
+    while (i < times.length && (times[i] ?? Infinity) < start) i++;
+    let j = i;
+    while (j < times.length && (times[j] ?? Infinity) < end) j++;
+    const selT = times.slice(i, j);
+    const row: RespiratoryWindow = { startS: start, endS: end, beats: selT.length, breathsPerMin: null, peakFraction: null };
+    if (selT.length >= Math.max(4, windowS / 3)) {
+      const peak = spectralPeak(selT, values.slice(i, j), start, windowS, fs, loHz, hiHz, stepHz);
+      if (peak !== null) {
+        row.peakFraction = peak.fraction;
+        if (peak.fraction >= minPeakFraction) row.breathsPerMin = peak.f * 60;
+      }
+    }
+    out.push(row);
+    start = end;
+  }
+  return out;
+}
+
+export function respiratoryRateV2(samples: Sample[], night: Night, minPeakFraction: number = RESP_MIN_PEAK_FRACTION): Outcome<number> {
+  const algo = CANDIDATE_ALGO.respiratory;
+  const guard = nightGuard(samples, night);
+  if (guard !== null) return fail(guard, algo);
+  const slices = periodSlices(sortedUnique(samples), night);
+  if (slices.every((s) => s.length === 0)) return fail('no-data', algo);
+  if (!slices.some((s) => s.some((x) => x.rr.length > 0))) return fail('missing-signal', algo);
+
+  const rates: number[] = [];
+  for (const slice of slices) {
+    const rr: number[] = [];
+    for (const s of slice) for (const x of s.rr) rr.push(x);
+    for (const w of respiratoryWindowsV2(rr, { minPeakFraction })) if (w.breathsPerMin !== null) rates.push(w.breathsPerMin);
+  }
+  const coverage = (rates.length * RESP_WINDOW_S) / nightSeconds(night);
+  const value = median(rates);
+  if (value === null || rates.length < RESP_MIN_WINDOWS || coverage < RESP_MIN_COVERAGE) return fail('low-coverage', algo);
+  return succeed(value, coverage, algo);
 }

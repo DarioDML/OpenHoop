@@ -230,6 +230,7 @@ function buildDay(i: number, epochDay: number, deviceId: number, untilS: number)
       stages: fixtureStages(sleepPart, lowCoverage),
     },
     hrv,
+    hrvBeatsRejected: hrvOk ? derived(round(0.012 + (0.03 * ((i * 37) % 11)) / 10, 3), 'rmssd@1', hrv.coverage ?? 1) : missing(nightReason, 'rmssd@1', nightCoverage),
     restingHr,
     respiratoryRate: hrvOk ? derived(round(respRaw, 1), 'resp-rr@1', 0.85) : missing(nightReason, 'resp-rr@1', nightCoverage),
     spo2:

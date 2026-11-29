@@ -34,10 +34,11 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 jest.mock('@openhoop/core/calculations', () => {
   const actual = jest.requireActual<typeof Calculations>('@openhoop/core/calculations');
+  const none = Object.fromEntries(Object.entries(actual.SLOTS).map(([metric, slot]) => [metric, { ...slot, candidates: [] }]));
   return {
     ...actual,
     SLOTS: {
-      ...actual.SLOTS,
+      ...none,
       readiness: { ...actual.SLOTS.readiness, candidates: [{ algo: 'readiness.test@9', run: actual.SLOTS.readiness.current.run }] },
     },
   };

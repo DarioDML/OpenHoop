@@ -21,8 +21,8 @@ const FAKE: Slots = {
   ...SLOTS,
   hrv: {
     ...SLOTS.hrv,
-    candidates: [{ algo: 'hrv.fake@9', run: () => succeed(77, 1, 'hrv.fake@9') }],
-    probes: [{ algo: 'hrv.fake@9', probe: 'x=1', run: () => succeed(78, 1, 'hrv.fake@9') }],
+    candidates: [{ algo: 'hrv.fake@9', run: () => succeed({ rmssd: 77, rejectedShare: null }, 1, 'hrv.fake@9') }],
+    probes: [{ algo: 'hrv.fake@9', probe: 'x=1', run: () => succeed({ rmssd: 78, rejectedShare: null }, 1, 'hrv.fake@9') }],
   },
 };
 
@@ -134,7 +134,7 @@ describe('recompute with choices and the shadow pass', () => {
     const days = await shadowDays(store, opts({ slots: SLOTS }));
     for (const { record, values } of days) {
       const only = (metric: keyof typeof values): number | null => {
-        const list = values[metric] ?? [];
+        const list = (values[metric] ?? []).filter((v) => v.algo === SLOTS[metric].current.algo && v.probe === null);
         expect(list).toHaveLength(1);
         return list[0]?.value ?? null;
       };

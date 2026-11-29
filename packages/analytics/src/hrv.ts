@@ -1,6 +1,7 @@
-import { cleanRr, rmssd } from './rr';
+import { cleanRr, cleanRrRelative, rmssd, rmssdAccepted, stepRejectedShare } from './rr';
 import { isValidHr, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
-import { ALGO, fail, succeed } from './types';
+import { RESTLESS_MIN_S, restlessThreshold } from './sleep';
+import { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 import type { Night, Outcome, Sample } from './types';
 
 export const HRV_WINDOW_S = 300;
@@ -9,6 +10,14 @@ export const HRV_MIN_BEAT_FRACTION = 0.6;
 export const HRV_MIN_WINDOWS = 20;
 export const RHR_WINDOW_S = 300;
 export const RHR_MIN_VALID_S = 240;
+export const RHR_LOW_BLOCKS = 3;
+export const HRV_V2_MIN_BEAT_FRACTION = 0.75;
+export const HRV_BEAT_SHARE_PROBES = [0.7, 0.8] as const;
+
+export interface HrvNight {
+  rmssd: number;
+  rejectedShare: number | null;
+}
 
 class IntervalUnion {
   private total = 0;
@@ -83,12 +92,77 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
   return succeed(value, covered.seconds() / nightSeconds(night), ALGO.hrv);
 }
 
-export function restingHr(samples: Sample[], night: Night): Outcome<number> {
+export function nightlyHrvV1WithShare(samples: Sample[], night: Night): Outcome<HrvNight> {
+  const v1 = nightlyHrv(samples, night);
+  if (!v1.ok) return v1;
+  const rr: number[] = [];
+  for (const slice of periodSlices(sortedUnique(samples), night)) for (const s of slice) for (const x of s.rr) rr.push(x);
+  return succeed({ rmssd: v1.value, rejectedShare: stepRejectedShare(rr) }, v1.coverage, v1.algo);
+}
+
+export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: number = HRV_V2_MIN_BEAT_FRACTION): Outcome<HrvNight> {
+  const algo = CANDIDATE_ALGO.hrv;
   const guard = nightGuard(samples, night);
-  if (guard !== null) return fail(guard, ALGO.restingHr);
+  if (guard !== null) return fail(guard, algo);
   const slices = periodSlices(sortedUnique(samples), night);
-  if (slices.every((s) => s.length === 0)) return fail('no-data', ALGO.restingHr);
-  if (!slices.some((s) => s.some((x) => isValidHr(x.hr)))) return fail('missing-signal', ALGO.restingHr);
+  if (slices.every((s) => s.length === 0)) return fail('no-data', algo);
+  if (!slices.some((s) => s.some((x) => x.rr.length > 0))) return fail('missing-signal', algo);
+
+  const minAcceptedMs = minBeatFraction * HRV_WINDOW_S * 1000;
+  const values: number[] = [];
+  const covered = new IntervalUnion();
+  let kept = 0;
+  let total = 0;
+  night.periods.forEach((period, p) => {
+    const slice = slices[p] ?? [];
+    const n = slice.length;
+    const rr: number[] = [];
+    const firstBeat = new Int32Array(n + 1);
+    const restless = new Int32Array(n + 1);
+    const restlessG = restlessThreshold(slice, 0, n);
+    for (let i = 0; i < n; i++) {
+      const s = slice[i];
+      firstBeat[i] = rr.length;
+      for (const x of s?.rr ?? []) rr.push(x);
+      const motion = s?.motionG ?? null;
+      restless[i + 1] = (restless[i] ?? 0) + (motion !== null && motion > restlessG ? 1 : 0);
+    }
+    firstBeat[n] = rr.length;
+    const { accepted, kept: periodKept, total: periodTotal } = cleanRrRelative(rr);
+    kept += periodKept;
+    total += periodTotal;
+    const acceptedMs = new Float64Array(rr.length + 1);
+    for (let b = 0; b < rr.length; b++) acceptedMs[b + 1] = (acceptedMs[b] ?? 0) + (accepted[b] === true ? (rr[b] ?? 0) : 0);
+
+    let lo = 0;
+    let hi = 0;
+    for (let start = period.onset; start + HRV_WINDOW_S <= period.offset + 1; start += HRV_STEP_S) {
+      const end = start + HRV_WINDOW_S;
+      while (lo < n && (slice[lo]?.t ?? Infinity) < start) lo++;
+      if (hi < lo) hi = lo;
+      while (hi < n && (slice[hi]?.t ?? Infinity) < end) hi++;
+      if ((restless[hi] ?? 0) - (restless[lo] ?? 0) >= RESTLESS_MIN_S) continue;
+      const from = firstBeat[lo] ?? 0;
+      const to = firstBeat[hi] ?? 0;
+      if ((acceptedMs[to] ?? 0) - (acceptedMs[from] ?? 0) < minAcceptedMs) continue;
+      const v = rmssdAccepted(rr, accepted, from, to);
+      if (v === null) continue;
+      values.push(v);
+      covered.add(start, end);
+    }
+  });
+
+  const value = median(values);
+  if (values.length < HRV_MIN_WINDOWS || value === null) return fail('low-coverage', algo);
+  return succeed({ rmssd: value, rejectedShare: total > 0 ? 1 - kept / total : null }, covered.seconds() / nightSeconds(night), algo);
+}
+
+function restBlockMeans(samples: Sample[], night: Night, algo: string): Outcome<number[]> {
+  const guard = nightGuard(samples, night);
+  if (guard !== null) return fail(guard, algo);
+  const slices = periodSlices(sortedUnique(samples), night);
+  if (slices.every((s) => s.length === 0)) return fail('no-data', algo);
+  if (!slices.some((s) => s.some((x) => isValidHr(x.hr)))) return fail('missing-signal', algo);
 
   const means: number[] = [];
   for (let p = 0; p < night.periods.length; p++) {
@@ -112,6 +186,19 @@ export function restingHr(samples: Sample[], night: Night): Outcome<number> {
     if (count >= RHR_MIN_VALID_S) means.push(sum / count);
   }
 
-  if (means.length === 0) return fail('low-coverage', ALGO.restingHr);
-  return succeed(Math.min(...means), (means.length * RHR_WINDOW_S) / nightSeconds(night), ALGO.restingHr);
+  if (means.length === 0) return fail('low-coverage', algo);
+  return succeed(means, (means.length * RHR_WINDOW_S) / nightSeconds(night), algo);
+}
+
+export function restingHr(samples: Sample[], night: Night): Outcome<number> {
+  const blocks = restBlockMeans(samples, night, ALGO.restingHr);
+  if (!blocks.ok) return blocks;
+  return succeed(Math.min(...blocks.value), blocks.coverage, ALGO.restingHr);
+}
+
+export function restingHrLow3(samples: Sample[], night: Night): Outcome<number> {
+  const blocks = restBlockMeans(samples, night, CANDIDATE_ALGO.restingHr);
+  if (!blocks.ok) return blocks;
+  const lowest = blocks.value.slice().sort((a, b) => a - b).slice(0, RHR_LOW_BLOCKS);
+  return succeed(lowest.reduce((a, b) => a + b, 0) / lowest.length, blocks.coverage, CANDIDATE_ALGO.restingHr);
 }

@@ -187,7 +187,7 @@ describe('calculation preview', () => {
   describe('on a store', () => {
     const PROFILE: Profile = { maxHr: 190, birthYear: null, restingHr: null };
     const DEVICE: Omit<DeviceRow, 'id'> = { bleId: 'AA', name: 'Band', model: '5.0', firmware: '1', serial: 'S', ownerSince: null, configSnapshot: null };
-    const FAKE: Slots = { ...SLOTS, hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed(77, 1, 'hrv.fake@9') }] } };
+    const FAKE: Slots = { ...SLOTS, hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed({ rmssd: 77, rejectedShare: null }, 1, 'hrv.fake@9') }] } };
     let store: Store;
 
     beforeEach(async () => {

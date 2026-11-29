@@ -1,3 +1,6 @@
+import { ALGO } from '@openhoop/analytics';
+import type { DayRecord, Derived } from '@openhoop/core';
+
 import { formatLongDay } from '@/data/dailyDerived';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -224,6 +227,36 @@ describe('Readiness impacts', () => {
 });
 
 describe('Metric detail', () => {
+  function withShare(share: Derived): DayRecord[] {
+    const last = days[days.length - 1];
+    if (last === undefined) throw new Error('no fixture day');
+    return [...days.slice(0, -1), { ...last, hrvBeatsRejected: share }];
+  }
+
+  it('the HRV page shows the share of beats set aside', async () => {
+    mockParams = { metric: 'hrv' };
+    await render(withAppData(<MetricDetailScreen />, 'en', { days: withShare({ value: 0.034, reason: null, coverage: 0.9, algo: ALGO.hrv }) }));
+    const row = within(screen.getByTestId('row-beats-set-aside'));
+    expect(row.getByText('Beats set aside')).toBeTruthy();
+    expect(row.getByText('3%')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('row-beats-set-aside-name'));
+    expect(screen.getByText('Share of heartbeats set aside as artefacts')).toBeTruthy();
+  });
+
+  it('the row explains a missing share', async () => {
+    mockParams = { metric: 'hrv' };
+    await render(withAppData(<MetricDetailScreen />, 'nl', { days: withShare({ value: null, reason: 'low-coverage', coverage: null, algo: ALGO.hrv }) }));
+    expect(within(screen.getByTestId('row-beats-set-aside')).getByText('Weggelaten slagen')).toBeTruthy();
+    expect(screen.getByTestId('row-beats-set-aside-why')).toHaveTextContent('Te weinig signaal ›');
+    expect(screen.queryByText(/%$/)).toBeNull();
+  });
+
+  it('shows the share only on the HRV page', async () => {
+    mockParams = { metric: 'rhr' };
+    await render(withAppData(<MetricDetailScreen />, 'en', { days: withShare({ value: 0.034, reason: null, coverage: 0.9, algo: ALGO.hrv }) }));
+    expect(screen.queryByTestId('row-beats-set-aside')).toBeNull();
+  });
+
   it('shows one status chip under the value and the level note as footer', async () => {
     mockParams = { metric: 'hrv' };
     await render(withAppData(<MetricDetailScreen />));

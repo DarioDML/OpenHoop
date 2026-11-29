@@ -1,8 +1,10 @@
 export { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 export type { AlgoId, BandStateName, Night, Outcome, Reason, Sample, SleepPeriod } from './types';
-export { cleanRr, rmssd } from './rr';
-export { nightlyHrv, restingHr } from './hrv';
-export { respiratoryRate, respiratoryWindows } from './respiratory';
+export { RR_ARTEFACT_BPM, RR_MEDIAN_SPAN, RR_NORMAL_NEIGHBOURS, cleanRr, cleanRrRelative, rmssd, rmssdAccepted, stepRejectedShare } from './rr';
+export type { RrCleaning } from './rr';
+export { HRV_BEAT_SHARE_PROBES, HRV_V2_MIN_BEAT_FRACTION, RHR_LOW_BLOCKS, nightlyHrv, nightlyHrvV1WithShare, nightlyHrvV2, restingHr, restingHrLow3 } from './hrv';
+export type { HrvNight } from './hrv';
+export { RESP_MIN_PEAK_FRACTION, respiratoryRate, respiratoryRateV2, respiratoryWindows, respiratoryWindowsV2 } from './respiratory';
 export type { RespiratoryOptions, RespiratoryWindow } from './respiratory';
 export { nightlySpo2, spo2Percent, spo2Windows } from './spo2';
 export type { Spo2Window } from './spo2';

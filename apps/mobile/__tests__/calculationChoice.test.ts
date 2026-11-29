@@ -23,7 +23,16 @@ import { defaultUserData } from '@/data/userData';
 import type { UserData } from '@/data/userData';
 import { allTranslations } from '@/i18n';
 
-const FAKE: Slots = { ...SLOTS, hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed(77, 1, 'hrv.fake@9') }] } };
+const NONE: Slots = {
+  hrv: { ...SLOTS.hrv, candidates: [] },
+  restingHr: { ...SLOTS.restingHr, candidates: [] },
+  respiratory: { ...SLOTS.respiratory, candidates: [] },
+  skinTemp: { ...SLOTS.skinTemp, candidates: [] },
+  readiness: { ...SLOTS.readiness, candidates: [] },
+  sleepScore: { ...SLOTS.sleepScore, candidates: [] },
+  maxHr: { ...SLOTS.maxHr, candidates: [] },
+};
+const FAKE: Slots = { ...NONE, hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed({ rmssd: 77, rejectedShare: null }, 1, 'hrv.fake@9') }] } };
 
 function placeholders(text: string): string[] {
   return [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1] ?? '').sort();
@@ -118,7 +127,7 @@ describe('calculation choice', () => {
 
   it('calculationOptions lists Standard first and marks the active one', () => {
     expect(calculationOptions('hrv', {}, FAKE)).toEqual([
-      { algo: ALGO.hrv, name: 'calc.current.name', line: `calc.${ALGO.hrv}.line`, basis: null, active: true },
+      { algo: ALGO.hrv, name: 'calc.current.name', line: `calc.${ALGO.hrv}.line`, basis: `basis.${ALGO.hrv}`, active: true },
       { algo: 'hrv.fake@9', name: 'calc.unnamed.name', line: 'calc.unnamed.line', basis: null, active: false },
     ]);
     expect(calculationOptions('hrv', { hrv: 'hrv.fake@9' }, FAKE).map((o) => o.active)).toEqual([false, true]);
@@ -144,6 +153,7 @@ describe('calculation choice', () => {
       maxHr: 'score.load',
     });
     expect(choiceForTerm('hrv', FAKE)).toBe('hrv');
+    expect(choiceForTerm('beatQuality', FAKE)).toBe('hrv');
     expect(choiceForTerm('readiness', FAKE)).toBeNull();
     expect(choiceForTerm('spo2', FAKE)).toBeNull();
     const load: Slots = { ...SLOTS, maxHr: { ...SLOTS.maxHr, candidates: [{ algo: 'hrmax.fake@9', run: () => 180 }] } };

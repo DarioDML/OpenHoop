@@ -37,6 +37,7 @@ const TERM_CHOICE: Readonly<Partial<Record<TermId, CandidateMetric>>> = {
   hrv: 'hrv',
   restingHr: 'restingHr',
   respiratoryRate: 'respiratory',
+  beatQuality: 'hrv',
   skinTemp: 'skinTemp',
   skinTempChange: 'skinTemp',
   sleepScore: 'sleepScore',

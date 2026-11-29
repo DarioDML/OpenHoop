@@ -1,16 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALGO,
+  CANDIDATE_ALGO,
+  RESP_MIN_PEAK_FRACTION,
   cleanRr,
+  cleanRrRelative,
   groupNights,
+  median,
   nightlyHrv,
+  nightlyHrvV1WithShare,
+  nightlyHrvV2,
   nightlySkinTemp,
   nightlySpo2,
   respiratoryRate,
+  respiratoryRateV2,
+  respiratoryWindows,
+  respiratoryWindowsV2,
   restingHr,
+  restingHrLow3,
   rmssd,
+  rmssdAccepted,
   sleepPeriods,
   spo2Windows,
+  stepRejectedShare,
   withBedTime,
   withStillLeadIn,
   withoutAwakeTails,
@@ -38,6 +50,83 @@ describe('rr', () => {
   it('rmssd needs ten usable differences', () => {
     expect(rmssd([1000, 1040, 1000, 1040, 1000, 1040, 1000, 1040, 1000, 1040])).toBeNull();
     expect(rmssd([1000, 1040, 1000, 1040, 1000, 1040, 1000, 1040, 1000, 1040, 1000])).toBe(40);
+  });
+});
+
+describe('relative artefact rule', () => {
+  const run = (value: number, count: number): number[] => Array.from({ length: count }, () => value);
+  const acceptedAt = (accepted: readonly boolean[], from: number, to: number): boolean[] => accepted.slice(from, to + 1);
+
+  it('accepts a 200 ms swing at 50 bpm that the step rule drops', () => {
+    const rr = [...run(1200, 10), 1400, ...run(1200, 10)];
+    expect(cleanRrRelative(rr).accepted[10]).toBe(true);
+    expect(cleanRr(rr)).toHaveLength(19);
+  });
+
+  it('rejects a 120 ms swing at 100 bpm and two neighbours on each side', () => {
+    const rr = [...run(600, 10), 720, ...run(600, 10)];
+    const cleaned = cleanRrRelative(rr);
+    expect(acceptedAt(cleaned.accepted, 8, 12)).toEqual([false, false, false, false, false]);
+    expect(cleaned.accepted[7]).toBe(true);
+    expect(cleaned.accepted[13]).toBe(true);
+    expect(cleaned).toMatchObject({ kept: 12, total: 21 });
+    expect(cleanRr(rr)).toHaveLength(21);
+  });
+
+  it('keeps a 20 % premature beat and its pause at 50 bpm, which the step rule drops', () => {
+    const rr = [...run(1200, 10), 960, 1440, ...run(1200, 10)];
+    const cleaned = cleanRrRelative(rr);
+    expect([cleaned.accepted[10], cleaned.accepted[11]]).toEqual([true, true]);
+    expect(cleanRr(rr)).toHaveLength(19);
+  });
+
+  it('rejects a missed beat', () => {
+    const rr = [...run(1000, 10), 2000, ...run(1000, 10)];
+    expect(cleanRrRelative(rr).accepted[10]).toBe(false);
+  });
+
+  it('never accepts an out-of-range interval and keeps it out of the median', () => {
+    const rr = [...run(1000, 10), 250, ...run(1000, 10)];
+    const cleaned = cleanRrRelative(rr);
+    expect(acceptedAt(cleaned.accepted, 8, 12)).toEqual([false, false, false, false, false]);
+    expect(cleaned.accepted[7]).toBe(true);
+    expect(cleaned.accepted[13]).toBe(true);
+    expect(cleaned.kept).toBe(12);
+  });
+
+  it('needs four in-range intervals around a beat to judge it', () => {
+    const rr = [1000, 1000, 1000, 2500, 2500, 2500, 1000, 1000, 1000];
+    expect(cleanRrRelative(rr).kept).toBe(0);
+    const longer = [...run(1000, 6), 2500, 2500, 2500, ...run(1000, 6)];
+    expect(cleanRrRelative(longer).accepted[3]).toBe(true);
+  });
+
+  it('keeps strong sinus arrhythmia at 40 bpm', () => {
+    const rr: number[] = [];
+    let t = 0;
+    for (let i = 0; i < 300; i++) {
+      const v = Math.round(1500 + 150 * Math.sin(2 * Math.PI * 0.25 * t));
+      rr.push(v);
+      t += v / 1000;
+    }
+    const cleaned = cleanRrRelative(rr);
+    expect(cleaned.total).toBe(300);
+    expect(cleaned.kept / cleaned.total).toBeGreaterThan(0.95);
+    expect(cleanRr(rr).length / rr.length).toBeLessThan(0.7);
+  });
+
+  it('rmssdAccepted differences only adjacent accepted pairs', () => {
+    const rr = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? 1000 : 1010));
+    const accepted = rr.map((_, i) => i !== 5);
+    expect(rmssdAccepted(rr, accepted)).toBeCloseTo(10, 9);
+    expect(rmssdAccepted(rr, accepted, 0, 10)).toBeNull();
+    expect(rmssdAccepted(rr.slice(0, 10), accepted.slice(0, 10).map(() => true))).toBeNull();
+    expect(rmssdAccepted(rr.slice(0, 11), accepted.slice(0, 11).map(() => true))).toBeCloseTo(10, 9);
+  });
+
+  it('stepRejectedShare is the share cleanRr drops', () => {
+    expect(stepRejectedShare([...run(1200, 10), 1400, ...run(1200, 10)])).toBeCloseTo(2 / 21, 12);
+    expect(stepRejectedShare([])).toBeNull();
   });
 });
 
@@ -355,6 +444,118 @@ describe('HRV and resting heart rate', () => {
   });
 });
 
+describe('HRV version 2', () => {
+  it('recovers a known RMSSD of 40 ms', () => {
+    const samples = beatSamples({ start: T0, seconds: 7200, rr: alternating() });
+    const r = nightlyHrvV2(samples, wholeNight(samples));
+    expect(r).toMatchObject({ ok: true, algo: CANDIDATE_ALGO.hrv });
+    if (r.ok) {
+      expect(r.algo).toBe('hrv.rmssd5m@2');
+      expect(r.value.rmssd).toBeCloseTo(40, 6);
+      expect(r.value.rejectedShare).toBeLessThan(0.01);
+      expect(r.coverage).toBeGreaterThan(0.95);
+    }
+  });
+
+  it('a 72 % beat share passes version 1 and the 0.70 probe but not 0.75', () => {
+    let beat = 0;
+    const samples = beatSamples({ start: T0, seconds: 7200, rr: alternating(), keep: () => beat++ % 25 < 18 });
+    const night = wholeNight(samples);
+    expect(nightlyHrv(samples, night).ok).toBe(true);
+    expect(nightlyHrvV2(samples, night, 0.7).ok).toBe(true);
+    expect(nightlyHrvV2(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: CANDIDATE_ALGO.hrv });
+  });
+
+  const restlessNight = (motion: boolean): Sample[] =>
+    beatSamples({ start: T0, seconds: 7200, rr: alternating() }).map((s, i) => ({
+      ...s,
+      motionG: motion ? (i % 240 < 5 ? 0.1 : 0.002) : null,
+    }));
+
+  it('restless seconds throughout the night leave too few windows', () => {
+    const samples = restlessNight(true);
+    const night = wholeNight(samples);
+    expect(nightlyHrvV2(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: CANDIDATE_ALGO.hrv });
+    expect(nightlyHrv(samples, night).ok).toBe(true);
+  });
+
+  it('a night without motion values is not gated', () => {
+    const samples = restlessNight(false);
+    expect(nightlyHrvV2(samples, wholeNight(samples)).ok).toBe(true);
+  });
+
+  it('a ten-minute gap costs only the windows that touch it', () => {
+    const full = beatSamples({ start: T0, seconds: 3 * 3600, rr: alternating() });
+    const gapped = full.filter((s) => s.t < T0 + 5400 || s.t >= T0 + 6000);
+    const night = wholeNight(full);
+    const whole = nightlyHrvV2(full, night);
+    const r = nightlyHrvV2(gapped, night);
+    expect(r.ok && whole.ok).toBe(true);
+    if (r.ok && whole.ok) {
+      expect(r.value.rmssd).toBeCloseTo(40, 0);
+      expect(r.coverage).toBeLessThan(whole.coverage);
+      expect(r.coverage).toBeGreaterThan(whole.coverage - 1200 / (3 * 3600));
+    }
+  });
+
+  it('stores the share of beats set aside', () => {
+    const samples = beatSamples({ start: T0, seconds: 1800, hr: 100, rr: (_t, i) => (i % 60 === 59 ? 720 : 600) });
+    const r = nightlyHrvV2(samples, wholeNight(samples));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.rejectedShare).toBeCloseTo(0.085, 2);
+  });
+
+  it('version 1 with its share keeps the version-1 value and adds what the step rule drops', () => {
+    const samples = beatSamples({ start: T0, seconds: 7200, rr: (_t, i) => (i % 50 === 49 ? 1300 : alternating()(0, i)) });
+    const night = wholeNight(samples);
+    const v1 = nightlyHrv(samples, night);
+    const r = nightlyHrvV1WithShare(samples, night);
+    expect(v1.ok && r.ok).toBe(true);
+    if (v1.ok && r.ok) {
+      expect(r).toMatchObject({ algo: ALGO.hrv, coverage: v1.coverage });
+      expect(r.value.rmssd).toBe(v1.value);
+      expect(r.value.rejectedShare).toBe(stepRejectedShare(samples.flatMap((s) => s.rr)));
+      expect(r.value.rejectedShare).toBeGreaterThan(0.01);
+    }
+    expect(nightlyHrvV1WithShare([], night)).toEqual({ ok: false, reason: 'no-data', algo: ALGO.hrv });
+  });
+});
+
+describe('resting HR from the three lowest blocks', () => {
+  const blocks = (hrs: readonly number[], validS: (block: number) => number = () => 300): Sample[] =>
+    hrs.flatMap((hr, b) => Array.from({ length: 300 }, (_, k) => sample(T0 + b * 300 + k, { hr: k < validS(b) ? hr : null })));
+
+  it('averages the three lowest 5-minute blocks', () => {
+    const samples = blocks([52, 50, 55, 51, 60]);
+    const night = wholeNight(samples);
+    expect(restingHr(samples, night)).toMatchObject({ ok: true, value: 50 });
+    const r = restingHrLow3(samples, night);
+    expect(r).toMatchObject({ ok: true, algo: CANDIDATE_ALGO.restingHr });
+    expect(r.algo).toBe('rhr.low3x5m@1');
+    if (r.ok) {
+      expect(r.value).toBeCloseTo(51, 9);
+      expect(r.coverage).toBeCloseTo(1, 9);
+    }
+  });
+
+  it('averages what there is below three blocks', () => {
+    const samples = blocks([50, 54]);
+    expect(restingHrLow3(samples, wholeNight(samples))).toMatchObject({ ok: true, value: 52 });
+  });
+
+  it('ignores a block with 200 valid seconds', () => {
+    const samples = blocks([52, 50, 55, 51, 60], (b) => (b === 1 ? 200 : 300));
+    const r = restingHrLow3(samples, wholeNight(samples));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value).toBeCloseTo((51 + 52 + 55) / 3, 9);
+  });
+
+  it('reports low-coverage without a full block', () => {
+    const samples = blocks([50], () => 200);
+    expect(restingHrLow3(samples, wholeNight(samples))).toEqual({ ok: false, reason: 'low-coverage', algo: CANDIDATE_ALGO.restingHr });
+  });
+});
+
 describe('respiratory rate', () => {
   it.each([9, 14, 18])('recovers synthetic sinus arrhythmia at %i per minute within 0.3', (bpm) => {
     const rand = lcg(bpm);
@@ -366,6 +567,92 @@ describe('respiratory rate', () => {
     const r = respiratoryRate(samples, wholeNight(samples));
     expect(r.ok).toBe(true);
     if (r.ok) expect(Math.abs(r.value - bpm)).toBeLessThanOrEqual(0.3);
+  });
+});
+
+describe('respiratory rate version 2', () => {
+  function breathing(bpm: number, beats: number, insertAt: number | null = null): number[] {
+    const rand = lcg(bpm);
+    const rr: number[] = [];
+    let t = 0;
+    for (let i = 0; i < beats; i++) {
+      const v = i === insertAt ? 2000 : Math.round(950 + 45 * Math.sin((2 * Math.PI * bpm * t) / 60) + (rand() - 0.5) * 10);
+      rr.push(v);
+      t += v / 1000;
+    }
+    return rr;
+  }
+
+  function whiteNoise(): number[] {
+    const rand = lcg(7);
+    return Array.from({ length: 3000 }, () => Math.round(1000 + (rand() - 0.5) * 120));
+  }
+
+  it.each([9, 14, 18])('recovers %i breaths per minute within 0.3', (bpm) => {
+    const rand = lcg(bpm);
+    const samples = beatSamples({
+      start: T0,
+      seconds: 1800,
+      rr: (t) => 950 + 45 * Math.sin((2 * Math.PI * bpm * t) / 60) + (rand() - 0.5) * 10,
+    });
+    const r = respiratoryRateV2(samples, wholeNight(samples));
+    expect(r).toMatchObject({ ok: true, algo: CANDIDATE_ALGO.respiratory });
+    expect(r.algo).toBe('resp.rsa@2');
+    if (r.ok) expect(Math.abs(r.value - bpm)).toBeLessThanOrEqual(0.3);
+  });
+
+  it('drops windows of white R-R noise', () => {
+    const rr = whiteNoise();
+    const v2 = respiratoryWindowsV2(rr);
+    expect(v2.length).toBeGreaterThan(40);
+    expect(v2.filter((w) => w.breathsPerMin === null).length / v2.length).toBeGreaterThanOrEqual(0.95);
+    expect(respiratoryWindows(rr).every((w) => w.breathsPerMin !== null)).toBe(true);
+  });
+
+  it('keeps the true time across a rejected interval', () => {
+    const rr = breathing(15, 1800, 900);
+    let end = 0;
+    for (let i = 0; i <= 900; i++) end += (rr[i] ?? 0) / 1000;
+    const hit = respiratoryWindowsV2(rr).find((w) => w.startS <= end && end < w.endS);
+    expect(hit?.breathsPerMin ?? 0).toBeCloseTo(15, 0);
+    if (hit?.breathsPerMin !== null && hit?.breathsPerMin !== undefined) expect(Math.abs(hit.breathsPerMin - 15)).toBeLessThanOrEqual(0.3);
+    const samples = beatSamples({ start: T0, seconds: 1800, rr: (_t, i) => rr[i] ?? 950 });
+    const r = respiratoryRateV2(samples, wholeNight(samples));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(Math.abs(r.value - 15)).toBeLessThanOrEqual(0.3);
+  });
+
+  it('keeps the true time when merged beats are set aside', () => {
+    const rand = lcg(15);
+    const rr: number[] = [];
+    let t = 0;
+    let carry = 0;
+    for (let i = 0; i < 3000; i++) {
+      const v = Math.round(950 + 45 * Math.sin((2 * Math.PI * 15 * t) / 60) + (rand() - 0.5) * 10);
+      t += v / 1000;
+      if (i % 30 === 29) {
+        carry = v;
+        continue;
+      }
+      rr.push(v + carry);
+      carry = 0;
+    }
+    const rates = respiratoryWindowsV2(rr).flatMap((w) => (w.breathsPerMin === null ? [] : [w.breathsPerMin]));
+    expect(rates.length).toBeGreaterThan(40);
+    expect(Math.abs((median(rates) ?? 0) - 15)).toBeLessThanOrEqual(0.3);
+  });
+
+  it('minPeakFraction 0 keeps every window that has a peak', () => {
+    const windows = respiratoryWindowsV2(whiteNoise(), { minPeakFraction: 0 });
+    expect(windows.length).toBeGreaterThan(40);
+    expect(windows.every((w) => w.breathsPerMin !== null && w.peakFraction !== null)).toBe(true);
+  });
+
+  it('a gated window still reports its peak share', () => {
+    const windows = respiratoryWindowsV2(whiteNoise());
+    const gated = windows.filter((w) => w.breathsPerMin === null);
+    expect(gated.length).toBeGreaterThan(0);
+    expect(gated.every((w) => w.peakFraction !== null && w.peakFraction < RESP_MIN_PEAK_FRACTION)).toBe(true);
   });
 });
 

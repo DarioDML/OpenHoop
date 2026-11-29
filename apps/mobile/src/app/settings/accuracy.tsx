@@ -36,6 +36,7 @@ const LABELS: Readonly<Record<keyof typeof PARITY, TranslationKey>> = {
   hrv: 'metric.hrv',
   restingHr: 'metric.restingHr',
   respiratoryRate: 'metric.respiratoryRate',
+  beatQuality: 'metric.beatQuality',
   sleep: 'sleep.summary',
   sleepNeed: 'metric.need',
   sleepScore: 'metric.sleepScore',

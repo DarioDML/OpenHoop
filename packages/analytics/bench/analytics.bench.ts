@@ -1,5 +1,5 @@
 import { test } from 'vitest';
-import { activityMetrics, nightlyHrv, projectDayLoad, respiratoryRate, sortedUnique } from '../src';
+import { activityMetrics, nightlyHrv, nightlyHrvV2, projectDayLoad, respiratoryRate, sortedUnique } from '../src';
 import type { HrPoint, Interval, Sample } from '../src';
 import { beatSamples, nightOf, sample } from '../test/helpers';
 
@@ -35,6 +35,9 @@ test('series', async ({ bench }) => {
     }),
     bench('nightlyHrv, 8 h night', () => {
       nightlyHrv(nightSamples, night);
+    }),
+    bench('nightlyHrvV2, 8 h night', () => {
+      nightlyHrvV2(nightSamples, night);
     }),
     RUN,
   );

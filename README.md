@@ -92,6 +92,7 @@ Level C values:
 
 - Sleep consistency
 - Sleep stages (estimate)
+- Share of beats set aside each night
 - Automatic workouts
 - Calories (estimate)
 - Coach check-ins (latest day against your own 30-day range)
@@ -118,7 +119,7 @@ An activity started "with route" also records the phone's GPS position while it 
 
 The scores are called Readiness (0 to 100), Load (0 to 21) and Sleep score (0 to 100). They are OpenHoop's own models. Their constants come from the open reference project `wearable5.0` and were fitted on one wearer, so they are not the vendor's scores and may differ for you. The constants live in a `Calibration` object so they can be refitted without changing code. The first three nights are labelled "calibrating".
 
-Some values can get an alternative calculation beside the current one, for example a stricter way to clean heartbeats before HRV. The current calculation stays the default for everyone, and an alternative never changes a value's level. Before you switch, a preview from your own last 90 days shows both calculations day by day, the average difference, how many days would land in a different band and the largest single-day change; it says how many more nights it needs when there are fewer than 14, and says so when the difference is too small to see, unless a day would land in a different band. The official export can be shown beside them when you imported one. Switching recalculates your history, and you can switch back at any time. Nothing about an alternative is stored until you choose it. The choice sits in the value's explain sheet and under Settings → Accuracy → Calculations, and appears there once a value has an alternative; no value has one yet, so every value uses the current calculation. [docs/evidence.md](docs/evidence.md) lists the studies behind each method and how deeply each was read.
+Some values can get an alternative calculation beside the current one, for example a stricter way to clean heartbeats before HRV. The current calculation stays the default for everyone, and an alternative never changes a value's level. Before you switch, a preview from your own last 90 days shows both calculations day by day, the average difference, how many days would land in a different band and the largest single-day change; it says how many more nights it needs when there are fewer than 14, and says so when the difference is too small to see, unless a day would land in a different band. The official export can be shown beside them when you imported one. Switching recalculates your history, and you can switch back at any time. Nothing about an alternative is stored until you choose it. The choice sits in the value's explain sheet and under Settings → Accuracy → Calculations, and appears there once a value has an alternative. HRV, resting heart rate and respiratory rate have one so far; every value uses the current calculation until you choose another. [docs/evidence.md](docs/evidence.md) lists the studies behind each method and how deeply each was read.
 
 ## Sleep stages
 
