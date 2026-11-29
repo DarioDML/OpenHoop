@@ -15,7 +15,7 @@ import {
   type FitnessLevel,
   type NormComparison,
 } from '@/data/healthspanDerived';
-import { TERMS, basisKey } from '@/data/terms';
+import { termName, TERMS, basisKey } from '@/data/terms';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
@@ -114,7 +114,7 @@ export default function Vo2maxScreen() {
 
   return (
     <HealthPage
-      title={t('health.vo2max.title')}
+      title={termName('vo2max', t)}
       testID="health-vo2max"
       hero={
         <View style={{ gap: spacing.sm }} testID="vo2-card">
@@ -217,7 +217,7 @@ export default function Vo2maxScreen() {
           <ListGroup title={t('health.vo2max.inputs.title')}>
             <ListRow
               testID="vo2-input-rest"
-              title={t('metric.restingHr')}
+              title={termName('restingHr', t)}
               subtitle={t('health.vo2max.inputs.restingHint', { nights: view.result.value.inputs.nights, window: VO2_WINDOW_NIGHTS })}
               value={`${fmt(view.result.value.inputs.restingHr, 1)} ${t('unit.bpm')}`}
             />

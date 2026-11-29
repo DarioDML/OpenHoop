@@ -69,7 +69,7 @@
   "plan.left.daysLeft.one": "Na vandaag nog één dag.",
   "plan.left.daysLeft.other": "Na vandaag nog {count} dagen.",
   "plan.left.lastDay": "Vandaag is de laatste dag van deze planweek.",
-  "plan.thisWeek": "Deze week",
+  "plan.thisWeek": "Weekterugblik",
   "plan.weekRange": "Week {week} · {range}",
   "plan.summary": "{count} van {total}",
   "plan.summaryLabel": "doelen op schema",

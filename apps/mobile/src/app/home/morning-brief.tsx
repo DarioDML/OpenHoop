@@ -14,6 +14,7 @@ import { LevelNote } from '@/ui/LevelNote';
 import { PARITY } from '@/ui/parity';
 import { readinessBand, useTheme } from '@/ui/theme';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
+import { termName } from '@/data/terms';
 
 export default function MorningBriefScreen() {
   const { days, userData, cycle } = useAppData();
@@ -30,7 +31,7 @@ export default function MorningBriefScreen() {
   const stats: BriefStat[] = [
     {
       id: 'readiness',
-      label: t('score.readiness'),
+      label: termName('readiness', t),
       value: shownReadiness === null ? null : formatNumber(shownReadiness, 0, language),
       missing: nightsLeft === null ? undefined : t(countKey(nightsLeft, 'why.status.nightsOne', 'why.status.nights'), { count: nightsLeft }),
       unit: '%',
@@ -47,7 +48,7 @@ export default function MorningBriefScreen() {
     },
     {
       id: 'hrv',
-      label: t('metric.hrv'),
+      label: termName('hrv', t),
       value: day.hrv.value === null ? null : formatNumber(day.hrv.value, 0, language),
       unit: ` ${t('unit.ms')}`,
       explain: { term: 'hrv', index, shown: { value: null, unit: null, reason: day.hrv.reason } },

@@ -9,6 +9,7 @@ import { CHART_POINTS, HISTORY_PAGE, dayRange, newestFirst, recoverySeries, stor
 import { useAppData } from '@/data/context';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
+import { temperatureIn, temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -100,6 +101,7 @@ function nonEmpty(lines: readonly string[]): string[] {
 
 function CycleRow({ cycle }: { cycle: VendorCycle }) {
   const { t, language } = useT();
+  const units = useUnits();
   const lines = nonEmpty([
     pieces(t, language, [
       [t('import.metric.recovery'), cycle.recoveryPct, 0, '%'],
@@ -110,7 +112,7 @@ function CycleRow({ cycle }: { cycle: VendorCycle }) {
       [t('import.metric.hrv'), cycle.hrvMs, 1, ' ms'],
     ]),
     pieces(t, language, [
-      [t('import.metric.skinTemp'), cycle.skinTempC, 1, ' °C'],
+      [t('import.metric.skinTemp'), cycle.skinTempC === null ? null : temperatureIn(cycle.skinTempC, units), 1, ` ${temperatureUnit(units)}`],
       [t('import.metric.spo2'), cycle.spo2Pct, 1, '%'],
       [t('import.metric.respiratory'), cycle.respiratoryRate, 1, ' rpm'],
     ]),

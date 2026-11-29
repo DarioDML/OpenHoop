@@ -10,6 +10,7 @@ import { COACH_METRIC_SPECS, coachShownValue, type CoachMetric } from '@/coach/m
 import type { CheckInReplyKind } from '@/coach/prefs';
 import type { ResolvedChip } from '@/coach/reply';
 import { useAppData } from '@/data/context';
+import { termName } from '@/data/terms';
 import type { Language } from '@/data/types';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
@@ -107,7 +108,7 @@ export function MetricChips({ chips, days, testID }: { chips: readonly ResolvedC
         const status: ChipStatus = days === undefined ? { tone: 'unknown', delta: null } : chipStatus(days, chip.metric, chip.day, chip.value);
         const tone = toneColors(colors, status);
         const day = chip.day === latest ? '' : ` · ${formatShortDay(chip.day, language)}`;
-        const label = `${t(COACH_METRIC_SPECS[chip.metric].labelKey)} ${formatMetric(t, language, chip.metric, chip.value)}${deltaText(language, status)}${day}`;
+        const label = `${termName(COACH_METRIC_SPECS[chip.metric].term, t, true)} ${formatMetric(t, language, chip.metric, chip.value)}${deltaText(language, status)}${day}`;
         return (
           <View
             key={`${chip.metric}:${chip.day}`}
@@ -126,7 +127,7 @@ export function MetricChips({ chips, days, testID }: { chips: readonly ResolvedC
 }
 
 export function checkInQuestion(t: TFunction, language: Language, checkIn: CheckIn, withValues: boolean): string {
-  const metric = t(COACH_METRIC_SPECS[checkIn.metric].labelKey);
+  const metric = termName(COACH_METRIC_SPECS[checkIn.metric].term, t);
   if (!withValues) {
     if (checkIn.kind === 'week') return t(checkIn.direction === 'up' ? 'coach.checkIn.weekQuestionPrivateUp' : 'coach.checkIn.weekQuestionPrivateDown', { metric });
     return t(checkIn.direction === 'up' ? 'coach.checkIn.questionPrivateUp' : 'coach.checkIn.questionPrivateDown', { metric });
@@ -153,7 +154,7 @@ interface CheckInCardProps {
 export function CheckInCard({ checkIn, onAsk, onDismiss }: CheckInCardProps) {
   const { t, language } = useT();
   const spec = COACH_METRIC_SPECS[checkIn.metric];
-  const label = t(spec.labelKey);
+  const label = termName(spec.term, t);
   return (
     <Card style={{ gap: spacing.md }} testID={`check-in-${checkIn.id}`}>
       <AppText variant="bodyStrong">

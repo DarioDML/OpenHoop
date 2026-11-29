@@ -4,6 +4,7 @@ import { useAppData } from '@/data/context';
 import { formatHm } from '@/data/dailyDerived';
 import { mean, metricValue } from '@/data/derived';
 import { tonightNeed, tonightSourceIndex, type NeedBreakdown } from '@/data/sleepDerived';
+import { termName } from '@/data/terms';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatDuration } from '@/lib/format';
@@ -53,7 +54,7 @@ export default function SleepNeedScreen() {
   const explain = useExplain();
   const index = days.length - 1;
   const day = days[index];
-  if (!day) return <NoDataPage title={t('metric.need')} body={t('empty.body')} />;
+  if (!day) return <NoDataPage title={termName('sleepNeed', t)} body={t('empty.body')} />;
 
   const breakdown = tonightNeed(days, index);
   const need = breakdown?.totalS ?? null;
@@ -68,7 +69,7 @@ export default function SleepNeedScreen() {
 
   return (
     <Page
-      title={t('metric.need')}
+      title={termName('sleepNeed', t)}
       tint="sleep"
       testID="sleep-need"
       right={
@@ -162,7 +163,7 @@ export default function SleepNeedScreen() {
         <StatRow label={t('sleepNeed.debtNow')} caption={t('sleepx.debtHint')} value={debt === null ? reason(night.sleep.debt.reason) : formatDuration(t, debt)} testID="debt" />
         <Divider />
         <StatRow
-          label={t('metric.sleepBank')}
+          label={termName('sleepBank', t)}
           caption={t('sleepx.bankHint')}
           value={bank === null ? '' : formatDuration(t, bank)}
           explain={{ term: 'sleepBank', index: nightIndex, shown: { value: bank === null ? null : formatDuration(t, bank), unit: null, reason: night.sleep.bank?.reason ?? 'no-data' } }}

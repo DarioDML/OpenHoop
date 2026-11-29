@@ -193,7 +193,7 @@ describe('import screen', () => {
     expect(within(newest).getByText('Official app export')).toBeTruthy();
     expect(within(newest).getByText('Cycle starting 2023-11-15')).toBeTruthy();
     expect(within(newest).getByText('Recovery 71% · Strain 11.3')).toBeTruthy();
-    expect(within(newest).getByText('Resting HR 51 bpm · HRV 74.5 ms')).toBeTruthy();
+    expect(within(newest).getByText('Resting heart rate 51 bpm · HRV 74.5 ms')).toBeTruthy();
   });
 
   it('lists imported cycles newest first', async () => {

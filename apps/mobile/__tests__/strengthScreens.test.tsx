@@ -994,7 +994,7 @@ describe('exercise details', () => {
     mockParams = { key: 'lib:bench_press' };
     await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [DAY_1, DAY_2] }), actions())));
     expect(screen.getByTestId('exercise-best-value')).toHaveTextContent('90 × 3 kg');
-    expect(screen.getByText(/Est\. 1-rep max 99 kg/)).toBeTruthy();
+    expect(screen.getByText(/Est\. 1RM 99 kg · /)).toBeTruthy();
     expect(screen.getByTestId('exercise-heaviest')).toHaveTextContent(/90 kg × 3/);
     expect(screen.getByTestId('exercise-pr-reps')).toHaveTextContent(/Most reps at 80 kg.*5/);
     expect(screen.getByTestId('exercise-pr-volume')).toHaveTextContent(/Best volume.*800 kg/);

@@ -1,5 +1,7 @@
 import { useAppData } from '@/data/context';
 import type { Language, Units } from '@/data/types';
+import type { TranslationKey } from '@/i18n';
+import type { TFunction } from '@/i18n/useT';
 
 import { formatNumber, formatSigned } from './format';
 
@@ -87,8 +89,18 @@ export function temperatureUnit(units: Units): string {
   return units === 'imperial' ? '°F' : '°C';
 }
 
+export type UnitKey = TranslationKey | 'temperature';
+
+export function unitText(unit: UnitKey, units: Units, t: TFunction): string {
+  return unit === 'temperature' ? temperatureUnit(units) : t(unit);
+}
+
 export function temperatureIn(celsius: number, units: Units): number {
   return units === 'imperial' ? (celsius * 9) / 5 + 32 : celsius;
+}
+
+export function temperatureRangeIn<T extends { mean: number; low: number; high: number }>(range: T, units: Units): T {
+  return { ...range, mean: temperatureIn(range.mean, units), low: temperatureIn(range.low, units), high: temperatureIn(range.high, units) };
 }
 
 export function temperatureDeltaIn(deltaCelsius: number, units: Units): number {

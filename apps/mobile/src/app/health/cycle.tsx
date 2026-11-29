@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
+import { termName } from '@/data/terms';
 import {
   CYCLE_LIMITS,
   CYCLE_PHASES,
@@ -238,7 +239,7 @@ export default function CycleScreen() {
           testID="cycle-tile-next"
         />
         <GridTile
-          label={t('health.cycle.tile.temp')}
+          label={termName('skinTempChange', t, true)}
           value={temp === null ? null : temp.value}
           unit={temp?.unit}
           missing={deviationGap(days, today, RECENT_TEMP_DAYS) === 'learning' ? t('health.cycle.tile.tempLearning') : t('health.cycle.tile.noTemp')}
@@ -247,7 +248,7 @@ export default function CycleScreen() {
             <View style={{ marginVertical: -nameOverhang }} testID="cycle-tile-temp-header">
               <MetricName
                 target={{ term: 'skinTempChange', index: deviationIndex, shown: temp === null ? null : { value: temp.value, unit: temp.unit, reason: null } }}
-                label={t('health.cycle.tile.temp')}
+                label={termName('skinTempChange', t, true)}
                 testID="cycle-tile-temp-name"
               />
             </View>
