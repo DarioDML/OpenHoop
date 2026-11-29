@@ -1,3 +1,4 @@
+import { ALGO } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -164,6 +165,22 @@ describe('Method and raw data', () => {
     expect(name).toMatch(/^openhoop-resting-heart-rate-2026-11-01-2026-11-25\.csv$/);
     expect(csv?.split('\r\n')[0]).toBe('day,resting_hr_bpm,coverage');
     expect(csv?.trimEnd().split('\r\n').length).toBe(26);
+  });
+});
+
+describe('HRV 7-day average', () => {
+  const trend = { algo: ALGO.hrvTrend, reason: null, meanLn: Math.log(54), low: Math.log(56), high: Math.log(64), status: 'below' as const, nights: 7, referenceNights: 28 };
+  const withTrend = days.map((d) => ({ ...d, hrvTrend: trend }));
+
+  it('sits on the HRV page with its fixed window, and only there', async () => {
+    mockParams = { vital: 'hrv' };
+    const view = await render(withAppData(<VitalScreen />, 'en', { ...series, days: withTrend }));
+    expect(screen.getByTestId('card-hrv-trend-value')).toHaveTextContent('54 ms');
+    expect(screen.getByTestId('card-hrv-trend')).toBeTruthy();
+    await view.unmount();
+    mockParams = { vital: 'resting-heart-rate' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, days: withTrend }));
+    expect(screen.queryByTestId('card-hrv-trend')).toBeNull();
   });
 });
 

@@ -7,7 +7,7 @@ import { MIN_BASELINE_NIGHTS, mean, type Baseline, type MetricKey } from '@/data
 import { buildingProgress, remaining } from '@/data/progress';
 import { termName } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
-import { useViewRange } from '@/data/ViewRangeProvider';
+import { useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
 import { RANGE_KEYS, type RangeKey } from '@/data/viewRange';
 import { heartRateIn, nightsIn, vitalWindowRow, type VitalWindowRow } from '@/data/vitalWindow';
 import { useT, type TFunction } from '@/i18n/useT';
@@ -32,7 +32,7 @@ import { RangeBar } from '@/ui/range/RangeBar';
 import { Sparkline } from '@/ui/Sparkline';
 import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
 
-const HEALTH_RANGES = { ranges: RANGE_KEYS, defaultRange: 'month' as RangeKey };
+const HEALTH_RANGES: ViewRangeOptions = { ranges: RANGE_KEYS, defaultRange: 'month' };
 
 const VITAL_TONE: Readonly<Record<MetricSlug, { icon: IconName; tone: (c: ColorTokens) => { fg: string; bg: string } }>> = {
   hrv: { icon: 'pulse', tone: (c) => ({ fg: c.positive, bg: c.positiveSoft }) },
@@ -191,7 +191,6 @@ export default function HealthScreen() {
     <HealthPage
       title={t('tabs.health')}
       back={false}
-      search={false}
       withTabBar
       testID="health-hub"
       right={<HeaderButton icon="file" label={t('health.hub.report')} onPress={() => router.push('/health/report')} testID="health-report-button" />}

@@ -208,8 +208,8 @@ describe('orphan links', () => {
 
   it('lists rhythm alerts under Heart on the Health tab, marked not available', async () => {
     await render(withAppData(<HealthScreen />));
-    expect(screen.getByTestId('health-entry-irregular-rhythm-chip')).toHaveTextContent('Not available');
-    await fireEvent.press(screen.getByTestId('health-entry-irregular-rhythm'));
+    expect(screen.getByTestId('health-row-rhythm-chip')).toHaveTextContent('Not available');
+    await fireEvent.press(screen.getByTestId('health-row-rhythm'));
     expect(mockPush).toHaveBeenLastCalledWith('/health/irregular-rhythm');
   });
 });

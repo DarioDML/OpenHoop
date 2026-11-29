@@ -35,6 +35,7 @@ import { tile } from '@/ui/manage/tiles';
 import { Num } from '@/ui/Num';
 import { RangeBar } from '@/ui/range/RangeBar';
 import { spacing, useTheme } from '@/ui/theme';
+import { HrvTrendCard } from '@/ui/readiness/HrvTrendCard';
 import { IconButton } from '@/ui/TopBar';
 
 const SPO2_CLAMP = { max: 100 } as const;
@@ -277,6 +278,10 @@ export default function VitalScreen() {
   const curveReason = span === null ? t('vital.curve.noNight') : !curve.loading && curve.points.length === 0 ? t('vital.curve.none') : null;
   const curveBand = metric === 'rhr' || baseline === null ? null : display.band(baseline);
 
+  const coverageAt = (at: number): number | null => {
+    const night = days[at];
+    return night === undefined ? null : spec.pick(night).coverage;
+  };
   const share = async (name: string, csv: string): Promise<boolean> => {
     await shareCsvFile(SHARE_FOLDER, name, csv);
     return true;
@@ -288,7 +293,7 @@ export default function VitalScreen() {
           subtitle: t('vital.export.rangeSub', { label: rangeLabel(window, range, language) }),
           run: async () => {
             if (nights.length === 0) return false;
-            const rows = nights.map((n) => ({ day: n.day, value: n.value === null ? null : display.value(n.value), coverage: days[n.index] === undefined ? null : spec.pick(days[n.index] as DayRecord).coverage }));
+            const rows = nights.map((n) => ({ day: n.day, value: n.value === null ? null : display.value(n.value), coverage: coverageAt(n.index) }));
             return share(nightSeriesFileName(VITAL_OF_METRIC[metric], `${nights[0]?.day ?? window.from}-${nights[nights.length - 1]?.day ?? window.to}`), nightlyCsv(column(NIGHTLY_COLUMN[metric], metric, units), rows));
           },
         }
@@ -412,6 +417,7 @@ export default function VitalScreen() {
       ) : (
         <RangeBody nights={nights} days={days} spec={spec} window={window} range={range} display={display} total={total} />
       )}
+      {metric === 'hrv' && index >= 0 ? <HrvTrendCard days={days} index={index} testID="card-hrv-trend" /> : null}
 
       <ListGroup title={t('vital.also.title')}>
         <ListRow testID="vital-also-today" icon={tile(colors, 'home')} title={t('tabs.today')} subtitle={t('vital.also.todaySub')} href="/" />
