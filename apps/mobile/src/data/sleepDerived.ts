@@ -165,9 +165,12 @@ export interface NightEvents {
   disturbances: number;
 }
 
-/** Latency: night onset to the first sleep epoch. Disturbances: wake bouts between the first and last sleep epoch (AASM epoch scoring). */
-export function nightEvents(epochs: readonly StageEpochRow[], onset: number): NightEvents | null {
-  const sorted = [...epochs].sort((a, b) => a.t - b.t);
+export interface EpochBlock {
+  start: number;
+  end: number;
+}
+
+function sleepBounds(sorted: readonly StageEpochRow[]): { first: number; last: number } | null {
   const first = sorted.findIndex((e) => e.stage !== 'wake');
   if (first < 0) return null;
   let last = first;
@@ -177,16 +180,47 @@ export function nightEvents(epochs: readonly StageEpochRow[], onset: number): Ni
       break;
     }
   }
-  let disturbances = 0;
-  for (let i = first + 1; i <= last; i++) {
+  return { first, last };
+}
+
+/** Wake bouts between the first and last sleep epoch (AASM epoch scoring); a gap in the epochs starts a new bout. */
+export function wakeBouts(epochs: readonly StageEpochRow[]): EpochBlock[] {
+  const sorted = [...epochs].sort((a, b) => a.t - b.t);
+  const bounds = sleepBounds(sorted);
+  if (bounds === null) return [];
+  const bouts: EpochBlock[] = [];
+  for (let i = bounds.first + 1; i <= bounds.last; i++) {
     const current = sorted[i];
     const previous = sorted[i - 1];
-    if (current === undefined || previous === undefined) continue;
+    if (current === undefined || previous === undefined || current.stage !== 'wake') continue;
     const gap = current.t - previous.t > STAGE_EPOCH_S;
-    if (current.stage === 'wake' && (previous.stage !== 'wake' || gap)) disturbances++;
+    const open = bouts[bouts.length - 1];
+    if (previous.stage !== 'wake' || gap || open === undefined) bouts.push({ start: current.t, end: current.t + STAGE_EPOCH_S });
+    else open.end = current.t + STAGE_EPOCH_S;
   }
-  const firstSleep = sorted[first];
-  return { latencyS: Math.max(0, (firstSleep?.t ?? onset) - onset), disturbances };
+  return bouts;
+}
+
+/** Contiguous runs of one stage, in time order. */
+export function stageBlocks(epochs: readonly StageEpochRow[], stage: SleepStage): EpochBlock[] {
+  const sorted = [...epochs].sort((a, b) => a.t - b.t);
+  const blocks: EpochBlock[] = [];
+  for (const epoch of sorted) {
+    if (epoch.stage !== stage) continue;
+    const open = blocks[blocks.length - 1];
+    if (open !== undefined && open.end === epoch.t) open.end = epoch.t + STAGE_EPOCH_S;
+    else blocks.push({ start: epoch.t, end: epoch.t + STAGE_EPOCH_S });
+  }
+  return blocks;
+}
+
+/** Latency: night onset to the first sleep epoch. Disturbances: the count of wake bouts. */
+export function nightEvents(epochs: readonly StageEpochRow[], onset: number): NightEvents | null {
+  const sorted = [...epochs].sort((a, b) => a.t - b.t);
+  const bounds = sleepBounds(sorted);
+  if (bounds === null) return null;
+  const firstSleep = sorted[bounds.first];
+  return { latencyS: Math.max(0, (firstSleep?.t ?? onset) - onset), disturbances: wakeBouts(sorted).length };
 }
 
 /** Time to fall asleep: from getting into bed to falling asleep, when the night carries both. */
