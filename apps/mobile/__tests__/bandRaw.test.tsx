@@ -1,12 +1,19 @@
-import type { Transport } from '@openhoop/core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import DeveloperScreen from '@/app/settings/developer';
-import { PACKET_LOG_CAPACITY, PacketLog, RECORDING_LIMIT, describeCommandFrame, describePacket, loggedTransport, packetLog } from '@/ble/packetLog';
-import { listRawSessions, rawSessionCsv, rawSessionName, saveRawSession, saveRawStream } from '@/data/rawSessions';
+import BandRawScreen from '@/app/band/raw';
+import { packetLog } from '@/ble/packetLog';
+import type { HistorySamplesView } from '@/data/historySamples';
+import { listRawSessions, saveRawSession, saveRawStream } from '@/data/rawSessions';
 
 import { fixtureRawStreams, withAppData } from './support/appData';
+
+const mockWindow = { width: 412, height: 915, scale: 3, fontScale: 1 };
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => mockWindow,
+}));
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
@@ -27,95 +34,74 @@ jest.mock('@/data/rawSessions', () => ({
   deleteRawSession: jest.fn(),
 }));
 
-const COMMAND_FRAME = Uint8Array.from([0xaa, 0, 0, 0, 0, 0, 0, 0, 35, 7, 3, 1]);
+beforeEach(() => {
+  Object.assign(mockWindow, { width: 412, height: 915, fontScale: 1 });
+});
 
-describe('packet log', () => {
-  it('keeps nothing while nobody watches, then a bounded ring while watched', () => {
-    const log = new PacketLog();
-    log.record('rx', 'ignored', Uint8Array.of(1));
-    expect(log.getState().entries).toEqual([]);
-    const stop = log.watch();
-    for (let i = 0; i < PACKET_LOG_CAPACITY + 5; i += 1) log.record('rx', `p${i}`, Uint8Array.of(i % 256), 1_000 + i);
-    expect(log.getState().entries).toHaveLength(PACKET_LOG_CAPACITY);
-    expect(log.getState().entries[0]?.summary).toBe('p5');
-    stop();
-    expect(log.getState().entries).toEqual([]);
-    expect(log.getState().watching).toBe(false);
+describe('Band raw data', () => {
+  it('switching the optical and motion streams calls rawStreams.start and rawStreams.stop', async () => {
+    const rawStreams = { ...fixtureRawStreams(), start: jest.fn(async () => true), stop: jest.fn(async () => undefined) };
+    const view = await render(withAppData(<BandRawScreen />, 'en', { rawStreams }));
+    await fireEvent(screen.getByTestId('stream-ppg-toggle'), 'valueChange', true);
+    expect(rawStreams.start).toHaveBeenCalledWith('developer', ['optical']);
+    await fireEvent(screen.getByTestId('stream-imu-toggle'), 'valueChange', true);
+    expect(rawStreams.start).toHaveBeenCalledWith('developer', ['imu']);
+    await view.unmount();
+    const rawLive = { owners: { developer: ['imu' as const, 'optical' as const], workout: [] }, imu: null, optical: null };
+    await render(withAppData(<BandRawScreen />, 'en', { rawStreams, rawLive }));
+    await fireEvent(screen.getByTestId('stream-ppg-toggle'), 'valueChange', false);
+    expect(rawStreams.stop).toHaveBeenCalledWith('developer', ['optical']);
+    await fireEvent(screen.getByTestId('stream-imu-toggle'), 'valueChange', false);
+    expect(rawStreams.stop).toHaveBeenCalledWith('developer', ['imu']);
   });
 
-  it('records a session even after the screen closes and returns every packet once', () => {
-    const log = new PacketLog();
-    const stop = log.watch();
-    log.startRecording(500);
-    log.record('tx', 'CMD A', Uint8Array.of(1, 2), 600);
-    stop();
-    log.record('rx', 'ACK A', Uint8Array.of(3), 700);
-    expect(log.getState().recording).toEqual({ startedAt: 500, count: 2, full: false });
-    const recorded = log.stopRecording();
-    expect(recorded?.startedAt).toBe(500);
-    expect(recorded?.entries.map((entry) => [entry.direction, entry.summary, entry.hex])).toEqual([
-      ['tx', 'CMD A', '0102'],
-      ['rx', 'ACK A', '03'],
-    ]);
-    expect(log.stopRecording()).toBeNull();
-    log.record('rx', 'late', Uint8Array.of(1));
-    expect(log.getState().entries).toEqual([]);
+  it('lists the decoded fields that are not used yet, labelled as such', async () => {
+    await render(withAppData(<BandRawScreen />));
+    const list = screen.getByTestId('decoded-unused');
+    expect(within(list).getByText('Decoded, not used yet')).toBeTruthy();
+    for (const name of ['Activity class', 'Gravity vector', 'Second temperature sensor', 'ECG lead channels', 'Wear-detection optics']) {
+      expect(within(list).getByText(name)).toBeTruthy();
+    }
+    expect(within(list).getByText('Kept in the raw records; no screen reads them yet.')).toBeTruthy();
   });
 
-  it('marks a recording as full at the limit and keeps the packets it holds', () => {
-    const log = new PacketLog();
-    log.startRecording(1);
-    for (let i = 0; i < RECORDING_LIMIT + 3; i += 1) log.record('rx', 'p', Uint8Array.of(1), i);
-    expect(log.getState().recording).toMatchObject({ count: RECORDING_LIMIT, full: true });
-    expect(log.stopRecording()?.entries).toHaveLength(RECORDING_LIMIT);
+  it('carries the Level D badge', async () => {
+    await render(withAppData(<BandRawScreen />));
+    expect(within(screen.getByTestId('raw-level')).getByLabelText(/^Level D/)).toBeTruthy();
   });
 
-  it('describes command frames and decoded packets', () => {
-    expect(describeCommandFrame(COMMAND_FRAME)).toMatch(/^CMD .+ seq=7$/);
-    expect(describeCommandFrame(Uint8Array.of(1, 2))).toBe('write');
-    expect(describePacket({ kind: 'realtimeHr', unixS: 1, heartRate: 66, rrMs: [904, 912] })).toBe('HR hr=66 rr=[904,912]');
-    expect(describePacket({ kind: 'unknown', packetType: 99 })).toBe('type 99');
+  it('shows last night as movement, skin temperature and beat-interval traces and exports them', async () => {
+    const view: HistorySamplesView = { from: 1_000, to: 30_000, samples: 28_000, motionG: [0.01, 0.2, NaN], skinTempC: [33.1, 34.2, 33.5], rrMs: [970, 1_200, 1_010], skinRange: { low: 33.1, high: 34.2 }, rrRange: { low: 970, high: 1_200 } };
+    const exportHistorySamples = jest.fn(async () => true);
+    await render(withAppData(<BandRawScreen />, 'en', { historySamples: async () => view, exportHistorySamples }));
+    expect(await screen.findByTestId('history-movement')).toBeTruthy();
+    expect(screen.getByText('Skin temperature · 33.1–34.2 °C')).toBeTruthy();
+    expect(screen.getByText('Beat intervals · 970–1200 ms')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('history-export'));
+    expect(exportHistorySamples).toHaveBeenCalled();
   });
 
-  it('logs writes and other notifications through a transport wrapper', async () => {
-    const log = new PacketLog();
-    const stop = log.watch();
-    let deliver: (data: Uint8Array) => void = () => undefined;
-    const inner: Transport = {
-      scan: async () => [],
-      connect: async () => undefined,
-      disconnect: async () => undefined,
-      services: async () => [],
-      read: async () => new Uint8Array(0),
-      write: jest.fn(async () => undefined),
-      subscribe: async (_service, _characteristic, onData) => {
-        deliver = onData;
-        return async () => undefined;
-      },
-      bond: async () => 'unsupported',
-      onDisconnect: () => () => undefined,
-    };
-    const wrapped = loggedTransport(inner, log);
-    await wrapped.write('svc', 'chr', COMMAND_FRAME);
-    expect(inner.write).toHaveBeenCalledWith('svc', 'chr', COMMAND_FRAME);
-    const received: Uint8Array[] = [];
-    await wrapped.subscribe('0000180d-0000-1000-8000-00805f9b34fb', '00002a37-0000-1000-8000-00805f9b34fb', (data) => received.push(data));
-    deliver(Uint8Array.of(0, 66));
-    expect(received).toHaveLength(1);
-    expect(log.getState().entries.map((entry) => entry.direction)).toEqual(['tx', 'rx']);
-    stop();
+  it('shows the skin temperature range in Fahrenheit for imperial units, and a failed export', async () => {
+    const view: HistorySamplesView = { from: 1_000, to: 30_000, samples: 2, motionG: [0.01], skinTempC: [33], rrMs: [1_000], skinRange: { low: 33, high: 34 }, rrRange: { low: 1_000, high: 1_000 } };
+    const settings = { language: 'en' as const, dataSource: 'demo' as const, ownerSince: null, units: 'imperial' as const };
+    await render(withAppData(<BandRawScreen />, 'en', { historySamples: async () => view, exportHistorySamples: async () => false, settings }));
+    expect(await screen.findByText('Skin temperature · 91.4–93.2 °F')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('history-export'));
+    expect(await screen.findByTestId('history-export-failed')).toBeTruthy();
   });
 
-  it('writes a raw session as CSV with a dated name', () => {
-    expect(rawSessionName(new Date(2026, 10, 25, 7, 55, 2))).toBe('raw-session-20261125-075502.csv');
-    const csv = rawSessionCsv([{ id: 1, at: 5, direction: 'rx', summary: 'LOG a,b', hex: '0a', length: 1 }]);
-    expect(csv).toBe('at_ms,direction,length,summary,hex\r\n5,rx,1,"LOG a,b",0a\r\n');
+  it('says why there are no history samples yet, at 360 dp and font 1.3 in Dutch', async () => {
+    Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
+    await render(withAppData(<BandRawScreen />, 'nl', { days: [] }));
+    expect(await screen.findByTestId('history-empty')).toBeTruthy();
+    expect(screen.queryByTestId('history-export')).toBeNull();
+    expect(screen.getByText('Gedecodeerd, nog niet gebruikt')).toBeTruthy();
   });
 });
 
-describe('Developer screen (M6)', () => {
+describe('Band raw data: packets and live streams', () => {
   it('shows packets live while open and records a raw session to app storage', async () => {
-    await render(withAppData(<DeveloperScreen />));
+    await render(withAppData(<BandRawScreen />));
     expect(screen.getByTestId('packet-log-empty')).toBeTruthy();
     await act(async () => packetLog.record('rx', 'HR hr=66 rr=[904]', Uint8Array.of(1, 2)));
     expect(within(screen.getByTestId('packet-log')).getByText(/HR hr=66/)).toBeTruthy();
@@ -128,7 +114,7 @@ describe('Developer screen (M6)', () => {
 
   it('stops and saves a running recording when the screen closes', async () => {
     jest.mocked(saveRawSession).mockClear();
-    await render(withAppData(<DeveloperScreen />));
+    await render(withAppData(<BandRawScreen />));
     await fireEvent.press(screen.getByTestId('record-raw'));
     expect(screen.getByTestId('record-leave')).toBeTruthy();
     await act(async () => packetLog.record('rx', 'ACK GET_HELLO SUCCESS', Uint8Array.of(9)));
@@ -140,15 +126,14 @@ describe('Developer screen (M6)', () => {
   it('exports only the saved sessions, without the database', async () => {
     jest.mocked(listRawSessions).mockReturnValueOnce([{ name: 'raw-session-20261125-120000.csv', bytes: 10 }]);
     const exportData = jest.fn(async () => undefined);
-    await render(withAppData(<DeveloperScreen />, 'en', { exportData }));
+    await render(withAppData(<BandRawScreen />, 'en', { exportData }));
     await fireEvent.press(screen.getByText('Export sessions'));
     expect(exportData).toHaveBeenCalledWith('sessions');
   });
 
   it('switches live heart rate in Streams and offers optical and motion streams', async () => {
     const startLive = jest.fn(async () => undefined);
-    await render(withAppData(<DeveloperScreen />, 'en', { startLive }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Streams' }));
+    await render(withAppData(<BandRawScreen />, 'en', { startLive }));
     await fireEvent(screen.getByTestId('stream-hr-toggle'), 'valueChange', true);
     expect(startLive).toHaveBeenCalled();
     expect(screen.queryByText('Not decoded yet')).toBeNull();
@@ -158,30 +143,20 @@ describe('Developer screen (M6)', () => {
 
   it('switching the motion row on starts a developer motion stream, and off stops it', async () => {
     const rawStreams = { ...fixtureRawStreams(), start: jest.fn(async () => true), stop: jest.fn(async () => undefined) };
-    await render(withAppData(<DeveloperScreen />, 'en', { rawStreams }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Streams' }));
+    await render(withAppData(<BandRawScreen />, 'en', { rawStreams }));
     await fireEvent(screen.getByTestId('stream-imu-toggle'), 'valueChange', true);
     expect(rawStreams.start).toHaveBeenCalledWith('developer', ['imu']);
   });
 
-  it('leaving the Streams tab stops the developer streams', async () => {
+  it('leaving Raw data stops the developer streams, even before the screen saw them start', async () => {
     const rawStreams = { ...fixtureRawStreams(), stop: jest.fn(async () => undefined) };
     const rawLive = { owners: { developer: ['imu' as const], workout: [] }, imu: null, optical: null };
-    const view = await render(withAppData(<DeveloperScreen />, 'en', { rawStreams, rawLive }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Streams' }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Versions' }));
-    expect(rawStreams.stop).toHaveBeenCalledWith('developer');
-    rawStreams.stop.mockClear();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Streams' }));
+    const view = await render(withAppData(<BandRawScreen />, 'en', { rawStreams, rawLive }));
     await view.unmount();
     expect(rawStreams.stop).toHaveBeenCalledWith('developer');
-  });
-
-  it('leaving the Streams tab stops the developer streams even before the screen saw them start', async () => {
-    const rawStreams = { ...fixtureRawStreams(), stop: jest.fn(async () => undefined) };
-    await render(withAppData(<DeveloperScreen />, 'en', { rawStreams }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Streams' }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Versions' }));
+    rawStreams.stop.mockClear();
+    const quiet = await render(withAppData(<BandRawScreen />, 'en', { rawStreams }));
+    await quiet.unmount();
     expect(rawStreams.stop).toHaveBeenCalledWith('developer');
   });
 
@@ -190,8 +165,7 @@ describe('Developer screen (M6)', () => {
     let seconds = [second(1_000), second(1_001), second(1_002)];
     const rawStreams = { ...fixtureRawStreams(), imuSeconds: () => seconds };
     const rawLive = { owners: { developer: ['imu' as const], workout: [] }, imu: null, optical: null };
-    await render(withAppData(<DeveloperScreen />, 'en', { rawStreams, rawLive }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Streams' }));
+    await render(withAppData(<BandRawScreen />, 'en', { rawStreams, rawLive }));
     await fireEvent.press(screen.getByTestId('record-streams'));
     seconds = [second(1_010), second(1_011)];
     await fireEvent.press(screen.getByTestId('record-streams'));
@@ -201,17 +175,16 @@ describe('Developer screen (M6)', () => {
     expect(csv).toContain('1011000,');
   });
 
-  it('saves a running recording when the Streams tab is left', async () => {
+  it('saves a running recording when Raw data is left', async () => {
     const second = (t: number) => ({ t, recordIndex: t, rateHz: 100, accel: [[0], [0], [4096]] as [number[], number[], number[]], gyro: [[0], [0], [0]] as [number[], number[], number[]] });
     let seconds = [second(2_000)];
     const rawStreams = { ...fixtureRawStreams(), imuSeconds: () => seconds };
     const rawLive = { owners: { developer: ['imu' as const], workout: [] }, imu: null, optical: null };
     (saveRawStream as jest.Mock).mockClear();
-    await render(withAppData(<DeveloperScreen />, 'en', { rawStreams, rawLive }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Streams' }));
+    await render(withAppData(<BandRawScreen />, 'en', { rawStreams, rawLive }));
     await fireEvent.press(screen.getByTestId('record-streams'));
     seconds = [second(2_000), second(2_001)];
-    await fireEvent.press(screen.getByRole('tab', { name: 'Versions' }));
+    await screen.unmount();
     await waitFor(() => expect(saveRawStream).toHaveBeenCalledWith('imu', expect.any(Date), expect.stringContaining('2001000,')));
   });
 
@@ -221,8 +194,7 @@ describe('Developer screen (M6)', () => {
       imu: null,
       optical: { rateHz: 25, seconds: 3, channels: [{ block: 0, slot: 'A' as const, source: 1, detector: 3, drive: 2750, role: 'pulse' as const, samples: [1, 2, 3] }] },
     };
-    await render(withAppData(<DeveloperScreen />, 'en', { rawLive }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Streams' }));
+    await render(withAppData(<BandRawScreen />, 'en', { rawLive }));
     const name = screen.getByRole('button', { name: 'What is Pulse · likely green?' });
     expect(name.props.accessibilityState).toMatchObject({ expanded: false });
     await fireEvent.press(name);
@@ -245,8 +217,7 @@ describe('Developer screen (M6)', () => {
         ],
       },
     };
-    await render(withAppData(<DeveloperScreen />, 'en', { rawLive }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Streams' }));
+    await render(withAppData(<BandRawScreen />, 'en', { rawLive }));
     expect(within(screen.getByTestId('stream-imu')).getByText(/100 Hz/)).toBeTruthy();
     expect(within(screen.getByTestId('stream-ppg')).getByText(/25 Hz/)).toBeTruthy();
     expect(screen.getByText('Pulse · likely green')).toBeTruthy();
@@ -262,22 +233,12 @@ describe('Developer screen (M6)', () => {
     let seconds = [second];
     const rawStreams = { ...fixtureRawStreams(), imuSeconds: () => seconds };
     const rawLive = { owners: { developer: ['imu' as const], workout: [] }, imu: null, optical: null };
-    await render(withAppData(<DeveloperScreen />, 'en', { rawStreams, rawLive }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Streams' }));
+    await render(withAppData(<BandRawScreen />, 'en', { rawStreams, rawLive }));
     await fireEvent.press(screen.getByTestId('record-streams'));
     seconds = [second, { ...second, t: 1_001 }];
     await fireEvent.press(screen.getByTestId('record-streams'));
     await waitFor(() => expect(saveRawStream).toHaveBeenCalledTimes(1));
     expect(saveRawStream).toHaveBeenCalledWith('imu', expect.any(Date), expect.stringContaining('1001000,0.0000,0.0000,1.0000'));
     expect(String((saveRawStream as jest.Mock).mock.calls[0]?.[2])).not.toContain('\r\n1000000,');
-  });
-
-  it('lists the algorithm versions and keeps the developer tools', async () => {
-    await render(withAppData(<DeveloperScreen />));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Versions' }));
-    expect(within(screen.getByTestId('algo-readiness')).getByText('readiness.rec-rhr@1')).toBeTruthy();
-    expect(screen.getByTestId('version-decoder')).toBeTruthy();
-    expect(screen.getByTestId('selftest-link')).toBeTruthy();
-    expect(screen.getByTestId('states-link')).toBeTruthy();
   });
 });
