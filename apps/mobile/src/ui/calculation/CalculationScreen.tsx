@@ -1,4 +1,4 @@
-import { PREVIEW_MIN_DAYS, PREVIEW_WINDOWS, type CandidateMetric, type PreviewSeries, type PreviewSummary } from '@openhoop/core/calculations';
+import { PREVIEW_WINDOWS, SLOTS, dayNumber, firstDiffers, nightsWithValue, recentNights, type CandidateMetric, type PreviewPoint, type PreviewSeries, type PreviewSummary } from '@openhoop/core/calculations';
 import { useEffect, useState, type ReactElement } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
@@ -12,7 +12,6 @@ import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { Button, Segmented, Toggle } from '@/ui/controls';
 import { useExplain } from '@/ui/explain/ExplainProvider';
-import { ProgressDots } from '@/ui/explain/ProgressDots';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { Num } from '@/ui/Num';
@@ -22,7 +21,7 @@ import { radius, spacing, useTheme, type Tint } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
 
 import { CHART_HEIGHT, PreviewChart } from './PreviewChart';
-import { averageText, bandsText, dayMonth, importedText, largestText, shiftDay, type StatText, type TextContext } from './previewText';
+import { averageText, bandsText, basedOnText, dayMonth, importedText, largestText, nightLine, noDifferenceText, shiftDay, type StatText, type TextContext } from './previewText';
 
 type WindowValue = `${(typeof PREVIEW_WINDOWS)[number]}`;
 
@@ -35,6 +34,8 @@ const TINT: Readonly<Record<CandidateMetric, Tint>> = {
   sleepScore: 'sleep',
   maxHr: 'load',
 };
+
+const RECENT_NIGHTS = 7;
 
 const FEEDS_THE_PLAN: readonly CandidateMetric[] = ['hrv', 'restingHr', 'readiness', 'sleepScore', 'maxHr'];
 
@@ -103,6 +104,44 @@ function Stats({ metric, summary, ctx }: { metric: CandidateMetric; summary: Pre
       {blocks.map(([label, text], i) => (
         <StatBlock key={label} label={label} text={text} last={i === blocks.length - 1} />
       ))}
+      <View style={{ gap: spacing.xs, paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.border }}>
+        <AppText variant="caption" soft>
+          {basedOnText(summary, ctx)}
+        </AppText>
+        {summary.settled ? null : (
+          <AppText variant="caption" muted>
+            {t('calc.settling')}
+          </AppText>
+        )}
+      </View>
+    </View>
+  );
+}
+
+interface NightsProps {
+  metric: CandidateMetric;
+  points: readonly PreviewPoint[];
+  names: { inUse: string; option: string };
+  today: string;
+  ctx: TextContext;
+}
+
+function Nights({ metric, points, names, today, ctx }: NightsProps): ReactElement {
+  const { colors } = useTheme();
+  const { t, language } = ctx;
+  return (
+    <View testID="calc-nights" style={{ gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md }}>
+      <AppText variant="capSmall" muted>
+        {t('calc.night.title')}
+      </AppText>
+      {recentNights(points, RECENT_NIGHTS).map((point) => (
+        <View key={point.day} testID={`calc-night-${point.day}`} style={{ gap: 2 }}>
+          <AppText variant="caption" muted>
+            {point.day === today ? t('calc.night.last') : dayMonth(point.day, language)}
+          </AppText>
+          <AppText variant="label">{nightLine(metric, point, names, ctx)}</AppText>
+        </View>
+      ))}
     </View>
   );
 }
@@ -165,10 +204,12 @@ export function CalculationScreen({ metric }: Props): ReactElement {
   const hasReference = points.some((p) => p.reference !== null);
   const same = selected === activeAlgo;
   const chosen = options.find((o) => o.algo === selected) ?? active;
-  const showStats = summary !== null && summary.state !== 'not-enough' && !same;
+  const showStats = summary !== null && summary.state !== 'no-pairs' && !same;
   const total = progress !== null && progress.daysTotal > 0 ? progress.daysTotal : days.length;
   const percent = progress !== null && progress.daysTotal > 0 ? Math.round((progress.daysDone / progress.daysTotal) * 100) : 0;
   const lastDay = points[points.length - 1]?.day ?? null;
+  const firstDay = points[0]?.day ?? null;
+  const shown = lastDay === null || firstDay === null ? span : Math.min(span, dayNumber(lastDay) - dayNumber(firstDay) + 1);
   const today = todayIso(new Date(explain.nowS() * 1000));
 
   const pick = (algo: string): void => {
@@ -184,8 +225,10 @@ export function CalculationScreen({ metric }: Props): ReactElement {
 
   const axis = (): readonly [string, string, string] => {
     if (lastDay === null) return ['', '', ''];
-    const first = shiftDay(lastDay, 1 - span);
-    return [dayMonth(first, language), dayMonth(shiftDay(first, Math.floor(span / 2)), language), lastDay === today ? t('common.today') : dayMonth(lastDay, language)];
+    const first = shiftDay(lastDay, 1 - shown);
+    const end = lastDay === today ? t('common.today') : dayMonth(lastDay, language);
+    if (shown === 1) return ['', end, ''];
+    return [dayMonth(first, language), shown > 2 ? dayMonth(shiftDay(first, Math.floor(shown / 2)), language) : '', end];
   };
 
   const previewBody = (): ReactElement | null => {
@@ -210,16 +253,15 @@ export function CalculationScreen({ metric }: Props): ReactElement {
         </View>
       );
     }
-    if (summary !== null && summary.state === 'not-enough') {
+    if (summary !== null && summary.state === 'no-pairs') {
       return (
         <View style={{ gap: spacing.md, paddingVertical: spacing.sm }}>
-          <AppText variant="bodyStrong">{t('calc.notEnough.title')}</AppText>
+          <AppText variant="bodyStrong">{t('calc.noPairs.title')}</AppText>
           <AppText variant="label" soft>
-            {t('calc.notEnough.body', { min: PREVIEW_MIN_DAYS, metric: metricName, have: summary.pairedDays, needed: summary.neededDays })}
+            {t('calc.noPairs.body')}
           </AppText>
-          <ProgressDots progress={{ have: summary.pairedDays, need: PREVIEW_MIN_DAYS, unit: 'nights' }} color={colors.accent} />
           <AppText variant="caption" muted>
-            {t('calc.notEnough.note')}
+            {t('calc.noPairs.note')}
           </AppText>
         </View>
       );
@@ -229,7 +271,7 @@ export function CalculationScreen({ metric }: Props): ReactElement {
         <PreviewChart
           metric={metric}
           points={points}
-          windowDays={span}
+          windowDays={shown}
           showReference={hasReference && showReference}
           dimmed={recalculating}
           bandLabels={{ high: t('calc.band.high'), medium: t('calc.band.medium'), low: t('calc.band.low') }}
@@ -250,6 +292,7 @@ export function CalculationScreen({ metric }: Props): ReactElement {
             <Toggle value={showReference} onChange={setShowReference} label={t('calc.reference.toggle')} />
           </View>
         ) : null}
+        {same ? null : <Nights metric={metric} points={points} names={{ inUse: t(active?.name ?? 'calc.current.name'), option: t(chosen?.name ?? 'calc.current.name') }} today={today} ctx={ctx} />}
       </>
     );
   };
@@ -333,7 +376,7 @@ export function CalculationScreen({ metric }: Props): ReactElement {
           {options.length === 1 ? t('calc.noAlternative', { metric: metricName }) : t('calc.same', { metric: metricName })}
         </AppText>
       ) : null}
-      {showStats && summary.state === 'no-difference' ? <Notice testID="calc-no-difference" tone="neutral" text={t('calc.noDifference')} /> : null}
+      {showStats && summary.state === 'no-difference' ? <Notice testID="calc-no-difference" tone="neutral" text={noDifferenceText(firstDiffers(SLOTS, metric, selected), preview === null ? 0 : nightsWithValue(preview), ctx)} /> : null}
       {showStats ? <Stats metric={metric} summary={summary} ctx={ctx} /> : null}
       {recalculating ? (
         <View testID="calc-recalc" accessibilityLiveRegion="polite" style={{ backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md }}>

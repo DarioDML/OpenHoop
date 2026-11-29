@@ -1,12 +1,13 @@
 import { dayNumber, type CandidateMetric, type PreviewPoint } from '@openhoop/core/calculations';
 import { useState, type ReactElement } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { AppText } from '@/ui/AppText';
 import { fonts, spacing, useTheme } from '@/ui/theme';
 
 export const CHART_HEIGHT = 168;
+const DOT_MAX_POINTS = 7;
 const PAD = 6;
 const READINESS_EDGES = [34, 67] as const;
 
@@ -84,6 +85,11 @@ export function PreviewChart({ metric, points, windowDays, showReference, dimmed
     paths(points, field, x, scale.y).map((d, i) => (
       <Path key={`${field}-${i}`} testID={`calc-chart-${field}-${i}`} d={d} stroke={color} strokeWidth={strokeWidth} strokeDasharray={dash} fill="none" strokeLinejoin="round" strokeLinecap="round" />
     ));
+  const dots = (field: Field, color: string, r: number): ReactElement[] => {
+    const shown = points.filter((p) => p[field] !== null);
+    if (shown.length > DOT_MAX_POINTS) return [];
+    return shown.map((p, i) => <Circle key={`${field}-${p.day}`} testID={`calc-chart-dot-${field}-${i}`} cx={x(p.day)} cy={scale.y(p[field] ?? 0)} r={r} fill={color} />);
+  };
   const legendItems = [
     { label: legend.now, color: colors.textMuted, dashed: false },
     { label: legend.option, color: colors.accent, dashed: false },
@@ -122,6 +128,9 @@ export function PreviewChart({ metric, points, windowDays, showReference, dimmed
             {line('inUse', colors.textMuted, 2)}
             {showReference ? line('reference', colors.gold, 1.6, '2 4') : null}
             {line('option', colors.accent, 2.5)}
+            {dots('inUse', colors.textMuted, 3)}
+            {showReference ? dots('reference', colors.gold, 2.5) : null}
+            {dots('option', colors.accent, 3.5)}
           </Svg>
         ) : null}
       </View>
