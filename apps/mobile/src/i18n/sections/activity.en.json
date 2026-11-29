@@ -99,6 +99,7 @@
   "plan.state.met": "Reached",
   "plan.state.onTrack": "Within reach",
   "plan.state.behind": "Out of reach",
+  "plan.state.missed": "Missed",
   "plan.link.week": "Weekly overview",
   "plan.setup.loadDays": "Load days",
   "plan.setup.loadDaysHint": "Days with a load of {value} or more",

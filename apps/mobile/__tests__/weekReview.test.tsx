@@ -130,7 +130,7 @@ describe('Week review, Week range', () => {
     expect(within(goals).queryByText('On track')).toBeNull();
     expect(within(goals).queryByText(/more day|more night|to go|min left/)).toBeNull();
     for (const goal of ['loadDays', 'sleepScore']) {
-      expect(screen.getByTestId(`plan-state-${goal}`)).toHaveTextContent('Out of reach');
+      expect(screen.getByTestId(`plan-state-${goal}`)).toHaveTextContent('Missed');
       expect(screen.queryByTestId(`plan-dots-${goal}-6-partial`)).toBeNull();
     }
     expect(screen.getByTestId('plan-summary')).toHaveTextContent(`${pastWeek({}, short).met} of 3`);
@@ -278,6 +278,6 @@ describe('Week set-up', () => {
     await render(withAppData(<WeekSetupScreen />, 'en', { updateUserData }));
     await fireEvent.press(screen.getByTestId('plan-save'));
     await new Promise((resolve) => setImmediate(resolve));
-    expect(mockReplace).toHaveBeenCalledWith('/week');
+    expect(mockReplace).toHaveBeenCalledWith('/week?range=week');
   });
 });

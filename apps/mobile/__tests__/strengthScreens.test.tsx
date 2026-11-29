@@ -1085,7 +1085,7 @@ describe('strength trends', () => {
     expect(screen.getByTestId('trends-goal-value')).toHaveTextContent('50 / 90 min');
     expect(screen.getByTestId('trends-goal-text')).toHaveTextContent('40 min left this week. About 1 of your usual sessions does it.');
     await fireEvent.press(screen.getByTestId('trends-goal-plan'));
-    expect(mockPush).toHaveBeenCalledWith('/week');
+    expect(mockPush).toHaveBeenCalledWith('/week?range=week');
   });
 
   it('is honest without a plan or without a strength goal', async () => {

@@ -99,6 +99,7 @@
   "plan.state.met": "Gehaald",
   "plan.state.onTrack": "Haalbaar",
   "plan.state.behind": "Niet meer haalbaar",
+  "plan.state.missed": "Niet gehaald",
   "plan.link.week": "Weekoverzicht",
   "plan.setup.loadDays": "Belastingdagen",
   "plan.setup.loadDaysHint": "Dagen met een belasting van {value} of hoger",

@@ -44,12 +44,12 @@ export default function PlanSetupScreen() {
 
   const save = async (): Promise<void> => {
     const stored = await updateUserData({ weeklyPlan: plan });
-    if (stored) router.replace('/week');
+    if (stored) router.replace('/week?range=week');
   };
 
   const remove = async (): Promise<void> => {
     const stored = await updateUserData({ weeklyPlan: null });
-    if (stored) router.replace('/week');
+    if (stored) router.replace('/week?range=week');
   };
 
   const stepper = (key: TargetKey) => {

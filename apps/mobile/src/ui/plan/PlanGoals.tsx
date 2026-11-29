@@ -48,9 +48,9 @@ function countText(t: TFunction, g: GoalProgress, plan: WeeklyPlan, fmt: (v: num
   return t('plan.count.steps', { done: fmt(g.measured === 0 ? 0 : g.done / g.measured), target: fmt(plan.steps) });
 }
 
-function leftText(t: TFunction, g: GoalProgress, remaining: number, fmt: (v: number) => string): string {
+function leftText(t: TFunction, g: GoalProgress, remaining: number, fmt: (v: number) => string, closed: boolean): string {
   if (g.state === 'met') return t('plan.done');
-  if (g.state === 'behind') return t('plan.state.behind');
+  if (g.state === 'behind') return t(closed ? 'plan.state.missed' : 'plan.state.behind');
   if (g.goal === 'loadDays') return g.left === 1 ? t('plan.short.days.one') : t('plan.short.days.other', { count: g.left });
   if (g.goal === 'sleepScore') return g.left === 1 ? t('plan.short.nights.one') : t('plan.short.nights.other', { count: g.left });
   if (g.goal === 'strength') return t('plan.short.minutes', { minutes: g.left });
@@ -152,7 +152,7 @@ export function PlanGoals({ days, today, thisWeek }: Props): ReactElement {
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 }}>
                       <AppText variant="capLarge">{t(`plan.cap.${g.goal}`)}</AppText>
-                      <Chip small tone={STATE_TONE[g.state]} label={t(STATE_KEY[g.state])} testID={`plan-state-${g.goal}`} />
+                      <Chip small tone={STATE_TONE[g.state]} label={t(!thisWeek && g.state === 'behind' ? 'plan.state.missed' : STATE_KEY[g.state])} testID={`plan-state-${g.goal}`} />
                     </View>
                     <AppText variant="label" muted numeric testID={`plan-count-${g.goal}`}>
                       {count}
@@ -161,7 +161,7 @@ export function PlanGoals({ days, today, thisWeek }: Props): ReactElement {
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
                     <GoalDots dots={g.dots} color={color} label={`${t(`plan.goal.${g.goal}.title`)}: ${count}`} testID={`plan-dots-${g.goal}`} />
                     <AppText variant="label" color={colors.textSoft} style={{ flexShrink: 1, textAlign: 'right' }} testID={`plan-left-${g.goal}`}>
-                      {leftText(t, g, week.remaining, fmt)}
+                      {leftText(t, g, week.remaining, fmt, !thisWeek)}
                     </AppText>
                   </View>
                   <AppText variant="caption" muted>
