@@ -62,8 +62,9 @@ describe('training trend cards at 360 dp and 1.3x text', () => {
     const ready = trainingDays(Array.from({ length: 100 }, () => ({ dose: 300, trend: { reason: null, fatigue: 420, fitness: 300, state: 'building' as const } })));
     const withEvents = ready.map((d, i) => (i >= 90 ? { ...d, hrRecovery: { algo: 'hrr.post-effort@1', events: [event(d.start + 3_600, 172, 20 + i - 90, 40)] } } : d));
     await render(withAppData(<LoadScreen />, 'nl', { days: withEvents }));
-    expect(flat(screen.getByTestId('load-trend-short').parent?.parent?.props.style).flexWrap).toBe('wrap');
-    expect(flat(screen.getByTestId('load-trend-short').parent?.props.style)).toMatchObject({ flex: 1, minWidth: 0 });
+    expect(flat(screen.getByTestId('load-trend-legend').props.style).flexWrap).toBe('wrap');
+    expect(flat(screen.getByTestId('load-trend-short').parent?.props.style)).toMatchObject({ flexShrink: 1, minWidth: 0 });
+    expect(flat(screen.getByTestId('load-trend-short').props.style).flexShrink).toBe(1);
     expect(flat(screen.getByTestId('hrr-after1').parent?.props.style).flexWrap).toBe('wrap');
     expect(flat(screen.getByTestId('hrr-after1').props.style)).toMatchObject({ flex: 1, minWidth: 0 });
     const calibrating = trainingDays(Array.from({ length: 16 }, (_, i) => ({ dose: 200, events: i === 15 ? [event(0, 172, 28, 41)] : [] })));

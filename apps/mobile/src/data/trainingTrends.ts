@@ -3,7 +3,6 @@ import {
   LOAD_TREND_MIN_DOSES,
   LOAD_TREND_SEED_DAYS,
   loadFromSum,
-  loadTrendSeries,
   type HrrEvent,
   type LoadTrendState,
 } from '@openhoop/analytics';
@@ -15,6 +14,7 @@ import type { ActivityType } from './activityDerived';
 import { addDays } from './derived';
 
 export const LOAD_TREND_CHART_DAYS = 91;
+export const LOAD_TREND_CHART_MIN_DAYS = 7;
 export const RECOVERY_TREND_MIN = 3;
 export const RECOVERY_SHOWN = 8;
 export const RECOVERY_SAME_BPM = 3;
@@ -35,9 +35,8 @@ export interface LoadTrendCard {
   have: number;
   need: number;
   expectedDay: string | null;
-  soFar: number | null;
-  soFarPoints: (number | null)[];
-  points: LoadTrendPoint[];
+  trendDays: number;
+  chart: LoadTrendPoint[] | null;
 }
 
 function dayNumber(day: string): number {
@@ -81,9 +80,6 @@ export function loadTrendCard(days: readonly DayRecord[], index: number, running
   const have = recent.filter((d) => d !== null).length;
   const day = days[index]?.day ?? null;
   const daysNeeded = 'daysNeeded' in view ? view.daysNeeded : null;
-  const series = loadTrendSeries(doses, false);
-  const soFarPoints = series.slice(-LOAD_TREND_SEED_DAYS).map((p) => loadFromSum(p.fatigue));
-  const lastSoFar = soFarPoints[soFarPoints.length - 1];
   const byDay = new Map(days.slice(0, index + 1).map((d) => [d.day, d] as const));
   const points: LoadTrendPoint[] =
     day === null
@@ -98,14 +94,16 @@ export function loadTrendCard(days: readonly DayRecord[], index: number, running
             fitness: ready && trend.fitness !== null ? loadFromSum(trend.fitness) : null,
           };
         });
+  const first = points.findIndex((p) => p.fatigue !== null);
+  const shown = first < 0 ? [] : points.slice(first);
+  const trendDays = shown.filter((p) => p.fatigue !== null).length;
   return {
     view,
     have,
     need: LOAD_TREND_SEED_DAYS,
     expectedDay: day === null || daysNeeded === null ? null : addDays(day, daysNeeded),
-    soFar: lastSoFar ?? null,
-    soFarPoints,
-    points,
+    trendDays,
+    chart: 'state' in view && trendDays >= LOAD_TREND_CHART_MIN_DAYS ? shown : null,
   };
 }
 

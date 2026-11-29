@@ -4,16 +4,14 @@ import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 
 import { formatLongDay } from '@/data/dailyDerived';
-import { loadTrendCard, type LoadTrendCard as CardModel } from '@/data/trainingTrends';
+import { LOAD_TREND_CHART_DAYS, LOAD_TREND_CHART_MIN_DAYS, loadTrendCard, type LoadTrendPoint } from '@/data/trainingTrends';
 import { TERMS, basisKey, termFull } from '@/data/terms';
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
 import { ProgressBar } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { MetricName } from '@/ui/explain/MetricName';
 import { Icon } from '@/ui/Icon';
-import { Num } from '@/ui/Num';
 import { Sheet } from '@/ui/Sheet';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
@@ -31,30 +29,21 @@ function Swatch({ dashed }: { dashed: boolean }): ReactElement {
   );
 }
 
-function Average({ label, value, dashed, testID }: { label: string; value: string; dashed: boolean; testID: string }): ReactElement {
-  const { t } = useT();
+function LegendItem({ label, dashed, testID }: { label: string; dashed: boolean; testID: string }): ReactElement {
   return (
-    <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Swatch dashed={dashed} />
-        <AppText variant="capSmall" muted style={{ flexShrink: 1 }}>
-          {label}
-        </AppText>
-      </View>
-      <Num size={44} testID={testID}>
-        {value}
-      </Num>
-      <AppText variant="label" muted>
-        {t('loadTrend.perDay')}
+    <View style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <Swatch dashed={dashed} />
+      <AppText variant="capSmall" muted style={{ flexShrink: 1 }} testID={testID}>
+        {label}
       </AppText>
     </View>
   );
 }
 
-function axisLabels(model: CardModel, today: boolean, language: 'en' | 'nl', todayLabel: string): string[] {
-  const first = model.points[0]?.day;
-  const middle = model.points[Math.floor(model.points.length / 2)]?.day;
-  const last = model.points[model.points.length - 1]?.day;
+function axisLabels(points: readonly LoadTrendPoint[], today: boolean, language: 'en' | 'nl', todayLabel: string): string[] {
+  const first = points[0]?.day;
+  const middle = points[Math.floor(points.length / 2)]?.day;
+  const last = points[points.length - 1]?.day;
   if (first === undefined || middle === undefined || last === undefined) return [];
   return [dayMonth(first, language), dayMonth(middle, language), today ? todayLabel : dayMonth(last, language)];
 }
@@ -78,44 +67,20 @@ function ExpectedRow({ date }: { date: string }): ReactElement {
 }
 
 interface SheetProps {
-  model: CardModel;
   day: DayRecord | undefined;
   onClose: () => void;
 }
 
-function TrendSheet({ model, day, onClose }: SheetProps): ReactElement {
-  const { t, language } = useT();
+function TrendSheet({ day, onClose }: SheetProps): ReactElement {
+  const { t } = useT();
   const { colors } = useTheme();
   const basis = basisKey(TERMS.loadTrend, day);
-  const fmt = (v: number): string => formatNumber(v, 1, language);
-  const { view } = model;
-  const ready = 'state' in view;
-  const short = ready ? fmt(model.points[model.points.length - 1]?.fatigue ?? 0) : model.soFar === null ? null : fmt(model.soFar);
-  const long = ready ? t('loadTrend.valuePerDay', { value: fmt(model.points[model.points.length - 1]?.fitness ?? 0) }) : model.expectedDay === null ? t('loadTrend.calibrating') : t('loadTrend.sheet.readyFrom', { date: formatLongDay(model.expectedDay, language) });
   const divider = { borderBottomWidth: 1, borderBottomColor: colors.border } as const;
   return (
     <Sheet visible onClose={onClose} title={t(TERMS.loadTrend.name)} subtitle={t(termFull('loadTrend'))} testID="load-trend-sheet">
       <AppText variant="body" soft>
         {t('loadTrend.sheet.body')}
       </AppText>
-      <Card style={{ gap: 0, paddingVertical: 2 }}>
-        <View style={[{ gap: 4, paddingVertical: 14 }, divider]}>
-          <AppText variant="capSmall" muted>
-            {t('loadTrend.sheet.short')}
-          </AppText>
-          <Num size={36} testID="load-trend-sheet-short">
-            {short === null ? '—' : t('loadTrend.valuePerDay', { value: short })}
-          </Num>
-        </View>
-        <View style={{ gap: 4, paddingVertical: 14 }}>
-          <AppText variant="capSmall" muted>
-            {t('loadTrend.sheet.long')}
-          </AppText>
-          <Num size={36} testID="load-trend-sheet-long">
-            {long}
-          </Num>
-        </View>
-      </Card>
       <View>
         {STATES.map((state, i) => (
           <View key={state} style={[{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', paddingVertical: spacing.md }, i < STATES.length - 1 ? divider : null]}>
@@ -152,12 +117,10 @@ export function LoadTrendCard({ days, index, today }: Props): ReactElement {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const model = loadTrendCard(days, index, today && index === days.length - 1);
-  const { view } = model;
-  const fmt = (v: number): string => formatNumber(v, 1, language);
+  const { view, chart } = model;
   const target = { term: 'loadTrend' as const, index, shown: null };
-  const last = model.points[model.points.length - 1];
-  const labels = axisLabels(model, today, language, t('loadTrend.today'));
   const coverage = 'reason' in view && view.reason === 'low-coverage';
+  const need = coverage ? LOAD_TREND_MIN_DOSES : model.need;
   return (
     <Card testID="card-load-trend" style={{ gap: spacing.md }}>
       <MetricName target={target} variant="cap" accessibilityLabel={t('loadTrend.about')} onPress={() => setOpen(true)} testID="load-trend-name" />
@@ -171,21 +134,27 @@ export function LoadTrendCard({ days, index, today }: Props): ReactElement {
               {t(`loadTrend.sub.${view.state}`)}
             </AppText>
           </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingVertical: 4 }}>
-            <Average label={t('loadTrend.short')} value={fmt(last?.fatigue ?? 0)} dashed={false} testID="load-trend-short" />
-            <Average label={t('loadTrend.long')} value={fmt(last?.fitness ?? 0)} dashed testID="load-trend-long" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm, paddingVertical: 4 }} testID="load-trend-legend">
+            <LegendItem label={t('loadTrend.short')} dashed={false} testID="load-trend-short" />
+            <LegendItem label={t('loadTrend.long')} dashed testID="load-trend-long" />
           </View>
-          <TrendChart
-            testID="load-trend-chart"
-            height={140}
-            accessibilityLabel={t('loadTrend.chartLabel')}
-            labels={labels}
-            dots="end"
-            series={[
-              { data: model.points.map((p) => p.fitness), color: colors.textSoft, dashed: true, strokeWidth: 2 },
-              { data: model.points.map((p) => p.fatigue), color: colors.accent },
-            ]}
-          />
+          {chart === null ? (
+            <AppText variant="label" muted testID="load-trend-chart-soon">
+              {t('loadTrend.chartSoon', { need: LOAD_TREND_CHART_MIN_DAYS, have: model.trendDays })}
+            </AppText>
+          ) : (
+            <TrendChart
+              testID="load-trend-chart"
+              height={140}
+              accessibilityLabel={chart.length === LOAD_TREND_CHART_DAYS ? t('loadTrend.chartLabel') : t('loadTrend.chartLabelDays', { count: chart.length })}
+              labels={axisLabels(chart, today, language, t('loadTrend.today'))}
+              dots="end"
+              series={[
+                { data: chart.map((p) => p.fitness), color: colors.textSoft, dashed: true, strokeWidth: 2 },
+                { data: chart.map((p) => p.fatigue), color: colors.accent },
+              ]}
+            />
+          )}
         </>
       ) : (
         <>
@@ -200,40 +169,14 @@ export function LoadTrendCard({ days, index, today }: Props): ReactElement {
                   ? t('loadTrend.calibratingBodyOne')
                   : t('loadTrend.calibratingBody', { have: model.have })}
             </AppText>
-            <View testID="load-trend-progress" accessible accessibilityLabel={t('loadTrend.progress', { have: model.have, need: coverage ? LOAD_TREND_MIN_DOSES : model.need })}>
-              <ProgressBar fraction={model.have / (coverage ? LOAD_TREND_MIN_DOSES : model.need)} label={t('loadTrend.progress', { have: model.have, need: coverage ? LOAD_TREND_MIN_DOSES : model.need })} />
+            <View testID="load-trend-progress" accessible accessibilityLabel={t('loadTrend.progress', { have: model.have, need })}>
+              <ProgressBar fraction={model.have / need} label={t('loadTrend.progress', { have: model.have, need })} />
             </View>
-            {model.soFar === null ? null : (
-              <View style={{ gap: 6, paddingTop: 4 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                  <Swatch dashed={false} />
-                  <AppText variant="capSmall" muted style={{ flexShrink: 1 }}>
-                    {t('loadTrend.shortSoFar')}
-                  </AppText>
-                </View>
-                <Num size={44} testID="load-trend-so-far">
-                  {fmt(model.soFar)}
-                </Num>
-                <AppText variant="label" muted>
-                  {t('loadTrend.perDay')}
-                </AppText>
-              </View>
-            )}
           </View>
-          {model.soFarPoints.length > 1 ? (
-            <TrendChart
-              testID="load-trend-chart"
-              height={140}
-              accessibilityLabel={t('loadTrend.chartLabelSoFar', { count: model.soFarPoints.length })}
-              labels={labels}
-              dots="end"
-              series={[{ data: [...Array.from({ length: Math.max(0, model.points.length - model.soFarPoints.length) }, () => null), ...model.soFarPoints], color: colors.accent }]}
-            />
-          ) : null}
           {model.expectedDay === null ? null : <ExpectedRow date={formatLongDay(model.expectedDay, language)} />}
         </>
       )}
-      {open ? <TrendSheet model={model} day={days[index]} onClose={() => setOpen(false)} /> : null}
+      {open ? <TrendSheet day={days[index]} onClose={() => setOpen(false)} /> : null}
     </Card>
   );
 }
