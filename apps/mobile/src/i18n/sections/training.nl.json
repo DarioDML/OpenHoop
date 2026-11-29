@@ -67,5 +67,18 @@
   "training.strength.subDay.other": "{count} sessies die week · {minutes} min",
   "training.strength.noneDay": "Die week geen krachtsessies",
   "workout.trigger.unknown": "Niet bewaard voor oudere trainingen.",
-  "workout.trigger.hrConfirmed": "Je hartslag bleef hoog, maar de band zag weinig beweging."
+  "workout.trigger.hrConfirmed": "Je hartslag bleef hoog, maar de band zag weinig beweging.",
+  "training.target.noLoadDay": "Er is geen belasting voor deze dag.",
+  "training.target.aboveDay": "Deze dag ging over de bovengrens van zijn doel ({high}).",
+  "training.target.reachedDay": "Deze dag haalde zijn doel. De bovengrens is {high}.",
+  "training.target.advice.titleDay": "Op basis van de paraatheid op deze dag",
+  "training.target.advice.dayReadiness": "De paraatheid op deze dag was {value}%.",
+  "training.target.advice.dayUnknown": "Er was geen paraatheid voor deze dag.",
+  "training.target.dayRange": "Doel op deze dag: {low}–{high}",
+  "training.ready.dayLoad": "Belasting op deze dag",
+  "training.ready.easyDay": "Een dag om rustig aan te doen",
+  "training.usual.rangeDay": "Gebruikelijk bereik {low}–{high}, vóór de paraatheid van die dag",
+  "training.usual.withinDay": "Deze dag: binnen je gebruikelijke bereik",
+  "training.usual.aboveDay": "Deze dag: boven je gebruikelijke bereik",
+  "training.usual.belowDay": "Deze dag: onder je gebruikelijke bereik"
 }

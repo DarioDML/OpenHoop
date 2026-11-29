@@ -67,5 +67,18 @@
   "training.strength.subDay.other": "{count} sessions that week · {minutes} min",
   "training.strength.noneDay": "No strength sessions that week",
   "workout.trigger.unknown": "Not recorded for older workouts.",
-  "workout.trigger.hrConfirmed": "Your heart rate stayed high, but the band saw little movement."
+  "workout.trigger.hrConfirmed": "Your heart rate stayed high, but the band saw little movement.",
+  "training.target.noLoadDay": "There is no load for this day.",
+  "training.target.aboveDay": "This day passed the top of its target ({high}).",
+  "training.target.reachedDay": "This day reached its target. The top is {high}.",
+  "training.target.advice.titleDay": "Based on readiness on this day",
+  "training.target.advice.dayReadiness": "Readiness on this day was {value}%.",
+  "training.target.advice.dayUnknown": "There was no readiness for this day.",
+  "training.target.dayRange": "Target on this day: {low}–{high}",
+  "training.ready.dayLoad": "Load on this day",
+  "training.ready.easyDay": "A day to take it easy",
+  "training.usual.rangeDay": "Usual range {low}–{high}, before that day's readiness",
+  "training.usual.withinDay": "This day: within your usual range",
+  "training.usual.aboveDay": "This day: above your usual range",
+  "training.usual.belowDay": "This day: below your usual range"
 }

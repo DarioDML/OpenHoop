@@ -97,10 +97,10 @@ describe('Load screen', () => {
   });
 
   it('gives a time-based advice below the target and plain advice inside or above it', async () => {
-    const view = await render(withAppData(<LoadScreen />, 'en', { days: withLoad(1) }));
+    const view = await render(withAppData(<LoadScreen />, 'en', { days: withLoad(1) }, todayClock(lastDay())));
     expect(screen.getByTestId('load-ready-advice')).toHaveTextContent(/min in zone 2–3 lands you inside/);
     expect(screen.getByTestId('load-ready-basis')).toHaveTextContent(/^Estimated at \d+ bpm, your usual heart rate in zone 2–3\.$/);
-    await view.rerender(withAppData(<LoadScreen />, 'en', { days: withLoad(20.5) }));
+    await view.rerender(withAppData(<LoadScreen />, 'en', { days: withLoad(20.5) }, todayClock(lastDay())));
     expect(screen.getByTestId('load-ready-advice')).toHaveTextContent("You're past the top of today's target. Keep the rest of the day easy so you recover for tomorrow.");
     expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent(/past the top$/);
     expect(screen.queryByTestId('load-ready-basis')).toBeNull();
@@ -185,7 +185,7 @@ describe('Load screen', () => {
 describe('Load target screen', () => {
   it('shows progress to the target with a time estimate', async () => {
     const list = withLoad(1);
-    await render(withAppData(<LoadTargetScreen />, 'en', { days: list }));
+    await render(withAppData(<LoadTargetScreen />, 'en', { days: list }, todayClock(lastDay(list))));
     expect(within(screen.getByTestId('target-ring')).getByText('5')).toBeTruthy();
     expect(screen.getByTestId('target-progress-percent')).toHaveTextContent('15%');
     expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^About \d+ min in zone 2–3 gets you there\.$/);
@@ -197,12 +197,12 @@ describe('Load target screen', () => {
   it('says when the target is reached or passed', async () => {
     const list = withLoad(20.9);
     const aim = aimAt(list, list.length - 1);
-    const view = await render(withAppData(<LoadTargetScreen />, 'en', { days: list }));
+    const view = await render(withAppData(<LoadTargetScreen />, 'en', { days: list }, todayClock(lastDay(list))));
     expect(screen.getByTestId('target-estimate')).toHaveTextContent("You passed the top of today's target (46).");
     expect(screen.getByTestId('target-progress-percent')).toHaveTextContent('100%');
     expect(screen.queryByTestId('target-basis')).toBeNull();
     const inside = withLoad(((aim?.low ?? 0) + (aim?.high ?? 0)) / 2);
-    await view.rerender(withAppData(<LoadTargetScreen />, 'en', { days: inside }));
+    await view.rerender(withAppData(<LoadTargetScreen />, 'en', { days: inside }, todayClock(lastDay(inside))));
     expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^You reached today's target\./);
   });
 

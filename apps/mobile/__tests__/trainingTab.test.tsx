@@ -6,9 +6,9 @@ import type { ReactNode } from 'react';
 import { addDays, weekStart } from '@/data/derived';
 import { caloriesForDay } from '@/data/energyDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
-import { isLoadDay, periodStats } from '@/data/activityDerived';
+import { isLoadDay, loadTargetBand, periodStats } from '@/data/activityDerived';
 import { daysOnTarget, isoWeekNumber } from '@/data/loadDerived';
-import { toDisplayLoad } from '@/lib/loadDisplay';
+import { formatLoad, toDisplayLoad } from '@/lib/loadDisplay';
 import type { Profile } from '@/data/types';
 import { defaultUserData, type UserData } from '@/data/userData';
 import { formatNumber } from '@/lib/format';
@@ -157,6 +157,29 @@ describe('Training tab, Day', () => {
     const latest = lastDay();
     await render(withAppData(<TrainingScreen />, 'en', {}, latest.start + 36 * 3600));
     expect(screen.getByTestId('training-hr-link')).toHaveTextContent(/00:00 – 24:00/);
+  });
+
+  it('words the ready card for a past day and takes its usual range up to that day', async () => {
+    const latest = lastDay();
+    const index = days.length - 6;
+    const past = days[index];
+    if (past === undefined) throw new Error('fixture');
+    mockParams = { day: past.day };
+    await render(withAppData(<TrainingScreen />, 'en', {}, latest.start + 12 * 3600));
+    const card = screen.getByTestId('load-ready');
+    expect(card).not.toHaveTextContent(/today/i);
+    expect(screen.queryByTestId('load-ready-basis')).toBeNull();
+    const usual = loadTargetBand(days.slice(0, index + 1));
+    if (usual !== null) expect(screen.getByTestId('load-usual-range')).toHaveTextContent(`${formatLoad(usual.low, 'en')}–${formatLoad(usual.high, 'en')}`, { exact: false });
+  });
+
+  it('words the ready card for a past day in Dutch', async () => {
+    const latest = lastDay();
+    const past = days[days.length - 6];
+    if (past === undefined) throw new Error('fixture');
+    mockParams = { day: past.day };
+    await render(withAppData(<TrainingScreen />, 'nl', {}, latest.start + 12 * 3600));
+    expect(screen.getByTestId('load-ready')).not.toHaveTextContent(/vandaag/i);
   });
 
   it('shows a past day from ?day= and keeps it in the heart-rate link', async () => {

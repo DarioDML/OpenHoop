@@ -94,28 +94,31 @@ export default function LoadTargetScreen() {
   const today = useLoadToday(dayIndex === -1 ? days.length : dayIndex);
   if (today === null) return <NoDataScreen title={t('loadx.target.screen')} />;
 
-  const isToday = isLatest;
+  const calendarToday = today.isToday;
+  const latest = isLatest;
   const band = today.targetsHidden ? null : loadTargetBand(days.slice(0, today.index + 1));
   const status = rangeStatus(today.day.load.value, band);
   const advice = targetAdvice(today.readiness);
   const fmt = (v: number): string => formatLoad(v, language);
   const view = today.view;
   const percent = view?.progress === null || view === null ? null : Math.round(view.progress * 100);
-  const caption = today.live ? t('loadTarget.ring.live') : today.soFar ? t('loadTarget.ring.soFar') : isToday ? t('loadx.target.today') : termName('load', t);
+  const caption = today.live ? t('loadTarget.ring.live') : today.soFar ? t('loadTarget.ring.soFar') : calendarToday ? t('loadx.target.today') : termName('load', t);
   const explainTarget: ExplainTarget = { term: 'loadTarget', index: today.index, shown: view === null ? null : { value: `${fmt(view.aim.low)}–${fmt(view.aim.high)}`, unit: null, reason: null } };
-  const minutes = isToday && view !== null && view.status === 'below' && today.value !== null ? minutesToLoad(today.value, view.aim.low, today.trainingHr, today.ref) : null;
+  const minutes = calendarToday && view !== null && view.status === 'below' && today.value !== null ? minutesToLoad(today.value, view.aim.low, today.trainingHr, today.ref) : null;
 
   const progressText = today.targetsHidden
     ? t('loadTarget.hidden.body')
     : view === null
       ? t('loadScreen.advice.calibrating')
       : view.status === null
-        ? t('loadScreen.advice.noLoad')
+        ? calendarToday
+          ? t('loadScreen.advice.noLoad')
+          : t('training.target.noLoadDay')
         : view.status === 'above'
-          ? t('loadTarget.above', { high: fmt(view.aim.high) })
+          ? t(calendarToday ? 'loadTarget.above' : 'training.target.aboveDay', { high: fmt(view.aim.high) })
           : view.status === 'within'
-            ? t('loadTarget.reached', { high: fmt(view.aim.high) })
-            : !isToday
+            ? t(calendarToday ? 'loadTarget.reached' : 'training.target.reachedDay', { high: fmt(view.aim.high) })
+            : !calendarToday
               ? t('training.target.pastBelow', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
               : minutes === null
                 ? t('loadScreen.advice.noEstimate', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
@@ -165,9 +168,9 @@ export default function LoadTargetScreen() {
         ) : null}
       </Card>
 
-      {isToday ? <BuzzSwitches today={today} /> : null}
+      {latest ? <BuzzSwitches today={today} /> : null}
 
-      <CountedCard day={today.day} index={today.index} isToday={isToday} />
+      <CountedCard day={today.day} index={today.index} isToday={calendarToday} />
 
       <Card>
         <AppText variant="cardTitle">{t('loadx.target.how.title')}</AppText>
@@ -191,18 +194,22 @@ export default function LoadTargetScreen() {
       </Card>
 
       <Card>
-        <AppText variant="cardTitle">{t('loadx.target.advice.title')}</AppText>
+        <AppText variant="cardTitle">{calendarToday ? t('loadx.target.advice.title') : t('training.target.advice.titleDay')}</AppText>
         <AppText variant="body" muted testID="target-advice">
-          {t(`loadx.target.advice.${advice}`)}
+          {calendarToday
+            ? t(`loadx.target.advice.${advice}`)
+            : today.readiness === null
+              ? t('training.target.advice.dayUnknown')
+              : t('training.target.advice.dayReadiness', { value: Math.round(today.readiness) })}
         </AppText>
         {view !== null ? (
           <AppText variant="bodyStrong" testID="target-today">
-            {t('loadTarget.today', { low: fmt(view.aim.low), high: fmt(view.aim.high) })}
+            {t(calendarToday ? 'loadTarget.today' : 'training.target.dayRange', { low: fmt(view.aim.low), high: fmt(view.aim.high) })}
           </AppText>
         ) : null}
       </Card>
 
-      {isToday ? (
+      {latest ? (
         <Card testID="target-live">
           <AppText variant="cardTitle">{t('loadx.target.liveTitle')}</AppText>
           <AppText variant="body" muted>
