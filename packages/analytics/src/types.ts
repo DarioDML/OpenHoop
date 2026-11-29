@@ -50,7 +50,7 @@ export const ALGO = {
   readiness: 'readiness.rec-rhr@1',
   load: 'load.dse-hrr@1',
   zones: 'zones.hrr@1',
-  workouts: 'workouts.hrr50@1',
+  workouts: 'workouts.hrr50@2',
   energy: 'energy.keytel-mifflin@1',
   stress: 'stress.hr-hrv-z5m@1',
   stages: 'stages.lr-hmm30s@1',
