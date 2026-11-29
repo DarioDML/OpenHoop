@@ -39,7 +39,7 @@ describe('MetricTile', () => {
   });
 
   it('puts the level badge above the name so the name gets the whole tile width', async () => {
-    await render(wrap('en', <MetricTile testID="t" label="Respiratory rate" value={14} level="B" href="/recovery/metric/respiratory" />));
+    await render(wrap('en', <MetricTile testID="t" label="Respiratory rate" value={14} level="B" href="/health/vital/respiratory-rate" />));
     expect(screen.getByTestId('t-icons')).toHaveTextContent('B');
     expect(screen.getByTestId('t-label')).toHaveTextContent('Respiratory rate');
     expect(screen.getByTestId('t-label')).not.toHaveTextContent('›');

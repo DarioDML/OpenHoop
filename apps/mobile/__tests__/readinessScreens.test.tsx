@@ -2,6 +2,7 @@ import { ALGO } from '@openhoop/analytics';
 import type { DayRecord, Derived, HrvTrendRecord, OffNightRecord } from '@openhoop/core';
 
 import { formatLongDay } from '@/data/dailyDerived';
+import { formatShortDay } from '@/lib/format';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { ScrollView } from 'react-native';
@@ -27,7 +28,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import ReadinessScreen from '@/app/readiness/index';
-import MetricDetailScreen from '@/app/recovery/metric/[metric]';
+import VitalScreen from '@/app/health/vital/[vital]';
 
 const days = createFixtureDays(FIXTURE_NOW);
 
@@ -56,7 +57,7 @@ describe('Readiness screen', () => {
     await render(withAppData(<ReadinessScreen />, 'en', { days: past }));
     expect(screen.getByTestId('readiness-verdict')).toHaveTextContent('Your body has recovered well. A good day to push.');
     await fireEvent.press(screen.getByTestId('row-hrv'));
-    expect(mockPush).toHaveBeenCalledWith(`/recovery/metric/hrv?day=${day}`);
+    expect(mockPush).toHaveBeenCalledWith(`/health/vital/hrv?day=${day}`);
     expect(screen.getByTestId('range-label')).toHaveTextContent(formatLongDay(day ?? '', 'en'));
   });
 
@@ -88,7 +89,7 @@ describe('Readiness screen', () => {
     expect(screen.getByTestId('row-hrv-caption')).toHaveTextContent(/^Baseline \d+ ms$/);
     expect(screen.getByTestId('row-hrv-chip')).toHaveTextContent(/^(= normal|↑ \d+% higher|↓ \d+% lower)$/);
     await fireEvent.press(screen.getByTestId('row-hrv'));
-    expect(mockPush).toHaveBeenCalledWith('/recovery/metric/hrv');
+    expect(mockPush).toHaveBeenCalledWith('/health/vital/hrv');
     await fireEvent.press(screen.getByTestId('row-sleep'));
     expect(mockPush).toHaveBeenCalledWith('/sleep');
   });
@@ -106,11 +107,11 @@ describe('Readiness screen', () => {
     const original = proto.scrollTo;
     proto.scrollTo = scrollTo;
     try {
-      mockParams = { metric: 'temp' };
-      await render(withAppData(<MetricDetailScreen />));
+      mockParams = { vital: 'skin-temperature' };
+      await render(withAppData(<VitalScreen />));
       await fireEvent(screen.getByTestId('pill-wrap-hrv'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 60, height: 40 } } });
       expect(scrollTo).not.toHaveBeenCalled();
-      await fireEvent(screen.getByTestId('pill-wrap-temp'), 'layout', { nativeEvent: { layout: { x: 380, y: 0, width: 110, height: 40 } } });
+      await fireEvent(screen.getByTestId('pill-wrap-skin-temperature'), 'layout', { nativeEvent: { layout: { x: 380, y: 0, width: 110, height: 40 } } });
       expect(scrollTo).toHaveBeenCalledWith({ x: 364, animated: false });
     } finally {
       proto.scrollTo = original;
@@ -189,7 +190,7 @@ describe('Readiness Week to Year ranges', () => {
   });
 });
 
-describe('Metric detail', () => {
+describe('Vital page', () => {
   function withShare(share: Derived): DayRecord[] {
     const last = days[days.length - 1];
     if (last === undefined) throw new Error('no fixture day');
@@ -197,8 +198,8 @@ describe('Metric detail', () => {
   }
 
   it('the HRV page shows the share of beats set aside', async () => {
-    mockParams = { metric: 'hrv' };
-    await render(withAppData(<MetricDetailScreen />, 'en', { days: withShare({ value: 0.034, reason: null, coverage: 0.9, algo: ALGO.hrv }) }));
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { days: withShare({ value: 0.034, reason: null, coverage: 0.9, algo: ALGO.hrv }) }));
     const row = within(screen.getByTestId('row-beats-set-aside'));
     expect(row.getByText('Beats set aside')).toBeTruthy();
     expect(row.getByText('3%')).toBeTruthy();
@@ -207,52 +208,52 @@ describe('Metric detail', () => {
   });
 
   it('the row explains a missing share', async () => {
-    mockParams = { metric: 'hrv' };
-    await render(withAppData(<MetricDetailScreen />, 'nl', { days: withShare({ value: null, reason: 'low-coverage', coverage: null, algo: ALGO.hrv }) }));
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'nl', { days: withShare({ value: null, reason: 'low-coverage', coverage: null, algo: ALGO.hrv }) }));
     expect(within(screen.getByTestId('row-beats-set-aside')).getByText('Weggelaten slagen')).toBeTruthy();
     expect(screen.getByTestId('row-beats-set-aside-why')).toHaveTextContent('Te weinig signaal ›');
     expect(screen.queryByText(/%$/)).toBeNull();
   });
 
   it('shows the share only on the HRV page', async () => {
-    mockParams = { metric: 'rhr' };
-    await render(withAppData(<MetricDetailScreen />, 'en', { days: withShare({ value: 0.034, reason: null, coverage: 0.9, algo: ALGO.hrv }) }));
+    mockParams = { vital: 'resting-heart-rate' };
+    await render(withAppData(<VitalScreen />, 'en', { days: withShare({ value: 0.034, reason: null, coverage: 0.9, algo: ALGO.hrv }) }));
     expect(screen.queryByTestId('row-beats-set-aside')).toBeNull();
   });
 
   it('shows one status chip under the value and the level note as footer', async () => {
-    mockParams = { metric: 'hrv' };
-    await render(withAppData(<MetricDetailScreen />));
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />));
     expect(screen.getAllByTestId('chip-status')).toHaveLength(1);
-    expect(screen.getByTestId('chip-status')).toHaveTextContent(/^(✓ within range|! \d+% (over|under) baseline)$/);
+    expect(screen.getByTestId('chip-status')).toHaveTextContent(/^(✓ within \d+–\d+|! \d+% (over|under) baseline)$/);
     expect(screen.getByTestId('baseline-pct')).toBeTruthy();
     expect(screen.getByTestId('metric-level')).toHaveTextContent(/beat-to-beat timing/);
-    expect(screen.getByText(/^HRV · 30 days$/)).toBeTruthy();
+    expect(screen.getByTestId('night-curve')).toBeTruthy();
   });
 
   it('labels the metric tabs with short names and switches between them', async () => {
-    mockParams = { metric: 'rhr' };
-    await render(withAppData(<MetricDetailScreen />));
-    expect(within(screen.getByTestId('pill-rhr')).getByText('Resting HR')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('pill-spo2'));
-    expect(mockReplace).toHaveBeenCalledWith('/recovery/metric/spo2');
+    mockParams = { vital: 'resting-heart-rate' };
+    await render(withAppData(<VitalScreen />));
+    expect(within(screen.getByTestId('pill-resting-heart-rate')).getByText('Resting HR')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('pill-blood-oxygen'));
+    expect(mockReplace).toHaveBeenCalledWith('/health/vital/blood-oxygen');
   });
 
   it('keeps the past day when switching metrics', async () => {
     const day = days[days.length - 2]?.day;
-    mockParams = { metric: 'rhr', day };
-    await render(withAppData(<MetricDetailScreen />));
-    expect(screen.getByTestId('past-day-label')).toHaveTextContent(formatLongDay(day ?? '', 'en'));
-    await fireEvent.press(screen.getByTestId('pill-spo2'));
-    expect(mockReplace).toHaveBeenCalledWith(`/recovery/metric/spo2?day=${day}`);
+    mockParams = { vital: 'resting-heart-rate', day };
+    await render(withAppData(<VitalScreen />));
+    expect(screen.getByTestId('metric-hero-name')).toHaveTextContent(`Night of ${formatShortDay(day ?? '', 'en')}`);
+    await fireEvent.press(screen.getByTestId('pill-blood-oxygen'));
+    expect(mockReplace).toHaveBeenCalledWith(`/health/vital/blood-oxygen?day=${day}`);
   });
 
   it('shows skin temperature as a deviation and keeps the measured value, in the chosen units', async () => {
     const last = days[days.length - 1];
     if (last === undefined) throw new Error('no fixture day');
     const tempDays = [...days.slice(0, -1), { ...last, skinTempC: { ...last.skinTempC, value: 34, reason: null }, skinTempDeviationC: { ...last.skinTempDeviationC, value: -0.4, reason: null } }];
-    mockParams = { metric: 'temp' };
-    await render(withAppData(<MetricDetailScreen />, 'en', { days: tempDays, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
+    mockParams = { vital: 'skin-temperature' };
+    await render(withAppData(<VitalScreen />, 'en', { days: tempDays, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
     expect(screen.getByTestId('metric-value')).toHaveTextContent('−0.7 °F');
     expect(screen.getByTestId('metric-absolute')).toHaveTextContent('Measured skin temperature: 93.2 °F');
     expect(screen.getByTestId('baseline-range')).toHaveTextContent(/°F$/);

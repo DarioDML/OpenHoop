@@ -57,7 +57,7 @@ import NotificationsScreen from '@/app/home/notifications';
 import WidgetsScreen from '@/app/home/widgets';
 import ReadinessScreen from '@/app/readiness/index';
 import JournalScreen from '@/app/journal/index';
-import MetricDetailScreen from '@/app/recovery/metric/[metric]';
+import VitalScreen from '@/app/health/vital/[vital]';
 import SleepScreen from '@/app/(tabs)/sleep';
 import { AlarmSection } from '@/ui/sleep/tonight/AlarmSection';
 import { PlannerSection } from '@/ui/sleep/tonight/PlannerSection';
@@ -719,18 +719,19 @@ describe('Readiness', () => {
     expect(screen.getByTestId('impacts-empty')).toBeTruthy();
   });
 
-  it('shows the metric detail with a normal range for each metric', async () => {
-    for (const metric of ['hrv', 'rhr', 'resp', 'spo2', 'temp']) {
-      mockParams = { metric };
-      await render(withAppData(<MetricDetailScreen />));
-      expect(screen.getByTestId('metric-detail')).toBeTruthy();
-      expect(screen.getByTestId('chart-metric')).toBeTruthy();
+  it('shows the vital page with a normal range for each vital', async () => {
+    for (const vital of ['hrv', 'resting-heart-rate', 'respiratory-rate', 'blood-oxygen', 'skin-temperature']) {
+      mockParams = { vital };
+      await render(withAppData(<VitalScreen />));
+      expect(screen.getByTestId(`vital-${vital}`)).toBeTruthy();
+      expect(screen.getByTestId('card-baseline')).toBeTruthy();
+      expect(screen.getByTestId('night-curve')).toBeTruthy();
     }
   });
 
   it('rejects an unknown metric', async () => {
-    mockParams = { metric: 'bp' };
-    await render(withAppData(<MetricDetailScreen />));
+    mockParams = { vital: 'bp' };
+    await render(withAppData(<VitalScreen />));
     expect(screen.getByText('This metric does not exist.')).toBeTruthy();
   });
 });

@@ -14,7 +14,7 @@ import { FIXTURE_NOW, withAppData } from './support/appData';
 let mockParams: Record<string, string> = {};
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
@@ -28,7 +28,6 @@ import EcgScreen from '@/app/health/ecg';
 import HeartRateScreen from '@/app/health/heart-rate';
 import MetricsScreen from '@/app/health/metrics';
 import BodyAgeScreen from '@/app/health/body-age';
-import VitalsScreen from '@/app/health/vitals';
 import BreathingScreen from '@/app/health/breathing';
 import { blobPath } from '@/ui/health/BreathBlob';
 import HealthTab from '@/app/(tabs)/health';
@@ -85,24 +84,22 @@ describe('healthDerived', () => {
 });
 
 describe('health screens', () => {
-  it('shows real vitals with a personal range chip', async () => {
-    await render(withAppData(<VitalsScreen />));
-    expect(screen.getByTestId('vitals-hero')).toBeTruthy();
-    expect(screen.getByTestId('vital-hrv-value')).toBeTruthy();
-    expect(screen.getAllByText(/within|above|below|Calibrating/i).length).toBeGreaterThan(0);
+  it('shows real vitals against a personal range on Health', async () => {
+    await render(withAppData(<HealthTab />));
+    expect(screen.getByTestId('health-vitals-title')).toHaveTextContent(/in your range$/);
+    expect(screen.getByTestId('health-vital-hrv-sub')).toHaveTextContent(/range \d+–\d+/);
   });
 
-  it('shows the hub with the metric finder, live tiles and every former entry', async () => {
+  it('shows the finder, every section and the reasons for missing values', async () => {
     await render(withAppData(<HealthTab />));
-    expect(screen.getByTestId('health-find-metric')).toBeTruthy();
-    expect(screen.getByTestId('health-tile-vitals-value')).toBeTruthy();
-    expect(screen.getByTestId('health-tile-stress')).toBeTruthy();
-    expect(screen.getByTestId('health-tile-ecg-missing').props.children).toBe('Needs an MG band');
-    expect(screen.getByTestId('health-tile-labs-missing').props.children).toBe('None entered');
-    expect(screen.getByTestId('health-tile-cycle-missing').props.children).toBe('No periods logged');
-    expect(screen.getByTestId('health-tile-body-missing').props.children).toBe('No weight yet');
-    for (const id of ['heart-rate', 'blood-pressure', 'report', 'breathing', 'journal', 'pillars']) {
-      expect(screen.getByTestId(`health-entry-${id}`)).toBeTruthy();
+    expect(screen.getByTestId('health-find')).toBeTruthy();
+    expect(screen.getByTestId('health-row-stress')).toBeTruthy();
+    expect(screen.getByTestId('health-row-ecg')).toHaveTextContent('Needs an MG band', { exact: false });
+    expect(screen.getByTestId('health-row-labs')).toHaveTextContent('None entered', { exact: false });
+    expect(screen.getByTestId('health-row-cycle')).toHaveTextContent('No periods logged', { exact: false });
+    expect(screen.getByTestId('health-row-body')).toHaveTextContent('No weight yet', { exact: false });
+    for (const id of ['heart-rate', 'blood-pressure', 'report', 'breathing', 'body-age', 'vo2max']) {
+      expect(screen.getByTestId(`health-row-${id}`)).toBeTruthy();
     }
     expect(screen.getByTestId('health-report-button')).toBeTruthy();
   });
@@ -117,29 +114,29 @@ describe('health screens', () => {
         cycle: { periods: [{ id: 1, startDay: '2026-11-10', endDay: '2026-11-14', flow: 2, createdAt: 0 }], symptoms: [], pregnancy: null },
       }),
     );
-    expect(screen.getByTestId('health-tile-labs-value')).toHaveTextContent('1/1');
-    expect(screen.getByTestId('health-tile-body-value')).toHaveTextContent('78.0 kg');
-    expect(screen.getByTestId('health-tile-cycle-value')).toBeTruthy();
+    expect(screen.getByTestId('health-row-labs')).toHaveTextContent('1/1', { exact: false });
+    expect(screen.getByTestId('health-row-body')).toHaveTextContent('78.0 kg', { exact: false });
+    expect(screen.getByTestId('health-row-cycle')).not.toHaveTextContent('No periods logged', { exact: false });
   });
 
-  it('keeps the live card hidden until the band already streams and shows band status and level', async () => {
+  it('keeps the live card hidden until the band already streams and shows the battery chip', async () => {
     const startLive = jest.fn();
-    await render(withAppData(<VitalsScreen />, 'en', { startLive }));
-    expect(screen.queryByTestId('vitals-live')).toBeNull();
-    expect(screen.getByTestId('vitals-band-status')).toBeTruthy();
-    expect(screen.getByTestId('vitals-level')).toBeTruthy();
-    expect(screen.getByTestId('vital-temp')).toBeTruthy();
+    await render(withAppData(<HeartRateScreen />, 'en', { startLive }));
+    expect(screen.queryByTestId('hr-live')).toBeNull();
+    await render(withAppData(<HealthTab />, 'en', { startLive }));
+    expect(screen.getByTestId('battery-chip')).toBeTruthy();
+    expect(screen.getByTestId('health-vital-skin-temperature')).toBeTruthy();
     expect(startLive).not.toHaveBeenCalled();
   });
 
   it('shows the live heart rate while the stream runs', async () => {
-    await render(withAppData(<VitalsScreen />, 'en', { live: { active: true, heartRate: 72, lastRrMs: 830, updatedAt: 1 } }));
-    expect(screen.getByTestId('vitals-live-value')).toHaveTextContent('72 bpm');
+    await render(withAppData(<HeartRateScreen />, 'en', { live: { active: true, heartRate: 72, lastRrMs: 830, updatedAt: 1 } }));
+    expect(screen.getByTestId('hr-live-value')).toHaveTextContent('72 bpm');
   });
 
   it('shows skin temperature in the chosen unit', async () => {
-    await render(withAppData(<VitalsScreen />, 'en', { settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
-    expect(screen.getByTestId('vital-temp')).toHaveTextContent(/°F/);
+    await render(withAppData(<HealthTab />, 'en', { settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
+    expect(screen.getByTestId('health-vital-skin-temperature')).toHaveTextContent(/°F/);
   });
 
   it('shows 24h heart rate stats from the day record and requests the 5-minute series', async () => {

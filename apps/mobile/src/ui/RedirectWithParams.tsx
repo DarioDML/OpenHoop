@@ -6,6 +6,8 @@ export type RedirectTarget =
   | '/band/configuration'
   | '/band/diagnostics'
   | '/band/raw'
+  | '/health'
+  | '/health/body-age'
   | '/health/metrics'
   | '/journal'
   | '/readiness'
@@ -23,9 +25,15 @@ export type RedirectTarget =
 interface Props {
   to: RedirectTarget;
   extra?: Readonly<Record<string, string>>;
+  omit?: readonly string[];
 }
 
-export function RedirectWithParams({ to, extra }: Props) {
+export function useKeptParams(omit: readonly string[] = []): Record<string, string | string[]> {
   const params = useLocalSearchParams<Record<string, string | string[]>>();
-  return <Redirect href={{ pathname: to, params: extra === undefined ? params : { ...params, ...extra } }} />;
+  return omit.length === 0 ? params : Object.fromEntries(Object.entries(params).filter(([key]) => !omit.includes(key)));
+}
+
+export function RedirectWithParams({ to, extra, omit = [] }: Props) {
+  const kept = useKeptParams(omit);
+  return <Redirect href={{ pathname: to, params: extra === undefined ? kept : { ...kept, ...extra } }} />;
 }

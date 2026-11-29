@@ -2,7 +2,7 @@ import type { DayRecord } from '@openhoop/core';
 import { useLocalSearchParams, type Href } from 'expo-router';
 
 import { indexOfDay, isDayString, singleParam } from '@/data/dailyDerived';
-import type { MetricSlug } from '@/ui/daily/metrics';
+import type { VitalRoute } from '@/ui/daily/metrics';
 
 export function dayIndexFor(days: readonly DayRecord[], requested: string | null): number {
   if (requested === null) return days.length - 1;
@@ -26,7 +26,7 @@ export function pastDayOf(days: readonly DayRecord[], index: number): string | n
   return days[index]?.day ?? null;
 }
 
-export type DayRoute = '/readiness' | '/training' | '/sleep' | '/health/vitals' | '/health/stress' | `/recovery/metric/${MetricSlug}`;
+export type DayRoute = '/readiness' | '/training' | '/sleep' | '/health' | '/health/stress' | VitalRoute;
 
 export function withDay(path: DayRoute, pastDay: string | null): Href {
   if (pastDay === null) return path;

@@ -71,6 +71,7 @@ export function LineChart({ data, height = 120, formatTick, emptyLabel, startLab
   });
   if (current) segments.push(current);
 
+  const lone = data.length > 40 ? data.map((v, i) => (v !== null && (data[i - 1] ?? null) === null && (data[i + 1] ?? null) === null ? i : -1)).filter((i) => i >= 0) : [];
   const lastIndex = data.length - 1 - [...data].reverse().findIndex((v) => v !== null);
   const lastValue = data[lastIndex] ?? null;
   const singleX = data.length <= 1 || (startLabel !== undefined && startLabel === endLabel);
@@ -114,6 +115,10 @@ export function LineChart({ data, height = 120, formatTick, emptyLabel, startLab
                     v === null ? null : <Circle key={i} cx={x(i)} cy={y(v)} r={i === lastIndex ? 4.5 : 2} fill={lineColor} />,
                   )
                 : lastValue !== null && <Circle cx={x(lastIndex)} cy={y(lastValue)} r={4.5} fill={lineColor} />}
+              {lone.map((i) => {
+                const v = data[i];
+                return v === null || v === undefined ? null : <Circle key={`lone-${i}`} testID={testID ? `${testID}-point` : undefined} cx={x(i)} cy={y(v)} r={2.5} fill={lineColor} />;
+              })}
             </Svg>
           ) : null}
         </View>

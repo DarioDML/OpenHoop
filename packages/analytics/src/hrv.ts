@@ -14,6 +14,11 @@ export const RHR_LOW_BLOCKS = 3;
 export const HRV_V2_MIN_BEAT_FRACTION = 0.75;
 export const HRV_BEAT_SHARE_PROBES = [0.7, 0.8] as const;
 
+export interface RmssdPoint {
+  t: number;
+  rmssd: number;
+}
+
 export interface HrvNight {
   rmssd: number;
   rejectedShare: number | null;
@@ -46,6 +51,42 @@ class IntervalUnion {
   }
 }
 
+function windowRmssd(rr: number[], meanHr: number, windowS: number): number | null {
+  const expectedBeats = (meanHr / 60) * windowS;
+  if (cleanRr(rr).length < HRV_MIN_BEAT_FRACTION * expectedBeats) return null;
+  return rmssd(rr);
+}
+
+export function rmssdSeries(samples: readonly Sample[], windowS: number): RmssdPoint[] {
+  if (!(windowS > 0)) return [];
+  const sorted = sortedUnique(samples);
+  const origin = sorted[0]?.t;
+  if (origin === undefined) return [];
+  const out: RmssdPoint[] = [];
+  let i = 0;
+  while (i < sorted.length) {
+    const start = origin + Math.floor(((sorted[i]?.t ?? origin) - origin) / windowS) * windowS;
+    const end = start + windowS;
+    const rr: number[] = [];
+    let count = 0;
+    let sum = 0;
+    while (i < sorted.length && (sorted[i]?.t ?? Infinity) < end) {
+      const s = sorted[i];
+      i++;
+      if (s === undefined) continue;
+      if (isValidHr(s.hr)) {
+        count++;
+        sum += s.hr;
+      }
+      for (const x of s.rr) rr.push(x);
+    }
+    if (count === 0) continue;
+    const value = windowRmssd(rr, sum / count, windowS);
+    if (value !== null) out.push({ t: start, rmssd: value });
+  }
+  return out;
+}
+
 export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
   const guard = nightGuard(samples, night);
   if (guard !== null) return fail(guard, ALGO.hrv);
@@ -76,11 +117,9 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
       const count = (hrCount[hi] ?? 0) - (hrCount[lo] ?? 0);
       if (count === 0) continue;
       const meanHr = ((hrSum[hi] ?? 0) - (hrSum[lo] ?? 0)) / count;
-      const expectedBeats = (meanHr / 60) * HRV_WINDOW_S;
       const rr: number[] = [];
       for (let i = lo; i < hi; i++) for (const x of slice[i]?.rr ?? []) rr.push(x);
-      if (cleanRr(rr).length < HRV_MIN_BEAT_FRACTION * expectedBeats) continue;
-      const v = rmssd(rr);
+      const v = windowRmssd(rr, meanHr, HRV_WINDOW_S);
       if (v === null) continue;
       values.push(v);
       covered.add(start, end);

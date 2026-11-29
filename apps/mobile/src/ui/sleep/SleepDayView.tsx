@@ -312,7 +312,7 @@ function NightKpis({ day, epochs }: { day: DayRecord; epochs: NightStages }): Re
         decimals={1}
         chip={rangeChip(resp, index < 0 ? null : baselineAt(days, index, 'respiratoryRate'), 1)}
         caption={coverage === null ? undefined : t('sleep.coverage', { pct: Math.round(coverage * 100) })}
-        href={withDay('/recovery/metric/resp', pastDay)}
+        href={withDay('/health/vital/respiratory-rate', pastDay)}
         level={PARITY.respiratoryRate}
       />
     </View>
@@ -410,7 +410,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
       caption: caption(coverage(day.hrv.coverage)),
       chip: chip(day.hrv.value, 'hrv', 0, 'vital-hrv-chip'),
       level: PARITY.hrv,
-      href: withDay('/recovery/metric/hrv', pastDay),
+      href: withDay('/health/vital/hrv', pastDay),
     },
     {
       testID: 'vital-rhr',
@@ -421,7 +421,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
       caption: caption(coverage(day.restingHr.coverage)),
       chip: chip(day.restingHr.value, 'restingHr', 0, 'vital-rhr-chip'),
       level: PARITY.restingHr,
-      href: withDay('/recovery/metric/rhr', pastDay),
+      href: withDay('/health/vital/resting-heart-rate', pastDay),
     },
     {
       testID: 'vital-spo2',
@@ -432,7 +432,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
       caption: caption(coverage(day.spo2.coverage)),
       chip: chip(day.spo2.value, 'spo2', 1, 'vital-spo2-chip'),
       level: PARITY.spo2,
-      href: withDay('/recovery/metric/spo2', pastDay),
+      href: withDay('/health/vital/blood-oxygen', pastDay),
     },
     {
       testID: 'vital-skin-temp',
@@ -443,7 +443,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
       caption: caption(coverage(day.skinTempC.coverage)),
       chip: chip(temp, 'skinTemp', 1, 'vital-skin-temp-chip'),
       level: PARITY.skinTemp,
-      href: withDay('/recovery/metric/temp', pastDay),
+      href: withDay('/health/vital/skin-temperature', pastDay),
     },
     {
       testID: 'vital-skin-temp-change',
