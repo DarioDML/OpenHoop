@@ -28,7 +28,7 @@ import { FIXTURE_NOW, withAppData } from './support/appData';
 let mockParams: Record<string, string> = {};
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: React.ReactNode }) => children,

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
 import { singleParam } from '@/data/dailyDerived';
@@ -10,14 +10,20 @@ function rangeOf(value: string | null, ranges: readonly RangeKey[]): RangeKey | 
 
 export function useRangeParam(range: RangeKey, setRange: (range: RangeKey) => void, ranges: readonly RangeKey[] = RANGE_KEYS): RangeKey {
   const params = useLocalSearchParams<{ range?: string | string[] }>();
-  const requested = rangeOf(singleParam(params.range), ranges);
-  const applied = useRef<RangeKey | null>(null);
+  const raw = singleParam(params.range);
+  const requested = rangeOf(raw, ranges);
+  const applied = useRef<string | null>(null);
 
   useEffect(() => {
-    if (requested === null || requested === applied.current) return;
-    applied.current = requested;
-    setRange(requested);
-  }, [requested, setRange]);
+    if (raw === null) {
+      applied.current = null;
+      return;
+    }
+    if (raw === applied.current) return;
+    applied.current = raw;
+    if (requested !== null) setRange(requested);
+    router.setParams({ range: undefined });
+  }, [raw, requested, setRange]);
 
-  return requested !== null && requested !== applied.current ? requested : range;
+  return requested !== null && raw !== applied.current ? requested : range;
 }
