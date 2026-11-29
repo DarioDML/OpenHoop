@@ -16,7 +16,7 @@ import { Chip, type ChipTone } from '@/ui/Chip';
 import { Button, RadioRow, Toggle } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
-import { CHARGING_REPORT_FRESH_S, pickDeviceState, type DeviceStateId } from '@/ui/manage/deviceState';
+import { pickDeviceState, type DeviceStateId } from '@/ui/manage/deviceState';
 import { PageHero, StatusDotChip } from '@/ui/manage/PageHero';
 import { NoticeCard } from '@/ui/NoticeCard';
 import { Screen } from '@/ui/Screen';
@@ -227,7 +227,7 @@ export default function BandScreen() {
     charging === null
       ? unknown
       : t('bandPage.status.chargingValue', {
-          state: t(charging.charging && nowS - charging.at < CHARGING_REPORT_FRESH_S ? 'device.status.chargingYes' : 'device.status.chargingNo'),
+          state: t(charging.charging ? 'device.status.chargingYes' : 'device.status.chargingNo'),
           ago: formatAgo(t, nowS, charging.at),
         });
   const lastSyncValue =
