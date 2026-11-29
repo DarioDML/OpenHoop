@@ -2,7 +2,7 @@ import type { DayRecord } from '@openhoop/core';
 
 import { createFixtureDays } from '@/data/fixtureSource';
 import { rangeWindow } from '@/data/viewRange';
-import { chartSeries, monthlyMeans, nightsCounted, nightsIn, stretchesOutside, summarize, vitalWindowRow, weeklyMeans } from '@/data/vitalWindow';
+import { chartSeries, heartRateIn, monthlyMeans, nightsCounted, nightsIn, stretchesOutside, summarize, vitalWindowRow, weeklyMeans } from '@/data/vitalWindow';
 
 import { FIXTURE_NOW } from './support/appData';
 
@@ -70,5 +70,19 @@ describe('a vital over a range', () => {
     expect(row.value).toBe(55);
     expect(row.baseline).toBeNull();
     expect(stretchesOutside(one, 'hrv', nightsIn(one, rangeWindow(one[0]?.day ?? '', 'week'), 'hrv'))).toEqual([]);
+  });
+});
+
+describe('heart rate over a range', () => {
+  it('takes the lowest and highest of the window and the mean of the daily averages', () => {
+    const base = createFixtureDays(FIXTURE_NOW);
+    const days = base.map((day, i) => ({ ...day, heartRate: { ...day.heartRate, min: 50 + (i % 4), avg: 70, max: 150 + i } }));
+    expect(heartRateIn(days, rangeWindow('2026-11-25', 'week'))).toEqual({ min: 51, avg: 70, max: 189 });
+  });
+
+  it('is null without a day that has heart rate', () => {
+    const base = createFixtureDays(FIXTURE_NOW).map((day) => ({ ...day, heartRate: { min: null, avg: null, max: null } }));
+    expect(heartRateIn(base, rangeWindow('2026-11-25', 'month'))).toBeNull();
+    expect(heartRateIn([], rangeWindow('2026-11-25', 'day'))).toBeNull();
   });
 });

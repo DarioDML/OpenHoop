@@ -131,3 +131,27 @@ export function vitalWindowRow(days: readonly DayRecord[], window: RangeWindow, 
   const baseline = lastIndex >= 0 ? baselineAt(days, lastIndex, key) : null;
   return { value, baseline, status: rangeStatus(value, baseline), series: chartSeries(nights, range), lastIndex };
 }
+
+export interface HeartRateRange {
+  min: number;
+  avg: number;
+  max: number;
+}
+
+export function heartRateIn(days: readonly DayRecord[], window: RangeWindow): HeartRateRange | null {
+  let min: number | null = null;
+  let max: number | null = null;
+  const avgs: number[] = [];
+  for (const day of days) {
+    if (day.day < window.from || day.day > window.to) continue;
+    const { avg } = day.heartRate;
+    if (avg === null) continue;
+    avgs.push(avg);
+    const low = day.heartRate.min ?? avg;
+    const high = day.heartRate.max ?? avg;
+    min = min === null ? low : Math.min(min, low);
+    max = max === null ? high : Math.max(max, high);
+  }
+  const average = mean(avgs);
+  return min === null || max === null || average === null ? null : { min, avg: average, max };
+}

@@ -46,7 +46,7 @@ jest.mock('react-native-safe-area-context', () => ({
 import PastDayScreen from '@/app/day/[day]';
 import DatePickerScreen from '@/app/home/date-picker';
 import StressScreen from '@/app/health/stress';
-import VitalsScreen from '@/app/health/vitals';
+import HealthScreen from '@/app/(tabs)/health';
 import VitalScreen from '@/app/health/vital/[vital]';
 
 const days = createFixtureDays(new Date('2026-11-29T12:00:00Z'));
@@ -76,7 +76,7 @@ describe('a past day keeps its day', () => {
     mockParams = { day: PAST };
     await render(withAppData(<PastDayScreen />, 'en', { days }));
     await fireEvent.press(screen.getByTestId('card-vitals'));
-    expect(mockPush).toHaveBeenLastCalledWith(`/health/vitals?day=${PAST}`);
+    expect(mockPush).toHaveBeenLastCalledWith(`/health?day=${PAST}`);
     await fireEvent.press(screen.getByTestId('card-stress'));
     expect(mockPush).toHaveBeenLastCalledWith(`/health/stress?day=${PAST}`);
   });
@@ -85,13 +85,19 @@ describe('a past day keeps its day', () => {
     mockParams = { day: '2026-11-29' };
     await render(withAppData(<PastDayScreen />, 'en', { days }));
     await fireEvent.press(screen.getByTestId('card-vitals'));
-    expect(mockPush).toHaveBeenLastCalledWith('/health/vitals');
+    expect(mockPush).toHaveBeenLastCalledWith('/health');
   });
 
   it('shows the vitals of the day it was opened on', async () => {
     mockParams = { day: PAST };
-    await render(withAppData(<VitalsScreen />, 'en', { days }));
-    expect(screen.getByText(`Last night · ${formatShortDay(PAST, 'en')}`)).toBeTruthy();
+    await render(withAppData(<HealthScreen />, 'en', { days }));
+    expect(screen.getByTestId('range-label')).toHaveTextContent('November 2026');
+    await fireEvent.press(screen.getByTestId('range-day'));
+    expect(screen.getByTestId('range-label')).toHaveTextContent('Fri 27 Nov');
+    const past = days.find((d) => d.day === PAST);
+    expect(screen.getByTestId('health-vital-hrv-sub')).toHaveTextContent(`${Math.round(past?.hrv.value ?? 0)} ms`, { exact: false });
+    await fireEvent.press(screen.getByTestId('health-vital-hrv'));
+    expect(mockPush).toHaveBeenLastCalledWith(`/health/vital/hrv?day=${PAST}`);
   });
 
   it('shows the stress of the day it was opened on', async () => {

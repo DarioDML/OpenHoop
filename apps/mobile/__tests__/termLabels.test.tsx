@@ -48,7 +48,6 @@ import SleepScreen from '@/app/(tabs)/sleep';
 import CycleScreen from '@/app/health/cycle';
 import MetricsScreen from '@/app/health/metrics';
 import ReportScreen from '@/app/health/report';
-import VitalsScreen from '@/app/health/vitals';
 import ReadinessScreen from '@/app/readiness/index';
 import VitalScreen from '@/app/health/vital/[vital]';
 import { METRIC_SPECS, METRIC_SLUGS, VITAL_OF_METRIC } from '@/ui/daily/metrics';
@@ -120,11 +119,11 @@ describe.each(['en', 'nl'] as const)('each metric label is exactly its term name
   const long = (term: TermId): string => names(term, language)[0];
   const short = (term: TermId): string => names(term, language)[1];
 
-  it('Vitals', async () => {
-    await render(withAppData(<VitalsScreen />, language));
+  it('Health vitals, with the short change name on the temperature row', async () => {
+    await render(withAppData(<HealthScreen />, language));
     expectOnlyTermNames(language);
-    for (const term of ['hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp'] as const) expect(screen.getAllByText(long(term)).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('vital-temp')).toHaveTextContent(new RegExp(`${short('skinTempChange')} [+−-]?\\d`));
+    for (const term of ['hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp'] as const) expect(labelOf(term)).toBe(long(term));
+    expect(screen.getByTestId('health-vital-skin-temperature-sub')).toHaveTextContent(new RegExp(`${short('skinTempChange')} [+−-]?\\d`));
   });
 
   it('the metric list', async () => {
@@ -183,7 +182,9 @@ describe.each(['en', 'nl'] as const)('each metric label is exactly its term name
 
   it('Health', async () => {
     await render(withAppData(<HealthScreen />, language));
-    expect(within(screen.getByTestId('health-entry-heart-rate')).getByText(long('heartRate'))).toBeTruthy();
+    expect(within(screen.getByTestId('health-row-heart-rate')).getByText(long('heartRate'))).toBeTruthy();
+    expect(within(screen.getByTestId('health-row-stress')).getByText(long('stress'))).toBeTruthy();
+    expect(within(screen.getByTestId('health-row-vo2max')).getByText(long('vo2max'))).toBeTruthy();
   });
 
   it('the health report', async () => {

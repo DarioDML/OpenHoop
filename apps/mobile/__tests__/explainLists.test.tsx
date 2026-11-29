@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import VitalScreen from '@/app/health/vital/[vital]';
 import MetricsScreen from '@/app/health/metrics';
-import VitalsScreen from '@/app/health/vitals';
+import HealthScreen from '@/app/(tabs)/health';
 import { createFixtureDevice } from '@/data/fixtureSource';
 import { CATALOGUE } from '@/data/healthDerived';
 import { TERMS, termLine } from '@/data/terms';
@@ -19,7 +19,7 @@ const mockPush = jest.fn();
 const mockParams: { value: Record<string, string> } = { value: {} };
 
 jest.mock('expo-router', () => ({
-  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams.value,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
@@ -64,12 +64,11 @@ describe('explain on lists', () => {
     expect(within(screen.getByTestId('about-sheet')).getByText('Heart rate variability')).toBeTruthy();
   });
   it('explains vitals in place on the first night', async () => {
-    await render(wrap(<VitalsScreen />));
-    expect(screen.getByTestId('vitals-ranges-after')).toHaveTextContent('Your usual ranges show after 4 nights');
-    expect(screen.getByText('Tap a name to see what it means.')).toBeTruthy();
-    expect(within(screen.getByTestId('vital-hrv')).getByText('Rest signal from your heartbeat')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('vital-hrv-name'));
+    await render(wrap(<HealthScreen />));
+    expect(screen.getByTestId('health-vitals-nights-left')).toHaveTextContent('Your ranges show after 4 nights', { exact: false });
+    await fireEvent.press(screen.getByTestId('health-vital-hrv-name'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
   });
   it('keeps All metrics rows compact and moves the one-liner into the About sheet', async () => {
     await render(wrap(<MetricsScreen />));

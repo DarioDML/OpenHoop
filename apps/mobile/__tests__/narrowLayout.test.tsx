@@ -39,7 +39,7 @@ import SafetyLockScreen from '@/app/settings/safety-lock';
 import LoadScreen from '@/app/(tabs)/training';
 import WelcomeScreen from '@/app/onboarding/index';
 import { ConnectionSettings } from '@/ui/settings/sections/ConnectionSettings';
-import VitalsScreen from '@/app/health/vitals';
+import HealthScreen from '@/app/(tabs)/health';
 import HapticAlarmScreen from '@/app/sleep/alarm';
 import ReadinessScreen from '@/app/readiness/index';
 import { ALGO } from '@openhoop/analytics';
@@ -101,23 +101,18 @@ describe('screens at S24 size', () => {
     expect(within(screen.getByTestId('accuracy-result-readiness-text')).queryByTestId('accuracy-result-readiness-status')).toBeNull();
   });
 
-  it('uses the long vitals names on the tiles', async () => {
+  it('uses the long vitals names on the Health rows', async () => {
     s24();
-    await render(withAppData(<VitalsScreen />));
-    expect(within(screen.getByTestId('vital-rhr')).getByText('Resting heart rate')).toBeTruthy();
-    expect(within(screen.getByTestId('vital-resp')).getByText('Respiratory rate')).toBeTruthy();
+    await render(withAppData(<HealthScreen />));
+    expect(within(screen.getByTestId('health-vital-resting-heart-rate')).getByText('Resting heart rate')).toBeTruthy();
+    expect(within(screen.getByTestId('health-vital-respiratory-rate')).getByText('Respiratory rate')).toBeTruthy();
   });
 
-  it('keeps the whole unit beside the value and gives the label the full tile width', async () => {
+  it('keeps the whole unit in the Health row and the name on its own line', async () => {
     s24();
-    await render(withAppData(<VitalsScreen />));
-    const unit = screen.getByTestId('vital-resp-unit');
-    expect(unit).toHaveTextContent('/min');
-    expect(unit).toHaveStyle({ flexShrink: 0 });
-    const icons = screen.getByTestId('vital-resp-icons');
-    expect(within(icons).getByText('B')).toBeTruthy();
-    expect(within(icons).queryByTestId('vital-resp-name')).toBeNull();
-    expect(within(screen.getByTestId('vital-resp-label')).getByTestId('vital-resp-name')).toBeTruthy();
+    await render(withAppData(<HealthScreen />));
+    expect(screen.getByTestId('health-vital-respiratory-rate-sub')).toHaveTextContent('/min', { exact: false });
+    expect(within(screen.getByTestId('health-vital-respiratory-rate-name')).getByText('Respiratory rate')).toBeTruthy();
   });
 });
 
