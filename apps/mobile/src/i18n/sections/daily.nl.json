@@ -19,7 +19,6 @@
   "brief.debt": "Je slaapschuld is {debt}.",
   "brief.bedtime": "Voor {need} slaap en wakker worden rond {wake}, lig je rond {bed} in bed.",
   "brief.workouts": "Trainingen vandaag: {count}.",
-  "home.profile": "Open profiel",
   "home.streak": "Reeks van {count} dagen",
   "home.battery": "Batterij van de band {percent}%",
   "home.notifications": "Meldingen",
@@ -504,5 +503,9 @@
   "home.week.nightsCountOne": "1 nacht",
   "home.week.noGoals": "Je weekplan heeft nog geen doelen.",
   "home.week.setUp": "Stel je plan in",
-  "home.pickNoReadiness": "geen paraatheid"
+  "home.pickNoReadiness": "geen paraatheid",
+  "home.openYou": "Open Jij: profiel en instellingen",
+  "home.openBand": "Open Band",
+  "home.find": "Zoek een meetwaarde of instelling",
+  "home.eveningTeaser": "Hoe vandaag ging: belasting, stappen, dagboek en je bedtijd vanavond."
 }

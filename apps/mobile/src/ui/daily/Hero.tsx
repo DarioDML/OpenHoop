@@ -282,7 +282,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
             explain={v.readinessTarget}
             building={v.building}
             caption={v.bandLabel}
-            href={withDay('/recovery', pastDay)}
+            href={withDay('/readiness', pastDay)}
             size={compactRingSize}
           />
           <View style={{ flex: 1, gap: spacing.md }}>
@@ -298,7 +298,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
               label={t('score.load')}
               value={v.load.value === null ? null : formatNumber(v.load.value, 1, language)}
               unit=""
-              href={withDay('/load', pastDay)}
+              href={withDay('/training', pastDay)}
               explain={v.loadTarget}
               caption={v.load.soFar ? t('load.soFar') : null}
               testID="stat-load"
@@ -344,7 +344,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
           explain={v.readinessTarget}
           building={v.building}
           caption={v.bandLabel}
-          href={withDay('/recovery', pastDay)}
+          href={withDay('/readiness', pastDay)}
           size={ringSize}
         />
         <HeroRing
@@ -358,7 +358,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
           explain={v.loadTarget}
           caption={v.load.soFar ? t('load.soFar') : null}
           a11yLabel={v.load.soFar && v.load.value !== null ? t('load.soFarA11y', { value: formatNumber(v.load.value, 1, language), max: LOAD_MAX }) : undefined}
-          href={withDay('/load', pastDay)}
+          href={withDay('/training', pastDay)}
           size={ringSize}
         />
       </View>

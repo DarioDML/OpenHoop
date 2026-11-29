@@ -26,7 +26,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import LoadScreen from '@/app/load/index';
+import LoadScreen from '@/app/(tabs)/training';
 import LoadTargetScreen from '@/app/load/target';
 import LoadTrendsScreen from '@/app/load/trends';
 import LoadWeekScreen from '@/app/load/week';

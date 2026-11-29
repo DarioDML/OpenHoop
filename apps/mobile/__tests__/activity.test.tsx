@@ -42,7 +42,7 @@ import AddActivityScreen from '@/app/activity/add';
 import ActivityDetailsScreen from '@/app/activity/details';
 import LiveActivityScreen from '@/app/activity/live';
 import StartActivityScreen from '@/app/activity/start';
-import LoadScreen from '@/app/load/index';
+import LoadScreen from '@/app/(tabs)/training';
 import LoadTargetScreen from '@/app/load/target';
 import LoadTrendsScreen from '@/app/load/trends';
 import LoadWeekScreen from '@/app/load/week';

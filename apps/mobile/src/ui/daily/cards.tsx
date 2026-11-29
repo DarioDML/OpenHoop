@@ -45,7 +45,7 @@ import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
 import { entryHref, entryTitle } from '@/ui/activity/entries';
 
 import { GoalSeal, IconTile, ProgressBar, SectionTitle, WeekDots, useRangeChip, weekDotsMinWidth } from './bits';
-import { briefLines, tonightBedtime } from './briefText';
+import { briefLines, briefSlot, tonightBedtime } from './briefText';
 import { METRIC_SPECS, TILE_LABEL, slugForTile } from './metrics';
 
 interface DayProps {
@@ -215,17 +215,26 @@ export function StressCard({ days, index, big = false }: TileCardProps) {
 export function MorningBriefCard({ days, index }: DayProps) {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const lines = briefLines(t, language, days, index);
+  const evening = briefSlot(new Date(), index === days.length - 1) === 'evening';
+  const lines = evening ? [] : briefLines(t, language, days, index);
   return (
-    <Card href="/home/morning-brief" testID="card-brief" accessibilityLabel={t('home.brief')} style={{ gap: 12 }}>
+    <Card
+      href={evening ? '/home/evening-review' : '/home/morning-brief'}
+      testID="card-brief"
+      accessibilityLabel={evening ? t('home.evening') : t('home.brief')}
+      style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Icon name="sun" color={colors.gold} size={22} />
-        <AppText variant="cardTitle" style={{ flex: 1 }}>
-          {t('home.brief')}
+        <Icon name={evening ? 'moon' : 'sun'} color={evening ? colors.purple : colors.gold} size={22} />
+        <AppText variant="cardTitle" style={{ flex: 1 }} testID={evening ? 'card-brief-evening' : undefined}>
+          {evening ? t('home.evening') : t('home.brief')}
         </AppText>
         <Icon name="chevronRight" color={colors.textMuted} size={18} />
       </View>
-      {lines.length > 0 ? (
+      {evening ? (
+        <AppText variant="lead" soft>
+          {t('home.eveningTeaser')}
+        </AppText>
+      ) : lines.length > 0 ? (
         <AppText variant="lead" soft numberOfLines={3}>
           {lines.map((line) => line.text).join(' ')}
         </AppText>
@@ -234,9 +243,18 @@ export function MorningBriefCard({ days, index }: DayProps) {
           {t('home.briefEmpty')}
         </AppText>
       )}
-      <AppText variant="cap" color={colors.purple}>
-        {t('home.readMore')} →
-      </AppText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <AppText variant="cap" color={colors.purple}>
+          {t('home.readMore')} →
+        </AppText>
+        {evening ? (
+          <Pressable accessibilityRole="link" onPress={() => router.push('/home/morning-brief')} hitSlop={8} testID="card-brief-morning" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <AppText variant="cap" muted>
+              {t('home.brief')}
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
     </Card>
   );
 }
@@ -716,7 +734,7 @@ export function DashboardGrid({ days, index }: DayProps) {
               unit={t('calories.unit')}
               level={PARITY.calories}
               explain={explainOf('calories')}
-              href="/load"
+              href="/training"
               caption={t('calories.estimate')}
             />
           );

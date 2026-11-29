@@ -259,10 +259,7 @@
   "common.seeAll": "Alles zien",
   "common.readMore": "Lees meer",
   "common.learnMore": "Meer weten",
-  "tabs.home": "Home",
   "tabs.health": "Gezondheid",
-  "tabs.community": "Community",
-  "tabs.more": "Meer",
   "a11y.actionCenter": "Actiecentrum openen",
   "a11y.coach": "Coach openen",
   "notBuilt.title": "Nog niet gebouwd",
@@ -277,5 +274,6 @@
   "readiness.low": "Laag",
   "error.healthConnect": "Health Connect kon niet geopend worden.",
   "error.healthConnectSync": "De sync met Health Connect is niet afgerond. Er ging niets verloren op deze telefoon; probeer het opnieuw.",
-  "settings.sourceBand": "De echte band is de band die je draagt, gelezen via Bluetooth. De gegevens blijven op deze telefoon, tenzij je een netwerkfunctie aanzet."
+  "settings.sourceBand": "De echte band is de band die je draagt, gelezen via Bluetooth. De gegevens blijven op deze telefoon, tenzij je een netwerkfunctie aanzet.",
+  "tabs.training": "Training"
 }

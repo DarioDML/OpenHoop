@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 
 import { AppText } from './AppText';
@@ -11,16 +12,33 @@ import { useLayout } from './layout';
 import { GradientFill } from './Screen';
 import { radius, useTheme } from './theme';
 
-const TAB_ICONS: Readonly<Record<string, IconName>> = {
-  index: 'home',
-  health: 'health',
-  community: 'community',
-  more: 'more',
-};
+export const TABS = [
+  { name: 'index', title: 'tabs.today', icon: 'home' },
+  { name: 'sleep', title: 'tabs.sleep', icon: 'moon' },
+  { name: 'training', title: 'tabs.training', icon: 'bolt' },
+  { name: 'health', title: 'tabs.health', icon: 'heart' },
+] as const satisfies readonly { name: string; title: TranslationKey; icon: IconName }[];
+
+const TAB_ICONS: Readonly<Record<string, IconName>> = Object.fromEntries(TABS.map((tab) => [tab.name, tab.icon]));
+
+export interface TabItem {
+  key: string;
+  name: string;
+  label: string;
+  focused: boolean;
+}
 
 const SHADOW = { shadowColor: '#000000', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 12 }, elevation: 12 } as const;
 
 export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
+  const items: TabItem[] = state.routes.map((route, index) => {
+    const title = descriptors[route.key]?.options.title;
+    return { key: route.key, name: route.name, label: typeof title === 'string' ? title : route.name, focused: state.index === index };
+  });
+  return <TabBarView items={items} onSelect={navigateToTab} />;
+}
+
+export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onSelect: (key: string) => void }) {
   const { colors } = useTheme();
   const { t } = useT();
   const insets = useSafeAreaInsets();
@@ -31,25 +49,23 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
   const barHeight = compact ? 60 : 64;
 
   const tab = (index: number) => {
-    const route = state.routes[index];
-    if (!route) return null;
-    const descriptor = descriptors[route.key];
-    const focused = state.index === index;
-    const label = typeof descriptor?.options.title === 'string' ? descriptor.options.title : route.name;
+    const item = items[index];
+    if (!item) return null;
+    const { focused, label } = item;
     const color = focused ? colors.text : colors.textMuted;
     const onPress = (): void => {
-      if (!focused) navigateToTab(route.key);
+      if (!focused) onSelect(item.key);
     };
     return (
       <Pressable
-        key={route.key}
+        key={item.key}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
         accessibilityLabel={label}
-        testID={`tab-${route.name}`}
+        testID={`tab-${item.name}`}
         onPress={onPress}
         style={{ flex: 1, minWidth: 44, alignItems: 'center', justifyContent: 'center', gap: 2, height: 56, paddingHorizontal: 2 }}>
-        <Icon name={TAB_ICONS[route.name] ?? 'home'} color={color} fill={focused && route.name === 'index' ? color : 'none'} />
+        <Icon name={TAB_ICONS[item.name] ?? 'home'} color={color} fill={focused && item.name === 'index' ? color : 'none'} />
         <AppText
           variant="caption"
           color={color}

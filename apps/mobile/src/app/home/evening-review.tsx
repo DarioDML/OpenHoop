@@ -191,7 +191,7 @@ export default function EveningReviewScreen() {
         tile={tile(colors, 'load', 'info')}
         title={t('evening.load.title', { value: formatNumber(load.value, 1, language) })}
         sub={loadSub()}
-        onPress={() => router.push('/load')}
+        onPress={() => router.push('/training')}
         right={mark === null ? null : <TonePill label={t(mark.key)} tone={mark.tone} testID="behaviour-load-mark" />}
       />,
     );
@@ -226,7 +226,7 @@ export default function EveningReviewScreen() {
         tile={tile(colors, 'run', 'info')}
         title={t('brief.workouts', { count: workouts.length })}
         sub={t('evening.workouts.sub')}
-        onPress={() => router.push('/load')}
+        onPress={() => router.push('/training')}
       />,
     );
   }

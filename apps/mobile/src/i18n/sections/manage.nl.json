@@ -787,5 +787,10 @@
   "calc.accuracy.row": "{name} · {count} berekeningen om uit te kiezen",
   "appSettings.presetLabel": "Hoeveel meldingen",
   "aboutx.sourceLabel": "{repo} op GitHub",
-  "import.importDaysOne": "1 dag importeren"
+  "import.importDaysOne": "1 dag importeren",
+  "you.title": "Jij",
+  "you.todayWidgets": "Vandaag en widgets",
+  "you.todayLayout": "Indeling van Vandaag",
+  "you.community": "Community",
+  "you.teams": "Teams"
 }

@@ -41,7 +41,7 @@ import AddActivityScreen from '@/app/activity/add';
 import ActivityDetailsScreen from '@/app/activity/details';
 import EditActivityScreen from '@/app/activity/edit';
 import LiveActivityScreen from '@/app/activity/live';
-import LoadScreen from '@/app/load/index';
+import LoadScreen from '@/app/(tabs)/training';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const NOW_S = Math.floor(FIXTURE_NOW.getTime() / 1000);

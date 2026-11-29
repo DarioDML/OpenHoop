@@ -1181,5 +1181,6 @@
   "term.vo2max.body": "VO₂max is de meeste zuurstof die je lichaam per kilogram per minuut kan gebruiken bij volle inspanning. Hoger betekent fitter. OpenHoop schat hem uit je rust- en maximale hartslag; een labotest meet hem.",
   "term.vo2max.full": "Maximale zuurstofopname",
   "term.vo2max.line": "Hoeveel zuurstof je lichaam kan gebruiken bij volle inspanning, geschat uit je hartslag.",
-  "term.vo2max.method": "Formule van Uth et al. 2004 uit rust- en maximale hartslag. De gewone fout is enkele mL/kg/min."
+  "term.vo2max.method": "Formule van Uth et al. 2004 uit rust- en maximale hartslag. De gewone fout is enkele mL/kg/min.",
+  "health.hub.notAvailable": "Niet beschikbaar"
 }

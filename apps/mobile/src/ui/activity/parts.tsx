@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { useAppData } from '@/data/context';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { AppHeader } from '@/ui/AppHeader';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
@@ -121,12 +122,13 @@ interface NoDataProps {
   title: string;
   tint?: Tint;
   notFound?: boolean;
+  tabRoot?: boolean;
 }
 
-export function NoDataScreen({ title, tint = 'load', notFound = false }: NoDataProps) {
+export function NoDataScreen({ title, tint = 'load', notFound = false, tabRoot = false }: NoDataProps) {
   const { t } = useT();
   return (
-    <Screen tint={tint} header={<TopBar title={title} />}>
+    <Screen tint={tint} withTabBar={tabRoot} header={tabRoot ? <AppHeader title={title} search /> : <TopBar title={title} />}>
       <Card>
         <AppText variant="title">{notFound ? t('activity.notFound.title') : t('empty.title')}</AppText>
         <AppText variant="body" muted>

@@ -787,5 +787,10 @@
   "calc.accuracy.row": "{name} · {count} calculations to choose from",
   "appSettings.presetLabel": "How many notifications",
   "aboutx.sourceLabel": "{repo} on GitHub",
-  "import.importDaysOne": "Import 1 day"
+  "import.importDaysOne": "Import 1 day",
+  "you.title": "You",
+  "you.todayWidgets": "Today and widgets",
+  "you.todayLayout": "Today layout",
+  "you.community": "Community",
+  "you.teams": "Teams"
 }

@@ -75,7 +75,7 @@ describe('first week on home', () => {
     expect(screen.getByTestId('why-sheet')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('why-sheet-backdrop'));
     await fireEvent.press(screen.getByTestId('ring-readiness-label'));
-    expect(mockPush).toHaveBeenCalledWith('/recovery');
+    expect(mockPush).toHaveBeenCalledWith('/readiness');
   });
   it('keeps a past day free of so far, nights left and the first-week card', async () => {
     mockParams.value = { day: '2026-11-26' };

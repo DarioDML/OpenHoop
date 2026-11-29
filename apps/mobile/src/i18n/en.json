@@ -259,10 +259,7 @@
   "common.seeAll": "See all",
   "common.readMore": "Read more",
   "common.learnMore": "Learn more",
-  "tabs.home": "Home",
   "tabs.health": "Health",
-  "tabs.community": "Community",
-  "tabs.more": "More",
   "a11y.actionCenter": "Open action center",
   "a11y.coach": "Open coach",
   "notBuilt.title": "Not built yet",
@@ -277,5 +274,6 @@
   "readiness.low": "Low",
   "error.healthConnect": "Health Connect could not be opened.",
   "error.healthConnectSync": "Health Connect sync did not finish. Nothing on this phone was lost; try again.",
-  "settings.sourceBand": "The real band is the band you wear, read over Bluetooth. Its data stays on this phone unless you turn on a network feature."
+  "settings.sourceBand": "The real band is the band you wear, read over Bluetooth. Its data stays on this phone unless you turn on a network feature.",
+  "tabs.training": "Training"
 }

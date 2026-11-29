@@ -34,8 +34,7 @@ jest.mock('expo-web-browser', () => ({
 
 const openSheet = jest.mocked(WebBrowser.openBrowserAsync);
 
-import CommunityScreen from '@/app/(tabs)/community';
-import MoreScreen from '@/app/(tabs)/more';
+import YouScreen from '@/app/you/index';
 import CalibrationScreen from '@/app/onboarding/calibration';
 import SetupScreen from '@/app/onboarding/setup';
 import WelcomeScreen from '@/app/onboarding/index';
@@ -44,7 +43,7 @@ import AccuracyScreen from '@/app/settings/accuracy';
 import AppSettingsScreen from '@/app/settings/app';
 import BatteryPackScreen from '@/app/settings/battery-pack';
 import ConnectProviderScreen from '@/app/settings/connect-provider';
-import DeviceSettingsScreen from '@/app/settings/device';
+import DeviceSettingsScreen from '@/app/band/index';
 import IntegrationsScreen from '@/app/settings/integrations';
 import PrivacyScreen from '@/app/settings/privacy';
 import SafetyLockScreen from '@/app/settings/safety-lock';
@@ -57,11 +56,11 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('More', () => {
+describe('You', () => {
   it('shows the real device model and battery, and a neutral profile row without a name', async () => {
     const device = createFixtureDevice(FIXTURE_NOW);
-    await render(withAppData(<MoreScreen />));
-    expect(screen.getByTestId('more-device')).toBeTruthy();
+    await render(withAppData(<YouScreen />));
+    expect(screen.getByTestId('you-device')).toBeTruthy();
     if (device.model !== null) expect(screen.getByText(new RegExp(device.model))).toBeTruthy();
     expect(screen.getByText('Your profile')).toBeTruthy();
     expect(screen.queryByText('Dario')).toBeNull();
@@ -69,22 +68,22 @@ describe('More', () => {
 
   it('greets by the stored name', async () => {
     const base = fixtureAppData();
-    await render(withAppData(<MoreScreen />, 'en', { userData: { ...base.userData, name: 'Alex' } }));
+    await render(withAppData(<YouScreen />, 'en', { userData: { ...base.userData, name: 'Alex' } }));
     expect(screen.getByText('Alex')).toBeTruthy();
     expect(screen.getByText('A')).toBeTruthy();
   });
 
   it('opens Help on the terms page and shows the version under About', async () => {
-    await render(withAppData(<MoreScreen />));
+    await render(withAppData(<YouScreen />));
     expect(screen.getByText('v1.2.3 · open source')).toBeTruthy();
     expect(screen.getByText('Profile, level and streaks')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('more-help'));
+    await fireEvent.press(screen.getByTestId('you-help'));
     expect(router.push).toHaveBeenCalledWith('/settings/terms');
   });
 
   it('shows no device value when nothing is known', async () => {
     const base = fixtureAppData();
-    await render(withAppData(<MoreScreen />, 'en', { device: { ...base.device, model: null, batteryPercent: null } }));
+    await render(withAppData(<YouScreen />, 'en', { device: { ...base.device, model: null, batteryPercent: null } }));
     expect(screen.queryByText(/%/)).toBeNull();
   });
 });
@@ -225,7 +224,7 @@ describe('Safety lock', () => {
 
 describe('Not built screens', () => {
   it.each([
-    ['community', CommunityScreen, 'not-built-community'],
+    ['you', YouScreen, 'not-built-community'],
   ])('%s shows the not built notice', async (_name, Screen, testID) => {
     await render(withAppData(<Screen />));
     expect(screen.getByTestId(testID)).toBeTruthy();
