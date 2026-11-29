@@ -16,10 +16,12 @@ interface Props {
   muted?: boolean;
   icon?: boolean;
   numberOfLines?: number;
+  onPress?: () => void;
+  accessibilityLabel?: string;
   testID?: string;
 }
 
-export function MetricName({ target, label, variant = 'capSmall', muted = true, icon = true, numberOfLines = 2, testID }: Props): ReactElement {
+export function MetricName({ target, label, variant = 'capSmall', muted = true, icon = true, numberOfLines = 2, onPress, accessibilityLabel, testID }: Props): ReactElement {
   const { t } = useT();
   const { colors } = useTheme();
   const explain = useExplain();
@@ -27,8 +29,8 @@ export function MetricName({ target, label, variant = 'capSmall', muted = true, 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('explain.whatIs', { name })}
-      onPress={() => explain.about(target)}
+      accessibilityLabel={accessibilityLabel ?? t('explain.whatIs', { name })}
+      onPress={onPress ?? (() => explain.about(target))}
       testID={testID}
       style={{ minHeight: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
       <WordFitText variant={variant} muted={muted} numberOfLines={numberOfLines} style={{ flexShrink: 1 }}>

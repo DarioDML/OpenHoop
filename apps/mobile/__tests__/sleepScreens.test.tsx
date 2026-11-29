@@ -11,6 +11,7 @@ import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
 import type { AlarmView } from '@/data/types';
 
 import { FIXTURE_NOW, fixtureAlarmActions, withAppData } from './support/appData';
+import { regularityDays } from './support/regularityDays';
 
 let mockParams: Record<string, string | string[] | undefined> = {};
 const mockPush = jest.fn();
@@ -146,6 +147,70 @@ describe('Last night', () => {
     expect(screen.queryByTestId('card-time-in-stage')).toBeNull();
     await fireEvent.press(screen.getByTestId('link-edit-sleep'));
     expect(mockPush).toHaveBeenCalledWith(`/sleep/edit?day=${thin?.day}`);
+  });
+});
+
+describe('Sleep regularity card', () => {
+  const cardText = (): string => {
+    const node = screen.getByTestId('card-regularity');
+    const parts: string[] = [];
+    const walk = (n: unknown): void => {
+      if (typeof n === 'string') parts.push(n);
+      else if (Array.isArray(n)) n.forEach(walk);
+      else if (typeof n === 'object' && n !== null && 'children' in n) walk((n as { children: unknown }).children);
+    };
+    walk(node.children);
+    return parts.join(' ');
+  };
+
+  it('the card shows the index', async () => {
+    await render(withAppData(<SleepScreen />, 'en', { days: regularityDays({ lateNightH: { 12: 2 }, napAtH: { 10: 14 } }) }));
+    expect(screen.getByTestId('regularity-value')).toHaveTextContent(/^\d+$/);
+    expect(screen.getByTestId('regularity-summary')).toHaveTextContent(/^How alike your last 7 days were in sleep and wake timing, naps included\. The week before: 100\.$/);
+    expect(screen.getByTestId('regularity-note')).toHaveTextContent("Monday's late night and Sunday's nap made the days less alike.");
+    expect(screen.getAllByTestId(/^regularity-row-/)).toHaveLength(7);
+    expect(screen.getByTestId('regularity-legend')).toHaveTextContent(/Asleep.*Awake.*No data/);
+    expect(screen.queryByTestId('regularity-expected')).toBeNull();
+  });
+
+  it('the card shows a day without data as missing, not awake', async () => {
+    await render(withAppData(<SleepScreen />, 'nl', { days: regularityDays({ missing: [10] }) }));
+    expect(screen.getByTestId('regularity-value')).toHaveTextContent('100');
+    expect(screen.getByTestId('regularity-note')).toHaveTextContent('Zondag heeft geen gegevens. Die dag telt niet mee en wordt niet als wakker geteld.');
+    await fireEvent.press(screen.getByTestId('regularity-name'));
+    expect(screen.getByTestId('regularity-sheet-now-sub')).toHaveTextContent('Op 100. Berekend uit 6 dagen, zondag niet meegeteld.');
+  });
+
+  it('the card shows the days still needed', async () => {
+    await render(withAppData(<SleepScreen />, 'en', { days: regularityDays({ count: 4 }) }));
+    expect(screen.getByTestId('regularity-needs')).toHaveTextContent('Needs 3 more days');
+    expect(screen.getByTestId('regularity-needs-body')).toHaveTextContent('Sleep regularity compares each day with the next, so it needs 5 days of data in the last 7. You have 2.');
+    expect(screen.getByTestId('regularity-expected')).toHaveTextContent(/Expected Sat 28 Nov.*If you wear the band day and night until then\./);
+    expect(screen.getByTestId('regularity-row-2026-11-19-none')).toBeTruthy();
+    expect(screen.queryByTestId('regularity-value')).toBeNull();
+  });
+
+  it('opens its explain sheet with both weeks and the sources', async () => {
+    await render(withAppData(<SleepScreen />, 'en', { days: regularityDays() }));
+    await fireEvent.press(screen.getByTestId('regularity-name'));
+    const sheet = screen.getByTestId('regularity-sheet');
+    expect(sheet).toHaveTextContent(/The Sleep Regularity Index takes pairs of moments exactly 24 hours apart/);
+    expect(screen.getByTestId('regularity-sheet-now')).toHaveTextContent('100');
+    expect(screen.getByTestId('regularity-sheet-now-sub')).toHaveTextContent('Out of 100, 19 to 25 Nov');
+    expect(screen.getByTestId('regularity-sheet-before')).toHaveTextContent('100');
+    expect(screen.getByTestId('regularity-sheet-before-sub')).toHaveTextContent('12 to 18 Nov');
+    expect(sheet).toHaveTextContent(/A study of about 60,000 people found a median of 81\./);
+    expect(sheet).toHaveTextContent(/Left out, never counted as awake\./);
+    expect(screen.getByTestId('regularity-sheet-basis')).toHaveTextContent('Based on: Phillips 2017; Windred 2024');
+  });
+
+  it('the card never calls a value good or bad', async () => {
+    for (const week of [{}, { count: 4 }, { missing: [10] }, { lateNightH: { 12: 2 } }]) {
+      for (const language of ['en', 'nl'] as const) {
+        await render(withAppData(<SleepScreen />, language, { days: regularityDays(week) }));
+        expect(cardText()).not.toMatch(/good|bad|poor|great|excellent|healthy|optimal|goed|slecht|gezond|uitstekend|optimaal/i);
+      }
+    }
   });
 });
 
