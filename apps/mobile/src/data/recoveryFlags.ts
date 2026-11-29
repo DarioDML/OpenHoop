@@ -1,6 +1,6 @@
 import { HRV_TREND_MIN_NIGHTS, HRV_TREND_REFERENCE, HRV_TREND_WINDOW, OFF_NIGHT_Z } from '@openhoop/analytics';
 import type { HrvTrendStatus, OffNightCheck, OffNightSignal } from '@openhoop/analytics';
-import type { DayRecord, Derived } from '@openhoop/core';
+import type { DayRecord, Derived, HrvTrendRecord } from '@openhoop/core';
 
 import type { TranslationKey } from '@/i18n';
 
@@ -30,7 +30,7 @@ export interface OffNightRow {
 
 export interface OffNightView {
   level: 'first' | 'repeat';
-  signals: readonly { label: TranslationKey; z: number }[];
+  signals: readonly { signal: OffNightSignal; label: TranslationKey; z: number }[];
   rows: readonly OffNightRow[];
   compared: number;
   outside: number;
@@ -99,7 +99,7 @@ export function offNightView(days: readonly DayRecord[], index: number): OffNigh
   const rows = flag.checks.map((check) => rowOf(day, check));
   return {
     level: flag.level,
-    signals: flag.signals.map((s) => ({ label: OFF_NIGHT_LABELS[s.signal], z: s.z })),
+    signals: flag.signals.map((s) => ({ signal: s.signal, label: OFF_NIGHT_LABELS[s.signal], z: s.z })),
     rows,
     compared: rows.filter((r) => r.status === 'outside' || r.status === 'within').length,
     outside: rows.filter((r) => r.status === 'outside').length,
@@ -121,8 +121,8 @@ export interface HrvWeekNight {
 
 export type HrvTrendView =
   | { kind: 'status'; status: HrvTrendStatus; meanMs: number; lowMs: number; highMs: number; streakDays: number; chart: readonly HrvTrendPoint[] }
-  | { kind: 'building'; meanMs: number | null; have: number; need: number; more: number; chart: readonly HrvTrendPoint[] }
-  | { kind: 'needs'; week: readonly HrvWeekNight[]; recorded: number; more: number; offWrist: boolean }
+  | { kind: 'building'; meanMs: number | null; nights: number; have: number; need: number; more: number; chart: readonly HrvTrendPoint[] }
+  | { kind: 'needs'; week: readonly HrvWeekNight[]; recorded: number; more: number; offWrist: boolean; lowMs: number | null; highMs: number | null }
   | { kind: 'none'; reason: string };
 
 const msOf = (ln: number | null): number | null => (ln === null ? null : Math.exp(ln));
@@ -155,7 +155,7 @@ function nightsUntilEnough(recorded: readonly boolean[]): number {
   return HRV_TREND_MIN_NIGHTS;
 }
 
-function needsView(days: readonly DayRecord[], endDay: string): HrvTrendView {
+function needsView(days: readonly DayRecord[], endDay: string, record: HrvTrendRecord): HrvTrendView {
   const lookup = byDay(days);
   const week = Array.from({ length: HRV_TREND_WINDOW }, (_, k) => {
     const key = addDays(endDay, k - (HRV_TREND_WINDOW - 1));
@@ -169,6 +169,8 @@ function needsView(days: readonly DayRecord[], endDay: string): HrvTrendView {
     recorded: recorded.filter(Boolean).length,
     more: nightsUntilEnough(recorded),
     offWrist: week.every((w) => w.recorded || (w.reason !== null && OFF_WRIST_REASONS.includes(w.reason))),
+    lowMs: msOf(record.low),
+    highMs: msOf(record.high),
   };
 }
 
@@ -189,8 +191,8 @@ export function hrvTrendView(days: readonly DayRecord[], index: number): HrvTren
   }
   if (record.reason === 'needs-history') {
     const have = Math.min(HRV_TREND_REFERENCE, record.referenceNights);
-    return { kind: 'building', meanMs: msOf(record.meanLn), have, need: HRV_TREND_REFERENCE, more: HRV_TREND_REFERENCE - have, chart: chartOf(days, day.day) };
+    return { kind: 'building', meanMs: msOf(record.meanLn), nights: record.nights, have, need: HRV_TREND_REFERENCE, more: HRV_TREND_REFERENCE - have, chart: chartOf(days, day.day) };
   }
-  if (record.reason === 'low-coverage') return needsView(days, day.day);
+  if (record.reason === 'low-coverage') return needsView(days, day.day, record);
   return { kind: 'none', reason: record.reason ?? 'no-data' };
 }

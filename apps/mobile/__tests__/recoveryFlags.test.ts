@@ -50,8 +50,8 @@ describe('offNightView', () => {
     const view = offNightView(withFlag(flag('first')), last);
     expect(view?.level).toBe('first');
     expect(view?.signals).toEqual([
-      { label: 'offNight.signal.restingHr', z: 3 },
-      { label: 'offNight.signal.respiratory', z: 2.5 },
+      { signal: 'restingHr', label: 'offNight.signal.restingHr', z: 3 },
+      { signal: 'respiratory', label: 'offNight.signal.respiratory', z: 2.5 },
     ]);
     expect(offNightView(withFlag(flag('repeat')), last)?.level).toBe('repeat');
   });
@@ -122,7 +122,7 @@ describe('hrvTrendView', () => {
 
   it('shows the week average while the normal is still building', () => {
     const view = hrvTrendView(withTrend({ [last]: trend({ reason: 'needs-history', low: null, high: null, status: null, meanLn: Math.log(58), referenceNights: 16 }) }), last);
-    expect(view).toMatchObject({ kind: 'building', have: 16, need: 28, more: 12 });
+    expect(view).toMatchObject({ kind: 'building', have: 16, need: 28, more: 12, nights: 7 });
     expect(view.kind === 'building' && view.meanMs).toBeCloseTo(58, 9);
     const empty = hrvTrendView(withTrend({ [last]: trend({ reason: 'needs-history', low: null, high: null, status: null, meanLn: null, nights: 1, referenceNights: 0 }) }), last);
     expect(empty).toMatchObject({ kind: 'building', meanMs: null, have: 0, more: 28 });
@@ -136,7 +136,10 @@ describe('hrvTrendView', () => {
     if (view.kind !== 'needs') throw new Error(view.kind);
     expect(view.week.map((w) => w.recorded)).toEqual([false, true, false, false, true, false, false]);
     expect(view.week.map((w) => w.day)).toEqual(Array.from({ length: 7 }, (_, k) => addDays(base[last]?.day ?? '', k - 6)));
-    expect(view).toMatchObject({ recorded: 2, more: 1, offWrist: true });
+    expect(view).toMatchObject({ recorded: 2, more: 1, offWrist: true, lowMs: null, highMs: null });
+    const banded = hrvTrendView(days.map((d, i) => (i === last ? { ...d, hrvTrend: trend({ reason: 'low-coverage', meanLn: null, status: null, nights: 2 }) } : d)), last);
+    expect(banded.kind === 'needs' && banded.lowMs).toBeCloseTo(56, 9);
+    expect(banded.kind === 'needs' && banded.highMs).toBeCloseTo(64, 9);
   });
 
   it('counts the nights that drop out of the week', () => {

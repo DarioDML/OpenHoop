@@ -7,7 +7,7 @@ import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS } from '@/data/derived';
 import type { MissingExplanation } from '@/data/explainMissing';
 import { buildingProgress } from '@/data/progress';
-import { TERMS, basisKey, termFull, type TermId } from '@/data/terms';
+import { TERMS, basisKey, termFull, type TermId, type TermSpec } from '@/data/terms';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
@@ -17,9 +17,9 @@ import { useLayout } from '@/ui/layout';
 import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { Sheet } from '@/ui/Sheet';
-import { spacing } from '@/ui/theme';
+import { radius, spacing, useTheme } from '@/ui/theme';
 
-import type { ExplainTarget } from './ExplainProvider';
+import type { ExplainFacts, ExplainTarget } from './ExplainProvider';
 import { ProgressDots } from './ProgressDots';
 import { missingStatus } from './whyText';
 
@@ -31,7 +31,95 @@ interface Props {
 
 const RANGE_TERMS: readonly TermId[] = ['hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp'];
 
+function FactsCard({ facts }: { facts: ExplainFacts }): ReactElement {
+  const { colors } = useTheme();
+  return (
+    <Card style={{ gap: 0, paddingVertical: 2 }} testID="about-facts">
+      {facts.heading === null ? null : (
+        <AppText variant="capSmall" muted style={{ paddingTop: spacing.md, paddingBottom: spacing.xs }}>
+          {facts.heading}
+        </AppText>
+      )}
+      {facts.rows.map((row, i) => {
+        const divider = i < facts.rows.length - 1 ? { borderBottomWidth: 1, borderBottomColor: colors.border } : null;
+        return facts.layout === 'stacked' ? (
+          <View key={row.label} testID={`about-fact-${i}`} style={[{ gap: spacing.xs, paddingVertical: spacing.md }, divider]}>
+            <AppText variant="capSmall" muted>
+              {row.label}
+            </AppText>
+            <Num size={28}>{row.value}</Num>
+            <AppText variant="caption" soft>
+              {row.caption}
+            </AppText>
+          </View>
+        ) : (
+          <View key={row.label} testID={`about-fact-${i}`} style={[{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm }, divider]}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <AppText variant="bodyStrong">{row.label}</AppText>
+              <AppText variant="caption" muted>
+                {row.caption}
+              </AppText>
+            </View>
+            {row.value === '' ? null : (
+              <Num size={24} style={{ flexShrink: 0, textAlign: 'right' }}>
+                {row.value}
+              </Num>
+            )}
+          </View>
+        );
+      })}
+    </Card>
+  );
+}
+
+function PointsAbout({ target, spec, onClose }: { target: ExplainTarget; spec: TermSpec; onClose: () => void }): ReactElement {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const { days } = useAppData();
+  const basis = basisKey(spec, days[target.index] ?? days[days.length - 1]);
+  const dot = target.term === 'offNight' ? colors.purple : colors.info;
+  const points = spec.points ?? [];
+  return (
+    <Sheet visible onClose={onClose} title={t(spec.name)} subtitle={t(termFull(target.term))} testID="about-sheet">
+      <AppText variant="body" soft>
+        {t(spec.body)}
+      </AppText>
+      {target.facts === undefined ? null : <FactsCard facts={target.facts} />}
+      <View>
+        {points.map((point, i) => (
+          <View
+            key={point.title}
+            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: i < points.length - 1 ? 1 : 0, borderBottomColor: colors.border }}>
+            <View style={{ width: 8, height: 8, borderRadius: radius.pill, backgroundColor: dot, marginTop: 7 }} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="bodyStrong">{t(point.title)}</AppText>
+              <AppText variant="caption" muted>
+                {t(point.body)}
+              </AppText>
+            </View>
+          </View>
+        ))}
+      </View>
+      {spec.note === undefined ? null : (
+        <AppText variant="label" muted>
+          {t(spec.note)}
+        </AppText>
+      )}
+      {basis === null ? null : (
+        <AppText variant="caption" muted testID="about-basis" style={{ paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border }}>
+          {t('explain.basedOn', { sources: t(basis) })}
+        </AppText>
+      )}
+    </Sheet>
+  );
+}
+
 export function AboutSheet({ target, missing, onClose }: Props): ReactElement {
+  const spec = TERMS[target.term];
+  return spec.points === undefined ? <MetricAbout target={target} missing={missing} onClose={onClose} /> : <PointsAbout target={target} spec={spec} onClose={onClose} />;
+}
+
+function MetricAbout({ target, missing, onClose }: Props): ReactElement {
   const { t, language } = useT();
   const { narrow } = useLayout();
   const { days, algoChoices } = useAppData();
