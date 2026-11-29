@@ -51,6 +51,9 @@ import ReportScreen from '@/app/health/report';
 import VitalsScreen from '@/app/health/vitals';
 import ReadinessScreen from '@/app/readiness/index';
 import MetricDetailScreen from '@/app/recovery/metric/[metric]';
+import WeekReviewScreen from '@/app/week/index';
+
+import { MonthReviewScreen } from './support/weekReview';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const userData = { ...defaultUserData(), onboardingDone: true, dashboardTiles: ['hrv' as const, 'restingHr' as const, 'respiratoryRate' as const, 'spo2' as const, 'skinTemp' as const] };
@@ -181,6 +184,21 @@ describe.each(['en', 'nl'] as const)('each metric label is exactly its term name
     for (const [id, term] of Object.entries(REPORT_ROW_TERM)) {
       const row = screen.queryByTestId(`report-row-${id}`);
       if (row !== null) expect(within(row).getByText(long(term))).toBeTruthy();
+    }
+  });
+
+  it('the Week review, Week and Month', async () => {
+    const avg = (term: TermId): string => translate(language, 'plan.report.avg', { name: short(term) });
+    await render(withAppData(<WeekReviewScreen />, language));
+    expect(screen.getByTestId('report-readiness')).toHaveTextContent(avg('readiness'), { exact: false });
+    expect(screen.getByTestId('report-load')).toHaveTextContent(avg('load'), { exact: false });
+    expect(screen.getByTestId('report-sleep')).toHaveTextContent(avg('asleep'), { exact: false });
+    for (const [id, term] of [['readiness', 'readiness'], ['load', 'load'], ['sleep', 'asleep'], ['hrv', 'hrv'], ['restingHr', 'restingHr']] as const) {
+      expect(within(screen.getByTestId(`report-row-${id}`)).getByText(long(term), { includeHiddenElements: true })).toBeTruthy();
+    }
+    await render(withAppData(<MonthReviewScreen />, language));
+    for (const [id, term] of [['report-sleepscore', 'sleepScore'], ['report-readiness', 'readiness'], ['report-hrv', 'hrv']] as const) {
+      expect(screen.getByTestId(id)).toHaveTextContent(avg(term), { exact: false });
     }
   });
 

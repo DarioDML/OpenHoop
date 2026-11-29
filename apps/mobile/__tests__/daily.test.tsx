@@ -308,7 +308,7 @@ describe('Home', () => {
   it('offers to set up the plan when it has no goals', async () => {
     await render(withAppData(<HomeScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, weeklyPlan: { ...defaultPlan(null), goals: [] } } }));
     await fireEvent.press(screen.getByTestId('week-set-up'));
-    expect(mockPush).toHaveBeenCalledWith('/plan/setup');
+    expect(mockPush).toHaveBeenCalledWith('/week/setup');
   });
 
   it('keeps the fixed week rows with a visible sleep definition when there is no plan', async () => {
@@ -607,7 +607,7 @@ describe('Community rows on You', () => {
     await fireEvent.press(screen.getByTestId('setting-row-teams'));
     expect(screen.getByTestId('provider-teams-not-built')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('community-report'));
-    expect(mockPush).toHaveBeenCalledWith('/plan/weekly-report');
+    expect(mockPush).toHaveBeenCalledWith('/week');
     if (href !== null) {
       await fireEvent.press(screen.getByTestId('community-share'));
       expect(mockPush).toHaveBeenCalledWith(href);

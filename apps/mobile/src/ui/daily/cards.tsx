@@ -563,11 +563,11 @@ export function WeekCard({ days, index }: DayProps) {
   if (plan !== null && plan.goals.length === 0) {
     return (
       <Card testID="card-week" style={{ gap: spacing.md }}>
-        <CardHeader title={t('home.thisWeek')} action={`${t('home.weeklyPlan')} ›`} href="/plan" />
+        <CardHeader title={t('home.thisWeek')} action={`${t('home.weeklyPlan')} ›`} href="/week" />
         <AppText variant="body" muted>
           {t('home.week.noGoals')}
         </AppText>
-        <Button label={t('home.week.setUp')} variant="secondary" onPress={() => router.push('/plan/setup')} testID="week-set-up" />
+        <Button label={t('home.week.setUp')} variant="secondary" onPress={() => router.push('/week/setup')} testID="week-set-up" />
       </Card>
     );
   }
@@ -575,8 +575,8 @@ export function WeekCard({ days, index }: DayProps) {
   if (plan !== null) {
     const week = planWeek(plan, input);
     return (
-      <Card href="/plan" testID="card-week" accessibilityLabel={t('home.thisWeek')} style={{ gap: spacing.lg }}>
-        <CardHeader title={t('home.thisWeek')} action={`${t('home.weeklyPlan')} ›`} href="/plan" />
+      <Card href="/week" testID="card-week" accessibilityLabel={t('home.thisWeek')} style={{ gap: spacing.lg }}>
+        <CardHeader title={t('home.thisWeek')} action={`${t('home.weeklyPlan')} ›`} href="/week" />
         {week.goals.map((goal) => (
           <GoalRow key={goal.goal} goal={goal} plan={plan} />
         ))}
@@ -588,8 +588,8 @@ export function WeekCard({ days, index }: DayProps) {
   const strengthDots = strengthWeek(strength.sessions, day.day);
   const strengthMinutes = planWeek({ ...defaultPlan(userData.stepsGoal), goals: ['strength'] }, input).goals[0]?.done ?? 0;
   return (
-    <Card href="/plan" testID="card-week" accessibilityLabel={t('home.thisWeek')} style={{ gap: spacing.lg }}>
-      <CardHeader title={t('home.thisWeek')} action={`${t('home.weeklyPlan')} ›`} href="/plan" />
+    <Card href="/week" testID="card-week" accessibilityLabel={t('home.thisWeek')} style={{ gap: spacing.lg }}>
+      <CardHeader title={t('home.thisWeek')} action={`${t('home.weeklyPlan')} ›`} href="/week" />
       <WeekRow label={termName('load', t)} a11y={t('home.weekActive')} value={t(countKey(progress.loadCount, 'home.week.daysCountOne', 'home.week.daysCount'), { count: progress.loadCount })} met={false} testID="week-load">
         <WeekDots dots={progress.loadDots} color={colors.metric.loadBright} />
       </WeekRow>

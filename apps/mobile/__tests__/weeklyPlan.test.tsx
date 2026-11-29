@@ -33,8 +33,8 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import PlanScreen from '@/app/plan/index';
-import PlanSetupScreen from '@/app/plan/setup';
+import WeekReviewScreen from '@/app/week/index';
+import PlanSetupScreen from '@/app/week/setup';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const today = days[days.length - 1]?.day ?? '2026-11-25';
@@ -220,7 +220,7 @@ describe('plan screen', () => {
   const plan: WeeklyPlan = { ...defaultPlan(null), goals: ['loadDays', 'sleepScore', 'strength'] };
 
   it('sums up the goals on track and shows a tile per goal', async () => {
-    await render(withAppData(<PlanScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: plan } }));
+    await render(withAppData(<WeekReviewScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: plan } }));
     const week = planWeek(plan, input());
     expect(screen.getByTestId('plan-week-range')).toHaveTextContent('Week 48 · 23–29 Nov');
     expect(screen.getByTestId('plan-summary')).toHaveTextContent(`${week.onTrack} of 3`);
@@ -232,21 +232,20 @@ describe('plan screen', () => {
   });
 
   it('says what is left in plain words and offers the coach', async () => {
-    await render(withAppData(<PlanScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: plan } }));
+    await render(withAppData(<WeekReviewScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: plan } }));
     expect(within(screen.getByTestId('plan-left')).getByText('90 more minutes of strength.')).toBeTruthy();
     expect(within(screen.getByTestId('plan-left')).getByText('4 days left after today.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('plan-coach'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/coach', params: { ask: 'Rearrange my week' } });
   });
 
-  it('keeps the report links and the edit button', async () => {
-    await render(withAppData(<PlanScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: plan } }));
-    await fireEvent.press(screen.getByTestId('plan-link-weekly'));
-    expect(router.push).toHaveBeenCalledWith('/plan/weekly-report');
-    await fireEvent.press(screen.getByTestId('plan-link-monthly'));
-    expect(router.push).toHaveBeenCalledWith('/plan/monthly-report');
-    await fireEvent.press(screen.getByTestId('plan-edit'));
-    expect(router.push).toHaveBeenCalledWith('/plan/setup');
+  it('keeps both reports on the range bar and the edit button', async () => {
+    await render(withAppData(<WeekReviewScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: plan } }));
+    expect(screen.getByTestId('weekly-report')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('range-month'));
+    expect(screen.getByTestId('monthly-report')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('week-edit'));
+    expect(router.push).toHaveBeenCalledWith('/week/setup');
   });
 
   it('tells once that a migrated sleep goal now counts a sleep score', async () => {
@@ -254,16 +253,16 @@ describe('plan screen', () => {
     const migrated = parseWeeklyPlan({ loadDays: 3, sleepNights: 5 });
     expect(migrated).not.toBeNull();
     if (migrated === null) return;
-    await render(withAppData(<PlanScreen />, 'en', { updateUserData, userData: { ...defaultUserData(), weeklyPlan: migrated } }));
+    await render(withAppData(<WeekReviewScreen />, 'en', { updateUserData, userData: { ...defaultUserData(), weeklyPlan: migrated } }));
     expect(within(screen.getByTestId('plan-sleep-notice')).getByText(/sleep score of 80% or more/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Got it'));
     await waitFor(() => expect(updateUserData).toHaveBeenCalledWith({ weeklyPlan: { ...migrated, sleepScoreNotice: false } }));
-    await render(withAppData(<PlanScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: { ...migrated, sleepScoreNotice: false } } }));
+    await render(withAppData(<WeekReviewScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: { ...migrated, sleepScoreNotice: false } } }));
     expect(screen.queryByTestId('plan-sleep-notice')).toBeNull();
   });
 
   it('is honest about a plan without goals', async () => {
-    await render(withAppData(<PlanScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: { ...plan, goals: [] } } }));
+    await render(withAppData(<WeekReviewScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: { ...plan, goals: [] } } }));
     expect(screen.getByTestId('plan-no-goals')).toBeTruthy();
     expect(screen.queryByTestId('plan-summary')).toBeNull();
   });

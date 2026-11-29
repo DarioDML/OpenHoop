@@ -130,7 +130,7 @@ export default function StrengthTrendsScreen() {
                   ? t('strength.trends.goalLeft', { left: goal.left })
                   : `${t('strength.trends.goalLeft', { left: goal.left })} ${t('strength.trends.goalSessions', { count: goal.sessionsNeeded })}`}
             </AppText>
-            <Button label={t('strength.trends.goalPlan')} variant="tertiary" onPress={() => router.push('/plan')} testID="trends-goal-plan" />
+            <Button label={t('strength.trends.goalPlan')} variant="tertiary" onPress={() => router.push('/week')} testID="trends-goal-plan" />
           </>
         ) : (
           <>
@@ -140,7 +140,7 @@ export default function StrengthTrendsScreen() {
             <Button
               label={t(goal.kind === 'noPlan' ? 'strength.trends.setUpPlan' : 'strength.trends.addGoal')}
               variant="secondary"
-              onPress={() => router.push('/plan/setup')}
+              onPress={() => router.push('/week/setup')}
               testID="trends-goal-setup"
             />
           </>

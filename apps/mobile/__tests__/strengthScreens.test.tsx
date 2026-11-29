@@ -1085,14 +1085,14 @@ describe('strength trends', () => {
     expect(screen.getByTestId('trends-goal-value')).toHaveTextContent('50 / 90 min');
     expect(screen.getByTestId('trends-goal-text')).toHaveTextContent('40 min left this week. About 1 of your usual sessions does it.');
     await fireEvent.press(screen.getByTestId('trends-goal-plan'));
-    expect(mockPush).toHaveBeenCalledWith('/plan');
+    expect(mockPush).toHaveBeenCalledWith('/week');
   });
 
   it('is honest without a plan or without a strength goal', async () => {
     await render(withAppData(<StrengthTrendsScreen />, 'en', app(data({ sessions: [DAY_2] }), actions())));
-    expect(screen.getByTestId('trends-goal-none')).toHaveTextContent(/no weekly plan yet/);
+    expect(screen.getByTestId('trends-goal-none')).toHaveTextContent(/no Week review goals yet/);
     await fireEvent.press(screen.getByTestId('trends-goal-setup'));
-    expect(mockPush).toHaveBeenCalledWith('/plan/setup');
+    expect(mockPush).toHaveBeenCalledWith('/week/setup');
     const userData = { ...defaultUserData(), onboardingDone: true, weeklyPlan: { ...defaultPlan(null), goals: ['loadDays' as const] } };
     await render(withAppData(<StrengthTrendsScreen />, 'en', app(data({ sessions: [DAY_2] }), actions(), { userData })));
     expect(screen.getByTestId('trends-goal-none')).toHaveTextContent(/no strength goal/);

@@ -167,7 +167,7 @@ export default function LoadScreen() {
       <ListGroup>
         <ListRow title={t('loadx.link.trends')} href="/load/trends" icon={{ icon: 'trends', color: colors.accent, background: colors.accentSoft }} />
         <ListRow title={t('loadx.link.week')} href="/load/week" icon={{ icon: 'calendar', color: colors.accent, background: colors.accentSoft }} />
-        <ListRow title={t('loadx.link.plan')} href="/plan" icon={{ icon: 'target', color: colors.accent, background: colors.accentSoft }} />
+        <ListRow title={t('loadx.link.plan')} href="/week" icon={{ icon: 'target', color: colors.accent, background: colors.accentSoft }} />
         <ListRow title={t('loadx.link.strength')} href="/strength" icon={{ icon: 'dumbbell', color: colors.accent, background: colors.accentSoft }} />
       </ListGroup>
 

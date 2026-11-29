@@ -24,18 +24,18 @@ export type RowId = 'readiness' | 'load' | 'sleep' | 'hrv' | 'restingHr';
 
 interface Row {
   id: RowId;
-  label: { term: TermId } | { key: TranslationKey };
+  term: TermId;
   current: number | null;
   previous: number | null;
 }
 
 function rowsFor(current: PeriodStats, previous: PeriodStats): Row[] {
   return [
-    { id: 'readiness', label: { term: 'readiness' }, current: current.readiness, previous: previous.readiness },
-    { id: 'load', label: { term: 'load' }, current: current.load, previous: previous.load },
-    { id: 'sleep', label: { key: 'plan.report.sleepAvg' }, current: current.sleepH, previous: previous.sleepH },
-    { id: 'hrv', label: { term: 'hrv' }, current: current.hrv, previous: previous.hrv },
-    { id: 'restingHr', label: { term: 'restingHr' }, current: current.restingHr, previous: previous.restingHr },
+    { id: 'readiness', term: 'readiness', current: current.readiness, previous: previous.readiness },
+    { id: 'load', term: 'load', current: current.load, previous: previous.load },
+    { id: 'sleep', term: 'asleep', current: current.sleepH, previous: previous.sleepH },
+    { id: 'hrv', term: 'hrv', current: current.hrv, previous: previous.hrv },
+    { id: 'restingHr', term: 'restingHr', current: current.restingHr, previous: previous.restingHr },
   ];
 }
 
@@ -71,7 +71,7 @@ export function ChangeRows({ current, previous, comparable, previousCount, only,
         {rows.map((row) => {
           if (row.current === null) return null;
           const trend = row.previous !== null && comparable ? trendOf(row.current, row.previous) : null;
-          const label = 'term' in row.label ? termName(row.label.term, t) : t(row.label.key);
+          const label = termName(row.term, t);
           const value = changeValueText(t, language, row.id, row.current);
           const before = trend !== null && row.previous !== null ? changeValueText(t, language, row.id, row.previous) : null;
           const sentence = before !== null && trend !== null ? t('plan.report.rowA11y', { label, value, before, trend: t(TREND_KEY[trend]) }) : t('plan.report.rowA11yNoPrev', { label, value });

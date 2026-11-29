@@ -46,10 +46,9 @@ import LoadScreen from '@/app/(tabs)/training';
 import LoadTargetScreen from '@/app/load/target';
 import LoadTrendsScreen from '@/app/load/trends';
 import LoadWeekScreen from '@/app/load/week';
-import PlanScreen from '@/app/plan/index';
-import MonthlyReportScreen from '@/app/plan/monthly-report';
-import PlanSetupScreen from '@/app/plan/setup';
-import WeeklyReportScreen from '@/app/plan/weekly-report';
+import WeekReviewScreen from '@/app/week/index';
+import { MonthReviewScreen as MonthlyReportScreen } from './support/weekReview';
+import PlanSetupScreen from '@/app/week/setup';
 import AchievementsScreen from '@/app/you/achievements';
 import EditProfileScreen from '@/app/you/edit';
 import ProfileScreen from '@/app/you/index';
@@ -280,14 +279,14 @@ describe('steps', () => {
 
 describe('plan', () => {
   it('shows a call to action without a plan', async () => {
-    await render(withAppData(<PlanScreen />));
+    await render(withAppData(<WeekReviewScreen />));
     expect(screen.getByTestId('plan-empty')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('plan-cta'));
-    expect(router.push).toHaveBeenCalledWith('/plan/setup');
+    expect(router.push).toHaveBeenCalledWith('/week/setup');
   });
 
   it('shows progress against the plan', async () => {
-    await render(withAppData(<PlanScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: { ...defaultPlan(null), goals: ['loadDays', 'sleepScore'] } } }));
+    await render(withAppData(<WeekReviewScreen />, 'en', { userData: { ...defaultUserData(), weeklyPlan: { ...defaultPlan(null), goals: ['loadDays', 'sleepScore'] } } }));
     expect(screen.getByTestId('plan-goal-loadDays')).toBeTruthy();
     expect(screen.getByTestId('plan-goal-sleepScore')).toBeTruthy();
   });
@@ -310,7 +309,7 @@ describe('plan', () => {
   });
 
   it('builds the weekly and monthly reports from real days', async () => {
-    await render(withAppData(<WeeklyReportScreen />));
+    await render(withAppData(<WeekReviewScreen />));
     expect(screen.getByTestId('report-readiness')).toBeTruthy();
     expect(screen.getByTestId('report-loaddays')).toBeTruthy();
     await render(withAppData(<MonthlyReportScreen />));
@@ -318,7 +317,7 @@ describe('plan', () => {
   });
 
   it('is honest when there are too few days', async () => {
-    await render(withAppData(<WeeklyReportScreen />, 'en', { days: days.slice(-2) }));
+    await render(withAppData(<WeekReviewScreen />, 'en', { days: days.slice(-2) }));
     expect(screen.getByTestId('report-few')).toBeTruthy();
     expect(screen.queryByTestId('report-readiness')).toBeNull();
   });
