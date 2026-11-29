@@ -102,12 +102,12 @@ export const darkColors: ColorTokens = {
   paper: { surface: '#F5F3EE', ink: '#14181B', inkMuted: '#5A636A', rule: '#14181B1A', line: '#3C6FB6' },
   cyclePhase: { menstrual: '#FF6B8B', follicular: '#FFB3C7', ovulation: '#C77DFF', luteal: '#8C6BD6' },
   metric: {
-    sleep: '#7FA6C2',
+    sleep: '#6E8BE0',
     load: '#0A93E8',
     loadBright: '#3FB0FF',
-    readinessHigh: '#16EC06',
-    readinessMid: '#FFD60A',
-    readinessLow: '#FF2D46',
+    readinessHigh: '#12D1A0',
+    readinessMid: '#7C8B99',
+    readinessLow: '#F5A524',
     optimal: '#00F0A0',
     streak: '#FFB347',
   },
@@ -127,7 +127,7 @@ export const darkColors: ColorTokens = {
     cycle: '#3A2238',
   },
   stage: { awake: '#D9DDE0', light: '#B8A9F5', deep: '#F28BCB', rem: '#9A5CF0' },
-  zones: ['#5AB4FF', '#2FD3BF', '#16EC06', '#FFB347', '#FF2D46'],
+  zones: ['#5AB4FF', '#2FD3BF', '#2FD38A', '#FFB347', '#FF2D46'],
 };
 
 export const lightColors: ColorTokens = {
@@ -171,12 +171,12 @@ export const lightColors: ColorTokens = {
   paper: { surface: '#FFFFFF', ink: '#0D1114', inkMuted: '#525D66', rule: '#0D11141F', line: '#2F62A8' },
   cyclePhase: { menstrual: '#C8325A', follicular: '#B8577A', ovulation: '#8E3FC7', luteal: '#5B45D6' },
   metric: {
-    sleep: '#3E6E91',
+    sleep: '#3A5CC0',
     load: '#0A6FC0',
     loadBright: '#0A6FC0',
-    readinessHigh: '#138A0A',
-    readinessMid: '#8F7100',
-    readinessLow: '#C81E33',
+    readinessHigh: '#0E8F6E',
+    readinessMid: '#5C6B78',
+    readinessLow: '#B06A12',
     optimal: '#00825A',
     streak: '#B35F00',
   },
@@ -196,7 +196,7 @@ export const lightColors: ColorTokens = {
     cycle: '#F3DDEA',
   },
   stage: { awake: '#8A9298', light: '#7A66D9', deep: '#C2458F', rem: '#6A2FC0' },
-  zones: ['#1C6FC0', '#138F80', '#138A0A', '#B36B00', '#C81E33'],
+  zones: ['#1C6FC0', '#138F80', '#0E8A66', '#B36B00', '#C81E33'],
 };
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
