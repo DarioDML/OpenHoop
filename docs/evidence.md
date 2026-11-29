@@ -27,7 +27,7 @@ The developer command `openhoop compare` judges each calculation night by night 
 
 ## Methods this series leaves unchanged
 
-Stress, calories, sleep stages and VO2 max (version 1) keep their current calculation. Their explain sheets now name these studies in a "Based on" line.
+Stress, calories, sleep stages and VO2 max (version 1) keep their current calculation. Their explain sheets now name these studies in a "Based on" line. The current calculations of Readiness and Sleep score name the reference project their formulas and constants come from, and the maximum heart rate behind Load names Tanaka 2001, in their explain sheets and on the calculation screen.
 
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -39,6 +39,7 @@ Stress, calories, sleep stages and VO2 max (version 1) keep their current calcul
 | Walch O, Huang Y, Forger D, Goldstein C. Sleep stage prediction with raw acceleration and photoplethysmography heart rate data derived from a consumer wearable device. Sleep 42(12):zsz180 | 2019 | 31 people | validation study | full text | [PMC6930135](https://pmc.ncbi.nlm.nih.gov/articles/PMC6930135/) | Sleep stages: the model design and its training data |
 | Uth N, Sørensen H, Overgaard K, Pedersen PK. Estimation of VO2max from the ratio between HRmax and HRrest: the Heart Rate Ratio Method. Eur J Appl Physiol 91(1):111-115 | 2004 | 46 well-trained men (factor 15.3 from 10 of them, tested on the other 36) | lab study | abstract | [PubMed 14624296](https://pubmed.ncbi.nlm.nih.gov/14624296/) | VO2 max: 15.3 × maximum ÷ resting heart rate |
 | Tanaka H, Monahan KD, Seals DR. Age-predicted maximal heart rate revisited. J Am Coll Cardiol 37(1):153-156 | 2001 | 351 studies, 18,712 subjects | meta-analysis | abstract | [PubMed 11153730](https://pubmed.ncbi.nlm.nih.gov/11153730/) | Maximum heart rate without a profile value: 208 − 0.7 × age |
+| LeonardSEO. wearable5.0, an MIT-licensed reference implementation of the band protocol and scores, commit 8ab57dc | 2026 | not applicable | method reference | full text | [GitHub](https://github.com/LeonardSEO/wearable5.0) | Readiness and Sleep score: the formulas and the default constants in `Calibration` |
 
 ## Beat quality
 
