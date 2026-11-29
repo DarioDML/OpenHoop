@@ -9,6 +9,7 @@ import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
+import { displayLoadThreshold } from '@/lib/loadDisplay';
 import { NoDataScreen } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
@@ -57,7 +58,7 @@ function leftText(t: TFunction, g: GoalProgress, remaining: number, fmt: (v: num
 }
 
 function detailText(t: TFunction, g: GoalProgress, plan: WeeklyPlan): string {
-  if (g.goal === 'loadDays') return t('plan.goal.loadDetail', { threshold: LOAD_DAY_MIN });
+  if (g.goal === 'loadDays') return t('plan.goal.loadDetail', { threshold: displayLoadThreshold(LOAD_DAY_MIN) });
   if (g.goal === 'sleepScore') return t('plan.detail.sleepScore', { min: plan.sleepScoreMin, measured: g.measured });
   if (g.goal === 'strength') return t('plan.detail.strength');
   return t('plan.detail.steps');

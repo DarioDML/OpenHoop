@@ -5,13 +5,14 @@ import { enoughForReport, formatWeekday, loadTargetBand, mergeSteps, periodStats
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { useAppData } from '@/data/context';
 import { formatHm, formatMinutes } from '@/data/dailyDerived';
-import { balancePoints, balanceShade, bedtimePoints, bedtimeSpread, averageConsistency, clockFromNoon, LOAD_MAX, weekVerdict, type WeekVerdict } from '@/data/periodReport';
+import { balancePoints, balanceShade, bedtimePoints, bedtimeSpread, averageConsistency, clockFromNoon, weekVerdict, type WeekVerdict } from '@/data/periodReport';
 import { planWeek } from '@/data/weeklyPlan';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import type { Language } from '@/data/types';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatDuration, formatNumber } from '@/lib/format';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
 import { NoDataScreen } from '@/ui/activity/parts';
 
 import { AppText } from '../AppText';
@@ -69,7 +70,7 @@ export function WeeklyReport({ testID }: { testID: string }): ReactElement {
       : null;
 
   const readiness = cur.readiness === null ? null : fmt(cur.readiness, 0);
-  const load = cur.load === null ? null : fmt(cur.load, 1);
+  const load = cur.load === null ? null : formatLoad(cur.load, language);
   const sleep = cur.sleepH === null ? null : formatHm(cur.sleepH * 3600);
   const missing = t('plan.report.notMeasured');
 
@@ -109,10 +110,10 @@ export function WeeklyReport({ testID }: { testID: string }): ReactElement {
               {t('plan.chart.balance')}
             </AppText>
             <ScatterChart
-              points={points.map((p) => ({ x: p.load, y: p.readiness, color: readinessColor(colors, p.readiness) }))}
-              xDomain={{ min: 0, max: LOAD_MAX }}
+              points={points.map((p) => ({ x: toDisplayLoad(p.load), y: p.readiness, color: readinessColor(colors, p.readiness) }))}
+              xDomain={{ min: 0, max: LOAD_DISPLAY_MAX }}
               yDomain={{ min: 0, max: 100 }}
-              shade={band === null ? null : balanceShade(band)}
+              shade={band === null ? null : balanceShade(band).map((point) => ({ ...point, x: toDisplayLoad(point.x) }))}
               shadeLabel={t('plan.chart.inBalance')}
               xLabel={t('plan.chart.loadAxis')}
               yLabel={t('plan.chart.readinessAxis')}

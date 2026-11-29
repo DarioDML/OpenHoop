@@ -6,7 +6,7 @@ import { dayEntries, dayTotals } from '@/data/activities';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
-import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { sliceEndingAt } from '@/data/dailyDerived';
 import { CaloriesCard, CaloriesTile } from '@/ui/activity/CaloriesCard';
 import { entryHref, UndoBar } from '@/ui/activity/entries';
@@ -154,7 +154,7 @@ export default function LoadScreen() {
       <Section title={t('load.history')}>
         <Card>
           <BarChart
-            data={recent.map((d) => (d.load.value === null ? null : toDisplayLoad(d.load.value)))}
+            data={recent.map((d) => toDisplayLoadOrNull(d.load.value))}
             max={LOAD_DISPLAY_MAX}
             formatTick={(v) => fmt(v)}
             startLabel={formatShortDay(recent[0]?.day ?? '', language)}

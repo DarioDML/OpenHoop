@@ -8,7 +8,7 @@ import type { TermId } from '@/data/terms';
 import type { HomeHero } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
-import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Num } from '@/ui/Num';
 import { heroRingSize, useLayout } from '@/ui/layout';
@@ -223,10 +223,6 @@ function CompactStat({ label, value, unit, href, explain, caption = null, testID
   );
 }
 
-function displayOrNull(load: number | null): number | null {
-  return load === null ? null : toDisplayLoad(load);
-}
-
 function useHeroValues(days: readonly DayRecord[], index: number) {
   const { colors } = useTheme();
   const { t, language } = useT();
@@ -257,7 +253,7 @@ function useHeroValues(days: readonly DayRecord[], index: number) {
     sleepTarget: target('sleepScore', day?.sleep.score.value ?? null, 0, day?.sleep.score.reason ?? null),
     hrvTarget: target('hrv', day?.hrv.value ?? null, 0, day?.hrv.reason ?? null),
     yesterdayReadiness: yesterday ? metricValue(yesterday, 'readiness') : null,
-    yesterdayLoad: displayOrNull(yesterday ? metricValue(yesterday, 'load') : null),
+    yesterdayLoad: toDisplayLoadOrNull(yesterday ? metricValue(yesterday, 'load') : null),
     yesterdaySleep: yesterday ? metricValue(yesterday, 'sleepScore') : null,
   };
 }
@@ -355,7 +351,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
         <HeroRing
           testID="ring-load"
           label={t('score.load')}
-          value={displayOrNull(v.load.value)}
+          value={toDisplayLoadOrNull(v.load.value)}
           max={LOAD_DISPLAY_MAX}
           color={colors.metric.loadBright}
           tick={v.yesterdayLoad}

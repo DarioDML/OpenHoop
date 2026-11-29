@@ -9,6 +9,7 @@ import { behaviourName, rankBehaviourImpacts } from '@/data/journalImpacts';
 import { JOURNAL_QUESTIONS, activeQuestions } from '@/data/journalQuestions';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatSigned } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -107,7 +108,7 @@ export default function ImpactsScreen() {
       ) : (
         impacts.map((impact) => {
           const sleepBased = impact.id === 'sleep';
-          const threshold = formatNumber(impact.threshold, 1, language);
+          const threshold = sleepBased ? formatNumber(impact.threshold, 1, language) : formatLoad(impact.threshold, language);
           const diff = Math.round(impact.difference);
           return (
             <Card key={impact.id} testID={`impact-${impact.id}`} style={{ gap: spacing.sm }}>

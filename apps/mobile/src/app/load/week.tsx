@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { formatWeekday, isLoadDay } from '@/data/activityDerived';
+import { formatWeekday, isLoadDay, LOAD_DAY_MIN } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { addDays, daysInWeek, visibleReadiness, weekStart } from '@/data/derived';
-import { isoWeekNumber, LOAD_SCALE_MAX, weekBlockGaps, type WeekBlockGap } from '@/data/loadDerived';
+import { isoWeekNumber, weekBlockGaps, type WeekBlockGap } from '@/data/loadDerived';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
+import { displayLoadThreshold, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { NoDataScreen } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -149,11 +150,11 @@ export default function LoadWeekScreen() {
   const week = daysInWeek(days, start);
   const canGoBack = addDays(start, -1) >= weekStart(first);
   const canGoForward = offset < 0;
-  const fmt = (v: number, d = 1): string => formatNumber(v, d, language);
-  const present = week.map((d) => d?.load.value ?? null).filter((v): v is number => v !== null);
+  const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
+  const loads = week.map((d) => toDisplayLoadOrNull(d?.load.value ?? null));
+  const present = loads.filter((v): v is number => v !== null);
   const total = present.reduce((a, b) => a + b, 0);
   const range = `${formatShortDay(start, language)} – ${formatShortDay(addDays(start, 6), language)}`;
-  const loads = week.map((d) => d?.load.value ?? null);
   const readiness = week.map((d) => {
     const value = d === null ? null : visibleReadiness(d).value;
     return value === null ? null : Math.round(value);
@@ -161,7 +162,7 @@ export default function LoadWeekScreen() {
   const gaps = weekBlockGaps(week, start, latest.day);
   const gapLines = gaps
     .map((gap, i) => {
-      const text = gapText(t, reason, gap, gap.soFar === null ? null : fmt(gap.soFar));
+      const text = gapText(t, reason, gap, gap.soFar === null ? null : formatLoad(gap.soFar, language));
       return text === null ? null : { key: addDays(start, i), line: t('loadWeek.gap.line', { day: weekdayShort(addDays(start, i), language), text }) };
     })
     .filter((entry): entry is { key: string; line: string } => entry !== null);
@@ -216,7 +217,7 @@ export default function LoadWeekScreen() {
           testID="week-chart"
           height={150}
           accessibilityLabel={t('loadWeek.chartA11y', { range })}
-          primary={{ data: loads, max: LOAD_SCALE_MAX, color: colors.metric.loadBright, dots: true }}
+          primary={{ data: loads, max: LOAD_DISPLAY_MAX, color: colors.metric.loadBright, dots: true }}
           secondary={{ data: readiness, max: 100, color: colors.metric.readinessMid }}
           labels={week.map((_, i) => weekdayShort(addDays(start, i), language))}
         />
@@ -251,7 +252,7 @@ export default function LoadWeekScreen() {
           {t('loadWeek.aboutBody')}
         </AppText>
         <AppText variant="label" muted>
-          {t('loadWeek.aboutLoadDays')}
+          {t('loadWeek.aboutLoadDays', { threshold: displayLoadThreshold(LOAD_DAY_MIN) })}
         </AppText>
       </Sheet>
     </Screen>

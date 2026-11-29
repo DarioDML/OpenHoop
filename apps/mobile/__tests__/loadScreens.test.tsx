@@ -283,22 +283,22 @@ describe('Load trends screen', () => {
     await render(withAppData(<LoadTrendsScreen />));
     expect(screen.getByTestId('trend-chart').props.children).toBeTruthy();
     expect(screen.getByLabelText('Load and readiness over 7 days')).toBeTruthy();
-    expect(screen.getByTestId('trend-chart-avg')).toHaveTextContent(`avg ${(stats.load ?? 0).toFixed(1)}`);
-    expect(screen.getByTestId('trend-legend')).toHaveTextContent(`Load (0–21)Readiness (%) · avg ${Math.round(stats.readiness ?? 0)}`);
-    expect(screen.getByTestId('trend-avg-value')).toHaveTextContent((stats.load ?? 0).toFixed(1));
-    expect(screen.getByTestId('trend-peak-value')).toHaveTextContent((stats.peakLoad?.value ?? 0).toFixed(1));
+    expect(screen.getByTestId('trend-chart-avg')).toHaveTextContent(`avg ${toDisplayLoad(stats.load ?? 0)}`);
+    expect(screen.getByTestId('trend-legend')).toHaveTextContent(`Load (0–100)Readiness (%) · avg ${Math.round(stats.readiness ?? 0)}`);
+    expect(screen.getByTestId('trend-avg-value')).toHaveTextContent(String(toDisplayLoad(stats.load ?? 0)));
+    expect(screen.getByTestId('trend-peak-value')).toHaveTextContent(String(toDisplayLoad(stats.peakLoad?.value ?? 0)));
     expect(screen.getByTestId('trend-ontarget-value')).toHaveTextContent(`${target.on}/${target.measured}`);
     expect(screen.getByText(`${Math.round((target.on / target.measured) * 100)}% on target`)).toBeTruthy();
-    const total = week.reduce((sum, d) => sum + (d.load.value ?? 0), 0);
-    expect(screen.getByTestId('trend-total-value')).toHaveTextContent(total.toFixed(1));
+    const total = week.reduce((sum, d) => sum + (d.load.value === null ? 0 : toDisplayLoad(d.load.value)), 0);
+    expect(screen.getByTestId('trend-total-value')).toHaveTextContent(String(total));
     expect(screen.getByTestId('trend-loaddays')).toHaveTextContent(/^\d of 7 days were load days\.$/);
-    expect(screen.getByText('A load day is a day with a load of 7 or more.')).toBeTruthy();
+    expect(screen.getByText('A load day is a day with a load of 33 or more.')).toBeTruthy();
   });
 
   it('leaves readiness out of the legend when no readiness line is drawn', async () => {
     const noReadiness = days.map((d) => ({ ...d, readiness: { ...d.readiness, value: null, reason: 'needs-history' } }));
     await render(withAppData(<LoadTrendsScreen />, 'en', { days: noReadiness }));
-    expect(screen.getByTestId('trend-legend')).toHaveTextContent('Load (0–21)');
+    expect(screen.getByTestId('trend-legend')).toHaveTextContent('Load (0–100)');
     expect(screen.getByTestId('trend-legend')).not.toHaveTextContent(/Readiness/);
   });
 
@@ -326,7 +326,7 @@ describe('Weekly overview', () => {
     expect(screen.getByTestId('week-chart')).toBeTruthy();
     week.forEach((d, i) => {
       const load = d?.load.value ?? null;
-      expect(screen.getByTestId(`week-load-${i}`, { includeHiddenElements: true })).toHaveTextContent(load === null ? '·' : load.toFixed(1));
+      expect(screen.getByTestId(`week-load-${i}`, { includeHiddenElements: true })).toHaveTextContent(load === null ? '·' : String(toDisplayLoad(load)));
       const readiness = d === null ? null : visibleReadiness(d).value;
       expect(screen.getByTestId(`week-readiness-${i}`)).toHaveTextContent(readiness === null ? '·' : String(Math.round(readiness)));
     });
@@ -363,7 +363,7 @@ describe('Weekly overview', () => {
     await render(withAppData(<LoadWeekScreen />, 'en', { days: list }));
     expect(screen.getByTestId(`week-gap-${start}`)).toHaveTextContent(/^Mo: load: no data, readiness calibrating$/);
     expect(screen.getByTestId(`week-gap-${addDays(start, 1)}`)).toHaveTextContent(/^Tu: no data$/);
-    expect(screen.getByTestId(`week-gap-${latest.day}`)).toHaveTextContent(/: load still open, 4\.2 so far$/);
+    expect(screen.getByTestId(`week-gap-${latest.day}`)).toHaveTextContent(/: load still open, 20 so far$/);
     await fireEvent.press(screen.getByTestId('week-info'));
     expect(screen.getByText(/each line on its own scale/)).toBeTruthy();
   });
