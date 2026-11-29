@@ -425,7 +425,7 @@
   "health.cycle.tile.tempDir.same": "Same as your usual",
   "health.cycle.tile.tempLearning": "Learning your usual",
   "health.cycle.tile.typical": "typical for phase",
-  "health.cycle.timeline.empty": "No periods or skin temperature in the last {days} days.",
+  "health.cycle.timeline.empty": "No periods or skin temperature change in the last {days} days.",
   "health.cycle.timeline.hint": "Logged periods with the nightly skin temperature change.",
   "health.cycle.timeline.legendPeriod": "Shaded days: logged period, darker for heavier flow.",
   "health.cycle.timeline.legendTemp": "Line: nightly skin temperature change measured by the band. Raw data, not interpreted.",

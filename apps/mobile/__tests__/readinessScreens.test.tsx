@@ -127,7 +127,7 @@ describe('Readiness screen', () => {
     const tempDays = [...days.slice(0, -1), { ...last, skinTempDeviationC: { ...last.skinTempDeviationC, value: -0.4, reason: null } }];
     await render(withAppData(<ReadinessScreen />, 'en', { days: tempDays, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
     expect(screen.getByTestId('row-temp-value')).toHaveTextContent('−0.7 °F');
-    expect(screen.getByTestId('row-temp-caption')).toHaveTextContent('Deviation from baseline');
+    expect(screen.getByTestId('row-temp-caption')).toHaveTextContent('Change from your baseline');
   });
 
   it('links impacts and trends and draws the last seven days', async () => {

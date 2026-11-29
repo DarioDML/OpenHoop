@@ -27,7 +27,8 @@ const REPLY_LANGUAGE: Record<Language, string> = {
 
 const UNITS: Record<Units, string> = {
   metric: '- The wearer uses metric units. Write temperatures in °C and weights in kg.',
-  imperial: '- The wearer uses imperial units. The tables give temperatures in °C: convert them, and write temperatures in °F and weights in lb.',
+  imperial:
+    '- The wearer uses imperial units. Write temperatures in °F and weights in lb. The tables give skin temperature only as a change from the wearer\'s baseline, in °C: convert a change by multiplying by 1.8, with no +32. Weights in the tables are in kg.',
 };
 
 const TONE: Record<CoachTone, string> = {

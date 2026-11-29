@@ -425,7 +425,7 @@
   "health.cycle.tile.tempDir.same": "Gelijk aan je normaal",
   "health.cycle.tile.tempLearning": "Leert je normaal",
   "health.cycle.tile.typical": "past bij de fase",
-  "health.cycle.timeline.empty": "Geen menstruaties of huidtemperatuur in de afgelopen {days} dagen.",
+  "health.cycle.timeline.empty": "Geen menstruaties of afwijking huidtemperatuur in de afgelopen {days} dagen.",
   "health.cycle.timeline.hint": "Vastgelegde menstruaties met de nachtelijke afwijking huidtemperatuur.",
   "health.cycle.timeline.legendPeriod": "Gekleurde dagen: vastgelegde menstruatie, donkerder bij meer bloedverlies.",
   "health.cycle.timeline.legendTemp": "Lijn: nachtelijke afwijking huidtemperatuur, gemeten door de band. Ruwe data, niet geduid.",

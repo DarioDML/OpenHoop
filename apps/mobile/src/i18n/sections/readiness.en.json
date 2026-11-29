@@ -22,7 +22,7 @@
   "readinessScreen.trendsLink": "Trends ›",
   "readinessScreen.baseline": "Baseline {value}",
   "readinessScreen.baselineNone": "Baseline after a few more nights",
-  "readinessScreen.tempCaption": "Deviation from baseline",
+  "readinessScreen.tempCaption": "Change from your baseline",
   "readinessScreen.delta.normal": "= normal",
   "readinessScreen.delta.higher": "↑ {value} higher",
   "readinessScreen.delta.lower": "↓ {value} lower",

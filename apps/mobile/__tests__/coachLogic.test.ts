@@ -293,6 +293,8 @@ it('tells the coach the preferred units for temperature and weight', () => {
   const imperial = buildSystemPrompt({ days: [], today: '2026-11-25', language: 'en', memory: null, units: 'imperial' });
   expect(imperial).toMatch(/°F/);
   expect(imperial).toMatch(/\blb\b/);
+  expect(imperial).toMatch(/1\.8/);
+  expect(imperial).toMatch(/no \+32/);
   const metric = buildSystemPrompt({ days: [], today: '2026-11-25', language: 'en', memory: null, units: 'metric' });
   expect(metric).toMatch(/°C/);
   expect(metric).toMatch(/\bkg\b/);
