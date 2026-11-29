@@ -5,6 +5,7 @@ import { TERMS, TERM_IDS, basisKey, isTermId, termFull, termLine, termName, type
 import { allTranslations, translate } from '@/i18n';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { METRIC_SPECS } from '@/ui/daily/metrics';
+import { unitText } from '@/lib/units';
 import { CATALOGUE, VITALS } from '@/data/healthDerived';
 import { contributorName } from '@/ui/health/contributorText';
 
@@ -202,4 +203,12 @@ it('keeps the old heart rate and readiness sleep keys equal to their term names'
     expect(translate(lang, 'health.metrics.heartRate24h')).toBe(translate(lang, TERMS.heartRate.name));
     expect(translate(lang, 'readiness.contrib.sleep')).toBe(translate(lang, TERMS.sleepScore.name));
   }
+});
+it('marks temperature specs with the temperature sentinel, never a fixed degree key', () => {
+  expect(METRIC_SPECS.temp.unit).toBe('temperature');
+  expect(VITALS.find((spec) => spec.id === 'temp')?.unitKey).toBe('temperature');
+  const t = (key: Parameters<typeof translate>[1]) => translate('en', key);
+  expect(unitText('temperature', 'imperial', t)).toBe('°F');
+  expect(unitText('temperature', 'metric', t)).toBe('°C');
+  expect(unitText('unit.bpm', 'imperial', t)).toBe(t('unit.bpm'));
 });

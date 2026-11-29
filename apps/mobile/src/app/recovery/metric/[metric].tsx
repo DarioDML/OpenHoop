@@ -12,7 +12,7 @@ import { termName } from '@/data/terms';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay, formatSigned } from '@/lib/format';
-import { formatTemperature, formatTemperatureDelta, temperatureDeltaIn, temperatureIn, temperatureUnit, useUnits } from '@/lib/units';
+import { formatTemperature, formatTemperatureDelta, temperatureDeltaIn, temperatureIn, unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip, Pill, type ChipTone } from '@/ui/Chip';
@@ -94,7 +94,7 @@ export default function MetricDetailScreen() {
 
   const temp = slug === 'temp';
   const show = (celsiusOrValue: number): number => (temp ? temperatureIn(celsiusOrValue, units) : celsiusOrValue);
-  const unit = temp ? temperatureUnit(units) : t(spec.unit);
+  const unit = unitText(spec.unit, units, t);
   const withUnit = (text: string): string => (unit === '%' ? `${text}%` : `${text} ${unit}`);
   const derived = spec.pick(day);
   const baseline = baselineAt(days, index, spec.key);

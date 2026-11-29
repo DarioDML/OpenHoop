@@ -10,7 +10,7 @@ import { TERMS, termName, type TermId } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { formatAgo, formatNumber, formatShortDay } from '@/lib/format';
-import { formatTemperature, formatTemperatureDelta, temperatureRangeIn, temperatureUnit, useUnits } from '@/lib/units';
+import { formatTemperature, formatTemperatureDelta, temperatureRangeIn, temperatureUnit, unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { useDayIndexOr } from '@/ui/daily/useDayParam';
@@ -156,7 +156,7 @@ export default function VitalsScreen() {
   };
 
   const tile = (reading: VitalReading, wide: boolean): ReactElement => {
-    const shown = shownFor(reading, units, language, t(reading.spec.unitKey));
+    const shown = shownFor(reading, units, language, unitText(reading.spec.unitKey, units, t));
     const deviation = reading.spec.id === 'temp' && day !== undefined ? day.skinTempDeviationC.value : null;
     const tempDelta = deviation === null ? null : formatTemperatureDelta(deviation, units, language);
     return (
@@ -249,7 +249,7 @@ export default function VitalsScreen() {
                   key={reading.spec.id}
                   reading={reading}
                   index={index}
-                  shown={shownFor(reading, units, language, t(reading.spec.unitKey))}
+                  shown={shownFor(reading, units, language, unitText(reading.spec.unitKey, units, t))}
                   last={i === readings.length - 1}
                   testID={`vital-${reading.spec.id}`}
                 />

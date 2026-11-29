@@ -3,6 +3,7 @@ import type { Href } from 'expo-router';
 
 import type { TranslationKey } from '@/i18n';
 import { toDisplayLoad } from '@/lib/loadDisplay';
+import type { UnitKey } from '@/lib/units';
 
 import type { TFunction } from '@/i18n/useT';
 
@@ -23,7 +24,7 @@ export interface VitalSpec {
   key: MetricKey;
   level: ParityLevel;
   decimals: number;
-  unitKey: TranslationKey;
+  unitKey: UnitKey;
 }
 
 export const VITALS: readonly VitalSpec[] = [
@@ -31,7 +32,7 @@ export const VITALS: readonly VitalSpec[] = [
   { id: 'rhr', term: 'restingHr', key: 'restingHr', level: 'B', decimals: 0, unitKey: 'unit.bpm' },
   { id: 'resp', term: 'respiratoryRate', key: 'respiratoryRate', level: 'B', decimals: 1, unitKey: 'unit.perMin' },
   { id: 'spo2', term: 'spo2', key: 'spo2', level: 'A', decimals: 0, unitKey: 'unit.percent' },
-  { id: 'temp', term: 'skinTemp', key: 'skinTemp', level: 'A', decimals: 1, unitKey: 'unit.celsius' },
+  { id: 'temp', term: 'skinTemp', key: 'skinTemp', level: 'A', decimals: 1, unitKey: 'temperature' },
 ];
 
 export interface VitalReading {

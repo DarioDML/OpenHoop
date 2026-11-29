@@ -26,7 +26,7 @@ import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, todayIso } from '@/lib/format';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
-import { temperatureIn, temperatureRangeIn, temperatureUnit, useUnits } from '@/lib/units';
+import { temperatureIn, temperatureRangeIn, unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -810,7 +810,7 @@ export function DashboardGrid({ days, index }: DayProps) {
             label={label}
             value={value}
             reason={derived.reason}
-            unit={temp ? temperatureUnit(units) : t(spec.unit)}
+            unit={unitText(spec.unit, units, t)}
             decimals={spec.decimals}
             level={spec.level}
             explain={explainOf(spec.term)}

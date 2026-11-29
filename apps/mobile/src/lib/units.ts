@@ -1,5 +1,7 @@
 import { useAppData } from '@/data/context';
 import type { Language, Units } from '@/data/types';
+import type { TranslationKey } from '@/i18n';
+import type { TFunction } from '@/i18n/useT';
 
 import { formatNumber, formatSigned } from './format';
 
@@ -85,6 +87,12 @@ export function formatPace(secondsPerKm: number, units: Units): Measure {
 
 export function temperatureUnit(units: Units): string {
   return units === 'imperial' ? '°F' : '°C';
+}
+
+export type UnitKey = TranslationKey | 'temperature';
+
+export function unitText(unit: UnitKey, units: Units, t: TFunction): string {
+  return unit === 'temperature' ? temperatureUnit(units) : t(unit);
 }
 
 export function temperatureIn(celsius: number, units: Units): number {

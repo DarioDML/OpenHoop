@@ -7,11 +7,10 @@ import { baselineAt, metricValue, rangeStatus, type MetricKey } from '@/data/der
 import { trimesterOf } from '@/data/pregnancyPrefs';
 import { termName, type TermId } from '@/data/terms';
 import type { ParityLevel } from '@/data/types';
-import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { todayIsoDate } from '@/lib/dates';
 import { formatNumber, formatShortDay } from '@/lib/format';
-import { temperatureIn, temperatureUnit, useUnits } from '@/lib/units';
+import { temperatureDeltaIn, temperatureIn, unitText, useUnits, type UnitKey } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import type { ChipTone } from '@/ui/Chip';
@@ -31,7 +30,7 @@ import { spacing, useTheme } from '@/ui/theme';
 interface TrendSpec {
   key: MetricKey;
   term: TermId;
-  unit: TranslationKey | 'temperature';
+  unit: UnitKey;
   decimals: number;
   level: ParityLevel;
   minSpan: number;
@@ -251,7 +250,7 @@ export default function PregnancyScreen() {
             {TRENDS.map((spec) => {
               const temp = spec.unit === 'temperature';
               const series = nightlySeries(days, spec.key, today, rangeDays).map((point) => (temp && point.value !== null ? { ...point, value: temperatureIn(point.value, units) } : point));
-              const unit = spec.unit === 'temperature' ? temperatureUnit(units) : t(spec.unit);
+              const unit = unitText(spec.unit, units, t);
               const recent = [...series].reverse().find((point) => point.value !== null);
               return (
                 <Card key={spec.key} testID={`pregnancy-trend-${spec.key}`}>
@@ -267,7 +266,7 @@ export default function PregnancyScreen() {
                     emptyLabel={t('health.pregnancy.trends.empty', { days: range })}
                     startLabel={formatShortDay(series[0]?.day ?? '', language)}
                     endLabel={formatShortDay(today, language)}
-                    minSpan={spec.minSpan}
+                    minSpan={temp ? temperatureDeltaIn(spec.minSpan, units) : spec.minSpan}
                     testID={`pregnancy-chart-${spec.key}`}
                   />
                   {recent !== undefined && recent.value !== null ? (
