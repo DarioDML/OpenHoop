@@ -176,12 +176,12 @@ const none: CatalogueItem['read'] = () => ({ kind: 'none' });
 
 export const CATALOGUE: readonly CatalogueItem[] = [
   { id: 'readiness', term: 'readiness', category: 'readiness', level: 'B', href: '/readiness', read: numeric('readiness', 0, null) },
-  { id: 'hrv', term: 'hrv', category: 'readiness', level: 'B', href: '/recovery/metric/hrv', read: numeric('hrv', 0, 'unit.ms') },
-  { id: 'rhr', term: 'restingHr', category: 'readiness', level: 'B', href: '/recovery/metric/rhr', read: numeric('restingHr', 0, 'unit.bpm') },
-  { id: 'resp', term: 'respiratoryRate', category: 'readiness', level: 'B', href: '/recovery/metric/resp', read: numeric('respiratoryRate', 1, 'unit.perMin') },
-  { id: 'spo2', term: 'spo2', category: 'readiness', level: 'A', href: '/recovery/metric/spo2', read: numeric('spo2', 0, 'unit.percent') },
-  { id: 'temp', term: 'skinTemp', category: 'readiness', level: 'A', href: '/recovery/metric/temp', read: temperature('skinTemp') },
-  { id: 'tempDeviation', term: 'skinTempChange', category: 'readiness', level: 'A', href: '/recovery/metric/temp', read: temperature('skinTempDeviation') },
+  { id: 'hrv', term: 'hrv', category: 'readiness', level: 'B', href: '/health/vital/hrv', read: numeric('hrv', 0, 'unit.ms') },
+  { id: 'rhr', term: 'restingHr', category: 'readiness', level: 'B', href: '/health/vital/resting-heart-rate', read: numeric('restingHr', 0, 'unit.bpm') },
+  { id: 'resp', term: 'respiratoryRate', category: 'readiness', level: 'B', href: '/health/vital/respiratory-rate', read: numeric('respiratoryRate', 1, 'unit.perMin') },
+  { id: 'spo2', term: 'spo2', category: 'readiness', level: 'A', href: '/health/vital/blood-oxygen', read: numeric('spo2', 0, 'unit.percent') },
+  { id: 'temp', term: 'skinTemp', category: 'readiness', level: 'A', href: '/health/vital/skin-temperature', read: temperature('skinTemp') },
+  { id: 'tempDeviation', term: 'skinTempChange', category: 'readiness', level: 'A', href: '/health/vital/skin-temperature', read: temperature('skinTempDeviation') },
   { id: 'sleepScore', term: 'sleepScore', category: 'sleep', level: 'B', href: '/sleep', read: numeric('sleepScore', 0, null) },
   { id: 'asleep', term: 'asleep', category: 'sleep', level: 'B', href: '/sleep/last-night', read: seconds('asleepH') },
   { id: 'need', term: 'sleepNeed', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepNeedH') },

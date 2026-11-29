@@ -109,6 +109,31 @@ export function seriesCsv(column: string, points: readonly SeriesPoint[], tzOffs
   return `${lines.join('\r\n')}\r\n`;
 }
 
+export interface NightlyRow {
+  day: string;
+  value: number | null;
+  coverage: number | null;
+}
+
+export function nightlyCsv(column: string, rows: readonly NightlyRow[]): string {
+  const lines = [`day,${column},coverage`, ...rows.map((r) => `${r.day},${r.value === null ? '' : round(r.value, 2)},${r.coverage === null ? '' : round(r.coverage, 3)}`)];
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export function slotted(points: readonly SeriesPoint[], fromS: number, toS: number, stepS: number = NIGHT_STEP_S): Array<number | null> {
+  if (toS <= fromS || stepS <= 0) return [];
+  const count = Math.ceil((toS - fromS) / stepS);
+  const sums = new Array<number>(count).fill(0);
+  const counts = new Array<number>(count).fill(0);
+  for (const p of points) {
+    const slot = Math.floor((p.t - fromS) / stepS);
+    if (slot < 0 || slot >= count) continue;
+    sums[slot] = (sums[slot] ?? 0) + p.value;
+    counts[slot] = (counts[slot] ?? 0) + 1;
+  }
+  return sums.map((sum, i) => ((counts[i] ?? 0) === 0 ? null : round(sum / (counts[i] ?? 1), 2)));
+}
+
 export function beatIntervalsFileName(day: string): string {
   return `openhoop-beat-intervals-${day}.csv`;
 }

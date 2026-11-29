@@ -6,6 +6,8 @@ import PrivacyRedirect from '@/app/settings/privacy';
 import EditProfileRedirect from '@/app/profile/edit';
 import DeveloperRedirect from '@/app/settings/developer';
 import SelfTestRedirect from '@/app/settings/selftest';
+import MetricRedirect from '@/app/recovery/metric/[metric]';
+import VitalsRedirect from '@/app/health/vitals';
 
 function TrainingStub() {
   return <Text testID="training-stub">Training</Text>;
@@ -59,5 +61,35 @@ describe('a saved developer link', () => {
     await renderRouter({ 'settings/selftest': SelfTestRedirect, 'band/diagnostics': DiagnosticsStub }, { initialUrl: '/settings/selftest' });
     expect(await screen.findByTestId('diagnostics-stub')).toBeTruthy();
     expect(screen).toHavePathname('/band/diagnostics');
+  });
+});
+
+function VitalStub() {
+  return <Text testID="vital-stub">Vital</Text>;
+}
+
+function HealthStub() {
+  return <Text testID="health-stub">Health</Text>;
+}
+
+describe('a saved metric link', () => {
+  it('/recovery/metric/hrv?day= ends on the HRV vital page for the same day', async () => {
+    await renderRouter({ 'recovery/metric/[metric]': MetricRedirect, 'health/vital/[vital]': VitalStub }, { initialUrl: '/recovery/metric/hrv?day=2026-11-28' });
+    expect(await screen.findByTestId('vital-stub')).toBeTruthy();
+    expect(screen).toHavePathname('/health/vital/hrv');
+    expect(screen).toHaveSearchParams({ day: '2026-11-28', vital: 'hrv' });
+  });
+
+  it('/recovery/metric/temp ends on the skin temperature page', async () => {
+    await renderRouter({ 'recovery/metric/[metric]': MetricRedirect, 'health/vital/[vital]': VitalStub }, { initialUrl: '/recovery/metric/temp' });
+    expect(await screen.findByTestId('vital-stub')).toBeTruthy();
+    expect(screen).toHavePathname('/health/vital/skin-temperature');
+  });
+
+  it('/health/vitals?day= ends on the Health tab for the same day', async () => {
+    await renderRouter({ 'health/vitals': VitalsRedirect, '(tabs)/health': HealthStub }, { initialUrl: '/health/vitals?day=2026-11-28' });
+    expect(await screen.findByTestId('health-stub')).toBeTruthy();
+    expect(screen).toHavePathname('/health');
+    expect(screen).toHaveSearchParams({ day: '2026-11-28' });
   });
 });

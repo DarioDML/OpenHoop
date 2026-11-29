@@ -49,7 +49,7 @@ import { entryHref, entryTitle } from '@/ui/activity/entries';
 
 import { GoalSeal, IconTile, ProgressBar, SectionTitle, WeekDots, useRangeChip, weekDotsMinWidth } from './bits';
 import { briefLines, briefSlot, tonightBedtime } from './briefText';
-import { METRIC_SPECS, TILE_TERM, slugForTile } from './metrics';
+import { METRIC_SPECS, TILE_TERM, slugForTile, vitalRoute } from './metrics';
 import { pastDayOf, withDay } from './useDayParam';
 
 interface DayProps {
@@ -104,7 +104,7 @@ export function VitalsCard({ days, index, big = false }: TileCardProps) {
   const status = allIn ? t('home.vitalsAllIn') : t('home.vitalsOutside', { count: summary.outside.length });
   const style = tile(colors, allIn ? 'check' : 'alert', allIn ? 'positive' : 'warning');
   return (
-    <Card href={withDay('/health/vitals', pastDayOf(days, index))} testID="card-vitals" accessibilityLabel={t('home.vitals')} style={[halfCard(compact), { gap: 12 }]}>
+    <Card href={withDay('/health', pastDayOf(days, index))} testID="card-vitals" accessibilityLabel={t('home.vitals')} style={[halfCard(compact), { gap: 12 }]}>
       <AppText variant="capSmall" muted>
         {t('home.vitals')} ›
       </AppText>
@@ -814,7 +814,7 @@ export function DashboardGrid({ days, index }: DayProps) {
             decimals={spec.decimals}
             level={spec.level}
             explain={explainOf(spec.term)}
-            href={`/recovery/metric/${slug}`}
+            href={vitalRoute(slug)}
             chip={rangeChip(value, temp && baseline !== null ? temperatureRangeIn(baseline, units) : baseline, spec.decimals)}
           />
         );

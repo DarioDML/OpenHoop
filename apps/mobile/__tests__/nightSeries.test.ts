@@ -1,6 +1,6 @@
 import type { SampleRow } from '@openhoop/core';
 
-import { beatIntervalsCsvOf, beatIntervalsFileName, hrvSeriesOf, motionSeriesOf, respiratorySeriesOf, seriesCsv, skinTempSeriesOf } from '@/data/nightSeries';
+import { beatIntervalsCsvOf, beatIntervalsFileName, hrvSeriesOf, motionSeriesOf, respiratorySeriesOf, seriesCsv, skinTempSeriesOf, slotted } from '@/data/nightSeries';
 
 const T0 = 1_764_370_800;
 
@@ -86,5 +86,21 @@ describe('CSV exports', () => {
 
   it('file names carry the night', () => {
     expect(beatIntervalsFileName('2026-11-28')).toBe('openhoop-beat-intervals-2026-11-28.csv');
+  });
+});
+
+describe('slotted', () => {
+  it('puts points on a fixed time axis so gaps stay gaps', () => {
+    const points = [
+      { t: T0 + 10, value: 40 },
+      { t: T0 + 200, value: 50 },
+      { t: T0 + 900, value: 60 },
+    ];
+    expect(slotted(points, T0, T0 + 1200)).toEqual([45, null, null, 60]);
+  });
+
+  it('an empty or reversed span has no slots', () => {
+    expect(slotted([{ t: T0, value: 1 }], T0, T0)).toEqual([]);
+    expect(slotted([], T0, T0 + 600)).toEqual([null, null]);
   });
 });

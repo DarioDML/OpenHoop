@@ -47,11 +47,11 @@ interface ContributorSpec {
 }
 
 const CONTRIBUTORS: readonly ContributorSpec[] = [
-  { id: 'hrv', term: 'hrv', key: 'hrv', decimals: 0, unit: 'unit.ms', href: '/recovery/metric/hrv', pick: (d) => d.hrv },
-  { id: 'rhr', term: 'restingHr', key: 'restingHr', decimals: 0, unit: 'unit.bpm', href: '/recovery/metric/rhr', pick: (d) => d.restingHr },
+  { id: 'hrv', term: 'hrv', key: 'hrv', decimals: 0, unit: 'unit.ms', href: '/health/vital/hrv', pick: (d) => d.hrv },
+  { id: 'rhr', term: 'restingHr', key: 'restingHr', decimals: 0, unit: 'unit.bpm', href: '/health/vital/resting-heart-rate', pick: (d) => d.restingHr },
   { id: 'sleep', term: 'sleepScore', key: 'sleepScore', decimals: 0, unit: 'unit.percent', href: '/sleep', pick: (d) => d.sleep.score },
-  { id: 'resp', term: 'respiratoryRate', key: 'respiratoryRate', decimals: 1, unit: 'unit.perMin', href: '/recovery/metric/resp', pick: (d) => d.respiratoryRate },
-  { id: 'spo2', term: 'spo2', key: 'spo2', decimals: 1, unit: 'unit.percent', href: '/recovery/metric/spo2', pick: (d) => d.spo2 },
+  { id: 'resp', term: 'respiratoryRate', key: 'respiratoryRate', decimals: 1, unit: 'unit.perMin', href: '/health/vital/respiratory-rate', pick: (d) => d.respiratoryRate },
+  { id: 'spo2', term: 'spo2', key: 'spo2', decimals: 1, unit: 'unit.percent', href: '/health/vital/blood-oxygen', pick: (d) => d.spo2 },
 ];
 
 const BAND_TINT: Readonly<Record<'high' | 'medium' | 'low', Tint>> = { high: 'recoveryHigh', medium: 'recovery', low: 'recoveryLow' };
@@ -122,7 +122,7 @@ export default function ReadinessScreen() {
     value: deviationShown?.value ?? null,
     unit: deviationShown?.unit,
     chip: tempChip,
-    href: withDay('/recovery/metric/temp', pastDay),
+    href: withDay('/health/vital/skin-temperature', pastDay),
     explain: { term: 'skinTempChange', index, shown: { value: deviationShown?.value ?? null, unit: deviationShown?.unit ?? null, reason: deviation.reason } },
   });
 

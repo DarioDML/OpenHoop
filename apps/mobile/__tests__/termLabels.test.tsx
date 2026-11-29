@@ -22,7 +22,7 @@ let mockParams: Record<string, string | undefined> = {};
 const mockShownNames: ShownName[] = [];
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
@@ -50,7 +50,8 @@ import MetricsScreen from '@/app/health/metrics';
 import ReportScreen from '@/app/health/report';
 import VitalsScreen from '@/app/health/vitals';
 import ReadinessScreen from '@/app/readiness/index';
-import MetricDetailScreen from '@/app/recovery/metric/[metric]';
+import VitalScreen from '@/app/health/vital/[vital]';
+import { METRIC_SPECS, METRIC_SLUGS, VITAL_OF_METRIC } from '@/ui/daily/metrics';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const userData = { ...defaultUserData(), onboardingDone: true, dashboardTiles: ['hrv' as const, 'restingHr' as const, 'respiratoryRate' as const, 'spo2' as const, 'skinTemp' as const] };
@@ -141,13 +142,22 @@ describe.each(['en', 'nl'] as const)('each metric label is exactly its term name
     for (const [id, term] of Object.entries(READINESS_ROW_TERM)) expect(within(screen.getByTestId(`row-${id}`)).getByText(`${short(term)} ›`)).toBeTruthy();
   });
 
-  it('the metric page, with the temperature hero named as the change', async () => {
-    mockParams = { metric: 'temp' };
-    await render(withAppData(<MetricDetailScreen />, language));
-    expect(screen.getByTestId('pill-resp')).toHaveTextContent(short('respiratoryRate'));
-    expect(screen.getByTestId('pill-temp')).toHaveTextContent(short('skinTemp'));
+  it('the vital page, with the temperature hero named as the change', async () => {
+    mockParams = { vital: 'skin-temperature' };
+    await render(withAppData(<VitalScreen />, language));
+    expect(screen.getByTestId('pill-respiratory-rate')).toHaveTextContent(short('respiratoryRate'));
+    expect(screen.getByTestId('pill-skin-temperature')).toHaveTextContent(short('skinTemp'));
     expect(screen.getAllByText(long('skinTemp')).length).toBeGreaterThan(0);
     expect(screen.getByTestId('metric-hero-name')).toHaveTextContent(long('skinTempChange'), { exact: false });
+  });
+
+  it.each(METRIC_SLUGS)('each vital page is titled with its long name and its chip with the short one (%s)', async (metric) => {
+    const term = METRIC_SPECS[metric].term;
+    mockParams = { vital: VITAL_OF_METRIC[metric] };
+    await render(withAppData(<VitalScreen />, language));
+    expect(screen.getAllByText(long(term)).length).toBeGreaterThan(0);
+    expect(screen.getByTestId(`pill-${VITAL_OF_METRIC[metric]}`)).toHaveTextContent(short(term));
+    if (metric === 'hrv') expect(within(screen.getByTestId('method-beats')).getByText(long('beatQuality'))).toBeTruthy();
   });
 
   it('Home tiles', async () => {

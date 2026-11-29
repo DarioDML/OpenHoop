@@ -34,6 +34,8 @@ import AboutRedirect from '@/app/settings/about';
 import SupportRedirect from '@/app/settings/support';
 import SelfTestRedirect from '@/app/settings/selftest';
 import StatesRedirect from '@/app/settings/states';
+import VitalsRedirect from '@/app/health/vitals';
+import MetricRedirect from '@/app/recovery/metric/[metric]';
 
 beforeEach(() => {
   mockRedirect.mockClear();
@@ -58,6 +60,7 @@ describe('retired routes', () => {
     ['/profile/achievements', AchievementsRedirect, '/you/achievements'],
     ['/settings/accuracy', AccuracyRedirect, '/you/accuracy'],
     ['/settings/import', ImportRedirect, '/you/data'],
+    ['/health/vitals', VitalsRedirect, '/health'],
   ];
 
   it.each(cases)('%s redirects and keeps the day', async (_old, Route, target) => {
@@ -91,5 +94,33 @@ describe('retired settings routes that open one section of You', () => {
   it.each(cases)('%s lands on that section without a query', async (_old, Route, extra) => {
     await render(<Route />);
     expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { ...extra } });
+  });
+});
+
+describe('retired metric pages open the vital page for the same day', () => {
+  const cases: [string, string][] = [
+    ['hrv', 'hrv'],
+    ['rhr', 'resting-heart-rate'],
+    ['resp', 'respiratory-rate'],
+    ['spo2', 'blood-oxygen'],
+    ['temp', 'skin-temperature'],
+  ];
+
+  it.each(cases)('/recovery/metric/%s?day= lands on /health/vital/%s for that day', async (metric, vital) => {
+    mockParams = { metric, day: '2026-11-28' };
+    await render(<MetricRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/health/vital/[vital]', params: { day: '2026-11-28', vital } });
+  });
+
+  it.each(cases)('/recovery/metric/%s without a query lands on /health/vital/%s', async (metric, vital) => {
+    mockParams = { metric };
+    await render(<MetricRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/health/vital/[vital]', params: { vital } });
+  });
+
+  it('an unknown metric lands on Health and keeps the day', async () => {
+    mockParams = { metric: 'mood', day: '2026-11-28' };
+    await render(<MetricRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/health', params: { day: '2026-11-28' } });
   });
 });

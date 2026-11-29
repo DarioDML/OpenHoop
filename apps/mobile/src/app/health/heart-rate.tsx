@@ -270,7 +270,7 @@ export default function HeartRateScreen() {
             />
           </Card>
           <ListGroup>
-            <ListRow testID="hr-resting-detail" title={t('health.hr.restingDetail')} href="/recovery/metric/rhr" />
+            <ListRow testID="hr-resting-detail" title={t('health.hr.restingDetail')} href="/health/vital/resting-heart-rate" />
           </ListGroup>
         </>
       ) : (

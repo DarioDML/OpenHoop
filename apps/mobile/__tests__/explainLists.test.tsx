@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import MetricDetailScreen from '@/app/recovery/metric/[metric]';
+import VitalScreen from '@/app/health/vital/[vital]';
 import MetricsScreen from '@/app/health/metrics';
 import VitalsScreen from '@/app/health/vitals';
 import { createFixtureDevice } from '@/data/fixtureSource';
@@ -39,7 +39,7 @@ beforeEach(() => {
 
 describe('explain on lists', () => {
   it('opens about from a tile name without navigating', async () => {
-    await render(wrap(<MetricTile testID="t" label="HRV" value={46.4} unit="ms" level="B" href="/recovery/metric/hrv" explain={{ term: 'hrv', index: 0 }} />));
+    await render(wrap(<MetricTile testID="t" label="HRV" value={46.4} unit="ms" level="B" href="/health/vital/hrv" explain={{ term: 'hrv', index: 0 }} />));
     await fireEvent.press(screen.getByTestId('t-name'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
@@ -51,14 +51,14 @@ describe('explain on lists', () => {
     expect(screen.getByTestId('why-sheet')).toBeTruthy();
   });
   it('opens about from a row name without navigating', async () => {
-    await render(wrap(<StatRow testID="r" label="HRV" value="46 ms" href="/recovery/metric/hrv" explain={{ term: 'hrv', index: 0, shown: { value: '46', unit: 'ms', reason: null } }} />));
+    await render(wrap(<StatRow testID="r" label="HRV" value="46 ms" href="/health/vital/hrv" explain={{ term: 'hrv', index: 0, shown: { value: '46', unit: 'ms', reason: null } }} />));
     await fireEvent.press(screen.getByTestId('r-name'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
   });
-  it('puts an info button on the metric detail and explains a missing value', async () => {
-    mockParams.value = { metric: 'hrv' };
-    await render(withAppData(<MetricDetailScreen />, 'en', { days: [firstNightDay({ hrv: { value: null, reason: 'low-coverage', coverage: null, algo: 'x' } })], device }, FIRST_NIGHT_NOW_S));
+  it('puts an info button on the vital page and explains a missing value', async () => {
+    mockParams.value = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { days: [firstNightDay({ hrv: { value: null, reason: 'low-coverage', coverage: null, algo: 'x' } })], device }, FIRST_NIGHT_NOW_S));
     expect(screen.getByTestId('metric-why')).toHaveTextContent('Too little signal ›');
     await fireEvent.press(screen.getByTestId('metric-about'));
     expect(within(screen.getByTestId('about-sheet')).getByText('Heart rate variability')).toBeTruthy();

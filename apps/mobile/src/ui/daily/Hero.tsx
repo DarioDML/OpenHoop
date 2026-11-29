@@ -291,7 +291,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
               label={termName('hrv', t)}
               value={day.hrv.value === null ? null : formatNumber(day.hrv.value, 0, language)}
               unit={t('unit.ms')}
-              href={withDay('/recovery/metric/hrv', pastDay)}
+              href={withDay('/health/vital/hrv', pastDay)}
               explain={v.hrvTarget}
               testID="stat-hrv"
             />

@@ -1,0 +1,238 @@
+import type { DayRecord } from '@openhoop/core';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { mainPeriod } from '@/data/dailyDerived';
+import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
+import { translate } from '@/i18n';
+import { VITAL_SLUGS, type VitalSlug } from '@/ui/daily/metrics';
+
+import { FIXTURE_NOW, withAppData } from './support/appData';
+
+let mockParams: Record<string, string | string[] | undefined> = {};
+const mockPush = jest.fn();
+const mockReplace = jest.fn();
+const mockShare = jest.fn(async (_folder: string, _name: string, _csv: string) => undefined);
+
+jest.mock('expo-router', () => ({
+  router: {
+    push: (href: unknown) => mockPush(href),
+    back: jest.fn(),
+    replace: (href: unknown) => mockReplace(href),
+    setParams: jest.fn(),
+    canGoBack: () => true,
+  },
+  useLocalSearchParams: () => mockParams,
+  Stack: { Screen: () => null },
+  Link: ({ children }: { children: ReactNode }) => children,
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+jest.mock('@/data/csvShare', () => ({
+  shareCsvFile: (folder: string, name: string, csv: string) => mockShare(folder, name, csv),
+  removeCsvFolder: jest.fn(),
+}));
+
+interface ChartProps {
+  testID?: string;
+  data: ReadonlyArray<number | null>;
+}
+const mockChart = jest.fn<null, [ChartProps]>();
+
+jest.mock('@/ui/LineChart', () => ({
+  LineChart: (props: ChartProps) => mockChart(props),
+}));
+
+import VitalScreen from '@/app/health/vital/[vital]';
+
+const days = createFixtureDays(FIXTURE_NOW);
+const latest = days[days.length - 1] as DayRecord;
+const night = mainPeriod(latest);
+
+function curve(value: number): { t: number; value: number }[] {
+  const from = night?.onset ?? 0;
+  return Array.from({ length: 12 }, (_, i) => ({ t: from + i * 300, value: value + (i % 3) }));
+}
+
+const series = {
+  hrvSeries: jest.fn(async () => curve(50).map((p) => ({ t: p.t, ms: p.value }))),
+  heartRateBetween: jest.fn(async () => curve(52).map((p) => ({ t: p.t, hr: p.value }))),
+  respiratorySeries: jest.fn(async () => curve(14).map((p) => ({ t: p.t, perMin: p.value }))),
+  spo2Between: jest.fn(async () => curve(95).map((p) => ({ t: p.t, pct: p.value }))),
+  skinTempSeries: jest.fn(async () => curve(33).map((p) => ({ t: p.t, c: p.value }))),
+  sleepStagesBetween: jest.fn(async () => []),
+};
+
+function chart(testID: string): ChartProps | undefined {
+  return [...mockChart.mock.calls].reverse().find(([props]) => props.testID === testID)?.[0];
+}
+
+function measured(props: ChartProps | undefined): number {
+  return props?.data.filter((v) => v !== null).length ?? 0;
+}
+
+beforeEach(() => {
+  mockParams = {};
+  mockPush.mockClear();
+  mockReplace.mockClear();
+  mockShare.mockClear();
+  mockChart.mockClear();
+  jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+describe.each(VITAL_SLUGS)('the %s page', (slug: VitalSlug) => {
+  it('shows the night curve on Day and a line on Month', async () => {
+    mockParams = { vital: slug };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    expect(screen.getByTestId(`vital-${slug}`)).toBeTruthy();
+    await waitFor(() => expect(measured(chart('night-curve-chart'))).toBeGreaterThan(5));
+    expect(screen.getByTestId('night-curve-start')).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByTestId('range-month')));
+    expect(measured(chart('vital-range-chart'))).toBeGreaterThan(1);
+    expect(screen.getByTestId('vital-measured')).toBeTruthy();
+    expect(screen.queryByTestId('night-curve')).toBeNull();
+  });
+
+  it('shows the calculation in use', async () => {
+    mockParams = { vital: slug };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    expect(screen.getByTestId('method-calculation')).toBeTruthy();
+    expect(screen.getByTestId('method-coverage')).toBeTruthy();
+  });
+});
+
+describe('Method and raw data', () => {
+  it('HRV names the standard calculation and links to change it', async () => {
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    expect(screen.getByTestId('method-calculation')).toHaveTextContent(translate('en', 'calc.hrv.rmssd5m@1.line'), { exact: false });
+    await act(async () => fireEvent.press(screen.getByTestId('method-change')));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/settings/calculation', params: { metric: 'hrv' } });
+    expect(screen.getByTestId('method-beats')).toBeTruthy();
+  });
+
+  it('blood oxygen has no other calculation, so no change link', async () => {
+    mockParams = { vital: 'blood-oxygen' };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    expect(screen.getByTestId('method-calculation')).toHaveTextContent(translate('en', 'metricDetail.method.spo2'), { exact: false });
+    expect(screen.queryByTestId('method-change')).toBeNull();
+  });
+
+  it('the HRV export shares the night beat intervals as CSV rows', async () => {
+    const beatIntervalsCsv = jest.fn(async () => 'local_time,unix_s,rr_ms\r\n2026-11-25 01:00:00,1,1001\r\n2026-11-25 01:00:01,2,990\r\n');
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, beatIntervalsCsv }));
+    await act(async () => fireEvent.press(screen.getByTestId('method-export')));
+    expect(beatIntervalsCsv).toHaveBeenCalledWith(night?.onset, (night?.offset ?? 0) + 1);
+    const [, name, csv] = mockShare.mock.calls[0] ?? [];
+    expect(name).toBe(`openhoop-beat-intervals-${latest.day}.csv`);
+    expect(csv?.trimEnd().split('\r\n').length).toBe(3);
+  });
+
+  it('the skin temperature export shares the night curve in the chosen unit', async () => {
+    mockParams = { vital: 'skin-temperature' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
+    await waitFor(() => expect(measured(chart('night-curve-chart'))).toBeGreaterThan(5));
+    await act(async () => fireEvent.press(screen.getByTestId('method-export')));
+    const [, name, csv] = mockShare.mock.calls[0] ?? [];
+    expect(name).toBe(`openhoop-skin-temperature-${latest.day}.csv`);
+    const lines = csv?.trimEnd().split('\r\n') ?? [];
+    expect(lines[0]).toBe('local_time,unix_s,skin_temp_f');
+    expect(lines.length).toBe(13);
+    expect(lines[1]).toMatch(/,91\.4$/);
+  });
+
+  it('a range exports its nightly values', async () => {
+    mockParams = { vital: 'resting-heart-rate' };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    await act(async () => fireEvent.press(screen.getByTestId('range-month')));
+    await act(async () => fireEvent.press(screen.getByTestId('method-export')));
+    const [, name, csv] = mockShare.mock.calls[0] ?? [];
+    expect(name).toMatch(/^openhoop-resting-heart-rate-2026-11-01-2026-11-25\.csv$/);
+    expect(csv?.split('\r\n')[0]).toBe('day,resting_hr_bpm,coverage');
+    expect(csv?.trimEnd().split('\r\n').length).toBe(26);
+  });
+});
+
+describe('skin temperature in imperial units', () => {
+  it('shows °F on the page', async () => {
+    mockParams = { vital: 'skin-temperature' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
+    expect(screen.getByTestId('metric-absolute')).toHaveTextContent('°F', { exact: false });
+    expect(screen.getByTestId('metric-value')).toHaveTextContent('°F', { exact: false });
+  });
+});
+
+describe('no data yet', () => {
+  it('no days at all shows a reason, never a blank page', async () => {
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, days: [] }));
+    expect(screen.getByTestId('metric-reason')).toBeTruthy();
+    expect(screen.getByTestId('night-curve-reason')).toHaveTextContent(translate('en', 'vital.curve.noNight'));
+    expect(screen.getByTestId('baseline-none')).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByTestId('range-month')));
+    expect(screen.getByTestId('vital-range-empty')).toBeTruthy();
+  });
+
+  it('a single day renders with the baseline still building', async () => {
+    mockParams = { vital: 'resting-heart-rate' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, days: [latest] }));
+    expect(screen.getByTestId('metric-value')).toBeTruthy();
+    expect(screen.getByTestId('baseline-none')).toBeTruthy();
+    await waitFor(() => expect(measured(chart('night-curve-chart'))).toBeGreaterThan(5));
+  });
+
+  it('a day without a night says so on the curve', async () => {
+    mockParams = { vital: 'hrv' };
+    const noNight: DayRecord = { ...latest, sleep: { ...latest.sleep, periods: [] } };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, days: [...days.slice(0, -1), noNight] }));
+    expect(screen.getByTestId('night-curve-reason')).toHaveTextContent(translate('en', 'vital.curve.noNight'));
+  });
+
+  it('a night without curve values says so', async () => {
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, hrvSeries: async () => [] }));
+    await waitFor(() => expect(screen.getByTestId('night-curve-reason')).toHaveTextContent(translate('en', 'vital.curve.none')));
+  });
+
+  it('an unknown vital says it does not exist', async () => {
+    mockParams = { vital: 'mood' };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    expect(screen.getByText(translate('en', 'metricDetail.unknown'))).toBeTruthy();
+  });
+});
+
+describe('past days and switching', () => {
+  it('keeps ?day= and switches vitals for the same day', async () => {
+    mockParams = { vital: 'hrv', day: '2026-11-20' };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    expect(screen.getByTestId('range-label')).toHaveTextContent('20', { exact: false });
+    await act(async () => fireEvent.press(screen.getByTestId('pill-blood-oxygen')));
+    expect(mockReplace).toHaveBeenCalledWith('/health/vital/blood-oxygen?day=2026-11-20');
+  });
+
+  it('links its summaries to Today, Readiness and Sleep for the day', async () => {
+    mockParams = { vital: 'hrv', day: '2026-11-20' };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    await act(async () => fireEvent.press(screen.getByTestId('vital-also-readiness')));
+    expect(mockPush).toHaveBeenCalledWith('/readiness?day=2026-11-20');
+    await act(async () => fireEvent.press(screen.getByTestId('vital-also-sleep')));
+    expect(mockPush).toHaveBeenCalledWith('/sleep?day=2026-11-20');
+  });
+});
+
+describe('Dutch at 360 dp', () => {
+  it('renders every section in Dutch', async () => {
+    mockParams = { vital: 'respiratory-rate' };
+    await render(withAppData(<VitalScreen />, 'nl', series));
+    expect(screen.getByText(translate('nl', 'vital.method.title'))).toBeTruthy();
+    expect(screen.getByText(translate('nl', 'vital.also.title'))).toBeTruthy();
+  });
+});

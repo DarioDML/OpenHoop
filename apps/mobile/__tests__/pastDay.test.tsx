@@ -47,7 +47,7 @@ import PastDayScreen from '@/app/day/[day]';
 import DatePickerScreen from '@/app/home/date-picker';
 import StressScreen from '@/app/health/stress';
 import VitalsScreen from '@/app/health/vitals';
-import MetricDetailScreen from '@/app/recovery/metric/[metric]';
+import VitalScreen from '@/app/health/vital/[vital]';
 
 const days = createFixtureDays(new Date('2026-11-29T12:00:00Z'));
 const PAST = '2026-11-27';
@@ -100,16 +100,17 @@ describe('a past day keeps its day', () => {
     expect(screen.getByTestId('stress-day')).toHaveTextContent(formatShortDay(PAST, 'en'));
   });
 
-  it('ends the metric chart on the selected day', async () => {
-    mockParams = { metric: 'hrv', day: PAST };
-    await render(withAppData(<MetricDetailScreen />, 'en', { days }));
-    const chart = mockChart.mock.calls.map(([props]) => props).find((props) => props.testID === 'chart-metric');
-    const index = days.findIndex((d) => d.day === PAST);
-    const past = days[index];
-    expect(chart?.endLabel).toBe(formatShortDay(PAST, 'en'));
-    expect(chart?.data).toHaveLength(30);
-    expect(chart?.data[29]).toBe(past ? METRIC_SPECS.hrv.pick(past).value : undefined);
-    expect(chart?.startLabel).toBe(formatShortDay(days[index - 29]?.day ?? '', 'en'));
+  it('opens the vital page on the selected night', async () => {
+    mockParams = { vital: 'hrv', day: PAST };
+    await render(withAppData(<VitalScreen />, 'en', { days }));
+    const past = days.find((d) => d.day === PAST);
+    const value = past ? METRIC_SPECS.hrv.pick(past).value : null;
+    expect(screen.getByTestId('metric-value')).toHaveTextContent(String(Math.round(value ?? 0)), { exact: false });
+    expect(screen.getByTestId('metric-hero-name')).toHaveTextContent(`Night of ${formatShortDay(PAST, 'en')}`);
+    await fireEvent.press(screen.getByTestId('range-month'));
+    const chart = mockChart.mock.calls.map(([props]) => props).find((props) => props.testID === 'vital-range-chart');
+    expect(chart?.startLabel).toBe(formatShortDay('2026-11-01', 'en'));
+    expect(screen.getByTestId('range-label')).toHaveTextContent('November 2026');
   });
 
   it('sets the shared view day so other tabs open on it', async () => {
