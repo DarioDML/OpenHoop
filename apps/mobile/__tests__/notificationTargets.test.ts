@@ -6,7 +6,7 @@ describe('notification targets', () => {
     ['digest', '/home/morning-brief'],
     ['goal', '/plan'],
     ['stepsGoal', '/steps'],
-    ['windDown', '/sleep/planner'],
+    ['windDown', '/sleep/tonight'],
     ['coachCheckin', '/coach/check-in'],
     ['syncFailed', '/band'],
     ['dataAtRisk', '/band'],

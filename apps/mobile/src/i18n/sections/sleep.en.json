@@ -239,5 +239,44 @@
   "jetlagx.shiftAlarmHint": "Moves the haptic alarm to each plan day's wake time on your phone's clock, also on days without an alarm. A date with two plan wakes keeps the usual time.",
   "jetlagx.shiftAlarmSave": "Save the plan first to move the alarm with it",
   "jetlagx.shiftAlarmOff": "Turn on the haptic alarm to move it with the plan",
-  "jetlagx.planLink": "Your trip"
+  "jetlagx.planLink": "Your trip",
+
+  "tonight.title": "Tonight",
+  "tonight.section.planner": "Planner",
+  "tonight.section.alarm": "Alarm",
+  "tonight.section.trip": "Trip",
+
+  "nightHr.lowest": "{value} · {time}",
+  "nightHr.statLowest": "Lowest",
+  "nightHr.statAverage": "Average",
+  "nightHr.statHighest": "Highest",
+  "nightHr.dipValue": "{value}%",
+  "nightHr.note": "Strip = sleep stages. Dip = how far your sleeping heart rate fell below the evening before.",
+  "nightHr.a11y": "Heart rate while asleep: lowest {low} at {time}, average {avg}, highest {high} beats per minute.",
+
+  "sleepDay.inBed": "In bed",
+  "sleepDay.asleep": "Asleep",
+  "sleepDay.woke": "Woke",
+  "sleepDay.outOfBed": "Out of bed",
+  "sleepDay.nightVitals": "Night vitals",
+  "sleepDay.alarmLine": "Alarm {time} · {mode}",
+  "sleepDay.alarmOff": "Alarm off",
+  "sleepDay.editHint": "Times, naps, removed sleeps",
+  "sleepDay.noNight": "No night recorded for {day}. Wear the band to bed, or add the night by hand under Edit sleep.",
+
+  "lastNight.wakePct": "{pct}% of time in bed",
+
+  "term.eveningHr.name": "Evening heart rate",
+  "term.eveningHr.shortName": "Evening, awake",
+  "term.eveningHr.full": "Your average awake heart rate the day before this night",
+  "term.eveningHr.line": "The average heart rate while you were awake on the day before, the reference for the heart-rate dip.",
+  "term.eveningHr.body": "OpenHoop averages your heart rate over the waking hours of the day that ends when this night's day starts. It needs enough awake readings; without them there is no evening line and no dip.",
+  "term.sleepingHr.name": "Sleeping heart rate",
+  "term.sleepingHr.shortName": "Asleep avg",
+  "term.sleepingHr.full": "Your average heart rate while asleep this night",
+  "term.sleepingHr.line": "The average heart rate over the time you slept, the same average the heart-rate dip uses.",
+  "term.sleepingHr.body": "OpenHoop averages every heart-rate reading taken while you slept. The dip compares it with the evening before. Without an evening reading it is the average of the chart.",
+  "nightHr.eveningNone": "No awake reading the evening before, so there is no evening line or dip.",
+  "sleepDay.fewEarlier": "Only {count} nights in this range so far. Tap ‹ for the one before.",
+  "lastNight.inBedTotal": "Time in bed {time} · shares are of time asleep, awake of time in bed"
 }

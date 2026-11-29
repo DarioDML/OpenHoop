@@ -34,7 +34,7 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
-  router: { push: (href: string) => mockPush(href), back: jest.fn(), replace: (href: string) => mockReplace(href), canGoBack: () => true },
+  router: { push: (href: string) => mockPush(href), setParams: jest.fn(), back: jest.fn(), replace: (href: string) => mockReplace(href), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
@@ -58,11 +58,9 @@ import WidgetsScreen from '@/app/home/widgets';
 import ReadinessScreen from '@/app/readiness/index';
 import JournalScreen from '@/app/journal/index';
 import MetricDetailScreen from '@/app/recovery/metric/[metric]';
-import SleepAlarmScreen from '@/app/sleep/alarm';
 import SleepScreen from '@/app/(tabs)/sleep';
-import LastNightScreen from '@/app/sleep/last-night';
-import SleepPlannerScreen from '@/app/sleep/planner';
-import SleepTrendsScreen from '@/app/sleep/trends';
+import { AlarmSection } from '@/ui/sleep/tonight/AlarmSection';
+import { PlannerSection } from '@/ui/sleep/tonight/PlannerSection';
 import { defaultUserData } from '@/data/userData';
 
 const days = createFixtureDays(FIXTURE_NOW);
@@ -290,9 +288,9 @@ describe('Home', () => {
     expect(screen.getByTestId('tonight-alarm-state')).toHaveTextContent('Not on the band yet');
     expect(screen.getByTestId('tonight-note')).toHaveTextContent(/Alarm mode: Sleep goal/);
     await fireEvent.press(screen.getByTestId('tonight-alarm'));
-    expect(mockPush).toHaveBeenCalledWith('/sleep/alarm');
+    expect(mockPush).toHaveBeenCalledWith('/sleep/tonight?section=alarm');
     await fireEvent.press(screen.getByTestId('tonight-planner'));
-    expect(mockPush).toHaveBeenCalledWith('/sleep/planner');
+    expect(mockPush).toHaveBeenCalledWith('/sleep/tonight');
   });
 
   it('builds the week card from the weekly plan, one row per goal', async () => {
@@ -561,7 +559,7 @@ describe('Home sub-screens', () => {
     expect(screen.getByTestId('evening-tonight-note')).toHaveTextContent('Bedtime · No alarm set');
     expect(screen.getByTestId('evening-tonight-need')).toHaveTextContent(/^Need tonight: \d+:\d\d · wake around \d\d:\d\d$/);
     await fireEvent.press(screen.getByTestId('card-evening-tonight'));
-    expect(mockPush).toHaveBeenCalledWith('/sleep/planner');
+    expect(mockPush).toHaveBeenCalledWith('/sleep/tonight');
   });
 
   it('asks for the journal when nothing was logged and uses imperial room temperature', async () => {
@@ -633,13 +631,13 @@ describe('Sleep', () => {
     await render(withAppData(<SleepScreen />));
     expect(screen.getByTestId('ring-sleep-score')).toBeTruthy();
     expect(screen.getByTestId('card-contributors')).toBeTruthy();
-    expect(screen.getByTestId('tile-asleep')).toBeTruthy();
+    expect(screen.getByTestId('slept')).toBeTruthy();
   });
 
-  it('links to the jet lag plan', async () => {
+  it('opens Tonight, where the jet lag plan lives', async () => {
     await render(withAppData(<SleepScreen />));
-    await fireEvent.press(screen.getByTestId('link-jet-lag'));
-    expect(mockPush).toHaveBeenCalledWith('/sleep/jet-lag');
+    await fireEvent.press(screen.getByTestId('planner-open'));
+    expect(mockPush).toHaveBeenCalledWith('/sleep/tonight');
   });
 
   it('shows last night with its hypnogram and stage totals', async () => {
@@ -648,8 +646,8 @@ describe('Sleep', () => {
     const sleepStagesBetween = jest.fn(async () =>
       main === undefined ? [] : [{ t: main.onset, stage: 'wake' as const }, { t: main.onset + 30, stage: 'deep' as const }],
     );
-    await render(withAppData(<LastNightScreen />, 'en', { sleepStagesBetween }));
-    expect(screen.getByTestId('asleep-total')).toBeTruthy();
+    await render(withAppData(<SleepScreen />, 'en', { sleepStagesBetween }));
+    expect(screen.getByTestId('slept')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('hypnogram')).toBeTruthy());
     expect(sleepStagesBetween).toHaveBeenCalledWith(main?.onset, (main?.offset ?? 0) + 1);
     expect(screen.getByTestId('time-in-stage-deep')).toBeTruthy();
@@ -662,26 +660,28 @@ describe('Sleep', () => {
     const thin = days.find((d) => d.sleep.stages?.reason === 'low-coverage');
     mockParams = { day: thin?.day };
     const sleepStagesBetween = jest.fn(async () => []);
-    await render(withAppData(<LastNightScreen />, 'en', { sleepStagesBetween }));
+    await render(withAppData(<SleepScreen />, 'en', { sleepStagesBetween }));
     expect(screen.getByTestId('stages-reason').props.children).toBe('Not enough readings');
     expect(screen.queryByTestId('stage-split')).toBeNull();
     expect(sleepStagesBetween).not.toHaveBeenCalled();
   });
 
-  it('shows the stage split on the sleep deep dive', async () => {
+  it('shows time and share for each stage on the sleep day', async () => {
     await render(withAppData(<SleepScreen />));
     expect(screen.getByTestId('card-stages')).toBeTruthy();
-    expect(screen.getByTestId('stage-split-rem')).toBeTruthy();
+    expect(screen.getByTestId('time-in-stage-rem')).toBeTruthy();
+    expect(screen.getByTestId('time-in-stage-rem-share')).toHaveTextContent(/% of sleep$/);
+    expect(screen.getByTestId('time-in-stage-wake-share')).toHaveTextContent(/% of time in bed$/);
   });
 
-  it('refuses an invalid day on last night', async () => {
+  it('falls back to the latest night for an invalid day', async () => {
     mockParams = { day: 'abc' };
-    await render(withAppData(<LastNightScreen />));
-    expect(screen.getByText('That is not a valid day.')).toBeTruthy();
+    await render(withAppData(<SleepScreen />));
+    expect(screen.getByTestId('night-span')).toHaveTextContent(formatLongDay(last?.day ?? '', 'en'), { exact: false });
   });
 
   it('plans a bedtime and explains what it used', async () => {
-    await render(withAppData(<SleepPlannerScreen />));
+    await render(withAppData(<PlannerSection onAlarm={() => undefined} />));
     expect(screen.getByTestId('plan-bed')).toBeTruthy();
     expect(screen.getByTestId('plan-basis')).toBeTruthy();
     const before = screen.getByTestId('plan-wake').props.children;
@@ -690,13 +690,14 @@ describe('Sleep', () => {
   });
 
   it('renders the trend charts and the alarm screen', async () => {
-    await render(withAppData(<SleepTrendsScreen />));
+    mockParams = { range: 'week' };
+    await render(withAppData(<SleepScreen />));
     expect(screen.getByTestId('chart-score')).toBeTruthy();
-    await fireEvent.press(screen.getByText('6M'));
+    await fireEvent.press(screen.getByTestId('range-6m'));
     expect(screen.getByTestId('chart-asleep')).toBeTruthy();
     expect(screen.getByTestId('card-stages-trend')).toBeTruthy();
     expect(screen.getByTestId('stages-avg-deep')).toBeTruthy();
-    await render(withAppData(<SleepAlarmScreen />));
+    await render(withAppData(<AlarmSection fromPlanner={null} />));
     expect(screen.getByTestId('alarm-status-text').props.children).toBe('Off');
   });
 });
