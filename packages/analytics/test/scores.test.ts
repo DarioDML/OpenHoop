@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   ALGO,
   DEFAULT_CALIBRATION,
+  SLEEP_BANK_CAP_S,
+  SLEEP_BANK_MIN_NIGHTS,
+  SLEEP_BANK_NIGHTS,
+  SLEEP_BANK_TAU_NIGHTS,
   dayLoad,
   debtMs,
   detectWorkouts,
@@ -11,6 +15,7 @@ import {
   readiness,
   sleepConsistency,
   sleepNeedMs,
+  sleepBankS,
   sleepScore,
   strainNeedMs,
   zoneIndex,
@@ -57,6 +62,61 @@ describe('sleep score', () => {
     expect(huge.ok && huge.value).toBeLessThanOrEqual(100);
     expect(huge.ok && huge.value).toBeGreaterThan(98);
     expect(sleepScore({ asleepMs: 0, needMs: 30e6, consistency: null })).toMatchObject({ ok: false, reason: 'no-sleep' });
+  });
+});
+
+describe('sleep bank', () => {
+  const NEED = 8 * 3600;
+  const short = (hours: number) => ({ needS: NEED, asleepS: NEED - hours * 3600 });
+  const even = { needS: NEED, asleepS: NEED };
+
+  it('weighs 14 nights with a four-night fade and a 10-hour cap', () => {
+    expect(SLEEP_BANK_NIGHTS).toBe(14);
+    expect(SLEEP_BANK_TAU_NIGHTS).toBe(4);
+    expect(SLEEP_BANK_CAP_S).toBe(36_000);
+    expect(SLEEP_BANK_MIN_NIGHTS).toBe(7);
+  });
+
+  it('14 nights each an hour short add up to about 3.4 hours', () => {
+    const bank = sleepBankS(Array.from({ length: 14 }, () => short(1)));
+    expect(bank).toMatchObject({ ok: true, algo: ALGO.sleepBank, coverage: 1 });
+    expect(bank.ok && bank.value).toBeCloseTo(12_292, 0);
+  });
+
+  it('a short last night counts most', () => {
+    const bank = sleepBankS([short(2), ...Array.from({ length: 13 }, () => even)]);
+    expect(bank.ok && bank.value).toBeCloseTo(5_607, 0);
+  });
+
+  it('a short night a week back has mostly faded', () => {
+    const nights = Array.from({ length: 14 }, (_, i) => (i === 6 ? short(2) : even));
+    const bank = sleepBankS(nights);
+    expect(bank.ok && bank.value).toBeCloseTo(1_251, 0);
+  });
+
+  it('is capped at 10 hours', () => {
+    expect(sleepBankS(Array.from({ length: 14 }, () => short(3)))).toMatchObject({ ok: true, value: 36_000 });
+  });
+
+  it('surplus nights add nothing', () => {
+    const surplus = { needS: NEED, asleepS: NEED + 3 * 3600 };
+    const nights = [surplus, short(2), ...Array.from({ length: 12 }, () => even)];
+    const bank = sleepBankS(nights);
+    expect(bank.ok && bank.value).toBeCloseTo(7_200 * Math.exp(-2 / 4), 6);
+    expect(sleepBankS(Array.from({ length: 14 }, () => surplus))).toMatchObject({ ok: true, value: 0 });
+  });
+
+  it('nights without a value add nothing and fewer than 7 known nights need history', () => {
+    const unknown = { needS: null, asleepS: null };
+    const seven = [short(1), unknown, ...Array.from({ length: 6 }, () => even)];
+    expect(sleepBankS(seven)).toMatchObject({ ok: true, coverage: 7 / 14 });
+    expect(sleepBankS(seven).ok && sleepBankS(seven)).toMatchObject({ value: expect.closeTo(3_600 * Math.exp(-1 / 4), 6) });
+    expect(sleepBankS([short(1), ...Array.from({ length: 5 }, () => even), unknown])).toMatchObject({ ok: false, reason: 'needs-history', algo: ALGO.sleepBank });
+  });
+
+  it('only the last 14 nights count', () => {
+    const nights = [...Array.from({ length: 14 }, () => even), short(5)];
+    expect(sleepBankS(nights)).toMatchObject({ ok: true, value: 0 });
   });
 });
 

@@ -15,6 +15,23 @@ export function debtMs(needMs: number, asleepMs: number, remMs: number | null, c
   return Math.max(0, Math.min(c.debtCapMs, Math.floor(f * (needMs - asleepMs))));
 }
 
+export const SLEEP_BANK_NIGHTS = 14;
+export const SLEEP_BANK_TAU_NIGHTS = 4;
+export const SLEEP_BANK_CAP_S = 36_000;
+export const SLEEP_BANK_MIN_NIGHTS = 7;
+
+export function sleepBankS(nights: readonly { needS: number | null; asleepS: number | null }[]): Outcome<number> {
+  let known = 0;
+  let bank = 0;
+  nights.slice(0, SLEEP_BANK_NIGHTS).forEach((n, i) => {
+    if (n.needS === null || n.asleepS === null || !Number.isFinite(n.needS) || !Number.isFinite(n.asleepS)) return;
+    known++;
+    bank += Math.exp(-(i + 1) / SLEEP_BANK_TAU_NIGHTS) * Math.max(0, n.needS - n.asleepS);
+  });
+  if (known < SLEEP_BANK_MIN_NIGHTS) return fail('needs-history', ALGO.sleepBank);
+  return succeed(Math.min(SLEEP_BANK_CAP_S, bank), known / SLEEP_BANK_NIGHTS, ALGO.sleepBank);
+}
+
 export function strainNeedMs(load: number, c: Calibration = DEFAULT_CALIBRATION): number {
   const l = Math.max(0, load);
   return c.strainNeedScaleMs * l ** c.strainNeedExponent * Math.exp(c.strainNeedRate * l);
