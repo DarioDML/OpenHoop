@@ -22,7 +22,7 @@ let mockParams: Record<string, string | undefined> = {};
 const mockShownNames: ShownName[] = [];
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
@@ -49,6 +49,7 @@ import CycleScreen from '@/app/health/cycle';
 import MetricsScreen from '@/app/health/metrics';
 import ReportScreen from '@/app/health/report';
 import VitalsScreen from '@/app/health/vitals';
+import JournalScreen from '@/app/journal/index';
 import ReadinessScreen from '@/app/readiness/index';
 import MetricDetailScreen from '@/app/recovery/metric/[metric]';
 import TrainingScreen from '@/app/(tabs)/training';
@@ -144,6 +145,24 @@ describe.each(['en', 'nl'] as const)('each metric label is exactly its term name
     await render(withAppData(<ReadinessScreen />, language));
     expectOnlyTermNames(language, false);
     for (const [id, term] of Object.entries(READINESS_ROW_TERM)) expect(within(screen.getByTestId(`row-${id}`)).getByText(`${short(term)} ›`)).toBeTruthy();
+  });
+
+  it('Readiness, Week to Year', async () => {
+    mockParams = { range: 'month' };
+    await render(withAppData(<ReadinessScreen />, language));
+    expectOnlyTermNames(language, false);
+    expect(within(screen.getByTestId('card-readiness-bars')).getByText(long('readiness'))).toBeTruthy();
+    expect(within(screen.getByTestId('card-rhr')).getByText(long('restingHr'))).toBeTruthy();
+    expect(within(screen.getByTestId('card-load')).getByText(long('load'))).toBeTruthy();
+    expect(within(screen.getByTestId('card-sleep')).getByText(long('sleepScore'))).toBeTruthy();
+  });
+
+  it('Journal & impacts, the outcome switch', async () => {
+    mockParams = { tab: 'impacts' };
+    await render(withAppData(<JournalScreen />, language));
+    expect(screen.getByTestId('impacts-metric-readiness')).toHaveTextContent(short('readiness'));
+    expect(screen.getByTestId('impacts-metric-sleepScore')).toHaveTextContent(short('sleepScore'));
+    expect(screen.getByTestId('impacts-metric-hrv')).toHaveTextContent(short('hrv'));
   });
 
   it('the metric page, with the temperature hero named as the change', async () => {
