@@ -1,6 +1,6 @@
 import type { Interval, ZoneFloors } from '@openhoop/analytics';
 import type { Wrist } from '@openhoop/protocol';
-import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, StorageStats, StreamKind } from '@openhoop/core';
+import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, StorageStats, StreamKind, SyncDiagnostics } from '@openhoop/core';
 import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
 
 import type { StorageProblem } from '@/data/storageProblem';
@@ -17,6 +17,7 @@ import type { SaveOutcome } from './donation/files';
 import type { ExportContent } from './exportData';
 import type { HcAvailability } from './healthConnectApi';
 import type { HealthConnectState } from './healthConnectState';
+import type { HistorySamplesView } from './historySamples';
 import type { HrBroadcastState } from './hrBroadcast';
 import type { PermissionState } from './notifier';
 
@@ -36,6 +37,26 @@ export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'syn
 export interface SyncCounts {
   saved: number;
   discarded: number;
+}
+
+export type BandEventKind = 'wear' | 'charger' | 'reboot' | 'boot' | 'sync' | 'other';
+
+export interface BandEventView {
+  t: number;
+  kind: BandEventKind;
+  text: TranslationKey;
+  params?: TranslationParams;
+}
+
+export interface ConsoleLineView {
+  t: number;
+  text: string;
+}
+
+export interface SignalSeen {
+  rssi: number;
+  at: number;
+  source: 'pairing' | 'connection';
 }
 
 export interface DeviceStatus {
@@ -299,6 +320,12 @@ export interface AppData {
   exportData(content?: ExportContent): Promise<void>;
   storageStats(): Promise<StorageStats | null>;
   chargeHistory(sinceS: number): Promise<number[]>;
+  bandEvents(limit: number): Promise<BandEventView[]>;
+  consoleLines(limit: number): Promise<ConsoleLineView[]>;
+  syncDiagnostics(): Promise<SyncDiagnostics>;
+  lastSignal(): SignalSeen | null;
+  historySamples(): Promise<HistorySamplesView | null>;
+  exportHistorySamples(): Promise<boolean>;
   deleteAllData(): Promise<boolean>;
   listDonationDays(): Promise<DonationDay[]>;
   buildDonation(days: readonly string[], onProgress: (progress: DonationProgress) => void, signal: AbortSignal): Promise<BuiltDonation>;

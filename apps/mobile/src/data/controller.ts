@@ -38,6 +38,10 @@ import {
   type CuffReadingInput,
   type EcgSymptom,
   consoleLinesCsv,
+  latestConsoleLines,
+  recentBandEvents,
+  syncDiagnostics as readSyncDiagnostics,
+  type SyncDiagnostics,
   exportCsv,
   importBodyMeasurements,
   emptyVendorData,
@@ -222,6 +226,11 @@ import { runHealthConnectSync } from './healthConnectSync';
 import { switchHealthConnectTypes } from './healthConnectSwitch';
 import { removeLeftoverReports } from './reportFiles';
 import { removeLeftoverCuffFiles } from './cuffShare';
+import { removeCsvFolder, shareCsvFile } from './csvShare';
+import { bandEventViews } from './bandEvents';
+import { parseSignal, serializeSignal, signalKey } from './bandSignal';
+import { mainPeriod } from './dailyDerived';
+import { historySamplesCsv, historySamplesFileName, historySamplesView, type HistorySamplesView } from './historySamples';
 import { removeLeftoverEcgFiles } from './ecgShare';
 import { wipedState } from './wipe';
 import {
@@ -267,6 +276,9 @@ import type {
   AppData,
   BandActions,
   BandBuzz,
+  BandEventView,
+  ConsoleLineView,
+  SignalSeen,
   BuiltDonation,
   ConnectionState,
   DataSource,
@@ -431,6 +443,7 @@ function toModel(text: string | null): BandModel | null {
 }
 
 const DONATION_FOLDER_KEY = 'donation.folderUri';
+const HISTORY_SAMPLES_FOLDER = 'history-samples-share';
 
 function removeWorkspace(uri: string): void {
   try {
@@ -463,6 +476,8 @@ export class AppController {
   private backlogPages: number | null = null;
   private lastSyncAt: number | null = null;
   private lastSyncCounts: SyncCounts | null = null;
+  private signal: SignalSeen | null = null;
+  private readonly scanned = new Map<string, number>();
   private chain: Promise<unknown> = Promise.resolve();
   private userDataChain: Promise<void> = Promise.resolve();
   private syncRun: Promise<void> | null = null;
@@ -625,6 +640,7 @@ export class AppController {
       removeLeftoverReports();
       removeLeftoverEcgFiles();
       removeLeftoverCuffFiles();
+      removeCsvFolder(HISTORY_SAMPLES_FOLDER);
       removeLeftoverDonations();
     } catch {
       // a leftover export or report is removed again before the next one
@@ -767,6 +783,7 @@ export class AppController {
     this.batteryPack = null;
     this.bandStatus = null;
     this.hrBroadcast = null;
+    this.signal = bleId === null ? null : parseSignal(await store.getSetting(signalKey(bleId)));
     let armed: ArmedAlarm | null = null;
     let alarmEvents: AlarmView['events'] = [];
     let ecgRecordings: EcgSummary[] = [];
@@ -788,6 +805,14 @@ export class AppController {
     this.patch({ settings: { ...this.snapshot.settings, ownerSince }, alarm: { ...this.snapshot.alarm, armed, events: alarmEvents, problem: null }, ecgRecordings });
     this.patchDevice();
     await this.refreshDays();
+  }
+
+  private async rememberSignal(bleId: string, rssi: number, source: SignalSeen['source']): Promise<void> {
+    const seen: SignalSeen = { rssi, at: nowSeconds(), source };
+    const stored = parseSignal(serializeSignal(seen));
+    if (stored === null) return;
+    await this.requireApp().store.setSetting(signalKey(bleId), serializeSignal(stored));
+    this.signal = stored;
   }
 
   private lockKey(deviceId: number): string {
@@ -959,6 +984,8 @@ export class AppController {
       }
       await this.streams.attach(conn);
       this.battery = await session.battery().catch(() => hello.batteryPercent);
+      const rssi = transport.readRssi === undefined ? null : await transport.readRssi().catch(() => null);
+      if (rssi !== null) await this.rememberSignal(bleId, rssi, 'connection');
       this.setConnection('connected');
       return conn;
     } catch (error) {
@@ -1159,6 +1186,7 @@ export class AppController {
       const source = this.snapshot.settings.dataSource;
       const transport = await this.transportFor(source);
       const found = await transport.scan(SCAN_MS);
+      for (const device of found) if (device.rssi !== null) this.scanned.set(device.id, device.rssi);
       return found.map((device) => ({ id: device.id, name: device.name ?? device.id, rssi: device.rssi ?? 0 }));
     } catch (error) {
       throw toAppError(error);
@@ -1173,6 +1201,8 @@ export class AppController {
       const { store } = this.requireApp();
       await this.stopLiveInternal();
       await this.dropConnection();
+      const scannedRssi = this.scanned.get(bandId);
+      if (scannedRssi !== undefined) await this.rememberSignal(bandId, scannedRssi, 'pairing');
       try {
         const conn = await this.openConnection(bandId, ownerSinceUnix);
         if (this.snapshot.settings.dataSource === 'band') await store.setSetting(SETTING_KEYS.bandBleId, bandId);
@@ -2713,6 +2743,68 @@ export class AppController {
     }
   };
 
+  bandEvents = async (limit: number): Promise<BandEventView[]> => {
+    const sync = this.lastSyncAt === null ? null : { at: this.lastSyncAt, counts: this.lastSyncCounts };
+    if (this.app === null || this.deviceRow === null) return bandEventViews([], sync, limit);
+    try {
+      return bandEventViews(await recentBandEvents(this.app.store, this.deviceRow.id, limit), sync, limit);
+    } catch {
+      return bandEventViews([], sync, limit);
+    }
+  };
+
+  consoleLines = async (limit: number): Promise<ConsoleLineView[]> => {
+    if (this.app === null || this.deviceRow === null) return [];
+    try {
+      return await latestConsoleLines(this.app.store, this.deviceRow.id, limit);
+    } catch {
+      return [];
+    }
+  };
+
+  syncDiagnostics = async (): Promise<SyncDiagnostics> => {
+    const unknown: SyncDiagnostics = { unknownFrames: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null };
+    if (this.app === null || this.deviceRow === null) return unknown;
+    try {
+      return await readSyncDiagnostics(this.app.store, this.deviceRow.id);
+    } catch {
+      return unknown;
+    }
+  };
+
+  lastSignal = (): SignalSeen | null => this.signal;
+
+  private lastNight(): { from: number; to: number } | null {
+    for (let i = this.snapshot.days.length - 1; i >= 0; i--) {
+      const day = this.snapshot.days[i];
+      const period = day === undefined ? null : mainPeriod(day);
+      if (period !== null) return { from: period.onset, to: period.offset };
+    }
+    return null;
+  }
+
+  historySamples = async (): Promise<HistorySamplesView | null> => {
+    const night = this.lastNight();
+    if (this.app === null || this.deviceRow === null || night === null) return null;
+    try {
+      return historySamplesView(await this.app.store.samplesBetween(this.deviceRow.id, night.from, night.to), night.from, night.to);
+    } catch {
+      return null;
+    }
+  };
+
+  exportHistorySamples = async (): Promise<boolean> => {
+    const night = this.lastNight();
+    if (this.app === null || this.deviceRow === null || night === null) return false;
+    try {
+      const rows = await this.app.store.samplesBetween(this.deviceRow.id, night.from, night.to);
+      await shareCsvFile(HISTORY_SAMPLES_FOLDER, historySamplesFileName(nowSeconds()), historySamplesCsv(rows, (t) => deviceTzOffsetS(new Date(t * 1000))));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   private async pruneRaw(): Promise<void> {
     const app = this.app;
     if (app === null) return;
@@ -2825,6 +2917,12 @@ export class AppController {
       exportData: this.exportData,
       storageStats: this.storageStats,
       chargeHistory: this.chargeHistory,
+      bandEvents: this.bandEvents,
+      consoleLines: this.consoleLines,
+      syncDiagnostics: this.syncDiagnostics,
+      lastSignal: this.lastSignal,
+      historySamples: this.historySamples,
+      exportHistorySamples: this.exportHistorySamples,
       deleteAllData: this.deleteAllData,
       listDonationDays: this.listDonationDays,
       buildDonation: this.buildDonation,
