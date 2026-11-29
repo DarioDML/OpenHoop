@@ -59,7 +59,7 @@ export default function StravaSettingsScreen() {
           <AppText variant="body" color={colors.warning}>
             {t('strava.networkOff')}
           </AppText>
-          <Button label={t('strava.openPrivacy')} variant="secondary" onPress={() => router.push('/settings/privacy')} testID="strava-open-privacy" />
+          <Button label={t('strava.openPrivacy')} variant="secondary" onPress={() => router.push({ pathname: '/you', params: { section: 'privacy' } })} testID="strava-open-privacy" />
         </Card>
       )}
 

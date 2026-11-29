@@ -21,7 +21,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import ProfileScreen from '@/app/profile/index';
+import ProfileScreen from '@/app/you/index';
 
 const days = createFixtureDays(FIXTURE_NOW);
 
@@ -127,13 +127,13 @@ describe('profile screen', () => {
         profile: { birthYear: 1990, maxHeartRate: null, birthDate: '1990-06-15', restingHeartRate: 52, zoneMode: 'custom', zoneFloors: [100, 120, 140, 160, 180] },
       }),
     );
-    expect(screen.getByTestId('profile-row-height')).toHaveTextContent(/5′ 11″/);
-    expect(screen.getByTestId('profile-row-weight')).toHaveTextContent(/159\.8 lb/);
-    expect(screen.getByTestId('profile-row-birth')).toHaveTextContent(/15 June 1990/);
-    expect(screen.getByTestId('profile-row-rest')).toHaveTextContent(/52 bpm/);
-    expect(screen.getByTestId('profile-row-zones')).toHaveTextContent(/Custom/);
+    expect(screen.getByTestId('setting-row-height')).toHaveTextContent(/5′ 11″/);
+    expect(screen.getByTestId('setting-row-weight')).toHaveTextContent(/159\.8 lb/);
+    expect(screen.getByTestId('setting-row-birthDate')).toHaveTextContent(/15 June 1990/);
+    expect(screen.getByTestId('setting-row-restingHeartRate')).toHaveTextContent(/52 bpm/);
+    expect(screen.getByTestId('setting-row-heartRateZones')).toHaveTextContent(/Custom/);
     await fireEvent.press(screen.getByTestId('profile-edit'));
-    expect(router.push).toHaveBeenCalledWith('/profile/edit');
+    expect(router.push).toHaveBeenCalledWith('/you/edit');
   });
 
   it('opens the achievements with the unlocked count', async () => {
@@ -141,6 +141,6 @@ describe('profile screen', () => {
     const level = levelOf(achievements(days));
     expect(screen.getByTestId('profile-achievements')).toHaveTextContent(`${level.unlocked} of ${level.total} unlocked`, { exact: false });
     await fireEvent.press(screen.getByTestId('profile-achievements'));
-    expect(router.push).toHaveBeenCalledWith('/profile/achievements');
+    expect(router.push).toHaveBeenCalledWith('/you/achievements');
   });
 });

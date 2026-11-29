@@ -215,29 +215,30 @@ describe('orphan links', () => {
 });
 
 describe('You', () => {
-  it('keeps every More row', async () => {
+  it('keeps a way to everything the More tab opened', async () => {
     await render(withAppData(<YouScreen />));
     const rows: [string, string][] = [
-      ['you-profile', '/profile'],
+      ['profile-edit', '/you/edit'],
+      ['profile-achievements', '/you/achievements'],
       ['you-journal', '/journal'],
       ['you-sleep-planner', '/sleep/planner'],
       ['you-strength', '/strength'],
       ['you-reports', '/plan/weekly-report'],
-      ['you-widgets', '/home/widgets'],
-      ['you-customize', '/home/customize'],
-      ['you-device', '/band'],
-      ['you-app', '/settings/app'],
-      ['you-integrations', '/settings/integrations'],
-      ['you-privacy', '/settings/privacy'],
-      ['you-accuracy', '/settings/accuracy'],
-      ['you-help', '/settings/terms'],
-      ['you-about', '/settings/about'],
-      ['you-support', '/settings/support'],
+      ['setting-row-widgets', '/home/widgets'],
+      ['setting-row-todayLayout', '/home/customize'],
+      ['setting-row-wearLocation', '/band'],
+      ['setting-row-strava', '/settings/strava'],
+      ['setting-row-importExport', '/you/data'],
+      ['setting-row-accuracyReport', '/you/accuracy'],
+      ['setting-row-glossary', '/settings/terms'],
+      ['setting-row-coachSettings', '/coach/settings'],
     ];
     for (const [id, route] of rows) {
       await fireEvent.press(screen.getByTestId(id));
       expect(mockPush).toHaveBeenLastCalledWith(route);
     }
+    await fireEvent.press(screen.getByTestId('setting-row-about'));
+    expect(screen.getByTestId('about-hero')).toBeTruthy();
     expect(screen.getByText('v1.2.3 · open source')).toBeTruthy();
   });
 
@@ -247,9 +248,9 @@ describe('You', () => {
     expect(screen.getByTestId('community-share')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('community-report'));
     expect(mockPush).toHaveBeenLastCalledWith('/plan/weekly-report');
-    await fireEvent.press(screen.getByTestId('community-self-host'));
+    await fireEvent.press(screen.getByTestId('setting-row-selfHost'));
     expect(open).toHaveBeenCalledWith(expect.stringContaining('/issues/'));
-    expect(within(screen.getByTestId('community-teams')).getByText('Not built')).toBeTruthy();
+    expect(within(screen.getByTestId('setting-row-teams')).getByText('Not built')).toBeTruthy();
     open.mockRestore();
   });
 

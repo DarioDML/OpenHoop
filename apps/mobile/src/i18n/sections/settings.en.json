@@ -220,5 +220,12 @@
   "set.kw.coachKey": "api key anthropic",
   "set.kw.coachModel": "sonnet opus haiku",
   "set.kw.about": "about version licence open source",
-  "set.kw.support": "support donate sponsor"
+  "set.kw.support": "support donate sponsor",
+
+  "set.search": "Search settings",
+  "set.noMatch": "No setting matches.",
+  "set.showAll": "Show every setting",
+  "set.searchTerms": "Look up “{query}” in the glossary",
+  "set.searchTerms.sub": "Terms, metrics and data levels",
+  "set.weightHint": "Weight history lives in Health › Body. Clearing this field leaves it untouched."
 }

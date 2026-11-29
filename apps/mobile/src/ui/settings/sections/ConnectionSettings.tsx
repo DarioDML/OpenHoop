@@ -1,0 +1,191 @@
+import { useEffect, useState } from 'react';
+import { Linking, View } from 'react-native';
+
+import { ACTIVITY_TYPES } from '@/data/activityDerived';
+import { useAppData } from '@/data/context';
+import { useT } from '@/i18n/useT';
+import { HC_EXPORT_TYPES, HC_IMPORT_TYPES } from '@/lib/healthConnectMapping';
+import { isIos } from '@/lib/platform';
+import { featureEnabled } from '@/net/features';
+import { AUTO_SHARE_MODES, toggleType, withMode, type AutoShareMode } from '@/strava/autoShare';
+import { useStrava } from '@/strava/context';
+import { AppText } from '@/ui/AppText';
+import { Card } from '@/ui/Card';
+import { Chip, Pill } from '@/ui/Chip';
+import { HealthConnectPanel } from '@/ui/manage/HealthConnectPanel';
+import { NotBuilt, issueUrl } from '@/ui/NotBuilt';
+import { Sheet } from '@/ui/Sheet';
+import { stravaStatus } from '@/ui/strava/status';
+import { radius, spacing, useTheme } from '@/ui/theme';
+
+import { choice, SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
+
+const MODE_LABEL = { all: 'strava.autoShare.all', byType: 'strava.autoShare.byType', manual: 'strava.autoShare.manual' } as const;
+
+type Explained = 'plugin' | 'teams' | null;
+
+function PlugBadge({ label }: { label: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.goldSoft }} testID="community-plugin-badge">
+      <AppText variant="label" color={colors.gold} style={{ fontWeight: '600' }}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+export function ConnectionSettings({ show }: { show: SettingFilter }) {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const { healthConnect, refreshHealthConnect, userData, updateUserData } = useAppData();
+  const strava = useStrava();
+  const [hcOpen, setHcOpen] = useState(false);
+  const [explained, setExplained] = useState<Explained>(null);
+  useEffect(() => {
+    void refreshHealthConnect();
+  }, [refreshHealthConnect]);
+  const ios = isIos();
+  const { state, availability } = healthConnect;
+  const hcUnsupported = ios || availability === 'unsupported';
+  const stravaState = stravaStatus(strava.state, featureEnabled(userData.network, 'strava'));
+  const autoShare = userData.stravaAutoShare;
+  const onOff = (on: boolean, testID: string) => (
+    <Chip label={on ? t('appSettings.integrations.on') : t('appSettings.integrations.off')} tone={on ? 'positive' : 'neutral'} small testID={testID} />
+  );
+  const notBuilt = (testID: string) => <Chip label={t('appSettings.integrations.notBuilt')} tone="pink" small testID={testID} />;
+  const noProvider = <Chip label={t('appSettings.provider.none')} small />;
+  const hcOn = HC_EXPORT_TYPES.some((type) => state.export[type]) || HC_IMPORT_TYPES.some((type) => state.import[type]);
+  const hcStatus = hcUnsupported ? <Chip label={t('appSettings.integrations.androidOnly')} small testID="hc-status" /> : onOff(hcOn, 'hc-status');
+  const scaleOn = !hcUnsupported && state.import.weight;
+  const autoShareRow =
+    autoShare.mode === 'all'
+      ? t('strava.autoShare.rowAll')
+      : autoShare.mode === 'byType'
+        ? autoShare.types.length === 0
+          ? t('strava.autoShare.rowNoTypes')
+          : t('strava.autoShare.rowTypes', { types: autoShare.types.map((type) => t(`activity.type.${type}`)).join(', ') })
+        : t('strava.autoShare.rowManual');
+  const setMode = (mode: AutoShareMode): void => {
+    void updateUserData({ stravaAutoShare: withMode(autoShare, mode, Math.floor(Date.now() / 1000)) });
+  };
+  const openHc = ios ? { kind: 'info' as const } : { kind: 'press' as const, onPress: () => setHcOpen(true) };
+
+  const bindings: SettingBindings = {
+    healthConnect: { ...openHc, status: hcStatus, statusRight: true, statusTestID: 'hc-status-slot' },
+    healthConnectWrite: openHc,
+    healthConnectRead: openHc,
+    appleHealth: { kind: 'info', sub: ios ? t('appSettings.integrations.appleHealthBody') : t('set.appleHealth.sub'), status: notBuilt('apple-health-status'), statusRight: true },
+    smartScale: {
+      kind: 'info',
+      sub: ios ? t('appSettings.integrations.scaleIos') : t('appSettings.integrations.scaleBody'),
+      status: ios ? notBuilt('scale-status') : onOff(scaleOn, 'scale-status'),
+      statusRight: true,
+      statusTestID: 'scale-status-slot',
+    },
+    strava: {
+      kind: 'info',
+      statusTestID: 'strava-status-slot',
+      status: (
+        <Chip
+          small
+          label={t(`strava.status.${stravaState}`)}
+          tone={stravaState === 'connected' ? 'positive' : stravaState === 'reconnect' ? 'warning' : 'neutral'}
+          testID="strava-status"
+        />
+      ),
+    },
+    stravaAutoShare: choice<AutoShareMode>(
+      autoShare.mode,
+      AUTO_SHARE_MODES.map((mode) => ({ value: mode, label: t(MODE_LABEL[mode]) })),
+      setMode,
+      {
+        sub: autoShareRow,
+        controlTestID: 'auto-share-mode',
+        extra: (
+          <>
+            {autoShare.mode === 'byType' ? (
+              <View style={{ gap: spacing.sm }}>
+                <AppText variant="capSmall" muted>
+                  {t('strava.autoShare.typesLabel')}
+                </AppText>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  {ACTIVITY_TYPES.map((type) => (
+                    <Pill
+                      key={type}
+                      label={t(`activity.type.${type}`)}
+                      selected={autoShare.types.includes(type)}
+                      onPress={() => void updateUserData({ stravaAutoShare: toggleType(autoShare, type) })}
+                      testID={`auto-share-type-${type}`}
+                    />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            <AppText variant="caption" muted testID="auto-share-body">
+              {autoShare.mode === 'manual' ? t('strava.autoShare.manualBody') : t('strava.autoShare.body')}
+            </AppText>
+            {autoShare.mode !== 'manual' && stravaState !== 'connected' ? (
+              <AppText variant="caption" color={colors.warning} testID="auto-share-needs-connection">
+                {t('strava.autoShare.needsConnection')}
+              </AppText>
+            ) : null}
+          </>
+        ),
+      },
+    ),
+    teams: { kind: 'press', onPress: () => setExplained('teams') },
+    selfHost: {
+      kind: 'press',
+      status: <PlugBadge label={t('community.plugin')} />,
+      onPress: () => void Linking.openURL(issueUrl('community')).catch(() => undefined),
+    },
+    providerLabs: { kind: 'info', status: noProvider },
+    providerClinician: { kind: 'info', status: noProvider },
+    providerRecords: { kind: 'info', status: noProvider },
+    providerPlugin: { kind: 'press', onPress: () => setExplained('plugin') },
+  };
+
+  return (
+    <SettingsGroup
+      section="connections"
+      show={show}
+      bindings={bindings}
+      footer={
+        <AppText variant="caption" muted testID="integrations-others">
+          {t('appSettings.integrations.othersNotBuilt')}
+        </AppText>
+      }>
+      <Sheet visible={hcOpen} onClose={() => setHcOpen(false)} title={t('set.healthConnect')} subtitle={t('appSettings.integrations.healthConnectBody')} testID="hc-sheet">
+        <HealthConnectPanel />
+      </Sheet>
+      <Sheet
+        visible={explained !== null}
+        onClose={() => setExplained(null)}
+        title={explained === 'teams' ? t('set.teams') : t('appSettings.provider.pluginTitle')}
+        testID="provider-sheet">
+        {explained === 'teams' ? (
+          <View style={{ gap: spacing.md }}>
+            <NotBuilt issue="community" body={t('appSettings.provider.teamsNotBuilt')} testID="provider-teams-not-built" />
+            <Card style={{ gap: 4, backgroundColor: colors.surfaceAlt }}>
+              <AppText variant="bodyStrong">{t('community.ownTitle')}</AppText>
+              <AppText variant="label" muted>
+                {t('community.intro')} {t('community.ownBody')}
+              </AppText>
+            </Card>
+          </View>
+        ) : (
+          <View style={{ gap: spacing.md }}>
+            <NotBuilt issue="integrations" body={t('appSettings.provider.pluginBody')} testID="provider-plugin-not-built" />
+            <AppText variant="label" muted>
+              {t('appSettings.provider.partnerBody')}
+            </AppText>
+            <AppText variant="label" muted>
+              {t('appSettings.provider.consent')}
+            </AppText>
+          </View>
+        )}
+      </Sheet>
+    </SettingsGroup>
+  );
+}

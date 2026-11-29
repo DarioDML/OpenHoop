@@ -19,7 +19,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import AchievementsScreen from '@/app/profile/achievements';
+import AchievementsScreen from '@/app/you/achievements';
 
 const days = createFixtureDays(FIXTURE_NOW);
 

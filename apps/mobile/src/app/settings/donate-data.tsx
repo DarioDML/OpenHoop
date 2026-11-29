@@ -273,7 +273,7 @@ export default function DonateDataScreen() {
                 icon={tile(colors, 'import', 'info')}
                 title={t('aboutx.donateData.import')}
                 subtitle={t('aboutx.donateData.importBody')}
-                href="/settings/import"
+                href="/you/data"
                 testID="donate-data-import"
               />
             </ListGroup>

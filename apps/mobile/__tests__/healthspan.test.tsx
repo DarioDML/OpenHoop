@@ -122,7 +122,7 @@ describe('VO2 max screen', () => {
     expect(screen.getByTestId('vo2-reason')).toBeTruthy();
     expect(screen.queryByTestId('vo2-value')).toBeNull();
     await fireEvent.press(screen.getByTestId('vo2-edit-profile'));
-    expect(mockPush).toHaveBeenCalledWith('/profile/edit');
+    expect(mockPush).toHaveBeenCalledWith('/you/edit');
   });
 
   it('explains how many nights are missing', async () => {

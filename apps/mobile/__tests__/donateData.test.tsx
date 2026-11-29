@@ -29,9 +29,9 @@ jest.setTimeout(30_000);
 
 const openSheet = jest.mocked(WebBrowser.openBrowserAsync);
 
-import AccuracyScreen from '@/app/settings/accuracy';
+import AccuracyScreen from '@/app/you/accuracy';
 import DonateDataScreen from '@/app/settings/donate-data';
-import SupportScreen from '@/app/settings/support';
+import { SupportPanel as SupportScreen } from '@/ui/settings/SupportPanel';
 
 function day(date: string, official: boolean, model: BandModel = '5.0'): DonationDay {
   return {

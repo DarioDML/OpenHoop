@@ -155,7 +155,7 @@ export default function CoachScreen() {
       : KEY_ERRORS.has(state.error)
         ? { label: t('coach.errorKeyAction'), onPress: () => router.push('/coach/settings') }
         : state.error === 'network-off'
-          ? { label: t('coach.offAction'), onPress: () => router.push('/settings/privacy') }
+          ? { label: t('coach.offAction'), onPress: () => router.push({ pathname: '/you', params: { section: 'privacy' } }) }
           : undefined;
 
   const micStatus = listening ? t('coach.micListening') : mic.notice !== null ? t(micNoticeKey(mic.notice)) : null;

@@ -8,7 +8,7 @@ export default function StravaCallbackScreen() {
   const { colors } = useTheme();
   useEffect(() => {
     if (router.canGoBack()) router.back();
-    else router.replace('/settings/integrations');
+    else router.replace({ pathname: '/you', params: { section: 'connections' } });
   }, []);
   return <View style={{ flex: 1, backgroundColor: colors.background }} testID="strava-callback" />;
 }

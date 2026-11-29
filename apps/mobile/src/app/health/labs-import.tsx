@@ -255,7 +255,7 @@ export default function LabsImportScreen() {
               <AppText variant="caption" muted testID="labs-import-claude-off">
                 {t('health.labsImport.method.claudeOff')}
               </AppText>
-              <Button label={t('health.labsImport.method.privacy')} variant="tertiary" onPress={() => router.push('/settings/privacy')} testID="labs-import-privacy" />
+              <Button label={t('health.labsImport.method.privacy')} variant="tertiary" onPress={() => router.push({ pathname: '/you', params: { section: 'privacy' } })} testID="labs-import-privacy" />
             </View>
           )}
           <Button label={t('health.labsImport.pick')} icon="report" disabled={chosen === 'device' && !deviceReady} onPress={() => void start(pickReportFile)} testID="labs-import-pick" />

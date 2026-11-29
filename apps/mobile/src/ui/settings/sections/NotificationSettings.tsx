@@ -1,0 +1,166 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { COACH_PROACTIVITY, coachActive, effectiveProactivity, type CoachProactivity } from '@/coach/prefs';
+import { useAppData } from '@/data/context';
+import type { NotificationPrefs } from '@/data/userData';
+import { useT } from '@/i18n/useT';
+import { DATA_AT_RISK_DAYS, clockMinutes } from '@/lib/notificationPlan';
+import { AppText } from '@/ui/AppText';
+import { Button, Field } from '@/ui/controls';
+import { NOTIFICATION_PRESETS, presetOf, type NotificationPreset } from '@/ui/manage/notificationPresets';
+import { useNotificationSwitch } from '@/ui/manage/notificationSwitch';
+import { Sheet } from '@/ui/Sheet';
+import { spacing, useTheme } from '@/ui/theme';
+
+import { checkInPatch, presetPatch } from '../checkIns';
+import { choice, SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
+
+interface QuietFieldProps {
+  label: string;
+  value: string;
+  onSave: (clock: string) => void;
+  disabled: boolean;
+  testID: string;
+}
+
+function QuietField({ label, value, onSave, disabled, testID }: QuietFieldProps) {
+  const { t } = useT();
+  const [text, setText] = useState(value);
+  const [invalid, setInvalid] = useState(false);
+  const commit = (): void => {
+    const trimmed = text.trim();
+    if (clockMinutes(trimmed) === null) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    if (trimmed !== value) onSave(trimmed);
+  };
+  return (
+    <Field
+      testID={testID}
+      label={label}
+      value={text}
+      editable={!disabled}
+      onChangeText={setText}
+      onEndEditing={commit}
+      onSubmitEditing={commit}
+      keyboardType="numbers-and-punctuation"
+      maxLength={5}
+      error={invalid}
+      hint={invalid ? t('appSettings.quietInvalid') : undefined}
+    />
+  );
+}
+
+export function NotificationSettings({ show }: { show: SettingFilter }) {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const { userData, updateUserData } = useAppData();
+  const [quietOpen, setQuietOpen] = useState(false);
+  const prefs = userData.notifications;
+  const notifications = useNotificationSwitch();
+  const off = !notifications.enabled;
+  const preset = presetOf(prefs);
+  const coachReady = coachActive(userData.coach, userData.network);
+  const proactivity = effectiveProactivity(userData.coach);
+  const savePrefs = (patch: Partial<NotificationPrefs>): void => {
+    void updateUserData({ notifications: { ...prefs, ...patch } });
+  };
+  const toggle = (on: boolean, onChange: (next: boolean) => void, controlTestID: string) => ({ kind: 'toggle' as const, on, onChange, disabled: off, controlTestID });
+
+  const bindings: SettingBindings = {
+    notificationsAllow: {
+      kind: 'toggle',
+      on: notifications.enabled,
+      onChange: notifications.toggle,
+      disabled: notifications.busy,
+      controlTestID: 'toggle-notifications',
+      extra: notifications.blocked ? (
+        <View style={{ gap: spacing.sm }} testID="notifications-blocked">
+          <AppText variant="label" color={colors.warning}>
+            {t('appSettings.notificationsBlocked')}
+          </AppText>
+          <Button variant="tertiary" label={t('appSettings.openSystemSettings')} onPress={notifications.openSettings} />
+        </View>
+      ) : undefined,
+    },
+    notificationAmount: choice<NotificationPreset | 'custom'>(
+      preset ?? 'custom',
+      NOTIFICATION_PRESETS.map((value) => ({ value, label: t(`appSettings.preset.${value}`) })),
+      (next) => {
+        if (next !== 'custom' && !off) void updateUserData(presetPatch(userData.coach, prefs, next));
+      },
+      {
+        controlTestID: 'notification-preset',
+        disabled: off,
+        extra:
+          preset === null ? (
+            <AppText variant="caption" muted testID="notification-preset-custom">
+              {t('appSettings.preset.custom')}
+            </AppText>
+          ) : undefined,
+      },
+    ),
+    morningDigest: toggle(prefs.morningDigest, (morningDigest) => savePrefs({ morningDigest }), 'toggle-morning-digest'),
+    syncProblems: { ...toggle(prefs.syncProblems, (syncProblems) => savePrefs({ syncProblems }), 'toggle-sync-problems'), sub: t('appSettings.syncProblemsBody', { days: DATA_AT_RISK_DAYS }) },
+    goalHits: toggle(prefs.goals, (goals) => savePrefs({ goals }), 'toggle-goals'),
+    coachCheckins: choice<CoachProactivity>(
+      proactivity,
+      COACH_PROACTIVITY.map((value) => ({ value, label: t(`coach.settings.proactivity.${value}`), testID: `coach-checkins-${value}` })),
+      (next) => void updateUserData(checkInPatch(userData.coach, prefs, next)),
+      {
+        controlTestID: 'coach-checkins',
+        sub: coachReady ? t('set.coachCheckins.sub') : t('set.coachCheckins.off'),
+        extra: (
+          <AppText variant="caption" muted testID="coach-checkins-body">
+            {t(`coach.settings.proactivity.${proactivity}Body`)}
+          </AppText>
+        ),
+      },
+    ),
+    quietHours: {
+      kind: 'press',
+      value: t('set.quietHours.value', { from: prefs.quietStart, until: prefs.quietEnd }),
+      onPress: () => setQuietOpen(true),
+    },
+  };
+
+  return (
+    <SettingsGroup
+      section="notifications"
+      show={show}
+      bindings={bindings}
+      footer={
+        <AppText variant="caption" muted>
+          {t('appSettings.notificationsLocal')}
+        </AppText>
+      }>
+      <Sheet visible={quietOpen} onClose={() => setQuietOpen(false)} title={t('set.quietHours')} subtitle={t('appSettings.quietHint')} testID="quiet-sheet">
+        <View style={{ flexDirection: 'row', gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <QuietField
+              key={`start-${prefs.quietStart}`}
+              label={t('appSettings.quietFrom')}
+              value={prefs.quietStart}
+              onSave={(quietStart) => savePrefs({ quietStart })}
+              disabled={off}
+              testID="quiet-start"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <QuietField
+              key={`end-${prefs.quietEnd}`}
+              label={t('appSettings.quietUntil')}
+              value={prefs.quietEnd}
+              onSave={(quietEnd) => savePrefs({ quietEnd })}
+              disabled={off}
+              testID="quiet-end"
+            />
+          </View>
+        </View>
+      </Sheet>
+    </SettingsGroup>
+  );
+}

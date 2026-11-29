@@ -4,7 +4,7 @@ import { Alert, View } from 'react-native';
 import { useCoach } from '@/coach/CoachContext';
 import { promptFor } from '@/coach/controller';
 import { cleanApiKey } from '@/coach/keyStore';
-import { COACH_MODELS, COACH_PROACTIVITY, COACH_TONES, effectiveProactivity, withProactivity, type CoachAccess, type CoachModel, type CoachPrefs, type CoachProactivity } from '@/coach/prefs';
+import { COACH_MODELS, COACH_PROACTIVITY, COACH_TONES, effectiveProactivity, type CoachAccess, type CoachModel, type CoachPrefs, type CoachProactivity } from '@/coach/prefs';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
@@ -17,6 +17,7 @@ import { Button, Field, RadioRow, Segmented, Toggle } from '@/ui/controls';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { tile } from '@/ui/manage/tiles';
+import { checkInPatch } from '@/ui/settings/checkIns';
 import { fonts, spacing, useTheme } from '@/ui/theme';
 
 const MODEL_LABELS: Record<CoachModel, string> = {
@@ -26,9 +27,7 @@ const MODEL_LABELS: Record<CoachModel, string> = {
 };
 
 type KeyState = 'idle' | 'invalid' | 'saved';
-type AccessKey = keyof CoachAccess | 'memory';
-
-const ACCESS_ROWS: readonly AccessKey[] = ['scores', 'journal', 'sensors', 'memory'];
+const ACCESS_ROWS: readonly (keyof CoachAccess)[] = ['scores', 'journal', 'sensors'];
 
 export default function CoachSettingsScreen() {
   const { t, language } = useT();
@@ -46,9 +45,8 @@ export default function CoachSettingsScreen() {
     void updateUserData({ coach: next });
   };
 
-  const accessValue = (key: AccessKey): boolean => (key === 'memory' ? prefs.memory : prefs.access[key]);
-  const setAccess = (key: AccessKey, value: boolean): void => {
-    savePrefs(key === 'memory' ? { ...prefs, memory: value } : { ...prefs, access: { ...prefs.access, [key]: value } });
+  const setAccess = (key: keyof CoachAccess, value: boolean): void => {
+    savePrefs({ ...prefs, access: { ...prefs.access, [key]: value } });
   };
 
   const saveKey = async (): Promise<void> => {
@@ -100,7 +98,7 @@ export default function CoachSettingsScreen() {
           icon={tile(colors, networkOn ? 'link' : 'offline', networkOn ? 'positive' : 'neutral')}
           title={networkOn ? t('coach.settings.networkOn') : t('coach.settings.networkOff')}
           subtitle={t('coach.settings.networkBody')}
-          href="/settings/privacy"
+          href={{ pathname: '/you', params: { section: 'privacy' } }}
           testID="coach-settings-network"
         />
       </ListGroup>
@@ -169,7 +167,7 @@ export default function CoachSettingsScreen() {
       <Segmented<CoachProactivity>
         options={COACH_PROACTIVITY.map((value) => ({ value, label: t(`coach.settings.proactivity.${value}`), testID: `coach-proactivity-${value}` }))}
         value={proactivity}
-        onChange={(value) => savePrefs(withProactivity(prefs, value))}
+        onChange={(value) => void updateUserData(checkInPatch(prefs, userData.notifications, value))}
         testID="coach-proactivity"
       />
       <AppText variant="label" muted testID="coach-proactivity-body">
@@ -184,7 +182,7 @@ export default function CoachSettingsScreen() {
             title={t(`coach.settings.access.${key}`)}
             subtitle={t(`coach.settings.access.${key}Body`)}
             chevron={false}
-            right={<Toggle label={t(`coach.settings.access.${key}`)} value={accessValue(key)} onChange={(value) => setAccess(key, value)} testID={`coach-access-${key}`} />}
+            right={<Toggle label={t(`coach.settings.access.${key}`)} value={prefs.access[key]} onChange={(value) => setAccess(key, value)} testID={`coach-access-${key}`} />}
             testID={`coach-access-row-${key}`}
           />
         ))}
@@ -194,6 +192,7 @@ export default function CoachSettingsScreen() {
         <ListRow
           title={t('coach.memory.title')}
           subtitle={t('coach.settings.memoryCount', { count: state.memory.length })}
+          value={prefs.memory ? t('appSettings.integrations.on') : t('appSettings.integrations.off')}
           href="/coach/memory"
           testID="coach-settings-memory"
         />

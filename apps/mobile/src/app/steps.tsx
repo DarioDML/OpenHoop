@@ -141,7 +141,7 @@ export default function StepsScreen() {
           <AppText variant="body" muted>
             {t('steps.noGoal')}
           </AppText>
-          <Button label={t('steps.setGoal')} variant="secondary" onPress={() => router.push('/profile/edit')} testID="steps-set-goal" />
+          <Button label={t('steps.setGoal')} variant="secondary" onPress={() => router.push('/you/edit')} testID="steps-set-goal" />
         </Card>
       ) : null}
 

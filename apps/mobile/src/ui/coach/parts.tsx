@@ -62,7 +62,7 @@ export function GateState({ gate }: { gate: CoachGate }) {
         title={t('coach.offTitle')}
         body={t('coach.offBody')}
         actionLabel={t('coach.offAction')}
-        onAction={() => router.push('/settings/privacy')}
+        onAction={() => router.push({ pathname: '/you', params: { section: 'privacy' } })}
         testID="coach-state-network-off"
       />
     );

@@ -602,9 +602,10 @@ describe('Community rows on You', () => {
   it('links sharing to the latest activity, the report to the weekly report and keeps teams not built', async () => {
     const href = latestShareHref(days, []);
     await render(withAppData(<YouScreen />));
-    expect(screen.getByText('Teams need a server')).toBeTruthy();
-    expect(screen.getByTestId('not-built-community')).toBeTruthy();
-    expect(within(screen.getByTestId('community-self-host')).getByText('Plug-in')).toBeTruthy();
+    expect(within(screen.getByTestId('setting-row-teams')).getByText('Not built')).toBeTruthy();
+    expect(within(screen.getByTestId('setting-row-selfHost')).getByText('Plug-in')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('setting-row-teams'));
+    expect(screen.getByTestId('provider-teams-not-built')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('community-report'));
     expect(mockPush).toHaveBeenCalledWith('/plan/weekly-report');
     if (href !== null) {

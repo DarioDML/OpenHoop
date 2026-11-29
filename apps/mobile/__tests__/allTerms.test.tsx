@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import AboutScreen from '@/app/settings/about';
+import { AboutPanel as AboutScreen } from '@/ui/settings/AboutPanel';
 import TermsScreen from '@/app/settings/terms';
 import { createFixtureDevice } from '@/data/fixtureSource';
 import type { Language } from '@/data/types';

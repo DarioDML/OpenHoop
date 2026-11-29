@@ -34,11 +34,11 @@ jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { 
 
 import ActionCenterScreen from '@/app/action-center';
 import DatePickerScreen from '@/app/home/date-picker';
-import AccuracyScreen from '@/app/settings/accuracy';
+import AccuracyScreen from '@/app/you/accuracy';
 import SafetyLockScreen from '@/app/settings/safety-lock';
 import LoadScreen from '@/app/(tabs)/training';
 import WelcomeScreen from '@/app/onboarding/index';
-import ConnectProviderScreen from '@/app/settings/connect-provider';
+import ConnectProviderScreen from '@/app/you/index';
 import VitalsScreen from '@/app/health/vitals';
 import HapticAlarmScreen from '@/app/sleep/alarm';
 import ReadinessScreen from '@/app/readiness/index';
@@ -87,7 +87,7 @@ describe('screens at S24 size', () => {
   it('puts the provider status under each provider name', async () => {
     s24();
     await render(withAppData(<ConnectProviderScreen />));
-    expect(within(screen.getByTestId('provider-labs-text')).getByText('No provider yet')).toBeTruthy();
+    expect(within(screen.getByTestId('setting-row-providerLabs-text')).getByText('No provider yet')).toBeTruthy();
   });
 
   it('puts the accuracy status under the metric name', async () => {

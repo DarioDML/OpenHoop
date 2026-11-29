@@ -22,7 +22,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import NotificationsScreen from '@/app/home/notifications';
 import PermissionsScreen from '@/app/onboarding/permissions';
-import AppSettingsScreen from '@/app/settings/app';
+import AppSettingsScreen from '@/app/you/index';
 import { HomeHeader } from '@/ui/daily/HomeHeader';
 
 const NOW_MS = Date.now();
@@ -79,7 +79,7 @@ describe('Notification inbox', () => {
     expect(screen.getByText('Tussen 22:00 en 07:00 wordt niets verstuurd. Meldingen die in die tijd vallen, wachten tot het voorbij is.')).toBeTruthy();
     expect(screen.queryByTestId('inbox-clear')).toBeNull();
     await fireEvent.press(screen.getByText('Aanzetten'));
-    expect(mockPush).toHaveBeenCalledWith('/settings/app');
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'notifications' } });
   });
 });
 
@@ -97,7 +97,7 @@ describe('Notification groups and goals', () => {
     expect(screen.queryByText('Sync failed')).toBeNull();
     expect(screen.getByText('Weekly plan: 4 of 4 nights at 80%+.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('notifications-settings'));
-    expect(mockPush).toHaveBeenCalledWith('/settings/app');
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'notifications' } });
   });
 
   it('keeps mark all read reachable when the chosen filter is empty', async () => {
@@ -166,6 +166,8 @@ describe('Notification settings', () => {
     await fireEvent(screen.getByTestId('toggle-sync-problems'), 'valueChange', false);
     expect(updateUserData).toHaveBeenLastCalledWith({ notifications: { ...ON, syncProblems: false } });
 
+    expect(screen.getByTestId('setting-row-quietHours-value')).toHaveTextContent('22:00 – 07:00');
+    await fireEvent.press(screen.getByTestId('setting-row-quietHours'));
     await fireEvent.changeText(screen.getByTestId('quiet-end'), '25:00');
     await fireEvent(screen.getByTestId('quiet-end'), 'endEditing');
     expect(screen.getByText('Not a valid time. Use HH:MM.')).toBeTruthy();

@@ -152,6 +152,6 @@ describe('rhythm alerts screen', () => {
     await fireEvent.press(screen.getByTestId('rhythm-record'));
     expect(mockPush).toHaveBeenCalledWith('/health/ecg');
     await fireEvent.press(screen.getByTestId('rhythm-provider'));
-    expect(mockPush).toHaveBeenCalledWith('/settings/connect-provider');
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'connections' } });
   });
 });

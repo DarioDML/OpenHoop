@@ -72,7 +72,7 @@ export function CaloriesCard({ day, compact = false }: { day: DayRecord; compact
               <AppText variant="label" muted>
                 {t('calories.needsProfile')}
               </AppText>
-              <Button label={t('calories.completeProfile')} variant="secondary" onPress={() => router.push('/profile/edit')} testID="calories-profile" />
+              <Button label={t('calories.completeProfile')} variant="secondary" onPress={() => router.push('/you/edit')} testID="calories-profile" />
             </>
           ) : null}
         </>

@@ -67,7 +67,10 @@ describe('coach settings', () => {
     await fireEvent.press(screen.getByTestId('coach-tone-direct'));
     expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...defaultCoachPrefs(), tone: 'direct' } });
     await fireEvent.press(screen.getByTestId('coach-proactivity-weekly'));
-    expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...defaultCoachPrefs(), proactivity: 'weekly', checkIns: true } });
+    expect(updateUserData).toHaveBeenLastCalledWith({
+      coach: { ...defaultCoachPrefs(), proactivity: 'weekly', checkIns: true },
+      notifications: { ...userData().notifications, coachCheckins: true },
+    });
     expect(screen.getByTestId('coach-proactivity-body')).toHaveTextContent(/only answers when you ask/);
   });
 
@@ -87,8 +90,8 @@ describe('coach settings', () => {
     expect(text).not.toContain('Runs on Sunday');
     await fireEvent(screen.getByTestId('coach-access-scores'), 'valueChange', true);
     expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...coach, access: { scores: true, journal: true, sensors: true } } });
-    await fireEvent(screen.getByTestId('coach-access-memory'), 'valueChange', true);
-    expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...coach, memory: true } });
+    expect(screen.queryByTestId('coach-access-memory')).toBeNull();
+    expect(screen.getByTestId('coach-settings-memory-value')).toHaveTextContent('Off');
   });
 
   it('links to memory with its count and to the check-ins', async () => {

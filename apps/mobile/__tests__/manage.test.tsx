@@ -27,6 +27,8 @@ jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { 
 
 jest.mock('@/selftest/runSelfTest', () => ({ runSelfTest: async () => [] }));
 
+jest.mock('@/data/vendorExport/pickFiles', () => ({ pickVendorFiles: jest.fn() }));
+
 jest.mock('expo-web-browser', () => ({
   openBrowserAsync: jest.fn(async () => ({ type: 'dismiss' })),
   WebBrowserPresentationStyle: { PAGE_SHEET: 'pageSheet' },
@@ -38,17 +40,14 @@ import YouScreen from '@/app/you/index';
 import CalibrationScreen from '@/app/onboarding/calibration';
 import SetupScreen from '@/app/onboarding/setup';
 import WelcomeScreen from '@/app/onboarding/index';
-import AboutScreen from '@/app/settings/about';
-import AccuracyScreen from '@/app/settings/accuracy';
-import AppSettingsScreen from '@/app/settings/app';
+import { AboutPanel as AboutScreen } from '@/ui/settings/AboutPanel';
+import AccuracyScreen from '@/app/you/accuracy';
 import BatteryPackScreen from '@/app/settings/battery-pack';
-import ConnectProviderScreen from '@/app/settings/connect-provider';
 import DeviceSettingsScreen from '@/app/band/index';
-import IntegrationsScreen from '@/app/settings/integrations';
-import PrivacyScreen from '@/app/settings/privacy';
+import DataScreen from '@/app/you/data';
 import SafetyLockScreen from '@/app/settings/safety-lock';
 import StatesGalleryScreen from '@/app/settings/states';
-import SupportScreen from '@/app/settings/support';
+import { SupportPanel as SupportScreen } from '@/ui/settings/SupportPanel';
 
 const NOW_S = Math.floor(FIXTURE_NOW.getTime() / 1000);
 
@@ -57,12 +56,11 @@ beforeEach(() => {
 });
 
 describe('You', () => {
-  it('shows the real device model and battery, and a neutral profile row without a name', async () => {
+  it('names the real band model on the profile card and invents no name', async () => {
     const device = createFixtureDevice(FIXTURE_NOW);
     await render(withAppData(<YouScreen />));
-    expect(screen.getByTestId('you-device')).toBeTruthy();
-    if (device.model !== null) expect(screen.getByText(new RegExp(device.model))).toBeTruthy();
-    expect(screen.getByText('Your profile')).toBeTruthy();
+    if (device.model !== null) expect(screen.getByTestId('profile-since')).toHaveTextContent(new RegExp(device.model));
+    expect(screen.getByTestId('profile-name')).toHaveTextContent('No name set');
     expect(screen.queryByText('Dario')).toBeNull();
   });
 
@@ -76,15 +74,15 @@ describe('You', () => {
   it('opens Help on the terms page and shows the version under About', async () => {
     await render(withAppData(<YouScreen />));
     expect(screen.getByText('v1.2.3 · open source')).toBeTruthy();
-    expect(screen.getByText('Profile, level and streaks')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('you-help'));
+    await fireEvent.press(screen.getByTestId('setting-row-glossary'));
     expect(router.push).toHaveBeenCalledWith('/settings/terms');
   });
 
   it('shows no device value when nothing is known', async () => {
     const base = fixtureAppData();
     await render(withAppData(<YouScreen />, 'en', { device: { ...base.device, model: null, batteryPercent: null } }));
-    expect(screen.queryByText(/%/)).toBeNull();
+    expect(screen.queryByText(/^\d+ ?%$/)).toBeNull();
+    expect(screen.getByTestId('profile-since')).toHaveTextContent(/^Data since [A-Za-z]+ \d{4}$/);
   });
 });
 
@@ -222,39 +220,34 @@ describe('Safety lock', () => {
   });
 });
 
-describe('Not built screens', () => {
-  it.each([
-    ['you', YouScreen, 'not-built-community'],
-  ])('%s shows the not built notice', async (_name, Screen, testID) => {
-    await render(withAppData(<Screen />));
-    expect(screen.getByTestId(testID)).toBeTruthy();
+describe('Not built rows on You', () => {
+  it('explains Teams with the not built notice', async () => {
+    await render(withAppData(<YouScreen />));
+    await fireEvent.press(screen.getByTestId('setting-row-teams'));
+    expect(screen.getByTestId('provider-teams-not-built')).toBeTruthy();
   });
 
-  it.each([
-    ['integrations', IntegrationsScreen, 'strava-row'],
-    ['connect-provider', ConnectProviderScreen, 'provider-strava'],
-  ])('%s links Strava instead of a not built notice', async (_name, Screen, testID) => {
-    await render(withAppData(<Screen />));
+  it('links Strava setup instead of a not built notice', async () => {
+    await render(withAppData(<YouScreen />));
     expect(screen.queryByTestId('not-built-integrations')).toBeNull();
-    await fireEvent.press(screen.getByTestId(testID));
+    await fireEvent.press(screen.getByTestId('setting-row-strava'));
     expect(router.push).toHaveBeenCalledWith('/settings/strava');
   });
 });
 
 describe('Connect a provider', () => {
   it('lists the partner providers honestly and explains that plug-ins are not built', async () => {
-    await render(withAppData(<ConnectProviderScreen />));
-    expect(within(screen.getByTestId('provider-hero')).getByText('These need a partner')).toBeTruthy();
-    const order = JSON.stringify(screen.toJSON()).match(/"testID":"provider-(teams|partner-note|add-plugin)"/g) ?? [];
-    expect(order).toEqual(['"testID":"provider-teams"', '"testID":"provider-partner-note"', '"testID":"provider-add-plugin"']);
+    await render(withAppData(<YouScreen />));
+    const order = JSON.stringify(screen.toJSON()).match(/"testID":"setting-row-(teams|providerLabs|providerPlugin)"/g) ?? [];
+    expect(order).toEqual(['"testID":"setting-row-teams"', '"testID":"setting-row-providerLabs"', '"testID":"setting-row-providerPlugin"']);
     expect(screen.getAllByText('No provider yet')).toHaveLength(3);
-    await fireEvent.press(screen.getByTestId('provider-add-plugin'));
+    await fireEvent.press(screen.getByTestId('setting-row-providerPlugin'));
     expect(screen.getByTestId('provider-plugin-not-built')).toBeTruthy();
   });
 
   it('says teams need a server that is not built', async () => {
-    await render(withAppData(<ConnectProviderScreen />));
-    await fireEvent.press(screen.getByTestId('provider-teams'));
+    await render(withAppData(<YouScreen />));
+    await fireEvent.press(screen.getByTestId('setting-row-teams'));
     expect(screen.getByTestId('provider-teams-not-built')).toBeTruthy();
   });
 });
@@ -361,8 +354,8 @@ describe('Battery pack', () => {
 
 describe('App settings', () => {
   it('labels the notification level and explains both data sources without calling the band untested', async () => {
-    await render(withAppData(<AppSettingsScreen />));
-    expect(screen.getByTestId('notification-preset-label')).toHaveTextContent('How many notifications');
+    await render(withAppData(<YouScreen />));
+    expect(screen.getByTestId('setting-row-notificationAmount')).toHaveTextContent(/How many/);
     expect(screen.getByTestId('source-hint-band')).toHaveTextContent(/Bluetooth/);
     expect(screen.getByTestId('source-hint-demo')).toHaveTextContent(/simulation/);
     expect(screen.queryByText(/untested|not arrived/i)).toBeNull();
@@ -370,7 +363,7 @@ describe('App settings', () => {
 
   it('switches language', async () => {
     const updateSettings = jest.fn(async () => undefined);
-    await render(withAppData(<AppSettingsScreen />, 'en', { updateSettings }));
+    await render(withAppData(<YouScreen />, 'en', { updateSettings }));
     await fireEvent.press(screen.getByText('Nederlands'));
     expect(updateSettings).toHaveBeenCalledWith({ language: 'nl' });
   });
@@ -378,7 +371,7 @@ describe('App settings', () => {
   it('switches units and theme', async () => {
     const updateSettings = jest.fn(async () => undefined);
     const updateUserData = jest.fn(async () => true);
-    await render(withAppData(<AppSettingsScreen />, 'en', { updateSettings, updateUserData }));
+    await render(withAppData(<YouScreen />, 'en', { updateSettings, updateUserData }));
     await fireEvent.press(screen.getByRole('tab', { name: 'Imperial' }));
     expect(updateSettings).toHaveBeenCalledWith({ units: 'imperial' });
     expect(screen.getByRole('tab', { name: 'System', selected: true })).toBeTruthy();
@@ -391,22 +384,25 @@ describe('App settings', () => {
     const base = fixtureAppData();
     const notifications = { ...base.userData.notifications, enabled: true };
     await render(
-      withAppData(<AppSettingsScreen />, 'en', { updateUserData, notificationPermission: 'granted', userData: { ...base.userData, notifications } }),
+      withAppData(<YouScreen />, 'en', { updateUserData, notificationPermission: 'granted', userData: { ...base.userData, notifications } }),
     );
     expect(screen.getByRole('tab', { name: 'Standard', selected: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'Everything' }));
-    expect(updateUserData).toHaveBeenLastCalledWith({ notifications: { ...notifications, morningDigest: true, syncProblems: true, goals: true, coachCheckins: true } });
+    expect(updateUserData).toHaveBeenLastCalledWith({
+      coach: expect.objectContaining({ checkIns: true }),
+      notifications: { ...notifications, morningDigest: true, syncProblems: true, goals: true, coachCheckins: true },
+    });
     await fireEvent(screen.getByTestId('toggle-goals'), 'valueChange', false);
     expect(updateUserData).toHaveBeenLastCalledWith({ notifications: { ...notifications, goals: false } });
-    expect(screen.getByText('Turn on the coach under Data & privacy first')).toBeTruthy();
+    expect(screen.getByText(/Turn on the coach and its network access/)).toBeTruthy();
   });
 
   it('says when there is no earlier home layout', async () => {
     const updateUserData = jest.fn(async () => true);
-    await render(withAppData(<AppSettingsScreen />, 'en', { updateUserData }));
+    await render(withAppData(<YouScreen />, 'en', { updateUserData }));
     expect(screen.getByText('There is no earlier layout to go back to')).toBeTruthy();
     expect(screen.getByText('Classic · default')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('restore-layout'));
+    await fireEvent.press(screen.getByTestId('setting-row-restoreLayout'));
     expect(updateUserData).not.toHaveBeenCalled();
   });
 
@@ -414,9 +410,9 @@ describe('App settings', () => {
     const updateUserData = jest.fn(async () => true);
     const base = fixtureAppData();
     const userData = { ...base.userData, dashboardTiles: ['steps' as const], previousDashboardTiles: base.userData.dashboardTiles };
-    await render(withAppData(<AppSettingsScreen />, 'en', { updateUserData, userData }));
+    await render(withAppData(<YouScreen />, 'en', { updateUserData, userData }));
     expect(screen.getByText('Classic · customised')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('restore-layout'));
+    await fireEvent.press(screen.getByTestId('setting-row-restoreLayout'));
     await waitFor(() => expect(updateUserData).toHaveBeenCalledWith({ dashboardTiles: base.userData.dashboardTiles, previousDashboardTiles: ['steps'] }));
     expect(await screen.findByText('The previous layout is back')).toBeTruthy();
   });
@@ -425,7 +421,7 @@ describe('App settings', () => {
 describe('Data and privacy', () => {
   it('exports on request, as everything or one format', async () => {
     const exportData = jest.fn(async () => undefined);
-    await render(withAppData(<PrivacyScreen />, 'en', { exportData }));
+    await render(withAppData(<DataScreen />, 'en', { exportData }));
     await fireEvent.press(screen.getByTestId('export-button'));
     await waitFor(() => expect(exportData).toHaveBeenCalledWith('all'));
     await waitFor(() => expect(screen.getByTestId('export-csv').props.accessibilityState.disabled).toBe(false));
@@ -438,7 +434,7 @@ describe('Data and privacy', () => {
 
   it('shows the database size and raw record count, and says when they are not read', async () => {
     const storageStats = jest.fn(async () => ({ databaseBytes: 1_400_000_000, rawChunks: 30, rawFrames: 412_345, oldestRawAt: 1 }));
-    await render(withAppData(<PrivacyScreen />, 'en', { storageStats }));
+    await render(withAppData(<YouScreen />, 'en', { storageStats }));
     expect(await screen.findByTestId('privacy-database-value')).toHaveTextContent('1.4 GB');
     expect(screen.getByTestId('privacy-raw-value')).toHaveTextContent('412k');
     expect(screen.getByText('All raw kept')).toBeTruthy();
@@ -447,7 +443,7 @@ describe('Data and privacy', () => {
   it('asks before keeping less raw data and saves the retention', async () => {
     const updateUserData = jest.fn(async () => true);
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _body, buttons) => buttons?.[1]?.onPress?.());
-    await render(withAppData(<PrivacyScreen />, 'en', { updateUserData }));
+    await render(withAppData(<YouScreen />, 'en', { updateUserData }));
     await fireEvent.press(screen.getByRole('tab', { name: 'Raw 30 d' }));
     expect(alert).toHaveBeenCalledWith('Remove older raw records?', expect.stringContaining('30 days'), expect.anything());
     expect(updateUserData).toHaveBeenCalledWith({ rawRetentionDays: 30 });
@@ -456,17 +452,17 @@ describe('Data and privacy', () => {
 
   it('says encrypted backup is not built and switches local-only mode', async () => {
     const updateUserData = jest.fn(async () => true);
-    await render(withAppData(<PrivacyScreen />, 'en', { updateUserData }));
-    expect(screen.getByTestId('backup-not-built')).toBeTruthy();
-    expect(screen.getByText('Local only')).toBeTruthy();
+    await render(withAppData(<YouScreen />, 'en', { updateUserData }));
+    expect(within(screen.getByTestId('setting-row-encryptedBackup')).getByText('Not built')).toBeTruthy();
+    expect(screen.getByTestId('setting-row-localOnly')).toHaveTextContent(/No network traffic/);
     await fireEvent(screen.getByTestId('local-only-toggle'), 'valueChange', false);
     expect(updateUserData).toHaveBeenCalledWith({ network: expect.objectContaining({ enabled: true }) });
   });
 
   it('deletes all data only after the word is typed, then starts onboarding', async () => {
     const deleteAllData = jest.fn(async () => true);
-    await render(withAppData(<PrivacyScreen />, 'en', { deleteAllData }));
-    await fireEvent.press(screen.getByTestId('delete-all'));
+    await render(withAppData(<YouScreen />, 'en', { deleteAllData }));
+    await fireEvent.press(screen.getByTestId('setting-row-deleteAll'));
     expect(screen.getByTestId('danger-confirm').props.accessibilityState.disabled).toBe(true);
     await fireEvent.changeText(screen.getByTestId('danger-input'), 'DELETE');
     await fireEvent.press(screen.getByTestId('danger-confirm'));
@@ -477,7 +473,9 @@ describe('Data and privacy', () => {
   it('rejects an invalid owner-since date and saves an earlier one without a prompt', async () => {
     const updateSettings = jest.fn(async () => undefined);
     const base = fixtureAppData();
-    await render(withAppData(<PrivacyScreen />, 'en', { updateSettings, settings: { ...base.settings, ownerSince: '2026-05-01' } }));
+    await render(withAppData(<YouScreen />, 'en', { updateSettings, settings: { ...base.settings, ownerSince: '2026-05-01' } }));
+    expect(screen.getByTestId('setting-row-wornSince-value')).toHaveTextContent('2026-05-01');
+    await fireEvent.press(screen.getByTestId('setting-row-wornSince'));
     await fireEvent.changeText(screen.getByTestId('owner-since-input'), '2026-13-40');
     await fireEvent.press(screen.getByTestId('owner-since-save'));
     expect(updateSettings).not.toHaveBeenCalled();
@@ -569,7 +567,7 @@ describe('About, accuracy and support', () => {
     await render(withAppData(<AccuracyScreen />));
     expect(screen.getByTestId('accuracy-summary')).toHaveTextContent('Not measured on your data yet');
     await fireEvent.press(screen.getByTestId('accuracy-import'));
-    expect(router.push).toHaveBeenCalledWith('/settings/import');
+    expect(router.push).toHaveBeenCalledWith('/you/data');
   });
 
   it('builds GitHub Sponsors checkout links', () => {

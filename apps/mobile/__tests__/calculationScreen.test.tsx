@@ -45,7 +45,7 @@ jest.mock('@openhoop/core/calculations', () => {
 });
 
 import CalculationRoute from '@/app/settings/calculation';
-import AccuracyScreen from '@/app/settings/accuracy';
+import AccuracyScreen from '@/app/you/accuracy';
 
 const OPTION = 'readiness.test@9';
 const IMPORTED_S = Date.UTC(2026, 10, 24, 12) / 1000;

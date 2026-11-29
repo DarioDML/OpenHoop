@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { strToU8 } from 'fflate';
 import type { ReactNode } from 'react';
 
-import ImportExportScreen from '@/app/settings/import';
+import ImportExportScreen from '@/app/you/data';
 import OfficialAppScreen from '@/app/onboarding/official-app';
 import type { VendorImportResult } from '@/data/vendorExport/summary';
 import { pickVendorFiles } from '@/data/vendorExport/pickFiles';
@@ -253,7 +253,7 @@ describe('official app onboarding step', () => {
     await render(withAppData(<OfficialAppScreen />));
     expect(screen.getByTestId('onboarding-import-card')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('onboarding-import'));
-    expect(router.push).toHaveBeenCalledWith('/settings/import');
+    expect(router.push).toHaveBeenCalledWith('/you/data');
     expect(allTranslations.en['onboarding.official.importBody']).toMatch(/never mixes with OpenHoop's scores/);
   });
 });

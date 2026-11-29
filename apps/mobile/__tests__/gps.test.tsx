@@ -50,7 +50,7 @@ jest.mock('expo-location', () => ({
 import ActivityDetailsScreen from '@/app/activity/details';
 import GpsActivityScreen from '@/app/activity/gps';
 import StartActivityScreen from '@/app/activity/start';
-import PrivacyScreen from '@/app/settings/privacy';
+import PrivacyScreen from '@/app/you/index';
 
 const LAT = 51.05;
 const LON = 3.72;
@@ -315,7 +315,7 @@ describe('route on the activity details', () => {
     await fireEvent(screen.getByTestId('route-hide-toggle'), 'valueChange', false);
     expect(updateUserData).toHaveBeenCalledWith({ hideRouteEnds: false });
     await fireEvent.press(screen.getByTestId('route-privacy'));
-    expect(router.push).toHaveBeenCalledWith('/settings/privacy');
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'privacy' } });
   });
 
   it('loads OpenStreetMap tiles with attribution only when Maps is on in both the settings and the gate', async () => {
