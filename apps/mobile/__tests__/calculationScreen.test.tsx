@@ -169,6 +169,19 @@ describe('choose a calculation', () => {
     expect(rows.getAllByTestId(/^calc-night-/)).toHaveLength(3);
   });
 
+  it('names the alternative on the HRV rows the way its option card does', async () => {
+    const actual = jest.requireActual<typeof Calculations>('@openhoop/core/calculations');
+    const saved = SLOTS.hrv;
+    SLOTS.hrv = actual.SLOTS.hrv;
+    mockParams.metric = 'hrv';
+    const hrvOption = actual.SLOTS.hrv.candidates[0]?.algo ?? '';
+    const points = [{ inUse: 34, option: 36, reference: null }];
+    await render(view({ calculation: { status: 'ready', metric: 'hrv', preview: { metric: 'hrv', inUseAlgo: ALGO.hrv, optionAlgo: hrvOption, points: points.map((p) => ({ ...p, day: day(39) })) } } }));
+    expect(within(screen.getByTestId(`calc-option-${hrvOption}`)).getByText('Stricter beat cleaning')).toBeTruthy();
+    expect(within(screen.getByTestId('calc-nights')).getByText('Standard 34 ms · Stricter beat cleaning 36 ms')).toBeTruthy();
+    SLOTS.hrv = saved;
+  });
+
   it('drops the unsettled note from 7 nights and counts the nights', async () => {
     const points = Array.from({ length: 7 }, () => ({ inUse: 50, option: 54, reference: null }));
     await render(view({ calculation: ready(series(points)) }));
