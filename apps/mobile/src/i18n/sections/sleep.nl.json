@@ -244,5 +244,16 @@
   "tonight.title": "Vannacht",
   "tonight.section.planner": "Planner",
   "tonight.section.alarm": "Wekker",
-  "tonight.section.trip": "Reis"
+  "tonight.section.trip": "Reis",
+
+  "nightHr.evening": "Avond, wakker {value}",
+  "nightHr.asleep": "Slapend gem. {value}",
+  "nightHr.lowest": "{value} · {time}",
+  "nightHr.statLowest": "Laagste",
+  "nightHr.statAverage": "Gemiddeld",
+  "nightHr.statHighest": "Hoogste",
+  "nightHr.statDip": "Daling",
+  "nightHr.dipValue": "{value}%",
+  "nightHr.note": "Strook = slaapfasen. Daling = hoeveel je hartslag in je slaap lager lag dan de avond ervoor.",
+  "nightHr.a11y": "Hartslag tijdens de slaap: laagste {low} om {time}, gemiddeld {avg}, hoogste {high} slagen per minuut."
 }

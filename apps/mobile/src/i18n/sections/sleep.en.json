@@ -244,5 +244,16 @@
   "tonight.title": "Tonight",
   "tonight.section.planner": "Planner",
   "tonight.section.alarm": "Alarm",
-  "tonight.section.trip": "Trip"
+  "tonight.section.trip": "Trip",
+
+  "nightHr.evening": "Evening, awake {value}",
+  "nightHr.asleep": "Asleep avg {value}",
+  "nightHr.lowest": "{value} · {time}",
+  "nightHr.statLowest": "Lowest",
+  "nightHr.statAverage": "Average",
+  "nightHr.statHighest": "Highest",
+  "nightHr.statDip": "Dip",
+  "nightHr.dipValue": "{value}%",
+  "nightHr.note": "Strip = sleep stages. Dip = how far your sleeping heart rate fell below the evening before.",
+  "nightHr.a11y": "Heart rate while asleep: lowest {low} at {time}, average {avg}, highest {high} beats per minute."
 }
