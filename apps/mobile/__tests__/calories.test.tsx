@@ -5,7 +5,10 @@ import { bodyProfileFor, caloriesForDay } from '@/data/energyDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import type { Profile } from '@/data/types';
 import { defaultUserData, type UserData } from '@/data/userData';
-import { formatNumber } from '@/lib/format';
+import { addDays, weekStart } from '@/data/derived';
+import { translate } from '@/i18n';
+import type { TFunction } from '@/i18n/useT';
+import { formatDuration, formatNumber } from '@/lib/format';
 import type { DayRecord } from '@openhoop/core';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
@@ -23,6 +26,18 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+
+const mockBarData: Array<ReadonlyArray<number | null>> = [];
+
+jest.mock('@/ui/BarChart', () => {
+  const actual = jest.requireActual<typeof import('@/ui/BarChart')>('@/ui/BarChart');
+  return {
+    BarChart: (props: Parameters<typeof actual.BarChart>[0]) => {
+      mockBarData.push(props.data);
+      return actual.BarChart(props);
+    },
+  };
+});
 
 import HomeScreen from '@/app/(tabs)/index';
 import CaloriesScreen from '@/app/training/calories';
@@ -125,12 +140,42 @@ describe('Training › Calories over a range', () => {
     expect(screen.getByTestId('calories-active')).toHaveTextContent(kcal(estimate?.activeKcal));
   });
 
-  it('shows a bar per day and the average split on Week', async () => {
-    await render(withAppData(<CaloriesScreen />, 'en', { userData: BODY, profile: PROFILE }));
+  it('shows a bar per day, gaps as gaps, and averages that match caloriesForDay on Week', async () => {
+    const last = latest();
+    const start = weekStart(last.day);
+    const gap = addDays(last.day, -1) >= start ? addDays(last.day, -1) : null;
+    const list = days.filter((d) => d.day !== gap);
+    const inWeek = list.filter((d) => d.day >= start && d.day <= last.day);
+    const estimates = inWeek.map((d) => caloriesForDay(d, BODY, 80, PROFILE).estimate).filter((e) => e !== null);
+    const avg = (pick: (e: (typeof estimates)[number]) => number): string => formatNumber(estimates.reduce((sum, e) => sum + pick(e), 0) / estimates.length, 0, 'en');
+    await render(withAppData(<CaloriesScreen />, 'en', { days: list, userData: BODY, profile: PROFILE }));
     await fireEvent.press(screen.getByTestId('range-week'));
-    expect(screen.getByTestId('calories-days')).toBeTruthy();
-    expect(screen.getByTestId('calories-avg-resting')).toHaveTextContent(/kcal/);
-    expect(screen.getByTestId('calories-avg-active')).toHaveTextContent(/kcal/);
+    expect(screen.getByTestId('calories-avg-total')).toHaveTextContent(`${avg((e) => e.totalKcal)} kcal`, { exact: false });
+    expect(screen.getByTestId('calories-avg-resting')).toHaveTextContent(`${avg((e) => e.restingKcal)} kcal`, { exact: false });
+    expect(screen.getByTestId('calories-avg-active')).toHaveTextContent(`${avg((e) => e.activeKcal)} kcal`, { exact: false });
+    const bars = mockBarData[mockBarData.length - 1] ?? [];
+    let elapsed = 0;
+    for (let d = start; d <= last.day; d = addDays(d, 1)) elapsed++;
+    expect(bars).toHaveLength(elapsed);
+    if (gap !== null) {
+      let i = 0;
+      for (let d = start; d < gap; d = addDays(d, 1)) i++;
+      expect(bars[i]).toBeNull();
+    }
+  });
+
+  it('gives the estimate reason when no day in the range has one', async () => {
+    await render(withAppData(<CaloriesScreen />, 'en', { userData: { ...BODY, weightKg: null }, profile: PROFILE }));
+    await fireEvent.press(screen.getByTestId('range-week'));
+    expect(screen.getByTestId('calories-none')).toHaveTextContent('Body profile incomplete');
+  });
+
+  it('shows the active time of caloriesForDay', async () => {
+    const estimate = caloriesForDay(latest(), BODY, 80, PROFILE).estimate;
+    if (estimate === null) throw new Error('fixture');
+    const t: TFunction = (key, params) => translate('en', key, params);
+    await render(withAppData(<CaloriesScreen />, 'en', { userData: BODY, profile: PROFILE }));
+    expect(screen.getByTestId('calories-active-time')).toHaveTextContent(formatDuration(t, estimate.activeMinutes * 60), { exact: false });
   });
 
   it('gives a reason with no days and with one day', async () => {

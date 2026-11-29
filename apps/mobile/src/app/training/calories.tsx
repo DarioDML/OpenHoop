@@ -2,6 +2,7 @@ import type { DayRecord } from '@openhoop/core';
 import type { ReactElement } from 'react';
 
 import { useAppData } from '@/data/context';
+import { addDays } from '@/data/derived';
 import { caloriesForDay } from '@/data/energyDerived';
 import { termName } from '@/data/terms';
 import { useWeightKg } from '@/data/useWeight';
@@ -21,25 +22,34 @@ import { TopBar } from '@/ui/TopBar';
 
 const RANGES: readonly RangeKey[] = ['day', 'week', 'month'];
 
-function NoCalories(): ReactElement {
+function NoCalories({ text }: { text?: string }): ReactElement {
   const { t } = useT();
   return (
     <Card testID="calories-none">
       <AppText variant="body" muted>
-        {t('training.calories.none')}
+        {text ?? t('training.calories.none')}
       </AppText>
     </Card>
   );
 }
 
-function CaloriesRange({ shown }: { shown: readonly DayRecord[] }): ReactElement {
+interface Slot {
+  day: string;
+  record: DayRecord | null;
+}
+
+function CaloriesRange({ slots }: { slots: readonly Slot[] }): ReactElement {
   const { userData, profile } = useAppData();
   const weightKg = useWeightKg();
-  const { t, language } = useT();
+  const { t, language, reason } = useT();
   const fmt = (v: number): string => formatNumber(v, 0, language);
-  const estimates = shown.map((day) => caloriesForDay(day, userData, weightKg, profile).estimate);
+  const views = slots.map((slot) => (slot.record === null ? null : caloriesForDay(slot.record, userData, weightKg, profile)));
+  const estimates = views.map((view) => view?.estimate ?? null);
   const known = estimates.filter((estimate) => estimate !== null);
-  if (known.length === 0) return <NoCalories />;
+  if (known.length === 0) {
+    const firstReason = views.find((view) => view !== null)?.reason ?? null;
+    return <NoCalories text={firstReason === null ? undefined : reason(firstReason)} />;
+  }
   const average = (pick: (estimate: (typeof known)[number]) => number): number => known.reduce((sum, estimate) => sum + pick(estimate), 0) / known.length;
   const unit = t('calories.unit');
   return (
@@ -51,8 +61,8 @@ function CaloriesRange({ shown }: { shown: readonly DayRecord[] }): ReactElement
         <BarChart
           data={estimates.map((estimate) => (estimate === null ? null : estimate.totalKcal))}
           formatTick={(v) => fmt(v)}
-          startLabel={formatShortDay(shown[0]?.day ?? '', language)}
-          endLabel={formatShortDay(shown[shown.length - 1]?.day ?? '', language)}
+          startLabel={formatShortDay(slots[0]?.day ?? '', language)}
+          endLabel={formatShortDay(slots[slots.length - 1]?.day ?? '', language)}
         />
       </Card>
       <AppText variant="cap" muted>
@@ -67,8 +77,13 @@ function CaloriesRange({ shown }: { shown: readonly DayRecord[] }): ReactElement
   );
 }
 
-function daysIn(days: readonly DayRecord[], span: RangeWindow): DayRecord[] {
-  return days.filter((day) => day.day >= span.from && day.day <= span.to);
+function slotsIn(days: readonly DayRecord[], span: RangeWindow): Slot[] {
+  const latest = days[days.length - 1]?.day ?? null;
+  if (latest === null) return [];
+  const end = span.to < latest ? span.to : latest;
+  const out: Slot[] = [];
+  for (let day = span.from; day <= end; day = addDays(day, 1)) out.push({ day, record: days.find((d) => d.day === day) ?? null });
+  return out;
 }
 
 export default function CaloriesScreen() {
@@ -87,7 +102,7 @@ export default function CaloriesScreen() {
           <RangeBar ranges={RANGES} defaultRange="day" />
         </>
       }>
-      {range !== 'day' ? <CaloriesRange shown={daysIn(days, span)} /> : record === null ? <NoCalories /> : <CaloriesCard day={record} />}
+      {range !== 'day' ? <CaloriesRange slots={slotsIn(days, span)} /> : record === null ? <NoCalories /> : <CaloriesCard day={record} />}
     </Screen>
   );
 }
