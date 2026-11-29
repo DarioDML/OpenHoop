@@ -251,6 +251,7 @@
   "readinessx.impactsIntro": "Compares your next-day readiness after higher and lower days, using only your own recorded data.",
   "readinessx.impactsEmptyTitle": "Not enough data yet",
   "readinessx.impactsEmptyBody": "A comparison needs at least four days on each side of your own median. You have {days} days so far.",
+  "readinessx.impactsEmptyBodyOne": "A comparison needs at least four days on each side of your own median. You have 1 day so far.",
   "readinessx.impact.loadTitle": "Load the day before",
   "readinessx.impact.sleepTitle": "Sleep the day before",
   "readinessx.impact.diff": "{value} points next day",

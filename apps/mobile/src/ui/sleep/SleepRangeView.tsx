@@ -6,6 +6,7 @@ import { formatHm } from '@/data/dailyDerived';
 import { RESTORATIVE_TYPICAL, contributorStatus, rangeFlag, sleepTrendStats, type ContributorStatus } from '@/data/sleepDerived';
 import { termName } from '@/data/terms';
 import { rangeWindow, stepDay, type RangeKey, type RangeWindow } from '@/data/viewRange';
+import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import type { ChipTone } from '@/ui/Chip';
@@ -60,7 +61,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
     <View style={{ gap: spacing.md }} testID="sleep-trends">
       {slice.length < window.days ? (
         <AppText variant="label" muted testID="sleep-range-few">
-          {previousCount(days, window, range) > slice.length ? t('sleepDay.fewEarlier', { count: slice.length }) : t('trends.fewDays', { count: slice.length })}
+          {previousCount(days, window, range) > slice.length ? t('sleepDay.fewEarlier', { count: slice.length }) : t(countKey(slice.length, 'trends.fewDaysOne', 'trends.fewDays'), { count: slice.length })}
         </AppText>
       ) : null}
       <TrendCard testID="score" title={termName('sleepScore', t)} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />

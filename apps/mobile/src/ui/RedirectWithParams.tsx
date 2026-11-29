@@ -9,6 +9,7 @@ export type RedirectTarget =
   | '/health'
   | '/health/body-age'
   | '/health/metrics'
+  | '/journal'
   | '/readiness'
   | '/sleep'
   | '/sleep/tonight'

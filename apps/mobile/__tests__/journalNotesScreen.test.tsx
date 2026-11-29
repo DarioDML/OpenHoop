@@ -2,14 +2,13 @@ import type { JournalNote, JournalNoteInput } from '@openhoop/core';
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
-import JournalInsightsScreen from '@/app/journal/insights';
 import JournalScreen from '@/app/journal/index';
 import JournalLogScreen from '@/app/journal/log';
 import { defaultUserData } from '@/data/userData';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
-const mockParams: { day?: string } = {};
+const mockParams: { day?: string; tab?: string } = {};
 const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
@@ -35,6 +34,7 @@ type Save = (id: number | null, input: JournalNoteInput) => Promise<boolean>;
 describe('journal notes screen', () => {
   beforeEach(() => {
     mockParams.day = undefined;
+    mockParams.tab = undefined;
     mockPush.mockClear();
     jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
   });
@@ -158,9 +158,10 @@ describe('journal day view and insights', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/journal/log', params: { day } });
   });
 
-  it('lists the most recent notes on the insights screen', async () => {
+  it('lists the most recent notes on the impacts segment', async () => {
+    mockParams.tab = 'impacts';
     const journalNotes = [1, 2, 3, 4].map((id) => entry(id, `2026-11-0${id}`, `Note ${id}`));
-    await render(withAppData(<JournalInsightsScreen />, 'en', { userData, journalNotes }));
+    await render(withAppData(<JournalScreen />, 'en', { userData, journalNotes }));
     expect(screen.getByTestId('journal-note-4')).toBeTruthy();
     expect(screen.getByTestId('journal-note-2')).toBeTruthy();
     expect(screen.queryByTestId('journal-note-1')).toBeNull();
@@ -168,8 +169,9 @@ describe('journal day view and insights', () => {
     expect(mockPush).toHaveBeenCalledWith('/journal/log');
   });
 
-  it('says there are no notes yet on the insights screen', async () => {
-    await render(withAppData(<JournalInsightsScreen />, 'en', { userData }));
+  it('says there are no notes yet on the impacts segment', async () => {
+    mockParams.tab = 'impacts';
+    await render(withAppData(<JournalScreen />, 'en', { userData }));
     expect(screen.getByTestId('insights-notes-empty')).toBeTruthy();
   });
 });

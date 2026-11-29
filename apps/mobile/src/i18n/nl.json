@@ -94,6 +94,7 @@
   "trends.range30": "30 dagen",
   "trends.range180": "180 dagen",
   "trends.fewDays": "Er zijn {count} dagen aan data. De rest volgt zodra je langer meedraagt.",
+  "trends.fewDaysOne": "Er is 1 dag aan data. De rest volgt zodra je langer meedraagt.",
   "trends.average": "Gemiddeld {value}",
   "trends.noValues": "Geen waarden in deze periode",
   "band.model": "Model",

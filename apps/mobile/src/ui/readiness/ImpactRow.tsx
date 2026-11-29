@@ -16,9 +16,11 @@ interface Props {
   confidence: ImpactConfidence;
   divider: boolean;
   testID: string;
+  detail?: string;
+  a11yLabel?: string;
 }
 
-export function ImpactRow({ name, effectPct, scale, logged, confidence, divider, testID }: Props): ReactElement {
+export function ImpactRow({ name, effectPct, scale, logged, confidence, divider, testID, detail, a11yLabel }: Props): ReactElement {
   const { colors } = useTheme();
   const { t, language } = useT();
   const rounded = Math.round(effectPct);
@@ -30,7 +32,7 @@ export function ImpactRow({ name, effectPct, scale, logged, confidence, divider,
     <View
       testID={testID}
       accessible
-      accessibilityLabel={t('readinessImpacts.effectA11y', { name, value, count: logged, confidence: confidenceText })}
+      accessibilityLabel={a11yLabel ?? t('readinessImpacts.effectA11y', { name, value, count: logged, confidence: confidenceText })}
       style={{ gap: spacing.sm, paddingVertical: spacing.md, borderBottomWidth: divider ? 1 : 0, borderBottomColor: colors.border }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.md }}>
         <AppText variant="body" style={{ fontWeight: '500', flexShrink: 1 }}>
@@ -52,6 +54,11 @@ export function ImpactRow({ name, effectPct, scale, logged, confidence, divider,
       <AppText variant="caption" muted testID={`${testID}-caption`}>
         {t('readinessImpacts.logged', { count: logged, confidence: confidenceText })}
       </AppText>
+      {detail === undefined ? null : (
+        <AppText variant="caption" muted numeric testID={`${testID}-detail`}>
+          {detail}
+        </AppText>
+      )}
     </View>
   );
 }

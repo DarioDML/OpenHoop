@@ -21,6 +21,10 @@ import LoadWeekRedirect from '@/app/load/week';
 import StepsRedirect from '@/app/steps';
 import MoreRedirect from '@/app/more';
 import RecoveryRedirect from '@/app/recovery/index';
+import RecoveryImpactsRedirect from '@/app/recovery/impacts';
+import RecoveryTrendsRedirect from '@/app/recovery/trends';
+import JournalInsightsRedirect from '@/app/journal/insights';
+import JournalTrendsRedirect from '@/app/journal/trends';
 import BandConfigRedirect from '@/app/settings/band-config';
 import BatteryPackRedirect from '@/app/settings/battery-pack';
 import DeveloperRedirect from '@/app/settings/developer';
@@ -84,6 +88,32 @@ describe('retired routes', () => {
   it.each(cases)('%s redirects without a query', async (_old, Route, target) => {
     await render(<Route />);
     expect(mockRedirect).toHaveBeenCalledWith({ pathname: target, params: {} });
+  });
+});
+
+describe('retired Readiness and Journal routes that open one range or segment', () => {
+  const cases: [string, ComponentType, string, Readonly<Record<string, string>>][] = [
+    ['/recovery/trends', RecoveryTrendsRedirect, '/readiness', { range: 'week' }],
+    ['/recovery/impacts', RecoveryImpactsRedirect, '/journal', { tab: 'impacts' }],
+    ['/journal/insights', JournalInsightsRedirect, '/journal', { tab: 'impacts' }],
+    ['/journal/trends', JournalTrendsRedirect, '/journal', { tab: 'history' }],
+  ];
+
+  it.each(cases)('%s lands there and keeps the day', async (_old, Route, target, extra) => {
+    mockParams = { day: '2026-11-28' };
+    await render(<Route />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: target, params: { day: '2026-11-28', ...extra } });
+  });
+
+  it.each(cases)('%s lands there without a query', async (_old, Route, target, extra) => {
+    await render(<Route />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: target, params: { ...extra } });
+  });
+
+  it('keeps the behaviour a trends link pointed at', async () => {
+    mockParams = { q: 'sauna' };
+    await render(<JournalTrendsRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/journal', params: { q: 'sauna', tab: 'history' } });
   });
 });
 
