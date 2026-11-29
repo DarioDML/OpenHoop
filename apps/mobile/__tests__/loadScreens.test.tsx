@@ -426,8 +426,11 @@ describe('training trend cards', () => {
     const card = screen.getByTestId('card-load-trend');
     expect(within(card).getByText('Building')).toBeTruthy();
     expect(within(card).getByText('Your last 7 days are above your 6-week level.')).toBeTruthy();
-    expect(screen.getByTestId('load-trend-short')).toHaveTextContent(loadFromSum(420).toFixed(1));
-    expect(screen.getByTestId('load-trend-long')).toHaveTextContent(loadFromSum(300).toFixed(1));
+    expect(screen.getByTestId('load-trend-short')).toHaveTextContent('Last 7 days');
+    expect(screen.getByTestId('load-trend-long')).toHaveTextContent('Last 6 weeks');
+    expect(JSON.stringify(card)).not.toContain(loadFromSum(420).toFixed(1));
+    expect(JSON.stringify(card)).not.toMatch(/per day/);
+    expect(screen.getByTestId('load-trend-chart')).toBeTruthy();
     expect(within(card).getByText('Today')).toBeTruthy();
     await render(withAppData(<LoadScreen />, 'nl', { days: trendDays('easing', 200) }));
     expect(within(screen.getByTestId('card-load-trend')).getByText('Afbouwen')).toBeTruthy();
@@ -443,7 +446,24 @@ describe('training trend cards', () => {
     expect(card.getByText('Load trend compares your last 7 days with your last 6 weeks, so it needs 4 weeks of wear first. You have 15 full days.')).toBeTruthy();
     expect(screen.getByTestId('load-trend-progress').props.accessibilityLabel).toBe('15 of 28 days');
     expect(screen.getByTestId('load-trend-expected')).toHaveTextContent(/^From /);
-    expect(screen.getByTestId('load-trend-so-far')).toHaveTextContent(/\d/);
+    expect(screen.queryByTestId('load-trend-so-far')).toBeNull();
+    expect(screen.queryByTestId('load-trend-chart')).toBeNull();
+    expect(JSON.stringify(screen.getByTestId('card-load-trend'))).not.toMatch(/per day/);
+  });
+
+  it('the trend card waits with the chart until the trend has a week of days', async () => {
+    const fresh = trainingDays(
+      Array.from({ length: 40 }, (_, i) => ({ dose: 300, trend: i >= 37 ? { reason: null, fatigue: 320, fitness: 300, state: 'steady' as const } : { reason: 'needs-history' } })),
+    );
+    for (const [language, text] of [
+      ['en', 'The chart starts once the trend has 7 days. It has 3.'],
+      ['nl', 'De grafiek begint zodra de trend 7 dagen heeft. Hij heeft er 3.'],
+    ] as const) {
+      await render(withAppData(<LoadScreen />, language, { days: fresh }));
+      expect(screen.getByTestId('load-trend-state')).toHaveTextContent(language === 'en' ? 'Steady' : 'Stabiel');
+      expect(screen.queryByTestId('load-trend-chart')).toBeNull();
+      expect(screen.getByTestId('load-trend-chart-soon')).toHaveTextContent(text);
+    }
   });
 
   it('the trend card has no injury or risk wording', async () => {
@@ -452,6 +472,7 @@ describe('training trend cards', () => {
       await fireEvent.press(screen.getByTestId('load-trend-name'));
       const text = JSON.stringify(screen.getByTestId('card-load-trend')) + JSON.stringify(screen.getByTestId('load-trend-sheet'));
       expect(text).not.toMatch(/injury|risk|blessure|risico/i);
+      expect(text).not.toMatch(/per day|per dag/);
       expect(screen.getByTestId('load-trend-sheet-basis')).toHaveTextContent(language === 'en' ? 'Based on: Kontro 2025; Calvert 1976' : 'Gebaseerd op: Kontro 2025; Calvert 1976');
     }
   });

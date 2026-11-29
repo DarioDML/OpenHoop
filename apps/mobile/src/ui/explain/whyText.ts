@@ -180,10 +180,10 @@ function nightsStatus(t: TFunction, progress: Progress): string {
   return left === 1 ? t('why.status.calmDaysOne') : t('why.status.calmDays', { count: left });
 }
 
-export function missingStatus(t: TFunction, language: Language, expl: MissingExplanation, style: 'row' | 'sheet'): string {
+export function missingStatus(t: TFunction, language: Language, expl: MissingExplanation, style: 'row' | 'compact' | 'sheet'): string {
   switch (expl.kind) {
     case 'needs-nights': {
-      if (!expl.current || expl.progress === null) return t('why.noNumber');
+      if (!expl.current || expl.progress === null) return t(style === 'compact' ? 'why.notYet' : 'why.noNumber');
       if (style === 'sheet' && expl.expectedDay !== null) {
         return t('why.status.until', { weekday: formatWeekday(expl.expectedDay, language, 'long') });
       }

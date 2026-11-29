@@ -185,9 +185,11 @@ export default function SleepScreen() {
 
       <RegularityCard days={days} index={index} />
 
-      <Card href="/sleep/need" testID="link-need" accessibilityLabel={t('metric.need')} style={{ gap: 14 }}>
+      <Card href="/sleep/need" testID="link-need" accessibilityLabel={t('sleepHome.needTitle')} style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.md }}>
-          <AppText variant="cardTitle">{t('metric.need')}</AppText>
+          <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
+            {t('sleepHome.needTitle')}
+          </AppText>
           {need === null ? (
             <AppText variant="label" muted testID="need-total-reason">
               {t(needReasonKey(sleep.need.reason))}

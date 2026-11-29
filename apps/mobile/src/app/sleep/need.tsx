@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import { formatHm } from '@/data/dailyDerived';
 import { mean, metricValue } from '@/data/derived';
-import { needBreakdown, type NeedBreakdown } from '@/data/sleepDerived';
+import { tonightNeed, tonightSourceIndex, type NeedBreakdown } from '@/data/sleepDerived';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatDuration, formatNumber } from '@/lib/format';
@@ -20,14 +20,14 @@ import { IconButton } from '@/ui/TopBar';
 import { spacing, useTheme } from '@/ui/theme';
 
 interface PartRow {
-  id: 'baseline' | 'load' | 'debt' | 'naps' | 'other';
+  id: 'baseline' | 'load' | 'debt' | 'naps';
   title: string;
   hint: string;
   value: string;
 }
 
 function parts(t: TFunction, language: 'nl' | 'en', b: NeedBreakdown): PartRow[] {
-  const rows: PartRow[] = [
+  return [
     { id: 'baseline', title: t('sleepNeed.baseline'), hint: t('sleepNeed.baselineHint'), value: formatHm(b.baselineS) },
     {
       id: 'load',
@@ -35,7 +35,7 @@ function parts(t: TFunction, language: 'nl' | 'en', b: NeedBreakdown): PartRow[]
       hint: b.load === null ? t('sleepNeed.loadNone') : t('sleepNeed.loadHint', { value: formatNumber(b.load, 1, language) }),
       value: signedHm(b.loadS, '+'),
     },
-    { id: 'debt', title: t('sleepNeed.debt'), hint: t('sleepNeed.debtHint'), value: signedHm(b.debtS, '+') },
+    { id: 'debt', title: t('sleepNeed.debt'), hint: b.debtKnown ? t('sleepNeed.debtHint') : t('sleepNeed.debtNone'), value: signedHm(b.debtS, '+') },
     {
       id: 'naps',
       title: t('sleepNeed.naps'),
@@ -43,8 +43,6 @@ function parts(t: TFunction, language: 'nl' | 'en', b: NeedBreakdown): PartRow[]
       value: signedHm(b.napsS, '−'),
     },
   ];
-  if (b.otherS !== 0) rows.push({ id: 'other', title: t('sleepNeed.other'), hint: t('sleepNeed.otherHint'), value: signedHm(Math.abs(b.otherS), b.otherS > 0 ? '+' : '−') });
-  return rows;
 }
 
 export default function SleepNeedScreen() {
@@ -56,13 +54,15 @@ export default function SleepNeedScreen() {
   const day = days[index];
   if (!day) return <NoDataPage title={t('metric.need')} body={t('empty.body')} />;
 
-  const need = day.sleep.need.value;
-  const debt = day.sleep.debt.value;
-  const bank = day.sleep.bank?.value ?? null;
+  const breakdown = tonightNeed(days, index);
+  const need = breakdown?.totalS ?? null;
+  const nightIndex = tonightSourceIndex(days, index) ?? index;
+  const night = days[nightIndex] ?? day;
+  const debt = night.sleep.debt.value;
+  const bank = night.sleep.bank?.value ?? null;
   const recent = days.slice(Math.max(0, index - 30), index).map((d) => metricValue(d, 'sleepNeedH'));
   const typical = mean(recent);
   const present = recent.filter((v) => v !== null).length;
-  const breakdown = needBreakdown(days, index);
   const rows = breakdown === null ? [] : parts(t, language, breakdown);
 
   return (
@@ -99,7 +99,7 @@ export default function SleepNeedScreen() {
           )}
         </View>
       }>
-      {breakdown !== null && need !== null ? (
+      {breakdown !== null ? (
         <>
           <Card style={{ gap: spacing.md }} testID="need-bar-card">
             <NeedBar breakdown={breakdown} height={18} testID="need-bar" />
@@ -108,7 +108,7 @@ export default function SleepNeedScreen() {
                 {t('sleepNeed.axisStart')}
               </AppText>
               <AppText variant="caption" muted numeric>
-                {formatHm(need)}
+                {formatHm(breakdown.totalS)}
               </AppText>
             </View>
           </Card>
@@ -158,16 +158,17 @@ export default function SleepNeedScreen() {
           testID="typical-need"
         />
         <Divider />
-        <StatRow label={t('sleepNeed.debtNow')} caption={t('sleepx.debtHint')} value={debt === null ? reason(day.sleep.debt.reason) : formatDuration(t, debt)} testID="debt" />
+        <StatRow label={t('sleepNeed.debtNow')} caption={t('sleepx.debtHint')} value={debt === null ? reason(night.sleep.debt.reason) : formatDuration(t, debt)} testID="debt" />
         <Divider />
         <StatRow
-          label={t('sleepx.bankRow')}
+          label={t('metric.sleepBank')}
+          caption={t('sleepx.bankHint')}
           value={bank === null ? '' : formatDuration(t, bank)}
-          explain={{ term: 'sleepBank', index, shown: { value: bank === null ? null : formatDuration(t, bank), unit: null, reason: day.sleep.bank?.reason ?? 'no-data' } }}
+          explain={{ term: 'sleepBank', index: nightIndex, shown: { value: bank === null ? null : formatDuration(t, bank), unit: null, reason: night.sleep.bank?.reason ?? 'no-data' } }}
           testID="row-sleep-bank"
         />
         <Divider />
-        <StatRow label={t('sleepx.lastAsleep')} value={day.sleep.asleepS === null ? reason('no-sleep') : formatDuration(t, day.sleep.asleepS)} />
+        <StatRow label={t('sleepx.lastAsleep')} value={night.sleep.asleepS === null ? reason('no-sleep') : formatDuration(t, night.sleep.asleepS)} />
       </Card>
 
       <LevelNote level={PARITY.sleepNeed} text={t('sleepNeed.level')} testID="need-level" />

@@ -15,6 +15,7 @@ import { caloriesForDay } from '@/data/energyDerived';
 import { stressForDay } from '@/data/stressDerived';
 import { formatHm, formatMinutes, mainPeriod, vitalsSummary, weekProgress } from '@/data/dailyDerived';
 import { planInputFor } from '@/data/planInput';
+import { tonightNeedS } from '@/data/sleepDerived';
 import { defaultPlan, planWeek, type GoalProgress, type PlanGoal, type WeeklyPlan } from '@/data/weeklyPlan';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { confirmedAlarm } from '@/data/alarm';
@@ -632,7 +633,7 @@ export function TonightCard({ days, index }: DayProps) {
   const day = days[index];
   if (!day) return null;
   const bedtime = tonightBedtime(days, index);
-  const need = day.sleep.need.value;
+  const need = tonightNeedS(days, index);
   const value = alarmValue(alarm, Math.floor(Date.now() / 1000));
   const parts = [need === null ? t('home.tonightNoNeed') : t('home.tonightNeed', { need: formatHm(need) })];
   if (value.time !== null) parts.push(t('home.tonightAlarmMode', { mode: t(`alarm.mode.${alarm.plan.mode}`) }));

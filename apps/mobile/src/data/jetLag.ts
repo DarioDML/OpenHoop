@@ -6,6 +6,7 @@ import { addDaysIso, isValidTimeZone, wallClockToEpoch, zoneOffsetS, zonedClock,
 import { localDate, type WakeOverride } from './alarm';
 import { planBedtime } from './dailyDerived';
 import { parseClock } from './sleepEditForm';
+import { tonightNeedS } from './sleepDerived';
 import { MAX_PRE_ADJUST_DAYS, type JetLagAnchorSource, type SavedJetLagPlan } from './userData';
 
 export const EAST_RATE_H = 1;
@@ -195,9 +196,7 @@ export interface HistoryAnchor {
 
 export function anchorFromHistory(days: readonly DayRecord[]): HistoryAnchor | null {
   const index = days.length - 1;
-  const latest = days[index];
-  if (!latest) return null;
-  const need = latest.sleep.need.value;
+  const need = tonightNeedS(days, index);
   if (need === null) return null;
   const plan = planBedtime(days, index, need);
   if (plan === null || plan.nights < MIN_ANCHOR_NIGHTS) return null;

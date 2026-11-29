@@ -194,7 +194,7 @@ import {
   type ArmedAlarm,
   type WakeOverride,
 } from './alarm';
-import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, rearmDue, smartWakeDecision, wakeJob, windowStart } from './smartWake';
+import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, rearmDue, smartWakeDecision, smartWakeNeedS, wakeJob, windowStart } from './smartWake';
 import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, serializeSmartWakeLog, type SmartRingReason } from './smartWakeLog';
 import { jetLagWakeOverrides } from './jetLag';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
@@ -1390,7 +1390,6 @@ export class AppController {
       if (deviceId === undefined) return;
       const nowS = nowSeconds();
       const night = await readNightNow(this.requireApp().store, deviceId, nowS);
-      const today = this.snapshot.days[this.snapshot.days.length - 1];
       const decision = smartWakeDecision({
         mode: smart.plan.mode,
         wakeAt: smart.live.wakeAt,
@@ -1399,7 +1398,7 @@ export class AppController {
         recent: night.recent,
         awake: night.awake,
         asleepS: night.asleepS,
-        needS: today?.sleep.need.value ?? null,
+        needS: smartWakeNeedS(this.snapshot.days, night.onset),
       });
       if (decision.kind === 'check') this.queueSmartCheck(decision.at);
       else if (decision.kind === 'band') this.queueRearm(smart.live.wakeAt + REARM_AFTER_S);

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ALGO, STAGE_EPOCH_S, STAGE_MIN_COVERAGE } from '@openhoop/analytics';
+import { ALGO, STAGE_EPOCH_S, STAGE_MIN_COVERAGE, sleepNeedMs } from '@openhoop/analytics';
 import type { Profile } from '@openhoop/analytics';
-import { bindStore, dayKey, deleteDataBefore, exportCsv, newestFrameTime, openStore, rebuildFromRaw, recomputeDays, stepsPerHour } from '../src/index';
+import { bindStore, dayKey, deleteDataBefore, exportCsv, newestFrameTime, nextNightNeedInputs, openStore, rebuildFromRaw, recomputeDays, stepsPerHour } from '../src/index';
 import type { DayRecord, DeviceRow, SampleRow, Store, SyncStateRow } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 import { TZ_S, awakeSamples, decodeRow, localMidnight, lyingAwakeSamples, nightSamples, simulateDays, stillSamples, toFrame } from './sampleFactory';
@@ -587,6 +587,30 @@ describe('pipeline', () => {
 
       expect(await store.deleteSleepEdit(deviceId, id)).toBe(true);
       expect(await recomputeAfterEdit(onset)).toEqual(original);
+    });
+
+    it('stores on each day the need of the night that ended it, and the next night carries the debt, Load and naps of that day', async () => {
+      const rows = simulateDays(deviceId, { days: 6, workoutDays: [3], napDays: [3] });
+      await store.insertSamples(rows);
+      const original = await recompute(rows);
+      const night = nightOf(original[3]);
+      await store.saveSleepEdit({ id: null, deviceId, targetOnset: night.onset, targetOffset: night.offset, onset: night.onset, offset: night.offset + 1 - 2 * HOUR_S, createdAt: 1, removed: false });
+
+      const edited = await recomputeAfterEdit(night.onset);
+      const day = edited[3];
+      const next = edited[4];
+      if (day === undefined || next === undefined || day.sleep.need.value === null || day.sleep.debt.value === null) throw new Error('missing day');
+      expect(day.sleep.need.value).toBe(original[3]?.sleep.need.value);
+      expect(day.sleep.debt.value).toBeCloseTo((day.sleep.need.value - 6 * HOUR_S) / 2, 2);
+      const nap = day.sleep.periods.find((p) => p.nap);
+      expect(nap).toBeDefined();
+      expect(day.load.value).toBeGreaterThan(5);
+
+      const inputs = nextNightNeedInputs(day);
+      expect(inputs).toEqual({ debtMs: Math.round(day.sleep.debt.value * 1000), load: day.load.value, napMs: (nap?.asleepS ?? 0) * 1000 });
+      expect(sleepNeedMs(inputs) / 1000).toBe(next.sleep.need.value);
+      expect(next.sleep.need.value).not.toBe(day.sleep.need.value);
+      expect(nextNightNeedInputs(null)).toEqual({ debtMs: 0, load: 0, napMs: 0 });
     });
 
     it('an earlier onset moves the day boundary and counts the added time as asleep', async () => {

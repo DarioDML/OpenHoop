@@ -8,6 +8,7 @@ import { GOAL_WINDOW_S } from '@/data/smartWake';
 import { smartWakeAudit } from '@/data/smartWakeLog';
 import { useAppData } from '@/data/context';
 import { formatHm, formatMinutes, singleParam } from '@/data/dailyDerived';
+import { tonightNeedS } from '@/data/sleepDerived';
 import { jetLagWakeOverrides } from '@/data/jetLag';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
@@ -82,7 +83,7 @@ export default function HapticAlarmScreen() {
   const [saving, setSaving] = useState(false);
   const [ringing, setRinging] = useState(false);
   const nowS = Math.floor(Date.now() / 1000);
-  const need = days[days.length - 1]?.sleep.need.value ?? null;
+  const need = tonightNeedS(days, days.length - 1);
   const shiftPlan = userData.jetLagShiftAlarm ? userData.jetLagPlan : null;
   const overrides = useMemo(() => (shiftPlan === null ? [] : jetLagWakeOverrides(shiftPlan)), [shiftPlan]);
 

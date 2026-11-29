@@ -67,7 +67,7 @@
   "hrvTrendCard.duration.weeks": "the past {count} weeks",
   "hrvTrendCard.building.title": "Still learning your normal",
   "hrvTrendCard.building.average": "This is your 7-day average.",
-  "hrvTrendCard.building.need": "Your normal needs {need} nights to compare it with, and you have {have}.",
+  "hrvTrendCard.building.need": "Your normal comes from the {need} nights before this week. You have {have} of them so far.",
   "hrvTrendCard.building.progress": "{have} of {need} nights",
   "hrvTrendCard.building.from": "Comparison from {date}",
   "hrvTrendCard.building.fromBody": "If you keep wearing the band at night.",

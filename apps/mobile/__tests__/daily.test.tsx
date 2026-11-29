@@ -20,12 +20,13 @@ import {
 import { defaultPlan } from '@/data/weeklyPlan';
 import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
 import { moveItem, reorderTarget, shiftFor } from '@/lib/reorder';
-import { loggedRecently, morningPlan, worstBehaviour } from '@/ui/daily/briefText';
+import { briefLines, loggedRecently, morningPlan, tonightBedtime, worstBehaviour } from '@/ui/daily/briefText';
 import { translate } from '@/i18n';
 import { eveningSummary, journalRows, loadReview, screensOffMinutes, stepsReview } from '@/data/eveningReview';
 import { parseUserData, serializeUserData } from '@/data/userData';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
+import { LAST_NIGHT_HM, TONIGHT_HM, tonightDays } from './support/tonightDays';
 
 let mockParams: Record<string, string | string[] | undefined> = {};
 const mockPush = jest.fn();
@@ -250,6 +251,23 @@ describe('Home', () => {
     expect(mockPush).toHaveBeenCalledWith('/action-center');
     await fireEvent.press(screen.getByTestId('btn-start-activity'));
     expect(mockPush).toHaveBeenCalledWith('/activity/start');
+  });
+
+  it('the tonight card, the brief and the morning plan use tonight’s need, not last night’s', async () => {
+    const shown = tonightDays();
+    expect(TONIGHT_HM).not.toBe(LAST_NIGHT_HM);
+    await render(withAppData(<HomeScreen />, 'en', { days: shown }));
+    expect(screen.getByTestId('tonight-note')).toHaveTextContent(new RegExp(`^Need tonight: ${TONIGHT_HM}`));
+    const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params);
+    const index = shown.length - 1;
+    expect(briefLines(t, 'en', shown, index).find((line) => line.id === 'bedtime')?.text).toMatch(new RegExp(`^To get ${TONIGHT_HM} of sleep`));
+    expect(tonightBedtime(shown, index)?.need).toBe(TONIGHT_HM);
+    expect(morningPlan(t, 'en', shown, index, {}, null).find((item) => item.id === 'bedtime')).toBeDefined();
+  });
+
+  it('the evening review shows tonight’s need, not last night’s', async () => {
+    await render(withAppData(<EveningReviewScreen />, 'en', { days: tonightDays() }));
+    expect(screen.getByTestId('evening-tonight-need')).toHaveTextContent(new RegExp(`^Need tonight: ${TONIGHT_HM} · wake around`));
   });
 
   it('shows tonight’s haptic alarm as a large time with its mode and band state', async () => {

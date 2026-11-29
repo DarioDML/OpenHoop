@@ -9,6 +9,7 @@ import type { JournalAnswer } from '@/data/userData';
 import type { TranslationKey } from '@/i18n';
 import { readinessNightsLeft } from '@/data/progress';
 import { formatHm, formatMinutes, planBedtime } from '@/data/dailyDerived';
+import { tonightNeedS } from '@/data/sleepDerived';
 import type { TFunction } from '@/i18n/useT';
 import { readinessBand } from '@/ui/theme';
 import { formatDuration, formatNumber } from '@/lib/format';
@@ -27,7 +28,7 @@ export interface Bedtime {
 
 export function tonightBedtime(days: readonly DayRecord[], index: number): Bedtime | null {
   const day = days[index];
-  const need = day?.sleep.need.value ?? null;
+  const need = tonightNeedS(days, index);
   if (!day || need === null) return null;
   const plan = planBedtime(days, index, need);
   if (!plan) return null;

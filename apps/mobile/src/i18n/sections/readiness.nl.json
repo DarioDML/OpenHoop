@@ -67,7 +67,7 @@
   "hrvTrendCard.duration.weeks": "{count} weken",
   "hrvTrendCard.building.title": "Je normaal is nog in opbouw",
   "hrvTrendCard.building.average": "Dit is je gemiddelde over 7 dagen.",
-  "hrvTrendCard.building.need": "Je normaal heeft {need} nachten nodig om mee te vergelijken, en je hebt er {have}.",
+  "hrvTrendCard.building.need": "Je normaal komt uit de {need} nachten voor deze week. Daarvan heb je er nu {have}.",
   "hrvTrendCard.building.progress": "{have} van {need} nachten",
   "hrvTrendCard.building.from": "Vergelijking vanaf {date}",
   "hrvTrendCard.building.fromBody": "Als je de band 's nachts blijft dragen.",

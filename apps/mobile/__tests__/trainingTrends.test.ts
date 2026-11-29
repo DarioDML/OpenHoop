@@ -2,6 +2,7 @@ import { loadFromSum } from '@openhoop/analytics';
 import type { ActivityRow, WorkoutRecord } from '@openhoop/core';
 
 import {
+  LOAD_TREND_CHART_MIN_DAYS,
   RECOVERY_SHOWN,
   RECOVERY_TREND_MIN,
   activityRecovery,
@@ -67,15 +68,33 @@ describe('load trend view', () => {
     const days = trainingDays(doses);
     const card = loadTrendCard(days, 15);
     expect(card).toMatchObject({ have: 15, need: 28, expectedDay: days[15] === undefined ? null : expect.any(String) });
-    expect(card.soFar).toBeGreaterThan(0);
-    expect(card.soFarPoints.filter((p) => p !== null)).toHaveLength(16);
+    expect(card.chart).toBeNull();
+    expect(card).not.toHaveProperty('soFar');
     const ready = trainingDays(
       Array.from({ length: 100 }, (_, i) => ({ dose: 100, trend: { reason: null, fatigue: 100 + i, fitness: 100, state: 'steady' as const } })),
     );
     const view = loadTrendCard(ready, 99);
-    expect(view.points).toHaveLength(91);
-    expect(view.points[90]).toEqual({ day: ready[99]?.day, fatigue: loadFromSum(199), fitness: loadFromSum(100) });
-    expect(view.points[0]?.fatigue).toBeCloseTo(loadFromSum(109), 9);
+    expect(view.chart).toHaveLength(91);
+    expect(view.chart?.[90]).toEqual({ day: ready[99]?.day, fatigue: loadFromSum(199), fitness: loadFromSum(100) });
+    expect(view.chart?.[0]?.fatigue).toBeCloseTo(loadFromSum(109), 9);
+  });
+
+  it('draws no chart from a few trend days and starts the chart at the first one', () => {
+    const readyFor = (count: number) =>
+      trainingDays(
+        Array.from({ length: 40 }, (_, i) => ({ dose: 100, trend: i >= 40 - count ? { reason: null, fatigue: 100 + i, fitness: 100, state: 'steady' as const } : { reason: 'needs-history' } })),
+      );
+    for (const count of [1, 3, LOAD_TREND_CHART_MIN_DAYS - 1]) {
+      const card = loadTrendCard(readyFor(count), 39);
+      expect('state' in card.view).toBe(true);
+      expect(card.chart).toBeNull();
+      expect(card.trendDays).toBe(count);
+    }
+    const days = readyFor(LOAD_TREND_CHART_MIN_DAYS + 3);
+    const card = loadTrendCard(days, 39);
+    expect(card.chart).toHaveLength(LOAD_TREND_CHART_MIN_DAYS + 3);
+    expect(card.chart?.[0]).toEqual({ day: days[40 - LOAD_TREND_CHART_MIN_DAYS - 3]?.day, fatigue: loadFromSum(100 + 40 - LOAD_TREND_CHART_MIN_DAYS - 3), fitness: loadFromSum(100) });
+    expect(card.chart?.every((p) => p.fatigue !== null)).toBe(true);
   });
 });
 
@@ -152,8 +171,7 @@ describe('the running day on the load trend card', () => {
     expect(loadTrendView(days, 15, false)).toEqual({ reason: 'needs-history', daysNeeded: 12 });
     const running = loadTrendCard(days, 15, true);
     expect(running.have).toBe(15);
-    expect(running.soFarPoints).toHaveLength(15);
-    expect(running.soFar).toBeCloseTo(loadFromSum(80), 9);
+    expect(running.chart).toBeNull();
     expect(running.expectedDay).toBe(days[15] === undefined ? null : addDays(days[15].day, 13));
     expect(loadTrendCard(days, 15, false).have).toBe(16);
   });

@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { formatHm, formatMinutes, typicalWake } from '@/data/dailyDerived';
-import { GET_BY_FRACTION, WIND_DOWN_LEAD_MIN, effectiveGoal, planScoreOf, tonightPlan, windDownAt } from '@/data/sleepDerived';
+import { GET_BY_FRACTION, WIND_DOWN_LEAD_MIN, effectiveGoal, planScoreOf, tonightNeedS, tonightPlan, windDownAt } from '@/data/sleepDerived';
 import { SLEEP_GOALS, type SleepGoal } from '@/data/userData';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -40,7 +40,7 @@ export default function SleepPlannerScreen() {
   const day = days[index];
   if (!day) return <NoDataPage title={t('sleepx.planner')} body={t('empty.body')} />;
 
-  const need = day.sleep.need.value;
+  const need = tonightNeedS(days, index);
   const typical = typicalWake(days, index);
   const wakeOverride = typical === null ? null : (((typical.minutes + wakeShift) % 1440) + 1440) % 1440;
   const tonight = tonightPlan(days, index, goal, planScore, wakeOverride);
