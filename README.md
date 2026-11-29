@@ -101,6 +101,7 @@ Level C values:
 - Coach check-ins (latest day against your own 30-day range)
 - Stress (estimate)
 - Muscular load and estimated 1RM (strength training)
+- Session load (your 0 to 10 rating of a strength session times its minutes)
 - Jet lag plan (rule-based guidance)
 - VO2 max (estimate)
 - Healthspan pillars

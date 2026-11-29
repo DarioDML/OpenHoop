@@ -44,6 +44,7 @@ it('every basis key has text in both languages', () => {
       'basis.rhr.low3x5m@1',
       'basis.resp.rsa@1',
       'basis.resp.rsa@2',
+      'basis.strength.session-rpe@1',
     ]),
   );
   for (const key of [...keys, 'explain.basedOn']) {
@@ -69,6 +70,12 @@ it('basisKey follows the algo of the shown day', () => {
   expect(basisKey(TERMS.vo2max, day)).toBe('basis.vo2max.uth@1');
   expect(basisKey(TERMS.hrv, day)).toBeNull();
   expect(basisKey(TERMS.steps, day)).toBeNull();
+});
+it('the session load sheet says what it is based on', () => {
+  expect(TERMS.sessionLoad.algo?.(undefined)).toBe(ALGO.sessionLoad);
+  expect(basisKey(TERMS.sessionLoad, undefined)).toBe('basis.strength.session-rpe@1');
+  expect(translate('en', 'basis.strength.session-rpe@1')).toBe('Haddad 2017; Day 2004');
+  expect(translate('nl', 'basis.strength.session-rpe@1')).toBe('Haddad 2017; Day 2004');
 });
 it('beatQuality follows the HRV version and is an own method', () => {
   const day: DayRecord | undefined = createFixtureDays(new Date('2026-11-25T12:00:00Z'))[0];
