@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { calculationOptions, choiceForTerm } from '@/data/calculationChoice';
 import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS } from '@/data/derived';
 import type { MissingExplanation } from '@/data/explainMissing';
@@ -10,6 +11,7 @@ import { TERMS, basisKey, termFull, type TermId } from '@/data/terms';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
+import { CalculationCard } from '@/ui/calculation/CalculationCard';
 import { Card } from '@/ui/Card';
 import { useLayout } from '@/ui/layout';
 import { Num } from '@/ui/Num';
@@ -32,13 +34,15 @@ const RANGE_TERMS: readonly TermId[] = ['hrv', 'restingHr', 'respiratoryRate', '
 export function AboutSheet({ target, missing, onClose }: Props): ReactElement {
   const { t, language } = useT();
   const { narrow } = useLayout();
-  const { days } = useAppData();
+  const { days, algoChoices } = useAppData();
   const spec = TERMS[target.term];
   const { shown } = target;
   const rangeProgress = RANGE_TERMS.includes(target.term) ? buildingProgress('normalRange', days, target.index) : null;
   const last = target.index === days.length - 1;
   const label = spec.window === 'night' ? t('explain.yourNight') : last ? t('explain.today') : t('explain.thatDay');
-  const basis = basisKey(spec, days[target.index] ?? days[days.length - 1]);
+  const choice = choiceForTerm(target.term);
+  const inUse = choice === null ? null : (calculationOptions(choice, algoChoices).find((o) => o.active) ?? null);
+  const basis = inUse === null ? basisKey(spec, days[target.index] ?? days[days.length - 1]) : null;
 
   const go = (href: Href): void => {
     onClose();
@@ -92,6 +96,7 @@ export function AboutSheet({ target, missing, onClose }: Props): ReactElement {
           ))}
         </View>
       )}
+      {choice === null || inUse === null ? null : <CalculationCard option={inUse} onChange={() => go({ pathname: '/settings/calculation', params: { metric: choice } })} />}
       <Card tone="outline" style={{ flexDirection: narrow ? 'column' : 'row', alignItems: 'flex-start', gap: spacing.md }} testID="about-level">
         {spec.level === null ? null : <ParityBadge level={spec.level} long />}
         <View style={{ flex: narrow ? undefined : 1, gap: spacing.xs }}>
