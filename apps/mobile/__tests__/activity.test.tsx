@@ -78,11 +78,15 @@ describe('activityDerived', () => {
     expect(parseActivityType('running')).toBe('running');
   });
 
-  it('computes live zones from the maximum heart rate', () => {
-    expect(liveZone(80, 200)).toBeNull();
-    expect(liveZone(100, 200)).toBe(1);
-    expect(liveZone(150, 200)).toBe(3);
-    expect(liveZone(195, 200)).toBe(5);
+  it('computes live zones from the heart-rate reserve', () => {
+    const ref = { rest: 50, max: 190 };
+    expect(liveZone(105, ref)).toBeNull();
+    expect(liveZone(106, ref)).toBe(1);
+    expect(liveZone(134, ref)).toBe(2);
+    expect(liveZone(162, ref)).toBe(4);
+    expect(liveZone(176, ref)).toBe(5);
+    expect(liveZone(150, { ...ref, zoneFloors: [100, 120, 140, 160, 180] })).toBe(3);
+    expect(liveZone(150, { rest: 190, max: 50 })).toBeNull();
     expect(effectiveMaxHr({ birthYear: null, maxHeartRate: 185 }, 2026)).toBe(185);
     expect(effectiveMaxHr({ birthYear: 1996, maxHeartRate: null }, 2026)).toBeCloseTo(187);
   });

@@ -1,10 +1,9 @@
-import { loadReference } from '@openhoop/analytics';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import type { ActivityType } from '@/data/activityDerived';
 import { useAppData, useLive } from '@/data/context';
 import { activeSeconds, hudFor, IDLE_SESSION, liveReducer, type LiveEvent, type LiveSession } from '@/data/liveSession';
-import { analyticsProfileOf } from '@/data/profile';
+import { activeLoadReference } from '@/data/profile';
 import type { RoutePoint } from '@/data/route';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 
@@ -21,7 +20,7 @@ export interface LiveRecordingOptions {
 }
 
 export function useLiveRecording(type: ActivityType, options: LiveRecordingOptions = {}) {
-  const { profile, days, startLive, stopLive, saveActivity, reportLiveLoad } = useAppData();
+  const { profile, days, startLive, stopLive, saveActivity, reportLiveLoad, observedMaxHr, algoChoices } = useAppData();
   const live = useLive();
   const [session, dispatch] = useReducer(liveReducer, IDLE_SESSION);
   const [now, setNow] = useState(nowSeconds);
@@ -84,10 +83,10 @@ export function useLiveRecording(type: ActivityType, options: LiveRecordingOptio
   const { ref, today } = useMemo(() => {
     const latest = days[days.length - 1] ?? null;
     return {
-      ref: loadReference(days, analyticsProfileOf(profile), Number.MAX_SAFE_INTEGER, Number(dayKey.slice(0, 4))),
+      ref: activeLoadReference(days, profile, observedMaxHr, algoChoices, Number.MAX_SAFE_INTEGER, Number(dayKey.slice(0, 4))),
       today: latest !== null && latest.day === dayKey ? latest : null,
     };
-  }, [days, profile, dayKey]);
+  }, [days, profile, dayKey, observedMaxHr, algoChoices]);
   const heartRate = live.active ? live.heartRate : null;
   const hud = hudFor(session, now, heartRate, ref, today);
   const projectedTenths = hud.projectedDayLoad === null ? null : Math.round(hud.projectedDayLoad * 10);

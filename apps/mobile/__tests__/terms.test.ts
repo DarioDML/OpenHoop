@@ -124,3 +124,7 @@ it('the unusual night never names an illness', () => {
     expect(text).not.toMatch(/\bill|ziek|infect|covid|fever|koorts/);
   }
 });
+it('says where the zone reserve starts', () => {
+  expect(translate('en', TERMS.zones.body)).toContain('the reserve starts from your resting heart rate in sleep, which is lower than a resting value taken awake, so each zone spans a little more.');
+  expect(translate('nl', TERMS.zones.body)).toContain('begint de reserve bij je rusthartslag in slaap, die lager is dan een rustwaarde overdag, dus elke zone is iets breder.');
+});

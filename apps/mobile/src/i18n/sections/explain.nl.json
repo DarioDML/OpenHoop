@@ -69,7 +69,7 @@
   "term.zones.name": "Hartslagzones",
   "term.zones.full": "Vijf niveaus van inspanning",
   "term.zones.line": "Vijf niveaus van rustig (1) tot alles geven (5), bepaald door je rust- en maximale hartslag of door je eigen zones.",
-  "term.zones.body": "Vijf niveaus van rustig (1) tot alles geven (5). OpenHoop bepaalt ze uit je rust- en maximale hartslag, dus ze bewegen mee met je conditie. Stel je eigen zones in bij Profiel bewerken, dan gelden jouw bpm-grenzen.",
+  "term.zones.body": "Vijf niveaus van rustig (1) tot alles geven (5). OpenHoop bepaalt ze uit je rust- en maximale hartslag, dus ze bewegen mee met je conditie. Tenzij je zelf een rusthartslag invult in je profiel, begint de reserve bij je rusthartslag in slaap, die lager is dan een rustwaarde overdag, dus elke zone is iets breder. Stel je eigen zones in bij Profiel bewerken, dan gelden jouw bpm-grenzen.",
   "term.stress.full": "Afwijking van je rustige niveau",
   "term.stress.line": "Hoe ver je hartslag en HRV afwijken van je rustige niveau terwijl je wakker en stil bent.",
   "term.stress.body": "Stress vergelijkt je hartslag en HRV met je eigen rustige niveau, alleen als je wakker en stil bent. Het heeft eerst een paar rustige dagen nodig om dat niveau te leren.",
