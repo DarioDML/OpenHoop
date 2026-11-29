@@ -1,6 +1,6 @@
 {
   "find.title": "Zoeken",
-  "find.search": "Zoek waarden, instellingen en begrippen",
+  "find.hint": "Waarde of instelling…",
   "find.group.metrics": "Waarden en pagina’s",
   "find.group.settings": "Instellingen",
   "find.group.terms": "Begrippen",
@@ -14,7 +14,8 @@
   "find.kw.tonight": "geplande bedtijd geplande wektijd slaapplanner wekker trilwekker slim wekken afbouwen herinnering jetlag tijdzone reizen",
   "find.kw.sleepEdit": "slaap bewerken bewerkt gedetecteerde tijden bedtijd aanpassen nacht corrigeren dutje",
   "find.kw.readiness": "herstel wat telt bijdragen ongewone nacht afwijkende nacht oordeel",
-  "find.kw.journal": "dagboek gedrag gewoonten invloeden belasting de dag ervoor slaap de dag ervoor antwoorden notities spraak",
+  "find.kw.journal": "dagboek antwoorden notities spraak gewoonten gedrag invullen",
+  "find.kw.impacts": "gedrag gewoonten invloeden belasting de dag ervoor slaap de dag ervoor paraatheid",
   "find.kw.training": "belasting activiteiten activiteit trainingen training route kaart afstand tempo snelheid hoogte splits hartslagzones actieve minuten trend inspanning",
   "find.kw.strength": "kracht sessies minuten volume herhalingen sets gewicht fitness gym rpe spierbelasting sessiebelasting records persoonlijke records beste set 1rm tempo tijd onder spanning bandbeweging hartslag bij kracht opgeslagen trainingen sjablonen oefeningen",
   "find.kw.activityStart": "training starten activiteit opnemen gps live",

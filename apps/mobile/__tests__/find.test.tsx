@@ -47,7 +47,8 @@ describe('Find', () => {
   it('shows the metric groups and the way to settings and terms before you type', async () => {
     await render(withAppData(<FindScreen />));
     expect(screen.getByTestId('app-header-title')).toHaveTextContent(translate('en', 'find.title'));
-    expect(screen.getByTestId('find-search').props.placeholder).toBe(translate('en', 'healthTab.find'));
+    expect(screen.getByTestId('find-search').props.placeholder).toBe('Metric or setting…');
+    expect(screen.getByTestId('find-search').props.accessibilityLabel).toBe('Find a metric or setting');
     expect(screen.getByText(translate('en', 'health.metrics.cat.readiness'))).toBeTruthy();
     expect(screen.getByTestId('metric-spo2')).toHaveTextContent(termName('spo2', tEn), { exact: false });
     await fireEvent.press(screen.getByTestId('find-all-settings'));
@@ -124,8 +125,25 @@ describe('Find', () => {
     await fireEvent.changeText(screen.getByTestId('find-search'), 'blood oxygen');
     await fireEvent.press(screen.getByTestId('metric-spo2'));
     expect(mockPush).toHaveBeenLastCalledWith('/health/vital/blood-oxygen');
+  });
+
+  it('never shows a bare No data: a missing metric gives its reason and opens the why sheet', async () => {
+    await render(withAppData(<FindScreen />, 'en', { days: [] }));
+    expect(screen.queryByText('No data')).toBeNull();
+    expect(screen.getByTestId('metric-spo2')).toHaveTextContent(translate('en', 'why.status.notRecorded'), { exact: false });
     await fireEvent.press(screen.getByTestId('metric-spo2-about'));
-    expect(screen.getByTestId('about-sheet')).toBeTruthy();
+    expect(screen.getByTestId('why-sheet')).toBeTruthy();
+  });
+
+  it('names where a row without a value lives instead of No data', async () => {
+    await render(withAppData(<FindScreen />));
+    for (const id of ['ecg', 'bloodPressure', 'cycle', 'labs']) expect(screen.getByTestId(`metric-${id}`)).toHaveTextContent(translate('en', 'tabs.health'), { exact: false });
+    expect(screen.queryByText('No data')).toBeNull();
+  });
+
+  it('labels the header search with the new copy', () => {
+    expect(translate('en', 'home.find')).toBe('Find a metric or setting');
+    expect(translate('nl', 'home.find')).toBe('Zoek een waarde of instelling');
   });
 
   it('works with a single recorded day', async () => {
@@ -141,7 +159,15 @@ describe('Find', () => {
     await render(withAppData(<FindScreen />, 'nl'));
     const title = screen.getByTestId('app-header-title');
     expect(title).toHaveTextContent(translate('nl', 'find.title'));
-    expect(translate('nl', 'find.title').length).toBeLessThanOrEqual(12);
+    expect(title.props.adjustsFontSizeToFit).toBe(true);
+    for (const term of ['skinTempChange', 'respiratoryRate', 'consistency'] as const) {
+      expect(screen.getByText(termName(term, tNl)).props.numberOfLines).toBeUndefined();
+    }
+    for (const id of ['hrRecovery', 'offNight', 'sleepRegularity'] as const) {
+      await fireEvent.changeText(screen.getByTestId('find-search'), termName(id, tNl));
+      expect(within(screen.getByTestId(`find-metric-${id}`)).getByText(termName(id, tNl)).props.numberOfLines).toBeUndefined();
+    }
+    expect(screen.getByTestId('find-search-terms')).toHaveTextContent(termName('sleepRegularity', tNl), { exact: false });
     await fireEvent.changeText(screen.getByTestId('find-search'), 'zuurstof');
     expect(within(screen.getByTestId('find-group-metrics')).getByTestId('metric-spo2')).toHaveTextContent(termName('spo2', tNl), { exact: false });
     await fireEvent.changeText(screen.getByTestId('find-search'), 'eenheden');

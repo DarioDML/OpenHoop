@@ -136,7 +136,7 @@ const at = (path: FindPath, params?: Readonly<Record<string, string>>): Target =
 
 const TERM_TARGET: Readonly<Record<TermId, Target>> = {
   readiness: on('/readiness'),
-  offNight: on('/readiness'),
+  offNight: on('/readiness', { range: 'day' }),
   hrv: on('/health/vital/hrv'),
   hrvTrend: on('/health/vital/hrv'),
   beatQuality: on('/health/vital/hrv'),
@@ -148,28 +148,28 @@ const TERM_TARGET: Readonly<Record<TermId, Target>> = {
   normalRange: on('/health'),
   sleepScore: on('/sleep'),
   asleep: on('/sleep', { range: 'day' }),
-  inBed: on('/sleep'),
+  inBed: on('/sleep', { range: 'day' }),
   consistency: on('/sleep', { range: 'week' }),
-  sleepRegularity: on('/sleep'),
+  sleepRegularity: on('/sleep', { range: 'day' }),
   efficiency: on('/sleep'),
-  sleepStress: on('/sleep'),
-  hoursVsNeed: on('/sleep'),
-  hrDip: on('/sleep'),
-  eveningHr: on('/sleep'),
-  sleepingHr: on('/sleep'),
+  sleepStress: on('/sleep', { range: 'day' }),
+  hoursVsNeed: on('/sleep', { range: 'day' }),
+  hrDip: on('/sleep', { range: 'day' }),
+  eveningHr: on('/sleep', { range: 'day' }),
+  sleepingHr: on('/sleep', { range: 'day' }),
   restorative: on('/sleep'),
-  latency: on('/sleep'),
-  disturbances: on('/sleep'),
+  latency: on('/sleep', { range: 'day' }),
+  disturbances: on('/sleep', { range: 'day' }),
   stages: on('/sleep'),
   sleepNeed: at('/sleep/need'),
   sleepDebt: at('/sleep/need'),
   sleepBank: at('/sleep/need'),
   load: on('/training'),
-  loadTrend: on('/training'),
-  loadDose: on('/training'),
-  validMinutes: on('/training'),
-  workoutTrigger: on('/training'),
-  zones: on('/training'),
+  loadTrend: on('/training', { range: 'day' }),
+  loadDose: on('/training/target'),
+  validMinutes: on('/training/target'),
+  workoutTrigger: on('/training', { range: 'day' }),
+  zones: on('/training', { range: 'day' }),
   loadTarget: on('/training/target'),
   hrRecovery: on('/training/recovery'),
   steps: on('/training/steps'),
@@ -183,7 +183,7 @@ const TERM_TARGET: Readonly<Record<TermId, Target>> = {
   bodyAge: at('/health/body-age'),
   wearTime: on('/band'),
   level: at('/you'),
-  loadMaxHr: at('/you/accuracy'),
+  loadMaxHr: on('/training/target'),
   maxHrObserved: at('/you/edit'),
 };
 
@@ -223,12 +223,13 @@ interface PageSpec {
 }
 
 const PAGES: readonly PageSpec[] = [
-  { id: 'today', label: 'tabs.today', target: on('/'), keywords: 'find.kw.today' },
+  { id: 'today', label: 'tabs.today', target: at('/'), keywords: 'find.kw.today' },
   { id: 'sleep', label: 'tabs.sleep', target: on('/sleep'), keywords: 'find.kw.sleep' },
   { id: 'tonight', label: 'tonight.title', target: at('/sleep/tonight'), keywords: 'find.kw.tonight' },
   { id: 'sleepEdit', label: 'sleepx.edit', target: on('/sleep/edit'), keywords: 'find.kw.sleepEdit' },
   { id: 'readiness', label: 'screen.readiness', target: on('/readiness'), keywords: 'find.kw.readiness' },
   { id: 'journal', label: 'journal.pageTitle', target: at('/journal'), keywords: 'find.kw.journal' },
+  { id: 'impacts', label: 'journal.tab.impacts', target: at('/journal', { tab: 'impacts' }), keywords: 'find.kw.impacts' },
   { id: 'training', label: 'tabs.training', target: on('/training'), keywords: 'find.kw.training' },
   { id: 'strength', label: 'strength.home.title', target: at('/strength'), keywords: 'find.kw.strength' },
   { id: 'activityStart', label: 'activity.start.title', target: at('/activity/start'), keywords: 'find.kw.activityStart' },
@@ -437,7 +438,7 @@ export function search(index: readonly SearchEntry[], query: string): SearchEntr
   if (query.trim() === '') return [];
   const words = queryWords(query);
   if (words.length === 0) return [];
-  const phrase = words.join(' ');
+  const phrase = foldText(query).trim();
   const ranked = index.flatMap((entry, position) => {
     const rank = matchRank(entry, words, phrase);
     return rank === null ? [] : [{ entry, rank, position }];

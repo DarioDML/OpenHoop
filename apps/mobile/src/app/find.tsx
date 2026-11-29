@@ -4,8 +4,9 @@ import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { singleParam } from '@/data/dailyDerived';
-import { CATALOGUE, METRIC_CATEGORIES, catalogueLabel, type CatalogueExtra, type CatalogueItem, type MetricCategory, type MetricReading } from '@/data/healthDerived';
+import { CATALOGUE, METRIC_CATEGORIES, latestReason, type CatalogueExtra, type CatalogueItem, type MetricCategory, type MetricReading } from '@/data/healthDerived';
 import { buildSearchIndex, entryHref, search, type SearchEntry } from '@/data/searchIndex';
+import type { TermId } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
 import { useViewRange } from '@/data/ViewRangeProvider';
 import { useWeightKg } from '@/data/useWeight';
@@ -16,7 +17,8 @@ import { formatTemperature, formatTemperatureDelta, formatWeight, useUnits } fro
 import { AppHeader } from '@/ui/AppHeader';
 import { AppText } from '@/ui/AppText';
 import { Pill } from '@/ui/Chip';
-import { useExplain } from '@/ui/explain/ExplainProvider';
+import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
+import { missingStatus } from '@/ui/explain/whyText';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { Screen } from '@/ui/Screen';
@@ -48,8 +50,8 @@ function withNote(text: string, noteKey: TranslationKey | undefined, t: TFunctio
   return noteKey === undefined ? text : `${text} · ${t(noteKey)}`;
 }
 
-function readingText(reading: MetricReading, t: TFunction, language: Language, units: Units): string {
-  if (reading.kind === 'none') return reading.reasonKey === undefined ? t('health.metrics.noData') : t(reading.reasonKey);
+function readingText(reading: MetricReading, t: TFunction, language: Language, units: Units): string | null {
+  if (reading.kind === 'none') return null;
   if (reading.kind === 'duration') return formatDuration(t, reading.seconds);
   if (reading.kind === 'weight') {
     const shown = formatWeight(reading.kg, units, language);
@@ -72,11 +74,69 @@ function Group({ id, title, children }: { id: string; title?: string; children: 
   );
 }
 
+function PlainRow({ entry, href }: { entry: SearchEntry; href: Href }) {
+  const { t } = useT();
+  const { days } = useAppData();
+  const explain = useExplain();
+  const { term } = entry;
+  const right =
+    entry.kind === 'metric' && term !== undefined ? (
+      <IconButton
+        icon="info"
+        label={t('explain.whatIs', { name: entry.label })}
+        onPress={() => explain.about({ term, index: days.length - 1, shown: null })}
+        testID={`find-${entry.id}-about`}
+      />
+    ) : undefined;
+  return <ListRow testID={`find-${entry.id}`} title={entry.label} subtitle={entry.sub} right={right} href={href} />;
+}
+
+interface MetricRowProps {
+  entry: SearchEntry;
+  item: CatalogueItem;
+  reading: MetricReading;
+  href: Href;
+}
+
+function MetricRow({ entry, item, reading, href }: MetricRowProps) {
+  const { t, language } = useT();
+  const units = useUnits();
+  if (item.term !== null) return <TermMetricRow entry={entry} item={item} term={item.term} reading={reading} href={href} />;
+  return <ListRow testID={`metric-${item.id}`} title={entry.label} subtitle={readingText(reading, t, language, units) ?? entry.sub} right={item.level ? <ParityBadge level={item.level} /> : undefined} href={href} />;
+}
+
+function TermMetricRow({ entry, item, term, reading, href }: MetricRowProps & { term: TermId }) {
+  const { t, language } = useT();
+  const { days } = useAppData();
+  const units = useUnits();
+  const explain = useExplain();
+  const value = readingText(reading, t, language, units);
+  const target: ExplainTarget = { term, index: days.length - 1, shown: { value, unit: null, reason: value === null ? latestReason(days, term) : null } };
+  const missing = useMissing(target);
+  const why = reading.kind === 'none' && reading.reasonKey === undefined;
+  const reason = (): string => {
+    if (reading.kind === 'none' && reading.reasonKey !== undefined) return t(reading.reasonKey);
+    return missing === null || (missing.kind === 'other' && missing.reason === null) ? t('why.noNumber') : missingStatus(t, language, missing, 'row');
+  };
+  return (
+    <ListRow
+      testID={`metric-${item.id}`}
+      title={entry.label}
+      subtitle={value ?? reason()}
+      right={
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {item.level ? <ParityBadge level={item.level} /> : null}
+          <IconButton icon="info" label={t('explain.whatIs', { name: entry.label })} onPress={() => (why ? explain.why(target) : explain.about(target))} testID={`metric-${item.id}-about`} />
+        </View>
+      }
+      href={href}
+    />
+  );
+}
+
 export default function FindScreen() {
   const { t, language } = useT();
   const { days, userData, profile, labResults, observedMaxHr } = useAppData();
-  const explain = useExplain();
-  const units = useUnits();
   const weightKg = useWeightKg();
   const { day, isLatest } = useViewRange();
   const params = useLocalSearchParams<{ q?: string | string[] }>();
@@ -88,34 +148,11 @@ export default function FindScreen() {
   const viewedDay = isLatest ? null : day;
   const extra: CatalogueExtra = { sex: userData.sex, labResults, observedMaxHr: observedMaxHr?.bpm ?? null };
 
-  const about = (term: NonNullable<SearchEntry['term']>, label: string, value: string | null, testID: string): ReactElement => (
-    <IconButton
-      icon="info"
-      label={t('explain.whatIs', { name: label })}
-      onPress={() => explain.about({ term, index: days.length - 1, shown: { value, unit: null, reason: null } })}
-      testID={testID}
-    />
-  );
-
-  const catalogueRow = (item: CatalogueItem, href: Href): ReactElement => {
-    const reading = item.read(days, weightKg, profile, extra);
-    const label = catalogueLabel(item, t);
-    const text = readingText(reading, t, language, units);
-    const right = (
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        {item.level ? <ParityBadge level={item.level} /> : null}
-        {item.term === null ? null : about(item.term, label, reading.kind === 'none' ? null : text, `metric-${item.id}-about`)}
-      </View>
-    );
-    return <ListRow key={item.id} testID={`metric-${item.id}`} title={label} subtitle={text} right={right} href={href} />;
-  };
-
   const row = (entry: SearchEntry): ReactElement => {
     const href = entryHref(entry, viewedDay);
     const item = entry.catalogueId === undefined ? undefined : CATALOGUE_BY_ID.get(entry.catalogueId);
-    if (item !== undefined) return catalogueRow(item, href);
-    const right = entry.kind === 'metric' && entry.term !== undefined ? about(entry.term, entry.label, null, `find-${entry.id}-about`) : undefined;
-    return <ListRow key={entry.id} testID={`find-${entry.id}`} title={entry.label} subtitle={entry.sub} right={right} href={href} />;
+    if (item === undefined) return <PlainRow key={entry.id} entry={entry} href={href} />;
+    return <MetricRow key={entry.id} entry={entry} item={item} reading={item.read(days, weightKg, profile, extra)} href={href} />;
   };
 
   const browse = (): ReactElement => {
@@ -194,8 +231,8 @@ export default function FindScreen() {
       <SearchField
         value={query}
         onChangeText={(text) => setQuery(text.slice(0, MAX_QUERY))}
-        label={t('find.search')}
-        placeholder={t('healthTab.find')}
+        label={t('home.find')}
+        placeholder={t('find.hint')}
         autoFocus={singleParam(params.q) === null}
         testID="find-search"
       />

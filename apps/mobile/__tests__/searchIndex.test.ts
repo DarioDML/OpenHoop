@@ -3,7 +3,7 @@ import { join } from 'path';
 
 import { buildSearchIndex, entryHref, search, type SearchEntry } from '@/data/searchIndex';
 import { CATALOGUE } from '@/data/healthDerived';
-import { SETTINGS } from '@/ui/settings/settingsIndex';
+import { SETTINGS, searchSettings } from '@/ui/settings/settingsIndex';
 import { TERM_IDS, termName } from '@/data/terms';
 import { translate } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
@@ -144,6 +144,39 @@ describe('search index', () => {
     expect(search(nl, 'weekterugblik')[0]?.path).toBe('/week');
   });
 
+  it('opens night-only and day-only values on Day, whatever range was last used', () => {
+    for (const term of ['inBed', 'hoursVsNeed', 'sleepStress', 'hrDip', 'eveningHr', 'sleepingHr', 'latency', 'disturbances', 'sleepRegularity', 'offNight', 'zones', 'loadTrend', 'workoutTrigger']) {
+      expect([term, en.find((entry) => entry.id === `metric-${term}`)?.params]).toEqual([term, { range: 'day' }]);
+    }
+  });
+
+  it('opens the Load inputs on Load target, where they are shown', () => {
+    for (const term of ['loadDose', 'loadMaxHr', 'validMinutes']) expect(en.find((entry) => entry.id === `metric-${term}`)?.path).toBe('/training/target');
+  });
+
+  it('opens the impacts tab of the journal', () => {
+    expect(search(en, 'impacts')[0]?.href).toEqual({ pathname: '/journal', params: { tab: 'impacts' } });
+    expect(search(nl, 'invloeden')[0]?.href).toEqual({ pathname: '/journal', params: { tab: 'impacts' } });
+  });
+
+  it('ranks an exact name first even when it holds a filler word', () => {
+    expect(search(en, 'time in bed')[0]?.id).toBe('metric-inBed');
+  });
+
+  it('never sends a day to Today', () => {
+    expect(en.find((entry) => entry.id === 'page-today')?.takesDay).toBe(false);
+  });
+
+  it('opens every setting without a page on a You search that finds it', () => {
+    for (const language of ['en', 'nl'] as const) {
+      const t = tFor(language);
+      for (const setting of SETTINGS) {
+        if (setting.href !== undefined) continue;
+        expect([setting.id, searchSettings(t(setting.label), t).some((found) => found.id === setting.id)]).toEqual([setting.id, true]);
+      }
+    }
+  });
+
   it('opens a setting without its own page on You, filtered to that row', () => {
     const units = en.find((entry) => entry.id === 'setting-units');
     expect(units?.href).toEqual({ pathname: '/you', params: { q: translate('en', 'set.units') } });
@@ -280,5 +313,72 @@ describe('search index', () => {
 
   it.each(CHECKLIST)('checklist row %i: "%s" opens %s', (_row, query, path) => {
     expect(paths(search(en, query))).toContain(path);
+  });
+
+  it.each([
+    [1, 'paraatheid', '/readiness'],
+    [2, 'slaapscore', '/sleep'],
+    [3, 'belasting', '/training'],
+    [4, 'wat telt', '/readiness'],
+    [5, 'ongewone nacht', '/readiness'],
+    [7, 'invloeden', '/journal'],
+    [9, 'ochtendoverzicht', '/home/morning-brief'],
+    [10, 'avondoverzicht', '/home/evening-review'],
+    [14, 'slaapfasen', '/sleep'],
+    [20, 'slaapbehoefte', '/sleep/need'],
+    [21, 'slaapschuld', '/sleep/need'],
+    [27, 'dutjes', '/sleep'],
+    [30, 'wekker', '/sleep/tonight'],
+    [32, 'jetlag', '/sleep/tonight'],
+    [33, 'slaap bewerken', '/sleep/edit'],
+    [34, 'hartslagvariabiliteit', '/health/vital/hrv'],
+    [36, 'rusthartslag', '/health/vital/resting-heart-rate'],
+    [37, 'ademhaling', '/health/vital/respiratory-rate'],
+    [38, 'zuurstof', '/health/vital/blood-oxygen'],
+    [39, 'huidtemperatuur', '/health/vital/skin-temperature'],
+    [42, 'hartslag', '/health/heart-rate'],
+    [44, 'ecg', '/health/ecg'],
+    [45, 'bloeddruk', '/health/blood-pressure'],
+    [46, 'ritmemeldingen', '/health/irregular-rhythm'],
+    [47, 'stress', '/health/stress'],
+    [49, 'belastingsdoel', '/training/target'],
+    [51, 'hartslagzones', '/training'],
+    [52, 'activiteiten', '/training'],
+    [55, 'hartslagherstel', '/training/recovery'],
+    [56, 'stappen', '/training/steps'],
+    [58, 'calorieen', '/training/calories'],
+    [62, 'weekplan', '/week'],
+    [64, 'maandrapport', '/week'],
+    [65, 'kracht', '/strength'],
+    [73, 'vo2', '/health/vo2max'],
+    [74, 'lichaamsleeftijd', '/health/body-age'],
+    [77, 'gewicht', '/health/body-composition'],
+    [79, 'lengte', '/you/edit'],
+    [80, 'labowaarden', '/health/labs'],
+    [83, 'cyclus', '/health/cycle'],
+    [84, 'symptomen', '/health/symptoms'],
+    [85, 'zwangerschap', '/health/pregnancy'],
+    [86, 'dagboek', '/journal'],
+    [88, 'batterij', '/band'],
+    [92, 'laatste synchronisatie', '/band'],
+    [95, 'herstarts', '/band/diagnostics'],
+    [98, 'batterijpack', '/band/battery-pack'],
+    [99, 'bandconfiguratie', '/band/configuration'],
+    [102, 'optische', '/band/raw'],
+    [108, 'opslag', '/you/data'],
+    [109, 'nauwkeurigheid', '/you/accuracy'],
+    [113, 'doneren', '/settings/donate-data'],
+    [114, 'prestaties', '/you/achievements'],
+    [116, 'meldingen', '/home/notifications'],
+    [117, 'widgets', '/home/widgets'],
+    [119, 'lokaal', '/you'],
+    [120, 'coach', '/coach'],
+  ] as const)('Dutch, checklist row %i: "%s" opens %s', (_row, query, path) => {
+    expect(paths(search(nl, query))).toContain(path);
+  });
+
+  it('puts the page within the first five results for every checklist row', () => {
+    const low = CHECKLIST.filter(([, query, path]) => !paths(search(en, query)).slice(0, 5).includes(path)).map(([row, query]) => `${row} ${query}`);
+    expect(low).toEqual([]);
   });
 });
