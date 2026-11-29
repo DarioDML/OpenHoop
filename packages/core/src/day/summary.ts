@@ -1,18 +1,9 @@
-import { awakeMeanHr } from '@openhoop/analytics';
+import { awakeMeanHr, stepDelta } from '@openhoop/analytics';
 import type { Sample } from '@openhoop/analytics';
 import type { DayRecord, HourSteps } from '../store/types';
 import type { DayInputs } from './inputs';
 
 const HOUR_S = 3_600;
-const STEP_MODULUS = 65_536;
-const STEP_WRAP_MAX = 4_096;
-
-function stepDelta(previous: number, current: number): number {
-  const delta = current - previous;
-  if (delta >= 0) return delta;
-  const wrapped = delta + STEP_MODULUS;
-  return wrapped <= STEP_WRAP_MAX ? wrapped : current;
-}
 
 export function countSteps(samples: readonly Pick<Sample, 'steps'>[]): number | null {
   let previous: number | null = null;
