@@ -60,7 +60,7 @@ export function WhyValue({ target, testID }: { target: ExplainTarget; testID?: s
   const { t, language } = useT();
   const explain = useExplain();
   const missing = useMissing(target);
-  const status = missing === null ? t('why.noNumber') : missingStatus(t, language, missing, 'row');
+  const status = missing === null ? t('why.notYet') : missingStatus(t, language, missing, 'compact');
   return (
     <Pressable
       accessibilityRole="button"
@@ -78,7 +78,7 @@ export function StatRow({ label, value, caption, right, href, explain, testID }:
   const { colors } = useTheme();
   const body = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 }}>
-      <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 96, gap: 2 }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 96, gap: 2 }}>
         {explain ? (
           <MetricName target={explain} label={label} variant="body" muted={false} testID={testID ? `${testID}-name` : undefined} />
         ) : (

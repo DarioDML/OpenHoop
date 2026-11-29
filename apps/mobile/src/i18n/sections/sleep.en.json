@@ -15,7 +15,7 @@
   "term.hrDip.full": "How much lower your heart rate was asleep than awake",
   "term.hrDip.line": "Your average heart rate in sleep against the day before, in percent.",
   "term.hrDip.body": "A personal number to follow over time. It depends on how the sleep window is set, so OpenHoop gives it no good or bad range and it does not count in any score.",
-  "sleepx.bankRow": "Sleep bank (14 nights)",
+  "sleepx.bankHint": "Last 14 nights",
   "sleepx.hrDipValue": "{value} %",
   "basis.sleep.regularity-sri@1": "Phillips 2017; Windred 2024",
   "basis.sleep.bank@1": "Kitamura 2016; Rajdev 2013",

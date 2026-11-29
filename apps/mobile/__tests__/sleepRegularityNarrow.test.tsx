@@ -56,7 +56,16 @@ describe('heart-rate dip and sleep bank rows at 360 dp and 1.3x text', () => {
     await render(withAppData(<SleepNeedScreen />, 'nl', { days }));
     const bank = within(screen.getByTestId('row-sleep-bank')).getByText('1 u 7 min');
     expect(flat(bank.props.style)).toMatchObject({ flexShrink: 1, textAlign: 'right' });
-    expect(screen.getByTestId('row-sleep-bank-name')).toHaveTextContent('Slaapbank (14 nachten)');
+    expect(screen.getByTestId('row-sleep-bank-name')).toHaveTextContent(/^Slaapbank$/);
+    expect(within(screen.getByTestId('row-sleep-bank')).getByText('Laatste 14 nachten')).toBeTruthy();
+    expect(flat(screen.getByTestId('row-sleep-bank-name').parent?.props.style)).toMatchObject({ flexGrow: 1, flexBasis: 0, minWidth: 96 });
+
+    const early = [...days.slice(0, -1), { ...last, sleep: { ...last.sleep, bank: { value: null, reason: 'needs-history', coverage: null, algo: 'sleep.bank@1' } } }];
+    await render(withAppData(<SleepNeedScreen />, 'nl', { days: early }));
+    const why = within(screen.getByTestId('row-sleep-bank-why')).getByText('Nog niet ›');
+    expect(flat(why.props.style)).toMatchObject({ textAlign: 'right' });
+    expect(flat(screen.getByTestId('row-sleep-bank-why').props.style)).toMatchObject({ flexShrink: 1, maxWidth: '60%' });
+    expect(flat(screen.getByTestId('row-sleep-bank-name').parent?.props.style)).toMatchObject({ flexGrow: 1, flexBasis: 0, minWidth: 96 });
   });
 });
 

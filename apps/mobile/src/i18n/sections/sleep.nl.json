@@ -15,7 +15,7 @@
   "term.hrDip.full": "Hoeveel lager je hartslag was in slaap dan wakker",
   "term.hrDip.line": "Je gemiddelde hartslag in slaap tegenover de dag ervoor, in procent.",
   "term.hrDip.body": "Een persoonlijk getal om over tijd te volgen. Het hangt af van hoe het slaapvenster gekozen is, dus OpenHoop geeft er geen goed of slecht bereik aan en het telt in geen enkele score mee.",
-  "sleepx.bankRow": "Slaapbank (14 nachten)",
+  "sleepx.bankHint": "Laatste 14 nachten",
   "sleepx.hrDipValue": "{value} %",
   "basis.sleep.regularity-sri@1": "Phillips 2017; Windred 2024",
   "basis.sleep.bank@1": "Kitamura 2016; Rajdev 2013",

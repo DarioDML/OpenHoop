@@ -161,7 +161,8 @@ export default function SleepNeedScreen() {
         <StatRow label={t('sleepNeed.debtNow')} caption={t('sleepx.debtHint')} value={debt === null ? reason(day.sleep.debt.reason) : formatDuration(t, debt)} testID="debt" />
         <Divider />
         <StatRow
-          label={t('sleepx.bankRow')}
+          label={t('metric.sleepBank')}
+          caption={t('sleepx.bankHint')}
           value={bank === null ? '' : formatDuration(t, bank)}
           explain={{ term: 'sleepBank', index, shown: { value: bank === null ? null : formatDuration(t, bank), unit: null, reason: day.sleep.bank?.reason ?? 'no-data' } }}
           testID="row-sleep-bank"
