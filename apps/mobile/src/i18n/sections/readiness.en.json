@@ -15,7 +15,7 @@
   "readinessScreen.verdict.advice.low": "Prioritise rest and an early night.",
   "readinessScreen.target.title": "Load target",
   "readinessScreen.target.aim": "Aim for",
-  "readinessScreen.target.a11y": "Load target today: aim for {low} to {high}",
+  "readinessScreen.target.a11y": "Load target: aim for {low} to {high}",
   "readinessScreen.target.calibrating": "Your target appears after a few days of load data.",
   "readinessScreen.contributors": "Contributors · vs 30-day baseline",
   "readinessScreen.impactsLink": "Impacts ›",

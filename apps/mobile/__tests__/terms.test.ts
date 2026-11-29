@@ -147,7 +147,7 @@ it('uses one canonical long and short name per term', () => {
     skinTempChange: { en: ['Skin temperature change', 'Skin temp change'], nl: ['Afwijking huidtemperatuur', 'Afwijking huidtemp.'] },
     asleep: { en: ['Time asleep', 'Asleep'], nl: ['Slaaptijd', 'Geslapen'] },
     sleepNeed: { en: ['Sleep need', 'Need'], nl: ['Slaapbehoefte', 'Behoefte'] },
-    loadTarget: { en: ['Load target', 'Load target'], nl: ['Belastingdoel', 'Belastingdoel'] },
+    loadTarget: { en: ['Load target', 'Load target'], nl: ['Belastingsdoel', 'Belastingsdoel'] },
     heartRate: { en: ['Heart rate', 'Heart rate'], nl: ['Hartslag', 'Hartslag'] },
   };
   for (const [id, names] of Object.entries(canonical)) {
@@ -163,4 +163,32 @@ it('keeps "Breathing" for the breathing exercise only', () => {
   const keys = Object.keys(en).filter((key) => en[key] === 'Breathing').sort();
   expect(keys).toEqual(['health.breathing.title', 'health.hub.breathing', 'home.action.breathing']);
   expect(Object.values(en).filter((value) => /breathing rate/i.test(value))).toEqual([]);
+});
+it('spells the Dutch load target with the linking s everywhere', () => {
+  expect(Object.values(allTranslations.nl).filter((value) => /belastingdoel/i.test(value))).toEqual([]);
+});
+it('keeps the steady sense in the Dutch short name of the highest steady heart rate', () => {
+  expect(translate('nl', TERMS.maxHrObserved.shortName)).toMatch(/stabiel|aangehouden/i);
+});
+it('calls the load target by its canonical name in the goal notification and the readiness label', () => {
+  for (const lang of ['en', 'nl'] as const) {
+    const name = translate(lang, TERMS.loadTarget.name);
+    expect(translate(lang, 'notif.goal.load.title')).toContain(name);
+    expect(translate(lang, 'readinessScreen.target.a11y')).toContain(name);
+  }
+  expect(translate('en', 'notif.goal.load.title')).toBe('Load target reached');
+});
+it('names the skin temperature change by its term name in coach and Cycle text', () => {
+  const keys = ['coach.checkIn.messageSkin', 'health.cycle.phase.temp', 'health.cycle.timeline.hint', 'health.cycle.timeline.legendTemp'] as const;
+  for (const lang of ['en', 'nl'] as const) {
+    const name = translate(lang, TERMS.skinTempChange.name).toLowerCase();
+    for (const key of keys) expect(translate(lang, key).toLowerCase()).toContain(name);
+  }
+  for (const key of keys) expect(translate('en', key)).not.toMatch(/deviation/i);
+});
+it('keeps the old heart rate and readiness sleep keys equal to their term names', () => {
+  for (const lang of ['en', 'nl'] as const) {
+    expect(translate(lang, 'health.metrics.heartRate24h')).toBe(translate(lang, TERMS.heartRate.name));
+    expect(translate(lang, 'readiness.contrib.sleep')).toBe(translate(lang, TERMS.sleepScore.name));
+  }
 });

@@ -476,7 +476,7 @@
   "evening.b.water": "Water",
   "evening.b.outdoors": "Time outdoors",
   "home.askAboutDay": "Ask about {day}",
-  "notif.goal.load.title": "Load goal reached",
+  "notif.goal.load.title": "Load target reached",
   "notif.goal.load.body": "Weekly plan: {count} of {target} load days.",
   "notif.goal.sleep.title": "Sleep goal reached",
   "notif.goal.sleep.body": "Weekly plan: {count} of {target} nights at {score}%+.",

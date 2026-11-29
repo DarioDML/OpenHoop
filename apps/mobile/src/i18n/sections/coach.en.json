@@ -178,7 +178,7 @@
   "coach.checkIn.latestDay": "Latest day",
   "coach.checkIn.message": "Your {metric} is {value}, against your usual {usual}.",
   "coach.checkIn.messageStreak": "It has been outside your usual range for {count} days in a row.",
-  "coach.checkIn.messageSkin": "Skin temperature is {value} against your baseline.",
+  "coach.checkIn.messageSkin": "Skin temperature change is {value} from your baseline.",
   "coach.checkIn.messageAsk": "How are you feeling?",
   "coach.checkIn.weekMessage": "Last week your average {metric} was {value}, against {usual} the week before. Want to go over it with the coach?",
   "coach.checkIn.reply.sick": "I'm getting sick",

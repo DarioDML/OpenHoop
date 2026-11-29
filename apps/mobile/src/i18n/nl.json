@@ -71,7 +71,7 @@
   "readiness.contributions": "Wat telt mee",
   "readiness.contributionsHint": "Punten boven of onder je eigen normaal",
   "readiness.contrib.hrv": "HRV",
-  "readiness.contrib.sleep": "Slaap",
+  "readiness.contrib.sleep": "Slaapscore",
   "readiness.contrib.rhr": "Rusthartslag",
   "readiness.points": "{value} punten",
   "readiness.howTitle": "Zo wordt het berekend",
