@@ -145,6 +145,7 @@ describe('NightHeartRateCard labels', () => {
     await waitFor(() => expect(screen.getByTestId('hr-min')).toBeTruthy());
     expect(screen.getByTestId('hr-stat-dip-name')).toHaveTextContent(translate('nl', TERMS.hrDip.shortName), { exact: false });
     expect(screen.getByText('Gemiddeld').props.numberOfLines).toBe(2);
+    expect(screen.getByText('Gemiddeld').props.allowFontScaling).toBe(false);
   });
 
   it('puts the evening label above its line when it is higher, and the asleep label below', () => {

@@ -10,7 +10,7 @@ import { termName, type TermId } from '@/data/terms';
 import type { HeartRatePoint } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatNumber, formatSigned } from '@/lib/format';
-import { AppText } from '@/ui/AppText';
+import { AppText, WordFitText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { StatRow, WhyValue } from '@/ui/daily/bits';
 import { useExplain } from '@/ui/explain/ExplainProvider';
@@ -124,9 +124,9 @@ function StatCell({ label, value, testID }: { label: ReactElement | string; valu
   return (
     <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
       {typeof label === 'string' ? (
-        <AppText variant="capSmall" color={colors.textMuted} numberOfLines={2} maxFontSizeMultiplier={LABEL_SCALE}>
+        <WordFitText variant="capSmall" color={colors.textMuted} numberOfLines={2} maxFontSizeMultiplier={LABEL_SCALE}>
           {label}
-        </AppText>
+        </WordFitText>
       ) : (
         label
       )}

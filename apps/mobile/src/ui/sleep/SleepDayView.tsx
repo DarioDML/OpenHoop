@@ -237,7 +237,7 @@ function Stages({ day, stages }: { day: DayRecord; stages: NightStages }): React
         legend={<StageLegend testID="stage-legend" />}
       />
       {totals !== null ? (
-        <TimeInStage totals={totals} />
+        <TimeInStage totals={totals} inBedS={day.sleep.inBedS} />
       ) : (
         <Card testID="card-time-in-stage" style={{ gap: spacing.sm }}>
           <AppText variant="cap" muted accessibilityRole="header">
@@ -409,6 +409,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
       reason: day.hrv.reason,
       caption: caption(coverage(day.hrv.coverage)),
       chip: chip(day.hrv.value, 'hrv', 0, 'vital-hrv-chip'),
+      level: PARITY.hrv,
       href: withDay('/recovery/metric/hrv', pastDay),
     },
     {
@@ -419,6 +420,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
       reason: day.restingHr.reason,
       caption: caption(coverage(day.restingHr.coverage)),
       chip: chip(day.restingHr.value, 'restingHr', 0, 'vital-rhr-chip'),
+      level: PARITY.restingHr,
       href: withDay('/recovery/metric/rhr', pastDay),
     },
     {
@@ -429,6 +431,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
       reason: day.spo2.reason,
       caption: caption(coverage(day.spo2.coverage)),
       chip: chip(day.spo2.value, 'spo2', 1, 'vital-spo2-chip'),
+      level: PARITY.spo2,
       href: withDay('/recovery/metric/spo2', pastDay),
     },
     {
@@ -439,6 +442,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
       reason: day.skinTempC.reason,
       caption: caption(coverage(day.skinTempC.coverage)),
       chip: chip(temp, 'skinTemp', 1, 'vital-skin-temp-chip'),
+      level: PARITY.skinTemp,
       href: withDay('/recovery/metric/temp', pastDay),
     },
     {
@@ -449,6 +453,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
       reason: day.skinTempDeviationC.reason,
       caption: caption(coverage(day.skinTempDeviationC.coverage)),
       chip: undefined,
+      level: PARITY.skinTemp,
       href: undefined,
     },
   ];
@@ -462,7 +467,14 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
             label={row.label}
             value={row.value ?? ''}
             caption={row.caption}
-            right={row.chip}
+            right={
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {row.chip}
+                <View testID={`${row.testID}-level`}>
+                  <ParityBadge level={row.level} />
+                </View>
+              </View>
+            }
             href={row.href}
             explain={{ term: row.term, index, shown: { value: row.value, unit: '', reason: row.reason } }}
             testID={row.testID}

@@ -92,7 +92,7 @@ function StageRow({ stage, seconds, range, share, scaleS }: { stage: SleepStage;
   );
 }
 
-export function TimeInStage({ totals, testID = 'card-time-in-stage' }: { totals: StageTotals; testID?: string }): ReactElement {
+export function TimeInStage({ totals, inBedS = null, testID = 'card-time-in-stage' }: { totals: StageTotals; inBedS?: number | null; testID?: string }): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
   const ranges = typicalStageRanges(totals);
@@ -138,7 +138,7 @@ export function TimeInStage({ totals, testID = 'card-time-in-stage' }: { totals:
         </AppText>
       </View>
       <AppText variant="label" muted numeric testID={`${testID}-in-bed`}>
-        {t('lastNight.inBedTotal', { time: formatHm(inBed) })}
+        {t('lastNight.inBedTotal', { time: formatHm(inBedS ?? inBed) })}
       </AppText>
       <AppText variant="caption" muted testID={`${testID}-note`}>
         {t('lastNight.typicalNote')}

@@ -317,7 +317,15 @@ describe('Sleep tab, review fixes', () => {
     const totals = { wake: 34 * 60, light: 242 * 60, deep: 88 * 60, rem: 94 * 60 };
     const staged: DayRecord = { ...last, sleep: { ...last.sleep, stages: { algo: 'x', reason: null, coverage: 0.9, totals } } };
     await show({ days: [...fixture.slice(0, -1), staged] });
-    expect(screen.getByTestId('card-time-in-stage-in-bed')).toHaveTextContent(formatHm(totals.wake + totals.light + totals.deep + totals.rem), { exact: false });
+    expect(screen.getByTestId('card-time-in-stage-in-bed')).toHaveTextContent(formatHm(staged.sleep.inBedS ?? 0), { exact: false });
+  });
+
+  it('shows one time in bed on the whole Day view, even when bed time is longer than the staged time', async () => {
+    const totals = { wake: 34 * 60, light: 242 * 60, deep: 88 * 60, rem: 94 * 60 };
+    const inBedS = 9 * 3600;
+    const staged: DayRecord = { ...last, sleep: { ...last.sleep, inBedS, stages: { algo: 'x', reason: null, coverage: 0.9, totals } } };
+    await show({ days: [...fixture.slice(0, -1), staged] });
+    expect(screen.getByTestId('card-time-in-stage-in-bed')).toHaveTextContent(formatHm(inBedS), { exact: false });
   });
 
   it('shows the evidence level where the old tile values now live', async () => {
@@ -325,6 +333,9 @@ describe('Sleep tab, review fixes', () => {
     expect(screen.getByTestId('need-level')).toBeTruthy();
     expect(screen.getByTestId('contrib-hours-level')).toBeTruthy();
     expect(screen.getByTestId('contrib-consistency-level')).toBeTruthy();
+    for (const id of ['vital-hrv', 'vital-rhr', 'vital-spo2', 'vital-skin-temp', 'vital-skin-temp-change']) {
+      expect(screen.getByTestId(`${id}-level`)).toBeTruthy();
+    }
   });
 
   it('loads the night heart rate and stages once', async () => {
