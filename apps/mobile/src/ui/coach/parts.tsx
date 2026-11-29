@@ -6,7 +6,7 @@ import type { DayRecord } from '@openhoop/core';
 
 import { chipStatus, type ChipStatus } from '@/coach/chipStatus';
 import type { CheckIn } from '@/coach/checkIns';
-import { COACH_METRIC_SPECS, type CoachMetric } from '@/coach/metrics';
+import { COACH_METRIC_SPECS, coachShownValue, type CoachMetric } from '@/coach/metrics';
 import type { CheckInReplyKind } from '@/coach/prefs';
 import type { ResolvedChip } from '@/coach/reply';
 import { useAppData } from '@/data/context';
@@ -35,7 +35,7 @@ export function useCoachGate(): CoachGate {
 
 export function formatMetric(t: TFunction, language: Language, metric: CoachMetric, value: number): string {
   const spec = COACH_METRIC_SPECS[metric];
-  const number = formatNumber(value, spec.decimals, language);
+  const number = formatNumber(coachShownValue(metric, value), spec.decimals, language);
   return spec.unitKey ? `${number} ${t(spec.unitKey)}` : number;
 }
 

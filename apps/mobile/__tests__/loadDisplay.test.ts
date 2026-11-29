@@ -1,4 +1,4 @@
-import { displayLoadRange, displayLoadThreshold, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad, toDisplayLoadOrNull } from '@/lib/loadDisplay';
+import { displayLoadRange, displayLoadThreshold, formatLoad, LOAD_DISPLAY_MAX, scaleLoadDifference, toDisplayLoad, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 
 describe('loadDisplay', () => {
   it('maps the 0–21 model scale onto 0–100', () => {
@@ -25,5 +25,6 @@ describe('loadDisplay', () => {
   it('scales ranges and thresholds', () => {
     expect(displayLoadRange(7, 10.5)).toEqual({ low: 33, high: 50 });
     expect(displayLoadThreshold(7)).toBe(33);
+    expect(scaleLoadDifference(0.42)).toBeCloseTo(2);
   });
 });

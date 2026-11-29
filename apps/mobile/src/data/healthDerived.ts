@@ -2,6 +2,7 @@ import type { DayRecord, Derived, LabResult } from '@openhoop/core';
 import type { Href } from 'expo-router';
 
 import type { TranslationKey } from '@/i18n';
+import { toDisplayLoad } from '@/lib/loadDisplay';
 
 import type { TermId } from './terms';
 
@@ -145,6 +146,11 @@ function numeric(key: MetricKey, decimals: number, unitKey: TranslationKey | nul
   };
 }
 
+function shownLoad(days: readonly DayRecord[]): MetricReading {
+  const latest = latestValue(days, 'load');
+  return latest ? { kind: 'number', value: toDisplayLoad(latest.value), decimals: 0, unitKey: null } : { kind: 'none' };
+}
+
 function seconds(key: 'asleepH' | 'sleepNeedH' | 'sleepDebtH'): CatalogueItem['read'] {
   return (days) => {
     const latest = latestValue(days, key);
@@ -167,7 +173,7 @@ export const CATALOGUE: readonly CatalogueItem[] = [
   { id: 'need', term: 'sleepNeed', labelKey: 'metric.need', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepNeedH') },
   { id: 'debt', term: 'sleepDebt', labelKey: 'metric.debt', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepDebtH') },
   { id: 'consistency', term: 'consistency', labelKey: 'metric.consistency', category: 'sleep', level: 'C', href: '/sleep/trends', read: numeric('consistency', 0, 'unit.percent') },
-  { id: 'load', term: 'load', labelKey: 'score.load', category: 'load', level: 'B', href: '/training', read: numeric('load', 1, null) },
+  { id: 'load', term: 'load', labelKey: 'score.load', category: 'load', level: 'B', href: '/training', read: shownLoad },
   { id: 'steps', term: 'steps', labelKey: 'metric.steps', category: 'load', level: 'A', href: '/steps', read: numeric('steps', 0, null) },
   {
     id: 'heartRate24h',

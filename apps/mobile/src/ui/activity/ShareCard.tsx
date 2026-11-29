@@ -8,6 +8,7 @@ import type { SnapshotFormat, SnapshotStyle, SnapshotView } from '@/data/shareSn
 import type { HeartRatePoint, ParityLevel } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { formatDistance, formatPace, formatSpeed, useUnits } from '@/lib/units';
 import type { NetworkPrefs } from '@/net/features';
 import { parityColors } from '@/ui/ParityBadge';
@@ -176,7 +177,7 @@ export const ShareCard = forwardRef<CardHandle, Props>(function ShareCard({ view
     }
   }
   if (view.load !== null) {
-    middle.push(<Stat key="load" testID="card-load" label={t('activity.live.load')} value={fmt(view.load.value, 1)} level={view.load.level} colors={colors} size={20} color={colors.metric.loadBright} />);
+    middle.push(<Stat key="load" testID="card-load" label={t('activity.live.load')} value={formatLoad(view.load.value, language)} level={view.load.level} colors={colors} size={20} color={colors.metric.loadBright} />);
   }
 
   const small: ReactNode[] = [];

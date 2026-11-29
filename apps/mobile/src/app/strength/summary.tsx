@@ -24,6 +24,7 @@ import {
   type SessionRecord,
 } from '@/data/strength';
 import { useT } from '@/i18n/useT';
+import { toDisplayLoad } from '@/lib/loadDisplay';
 import { StatRow, StatTile } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
@@ -116,7 +117,7 @@ export default function StrengthSummaryScreen() {
   const intensity = muscleIntensity(muscles);
   const volume = labels.volume(totals.volumeKg);
   const time = formatClockTimer(durationS(session, 0));
-  const loadValue = load === undefined || load.value === null ? null : labels.num(load.value, 1);
+  const loadValue = load === undefined || load.value === null ? null : labels.num(toDisplayLoad(load.value), 0);
   const dayIndex = Math.max(0, days.findIndex((day) => day.day === session.day));
   const loadTarget: ExplainTarget = {
     term: 'load',

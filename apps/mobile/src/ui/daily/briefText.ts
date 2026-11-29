@@ -13,6 +13,7 @@ import { tonightNeedS } from '@/data/sleepDerived';
 import type { TFunction } from '@/i18n/useT';
 import { readinessBand } from '@/ui/theme';
 import { formatDuration, formatNumber } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import type { Language } from '@/data/types';
 
 export interface BriefLine {
@@ -173,7 +174,7 @@ export function morningPlan(
       id: readinessText !== null ? 'readiness' : 'hrv',
       title: readinessText !== null ? readinessTitle(t, band) : t('brief.plan.hrv'),
       reason: [readinessText, hrvText].filter((part): part is string => part !== null).join(' '),
-      pill: target === null ? null : { label: t('brief.pill.load', { low: formatNumber(target.low, 1, language), high: formatNumber(target.high, 1, language) }), tone: 'info' },
+      pill: target === null ? null : { label: t('brief.pill.load', { low: formatLoad(target.low, language), high: formatLoad(target.high, language) }), tone: 'info' },
     });
   }
 

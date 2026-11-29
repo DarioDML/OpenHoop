@@ -9,6 +9,7 @@ import type { Language, Units } from '@/data/types';
 import { countKey, type TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { scaleLoadDifference } from '@/lib/loadDisplay';
 import { temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { CalculationList } from '@/ui/calculation/CalculationList';
@@ -79,6 +80,7 @@ const METRIC_LABEL: Readonly<Record<AccuracyMetric, TranslationKey>> = {
 };
 
 function inUnits(metric: AccuracyMetric, value: number, units: Units): number {
+  if (metric === 'load') return scaleLoadDifference(value);
   return metric === 'skinTemp' && units === 'imperial' ? (value * 9) / 5 : value;
 }
 
@@ -89,7 +91,7 @@ function errorText(t: TFunction, language: Language, metric: AccuracyMetric, val
     case 'sleepScore':
       return `±${formatNumber(shown, 1, language)} ${t('aboutx.accuracy.pts')}`;
     case 'load':
-      return `±${formatNumber(shown, 2, language)}`;
+      return `±${formatNumber(shown, 1, language)}`;
     case 'hrv':
       return `±${formatNumber(shown, 1, language)} ${t('aboutx.accuracy.ms')}`;
     case 'restingHr':
@@ -105,7 +107,7 @@ function errorText(t: TFunction, language: Language, metric: AccuracyMetric, val
 
 function targetText(language: Language, metric: AccuracyMetric, target: number, units: Units): string {
   const shown = inUnits(metric, target, units);
-  const decimals = metric === 'load' ? 1 : metric === 'skinTemp' ? 2 : Number.isInteger(shown) ? 0 : 1;
+  const decimals = metric === 'skinTemp' ? 2 : Number.isInteger(shown) ? 0 : 1;
   return formatNumber(shown, decimals, language);
 }
 

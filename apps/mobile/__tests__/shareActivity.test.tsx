@@ -129,7 +129,7 @@ describe('share activity screen', () => {
     expect(screen.getByTestId('card-title')).toHaveTextContent('Cycling');
     expect(screen.getByTestId('card-date')).toBeTruthy();
     expect(screen.getByTestId('card-duration')).toHaveTextContent(/30:00/);
-    expect(screen.getByTestId('card-load')).toHaveTextContent(/6\.2/);
+    expect(screen.getByTestId('card-load')).toHaveTextContent(/30/);
     expect(screen.getByTestId('card-avg-hr')).toHaveTextContent(/141/);
     expect(screen.getByTestId('card-max-hr')).toHaveTextContent(/172/);
     expect(screen.getByTestId('card-zones')).toBeTruthy();

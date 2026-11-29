@@ -84,7 +84,7 @@ describe('details helpers', () => {
 describe('activity details', () => {
   it('leads with the Load ring and the duration, and lists the zones with their ranges', async () => {
     await render(withAppData(<ActivityDetailsScreen />, 'en', { activities: [activity()] }));
-    expect(screen.getByTestId('detail-load')).toHaveTextContent(/11\.2/);
+    expect(screen.getByTestId('detail-load')).toHaveTextContent(/53/);
     expect(screen.getByTestId('detail-duration')).toHaveTextContent('42:10');
     expect(screen.getByTestId('detail-kind')).toHaveTextContent('Recorded live');
     expect(screen.getByTestId('detail-zones-5')).toHaveTextContent(/Z5 90–100%/);

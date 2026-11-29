@@ -4,7 +4,7 @@ import { addDays, metricValue, type MetricKey } from '@/data/derived';
 import type { Language } from '@/data/types';
 import type { JournalAnswer } from '@/data/userData';
 
-import { COACH_METRICS, COACH_METRIC_SPECS, coachMetricValue } from './metrics';
+import { COACH_METRICS, COACH_METRIC_SPECS, coachMetricValue, coachShownValue } from './metrics';
 import { defaultCoachAccess, type CoachAccess, type CoachProactivity, type CoachTone } from './prefs';
 
 export const CONTEXT_DAYS = 7;
@@ -79,7 +79,10 @@ export function buildDataSummary(days: readonly DayRecord[], today: string): str
   }
   lines.push(`day | ${COACH_METRICS.join(' | ')}`);
   for (const day of recent) {
-    const values = COACH_METRICS.map((metric) => cell(coachMetricValue(day, metric), COACH_METRIC_SPECS[metric].decimals));
+    const values = COACH_METRICS.map((metric) => {
+      const value = coachMetricValue(day, metric);
+      return cell(value === null ? null : coachShownValue(metric, value), COACH_METRIC_SPECS[metric].decimals);
+    });
     lines.push(`${day.day} | ${values.join(' | ')}`);
   }
   return lines.join('\n');

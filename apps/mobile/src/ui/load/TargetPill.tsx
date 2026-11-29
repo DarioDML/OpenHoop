@@ -2,14 +2,13 @@ import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { LoadTargetView } from '@/data/loadDerived';
-import type { Language } from '@/data/types';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { displayLoadRange, toDisplayLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
-export function targetPillText(t: TFunction, language: Language, view: LoadTargetView | null, hidden = false): string {
+export function targetPillText(t: TFunction, view: LoadTargetView | null, hidden = false): string {
   if (hidden) return t('loadTarget.hidden.pill');
   if (view === null) return t('loadScreen.pill.calibrating');
   const { low, high } = displayLoadRange(view.aim.low, view.aim.high);
@@ -29,8 +28,8 @@ interface Props {
 
 export function TargetPill({ view, hidden = false, marker = false, onPress, testID }: Props): ReactElement {
   const { colors } = useTheme();
-  const { t, language } = useT();
-  const text = targetPillText(t, language, view, hidden);
+  const { t } = useT();
+  const text = targetPillText(t, view, hidden);
   const body = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
       {marker && view !== null ? <View style={{ width: 16, height: 3, borderRadius: radius.pill, backgroundColor: colors.metric.loadBright }} /> : null}

@@ -6,6 +6,7 @@ import { useAppData } from '@/data/context';
 import { buildHistory, convertLabValue, formatConverted, formatEntered, labBand, linkedBehaviours, rangeStatus, resultsFor, type LinkMetric } from '@/data/labs';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay, formatShortDayIn } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { StatRow, StatTile } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -79,7 +80,7 @@ export default function BiomarkerScreen() {
 
   const linkValue = (metric: LinkMetric, value: number): string => {
     if (metric === 'asleepH') return hoursText(value);
-    if (metric === 'load') return formatNumber(value, 1, language);
+    if (metric === 'load') return formatLoad(value, language);
     return formatNumber(value, 0, language);
   };
 

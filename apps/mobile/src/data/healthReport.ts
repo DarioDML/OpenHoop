@@ -3,6 +3,7 @@ import type { Wrist } from '@openhoop/protocol';
 
 import type { TranslationKey } from '@/i18n';
 import { todayIso } from '@/lib/format';
+import { toDisplayLoadOrNull } from '@/lib/loadDisplay';
 
 import { currentWeightKg, sortMeasurements } from './bodyComposition';
 import { computeCycleStats, daysBetween } from './cycle';
@@ -176,7 +177,7 @@ function sleepBalance(day: DayRecord): Reading {
 const METRICS: readonly MetricSpec[] = [
   { id: 'readiness', section: 'scores', labelKey: 'score.readiness', level: 'B', kind: 'number', decimals: 0, unitKey: null, read: (d) => visibleReadiness(d) },
   { id: 'sleepScore', section: 'scores', labelKey: 'score.sleep', level: 'B', kind: 'number', decimals: 0, unitKey: null, read: (d) => d.sleep.score },
-  { id: 'load', section: 'scores', labelKey: 'score.load', level: 'B', kind: 'number', decimals: 1, unitKey: null, read: (d) => d.load },
+  { id: 'load', section: 'scores', labelKey: 'score.load', level: 'B', kind: 'number', decimals: 0, unitKey: null, read: (d) => ({ value: toDisplayLoadOrNull(d.load.value), reason: d.load.reason }) },
   {
     id: 'asleep',
     section: 'sleep',

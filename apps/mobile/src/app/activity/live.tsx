@@ -12,6 +12,7 @@ import { aimAt } from '@/data/loadDerived';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { BuzzChip, LiveControls, LiveStatus, ZoneStrip } from '@/ui/activity/LiveParts';
 import { ProgressBar } from '@/ui/activity/parts';
 import { nowSeconds, useLiveRecording } from '@/ui/activity/useLiveRecording';
@@ -127,10 +128,9 @@ export default function LiveActivityScreen() {
             <ScoreRing
               label={t('activity.live.load')}
               sublabel={t('activity.live.load')}
-              value={hud.load}
+              value={toDisplayLoadOrNull(hud.load)}
               reason={hud.loadReason}
-              max={21}
-              decimals={1}
+              max={LOAD_DISPLAY_MAX}
               level={PARITY.load}
               size={130}
               strokeWidth={9}
@@ -168,17 +168,17 @@ export default function LiveActivityScreen() {
           </>
         ) : hud.projectedDayLoad === null ? (
           <AppText variant="label" muted testID="live-target-none">
-            {t('activity.live.target.noDay', { low: fmt(band.low, 1), high: fmt(band.high, 1) })}
+            {t('activity.live.target.noDay', { low: formatLoad(band.low, language), high: formatLoad(band.high, language) })}
           </AppText>
         ) : (
           <>
             <Num size={40} color={colors.metric.loadBright} testID="live-target-value">
-              {fmt(hud.projectedDayLoad, 1)}
+              {formatLoad(hud.projectedDayLoad, language)}
             </Num>
             <ProgressBar fraction={band.high > 0 ? hud.projectedDayLoad / band.high : 0} color={colors.metric.loadBright} label={t('activity.live.target.title')} />
             {(() => {
               const status = rangeStatus(hud.projectedDayLoad, band);
-              return status ? <Chip tone={status === 'within' ? 'positive' : 'info'} label={t(`range.${status}`, { low: fmt(band.low, 1), high: fmt(band.high, 1) })} /> : null;
+              return status ? <Chip tone={status === 'within' ? 'positive' : 'info'} label={t(`range.${status}`, { low: formatLoad(band.low, language), high: formatLoad(band.high, language) })} /> : null;
             })()}
             <AppText variant="caption" muted>
               {t('activity.live.target.body')}

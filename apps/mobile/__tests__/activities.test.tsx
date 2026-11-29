@@ -336,7 +336,7 @@ describe('activity details, edit and delete with undo', () => {
   it('shows the load and zones of an own activity', async () => {
     mockParams = { id: '7' };
     await render(withAppData(<ActivityDetailsScreen />, 'en', { activities: [activity({ note: 'hills' })] }));
-    expect(screen.getByTestId('detail-load')).toHaveTextContent(/6\.2/);
+    expect(screen.getByTestId('detail-load')).toHaveTextContent(/30/);
     expect(screen.getByTestId('detail-note')).toHaveTextContent('hills');
     expect(screen.queryByTestId('detail-no-load')).toBeNull();
     expect(screen.getByTestId('detail-calories-value')).toHaveTextContent(/No value|profile/i);
