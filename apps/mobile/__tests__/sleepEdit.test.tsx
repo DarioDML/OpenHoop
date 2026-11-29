@@ -34,7 +34,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import EditSleepScreen from '@/app/sleep/edit';
 import { dragTo, handleLefts, relative, snap, timelineWindow } from '@/ui/sleep/Timeline24';
-import LastNightScreen from '@/app/sleep/last-night';
+import SleepScreen from '@/app/(tabs)/sleep';
 
 const HOUR_S = 3_600;
 const DAY_S = 86_400;
@@ -259,9 +259,9 @@ describe('Last night labels', () => {
   it('marks an edited night and a nap added by hand, and links to the edit screen', async () => {
     const edited = withPeriods(base, [period({ source: 'edited', editId: 3 }), period({ ...napPeriod, source: 'manual', editId: 4 })]);
     mockParams = { day: edited.day };
-    await render(withAppData(<LastNightScreen />, 'en', { days: [edited] }));
+    await render(withAppData(<SleepScreen />, 'en', { days: [edited] }));
     expect(screen.getByTestId('night-edited')).toBeTruthy();
-    expect(screen.getByText('Added by hand')).toBeTruthy();
+    expect(screen.getByTestId('nap-sources')).toHaveTextContent(/Added by hand/);
     expect(screen.getByTestId('link-edit-sleep')).toBeTruthy();
   });
 });

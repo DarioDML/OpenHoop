@@ -21,7 +21,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import JetLagScreen from '@/app/sleep/jet-lag';
+import { JetLagSection as JetLagScreen } from '@/ui/sleep/tonight/JetLagSection';
 
 function has(text: string): RegExp {
   return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -246,7 +246,7 @@ describe('jet lag screen', () => {
   it('is available in Dutch', async () => {
     const { tree } = setup({ saved: SAVED, language: 'nl' });
     await render(tree);
-    expect(screen.getByText('Jetlagplan')).toBeTruthy();
+    expect(screen.getByTestId('sleep-jet-lag')).toBeTruthy();
     expect(screen.getByTestId('jetlag-direction')).toHaveTextContent(has('loopt 8 h voor op thuis'));
     expect(screen.getByText('3 dagen ervoor')).toBeTruthy();
     expect(screen.getByText('Reisdag')).toBeTruthy();

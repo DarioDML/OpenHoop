@@ -34,6 +34,11 @@ import AboutRedirect from '@/app/settings/about';
 import SupportRedirect from '@/app/settings/support';
 import SelfTestRedirect from '@/app/settings/selftest';
 import StatesRedirect from '@/app/settings/states';
+import SleepAlarmRedirect from '@/app/sleep/alarm';
+import SleepJetLagRedirect from '@/app/sleep/jet-lag';
+import SleepLastNightRedirect from '@/app/sleep/last-night';
+import SleepPlannerRedirect from '@/app/sleep/planner';
+import SleepTrendsRedirect from '@/app/sleep/trends';
 
 beforeEach(() => {
   mockRedirect.mockClear();
@@ -91,5 +96,26 @@ describe('retired settings routes that open one section of You', () => {
   it.each(cases)('%s lands on that section without a query', async (_old, Route, extra) => {
     await render(<Route />);
     expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { ...extra } });
+  });
+});
+
+describe('retired routes that open a section', () => {
+  const cases: [string, ComponentType, string, Record<string, string>][] = [
+    ['/sleep/planner', SleepPlannerRedirect, '/sleep/tonight', { section: 'planner' }],
+    ['/sleep/alarm', SleepAlarmRedirect, '/sleep/tonight', { section: 'alarm' }],
+    ['/sleep/jet-lag', SleepJetLagRedirect, '/sleep/tonight', { section: 'trip' }],
+    ['/sleep/last-night', SleepLastNightRedirect, '/sleep', { range: 'day' }],
+    ['/sleep/trends', SleepTrendsRedirect, '/sleep', { range: 'week' }],
+  ];
+
+  it.each(cases)('%s redirects and keeps its query', async (_old, Route, target, extra) => {
+    mockParams = { day: '2026-11-28', minutes: '405' };
+    await render(<Route />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: target, params: { day: '2026-11-28', minutes: '405', ...extra } });
+  });
+
+  it.each(cases)('%s redirects without a query', async (_old, Route, target, extra) => {
+    await render(<Route />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: target, params: extra });
   });
 });

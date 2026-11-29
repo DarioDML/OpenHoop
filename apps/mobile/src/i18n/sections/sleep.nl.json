@@ -239,5 +239,44 @@
   "jetlagx.shiftAlarmHint": "Verzet het trilalarm naar het wektijdstip van elke plandag op de klok van je telefoon, ook op dagen zonder alarm. Een datum met twee wektijden uit het plan houdt het gewone tijdstip.",
   "jetlagx.shiftAlarmSave": "Bewaar eerst het plan om het alarm mee te laten schuiven",
   "jetlagx.shiftAlarmOff": "Zet het trilalarm aan om het mee te laten schuiven",
-  "jetlagx.planLink": "Je reis"
+  "jetlagx.planLink": "Je reis",
+
+  "tonight.title": "Vannacht",
+  "tonight.section.planner": "Planner",
+  "tonight.section.alarm": "Wekker",
+  "tonight.section.trip": "Reis",
+
+  "nightHr.lowest": "{value} · {time}",
+  "nightHr.statLowest": "Laagste",
+  "nightHr.statAverage": "Gemiddeld",
+  "nightHr.statHighest": "Hoogste",
+  "nightHr.dipValue": "{value}%",
+  "nightHr.note": "Strook = slaapfasen. Daling = hoeveel je hartslag in je slaap lager lag dan de avond ervoor.",
+  "nightHr.a11y": "Hartslag tijdens de slaap: laagste {low} om {time}, gemiddeld {avg}, hoogste {high} slagen per minuut.",
+
+  "sleepDay.inBed": "In bed",
+  "sleepDay.asleep": "In slaap",
+  "sleepDay.woke": "Wakker",
+  "sleepDay.outOfBed": "Uit bed",
+  "sleepDay.nightVitals": "Nachtwaarden",
+  "sleepDay.alarmLine": "Wekker {time} · {mode}",
+  "sleepDay.alarmOff": "Wekker uit",
+  "sleepDay.editHint": "Tijden, dutjes, verwijderde slaap",
+  "sleepDay.noNight": "Geen nacht opgenomen voor {day}. Draag de band in bed, of voeg de nacht zelf toe onder Slaap bewerken.",
+
+  "lastNight.wakePct": "{pct}% van je tijd in bed",
+
+  "term.eveningHr.name": "Avondhartslag",
+  "term.eveningHr.shortName": "Avond, wakker",
+  "term.eveningHr.full": "Je gemiddelde hartslag wakker op de dag voor deze nacht",
+  "term.eveningHr.line": "De gemiddelde hartslag terwijl je wakker was op de dag ervoor, het vergelijkpunt voor de hartslagdaling.",
+  "term.eveningHr.body": "OpenHoop neemt het gemiddelde van je hartslag over de wakkere uren van de dag die eindigt waar de dag van deze nacht begint. Er zijn genoeg wakkere metingen nodig; zonder die is er geen avondlijn en geen daling.",
+  "term.sleepingHr.name": "Slaaphartslag",
+  "term.sleepingHr.shortName": "Slapend gem.",
+  "term.sleepingHr.full": "Je gemiddelde hartslag terwijl je sliep deze nacht",
+  "term.sleepingHr.line": "De gemiddelde hartslag over de tijd dat je sliep, hetzelfde gemiddelde dat de hartslagdaling gebruikt.",
+  "term.sleepingHr.body": "OpenHoop neemt het gemiddelde van elke hartslagmeting terwijl je sliep. De daling vergelijkt het met de avond ervoor. Zonder avondmeting is het het gemiddelde van de grafiek.",
+  "nightHr.eveningNone": "Geen wakkere meting de avond ervoor, dus geen avondlijn en geen daling.",
+  "sleepDay.fewEarlier": "Nog maar {count} nachten in deze periode. Tik op ‹ voor de vorige.",
+  "lastNight.inBedTotal": "Tijd in bed {time} · aandelen zijn van je slaaptijd, wakker van je tijd in bed"
 }
