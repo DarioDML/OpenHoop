@@ -44,8 +44,6 @@ import LiveActivityScreen from '@/app/activity/live';
 import StartActivityScreen from '@/app/activity/start';
 import LoadScreen from '@/app/(tabs)/training';
 import LoadTargetScreen from '@/app/training/target';
-import LoadTrendsScreen from '@/ui/training/TrendsView';
-import LoadWeekScreen from '@/ui/training/WeekView';
 import PlanScreen from '@/app/plan/index';
 import MonthlyReportScreen from '@/app/plan/monthly-report';
 import PlanSetupScreen from '@/app/plan/setup';
@@ -131,7 +129,7 @@ describe('load screens', () => {
     expect(screen.getByTestId('hr-max')).toBeTruthy();
     expect(screen.getByText('Heart-rate zones today')).toBeTruthy();
     expect(screen.getByTestId('load-zone-1')).toBeTruthy();
-    expect(screen.getByTestId('calories-card')).toBeTruthy();
+    expect(screen.getByTestId('calories-tile')).toBeTruthy();
     if (latest && latest.workouts.length > 0) expect(screen.getByTestId(`entry-w:${latest.workouts[0]?.start}`)).toBeTruthy();
     else expect(screen.getByText('No workouts on this day.')).toBeTruthy();
   });
@@ -145,15 +143,17 @@ describe('load screens', () => {
   });
 
   it('switches trend ranges', async () => {
-    await render(withAppData(<LoadTrendsScreen />));
+    mockParams = { range: 'month' };
+    await render(withAppData(<LoadScreen />));
     expect(screen.getByTestId('trend-avg')).toBeTruthy();
-    await fireEvent.press(screen.getByText('6M'));
+    await fireEvent.press(screen.getByTestId('range-6m'));
     expect(screen.getByTestId('trends-few')).toBeTruthy();
   });
 
   it('renders the weekly overview', async () => {
-    await render(withAppData(<LoadWeekScreen />));
-    expect(screen.getByTestId('week-range')).toBeTruthy();
+    mockParams = { range: 'week' };
+    await render(withAppData(<LoadScreen />));
+    expect(screen.getByTestId('week-title')).toBeTruthy();
     expect(screen.getByTestId('week-load-0', { includeHiddenElements: true })).toBeTruthy();
   });
 });

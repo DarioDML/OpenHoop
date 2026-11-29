@@ -174,7 +174,7 @@ export const CATALOGUE: readonly CatalogueItem[] = [
   { id: 'debt', term: 'sleepDebt', labelKey: 'metric.debt', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepDebtH') },
   { id: 'consistency', term: 'consistency', labelKey: 'metric.consistency', category: 'sleep', level: 'C', href: '/sleep/trends', read: numeric('consistency', 0, 'unit.percent') },
   { id: 'load', term: 'load', labelKey: 'score.load', category: 'load', level: 'B', href: '/training', read: shownLoad },
-  { id: 'steps', term: 'steps', labelKey: 'metric.steps', category: 'load', level: 'A', href: '/steps', read: numeric('steps', 0, null) },
+  { id: 'steps', term: 'steps', labelKey: 'metric.steps', category: 'load', level: 'A', href: '/training/steps', read: numeric('steps', 0, null) },
   {
     id: 'heartRate24h',
     term: null,

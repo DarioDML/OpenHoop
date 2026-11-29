@@ -78,7 +78,7 @@ describe('Readiness screen', () => {
     await render(withAppData(<ReadinessScreen />));
     expect(screen.getByTestId('card-load-target-range')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('card-load-target'));
-    expect(mockPush).toHaveBeenCalledWith('/load/target');
+    expect(mockPush).toHaveBeenCalledWith('/training/target');
   });
 
   it('says the load target is still calibrating without load history', async () => {

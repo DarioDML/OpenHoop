@@ -1,67 +1,71 @@
-import { useState } from 'react';
+import type { ReactElement } from 'react';
 import { View } from 'react-native';
 
 import { formatWeekday, isLoadDay, LOAD_DAY_MIN, periodStats } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
-import { series } from '@/data/derived';
+import { addDays, series } from '@/data/derived';
 import { daysOnTarget } from '@/data/loadDerived';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
+import type { RangeWindow } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
 import { displayLoadThreshold, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad, toDisplayLoadOrNull } from '@/lib/loadDisplay';
-import { NoDataScreen } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
-import { Segmented } from '@/ui/controls';
 import { ChartLegend, DualLineChart } from '@/ui/DualLineChart';
 import { MetricTile } from '@/ui/MetricTile';
 import { PARITY } from '@/ui/parity';
 import { weekdayShort } from '@/ui/readiness/format';
-import { Screen } from '@/ui/Screen';
 import { spacing, useTheme } from '@/ui/theme';
-import { TopBar } from '@/ui/TopBar';
 
-type Range = '7' | '30' | '180';
+function elapsedDays(span: RangeWindow, latest: string): number {
+  const end = span.to < latest ? span.to : latest;
+  let count = 0;
+  for (let day = span.from; day <= end; day = addDays(day, 1)) count++;
+  return count;
+}
 
-export default function LoadTrendsScreen() {
+interface Props {
+  span: RangeWindow;
+}
+
+export function TrendsView({ span }: Props): ReactElement {
   const { days, userData, cycle } = useAppData();
   const targetsHidden = loadTargetsHidden(userData.pregnancyPrefs, cycle);
   const { t, language } = useT();
   const { colors } = useTheme();
-  const [range, setRange] = useState<Range>('7');
-  if (days.length === 0) return <NoDataScreen title={t('loadx.trends.title')} />;
+  const from = days.findIndex((d) => d.day >= span.from);
+  const startIndex = from === -1 ? days.length : from;
+  const shown = days.slice(startIndex).filter((d) => d.day <= span.to);
+  const latest = days[days.length - 1]?.day ?? span.to;
+  const expected = elapsedDays(span, latest);
 
-  const length = Number(range);
-  const shown = days.slice(-length);
+  if (shown.length === 0) {
+    return (
+      <Card testID="trends-empty">
+        <AppText variant="body" muted>
+          {t('training.trends.empty')}
+        </AppText>
+      </Card>
+    );
+  }
+
   const stats = periodStats(shown);
   const fmt = (v: number, d = 1): string => formatNumber(v, d, language);
   const total = shown.reduce((sum, d) => sum + (d.load.value === null ? 0 : toDisplayLoad(d.load.value)), 0);
-  const onTarget = daysOnTarget(days, days.length - shown.length, days.length);
+  const onTarget = daysOnTarget(days, startIndex, startIndex + shown.length);
   const loadDays = shown.filter((d) => isLoadDay(d)).length;
-  const labels = shown.map((d) => (range === '7' ? weekdayShort(d.day, language) : formatShortDay(d.day, language)));
+  const labels = shown.map((d) => (shown.length <= 7 ? weekdayShort(d.day, language) : formatShortDay(d.day, language)));
   const loadSeries = series(shown, 'load').map(toDisplayLoadOrNull);
   const readinessSeries = series(shown, 'readiness');
   const share = onTarget.measured === 0 ? null : Math.round((onTarget.on / onTarget.measured) * 100);
 
   return (
-    <Screen
-      tint="load"
-      header={
-        <>
-          <TopBar title={t('loadx.trends.title')} />
-          <Segmented
-            testID="load-range"
-            value={range}
-            onChange={setRange}
-            options={[
-              { value: '7', label: t('loadx.range.1w') },
-              { value: '30', label: t('loadx.range.1m') },
-              { value: '180', label: t('loadx.range.6m') },
-            ]}
-          />
-        </>
-      }>
-      {shown.length < length ? (
+    <>
+      <AppText variant="capLarge" testID="trends-title">
+        {t('loadx.trends.title')}
+      </AppText>
+      {shown.length < expected ? (
         <AppText variant="label" muted testID="trends-few">
           {t('trends.fewDays', { count: shown.length })}
         </AppText>
@@ -141,6 +145,6 @@ export default function LoadTrendsScreen() {
       <AppText variant="caption" muted testID="trend-ontarget-note">
         {targetsHidden ? t('loadTarget.hidden.body') : t('loadTrends.onTargetNote')}
       </AppText>
-    </Screen>
+    </>
   );
 }

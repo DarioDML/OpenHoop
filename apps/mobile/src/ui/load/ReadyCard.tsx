@@ -144,7 +144,7 @@ export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
         testID="load-target-card"
         accessibilityRole="link"
         accessibilityLabel={t('loadx.target.title')}
-        onPress={() => router.push('/load/target')}
+        onPress={() => router.push('/training/target')}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md, opacity: pressed ? 0.7 : 1 })}>
         <View style={{ flex: 1, gap: 6 }}>
           <AppText variant="bodyStrong">{t('loadx.target.title')}</AppText>

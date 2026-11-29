@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { caloriesForDay } from '@/data/energyDerived';
@@ -11,35 +11,47 @@ import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
+import { Icon } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
-import { spacing } from '@/ui/theme';
+import { radius, spacing, useTheme } from '@/ui/theme';
 import type { DayRecord } from '@openhoop/core';
 
-export function CaloriesTile({ day }: { day: DayRecord }) {
+export function CaloriesTile({ day, href }: { day: DayRecord; href: Href }) {
   const { userData, profile } = useAppData();
   const weightKg = useWeightKg();
   const { t, language, reason } = useT();
+  const { colors } = useTheme();
   const view = caloriesForDay(day, userData, weightKg, profile);
+  const fmt = (v: number): string => formatNumber(v, 0, language);
+  const estimate = view.estimate;
   return (
-    <Card testID="calories-tile" style={{ flex: 1, gap: 10 }}>
-      <AppText variant="capSmall" muted>
-        {t('calories.title')}
-      </AppText>
-      {view.estimate === null ? (
+    <Pressable
+      testID="calories-tile"
+      accessibilityRole="link"
+      accessibilityLabel={t('calories.title')}
+      onPress={() => router.push(href)}
+      style={({ pressed }) => ({ flex: 1, gap: 10, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+        <AppText variant="capSmall" muted>
+          {t('calories.title')}
+        </AppText>
+        <Icon name="chevronRight" color={colors.textMuted} size={12} />
+      </View>
+      {estimate === null ? (
         <AppText variant="bodyStrong" muted testID="calories-reason">
           {reason(view.reason)}
         </AppText>
       ) : (
-        <Num size={44} testID="calories-total" accessibilityLabel={`${formatNumber(view.estimate.totalKcal, 0, language)} ${t('calories.unit')}`}>
-          {formatNumber(view.estimate.totalKcal, 0, language)}
+        <Num size={44} adjustsFontSizeToFit testID="calories-total" accessibilityLabel={`${fmt(estimate.totalKcal)} ${t('calories.unit')}`}>
+          {fmt(estimate.totalKcal)}
         </Num>
       )}
-      <AppText variant="caption" muted>
-        {t('loadScreen.calories.caption')}
+      <AppText variant="caption" muted testID="calories-split">
+        {estimate === null ? t('loadScreen.calories.caption') : t('training.calories.split', { resting: fmt(estimate.restingKcal), active: fmt(estimate.activeKcal) })}
       </AppText>
-    </Card>
+    </Pressable>
   );
 }
 

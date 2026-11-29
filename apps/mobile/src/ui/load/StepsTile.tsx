@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -15,9 +15,10 @@ import { radius, spacing, useTheme } from '@/ui/theme';
 interface Props {
   steps: StepsDay;
   goal: number | null;
+  href: Href;
 }
 
-export function StepsTile({ steps, goal }: Props): ReactElement {
+export function StepsTile({ steps, goal, href }: Props): ReactElement {
   const { colors } = useTheme();
   const { t, language } = useT();
   const fmt = (v: number): string => formatNumber(v, 0, language);
@@ -27,7 +28,7 @@ export function StepsTile({ steps, goal }: Props): ReactElement {
       testID="steps-card"
       accessibilityRole="link"
       accessibilityLabel={t('metric.steps')}
-      onPress={() => router.push('/steps')}
+      onPress={() => router.push(href)}
       style={({ pressed }) => ({ flex: 1, gap: 10, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
         <AppText variant="capSmall" muted>

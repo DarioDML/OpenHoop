@@ -22,7 +22,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import LoadScreen from '@/app/(tabs)/training';
 import LoadTargetScreen from '@/app/training/target';
-import LoadTrendsScreen from '@/ui/training/TrendsView';
+import TrainingScreen from '@/app/(tabs)/training';
 import StartActivityScreen from '@/app/activity/start';
 import PregnancyScreen from '@/app/health/pregnancy';
 import RecoveryScreen from '@/app/readiness/index';
@@ -98,7 +98,8 @@ describe('hidden Load targets', () => {
   });
 
   it('leave the Load trends without days on target', async () => {
-    await render(withAppData(<LoadTrendsScreen />, 'en', { cycle: PREGNANT, userData: HIDDEN }));
+    await render(withAppData(<TrainingScreen />, 'en', { cycle: PREGNANT, userData: HIDDEN }));
+    await fireEvent.press(screen.getByTestId('range-month'));
     expect(screen.getByTestId('trend-ontarget-hidden')).toBeTruthy();
     expect(screen.getByTestId('trend-ontarget-note')).toHaveTextContent(/hidden while pregnancy mode is on/);
   });
