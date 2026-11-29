@@ -89,3 +89,31 @@ it('beatQuality follows the HRV version and is an own method', () => {
   expect(translate('en', spec.name)).toBe('Beats set aside');
   expect(translate('nl', spec.name)).toBe('Weggelaten slagen');
 });
+
+it('the 7-day HRV and the unusual night are own level C values beside their related terms', () => {
+  const day: DayRecord | undefined = createFixtureDays(new Date('2026-11-25T12:00:00Z'))[0];
+  if (day === undefined) throw new Error('fixture has no day');
+  expect(TERM_IDS.indexOf('hrvTrend')).toBe(TERM_IDS.indexOf('hrv') + 1);
+  expect(TERM_IDS.indexOf('offNight')).toBe(TERM_IDS.indexOf('skinTempChange') + 1);
+  expect(TERMS.hrvTrend).toMatchObject({ category: 'recovery', window: 'night', name: 'metric.hrvTrend', method: 'explain.method.own', level: 'C', lists: null });
+  expect(TERMS.offNight).toMatchObject({ category: 'recovery', window: 'night', name: 'metric.offNight', method: 'explain.method.own', level: 'C', lists: null });
+  expect(PARITY.hrvTrend).toBe('C');
+  expect(PARITY.offNight).toBe('C');
+  expect(TERMS.hrvTrend.algo?.(undefined)).toBe(ALGO.hrvTrend);
+  expect(TERMS.offNight.algo?.(undefined)).toBe(ALGO.offNight);
+  expect(basisKey(TERMS.hrvTrend, day)).toBe('basis.hrv.trend7d@1');
+  expect(basisKey(TERMS.offNight, day)).toBe('basis.flags.off-night@1');
+  expect(translate('en', 'basis.hrv.trend7d@1')).toBe('Plews 2014; Nuuttila 2022');
+  expect(translate('en', 'basis.flags.off-night@1')).toBe('Mishra 2020; Natarajan 2020; Smarr 2020');
+});
+
+it('the unusual night never names an illness', () => {
+  for (const lang of ['en', 'nl'] as const) {
+    const text = Object.entries(allTranslations[lang])
+      .filter(([key]) => key.includes('offNight'))
+      .map(([, value]) => value)
+      .join(' ')
+      .toLowerCase();
+    expect(text).not.toMatch(/\bill|ziek|infect|covid|fever|koorts/);
+  }
+});
