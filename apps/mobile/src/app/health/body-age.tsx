@@ -35,7 +35,7 @@ import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
 import { useExplain } from '@/ui/explain/ExplainProvider';
-import { CONTRIBUTOR_NAME, contributorReason, contributorTone, contributorValue } from '@/ui/health/contributorText';
+import { contributorName, contributorReason, contributorTone, contributorValue } from '@/ui/health/contributorText';
 import { cloudClearWidth, DotCloud } from '@/ui/health/DotCloud';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { bodyAgeMissing } from '@/ui/health/hubTiles';
@@ -340,7 +340,7 @@ function Contributors({ list }: { list: readonly Contributor[] }) {
             <ListRow
               key={c.id}
               testID={`body-age-contrib-${c.id}`}
-              title={t(CONTRIBUTOR_NAME[c.id])}
+              title={contributorName(c.id, t)}
               subtitle={value === null ? contributorReason(c, t) : undefined}
               right={value === null ? undefined : <Chip label={value} tone={contributorTone(c)} testID={`body-age-contrib-${c.id}-value`} />}
               href={{ pathname: '/health/pillar', params: { contributor: c.id } }}

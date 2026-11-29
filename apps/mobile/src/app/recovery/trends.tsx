@@ -114,7 +114,7 @@ export default function RecoveryTrendsScreen() {
       />
       <TrendCard testID="rhr" title={termName('restingHr', t)} slice={slice} pick={(d) => d.restingHr.value} decimals={0} minSpan={6} level={PARITY.restingHr} unit={t('unit.bpm')} />
       <TrendCard testID="load" title={termName('load', t)} slice={slice} pick={(d) => toDisplayLoadOrNull(d.load.value)} decimals={0} minSpan={scaleLoadDifference(4)} level={PARITY.load} color={colors.metric.loadBright} />
-      <TrendCard testID="sleep" title={t('score.sleep')} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />
+      <TrendCard testID="sleep" title={termName('sleepScore', t)} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />
       {hrvBand ? (
         <AppText variant="caption" muted>
           {t('readinessx.bandNote')}

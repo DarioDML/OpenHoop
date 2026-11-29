@@ -52,7 +52,7 @@ export default function SleepTrendsScreen() {
           {t('trends.fewDays', { count: slice.length })}
         </AppText>
       ) : null}
-      <TrendCard testID="score" title={t('score.sleep')} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />
+      <TrendCard testID="score" title={termName('sleepScore', t)} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }} testID="trend-stats">
         <MetricTile

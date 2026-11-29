@@ -6,6 +6,7 @@ import { allTranslations, translate } from '@/i18n';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { METRIC_SPECS } from '@/ui/daily/metrics';
 import { CATALOGUE, VITALS } from '@/data/healthDerived';
+import { contributorName } from '@/ui/health/contributorText';
 
 it.each(TERM_IDS)('%s has every text in both languages', (id) => {
   const spec = TERMS[id];
@@ -185,6 +186,16 @@ it('names the skin temperature change by its term name in coach and Cycle text',
     for (const key of keys) expect(translate(lang, key).toLowerCase()).toContain(name);
   }
   for (const key of keys) expect(translate('en', key)).not.toMatch(/deviation/i);
+});
+it('names the health contributors that are terms by their term name', () => {
+  for (const lang of ['en', 'nl'] as const) {
+    const t = (key: Parameters<typeof translate>[1]) => translate(lang, key);
+    expect(contributorName('restingHr', t)).toBe(termName('restingHr', t));
+    expect(contributorName('sleepHours', t)).toBe(termName('asleep', t));
+    expect(contributorName('steps', t)).toBe(termName('steps', t));
+    expect(contributorName('vo2max', t)).toBe(termName('vo2max', t));
+    expect(contributorName('leanMass', t)).toBe(t('health.contrib.leanMass'));
+  }
 });
 it('keeps the old heart rate and readiness sleep keys equal to their term names', () => {
   for (const lang of ['en', 'nl'] as const) {

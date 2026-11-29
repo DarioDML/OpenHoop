@@ -17,7 +17,6 @@ import {
   type ContributorId,
 } from '@/data/sleepDerived';
 import { termName, type TermId } from '@/data/terms';
-import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
 import { formatTemperature, formatTemperatureDelta, temperatureUnit, useUnits } from '@/lib/units';
@@ -45,11 +44,11 @@ import { StageCard } from '@/ui/StageCard';
 import { HeaderButton } from '@/ui/AppHeader';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
-const CONTRIBUTOR_UI: Readonly<Record<ContributorId, { icon: IconName; label: TranslationKey; term: TermId; testID: string }>> = {
-  hoursVsNeed: { icon: 'clock', label: 'sleepx.hoursVsNeed', term: 'hoursVsNeed', testID: 'contrib-hours' },
-  consistency: { icon: 'calendar', label: 'metric.consistency', term: 'consistency', testID: 'contrib-consistency' },
-  efficiency: { icon: 'trends', label: 'sleepx.efficiency', term: 'efficiency', testID: 'contrib-efficiency' },
-  sleepStress: { icon: 'pulse', label: 'term.sleepStress.name', term: 'sleepStress', testID: 'contrib-stress' },
+const CONTRIBUTOR_UI: Readonly<Record<ContributorId, { icon: IconName; term: TermId; testID: string }>> = {
+  hoursVsNeed: { icon: 'clock', term: 'hoursVsNeed', testID: 'contrib-hours' },
+  consistency: { icon: 'calendar', term: 'consistency', testID: 'contrib-consistency' },
+  efficiency: { icon: 'trends', term: 'efficiency', testID: 'contrib-efficiency' },
+  sleepStress: { icon: 'pulse', term: 'sleepStress', testID: 'contrib-stress' },
 };
 
 function HeroPill({ label, value, testID }: { label: string; value: string; testID: string }) {
@@ -158,7 +157,7 @@ export default function SleepScreen() {
             <ContributorRow
               key={c.id}
               icon={ui.icon}
-              label={t(ui.label)}
+              label={termName(ui.term, t)}
               target={{ term: ui.term, index, shown: shownPct(c) }}
               value={c.value}
               status={c.status}

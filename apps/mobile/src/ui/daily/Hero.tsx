@@ -305,7 +305,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
               testID="stat-load"
             />
             <CompactStat
-              label={t('score.sleep')}
+              label={termName('sleepScore', t)}
               value={day.sleep.score.value === null ? null : formatNumber(day.sleep.score.value, 0, language)}
               unit="%"
               href={withDay('/sleep', pastDay)}
@@ -324,7 +324,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
       <View style={{ flexDirection: 'row', gap: spacing.sm }} testID="hero-classic">
         <HeroRing
           testID="ring-sleep"
-          label={t('score.sleep')}
+          label={termName('sleepScore', t)}
           value={day.sleep.score.value}
           max={100}
           color={colors.metric.sleep}

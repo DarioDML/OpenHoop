@@ -27,7 +27,7 @@ import { Card } from '@/ui/Card';
 import { Chip, type ChipTone } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
 import { SemiGauge } from '@/ui/Gauge';
-import { CONTRIBUTOR_NAME, contributorReason, contributorSource, contributorStatus, contributorTarget, contributorTone, contributorValue, targetBasis, zoneTone } from '@/ui/health/contributorText';
+import { contributorName, contributorReason, contributorSource, contributorStatus, contributorTarget, contributorTone, contributorValue, targetBasis, zoneTone } from '@/ui/health/contributorText';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { MethodCard } from '@/ui/health/MethodCard';
 import type { IconName } from '@/ui/Icon';
@@ -266,7 +266,7 @@ function ContributorDetail({ id }: { id: ContributorId }) {
 
   return (
     <HealthPage
-      title={t(CONTRIBUTOR_NAME[id])}
+      title={contributorName(id, t)}
       testID={`health-contributor-${id}`}
       hero={
         <View style={{ gap: spacing.md, alignItems: 'center' }}>
