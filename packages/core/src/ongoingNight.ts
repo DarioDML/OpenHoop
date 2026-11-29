@@ -2,9 +2,10 @@ import { classifyRecentStages, groupNights, isAsleepSample, sleepPeriods, withou
 import type { Sample, SleepStage } from '@openhoop/analytics';
 import { samplesFromRows } from './pipeline';
 import type { Store } from './store/types';
+import { ONGOING_GAP_S } from './thresholds';
 
 export const NIGHT_LOOKBACK_S = 16 * 3600;
-export const ONGOING_GAP_S = 20 * 60;
+export { ONGOING_GAP_S };
 export const AWAKE_WINDOW_S = 10 * 60;
 const AWAKE_MIN_SAMPLES = 300;
 const AWAKE_MAX_ASLEEP_SHARE = 0.2;

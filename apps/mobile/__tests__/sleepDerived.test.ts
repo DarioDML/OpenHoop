@@ -1,5 +1,6 @@
 import { DEFAULT_CALIBRATION, debtMs, sleepNeedMs, sleepScore, strainNeedMs } from '@openhoop/analytics';
 import type { DayRecord, StageEpochRow } from '@openhoop/core';
+import { ONGOING_GAP_S } from '@openhoop/core/thresholds';
 
 import { addDays } from '@/data/derived';
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -238,6 +239,20 @@ describe("tonight's need", () => {
     expect(tonightNeedS(late, 1)).toBe(tonightNeedS([shown()], 0));
     expect(tonightNeed([nightless(1.5)], 0)).toBeNull();
     expect(tonightNeed([], 0)).toBeNull();
+  });
+
+  it('does not count a night that started this evening and is still going as a nap', () => {
+    const period = (onset: number, offset: number) => ({ onset, offset, asleepS: offset - onset, inBedS: offset - onset, nap: true, source: 'detected' as const, editId: null });
+    const afternoon = period(midnight - 10 * 3600, midnight - 9.5 * 3600);
+    const evening = period(midnight - 5 * 3600, midnight - 4.5 * 3600);
+    const tonightSoFar = period(midnight - 3600, midnight - 600);
+    const synced = { ...shown({}, [...night, afternoon, evening, tonightSoFar]), end: midnight - 300 };
+    expect(tonightNeed([synced], 0)).toMatchObject({ napsS: 3600, napCount: 2 });
+    expect(tonightNeedS([synced], 0)).toBe(sleepNeedMs({ debtMs: Math.round(debtS * 1000), load: 2.5, napMs: 3_600_000 }) / 1000);
+    const ended = period(midnight - 3600, midnight - 300 - ONGOING_GAP_S - 60);
+    const later = { ...synced, sleep: { ...synced.sleep, periods: [...night, afternoon, evening, ended] } };
+    expect(tonightNeed([later], 0)).toMatchObject({ napsS: 3600 + ended.asleepS, napCount: 3 });
+    expect(needBreakdown([synced, today], 1)?.napsS).toBe(3600 + tonightSoFar.asleepS);
   });
 
   it('with the band off last night, builds tonight from today with no debt, as the pipeline will', () => {
