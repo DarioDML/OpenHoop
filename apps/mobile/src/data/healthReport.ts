@@ -4,7 +4,7 @@ import type { Wrist } from '@openhoop/protocol';
 import type { TranslationKey } from '@/i18n';
 import { todayIso } from '@/lib/format';
 
-import { sortMeasurements } from './bodyComposition';
+import { currentWeightKg, sortMeasurements } from './bodyComposition';
 import { computeCycleStats, daysBetween } from './cycle';
 import { addDays, mean, stdev, visibleReadiness } from './derived';
 import { caloriesForDay } from './energyDerived';
@@ -224,7 +224,7 @@ const METRICS: readonly MetricSpec[] = [
     decimals: 0,
     unitKey: 'calories.unit',
     read: (d, input) => {
-      const view = caloriesForDay(d, input.userData, input.profile);
+      const view = caloriesForDay(d, input.userData, currentWeightKg(input.bodyMeasurements, input.userData.weightKg), input.profile);
       return { value: view.estimate?.totalKcal ?? null, reason: view.reason };
     },
   },

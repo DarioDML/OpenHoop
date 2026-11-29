@@ -12,6 +12,7 @@ import { MIN_BASELINE_NIGHTS, baselineAt } from '@/data/derived';
 import { buildingProgress } from '@/data/progress';
 import type { TermId } from '@/data/terms';
 import { caloriesForDay } from '@/data/energyDerived';
+import { useWeightKg } from '@/data/useWeight';
 import { stressForDay } from '@/data/stressDerived';
 import { formatHm, formatMinutes, mainPeriod, vitalsSummary, weekProgress } from '@/data/dailyDerived';
 import { planInputFor } from '@/data/planInput';
@@ -693,6 +694,7 @@ export function TonightCard({ days, index }: DayProps) {
 
 export function DashboardGrid({ days, index }: DayProps) {
   const { userData, profile, healthConnect } = useAppData();
+  const weightKg = useWeightKg();
   const { t } = useT();
   const rangeChip = useRangeChip();
   const day = days[index];
@@ -704,7 +706,7 @@ export function DashboardGrid({ days, index }: DayProps) {
       {userData.dashboardTiles.map((tile) => {
         const label = t(TILE_LABEL[tile]);
         if (tile === 'calories') {
-          const calories = caloriesForDay(day, userData, profile);
+          const calories = caloriesForDay(day, userData, weightKg, profile);
           return (
             <MetricTile
               key={tile}

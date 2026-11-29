@@ -42,14 +42,15 @@ function latest(): DayRecord {
 
 describe('calories derivation', () => {
   it('builds the body profile from user data and the birth year', () => {
-    expect(bodyProfileFor(BODY, PROFILE, 2026)).toEqual({ weightKg: 80, heightCm: 180, sex: 'male', ageYears: 36 });
-    expect(bodyProfileFor({ ...BODY, sex: null }, PROFILE, 2026)).toBeNull();
-    expect(bodyProfileFor(BODY, { ...PROFILE, birthYear: null }, 2026)).toBeNull();
-    expect(bodyProfileFor(BODY, { ...PROFILE, birthYear: 2012 }, 2026)).toBeNull();
+    expect(bodyProfileFor(BODY, 80, PROFILE, 2026)).toEqual({ weightKg: 80, heightCm: 180, sex: 'male', ageYears: 36 });
+    expect(bodyProfileFor({ ...BODY, sex: null }, 80, PROFILE, 2026)).toBeNull();
+    expect(bodyProfileFor(BODY, 80, { ...PROFILE, birthYear: null }, 2026)).toBeNull();
+    expect(bodyProfileFor(BODY, 80, { ...PROFILE, birthYear: 2012 }, 2026)).toBeNull();
+    expect(bodyProfileFor(BODY, null, PROFILE, 2026)).toBeNull();
   });
 
   it('estimates a demo day with a complete profile', () => {
-    const view = caloriesForDay(latest(), BODY, PROFILE);
+    const view = caloriesForDay(latest(), BODY, 80, PROFILE);
     expect(view.reason).toBeNull();
     expect(view.estimate?.restingKcal).toBeCloseTo(10 * 80 + 6.25 * 180 - 5 * 36 + 5, 6);
     expect(view.estimate?.totalKcal).toBeGreaterThan(view.estimate?.restingKcal ?? Infinity);
@@ -57,17 +58,17 @@ describe('calories derivation', () => {
   });
 
   it('gives a reason instead of a number when data or profile is missing', () => {
-    expect(caloriesForDay(latest(), defaultUserData(), PROFILE).reason).toBe('no-profile');
-    expect(caloriesForDay({ ...latest(), activeMinutes: undefined }, BODY, PROFILE).reason).toBe('missing-signal');
+    expect(caloriesForDay(latest(), defaultUserData(), null, PROFILE).reason).toBe('no-profile');
+    expect(caloriesForDay({ ...latest(), activeMinutes: undefined }, BODY, 80, PROFILE).reason).toBe('missing-signal');
     const lowCoverage = days[25];
     if (!lowCoverage) throw new Error('fixture day 25 missing');
-    expect(caloriesForDay(lowCoverage, BODY, PROFILE).reason).toBe('low-coverage');
+    expect(caloriesForDay(lowCoverage, BODY, 80, PROFILE).reason).toBe('low-coverage');
   });
 });
 
 describe('calories tile', () => {
   it('shows the estimate with its level and label on the dashboard', async () => {
-    const expected = caloriesForDay(latest(), BODY, PROFILE).estimate?.totalKcal ?? 0;
+    const expected = caloriesForDay(latest(), BODY, 80, PROFILE).estimate?.totalKcal ?? 0;
     await render(withAppData(<HomeScreen />, 'en', { userData: BODY, profile: PROFILE }));
     expect(screen.getByTestId('tile-calories-value')).toHaveTextContent(formatNumber(expected, 0, 'en'));
     expect(screen.getByText('Estimate')).toBeTruthy();
@@ -79,7 +80,7 @@ describe('calories on the load deep dive', () => {
   beforeEach(() => mockPush.mockClear());
 
   it('shows total, resting and active energy with the method', async () => {
-    const estimate = caloriesForDay(latest(), BODY, PROFILE).estimate;
+    const estimate = caloriesForDay(latest(), BODY, 80, PROFILE).estimate;
     await render(withAppData(<LoadScreen />, 'en', { userData: BODY, profile: PROFILE }));
     expect(screen.getByTestId('calories-total')).toHaveTextContent(formatNumber(estimate?.totalKcal ?? Number.NaN, 0, 'en'));
     expect(screen.getByTestId('calories-resting')).toHaveTextContent(kcal(estimate?.restingKcal));

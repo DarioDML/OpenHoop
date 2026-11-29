@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { caloriesForDay } from '@/data/energyDerived';
+import { useWeightKg } from '@/data/useWeight';
 import { useT } from '@/i18n/useT';
 import { formatDuration, formatNumber } from '@/lib/format';
 import { StatRow, StatTile } from '@/ui/activity/parts';
@@ -18,8 +19,9 @@ import type { DayRecord } from '@openhoop/core';
 
 export function CaloriesTile({ day }: { day: DayRecord }) {
   const { userData, profile } = useAppData();
+  const weightKg = useWeightKg();
   const { t, language, reason } = useT();
-  const view = caloriesForDay(day, userData, profile);
+  const view = caloriesForDay(day, userData, weightKg, profile);
   return (
     <Card testID="calories-tile" style={{ flex: 1, gap: 10 }}>
       <AppText variant="capSmall" muted>
@@ -43,8 +45,9 @@ export function CaloriesTile({ day }: { day: DayRecord }) {
 
 export function CaloriesCard({ day, compact = false }: { day: DayRecord; compact?: boolean }) {
   const { userData, profile } = useAppData();
+  const weightKg = useWeightKg();
   const { t, language, reason } = useT();
-  const view = caloriesForDay(day, userData, profile);
+  const view = caloriesForDay(day, userData, weightKg, profile);
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const estimate = view.estimate;
 

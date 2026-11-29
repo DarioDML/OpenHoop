@@ -4,6 +4,7 @@ import { Platform, View } from 'react-native';
 import { chartBucketS } from '@/data/activities';
 import { useAppData } from '@/data/context';
 import { caloriesForActivity } from '@/data/energyDerived';
+import { useWeightKg } from '@/data/useWeight';
 import { HIDDEN_ZONE_M, usesPace } from '@/data/route';
 import { SaveImageError, saveSnapshotImage, ShareUnavailableError, shareSnapshotImage, type CardHandle } from '@/data/shareImage';
 import {
@@ -59,6 +60,7 @@ export default function ShareActivityScreen() {
 
 function ShareBody({ resolved }: { resolved: ResolvedEntry }) {
   const { userData, profile, heartRateBetween } = useAppData();
+  const weightKg = useWeightKg();
   const { t, language } = useT();
   const { dark, colors } = useTheme();
   const units = useUnits();
@@ -90,7 +92,7 @@ function ShareBody({ resolved }: { resolved: ResolvedEntry }) {
     };
   }, [entry.start, entry.end, bucketS, heartRateBetween]);
 
-  const calories = entry.hasLoad ? caloriesForActivity(entry.metrics.activeMinutes, entry.start, userData, profile) : null;
+  const calories = entry.hasLoad ? caloriesForActivity(entry.metrics.activeMinutes, entry.start, userData, weightKg, profile) : null;
   const day = unixToIsoDate(entry.start, tzOffsetS);
   const kcal = calories?.estimate?.totalKcal ?? null;
   const { view, fields } = useMemo(() => {

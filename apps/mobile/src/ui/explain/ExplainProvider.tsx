@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactEl
 
 import { useAppData } from '@/data/context';
 import { missingProfileFields } from '@/data/energyDerived';
+import { useWeightKg } from '@/data/useWeight';
 import { explainMissing, type MissingExplanation } from '@/data/explainMissing';
 import type { TermId } from '@/data/terms';
 
@@ -57,6 +58,7 @@ export function useExplain(): ExplainApi {
 
 function useMissingFor(target: ExplainTarget | null, nowS: number): MissingExplanation | null {
   const { days, device, userData, profile } = useAppData();
+  const weightKg = useWeightKg();
   return useMemo(() => {
     if (target === null || target.shown === null || target.shown.value !== null) return null;
     return explainMissing({
@@ -66,7 +68,7 @@ function useMissingFor(target: ExplainTarget | null, nowS: number): MissingExpla
       index: target.index,
       nowS,
       lastSyncAt: device.lastSyncAt,
-      profileGaps: missingProfileFields(userData, profile),
+      profileGaps: missingProfileFields(userData, weightKg, profile),
     });
   }, [target, days, device.lastSyncAt, userData, profile, nowS]);
 }

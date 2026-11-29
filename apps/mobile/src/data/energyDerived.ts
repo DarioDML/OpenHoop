@@ -17,8 +17,10 @@ function yearOfDay(day: string): number | null {
   return Number.isFinite(year) ? year : null;
 }
 
-export function bodyProfileFor(userData: UserData, profile: Profile, year: number): BodyProfile | null {
-  const { weightKg, heightCm, sex } = userData;
+type BodyDetails = Pick<UserData, 'heightCm' | 'sex'>;
+
+export function bodyProfileFor(userData: BodyDetails, weightKg: number | null, profile: Profile, year: number): BodyProfile | null {
+  const { heightCm, sex } = userData;
   const { birthYear } = profile;
   if (weightKg === null || heightCm === null || sex === null || birthYear === null) return null;
   const ageYears = year - birthYear;
@@ -26,9 +28,9 @@ export function bodyProfileFor(userData: UserData, profile: Profile, year: numbe
   return { weightKg, heightCm, sex, ageYears };
 }
 
-export function caloriesForDay(day: DayRecord, userData: UserData, profile: Profile): CaloriesView {
+export function caloriesForDay(day: DayRecord, userData: BodyDetails, weightKg: number | null, profile: Profile): CaloriesView {
   const year = yearOfDay(day.day);
-  const body = year === null ? null : bodyProfileFor(userData, profile, year);
+  const body = year === null ? null : bodyProfileFor(userData, weightKg, profile, year);
   const minutes = parseActiveMinutes(day.activeMinutes);
   const outcome = dailyEnergy(minutes, body);
   const thresholdBpm = minutes?.thresholdBpm ?? null;
@@ -36,8 +38,8 @@ export function caloriesForDay(day: DayRecord, userData: UserData, profile: Prof
   return { estimate: outcome.value, reason: null, coverage: outcome.coverage, thresholdBpm };
 }
 
-export function caloriesForActivity(minutes: ActiveMinutes | null, start: number, userData: UserData, profile: Profile): CaloriesView {
-  const body = bodyProfileFor(userData, profile, new Date(start * 1000).getUTCFullYear());
+export function caloriesForActivity(minutes: ActiveMinutes | null, start: number, userData: BodyDetails, weightKg: number | null, profile: Profile): CaloriesView {
+  const body = bodyProfileFor(userData, weightKg, profile, new Date(start * 1000).getUTCFullYear());
   const outcome = windowEnergy(minutes, body);
   const thresholdBpm = minutes?.thresholdBpm ?? null;
   if (!outcome.ok) return { estimate: null, reason: outcome.reason, coverage: null, thresholdBpm };
@@ -46,9 +48,9 @@ export function caloriesForActivity(minutes: ActiveMinutes | null, start: number
 
 export type ProfileField = 'weight' | 'height' | 'sex' | 'birthYear';
 
-export function missingProfileFields(userData: UserData, profile: Profile): ProfileField[] {
+export function missingProfileFields(userData: BodyDetails, weightKg: number | null, profile: Profile): ProfileField[] {
   const missing: ProfileField[] = [];
-  if (userData.weightKg === null) missing.push('weight');
+  if (weightKg === null) missing.push('weight');
   if (userData.heightCm === null) missing.push('height');
   if (userData.sex === null) missing.push('sex');
   if (profile.birthYear === null) missing.push('birthYear');

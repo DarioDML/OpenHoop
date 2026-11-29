@@ -6,6 +6,7 @@ import { CATALOGUE, METRIC_CATEGORIES, type CatalogueExtra, type CatalogueItem, 
 import type { TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatDuration, formatNumber } from '@/lib/format';
+import { formatWeight, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Pill } from '@/ui/Chip';
 import { useExplain } from '@/ui/explain/ExplainProvider';
@@ -15,7 +16,8 @@ import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { fonts, radius, spacing, useTheme } from '@/ui/theme';
 import { IconButton } from '@/ui/TopBar';
-import type { Language } from '@/data/types';
+import type { Language, Units } from '@/data/types';
+import { useWeightKg } from '@/data/useWeight';
 
 const CATEGORY_LABEL: Record<MetricCategory, TranslationKey> = {
   readiness: 'health.metrics.cat.readiness',
@@ -37,9 +39,13 @@ function withNote(text: string, noteKey: TranslationKey | undefined, t: TFunctio
   return noteKey === undefined ? text : `${text} · ${t(noteKey)}`;
 }
 
-function readingText(reading: MetricReading, t: TFunction, language: Language): string {
+function readingText(reading: MetricReading, t: TFunction, language: Language, units: Units): string {
   if (reading.kind === 'none') return reading.reasonKey === undefined ? t('health.metrics.noData') : t(reading.reasonKey);
   if (reading.kind === 'duration') return formatDuration(t, reading.seconds);
+  if (reading.kind === 'weight') {
+    const shown = formatWeight(reading.kg, units, language);
+    return `${shown.value} ${shown.unit}`;
+  }
   if (reading.kind === 'text') return withNote(t(reading.key, reading.params), reading.noteKey, t);
   const number = formatNumber(reading.value, reading.decimals, language);
   return withNote(reading.unitKey ? `${number} ${t(reading.unitKey)}` : number, reading.noteKey, t);
@@ -54,6 +60,8 @@ export default function MetricsScreen() {
   const { colors } = useTheme();
   const { days, userData, profile, labResults, observedMaxHr } = useAppData();
   const explain = useExplain();
+  const units = useUnits();
+  const weightKg = useWeightKg();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<MetricCategory | null>(null);
   const normalized = query.trim().toLowerCase();
@@ -61,9 +69,9 @@ export default function MetricsScreen() {
   const visible = CATALOGUE.filter((item) => matches(item, normalized, t) && (category === null || item.category === category));
 
   const row = (item: CatalogueItem): ReactElement => {
-    const reading = item.read(days, userData.weightKg, profile, extra);
+    const reading = item.read(days, weightKg, profile, extra);
     const term = item.term;
-    const text = readingText(reading, t, language);
+    const text = readingText(reading, t, language, units);
     const right = (
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {item.level ? <ParityBadge level={item.level} /> : null}

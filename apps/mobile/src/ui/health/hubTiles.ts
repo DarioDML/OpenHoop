@@ -1,7 +1,7 @@
 import type { BandModel, BodyMeasurement, CycleData, DayRecord, EcgSummary, LabResult } from '@openhoop/core';
 
 import { bodyAgeHeadline, latestFitnessAge, latestPhenoAge, yearsDifference, type BodyAgeHeadline } from '@/data/bodyAgeDerived';
-import { sortMeasurements } from '@/data/bodyComposition';
+import { currentWeight } from '@/data/bodyComposition';
 import { computeCycleStats, dayOfCycle, estimateNextPeriod } from '@/data/cycle';
 import { latestVitalsIndex, vitalReadings, vitalsSummary } from '@/data/healthDerived';
 import { VO2_MIN_NIGHTS, VO2_WINDOW_NIGHTS, fitnessLevel, latestVo2 } from '@/data/healthspanDerived';
@@ -132,20 +132,17 @@ function vo2Tile(input: HubInput, { t, language }: Text): HubTileText {
 }
 
 function bodyTile(input: HubInput, { t, language }: Text): HubTileText {
-  const sorted = sortMeasurements(input.bodyMeasurements);
-  const latest = sorted[sorted.length - 1];
-  if (latest !== undefined) {
-    const weight = formatWeight(latest.weightKg, input.units, language);
-    return {
-      value: `${weight.value} ${weight.unit}`,
-      caption: latest.source === 'health_connect' ? t('health.hub.tile.bodyFromHc') : t('health.hub.tile.bodyManual', { day: formatShortDay(latest.day, language) }),
-    };
-  }
-  if (input.userData.weightKg !== null) {
-    const weight = formatWeight(input.userData.weightKg, input.units, language);
-    return { value: `${weight.value} ${weight.unit}`, caption: t('health.hub.tile.bodyProfile') };
-  }
-  return { value: null, missing: t('health.hub.tile.bodyNone'), caption: t('health.hub.tile.bodyNoneHint') };
+  const current = currentWeight(input.bodyMeasurements, input.userData.weightKg);
+  if (current === null) return { value: null, missing: t('health.hub.tile.bodyNone'), caption: t('health.hub.tile.bodyNoneHint') };
+  const weight = formatWeight(current.kg, input.units, language);
+  const { entry } = current;
+  const caption =
+    entry === null
+      ? t('health.hub.tile.bodyProfile')
+      : entry.source === 'health_connect'
+        ? t('health.hub.tile.bodyFromHc')
+        : t('health.hub.tile.bodyManual', { day: formatShortDay(entry.day, language) });
+  return { value: `${weight.value} ${weight.unit}`, caption };
 }
 
 export const HUB_TILE_IDS = ['bodyAge', 'vitals', 'stress', 'ecg', 'cycle', 'labs', 'vo2max', 'body'] as const;

@@ -137,6 +137,7 @@
   "profile.name": "Naam",
   "profile.height": "Lengte",
   "profile.weight": "Gewicht",
+  "profile.weightLogged": "Laatste meting {day}",
   "profile.sex": "Geslacht",
   "profile.sex.female": "Vrouw",
   "profile.sex.male": "Man",
