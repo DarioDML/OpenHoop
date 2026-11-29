@@ -76,7 +76,6 @@
   "term.awakeHr.full": "Je gemiddelde hartslag terwijl je die dag wakker was",
   "term.awakeHr.line": "Het gemiddelde van je hartslag over de uren dat je wakker was.",
   "term.awakeHr.body": "Het gemiddelde van je hartslag over de wakkere uren van de dag, gemeten door de band. OpenHoop heeft minstens 4 uur wakker nodig om het te geven. Het is het vergelijkingspunt voor de daling van je hartslag in je slaap.",
-  "hr.awake.title": "Gemiddelde hartslag wakker",
   "hr.awake.note": "Het vergelijkingspunt voor de daling van je hartslag in je slaap.",
   "hr.awake.none": "Vraagt minstens 4 uur wakker met hartslag",
   "hr.motion.title": "Beweging · g",
