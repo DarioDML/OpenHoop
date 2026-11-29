@@ -82,6 +82,35 @@ export function newestMeasurement(entries: readonly BodyMeasurement[]): BodyMeas
   return newest;
 }
 
+export interface CurrentWeight {
+  kg: number;
+  entry: BodyMeasurement | null;
+}
+
+export function currentWeight(measurements: readonly BodyMeasurement[], profileWeightKg: number | null): CurrentWeight | null {
+  const newest = newestMeasurement(measurements);
+  if (newest !== null) return { kg: newest.weightKg, entry: newest };
+  return profileWeightKg === null ? null : { kg: profileWeightKg, entry: null };
+}
+
+export function currentWeightKg(measurements: readonly BodyMeasurement[], profileWeightKg: number | null): number | null {
+  return currentWeight(measurements, profileWeightKg)?.kg ?? null;
+}
+
+export interface WeightEntry {
+  id: number | null;
+  input: BodyMeasurementInput;
+}
+
+export function todayWeightEntry(measurements: readonly BodyMeasurement[], weightKg: number, today: string): WeightEntry {
+  const own = sortMeasurements(measurements)
+    .reverse()
+    .find((entry) => entry.day === today && entry.source === 'manual');
+  return own === undefined
+    ? { id: null, input: { day: today, weightKg, bodyFatPct: null } }
+    : { id: own.id, input: { day: today, weightKg, bodyFatPct: own.bodyFatPct } };
+}
+
 export function newestChanged(before: readonly BodyMeasurement[], after: readonly BodyMeasurement[]): BodyMeasurement | null {
   const next = newestMeasurement(after);
   const previous = newestMeasurement(before);

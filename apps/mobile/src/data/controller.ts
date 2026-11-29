@@ -240,6 +240,7 @@ import type { FileReport } from './vendorExport/parse';
 import type { SourceFile } from './vendorExport/sources';
 import { summariseImport, type VendorImportResult } from './vendorExport/summary';
 import { USER_DATA_KEY, defaultUserData, parseUserData, serializeUserData, type UserData } from './userData';
+import { seedBodyLogFromProfile } from './weightSeed';
 import { buzzIfConnected } from './bandBuzz';
 import { LoadBuzzRunner } from './loadBuzzRunner';
 import { loadTargetsHidden } from './pregnancyPrefs';
@@ -661,6 +662,11 @@ export class AppController {
     this.notificationState = parseNotificationState(await store.getSetting(NOTIFICATION_STATE_KEY));
     setNetworkPrefs(userData.network);
     setThemePreference(userData.theme);
+    try {
+      await seedBodyLogFromProfile(this.app);
+    } catch (error) {
+      this.fail(error);
+    }
     const bodyMeasurements = await listBodyMeasurements(this.app.driver);
     const healthConnectState = parseHealthConnectState(await store.getSetting(HEALTH_CONNECT_STATE_KEY));
     const labResults = await listLabResults(this.app.driver);
