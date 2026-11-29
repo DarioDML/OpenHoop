@@ -23,7 +23,7 @@ import { defaultUserData } from '@/data/userData';
 import type { UserData } from '@/data/userData';
 import { allTranslations } from '@/i18n';
 
-const FAKE: Slots = { ...SLOTS, hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed(77, 1, 'hrv.fake@9') }] } };
+const FAKE: Slots = { ...SLOTS, hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed({ rmssd: 77, rejectedShare: null }, 1, 'hrv.fake@9') }] } };
 
 function placeholders(text: string): string[] {
   return [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1] ?? '').sort();

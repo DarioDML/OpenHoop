@@ -102,11 +102,12 @@ describe('day stages', () => {
     expect(now.stageRows).toEqual(golden.stageRows);
   }, 120_000);
 
-  it('nightValues without a main night gives no-sleep for hrv, restingHr, respiratoryRate and spo2', () => {
+  it('nightValues without a main night gives no-sleep for hrv, its beat share, restingHr, respiratoryRate and spo2', () => {
     const samples = Array.from({ length: 600 }, (_, i) => sample(START + i, 60));
     const { part, restingHrTonight } = nightValues(inputs({ samples }));
     expect(part).toEqual({
       hrv: { value: null, reason: 'no-sleep', coverage: null, algo: ALGO.hrv },
+      hrvBeatsRejected: { value: null, reason: 'no-sleep', coverage: null, algo: ALGO.hrv },
       restingHr: { value: null, reason: 'no-sleep', coverage: null, algo: ALGO.restingHr },
       respiratoryRate: { value: null, reason: 'no-sleep', coverage: null, algo: ALGO.respiratory },
       spo2: { value: null, reason: 'no-sleep', coverage: null, algo: ALGO.spo2 },

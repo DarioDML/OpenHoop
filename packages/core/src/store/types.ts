@@ -175,6 +175,7 @@ export interface DayRecord {
     stages?: SleepStagesSummary;
   };
   hrv: Derived;
+  hrvBeatsRejected?: Derived;
   restingHr: Derived;
   respiratoryRate: Derived;
   spo2: Derived;

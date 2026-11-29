@@ -5,6 +5,10 @@ export function unmeasuredAsMissing<T>(outcome: Outcome<T>, night: Night): Outco
   return !outcome.ok && night.periods.length === 0 ? { ok: false, reason: 'missing-signal', algo: outcome.algo } : outcome;
 }
 
+export function mapOutcome<T, U>(outcome: Outcome<T>, f: (value: T) => U): Outcome<U> {
+  return outcome.ok ? { ...outcome, value: f(outcome.value) } : outcome;
+}
+
 export function derive(outcome: Outcome<number>, algo: string = outcome.algo): Derived {
   return outcome.ok
     ? { value: outcome.value, reason: null, coverage: outcome.coverage, algo }

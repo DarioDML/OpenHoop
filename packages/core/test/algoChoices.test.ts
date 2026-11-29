@@ -24,7 +24,7 @@ import { openStrictDriver } from './strictDriver';
 
 const FAKE: Slots = {
   ...SLOTS,
-  hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed(77, 1, 'hrv.fake@9') }] },
+  hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed({ rmssd: 77, rejectedShare: null }, 1, 'hrv.fake@9') }] },
 };
 
 describe('algo choices', () => {
@@ -92,7 +92,7 @@ describe('algo choices', () => {
     expect(activeVersions(FAKE, { hrv: 'hrv.fake@9' }).readiness.algo).toBe(ALGO.readiness);
   });
 
-  it('the real slots start with the current ids and no alternatives', () => {
+  it('the real slots start with the current ids and offer only reserved alternatives', () => {
     expect(SLOTS.hrv.current.algo).toBe(ALGO.hrv);
     expect(SLOTS.restingHr.current.algo).toBe(ALGO.restingHr);
     expect(SLOTS.respiratory.current.algo).toBe(ALGO.respiratory);
@@ -102,7 +102,7 @@ describe('algo choices', () => {
     expect(SLOTS.maxHr.current.algo).toBe(ALGO.maxHr);
     for (const metric of CANDIDATE_METRICS) {
       expect(SLOTS[metric].metric).toBe(metric);
-      expect(alternativesOf(SLOTS, metric)).toEqual([]);
+      for (const algo of alternativesOf(SLOTS, metric)) expect(Object.values(CANDIDATE_ALGO)).toContain(algo);
     }
     expect(alternativesOf(FAKE, 'hrv')).toEqual(['hrv.fake@9']);
   });

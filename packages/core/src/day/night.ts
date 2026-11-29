@@ -1,13 +1,19 @@
 import { ALGO, nightlySpo2 } from '@openhoop/analytics';
-import type { Outcome } from '@openhoop/analytics';
-import type { DayRecord } from '../store/types';
-import { derive, missing, unmeasuredAsMissing } from './derive';
+import type { HrvNight, Outcome } from '@openhoop/analytics';
+import type { DayRecord, Derived } from '../store/types';
+import { derive, mapOutcome, missing, unmeasuredAsMissing } from './derive';
 import type { DayInputs } from './inputs';
 import { runSlot } from './shadow';
 
 export interface NightValues {
-  part: Pick<DayRecord, 'hrv' | 'restingHr' | 'respiratoryRate' | 'spo2'>;
+  part: Pick<DayRecord, 'hrv' | 'hrvBeatsRejected' | 'restingHr' | 'respiratoryRate' | 'spo2'>;
   restingHrTonight: number | null;
+}
+
+function beatsRejected(hrv: Outcome<HrvNight>, algo: string): Derived {
+  if (!hrv.ok) return missing(hrv.reason, algo);
+  const share = hrv.value.rejectedShare;
+  return share === null ? missing('missing-signal', algo) : { value: share, reason: null, coverage: hrv.coverage, algo };
 }
 
 export function nightValues(d: DayInputs): NightValues {
@@ -16,6 +22,7 @@ export function nightValues(d: DayInputs): NightValues {
     return {
       part: {
         hrv: missing('no-sleep', versions.hrv.algo),
+        hrvBeatsRejected: missing('no-sleep', versions.hrv.algo),
         restingHr: missing('no-sleep', versions.restingHr.algo),
         respiratoryRate: missing('no-sleep', versions.respiratory.algo),
         spo2: missing('no-sleep', ALGO.spo2),
@@ -24,7 +31,7 @@ export function nightValues(d: DayInputs): NightValues {
     };
   }
   const input = { samples, night: measured };
-  const guarded = (outcome: Outcome<number>): Outcome<number> => unmeasuredAsMissing(outcome, measured);
+  const guarded = <T>(outcome: Outcome<T>): Outcome<T> => unmeasuredAsMissing(outcome, measured);
   const hrv = guarded(runSlot(slots.hrv, versions.hrv, input, 'hrv', shadow, (o) => slots.hrv.valueOf(guarded(o))));
   const rhr = guarded(runSlot(slots.restingHr, versions.restingHr, input, 'restingHr', shadow, (o) => slots.restingHr.valueOf(guarded(o))));
   const respiratory = guarded(
@@ -32,7 +39,8 @@ export function nightValues(d: DayInputs): NightValues {
   );
   return {
     part: {
-      hrv: derive(hrv, versions.hrv.algo),
+      hrv: derive(mapOutcome(hrv, (v) => v.rmssd), versions.hrv.algo),
+      hrvBeatsRejected: beatsRejected(hrv, versions.hrv.algo),
       restingHr: derive(rhr, versions.restingHr.algo),
       respiratoryRate: derive(respiratory, versions.respiratory.algo),
       spo2: derive(unmeasuredAsMissing(nightlySpo2(samples, measured), measured)),
