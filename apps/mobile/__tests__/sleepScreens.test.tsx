@@ -29,7 +29,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import SleepScreen from '@/app/sleep/index';
+import SleepScreen from '@/app/(tabs)/sleep';
 import LastNightScreen from '@/app/sleep/last-night';
 import SleepNeedScreen from '@/app/sleep/need';
 import SleepTrendsScreen from '@/app/sleep/trends';

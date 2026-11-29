@@ -19,7 +19,6 @@
   "brief.debt": "Sleep debt is {debt}.",
   "brief.bedtime": "To get {need} of sleep and wake around {wake}, be in bed around {bed}.",
   "brief.workouts": "Workouts today: {count}.",
-  "home.profile": "Open profile",
   "home.streak": "{count} day streak",
   "home.battery": "Band battery {percent}%",
   "home.notifications": "Notifications",
@@ -504,5 +503,9 @@
   "home.week.nightsCountOne": "1 night",
   "home.week.noGoals": "Your weekly plan has no goals yet.",
   "home.week.setUp": "Set up your plan",
-  "home.pickNoReadiness": "no readiness"
+  "home.pickNoReadiness": "no readiness",
+  "home.openYou": "Open You: profile and settings",
+  "home.openBand": "Open Band",
+  "home.find": "Find a metric",
+  "home.eveningTeaser": "How today went: load, steps, journal and tonight's bedtime."
 }

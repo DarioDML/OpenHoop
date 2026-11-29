@@ -13,16 +13,26 @@ import {
   setNotificationChannelAsync,
   setNotificationHandler,
   type NotificationPermissionsStatus,
+  type NotificationResponse,
 } from 'expo-notifications';
 import { Platform } from 'react-native';
+
+import type { AlertKind } from '@/lib/notificationPlan';
+import { isAlertKind } from '@/lib/notificationTargets';
 
 export type PermissionState = 'granted' | 'denied' | 'undetermined';
 
 export interface ScheduledText {
   id: string;
+  kind: AlertKind;
   at: number;
   title: string;
   body: string;
+}
+
+export interface OpenedNotification {
+  kind: AlertKind | null;
+  id: string | null;
 }
 
 export interface Notifier {
@@ -32,7 +42,7 @@ export interface Notifier {
   cancelAll(): Promise<void>;
   scheduledIds(): Promise<ReadonlySet<string>>;
   onReceived(listener: () => void): () => void;
-  onOpened(listener: () => void): () => void;
+  onOpened(listener: (opened: OpenedNotification) => void): () => void;
 }
 
 const CHANNEL_ID = 'openhoop-alerts';
@@ -47,6 +57,12 @@ function toState(status: NotificationPermissionsStatus): PermissionState {
 async function ensureChannel(name: string): Promise<void> {
   if (Platform.OS !== 'android') return;
   await setNotificationChannelAsync(CHANNEL_ID, { name, importance: AndroidImportance.DEFAULT, showBadge: true });
+}
+
+function openedOf(response: NotificationResponse): OpenedNotification {
+  const { identifier, content } = response.notification.request;
+  const kind: unknown = content.data?.kind;
+  return { kind: isAlertKind(kind) ? kind : null, id: identifier === '' ? null : identifier };
 }
 
 let handlerSet = false;
@@ -74,7 +90,7 @@ export const expoNotifier: Notifier = {
     for (const item of items) {
       await scheduleNotificationAsync({
         identifier: item.id,
-        content: { title: item.title, body: item.body },
+        content: { title: item.title, body: item.body, data: { kind: item.kind } },
         trigger: item.at <= now ? (Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null) : { type: SchedulableTriggerInputTypes.DATE, date: item.at, channelId: CHANNEL_ID },
       });
     }
@@ -97,10 +113,10 @@ export const expoNotifier: Notifier = {
       .then(async (response) => {
         if (response === null || !active) return;
         await clearLastNotificationResponseAsync();
-        listener();
+        listener(openedOf(response));
       })
       .catch(() => undefined);
-    const subscription = addNotificationResponseReceivedListener(() => listener());
+    const subscription = addNotificationResponseReceivedListener((response) => listener(openedOf(response)));
     return () => {
       active = false;
       subscription.remove();

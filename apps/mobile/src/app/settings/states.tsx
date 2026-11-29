@@ -31,7 +31,7 @@ const EXAMPLES: readonly Example[] = [
   { id: 'noData', icon: 'calendar', tone: 'neutral', title: 'states.noData.title', body: 'states.noData.body', action: { label: 'states.noData.action', route: '/' } },
   { id: 'needsMg', icon: 'band', tone: 'pink', title: 'states.needsMg.title', body: 'states.needsMg.body' },
   { id: 'offline', icon: 'offline', tone: 'neutral', title: 'states.offline.title', body: 'states.offline.body' },
-  { id: 'dataAtRisk', icon: 'alert', tone: 'negative', title: 'states.dataAtRisk.title', body: 'states.dataAtRisk.body', params: { days: 7 }, action: { label: 'band.sync', route: '/settings/device' } },
+  { id: 'dataAtRisk', icon: 'alert', tone: 'negative', title: 'states.dataAtRisk.title', body: 'states.dataAtRisk.body', params: { days: 7 }, action: { label: 'band.sync', route: '/band' } },
   { id: 'firstDay', icon: 'moon', tone: 'purple', title: 'states.firstDay.title', body: 'states.firstDay.body' },
   { id: 'waitingForData', icon: 'moon', tone: 'purple', title: 'states.waitingForData.title', body: 'states.waitingForData.body' },
 ];

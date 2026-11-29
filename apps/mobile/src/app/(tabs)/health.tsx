@@ -14,7 +14,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { MetricLinkTile } from '@/ui/Tiles';
 import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
-import { IconButton } from '@/ui/TopBar';
+import { HeaderButton } from '@/ui/AppHeader';
 
 interface TileSpec {
   icon: IconName;
@@ -86,7 +86,7 @@ export default function HealthScreen() {
       back={false}
       withTabBar
       testID="health-hub"
-      right={<IconButton icon="file" label={t('health.hub.report')} onPress={() => router.push('/health/report')} color={colors.text} testID="health-report-button" />}
+      right={<HeaderButton icon="file" label={t('health.hub.report')} onPress={() => router.push('/health/report')} testID="health-report-button" />}
       hero={
         <Pressable
           accessibilityRole="button"
@@ -162,6 +162,13 @@ export default function HealthScreen() {
           icon={{ icon: 'drop', color: colors.pink, background: colors.pinkSoft }}
           chip={isMg ? undefined : <Chip label={t('health.mg.short')} tone="pink" small testID="health-entry-blood-pressure-mg" />}
           href="/health/blood-pressure"
+        />
+        <ListRow
+          testID="health-entry-irregular-rhythm"
+          title={t('health.irregularRhythm.title')}
+          icon={{ icon: 'pulse', color: colors.pink, background: colors.pinkSoft }}
+          chip={<Chip label={t('health.hub.notAvailable')} tone="neutral" small testID="health-entry-irregular-rhythm-chip" />}
+          href="/health/irregular-rhythm"
         />
         <ListRow
           testID="health-entry-report"

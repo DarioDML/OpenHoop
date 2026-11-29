@@ -24,7 +24,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import HomeScreen from '@/app/(tabs)/index';
-import LoadScreen from '@/app/load/index';
+import LoadScreen from '@/app/(tabs)/training';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const PROFILE: Profile = { birthYear: 1990, maxHeartRate: null };

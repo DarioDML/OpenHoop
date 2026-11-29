@@ -50,16 +50,16 @@ import CustomizeScreen from '@/app/home/customize';
 import DatePickerScreen from '@/app/home/date-picker';
 import MorningBriefScreen from '@/app/home/morning-brief';
 import EveningReviewScreen from '@/app/home/evening-review';
-import CommunityScreen from '@/app/(tabs)/community';
+import YouScreen from '@/app/you/index';
 import { latestShareHref } from '@/ui/daily/shareTarget';
 import NotificationsScreen from '@/app/home/notifications';
 import WidgetsScreen from '@/app/home/widgets';
-import ReadinessScreen from '@/app/recovery/index';
+import ReadinessScreen from '@/app/readiness/index';
 import ImpactsScreen from '@/app/recovery/impacts';
 import MetricDetailScreen from '@/app/recovery/metric/[metric]';
 import RecoveryTrendsScreen from '@/app/recovery/trends';
 import SleepAlarmScreen from '@/app/sleep/alarm';
-import SleepScreen from '@/app/sleep/index';
+import SleepScreen from '@/app/(tabs)/sleep';
 import LastNightScreen from '@/app/sleep/last-night';
 import SleepPlannerScreen from '@/app/sleep/planner';
 import SleepTrendsScreen from '@/app/sleep/trends';
@@ -236,7 +236,7 @@ describe('Home', () => {
     await fireEvent.press(screen.getByTestId('day-prev'));
     expect(mockPush).toHaveBeenCalledWith(`/day/${previous?.day}`);
     await fireEvent.press(screen.getByTestId('ring-readiness'));
-    expect(mockPush).toHaveBeenCalledWith('/recovery');
+    expect(mockPush).toHaveBeenCalledWith('/readiness');
     await fireEvent.press(screen.getByTestId('day-label'));
     expect(mockPush).toHaveBeenCalledWith('/home/date-picker');
   });
@@ -357,9 +357,9 @@ describe('Past day', () => {
     await fireEvent.press(screen.getByTestId('ring-sleep'));
     expect(mockPush).toHaveBeenCalledWith(`/sleep?day=${previous?.day}`);
     await fireEvent.press(screen.getByTestId('ring-readiness'));
-    expect(mockPush).toHaveBeenCalledWith(`/recovery?day=${previous?.day}`);
+    expect(mockPush).toHaveBeenCalledWith(`/readiness?day=${previous?.day}`);
     await fireEvent.press(screen.getByTestId('ring-load'));
-    expect(mockPush).toHaveBeenCalledWith(`/load?day=${previous?.day}`);
+    expect(mockPush).toHaveBeenCalledWith(`/training?day=${previous?.day}`);
   });
 
   it('renders a recorded day and offers a way back', async () => {
@@ -584,10 +584,10 @@ describe('Home sub-screens', () => {
   });
 });
 
-describe('Community', () => {
+describe('Community rows on You', () => {
   it('links sharing to the latest activity, the report to the weekly report and keeps teams not built', async () => {
     const href = latestShareHref(days, []);
-    await render(withAppData(<CommunityScreen />));
+    await render(withAppData(<YouScreen />));
     expect(screen.getByText('Teams need a server')).toBeTruthy();
     expect(screen.getByTestId('not-built-community')).toBeTruthy();
     expect(within(screen.getByTestId('community-self-host')).getByText('Plug-in')).toBeTruthy();
@@ -606,7 +606,7 @@ describe('Community', () => {
     else expect(href).toEqual({ pathname: '/activity/share', params: { day: withWorkout.day, index: String(withWorkout.workouts.length - 1) } });
     const none = days.map((d) => ({ ...d, workouts: [] }));
     expect(latestShareHref(none, [])).toBeNull();
-    await render(withAppData(<CommunityScreen />, 'en', { days: none }));
+    await render(withAppData(<YouScreen />, 'en', { days: none }));
     expect(screen.getByText('No activity to share yet')).toBeTruthy();
     expect(screen.getByTestId('community-share').props.accessibilityRole).toBeUndefined();
   });

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { AppHeader } from '@/ui/AppHeader';
 import { Screen } from '@/ui/Screen';
 import { TopBar } from '@/ui/TopBar';
 import type { Tint } from '@/ui/theme';
@@ -29,7 +30,7 @@ export function HealthPage({ title, tint = 'health', hero, right, back = true, w
       testID={testID}
       header={
         <>
-          <TopBar title={title} back={back} right={right} />
+          {back ? <TopBar title={title} right={right} /> : <AppHeader title={title} right={right} search />}
           {hero}
         </>
       }>

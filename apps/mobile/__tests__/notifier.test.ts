@@ -50,8 +50,8 @@ describe('expo notifier', () => {
     const now = Date.UTC(2026, 10, 25, 12);
     await expoNotifier.replaceAll(
       [
-        { id: 'digest:2026-11-26', at: now + 3_600_000, title: 'Morning digest', body: 'No data' },
-        { id: 'sync:1', at: now - 1, title: 'Sync failed', body: 'Try again' },
+        { id: 'digest:2026-11-26', kind: 'digest', at: now + 3_600_000, title: 'Morning digest', body: 'No data' },
+        { id: 'sync:1', kind: 'syncFailed', at: now - 1, title: 'Sync failed', body: 'Try again' },
       ],
       'Alerts',
       now,
@@ -59,7 +59,7 @@ describe('expo notifier', () => {
     expect(mocked.cancelAllScheduledNotificationsAsync).toHaveBeenCalledTimes(1);
     expect(mocked.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
     const [first, second] = mocked.scheduleNotificationAsync.mock.calls.map((call) => call[0]);
-    expect(first).toMatchObject({ identifier: 'digest:2026-11-26', content: { title: 'Morning digest', body: 'No data' }, trigger: { type: 'date', date: now + 3_600_000 } });
+    expect(first).toMatchObject({ identifier: 'digest:2026-11-26', content: { title: 'Morning digest', body: 'No data', data: { kind: 'digest' } }, trigger: { type: 'date', date: now + 3_600_000 } });
     expect(second?.identifier).toBe('sync:1');
     expect(second?.trigger === null || (second?.trigger !== undefined && !('type' in second.trigger))).toBe(true);
     expect(mocked.setNotificationHandler).toHaveBeenCalled();
@@ -70,17 +70,40 @@ describe('expo notifier', () => {
   });
 
   it('opens the inbox once for a tap that launched the app', async () => {
-    mocked.getLastNotificationResponseAsync.mockResolvedValueOnce({
-      actionIdentifier: 'expo.modules.notifications.actions.DEFAULT',
-      notification: { date: 0, request: { identifier: 'sync:1', content: { title: 't', subtitle: null, body: 'b', data: {}, sound: null, categoryIdentifier: null, threadIdentifier: null }, trigger: null } },
-    });
+    mocked.getLastNotificationResponseAsync.mockResolvedValueOnce(response({}));
     const listener = jest.fn();
     const stop = expoNotifier.onOpened(listener);
     await waitForCalls(() => mocked.clearLastNotificationResponseAsync.mock.calls.length > 0);
     expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith({ kind: null, id: 'sync:1' });
+    stop();
+  });
+
+  it('passes the kind a tapped notification carries', async () => {
+    mocked.getLastNotificationResponseAsync.mockResolvedValueOnce(response({ kind: 'windDown' }));
+    const listener = jest.fn();
+    const stop = expoNotifier.onOpened(listener);
+    await waitForCalls(() => mocked.clearLastNotificationResponseAsync.mock.calls.length > 0);
+    expect(listener).toHaveBeenCalledWith({ kind: 'windDown', id: 'sync:1' });
+    stop();
+  });
+
+  it('ignores a kind it does not know', async () => {
+    mocked.getLastNotificationResponseAsync.mockResolvedValueOnce(response({ kind: 'party' }));
+    const listener = jest.fn();
+    const stop = expoNotifier.onOpened(listener);
+    await waitForCalls(() => mocked.clearLastNotificationResponseAsync.mock.calls.length > 0);
+    expect(listener).toHaveBeenCalledWith({ kind: null, id: 'sync:1' });
     stop();
   });
 });
+
+function response(data: Record<string, unknown>): Notifications.NotificationResponse {
+  return {
+    actionIdentifier: 'expo.modules.notifications.actions.DEFAULT',
+    notification: { date: 0, request: { identifier: 'sync:1', content: { title: 't', subtitle: null, body: 'b', data, sound: null, categoryIdentifier: null, threadIdentifier: null }, trigger: null } },
+  };
+}
 
 async function waitForCalls(done: () => boolean): Promise<void> {
   for (let i = 0; i < 20 && !done(); i += 1) await Promise.resolve();

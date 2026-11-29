@@ -26,6 +26,12 @@ export interface Bedtime {
   need: string;
 }
 
+export const EVENING_HOUR = 18;
+
+export function briefSlot(now: Date, isToday: boolean): 'morning' | 'evening' {
+  return isToday && now.getHours() >= EVENING_HOUR ? 'evening' : 'morning';
+}
+
 export function tonightBedtime(days: readonly DayRecord[], index: number): Bedtime | null {
   const day = days[index];
   const need = tonightNeedS(days, index);

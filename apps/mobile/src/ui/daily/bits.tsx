@@ -9,6 +9,7 @@ import { percentFromBaseline, rangeStatus } from '@/data/derived';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatSigned } from '@/lib/format';
+import { AppHeader } from '@/ui/AppHeader';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import type { ChipTone } from '@/ui/Chip';
@@ -130,19 +131,21 @@ interface PageProps {
   footer?: ReactNode;
   close?: boolean;
   scrollEnabled?: boolean;
+  tabRoot?: boolean;
 }
 
 /** Tinted header with a top bar (and optional hero) over a sheet of cards. */
-export function Page({ title, tint = 'neutral', children, hero, right, testID, footer, close = false, scrollEnabled }: PageProps) {
+export function Page({ title, tint = 'neutral', children, hero, right, testID, footer, close = false, scrollEnabled, tabRoot = false }: PageProps) {
   return (
     <Screen
       testID={testID}
       tint={tint}
       footer={footer}
       scrollEnabled={scrollEnabled}
+      withTabBar={tabRoot}
       header={
         <>
-          <TopBar title={title} right={right} close={close} />
+          {tabRoot ? <AppHeader title={title} right={right} search /> : <TopBar title={title} right={right} close={close} />}
           {hero}
         </>
       }>
@@ -151,10 +154,10 @@ export function Page({ title, tint = 'neutral', children, hero, right, testID, f
   );
 }
 
-export function NoDataPage({ title, body }: { title: string; body: string }) {
+export function NoDataPage({ title, body, tabRoot = false }: { title: string; body: string; tabRoot?: boolean }) {
   const { t } = useT();
   return (
-    <Page title={title}>
+    <Page title={title} tabRoot={tabRoot}>
       <StateCard icon="calendar" tone="neutral" title={t('daily.noDataTitle')} body={body} actionLabel={t('daily.backToToday')} onAction={() => router.replace('/')} />
     </Page>
   );

@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import LoadScreen from '@/app/load';
-import ReadinessScreen from '@/app/recovery';
-import SleepScreen from '@/app/sleep';
+import LoadScreen from '@/app/(tabs)/training';
+import ReadinessScreen from '@/app/readiness/index';
+import SleepScreen from '@/app/(tabs)/sleep';
 import { sleepEfficiency } from '@/data/dailyDerived';
 import { createFixtureDevice } from '@/data/fixtureSource';
 import type { Language } from '@/data/types';

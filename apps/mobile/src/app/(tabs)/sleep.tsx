@@ -42,7 +42,7 @@ import { needReasonKey } from '@/ui/sleep/needReason';
 import { useNightHeartRate } from '@/ui/sleep/useNightHeartRate';
 import { SleepTimeline } from '@/ui/SleepTimeline';
 import { StageCard } from '@/ui/StageCard';
-import { IconButton } from '@/ui/TopBar';
+import { HeaderButton } from '@/ui/AppHeader';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
 const CONTRIBUTOR_UI: Readonly<Record<ContributorId, { icon: IconName; label: TranslationKey; term: TermId; testID: string }>> = {
@@ -77,7 +77,7 @@ export default function SleepScreen() {
   const day = days[index];
   const night = day ? mainNightSpan(day) : null;
   const heart = useNightHeartRate(night, SLEEP_STRESS_BUCKET_S);
-  if (!day) return <NoDataPage title={t('score.sleep')} body={t('empty.body')} />;
+  if (!day) return <NoDataPage title={t('tabs.sleep')} body={t('empty.body')} tabRoot />;
 
   const { sleep } = day;
   const need = sleep.need.value;
@@ -105,11 +105,12 @@ export default function SleepScreen() {
 
   return (
     <Page
-      title={t('score.sleep')}
+      title={t('tabs.sleep')}
       tint="sleep"
       testID="sleep"
+      tabRoot
       right={
-        <IconButton
+        <HeaderButton
           icon="info"
           label={t('sleepHome.about')}
           testID="sleep-about"

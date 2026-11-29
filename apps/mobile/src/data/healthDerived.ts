@@ -155,7 +155,7 @@ function seconds(key: 'asleepH' | 'sleepNeedH' | 'sleepDebtH'): CatalogueItem['r
 const none: CatalogueItem['read'] = () => ({ kind: 'none' });
 
 export const CATALOGUE: readonly CatalogueItem[] = [
-  { id: 'readiness', term: 'readiness', labelKey: 'score.readiness', category: 'readiness', level: 'B', href: '/recovery', read: numeric('readiness', 0, null) },
+  { id: 'readiness', term: 'readiness', labelKey: 'score.readiness', category: 'readiness', level: 'B', href: '/readiness', read: numeric('readiness', 0, null) },
   { id: 'hrv', term: 'hrv', labelKey: 'metric.hrv', category: 'readiness', level: 'B', href: '/recovery/metric/hrv', read: numeric('hrv', 0, 'unit.ms') },
   { id: 'rhr', term: 'restingHr', labelKey: 'metric.restingHr', category: 'readiness', level: 'B', href: '/recovery/metric/rhr', read: numeric('restingHr', 0, 'unit.bpm') },
   { id: 'resp', term: 'respiratoryRate', labelKey: 'metric.respiratoryRate', category: 'readiness', level: 'B', href: '/recovery/metric/resp', read: numeric('respiratoryRate', 1, 'unit.perMin') },
@@ -167,7 +167,7 @@ export const CATALOGUE: readonly CatalogueItem[] = [
   { id: 'need', term: 'sleepNeed', labelKey: 'metric.need', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepNeedH') },
   { id: 'debt', term: 'sleepDebt', labelKey: 'metric.debt', category: 'sleep', level: 'B', href: '/sleep/need', read: seconds('sleepDebtH') },
   { id: 'consistency', term: 'consistency', labelKey: 'metric.consistency', category: 'sleep', level: 'C', href: '/sleep/trends', read: numeric('consistency', 0, 'unit.percent') },
-  { id: 'load', term: 'load', labelKey: 'score.load', category: 'load', level: 'B', href: '/load', read: numeric('load', 1, null) },
+  { id: 'load', term: 'load', labelKey: 'score.load', category: 'load', level: 'B', href: '/training', read: numeric('load', 1, null) },
   { id: 'steps', term: 'steps', labelKey: 'metric.steps', category: 'load', level: 'A', href: '/steps', read: numeric('steps', 0, null) },
   {
     id: 'heartRate24h',

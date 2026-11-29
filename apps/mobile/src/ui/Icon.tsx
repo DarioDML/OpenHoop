@@ -20,6 +20,7 @@ export const ICON_PATHS = {
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.5v.5',
   alert: 'M12 11v6M12 7.5v.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
   load: 'M13 2L4 14h7l-1 8 9-12h-7l1-8z',
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7l1-8z',
   trends: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   band: 'M8 3h8l1 4v10l-1 4H8l-1-4V7zM7 9h10M7 15h10',
   bluetooth: 'M7 7l10 10-5 4V3l5 4L7 17',

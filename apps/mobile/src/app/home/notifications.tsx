@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatClock } from '@/lib/format';
 import { localDay, type AlertKind, type InboxEntry } from '@/lib/notificationPlan';
+import { targetOf } from '@/lib/notificationTargets';
 import { alertText } from '@/lib/notificationText';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -46,12 +47,6 @@ function stamp(at: number, today: boolean, language: Language): string {
   const date = new Date(at);
   if (today) return formatClock(Math.floor(at / 1000), deviceTzOffsetS(date));
   return date.toLocaleDateString(language === 'nl' ? 'nl-NL' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-}
-
-function targetOf(kind: AlertKind): Href {
-  if (kind === 'digest') return '/home/morning-brief';
-  if (kind === 'goal') return '/plan';
-  return '/settings/device';
 }
 
 function InboxRow({ entry, today, first, onOpen }: { entry: InboxEntry; today: boolean; first: boolean; onOpen: (entry: InboxEntry) => void }) {

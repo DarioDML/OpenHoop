@@ -5,12 +5,13 @@ import { Pressable, View } from 'react-native';
 import { useAppData } from '@/data/context';
 import { addDays, wearStreak } from '@/data/derived';
 import { formatLongDay, indexOfDay } from '@/data/dailyDerived';
-import { initialOf } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
 import { unreadCount } from '@/lib/notificationPlan';
 import { AppText } from '@/ui/AppText';
+import { BatteryChip, HeaderAvatar } from '@/ui/AppHeader';
 import { Icon } from '@/ui/Icon';
+import { useLayout } from '@/ui/layout';
 import { radius, useTheme } from '@/ui/theme';
 
 interface Props {
@@ -35,28 +36,15 @@ export function ChevronButton({ direction, enabled, onPress, label }: { directio
   );
 }
 
-function BatteryGlyph({ percent }: { percent: number }) {
-  const { colors } = useTheme();
-  const fill = Math.max(0, Math.min(100, percent)) / 100;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <View style={{ width: 19, height: 11, borderRadius: 3, borderWidth: 1.5, borderColor: colors.textMuted, padding: 1.5 }}>
-        <View style={{ width: `${fill * 100}%`, height: '100%', borderRadius: 1, backgroundColor: percent <= 15 ? colors.negative : colors.text }} />
-      </View>
-      <View style={{ width: 2, height: 4, marginLeft: 1, borderRadius: 1, backgroundColor: colors.textMuted }} />
-    </View>
-  );
-}
-
 export function HomeHeader({ days, index }: Props) {
   const { colors } = useTheme();
   const { t, language } = useT();
-  const { userData, device, inbox } = useAppData();
+  const { inbox } = useAppData();
+  const { compact } = useLayout();
   const unread = unreadCount(inbox);
   const day = days[index];
   if (!day) return null;
   const isToday = index === days.length - 1;
-  const initial = initialOf(userData.name);
   const streak = wearStreak(days);
   const prevDay = addDays(day.day, -1);
   const nextDay = addDays(day.day, 1);
@@ -66,28 +54,13 @@ export function HomeHeader({ days, index }: Props) {
     if (targetIsToday) router.replace('/');
     else router.replace(`/day/${target}`);
   };
-  const connectionColor =
-    device.connection === 'connected' || device.connection === 'syncing' ? colors.positive : device.connection === 'connecting' ? colors.warning : colors.textFaint;
   const dayLabel = day.day === todayIso(new Date()) ? t('common.today') : formatLongDay(day.day, language);
+  const side = compact ? { flexGrow: 1, flexShrink: 0 } : { flex: 1 };
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 6 }}>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Pressable
-          testID="avatar"
-          accessibilityRole="button"
-          accessibilityLabel={t('home.profile')}
-          onPress={() => router.push('/profile')}
-          hitSlop={4}
-          style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
-          {initial !== null ? (
-            <AppText variant="bodyStrong" testID="avatar-initial">
-              {initial}
-            </AppText>
-          ) : (
-            <Icon name="user" color={colors.textMuted} size={20} />
-          )}
-        </Pressable>
+    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: compact ? 4 : 6 }}>
+      <View style={{ ...side, flexDirection: 'row', alignItems: 'center', gap: compact ? 6 : 8 }}>
+        <HeaderAvatar />
         {streak > 0 ? (
           <View
             testID="streak-chip"
@@ -101,21 +74,21 @@ export function HomeHeader({ days, index }: Props) {
           </View>
         ) : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: 2 }}>
         <ChevronButton direction="prev" enabled={hasPrev} label={t('home.previousDay')} onPress={() => (isToday ? router.push(`/day/${prevDay}`) : goDay(prevDay, false))} />
         <Pressable
           testID="day-label"
           accessibilityRole="button"
           accessibilityLabel={`${dayLabel}. ${t('home.pickDay')}`}
           onPress={() => router.push('/home/date-picker')}
-          style={{ minHeight: 44, maxWidth: 140, alignItems: 'center', justifyContent: 'center' }}>
-          <AppText variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ letterSpacing: 2.7 }}>
+          style={{ minHeight: 44, maxWidth: 140, flexShrink: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' }}>
+          <AppText variant="screenTitle" testID="day-label-text" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, letterSpacing: 2.7 }}>
             {dayLabel}
           </AppText>
         </Pressable>
         <ChevronButton direction="next" enabled={hasNext} label={t('home.nextDay')} onPress={() => goDay(nextDay, indexOfDay(days, nextDay) === days.length - 1)} />
       </View>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
+      <View style={{ ...side, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: compact ? 4 : 6 }}>
         <Pressable
           testID="bell"
           accessibilityRole="button"
@@ -145,19 +118,7 @@ export function HomeHeader({ days, index }: Props) {
             </View>
           ) : null}
         </Pressable>
-        {device.batteryPercent !== null ? (
-          <View
-            testID="battery-chip"
-            accessible
-            accessibilityLabel={t('home.battery', { percent: device.batteryPercent })}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <AppText variant="label" numeric muted style={{ fontWeight: '600' }}>
-              {device.batteryPercent}%
-            </AppText>
-            <BatteryGlyph percent={device.batteryPercent} />
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: connectionColor }} />
-          </View>
-        ) : null}
+        <BatteryChip />
       </View>
     </View>
   );

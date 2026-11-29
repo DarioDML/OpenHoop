@@ -19,7 +19,7 @@ export function pastDayOf(days: readonly DayRecord[], index: number): string | n
   return days[index]?.day ?? null;
 }
 
-export type DayRoute = '/recovery' | '/load' | '/sleep' | `/recovery/metric/${MetricSlug}`;
+export type DayRoute = '/readiness' | '/training' | '/sleep' | `/recovery/metric/${MetricSlug}`;
 
 export function withDay(path: DayRoute, pastDay: string | null): Href {
   if (pastDay === null) return path;

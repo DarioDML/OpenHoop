@@ -20,12 +20,12 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import LoadScreen from '@/app/load/index';
+import LoadScreen from '@/app/(tabs)/training';
 import LoadTargetScreen from '@/app/load/target';
 import LoadTrendsScreen from '@/app/load/trends';
 import StartActivityScreen from '@/app/activity/start';
 import PregnancyScreen from '@/app/health/pregnancy';
-import RecoveryScreen from '@/app/recovery/index';
+import RecoveryScreen from '@/app/readiness/index';
 
 const PREGNANT: CycleData = { periods: [], symptoms: [], pregnancy: { dueDay: '2027-03-01', createdAt: 1 } };
 const HIDDEN = { ...defaultUserData(), onboardingDone: true, pregnancyPrefs: { hideLoadTargets: true, pauseWeightGoals: true } };
