@@ -70,5 +70,17 @@
   "healthTab.bodyAge": "Body age and healthspan",
   "healthTab.calibrating": "Your ranges show after {count} nights. Nights to go: {left}.",
   "healthTab.bodyRow": "Body",
-  "healthTab.trend": "{name} over the range"
+  "healthTab.trend": "{name} over the range",
+  "metric.awakeHr": "Average awake heart rate",
+  "term.awakeHr.shortName": "Awake HR",
+  "term.awakeHr.full": "Your average heart rate while awake that day",
+  "term.awakeHr.line": "The average of your heart rate over the hours you were awake.",
+  "term.awakeHr.body": "The average of your heart rate over the waking hours of the day, from the band. OpenHoop needs at least 4 hours awake to give it. It is the reference for the heart-rate dip during sleep.",
+  "hr.awake.title": "Average awake heart rate",
+  "hr.awake.note": "The reference for your heart-rate dip during sleep.",
+  "hr.awake.none": "Needs at least 4 hours awake with heart rate",
+  "hr.motion.title": "Movement · g",
+  "hr.motion.none": "No movement stored for this window.",
+  "hr.motion.label": "Movement through the window",
+  "hr.live.title": "Live"
 }

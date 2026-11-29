@@ -45,6 +45,7 @@ export const TERM_IDS = [
   'vo2max',
   'sessionLoad',
   'heartRate',
+  'awakeHr',
 ] as const;
 export type TermId = (typeof TERM_IDS)[number];
 
@@ -96,6 +97,7 @@ export const TERM_NAMES: Readonly<Record<TermId, TermNameKeys>> = {
   vo2max: { name: 'health.vo2max.title', shortName: 'term.vo2max.shortName' },
   sessionLoad: { name: 'metric.sessionLoad', shortName: 'term.sessionLoad.shortName' },
   heartRate: { name: 'metric.heartRate', shortName: 'term.heartRate.shortName' },
+  awakeHr: { name: 'metric.awakeHr', shortName: 'term.awakeHr.shortName' },
   level: { name: 'profile.level.title', shortName: 'term.level.shortName' },
 };
 
