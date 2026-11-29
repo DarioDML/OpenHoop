@@ -11,6 +11,7 @@
     "./thresholds": "./src/thresholds.ts",
     "./calculations": "./src/calculations.ts",
     "./regularity": "./src/day/regularity.ts",
+    "./night-need": "./src/day/nightNeed.ts",
     "./cuff-readings": "./src/cuffReadings.ts",
     "./ecg-symptoms": "./src/ecgSymptoms.ts",
     "./versions": "./src/versions.ts",

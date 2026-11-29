@@ -1,5 +1,6 @@
-import { DEFAULT_CALIBRATION, STAGE_EPOCH_S, STRESS_HIGH_FROM, STRESS_MIN_DAY_WINDOWS, STRESS_WINDOW_S, strainNeedMs, type Calibration, type SleepStage, type StageTotals } from '@openhoop/analytics';
+import { DEFAULT_CALIBRATION, STAGE_EPOCH_S, STRESS_HIGH_FROM, STRESS_MIN_DAY_WINDOWS, STRESS_WINDOW_S, sleepNeedMs, strainNeedMs, type Calibration, type SleepStage, type StageTotals } from '@openhoop/analytics';
 import type { DayRecord, SleepPeriodRecord, StageEpochRow } from '@openhoop/core';
+import { nextNightNeedInputs } from '@openhoop/core/night-need';
 
 import { localMinutes, mainNightSpan, planBedtime, sleepEfficiency, type BedtimePlan } from './dailyDerived';
 import { mean } from './derived';
@@ -209,7 +210,7 @@ export interface NeedBreakdown {
 
 const OTHER_TOLERANCE_S = 60;
 
-/** Rebuilds tonight's need the way the pipeline does: baseline + yesterday's debt + load need - yesterday's naps. */
+/** Rebuilds the stored need, which is for the night that ended this day: baseline + the previous day's debt + its load need - its naps. */
 export function needBreakdown(days: readonly DayRecord[], index: number, calibration: Calibration = DEFAULT_CALIBRATION): NeedBreakdown | null {
   const day = days[index];
   const total = day?.sleep.need.value ?? null;
@@ -232,6 +233,23 @@ export function needBreakdown(days: readonly DayRecord[], index: number, calibra
     otherS: Math.abs(other) < OTHER_TOLERANCE_S ? 0 : other,
     load,
     napCount: naps.length,
+  };
+}
+
+export function tonightNeed(days: readonly DayRecord[], index: number, calibration: Calibration = DEFAULT_CALIBRATION): NeedBreakdown | null {
+  const day = days[index];
+  if (day === undefined || day.sleep.need.value === null || day.sleep.debt.value === null) return null;
+  const carried = nextNightNeedInputs(day);
+  const load = day.load.value ?? day.loadSoFar ?? null;
+  return {
+    totalS: sleepNeedMs({ ...carried, load: load ?? 0 }, calibration) / 1000,
+    baselineS: calibration.sleepBaselineMs / 1000,
+    loadS: strainNeedMs(load ?? 0, calibration) / 1000,
+    debtS: carried.debtMs / 1000,
+    napsS: carried.napMs / 1000,
+    otherS: 0,
+    load,
+    napCount: day.sleep.periods.filter((p) => p.nap).length,
   };
 }
 

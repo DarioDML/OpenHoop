@@ -1,4 +1,4 @@
-import { DEFAULT_CALIBRATION, sleepNeedMs, sleepScore, strainNeedMs } from '@openhoop/analytics';
+import { DEFAULT_CALIBRATION, debtMs, sleepNeedMs, sleepScore, strainNeedMs } from '@openhoop/analytics';
 import type { DayRecord, StageEpochRow } from '@openhoop/core';
 
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -22,6 +22,7 @@ import {
   sleepContributors,
   sleepStress,
   sleepTrendStats,
+  tonightNeed,
   typicalStageRanges,
   weakestContributor,
   windDownAt,
@@ -182,6 +183,40 @@ describe('need breakdown', () => {
     expect(breakdown?.loadS).toBe(0);
     expect(breakdown?.otherS).toBeCloseTo(30_000 - 27_834, 6);
     expect(needBreakdown([withNeed(base, { need: derived(null, 'needs-history') })], 0)).toBeNull();
+  });
+});
+
+describe("tonight's need", () => {
+  const today = days[days.length - 1];
+  if (today === undefined) throw new Error('no fixture day');
+  const lastNightNeedS = 7 * 3600 + 45 * 60;
+  const asleepS = 7 * 3600 + 31 * 60;
+  const debtS = debtMs(lastNightNeedS * 1000, asleepS * 1000) / 1000;
+  const nap = { onset: today.start + 14 * 3600, offset: today.start + 14.5 * 3600, asleepS: 1500, inBedS: 1800, nap: true, source: 'detected' as const, editId: null };
+  const night = today.sleep.periods.filter((p) => !p.nap);
+  const shown = (patch: Partial<DayRecord> = {}, periods = night): DayRecord =>
+    withNeed(today, { need: derived(lastNightNeedS), debt: derived(debtS), asleepS, periods }, { load: derived(2.5), loadSoFar: null, ...patch });
+
+  it("carries the debt after last night, today's Load and today's naps into tonight", () => {
+    expect(Math.round(debtS / 60)).toBe(7);
+    const day = shown({}, [...night, nap]);
+    const tonight = tonightNeed([day], 0);
+    const expected = sleepNeedMs({ debtMs: Math.round(debtS * 1000), load: 2.5, napMs: 1_500_000 }) / 1000;
+    expect(tonight).toEqual({ totalS: expected, baselineS: 27_834, loadS: strainNeedMs(2.5) / 1000, debtS, napsS: 1500, otherS: 0, load: 2.5, napCount: 1 });
+    expect(tonight?.totalS).not.toBe(day.sleep.need.value);
+    expect(tonightNeed([shown()], 0)?.totalS).toBeGreaterThan(lastNightNeedS);
+  });
+
+  it('uses the Load so far while today has no full Load yet', () => {
+    const tonight = tonightNeed([shown({ load: derived(null, 'low-coverage'), loadSoFar: 4.2 })], 0);
+    expect(tonight?.load).toBe(4.2);
+    expect(tonight?.totalS).toBe(sleepNeedMs({ debtMs: Math.round(debtS * 1000), load: 4.2, napMs: 0 }) / 1000);
+    expect(tonightNeed([shown({ load: derived(null, 'low-coverage'), loadSoFar: null })], 0)).toMatchObject({ load: null, loadS: 0 });
+  });
+
+  it('has no need for tonight while last night is unknown', () => {
+    expect(tonightNeed([withNeed(today, { need: derived(null, 'no-sleep'), debt: derived(null, 'no-sleep') })], 0)).toBeNull();
+    expect(tonightNeed([], 0)).toBeNull();
   });
 });
 

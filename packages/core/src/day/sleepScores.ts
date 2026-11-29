@@ -15,6 +15,7 @@ import type { Night, SleepStateRun } from '@openhoop/analytics';
 import { phaseAt } from '../wear';
 import type { DayRecord } from '../store/types';
 import { derive, missing } from './derive';
+import { nextNightNeedInputs } from './nightNeed';
 import type { DayInputs } from './inputs';
 import { regularityRuns, regularityWindowEnd } from './regularity';
 import { runSlot } from './shadow';
@@ -91,11 +92,8 @@ export function sleepScores(d: DayInputs): SleepScoresPart {
       hrDip: missing('no-sleep', ALGO.hrDip),
     };
   }
-  const previous = history[history.length - 1] ?? null;
-  const carriedDebtMs = previous !== null && previous.sleep.debt.value !== null ? Math.round(previous.sleep.debt.value * 1000) : 0;
-  const previousLoad = previous?.load.value ?? 0;
-  const napMs = previous === null ? 0 : previous.sleep.periods.reduce((sum, p) => (p.nap ? sum + p.asleepS * 1000 : sum), 0);
-  const needMs = sleepNeedMs({ debtMs: carriedDebtMs, load: previousLoad, napMs }, calibration);
+  const carried = nextNightNeedInputs(history[history.length - 1] ?? null);
+  const needMs = sleepNeedMs(carried, calibration);
   const asleepMs = main.asleepS * 1000;
 
   const earlierNights = history.flatMap((h) => {
@@ -112,7 +110,7 @@ export function sleepScores(d: DayInputs): SleepScoresPart {
     score: derive(score, d.versions.sleepScore.algo),
     stateRuns,
     regularity,
-    bank: bankOf(d, { needS: (needMs - carriedDebtMs) / 1000, asleepS: main.asleepS }),
+    bank: bankOf(d, { needS: (needMs - carried.debtMs) / 1000, asleepS: main.asleepS }),
     hrDip: hrDipOf(d),
   };
 }

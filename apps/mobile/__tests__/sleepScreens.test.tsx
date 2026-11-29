@@ -1,8 +1,9 @@
+import { sleepNeedMs } from '@openhoop/analytics';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { createFixtureDays } from '@/data/fixtureSource';
-import { formatMinutes, mainNightSpan } from '@/data/dailyDerived';
+import { formatHm, formatMinutes, mainNightSpan } from '@/data/dailyDerived';
 import type { HeartRatePoint } from '@/data/types';
 import { defaultUserData, type SavedJetLagPlan, type UserData } from '@/data/userData';
 import { defaultPlan } from '@/data/weeklyPlan';
@@ -78,8 +79,11 @@ describe('Sleep deep dive', () => {
     expect(screen.getByTestId('need-bar')).toBeTruthy();
     expect(screen.getByTestId('need-legend-baseline')).toHaveTextContent(/^Baseline 7:44$/);
     expect(screen.getByTestId('need-legend-load')).toHaveTextContent(/^Load \+\d:\d\d$/);
+    expect(within(screen.getByTestId('link-need')).getByText('Need for this night')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('link-need'));
     expect(mockPush).toHaveBeenCalledWith('/sleep/need');
+    await render(withAppData(<SleepScreen />, 'nl'));
+    expect(within(screen.getByTestId('link-need')).getByText('Behoefte voor deze nacht')).toBeTruthy();
   });
 
   it('shows tonight\'s plan and sets the alarm to the planned wake time', async () => {
@@ -275,6 +279,37 @@ describe('Sleep need', () => {
     expect(screen.getByTestId('need-part-naps-value')).toHaveTextContent(/^−\d:\d\d$/);
     expect(screen.getByTestId('typical-need')).toBeTruthy();
     expect(screen.getByTestId('need-level')).toBeTruthy();
+  });
+
+  it("shows tonight's need with the debt after last night and today's Load", async () => {
+    const lastNightNeedS = 7 * 3600 + 45 * 60;
+    const asleepS = 7 * 3600 + 31 * 60;
+    const debtS = 417;
+    const today = days[days.length - 1];
+    if (today === undefined) throw new Error('no fixture day');
+    const derivedOf = (value: number) => ({ value, reason: null, coverage: 1, algo: 'test@1' });
+    const shown = [
+      ...days.slice(0, -1),
+      {
+        ...today,
+        load: derivedOf(2.5),
+        loadSoFar: null,
+        sleep: { ...today.sleep, need: derivedOf(lastNightNeedS), debt: derivedOf(debtS), asleepS, periods: today.sleep.periods.filter((p) => !p.nap) },
+      },
+    ];
+    const tonightS = sleepNeedMs({ debtMs: debtS * 1000, load: 2.5, napMs: 0 }) / 1000;
+    await render(withAppData(<SleepNeedScreen />, 'en', { days: shown }));
+    expect(screen.getByTestId('need-value')).toHaveTextContent(formatHm(tonightS));
+    expect(formatHm(tonightS)).not.toBe('7:45');
+    expect(screen.getByTestId('need-part-debt-value')).toHaveTextContent('+0:07');
+    expect(screen.getByTestId('need-part-debt')).toHaveTextContent(/Part of last night's shortfall/);
+    expect(screen.getByTestId('need-part-load')).toHaveTextContent(/^Load todayToday's Load so far, 2\.5, adds this\+0:\d\d$/);
+    expect(screen.getByTestId('need-part-naps')).toHaveTextContent(/None logged today/);
+    expect(screen.getByTestId('debt')).toHaveTextContent(/7 min/);
+    await render(withAppData(<SleepNeedScreen />, 'nl', { days: shown }));
+    expect(screen.getByTestId('need-part-load')).toHaveTextContent(/^Belasting vandaagJe belasting van vandaag tot nu, 2,5, voegt dit toe\+0:\d\d$/);
+    expect(screen.getByTestId('need-part-debt')).toHaveTextContent(/Een deel van het tekort van afgelopen nacht/);
+    expect(screen.getByTestId('need-part-naps')).toHaveTextContent(/Vandaag geen dutjes/);
   });
 
   it('says the need waits for a recorded night when there is no sleep', async () => {
