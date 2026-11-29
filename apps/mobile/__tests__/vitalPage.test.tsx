@@ -9,10 +9,16 @@ import { VITAL_SLUGS, type VitalSlug } from '@/ui/daily/metrics';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
+const mockWindow = { width: 360, height: 780, scale: 3, fontScale: 1.3 };
 let mockParams: Record<string, string | string[] | undefined> = {};
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockShare = jest.fn(async (_folder: string, _name: string, _csv: string) => undefined);
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => mockWindow,
+}));
 
 jest.mock('expo-router', () => ({
   router: {
@@ -229,9 +235,11 @@ describe('past days and switching', () => {
 });
 
 describe('Dutch at 360 dp', () => {
-  it('renders every section in Dutch', async () => {
+  it('renders every section in Dutch with the title kept whole', async () => {
     mockParams = { vital: 'respiratory-rate' };
     await render(withAppData(<VitalScreen />, 'nl', series));
+    expect(screen.getByTestId('range-label').props.accessibilityLabel).toBeTruthy();
+    for (const key of ['range-day', 'range-week', 'range-month', 'range-6m', 'range-year'] as const) expect(screen.getByTestId(key)).toBeTruthy();
     expect(screen.getByText(translate('nl', 'vital.method.title'))).toBeTruthy();
     expect(screen.getByText(translate('nl', 'vital.also.title'))).toBeTruthy();
   });
