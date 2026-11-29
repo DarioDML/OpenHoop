@@ -1,0 +1,284 @@
+import { existsSync } from 'fs';
+import { join } from 'path';
+
+import { buildSearchIndex, entryHref, search, type SearchEntry } from '@/data/searchIndex';
+import { CATALOGUE } from '@/data/healthDerived';
+import { SETTINGS } from '@/ui/settings/settingsIndex';
+import { TERM_IDS, termName } from '@/data/terms';
+import { translate } from '@/i18n';
+import type { TFunction } from '@/i18n/useT';
+import type { Language } from '@/data/types';
+
+const APP_DIR = join(__dirname, '..', 'src', 'app');
+
+function tFor(language: Language): TFunction {
+  return (key, params) => translate(language, key, params);
+}
+
+function indexFor(language: Language): SearchEntry[] {
+  return buildSearchIndex({ t: tFor(language), language });
+}
+
+function paths(results: readonly SearchEntry[]): string[] {
+  return results.map((entry) => entry.path);
+}
+
+function routeExists(path: string): boolean {
+  const vital = /^\/health\/vital\/[a-z-]+$/.test(path);
+  if (vital) return existsSync(join(APP_DIR, 'health', 'vital', '[vital].tsx'));
+  const tabs = ['/sleep', '/training', '/health'];
+  if (tabs.includes(path)) return existsSync(join(APP_DIR, '(tabs)', `${path.slice(1)}.tsx`));
+  if (path === '/') return existsSync(join(APP_DIR, '(tabs)', 'index.tsx'));
+  const rel = path.slice(1);
+  return existsSync(join(APP_DIR, `${rel}.tsx`)) || existsSync(join(APP_DIR, rel, 'index.tsx'));
+}
+
+describe('search index', () => {
+  const en = indexFor('en');
+  const nl = indexFor('nl');
+
+  it.each([
+    ['en', 'blood oxygen'],
+    ['en', 'SpO2'],
+    ['en', 'spo₂'],
+    ['nl', 'zuurstof'],
+    ['nl', 'SpO2'],
+    ['nl', 'blood oxygen'],
+  ] as const)('%s "%s" finds the blood oxygen page first', (language, query) => {
+    const results = search(language === 'en' ? en : nl, query);
+    expect(results[0]?.path).toBe('/health/vital/blood-oxygen');
+    expect(results[0]?.label).toBe(termName('spo2', tFor(language)));
+  });
+
+  it('"units" finds the units setting', () => {
+    const results = search(en, 'units');
+    const setting = results.find((entry) => entry.kind === 'setting');
+    expect(setting?.label).toBe(translate('en', 'set.units'));
+    expect(setting?.id).toBe('setting-units');
+  });
+
+  it('"eenheden" finds the units setting in Dutch', () => {
+    expect(search(nl, 'eenheden').some((entry) => entry.id === 'setting-units')).toBe(true);
+  });
+
+  it('indexes every setting and every glossary term', () => {
+    for (const setting of SETTINGS) expect(en.some((entry) => entry.id === `setting-${setting.id}`)).toBe(true);
+    for (const id of TERM_IDS) expect(en.some((entry) => entry.id === `term-${id}`)).toBe(true);
+  });
+
+  it('names every metric through its term', () => {
+    for (const entry of en) {
+      if (entry.term === undefined || entry.kind === 'setting') continue;
+      expect(entry.label).toBe(termName(entry.term, tFor('en')));
+    }
+    for (const entry of nl) {
+      if (entry.term === undefined || entry.kind === 'setting') continue;
+      expect(entry.label).toBe(termName(entry.term, tFor('nl')));
+    }
+  });
+
+  it('points every entry at a route that exists', () => {
+    for (const entry of en) expect([entry.id, routeExists(entry.path)]).toEqual([entry.id, true]);
+  });
+
+  it('gives every entry a unique id', () => {
+    expect(new Set(en.map((entry) => entry.id)).size).toBe(en.length);
+  });
+
+  it('returns nothing for an empty query and for nonsense', () => {
+    expect(search(en, '')).toEqual([]);
+    expect(search(en, '   ')).toEqual([]);
+    expect(search(en, 'xqzvw')).toEqual([]);
+  });
+
+  it('folds accents and ignores filler words', () => {
+    expect(search(nl, 'paraatheid')[0]?.path).toBe('/readiness');
+    expect(search(en, 'the heart rate variability')[0]?.path).toBe('/health/vital/hrv');
+    expect(search(nl, 'Huidtemperatúúr')[0]?.path).toBe('/health/vital/skin-temperature');
+  });
+
+  it('puts a metric before its glossary entry and drops the duplicate', () => {
+    const results = search(en, 'resting heart rate');
+    expect(results[0]?.path).toBe('/health/vital/resting-heart-rate');
+    expect(results.some((entry) => entry.id === 'term-restingHr')).toBe(false);
+  });
+
+  it('keeps a glossary entry when only its description matches', () => {
+    const results = search(en, 'artefacts');
+    expect(results.map((entry) => entry.id)).toContain('term-beatQuality');
+    expect(results.find((entry) => entry.id === 'term-beatQuality')?.href).toEqual({ pathname: '/settings/terms', params: { q: termName('beatQuality', tFor('en')) } });
+  });
+
+  it('keeps the viewed day on pages that take one', () => {
+    const vital = search(en, 'blood oxygen')[0];
+    expect(vital?.takesDay).toBe(true);
+    if (vital === undefined) return;
+    expect(entryHref(vital, '2026-11-20')).toEqual({ pathname: '/health/vital/blood-oxygen', params: { day: '2026-11-20' } });
+    expect(entryHref(vital, null)).toBe(vital.href);
+    const consistency = en.find((entry) => entry.id === 'metric-consistency');
+    expect(consistency === undefined ? null : entryHref(consistency, '2026-11-20')).toEqual({ pathname: '/sleep', params: { range: 'week', day: '2026-11-20' } });
+  });
+
+  it('does not add a day to pages that do not take one', () => {
+    const band = en.find((entry) => entry.id === 'page-bandRaw');
+    expect(band?.takesDay).toBe(false);
+    if (band === undefined) return;
+    expect(entryHref(band, '2026-11-20')).toBe(band.href);
+  });
+
+  it('keeps the page of every setting that has one', () => {
+    for (const setting of SETTINGS) {
+      if (setting.href === undefined) continue;
+      expect([setting.id, en.find((entry) => entry.id === `setting-${setting.id}`)?.href]).toEqual([setting.id, setting.href]);
+    }
+  });
+
+  it('gives every metric list row exactly one entry', () => {
+    for (const item of CATALOGUE) expect([item.id, en.filter((entry) => entry.catalogueId === item.id).length]).toEqual([item.id, 1]);
+  });
+
+  it('finds the week review with its goals and both reports', () => {
+    expect(search(en, 'week review')[0]?.href).toEqual({ pathname: '/week', params: { range: 'week' } });
+    expect(search(en, 'goals').map((entry) => entry.path)).toContain('/week');
+    expect(search(nl, 'maandrapport')[0]?.href).toEqual({ pathname: '/week', params: { range: 'month' } });
+    expect(search(nl, 'weekterugblik')[0]?.path).toBe('/week');
+  });
+
+  it('opens a setting without its own page on You, filtered to that row', () => {
+    const units = en.find((entry) => entry.id === 'setting-units');
+    expect(units?.href).toEqual({ pathname: '/you', params: { q: translate('en', 'set.units') } });
+    const glossary = en.find((entry) => entry.id === 'setting-glossary');
+    expect(glossary?.href).toBe('/settings/terms');
+  });
+
+  const CHECKLIST: readonly (readonly [number, string, string])[] = [
+    [1, 'readiness', '/readiness'],
+    [2, 'sleep score', '/sleep'],
+    [3, 'load', '/training'],
+    [4, 'what counts', '/readiness'],
+    [5, 'unusual night', '/readiness'],
+    [6, 'hrv 7-day average', '/health/vital/hrv'],
+    [7, 'behaviour impacts', '/journal'],
+    [8, 'load the day before', '/journal'],
+    [9, 'morning brief', '/home/morning-brief'],
+    [10, 'evening review', '/home/evening-review'],
+    [11, 'time asleep', '/sleep'],
+    [12, 'time in bed', '/sleep'],
+    [13, 'wake time', '/sleep'],
+    [14, 'sleep stages', '/sleep'],
+    [15, 'restorative sleep', '/sleep'],
+    [16, 'sleep efficiency', '/sleep'],
+    [17, 'latency', '/sleep'],
+    [18, 'disturbances', '/sleep'],
+    [19, 'contributors', '/sleep'],
+    [20, 'sleep need', '/sleep/need'],
+    [21, 'sleep debt', '/sleep/need'],
+    [22, 'sleep bank', '/sleep/need'],
+    [23, 'consistency', '/sleep'],
+    [24, 'regularity', '/sleep'],
+    [25, 'heart rate through the night', '/sleep'],
+    [26, 'heart-rate dip', '/sleep'],
+    [27, 'naps', '/sleep'],
+    [28, 'your night', '/sleep'],
+    [29, 'planned bedtime', '/sleep/tonight'],
+    [30, 'alarm', '/sleep/tonight'],
+    [31, 'wind-down', '/sleep/tonight'],
+    [32, 'jet lag', '/sleep/tonight'],
+    [33, 'edit sleep', '/sleep/edit'],
+    [34, 'hrv', '/health/vital/hrv'],
+    [35, 'beats set aside', '/health/vital/hrv'],
+    [36, 'resting heart rate', '/health/vital/resting-heart-rate'],
+    [37, 'respiratory rate', '/health/vital/respiratory-rate'],
+    [38, 'blood oxygen', '/health/vital/blood-oxygen'],
+    [39, 'skin temperature', '/health/vital/skin-temperature'],
+    [40, 'skin temperature change', '/health/vital/skin-temperature'],
+    [41, 'vitals within your range', '/health'],
+    [42, 'heart rate', '/health/heart-rate'],
+    [43, 'live heart rate', '/health/heart-rate'],
+    [44, 'ecg', '/health/ecg'],
+    [45, 'blood pressure', '/health/blood-pressure'],
+    [46, 'rhythm alerts', '/health/irregular-rhythm'],
+    [47, 'stress', '/health/stress'],
+    [48, 'breathing', '/health/breathing'],
+    [49, 'load target', '/training/target'],
+    [50, 'load trend', '/training'],
+    [51, 'heart-rate zones', '/training'],
+    [52, 'activities', '/training'],
+    [53, 'workout', '/training'],
+    [54, 'route map', '/training'],
+    [55, 'heart-rate recovery', '/training/recovery'],
+    [56, 'steps', '/training/steps'],
+    [57, 'brisk minutes', '/training/steps'],
+    [58, 'calories', '/training/calories'],
+    [59, 'active minutes', '/training'],
+    [60, 'time worn', '/band'],
+    [61, 'wear streak', '/you'],
+    [62, 'weekly plan', '/week'],
+    [63, 'weekly report', '/week'],
+    [64, 'monthly report', '/week'],
+    [65, 'strength', '/strength'],
+    [66, 'volume', '/strength'],
+    [67, 'sets reps', '/strength'],
+    [68, 'rpe', '/strength'],
+    [69, 'personal records', '/strength'],
+    [70, 'tempo', '/strength'],
+    [71, 'strength heart rate', '/strength'],
+    [72, 'saved workouts', '/strength'],
+    [73, 'vo2 max', '/health/vo2max'],
+    [74, 'body age', '/health/body-age'],
+    [75, 'pace of aging', '/health/body-age'],
+    [76, 'healthspan', '/health/body-age'],
+    [77, 'weight', '/health/body-composition'],
+    [78, 'body fat', '/health/body-composition'],
+    [79, 'height', '/you/edit'],
+    [80, 'lab markers', '/health/labs'],
+    [81, 'biomarker', '/health/labs'],
+    [82, 'add lab results', '/health/labs'],
+    [83, 'cycle', '/health/cycle'],
+    [84, 'symptoms', '/health/symptoms'],
+    [85, 'pregnancy', '/health/pregnancy'],
+    [86, 'journal', '/journal'],
+    [87, 'notes', '/journal'],
+    [88, 'battery', '/band'],
+    [89, 'charging', '/band'],
+    [90, 'battery health', '/band'],
+    [91, 'connection', '/band'],
+    [92, 'last sync', '/band'],
+    [93, 'firmware', '/band'],
+    [94, 'on wrist', '/band'],
+    [95, 'restarts', '/band/diagnostics'],
+    [96, 'history lock', '/band'],
+    [97, 'signal strength', '/band'],
+    [98, 'battery pack', '/band/battery-pack'],
+    [99, 'band configuration', '/band/configuration'],
+    [100, 'wear location', '/band'],
+    [101, 'find band', '/band'],
+    [102, 'ppg', '/band/raw'],
+    [103, 'accelerometer', '/band/raw'],
+    [104, 'packet log', '/band/raw'],
+    [105, 'algorithm versions', '/band/diagnostics'],
+    [106, 'self-test', '/band/diagnostics'],
+    [107, 'system states', '/band/diagnostics'],
+    [108, 'phone storage', '/you/data'],
+    [109, 'accuracy', '/you/accuracy'],
+    [110, 'calculation method', '/you/accuracy'],
+    [111, 'imported official data', '/you/data'],
+    [112, 'data levels', '/you/accuracy'],
+    [113, 'donate', '/settings/donate-data'],
+    [114, 'badges', '/you/achievements'],
+    [115, 'lifetime totals', '/you'],
+    [116, 'notifications inbox', '/home/notifications'],
+    [117, 'widgets', '/home/widgets'],
+    [118, 'health connect', '/you'],
+    [119, 'local-only', '/you'],
+    [120, 'coach', '/coach'],
+  ];
+
+  it('covers all 120 checklist data points', () => {
+    expect(CHECKLIST.map(([row]) => row)).toEqual(Array.from({ length: 120 }, (_, i) => i + 1));
+  });
+
+  it.each(CHECKLIST)('checklist row %i: "%s" opens %s', (_row, query, path) => {
+    expect(paths(search(en, query))).toContain(path);
+  });
+});

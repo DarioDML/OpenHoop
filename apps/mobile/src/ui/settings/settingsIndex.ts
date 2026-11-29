@@ -183,7 +183,7 @@ const FILLER: ReadonlySet<string> = new Set([
 
 export function foldText(text: string): string {
   return text
-    .normalize('NFD')
+    .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ');
@@ -194,7 +194,7 @@ function haystack(setting: SettingDescriptor, t: TFunction): string {
   return foldText(parts.join(' '));
 }
 
-function queryWords(query: string): string[] {
+export function queryWords(query: string): string[] {
   const words = foldText(query).split(' ').filter((word) => word !== '');
   const meaningful = words.filter((word) => word.length > 1 && !FILLER.has(word));
   return meaningful.length > 0 ? meaningful : words;
