@@ -1,0 +1,118 @@
+import { HRV_WINDOW_S, median, respiratoryWindows, rmssdSeries } from '@openhoop/analytics';
+import type { SampleRow } from '@openhoop/core';
+
+import { localTime } from './historySamples';
+
+export const NIGHT_STEP_S = 300;
+
+export interface HrvPoint {
+  t: number;
+  ms: number;
+}
+
+export interface SkinTempPoint {
+  t: number;
+  c: number;
+}
+
+export interface MotionPoint {
+  t: number;
+  g: number;
+}
+
+export interface RespiratoryPoint {
+  t: number;
+  perMin: number;
+}
+
+export interface SeriesPoint {
+  t: number;
+  value: number;
+}
+
+type TzOffsetOf = (unixS: number) => number;
+
+function round(value: number, digits: number): number {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+function historyBetween(rows: readonly SampleRow[], fromS: number, toS: number): SampleRow[] {
+  return rows.filter((row) => row.source === 'history' && row.t >= fromS && row.t < toS);
+}
+
+function buckets(rows: readonly SampleRow[], fromS: number, toS: number, stepS: number): Map<number, SampleRow[]> {
+  const out = new Map<number, SampleRow[]>();
+  for (const row of historyBetween(rows, fromS, toS)) {
+    const start = fromS + Math.floor((row.t - fromS) / stepS) * stepS;
+    const list = out.get(start);
+    if (list === undefined) out.set(start, [row]);
+    else list.push(row);
+  }
+  return new Map([...out.entries()].sort((a, b) => a[0] - b[0]));
+}
+
+function bucketMeans(rows: readonly SampleRow[], fromS: number, toS: number, stepS: number, pick: (row: SampleRow) => number | null, digits: number): SeriesPoint[] {
+  const out: SeriesPoint[] = [];
+  for (const [t, list] of buckets(rows, fromS, toS, stepS)) {
+    let sum = 0;
+    let n = 0;
+    for (const row of list) {
+      const value = pick(row);
+      if (value === null) continue;
+      sum += value;
+      n++;
+    }
+    if (n > 0) out.push({ t, value: round(sum / n, digits) });
+  }
+  return out;
+}
+
+export function hrvSeriesOf(rows: readonly SampleRow[], fromS: number, toS: number): HrvPoint[] {
+  return rmssdSeries(historyBetween(rows, fromS, toS), HRV_WINDOW_S).map((p) => ({ t: p.t, ms: round(p.rmssd, 1) }));
+}
+
+export function skinTempSeriesOf(rows: readonly SampleRow[], fromS: number, toS: number, stepS: number = NIGHT_STEP_S): SkinTempPoint[] {
+  return bucketMeans(rows, fromS, toS, stepS, (row) => row.skinTempC, 2).map((p) => ({ t: p.t, c: p.value }));
+}
+
+export function motionSeriesOf(rows: readonly SampleRow[], fromS: number, toS: number, stepS: number = NIGHT_STEP_S): MotionPoint[] {
+  return bucketMeans(rows, fromS, toS, stepS, (row) => row.motionG, 3).map((p) => ({ t: p.t, g: p.value }));
+}
+
+export function respiratorySeriesOf(rows: readonly SampleRow[], fromS: number, toS: number, stepS: number = NIGHT_STEP_S): RespiratoryPoint[] {
+  const out: RespiratoryPoint[] = [];
+  for (const [t, list] of buckets(rows, fromS, toS, stepS)) {
+    const rr: number[] = [];
+    for (const row of list) for (const x of row.rr) rr.push(x);
+    const rates = respiratoryWindows(rr)
+      .map((w) => w.breathsPerMin)
+      .filter((v): v is number => v !== null);
+    const value = median(rates);
+    if (value !== null) out.push({ t, perMin: round(value, 1) });
+  }
+  return out;
+}
+
+export function beatIntervalsCsvOf(rows: readonly SampleRow[], fromS: number, toS: number, tzOffsetOf: TzOffsetOf): string {
+  const lines = ['local_time,unix_s,rr_ms'];
+  const ordered = historyBetween(rows, fromS, toS).sort((a, b) => a.t - b.t);
+  for (const row of ordered) {
+    const time = localTime(row.t, tzOffsetOf(row.t));
+    for (const rr of row.rr) lines.push(`${time},${row.t},${rr}`);
+  }
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export function seriesCsv(column: string, points: readonly SeriesPoint[], tzOffsetOf: TzOffsetOf): string {
+  const lines = [`local_time,unix_s,${column}`, ...points.map((p) => `${localTime(p.t, tzOffsetOf(p.t))},${p.t},${p.value}`)];
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export function beatIntervalsFileName(day: string): string {
+  return `openhoop-beat-intervals-${day}.csv`;
+}
+
+export function nightSeriesFileName(slug: string, day: string): string {
+  return `openhoop-${slug}-${day}.csv`;
+}

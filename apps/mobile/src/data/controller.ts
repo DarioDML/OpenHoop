@@ -118,6 +118,7 @@ import {
   updateJournalNote,
   type BandModel,
   type BandStatus,
+  type SampleRow,
   type StageEpochRow,
   type BatteryPackState,
   type HeldChunk,
@@ -232,6 +233,7 @@ import { removeCsvFolder, shareCsvFile } from './csvShare';
 import { bandEventViews } from './bandEvents';
 import { SignalMemory } from './bandSignal';
 import { historySamplesCsv, historySamplesFileName, historySamplesView, latestMainNight, type HistorySamplesView, type MainNight } from './historySamples';
+import { beatIntervalsCsvOf, hrvSeriesOf, motionSeriesOf, respiratorySeriesOf, skinTempSeriesOf, type HrvPoint, type MotionPoint, type RespiratoryPoint, type SkinTempPoint } from './nightSeries';
 import { removeLeftoverEcgFiles } from './ecgShare';
 import { wipedState } from './wipe';
 import {
@@ -2242,6 +2244,27 @@ export class AppController {
     return points;
   };
 
+  private async samplesFor(fromS: number, toS: number): Promise<SampleRow[]> {
+    const row = this.deviceRow;
+    if (this.app === null || row === null || toS <= fromS) return [];
+    try {
+      return await this.app.store.samplesBetween(row.id, fromS, toS);
+    } catch {
+      return [];
+    }
+  }
+
+  hrvSeries = async (fromS: number, toS: number): Promise<HrvPoint[]> => hrvSeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
+
+  skinTempSeries = async (fromS: number, toS: number): Promise<SkinTempPoint[]> => skinTempSeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
+
+  motionSeries = async (fromS: number, toS: number): Promise<MotionPoint[]> => motionSeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
+
+  respiratorySeries = async (fromS: number, toS: number): Promise<RespiratoryPoint[]> => respiratorySeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
+
+  beatIntervalsCsv = async (fromS: number, toS: number): Promise<string> =>
+    beatIntervalsCsvOf(await this.samplesFor(fromS, toS), fromS, toS, (t) => deviceTzOffsetS(new Date(t * 1000)));
+
   sleepStagesBetween = async (fromS: number, toS: number): Promise<StageEpochRow[]> => {
     const row = this.deviceRow;
     if (this.app === null || row === null || toS <= fromS) return [];
@@ -2946,6 +2969,11 @@ export class AppController {
       strengthActions: this.strengthActionSet,
       heartRateBetween: this.heartRateBetween,
       spo2Between: this.spo2Between,
+      hrvSeries: this.hrvSeries,
+      skinTempSeries: this.skinTempSeries,
+      motionSeries: this.motionSeries,
+      respiratorySeries: this.respiratorySeries,
+      beatIntervalsCsv: this.beatIntervalsCsv,
       sleepStagesBetween: this.sleepStagesBetween,
       routeFor: this.routeFor,
       saveSleepEdit: this.saveSleepEdit,
