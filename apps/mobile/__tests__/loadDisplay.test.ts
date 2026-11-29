@@ -22,6 +22,15 @@ describe('loadDisplay', () => {
     expect(formatLoad(12.6, 'nl')).toBe('60');
   });
 
+  it('treats non-finite input like a missing value', () => {
+    expect(toDisplayLoad(Number.NaN)).toBe(0);
+    expect(toDisplayLoad(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(toDisplayLoadOrNull(Number.NaN)).toBeNull();
+    expect(toDisplayLoadOrNull(Number.NEGATIVE_INFINITY)).toBeNull();
+    expect(formatLoad(Number.NaN, 'en')).toBe('–');
+    expect(formatLoad(Number.POSITIVE_INFINITY, 'nl')).toBe('–');
+  });
+
   it('scales ranges and thresholds', () => {
     expect(displayLoadRange(7, 10.5)).toEqual({ low: 33, high: 50 });
     expect(displayLoadThreshold(7)).toBe(33);

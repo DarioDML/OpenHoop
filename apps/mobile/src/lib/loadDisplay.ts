@@ -7,6 +7,7 @@ import { formatNumber } from './format';
 export const LOAD_DISPLAY_MAX = 100;
 
 export function toDisplayLoad(load: number): number {
+  if (!Number.isFinite(load)) return 0;
   return Math.min(LOAD_DISPLAY_MAX, Math.max(0, Math.round((load * LOAD_DISPLAY_MAX) / LOAD_MAX)));
 }
 
@@ -15,11 +16,12 @@ export function scaleLoadDifference(difference: number): number {
 }
 
 export function toDisplayLoadOrNull(load: number | null): number | null {
-  return load === null ? null : toDisplayLoad(load);
+  return load === null || !Number.isFinite(load) ? null : toDisplayLoad(load);
 }
 
 export function formatLoad(load: number | null, language: Language): string {
-  return load === null ? '–' : formatNumber(toDisplayLoad(load), 0, language);
+  const shown = toDisplayLoadOrNull(load);
+  return shown === null ? '–' : formatNumber(shown, 0, language);
 }
 
 export function displayLoadRange(low: number, high: number): { low: number; high: number } {
