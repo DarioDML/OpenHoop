@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openStore } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import type { MetricReport } from '@openhoop/core';
-import { formatMetric } from '../src/commands/compare';
+import { formatMetric, offNightLine } from '../src/commands/compare';
 
 const ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const MAIN = join(ROOT, 'apps', 'cli', 'src', 'main.ts');
@@ -394,5 +394,12 @@ describe('compare formatting', () => {
     expect(lines.some((line) => /median 75.*67\.5.*82\.5/.test(line))).toBe(true);
     const withNights = formatMetric(report, true);
     expect(withNights.some((line) => line.includes('2026-03-02'))).toBe(true);
+  });
+
+  it('offNightLine prints the unusual-night rate against the healthy-control rate', () => {
+    expect(offNightLine({ nights: 90, perThirty: 1 })).toBe(
+      '  Unusual nights: 1.00 first alerts per 30 nights over 90 nights (Mishra et al. 2020: 0.66 alarms a month in 73 healthy controls)',
+    );
+    expect(offNightLine({ nights: 0, perThirty: 0 })).toBe('  Unusual nights: no nights with a usual range yet');
   });
 });

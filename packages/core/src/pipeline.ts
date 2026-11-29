@@ -23,6 +23,7 @@ import { activeAlgos, shadowCollector } from './day/shadow';
 import type { ShadowDay } from './day/shadow';
 import { nightValues } from './day/night';
 import { readinessValues } from './day/readiness';
+import { recoveryValues } from './day/recovery';
 import { skinValues } from './day/skin';
 import { sleepScores } from './day/sleepScores';
 import { daySummary } from './day/summary';
@@ -368,6 +369,7 @@ async function computeDay(
   const skin = skinValues(d);
   const scores = sleepScores(d);
   const readinessPart = readinessValues(d, night.part, scores.score);
+  const recovery = recoveryValues(d, night.part, skin);
   const { workouts, activeMinutes, stress, ...effort } = effortValues(d, night.restingHrTonight);
   const summary = daySummary(d);
 
@@ -392,6 +394,7 @@ async function computeDay(
     ...night.part,
     ...skin,
     ...readinessPart,
+    ...recovery,
     ...effort,
     ...summary,
     workouts,

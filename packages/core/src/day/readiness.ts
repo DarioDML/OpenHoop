@@ -14,7 +14,7 @@ function readinessHistory(history: readonly DayRecord[]): ReadinessNight[] {
     const hrv = d.hrv.value;
     const score = d.sleep.score.value;
     const rhr = d.restingHr.value;
-    if (hrv !== null && score !== null && rhr !== null) out.push({ hrv, sleepScore: score, rhr });
+    if (hrv !== null && score !== null && rhr !== null) out.push({ hrv, sleepScore: score, rhr, flagged: d.offNight?.flagged === true });
   }
   return out;
 }

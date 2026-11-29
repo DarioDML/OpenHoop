@@ -1,4 +1,4 @@
-import { CANDIDATE_METRICS, READINESS_BASELINE_Z, compareCandidates, isCandidateMetric, listVendorData } from '@openhoop/core';
+import { CANDIDATE_METRICS, READINESS_BASELINE_Z, compareCandidates, isCandidateMetric, listVendorData, offNightRate } from '@openhoop/core';
 import type { CandidateMetric, FitParams, MetricReport, VersionReport } from '@openhoop/core';
 import { UsageError } from '../args';
 import type { Command, CommandResult } from '../command';
@@ -47,6 +47,13 @@ function versionRow(v: VersionReport): string[] {
   ];
 }
 
+const HEALTHY_ALARMS_PER_MONTH = 0.66;
+
+export function offNightLine(rate: { nights: number; perThirty: number }): string {
+  if (rate.nights === 0) return '  Unusual nights: no nights with a usual range yet';
+  return `  Unusual nights: ${rate.perThirty.toFixed(2)} first alerts per 30 nights over ${rate.nights} nights (Mishra et al. 2020: ${HEALTHY_ALARMS_PER_MONTH} alarms a month in 73 healthy controls)`;
+}
+
 export function formatMetric(report: MetricReport, nights: boolean): string[] {
   const lines = [
     `${NAMES[report.metric]} (${report.metric}): ${report.shared} shared nights, ${report.fitNights} fit, ${report.heldOutNights} held out`,
@@ -86,9 +93,11 @@ async function run(ctx: Context): Promise<CommandResult> {
   const report = await compareCandidates(store, vendor, { deviceId: device.id, profile, tzOffsetS: ctx.tzOffsetS });
   const metrics = metric === undefined ? report.metrics : report.metrics.filter((m) => m.metric === metric);
   ctx.log(`Nights ${report.from ?? '-'} to ${report.to ?? '-'}; the older two-thirds fit, the newest third is held out.`);
+  const stored = report.from === null || report.to === null ? [] : await store.listDays(device.id, report.from, report.to);
   for (const m of metrics) {
     ctx.log('');
     for (const line of formatMetric(m, nights)) ctx.log(line);
+    if (m.metric === 'readiness') ctx.log(offNightLine(offNightRate(stored)));
   }
   return { json: { deviceId: device.id, ...report, metrics } };
 }

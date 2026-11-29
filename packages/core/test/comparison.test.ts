@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Profile } from '@openhoop/analytics';
-import { ALGO } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO } from '@openhoop/analytics';
 import { READINESS_BASELINE_Z, SLOTS, buildReport, compareCandidates, openStore, recomputeDays } from '../src/index';
 import type { ActiveAlgos, FitRow, MetricReport, ShadowDay, ShadowValue, Slots, VendorCycle, VendorData } from '../src/index';
 import { blankDay } from './dayFactory';
@@ -127,7 +127,7 @@ describe('comparison', () => {
 
   it('skin temperature compares the deviation with the official values through the same baseline rule', () => {
     const abs = [33.0, 33.2, 33.4, 33.1, 33.3, 33.6];
-    const days = abs.map((_, i) => day(i, { skinTemp: [entry(ALGO.skinTemp, i < 3 ? null : 0.1 * i)] }));
+    const days = abs.map((_, i) => day(i, { skinTemp: [entry(ALGO.skinTemp, i < 3 ? null : 0.1 * i), entry(CANDIDATE_ALGO.skinTemp, i < 3 ? null : 0.1 * i)] }));
     const vendor = vendorOf(days.map((d, i) => cycle(d.start, { skinTempC: abs[i] ?? null })));
     const report = buildReport(days, vendor, SLOTS).metrics.find((m) => m.metric === 'skinTemp');
     expect(report?.shared).toBe(3);

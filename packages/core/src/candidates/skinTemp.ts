@@ -1,12 +1,11 @@
-import { ALGO } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, skinBaselineMedian } from '@openhoop/analytics';
+import type { SkinNight } from '@openhoop/analytics';
 import { SKIN_BASELINE_MIN_DAYS } from '../thresholds';
 import type { AlgoSlot } from './types';
 
 export const SKIN_BASELINE_NIGHTS = 14;
 
-export interface SkinNight {
-  meanC: number | null;
-}
+export type { SkinNight };
 
 export interface SkinBaselineInput {
   history: readonly SkinNight[];
@@ -28,7 +27,7 @@ function meanOfLast(history: readonly SkinNight[], count: number, min: number): 
 export const SKIN_TEMP_SLOT: SkinTempSlot = {
   metric: 'skinTemp',
   current: { algo: ALGO.skinTemp, run: ({ history }) => meanOfLast(history, SKIN_BASELINE_NIGHTS, SKIN_BASELINE_MIN_DAYS) },
-  candidates: [],
+  candidates: [{ algo: CANDIDATE_ALGO.skinTemp, run: ({ history }) => skinBaselineMedian(history) }],
   probes: [],
   fitted: [],
   valueOf: (baseline) => ({ value: baseline, reason: baseline === null ? 'needs-history' : null, features: null }),
