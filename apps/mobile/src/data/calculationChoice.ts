@@ -1,12 +1,34 @@
-import { CANDIDATE_METRICS, PREVIEW_WINDOWS, SLOTS, alternativesOf, saveAlgoChoice, summarisePreview } from '@openhoop/core/calculations';
-import type { AlgoChoices, BandOf, CandidateMetric, PreviewSeries, PreviewSummary, SettingsStore, Slots } from '@openhoop/core/calculations';
+import { CANDIDATE_METRICS, PREVIEW_WINDOWS, SLOTS, alternativesOf, dayNumber, saveAlgoChoice, summarisePreview } from '@openhoop/core/calculations';
+import type { AlgoChoices, BandOf, CandidateMetric, PreviewPoint, PreviewSeries, PreviewSummary, SettingsStore, Slots } from '@openhoop/core/calculations';
 import type { VendorData } from '@openhoop/core';
 
 import { isTranslationKey, type TranslationKey } from '@/i18n';
 
 import { BASELINE_DAYS, MIN_BASELINE_NIGHTS, mean, rangeStatus, stdev } from './derived';
 import { bandOf } from './readinessDerived';
+import type { TermId } from './terms';
 import type { UserData } from './userData';
+
+export const CHOICE_NAME: Readonly<Record<CandidateMetric, TranslationKey>> = {
+  hrv: 'metric.hrv',
+  restingHr: 'metric.restingHr',
+  respiratory: 'metric.respiratoryRate',
+  skinTemp: 'metric.skinTemp',
+  readiness: 'score.readiness',
+  sleepScore: 'metric.sleepScore',
+  maxHr: 'score.load',
+};
+
+const TERM_CHOICE: Readonly<Partial<Record<TermId, CandidateMetric>>> = {
+  readiness: 'readiness',
+  hrv: 'hrv',
+  restingHr: 'restingHr',
+  respiratoryRate: 'respiratory',
+  skinTemp: 'skinTemp',
+  skinTempChange: 'skinTemp',
+  sleepScore: 'sleepScore',
+  load: 'maxHr',
+};
 
 export const PREVIEW_RESOLUTION: Readonly<Record<CandidateMetric, number>> = {
   hrv: 1,
@@ -30,6 +52,7 @@ export interface CalculationOption {
   algo: string;
   name: TranslationKey;
   line: TranslationKey;
+  basis: TranslationKey | null;
   active: boolean;
 }
 
@@ -47,23 +70,49 @@ export function previewBand(metric: CandidateMetric): BandOf {
   return ownRange;
 }
 
-function copyKey(algo: string, part: 'name' | 'line'): TranslationKey {
-  const key = `calc.${algo}.${part}`;
-  return isTranslationKey(key) ? key : `calc.unnamed.${part}`;
+function knownKey(key: string): TranslationKey | null {
+  return isTranslationKey(key) ? key : null;
+}
+
+function copyKey(algo: string, part: 'name' | 'line', fallback: TranslationKey): TranslationKey {
+  return knownKey(`calc.${algo}.${part}`) ?? fallback;
 }
 
 export function calculationOptions(metric: CandidateMetric, choices: AlgoChoices, slots: Slots = SLOTS): CalculationOption[] {
+  const current = slots[metric].current.algo;
   const alternatives = alternativesOf(slots, metric);
   const chosen = choices[metric];
-  const active = chosen !== undefined && alternatives.includes(chosen) ? chosen : slots[metric].current.algo;
+  const active = chosen !== undefined && alternatives.includes(chosen) ? chosen : current;
   return [
-    { algo: slots[metric].current.algo, name: 'calc.current.name', line: 'calc.current.line', active: active === slots[metric].current.algo },
-    ...alternatives.map((algo) => ({ algo, name: copyKey(algo, 'name'), line: copyKey(algo, 'line'), active: active === algo })),
+    { algo: current, name: 'calc.current.name', line: copyKey(current, 'line', 'calc.current.line'), basis: knownKey(`basis.${current}`), active: active === current },
+    ...alternatives.map((algo) => ({
+      algo,
+      name: copyKey(algo, 'name', 'calc.unnamed.name'),
+      line: copyKey(algo, 'line', 'calc.unnamed.line'),
+      basis: knownKey(`basis.${algo}`),
+      active: active === algo,
+    })),
   ];
 }
 
 export function metricsWithChoice(slots: Slots = SLOTS): CandidateMetric[] {
   return CANDIDATE_METRICS.filter((metric) => alternativesOf(slots, metric).length > 0);
+}
+
+export function choiceForTerm(term: TermId, slots: Slots = SLOTS): CandidateMetric | null {
+  const metric = TERM_CHOICE[term];
+  return metric !== undefined && alternativesOf(slots, metric).length > 0 ? metric : null;
+}
+
+export function firstSelection(options: readonly CalculationOption[]): string {
+  return (options.find((o) => !o.active) ?? options[0])?.algo ?? '';
+}
+
+export function windowPoints(series: PreviewSeries, windowDays: number): PreviewPoint[] {
+  const last = series.points[series.points.length - 1];
+  if (last === undefined) return [];
+  const from = dayNumber(last.day) - windowDays + 1;
+  return series.points.filter((p) => dayNumber(p.day) >= from);
 }
 
 export function previewSummaries(series: PreviewSeries): PreviewSummary[] {

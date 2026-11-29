@@ -4,14 +4,18 @@ import type { AlgoChoices, CandidateMetric, PreviewSeries, SettingsStore, Slots 
 import type { VendorData } from '@openhoop/core';
 
 import {
+  CHOICE_NAME,
   IDLE_CALCULATION,
   PREVIEW_RESOLUTION,
   calculationOptions,
+  choiceForTerm,
+  firstSelection,
   metricsWithChoice,
   previewBand,
   previewSummaries,
   runCalculationPreview,
   switchCalculation,
+  windowPoints,
 } from '@/data/calculationChoice';
 import type { CalculationHost, CalculationPatch, CalculationState } from '@/data/calculationChoice';
 import { defaultUserData } from '@/data/userData';
@@ -90,6 +94,7 @@ describe('calculation choice', () => {
     const { en, nl } = allTranslations;
     const keys = ['calc.current.name', 'calc.current.line'];
     for (const metric of CANDIDATE_METRICS) {
+      keys.push(`calc.${SLOTS[metric].current.algo}.line`);
       for (const algo of alternativesOf(SLOTS, metric)) keys.push(`calc.${algo}.name`, `calc.${algo}.line`);
     }
     for (const key of keys) {
@@ -99,15 +104,54 @@ describe('calculation choice', () => {
     }
   });
 
-  it('calculationOptions lists Current first and marks the active one', () => {
+  it('calculationOptions lists Standard first and marks the active one', () => {
     expect(calculationOptions('hrv', {}, FAKE)).toEqual([
-      { algo: ALGO.hrv, name: 'calc.current.name', line: 'calc.current.line', active: true },
-      { algo: 'hrv.fake@9', name: 'calc.unnamed.name', line: 'calc.unnamed.line', active: false },
+      { algo: ALGO.hrv, name: 'calc.current.name', line: `calc.${ALGO.hrv}.line`, basis: null, active: true },
+      { algo: 'hrv.fake@9', name: 'calc.unnamed.name', line: 'calc.unnamed.line', basis: null, active: false },
     ]);
     expect(calculationOptions('hrv', { hrv: 'hrv.fake@9' }, FAKE).map((o) => o.active)).toEqual([false, true]);
     expect(calculationOptions('hrv', { hrv: 'hrv.gone@4' }, FAKE).map((o) => o.active)).toEqual([true, false]);
     expect(metricsWithChoice(FAKE)).toEqual(['hrv']);
     expect(metricsWithChoice()).toEqual(CANDIDATE_METRICS.filter((m) => alternativesOf(SLOTS, m).length > 0));
+  });
+
+  it('each option names the studies it is based on when they are known', () => {
+    expect(calculationOptions('readiness', {})[0]?.basis).toBe(`basis.${ALGO.readiness}`);
+    expect(calculationOptions('maxHr', {})[0]?.basis).toBe(`basis.${ALGO.maxHr}`);
+    expect(allTranslations.en[`basis.${ALGO.maxHr}`]).toBe('Tanaka 2001');
+  });
+
+  it('names each choice and finds it from an explain term only when it has an alternative', () => {
+    expect(CHOICE_NAME).toEqual({
+      hrv: 'metric.hrv',
+      restingHr: 'metric.restingHr',
+      respiratory: 'metric.respiratoryRate',
+      skinTemp: 'metric.skinTemp',
+      readiness: 'score.readiness',
+      sleepScore: 'metric.sleepScore',
+      maxHr: 'score.load',
+    });
+    expect(choiceForTerm('hrv', FAKE)).toBe('hrv');
+    expect(choiceForTerm('readiness', FAKE)).toBeNull();
+    expect(choiceForTerm('spo2', FAKE)).toBeNull();
+    const load: Slots = { ...SLOTS, maxHr: { ...SLOTS.maxHr, candidates: [{ algo: 'hrmax.fake@9', run: () => 180 }] } };
+    expect(choiceForTerm('load', load)).toBe('maxHr');
+    expect(choiceForTerm('skinTempChange', { ...SLOTS, skinTemp: { ...SLOTS.skinTemp, candidates: [{ algo: 'temp.fake@9', run: () => 33 }] } })).toBe('skinTemp');
+  });
+
+  it('starts on the first calculation that is not in use', () => {
+    expect(firstSelection(calculationOptions('hrv', {}, FAKE))).toBe('hrv.fake@9');
+    expect(firstSelection(calculationOptions('hrv', { hrv: 'hrv.fake@9' }, FAKE))).toBe(ALGO.hrv);
+    expect(firstSelection(calculationOptions('readiness', {}, FAKE))).toBe(ALGO.readiness);
+  });
+
+  it('windowPoints keeps the last days of the window, gaps included', () => {
+    const day = (i: number): string => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+    const points = [0, 1, 2, 5, 40, 41].map((i) => ({ day: day(i), inUse: i, option: i, reference: null }));
+    const series: PreviewSeries = { metric: 'hrv', inUseAlgo: ALGO.hrv, optionAlgo: 'hrv.fake@9', points };
+    expect(windowPoints(series, 30).map((p) => p.day)).toEqual([day(40), day(41)]);
+    expect(windowPoints(series, 90)).toHaveLength(6);
+    expect(windowPoints({ ...series, points: [] }, 30)).toEqual([]);
   });
 
   it('previewBand for Readiness uses high, medium and low', () => {
