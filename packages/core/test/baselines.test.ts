@@ -267,6 +267,15 @@ describe('the recovery stage', () => {
     expect(recoveryValues(stageInputs(history, '2026-03-04'), noNight, noSkin).hrvTrend).toMatchObject({ reason: null, nights: 3, referenceNights: 28 });
   });
 
+  it('a week with too few nights still stores the normal band', () => {
+    const usual: Usual = { restingHr: 52, respiratory: 15, skinTempC: 33.4, hrv: 60, sleepScore: 80 };
+    const history = Array.from({ length: HISTORY_NIGHTS }, (_, i) => historyDay(1, i, usual, null));
+    const trend = recoveryValues(stageInputs(history, '2026-03-06'), noNight, noSkin).hrvTrend;
+    expect(trend).toMatchObject({ reason: 'low-coverage', nights: 1, meanLn: null, status: null, referenceNights: 28 });
+    expect(trend.low).toEqual(expect.any(Number));
+    expect(trend.high).toBeGreaterThan(trend.low ?? Number.POSITIVE_INFINITY);
+  });
+
   it('a flag two calendar nights ago is not the night before', () => {
     const usual: Usual = { restingHr: 52, respiratory: 15, skinTempC: 33.4, hrv: 60, sleepScore: 80 };
     const history = Array.from({ length: HISTORY_NIGHTS }, (_, i) => historyDay(1, i, usual, i === HISTORY_NIGHTS - 1));

@@ -7,6 +7,7 @@ import {
   HRV_TREND_REFERENCE,
   HRV_TREND_WINDOW,
   hrvTrend,
+  hrvTrendBand,
   hrvTrendInputs,
 } from '../src';
 import type { HrvTrend, HrvTrendNight, Outcome } from '../src';
@@ -102,5 +103,13 @@ describe('7-day HRV trend', () => {
     const v = value(hrvTrend([...reference(), ...week(58, 6), at(null)]));
     expect(v.nights).toBe(6);
     expect(v.status).toBe('below');
+  });
+
+  it('hrvTrendBand gives the normal band from 28 reference values', () => {
+    const { reference: values } = hrvTrendInputs([...reference(), ...week(null)]);
+    const band = hrvTrendBand(values);
+    expect(band?.low).toBeCloseTo(4.1177, 4);
+    expect(band?.high).toBeCloseTo(4.1663, 4);
+    expect(hrvTrendBand(values.slice(1))).toBeNull();
   });
 });

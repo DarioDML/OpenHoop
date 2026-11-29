@@ -1,4 +1,4 @@
-import { ALGO, HRV_TREND_MIN_NIGHTS, hrvTrend, hrvTrendInputs, offNight } from '@openhoop/analytics';
+import { ALGO, HRV_TREND_MIN_NIGHTS, hrvTrend, hrvTrendBand, hrvTrendInputs, offNight } from '@openhoop/analytics';
 import type { HrvTrendNight, OffNightHistory } from '@openhoop/analytics';
 import { dayNumber } from '../previewSummary';
 import type { DayRecord, HrvTrendRecord, OffNightRecord } from '../store/types';
@@ -53,7 +53,8 @@ function hrvTrendRecord(d: DayInputs, night: NightValues['part'], flaggedTonight
   const result = hrvTrend(nights);
   if (result.ok) return { algo: result.algo, reason: null, ...result.value, referenceNights: reference.length };
   const meanLn = week.length >= HRV_TREND_MIN_NIGHTS ? week.reduce((a, b) => a + b, 0) / week.length : null;
-  return { algo: result.algo, reason: result.reason, meanLn, low: null, high: null, status: null, nights: week.length, referenceNights: reference.length };
+  const band = hrvTrendBand(reference);
+  return { algo: result.algo, reason: result.reason, meanLn, low: band?.low ?? null, high: band?.high ?? null, status: null, nights: week.length, referenceNights: reference.length };
 }
 
 export function recoveryValues(d: DayInputs, night: NightValues['part'], skin: Pick<DayRecord, 'skinTempC' | 'skinTempDeviationC'>): RecoveryPart {
