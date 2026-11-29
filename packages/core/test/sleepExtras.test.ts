@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ALGO, sleepRegularity } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, DEFAULT_CALIBRATION, sleepRegularity, sleepScoreRaw } from '@openhoop/analytics';
 import type { Profile } from '@openhoop/analytics';
-import { DAY_RECORD_VERSION, openStore, recomputeDays, regularityRuns, regularityWindowEnd } from '../src/index';
-import type { DayRecord, DeviceRow, SampleRow, Store } from '../src/index';
+import { DAY_RECORD_VERSION, SLOTS, buildReport, openStore, recomputeDays, regularityRuns, regularityWindowEnd, shadowDays } from '../src/index';
+import type { DayRecord, DeviceRow, FitRow, SampleRow, Store, VendorSleep } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 import { TZ_S, simulateDays } from './sampleFactory';
 
@@ -33,11 +33,13 @@ function day(records: readonly DayRecord[], i: number): DayRecord {
 describe('sleep regularity, bank and heart-rate dip per day', () => {
   let store: Store;
   let records: DayRecord[];
+  let deviceId: number;
+  let rows: SampleRow[];
 
   beforeAll(async () => {
     store = await openStore(openStrictDriver());
-    const deviceId = (await store.upsertDevice(DEVICE)).id;
-    const rows = simulateDays(deviceId, { days: 9 });
+    deviceId = (await store.upsertDevice(DEVICE)).id;
+    rows = simulateDays(deviceId, { days: 9 });
     await store.insertSamples(rows);
     await recomputeDays(store, { deviceId, ...range(rows), profile: PROFILE, tzOffsetS: TZ_S });
     records = await store.listDays(deviceId, '0000-01-01', '9999-12-31');
@@ -99,5 +101,65 @@ describe('sleep regularity, bank and heart-rate dip per day', () => {
     expect(sleepRegularity(runs, windowEnd)).toMatchObject({ ok: false, reason: 'needs-history' });
     const full = regularityRuns(records.slice(0, 8), today.sleep.stateRuns ?? [], windowEnd);
     expect(sleepRegularity(full, windowEnd)).toMatchObject({ ok: true });
+  });
+
+  it('the developer tool lists the fitted Sleep-score version', async () => {
+    const days = await shadowDays(store, { deviceId, ...range(rows), profile: PROFILE, tzOffsetS: TZ_S });
+    const fittedEntries = days.flatMap((d) => (d.values.sleepScore ?? []).filter((v) => v.algo === CANDIDATE_ALGO.sleepScore));
+    expect(fittedEntries).toHaveLength(days.length);
+    expect(fittedEntries[3]?.features).toMatchObject({ base: expect.any(Number), eff: expect.any(Number) });
+    const sleeps: VendorSleep[] = records.map((r) => {
+      const main = r.sleep.periods.find((p) => !p.nap);
+      if (main === undefined) throw new Error('no main night');
+      return {
+        onset: main.onset,
+        wake: main.offset + 1,
+        tzOffsetS: TZ_S,
+        day: r.day,
+        nap: false,
+        performancePct: 80,
+        asleepMin: null,
+        inBedMin: null,
+        lightMin: null,
+        deepMin: null,
+        remMin: null,
+        awakeMin: null,
+        efficiencyPct: null,
+        consistencyPct: null,
+        respiratoryRate: null,
+      };
+    });
+    const report = buildReport(days, { cycles: [], sleeps, workouts: [], journal: [] }, SLOTS);
+    const sleepScore = report.metrics.find((m) => m.metric === 'sleepScore');
+    expect(sleepScore?.versions.map((v) => [v.algo, v.kind])).toContainEqual([CANDIDATE_ALGO.sleepScore, 'fitted']);
+  }, 120_000);
+});
+
+describe('Sleep score with efficiency (fitted, developer only)', () => {
+  const fitted = SLOTS.sleepScore.fitted.find((f) => f.algo === CANDIDATE_ALGO.sleepScore);
+  if (fitted === undefined) throw new Error('no fitted Sleep-score version');
+  const rowsOf = (n: number, eff: (i: number) => number): FitRow[] =>
+    Array.from({ length: n }, (_, i) => ({ features: { base: 60 + i, eff: eff(i) }, reference: 60 + i + 0.4 * eff(i) }));
+
+  it('the fitted weight is recovered', () => {
+    expect(fitted.fit(rowsOf(12, (i) => i - 5))).toMatchObject({ w: expect.closeTo(0.4, 9) });
+  });
+
+  it('needs 10 rows and some spread in efficiency', () => {
+    expect(fitted.fit(rowsOf(9, (i) => i - 5))).toBeNull();
+    expect(fitted.fit(rowsOf(12, () => 0))).toBeNull();
+  });
+
+  it('predict clamps to 0-100', () => {
+    expect(fitted.predict({ base: 70, eff: 5 }, { w: 0.4 })).toBeCloseTo(72, 9);
+    expect(fitted.predict({ base: 98, eff: 10 }, { w: 0.4 })).toBe(100);
+    expect(fitted.predict({ base: 2, eff: -10 }, { w: 0.4 })).toBe(0);
+    expect(fitted.predict({ base: 70 }, { w: 0.4 })).toBeNull();
+  });
+
+  it('features are the raw score and efficiency against 85 %', () => {
+    const input = { asleepMs: 27e6, needMs: 30e6, consistency: 70, efficiency: 90, calibration: DEFAULT_CALIBRATION };
+    expect(fitted.features(input)).toEqual({ base: sleepScoreRaw(input, DEFAULT_CALIBRATION), eff: 5 });
+    expect(fitted.features({ ...input, efficiency: null })).toBeNull();
   });
 });

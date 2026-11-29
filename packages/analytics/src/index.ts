@@ -21,14 +21,17 @@ export {
   SLEEP_BANK_MIN_NIGHTS,
   SLEEP_BANK_NIGHTS,
   SLEEP_BANK_TAU_NIGHTS,
+  SLEEP_EFFICIENCY_GOOD,
   awakeMeanHr,
   debtMs,
   heartRateDip,
   sleepBankS,
   sleepConsistency,
+  sleepEfficiencyPct,
   sleepMeanHr,
   sleepNeedMs,
   sleepScore,
+  sleepScoreRaw,
   strainNeedMs,
 } from './sleepNeed';
 export {

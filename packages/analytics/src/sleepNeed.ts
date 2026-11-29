@@ -107,16 +107,31 @@ export function sleepConsistency(nights: { onset: number; offset: number }[], tz
   return succeed(score, recent.length / CONSISTENCY_NIGHTS, ALGO.sleepConsistency);
 }
 
+export const SLEEP_EFFICIENCY_GOOD = 85;
+
+export function sleepEfficiencyPct(asleepS: number | null, inBedS: number | null, stageWakeS: number | null, windowS: number | null): number | null {
+  if (inBedS === null || inBedS <= 0) return null;
+  const asleep = stageWakeS === null || windowS === null || asleepS === null ? asleepS : Math.min(asleepS, windowS - stageWakeS);
+  if (asleep === null) return null;
+  return Math.min(100, Math.max(0, Math.round((asleep / inBedS) * 100)));
+}
+
+export function sleepScoreRaw(i: { asleepMs: number; needMs: number; consistency: number | null }, c: Calibration = DEFAULT_CALIBRATION): number | null {
+  if (!Number.isFinite(i.needMs) || i.needMs <= 0 || !Number.isFinite(i.asleepMs) || i.asleepMs <= 0) return null;
+  const consistency = i.consistency ?? c.sleepScoreConsistencyNeutral;
+  return (
+    c.sleepScoreIntercept -
+    c.sleepScoreRatioWeight * (i.asleepMs / i.needMs) ** c.sleepScoreRatioExponent +
+    c.sleepScoreConsistencyWeight * (consistency - c.sleepScoreConsistencyNeutral)
+  );
+}
+
 export function sleepScore(
   i: { asleepMs: number; needMs: number; consistency: number | null },
   c: Calibration = DEFAULT_CALIBRATION,
 ): Outcome<number> {
   if (!Number.isFinite(i.needMs) || i.needMs <= 0 || !Number.isFinite(i.asleepMs)) return fail('no-data', ALGO.sleepScore);
   if (i.asleepMs <= 0) return fail('no-sleep', ALGO.sleepScore);
-  const consistency = i.consistency ?? c.sleepScoreConsistencyNeutral;
-  const raw =
-    c.sleepScoreIntercept -
-    c.sleepScoreRatioWeight * (i.asleepMs / i.needMs) ** c.sleepScoreRatioExponent +
-    c.sleepScoreConsistencyWeight * (consistency - c.sleepScoreConsistencyNeutral);
+  const raw = sleepScoreRaw(i, c) ?? 0;
   return succeed(Math.min(100, Math.max(0, raw)), 1, ALGO.sleepScore);
 }

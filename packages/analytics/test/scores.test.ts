@@ -7,20 +7,23 @@ import {
   SLEEP_BANK_MIN_NIGHTS,
   SLEEP_BANK_NIGHTS,
   SLEEP_BANK_TAU_NIGHTS,
+  SLEEP_EFFICIENCY_GOOD,
   dayLoad,
   debtMs,
   detectWorkouts,
   effectiveMaxHr,
   hrrZoneFloors,
   isZoneFloors,
-  readiness,
-  sleepConsistency,
-  sleepNeedMs,
   awakeMeanHr,
   heartRateDip,
+  readiness,
   sleepBankS,
+  sleepConsistency,
+  sleepEfficiencyPct,
   sleepMeanHr,
+  sleepNeedMs,
   sleepScore,
+  sleepScoreRaw,
   strainNeedMs,
   zoneIndex,
   zoneSeconds,
@@ -150,6 +153,34 @@ describe('heart-rate dip', () => {
   it('skips seconds without heart rate', () => {
     const samples = [...hr(T0, 4 * 3600, 60), ...Array.from({ length: 3600 }, (_, i) => sample(T0 + 4 * 3600 + i))];
     expect(awakeMeanHr(samples, [], T0, T0 + 86_400)).toBeCloseTo(60, 9);
+  });
+});
+
+describe('sleep efficiency', () => {
+  it('85 % is the good mark', () => {
+    expect(SLEEP_EFFICIENCY_GOOD).toBe(85);
+  });
+
+  it('matches the app rule: asleep over in bed, stage wake caps asleep inside the window', () => {
+    expect(sleepEfficiencyPct(31_860, 37_200, 0, 31_860)).toBe(86);
+    expect(sleepEfficiencyPct(27_000, 28_800, 3_600, 28_800)).toBe(88);
+    expect(sleepEfficiencyPct(27_000, 28_800, null, 28_800)).toBe(94);
+    expect(sleepEfficiencyPct(27_000, 28_800, 40_000, 28_800)).toBe(0);
+    expect(sleepEfficiencyPct(27_000, null, 0, 28_800)).toBeNull();
+    expect(sleepEfficiencyPct(null, 28_800, 0, 28_800)).toBeNull();
+  });
+});
+
+describe('raw sleep score', () => {
+  it('is the unclamped version-1 value', () => {
+    const tiny = { asleepMs: 1e6, needMs: 30e6, consistency: 50 };
+    expect(sleepScoreRaw(tiny)).toBeLessThan(0);
+    expect(sleepScore(tiny)).toMatchObject({ ok: true, value: 0 });
+    const usual = { asleepMs: 27e6, needMs: 30e6, consistency: 70 };
+    const score = sleepScore(usual);
+    expect(score.ok && score.value).toBeCloseTo(sleepScoreRaw(usual) ?? Number.NaN, 9);
+    expect(sleepScoreRaw({ asleepMs: 0, needMs: 30e6, consistency: null })).toBeNull();
+    expect(sleepScoreRaw({ asleepMs: 27e6, needMs: 0, consistency: null })).toBeNull();
   });
 });
 

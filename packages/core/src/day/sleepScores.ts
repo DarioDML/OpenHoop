@@ -1,5 +1,17 @@
-import { ALGO, debtMs, heartRateDip, sleepBankS, sleepConsistency, sleepMeanHr, sleepNeedMs, sleepRegularity, sleepStateRuns } from '@openhoop/analytics';
-import type { SleepStateRun } from '@openhoop/analytics';
+import {
+  ALGO,
+  STAGE_EPOCH_S,
+  debtMs,
+  heartRateDip,
+  sleepBankS,
+  sleepConsistency,
+  sleepEfficiencyPct,
+  sleepMeanHr,
+  sleepNeedMs,
+  sleepRegularity,
+  sleepStateRuns,
+} from '@openhoop/analytics';
+import type { Night, SleepStateRun } from '@openhoop/analytics';
 import { phaseAt } from '../wear';
 import type { DayRecord } from '../store/types';
 import { derive, missing } from './derive';
@@ -45,6 +57,12 @@ function bankOf(d: DayInputs, tonight: { needS: number | null; asleepS: number |
   return derive(sleepBankS(nights));
 }
 
+function efficiencyOf(d: DayInputs, main: Night): number | null {
+  const wakeS = d.stageEpochs.length === 0 ? null : d.stageEpochs.filter((e) => e.stage === 'wake').length * STAGE_EPOCH_S;
+  const windowS = d.periods.reduce((sum, p) => (p.nap ? sum : sum + p.offset - p.onset + 1), 0);
+  return sleepEfficiencyPct(main.asleepS, main.inBedS, wakeS, windowS);
+}
+
 function hrDipOf(d: DayInputs): DayRecord['sleep']['hrDip'] {
   const previous = d.history[d.history.length - 1];
   const awake = previous !== undefined && previous.end === d.start ? (previous.heartRate.awakeAvg ?? null) : null;
@@ -81,7 +99,7 @@ export function sleepScores(d: DayInputs): SleepScoresPart {
     return span === null ? [] : [span];
   });
   const consistency = sleepConsistency([...earlierNights.slice(-3), { onset: main.onset, offset: main.offset }], d.tz);
-  const input = { asleepMs, needMs, consistency: consistency.ok ? consistency.value : null, efficiency: null, calibration };
+  const input = { asleepMs, needMs, consistency: consistency.ok ? consistency.value : null, efficiency: efficiencyOf(d, main), calibration };
   const score = runSlot(d.slots.sleepScore, d.versions.sleepScore, input, 'sleepScore', d.shadow);
   return {
     need: { value: needMs / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed },
