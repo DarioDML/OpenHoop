@@ -22,6 +22,8 @@ import { Icon } from '@/ui/Icon';
 import { LineChart } from '@/ui/LineChart';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
+import { pastDayOf, withDay } from '@/ui/daily/useDayParam';
+import { MetricName } from '@/ui/explain/MetricName';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { Sparkline } from '@/ui/Sparkline';
 import { useLiveHeartRate } from '@/ui/health/useLiveHeartRate';
@@ -142,15 +144,18 @@ function LiveHero() {
   );
 }
 
-function AwakeCard({ day }: { day: DayRecord | undefined }) {
+function AwakeCard({ day, index }: { day: DayRecord | undefined; index: number }) {
   const { t, language } = useT();
   const { colors } = useTheme();
   const awake = day?.heartRate.awakeAvg ?? null;
   return (
     <Card testID="hr-awake" style={{ gap: 4 }}>
-      <AppText variant="capLarge" muted>
-        {termName('awakeHr', t)}
-      </AppText>
+      <MetricName
+        target={{ term: 'awakeHr', index, shown: { value: awake === null ? null : formatNumber(awake, 0, language), unit: t('unit.bpm'), reason: awake === null ? 'low-coverage' : null } }}
+        label={termName('awakeHr', t)}
+        variant="capLarge"
+        testID="hr-awake-name"
+      />
       {awake === null ? (
         <AppText variant="bodyStrong" muted>
           {t('hr.awake.none')}
@@ -361,13 +366,13 @@ export default function HeartRateScreen() {
             />
           </Card>
           <ListGroup>
-            <ListRow testID="hr-resting-detail" title={t('health.hr.restingDetail')} href="/health/vital/resting-heart-rate" />
+            <ListRow testID="hr-resting-detail" title={t('health.hr.restingDetail')} href={withDay('/health/vital/resting-heart-rate', pastDayOf(days, index))} />
           </ListGroup>
         </>
       ) : (
         <>
           <Stats stats={stats} />
-          <AwakeCard day={day} />
+          <AwakeCard day={day} index={index} />
           <Card>
             <AppText variant="capLarge" muted testID="hr-window">
               {day && span ? t('health.hr.window', { day: formatShortDay(day.day, language), from: formatClock(span.from, day.tzOffsetS), to: formatClock(span.to, day.tzOffsetS) }) : t('health.hr.title')}

@@ -19,7 +19,32 @@ function fixtureNight(): Sample[] {
   });
 }
 
+function noisyNight(): Sample[] {
+  const rand = lcg(2026);
+  return beatSamples({
+    start: T0,
+    seconds: 7 * 3600,
+    hr: 54,
+    keep: () => rand() > 0.08,
+    rr: (t, i) => {
+      const swing = 25 + 20 * Math.sin((2 * Math.PI * t) / 3600) + 10 * Math.sin((2 * Math.PI * t) / 777);
+      const ectopic = rand() < 0.01 ? 380 : 0;
+      return 1110 + (i % 2 === 0 ? swing : -swing) + (rand() - 0.5) * 60 + ectopic;
+    },
+  });
+}
+
 describe('rmssdSeries', () => {
+  it('on a noisy night with dropped and ectopic beats, the windows still give the nightly value within 1 ms', () => {
+    const samples = noisyNight();
+    const night = nightlyHrv(samples, nightOf([[T0, T0 + 7 * 3600 - 1]]));
+    expect(night.ok).toBe(true);
+    if (!night.ok) return;
+    const series = rmssdSeries(samples, HRV_WINDOW_S);
+    expect(series.length).toBeGreaterThan(70);
+    expect(Math.abs((median(series.map((p) => p.rmssd)) ?? 0) - night.value)).toBeLessThanOrEqual(1);
+  });
+
   it('returns 5-minute windows whose median equals the nightly HRV within 1 ms', () => {
     const samples = fixtureNight();
     const night = nightlyHrv(samples, nightOf([[T0, T0 + NIGHT_S - 1]]));

@@ -83,3 +83,19 @@ describe('heart rate page', () => {
     expect(screen.getByTestId('hr-awake')).toBeTruthy();
   });
 });
+
+describe('review fixes', () => {
+  it('the awake heart rate name explains itself in place', async () => {
+    await render(withAppData(<HeartRateScreen />, 'en', { days: withAwake(70) }));
+    await act(async () => fireEvent.press(screen.getByTestId('hr-awake-name')));
+    expect(screen.getByTestId('about-sheet')).toHaveTextContent(translate('en', 'term.awakeHr.body'), { exact: false });
+  });
+
+  it('the resting detail opens the vital page for the day on screen', async () => {
+    await render(withAppData(<HeartRateScreen />, 'en'));
+    await act(async () => fireEvent.press(screen.getByTestId('hr-prev')));
+    await act(async () => fireEvent.press(screen.getByTestId('hr-tab-resting')));
+    await act(async () => fireEvent.press(screen.getByTestId('hr-resting-detail')));
+    expect(mockPush).toHaveBeenCalledWith(`/health/vital/resting-heart-rate?day=${days[index - 1]?.day ?? ''}`);
+  });
+});
