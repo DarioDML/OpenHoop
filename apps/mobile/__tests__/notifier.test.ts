@@ -75,7 +75,7 @@ describe('expo notifier', () => {
     const stop = expoNotifier.onOpened(listener);
     await waitForCalls(() => mocked.clearLastNotificationResponseAsync.mock.calls.length > 0);
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(listener).toHaveBeenCalledWith(null);
+    expect(listener).toHaveBeenCalledWith({ kind: null, id: 'sync:1' });
     stop();
   });
 
@@ -84,7 +84,7 @@ describe('expo notifier', () => {
     const listener = jest.fn();
     const stop = expoNotifier.onOpened(listener);
     await waitForCalls(() => mocked.clearLastNotificationResponseAsync.mock.calls.length > 0);
-    expect(listener).toHaveBeenCalledWith('windDown');
+    expect(listener).toHaveBeenCalledWith({ kind: 'windDown', id: 'sync:1' });
     stop();
   });
 
@@ -93,7 +93,7 @@ describe('expo notifier', () => {
     const listener = jest.fn();
     const stop = expoNotifier.onOpened(listener);
     await waitForCalls(() => mocked.clearLastNotificationResponseAsync.mock.calls.length > 0);
-    expect(listener).toHaveBeenCalledWith(null);
+    expect(listener).toHaveBeenCalledWith({ kind: null, id: 'sync:1' });
     stop();
   });
 });

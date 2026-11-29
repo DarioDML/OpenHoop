@@ -30,6 +30,11 @@ export interface ScheduledText {
   body: string;
 }
 
+export interface OpenedNotification {
+  kind: AlertKind | null;
+  id: string | null;
+}
+
 export interface Notifier {
   permission(): Promise<PermissionState>;
   request(channelName: string): Promise<PermissionState>;
@@ -37,7 +42,7 @@ export interface Notifier {
   cancelAll(): Promise<void>;
   scheduledIds(): Promise<ReadonlySet<string>>;
   onReceived(listener: () => void): () => void;
-  onOpened(listener: (kind: AlertKind | null) => void): () => void;
+  onOpened(listener: (opened: OpenedNotification) => void): () => void;
 }
 
 const CHANNEL_ID = 'openhoop-alerts';
@@ -54,9 +59,10 @@ async function ensureChannel(name: string): Promise<void> {
   await setNotificationChannelAsync(CHANNEL_ID, { name, importance: AndroidImportance.DEFAULT, showBadge: true });
 }
 
-function kindOf(response: NotificationResponse): AlertKind | null {
-  const kind: unknown = response.notification.request.content.data?.kind;
-  return isAlertKind(kind) ? kind : null;
+function openedOf(response: NotificationResponse): OpenedNotification {
+  const { identifier, content } = response.notification.request;
+  const kind: unknown = content.data?.kind;
+  return { kind: isAlertKind(kind) ? kind : null, id: identifier === '' ? null : identifier };
 }
 
 let handlerSet = false;
@@ -107,10 +113,10 @@ export const expoNotifier: Notifier = {
       .then(async (response) => {
         if (response === null || !active) return;
         await clearLastNotificationResponseAsync();
-        listener(kindOf(response));
+        listener(openedOf(response));
       })
       .catch(() => undefined);
-    const subscription = addNotificationResponseReceivedListener((response) => listener(kindOf(response)));
+    const subscription = addNotificationResponseReceivedListener((response) => listener(openedOf(response)));
     return () => {
       active = false;
       subscription.remove();

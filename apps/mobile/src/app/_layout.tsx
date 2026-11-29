@@ -1,13 +1,11 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, type Theme } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { CoachProvider } from '@/coach/CoachProvider';
 import { LiveProvider } from '@/data/LiveProvider';
-import { expoNotifier } from '@/data/notifier';
-import { targetOf } from '@/lib/notificationTargets';
+import { useNotificationOpen } from '@/data/useNotificationOpen';
 import { StravaProvider } from '@/strava/StravaProvider';
 import { ExplainProvider } from '@/ui/explain/ExplainProvider';
 import { useAppFonts } from '@/ui/fonts';
@@ -25,7 +23,7 @@ const SHEET_OPTIONS: ScreenOptions = {
 
 function RootStack() {
   const { colors, dark } = useTheme();
-  useEffect(() => expoNotifier.onOpened((kind) => router.push(kind === null ? '/home/notifications' : targetOf(kind))), []);
+  useNotificationOpen();
   const base = dark ? DarkTheme : DefaultTheme;
   const navTheme: Theme = {
     ...base,
