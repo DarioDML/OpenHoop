@@ -49,7 +49,6 @@ function Shortcuts() {
       <ListGroup>
         <ListRow icon={tile(colors, 'journal', 'purple')} title={t('more.journal')} href="/journal" testID="you-journal" />
         <ListRow icon={tile(colors, 'alarm', 'purple')} title={t('more.sleepPlanner')} href="/sleep/tonight" testID="you-sleep-planner" />
-        <ListRow icon={tile(colors, 'dumbbell', 'load')} title={t('more.strength')} href="/strength" testID="you-strength" />
         <ListRow icon={tile(colors, 'report', 'plain')} title={t('more.reports')} href="/week" testID="you-reports" />
         <ListRow
           testID="community-share"

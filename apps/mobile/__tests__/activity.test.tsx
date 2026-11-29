@@ -28,7 +28,7 @@ import { FIXTURE_NOW, withAppData } from './support/appData';
 let mockParams: Record<string, string> = {};
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: React.ReactNode }) => children,
@@ -43,16 +43,14 @@ import ActivityDetailsScreen from '@/app/activity/details';
 import LiveActivityScreen from '@/app/activity/live';
 import StartActivityScreen from '@/app/activity/start';
 import LoadScreen from '@/app/(tabs)/training';
-import LoadTargetScreen from '@/app/load/target';
-import LoadTrendsScreen from '@/app/load/trends';
-import LoadWeekScreen from '@/app/load/week';
+import LoadTargetScreen from '@/app/training/target';
 import WeekReviewScreen from '@/app/week/index';
 import { MonthReviewScreen as MonthlyReportScreen } from './support/weekReview';
 import PlanSetupScreen from '@/app/week/setup';
 import AchievementsScreen from '@/app/you/achievements';
 import EditProfileScreen from '@/app/you/edit';
 import ProfileScreen from '@/app/you/index';
-import StepsScreen from '@/app/steps';
+import StepsScreen from '@/app/training/steps';
 
 const days = createFixtureDays(FIXTURE_NOW);
 
@@ -130,7 +128,7 @@ describe('load screens', () => {
     expect(screen.getByTestId('hr-max')).toBeTruthy();
     expect(screen.getByText('Heart-rate zones today')).toBeTruthy();
     expect(screen.getByTestId('load-zone-1')).toBeTruthy();
-    expect(screen.getByTestId('calories-card')).toBeTruthy();
+    expect(screen.getByTestId('calories-tile')).toBeTruthy();
     if (latest && latest.workouts.length > 0) expect(screen.getByTestId(`entry-w:${latest.workouts[0]?.start}`)).toBeTruthy();
     else expect(screen.getByText('No workouts on this day.')).toBeTruthy();
   });
@@ -144,15 +142,17 @@ describe('load screens', () => {
   });
 
   it('switches trend ranges', async () => {
-    await render(withAppData(<LoadTrendsScreen />));
+    mockParams = { range: 'month' };
+    await render(withAppData(<LoadScreen />));
     expect(screen.getByTestId('trend-avg')).toBeTruthy();
-    await fireEvent.press(screen.getByText('6M'));
+    await fireEvent.press(screen.getByTestId('range-6m'));
     expect(screen.getByTestId('trends-few')).toBeTruthy();
   });
 
   it('renders the weekly overview', async () => {
-    await render(withAppData(<LoadWeekScreen />));
-    expect(screen.getByTestId('week-range')).toBeTruthy();
+    mockParams = { range: 'week' };
+    await render(withAppData(<LoadScreen />));
+    expect(screen.getByTestId('week-title')).toBeTruthy();
     expect(screen.getByTestId('week-load-0', { includeHiddenElements: true })).toBeTruthy();
   });
 });

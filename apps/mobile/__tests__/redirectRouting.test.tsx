@@ -2,6 +2,8 @@ import { Text } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
 import LoadRedirect from '@/app/load/index';
+import LoadWeekRedirect from '@/app/load/week';
+import StepsRedirect from '@/app/steps';
 import PrivacyRedirect from '@/app/settings/privacy';
 import EditProfileRedirect from '@/app/profile/edit';
 import DeveloperRedirect from '@/app/settings/developer';
@@ -17,6 +19,22 @@ describe('a saved /load link', () => {
     expect(await screen.findByTestId('training-stub')).toBeTruthy();
     expect(screen).toHavePathname('/training');
     expect(screen).toHaveSearchParams({ day: '2026-11-28' });
+  });
+});
+
+describe('saved Load week and Steps links', () => {
+  it('open the Week range of Training for the same day', async () => {
+    await renderRouter({ 'load/week': LoadWeekRedirect, '(tabs)/training': TrainingStub }, { initialUrl: '/load/week?day=2026-11-28' });
+    expect(await screen.findByTestId('training-stub')).toBeTruthy();
+    expect(screen).toHavePathname('/training');
+    expect(screen).toHaveSearchParams({ day: '2026-11-28', range: 'week' });
+  });
+
+  it('open Training › Steps with the query kept', async () => {
+    await renderRouter({ steps: StepsRedirect, 'training/steps': TrainingStub }, { initialUrl: '/steps?day=2026-11-27' });
+    expect(await screen.findByTestId('training-stub')).toBeTruthy();
+    expect(screen).toHavePathname('/training/steps');
+    expect(screen).toHaveSearchParams({ day: '2026-11-27' });
   });
 });
 

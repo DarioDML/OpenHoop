@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { formatElapsed, formatWeekday } from '@/data/activityDerived';
-import { chartBucketS } from '@/data/activities';
+import { chartBucketS, dayOfActivity } from '@/data/activities';
 import { useAppData, usePendingDelete } from '@/data/context';
 import { caloriesForActivity } from '@/data/energyDerived';
 import { useWeightKg } from '@/data/useWeight';
@@ -25,6 +25,7 @@ import { zoneRangeLabels, ZoneRows } from '@/ui/activity/ZoneRows';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
+import { MetricName } from '@/ui/explain/MetricName';
 import { Button } from '@/ui/controls';
 import { HeartRateChart } from '@/ui/health/HeartRateChart';
 import { Num } from '@/ui/Num';
@@ -95,6 +96,17 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
   const m = entry.metrics;
   const calories = entry.hasLoad ? caloriesForActivity(m.activeMinutes, entry.start, userData, weightKg, profile) : null;
   const title = entryTitle(t, entry);
+  const detectedFrom = workout ?? (entry.detectedStart === null ? null : (dayOfActivity(days, entry.detectedStart)?.workouts.find((w) => w.source === 'auto' && w.start === entry.detectedStart) ?? null));
+  const autoWorkout = detectedFrom !== null && detectedFrom.source === 'auto' ? detectedFrom : null;
+  const trigger = autoWorkout?.trigger ?? null;
+  const triggerText =
+    autoWorkout === null
+      ? null
+      : trigger === null
+        ? t('workout.trigger.unknown')
+        : trigger === 'hr' && entry.kind !== 'detected'
+          ? t('workout.trigger.hrConfirmed')
+          : t(`workout.trigger.${trigger}`);
   const share = (): void => router.push({ pathname: '/activity/share', params: query });
 
   const remove = async (): Promise<void> => {
@@ -167,6 +179,14 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
         <AppText variant="label" muted testID="detail-calories-profile">
           {t('calories.needsProfile')}
         </AppText>
+      ) : null}
+      {triggerText !== null ? (
+        <Card tone="outline" testID="detail-trigger" style={{ gap: 4 }}>
+          <MetricName target={{ term: 'workoutTrigger', index: days.findIndex((d) => d.day === day), shown: null }} variant="capSmall" testID="detail-trigger-name" />
+          <AppText variant="label" muted>
+            {triggerText}
+          </AppText>
+        </Card>
       ) : null}
       {entry.hasLoad && m.load === null ? (
         <Card tone="outline">

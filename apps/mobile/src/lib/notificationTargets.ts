@@ -4,8 +4,8 @@ import type { AlertKind } from './notificationPlan';
 
 const TARGETS: Readonly<Record<AlertKind, Href>> = {
   digest: '/home/morning-brief',
-  goal: '/week',
-  stepsGoal: '/steps',
+  goal: '/week?range=week',
+  stepsGoal: '/training/steps',
   windDown: '/sleep/tonight',
   coachCheckin: '/coach/check-in',
   syncFailed: '/band',

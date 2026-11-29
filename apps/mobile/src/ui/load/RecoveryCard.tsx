@@ -1,15 +1,17 @@
 import type { ActivityRow, DayRecord } from '@openhoop/core';
+import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { formatLongDay } from '@/data/dailyDerived';
-import { RECOVERY_TREND_MIN, effortType, recoveryCard, type RecoveryCard as CardModel, type RecoveryPoint } from '@/data/trainingTrends';
-import { TERMS, basisKey, termFull } from '@/data/terms';
+import { RECOVERY_TREND_MIN, effortType, recoveryCard, recoveryTrend, type RecoveryCard as CardModel, type RecoveryPoint } from '@/data/trainingTrends';
+import { TERMS, basisKey, termFull, termName } from '@/data/terms';
 import type { Language } from '@/data/types';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
+import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { MetricName } from '@/ui/explain/MetricName';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
@@ -271,5 +273,64 @@ export function RecoveryCard({ days, index, activities }: Props): ReactElement {
       ) : null}
       {open ? <RecoverySheet model={model} day={days[index]} activities={activities} onClose={() => setOpen(false)} /> : null}
     </Card>
+  );
+}
+
+export function RecoverySummaryCard({ days, index, activities }: Props): ReactElement {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const latest = recoveryCard(days, index).latest;
+  const title = latest === null ? termName('hrRecovery', t) : t('training.recovery.after', { noun: noun(t, activities, latest) });
+  return (
+    <Pressable
+      testID="hrr-summary"
+      accessibilityRole="link"
+      accessibilityLabel={title}
+      onPress={() => router.push('/training/recovery')}
+      style={({ pressed }) => ({ gap: spacing.md, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+        <AppText variant="cap" muted style={{ flexShrink: 1 }} testID="hrr-summary-title">
+          {title}
+        </AppText>
+        <Icon name="chevronRight" color={colors.textMuted} size={18} />
+      </View>
+      {latest === null ? (
+        <AppText variant="label" muted testID="hrr-summary-none">
+          {t('training.recovery.none')}
+        </AppText>
+      ) : (
+        <RecoveryValues peakHr={latest.peakHr} hrr60={latest.hrr60} hrr120={latest.hrr120} testID="hrr-summary" />
+      )}
+    </Pressable>
+  );
+}
+
+export function RecoveryHistory({ days, index, activities }: Props): ReactElement {
+  const { t, language } = useT();
+  const points = recoveryTrend(days.slice(0, index + 1)).reverse();
+  if (points.length === 0) {
+    return (
+      <Card testID="hrr-history">
+        <AppText variant="label" muted testID="hrr-history-none">
+          {t('training.recovery.historyNone')}
+        </AppText>
+      </Card>
+    );
+  }
+  return (
+    <View testID="hrr-history">
+      <ListGroup>
+        {points.map((point) => (
+        <ListRow
+          key={`${point.day}:${point.stopT}`}
+          title={formatLongDay(point.day, language)}
+          subtitle={`${t('training.recovery.row', { noun: noun(t, activities, point), peak: bpm(point.peakHr) })}
+${t('training.recovery.rowValues', { hrr60: bpm(point.hrr60), hrr120: bpm(point.hrr120) })}`}
+          href={{ pathname: '/training', params: { day: point.day } }}
+          testID={`hrr-history-${point.day}`}
+        />
+        ))}
+      </ListGroup>
+    </View>
   );
 }

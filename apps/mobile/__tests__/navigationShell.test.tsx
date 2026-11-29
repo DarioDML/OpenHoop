@@ -222,7 +222,6 @@ describe('You', () => {
       ['profile-achievements', '/you/achievements'],
       ['you-journal', '/journal'],
       ['you-sleep-planner', '/sleep/tonight'],
-      ['you-strength', '/strength'],
       ['you-reports', '/week'],
       ['setting-row-widgets', '/home/widgets'],
       ['setting-row-todayLayout', '/home/customize'],
@@ -240,6 +239,13 @@ describe('You', () => {
     await fireEvent.press(screen.getByTestId('setting-row-about'));
     expect(screen.getByTestId('about-hero')).toBeTruthy();
     expect(screen.getByText('v1.2.3 · open source')).toBeTruthy();
+  });
+
+  it('finds Strength from the You search now that Training is its home', async () => {
+    await render(withAppData(<YouScreen />));
+    await fireEvent.changeText(screen.getByTestId('settings-search'), 'strength');
+    await fireEvent.press(screen.getByTestId('setting-row-strength'));
+    expect(mockPush).toHaveBeenLastCalledWith('/strength');
   });
 
   it('keeps the Community rows, with Teams marked not built', async () => {

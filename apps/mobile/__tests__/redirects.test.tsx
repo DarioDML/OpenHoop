@@ -15,6 +15,10 @@ jest.mock('expo-router', () => ({
 import CommunityRedirect from '@/app/community';
 import FindRedirect from '@/app/find';
 import LoadRedirect from '@/app/load/index';
+import LoadTargetRedirect from '@/app/load/target';
+import LoadTrendsRedirect from '@/app/load/trends';
+import LoadWeekRedirect from '@/app/load/week';
+import StepsRedirect from '@/app/steps';
 import MoreRedirect from '@/app/more';
 import PlanRedirect from '@/app/plan/index';
 import PlanMonthlyRedirect from '@/app/plan/monthly-report';
@@ -52,6 +56,8 @@ beforeEach(() => {
 describe('retired routes', () => {
   const cases: [string, ComponentType, string][] = [
     ['/load', LoadRedirect, '/training'],
+    ['/load/target', LoadTargetRedirect, '/training/target'],
+    ['/steps', StepsRedirect, '/training/steps'],
     ['/recovery', RecoveryRedirect, '/readiness'],
     ['/more', MoreRedirect, '/you'],
     ['/community', CommunityRedirect, '/you'],
@@ -101,6 +107,24 @@ describe('retired settings routes that open one section of You', () => {
   it.each(cases)('%s lands on that section without a query', async (_old, Route, extra) => {
     await render(<Route />);
     expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { ...extra } });
+  });
+});
+
+describe('retired Load routes that open one range of Training', () => {
+  const cases: [string, ComponentType, string][] = [
+    ['/load/week', LoadWeekRedirect, 'week'],
+    ['/load/trends', LoadTrendsRedirect, 'month'],
+  ];
+
+  it.each(cases)('%s opens Training on its range and keeps the day', async (_old, Route, range) => {
+    mockParams = { day: '2026-11-28' };
+    await render(<Route />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/training', params: { day: '2026-11-28', range } });
+  });
+
+  it.each(cases)('%s opens Training on its range without a query', async (_old, Route, range) => {
+    await render(<Route />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/training', params: { range } });
   });
 });
 
