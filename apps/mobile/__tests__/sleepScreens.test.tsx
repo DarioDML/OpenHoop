@@ -184,7 +184,10 @@ describe('Sleep regularity card', () => {
   it('the card shows the days still needed', async () => {
     await render(withAppData(<SleepScreen />, 'en', { days: regularityDays({ count: 4 }) }));
     expect(screen.getByTestId('regularity-needs')).toHaveTextContent('Needs 3 more days');
-    expect(screen.getByTestId('regularity-needs-body')).toHaveTextContent('Sleep regularity compares each day with the next, so it needs 5 days of data in the last 7. You have 2.');
+    expect(screen.getByTestId('regularity-needs-body')).toHaveTextContent('Sleep regularity compares each day with the next, so it needs 5 days compared in the last 7. You have 2.');
+    await fireEvent.press(screen.getByTestId('regularity-name'));
+    expect(screen.getByTestId('regularity-sheet-now-sub')).toHaveTextContent('2 of the 5 compared days it needs. Expected Sat 28 Nov.');
+    expect(screen.getByTestId('regularity-sheet')).toHaveTextContent(/5 of the last 7 days compared.*A day without data takes up to two comparisons away\./);
     expect(screen.getByTestId('regularity-expected')).toHaveTextContent(/Expected Sat 28 Nov.*If you wear the band day and night until then\./);
     expect(screen.getByTestId('regularity-row-2026-11-19-none')).toBeTruthy();
     expect(screen.queryByTestId('regularity-value')).toBeNull();
