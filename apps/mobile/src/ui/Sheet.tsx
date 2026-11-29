@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, Ref } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { useT } from '@/i18n/useT';
@@ -15,9 +15,10 @@ interface SheetProps {
   children: ReactNode;
   footer?: ReactNode;
   testID?: string;
+  scrollRef?: Ref<ScrollView>;
 }
 
-export function Sheet({ visible, onClose, title, subtitle, children, footer, testID }: SheetProps): ReactElement {
+export function Sheet({ visible, onClose, title, subtitle, children, footer, testID, scrollRef }: SheetProps): ReactElement {
   const { t } = useT();
   const { colors } = useTheme();
   return (
@@ -63,7 +64,7 @@ export function Sheet({ visible, onClose, title, subtitle, children, footer, tes
               <Icon name="close" size={20} color={colors.text} />
             </Pressable>
           </View>
-          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: spacing.lg }} keyboardShouldPersistTaps="handled">
+          <ScrollView ref={scrollRef} style={{ flexShrink: 1 }} contentContainerStyle={{ gap: spacing.lg }} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
           {footer}
