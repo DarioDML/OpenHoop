@@ -502,6 +502,7 @@
   "health.hub.journalHint": "Log habits and see what moves your numbers",
   "health.hub.labs": "Lab results",
   "health.hub.labsHint": "Enter your own results",
+  "health.hub.notAvailable": "Not available",
   "health.hub.pillars": "Healthspan pillars",
   "health.hub.pillarsHint": "Sleep, recovery, activity and fitness",
   "health.hub.report": "Health report",
@@ -1181,6 +1182,5 @@
   "term.vo2max.body": "VO₂ max is the most oxygen your body can use per kilogram per minute at full effort. Higher means fitter. OpenHoop estimates it from your resting and maximum heart rate; a lab test measures it.",
   "term.vo2max.full": "Maximal oxygen uptake",
   "term.vo2max.line": "How much oxygen your body can use at full effort, estimated from your heart rate.",
-  "term.vo2max.method": "Uth et al. 2004 formula from resting and maximum heart rate. The typical error is several mL/kg/min.",
-  "health.hub.notAvailable": "Not available"
+  "term.vo2max.method": "Uth et al. 2004 formula from resting and maximum heart rate. The typical error is several mL/kg/min."
 }
