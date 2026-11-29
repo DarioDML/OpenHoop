@@ -766,7 +766,7 @@
   "calc.noPairs.body": "Beide berekeningen hebben een nacht met een waarde nodig en geen enkele heeft die nog. Het voorbeeld start zodra dat zo is.",
   "calc.noPairs.note": "Je kunt nu al overschakelen.",
   "calc.noDiff.afterNights": "Deze twee verschillen pas zodra je meer dan {nights} nachten hebt. Je hebt er {have}.",
-  "calc.noDiff.observedMax": "Voorlopig geven beide dezelfde Belasting. Ze verschillen pas zodra een opgenomen activiteit een aanhoudende maximale hartslag laat zien boven je ingestelde maximale hartslag of de waarde op basis van je leeftijd.",
+  "calc.noDiff.observedMax": "Voorlopig geven beide dezelfde Belasting. Ze verschillen alleen als er geen maximale hartslag in je profiel staat en een opgenomen activiteit een aanhoudende maximale hartslag laat zien boven de waarde op basis van je leeftijd.",
   "calc.loading": "Het voorbeeld wordt uit je nachten berekend…",
   "calc.failed": "Het voorbeeld kon nu niet worden berekend.",
   "calc.retry": "Opnieuw proberen",
