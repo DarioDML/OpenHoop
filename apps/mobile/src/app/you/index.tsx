@@ -9,10 +9,12 @@ import { Button } from '@/ui/controls';
 import { latestShareHref } from '@/ui/daily/shareTarget';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { tile } from '@/ui/manage/tiles';
+import { NoticeCard } from '@/ui/NoticeCard';
 import { Screen } from '@/ui/Screen';
 import { SearchField } from '@/ui/SearchField';
 import { ProfileCard } from '@/ui/settings/ProfileCard';
-import { AboutSettings } from '@/ui/settings/sections/AboutSettings';
+import { useProfileStats } from '@/ui/settings/profileStats';
+import { AboutSettings, type AboutSheet } from '@/ui/settings/sections/AboutSettings';
 import { AccuracySettings } from '@/ui/settings/sections/AccuracySettings';
 import { CoachSettings } from '@/ui/settings/sections/CoachSettings';
 import { ConnectionSettings } from '@/ui/settings/sections/ConnectionSettings';
@@ -30,6 +32,10 @@ const MAX_QUERY = 80;
 function sectionOf(value: string | string[] | undefined): SettingSection | null {
   if (typeof value !== 'string') return null;
   return SETTING_SECTIONS.find((section) => section === value) ?? null;
+}
+
+function sheetOf(value: string | string[] | undefined): AboutSheet | null {
+  return value === 'about' || value === 'support' ? value : null;
 }
 
 function Shortcuts() {
@@ -60,9 +66,15 @@ function Shortcuts() {
 
 export default function YouScreen() {
   const { t } = useT();
-  const params = useLocalSearchParams<{ section?: string; q?: string }>();
+  const params = useLocalSearchParams<{ section?: string; q?: string; open?: string }>();
   const [query, setQuery] = useState(typeof params.q === 'string' ? params.q.slice(0, MAX_QUERY) : '');
   const [focus, setFocus] = useState<SettingSection | null>(sectionOf(params.section));
+  const [linkedSection, setLinkedSection] = useState(params.section);
+  if (params.section !== linkedSection) {
+    setLinkedSection(params.section);
+    setFocus(sectionOf(params.section));
+  }
+  const profileStats = useProfileStats();
   const trimmed = query.trim();
   const matches = useMemo(() => (trimmed === '' ? null : new Set(searchSettings(trimmed, t).map((setting) => setting.id))), [trimmed, t]);
   const show: SettingFilter =
@@ -75,8 +87,9 @@ export default function YouScreen() {
 
   return (
     <Screen header={<AppHeader title={focus === null ? t('you.title') : t(SECTION_TITLE[focus])} back />} tint="neutral" testID="you">
+      <NoticeCard />
       <SearchField value={query} onChangeText={(text) => setQuery(text.slice(0, MAX_QUERY))} label={t('set.search')} testID="settings-search" />
-      {browsing ? <ProfileCard /> : null}
+      {browsing ? <ProfileCard stats={profileStats} /> : null}
       {focus !== null && matches === null ? (
         <Button label={t('set.showAll')} variant="soft" compact onPress={() => setFocus(null)} testID="settings-show-all" />
       ) : null}
@@ -88,12 +101,12 @@ export default function YouScreen() {
       <GeneralSettings show={show} />
       <NotificationSettings show={show} />
       <TodaySettings show={show} />
-      <ProfileSettings show={show} />
+      <ProfileSettings show={show} level={profileStats.level} />
       <PrivacySettings show={show} />
       <ConnectionSettings show={show} />
       <AccuracySettings show={show} />
       <CoachSettings show={show} />
-      <AboutSettings show={show} />
+      <AboutSettings show={show} opened={sheetOf(params.open)} />
       {matches !== null ? (
         <ListGroup>
           <ListRow

@@ -1,10 +1,9 @@
-import { useMemo } from 'react';
 import { View } from 'react-native';
 
-import { achievements, formatMonthYear, levelOf, LOAD_DAY_MIN, lifetimeStats } from '@/data/activityDerived';
+import { formatMonthYear, LOAD_DAY_MIN } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { wearStreak } from '@/data/derived';
-import { bodyAgeSummary, SLEEP_STREAK_MIN, streaks, type BodyAgeSummary } from '@/data/profileSummary';
+import { bodyAgeSummary, SLEEP_STREAK_MIN, type BodyAgeSummary } from '@/data/profileSummary';
 import type { Language } from '@/data/types';
 import { initialOf } from '@/data/userData';
 import { countKey } from '@/i18n';
@@ -22,6 +21,8 @@ import { Num } from '@/ui/Num';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
 import { radius, spacing, useTheme } from '@/ui/theme';
+
+import type { ProfileStats } from './profileStats';
 
 function compact(value: number, language: Language): string {
   if (value >= 1_000_000) return `${formatNumber(value / 1_000_000, 1, language)}M`;
@@ -43,14 +44,11 @@ function bodyAgeValue(summary: BodyAgeSummary, language: Language): string | nul
   return summary.bound === 'below' ? `<${value}` : summary.bound === 'above' ? `>${value}` : value;
 }
 
-export function ProfileCard() {
-  const { days, userData, profile, device, labResults, observedMaxHr, activities } = useAppData();
+export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileStats }) {
+  const { days, userData, profile, device, labResults, observedMaxHr } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const initial = initialOf(userData.name);
-  const stats = useMemo(() => lifetimeStats(days, activities), [days, activities]);
-  const level = useMemo(() => levelOf(achievements(days, activities)), [days, activities]);
-  const runs = useMemo(() => streaks(days), [days]);
   const bodyAge = bodyAgeSummary(days, labResults, profile, userData.sex, observedMaxHr?.bpm ?? null);
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const since = stats.memberSince ? t('profile.since', { month: formatMonthYear(stats.memberSince, language) }) : null;

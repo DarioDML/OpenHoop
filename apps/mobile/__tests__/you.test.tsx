@@ -28,12 +28,16 @@ jest.mock('react-native-safe-area-context', () => ({
 
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '1.2.3' } } }));
 
+jest.mock('@/lib/platform', () => ({ isIos: jest.fn(() => true) }));
+
 jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true })),
   requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
 }));
 
 import YouScreen from '@/app/you/index';
+import { isIos } from '@/lib/platform';
+import * as derived from '@/data/activityDerived';
 
 type Rendered = ReturnType<typeof screen.toJSON>;
 
@@ -48,9 +52,12 @@ function settingRows(): string[] {
   return testIds(screen.toJSON()).filter((id) => /^setting-row-[A-Za-z]+$/.test(id));
 }
 
+const latest: { userData: UserData | null } = { userData: null };
+
 function Stateful({ language }: { language: Language }) {
   const base = fixtureAppData(language);
-  const [userData, setUserData] = useState<UserData>(base.userData);
+  const [userData, setUserData] = useState<UserData>({ ...base.userData, notifications: { ...base.userData.notifications, enabled: true } });
+  latest.userData = userData;
   const [settings, setSettings] = useState<Settings>(base.settings);
   return withAppData(<YouScreen />, language, {
     userData,
@@ -69,6 +76,8 @@ function Stateful({ language }: { language: Language }) {
 beforeEach(() => {
   mockPush.mockClear();
   mockParams = {};
+  latest.userData = null;
+  jest.mocked(isIos).mockReturnValue(true);
 });
 
 afterEach(() => {
@@ -135,13 +144,117 @@ describe('You settings list', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it('drives coach check-in notifications from one control', async () => {
+  it('turns in-app check-ins on without turning their notification on', async () => {
     await render(<Stateful language="en" />);
+    expect(latest.userData?.coach.checkIns).toBe(false);
     await fireEvent.press(screen.getByTestId('coach-checkins-weekly'));
     expect(screen.getByTestId('coach-checkins-weekly').props.accessibilityState.selected).toBe(true);
-    expect(screen.getByTestId('notification-preset')).toBeTruthy();
+    expect(latest.userData?.coach.proactivity).toBe('weekly');
+    expect(latest.userData?.coach.checkIns).toBe(true);
+    expect(latest.userData?.notifications.coachCheckins).toBe(false);
+    expect(screen.getByTestId('toggle-coach-checkins').props.value).toBe(false);
+    expect(screen.getByTestId('toggle-coach-checkins').props.disabled).toBe(false);
+    await fireEvent(screen.getByTestId('toggle-coach-checkins'), 'valueChange', true);
+    expect(latest.userData?.notifications.coachCheckins).toBe(true);
+    expect(latest.userData?.coach.proactivity).toBe('weekly');
     await fireEvent.press(screen.getByTestId('coach-checkins-off'));
+    expect(latest.userData?.coach.checkIns).toBe(false);
+    expect(latest.userData?.notifications.coachCheckins).toBe(true);
+  });
+
+  it('keeps the check-in notification off and explains why while check-ins are Off', async () => {
+    await render(<Stateful language="en" />);
     expect(screen.getByTestId('coach-checkins-off').props.accessibilityState.selected).toBe(true);
+    const push = screen.getByTestId('toggle-coach-checkins');
+    expect(push.props.disabled).toBe(true);
+    await fireEvent(push, 'valueChange', true);
+    expect(latest.userData?.notifications.coachCheckins).toBe(false);
+    expect(screen.getByTestId('coach-checkins-push-reason')).toHaveTextContent('Turn check-ins on above first.');
+  });
+
+  it('leaves coach check-ins alone when a notification preset is picked', async () => {
+    await render(<Stateful language="en" />);
+    await fireEvent.press(screen.getByTestId('coach-checkins-weekly'));
+    const coach = latest.userData?.coach;
+    await fireEvent.press(within(screen.getByTestId('notification-preset')).getByText('Quiet'));
+    expect(latest.userData?.notifications.goals).toBe(false);
+    expect(latest.userData?.coach).toBe(coach);
+    await fireEvent.press(within(screen.getByTestId('notification-preset')).getByText('Standard'));
+    expect(latest.userData?.notifications.goals).toBe(true);
+    expect(latest.userData?.coach).toBe(coach);
+    await fireEvent.press(within(screen.getByTestId('notification-preset')).getByText('Everything'));
+    expect(latest.userData?.notifications.coachCheckins).toBe(true);
+    expect(latest.userData?.coach.proactivity).toBe('weekly');
+    expect(latest.userData?.coach.checkIns).toBe(true);
+    expect(screen.getByTestId('coach-checkins-weekly').props.accessibilityState.selected).toBe(true);
+  });
+
+  it('shows a failed save above the search field', async () => {
+    await render(withAppData(<YouScreen />, 'en', { notice: { key: 'error.storage' } }));
+    expect(screen.getByTestId('notice-card')).toBeTruthy();
+    const ids = testIds(screen.toJSON());
+    expect(ids.indexOf('notice-card')).toBeLessThan(ids.indexOf('settings-search'));
+  });
+
+  it('renders a first run with no data, no name and no band', async () => {
+    const base = fixtureAppData('en');
+    await render(
+      withAppData(<YouScreen />, 'en', {
+        days: [],
+        userData: { ...base.userData, name: null },
+        device: { name: null, model: null, firmware: null, batteryPercent: null, lastSyncAt: null, backlogPages: null, lastSyncCounts: null, lockState: 'unknown', connection: 'disconnected', configSnapshot: null, batteryPack: null, band: null, hrBroadcast: null },
+      }),
+    );
+    expect(screen.getByTestId('profile-card')).toBeTruthy();
+    expect(screen.getByTestId('profile-name')).toHaveTextContent('No name set');
+    expect(screen.getByTestId('life-worn-missing')).toHaveTextContent('Not measured yet');
+    expect(screen.queryByTestId('profile-since')).toBeNull();
+    const sections = testIds(screen.toJSON()).filter((id) => id.startsWith('settings-section-'));
+    expect(sections).toHaveLength(9);
+  });
+
+  it('works out the profile level once for the card and the profile rows', async () => {
+    const spy = jest.spyOn(derived, 'achievements');
+    await render(<Stateful language="en" />);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('profile-achievements')).toHaveTextContent(/unlocked/);
+    await fireEvent.changeText(screen.getByTestId('settings-search'), 'achievements');
+    expect(screen.getByTestId('setting-row-achievements')).toHaveTextContent(/unlocked/);
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+
+  it('follows a new ?section= while open', async () => {
+    mockParams = { section: 'privacy' };
+    await render(<Stateful language="en" />);
+    mockParams = { section: 'coach' };
+    await screen.rerender(<Stateful language="en" />);
+    const sections = testIds(screen.toJSON()).filter((id) => id.startsWith('settings-section-'));
+    expect(sections).toEqual(['settings-section-coach']);
+  });
+
+  it('opens the Support and About sheets from ?open=', async () => {
+    mockParams = { section: 'about', open: 'support' };
+    await render(<Stateful language="en" />);
+    expect(screen.getByTestId('support-sheet')).toBeTruthy();
+    expect(screen.queryByTestId('about-sheet')).toBeNull();
+    mockParams = { section: 'about', open: 'about' };
+    await screen.rerender(<Stateful language="en" />);
+    expect(screen.getByTestId('about-sheet')).toBeTruthy();
+    expect(screen.queryByTestId('support-sheet')).toBeNull();
+  });
+
+  it('shows the Health Connect switches in place under its row', async () => {
+    jest.mocked(isIos).mockReturnValue(false);
+    await render(<Stateful language="en" />);
+    expect(screen.queryByTestId('hc-sheet')).toBeNull();
+    expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
+    await fireEvent.press(screen.getByTestId('setting-row-healthConnect'));
+    const row = screen.getByTestId('setting-row-healthConnect-group');
+    expect(within(row).getByTestId('hc-toggle-sleep')).toBeTruthy();
+    expect(within(row).getByTestId('hc-toggle-weight')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('setting-row-healthConnect'));
+    expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
   });
 
   it('marks Teams and Apple Health as not built', async () => {

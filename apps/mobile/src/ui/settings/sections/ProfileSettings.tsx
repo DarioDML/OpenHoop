@@ -1,6 +1,4 @@
-import { useMemo } from 'react';
-
-import { achievements, effectiveMaxHr, levelOf } from '@/data/activityDerived';
+import { effectiveMaxHr, type LevelInfo } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import type { Language } from '@/data/types';
 import { useCurrentWeight } from '@/data/useWeight';
@@ -16,12 +14,11 @@ export function birthDateText(date: string, language: Language): string {
   return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1)).toLocaleDateString(language === 'nl' ? 'nl-NL' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
-export function ProfileSettings({ show }: { show: SettingFilter }) {
+export function ProfileSettings({ show, level }: { show: SettingFilter; level: LevelInfo }) {
   const { t, language } = useT();
-  const { days, userData, profile, activities } = useAppData();
+  const { userData, profile } = useAppData();
   const units = useUnits();
   const current = useCurrentWeight();
-  const level = useMemo(() => levelOf(achievements(days, activities)), [days, activities]);
   const none = t('profile.notSet');
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const height = userData.heightCm === null ? null : formatHeight(userData.heightCm, units, language);
