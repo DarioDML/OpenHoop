@@ -125,8 +125,17 @@ function recentKind(row: EventRow, wear: { last: WearPhase | null }, charge: { l
   return { t: row.t, kind: charging ? 'chargeStart' : 'chargeStop', reason: null };
 }
 
+function isWearKind(kind: RecentBandEventKind): boolean {
+  return kind === 'wearOn' || kind === 'wearOff';
+}
+
+function isChargeKind(kind: RecentBandEventKind): boolean {
+  return kind === 'chargeStart' || kind === 'chargeStop';
+}
+
 export async function recentBandEvents(store: Store, deviceId: number, limit: number): Promise<RecentBandEvent[]> {
-  const rows = await store.latestEventsOf(deviceId, RECENT_EVENTS, Math.max(1, limit) * ROWS_PER_EVENT);
+  const window = Math.max(1, limit) * ROWS_PER_EVENT;
+  const rows = await store.latestEventsOf(deviceId, RECENT_EVENTS, window);
   const wear: { last: WearPhase | null } = { last: null };
   const charge: { last: boolean | null } = { last: null };
   const out: RecentBandEvent[] = [];
@@ -134,5 +143,31 @@ export async function recentBandEvents(store: Store, deviceId: number, limit: nu
     const event = recentKind(row, wear, charge);
     if (event !== null) out.push(event);
   }
+  if (rows.length >= window) {
+    const firstWear = out.findIndex((event) => isWearKind(event.kind));
+    const firstCharge = out.findIndex((event) => isChargeKind(event.kind));
+    const unknownStart = new Set([firstWear, firstCharge]);
+    return out.filter((_, index) => !unknownStart.has(index)).reverse().slice(0, limit);
+  }
   return out.reverse().slice(0, limit);
+}
+
+export interface WearDetection {
+  t: number;
+  opticalNear: number;
+  opticalRatio: number;
+  ambient: number;
+  skinTempC: number | null;
+}
+
+const WEAR_DETECT = 120;
+const WEAR_DETECTS_LOOKED_AT = 20;
+
+export async function latestWearDetection(store: Store, deviceId: number): Promise<WearDetection | null> {
+  for (const row of await store.latestEventsOf(deviceId, [WEAR_DETECT], WEAR_DETECTS_LOOKED_AT)) {
+    const detail = detailOf(row);
+    if (detail?.kind !== 'wearDetect') continue;
+    return { t: row.t, opticalNear: detail.opticalNear, opticalRatio: detail.opticalRatio, ambient: detail.ambient, skinTempC: detail.skinTempC };
+  }
+  return null;
 }

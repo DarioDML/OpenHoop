@@ -40,7 +40,7 @@ export async function syncDiagnostics(store: Store, deviceId: number): Promise<S
   const chunks = await lastSyncChunks(store, deviceId);
   return {
     unknownFrames: chunks.length === 0 ? null : chunks.reduce((sum, chunk) => sum + chunk.unknownFrames, 0),
-    clockOffsetS: chunks[0]?.clockOffsetS ?? null,
+    clockOffsetS: chunks.find((chunk) => chunk.clockOffsetS !== null)?.clockOffsetS ?? null,
     readPage: state?.readPage ?? null,
     writePage: state?.writePage ?? null,
     trimPage: state?.trimPage ?? null,

@@ -41,4 +41,18 @@ describe('syncDiagnostics', () => {
     await chunk(T0 + 86_430, 1, -2, { readPage: 120, writePage: 180, trimPage: 40 });
     expect(await syncDiagnostics(store, deviceId)).toEqual({ unknownFrames: 3, clockOffsetS: -2, readPage: 120, writePage: 180, trimPage: 40 });
   });
+
+  it('takes the newest clock offset the last sync has, even when the newest chunk has none', async () => {
+    await chunk(T0, 0, 7);
+    await chunk(T0 + 30, 0, null);
+    expect((await syncDiagnostics(store, deviceId)).clockOffsetS).toBe(7);
+  });
+
+  it('counts chunks 599 s apart as one sync and 601 s apart as two', async () => {
+    await chunk(T0, 5, 1);
+    await chunk(T0 + 599, 2, 1);
+    expect((await syncDiagnostics(store, deviceId)).unknownFrames).toBe(7);
+    await chunk(T0 + 599 + 601, 1, 1);
+    expect((await syncDiagnostics(store, deviceId)).unknownFrames).toBe(1);
+  });
 });

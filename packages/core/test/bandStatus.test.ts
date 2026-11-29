@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { chargeStartTimes, chargeStartsSince, latestBandStatus, openStore, recentBandEvents } from '../src/index';
+import { chargeStartTimes, chargeStartsSince, latestBandStatus, latestWearDetection, openStore, recentBandEvents } from '../src/index';
 import type { DeviceRow, EventRow, Store, SyncStateRow } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 
@@ -150,5 +150,52 @@ describe('latestBandStatus', () => {
 
   it('lists no band events before the band sent any', async () => {
     expect(await recentBandEvents(store, deviceId, 5)).toEqual([]);
+  });
+
+  it('drops the oldest wear and charge row of a full window, since its start is not known', async () => {
+    await events([
+      { t: T0, event: 9 },
+      { t: T0 + 10, event: 7 },
+      ...Array.from({ length: 21 }, (_, i) => ({ t: T0 + 20 + i, event: 9 })),
+      { t: T0 + 500, event: 10 },
+    ]);
+    expect(await recentBandEvents(store, deviceId, 3)).toEqual([{ t: T0 + 500, kind: 'wearOff', reason: null }]);
+  });
+});
+
+describe('latestWearDetection', () => {
+  let store: Store;
+  let deviceId: number;
+
+  beforeEach(async () => {
+    store = await openStore(openStrictDriver());
+    deviceId = (await store.upsertDevice(DEVICE)).id;
+  });
+  afterEach(async () => {
+    await store.driver.close();
+  });
+
+  async function events(list: { t: number; event: number; payloadHex?: string }[]): Promise<void> {
+    const rows: EventRow[] = list.map((e) => ({ deviceId, t: e.t, event: e.event, name: `E${e.event}`, payloadHex: e.payloadHex ?? '' }));
+    await store.commitChunk({ deviceId, endToken: null, frames: [Uint8Array.of(list.length)], clockOffsetS: 0, receivedAt: 1 }, [], {
+      events: rows,
+      console: [],
+      unknownFrames: 0,
+      syncState: syncState(deviceId),
+    });
+  }
+
+  it('knows nothing before the band sent a wear-detect event', async () => {
+    expect(await latestWearDetection(store, deviceId)).toBeNull();
+  });
+
+  it('decodes the optics and skin temperature of the newest readable wear-detect event', async () => {
+    await events([
+      { t: T0, event: 120, payloadHex: OFF_TO_ON },
+      { t: T0 + 600, event: 120, payloadHex: ON_TO_CONFIRMED },
+      { t: T0 + 900, event: 120, payloadHex: 'zz' },
+      { t: T0 + 1_200, event: 120, payloadHex: '0102' },
+    ]);
+    expect(await latestWearDetection(store, deviceId)).toEqual({ t: T0 + 600, opticalNear: 9.5, opticalRatio: 9.5, ambient: 0.0625, skinTempC: null });
   });
 });
