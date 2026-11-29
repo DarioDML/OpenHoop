@@ -2,16 +2,22 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ALGO, CANDIDATE_ALGO, succeed } from '@openhoop/analytics';
 import {
   ALGO_CHOICES_KEY,
+  ALGO_RECOMPUTE_KEY,
   AlgoChoiceError,
   CANDIDATE_METRICS,
   SLOTS,
   activeVersions,
   alternativesOf,
+  clearRecompute,
   loadAlgoChoices,
+  markRecompute,
   openStore,
   parseAlgoChoices,
+  recomputePending,
   saveAlgoChoice,
+  saveAlgoChoices,
   serializeAlgoChoices,
+  withAlgoChoice,
 } from '../src/index';
 import type { Slots, Store } from '../src/index';
 import { openStrictDriver } from './strictDriver';
@@ -54,6 +60,25 @@ describe('algo choices', () => {
     await expect(saveAlgoChoice(store, 'hrv', 'hrv.gone@4', FAKE)).rejects.toBeInstanceOf(AlgoChoiceError);
     await expect(saveAlgoChoice(store, 'readiness', 'hrv.fake@9', FAKE)).rejects.toBeInstanceOf(AlgoChoiceError);
     expect(await loadAlgoChoices(store, FAKE)).toEqual({});
+  });
+
+  it('withAlgoChoice works out the next choices without saving them', async () => {
+    expect(withAlgoChoice({}, 'hrv', 'hrv.fake@9', FAKE)).toEqual({ hrv: 'hrv.fake@9' });
+    expect(withAlgoChoice({ hrv: 'hrv.fake@9' }, 'hrv', null, FAKE)).toEqual({});
+    expect(withAlgoChoice({ hrv: 'hrv.fake@9' }, 'hrv', ALGO.hrv, FAKE)).toEqual({});
+    expect(() => withAlgoChoice({}, 'hrv', 'hrv.gone@4', FAKE)).toThrow(AlgoChoiceError);
+    expect(await store.getSetting(ALGO_CHOICES_KEY)).toBeNull();
+    await saveAlgoChoices(store, { hrv: 'hrv.fake@9' });
+    expect(await loadAlgoChoices(store, FAKE)).toEqual({ hrv: 'hrv.fake@9' });
+  });
+
+  it('a recompute marker is set, read and cleared', async () => {
+    expect(await recomputePending(store)).toBe(false);
+    await markRecompute(store);
+    expect(await store.getSetting(ALGO_RECOMPUTE_KEY)).not.toBeNull();
+    expect(await recomputePending(store)).toBe(true);
+    await clearRecompute(store);
+    expect(await recomputePending(store)).toBe(false);
   });
 
   it('serialises with sorted keys', () => {

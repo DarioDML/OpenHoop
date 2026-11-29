@@ -1,4 +1,17 @@
-import { CANDIDATE_METRICS, PREVIEW_WINDOWS, SLOTS, alternativesOf, dayNumber, saveAlgoChoice, summarisePreview } from '@openhoop/core/calculations';
+import {
+  CANDIDATE_METRICS,
+  PREVIEW_WINDOWS,
+  SLOTS,
+  alternativesOf,
+  clearRecompute,
+  dayNumber,
+  loadAlgoChoices,
+  markRecompute,
+  recomputePending,
+  saveAlgoChoices,
+  summarisePreview,
+  withAlgoChoice,
+} from '@openhoop/core/calculations';
 import type { AlgoChoices, BandOf, CandidateMetric, PreviewPoint, PreviewSeries, PreviewSummary, SettingsStore, Slots } from '@openhoop/core/calculations';
 import type { VendorData } from '@openhoop/core';
 
@@ -119,35 +132,78 @@ export function previewSummaries(series: PreviewSeries): PreviewSummary[] {
   return PREVIEW_WINDOWS.map((window) => summarisePreview(series, window, previewBand(series.metric), PREVIEW_RESOLUTION[series.metric]));
 }
 
+export interface CalculationFailure {
+  metric: CandidateMetric;
+  algo: string | null;
+}
+
 export interface CalculationPatch {
   algoChoices?: AlgoChoices;
   calculation?: CalculationState;
+  calculationFailure?: CalculationFailure | null;
 }
 
 export interface CalculationHost {
   settings: SettingsStore;
   slots?: Slots;
   exclusive<T>(task: () => Promise<T>): Promise<T>;
-  recomputeAll(): Promise<void>;
+  recomputeAll(choices: AlgoChoices): Promise<void>;
   preview(metric: CandidateMetric, optionAlgo: string, reference: VendorData | null): Promise<PreviewSeries>;
   current(): { calculation: CalculationState; userData: UserData; vendorData: VendorData };
   patch(change: CalculationPatch): void;
   fail(error: unknown): void;
 }
 
-export async function switchCalculation(host: CalculationHost, metric: CandidateMetric, algo: string | null): Promise<void> {
+async function recomputeWith(host: CalculationHost, previous: AlgoChoices, next: AlgoChoices): Promise<void> {
+  await markRecompute(host.settings);
+  try {
+    await host.recomputeAll(next);
+  } catch (error) {
+    await host.recomputeAll(previous).then(
+      () => clearRecompute(host.settings),
+      () => undefined,
+    );
+    throw error;
+  }
+  await saveAlgoChoices(host.settings, next);
+  await clearRecompute(host.settings);
+}
+
+export async function switchCalculation(host: CalculationHost, metric: CandidateMetric, algo: string | null): Promise<boolean> {
   const pending: CalculationState = { status: 'recalculating', metric, preview: null };
+  host.patch({ calculation: pending, calculationFailure: null });
+  try {
+    await host.exclusive(async () => {
+      const previous = await loadAlgoChoices(host.settings, host.slots);
+      const next = withAlgoChoice(previous, metric, algo, host.slots);
+      await recomputeWith(host, previous, next);
+      host.patch({ algoChoices: next });
+    });
+    return true;
+  } catch (error) {
+    host.patch({ calculationFailure: { metric, algo } });
+    host.fail(error);
+    return false;
+  } finally {
+    if (host.current().calculation === pending) host.patch({ calculation: IDLE_CALCULATION });
+  }
+}
+
+export async function finishInterruptedSwitch(host: CalculationHost): Promise<boolean> {
+  if (!(await recomputePending(host.settings))) return false;
+  const pending: CalculationState = { status: 'recalculating', metric: null, preview: null };
   host.patch({ calculation: pending });
   try {
     await host.exclusive(async () => {
-      host.patch({ algoChoices: await saveAlgoChoice(host.settings, metric, algo, host.slots) });
-      await host.recomputeAll();
+      await host.recomputeAll(await loadAlgoChoices(host.settings, host.slots));
+      await clearRecompute(host.settings);
     });
-    if (host.current().calculation === pending) host.patch({ calculation: IDLE_CALCULATION });
   } catch (error) {
-    if (host.current().calculation === pending) host.patch({ calculation: { status: 'failed', metric, preview: null } });
     host.fail(error);
+  } finally {
+    if (host.current().calculation === pending) host.patch({ calculation: IDLE_CALCULATION });
   }
+  return true;
 }
 
 export async function runCalculationPreview(host: CalculationHost, metric: CandidateMetric, optionAlgo: string): Promise<void> {

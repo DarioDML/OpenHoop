@@ -9,7 +9,7 @@ import type { HcDataType } from '@/lib/healthConnectMapping';
 import type { InboxEntry } from '@/lib/notificationPlan';
 
 import type { AlarmPlan, ArmedAlarm } from './alarm';
-import type { CalculationState } from './calculationChoice';
+import type { CalculationFailure, CalculationState } from './calculationChoice';
 import type { ConfigKind, WritableValue } from './bandConfig';
 import type { RawLiveState } from './rawLive';
 import type { StreamOwner } from './rawStreamPolicy';
@@ -271,6 +271,7 @@ export interface AppData {
   vendorImportedAt: number | null;
   algoChoices: AlgoChoices;
   calculation: CalculationState;
+  calculationFailure: CalculationFailure | null;
   notice: Notice | null;
   inbox: InboxEntry[];
   notificationPermission: PermissionState;
@@ -302,7 +303,7 @@ export interface AppData {
   shareDonationPart(built: BuiltDonation, fileName: string): Promise<void>;
   discardDonation(built: BuiltDonation): void;
   updateProfile(patch: Partial<Profile>): Promise<void>;
-  setAlgoChoice(metric: CandidateMetric, algo: string | null): Promise<void>;
+  setAlgoChoice(metric: CandidateMetric, algo: string | null): Promise<boolean>;
   previewCalculation(metric: CandidateMetric, optionAlgo: string): Promise<void>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
   updateUserData(patch: Partial<UserData>): Promise<boolean>;

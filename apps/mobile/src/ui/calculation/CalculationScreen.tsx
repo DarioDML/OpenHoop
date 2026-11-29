@@ -130,7 +130,7 @@ export function CalculationScreen({ metric }: Props): ReactElement {
   const units = useUnits();
   const explain = useExplain();
   const progress = useSyncProgress();
-  const { algoChoices, calculation, days, vendorImportedAt, previewCalculation, setAlgoChoice } = useAppData();
+  const { algoChoices, calculation, calculationFailure, days, vendorImportedAt, previewCalculation, setAlgoChoice } = useAppData();
   const options = calculationOptions(metric, algoChoices);
   const active = options.find((o) => o.active) ?? options[0];
   const activeAlgo = active?.algo ?? '';
@@ -144,6 +144,7 @@ export function CalculationScreen({ metric }: Props): ReactElement {
   const ours = calculation.metric === metric;
   const busy = calculation.status === 'recalculating';
   const recalculating = ours && busy;
+  const failure = calculationFailure !== null && calculationFailure.metric === metric && !busy ? calculationFailure : null;
   const failed = ours && calculation.status === 'failed';
   const current = ours && calculation.preview !== null && calculation.preview.optionAlgo === selected && calculation.preview.inUseAlgo === activeAlgo ? calculation.preview : null;
   const preview = current ?? (recalculating ? kept : null);
@@ -175,10 +176,10 @@ export function CalculationScreen({ metric }: Props): ReactElement {
     setSelected(algo);
   };
 
-  const confirm = async (): Promise<void> => {
+  const switchTo = async (algo: string | null): Promise<void> => {
     setConfirming(false);
-    await setAlgoChoice(metric, selected);
-    setSwitchedTo(selected);
+    await setAlgoChoice(metric, algo);
+    setSwitchedTo(algo);
   };
 
   const axis = (): readonly [string, string, string] => {
@@ -273,7 +274,23 @@ export function CalculationScreen({ metric }: Props): ReactElement {
 
   return (
     <Screen header={header} tint={TINT[metric]} testID="calc-screen">
-      {switchedTo !== null && switchedTo === activeAlgo && !recalculating ? (
+      {failure === null ? null : (
+        <View testID="calc-switch-failed" accessibilityLiveRegion="polite" style={{ gap: spacing.sm, padding: 14, borderRadius: radius.md, backgroundColor: colors.warningSoft }}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+            <Icon name="alert" size={22} color={colors.warning} strokeWidth={2.25} />
+            <View style={{ flex: 1, gap: spacing.xs }}>
+              <AppText variant="bodyStrong" color={colors.warning}>
+                {t('calc.switchFailed.title')}
+              </AppText>
+              <AppText variant="label" soft>
+                {t('calc.switchFailed.body', { metric: metricName, name: t(active?.name ?? 'calc.current.name') })}
+              </AppText>
+            </View>
+          </View>
+          <Button label={t('calc.retry')} variant="soft" compact onPress={() => void switchTo(failure.algo)} style={{ alignSelf: 'flex-start' }} testID="calc-switch-retry" />
+        </View>
+      )}
+      {switchedTo !== null && switchedTo === activeAlgo && !busy ? (
         <View testID="calc-done" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 14, borderRadius: radius.md, backgroundColor: colors.positiveSoft }}>
           <Icon name="check" size={22} color={colors.positive} strokeWidth={2.25} />
           <View style={{ flex: 1, gap: spacing.xs }}>
@@ -349,7 +366,7 @@ export function CalculationScreen({ metric }: Props): ReactElement {
           testID="calc-confirm"
           footer={
             <View style={{ gap: spacing.md }}>
-              <Button label={t('calc.use')} onPress={() => void confirm()} testID="calc-confirm-use" />
+              <Button label={t('calc.use')} onPress={() => void switchTo(selected)} testID="calc-confirm-use" />
               <Button label={t('common.cancel')} variant="soft" onPress={() => setConfirming(false)} testID="calc-confirm-cancel" />
             </View>
           }>

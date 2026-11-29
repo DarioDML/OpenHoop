@@ -769,6 +769,8 @@
   "calc.confirm.back": "Je metingen blijven bewaard, dus je kunt hier altijd terugschakelen.",
   "calc.done.title": "Nu in gebruik: {name}",
   "calc.done.body": "Alle {count} dagen zijn herberekend. Schakel hier terug wanneer je wilt.",
+  "calc.switchFailed.title": "Herberekenen is niet gelukt",
+  "calc.switchFailed.body": "{metric} gebruikt nog {name}. Probeer het opnieuw of laat het zo.",
   "calc.card.change": "Berekening wijzigen →",
   "calc.accuracy.action": "Per waarde wijzigen",
   "calc.accuracy.row": "{name} · {count} berekeningen om uit te kiezen",

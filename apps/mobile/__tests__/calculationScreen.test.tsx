@@ -71,7 +71,7 @@ function ready(preview: PreviewSeries = series(readyPoints())): CalculationState
 }
 
 const previewCalculation = jest.fn(async (): Promise<void> => undefined);
-const setAlgoChoice = jest.fn(async (): Promise<void> => undefined);
+const setAlgoChoice = jest.fn(async (_metric: string, _algo: string | null): Promise<boolean> => true);
 
 function overrides(extra: AppDataOverrides = {}): AppDataOverrides {
   return { previewCalculation, setAlgoChoice, vendorImportedAt: IMPORTED_S, ...extra };
@@ -216,6 +216,30 @@ describe('choose a calculation', () => {
     await rerender(view({ algoChoices: { readiness: OPTION }, calculation: { status: 'idle', metric: null, preview: null } }));
     expect(screen.getByText('Now using Another calculation')).toBeTruthy();
     expect(screen.getByText(`All ${DAYS} days were recalculated. Switch back here whenever you like.`)).toBeTruthy();
+  });
+
+  it('a switch that did not finish shows no success and offers a retry', async () => {
+    setAlgoChoice.mockResolvedValueOnce(false);
+    const { rerender } = await render(view({ calculation: ready() }));
+    await fireEvent.press(screen.getByTestId('calc-use'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('calc-confirm-use'));
+    });
+    await rerender(view({ calculation: ready(), calculationFailure: { metric: 'readiness', algo: OPTION } }));
+    expect(screen.queryByTestId('calc-done')).toBeNull();
+    const card = within(screen.getByTestId('calc-switch-failed'));
+    expect(card.getByText('Recalculating did not finish')).toBeTruthy();
+    expect(card.getByText('Readiness still uses Standard. Try again, or keep it as it is.')).toBeTruthy();
+    setAlgoChoice.mockClear();
+    await act(async () => {
+      fireEvent.press(card.getByText('Try again'));
+    });
+    expect(setAlgoChoice).toHaveBeenCalledWith('readiness', OPTION);
+  });
+
+  it('a failed switch of another value is not shown here', async () => {
+    await render(view({ calculation: ready(), calculationFailure: { metric: 'hrv', algo: 'hrv.test@9' } }));
+    expect(screen.queryByTestId('calc-switch-failed')).toBeNull();
   });
 
   it('cancel closes the confirmation without switching', async () => {

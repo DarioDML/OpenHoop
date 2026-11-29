@@ -1,5 +1,5 @@
 import { ALGO, succeed } from '@openhoop/analytics';
-import { ALGO_CHOICES_KEY, CANDIDATE_METRICS, SLOTS, alternativesOf } from '@openhoop/core/calculations';
+import { ALGO_CHOICES_KEY, ALGO_RECOMPUTE_KEY, CANDIDATE_METRICS, SLOTS, alternativesOf, recomputePending } from '@openhoop/core/calculations';
 import type { AlgoChoices, CandidateMetric, PreviewSeries, SettingsStore, Slots } from '@openhoop/core/calculations';
 import type { VendorData } from '@openhoop/core';
 
@@ -9,6 +9,7 @@ import {
   PREVIEW_RESOLUTION,
   calculationOptions,
   choiceForTerm,
+  finishInterruptedSwitch,
   firstSelection,
   metricsWithChoice,
   previewBand,
@@ -17,7 +18,7 @@ import {
   switchCalculation,
   windowPoints,
 } from '@/data/calculationChoice';
-import type { CalculationHost, CalculationPatch, CalculationState } from '@/data/calculationChoice';
+import type { CalculationFailure, CalculationHost, CalculationPatch, CalculationState } from '@/data/calculationChoice';
 import { defaultUserData } from '@/data/userData';
 import type { UserData } from '@/data/userData';
 import { allTranslations } from '@/i18n';
@@ -40,8 +41,10 @@ function settings(): SettingsStore & { values: Map<string, string> } {
 }
 
 interface FakeHost extends CalculationHost {
-  state: { calculation: CalculationState; algoChoices: AlgoChoices; userData: UserData; vendorData: VendorData };
+  state: { calculation: CalculationState; calculationFailure: CalculationFailure | null; algoChoices: AlgoChoices; userData: UserData; vendorData: VendorData };
   recomputes: CalculationState['status'][];
+  recomputedWith: AlgoChoices[];
+  savedDuring: (string | null)[];
   references: (VendorData | null)[];
   failures: unknown[];
   release: () => void;
@@ -51,14 +54,17 @@ function series(optionAlgo: string): PreviewSeries {
   return { metric: 'hrv', inUseAlgo: ALGO.hrv, optionAlgo, points: [] };
 }
 
-function host(vendorUse: UserData['vendorUse'], hold = false, holdRecompute = false): FakeHost {
+function host(vendorUse: UserData['vendorUse'], hold = false, holdRecompute = false, failRecomputes = 0): FakeHost {
+  let failing = failRecomputes;
   let chain: Promise<unknown> = Promise.resolve();
   let release = (): void => undefined;
   const gate = hold || holdRecompute ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve();
   const vendorData: VendorData = { cycles: [], sleeps: [], workouts: [], journal: [] };
   const h: FakeHost = {
-    state: { calculation: IDLE_CALCULATION, algoChoices: {}, userData: { ...defaultUserData(), vendorUse }, vendorData },
+    state: { calculation: IDLE_CALCULATION, calculationFailure: null, algoChoices: {}, userData: { ...defaultUserData(), vendorUse }, vendorData },
     recomputes: [],
+    recomputedWith: [],
+    savedDuring: [],
     references: [],
     failures: [],
     release: () => release(),
@@ -69,9 +75,15 @@ function host(vendorUse: UserData['vendorUse'], hold = false, holdRecompute = fa
       chain = run.catch(() => undefined);
       return run;
     },
-    recomputeAll: async () => {
+    recomputeAll: async (choices: AlgoChoices) => {
       h.recomputes.push(h.state.calculation.status);
+      h.recomputedWith.push(choices);
+      h.savedDuring.push(await h.settings.getSetting(ALGO_CHOICES_KEY));
       if (holdRecompute) await gate;
+      if (failing > 0) {
+        failing--;
+        throw new Error('recompute failed');
+      }
     },
     preview: async (_metric: CandidateMetric, optionAlgo: string, reference: VendorData | null) => {
       h.references.push(reference);
@@ -183,14 +195,58 @@ describe('calculation choice', () => {
 
   it('setAlgoChoice recomputes once and shows recalculating', async () => {
     const h = host({ accuracy: true, history: true });
-    await switchCalculation(h, 'hrv', 'hrv.fake@9');
+    expect(await switchCalculation(h, 'hrv', 'hrv.fake@9')).toBe(true);
     expect(h.recomputes).toEqual(['recalculating']);
     expect(h.state.algoChoices).toEqual({ hrv: 'hrv.fake@9' });
     expect(h.state.calculation).toEqual(IDLE_CALCULATION);
     expect(await h.settings.getSetting(ALGO_CHOICES_KEY)).toBe('{"hrv":"hrv.fake@9"}');
-    await switchCalculation(h, 'hrv', null);
+    expect(await switchCalculation(h, 'hrv', null)).toBe(true);
     expect(h.recomputes).toHaveLength(2);
     expect(h.state.algoChoices).toEqual({});
+  });
+
+  it('a switch recomputes with the new choice before it saves it', async () => {
+    const h = host({ accuracy: true, history: true });
+    await switchCalculation(h, 'hrv', 'hrv.fake@9');
+    expect(h.recomputedWith).toEqual([{ hrv: 'hrv.fake@9' }]);
+    expect(h.savedDuring).toEqual([null]);
+    expect(await recomputePending(h.settings)).toBe(false);
+  });
+
+  it('a failed recompute restores the previous calculation and reports the failure', async () => {
+    const h = host({ accuracy: true, history: true }, false, false, 1);
+    expect(await switchCalculation(h, 'hrv', 'hrv.fake@9')).toBe(false);
+    expect(h.recomputedWith).toEqual([{ hrv: 'hrv.fake@9' }, {}]);
+    expect(h.state.algoChoices).toEqual({});
+    expect(await h.settings.getSetting(ALGO_CHOICES_KEY)).toBeNull();
+    expect(await recomputePending(h.settings)).toBe(false);
+    expect(h.state.calculation).toEqual(IDLE_CALCULATION);
+    expect(h.state.calculationFailure).toEqual({ metric: 'hrv', algo: 'hrv.fake@9' });
+    expect(h.failures).toHaveLength(1);
+    expect(await switchCalculation(h, 'hrv', 'hrv.fake@9')).toBe(true);
+    expect(h.state.calculationFailure).toBeNull();
+  });
+
+  it('when restoring fails too, the history is recomputed at the next start', async () => {
+    const h = host({ accuracy: true, history: true }, false, false, 2);
+    expect(await switchCalculation(h, 'hrv', 'hrv.fake@9')).toBe(false);
+    expect(await h.settings.getSetting(ALGO_RECOMPUTE_KEY)).not.toBeNull();
+    expect(await finishInterruptedSwitch(h)).toBe(true);
+    expect(h.recomputedWith.at(-1)).toEqual({});
+    expect(await recomputePending(h.settings)).toBe(false);
+    expect(h.state.calculation).toEqual(IDLE_CALCULATION);
+  });
+
+  it('a switch cut off by closing the app is finished at the next start with the saved choice', async () => {
+    const h = host({ accuracy: true, history: true });
+    await h.settings.setSetting(ALGO_CHOICES_KEY, '{"hrv":"hrv.fake@9"}');
+    expect(await finishInterruptedSwitch(h)).toBe(false);
+    expect(h.recomputes).toEqual([]);
+    await h.settings.setSetting(ALGO_RECOMPUTE_KEY, '1');
+    expect(await finishInterruptedSwitch(h)).toBe(true);
+    expect(h.recomputes).toEqual(['recalculating']);
+    expect(h.recomputedWith).toEqual([{ hrv: 'hrv.fake@9' }]);
+    expect(await recomputePending(h.settings)).toBe(false);
   });
 
   it('a preview that finishes after a switch started is dropped', async () => {
@@ -231,9 +287,11 @@ describe('calculation choice', () => {
 
   it('an unknown calculation is refused without recomputing', async () => {
     const h = host({ accuracy: true, history: true });
-    await switchCalculation(h, 'hrv', 'hrv.gone@4');
+    expect(await switchCalculation(h, 'hrv', 'hrv.gone@4')).toBe(false);
     expect(h.recomputes).toEqual([]);
-    expect(h.state.calculation.status).toBe('failed');
+    expect(await recomputePending(h.settings)).toBe(false);
+    expect(h.state.calculation).toEqual(IDLE_CALCULATION);
+    expect(h.state.calculationFailure).toEqual({ metric: 'hrv', algo: 'hrv.gone@4' });
     expect(h.failures).toHaveLength(1);
   });
 

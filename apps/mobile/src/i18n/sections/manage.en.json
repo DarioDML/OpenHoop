@@ -769,6 +769,8 @@
   "calc.confirm.back": "Your readings are kept, so you can switch back here at any time.",
   "calc.done.title": "Now using {name}",
   "calc.done.body": "All {count} days were recalculated. Switch back here whenever you like.",
+  "calc.switchFailed.title": "Recalculating did not finish",
+  "calc.switchFailed.body": "{metric} still uses {name}. Try again, or keep it as it is.",
   "calc.card.change": "Change calculation →",
   "calc.accuracy.action": "Change per metric",
   "calc.accuracy.row": "{name} · {count} calculations to choose from",

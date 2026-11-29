@@ -52,17 +52,40 @@ export async function loadAlgoChoices(store: SettingsStore, slots: Slots = SLOTS
   return parseAlgoChoices(await store.getSetting(ALGO_CHOICES_KEY), slots);
 }
 
+export function withAlgoChoice(choices: AlgoChoices, metric: CandidateMetric, algo: string | null, slots: Slots = SLOTS): AlgoChoices {
+  const clear = algo === null || algo === slots[metric].current.algo;
+  if (!clear && !alternativesOf(slots, metric).includes(algo)) throw new AlgoChoiceError(metric, algo);
+  const next: Partial<Record<CandidateMetric, string>> = { ...choices };
+  if (clear) delete next[metric];
+  else next[metric] = algo;
+  return next;
+}
+
+export async function saveAlgoChoices(store: SettingsStore, choices: AlgoChoices): Promise<void> {
+  await store.setSetting(ALGO_CHOICES_KEY, serializeAlgoChoices(choices));
+}
+
 export async function saveAlgoChoice(
   store: SettingsStore,
   metric: CandidateMetric,
   algo: string | null,
   slots: Slots = SLOTS,
 ): Promise<AlgoChoices> {
-  const clear = algo === null || algo === slots[metric].current.algo;
-  if (!clear && !alternativesOf(slots, metric).includes(algo)) throw new AlgoChoiceError(metric, algo);
-  const next: Partial<Record<CandidateMetric, string>> = { ...(await loadAlgoChoices(store, slots)) };
-  if (clear) delete next[metric];
-  else next[metric] = algo;
-  await store.setSetting(ALGO_CHOICES_KEY, serializeAlgoChoices(next));
+  const next = withAlgoChoice(await loadAlgoChoices(store, slots), metric, algo, slots);
+  await saveAlgoChoices(store, next);
   return next;
+}
+
+export const ALGO_RECOMPUTE_KEY = 'algo.recompute';
+
+export async function markRecompute(store: SettingsStore): Promise<void> {
+  await store.setSetting(ALGO_RECOMPUTE_KEY, '1');
+}
+
+export async function clearRecompute(store: SettingsStore): Promise<void> {
+  await store.setSetting(ALGO_RECOMPUTE_KEY, '');
+}
+
+export async function recomputePending(store: SettingsStore): Promise<boolean> {
+  return (await store.getSetting(ALGO_RECOMPUTE_KEY)) === '1';
 }

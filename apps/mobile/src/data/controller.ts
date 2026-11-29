@@ -205,7 +205,7 @@ import { readinessNightsLeft } from './progress';
 import { loadTargetBand } from './activityDerived';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
-import { IDLE_CALCULATION, runCalculationPreview, switchCalculation, type CalculationHost, type CalculationState } from './calculationChoice';
+import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
 import { exportAll, removeLeftoverExports, type ExportContent } from './exportData';
 import { applyRawRetention, retentionChanged } from './rawRetention';
 import { deleteAllRawSessions, rawSessionExports } from './rawSessions';
@@ -327,6 +327,7 @@ export interface Snapshot {
   vendorImportedAt: number | null;
   algoChoices: AlgoChoices;
   calculation: CalculationState;
+  calculationFailure: CalculationFailure | null;
   cycle: CycleData;
   strength: StrengthData;
   syncProgress: SyncProgressView | null;
@@ -511,6 +512,7 @@ export class AppController {
       vendorImportedAt: null,
       algoChoices: {},
       calculation: IDLE_CALCULATION,
+      calculationFailure: null,
       cycle: emptyCycleData(),
       strength: emptyStrengthData(),
       syncProgress: null,
@@ -692,6 +694,7 @@ export class AppController {
     void this.syncWorkoutStream();
     void this.exclusive(() => this.redecodeStoredSamples());
     void this.exclusive(() => this.pruneRaw());
+    void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
     void this.refreshHealthConnect();
     if (dataSource === 'demo') void this.sync();
@@ -1065,7 +1068,7 @@ export class AppController {
     });
   }
 
-  private async recompute(deviceId: number, from: number | null, onProgress?: (done: number, total: number) => void): Promise<void> {
+  private async recompute(deviceId: number, from: number | null, onProgress?: (done: number, total: number) => void, choices?: AlgoChoices): Promise<void> {
     const { store } = this.requireApp();
     this.patch({ syncProgress: this.progressView('compute', this.snapshot.syncProgress?.chunks ?? 0, null, 0, 0) });
     await recomputeDays(
@@ -1076,6 +1079,7 @@ export class AppController {
         to: Number.MAX_SAFE_INTEGER,
         profile: this.analyticsProfile(),
         tzOffsetS: deviceTzOffsetS(new Date()),
+        choices,
       },
       onProgress,
     );
@@ -1556,14 +1560,19 @@ export class AppController {
     return {
       settings: store,
       exclusive: (task) => this.exclusive(task),
-      recomputeAll: async () => {
+      recomputeAll: async (choices) => {
         const deviceId = this.deviceRow?.id;
         if (deviceId === undefined) return;
         this.patch({ syncProgress: this.progressView('compute', 0, null, 0, 0) });
         try {
-          await this.recompute(deviceId, null, (done, total) => {
-            this.patch({ syncProgress: this.progressView('compute', 0, null, done, total) });
-          });
+          await this.recompute(
+            deviceId,
+            null,
+            (done, total) => {
+              this.patch({ syncProgress: this.progressView('compute', 0, null, done, total) });
+            },
+            choices,
+          );
         } finally {
           this.patch({ syncProgress: null });
         }
@@ -1589,9 +1598,7 @@ export class AppController {
     };
   }
 
-  setAlgoChoice = async (metric: CandidateMetric, algo: string | null): Promise<void> => {
-    await switchCalculation(this.calculationHost(), metric, algo);
-  };
+  setAlgoChoice = (metric: CandidateMetric, algo: string | null): Promise<boolean> => switchCalculation(this.calculationHost(), metric, algo);
 
   previewCalculation = async (metric: CandidateMetric, optionAlgo: string): Promise<void> => {
     await runCalculationPreview(this.calculationHost(), metric, optionAlgo);
