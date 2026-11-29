@@ -83,6 +83,92 @@ const CHECKLIST: ReadonlyArray<readonly [number, string]> = [
   [78, 'officialAppMode'],
 ];
 
+const LABELS: ReadonlyArray<readonly [string, string]> = [
+  ['Units', 'units'],
+  ['Theme', 'theme'],
+  ['Language', 'language'],
+  ['Allow notifications', 'notificationsAllow'],
+  ['How many notifications', 'notificationAmount'],
+  ['Morning digest', 'morningDigest'],
+  ['Sync problems', 'syncProblems'],
+  ['Goal hits', 'goalHits'],
+  ['Coach check-ins', 'coachCheckins'],
+  ['Quiet from', 'quietHours'],
+  ['Quiet until', 'quietHours'],
+  ['Home layout', 'todayLayout'],
+  ['Restore previous layout', 'restoreLayout'],
+  ['Data source', 'dataSource'],
+  ['Wear location', 'wearLocation'],
+  ['Test haptics', 'testHaptics'],
+  ['Find band', 'findBand'],
+  ['Broadcast heart rate', 'broadcastHeartRate'],
+  ['High-rate motion during workouts', 'highRateMotion'],
+  ['Sync now', 'syncNow'],
+  ['Pair a band', 'pairBand'],
+  ['Unpair band', 'unpairBand'],
+  ['Read configuration', 'readConfiguration'],
+  ['band feature flags', 'bandFlags'],
+  ['band device settings', 'bandDeviceSettings'],
+  ['Put back every changed value', 'restoreConfiguration'],
+  ['Share the configuration as JSON', 'shareConfiguration'],
+  ['Local-only mode', 'localOnly'],
+  ['Retention', 'retention'],
+  ['Export CSV', 'importExport'],
+  ['Network feature Coach', 'networkCoach'],
+  ['Network feature Maps', 'networkMaps'],
+  ['Read lab reports with Claude', 'networkLabs'],
+  ['Network feature Strava', 'networkStrava'],
+  ['You have worn the band since', 'wornSince'],
+  ['Delete all data', 'deleteAll'],
+  ['Use for Accuracy report', 'importForAccuracy'],
+  ['History before OpenHoop', 'importForHistory'],
+  ['Choose export files', 'importFiles'],
+  ['Export data', 'exportData'],
+  ['Calculation per metric', 'calculation'],
+  ['Use this calculation', 'calculation'],
+  ['Calculation preview', 'calculationPreview'],
+  ["Show band maker's export", 'calculationPreview'],
+  ['Share the accuracy report', 'accuracyReport'],
+  ['Donate your data', 'donateData'],
+  ['Strava auto-share', 'stravaAutoShare'],
+  ['Share these types', 'stravaAutoShare'],
+  ['Health Connect write', 'healthConnectWrite'],
+  ['Health Connect read', 'healthConnectRead'],
+  ['Sync after each band sync', 'healthConnect'],
+  ['Manage access', 'healthConnect'],
+  ['Client ID', 'strava'],
+  ['Client Secret', 'strava'],
+  ['Support', 'support'],
+  ['Record raw session', 'rawSessions'],
+  ['Record streams', 'rawStreams'],
+  ['Start self-test', 'selfTest'],
+  ['Terms search', 'glossary'],
+  ['Name', 'name'],
+  ['Sex', 'sex'],
+  ['Goals', 'goals'],
+  ['Height', 'height'],
+  ['Weight', 'weight'],
+  ['Daily steps goal', 'stepsGoal'],
+  ['Birth date', 'birthDate'],
+  ['Max HR', 'maxHeartRate'],
+  ['Resting HR', 'restingHeartRate'],
+  ['Heart-rate zones', 'heartRateZones'],
+  ['Achievements', 'achievements'],
+  ['Coach', 'coachEnabled'],
+  ['Coach source', 'coachSource'],
+  ['API key', 'coachApiKey'],
+  ['Claude model', 'coachModel'],
+  ['Tone', 'coachTone'],
+  ['Proactivity', 'coachCheckins'],
+  ['Data the coach can read', 'coachAccess'],
+  ['Delete all coach data', 'coachDeleteAll'],
+  ['Coach memory', 'coachMemory'],
+  ['Show check-ins', 'coachCheckIn'],
+  ['Conversations', 'coachHistory'],
+  ['Location permission', 'locationPermission'],
+  ['Official-app mode', 'officialAppMode'],
+];
+
 const tEn: TFunction = (key, params) => translate('en', key, params);
 const tNl: TFunction = (key, params) => translate('nl', key, params);
 
@@ -132,6 +218,24 @@ describe('settings index', () => {
     expect(searchSettings('eenheden', tEn)).toEqual([]);
     expect(searchSettings('fahrenheit', tEn).map((setting) => setting.id)).toContain('units');
     expect(searchSettings('find band', tEn).map((setting) => setting.id)).toContain('findBand');
+  });
+
+  it('finds the row of every English label in checklist section 4', () => {
+    const misses = LABELS.filter(([label, id]) => !searchSettings(label, tEn).some((setting) => setting.id === id));
+    expect(misses).toEqual([]);
+  });
+
+  it('finds quiet hours by from and until, and Strava sharing by types', () => {
+    for (const query of ['quiet from', 'quiet until', 'quiet start', 'quiet end']) expect(searchSettings(query, tEn).map((setting) => setting.id)).toContain('quietHours');
+    for (const query of ['stil vanaf', 'stil tot', 'stil begin', 'stil einde']) expect(searchSettings(query, tNl).map((setting) => setting.id)).toContain('quietHours');
+    expect(searchSettings('strava types', tEn).map((setting) => setting.id)).toContain('stravaAutoShare');
+    expect(searchSettings('strava pills', tEn).map((setting) => setting.id)).toContain('stravaAutoShare');
+    expect(searchSettings('strava soorten', tNl).map((setting) => setting.id)).toContain('stravaAutoShare');
+  });
+
+  it('ignores accents, so "officiele" finds the Officiële app row', () => {
+    expect(searchSettings('officiele', tNl).map((setting) => setting.id)).toContain('officialAppMode');
+    expect(searchSettings('officiele app', tNl).map((setting) => setting.id)).toContain('officialAppMode');
   });
 
   it('returns every setting for an empty query and nothing for gibberish', () => {

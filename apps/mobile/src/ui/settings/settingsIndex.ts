@@ -73,8 +73,8 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'readConfiguration', section: 'profile', label: 'set.readConfiguration', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig'], control: 'link', href: '/settings/band-config' },
   { id: 'bandFlags', section: 'profile', label: 'set.bandFlags', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig'], control: 'link', href: '/settings/band-config' },
   { id: 'bandDeviceSettings', section: 'profile', label: 'set.bandDeviceSettings', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig'], control: 'link', href: '/settings/band-config' },
-  { id: 'restoreConfiguration', section: 'profile', label: 'set.restoreConfiguration', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig'], control: 'link', href: '/settings/band-config' },
-  { id: 'shareConfiguration', section: 'profile', label: 'set.shareConfiguration', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig'], control: 'link', href: '/settings/band-config' },
+  { id: 'restoreConfiguration', section: 'profile', label: 'set.restoreConfiguration', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig', 'set.kw.restoreConfiguration'], control: 'link', href: '/settings/band-config' },
+  { id: 'shareConfiguration', section: 'profile', label: 'set.shareConfiguration', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig', 'set.kw.shareConfiguration'], control: 'link', href: '/settings/band-config' },
   { id: 'rawSessions', section: 'profile', label: 'set.rawSessions', sub: 'set.onBandRaw', keywords: ['set.kw.raw'], control: 'link', href: '/settings/developer' },
   { id: 'rawStreams', section: 'profile', label: 'set.rawStreams', sub: 'set.onBandRaw', keywords: ['set.kw.raw'], control: 'link', href: '/settings/developer' },
   { id: 'selfTest', section: 'profile', label: 'set.selfTest', sub: 'set.onBandDiagnostics', keywords: ['set.kw.selfTest'], control: 'link', href: '/settings/selftest' },
@@ -101,7 +101,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'healthConnectRead', section: 'connections', label: 'set.healthConnectRead', sub: 'set.healthConnectRead.sub', keywords: ['set.kw.healthConnect'], control: 'button' },
   { id: 'appleHealth', section: 'connections', label: 'set.appleHealth', sub: 'set.appleHealth.sub', keywords: ['set.kw.appleHealth'], control: 'value', chip: 'notBuilt' },
   { id: 'smartScale', section: 'connections', label: 'set.smartScale', sub: 'set.smartScale.sub', keywords: ['set.kw.body'], control: 'value' },
-  { id: 'strava', section: 'connections', label: 'set.strava', sub: 'set.strava.sub', keywords: ['set.kw.strava'], control: 'link', href: '/settings/strava' },
+  { id: 'strava', section: 'connections', label: 'set.strava', sub: 'set.strava.sub', keywords: ['set.kw.strava', 'set.kw.stravaSetup'], control: 'link', href: '/settings/strava' },
   { id: 'stravaAutoShare', section: 'connections', label: 'set.stravaAutoShare', sub: 'set.stravaAutoShare.sub', keywords: ['set.kw.strava'], control: 'segmented' },
   { id: 'teams', section: 'connections', label: 'set.teams', sub: 'set.teams.sub', keywords: ['set.kw.teams'], control: 'button', chip: 'notBuilt' },
   { id: 'selfHost', section: 'connections', label: 'set.selfHost', sub: 'set.selfHost.sub', keywords: ['set.kw.teams'], control: 'button' },
@@ -112,7 +112,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
 
   { id: 'accuracyReport', section: 'accuracy', label: 'set.accuracyReport', sub: 'set.accuracyReport.sub', keywords: ['set.kw.accuracy'], control: 'link', href: '/you/accuracy' },
   { id: 'calculation', section: 'accuracy', label: 'set.calculation', sub: 'set.calculation.sub', keywords: ['set.kw.calculation'], control: 'link', href: '/you/accuracy' },
-  { id: 'calculationPreview', section: 'accuracy', label: 'set.calculationPreview', sub: 'set.calculationPreview.sub', keywords: ['set.kw.calculation'], control: 'link', href: '/you/accuracy' },
+  { id: 'calculationPreview', section: 'accuracy', label: 'set.calculationPreview', sub: 'set.calculationPreview.sub', keywords: ['set.kw.calculation', 'set.kw.calculationPreview'], control: 'link', href: '/you/accuracy' },
   { id: 'glossary', section: 'accuracy', label: 'set.glossary', sub: 'set.glossary.sub', keywords: ['set.kw.glossary'], control: 'link', href: '/settings/terms' },
 
   { id: 'coachEnabled', section: 'coach', label: 'set.coachEnabled', sub: 'set.coachEnabled.sub', keywords: ['set.kw.coach'], control: 'toggle' },
@@ -124,7 +124,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'coachTone', section: 'coach', label: 'set.coachTone', sub: 'set.onCoach', keywords: ['set.kw.coach'], control: 'link', href: '/coach/settings' },
   { id: 'coachAccess', section: 'coach', label: 'set.coachAccess', sub: 'set.onCoach', keywords: ['set.kw.coach'], control: 'link', href: '/coach/settings' },
   { id: 'coachDeleteAll', section: 'coach', label: 'set.coachDeleteAll', sub: 'set.onCoach', keywords: ['set.kw.coach'], control: 'link', href: '/coach/settings' },
-  { id: 'coachCheckIn', section: 'coach', label: 'set.coachCheckIn', sub: 'set.coachCheckIn.sub', keywords: ['set.kw.coachCheckins'], control: 'link', href: '/coach/check-in' },
+  { id: 'coachCheckIn', section: 'coach', label: 'set.coachCheckIn', sub: 'set.coachCheckIn.sub', keywords: ['set.kw.coachCheckins', 'set.kw.coachCheckIn'], control: 'link', href: '/coach/check-in' },
   { id: 'coachHistory', section: 'coach', label: 'set.coachHistory', sub: 'set.coachHistory.sub', keywords: ['set.kw.coach'], control: 'link', href: '/coach/history' },
 
   { id: 'about', section: 'about', label: 'set.about', sub: 'set.about.sub', keywords: ['set.kw.about'], control: 'button' },
@@ -170,11 +170,17 @@ export const SEARCH_ONLY: ReadonlySet<string> = new Set([
   'coachHistory',
 ]);
 
+const FILLER: ReadonlySet<string> = new Set([
+  'the', 'an', 'as', 'of', 'to', 'for', 'with', 'each', 'every', 'this', 'these', 'you', 'your', 'have', 'and', 'or', 'in', 'on', 'at',
+  'de', 'het', 'een', 'van', 'voor', 'met', 'elke', 'elk', 'deze', 'dit', 'je', 'jouw', 'en', 'op',
+]);
+
 export function foldText(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ');
 }
 
 function haystack(setting: SettingDescriptor, t: TFunction): string {
@@ -182,8 +188,14 @@ function haystack(setting: SettingDescriptor, t: TFunction): string {
   return foldText(parts.join(' '));
 }
 
+function queryWords(query: string): string[] {
+  const words = foldText(query).split(' ').filter((word) => word !== '');
+  const meaningful = words.filter((word) => word.length > 1 && !FILLER.has(word));
+  return meaningful.length > 0 ? meaningful : words;
+}
+
 export function searchSettings(query: string, t: TFunction): SettingDescriptor[] {
-  const words = foldText(query).split(/\s+/).filter((word) => word !== '');
+  const words = queryWords(query);
   if (words.length === 0) return [...SETTINGS];
   return SETTINGS.filter((setting) => {
     const text = haystack(setting, t);
