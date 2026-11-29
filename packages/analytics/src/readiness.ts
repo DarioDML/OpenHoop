@@ -14,6 +14,7 @@ export interface ReadinessNight {
 
 export interface ReadinessResult {
   score: number;
+  z: number;
   calibrating: boolean;
   contributions: { hrv: number; sleep: number; rhr: number };
 }
@@ -23,7 +24,7 @@ function usable(n: ReadinessNight): boolean {
 }
 
 export function readiness(
-  i: { history: ReadinessNight[]; hrv: number; sleepScore: number; rhr: number },
+  i: { history: readonly ReadinessNight[]; hrv: number; sleepScore: number; rhr: number },
   c: Calibration = DEFAULT_CALIBRATION,
 ): Outcome<ReadinessResult> {
   if (!usable(i)) return fail('missing-signal', ALGO.readiness);
@@ -54,6 +55,7 @@ export function readiness(
   return succeed(
     {
       score: Math.min(100, Math.max(0, raw)),
+      z,
       calibrating: n < READINESS_CALIBRATING_NIGHTS,
       contributions: { hrv: share(zHrv), sleep: share(zSleep), rhr: share(zRhr) },
     },

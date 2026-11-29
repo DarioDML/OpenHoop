@@ -53,6 +53,10 @@ export function translate(language: Language, key: TranslationKey, params?: Tran
   });
 }
 
+export function isTranslationKey(key: string): key is TranslationKey {
+  return Object.prototype.hasOwnProperty.call(en, key);
+}
+
 export function countKey<K extends TranslationKey>(count: number, one: K, other: K): K {
   return count === 1 ? one : other;
 }

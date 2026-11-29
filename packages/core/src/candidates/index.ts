@@ -1,0 +1,67 @@
+import type { AlgoChoices } from '../algoChoices';
+import { HRV_SLOT } from './hrv';
+import type { HrvSlot } from './hrv';
+import { MAX_HR_SLOT } from './maxHr';
+import type { MaxHrSlot } from './maxHr';
+import { READINESS_SLOT } from './readiness';
+import type { ReadinessSlot } from './readiness';
+import { RESPIRATORY_SLOT } from './respiratory';
+import type { RespiratorySlot } from './respiratory';
+import { RESTING_HR_SLOT } from './restingHr';
+import type { RestingHrSlot } from './restingHr';
+import { SKIN_TEMP_SLOT } from './skinTemp';
+import type { SkinTempSlot } from './skinTemp';
+import { SLEEP_SCORE_SLOT } from './sleepScore';
+import type { SleepScoreSlot } from './sleepScore';
+import type { AlgoSlot, AlgoVersion, CandidateMetric } from './types';
+
+export * from './types';
+export * from './hrv';
+export * from './restingHr';
+export * from './respiratory';
+export * from './skinTemp';
+export * from './readiness';
+export * from './sleepScore';
+export * from './maxHr';
+
+export interface Slots {
+  hrv: HrvSlot;
+  restingHr: RestingHrSlot;
+  respiratory: RespiratorySlot;
+  skinTemp: SkinTempSlot;
+  readiness: ReadinessSlot;
+  sleepScore: SleepScoreSlot;
+  maxHr: MaxHrSlot;
+}
+
+export const SLOTS: Slots = {
+  hrv: HRV_SLOT,
+  restingHr: RESTING_HR_SLOT,
+  respiratory: RESPIRATORY_SLOT,
+  skinTemp: SKIN_TEMP_SLOT,
+  readiness: READINESS_SLOT,
+  sleepScore: SLEEP_SCORE_SLOT,
+  maxHr: MAX_HR_SLOT,
+};
+
+export type ActiveVersions = { [K in keyof Slots]: Slots[K]['current'] };
+
+function choose<I, O>(slot: AlgoSlot<I, O>, algo: string | undefined): AlgoVersion<I, O> {
+  return slot.candidates.find((c) => c.algo === algo) ?? slot.current;
+}
+
+export function activeVersions(slots: Slots, choices: AlgoChoices): ActiveVersions {
+  return {
+    hrv: choose(slots.hrv, choices.hrv),
+    restingHr: choose(slots.restingHr, choices.restingHr),
+    respiratory: choose(slots.respiratory, choices.respiratory),
+    skinTemp: choose(slots.skinTemp, choices.skinTemp),
+    readiness: choose(slots.readiness, choices.readiness),
+    sleepScore: choose(slots.sleepScore, choices.sleepScore),
+    maxHr: choose(slots.maxHr, choices.maxHr),
+  };
+}
+
+export function alternativesOf(slots: Slots, metric: CandidateMetric): readonly string[] {
+  return slots[metric].candidates.map((c) => c.algo);
+}

@@ -1,4 +1,7 @@
+import { PAIR_WINDOW_S, pairedCycle, pairedSleep } from '@openhoop/core/calculations';
 import type { DayRecord, VendorCycle, VendorData, VendorSleep } from '@openhoop/core';
+
+export { PAIR_WINDOW_S, pairedCycle, pairedSleep };
 
 export const ACCURACY_METRICS = ['readiness', 'load', 'sleepScore', 'hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp'] as const;
 export type AccuracyMetric = (typeof ACCURACY_METRICS)[number];
@@ -22,45 +25,6 @@ export interface MetricComparison {
   meanAbsError: number | null;
   target: number | null;
   pass: boolean | null;
-}
-
-export const PAIR_WINDOW_S = 3 * 3_600;
-
-function overlapS(aStart: number, aEnd: number, bStart: number, bEnd: number): number {
-  return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
-}
-
-export function pairedCycle(day: DayRecord, cycles: readonly VendorCycle[]): VendorCycle | null {
-  let best: VendorCycle | null = null;
-  let bestGap = Number.POSITIVE_INFINITY;
-  for (const cycle of cycles) {
-    const gap = Math.abs(cycle.startT - day.start);
-    if (gap <= PAIR_WINDOW_S && gap < bestGap) {
-      best = cycle;
-      bestGap = gap;
-    }
-  }
-  return best;
-}
-
-export function pairedSleep(day: DayRecord, sleeps: readonly VendorSleep[]): VendorSleep | null {
-  let main: DayRecord['sleep']['periods'][number] | null = null;
-  for (const period of day.sleep.periods) {
-    if (period.nap) continue;
-    if (main === null || period.asleepS > main.asleepS) main = period;
-  }
-  if (main === null) return null;
-  let best: VendorSleep | null = null;
-  let bestOverlap = 0;
-  for (const sleep of sleeps) {
-    if (sleep.nap) continue;
-    const shared = overlapS(main.onset, main.offset, sleep.onset, sleep.wake);
-    if (shared > bestOverlap) {
-      best = sleep;
-      bestOverlap = shared;
-    }
-  }
-  return best;
 }
 
 function official(metric: AccuracyMetric, cycle: VendorCycle | null, sleep: VendorSleep | null): number | null {

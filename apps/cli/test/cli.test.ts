@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openStore } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
+import type { MetricReport } from '@openhoop/core';
+import { formatMetric } from '../src/commands/compare';
 
 const ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const MAIN = join(ROOT, 'apps', 'cli', 'src', 'main.ts');
@@ -243,6 +245,14 @@ describe('a simulated database', () => {
     const bad = await cli('profile', '--max-hr', '400', '--db', db());
     expect(bad.code).toBe(2);
   });
+
+  it('compare reports that a database without imported official data has nothing to compare', async () => {
+    const run = await cli('compare', '--json', '--db', db());
+    expect(run.code, run.stderr).toBe(0);
+    expect(parseJson(run).metrics).toEqual([]);
+    expect(run.stderr).toContain('nothing to compare');
+    expect(run.stderr).toContain('openhoop profile');
+  });
 });
 
 describe.concurrent('sync', () => {
@@ -357,5 +367,32 @@ describe.concurrent('usage', () => {
     const run = await cli('days', '--json', '--db', join(dir, 'empty.db'));
     expect(run.code).toBe(1);
     expect(parseJson(run).error).toEqual(expect.stringContaining('no device'));
+  });
+});
+
+describe('compare formatting', () => {
+  it('formatMetric prints one line per version and the at-baseline line', () => {
+    const heldOut = { n: 10, bias: -0.6, sdDiff: 1.14, loaLow: -2.83, loaHigh: 1.63, mae: 1, ccc: 0.923, zCcc: 0.95 };
+    const report: MetricReport = {
+      metric: 'readiness',
+      shared: 30,
+      fitNights: 20,
+      heldOutNights: 10,
+      versions: [
+        { algo: 'readiness.rec-rhr@1', probe: null, kind: 'current', available: 30, heldOut, params: null, verdict: 'current' },
+        { algo: 'readiness.rec-rhr@2', probe: null, kind: 'candidate', available: 30, heldOut: { ...heldOut, mae: 0.8 }, params: null, verdict: 'no-worse' },
+        { algo: 'readiness.rec-rhr@3', probe: null, kind: 'fitted', available: 28, heldOut: null, params: { top: 1.2 }, verdict: 'too-few' },
+      ],
+      nights: [{ day: '2026-03-02', heldOut: true, reference: 70, values: [68, 69, null] }],
+      atBaseline: { n: 4, median: 75, q1: 67.5, q3: 82.5 },
+    };
+    const lines = formatMetric(report, false);
+    expect(lines[0]).toContain('30 shared nights');
+    expect(lines.filter((line) => line.includes('readiness.rec-rhr@'))).toHaveLength(3);
+    expect(lines.some((line) => line.includes('no-worse'))).toBe(true);
+    expect(lines.some((line) => line.includes('top=1.2'))).toBe(true);
+    expect(lines.some((line) => /median 75.*67\.5.*82\.5/.test(line))).toBe(true);
+    const withNights = formatMetric(report, true);
+    expect(withNights.some((line) => line.includes('2026-03-02'))).toBe(true);
   });
 });

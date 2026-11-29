@@ -49,6 +49,7 @@ import {
   listLabResults,
   listRoute,
   loadReference,
+  lastVendorImportS,
   listVendorData,
   clearPregnancy,
   deleteAllCycleData,
@@ -146,6 +147,7 @@ import {
 } from '@openhoop/core';
 import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
 import type { StrengthSession } from '@openhoop/core';
+import { calculationPreview, loadAlgoChoices, type AlgoChoices, type CandidateMetric } from '@openhoop/core';
 import { ALGO, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
 import { spo2Windows } from '@openhoop/analytics';
@@ -203,6 +205,7 @@ import { readinessNightsLeft } from './progress';
 import { loadTargetBand } from './activityDerived';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
+import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
 import { exportAll, removeLeftoverExports, type ExportContent } from './exportData';
 import { applyRawRetention, retentionChanged } from './rawRetention';
 import { deleteAllRawSessions, rawSessionExports } from './rawSessions';
@@ -321,6 +324,10 @@ export interface Snapshot {
   labResults: LabResult[];
   cuffReadings: CuffReading[];
   vendorData: VendorData;
+  vendorImportedAt: number | null;
+  algoChoices: AlgoChoices;
+  calculation: CalculationState;
+  calculationFailure: CalculationFailure | null;
   cycle: CycleData;
   strength: StrengthData;
   syncProgress: SyncProgressView | null;
@@ -502,6 +509,10 @@ export class AppController {
       labResults: [],
       cuffReadings: [],
       vendorData: emptyVendorData(),
+      vendorImportedAt: null,
+      algoChoices: {},
+      calculation: IDLE_CALCULATION,
+      calculationFailure: null,
       cycle: emptyCycleData(),
       strength: emptyStrengthData(),
       syncProgress: null,
@@ -652,6 +663,8 @@ export class AppController {
     const labResults = await listLabResults(this.app.driver);
     const cuffReadings = await listCuffReadings(this.app.driver);
     const vendorData = await listVendorData(this.app.driver);
+    const vendorImportedAt = await lastVendorImportS(this.app.driver);
+    const algoChoices = await loadAlgoChoices(store);
     const cycle = await loadCycleData(this.app.driver);
     const strength = await listStrengthData(this.app.driver);
     const journalNotes = await listJournalNotes(this.app.driver);
@@ -664,6 +677,8 @@ export class AppController {
       labResults,
       cuffReadings,
       vendorData,
+      vendorImportedAt,
+      algoChoices,
       cycle,
       inbox: this.notificationState.inbox,
       healthConnect: { ...this.snapshot.healthConnect, state: healthConnectState },
@@ -679,6 +694,7 @@ export class AppController {
     void this.syncWorkoutStream();
     void this.exclusive(() => this.redecodeStoredSamples());
     void this.exclusive(() => this.pruneRaw());
+    void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
     void this.refreshHealthConnect();
     if (dataSource === 'demo') void this.sync();
@@ -1052,16 +1068,21 @@ export class AppController {
     });
   }
 
-  private async recompute(deviceId: number, from: number | null): Promise<void> {
+  private async recompute(deviceId: number, from: number | null, onProgress?: (done: number, total: number) => void, choices?: AlgoChoices): Promise<void> {
     const { store } = this.requireApp();
     this.patch({ syncProgress: this.progressView('compute', this.snapshot.syncProgress?.chunks ?? 0, null, 0, 0) });
-    await recomputeDays(store, {
-      deviceId,
-      from: from ?? 0,
-      to: Number.MAX_SAFE_INTEGER,
-      profile: this.analyticsProfile(),
-      tzOffsetS: deviceTzOffsetS(new Date()),
-    });
+    await recomputeDays(
+      store,
+      {
+        deviceId,
+        from: from ?? 0,
+        to: Number.MAX_SAFE_INTEGER,
+        profile: this.analyticsProfile(),
+        tzOffsetS: deviceTzOffsetS(new Date()),
+        choices,
+      },
+      onProgress,
+    );
     await this.refreshActivityMetrics(deviceId, from);
     await this.refreshDays();
   }
@@ -1534,6 +1555,55 @@ export class AppController {
     });
   };
 
+  private calculationHost(): CalculationHost {
+    const { store } = this.requireApp();
+    return {
+      settings: store,
+      exclusive: (task) => this.exclusive(task),
+      recomputeAll: async (choices) => {
+        const deviceId = this.deviceRow?.id;
+        if (deviceId === undefined) return;
+        this.patch({ syncProgress: this.progressView('compute', 0, null, 0, 0) });
+        try {
+          await this.recompute(
+            deviceId,
+            null,
+            (done, total) => {
+              this.patch({ syncProgress: this.progressView('compute', 0, null, done, total) });
+            },
+            choices,
+          );
+        } finally {
+          this.patch({ syncProgress: null });
+        }
+      },
+      preview: async (metric, optionAlgo, reference) => {
+        const deviceId = this.deviceRow?.id;
+        if (deviceId === undefined) throw new AppError('error.noBandPaired');
+        return calculationPreview(store, {
+          deviceId,
+          profile: this.analyticsProfile(),
+          tzOffsetS: deviceTzOffsetS(new Date()),
+          metric,
+          optionAlgo,
+          nowS: nowSeconds(),
+          reference,
+        });
+      },
+      current: () => this.snapshot,
+      patch: (change) => this.patch(change),
+      fail: (error) => {
+        this.fail(error);
+      },
+    };
+  }
+
+  setAlgoChoice = (metric: CandidateMetric, algo: string | null): Promise<boolean> => switchCalculation(this.calculationHost(), metric, algo);
+
+  previewCalculation = async (metric: CandidateMetric, optionAlgo: string): Promise<void> => {
+    await runCalculationPreview(this.calculationHost(), metric, optionAlgo);
+  };
+
   updateSettings = async (patch: Partial<Settings>): Promise<void> => {
     const { store } = this.requireApp();
     const current = this.snapshot.settings;
@@ -1717,7 +1787,7 @@ export class AppController {
         const { driver } = this.requireApp();
         const parsed = parseVendorSources(files);
         const written = await upsertVendorData(driver, vendorFrom(parsed.data, options.fromDay ?? null), nowSeconds());
-        this.patch({ vendorData: await listVendorData(driver) });
+        this.patch({ vendorData: await listVendorData(driver), vendorImportedAt: await lastVendorImportS(driver) });
         return summariseImport(parsed, written, rejected);
       } catch (error) {
         this.fail(error);
@@ -1732,7 +1802,7 @@ export class AppController {
     const run = this.userDataChain.then(async () => {
       try {
         await clearVendorData(this.requireApp().driver);
-        this.patch({ vendorData: emptyVendorData() });
+        this.patch({ vendorData: emptyVendorData(), vendorImportedAt: null });
         return true;
       } catch (error) {
         this.fail(error);
@@ -2692,6 +2762,8 @@ export class AppController {
       shareDonationPart: this.shareDonationPart,
       discardDonation: this.discardDonation,
       updateProfile: this.updateProfile,
+      setAlgoChoice: this.setAlgoChoice,
+      previewCalculation: this.previewCalculation,
       updateSettings: this.updateSettings,
       updateUserData: this.updateUserData,
       saveBodyMeasurement: this.saveBodyMeasurement,

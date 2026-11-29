@@ -3,6 +3,7 @@ import {
   clearVendorData,
   emptyVendorData,
   exportCsv,
+  lastVendorImportS,
   listVendorData,
   openStore,
   upsertVendorData,
@@ -98,6 +99,17 @@ describe('vendor import storage', () => {
       expect(rows.every((r) => r.source === 'vendor-export' && r.imported_at === 5_000)).toBe(true);
     }
     await expect(driver.run("UPDATE vendor_cycles SET source = 'band'")).rejects.toThrow();
+  });
+
+  it('knows when data was last imported', async () => {
+    expect(await lastVendorImportS(driver)).toBeNull();
+    await upsertVendorData(driver, sample(), 5_000);
+    const [workout] = sample().workouts;
+    if (workout === undefined) throw new Error('no workout');
+    await upsertVendorData(driver, { ...emptyVendorData(), workouts: [{ ...workout, strain: 10 }] }, 7_000);
+    expect(await lastVendorImportS(driver)).toBe(7_000);
+    await clearVendorData(driver);
+    expect(await lastVendorImportS(driver)).toBeNull();
   });
 
   it('is idempotent: importing the same data twice adds nothing', async () => {

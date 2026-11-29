@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { AppDataContext, LiveDataContext } from '@/data/context';
 import { createFixtureDays, createFixtureDevice, createFixtureSettings } from '@/data/fixtureSource';
 import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
+import { IDLE_CALCULATION } from '@/data/calculationChoice';
 import type { AlarmActions, AppData, BandActions, EcgActions, Language, LiveData, LiveDataStore, MotionActions, RawStreamActions, StrengthActions } from '@/data/types';
 import { defaultHealthConnectState } from '@/data/healthConnectState';
 import { defaultUserData } from '@/data/userData';
@@ -96,6 +97,10 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     strengthActions: fixtureStrengthActions(),
     journalNotes: [],
     vendorData: { cycles: [], sleeps: [], workouts: [], journal: [] },
+    vendorImportedAt: null,
+    algoChoices: {},
+    calculation: IDLE_CALCULATION,
+    calculationFailure: null,
     scan: async () => [],
     pair: noop,
     sync: noop,
@@ -124,6 +129,8 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     shareDonationPart: noop,
     discardDonation: () => undefined,
     updateProfile: noop,
+    setAlgoChoice: async () => true,
+    previewCalculation: noop,
     updateSettings: noop,
     updateUserData: async () => true,
     saveBodyMeasurement: async () => true,

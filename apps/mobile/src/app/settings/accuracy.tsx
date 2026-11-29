@@ -11,6 +11,7 @@ import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
+import { CalculationList } from '@/ui/calculation/CalculationList';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
@@ -232,6 +233,7 @@ export default function AccuracyScreen() {
       <AppText variant="caption" muted>
         {t('aboutx.accuracy.stagesNote')}
       </AppText>
+      <CalculationList />
       <Button label={t('aboutx.accuracy.import')} icon="export" variant="soft" onPress={() => router.push('/settings/import')} testID="accuracy-import" />
 
       <CapHeader title={t('aboutx.accuracy.perValue')} />

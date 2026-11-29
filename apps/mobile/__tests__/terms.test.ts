@@ -1,6 +1,9 @@
 import { PARITY } from '@/ui/parity';
-import { TERMS, TERM_IDS, isTermId, termFull, termLine } from '@/data/terms';
-import { translate } from '@/i18n';
+import { ALGO } from '@openhoop/analytics';
+import type { DayRecord } from '@openhoop/core';
+import { TERMS, TERM_IDS, basisKey, isTermId, termFull, termLine } from '@/data/terms';
+import { allTranslations, translate } from '@/i18n';
+import { createFixtureDays } from '@/data/fixtureSource';
 import { METRIC_SPECS } from '@/ui/daily/metrics';
 import { CATALOGUE, VITALS } from '@/data/healthDerived';
 
@@ -25,4 +28,32 @@ it('links every metric spec, vital and catalogue item to a valid term', () => {
   expect(VITALS.every((v) => isTermId(v.term))).toBe(true);
   expect(CATALOGUE.find((c) => c.id === 'tempDeviation')?.term).toBe('skinTempChange');
   expect(isTermId('bogus')).toBe(false);
+});
+it('every basis key has text in both languages', () => {
+  const { en, nl } = allTranslations;
+  const keys = Object.keys(en).filter((key) => key.startsWith('basis.'));
+  expect(keys).toEqual(expect.arrayContaining(['basis.stress.hr-hrv-z5m@1', 'basis.energy.keytel-mifflin@1', 'basis.stages.lr-hmm30s@1', 'basis.vo2max.uth@1']));
+  for (const key of [...keys, 'explain.basedOn']) {
+    expect(en[key]?.trim()).toBeTruthy();
+    expect(nl[key]?.trim()).toBeTruthy();
+  }
+  expect(Object.keys(nl).filter((key) => key.startsWith('basis.')).sort()).toEqual([...keys].sort());
+  expect(nl['explain.basedOn']).toContain('{sources}');
+  expect(en['explain.basedOn']).toContain('{sources}');
+});
+it('basisKey follows the algo of the shown day', () => {
+  const day: DayRecord | undefined = createFixtureDays(new Date('2026-11-25T12:00:00Z'))[0];
+  if (day === undefined) throw new Error('fixture has no day');
+  for (const id of TERM_IDS) expect(TERMS[id].algo).toEqual(expect.any(Function));
+  expect(TERMS.hrv.algo?.(undefined)).toBe(ALGO.hrv);
+  expect(TERMS.hrv.algo?.({ ...day, hrv: { ...day.hrv, algo: 'hrv.other@3' } })).toBe('hrv.other@3');
+  expect(TERMS.skinTempChange.algo?.({ ...day, skinTempDeviationC: { ...day.skinTempDeviationC, algo: 'temp.night-mean@2' } })).toBe('temp.night-mean@2');
+  expect(TERMS.sleepDebt.algo?.(day)).toBe(day.sleep.need.algo);
+  expect(TERMS.steps.algo?.(day)).toBeNull();
+  expect(basisKey(TERMS.stress, day)).toBe('basis.stress.hr-hrv-z5m@1');
+  expect(basisKey(TERMS.calories, undefined)).toBe('basis.energy.keytel-mifflin@1');
+  expect(basisKey(TERMS.stages, day)).toBe('basis.stages.lr-hmm30s@1');
+  expect(basisKey(TERMS.vo2max, day)).toBe('basis.vo2max.uth@1');
+  expect(basisKey(TERMS.hrv, day)).toBeNull();
+  expect(basisKey(TERMS.steps, day)).toBeNull();
 });

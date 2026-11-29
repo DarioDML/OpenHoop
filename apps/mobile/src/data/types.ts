@@ -1,6 +1,6 @@
 import type { Interval, ZoneFloors } from '@openhoop/analytics';
 import type { Wrist } from '@openhoop/protocol';
-import type { LiveImuSecond, LiveOpticalSecond, StorageStats, StreamKind } from '@openhoop/core';
+import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, StorageStats, StreamKind } from '@openhoop/core';
 import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
 
 import type { StorageProblem } from '@/data/storageProblem';
@@ -9,6 +9,7 @@ import type { HcDataType } from '@/lib/healthConnectMapping';
 import type { InboxEntry } from '@/lib/notificationPlan';
 
 import type { AlarmPlan, ArmedAlarm } from './alarm';
+import type { CalculationFailure, CalculationState } from './calculationChoice';
 import type { ConfigKind, WritableValue } from './bandConfig';
 import type { RawLiveState } from './rawLive';
 import type { StreamOwner } from './rawStreamPolicy';
@@ -267,6 +268,10 @@ export interface AppData {
   strengthActions: StrengthActions;
   journalNotes: JournalNote[];
   vendorData: VendorData;
+  vendorImportedAt: number | null;
+  algoChoices: AlgoChoices;
+  calculation: CalculationState;
+  calculationFailure: CalculationFailure | null;
   notice: Notice | null;
   inbox: InboxEntry[];
   notificationPermission: PermissionState;
@@ -298,6 +303,8 @@ export interface AppData {
   shareDonationPart(built: BuiltDonation, fileName: string): Promise<void>;
   discardDonation(built: BuiltDonation): void;
   updateProfile(patch: Partial<Profile>): Promise<void>;
+  setAlgoChoice(metric: CandidateMetric, algo: string | null): Promise<boolean>;
+  previewCalculation(metric: CandidateMetric, optionAlgo: string): Promise<void>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
   updateUserData(patch: Partial<UserData>): Promise<boolean>;
   saveBodyMeasurement(id: number | null, input: BodyMeasurementInput): Promise<boolean>;

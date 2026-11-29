@@ -271,6 +271,16 @@ export async function listVendorData(driver: SqlDriver): Promise<VendorData> {
   };
 }
 
+export async function lastVendorImportS(driver: SqlDriver): Promise<number | null> {
+  let latest: number | null = null;
+  for (const spec of [CYCLES, SLEEPS, WORKOUTS, JOURNAL]) {
+    const [row] = await driver.all<Row>(`SELECT MAX(imported_at) AS at FROM ${spec.table}`);
+    const at = row === undefined ? null : intOrNull(row, 'at', spec.table);
+    if (at !== null && (latest === null || at > latest)) latest = at;
+  }
+  return latest;
+}
+
 export function emptyVendorData(): VendorData {
   return { cycles: [], sleeps: [], workouts: [], journal: [] };
 }

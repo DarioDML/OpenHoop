@@ -2,40 +2,30 @@ import {
   ALGO,
   BED_LEAD_IN_MAX_S,
   DEFAULT_CALIBRATION,
-  LOAD_MIN_VALID_MINUTES,
-  READINESS_CALIBRATING_NIGHTS,
-  activeMinutes,
-  activeThresholdBpm,
   classifyStages,
-  dayLoad,
-  dayStress,
-  debtMs,
-  detectWorkouts,
-  effectiveMaxHr,
   groupNights,
-  isZoneFloors,
-  loadFromSum,
-  loadSum,
-  minuteMeans,
-  nightlyHrv,
-  nightlySkinTemp,
-  nightlySpo2,
-  parseStressDay,
-  readiness,
-  respiratoryRate,
-  restingHr as nightlyRestingHr,
-  sleepConsistency,
-  sleepNeedMs,
   sleepPeriods,
-  sleepScore,
   withBedTime,
   withStillLeadIn,
   withoutAwakeTails,
-  zoneSeconds,
 } from '@openhoop/analytics';
-import type { Calibration, Night, Outcome, Profile, ReadinessNight, Sample, SleepPeriod, StressWindow } from '@openhoop/analytics';
+import type { Calibration, Night, Profile, Sample, SleepPeriod } from '@openhoop/analytics';
 import { FrameError, decodeFrame } from '@openhoop/protocol';
 import type { Packet } from '@openhoop/protocol';
+import { loadAlgoChoices } from './algoChoices';
+import type { AlgoChoices } from './algoChoices';
+import { SLOTS, activeVersions } from './candidates/index';
+import type { ActiveVersions, Slots } from './candidates/index';
+import { missing } from './day/derive';
+import { effortValues } from './day/effort';
+import type { DayInputs, ShadowSink } from './day/inputs';
+import { activeAlgos, shadowCollector } from './day/shadow';
+import type { ShadowDay } from './day/shadow';
+import { nightValues } from './day/night';
+import { readinessValues } from './day/readiness';
+import { skinValues } from './day/skin';
+import { sleepScores } from './day/sleepScores';
+import { daySummary } from './day/summary';
 import { packEventFromPacket, sampleFromPacket } from './mapping';
 import { emptySignals, insertSignals, mergeSignals, signalRangeOf, signalsFromPacket } from './signals';
 import { applySleepEdits, editsTouching, measuredNight } from './sleepEdits';
@@ -43,12 +33,11 @@ import type { MergedSleepPeriod } from './sleepEdits';
 import { loadWearChanges, phaseAt, wornSeconds } from './wear';
 import type { WearChange } from './wear';
 import { bindStore } from './store/store';
-import { SKIN_BASELINE_MIN_DAYS, STRESS_HISTORY_DAYS } from './thresholds';
+import { SKIN_BASELINE_MIN_DAYS } from './thresholds';
 import type {
   DayRecord,
   DeleteBeforeResult,
   Derived,
-  HourSteps,
   PackEventRow,
   SampleRow,
   SampleSource,
@@ -57,8 +46,9 @@ import type {
   SleepStagesSummary,
   StageEpochRow,
   Store,
-  WorkoutRecord,
 } from './store/types';
+
+export { stepsPerHour } from './day/summary';
 
 const DAY_S = 86_400;
 const WEAR_ALGO = 'wear.time@1';
@@ -69,13 +59,9 @@ const SCAN_BEFORE_S = 12 * HOUR_S;
 const SCAN_AFTER_S = 18 * HOUR_S;
 const CLOCK_OFFSET_LIMIT_S = 120;
 const PARTIAL_DAY_SAMPLES = 20 * HOUR_S;
-const BASELINE_DAYS = 14;
 export { SKIN_BASELINE_MIN_DAYS };
-const RESTING_HR_FALLBACK = 60;
 const HR_MIN = 25;
 const HR_MAX = 230;
-const STEP_MODULUS = 65_536;
-const STEP_WRAP_MAX = 4_096;
 const EARLIEST_DAY = '0000-01-01';
 
 export const SOURCE_RANK: Readonly<Record<SampleSource, number>> = { history: 0, live: 1, hrm: 2 };
@@ -87,6 +73,8 @@ export interface RecomputeOptions {
   profile: Profile;
   tzOffsetS: number;
   calibration?: Calibration;
+  choices?: AlgoChoices;
+  slots?: Slots;
 }
 
 interface Context {
@@ -295,65 +283,6 @@ async function dayWindow(ctx: Context, index: number): Promise<{ start: number; 
   return { start, end };
 }
 
-function unmeasuredAsMissing<T>(outcome: Outcome<T>, night: Night): Outcome<T> {
-  return !outcome.ok && night.periods.length === 0 ? { ok: false, reason: 'missing-signal', algo: outcome.algo } : outcome;
-}
-
-function derive(outcome: Outcome<number>): Derived {
-  return outcome.ok
-    ? { value: outcome.value, reason: null, coverage: outcome.coverage, algo: outcome.algo }
-    : { value: null, reason: outcome.reason, coverage: null, algo: outcome.algo };
-}
-
-function missing(reason: string, algo: string): Derived {
-  return { value: null, reason, coverage: null, algo };
-}
-
-function lastValues(values: (number | null)[], count: number): number[] {
-  const out: number[] = [];
-  for (let i = values.length - 1; i >= 0 && out.length < count; i--) {
-    const v = values[i];
-    if (v !== null && v !== undefined) out.push(v);
-  }
-  return out.reverse();
-}
-
-function mean(values: number[]): number {
-  return values.reduce((a, b) => a + b, 0) / values.length;
-}
-
-function stepDelta(previous: number, current: number): number {
-  const delta = current - previous;
-  if (delta >= 0) return delta;
-  const wrapped = delta + STEP_MODULUS;
-  return wrapped <= STEP_WRAP_MAX ? wrapped : current;
-}
-
-function countSteps(samples: Sample[]): number | null {
-  let previous: number | null = null;
-  let total = 0;
-  let seen = false;
-  for (const s of samples) {
-    if (s.steps === null) continue;
-    seen = true;
-    if (previous !== null) total += stepDelta(previous, s.steps);
-    previous = s.steps;
-  }
-  return seen ? total : null;
-}
-
-export function stepsPerHour(samples: readonly Pick<Sample, 't' | 'steps'>[], tzOffsetS: number): HourSteps[] {
-  const hours = new Map<number, number>();
-  let previous: number | null = null;
-  for (const s of samples) {
-    if (s.steps === null) continue;
-    const hour = Math.floor((s.t + tzOffsetS) / HOUR_S) * HOUR_S - tzOffsetS;
-    hours.set(hour, (hours.get(hour) ?? 0) + (previous === null ? 0 : stepDelta(previous, s.steps)));
-    previous = s.steps;
-  }
-  return [...hours.entries()].sort((a, b) => a[0] - b[0]).map(([t, steps]) => ({ t, steps }));
-}
-
 async function clockOffsetFlagged(ctx: Context, chunkIds: number[]): Promise<boolean> {
   if (chunkIds.length === 0) return false;
   let first = Number.POSITIVE_INFINITY;
@@ -366,13 +295,6 @@ async function clockOffsetFlagged(ctx: Context, chunkIds: number[]): Promise<boo
   if (skewed.length === 0) return false;
   const inDay = new Set(chunkIds);
   return skewed.some((id) => inDay.has(id));
-}
-
-function mainNightSpan(day: DayRecord): { onset: number; offset: number } | null {
-  const own = day.sleep.periods.filter((p) => !p.nap);
-  const first = own[0];
-  const last = own[own.length - 1];
-  return first === undefined || last === undefined ? null : { onset: first.onset, offset: last.offset };
 }
 
 interface ComputedDay {
@@ -395,9 +317,12 @@ async function computeDay(
   index: number,
   start: number,
   end: number,
-  history: DayRecord[],
+  history: readonly DayRecord[],
+  slots: Slots,
+  versions: ActiveVersions,
+  shadow: ShadowSink | null,
 ): Promise<ComputedDay | null> {
-  const { store, deviceId, tz, calibration } = ctx;
+  const { tz } = ctx;
   const { samples, chunkIds } = await readWindow(ctx, start, end);
   if (samples.length === 0) return null;
 
@@ -417,178 +342,41 @@ async function computeDay(
     ...(p.bedOnset === undefined || p.bedOffset === undefined ? {} : { bedOnset: p.bedOnset, bedOffset: p.bedOffset }),
     ...(p.sleepOnset === undefined ? {} : { sleepOnset: p.sleepOnset }),
   }));
+  const stages = nightStages(samples, main);
 
-  const previous = history[history.length - 1] ?? null;
-  const skinHistory = lastValues(
-    history.map((d) => d.skinTempC.value),
-    BASELINE_DAYS,
-  );
-  const skinBaseline = skinHistory.length >= SKIN_BASELINE_MIN_DAYS ? mean(skinHistory) : null;
-  const readinessHistory: ReadinessNight[] = [];
-  for (const d of history) {
-    const hrv = d.hrv.value;
-    const score = d.sleep.score.value;
-    const rhr = d.restingHr.value;
-    if (hrv !== null && score !== null && rhr !== null) readinessHistory.push({ hrv, sleepScore: score, rhr });
-  }
-
-  const year = Number(key.slice(0, 4));
-  const maxHr = effectiveMaxHr(ctx.profile, year);
-
-  let hrv: Derived;
-  let restingHrDerived: Derived;
-  let respiratory: Derived;
-  let spo2: Derived;
-  let skinTemp: Derived;
-  let skinDeviation: Derived;
-  let need: Derived;
-  let debt: Derived;
-  let consistency: Derived;
-  let score: Derived;
-  let readinessDerived: Derived;
-  let contributions: DayRecord['readinessContributions'] = null;
-  let calibrating = readinessHistory.length < READINESS_CALIBRATING_NIGHTS;
-  let nightRestingHr: number | null = null;
-
-  if (main === null) {
-    hrv = missing('no-sleep', ALGO.hrv);
-    restingHrDerived = missing('no-sleep', ALGO.restingHr);
-    respiratory = missing('no-sleep', ALGO.respiratory);
-    spo2 = missing('no-sleep', ALGO.spo2);
-    skinTemp = missing('no-sleep', ALGO.skinTemp);
-    skinDeviation = missing('no-sleep', ALGO.skinTemp);
-    need = missing('no-sleep', ALGO.sleepNeed);
-    debt = missing('no-sleep', ALGO.sleepNeed);
-    consistency = missing('no-sleep', ALGO.sleepConsistency);
-    score = missing('no-sleep', ALGO.sleepScore);
-    readinessDerived = missing('no-sleep', ALGO.readiness);
-  } else {
-    const measured = measuredNight(main);
-    const hrvOutcome = unmeasuredAsMissing(nightlyHrv(samples, measured), measured);
-    const rhrOutcome = unmeasuredAsMissing(nightlyRestingHr(samples, measured), measured);
-    hrv = derive(hrvOutcome);
-    restingHrDerived = derive(rhrOutcome);
-    respiratory = derive(unmeasuredAsMissing(respiratoryRate(samples, measured), measured));
-    spo2 = derive(unmeasuredAsMissing(nightlySpo2(samples, measured), measured));
-    if (rhrOutcome.ok) nightRestingHr = rhrOutcome.value;
-
-    const skin = unmeasuredAsMissing(nightlySkinTemp(samples, measured, skinBaseline), measured);
-    if (skin.ok) {
-      skinTemp = { value: skin.value.meanC, reason: null, coverage: skin.coverage, algo: skin.algo };
-      skinDeviation =
-        skin.value.deviationC === null
-          ? missing('needs-history', skin.algo)
-          : { value: skin.value.deviationC, reason: null, coverage: skin.coverage, algo: skin.algo };
-    } else {
-      skinTemp = missing(skin.reason, skin.algo);
-      skinDeviation = missing(skin.reason, skin.algo);
-    }
-
-    const carriedDebtMs = previous !== null && previous.sleep.debt.value !== null ? Math.round(previous.sleep.debt.value * 1000) : 0;
-    const previousLoad = previous?.load.value ?? 0;
-    const napMs =
-      previous === null
-        ? 0
-        : previous.sleep.periods.reduce((sum, p) => (p.nap ? sum + p.asleepS * 1000 : sum), 0);
-    const needMs = sleepNeedMs({ debtMs: carriedDebtMs, load: previousLoad, napMs }, calibration);
-    const asleepMs = main.asleepS * 1000;
-    need = { value: needMs / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed };
-    debt = {
-      value: debtMs(needMs, asleepMs, null, calibration) / 1000,
-      reason: null,
-      coverage: 1,
-      algo: ALGO.sleepNeed,
-    };
-
-    const earlierNights = history.flatMap((d) => {
-      const span = mainNightSpan(d);
-      return span === null ? [] : [span];
-    });
-    const consistencyOutcome = sleepConsistency([...earlierNights.slice(-3), { onset: main.onset, offset: main.offset }], tz);
-    consistency = derive(consistencyOutcome);
-    const scoreOutcome = sleepScore(
-      { asleepMs, needMs, consistency: consistencyOutcome.ok ? consistencyOutcome.value : null },
-      calibration,
-    );
-    score = derive(scoreOutcome);
-
-    if (hrvOutcome.ok && scoreOutcome.ok && rhrOutcome.ok) {
-      const result = readiness(
-        { history: readinessHistory, hrv: hrvOutcome.value, sleepScore: scoreOutcome.value, rhr: rhrOutcome.value },
-        calibration,
-      );
-      if (result.ok) {
-        readinessDerived = { value: result.value.score, reason: null, coverage: result.coverage, algo: result.algo };
-        const c = result.value.contributions;
-        contributions = { hrv: c.hrv + 0, sleep: c.sleep + 0, rhr: c.rhr + 0 };
-        calibrating = result.value.calibrating;
-      } else {
-        readinessDerived = missing(result.reason, result.algo);
-      }
-    } else {
-      const reason = !hrvOutcome.ok ? hrvOutcome.reason : !scoreOutcome.ok ? scoreOutcome.reason : !rhrOutcome.ok ? rhrOutcome.reason : 'missing-signal';
-      readinessDerived = missing(reason, ALGO.readiness);
-    }
-  }
-
-  const restingValues = lastValues([...history.map((d) => d.restingHr.value), nightRestingHr], BASELINE_DAYS);
-  const profileRest = ctx.profile.restingHr;
-  const rest =
-    profileRest !== null && Number.isFinite(profileRest) && profileRest > 0
-      ? profileRest
-      : restingValues.length > 0
-        ? mean(restingValues)
-        : RESTING_HR_FALLBACK;
-
-  const minuteHr = minuteMeans(samples, start, end);
-  const load = derive(dayLoad(minuteHr, rest, maxHr, calibration));
-  const counted = loadSum(minuteHr, rest, maxHr, calibration);
-  const loadSoFar =
-    load.value === null && counted.valid > 0 && counted.valid < LOAD_MIN_VALID_MINUTES && maxHr > rest
-      ? loadFromSum(counted.sum, calibration)
-      : null;
-
-  const hrSeries = samples.map((s) => s.hr);
-  const floors = isZoneFloors(ctx.profile.zoneFloors) ? ctx.profile.zoneFloors : null;
-  const zones: number[] = floors !== null || maxHr > rest ? [...zoneSeconds(hrSeries, rest, maxHr, floors)] : [0, 0, 0, 0, 0, 0];
-  const auto: WorkoutRecord[] = detectWorkouts(samples, rest, maxHr, floors).map((w) => ({
-    start: w.start,
-    end: w.end,
-    zoneSeconds: [...w.zoneSeconds],
-    avgHr: w.avgHr,
-    maxHr: w.maxHr,
-    source: 'auto',
-    label: null,
-  }));
-  const existing = await store.getDay(deviceId, key);
-  const manual = (existing?.workouts ?? []).filter((w) => w.source === 'manual' && w.start >= start && w.start < end);
-  const workouts = [...auto, ...manual].sort((a, b) => a.start - b.start);
-  const stressHistory: StressWindow[][] = history.slice(-STRESS_HISTORY_DAYS).map((d) => {
-    const stored = parseStressDay(d.stress);
-    return stored !== null && stored.algo === ALGO.stress ? stored.windows : [];
-  });
-  const sleepSpans = periodRecords.map((p) => ({ start: p.onset, end: p.offset }));
-  const stress = dayStress(samples, { start, end, workouts, sleep: sleepSpans, activeThresholdBpm: activeThresholdBpm(rest, maxHr) }, stressHistory);
-
-  let hrMin: number | null = null;
-  let hrMax: number | null = null;
-  let hrSum = 0;
-  let hrCount = 0;
-  for (const s of samples) {
-    if (s.hr === null) continue;
-    hrMin = hrMin === null ? s.hr : Math.min(hrMin, s.hr);
-    hrMax = hrMax === null ? s.hr : Math.max(hrMax, s.hr);
-    hrSum += s.hr;
-    hrCount++;
-  }
+  const d: DayInputs = {
+    key,
+    start,
+    end,
+    tz,
+    year: Number(key.slice(0, 4)),
+    samples,
+    main,
+    measured: main === null ? null : measuredNight(main),
+    periods: periodRecords,
+    stageEpochs: stages.epochs,
+    wear: ctx.wear,
+    history,
+    existing: await ctx.store.getDay(ctx.deviceId, key),
+    profile: ctx.profile,
+    calibration: ctx.calibration,
+    slots,
+    versions,
+    shadow,
+  };
+  const night = nightValues(d);
+  const skin = skinValues(d);
+  const scores = sleepScores(d);
+  const readinessPart = readinessValues(d, night.part, scores.score);
+  const { workouts, activeMinutes, stress, ...effort } = effortValues(d, night.restingHrTonight);
+  const summary = daySummary(d);
 
   const flags: string[] = [];
   if (await clockOffsetFlagged(ctx, chunkIds)) flags.push('clock-offset');
   if (samples.length < PARTIAL_DAY_SAMPLES) flags.push('partial-day');
-  const stages = nightStages(samples, main);
 
   const record: DayRecord = {
-    deviceId,
+    deviceId: ctx.deviceId,
     day: key,
     start,
     end,
@@ -598,30 +386,16 @@ async function computeDay(
       periods: periodRecords,
       asleepS: main === null ? null : main.asleepS,
       inBedS: main === null ? null : main.inBedS,
-      need,
-      debt,
-      consistency,
-      score,
+      ...scores,
       stages: stages.summary,
     },
-    hrv,
-    restingHr: restingHrDerived,
-    respiratoryRate: respiratory,
-    spo2,
-    skinTempC: skinTemp,
-    skinTempDeviationC: skinDeviation,
-    readiness: readinessDerived,
-    readinessCalibrating: calibrating,
-    readinessContributions: contributions,
-    load,
-    loadSoFar,
-    loadValidMinutes: counted.valid,
-    zoneSeconds: zones,
-    steps: countSteps(samples),
-    stepsByHour: stepsPerHour(samples, tz),
-    heartRate: { min: hrMin, avg: hrCount > 0 ? hrSum / hrCount : null, max: hrMax },
+    ...night.part,
+    ...skin,
+    ...readinessPart,
+    ...effort,
+    ...summary,
     workouts,
-    activeMinutes: activeMinutes(minuteHr, rest, maxHr),
+    activeMinutes,
     stress,
     worn: wornDerived(ctx, start, end),
   };
@@ -638,7 +412,14 @@ async function firstAffectedDay(ctx: Context, from: number): Promise<number | nu
   return null;
 }
 
-export async function recomputeDays(store: Store, opts: RecomputeOptions): Promise<DayRecord[]> {
+type DayMode = 'store' | 'shadow';
+
+async function runDays(
+  store: Store,
+  opts: RecomputeOptions,
+  mode: DayMode,
+  onProgress?: (done: number, total: number) => void,
+): Promise<ShadowDay[]> {
   const { deviceId } = opts;
   const range = await store.sampleRange(deviceId);
   if (range === null) return [];
@@ -657,6 +438,9 @@ export async function recomputeDays(store: Store, opts: RecomputeOptions): Promi
     blocks: new Map(),
     wear: await loadWearChanges(store, deviceId),
   };
+  const slots = opts.slots ?? SLOTS;
+  const versions = activeVersions(slots, opts.choices ?? (await loadAlgoChoices(store, slots)));
+  const active = activeAlgos(versions);
   const to = Math.min(opts.to, last + 1);
   let from = Math.max(opts.from, range.first);
   if (from >= to) return [];
@@ -670,22 +454,40 @@ export async function recomputeDays(store: Store, opts: RecomputeOptions): Promi
       continue;
     }
 
-    const out: DayRecord[] = [];
+    const total = Math.max(1, localDayIndex(to - 1, ctx.tz) - firstIndex + 1);
+    const out: ShadowDay[] = [];
     for (let index = firstIndex; ; index++) {
       const { start, end } = await dayWindow(ctx, index);
       if (start >= to || start > last) break;
+      onProgress?.(Math.min(index - firstIndex, total), total);
       if (end <= start) continue;
-      const computed = await computeDay(ctx, index, start, end, history);
+      const collector = mode === 'shadow' ? shadowCollector() : null;
+      const computed = await computeDay(ctx, index, start, end, history, slots, versions, collector?.sink ?? null);
       if (computed === null) continue;
       const { record } = computed;
-      await store.replaceDay(record);
-      await store.replaceSleepStages(deviceId, start, end, computed.stages);
+      if (mode === 'store') {
+        await store.replaceDay(record);
+        await store.replaceSleepStages(deviceId, start, end, computed.stages);
+      }
       history.push(record);
       evictBefore(ctx, Math.min(end, localMidnight(index + 2, ctx.tz) - SCAN_BEFORE_S));
-      out.push(record);
+      out.push({ day: record.day, start, end, record, active, values: collector?.values() ?? {} });
     }
+    onProgress?.(total, total);
     return out;
   }
+}
+
+export async function recomputeDays(store: Store, opts: RecomputeOptions, onProgress?: (done: number, total: number) => void): Promise<DayRecord[]> {
+  return (await runDays(store, opts, 'store', onProgress)).map((d) => d.record);
+}
+
+export async function shadowDays(
+  store: Store,
+  opts: RecomputeOptions,
+  onProgress?: (done: number, total: number) => void,
+): Promise<ShadowDay[]> {
+  return runDays(store, opts, 'shadow', onProgress);
 }
 
 export async function rebuildFromRaw(
