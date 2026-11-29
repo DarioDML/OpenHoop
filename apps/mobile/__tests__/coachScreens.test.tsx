@@ -67,10 +67,7 @@ describe('coach settings', () => {
     await fireEvent.press(screen.getByTestId('coach-tone-direct'));
     expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...defaultCoachPrefs(), tone: 'direct' } });
     await fireEvent.press(screen.getByTestId('coach-proactivity-weekly'));
-    expect(updateUserData).toHaveBeenLastCalledWith({
-      coach: { ...defaultCoachPrefs(), proactivity: 'weekly', checkIns: true },
-      notifications: { ...userData().notifications, coachCheckins: true },
-    });
+    expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...defaultCoachPrefs(), proactivity: 'weekly', checkIns: true } });
     expect(screen.getByTestId('coach-proactivity-body')).toHaveTextContent(/only answers when you ask/);
   });
 

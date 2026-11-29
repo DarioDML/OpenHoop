@@ -33,6 +33,8 @@
   "set.coachCheckins": "Check-ins van de coach",
   "set.coachCheckins.sub": "Hooguit 1 per dag, 's avonds",
   "set.coachCheckins.off": "Zet eerst de coach en zijn netwerktoegang aan onder Privacy en gegevens. Tot dan wordt niets verstuurd.",
+  "set.coachCheckins.push": "Als melding sturen",
+  "set.coachCheckins.pushOff": "Zet de check-ins hierboven eerst aan.",
   "set.quietHours": "Stille uren",
   "set.quietHours.sub": "Geen meldingen in deze periode",
   "set.quietHours.value": "{from} – {until}",

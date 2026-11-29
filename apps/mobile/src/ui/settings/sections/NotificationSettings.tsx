@@ -1,19 +1,18 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { COACH_PROACTIVITY, coachActive, effectiveProactivity, type CoachProactivity } from '@/coach/prefs';
+import { COACH_PROACTIVITY, coachActive, effectiveProactivity, withProactivity, type CoachProactivity } from '@/coach/prefs';
 import { useAppData } from '@/data/context';
 import type { NotificationPrefs } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 import { DATA_AT_RISK_DAYS, clockMinutes } from '@/lib/notificationPlan';
 import { AppText } from '@/ui/AppText';
-import { Button, Field } from '@/ui/controls';
-import { NOTIFICATION_PRESETS, presetOf, type NotificationPreset } from '@/ui/manage/notificationPresets';
+import { Button, Field, Toggle } from '@/ui/controls';
+import { NOTIFICATION_PRESETS, presetChoice, presetOf, type NotificationPreset } from '@/ui/manage/notificationPresets';
 import { useNotificationSwitch } from '@/ui/manage/notificationSwitch';
 import { Sheet } from '@/ui/Sheet';
 import { spacing, useTheme } from '@/ui/theme';
 
-import { checkInPatch, presetPatch } from '../checkIns';
 import { choice, SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
 
 interface QuietFieldProps {
@@ -65,6 +64,7 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
   const preset = presetOf(prefs);
   const coachReady = coachActive(userData.coach, userData.network);
   const proactivity = effectiveProactivity(userData.coach);
+  const pushDisabled = off || proactivity === 'off';
   const savePrefs = (patch: Partial<NotificationPrefs>): void => {
     void updateUserData({ notifications: { ...prefs, ...patch } });
   };
@@ -90,7 +90,7 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
       preset ?? 'custom',
       NOTIFICATION_PRESETS.map((value) => ({ value, label: t(`appSettings.preset.${value}`) })),
       (next) => {
-        if (next !== 'custom' && !off) void updateUserData(presetPatch(userData.coach, prefs, next));
+        if (next !== 'custom' && !off) savePrefs(presetChoice(next));
       },
       {
         controlTestID: 'notification-preset',
@@ -109,14 +109,37 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
     coachCheckins: choice<CoachProactivity>(
       proactivity,
       COACH_PROACTIVITY.map((value) => ({ value, label: t(`coach.settings.proactivity.${value}`), testID: `coach-checkins-${value}` })),
-      (next) => void updateUserData(checkInPatch(userData.coach, prefs, next)),
+      (next) => void updateUserData({ coach: withProactivity(userData.coach, next) }),
       {
         controlTestID: 'coach-checkins',
         sub: coachReady ? t('set.coachCheckins.sub') : t('set.coachCheckins.off'),
         extra: (
-          <AppText variant="caption" muted testID="coach-checkins-body">
-            {t(`coach.settings.proactivity.${proactivity}Body`)}
-          </AppText>
+          <>
+            <AppText variant="caption" muted testID="coach-checkins-body">
+              {t(`coach.settings.proactivity.${proactivity}Body`)}
+            </AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, opacity: pushDisabled ? 0.6 : 1 }} testID="coach-checkins-push">
+              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                <AppText variant="body" style={{ fontWeight: '500' }}>
+                  {t('set.coachCheckins.push')}
+                </AppText>
+                {proactivity === 'off' ? (
+                  <AppText variant="label" muted testID="coach-checkins-push-reason">
+                    {t('set.coachCheckins.pushOff')}
+                  </AppText>
+                ) : null}
+              </View>
+              <Toggle
+                label={t('set.coachCheckins.push')}
+                value={prefs.coachCheckins === true}
+                onChange={(coachCheckins) => {
+                  if (!pushDisabled) savePrefs({ coachCheckins });
+                }}
+                disabled={pushDisabled}
+                testID="toggle-coach-checkins"
+              />
+            </View>
+          </>
         ),
       },
     ),

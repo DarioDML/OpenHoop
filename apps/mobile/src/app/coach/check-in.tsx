@@ -10,6 +10,7 @@ import {
   checkInReplyFor,
   effectiveProactivity,
   withCheckInReply,
+  withCheckInsShown,
   withDismissed,
   type CheckInReplyKind,
   type CoachPrefs,
@@ -28,7 +29,6 @@ import { Toggle } from '@/ui/controls';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { Icon } from '@/ui/Icon';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
-import { checkInsShownPatch } from '@/ui/settings/checkIns';
 import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
 
 const SKIN_NOTABLE_C = 0.3;
@@ -248,7 +248,7 @@ export default function CoachCheckInScreen() {
           title={t('coach.checkIn.toggle')}
           subtitle={t('coach.checkIn.toggleBody')}
           chevron={false}
-          right={<Toggle label={t('coach.checkIn.toggle')} value={shown} onChange={(value) => void updateUserData(checkInsShownPatch(prefs, userData.notifications, value))} testID="coach-check-in-toggle" />}
+          right={<Toggle label={t('coach.checkIn.toggle')} value={shown} onChange={(value) => save(withCheckInsShown(prefs, value))} testID="coach-check-in-toggle" />}
         />
       </ListGroup>
       {status !== null ? (

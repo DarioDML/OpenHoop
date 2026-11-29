@@ -33,6 +33,8 @@
   "set.coachCheckins": "Coach check-ins",
   "set.coachCheckins.sub": "Max 1 a day, in the evening",
   "set.coachCheckins.off": "Turn on the coach and its network access under Privacy and data first. Until then nothing is sent.",
+  "set.coachCheckins.push": "Send as a notification",
+  "set.coachCheckins.pushOff": "Turn check-ins on above first.",
   "set.quietHours": "Quiet hours",
   "set.quietHours.sub": "No notifications in this window",
   "set.quietHours.value": "{from} – {until}",

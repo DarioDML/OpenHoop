@@ -4,7 +4,7 @@ import { Alert, View } from 'react-native';
 import { useCoach } from '@/coach/CoachContext';
 import { promptFor } from '@/coach/controller';
 import { cleanApiKey } from '@/coach/keyStore';
-import { COACH_MODELS, COACH_PROACTIVITY, COACH_TONES, effectiveProactivity, type CoachAccess, type CoachModel, type CoachPrefs, type CoachProactivity } from '@/coach/prefs';
+import { COACH_MODELS, COACH_PROACTIVITY, COACH_TONES, effectiveProactivity, withProactivity, type CoachAccess, type CoachModel, type CoachPrefs, type CoachProactivity } from '@/coach/prefs';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
@@ -17,7 +17,6 @@ import { Button, Field, RadioRow, Segmented, Toggle } from '@/ui/controls';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { tile } from '@/ui/manage/tiles';
-import { checkInPatch } from '@/ui/settings/checkIns';
 import { fonts, spacing, useTheme } from '@/ui/theme';
 
 const MODEL_LABELS: Record<CoachModel, string> = {
@@ -167,7 +166,7 @@ export default function CoachSettingsScreen() {
       <Segmented<CoachProactivity>
         options={COACH_PROACTIVITY.map((value) => ({ value, label: t(`coach.settings.proactivity.${value}`), testID: `coach-proactivity-${value}` }))}
         value={proactivity}
-        onChange={(value) => void updateUserData(checkInPatch(prefs, userData.notifications, value))}
+        onChange={(value) => savePrefs(withProactivity(prefs, value))}
         testID="coach-proactivity"
       />
       <AppText variant="label" muted testID="coach-proactivity-body">

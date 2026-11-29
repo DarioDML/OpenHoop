@@ -388,10 +388,7 @@ describe('App settings', () => {
     );
     expect(screen.getByRole('tab', { name: 'Standard', selected: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'Everything' }));
-    expect(updateUserData).toHaveBeenLastCalledWith({
-      coach: expect.objectContaining({ checkIns: true }),
-      notifications: { ...notifications, morningDigest: true, syncProblems: true, goals: true, coachCheckins: true },
-    });
+    expect(updateUserData).toHaveBeenLastCalledWith({ notifications: { ...notifications, morningDigest: true, syncProblems: true, goals: true, coachCheckins: true } });
     await fireEvent(screen.getByTestId('toggle-goals'), 'valueChange', false);
     expect(updateUserData).toHaveBeenLastCalledWith({ notifications: { ...notifications, goals: false } });
     expect(screen.getByText(/Turn on the coach and its network access/)).toBeTruthy();
