@@ -101,8 +101,9 @@ export {
   LOAD_TREND_MIN_DOSES,
   LOAD_TREND_SEED_DAYS,
   loadTrend,
+  loadTrendSeries,
 } from './loadTrend';
-export type { LoadTrend, LoadTrendState } from './loadTrend';
+export type { LoadTrend, LoadTrendPoint, LoadTrendState } from './loadTrend';
 export {
   HRR_EFFORT_RESERVE,
   HRR_HARD_WINDOW_S,

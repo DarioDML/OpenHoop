@@ -370,3 +370,32 @@ describe('Weekly overview', () => {
     expect(within(screen.getByTestId('week-about')).getByText('About this week')).toBeTruthy();
   });
 });
+
+describe('training trend rows', () => {
+  it('the steps screen shows brisk and vigorous minutes', async () => {
+    const last = lastDay();
+    const list = [...days.slice(0, -1), { ...last, cadence: { algo: 'cadence.minute@1', briskMin: 34, vigorousMin: 12, measuredMin: 960 } }];
+    await render(withAppData(<StepsScreen />, 'en', { days: list }));
+    expect(screen.getByTestId('steps-cadence-brisk')).toHaveTextContent(/^100\+ steps a minute34\s*min$/);
+    expect(screen.getByTestId('steps-cadence-vigorous')).toHaveTextContent(/^130\+ steps a minute12\s*min$/);
+    expect(screen.getByTestId('steps-cadence-measured')).toHaveTextContent('Out of 960 minutes with step data');
+    await fireEvent.press(screen.getByTestId('steps-cadence-name'));
+    expect(screen.getByText("Counted from the band's step counter, minute by minute. The thresholds are rules of thumb for adults; your pace may differ.")).toBeTruthy();
+    await render(withAppData(<StepsScreen />, 'en', { days }));
+    expect(screen.queryByTestId('steps-cadence')).toBeNull();
+  });
+
+  it('a possible workout shows its label and confirm action', async () => {
+    const last = lastDay();
+    const start = last.start + 10 * 3_600;
+    const possible = { start, end: start + 1_200, zoneSeconds: [0, 0, 1_200, 0, 0, 0], avgHr: 140, maxHr: 150, source: 'auto' as const, label: null, trigger: 'hr' as const, possible: true };
+    const saveActivity = jest.fn(async () => 7);
+    await render(withAppData(<LoadScreen />, 'en', { days: [...days.slice(0, -1), { ...last, workouts: [possible] }], activities: [], saveActivity }));
+    const row = screen.getByTestId(`entry-w:${start}`);
+    expect(within(row).getByText('Possible workout')).toBeTruthy();
+    await fireEvent.press(within(row).getByTestId(`entry-w:${start}-confirm`));
+    expect(saveActivity).toHaveBeenCalledWith({ source: 'auto', detectedStart: start, type: 'other', start, end: start + 1_200, paused: [], note: null });
+    await render(withAppData(<LoadScreen />, 'en', { days: [...days.slice(0, -1), { ...last, workouts: [{ ...possible, possible: false, trigger: 'hr+motion' as const }] }], activities: [] }));
+    expect(screen.queryByText('Possible workout')).toBeNull();
+  });
+});

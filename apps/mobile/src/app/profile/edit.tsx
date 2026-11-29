@@ -27,6 +27,7 @@ import { Pill } from '@/ui/Chip';
 import { Field, Segmented } from '@/ui/controls';
 import { CapHeader } from '@/ui/ListGroup';
 import { measureLimits } from '@/ui/manage/validation';
+import { MetricName } from '@/ui/explain/MetricName';
 import { Num } from '@/ui/Num';
 import { Screen } from '@/ui/Screen';
 import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
@@ -75,7 +76,7 @@ function sourceText(t: TFunction, reference: ZoneReference): { rest: string; max
 }
 
 export default function EditProfileScreen() {
-  const { userData, profile, days, updateUserData, updateProfile } = useAppData();
+  const { userData, profile, days, updateUserData, updateProfile, observedMaxHr } = useAppData();
   const { t } = useT();
   const { colors } = useTheme();
   const units = useUnits();
@@ -274,6 +275,12 @@ export default function EditProfileScreen() {
       <AppText variant="caption" muted testID="profile-hr-sources">
         {t('profile.zones.sources', { max: defaultMax, maxSource: sources.max, rest: Math.round(reference.rest), restSource: sources.rest })}
       </AppText>
+      <View testID="profile-observed-max" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, minHeight: 44 }}>
+        <MetricName target={{ term: 'maxHrObserved', index: days.length - 1, shown: null }} variant="body" testID="profile-observed-max-name" />
+        <AppText variant="bodyStrong" numeric style={{ flexShrink: 1, textAlign: 'right' }} testID="profile-observed-max-value">
+          {observedMaxHr === null ? t('maxHrObserved.none') : t('maxHrObserved.value', { value: observedMaxHr.bpm })}
+        </AppText>
+      </View>
       <Segmented<ZoneMode>
         testID="zone-mode"
         value={zoneMode}

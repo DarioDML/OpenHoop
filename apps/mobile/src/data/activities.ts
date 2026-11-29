@@ -29,6 +29,7 @@ export interface ActivityEntry {
   note: string | null;
   metrics: EntryMetrics;
   hasLoad: boolean;
+  possible: boolean;
 }
 
 export function isActivityType(value: string): value is ActivityType {
@@ -60,6 +61,7 @@ function fromRow(row: ActivityRow, kind: EntryKind): ActivityEntry {
       activeMinutes: row.metrics.activeMinutes,
     },
     hasLoad: true,
+    possible: false,
   };
 }
 
@@ -84,6 +86,7 @@ function fromWorkout(workout: WorkoutRecord): ActivityEntry {
       activeMinutes: null,
     },
     hasLoad: false,
+    possible: workout.possible === true,
   };
 }
 

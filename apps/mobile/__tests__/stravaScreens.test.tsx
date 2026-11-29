@@ -34,6 +34,7 @@ const ENTRY: ActivityEntry = {
   note: 'private note',
   metrics: { activeS: 1_800, load: null, loadReason: null, zoneSeconds: [], avgHr: null, maxHr: null, activeMinutes: null },
   hasLoad: false,
+  possible: false,
 };
 
 function withStrava(children: ReactNode, strava: ReturnType<typeof makeStrava>, overrides: Partial<AppData> = {}) {

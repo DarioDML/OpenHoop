@@ -10,6 +10,7 @@ import {
   dayDose,
   dayLoad,
   loadTrend,
+  loadTrendSeries,
   sumFromLoad,
 } from '../src';
 import { lcg } from './helpers';
@@ -116,5 +117,26 @@ describe('load trend', () => {
     expect(loadTrend([...steady(30, 100), ...last28], false)).toEqual({ ok: false, reason: 'low-coverage', algo: ALGO.loadTrend });
     const seven = steady(28, 100).map((d, i) => (i < 7 ? null : d));
     expect(loadTrend([...steady(30, 100), ...seven], false).ok).toBe(true);
+  });
+});
+
+describe('load trend series', () => {
+  it('ends at the trend value once there is history', () => {
+    const doses = [...steady(28, 100), ...steady(7, 200)];
+    const series = loadTrendSeries(doses, false);
+    expect(series).toHaveLength(35);
+    const last = series[series.length - 1];
+    const trend = trendOf(doses);
+    expect(last?.fatigue).toBeCloseTo(trend.fatigue, 9);
+    expect(last?.fitness).toBeCloseTo(trend.fitness, 9);
+  });
+
+  it('runs on the days so far while the trend still needs history', () => {
+    const series = loadTrendSeries([100, null, 100, 100], false);
+    expect(series).toHaveLength(4);
+    expect(series[0]?.fatigue).toBeCloseTo(75 + (100 - 75) * (1 - Math.exp(-1 / 7)), 9);
+    expect(series[1]?.fatigue).toBeLessThan(series[0]?.fatigue ?? 0);
+    expect(loadTrendSeries([100, 100, null], true)).toHaveLength(2);
+    expect(loadTrendSeries([], false)).toEqual([]);
   });
 });

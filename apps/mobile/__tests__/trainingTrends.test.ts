@@ -1,0 +1,125 @@
+import { loadFromSum } from '@openhoop/analytics';
+import type { ActivityRow, WorkoutRecord } from '@openhoop/core';
+
+import {
+  RECOVERY_SHOWN,
+  RECOVERY_TREND_MIN,
+  activityRecovery,
+  isPossibleWorkout,
+  loadTrendCard,
+  loadTrendView,
+  recoveryCard,
+  recoveryTrend,
+} from '@/data/trainingTrends';
+
+import { event, trainingDays } from './support/trainingDays';
+
+const workout = (start: number, possible: boolean): WorkoutRecord => ({
+  start,
+  end: start + 900,
+  zoneSeconds: [0, 0, 900, 0, 0, 0],
+  avgHr: 150,
+  maxHr: 160,
+  source: 'auto',
+  label: null,
+  trigger: possible ? 'hr' : 'hr+cadence',
+  possible,
+});
+
+function row(over: Partial<ActivityRow>): ActivityRow {
+  return {
+    id: 1,
+    deviceId: 1,
+    source: 'auto',
+    detectedStart: null,
+    type: 'running',
+    start: 0,
+    end: 0,
+    paused: [],
+    note: null,
+    deletedAt: null,
+    metrics: { activeS: 0, load: null, loadReason: null, zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: null, maxHr: null, hrSeconds: 0, activeMinutes: null },
+    createdAt: 0,
+    updatedAt: 0,
+    ...over,
+  };
+}
+
+describe('load trend view', () => {
+  it('passes the state and both averages once the trend is ready', () => {
+    const days = trainingDays([{ dose: 100, trend: { reason: null, fatigue: 130, fitness: 100, state: 'building' } }]);
+    expect(loadTrendView(days, 0)).toEqual({ state: 'building', fatigue: 130, fitness: 100 });
+  });
+
+  it('loadTrendView passes the days still needed', () => {
+    const sixteen = trainingDays(Array.from({ length: 16 }, () => ({ dose: 80 })));
+    expect(loadTrendView(sixteen, 15)).toEqual({ reason: 'needs-history', daysNeeded: 12 });
+    const patchy = trainingDays(Array.from({ length: 30 }, (_, i) => ({ dose: i % 2 === 0 ? 80 : null, trend: { reason: 'low-coverage' } })));
+    expect(loadTrendView(patchy, 29)).toEqual({ reason: 'low-coverage', daysNeeded: 14 });
+  });
+
+  it('builds the card from the stored days and counts full days while calibrating', () => {
+    const doses = Array.from({ length: 16 }, (_, i) => ({ dose: i === 3 ? null : 50 + i }));
+    const days = trainingDays(doses);
+    const card = loadTrendCard(days, 15);
+    expect(card).toMatchObject({ have: 15, need: 28, expectedDay: days[15] === undefined ? null : expect.any(String) });
+    expect(card.soFar).toBeGreaterThan(0);
+    expect(card.soFarPoints.filter((p) => p !== null)).toHaveLength(16);
+    const ready = trainingDays(
+      Array.from({ length: 100 }, (_, i) => ({ dose: 100, trend: { reason: null, fatigue: 100 + i, fitness: 100, state: 'steady' as const } })),
+    );
+    const view = loadTrendCard(ready, 99);
+    expect(view.points).toHaveLength(91);
+    expect(view.points[90]).toEqual({ day: ready[99]?.day, fatigue: loadFromSum(199), fitness: loadFromSum(100) });
+    expect(view.points[0]?.fatigue).toBeCloseTo(loadFromSum(109), 9);
+  });
+});
+
+describe('heart-rate recovery', () => {
+  it('recoveryTrend keeps the best event per day', () => {
+    const days = trainingDays([{ events: [event(100, 170, 25, 40), event(900, 176, 22, 38)] }, { events: [] }, { events: [event(5_000, 165, 30, 45)] }]);
+    const trend = recoveryTrend(days);
+    expect(trend).toEqual([
+      { day: days[0]?.day, stopT: 900, peakHr: 176, hrr60: 22, hrr120: 38 },
+      { day: days[2]?.day, stopT: 5_000, peakHr: 165, hrr60: 30, hrr120: 45 },
+    ]);
+  });
+
+  it('needs three efforts for the trend and shows the last eight', () => {
+    expect(RECOVERY_TREND_MIN).toBe(3);
+    expect(RECOVERY_SHOWN).toBe(8);
+    expect(recoveryCard(trainingDays([{}, {}]), 1)).toMatchObject({ state: 'none', latest: null, needed: 3 });
+    const one = recoveryCard(trainingDays([{ events: [event(10, 172, 28, 41)] }, {}]), 1);
+    expect(one).toMatchObject({ state: 'first', count: 1, needed: 2, latest: { peakHr: 172, hrr60: 28, hrr120: 41 } });
+    const ten = trainingDays(Array.from({ length: 10 }, (_, i) => ({ events: [event(i * 100, 170, 20 + i, 40)] })));
+    const card = recoveryCard(ten, 9);
+    expect(card).toMatchObject({ state: 'trend', count: 8, from: 22, to: 29, direction: 'quicker' });
+    expect(card.points.map((p) => p.hrr60)).toEqual([22, 23, 24, 25, 26, 27, 28, 29]);
+    expect(card.average60).toBeCloseTo(25.5, 9);
+  });
+
+  it('calls a change of less than 3 bpm about the same', () => {
+    const days = trainingDays([28, 26, 30].map((v, i) => ({ events: [event(i, 170, v, 40)] })));
+    expect(recoveryCard(days, 2)).toMatchObject({ direction: 'same', from: 28, to: 30 });
+    const slower = trainingDays([30, 26, 26].map((v, i) => ({ events: [event(i, 170, v, 40)] })));
+    expect(recoveryCard(slower, 2).direction).toBe('slower');
+  });
+
+  it('finds the reading of an activity or says the stop was not still', () => {
+    const days = trainingDays([{ events: [event(10_000 + 2_530, 172, 28, 41)] }]);
+    const start = 10_000;
+    expect(activityRecovery(days, { start, end: start + 2_530, zoneSeconds: [0, 0, 0, 600, 600, 0] })).toMatchObject({ kind: 'measured', event: { peakHr: 172 } });
+    expect(activityRecovery(days, { start: 50_000, end: 52_000, zoneSeconds: [0, 0, 0, 0, 150, 40] })).toEqual({ kind: 'moving' });
+    expect(activityRecovery(days, { start: 50_000, end: 52_000, zoneSeconds: [0, 600, 0, 100, 0, 0] })).toBeNull();
+  });
+});
+
+describe('possible workouts', () => {
+  it('isPossibleWorkout is false once confirmed', () => {
+    const w = workout(1_000, true);
+    expect(isPossibleWorkout(w, [])).toBe(true);
+    expect(isPossibleWorkout(w, [row({ detectedStart: 1_000 })])).toBe(false);
+    expect(isPossibleWorkout(workout(1_000, false), [])).toBe(false);
+    expect(isPossibleWorkout({ ...w, possible: undefined }, [])).toBe(false);
+  });
+});

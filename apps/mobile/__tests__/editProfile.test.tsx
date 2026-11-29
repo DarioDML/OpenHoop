@@ -83,3 +83,15 @@ describe('edit profile', () => {
     await waitFor(() => expect(updateUserData).toHaveBeenLastCalledWith(expect.objectContaining({ heightCm: 180, weightKg: 74.84 })));
   });
 });
+
+describe('observed maximum', () => {
+  it('the profile shows the observed maximum with its explain sheet', async () => {
+    await render(withAppData(<EditProfileScreen />, 'en', { observedMaxHr: { bpm: 187, activityId: 2, at: 1 } }));
+    expect(screen.getByTestId('profile-observed-max-value')).toHaveTextContent('187 bpm');
+    expect(screen.getByTestId('profile-observed-max-name')).toHaveTextContent('Highest steady heart rate');
+    await fireEvent.press(screen.getByTestId('profile-observed-max-name'));
+    expect(screen.getByText(/A maximum you enter yourself always wins\./)).toBeTruthy();
+    await render(withAppData(<EditProfileScreen />, 'nl'));
+    expect(screen.getByTestId('profile-observed-max-value')).toHaveTextContent('Nog geen opgenomen activiteit');
+  });
+});
