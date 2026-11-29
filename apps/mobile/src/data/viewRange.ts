@@ -1,5 +1,6 @@
-import { isDayString } from './dailyDerived';
+import { formatLongDay, formatMonthTitle, isDayString } from './dailyDerived';
 import { addDays, weekStart } from './derived';
+import type { Language } from './types';
 
 export type RangeKey = 'day' | 'week' | 'month' | '6m' | 'year';
 
@@ -84,4 +85,30 @@ export function resolveViewDay(requested: string | null, recordedDays: readonly 
   if (first === undefined || latest === undefined) return calendarToday;
   if (!isDayString(requested) || requested < first || requested > latest) return latest;
   return requested;
+}
+
+function localeOf(language: Language): string {
+  return language === 'nl' ? 'nl-NL' : 'en-GB';
+}
+
+function formatPart(day: string, language: Language, options: Intl.DateTimeFormatOptions): string {
+  const { year, month, date } = parts(day);
+  return new Date(Date.UTC(year, month - 1, date)).toLocaleDateString(localeOf(language), { ...options, timeZone: 'UTC' });
+}
+
+export function rangeLabel(window: RangeWindow, range: RangeKey, language: Language): string {
+  const from = parts(window.from);
+  const to = parts(window.to);
+  if (range === 'day') return formatLongDay(window.to, language);
+  if (range === 'month') return formatMonthTitle(to.year, to.month, language);
+  if (range === 'week') {
+    const end = formatPart(window.to, language, { day: 'numeric', month: 'short' });
+    const sameMonth = from.year === to.year && from.month === to.month;
+    const start = sameMonth ? String(from.date) : formatPart(window.from, language, { day: 'numeric', month: 'short' });
+    return `${start} – ${end}`;
+  }
+  const startMonth = formatPart(window.from, language, { month: 'short' });
+  const endMonth = formatPart(window.to, language, { month: 'short' });
+  if (from.year === to.year) return `${startMonth} – ${endMonth} ${to.year}`;
+  return `${startMonth} ${from.year} – ${endMonth} ${to.year}`;
 }
