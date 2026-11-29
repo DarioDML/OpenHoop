@@ -1,0 +1,52 @@
+import { readdirSync, statSync } from 'fs';
+import { join, relative } from 'path';
+import type { ReactElement } from 'react';
+import { Text } from 'react-native';
+import { Stack } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
+import { renderRouter, screen } from 'expo-router/testing-library';
+
+const APP_DIR = join(__dirname, '..', 'src', 'app');
+
+function routeFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) return routeFiles(full);
+    return name.endsWith('.tsx') ? [relative(APP_DIR, full).replace(/\\/g, '/').replace(/\.tsx$/, '')] : [];
+  });
+}
+
+function stubTree(): Record<string, () => ReactElement> {
+  const tree: Record<string, () => ReactElement> = {};
+  for (const file of routeFiles(APP_DIR)) {
+    if (file.startsWith('+')) continue;
+    if (file === '_layout') tree[file] = () => <Stack screenOptions={{ headerShown: false }} />;
+    else if (file === '(tabs)/_layout') tree[file] = () => <Tabs screenOptions={{ headerShown: false }} />;
+    else tree[file] = () => <Text testID="route">{file}</Text>;
+  }
+  return tree;
+}
+
+describe('route tree', () => {
+  it.each([
+    ['/sleep', '(tabs)/sleep'],
+    ['/sleep/need', 'sleep/need'],
+    ['/sleep/planner', 'sleep/planner'],
+    ['/training', '(tabs)/training'],
+    ['/load', 'load/index'],
+    ['/load/target', 'load/target'],
+    ['/readiness', 'readiness/index'],
+    ['/recovery', 'recovery/index'],
+    ['/recovery/impacts', 'recovery/impacts'],
+    ['/health', '(tabs)/health'],
+    ['/you', 'you/index'],
+    ['/band', 'band/index'],
+    ['/more', 'more'],
+    ['/community', 'community'],
+    ['/find', 'find'],
+    ['/settings/device', 'settings/device'],
+  ])('%s resolves to %s', async (url, file) => {
+    await renderRouter(stubTree(), { initialUrl: url });
+    expect(screen).toHaveSegments(file.split('/').filter((part) => part !== 'index'));
+  });
+});
