@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
+import { countedWorkouts } from '@/data/countedWorkouts';
 import { baselineAt } from '@/data/derived';
 import { latestHeartRateDayIndex } from '@/data/healthDerived';
 import { HR_TABS, bucketSpo2, hrStats, pointsIn, restingSeries, tabWindows, windowSpan, type HrStats, type HrTab, type HrWindow } from '@/data/heartRateView';
@@ -140,12 +141,13 @@ function Legend() {
 export default function HeartRateScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { days, heartRateBetween, spo2Between } = useAppData();
+  const { days, heartRateBetween, spo2Between, activities } = useAppData();
   const [index, setIndex] = useState<number>(() => latestHeartRateDayIndex(days));
   const [tab, setTab] = useState<HrTab>('24h');
   const [points, setPoints] = useState<HeartRatePoint[]>([]);
   const [spo2, setSpo2] = useState<Spo2Point[] | null>(null);
   const day = days[index];
+  const workouts = day === undefined ? [] : countedWorkouts(day.workouts, activities);
   const wantsSpo2 = tab === '24h' || tab === 'sleep';
 
   useEffect(() => {
@@ -188,7 +190,7 @@ export default function HeartRateScreen() {
   const bands: ChartBand[] = day
     ? [
         ...day.sleep.periods.map((p): ChartBand => ({ from: p.onset, to: p.offset, kind: 'sleep' })),
-        ...day.workouts.map((w): ChartBand => ({ from: w.start, to: w.end, kind: 'workout' })),
+        ...workouts.map((w): ChartBand => ({ from: w.start, to: w.end, kind: 'workout' })),
       ]
     : [];
   const hasPrev = index > 0;
@@ -297,9 +299,9 @@ export default function HeartRateScreen() {
             )}
           </Card>
           {tab === '24h' ? <Legend /> : null}
-          {tab === 'workouts' && day && day.workouts.length > 0 ? (
+          {tab === 'workouts' && day && workouts.length > 0 ? (
             <ListGroup>
-              {day.workouts.map((w) => (
+              {workouts.map((w) => (
                 <ListRow
                   key={w.start}
                   testID={`hr-workout-${w.start}`}

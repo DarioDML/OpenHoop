@@ -99,6 +99,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     vendorData: { cycles: [], sleeps: [], workouts: [], journal: [] },
     vendorImportedAt: null,
     algoChoices: {},
+    observedMaxHr: null,
     calculation: IDLE_CALCULATION,
     calculationFailure: null,
     scan: async () => [],

@@ -14,6 +14,16 @@ export { lowerBound, sortedUnique } from './series';
 export { DEFAULT_CALIBRATION, effectiveMaxHr } from './calibration';
 export type { Calibration, Profile } from './calibration';
 export {
+  OBSERVED_MAX_ABOVE_FORMULA_BPM,
+  OBSERVED_MAX_LIMIT_BPM,
+  OBSERVED_MAX_MIN_VALID,
+  OBSERVED_MAX_WINDOW_S,
+  plausibleObservedMax,
+  sustainedPeak,
+  sustainedPeakHr,
+} from './observedMax';
+export type { SustainedPeak } from './observedMax';
+export {
   CONSISTENCY_MIN_NIGHTS,
   CONSISTENCY_NIGHTS,
   HR_DIP_MIN_AWAKE_S,
@@ -64,10 +74,11 @@ export {
 export type { OffNightCheck, OffNightHistory, OffNightLevel, OffNightResult, OffNightSignal, OffNightValues } from './offNight';
 export { HRV_TREND_BAND_SD, HRV_TREND_LOOKBACK, HRV_TREND_MIN_NIGHTS, HRV_TREND_REFERENCE, HRV_TREND_WINDOW, hrvTrend, hrvTrendBand, hrvTrendInputs } from './hrvTrend';
 export type { HrvTrend, HrvTrendNight, HrvTrendStatus } from './hrvTrend';
+export { CADENCE_BRISK_SPM, CADENCE_VIGOROUS_SPM, STEP_MODULUS, STEP_WRAP_MAX, cadenceMinutes, minuteCadence, stepDelta } from './cadence';
 export { ZONE_EDGES_PERCENT, ZONE_FLOOR_MAX_BPM, ZONE_FLOOR_MIN_BPM, hrrZoneFloors, isZoneFloors, zoneSeconds } from './zones';
 export type { ZoneFloors, ZoneSeconds } from './zones';
-export { detectWorkouts } from './workouts';
-export type { Workout } from './workouts';
+export { WORKOUT_CADENCE_SHARE, WORKOUT_MOTION_FLOOR_G, WORKOUT_MOTION_RATIO, detectWorkouts, detectWorkoutsV2 } from './workouts';
+export type { Workout, WorkoutTrigger, WorkoutV2 } from './workouts';
 export {
   ACTIVE_HRR_FRACTION,
   ENERGY_AGE_RANGE,
@@ -82,7 +93,32 @@ export {
   restingKcalPerDay,
 } from './energy';
 export type { ActiveHrBin, ActiveMinutes, BodyProfile, EnergyEstimate, EnergySex } from './energy';
-export { LOAD_MAX, LOAD_MIN_VALID_MINUTES, dayLoad, loadFromSum, loadSum, sumFromLoad } from './load';
+export { LOAD_MAX, LOAD_MIN_VALID_MINUTES, dayDose, dayLoad, loadFromSum, loadSum, sumFromLoad } from './load';
+export {
+  LOAD_TREND_BAND,
+  LOAD_TREND_FATIGUE_DAYS,
+  LOAD_TREND_FITNESS_DAYS,
+  LOAD_TREND_MIN_DOSES,
+  LOAD_TREND_SEED_DAYS,
+  loadTrend,
+  loadTrendSeries,
+} from './loadTrend';
+export type { LoadTrend, LoadTrendPoint, LoadTrendState } from './loadTrend';
+export {
+  HRR_EFFORT_RESERVE,
+  HRR_HARD_WINDOW_S,
+  HRR_HARD_ZONE,
+  HRR_HARD_ZONE_S,
+  HRR_MEAN_WINDOW_S,
+  HRR_MIN_COVERAGE,
+  HRR_MIN_GAP_S,
+  HRR_OFFSETS_S,
+  HRR_PEAK_WINDOW_S,
+  HRR_STILL_MOTION_G,
+  HRR_STILL_S,
+  recoveryEvents,
+} from './hrr';
+export type { HrrEvent } from './hrr';
 export {
   ACTIVITY_MAX_S,
   ACTIVITY_MIN_COVERAGE,
@@ -132,6 +168,7 @@ export {
   UTH_FACTOR,
   UTH_SEE_ML_KG_MIN,
   VO2_MIN_NIGHTS,
+  VO2_MIN_SEE_ML_KG_MIN,
   VO2_WINDOW_NIGHTS,
   WEEK_DAYS,
   WHO_WEEKLY_MINUTES,

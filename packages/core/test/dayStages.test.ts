@@ -76,6 +76,7 @@ function inputs(overrides: Partial<DayInputs>): DayInputs {
     end: START + 86_400,
     tz: TZ_S,
     year: 2026,
+    running: false,
     samples: [],
     main: null,
     measured: null,

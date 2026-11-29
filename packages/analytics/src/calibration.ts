@@ -5,6 +5,7 @@ export interface Profile {
   birthYear: number | null;
   restingHr: number | null;
   zoneFloors?: ZoneFloors | null;
+  observedMaxHr?: number | null;
 }
 
 export interface Calibration {

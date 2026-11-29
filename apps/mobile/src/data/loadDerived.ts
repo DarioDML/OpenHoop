@@ -1,8 +1,10 @@
-import { loadReference, loadSum, sumFromLoad, type LoadReference } from '@openhoop/analytics';
-import type { DayRecord, HourSteps } from '@openhoop/core';
+import { loadSum, sumFromLoad, type LoadReference } from '@openhoop/analytics';
+import type { ActivityRow, DayRecord, HourSteps, ObservedMaxHr } from '@openhoop/core';
+import type { AlgoChoices } from '@openhoop/core/calculations';
 
+import { countedWorkouts } from './countedWorkouts';
 import { addDays, baselineAt, rangeStatus, visibleReadiness, weekStart, type Baseline, type RangeStatus } from './derived';
-import { analyticsProfileOf } from './profile';
+import { activeLoadReference } from './profile';
 import { loadAimRange, type AimRange } from './readinessDerived';
 import type { Profile } from './types';
 
@@ -44,8 +46,8 @@ export function loadTargetView(load: number | null, aim: AimRange | null): LoadT
   };
 }
 
-export function referenceFor(days: readonly DayRecord[], profile: Profile, nowS: number): LoadReference {
-  return loadReference(days, analyticsProfileOf(profile), nowS, new Date(nowS * 1000).getUTCFullYear());
+export function referenceFor(days: readonly DayRecord[], profile: Profile, nowS: number, observed: ObservedMaxHr | null = null, choices: AlgoChoices = {}): LoadReference {
+  return activeLoadReference(days, profile, observed, choices, nowS, new Date(nowS * 1000).getUTCFullYear());
 }
 
 function hrAt(ref: LoadReference, fraction: number): number {
@@ -58,13 +60,13 @@ export function zone23Bounds(ref: LoadReference): { low: number; high: number } 
   return { low: hrAt(ref, ZONE_23_HRR.low), high: hrAt(ref, ZONE_23_HRR.high) };
 }
 
-export function typicalTrainingHr(days: readonly DayRecord[], ref: LoadReference, nowS: number): number {
+export function typicalTrainingHr(days: readonly DayRecord[], ref: LoadReference, nowS: number, activities: readonly ActivityRow[] = []): number {
   const { low, high } = zone23Bounds(ref);
   const fallback = (low + high) / 2;
   if (!(ref.max > ref.rest) && (ref.zoneFloors ?? null) === null) return fallback;
   const since = nowS - TYPICAL_HR_DAYS * 86_400;
   const rates = days
-    .flatMap((day) => day.workouts)
+    .flatMap((day) => countedWorkouts(day.workouts, activities))
     .filter((w) => w.start >= since && w.start <= nowS && Number.isFinite(w.avgHr) && w.avgHr >= low && w.avgHr <= high)
     .map((w) => w.avgHr)
     .sort((a, b) => a - b);

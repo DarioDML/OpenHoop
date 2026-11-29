@@ -104,9 +104,10 @@ const vo2Basis = basisKey(TERMS.vo2max, undefined);
 export default function Vo2maxScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { days, profile, userData } = useAppData();
-  const view = latestVo2(days, profile, userData.sex);
-  const trend = vo2Trend(days, profile);
+  const { days, profile, userData, observedMaxHr } = useAppData();
+  const observed = observedMaxHr?.bpm ?? null;
+  const view = latestVo2(days, profile, userData.sex, observed);
+  const trend = vo2Trend(days, profile, VO2_TREND_DAYS, observed);
   const fmt = (value: number, decimals = 0): string => formatNumber(value, decimals, language);
   const unit = t('health.vo2max.unit');
   const level = view.result.ok && view.norm !== null ? fitnessLevel(view.result.value.vo2max, view.norm.norm).level : null;
@@ -226,7 +227,9 @@ export default function Vo2maxScreen() {
               subtitle={
                 view.result.value.inputs.maxHrSource === 'setting'
                   ? t('health.vo2max.inputs.maxSetting')
-                  : t('health.vo2max.inputs.maxAge', { age: view.result.value.inputs.ageYears ?? '' })
+                  : view.result.value.inputs.maxHrSource === 'observed'
+                    ? t('health.vo2max.inputs.maxObserved')
+                    : t('health.vo2max.inputs.maxAge', { age: view.result.value.inputs.ageYears ?? '' })
               }
               value={`${fmt(view.result.value.inputs.maxHr, 1)} ${t('unit.bpm')}`}
             />
@@ -244,6 +247,7 @@ export default function Vo2maxScreen() {
         level={PARITY.vo2max}
         title={t('health.vo2max.method.title')}
         lines={[
+          t('health.vo2max.derivation'),
           t('health.vo2max.method.formula'),
           t('health.vo2max.method.limit1'),
           t('health.vo2max.method.limit2'),

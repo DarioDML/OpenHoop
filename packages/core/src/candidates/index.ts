@@ -1,3 +1,4 @@
+import type { Profile } from '@openhoop/analytics';
 import type { AlgoChoices } from '../algoChoices';
 import { HRV_SLOT } from './hrv';
 import type { HrvSlot } from './hrv';
@@ -64,4 +65,8 @@ export function activeVersions(slots: Slots, choices: AlgoChoices): ActiveVersio
 
 export function alternativesOf(slots: Slots, metric: CandidateMetric): readonly string[] {
   return slots[metric].candidates.map((c) => c.algo);
+}
+
+export function maxHrFor(profile: Profile, year: number, choices: AlgoChoices, slots: Slots = SLOTS): number {
+  return choose(slots.maxHr, choices.maxHr).run({ profile, year });
 }

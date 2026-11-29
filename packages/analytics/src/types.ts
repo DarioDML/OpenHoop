@@ -50,7 +50,7 @@ export const ALGO = {
   readiness: 'readiness.rec-rhr@1',
   load: 'load.dse-hrr@1',
   zones: 'zones.hrr@1',
-  workouts: 'workouts.hrr50@1',
+  workouts: 'workouts.hrr50@2',
   energy: 'energy.keytel-mifflin@1',
   stress: 'stress.hr-hrv-z5m@1',
   stages: 'stages.lr-hmm30s@1',
@@ -65,7 +65,7 @@ export const ALGO = {
   hrRecovery: 'hrr.post-effort@1',
   cadence: 'cadence.minute@1',
   maxHr: 'hrmax.profile@1',
-  vo2max: 'vo2max.uth@1',
+  vo2max: 'vo2max.uth@2',
   sessionLoad: 'strength.session-rpe@1',
 } as const;
 

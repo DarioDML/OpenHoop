@@ -5,7 +5,10 @@
  * VO2 max: Uth N, Sørensen H, Overgaard K, Pedersen PK. "Estimation of VO2max from the ratio between HRmax and
  * HRrest - the Heart Rate Ratio Method." Eur J Appl Physiol 2004;91(1):111-115.
  *   VO2max (mL/kg/min) ≈ 15.3 × HRmax / HRrest
- * Fitted on 46 well-trained men aged 21-51. SEE 2.7 mL/kg/min with measured HRmax, 4.7 with age-predicted HRmax.
+ * The factor came from 10 of 46 well-trained men aged 21-51 and was tested on the other 36: SEE 2.7 mL/kg/min with
+ * measured HRmax, 4.7 with age-predicted HRmax. Other groups await direct validation, so the shown error is at least
+ * 5 mL/kg/min, the SEE of the non-exercise model of Nes et al. 2011 (5.70 men, 5.14 women); resting-based estimates
+ * read about 2 mL/kg/min high on average (Molina-Garcia et al. 2022).
  *
  * HRmax without a setting: Tanaka H, Monahan KD, Seals DR. "Age-predicted maximal heart rate revisited."
  * J Am Coll Cardiol 2001;37(1):153-156. HRmax = 208 - 0.7 × age.
@@ -22,6 +25,7 @@
 
 export const UTH_FACTOR = 15.3;
 export const UTH_SEE_ML_KG_MIN = { setting: 2.7, age: 4.7 } as const;
+export const VO2_MIN_SEE_ML_KG_MIN = 5;
 export const VO2_WINDOW_NIGHTS = 14;
 export const VO2_MIN_NIGHTS = 5;
 export const ADULT_AGE_RANGE = { min: 18, max: 100 } as const;
@@ -29,7 +33,7 @@ export const RESTING_HR_RANGE = { min: 25, max: 120 } as const;
 export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
 export const VO2_PLAUSIBLE_RANGE = { min: 10, max: 95 } as const;
 
-export type MaxHrSource = 'setting' | 'age';
+export type MaxHrSource = 'setting' | 'age' | 'observed';
 export type Vo2Reason = 'no-resting-hr' | 'no-max-hr' | 'out-of-range';
 
 export interface Vo2Inputs {
@@ -51,6 +55,7 @@ export type Vo2Result = { ok: true; value: Vo2Estimate } | { ok: false; reason: 
 export interface Vo2Request {
   restingHrs: ReadonlyArray<number | null>;
   maxHrSetting: number | null;
+  observedMaxHr: number | null;
   ageYears: number | null;
 }
 
@@ -102,11 +107,15 @@ export function estimateVo2max(request: Vo2Request): Vo2Result {
   if (restingHr === null) return { ok: false, reason: 'no-resting-hr', nights: 0 };
   const ageYears = isAdultAge(request.ageYears) ? request.ageYears : null;
   const setting = request.maxHrSetting;
+  const observed = request.observedMaxHr !== null && inRange(request.observedMaxHr, MAX_HR_RANGE) ? request.observedMaxHr : null;
   let maxHr: number;
   let maxHrSource: MaxHrSource;
   if (setting !== null && inRange(setting, MAX_HR_RANGE)) {
     maxHr = setting;
     maxHrSource = 'setting';
+  } else if (observed !== null && (ageYears === null || observed > tanakaMaxHr(ageYears))) {
+    maxHr = observed;
+    maxHrSource = 'observed';
   } else if (ageYears !== null) {
     maxHr = tanakaMaxHr(ageYears);
     maxHrSource = 'age';
@@ -118,7 +127,7 @@ export function estimateVo2max(request: Vo2Request): Vo2Result {
   if (!inRange(vo2max, VO2_PLAUSIBLE_RANGE)) return { ok: false, reason: 'out-of-range', nights: nights.length };
   return {
     ok: true,
-    value: { vo2max, seeMlKgMin: UTH_SEE_ML_KG_MIN[maxHrSource], inputs: { restingHr, nights: nights.length, maxHr, maxHrSource, ageYears } },
+    value: { vo2max, seeMlKgMin: Math.max(VO2_MIN_SEE_ML_KG_MIN, maxHrSource === 'observed' ? 0 : UTH_SEE_ML_KG_MIN[maxHrSource]), inputs: { restingHr, nights: nights.length, maxHr, maxHrSource, ageYears } },
   };
 }
 

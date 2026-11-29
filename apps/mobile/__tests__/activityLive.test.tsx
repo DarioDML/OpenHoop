@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { CANDIDATE_ALGO } from '@openhoop/analytics';
 
 import { defaultUserData } from '@/data/userData';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
@@ -59,6 +60,16 @@ describe('live HUD', () => {
     expect(screen.getByTestId('live-calories')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('live-pause'));
     expect(screen.getByTestId('live-status')).toHaveTextContent('Paused');
+  });
+
+  it('the live screen shows the zone from the reserve', async () => {
+    mockParams = { type: 'running' };
+    const profile = { birthYear: 1986, maxHeartRate: null, restingHeartRate: 50 };
+    await render(withAppData(<LiveActivityScreen />, 'en', { live: liveAt(150, 1), profile }));
+    expect(screen.getByTestId('live-zones').props.accessibilityLabel).toBe('Heart-rate zone 3');
+    const chosen = { algoChoices: { maxHr: CANDIDATE_ALGO.maxHr }, observedMaxHr: { bpm: 200, activityId: 1, at: 1 } };
+    await render(withAppData(<LiveActivityScreen />, 'en', { live: liveAt(150, 1), profile, ...chosen }));
+    expect(screen.getByTestId('live-zones').props.accessibilityLabel).toBe('Heart-rate zone 2');
   });
 
   it('estimates calories from the session heart rate once the profile is complete', async () => {

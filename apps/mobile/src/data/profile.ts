@@ -1,5 +1,6 @@
-import { effectiveMaxHr, hrrZoneFloors, isZoneFloors, loadReference, type Profile as AnalyticsProfile, type ZoneFloors } from '@openhoop/analytics';
-import type { DayRecord } from '@openhoop/core';
+import { effectiveMaxHr, hrrZoneFloors, isZoneFloors, loadReference, type LoadReference, type Profile as AnalyticsProfile, type RestingDay, type ZoneFloors } from '@openhoop/analytics';
+import type { DayRecord, ObservedMaxHr } from '@openhoop/core';
+import { maxHrFor, type AlgoChoices } from '@openhoop/core/calculations';
 
 import { parseWholeNumber } from './activityDerived';
 import type { Profile, ZoneMode } from './types';
@@ -95,6 +96,18 @@ export function analyticsProfileOf(profile: Profile): AnalyticsProfile {
   };
 }
 
+export function activeLoadReference(
+  days: readonly RestingDay[],
+  profile: Profile,
+  observed: ObservedMaxHr | null,
+  choices: AlgoChoices,
+  at: number,
+  year: number,
+): LoadReference {
+  const analytics: AnalyticsProfile = { ...analyticsProfileOf(profile), observedMaxHr: observed?.bpm ?? null };
+  return { ...loadReference(days, analytics, at, year), max: maxHrFor(analytics, year, choices) };
+}
+
 export function mergeProfile(before: Profile, patch: Partial<Profile>): Required<Profile> {
   const next: Required<Profile> = { ...emptyProfile(), ...before, ...patch };
   const born = birthDateParts(next.birthDate);
@@ -112,7 +125,7 @@ export function analyticsChanged(a: Profile, b: Profile): boolean {
 }
 
 export type RestSource = 'profile' | 'measured' | 'fallback';
-export type MaxSource = 'profile' | 'age' | 'fallback';
+export type MaxSource = 'profile' | 'age' | 'fallback' | 'observed';
 
 export interface ZoneReference {
   rest: number;
@@ -122,16 +135,18 @@ export interface ZoneReference {
   measuredRest: number | null;
 }
 
-export function zoneReference(days: readonly DayRecord[], profile: Profile, nowS: number): ZoneReference {
+export function zoneReference(days: readonly DayRecord[], profile: Profile, nowS: number, observed: ObservedMaxHr | null = null, choices: AlgoChoices = {}): ZoneReference {
   const year = new Date(nowS * 1000).getUTCFullYear();
   const measured = loadReference(days, { maxHr: null, birthYear: null, restingHr: null }, nowS, year);
   const hasMeasured = days.some((d) => d.start <= nowS && d.restingHr.value !== null);
   const own = profile.restingHeartRate ?? null;
   const rest = own !== null && own > 0 ? own : measured.rest;
-  const maxSource: MaxSource = profile.maxHeartRate !== null ? 'profile' : profile.birthYear !== null ? 'age' : 'fallback';
+  const formula = effectiveMaxHr(analyticsProfileOf(profile), year);
+  const max = maxHrFor({ ...analyticsProfileOf(profile), observedMaxHr: observed?.bpm ?? null }, year, choices);
+  const maxSource: MaxSource = profile.maxHeartRate !== null ? 'profile' : max > formula ? 'observed' : profile.birthYear !== null ? 'age' : 'fallback';
   return {
     rest,
-    max: effectiveMaxHr(analyticsProfileOf(profile), year),
+    max,
     restSource: own !== null && own > 0 ? 'profile' : hasMeasured ? 'measured' : 'fallback',
     maxSource,
     measuredRest: hasMeasured ? measured.rest : null,

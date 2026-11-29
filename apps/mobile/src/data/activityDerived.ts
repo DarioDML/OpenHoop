@@ -1,8 +1,10 @@
-import type { DayRecord, WorkoutRecord } from '@openhoop/core';
+import { zoneIndex, type ZoneFloors } from '@openhoop/analytics';
+import type { ActivityRow, DayRecord, WorkoutRecord } from '@openhoop/core';
 
 import type { HcStepsDay } from '@/lib/healthConnectMapping';
 
 import type { Language, Profile } from './types';
+import { countedWorkouts } from './countedWorkouts';
 import { addDays, baselineAt, mean, wearStreak, visibleReadiness, type Baseline } from './derived';
 
 export const LOAD_DAY_MIN = 7;
@@ -99,16 +101,11 @@ export function effectiveMaxHr(profile: Profile, year: number): number {
   return FALLBACK_MAX_HR;
 }
 
-export const ZONE_FLOORS = [0.5, 0.6, 0.7, 0.8, 0.9] as const;
-
-export function liveZone(heartRate: number, maxHr: number): number | null {
-  if (maxHr <= 0) return null;
-  const fraction = heartRate / maxHr;
-  let zone: number | null = null;
-  ZONE_FLOORS.forEach((floor, index) => {
-    if (fraction >= floor) zone = index + 1;
-  });
-  return zone;
+export function liveZone(heartRate: number, ref: { rest: number; max: number; zoneFloors?: ZoneFloors | null }): number | null {
+  const floors = ref.zoneFloors ?? null;
+  if (!Number.isFinite(heartRate) || heartRate <= 0 || (floors === null && ref.max <= ref.rest)) return null;
+  const zone = zoneIndex(heartRate, ref.rest, ref.max, floors);
+  return zone === 0 ? null : zone;
 }
 
 export function parseDayParam(value: string | string[] | undefined, days: readonly DayRecord[]): DayRecord | null {
@@ -209,12 +206,12 @@ export interface Lifetime {
   wornS: number | null;
 }
 
-export function lifetimeStats(days: readonly DayRecord[]): Lifetime {
+export function lifetimeStats(days: readonly DayRecord[], activities: readonly ActivityRow[] = []): Lifetime {
   const worn = days.map((d) => d.worn?.value ?? null).filter((v): v is number => v !== null);
   return {
     daysTracked: days.length,
     nights: days.filter((d) => d.sleep.asleepS !== null).length,
-    workouts: days.reduce((sum, d) => sum + d.workouts.length, 0),
+    workouts: days.reduce((sum, d) => sum + countedWorkouts(d.workouts, activities).length, 0),
     steps: days.reduce((sum, d) => sum + (d.steps ?? 0), 0),
     memberSince: days[0]?.day ?? null,
     wornS: worn.length === 0 ? null : worn.reduce((a, b) => a + b, 0),
@@ -264,8 +261,8 @@ const TIERS: Record<AchievementGroup, readonly number[]> = {
   readyStreak: [3, 7],
 };
 
-export function achievements(days: readonly DayRecord[]): Achievement[] {
-  const stats = lifetimeStats(days);
+export function achievements(days: readonly DayRecord[], activities: readonly ActivityRow[] = []): Achievement[] {
+  const stats = lifetimeStats(days, activities);
   const currents: Record<AchievementGroup, number> = {
     streak: Math.max(wearStreak(days), longestStreak(days)),
     nights: stats.nights,

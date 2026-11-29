@@ -1,14 +1,17 @@
 import { router, type Href } from 'expo-router';
-import type { ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { ActivityType } from '@/data/activityDerived';
 import type { ActivityEntry } from '@/data/activities';
 import { reasonKey } from '@/i18n';
+import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber } from '@/lib/format';
 import { entryTitle, kindLabel } from '@/ui/activity/entries';
 import { AppText } from '@/ui/AppText';
+import { Chip } from '@/ui/Chip';
+import { Button } from '@/ui/controls';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -43,9 +46,9 @@ export function LoadEntryRow({ entry, href, tzOffsetS, max, testID }: Props): Re
   const loadReason = entry.hasLoad && load === null ? t(reasonKey(entry.metrics.loadReason)) : null;
   const detail = [formatDuration(t, entry.metrics.activeS), hr, loadReason].filter((part): part is string => part !== null).join(' · ');
   const fraction = load === null ? 0 : Math.min(1, Math.max(0, load / max));
-  return (
+  const row = (
     <Pressable
-      testID={testID}
+      testID={entry.possible ? undefined : testID}
       accessibilityRole="button"
       accessibilityLabel={load === null ? title : `${title}, ${t('activity.load.value', { value: formatNumber(load, 1, language) })}`}
       onPress={() => router.push(href)}
@@ -86,5 +89,34 @@ export function LoadEntryRow({ entry, href, tzOffsetS, max, testID }: Props): Re
       </View>
       <Icon name="chevronRight" color={colors.textMuted} size={18} />
     </Pressable>
+  );
+  if (!entry.possible) return row;
+  return (
+    <View testID={testID} style={{ borderRadius: radius.md, backgroundColor: colors.surface }}>
+      {row}
+      <PossibleFooter entry={entry} title={title} testID={testID === undefined ? undefined : `${testID}-confirm`} />
+    </View>
+  );
+}
+
+function PossibleFooter({ entry, title, testID }: { entry: ActivityEntry; title: string; testID?: string }): ReactElement {
+  const { t } = useT();
+  const { saveActivity } = useAppData();
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const confirm = (): void => {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    void saveActivity({ source: 'auto', detectedStart: entry.detectedStart ?? entry.start, type: 'other', start: entry.start, end: entry.end, paused: [], note: null }).finally(() => {
+      saving.current = false;
+      setBusy(false);
+    });
+  };
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
+      <Chip label={t('workout.possible')} tone="warning" />
+      <Button label={t('workout.confirm')} variant="secondary" compact disabled={busy} onPress={confirm} accessibilityLabel={t('workout.confirmA11y', { name: title })} testID={testID} />
+    </View>
   );
 }

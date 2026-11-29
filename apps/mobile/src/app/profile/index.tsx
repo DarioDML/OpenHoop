@@ -51,16 +51,16 @@ function birthDateText(date: string, language: Language): string {
 }
 
 export default function ProfileScreen() {
-  const { days, userData, profile, device, labResults } = useAppData();
+  const { days, userData, profile, device, labResults, observedMaxHr, activities } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const units = useUnits();
   const initial = initialOf(userData.name);
-  const stats = lifetimeStats(days);
-  const list = achievements(days);
+  const stats = lifetimeStats(days, activities);
+  const list = achievements(days, activities);
   const level = levelOf(list);
   const runs = streaks(days);
-  const bodyAge = bodyAgeSummary(days, labResults, profile, userData.sex);
+  const bodyAge = bodyAgeSummary(days, labResults, profile, userData.sex, observedMaxHr?.bpm ?? null);
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const none = t('profile.notSet');
   const since = stats.memberSince ? t('profile.since', { month: formatMonthYear(stats.memberSince, language) }) : null;

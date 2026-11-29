@@ -1,5 +1,5 @@
 import type { ActivityRow } from '@openhoop/core';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import { chartBucketS } from '@/data/activities';
@@ -101,6 +101,36 @@ describe('activity details', () => {
     expect(await screen.findByTestId('detail-hr-chart')).toBeTruthy();
     await fireEvent(screen.getByTestId('detail-hr-chart').children[0] as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 160 } } });
     expect(screen.getByTestId('detail-hr-chart-axis')).toHaveTextContent(/00:00.*10:00.*20:00.*30:00.*42:10/);
+  });
+
+  it('shows the heart-rate recovery of the workout with the 2 minutes after the stop', async () => {
+    const entry = activity();
+    const last = days[days.length - 1];
+    if (last === undefined) throw new Error('fixture');
+    const withEvent = [...days.slice(0, -1), { ...last, hrRecovery: { algo: 'hrr.post-effort@1', events: [{ stopT: entry.end, peakHr: 172, hrr60: 28, hrr120: 41 }] } }];
+    const after = Array.from({ length: 13 }, (_, i) => ({ t: entry.end + i * 10, hr: 172 - i * 3.4 }));
+    const heartRateBetween = jest.fn(async (from: number) => (from === entry.end ? after : []));
+    await render(withAppData(<ActivityDetailsScreen />, 'en', { activities: [entry], days: withEvent, heartRateBetween }));
+    const card = screen.getByTestId('detail-hrr');
+    expect(screen.getByTestId('detail-hrr-after1')).toHaveTextContent(/28\s*bpm/);
+    expect(screen.getByTestId('detail-hrr-after1')).toHaveTextContent(/172 to 144/);
+    expect(screen.getByTestId('detail-hrr-after2')).toHaveTextContent(/172 to 131/);
+    expect(screen.getByTestId('detail-hrr-note')).toHaveTextContent('Measured after you stopped at 42:10 and stood still. Your average after hard efforts is 28 bpm in the first minute.');
+    expect(heartRateBetween).toHaveBeenCalledWith(entry.end, entry.end + 125, 10);
+    expect(await within(card).findByTestId('detail-hrr-chart')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('detail-hrr-name'));
+    expect(screen.getByTestId('detail-hrr-sheet-this')).toHaveTextContent(/^This run/);
+  });
+
+  it('says why a hard workout has no recovery reading', async () => {
+    await render(withAppData(<ActivityDetailsScreen />, 'en', { activities: [activity()] }));
+    expect(within(screen.getByTestId('detail-hrr')).getByText('No reading for this run')).toBeTruthy();
+    expect(within(screen.getByTestId('detail-hrr')).getByText("The run was hard enough, but OpenHoop found no still stop of 2 minutes with a clear heart-rate reading right after it, so the drop can't be measured.")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('detail-hrr-name'));
+    expect(screen.getByTestId('detail-hrr-sheet-this')).toHaveTextContent(/No still stop of 2 minutes with a clear heart-rate reading followed it\./);
+    expect(within(screen.getByTestId('detail-hrr')).getByText('Stand or sit still for 2 minutes when you finish. The reading then shows here and on Load.')).toBeTruthy();
+    await render(withAppData(<ActivityDetailsScreen />, 'en', { activities: [activity({ metrics: { ...activity().metrics, zoneSeconds: [600, 1_900, 30, 0, 0, 0] } })] }));
+    expect(screen.queryByTestId('detail-hrr')).toBeNull();
   });
 
   it('says when no heart rate is stored for the session', async () => {

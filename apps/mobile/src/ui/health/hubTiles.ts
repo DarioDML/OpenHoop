@@ -31,6 +31,7 @@ export interface HubInput {
   model: BandModel | null;
   units: Units;
   today: string;
+  observedMaxHr?: number | null;
 }
 
 interface Text {
@@ -54,7 +55,7 @@ export function bodyAgeMissing(headline: BodyAgeHeadline, t: TFunction): string 
 }
 
 function bodyAgeTile(input: HubInput, text: Text): HubTileText {
-  const headline = bodyAgeHeadline(latestFitnessAge(input.days, input.profile, input.userData.sex), latestPhenoAge(input.labResults, input.profile));
+  const headline = bodyAgeHeadline(latestFitnessAge(input.days, input.profile, input.userData.sex, input.observedMaxHr ?? null), latestPhenoAge(input.labResults, input.profile));
   if (headline.kind === 'age') return { value: formatNumber(headline.age, 1, text.language), caption: bodyAgeCaption(headline, text) };
   const missing = headline.kind === 'none' ? text.t('health.hub.tile.noEstimate') : bodyAgeMissing(headline, text.t);
   return { value: null, missing, caption: bodyAgeCaption(headline, text) };
@@ -117,7 +118,7 @@ function labsTile(input: HubInput, { t }: Text): HubTileText {
 }
 
 function vo2Tile(input: HubInput, { t, language }: Text): HubTileText {
-  const view = latestVo2(input.days, input.profile, input.userData.sex);
+  const view = latestVo2(input.days, input.profile, input.userData.sex, input.observedMaxHr ?? null);
   if (!view.result.ok) {
     return {
       value: null,

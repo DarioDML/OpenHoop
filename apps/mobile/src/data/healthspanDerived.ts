@@ -65,11 +65,12 @@ function normFor(vo2max: number, sex: UserData['sex'], ageYears: number | null):
   return norm === null ? { norm: null, normReason: 'age-out-of-range' } : { norm, normReason: null };
 }
 
-function vo2At(byDay: DayIndex, endDay: string, profile: Profile, sex: UserData['sex']): Vo2View {
+function vo2At(byDay: DayIndex, endDay: string, profile: Profile, sex: UserData['sex'], observedMaxHr: number | null): Vo2View {
   const ageYears = ageOnDay(profile, endDay);
   const result = estimateVo2max({
     restingHrs: restingHrs(windowOf(byDay, endDay, VO2_WINDOW_NIGHTS)),
     maxHrSetting: profile.maxHeartRate,
+    observedMaxHr,
     ageYears,
   });
   if (!result.ok) return { day: endDay, result, norm: null, normReason: null };
@@ -80,10 +81,10 @@ export function latestDay(days: readonly DayRecord[]): string | null {
   return days[days.length - 1]?.day ?? null;
 }
 
-export function latestVo2(days: readonly DayRecord[], profile: Profile, sex: UserData['sex']): Vo2View {
+export function latestVo2(days: readonly DayRecord[], profile: Profile, sex: UserData['sex'], observedMaxHr: number | null = null): Vo2View {
   const end = latestDay(days);
   if (end === null) return { day: null, result: { ok: false, reason: 'no-resting-hr', nights: 0 }, norm: null, normReason: null };
-  return vo2At(indexDays(days), end, profile, sex);
+  return vo2At(indexDays(days), end, profile, sex, observedMaxHr);
 }
 
 export interface Vo2Trend {
@@ -95,12 +96,12 @@ export interface Vo2Trend {
 
 export const VO2_TREND_DAYS = 90;
 
-export function vo2Trend(days: readonly DayRecord[], profile: Profile, count = VO2_TREND_DAYS): Vo2Trend {
+export function vo2Trend(days: readonly DayRecord[], profile: Profile, count = VO2_TREND_DAYS, observedMaxHr: number | null = null): Vo2Trend {
   const end = latestDay(days);
   if (end === null) return { points: [], firstDay: null, lastDay: null, measured: 0 };
   const byDay = indexDays(days);
   const points = Array.from({ length: count }, (_, i) => {
-    const view = vo2At(byDay, addDays(end, -(count - 1 - i)), profile, null);
+    const view = vo2At(byDay, addDays(end, -(count - 1 - i)), profile, null, observedMaxHr);
     return view.result.ok ? view.result.value.vo2max : null;
   });
   return { points, firstDay: addDays(end, -(count - 1)), lastDay: end, measured: points.filter((p) => p !== null).length };
@@ -121,9 +122,9 @@ function activityInput(day: DayRecord | null): ActivityDayInput | null {
   return { activeMinutes: minutes.activeHr.reduce((sum, bin) => sum + bin.minutes, 0), measuredMinutes: minutes.measuredMinutes };
 }
 
-export function healthspanPillars(days: readonly DayRecord[], profile: Profile, sex: UserData['sex']): HealthspanPillars {
+export function healthspanPillars(days: readonly DayRecord[], profile: Profile, sex: UserData['sex'], observedMaxHr: number | null = null): HealthspanPillars {
   const endDay = latestDay(days);
-  const fitness = latestVo2(days, profile, sex);
+  const fitness = latestVo2(days, profile, sex, observedMaxHr);
   if (endDay === null) return { endDay, sleep: null, hrv: null, rhr: null, activity: null, fitness };
   const byDay = indexDays(days);
   const recent = windowOf(byDay, endDay, RECENT_NIGHTS);

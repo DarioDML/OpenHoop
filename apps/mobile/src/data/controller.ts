@@ -48,7 +48,6 @@ import {
   listJournalNotes,
   listLabResults,
   listRoute,
-  loadReference,
   lastVendorImportS,
   listVendorData,
   clearPregnancy,
@@ -148,8 +147,8 @@ import {
 } from '@openhoop/core';
 import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
 import type { StrengthSession } from '@openhoop/core';
-import { calculationPreview, loadAlgoChoices, type AlgoChoices, type CandidateMetric } from '@openhoop/core';
-import { ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
+import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
+import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
 import { spo2Windows } from '@openhoop/analytics';
 import type { Profile as AnalyticsProfile } from '@openhoop/analytics';
@@ -251,7 +250,7 @@ import type { RawLiveState } from './rawLive';
 import { RawStreamManager, StreamBusyError } from './rawStreamManager';
 import type { StreamOwner } from './rawStreamPolicy';
 import { SETTING_KEYS, parseDataSource, parseLanguage, parseProfile, parseProfileDetails, parseUnits, storeProfile } from './settingsCodec';
-import { analyticsProfileOf, emptyProfile, mergeProfile } from './profile';
+import { activeLoadReference, analyticsProfileOf, emptyProfile, mergeProfile } from './profile';
 import { createDonationWorkspace, filePartSink, removeLeftoverDonations, saveDonationParts, sharePartFile, type SaveOutcome } from './donation/files';
 import type {
   ActivityDraft,
@@ -328,6 +327,7 @@ export interface Snapshot {
   vendorData: VendorData;
   vendorImportedAt: number | null;
   algoChoices: AlgoChoices;
+  observedMaxHr: ObservedMaxHr | null;
   calculation: CalculationState;
   calculationFailure: CalculationFailure | null;
   cycle: CycleData;
@@ -513,6 +513,7 @@ export class AppController {
       vendorData: emptyVendorData(),
       vendorImportedAt: null,
       algoChoices: {},
+      observedMaxHr: null,
       calculation: IDLE_CALCULATION,
       calculationFailure: null,
       cycle: emptyCycleData(),
@@ -667,6 +668,7 @@ export class AppController {
     const vendorData = await listVendorData(this.app.driver);
     const vendorImportedAt = await lastVendorImportS(this.app.driver);
     const algoChoices = await loadAlgoChoices(store);
+    const storedObservedMax = await store.getSetting(OBSERVED_MAX_KEY);
     const cycle = await loadCycleData(this.app.driver);
     const strength = await listStrengthData(this.app.driver);
     const journalNotes = await listJournalNotes(this.app.driver);
@@ -681,6 +683,7 @@ export class AppController {
       vendorData,
       vendorImportedAt,
       algoChoices,
+      observedMaxHr: parseObservedMaxHr(storedObservedMax),
       cycle,
       inbox: this.notificationState.inbox,
       healthConnect: { ...this.snapshot.healthConnect, state: healthConnectState },
@@ -700,6 +703,7 @@ export class AppController {
     void this.refreshSetMotion();
     void this.syncWorkoutStream();
     void this.exclusive(() => this.redecodeStoredSamples());
+    if (storedObservedMax === null) void this.exclusive(() => this.afterActivityChange()).catch((error: unknown) => this.fail(error));
     void this.exclusive(() => this.pruneRaw());
     void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
@@ -827,8 +831,34 @@ export class AppController {
 
   private async metricsFor(deviceId: number, input: ActivityInput, days: readonly DayRecord[]): Promise<ActivityMetricsRecord> {
     const year = new Date(input.start * 1000).getFullYear();
-    const ref = loadReference(days, this.analyticsProfile(), input.start, year);
+    const ref = activeLoadReference(days, this.snapshot.profile, this.snapshot.observedMaxHr, this.snapshot.algoChoices, input.start, year);
     return computeActivityMetrics(this.requireApp().store, deviceId, { start: input.start, end: input.end }, input.paused, ref);
+  }
+
+  private async refreshObservedMax(deviceId: number, since: number | null): Promise<boolean> {
+    const { store } = this.requireApp();
+    const birthYear = this.snapshot.profile.birthYear;
+    const age = birthYear === null ? null : new Date().getFullYear() - birthYear;
+    const found = await observedMaxHr(store, deviceId, age, since ?? undefined);
+    const update = observedMaxUpdate(this.snapshot.observedMaxHr, found, since === null);
+    if (update.write) {
+      await store.setSetting(OBSERVED_MAX_KEY, update.next === null ? '' : JSON.stringify(update.next));
+      this.patch({ observedMaxHr: update.next });
+    }
+    return update.changed;
+  }
+
+  private async afterActivityChange(): Promise<void> {
+    const deviceId = this.deviceRow?.id;
+    if (deviceId === undefined) return;
+    const changed = await this.refreshObservedMax(deviceId, null);
+    if (!changed || this.snapshot.algoChoices.maxHr !== CANDIDATE_ALGO.maxHr) return;
+    this.patch({ syncProgress: this.progressView('compute', 0, null, 0, 0) });
+    try {
+      await this.recompute(deviceId, null);
+    } finally {
+      this.patch({ syncProgress: null });
+    }
   }
 
   private async refreshActivityMetrics(deviceId: number, from: number | null): Promise<void> {
@@ -840,7 +870,7 @@ export class AppController {
   }
 
   private analyticsProfile(): AnalyticsProfile {
-    return analyticsProfileOf(this.snapshot.profile);
+    return { ...analyticsProfileOf(this.snapshot.profile), observedMaxHr: this.snapshot.observedMaxHr?.bpm ?? null };
   }
 
   private createDemoBand(newestSampleT: number | null): SimBand {
@@ -1097,9 +1127,11 @@ export class AppController {
     });
   }
 
-  private async recompute(deviceId: number, from: number | null, onProgress?: (done: number, total: number) => void, choices?: AlgoChoices): Promise<void> {
+  private async recompute(deviceId: number, since: number | null, onProgress?: (done: number, total: number) => void, choices?: AlgoChoices): Promise<void> {
     const { store } = this.requireApp();
     this.patch({ syncProgress: this.progressView('compute', this.snapshot.syncProgress?.chunks ?? 0, null, 0, 0) });
+    const raised = await this.refreshObservedMax(deviceId, since);
+    const from = raised && (choices ?? this.snapshot.algoChoices).maxHr === CANDIDATE_ALGO.maxHr ? null : since;
     await recomputeDays(
       store,
       {
@@ -2553,6 +2585,7 @@ export class AppController {
           }
         } else {
           await this.loadActivities();
+          await this.afterActivityChange();
         }
         return saved.id;
       } catch (error) {
@@ -2595,6 +2628,7 @@ export class AppController {
         }, UNDO_MS);
         this.patch({ pendingDelete: { id, until: Date.now() + UNDO_MS } });
         await this.loadActivities();
+        await this.afterActivityChange();
         return true;
       } catch (error) {
         this.fail(error);
@@ -2612,6 +2646,7 @@ export class AppController {
         if (this.pendingCreated) await activities.remove(pending.id);
         else await activities.setDeleted(pending.id, null, nowSeconds());
         await this.loadActivities();
+        await this.afterActivityChange();
       } catch (error) {
         this.fail(error);
       } finally {

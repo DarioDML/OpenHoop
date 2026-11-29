@@ -1,6 +1,6 @@
 import type { Interval, ZoneFloors } from '@openhoop/analytics';
 import type { Wrist } from '@openhoop/protocol';
-import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, StorageStats, StreamKind } from '@openhoop/core';
+import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, StorageStats, StreamKind } from '@openhoop/core';
 import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
 
 import type { StorageProblem } from '@/data/storageProblem';
@@ -272,6 +272,7 @@ export interface AppData {
   vendorData: VendorData;
   vendorImportedAt: number | null;
   algoChoices: AlgoChoices;
+  observedMaxHr: ObservedMaxHr | null;
   calculation: CalculationState;
   calculationFailure: CalculationFailure | null;
   notice: Notice | null;

@@ -355,13 +355,14 @@ export default function BodyAgeScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
   const explain = useExplain();
-  const { days, profile, userData, labResults, bodyMeasurements, strength } = useAppData();
+  const { days, profile, userData, labResults, bodyMeasurements, strength, observedMaxHr } = useAppData();
   const fmt: Format = (value, decimals = 0) => formatNumber(value, decimals, language);
-  const fitness = latestFitnessAge(days, profile, userData.sex);
+  const observed = observedMaxHr?.bpm ?? null;
+  const fitness = latestFitnessAge(days, profile, userData.sex, observed);
   const pheno = latestPhenoAge(labResults, profile);
   const headline = bodyAgeHeadline(fitness, pheno);
   const pace = paceFromLabs(labResults, profile);
-  const contributors = bodyAgeContributors({ days, profile, sex: userData.sex, sessions: strength.sessions, bodyMeasurements, today: todayIso(new Date(Date.now())) });
+  const contributors = bodyAgeContributors({ days, profile, sex: userData.sex, sessions: strength.sessions, bodyMeasurements, today: todayIso(new Date(Date.now())), observedMaxHr: observed });
 
   return (
     <HealthPage

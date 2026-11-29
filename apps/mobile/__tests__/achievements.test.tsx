@@ -56,6 +56,13 @@ describe('achievement model', () => {
     expect(lifetimeStats([worn(a as DayRecord, 3600), worn(b as DayRecord, 7200)]).wornS).toBe(10800);
     expect(lifetimeStats([worn(a as DayRecord, null)]).wornS).toBeNull();
   });
+
+  it('does not count possible workouts as workouts', () => {
+    const [a] = days;
+    if (a === undefined) throw new Error('fixture');
+    const w = { start: a.start + 3_600, end: a.start + 4_600, zoneSeconds: [0, 0, 1_000, 0, 0, 0], avgHr: 140, maxHr: 150, source: 'auto' as const, label: null };
+    expect(lifetimeStats([{ ...a, workouts: [w, { ...w, start: w.start + 5_000, trigger: 'hr' as const, possible: true }] }]).workouts).toBe(1);
+  });
 });
 
 describe('achievements screen', () => {

@@ -12,6 +12,7 @@
   "profile.zones.max.profile": "door jou ingevuld",
   "profile.zones.max.age": "op basis van je leeftijd",
   "profile.zones.max.fallback": "een standaardwaarde tot je je geboortejaar invult",
+  "profile.zones.max.observed": "je hoogste aangehouden minuut in een opgenomen activiteit",
   "profile.zones.rest.profile": "door jou ingevuld",
   "profile.zones.rest.measured": "'s nachts gemeten",
   "profile.zones.rest.fallback": "een standaardwaarde tot er nachten gemeten zijn",

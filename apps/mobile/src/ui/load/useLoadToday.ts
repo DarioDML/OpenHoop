@@ -30,7 +30,7 @@ export interface LoadToday {
 }
 
 export function useLoadToday(dayIndex?: number): LoadToday | null {
-  const { days, profile, userData, cycle } = useAppData();
+  const { days, profile, userData, cycle, activities, observedMaxHr, algoChoices } = useAppData();
   const live = useLive();
   const nowS = useExplain().nowS();
   const index = dayIndex ?? days.length - 1;
@@ -42,7 +42,7 @@ export function useLoadToday(dayIndex?: number): LoadToday | null {
   const value = liveValue ?? shown.value;
   const targetsHidden = loadTargetsHidden(userData.pregnancyPrefs, cycle);
   const aim = targetsHidden ? null : aimAt(days, index);
-  const ref = referenceFor(days, profile, nowS);
+  const ref = referenceFor(days, profile, nowS, observedMaxHr, algoChoices);
   return {
     day,
     index,
@@ -56,7 +56,7 @@ export function useLoadToday(dayIndex?: number): LoadToday | null {
     view: loadTargetView(value, aim),
     targetsHidden,
     ref,
-    trainingHr: typicalTrainingHr(days, ref, nowS),
+    trainingHr: typicalTrainingHr(days, ref, nowS, activities),
     nowS,
   };
 }

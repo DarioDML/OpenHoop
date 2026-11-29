@@ -15,6 +15,7 @@ function entry(over: Partial<ActivityEntry> = {}, metrics: Partial<ActivityEntry
     note: 'private note',
     metrics: { activeS: 3600, load: 7.4, loadReason: null, zoneSeconds: [0, 600, 1200, 1200, 600, 0], avgHr: 140, maxHr: 175, activeMinutes: null, ...metrics },
     hasLoad: true,
+    possible: false,
     ...over,
   };
 }

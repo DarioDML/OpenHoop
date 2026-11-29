@@ -1,5 +1,7 @@
-import { activeSegments, activityMetrics, projectDayLoad, zoneIndex, type ActiveMinutes, type HrPoint, type Interval, type LoadReference } from '@openhoop/analytics';
+import { activeSegments, activityMetrics, projectDayLoad, type ActiveMinutes, type HrPoint, type Interval, type LoadReference } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
+
+import { liveZone } from './activityDerived';
 
 export type LivePhase = 'ready' | 'running' | 'paused' | 'stopped';
 
@@ -81,7 +83,7 @@ export interface Hud {
 export function hudFor(state: LiveSession, nowS: number, heartRate: number | null, ref: LoadReference, today: DayRecord | null): Hud {
   const span = sessionWindow(state, nowS);
   const floors = ref.zoneFloors ?? null;
-  const zone = heartRate !== null && heartRate > 0 && (floors !== null || ref.max > ref.rest) ? zoneIndex(heartRate, ref.rest, ref.max, floors) : null;
+  const zone = heartRate !== null && heartRate > 0 && (floors !== null || ref.max > ref.rest) ? (liveZone(heartRate, ref) ?? 0) : null;
   if (span === null) return { activeS: 0, load: null, loadReason: null, avgHr: null, maxHr: null, zone, projectedDayLoad: today?.load.value ?? null, activeMinutes: null };
   const m = activityMetrics(state.points, span.window, span.paused, ref.rest, ref.max, undefined, floors);
   const dayLoad = today === null ? null : (today.load.value ?? today.loadSoFar ?? null);

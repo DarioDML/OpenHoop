@@ -1,4 +1,4 @@
-import { ALGO } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 
 import { isTranslationKey, type TranslationKey } from '@/i18n';
@@ -36,10 +36,14 @@ export const TERM_IDS = [
   'stages',
   'load',
   'loadTarget',
+  'loadTrend',
   'zones',
+  'hrRecovery',
+  'maxHrObserved',
   'stress',
   'calories',
   'steps',
+  'cadence',
   'wearTime',
   'level',
   'bodyAge',
@@ -135,10 +139,14 @@ export const TERMS: Readonly<Record<TermId, TermSpec>> = {
   stages: { id: 'stages', category: 'sleep', window: 'night', name: 'term.stages.name', short: null, body: 'term.stages.body', method: 'explain.method.own', level: PARITY.stages, lists: null, algo: () => ALGO.stages },
   load: { id: 'load', category: 'effort', window: 'day', name: 'score.load', short: null, body: 'term.load.body', method: 'explain.method.calibrated', level: PARITY.load, lists: null, algo: (d) => d?.load.algo ?? ALGO.load },
   loadTarget: { id: 'loadTarget', category: 'effort', window: 'day', name: 'term.loadTarget.name', short: null, body: 'term.loadTarget.body', method: 'explain.method.own', level: PARITY.load, lists: null, algo: (d) => d?.load.algo ?? ALGO.load },
+  loadTrend: { id: 'loadTrend', category: 'effort', window: 'day', name: 'metric.loadTrend', short: null, body: 'term.loadTrend.body', method: 'explain.method.own', level: PARITY.loadTrend, lists: null, algo: (d) => d?.loadTrend?.algo ?? ALGO.loadTrend },
   zones: { id: 'zones', category: 'effort', window: 'day', name: 'term.zones.name', short: null, body: 'term.zones.body', method: 'explain.method.calibrated', level: PARITY.zones, lists: null, algo: () => ALGO.zones },
+  hrRecovery: { id: 'hrRecovery', category: 'effort', window: 'day', name: 'metric.hrRecovery', short: null, body: 'term.hrRecovery.body', method: 'explain.method.own', level: PARITY.hrRecovery, lists: null, algo: (d) => d?.hrRecovery?.algo ?? ALGO.hrRecovery },
+  maxHrObserved: { id: 'maxHrObserved', category: 'effort', window: 'day', name: 'metric.maxHrObserved', short: null, body: 'term.maxHrObserved.body', method: 'explain.method.own', level: PARITY.maxHrObserved, lists: null, algo: () => CANDIDATE_ALGO.maxHr },
   stress: { id: 'stress', category: 'effort', window: 'day', name: 'home.stress', short: null, body: 'term.stress.body', method: 'explain.method.own', level: PARITY.stress, lists: null, algo: () => ALGO.stress },
   calories: { id: 'calories', category: 'effort', window: 'day', name: 'daily.tile.calories', short: null, body: 'term.calories.body', method: 'explain.method.own', level: PARITY.calories, lists: null, algo: () => ALGO.energy },
   steps: { id: 'steps', category: 'effort', window: 'day', name: 'metric.steps', short: null, body: 'term.steps.body', method: 'explain.method.band', level: PARITY.steps, lists: null, algo: () => null },
+  cadence: { id: 'cadence', category: 'effort', window: 'day', name: 'metric.cadence', short: null, body: 'term.cadence.body', method: 'explain.method.own', level: PARITY.cadence, lists: null, algo: (d) => d?.cadence?.algo ?? ALGO.cadence },
   wearTime: { id: 'wearTime', category: 'effort', window: 'day', name: 'metric.wearTime', short: null, body: 'term.wearTime.body', method: 'explain.method.band', level: PARITY.wearTime, lists: null, algo: () => null },
   bodyAge: { id: 'bodyAge', category: 'effort', window: 'day', name: 'health.bodyAge.title', short: null, body: 'term.bodyAge.body', method: 'term.bodyAge.method', level: PARITY.bodyAge, lists: null, algo: () => null },
   vo2max: { id: 'vo2max', category: 'effort', window: 'day', name: 'health.vo2max.title', short: null, body: 'term.vo2max.body', method: 'term.vo2max.method', level: PARITY.vo2max, lists: null, algo: () => ALGO.vo2max },

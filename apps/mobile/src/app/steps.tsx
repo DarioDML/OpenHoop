@@ -14,6 +14,7 @@ import { BarChart } from '@/ui/BarChart';
 import { Card } from '@/ui/Card';
 import { Button, Segmented } from '@/ui/controls';
 import { useExplain } from '@/ui/explain/ExplainProvider';
+import { MetricName } from '@/ui/explain/MetricName';
 import { LevelNote } from '@/ui/LevelNote';
 import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
@@ -156,6 +157,19 @@ export default function StepsScreen() {
           <HourChart bars={hours} />
         )}
       </Card>
+
+      {today.source === 'band' && record?.cadence ? (
+        <Card testID="steps-cadence" style={{ gap: spacing.md }}>
+          <MetricName target={{ term: 'cadence', index: days.indexOf(record), shown: null }} variant="cap" testID="steps-cadence-name" />
+          <StatRow>
+            <StatTile label={t('cadence.brisk')} value={fmt(record.cadence.briskMin)} unit={t('cadence.minutes')} testID="steps-cadence-brisk" />
+            <StatTile label={t('cadence.vigorous')} value={fmt(record.cadence.vigorousMin)} unit={t('cadence.minutes')} testID="steps-cadence-vigorous" />
+          </StatRow>
+          <AppText variant="caption" muted testID="steps-cadence-measured">
+            {t('cadence.measured', { count: fmt(record.cadence.measuredMin) })}
+          </AppText>
+        </Card>
+      ) : null}
 
       <Segmented
         testID="steps-range"

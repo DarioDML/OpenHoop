@@ -20,6 +20,8 @@ import { LevelNote } from '@/ui/LevelNote';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { LoadEntryRow } from '@/ui/load/LoadEntryRow';
 import { LoadRing } from '@/ui/load/LoadRing';
+import { LoadTrendCard } from '@/ui/load/LoadTrendCard';
+import { RecoveryCard } from '@/ui/load/RecoveryCard';
 import { ReadyCard } from '@/ui/load/ReadyCard';
 import { StepsTile } from '@/ui/load/StepsTile';
 import { TargetPill } from '@/ui/load/TargetPill';
@@ -116,6 +118,9 @@ export default function LoadScreen() {
         </AppText>
       ) : null}
       <Button label={t('loadx.addActivity')} variant="secondary" onPress={() => router.push('/activity/add')} />
+
+      <LoadTrendCard days={days} index={index} today={pastDay === null} />
+      <RecoveryCard days={days} index={index} activities={activities} />
 
       <Card testID="load-zones" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>

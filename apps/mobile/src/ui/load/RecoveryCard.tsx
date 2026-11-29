@@ -1,0 +1,275 @@
+import type { ActivityRow, DayRecord } from '@openhoop/core';
+import { useState, type ReactElement } from 'react';
+import { View } from 'react-native';
+
+import { formatLongDay } from '@/data/dailyDerived';
+import { RECOVERY_TREND_MIN, effortType, recoveryCard, type RecoveryCard as CardModel, type RecoveryPoint } from '@/data/trainingTrends';
+import { TERMS, basisKey, termFull } from '@/data/terms';
+import type { Language } from '@/data/types';
+import type { TFunction } from '@/i18n/useT';
+import { useT } from '@/i18n/useT';
+import { AppText } from '@/ui/AppText';
+import { Card } from '@/ui/Card';
+import { MetricName } from '@/ui/explain/MetricName';
+import { Icon, type IconName } from '@/ui/Icon';
+import { Num } from '@/ui/Num';
+import { Sheet } from '@/ui/Sheet';
+import { radius, spacing, useTheme } from '@/ui/theme';
+
+import { TrendChart } from './TrendChart';
+import { dayMonth, monthName, nounKey } from './trendText';
+
+function bpm(value: number): string {
+  return String(Math.round(value));
+}
+
+export function RecoveryValues({ peakHr, hrr60, hrr120, testID }: { peakHr: number; hrr60: number; hrr120: number; testID: string }): ReactElement {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const cell = (label: string, drop: number, suffix: string): ReactElement => (
+    <View style={{ flex: 1, minWidth: 0, gap: 6 }} testID={`${testID}-${suffix}`}>
+      <AppText variant="capSmall" muted>
+        {label}
+      </AppText>
+      <Num size={44} unit={t('unit.bpm')} unitSize={20} unitColor={colors.textMuted}>
+        {bpm(drop)}
+      </Num>
+      <AppText variant="label" muted>
+        {t('hrr.fromTo', { from: bpm(peakHr), to: bpm(peakHr - drop) })}
+      </AppText>
+    </View>
+  );
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingVertical: 4 }}>
+      {cell(t('hrr.after1'), hrr60, 'after1')}
+      {cell(t('hrr.after2'), hrr120, 'after2')}
+    </View>
+  );
+}
+
+export function NeedRow({ icon, title, body, accent }: { icon: IconName; title: string; body: string; accent?: boolean }): ReactElement {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
+      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: accent === true ? colors.accentSoft : colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={20} color={accent === true ? colors.accent : colors.textMuted} />
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <AppText variant="bodyStrong">{title}</AppText>
+        <AppText variant="label" muted>
+          {body}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
+export function RecoveryBullets(): ReactElement {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const items = [
+    { title: t('hrr.sheet.hard'), body: t('hrr.sheet.hardBody') },
+    { title: t('hrr.sheet.stop'), body: t('hrr.sheet.stopBody') },
+    { title: t('hrr.sheet.drop'), body: t('hrr.sheet.dropBody') },
+  ];
+  return (
+    <View>
+      {items.map((item, i) => (
+        <View
+          key={item.title}
+          style={[{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', paddingVertical: spacing.md }, i < items.length - 1 ? { borderBottomWidth: 1, borderBottomColor: colors.border } : null]}>
+          <View style={{ width: 8, height: 8, borderRadius: radius.pill, backgroundColor: colors.accent, marginTop: 9 }} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="bodyStrong">{item.title}</AppText>
+            <AppText variant="caption" muted>
+              {item.body}
+            </AppText>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function SheetBox({ rows }: { rows: readonly { label: string; value: string; sub: string; testID: string }[] }): ReactElement {
+  const { colors } = useTheme();
+  return (
+    <Card style={{ gap: 0, paddingVertical: 2 }}>
+      {rows.map((row, i) => (
+        <View key={row.testID} style={[{ gap: 4, paddingVertical: 14 }, i < rows.length - 1 ? { borderBottomWidth: 1, borderBottomColor: colors.border } : null]} testID={row.testID}>
+          <AppText variant="capSmall" muted>
+            {row.label}
+          </AppText>
+          <Num size={36}>{row.value}</Num>
+          <AppText variant="caption" soft>
+            {row.sub}
+          </AppText>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function headline(t: TFunction, language: Language, model: CardModel): string {
+  const first = model.points[0];
+  const latest = model.latest;
+  if (first === undefined || latest === null || model.direction === null) return '';
+  const sameMonth = first.day.slice(0, 7) === latest.day.slice(0, 7);
+  return sameMonth ? t(`hrr.${model.direction}.day`, { date: dayMonth(first.day, language) }) : t(`hrr.${model.direction}.month`, { month: monthName(first.day, language) });
+}
+
+function noun(t: TFunction, activities: readonly ActivityRow[], point: RecoveryPoint): string {
+  return t(nounKey(effortType(activities, point.stopT)));
+}
+
+interface SheetProps {
+  model: CardModel;
+  day: DayRecord | undefined;
+  activities: readonly ActivityRow[];
+  onClose: () => void;
+}
+
+function RecoverySheet({ model, day, activities, onClose }: SheetProps): ReactElement {
+  const { t, language } = useT();
+  const { colors } = useTheme();
+  const basis = basisKey(TERMS.hrRecovery, day);
+  const latest = model.latest;
+  const rows = [
+    latest === null
+      ? { label: t('hrr.sheet.latest'), value: t('hrr.none'), sub: t('hrr.sheet.noneLatest'), testID: 'hrr-sheet-latest' }
+      : {
+          label: t('hrr.sheet.latest'),
+          value: t('hrr.bpm', { value: bpm(latest.hrr60) }),
+          sub: t('hrr.sheet.latestSub', { noun: noun(t, activities, latest), date: formatLongDay(latest.day, language), hrr120: bpm(latest.hrr120) }),
+          testID: 'hrr-sheet-latest',
+        },
+    model.state === 'trend' && model.average60 !== null
+      ? { label: t('hrr.sheet.average'), value: t('hrr.bpm', { value: bpm(model.average60) }), sub: t('hrr.sheet.averageSub', { count: model.count }), testID: 'hrr-sheet-average' }
+      : {
+          label: t('hrr.sheet.average'),
+          value: t('hrr.sheet.averageLater', { min: RECOVERY_TREND_MIN }),
+          sub: latest === null ? t('hrr.sheet.noneAverageSub') : t('hrr.sheet.averageLaterSub', { count: model.count }),
+          testID: 'hrr-sheet-average',
+        },
+  ];
+  return (
+    <Sheet visible onClose={onClose} title={t(TERMS.hrRecovery.name)} subtitle={t(termFull('hrRecovery'))} testID="hrr-sheet">
+      <AppText variant="body" soft>
+        {t('hrr.sheet.body')}
+      </AppText>
+      <SheetBox rows={rows} />
+      <RecoveryBullets />
+      {basis === null ? null : (
+        <AppText variant="caption" muted style={{ paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.border }} testID="hrr-sheet-basis">
+          {t('explain.basedOn', { sources: t(basis) })}
+        </AppText>
+      )}
+    </Sheet>
+  );
+}
+
+function Progress({ count }: { count: number }): ReactElement {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const label = t('hrr.progress', { count, min: RECOVERY_TREND_MIN });
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={label}
+      testID="hrr-progress"
+      style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+      {Array.from({ length: RECOVERY_TREND_MIN }, (_, i) => (
+        <View
+          key={i}
+          style={{ width: 14, height: 14, borderRadius: radius.pill, backgroundColor: i < count ? colors.accent : 'transparent', borderWidth: i < count ? 0 : 1.5, borderColor: colors.textMuted }}
+        />
+      ))}
+      <AppText variant="label" muted style={{ marginLeft: 6 }}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+interface Props {
+  days: readonly DayRecord[];
+  index: number;
+  activities: readonly ActivityRow[];
+}
+
+export function RecoveryCard({ days, index, activities }: Props): ReactElement {
+  const { t, language } = useT();
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const model = recoveryCard(days, index);
+  const target = { term: 'hrRecovery' as const, index, shown: null };
+  const latest = model.latest;
+  const first = model.points[0];
+  const middle = model.points[Math.floor((model.points.length - 1) / 2)];
+  return (
+    <Card testID="card-hr-recovery" style={{ gap: spacing.md }}>
+      <MetricName target={target} variant="cap" accessibilityLabel={t('hrr.about')} onPress={() => setOpen(true)} testID="hrr-name" />
+      {model.state === 'trend' && latest !== null ? (
+        <View style={{ gap: spacing.sm, marginTop: -4 }}>
+          <AppText variant="title" testID="hrr-headline">
+            {headline(t, language, model)}
+          </AppText>
+          <AppText variant="label" soft>
+            {t('hrr.trendSub', { from: bpm(model.from ?? 0), to: bpm(model.to ?? 0), count: model.count })}
+          </AppText>
+        </View>
+      ) : null}
+      {model.state === 'first' && latest !== null ? (
+        <View style={{ gap: spacing.sm, marginTop: -4 }}>
+          <AppText variant="title" testID="hrr-headline">
+            {t(model.count === 1 ? 'hrr.first' : 'hrr.latest')}
+          </AppText>
+          <AppText variant="label" soft>
+            {model.needed === 1
+              ? t('hrr.firstSubOne', { noun: noun(t, activities, latest), date: formatLongDay(latest.day, language), min: RECOVERY_TREND_MIN })
+              : t('hrr.firstSub', { noun: noun(t, activities, latest), date: formatLongDay(latest.day, language), min: RECOVERY_TREND_MIN, needed: model.needed })}
+          </AppText>
+        </View>
+      ) : null}
+      {latest !== null ? <RecoveryValues peakHr={latest.peakHr} hrr60={latest.hrr60} hrr120={latest.hrr120} testID="hrr" /> : null}
+      {model.state === 'trend' && first !== undefined && middle !== undefined && latest !== null ? (
+        <>
+          <TrendChart
+            testID="hrr-chart"
+            height={120}
+            dots="all"
+            accessibilityLabel={t('hrr.chartLabel', { count: model.count, from: bpm(model.from ?? 0), to: bpm(model.to ?? 0) })}
+            labels={[dayMonth(first.day, language), dayMonth(middle.day, language), dayMonth(latest.day, language)]}
+            series={[{ data: model.points.map((p) => p.hrr60), color: colors.accent }]}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <View style={{ width: 18, height: 3, borderRadius: 2, backgroundColor: colors.accent }} />
+            <AppText variant="label" soft style={{ flexShrink: 1 }}>
+              {t('hrr.legend')}
+            </AppText>
+          </View>
+        </>
+      ) : null}
+      {model.state === 'first' ? <Progress count={model.count} /> : null}
+      {model.state === 'none' ? (
+        <>
+          <View style={{ gap: spacing.sm, marginTop: -4 }}>
+            <AppText variant="title" testID="hrr-headline">
+              {t('hrr.none')}
+            </AppText>
+            <AppText variant="label" soft>
+              {t('hrr.noneBody')}
+            </AppText>
+          </View>
+          <View style={{ gap: spacing.lg, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.border }}>
+            <NeedRow icon="pulse" title={t('hrr.need.hard')} body={t('hrr.need.hardBody')} accent />
+            <NeedRow icon="pause" title={t('hrr.need.stop')} body={t('hrr.need.stopBody')} />
+            <NeedRow icon="calendar" title={t('hrr.need.next')} body={t('hrr.need.nextBody')} />
+          </View>
+        </>
+      ) : null}
+      {open ? <RecoverySheet model={model} day={days[index]} activities={activities} onClose={() => setOpen(false)} /> : null}
+    </Card>
+  );
+}

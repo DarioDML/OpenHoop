@@ -1,4 +1,7 @@
+import { CANDIDATE_ALGO } from '@openhoop/analytics';
+
 import {
+  activeLoadReference,
   ageOn,
   analyticsChanged,
   analyticsProfileOf,
@@ -15,6 +18,7 @@ import {
 import { createFixtureDays } from '@/data/fixtureSource';
 import { parseProfileDetails, SETTING_KEYS, storeProfile } from '@/data/settingsCodec';
 import { ageOnDay } from '@/data/healthspanDerived';
+import { referenceFor } from '@/data/loadDerived';
 
 const TODAY = '2026-11-27';
 
@@ -130,5 +134,45 @@ describe('saving the profile', () => {
     expect(saved.get(SETTING_KEYS.zoneMode)).toBe('custom');
     expect(saved.get(SETTING_KEYS.zoneFloors)).toBe('100,120,140,160,180');
     expect((await storeProfile(store, custom.profile, { zoneMode: 'custom' })).recompute).toBe(false);
+  });
+});
+
+describe('the load reference with the chosen maximum', () => {
+  const days = createFixtureDays(new Date('2026-11-25T12:00:00Z'));
+  const profile = { ...emptyProfile(), birthYear: 1986 };
+  const observed = { bpm: 191, activityId: 4, at: 1_000 };
+  const at = days[days.length - 1]?.start ?? 0;
+
+  it('uses the age formula until the observed maximum is chosen', () => {
+    expect(activeLoadReference(days, profile, observed, {}, at, 2026).max).toBeCloseTo(180, 9);
+    expect(activeLoadReference(days, profile, observed, { maxHr: CANDIDATE_ALGO.maxHr }, at, 2026).max).toBe(191);
+    expect(activeLoadReference(days, profile, null, { maxHr: CANDIDATE_ALGO.maxHr }, at, 2026).max).toBeCloseTo(180, 9);
+  });
+
+  it('keeps an explicit profile maximum and the resting heart rate', () => {
+    const own = { ...profile, maxHeartRate: 185 };
+    const ref = activeLoadReference(days, own, observed, { maxHr: CANDIDATE_ALGO.maxHr }, at, 2026);
+    expect(ref.max).toBe(185);
+    expect(ref.rest).toBe(activeLoadReference(days, own, null, {}, at, 2026).rest);
+  });
+});
+
+describe('every Load reference follows the chosen maximum', () => {
+  const days = createFixtureDays(new Date('2026-11-25T12:00:00Z'));
+  const profile = { ...emptyProfile(), birthYear: 1986 };
+  const observed = { bpm: 191, activityId: 4, at: 1_000 };
+  const at = days[days.length - 1]?.start ?? 0;
+  const chosen = { maxHr: CANDIDATE_ALGO.maxHr };
+
+  it('zone ranges use the observed maximum only when it is chosen', () => {
+    expect(zoneReference(days, profile, at).max).toBeCloseTo(180, 9);
+    expect(zoneReference(days, profile, at, observed, chosen)).toMatchObject({ max: 191, maxSource: 'observed' });
+    expect(zoneReference(days, profile, at, observed, {}).maxSource).toBe('age');
+    expect(zoneReference(days, { ...profile, maxHeartRate: 185 }, at, observed, chosen)).toMatchObject({ max: 185, maxSource: 'profile' });
+  });
+
+  it('the load target reference uses the observed maximum only when it is chosen', () => {
+    expect(referenceFor(days, profile, at).max).toBeCloseTo(180, 9);
+    expect(referenceFor(days, profile, at, observed, chosen).max).toBe(191);
   });
 });

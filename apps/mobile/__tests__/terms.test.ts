@@ -67,7 +67,7 @@ it('basisKey follows the algo of the shown day', () => {
   expect(basisKey(TERMS.stress, day)).toBe('basis.stress.hr-hrv-z5m@1');
   expect(basisKey(TERMS.calories, undefined)).toBe('basis.energy.keytel-mifflin@1');
   expect(basisKey(TERMS.stages, day)).toBe('basis.stages.lr-hmm30s@1');
-  expect(basisKey(TERMS.vo2max, day)).toBe('basis.vo2max.uth@1');
+  expect(basisKey(TERMS.vo2max, day)).toBe('basis.vo2max.uth@2');
   expect(basisKey(TERMS.hrv, day)).toBeNull();
   expect(basisKey(TERMS.steps, day)).toBeNull();
 });
@@ -123,4 +123,8 @@ it('the unusual night never names an illness', () => {
       .toLowerCase();
     expect(text).not.toMatch(/\bill|ziek|infect|covid|fever|koorts/);
   }
+});
+it('says where the zone reserve starts', () => {
+  expect(translate('en', TERMS.zones.body)).toContain('the reserve starts from your resting heart rate in sleep, which is lower than a resting value taken awake, so each zone spans a little more.');
+  expect(translate('nl', TERMS.zones.body)).toContain('begint de reserve bij je rusthartslag in slaap, die lager is dan een rustwaarde overdag, dus elke zone is iets breder.');
 });

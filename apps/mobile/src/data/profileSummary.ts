@@ -10,10 +10,16 @@ export type BodyAgeSummary =
   | { kind: 'value'; value: number; bound: 'exact' | 'below' | 'above'; ageYears: number | null; source: 'labs' | 'fitness' }
   | { kind: 'missing'; reason: 'noAge' | 'needsNights' | 'noSex' | 'none' };
 
-export function bodyAgeSummary(days: readonly DayRecord[], labResults: readonly LabResult[], profile: Profile, sex: UserData['sex']): BodyAgeSummary {
+export function bodyAgeSummary(
+  days: readonly DayRecord[],
+  labResults: readonly LabResult[],
+  profile: Profile,
+  sex: UserData['sex'],
+  observedMaxHr: number | null = null,
+): BodyAgeSummary {
   const pheno = latestPhenoAge(labResults, profile);
   if (pheno.result.ok) return { kind: 'value', value: pheno.result.value.phenoAge, bound: 'exact', ageYears: pheno.ageYears, source: 'labs' };
-  const fitness = latestFitnessAge(days, profile, sex);
+  const fitness = latestFitnessAge(days, profile, sex, observedMaxHr);
   if (fitness.fitness !== null) {
     const { point } = fitness.fitness;
     const bound = point.kind === 'age' ? 'exact' : point.kind === 'younger-than' ? 'below' : 'above';

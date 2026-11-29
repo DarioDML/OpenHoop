@@ -1,3 +1,4 @@
+import { loadFromSum } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -12,6 +13,7 @@ import { defaultUserData } from '@/data/userData';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
+import { event, trainingDays } from './support/trainingDays';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
@@ -29,6 +31,7 @@ import LoadTargetScreen from '@/app/load/target';
 import LoadTrendsScreen from '@/app/load/trends';
 import LoadWeekScreen from '@/app/load/week';
 import StepsScreen from '@/app/steps';
+import EveningReviewScreen from '@/app/home/evening-review';
 
 const days = createFixtureDays(FIXTURE_NOW);
 
@@ -368,5 +371,131 @@ describe('Weekly overview', () => {
     expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Total load/);
     await fireEvent.press(screen.getByTestId('week-info'));
     expect(within(screen.getByTestId('week-about')).getByText('About this week')).toBeTruthy();
+  });
+});
+
+describe('training trend rows', () => {
+  it('the steps screen shows brisk and vigorous minutes', async () => {
+    const last = lastDay();
+    const list = [...days.slice(0, -1), { ...last, cadence: { algo: 'cadence.minute@1', briskMin: 34, vigorousMin: 12, measuredMin: 960 } }];
+    await render(withAppData(<StepsScreen />, 'en', { days: list }));
+    expect(screen.getByTestId('steps-cadence-brisk')).toHaveTextContent(/^100\+ steps a minute34\s*min$/);
+    expect(screen.getByTestId('steps-cadence-vigorous')).toHaveTextContent(/^130\+ steps a minute12\s*min$/);
+    expect(screen.getByTestId('steps-cadence-measured')).toHaveTextContent('Out of 960 minutes with step data');
+    await fireEvent.press(screen.getByTestId('steps-cadence-name'));
+    expect(screen.getByText("Counted from the band's step counter, minute by minute. The thresholds are rules of thumb for adults; your pace may differ.")).toBeTruthy();
+    await render(withAppData(<StepsScreen />, 'en', { days }));
+    expect(screen.queryByTestId('steps-cadence')).toBeNull();
+  });
+
+  it('confirming a possible workout twice saves it once', async () => {
+    const last = lastDay();
+    const start = last.start + 10 * 3_600;
+    const possible = { start, end: start + 1_200, zoneSeconds: [0, 0, 1_200, 0, 0, 0], avgHr: 140, maxHr: 150, source: 'auto' as const, label: null, trigger: 'hr' as const, possible: true };
+    let finish: (id: number) => void = () => undefined;
+    const saveActivity = jest.fn(() => new Promise<number>((resolve) => (finish = resolve)));
+    await render(withAppData(<LoadScreen />, 'en', { days: [...days.slice(0, -1), { ...last, workouts: [possible] }], activities: [], saveActivity }));
+    const confirm = screen.getByTestId(`entry-w:${start}-confirm`);
+    await fireEvent.press(confirm);
+    await fireEvent.press(confirm);
+    expect(saveActivity).toHaveBeenCalledTimes(1);
+    finish(7);
+  });
+
+  it('a possible workout shows its label and confirm action', async () => {
+    const last = lastDay();
+    const start = last.start + 10 * 3_600;
+    const possible = { start, end: start + 1_200, zoneSeconds: [0, 0, 1_200, 0, 0, 0], avgHr: 140, maxHr: 150, source: 'auto' as const, label: null, trigger: 'hr' as const, possible: true };
+    const saveActivity = jest.fn(async () => 7);
+    await render(withAppData(<LoadScreen />, 'en', { days: [...days.slice(0, -1), { ...last, workouts: [possible] }], activities: [], saveActivity }));
+    const row = screen.getByTestId(`entry-w:${start}`);
+    expect(within(row).getByText('Possible workout')).toBeTruthy();
+    await fireEvent.press(within(row).getByTestId(`entry-w:${start}-confirm`));
+    expect(saveActivity).toHaveBeenCalledWith({ source: 'auto', detectedStart: start, type: 'other', start, end: start + 1_200, paused: [], note: null });
+    await render(withAppData(<LoadScreen />, 'en', { days: [...days.slice(0, -1), { ...last, workouts: [{ ...possible, possible: false, trigger: 'hr+motion' as const }] }], activities: [] }));
+    expect(screen.queryByText('Possible workout')).toBeNull();
+  });
+});
+
+describe('training trend cards', () => {
+  const trendDays = (state: 'building' | 'steady' | 'easing', fatigue: number) =>
+    trainingDays(Array.from({ length: 100 }, () => ({ dose: 300, trend: { reason: null, fatigue, fitness: 300, state } })));
+
+  it('the trend card shows building, steady or easing', async () => {
+    await render(withAppData(<LoadScreen />, 'en', { days: trendDays('building', 420) }));
+    const card = screen.getByTestId('card-load-trend');
+    expect(within(card).getByText('Building')).toBeTruthy();
+    expect(within(card).getByText('Your last 7 days are above your 6-week level.')).toBeTruthy();
+    expect(screen.getByTestId('load-trend-short')).toHaveTextContent(loadFromSum(420).toFixed(1));
+    expect(screen.getByTestId('load-trend-long')).toHaveTextContent(loadFromSum(300).toFixed(1));
+    expect(within(card).getByText('Today')).toBeTruthy();
+    await render(withAppData(<LoadScreen />, 'nl', { days: trendDays('easing', 200) }));
+    expect(within(screen.getByTestId('card-load-trend')).getByText('Afbouwen')).toBeTruthy();
+    await render(withAppData(<LoadScreen />, 'en', { days: trendDays('steady', 300) }));
+    expect(within(screen.getByTestId('card-load-trend')).getByText('Steady')).toBeTruthy();
+  });
+
+  it('the trend card says how long calibrating takes', async () => {
+    const days16 = trainingDays(Array.from({ length: 16 }, () => ({ dose: 200 })));
+    await render(withAppData(<LoadScreen />, 'en', { days: days16 }));
+    const card = within(screen.getByTestId('card-load-trend'));
+    expect(card.getByText('Calibrating')).toBeTruthy();
+    expect(card.getByText('Load trend compares your last 7 days with your last 6 weeks, so it needs 4 weeks of wear first. You have 15 full days.')).toBeTruthy();
+    expect(screen.getByTestId('load-trend-progress').props.accessibilityLabel).toBe('15 of 28 days');
+    expect(screen.getByTestId('load-trend-expected')).toHaveTextContent(/^From /);
+    expect(screen.getByTestId('load-trend-so-far')).toHaveTextContent(/\d/);
+  });
+
+  it('the trend card has no injury or risk wording', async () => {
+    for (const language of ['en', 'nl'] as const) {
+      await render(withAppData(<LoadScreen />, language, { days: trendDays('building', 420) }));
+      await fireEvent.press(screen.getByTestId('load-trend-name'));
+      const text = JSON.stringify(screen.getByTestId('card-load-trend')) + JSON.stringify(screen.getByTestId('load-trend-sheet'));
+      expect(text).not.toMatch(/injury|risk|blessure|risico/i);
+      expect(screen.getByTestId('load-trend-sheet-basis')).toHaveTextContent(language === 'en' ? 'Based on: Kontro 2025; Calvert 1976' : 'Gebaseerd op: Kontro 2025; Calvert 1976');
+    }
+  });
+
+  it('the recovery card shows the personal trend without an age rating', async () => {
+    const days10 = trainingDays(Array.from({ length: 10 }, (_, i) => ({ dose: 200, events: [event(0, 172, 20 + i, 40 + i)] })).map((d) => d));
+    const withStops = days10.map((d) => ({ ...d, hrRecovery: { algo: 'hrr.post-effort@1', events: (d.hrRecovery?.events ?? []).map((e) => ({ ...e, stopT: d.start + 3_600 })) } }));
+    await render(withAppData(<LoadScreen />, 'en', { days: withStops }));
+    const card = screen.getByTestId('card-hr-recovery');
+    expect(within(card).getByText(/^Quicker than (in|on) /)).toBeTruthy();
+    expect(within(card).getByText('Your 1-minute drop went from 22 to 29 bpm over your last 8 hard efforts.')).toBeTruthy();
+    expect(screen.getByTestId('hrr-after1')).toHaveTextContent(/29\s*bpm/);
+    expect(screen.getByTestId('hrr-after1')).toHaveTextContent(/172 to 143/);
+    expect(screen.getByTestId('hrr-after2')).toHaveTextContent(/49\s*bpm/);
+    expect(JSON.stringify(card)).not.toMatch(/\bage\b|for your age|mortality|risk/i);
+    await fireEvent.press(screen.getByTestId('hrr-name'));
+    expect(screen.getByTestId('hrr-sheet-basis')).toHaveTextContent('Based on: Fecchio 2019; Mongin 2023');
+    expect(screen.getByTestId('hrr-sheet-average')).toHaveTextContent(/25\.5|26/);
+  });
+
+  it('the recovery card says what it needs before the first reading', async () => {
+    await render(withAppData(<LoadScreen />, 'en', { days: trainingDays([{ dose: 200 }, { dose: 200 }]) }));
+    const card = within(screen.getByTestId('card-hr-recovery'));
+    expect(card.getByText('No reading yet')).toBeTruthy();
+    expect(card.getByText('At least 3 minutes in zone 4 or 5.')).toBeTruthy();
+    const one = trainingDays([{ dose: 200 }, { dose: 200 }]);
+    const last1 = one[1];
+    if (last1 === undefined) throw new Error('day');
+    const withOne = [one[0] ?? last1, { ...last1, hrRecovery: { algo: 'hrr.post-effort@1', events: [event(last1.start + 3_600, 172, 28, 41)] } }];
+    await render(withAppData(<LoadScreen />, 'en', { days: withOne }));
+    expect(within(screen.getByTestId('card-hr-recovery')).getByText('Your first reading')).toBeTruthy();
+    expect(screen.getByTestId('hrr-progress').props.accessibilityLabel).toBe('1 of 3 efforts');
+  });
+});
+
+describe('possible workouts in counts', () => {
+  it('the evening review leaves possible workouts out', async () => {
+    const last = lastDay();
+    const start = last.start + 10 * 3_600;
+    const base = { start, end: start + 1_200, zoneSeconds: [0, 0, 1_200, 0, 0, 0], avgHr: 140, maxHr: 150, source: 'auto' as const, label: null };
+    const possibleDays = [...days.slice(0, -1), { ...last, workouts: [{ ...base, trigger: 'hr' as const, possible: true }] }];
+    await render(withAppData(<EveningReviewScreen />, 'en', { days: possibleDays, activities: [] }));
+    expect(screen.queryByTestId('behaviour-workouts')).toBeNull();
+    await render(withAppData(<EveningReviewScreen />, 'en', { days: [...days.slice(0, -1), { ...last, workouts: [{ ...base, trigger: 'hr+cadence' as const, possible: false }] }], activities: [] }));
+    expect(screen.getByTestId('behaviour-workouts')).toBeTruthy();
   });
 });
