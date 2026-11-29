@@ -1,6 +1,7 @@
 export { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 export type { AlgoId, BandStateName, Night, Outcome, Reason, Sample, SleepPeriod } from './types';
-export { cleanRr, rmssd } from './rr';
+export { RR_ARTEFACT_BPM, RR_MEDIAN_SPAN, RR_NORMAL_NEIGHBOURS, cleanRr, cleanRrRelative, rmssd, rmssdAccepted, stepRejectedShare } from './rr';
+export type { RrCleaning } from './rr';
 export { nightlyHrv, restingHr } from './hrv';
 export { respiratoryRate, respiratoryWindows } from './respiratory';
 export type { RespiratoryOptions, RespiratoryWindow } from './respiratory';

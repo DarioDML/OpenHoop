@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALGO,
   cleanRr,
+  cleanRrRelative,
   groupNights,
   nightlyHrv,
   nightlySkinTemp,
@@ -9,8 +10,10 @@ import {
   respiratoryRate,
   restingHr,
   rmssd,
+  rmssdAccepted,
   sleepPeriods,
   spo2Windows,
+  stepRejectedShare,
   withBedTime,
   withStillLeadIn,
   withoutAwakeTails,
@@ -38,6 +41,76 @@ describe('rr', () => {
   it('rmssd needs ten usable differences', () => {
     expect(rmssd([1000, 1040, 1000, 1040, 1000, 1040, 1000, 1040, 1000, 1040])).toBeNull();
     expect(rmssd([1000, 1040, 1000, 1040, 1000, 1040, 1000, 1040, 1000, 1040, 1000])).toBe(40);
+  });
+});
+
+describe('relative artefact rule', () => {
+  const run = (value: number, count: number): number[] => Array.from({ length: count }, () => value);
+  const acceptedAt = (accepted: readonly boolean[], from: number, to: number): boolean[] => accepted.slice(from, to + 1);
+
+  it('accepts a 200 ms swing at 50 bpm that the step rule drops', () => {
+    const rr = [...run(1200, 10), 1400, ...run(1200, 10)];
+    expect(cleanRrRelative(rr).accepted[10]).toBe(true);
+    expect(cleanRr(rr)).toHaveLength(19);
+  });
+
+  it('rejects a 120 ms swing at 100 bpm and two neighbours on each side', () => {
+    const rr = [...run(600, 10), 720, ...run(600, 10)];
+    const cleaned = cleanRrRelative(rr);
+    expect(acceptedAt(cleaned.accepted, 8, 12)).toEqual([false, false, false, false, false]);
+    expect(cleaned.accepted[7]).toBe(true);
+    expect(cleaned.accepted[13]).toBe(true);
+    expect(cleaned).toMatchObject({ kept: 12, total: 21 });
+    expect(cleanRr(rr)).toHaveLength(21);
+  });
+
+  it('rejects a missed beat', () => {
+    const rr = [...run(1000, 10), 2000, ...run(1000, 10)];
+    expect(cleanRrRelative(rr).accepted[10]).toBe(false);
+  });
+
+  it('never accepts an out-of-range interval and keeps it out of the median', () => {
+    const rr = [...run(1000, 10), 250, ...run(1000, 10)];
+    const cleaned = cleanRrRelative(rr);
+    expect(acceptedAt(cleaned.accepted, 8, 12)).toEqual([false, false, false, false, false]);
+    expect(cleaned.accepted[7]).toBe(true);
+    expect(cleaned.accepted[13]).toBe(true);
+    expect(cleaned.kept).toBe(12);
+  });
+
+  it('needs four in-range intervals around a beat to judge it', () => {
+    const rr = [1000, 1000, 1000, 2500, 2500, 2500, 1000, 1000, 1000];
+    expect(cleanRrRelative(rr).kept).toBe(0);
+    const longer = [...run(1000, 6), 2500, 2500, 2500, ...run(1000, 6)];
+    expect(cleanRrRelative(longer).accepted[3]).toBe(true);
+  });
+
+  it('keeps strong sinus arrhythmia at 40 bpm', () => {
+    const rr: number[] = [];
+    let t = 0;
+    for (let i = 0; i < 300; i++) {
+      const v = Math.round(1500 + 150 * Math.sin(2 * Math.PI * 0.25 * t));
+      rr.push(v);
+      t += v / 1000;
+    }
+    const cleaned = cleanRrRelative(rr);
+    expect(cleaned.total).toBe(300);
+    expect(cleaned.kept / cleaned.total).toBeGreaterThan(0.95);
+    expect(cleanRr(rr).length / rr.length).toBeLessThan(0.7);
+  });
+
+  it('rmssdAccepted differences only adjacent accepted pairs', () => {
+    const rr = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? 1000 : 1010));
+    const accepted = rr.map((_, i) => i !== 5);
+    expect(rmssdAccepted(rr, accepted)).toBeCloseTo(10, 9);
+    expect(rmssdAccepted(rr, accepted, 0, 10)).toBeNull();
+    expect(rmssdAccepted(rr.slice(0, 10), accepted.slice(0, 10).map(() => true))).toBeNull();
+    expect(rmssdAccepted(rr.slice(0, 11), accepted.slice(0, 11).map(() => true))).toBeCloseTo(10, 9);
+  });
+
+  it('stepRejectedShare is the share cleanRr drops', () => {
+    expect(stepRejectedShare([...run(1200, 10), 1400, ...run(1200, 10)])).toBeCloseTo(2 / 21, 12);
+    expect(stepRejectedShare([])).toBeNull();
   });
 });
 
