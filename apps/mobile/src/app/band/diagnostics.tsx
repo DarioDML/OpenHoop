@@ -86,7 +86,7 @@ export default function BandDiagnosticsScreen() {
   }, [consoleLines, syncDiagnostics, device.lastSyncAt]);
 
   const sync = read.state === 'ready' ? read.sync : null;
-  const known = (value: number | null | undefined): string => (read.state === 'loading' ? '' : value === null || value === undefined ? notKnown : String(value));
+  const known = (value: number | null | undefined): string => (read.state !== 'ready' ? '' : value === null || value === undefined ? notKnown : String(value));
   const offset = sync?.clockOffsetS ?? null;
   const syncEmpty = sync !== null && Object.values(sync).every((value) => value === null);
   const syncRow = (title: string, body: string, value: string, testID: string) => <ListRow title={title} subtitle={body} value={value} chevron={false} testID={testID} />;
@@ -104,7 +104,7 @@ export default function BandDiagnosticsScreen() {
       <CapHeader title={t('dev.state')} />
       <ListGroup>
         <KeyValueRow label={t('band.connection')} value={t(`connection.${device.connection}`)} testID="state-connection" />
-        <KeyValueRow label={t('band.lock')} value={t(`lock.${device.lockState}`)} testID="state-lock" />
+        <KeyValueRow label={t('band.lock')} value={device.lockState === 'unknown' ? missing : t(`lock.${device.lockState}`)} testID="state-lock" />
         <KeyValueRow label={t('dev.days')} value={String(days.length)} testID="state-days" />
       </ListGroup>
 

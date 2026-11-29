@@ -48,6 +48,7 @@ export function HistorySamplesCard() {
   const [failed, setFailed] = useState(false);
   const night = useMemo(() => latestMainNight(days), [days]);
   const onset = night?.from ?? null;
+  const end = night?.to ?? null;
 
   useEffect(() => {
     let alive = true;
@@ -63,7 +64,7 @@ export function HistorySamplesCard() {
     return () => {
       alive = false;
     };
-  }, [historySamples, onset]);
+  }, [historySamples, onset, end]);
 
   const share = async (): Promise<void> => {
     setExporting(true);

@@ -121,6 +121,15 @@ describe('Band diagnostics', () => {
     await render(withAppData(<BandDiagnosticsScreen />, 'en', { syncDiagnostics }));
     expect(await screen.findByText("Couldn't read the diagnostics")).toBeTruthy();
     expect(screen.queryByTestId('sync-empty')).toBeNull();
+    expect(screen.queryByText('Not known yet')).toBeNull();
+  });
+
+  it('gives a reason instead of Unknown when the lock state is not known', async () => {
+    const base = fixtureAppData();
+    const unpaired = { ...base.device, name: null, model: null, firmware: null, lastSyncAt: null, band: null, lockState: 'unknown' as const };
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: unpaired, days: [] }));
+    expect(within(screen.getByTestId('state-lock')).getByText('Pair a band to see this')).toBeTruthy();
+    expect(screen.queryByText('Unknown')).toBeNull();
   });
 
   it('runs the phone self-test and shows every system state example', async () => {

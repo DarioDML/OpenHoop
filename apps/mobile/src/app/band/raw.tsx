@@ -25,9 +25,13 @@ const DECODED_UNUSED: readonly { name: TranslationKey; body: TranslationKey }[] 
   { name: 'bandPage.raw.decoded.ecgLeads', body: 'bandPage.raw.decoded.ecgLeadsBody' },
 ];
 
+const MAX_OPTICS_DECIMALS = 4;
+
 function opticsDecimals(value: number): number {
-  if (Number.isInteger(value)) return 0;
-  return Math.abs(value) < 1 ? 3 : 1;
+  for (let decimals = 0; decimals < MAX_OPTICS_DECIMALS; decimals += 1) {
+    if (Number.isInteger(value * 10 ** decimals)) return decimals;
+  }
+  return MAX_OPTICS_DECIMALS;
 }
 
 type WearRead = { state: 'loading' } | { state: 'ready'; check: WearDetection | null };

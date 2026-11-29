@@ -2755,11 +2755,7 @@ export class AppController {
   syncDiagnostics = async (): Promise<SyncDiagnostics> => {
     const unknown: SyncDiagnostics = { unknownFrames: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null };
     if (this.app === null || this.deviceRow === null) return unknown;
-    try {
-      return await readSyncDiagnostics(this.app.store, this.deviceRow.id);
-    } catch {
-      return unknown;
-    }
+    return readSyncDiagnostics(this.app.store, this.deviceRow.id);
   };
 
   wearDetection = async (): Promise<WearDetection | null> => {
