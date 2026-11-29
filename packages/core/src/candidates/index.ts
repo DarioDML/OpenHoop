@@ -14,7 +14,7 @@ import { SKIN_TEMP_SLOT } from './skinTemp';
 import type { SkinTempSlot } from './skinTemp';
 import { SLEEP_SCORE_SLOT } from './sleepScore';
 import type { SleepScoreSlot } from './sleepScore';
-import type { AlgoSlot, AlgoVersion, CandidateMetric } from './types';
+import type { AlgoSlot, AlgoVersion, CandidateMetric, FirstDiffers } from './types';
 
 export * from './types';
 export * from './hrv';
@@ -69,4 +69,9 @@ export function alternativesOf(slots: Slots, metric: CandidateMetric): readonly 
 
 export function maxHrFor(profile: Profile, year: number, choices: AlgoChoices, slots: Slots = SLOTS): number {
   return choose(slots.maxHr, choices.maxHr).run({ profile, year });
+}
+
+export function firstDiffers(slots: Slots, metric: CandidateMetric, algo: string): FirstDiffers {
+  const candidates: readonly AlgoVersion<never, unknown>[] = slots[metric].candidates;
+  return candidates.find((c) => c.algo === algo)?.firstDiffers ?? { kind: 'any-night' };
 }

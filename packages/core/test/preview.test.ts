@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ALGO, succeed } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, DEFAULT_CALIBRATION, succeed } from '@openhoop/analytics';
 import type { Profile } from '@openhoop/analytics';
 import {
   PAIR_WINDOW_S,
   PREVIEW_DAYS,
-  PREVIEW_MIN_DAYS,
+  PREVIEW_SETTLED_DAYS,
+  firstDiffers,
+  nightsWithValue,
+  recentNights,
   PREVIEW_WINDOWS,
   SLOTS,
   calculationPreview,
@@ -105,10 +108,10 @@ function vendor(cycles: VendorCycle[], sleeps: VendorSleep[] = []): VendorData {
 }
 
 describe('calculation preview', () => {
-  it('uses 30- and 90-day windows and needs 14 paired days', () => {
+  it('uses 30- and 90-day windows and calls a summary settled from 7 paired days', () => {
     expect(PREVIEW_DAYS).toBe(90);
     expect(PREVIEW_WINDOWS).toEqual([30, 90]);
-    expect(PREVIEW_MIN_DAYS).toBe(14);
+    expect(PREVIEW_SETTLED_DAYS).toBe(7);
   });
 
   it('pairs inUse and option per day over the last 90 days', () => {
@@ -123,7 +126,7 @@ describe('calculation preview', () => {
   it('summary over 30 days', () => {
     const points = Array.from({ length: 40 }, (_, i) => ({ inUse: 68, option: i >= 15 && i < 25 ? 65 : 68 }));
     const summary = summarisePreview(series(points), 30, readinessBand, 1);
-    expect(summary).toMatchObject({ windowDays: 30, pairedDays: 30, state: 'ready', neededDays: 0, bandChanges: 10 });
+    expect(summary).toMatchObject({ windowDays: 30, pairedDays: 30, state: 'ready', settled: true, bandChanges: 10 });
     expect(summary.meanDifference).toBeCloseTo(-1, 9);
     expect(summary.largest).toEqual({ day: blankDay(15).day, inUse: 68, option: 65, difference: -3 });
     expect(summary.bandMoves).toEqual([{ from: 'high', to: 'medium', days: 10 }]);
@@ -142,19 +145,85 @@ describe('calculation preview', () => {
     expect(summarisePreview(series(points), 30, readinessBand, 1)).toMatchObject({ state: 'ready', bandChanges: 1 });
   });
 
-  it('not-enough below 14 paired days, with the count still needed', () => {
-    const points = Array.from({ length: 30 }, (_, i) => ({ inUse: i < 9 ? 68 : null, option: 60 }));
-    expect(summarisePreview(series(points), 30, readinessBand, 1)).toMatchObject({ pairedDays: 9, state: 'not-enough', neededDays: 5 });
+  it('summarises from the first paired night', () => {
+    const one = summarisePreview(series([{ inUse: 50, option: 53 }]), 30, readinessBand, 1);
+    expect(one).toMatchObject({ pairedDays: 1, state: 'ready', settled: false, bandChanges: 0 });
+    expect(one.meanDifference).toBe(3);
+    expect(one.largest).toEqual({ day: blankDay(0).day, inUse: 50, option: 53, difference: 3 });
+  });
+
+  it('stays unsettled up to 6 paired nights and settles at 7', () => {
+    const points = (n: number) => Array.from({ length: n }, () => ({ inUse: 50, option: 52 }));
+    expect(summarisePreview(series(points(3)), 30, readinessBand, 1)).toMatchObject({ pairedDays: 3, state: 'ready', settled: false });
+    expect(summarisePreview(series(points(6)), 30, readinessBand, 1).settled).toBe(false);
+    expect(summarisePreview(series(points(7)), 30, readinessBand, 1)).toMatchObject({ pairedDays: 7, settled: true });
+    expect(summarisePreview(series(points(12)), 30, readinessBand, 1).settled).toBe(true);
+  });
+
+  it('a band change on the first nights still rules out no difference', () => {
+    const summary = summarisePreview(series([{ inUse: 66.8, option: 67.2 }]), 30, readinessBand, 1);
+    expect(summary).toMatchObject({ state: 'ready', bandChanges: 1 });
+  });
+
+  it('no-difference from the first night when nothing moves', () => {
+    expect(summarisePreview(series([{ inUse: 50, option: 50.2 }, { inUse: 51, option: 51.1 }]), 30, readinessBand, 1)).toMatchObject({ pairedDays: 2, state: 'no-difference', settled: false });
+  });
+
+  it('no-pairs with zero paired nights, whatever else is there', () => {
+    expect(summarisePreview(series([]), 30, readinessBand, 1)).toMatchObject({ pairedDays: 0, state: 'no-pairs', meanDifference: null, largest: null });
+    expect(summarisePreview(series([{ inUse: 50, option: null }, { inUse: null, option: 40 }]), 30, readinessBand, 1)).toMatchObject({ pairedDays: 0, state: 'no-pairs' });
+  });
+
+  it('lists the most recent nights, newest first, keeping nights where one side is missing', () => {
+    const out = recentNights(series([{ inUse: 1, option: 2 }, { inUse: 3, option: null }, { inUse: 5, option: 6 }, { inUse: 7, option: 8 }]).points, 3);
+    expect(out.map((p) => p.day)).toEqual([blankDay(3).day, blankDay(2).day, blankDay(1).day]);
+    expect(out[2]).toMatchObject({ inUse: 3, option: null });
+  });
+
+  it('counts nights where the calculation in use has a value', () => {
+    expect(nightsWithValue(series([{ inUse: 1, option: null }, { inUse: null, option: 2 }, { inUse: 3, option: 3 }]))).toBe(2);
+  });
+
+  it('knows when each alternative can first differ from Standard', () => {
+    const slot = (metric: CandidateMetric, algo: string) => firstDiffers(SLOTS, metric, algo);
+    expect(slot('readiness', CANDIDATE_ALGO.readiness)).toEqual({ kind: 'after-nights', nights: 28 });
+    expect(slot('maxHr', CANDIDATE_ALGO.maxHr)).toEqual({ kind: 'observed-max' });
+    expect(slot('hrv', CANDIDATE_ALGO.hrv)).toEqual({ kind: 'any-night' });
+    expect(slot('restingHr', CANDIDATE_ALGO.restingHr)).toEqual({ kind: 'any-night' });
+    expect(slot('respiratory', CANDIDATE_ALGO.respiratory)).toEqual({ kind: 'any-night' });
+    expect(slot('skinTemp', CANDIDATE_ALGO.skinTemp)).toEqual({ kind: 'any-night' });
+    expect(slot('sleepScore', CANDIDATE_ALGO.sleepScore)).toEqual({ kind: 'any-night' });
+    expect(slot('hrv', 'unknown@1')).toEqual({ kind: 'any-night' });
+  });
+
+  it('readiness really is identical up to 28 nights and differs after', () => {
+    const night = { hrv: 40, sleepScore: 80, rhr: 55 };
+    const history = (n: number) => Array.from({ length: n }, (_, i) => ({ hrv: 30 + (i % 7) * 4, sleepScore: 60 + (i % 5) * 5, rhr: 50 + (i % 4) }));
+    const v2 = SLOTS.readiness.candidates[0];
+    if (v2 === undefined) throw new Error('missing candidate');
+    const score = (algo: typeof v2, n: number) => SLOTS.readiness.valueOf(algo.run({ history: history(n), ...night, calibration: DEFAULT_CALIBRATION })).value;
+    for (const n of [5, 28]) expect(score(v2, n)).toBe(score(SLOTS.readiness.current, n));
+    expect(score(v2, 29)).not.toBe(score(SLOTS.readiness.current, 29));
+  });
+
+  it('observed max heart rate is identical unless it beats the formula and no maximum is set', () => {
+    const observed = SLOTS.maxHr.candidates[0];
+    if (observed === undefined) throw new Error('missing candidate');
+    const base = { birthYear: 1990, restingHr: null, maxHr: null };
+    const formula = SLOTS.maxHr.current.run({ profile: base, year: 2026 });
+    expect(observed.run({ profile: { ...base, observedMaxHr: formula - 5 }, year: 2026 })).toBe(formula);
+    expect(observed.run({ profile: { ...base, observedMaxHr: formula + 5 }, year: 2026 })).toBe(formula + 5);
+    expect(observed.run({ profile: { ...base, maxHr: 190, observedMaxHr: 205 }, year: 2026 })).toBe(SLOTS.maxHr.current.run({ profile: { ...base, maxHr: 190 }, year: 2026 }));
   });
 
   it('no-difference below the display resolution', () => {
     const points = Array.from({ length: 20 }, (_, i) => ({ inUse: 50 + i, option: 50.4 + i }));
-    expect(summarisePreview(series(points), 30, readinessBand, 1)).toMatchObject({ pairedDays: 20, state: 'no-difference', neededDays: 0, bandChanges: 0, bandMoves: [] });
+    expect(summarisePreview(series(points), 30, readinessBand, 1)).toMatchObject({ pairedDays: 20, state: 'no-difference', bandChanges: 0, bandMoves: [] });
   });
 
   it('the 90-day window counts its own paired days', () => {
     const points = Array.from({ length: 90 }, (_, i) => ({ inUse: i < 50 || i >= 81 ? 68 : null, option: 60 }));
-    expect(summarisePreview(series(points), 30, readinessBand, 1)).toMatchObject({ pairedDays: 9, state: 'not-enough', neededDays: 5 });
+    expect(summarisePreview(series(points), 30, readinessBand, 1)).toMatchObject({ pairedDays: 9, state: 'ready', settled: true });
     expect(summarisePreview(series(points), 90, readinessBand, 1)).toMatchObject({ pairedDays: 59, state: 'ready', bandChanges: 59 });
   });
 

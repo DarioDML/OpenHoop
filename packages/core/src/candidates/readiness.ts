@@ -1,4 +1,4 @@
-import { ALGO, CANDIDATE_ALGO, readiness, readinessV2 } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, READINESS_V2_NIGHTS, readiness, readinessV2 } from '@openhoop/analytics';
 import type { Calibration, Outcome, ReadinessNight, ReadinessResult } from '@openhoop/analytics';
 import type { AlgoSlot } from './types';
 
@@ -21,6 +21,7 @@ export const READINESS_SLOT: ReadinessSlot = {
   candidates: [
     {
       algo: CANDIDATE_ALGO.readiness,
+      firstDiffers: { kind: 'after-nights', nights: READINESS_V2_NIGHTS },
       run: ({ history, hrv, sleepScore, rhr, calibration }) => readinessV2({ history, hrv, sleepScore, rhr }, calibration),
     },
   ],

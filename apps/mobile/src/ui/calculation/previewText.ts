@@ -1,4 +1,4 @@
-import { dayNumber, type CandidateMetric, type LargestChange, type PreviewSummary } from '@openhoop/core/calculations';
+import { dayNumber, type CandidateMetric, type FirstDiffers, type LargestChange, type PreviewSummary } from '@openhoop/core/calculations';
 
 import { PREVIEW_RESOLUTION } from '@/data/calculationChoice';
 import { formatLongDay } from '@/data/dailyDerived';
@@ -67,6 +67,40 @@ export function amountText(metric: CandidateMetric, amount: number, { t, languag
   }
 }
 
+export function nightValueText(metric: CandidateMetric, value: number, ctx: TextContext): string {
+  const number = valueText(metric, value, ctx);
+  switch (metric) {
+    case 'hrv':
+      return `${number} ${ctx.t('unit.ms')}`;
+    case 'restingHr':
+      return `${number} ${ctx.t('unit.bpm')}`;
+    case 'respiratory':
+      return `${number} ${ctx.t('unit.perMin')}`;
+    case 'skinTemp':
+      return `${number} ${temperatureUnit(ctx.units)}`;
+    case 'readiness':
+    case 'sleepScore':
+    case 'maxHr':
+      return number;
+  }
+}
+
+export function nightLine(metric: CandidateMetric, point: { inUse: number | null; option: number | null }, names: { inUse: string; option: string }, ctx: TextContext): string {
+  const part = (name: string, value: number | null): string =>
+    value === null ? ctx.t('calc.night.none', { name }) : ctx.t('calc.night.value', { name, value: nightValueText(metric, value, ctx) });
+  return ctx.t('calc.night.line', { first: part(names.inUse, point.inUse), second: part(names.option, point.option) });
+}
+
+export function noDifferenceText(rule: FirstDiffers, nights: number, { t }: TextContext): string {
+  if (rule.kind === 'after-nights' && nights <= rule.nights) return t('calc.noDiff.afterNights', { nights: rule.nights, have: nights });
+  if (rule.kind === 'observed-max') return t('calc.noDiff.observedMax');
+  return t('calc.noDifference');
+}
+
+export function basedOnText(summary: PreviewSummary, { t }: TextContext): string {
+  return t(countKey(summary.pairedDays, 'calc.basedOnOne', 'calc.basedOn'), { count: summary.pairedDays });
+}
+
 export function averageText(metric: CandidateMetric, summary: PreviewSummary, ctx: TextContext): StatText {
   const resolution = PREVIEW_RESOLUTION[metric];
   const mean = summary.meanDifference ?? 0;
@@ -80,7 +114,7 @@ function bandLabel(t: TFunction, band: string): string {
 }
 
 export function bandsText(summary: PreviewSummary, { t }: TextContext): StatText {
-  const title = t('calc.bands.count', { count: summary.bandChanges, total: summary.pairedDays });
+  const title = t(countKey(summary.pairedDays, 'calc.bands.countOne', 'calc.bands.count'), { count: summary.bandChanges, total: summary.pairedDays });
   if (summary.bandMoves.length === 0) return { title, body: t('calc.bands.none') };
   const body = summary.bandMoves
     .map((move) => t(countKey(move.days, 'calc.bands.moveOne', 'calc.bands.move'), { count: move.days, from: bandLabel(t, move.from), to: bandLabel(t, move.to) }))

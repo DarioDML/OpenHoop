@@ -131,7 +131,7 @@ describe('choose a calculation', () => {
     await layout('calc-chart');
     expect(screen.getByLabelText('Readiness per day with the current and the chosen calculation')).toBeTruthy();
     for (const id of ['calc-chart-inUse-0', 'calc-chart-option-0', 'calc-chart-reference-0', 'calc-chart-band-high']) expect(screen.getByTestId(id)).toBeTruthy();
-    for (const text of ['27 Oct', '11 Nov', '25 Nov', 'Now: Standard', "Band maker's export", "Show the band maker's export", 'Imported 24 Nov']) expect(screen.getByText(text)).toBeTruthy();
+    for (const text of ['27 Oct', '11 Nov', '25 Nov', 'Now: Standard', "Band maker's export", "Show the band maker's export", 'Imported 24 Nov']) expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     await fireEvent(screen.getByLabelText("Show the band maker's export"), 'valueChange', false);
     expect(screen.queryByTestId('calc-chart-reference-0')).toBeNull();
     expect(screen.queryByText("Band maker's export")).toBeNull();
@@ -143,14 +143,85 @@ describe('choose a calculation', () => {
     expect(screen.queryByText("Show the band maker's export")).toBeNull();
   });
 
-  it('says how many more nights a preview needs', async () => {
-    const points = Array.from({ length: 30 }, (_, i) => ({ inUse: i < 9 ? 60 : null, option: 62, reference: null }));
+  it('shows the preview from the first night, with an honest label', async () => {
+    const points = [{ inUse: 60, option: 66, reference: null }];
     await render(view({ calculation: ready(series(points)) }));
-    for (const text of ['Not enough nights to preview yet', 'A preview needs 14 nights with Readiness. You have 9, so 5 more to go.', 'You can still switch now. The preview fills in as nights come in.'])
+    await layout('calc-chart');
+    expect(screen.getByTestId('calc-chart-dot-option-0')).toBeTruthy();
+    const stats = within(screen.getByTestId('calc-stats'));
+    for (const text of ['6 points higher', '0 of 1 day', 'Based on 1 night', 'The difference can still change as more nights come in.']) expect(stats.getByText(text)).toBeTruthy();
+    expect(screen.queryByText(/Not enough nights/)).toBeNull();
+    expect(screen.getByTestId('calc-use').props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it('lists the recent nights newest first, naming each calculation and the nights that have no value', async () => {
+    const points = [
+      { inUse: 58, option: null, reference: null },
+      { inUse: 61, option: 64, reference: null },
+      { inUse: 60, option: 66, reference: null },
+    ];
+    await render(view({ calculation: ready(series(points)) }));
+    const rows = within(screen.getByTestId('calc-nights'));
+    expect(rows.getByText('Recent nights')).toBeTruthy();
+    expect(rows.getByText('Standard 60 · Another calculation 66')).toBeTruthy();
+    expect(rows.getByText('Standard 61 · Another calculation 64')).toBeTruthy();
+    expect(rows.getByText('Standard 58 · Another calculation: no value')).toBeTruthy();
+    expect(rows.getAllByTestId(/^calc-night-/)).toHaveLength(3);
+  });
+
+  it('names the alternative on the HRV rows the way its option card does', async () => {
+    const actual = jest.requireActual<typeof Calculations>('@openhoop/core/calculations');
+    const saved = SLOTS.hrv;
+    SLOTS.hrv = actual.SLOTS.hrv;
+    mockParams.metric = 'hrv';
+    const hrvOption = actual.SLOTS.hrv.candidates[0]?.algo ?? '';
+    const points = [{ inUse: 34, option: 36, reference: null }];
+    await render(view({ calculation: { status: 'ready', metric: 'hrv', preview: { metric: 'hrv', inUseAlgo: ALGO.hrv, optionAlgo: hrvOption, points: points.map((p) => ({ ...p, day: day(39) })) } } }));
+    expect(within(screen.getByTestId(`calc-option-${hrvOption}`)).getByText('Stricter beat cleaning')).toBeTruthy();
+    expect(within(screen.getByTestId('calc-nights')).getByText('Standard 34 ms · Stricter beat cleaning 36 ms')).toBeTruthy();
+    SLOTS.hrv = saved;
+  });
+
+  it('drops the unsettled note from 7 nights and counts the nights', async () => {
+    const points = Array.from({ length: 7 }, () => ({ inUse: 50, option: 54, reference: null }));
+    await render(view({ calculation: ready(series(points)) }));
+    const stats = within(screen.getByTestId('calc-stats'));
+    expect(stats.getByText('Based on 7 nights')).toBeTruthy();
+    expect(stats.queryByText(/can still change/)).toBeNull();
+    expect(within(screen.getByTestId('calc-nights')).getAllByTestId(/^calc-night-/)).toHaveLength(7);
+  });
+
+  it('says why when no night has both calculations, and keeps Use this calculation', async () => {
+    const points = [{ inUse: 60, option: null, reference: null }, { inUse: null, option: 66, reference: null }];
+    await render(view({ calculation: ready(series(points)) }));
+    for (const text of ['No night with both calculations yet', 'Both calculations need a night with a value, and none has one yet. The preview starts as soon as one does.', 'You can still switch now.'])
       expect(screen.getByText(text)).toBeTruthy();
-    expect(screen.getByLabelText('9 of 14 nights')).toBeTruthy();
     expect(screen.queryByTestId('calc-stats')).toBeNull();
     expect(screen.getByTestId('calc-use').props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it('explains the wait when 3 nights do not differ for an alternative that needs 28', async () => {
+    SLOTS.readiness = { ...WITH_ALTERNATIVE, candidates: [{ algo: OPTION, firstDiffers: { kind: 'after-nights', nights: 28 }, run: WITH_ALTERNATIVE.current.run }] };
+    const points = Array.from({ length: 3 }, () => ({ inUse: 50, option: 50.2, reference: null }));
+    await render(view({ calculation: ready(series(points)) }));
+    expect(screen.getByText('These two only differ once you have more than 28 nights. You have 3.')).toBeTruthy();
+    expect(screen.queryByText(/same band every day/)).toBeNull();
+  });
+
+  it('a band change on the first nights wins over the wait explanation', async () => {
+    SLOTS.readiness = { ...WITH_ALTERNATIVE, candidates: [{ algo: OPTION, firstDiffers: { kind: 'after-nights', nights: 28 }, run: WITH_ALTERNATIVE.current.run }] };
+    await render(view({ calculation: ready(series([{ inUse: 66.8, option: 67.2, reference: null }])) }));
+    expect(screen.queryByTestId('calc-no-difference')).toBeNull();
+    expect(within(screen.getByTestId('calc-stats')).getByText('1 of 1 day')).toBeTruthy();
+  });
+
+  it('lists nights at 360 dp and font scale 1.3 without fixed widths', async () => {
+    Object.assign(mockWindow, { width: 360, fontScale: 1.3 });
+    const points = Array.from({ length: 3 }, () => ({ inUse: 50, option: 54, reference: null }));
+    await render(view({ calculation: ready(series(points)) }));
+    const row = screen.getAllByTestId(/^calc-night-/)[0];
+    expect(row).toBeDefined();
+    expect(JSON.stringify(StyleSheet.flatten(row?.props.style))).not.toMatch(/"width"/);
   });
 
   it('says there is no visible difference only when no day changes band', async () => {
