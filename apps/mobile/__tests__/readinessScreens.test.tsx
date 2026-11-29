@@ -6,10 +6,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import type { ReactNode } from 'react';
 import { ScrollView } from 'react-native';
 
-import { addDays, visibleReadiness } from '@/data/derived';
+import { addDays } from '@/data/derived';
 import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
-import type { JournalAnswer } from '@/data/userData';
-import { defaultUserData } from '@/data/userData';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
@@ -18,7 +16,7 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
-  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: (href: unknown) => mockReplace(href), canGoBack: () => true },
+  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: (href: unknown) => mockReplace(href), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
@@ -29,8 +27,6 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import ReadinessScreen from '@/app/readiness/index';
-import RecoveryTrendsScreen from '@/app/recovery/trends';
-import ImpactsScreen from '@/app/recovery/impacts';
 import MetricDetailScreen from '@/app/recovery/metric/[metric]';
 
 const days = createFixtureDays(FIXTURE_NOW);
@@ -61,12 +57,12 @@ describe('Readiness screen', () => {
     expect(screen.getByTestId('readiness-verdict')).toHaveTextContent('Your body has recovered well. A good day to push.');
     await fireEvent.press(screen.getByTestId('row-hrv'));
     expect(mockPush).toHaveBeenCalledWith(`/recovery/metric/hrv?day=${day}`);
-    expect(screen.getByTestId('past-day-label')).toHaveTextContent(formatLongDay(day ?? '', 'en'));
+    expect(screen.getByTestId('range-label')).toHaveTextContent(formatLongDay(day ?? '', 'en'));
   });
 
-  it('shows no date line for today', async () => {
+  it('shows the latest day on the range bar', async () => {
     await render(withAppData(<ReadinessScreen />));
-    expect(screen.queryByTestId('past-day-label')).toBeNull();
+    expect(screen.getByTestId('range-label')).toHaveTextContent(formatLongDay(days[days.length - 1]?.day ?? '', 'en'));
   });
 
   it('praises a high score', async () => {
@@ -130,33 +126,41 @@ describe('Readiness screen', () => {
     expect(screen.getByTestId('row-temp-caption')).toHaveTextContent('Change from your baseline');
   });
 
-  it('links impacts and trends and draws the last seven days', async () => {
+  it('links impacts and the Week range and draws the last seven days', async () => {
     await render(withAppData(<ReadinessScreen />));
     expect(screen.getAllByTestId(/^chart-readiness-week-/)).toHaveLength(7);
     await fireEvent.press(screen.getByTestId('link-impacts'));
-    expect(mockPush).toHaveBeenCalledWith('/recovery/impacts');
+    expect(mockPush).toHaveBeenCalledWith('/journal?tab=impacts');
     await fireEvent.press(screen.getByTestId('link-trends'));
-    expect(mockPush).toHaveBeenCalledWith('/recovery/trends');
+    expect(screen.getByTestId('readiness-range')).toBeTruthy();
   });
 
   it('keeps the signed contributions, the explanation and the level note', async () => {
     await render(withAppData(<ReadinessScreen />));
     expect(screen.getByTestId('card-contributions')).toBeTruthy();
     expect(screen.getByText('How it is computed')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('row-method'));
+    expect(screen.getByTestId('method-sheet')).toBeTruthy();
     expect(screen.getByTestId('readiness-level')).toHaveTextContent(/not measured yet/);
     await fireEvent.press(screen.getByTestId('readiness-about'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
   });
 });
 
-describe('Readiness trends', () => {
+describe('Readiness Week to Year ranges', () => {
+  const sundayDays = createFixtureDays(new Date('2026-11-29T12:00:00Z'));
+
+  beforeEach(() => {
+    mockParams = { range: 'week' };
+  });
+
   function trendDays(values: ReadonlyArray<number | null>) {
-    const tail = days.slice(-values.length);
+    const tail = sundayDays.slice(-values.length);
     return tail.map((d, i) => ({ ...d, readiness: { ...d.readiness, value: values[i] ?? null, reason: values[i] === null ? 'no-data' : null }, readinessCalibrating: false }));
   }
 
   it('draws a bar per day with an average and a band split', async () => {
-    await render(withAppData(<RecoveryTrendsScreen />, 'en', { days: trendDays([71, 48, 29, 80, 66, 54, 62]) }));
+    await render(withAppData(<ReadinessScreen />, 'en', { days: trendDays([71, 48, 29, 80, 66, 54, 62]) }));
     expect(screen.getAllByTestId(/^chart-readiness-\d{4}/)).toHaveLength(7);
     expect(screen.getByTestId('avg-readiness')).toHaveTextContent('avg 59%');
     expect(screen.getByTestId('count-high')).toHaveTextContent('2 high days');
@@ -169,7 +173,7 @@ describe('Readiness trends', () => {
   it('asks the coach about the lowest day', async () => {
     const data = trendDays([71, 48, 29, 80, 66, 54, 62]);
     const lowDay = data[2]?.day ?? '';
-    await render(withAppData(<RecoveryTrendsScreen />, 'en', { days: data }));
+    await render(withAppData(<ReadinessScreen />, 'en', { days: data }));
     const weekday = new Date(`${lowDay}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
     const question = `What dragged ${weekday} down?`;
     expect(screen.getByTestId('trends-coach')).toHaveTextContent(question);
@@ -178,51 +182,10 @@ describe('Readiness trends', () => {
   });
 
   it('averages per week on the month view', async () => {
-    await render(withAppData(<RecoveryTrendsScreen />));
-    await fireEvent.press(screen.getByRole('tab', { name: '1M' }));
+    await render(withAppData(<ReadinessScreen />));
+    await fireEvent.press(screen.getByTestId('range-month'));
     expect(screen.getByText('Weekly average')).toBeTruthy();
     expect(screen.getAllByTestId(/^chart-readiness-\d{4}/).length).toBeLessThanOrEqual(6);
-  });
-});
-
-describe('Readiness impacts', () => {
-  function taggedJournal(): Record<string, Record<string, JournalAnswer>> {
-    const journal: Record<string, Record<string, JournalAnswer>> = {};
-    const scored = days.map((d) => visibleReadiness(d).value).filter((v): v is number => v !== null).sort((a, b) => a - b);
-    const median = scored[Math.floor(scored.length / 2)] ?? 60;
-    let tagged = 0;
-    for (const d of days) {
-      const value = visibleReadiness(d).value;
-      if (value === null) continue;
-      journal[addDays(d.day, -1)] = { sauna: value >= median, alcohol: value < median ? 2 : 0, ...(tagged < 2 ? { 'late-meal': true } : {}) };
-      tagged += 1;
-    }
-    return journal;
-  }
-
-  it('ranks journal behaviours by their effect on next-day readiness', async () => {
-    await render(withAppData(<ImpactsScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, journal: taggedJournal() } }));
-    expect(screen.getByTestId('behaviour-sauna-value')).toHaveTextContent(/^\+\d+%$/);
-    expect(screen.getByTestId('behaviour-alcohol-value')).toHaveTextContent(/^−\d+%$/);
-    expect(screen.getByTestId('behaviour-sauna-caption')).toHaveTextContent(/^\d+ logged days · (High|Medium|Low) confidence$/);
-    expect(screen.getByTestId('behaviour-sauna-bar')).toBeTruthy();
-    expect(screen.getByTestId('needs-late-meal')).toHaveTextContent('Late meal: 2 of 5 days logged.');
-    expect(screen.queryByTestId('needs-melatonin')).toBeNull();
-  });
-
-  it('explains how impacts work from the header', async () => {
-    await render(withAppData(<ImpactsScreen />));
-    await fireEvent.press(screen.getByTestId('impacts-info'));
-    expect(within(screen.getByTestId('impacts-info-sheet')).getByText('Correlation, not proof')).toBeTruthy();
-  });
-
-  it('sends an empty journal to the journal and keeps the computed impacts', async () => {
-    await render(withAppData(<ImpactsScreen />));
-    expect(screen.getByTestId('behaviours-empty')).toBeTruthy();
-    expect(screen.queryByTestId('needs-more')).toBeNull();
-    expect(screen.getAllByTestId(/^impact-(sleep|load)$/).length).toBeGreaterThan(0);
-    await fireEvent.press(screen.getByText('Open journal'));
-    expect(mockPush).toHaveBeenCalledWith('/journal');
   });
 });
 
@@ -477,14 +440,14 @@ describe('Readiness 7-day HRV and unusual night', () => {
     }
   });
 
-  it('puts the unusual night above the load target and the 7-day HRV below it', async () => {
+  it('puts the unusual night above the load target and the 7-day HRV below the contributors', async () => {
     await render(withAppData(<ReadinessScreen />, 'en', { days: withRecords({ [lastIndex]: trendRecord({}) }, flagRecord('first')) }));
     const ids = idsOf(screen.toJSON());
     const at = (id: string): number => ids.indexOf(id);
     expect(at('card-unusual-night')).toBeGreaterThan(-1);
     expect(at('card-unusual-night')).toBeLessThan(at('card-load-target'));
-    expect(at('card-load-target')).toBeLessThan(at('card-hrv-trend'));
-    expect(at('card-hrv-trend')).toBeLessThan(at('card-vs-baseline'));
+    expect(at('card-load-target')).toBeLessThan(at('card-vs-baseline'));
+    expect(at('card-vs-baseline')).toBeLessThan(at('card-hrv-trend'));
   });
 
   it('the flag explains itself in place', async () => {

@@ -11,9 +11,11 @@ import { todayIso } from '@/lib/format';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
+let mockParams: Record<string, string> = {};
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -31,8 +33,6 @@ import BreathingScreen from '@/app/health/breathing';
 import { blobPath } from '@/ui/health/BreathBlob';
 import HealthTab from '@/app/(tabs)/health';
 import JournalScreen from '@/app/journal/index';
-import JournalInsightsScreen from '@/app/journal/insights';
-import JournalTrendsScreen from '@/app/journal/trends';
 
 const days = createFixtureDays(FIXTURE_NOW);
 
@@ -256,6 +256,10 @@ describe('health screens', () => {
 });
 
 describe('journal', () => {
+  beforeEach(() => {
+    mockParams = {};
+  });
+
   it('saves answers under the chosen day', async () => {
     const updateUserData = jest.fn().mockResolvedValue(undefined);
     await render(withAppData(<JournalScreen />, 'en', { updateUserData }));
@@ -267,14 +271,16 @@ describe('journal', () => {
   it('shows trends from real journal data', async () => {
     const today = todayIso(new Date());
     const userData = { ...defaultUserData(), journal: { [today]: { sauna: true }, [addDays(today, -1)]: { sauna: false } } };
-    await render(withAppData(<JournalTrendsScreen />, 'en', { userData }));
+    mockParams = { tab: 'history' };
+    await render(withAppData(<JournalScreen />, 'en', { userData }));
     expect(screen.getByText('Yes on 1 of 2 answered days')).toBeTruthy();
   });
 
   it('asks for more entries instead of inventing insights', async () => {
     const today = todayIso(new Date());
     const userData = { ...defaultUserData(), journal: { [addDays(today, -1)]: { sauna: true } } };
-    await render(withAppData(<JournalInsightsScreen />, 'en', { userData }));
+    mockParams = { tab: 'impacts' };
+    await render(withAppData(<JournalScreen />, 'en', { userData }));
     expect(screen.getAllByText(/Needs more entries/).length).toBeGreaterThan(0);
   });
 });

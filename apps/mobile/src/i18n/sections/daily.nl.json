@@ -251,6 +251,7 @@
   "readinessx.impactsIntro": "Vergelijkt je paraatheid de volgende dag na hogere en lagere dagen, alleen met je eigen vastgelegde data.",
   "readinessx.impactsEmptyTitle": "Nog niet genoeg data",
   "readinessx.impactsEmptyBody": "Een vergelijking heeft minstens vier dagen aan elke kant van je eigen mediaan nodig. Je hebt nu {days} dagen.",
+  "readinessx.impactsEmptyBodyOne": "Een vergelijking heeft minstens vier dagen aan elke kant van je eigen mediaan nodig. Je hebt nu 1 dag.",
   "readinessx.impact.loadTitle": "Belasting de dag ervoor",
   "readinessx.impact.sleepTitle": "Slaap de dag ervoor",
   "readinessx.impact.diff": "{value} punten de volgende dag",

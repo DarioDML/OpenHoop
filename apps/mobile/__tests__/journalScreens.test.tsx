@@ -3,8 +3,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 
 import JournalCustomizeScreen from '@/app/journal/customize';
 import JournalScreen from '@/app/journal/index';
-import JournalInsightsScreen from '@/app/journal/insights';
-import JournalTrendsScreen from '@/app/journal/trends';
 import { addDays } from '@/data/derived';
 import { JOURNAL_CATEGORIES, JOURNAL_QUESTIONS } from '@/data/journalQuestions';
 import { defaultUserData } from '@/data/userData';
@@ -15,10 +13,11 @@ import { FIXTURE_NOW, withAppData } from './support/appData';
 import { createFixtureDays } from '@/data/fixtureSource';
 
 const mockPush = jest.fn();
+let mockParams: Record<string, string | undefined> = {};
 
 jest.mock('expo-router', () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -31,6 +30,7 @@ const base = { ...defaultUserData(), onboardingDone: true };
 
 beforeEach(() => {
   mockPush.mockClear();
+  mockParams = {};
 });
 
 describe('journal day screen', () => {
@@ -69,8 +69,8 @@ describe('journal day screen', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/journal/log', params: { day: yesterday } });
     await fireEvent.press(screen.getByTestId('journal-edit'));
     expect(mockPush).toHaveBeenCalledWith('/journal/customize');
-    await fireEvent.press(screen.getByTestId('journal-trends'));
-    expect(mockPush).toHaveBeenCalledWith('/journal/trends');
+    await fireEvent.press(screen.getByTestId('journal-tab-history'));
+    expect(screen.getByTestId('journal-history')).toBeTruthy();
   });
 
   it('also shows answers saved for behaviours that are not in the journal, such as voice entries', async () => {
@@ -135,7 +135,11 @@ describe('customize journal', () => {
   });
 });
 
-describe('behaviour trends screen', () => {
+describe('behaviour history segment', () => {
+  beforeEach(() => {
+    mockParams = { tab: 'history' };
+  });
+
   function journalFor(today: string) {
     const out: Record<string, Record<string, boolean>> = {};
     for (let i = 1; i <= 3; i++) out[addDays(today, -i)] = { 'read-before-sleep': true, sauna: i === 2 };
@@ -145,7 +149,7 @@ describe('behaviour trends screen', () => {
 
   it('shows streak, month, best, the calendar and weekly bars for one behaviour', async () => {
     const today = todayIso(new Date());
-    await render(withAppData(<JournalTrendsScreen />, 'en', { userData: { ...base, journal: journalFor(today) } }));
+    await render(withAppData(<JournalScreen />, 'en', { userData: { ...base, journal: journalFor(today) } }));
     expect(screen.getByTestId('trend-title')).toHaveTextContent('Read before sleep');
     expect(screen.getByLabelText('Streak: 3')).toBeTruthy();
     expect(screen.getByLabelText('Best: 3')).toBeTruthy();
@@ -158,7 +162,7 @@ describe('behaviour trends screen', () => {
 
   it('switches behaviour from the picker and the overview', async () => {
     const today = todayIso(new Date());
-    await render(withAppData(<JournalTrendsScreen />, 'en', { userData: { ...base, journal: journalFor(today) } }));
+    await render(withAppData(<JournalScreen />, 'en', { userData: { ...base, journal: journalFor(today) } }));
     await fireEvent.press(screen.getByTestId('trend-pick-sauna'));
     expect(screen.getByTestId('trend-title')).toHaveTextContent('Sauna');
     expect(screen.getByLabelText('Streak: 0')).toBeTruthy();
@@ -168,13 +172,17 @@ describe('behaviour trends screen', () => {
   });
 
   it('keeps the honest empty state without answers', async () => {
-    await render(withAppData(<JournalTrendsScreen />, 'en', { userData: base }));
+    await render(withAppData(<JournalScreen />, 'en', { userData: base }));
     expect(screen.getByTestId('trends-empty')).toBeTruthy();
     expect(screen.queryByTestId('trend-stats')).toBeNull();
   });
 });
 
-describe('behaviour insights screen', () => {
+describe('behaviour impacts segment', () => {
+  beforeEach(() => {
+    mockParams = { tab: 'impacts' };
+  });
+
   const days = createFixtureDays(FIXTURE_NOW);
 
   function journal(): Record<string, Record<string, boolean>> {
@@ -186,22 +194,22 @@ describe('behaviour insights screen', () => {
   }
 
   it('ranks behaviours by effect and lists the ones that need more logs', async () => {
-    await render(withAppData(<JournalInsightsScreen />, 'en', { days, userData: { ...base, journal: journal() } }));
-    expect(screen.getByTestId('insights-ranked')).toBeTruthy();
-    expect(screen.getByTestId('insight-sauna-effect')).toHaveTextContent(/%$/);
-    expect(screen.getByTestId('insight-sauna-bar')).toBeTruthy();
-    expect(screen.getByTestId('insight-needs-cold-plunge')).toHaveTextContent(/3 of 5 days logged/);
+    await render(withAppData(<JournalScreen />, 'en', { days, userData: { ...base, journal: journal() } }));
+    expect(screen.getByTestId('impacts-ranked')).toBeTruthy();
+    expect(screen.getByTestId('behaviour-sauna-value')).toHaveTextContent(/%$/);
+    expect(screen.getByTestId('behaviour-sauna-bar')).toBeTruthy();
+    expect(screen.getByTestId('needs-cold-plunge')).toHaveTextContent(/3 of 5 days logged/);
     expect(screen.getByText(/Needs more entries/)).toBeTruthy();
     expect(screen.getByText(/the morning after days with and without/)).toBeTruthy();
   });
 
   it('switches the outcome between readiness, sleep and HRV', async () => {
-    await render(withAppData(<JournalInsightsScreen />, 'en', { days, userData: { ...base, journal: journal() } }));
-    const readiness = String(screen.getByTestId('insight-sauna').props.accessibilityLabel);
+    await render(withAppData(<JournalScreen />, 'en', { days, userData: { ...base, journal: journal() } }));
+    const readiness = String(screen.getByTestId('behaviour-sauna').props.accessibilityLabel);
     expect(readiness).toContain('readiness');
-    await fireEvent.press(screen.getByTestId('insights-tab-hrv'));
-    expect(String(screen.getByTestId('insight-sauna').props.accessibilityLabel)).toContain('HRV');
-    await fireEvent.press(screen.getByTestId('insights-tab-sleepScore'));
-    expect(String(screen.getByTestId('insight-sauna').props.accessibilityLabel)).toContain('sleep score');
+    await fireEvent.press(screen.getByTestId('impacts-metric-hrv'));
+    expect(String(screen.getByTestId('behaviour-sauna').props.accessibilityLabel)).toContain('HRV');
+    await fireEvent.press(screen.getByTestId('impacts-metric-sleepScore'));
+    expect(String(screen.getByTestId('behaviour-sauna').props.accessibilityLabel)).toContain('sleep score');
   });
 });

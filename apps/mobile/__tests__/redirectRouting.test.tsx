@@ -8,6 +8,10 @@ import PrivacyRedirect from '@/app/settings/privacy';
 import EditProfileRedirect from '@/app/profile/edit';
 import DeveloperRedirect from '@/app/settings/developer';
 import SelfTestRedirect from '@/app/settings/selftest';
+import RecoveryImpactsRedirect from '@/app/recovery/impacts';
+import RecoveryTrendsRedirect from '@/app/recovery/trends';
+import JournalInsightsRedirect from '@/app/journal/insights';
+import JournalTrendsRedirect from '@/app/journal/trends';
 
 function TrainingStub() {
   return <Text testID="training-stub">Training</Text>;
@@ -77,5 +81,41 @@ describe('a saved developer link', () => {
     await renderRouter({ 'settings/selftest': SelfTestRedirect, 'band/diagnostics': DiagnosticsStub }, { initialUrl: '/settings/selftest' });
     expect(await screen.findByTestId('diagnostics-stub')).toBeTruthy();
     expect(screen).toHavePathname('/band/diagnostics');
+  });
+});
+
+function ReadinessStub() {
+  return <Text testID="readiness-stub">Readiness</Text>;
+}
+
+function JournalStub() {
+  return <Text testID="journal-stub">Journal</Text>;
+}
+
+describe('saved Readiness and Journal links', () => {
+  it('a readiness trends link ends on the Week range of Readiness for the same day', async () => {
+    await renderRouter({ 'recovery/trends': RecoveryTrendsRedirect, 'readiness/index': ReadinessStub }, { initialUrl: '/recovery/trends?day=2026-11-28' });
+    expect(await screen.findByTestId('readiness-stub')).toBeTruthy();
+    expect(screen).toHavePathname('/readiness');
+    expect(screen).toHaveSearchParams({ day: '2026-11-28', range: 'week' });
+  });
+
+  it('a what-affects-readiness link ends on Impacts', async () => {
+    await renderRouter({ 'recovery/impacts': RecoveryImpactsRedirect, 'journal/index': JournalStub }, { initialUrl: '/recovery/impacts?day=2026-11-28' });
+    expect(await screen.findByTestId('journal-stub')).toBeTruthy();
+    expect(screen).toHavePathname('/journal');
+    expect(screen).toHaveSearchParams({ day: '2026-11-28', tab: 'impacts' });
+  });
+
+  it('a behaviour insights link ends on Impacts', async () => {
+    await renderRouter({ 'journal/insights': JournalInsightsRedirect, 'journal/index': JournalStub }, { initialUrl: '/journal/insights' });
+    expect(await screen.findByTestId('journal-stub')).toBeTruthy();
+    expect(screen).toHaveSearchParams({ tab: 'impacts' });
+  });
+
+  it('a behaviour trends link ends on History with its behaviour kept', async () => {
+    await renderRouter({ 'journal/trends': JournalTrendsRedirect, 'journal/index': JournalStub }, { initialUrl: '/journal/trends?q=sauna' });
+    expect(await screen.findByTestId('journal-stub')).toBeTruthy();
+    expect(screen).toHaveSearchParams({ q: 'sauna', tab: 'history' });
   });
 });
