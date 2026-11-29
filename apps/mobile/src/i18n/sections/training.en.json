@@ -29,7 +29,7 @@
   "training.calories.days": "Calories per day",
   "training.calories.average": "Average per day",
   "training.calories.none": "No calorie estimate in this period yet.",
-  "training.recovery.history": "All readings",
+  "training.recovery.history": "Best reading per day",
   "training.recovery.historyNone": "No readings yet.",
   "training.recovery.row": "{noun} · from {peak} bpm",
   "training.recovery.rowValues": "−{hrr60} after 1 min · −{hrr120} after 2 min",

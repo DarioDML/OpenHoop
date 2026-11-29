@@ -37,6 +37,7 @@ describe('Training › Heart-rate recovery', () => {
     const list = withReadings(4);
     await render(withAppData(<RecoveryScreen />, 'en', { days: list }));
     expect(screen.getByTestId('card-hr-recovery')).toBeTruthy();
+    expect(screen.getByText('Best reading per day')).toBeTruthy();
     const rows = within(screen.getByTestId('hrr-history'));
     const newest = list[list.length - 1];
     const oldest = list[0];

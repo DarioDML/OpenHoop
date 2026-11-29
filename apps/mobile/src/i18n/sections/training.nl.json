@@ -29,7 +29,7 @@
   "training.calories.days": "Calorieën per dag",
   "training.calories.average": "Gemiddeld per dag",
   "training.calories.none": "Nog geen calorieschatting in deze periode.",
-  "training.recovery.history": "Alle metingen",
+  "training.recovery.history": "Beste meting per dag",
   "training.recovery.historyNone": "Nog geen metingen.",
   "training.recovery.row": "{noun} · vanaf {peak} bpm",
   "training.recovery.rowValues": "−{hrr60} na 1 min · −{hrr120} na 2 min",
