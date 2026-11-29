@@ -50,7 +50,7 @@ function Shortcuts() {
         <ListRow icon={tile(colors, 'journal', 'purple')} title={t('more.journal')} href="/journal" testID="you-journal" />
         <ListRow icon={tile(colors, 'alarm', 'purple')} title={t('more.sleepPlanner')} href="/sleep/tonight" testID="you-sleep-planner" />
         <ListRow icon={tile(colors, 'dumbbell', 'load')} title={t('more.strength')} href="/strength" testID="you-strength" />
-        <ListRow icon={tile(colors, 'report', 'plain')} title={t('more.reports')} href="/plan/weekly-report" testID="you-reports" />
+        <ListRow icon={tile(colors, 'report', 'plain')} title={t('more.reports')} href="/week" testID="you-reports" />
         <ListRow
           testID="community-share"
           icon={tile(colors, 'share')}
@@ -58,7 +58,7 @@ function Shortcuts() {
           subtitle={shareHref === null ? t('community.noActivity') : t('community.shareActivityBody')}
           href={shareHref ?? undefined}
         />
-        <ListRow testID="community-report" icon={tile(colors, 'file')} title={t('community.shareReport')} subtitle={t('community.reportBody')} href="/plan/weekly-report" />
+        <ListRow testID="community-report" icon={tile(colors, 'file')} title={t('community.shareReport')} subtitle={t('community.reportBody')} href="/week" />
       </ListGroup>
     </>
   );

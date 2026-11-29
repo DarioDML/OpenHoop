@@ -48,6 +48,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'todayLayout', section: 'today', label: 'set.todayLayout', sub: 'set.todayLayout.sub', keywords: ['set.kw.todayLayout'], control: 'link', href: '/home/customize' },
   { id: 'restoreLayout', section: 'today', label: 'set.restoreLayout', sub: 'set.restoreLayout.sub', keywords: ['set.kw.todayLayout'], control: 'button' },
   { id: 'widgets', section: 'today', label: 'set.widgets', sub: 'set.widgets.sub', keywords: ['set.kw.widgets'], control: 'link', href: '/home/widgets' },
+  { id: 'weekReview', section: 'today', label: 'set.weekReview', sub: 'set.weekReview.sub', keywords: ['set.kw.weekReview'], control: 'link', href: '/week' },
   { id: 'widgetValues', section: 'today', label: 'set.widgetValues', sub: 'set.widgetValues.sub', keywords: ['set.kw.widgets'], control: 'toggle' },
 
   { id: 'editProfile', section: 'profile', label: 'set.editProfile', sub: 'set.editProfile.sub', keywords: ['set.kw.profile'], control: 'link', href: '/you/edit' },
@@ -135,6 +136,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
 export const SEARCH_ONLY: ReadonlySet<string> = new Set([
   'editProfile',
   'achievements',
+  'weekReview',
   'name',
   'goals',
   'testHaptics',
