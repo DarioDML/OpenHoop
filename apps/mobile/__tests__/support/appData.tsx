@@ -7,6 +7,7 @@ import { IDLE_CALCULATION } from '@/data/calculationChoice';
 import type { AlarmActions, AppData, BandActions, EcgActions, Language, LiveData, LiveDataStore, MotionActions, RawStreamActions, StrengthActions } from '@/data/types';
 import { defaultHealthConnectState } from '@/data/healthConnectState';
 import { defaultUserData } from '@/data/userData';
+import { ViewRangeProvider } from '@/data/ViewRangeProvider';
 
 import { ExplainProvider } from '@/ui/explain/ExplainProvider';
 
@@ -188,9 +189,11 @@ export function withAppData(children: ReactNode, language: Language = 'en', over
   return (
     <LiveDataContext.Provider value={staticLiveStore(fixtureLiveData(overrides))}>
       <AppDataContext.Provider value={fixtureAppData(language, overrides)}>
-        <StravaHost controller={makeStrava().controller}>
-          <ExplainProvider now={nowS === undefined ? undefined : () => nowS}>{children}</ExplainProvider>
-        </StravaHost>
+        <ViewRangeProvider>
+          <StravaHost controller={makeStrava().controller}>
+            <ExplainProvider now={nowS === undefined ? undefined : () => nowS}>{children}</ExplainProvider>
+          </StravaHost>
+        </ViewRangeProvider>
       </AppDataContext.Provider>
     </LiveDataContext.Provider>
   );
