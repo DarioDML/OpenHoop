@@ -177,7 +177,7 @@ Body age is two separate estimates (level C), never merged into one number:
 - Phenotypic Age: Levine et al., "An epigenetic biomarker of aging for lifespan and healthspan", Aging 2018;10(4):573-591, with the equations as corrected in Liu et al., PLoS Med 2018;15(12):e1002718 (correction 2019) and the unrounded constants of the BioAge R package (Kwon and Belsky, GeroScience 2021). It uses the newest albumin, creatinine, glucose, CRP (ln, mg/dL), lymphocyte %, MCV, RDW, alkaline phosphatase and white blood cell count you entered, all within 90 days of the newest one, and your age in the year of that newest draw. A missing or older marker is listed instead of a number, and a CRP of 0 is refused because ln(0) does not exist.
 ## Health report
 
-The health report is a PDF of the last 30 or 90 days that you can share with your doctor. It is made on the phone with `expo-print` from HTML that contains no network references, and is handed to the system share sheet. The temporary file is deleted after sharing and any leftover is removed at the next start. You choose the period, the sections and whether your name is on it. For each value it shows the average, the range, the trend, the coverage (days with data out of the days in the period) and the parity level of the value. Averages and ranges keep the level of the value they summarise. The trend compares the mean of the first half of the values with the mean of the second half and calls it rising or falling only when the difference is larger than the noise of the series (twice the standard deviation divided by the square root of the number of values), and needs at least 6 values. When there is no value, the report shows the reason, not a number. It ends with: not a medical device, OpenHoop's own estimates, generated on the date on this phone.
+The health report is a PDF of the last 30 or 90 days that you can keep or share. It is made on the phone with `expo-print` from HTML that contains no network references, and is handed to the system share sheet. The temporary file is deleted after sharing and any leftover is removed at the next start. You choose the period, the sections and whether your name is on it. For each value it shows the average, the range, the trend, the coverage (days with data out of the days in the period) and the parity level of the value. Averages and ranges keep the level of the value they summarise. The trend compares the mean of the first half of the values with the mean of the second half and calls it rising or falling only when the difference is larger than the noise of the series (twice the standard deviation divided by the square root of the number of values), and needs at least 6 values. When there is no value, the report shows the reason, not a number. It ends with: not a medical device, OpenHoop's own estimates, generated on the date on this phone.
 
 ## Privacy
 
@@ -269,7 +269,16 @@ What goes in: the raw band records of the chosen days in the format of wearable5
 
 What stays out: your name and profile, the serial number, Bluetooth address and name of the band and its battery pack (and every raw record that carries them), every piece of a band log line that names one of them or that cannot be read whole, records from before you started wearing the band, journal answers, notes, GPS routes, coach chats, cycle tracking, lab results, body measurements and every other day.
 
-Dates and times are real, because every raw record carries the band's clock. The issue is public, linked to your GitHub account and cannot be taken back. Donated data is shared under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): anyone may use it for anything.
+Dates and times are real, because every raw record carries the band's clock. That makes the files personal data about your health, even without your name. The issue is public and linked to your GitHub account. Donated data is shared under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): anyone may use it for anything.
+
+Your rights over a donation:
+
+- **Who is responsible.** The maintainer of this repository (GitHub user DarioDML, an individual in Belgium) receives the donations and uses them only to fit and check OpenHoop's models.
+- **Legal basis.** Your explicit consent (GDPR article 9(2)(a)), given with the checkbox in the app and in the issue form.
+- **Withdrawing.** You can withdraw at any time, without a reason: comment on your issue, or open an issue titled "Privacy request" and leave the data out of it. The maintainer then deletes the issue, deletes his own copies and leaves your data out of every later fit.
+- **Limits you should know before you post.** A file attached on GitHub can stay reachable through its direct link until GitHub removes it on request. Copies that other people made in the meantime cannot be recalled.
+- **How long.** Donations are kept until you withdraw or the project ends.
+- **Other rights.** You can ask for a copy or a correction in the same way, and you can complain to your data protection authority (in Belgium the Gegevensbeschermingsautoriteit).
 
 ## More documents
 

@@ -6,8 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Everything in this issue is public and stays public. It is linked to your GitHub account.
+        Everything in this issue is public and linked to your GitHub account. The files hold health data.
         Donated data is shared under CC0 1.0: anyone may use it for anything.
+        You can withdraw at any time: comment here or open an issue titled "Privacy request", and the maintainer deletes this issue and his copies. Copies that others already made cannot be recalled. The README section "Donate your data" has the details.
   - type: textarea
     id: summary
     attributes:
@@ -27,5 +28,5 @@ body:
     attributes:
       label: Consent
       options:
-        - label: I understand this is public, linked to my GitHub account, cannot be taken back, and shared under CC0 1.0.
+        - label: I consent to the health data in these files being published here, linked to my GitHub account, and used to improve OpenHoop, under CC0 1.0. I can have this issue deleted later, but copies others made stay.
           required: true
