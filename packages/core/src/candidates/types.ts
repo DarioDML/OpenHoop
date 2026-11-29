@@ -7,8 +7,11 @@ export function isCandidateMetric(value: string): value is CandidateMetric {
   return (CANDIDATE_METRICS as readonly string[]).includes(value);
 }
 
+export type FirstDiffers = { kind: 'any-night' } | { kind: 'after-nights'; nights: number } | { kind: 'observed-max' };
+
 export interface AlgoVersion<I, O> {
   algo: string;
+  firstDiffers?: FirstDiffers;
   run(input: I): O;
 }
 

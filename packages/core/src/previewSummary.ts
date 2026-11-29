@@ -6,7 +6,7 @@ import type { VendorCycle, VendorData, VendorSleep } from './vendorImport';
 
 export const PREVIEW_DAYS = 90;
 export const PREVIEW_WINDOWS = [30, 90] as const;
-export const PREVIEW_MIN_DAYS = 14;
+export const PREVIEW_SETTLED_DAYS = 7;
 export const PAIR_WINDOW_S = 3 * 3_600;
 
 const DAY_MS = 86_400_000;
@@ -43,8 +43,8 @@ export interface LargestChange {
 export interface PreviewSummary {
   windowDays: number;
   pairedDays: number;
-  state: 'ready' | 'not-enough' | 'no-difference';
-  neededDays: number;
+  state: 'ready' | 'no-pairs' | 'no-difference';
+  settled: boolean;
   meanDifference: number | null;
   bandChanges: number;
   bandMoves: readonly BandMove[];
@@ -168,16 +168,24 @@ export function summarisePreview(series: PreviewSeries, windowDays: number, band
     const move = moves.get(key) ?? { from: before, to: after, days: 0 };
     moves.set(key, { ...move, days: move.days + 1 });
   });
-  const neededDays = Math.max(0, PREVIEW_MIN_DAYS - pairedDays);
-  if (neededDays > 0) return { windowDays, pairedDays, state: 'not-enough', neededDays, meanDifference: null, bandChanges: 0, bandMoves: [], largest: null };
+  const settled = pairedDays >= PREVIEW_SETTLED_DAYS;
+  if (pairedDays === 0) return { windowDays, pairedDays, state: 'no-pairs', settled, meanDifference: null, bandChanges: 0, bandMoves: [], largest: null };
   return {
     windowDays,
     pairedDays,
     state: visible || bandChanges > 0 ? 'ready' : 'no-difference',
-    neededDays,
+    settled,
     meanDifference: sum / pairedDays,
     bandChanges,
     bandMoves: [...moves.values()].sort((a, b) => b.days - a.days),
     largest,
   };
+}
+
+export function recentNights(points: readonly PreviewPoint[], count: number): PreviewPoint[] {
+  return points.slice(-count).reverse();
+}
+
+export function nightsWithValue(series: PreviewSeries): number {
+  return series.points.filter((p) => p.inUse !== null).length;
 }

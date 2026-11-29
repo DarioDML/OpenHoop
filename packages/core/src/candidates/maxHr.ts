@@ -15,6 +15,7 @@ function hasExplicitMax(profile: Profile): boolean {
 
 export const MAX_HR_OBSERVED: AlgoVersion<MaxHrInput, number> = {
   algo: CANDIDATE_ALGO.maxHr,
+  firstDiffers: { kind: 'observed-max' },
   run: ({ profile, year }) => {
     const formula = effectiveMaxHr(profile, year);
     const observed = profile.observedMaxHr;
