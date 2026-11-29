@@ -8,6 +8,8 @@ export type RedirectTarget =
   | '/band/raw'
   | '/health/metrics'
   | '/readiness'
+  | '/sleep'
+  | '/sleep/tonight'
   | '/training'
   | '/training/steps'
   | '/training/target'

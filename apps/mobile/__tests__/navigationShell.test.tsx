@@ -221,7 +221,7 @@ describe('You', () => {
       ['profile-edit', '/you/edit'],
       ['profile-achievements', '/you/achievements'],
       ['you-journal', '/journal'],
-      ['you-sleep-planner', '/sleep/planner'],
+      ['you-sleep-planner', '/sleep/tonight'],
       ['you-reports', '/plan/weekly-report'],
       ['setting-row-widgets', '/home/widgets'],
       ['setting-row-todayLayout', '/home/customize'],

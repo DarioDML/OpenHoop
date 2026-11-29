@@ -19,8 +19,11 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import HapticAlarmScreen from '@/app/sleep/alarm';
-import SleepPlannerScreen from '@/app/sleep/planner';
+import { AlarmSection } from '@/ui/sleep/tonight/AlarmSection';
+import { PlannerSection } from '@/ui/sleep/tonight/PlannerSection';
+
+const HapticAlarmScreen = () => <AlarmSection fromPlanner={null} />;
+const SleepPlannerScreen = () => <PlannerSection onAlarm={() => undefined} />;
 
 const PLAN: AlarmPlan = { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 6 * 60 + 45 };
 

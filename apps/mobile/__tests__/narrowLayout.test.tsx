@@ -40,7 +40,7 @@ import LoadScreen from '@/app/(tabs)/training';
 import WelcomeScreen from '@/app/onboarding/index';
 import { ConnectionSettings } from '@/ui/settings/sections/ConnectionSettings';
 import VitalsScreen from '@/app/health/vitals';
-import HapticAlarmScreen from '@/app/sleep/alarm';
+import { AlarmSection } from '@/ui/sleep/tonight/AlarmSection';
 import ReadinessScreen from '@/app/readiness/index';
 import { ALGO } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
@@ -197,13 +197,13 @@ describe('Training at S24 size in Dutch', () => {
 describe('alarm actions at S24 size', () => {
   it('stacks Test vibration above Save on a 360dp phone', async () => {
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1 });
-    await render(withAppData(<HapticAlarmScreen />));
+    await render(withAppData(<AlarmSection fromPlanner={null} />));
     expect(screen.getByTestId('alarm-actions')).toHaveStyle({ flexDirection: 'column' });
   });
 
   it('keeps them side by side when both fit', async () => {
     Object.assign(mockWindow, { width: 600, height: 960, fontScale: 1 });
-    await render(withAppData(<HapticAlarmScreen />));
+    await render(withAppData(<AlarmSection fromPlanner={null} />));
     expect(screen.getByTestId('alarm-actions')).toHaveStyle({ flexDirection: 'row' });
   });
 });

@@ -29,7 +29,7 @@ const PRIMARY: ReadonlyArray<Entry> = [
 const SECONDARY: ReadonlyArray<Entry> = [
   { id: 'strength', label: 'home.action.strength', icon: 'dumbbell', tone: 'accent', href: '/strength' },
   { id: 'journal', label: 'home.action.journal', icon: 'journal', tone: 'purple', href: '/journal' },
-  { id: 'planner', label: 'home.action.plannerAlarm', icon: 'alarm', tone: 'purple', href: '/sleep/planner' },
+  { id: 'planner', label: 'home.action.plannerAlarm', icon: 'alarm', tone: 'purple', href: '/sleep/tonight' },
   { id: 'ecg', label: 'home.action.ecg', icon: 'pulse', tone: 'negative', href: '/health/ecg' },
   { id: 'symptoms', label: 'home.action.symptoms', icon: 'clipboard', tone: 'health', href: '/health/symptoms' },
   { id: 'labs', label: 'home.action.labs', icon: 'flask', tone: 'health', href: '/health/labs-upload' },

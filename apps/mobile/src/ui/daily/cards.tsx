@@ -410,7 +410,7 @@ export function MyDayCard({ days, index, actions = true }: MyDayProps) {
           span={`${formatClock(main.onset, day.tzOffsetS)} – ${formatClock(main.offset, day.tzOffsetS)}`}
           fraction={need === null || need <= 0 ? null : main.asleepS / need}
           barColor={colors.metric.sleep}
-          href={`/sleep/last-night?day=${day.day}`}
+          href={`/sleep?day=${day.day}&range=day`}
           a11y={`${t('home.lastSleep')}, ${formatDuration(t, main.asleepS)}`}
         />
       ) : (
@@ -636,10 +636,10 @@ export function AlarmSummary({ testID }: { testID: string }) {
   );
 }
 
-export function AlarmCard({ testID }: { testID: string }) {
+export function AlarmCard({ testID, onPress }: { testID: string; onPress?: () => void }) {
   const { t } = useT();
   return (
-    <Card href="/sleep/alarm" testID={testID} accessibilityLabel={t('home.alarm')} style={{ flex: 1, gap: 6 }}>
+    <Card href={onPress === undefined ? '/sleep/tonight?section=alarm' : undefined} onPress={onPress} testID={testID} accessibilityLabel={t('home.alarm')} style={{ flex: 1, gap: 6 }}>
       <AppText variant="capSmall" muted>
         {`${t('home.alarm')} ›`}
       </AppText>
@@ -662,12 +662,12 @@ export function TonightCard({ days, index }: DayProps) {
   else if (bedtime) parts.push(t('home.tonightWake', { wake: bedtime.wake }));
   return (
     <Card testID="card-tonight" style={{ gap: 14 }}>
-      <CardHeader title={t('home.tonight')} action={`${t('home.planner')} ›`} href="/sleep/planner" />
+      <CardHeader title={t('home.tonight')} action={`${t('home.planner')} ›`} href="/sleep/tonight" />
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${t('home.bedtime')}: ${bedtime ? bedtime.bed : t('home.tonightNoBed')}`}
-          onPress={() => router.push('/sleep/planner')}
+          onPress={() => router.push('/sleep/tonight')}
           style={{ flex: 1, gap: 6 }}
           testID="tonight-planner">
           <AppText variant="capSmall" muted>
@@ -686,7 +686,7 @@ export function TonightCard({ days, index }: DayProps) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${t('home.alarm')}: ${value.time ?? t('alarm.status.off')}`}
-          onPress={() => router.push('/sleep/alarm')}
+          onPress={() => router.push('/sleep/tonight?section=alarm')}
           style={{ flex: 1, gap: 6 }}
           testID="tonight-alarm">
           <AppText variant="capSmall" muted>
