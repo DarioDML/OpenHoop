@@ -109,6 +109,16 @@ function BuzzNote({ today }: { today: LoadToday }): ReactElement | null {
   );
 }
 
+function pastAdviceText(t: TFunction, language: Language, today: LoadToday): string {
+  const fmt = (v: number): string => formatLoad(v, language);
+  const view = today.view;
+  if (view === null) return t('loadScreen.advice.calibrating');
+  if (view.status === null) return t('training.target.noLoadDay');
+  if (view.status === 'above') return t('training.target.aboveDay', { high: fmt(view.aim.high) });
+  if (view.status === 'within') return t('training.target.reachedDay', { high: fmt(view.aim.high) });
+  return t('training.target.pastBelow', { low: fmt(view.aim.low), high: fmt(view.aim.high) });
+}
+
 export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
   const { colors } = useTheme();
   const { t, language } = useT();
@@ -117,8 +127,9 @@ export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
   const stacked = !fitsSideBySide(layout, spacing.lg, ACTION_MIN_DP, 2, spacing.sm);
   const advice = readyAdvice(today.value, today.aim, today.trainingHr, today.ref);
   const band = readinessBand(today.readiness);
-  const title = band === null ? t('loadScreen.ready.today') : band === 'low' ? t('loadScreen.ready.easy') : t('loadScreen.ready.perform');
-  const usual = today.targetsHidden ? null : loadTargetBand(days);
+  const past = !today.isToday;
+  const title = band === null ? t(past ? 'training.ready.dayLoad' : 'loadScreen.ready.today') : band === 'low' ? t(past ? 'training.ready.easyDay' : 'loadScreen.ready.easy') : t('loadScreen.ready.perform');
+  const usual = today.targetsHidden ? null : loadTargetBand(days.slice(0, today.index + 1));
   const status = rangeStatus(today.value, usual);
   const fmt = (v: number): string => formatLoad(v, language);
 
@@ -128,9 +139,9 @@ export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
         {title}
       </AppText>
       <AppText variant="body" soft testID="load-ready-advice">
-        {adviceText(t, language, advice, today)}
+        {past ? pastAdviceText(t, language, today) : adviceText(t, language, advice, today)}
       </AppText>
-      {advice.kind === 'below' || advice.kind === 'far' ? (
+      {!past && (advice.kind === 'below' || advice.kind === 'far') ? (
         <AppText variant="caption" muted testID="load-ready-basis">
           {t('loadTarget.basis', { hr: Math.round(today.trainingHr) })}
         </AppText>
@@ -144,16 +155,16 @@ export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
         testID="load-target-card"
         accessibilityRole="link"
         accessibilityLabel={t('loadx.target.title')}
-        onPress={() => router.push('/load/target')}
+        onPress={() => router.push('/training/target')}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md, opacity: pressed ? 0.7 : 1 })}>
         <View style={{ flex: 1, gap: 6 }}>
           <AppText variant="bodyStrong">{t('loadx.target.title')}</AppText>
           {usual ? (
             <>
               <AppText variant="label" muted testID="load-usual-range">
-                {t('loadScreen.usual.range', { low: fmt(usual.low), high: fmt(usual.high) })}
+                {t(past ? 'training.usual.rangeDay' : 'loadScreen.usual.range', { low: fmt(usual.low), high: fmt(usual.high) })}
               </AppText>
-              {status ? <Chip tone={status === 'within' ? 'positive' : 'info'} label={t(`loadScreen.usual.${status}`)} small testID="load-usual-status" /> : null}
+              {status ? <Chip tone={status === 'within' ? 'positive' : 'info'} label={t(past ? `training.usual.${status}Day` : `loadScreen.usual.${status}`)} small testID="load-usual-status" /> : null}
             </>
           ) : (
             <Chip label={t('range.calibrating')} tone="warning" small />

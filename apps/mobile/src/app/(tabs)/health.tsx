@@ -8,7 +8,7 @@ import { buildingProgress, remaining } from '@/data/progress';
 import { TERMS, termName } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
 import { useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
-import { RANGE_KEYS, type RangeKey } from '@/data/viewRange';
+import { RANGE_KEYS, rangeWindow, type RangeKey } from '@/data/viewRange';
 import { heartRateIn, nightsIn, vitalWindowRow, type VitalWindowRow } from '@/data/vitalWindow';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber, todayIso } from '@/lib/format';
@@ -156,8 +156,10 @@ export default function HealthScreen() {
   const explain = useExplain();
   const units = useUnits();
   const { days, device, profile, userData, labResults, bodyMeasurements, cycle, ecgRecordings, observedMaxHr, sync } = useAppData();
-  const { day, range, window, isLatest, setRange } = useViewRange(HEALTH_RANGES);
-  useRangeParam(setRange);
+  const view = useViewRange(HEALTH_RANGES);
+  const range = useRangeParam(view.range, view.setRange);
+  const { day, isLatest } = view;
+  const window = range === view.range ? view.window : rangeWindow(day, range);
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async (): Promise<void> => {
     setRefreshing(true);

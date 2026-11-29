@@ -127,6 +127,15 @@ describe('You settings list', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/band');
   });
 
+  it('keeps Strength findable by search now that it lives on Training, not in Tools', async () => {
+    await render(<Stateful language="en" />);
+    expect(screen.queryByTestId('you-strength')).toBeNull();
+    expect(screen.queryByTestId('setting-row-strength')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('settings-search'), 'strength');
+    await fireEvent.press(screen.getByTestId('setting-row-strength'));
+    expect(mockPush).toHaveBeenLastCalledWith('/strength');
+  });
+
   it('changes switches and segments in place', async () => {
     await render(<Stateful language="en" />);
     expect(screen.getByTestId('local-only-toggle').props.value).toBe(true);

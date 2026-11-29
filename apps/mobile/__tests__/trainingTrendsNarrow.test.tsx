@@ -27,7 +27,8 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import LoadScreen from '@/app/(tabs)/training';
 import EditProfileScreen from '@/app/you/edit';
-import StepsScreen from '@/app/steps';
+import StepsScreen from '@/app/training/steps';
+import RecoveryScreen from '@/app/training/recovery';
 
 function flat(style: unknown): ViewStyle & TextStyle {
   return StyleSheet.flatten<ViewStyle & TextStyle>(style as ViewStyle & TextStyle) ?? {};
@@ -65,12 +66,13 @@ describe('training trend cards at 360 dp and 1.3x text', () => {
     expect(flat(screen.getByTestId('load-trend-legend').props.style).flexWrap).toBe('wrap');
     expect(flat(screen.getByTestId('load-trend-short').parent?.props.style)).toMatchObject({ flexShrink: 1, minWidth: 0 });
     expect(flat(screen.getByTestId('load-trend-short').props.style).flexShrink).toBe(1);
-    expect(flat(screen.getByTestId('hrr-after1').parent?.props.style).flexWrap).toBe('wrap');
-    expect(flat(screen.getByTestId('hrr-after1').props.style)).toMatchObject({ flex: 1, minWidth: 0 });
+    expect(flat(screen.getByTestId('hrr-summary-after1').parent?.props.style).flexWrap).toBe('wrap');
+    expect(flat(screen.getByTestId('hrr-summary-after1').props.style)).toMatchObject({ flex: 1, minWidth: 0 });
     const calibrating = trainingDays(Array.from({ length: 16 }, (_, i) => ({ dose: 200, events: i === 15 ? [event(0, 172, 28, 41)] : [] })));
     await render(withAppData(<LoadScreen />, 'nl', { days: calibrating }));
     const expected = within(screen.getByTestId('load-trend-expected')).getByText(/^Vanaf /);
     expect(flat(expected.parent?.props.style).flex).toBe(1);
+    await render(withAppData(<RecoveryScreen />, 'nl', { days: calibrating }));
     expect(flat(screen.getByTestId('hrr-progress').props.style).flexWrap).toBe('wrap');
   });
 });
