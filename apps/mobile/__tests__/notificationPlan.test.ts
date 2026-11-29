@@ -27,6 +27,8 @@ import { alertText } from '@/lib/notificationText';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultPlan, planWeek } from '@/data/weeklyPlan';
 
+import { expectLoadOnDisplayScale, expectNoRawLoadScale } from './support/loadScale';
+
 const DAY_MS = 86_400_000;
 const PREFS: NotificationPrefs = { enabled: true, morningDigest: true, syncProblems: true, goals: true, quietStart: '22:00', quietEnd: '07:00' };
 
@@ -117,6 +119,18 @@ describe('morning digest', () => {
     expect(alertText('en', today)).toEqual({ title: 'Morning digest', body: "Readiness 72% · Sleep score 81 · Yesterday's Load 54" });
     expect(alertText('nl', today).body).toBe('Paraatheid 72% · Slaapscore 81 · Belasting gisteren 54');
     expect(alertText('en', tomorrow).body).toBe('No data for today yet. Open OpenHoop to sync your band.');
+  });
+
+  it('writes the digest Load on the 0–100 scale, even above the model maximum', () => {
+    const facts = { readiness: 72, sleepScore: 81, load: 25 };
+    const [today] = planDigests(input({ now: at(25, 6), factsFor: (day) => (day === localDay(at(25, 6)) ? facts : null) }));
+    if (today?.kind !== 'digest') throw new Error('expected a digest');
+    for (const language of ['en', 'nl'] as const) {
+      const { body } = alertText(language, today);
+      expectNoRawLoadScale([body]);
+      expectLoadOnDisplayScale(body);
+    }
+    expect(alertText('en', today).body).toBe("Readiness 72% · Sleep score 81 · Yesterday's Load 100");
   });
 });
 

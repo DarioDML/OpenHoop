@@ -10,6 +10,8 @@ import { renderWidget } from '@/widgets/OpenHoopWidget';
 import { widgetTaskHandler } from '@/widgets/taskHandler';
 import { currentView } from '@/widgets/currentView';
 
+import { expectLoadOnDisplayScale, expectNoRawLoadScale } from './support/loadScale';
+
 const mockFiles = new Map<string, string>();
 
 jest.mock('expo-file-system', () => ({
@@ -142,6 +144,19 @@ describe('new widget styles', () => {
   it('draws the day widget with the load target and HRV', () => {
     const [light] = both(renderWidget('OpenHoopDay', view));
     expect(light.texts).toEqual(expect.arrayContaining(['72', 'Ready for more', 'Load 59 of 36–74', 'HRV 64 ms']));
+  });
+
+  it('keeps every widget on the 0–100 Load scale, even above the model maximum', () => {
+    const heavy = currentView({ ...VALUES, load: { value: 25, reason: null }, loadTarget: { low: 19.5, high: 24 } }, new Date('2026-11-25T12:00:00Z'));
+    for (const name of ['OpenHoopOverview', 'OpenHoopScores', 'OpenHoopRings', 'OpenHoopDay'] as const) {
+      const [light, dark] = both(renderWidget(name, heavy));
+      for (const texts of [light.texts, dark.texts]) {
+        expectNoRawLoadScale(texts);
+        for (const text of texts.filter((line) => /^\d/.test(line) || /load/i.test(line))) expectLoadOnDisplayScale(text);
+      }
+    }
+    const [day] = both(renderWidget('OpenHoopDay', heavy));
+    expect(day.texts).toContain('Load 100 of 93–100');
   });
 });
 

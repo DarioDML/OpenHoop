@@ -14,6 +14,7 @@ import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { toDisplayLoad } from '@/lib/loadDisplay';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
+import { expectLoadOnDisplayScale, expectNoRawLoadScale, textOf, treeText } from './support/loadScale';
 import { event, trainingDays } from './support/trainingDays';
 
 jest.mock('expo-router', () => ({
@@ -66,13 +67,20 @@ describe('Load screen', () => {
     expect(screen.getByTestId('ring-load-detail-target')).toBeTruthy();
     const ring = within(screen.getByTestId('ring-load-detail'));
     expect(ring.getByText('Day load · of 100')).toBeTruthy();
-    expect(ring.getByText(String(toDisplayLoad(1)))).toBeTruthy();
+    expect(ring.getByText('5')).toBeTruthy();
     expect(ring.queryByText(/21/)).toBeNull();
-    const low = toDisplayLoad(aim?.low ?? 0);
-    const toGo = low - toDisplayLoad(1);
-    expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent(`Target ${low}–${toDisplayLoad(aim?.high ?? 0)} · ${toGo} to go`);
+    expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent('Target 33–46 · 28 to go');
     await fireEvent.press(screen.getByTestId('load-target-pill'));
     expect(router.push).toHaveBeenCalledWith('/load/target');
+  });
+
+  it('keeps the Training tab on the 0–100 Load scale, even above the model maximum', async () => {
+    await render(withAppData(<LoadScreen />, 'en', { days: withLoad(24) }));
+    expectNoRawLoadScale([treeText(screen.toJSON())]);
+    const ring = textOf(screen.getByTestId('ring-load-detail'));
+    expect(ring).toContain('100');
+    expectLoadOnDisplayScale(ring.replace('Day load · of 100', ''));
+    expectLoadOnDisplayScale(textOf(screen.getByTestId('load-target-pill-text')));
   });
 
   it('gives a time-based advice below the target and plain advice inside or above it', async () => {
@@ -164,21 +172,20 @@ describe('Load screen', () => {
 describe('Load target screen', () => {
   it('shows progress to the target with a time estimate', async () => {
     const list = withLoad(1);
-    const aim = aimAt(list, list.length - 1);
     await render(withAppData(<LoadTargetScreen />, 'en', { days: list }));
-    expect(within(screen.getByTestId('target-ring')).getByText(String(toDisplayLoad(1)))).toBeTruthy();
-    expect(screen.getByTestId('target-progress-percent')).toHaveTextContent(`${Math.round((1 / (aim?.low ?? 1)) * 100)}%`);
+    expect(within(screen.getByTestId('target-ring')).getByText('5')).toBeTruthy();
+    expect(screen.getByTestId('target-progress-percent')).toHaveTextContent('15%');
     expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^About \d+ min in zone 2–3 gets you there\.$/);
     expect(screen.getByTestId('target-basis')).toHaveTextContent(/^Estimated at \d+ bpm/);
     expect(screen.getByTestId('target-pill-text')).toHaveTextContent(/to go$/);
-    expect(screen.getByTestId('target-today')).toHaveTextContent(`Today's target: ${toDisplayLoad(aim?.low ?? 0)}–${toDisplayLoad(aim?.high ?? 0)}`);
+    expect(screen.getByTestId('target-today')).toHaveTextContent("Today's target: 33–46");
   });
 
   it('says when the target is reached or passed', async () => {
     const list = withLoad(20.9);
     const aim = aimAt(list, list.length - 1);
     const view = await render(withAppData(<LoadTargetScreen />, 'en', { days: list }));
-    expect(screen.getByTestId('target-estimate')).toHaveTextContent(`You passed the top of today's target (${toDisplayLoad(aim?.high ?? 0)}).`);
+    expect(screen.getByTestId('target-estimate')).toHaveTextContent("You passed the top of today's target (46).");
     expect(screen.getByTestId('target-progress-percent')).toHaveTextContent('100%');
     expect(screen.queryByTestId('target-basis')).toBeNull();
     const inside = withLoad(((aim?.low ?? 0) + (aim?.high ?? 0)) / 2);
@@ -283,14 +290,13 @@ describe('Load trends screen', () => {
     await render(withAppData(<LoadTrendsScreen />));
     expect(screen.getByTestId('trend-chart').props.children).toBeTruthy();
     expect(screen.getByLabelText('Load and readiness over 7 days')).toBeTruthy();
-    expect(screen.getByTestId('trend-chart-avg')).toHaveTextContent(`avg ${toDisplayLoad(stats.load ?? 0)}`);
+    expect(screen.getByTestId('trend-chart-avg')).toHaveTextContent('avg 36');
     expect(screen.getByTestId('trend-legend')).toHaveTextContent(`Load (0–100)Readiness (%) · avg ${Math.round(stats.readiness ?? 0)}`);
-    expect(screen.getByTestId('trend-avg-value')).toHaveTextContent(String(toDisplayLoad(stats.load ?? 0)));
-    expect(screen.getByTestId('trend-peak-value')).toHaveTextContent(String(toDisplayLoad(stats.peakLoad?.value ?? 0)));
+    expect(screen.getByTestId('trend-avg-value')).toHaveTextContent('36');
+    expect(screen.getByTestId('trend-peak-value')).toHaveTextContent('58');
     expect(screen.getByTestId('trend-ontarget-value')).toHaveTextContent(`${target.on}/${target.measured}`);
     expect(screen.getByText(`${Math.round((target.on / target.measured) * 100)}% on target`)).toBeTruthy();
-    const total = week.reduce((sum, d) => sum + (d.load.value === null ? 0 : toDisplayLoad(d.load.value)), 0);
-    expect(screen.getByTestId('trend-total-value')).toHaveTextContent(String(total));
+    expect(screen.getByTestId('trend-total-value')).toHaveTextContent('249');
     expect(screen.getByTestId('trend-loaddays')).toHaveTextContent(/^\d of 7 days were load days\.$/);
     expect(screen.getByText('A load day is a day with a load of 33 or more.')).toBeTruthy();
   });

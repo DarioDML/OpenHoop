@@ -26,6 +26,7 @@ import { eveningSummary, journalRows, loadReview, screensOffMinutes, stepsReview
 import { parseUserData, serializeUserData } from '@/data/userData';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
+import { expectLoadOnDisplayScale, expectNoRawLoadScale, textOf, treeText } from './support/loadScale';
 import { LAST_NIGHT_HM, TONIGHT_HM, tonightDays } from './support/tonightDays';
 
 let mockParams: Record<string, string | string[] | undefined> = {};
@@ -217,6 +218,19 @@ describe('Home', () => {
     expect(screen.getByTestId('dashboard-grid')).toBeTruthy();
     expect(screen.getByText('Today')).toBeTruthy();
     expect(screen.getByTestId('synced-line')).toBeTruthy();
+  });
+
+  it('keeps Home Load on the 0–100 scale, even above the model maximum', async () => {
+    if (last === undefined || previous === undefined) throw new Error('fixture');
+    const heavy = [...days.slice(0, -2), { ...previous, load: { ...previous.load, value: 25 } }, { ...last, load: { ...last.load, value: 23.4 } }];
+    const view = await render(withAppData(<HomeScreen />, 'en', { days: heavy }));
+    expectNoRawLoadScale([treeText(screen.toJSON())]);
+    const ring = textOf(screen.getByTestId('ring-load'));
+    expectLoadOnDisplayScale(ring);
+    expect(ring).toContain('100');
+    await view.rerender(withAppData(<HomeScreen />, 'en', { days: heavy, userData: { ...defaultUserData(), onboardingDone: true, homeHero: 'compact' } }));
+    expectNoRawLoadScale([treeText(screen.toJSON())]);
+    expectLoadOnDisplayScale(textOf(screen.getByTestId('stat-load')));
   });
 
   it('shows the profile initial from user data and no invented name', async () => {
