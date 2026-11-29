@@ -239,7 +239,7 @@ describe('weekly goal alerts', () => {
     expect(facts.find((fact) => fact.goal === 'sleep')?.scoreMin ?? 50).toBe(50);
     expect(goalFacts({ ...plan, goals: [] }, week)).toEqual([]);
     expect(goalFacts({ ...plan, goals: ['strength'] }, week)).toEqual([]);
-    expect(alertText('en', { kind: 'goal', ...sleepMet })).toEqual({ title: 'Sleep goal reached', body: 'Weekly plan: 4 of 4 nights at 80%+.' });
+    expect(alertText('en', { kind: 'goal', ...sleepMet })).toEqual({ title: 'Sleep goal reached', body: 'Week review: 4 of 4 nights at 80%+.' });
   });
 
   it('sends no burst of goal alerts after an upgrade from saved settings without the switch', () => {

@@ -277,7 +277,7 @@ describe('choose a calculation', () => {
     await fireEvent.press(screen.getByTestId('calc-use'));
     const sheet = within(screen.getByTestId('calc-confirm'));
     expect(sheet.getByText('Use Another calculation for Readiness?')).toBeTruthy();
-    expect(sheet.getByText(`OpenHoop recalculates Readiness for all ${DAYS} days. Anything built on it, like the weekly plan, updates too.`)).toBeTruthy();
+    expect(sheet.getByText(`OpenHoop recalculates Readiness for all ${DAYS} days. Anything built on it, like the Week review goals, updates too.`)).toBeTruthy();
     expect(sheet.getByText('Your readings are kept, so you can switch back here at any time.')).toBeTruthy();
     expect(setAlgoChoice).not.toHaveBeenCalled();
     await act(async () => {

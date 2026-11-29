@@ -105,7 +105,7 @@ describe('Sleep deep dive', () => {
 
   it('follows the weekly plan by default once there is one', async () => {
     await render(withAppData(<SleepScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, weeklyPlan: defaultPlan(null) } }));
-    expect(screen.getByTestId('planner-goal')).toHaveTextContent('Follow weekly plan');
+    expect(screen.getByTestId('planner-goal')).toHaveTextContent('Follow Week review goal');
   });
 
   it('opens the score explanation from the header', async () => {
@@ -457,7 +457,7 @@ describe('Sleep planner', () => {
     const updateUserData = jest.fn(async () => true);
     await render(withAppData(<SleepPlannerScreen />, 'en', { updateUserData }));
     expect(screen.getByTestId('goal-plan').props.accessibilityState.disabled).toBe(true);
-    expect(screen.getByTestId('goal-plan')).toHaveTextContent(/Add a sleep score goal to your weekly plan first/);
+    expect(screen.getByTestId('goal-plan')).toHaveTextContent(/Add a sleep score goal to your Week review first/);
     expect(screen.getByTestId('goal-peak').props.accessibilityState.selected).toBe(true);
     expect(screen.getByTestId('goal-getBy')).toHaveTextContent(/70% of need · \d:\d\d/);
     const peakBed = screen.getByTestId('plan-bed').props.children;
