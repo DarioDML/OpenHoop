@@ -181,6 +181,19 @@ describe('small labels at S24 size', () => {
   });
 });
 
+describe('Training at S24 size in Dutch', () => {
+  it('keeps the new Day labels whole at 360 dp and font scale 1.3', async () => {
+    s24();
+    await render(withAppData(<LoadScreen />, 'nl'));
+    for (const id of ['training-hr-link', 'calories-split', 'hrr-summary-title']) {
+      const node = screen.getByTestId(id);
+      expect(node.props.numberOfLines).toBeUndefined();
+    }
+    expect(screen.getByTestId('range-bar')).toBeTruthy();
+    expect(screen.getByTestId('training-active-minutes')).toHaveTextContent(/Actieve minuten/);
+  });
+});
+
 describe('alarm actions at S24 size', () => {
   it('stacks Test vibration above Save on a 360dp phone', async () => {
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1 });

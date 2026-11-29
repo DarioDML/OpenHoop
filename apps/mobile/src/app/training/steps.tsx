@@ -11,7 +11,7 @@ import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { appNameList } from '@/lib/appNames';
 import { formatNumber, formatShortDay } from '@/lib/format';
-import { NoDataScreen, StatRow, StatTile } from '@/ui/activity/parts';
+import { StatRow, StatTile } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { BarChart } from '@/ui/BarChart';
 import { Card } from '@/ui/Card';
