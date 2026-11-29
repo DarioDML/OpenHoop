@@ -8,6 +8,7 @@
   "bandPage.missing.notSent": "The band has not sent this yet",
   "bandPage.missing.nextConnection": "Known at the next connection",
   "bandPage.statusSection": "Status",
+  "bandPage.status.bandBattery": "Band battery",
   "bandPage.status.batteryValue": "{percent}% · read {ago}",
   "bandPage.status.chargingValue": "{state} · reported {ago}",
   "bandPage.status.lastSyncValue": "{ago} · {count} readings saved",

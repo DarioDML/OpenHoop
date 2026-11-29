@@ -315,7 +315,7 @@ export default function BandScreen() {
       <CapHeader title={t('bandPage.statusSection')} />
       <ListGroup>
         <StatusRow testID="band-status-connection" label={t('band.connection')} value={t(`connection.${device.connection}`)} />
-        <StatusRow testID="band-status-battery" label={t('band.battery')} value={batteryValue} />
+        <StatusRow testID="band-status-battery" label={t('bandPage.status.bandBattery')} value={batteryValue} />
         <StatusRow testID="band-status-charging" label={t('device.status.charging')} value={chargingValue} />
         <StatusRow testID="band-status-last-sync" label={t('band.lastSync')} value={lastSyncValue} />
         <StatusRow testID="band-status-waiting" label={t('bandPage.status.waiting')} value={waitingValue} />
