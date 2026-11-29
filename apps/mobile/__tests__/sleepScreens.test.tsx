@@ -20,7 +20,7 @@ let mockParams: Record<string, string | string[] | undefined> = {};
 const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
-  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: (href: unknown) => mockPush(href), setParams: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
@@ -85,11 +85,13 @@ describe('Sleep deep dive', () => {
     expect(screen.getByTestId('need-bar')).toBeTruthy();
     expect(screen.getByTestId('need-legend-baseline')).toHaveTextContent(/^Baseline 7:44$/);
     expect(screen.getByTestId('need-legend-load')).toHaveTextContent(/^Load \+\d:\d\d$/);
-    expect(within(screen.getByTestId('link-need')).getByText('Sleep need tonight')).toBeTruthy();
+    expect(within(screen.getByTestId('link-need')).getByTestId('need-name')).toHaveTextContent(/^Sleep need/);
+    expect(within(screen.getByTestId('link-need')).getByTestId('need-level')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('link-need'));
     expect(mockPush).toHaveBeenCalledWith('/sleep/need');
     await render(withAppData(<SleepScreen />, 'nl'));
-    expect(within(screen.getByTestId('link-need')).getByText('Slaapbehoefte vannacht')).toBeTruthy();
+    expect(within(screen.getByTestId('link-need')).getByTestId('need-name')).toHaveTextContent(/^Slaapbehoefte/);
+    expect(within(screen.getByTestId('link-need')).getByTestId('need-level')).toBeTruthy();
   });
 
   it('shows tonight\'s plan and sets the alarm to the planned wake time', async () => {

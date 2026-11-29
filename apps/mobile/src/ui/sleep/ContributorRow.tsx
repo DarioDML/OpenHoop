@@ -9,6 +9,8 @@ import type { ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
+import { ParityBadge } from '@/ui/ParityBadge';
+import type { ParityLevel } from '@/data/types';
 import { useTheme, type ColorTokens } from '@/ui/theme';
 
 const SEGMENTS: readonly ContributorStatus[] = ['poor', 'sufficient', 'optimal'];
@@ -42,17 +44,27 @@ interface Props {
   status: ContributorStatus | null;
   pending?: boolean;
   last?: boolean;
+  level?: ParityLevel;
   testID: string;
 }
 
-export function ContributorRow({ icon, label, target, value, status, pending = false, last = false, testID }: Props): ReactElement {
+export function ContributorRow({ icon, label, target, value, status, pending = false, last = false, level, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
   return (
     <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border }}>
       <Icon name={icon} color={colors.purple} size={22} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <MetricName target={target} label={label} variant="cap" muted={false} testID={`${testID}-name`} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexShrink: 1 }}>
+            <MetricName target={target} label={label} variant="cap" muted={false} testID={`${testID}-name`} />
+          </View>
+          {level === undefined ? null : (
+            <View testID={`${testID}-level`}>
+              <ParityBadge level={level} />
+            </View>
+          )}
+        </View>
         <View style={{ marginTop: -8, paddingBottom: 10 }}>
           <StatusSegments status={status} testID={`${testID}-status`} />
         </View>

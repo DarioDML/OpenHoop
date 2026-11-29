@@ -21,11 +21,12 @@ import {
   type Contributor,
   type ContributorId,
 } from '@/data/sleepDerived';
-import type { TermId } from '@/data/terms';
+import { termName, type TermId } from '@/data/terms';
+import type { ParityLevel } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
-import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
-import { formatTemperature, formatTemperatureDelta, temperatureUnit, useUnits } from '@/lib/units';
+import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
+import { formatTemperature, formatTemperatureDelta, temperatureIn, temperatureRangeIn, temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { BarChart } from '@/ui/BarChart';
 import { Card, CardHeader } from '@/ui/Card';
@@ -39,7 +40,9 @@ import { FlagNotice } from '@/ui/FlagNotice';
 import type { IconName } from '@/ui/Icon';
 import { LevelNote } from '@/ui/LevelNote';
 import { MetricTile } from '@/ui/MetricTile';
+import { MetricName } from '@/ui/explain/MetricName';
 import { Num } from '@/ui/Num';
+import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { ScoreRing } from '@/ui/ScoreRing';
 import { SleepTimeline } from '@/ui/SleepTimeline';
@@ -53,13 +56,13 @@ import { needReasonKey } from './needReason';
 import { RegularityCard } from './RegularityCard';
 import { StageLegend, TimeInStage } from './TimeInStage';
 import { useNightHeartRate } from './useNightHeartRate';
-import { useNightStages } from './useNightStages';
+import { useNightStages, type NightStages } from './useNightStages';
 
-const CONTRIBUTOR_UI: Readonly<Record<ContributorId, { icon: IconName; label: TranslationKey; term: TermId; testID: string }>> = {
-  hoursVsNeed: { icon: 'clock', label: 'sleepx.hoursVsNeed', term: 'hoursVsNeed', testID: 'contrib-hours' },
-  consistency: { icon: 'calendar', label: 'metric.consistency', term: 'consistency', testID: 'contrib-consistency' },
-  efficiency: { icon: 'trends', label: 'sleepx.efficiency', term: 'efficiency', testID: 'contrib-efficiency' },
-  sleepStress: { icon: 'pulse', label: 'term.sleepStress.name', term: 'sleepStress', testID: 'contrib-stress' },
+const CONTRIBUTOR_UI: Readonly<Record<ContributorId, { icon: IconName; term: TermId; level?: ParityLevel; testID: string }>> = {
+  hoursVsNeed: { icon: 'clock', term: 'hoursVsNeed', level: PARITY.sleep, testID: 'contrib-hours' },
+  consistency: { icon: 'calendar', term: 'consistency', level: PARITY.consistency, testID: 'contrib-consistency' },
+  efficiency: { icon: 'trends', term: 'efficiency', level: PARITY.sleep, testID: 'contrib-efficiency' },
+  sleepStress: { icon: 'pulse', term: 'sleepStress', testID: 'contrib-stress' },
 };
 
 interface DayProps {
@@ -103,7 +106,7 @@ export function SleepDayHero({ day }: { day: DayRecord }): ReactElement {
       </View>
       <ScoreRing
         testID="ring-sleep-score"
-        label={t('metric.sleepScore')}
+        label={termName('sleepScore', t)}
         value={sleep.score.value}
         max={100}
         level={PARITY.sleepScore}
@@ -115,7 +118,7 @@ export function SleepDayHero({ day }: { day: DayRecord }): ReactElement {
         unitSize={40}
         sublabelSize={12}
         unit="%"
-        sublabel={t('metric.sleepScore')}
+        sublabel={termName('sleepScore', t)}
         showLabel={false}
       />
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -166,7 +169,38 @@ function NapSources({ day }: { day: DayRecord }): ReactElement | null {
   );
 }
 
-function YourNight({ day }: { day: DayRecord }): ReactElement {
+function NightTotals({ day, index }: { day: DayRecord; index: number }): ReactElement {
+  const { t } = useT();
+  const rows: { term: 'asleep' | 'inBed'; value: number | null; testID: string }[] = [
+    { term: 'asleep', value: day.sleep.asleepS, testID: 'night-asleep' },
+    { term: 'inBed', value: day.sleep.inBedS, testID: 'night-in-bed' },
+  ];
+  return (
+    <View>
+      {rows.map((row, i) => {
+        const shown = row.value === null ? null : formatDuration(t, row.value);
+        return (
+          <View key={row.testID}>
+            {i > 0 ? <Divider /> : null}
+            <StatRow
+              label={termName(row.term, t)}
+              value={shown ?? ''}
+              right={
+                <View testID={`${row.testID}-level`}>
+                  <ParityBadge level={PARITY.sleep} />
+                </View>
+              }
+              explain={{ term: row.term, index, shown: { value: shown, unit: '', reason: 'no-sleep' } }}
+              testID={row.testID}
+            />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function YourNight({ day, index }: { day: DayRecord; index: number }): ReactElement {
   const { t } = useT();
   const main = mainPeriod(day);
   return (
@@ -183,14 +217,14 @@ function YourNight({ day }: { day: DayRecord }): ReactElement {
           {t('sleep.noPeriods')}
         </AppText>
       )}
+      <NightTotals day={day} index={index} />
     </Card>
   );
 }
 
-function Stages({ day }: { day: DayRecord }): ReactElement {
+function Stages({ day, stages }: { day: DayRecord; stages: NightStages }): ReactElement {
   const { t, reason } = useT();
   const night = mainNightSpan(day);
-  const stages = useNightStages(day);
   const totals = day.sleep.stages?.totals ?? null;
   return (
     <>
@@ -219,13 +253,15 @@ function Stages({ day }: { day: DayRecord }): ReactElement {
   );
 }
 
-function NightKpis({ day, epochs }: { day: DayRecord; epochs: ReturnType<typeof useNightStages> }): ReactElement {
+function NightKpis({ day, epochs }: { day: DayRecord; epochs: NightStages }): ReactElement {
   const { t } = useT();
   const { days } = useAppData();
   const rangeChip = useRangeChip();
   const index = days.findIndex((d) => d.day === day.day);
+  const pastDay = pastDayOf(days, index);
   const night = mainNightSpan(day);
   const totals = day.sleep.stages?.totals ?? null;
+  const coverage = day.respiratoryRate.coverage;
   const events = night !== null && epochs.epochs.length > 0 ? nightEvents(epochs.epochs, night.onset) : null;
   const latencyS = fallAsleepS(day.sleep.periods) ?? events?.latencyS ?? null;
   const stageReason = epochs.staged ? (epochs.loaded ? 'missing-signal' : null) : (day.sleep.stages?.reason ?? 'no-sleep');
@@ -237,7 +273,7 @@ function NightKpis({ day, epochs }: { day: DayRecord; epochs: ReturnType<typeof 
         {...tile}
         testID="kpi-restorative"
         explain={{ term: 'restorative', index }}
-        label={t('term.restorative.name')}
+        label={termName('restorative', t)}
         value={restorativePct(totals)}
         reason={day.sleep.stages?.reason ?? 'no-sleep'}
         unit="%"
@@ -248,7 +284,7 @@ function NightKpis({ day, epochs }: { day: DayRecord; epochs: ReturnType<typeof 
         {...tile}
         testID="kpi-latency"
         explain={{ term: 'latency', index }}
-        label={t('term.latency.name')}
+        label={termName('latency', t)}
         value={latencyS === null ? null : Math.round(latencyS / 60)}
         reason={stageReason}
         unit={t('lastNight.minUnit')}
@@ -259,7 +295,7 @@ function NightKpis({ day, epochs }: { day: DayRecord; epochs: ReturnType<typeof 
         {...tile}
         testID="kpi-disturbances"
         explain={{ term: 'disturbances', index }}
-        label={t('term.disturbances.name')}
+        label={termName('disturbances', t)}
         value={events === null ? null : events.disturbances}
         reason={stageReason}
         caption={t('lastNight.disturbancesHint')}
@@ -269,12 +305,14 @@ function NightKpis({ day, epochs }: { day: DayRecord; epochs: ReturnType<typeof 
         {...tile}
         testID="kpi-resp"
         explain={{ term: 'respiratoryRate', index }}
-        label={t('metric.respiratoryRate')}
+        label={termName('respiratoryRate', t)}
         value={resp}
         reason={day.respiratoryRate.reason}
         unit={t('unit.perMin')}
         decimals={1}
         chip={rangeChip(resp, index < 0 ? null : baselineAt(days, index, 'respiratoryRate'), 1)}
+        caption={coverage === null ? undefined : t('sleep.coverage', { pct: Math.round(coverage * 100) })}
+        href={withDay('/recovery/metric/resp', pastDay)}
         level={PARITY.respiratoryRate}
       />
     </View>
@@ -289,9 +327,14 @@ function SleepNeedCard({ days, index, day }: DayProps): ReactElement {
   return (
     <Card href="/sleep/need" testID="link-need" accessibilityLabel={t('sleepHome.needTitle')} style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.md }}>
-        <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
-          {t('sleepHome.needTitle')}
-        </AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 }}>
+          <View style={{ flexShrink: 1 }}>
+            <MetricName target={{ term: 'sleepNeed', index, shown: null }} label={termName('sleepNeed', t)} variant="cardTitle" muted={false} testID="need-name" />
+          </View>
+          <View testID="need-level">
+            <ParityBadge level={PARITY.sleepNeed} />
+          </View>
+        </View>
         {need === null ? (
           <AppText variant="label" muted testID="need-total-reason">
             {t(needReasonKey(day.sleep.need.reason))}
@@ -309,7 +352,7 @@ function SleepNeedCard({ days, index, day }: DayProps): ReactElement {
         </>
       ) : null}
       <StatRow
-        label={t('metric.debt')}
+        label={termName('sleepDebt', t)}
         value={debt === null ? '' : formatHm(debt)}
         explain={{ term: 'sleepDebt', index, shown: { value: debt === null ? null : formatHm(debt), unit: '', reason: day.sleep.debt.reason } }}
         testID="need-debt"
@@ -346,18 +389,22 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
     return shown.length === 0 ? undefined : shown.join(' · ');
   };
   const chip = (value: number | null, key: 'hrv' | 'restingHr' | 'spo2' | 'skinTemp', decimals: number, testID: string): ReactElement | undefined => {
-    const shown = rangeChip(value, baselineAt(days, index, key), decimals);
+    const baseline = baselineAt(days, index, key);
+    const inUnits = key === 'skinTemp' && value !== null;
+    const shown = inUnits
+      ? rangeChip(temperatureIn(value, units), baseline === null ? null : temperatureRangeIn(baseline, units), decimals)
+      : rangeChip(value, baseline, decimals);
     return shown === null ? undefined : <Chip label={shown.label} tone={shown.tone} small testID={testID} />;
   };
   const temp = day.skinTempC.value;
   const change = day.skinTempDeviationC.value;
   const tempText = temp === null ? null : `${formatTemperature(temp, units, language).value} ${temperatureUnit(units)}`;
-  const changeText = change === null ? t('sleepDay.noChange') : t('sleepDay.fromBaseline', { value: `${formatTemperatureDelta(change, units, language, 2).value} ${temperatureUnit(units)}` });
+  const changeText = change === null ? null : `${formatTemperatureDelta(change, units, language, 2).value} ${temperatureUnit(units)}`;
   const rows = [
     {
       testID: 'vital-hrv',
       term: 'hrv' as const,
-      label: t('metric.hrv'),
+      label: termName('hrv', t),
       value: day.hrv.value === null ? null : `${formatNumber(day.hrv.value, 0, language)} ${t('unit.ms')}`,
       reason: day.hrv.reason,
       caption: caption(coverage(day.hrv.coverage)),
@@ -367,7 +414,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
     {
       testID: 'vital-rhr',
       term: 'restingHr' as const,
-      label: t('metric.restingHr'),
+      label: termName('restingHr', t),
       value: day.restingHr.value === null ? null : `${formatNumber(day.restingHr.value, 0, language)} ${t('unit.bpm')}`,
       reason: day.restingHr.reason,
       caption: caption(coverage(day.restingHr.coverage)),
@@ -377,7 +424,7 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
     {
       testID: 'vital-spo2',
       term: 'spo2' as const,
-      label: t('metric.spo2'),
+      label: termName('spo2', t),
       value: day.spo2.value === null ? null : `${formatNumber(day.spo2.value, 1, language)} ${t('unit.percent')}`,
       reason: day.spo2.reason,
       caption: caption(coverage(day.spo2.coverage)),
@@ -387,12 +434,22 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
     {
       testID: 'vital-skin-temp',
       term: 'skinTemp' as const,
-      label: t('metric.skinTemp'),
+      label: termName('skinTemp', t),
       value: tempText,
       reason: day.skinTempC.reason,
-      caption: caption(coverage(day.skinTempC.coverage), changeText),
+      caption: caption(coverage(day.skinTempC.coverage)),
       chip: chip(temp, 'skinTemp', 1, 'vital-skin-temp-chip'),
       href: withDay('/recovery/metric/temp', pastDay),
+    },
+    {
+      testID: 'vital-skin-temp-change',
+      term: 'skinTempChange' as const,
+      label: termName('skinTempChange', t, true),
+      value: changeText,
+      reason: day.skinTempDeviationC.reason,
+      caption: caption(coverage(day.skinTempDeviationC.coverage)),
+      chip: undefined,
+      href: undefined,
     },
   ];
   return (
@@ -479,6 +536,7 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
   const { t } = useT();
   const night = mainNightSpan(day);
   const heart = useNightHeartRate(night, SLEEP_STRESS_BUCKET_S);
+  const stages = useNightStages(day);
   const stress = night === null ? null : sleepStress(heart.points);
   const contributors = sleepContributors(day, stress?.pct ?? null, night === null ? 'no-sleep' : 'low-coverage');
   const weakest = weakestContributor(contributors);
@@ -503,8 +561,9 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
             <ContributorRow
               key={c.id}
               icon={ui.icon}
-              label={t(ui.label)}
+              label={termName(ui.term, t)}
               target={{ term: ui.term, index, shown: shownPct(c) }}
+              level={ui.level}
               value={c.value}
               status={c.status}
               pending={c.id === 'sleepStress' && night !== null && !heart.loaded}
@@ -515,9 +574,9 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
         })}
       </Card>
 
-      <YourNight day={day} />
-      <Stages day={day} />
-      <NightHeartRateCard day={day} />
+      <YourNight day={day} index={index} />
+      <Stages day={day} stages={stages} />
+      <NightHeartRateCard day={day} heart={heart} stages={stages} />
       <SleepNeedCard days={days} index={index} day={day} />
       <WeekAsleep days={days} index={index} day={day} />
       <RegularityCard days={days} index={index} />

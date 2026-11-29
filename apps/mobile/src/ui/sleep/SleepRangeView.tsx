@@ -4,7 +4,8 @@ import { View } from 'react-native';
 
 import { formatHm } from '@/data/dailyDerived';
 import { RESTORATIVE_TYPICAL, contributorStatus, rangeFlag, sleepTrendStats, type ContributorStatus } from '@/data/sleepDerived';
-import type { RangeWindow } from '@/data/viewRange';
+import { termName } from '@/data/terms';
+import { rangeWindow, stepDay, type RangeKey, type RangeWindow } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import type { ChipTone } from '@/ui/Chip';
@@ -21,7 +22,12 @@ export function sliceWindow(days: readonly DayRecord[], window: RangeWindow): Da
   return days.filter((d) => d.day >= window.from && d.day <= window.to);
 }
 
-export function SleepRangeView({ days, window }: { days: readonly DayRecord[]; window: RangeWindow }): ReactElement {
+function previousCount(days: readonly DayRecord[], window: RangeWindow, range: RangeKey): number {
+  const before = rangeWindow(stepDay(window.to, range, -1), range);
+  return sliceWindow(days, before).length;
+}
+
+export function SleepRangeView({ days, window, range }: { days: readonly DayRecord[]; window: RangeWindow; range: RangeKey }): ReactElement {
   const { t } = useT();
   const { colors } = useTheme();
   const slice = sliceWindow(days, window);
@@ -54,17 +60,17 @@ export function SleepRangeView({ days, window }: { days: readonly DayRecord[]; w
     <View style={{ gap: spacing.md }} testID="sleep-trends">
       {slice.length < window.days ? (
         <AppText variant="label" muted testID="sleep-range-few">
-          {t('trends.fewDays', { count: slice.length })}
+          {previousCount(days, window, range) > slice.length ? t('sleepDay.fewEarlier', { count: slice.length }) : t('trends.fewDays', { count: slice.length })}
         </AppText>
       ) : null}
-      <TrendCard testID="score" title={t('score.sleep')} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />
+      <TrendCard testID="score" title={termName('sleepScore', t)} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }} testID="trend-stats">
         <MetricTile
           {...tile}
           testID="stat-consistency"
           explain={{ term: 'consistency', index }}
-          label={t('metric.consistency')}
+          label={termName('consistency', t)}
           value={stats.consistency}
           reason={missing}
           unit="%"
@@ -76,7 +82,7 @@ export function SleepRangeView({ days, window }: { days: readonly DayRecord[]; w
           {...tile}
           testID="stat-efficiency"
           explain={{ term: 'efficiency', index }}
-          label={t('sleepx.efficiency')}
+          label={termName('efficiency', t)}
           value={stats.efficiency}
           reason="no-sleep"
           unit="%"
@@ -88,7 +94,7 @@ export function SleepRangeView({ days, window }: { days: readonly DayRecord[]; w
           {...tile}
           testID="stat-debt"
           explain={{ term: 'sleepDebt', index }}
-          label={t('metric.debt')}
+          label={termName('sleepDebt', t)}
           value={stats.debtS}
           reason={missing}
           format={formatHm}
@@ -100,7 +106,7 @@ export function SleepRangeView({ days, window }: { days: readonly DayRecord[]; w
           {...tile}
           testID="stat-restorative"
           explain={{ term: 'restorative', index }}
-          label={t('term.restorative.name')}
+          label={termName('restorative', t)}
           value={stats.restorative}
           reason={slice.some((d) => d.sleep.stages?.totals) ? 'missing-signal' : 'no-sleep'}
           unit="%"
@@ -115,10 +121,10 @@ export function SleepRangeView({ days, window }: { days: readonly DayRecord[]; w
       <AppText variant="capLarge" muted accessibilityRole="header">
         {t('sleepTrends.more')}
       </AppText>
-      <TrendCard testID="asleep" title={t('metric.asleep')} slice={slice} pick={(d) => (d.sleep.asleepS === null ? null : d.sleep.asleepS / 3600)} decimals={1} minSpan={2} level={PARITY.sleep} color={colors.metric.sleep} unit="h" />
+      <TrendCard testID="asleep" title={termName('asleep', t)} slice={slice} pick={(d) => (d.sleep.asleepS === null ? null : d.sleep.asleepS / 3600)} decimals={1} minSpan={2} level={PARITY.sleep} color={colors.metric.sleep} unit="h" />
       <StageTrend slice={slice} />
-      <TrendCard testID="consistency" title={t('metric.consistency')} slice={slice} pick={(d) => d.sleep.consistency.value} decimals={0} minSpan={10} level={PARITY.consistency} color={colors.metric.sleep} unit="%" />
-      <TrendCard testID="debt" title={t('metric.debt')} slice={slice} pick={(d) => (d.sleep.debt.value === null ? null : d.sleep.debt.value / 3600)} decimals={1} minSpan={1} level={PARITY.sleepNeed} color={colors.metric.sleep} unit="h" />
+      <TrendCard testID="consistency" title={termName('consistency', t)} slice={slice} pick={(d) => d.sleep.consistency.value} decimals={0} minSpan={10} level={PARITY.consistency} color={colors.metric.sleep} unit="%" />
+      <TrendCard testID="debt" title={termName('sleepDebt', t)} slice={slice} pick={(d) => (d.sleep.debt.value === null ? null : d.sleep.debt.value / 3600)} decimals={1} minSpan={1} level={PARITY.sleepNeed} color={colors.metric.sleep} unit="h" />
     </View>
   );
 }

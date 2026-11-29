@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
@@ -28,9 +28,14 @@ function useRangeParam(setRange: (range: RangeKey) => void): void {
   const requested = singleParam(params.range);
   const applied = useRef<string | null>(null);
   useEffect(() => {
-    if (requested === null || requested === applied.current) return;
+    if (requested === null) {
+      applied.current = null;
+      return;
+    }
+    if (requested === applied.current) return;
     applied.current = requested;
     if (isRangeKey(requested)) setRange(requested);
+    router.setParams({ range: undefined });
   }, [requested, setRange]);
 }
 
@@ -74,7 +79,7 @@ export default function SleepScreen() {
         </View>
       }>
       {!isDay ? (
-        <SleepRangeView days={days} window={view.window} />
+        <SleepRangeView days={days} window={view.window} range={view.range} />
       ) : day !== undefined ? (
         <SleepDayView days={days} index={index} day={day} />
       ) : (

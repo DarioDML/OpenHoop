@@ -2,19 +2,22 @@ import type { DayRecord, SleepPeriodRecord } from '@openhoop/core';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import { mainNightSpan } from '@/data/dailyDerived';
+import { formatHm, mainNightSpan } from '@/data/dailyDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import type { HeartRatePoint } from '@/data/types';
 import type { Language } from '@/data/types';
+import { translate, type TranslationKey, type TranslationParams } from '@/i18n';
+import { formatClock, formatDuration } from '@/lib/format';
 
 import { FIXTURE_NOW, withAppData, type AppDataOverrides } from './support/appData';
 
 let mockParams: Record<string, string | string[] | undefined> = {};
 const mockPush = jest.fn();
+const mockSetParams = jest.fn();
 let mockWindow = { width: 412, height: 915, scale: 2, fontScale: 1 };
 
 jest.mock('expo-router', () => ({
-  router: { push: (href: unknown) => mockPush(href), setParams: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: (href: unknown) => mockPush(href), setParams: (params: unknown) => mockSetParams(params), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
@@ -53,6 +56,7 @@ async function show(overrides: AppDataOverrides = {}, language: Language = 'en')
 beforeEach(() => {
   mockParams = {};
   mockPush.mockClear();
+  mockSetParams.mockClear();
   mockWindow = { width: 412, height: 915, scale: 2, fontScale: 1 };
 });
 
@@ -125,9 +129,9 @@ describe('Sleep tab, Day view', () => {
     expect(within(screen.getByTestId('card-timeline')).getByText('Nap')).toBeTruthy();
   });
 
-  it('shows the skin temperature change from baseline in the skin temperature row (row 40)', async () => {
+  it('shows the skin temperature change as its own night vitals row (row 40)', async () => {
     await show({ days });
-    expect(within(screen.getByTestId('vital-skin-temp')).getByText(/from baseline/)).toBeTruthy();
+    expect(screen.getByTestId('vital-skin-temp-change')).toHaveTextContent(/Skin temp change.*°C/);
   });
 
   it('opens the vital pages for the viewed day', async () => {
@@ -228,5 +232,121 @@ describe('Sleep tab without data', () => {
     mockParams = { day: missing.day };
     await show({ days: gapDays });
     expect(screen.getByTestId('sleep-day-none')).toHaveTextContent(/No night recorded/);
+  });
+});
+
+const en = (key: TranslationKey, params?: TranslationParams): string => translate('en', key, params);
+const IMPERIAL = { language: 'en' as const, dataSource: 'demo' as const, ownerSince: null, units: 'imperial' as const };
+
+describe('Sleep tab, review fixes', () => {
+  const last = fixture[fixture.length - 1];
+  if (last === undefined) throw new Error('fixture has no days');
+
+  it('shows time in bed on a night without separate bed times', async () => {
+    const plain: DayRecord = { ...last, sleep: { ...last.sleep, inBedS: 7 * 3600 + 58 * 60, periods: last.sleep.periods.map((p) => ({ ...p, bedOnset: undefined, bedOffset: undefined })) } };
+    await show({ days: [...fixture.slice(0, -1), plain] });
+    expect(screen.queryByTestId('sleep-timeline-in-bed-0')).toBeNull();
+    expect(screen.getByTestId('night-in-bed')).toHaveTextContent(formatDuration(en, 7 * 3600 + 58 * 60), { exact: false });
+    expect(screen.getByTestId('night-in-bed-level')).toBeTruthy();
+  });
+
+  it('explains a missing time in bed', async () => {
+    const none: DayRecord = { ...last, sleep: { ...last.sleep, inBedS: null } };
+    await show({ days: [...fixture.slice(0, -1), none] });
+    expect(screen.getByTestId('night-in-bed-why')).toBeTruthy();
+  });
+
+  it('shows the four clock times of the night', async () => {
+    const main = last.sleep.periods.find((p) => !p.nap);
+    if (main === undefined) throw new Error('fixture night missing');
+    const timed: DayRecord = { ...last, sleep: { ...last.sleep, periods: last.sleep.periods.map((p) => (p === main ? { ...p, bedOnset: p.onset - 540, bedOffset: p.offset + 780 } : p)) } };
+    await show({ days: [...fixture.slice(0, -1), timed] });
+    const tz = last.tzOffsetS;
+    expect(screen.getByTestId('milestone-in-bed')).toHaveTextContent(formatClock(main.onset - 540, tz), { exact: false });
+    expect(screen.getByTestId('milestone-asleep')).toHaveTextContent(formatClock(main.onset, tz), { exact: false });
+    expect(screen.getByTestId('milestone-woke')).toHaveTextContent(formatClock(main.offset, tz), { exact: false });
+    expect(screen.getByTestId('milestone-out-of-bed')).toHaveTextContent(formatClock(main.offset + 780, tz), { exact: false });
+  });
+
+  it('shows skin temperature and its range chip in °F with imperial units', async () => {
+    await show({ settings: IMPERIAL });
+    expect(screen.getByTestId('vital-skin-temp')).toHaveTextContent(/°F/);
+    const chip = screen.getByTestId('vital-skin-temp-chip');
+    const text = within(chip)
+      .queryAllByText(/\d/)
+      .map((node) => String(node.props.children))
+      .join(' ');
+    const numbers = text.match(/\d+(?:[.,]\d+)?/g) ?? [];
+    expect(numbers.length).toBeGreaterThan(0);
+    for (const n of numbers) expect(Number(n.replace(',', '.'))).toBeGreaterThan(80);
+  });
+
+  it('applies the same ?range= link again after the user moved the range', async () => {
+    mockParams = { range: 'week' };
+    const view = await render(withAppData(<SleepScreen />));
+    expect(screen.getByTestId('sleep-trends')).toBeTruthy();
+    expect(mockSetParams).toHaveBeenCalledWith({ range: undefined });
+    mockParams = {};
+    await view.rerender(withAppData(<SleepScreen />));
+    await fireEvent.press(screen.getByTestId('range-day'));
+    expect(screen.getByTestId('card-contributors')).toBeTruthy();
+    mockParams = { range: 'week' };
+    await view.rerender(withAppData(<SleepScreen />));
+    expect(screen.getByTestId('sleep-trends')).toBeTruthy();
+  });
+
+  it('gives respiratory rate its coverage and opens its page for the viewed day', async () => {
+    const past = fixture[fixture.length - 3];
+    if (past === undefined) throw new Error('fixture too short');
+    mockParams = { day: past.day };
+    await show();
+    const coverage = past.respiratoryRate.coverage;
+    if (coverage !== null) expect(screen.getByTestId('kpi-resp')).toHaveTextContent(`${Math.round(coverage * 100)}%`, { exact: false });
+    await fireEvent.press(screen.getByTestId('kpi-resp'));
+    expect(mockPush).toHaveBeenCalledWith(`/recovery/metric/resp?day=${past.day}`);
+  });
+
+  it('opens the why sheet for a missing skin temperature change', async () => {
+    const none: DayRecord = { ...last, skinTempDeviationC: { value: null, reason: 'needs-history', coverage: null, algo: 'x' } };
+    await show({ days: [...fixture.slice(0, -1), none] });
+    await fireEvent.press(screen.getByTestId('vital-skin-temp-change-why'));
+    expect(screen.getByTestId('why-sheet')).toBeTruthy();
+  });
+
+  it('adds time in bed to the time in stage card', async () => {
+    const totals = { wake: 34 * 60, light: 242 * 60, deep: 88 * 60, rem: 94 * 60 };
+    const staged: DayRecord = { ...last, sleep: { ...last.sleep, stages: { algo: 'x', reason: null, coverage: 0.9, totals } } };
+    await show({ days: [...fixture.slice(0, -1), staged] });
+    expect(screen.getByTestId('card-time-in-stage-in-bed')).toHaveTextContent(formatHm(totals.wake + totals.light + totals.deep + totals.rem), { exact: false });
+  });
+
+  it('shows the evidence level where the old tile values now live', async () => {
+    await show();
+    expect(screen.getByTestId('need-level')).toBeTruthy();
+    expect(screen.getByTestId('contrib-hours-level')).toBeTruthy();
+    expect(screen.getByTestId('contrib-consistency-level')).toBeTruthy();
+  });
+
+  it('loads the night heart rate and stages once', async () => {
+    const heartRateBetween = jest.fn(async () => []);
+    const sleepStagesBetween = jest.fn(async () => []);
+    await show({ heartRateBetween, sleepStagesBetween });
+    await waitFor(() => expect(screen.getByTestId('hr-none')).toBeTruthy());
+    expect(heartRateBetween).toHaveBeenCalledTimes(1);
+    expect(sleepStagesBetween.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  it('points to the stepper when this week has fewer nights than the last', async () => {
+    mockParams = { range: 'week' };
+    await show();
+    expect(screen.getByTestId('sleep-range-few')).toHaveTextContent(/‹/);
+  });
+
+  it('shows the Week view with one day only', async () => {
+    mockParams = { range: 'week' };
+    await show({ days: [last] });
+    expect(screen.getByTestId('sleep-trends')).toBeTruthy();
+    expect(screen.getByTestId('chart-score')).toBeTruthy();
+    expect(screen.getByTestId('sleep-range-few')).toBeTruthy();
   });
 });

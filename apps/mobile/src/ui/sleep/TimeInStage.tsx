@@ -137,6 +137,9 @@ export function TimeInStage({ totals, testID = 'card-time-in-stage' }: { totals:
           {t('lastNight.axisEnd', { hours })}
         </AppText>
       </View>
+      <AppText variant="label" muted numeric testID={`${testID}-in-bed`}>
+        {t('lastNight.inBedTotal', { time: formatHm(inBed) })}
+      </AppText>
       <AppText variant="caption" muted testID={`${testID}-note`}>
         {t('lastNight.typicalNote')}
       </AppText>

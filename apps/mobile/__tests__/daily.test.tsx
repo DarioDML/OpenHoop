@@ -34,7 +34,7 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
-  router: { push: (href: string) => mockPush(href), back: jest.fn(), replace: (href: string) => mockReplace(href), canGoBack: () => true },
+  router: { push: (href: string) => mockPush(href), setParams: jest.fn(), back: jest.fn(), replace: (href: string) => mockReplace(href), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
