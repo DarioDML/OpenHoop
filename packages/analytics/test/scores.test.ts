@@ -31,15 +31,10 @@ import { lcg, sample } from './helpers';
 const T0 = 1_764_000_000;
 
 describe('sleep need', () => {
-  it('ports the reference self-test assertions for debt', () => {
-    expect(debtMs(30e6, 20e6, 5e6)).toBe(5_000_000);
-    expect(debtMs(30e6, 20e6, 7e6)).toBe(6_428_571);
-    expect(debtMs(40e6, 20e6, 0)).toBe(7_668_000);
-    expect(debtMs(20e6, 25e6, 0)).toBe(0);
-  });
-
-  it('unknown REM uses the 1/2 factor', () => {
-    expect(debtMs(30e6, 20e6, null)).toBe(5_000_000);
+  it('debt is half the shortfall', () => {
+    expect(debtMs(30e6, 20e6)).toBe(5_000_000);
+    expect(debtMs(40e6, 20e6)).toBe(7_668_000);
+    expect(debtMs(20e6, 25e6)).toBe(0);
   });
 
   it('sleep need is baseline plus debt plus strain need minus naps', () => {

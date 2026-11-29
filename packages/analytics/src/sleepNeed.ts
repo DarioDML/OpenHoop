@@ -10,9 +10,8 @@ export const CONSISTENCY_MINUTES_PER_POINT = 1.8;
 const DAY_S = 86_400;
 const DAY_MIN = 1440;
 
-export function debtMs(needMs: number, asleepMs: number, remMs: number | null, c: Calibration = DEFAULT_CALIBRATION): number {
-  const f = remMs !== null && remMs > c.debtRemSwitchMs ? c.debtFactorHigh : c.debtFactorLow;
-  return Math.max(0, Math.min(c.debtCapMs, Math.floor(f * (needMs - asleepMs))));
+export function debtMs(needMs: number, asleepMs: number, c: Calibration = DEFAULT_CALIBRATION): number {
+  return Math.max(0, Math.min(c.debtCapMs, Math.floor(c.debtFactorLow * (needMs - asleepMs))));
 }
 
 export const SLEEP_BANK_NIGHTS = 14;

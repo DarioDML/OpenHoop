@@ -37,7 +37,7 @@ export function sleepScores(d: DayInputs): Pick<DayRecord['sleep'], 'need' | 'de
   const score = runSlot(d.slots.sleepScore, d.versions.sleepScore, input, 'sleepScore', d.shadow);
   return {
     need: { value: needMs / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed },
-    debt: { value: debtMs(needMs, asleepMs, null, calibration) / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed },
+    debt: { value: debtMs(needMs, asleepMs, calibration) / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed },
     consistency: derive(consistency),
     score: derive(score, d.versions.sleepScore.algo),
   };
