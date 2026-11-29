@@ -11,6 +11,7 @@ import { reasonKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatClock, formatDuration, formatNumber } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Pill } from '@/ui/Chip';
@@ -41,7 +42,7 @@ export function entryHref(entry: ActivityEntry, day: string, index: number | nul
 
 export function loadText(t: TFunction, entry: ActivityEntry, language: 'nl' | 'en'): string | null {
   if (!entry.hasLoad) return null;
-  if (entry.metrics.load !== null) return t('activity.load.value', { value: formatNumber(entry.metrics.load, 1, language) });
+  if (entry.metrics.load !== null) return t('activity.load.value', { value: formatLoad(entry.metrics.load, language) });
   return t(reasonKey(entry.metrics.loadReason));
 }
 

@@ -11,6 +11,7 @@ import { aimAt, daysOnTarget, isoWeekNumber } from '@/data/loadDerived';
 import { defaultHealthConnectState } from '@/data/healthConnectState';
 import { defaultUserData } from '@/data/userData';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
+import { toDisplayLoad } from '@/lib/loadDisplay';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 import { event, trainingDays } from './support/trainingDays';
@@ -63,9 +64,13 @@ describe('Load screen', () => {
     expect(aim).not.toBeNull();
     await render(withAppData(<LoadScreen />, 'en', { days: list }));
     expect(screen.getByTestId('ring-load-detail-target')).toBeTruthy();
-    expect(within(screen.getByTestId('ring-load-detail')).getByText('Day load · of 21')).toBeTruthy();
-    const toGo = ((aim?.low ?? 0) - 1).toFixed(1);
-    expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent(`Target ${aim?.low.toFixed(1)}–${aim?.high.toFixed(1)} · ${toGo} to go`);
+    const ring = within(screen.getByTestId('ring-load-detail'));
+    expect(ring.getByText('Day load · of 100')).toBeTruthy();
+    expect(ring.getByText(String(toDisplayLoad(1)))).toBeTruthy();
+    expect(ring.queryByText(/21/)).toBeNull();
+    const low = toDisplayLoad(aim?.low ?? 0);
+    const toGo = low - toDisplayLoad(1);
+    expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent(`Target ${low}–${toDisplayLoad(aim?.high ?? 0)} · ${toGo} to go`);
     await fireEvent.press(screen.getByTestId('load-target-pill'));
     expect(router.push).toHaveBeenCalledWith('/load/target');
   });
@@ -134,8 +139,8 @@ describe('Load screen', () => {
     const nowS = todayClock(lastDay(list));
     await render(withAppData(<LoadScreen />, 'en', { days: list, live: { active: true, heartRate: 150, lastRrMs: 400, updatedAt: nowS * 1000, dayLoad: 6.4 } }, nowS));
     const ring = within(screen.getByTestId('ring-load-detail'));
-    expect(ring.getByText('6.4')).toBeTruthy();
-    expect(ring.getByText('Live · of 21')).toBeTruthy();
+    expect(ring.getByText('30')).toBeTruthy();
+    expect(ring.getByText('Live · of 100')).toBeTruthy();
   });
 
   it('keeps zones, heart rate, steps, calories, history and links', async () => {
@@ -161,19 +166,19 @@ describe('Load target screen', () => {
     const list = withLoad(1);
     const aim = aimAt(list, list.length - 1);
     await render(withAppData(<LoadTargetScreen />, 'en', { days: list }));
-    expect(within(screen.getByTestId('target-ring')).getByText('1.0')).toBeTruthy();
+    expect(within(screen.getByTestId('target-ring')).getByText(String(toDisplayLoad(1)))).toBeTruthy();
     expect(screen.getByTestId('target-progress-percent')).toHaveTextContent(`${Math.round((1 / (aim?.low ?? 1)) * 100)}%`);
     expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^About \d+ min in zone 2–3 gets you there\.$/);
     expect(screen.getByTestId('target-basis')).toHaveTextContent(/^Estimated at \d+ bpm/);
     expect(screen.getByTestId('target-pill-text')).toHaveTextContent(/to go$/);
-    expect(screen.getByTestId('target-today')).toHaveTextContent(`Today's target: ${aim?.low.toFixed(1)}–${aim?.high.toFixed(1)}`);
+    expect(screen.getByTestId('target-today')).toHaveTextContent(`Today's target: ${toDisplayLoad(aim?.low ?? 0)}–${toDisplayLoad(aim?.high ?? 0)}`);
   });
 
   it('says when the target is reached or passed', async () => {
     const list = withLoad(20.9);
     const aim = aimAt(list, list.length - 1);
     const view = await render(withAppData(<LoadTargetScreen />, 'en', { days: list }));
-    expect(screen.getByTestId('target-estimate')).toHaveTextContent(`You passed the top of today's target (${aim?.high.toFixed(1)}).`);
+    expect(screen.getByTestId('target-estimate')).toHaveTextContent(`You passed the top of today's target (${toDisplayLoad(aim?.high ?? 0)}).`);
     expect(screen.getByTestId('target-progress-percent')).toHaveTextContent('100%');
     expect(screen.queryByTestId('target-basis')).toBeNull();
     const inside = withLoad(((aim?.low ?? 0) + (aim?.high ?? 0)) / 2);

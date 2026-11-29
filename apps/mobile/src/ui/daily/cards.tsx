@@ -1,5 +1,5 @@
 import type { DayRecord } from '@openhoop/core';
-import { LOAD_MAX, type StressLevel } from '@openhoop/analytics';
+import type { StressLevel } from '@openhoop/analytics';
 import { router, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
@@ -25,6 +25,7 @@ import { strengthWeek } from '@/data/strength';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, todayIso } from '@/lib/format';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -376,7 +377,7 @@ function DayRow({ icon, iconColor, tileColor, value, title, span, fraction, barC
 }
 
 function entryValue(entry: ActivityEntry, language: 'nl' | 'en'): string {
-  if (entry.metrics.load !== null) return formatNumber(entry.metrics.load, 1, language);
+  if (entry.metrics.load !== null) return formatLoad(entry.metrics.load, language);
   return formatHm(entry.metrics.activeS);
 }
 
@@ -429,7 +430,7 @@ export function MyDayCard({ days, index, actions = true }: MyDayProps) {
             value={entryValue(entry, language)}
             title={title}
             span={`${formatClock(entry.start, day.tzOffsetS)} – ${formatClock(entry.end, day.tzOffsetS)}`}
-            fraction={entry.metrics.load === null ? null : entry.metrics.load / LOAD_MAX}
+            fraction={entry.metrics.load === null ? null : toDisplayLoad(entry.metrics.load) / LOAD_DISPLAY_MAX}
             barColor={colors.metric.loadBright}
             href={entryHref(entry, day.day, entry.id === null ? day.workouts.findIndex((w) => w.start === entry.detectedStart) : null)}
             a11y={

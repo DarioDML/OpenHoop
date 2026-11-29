@@ -1,5 +1,4 @@
 import type { DayRecord } from '@openhoop/core';
-import { LOAD_MAX } from '@openhoop/analytics';
 import { router, type Href } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
@@ -9,6 +8,7 @@ import type { TermId } from '@/data/terms';
 import type { HomeHero } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Num } from '@/ui/Num';
 import { heroRingSize, useLayout } from '@/ui/layout';
@@ -223,6 +223,10 @@ function CompactStat({ label, value, unit, href, explain, caption = null, testID
   );
 }
 
+function displayOrNull(load: number | null): number | null {
+  return load === null ? null : toDisplayLoad(load);
+}
+
 function useHeroValues(days: readonly DayRecord[], index: number) {
   const { colors } = useTheme();
   const { t, language } = useT();
@@ -240,6 +244,7 @@ function useHeroValues(days: readonly DayRecord[], index: number) {
     index,
     shown: { value: format(value, decimals), unit: null, reason },
   });
+  const loadTarget: ExplainTarget = { term: 'load', index, shown: { value: load.value === null ? null : formatLoad(load.value, language), unit: null, reason: load.reason } };
   return {
     day,
     readiness,
@@ -248,11 +253,11 @@ function useHeroValues(days: readonly DayRecord[], index: number) {
     building,
     load,
     readinessTarget: target('readiness', readiness, 0, visible?.reason ?? null),
-    loadTarget: target('load', load.value, 1, load.reason),
+    loadTarget,
     sleepTarget: target('sleepScore', day?.sleep.score.value ?? null, 0, day?.sleep.score.reason ?? null),
     hrvTarget: target('hrv', day?.hrv.value ?? null, 0, day?.hrv.reason ?? null),
     yesterdayReadiness: yesterday ? metricValue(yesterday, 'readiness') : null,
-    yesterdayLoad: yesterday ? metricValue(yesterday, 'load') : null,
+    yesterdayLoad: displayOrNull(yesterday ? metricValue(yesterday, 'load') : null),
     yesterdaySleep: yesterday ? metricValue(yesterday, 'sleepScore') : null,
   };
 }
@@ -296,7 +301,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
             />
             <CompactStat
               label={t('score.load')}
-              value={v.load.value === null ? null : formatNumber(v.load.value, 1, language)}
+              value={v.load.value === null ? null : formatLoad(v.load.value, language)}
               unit=""
               href={withDay('/training', pastDay)}
               explain={v.loadTarget}
@@ -350,14 +355,13 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
         <HeroRing
           testID="ring-load"
           label={t('score.load')}
-          value={v.load.value}
-          max={LOAD_MAX}
+          value={displayOrNull(v.load.value)}
+          max={LOAD_DISPLAY_MAX}
           color={colors.metric.loadBright}
-          decimals={1}
           tick={v.yesterdayLoad}
           explain={v.loadTarget}
           caption={v.load.soFar ? t('load.soFar') : null}
-          a11yLabel={v.load.soFar && v.load.value !== null ? t('load.soFarA11y', { value: formatNumber(v.load.value, 1, language), max: LOAD_MAX }) : undefined}
+          a11yLabel={v.load.soFar && v.load.value !== null ? t('load.soFarA11y', { value: formatLoad(v.load.value, language), max: LOAD_DISPLAY_MAX }) : undefined}
           href={withDay('/training', pastDay)}
           size={ringSize}
         />

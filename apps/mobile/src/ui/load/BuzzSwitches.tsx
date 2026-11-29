@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { View } from 'react-native';
 
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { ToggleRow } from '@/ui/manage/rows';
@@ -15,8 +15,8 @@ export function BuzzSwitches({ today }: { today: LoadToday }): ReactElement {
   const { t, language } = useT();
   const buzz = useLoadBuzz(today);
   const aim = today.aim;
-  const targetText = aim === null ? t('loadBuzz.atTarget.subtitlePlain') : t('loadBuzz.atTarget.subtitle', { low: formatNumber(aim.low, 1, language) });
-  const topText = aim === null ? t('loadBuzz.overTop.subtitlePlain') : t('loadBuzz.overTop.subtitle', { high: formatNumber(aim.high, 1, language) });
+  const targetText = aim === null ? t('loadBuzz.atTarget.subtitlePlain') : t('loadBuzz.atTarget.subtitle', { low: formatLoad(aim.low, language) });
+  const topText = aim === null ? t('loadBuzz.overTop.subtitlePlain') : t('loadBuzz.overTop.subtitle', { high: formatLoad(aim.high, language) });
   const done = (text: string, on: boolean, isDone: boolean): string => (on && isDone ? t('loadBuzz.doneToday', { text }) : text);
   return (
     <Card testID="buzz-card" style={{ gap: 0, paddingVertical: spacing.xs }}>

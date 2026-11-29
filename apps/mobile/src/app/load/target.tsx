@@ -4,9 +4,9 @@ import { View } from 'react-native';
 import { loadTargetBand, targetAdvice } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { rangeStatus } from '@/data/derived';
-import { LOAD_SCALE_MAX, MAX_ESTIMATE_MIN, minutesToLoad, roundMinutes } from '@/data/loadDerived';
+import { MAX_ESTIMATE_MIN, minutesToLoad, roundMinutes } from '@/data/loadDerived';
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 import { NoDataScreen } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -35,7 +35,7 @@ export default function LoadTargetScreen() {
   const band = today.targetsHidden ? null : loadTargetBand(days);
   const status = rangeStatus(today.day.load.value, band);
   const advice = targetAdvice(today.readiness);
-  const fmt = (v: number): string => formatNumber(v, 1, language);
+  const fmt = (v: number): string => formatLoad(v, language);
   const view = today.view;
   const percent = view?.progress === null || view === null ? null : Math.round(view.progress * 100);
   const caption = today.live ? t('loadTarget.ring.live') : today.soFar ? t('loadTarget.ring.soFar') : t('loadx.target.today');
@@ -65,7 +65,7 @@ export default function LoadTargetScreen() {
         <>
           <TopBar title={t('loadx.target.screen')} />
           <View style={{ alignItems: 'center', gap: 14 }}>
-            <LoadRing testID="target-ring" value={today.value} max={LOAD_SCALE_MAX} aim={today.aim} caption={caption} reason={today.reason} numberSize={100} />
+            <LoadRing testID="target-ring" value={today.value} aim={today.aim} caption={caption} reason={today.reason} numberSize={100} />
             <TargetPill view={view} hidden={today.targetsHidden} testID="target-pill" />
           </View>
         </>

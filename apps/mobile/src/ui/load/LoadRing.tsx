@@ -4,14 +4,13 @@ import Svg, { Circle } from 'react-native-svg';
 
 import type { AimRange } from '@/data/readinessDerived';
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
+import { displayLoadRange, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Num } from '@/ui/Num';
 import { useTheme } from '@/ui/theme';
 
 interface Props {
   value: number | null;
-  max: number;
   aim: AimRange | null;
   caption: string;
   reason?: string | null;
@@ -29,7 +28,7 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-export function LoadRing({ value, max, aim, caption, reason = null, size = 220, numberSize = 96, onExplain, testID }: Props): ReactElement {
+export function LoadRing({ value, aim, caption, reason = null, size = 220, numberSize = 96, onExplain, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t, language, reason: reasonLabel } = useT();
   const half = size / 2;
@@ -37,16 +36,18 @@ export function LoadRing({ value, max, aim, caption, reason = null, size = 220, 
   const ringR = half - RING_INSET;
   const outerC = 2 * Math.PI * outerR;
   const ringC = 2 * Math.PI * ringR;
-  const fraction = value === null ? 0 : clamp01(value / max);
-  const aimStart = aim === null ? 0 : clamp01(aim.low / max);
-  const aimSpan = aim === null ? 0 : clamp01(aim.high / max) - aimStart;
-  const shown = value === null ? null : formatNumber(value, 1, language);
+  const max = LOAD_DISPLAY_MAX;
+  const target = aim === null ? null : displayLoadRange(aim.low, aim.high);
+  const fraction = value === null ? 0 : clamp01(toDisplayLoad(value) / max);
+  const aimStart = target === null ? 0 : clamp01(target.low / max);
+  const aimSpan = target === null ? 0 : clamp01(target.high / max) - aimStart;
+  const shown = value === null ? null : formatLoad(value, language);
   const a11y =
     shown === null
       ? reasonLabel(reason)
-      : aim === null
+      : target === null
         ? t('loadScreen.ring.a11y', { value: shown, max })
-        : t('loadScreen.ring.a11yTarget', { value: shown, max, low: formatNumber(aim.low, 1, language), high: formatNumber(aim.high, 1, language) });
+        : t('loadScreen.ring.a11yTarget', { value: shown, max, low: target.low, high: target.high });
 
   const ring = (
     <View accessible accessibilityRole="image" accessibilityLabel={a11y} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
