@@ -186,7 +186,8 @@ describe('personal baselines in the pipeline', () => {
   });
 
   it('stores the HRV trend once 28 reference nights exist', () => {
-    expect(ordinaryDays[0]?.hrvTrend).toMatchObject({ algo: ALGO.hrvTrend, reason: null, nights: 7, referenceNights: 28 });
+    expect(ordinaryDays[0]?.day).toBe('2026-03-02');
+    expect(ordinaryDays[0]?.hrvTrend).toMatchObject({ algo: ALGO.hrvTrend, reason: null, nights: 6, referenceNights: 28 });
     expect(ordinaryDays[0]?.hrvTrend?.status).not.toBeNull();
     const building = probeDays[2]?.hrvTrend;
     expect(building).toMatchObject({ algo: ALGO.hrvTrend, reason: 'needs-history', nights: 3, referenceNights: 0, low: null, high: null, status: null });
@@ -209,9 +210,9 @@ describe('personal baselines in the pipeline', () => {
   });
 });
 
-function stageInputs(history: DayRecord[]): DayInputs {
+function stageInputs(history: DayRecord[], key = '2026-03-01'): DayInputs {
   return {
-    key: '2026-03-12',
+    key,
     start: 0,
     end: 86_400,
     tz: TZ_S,
@@ -249,6 +250,38 @@ describe('the recovery stage', () => {
     );
     expect(part.offNight).toEqual({ algo: ALGO.offNight, reason: 'no-sleep', flagged: false, level: 'none', signals: [], checks: [] });
     expect(part.hrvTrend).toMatchObject({ reason: null, nights: 6, referenceNights: 28 });
+  });
+
+  const nightOff = (reason: string, algo: string): Derived => ({ value: null, reason, coverage: null, algo });
+  const noNight = {
+    hrv: nightOff('no-sleep', ALGO.hrv),
+    restingHr: nightOff('no-sleep', ALGO.restingHr),
+    respiratoryRate: nightOff('no-sleep', ALGO.respiratory),
+    spo2: nightOff('no-sleep', ALGO.spo2),
+  };
+  const noSkin = { skinTempC: nightOff('no-sleep', ALGO.skinTemp), skinTempDeviationC: nightOff('no-sleep', ALGO.skinTemp) };
+
+  it('days without any record count as missing nights in the week', () => {
+    const usual: Usual = { restingHr: 52, respiratory: 15, skinTempC: 33.4, hrv: 60, sleepScore: 80 };
+    const history = Array.from({ length: HISTORY_NIGHTS }, (_, i) => historyDay(1, i, usual, null));
+    expect(recoveryValues(stageInputs(history, '2026-03-04'), noNight, noSkin).hrvTrend).toMatchObject({ reason: null, nights: 3, referenceNights: 28 });
+  });
+
+  it('a flag two calendar nights ago is not the night before', () => {
+    const usual: Usual = { restingHr: 52, respiratory: 15, skinTempC: 33.4, hrv: 60, sleepScore: 80 };
+    const history = Array.from({ length: HISTORY_NIGHTS }, (_, i) => historyDay(1, i, usual, i === HISTORY_NIGHTS - 1));
+    const measuredNight = { periods: [], onset: 0, offset: 1, asleepS: 1, inBedS: 1 };
+    const raisedNight = {
+      hrv: measured(60, ALGO.hrv),
+      restingHr: measured(60, ALGO.restingHr),
+      respiratoryRate: measured(19, ALGO.respiratory),
+      spo2: measured(96, ALGO.spo2),
+    };
+    const skin = { skinTempC: measured(33.4, ALGO.skinTemp), skinTempDeviationC: measured(0, ALGO.skinTemp) };
+    const next = recoveryValues({ ...stageInputs(history), measured: measuredNight }, raisedNight, skin);
+    expect(next.offNight).toMatchObject({ flagged: true, level: 'repeat' });
+    const later = recoveryValues({ ...stageInputs(history, '2026-03-02'), measured: measuredNight }, raisedNight, skin);
+    expect(later.offNight).toMatchObject({ flagged: true, level: 'quiet' });
   });
 
   it('offNightRate counts first alerts per 30 nights', () => {
