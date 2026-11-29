@@ -6,7 +6,9 @@ import type { ReactNode } from 'react';
 import { addDays, weekStart } from '@/data/derived';
 import { caloriesForDay } from '@/data/energyDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
-import { isoWeekNumber } from '@/data/loadDerived';
+import { periodStats } from '@/data/activityDerived';
+import { daysOnTarget, isoWeekNumber } from '@/data/loadDerived';
+import { toDisplayLoad } from '@/lib/loadDisplay';
 import type { Profile } from '@/data/types';
 import { defaultUserData, type UserData } from '@/data/userData';
 import { formatNumber } from '@/lib/format';
@@ -147,6 +149,22 @@ describe('Training tab, Week and longer', () => {
     expect(screen.queryByTestId('ring-load-detail')).toBeNull();
     await fireEvent.press(screen.getByTestId('week-day-0'));
     expect(router.push).toHaveBeenLastCalledWith({ pathname: '/day/[day]', params: { day: start } });
+  });
+
+  it('keeps the 7-day Load stats of the old 1W trends on Week', async () => {
+    mockParams = { range: 'week' };
+    await render(withAppData(<TrainingScreen />));
+    const start = weekStart(lastDay().day);
+    const startIndex = days.findIndex((d) => d.day >= start);
+    const week = days.slice(startIndex).filter((d) => d.day <= addDays(start, 6));
+    const stats = periodStats(week);
+    const target = daysOnTarget(days, startIndex, startIndex + week.length);
+    expect(screen.getByTestId('trend-avg-value')).toHaveTextContent(String(toDisplayLoad(stats.load ?? 0)));
+    expect(screen.getByTestId('trend-peak-value')).toHaveTextContent(String(toDisplayLoad(stats.peakLoad?.value ?? 0)));
+    expect(screen.getByTestId('trend-ontarget-value')).toHaveTextContent(`${target.on}/${target.measured}`);
+    expect(screen.getByTestId('trend-ontarget-note')).toBeTruthy();
+    expect(screen.getByTestId('week-legend')).toHaveTextContent(`Readiness (%) · avg ${Math.round(stats.readiness ?? 0)}`, { exact: false });
+    expectNoRawLoadScale([treeText(screen.toJSON())]);
   });
 
   it('shows the Load and readiness lines with the four tiles on Month', async () => {

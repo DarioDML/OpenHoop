@@ -350,7 +350,7 @@ describe('Weekly overview', () => {
     });
     expect(week).toHaveLength(7);
     for (let i = 0; i < 7; i++) expect(screen.getByTestId(`week-day-${i}`)).toBeTruthy();
-    expect(screen.getByTestId('week-legend')).toHaveTextContent('Readiness %Load');
+    expect(screen.getByTestId('week-legend')).toHaveTextContent(/^Readiness \(%\) · avg \d+Load$/);
     expect(screen.getByTestId('week-row-readiness')).toHaveTextContent('Readiness %');
     expect(screen.getByTestId('week-row-load')).toHaveTextContent('Load');
     expect(screen.queryByTestId('week-day-load-0')).toBeNull();

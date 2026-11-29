@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { formatWeekday, isLoadDay, LOAD_DAY_MIN } from '@/data/activityDerived';
+import { formatWeekday, isLoadDay, LOAD_DAY_MIN, periodStats } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { addDays, daysInWeek, visibleReadiness } from '@/data/derived';
 import { isoWeekNumber, weekBlockGaps, type WeekBlockGap } from '@/data/loadDerived';
@@ -18,6 +18,8 @@ import { weekdayShort } from '@/ui/readiness/format';
 import { Sheet } from '@/ui/Sheet';
 import { radius, readinessColor, spacing, useTheme } from '@/ui/theme';
 import { IconButton } from '@/ui/TopBar';
+
+import { LoadStats } from './LoadStats';
 import type { DayRecord } from '@openhoop/core';
 
 function lowerFirst(text: string): string {
@@ -154,6 +156,10 @@ export function WeekView({ start }: Props): ReactElement {
     const value = d === null ? null : visibleReadiness(d).value;
     return value === null ? null : Math.round(value);
   });
+  const from = days.findIndex((d) => d.day >= start);
+  const startIndex = from === -1 ? days.length : from;
+  const shown = days.slice(startIndex).filter((d) => d.day <= addDays(start, 6));
+  const readinessAvg = periodStats(shown).readiness;
   const gaps = weekBlockGaps(week, start, latest);
   const gapLines = gaps
     .map((gap, i) => {
@@ -215,10 +221,16 @@ export function WeekView({ start }: Props): ReactElement {
       <ChartLegend
         testID="week-legend"
         items={[
-          { label: t('loadWeek.legendReadiness'), color: colors.metric.readinessMid, series: readiness },
+          {
+            label: readinessAvg === null ? t('loadWeek.legendReadiness') : t('loadTrends.legendReadinessAvg', { value: fmt(readinessAvg, 0) }),
+            color: colors.metric.readinessMid,
+            series: readiness,
+          },
           { label: termName('load', t), color: colors.metric.loadBright, series: loads },
         ]}
       />
+
+      {shown.length > 0 ? <LoadStats days={days} startIndex={startIndex} shown={shown} /> : null}
 
       <Sheet visible={about} onClose={() => setAbout(false)} title={t('loadWeek.about')} testID="week-about">
         <AppText variant="body" soft>
