@@ -83,5 +83,8 @@
   "hr.motion.none": "Geen beweging bewaard voor dit tijdvak.",
   "hr.motion.label": "Beweging door het tijdvak",
   "hr.live.title": "Live",
-  "healthTab.pillarsUpTo": "{title} · tot {day}"
+  "healthTab.pillarsUpTo": "{title} · tot {day}",
+  "vital.curve.otherCalc": "Getekend met de standaardfilter; je waarde per nacht gebruikt de berekening die je koos.",
+  "vital.curve.failed": "De nacht kon niet van de telefoon gelezen worden. Probeer het later opnieuw.",
+  "vital.export.empty": "Niets om te exporteren voor deze nacht."
 }

@@ -23,6 +23,7 @@ interface Props {
   stages: readonly StageEpochRow[];
   span: NightSpan | null;
   reason: string | null;
+  note?: string | null;
   formatTick: (value: number) => string;
   emptyLabel: string;
   minSpan: number;
@@ -68,7 +69,7 @@ function StageStrip({ stages, span }: { stages: readonly StageEpochRow[]; span: 
   );
 }
 
-export function NightCurveCard({ title, data, band, stages, span, reason, formatTick, emptyLabel, minSpan, clamp, testID = 'night-curve' }: Props) {
+export function NightCurveCard({ title, data, band, stages, span, reason, note = null, formatTick, emptyLabel, minSpan, clamp, testID = 'night-curve' }: Props) {
   const { t } = useT();
   return (
     <Card style={{ gap: 12 }} testID={testID}>
@@ -98,6 +99,11 @@ export function NightCurveCard({ title, data, band, stages, span, reason, format
             </AppText>
           </View>
         </>
+      )}
+      {note === null ? null : (
+        <AppText variant="caption" muted testID={`${testID}-note`}>
+          {note}
+        </AppText>
       )}
     </Card>
   );

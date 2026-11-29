@@ -7,17 +7,19 @@ import type { MetricSlug } from '@/ui/daily/metrics';
 
 export interface NightCurve {
   loading: boolean;
+  failed: boolean;
   points: SeriesPoint[];
   stages: StageEpochRow[];
 }
 
 interface Loaded {
   key: string;
+  failed: boolean;
   points: SeriesPoint[];
   stages: StageEpochRow[];
 }
 
-const IDLE: NightCurve = { loading: false, points: [], stages: [] };
+const IDLE: NightCurve = { loading: false, failed: false, points: [], stages: [] };
 
 export function useNightCurve(metric: MetricSlug, span: { from: number; to: number } | null): NightCurve {
   const { hrvSeries, heartRateBetween, respiratorySeries, spo2Between, skinTempSeries, sleepStagesBetween } = useAppData();
@@ -43,8 +45,12 @@ export function useNightCurve(metric: MetricSlug, span: { from: number; to: numb
           return (await skinTempSeries(from, to)).map((p) => ({ t: p.t, value: p.c }));
       }
     };
-    void Promise.all([load().catch((): SeriesPoint[] => []), sleepStagesBetween(from, to).catch((): StageEpochRow[] => [])]).then(([points, stages]) => {
-      if (!cancelled) setLoaded({ key, points, stages });
+    const curve = load().then(
+      (points) => ({ points, failed: false }),
+      () => ({ points: [], failed: true }),
+    );
+    void Promise.all([curve, sleepStagesBetween(from, to).catch((): StageEpochRow[] => [])]).then(([result, stages]) => {
+      if (!cancelled) setLoaded({ key, points: result.points, failed: result.failed, stages });
     });
     return () => {
       cancelled = true;
@@ -52,6 +58,6 @@ export function useNightCurve(metric: MetricSlug, span: { from: number; to: numb
   }, [key, metric, from, to, hrvSeries, heartRateBetween, respiratorySeries, spo2Between, skinTempSeries, sleepStagesBetween]);
 
   if (key === null) return IDLE;
-  if (loaded === null || loaded.key !== key) return { loading: true, points: [], stages: [] };
-  return { loading: false, points: loaded.points, stages: loaded.stages };
+  if (loaded === null || loaded.key !== key) return { loading: true, failed: false, points: [], stages: [] };
+  return { loading: false, failed: loaded.failed, points: loaded.points, stages: loaded.stages };
 }

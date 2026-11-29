@@ -1,4 +1,4 @@
-import { ALGO } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -259,5 +259,90 @@ describe('Dutch at 360 dp', () => {
     for (const key of ['range-day', 'range-week', 'range-month', 'range-6m', 'range-year'] as const) expect(screen.getByTestId(key)).toBeTruthy();
     expect(screen.getByText(translate('nl', 'vital.method.title'))).toBeTruthy();
     expect(screen.getByText(translate('nl', 'vital.also.title'))).toBeTruthy();
+  });
+});
+
+describe('review fixes', () => {
+  it('labels the curve when the nightly value uses the stricter HRV calculation', async () => {
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, algoChoices: { hrv: CANDIDATE_ALGO.hrv } }));
+    await waitFor(() => expect(screen.getByTestId('night-curve-note')).toHaveTextContent(translate('en', 'vital.curve.otherCalc')));
+    expect(screen.getByTestId('method-calculation-note')).toHaveTextContent(translate('en', 'vital.curve.otherCalc'));
+  });
+
+  it('labels the respiratory curve the same way, and says nothing with the standard calculation', async () => {
+    mockParams = { vital: 'respiratory-rate' };
+    const view = await render(withAppData(<VitalScreen />, 'nl', { ...series, algoChoices: { respiratory: CANDIDATE_ALGO.respiratory } }));
+    await waitFor(() => expect(screen.getByTestId('night-curve-note')).toHaveTextContent(translate('nl', 'vital.curve.otherCalc')));
+    await view.unmount();
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    expect(screen.queryByTestId('night-curve-note')).toBeNull();
+    expect(screen.queryByTestId('method-calculation-note')).toBeNull();
+  });
+
+  it('defines the range in place and says it is not a medical reference range, on Day and on Month', async () => {
+    mockParams = { vital: 'resting-heart-rate' };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    expect(screen.getByText(/not a medical reference range/)).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByTestId('baseline-name')));
+    expect(screen.getByTestId('about-sheet')).toHaveTextContent(translate('en', 'term.normalRange.name'), { exact: false });
+    await act(async () => fireEvent.press(screen.getByTestId('about-sheet-close')));
+    await act(async () => fireEvent.press(screen.getByTestId('range-month')));
+    expect(screen.getByTestId('vital-range-note')).toHaveTextContent(translate('en', 'metricDetail.bandNote'), { exact: false });
+    expect(screen.getByText(/not a medical reference range/)).toBeTruthy();
+  });
+
+  it('shows the hint line under the hero label', async () => {
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    expect(screen.getByTestId('vital-hint')).toHaveTextContent(translate('en', 'term.hrv.short'));
+  });
+
+  it('says there is nothing to export for a night without beats, and only a real failure fails', async () => {
+    mockParams = { vital: 'hrv' };
+    const view = await render(withAppData(<VitalScreen />, 'en', { ...series, beatIntervalsCsv: async () => 'local_time,unix_s,rr_ms\r\n' }));
+    await act(async () => fireEvent.press(screen.getByTestId('method-export')));
+    expect(mockShare).not.toHaveBeenCalled();
+    expect(screen.getByTestId('method-export-row')).toHaveTextContent(translate('en', 'vital.export.empty'), { exact: false });
+    await view.unmount();
+    await render(withAppData(<VitalScreen />, 'en', { ...series, beatIntervalsCsv: async () => Promise.reject(new Error('store')) }));
+    await act(async () => fireEvent.press(screen.getByTestId('method-export')));
+    expect(screen.getByTestId('method-export-row')).toHaveTextContent(translate('en', 'vital.export.failed'), { exact: false });
+  });
+
+  it('a day without a night has nothing to export', async () => {
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, days: [] }));
+    await act(async () => fireEvent.press(screen.getByTestId('method-export')));
+    expect(screen.getByTestId('method-export-row')).toHaveTextContent(translate('en', 'vital.export.empty'), { exact: false });
+  });
+
+  it('a store error on the curve says the night could not be read', async () => {
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, hrvSeries: async () => Promise.reject(new Error('store')) }));
+    await waitFor(() => expect(screen.getByTestId('night-curve-reason')).toHaveTextContent(translate('en', 'vital.curve.failed')));
+  });
+
+  it('a split night draws and exports both main sleep periods', async () => {
+    const main = latest.sleep.periods.find((p) => !p.nap);
+    if (main === undefined) throw new Error('no main period');
+    const first = { ...main, offset: main.onset + 7200 };
+    const second = { ...main, onset: main.onset + 9000 };
+    const split: DayRecord = { ...latest, sleep: { ...latest.sleep, periods: [first, second, ...latest.sleep.periods.filter((p) => p.nap)] } };
+    const hrvSeries = jest.fn(series.hrvSeries);
+    const beatIntervalsCsv = jest.fn(async () => 'local_time,unix_s,rr_ms\r\nx,1,1000\r\n');
+    mockParams = { vital: 'hrv' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, hrvSeries, beatIntervalsCsv, days: [...days.slice(0, -1), split] }));
+    await waitFor(() => expect(hrvSeries).toHaveBeenCalledWith(first.onset, second.offset + 1));
+    await act(async () => fireEvent.press(screen.getByTestId('method-export')));
+    expect(beatIntervalsCsv).toHaveBeenCalledWith(first.onset, second.offset + 1);
+  });
+
+  it('shows a skin temperature change of 0.3 °C as +0.5 °F', async () => {
+    const warm: DayRecord = { ...latest, skinTempDeviationC: { ...latest.skinTempDeviationC, value: 0.3, reason: null } };
+    mockParams = { vital: 'skin-temperature' };
+    await render(withAppData(<VitalScreen />, 'en', { ...series, days: [...days.slice(0, -1), warm], settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
+    expect(screen.getByTestId('metric-value')).toHaveTextContent(/^\+0[.,]5 °F$/);
   });
 });

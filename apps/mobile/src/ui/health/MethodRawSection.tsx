@@ -19,10 +19,12 @@ import { tile } from '@/ui/manage/tiles';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { radius, useTheme } from '@/ui/theme';
 
+export type ExportResult = 'shared' | 'empty';
+
 export interface MethodExport {
   title: string;
   subtitle: string;
-  run: () => Promise<boolean>;
+  run: () => Promise<ExportResult>;
 }
 
 interface Props {
@@ -31,6 +33,7 @@ interface Props {
   method: TranslationKey;
   level: ParityLevel;
   coverage: string;
+  note?: string | null;
   beats?: { share: Derived | null; index: number };
   exportFile: MethodExport;
 }
@@ -45,12 +48,12 @@ function calculationLine(term: TermId, derived: Derived | null, method: Translat
   return { name: null, line: own !== null && isTranslationKey(own) ? own : method, metric };
 }
 
-export function MethodRawSection({ term, derived, method, level, coverage, beats, exportFile }: Props) {
+export function MethodRawSection({ term, derived, method, level, coverage, note = null, beats, exportFile }: Props) {
   const { t, language } = useT();
   const { colors } = useTheme();
   const { algoChoices } = useAppData();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [outcome, setOutcome] = useState<'idle' | 'empty' | 'failed'>('idle');
   const calc = calculationLine(term, derived, method, algoChoices);
   const share = beats?.share?.value ?? null;
   const percent = share === null ? null : formatNumber(Math.round(share * 100), 0, language);
@@ -59,9 +62,13 @@ export function MethodRawSection({ term, derived, method, level, coverage, beats
 
   const runExport = async (): Promise<void> => {
     setBusy(true);
-    setFailed(false);
-    const ok = await exportFile.run().catch(() => false);
-    setFailed(!ok);
+    setOutcome('idle');
+    try {
+      const result = await exportFile.run();
+      setOutcome(result === 'empty' ? 'empty' : 'idle');
+    } catch {
+      setOutcome('failed');
+    }
     setBusy(false);
   };
 
@@ -89,6 +96,11 @@ export function MethodRawSection({ term, derived, method, level, coverage, beats
           )
         }
       />
+      {note === null ? null : (
+        <AppText variant="caption" muted testID="method-calculation-note" style={{ paddingBottom: 8 }}>
+          {note}
+        </AppText>
+      )}
       <ListRow testID="method-coverage" icon={tile(colors, 'pulse')} title={t('vital.method.coverage')} subtitle={coverage} chevron={false} right={<ParityBadge level={level} />} />
       {beatsTarget !== null ? (
         <View testID="method-beats">
@@ -99,7 +111,7 @@ export function MethodRawSection({ term, derived, method, level, coverage, beats
         testID="method-export-row"
         icon={tile(colors, 'download')}
         title={exportFile.title}
-        subtitle={failed ? t('vital.export.failed') : exportFile.subtitle}
+        subtitle={outcome === 'failed' ? t('vital.export.failed') : outcome === 'empty' ? t('vital.export.empty') : exportFile.subtitle}
         chevron={false}
         right={
           <Pressable

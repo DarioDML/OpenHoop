@@ -5,10 +5,11 @@ import { Pressable, ScrollView, View, type LayoutChangeEvent, type ScrollViewIns
 
 import { useAppData } from '@/data/context';
 import { shareCsvFile } from '@/data/csvShare';
-import { indexOfDay, mainPeriod, singleParam } from '@/data/dailyDerived';
+import { usesChosenCalculation } from '@/data/calculationChoice';
+import { indexOfDay, singleParam } from '@/data/dailyDerived';
 import { baselineAt, mean, percentFromBaseline, rangeStatus, type Baseline } from '@/data/derived';
 import { beatIntervalsFileName, nightlyCsv, nightSeriesFileName, seriesCsv, slotted } from '@/data/nightSeries';
-import { termName } from '@/data/terms';
+import { TERMS, termName } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
 import { useViewBounds, useViewRange } from '@/data/ViewRangeProvider';
 import { rangeLabel, rangeWindow, stepDay, type RangeKey, type RangeWindow } from '@/data/viewRange';
@@ -25,7 +26,8 @@ import { METRIC_SLUGS, METRIC_SPECS, VITAL_OF_METRIC, isVitalSlug, metricOfVital
 import { withDay } from '@/ui/daily/useDayParam';
 import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { missingStatus } from '@/ui/explain/whyText';
-import { MethodRawSection, type MethodExport } from '@/ui/health/MethodRawSection';
+import { MetricName } from '@/ui/explain/MetricName';
+import { MethodRawSection, type ExportResult, type MethodExport } from '@/ui/health/MethodRawSection';
 import { NightCurveCard, type NightSpan } from '@/ui/health/NightCurveCard';
 import { useNightCurve } from '@/ui/health/useNightCurve';
 import { LevelNote } from '@/ui/LevelNote';
@@ -99,14 +101,12 @@ function statusChip(t: TFunction, language: Language, value: number | null, base
   return { label: t(status === 'above' ? 'metricScreen.status.over' : 'metricScreen.status.under', { value: gap }), tone: 'warning' };
 }
 
-function BaselineCard({ baseline, pct, display, temp }: { baseline: Baseline | null; pct: number | null; display: Display; temp: boolean }) {
+function BaselineCard({ baseline, pct, display, temp, index }: { baseline: Baseline | null; pct: number | null; display: Display; temp: boolean; index: number }) {
   const { t, language } = useT();
   return (
     <Card style={{ gap: spacing.md }} testID="card-baseline">
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }}>
-        <AppText variant="cap" muted>
-          {t('metricDetail.baseline')}
-        </AppText>
+        <MetricName target={{ term: 'normalRange', index, shown: null }} label={t('metricDetail.baseline')} variant="cap" testID="baseline-name" />
         {baseline ? (
           <Num size={22} testID="baseline-mean">
             {display.withUnit(display.text(baseline.mean))}
@@ -132,6 +132,9 @@ function BaselineCard({ baseline, pct, display, temp }: { baseline: Baseline | n
           {t('metricDetail.baselineNone')}
         </AppText>
       )}
+      <AppText variant="caption" muted testID="vital-range-footnote">
+        {t('health.vitals.footnote')}
+      </AppText>
     </Card>
   );
 }
@@ -176,6 +179,9 @@ function RangeBody({ nights, days, spec, window, range, display, total }: { nigh
             endLabel={end === undefined ? undefined : formatShortDay(end.day, language)}
           />
         )}
+        <AppText variant="caption" muted testID="vital-range-note">
+          {`${t('metricDetail.bandNote')} ${t('health.vitals.footnote')}`}
+        </AppText>
       </Card>
       {weekly && summary.measured > 0 ? (
         <ListGroup title={t('vital.range.monthly')}>
@@ -218,6 +224,12 @@ function RangeBody({ nights, days, spec, window, range, display, total }: { nigh
   );
 }
 
+function nightSpanOf(day: DayRecord): NightSpan | null {
+  const main = day.sleep.periods.filter((p) => !p.nap);
+  if (main.length === 0) return null;
+  return { from: Math.min(...main.map((p) => p.onset)), to: Math.max(...main.map((p) => p.offset)) + 1, tzOffsetS: day.tzOffsetS };
+}
+
 function alsoReadiness(t: TFunction, language: Language, metric: MetricSlug, day: DayRecord | undefined): string {
   const points = metric === 'hrv' ? day?.readinessContributions?.hrv : metric === 'rhr' ? day?.readinessContributions?.rhr : undefined;
   if (points === undefined) return t('vital.also.readinessRow');
@@ -238,8 +250,7 @@ export default function VitalScreen() {
   const metric: MetricSlug = isVitalSlug(slug) ? metricOfVital(slug) : 'hrv';
   const index = indexOfDay(days, viewDay);
   const day = days[index];
-  const period = day === undefined ? null : mainPeriod(day);
-  const span: NightSpan | null = day === undefined || period === null ? null : { from: period.onset, to: period.offset + 1, tzOffsetS: day.tzOffsetS };
+  const span: NightSpan | null = day === undefined ? null : nightSpanOf(day);
   const curve = useNightCurve(metric, range === 'day' ? span : null);
   const chipsRef = useRef<ScrollViewInstance>(null);
   const chipX = useRef(new Map<string, number>());
@@ -275,16 +286,18 @@ export default function VitalScreen() {
   const dayLabel = formatShortDay(viewDay, language);
 
   const curveData = span === null ? [] : slotted(curve.points, span.from, span.to).map((v) => (v === null ? null : display.value(v)));
-  const curveReason = span === null ? t('vital.curve.noNight') : !curve.loading && curve.points.length === 0 ? t('vital.curve.none') : null;
+  const curveReason = span === null ? t('vital.curve.noNight') : curve.failed ? t('vital.curve.failed') : !curve.loading && curve.points.length === 0 ? t('vital.curve.none') : null;
+  const calcNote = (metric === 'hrv' || metric === 'resp') && usesChosenCalculation(spec.term, app.algoChoices) ? t('vital.curve.otherCalc') : null;
+  const hint = TERMS[spec.term].hint;
   const curveBand = metric === 'rhr' || baseline === null ? null : display.band(baseline);
 
   const coverageAt = (at: number): number | null => {
     const night = days[at];
     return night === undefined ? null : spec.pick(night).coverage;
   };
-  const share = async (name: string, csv: string): Promise<boolean> => {
+  const share = async (name: string, csv: string): Promise<ExportResult> => {
     await shareCsvFile(SHARE_FOLDER, name, csv);
-    return true;
+    return 'shared';
   };
   const exportFile: MethodExport =
     range !== 'day'
@@ -292,7 +305,7 @@ export default function VitalScreen() {
           title: t('vital.export.range'),
           subtitle: t('vital.export.rangeSub', { label: rangeLabel(window, range, language) }),
           run: async () => {
-            if (nights.length === 0) return false;
+            if (!nights.some((n) => n.value !== null)) return 'empty';
             const rows = nights.map((n) => ({ day: n.day, value: n.value === null ? null : display.value(n.value), coverage: coverageAt(n.index) }));
             return share(nightSeriesFileName(VITAL_OF_METRIC[metric], `${nights[0]?.day ?? window.from}-${nights[nights.length - 1]?.day ?? window.to}`), nightlyCsv(column(NIGHTLY_COLUMN[metric], metric, units), rows));
           },
@@ -301,13 +314,17 @@ export default function VitalScreen() {
         ? {
             title: t('vital.export.beats'),
             subtitle: t('vital.export.beatsSub'),
-            run: async () => (span === null || day === undefined ? false : share(beatIntervalsFileName(day.day), await app.beatIntervalsCsv(span.from, span.to))),
+            run: async () => {
+              if (span === null || day === undefined) return 'empty';
+              const csv = await app.beatIntervalsCsv(span.from, span.to);
+              return csv.trimEnd().split('\r\n').length <= 1 ? 'empty' : share(beatIntervalsFileName(day.day), csv);
+            },
           }
         : {
             title: t('vital.export.curve'),
             subtitle: t('vital.export.curveSub'),
             run: async () => {
-              if (span === null || day === undefined || curve.points.length === 0) return false;
+              if (span === null || day === undefined || curve.points.length === 0) return 'empty';
               const points = curve.points.map((p) => ({ t: p.t, value: Math.round(display.value(p.value) * 100) / 100 }));
               return share(nightSeriesFileName(VITAL_OF_METRIC[metric], day.day), seriesCsv(column(CURVE_COLUMN[metric], metric, units), points, () => span.tzOffsetS));
             },
@@ -346,6 +363,11 @@ export default function VitalScreen() {
             <AppText variant="cap" soft testID="metric-hero-name">
               {heroLabel}
             </AppText>
+            {hint === null ? null : (
+              <AppText variant="label" muted testID="vital-hint">
+                {t(hint)}
+              </AppText>
+            )}
             {range === 'day' ? (
               <>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -407,12 +429,13 @@ export default function VitalScreen() {
             stages={curve.stages}
             span={span}
             reason={curveReason}
+            note={calcNote}
             formatTick={(v) => formatNumber(v, spec.decimals, language)}
             emptyLabel={t('vital.curve.loading')}
             minSpan={display.minSpan}
             clamp={metric === 'spo2' ? SPO2_CLAMP : undefined}
           />
-          <BaselineCard baseline={baseline} pct={pct} display={display} temp={temp} />
+          <BaselineCard baseline={baseline} pct={pct} display={display} temp={temp} index={index} />
         </>
       ) : (
         <RangeBody nights={nights} days={days} spec={spec} window={window} range={range} display={display} total={total} />
@@ -444,6 +467,7 @@ export default function VitalScreen() {
               ? t('vital.method.coverageNone')
               : t('vital.method.coverageNight', { percent: formatNumber(Math.round(derived.coverage * 100), 0, language) })
         }
+        note={calcNote}
         beats={metric === 'hrv' ? { share: day?.hrvBeatsRejected ?? null, index } : undefined}
         exportFile={exportFile}
       />

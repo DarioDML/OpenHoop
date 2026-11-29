@@ -2247,11 +2247,7 @@ export class AppController {
   private async samplesFor(fromS: number, toS: number): Promise<SampleRow[]> {
     const row = this.deviceRow;
     if (this.app === null || row === null || toS <= fromS) return [];
-    try {
-      return await this.app.store.samplesBetween(row.id, fromS, toS);
-    } catch {
-      return [];
-    }
+    return this.app.store.samplesBetween(row.id, fromS, toS);
   }
 
   hrvSeries = async (fromS: number, toS: number): Promise<HrvPoint[]> => hrvSeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
