@@ -62,6 +62,8 @@ export {
   offNight,
 } from './offNight';
 export type { OffNightHistory, OffNightLevel, OffNightResult, OffNightSignal, OffNightValues } from './offNight';
+export { HRV_TREND_BAND_SD, HRV_TREND_MIN_NIGHTS, HRV_TREND_MIN_REFERENCE, HRV_TREND_REFERENCE, HRV_TREND_WINDOW, hrvTrend } from './hrvTrend';
+export type { HrvTrend, HrvTrendNight, HrvTrendStatus } from './hrvTrend';
 export { ZONE_EDGES_PERCENT, ZONE_FLOOR_MAX_BPM, ZONE_FLOOR_MIN_BPM, hrrZoneFloors, isZoneFloors, zoneSeconds } from './zones';
 export type { ZoneFloors, ZoneSeconds } from './zones';
 export { detectWorkouts } from './workouts';
