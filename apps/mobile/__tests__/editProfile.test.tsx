@@ -16,7 +16,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import EditProfileScreen from '@/app/profile/edit';
+import EditProfileScreen from '@/app/you/edit';
 
 describe('edit profile', () => {
   it('saves a full birth date, resting heart rate and goals', async () => {

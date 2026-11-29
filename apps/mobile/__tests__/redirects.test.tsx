@@ -21,6 +21,17 @@ import BandConfigRedirect from '@/app/settings/band-config';
 import BatteryPackRedirect from '@/app/settings/battery-pack';
 import DeveloperRedirect from '@/app/settings/developer';
 import DeviceRedirect from '@/app/settings/device';
+import ProfileRedirect from '@/app/profile/index';
+import EditProfileRedirect from '@/app/profile/edit';
+import AchievementsRedirect from '@/app/profile/achievements';
+import AppSettingsRedirect from '@/app/settings/app';
+import PrivacyRedirect from '@/app/settings/privacy';
+import IntegrationsRedirect from '@/app/settings/integrations';
+import ConnectProviderRedirect from '@/app/settings/connect-provider';
+import AccuracyRedirect from '@/app/settings/accuracy';
+import ImportRedirect from '@/app/settings/import';
+import AboutRedirect from '@/app/settings/about';
+import SupportRedirect from '@/app/settings/support';
 import SelfTestRedirect from '@/app/settings/selftest';
 import StatesRedirect from '@/app/settings/states';
 
@@ -42,6 +53,11 @@ describe('retired routes', () => {
     ['/settings/selftest', SelfTestRedirect, '/band/diagnostics'],
     ['/settings/states', StatesRedirect, '/band/diagnostics'],
     ['/find', FindRedirect, '/health/metrics'],
+    ['/profile', ProfileRedirect, '/you'],
+    ['/profile/edit', EditProfileRedirect, '/you/edit'],
+    ['/profile/achievements', AchievementsRedirect, '/you/achievements'],
+    ['/settings/accuracy', AccuracyRedirect, '/you/accuracy'],
+    ['/settings/import', ImportRedirect, '/you/data'],
   ];
 
   it.each(cases)('%s redirects and keeps the day', async (_old, Route, target) => {
@@ -53,5 +69,27 @@ describe('retired routes', () => {
   it.each(cases)('%s redirects without a query', async (_old, Route, target) => {
     await render(<Route />);
     expect(mockRedirect).toHaveBeenCalledWith({ pathname: target, params: {} });
+  });
+});
+
+describe('retired settings routes that open one section of You', () => {
+  const cases: [string, ComponentType, Readonly<Record<string, string>>][] = [
+    ['/settings/app', AppSettingsRedirect, { section: 'general' }],
+    ['/settings/privacy', PrivacyRedirect, { section: 'privacy' }],
+    ['/settings/integrations', IntegrationsRedirect, { section: 'connections' }],
+    ['/settings/connect-provider', ConnectProviderRedirect, { section: 'connections' }],
+    ['/settings/about', AboutRedirect, { section: 'about', open: 'about' }],
+    ['/settings/support', SupportRedirect, { section: 'about', open: 'support' }],
+  ];
+
+  it.each(cases)('%s lands on that section and keeps the query', async (_old, Route, extra) => {
+    mockParams = { day: '2026-11-28' };
+    await render(<Route />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { day: '2026-11-28', ...extra } });
+  });
+
+  it.each(cases)('%s lands on that section without a query', async (_old, Route, extra) => {
+    await render(<Route />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { ...extra } });
   });
 });

@@ -67,7 +67,7 @@ export default function OfficialAppScreen() {
         <AppText variant="label" muted>
           {t('onboarding.official.importBody')}
         </AppText>
-        <Button label={t('onboarding.official.importAction')} variant="tertiary" icon="import" onPress={() => router.push('/settings/import')} style={{ alignSelf: 'flex-start', minHeight: 44 }} testID="onboarding-import" />
+        <Button label={t('onboarding.official.importAction')} variant="tertiary" icon="import" onPress={() => router.push('/you/data')} style={{ alignSelf: 'flex-start', minHeight: 44 }} testID="onboarding-import" />
       </Card>
     </OnboardingPage>
   );

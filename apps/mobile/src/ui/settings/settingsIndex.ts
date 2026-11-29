@@ -1,0 +1,205 @@
+import type { Href } from 'expo-router';
+
+import type { TranslationKey } from '@/i18n';
+import type { TFunction } from '@/i18n/useT';
+
+export type SettingSection = 'general' | 'notifications' | 'today' | 'profile' | 'privacy' | 'connections' | 'accuracy' | 'coach' | 'about';
+
+export interface SettingDescriptor {
+  id: string;
+  section: SettingSection;
+  label: TranslationKey;
+  sub?: TranslationKey;
+  keywords: readonly TranslationKey[];
+  control: 'toggle' | 'segmented' | 'link' | 'button' | 'value';
+  href?: Href;
+  chip?: 'notBuilt' | 'notAvailable';
+}
+
+export const SETTING_SECTIONS: readonly SettingSection[] = ['general', 'notifications', 'today', 'profile', 'privacy', 'connections', 'accuracy', 'coach', 'about'];
+
+export const SECTION_TITLE: Readonly<Record<SettingSection, TranslationKey>> = {
+  general: 'set.section.general',
+  notifications: 'set.section.notifications',
+  today: 'set.section.today',
+  profile: 'set.section.profile',
+  privacy: 'set.section.privacy',
+  connections: 'set.section.connections',
+  accuracy: 'set.section.accuracy',
+  coach: 'set.section.coach',
+  about: 'set.section.about',
+};
+
+export const SETTINGS: readonly SettingDescriptor[] = [
+  { id: 'units', section: 'general', label: 'set.units', keywords: ['set.kw.units'], control: 'segmented' },
+  { id: 'theme', section: 'general', label: 'set.theme', sub: 'set.theme.sub', keywords: ['set.kw.theme'], control: 'segmented' },
+  { id: 'language', section: 'general', label: 'set.language', keywords: ['set.kw.language'], control: 'segmented' },
+  { id: 'dataSource', section: 'general', label: 'set.dataSource', sub: 'set.dataSource.sub', keywords: ['set.kw.dataSource'], control: 'segmented' },
+  { id: 'officialAppMode', section: 'general', label: 'set.officialAppMode', sub: 'set.officialAppMode.sub', keywords: ['set.kw.officialAppMode'], control: 'segmented' },
+
+  { id: 'notificationsAllow', section: 'notifications', label: 'set.notificationsAllow', sub: 'set.notificationsAllow.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
+  { id: 'notificationAmount', section: 'notifications', label: 'set.notificationAmount', sub: 'set.notificationAmount.sub', keywords: ['set.kw.notifications'], control: 'segmented' },
+  { id: 'morningDigest', section: 'notifications', label: 'set.morningDigest', sub: 'set.morningDigest.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
+  { id: 'syncProblems', section: 'notifications', label: 'set.syncProblems', sub: 'set.syncProblems.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
+  { id: 'goalHits', section: 'notifications', label: 'set.goalHits', sub: 'set.goalHits.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
+  { id: 'coachCheckins', section: 'notifications', label: 'set.coachCheckins', sub: 'set.coachCheckins.sub', keywords: ['set.kw.coachCheckins'], control: 'segmented' },
+  { id: 'quietHours', section: 'notifications', label: 'set.quietHours', sub: 'set.quietHours.sub', keywords: ['set.kw.quietHours'], control: 'button' },
+
+  { id: 'todayLayout', section: 'today', label: 'set.todayLayout', sub: 'set.todayLayout.sub', keywords: ['set.kw.todayLayout'], control: 'link', href: '/home/customize' },
+  { id: 'restoreLayout', section: 'today', label: 'set.restoreLayout', sub: 'set.restoreLayout.sub', keywords: ['set.kw.todayLayout'], control: 'button' },
+  { id: 'widgets', section: 'today', label: 'set.widgets', sub: 'set.widgets.sub', keywords: ['set.kw.widgets'], control: 'link', href: '/home/widgets' },
+  { id: 'widgetValues', section: 'today', label: 'set.widgetValues', sub: 'set.widgetValues.sub', keywords: ['set.kw.widgets'], control: 'toggle' },
+
+  { id: 'editProfile', section: 'profile', label: 'set.editProfile', sub: 'set.editProfile.sub', keywords: ['set.kw.profile'], control: 'link', href: '/you/edit' },
+  { id: 'achievements', section: 'profile', label: 'set.achievements', keywords: ['set.kw.achievements'], control: 'link', href: '/you/achievements' },
+  { id: 'name', section: 'profile', label: 'set.name', keywords: ['set.kw.profile'], control: 'value', href: '/you/edit' },
+  { id: 'goals', section: 'profile', label: 'set.goals', keywords: ['set.kw.goals'], control: 'value', href: '/you/edit' },
+  { id: 'stepsGoal', section: 'profile', label: 'set.stepsGoal', keywords: ['set.kw.stepsGoal'], control: 'value', href: '/you/edit' },
+  { id: 'heartRateZones', section: 'profile', label: 'set.heartRateZones', keywords: ['set.kw.heartRate'], control: 'value', href: '/you/edit' },
+  { id: 'maxHeartRate', section: 'profile', label: 'set.maxHeartRate', keywords: ['set.kw.heartRate'], control: 'value', href: '/you/edit' },
+  { id: 'restingHeartRate', section: 'profile', label: 'set.restingHeartRate', keywords: ['set.kw.heartRate'], control: 'value', href: '/you/edit' },
+  { id: 'height', section: 'profile', label: 'set.height', keywords: ['set.kw.body'], control: 'value', href: '/you/edit' },
+  { id: 'weight', section: 'profile', label: 'set.weight', keywords: ['set.kw.body'], control: 'value', href: '/you/edit' },
+  { id: 'sex', section: 'profile', label: 'set.sex', keywords: ['set.kw.body'], control: 'value', href: '/you/edit' },
+  { id: 'birthDate', section: 'profile', label: 'set.birthDate', keywords: ['set.kw.birthDate'], control: 'value', href: '/you/edit' },
+  { id: 'wearLocation', section: 'profile', label: 'set.wearLocation', sub: 'set.onBand', keywords: ['set.kw.wearLocation'], control: 'link', href: '/band' },
+  { id: 'testHaptics', section: 'profile', label: 'set.testHaptics', sub: 'set.onBand', keywords: ['set.kw.band'], control: 'link', href: '/band' },
+  { id: 'findBand', section: 'profile', label: 'set.findBand', sub: 'set.onBand', keywords: ['set.kw.band'], control: 'link', href: '/band' },
+  { id: 'broadcastHeartRate', section: 'profile', label: 'set.broadcastHeartRate', sub: 'set.onBand', keywords: ['set.kw.band'], control: 'link', href: '/band' },
+  { id: 'highRateMotion', section: 'profile', label: 'set.highRateMotion', sub: 'set.onBand', keywords: ['set.kw.band'], control: 'link', href: '/band' },
+  { id: 'syncNow', section: 'profile', label: 'set.syncNow', sub: 'set.onBand', keywords: ['set.kw.band'], control: 'link', href: '/band' },
+  { id: 'pairBand', section: 'profile', label: 'set.pairBand', sub: 'set.onBand', keywords: ['set.kw.band'], control: 'link', href: '/band' },
+  { id: 'unpairBand', section: 'profile', label: 'set.unpairBand', sub: 'set.onBand', keywords: ['set.kw.band'], control: 'link', href: '/band' },
+  { id: 'readConfiguration', section: 'profile', label: 'set.readConfiguration', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig'], control: 'link', href: '/band/configuration' },
+  { id: 'bandFlags', section: 'profile', label: 'set.bandFlags', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig'], control: 'link', href: '/band/configuration' },
+  { id: 'bandDeviceSettings', section: 'profile', label: 'set.bandDeviceSettings', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig'], control: 'link', href: '/band/configuration' },
+  { id: 'restoreConfiguration', section: 'profile', label: 'set.restoreConfiguration', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig', 'set.kw.restoreConfiguration'], control: 'link', href: '/band/configuration' },
+  { id: 'shareConfiguration', section: 'profile', label: 'set.shareConfiguration', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig', 'set.kw.shareConfiguration'], control: 'link', href: '/band/configuration' },
+  { id: 'rawSessions', section: 'profile', label: 'set.rawSessions', sub: 'set.onBandRaw', keywords: ['set.kw.raw'], control: 'link', href: '/band/raw' },
+  { id: 'rawStreams', section: 'profile', label: 'set.rawStreams', sub: 'set.onBandRaw', keywords: ['set.kw.raw'], control: 'link', href: '/band/raw' },
+  { id: 'selfTest', section: 'profile', label: 'set.selfTest', sub: 'set.onBandDiagnostics', keywords: ['set.kw.selfTest'], control: 'link', href: '/band/diagnostics' },
+
+  { id: 'localOnly', section: 'privacy', label: 'set.localOnly', sub: 'set.localOnly.sub', keywords: ['set.kw.network'], control: 'toggle' },
+  { id: 'networkCoach', section: 'privacy', label: 'set.networkCoach', sub: 'set.networkCoach.sub', keywords: ['set.kw.network'], control: 'toggle' },
+  { id: 'networkMaps', section: 'privacy', label: 'set.networkMaps', sub: 'set.networkMaps.sub', keywords: ['set.kw.network'], control: 'toggle' },
+  { id: 'networkLabs', section: 'privacy', label: 'set.networkLabs', sub: 'set.networkLabs.sub', keywords: ['set.kw.network'], control: 'toggle' },
+  { id: 'networkStrava', section: 'privacy', label: 'set.networkStrava', sub: 'set.networkStrava.sub', keywords: ['set.kw.network'], control: 'toggle' },
+  { id: 'locationPermission', section: 'privacy', label: 'set.locationPermission', sub: 'set.locationPermission.sub', keywords: ['set.kw.location'], control: 'button' },
+  { id: 'retention', section: 'privacy', label: 'set.retention', sub: 'set.retention.sub', keywords: ['set.kw.retention'], control: 'segmented' },
+  { id: 'encryptedBackup', section: 'privacy', label: 'set.encryptedBackup', sub: 'set.encryptedBackup.sub', keywords: ['set.kw.backup'], control: 'value', chip: 'notBuilt' },
+  { id: 'importExport', section: 'privacy', label: 'set.importExport', sub: 'set.importExport.sub', keywords: ['set.kw.importExport'], control: 'link', href: '/you/data' },
+  { id: 'importForAccuracy', section: 'privacy', label: 'set.importForAccuracy', sub: 'set.onData', keywords: ['set.kw.importExport'], control: 'link', href: '/you/data' },
+  { id: 'importForHistory', section: 'privacy', label: 'set.importForHistory', sub: 'set.onData', keywords: ['set.kw.importExport'], control: 'link', href: '/you/data' },
+  { id: 'importFiles', section: 'privacy', label: 'set.importFiles', sub: 'set.onData', keywords: ['set.kw.importExport'], control: 'link', href: '/you/data' },
+  { id: 'exportData', section: 'privacy', label: 'set.exportData', sub: 'set.onData', keywords: ['set.kw.importExport'], control: 'link', href: '/you/data' },
+  { id: 'donateData', section: 'privacy', label: 'set.donateData', sub: 'set.donateData.sub', keywords: ['set.kw.donate'], control: 'link', href: '/settings/donate-data' },
+  { id: 'wornSince', section: 'privacy', label: 'set.wornSince', sub: 'set.wornSince.sub', keywords: ['set.kw.wornSince'], control: 'button' },
+  { id: 'deleteAll', section: 'privacy', label: 'set.deleteAll', sub: 'set.deleteAll.sub', keywords: ['set.kw.deleteAll'], control: 'button' },
+
+  { id: 'healthConnect', section: 'connections', label: 'set.healthConnect', sub: 'set.healthConnect.sub', keywords: ['set.kw.healthConnect'], control: 'button' },
+  { id: 'healthConnectWrite', section: 'connections', label: 'set.healthConnectWrite', sub: 'set.healthConnectWrite.sub', keywords: ['set.kw.healthConnect'], control: 'button' },
+  { id: 'healthConnectRead', section: 'connections', label: 'set.healthConnectRead', sub: 'set.healthConnectRead.sub', keywords: ['set.kw.healthConnect'], control: 'button' },
+  { id: 'appleHealth', section: 'connections', label: 'set.appleHealth', sub: 'set.appleHealth.sub', keywords: ['set.kw.appleHealth'], control: 'value', chip: 'notBuilt' },
+  { id: 'smartScale', section: 'connections', label: 'set.smartScale', sub: 'set.smartScale.sub', keywords: ['set.kw.body'], control: 'value' },
+  { id: 'strava', section: 'connections', label: 'set.strava', sub: 'set.strava.sub', keywords: ['set.kw.strava', 'set.kw.stravaSetup'], control: 'link', href: '/settings/strava' },
+  { id: 'stravaAutoShare', section: 'connections', label: 'set.stravaAutoShare', sub: 'set.stravaAutoShare.sub', keywords: ['set.kw.strava'], control: 'segmented' },
+  { id: 'teams', section: 'connections', label: 'set.teams', sub: 'set.teams.sub', keywords: ['set.kw.teams'], control: 'button', chip: 'notBuilt' },
+  { id: 'selfHost', section: 'connections', label: 'set.selfHost', sub: 'set.selfHost.sub', keywords: ['set.kw.teams'], control: 'button' },
+  { id: 'providerLabs', section: 'connections', label: 'set.providerLabs', sub: 'set.providerLabs.sub', keywords: ['set.kw.providers'], control: 'value', chip: 'notAvailable' },
+  { id: 'providerClinician', section: 'connections', label: 'set.providerClinician', sub: 'set.providerClinician.sub', keywords: ['set.kw.providers'], control: 'value', chip: 'notAvailable' },
+  { id: 'providerRecords', section: 'connections', label: 'set.providerRecords', sub: 'set.providerRecords.sub', keywords: ['set.kw.providers'], control: 'value', chip: 'notAvailable' },
+  { id: 'providerPlugin', section: 'connections', label: 'set.providerPlugin', sub: 'set.providerPlugin.sub', keywords: ['set.kw.providers'], control: 'button' },
+
+  { id: 'accuracyReport', section: 'accuracy', label: 'set.accuracyReport', sub: 'set.accuracyReport.sub', keywords: ['set.kw.accuracy'], control: 'link', href: '/you/accuracy' },
+  { id: 'calculation', section: 'accuracy', label: 'set.calculation', sub: 'set.calculation.sub', keywords: ['set.kw.calculation'], control: 'link', href: '/you/accuracy' },
+  { id: 'calculationPreview', section: 'accuracy', label: 'set.calculationPreview', sub: 'set.calculationPreview.sub', keywords: ['set.kw.calculation', 'set.kw.calculationPreview'], control: 'link', href: '/you/accuracy' },
+  { id: 'glossary', section: 'accuracy', label: 'set.glossary', sub: 'set.glossary.sub', keywords: ['set.kw.glossary'], control: 'link', href: '/settings/terms' },
+
+  { id: 'coachEnabled', section: 'coach', label: 'set.coachEnabled', sub: 'set.coachEnabled.sub', keywords: ['set.kw.coach'], control: 'toggle' },
+  { id: 'coachSettings', section: 'coach', label: 'set.coachSettings', sub: 'set.coachSettings.sub', keywords: ['set.kw.coach'], control: 'link', href: '/coach/settings' },
+  { id: 'coachMemory', section: 'coach', label: 'set.coachMemory', sub: 'set.coachMemory.sub', keywords: ['set.kw.coach'], control: 'link', href: '/coach/memory' },
+  { id: 'coachSource', section: 'coach', label: 'set.coachSource', sub: 'set.onCoach', keywords: ['set.kw.coach'], control: 'link', href: '/coach/settings' },
+  { id: 'coachApiKey', section: 'coach', label: 'set.coachApiKey', sub: 'set.onCoach', keywords: ['set.kw.coachKey'], control: 'link', href: '/coach/settings' },
+  { id: 'coachModel', section: 'coach', label: 'set.coachModel', sub: 'set.onCoach', keywords: ['set.kw.coachModel'], control: 'link', href: '/coach/settings' },
+  { id: 'coachTone', section: 'coach', label: 'set.coachTone', sub: 'set.onCoach', keywords: ['set.kw.coach'], control: 'link', href: '/coach/settings' },
+  { id: 'coachAccess', section: 'coach', label: 'set.coachAccess', sub: 'set.onCoach', keywords: ['set.kw.coach'], control: 'link', href: '/coach/settings' },
+  { id: 'coachDeleteAll', section: 'coach', label: 'set.coachDeleteAll', sub: 'set.onCoach', keywords: ['set.kw.coach'], control: 'link', href: '/coach/settings' },
+  { id: 'coachCheckIn', section: 'coach', label: 'set.coachCheckIn', sub: 'set.coachCheckIn.sub', keywords: ['set.kw.coachCheckins', 'set.kw.coachCheckIn'], control: 'link', href: '/coach/check-in' },
+  { id: 'coachHistory', section: 'coach', label: 'set.coachHistory', sub: 'set.coachHistory.sub', keywords: ['set.kw.coach'], control: 'link', href: '/coach/history' },
+
+  { id: 'about', section: 'about', label: 'set.about', sub: 'set.about.sub', keywords: ['set.kw.about'], control: 'button' },
+  { id: 'support', section: 'about', label: 'set.support', sub: 'set.support.sub', keywords: ['set.kw.support'], control: 'button' },
+  { id: 'version', section: 'about', label: 'set.version', keywords: ['set.kw.about'], control: 'value' },
+];
+
+export const SEARCH_ONLY: ReadonlySet<string> = new Set([
+  'editProfile',
+  'achievements',
+  'name',
+  'goals',
+  'testHaptics',
+  'findBand',
+  'broadcastHeartRate',
+  'highRateMotion',
+  'syncNow',
+  'pairBand',
+  'unpairBand',
+  'readConfiguration',
+  'bandFlags',
+  'bandDeviceSettings',
+  'restoreConfiguration',
+  'shareConfiguration',
+  'rawSessions',
+  'rawStreams',
+  'selfTest',
+  'importForAccuracy',
+  'importForHistory',
+  'importFiles',
+  'exportData',
+  'donateData',
+  'healthConnectWrite',
+  'healthConnectRead',
+  'calculationPreview',
+  'coachSource',
+  'coachApiKey',
+  'coachModel',
+  'coachTone',
+  'coachAccess',
+  'coachDeleteAll',
+  'coachCheckIn',
+  'coachHistory',
+]);
+
+const FILLER: ReadonlySet<string> = new Set([
+  'the', 'an', 'as', 'of', 'to', 'for', 'with', 'each', 'every', 'this', 'these', 'you', 'your', 'have', 'and', 'or', 'in', 'on', 'at',
+  'de', 'het', 'een', 'van', 'voor', 'met', 'elke', 'elk', 'deze', 'dit', 'je', 'jouw', 'en', 'op',
+]);
+
+export function foldText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ');
+}
+
+function haystack(setting: SettingDescriptor, t: TFunction): string {
+  const parts = [t(setting.label), ...(setting.sub === undefined ? [] : [t(setting.sub)]), ...setting.keywords.map((key) => t(key))];
+  return foldText(parts.join(' '));
+}
+
+function queryWords(query: string): string[] {
+  const words = foldText(query).split(' ').filter((word) => word !== '');
+  const meaningful = words.filter((word) => word.length > 1 && !FILLER.has(word));
+  return meaningful.length > 0 ? meaningful : words;
+}
+
+export function searchSettings(query: string, t: TFunction): SettingDescriptor[] {
+  if (query.trim() === '') return [...SETTINGS];
+  const words = queryWords(query);
+  if (words.length === 0) return [];
+  return SETTINGS.filter((setting) => {
+    const text = haystack(setting, t);
+    return words.every((word) => text.includes(word));
+  });
+}

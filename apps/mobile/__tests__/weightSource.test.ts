@@ -29,8 +29,8 @@ jest.mock('react-native-safe-area-context', () => ({
 import BodyCompositionScreen from '@/app/health/body-composition';
 import MetricsScreen from '@/app/health/metrics';
 import BodyScreen from '@/app/onboarding/body';
-import EditProfileScreen from '@/app/profile/edit';
-import ProfileScreen from '@/app/profile/index';
+import EditProfileScreen from '@/app/you/edit';
+import ProfileScreen from '@/app/you/index';
 
 function entry(id: number, day: string, weightKg: number, source: BodyMeasurement['source'] = 'manual', bodyFatPct: number | null = null): BodyMeasurement {
   return { id, day, weightKg, bodyFatPct, createdAt: id, source, origin: null };
@@ -167,14 +167,14 @@ describe('one weight everywhere', () => {
 
   it('shows that weight on the Profile row with the entry date as caption', async () => {
     await render(withAppData(createElement(ProfileScreen), 'en', { userData, bodyMeasurements, profile }));
-    expect(screen.getByTestId('profile-row-weight-value')).toHaveTextContent('78.0 kg');
-    expect(screen.getByTestId('profile-row-weight-text')).toHaveTextContent(/Last entry 11\/20$/);
+    expect(screen.getByTestId('setting-row-weight-value')).toHaveTextContent('78.0 kg');
+    expect(screen.getByTestId('setting-row-weight-text')).toHaveTextContent(/Last entry 11\/20$/);
   });
 
   it('shows the profile value without a caption while the log is empty', async () => {
     await render(withAppData(createElement(ProfileScreen), 'nl', { userData, bodyMeasurements: [], profile }));
-    expect(screen.getByTestId('profile-row-weight-value')).toHaveTextContent('82,0 kg');
-    expect(screen.getByTestId('profile-row-weight-text')).not.toHaveTextContent(/Laatste meting/);
+    expect(screen.getByTestId('setting-row-weight-value')).toHaveTextContent('82,0 kg');
+    expect(screen.getByTestId('setting-row-weight-text')).not.toHaveTextContent(/Laatste meting/);
   });
 
   it('shows the same weight on the Body screen', async () => {
@@ -189,7 +189,7 @@ describe('one weight everywhere', () => {
 
   it('follows the units setting on the Profile row', async () => {
     await render(withAppData(createElement(ProfileScreen), 'en', { userData, bodyMeasurements, profile, settings: imperial }));
-    expect(screen.getByTestId('profile-row-weight-value')).toHaveTextContent('172.0 lb');
+    expect(screen.getByTestId('setting-row-weight-value')).toHaveTextContent('172.0 lb');
   });
 
   it('follows the units setting in the metric list', async () => {

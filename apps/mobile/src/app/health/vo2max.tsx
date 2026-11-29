@@ -145,7 +145,7 @@ export default function Vo2maxScreen() {
                 {t(`health.vo2max.reason.${view.result.reason}`, { min: VO2_MIN_NIGHTS, window: VO2_WINDOW_NIGHTS, nights: view.result.nights })}
               </AppText>
               {view.result.reason === 'no-resting-hr' ? null : (
-                <Button label={t('health.vo2max.editProfile')} variant="secondary" onPress={() => router.push('/profile/edit')} testID="vo2-edit-profile" />
+                <Button label={t('health.vo2max.editProfile')} variant="secondary" onPress={() => router.push('/you/edit')} testID="vo2-edit-profile" />
               )}
             </>
           )}

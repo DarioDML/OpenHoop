@@ -57,7 +57,7 @@ describe('Strava settings', () => {
     expect(screen.getByTestId('strava-network-off')).toBeTruthy();
     expect(screen.getByText('2. Set Authorization Callback Domain to: localhost')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('strava-open-privacy'));
-    expect(router.push).toHaveBeenCalledWith('/settings/privacy');
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'privacy' } });
     await fireEvent.changeText(screen.getByTestId('strava-client-id'), CLIENT.clientId);
     await fireEvent.changeText(screen.getByTestId('strava-client-secret'), CLIENT.clientSecret);
     expect(screen.getByTestId('strava-client-secret').props.secureTextEntry).toBe(true);

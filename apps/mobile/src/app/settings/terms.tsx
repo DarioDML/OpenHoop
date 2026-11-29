@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
@@ -26,7 +27,8 @@ export default function TermsScreen() {
   const { colors } = useTheme();
   const { days } = useAppData();
   const explain = useExplain();
-  const [query, setQuery] = useState('');
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(typeof q === 'string' ? q.slice(0, 80) : '');
   const normalized = query.trim().toLowerCase();
   const visible = TERM_IDS.filter(
     (id) => normalized === '' || `${t(TERMS[id].name)} ${t(termLine(id))}`.toLowerCase().includes(normalized),

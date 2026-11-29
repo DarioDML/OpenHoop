@@ -115,7 +115,7 @@ function FitnessSection({ view, fmt }: { view: FitnessAgeView; fmt: Format }) {
           {t('health.bodyAge.fitness.meaning')}
         </AppText>
         {fitness === null && view.vo2.ok ? (
-          <Button label={t('health.vo2max.editProfile')} variant="secondary" onPress={() => router.push('/profile/edit')} testID="body-age-fitness-profile" />
+          <Button label={t('health.vo2max.editProfile')} variant="secondary" onPress={() => router.push('/you/edit')} testID="body-age-fitness-profile" />
         ) : null}
       </Card>
       {fitness !== null ? (
@@ -205,7 +205,7 @@ function PhenoSection({ view, fmt }: { view: PhenoAgeView; fmt: Format }) {
           {t('health.bodyAge.pheno.meaning')}
         </AppText>
         {!view.result.ok && view.result.reason === 'no-age' ? (
-          <Button label={t('health.vo2max.editProfile')} variant="secondary" onPress={() => router.push('/profile/edit')} testID="body-age-pheno-profile" />
+          <Button label={t('health.vo2max.editProfile')} variant="secondary" onPress={() => router.push('/you/edit')} testID="body-age-pheno-profile" />
         ) : (
           <Button label={t('health.labs.add')} icon="plus" variant="secondary" onPress={() => router.push('/health/labs-upload')} testID="body-age-pheno-add" />
         )}

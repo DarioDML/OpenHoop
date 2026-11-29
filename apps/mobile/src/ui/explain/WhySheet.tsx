@@ -76,7 +76,7 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
           label={t('calories.completeProfile')}
           onPress={() => {
             onClose();
-            router.push('/profile/edit');
+            router.push('/you/edit');
           }}
           testID="why-profile"
         />

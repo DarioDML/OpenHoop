@@ -101,6 +101,6 @@ describe('calories on the load deep dive', () => {
     expect(screen.getByTestId('calories-reason')).toHaveTextContent('Body profile incomplete');
     expect(screen.queryByTestId('calories-total')).toBeNull();
     await fireEvent.press(screen.getByTestId('calories-profile'));
-    expect(mockPush).toHaveBeenCalledWith('/profile/edit');
+    expect(mockPush).toHaveBeenCalledWith('/you/edit');
   });
 });

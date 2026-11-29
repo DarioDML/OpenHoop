@@ -70,10 +70,11 @@ interface SegmentedProps<T extends string> {
   onChange: (value: T) => void;
   wrap?: boolean;
   columns?: number;
+  track?: string;
   testID?: string;
 }
 
-export function Segmented<T extends string>({ options, value, onChange, wrap = false, columns, testID }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ options, value, onChange, wrap = false, columns, track, testID }: SegmentedProps<T>) {
   const { colors } = useTheme();
   const grid = columns !== undefined && columns > 0 && columns < options.length;
   const cell = grid ? { flexBasis: `${Math.floor(100 / columns) - 4}%` as const, flexGrow: 1 } : { flex: 1 };
@@ -81,7 +82,7 @@ export function Segmented<T extends string>({ options, value, onChange, wrap = f
     <View
       accessibilityRole="tablist"
       testID={testID}
-      style={{ flexDirection: 'row', flexWrap: grid ? 'wrap' : 'nowrap', backgroundColor: colors.surface, borderRadius: wrap || grid ? radius.lg : radius.pill, padding: 4, gap: 4 }}>
+      style={{ flexDirection: 'row', flexWrap: grid ? 'wrap' : 'nowrap', backgroundColor: track ?? colors.surface, borderRadius: wrap || grid ? radius.lg : radius.pill, padding: 4, gap: 4 }}>
       {options.map((option) => {
         const selected = option.value === value;
         return (

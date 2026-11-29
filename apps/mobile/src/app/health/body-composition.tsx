@@ -263,7 +263,7 @@ export default function BodyCompositionScreen() {
           icon={{ icon: 'scale', color: colors.textSoft, background: colors.surfaceAlt }}
           title={t('health.bodyComposition.source.title')}
           subtitle={sourceText}
-          href={android && healthConnect.availability !== 'unsupported' ? '/settings/integrations' : undefined}
+          href={android && healthConnect.availability !== 'unsupported' ? { pathname: '/you', params: { section: 'connections' } } : undefined}
         />
         <ListRow
           testID="body-goal"

@@ -162,7 +162,7 @@ describe('Body age screen', () => {
     await render(withAppData(<BodyAgeScreen />, 'en', { profile: { birthYear: null, maxHeartRate: 190 }, userData: MAN, labResults: panel() }));
     expect(screen.getByText(/Add your birth year/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('body-age-pheno-profile'));
-    expect(mockPush).toHaveBeenCalledWith('/profile/edit');
+    expect(mockPush).toHaveBeenCalledWith('/you/edit');
   });
 
   it('shows the VO2 max reason without data', async () => {

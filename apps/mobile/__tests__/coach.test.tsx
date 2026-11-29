@@ -30,7 +30,7 @@ import CoachHistoryScreen from '@/app/coach/history';
 import CoachScreen from '@/app/coach/index';
 import CoachMemoryScreen from '@/app/coach/memory';
 import CoachSettingsScreen from '@/app/coach/settings';
-import PrivacyScreen from '@/app/settings/privacy';
+import PrivacyScreen from '@/app/you/index';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const latest = days[days.length - 1];
@@ -83,7 +83,7 @@ describe('coach chat', () => {
     expect(screen.queryByTestId('coach-send')).toBeNull();
     expect(screen.getByTestId('coach-input').props.editable).toBe(false);
     await fireEvent.press(screen.getByText('Open privacy settings'));
-    expect(router.push).toHaveBeenCalledWith('/settings/privacy');
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'privacy' } });
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -311,7 +311,7 @@ describe('privacy network settings', () => {
     expect(screen.getByTestId('network-feature-coach').props.disabled).toBe(true);
     expect(screen.getAllByText(/api\.anthropic\.com/)).toHaveLength(2);
     expect(screen.getByTestId('network-feature-labs').props.value).toBe(false);
-    expect(screen.getByText('Read lab reports with Claude')).toBeTruthy();
+    expect(screen.getByTestId('setting-row-networkLabs')).toHaveTextContent(/Read lab reports with Claude/);
     fireEvent(screen.getByTestId('local-only-toggle'), 'valueChange', false);
     expect(updateUserData).toHaveBeenCalledWith({ network: { enabled: true, features: { coach: false, maps: false, labs: false, strava: false } } });
   });

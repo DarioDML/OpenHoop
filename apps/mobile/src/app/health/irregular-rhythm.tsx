@@ -29,7 +29,7 @@ export default function IrregularRhythmScreen() {
       </Card>
       <View style={{ gap: spacing.md }}>
         <Button label={t('health.irregularRhythm.record')} onPress={() => router.push('/health/ecg')} testID="rhythm-record" />
-        <Button label={t('health.irregularRhythm.provider')} icon="link" variant="soft" onPress={() => router.push('/settings/connect-provider')} testID="rhythm-provider" />
+        <Button label={t('health.irregularRhythm.provider')} icon="link" variant="soft" onPress={() => router.push({ pathname: '/you', params: { section: 'connections' } })} testID="rhythm-provider" />
       </View>
       <AppText variant="caption" muted testID="mg-disclaimer">
         {t('health.mg.disclaimer')}

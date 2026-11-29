@@ -110,7 +110,7 @@ export function RouteSection({ activityId, activeS, type, route: given }: Props)
             <AppText variant="caption" muted testID="route-map-off">
               {t('route.mapOff')}
             </AppText>
-            <Button label={t('route.privacyLink')} variant="tertiary" onPress={() => router.push('/settings/privacy')} testID="route-privacy" />
+            <Button label={t('route.privacyLink')} variant="tertiary" onPress={() => router.push({ pathname: '/you', params: { section: 'privacy' } })} testID="route-privacy" />
           </View>
         ) : null}
         <StatRow>

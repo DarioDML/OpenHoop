@@ -59,7 +59,7 @@ export default function WelcomeScreen() {
       title={t('onboarding.welcome.title')}
       subtitle={t('onboarding.welcome.subtitle')}
       primary={{ label: t('onboarding.welcome.start'), onPress: () => router.push('/onboarding/profile'), testID: 'welcome-start' }}
-      secondary={{ label: t('onboarding.welcome.haveData'), onPress: () => router.push('/settings/integrations'), testID: 'welcome-have-data' }}
+      secondary={{ label: t('onboarding.welcome.haveData'), onPress: () => router.push('/you/data'), testID: 'welcome-have-data' }}
       tertiary={{ label: t('onboarding.welcome.demo'), onPress: () => void startDemo(), testID: 'welcome-demo' }}
       onOverflow={shrink}>
       <View style={{ flex: 1 }}>

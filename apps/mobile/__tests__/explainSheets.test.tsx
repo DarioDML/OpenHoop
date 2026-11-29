@@ -105,7 +105,7 @@ describe('explain sheets', () => {
     await render(wrap(<Open mode="why" target={{ term: 'calories', index: 0, shown: { value: null, unit: null, reason: 'no-profile' } }} />));
     await fireEvent.press(screen.getByTestId('open'));
     await fireEvent.press(screen.getByTestId('why-profile'));
-    expect(mockPush).toHaveBeenCalledWith('/profile/edit');
+    expect(mockPush).toHaveBeenCalledWith('/you/edit');
     await fireEvent.press(screen.getByTestId('open'));
     await fireEvent.press(screen.getByTestId('why-sheet-backdrop'));
     expect(screen.queryByTestId('why-sheet')).toBeNull();

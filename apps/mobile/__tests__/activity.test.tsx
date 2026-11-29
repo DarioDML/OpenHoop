@@ -50,9 +50,9 @@ import PlanScreen from '@/app/plan/index';
 import MonthlyReportScreen from '@/app/plan/monthly-report';
 import PlanSetupScreen from '@/app/plan/setup';
 import WeeklyReportScreen from '@/app/plan/weekly-report';
-import AchievementsScreen from '@/app/profile/achievements';
-import EditProfileScreen from '@/app/profile/edit';
-import ProfileScreen from '@/app/profile/index';
+import AchievementsScreen from '@/app/you/achievements';
+import EditProfileScreen from '@/app/you/edit';
+import ProfileScreen from '@/app/you/index';
 import StepsScreen from '@/app/steps';
 
 const days = createFixtureDays(FIXTURE_NOW);

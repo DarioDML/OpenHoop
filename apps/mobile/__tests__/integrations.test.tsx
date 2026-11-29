@@ -1,5 +1,5 @@
 import type { BodyMeasurement } from '@openhoop/core';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -9,7 +9,7 @@ import type { StravaState } from '@/strava/controller';
 
 import BodyCompositionScreen from '@/app/health/body-composition';
 import WelcomeScreen from '@/app/onboarding/index';
-import IntegrationsScreen from '@/app/settings/integrations';
+import IntegrationsScreen from '@/app/you/index';
 import { defaultHealthConnectState, type HealthConnectState } from '@/data/healthConnectState';
 import type { HealthConnectView } from '@/data/types';
 
@@ -35,6 +35,12 @@ function view(patch: Partial<HealthConnectView> = {}, state: Partial<HealthConne
   return { availability: 'available', granted: [], syncing: false, ...patch, state: { ...defaultHealthConnectState(), ...state } };
 }
 
+async function openConnections(ui: ReactElement): Promise<void> {
+  await render(ui);
+  const row = screen.queryByTestId('setting-row-healthConnect');
+  if (row !== null && row.props.accessibilityRole === 'button') await fireEvent.press(row);
+}
+
 function bandSettings() {
   return { ...fixtureAppData().settings, dataSource: 'band' as const };
 }
@@ -51,7 +57,7 @@ afterEach(() => {
 
 describe('Integrations (M4) with Health Connect', () => {
   it('starts with every type off, nothing to sync, Strava off and the partner providers explained', async () => {
-    await render(withAppData(<IntegrationsScreen />, 'en', { settings: bandSettings() }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { settings: bandSettings() }));
     expect(within(screen.getByTestId('hc-status')).getByText('Off')).toBeTruthy();
     expect(screen.getByTestId('hc-toggle-sleep').props.value).toBe(false);
     expect(screen.getByTestId('hc-sync').props.accessibilityState.disabled).toBe(true);
@@ -64,7 +70,7 @@ describe('Integrations (M4) with Health Connect', () => {
 
   it('turns a type on through the data layer, which asks Health Connect for that one permission', async () => {
     const setHealthConnectType = jest.fn(async () => true);
-    await render(withAppData(<IntegrationsScreen />, 'en', { setHealthConnectType }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { setHealthConnectType }));
     await fireEvent(screen.getByTestId('hc-toggle-sleep'), 'valueChange', true);
     expect(setHealthConnectType).toHaveBeenCalledWith('sleep', true);
   });
@@ -75,7 +81,7 @@ describe('Integrations (M4) with Health Connect', () => {
       { granted: ['read:Steps'] },
       { import: { weight: false, bodyFat: false, steps: true }, lastSync: { at: NOW_S, results: { steps: { status: 'ok', count: 12 } } } },
     );
-    await render(withAppData(<IntegrationsScreen />, 'en', { healthConnect, setHealthConnectType }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect, setHealthConnectType }));
     expect(screen.getByTestId('hc-toggle-steps').props.value).toBe(true);
     expect(screen.queryByTestId('hc-denied-steps')).toBeNull();
     expect(within(screen.getByTestId('hc-result-steps')).getByText('12 new or changed')).toBeTruthy();
@@ -84,7 +90,7 @@ describe('Integrations (M4) with Health Connect', () => {
   });
 
   it('keeps body fat off until weight is read', async () => {
-    await render(withAppData(<IntegrationsScreen />));
+    await openConnections(withAppData(<IntegrationsScreen />));
     expect(screen.getByTestId('hc-toggle-bodyFat').props.disabled).toBe(true);
   });
 
@@ -93,7 +99,7 @@ describe('Integrations (M4) with Health Connect', () => {
     const state = defaultHealthConnectState();
     state.export.hrv = true;
     state.export.sleep = true;
-    await render(
+    await openConnections(
       withAppData(<IntegrationsScreen />, 'en', {
         healthConnect: view({ granted: ['write:SleepSession'] }, state),
         requestHealthConnectAccess,
@@ -115,7 +121,7 @@ describe('Integrations (M4) with Health Connect', () => {
       at: NOW_S - 120,
       results: { sleep: { status: 'ok', count: 4 }, weight: { status: 'ok', count: 2 }, hrv: { status: 'error', step: 'write' }, spo2: { status: 'denied' } },
     };
-    await render(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}, state), syncHealthConnect, settings: bandSettings() }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}, state), syncHealthConnect, settings: bandSettings() }));
     await fireEvent.press(screen.getByTestId('hc-sync'));
     expect(syncHealthConnect).toHaveBeenCalled();
     expect(screen.getByText('Last sync 2 min ago')).toBeTruthy();
@@ -128,20 +134,20 @@ describe('Integrations (M4) with Health Connect', () => {
   it('disables sync while it runs', async () => {
     const state = defaultHealthConnectState();
     state.export.sleep = true;
-    await render(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({ syncing: true }, state) }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({ syncing: true }, state) }));
     expect(screen.getByTestId('hc-sync').props.accessibilityState.disabled).toBe(true);
     expect(screen.getByText('Syncing…')).toBeTruthy();
   });
 
   it('says that demo data is never written', async () => {
-    await render(withAppData(<IntegrationsScreen />));
+    await openConnections(withAppData(<IntegrationsScreen />));
     expect(screen.getByTestId('hc-demo-note')).toBeTruthy();
   });
 
   it('turns sync after band sync on and opens Health Connect to manage access', async () => {
     const setHealthConnectAfterSync = jest.fn(async () => undefined);
     const openHealthConnectSettings = jest.fn();
-    await render(withAppData(<IntegrationsScreen />, 'en', { setHealthConnectAfterSync, openHealthConnectSettings }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { setHealthConnectAfterSync, openHealthConnectSettings }));
     await fireEvent(screen.getByTestId('hc-toggle-after-sync'), 'valueChange', true);
     expect(setHealthConnectAfterSync).toHaveBeenCalledWith(true);
     await fireEvent.press(screen.getByTestId('hc-manage'));
@@ -151,18 +157,18 @@ describe('Integrations (M4) with Health Connect', () => {
   it('links to the Play Store when Health Connect is missing or outdated', async () => {
     const installHealthConnect = jest.fn(async () => undefined);
     const refreshHealthConnect = jest.fn(async () => undefined);
-    await render(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({ availability: 'not-installed' }), installHealthConnect, refreshHealthConnect }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({ availability: 'not-installed' }), installHealthConnect, refreshHealthConnect }));
     expect(screen.queryByTestId('hc-panel')).toBeNull();
     await fireEvent.press(screen.getByTestId('hc-not-installed-action'));
     expect(installHealthConnect).toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('hc-not-installed-recheck'));
     expect(refreshHealthConnect).toHaveBeenCalled();
-    await render(withAppData(<IntegrationsScreen />, 'nl', { healthConnect: view({ availability: 'update-required' }) }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'nl', { healthConnect: view({ availability: 'update-required' }) }));
     expect(screen.getByText('Health Connect bijwerken')).toBeTruthy();
   });
 
   it('shows Android only on other phones', async () => {
-    await render(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({ availability: 'unsupported' }) }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({ availability: 'unsupported' }) }));
     expect(screen.getByTestId('hc-unsupported')).toBeTruthy();
     expect(within(screen.getByTestId('hc-status')).getByText('Android only')).toBeTruthy();
     expect(screen.queryByTestId('hc-sync')).toBeNull();
@@ -170,32 +176,31 @@ describe('Integrations (M4) with Health Connect', () => {
 });
 
 describe('Integrations (M4) layout', () => {
-  it('shows Apple Health instead of Health Connect on iOS, both honestly not built', async () => {
+  it('marks Apple Health not built and Health Connect Android only on iOS', async () => {
     jest.mocked(isIos).mockReturnValue(true);
-    await render(withAppData(<IntegrationsScreen />));
-    expect(screen.getByTestId('apple-health-row')).toBeTruthy();
-    expect(screen.getByTestId('apple-export-row')).toBeTruthy();
-    expect(screen.queryByTestId('hc-row')).toBeNull();
-    expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
+    await openConnections(withAppData(<IntegrationsScreen />));
     expect(within(screen.getByTestId('apple-health-status')).getByText('Not built')).toBeTruthy();
+    expect(screen.getByTestId('setting-row-appleHealth')).toHaveTextContent(/iOS only/);
+    expect(within(screen.getByTestId('hc-status')).getByText('Android only')).toBeTruthy();
+    expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
   });
 
-  it('shows Health Connect and no Apple Health rows on Android', async () => {
-    await render(withAppData(<IntegrationsScreen />));
-    expect(screen.getByTestId('hc-row')).toBeTruthy();
-    expect(screen.queryByTestId('apple-health-row')).toBeNull();
-    expect(screen.queryByTestId('apple-export-row')).toBeNull();
+  it('opens Health Connect on Android and keeps Apple Health as a not built row', async () => {
+    await openConnections(withAppData(<IntegrationsScreen />));
+    expect(screen.getByTestId('hc-toggle-sleep')).toBeTruthy();
+    expect(screen.getByTestId('setting-row-appleHealth')).toHaveTextContent(/iPhone only/);
+    expect(within(screen.getByTestId('apple-health-status')).getByText('Not built')).toBeTruthy();
   });
 
   it('switches Strava auto-share and picks the types to share', async () => {
     const updateUserData = jest.fn(async () => true);
     const base = fixtureAppData();
-    await render(withAppData(<IntegrationsScreen />, 'en', { updateUserData }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { updateUserData }));
     expect(screen.getByText('You share each activity yourself')).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'By type' }));
     expect(updateUserData).toHaveBeenCalledWith({ stravaAutoShare: { mode: 'byType', types: ['running', 'cycling'], since: NOW_S } });
     const userData = { ...base.userData, stravaAutoShare: { mode: 'byType' as const, types: ['running' as const, 'cycling' as const], since: NOW_S } };
-    await render(withAppData(<IntegrationsScreen />, 'en', { updateUserData, userData }));
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { updateUserData, userData }));
     expect(screen.getByText('Auto-share: Running, Cycling')).toBeTruthy();
     expect(screen.getByTestId('auto-share-needs-connection')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('auto-share-type-swimming'));
@@ -255,10 +260,10 @@ describe('Strava auto-share runner', () => {
 });
 
 describe('Welcome (A1) "I already have data"', () => {
-  it('opens Integrations, where both Health Connect and file import live', async () => {
+  it('opens the data page, where the official export is imported, like the official-app step does', async () => {
     await render(withAppData(<WelcomeScreen />));
     await fireEvent.press(screen.getByTestId('welcome-have-data'));
-    expect(router.push).toHaveBeenCalledWith('/settings/integrations');
+    expect(router.push).toHaveBeenCalledWith('/you/data');
   });
 });
 
