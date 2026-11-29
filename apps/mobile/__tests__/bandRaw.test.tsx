@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 
 import BandRawScreen from '@/app/band/raw';
 import { packetLog } from '@/ble/packetLog';
-import type { HistorySamplesView } from '@/data/historySamples';
+import { latestMainNight, type HistorySamplesView } from '@/data/historySamples';
 import { listRawSessions, saveRawSession, saveRawStream } from '@/data/rawSessions';
+import { formatShortDay } from '@/lib/format';
 
-import { fixtureRawStreams, withAppData } from './support/appData';
+import { fixtureAppData, fixtureRawStreams, withAppData } from './support/appData';
 
 const mockWindow = { width: 412, height: 915, scale: 3, fontScale: 1 };
 
@@ -55,14 +56,50 @@ describe('Band raw data', () => {
     expect(rawStreams.stop).toHaveBeenCalledWith('developer', ['imu']);
   });
 
-  it('lists the decoded fields that are not used yet, labelled as such', async () => {
+  it('lists the decoded fields that are not used yet, each with what it is', async () => {
     await render(withAppData(<BandRawScreen />));
     const list = screen.getByTestId('decoded-unused');
     expect(within(list).getByText('Decoded, not used yet')).toBeTruthy();
-    for (const name of ['Activity class', 'Gravity vector', 'Second temperature sensor', 'ECG lead channels', 'Wear-detection optics']) {
+    for (const [name, line] of [
+      ['Activity class', "The band's own guess of what you are doing, such as still or walking."],
+      ['Gravity vector', 'Which way the band points, from the motion sensor.'],
+      ['Second temperature sensor', 'A second temperature reading from inside the band.'],
+      ['ECG lead channels', 'The separate electrode channels of an ECG recording.'],
+    ] as const) {
       expect(within(list).getByText(name)).toBeTruthy();
+      expect(within(list).getByText(line)).toBeTruthy();
     }
+    expect(within(list).queryByText('Wear-detection optics')).toBeNull();
     expect(within(list).getByText('Kept in the raw records; no screen reads them yet.')).toBeTruthy();
+  });
+
+  it('shows the four wear-detection fields of the latest check with its time', async () => {
+    const t = Math.floor(Date.UTC(2026, 10, 28, 6, 42) / 1000);
+    const wearDetection = jest.fn(async () => ({ t, opticalNear: 812, opticalRatio: 143, ambient: 9, skinTempC: 33.4 }));
+    await render(withAppData(<BandRawScreen />, 'en', { wearDetection }));
+    const card = await screen.findByTestId('wear-detect');
+    expect(within(card).getByText(/^The latest check the band made to tell whether it is on your wrist: /)).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-optical-near')).getByText('812')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-optical-near')).getByText('Infrared light bounced back from close by. Higher means skin is close to the sensor.')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-optical-ratio')).getByText('143')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-ambient')).getByText('9')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-skin-temp')).getByText('33.4 °C')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-skin-temp')).getByText('Wear skin temperature')).toBeTruthy();
+  });
+
+  it('shows the wear-detection skin temperature in Fahrenheit and says when the band did not send it', async () => {
+    const settings = { language: 'en' as const, dataSource: 'demo' as const, ownerSince: null, units: 'imperial' as const };
+    const view = await render(withAppData(<BandRawScreen />, 'en', { settings, wearDetection: async () => ({ t: 1_000, opticalNear: 1, opticalRatio: 2, ambient: 3, skinTempC: 33 }) }));
+    expect(within(await screen.findByTestId('wear-detect-skin-temp')).getByText('91.4 °F')).toBeTruthy();
+    await view.unmount();
+    await render(withAppData(<BandRawScreen />, 'en', { wearDetection: async () => ({ t: 1_000, opticalNear: 1, opticalRatio: 2, ambient: 3, skinTempC: null }) }));
+    expect(within(await screen.findByTestId('wear-detect-skin-temp')).getByText('The band has not sent this yet')).toBeTruthy();
+  });
+
+  it('says why there is no wear-detection check yet', async () => {
+    await render(withAppData(<BandRawScreen />));
+    expect(await screen.findByTestId('wear-detect-empty')).toBeTruthy();
+    expect(screen.queryByTestId('wear-detect-optical-near')).toBeNull();
   });
 
   it('carries the Level D badge', async () => {
@@ -79,6 +116,27 @@ describe('Band raw data', () => {
     expect(screen.getByText('Beat intervals · 970–1200 ms')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('history-export'));
     expect(exportHistorySamples).toHaveBeenCalled();
+  });
+
+  it('dates the night in the caption and reads the samples again only when a new night arrives', async () => {
+    const view: HistorySamplesView = { from: 1_000, to: 30_000, samples: 28_000, motionG: [0.01], skinTempC: [33], rrMs: [1_000], skinRange: null, rrRange: null };
+    const historySamples = jest.fn(async () => view);
+    const days = fixtureAppData().days;
+    const night = latestMainNight(days);
+    const last = days[days.length - 1];
+    if (night === null || last === undefined) throw new Error('fixture has no night');
+    const screenView = await render(withAppData(<BandRawScreen />, 'en', { days, historySamples }));
+    expect(await screen.findByText(new RegExp(`^Night ending ${formatShortDay(night.day, 'en').replace('/', '\\/')}: 28000 samples, `))).toBeTruthy();
+    expect(historySamples).toHaveBeenCalledTimes(1);
+
+    await screenView.rerender(withAppData(<BandRawScreen />, 'en', { days: [...days], historySamples }));
+    expect(historySamples).toHaveBeenCalledTimes(1);
+
+    const shift = (s: number) => s + 86_400;
+    const next = { ...last, day: '2099-01-01', sleep: { ...last.sleep, periods: last.sleep.periods.map((p) => ({ ...p, onset: shift(p.onset), offset: shift(p.offset) })) } };
+    await screenView.rerender(withAppData(<BandRawScreen />, 'en', { days: [...days, next], historySamples }));
+    await waitFor(() => expect(historySamples).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(/^Night ending 1\/1: /)).toBeTruthy();
   });
 
   it('shows the skin temperature range in Fahrenheit for imperial units, and a failed export', async () => {

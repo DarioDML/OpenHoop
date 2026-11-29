@@ -231,8 +231,7 @@ import { removeLeftoverCuffFiles } from './cuffShare';
 import { removeCsvFolder, shareCsvFile } from './csvShare';
 import { bandEventViews } from './bandEvents';
 import { SignalMemory } from './bandSignal';
-import { mainPeriod } from './dailyDerived';
-import { historySamplesCsv, historySamplesFileName, historySamplesView, type HistorySamplesView } from './historySamples';
+import { historySamplesCsv, historySamplesFileName, historySamplesView, latestMainNight, type HistorySamplesView, type MainNight } from './historySamples';
 import { removeLeftoverEcgFiles } from './ecgShare';
 import { wipedState } from './wipe';
 import {
@@ -2774,13 +2773,8 @@ export class AppController {
 
   lastSignal = (): SignalSeen | null => this.signals.current();
 
-  private lastNight(): { from: number; to: number } | null {
-    for (let i = this.snapshot.days.length - 1; i >= 0; i--) {
-      const day = this.snapshot.days[i];
-      const period = day === undefined ? null : mainPeriod(day);
-      if (period !== null) return { from: period.onset, to: period.offset };
-    }
-    return null;
+  private lastNight(): MainNight | null {
+    return latestMainNight(this.snapshot.days);
   }
 
   historySamples = async (): Promise<HistorySamplesView | null> => {

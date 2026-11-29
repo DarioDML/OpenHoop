@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import type { HistorySamplesView } from '@/data/historySamples';
+import { latestMainNight, type HistorySamplesView } from '@/data/historySamples';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
-import { deviceTzOffsetS } from '@/lib/dates';
-import { formatClock } from '@/lib/format';
+import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
+import { formatClock, formatShortDay } from '@/lib/format';
 import { formatTemperature } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -46,6 +46,8 @@ export function HistorySamplesCard() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [exporting, setExporting] = useState(false);
   const [failed, setFailed] = useState(false);
+  const night = useMemo(() => latestMainNight(days), [days]);
+  const onset = night?.from ?? null;
 
   useEffect(() => {
     let alive = true;
@@ -61,7 +63,7 @@ export function HistorySamplesCard() {
     return () => {
       alive = false;
     };
-  }, [historySamples, days]);
+  }, [historySamples, onset]);
 
   const share = async (): Promise<void> => {
     setExporting(true);
@@ -111,7 +113,12 @@ export function HistorySamplesCard() {
         <Chip label={t('bandPage.new')} tone="info" small />
       </View>
       <AppText variant="caption" muted>
-        {t('bandPage.raw.lastNightBody', { count: view.samples, from: formatClock(view.from, tz), to: formatClock(view.to, tz) })}
+        {t('bandPage.raw.lastNightBody', {
+          date: formatShortDay(night?.day ?? unixToIsoDate(view.to, deviceTzOffsetS(new Date(view.to * 1000))), language),
+          count: view.samples,
+          from: formatClock(view.from, tz),
+          to: formatClock(view.to, tz),
+        })}
       </AppText>
       <TraceBlock title={t('bandPage.raw.movement')} values={view.motionG} color={colors.info} testID="history-movement" />
       <TraceBlock title={skinTitle('bandPage.raw.skin')} values={view.skinTempC} color={colors.warning} testID="history-skin" />

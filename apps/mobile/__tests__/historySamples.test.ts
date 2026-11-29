@@ -1,6 +1,7 @@
 import type { SampleRow } from '@openhoop/core';
 
-import { historySamplesCsv, historySamplesFileName, historySamplesView } from '@/data/historySamples';
+import { createFixtureDays } from '@/data/fixtureSource';
+import { historySamplesCsv, historySamplesFileName, historySamplesView, latestMainNight } from '@/data/historySamples';
 
 function sample(t: number, motionG: number | null, skinTempC: number | null, rr: number[], source: SampleRow['source'] = 'history'): SampleRow {
   return { deviceId: 1, t, source, hr: 60, rr, steps: null, skinTempC, spo2Raw: null, state: null, motionG, chunkId: 1 };
@@ -39,5 +40,19 @@ describe('history samples of last night', () => {
         '1970-01-01 01:01:42,102,0.5,34.2,\r\n',
     );
     expect(historySamplesFileName(1_795_700_000)).toBe('openhoop-history-samples-2026-11-26.csv');
+  });
+});
+
+describe('latest main night', () => {
+  it('takes the main sleep of the newest day that has one, skipping naps and days without sleep', () => {
+    const days = createFixtureDays(new Date('2026-11-25T12:00:00Z'));
+    const last = days[days.length - 1];
+    if (last === undefined) throw new Error('fixture has no days');
+    const main = last.sleep.periods.filter((period) => !period.nap).sort((a, b) => b.asleepS - a.asleepS)[0];
+    if (main === undefined) throw new Error('fixture day has no main sleep');
+    expect(latestMainNight(days)).toEqual({ day: last.day, from: main.onset, to: main.offset });
+    const noSleep = { ...last, day: '2026-11-26', sleep: { ...last.sleep, periods: last.sleep.periods.map((period) => ({ ...period, nap: true })) } };
+    expect(latestMainNight([...days, noSleep])).toEqual({ day: last.day, from: main.onset, to: main.offset });
+    expect(latestMainNight([])).toBeNull();
   });
 });

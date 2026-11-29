@@ -63,7 +63,7 @@
   "bandPage.raw.level": "Rechtstreeks van de sensoren, zonder oordeel.",
   "bandPage.raw.historySection": "Geschiedenis van de band",
   "bandPage.raw.lastNight": "Laatste nacht · geschiedenismetingen",
-  "bandPage.raw.lastNightBody": "{date}: {count} metingen, {from}–{to}",
+  "bandPage.raw.lastNightBody": "Nacht tot {date}: {count} metingen, {from}–{to}",
   "bandPage.raw.movement": "Beweging · g",
   "bandPage.raw.skin": "Huidtemperatuur · {low}–{high} {unit}",
   "bandPage.raw.skinPlain": "Huidtemperatuur",

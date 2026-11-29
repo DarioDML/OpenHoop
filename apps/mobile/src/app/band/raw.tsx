@@ -1,24 +1,83 @@
+import type { WearDetection } from '@openhoop/core';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useAppData } from '@/data/context';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
+import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
+import { formatTemperature } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { HistorySamplesCard } from '@/ui/band/HistorySamplesCard';
 import { PacketsSection, StreamsSection } from '@/ui/band/rawSections';
-import { Chip } from '@/ui/Chip';
+import { Card } from '@/ui/Card';
 import { LevelNote } from '@/ui/LevelNote';
-import { CapHeader } from '@/ui/ListGroup';
+import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { Screen } from '@/ui/Screen';
 import { spacing } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
 
-const DECODED_UNUSED: readonly TranslationKey[] = [
-  'bandPage.raw.decoded.activityClass',
-  'bandPage.raw.decoded.gravity',
-  'bandPage.raw.decoded.secondTemp',
-  'bandPage.raw.decoded.ecgLeads',
-  'bandPage.raw.decoded.wearOptics',
+const DECODED_UNUSED: readonly { name: TranslationKey; body: TranslationKey }[] = [
+  { name: 'bandPage.raw.decoded.activityClass', body: 'bandPage.raw.decoded.activityClassBody' },
+  { name: 'bandPage.raw.decoded.gravity', body: 'bandPage.raw.decoded.gravityBody' },
+  { name: 'bandPage.raw.decoded.secondTemp', body: 'bandPage.raw.decoded.secondTempBody' },
+  { name: 'bandPage.raw.decoded.ecgLeads', body: 'bandPage.raw.decoded.ecgLeadsBody' },
 ];
+
+type WearRead = { state: 'loading' } | { state: 'ready'; check: WearDetection | null };
+
+function WearDetectionSection() {
+  const { t, language } = useT();
+  const { wearDetection, settings, device } = useAppData();
+  const [read, setRead] = useState<WearRead>({ state: 'loading' });
+
+  useEffect(() => {
+    let alive = true;
+    void wearDetection().then(
+      (check) => {
+        if (alive) setRead({ state: 'ready', check });
+      },
+      () => {
+        if (alive) setRead({ state: 'ready', check: null });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [wearDetection, device.lastSyncAt]);
+
+  if (read.state === 'loading') return null;
+  const check = read.check;
+  if (check === null) {
+    return (
+      <Card>
+        <AppText variant="label" muted testID="wear-detect-empty">
+          {t('bandPage.raw.wearEmpty')}
+        </AppText>
+      </Card>
+    );
+  }
+  const tz = deviceTzOffsetS(new Date(check.t * 1000));
+  const time = `${formatShortDay(unixToIsoDate(check.t, tz), language)} ${formatClock(check.t, tz)}`;
+  const skin = check.skinTempC === null ? null : formatTemperature(check.skinTempC, settings.units, language);
+  const row = (title: TranslationKey, body: TranslationKey, value: string, testID: string) => (
+    <ListRow title={t(title)} subtitle={t(body)} value={value} chevron={false} testID={testID} />
+  );
+  return (
+    <View style={{ gap: spacing.sm }} testID="wear-detect">
+      <AppText variant="caption" muted>
+        {t('bandPage.raw.wearAt', { time })}
+      </AppText>
+      <ListGroup>
+        {row('bandPage.raw.wear.opticalNear', 'bandPage.raw.wear.opticalNearBody', formatNumber(check.opticalNear, 0, language), 'wear-detect-optical-near')}
+        {row('bandPage.raw.wear.opticalRatio', 'bandPage.raw.wear.opticalRatioBody', formatNumber(check.opticalRatio, 0, language), 'wear-detect-optical-ratio')}
+        {row('bandPage.raw.wear.ambient', 'bandPage.raw.wear.ambientBody', formatNumber(check.ambient, 0, language), 'wear-detect-ambient')}
+        {row('bandPage.raw.wear.skinTemp', 'bandPage.raw.wear.skinTempBody', skin === null ? t('bandPage.missing.notSent') : `${skin.value} ${skin.unit}`, 'wear-detect-skin-temp')}
+      </ListGroup>
+    </View>
+  );
+}
 
 export default function BandRawScreen() {
   const { t } = useT();
@@ -30,16 +89,19 @@ export default function BandRawScreen() {
       <CapHeader title={t('bandPage.raw.historySection')} />
       <HistorySamplesCard />
 
+      <CapHeader title={t('bandPage.raw.wearSection')} />
+      <WearDetectionSection />
+
       <CapHeader title={t('bandPage.raw.packetsSection')} />
       <PacketsSection />
 
       <View style={{ gap: spacing.sm }} testID="decoded-unused">
         <CapHeader title={t('bandPage.raw.decodedSection')} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-          {DECODED_UNUSED.map((key) => (
-            <Chip key={key} label={t(key)} />
+        <ListGroup>
+          {DECODED_UNUSED.map(({ name, body }) => (
+            <ListRow key={name} title={t(name)} subtitle={t(body)} chevron={false} />
           ))}
-        </View>
+        </ListGroup>
         <AppText variant="caption" muted>
           {t('bandPage.raw.decodedNote')}
         </AppText>

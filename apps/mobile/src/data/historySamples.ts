@@ -1,6 +1,8 @@
-import type { SampleRow } from '@openhoop/core';
+import type { DayRecord, SampleRow } from '@openhoop/core';
 
 import { unixToIsoDate } from '@/lib/dates';
+
+import { mainPeriod } from './dailyDerived';
 
 export interface ValueRange {
   low: number;
@@ -19,6 +21,21 @@ export interface HistorySamplesView {
 }
 
 export const HISTORY_TRACE_BUCKETS = 240;
+
+export interface MainNight {
+  day: string;
+  from: number;
+  to: number;
+}
+
+export function latestMainNight(days: readonly DayRecord[]): MainNight | null {
+  for (let i = days.length - 1; i >= 0; i--) {
+    const day = days[i];
+    const period = day === undefined ? null : mainPeriod(day);
+    if (day !== undefined && period !== null) return { day: day.day, from: period.onset, to: period.offset };
+  }
+  return null;
+}
 
 function round(value: number, digits: number): number {
   const factor = 10 ** digits;

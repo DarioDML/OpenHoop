@@ -63,7 +63,7 @@
   "bandPage.raw.level": "Straight from the sensors, no verdict.",
   "bandPage.raw.historySection": "History from the band",
   "bandPage.raw.lastNight": "Latest night · history samples",
-  "bandPage.raw.lastNightBody": "{date}: {count} samples, {from}–{to}",
+  "bandPage.raw.lastNightBody": "Night ending {date}: {count} samples, {from}–{to}",
   "bandPage.raw.movement": "Movement · g",
   "bandPage.raw.skin": "Skin temperature · {low}–{high} {unit}",
   "bandPage.raw.skinPlain": "Skin temperature",
