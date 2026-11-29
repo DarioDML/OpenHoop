@@ -22,6 +22,13 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import TonightScreen from '@/app/sleep/tonight';
 
+function shown(section: 'planner' | 'alarm' | 'trip'): boolean {
+  const panel = screen.queryByTestId(`tonight-panel-${section}`);
+  if (panel === null) return false;
+  const style: unknown = panel.props.style;
+  return !(typeof style === 'object' && style !== null && 'display' in style && style.display === 'none');
+}
+
 beforeEach(() => {
   mockParams = {};
   mockPush.mockClear();
@@ -33,12 +40,14 @@ describe('Tonight', () => {
     await render(withAppData(<TonightScreen />));
     expect(screen.getByTestId('sleep-tonight')).toBeTruthy();
     expect(screen.getByTestId('sleep-planner')).toBeTruthy();
-    expect(screen.queryByTestId('sleep-alarm')).toBeNull();
+    expect(shown('planner')).toBe(true);
+    expect(shown('alarm')).toBe(false);
     await fireEvent.press(screen.getByTestId('tonight-section-alarm'));
     expect(screen.getByTestId('sleep-alarm')).toBeTruthy();
-    expect(screen.queryByTestId('sleep-planner')).toBeNull();
+    expect(shown('planner')).toBe(false);
+    expect(shown('alarm')).toBe(true);
     await fireEvent.press(screen.getByTestId('tonight-section-trip'));
-    expect(screen.getByTestId('sleep-jet-lag')).toBeTruthy();
+    expect(shown('trip')).toBe(true);
     expect(mockSetParams).toHaveBeenLastCalledWith({ section: 'trip', minutes: undefined });
   });
 
@@ -92,5 +101,17 @@ describe('Tonight', () => {
     expect(screen.getByTestId('tonight-section-planner')).toHaveTextContent('Planner');
     expect(screen.getByTestId('tonight-section-alarm')).toHaveTextContent('Wekker');
     expect(screen.getByTestId('tonight-section-trip')).toHaveTextContent('Reis');
+  });
+
+  it('keeps an unsaved alarm change when switching sections and back', async () => {
+    await render(withAppData(<TonightScreen />));
+    await fireEvent.press(screen.getByTestId('tonight-section-alarm'));
+    const before = String(screen.getByTestId('alarm-time').props.children);
+    await fireEvent.press(screen.getByTestId('alarm-later'));
+    const changed = String(screen.getByTestId('alarm-time').props.children);
+    expect(changed).not.toBe(before);
+    await fireEvent.press(screen.getByTestId('tonight-section-trip'));
+    await fireEvent.press(screen.getByTestId('tonight-section-alarm'));
+    expect(String(screen.getByTestId('alarm-time').props.children)).toBe(changed);
   });
 });
