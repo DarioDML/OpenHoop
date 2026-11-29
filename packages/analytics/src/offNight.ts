@@ -25,10 +25,19 @@ export interface OffNightHistory extends OffNightValues {
   flagged: boolean;
 }
 
+export interface OffNightCheck {
+  signal: OffNightSignal;
+  value: number | null;
+  centre: number | null;
+  spread: number | null;
+  z: number | null;
+}
+
 export interface OffNightResult {
   flagged: boolean;
   level: OffNightLevel;
   signals: readonly { signal: OffNightSignal; z: number }[];
+  checks: readonly OffNightCheck[];
 }
 
 interface SignalRule {
@@ -46,12 +55,13 @@ const RULES: readonly SignalRule[] = [
   { signal: 'lnRmssd', read: (v) => (v.hrvMs !== null && Number.isFinite(v.hrvMs) && v.hrvMs > 0 ? Math.log(v.hrvMs) : null), rising: false },
 ];
 
-function robustZ(tonight: number, values: readonly number[], floor: number): number | null {
+function usualOf(values: readonly number[], floor: number): { centre: number; spread: number } | null {
+  if (values.length < OFF_NIGHT_MIN_NIGHTS) return null;
   const centre = median(values);
   if (centre === null) return null;
   const mad = median(values.map((x) => Math.abs(x - centre)));
   if (mad === null) return null;
-  return (tonight - centre) / Math.max(MAD_TO_SD * mad, floor);
+  return { centre, spread: Math.max(MAD_TO_SD * mad, floor) };
 }
 
 function levelOf(history: readonly OffNightHistory[]): OffNightLevel {
@@ -60,26 +70,28 @@ function levelOf(history: readonly OffNightHistory[]): OffNightLevel {
 }
 
 export function offNight(tonight: OffNightValues, history: readonly OffNightHistory[]): Outcome<OffNightResult> {
+  if (history.length < OFF_NIGHT_BASELINE_NIGHTS) return fail('needs-history', ALGO.offNight);
   const baseline = history.slice(-OFF_NIGHT_BASELINE_NIGHTS).filter((h) => !h.flagged);
   let present = 0;
   let counted = 0;
   const signals: { signal: OffNightSignal; z: number }[] = [];
+  const checks: OffNightCheck[] = [];
   for (const rule of RULES) {
     const value = rule.read(tonight);
-    if (value === null) continue;
-    present++;
     const values: number[] = [];
     for (const h of baseline) {
       const v = rule.read(h);
       if (v !== null) values.push(v);
     }
-    if (values.length < OFF_NIGHT_MIN_NIGHTS) continue;
-    const z = robustZ(value, values, OFF_NIGHT_MIN_SD[rule.signal]);
+    const usual = usualOf(values, OFF_NIGHT_MIN_SD[rule.signal]);
+    const z = value === null || usual === null ? null : (value - usual.centre) / usual.spread;
+    checks.push({ signal: rule.signal, value, centre: usual?.centre ?? null, spread: usual?.spread ?? null, z });
+    if (value !== null) present++;
     if (z === null) continue;
     counted++;
     if (rule.rising ? z > OFF_NIGHT_Z : z < -OFF_NIGHT_Z) signals.push({ signal: rule.signal, z });
   }
   if (counted < OFF_NIGHT_MIN_SIGNALS) return fail(present < OFF_NIGHT_MIN_SIGNALS ? 'missing-signal' : 'needs-history', ALGO.offNight);
   const flagged = signals.length >= OFF_NIGHT_MIN_SIGNALS;
-  return succeed({ flagged, level: flagged ? levelOf(history) : 'none', signals }, counted / RULES.length, ALGO.offNight);
+  return succeed({ flagged, level: flagged ? levelOf(history) : 'none', signals, checks }, counted / RULES.length, ALGO.offNight);
 }

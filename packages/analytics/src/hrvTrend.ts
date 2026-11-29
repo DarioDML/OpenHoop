@@ -4,7 +4,7 @@ import type { Outcome } from './types';
 export const HRV_TREND_WINDOW = 7;
 export const HRV_TREND_MIN_NIGHTS = 3;
 export const HRV_TREND_REFERENCE = 28;
-export const HRV_TREND_MIN_REFERENCE = 14;
+export const HRV_TREND_LOOKBACK = 56;
 export const HRV_TREND_BAND_SD = 0.5;
 
 export type HrvTrendStatus = 'below' | 'within' | 'above';
@@ -30,16 +30,15 @@ function present(values: readonly (number | null)[]): number[] {
   return values.filter((v): v is number => v !== null);
 }
 
-export function hrvTrend(nights: readonly HrvTrendNight[]): Outcome<HrvTrend> {
+export function hrvTrendInputs(nights: readonly HrvTrendNight[]): { week: number[]; reference: number[] } {
   const split = Math.max(0, nights.length - HRV_TREND_WINDOW);
-  const week = present(nights.slice(split).map(lnOf));
-  const reference = present(
-    nights
-      .slice(Math.max(0, split - HRV_TREND_REFERENCE), split)
-      .filter((n) => !n.flagged)
-      .map(lnOf),
-  );
-  if (reference.length < HRV_TREND_MIN_REFERENCE) return fail('needs-history', ALGO.hrvTrend);
+  const before = nights.slice(Math.max(0, split - HRV_TREND_LOOKBACK), split).filter((n) => !n.flagged);
+  return { week: present(nights.slice(split).map(lnOf)), reference: present(before.map(lnOf)).slice(-HRV_TREND_REFERENCE) };
+}
+
+export function hrvTrend(nights: readonly HrvTrendNight[]): Outcome<HrvTrend> {
+  const { week, reference } = hrvTrendInputs(nights);
+  if (reference.length < HRV_TREND_REFERENCE) return fail('needs-history', ALGO.hrvTrend);
   if (week.length < HRV_TREND_MIN_NIGHTS) return fail('low-coverage', ALGO.hrvTrend);
   const mean = reference.reduce((a, b) => a + b, 0) / reference.length;
   const sd = Math.sqrt(reference.reduce((a, b) => a + (b - mean) ** 2, 0) / (reference.length - 1));

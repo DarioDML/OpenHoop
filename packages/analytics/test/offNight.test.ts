@@ -47,7 +47,7 @@ describe('unusual night', () => {
   });
 
   it('an ordinary night is not flagged', () => {
-    expect(value(offNight(ordinary, usual()))).toEqual({ flagged: false, level: 'none', signals: [] });
+    expect(value(offNight(ordinary, usual()))).toMatchObject({ flagged: false, level: 'none', signals: [] });
   });
 
   it('one signal is not enough', () => {
@@ -116,11 +116,38 @@ describe('unusual night', () => {
     });
   });
 
-  it('needs 14 nights per signal', () => {
-    expect(offNight(raised, usual(13))).toMatchObject({ ok: false, reason: 'needs-history' });
-    expect(value(offNight(raised, usual(14))).flagged).toBe(true);
+  it('starts after 28 nights', () => {
+    expect(offNight(raised, usual(27))).toMatchObject({ ok: false, reason: 'needs-history' });
+    expect(offNight({ ...raised, respiratory: null, skinTempC: null, hrvMs: null }, usual(27))).toMatchObject({ ok: false, reason: 'needs-history' });
+    expect(value(offNight(raised, usual(28))).flagged).toBe(true);
+  });
+
+  it('needs 14 values per signal', () => {
     const sparse = usual().map((n, i) => (i < 15 ? { ...n, respiratory: null, skinTempC: null, hrvMs: null } : n));
     expect(offNight(raised, sparse)).toMatchObject({ ok: false, reason: 'needs-history' });
+    const enough = usual().map((n, i) => (i < 14 ? { ...n, respiratory: null, skinTempC: null, hrvMs: null } : n));
+    expect(value(offNight(raised, enough)).flagged).toBe(true);
+  });
+
+  it('reports every signal with its usual centre and spread', () => {
+    const v = value(offNight({ ...raised, skinTempC: null }, usual()));
+    expect(v.checks.map((c) => c.signal)).toEqual(['restingHr', 'respiratory', 'skinTemp', 'lnRmssd']);
+    const [rhr, resp, temp, hrv] = v.checks;
+    expect(rhr).toMatchObject({ value: 55, centre: 51 });
+    expect(rhr?.spread).toBeCloseTo(1.4826, 6);
+    expect(rhr?.z).toBeCloseTo(2.698, 3);
+    expect(resp?.spread).toBeCloseTo(0.7413, 6);
+    expect(temp).toMatchObject({ value: null, z: null });
+    expect(temp?.centre).toBeCloseTo(33.1, 9);
+    expect(temp?.spread).toBeCloseTo(0.14826, 6);
+    expect(hrv?.value).toBeCloseTo(Math.log(58), 9);
+    expect(hrv?.centre).toBeCloseTo((Math.log(60) + Math.log(66)) / 2, 9);
+  });
+
+  it('a signal without enough history has no centre', () => {
+    const sparse = usual().map((n, i) => (i < 15 ? { ...n, skinTempC: null } : n));
+    const temp = value(offNight(raised, sparse)).checks[2];
+    expect(temp).toEqual({ signal: 'skinTemp', value: 33.2, centre: null, spread: null, z: null });
   });
 
   it('a month of flagged nights reports needs-history', () => {
