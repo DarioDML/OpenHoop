@@ -177,7 +177,6 @@ import { isExportType, permissionFor, permissionKey, wantedPermissions, type HcD
 import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { setThemePreference } from '@/lib/themePreference';
 import { alertText } from '@/lib/notificationText';
-import { buildWidgetFile } from '@/lib/widgetSnapshot';
 import { androidWidgetBridge, type WidgetBridge } from '@/widgets/bridge';
 import { setNetworkPrefs } from '@/net';
 import { coachActive } from '@/coach/prefs';
@@ -209,8 +208,7 @@ import { newestChanged } from './bodyComposition';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { openAppStore, type AppStore } from './appStore';
 import { storageProblemOf, type StorageProblem } from './storageProblem';
-import { readinessNightsLeft } from './progress';
-import { loadTargetBand } from './activityDerived';
+import { widgetFileOf } from './widgetFile';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
@@ -2342,17 +2340,8 @@ export class AppController {
         await this.widgets.clear();
         return;
       }
-      const { days, userData, settings } = this.snapshot;
-      await this.widgets.publish(
-        buildWidgetFile({
-          enabled: userData.widgetValues,
-          day: days[days.length - 1],
-          syncedAt: this.lastSyncAt,
-          language: settings.language,
-          readinessNightsLeft: readinessNightsLeft(days, days.length - 1),
-          loadTarget: loadTargetsHidden(userData.pregnancyPrefs, this.snapshot.cycle) ? null : loadTargetBand(days),
-        }),
-      );
+      const { days, userData, cycle, settings } = this.snapshot;
+      await this.widgets.publish(widgetFileOf({ days, userData, cycle, language: settings.language, syncedAt: this.lastSyncAt }));
     });
     this.widgetChain = run.catch(() => undefined);
     return this.widgetChain;

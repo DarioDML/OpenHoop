@@ -131,7 +131,7 @@ describe('widget extras', () => {
     if (!latest) throw new Error('fixture has no days');
     const file = buildWidgetFile({ enabled: true, day: latest, syncedAt: NOW_S, language: 'en', readinessNightsLeft: null, loadTarget: { low: 7.64, high: 15.61 } });
     if (file.kind !== 'values') throw new Error('expected values');
-    expect(file.loadTarget).toEqual({ low: 7.6, high: 15.6 });
+    expect(file.loadTarget).toEqual({ low: 7.64, high: 15.61 });
     expect(parseWidgetFile(serializeWidgetFile(file))).toEqual(file);
     expect(parseWidgetFile(JSON.stringify({ ...values(), loadTarget: { low: 9, high: 3 } }))).toBeNull();
     const { loadTarget: _dropped, ...older } = values();

@@ -3,13 +3,13 @@ import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { loadTargetBand } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { sliceEndingAt } from '@/data/dailyDerived';
 import { baselineAt, shownLoad, visibleReadiness, type MetricKey } from '@/data/derived';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { buildingProgress, remaining } from '@/data/progress';
-import { contributorDelta, loadAimRange, readinessVerdict, type ContributorDelta, type ContributorId } from '@/data/readinessDerived';
+import { aimAt } from '@/data/loadDerived';
+import { contributorDelta, readinessVerdict, type ContributorDelta, type ContributorId } from '@/data/readinessDerived';
 import { termName, type TermId } from '@/data/terms';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -130,7 +130,7 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
   const scale = contributions ? Math.max(15, ...Object.values(contributions).map((v) => Math.abs(v))) : 15;
   const week = sliceEndingAt(days, 7, index);
   const targetsHidden = loadTargetsHidden(userData.pregnancyPrefs, cycle);
-  const aim = targetsHidden ? null : loadAimRange(loadTargetBand(days), value);
+  const aim = targetsHidden ? null : aimAt(days, index);
 
   const deltaChip = (delta: ContributorDelta | null, format: (amount: number, percent: boolean) => string): { label: string; tone: ChipTone } | null => {
     if (delta === null) return null;

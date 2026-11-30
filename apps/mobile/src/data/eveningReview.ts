@@ -1,7 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
-import { loadTargetBand } from './activityDerived';
 import { activeQuestions, type JournalQuestion } from './journalQuestions';
+import { aimAt } from './loadDerived';
 import type { JournalAnswer } from './userData';
 
 export type LoadMark = 'onTarget' | 'below' | 'above';
@@ -18,14 +18,14 @@ export function loadReview(days: readonly DayRecord[], index: number, targetsHid
   const day = days[index];
   const value = day?.load.value ?? null;
   if (!day || value === null) return null;
-  const band = targetsHidden ? null : loadTargetBand(days.slice(0, index + 1));
+  const aim = targetsHidden ? null : aimAt(days, index);
   const recent = days
     .slice(Math.max(0, index - 7), index)
     .map((d) => d.load.value)
     .filter((v): v is number => v !== null);
   const weekAverage = recent.length >= 3 ? recent.reduce((sum, v) => sum + v, 0) / recent.length : null;
-  const mark: LoadMark | null = band === null ? null : value < band.low ? 'below' : value > band.high ? 'above' : 'onTarget';
-  return { value, low: band?.low ?? null, high: band?.high ?? null, mark, weekAverage };
+  const mark: LoadMark | null = aim === null ? null : value < aim.low ? 'below' : value > aim.high ? 'above' : 'onTarget';
+  return { value, low: aim?.low ?? null, high: aim?.high ?? null, mark, weekAverage };
 }
 
 export interface StepsReview {
