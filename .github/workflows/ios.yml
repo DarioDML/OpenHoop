@@ -78,7 +78,7 @@ jobs:
       - name: Fingerprint the native side
         run: |
           hash=$(npx fingerprint fingerprint:generate --platform ios | node e2e/ios/fingerprint-hash.mjs)
-          echo "NATIVE_KEY=ios-sim-$VARIANT-$(xcodebuild -version | tr -d '\n ')-$hash-${{ hashFiles('apps/mobile/e2e/ios/ble-mock/MockBand.swift', 'apps/mobile/e2e/ios/ble-mock/apply.mjs') }}" >> "$GITHUB_ENV"
+          echo "NATIVE_KEY=ios-sim-$VARIANT-$(xcodebuild -version | tr -d '\n ')-$hash-${{ hashFiles('apps/mobile/e2e/ios/ble-mock/*.swift', 'apps/mobile/e2e/ios/ble-mock/*.mjs') }}" >> "$GITHUB_ENV"
       - name: Restore an app with the same native side
         id: native
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -88,8 +88,13 @@ jobs:
       - name: Put the Bluetooth mock under the Bluetooth library
         if: matrix.variant == 'band' && steps.native.outputs.cache-hit != 'true'
         run: node e2e/ios/ble-mock/apply.mjs
-      - if: steps.native.outputs.cache-hit != 'true'
+      - if: steps.native.outputs.cache-hit != 'true' && matrix.variant == 'app'
         run: npx expo prebuild --platform ios --clean
+      - if: steps.native.outputs.cache-hit != 'true' && matrix.variant == 'band'
+        run: |
+          npx expo prebuild --platform ios --clean --no-install
+          node e2e/ios/ble-mock/podfile.mjs
+          (cd ios && pod install)
       - name: Build for the simulator (arm64 only, the runner's architecture)
         if: steps.native.outputs.cache-hit != 'true'
         working-directory: apps/mobile/ios

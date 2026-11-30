@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LIBRARY = join(HERE, '../../../node_modules/react-native-ble-manager');
 const IOS = join(LIBRARY, 'ios');
-const MOCK_VERSION = '1.1.1';
 
 function patch(path, replacements) {
   let text = readFileSync(path, 'utf8');
@@ -18,7 +17,7 @@ function patch(path, replacements) {
   writeFileSync(path, text);
 }
 
-patch(join(LIBRARY, 'RNBleManager.podspec'), [['  install_modules_dependencies(s)', `  s.dependency 'CoreBluetoothMock', '${MOCK_VERSION}'\n  install_modules_dependencies(s)`]]);
+patch(join(LIBRARY, 'RNBleManager.podspec'), [['  install_modules_dependencies(s)', "  s.dependency 'CoreBluetoothMock'\n  install_modules_dependencies(s)"]]);
 
 for (const name of readdirSync(IOS).filter((file) => file.endsWith('.swift'))) {
   const path = join(IOS, name);
