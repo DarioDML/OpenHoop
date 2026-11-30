@@ -1,6 +1,7 @@
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { openTab } from '@/lib/openTab';
 
 import { AppText } from './AppText';
 import { radius, spacing, useTheme } from './theme';
@@ -35,7 +36,7 @@ export function Card({ children, style, tone = 'default', href, onPress, accessi
     padding: spacing.lg,
     gap: spacing.md,
   };
-  const press = onPress ?? (href ? () => router.push(href) : undefined);
+  const press = onPress ?? (href ? () => openTab(href) : undefined);
   if (press) {
     return (
       <Pressable
@@ -64,7 +65,7 @@ interface CardHeaderProps {
 }
 
 export function CardHeader({ title, action, onAction, href, chevron = false }: CardHeaderProps) {
-  const press = onAction ?? (href ? () => router.push(href) : undefined);
+  const press = onAction ?? (href ? () => openTab(href) : undefined);
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
       <AppText variant="cardTitle" style={{ flexShrink: 1 }}>

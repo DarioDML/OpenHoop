@@ -6,11 +6,14 @@ import type { LocationObject } from 'expo-location';
 import type { RoutePoint } from '@/data/route';
 import type { ActivityDraft } from '@/data/types';
 import { createFixtureDays } from '@/data/fixtureSource';
+import { aimAt } from '@/data/loadDerived';
 import { defaultUserData } from '@/data/userData';
+import { formatLoad } from '@/lib/loadDisplay';
 import { setNetworkPrefs } from '@/net';
 import { defaultNetworkPrefs, type NetworkPrefs } from '@/net/features';
 
 import { FIXTURE_NOW, fixtureBandActions, withAppData } from './support/appData';
+import { expectLoadOnDisplayScale, expectNoRawLoadScale, textOf, treeText } from './support/loadScale';
 
 type Permission = { granted: boolean; status: string; android?: { accuracy: 'fine' | 'coarse' | 'none' } };
 
@@ -199,7 +202,13 @@ describe('live GPS activity', () => {
     await render(withAppData(<GpsActivityScreen />, 'en', { userData, bandActions: { ...fixtureBandActions(), buzz } }));
     await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
     for (let i = 0; i < 5; i++) await act(async () => mockOnLocation?.(location(nowMs + i * 2000, i * 10)));
-    expect(screen.getByTestId('gps-buzz')).toHaveTextContent(/^Buzz at \d/);
+    const fixture = createFixtureDays(FIXTURE_NOW);
+    const aim = aimAt(fixture, fixture.length - 1);
+    if (aim === null) throw new Error('the fixture has no load target');
+    expect(screen.getByTestId('gps-buzz')).toHaveTextContent(new RegExp(`^Buzz at ${formatLoad(aim.low, 'en')}$`));
+    expectLoadOnDisplayScale(textOf(screen.getByTestId('gps-buzz')));
+    expectLoadOnDisplayScale(textOf(screen.getByTestId('gps-load')));
+    expectNoRawLoadScale([treeText(screen.toJSON())]);
     expect(buzz).not.toHaveBeenCalled();
   });
 

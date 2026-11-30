@@ -3,6 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 
 import { createFixtureDays } from '@/data/fixtureSource';
+import { needBreakdown } from '@/data/sleepDerived';
+import { translate } from '@/i18n';
+import { formatShortDay } from '@/lib/format';
 import { formatHm, formatMinutes, mainNightSpan } from '@/data/dailyDerived';
 import { rangeWindow } from '@/data/viewRange';
 import type { HeartRatePoint } from '@/data/types';
@@ -318,6 +321,41 @@ describe('Sleep need', () => {
     expect(screen.getByTestId('need-part-load')).toHaveTextContent(/^Belasting vandaagJe belasting van vandaag tot nu, 12, voegt dit toe\+0:\d\d$/);
     expect(screen.getByTestId('need-part-debt')).toHaveTextContent(/Een deel van het tekort van afgelopen nacht/);
     expect(screen.getByTestId('need-part-naps')).toHaveTextContent(/Vandaag geen dutjes/);
+  });
+
+  it.each(['en', 'nl'] as const)('shows the night of the day it was opened on in %s, not tonight', async (language) => {
+    const at = days.length - 6;
+    const past = days[at];
+    const need = past?.sleep.need.value ?? null;
+    const breakdown = needBreakdown(days, at);
+    if (past === undefined || need === null || breakdown === null) throw new Error('no fixture night');
+    mockParams = { day: past.day };
+    await render(withAppData(<SleepNeedScreen />, language));
+    const page = screen.getByTestId('sleep-need');
+    expect(screen.getByTestId('need-title')).toHaveTextContent(translate(language, 'sleepNeed.forDay', { day: formatShortDay(past.day, language) }));
+    expect(screen.getByTestId('need-value')).toHaveTextContent(formatHm(need));
+    expect(screen.getByTestId('need-part-load-value')).toHaveTextContent(`+${formatHm(breakdown.loadS)}`);
+    expect(screen.getByTestId('need-part-debt-value')).toHaveTextContent(`+${formatHm(breakdown.debtS)}`);
+    expect(page).not.toHaveTextContent(/tonight|today|vannacht|vandaag|last night|afgelopen nacht/i);
+  });
+
+  it('lists a part the model cannot explain, so a past night adds up', async () => {
+    const at = days.length - 6;
+    const past = days[at];
+    const breakdown = needBreakdown(days, at);
+    if (past === undefined || breakdown === null) throw new Error('no fixture night');
+    const need = { ...past.sleep.need, value: breakdown.baselineS + breakdown.debtS + breakdown.loadS - breakdown.napsS + 1_800 };
+    mockParams = { day: past.day };
+    await render(withAppData(<SleepNeedScreen />, 'en', { days: days.map((d, i) => (i === at ? { ...d, sleep: { ...d.sleep, need } } : d)) }));
+    expect(screen.getByTestId('need-part-other-value')).toHaveTextContent('+0:30');
+  });
+
+  it('the Sleep need card of a past day opens that night', async () => {
+    const past = days[days.length - 6];
+    mockParams = { day: past?.day };
+    await render(withAppData(<SleepScreen />));
+    await fireEvent.press(screen.getByTestId('link-need'));
+    expect(mockPush).toHaveBeenLastCalledWith(`/sleep/need?day=${past?.day}`);
   });
 
   it('after midnight and before sleep, shows tonight’s need and last night from the day before', async () => {

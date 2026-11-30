@@ -38,7 +38,7 @@
   "strava.error.no-client": "Bewaar eerst de Client ID en het Client Secret van je Strava-app.",
   "strava.error.invalid-client": "Strava aanvaardde de Client ID, het Client Secret of de aanmelding niet. Controleer de app-gegevens en of Authorization Callback Domain op localhost staat.",
   "strava.error.not-connected": "Verbind eerst met Strava.",
-  "strava.error.reconnect": "Strava aanvaardt de aanmelding van OpenHoop niet meer. Verbind opnieuw onder Instellingen, Integraties, Strava.",
+  "strava.error.reconnect": "Strava aanvaardt de aanmelding van OpenHoop niet meer. Verbind opnieuw bij Jij, Koppelingen, Strava.",
   "strava.error.cancelled": "De aanmelding is gesloten voor ze klaar was.",
   "strava.error.denied": "Je hebt OpenHoop niet toegelaten op Strava.",
   "strava.error.state-mismatch": "Het antwoord van Strava hoorde niet bij deze aanmelding, dus OpenHoop heeft het genegeerd. Probeer opnieuw.",
@@ -77,6 +77,6 @@
   "strava.upload.processing": "Strava verwerkt ze nog.",
   "strava.upload.check": "Opnieuw controleren",
   "strava.upload.again": "Toch uploaden",
-  "strava.upload.connectFirst": "Verbind Strava onder Instellingen, Integraties om te uploaden.",
+  "strava.upload.connectFirst": "Verbind Strava bij Jij, Koppelingen om te uploaden.",
   "strava.upload.setUp": "Strava instellen"
 }

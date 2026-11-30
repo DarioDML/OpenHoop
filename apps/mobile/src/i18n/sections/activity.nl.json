@@ -213,7 +213,7 @@
   "activity.live.tooShort": "De sessie duurde korter dan een minuut en is daarom niet bewaard.",
   "activity.live.target.title": "Belasting vandaag met deze sessie",
   "activity.live.target.noBand": "Er is nog geen doel: je gebruikelijke bereik heeft eerst een paar dagen Belasting nodig.",
-  "activity.live.target.noDay": "Je gebruikelijke bereik is {low} tot {high}, maar er is nog geen Belasting voor vandaag, dus voortgang kan niet worden getoond. De Belasting hierboven is alleen deze sessie.",
+  "activity.live.target.noDay": "Je doel voor vandaag is {low} tot {high}, maar er is nog geen Belasting voor vandaag, dus voortgang kan niet worden getoond. De Belasting hierboven is alleen deze sessie.",
   "activity.live.target.body": "Een schatting: je Belasting van vandaag tot nu plus de hartslag van deze sessie. Na de sessie wordt ze opnieuw berekend.",
   "activity.error.noBand": "Activiteiten horen bij de gegevens van een band. Koppel eerst een band of gebruik de demoband.",
   "activity.error.invalid": "Deze activiteit is niet geldig en is niet bewaard.",

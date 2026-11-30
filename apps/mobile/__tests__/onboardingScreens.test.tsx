@@ -200,7 +200,7 @@ describe('Permissions (A5)', () => {
     await render(withAppData(<PermissionsScreen />, 'en', { setHealthConnectTypes, setHealthConnectAfterSync }));
     expect(screen.getByTestId('permission-bluetooth')).toHaveTextContent(/Required/);
     expect(screen.getByTestId('permission-health-connect')).toHaveTextContent(/Heart rate, resting heart rate, sleep and workouts go to other apps through Health Connect/);
-    expect(screen.getByTestId('permission-health-connect-when')).toHaveTextContent('Nothing is written until the next band sync. Add other data under Integrations.');
+    expect(screen.getByTestId('permission-health-connect-when')).toHaveTextContent('Nothing is written until the next band sync. Add other data under You, Connections.');
     await fireEvent(screen.getByTestId('permission-health-connect-toggle'), 'valueChange', true);
     await waitFor(() => expect(setHealthConnectAfterSync).toHaveBeenCalledWith(true));
     expect(setHealthConnectTypes).toHaveBeenCalledWith(HC_ONBOARDING_TYPES, true);
@@ -221,7 +221,7 @@ describe('Permissions (A5)', () => {
     const setHealthConnectTypes = jest.fn(async (): Promise<HcDataType[]> => []);
     const state = { ...defaultHealthConnectState(), afterBandSync: false, export: { ...defaultHealthConnectState().export, hrv: true } };
     await render(withAppData(<PermissionsScreen />, 'en', { setHealthConnectTypes, healthConnect: { ...base.healthConnect, state, granted: [] } }));
-    expect(screen.getByTestId('permission-health-connect-when')).toHaveTextContent(/until you sync it under Integrations/);
+    expect(screen.getByTestId('permission-health-connect-when')).toHaveTextContent(/until you sync it under You, Connections/);
     await fireEvent(screen.getByTestId('permission-health-connect-toggle'), 'valueChange', false);
     await waitFor(() => expect(setHealthConnectTypes).toHaveBeenCalledWith(HC_EXPORT_TYPES, false));
   });

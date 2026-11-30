@@ -2,14 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 import { requestPinWidget } from 'react-native-android-widget';
 
-import { loadTargetBand } from '@/data/activityDerived';
-import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { useAppData } from '@/data/context';
-import { readinessNightsLeft } from '@/data/progress';
+import { widgetFileOf } from '@/data/widgetFile';
 import { useT } from '@/i18n/useT';
 import type { TranslationKey } from '@/i18n';
 import { todayIso } from '@/lib/format';
-import { buildWidgetFile, widgetView, type WidgetName, type WidgetView } from '@/lib/widgetSnapshot';
+import { widgetView, type WidgetName, type WidgetView } from '@/lib/widgetSnapshot';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -40,14 +38,7 @@ export default function WidgetsScreen() {
   const [pinFailed, setPinFailed] = useState(false);
   const android = Platform.OS === 'android';
   const now = new Date();
-  const file = buildWidgetFile({
-    enabled: userData.widgetValues,
-    day: days[days.length - 1],
-    syncedAt: device.lastSyncAt,
-    language,
-    readinessNightsLeft: readinessNightsLeft(days, days.length - 1),
-    loadTarget: loadTargetsHidden(userData.pregnancyPrefs, cycle) ? null : loadTargetBand(days),
-  });
+  const file = widgetFileOf({ days, userData, cycle, language, syncedAt: device.lastSyncAt });
   const view = widgetView(file, { nowS: Math.floor(now.getTime() / 1000), today: todayIso(now), fallbackLanguage: language });
 
   const pin = async (widgetName: WidgetName): Promise<void> => {

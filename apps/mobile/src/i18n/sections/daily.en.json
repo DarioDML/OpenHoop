@@ -360,7 +360,7 @@
   "home.notif.emptyTitle": "Nothing yet",
   "home.notif.emptyBody": "Notifications OpenHoop sends appear here for 30 days.",
   "home.notif.offTitle": "Notifications are off",
-  "home.notif.offBody": "Turn them on in App settings to get a morning digest and sync warnings.",
+  "home.notif.offBody": "Turn them on under You, Notifications to get a morning digest and sync warnings.",
   "home.notif.turnOn": "Turn on",
   "home.notif.clear": "Clear inbox",
   "home.notif.unread": "Unread",

@@ -26,6 +26,7 @@ import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, todayIso } from '@/lib/format';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
+import { openTab } from '@/lib/openTab';
 import { temperatureIn, temperatureRangeIn, unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
@@ -314,7 +315,7 @@ function ActionButton({ label, href, filled, testID }: ActionButtonProps) {
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={() => router.push(href)}
+      onPress={() => openTab(href)}
       style={({ pressed }) => ({
         flex: 1,
         minHeight: 56,

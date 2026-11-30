@@ -1,18 +1,21 @@
 import type { DayRecord } from '@openhoop/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { createFixtureDays } from '@/data/fixtureSource';
 import { latestHeartRateDayIndex } from '@/data/healthDerived';
+import { buildSearchIndex, entryHref } from '@/data/searchIndex';
 import { translate } from '@/i18n';
+import { formatShortDay } from '@/lib/format';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
 const mockPush = jest.fn();
+let mockParams: Record<string, string> = {};
 
 jest.mock('expo-router', () => ({
   router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -21,6 +24,9 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
+import HealthScreen from '@/app/(tabs)/health';
+import TrainingScreen from '@/app/(tabs)/training';
+import FindScreen from '@/app/find';
 import HeartRateScreen from '@/app/health/heart-rate';
 
 const days = createFixtureDays(FIXTURE_NOW);
@@ -33,6 +39,7 @@ function withAwake(awakeAvg: number | null): DayRecord[] {
 
 beforeEach(() => {
   mockPush.mockClear();
+  mockParams = {};
   jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
 });
 
@@ -97,5 +104,93 @@ describe('review fixes', () => {
     await act(async () => fireEvent.press(screen.getByTestId('hr-tab-resting')));
     await act(async () => fireEvent.press(screen.getByTestId('hr-resting-detail')));
     expect(mockPush).toHaveBeenCalledWith(`/health/vital/resting-heart-rate?day=${days[index - 1]?.day ?? ''}`);
+  });
+});
+
+function withoutHeartRate(indexes: readonly number[]): DayRecord[] {
+  return days.map((d, i) => (indexes.includes(i) ? { ...d, heartRate: { ...d.heartRate, min: null, avg: null, max: null, awakeAvg: null } } : d));
+}
+
+function paramsOf(href: unknown): Record<string, string> {
+  if (typeof href === 'string') return Object.fromEntries(new URLSearchParams(href.split('?')[1] ?? ''));
+  if (typeof href === 'object' && href !== null && 'params' in href) return { ...(href.params as Record<string, string>) };
+  return {};
+}
+
+describe('the day the heart rate page opens on', () => {
+  const past = days[index - 3] as DayRecord;
+  const shortDay = (d: DayRecord): string => formatShortDay(d.day, 'en');
+
+  it('opens on the day in the link', async () => {
+    mockParams = { day: past.day };
+    await render(withAppData(<HeartRateScreen />, 'en'));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(past));
+    expect(screen.queryByTestId('hr-fallback')).toBeNull();
+  });
+
+  it('says so when the day has no heart rate and shows the latest day that has', async () => {
+    mockParams = { day: past.day };
+    await render(withAppData(<HeartRateScreen />, 'en', { days: withoutHeartRate([index - 3]) }));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(shown));
+    expect(screen.getByTestId('hr-fallback')).toHaveTextContent(translate('en', 'health.hr.fallback', { day: shortDay(past), shown: shortDay(shown) }));
+  });
+
+  it('says so when the latest day has no heart rate yet', async () => {
+    const before = days[index - 1] as DayRecord;
+    await render(withAppData(<HeartRateScreen />, 'en', { days: withoutHeartRate([index]) }));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(before));
+    expect(screen.getByTestId('hr-fallback')).toHaveTextContent(shortDay(shown), { exact: false });
+  });
+
+  it('steps onto a day without heart rate and off it again', async () => {
+    const without = days[index - 1] as DayRecord;
+    await render(withAppData(<HeartRateScreen />, 'en', { days: withoutHeartRate([index - 1]) }));
+    await act(async () => fireEvent.press(screen.getByTestId('hr-prev')));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(without));
+    expect(screen.queryByTestId('hr-fallback')).toBeNull();
+    await act(async () => fireEvent.press(screen.getByTestId('hr-prev')));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(days[index - 2] as DayRecord));
+    await act(async () => fireEvent.press(screen.getByTestId('hr-next')));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(without));
+  });
+
+  it('steps back from the latest day it fell back to', async () => {
+    mockParams = { day: past.day };
+    await render(withAppData(<HeartRateScreen />, 'en', { days: withoutHeartRate([index - 3]) }));
+    await act(async () => fireEvent.press(screen.getByTestId('hr-prev')));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(days[index - 1] as DayRecord));
+    expect(screen.queryByTestId('hr-fallback')).toBeNull();
+  });
+
+  it('has no note when no day has heart rate', async () => {
+    await render(withAppData(<HeartRateScreen />, 'en', { days: withoutHeartRate(days.map((_, i) => i)) }));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(days[days.length - 1] as DayRecord));
+    expect(screen.queryByTestId('hr-fallback')).toBeNull();
+  });
+
+  const senders: ReadonlyArray<[string, ReactElement, string[]]> = [
+    ['Training', <TrainingScreen key="training" />, ['training-hr-link']],
+    ['the detail sheet', <TrainingScreen key="sheet" />, ['hr-avg', 'detail-open']],
+    ['Health', <HealthScreen key="health" />, ['health-row-heart-rate']],
+    ['Find', <FindScreen key="find" />, ['metric-heartRate24h']],
+  ];
+
+  it.each(senders)('%s sends the past day it shows', async (_name, sender, presses) => {
+    mockParams = { day: past.day };
+    const view = await render(withAppData(sender, 'en'));
+    for (const id of presses) await act(async () => fireEvent.press(screen.getByTestId(id)));
+    const href: unknown = mockPush.mock.calls.at(-1)?.[0];
+    expect(typeof href === 'string' ? href : (href as { pathname: string }).pathname).toMatch(/^\/health\/heart-rate/);
+    await view.unmount();
+    mockParams = paramsOf(href);
+    expect(mockParams.day).toBe(past.day);
+    await render(withAppData(<HeartRateScreen />, 'en'));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(past));
+  });
+
+  it('every Find entry of the page reads the day', () => {
+    const entries = buildSearchIndex({ t: (key, params) => translate('en', key, params), language: 'en' }).filter((entry) => entry.path === '/health/heart-rate');
+    expect(entries.map((entry) => entry.id)).toEqual(expect.arrayContaining(['metric-heartRate', 'metric-awakeHr', 'page-heartRate']));
+    for (const entry of entries) expect(paramsOf(entryHref(entry, past.day)).day).toBe(past.day);
   });
 });

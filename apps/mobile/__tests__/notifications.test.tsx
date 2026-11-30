@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { Text } from 'react-native';
 
 import { createFixtureDays } from '@/data/fixtureSource';
 import type { NotificationPrefs } from '@/data/userData';
+import { useViewRange } from '@/data/ViewRangeProvider';
 import type { InboxEntry } from '@/lib/notificationPlan';
 
 import { FIXTURE_NOW, fixtureAppData, withAppData } from './support/appData';
@@ -42,7 +44,41 @@ beforeEach(() => {
   mockPush.mockClear();
 });
 
+function ViewDay({ day }: { day: string }) {
+  const view = useViewRange();
+  return (
+    <>
+      <Text testID="view-day">{view.day}</Text>
+      <Text testID="set-past" onPress={() => view.setDay(day)} />
+    </>
+  );
+}
+
 describe('Notification inbox', () => {
+  it.each<[InboxEntry, string]>([
+    [{ kind: 'goal', id: 'goal:load:2026-11-23', at: NOW_MS, read: true, goal: 'load', week: '2026-11-23', count: 5, target: 5, scoreMin: null }, '/week?range=week'],
+    [{ kind: 'stepsGoal', id: 'steps:2026-11-25', at: NOW_MS, read: true, day: '2026-11-25', value: 8_000, target: 8_000 }, '/training/steps'],
+  ])('the row of %j opens the current period after a past day was viewed', async (entry, href) => {
+    const days = createFixtureDays(FIXTURE_NOW);
+    const latest = days[days.length - 1]?.day ?? '';
+    const past = days[days.length - 10]?.day ?? '';
+    await render(
+      withAppData(
+        <>
+          <ViewDay day={past} />
+          <NotificationsScreen />
+        </>,
+        'en',
+        { ...granted(), days, inbox: [entry] },
+      ),
+    );
+    await fireEvent.press(screen.getByTestId('set-past'));
+    expect(screen.getByTestId('view-day')).toHaveTextContent(past);
+    await fireEvent.press(screen.getByTestId(`inbox-${entry.id}`));
+    expect(screen.getByTestId('view-day')).toHaveTextContent(latest);
+    expect(mockPush).toHaveBeenLastCalledWith(href);
+  });
+
   it('lists what was sent, marks it read and filters by kind', async () => {
     const markInboxRead = jest.fn(async () => undefined);
     const refreshNotifications = jest.fn(async () => undefined);

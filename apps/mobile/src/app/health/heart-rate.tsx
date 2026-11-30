@@ -4,11 +4,13 @@ import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { countedWorkouts } from '@/data/countedWorkouts';
+import { indexOfDay } from '@/data/dailyDerived';
 import { baselineAt } from '@/data/derived';
 import { latestHeartRateDayIndex } from '@/data/healthDerived';
 import { HR_TABS, bucketSpo2, hrStats, pointsIn, restingSeries, tabWindows, windowSpan, type HrStats, type HrTab, type HrWindow } from '@/data/heartRateView';
 import { slotted, type MotionPoint } from '@/data/nightSeries';
 import type { HeartRatePoint, Spo2Point } from '@/data/types';
+import { useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
 import { termName } from '@/data/terms';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -32,6 +34,8 @@ import { radius, spacing, useTheme } from '@/ui/theme';
 const SPO2_CLAMP = { max: 100 } as const;
 
 const BUCKET_S = 300;
+
+const DAY_ONLY: ViewRangeOptions = { ranges: ['day'], defaultRange: 'day' };
 
 const TAB_LABEL: Readonly<Record<HrTab, TranslationKey>> = {
   '24h': 'health.hr.tab.24h',
@@ -224,7 +228,11 @@ export default function HeartRateScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
   const { days, heartRateBetween, spo2Between, motionSeries, activities } = useAppData();
-  const [index, setIndex] = useState<number>(() => latestHeartRateDayIndex(days));
+  const view = useViewRange(DAY_ONLY);
+  const [steppedTo, setSteppedTo] = useState<string | null>(null);
+  const viewIndex = indexOfDay(days, view.day);
+  const keepsDay = viewIndex >= 0 && (steppedTo === view.day || days[viewIndex]?.heartRate.avg != null);
+  const index = keepsDay ? viewIndex : latestHeartRateDayIndex(days);
   const [tab, setTab] = useState<HrTab>('24h');
   const [points, setPoints] = useState<HeartRatePoint[]>([]);
   const [spo2, setSpo2] = useState<Spo2Point[] | null>(null);
@@ -289,6 +297,13 @@ export default function HeartRateScreen() {
         ...workouts.map((w): ChartBand => ({ from: w.start, to: w.end, kind: 'workout' })),
       ]
     : [];
+  const fellBack = !keepsDay && day !== undefined && day.day !== view.day;
+  const step = (to: number): void => {
+    const next = days[to];
+    if (next === undefined) return;
+    setSteppedTo(next.day);
+    view.setDay(next.day);
+  };
   const hasPrev = index > 0;
   const hasNext = index < days.length - 1;
   const windows: HrWindow[] = day && tab !== 'resting' ? tabWindows(day, tab) : [];
@@ -317,7 +332,7 @@ export default function HeartRateScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('health.hr.prevDay')}
               disabled={!hasPrev}
-              onPress={() => setIndex((i) => Math.max(0, i - 1))}
+              onPress={() => step(index - 1)}
               style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: hasPrev ? 1 : 0.3 }}
               testID="hr-prev">
               <Icon name="back" color={colors.text} />
@@ -329,12 +344,17 @@ export default function HeartRateScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('health.hr.nextDay')}
               disabled={!hasNext}
-              onPress={() => setIndex((i) => Math.min(days.length - 1, i + 1))}
+              onPress={() => step(index + 1)}
               style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: hasNext ? 1 : 0.3 }}
               testID="hr-next">
               <Icon name="chevronRight" color={colors.text} />
             </Pressable>
           </View>
+          {fellBack ? (
+            <AppText variant="label" muted testID="hr-fallback">
+              {t('health.hr.fallback', { day: formatShortDay(view.day, language), shown: formatShortDay(day.day, language) })}
+            </AppText>
+          ) : null}
         </View>
       }>
       {tab === 'resting' ? (

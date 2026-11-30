@@ -11,7 +11,7 @@
 
 **Tech Stack:** Expo SDK 58, Expo Router, React Native 0.88, TypeScript 6 strict, react-native-svg, jest-expo with Testing Library (mobile), vitest (packages).
 
-**Spec:** `docs/superpowers/specs/2026-11-29-navigation-redesign-design.md`, with `2026-11-29-navigation-redesign-coverage.md` (the checklist every PR ticks). Design references: `D:\dev\OpenHoop-design-ref\ia-navigation\` (the `IA-*.dc.html` screens, the reused boards, the audit reports with file and line numbers).
+**Spec:** `docs/superpowers/specs/2026-11-29-navigation-redesign-design.md`, with `2026-11-29-navigation-redesign-coverage.md` (the checklist every PR ticks). Design references: the `IA-*.dc.html` screens, the reused boards, and the audit reports with file and line numbers.
 
 ## Global Constraints
 

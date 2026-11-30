@@ -177,7 +177,6 @@ import { isExportType, permissionFor, permissionKey, wantedPermissions, type HcD
 import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { setThemePreference } from '@/lib/themePreference';
 import { alertText } from '@/lib/notificationText';
-import { buildWidgetFile } from '@/lib/widgetSnapshot';
 import { androidWidgetBridge, type WidgetBridge } from '@/widgets/bridge';
 import { setNetworkPrefs } from '@/net';
 import { coachActive } from '@/coach/prefs';
@@ -209,12 +208,11 @@ import { newestChanged } from './bodyComposition';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { openAppStore, type AppStore } from './appStore';
 import { storageProblemOf, type StorageProblem } from './storageProblem';
-import { readinessNightsLeft } from './progress';
-import { loadTargetBand } from './activityDerived';
+import { widgetFileOf } from './widgetFile';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
-import { exportAll, removeLeftoverExports, type ExportContent } from './exportData';
+import { exportAll, type ExportContent } from './exportData';
 import { applyRawRetention, retentionChanged } from './rawRetention';
 import { deleteAllRawSessions, rawSessionExports } from './rawSessions';
 import { OPENHOOP_PACKAGE, nativeHealthConnect, type HealthConnectApi } from './healthConnectApi';
@@ -227,14 +225,13 @@ import {
 } from './healthConnectState';
 import { runHealthConnectSync } from './healthConnectSync';
 import { switchHealthConnectTypes } from './healthConnectSwitch';
-import { removeLeftoverReports } from './reportFiles';
-import { removeLeftoverCuffFiles } from './cuffShare';
-import { removeCsvFolder, shareCsvFile } from './csvShare';
+import { removeLeftoverShares } from './leftoverShares';
+import { HISTORY_SAMPLES_FOLDER } from './shareFolders';
+import { shareCsvFile } from './csvShare';
 import { bandEventViews } from './bandEvents';
 import { SignalMemory } from './bandSignal';
 import { historySamplesCsv, historySamplesFileName, historySamplesView, latestMainNight, type HistorySamplesView, type MainNight } from './historySamples';
-import { beatIntervalsCsvOf, hrvSeriesOf, motionSeriesOf, respiratorySeriesOf, skinTempSeriesOf, type HrvPoint, type MotionPoint, type RespiratoryPoint, type SkinTempPoint } from './nightSeries';
-import { removeLeftoverEcgFiles } from './ecgShare';
+import { beatIntervalsCsvOf, hrvSeriesOf, motionPointsOf, NIGHT_STEP_S, respiratorySeriesOf, skinTempSeriesOf, type HrvPoint, type MotionPoint, type RespiratoryPoint, type SkinTempPoint } from './nightSeries';
 import { wipedState } from './wipe';
 import {
   NOTIFICATION_STATE_KEY,
@@ -265,7 +262,7 @@ import { RawStreamManager, StreamBusyError } from './rawStreamManager';
 import type { StreamOwner } from './rawStreamPolicy';
 import { SETTING_KEYS, parseDataSource, parseLanguage, parseProfile, parseProfileDetails, parseUnits, storeProfile } from './settingsCodec';
 import { activeLoadReference, analyticsProfileOf, emptyProfile, mergeProfile } from './profile';
-import { createDonationWorkspace, filePartSink, removeLeftoverDonations, saveDonationParts, sharePartFile, type SaveOutcome } from './donation/files';
+import { createDonationWorkspace, filePartSink, saveDonationParts, sharePartFile, type SaveOutcome } from './donation/files';
 import type {
   ActivityDraft,
   AlarmActions,
@@ -447,7 +444,6 @@ function toModel(text: string | null): BandModel | null {
 }
 
 const DONATION_FOLDER_KEY = 'donation.folderUri';
-const HISTORY_SAMPLES_FOLDER = 'history-samples-share';
 
 function removeWorkspace(uri: string): void {
   try {
@@ -638,16 +634,7 @@ export class AppController {
       if (this.streams.active().length > 0) void this.streams.checkCaps();
       if ((this.streams.hasOwner('workout') || this.streams.bandRequested()) && this.workoutSession() === null) void this.syncWorkoutStream();
     }, STREAM_CAP_CHECK_MS);
-    try {
-      removeLeftoverExports();
-      removeLeftoverReports();
-      removeLeftoverEcgFiles();
-      removeLeftoverCuffFiles();
-      removeCsvFolder(HISTORY_SAMPLES_FOLDER);
-      removeLeftoverDonations();
-    } catch {
-      // a leftover export or report is removed again before the next one
-    }
+    removeLeftoverShares();
     try {
       this.app = await openAppStore();
     } catch (error) {
@@ -2260,7 +2247,11 @@ export class AppController {
 
   skinTempSeries = async (fromS: number, toS: number): Promise<SkinTempPoint[]> => skinTempSeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
 
-  motionSeries = async (fromS: number, toS: number): Promise<MotionPoint[]> => motionSeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
+  motionSeries = async (fromS: number, toS: number): Promise<MotionPoint[]> => {
+    const row = this.deviceRow;
+    if (this.app === null || row === null || toS <= fromS) return [];
+    return motionPointsOf(await this.app.store.motionBuckets(row.id, fromS, toS, NIGHT_STEP_S));
+  };
 
   respiratorySeries = async (fromS: number, toS: number): Promise<RespiratoryPoint[]> => respiratorySeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
 
@@ -2342,17 +2333,8 @@ export class AppController {
         await this.widgets.clear();
         return;
       }
-      const { days, userData, settings } = this.snapshot;
-      await this.widgets.publish(
-        buildWidgetFile({
-          enabled: userData.widgetValues,
-          day: days[days.length - 1],
-          syncedAt: this.lastSyncAt,
-          language: settings.language,
-          readinessNightsLeft: readinessNightsLeft(days, days.length - 1),
-          loadTarget: loadTargetsHidden(userData.pregnancyPrefs, this.snapshot.cycle) ? null : loadTargetBand(days),
-        }),
-      );
+      const { days, userData, cycle, settings } = this.snapshot;
+      await this.widgets.publish(widgetFileOf({ days, userData, cycle, language: settings.language, syncedAt: this.lastSyncAt }));
     });
     this.widgetChain = run.catch(() => undefined);
     return this.widgetChain;
@@ -2847,6 +2829,7 @@ export class AppController {
       this.fail(error);
       return false;
     }
+    removeLeftoverShares();
     this.smartWake.cancel();
     await this.notifier.cancelAll().catch(() => undefined);
     this.notificationState = emptyNotificationState();

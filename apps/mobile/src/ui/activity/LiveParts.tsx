@@ -5,7 +5,7 @@ import type { LivePhase } from '@/data/liveSession';
 import type { AimRange } from '@/data/readinessDerived';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
+import { formatLoad } from '@/lib/loadDisplay';
 
 import { AppText } from '../AppText';
 import { Chip, type ChipTone } from '../Chip';
@@ -74,7 +74,7 @@ export function BuzzChip({ prefs, aim, todayKey, testID }: { prefs: LoadBuzzPref
   const view = buzzView(prefs, aim, todayKey);
   if (view === 'off') return null;
   const { key, tone } = BUZZ[view];
-  return <Chip tone={tone} label={t(key, { value: aim === null ? '' : formatNumber(aim.low, 1, language) })} testID={testID} />;
+  return <Chip tone={tone} label={t(key, { value: aim === null ? '' : formatLoad(aim.low, language) })} testID={testID} />;
 }
 
 interface FooterProps {

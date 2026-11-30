@@ -32,6 +32,7 @@ export interface HubInput {
   units: Units;
   today: string;
   observedMaxHr?: number | null;
+  viewedDay?: string | null;
 }
 
 interface Text {
@@ -75,7 +76,8 @@ function vitalsTile(input: HubInput, { t }: Text): HubTileText {
 }
 
 function stressTile(input: HubInput, { t, language }: Text): HubTileText {
-  const day = input.days[latestStressDayIndex(input.days)];
+  const viewed = input.viewedDay ?? null;
+  const day = viewed === null ? input.days[latestStressDayIndex(input.days)] : input.days.find((d) => d.day === viewed);
   const view = stressForDay(day);
   if (view.latest !== null && day !== undefined) {
     return {

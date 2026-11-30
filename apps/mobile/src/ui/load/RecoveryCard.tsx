@@ -326,7 +326,7 @@ export function RecoveryHistory({ days, index, activities }: Props): ReactElemen
           title={formatLongDay(point.day, language)}
           subtitle={`${t('training.recovery.row', { noun: noun(t, activities, point), peak: bpm(point.peakHr) })}
 ${t('training.recovery.rowValues', { hrr60: bpm(point.hrr60), hrr120: bpm(point.hrr120) })}`}
-          href={{ pathname: '/training', params: { day: point.day } }}
+          href={{ pathname: '/training', params: { day: point.day, range: 'day' } }}
           testID={`hrr-history-${point.day}`}
         />
         ))}

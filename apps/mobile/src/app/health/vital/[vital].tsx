@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View, type LayoutChangeEvent, type ScrollViewIns
 
 import { useAppData } from '@/data/context';
 import { shareCsvFile } from '@/data/csvShare';
+import { VITAL_FOLDER } from '@/data/shareFolders';
 import { usesChosenCalculation } from '@/data/calculationChoice';
 import { indexOfDay, singleParam } from '@/data/dailyDerived';
 import { baselineAt, mean, percentFromBaseline, rangeStatus, type Baseline } from '@/data/derived';
@@ -41,7 +42,6 @@ import { HrvTrendCard } from '@/ui/readiness/HrvTrendCard';
 import { IconButton } from '@/ui/TopBar';
 
 const SPO2_CLAMP = { max: 100 } as const;
-const SHARE_FOLDER = 'vital-share';
 
 const CURVE_COLUMN: Readonly<Record<MetricSlug, string>> = { hrv: 'hrv_ms', rhr: 'heart_rate_bpm', resp: 'resp_per_min', spo2: 'spo2_pct', temp: 'skin_temp' };
 const NIGHTLY_COLUMN: Readonly<Record<MetricSlug, string>> = { hrv: 'hrv_ms', rhr: 'resting_hr_bpm', resp: 'resp_per_min', spo2: 'spo2_pct', temp: 'skin_temp' };
@@ -297,7 +297,7 @@ export default function VitalScreen() {
     return night === undefined ? null : spec.pick(night).coverage;
   };
   const share = async (name: string, csv: string): Promise<ExportResult> => {
-    await shareCsvFile(SHARE_FOLDER, name, csv);
+    await shareCsvFile(VITAL_FOLDER, name, csv);
     return 'shared';
   };
   const exportFile: MethodExport =

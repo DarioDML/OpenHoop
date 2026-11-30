@@ -1,8 +1,8 @@
 import type { DayRecord } from '@openhoop/core';
 import type { Href } from 'expo-router';
 
-import { loadTargetBand } from '@/data/activityDerived';
 import { addDays, baselineAt, percentFromBaseline, rangeStatus, visibleReadiness } from '@/data/derived';
+import { aimAt } from '@/data/loadDerived';
 import { isWatchedHabit } from '@/data/eveningReview';
 import { compareBehaviour } from '@/data/healthDerived';
 import { activeQuestions } from '@/data/journalQuestions';
@@ -178,7 +178,7 @@ export function morningPlan(
   if (readinessText !== null || hrvText !== null) {
     const readiness = visibleReadiness(day).value;
     const band = readinessText !== null && readiness !== null ? readinessBand(readiness) : null;
-    const target = targetsHidden ? null : loadTargetBand(days.slice(0, index + 1));
+    const target = targetsHidden ? null : aimAt(days, index);
     items.push({
       id: readinessText !== null ? 'readiness' : 'hrv',
       title: readinessText !== null ? readinessTitle(t, band) : t('brief.plan.hrv'),

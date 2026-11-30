@@ -18,9 +18,10 @@ const mockPush = jest.fn();
 const mockRedirect = jest.fn();
 
 jest.mock('expo-router', () => ({
-  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: (href: unknown) => mockPush(href), setParams: jest.fn(), dismissTo: jest.fn(), canGoBack: () => true },
+  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: (href: unknown) => mockPush(href), setParams: jest.fn(), dismissTo: (href: unknown) => mockRedirect(href), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ push: mockPush }),
+  useFocusEffect: (effect: () => void) => effect(),
   Redirect: ({ href }: { href: unknown }) => {
     mockRedirect(href);
     return null;

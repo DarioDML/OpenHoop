@@ -81,3 +81,15 @@ describe('needReasonKey', () => {
     expect(needReasonKey(null)).toBe(reasonKey(null));
   });
 });
+
+describe('instructions name places that exist', () => {
+  const STALE: Readonly<Record<'en' | 'nl', RegExp>> = {
+    en: /\b(in|under) Settings\b|\bApp settings to\b|\bunder Integrations\b|\bin Developer\b|\bBand tab\b|Data & privacy|More →/,
+    nl: /\b(in|onder|via) Instellingen\b|app-instellingen|onder Integraties|\bin Ontwikkelaar\b|tabblad Band|Gegevens en privacy/,
+  };
+
+  it.each(['en', 'nl'] as const)('in %s', (language) => {
+    const stale = Object.entries(allTranslations[language]).flatMap(([key, text]) => (STALE[language].test(text) ? [key] : []));
+    expect(stale).toEqual([]);
+  });
+});

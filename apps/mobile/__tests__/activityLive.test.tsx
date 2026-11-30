@@ -1,11 +1,15 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { CANDIDATE_ALGO } from '@openhoop/analytics';
 
+import { createFixtureDays } from '@/data/fixtureSource';
+import { aimAt } from '@/data/loadDerived';
 import { defaultUserData } from '@/data/userData';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
+import { formatLoad } from '@/lib/loadDisplay';
 import { buzzView } from '@/ui/activity/LiveParts';
 
 import { FIXTURE_NOW, fixtureBandActions, withAppData } from './support/appData';
+import { expectLoadOnDisplayScale, expectNoRawLoadScale, textOf, treeText } from './support/loadScale';
 
 let mockParams: Record<string, string> = {};
 
@@ -21,6 +25,8 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import LiveActivityScreen from '@/app/activity/live';
+
+const fixtureDays = createFixtureDays(FIXTURE_NOW);
 
 const liveAt = (heartRate: number, updatedAt: number) => ({ active: true, heartRate, lastRrMs: 400, updatedAt });
 
@@ -105,11 +111,29 @@ describe('live HUD', () => {
     const todayKey = unixToIsoDate(Math.floor(FIXTURE_NOW.getTime() / 1000), deviceTzOffsetS(FIXTURE_NOW));
     const on = { atTarget: true, overTop: false, lastTarget: null, lastTop: null };
     const view = await render(withAppData(<LiveActivityScreen />, 'en', { live: liveAt(120, 1), userData: { ...defaultUserData(), loadBuzz: on } }));
-    expect(await screen.findByTestId('live-buzz')).toHaveTextContent(/^Buzz at \d/);
+    const aim = aimAt(fixtureDays, fixtureDays.length - 1);
+    if (aim === null) throw new Error('the fixture has no load target');
+    const low = formatLoad(aim.low, 'en');
+    expect(await screen.findByTestId('live-buzz')).toHaveTextContent(new RegExp(`^Buzz at ${low}$`));
     await view.rerender(withAppData(<LiveActivityScreen />, 'en', { live: liveAt(120, 1), userData: { ...defaultUserData(), loadBuzz: { ...on, lastTarget: todayKey } } }));
-    expect(screen.getByTestId('live-buzz')).toHaveTextContent(/today$/);
+    expect(screen.getByTestId('live-buzz')).toHaveTextContent(new RegExp(`^Buzzed at ${low} today$`));
     await view.rerender(withAppData(<LiveActivityScreen />, 'en', { live: liveAt(120, 1), userData: defaultUserData() }));
     expect(screen.queryByTestId('live-buzz')).toBeNull();
+  });
+
+  it.each(['en', 'nl'] as const)('shows every Load on the 0–100 scale in %s', async (language) => {
+    const latest = fixtureDays[fixtureDays.length - 1];
+    if (latest === undefined) throw new Error('fixture');
+    const nowMs = (latest.start + 12 * 3600) * 1000;
+    jest.spyOn(Date, 'now').mockReturnValue(nowMs);
+    mockParams = { type: 'running', start: '1' };
+    const userData = { ...defaultUserData(), loadBuzz: { atTarget: true, overTop: false, lastTarget: null, lastTop: null } };
+    const days = [...fixtureDays.slice(0, -1), { ...latest, end: nowMs / 1000, load: { ...latest.load, value: 9.37, reason: null } }];
+    await render(withAppData(<LiveActivityScreen />, language, { days, userData, live: liveAt(150, nowMs), profile: { birthYear: null, maxHeartRate: 190 } }));
+    expectLoadOnDisplayScale(textOf(await screen.findByTestId('live-buzz')));
+    expect(screen.getByTestId('live-target-value')).toHaveTextContent(formatLoad(9.37, language));
+    expectLoadOnDisplayScale(textOf(screen.getByTestId('live-target')));
+    expectNoRawLoadScale([treeText(screen.toJSON())]);
   });
 
   it('never buzzes the band itself while recording', async () => {

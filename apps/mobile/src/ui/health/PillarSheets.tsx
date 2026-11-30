@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
@@ -20,6 +20,7 @@ import { useT } from '@/i18n/useT';
 import type { Language } from '@/data/types';
 import { termName } from '@/data/terms';
 import { formatDuration, formatNumber, formatShortDay, todayIso } from '@/lib/format';
+import { openTab } from '@/lib/openTab';
 import { useUnits } from '@/lib/units';
 import { StatRow, StatTile } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
@@ -364,7 +365,7 @@ export function PillarSheets({ open, onChange }: { open: BodyAgeSheet | null; on
   const close = (): void => onChange(null);
   const go: Go = (href) => {
     onChange(null);
-    router.push(href);
+    openTab(href);
   };
   if (open === null) return null;
   if (open.kind === 'contributor') {

@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS } from '@/data/derived';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { openTab } from '@/lib/openTab';
 import { AppText } from '@/ui/AppText';
 import { Chip } from '@/ui/Chip';
 import { Icon, type IconName } from '@/ui/Icon';
@@ -30,7 +30,7 @@ export default function CalibrationScreen() {
 
   const finish = async (): Promise<void> => {
     if (!(await updateUserData({ onboardingDone: true }))) return;
-    router.replace('/');
+    openTab('/');
   };
 
   return (

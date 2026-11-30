@@ -9,6 +9,7 @@ import { formatLongDay, formatMonthTitle, isDayString, monthGrid, shiftMonth, si
 import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { openTab } from '@/lib/openTab';
 import { AppText } from '@/ui/AppText';
 import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
@@ -77,8 +78,7 @@ export default function DatePickerScreen() {
   const pick = (day: string): void => {
     setViewDay(day);
     if (forView) router.back();
-    else if (day === last.day) router.replace('/');
-    else router.replace(`/?day=${day}`);
+    else openTab(day === last.day ? '/' : `/?day=${day}`);
   };
 
   return (

@@ -16,7 +16,7 @@ export function pastDayOf(days: readonly DayRecord[], index: number): string | n
   return days[index]?.day ?? null;
 }
 
-export type DayRoute = '/readiness' | '/training' | '/sleep' | '/health' | '/health/stress' | VitalRoute;
+export type DayRoute = '/readiness' | '/training' | '/sleep' | '/sleep/need' | '/health' | '/health/stress' | '/health/heart-rate' | VitalRoute;
 
 export function withDay(path: DayRoute, pastDay: string | null): Href {
   if (pastDay === null) return path;

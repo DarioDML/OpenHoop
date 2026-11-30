@@ -229,6 +229,12 @@ describe('Training tab, Day', () => {
     expect(screen.getByTestId('load-ready')).not.toHaveTextContent(/vandaag/i);
   });
 
+  it('opens the activity pillar from the active minutes', async () => {
+    await render(withAppData(<TrainingScreen />));
+    await fireEvent.press(screen.getByTestId('training-active-minutes'));
+    expect(router.push).toHaveBeenLastCalledWith('/health/body-age?sheet=pillar&id=activity');
+  });
+
   it('shows a past day from ?day= and keeps it in the heart-rate link', async () => {
     const past = days[days.length - 3];
     if (past === undefined) throw new Error('fixture');

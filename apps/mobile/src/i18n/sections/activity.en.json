@@ -213,7 +213,7 @@
   "activity.live.tooShort": "The session lasted less than a minute, so it was not saved.",
   "activity.live.target.title": "Load today with this session",
   "activity.live.target.noBand": "There is no target yet: your usual range needs a few days of Load first.",
-  "activity.live.target.noDay": "Your usual range is {low} to {high}, but there is no Load for today yet, so progress cannot be shown. The Load above is this session alone.",
+  "activity.live.target.noDay": "Today's target is {low} to {high}, but there is no Load for today yet, so progress cannot be shown. The Load above is this session alone.",
   "activity.live.target.body": "An estimate: today's Load so far plus the heart rate of this session. It is recalculated after the session.",
   "activity.error.noBand": "Activities belong to the data of a band. Pair a band or use the demo band first.",
   "activity.error.invalid": "This activity is not valid and was not saved.",

@@ -69,8 +69,8 @@ function metric(derived: { value: number | null; reason: string | null }, decima
 
 function range(target: WidgetRange | null | undefined): WidgetRange | null {
   if (target === null || target === undefined || !Number.isFinite(target.low) || !Number.isFinite(target.high)) return null;
-  const low = Math.round(Math.max(0, target.low) * 10) / 10;
-  const high = Math.round(Math.min(21, target.high) * 10) / 10;
+  const low = Math.max(0, target.low);
+  const high = Math.min(21, target.high);
   return low <= high ? { low, high } : null;
 }
 
@@ -87,7 +87,7 @@ export function buildWidgetFile({ enabled, day, syncedAt, language, readinessNig
     calibrating: day.readinessCalibrating,
     nightsLeft: readinessNightsLeft,
     sleep: metric(day.sleep.score, 0),
-    load: metric(day.load, 1),
+    load: metric(day.load, 4),
     restingHr: metric(day.restingHr, 0),
     hrv: metric(day.hrv, 0),
     loadTarget: range(loadTarget),

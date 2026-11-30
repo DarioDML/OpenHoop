@@ -2,7 +2,7 @@
 
 **Status:** approved by the owner on 29 November 2026, after review of the audit page and the canvas page "IA · New navigation".
 **Coverage checklist:** `2026-11-29-navigation-redesign-coverage.md` (every data point, screen and setting, old place to new place).
-**Design references:** the canvas page "IA · New navigation" on the project canvas, exported to `D:\dev\OpenHoop-design-ref\ia-navigation\` (outside the repo because the canvas is private). It holds the `IA-*.dc.html` screens, the approved boards they reuse (`C1`, `C2`, `C11`, `D1`, `D9`, `D10`, `E1`, `G21`) and the four audit reports with file and line references.
+**Design references:** the canvas page "IA · New navigation" on the project canvas. It holds the `IA-*.dc.html` screens, the approved boards they reuse (`C1`, `C2`, `C11`, `D1`, `D9`, `D10`, `E1`, `G21`) and the four audit reports with file and line references.
 
 ## Why
 
@@ -35,7 +35,6 @@ Data is scattered over about 110 screens. Sleep, Readiness and Load have no tab 
 - A broken deep link, notification tap, widget tap or saved link to an old route.
 - A layout that clips or overflows at 360 dp with font scale 1.3, the owner's phone.
 - A bare "No data" with no reason.
-- Anything that moves the app closer to another wearable app's look, such as the old palette or a 0–21 scale in the interface.
 
 ## Decisions taken by the owner (29 November 2026)
 
@@ -188,7 +187,7 @@ When a card exists on the canvas or in the app, copy its structure and only chan
 ## Verification
 
 - Every PR adds or updates jest tests for the screens and logic it changes, including a redirect test for each old route it retires.
-- Every PR that changes a screen is checked on the 360 dp / font 1.3 emulator with the demo build, with before and after screenshots kept in `D:\dev\OpenHoop-design-ref\ia-navigation\shots\`.
+- Every PR that changes a screen is checked on the 360 dp / font 1.3 emulator with the demo build, with before and after screenshots.
 - Each PR description ticks the coverage-checklist rows it moves.
 - The last PR walks the whole checklist and confirms each row is reachable in the number of taps stated.
 

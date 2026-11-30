@@ -2,13 +2,12 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
-import { formatElapsed, loadTargetBand, parseActivityType } from '@/data/activityDerived';
+import { formatElapsed, parseActivityType } from '@/data/activityDerived';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { useAppData } from '@/data/context';
-import { rangeStatus } from '@/data/derived';
 import { caloriesForActivity } from '@/data/energyDerived';
 import { useWeightKg } from '@/data/useWeight';
-import { aimAt } from '@/data/loadDerived';
+import { aimAt, loadTargetView } from '@/data/loadDerived';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
@@ -54,7 +53,8 @@ export default function LiveActivityScreen() {
   const zone = hud.zone;
   const zoneColor = zone !== null && zone > 0 ? colors.zones[zone - 1] : undefined;
   const targetsHidden = loadTargetsHidden(userData.pregnancyPrefs, cycle);
-  const band = targetsHidden ? null : loadTargetBand(days);
+  const aim = targetsHidden ? null : aimAt(days, days.length - 1);
+  const status = loadTargetView(hud.projectedDayLoad, aim)?.status ?? null;
   const calories = caloriesForActivity(hud.activeMinutes, session.startedAt ?? now, userData, weightKg, profile);
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
   const noHr = t('activity.live.noHrYet');
@@ -159,7 +159,7 @@ export default function LiveActivityScreen() {
           <AppText variant="label" muted testID="live-target-hidden">
             {t('loadTarget.hidden.body')}
           </AppText>
-        ) : band === null ? (
+        ) : aim === null ? (
           <>
             <Chip tone="warning" label={t('range.calibrating')} />
             <AppText variant="label" muted>
@@ -168,24 +168,21 @@ export default function LiveActivityScreen() {
           </>
         ) : hud.projectedDayLoad === null ? (
           <AppText variant="label" muted testID="live-target-none">
-            {t('activity.live.target.noDay', { low: formatLoad(band.low, language), high: formatLoad(band.high, language) })}
+            {t('activity.live.target.noDay', { low: formatLoad(aim.low, language), high: formatLoad(aim.high, language) })}
           </AppText>
         ) : (
           <>
             <Num size={40} color={colors.metric.loadBright} testID="live-target-value">
               {formatLoad(hud.projectedDayLoad, language)}
             </Num>
-            <ProgressBar fraction={band.high > 0 ? hud.projectedDayLoad / band.high : 0} color={colors.metric.loadBright} label={t('activity.live.target.title')} />
-            {(() => {
-              const status = rangeStatus(hud.projectedDayLoad, band);
-              return status ? <Chip tone={status === 'within' ? 'positive' : 'info'} label={t(`range.${status}`, { low: formatLoad(band.low, language), high: formatLoad(band.high, language) })} /> : null;
-            })()}
+            <ProgressBar fraction={aim.high > 0 ? hud.projectedDayLoad / aim.high : 0} color={colors.metric.loadBright} label={t('activity.live.target.title')} />
+            {status === null ? null : <Chip tone={status === 'within' ? 'positive' : 'info'} label={t(`range.${status}`, { low: formatLoad(aim.low, language), high: formatLoad(aim.high, language) })} />}
             <AppText variant="caption" muted>
               {t('activity.live.target.body')}
             </AppText>
           </>
         )}
-        {targetsHidden ? null : <BuzzChip prefs={userData.loadBuzz} aim={aimAt(days, days.length - 1)} todayKey={unixToIsoDate(now, deviceTzOffsetS(new Date(now * 1000)))} testID="live-buzz" />}
+        {targetsHidden ? null : <BuzzChip prefs={userData.loadBuzz} aim={aim} todayKey={unixToIsoDate(now, deviceTzOffsetS(new Date(now * 1000)))} testID="live-buzz" />}
       </Card>
 
       {save.kind === 'saving' ? (

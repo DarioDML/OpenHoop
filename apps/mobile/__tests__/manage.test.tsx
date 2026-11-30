@@ -709,7 +709,7 @@ describe('Onboarding', () => {
     const updateUserData = jest.fn(async () => true);
     await render(withAppData(<WelcomeScreen />, 'en', { updateSettings, updateUserData }));
     await fireEvent.press(screen.getByTestId('welcome-demo'));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/'));
     expect(updateSettings).toHaveBeenCalledWith({ dataSource: 'demo' });
     expect(updateUserData).toHaveBeenCalledWith({ onboardingDone: true });
   });
@@ -726,7 +726,7 @@ describe('Onboarding', () => {
     const updateUserData = jest.fn(async () => true);
     await render(withAppData(<CalibrationScreen />, 'en', { updateUserData }));
     await fireEvent.press(screen.getByTestId('calibration-finish'));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/'));
     expect(updateUserData).toHaveBeenCalledWith({ onboardingDone: true });
   });
 });

@@ -45,7 +45,7 @@ describe('Training › Heart-rate recovery', () => {
     expect(rows.getByTestId(`hrr-history-${newest.day}`)).toHaveTextContent(/−23 after 1 min · −43 after 2 min/);
     expect(rows.getByTestId(`hrr-history-${oldest.day}`)).toHaveTextContent(/from 172 bpm/);
     await fireEvent.press(rows.getByTestId(`hrr-history-${oldest.day}`));
-    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/training', params: { day: oldest.day } });
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/training', params: { day: oldest.day, range: 'day' } });
   });
 
   it('counts readings up to the day picked with ?day=', async () => {

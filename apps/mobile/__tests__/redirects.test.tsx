@@ -5,6 +5,8 @@ let mockParams: Record<string, string | string[] | undefined> = {};
 const mockRedirect = jest.fn();
 
 jest.mock('expo-router', () => ({
+  router: { dismissTo: (href: unknown) => mockRedirect(href) },
+  useFocusEffect: (effect: () => void) => effect(),
   useLocalSearchParams: () => mockParams,
   Redirect: ({ href }: { href: unknown }) => {
     mockRedirect(href);

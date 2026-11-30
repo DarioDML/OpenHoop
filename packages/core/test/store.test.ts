@@ -416,6 +416,34 @@ describe('store', () => {
     await expect(store.heartRateBuckets(device.id, 0, 60, 1.5)).rejects.toThrow(RangeError);
   });
 
+  it('motionBuckets averages the movement of the history samples from the start, like a JS pass', async () => {
+    const rows: SampleRow[] = [];
+    for (let t = 1_000; t < 4_700; t++) {
+      rows.push(sample(device.id, t, { motionG: t % 17 === 0 || (t >= 2_000 && t < 2_700) ? null : (t % 31) / 100 }));
+      if (t % 5 === 0) rows.push(sample(device.id, t, { source: 'live', motionG: 9 }));
+    }
+    await store.insertSamples(rows);
+    const from = 1_130;
+    const to = 4_500;
+    for (const bucketS of [300, 60, 7]) {
+      const expected = new Map<number, { sum: number; count: number }>();
+      for (const s of await store.samplesBetween(device.id, from, to)) {
+        if (s.source !== 'history' || s.motionG === null) continue;
+        const key = from + Math.floor((s.t - from) / bucketS) * bucketS;
+        const b = expected.get(key) ?? { sum: 0, count: 0 };
+        b.sum += s.motionG;
+        b.count += 1;
+        expected.set(key, b);
+      }
+      const want = [...expected.entries()].sort((a, b) => a[0] - b[0]);
+      const got = await store.motionBuckets(device.id, from, to, bucketS);
+      expect(got.map((b) => b.t)).toEqual(want.map(([t]) => t));
+      got.forEach((b, i) => expect(b.g).toBeCloseTo((want[i]?.[1].sum ?? 0) / (want[i]?.[1].count ?? 1), 9));
+    }
+    expect(await store.motionBuckets(device.id, 2_000, 2_600, 300)).toEqual([]);
+    await expect(store.motionBuckets(device.id, 0, 60, 0)).rejects.toThrow(RangeError);
+  });
+
   it('inserts a full day of samples quickly', async () => {
     const day = Array.from({ length: 86_400 }, (_, i) => sample(device.id, 100_000 + i));
     const started = performance.now();

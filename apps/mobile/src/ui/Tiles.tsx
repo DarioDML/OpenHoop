@@ -1,6 +1,7 @@
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
+import { openTab } from '@/lib/openTab';
 
 import { AppText, WordFitText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -41,7 +42,7 @@ interface ActionTileProps {
 export function ActionTile({ icon, iconColor, label, href, onPress, background, size = 'small', badge, disabled = false, accessibilityHint, testID }: ActionTileProps): ReactElement {
   const { colors } = useTheme();
   const large = size === 'large';
-  const press = onPress ?? (href === undefined ? undefined : () => router.push(href));
+  const press = onPress ?? (href === undefined ? undefined : () => openTab(href));
   return (
     <Pressable
       testID={testID}

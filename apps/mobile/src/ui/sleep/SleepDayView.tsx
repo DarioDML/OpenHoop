@@ -340,9 +340,11 @@ function SleepNeedCard({ days, index, day }: DayProps): ReactElement {
   const breakdown = needBreakdown(days, index);
   const debt = day.sleep.debt.value;
   const { detail } = useExplain();
-  const target: ExplainTarget = { term: 'sleepNeed', index, shown: { value: need === null ? null : formatHm(need), unit: null, reason: day.sleep.need.reason }, href: '/sleep/need' };
+  const pastDay = pastDayOf(days, index);
+  const href = withDay('/sleep/need', pastDay);
+  const target: ExplainTarget = { term: 'sleepNeed', index, shown: { value: need === null ? null : formatHm(need), unit: null, reason: day.sleep.need.reason }, href };
   return (
-    <Card href="/sleep/need" testID="link-need" accessibilityLabel={t('sleepHome.needTitle')} style={{ gap: 14 }}>
+    <Card href={href} testID="link-need" accessibilityLabel={pastDay === null ? t('sleepHome.needTitle') : termName('sleepNeed', t)} style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 }}>
           <View style={{ flexShrink: 1 }}>

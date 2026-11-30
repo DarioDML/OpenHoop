@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import { localDay } from '@/lib/notificationPlan';
+import { onTabLink } from '@/lib/openTab';
 
 import { useAppData } from './context';
 import { singleParam } from './dailyDerived';
@@ -98,6 +99,16 @@ export function ViewRangeProvider({ children }: { children: ReactNode }) {
     [recorded, refreshToday],
   );
 
+  useEffect(
+    () =>
+      onTabLink((link) => {
+        if (link.day !== null) setDay(link.day);
+        const range = RANGE_KEYS.find((key) => key === link.range);
+        if (range !== undefined) setRange(range);
+      }),
+    [setDay],
+  );
+
   const value = useMemo<ViewRangeStore>(
     () => ({ day, latest, first: recorded[0] ?? null, chosenRange, resolve, setDay, setRange }),
     [day, latest, recorded, chosenRange, resolve, setDay],
@@ -128,7 +139,11 @@ function useParamDay(): { requested: string | null; fresh: boolean } {
   const applied = useRef<string | null>(null);
 
   useEffect(() => {
-    if (requested === null || requested === applied.current) return;
+    if (requested === null) {
+      applied.current = null;
+      return;
+    }
+    if (requested === applied.current) return;
     applied.current = requested;
     setDay(requested);
   }, [requested, setDay]);
