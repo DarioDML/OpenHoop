@@ -117,7 +117,7 @@ jobs:
           key: ${{ env.NATIVE_KEY }}
       - name: Embed this commit's JavaScript
         env:
-          EXPO_PUBLIC_DEMO_HISTORY_DAYS: '7'
+          EXPO_PUBLIC_DEMO_HISTORY_DAYS: ${{ matrix.variant == 'app' && '7' || '1' }}
         run: |
           app="$RUNNER_TEMP/app/OpenHoop.app"
           rm -rf "$app/main.jsbundle" "$app/assets"

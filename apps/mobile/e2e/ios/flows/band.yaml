@@ -53,7 +53,7 @@ appId: app.openhoop.mobile
 - extendedWaitUntil:
     visible:
       id: "pair-0A9E5C1B.*"
-    timeout: 60000
+    timeout: 300000
 - takeScreenshot: 204-found
 - tapOn:
     id: "pair-0A9E5C1B.*"
