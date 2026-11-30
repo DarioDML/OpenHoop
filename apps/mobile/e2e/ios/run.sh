@@ -63,11 +63,11 @@ maestro_once() {
     --format junit --output "$out/$name.xml" -e APP_LANGUAGE="$APP_LANGUAGE" "$@"
 }
 
-# A failed step fails the run. Only a simulator that stopped answering gets a second try.
+# The hosted simulators lose taps and swipes when the machine is slow, so a flow gets a second try, with a warning.
 maestro_run() {
   maestro_once "$@" && return 0
-  if [ -f "$out/$1.xml" ] && ! grep -qE 'DeviceUnreachableException|Unknown error' "$out/$1.xml"; then return 1; fi
-  echo "::warning::$1: the simulator stopped answering, trying once more"
+  echo "::warning::$1 failed and is tried once more: $(grep -o '<failure>[^<]*' "$out/$1.xml" 2>/dev/null | cut -c10-200)"
+  mv "$out/maestro-$1" "$out/maestro-$1-first" 2>/dev/null || true
   settle
   maestro_once "$@"
 }

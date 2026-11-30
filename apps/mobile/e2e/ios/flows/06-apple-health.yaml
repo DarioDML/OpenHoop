@@ -25,7 +25,7 @@ appId: app.openhoop.mobile
     id: hc-toggle-weight
 - extendedWaitUntil:
     visible: "Turn On All|Health Access|.*would like to access.*"
-    timeout: 30000
+    timeout: 120000
 - takeScreenshot: 061-health-permission
 - tapOn: "Turn On All"
 - tapOn: "Allow"

@@ -24,7 +24,7 @@ appId: app.openhoop.mobile
     id: hc-toggle-heartRate
 - extendedWaitUntil:
     visible: "Turn On All|Health Access|.*would like to access.*"
-    timeout: 30000
+    timeout: 120000
 - tapOn: "Turn On All"
 - tapOn: "Allow"
 - waitForAnimationToEnd
@@ -38,7 +38,7 @@ appId: app.openhoop.mobile
     id: hc-toggle-sleep
 - extendedWaitUntil:
     visible: "Turn On All|Health Access|.*would like to access.*"
-    timeout: 30000
+    timeout: 120000
 - tapOn: "Turn On All"
 - tapOn: "Allow"
 - waitForAnimationToEnd

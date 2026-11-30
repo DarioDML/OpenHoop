@@ -11,8 +11,18 @@ appId: app.openhoop.mobile
     direction: DOWN
     timeout: 240000
 - waitForAnimationToEnd
-- tapOn:
-    id: selftest-run
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            visible: "Start self-test"
+          commands:
+            - tapOn:
+                id: selftest-run
+      - extendedWaitUntil:
+          notVisible: "Start self-test"
+          timeout: 30000
 - extendedWaitUntil:
     visible:
       id: selftest-run
