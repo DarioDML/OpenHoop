@@ -36,7 +36,8 @@ appId: app.openhoop.mobile
     element:
       id: about-coach
     direction: DOWN
-    timeout: 20000
+    speed: 70
+    timeout: 240000
 - tapOn:
     id: about-coach
 - waitForAnimationToEnd

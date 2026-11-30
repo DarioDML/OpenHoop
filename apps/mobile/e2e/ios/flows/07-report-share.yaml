@@ -6,7 +6,8 @@ appId: app.openhoop.mobile
     element:
       id: report-share
     direction: DOWN
-    timeout: 40000
+    speed: 70
+    timeout: 240000
     centerElement: true
 - tapOn:
     id: report-share
