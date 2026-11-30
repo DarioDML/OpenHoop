@@ -287,7 +287,7 @@ export default function HealthScreen() {
       </View>
 
       <ListGroup title={t('healthTab.heart')}>
-        <ListRow testID="health-row-heart-rate" title={termName('heartRate', t)} subtitle={hrLine} icon={heartTile} href="/health/heart-rate" />
+        <ListRow testID="health-row-heart-rate" title={termName('heartRate', t)} subtitle={hrLine} icon={heartTile} href={withDay('/health/heart-rate', pastDay)} />
         <ListRow
           testID="health-row-ecg"
           title={t('health.ecg.title')}
