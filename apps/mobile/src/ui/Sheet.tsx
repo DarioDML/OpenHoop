@@ -1,5 +1,6 @@
 import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n/useT';
 
@@ -23,6 +24,8 @@ interface SheetProps {
 export function Sheet({ visible, onClose, title, subtitle, children, footer, testID, scrollRef, onScrollBeginDrag, badge }: SheetProps): ReactElement {
   const { t } = useT();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottom = Platform.OS === 'ios' ? Math.max(spacing.xl, insets.bottom + spacing.sm) : spacing.xl;
   return (
     <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} accessibilityViewIsModal style={{ flex: 1, justifyContent: 'flex-end' }}>
@@ -41,7 +44,7 @@ export function Sheet({ visible, onClose, title, subtitle, children, footer, tes
             borderTopRightRadius: radius.lg,
             paddingHorizontal: spacing.xl,
             paddingTop: spacing.md,
-            paddingBottom: spacing.xl,
+            paddingBottom: bottom,
             gap: spacing.lg,
             maxHeight: '88%',
           }}>

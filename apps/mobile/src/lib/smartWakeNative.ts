@@ -1,23 +1,58 @@
-import { requireOptionalNativeModule } from 'expo';
+import { NativeModule, requireOptionalNativeModule } from 'expo';
 
-interface SmartWakeModule {
+import { isIos } from './platform';
+
+declare class AndroidSmartWake extends NativeModule {
   canScheduleExact(): boolean;
   schedule(atMs: number, title: string, text: string): boolean;
   cancel(): void;
 }
 
+type IosSmartWakeEvents = { onWake: () => void };
+
+declare class IosSmartWake extends NativeModule<IosSmartWakeEvents> {
+  canScheduleExact(): boolean;
+  schedule(atMs: number, bandId: string): boolean;
+  cancel(): void;
+  finish(): void;
+}
+
+export interface WakeRequest {
+  atS: number;
+  title: string;
+  text: string;
+  bandId: string | null;
+}
+
 export interface SmartWakeScheduler {
   available(): boolean;
-  schedule(atS: number, title: string, text: string): boolean;
+  schedule(request: WakeRequest): boolean;
   cancel(): void;
 }
 
-const native = requireOptionalNativeModule<SmartWakeModule>('SmartWake');
+const android = isIos() ? null : requireOptionalNativeModule<AndroidSmartWake>('SmartWake');
+const ios = isIos() ? requireOptionalNativeModule<IosSmartWake>('SmartWake') : null;
 
-export const smartWakeScheduler: SmartWakeScheduler = {
-  available: () => native !== null && native.canScheduleExact(),
-  schedule: (atS, title, text) => native !== null && native.schedule(atS * 1000, title, text),
-  cancel: () => native?.cancel(),
+const androidScheduler: SmartWakeScheduler = {
+  available: () => android !== null && android.canScheduleExact(),
+  schedule: ({ atS, title, text }) => android !== null && android.schedule(atS * 1000, title, text),
+  cancel: () => android?.cancel(),
 };
 
+const iosScheduler: SmartWakeScheduler = {
+  available: () => ios !== null && ios.canScheduleExact(),
+  schedule: ({ atS, bandId }) => ios !== null && bandId !== null && ios.schedule(atS * 1000, bandId),
+  cancel: () => ios?.cancel(),
+};
+
+export const smartWakeScheduler: SmartWakeScheduler = isIos() ? iosScheduler : androidScheduler;
+
 export const SMART_WAKE_TASK = 'OpenHoopSmartWake';
+
+export function onIosWake(task: () => Promise<void>): void {
+  if (ios === null) return;
+  const module = ios;
+  module.addListener('onWake', () => {
+    void task().finally(() => module.finish());
+  });
+}

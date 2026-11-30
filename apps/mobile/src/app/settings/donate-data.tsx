@@ -12,6 +12,7 @@ import type { BuiltDonation } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatDuration, formatNumber } from '@/lib/format';
+import { isIos } from '@/lib/platform';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button, CheckRow } from '@/ui/controls';
@@ -310,7 +311,7 @@ export default function DonateDataScreen() {
             </AppText>
           ) : null}
           <AppText variant="label" muted testID="donate-data-folder-hint">
-            {t('aboutx.donateData.folderHint')}
+            {t(isIos() ? 'aboutx.donateData.folderHintIos' : 'aboutx.donateData.folderHint')}
           </AppText>
           <Button
             label={t('aboutx.donateData.donate')}

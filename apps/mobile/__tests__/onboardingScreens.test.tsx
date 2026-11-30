@@ -21,6 +21,8 @@ import { HC_EXPORT_TYPES, type HcDataType } from '@/lib/healthConnectMapping';
 
 import { fixtureAppData, withAppData } from './support/appData';
 
+jest.mock('@/lib/platform', () => ({ isIos: jest.fn(() => false) }));
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,

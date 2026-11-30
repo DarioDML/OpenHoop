@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -116,7 +116,6 @@ export default function StartActivityScreen() {
       testID="start-activity"
       header={
         <>
-          <Stack.Screen options={{ presentation: 'modal' }} />
           <TopBar title={t('activity.start.title')} close back={false} />
           <View style={{ alignItems: 'center', gap: spacing.md }}>
             <ActivityGlyph type={type} size={96} />

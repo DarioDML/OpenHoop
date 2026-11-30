@@ -17,7 +17,7 @@ import {
 
 import { isoTime } from '@/lib/healthConnectMapping';
 
-export type HcAvailability = 'unsupported' | 'not-installed' | 'update-required' | 'available';
+export type HcAvailability = 'unsupported' | 'not-installed' | 'update-required' | 'not-entitled' | 'available';
 export type HcReadType = 'Weight' | 'BodyFat';
 
 export interface HealthConnectApi {

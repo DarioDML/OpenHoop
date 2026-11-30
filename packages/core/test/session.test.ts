@@ -57,6 +57,22 @@ describe('Session', () => {
     expect(transport.commandsSent()).toEqual([145, 34]);
   });
 
+  it('gives the first command as long as a pairing dialog needs, and later commands the normal time', async () => {
+    const clock = new VirtualClock();
+    const silent = new Session(new FakeTransport(), { clock, responseTimeoutMs: 1_000, helloTimeoutMs: 30_000 });
+    const before = clock.now();
+    await expect(silent.open()).rejects.toBeInstanceOf(CommandTimeoutError);
+    expect(clock.now() - before).toBe(30_000);
+
+    const { transport } = setup();
+    const session = new Session(transport, { clock, responseTimeoutMs: 1_000, helloTimeoutMs: 30_000 });
+    await session.open();
+    transport.handler = () => undefined;
+    const sent = clock.now();
+    await expect(session.battery()).rejects.toBeInstanceOf(CommandTimeoutError);
+    expect(clock.now() - sent).toBe(1_000);
+  });
+
   it('throws CommandTimeoutError when no response arrives', async () => {
     const { transport, clock, session } = setup();
     await session.open();

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { isIos } from '@/lib/platform';
 import type { WidgetLine, WidgetTone, WidgetView } from '@/lib/widgetSnapshot';
 
 import { AppText } from '../AppText';
@@ -237,7 +238,7 @@ export function LockCircularPreview({ view, testID }: { view: WidgetView; testID
   return (
     <View
       testID={testID}
-      style={{ width: 76, height: 76, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: 0.6 }}>
+      style={{ width: 76, height: 76, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: isIos() ? 1 : 0.6 }}>
       <Ring size={60} strokeWidth={5} fraction={readiness?.fraction ?? null} color={colors.textSoft} trackColor={colors.surface3}>
         <Num size={18} maxFontSizeMultiplier={1}>
           {readiness === null ? '–' : readiness.value.replace('%', '')}
@@ -252,7 +253,7 @@ export function LockRectPreview({ view, testID }: { view: WidgetView; testID: st
   return (
     <View
       testID={testID}
-      style={{ flex: 1, minHeight: 76, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceAlt, gap: 2, justifyContent: 'center', opacity: 0.6 }}>
+      style={{ flex: 1, minHeight: 76, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceAlt, gap: 2, justifyContent: 'center', opacity: isIos() ? 1 : 0.6 }}>
       {view.kind === 'message' ? (
         <AppText variant="label" muted numberOfLines={2}>
           {view.title}

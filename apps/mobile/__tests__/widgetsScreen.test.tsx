@@ -15,6 +15,9 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
+let mockWidgetsAvailable = true;
+jest.mock('@/widgets/iosBridge', () => ({ iosWidgetsAvailable: () => mockWidgetsAvailable }));
+
 jest.mock('react-native-android-widget', () => ({
   requestPinWidget: jest.fn(async () => true),
 }));
@@ -94,11 +97,25 @@ describe('widget gallery', () => {
 });
 
 describe('widgets screen on iOS', () => {
-  it('says widgets are Android only and offers no pin or toggle', async () => {
+  beforeEach(() => {
     jest.replaceProperty(Platform, 'OS', 'ios');
-    await render(withAppData(<WidgetsScreen />, 'nl'));
-    expect(screen.getByTestId('widgets-android-only')).toBeTruthy();
+    mockWidgetsAvailable = true;
+  });
+
+  it('explains how to add a home-screen and a lock-screen widget and keeps the value switch', async () => {
+    await render(withAppData(<WidgetsScreen />, 'en'));
     expect(screen.queryByTestId('widget-pin-OpenHoopScores')).toBeNull();
+    expect(screen.getByTestId('widgets-how')).toHaveTextContent(/Add Widget/);
+    expect(screen.getByTestId('widgets-values-toggle')).toBeTruthy();
+    expect(screen.getByTestId('widgets-privacy')).toHaveTextContent(/stays out of backups/);
+    expect(screen.queryByTestId('widgets-lock-not-available')).toBeNull();
+    expect(screen.queryByText(/Android/)).toBeNull();
+  });
+
+  it('says so when the copy was signed without the shared folder', async () => {
+    mockWidgetsAvailable = false;
+    await render(withAppData(<WidgetsScreen />, 'nl'));
+    expect(screen.getByTestId('widgets-unavailable')).toBeTruthy();
     expect(screen.queryByTestId('widgets-values-toggle')).toBeNull();
   });
 });

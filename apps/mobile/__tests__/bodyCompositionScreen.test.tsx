@@ -7,6 +7,8 @@ import { defaultUserData } from '@/data/userData';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
+jest.mock('@/lib/platform', () => ({ isIos: jest.fn(() => false) }));
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),

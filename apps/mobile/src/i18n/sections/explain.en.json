@@ -78,7 +78,7 @@
   "term.calories.body": "Calories are estimated from your heart rate and your weight, height, sex and age. Without a full profile there is no estimate.",
   "term.steps.full": "Counted by the band",
   "term.steps.line": "Steps the band counted today.",
-  "term.steps.body": "Steps counted by the band's motion sensor. If you link Health Connect, its count can be shown instead.",
+  "term.steps.body": "Steps counted by the band's motion sensor. If you link {store}, its count can be shown instead.",
   "term.wearTime.full": "Time the band was on your wrist",
   "term.wearTime.line": "How long the band was on your wrist today.",
   "term.wearTime.body": "How long the band says it was on your wrist today. Numbers like HRV and Load need the band on.",

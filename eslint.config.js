@@ -32,6 +32,11 @@ const mobileCommonJs = {
   },
 };
 
+const nodeScripts = {
+  files: ['apps/mobile/e2e/**/*.mjs'],
+  languageOptions: { globals: { process: 'readonly', console: 'readonly', Buffer: 'readonly' } },
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -57,4 +62,5 @@ export default tseslint.config(
   portable,
   mobileReact,
   mobileCommonJs,
+  nodeScripts,
 );

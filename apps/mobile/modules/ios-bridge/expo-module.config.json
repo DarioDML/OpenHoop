@@ -1,0 +1,6 @@
+{
+  "platforms": ["apple"],
+  "apple": {
+    "modules": ["DeviceSupportModule", "AppleHealthModule", "DictationModule", "HomeWidgetsModule"]
+  }
+}

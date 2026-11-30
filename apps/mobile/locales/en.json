@@ -1,6 +1,11 @@
 {
   "ios": {
     "NSBluetoothAlwaysUsageDescription": "OpenHoop uses Bluetooth to find your band and read its data. The data stays on your phone.",
-    "NSLocationWhenInUseUsageDescription": "OpenHoop uses your location only while you record an activity with a route, to draw the route and work out distance and pace. The route stays on your phone."
+    "NSLocationWhenInUseUsageDescription": "OpenHoop uses your location only while you record an activity with a route, to draw the route and work out distance and pace. The route stays on your phone.",
+    "NSCameraUsageDescription": "OpenHoop uses the camera only when you take a photo of your lab report to read its results. The photo is not kept.",
+    "NSMicrophoneUsageDescription": "OpenHoop uses the microphone only while you dictate a journal note, to turn your speech into text on the phone. The audio is not saved or sent.",
+    "NSSpeechRecognitionUsageDescription": "OpenHoop turns a dictated journal note into text with the speech recogniser on the phone. The audio is not saved or sent.",
+    "NSHealthShareUsageDescription": "OpenHoop reads the weight, body fat and steps you turn on, to show them with your band data. They stay on your phone.",
+    "NSHealthUpdateUsageDescription": "OpenHoop writes the band data you turn on, so other health apps you allow can read it."
   }
 }

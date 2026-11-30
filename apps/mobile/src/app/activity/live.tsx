@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
@@ -79,7 +79,6 @@ export default function LiveActivityScreen() {
 
   return (
     <Screen tint={session.phase === 'running' ? 'recoveryHigh' : 'load'} testID="live-activity" gap={spacing.xl} footer={footer}>
-      <Stack.Screen options={{ presentation: 'modal' }} />
       <TopBar
         close
         back={false}

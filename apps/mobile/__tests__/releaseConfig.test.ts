@@ -1,5 +1,7 @@
 import appJson from '../app.json';
 import { buildNumberFor } from '../app.config';
+import localeEn from '../locales/en.json';
+import localeNl from '../locales/nl.json';
 import packageJson from '../package.json';
 import { applyReleaseSigning } from '../plugins/withReleaseSigning';
 
@@ -56,6 +58,35 @@ describe('applyReleaseSigning', () => {
 
   it('is idempotent', () => {
     expect(applyReleaseSigning(gradle)).toBe(gradle);
+  });
+});
+
+describe('iOS configuration', () => {
+  const ios = appJson.expo.ios;
+
+  it('asks only for the entitlements the app uses', () => {
+    expect(Object.keys(ios.entitlements).sort()).toEqual(['com.apple.developer.healthkit', 'com.apple.security.application-groups']);
+    expect(ios.entitlements['com.apple.security.application-groups']).toEqual([`group.${ios.bundleIdentifier}`]);
+  });
+
+  it('runs in the background for Bluetooth and nothing else', () => {
+    expect(ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central']);
+  });
+
+  it('explains every permission in both languages', () => {
+    const keys = Object.keys(localeEn.ios).sort();
+    expect(Object.keys(localeNl.ios).sort()).toEqual(keys);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'NSBluetoothAlwaysUsageDescription',
+        'NSCameraUsageDescription',
+        'NSHealthShareUsageDescription',
+        'NSHealthUpdateUsageDescription',
+        'NSLocationWhenInUseUsageDescription',
+        'NSMicrophoneUsageDescription',
+        'NSSpeechRecognitionUsageDescription',
+      ]),
+    );
   });
 });
 

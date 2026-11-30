@@ -27,6 +27,8 @@ import { FIXTURE_NOW, withAppData } from './support/appData';
 
 let mockParams: Record<string, string> = {};
 
+jest.mock('@/lib/platform', () => ({ isIos: jest.fn(() => false) }));
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,

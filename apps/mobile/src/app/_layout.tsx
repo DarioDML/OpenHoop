@@ -1,7 +1,7 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { CoachProvider } from '@/coach/CoachProvider';
 import { LiveProvider } from '@/data/LiveProvider';
@@ -22,6 +22,13 @@ const SHEET_OPTIONS: ScreenOptions = {
   animation: 'slide_from_bottom',
   contentStyle: { backgroundColor: 'transparent' },
 };
+
+/** iOS would show these as a card under the status bar, with the insets of a full screen. */
+const ACTIVITY_OPTIONS: ScreenOptions = { presentation: Platform.OS === 'ios' ? 'fullScreenModal' : 'modal' };
+const ACTIVITY_ROUTES = ['activity/add', 'activity/edit', 'activity/gps', 'activity/live', 'activity/start'] as const;
+
+const NO_SWIPE: ScreenOptions = { gestureEnabled: false };
+const NO_SWIPE_ROUTES = ['onboarding/index', 'onboarding/connected', 'onboarding/setup', 'strength/live'] as const;
 
 function RootStack() {
   const { colors, dark } = useTheme();
@@ -47,6 +54,12 @@ function RootStack() {
         <Stack.Screen name="(tabs)" />
         {SHEET_ROUTES.map((name) => (
           <Stack.Screen key={name} name={name} options={SHEET_OPTIONS} />
+        ))}
+        {ACTIVITY_ROUTES.map((name) => (
+          <Stack.Screen key={name} name={name} options={ACTIVITY_OPTIONS} />
+        ))}
+        {NO_SWIPE_ROUTES.map((name) => (
+          <Stack.Screen key={name} name={name} options={NO_SWIPE} />
         ))}
       </Stack>
     </ThemeProvider>

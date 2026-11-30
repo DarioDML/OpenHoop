@@ -15,7 +15,7 @@ import { GATT } from '@openhoop/protocol';
 import { PermissionsAndroid, Platform, type EventSubscription, type Permission } from 'react-native';
 import BleManager, { BleScanMode, BleState, ConnectionPriority, type Peripheral } from 'react-native-ble-manager';
 
-import { BleError, describeBleRejection } from './errors';
+import { BleError, describeBleRejection, needsPairing, pairingLost } from './errors';
 import {
   advertisesService,
   bytesFromNumbers,
@@ -30,6 +30,9 @@ const DEFAULT_MTU = 23;
 const ANDROID_12 = 31;
 const ATT_HEADER = 3;
 const STATE_SETTLE_MS = 3000;
+const IOS_CONNECT_TIMEOUT_MS = 20_000;
+const PAIRING_RETRY_MS = 2_000;
+const PAIRING_ATTEMPTS = 20;
 
 type Listener = (data: Uint8Array) => void;
 
@@ -66,6 +69,37 @@ async function negotiatedMtu(id: string): Promise<number> {
   }
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/** CoreBluetooth keeps a connection request open for ever, so a band out of range would never fail by itself. */
+async function connectInTime(id: string): Promise<void> {
+  if (Platform.OS !== 'ios') {
+    await BleManager.connect(id);
+    return;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new BleError('connect', 'timed out')), IOS_CONNECT_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([BleManager.connect(id), expired]);
+  } catch (error) {
+    await BleManager.disconnect(id).catch(() => undefined);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function connectFailure(error: unknown): BleError {
+  if (error instanceof BleError) return error;
+  return new BleError(pairingLost(error) ? 'bond-refused' : 'connect', describeBleRejection(error));
+}
+
 function isSettling(state: BleState): boolean {
   return state === BleState.Unknown || state === BleState.Resetting;
 }
@@ -93,6 +127,7 @@ export class BleManagerTransport implements Transport {
   private started = false;
   private readonly listeners = new Map<string, Set<Listener>>();
   private readonly disconnectCallbacks = new Set<() => void>();
+  private readonly refusedNotifications = new Map<string, { domain: string; code: number }>();
   private eventSubscriptions: EventSubscription[] = [];
 
   async prepare(): Promise<void> {
@@ -148,12 +183,12 @@ export class BleManagerTransport implements Transport {
   async connect(id: string): Promise<void> {
     await this.prepare();
     try {
-      await BleManager.connect(id);
+      await connectInTime(id);
       this.peripheralId = id;
       await BleManager.retrieveServices(id);
     } catch (error) {
       this.peripheralId = null;
-      throw new BleError('connect', describeBleRejection(error));
+      throw connectFailure(error);
     }
     this.mtu = await negotiatedMtu(id);
     if (Platform.OS !== 'android') return;
@@ -223,10 +258,10 @@ export class BleManagerTransport implements Transport {
     this.listeners.set(key, set);
     if (first) {
       try {
-        await BleManager.startNotification(id, service, characteristic);
+        await this.startNotification(id, service, characteristic);
       } catch (error) {
         set.delete(onData);
-        throw new BleError('connect', describeBleRejection(error));
+        throw connectFailure(error);
       }
     }
     return async () => {
@@ -240,6 +275,23 @@ export class BleManagerTransport implements Transport {
         }
       }
     };
+  }
+
+  /**
+   * On iOS the first use of an encrypted characteristic starts pairing, and the subscription fails until the user has
+   * accepted the dialog. The library reports that failure only through the state event, not through the promise.
+   */
+  private async startNotification(id: string, service: string, characteristic: string): Promise<void> {
+    const key = normalizeUuid(characteristic);
+    for (let attempt = 1; ; attempt += 1) {
+      this.refusedNotifications.delete(key);
+      await BleManager.startNotification(id, service, characteristic);
+      const refused = this.refusedNotifications.get(key);
+      if (refused === undefined) return;
+      if (!needsPairing(refused)) throw new BleError('connect', `${refused.domain} ${refused.code}`);
+      if (attempt >= PAIRING_ATTEMPTS || this.peripheralId !== id) throw new BleError('bond-refused');
+      await delay(PAIRING_RETRY_MS);
+    }
   }
 
   async bond(): Promise<BondResult> {
@@ -281,6 +333,11 @@ export class BleManagerTransport implements Transport {
       this.listeners.clear();
       for (const callback of [...this.disconnectCallbacks]) callback();
     });
-    this.eventSubscriptions = [update, drop];
+    const notifying = BleManager.onDidUpdateNotificationStateFor((event) => {
+      if (event.isNotifying || event.peripheral !== this.peripheralId) return;
+      if (event.domain === undefined || event.code === undefined) return;
+      this.refusedNotifications.set(normalizeUuid(event.characteristic), { domain: event.domain, code: event.code });
+    });
+    this.eventSubscriptions = [update, drop, notifying];
   }
 }

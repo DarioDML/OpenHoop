@@ -1,5 +1,7 @@
 import { Pressable, Switch, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 
+import { useT } from '@/i18n/useT';
+
 import { AppText, WordFitText } from './AppText';
 import { Chip } from './Chip';
 import { Icon, type IconName } from './Icon';
@@ -135,6 +137,7 @@ interface FieldProps extends TextInputProps {
 
 export function Field({ label, hint, error = false, suffix, style, ...rest }: FieldProps) {
   const { colors } = useTheme();
+  const { t } = useT();
   return (
     <View style={{ gap: 6 }}>
       <AppText variant="capSmall" muted>
@@ -142,6 +145,7 @@ export function Field({ label, hint, error = false, suffix, style, ...rest }: Fi
       </AppText>
       <View style={{ justifyContent: 'center' }}>
         <TextInput
+          inputAccessoryViewButtonLabel={t('common.done')}
           {...rest}
           accessibilityLabel={label}
           placeholderTextColor={colors.textFaint}
@@ -194,6 +198,7 @@ export function Toggle({ value, onChange, label, disabled = false, testID }: Tog
       disabled={disabled}
       onValueChange={onChange}
       trackColor={{ false: colors.surface3, true: colors.positive }}
+      ios_backgroundColor={colors.surface3}
       thumbColor={value ? colors.primaryOn : colors.textMuted}
     />
   );

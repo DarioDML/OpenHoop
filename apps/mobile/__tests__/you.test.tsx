@@ -304,10 +304,19 @@ describe('You settings list', () => {
     expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
   });
 
-  it('marks Teams and Apple Health as not built', async () => {
+  it('shows the Apple Health switches in place under its row on iOS', async () => {
+    await render(<Stateful language="en" />);
+    expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
+    await fireEvent.press(screen.getByTestId('setting-row-appleHealth'));
+    const group = screen.getByTestId('setting-row-appleHealth-group');
+    expect(within(group).getByTestId('hc-toggle-sleep')).toBeTruthy();
+    expect(within(group).getByText('Write to Apple Health')).toBeTruthy();
+    expect(within(screen.getByTestId('setting-row-healthConnect')).getByText('Android only')).toBeTruthy();
+  });
+
+  it('marks Teams as not built', async () => {
     await render(<Stateful language="en" />);
     expect(within(screen.getByTestId('setting-row-teams')).getByText('Not built')).toBeTruthy();
-    expect(within(screen.getByTestId('setting-row-appleHealth')).getByText('Not built')).toBeTruthy();
   });
 
   it('opens Strava setup, the data page and edit profile', async () => {

@@ -1,5 +1,5 @@
 import type { ActivitySource } from '@openhoop/core';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -128,7 +128,6 @@ function EditForm({ resolved }: { resolved: ResolvedEntry }) {
       testID="edit-activity"
       header={
         <>
-          <Stack.Screen options={{ presentation: 'modal' }} />
           <TopBar title={t('activity.edit.title')} />
         </>
       }

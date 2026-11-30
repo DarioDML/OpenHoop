@@ -9,7 +9,20 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "app.openhoop.mobile",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "entitlements": {
+        "com.apple.developer.healthkit": true,
+        "com.apple.security.application-groups": [
+          "group.app.openhoop.mobile"
+        ]
+      },
+      "infoPlist": {
+        "NSHealthShareUsageDescription": "OpenHoop reads the weight, body fat and steps you turn on, to show them with your band data. They stay on your phone.",
+        "NSHealthUpdateUsageDescription": "OpenHoop writes the band data you turn on, so other health apps you allow can read it.",
+        "UIBackgroundModes": [
+          "bluetooth-central"
+        ]
+      }
     },
     "locales": {
       "en": "./locales/en.json",
@@ -118,6 +131,7 @@
       "./plugins/withLocalNotificationsOnly",
       "./plugins/withAndroidBuildFixes",
       "./plugins/withReleaseSigning",
+      "./plugins/withIosWidgets",
       "react-native-health-connect",
       [
         "expo-build-properties",
@@ -126,7 +140,9 @@
             "minSdkVersion": 26,
             "useLegacyPackaging": true,
             "packagingOptions": {
-              "exclude": ["/org/bouncycastle/pqc/**"]
+              "exclude": [
+                "/org/bouncycastle/pqc/**"
+              ]
             }
           }
         }

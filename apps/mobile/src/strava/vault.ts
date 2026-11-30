@@ -6,6 +6,7 @@ import { cleanClient, isToken, type StravaClient, type StravaTokens } from './ap
 
 const CLIENT_ITEM = 'openhoop.strava.client';
 const TOKENS_ITEM = 'openhoop.strava.tokens';
+export const STRAVA_ITEMS = [CLIENT_ITEM, TOKENS_ITEM] as const;
 const OPTIONS = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
 export interface StravaVault {

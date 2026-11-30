@@ -6,7 +6,10 @@ import { BleError } from '@/ble/errors';
 
 type StateListener = (event: { state: BleState }) => void;
 
+type NotifyListener = (event: { peripheral: string; characteristic: string; isNotifying: boolean; domain: string; code: number }) => void;
+
 const mockStateListeners = new Set<StateListener>();
+const mockNotifyListeners = new Set<NotifyListener>();
 
 jest.mock('@openhoop/protocol', () => ({ GATT: { service: 'fd4b0001-0000-1000-8000-00805f9b34fb' } }));
 
@@ -44,6 +47,12 @@ jest.mock('react-native-ble-manager', () => {
       }),
       onDidUpdateValueForCharacteristic: jest.fn(subscription),
       onDisconnectPeripheral: jest.fn(subscription),
+      disconnect: jest.fn(() => Promise.resolve()),
+      startNotification: jest.fn(() => Promise.resolve()),
+      onDidUpdateNotificationStateFor: jest.fn((listener: NotifyListener) => {
+        mockNotifyListeners.add(listener);
+        return { remove: () => mockNotifyListeners.delete(listener) };
+      }),
     },
   };
 });
@@ -57,6 +66,7 @@ function setPlatform(os: 'ios' | 'android'): void {
 beforeEach(() => {
   jest.clearAllMocks();
   mockStateListeners.clear();
+  mockNotifyListeners.clear();
   setPlatform('ios');
 });
 
@@ -116,6 +126,79 @@ describe('BleManagerTransport on iOS', () => {
     expect(failure).toBeInstanceOf(BleError);
     expect((failure as BleError).failure).toBe('off');
     expect(ble.checkState).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('BleManagerTransport connecting on iOS', () => {
+  it('gives up on a band that never answers, because CoreBluetooth would wait for ever', async () => {
+    jest.useFakeTimers();
+    ble.connect.mockReturnValueOnce(new Promise(() => undefined));
+    const transport = new BleManagerTransport();
+    const connecting = transport.connect('peripheral-uuid').catch((error: unknown) => error);
+    await jest.advanceTimersByTimeAsync(25_000);
+
+    const failure = await connecting;
+    expect((failure as BleError).failure).toBe('connect');
+    expect(ble.disconnect).toHaveBeenCalledWith('peripheral-uuid');
+    await expect(transport.write('a', 'b', new Uint8Array(1))).rejects.toThrow('not connected');
+  });
+
+  it('says the pairing is gone when the band forgot this phone', async () => {
+    ble.connect.mockRejectedValueOnce({ domain: 'CBErrorDomain', code: 14, message: 'Peer removed pairing information' });
+    const failure = await new BleManagerTransport().connect('peripheral-uuid').catch((error: unknown) => error);
+    expect((failure as BleError).failure).toBe('bond-refused');
+  });
+});
+
+describe('BleManagerTransport subscribing on iOS', () => {
+  const CHARACTERISTIC = 'fd4b0003-0000-1000-8000-00805f9b34fb';
+
+  function refuse(times: number, code: number): void {
+    let left = times;
+    ble.startNotification.mockImplementation(() => {
+      if (left > 0) {
+        left -= 1;
+        for (const listener of mockNotifyListeners) listener({ peripheral: 'peripheral-uuid', characteristic: CHARACTERISTIC.toUpperCase(), isNotifying: false, domain: 'CBATTErrorDomain', code });
+      }
+      return Promise.resolve();
+    });
+  }
+
+  afterEach(() => {
+    ble.startNotification.mockImplementation(() => Promise.resolve());
+  });
+
+  it('tries again while the user still has to accept the pairing dialog', async () => {
+    jest.useFakeTimers();
+    refuse(2, 5);
+    const transport = new BleManagerTransport();
+    await transport.connect('peripheral-uuid');
+    const subscribed = transport.subscribe('fd4b0001', CHARACTERISTIC, () => undefined);
+    await jest.advanceTimersByTimeAsync(10_000);
+
+    await expect(subscribed).resolves.toEqual(expect.any(Function));
+    expect(ble.startNotification).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports a refused pairing when the dialog is never accepted', async () => {
+    jest.useFakeTimers();
+    refuse(1000, 15);
+    const transport = new BleManagerTransport();
+    await transport.connect('peripheral-uuid');
+    const subscribed = transport.subscribe('fd4b0001', CHARACTERISTIC, () => undefined).catch((error: unknown) => error);
+    await jest.advanceTimersByTimeAsync(120_000);
+
+    expect(((await subscribed) as BleError).failure).toBe('bond-refused');
+  });
+
+  it('fails at once on any other refusal, which the library reports only as an event', async () => {
+    refuse(1, 6);
+    const transport = new BleManagerTransport();
+    await transport.connect('peripheral-uuid');
+    const failure = await transport.subscribe('fd4b0001', CHARACTERISTIC, () => undefined).catch((error: unknown) => error);
+
+    expect((failure as BleError).failure).toBe('connect');
+    expect(ble.startNotification).toHaveBeenCalledTimes(1);
   });
 });
 

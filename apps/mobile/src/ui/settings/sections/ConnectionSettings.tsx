@@ -21,7 +21,8 @@ import { radius, spacing, useTheme } from '@/ui/theme';
 import { SETTINGS } from '../settingsIndex';
 import { choice, SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
 
-const HC_ROWS: readonly string[] = ['healthConnect', 'healthConnectWrite', 'healthConnectRead'];
+const ANDROID_ROWS: readonly string[] = ['healthConnect', 'healthConnectWrite', 'healthConnectRead'];
+const IOS_ROWS: readonly string[] = ['appleHealth', 'healthConnectWrite', 'healthConnectRead'];
 
 const MODE_LABEL = { all: 'strava.autoShare.all', byType: 'strava.autoShare.byType', manual: 'strava.autoShare.manual' } as const;
 
@@ -44,23 +45,25 @@ export function ConnectionSettings({ show }: { show: SettingFilter }) {
   const { healthConnect, refreshHealthConnect, userData, updateUserData } = useAppData();
   const strava = useStrava();
   const [hcOpen, setHcOpen] = useState(false);
-  const hcHost = SETTINGS.find((setting) => HC_ROWS.includes(setting.id) && show(setting))?.id ?? null;
+  const ios = isIos();
+  const storeRows = ios ? IOS_ROWS : ANDROID_ROWS;
+  const hcHost = SETTINGS.find((setting) => storeRows.includes(setting.id) && show(setting))?.id ?? null;
   const [explained, setExplained] = useState<Explained>(null);
   useEffect(() => {
     void refreshHealthConnect();
   }, [refreshHealthConnect]);
-  const ios = isIos();
   const { state, availability } = healthConnect;
-  const hcUnsupported = ios || availability === 'unsupported';
+  const hcUnsupported = availability === 'unsupported' || availability === 'not-entitled';
   const stravaState = stravaStatus(strava.state, featureEnabled(userData.network, 'strava'));
   const autoShare = userData.stravaAutoShare;
   const onOff = (on: boolean, testID: string) => (
     <Chip label={on ? t('appSettings.integrations.on') : t('appSettings.integrations.off')} tone={on ? 'positive' : 'neutral'} small testID={testID} />
   );
-  const notBuilt = (testID: string) => <Chip label={t('appSettings.integrations.notBuilt')} tone="pink" small testID={testID} />;
   const noProvider = <Chip label={t('appSettings.provider.none')} small />;
   const hcOn = HC_EXPORT_TYPES.some((type) => state.export[type]) || HC_IMPORT_TYPES.some((type) => state.import[type]);
-  const hcStatus = hcUnsupported ? <Chip label={t('appSettings.integrations.androidOnly')} small testID="hc-status" /> : onOff(hcOn, 'hc-status');
+  const missingLabel = ios ? t('hc.notEntitledChip') : t('appSettings.integrations.androidOnly');
+  const hcStatus = hcUnsupported ? <Chip label={missingLabel} small testID="hc-status" /> : onOff(hcOn, 'hc-status');
+  const otherPhone = (label: string, testID: string) => <Chip label={label} small testID={testID} />;
   const scaleOn = !hcUnsupported && state.import.weight;
   const autoShareRow =
     autoShare.mode === 'all'
@@ -75,25 +78,27 @@ export function ConnectionSettings({ show }: { show: SettingFilter }) {
   };
   const hcGroup = (id: string) =>
     hcOpen && id === hcHost ? (
-      <View style={{ gap: spacing.sm }} testID="setting-row-healthConnect-group">
+      <View style={{ gap: spacing.sm }} testID={`setting-row-${ios ? 'appleHealth' : 'healthConnect'}-group`}>
         <AppText variant="caption" muted>
           {t('appSettings.integrations.healthConnectBody')}
         </AppText>
         <HealthConnectPanel />
       </View>
     ) : undefined;
-  const openHc = (id: string) =>
-    ios ? { kind: 'info' as const } : { kind: 'press' as const, onPress: () => setHcOpen((open) => !open), expanded: hcOpen, extra: hcGroup(id) };
+  const openHc = (id: string) => ({ kind: 'press' as const, onPress: () => setHcOpen((open) => !open), expanded: hcOpen, extra: hcGroup(id) });
+  const storeRow = (id: string) => ({ ...openHc(id), status: hcStatus, statusRight: true, statusTestID: 'hc-status-slot' });
 
   const bindings: SettingBindings = {
-    healthConnect: { ...openHc('healthConnect'), status: hcStatus, statusRight: true, statusTestID: 'hc-status-slot' },
+    healthConnect: ios ? { kind: 'info', status: otherPhone(t('appSettings.integrations.androidOnly'), 'health-connect-status'), statusRight: true } : storeRow('healthConnect'),
     healthConnectWrite: openHc('healthConnectWrite'),
     healthConnectRead: openHc('healthConnectRead'),
-    appleHealth: { kind: 'info', sub: ios ? t('appSettings.integrations.appleHealthBody') : t('set.appleHealth.sub'), status: notBuilt('apple-health-status'), statusRight: true },
+    appleHealth: ios
+      ? { ...storeRow('appleHealth'), sub: t('set.healthConnect.sub') }
+      : { kind: 'info', status: otherPhone(t('appSettings.integrations.iosOnly'), 'apple-health-status'), statusRight: true },
     smartScale: {
       kind: 'info',
-      sub: ios ? t('appSettings.integrations.scaleIos') : t('appSettings.integrations.scaleBody'),
-      status: ios ? notBuilt('scale-status') : onOff(scaleOn, 'scale-status'),
+      sub: t('appSettings.integrations.scaleBody'),
+      status: onOff(scaleOn, 'scale-status'),
       statusRight: true,
       statusTestID: 'scale-status-slot',
     },

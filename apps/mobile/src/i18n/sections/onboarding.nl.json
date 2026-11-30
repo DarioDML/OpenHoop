@@ -62,9 +62,9 @@
   "onboarding.permissions.notifications": "Meldingen",
   "onboarding.permissions.notificationsBody": "Ochtendoverzicht en syncproblemen",
   "onboarding.permissions.notificationsBlocked": "Meldingen voor OpenHoop staan uit in de instellingen van je telefoon.",
-  "onboarding.permissions.healthConnect": "Health Connect",
-  "onboarding.permissions.healthConnectBody": "Hartslag, rusthartslag, slaap en trainingen gaan via Health Connect naar andere apps",
-  "onboarding.permissions.healthConnectMissing": "Health Connect gaf niet elke toestemming. Sta ze toe in Health Connect, of kies soorten bij Jij, Koppelingen.",
+  "onboarding.permissions.healthConnect": "{store}",
+  "onboarding.permissions.healthConnectBody": "Hartslag, rusthartslag, slaap en trainingen gaan via {store} naar andere apps",
+  "onboarding.permissions.healthConnectMissing": "{store} gaf niet elke toestemming. Sta ze toe in {store}, of kies soorten bij Jij, Koppelingen.",
   "onboarding.permissions.location": "Locatie",
   "onboarding.permissions.locationBody": "GPS-routes voor trainingen die je opneemt",
   "onboarding.permissions.locationBlocked": "Locatie staat uit voor OpenHoop in de instellingen van je telefoon.",
@@ -164,6 +164,6 @@
   "onboarding.calibration.home": "Naar het startscherm",
   "onboarding.permissions.healthConnectWhen": "Er wordt niets geschreven tot de volgende synchronisatie met de band. Andere gegevens voeg je toe bij Jij, Koppelingen.",
   "onboarding.permissions.healthConnectManual": "Er wordt niets geschreven tot je synchroniseert bij Jij, Koppelingen, waar je ook andere gegevens toevoegt.",
-  "onboarding.permissions.healthConnectDenied": "Health Connect gaf geen toestemming, dus er wordt niets gedeeld.",
+  "onboarding.permissions.healthConnectDenied": "{store} gaf geen toestemming, dus er wordt niets gedeeld.",
   "onboarding.pair.sinceToday": "Alles wat vóór vandaag op de band staat, wordt gewist."
 }

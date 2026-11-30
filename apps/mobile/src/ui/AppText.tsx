@@ -3,6 +3,7 @@ import { StyleSheet, Text, useWindowDimensions, type TextProps, type TextStyle }
 
 import { breaksMidWord, fitFontSize } from './layout';
 import { fontForWeight, maxFontScale, typeScale, useTheme, type TypeVariant } from './theme';
+import { plainText, useAnnouncement } from './useAnnouncement';
 
 interface Props extends TextProps {
   variant?: TypeVariant;
@@ -14,6 +15,8 @@ interface Props extends TextProps {
 
 export function AppText({ variant = 'body', muted = false, soft = false, color, numeric = false, style, maxFontSizeMultiplier, ...rest }: Props) {
   const { colors } = useTheme();
+  const region = rest.accessibilityLiveRegion;
+  useAnnouncement(region === 'polite' || region === 'assertive' ? plainText(rest.children) : null);
   const scale = typeScale[variant];
   const base: TextStyle = {
     ...scale,

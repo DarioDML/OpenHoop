@@ -28,6 +28,7 @@ env:
   MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
   MAESTRO_CLI_NO_ANALYTICS: '1'
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
 
 jobs:
   simulator-app:
@@ -173,3 +174,54 @@ jobs:
           path: ${{ runner.temp }}/out
           if-no-files-found: ignore
           retention-days: 10
+
+  ipa:
+    name: Unsigned IPA
+    if: inputs.build_ipa || github.ref == 'refs/heads/feature/ios-parity'
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - name: Install workspace packages the app imports by path
+        run: npm ci --ignore-scripts
+        working-directory: .
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --clean
+      - name: Build for a device without a signing identity
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild -workspace OpenHoop.xcworkspace -scheme OpenHoop -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/device" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -quiet build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              grep -E "error:|fatal error|\*\* BUILD" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -60
+              tail -n 40 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+      - name: Pack the IPA
+        run: |
+          app="$RUNNER_TEMP/ipa/Payload/OpenHoop.app"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/device/Build/Products/Release-iphoneos/OpenHoop.app" "$app"
+          bash scripts/adhoc-sign.sh "$app" ios
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/OpenHoop-ios-unsigned.ipa" Payload)
+      - name: Check the IPA
+        run: python3 scripts/check-ipa.py "$RUNNER_TEMP/OpenHoop-ios-unsigned.ipa"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openhoop-ios
+          path: ${{ runner.temp }}/OpenHoop-ios-unsigned.ipa
+          if-no-files-found: error

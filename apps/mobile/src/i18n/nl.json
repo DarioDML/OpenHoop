@@ -116,6 +116,7 @@
   "pairing.sinceInvalid": "Geef een geldige datum op die niet in de toekomst ligt.",
   "pairing.sinceWarning": "Zodra de app de band heeft uitgelezen, wist de band die geschiedenis. Metingen van vóór deze datum zijn dan definitief weg, ook op de band. Laat vandaag alleen staan bij een tweedehands band of als je opnieuw wilt beginnen; kies anders de dag waarop je hem begon te dragen.",
   "pairing.bondBody": "OpenHoop vraagt je telefoon nu om de band te koppelen. Bevestig het verzoek als je telefoon erom vraagt.",
+  "pairing.bondBodyIos": "OpenHoop maakt nu verbinding met de band. Je iPhone vraagt om ermee te koppelen: tik op Koppel.",
   "pairing.bondStart": "Band koppelen",
   "pairing.bonding": "Koppelen…",
   "settings.maxHr": "Maximale hartslag (bpm)",
@@ -194,6 +195,9 @@
   "settings.ownerLaterBody": "Je kiest een latere datum. OpenHoop verwijdert dan alle metingen, gebeurtenissen en logregels van vóór {date} en berekent je dagen opnieuw. Dit is niet ongedaan te maken. Ruwe blokken van de band worden alleen in hun geheel bewaard, dus een blok dat over {date} heen loopt blijft staan en kan nog wat metingen van daarvoor bevatten. Die tellen nergens meer mee.",
   "settings.ownerLaterConfirm": "Verwijderen",
   "selftest.concurrent": "Live metingen tijdens het herberekenen",
+  "selftest.labText": "Een labrapport (pdf) lezen",
+  "selftest.labScan": "Een gescand labrapport lezen",
+  "selftest.backup": "De database blijft buiten back-ups",
   "common.close": "Sluiten",
   "common.save": "Bewaren",
   "common.saved": "Bewaard",
@@ -216,7 +220,7 @@
   "readiness.high": "Hoog",
   "readiness.medium": "Gemiddeld",
   "readiness.low": "Laag",
-  "error.healthConnect": "Health Connect kon niet geopend worden.",
-  "error.healthConnectSync": "De sync met Health Connect is niet afgerond. Er ging niets verloren op deze telefoon; probeer het opnieuw.",
+  "error.healthConnect": "{store} kon niet geopend worden.",
+  "error.healthConnectSync": "De sync met {store} is niet afgerond. Er ging niets verloren op deze telefoon; probeer het opnieuw.",
   "settings.sourceBand": "De echte band is de band die je draagt, gelezen via Bluetooth. De gegevens blijven op deze telefoon, tenzij je een netwerkfunctie aanzet."
 }

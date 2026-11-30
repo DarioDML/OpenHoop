@@ -102,7 +102,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'healthConnect', section: 'connections', label: 'set.healthConnect', sub: 'set.healthConnect.sub', keywords: ['set.kw.healthConnect'], control: 'button' },
   { id: 'healthConnectWrite', section: 'connections', label: 'set.healthConnectWrite', sub: 'set.healthConnectWrite.sub', keywords: ['set.kw.healthConnect'], control: 'button' },
   { id: 'healthConnectRead', section: 'connections', label: 'set.healthConnectRead', sub: 'set.healthConnectRead.sub', keywords: ['set.kw.healthConnect'], control: 'button' },
-  { id: 'appleHealth', section: 'connections', label: 'set.appleHealth', sub: 'set.appleHealth.sub', keywords: ['set.kw.appleHealth'], control: 'value', chip: 'notBuilt' },
+  { id: 'appleHealth', section: 'connections', label: 'set.appleHealth', sub: 'set.appleHealth.sub', keywords: ['set.kw.appleHealth'], control: 'button' },
   { id: 'smartScale', section: 'connections', label: 'set.smartScale', sub: 'set.smartScale.sub', keywords: ['set.kw.body'], control: 'value' },
   { id: 'strava', section: 'connections', label: 'set.strava', sub: 'set.strava.sub', keywords: ['set.kw.strava', 'set.kw.stravaSetup'], control: 'link', href: '/settings/strava' },
   { id: 'stravaAutoShare', section: 'connections', label: 'set.stravaAutoShare', sub: 'set.stravaAutoShare.sub', keywords: ['set.kw.strava'], control: 'segmented' },

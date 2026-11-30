@@ -18,8 +18,14 @@ export type LocaleResolution =
   | { kind: 'downloadable'; locale: string }
   | { kind: 'missing' };
 
+const IOS_LOCALES: Readonly<Record<Language, readonly string[]>> = { nl: ['nl-NL', 'nl-BE'], en: ['en-US', 'en-GB', 'en-AU', 'en-CA', 'en-IN'] };
+
 export function speechLocale(language: Language): string {
   return TARGET_LOCALE[language];
+}
+
+export function speechLocales(language: Language): readonly string[] {
+  return IOS_LOCALES[language];
 }
 
 function normalise(tag: string): string {

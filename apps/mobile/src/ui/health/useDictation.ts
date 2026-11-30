@@ -1,10 +1,10 @@
-import { useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { DictationAvailability } from '@/data/dictation';
 import type { Language } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { abortDictation, checkDictation, dictationErrorKind, downloadLanguagePack, requestMicrophone, startDictation, stopDictation } from '@/lib/speech';
+import { useSpeechEvents } from '@/lib/speechEvents';
 
 export type DictationPhase = 'idle' | 'starting' | 'listening';
 export type DictationNotice = 'denied' | 'blocked' | 'failed' | 'download-started' | 'download-failed';
@@ -103,26 +103,28 @@ export function useDictation(language: Language, onText: (text: string) => void,
     halt();
   }, [sessionKey, halt]);
 
-  useSpeechRecognitionEvent('start', () => {
-    if (phaseRef.current === 'starting') updatePhase('listening');
-  });
-  useSpeechRecognitionEvent('end', () => {
-    if (phaseRef.current !== 'idle') updatePhase('idle');
-  });
-  useSpeechRecognitionEvent('result', (event) => {
-    if (phaseRef.current === 'idle') return;
-    const transcript = event.isFinal ? event.results[0]?.transcript : undefined;
-    if (transcript !== undefined) onText(transcript);
-  });
-  useSpeechRecognitionEvent('error', (event) => {
-    if (phaseRef.current === 'idle') return;
-    updatePhase('idle');
-    const kind = dictationErrorKind(event.error);
-    if (kind === 'permission') setNotice('denied');
-    else if (kind === 'language') {
-      recheckAfterErrorRef.current = true;
-      setChecks((count) => count + 1);
-    } else if (kind === 'failed') setNotice('failed');
+  useSpeechEvents({
+    start: () => {
+      if (phaseRef.current === 'starting') updatePhase('listening');
+    },
+    end: () => {
+      if (phaseRef.current !== 'idle') updatePhase('idle');
+    },
+    result: (event) => {
+      if (phaseRef.current === 'idle') return;
+      const transcript = event.isFinal ? event.results[0]?.transcript : undefined;
+      if (transcript !== undefined) onText(transcript);
+    },
+    error: (event) => {
+      if (phaseRef.current === 'idle') return;
+      updatePhase('idle');
+      const kind = dictationErrorKind(event.error);
+      if (kind === 'permission') setNotice('denied');
+      else if (kind === 'language') {
+        recheckAfterErrorRef.current = true;
+        setChecks((count) => count + 1);
+      } else if (kind === 'failed') setNotice('failed');
+    },
   });
 
   const begin = async (): Promise<void> => {
@@ -139,7 +141,12 @@ export function useDictation(language: Language, onText: (text: string) => void,
       setNotice(permission === 'blocked' ? 'blocked' : 'denied');
       return;
     }
-    if (!startDictation(availability.locale)) {
+    const started = await startDictation(availability.locale);
+    if (attempt !== attemptRef.current) {
+      if (started) abortDictation();
+      return;
+    }
+    if (!started) {
       updatePhase('idle');
       setNotice('failed');
     }

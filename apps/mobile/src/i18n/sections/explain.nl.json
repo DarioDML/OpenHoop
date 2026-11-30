@@ -78,7 +78,7 @@
   "term.calories.body": "Calorieën worden geschat uit je hartslag en je gewicht, lengte, geslacht en leeftijd. Zonder volledig profiel is er geen schatting.",
   "term.steps.full": "Geteld door de band",
   "term.steps.line": "Stappen die de band vandaag telde.",
-  "term.steps.body": "Stappen die de bewegingssensor van de band telt. Als je Health Connect koppelt, kan dat aantal in de plaats komen.",
+  "term.steps.body": "Stappen die de bewegingssensor van de band telt. Als je {store} koppelt, kan dat aantal in de plaats komen.",
   "term.wearTime.full": "Tijd dat de band om je pols zat",
   "term.wearTime.line": "Hoe lang de band vandaag om je pols zat.",
   "term.wearTime.body": "Hoe lang de band volgens zichzelf vandaag om je pols zat. Getallen zoals HRV en Belasting hebben de band om je pols nodig.",
