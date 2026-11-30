@@ -42,7 +42,7 @@ export function WelcomeSheet({ page, top, bottomPad, scrolls, title, body, notic
       <ScrollView style={{ flex: 1 }} scrollEnabled={scrolls} showsVerticalScrollIndicator={scrolls} bounces={false} overScrollMode="never" testID={`${id}-scroll`}>
         <View style={{ paddingHorizontal: gutter, gap: spacing.sm }} onLayout={(event) => onMeasure(page, 'text', event.nativeEvent.layout.height)} testID={`${id}-text`}>
           <View ref={headerRef} accessible accessibilityRole="header" accessibilityLabel={title}>
-            <AppText variant="h1" textBreakStrategy="balanced">
+            <AppText variant="h1" textBreakStrategy="simple">
               {title}
             </AppText>
           </View>

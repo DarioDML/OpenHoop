@@ -32,11 +32,11 @@ interface Props {
 }
 
 export function ExamplePills({ pills, height, scale, testID }: Props): ReactElement {
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
   return (
     <View testID={testID} style={{ flexDirection: 'row', justifyContent: 'center', gap: GAP }}>
       {pills.map(({ label, value }) => (
-        <View key={label} style={{ height, paddingHorizontal: SIDE, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, flexDirection: 'row', alignItems: 'center', gap: GAP }}>
+        <View key={label} style={{ height, paddingHorizontal: SIDE, borderRadius: radius.pill, backgroundColor: dark ? colors.surfaceAlt : colors.surface, flexDirection: 'row', alignItems: 'center', gap: GAP }}>
           <AppText variant="label" muted allowFontScaling={false} style={{ fontFamily: fonts.regular, fontWeight: '400', fontSize: HERO_TEXT.pillLabel.size * scale, lineHeight: HERO_TEXT.pillLabel.line * scale }}>
             {label}
           </AppText>
