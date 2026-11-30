@@ -54,10 +54,16 @@ async function serve(socket: Socket): Promise<void> {
   let writes = 0;
 
   const disconnect = async (): Promise<void> => {
-    for (const unsubscribe of unsubscribers.values()) await unsubscribe().catch(() => undefined);
+    for (const stop of unsubscribers.values()) await stop().catch(() => undefined);
     unsubscribers.clear();
     if (connected) await band.disconnect();
     connected = false;
+  };
+
+  const unsubscribe = async (uuid: string): Promise<void> => {
+    const stop = unsubscribers.get(uuid);
+    unsubscribers.delete(uuid);
+    if (typeof stop === 'function') await stop();
   };
 
   const ensureConnected = async (): Promise<void> => {
@@ -81,11 +87,10 @@ async function serve(socket: Socket): Promise<void> {
       writes += 1;
       await band.write(service, uuid, fromHex(request.hex ?? ''));
     } else if (request.op === 'subscribe') {
-      await unsubscribers.get(uuid)?.();
+      await unsubscribe(uuid);
       unsubscribers.set(uuid, await band.subscribe(service, uuid, (data) => socket.write(`${JSON.stringify({ uuid, hex: toHex(data) })}\n`)));
     } else {
-      await unsubscribers.get(uuid)?.();
-      unsubscribers.delete(uuid);
+      await unsubscribe(uuid);
     }
   };
 
