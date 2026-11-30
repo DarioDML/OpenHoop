@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useState, type ReactElement } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS, mean, type Baseline, type MetricKey } from '@/data/derived';
@@ -19,9 +19,10 @@ import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { METRIC_SLUGS, METRIC_SPECS, VITAL_OF_METRIC, vitalRoute, type MetricSlug } from '@/ui/daily/metrics';
 import { withDay } from '@/ui/daily/useDayParam';
-import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
+import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { ProgressDots } from '@/ui/explain/ProgressDots';
+import { missingStatus } from '@/ui/explain/whyText';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { hubTileText, type HubInput, type HubTileId, type HubTileText } from '@/ui/health/hubTiles';
 import { useLiveHeartRate } from '@/ui/health/useLiveHeartRate';
@@ -92,8 +93,9 @@ interface VitalRowProps {
 }
 
 function VitalRow({ metric, row, subtitle, target, href, series }: VitalRowProps): ReactElement {
-  const { t } = useT();
+  const { t, language } = useT();
   const { colors } = useTheme();
+  const missing = useMissing(target);
   const look = VITAL_TONE[metric];
   const { fg, bg } = look.tone(colors);
   const slug = VITAL_OF_METRIC[metric];
@@ -101,19 +103,29 @@ function VitalRow({ metric, row, subtitle, target, href, series }: VitalRowProps
   const name = termName(METRIC_SPECS[metric].term, t);
   const points = series.filter((v) => v !== null).length;
   const hint = TERMS[METRIC_SPECS[metric].term].hint;
+  const shown = row.value === null || subtitle === null ? null : subtitle;
+  const status = missing === null ? t('why.noNumber') : missingStatus(t, language, missing, 'row');
+  const open = (): void => router.push(href);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={() => router.push(href)} testID={testID} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+    <Pressable accessible={false} onPress={open} testID={testID} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name}. ${shown ?? status}`}
+        onPress={open}
+        testID={`${testID}-open`}
+        style={({ pressed }) => [StyleSheet.absoluteFill, { borderRadius: radius.sm, backgroundColor: pressed ? colors.surfaceAlt : 'transparent' }]}
+      />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 68, paddingVertical: spacing.sm }}>
         <View style={{ width: 36, height: 36, borderRadius: radius.sm, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={look.icon} color={fg} size={18} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <MetricName target={target} label={name} variant="bodyStrong" muted={false} testID={`${testID}-name`} />
-          {row.value === null || subtitle === null ? (
+          {shown === null ? (
             <MissingValue target={target} testID={testID} />
           ) : (
-            <AppText variant="label" muted numeric testID={`${testID}-sub`}>
-              {subtitle}
+            <AppText variant="label" muted numeric importantForAccessibility="no" testID={`${testID}-sub`}>
+              {shown}
             </AppText>
           )}
           {hint === null ? null : (
@@ -181,6 +193,7 @@ export default function HealthScreen() {
     units,
     today: todayIso(new Date(Date.now())),
     observedMaxHr: observedMaxHr?.bpm ?? null,
+    viewedDay: pastDay,
   };
   const tileText = (id: HubTileId): string => joinTile(hubTileText(id, input, { t, language }));
 

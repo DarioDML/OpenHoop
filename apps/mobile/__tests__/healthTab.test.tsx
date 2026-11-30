@@ -1,10 +1,12 @@
 import type { EcgSummary } from '@openhoop/core';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { createFixtureDays, createFixtureDevice, createFixtureSettings } from '@/data/fixtureSource';
+import { stressForDay } from '@/data/stressDerived';
 import { translate } from '@/i18n';
+import { formatNumber } from '@/lib/format';
 import { lightColors } from '@/ui/theme';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
@@ -111,6 +113,47 @@ describe('Health opens on Month', () => {
       await act(async () => fireEvent.press(screen.getByTestId(id)));
       expect(mockPush).toHaveBeenLastCalledWith(href);
     }
+  });
+
+  it('the Stress row shows the score of the day it opens', async () => {
+    const scores = days.map((d) => stressForDay(d).latest?.score ?? null);
+    const newest = scores.findLast((score) => score !== null) ?? null;
+    const at = scores.findLastIndex((score, i) => score !== null && i < days.length - 1 && formatNumber(score, 1, 'en') !== formatNumber(newest ?? 0, 1, 'en'));
+    const score = scores[at] ?? null;
+    if (score === null) throw new Error('fixture has no second stress score');
+    mockParams = { day: days[at]?.day ?? '' };
+    await render(withAppData(<HealthScreen />, 'en'));
+    expect(screen.getByTestId('health-row-stress')).toHaveTextContent(formatNumber(score, 1, 'en'), { exact: false });
+    await act(async () => fireEvent.press(screen.getByTestId('health-row-stress')));
+    expect(mockPush).toHaveBeenCalledWith(`/health/stress?day=${days[at]?.day ?? ''}`);
+  });
+
+  it('a vital row is one button with its value and range, and its name is another', async () => {
+    await render(withAppData(<HealthScreen />, 'en'));
+    const row = screen.getByTestId('health-vital-hrv');
+    expect(row.props.accessible).toBe(false);
+    const open = within(row).getByTestId('health-vital-hrv-open');
+    expect(open.props.accessibilityRole).toBe('button');
+    expect(open.props.accessibilityLabel).toMatch(/^HRV\. Avg \d+ ms · range \d+–\d+$/);
+    expect(within(open).queryByTestId('health-vital-hrv-name')).toBeNull();
+    const name = within(row).getByTestId('health-vital-hrv-name');
+    expect(name.props.accessibilityRole).toBe('button');
+    expect(name.props.accessibilityLabel).toMatch(/^What is /);
+    expect(within(row).getByTestId('health-vital-hrv-sub').props.importantForAccessibility).toBe('no');
+    await act(async () => fireEvent.press(open));
+    expect(mockPush).toHaveBeenCalledWith('/health/vital/hrv');
+    mockPush.mockClear();
+    await act(async () => fireEvent.press(name));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByTestId('about-sheet')).toBeTruthy();
+  });
+
+  it('a vital row without a value says why, with the reason as its own button', async () => {
+    await render(withAppData(<HealthScreen />, 'en', { days: [] }));
+    const row = screen.getByTestId('health-vital-hrv');
+    const reason = screen.getByTestId('health-vital-hrv-reason').props.children.replace(' ›', '');
+    expect(within(row).getByTestId('health-vital-hrv-open').props.accessibilityLabel).toMatch(new RegExp(`\\. ${reason}$`));
+    expect(within(row).getByTestId('health-vital-hrv-why').props.accessibilityRole).toBe('button');
   });
 
   it('shows skin temperature in °F with imperial units', async () => {

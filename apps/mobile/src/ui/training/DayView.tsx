@@ -200,7 +200,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
               ? t('training.activeMinutes.none')
               : t(today.isToday ? 'training.activeMinutes.sub' : 'training.activeMinutes.subDay', { today: fmt(activeToday), week: fmt(activeWeek ?? activeToday), low: WHO_WEEKLY_MINUTES.low, high: WHO_WEEKLY_MINUTES.high })
           }
-          href={{ pathname: '/health/pillar', params: { id: 'activity' } }}
+          href="/health/body-age?sheet=pillar&id=activity"
         />
       </ListGroup>
 

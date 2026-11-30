@@ -202,3 +202,11 @@ describe('Find', () => {
     expect(screen.getByTestId('find-setting-units')).toHaveTextContent(translate('nl', 'set.units'), { exact: false });
   });
 });
+
+describe('values in Find', () => {
+  it('shows blood oxygen with one decimal, like its page', async () => {
+    const days = createFixtureDays(FIXTURE_NOW).map((d) => ({ ...d, spo2: { ...d.spo2, value: 96.4, reason: null } }));
+    await render(withAppData(<FindScreen />, 'en', { days }));
+    expect(screen.getByTestId('metric-spo2')).toHaveTextContent('96.4', { exact: false });
+  });
+});
