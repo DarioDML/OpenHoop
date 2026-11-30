@@ -1,6 +1,7 @@
 // Check builds only. Replaces CoreBluetooth under react-native-ble-manager with Nordic's CoreBluetoothMock and
 // hands every request to the simulated band that serve-band.mts runs on the same machine.
 import CoreBluetoothMock
+import Darwin
 import Foundation
 
 public typealias CBCentralManager = CBMCentralManager
@@ -63,14 +64,14 @@ private struct BandNotification: Decodable {
   let hex: String
 }
 
-private final class BandDelegate: NSObject, CBMPeripheralSpecDelegate, StreamDelegate {
+private final class BandDelegate: NSObject, CBMPeripheralSpecDelegate {
   private static let port = 5099
   private static let mtu = 185
   private static let identifier = UUID(uuidString: "0A9E5C1B-7D34-4C55-9C1B-5A1D00000001") ?? UUID()
   private static let refusals = 2
 
-  private var input: InputStream?
-  private var output: OutputStream?
+  private var connection: Int32 = -1
+  private var incoming: DispatchSourceRead?
   private var buffer = Data()
   private var characteristics: [String: CBMCharacteristicMock] = [:]
   private var values: [String: Data] = [:]
@@ -79,24 +80,31 @@ private final class BandDelegate: NSObject, CBMPeripheralSpecDelegate, StreamDel
   private let writing = DispatchQueue(label: "openhoop.mock-band")
 
   func start() {
-    var readStream: Unmanaged<CFReadStream>?
-    var writeStream: Unmanaged<CFWriteStream>?
-    CFStreamCreatePairWithSocketToHost(nil, "127.0.0.1" as CFString, UInt32(Self.port), &readStream, &writeStream)
-    let input = readStream?.takeRetainedValue() as InputStream?
-    let output = writeStream?.takeRetainedValue() as OutputStream?
-    self.input = input
-    self.output = output
-    input?.open()
-    output?.open()
-    guard let line = blockingLine(), let hello = try? JSONDecoder().decode(BandHello.self, from: line) else {
-      NSLog("MockBand: no simulated band on port \(Self.port)")
+    connection = open()
+    guard connection >= 0, let line = blockingLine(), let hello = try? JSONDecoder().decode(BandHello.self, from: line) else {
+      NSLog("MockBand: no simulated band on port \(Self.port), errno \(errno)")
       CBMCentralManagerMock.simulateInitialState(.poweredOn)
       return
     }
+    NSLog("MockBand: \(hello.name) with \(hello.services.count) services")
     simulate(hello)
-    input?.delegate = self
-    input?.schedule(in: .main, forMode: .common)
-    drain()
+    let source = DispatchSource.makeReadSource(fileDescriptor: connection, queue: .main)
+    source.setEventHandler { [weak self] in self?.drain() }
+    source.resume()
+    incoming = source
+  }
+
+  private func open() -> Int32 {
+    let descriptor = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+    var address = sockaddr_in()
+    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_port = in_port_t(Self.port).bigEndian
+    address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+    let result = withUnsafePointer(to: &address) { pointer in
+      pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+    }
+    return result == 0 ? descriptor : -1
   }
 
   private func simulate(_ hello: BandHello) {
@@ -143,16 +151,16 @@ private final class BandDelegate: NSObject, CBMPeripheralSpecDelegate, StreamDel
     characteristics.first { $0.value.uuid == characteristic.uuid }?.key
   }
 
-  func stream(_ aStream: Stream, handle eventCode: Stream.Event) {
-    if eventCode.contains(.hasBytesAvailable) { drain() }
-  }
-
   private func drain() {
-    guard let input else { return }
     var chunk = [UInt8](repeating: 0, count: 65_536)
-    while input.hasBytesAvailable {
-      let count = input.read(&chunk, maxLength: chunk.count)
-      if count <= 0 { break }
+    while true {
+      let count = Darwin.recv(connection, &chunk, chunk.count, MSG_DONTWAIT)
+      if count == 0 {
+        NSLog("MockBand: the simulated band went away")
+        incoming?.cancel()
+        break
+      }
+      if count < 0 { break }
       buffer.append(contentsOf: chunk[0..<count])
     }
     while let line = nextLine() {
@@ -180,21 +188,20 @@ private final class BandDelegate: NSObject, CBMPeripheralSpecDelegate, StreamDel
     var chunk = [UInt8](repeating: 0, count: 4_096)
     while true {
       if let line = nextLine() { return line }
-      guard let count = input?.read(&chunk, maxLength: chunk.count), count > 0 else { return nil }
+      let count = Darwin.recv(connection, &chunk, chunk.count, 0)
+      guard count > 0 else { return nil }
       buffer.append(contentsOf: chunk[0..<count])
     }
   }
 
   private func send(_ message: [String: String]) {
     guard let json = try? JSONSerialization.data(withJSONObject: message) else { return }
-    writing.async { [weak self] in
+    let descriptor = connection
+    writing.async {
       let bytes = [UInt8](json) + [0x0a]
       var sent = 0
       while sent < bytes.count {
-        let count = bytes[sent...].withUnsafeBufferPointer { pointer -> Int in
-          guard let base = pointer.baseAddress else { return -1 }
-          return self?.output?.write(base, maxLength: pointer.count) ?? -1
-        }
+        let count = bytes[sent...].withUnsafeBytes { Darwin.send(descriptor, $0.baseAddress, $0.count, 0) }
         if count <= 0 { return }
         sent += count
       }

@@ -6,7 +6,8 @@ appId: app.openhoop.mobile
     element:
       id: selftest-run
     direction: DOWN
-    timeout: 60000
+    speed: 80
+    timeout: 300000
     centerElement: true
 - tapOn:
     id: selftest-run

@@ -45,6 +45,7 @@ async function hello(): Promise<string> {
 }
 
 async function serve(socket: Socket): Promise<void> {
+  console.log('the app connected');
   const unsubscribers = new Map<string, () => Promise<void>>();
   const serviceOf = new Map<string, string>();
   let connected = false;
