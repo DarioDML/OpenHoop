@@ -1,8 +1,9 @@
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import { View } from 'react-native';
 
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { openTab } from '@/lib/openTab';
 import { AppText } from '@/ui/AppText';
 import { Chip } from '@/ui/Chip';
 import type { IconName } from '@/ui/Icon';
@@ -69,7 +70,7 @@ export function StatesBoard() {
                 title={t(example.title, example.params)}
                 body={t(example.body, example.params)}
                 actionLabel={action ? t(action.label) : undefined}
-                onAction={action ? () => router.push(action.route) : undefined}
+                onAction={action ? () => openTab(action.route) : undefined}
               />
             </View>
           );

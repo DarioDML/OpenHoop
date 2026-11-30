@@ -1,4 +1,7 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { useCallback } from 'react';
+
+import { isTabHref } from '@/lib/openTab';
 
 export type RedirectTarget =
   | '/'
@@ -38,7 +41,13 @@ export function useKeptParams(omit: readonly string[] = []): Record<string, stri
   return omit.length === 0 ? params : Object.fromEntries(Object.entries(params).filter(([key]) => !omit.includes(key)));
 }
 
+function RedirectToTab({ href }: { href: Href }): null {
+  useFocusEffect(useCallback(() => router.dismissTo(href), [href]));
+  return null;
+}
+
 export function RedirectWithParams({ to, extra, omit = [] }: Props) {
   const kept = useKeptParams(omit);
-  return <Redirect href={{ pathname: to, params: extra === undefined ? kept : { ...kept, ...extra } }} />;
+  const href: Href = { pathname: to, params: extra === undefined ? kept : { ...kept, ...extra } };
+  return isTabHref(href) ? <RedirectToTab href={href} /> : <Redirect href={href} />;
 }

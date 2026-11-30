@@ -1,5 +1,5 @@
 import type { DayRecord, StageEpochRow } from '@openhoop/core';
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import { useRef, type ComponentRef, type ReactElement } from 'react';
 import { Pressable, View, type LayoutChangeEvent, type ScrollView } from 'react-native';
 
@@ -19,6 +19,7 @@ import { useWeightKg } from '@/data/useWeight';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
+import { openTab } from '@/lib/openTab';
 import { unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { CalculationCard } from '@/ui/calculation/CalculationCard';
@@ -213,7 +214,7 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
 
   const go = (to: Href): void => {
     onClose();
-    router.push(to);
+    openTab(to);
   };
 
   const onWhatLayout = (event: LayoutChangeEvent): void => {

@@ -25,6 +25,7 @@ import { countKey, type TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { formatLoad } from '@/lib/loadDisplay';
+import { openTab } from '@/lib/openTab';
 import { formatTemperature, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -196,7 +197,7 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
         tile={tile(colors, 'load', 'info')}
         title={t('evening.load.title', { value: formatLoad(load.value, language) })}
         sub={loadSub()}
-        onPress={() => router.push({ pathname: '/training', params: { day: day.day, range: 'day' } })}
+        onPress={() => openTab({ pathname: '/training', params: { day: day.day, range: 'day' } })}
         right={mark === null ? null : <TonePill label={t(mark.key)} tone={mark.tone} testID="behaviour-load-mark" />}
       />,
     );
@@ -231,7 +232,7 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
         tile={tile(colors, 'run', 'info')}
         title={t('brief.workouts', { count: workouts.length })}
         sub={t('evening.workouts.sub')}
-        onPress={() => router.push({ pathname: '/training', params: { day: day.day, range: 'day' } })}
+        onPress={() => openTab({ pathname: '/training', params: { day: day.day, range: 'day' } })}
       />,
     );
   }

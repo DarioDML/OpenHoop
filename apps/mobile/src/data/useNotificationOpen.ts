@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import { targetOf } from '@/lib/notificationTargets';
+import { openTab } from '@/lib/openTab';
 
 import { useAppData } from './context';
 import { expoNotifier } from './notifier';
@@ -15,7 +16,7 @@ export function useNotificationOpen(): void {
           router.push('/notifications');
           return;
         }
-        router.push(targetOf(kind));
+        openTab(targetOf(kind));
         if (id !== null) void refreshNotifications().then(() => markInboxRead([id]));
       }),
     [refreshNotifications, markInboxRead],

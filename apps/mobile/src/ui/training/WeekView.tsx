@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -12,6 +11,7 @@ import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
 import { displayLoadThreshold, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
+import { openTab } from '@/lib/openTab';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { ChartLegend, DualLineChart } from '@/ui/DualLineChart';
@@ -68,7 +68,7 @@ function DailyBlocks({ week, start, loads, readiness, fmt }: DailyBlocksProps) {
   const open = (i: number): void => {
     const day = addDays(start, i);
     setViewDay(day);
-    router.push({ pathname: '/', params: { day } });
+    openTab({ pathname: '/', params: { day } });
   };
   const block = (value: number | null, fill: string, text: string | undefined, testID: string, textTestID: string, shown: string) => (
     <View

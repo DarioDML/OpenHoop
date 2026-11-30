@@ -1,6 +1,7 @@
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import { Children, isValidElement, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import { openTab } from '@/lib/openTab';
 
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -71,7 +72,7 @@ export function ListRow({ title, subtitle, icon, leading, right, chip, value, hr
       {title}
     </AppText>
   );
-  const press = onPress ?? (href ? () => router.push(href) : undefined);
+  const press = onPress ?? (href ? () => openTab(href) : undefined);
   const showChevron = chevron ?? press !== undefined;
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: subtitle ? 68 : 56, paddingVertical: spacing.md, opacity: disabled ? 0.5 : 1 }}>

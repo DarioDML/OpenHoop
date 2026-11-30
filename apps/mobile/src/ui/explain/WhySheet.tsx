@@ -6,6 +6,7 @@ import { useAppData } from '@/data/context';
 import { detailFor } from '@/data/detailSheet';
 import type { MissingExplanation } from '@/data/explainMissing';
 import { useT } from '@/i18n/useT';
+import { openTab } from '@/lib/openTab';
 import { AppText } from '@/ui/AppText';
 import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
@@ -93,7 +94,7 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
           variant={text.profileLink ? 'secondary' : 'primary'}
           onPress={() => {
             onClose();
-            router.push(href);
+            openTab(href);
           }}
           testID="why-open"
         />

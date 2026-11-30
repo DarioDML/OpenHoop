@@ -1,5 +1,5 @@
 import type { DayRecord } from '@openhoop/core';
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -9,6 +9,7 @@ import { rangeStatus } from '@/data/derived';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { openTab } from '@/lib/openTab';
 import { AppHeader } from '@/ui/AppHeader';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -98,7 +99,7 @@ export function StatRow({ label, value, caption, right, href, explain, testID }:
       ) : null}
     </View>
   );
-  const press = target ? () => detail(target) : href ? () => router.push(href) : null;
+  const press = target ? () => detail(target) : href ? () => openTab(href) : null;
   if (press === null) return <View testID={testID}>{body}</View>;
   return (
     <Pressable testID={testID} accessible={href !== undefined} accessibilityRole="button" accessibilityLabel={label} onPress={press} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
@@ -149,7 +150,7 @@ export function NoDataPage({ title, body, tabRoot = false, testID }: { title: st
   const { t } = useT();
   return (
     <Page title={title} tabRoot={tabRoot} testID={testID}>
-      <StateCard icon="calendar" tone="neutral" title={t('daily.noDataTitle')} body={body} actionLabel={t('daily.backToToday')} onAction={() => router.replace('/')} />
+      <StateCard icon="calendar" tone="neutral" title={t('daily.noDataTitle')} body={body} actionLabel={t('daily.backToToday')} onAction={() => openTab('/')} />
     </Page>
   );
 }

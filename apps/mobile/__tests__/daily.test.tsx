@@ -466,7 +466,7 @@ describe('Home sub-screens', () => {
   it('picks a day from the calendar', async () => {
     await render(withAppData(<DatePickerScreen />));
     await fireEvent.press(screen.getByTestId(`cal-${previous?.day}`));
-    expect(mockReplace).toHaveBeenCalledWith(`/?day=${previous?.day}`);
+    expect(mockPush).toHaveBeenCalledWith(`/?day=${previous?.day}`);
   });
 
   it('marks the day being viewed, goes back to today and keeps the hint', async () => {
@@ -477,7 +477,7 @@ describe('Home sub-screens', () => {
     expect(screen.getByText(/^Only days with data can be opened/)).toBeTruthy();
     expect(screen.getByTestId('date-picker-close')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('picker-today'));
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockPush).toHaveBeenCalledWith('/');
   });
 
   it('writes the dashboard layout and keeps a previous layout', async () => {

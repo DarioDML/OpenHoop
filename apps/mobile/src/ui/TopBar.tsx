@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useT } from '@/i18n/useT';
+import { openTab } from '@/lib/openTab';
 
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -19,7 +20,7 @@ interface Props {
 
 export function goBack(): void {
   if (router.canGoBack()) router.back();
-  else router.replace('/');
+  else openTab('/');
 }
 
 export function TopBar({ title, back = true, onBack, close = false, right, center }: Props) {

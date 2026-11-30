@@ -10,6 +10,7 @@ import { formatClock } from '@/lib/format';
 import { localDay, type AlertKind, type InboxEntry } from '@/lib/notificationPlan';
 import { targetOf } from '@/lib/notificationTargets';
 import { alertText } from '@/lib/notificationText';
+import { openTab } from '@/lib/openTab';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button, Segmented } from '@/ui/controls';
@@ -152,7 +153,7 @@ export default function NotificationsScreen() {
   const markAll = anyUnread ? { label: t('home.notif.markAllRead'), onPress: () => void markInboxRead() } : undefined;
   const open = (entry: InboxEntry): void => {
     if (!entry.read) void markInboxRead([entry.id]);
-    router.push(targetOf(entry.kind));
+    openTab(targetOf(entry.kind));
   };
 
   return (

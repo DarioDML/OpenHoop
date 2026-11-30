@@ -1,5 +1,5 @@
 import type { DayRecord } from '@openhoop/core';
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
@@ -13,6 +13,7 @@ import type { Language } from '@/data/types';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { displayLoadRange, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
+import { openTab } from '@/lib/openTab';
 import { AppText } from '@/ui/AppText';
 import { Num } from '@/ui/Num';
 import { heroRingSize, useLayout } from '@/ui/layout';
@@ -80,7 +81,7 @@ export function HeroRing({
         testID={testID}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        onPress={() => (explainable ? why(explain) : router.push(href))}
+        onPress={() => (explainable ? why(explain) : openTab(href))}
         style={{ alignItems: 'center', minHeight: 44, minWidth: 44 }}>
         <Ring
           size={size}
@@ -145,7 +146,7 @@ export function HeroRing({
         testID={`${testID}-label`}
         accessibilityRole="button"
         accessibilityLabel={label}
-        onPress={() => router.push(href)}
+        onPress={() => openTab(href)}
         style={{ alignSelf: 'stretch', minHeight: 44, justifyContent: 'center' }}>
         <AppText
           variant="cap"
@@ -209,7 +210,7 @@ function CompactStat({ label, value, unit, href, explain, caption = null, testID
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={() => (value === null ? why(explain) : router.push(href))}
+      onPress={() => (value === null ? why(explain) : openTab(href))}
       style={{ gap: 2, minHeight: 44, justifyContent: 'center' }}>
       <AppText variant="capSmall" muted>
         {label}

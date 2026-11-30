@@ -5,6 +5,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
+import { openTab } from '@/lib/openTab';
 import { AppText } from '@/ui/AppText';
 import { Chip } from '@/ui/Chip';
 import { fitArt, useLayout } from '@/ui/layout';
@@ -42,7 +43,7 @@ export default function WelcomeScreen() {
     } catch {
       return;
     }
-    router.replace('/');
+    openTab('/');
   };
 
   const rings: RingSpec[] = [

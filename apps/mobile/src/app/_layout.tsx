@@ -7,6 +7,7 @@ import { CoachProvider } from '@/coach/CoachProvider';
 import { LiveProvider } from '@/data/LiveProvider';
 import { useNotificationOpen } from '@/data/useNotificationOpen';
 import { ViewRangeProvider } from '@/data/ViewRangeProvider';
+import { PageTracker } from '@/lib/openTab';
 import { StravaProvider } from '@/strava/StravaProvider';
 import { ExplainProvider } from '@/ui/explain/ExplainProvider';
 import { useAppFonts } from '@/ui/fonts';
@@ -41,6 +42,7 @@ function RootStack() {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={dark ? 'light' : 'dark'} />
+      <PageTracker />
       <Stack screenOptions={{ headerShown: false, presentation: 'card', contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" />
         {SHEET_ROUTES.map((name) => (
