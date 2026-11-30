@@ -23,6 +23,7 @@ interface Props {
 const OUTER_STROKE = 3;
 const RING_STROKE = 10;
 const RING_INSET = 15;
+const CAPTION_WIDTH_RATIO = 0.55;
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -89,11 +90,19 @@ export function LoadRing({ value, aim, caption, reason = null, size = 220, numbe
           {reasonLabel(reason)}
         </AppText>
       ) : (
-        <View style={{ alignItems: 'center', gap: 8 }}>
+        <View style={{ alignItems: 'center', gap: 4 }}>
           <Num size={numberSize} maxFontSizeMultiplier={1}>
             {shown}
           </Num>
-          <AppText variant="cap" muted maxFontSizeMultiplier={1.2}>
+          <AppText
+            variant="cap"
+            muted
+            testID={testID === undefined ? undefined : `${testID}-caption`}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            maxFontSizeMultiplier={1.2}
+            style={{ maxWidth: Math.round(size * CAPTION_WIDTH_RATIO), letterSpacing: 0.4, textAlign: 'center' }}>
             {caption}
           </AppText>
         </View>

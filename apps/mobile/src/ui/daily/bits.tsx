@@ -85,7 +85,7 @@ export function StatRow({ label, value, caption, below, right, href, explain, te
           </AppText>
         ) : null}
         {below ? (
-          <View testID={testID ? `${testID}-below` : undefined} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 }}>
+          <View testID={testID ? `${testID}-below` : undefined} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2, marginBottom: spacing.sm }}>
             {below}
           </View>
         ) : null}

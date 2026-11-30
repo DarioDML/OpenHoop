@@ -200,7 +200,23 @@ describe('phone check of 30 November', () => {
     expect(within(stepper).queryByTestId('streak-chip')).toBeNull();
   });
 
-  it('keeps the stepper in one row on today, between the side groups', async () => {
+  it.each(LANGUAGES.flatMap((language) => [1, 1.3].map((fontScale) => [language, fontScale] as const)))('gives the stepper its own row on a narrow phone, also on today, so TODAY keeps its size in %s at font %s', async (language, fontScale) => {
+    Object.assign(mockWindow, { width: 360, height: 780, fontScale });
+    jest.useFakeTimers({ now: FIXTURE_NOW });
+    await render(withAppData(<HomeScreen />, language, { days }));
+    expect(within(screen.getByTestId('header-stepper')).getByTestId('day-label')).toBeTruthy();
+    expect(within(screen.getByTestId('header-top')).queryByTestId('day-label')).toBeNull();
+  });
+
+  it.each(LANGUAGES)('keeps the Load ring caption inside the ring in %s', async (language) => {
+    mockParams = { day: past };
+    await render(withAppData(<TrainingScreen />, language, { days }));
+    const caption = screen.getByTestId('ring-load-detail-caption');
+    expect(caption.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(Number(StyleSheet.flatten(caption.props.style).maxWidth)).toBeLessThanOrEqual(124);
+  });
+
+  it('keeps the stepper in one row on today on a wide screen, between the side groups', async () => {
     jest.useFakeTimers({ now: FIXTURE_NOW });
     await render(withAppData(<HomeScreen />, 'en', { days }));
     expect(within(screen.getByTestId('header-top')).getByTestId('day-label')).toBeTruthy();
@@ -215,6 +231,7 @@ describe('phone check of 30 November', () => {
       const below = screen.getByTestId(`${id}-below`);
       expect(within(below).getByTestId(`${id}-level`)).toBeTruthy();
       expect(within(screen.getByTestId(`${id}-name-column`)).getByTestId(`${id}-below`)).toBeTruthy();
+      expect(Number(StyleSheet.flatten(below.props.style).marginBottom)).toBeGreaterThanOrEqual(spacing.sm);
     }
   });
 

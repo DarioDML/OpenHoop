@@ -16,6 +16,8 @@ import { radius, useTheme } from '@/ui/theme';
 
 export const TODAY_RANGES: ViewRangeOptions = { ranges: ['day'], defaultRange: 'day' };
 
+const ONE_ROW_TEXT_WIDTH = 400;
+
 interface Props {
   day: string;
 }
@@ -43,11 +45,11 @@ export function HomeHeader({ day }: Props) {
   const { days, inbox } = useAppData();
   const { setDay } = useViewRange(TODAY_RANGES);
   const { first, latest } = useViewBounds();
-  const { compact } = useLayout();
+  const { compact, textWidth } = useLayout();
   const unread = unreadCount(inbox);
   const streak = wearStreak(days);
   const isToday = day === todayIso(new Date());
-  const ownRow = !isToday;
+  const ownRow = !isToday || textWidth < ONE_ROW_TEXT_WIDTH;
   const dayLabel = isToday ? t('common.today') : formatLongDay(day, language);
   const side = compact || ownRow ? { flexGrow: 1, flexShrink: 0 } : { flex: 1 };
   const stepper = (
