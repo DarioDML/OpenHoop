@@ -54,7 +54,7 @@ describe('Band page', () => {
     expect(screen.getAllByText(/72%/)).toHaveLength(1);
     expect(screen.getAllByText(/50\.36\.2\.0/)).toHaveLength(1);
     expect(screen.getAllByText('Connected')).toHaveLength(1);
-    for (const label of ['Connection', 'Battery', 'Charging', 'Last sync', 'Waiting on the band', 'Wear', 'Time worn', 'History', 'Firmware', 'Restarts', 'Battery health', 'Signal strength']) {
+    for (const label of ['Connection', 'Band battery', 'Charging', 'Last sync', 'Waiting on the band', 'Wear', 'Time worn', 'History', 'Firmware', 'Restarts', 'Battery health', 'Signal strength']) {
       expect(screen.getAllByText(label)).toHaveLength(1);
     }
     expect(within(screen.getByTestId('band-status-firmware-text')).getByText('50.36.2.0 · signal processing 12.0.6')).toBeTruthy();
@@ -253,6 +253,7 @@ describe('Band page', () => {
     await render(withAppData(<BandScreen />, 'nl', { device: empty, days: [] }));
     expect(within(screen.getByTestId('band-verdict')).getByText('Band niet verbonden')).toBeTruthy();
     expect(within(screen.getByTestId('band-status-battery-health')).getByText('De band meldt dit niet')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-battery')).getByText('Batterij band')).toBeTruthy();
     expect(within(screen.getByTestId('danger-entry')).getByText('Niet gebouwd')).toBeTruthy();
     expect(within(screen.getByTestId('pair-link')).getByText('Een band koppelen')).toBeTruthy();
   });
