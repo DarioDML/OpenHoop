@@ -93,7 +93,7 @@ export function HomeHeader({ days, index }: Props) {
           testID="bell"
           accessibilityRole="button"
           accessibilityLabel={unread > 0 ? t('home.notif.bellUnread', { count: unread }) : t('home.notifications')}
-          onPress={() => router.push('/home/notifications')}
+          onPress={() => router.push('/notifications')}
           hitSlop={{ left: 6, right: 6 }}
           style={{ width: 32, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="bell" color={colors.textMuted} size={20} />

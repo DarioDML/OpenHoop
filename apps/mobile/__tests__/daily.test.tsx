@@ -53,7 +53,7 @@ import MorningBriefScreen from '@/app/home/morning-brief';
 import EveningReviewScreen from '@/app/home/evening-review';
 import YouScreen from '@/app/you/index';
 import { latestShareHref } from '@/ui/daily/shareTarget';
-import NotificationsScreen from '@/app/home/notifications';
+import NotificationsScreen from '@/app/notifications';
 import WidgetsScreen from '@/app/home/widgets';
 import ReadinessScreen from '@/app/readiness/index';
 import JournalScreen from '@/app/journal/index';

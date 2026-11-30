@@ -12,7 +12,7 @@ export function useNotificationOpen(): void {
     () =>
       expoNotifier.onOpened(({ kind, id }) => {
         if (kind === null) {
-          router.push('/home/notifications');
+          router.push('/notifications');
           return;
         }
         router.push(targetOf(kind));

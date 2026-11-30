@@ -28,7 +28,7 @@ type PlainPath =
   | '/week'
   | '/home/morning-brief'
   | '/home/evening-review'
-  | '/home/notifications'
+  | '/notifications'
   | '/home/customize'
   | '/home/widgets'
   | '/health'
@@ -118,7 +118,7 @@ const AREA_OF: Readonly<Partial<Record<FindPath, Area>>> = {
   '/': 'today',
   '/home/morning-brief': 'today',
   '/home/evening-review': 'today',
-  '/home/notifications': 'today',
+  '/notifications': 'today',
   '/home/customize': 'today',
   '/home/widgets': 'today',
   '/week': 'today',
@@ -252,7 +252,7 @@ const PAGES: readonly PageSpec[] = [
   { id: 'month', label: 'plan.monthly.title', target: on('/week', { range: 'month' }), keywords: 'find.kw.month' },
   { id: 'brief', label: 'home.brief', target: at('/home/morning-brief'), keywords: 'find.kw.brief' },
   { id: 'evening', label: 'home.evening', target: at('/home/evening-review'), keywords: 'find.kw.evening' },
-  { id: 'notifications', label: 'home.notifications', target: at('/home/notifications'), keywords: 'find.kw.notifications' },
+  { id: 'notifications', label: 'home.notifications', target: at('/notifications'), keywords: 'find.kw.notifications' },
   { id: 'health', label: 'tabs.health', target: on('/health'), keywords: 'find.kw.health' },
   { id: 'heartRate', label: 'health.hr.title', target: at('/health/heart-rate'), keywords: 'find.kw.heartRate' },
   { id: 'ecg', label: 'health.metrics.ecg', target: at('/health/ecg'), keywords: 'find.kw.ecg', catalogueId: 'ecg' },

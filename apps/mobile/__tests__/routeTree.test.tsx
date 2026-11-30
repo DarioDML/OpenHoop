@@ -58,6 +58,8 @@ describe('route tree', () => {
     ['/more', 'more'],
     ['/community', 'community'],
     ['/find', 'find'],
+    ['/notifications', 'notifications'],
+    ['/home/notifications', 'home/notifications'],
     ['/settings/device', 'settings/device'],
     ['/band/raw', 'band/raw'],
     ['/band/diagnostics', 'band/diagnostics'],

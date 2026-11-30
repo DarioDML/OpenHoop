@@ -20,7 +20,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import NotificationsScreen from '@/app/home/notifications';
+import NotificationsScreen from '@/app/notifications';
 import PermissionsScreen from '@/app/onboarding/permissions';
 import AppSettingsScreen from '@/app/you/index';
 import { HomeHeader } from '@/ui/daily/HomeHeader';
@@ -140,6 +140,8 @@ describe('Bell on Home', () => {
   it('shows the unread count', async () => {
     await render(withAppData(<HomeHeader days={days} index={days.length - 1} />, 'en', { inbox: INBOX }));
     expect(screen.getByTestId('bell-badge')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('bell'));
+    expect(mockPush).toHaveBeenLastCalledWith('/notifications');
     expect(screen.getByLabelText('Notifications, 1 unread')).toBeTruthy();
   });
 
