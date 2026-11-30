@@ -176,6 +176,7 @@ describe('Load screen', () => {
     expect(screen.getByTestId('range-month')).toBeTruthy();
     expect(screen.getByTestId('load-level')).toHaveTextContent(/Cardio load only/);
     await fireEvent.press(screen.getByTestId('steps-card'));
+    await fireEvent.press(screen.getByTestId('detail-open'));
     expect(router.push).toHaveBeenCalledWith('/training/steps');
     await fireEvent.press(screen.getByTestId('load-target-card'));
     expect(router.push).toHaveBeenCalledWith('/training/target');

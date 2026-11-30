@@ -383,7 +383,7 @@ export default function BodyAgeScreen() {
         <IconButton
           icon="info"
           label={t('health.bodyAge.aboutLabel')}
-          onPress={() => explain.about({ term: 'bodyAge', index: days.length - 1, shown: null })}
+          onPress={() => explain.about({ term: 'bodyAge', index: days.length - 1, shown: null, href: null })}
           color={colors.text}
           testID="body-age-about"
         />

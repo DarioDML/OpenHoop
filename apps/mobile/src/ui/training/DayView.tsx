@@ -9,13 +9,14 @@ import { dayEntries, dayItems, dayStrength, dayTotals } from '@/data/activities'
 import { useAppData } from '@/data/context';
 import { sliceEndingAt } from '@/data/dailyDerived';
 import { addDays, weekStart } from '@/data/derived';
+import type { HeartRateStat } from '@/data/detailSheet';
 import { activeMinutesOf } from '@/data/healthspanDerived';
 import { durationS, finishedSessions } from '@/data/strength';
 import { termName } from '@/data/terms';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
-import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { CaloriesTile } from '@/ui/activity/CaloriesCard';
 import { entryHref, UndoBar } from '@/ui/activity/entries';
 import { StatRow, StatTile } from '@/ui/activity/parts';
@@ -57,7 +58,7 @@ export function DayHeader({ today, explainTarget }: { today: LoadToday; explainT
       : t('loadScreen.ring.day', { max: LOAD_DISPLAY_MAX });
   return (
     <View style={{ alignItems: 'center', gap: spacing.lg }}>
-      <LoadRing testID="ring-load-detail" value={today.value} aim={today.aim} caption={caption} reason={today.reason} onExplain={() => explain.why(explainTarget)} />
+      <LoadRing testID="ring-load-detail" value={today.value} aim={today.aim} caption={caption} reason={today.reason} onExplain={() => explain.detail(explainTarget)} />
       <View style={{ alignItems: 'center', gap: spacing.xs }}>
         <TargetPill view={today.view} hidden={today.targetsHidden} marker onPress={() => router.push('/training/target')} testID="load-target-pill" />
         {today.soFar && device.lastSyncAt !== null ? (
@@ -104,6 +105,10 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
   const weekMinutes = Math.round(weekSessions.reduce((sum, session) => sum + durationS(session, session.endedAt ?? session.startedAt), 0) / 60);
   const hrValue = (value: number | null): string => (value === null ? t('loadx.noValue') : fmt(value));
   const hrUnit = (value: number | null): string | undefined => (value === null ? undefined : t('unit.bpm'));
+  const hrTarget = (stat: HeartRateStat): ExplainTarget => {
+    const value = day.heartRate[stat];
+    return { term: 'heartRate', index, part: { kind: 'heartRate', stat }, shown: { value: value === null ? null : fmt(value), unit: t('unit.bpm'), reason: value === null ? 'no-data' : null }, href: withDayParam('/health/heart-rate', pastDay) };
+  };
 
   return (
     <>
@@ -150,15 +155,15 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
             {t('loadScreen.zones.unit')}
           </AppText>
         </View>
-        <ZoneRows zoneSeconds={day.zoneSeconds} testID="load-zone" />
+        <ZoneRows zoneSeconds={day.zoneSeconds} index={index} testID="load-zone" />
         <AppText variant="caption" muted>
           {t('load.zonesTotal', { time: formatDuration(t, zoneTotal) })}
         </AppText>
       </Card>
 
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <StepsTile steps={steps} goal={userData.stepsGoal} href={withDayParam('/training/steps', pastDay)} />
-        <CaloriesTile day={day} href={withDayParam('/training/calories', pastDay)} />
+        <StepsTile steps={steps} goal={userData.stepsGoal} href={withDayParam('/training/steps', pastDay)} index={index} />
+        <CaloriesTile day={day} href={withDayParam('/training/calories', pastDay)} index={index} />
       </View>
 
       <View style={{ gap: spacing.sm }} testID="training-hr">
@@ -179,9 +184,9 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           </AppText>
         </Pressable>
         <StatRow>
-          <StatTile label={t('loadx.hr.min')} value={hrValue(day.heartRate.min)} unit={hrUnit(day.heartRate.min)} unitBelow testID="hr-min" />
-          <StatTile label={t('loadx.hr.max')} value={hrValue(day.heartRate.max)} unit={hrUnit(day.heartRate.max)} unitBelow testID="hr-max" />
-          <StatTile label={t('loadx.hr.avg')} value={hrValue(day.heartRate.avg)} unit={hrUnit(day.heartRate.avg)} unitBelow testID="hr-avg" />
+          <StatTile label={t('loadx.hr.min')} value={hrValue(day.heartRate.min)} unit={hrUnit(day.heartRate.min)} unitBelow explain={hrTarget('min')} testID="hr-min" />
+          <StatTile label={t('loadx.hr.max')} value={hrValue(day.heartRate.max)} unit={hrUnit(day.heartRate.max)} unitBelow explain={hrTarget('max')} testID="hr-max" />
+          <StatTile label={t('loadx.hr.avg')} value={hrValue(day.heartRate.avg)} unit={hrUnit(day.heartRate.avg)} unitBelow explain={hrTarget('avg')} testID="hr-avg" />
         </StatRow>
       </View>
 
@@ -238,5 +243,5 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
 }
 
 export function loadExplainTarget(today: LoadToday, language: 'en' | 'nl'): ExplainTarget {
-  return { term: 'load', index: today.index, shown: { value: today.value === null ? null : formatLoad(today.value, language), unit: null, reason: today.reason } };
+  return { term: 'load', index: today.index, ...(today.value === null ? {} : { current: toDisplayLoad(today.value) }), shown: { value: today.value === null ? null : formatLoad(today.value, language), unit: null, reason: today.reason } };
 }

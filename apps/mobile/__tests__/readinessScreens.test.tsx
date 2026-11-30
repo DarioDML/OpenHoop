@@ -57,6 +57,7 @@ describe('Readiness screen', () => {
     await render(withAppData(<ReadinessScreen />, 'en', { days: past }));
     expect(screen.getByTestId('readiness-verdict')).toHaveTextContent('Your body has recovered well. A good day to push.');
     await fireEvent.press(screen.getByTestId('row-hrv'));
+    await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith(`/health/vital/hrv?day=${day}`);
     expect(screen.getByTestId('range-label')).toHaveTextContent(formatLongDay(day ?? '', 'en'));
   });
@@ -89,8 +90,10 @@ describe('Readiness screen', () => {
     expect(screen.getByTestId('row-hrv-caption')).toHaveTextContent(/^Baseline \d+ ms$/);
     expect(screen.getByTestId('row-hrv-chip')).toHaveTextContent(/^(= normal|↑ \d+% higher|↓ \d+% lower)$/);
     await fireEvent.press(screen.getByTestId('row-hrv'));
+    await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith('/health/vital/hrv');
     await fireEvent.press(screen.getByTestId('row-sleep'));
+    await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith('/sleep');
   });
 

@@ -140,6 +140,7 @@ describe('Sleep tab, Day view', () => {
     mockParams = { day: past.day };
     await show({ days });
     await fireEvent.press(screen.getByTestId('vital-hrv'));
+    await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith(`/health/vital/hrv?day=${past.day}`);
     await fireEvent.press(screen.getByTestId('link-edit-sleep'));
     expect(mockPush).toHaveBeenCalledWith(`/sleep/edit?day=${past.day}`);
@@ -303,6 +304,7 @@ describe('Sleep tab, review fixes', () => {
     const coverage = past.respiratoryRate.coverage;
     if (coverage !== null) expect(screen.getByTestId('kpi-resp')).toHaveTextContent(`${Math.round(coverage * 100)}%`, { exact: false });
     await fireEvent.press(screen.getByTestId('kpi-resp'));
+    await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith(`/health/vital/respiratory-rate?day=${past.day}`);
   });
 

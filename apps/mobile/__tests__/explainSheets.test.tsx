@@ -113,13 +113,14 @@ describe('explain sheets', () => {
 });
 
 describe('sheet layout from N3 and N4', () => {
-  it('puts the value beside its label, the level beside the method and closes from the round button', async () => {
+  it('puts the value with its label, the level beside the name and closes from the round button', async () => {
     await render(wrap(<Open mode="about" target={hrv} />));
     await fireEvent.press(screen.getByTestId('open'));
     const shown = within(screen.getByTestId('about-shown'));
     expect(shown.getByText('Your night')).toBeTruthy();
     expect(shown.getByText('46')).toBeTruthy();
-    expect(within(screen.getByTestId('about-level')).getByText('Level B')).toBeTruthy();
+    expect(within(screen.getByTestId('detail-level')).getByText('Level B')).toBeTruthy();
+    expect(within(screen.getByTestId('about-level')).getByText('How it is measured')).toBeTruthy();
     expect(screen.getByTestId('about-coach')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('about-sheet-close'));
     expect(screen.queryByTestId('about-sheet')).toBeNull();

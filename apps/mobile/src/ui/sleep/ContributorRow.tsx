@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { ContributorStatus } from '@/data/sleepDerived';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { WhyValue } from '@/ui/daily/bits';
-import type { ExplainTarget } from '@/ui/explain/ExplainProvider';
+import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
@@ -51,8 +51,14 @@ interface Props {
 export function ContributorRow({ icon, label, target, value, status, pending = false, last = false, level, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
+  const { detail } = useExplain();
   return (
-    <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border }}>
+    <Pressable
+      testID={testID}
+      accessible={false}
+      disabled={pending}
+      onPress={() => detail(target)}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border, opacity: pressed ? 0.7 : 1 })}>
       <Icon name={icon} color={colors.purple} size={22} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -80,6 +86,6 @@ export function ContributorRow({ icon, label, target, value, status, pending = f
       ) : (
         <WhyValue target={target} testID={testID} />
       )}
-    </View>
+    </Pressable>
   );
 }

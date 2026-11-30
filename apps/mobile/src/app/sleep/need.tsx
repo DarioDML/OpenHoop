@@ -77,7 +77,7 @@ export default function SleepNeedScreen() {
           icon="info"
           label={t('sleepNeed.info')}
           testID="need-info"
-          onPress={() => explain.about({ term: 'sleepNeed', index, shown: { value: need === null ? null : formatHm(need), unit: null, reason: day.sleep.need.reason } })}
+          onPress={() => explain.about({ term: 'sleepNeed', index, shown: { value: need === null ? null : formatHm(need), unit: null, reason: day.sleep.need.reason }, href: null })}
         />
       }
       hero={
@@ -166,7 +166,7 @@ export default function SleepNeedScreen() {
           label={termName('sleepBank', t)}
           caption={t('sleepx.bankHint')}
           value={bank === null ? '' : formatDuration(t, bank)}
-          explain={{ term: 'sleepBank', index: nightIndex, shown: { value: bank === null ? null : formatDuration(t, bank), unit: null, reason: night.sleep.bank?.reason ?? 'no-data' } }}
+          explain={{ term: 'sleepBank', index: nightIndex, shown: { value: bank === null ? null : formatDuration(t, bank), unit: null, reason: night.sleep.bank?.reason ?? 'no-data' }, href: null }}
           testID="row-sleep-bank"
         />
         <Divider />

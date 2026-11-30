@@ -356,6 +356,7 @@ describe('Home', () => {
     expect(within(screen.getByTestId('tile-wearTime')).getByText('Worn')).toBeTruthy();
     expect(within(screen.getByTestId('tile-wearTime')).getByText('A')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('tile-wearTime'));
+    await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith('/band');
   });
 

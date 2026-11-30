@@ -101,7 +101,7 @@ export default function StressScreen() {
     <HealthPage
       title={t('health.stress.title')}
       testID="health-stress"
-      right={<IconButton icon="info" label={t('explain.whatIs', { name: t('health.stress.title') })} onPress={() => explain.about({ term: 'stress', index, shown: null })} color={colors.text} testID="stress-about" />}
+      right={<IconButton icon="info" label={t('explain.whatIs', { name: t('health.stress.title') })} onPress={() => explain.about({ term: 'stress', index, shown: null, href: null })} color={colors.text} testID="stress-about" />}
       hero={
         <View style={{ gap: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
