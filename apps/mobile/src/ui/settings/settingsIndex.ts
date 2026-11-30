@@ -178,9 +178,9 @@ export const SEARCH_ONLY: ReadonlySet<string> = new Set([
 
 const FILLER: ReadonlySet<string> = new Set([
   'the', 'an', 'as', 'of', 'to', 'for', 'with', 'each', 'every', 'this', 'these', 'you', 'your', 'have', 'and', 'or', 'in', 'on', 'at',
-  'what', 'is', 'are', 'how', 'my', 'much', 'do', 'does', 'did',
+  'what', 'is', 'are', 'how', 'my', 'me', 'much', 'many', 'more', 'show', 'see', 'can', 'do', 'does', 'did',
   'de', 'het', 'een', 'van', 'voor', 'met', 'elke', 'elk', 'deze', 'dit', 'je', 'jouw', 'en', 'op',
-  'wat', 'zijn', 'hoe', 'mijn', 'hoeveel', 'ik', 'heb',
+  'wat', 'zijn', 'hoe', 'mijn', 'hoeveel', 'ik', 'heb', 'toon', 'laat', 'zien', 'wil', 'meer',
 ]);
 
 export function foldText(text: string): string {

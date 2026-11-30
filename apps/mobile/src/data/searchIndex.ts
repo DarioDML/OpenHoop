@@ -468,6 +468,7 @@ const COMPACT_LENGTH = 4;
 interface Match {
   entry: SearchEntry;
   matched: number;
+  rare: boolean;
   rank: number;
   position: number;
 }
@@ -494,15 +495,15 @@ function compactRank({ label }: FoldedEntry, word: string): number {
 }
 
 function byRelevance(a: Match, b: Match): number {
-  return b.matched - a.matched || a.rank - b.rank || KIND_RANK[a.entry.kind] - KIND_RANK[b.entry.kind] || a.position - b.position;
+  return b.matched - a.matched || Number(b.rare) - Number(a.rare) || a.rank - b.rank || KIND_RANK[a.entry.kind] - KIND_RANK[b.entry.kind] || a.position - b.position;
 }
 
 function fullMatches(index: readonly SearchEntry[], words: readonly string[], phrase: string, oneWord: string | null): Match[] {
   const phrases = [phrase, words.join(' ')];
   return index.flatMap((entry, position) => {
     const { folded } = entry;
-    if (words.every((word) => folded.text.includes(word))) return [{ entry, matched: words.length, rank: matchRank(folded, words, phrases), position }];
-    if (oneWord !== null && matchesCompact(folded, oneWord)) return [{ entry, matched: words.length, rank: compactRank(folded, oneWord), position }];
+    if (words.every((word) => folded.text.includes(word))) return [{ entry, matched: words.length, rare: true, rank: matchRank(folded, words, phrases), position }];
+    if (oneWord !== null && matchesCompact(folded, oneWord)) return [{ entry, matched: words.length, rare: true, rank: compactRank(folded, oneWord), position }];
     return [];
   });
 }
@@ -515,8 +516,9 @@ function partialMatches(index: readonly SearchEntry[], words: readonly string[])
   return index.flatMap((entry, position) => {
     const { folded } = entry;
     const matched = usable.filter((word) => folded.text.includes(word));
-    if (!matched.includes(rarest.word) || words.every((word) => folded.text.includes(word))) return [];
-    return [{ entry, matched: matched.length, rank: matchRank(folded, matched, [matched.join(' ')]), position }];
+    const starts = matched.some((word) => folded.labelWords.some((part) => part.startsWith(word)));
+    if ((!matched.includes(rarest.word) && !starts) || words.every((word) => folded.text.includes(word))) return [];
+    return [{ entry, matched: matched.length, rare: matched.includes(rarest.word), rank: matchRank(folded, matched, [matched.join(' ')]), position }];
   });
 }
 

@@ -478,6 +478,10 @@ describe('search index', () => {
     ['en', 'what is hrv', 'metric-hrv'],
     ['en', 'how is my hrv', 'metric-hrv'],
     ['en', 'how much did i sleep', 'page-sleep'],
+    ['en', 'how many steps', 'metric-steps'],
+    ['en', 'show me my hrv', 'metric-hrv'],
+    ['en', 'do i need more sleep', 'metric-sleepNeed'],
+    ['nl', 'toon mijn hartslag', 'metric-heartRate'],
     ['nl', 'wat is hrv', 'metric-hrv'],
     ['nl', 'hoe is mijn rusthartslag', 'metric-restingHr'],
     ['nl', 'hoeveel slaap', 'page-sleep'],
@@ -489,10 +493,12 @@ describe('search index', () => {
     const ids = search(en, 'battery health').map((entry) => entry.id);
     expect(ids[0]).toBe('page-band');
     expect(ids).toContain('page-batteryPack');
-    for (const id of ids) {
+    const isBattery = (id: string): boolean => {
       const entry = en.find((item) => item.id === id);
-      expect([entry?.label, ...(entry?.keywords ?? [])].join(' ').toLowerCase()).toMatch(/batter|batterij/);
-    }
+      return /batter/.test([entry?.label, ...(entry?.keywords ?? [])].join(' ').toLowerCase());
+    };
+    const firstOther = ids.findIndex((id) => !isBattery(id));
+    if (firstOther !== -1) expect(ids.slice(firstOther).every((id) => !isBattery(id))).toBe(true);
   });
 
   it('ranks an entry by how many of the words it matches', () => {
