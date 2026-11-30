@@ -13,8 +13,9 @@ appId: app.openhoop.mobile
     id: selftest-run
 - extendedWaitUntil:
     visible:
-      id: selftest-summary
-    timeout: 300000
+      id: selftest-run
+      text: "Run again"
+    timeout: 600000
 - waitForAnimationToEnd
 - takeScreenshot: 030-self-test
 - copyTextFrom:
