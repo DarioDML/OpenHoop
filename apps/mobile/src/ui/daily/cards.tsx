@@ -227,7 +227,7 @@ export function MorningBriefCard({ days, index }: DayProps) {
   const lines = evening ? [] : briefLines(t, language, days, index);
   return (
     <Card
-      href={evening ? '/home/evening-review' : '/home/morning-brief'}
+      href="/brief"
       testID="card-brief"
       accessibilityLabel={evening ? t('home.evening') : t('home.brief')}
       style={{ gap: 12 }}>
@@ -256,7 +256,7 @@ export function MorningBriefCard({ days, index }: DayProps) {
           {t('home.readMore')} →
         </AppText>
         {evening ? (
-          <Pressable accessibilityRole="link" onPress={() => router.push('/home/morning-brief')} hitSlop={8} testID="card-brief-morning" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Pressable accessibilityRole="link" onPress={() => router.push('/brief?slot=morning')} hitSlop={8} testID="card-brief-morning" style={{ minHeight: 44, justifyContent: 'center' }}>
             <AppText variant="cap" muted>
               {t('home.brief')}
             </AppText>

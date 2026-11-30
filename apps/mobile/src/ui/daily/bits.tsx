@@ -157,10 +157,10 @@ export function Page({ title, tint = 'neutral', children, hero, right, testID, f
   );
 }
 
-export function NoDataPage({ title, body, tabRoot = false }: { title: string; body: string; tabRoot?: boolean }) {
+export function NoDataPage({ title, body, tabRoot = false, testID }: { title: string; body: string; tabRoot?: boolean; testID?: string }) {
   const { t } = useT();
   return (
-    <Page title={title} tabRoot={tabRoot}>
+    <Page title={title} tabRoot={tabRoot} testID={testID}>
       <StateCard icon="calendar" tone="neutral" title={t('daily.noDataTitle')} body={body} actionLabel={t('daily.backToToday')} onAction={() => router.replace('/')} />
     </Page>
   );

@@ -3,7 +3,7 @@ import type { Href } from 'expo-router';
 import type { AlertKind } from './notificationPlan';
 
 const TARGETS: Readonly<Record<AlertKind, Href>> = {
-  digest: '/home/morning-brief',
+  digest: '/brief',
   goal: '/week?range=week',
   stepsGoal: '/training/steps',
   windDown: '/sleep/tonight',

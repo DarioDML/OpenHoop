@@ -6,6 +6,7 @@ export type RedirectTarget =
   | '/band/configuration'
   | '/band/diagnostics'
   | '/band/raw'
+  | '/brief'
   | '/find'
   | '/health'
   | '/health/body-age'

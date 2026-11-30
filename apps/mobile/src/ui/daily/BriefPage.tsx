@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -88,7 +89,13 @@ export function PlanCard({ items, testID }: { items: readonly PlanItem[]; testID
   return (
     <Card style={{ gap: spacing.xl, paddingVertical: spacing.xl }} testID={testID}>
       {items.map((item, i) => (
-        <View key={item.id} style={{ flexDirection: 'row', gap: spacing.lg }} testID={`line-${item.id}`}>
+        <Pressable
+          key={item.id}
+          testID={`line-${item.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.title}. ${item.reason}`}
+          onPress={() => router.push(item.href)}
+          style={({ pressed }) => ({ flexDirection: 'row', gap: spacing.lg, opacity: pressed ? 0.8 : 1 })}>
           <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
             <AppText variant="bodyStrong" numeric>
               {i + 1}
@@ -101,7 +108,8 @@ export function PlanCard({ items, testID }: { items: readonly PlanItem[]; testID
             </AppText>
             {item.pill === null ? null : <TonePill label={item.pill.label} tone={item.pill.tone} testID={`pill-${item.id}`} />}
           </View>
-        </View>
+          <Icon name="chevronRight" color={colors.textMuted} size={18} />
+        </Pressable>
       ))}
     </Card>
   );
@@ -114,11 +122,12 @@ interface ShellProps {
   iconColor: string;
   heading: string;
   sub?: ReactNode;
+  switcher?: ReactNode;
   children: ReactNode;
   testID: string;
 }
 
-export function BriefShell({ title, tint, icon, iconColor, heading, sub, children, testID }: ShellProps) {
+export function BriefShell({ title, tint, icon, iconColor, heading, sub, switcher, children, testID }: ShellProps) {
   return (
     <Page
       title={title}
@@ -126,6 +135,7 @@ export function BriefShell({ title, tint, icon, iconColor, heading, sub, childre
       testID={testID}
       hero={
         <View style={{ gap: spacing.md }}>
+          {switcher}
           <Icon name={icon} color={iconColor} size={40} />
           <AppText variant="h1" accessibilityRole="header">
             {heading}

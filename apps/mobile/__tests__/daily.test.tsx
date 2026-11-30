@@ -49,8 +49,8 @@ import HomeScreen from '@/app/(tabs)/index';
 import PastDayScreen from '@/app/day/[day]';
 import CustomizeScreen from '@/app/home/customize';
 import DatePickerScreen from '@/app/home/date-picker';
-import MorningBriefScreen from '@/app/home/morning-brief';
-import EveningReviewScreen from '@/app/home/evening-review';
+import { EveningReview } from '@/ui/daily/EveningReview';
+import { MorningBrief } from '@/ui/daily/MorningBrief';
 import YouScreen from '@/app/you/index';
 import { latestShareHref } from '@/ui/daily/shareTarget';
 import NotificationsScreen from '@/app/notifications';
@@ -283,7 +283,7 @@ describe('Home', () => {
   });
 
   it('the evening review shows tonight’s need, not last night’s', async () => {
-    await render(withAppData(<EveningReviewScreen />, 'en', { days: tonightDays() }));
+    await render(withAppData(<EveningReview />, 'en', { days: tonightDays() }));
     expect(screen.getByTestId('evening-tonight-need')).toHaveTextContent(new RegExp(`^Need tonight: ${TONIGHT_HM} · wake around`));
   });
 
@@ -488,7 +488,7 @@ describe('Home sub-screens', () => {
   });
 
   it('builds the morning brief from real numbers', async () => {
-    await render(withAppData(<MorningBriefScreen />));
+    await render(withAppData(<MorningBrief />));
     expect(screen.getByTestId('morning-brief')).toBeTruthy();
     expect(screen.getByTestId('line-readiness')).toBeTruthy();
     expect(screen.getByTestId('stat-readiness')).toHaveTextContent(/^Readiness \d+%$/);
@@ -500,7 +500,7 @@ describe('Home sub-screens', () => {
   });
 
   it('turns a missing readiness into an explainable chip on the brief', async () => {
-    await render(withAppData(<MorningBriefScreen />, 'en', { days: days.slice(0, 2) }));
+    await render(withAppData(<MorningBrief />, 'en', { days: days.slice(0, 2) }));
     expect(screen.getByTestId('stat-readiness')).toHaveTextContent(/^Readiness: /);
     await fireEvent.press(screen.getByTestId('stat-readiness'));
     expect(screen.getByTestId('why-sheet')).toBeTruthy();
@@ -519,7 +519,7 @@ describe('Home sub-screens', () => {
     const today = last?.day ?? '';
     const logged = { ...journal, [today]: { 'caffeine-late': true } };
     expect(worstBehaviour(days, logged, null, today)?.questionId).toBe('caffeine-late');
-    await render(withAppData(<MorningBriefScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, journal: logged } }));
+    await render(withAppData(<MorningBrief />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, journal: logged } }));
     expect(screen.getByTestId('pill-habit')).toHaveTextContent(/^−\d+% readiness$/);
     expect(worstBehaviour(days, {}, null, today)).toBeNull();
   });
@@ -561,7 +561,7 @@ describe('Home sub-screens', () => {
   it('reviews the evening with key behaviours, wind-down tips and tonight', async () => {
     const today = last?.day ?? '';
     const userData = { ...defaultUserData(), onboardingDone: true, stepsGoal: 1_000, journal: { [today]: { 'caffeine-late': true } } };
-    await render(withAppData(<EveningReviewScreen />, 'en', { userData }));
+    await render(withAppData(<EveningReview />, 'en', { userData }));
     expect(screen.getByTestId('evening-summary')).toHaveTextContent(/One thing to watch: caffeine after 14:00\.$/);
     expect(screen.getByTestId('behaviour-caffeine-late-mark')).toHaveTextContent('! late');
     expect(screen.getByTestId('stat-load')).toBeTruthy();
@@ -576,7 +576,7 @@ describe('Home sub-screens', () => {
   });
 
   it('asks for the journal when nothing was logged and uses imperial room temperature', async () => {
-    await render(withAppData(<EveningReviewScreen />, 'en', { settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
+    await render(withAppData(<EveningReview />, 'en', { settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
     expect(screen.getByTestId('behaviour-journal-empty')).toHaveTextContent(/Nothing logged in your journal today/);
     expect(within(screen.getByTestId('card-wind-down')).getByText(/^Keep the room around 64 °F\.$/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('behaviour-journal-empty'));

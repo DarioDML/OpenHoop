@@ -118,7 +118,7 @@ describe('Notification groups and goals', () => {
     markInboxRead.mockClear();
     await fireEvent.press(screen.getByTestId('inbox-digest:2026-11-25'));
     expect(markInboxRead).not.toHaveBeenCalled();
-    expect(mockPush).toHaveBeenCalledWith('/home/morning-brief');
+    expect(mockPush).toHaveBeenCalledWith('/brief');
   });
 
   it('hides mark all read when nothing is unread', async () => {
