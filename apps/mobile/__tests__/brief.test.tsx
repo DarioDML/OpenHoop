@@ -81,6 +81,17 @@ describe('the brief follows the clock', () => {
     expect(screen.getByTestId('evening-review')).toBeTruthy();
   });
 
+  it('does not flip an open brief at 18:00', async () => {
+    at(17, 59);
+    const view = await render(withAppData(<BriefScreen />));
+    at(18, 1);
+    await view.rerender(withAppData(<BriefScreen />));
+    expect(screen.getByTestId('morning-brief')).toBeTruthy();
+    await view.unmount();
+    await open();
+    expect(screen.getByTestId('evening-review')).toBeTruthy();
+  });
+
   it('opens the one an old link asked for, whatever the hour', async () => {
     at(8);
     mockParams = { slot: 'evening' };

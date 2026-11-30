@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -38,6 +38,7 @@ import HomeScreen from '@/app/(tabs)/index';
 import HealthScreen from '@/app/(tabs)/health';
 import SleepScreen from '@/app/(tabs)/sleep';
 import TrainingScreen from '@/app/(tabs)/training';
+import BriefScreen from '@/app/brief';
 
 const LANGUAGES: readonly Language[] = ['en', 'nl'];
 
@@ -117,6 +118,69 @@ describe('past-day banner at 360 dp, font 1.3', () => {
     mockParams = { day: past };
     await render(withAppData(<HomeScreen />, 'en', { days }));
     expect(within(screen.getByTestId('back-today')).getByText('Back to today →')).toBeTruthy();
+  });
+});
+
+function neverCut(text: { props: { numberOfLines?: number; adjustsFontSizeToFit?: boolean } }): boolean {
+  return text.props.numberOfLines === undefined || text.props.adjustsFontSizeToFit === true;
+}
+
+describe('Today and the brief at 360 dp, font 1.3 in Dutch', () => {
+  const days = createFixtureDays(FIXTURE_NOW);
+  const latest = days[days.length - 1];
+  if (latest === undefined) throw new Error('the fixture has no days');
+
+  it('keeps both halves of the brief readable on the switch', async () => {
+    s24();
+    await render(withAppData(<BriefScreen />, 'nl', { days }));
+    for (const [id, label] of [
+      ['brief-slot-morning', 'Ochtendoverzicht'],
+      ['brief-slot-evening', 'Avondoverzicht'],
+    ] as const) {
+      const text = () => within(screen.getByTestId(id)).getByText(label);
+      const size = (): number => Number(StyleSheet.flatten(text().props.style).fontSize);
+      const full = size();
+      const split = { nativeEvent: { lines: [{ text: label.slice(0, -3) }, { text: label.slice(-3) }] } };
+      await fireEvent(text(), 'textLayout', split);
+      expect(size()).toBeLessThan(full);
+      for (let i = 0; i < 12 && text().props.numberOfLines !== undefined; i++) await fireEvent(text(), 'textLayout', split);
+      expect(text().props.numberOfLines).toBeUndefined();
+      expect(size()).toBeGreaterThanOrEqual(10);
+    }
+  });
+
+  it('wraps the My day title and span instead of cutting them', async () => {
+    s24();
+    const workout = { ...(days.flatMap((d) => d.workouts)[0] ?? { zoneSeconds: [0, 300, 600, 600, 300, 0], avgHr: 130, maxHr: 160, source: 'auto' as const, label: null }), start: latest.start + 8 * 3600, end: latest.start + 9 * 3600, possible: false };
+    await render(withAppData(<HomeScreen />, 'nl', { days: [...days.slice(0, -1), { ...latest, workouts: [workout] }], activities: [] }));
+    const texts = [...screen.getAllByTestId(/^row-.*-title$/), ...screen.getAllByTestId(/^row-.*-span$/)];
+    expect(texts.length).toBeGreaterThanOrEqual(4);
+    for (const text of texts) expect(text.props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('row-last-sleep-span')).toHaveTextContent(/nodig/);
+    expect(screen.getByTestId('row-last-sleep-body')).toHaveStyle({ flex: 1, minWidth: 0 });
+  });
+
+  it('fits the Load ring caption inside the ring', async () => {
+    s24();
+    const load = { ...latest.load, value: 8, reason: null };
+    await render(withAppData(<HomeScreen />, 'nl', { days: [...days.slice(0, -1), { ...latest, load, loadSoFar: null }] }));
+    const caption = within(screen.getByTestId('ring-load')).getByText('van 100');
+    expect(neverCut(caption)).toBe(true);
+    expect(caption.props.adjustsFontSizeToFit).toBe(true);
+  });
+
+  it('keeps the past-day banner whole under the Today header', async () => {
+    s24();
+    const past = days[days.length - 3]?.day ?? '';
+    mockParams = { day: past };
+    await render(withAppData(<HomeScreen />, 'nl', { days }));
+    expect(screen.getByTestId('past-day-viewing').props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('past-day-viewing')).toHaveTextContent(translate('nl', 'home.viewing', { day: formatLongDay(past, 'nl') }));
+    const label = screen.getByTestId('day-label-text');
+    expect(label).toHaveTextContent(formatLongDay(past, 'nl'));
+    expect(neverCut(label)).toBe(true);
+    expect(screen.getByTestId('battery-chip')).toBeTruthy();
+    expect(screen.getByTestId('bell')).toBeTruthy();
   });
 });
 

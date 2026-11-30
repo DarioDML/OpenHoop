@@ -368,7 +368,7 @@ function DayRow({ icon, iconColor, tileColor, value, title, span, fraction, barC
           {value}
         </Num>
       </View>
-      <View style={{ flex: 1, gap: 6, minWidth: 0 }}>
+      <View style={{ flex: 1, gap: 6, minWidth: 0 }} testID={testID === undefined ? undefined : `${testID}-body`}>
         <AppText variant="cap" style={{ fontSize: 13 }} testID={testID === undefined ? undefined : `${testID}-title`}>
           {title}
         </AppText>

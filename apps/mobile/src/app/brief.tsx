@@ -18,11 +18,13 @@ export default function BriefScreen() {
   const params = useLocalSearchParams<{ slot?: string | string[] }>();
   const requested = singleParam(params.slot);
   const [choice, setChoice] = useState<Choice | null>(null);
-  const opened = isBriefSlot(requested) ? requested : briefSlot(new Date(), true);
+  const [atOpen] = useState(() => briefSlot(new Date(), true));
+  const opened = isBriefSlot(requested) ? requested : atOpen;
   const slot = choice !== null && choice.over === requested ? choice.slot : opened;
   const label: Readonly<Record<BriefSlot, string>> = { morning: t('home.brief'), evening: t('home.evening') };
   const switcher = (
     <Segmented<BriefSlot>
+      wrap
       options={BRIEF_SLOTS.map((id) => ({ value: id, label: label[id], testID: `brief-slot-${id}` }))}
       value={slot}
       onChange={(next) => setChoice({ slot: next, over: requested })}
