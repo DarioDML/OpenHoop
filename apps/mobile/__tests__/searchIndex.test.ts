@@ -1,7 +1,7 @@
 import { existsSync } from 'fs';
 import { join } from 'path';
 
-import { buildSearchIndex, entryHref, search, type SearchEntry } from '@/data/searchIndex';
+import { buildSearchIndex, entryHref, hasSearchWords, search, type SearchEntry } from '@/data/searchIndex';
 import { CATALOGUE } from '@/data/healthDerived';
 import { SETTINGS, searchSettings } from '@/ui/settings/settingsIndex';
 import { TERM_IDS, termName } from '@/data/terms';
@@ -380,5 +380,156 @@ describe('search index', () => {
   it('puts the page within the first five results for every checklist row', () => {
     const low = CHECKLIST.filter(([, query, path]) => !paths(search(en, query)).slice(0, 5).includes(path)).map(([row, query]) => `${row} ${query}`);
     expect(low).toEqual([]);
+  });
+
+  it.each([
+    ['en', 'VO2max', '/health/vo2max'],
+    ['en', 'vo₂max', '/health/vo2max'],
+    ['nl', 'VO2max', '/health/vo2max'],
+    ['nl', 'vo₂max', '/health/vo2max'],
+    ['en', 'bloodoxygen', '/health/vital/blood-oxygen'],
+    ['en', 'sleepdebt', '/sleep/need'],
+    ['en', 'sleepde', '/sleep/need'],
+    ['nl', 'lichaamsleeftijd', '/health/body-age'],
+    ['nl', 'bloeddruk', '/health/blood-pressure'],
+    ['nl', 'bodyage', '/health/body-age'],
+  ] as const)('%s one-word "%s" opens %s first', (language, query, path) => {
+    expect(search(language === 'en' ? en : nl, query)[0]?.path).toBe(path);
+  });
+
+  it('matches a one-word form only from the start of a word', () => {
+    const entry = buildSearchIndex({ t: tFor('en'), language: 'en' }).filter((item) => item.id === 'metric-sleepDebt');
+    expect(search(entry, 'sleepdebt')).toHaveLength(1);
+    expect(search(entry, 'leepdebt')).toEqual([]);
+  });
+
+  it.each([
+    ['en', 'active calories', '/training/calories'],
+    ['en', 'resting calories', '/training/calories'],
+    ['en', 'calorie split', '/training/calories'],
+    ['en', 'recent events', '/band'],
+    ['en', 'band events', '/band'],
+    ['en', 'movement', '/health/heart-rate'],
+    ['en', 'motion', '/health/heart-rate'],
+    ['en', 'hrv night curve', '/health/vital/hrv'],
+    ['en', 'hrv through the night', '/health/vital/hrv'],
+    ['en', 'hrv curve', '/health/vital/hrv'],
+    ['en', 'skin temperature night curve', '/health/vital/skin-temperature'],
+    ['en', 'skin temperature through the night', '/health/vital/skin-temperature'],
+    ['en', 'blood oxygen night curve', '/health/vital/blood-oxygen'],
+    ['en', 'blood oxygen through the night', '/health/vital/blood-oxygen'],
+    ['en', 'gravity', '/band/raw'],
+    ['en', 'undecodable', '/band/diagnostics'],
+    ['en', 'raw', '/band/raw'],
+    ['en', 'one rep max', '/strength'],
+    ['en', '1 rep max', '/strength'],
+    ['en', 'strength today', '/strength'],
+    ['nl', 'actieve calorieën', '/training/calories'],
+    ['nl', 'calorieën in rust', '/training/calories'],
+    ['nl', 'calorieverdeling', '/training/calories'],
+    ['nl', 'recente gebeurtenissen', '/band'],
+    ['nl', 'bandgebeurtenissen', '/band'],
+    ['nl', 'beweging', '/health/heart-rate'],
+    ['nl', 'hrv nachtcurve', '/health/vital/hrv'],
+    ['nl', 'hrv door de nacht', '/health/vital/hrv'],
+    ['nl', 'huidtemperatuur nachtcurve', '/health/vital/skin-temperature'],
+    ['nl', 'huidtemperatuur door de nacht', '/health/vital/skin-temperature'],
+    ['nl', 'bloedzuurstof curve', '/health/vital/blood-oxygen'],
+    ['nl', 'bloedzuurstof door de nacht', '/health/vital/blood-oxygen'],
+    ['nl', 'zwaartekracht', '/band/raw'],
+    ['nl', 'onleesbare frames', '/band/diagnostics'],
+    ['nl', 'één herhaling maximum', '/strength'],
+    ['nl', '1 rep max', '/strength'],
+    ['nl', 'kracht vandaag', '/strength'],
+    ['nl', 'verandering', '/health/vital/skin-temperature'],
+    ['nl', 'verschil', '/health/vital/skin-temperature'],
+    ['nl', 'temperatuurverandering', '/health/vital/skin-temperature'],
+    ['nl', 'weekoverzicht', '/week'],
+    ['nl', 'belastingdoel', '/training/target'],
+  ] as const)('%s "%s" opens %s', (language, query, path) => {
+    expect(paths(search(language === 'en' ? en : nl, query)).slice(0, 3)).toContain(path);
+  });
+
+  it('lists Raw data before Diagnostics for raw', () => {
+    for (const [index, query] of [[en, 'raw'], [nl, 'ruwe']] as const) {
+      const found = paths(search(index, query));
+      expect(found[0]).toBe('/band/raw');
+      expect(found).toContain('/band/diagnostics');
+    }
+  });
+
+  it('ranks the page that holds the typed phrase above entries that only hold its words', () => {
+    const ids = search(en, 'your night').map((entry) => entry.id);
+    expect(ids).toContain('metric-hrv');
+    expect(ids.indexOf('page-sleep')).toBeLessThan(ids.indexOf('metric-hrv'));
+  });
+
+  it('finds quiet hours under its other Dutch name', () => {
+    expect(search(nl, 'rustige uren')[0]?.id).toBe('setting-quietHours');
+  });
+
+  it('ranks Body above Strength for weight', () => {
+    const ids = search(en, 'weight').map((entry) => entry.id);
+    expect(ids).toContain('page-bodyComposition');
+    expect(ids).not.toContain('page-strength');
+  });
+
+  it.each([
+    ['en', 'what is hrv', 'metric-hrv'],
+    ['en', 'how is my hrv', 'metric-hrv'],
+    ['en', 'how much did i sleep', 'page-sleep'],
+    ['nl', 'wat is hrv', 'metric-hrv'],
+    ['nl', 'hoe is mijn rusthartslag', 'metric-restingHr'],
+    ['nl', 'hoeveel slaap', 'page-sleep'],
+  ] as const)('%s "%s" finds %s first', (language, query, id) => {
+    expect(search(language === 'en' ? en : nl, query)[0]?.id).toBe(id);
+  });
+
+  it('puts full matches before partial ones and keeps partial ones on the rarest word', () => {
+    const ids = search(en, 'battery health').map((entry) => entry.id);
+    expect(ids[0]).toBe('page-band');
+    expect(ids).toContain('page-batteryPack');
+    for (const id of ids) {
+      const entry = en.find((item) => item.id === id);
+      expect([entry?.label, ...(entry?.keywords ?? [])].join(' ').toLowerCase()).toMatch(/batter|batterij/);
+    }
+  });
+
+  it('ranks an entry by how many of the words it matches', () => {
+    const entries = en.filter((entry) => entry.id === 'metric-sleepDebt' || entry.id === 'metric-sleepBank' || entry.id === 'metric-steps');
+    expect(search(entries, 'xqzvw sleep debt').map((entry) => entry.id)[0]).toBe('metric-sleepDebt');
+    expect(search(entries, 'xqzvw sleep debt').map((entry) => entry.id)).not.toContain('metric-steps');
+  });
+
+  it('needs a matched word of three letters or more for a partial match', () => {
+    expect(search(en, 'xqzvw hr')).toEqual([]);
+    expect(search(en, 'xqzvw hrv')[0]?.id).toBe('metric-hrv');
+  });
+
+  it.each(['a', 'de', 'the', 'het', 'what is', 's', '?'])('finds nothing and has nothing to search for "%s"', (query) => {
+    for (const index of [en, nl]) expect(search(index, query)).toEqual([]);
+    expect(hasSearchWords(query)).toBe(false);
+  });
+
+  it('has something to search for once a real word is typed', () => {
+    expect(hasSearchWords('the hrv')).toBe(true);
+    expect(hasSearchWords('xqzvw')).toBe(true);
+  });
+
+  it('opens day-only values with the exact link', () => {
+    const href = (id: string): unknown => en.find((entry) => entry.id === id)?.href;
+    expect(href('metric-stages')).toEqual({ pathname: '/sleep', params: { range: 'day' } });
+    expect(href('metric-calories')).toEqual({ pathname: '/training/calories', params: { range: 'day' } });
+    expect(href('metric-zones')).toEqual({ pathname: '/training', params: { range: 'day' } });
+    expect(search(en, 'strength today')[0]?.href).toBe('/strength');
+  });
+
+  it('folds the text of an entry when the index is built, not on each search', () => {
+    const index = buildSearchIndex({ t: tFor('en'), language: 'en' });
+    const spy = jest.spyOn(String.prototype, 'normalize');
+    search(index, 'blood oxygen');
+    const calls = spy.mock.calls.length;
+    spy.mockRestore();
+    expect(calls).toBeLessThanOrEqual(3);
   });
 });

@@ -111,6 +111,19 @@ describe('You settings list', () => {
     expect(screen.getByTestId('setting-row-units')).toHaveTextContent(/Units/);
   });
 
+  it('finds the Health Connect row that lists SpO₂ when you type SpO2', async () => {
+    await render(<Stateful language="en" />);
+    await fireEvent.changeText(screen.getByTestId('settings-search'), 'SpO2');
+    expect(screen.queryByTestId('settings-no-match')).toBeNull();
+    expect(settingRows()).toContain('setting-row-healthConnectWrite');
+  });
+
+  it('still finds settings when you type a question', async () => {
+    await render(<Stateful language="en" />);
+    await fireEvent.changeText(screen.getByTestId('settings-search'), 'what is my theme');
+    expect(settingRows()).toContain('setting-row-theme');
+  });
+
   it('searches in Dutch and says when nothing matches', async () => {
     await render(<Stateful language="nl" />);
     await fireEvent.changeText(screen.getByTestId('settings-search'), 'eenheden');

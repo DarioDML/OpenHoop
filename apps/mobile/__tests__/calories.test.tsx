@@ -165,6 +165,15 @@ describe('Training › Calories over a range', () => {
     }
   });
 
+  it('lands on Day from a Find link, whatever range was last used', async () => {
+    const view = await render(withAppData(<CaloriesScreen />, 'en', { userData: BODY, profile: PROFILE }));
+    await fireEvent.press(screen.getByTestId('range-week'));
+    expect(screen.queryByTestId('calories-resting')).toBeNull();
+    mockParams = { range: 'day' };
+    await view.rerender(withAppData(<CaloriesScreen />, 'en', { userData: BODY, profile: PROFILE }));
+    expect(screen.getByTestId('calories-resting')).toBeTruthy();
+  });
+
   it('gives the estimate reason when no day in the range has one', async () => {
     await render(withAppData(<CaloriesScreen />, 'en', { userData: { ...BODY, weightKg: null }, profile: PROFILE }));
     await fireEvent.press(screen.getByTestId('range-week'));

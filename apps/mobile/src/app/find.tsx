@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import { singleParam } from '@/data/dailyDerived';
 import { CATALOGUE, METRIC_CATEGORIES, latestReason, type CatalogueExtra, type CatalogueItem, type MetricCategory, type MetricReading } from '@/data/healthDerived';
-import { buildSearchIndex, entryHref, search, type SearchEntry } from '@/data/searchIndex';
+import { buildSearchIndex, entryHref, hasSearchWords, search, type SearchEntry } from '@/data/searchIndex';
 import type { TermId } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
 import { useViewRange } from '@/data/ViewRangeProvider';
@@ -140,7 +140,13 @@ export default function FindScreen() {
   const weightKg = useWeightKg();
   const { day, isLatest } = useViewRange();
   const params = useLocalSearchParams<{ q?: string | string[] }>();
-  const [query, setQuery] = useState((singleParam(params.q) ?? '').slice(0, MAX_QUERY));
+  const linked = singleParam(params.q);
+  const [query, setQuery] = useState((linked ?? '').slice(0, MAX_QUERY));
+  const [seenLink, setSeenLink] = useState(linked);
+  if (linked !== seenLink) {
+    setSeenLink(linked);
+    if (linked !== null) setQuery(linked.slice(0, MAX_QUERY));
+  }
   const [category, setCategory] = useState<MetricCategory | null>(null);
   const index = useMemo(() => buildSearchIndex({ t, language }), [t, language]);
   const trimmed = query.trim();
@@ -233,10 +239,10 @@ export default function FindScreen() {
         onChangeText={(text) => setQuery(text.slice(0, MAX_QUERY))}
         label={t('home.find')}
         placeholder={t('find.hint')}
-        autoFocus={singleParam(params.q) === null}
+        autoFocus={linked === null}
         testID="find-search"
       />
-      {trimmed === '' ? browse() : found()}
+      {hasSearchWords(trimmed) ? found() : browse()}
     </Screen>
   );
 }

@@ -110,6 +110,34 @@ describe('Find', () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/readiness', params: { day: past } });
   });
 
+  it.each(['a', 'de', 'the', 'het'])('keeps the metric list while only "%s" is typed', async (query) => {
+    await render(withAppData(<FindScreen />));
+    await fireEvent.changeText(screen.getByTestId('find-search'), query);
+    expect(screen.queryByTestId('find-no-match')).toBeNull();
+    expect(screen.queryByTestId('find-search-terms')).toBeNull();
+    expect(screen.getByTestId('metrics-chips')).toBeTruthy();
+    expect(screen.getByTestId('metric-hrv')).toBeTruthy();
+  });
+
+  it('follows a new query in the link while it is open, and keeps what you typed otherwise', async () => {
+    mockParams = { q: 'units' };
+    const view = await render(withAppData(<FindScreen />));
+    await fireEvent.changeText(screen.getByTestId('find-search'), 'hrv');
+    await view.rerender(withAppData(<FindScreen />));
+    expect(screen.getByTestId('find-search').props.value).toBe('hrv');
+    mockParams = { q: 'steps' };
+    await view.rerender(withAppData(<FindScreen />));
+    expect(screen.getByTestId('find-search').props.value).toBe('steps');
+    expect(screen.getByTestId('metric-steps')).toBeTruthy();
+  });
+
+  it('answers a question typed in words', async () => {
+    await render(withAppData(<FindScreen />));
+    await fireEvent.changeText(screen.getByTestId('find-search'), 'what is hrv');
+    expect(screen.getByTestId('metric-hrv')).toBeTruthy();
+    expect(screen.queryByTestId('find-no-match')).toBeNull();
+  });
+
   it('says nothing matched and offers the glossary', async () => {
     await render(withAppData(<FindScreen />));
     await fireEvent.changeText(screen.getByTestId('find-search'), 'xqzvw');
