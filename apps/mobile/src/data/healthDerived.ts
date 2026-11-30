@@ -5,7 +5,7 @@ import type { TranslationKey } from '@/i18n';
 import { toDisplayLoad } from '@/lib/loadDisplay';
 import type { UnitKey } from '@/lib/units';
 
-import { type TermId } from './terms';
+import type { TermId } from './terms';
 
 import { bodyAgeHeadline, latestFitnessAge, latestPhenoAge } from './bodyAgeDerived';
 import { addDays, baselineAt, mean, metricValue, rangeStatus, visibleReadiness, type Baseline, type MetricKey, type RangeStatus } from './derived';

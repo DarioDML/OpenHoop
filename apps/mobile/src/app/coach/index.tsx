@@ -229,7 +229,7 @@ export default function CoachScreen() {
           {chips.length > 0 ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} testID="coach-chips">
               {chips.map(({ spec, latest }) => (
-                <View key={spec.key} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface }}>
+                <View key={spec.key} testID={`coach-chip-${spec.key}`} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface }}>
                   <AppText variant="label" soft numeric>
                     {`${termName(spec.term, t, true)} ${latest ? formatNumber(latest.value, spec.decimals, language) : ''}${spec.unitKey ? ` ${t(spec.unitKey)}` : ''}`}
                   </AppText>

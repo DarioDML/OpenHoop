@@ -163,7 +163,7 @@ it('uses one canonical long and short name per term', () => {
 it('keeps "Breathing" for the breathing exercise only', () => {
   const { en } = allTranslations;
   const keys = Object.keys(en).filter((key) => en[key] === 'Breathing').sort();
-  expect(keys).toEqual(['health.breathing.title', 'health.hub.breathing', 'home.action.breathing']);
+  expect(keys).toEqual(['health.breathing.title', 'home.action.breathing']);
   expect(Object.values(en).filter((value) => /breathing rate/i.test(value))).toEqual([]);
 });
 it('spells the Dutch load target with the linking s everywhere', () => {

@@ -138,6 +138,7 @@
   "set.strava.sub": "Set up and connect your own Strava app",
   "set.stravaAutoShare": "Strava auto-share",
   "set.stravaAutoShare.sub": "Which activities go to Strava by themselves",
+  "data.storage": "Phone storage",
   "set.teams": "Teams",
   "set.teams.sub": "Shared challenges with friends",
   "set.selfHost": "Self-hosted server",
