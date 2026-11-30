@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import type { useEffect } from 'react';
 import { Alert, Linking } from 'react-native';
 
 import { createFixtureDevice } from '@/data/fixtureSource';
@@ -16,6 +17,7 @@ import { FIXTURE_NOW, fixtureAppData, fixtureBandActions, fixtureMotionActions, 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: (effect: () => void) => jest.requireActual<{ useEffect: typeof useEffect }>('react').useEffect(effect, [effect]),
   Stack: { Screen: () => null },
   Link: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -708,6 +710,7 @@ describe('Onboarding', () => {
     const updateSettings = jest.fn(async () => undefined);
     const updateUserData = jest.fn(async () => true);
     await render(withAppData(<WelcomeScreen />, 'en', { updateSettings, updateUserData }));
+    await fireEvent.press(screen.getByTestId('welcome-skip'));
     await fireEvent.press(screen.getByTestId('welcome-demo'));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/'));
     expect(updateSettings).toHaveBeenCalledWith({ dataSource: 'demo' });

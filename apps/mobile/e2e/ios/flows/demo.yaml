@@ -6,9 +6,30 @@ appId: app.openhoop.mobile
       all: unset
 - extendedWaitUntil:
     visible:
-      id: welcome-demo
+      id: welcome-skip
     timeout: 120000
-- takeScreenshot: 000-welcome
+- waitForAnimationToEnd
+- takeScreenshot: 000-welcome-1
+- swipe:
+    direction: LEFT
+- waitForAnimationToEnd
+- assertVisible:
+    id: welcome-back
+- takeScreenshot: 000-welcome-2
+- tapOn:
+    id: welcome-next
+- waitForAnimationToEnd
+- takeScreenshot: 000-welcome-3
+- tapOn:
+    id: welcome-next
+- waitForAnimationToEnd
+- takeScreenshot: 000-welcome-4
+- tapOn:
+    id: welcome-next
+- waitForAnimationToEnd
+- assertVisible:
+    id: welcome-start
+- takeScreenshot: 000-welcome-5
 - tapOn:
     id: welcome-demo
 - extendedWaitUntil:

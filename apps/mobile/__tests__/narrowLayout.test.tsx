@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import type { ReactNode, useEffect } from 'react';
+import { StyleSheet, type ViewStyle } from 'react-native';
 
 import { Chip } from '@/ui/Chip';
 import { Segmented } from '@/ui/controls';
@@ -20,6 +20,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: (effect: () => void) => jest.requireActual<{ useEffect: typeof useEffect }>('react').useEffect(effect, [effect]),
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -209,30 +210,30 @@ describe('alarm actions at S24 size', () => {
 });
 
 describe('welcome at S24 size', () => {
-  it('shows both chips and lets the ring take only the space that is left', async () => {
+  const hidden = { includeHiddenElements: true };
+  const styleOf = (testID: string): ViewStyle => StyleSheet.flatten(screen.getByTestId(testID, hidden).props.style);
+  const measure = async (page: number, part: 'text' | 'actions', height: number): Promise<void> => {
+    await fireEvent(screen.getByTestId(`welcome-sheet-${page}-${part}`, hidden), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height } } });
+  };
+
+  it('gives the text the room it needs and lets the ring take what is left', async () => {
     s24();
     await render(withAppData(<WelcomeScreen />));
-    expect(screen.getByTestId('welcome-chip-bands')).toHaveTextContent('Works with 5.0 and MG');
-    expect(screen.getByTestId('welcome-chip-open')).toBeTruthy();
-    const ring = (): number => Number(StyleSheet.flatten(screen.getByTestId('welcome-ring', { includeHiddenElements: true }).props.style).height);
-    expect(ring()).toBe(172);
-    await fireEvent(screen.getByTestId('screen-scroll'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 520 } } });
-    await fireEvent(screen.getByTestId('screen-scroll'), 'contentSizeChange', 360, 600);
-    expect(ring()).toBe(91);
-    await fireEvent(screen.getByTestId('welcome-space'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 328, height: 12 } } });
-    expect(ring()).toBe(91);
-    await fireEvent(screen.getByTestId('welcome-space'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 328, height: 40 } } });
-    expect(ring()).toBe(145);
-    await fireEvent(screen.getByTestId('screen-scroll'), 'contentSizeChange', 360, 2000);
-    expect(ring()).toBe(64);
+    const roomy = Number(styleOf('welcome-ring-2').height);
+    for (const page of [2, 3, 4]) await measure(page, 'text', 204);
+    const tight = Number(styleOf('welcome-ring-2').height);
+    expect(tight).toBeLessThan(roomy);
+    expect(tight).toBeGreaterThanOrEqual(72);
+    expect(780 - Number(styleOf('welcome-sheet-2').top)).toBeGreaterThanOrEqual(28 + 204 + 16 + 56 + 20);
+    expect(screen.getByTestId('welcome-sheet-2-scroll', hidden).props.scrollEnabled).toBe(false);
   });
 
-  it('keeps the chips under the rings and the rings at most 220 dp', async () => {
+  it('lets the sheet text scroll only when very large text leaves no room', async () => {
+    Object.assign(mockWindow, { width: 360, height: 780, fontScale: 2 });
     await render(withAppData(<WelcomeScreen />));
-    const ids = testIdsInOrder(screen.toJSON());
-    expect(ids.indexOf('welcome-chips')).toBeGreaterThan(ids.indexOf('welcome-ring'));
-    await fireEvent(screen.getByTestId('welcome-space'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 380, height: 400 } } });
-    expect(StyleSheet.flatten(screen.getByTestId('welcome-ring', { includeHiddenElements: true }).props.style).height).toBe(220);
+    for (const page of [2, 3, 4]) await measure(page, 'text', 900);
+    expect(screen.getByTestId('welcome-sheet-2-scroll', hidden).props.scrollEnabled).toBe(true);
+    expect(styleOf('welcome-ring-2').height).toBe(72);
   });
 });
 

@@ -6,8 +6,14 @@ appId: app.openhoop.mobile
       all: unset
 - extendedWaitUntil:
     visible:
-      id: welcome-start
+      id: welcome-skip
     timeout: 120000
+- tapOn:
+    id: welcome-skip
+- extendedWaitUntil:
+    visible:
+      id: welcome-start
+    timeout: 20000
 - tapOn:
     id: welcome-start
 - extendedWaitUntil:

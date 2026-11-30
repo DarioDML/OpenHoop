@@ -69,8 +69,3 @@ export function fitFontSize(base: number, fontScale: number, cap: number, shrink
   const floor = Math.min(wanted, hyphenates ? Math.max(base, MIN_FIT_TEXT_DP) : Math.min(base, MIN_FIT_TEXT_IOS));
   return Math.max(floor, wanted * shrink);
 }
-
-export function fitArt(available: number | null, fallback: number, min: number, max: number): number {
-  const wanted = available === null || !Number.isFinite(available) ? fallback : available;
-  return Math.round(Math.max(min, Math.min(max, wanted)));
-}

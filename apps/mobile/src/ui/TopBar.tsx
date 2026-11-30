@@ -18,6 +18,9 @@ interface Props {
   center?: ReactNode;
 }
 
+const LONG_TITLE = 20;
+const TIGHT = { letterSpacing: 1 } as const;
+
 export function goBack(): void {
   if (router.canGoBack()) router.back();
   else openTab('/');
@@ -43,7 +46,7 @@ export function TopBar({ title, back = true, onBack, close = false, right, cente
       )}
       <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }}>
         {center ?? (title ? (
-          <AppText variant="screenTitle" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          <AppText variant="screenTitle" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={title.length > LONG_TITLE ? TIGHT : undefined}>
             {title}
           </AppText>
         ) : null)}

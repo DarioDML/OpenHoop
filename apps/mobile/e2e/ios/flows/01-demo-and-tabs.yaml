@@ -27,7 +27,7 @@ appId: app.openhoop.mobile
       id: tab-sleep
     timeout: 120000
 - assertNotVisible:
-    id: welcome-demo
+    id: welcome-skip
 - extendedWaitUntil:
     visible:
       id: ring-readiness

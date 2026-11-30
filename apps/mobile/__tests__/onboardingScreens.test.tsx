@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import type { ReactNode, useEffect } from 'react';
 import { Linking } from 'react-native';
 
 import BodyScreen from '@/app/onboarding/body';
@@ -26,6 +26,7 @@ jest.mock('@/lib/platform', () => ({ isIos: jest.fn(() => false) }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (effect: () => void) => jest.requireActual<{ useEffect: typeof useEffect }>('react').useEffect(effect, [effect]),
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -63,11 +64,10 @@ beforeEach(() => {
 });
 
 describe('Welcome (A1)', () => {
-  it('shows the mockup chips, the first of three steps and all three ways in', async () => {
+  it('offers all three ways in on the last screen', async () => {
     await render(withAppData(<WelcomeScreen />));
-    expect(screen.getByTestId('onboarding-dots').props.accessibilityLabel).toBe('About you, step 1 of 3');
-    expect(screen.getByText('Works with 5.0 and MG')).toBeTruthy();
-    expect(screen.getByText('Open source')).toBeTruthy();
+    expect(screen.queryByTestId('welcome-start')).toBeNull();
+    await fireEvent.press(screen.getByTestId('welcome-skip'));
     await fireEvent.press(screen.getByTestId('welcome-start'));
     expect(router.push).toHaveBeenCalledWith('/onboarding/profile');
     expect(screen.getByTestId('welcome-have-data')).toBeTruthy();

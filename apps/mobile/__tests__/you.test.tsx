@@ -373,6 +373,6 @@ describe('You settings list', () => {
     Object.assign(mockWindow, { width: 360, fontScale: 1.3 });
     await render(<Stateful language="nl" />);
     expect(screen.getByTestId('settings-section-connections')).toBeTruthy();
-    expect(screen.getByText('Importeren, exporteren en doneren')).toBeTruthy();
+    expect(screen.getByText('Import, export en doneren')).toBeTruthy();
   });
 });
