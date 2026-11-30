@@ -279,6 +279,17 @@ describe('a band workout during a strength session', () => {
     expect(dayTotals([run], floor).count).toBe(1);
   });
 
+  it('counts a short strength block inside a detected run once', () => {
+    const day = lastDay();
+    const start = day.start + 8 * 3600;
+    const base = dayEntries(days, day, [activity()])[0];
+    if (base === undefined) throw new Error('fixture');
+    const run: ActivityEntry = { ...base, key: 'w:run', kind: 'detected', id: null, detectedStart: start, start, end: start + 60 * 60 };
+    const block = dayStrength([{ ...lifting(start + 20 * 60, start + 27 * 60), day: day.day }], day.day);
+    expect(dayItems([run], block).find((item) => item.kind === 'activity')).toMatchObject({ sameAs: 'Legs' });
+    expect(dayTotals([run], block).count).toBe(1);
+  });
+
   it('stays its own session below half an overlap, or once edited', () => {
     const day = dayWithWorkout();
     const workout = day.workouts.find((w) => w.source === 'auto');
