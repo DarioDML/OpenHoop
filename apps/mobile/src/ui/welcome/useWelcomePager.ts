@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, type HostInstance, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 
 import { useReduceMotion } from '@/ui/useReduceMotion';
@@ -30,6 +30,7 @@ export function useWelcomePager(width: number): WelcomePager {
   const [scrollX] = useState(() => new Animated.Value(0));
   const scrollRef = useRef<ScrollViewInstance>(null);
   const pageRef = useRef(0);
+  const offset = useRef(0);
   const heading = useRef<number | null>(null);
   const headerNodes = useRef<(HostInstance | null)[]>([]);
   const reduceMotion = useReduceMotion();
@@ -39,19 +40,28 @@ export function useWelcomePager(width: number): WelcomePager {
     setPage(next);
   }, []);
 
+  const scrollToPage = useCallback(
+    (target: number, animated: boolean): void => {
+      const x = target * width;
+      heading.current = Math.abs(offset.current - x) < 1 ? null : target;
+      scrollRef.current?.scrollTo({ x, y: 0, animated });
+    },
+    [width],
+  );
+
   const goTo = useCallback(
     (next: number): void => {
       const target = inRange(next);
-      heading.current = target;
       show(target);
-      scrollRef.current?.scrollTo({ x: target * width, y: 0, animated: !reduceMotion });
+      scrollToPage(target, !reduceMotion);
     },
-    [reduceMotion, show, width],
+    [reduceMotion, scrollToPage, show],
   );
 
   const follow = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
-      const at = inRange(Math.round(event.nativeEvent.contentOffset.x / width));
+      offset.current = event.nativeEvent.contentOffset.x;
+      const at = inRange(Math.round(offset.current / width));
       if (heading.current !== null) {
         if (at === heading.current) heading.current = null;
         return;
@@ -75,9 +85,9 @@ export function useWelcomePager(width: number): WelcomePager {
     [follow],
   );
 
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ x: pageRef.current * width, y: 0, animated: false });
-  }, [width]);
+  useLayoutEffect(() => {
+    scrollToPage(pageRef.current, false);
+  }, [scrollToPage]);
 
   useFocusEffect(
     useCallback(() => {

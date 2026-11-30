@@ -108,6 +108,17 @@ describe('Welcome screens (W1 to W5)', () => {
     expect(shown()).toEqual([1]);
   });
 
+  it('stays on its page when the screen gets another width', async () => {
+    await render(withAppData(<WelcomeScreen />));
+    await swipeTo(3);
+    await fireEvent(screen.getByTestId('onboarding-welcome'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 800, height: 844 } } });
+    await fireEvent.scroll(screen.getByTestId('welcome-pager'), { nativeEvent: { contentOffset: { x: 780, y: 0 } } });
+    expect(shown()).toEqual([3]);
+    await fireEvent.scroll(screen.getByTestId('welcome-pager'), { nativeEvent: { contentOffset: { x: 1600, y: 0 } } });
+    await fireEvent.scroll(screen.getByTestId('welcome-pager'), { nativeEvent: { contentOffset: { x: 800, y: 0 } } });
+    expect(shown()).toEqual([2]);
+  });
+
   it('skips to the last page from every other page', async () => {
     for (const page of [1, 2, 3, 4]) {
       const view = await render(withAppData(<WelcomeScreen />));

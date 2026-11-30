@@ -68,6 +68,7 @@ export default function WelcomeScreen() {
 
   const onArea = useCallback((event: LayoutChangeEvent): void => {
     const { width, height } = event.nativeEvent.layout;
+    if (width <= 0) return;
     setArea((current) => (current.width === width && current.height === height ? current : { width, height }));
   }, []);
 
