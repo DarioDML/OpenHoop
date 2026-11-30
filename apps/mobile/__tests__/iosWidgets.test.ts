@@ -53,6 +53,13 @@ describe('iosWidgetPayload', () => {
     expect(JSON.stringify(payload.entries)).not.toMatch(/"value"/);
   });
 
+  it('can be written out for the check that draws the widgets on a Mac', () => {
+    const target = process.env.WIDGET_PAYLOAD_OUT;
+    const text = JSON.stringify(iosWidgetPayload(file, NOW));
+    if (target !== undefined && target !== '') fs.writeFileSync(target, text);
+    expect(JSON.parse(text)).toMatchObject({ v: 1 });
+  });
+
   it('sends only plain hex colours, which is all the widget parses', () => {
     const { light, dark } = iosWidgetPayload(null, NOW);
     for (const color of [...Object.values(light), ...Object.values(dark)]) expect(color).toMatch(/^#[0-9A-Fa-f]{6}$/);

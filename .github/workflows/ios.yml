@@ -60,6 +60,21 @@ jobs:
         run: npm ci --ignore-scripts
         working-directory: .
       - run: npm ci
+      - name: Draw the widgets from what the app writes for them
+        if: matrix.variant == 'app'
+        env:
+          WIDGET_PAYLOAD_OUT: ${{ runner.temp }}/widget-payload.json
+        run: |
+          npx jest iosWidgets
+          swiftc -o "$RUNNER_TEMP/draw-widgets" ios-widgets/WidgetData.swift ios-widgets/WidgetViews.swift e2e/ios/widgets/main.swift
+          "$RUNNER_TEMP/draw-widgets" "$WIDGET_PAYLOAD_OUT" node_modules/@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf "$RUNNER_TEMP/widgets"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.variant == 'app'
+        with:
+          name: ios-widgets
+          path: ${{ runner.temp }}/widgets
+          if-no-files-found: error
+          retention-days: 10
       - name: Fingerprint the native side
         run: |
           hash=$(npx fingerprint fingerprint:generate --platform ios | node e2e/ios/fingerprint-hash.mjs)
