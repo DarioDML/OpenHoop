@@ -183,6 +183,7 @@ import { coachActive } from '@/coach/prefs';
 import { strictestPrefs } from '@/net/features';
 
 import { applyConfigWrite, buildSnapshot, carryOver, changeFor, parseBandConfig, recordOriginal, serializeSnapshot, type ConfigKind, type WritableValue } from './bandConfig';
+import { nextLive } from './liveBeat';
 import { hrBroadcastKey, parseHrBroadcast, serializeHrBroadcast, type HrBroadcastState } from './hrBroadcast';
 import {
   ALARM_PLAN_KEY,
@@ -1225,9 +1226,7 @@ export class AppController {
         deviceId: conn.deviceId,
         signal: abort.signal,
         onBeat: (heartRate, rrMs) =>
-          this.patch({
-            live: { active: true, heartRate, lastRrMs: rrMs[rrMs.length - 1] ?? null, updatedAt: Date.now(), dayLoad: this.snapshot.live.dayLoad ?? null },
-          }),
+          this.patch({ live: nextLive(this.snapshot.live, heartRate, rrMs, Date.now()) }),
       }).then(
         () => undefined,
         (error: unknown) => {

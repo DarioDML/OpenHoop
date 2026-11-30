@@ -81,6 +81,7 @@ export interface LiveState {
   active: boolean;
   heartRate: number | null;
   lastRrMs: number | null;
+  lastRrAt?: number | null;
   updatedAt: number | null;
   dayLoad?: number | null;
 }
