@@ -88,7 +88,7 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
         level={PARITY.readiness}
         reason={visible.reason}
         building={building}
-        onExplain={() => explain.why(readinessTarget(day, index, language))}
+        onExplain={() => explain.detail(readinessTarget(day, index, language))}
         color={readinessColor(colors, value)}
         size={200}
         strokeWidth={10}

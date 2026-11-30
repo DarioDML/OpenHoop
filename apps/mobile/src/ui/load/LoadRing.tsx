@@ -103,8 +103,8 @@ export function LoadRing({ value, aim, caption, reason = null, size = 220, numbe
 
   return (
     <View testID={testID} style={{ alignItems: 'center' }}>
-      {onExplain !== undefined && value === null ? (
-        <Pressable accessibilityRole="button" testID={testID === undefined ? undefined : `${testID}-why`} onPress={onExplain} style={{ minWidth: 44, minHeight: 44 }}>
+      {onExplain !== undefined ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={a11y} testID={testID === undefined ? undefined : `${testID}-${value === null ? 'why' : 'open'}`} onPress={onExplain} style={{ minWidth: 44, minHeight: 44 }}>
           {ring}
         </Pressable>
       ) : (

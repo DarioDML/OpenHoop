@@ -16,7 +16,7 @@ import { termName } from '@/data/terms';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
-import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
+import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { CaloriesTile } from '@/ui/activity/CaloriesCard';
 import { entryHref, UndoBar } from '@/ui/activity/entries';
 import { StatRow, StatTile } from '@/ui/activity/parts';
@@ -58,7 +58,7 @@ export function DayHeader({ today, explainTarget }: { today: LoadToday; explainT
       : t('loadScreen.ring.day', { max: LOAD_DISPLAY_MAX });
   return (
     <View style={{ alignItems: 'center', gap: spacing.lg }}>
-      <LoadRing testID="ring-load-detail" value={today.value} aim={today.aim} caption={caption} reason={today.reason} onExplain={() => explain.why(explainTarget)} />
+      <LoadRing testID="ring-load-detail" value={today.value} aim={today.aim} caption={caption} reason={today.reason} onExplain={() => explain.detail(explainTarget)} />
       <View style={{ alignItems: 'center', gap: spacing.xs }}>
         <TargetPill view={today.view} hidden={today.targetsHidden} marker onPress={() => router.push('/training/target')} testID="load-target-pill" />
         {today.soFar && device.lastSyncAt !== null ? (
@@ -243,5 +243,5 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
 }
 
 export function loadExplainTarget(today: LoadToday, language: 'en' | 'nl'): ExplainTarget {
-  return { term: 'load', index: today.index, shown: { value: today.value === null ? null : formatLoad(today.value, language), unit: null, reason: today.reason } };
+  return { term: 'load', index: today.index, ...(today.value === null ? {} : { current: toDisplayLoad(today.value) }), shown: { value: today.value === null ? null : formatLoad(today.value, language), unit: null, reason: today.reason } };
 }

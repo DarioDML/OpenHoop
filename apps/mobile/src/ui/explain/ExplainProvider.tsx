@@ -40,6 +40,7 @@ export interface ExplainTarget {
   level?: ParityLevel;
   label?: string;
   glossary?: boolean;
+  current?: number;
 }
 
 export interface DetailOpenOptions {
@@ -107,7 +108,7 @@ export function ExplainProvider({ children, now }: Props): ReactElement {
   const detail = useCallback(
     (target: ExplainTarget, options?: DetailOpenOptions) => {
       const at = options?.day === undefined ? -1 : days.findIndex((d) => d.day === options.day);
-      const resolved = at < 0 ? target : { ...target, index: at };
+      const resolved = at < 0 || at === target.index ? target : { ...target, index: at, shown: null, href: undefined, current: undefined, label: undefined };
       const missing = resolved.shown !== null && resolved.shown.value === null;
       setOpen({ mode: missing ? 'why' : 'detail', focus: 'top', target: resolved });
     },

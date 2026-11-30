@@ -7,17 +7,18 @@ import { stepsForDay } from '@/data/activityDerived';
 import { calculationOptions, choiceForTerm } from '@/data/calculationChoice';
 import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS } from '@/data/derived';
-import { detailFor, type DetailContent, type DetailPart, type WeekPage } from '@/data/detailSheet';
+import { detailFor, type DetailContent, type DetailPart } from '@/data/detailSheet';
 import { caloriesForDay } from '@/data/energyDerived';
 import type { MissingExplanation } from '@/data/explainMissing';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { autoFloors, customFloors, zoneRanges, zoneReference } from '@/data/profile';
 import { buildingProgress } from '@/data/progress';
 import { asleepFromTotals, wakeBouts } from '@/data/sleepDerived';
-import { TERMS, basisKey, termFull, termName, type TermId, type TermSpec } from '@/data/terms';
+import { TERMS, basisKey, termFull, type TermId, type TermSpec } from '@/data/terms';
 import { useWeightKg } from '@/data/useWeight';
-import { countKey, type TranslationKey } from '@/i18n';
+import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
+import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { CalculationCard } from '@/ui/calculation/CalculationCard';
@@ -29,9 +30,9 @@ import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { Sheet } from '@/ui/Sheet';
 import { stageTotalS } from '@/ui/StageSplit';
-import { stageLabel } from '@/ui/sleep/stageLabel';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
+import { detailHref, detailLinkLabel, partName } from './detailLink';
 import { LONG_WAKE_S, Last7Card, SectionCard, StageTiming, WakeTimes, ZoneSources, useDetailSignals } from './DetailSections';
 import { useExplain, type DetailFocus, type ExplainFacts, type ExplainShown, type ExplainTarget } from './ExplainProvider';
 import { ProgressDots } from './ProgressDots';
@@ -45,8 +46,6 @@ interface Props {
 }
 
 const RANGE_TERMS: readonly TermId[] = ['hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp'];
-const WEEK_PAGE_KEYS: Readonly<Record<WeekPage, TranslationKey>> = { sleep: 'tabs.sleep', training: 'tabs.training', readiness: 'score.readiness' };
-const HR_STAT_KEYS = { min: 'loadx.hr.min', avg: 'loadx.hr.avg', max: 'loadx.hr.max' } as const;
 
 function FactsCard({ facts }: { facts: ExplainFacts }): ReactElement {
   const { colors } = useTheme();
@@ -139,13 +138,6 @@ export function DetailSheet({ target, missing, focus = 'top', onClose }: Props):
 
 export const AboutSheet = DetailSheet;
 
-function partName(t: TFunction, term: TermId, part: DetailPart | undefined): string {
-  if (part?.kind === 'stage') return t(stageLabel(part.stage));
-  if (part?.kind === 'zone') return t('detail.zone', { zone: part.zone + 1 });
-  if (part?.kind === 'heartRate') return `${termName(term, t)} · ${t(HR_STAT_KEYS[part.stat])}`;
-  return termName(term, t);
-}
-
 function shownFrom(target: ExplainTarget, content: DetailContent, unit: string | null): ExplainShown | null {
   if (target.shown !== null || target.glossary === true) return target.shown;
   return content.value === null ? null : { value: content.value, unit, reason: null };
@@ -188,6 +180,7 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
   const signals = useDetailSignals(target.term, days, target.index);
   const { part } = target;
   const zoneBpm = useZoneBpm(part);
+  const nowS = useExplain().nowS();
   const spec = TERMS[target.term];
   const content = detailFor(target.term, days, target.index, {
     language,
@@ -195,6 +188,8 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
     part,
     epochs: signals.epochs,
     sleepStress: signals.sleepStress,
+    nightMeanHr: signals.nightMeanHr,
+    current: target.current,
     calories: (d) => caloriesForDay(d, userData, weightKg, profile).estimate?.totalKcal ?? null,
     steps: (d) => stepsForDay(d, healthConnect.state.steps).steps,
     loadTargetsHidden: loadTargetsHidden(userData.pregnancyPrefs, cycle),
@@ -212,8 +207,9 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
   const choice = choiceForTerm(target.term);
   const inUse = choice === null ? null : (calculationOptions(choice, algoChoices).find((o) => o.active) ?? null);
   const basis = inUse === null ? basisKey(spec, days[target.index] ?? days[days.length - 1]) : null;
-  const href = target.href === undefined ? content.href : target.href;
-  const linkLabel = target.href === undefined && content.weekOf !== null ? t('detail.openWeek', { page: t(WEEK_PAGE_KEYS[content.weekOf]) }) : t('detail.open', { name });
+  const href = detailHref(target, content);
+  const isToday = day !== undefined && day.day === unixToIsoDate(nowS, deviceTzOffsetS(new Date(nowS * 1000)));
+  const linkLabel = detailLinkLabel(t, target, content, name);
   const level = target.level ?? content.level;
 
   const go = (to: Href): void => {
@@ -249,7 +245,7 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
             <View style={{ gap: 6, flexShrink: 1 }}>
               {shown.value === null ? null : (
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs }}>
-                  <Num size={64} adjustsFontSizeToFit style={{ flexShrink: 1 }} testID="detail-value">
+                  <Num size={64} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flexShrink: 1 }} testID="detail-value">
                     {shown.value}
                   </Num>
                   {shown.unit === null || shown.unit === '' ? null : (
@@ -270,12 +266,17 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
             </View>
             {showTypical ? (
               <Chip
-                label={t(`detail.typical.${typical.status ?? 'none'}`, { low: typical.low, high: typical.high })}
+                label={t(`detail.range.${typical.kind}.${typical.status ?? 'none'}`, { low: typical.low, high: typical.high })}
                 tone={typical.status === null ? 'neutral' : typical.status === 'within' ? 'positive' : 'warning'}
                 testID="detail-typical"
               />
             ) : null}
           </View>
+          {showTypical && typical.targetDiffers ? (
+            <AppText variant="caption" muted testID="detail-target-note">
+              {t(isToday ? 'detail.targetNote.today' : 'detail.targetNote.day')}
+            </AppText>
+          ) : null}
           {shown.value === null && missing !== null ? <AppText variant="bodyStrong">{missingStatus(t, language, missing, 'sheet')}</AppText> : null}
           {rangeProgress === null ? null : (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>

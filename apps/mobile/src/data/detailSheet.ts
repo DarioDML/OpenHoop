@@ -11,7 +11,7 @@ import { displayedZones } from '@/ui/ZoneBar';
 import { formatWeekday } from './activityDerived';
 import { formatHm, mainNightSpan, sleepEfficiency } from './dailyDerived';
 import { addDays, baselineAt, rangeStatus, shownLoad, visibleReadiness, type MetricKey, type RangeStatus } from './derived';
-import { loadBandAt } from './loadDerived';
+import { aimAt, loadBandAt } from './loadDerived';
 import { eveningAwakeHr, sleepingAverage } from './nightHeartRate';
 import { RESTORATIVE_TYPICAL, fallAsleepS, hoursVsNeedPct, nightEvents, restorativePct, typicalStageRanges, type Range } from './sleepDerived';
 import { stressForDay } from './stressDerived';
@@ -23,12 +23,15 @@ export type HeartRateStat = 'min' | 'avg' | 'max';
 
 export type DetailPart = { kind: 'stage'; stage: SleepStage } | { kind: 'zone'; zone: number } | { kind: 'heartRate'; stat: HeartRateStat };
 
+export type RangeKind = 'normal' | 'usual' | 'adults';
+
 export interface DetailTypical {
   low: string;
   high: string;
   inRange: boolean | null;
   status: RangeStatus | null;
-  personal: boolean;
+  kind: RangeKind;
+  targetDiffers: boolean;
   inside: number;
   of: number;
 }
@@ -63,7 +66,9 @@ export interface DetailOptions {
   calories?: (day: DayRecord) => number | null;
   steps?: (day: DayRecord) => number | null;
   sleepStress?: ReadonlyMap<string, number | null>;
+  nightMeanHr?: ReadonlyMap<string, number | null>;
   loadTargetsHidden?: boolean;
+  current?: number;
 }
 
 interface Context {
@@ -74,11 +79,12 @@ interface Context {
   calories: ((day: DayRecord) => number | null) | undefined;
   steps: ((day: DayRecord) => number | null) | undefined;
   sleepStress: ReadonlyMap<string, number | null>;
+  nightMeanHr: ReadonlyMap<string, number | null>;
   loadTargetsHidden: boolean;
   days: readonly DayRecord[];
 }
 
-type Shape = 'int' | 'dec1' | 'signed2' | 'hm';
+type Shape = 'int' | 'dec1' | 'signed1' | 'hm';
 type TabPath = '/sleep' | '/training' | '/readiness';
 type VitalPath = '/health/vital/hrv' | '/health/vital/resting-heart-rate' | '/health/vital/respiratory-rate' | '/health/vital/blood-oxygen' | '/health/vital/skin-temperature';
 type DayPath = VitalPath | '/sleep/need' | '/training/target' | '/training/steps' | '/training/calories' | '/health/heart-rate' | '/health/stress';
@@ -98,7 +104,8 @@ interface Spec {
   shape: Shape;
   unit: UnitKey | null;
   typical?: (days: readonly DayRecord[], index: number, ctx: Context) => Range | null;
-  population?: boolean;
+  rangeKind?: RangeKind;
+  targetDiffers?: (days: readonly DayRecord[], index: number, band: Range) => boolean;
   dots?: boolean;
   path: Path | null;
   extra?: DetailExtra;
@@ -168,11 +175,11 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
     dots: true,
     path: '/health/vital/skin-temperature',
   },
-  skinTempChange: { of: (d, ctx) => (d.skinTempDeviationC.value === null ? null : temperatureDeltaIn(d.skinTempDeviationC.value, ctx.units)), shape: 'signed2', unit: 'temperature', dots: true, path: '/health/vital/skin-temperature' },
+  skinTempChange: { of: (d, ctx) => (d.skinTempDeviationC.value === null ? null : temperatureDeltaIn(d.skinTempDeviationC.value, ctx.units)), shape: 'signed1', unit: 'temperature', dots: true, path: '/health/vital/skin-temperature' },
   offNight: NO_HISTORY('/readiness'),
   normalRange: NO_HISTORY(null),
-  sleepScore: { of: (d) => d.sleep.score.value, shape: 'int', unit: 'unit.percent', typical: baseline('sleepScore'), path: '/sleep' },
-  asleep: { of: (d) => hours(d.sleep.asleepS), shape: 'hm', unit: null, typical: baseline('asleepH'), path: '/sleep' },
+  sleepScore: { of: (d) => d.sleep.score.value, shape: 'int', unit: 'unit.percent', path: '/sleep' },
+  asleep: { of: (d) => hours(d.sleep.asleepS), shape: 'hm', unit: null, path: '/sleep' },
   inBed: { of: (d) => hours(d.sleep.inBedS), shape: 'hm', unit: null, path: '/sleep' },
   sleepNeed: { of: (d) => hours(d.sleep.need.value), shape: 'hm', unit: null, path: '/sleep/need' },
   sleepDebt: { of: (d) => hours(d.sleep.debt.value), shape: 'hm', unit: null, path: '/sleep/need' },
@@ -184,8 +191,8 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
   sleepStress: { of: (d, ctx) => ctx.sleepStress.get(d.day) ?? null, shape: 'int', unit: 'unit.percent', path: '/sleep' },
   hrDip: { of: (d) => (d.sleep.hrDip?.value == null ? null : Math.round(d.sleep.hrDip.value)), shape: 'int', unit: 'unit.percent', path: '/sleep' },
   eveningHr: { of: (d, ctx) => eveningAwakeHr(ctx.days, d), shape: 'int', unit: 'unit.bpm', dots: true, path: '/sleep' },
-  sleepingHr: { of: (d, ctx) => sleepingAverage(eveningAwakeHr(ctx.days, d), d.sleep.hrDip?.value ?? null, null), shape: 'int', unit: 'unit.bpm', dots: true, path: '/sleep' },
-  restorative: { of: (d) => restorativePct(d.sleep.stages?.totals), shape: 'int', unit: 'unit.percent', typical: () => ({ ...RESTORATIVE_TYPICAL }), population: true, path: '/sleep' },
+  sleepingHr: { of: (d, ctx) => sleepingAverage(eveningAwakeHr(ctx.days, d), d.sleep.hrDip?.value ?? null, ctx.nightMeanHr.get(d.day) ?? null), shape: 'int', unit: 'unit.bpm', dots: true, path: '/sleep' },
+  restorative: { of: (d) => restorativePct(d.sleep.stages?.totals), shape: 'int', unit: 'unit.percent', typical: () => ({ ...RESTORATIVE_TYPICAL }), rangeKind: 'adults', path: '/sleep' },
   latency: {
     of: (d, ctx) => {
       const s = fallAsleepS(d.sleep.periods) ?? eventsOf(d, ctx)?.latencyS ?? null;
@@ -211,7 +218,7 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
       const range = typicalStageRanges(totals)[stage];
       return { low: range.low / HOUR_S, high: range.high / HOUR_S };
     },
-    population: true,
+    rangeKind: 'adults',
     path: '/sleep',
     extra: 'stageTiming',
   },
@@ -222,6 +229,13 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
     typical: (days, index, ctx) => {
       const band = ctx.loadTargetsHidden ? null : loadBandAt(days, index);
       return band === null ? null : displayLoadRange(band.low, band.high);
+    },
+    rangeKind: 'usual',
+    targetDiffers: (days, index, band) => {
+      const aim = aimAt(days, index);
+      if (aim === null) return false;
+      const target = displayLoadRange(aim.low, aim.high);
+      return target.low !== band.low || target.high !== band.high;
     },
     path: '/training',
   },
@@ -253,8 +267,8 @@ function format(value: number, shape: Shape, language: Language): string {
       return formatNumber(value, 0, language);
     case 'dec1':
       return formatNumber(value, 1, language);
-    case 'signed2':
-      return formatSigned(value, 2, language);
+    case 'signed1':
+      return formatSigned(value, 1, language);
     case 'hm':
       return formatHm(value * HOUR_S);
   }
@@ -270,18 +284,19 @@ function hrefFor(path: Path | null, days: readonly DayRecord[], index: number): 
 
 /** A fixed adult range scales with each night, so every night is held to its own; a personal baseline is the viewed day's. */
 function insideOwnRange(point: DetailPoint & { value: number }, spec: Spec, band: Range, days: readonly DayRecord[], ctx: Context): boolean {
-  const own = spec.population === true ? (spec.typical?.(days, days.findIndex((d) => d.day === point.day), ctx) ?? band) : band;
+  const own = spec.rangeKind === 'adults' ? (spec.typical?.(days, days.findIndex((d) => d.day === point.day), ctx) ?? band) : band;
   return point.value >= own.low && point.value <= own.high;
 }
 
-function lastSeven(spec: Spec, days: readonly DayRecord[], index: number, ctx: Context): DetailPoint[] {
+function lastSeven(spec: Spec, days: readonly DayRecord[], index: number, ctx: Context, current: number | null): DetailPoint[] {
   const end = days[index]?.day ?? null;
   return Array.from({ length: LAST_COUNT }, (_, i) => {
     if (end === null) return { day: '', label: '', value: null, text: null };
     const day = addDays(end, i - (LAST_COUNT - 1));
     const at = days.findIndex((d) => d.day === day);
     const record = at < 0 ? undefined : days[at];
-    const value = record === undefined || spec.of === undefined ? null : spec.of(record, ctx, at);
+    const stored = record === undefined || spec.of === undefined ? null : spec.of(record, ctx, at);
+    const value = at === index && current !== null ? current : stored;
     const shown = value !== null && Number.isFinite(value) ? value : null;
     return { day, label: formatWeekday(day, ctx.language), value: shown, text: shown === null ? null : format(shown, spec.shape, ctx.language) };
   });
@@ -296,15 +311,16 @@ export function detailFor(term: TermId, days: readonly DayRecord[], index: numbe
     calories: options.calories,
     steps: options.steps,
     sleepStress: options.sleepStress ?? new Map(),
+    nightMeanHr: options.nightMeanHr ?? new Map(),
     loadTargetsHidden: options.loadTargetsHidden ?? false,
     days,
   };
   const spec = SPECS[term];
   const termSpec = TERMS[term];
   const day = days[index];
-  const raw = day === undefined || spec.of === undefined ? null : spec.of(day, ctx, index);
+  const raw = options.current ?? (day === undefined || spec.of === undefined ? null : spec.of(day, ctx, index));
   const value = raw !== null && Number.isFinite(raw) ? raw : null;
-  const last7 = lastSeven(spec, days, index, ctx);
+  const last7 = lastSeven(spec, days, index, ctx, options.current ?? null);
   const band = day === undefined ? null : (spec.typical?.(days, index, ctx) ?? null);
   const shownIn = last7.filter((p): p is DetailPoint & { value: number } => p.value !== null);
   const content: DetailContent = {
@@ -326,7 +342,8 @@ export function detailFor(term: TermId, days: readonly DayRecord[], index: numbe
       high: format(band.high, spec.shape, ctx.language),
       inRange: value === null ? null : value >= band.low && value <= band.high,
       status: rangeStatus(value, { ...band, mean: 0, count: 0 }),
-      personal: spec.population !== true,
+      kind: spec.rangeKind ?? 'normal',
+      targetDiffers: spec.targetDiffers?.(days, index, band) ?? false,
       inside: shownIn.filter((p) => insideOwnRange(p, spec, band, days, ctx)).length,
       of: shownIn.length,
     };

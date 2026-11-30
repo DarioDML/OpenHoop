@@ -29,13 +29,17 @@ export function LoadStats({ days, startIndex, shown }: Props): ReactElement {
   const total = shown.reduce((sum, d) => sum + (d.load.value === null ? 0 : toDisplayLoad(d.load.value)), 0);
   const onTarget = daysOnTarget(days, startIndex, startIndex + shown.length);
   const loadDays = shown.filter((d) => isLoadDay(d)).length;
+  const endIndex = startIndex + shown.length - 1;
+  const peakDay = stats.peakLoad?.day;
+  const peakIndex = peakDay === undefined ? endIndex : days.findIndex((d) => d.day === peakDay);
   const share = onTarget.measured === 0 ? null : Math.round((onTarget.on / onTarget.measured) * 100);
 
   return (
     <>
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <MetricTile label={t('loadTrends.avgLoad')} value={toDisplayLoadOrNull(stats.load)} level={PARITY.load} reason="no-data" size={40} style={{ flex: 1 }} testID="trend-avg" />
+        <MetricTile explain={{ term: 'load', index: endIndex, label: t('loadTrends.avgLoad') }} label={t('loadTrends.avgLoad')} value={toDisplayLoadOrNull(stats.load)} level={PARITY.load} reason="no-data" size={40} style={{ flex: 1 }} testID="trend-avg" />
         <MetricTile
+          explain={{ term: 'load', index: peakIndex }}
           label={t('loadx.trends.highest')}
           value={toDisplayLoadOrNull(stats.peakLoad?.value ?? null)}
           level={PARITY.load}
@@ -58,6 +62,7 @@ export function LoadStats({ days, startIndex, shown }: Props): ReactElement {
           </Card>
         ) : (
           <MetricTile
+            explain={{ term: 'loadTarget', index: endIndex, label: t('loadTrends.onTarget') }}
             label={t('loadTrends.onTarget')}
             value={onTarget.measured === 0 ? null : onTarget.on}
             format={(on) => `${on}/${onTarget.measured}`}
@@ -69,7 +74,7 @@ export function LoadStats({ days, startIndex, shown }: Props): ReactElement {
             testID="trend-ontarget"
           />
         )}
-        <MetricTile label={t('loadTrends.total')} value={total} level={PARITY.load} size={40} style={{ flex: 1 }} testID="trend-total" />
+        <MetricTile explain={{ term: 'load', index: endIndex, label: t('loadTrends.total') }} label={t('loadTrends.total')} value={total} level={PARITY.load} size={40} style={{ flex: 1 }} testID="trend-total" />
       </View>
       <AppText variant="label" muted testID="trend-loaddays">
         {t('loadTrends.loadDays', { count: loadDays, total: shown.length })}

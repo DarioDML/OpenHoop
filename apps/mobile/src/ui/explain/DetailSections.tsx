@@ -9,8 +9,10 @@ import { useAppData } from '@/data/context';
 import { formatHm, mainNightSpan } from '@/data/dailyDerived';
 import { addDays } from '@/data/derived';
 import { detailEpochsKey, type DetailContent, type DetailPart } from '@/data/detailSheet';
+import { nightHeartRate } from '@/data/nightHeartRate';
 import { SLEEP_STRESS_BUCKET_S, sleepStress, stageBlocks, wakeBouts, type EpochBlock } from '@/data/sleepDerived';
 import { TERMS, type TermId } from '@/data/terms';
+import type { HeartRatePoint } from '@/data/types';
 import { countKey, type TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock } from '@/lib/format';
@@ -38,34 +40,42 @@ interface Night {
 }
 
 type EpochMap = ReadonlyMap<string, readonly StageEpochRow[]>;
-type StressMap = ReadonlyMap<string, number | null>;
+type ValueMap = ReadonlyMap<string, number | null>;
+type SignalKind = 'epochs' | 'stress' | 'mean';
 
 const NO_EPOCHS: EpochMap = new Map();
-const NO_STRESS: StressMap = new Map();
+const NO_VALUES: ValueMap = new Map();
+
+function signalKind(term: TermId): SignalKind | null {
+  if (EPOCH_TERMS.includes(term)) return 'epochs';
+  return term === 'sleepStress' ? 'stress' : term === 'sleepingHr' ? 'mean' : null;
+}
 
 export interface DetailSignals {
   epochs: EpochMap;
-  sleepStress: StressMap;
+  sleepStress: ValueMap;
+  nightMeanHr: ValueMap;
   loaded: boolean;
 }
 
 interface Loaded {
   key: string;
+  kind: SignalKind | null;
   epochs: EpochMap;
-  sleepStress: StressMap;
+  values: ValueMap;
 }
 
 /** The stage epochs, or the sleep heart rate, of the seven nights the sheet shows; only for terms that need them. */
 export function useDetailSignals(term: TermId, days: readonly DayRecord[], index: number): DetailSignals {
   const { sleepStagesBetween, heartRateBetween } = useAppData();
   const [state, setState] = useState<Loaded | null>(null);
-  const kind = EPOCH_TERMS.includes(term) ? 'epochs' : term === 'sleepStress' ? 'stress' : null;
+  const kind = signalKind(term);
   const nights = useMemo<Night[]>(() => {
     const end = days[index]?.day;
     if (end === undefined || kind === null) return [];
     const from = addDays(end, -6);
     return days
-      .filter((d) => d.day >= from && d.day <= end && (kind === 'stress' || (d.sleep.stages?.totals ?? null) !== null))
+      .filter((d) => d.day >= from && d.day <= end && (kind !== 'epochs' || (d.sleep.stages?.totals ?? null) !== null))
       .flatMap((d) => {
         const span = mainNightSpan(d);
         return span === null ? [] : [{ day: detailEpochsKey(d), onset: span.onset, offset: span.offset }];
@@ -77,19 +87,20 @@ export function useDetailSignals(term: TermId, days: readonly DayRecord[], index
     if (nights.length === 0) return;
     let cancelled = false;
     const load = async (): Promise<Loaded> => {
-      if (kind === 'stress') {
+      if (kind !== 'epochs') {
         const points = await Promise.all(nights.map((n) => heartRateBetween(n.onset, n.offset + 1, SLEEP_STRESS_BUCKET_S)));
-        return { key, epochs: NO_EPOCHS, sleepStress: new Map(nights.map((n, i) => [n.day, sleepStress(points[i] ?? [])?.pct ?? null])) };
+        const valueOf = (night: readonly HeartRatePoint[]): number | null => (kind === 'stress' ? (sleepStress(night)?.pct ?? null) : nightHeartRate(night, null).average);
+        return { key, kind, epochs: NO_EPOCHS, values: new Map(nights.map((n, i) => [n.day, valueOf(points[i] ?? [])])) };
       }
       const rows = await Promise.all(nights.map((n) => sleepStagesBetween(n.onset, n.offset + 1)));
-      return { key, epochs: new Map(nights.map((n, i) => [n.day, rows[i] ?? []])), sleepStress: NO_STRESS };
+      return { key, kind, epochs: new Map(nights.map((n, i) => [n.day, rows[i] ?? []])), values: NO_VALUES };
     };
     load().then(
       (next) => {
         if (!cancelled) setState(next);
       },
       () => {
-        if (!cancelled) setState({ key, epochs: NO_EPOCHS, sleepStress: NO_STRESS });
+        if (!cancelled) setState({ key, kind, epochs: NO_EPOCHS, values: NO_VALUES });
       },
     );
     return () => {
@@ -98,7 +109,13 @@ export function useDetailSignals(term: TermId, days: readonly DayRecord[], index
   }, [sleepStagesBetween, heartRateBetween, nights, key, kind]);
 
   const current = state !== null && state.key === key ? state : null;
-  return { epochs: current?.epochs ?? NO_EPOCHS, sleepStress: current?.sleepStress ?? NO_STRESS, loaded: nights.length === 0 || current !== null };
+  const values = current?.values ?? NO_VALUES;
+  return {
+    epochs: current?.epochs ?? NO_EPOCHS,
+    sleepStress: current?.kind === 'stress' ? values : NO_VALUES,
+    nightMeanHr: current?.kind === 'mean' ? values : NO_VALUES,
+    loaded: nights.length === 0 || current !== null,
+  };
 }
 
 export function SectionCard({ title, testID, children }: { title: string; testID: string; children: ReactNode }): ReactElement {
@@ -212,6 +229,11 @@ export function ZoneSources({ day, zone, onOpen }: { day: DayRecord; zone: numbe
           </AppText>
         </Pressable>
       ))}
+      {outside > -MIN_SOURCE_S ? null : (
+        <AppText variant="caption" muted testID="detail-zone-overlap">
+          {t('detail.overlap')}
+        </AppText>
+      )}
       {outside < MIN_SOURCE_S ? null : (
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, minHeight: 32 }} testID="detail-zone-outside">
           <AppText variant="body" style={{ flexShrink: 1 }}>
@@ -260,7 +282,7 @@ export function Last7Card({ content, term, part, name, noDays, loaded }: Last7Pr
   const caption =
     typical === undefined
       ? t(`detail.last7.count.${kind}`, { count: present.length })
-      : t(typical.personal ? `detail.last7.inside.${kind}` : `detail.last7.insideAdults.${kind}`, { inside: typical.inside, of: typical.of });
+      : t(`detail.inside.${typical.kind}`, { inside: typical.inside, of: typical.of });
   const reason: TranslationKey = noDays ? `detail.last7.none.${kind}` : `detail.last7.empty.${kind}`;
 
   return (

@@ -10,7 +10,6 @@ import { TERM_IDS } from '@/data/terms';
 import { eveningAwakeHr } from '@/data/nightHeartRate';
 import { formatNumber } from '@/lib/format';
 import { displayLoadRange } from '@/lib/loadDisplay';
-import { temperatureRangeIn } from '@/lib/units';
 import { displayedZones } from '@/ui/ZoneBar';
 
 const NOW = new Date('2026-11-25T12:00:00Z');
@@ -65,10 +64,12 @@ describe('detailFor', () => {
     expect(load.typical?.low).toBe(String(shown?.low));
     expect(load.typical?.high).toBe(String(shown?.high));
 
-    const temp = baselineAt(days, last, 'skinTemp');
-    const imperial = detailFor('skinTemp', days, last, { units: 'imperial' });
-    const inF = temp === null ? null : temperatureRangeIn(temp, 'imperial');
-    expect(imperial.typical?.low).toBe(formatNumber(inF?.low ?? 0, 1, 'en'));
+    const temps = [33, 34, 33, 34, 33.5];
+    const flat = days.slice(0, 5).map((d, i): DayRecord => ({ ...d, offNight: undefined, skinTempC: { value: temps[i] ?? null, reason: null, coverage: 1, algo: 'x' } }));
+    const metric = detailFor('skinTemp', flat, 4);
+    expect([metric.typical?.low, metric.typical?.high]).toEqual(['32.9', '34.1']);
+    const imperial = detailFor('skinTemp', flat, 4, { units: 'imperial' });
+    expect([imperial.value, imperial.typical?.low, imperial.typical?.high]).toEqual(['92.3', '91.3', '93.3']);
     expect(imperial.unit).toBe('temperature');
 
     const totals = days[last]?.sleep.stages?.totals;
@@ -146,11 +147,42 @@ describe('detailFor', () => {
     const inside = week.filter((totals) => totals.rem >= typicalStageRanges(totals).rem.low && totals.rem <= typicalStageRanges(totals).rem.high).length;
     expect(content.typical?.of).toBe(week.length);
     expect(content.typical?.inside).toBe(inside);
-    expect(content.typical?.personal).toBe(false);
+    expect(content.typical?.kind).toBe('adults');
   });
 
-  it('marks a personal baseline as personal', () => {
-    expect(detailFor('hrv', days, last).typical?.personal).toBe(true);
+  it('names each range the way its page does', () => {
+    expect(detailFor('hrv', days, last).typical?.kind).toBe('normal');
+    expect(detailFor('load', days, last).typical?.kind).toBe('usual');
+    expect(detailFor('restorative', days, last).typical?.kind).toBe('adults');
+  });
+
+  it('shows no range where the page shows none', () => {
+    for (const term of ['sleepScore', 'asleep', 'inBed', 'consistency', 'efficiency', 'readiness'] as const) {
+      expect(detailFor(term, days, last).typical).toBeUndefined();
+      expect(detailFor(term, days, last).history).toBe(true);
+    }
+  });
+
+  it('shows a skin temperature change with one decimal, converted without +32', () => {
+    const day = { ...days[last], skinTempDeviationC: { value: 0.5, reason: null, coverage: 1, algo: 'x' } } as DayRecord;
+    const set = [...days.slice(0, last), day];
+    expect(detailFor('skinTempChange', set, last).value).toBe('+0.5');
+    const imperial = detailFor('skinTempChange', set, last, { units: 'imperial' });
+    expect(imperial.value).toBe('+0.9');
+    expect(imperial.last7[6]?.text).toBe('+0.9');
+  });
+
+  it('falls back to the chart mean for the sleeping heart rate, like the page', () => {
+    const day = days[last] as DayRecord;
+    const set = [...days.slice(0, last), { ...day, sleep: { ...day.sleep, hrDip: undefined } }];
+    expect(detailFor('sleepingHr', set, last).value).toBeNull();
+    expect(detailFor('sleepingHr', set, last, { nightMeanHr: new Map([[day.day, 60]]) }).value).toBe('60');
+  });
+
+  it('uses the number on screen when the caller has a newer one', () => {
+    const content = detailFor('load', days, last, { current: 100 });
+    expect(content.last7[6]?.value).toBe(100);
+    expect(content.typical?.status).toBe('above');
   });
 
   it('takes the sleep stress, evening heart rate and stress series from the page functions', () => {
