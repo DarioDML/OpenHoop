@@ -32,7 +32,7 @@ interface Props {
   caption?: string;
   chip?: { label: string; tone: ChipTone } | null;
   href?: Href;
-  explain?: { term: TermId; index: number; label?: string };
+  explain?: { term: TermId; index: number; label?: string; windowDays?: number };
   size?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;

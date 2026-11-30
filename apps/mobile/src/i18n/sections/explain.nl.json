@@ -255,6 +255,7 @@
   "detail.open": "{name} openen",
   "detail.last7.night": "Afgelopen 7 nachten",
   "detail.last7.day": "Afgelopen 7 dagen",
+  "detail.last7.window": "Deze grafiek toont de laatste 7 dagen van deze periode.",
   "detail.last7.chart.night": "{name} de afgelopen 7 nachten",
   "detail.last7.chart.day": "{name} de afgelopen 7 dagen",
   "detail.last7.count.night": "{count} van 7 nachten vastgelegd",

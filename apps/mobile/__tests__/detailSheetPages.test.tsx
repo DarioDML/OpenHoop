@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactElement, ReactNode } from 'react';
 
 import { formatWeekday } from '@/data/activityDerived';
+import { addDays, weekStart } from '@/data/derived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultUserData } from '@/data/userData';
 import { formatNumber } from '@/lib/format';
@@ -47,7 +48,7 @@ const withLast = (patch: Partial<DayRecord>): DayRecord[] => withDayAt(last, pat
 const known = (value: number) => ({ value, reason: null, coverage: 1, algo: 'x' });
 const missing = (reason: string) => ({ value: null, reason, coverage: null, algo: 'x' });
 
-const show = (node: ReactElement, overrides: AppDataOverrides = {}) => render(withAppData(node, 'en', overrides, NOW_S));
+const show = (node: ReactElement, overrides: AppDataOverrides = {}, nowS = NOW_S) => render(withAppData(node, 'en', overrides, nowS));
 
 beforeEach(() => {
   mockPush.mockClear();
@@ -111,6 +112,20 @@ describe('Load range and target', () => {
     expect(screen.queryByTestId('detail-target-note')).toBeNull();
   });
 
+  it('calls the latest day that day everywhere once midnight has passed', async () => {
+    await show(<TrainingScreen />, { days: withLast({ load, readiness: known(90), readinessCalibrating: false }) }, at(last).start + 36 * 3600);
+    await fireEvent.press(screen.getByTestId('ring-load-detail-open'));
+    expect(screen.getByTestId('detail-label')).toHaveTextContent('That day');
+    expect(screen.getByTestId('detail-target-note')).toHaveTextContent("That day's target was this range adjusted for your readiness");
+  });
+
+  it('calls it today in both places during the day', async () => {
+    await show(<TrainingScreen />, { days: withLast({ load, readiness: known(90), readinessCalibrating: false }) }, at(last).start + 12 * 3600);
+    await fireEvent.press(screen.getByTestId('ring-load-detail-open'));
+    expect(screen.getByTestId('detail-label')).toHaveTextContent('Today');
+    expect(screen.getByTestId('detail-target-note')).toHaveTextContent("Today's target is this range adjusted for your readiness");
+  });
+
   it('does not say today on a past day', async () => {
     mockParams = { day: at(last - 2).day };
     await show(<TrainingScreen />, { days: withDayAt(last - 2, { load, readiness: known(90), readinessCalibrating: false }) });
@@ -134,8 +149,27 @@ describe('Training range tiles', () => {
       await fireEvent.press(screen.getByTestId(id));
       expect(screen.getByTestId('detail-label')).toHaveTextContent(new RegExp(label, 'i'));
       expect(screen.queryByTestId('detail-typical')).toBeNull();
+      expect(screen.queryByTestId('detail-last7-band')).toBeNull();
+      if (id !== 'trend-ontarget') {
+        expect(screen.getByTestId('detail-last7-caption')).not.toHaveTextContent(/Shaded/);
+        expect(screen.getByTestId('detail-last7-window')).toHaveTextContent('This chart covers the last 7 days of this window.');
+      }
       await fireEvent.press(screen.getByTestId('about-sheet-close'));
     }
+  });
+
+  it('says it in Dutch too', async () => {
+    await render(withAppData(<TrainingScreen />, 'nl'));
+    await fireEvent.press(screen.getByTestId('trend-total'));
+    expect(screen.getByTestId('detail-last7-window')).toHaveTextContent('Deze grafiek toont de laatste 7 dagen van deze periode.');
+  });
+
+  it('keeps the band for the days inside it when the tile covers exactly those 7 days', async () => {
+    mockParams = { range: 'week', day: addDays(weekStart(at(last).day), -1) };
+    await show(<TrainingScreen />);
+    await fireEvent.press(screen.getByTestId('trend-avg'));
+    expect(screen.getByTestId('detail-last7-caption')).toHaveTextContent(/Shaded = your typical range/);
+    expect(screen.queryByTestId('detail-last7-window')).toBeNull();
   });
 
   it('highest opens the sheet of the day it happened', async () => {

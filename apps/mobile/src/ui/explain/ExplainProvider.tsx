@@ -41,6 +41,7 @@ export interface ExplainTarget {
   label?: string;
   glossary?: boolean;
   current?: number;
+  windowDays?: number;
 }
 
 export interface DetailOpenOptions {

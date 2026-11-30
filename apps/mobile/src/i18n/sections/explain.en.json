@@ -255,6 +255,7 @@
   "detail.open": "Open {name}",
   "detail.last7.night": "Last 7 nights",
   "detail.last7.day": "Last 7 days",
+  "detail.last7.window": "This chart covers the last 7 days of this window.",
   "detail.last7.chart.night": "{name} the last 7 nights",
   "detail.last7.chart.day": "{name} the last 7 days",
   "detail.last7.count.night": "{count} of 7 nights recorded",
