@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import type { ReactNode } from 'react';
 
 import VitalScreen from '@/app/health/vital/[vital]';
-import MetricsScreen from '@/app/health/metrics';
+import MetricsScreen from '@/app/find';
 import HealthScreen from '@/app/(tabs)/health';
 import { createFixtureDevice } from '@/data/fixtureSource';
 import { CATALOGUE } from '@/data/healthDerived';
@@ -84,6 +84,8 @@ describe('explain on lists', () => {
     for (const row of rows) {
       expect(within(screen.getByTestId(`metric-${row.id}`)).queryByText(translate('en', termLine(row.term)))).toBeNull();
       await fireEvent.press(screen.getByTestId(`metric-${row.id}-about`));
+      const fromWhy = screen.queryByTestId('why-about');
+      if (fromWhy !== null) await fireEvent.press(fromWhy);
       expect(within(screen.getByTestId('about-sheet')).getAllByText(translate('en', TERMS[row.term].body)).length).toBeGreaterThan(0);
       await fireEvent.press(screen.getByTestId('about-sheet-close'));
       expect(screen.queryByTestId('about-sheet')).toBeNull();

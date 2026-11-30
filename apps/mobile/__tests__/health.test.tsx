@@ -26,7 +26,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import EcgScreen from '@/app/health/ecg';
 import HeartRateScreen from '@/app/health/heart-rate';
-import MetricsScreen from '@/app/health/metrics';
+import MetricsScreen from '@/app/find';
 import BodyAgeScreen from '@/app/health/body-age';
 import BreathingScreen from '@/app/health/breathing';
 import { blobPath } from '@/ui/health/BreathBlob';
@@ -191,13 +191,14 @@ describe('health screens', () => {
     expect(screen.getByTestId('metric-bodyAge')).toHaveTextContent(/Set your sex in your profile/);
   });
 
-  it('filters the metric list and says when a value has no data', async () => {
+  it('filters the metric list', async () => {
     await render(withAppData(<MetricsScreen />));
     expect(screen.getByTestId('metric-hrv')).toBeTruthy();
     expect(screen.getByTestId('metric-ecg')).toBeTruthy();
-    await fireEvent.changeText(screen.getByTestId('metrics-search'), 'ecg');
+    await fireEvent.changeText(screen.getByTestId('find-search'), 'ecg');
     expect(screen.queryByTestId('metric-hrv')).toBeNull();
-    expect(screen.getAllByText('No data').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('metric-ecg')).toBeTruthy();
+    expect(screen.queryByText('No data')).toBeNull();
   });
 
   it('shows body age as two separate cards, not as a NotBuilt page', async () => {

@@ -16,6 +16,7 @@ import { AppText } from '@/ui/AppText';
 import { BarChart } from '@/ui/BarChart';
 import { Card } from '@/ui/Card';
 import { RangeBar } from '@/ui/range/RangeBar';
+import { useRangeParam } from '@/ui/range/useRangeParam';
 import { Screen } from '@/ui/Screen';
 import { spacing } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
@@ -89,7 +90,9 @@ function slotsIn(days: readonly DayRecord[], span: RangeWindow): Slot[] {
 export default function CaloriesScreen() {
   const { days } = useAppData();
   const { t } = useT();
-  const { day, range, window: span } = useViewRange({ ranges: RANGES, defaultRange: 'day' });
+  const view = useViewRange({ ranges: RANGES, defaultRange: 'day' });
+  const { day, window: span } = view;
+  const range = useRangeParam(view.range, view.setRange, RANGES);
   const record = days.find((d) => d.day === day) ?? null;
 
   return (

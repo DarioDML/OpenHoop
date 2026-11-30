@@ -27,7 +27,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import BodyCompositionScreen from '@/app/health/body-composition';
-import MetricsScreen from '@/app/health/metrics';
+import MetricsScreen from '@/app/find';
 import BodyScreen from '@/app/onboarding/body';
 import EditProfileScreen from '@/app/you/edit';
 import ProfileScreen from '@/app/you/index';

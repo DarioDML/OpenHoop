@@ -8,10 +8,11 @@ interface Props {
   onChangeText: (text: string) => void;
   label: string;
   placeholder?: string;
+  autoFocus?: boolean;
   testID?: string;
 }
 
-export function SearchField({ value, onChangeText, label, placeholder, testID }: Props) {
+export function SearchField({ value, onChangeText, label, placeholder, autoFocus = false, testID }: Props) {
   const { colors } = useTheme();
   return (
     <View
@@ -37,6 +38,7 @@ export function SearchField({ value, onChangeText, label, placeholder, testID }:
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
+        autoFocus={autoFocus}
         style={{ flex: 1, minHeight: 48, color: colors.text, fontSize: 16, fontFamily: fonts.regular }}
       />
     </View>

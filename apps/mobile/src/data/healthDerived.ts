@@ -10,7 +10,7 @@ import type { TFunction } from '@/i18n/useT';
 import { termName, type TermId } from './terms';
 
 import { bodyAgeHeadline, latestFitnessAge, latestPhenoAge } from './bodyAgeDerived';
-import { addDays, baselineAt, mean, metricValue, rangeStatus, type Baseline, type MetricKey, type RangeStatus } from './derived';
+import { addDays, baselineAt, mean, metricValue, rangeStatus, visibleReadiness, type Baseline, type MetricKey, type RangeStatus } from './derived';
 import { latestStressScore } from './stressDerived';
 import type { ParityLevel, Profile } from './types';
 import { latestVo2 } from './healthspanDerived';
@@ -117,6 +117,44 @@ export function latestHeartRateDayIndex(days: readonly DayRecord[]): number {
 
 export type MetricCategory = 'readiness' | 'sleep' | 'load' | 'health' | 'raw';
 export const METRIC_CATEGORIES: readonly MetricCategory[] = ['readiness', 'sleep', 'load', 'health', 'raw'];
+
+export function latestReason(days: readonly DayRecord[], term: TermId): string | null {
+  const day = days[days.length - 1];
+  if (day === undefined) return 'no-data';
+  switch (term) {
+    case 'readiness':
+      return visibleReadiness(day).reason;
+    case 'hrv':
+      return day.hrv.reason;
+    case 'restingHr':
+      return day.restingHr.reason;
+    case 'respiratoryRate':
+      return day.respiratoryRate.reason;
+    case 'spo2':
+      return day.spo2.reason;
+    case 'skinTemp':
+      return day.skinTempC.reason;
+    case 'skinTempChange':
+      return day.skinTempDeviationC.reason;
+    case 'sleepScore':
+      return day.sleep.score.reason;
+    case 'sleepNeed':
+      return day.sleep.need.reason;
+    case 'sleepDebt':
+      return day.sleep.debt.reason;
+    case 'consistency':
+      return day.sleep.consistency.reason;
+    case 'load':
+      return day.load.reason;
+    case 'asleep':
+      return 'no-sleep';
+    case 'steps':
+    case 'heartRate':
+      return 'no-data';
+    default:
+      return null;
+  }
+}
 
 export type MetricReading =
   | { kind: 'number'; value: number; decimals: number; unitKey: TranslationKey | null; noteKey?: TranslationKey }

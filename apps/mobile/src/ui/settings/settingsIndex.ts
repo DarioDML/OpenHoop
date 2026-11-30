@@ -178,12 +178,14 @@ export const SEARCH_ONLY: ReadonlySet<string> = new Set([
 
 const FILLER: ReadonlySet<string> = new Set([
   'the', 'an', 'as', 'of', 'to', 'for', 'with', 'each', 'every', 'this', 'these', 'you', 'your', 'have', 'and', 'or', 'in', 'on', 'at',
+  'what', 'is', 'are', 'how', 'my', 'me', 'much', 'many', 'more', 'show', 'see', 'can', 'do', 'does', 'did',
   'de', 'het', 'een', 'van', 'voor', 'met', 'elke', 'elk', 'deze', 'dit', 'je', 'jouw', 'en', 'op',
+  'wat', 'zijn', 'hoe', 'mijn', 'hoeveel', 'ik', 'heb', 'toon', 'laat', 'zien', 'wil', 'meer',
 ]);
 
 export function foldText(text: string): string {
   return text
-    .normalize('NFD')
+    .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ');
@@ -194,10 +196,17 @@ function haystack(setting: SettingDescriptor, t: TFunction): string {
   return foldText(parts.join(' '));
 }
 
+function allWords(query: string): string[] {
+  return foldText(query).split(' ').filter((word) => word !== '');
+}
+
+export function meaningfulWords(query: string): string[] {
+  return allWords(query).filter((word) => word.length > 1 && !FILLER.has(word));
+}
+
 function queryWords(query: string): string[] {
-  const words = foldText(query).split(' ').filter((word) => word !== '');
-  const meaningful = words.filter((word) => word.length > 1 && !FILLER.has(word));
-  return meaningful.length > 0 ? meaningful : words;
+  const meaningful = meaningfulWords(query);
+  return meaningful.length > 0 ? meaningful : allWords(query);
 }
 
 export function searchSettings(query: string, t: TFunction): SettingDescriptor[] {
