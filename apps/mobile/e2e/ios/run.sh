@@ -50,7 +50,7 @@ finish() {
 trap finish EXIT
 
 settle() {
-  for _ in $(seq 1 30); do
+  for _ in $(seq 1 12); do
     [ "$(sysctl -n vm.loadavg | awk '{print int($2)}')" -lt 8 ] && return 0
     sleep 10
   done
@@ -65,7 +65,6 @@ maestro_once() {
 
 # A failed step fails the run. Only a simulator that stopped answering gets a second try.
 maestro_run() {
-  settle
   maestro_once "$@" && return 0
   if [ -f "$out/$1.xml" ] && ! grep -qE 'DeviceUnreachableException|Unknown error' "$out/$1.xml"; then return 1; fi
   echo "::warning::$1: the simulator stopped answering, trying once more"
@@ -73,6 +72,7 @@ maestro_run() {
   maestro_once "$@"
 }
 
+settle
 cd "$out/screens"
 # shellcheck source=/dev/null
 source "$here/suites/$SUITE.sh"

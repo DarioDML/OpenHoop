@@ -134,7 +134,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: simulator-app
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
