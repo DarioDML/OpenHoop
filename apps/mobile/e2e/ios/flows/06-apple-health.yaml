@@ -6,8 +6,8 @@ appId: app.openhoop.mobile
     element:
       id: setting-row-appleHealth
     direction: DOWN
-    speed: 70
     timeout: 240000
+- waitForAnimationToEnd
 - tapOn:
     id: setting-row-appleHealth
 - waitForAnimationToEnd
@@ -16,9 +16,8 @@ appId: app.openhoop.mobile
     element:
       id: hc-toggle-weight
     direction: DOWN
-    speed: 70
     timeout: 240000
-    centerElement: true
+- waitForAnimationToEnd
 - tapOn:
     id: hc-toggle-weight
 - extendedWaitUntil:
@@ -33,9 +32,8 @@ appId: app.openhoop.mobile
     element:
       id: hc-sync
     direction: DOWN
-    speed: 70
     timeout: 240000
-    centerElement: true
+- waitForAnimationToEnd
 - tapOn:
     id: hc-sync
 - extendedWaitUntil:

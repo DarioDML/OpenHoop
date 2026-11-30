@@ -6,9 +6,8 @@ appId: app.openhoop.mobile
     element:
       id: selftest-run
     direction: DOWN
-    speed: 70
     timeout: 240000
-    centerElement: true
+- waitForAnimationToEnd
 - tapOn:
     id: selftest-run
 - extendedWaitUntil:
