@@ -53,6 +53,8 @@
   "home.askCoach": "Ask your coach…",
   "home.myDay": "My Day",
   "home.thatDay": "That day",
+  "home.rowNeed": "need {need}",
+  "home.rowDetected": "detected",
   "home.lastSleep": "Sleep",
   "home.noSleepRow": "No sleep recorded for this day.",
   "home.addActivity": "Add activity",

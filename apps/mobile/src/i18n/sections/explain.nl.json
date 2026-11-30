@@ -196,6 +196,8 @@
   "home.vitalsRangesFrom": "Bereik vanaf nacht {night}",
   "stress.notYet": "Nog niet",
   "stress.needsCalm": "Heeft rustige, wakkere tijd nodig",
+  "load.ofMax": "van {max}",
+  "load.soFarA11yTarget": "Belasting tot nu toe vandaag: {value} van {max}, doel {low} tot {high}",
   "load.soFarA11y": "Belasting tot nu toe vandaag: {value} van {max}",
   "terms.title": "Alle begrippen",
   "terms.search": "Zoek, bijvoorbeeld HRV of slaapschuld",

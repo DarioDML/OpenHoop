@@ -2,13 +2,17 @@ import type { DayRecord } from '@openhoop/core';
 import { router, type Href } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { useAppData } from '@/data/context';
 import { metricValue, shownLoad, visibleReadiness } from '@/data/derived';
+import { aimAt } from '@/data/loadDerived';
+import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { buildingProgress, remaining } from '@/data/progress';
 import { termName, type TermId } from '@/data/terms';
 import type { HomeHero } from '@/data/userData';
-import { useT } from '@/i18n/useT';
+import type { Language } from '@/data/types';
+import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
-import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
+import { displayLoadRange, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Num } from '@/ui/Num';
 import { heroRingSize, useLayout } from '@/ui/layout';
@@ -27,6 +31,7 @@ interface RingProps {
   decimals?: number;
   percent?: boolean;
   tick?: number | null;
+  target?: { low: number; high: number } | null;
   explain: ExplainTarget;
   building?: BuildingRing | null;
   caption?: string | null;
@@ -49,6 +54,7 @@ export function HeroRing({
   decimals = 0,
   percent = false,
   tick = null,
+  target = null,
   explain,
   building = null,
   caption = null,
@@ -82,6 +88,7 @@ export function HeroRing({
           fraction={value === null ? null : value / max}
           color={building === null ? color : colors.pink}
           segments={building === null ? null : { count: building.need, filled: building.have }}
+          target={target === null ? null : { from: target.low / max, to: target.high / max, testID: `${testID}-target` }}
           tickFraction={tick === null ? null : tick / max}>
           {building !== null ? (
             <View style={{ alignItems: 'center', gap: 2 }}>
@@ -153,6 +160,8 @@ export function HeroRing({
     </View>
   );
 }
+
+type ShownLoad = ReturnType<typeof shownLoad>;
 
 interface HeroProps {
   days: readonly DayRecord[];
@@ -226,7 +235,9 @@ function CompactStat({ label, value, unit, href, explain, caption = null, testID
 function useHeroValues(days: readonly DayRecord[], index: number) {
   const { colors } = useTheme();
   const { t, language } = useT();
+  const { userData, cycle } = useAppData();
   const day = days[index];
+  const aim = loadTargetsHidden(userData.pregnancyPrefs, cycle) ? null : aimAt(days, index);
   const yesterday = index > 0 ? days[index - 1] : undefined;
   const visible = day ? visibleReadiness(day) : null;
   const readiness = visible?.value ?? null;
@@ -248,6 +259,7 @@ function useHeroValues(days: readonly DayRecord[], index: number) {
     bandLabel: band ? t(`readiness.${band}`) : null,
     building,
     load,
+    loadAim: aim === null ? null : displayLoadRange(aim.low, aim.high),
     readinessTarget: target('readiness', readiness, 0, visible?.reason ?? null),
     loadTarget,
     sleepTarget: target('sleepScore', day?.sleep.score.value ?? null, 0, day?.sleep.score.reason ?? null),
@@ -256,6 +268,14 @@ function useHeroValues(days: readonly DayRecord[], index: number) {
     yesterdayLoad: toDisplayLoadOrNull(yesterday ? metricValue(yesterday, 'load') : null),
     yesterdaySleep: yesterday ? metricValue(yesterday, 'sleepScore') : null,
   };
+}
+
+function loadA11y(t: TFunction, language: Language, load: ShownLoad, target: { low: number; high: number } | null): string | undefined {
+  if (load.value === null) return undefined;
+  const value = formatLoad(load.value, language);
+  const max = LOAD_DISPLAY_MAX;
+  if (load.soFar) return target === null ? t('load.soFarA11y', { value, max }) : t('load.soFarA11yTarget', { value, max, ...target });
+  return target === null ? t('loadScreen.ring.a11y', { value, max }) : t('loadScreen.ring.a11yTarget', { value, max, ...target });
 }
 
 export function Hero({ days, index, variant, footnote }: HeroProps) {
@@ -355,9 +375,11 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
           max={LOAD_DISPLAY_MAX}
           color={colors.metric.loadBright}
           tick={v.yesterdayLoad}
+          target={v.loadAim}
           explain={v.loadTarget}
-          caption={v.load.soFar ? t('load.soFar') : null}
-          a11yLabel={v.load.soFar && v.load.value !== null ? t('load.soFarA11y', { value: formatLoad(v.load.value, language), max: LOAD_DISPLAY_MAX }) : undefined}
+          caption={v.load.soFar ? t('load.soFar') : t('load.ofMax', { max: LOAD_DISPLAY_MAX })}
+          captionColor={colors.textMuted}
+          a11yLabel={loadA11y(t, language, v.load, v.loadAim)}
           href={withDay('/training', pastDay)}
           size={ringSize}
         />

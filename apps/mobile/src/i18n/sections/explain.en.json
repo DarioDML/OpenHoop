@@ -196,6 +196,8 @@
   "home.vitalsRangesFrom": "Ranges from night {night}",
   "stress.notYet": "Not yet",
   "stress.needsCalm": "Needs calm, awake time",
+  "load.ofMax": "of {max}",
+  "load.soFarA11yTarget": "Load so far today: {value} of {max}, target {low} to {high}",
   "load.soFarA11y": "Load so far today: {value} of {max}",
   "terms.title": "All terms",
   "terms.search": "Search, like HRV or sleep debt",

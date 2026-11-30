@@ -369,10 +369,10 @@ function DayRow({ icon, iconColor, tileColor, value, title, span, fraction, barC
         </Num>
       </View>
       <View style={{ flex: 1, gap: 6, minWidth: 0 }}>
-        <AppText variant="cap" numberOfLines={1} style={{ fontSize: 13 }}>
+        <AppText variant="cap" style={{ fontSize: 13 }} testID={testID === undefined ? undefined : `${testID}-title`}>
           {title}
         </AppText>
-        <AppText variant="label" muted numeric numberOfLines={1}>
+        <AppText variant="label" muted numeric testID={testID === undefined ? undefined : `${testID}-span`}>
           {span}
         </AppText>
         {fraction === null ? null : <ProgressBar fraction={fraction} color={barColor} height={2} />}
@@ -411,7 +411,7 @@ export function MyDayCard({ days, index, actions = true }: MyDayProps) {
           tileColor={colors.purpleSoft}
           value={formatHm(main.asleepS)}
           title={t('home.lastSleep')}
-          span={`${formatClock(main.onset, day.tzOffsetS)} – ${formatClock(main.offset, day.tzOffsetS)}`}
+          span={[`${formatClock(main.onset, day.tzOffsetS)} – ${formatClock(main.offset, day.tzOffsetS)}`, ...(need === null ? [] : [t('home.rowNeed', { need: formatHm(need) })])].join(' · ')}
           fraction={need === null || need <= 0 ? null : main.asleepS / need}
           barColor={colors.metric.sleep}
           href={`/sleep?day=${day.day}&range=day`}
@@ -434,8 +434,8 @@ export function MyDayCard({ days, index, actions = true }: MyDayProps) {
             iconColor={colors.metric.loadBright}
             tileColor={colors.accentSoft}
             value={entryValue(entry, language)}
-            title={title}
-            span={`${formatClock(entry.start, day.tzOffsetS)} – ${formatClock(entry.end, day.tzOffsetS)}`}
+            title={entry.kind === 'detected' ? `${title} · ${t('home.rowDetected')}` : title}
+            span={`${formatClock(entry.start, day.tzOffsetS)} – ${formatClock(entry.end, day.tzOffsetS)} · ${formatDuration(t, entry.metrics.activeS)}`}
             fraction={entry.metrics.load === null ? null : toDisplayLoad(entry.metrics.load) / LOAD_DISPLAY_MAX}
             barColor={colors.metric.loadBright}
             href={entryHref(entry, day.day, entry.id === null ? day.workouts.findIndex((w) => w.start === entry.detectedStart) : null)}
@@ -666,7 +666,7 @@ export function TonightCard({ days, index }: DayProps) {
   else if (bedtime) parts.push(t('home.tonightWake', { wake: bedtime.wake }));
   return (
     <Card testID="card-tonight" style={{ gap: 14 }}>
-      <CardHeader title={t('home.tonight')} action={`${t('home.planner')} ›`} href="/sleep/tonight" />
+      <CardHeader title={t('home.tonight')} action={`${t('tonight.title')} ›`} href="/sleep/tonight" />
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
         <Pressable
           accessibilityRole="button"

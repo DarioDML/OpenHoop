@@ -53,6 +53,8 @@
   "home.askCoach": "Vraag het je coach…",
   "home.myDay": "Mijn dag",
   "home.thatDay": "Die dag",
+  "home.rowNeed": "nodig {need}",
+  "home.rowDetected": "herkend",
   "home.lastSleep": "Slaap",
   "home.noSleepRow": "Voor deze dag is geen slaap vastgelegd.",
   "home.addActivity": "Activiteit toevoegen",

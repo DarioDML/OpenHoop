@@ -19,8 +19,9 @@ export type JournalAnswer = boolean | number;
 export const DASHBOARD_TILES = ['hrv', 'restingHr', 'steps', 'respiratoryRate', 'spo2', 'skinTemp', 'sleepDebt', 'calories', 'wearTime'] as const;
 export type DashboardTile = (typeof DASHBOARD_TILES)[number];
 
-export const HOME_SECTIONS = ['summary', 'brief', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard'] as const;
+export const HOME_SECTIONS = ['brief', 'summary', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard'] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
+const FORMER_DEFAULT_SECTIONS: readonly HomeSection[] = ['summary', 'brief', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard'];
 
 export const GOALS = ['performance', 'sleep', 'longevity', 'stress', 'strength', 'cycle', 'recovery', 'fitness', 'health'] as const;
 export type Goal = (typeof GOALS)[number];
@@ -246,7 +247,8 @@ export function parseUserData(raw: string | null): UserData {
   const notifications = isRecord(parsed.notifications) ? parsed.notifications : {};
   const tiles = listOf(parsed.dashboardTiles, DASHBOARD_TILES);
   const previous = Array.isArray(parsed.previousDashboardTiles) ? listOf(parsed.previousDashboardTiles, DASHBOARD_TILES) : null;
-  const sections = listOf(parsed.homeSections, HOME_SECTIONS);
+  const saved = listOf(parsed.homeSections, HOME_SECTIONS);
+  const sections = saved.join() === FORMER_DEFAULT_SECTIONS.join() ? base.homeSections : saved;
   const previousSections = Array.isArray(parsed.previousHomeSections) ? listOf(parsed.previousHomeSections, HOME_SECTIONS) : null;
   return {
     name: textOrNull(parsed.name, 40),

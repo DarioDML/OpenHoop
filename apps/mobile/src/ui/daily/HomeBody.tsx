@@ -1,7 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useAppData, useLive, useSyncProgress } from '@/data/context';
 import type { HomeSection } from '@/data/userData';
@@ -46,9 +46,11 @@ export function LiveHeartRateCard() {
   const { t, language } = useT();
   return (
     <Card testID="card-live" style={{ gap: spacing.md }}>
-      <AppText variant="capSmall" muted>
-        {t('today.live')}
-      </AppText>
+      <Pressable testID="live-open" accessibilityRole="link" accessibilityLabel={t('today.live')} onPress={() => router.push('/health/heart-rate')} style={{ minHeight: 44, justifyContent: 'center', marginVertical: -10 }}>
+        <AppText variant="capSmall" muted>
+          {t('today.live')} ›
+        </AppText>
+      </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
