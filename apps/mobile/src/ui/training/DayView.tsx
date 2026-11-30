@@ -144,7 +144,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           {t('activity.dayLoadNote')}
         </AppText>
       ) : null}
-      <Button label={t('loadx.addActivity')} variant="secondary" onPress={() => router.push('/activity/add')} />
+      <Button label={t('loadx.addActivity')} variant="secondary" onPress={() => router.push('/activity/add')} testID="training-add-activity" />
 
       <Card testID="load-zones" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>

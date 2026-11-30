@@ -18,7 +18,7 @@ const mockPush = jest.fn();
 const mockRedirect = jest.fn();
 
 jest.mock('expo-router', () => ({
-  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), dismissTo: jest.fn(), canGoBack: () => true },
+  router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: (href: unknown) => mockPush(href), setParams: jest.fn(), dismissTo: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ push: mockPush }),
   Redirect: ({ href }: { href: unknown }) => {
@@ -66,6 +66,7 @@ import EcgScreen from '@/app/health/ecg';
 import EcgResultScreen from '@/app/health/ecg-result';
 import HeartRateScreen from '@/app/health/heart-rate';
 import LabsScreen from '@/app/health/labs';
+import LabsUploadScreen from '@/app/health/labs-upload';
 import HealthReportScreen from '@/app/health/report';
 import StressScreen from '@/app/health/stress';
 import VitalScreen from '@/app/health/vital/[vital]';
@@ -147,6 +148,8 @@ const VIEWS: Readonly<Record<string, View>> = {
   '/health/ecg': { route: '/health/ecg', Screen: EcgScreen },
   '/health/ecg-result': { route: '/health/ecg-result', Screen: EcgResultScreen, params: { id: '4' } },
   '/health/blood-pressure': { route: '/health/blood-pressure', Screen: BloodPressureScreen },
+  '/health/blood-pressure@log': { route: '/health/blood-pressure', Screen: BloodPressureScreen, data: { userData: { ...defaultUserData(), onboardingDone: true, cuffLog: true } } },
+  '/health/labs-upload': { route: '/health/labs-upload', Screen: LabsUploadScreen },
   '/health/stress': { route: '/health/stress', Screen: StressScreen },
   '/health/vo2max': { route: '/health/vo2max', Screen: Vo2MaxScreen },
   '/health/body-age': { route: '/health/body-age', Screen: BodyAgeScreen },
@@ -212,7 +215,7 @@ const DATA: Readonly<Record<number, Places>> = {
   24: { '/sleep': ['card-regularity', 'regularity-value'] },
   25: { '/sleep': ['card-hr', 'chart-sleep-hr'], '/health/heart-rate': ['/health/heart-rate@sleep>hr-chart'] },
   26: { '/sleep': ['hr-stat-dip-value'] },
-  27: { '/sleep': ['nap-sources'] },
+  27: { '/sleep': ['sleep-timeline-nap-1', 'nap-sources'] },
   28: { '/sleep': ['sleep-timeline'] },
   29: { '/sleep/tonight': ['plan-bed', 'plan-wake'], '/': ['tonight-bed'], '/sleep': ['planner-bed', 'planner-wake'] },
   30: { '/sleep/tonight': ['/sleep/tonight@alarm>alarm-time', '/sleep/tonight@alarm>alarm-status', '/sleep/tonight@alarm>alarm-smart'], '/': ['tonight-alarm', 'tonight-alarm-state'], '/sleep': ['planner-alarm-line'] },
@@ -261,7 +264,7 @@ const DATA: Readonly<Record<number, Places>> = {
   73: { '/health/vo2max': ['vo2-card', 'vo2-scale'], '/health': ['health-row-vo2max'], '/health/body-age': ['body-age-contrib-vo2max'] },
   74: { '/health/body-age': ['body-age-cloud', 'body-age-pace', 'body-age-fitness', 'body-age-pheno'], '/health': ['health-row-body-age'], '/you': ['profile-body-age'] },
   75: { '/health/body-age': CONTRIBUTORS },
-  76: { '/health/body-age': PILLARS, '/health': ['health-row-body-age'] },
+  76: { '/health/body-age': PILLARS },
   77: { '/health/body-composition': ['body-latest', 'body-chart'], '/health': ['health-row-body'], '/you': ['setting-row-weight'], '/health/report': ['report-average-weight'] },
   78: { '/health/body-composition': ['body-fat', 'body-lean', 'body-bmi', 'body-goal'], '/health/body-age': ['body-age-contrib-leanMass'], '/health/report': ['report-average-bodyFat'] },
   79: { '/you/edit': ['profile-height-input', 'profile-sex', 'profile-birth-input', 'profile-maxhr-input', 'profile-resthr-input', 'zone-table', 'profile-observed-max'], '/you': ['setting-row-height', 'setting-row-sex', 'setting-row-birthDate', 'setting-row-maxHeartRate', 'setting-row-restingHeartRate', 'setting-row-heartRateZones'] },
@@ -363,39 +366,44 @@ const SETTING_PLACES: Readonly<Record<string, string>> = {
   coachHistory: '/coach/history>coach-history',
 };
 
-/** Old routes that are still the page itself: a sheet, a flow or a record that the checklist keeps. */
-const KEPT: Readonly<Record<string, string>> = {
-  '/home/date-picker': 'calendar sheet, opened from the date label on Today and every tab',
-  '/home/widgets': 'widget previews, opened from the Widgets row on You',
-  '/home/customize': 'layout editor, opened from Customize on Today and the Home layout row on You',
-  '/action-center': 'quick-add sheet, opened from + in the bar',
-  '/activity/gps': 'recording flow from Start activity',
-  '/activity/live': 'recording flow from Start activity',
-  '/activity/add': 'form from Start activity',
-  '/activity/edit': 'edit mode of the activity',
-  '/activity/share': 'share flow of the activity',
-  '/strength/builder': 'flow from Strength',
-  '/strength/live': 'flow from Strength',
-  '/strength/summary': 'one finished session of Strength',
-  '/strength/trends': 'longer ranges of Strength',
-  '/health/breathing': 'exercise opened from Stress and the + sheet',
-  '/health/irregular-rhythm': 'explanation opened from the Rhythm alerts row',
-  '/health/bp-calibration': 'add form of Blood pressure',
-  '/health/symptoms': 'log form of Cycle and the + sheet',
-  '/health/pregnancy': 'mode of Cycle',
-  '/health/labs-upload': 'add flow of Labs and the + sheet',
-  '/health/labs-import': 'step of the Labs add flow',
-  '/journal/log': 'voice log and notes of Log',
-  '/journal/customize': 'edit mode of Log',
-  '/settings/safety-lock': 'sheet on Band',
-  '/settings/strava': 'setup flow from the Strava row',
-  '/settings/calculation': 'flow from each Method section and Accuracy & methods',
-  '/settings/donate-data': 'flow from Import, export, donate',
-  '/coach/check-in': 'part of Coach',
-  '/coach/history': 'part of Coach',
-  '/coach/memory': 'part of Coach',
-  '/coach/settings': 'part of Coach',
-  '/onboarding/pair': 'pairing flow from Band',
+/** Old routes that are still the page itself: a sheet, a flow or a record. Each opens from the page the checklist names for it. */
+const KEPT: Readonly<Record<string, readonly [from: string, ...press: string[]]>> = {
+  '/home/date-picker': ['/', 'day-label'],
+  '/home/widgets': ['/you', 'setting-row-widgets'],
+  '/home/customize': ['/you', 'setting-row-todayLayout'],
+  '/action-center': ['/', 'btn-add-activity'],
+  '/activity/gps': ['/activity/start', 'start-gps=on', 'start-begin'],
+  '/activity/live': ['/activity/start', 'start-gps=off', 'start-begin'],
+  '/activity/add': ['/training', 'training-add-activity'],
+  '/activity/edit': ['/activity/details', 'detail-edit'],
+  '/activity/share': ['/activity/details', 'detail-share'],
+  '/strength/builder': ['/strength', 'strength-new-template'],
+  '/strength/live': ['/strength', 'template-start-7'],
+  '/strength/summary': ['/strength', 'session-2'],
+  '/strength/trends': ['/strength', 'strength-trends-link'],
+  '/health/breathing': ['/health/stress', 'stress-breathing'],
+  '/health/irregular-rhythm': ['/health/ecg', 'ecg-rhythm'],
+  '/health/bp-calibration': ['/health/blood-pressure@log', 'cuff-add'],
+  '/health/symptoms': ['/health/cycle', 'cycle-link-symptoms'],
+  '/health/pregnancy': ['/health/cycle', 'cycle-link-pregnancy'],
+  '/health/labs-upload': ['/health/labs', 'labs-add'],
+  '/health/labs-import': ['/health/labs-upload', 'labs-import-open'],
+  '/journal/log': ['/journal', 'journal-add-note'],
+  '/journal/customize': ['/journal', 'journal-customize'],
+  '/settings/safety-lock': ['/band', 'danger-entry'],
+  '/settings/strava': ['/you', 'setting-row-strava'],
+  '/settings/calculation': ['/you/accuracy', 'accuracy-calculation-hrv'],
+  '/settings/donate-data': ['/you/data', 'data-donate'],
+  '/coach/check-in': ['/coach', 'coach-link-check-in'],
+  '/coach/history': ['/coach', 'coach-link-history'],
+  '/coach/memory': ['/coach', 'coach-link-memory'],
+  '/coach/settings': ['/coach', 'coach-link-settings'],
+  '/onboarding/pair': ['/band', 'pair-link'],
+};
+
+/** The checklist names the parent; the redirect lands on the sub-page that does the same job. */
+const LANDS_ON: Readonly<Record<string, string>> = {
+  '/plan/setup': '/week/setup',
 };
 
 /** How each destination is reached: the page before it and what is pressed there. Tabs and the bar count as one tap from Today. */
@@ -453,8 +461,7 @@ const REACH: Readonly<Record<string, readonly [from: string, ...press: string[]]
 const THIRD_TAP = ['/health/biomarker', '/health/ecg-result', '/strength/exercise', '/strength/summary', '/strength/trends'];
 
 const DOC = readFileSync(join(__dirname, '..', '..', '..', 'docs', 'superpowers', 'specs', '2026-11-29-navigation-redesign-coverage.md'), 'utf8').replace(/\r\n/g, '\n');
-const SRC_DIR = join(__dirname, '..', 'src');
-const APP_DIR = join(SRC_DIR, 'app');
+const APP_DIR = join(__dirname, '..', 'src', 'app');
 
 function section(number: number): string[][] {
   const start = DOC.indexOf(`\n## ${number}. `);
@@ -618,6 +625,20 @@ function targetOf(href: unknown): { pathname: string; params: Record<string, unk
   throw new Error(`redirect without a pathname: ${String(href)}`);
 }
 
+async function pressThrough(from: string, press: readonly string[]): Promise<string> {
+  await openView(from);
+  for (const step of press) {
+    const [id = '', action] = step.split('=');
+    if (action === undefined) await fireEvent.press(screen.getByTestId(id));
+    else await fireEvent(screen.getByTestId(id), 'valueChange', action === 'on');
+    await settle();
+  }
+  const pushed: unknown = mockPush.mock.calls[mockPush.mock.calls.length - 1]?.[0];
+  const path = typeof pushed === 'string' ? (pushed.split('?')[0] ?? '') : targetOf(pushed).pathname;
+  const params = typeof pushed === 'string' ? {} : targetOf(pushed).params;
+  return path === '/health/vital/[vital]' ? `/health/vital/${String(params.vital)}` : path;
+}
+
 describe('section 3: every old route still opens', () => {
   const rows = section(3).map((row) => ({ old: routesIn(row[0])[0] ?? '', target: routesIn(row[4])[0] ?? '' }));
 
@@ -639,16 +660,17 @@ describe('section 3: every old route still opens', () => {
     await render(<Route />);
     expect(mockRedirect).toHaveBeenCalledTimes(1);
     const { pathname, params } = targetOf(mockRedirect.mock.calls[0]?.[0]);
-    expect(pathname === target || pathname.startsWith(`${target}/`) ? target : pathname).toBe(target);
+    expect(pathname).toBe(LANDS_ON[old] ?? target);
     expect(params).toMatchObject({ day: '2026-11-20', demo: 'kept' });
   });
 
-  it.each(kept)('$old keeps its page inside $target and has a way in', ({ old }) => {
+  it.each(kept)('$old keeps its page inside $target and opens from there', async ({ old }) => {
     const file = routeFile(old) ?? '';
     expect(isRedirectFile(file)).toBe(false);
-    const linked = routeFiles(SRC_DIR).filter((source) => /\.tsx?$/.test(source) && source !== file && new RegExp(`['"\`]${old}['"\`?]`).test(readFileSync(source, 'utf8')));
-    expect([old, linked.length > 0]).toEqual([old, true]);
-  });
+    const [from, ...press] = KEPT[old] ?? [];
+    if (from === undefined) throw new Error(`no way to ${old}`);
+    expect(await pressThrough(from, press)).toBe(old);
+  }, 20_000);
 
   it('has no redirect file the checklist does not know', () => {
     const known = new Set(rows.map(({ old }) => routeFile(old)));
@@ -680,15 +702,7 @@ describe('every destination is reached in the stated taps', () => {
   });
 
   it.each(Object.entries(REACH))('%s', async (route, [from, ...press]) => {
-    await openView(from);
-    for (const id of press) {
-      await fireEvent.press(screen.getByTestId(id));
-      await settle();
-    }
-    const pushed: unknown = mockPush.mock.calls[mockPush.mock.calls.length - 1]?.[0];
-    const path = typeof pushed === 'string' ? (pushed.split('?')[0] ?? '') : targetOf(pushed).pathname;
-    const params = typeof pushed === 'string' ? {} : targetOf(pushed).params;
-    expect(path === '/health/vital/[vital]' ? `/health/vital/${String(params.vital)}` : path).toBe(route);
+    expect(await pressThrough(from, press)).toBe(route);
   });
 
   function depth(route: string): number {
