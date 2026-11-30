@@ -16,6 +16,5 @@ appId: app.openhoop.mobile
 - tapOn:
     id: tab-index
 - waitForAnimationToEnd
-- openLink: openhoop:///band/diagnostics
-- waitForAnimationToEnd
-- takeScreenshot: 013-diagnostics
+- assertVisible:
+    id: tab-sleep

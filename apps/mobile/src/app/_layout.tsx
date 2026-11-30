@@ -7,7 +7,7 @@ import { CoachProvider } from '@/coach/CoachProvider';
 import { LiveProvider } from '@/data/LiveProvider';
 import { useNotificationOpen } from '@/data/useNotificationOpen';
 import { ViewRangeProvider } from '@/data/ViewRangeProvider';
-import { PageTracker } from '@/lib/openTab';
+import { PageTracker, SHEET_ROUTES } from '@/lib/openTab';
 import { StravaProvider } from '@/strava/StravaProvider';
 import { ExplainProvider } from '@/ui/explain/ExplainProvider';
 import { useAppFonts } from '@/ui/fonts';
@@ -15,20 +15,28 @@ import { useTheme } from '@/ui/theme';
 
 type ScreenOptions = NonNullable<ComponentProps<typeof Stack.Screen>['options']>;
 
-const SHEET_ROUTES = ['action-center', 'home/date-picker', 'settings/safety-lock'] as const;
-
 const SHEET_OPTIONS: ScreenOptions = {
   presentation: 'transparentModal',
   animation: 'slide_from_bottom',
   contentStyle: { backgroundColor: 'transparent' },
 };
 
-/** iOS would show these as a card under the status bar, with the insets of a full screen. */
-const ACTIVITY_OPTIONS: ScreenOptions = { presentation: Platform.OS === 'ios' ? 'fullScreenModal' : 'modal' };
-const ACTIVITY_ROUTES = ['activity/add', 'activity/edit', 'activity/gps', 'activity/live', 'activity/start'] as const;
-
+/** An iOS modal would hide any page pushed after it, so there these are ordinary pages. */
+const ACTIVITY_PRESENTATION: ScreenOptions = Platform.OS === 'ios' ? {} : { presentation: 'modal' };
+/** A swipe from the edge would end a recording or leave a transfer halfway. */
 const NO_SWIPE: ScreenOptions = { gestureEnabled: false };
-const NO_SWIPE_ROUTES = ['onboarding/index', 'onboarding/connected', 'onboarding/setup', 'strength/live'] as const;
+
+const PAGE_OPTIONS: Readonly<Record<string, ScreenOptions>> = {
+  'activity/add': ACTIVITY_PRESENTATION,
+  'activity/edit': ACTIVITY_PRESENTATION,
+  'activity/start': ACTIVITY_PRESENTATION,
+  'activity/gps': { ...ACTIVITY_PRESENTATION, ...NO_SWIPE },
+  'activity/live': { ...ACTIVITY_PRESENTATION, ...NO_SWIPE },
+  'onboarding/index': NO_SWIPE,
+  'onboarding/connected': NO_SWIPE,
+  'onboarding/setup': NO_SWIPE,
+  'strength/live': NO_SWIPE,
+};
 
 function RootStack() {
   const { colors, dark } = useTheme();
@@ -55,11 +63,8 @@ function RootStack() {
         {SHEET_ROUTES.map((name) => (
           <Stack.Screen key={name} name={name} options={SHEET_OPTIONS} />
         ))}
-        {ACTIVITY_ROUTES.map((name) => (
-          <Stack.Screen key={name} name={name} options={ACTIVITY_OPTIONS} />
-        ))}
-        {NO_SWIPE_ROUTES.map((name) => (
-          <Stack.Screen key={name} name={name} options={NO_SWIPE} />
+        {Object.entries(PAGE_OPTIONS).map(([name, options]) => (
+          <Stack.Screen key={name} name={name} options={options} />
         ))}
       </Stack>
     </ThemeProvider>

@@ -1,5 +1,6 @@
-import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
+
+import { openTab } from '@/lib/openTab';
 
 import { useAppData } from './context';
 import { expoNotifier } from './notifier';
@@ -14,7 +15,7 @@ export function useNotificationOpen(): void {
     () =>
       expoNotifier.onOpened(({ kind, id }) => {
         if (kind === null) {
-          router.push('/notifications');
+          openTab('/notifications');
           return;
         }
         openRef.current(kind);

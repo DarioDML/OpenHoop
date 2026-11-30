@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { WordFitText } from '@/ui/AppText';
 
@@ -53,7 +53,8 @@ describe('WordFitText', () => {
     expect(size(screen.getByTestId('label'))).toBeCloseTo(13 * 1.3, 5);
   });
 
-  it('never goes below the base size and then wraps instead', async () => {
+  it('never goes below the base size and then wraps instead, where the phone can hyphenate', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     await render(
       <WordFitText variant="label" numberOfLines={2} testID="label">
         Krachttrainingsschema
@@ -63,6 +64,17 @@ describe('WordFitText', () => {
     const label = screen.getByTestId('label');
     expect(size(label)).toBe(13);
     expect(label.props.numberOfLines).toBeUndefined();
+  });
+
+  it('goes a little below the base size on iOS, which would break the word without a hyphen', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await render(
+      <WordFitText variant="label" numberOfLines={2} testID="label">
+        Krachttrainingsschema
+      </WordFitText>,
+    );
+    for (let i = 0; i < 12; i++) await layout(['Krachttrain', 'ingsschema']);
+    expect(size(screen.getByTestId('label'))).toBe(10);
   });
 
   it('starts over when the text or the window changes', async () => {

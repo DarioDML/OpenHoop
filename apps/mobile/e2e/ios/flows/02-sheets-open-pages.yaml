@@ -1,0 +1,45 @@
+appId: app.openhoop.mobile
+---
+- openLink: openhoop:///
+- tapOn:
+    id: tab-action-center
+- waitForAnimationToEnd
+- takeScreenshot: 020-action-center
+- tapOn:
+    id: action-journal
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: action-journal
+- takeScreenshot: 021-journal-from-sheet
+- openLink: openhoop:///
+- waitForAnimationToEnd
+- tapOn:
+    id: tab-action-center
+- waitForAnimationToEnd
+- tapOn:
+    id: action-start
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: action-journal
+- takeScreenshot: 022-start-from-sheet
+- openLink: openhoop:///settings/terms
+- waitForAnimationToEnd
+- tapOn:
+    id: "term-hrv"
+- extendedWaitUntil:
+    visible:
+      id: about-sheet
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 023-about-sheet
+- scrollUntilVisible:
+    element:
+      id: about-coach
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: about-coach
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: about-sheet
+- takeScreenshot: 024-coach-from-sheet

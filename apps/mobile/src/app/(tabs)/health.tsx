@@ -124,7 +124,7 @@ function VitalRow({ metric, row, subtitle, target, href, series }: VitalRowProps
           {shown === null ? (
             <MissingValue target={target} testID={testID} />
           ) : (
-            <AppText variant="label" muted numeric importantForAccessibility="no" testID={`${testID}-sub`}>
+            <AppText variant="label" muted numeric accessible={false} importantForAccessibility="no" testID={`${testID}-sub`}>
               {shown}
             </AppText>
           )}

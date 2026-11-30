@@ -78,6 +78,7 @@ export function MetricTile({ label, value, level, unit, reason = null, decimals 
           {target ? (
             <Pressable
               accessible={false}
+              accessibilityElementsHidden
               importantForAccessibility="no"
               hitSlop={12}
               onPress={() => explainer.about(target)}

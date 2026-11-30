@@ -1,0 +1,55 @@
+appId: app.openhoop.mobile
+---
+- openLink: openhoop:///you?section=connections
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: setting-row-appleHealth
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: setting-row-appleHealth
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: hc-toggle-heartRate
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: hc-toggle-heartRate
+- extendedWaitUntil:
+    visible: "Turn On All|Health Access|.*would like to access.*"
+    timeout: 30000
+- tapOn: "Turn On All"
+- tapOn: "Allow"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: hc-toggle-sleep
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: hc-toggle-sleep
+- extendedWaitUntil:
+    visible: "Turn On All|Health Access|.*would like to access.*"
+    timeout: 30000
+- tapOn: "Turn On All"
+- tapOn: "Allow"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: hc-sync
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: hc-sync
+- extendedWaitUntil:
+    visible:
+      id: hc-result-sleep
+    timeout: 120000
+- takeScreenshot: 220-written-to-apple-health
+- assertVisible: ".* written"
+- assertNotVisible: "Could not.*"

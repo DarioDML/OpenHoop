@@ -1,6 +1,8 @@
 import { router, useSegments, type Href } from 'expo-router';
 import { useEffect } from 'react';
 
+import { isIos } from './platform';
+
 const TAB_PATHS: ReadonlySet<string> = new Set(['/', '/sleep', '/training', '/health']);
 
 export interface TabLink {
@@ -10,7 +12,12 @@ export interface TabLink {
 
 type TabLinkListener = (link: TabLink) => void;
 
+/** Routes that open as a sheet over the page below. */
+export const SHEET_ROUTES = ['action-center', 'home/date-picker', 'settings/safety-lock'] as const;
+const SHEETS: ReadonlySet<string> = new Set(SHEET_ROUTES);
+
 let pageOnTop = false;
+let sheetOnTop = false;
 const listeners = new Set<TabLinkListener>();
 
 export function isTabHref(href: Href): boolean {
@@ -34,17 +41,26 @@ export function onTabLink(listener: TabLinkListener): () => void {
 
 /** Tracks whether a page covers the tabs. Dismissing to a tab does nothing while a tab is showing, so from there a link has to switch tabs. */
 export function PageTracker(): null {
-  const root: string | undefined = useSegments()[0];
+  const segments: readonly string[] = useSegments();
+  const root = segments[0];
+  const path = segments.join('/');
   useEffect(() => {
     pageOnTop = root !== undefined && root !== '(tabs)';
-  }, [root]);
+    sheetOnTop = SHEETS.has(path);
+  }, [root, path]);
   return null;
+}
+
+/** iOS shows a page that is pushed from a sheet underneath that sheet, so there the page takes the sheet's place. */
+function openPage(href: Href): void {
+  if (isIos() && sheetOnTop) router.replace(href);
+  else router.push(href);
 }
 
 /** Opens any link; one to a tab page goes back to the tabs already open instead of stacking a second set on top. */
 export function openTab(href: Href): void {
   if (!isTabHref(href)) {
-    router.push(href);
+    openPage(href);
     return;
   }
   const link: TabLink = { day: paramOf(href, 'day'), range: paramOf(href, 'range') };

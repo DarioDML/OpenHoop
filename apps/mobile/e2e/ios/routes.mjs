@@ -18,7 +18,7 @@ const QUERY = {
   'sleep/edit': `?day=${yesterday}`,
 };
 const SKIP = new Set(['+native-intent', 'strava-callback']);
-const LAST = ['onboarding', 'settings/safety-lock'];
+const LAST = ['action-center', 'home/date-picker', 'settings/safety-lock', 'onboarding'];
 
 function files(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

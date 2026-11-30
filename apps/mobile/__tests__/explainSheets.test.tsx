@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Pressable } from 'react-native';
+import { Platform, Pressable } from 'react-native';
 
 import { createFixtureDevice } from '@/data/fixtureSource';
 import type { Language } from '@/data/types';
@@ -83,8 +83,19 @@ describe('explain sheets', () => {
     const sheet = within(screen.getByTestId('why-sheet'));
     for (const text of ['Skin temperature change', 'No number yet', 'Your band is being read', 'Synced 10:21. The night was recorded.', 'It needs more nights', 'Expected Monday morning'])
       expect(sheet.getByText(text)).toBeTruthy();
+    jest.replaceProperty(Platform, 'OS', 'android');
     await fireEvent.press(screen.getByTestId('why-about'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
+  });
+
+  it('lets the why sheet close first on iOS, which shows one sheet at a time', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await render(wrap(<Open mode="why" target={{ term: 'skinTempChange', index: 0, shown: { value: null, unit: null, reason: 'needs-history' } }} />));
+    await fireEvent.press(screen.getByTestId('open'));
+    await fireEvent.press(screen.getByTestId('why-about'));
+    expect(screen.queryByTestId('why-sheet')).toBeNull();
+    expect(screen.queryByTestId('about-sheet')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('about-sheet')).toBeTruthy(), { timeout: 3000 });
   });
 
   it('says when the band was last synced instead of a check mark', async () => {

@@ -2,10 +2,12 @@ appId: app.openhoop.mobile
 ---
 - launchApp:
     clearState: true
+    permissions:
+      all: unset
 - extendedWaitUntil:
     visible:
       id: welcome-demo
-    timeout: 90000
+    timeout: 120000
 - takeScreenshot: 000-welcome
 - tapOn:
     id: welcome-demo

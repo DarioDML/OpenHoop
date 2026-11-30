@@ -1,0 +1,12 @@
+appId: app.openhoop.mobile
+---
+- openLink: openhoop:///you?section=notifications
+- waitForAnimationToEnd
+- takeScreenshot: 050-notifications-before
+- tapOn:
+    id: toggle-notifications
+- tapOn:
+    text: "Allow"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 051-notifications-after

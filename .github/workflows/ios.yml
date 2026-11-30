@@ -14,14 +14,14 @@ on:
         type: boolean
         default: true
   push:
-    branches: ['feature/ios-parity']
+    branches: ['feature/ios-*']
 
 permissions:
   contents: read
 
 concurrency:
   group: ios-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   MAESTRO_VERSION: 2.13.0
@@ -32,12 +32,19 @@ env:
 
 jobs:
   simulator-app:
-    name: Simulator app
+    name: Simulator app (${{ matrix.variant }})
     runs-on: macos-26
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # "band" replaces CoreBluetooth, which a simulator lacks, with a mock that a simulated band answers.
+        variant: [app, band]
     defaults:
       run:
         working-directory: apps/mobile
+    env:
+      VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,13 +63,16 @@ jobs:
       - name: Fingerprint the native side
         run: |
           hash=$(npx fingerprint fingerprint:generate --platform ios | node e2e/ios/fingerprint-hash.mjs)
-          echo "NATIVE_KEY=ios-sim-$(xcodebuild -version | tr -d '\n ')-$hash" >> "$GITHUB_ENV"
+          echo "NATIVE_KEY=ios-sim-$VARIANT-$(xcodebuild -version | tr -d '\n ')-$hash-${{ hashFiles('apps/mobile/e2e/ios/ble-mock/MockBand.swift', 'apps/mobile/e2e/ios/ble-mock/apply.mjs') }}" >> "$GITHUB_ENV"
       - name: Restore an app with the same native side
         id: native
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/app/OpenHoop.app
           key: ${{ env.NATIVE_KEY }}
+      - name: Put the Bluetooth mock under the Bluetooth library
+        if: matrix.variant == 'band' && steps.native.outputs.cache-hit != 'true'
+        run: node e2e/ios/ble-mock/apply.mjs
       - if: steps.native.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios --clean
       - name: Build for the simulator (arm64 only, the runner's architecture)
@@ -87,7 +97,7 @@ jobs:
           key: ${{ env.NATIVE_KEY }}
       - name: Embed this commit's JavaScript
         env:
-          EXPO_PUBLIC_DEMO_HISTORY_DAYS: '14'
+          EXPO_PUBLIC_DEMO_HISTORY_DAYS: '7'
         run: |
           app="$RUNNER_TEMP/app/OpenHoop.app"
           rm -rf "$app/main.jsbundle" "$app/assets"
@@ -97,7 +107,7 @@ jobs:
           tar -C "$RUNNER_TEMP/app" -czf "$RUNNER_TEMP/OpenHoop-simulator.tgz" OpenHoop.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-simulator-app
+          name: ios-simulator-${{ matrix.variant }}
           path: ${{ runner.temp }}/OpenHoop-simulator.tgz
           if-no-files-found: error
           retention-days: 5
@@ -135,6 +145,15 @@ jobs:
             language: nl
             text: extra-extra-large
             suite: screens
+          - name: Pair and sync with a simulated band
+            id: band
+            device: iPhone 17
+            appearance: dark
+            locale: en_US
+            language: en
+            text: large
+            suite: band
+            variant: band
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,9 +171,12 @@ jobs:
           echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Install the packages the simulated band needs
+        if: matrix.suite == 'band'
+        run: npm ci --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ios-simulator-app
+          name: ios-simulator-${{ matrix.variant || 'app' }}
           path: ${{ runner.temp }}
       - name: Boot the simulator and run
         env:
@@ -177,7 +199,7 @@ jobs:
 
   ipa:
     name: Unsigned IPA
-    if: inputs.build_ipa || github.ref == 'refs/heads/feature/ios-parity'
+    if: inputs.build_ipa || startsWith(github.ref, 'refs/heads/feature/ios-')
     runs-on: macos-26
     timeout-minutes: 75
     defaults:

@@ -1,0 +1,16 @@
+appId: app.openhoop.mobile
+---
+- openLink: openhoop:///
+- waitForAnimationToEnd
+- tapOn:
+    id: ring-readiness
+- waitForAnimationToEnd
+- takeScreenshot: 080-readiness
+- swipe:
+    start: 1%, 50%
+    end: 90%, 50%
+    duration: 400
+- waitForAnimationToEnd
+- assertVisible:
+    id: ring-readiness
+- takeScreenshot: 081-swiped-back

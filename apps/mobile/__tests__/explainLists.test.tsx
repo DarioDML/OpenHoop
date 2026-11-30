@@ -18,6 +18,8 @@ import { FIRST_NIGHT_NOW_S, FIRST_NIGHT_SYNC_S, firstNightDay } from './support/
 const mockPush = jest.fn();
 const mockParams: { value: Record<string, string> } = { value: {} };
 
+jest.mock('@/lib/platform', () => ({ isIos: () => false }));
+
 jest.mock('expo-router', () => ({
   router: { push: (href: unknown) => mockPush(href), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams.value,

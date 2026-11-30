@@ -1,0 +1,19 @@
+appId: app.openhoop.mobile
+---
+- openLink: openhoop:///onboarding/body
+- waitForAnimationToEnd
+- tapOn:
+    id: height-input
+- waitForAnimationToEnd
+- takeScreenshot: 040-number-pad
+- assertVisible: "Done|Klaar"
+- assertVisible:
+    id: onboarding-primary
+- eraseText
+- inputText: "181"
+- tapOn: "Done|Klaar"
+- waitForAnimationToEnd
+- takeScreenshot: 041-number-pad-closed
+- openLink: openhoop:///health/body-composition
+- waitForAnimationToEnd
+- takeScreenshot: 042-body-composition

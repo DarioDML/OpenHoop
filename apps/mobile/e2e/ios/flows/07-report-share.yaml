@@ -1,0 +1,27 @@
+appId: app.openhoop.mobile
+---
+- openLink: openhoop:///health/report
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: report-share
+    direction: DOWN
+    timeout: 40000
+    centerElement: true
+- tapOn:
+    id: report-share
+- extendedWaitUntil:
+    visible: "Copy|Save to Files|Print"
+    timeout: 60000
+- takeScreenshot: 070-share-sheet
+- tapOn:
+    text: "Close"
+    optional: true
+- swipe:
+    start: 50%, 60%
+    end: 50%, 98%
+    optional: true
+- waitForAnimationToEnd
+- openLink: openhoop:///you/data
+- waitForAnimationToEnd
+- takeScreenshot: 071-data
