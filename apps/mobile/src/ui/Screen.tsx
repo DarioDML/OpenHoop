@@ -95,6 +95,7 @@ export function Screen({
 
   const body = header ? (
     <View
+      testID="screen-body"
       style={[
         {
           marginTop: -20,
@@ -112,7 +113,7 @@ export function Screen({
       {children}
     </View>
   ) : (
-    <View style={[{ paddingTop: insets.top + spacing.lg, paddingHorizontal: gutter, paddingBottom: bottom, gap, flexGrow: 1 }, contentStyle]}>
+    <View testID="screen-body" style={[{ paddingTop: insets.top + spacing.lg, paddingHorizontal: gutter, paddingBottom: bottom, gap, flexGrow: 1 }, contentStyle]}>
       {children}
     </View>
   );
