@@ -287,5 +287,6 @@
   "term.sleepingHr.body": "OpenHoop averages every heart-rate reading taken while you slept. The dip compares it with the evening before. Without an evening reading it is the average of the chart.",
   "nightHr.eveningNone": "No awake reading the evening before, so there is no evening line or dip.",
   "sleepDay.fewEarlier": "Only {count} nights in this range so far. Tap ‹ for the one before.",
+  "sleepDay.fewEarlierOne": "Only 1 night in this range so far. Tap ‹ for the one before.",
   "lastNight.inBedTotal": "Time in bed {time} · shares are of time asleep, awake of time in bed"
 }

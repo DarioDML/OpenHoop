@@ -19,11 +19,12 @@ import {
   type JournalMark,
   type JournalRow,
   type LoadMark,
+  type SummaryLead,
 } from '@/data/eveningReview';
 import { readinessNightsLeft } from '@/data/progress';
 import { countKey, type TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, todayIso } from '@/lib/format';
 import { formatLoad } from '@/lib/loadDisplay';
 import { openTab } from '@/lib/openTab';
 import { formatTemperature, useUnits } from '@/lib/units';
@@ -32,6 +33,7 @@ import { Card } from '@/ui/Card';
 import { CoachAsk } from '@/ui/CoachAsk';
 import { BriefShell, StatChips, TonePill, type BriefStat } from '@/ui/daily/BriefPage';
 import { GoalSeal, IconTile, NoDataPage } from '@/ui/daily/bits';
+import { EVENING_HOUR } from '@/ui/daily/briefText';
 import { alarmValue } from '@/ui/daily/cards';
 import { Icon } from '@/ui/Icon';
 import { LevelNote } from '@/ui/LevelNote';
@@ -120,6 +122,11 @@ function BehaviourRow({ tile: style, title, sub, right, first, onPress, testID }
   );
 }
 
+function leadKey(lead: SummaryLead, dayStillRunning: boolean): TranslationKey {
+  if (!dayStillRunning || lead === 'quiet') return `evening.lead.${lead}`;
+  return `evening.lead.${lead}SoFar`;
+}
+
 export function EveningReview({ switcher }: { switcher?: ReactNode }) {
   const { days, userData, alarm, cycle, activities, healthConnect } = useAppData();
   const { t, language } = useT();
@@ -137,7 +144,7 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
   const summary = eveningSummary(load, steps, rows);
   const firstWatch = summary.watch[0];
   const sentence = [
-    t(`evening.lead.${summary.lead}`),
+    t(leadKey(summary.lead, day.day === todayIso(new Date()) && new Date().getHours() < EVENING_HOUR)),
     summary.watch.length === 0
       ? t('evening.watch.none')
       : summary.watch.length === 1 && firstWatch !== undefined

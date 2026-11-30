@@ -148,8 +148,8 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
 
       <Card testID="load-zones" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="cap" muted style={{ flexShrink: 1 }}>
-            {t('loadScreen.zones.title')}
+          <AppText variant="cap" muted testID="load-zones-title" style={{ flexShrink: 1 }}>
+            {t(today.isToday ? 'loadScreen.zones.title' : 'loadScreen.zones.titleDay')}
           </AppText>
           <AppText variant="caption" muted>
             {t('loadScreen.zones.unit')}

@@ -492,13 +492,13 @@ function NightVitals({ days, index, day }: DayProps): ReactElement {
             label={row.label}
             value={row.value ?? ''}
             caption={row.caption}
-            right={
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            below={
+              <>
                 {row.chip}
                 <View testID={`${row.testID}-level`}>
                   <ParityBadge level={row.level} />
                 </View>
-              </View>
+              </>
             }
             href={row.href}
             explain={{ term: row.term, index, shown: { value: row.value, unit: '', reason: row.reason } }}

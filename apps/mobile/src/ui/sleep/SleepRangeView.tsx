@@ -62,7 +62,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
     <View style={{ gap: spacing.md }} testID="sleep-trends">
       {slice.length < window.days ? (
         <AppText variant="label" muted testID="sleep-range-few">
-          {previousCount(days, window, range) > slice.length ? t('sleepDay.fewEarlier', { count: slice.length }) : t(countKey(slice.length, 'trends.fewDaysOne', 'trends.fewDays'), { count: slice.length })}
+          {previousCount(days, window, range) > slice.length ? t(countKey(slice.length, 'sleepDay.fewEarlierOne', 'sleepDay.fewEarlier'), { count: slice.length }) : t(countKey(slice.length, 'trends.fewDaysOne', 'trends.fewDays'), { count: slice.length })}
         </AppText>
       ) : null}
       <TrendCard testID="score" title={termName('sleepScore', t)} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />

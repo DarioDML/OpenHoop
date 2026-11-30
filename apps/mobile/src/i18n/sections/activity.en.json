@@ -248,6 +248,7 @@
   "loadScreen.activities": "Activities",
   "loadScreen.entry.noLoad": "No load",
   "loadScreen.zones.title": "Heart-rate zones today",
+  "loadScreen.zones.titleDay": "Heart-rate zones that day",
   "loadScreen.zones.unit": "% of HR reserve",
   "loadScreen.zones.short": "Z{zone}",
   "calc.hrmax.observed60s@1.name": "Use my highest recorded heart rate",

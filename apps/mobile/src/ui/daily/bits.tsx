@@ -40,6 +40,7 @@ interface StatRowProps {
   label: string;
   value: string;
   caption?: string;
+  below?: ReactNode;
   right?: ReactNode;
   href?: Href;
   explain?: ExplainTarget;
@@ -64,13 +65,13 @@ export function WhyValue({ target, testID, inline = false }: { target: ExplainTa
   );
 }
 
-export function StatRow({ label, value, caption, right, href, explain, testID }: StatRowProps) {
+export function StatRow({ label, value, caption, below, right, href, explain, testID }: StatRowProps) {
   const { colors } = useTheme();
   const { detail } = useExplain();
   const target: ExplainTarget | undefined = explain === undefined ? undefined : { ...explain, ...(href === undefined ? {} : { href }) };
   const body = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 }}>
-      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 96, gap: 2 }}>
+      <View testID={testID ? `${testID}-name-column` : undefined} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 96, gap: 2 }}>
         {explain ? (
           <MetricName target={target ?? explain} label={label} variant="body" muted={false} testID={testID ? `${testID}-name` : undefined} />
         ) : (
@@ -83,12 +84,17 @@ export function StatRow({ label, value, caption, right, href, explain, testID }:
             {caption}
           </AppText>
         ) : null}
+        {below ? (
+          <View testID={testID ? `${testID}-below` : undefined} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 }}>
+            {below}
+          </View>
+        ) : null}
       </View>
       {right}
       {explain?.shown?.value === null ? (
         <WhyValue target={explain} testID={testID} />
       ) : (
-        <AppText variant="bodyStrong" numeric style={{ flexShrink: 1, maxWidth: '60%', textAlign: 'right' }}>
+        <AppText variant="bodyStrong" numeric testID={testID ? `${testID}-value` : undefined} style={{ flexShrink: 1, maxWidth: '60%', textAlign: 'right' }}>
           {value}
         </AppText>
       )}

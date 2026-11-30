@@ -40,7 +40,7 @@ export function TrendCard({ title, slice, pick, decimals, minSpan, level, color,
         </View>
         {average !== null ? (
           <AppText variant="label" muted numeric testID={`avg-${testID}`}>
-            {t('trends.average', { value: `${formatNumber(average, decimals, language)}${unit ? ` ${unit}` : ''}` })}
+            {t('trends.average', { value: `${formatNumber(average, decimals, language)}${unit ? (unit === '%' ? '%' : ` ${unit}`) : ''}` })}
           </AppText>
         ) : null}
       </View>

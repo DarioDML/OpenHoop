@@ -468,6 +468,10 @@ describe('search index', () => {
     expect(search(nl, 'rustige uren')[0]?.id).toBe('setting-quietHours');
   });
 
+  it('never repeats a label as its own sub-label', () => {
+    for (const entry of en) expect(entry.sub === undefined || entry.sub !== entry.label).toBe(true);
+  });
+
   it('ranks Body above Strength for weight', () => {
     const ids = search(en, 'weight').map((entry) => entry.id);
     expect(ids).toContain('page-bodyComposition');

@@ -184,6 +184,64 @@ describe('Today and the brief at 360 dp, font 1.3 in Dutch', () => {
   });
 });
 
+describe('phone check of 30 November', () => {
+  const days = createFixtureDays(FIXTURE_NOW);
+  const past = days[days.length - 3]?.day ?? '';
+
+  it.each(LANGUAGES)('keeps the Today stepper off the streak chip, bell and battery row on a past day in %s', async (language) => {
+    mockParams = { day: past };
+    await render(withAppData(<HomeScreen />, language, { days }));
+    const top = screen.getByTestId('header-top');
+    expect(within(top).getByTestId('streak-chip')).toBeTruthy();
+    expect(within(top).getByTestId('bell')).toBeTruthy();
+    expect(within(top).queryByTestId('day-label')).toBeNull();
+    const stepper = screen.getByTestId('header-stepper');
+    expect(within(stepper).getByTestId('day-label')).toBeTruthy();
+    expect(within(stepper).queryByTestId('streak-chip')).toBeNull();
+  });
+
+  it('keeps the stepper in one row on today, between the side groups', async () => {
+    jest.useFakeTimers({ now: FIXTURE_NOW });
+    await render(withAppData(<HomeScreen />, 'en', { days }));
+    expect(within(screen.getByTestId('header-top')).getByTestId('day-label')).toBeTruthy();
+    expect(screen.queryByTestId('header-stepper')).toBeNull();
+  });
+
+  it('keeps every night vital value next to its name: the chip and the badge sit under the name', async () => {
+    s24();
+    await render(withAppData(<SleepScreen />, 'en', { days }));
+    for (const id of ['vital-hrv', 'vital-rhr', 'vital-spo2', 'vital-skin-temp']) {
+      expect(screen.getByTestId(`${id}-value`)).toBeTruthy();
+      const below = screen.getByTestId(`${id}-below`);
+      expect(within(below).getByTestId(`${id}-level`)).toBeTruthy();
+      expect(within(screen.getByTestId(`${id}-name-column`)).getByTestId(`${id}-below`)).toBeTruthy();
+    }
+  });
+
+  it.each(LANGUAGES)('names the viewed day in the zones heading, not today, in %s', async (language) => {
+    mockParams = { day: past };
+    await render(withAppData(<TrainingScreen />, language, { days }));
+    expect(screen.getByTestId('load-zones-title')).toHaveTextContent(translate(language, 'loadScreen.zones.titleDay'));
+    expect(screen.queryByText(translate(language, 'loadScreen.zones.title'))).toBeNull();
+  });
+
+  it.each(LANGUAGES)('says "so far" in the evening review opened before 18:00, and drops it after, in %s', async (language) => {
+    jest.useFakeTimers({ now: new Date(FIXTURE_NOW.getTime()).setHours(7, 30) });
+    mockParams = { slot: 'evening' };
+    const { unmount } = await render(withAppData(<BriefScreen />, language, { days }));
+    expect(screen.getByTestId('evening-summary')).toHaveTextContent(new RegExp(`^${translate(language, 'evening.lead.hardSoFar')}`));
+    await unmount();
+    jest.setSystemTime(new Date(FIXTURE_NOW.getTime()).setHours(19, 0));
+    await render(withAppData(<BriefScreen />, language, { days }));
+    expect(screen.getByTestId('evening-summary')).toHaveTextContent(new RegExp(`^${translate(language, 'evening.lead.hard')}`));
+  });
+
+  it('counts one night in the Week note', () => {
+    expect(translate('en', 'sleepDay.fewEarlierOne')).toContain('1 night ');
+    expect(translate('nl', 'sleepDay.fewEarlierOne')).toContain('1 nacht ');
+  });
+});
+
 describe('floating bottom bar', () => {
   const tabs: ReadonlyArray<[string, () => ReactNode]> = [
     ['Today', () => <HomeScreen />],
