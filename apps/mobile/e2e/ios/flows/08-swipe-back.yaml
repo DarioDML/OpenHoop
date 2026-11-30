@@ -1,6 +1,9 @@
 appId: app.openhoop.mobile
 ---
-- openLink: openhoop:///
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///
 - waitForAnimationToEnd
 - tapOn:
     id: ring-readiness

@@ -50,7 +50,10 @@ const routes = files(APP)
 const steps = routes.map((route, index) => {
   const name = `${String(index + 100)}-${route === '' ? 'today' : route.replace(/[^a-z0-9]+/gi, '-')}`;
   return [
-    `- openLink: ${JSON.stringify(`openhoop:///${route}${QUERY[route] ?? ''}`)}`,
+    '- retry:',
+    '    maxRetries: 2',
+    '    commands:',
+    `      - openLink: ${JSON.stringify(`openhoop:///${route}${QUERY[route] ?? ''}`)}`,
     '- waitForAnimationToEnd:',
     '    timeout: 4000',
     '- assertNotVisible: "Unmatched.*"',

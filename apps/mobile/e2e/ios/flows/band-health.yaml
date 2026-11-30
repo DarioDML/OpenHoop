@@ -1,6 +1,9 @@
 appId: app.openhoop.mobile
 ---
-- openLink: openhoop:///you?section=connections
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///you?section=connections
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element:

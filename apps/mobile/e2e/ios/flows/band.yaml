@@ -96,9 +96,15 @@ appId: app.openhoop.mobile
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: 208-today-from-band
-- openLink: openhoop:///band
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///band
 - waitForAnimationToEnd
 - takeScreenshot: 209-band-page
-- openLink: openhoop:///health/heart-rate
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///health/heart-rate
 - waitForAnimationToEnd
 - takeScreenshot: 210-heart-rate

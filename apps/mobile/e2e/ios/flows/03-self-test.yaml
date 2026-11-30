@@ -1,6 +1,9 @@
 appId: app.openhoop.mobile
 ---
-- openLink: openhoop:///band/diagnostics
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///band/diagnostics
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element:

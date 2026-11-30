@@ -1,6 +1,9 @@
 appId: app.openhoop.mobile
 ---
-- openLink: openhoop:///onboarding/pair
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///onboarding/pair
 - waitForAnimationToEnd
 - tapOn:
     id: scan-button

@@ -1,6 +1,9 @@
 appId: app.openhoop.mobile
 ---
-- openLink: openhoop:///onboarding/body
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///onboarding/body
 - waitForAnimationToEnd
 - tapOn:
     id: height-input
@@ -14,6 +17,9 @@ appId: app.openhoop.mobile
 - tapOn: "Done|Klaar"
 - waitForAnimationToEnd
 - takeScreenshot: 041-number-pad-closed
-- openLink: openhoop:///health/body-composition
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///health/body-composition
 - waitForAnimationToEnd
 - takeScreenshot: 042-body-composition

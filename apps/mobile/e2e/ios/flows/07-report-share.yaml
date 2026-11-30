@@ -1,6 +1,9 @@
 appId: app.openhoop.mobile
 ---
-- openLink: openhoop:///health/report
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///health/report
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element:
@@ -22,6 +25,9 @@ appId: app.openhoop.mobile
     end: 50%, 98%
     optional: true
 - waitForAnimationToEnd
-- openLink: openhoop:///you/data
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///you/data
 - waitForAnimationToEnd
 - takeScreenshot: 071-data

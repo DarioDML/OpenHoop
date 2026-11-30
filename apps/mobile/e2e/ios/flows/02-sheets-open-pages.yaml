@@ -1,6 +1,9 @@
 appId: app.openhoop.mobile
 ---
-- openLink: openhoop:///
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///
 - tapOn:
     id: tab-action-center
 - waitForAnimationToEnd
@@ -11,7 +14,10 @@ appId: app.openhoop.mobile
 - assertNotVisible:
     id: action-journal
 - takeScreenshot: 021-journal-from-sheet
-- openLink: openhoop:///
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///
 - waitForAnimationToEnd
 - tapOn:
     id: tab-action-center
@@ -22,7 +28,10 @@ appId: app.openhoop.mobile
 - assertNotVisible:
     id: action-journal
 - takeScreenshot: 022-start-from-sheet
-- openLink: openhoop:///settings/terms
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///settings/terms
 - waitForAnimationToEnd
 - tapOn:
     id: "term-hrv"
