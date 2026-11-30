@@ -49,11 +49,28 @@ finish() {
 }
 trap finish EXIT
 
-maestro_run() {
+settle() {
+  for _ in $(seq 1 30); do
+    [ "$(sysctl -n vm.loadavg | awk '{print int($2)}')" -lt 8 ] && return 0
+    sleep 10
+  done
+}
+
+maestro_once() {
   name="$1"
   shift
   maestro --device "$udid" test --debug-output "$out/maestro-$name" --flatten-debug-output \
     --format junit --output "$out/$name.xml" -e APP_LANGUAGE="$APP_LANGUAGE" "$@"
+}
+
+# A failed step fails the run. Only a simulator that stopped answering gets a second try.
+maestro_run() {
+  settle
+  maestro_once "$@" && return 0
+  if [ -f "$out/$1.xml" ] && ! grep -qE 'DeviceUnreachableException|Unknown error' "$out/$1.xml"; then return 1; fi
+  echo "::warning::$1: the simulator stopped answering, trying once more"
+  settle
+  maestro_once "$@"
 }
 
 cd "$out/screens"
