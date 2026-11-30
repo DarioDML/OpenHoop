@@ -625,6 +625,7 @@
   "health.labsImport.method.claudeOff": "Reading with Claude is off. To use it, turn on network features and \"Read lab reports with Claude\" in Privacy, and add your API key in Coach settings.",
   "health.labsImport.method.device": "On your phone",
   "health.labsImport.method.deviceBody": "Text recognition runs on your phone with Google ML Kit. The report does not leave your phone.",
+  "health.labsImport.method.deviceBodyIos": "Text recognition runs on your phone with Apple's Vision. The report does not leave your phone.",
   "health.labsImport.method.deviceUnavailable": "Reading on the phone is not available on this device.",
   "health.labsImport.method.privacy": "Open Privacy",
   "health.labsImport.method.title": "How to read the report",

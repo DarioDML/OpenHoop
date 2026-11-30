@@ -18,7 +18,8 @@ const QUERY = {
   'sleep/edit': `?day=${yesterday}`,
 };
 const SKIP = new Set(['+native-intent', 'strava-callback']);
-const LAST = ['action-center', 'home/date-picker', 'settings/safety-lock', 'onboarding'];
+const SHEETS = ['health/pillar', 'settings/about', 'settings/support', 'action-center', 'home/date-picker', 'settings/safety-lock'];
+const LAST = [...SHEETS, 'onboarding'];
 
 function files(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -42,7 +43,7 @@ const routes = files(APP)
   .filter((route) => !SKIP.has(route))
   .flatMap((route) => DYNAMIC[route] ?? [route])
   .sort((a, b) => {
-    const rank = (route) => (LAST.some((prefix) => route.startsWith(prefix)) ? 1 : 0);
+    const rank = (route) => LAST.findIndex((prefix) => route.startsWith(prefix)) + 1;
     return rank(a) - rank(b) || a.localeCompare(b);
   });
 
@@ -54,6 +55,7 @@ const steps = routes.map((route, index) => {
     '    timeout: 4000',
     '- assertNotVisible: "Unmatched.*"',
     `- takeScreenshot: ${name}`,
+    ...(SHEETS.includes(route) ? ['- tapOn:', '    id: ".*-close"', '- waitForAnimationToEnd:', '    timeout: 4000'] : []),
   ].join('\n');
 });
 

@@ -140,7 +140,7 @@ private final class BandDelegate: NSObject, CBMPeripheralSpecDelegate, StreamDel
   }
 
   private func key(of characteristic: CBMCharacteristicMock) -> String? {
-    characteristics.first { $0.value === characteristic || $0.value.identifier == characteristic.identifier }?.key
+    characteristics.first { $0.value.uuid == characteristic.uuid }?.key
   }
 
   func stream(_ aStream: Stream, handle eventCode: Stream.Event) {

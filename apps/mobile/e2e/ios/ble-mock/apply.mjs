@@ -26,5 +26,10 @@ for (const name of readdirSync(IOS).filter((file) => file.endsWith('.swift'))) {
 }
 patch(join(IOS, 'SwiftBleManager.swift'), [['CBCentralManager(\n', 'MockBand.central(\n']]);
 patch(join(IOS, 'BleManager.mm'), [['return [SwiftBleManager getCentralManager]', 'return (CBCentralManager *)(id)[SwiftBleManager getCentralManager]']]);
+patch(join(IOS, 'Helper.swift'), [
+  ['gattAttributeArray(forKey: "services")', 'GattAttributeArray(attributes: services ?? [], foreignClassNames: [])'],
+  ['gattAttributeArray(forKey: "characteristics")', 'GattAttributeArray(attributes: characteristics ?? [], foreignClassNames: [])'],
+  ['gattAttributeArray(forKey: "descriptors")', 'GattAttributeArray(attributes: descriptors ?? [], foreignClassNames: [])'],
+]);
 copyFileSync(join(HERE, 'MockBand.swift'), join(IOS, 'MockBand.swift'));
 console.log('react-native-ble-manager now uses CoreBluetoothMock');

@@ -625,6 +625,7 @@
   "health.labsImport.method.claudeOff": "Lezen met Claude staat uit. Zet daarvoor netwerkfuncties en \"Labrapporten lezen met Claude\" aan in Privacy, en voeg je API-sleutel toe in de Coach-instellingen.",
   "health.labsImport.method.device": "Op je telefoon",
   "health.labsImport.method.deviceBody": "De tekstherkenning draait op je telefoon met Google ML Kit. Het rapport verlaat je telefoon niet.",
+  "health.labsImport.method.deviceBodyIos": "De tekstherkenning draait op je telefoon met Vision van Apple. Het rapport verlaat je telefoon niet.",
   "health.labsImport.method.deviceUnavailable": "Lezen op de telefoon is niet beschikbaar op dit toestel.",
   "health.labsImport.method.privacy": "Privacy openen",
   "health.labsImport.method.title": "Hoe het rapport lezen",

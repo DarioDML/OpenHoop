@@ -1,4 +1,4 @@
-import { Pressable, Switch, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Platform, Pressable, Switch, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 
 import { useT } from '@/i18n/useT';
 
@@ -199,7 +199,8 @@ export function Toggle({ value, onChange, label, disabled = false, testID }: Tog
       onValueChange={onChange}
       trackColor={{ false: colors.surface3, true: colors.positive }}
       ios_backgroundColor={colors.surface3}
-      thumbColor={value ? colors.primaryOn : colors.textMuted}
+      thumbColor={Platform.OS === 'ios' ? undefined : value ? colors.primaryOn : colors.textMuted}
+      style={{ alignSelf: 'center' }}
     />
   );
 }
