@@ -1,5 +1,5 @@
 import type { BodyMeasurement } from '@openhoop/core';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, useEffect } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -19,6 +19,7 @@ import { STRAVA_ON } from './support/strava';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: (effect: () => void) => jest.requireActual<{ useEffect: typeof useEffect }>('react').useEffect(effect, [effect]),
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -262,6 +263,7 @@ describe('Strava auto-share runner', () => {
 describe('Welcome (A1) "I already have data"', () => {
   it('opens the data page, where the official export is imported, like the official-app step does', async () => {
     await render(withAppData(<WelcomeScreen />));
+    await fireEvent.press(screen.getByTestId('welcome-skip'));
     await fireEvent.press(screen.getByTestId('welcome-have-data'));
     expect(router.push).toHaveBeenCalledWith('/you/data');
   });

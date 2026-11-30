@@ -1,42 +1,78 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import { Animated, Platform, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { openTab } from '@/lib/openTab';
-import { AppText } from '@/ui/AppText';
-import { Chip } from '@/ui/Chip';
-import { fitArt, useLayout } from '@/ui/layout';
-import { OnboardingPage } from '@/ui/manage/OnboardingPage';
-import { fonts, spacing, useTheme } from '@/ui/theme';
+import { Button } from '@/ui/controls';
+import { Icon, type IconName } from '@/ui/Icon';
+import { ListGroup, ListRow } from '@/ui/ListGroup';
+import { NoticeCard } from '@/ui/NoticeCard';
+import { radius, useTheme } from '@/ui/theme';
+import { LAST_PAGE, WELCOME_PAGES, sheetBottomPad, welcomeFit, type SheetNeed, type WelcomeFit } from '@/ui/welcome/fit';
+import { useWelcomePager } from '@/ui/welcome/useWelcomePager';
+import { WelcomeBackdrop } from '@/ui/welcome/WelcomeBackdrop';
+import { DayHero, EndHero, MorningHero, NightHero, StartHero } from '@/ui/welcome/WelcomeHero';
+import { WelcomeSheet } from '@/ui/welcome/WelcomeSheet';
+import { WelcomeTopBar } from '@/ui/welcome/WelcomeTopBar';
 
-const RING_MIN = 64;
-const RING_MAX = 220;
-const SPACER_MIN = spacing.md;
+type MeasuredNeed = { [K in keyof SheetNeed]: number | null };
 
-interface RingSpec {
-  r: number;
-  color: string;
-  fraction: number;
+const NOT_MEASURED: readonly MeasuredNeed[] = Array.from({ length: WELCOME_PAGES }, () => ({ text: null, actions: null }));
+const TEXT_GUESS = 112;
+const BUTTON_GUESS = 56;
+const LAST_ACTIONS_GUESS = 213;
+const TILE = 40;
+
+function RowTile({ icon }: { icon: IconName }): ReactElement {
+  const { colors } = useTheme();
+  return (
+    <View style={{ width: TILE, height: TILE, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} color={colors.textSoft} size={20} />
+    </View>
+  );
+}
+
+function pageHero(page: number, fit: WelcomeFit): ReactElement {
+  if (page === 0) return <StartHero fit={fit} />;
+  if (page === 1) return <NightHero fit={fit} />;
+  if (page === 2) return <MorningHero fit={fit} />;
+  return page === 3 ? <DayHero fit={fit} /> : <EndHero fit={fit} />;
 }
 
 export default function WelcomeScreen() {
   const { t } = useT();
   const { colors } = useTheme();
   const { updateSettings, updateUserData } = useAppData();
-  const { height } = useLayout();
-  const [ringSize, setRingSize] = useState(() => fitArt(null, height * 0.22, RING_MIN, RING_MAX));
-  const shrink = (overflow: number): void => {
-    if (overflow > 0) setRingSize((size) => fitArt(size - Math.ceil(overflow) - 1, size, RING_MIN, RING_MAX));
-  };
-  const grow = (spacer: number): void => {
-    const spare = Math.floor((spacer - SPACER_MIN) * 2) - 2;
-    if (spare > 0) setRingSize((size) => fitArt(size + spare, size, RING_MIN, RING_MAX));
-  };
+  const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const [area, setArea] = useState({ width: window.width, height: window.height });
+  const [needs, setNeeds] = useState(NOT_MEASURED);
+  const { page, scrollX, scrollRef, onScroll, onScrollBeginDrag, onMomentumScrollEnd, goTo, headers } = useWelcomePager(area.width);
 
-  const startDemo = async (): Promise<void> => {
+  const bottomPad = sheetBottomPad(insets.bottom, Platform.OS === 'android');
+  const ready = needs.every(({ text, actions }) => text !== null && actions !== null);
+  const fit = useMemo(
+    () =>
+      welcomeFit(
+        { width: area.width, height: area.height, top: insets.top, bottom: bottomPad, fontScale: window.fontScale },
+        needs.map(({ text, actions }, i) => ({ text: text ?? TEXT_GUESS, actions: actions ?? (i === LAST_PAGE ? LAST_ACTIONS_GUESS : BUTTON_GUESS) })),
+      ),
+    [area, bottomPad, insets.top, needs, window.fontScale],
+  );
+
+  const onArea = useCallback((event: LayoutChangeEvent): void => {
+    const { width, height } = event.nativeEvent.layout;
+    setArea((current) => (current.width === width && current.height === height ? current : { width, height }));
+  }, []);
+
+  const onMeasure = useCallback((index: number, part: keyof SheetNeed, height: number): void => {
+    setNeeds((current) => (current[index]?.[part] === height ? current : current.map((need, i) => (i === index ? { ...need, [part]: height } : need))));
+  }, []);
+
+  const startDemo = useCallback(async (): Promise<void> => {
     try {
       await updateSettings({ dataSource: 'demo' });
       if (!(await updateUserData({ onboardingDone: true }))) return;
@@ -44,62 +80,80 @@ export default function WelcomeScreen() {
       return;
     }
     openTab('/');
-  };
+  }, [updateSettings, updateUserData]);
 
-  const rings: RingSpec[] = [
-    { r: 96, color: colors.metric.load, fraction: 0.63 },
-    { r: 72, color: colors.metric.readinessMid, fraction: 0.62 },
-    { r: 48, color: colors.metric.sleep, fraction: 0.95 },
-  ];
+  const pages = useMemo(() => {
+    const copy = [
+      { title: t('onboarding.welcome.title'), body: t('onboarding.welcome.body') },
+      { title: t('onboarding.welcome.nightTitle'), body: t('onboarding.welcome.nightBody') },
+      { title: t('onboarding.welcome.morningTitle'), body: t('onboarding.welcome.morningBody') },
+      { title: t('onboarding.welcome.dayTitle'), body: t('onboarding.welcome.dayBody') },
+      { title: t('onboarding.welcome.turnTitle'), body: t('onboarding.welcome.turnBody') },
+    ];
+    return copy.map(({ title, body }, i) => (
+      <View key={i} style={{ flex: 1 }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, opacity: ready ? 1 : 0 }}>
+          <WelcomeBackdrop page={i} fit={fit} />
+          {pageHero(i, fit)}
+        </View>
+        <WelcomeSheet
+          page={i}
+          top={fit.sheetTops[i] ?? 0}
+          bottomPad={bottomPad}
+          scrolls={fit.scrolls[i] ?? false}
+          title={title}
+          body={body}
+          notice={i === LAST_PAGE ? <NoticeCard /> : undefined}
+          headerRef={headers[i] ?? null}
+          onMeasure={onMeasure}>
+          {i === LAST_PAGE ? (
+            <>
+              <Button label={t('onboarding.welcome.start')} onPress={() => router.push('/onboarding/profile')} testID="welcome-start" />
+              <ListGroup>
+                <ListRow
+                  title={t('onboarding.welcome.haveData')}
+                  subtitle={t('onboarding.welcome.haveDataBody')}
+                  leading={<RowTile icon="import" />}
+                  onPress={() => router.push('/you/data')}
+                  testID="welcome-have-data"
+                />
+                <ListRow title={t('onboarding.welcome.demo')} subtitle={t('onboarding.welcome.demoBody')} leading={<RowTile icon="band" />} onPress={() => void startDemo()} testID="welcome-demo" />
+              </ListGroup>
+            </>
+          ) : (
+            <Button label={i === 0 ? t('onboarding.welcome.begin') : t('common.continue')} onPress={() => goTo(i + 1)} testID="welcome-next" />
+          )}
+        </WelcomeSheet>
+      </View>
+    ));
+  }, [bottomPad, fit, goTo, headers, onMeasure, ready, startDemo, t]);
 
   return (
-    <OnboardingPage
-      screen="welcome"
-      hideBack
-      testID="onboarding-welcome"
-      title={t('onboarding.welcome.title')}
-      subtitle={t('onboarding.welcome.subtitle')}
-      primary={{ label: t('onboarding.welcome.start'), onPress: () => router.push('/onboarding/profile'), testID: 'welcome-start' }}
-      secondary={{ label: t('onboarding.welcome.haveData'), onPress: () => router.push('/you/data'), testID: 'welcome-have-data' }}
-      tertiary={{ label: t('onboarding.welcome.demo'), onPress: () => void startDemo(), testID: 'welcome-demo' }}
-      onOverflow={shrink}>
-      <View style={{ flex: 1 }}>
-        <AppText variant="title" style={{ fontFamily: fonts.bold, letterSpacing: -0.2 }} testID="welcome-wordmark">
-          Open<AppText variant="title" style={{ fontFamily: fonts.medium }}>Hoop</AppText>
-        </AppText>
-        <View style={{ flex: 1, minHeight: SPACER_MIN }} onLayout={(event) => grow(event.nativeEvent.layout.height)} testID="welcome-space" />
-        <View
-          style={{ height: ringSize, alignItems: 'center', justifyContent: 'center' }}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          testID="welcome-ring">
-          <Svg width={ringSize} height={ringSize} viewBox="0 0 220 220">
-            {rings.map((ring) => {
-              const c = 2 * Math.PI * ring.r;
-              return [
-                <Circle key={`t${ring.r}`} cx={110} cy={110} r={ring.r} fill="none" stroke={colors.ringTrack} strokeWidth={12} />,
-                <Circle
-                  key={`f${ring.r}`}
-                  cx={110}
-                  cy={110}
-                  r={ring.r}
-                  fill="none"
-                  stroke={ring.color}
-                  strokeWidth={12}
-                  strokeLinecap="round"
-                  strokeDasharray={`${c * ring.fraction} ${c}`}
-                  transform="rotate(-90 110 110)"
-                />,
-              ];
-            })}
-          </Svg>
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm, marginTop: spacing.lg }} testID="welcome-chips">
-          <Chip label={t('onboarding.welcome.chipBands')} testID="welcome-chip-bands" />
-          <Chip label={t('onboarding.welcome.chipOpen')} testID="welcome-chip-open" />
-        </View>
-        <View style={{ flex: 1, minHeight: SPACER_MIN }} />
-      </View>
-    </OnboardingPage>
+    <View style={{ flex: 1, backgroundColor: colors.background }} onLayout={onArea} testID="onboarding-welcome">
+      <Animated.ScrollView
+        ref={scrollRef}
+        horizontal
+        pagingEnabled
+        bounces={false}
+        overScrollMode="never"
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={onScroll}
+        onScrollBeginDrag={onScrollBeginDrag}
+        onMomentumScrollEnd={onMomentumScrollEnd}
+        testID="welcome-pager">
+        {pages.map((content, i) => (
+          <View
+            key={i}
+            accessibilityElementsHidden={i !== page}
+            importantForAccessibility={i === page ? 'auto' : 'no-hide-descendants'}
+            style={{ width: area.width, height: area.height, overflow: 'hidden' }}
+            testID={`welcome-page-${i + 1}`}>
+            {content}
+          </View>
+        ))}
+      </Animated.ScrollView>
+      <WelcomeTopBar page={page} width={area.width} scrollX={scrollX} top={fit.barTop} onBack={() => goTo(page - 1)} onSkip={() => goTo(LAST_PAGE)} />
+    </View>
   );
 }
