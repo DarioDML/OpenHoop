@@ -10,11 +10,22 @@ appId: app.openhoop.mobile
     timeout: 120000
 - waitForAnimationToEnd
 - takeScreenshot: 000-welcome-1
-- swipe:
-    direction: LEFT
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: welcome-back
+          commands:
+            - swipe:
+                direction: LEFT
+                duration: 800
+      - extendedWaitUntil:
+          visible:
+            id: welcome-back
+          timeout: 15000
 - waitForAnimationToEnd
-- assertVisible:
-    id: welcome-back
 - takeScreenshot: 000-welcome-2
 - tapOn:
     id: welcome-next

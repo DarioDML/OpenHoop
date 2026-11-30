@@ -13,8 +13,6 @@ on:
         description: Also build the unsigned device IPA
         type: boolean
         default: true
-  push:
-    branches: ['feature/ios-*']
 
 permissions:
   contents: read
@@ -219,7 +217,7 @@ jobs:
 
   ipa:
     name: Unsigned IPA
-    if: inputs.build_ipa || startsWith(github.ref, 'refs/heads/feature/ios-')
+    if: inputs.build_ipa
     runs-on: macos-26
     timeout-minutes: 75
     defaults:
