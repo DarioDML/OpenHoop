@@ -42,7 +42,7 @@ function databaseFolder(): Directory {
 /** The iOS keychain outlives the app, so a reinstall would find the last owner's coach key and sign-ins. The database key stays: it opens nothing without its file. */
 async function forgetPreviousInstall(): Promise<void> {
   if (!isIos() || new File(databaseFolder(), DATABASE_NAME).exists) return;
-  for (const item of [COACH_KEY_ITEM, THEME_ITEM, ...STRAVA_ITEMS]) await deleteItemAsync(item);
+  for (const item of [COACH_KEY_ITEM, THEME_ITEM, ...STRAVA_ITEMS]) await deleteItemAsync(item).catch(() => undefined);
 }
 
 let opening: Promise<AppStore> | null = null;
