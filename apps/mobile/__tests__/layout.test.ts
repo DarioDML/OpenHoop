@@ -1,4 +1,4 @@
-import { COMPACT_GUTTER, GUTTER, breaksMidWord, fitArt, fitFontSize, fitsSideBySide, heroRingSize, layoutFor, trailFitsInline } from '@/ui/layout';
+import { COMPACT_GUTTER, GUTTER, breaksMidWord, fitFontSize, fitsSideBySide, heroRingSize, layoutFor, trailFitsInline } from '@/ui/layout';
 
 describe('layoutFor', () => {
   it('keeps the roomy layout on a wide phone at normal text size', () => {
@@ -86,18 +86,6 @@ describe('fitFontSize', () => {
   it('never grows a small system text size', () => {
     expect(fitFontSize(13, 0.85, 2, 1)).toBeCloseTo(11.05, 5);
     expect(fitFontSize(13, 0.85, 2, 0.5)).toBeCloseTo(11.05, 5);
-  });
-});
-
-describe('fitArt', () => {
-  it('fills the space that is left, between the limits', () => {
-    expect(fitArt(150, 200, 96, 220)).toBe(150);
-    expect(fitArt(400, 200, 96, 220)).toBe(220);
-    expect(fitArt(40, 200, 96, 220)).toBe(96);
-  });
-
-  it('uses the fallback before the first layout', () => {
-    expect(fitArt(null, 780 * 0.22, 96, 220)).toBe(172);
   });
 });
 

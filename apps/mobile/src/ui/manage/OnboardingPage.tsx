@@ -53,24 +53,20 @@ interface Props {
   children?: ReactNode;
   primary: Action;
   secondary?: Action;
-  tertiary?: Action;
   hideBack?: boolean;
-  onOverflow?: (overflow: number) => void;
   testID?: string;
 }
 
-export function OnboardingPage({ screen, title, subtitle, children, primary, secondary, tertiary, hideBack = false, onOverflow, testID }: Props) {
+export function OnboardingPage({ screen, title, subtitle, children, primary, secondary, hideBack = false, testID }: Props) {
   return (
     <Screen
       tint="home"
       gap={spacing.lg}
-      onOverflow={onOverflow}
       testID={testID}
       footer={
         <>
           <Button label={primary.label} onPress={primary.onPress} disabled={primary.disabled} testID={primary.testID ?? 'onboarding-primary'} />
           {secondary ? <Button label={secondary.label} variant="secondary" onPress={secondary.onPress} disabled={secondary.disabled} testID={secondary.testID} /> : null}
-          {tertiary ? <Button label={tertiary.label} variant="tertiary" onPress={tertiary.onPress} disabled={tertiary.disabled} testID={tertiary.testID} /> : null}
         </>
       }>
       <TopBar back={!hideBack} center={<StepDots screen={screen} />} />
