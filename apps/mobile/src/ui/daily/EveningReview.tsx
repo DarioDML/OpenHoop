@@ -123,8 +123,7 @@ function BehaviourRow({ tile: style, title, sub, right, first, onPress, testID }
 }
 
 function leadKey(lead: SummaryLead, dayStillRunning: boolean): TranslationKey {
-  if (!dayStillRunning || lead === 'quiet') return `evening.lead.${lead}`;
-  return `evening.lead.${lead}SoFar`;
+  return dayStillRunning ? `evening.lead.${lead}SoFar` : `evening.lead.${lead}`;
 }
 
 export function EveningReview({ switcher }: { switcher?: ReactNode }) {

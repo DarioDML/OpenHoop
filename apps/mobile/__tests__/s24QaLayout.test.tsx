@@ -236,6 +236,18 @@ describe('phone check of 30 November', () => {
     expect(screen.getByTestId('evening-summary')).toHaveTextContent(new RegExp(`^${translate(language, 'evening.lead.hard')}`));
   });
 
+  it.each(LANGUAGES)('keeps "so far" off a finished quiet day, also when the latest day is yesterday, in %s', async (language) => {
+    const last = days[days.length - 1];
+    if (last === undefined) throw new Error('no fixture day');
+    const quiet = [...days.slice(0, -1), { ...last, load: { ...last.load, value: null, reason: 'no-data' } }];
+    const morningAfter = new Date(FIXTURE_NOW.getTime() + 86_400_000).setHours(7, 30);
+    jest.useFakeTimers({ now: morningAfter });
+    mockParams = { slot: 'evening' };
+    await render(withAppData(<BriefScreen />, language, { days: quiet }));
+    expect(screen.getByTestId('evening-summary')).not.toHaveTextContent(translate(language, 'evening.lead.hardSoFar'), { exact: false });
+    expect(screen.getByTestId('evening-summary')).not.toHaveTextContent(/so far|Tot nu toe/);
+  });
+
   it('counts one night in the Week note', () => {
     expect(translate('en', 'sleepDay.fewEarlierOne')).toContain('1 night ');
     expect(translate('nl', 'sleepDay.fewEarlierOne')).toContain('1 nacht ');
