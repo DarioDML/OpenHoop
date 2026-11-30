@@ -46,6 +46,14 @@ async function swipeTo(page: number): Promise<void> {
   await fireEvent(screen.getByTestId('welcome-pager'), 'momentumScrollEnd', event);
 }
 
+async function measureSheets(): Promise<void> {
+  for (const page of PAGES) {
+    for (const [part, height] of [['text', 112], ['actions', page === 5 ? 213 : 56]] as const) {
+      await fireEvent(screen.getByTestId(`welcome-sheet-${page}-${part}`, hidden), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } });
+    }
+  }
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   backListeners = new Set();
@@ -137,6 +145,20 @@ describe('Welcome screens (W1 to W5)', () => {
     expect(updateSettings).toHaveBeenCalledWith({ dataSource: 'demo' });
   });
 
+  it('does not start the demo with the second tap of a double tap on Continue', async () => {
+    const updateSettings = jest.fn(async () => undefined);
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await render(withAppData(<WelcomeScreen />, 'en', { updateSettings }));
+    await swipeTo(4);
+    await fireEvent.press(screen.getByTestId('welcome-next'));
+    now.mockReturnValue(1_000_300);
+    await fireEvent.press(screen.getByTestId('welcome-demo'));
+    expect(updateSettings).not.toHaveBeenCalled();
+    now.mockReturnValue(1_002_000);
+    await fireEvent.press(screen.getByTestId('welcome-demo'));
+    expect(updateSettings).toHaveBeenCalledWith({ dataSource: 'demo' });
+  });
+
   it('shows a notice on the last page only', async () => {
     const clearNotice = jest.fn();
     await render(withAppData(<WelcomeScreen />, 'en', { notice: { key: 'error.noBandPaired' }, clearNotice }));
@@ -172,8 +194,10 @@ describe('Welcome screens (W1 to W5)', () => {
     expect(screen.getByTestId('welcome-demo')).toHaveTextContent(/Een demoband met verzonnen dagen/);
   });
 
-  it('draws one line from page to page', async () => {
+  it('draws one line from page to page, once the sheets are measured', async () => {
     await render(withAppData(<WelcomeScreen />));
+    expect(screen.queryByTestId('welcome-line-1', hidden)).toBeNull();
+    await measureSheets();
     const ends = PAGES.map((page) => {
       const d: string = screen.getByTestId(`welcome-line-${page}`, hidden).props.d;
       const curves = d.split('C').slice(1).map((curve) => curve.split(' ').map(Number));

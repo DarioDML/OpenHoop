@@ -14,6 +14,8 @@ const PAGES_OF_HEART_RATE = 4;
 const LOW_BPM = 45;
 const HIGH_BPM = 168;
 const SHEET_CLEARANCE = 4;
+const PILL_CLEARANCE = 4;
+const PAGE_MARGIN = 15;
 const HOOP_STEP = 5;
 const START_HOOP_RADIUS = 132;
 const END_HOOP_RADIUS = 106;
@@ -95,8 +97,17 @@ export function joinHeights(fit: WelcomeFit): readonly number[] {
   });
 }
 
-function bendWidth(delta: number): number {
-  return Math.max(40, Math.min(DESIGN_WIDTH * 0.3, Math.abs(delta) * 1.2));
+function inverseSmoothstep(s: number): number {
+  return 0.5 - Math.sin(Math.asin(1 - 2 * clamp01(s)) / 3);
+}
+
+// How wide the line takes to reach a join. What climbs higher than the pills does so beside them, in the page margin.
+function bendWidth(fit: WelcomeFit, delta: number, join: number): number {
+  const wide = Math.max(40, Math.min(DESIGN_WIDTH * 0.3, Math.abs(delta) * 1.2));
+  const above = fit.score.pillsTop + fit.score.pillHeight + PILL_CLEARANCE - join;
+  if (above <= 0 || delta >= 0) return wide;
+  const margin = (PAGE_MARGIN * DESIGN_WIDTH) / fit.width;
+  return Math.min(wide, margin / Math.max(0.01, 1 - inverseSmoothstep(1 - above / -delta)));
 }
 
 function chartLine(page: number, fit: WelcomeFit, start: number, end: number): Point[] {
@@ -107,9 +118,11 @@ function chartLine(page: number, fit: WelcomeFit, start: number, end: number): P
   const natural = (x: number): number => chartY(fit, levelAt(from + x));
   const startBy = start - natural(0);
   const endBy = end - natural(DESIGN_WIDTH);
+  const startBend = bendWidth(fit, startBy, start);
+  const endBend = bendWidth(fit, endBy, end);
   return xs.map((x) => ({
     x: (x / DESIGN_WIDTH) * fit.width,
-    y: natural(x) + startBy * (1 - smoothstep(x / bendWidth(startBy))) + endBy * smoothstep(1 - (DESIGN_WIDTH - x) / bendWidth(endBy)),
+    y: natural(x) + startBy * (1 - smoothstep(x / startBend)) + endBy * smoothstep(1 - (DESIGN_WIDTH - x) / endBend),
   }));
 }
 

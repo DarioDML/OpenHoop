@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Animated, Platform, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,6 +25,7 @@ const TEXT_GUESS = 112;
 const BUTTON_GUESS = 56;
 const LAST_ACTIONS_GUESS = 213;
 const TILE = 40;
+const DOUBLE_TAP_MS = 600;
 
 function RowTile({ icon }: { icon: IconName }): ReactElement {
   const { colors } = useTheme();
@@ -52,6 +53,8 @@ export default function WelcomeScreen() {
   const [needs, setNeeds] = useState(NOT_MEASURED);
   const { page, scrollX, scrollRef, onScroll, onScrollBeginDrag, onMomentumScrollEnd, goTo, headers } = useWelcomePager(area.width);
 
+  const nextPressedAt = useRef(0);
+
   const bottomPad = sheetBottomPad(insets.bottom, Platform.OS === 'android');
   const ready = needs.every(({ text, actions }) => text !== null && actions !== null);
   const fit = useMemo(
@@ -72,7 +75,17 @@ export default function WelcomeScreen() {
     setNeeds((current) => (current[index]?.[part] === height ? current : current.map((need, i) => (i === index ? { ...need, [part]: height } : need))));
   }, []);
 
+  const next = useCallback(
+    (from: number): void => {
+      nextPressedAt.current = Date.now();
+      goTo(from + 1);
+    },
+    [goTo],
+  );
+
   const startDemo = useCallback(async (): Promise<void> => {
+    // The demo row lies where the button of the page before was, so the second tap of a double tap must not start it.
+    if (Date.now() - nextPressedAt.current < DOUBLE_TAP_MS) return;
     try {
       await updateSettings({ dataSource: 'demo' });
       if (!(await updateUserData({ onboardingDone: true }))) return;
@@ -93,7 +106,7 @@ export default function WelcomeScreen() {
     return copy.map(({ title, body }, i) => (
       <View key={i} style={{ flex: 1 }}>
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, opacity: ready ? 1 : 0 }}>
-          <WelcomeBackdrop page={i} fit={fit} />
+          {ready ? <WelcomeBackdrop page={i} fit={fit} /> : null}
           {pageHero(i, fit)}
         </View>
         <WelcomeSheet
@@ -121,15 +134,16 @@ export default function WelcomeScreen() {
               </ListGroup>
             </>
           ) : (
-            <Button label={i === 0 ? t('onboarding.welcome.begin') : t('common.continue')} onPress={() => goTo(i + 1)} testID="welcome-next" />
+            <Button label={i === 0 ? t('onboarding.welcome.begin') : t('common.continue')} onPress={() => next(i)} testID="welcome-next" />
           )}
         </WelcomeSheet>
       </View>
     ));
-  }, [bottomPad, fit, goTo, headers, onMeasure, ready, startDemo, t]);
+  }, [bottomPad, fit, headers, next, onMeasure, ready, startDemo, t]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }} onLayout={onArea} testID="onboarding-welcome">
+      <WelcomeTopBar page={page} width={area.width} scrollX={scrollX} top={fit.barTop} onBack={() => goTo(page - 1)} onSkip={() => goTo(LAST_PAGE)} />
       <Animated.ScrollView
         ref={scrollRef}
         horizontal
@@ -153,7 +167,6 @@ export default function WelcomeScreen() {
           </View>
         ))}
       </Animated.ScrollView>
-      <WelcomeTopBar page={page} width={area.width} scrollX={scrollX} top={fit.barTop} onBack={() => goTo(page - 1)} onSkip={() => goTo(LAST_PAGE)} />
     </View>
   );
 }

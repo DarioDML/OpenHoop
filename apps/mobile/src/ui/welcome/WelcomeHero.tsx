@@ -13,7 +13,7 @@ import { fonts, useTheme } from '@/ui/theme';
 import { EXAMPLE, EXAMPLE_HOURS, HOURS_PER_PAGE } from './example';
 import { ExamplePills, pillScale, type Pill } from './ExamplePills';
 import { ExampleRing, ringLabel } from './ExampleRing';
-import { HERO_TEXT, LAST_PAGE, type WelcomeFit } from './fit';
+import { HERO_TEXT, LAST_PAGE, OWN_WEIGHT, type WelcomeFit } from './fit';
 
 const HOUR_LABEL_WIDTH = 56;
 const LABEL_JOINER = ' · ';
@@ -117,9 +117,9 @@ export function StartHero({ fit }: HeroProps): ReactElement {
   const wordmark = { fontSize: HERO_TEXT.wordmark.size * fit.textScale, lineHeight: HERO_TEXT.wordmark.line * fit.textScale, letterSpacing: -0.4 } as const;
   return (
     <>
-      <AppText variant="h1" allowFontScaling={false} numberOfLines={1} testID="welcome-wordmark" style={[wordmark, { position: 'absolute', left: 0, right: 0, top: fit.wordmarkTop, textAlign: 'center', fontFamily: fonts.bold, fontWeight: '700' }]}>
+      <AppText variant="h1" allowFontScaling={false} numberOfLines={1} testID="welcome-wordmark" style={[wordmark, { position: 'absolute', left: 0, right: 0, top: fit.wordmarkTop, textAlign: 'center', fontFamily: fonts.bold, ...OWN_WEIGHT }]}>
         Open
-        <AppText variant="h1" allowFontScaling={false} style={[wordmark, { fontFamily: fonts.medium, fontWeight: '500' }]}>
+        <AppText variant="h1" allowFontScaling={false} style={[wordmark, { fontFamily: fonts.medium, ...OWN_WEIGHT }]}>
           Hoop
         </AppText>
       </AppText>

@@ -7,13 +7,15 @@ import { Num } from '@/ui/Num';
 import { Ring } from '@/ui/Ring';
 import { useTheme } from '@/ui/theme';
 
+import { OWN_WEIGHT } from './fit';
+
 const DESIGN = 200;
 const STROKE = 10;
 const VALUE = 96;
-const VALUE_LINE = 1.05;
 const UNIT = 43;
 const GAP = 6;
-const LABEL = { size: 12, line: 16, min: 11, maxScale: 1.2, spacing: 0.14, perLetter: 0.78 } as const;
+const GAP_FROM = 0.75;
+const LABEL = { size: 12, line: 16, min: 11, maxScale: 1.2, spacing: 0.14, oneLineFrom: 0.9 } as const;
 const TARGET = { radius: 106, stroke: 3, opacity: 0.55 } as const;
 
 export interface RingLabel {
@@ -21,19 +23,37 @@ export interface RingLabel {
   size: number;
 }
 
+const LETTER_WIDTHS: ReadonlyArray<readonly [RegExp, number]> = [
+  [/[ I·]/, 0.3],
+  [/[0-9]/, 0.64],
+];
+const CAPITAL_WIDTH = 0.68;
+
+function capWidth(text: string): number {
+  return [...text.toUpperCase()].reduce((sum, letter) => sum + (LETTER_WIDTHS.find(([pattern]) => pattern.test(letter))?.[1] ?? CAPITAL_WIDTH) + LABEL.spacing, 0);
+}
+
 function chord(radius: number, offset: number): number {
   return 2 * Math.sqrt(Math.max(0, radius * radius - offset * offset));
+}
+
+function labelGap(k: number): number {
+  return k < GAP_FROM ? 0 : GAP * k;
 }
 
 export function ringLabel(parts: readonly string[], joiner: string, ring: number, textScale: number): RingLabel {
   const k = ring / DESIGN;
   const wanted = Math.max(LABEL.min, LABEL.size * k * Math.min(textScale, LABEL.maxScale));
   const inner = ring / 2 - STROKE * k;
-  const room = (lines: number): number => chord(inner, (VALUE * VALUE_LINE * k + GAP * k + lines * wanted * (LABEL.line / LABEL.size)) / 2);
-  const size = (text: string, lines: number): number => Math.min(wanted, room(lines) / (text.length * LABEL.perLetter));
-  const whole = parts.join(joiner);
-  if (parts.length < 2 || size(whole, 1) === wanted) return { lines: [whole], size: size(whole, 1) };
-  return { lines: parts, size: Math.min(...parts.map((part) => size(part, parts.length))) };
+  const line = wanted * (LABEL.line / LABEL.size);
+  const sizeOf = (lines: readonly string[]): number =>
+    lines.reduce((smallest, text, i) => {
+      const below = (VALUE * k + labelGap(k) + lines.length * line) / 2 - (lines.length - 1 - i) * line;
+      return Math.min(smallest, chord(inner, below) / capWidth(text));
+    }, wanted);
+  const whole = [parts.join(joiner)];
+  const lines = parts.length < 2 || sizeOf(whole) >= wanted * LABEL.oneLineFrom ? whole : parts;
+  return { lines, size: sizeOf(lines) };
 }
 
 interface Props {
@@ -74,8 +94,8 @@ export function ExampleRing({ size, fraction, color, value, unit, valueColor, la
         </Svg>
       ) : null}
       <Ring size={size + 2} strokeWidth={STROKE * k} fraction={fraction} color={color}>
-        <View style={{ alignItems: 'center', gap: GAP * k }}>
-          <Num size={Math.round(VALUE * k)} unit={unit} unitSize={Math.round(UNIT * k)} color={valueColor} maxFontSizeMultiplier={1}>
+        <View style={{ alignItems: 'center', gap: labelGap(k) }}>
+          <Num size={Math.round(VALUE * k)} unit={unit} unitSize={Math.round(UNIT * k)} color={valueColor} maxFontSizeMultiplier={1} style={[OWN_WEIGHT, { lineHeight: Math.round(VALUE * k) }]}>
             {value}
           </Num>
           <View style={{ alignItems: 'center' }}>

@@ -104,7 +104,7 @@ describe.each(CASES)('welcome layout on $name ($language)', ({ frame, language }
     expect(fit.scrolls).toEqual([false, false, false, false, false]);
     needs.forEach((need, i) => {
       const sheet = frame.height - (fit.sheetTops[i] ?? 0);
-      expect(sheet).toBeGreaterThanOrEqual(28 + need.text + 8 + need.actions + frame.bottom);
+      expect(sheet).toBeGreaterThanOrEqual(28 + need.text + 16 + need.actions + frame.bottom);
     });
   });
 
@@ -117,7 +117,7 @@ describe.each(CASES)('welcome layout on $name ($language)', ({ frame, language }
     expectInOrder([fit.wordmarkTop + HERO_TEXT.wordmark.line * fit.textScale, fit.start.cy - fit.start.size / 2, fit.start.cy + fit.start.size / 2, fit.sheetTops[0] ?? 0]);
     expectInOrder([date, fit.end.cy - fit.end.size / 2, fit.end.cy + fit.end.size / 2, fit.sheetTops[LAST_PAGE] ?? 0]);
     expect(fit.start.size).toBeGreaterThanOrEqual(100);
-    expect(fit.end.size).toBeGreaterThanOrEqual(90);
+    expect(fit.end.size).toBeGreaterThanOrEqual(80);
     expect(fit.start.size).toBeLessThan(frame.width);
   });
 
@@ -132,6 +132,14 @@ describe.each(CASES)('welcome layout on $name ($language)', ({ frame, language }
       expect(line.at(-1)?.x).toBeCloseTo(frame.width, 6);
       expect(next[0]?.y).toBeCloseTo(line.at(-1)?.y ?? Number.NaN, 6);
     });
+  });
+
+  it('keeps the line clear of the pills', () => {
+    const { pillsTop, pillHeight } = fit.score;
+    for (const page of [1, 2, 3]) {
+      const behind = (heartRateLine(fit)[page] ?? []).filter(({ x, y }) => y < pillsTop + pillHeight && x > 16 && x < frame.width - 16);
+      expect(behind).toEqual([]);
+    }
   });
 
   it('fits the pills and the ring label', () => {
@@ -162,7 +170,7 @@ describe('welcome layout rules', () => {
     const needs = DESIGN_NEEDS.map((need) => ({ ...need, text: 700 }));
     const fit = welcomeFit({ ...DESIGN_FRAME, width: 360, height: 780, fontScale: 2 }, needs);
     expect(fit.scrolls).toEqual([true, true, true, true, true]);
-    needs.forEach((need, i) => expect(780 - (fit.sheetTops[i] ?? 0)).toBeGreaterThanOrEqual(28 + 48 + 8 + need.actions + DESIGN_FRAME.bottom));
+    needs.forEach((need, i) => expect(780 - (fit.sheetTops[i] ?? 0)).toBeGreaterThanOrEqual(28 + 48 + 16 + need.actions + DESIGN_FRAME.bottom));
     expect(fit.score.ring).toBe(72);
   });
 

@@ -56,7 +56,7 @@ export function WelcomeTopBar({ page, width, scrollX, top, onBack, onSkip }: Pro
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: 0, right: 0, top, height: TOP_BAR, paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      style={{ position: 'absolute', zIndex: 1, left: 0, right: 0, top, height: TOP_BAR, paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
       <View pointerEvents="box-none" style={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}>
         {page > 0 ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} hitSlop={8} onPress={onBack} testID="welcome-back" style={{ width: 44, height: 44, justifyContent: 'center' }}>

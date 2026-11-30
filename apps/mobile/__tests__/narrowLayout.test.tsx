@@ -224,7 +224,7 @@ describe('welcome at S24 size', () => {
     const tight = Number(styleOf('welcome-ring-2').height);
     expect(tight).toBeLessThan(roomy);
     expect(tight).toBeGreaterThanOrEqual(72);
-    expect(780 - Number(styleOf('welcome-sheet-2').top)).toBeGreaterThanOrEqual(28 + 204 + 8 + 56 + 20);
+    expect(780 - Number(styleOf('welcome-sheet-2').top)).toBeGreaterThanOrEqual(28 + 204 + 16 + 56 + 20);
     expect(screen.getByTestId('welcome-sheet-2-scroll', hidden).props.scrollEnabled).toBe(false);
   });
 

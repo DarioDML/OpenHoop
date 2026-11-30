@@ -5,7 +5,7 @@ import { AppText } from '@/ui/AppText';
 import { Num } from '@/ui/Num';
 import { fonts, radius, useTheme } from '@/ui/theme';
 
-import { HERO_TEXT } from './fit';
+import { HERO_TEXT, OWN_WEIGHT } from './fit';
 
 const SIDE = 14;
 const GAP = 8;
@@ -40,7 +40,7 @@ export function ExamplePills({ pills, height, scale, testID }: Props): ReactElem
           <AppText variant="label" muted allowFontScaling={false} style={{ fontFamily: fonts.regular, fontWeight: '400', fontSize: HERO_TEXT.pillLabel.size * scale, lineHeight: HERO_TEXT.pillLabel.line * scale }}>
             {label}
           </AppText>
-          <Num size={HERO_TEXT.pillValue.size * scale} maxFontSizeMultiplier={1}>
+          <Num size={HERO_TEXT.pillValue.size * scale} maxFontSizeMultiplier={1} style={OWN_WEIGHT}>
             {value}
           </Num>
         </View>

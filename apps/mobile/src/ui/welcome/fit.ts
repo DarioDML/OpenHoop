@@ -2,13 +2,13 @@ export const WELCOME_PAGES = 5;
 export const LAST_PAGE = WELCOME_PAGES - 1;
 export const TOP_BAR = 48;
 export const SHEET_TOP_PAD = 28;
-export const SHEET_GAP = 8;
+export const SHEET_GAP = 16;
 export const STAGE_BAR = 8;
 
 const DESIGN_HEIGHT = 844;
 const DESIGN_SHEET = 298;
 const DESIGN_LAST_SHEET = 380;
-const SAME_SHEET = 24;
+const SAME_SHEET = 40;
 const MIN_SCROLL_TEXT = 48;
 
 const MAX_HERO_TEXT = 1.3;
@@ -31,7 +31,11 @@ const GAPS_MIN = 0.5;
 const GAPS_MAX = 1.25;
 const FLEX_DESIGN = RING_DESIGN + CHART_DESIGN + GAPS_TOTAL;
 const CHART_LABEL_TOP = 4;
+const CHART_LABEL_LIFT = 10;
 const MORNING_BUMP = 0.51;
+
+// Android only finds an expo-font family when no bold weight is asked for; the family itself is already the right weight.
+export const OWN_WEIGHT = { fontWeight: undefined } as const;
 
 export const HERO_TEXT = {
   wordmark: { size: 34, line: 40 },
@@ -124,17 +128,20 @@ function scoreFixed(frame: WelcomeFrame, text: HeroText): number {
 function scoreHero(frame: WelcomeFrame, text: HeroText, sheetTop: number): ScoreHero {
   const flex = Math.max(0, sheetTop - scoreFixed(frame, text));
   const k = flex / FLEX_DESIGN;
-  const chart = clamp(CHART_DESIGN * k, text.chartMin, CHART_MAX);
+  const wantedChart = clamp(CHART_DESIGN * k, text.chartMin, CHART_MAX);
   const gap = clamp(k, GAPS_MIN, GAPS_MAX);
-  const ring = Math.floor(clamp(flex - chart - GAPS_TOTAL * gap, RING_MIN, Math.min(RING_MAX, frame.width * RING_WIDTH)));
-  const spare = Math.max(0, flex - chart - GAPS_TOTAL * gap - ring);
-  const ringTop = frame.top + TOP_BAR + text.date + GAPS.aboveRing * gap + spare * 0.4;
-  const pillsTop = ringTop + ring + GAPS.belowRing * gap + spare * 0.2;
+  const firstTop = frame.top + TOP_BAR + text.date + GAPS.aboveRing * gap;
+  const room = flex - wantedChart - GAPS_TOTAL * gap;
+  const ring = Math.floor(clamp(room, RING_MIN, Math.min(RING_MAX, frame.width * RING_WIDTH)));
+  const spare = Math.max(0, room - ring);
+  const chart = Math.min(CHART_MAX, wantedChart + spare / 2);
+  const ringTop = firstTop + (spare - (chart - wantedChart)) / 2;
+  const pillsTop = ringTop + ring + GAPS.belowRing * gap;
   const hoursTop = sheetTop - GAPS.belowHours * gap - text.axis;
   const stagesTop = hoursTop - GAPS.belowStages * gap - STAGE_BAR;
   const lineBottom = stagesTop - GAPS.belowChart * gap;
   const lineTop = lineBottom - chart;
-  return { ringTop, ring, pillsTop, pillHeight: text.pill, chartLabelTop: lineTop + CHART_LABEL_TOP, lineTop, lineBottom, stagesTop, hoursTop };
+  return { ringTop, ring, pillsTop, pillHeight: text.pill, chartLabelTop: lineTop + CHART_LABEL_TOP - Math.max(0, 1 - gap) * CHART_LABEL_LIFT, lineTop, lineBottom, stagesTop, hoursTop };
 }
 
 function hoopHero(width: number, top: number, sheetTop: number, spec: typeof START_HOOP | typeof END_HOOP): HoopHero {
