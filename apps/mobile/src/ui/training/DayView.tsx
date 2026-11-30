@@ -60,7 +60,7 @@ export function DayHeader({ today, explainTarget }: { today: LoadToday; explainT
     <View style={{ alignItems: 'center', gap: spacing.lg }}>
       <LoadRing testID="ring-load-detail" value={today.value} aim={today.aim} caption={caption} reason={today.reason} onExplain={() => explain.detail(explainTarget)} />
       <View style={{ alignItems: 'center', gap: spacing.xs }}>
-        <TargetPill view={today.view} hidden={today.targetsHidden} marker onPress={() => router.push('/training/target')} testID="load-target-pill" />
+        <TargetPill view={today.view} hidden={today.targetsHidden} past={!today.isToday} marker onPress={() => router.push('/training/target')} testID="load-target-pill" />
         {today.soFar && device.lastSyncAt !== null ? (
           <AppText variant="caption" muted>
             {t('loadx.soFarCaption', { time: formatClock(device.lastSyncAt, today.day.tzOffsetS) })}

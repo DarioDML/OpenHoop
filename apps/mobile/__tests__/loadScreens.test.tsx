@@ -76,7 +76,7 @@ describe('Load screen', () => {
     const list = withLoad(1);
     const aim = aimAt(list, list.length - 1);
     expect(aim).not.toBeNull();
-    await render(withAppData(<LoadScreen />, 'en', { days: list }));
+    await render(withAppData(<LoadScreen />, 'en', { days: list }, (list[list.length - 1]?.start ?? 0) + 12 * 3600));
     expect(screen.getByTestId('ring-load-detail-target')).toBeTruthy();
     const ring = within(screen.getByTestId('ring-load-detail'));
     expect(ring.getByText('Day load · of 100')).toBeTruthy();

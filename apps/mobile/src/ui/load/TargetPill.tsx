@@ -8,28 +8,29 @@ import { displayLoadRange, toDisplayLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
-export function targetPillText(t: TFunction, view: LoadTargetView | null, hidden = false): string {
+export function targetPillText(t: TFunction, view: LoadTargetView | null, hidden = false, past = false): string {
   if (hidden) return t('loadTarget.hidden.pill');
   if (view === null) return t('loadScreen.pill.calibrating');
   const { low, high } = displayLoadRange(view.aim.low, view.aim.high);
   if (view.status === 'above') return t('loadScreen.pill.above', { low, high });
   if (view.status === 'within') return t('loadScreen.pill.within', { low, high });
-  if (view.status === 'below' && view.toGo !== null) return t('loadScreen.pill.toGo', { low, high, toGo: Math.max(1, low - toDisplayLoad(view.aim.low - view.toGo)) });
+  if (!past && view.status === 'below' && view.toGo !== null) return t('loadScreen.pill.toGo', { low, high, toGo: Math.max(1, low - toDisplayLoad(view.aim.low - view.toGo)) });
   return t('loadScreen.pill.range', { low, high });
 }
 
 interface Props {
   view: LoadTargetView | null;
   hidden?: boolean;
+  past?: boolean;
   marker?: boolean;
   onPress?: () => void;
   testID?: string;
 }
 
-export function TargetPill({ view, hidden = false, marker = false, onPress, testID }: Props): ReactElement {
+export function TargetPill({ view, hidden = false, past = false, marker = false, onPress, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
-  const text = targetPillText(t, view, hidden);
+  const text = targetPillText(t, view, hidden, past);
   const body = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
       {marker && view !== null ? <View style={{ width: 16, height: 3, borderRadius: radius.pill, backgroundColor: colors.metric.loadBright }} /> : null}

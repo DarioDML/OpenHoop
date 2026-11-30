@@ -266,6 +266,19 @@ describe('a band workout during a strength session', () => {
     expect(dayTotals([block], lift).count).toBe(1);
   });
 
+  it('does not let a stray two-minute lift swallow a long detected run', () => {
+    const day = lastDay();
+    const start = day.start + 8 * 3600;
+    const base = dayEntries(days, day, [activity()])[0];
+    if (base === undefined) throw new Error('fixture');
+    const run: ActivityEntry = { ...base, key: 'w:run', kind: 'detected', id: null, detectedStart: start, start, end: start + 60 * 60 };
+    const stray = dayStrength([{ ...lifting(start + 20 * 60, start + 22 * 60), day: day.day }], day.day);
+    expect(dayItems([run], stray).find((item) => item.kind === 'activity')).toMatchObject({ sameAs: null });
+    expect(dayTotals([run], stray).count).toBe(2);
+    const floor = dayStrength([{ ...lifting(start + 20 * 60, start + 30 * 60), day: day.day }], day.day);
+    expect(dayTotals([run], floor).count).toBe(1);
+  });
+
   it('stays its own session below half an overlap, or once edited', () => {
     const day = dayWithWorkout();
     const workout = day.workouts.find((w) => w.source === 'auto');

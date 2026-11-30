@@ -8,7 +8,7 @@ import { caloriesForDay } from '@/data/energyDerived';
 import { activeMinutesOf } from '@/data/healthspanDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { isLoadDay, loadTargetBand, periodStats } from '@/data/activityDerived';
-import { daysOnTarget, isoWeekNumber } from '@/data/loadDerived';
+import { aimAt, daysOnTarget, isoWeekNumber } from '@/data/loadDerived';
 import { formatLoad, toDisplayLoad } from '@/lib/loadDisplay';
 import type { Profile } from '@/data/types';
 import { defaultUserData, type UserData } from '@/data/userData';
@@ -184,8 +184,40 @@ describe('Training tab, Day', () => {
     const card = screen.getByTestId('load-ready');
     expect(card).not.toHaveTextContent(/today/i);
     expect(screen.queryByTestId('load-ready-basis')).toBeNull();
+    expect(card).not.toHaveTextContent(/Ready to perform/);
     const usual = loadTargetBand(days.slice(0, index + 1));
-    if (usual !== null) expect(screen.getByTestId('load-usual-range')).toHaveTextContent(`${formatLoad(usual.low, 'en')}–${formatLoad(usual.high, 'en')}`, { exact: false });
+    if (usual === null) throw new Error('the fixture has no usual range');
+    expect(screen.getByTestId('load-usual-range')).toHaveTextContent(`${formatLoad(usual.low, 'en')}–${formatLoad(usual.high, 'en')}`, { exact: false });
+  });
+
+  it.each([
+    ['en', 'Was ready to perform', 'Ready to perform'],
+    ['nl', 'Was klaar om te presteren', 'Klaar om te presteren'],
+  ] as const)('titles a good past day as that day, and today as today (%s)', async (language, was, now) => {
+    const latest = lastDay();
+    const noon = latest.start + 12 * 3600;
+    const good = days.map((d) => ({ ...d, readiness: { ...d.readiness, value: 80, reason: null } }));
+    const past = good[good.length - 6];
+    if (past === undefined) throw new Error('fixture');
+    mockParams = { day: past.day };
+    const view = await render(withAppData(<TrainingScreen />, language, { days: good }, noon));
+    expect(within(screen.getByTestId('load-ready')).getByText(was)).toBeTruthy();
+    await view.unmount();
+    mockParams = { day: latest.day };
+    await render(withAppData(<TrainingScreen />, language, { days: good }, noon));
+    expect(within(screen.getByTestId('load-ready')).getByText(now)).toBeTruthy();
+  });
+
+  it('drops the distance to go from the header pill on a past day', async () => {
+    const latest = lastDay();
+    const index = days.length - 6;
+    const aim = aimAt(days, index);
+    const past = days[index];
+    if (past === undefined || aim === null) throw new Error('fixture');
+    const low = days.map((d, i) => (i === index ? { ...d, load: { ...d.load, value: Math.max(0.5, aim.low - 2), reason: null } } : d));
+    mockParams = { day: past.day };
+    await render(withAppData(<TrainingScreen />, 'en', { days: low }, latest.start + 12 * 3600));
+    expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent(/^Target \d+–\d+$/);
   });
 
   it('words the ready card for a past day in Dutch', async () => {
