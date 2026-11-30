@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
-import { useEffect } from 'react';
-
-import { targetOf } from '@/lib/notificationTargets';
-import { openTab } from '@/lib/openTab';
+import { useEffect, useRef } from 'react';
 
 import { useAppData } from './context';
 import { expoNotifier } from './notifier';
+import { useOpenAlert } from './useOpenAlert';
 
 export function useNotificationOpen(): void {
   const { refreshNotifications, markInboxRead } = useAppData();
+  const openAlert = useOpenAlert();
+  const openRef = useRef(openAlert);
+  openRef.current = openAlert;
   useEffect(
     () =>
       expoNotifier.onOpened(({ kind, id }) => {
@@ -16,7 +17,7 @@ export function useNotificationOpen(): void {
           router.push('/notifications');
           return;
         }
-        openTab(targetOf(kind));
+        openRef.current(kind);
         if (id !== null) void refreshNotifications().then(() => markInboxRead([id]));
       }),
     [refreshNotifications, markInboxRead],

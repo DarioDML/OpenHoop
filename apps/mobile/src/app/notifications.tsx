@@ -4,13 +4,12 @@ import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import type { Language } from '@/data/types';
+import { useOpenAlert } from '@/data/useOpenAlert';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatClock } from '@/lib/format';
 import { localDay, type AlertKind, type InboxEntry } from '@/lib/notificationPlan';
-import { targetOf } from '@/lib/notificationTargets';
 import { alertText } from '@/lib/notificationText';
-import { openTab } from '@/lib/openTab';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button, Segmented } from '@/ui/controls';
@@ -137,6 +136,7 @@ export default function NotificationsScreen() {
   const { t } = useT();
   const { colors } = useTheme();
   const { inbox, userData, notificationPermission, markInboxRead, clearInbox, refreshNotifications } = useAppData();
+  const openAlert = useOpenAlert();
   const [filter, setFilter] = useState<Filter>('all');
   const prefs = userData.notifications;
   const enabled = prefs.enabled && notificationPermission === 'granted';
@@ -153,7 +153,7 @@ export default function NotificationsScreen() {
   const markAll = anyUnread ? { label: t('home.notif.markAllRead'), onPress: () => void markInboxRead() } : undefined;
   const open = (entry: InboxEntry): void => {
     if (!entry.read) void markInboxRead([entry.id]);
-    openTab(targetOf(entry.kind));
+    openAlert(entry.kind);
   };
 
   return (
