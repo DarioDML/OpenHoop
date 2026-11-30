@@ -76,8 +76,8 @@ export function skinTempSeriesOf(rows: readonly SampleRow[], fromS: number, toS:
   return bucketMeans(rows, fromS, toS, stepS, (row) => row.skinTempC, 2).map((p) => ({ t: p.t, c: p.value }));
 }
 
-export function motionSeriesOf(rows: readonly SampleRow[], fromS: number, toS: number, stepS: number = NIGHT_STEP_S): MotionPoint[] {
-  return bucketMeans(rows, fromS, toS, stepS, (row) => row.motionG, 3).map((p) => ({ t: p.t, g: p.value }));
+export function motionPointsOf(buckets: readonly MotionPoint[]): MotionPoint[] {
+  return buckets.map((b) => ({ t: b.t, g: round(b.g, 3) }));
 }
 
 export function respiratorySeriesOf(rows: readonly SampleRow[], fromS: number, toS: number, stepS: number = NIGHT_STEP_S): RespiratoryPoint[] {

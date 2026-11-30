@@ -231,7 +231,7 @@ import { shareCsvFile } from './csvShare';
 import { bandEventViews } from './bandEvents';
 import { SignalMemory } from './bandSignal';
 import { historySamplesCsv, historySamplesFileName, historySamplesView, latestMainNight, type HistorySamplesView, type MainNight } from './historySamples';
-import { beatIntervalsCsvOf, hrvSeriesOf, motionSeriesOf, respiratorySeriesOf, skinTempSeriesOf, type HrvPoint, type MotionPoint, type RespiratoryPoint, type SkinTempPoint } from './nightSeries';
+import { beatIntervalsCsvOf, hrvSeriesOf, motionPointsOf, NIGHT_STEP_S, respiratorySeriesOf, skinTempSeriesOf, type HrvPoint, type MotionPoint, type RespiratoryPoint, type SkinTempPoint } from './nightSeries';
 import { wipedState } from './wipe';
 import {
   NOTIFICATION_STATE_KEY,
@@ -2247,7 +2247,11 @@ export class AppController {
 
   skinTempSeries = async (fromS: number, toS: number): Promise<SkinTempPoint[]> => skinTempSeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
 
-  motionSeries = async (fromS: number, toS: number): Promise<MotionPoint[]> => motionSeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
+  motionSeries = async (fromS: number, toS: number): Promise<MotionPoint[]> => {
+    const row = this.deviceRow;
+    if (this.app === null || row === null || toS <= fromS) return [];
+    return motionPointsOf(await this.app.store.motionBuckets(row.id, fromS, toS, NIGHT_STEP_S));
+  };
 
   respiratorySeries = async (fromS: number, toS: number): Promise<RespiratoryPoint[]> => respiratorySeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
 

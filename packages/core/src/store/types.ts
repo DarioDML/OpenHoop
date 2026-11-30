@@ -50,6 +50,11 @@ export interface SampleRow {
   chunkId: number | null;
 }
 
+export interface MotionBucket {
+  t: number;
+  g: number;
+}
+
 export interface HeartRateBucket {
   t: number;
   hr: number;
@@ -315,6 +320,8 @@ export interface Store {
   insertSamples(samples: SampleRow[]): Promise<number>;
   samplesBetween(deviceId: number, from: number, to: number): Promise<SampleRow[]>;
   heartRateBuckets(deviceId: number, from: number, to: number, bucketS: number): Promise<HeartRateBucket[]>;
+  /** Mean movement of the history samples per bucket, counted from `from`. */
+  motionBuckets(deviceId: number, from: number, to: number, bucketS: number): Promise<MotionBucket[]>;
   sampleRange(deviceId: number): Promise<{ first: number; last: number; count: number } | null>;
   deleteSamples(deviceId: number, source?: SampleSource): Promise<void>;
   getSyncState(deviceId: number): Promise<SyncStateRow | null>;

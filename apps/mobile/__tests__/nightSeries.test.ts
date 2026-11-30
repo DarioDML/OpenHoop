@@ -1,6 +1,6 @@
 import type { SampleRow } from '@openhoop/core';
 
-import { beatIntervalsCsvOf, beatIntervalsFileName, hrvSeriesOf, motionSeriesOf, respiratorySeriesOf, seriesCsv, skinTempSeriesOf, slotted } from '@/data/nightSeries';
+import { beatIntervalsCsvOf, beatIntervalsFileName, hrvSeriesOf, motionPointsOf, respiratorySeriesOf, seriesCsv, skinTempSeriesOf, slotted } from '@/data/nightSeries';
 
 const T0 = 1_764_370_800;
 
@@ -36,16 +36,24 @@ describe('night series from stored samples', () => {
     expect(series).toHaveLength(6);
   });
 
-  it('skin temperature and movement are 5-minute means, empty buckets left out', () => {
+  it('skin temperature is a 5-minute mean, empty buckets left out', () => {
     const rows = [
-      ...Array.from({ length: 300 }, (_, i) => row(T0 + i, { skinTempC: i < 150 ? 33 : 34, motionG: 0.01 })),
-      ...Array.from({ length: 300 }, (_, i) => row(T0 + 900 + i, { skinTempC: 33.5, motionG: 0.2 })),
+      ...Array.from({ length: 300 }, (_, i) => row(T0 + i, { skinTempC: i < 150 ? 33 : 34 })),
+      ...Array.from({ length: 300 }, (_, i) => row(T0 + 900 + i, { skinTempC: 33.5 })),
     ];
     expect(skinTempSeriesOf(rows, T0, T0 + 1200)).toEqual([
       { t: T0, c: 33.5 },
       { t: T0 + 900, c: 33.5 },
     ]);
-    expect(motionSeriesOf(rows, T0, T0 + 1200)).toEqual([
+  });
+
+  it('movement keeps three decimals of each bucket mean', () => {
+    expect(
+      motionPointsOf([
+        { t: T0, g: 0.01004 },
+        { t: T0 + 900, g: 0.2 },
+      ]),
+    ).toEqual([
       { t: T0, g: 0.01 },
       { t: T0 + 900, g: 0.2 },
     ]);
@@ -62,7 +70,7 @@ describe('night series from stored samples', () => {
     const rows = Array.from({ length: 600 }, (_, i) => row(T0 + i));
     expect(hrvSeriesOf(rows, T0, T0 + 600)).toEqual([]);
     expect(skinTempSeriesOf(rows, T0, T0 + 600)).toEqual([]);
-    expect(motionSeriesOf([], T0, T0 + 600)).toEqual([]);
+    expect(motionPointsOf([])).toEqual([]);
     expect(respiratorySeriesOf(rows, T0, T0 + 600)).toEqual([]);
   });
 });

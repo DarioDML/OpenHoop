@@ -421,6 +421,17 @@ export function bindStore(driver: SqlDriver): Store {
       return rows.map((r) => ({ t: r.bucket, hr: r.total / r.count }));
     },
 
+    async motionBuckets(deviceId, from, to, bucketS) {
+      if (!Number.isInteger(bucketS) || bucketS <= 0) throw new RangeError(`bucketS must be a positive integer, got ${bucketS}`);
+      const rows = await driver.all<{ bucket: number; mean: number }>(
+        `SELECT t - ((t - ?) % ?) AS bucket, AVG(motion_g) AS mean
+         FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? AND source = 'history' AND motion_g IS NOT NULL
+         GROUP BY bucket ORDER BY bucket`,
+        [from, bucketS, deviceId, from, to],
+      );
+      return rows.map((r) => ({ t: r.bucket, g: r.mean }));
+    },
+
     async sampleRange(deviceId) {
       const rows = await driver.all<{ first: number | null; last: number | null; count: number }>(
         'SELECT MIN(t) AS first, MAX(t) AS last, COUNT(*) AS count FROM samples_1hz WHERE device_id = ?',
