@@ -734,7 +734,7 @@ export class AppController {
     void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
     void this.refreshHealthConnect();
-    if (dataSource === 'demo') void this.sync();
+    if (dataSource === 'demo' && userData.onboardingDone) void this.sync();
   }
 
   private async loadBandReports(deviceId: number): Promise<void> {
@@ -1745,6 +1745,8 @@ export class AppController {
     }
     if (patch.dataSource !== undefined && patch.dataSource !== current.dataSource) {
       await this.switchSource(patch.dataSource);
+    } else if (patch.dataSource === 'demo') {
+      void this.sync();
     }
   };
 

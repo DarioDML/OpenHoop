@@ -38,6 +38,10 @@ appId: app.openhoop.mobile
     timeout: 240000
 - takeScreenshot: 001-syncing
 - extendedWaitUntil:
+    visible:
+      id: ring-readiness
+    timeout: 420000
+- extendedWaitUntil:
     notVisible:
       id: sync-banner
     timeout: 420000
