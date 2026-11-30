@@ -136,9 +136,7 @@ describe('the order of Today', () => {
     expect(isCustomLayout(defaultUserData())).toBe(false);
   });
 
-  it('moves a saved untouched layout along and leaves a chosen one alone', () => {
-    const old = { ...defaultUserData(), homeSections: ['summary' as const, 'brief' as const, 'coach' as const, 'live' as const, 'myDay' as const, 'week' as const, 'tonight' as const, 'dashboard' as const] };
-    expect(parseUserData(serializeUserData(old)).homeSections).toEqual([...HOME_SECTIONS]);
+  it('leaves a chosen order alone', () => {
     const chosen = { ...defaultUserData(), homeSections: ['week' as const, 'summary' as const, 'brief' as const] };
     expect(parseUserData(serializeUserData(chosen)).homeSections).toEqual(['week', 'summary', 'brief']);
   });

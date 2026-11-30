@@ -21,6 +21,7 @@ export type DashboardTile = (typeof DASHBOARD_TILES)[number];
 
 export const HOME_SECTIONS = ['brief', 'summary', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard'] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
+export const HOME_LAYOUT_VERSION = 1;
 const FORMER_DEFAULT_SECTIONS: readonly HomeSection[] = ['summary', 'brief', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard'];
 
 export const GOALS = ['performance', 'sleep', 'longevity', 'stress', 'strength', 'cycle', 'recovery', 'fitness', 'health'] as const;
@@ -80,6 +81,7 @@ export interface UserData {
   dashboardTiles: DashboardTile[];
   previousDashboardTiles: DashboardTile[] | null;
   homeSections: HomeSection[];
+  homeLayoutVersion: number;
   previousHomeSections: HomeSection[] | null;
   notifications: NotificationPrefs;
   journalQuestions: string[] | null;
@@ -120,6 +122,7 @@ export function defaultUserData(): UserData {
     dashboardTiles: [...DEFAULT_DASHBOARD],
     previousDashboardTiles: null,
     homeSections: [...HOME_SECTIONS],
+    homeLayoutVersion: HOME_LAYOUT_VERSION,
     previousHomeSections: null,
     notifications: { enabled: false, morningDigest: true, syncProblems: true, goals: true, coachCheckins: false, quietStart: '22:00', quietEnd: '07:00' },
     journalQuestions: null,
@@ -234,6 +237,10 @@ function parseWindDown(value: Json | undefined): UserData['windDown'] {
   return at === null || bed === null ? null : { at, bed };
 }
 
+export function layoutVersionOf(record: Readonly<Record<string, Json>>): number | null {
+  return wholeNumberIn(record.homeLayoutVersion, 1, Number.MAX_SAFE_INTEGER);
+}
+
 export function parseUserData(raw: string | null): UserData {
   const base = defaultUserData();
   if (raw === null || raw === '') return base;
@@ -248,7 +255,8 @@ export function parseUserData(raw: string | null): UserData {
   const tiles = listOf(parsed.dashboardTiles, DASHBOARD_TILES);
   const previous = Array.isArray(parsed.previousDashboardTiles) ? listOf(parsed.previousDashboardTiles, DASHBOARD_TILES) : null;
   const saved = listOf(parsed.homeSections, HOME_SECTIONS);
-  const sections = saved.join() === FORMER_DEFAULT_SECTIONS.join() ? base.homeSections : saved;
+  const layoutVersion = layoutVersionOf(parsed);
+  const sections = layoutVersion === null && saved.join() === FORMER_DEFAULT_SECTIONS.join() ? base.homeSections : saved;
   const previousSections = Array.isArray(parsed.previousHomeSections) ? listOf(parsed.previousHomeSections, HOME_SECTIONS) : null;
   return {
     name: textOrNull(parsed.name, 40),
@@ -262,6 +270,7 @@ export function parseUserData(raw: string | null): UserData {
     dashboardTiles: tiles.length > 0 ? tiles : base.dashboardTiles,
     previousDashboardTiles: previous && previous.length > 0 ? previous : null,
     homeSections: Array.isArray(parsed.homeSections) ? sections : base.homeSections,
+    homeLayoutVersion: layoutVersion ?? HOME_LAYOUT_VERSION,
     previousHomeSections: previousSections,
     notifications: {
       enabled: notifications.enabled === true,
