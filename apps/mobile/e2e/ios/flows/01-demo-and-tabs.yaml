@@ -18,3 +18,18 @@ appId: app.openhoop.mobile
 - waitForAnimationToEnd
 - assertVisible:
     id: tab-sleep
+- stopApp
+- launchApp:
+    clearState: false
+    clearKeychain: false
+- extendedWaitUntil:
+    visible:
+      id: tab-sleep
+    timeout: 120000
+- assertNotVisible:
+    id: welcome-demo
+- extendedWaitUntil:
+    visible:
+      id: ring-readiness
+    timeout: 60000
+- takeScreenshot: 013-after-restart

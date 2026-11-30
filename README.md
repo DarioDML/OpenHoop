@@ -240,7 +240,7 @@ The health report is a PDF of the last 30 or 90 days that you can keep or share.
 - Cycle, symptom and pregnancy entries are sensitive. They stay in the encrypted database on the phone, are part of the export, and can be deleted one by one or all at once on the cycle screen. The next-period date is a plain average of your own logged cycles. It is not a fertility or ovulation prediction.
 - Import reads a data export file (ZIP or CSV) that you requested from the official app yourself, for interoperability. Nothing is fetched from the vendor and the file is read on the phone. Its values are stored in separate tables tagged `vendor-export`, shown as "from the official app's export", and never mixed with band data or OpenHoop's own scores. Removing them is one button.
 - Health Connect (Android) and Apple Health (iPhone) are opt-in per data type and off by default. They are stores on the phone, not servers, but other apps you allow there can read what OpenHoop writes, and Apple Health is synced by Apple if you switched Health on in iCloud. See "Health Connect" and "Apple Health".
-- On iPhone the database and the raw recordings are kept out of iCloud and computer backups. Their key never leaves the phone, and deleting the app makes the next install drop the old key, the coach key and the Strava sign-in that iOS keeps.
+- On iPhone the database and the raw recordings are kept out of iCloud and computer backups. Their key never leaves the phone. iOS keeps saved secrets when an app is deleted, so a new install first drops the coach key and the Strava sign-in of the old one.
 
 ## Health Connect
 
