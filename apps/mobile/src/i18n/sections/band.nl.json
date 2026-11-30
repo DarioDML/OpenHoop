@@ -8,6 +8,7 @@
   "bandPage.missing.notSent": "De band heeft dit nog niet gestuurd",
   "bandPage.missing.nextConnection": "Bekend bij de volgende verbinding",
   "bandPage.statusSection": "Status",
+  "bandPage.status.bandBattery": "Batterij band",
   "bandPage.status.batteryValue": "{percent}% · gelezen {ago}",
   "bandPage.status.chargingValue": "{state} · gemeld {ago}",
   "bandPage.status.lastSyncValue": "{ago} · {count} metingen bewaard",

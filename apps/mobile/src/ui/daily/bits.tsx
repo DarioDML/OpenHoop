@@ -57,7 +57,7 @@ interface StatRowProps {
   testID?: string;
 }
 
-export function WhyValue({ target, testID }: { target: ExplainTarget; testID?: string }) {
+export function WhyValue({ target, testID, inline = false }: { target: ExplainTarget; testID?: string; inline?: boolean }) {
   const { t, language } = useT();
   const explain = useExplain();
   const missing = useMissing(target);
@@ -67,8 +67,8 @@ export function WhyValue({ target, testID }: { target: ExplainTarget; testID?: s
       accessibilityRole="button"
       testID={testID ? `${testID}-why` : undefined}
       onPress={() => explain.why(target)}
-      style={{ minHeight: 44, justifyContent: 'center', flexShrink: 1, maxWidth: '60%' }}>
-      <AppText variant="bodyStrong" muted style={{ textAlign: 'right' }}>
+      style={inline ? { minHeight: 44, justifyContent: 'flex-start', flexShrink: 1 } : { minHeight: 44, justifyContent: 'center', flexShrink: 1, maxWidth: '60%' }}>
+      <AppText variant="bodyStrong" muted style={{ textAlign: inline ? 'left' : 'right' }}>
         {`${status} ›`}
       </AppText>
     </Pressable>
