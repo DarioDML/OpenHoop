@@ -287,5 +287,6 @@
   "term.sleepingHr.body": "OpenHoop neemt het gemiddelde van elke hartslagmeting terwijl je sliep. De daling vergelijkt het met de avond ervoor. Zonder avondmeting is het het gemiddelde van de grafiek.",
   "nightHr.eveningNone": "Geen wakkere meting de avond ervoor, dus geen avondlijn en geen daling.",
   "sleepDay.fewEarlier": "Nog maar {count} nachten in deze periode. Tik op ‹ voor de vorige.",
+  "sleepDay.fewEarlierOne": "Nog maar 1 nacht in deze periode. Tik op ‹ voor de vorige.",
   "lastNight.inBedTotal": "Tijd in bed {time} · aandelen zijn van je slaaptijd, wakker van je tijd in bed"
 }

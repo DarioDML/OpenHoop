@@ -248,6 +248,7 @@
   "loadScreen.activities": "Activiteiten",
   "loadScreen.entry.noLoad": "Geen belasting",
   "loadScreen.zones.title": "Hartslagzones vandaag",
+  "loadScreen.zones.titleDay": "Hartslagzones die dag",
   "loadScreen.zones.unit": "% van hartslagreserve",
   "loadScreen.zones.short": "Z{zone}",
   "calc.hrmax.observed60s@1.name": "Mijn hoogst gemeten hartslag gebruiken",

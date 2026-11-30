@@ -321,7 +321,7 @@ function metricEntry(term: TermId, t: TFunction, other: Language): EntryFields {
     id: `metric-${term}`,
     kind: 'metric',
     label: termName(term, t),
-    sub: placeOf(target.path, t),
+    sub: subUnlessLabel(placeOf(target.path, t), termName(term, t)),
     href: hrefOf(target),
     keywords: [termName(term, t, true), termName(term, tOther), termName(term, tOther, true), ...(TERM_SPELLINGS[term] ?? []), ...(extra === undefined ? [] : bothLanguages(extra, t, other))],
     path: target.path,
@@ -333,6 +333,10 @@ function metricEntry(term: TermId, t: TFunction, other: Language): EntryFields {
   };
 }
 
+function subUnlessLabel(sub: string | undefined, label: string): string | undefined {
+  return sub === label ? undefined : sub;
+}
+
 function pageEntry(page: PageSpec, t: TFunction, other: Language): EntryFields {
   const { target } = page;
   const category = page.catalogueId === undefined ? undefined : CATEGORY_OF_CATALOGUE.get(page.catalogueId);
@@ -340,7 +344,7 @@ function pageEntry(page: PageSpec, t: TFunction, other: Language): EntryFields {
     id: `page-${page.id}`,
     kind: page.catalogueId === undefined ? 'page' : 'metric',
     label: t(page.label),
-    sub: placeOf(target.path, t),
+    sub: subUnlessLabel(placeOf(target.path, t), t(page.label)),
     href: hrefOf(target),
     keywords: [translate(other, page.label), ...bothLanguages(page.keywords, t, other)],
     path: target.path,
