@@ -1,0 +1,21 @@
+appId: app.openhoop.mobile
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: welcome-demo
+    timeout: 90000
+- takeScreenshot: 000-welcome
+- tapOn:
+    id: welcome-demo
+- extendedWaitUntil:
+    visible:
+      id: tab-sleep
+    timeout: 60000
+- takeScreenshot: 001-syncing
+- extendedWaitUntil:
+    notVisible:
+      id: sync-banner
+    timeout: 420000
+- takeScreenshot: 002-today

@@ -206,6 +206,7 @@ import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, seriali
 import { jetLagWakeOverrides } from './jetLag';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
 import { newestChanged } from './bodyComposition';
+import { demoHistoryDays } from './demoHistory';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { openAppStore, type AppStore } from './appStore';
 import { storageProblemOf, type StorageProblem } from './storageProblem';
@@ -305,7 +306,7 @@ import type {
 export const DEMO_SEED = 20261125;
 export const DEMO_BLE_ID = `sim:${DEMO_SEED}`;
 export const DEMO_OWNER_SINCE_DAYS = 10;
-export const DEMO_HISTORY_DAYS = 1;
+export const DEMO_HISTORY_DAYS = demoHistoryDays(process.env.EXPO_PUBLIC_DEMO_HISTORY_DAYS);
 const DAY_S = 86_400;
 const SCAN_MS = 6_000;
 const PROGRESS_INTERVAL_MS = 250;

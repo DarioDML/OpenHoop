@@ -1,0 +1,21 @@
+appId: app.openhoop.mobile
+---
+- runFlow: demo.yaml
+- tapOn:
+    id: tab-sleep
+- waitForAnimationToEnd
+- takeScreenshot: 010-sleep
+- tapOn:
+    id: tab-training
+- waitForAnimationToEnd
+- takeScreenshot: 011-training
+- tapOn:
+    id: tab-health
+- waitForAnimationToEnd
+- takeScreenshot: 012-health
+- tapOn:
+    id: tab-index
+- waitForAnimationToEnd
+- openLink: openhoop:///band/diagnostics
+- waitForAnimationToEnd
+- takeScreenshot: 013-diagnostics
