@@ -78,7 +78,7 @@ jobs:
       - name: Fingerprint the native side
         run: |
           hash=$(npx fingerprint fingerprint:generate --platform ios | node e2e/ios/fingerprint-hash.mjs)
-          echo "NATIVE_KEY=ios-sim-$VARIANT-$(xcodebuild -version | tr -d '\n ')-$hash-${{ matrix.variant == 'band' && hashFiles('apps/mobile/e2e/ios/ble-mock/*.swift', 'apps/mobile/e2e/ios/ble-mock/*.mjs') || 'plain' }}" >> "$GITHUB_ENV"
+          echo "NATIVE_KEY=ios-sim-$VARIANT-$(xcodebuild -version | tr -d '\n ')-$hash-${{ hashFiles('apps/mobile/ios-widgets/**', 'apps/mobile/plugins/**') }}-${{ matrix.variant == 'band' && hashFiles('apps/mobile/e2e/ios/ble-mock/*.swift', 'apps/mobile/e2e/ios/ble-mock/*.mjs') || 'plain' }}" >> "$GITHUB_ENV"
       - name: Restore an app with the same native side
         id: native
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

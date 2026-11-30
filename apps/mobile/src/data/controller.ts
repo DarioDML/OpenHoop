@@ -487,7 +487,7 @@ export class AppController {
   private userDataChain: Promise<void> = Promise.resolve();
   private syncRun: Promise<void> | null = null;
   private liveAbort: AbortController | null = null;
-  private wakeRun = false;
+  private wakeRuns = 0;
   private liveRun: Promise<void> | null = null;
   private readonly loadBuzz = new LoadBuzzRunner({
     connected: () => this.conn !== null && this.conn.session.isConnected,
@@ -637,6 +637,7 @@ export class AppController {
     AppState.addEventListener('change', (state) => {
       if (state !== 'active') void this.streams.background();
       if (state === 'background') void this.releaseIdleLink();
+      if (state === 'active') this.refreshSmartAvailable();
     });
     setInterval(() => {
       if (this.streams.active().length > 0) void this.streams.checkCaps();
@@ -941,11 +942,12 @@ export class AppController {
       if (this.linkInUse() || this.conn === null || AppState.currentState !== 'background') return;
       await this.dropConnection();
       this.setConnection('disconnected');
+      this.smartWake.rearm();
     });
   }
 
   private linkInUse(): boolean {
-    return this.syncRun !== null || this.liveAbort !== null || this.ecgAbort !== null || this.wakeRun || this.streams.active().length > 0 || this.streams.bandRequested();
+    return this.syncRun !== null || this.liveAbort !== null || this.ecgAbort !== null || this.wakeRuns > 0 || this.streams.active().length > 0 || this.streams.bandRequested();
   }
 
   private async openConnection(bleId: string, ownerSinceUnix: number | null): Promise<Connection> {
@@ -1378,7 +1380,14 @@ export class AppController {
     return { plan: { ...plan, mode: plan.mode }, live };
   }
 
+  /** On iOS this changes while the app runs: the first pairing asks for Bluetooth. */
+  private refreshSmartAvailable(): void {
+    const smartAvailable = this.smartWake.available();
+    if (smartAvailable !== this.snapshot.alarm.smartAvailable) this.patchAlarm({ smartAvailable });
+  }
+
   private scheduleSmartWake(): void {
+    this.refreshSmartAvailable();
     const { plan, armed, smartAvailable } = this.snapshot.alarm;
     const job = wakeJob(plan, armed, nowSeconds(), smartAvailable);
     if (job === null) this.smartWake.cancel();
@@ -1397,11 +1406,11 @@ export class AppController {
   }
 
   smartWakeCheck = async (): Promise<void> => {
-    this.wakeRun = true;
+    this.wakeRuns += 1;
     try {
       await this.runSmartWakeCheck();
     } finally {
-      this.wakeRun = false;
+      this.wakeRuns -= 1;
       await this.releaseIdleLink();
     }
   };

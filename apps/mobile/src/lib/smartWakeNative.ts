@@ -13,6 +13,7 @@ type IosSmartWakeEvents = { onWake: () => void };
 declare class IosSmartWake extends NativeModule<IosSmartWakeEvents> {
   canScheduleExact(): boolean;
   schedule(atMs: number, bandId: string): boolean;
+  rearm(): void;
   cancel(): void;
   finish(): void;
 }
@@ -27,6 +28,8 @@ export interface WakeRequest {
 export interface SmartWakeScheduler {
   available(): boolean;
   schedule(request: WakeRequest): boolean;
+  /** The app has let go of the band, so the phone can wait for it again. */
+  rearm(): void;
   cancel(): void;
 }
 
@@ -36,12 +39,14 @@ const ios = isIos() ? requireOptionalNativeModule<IosSmartWake>('SmartWake') : n
 const androidScheduler: SmartWakeScheduler = {
   available: () => android !== null && android.canScheduleExact(),
   schedule: ({ atS, title, text }) => android !== null && android.schedule(atS * 1000, title, text),
+  rearm: () => undefined,
   cancel: () => android?.cancel(),
 };
 
 const iosScheduler: SmartWakeScheduler = {
   available: () => ios !== null && ios.canScheduleExact(),
   schedule: ({ atS, bandId }) => ios !== null && bandId !== null && ios.schedule(atS * 1000, bandId),
+  rearm: () => ios?.rearm(),
   cancel: () => ios?.cancel(),
 };
 

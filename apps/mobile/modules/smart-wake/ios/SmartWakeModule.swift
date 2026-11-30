@@ -13,9 +13,13 @@ public final class SmartWakeModule: Module {
     Function("schedule") { (atMs: Double, band: String) -> Bool in
       guard let band = UUID(uuidString: band), WakeConnection.authorized else { return false }
       DispatchQueue.main.async {
-        _ = WakeConnection.shared.schedule(at: Date(timeIntervalSince1970: atMs / 1000), band: band)
+        WakeConnection.shared.schedule(at: Date(timeIntervalSince1970: atMs / 1000), band: band)
       }
       return true
+    }
+
+    Function("rearm") {
+      DispatchQueue.main.async { WakeConnection.shared.rearm() }
     }
 
     Function("cancel") {

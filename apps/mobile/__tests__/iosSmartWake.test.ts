@@ -1,6 +1,7 @@
 interface MockWake {
   canScheduleExact: jest.Mock<boolean, []>;
   schedule: jest.Mock<boolean, [number, string]>;
+  rearm: jest.Mock<void, []>;
   cancel: jest.Mock<void, []>;
   finish: jest.Mock<void, []>;
   addListener: jest.Mock<{ remove: () => void }, [string, () => void]>;
@@ -10,6 +11,7 @@ jest.mock('expo', () => {
   const mockWake: MockWake = {
     canScheduleExact: jest.fn(() => true),
     schedule: jest.fn((_atMs: number, _bandId: string) => true),
+    rearm: jest.fn(),
     cancel: jest.fn(),
     finish: jest.fn(),
     addListener: jest.fn((_name: string, _listener: () => void) => ({ remove: () => undefined })),
@@ -39,6 +41,11 @@ describe('smart wake on iOS', () => {
   it('schedules nothing without a band to connect to', () => {
     expect(smartWakeScheduler.schedule({ atS: 1_900_000_000, title: 'Smart wake', text: 'Checking', bandId: null })).toBe(false);
     expect(mockWake.schedule).not.toHaveBeenCalled();
+  });
+
+  it('waits for the band again after the app let go of it', () => {
+    smartWakeScheduler.rearm();
+    expect(mockWake.rearm).toHaveBeenCalledTimes(1);
   });
 
   it('gives the phone back to iOS when the check is done, also when it failed', async () => {

@@ -187,10 +187,12 @@ public final class LabReaderModule: Module {
   private static func textBoxes(_ page: PDFPage) -> [TextBox] {
     let bounds = page.bounds(for: .cropBox)
     guard let selection = page.selection(for: bounds) else { return [] }
+    let shown = page.transform(for: .cropBox)
+    let height = bounds.applying(shown).maxY
     return selection.selectionsByLine().compactMap { line in
       guard let text = line.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-      let box = line.bounds(for: page)
-      return TextBox(text: text, left: box.minX, top: bounds.maxY - box.maxY, right: box.maxX, bottom: bounds.maxY - box.minY)
+      let box = line.bounds(for: page).applying(shown)
+      return TextBox(text: text, left: box.minX, top: height - box.maxY, right: box.maxX, bottom: height - box.minY)
     }
   }
 
