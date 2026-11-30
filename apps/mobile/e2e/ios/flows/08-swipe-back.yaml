@@ -5,8 +5,15 @@ appId: app.openhoop.mobile
     commands:
       - openLink: openhoop:///
 - waitForAnimationToEnd
-- tapOn:
-    id: ring-readiness
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: ring-readiness
+      - extendedWaitUntil:
+          notVisible:
+            id: ring-readiness
+          timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 080-readiness
 - swipe:

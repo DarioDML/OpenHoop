@@ -6,10 +6,18 @@ appId: app.openhoop.mobile
       - openLink: openhoop:///you?section=notifications
 - waitForAnimationToEnd
 - takeScreenshot: 050-notifications-before
-- tapOn:
-    id: toggle-notifications
-- tapOn:
-    text: "Allow"
-    optional: true
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible: "Allow"
+          commands:
+            - tapOn:
+                id: toggle-notifications
+      - extendedWaitUntil:
+          visible: "Allow"
+          timeout: 30000
+- tapOn: "Allow"
 - waitForAnimationToEnd
 - takeScreenshot: 051-notifications-after

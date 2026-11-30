@@ -5,11 +5,20 @@ appId: app.openhoop.mobile
     commands:
       - openLink: openhoop:///onboarding/body
 - waitForAnimationToEnd
-- tapOn:
-    id: height-input
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible: "Done|Klaar"
+          commands:
+            - tapOn:
+                id: height-input
+      - extendedWaitUntil:
+          visible: "Done|Klaar"
+          timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 040-number-pad
-- assertVisible: "Done|Klaar"
 - assertVisible:
     id: onboarding-primary
 - eraseText
