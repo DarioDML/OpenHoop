@@ -134,6 +134,35 @@ describe('Load range and target', () => {
   });
 });
 
+describe('Sleep range tiles', () => {
+  it.each([
+    ['en', 'This chart covers the last 7 days of this window.'],
+    ['nl', 'Deze grafiek toont de laatste 7 dagen van deze periode.'],
+  ] as const)('restorative sleep over a month draws no band over other nights (%s)', async (language, note) => {
+    mockParams = { range: 'month' };
+    await render(withAppData(<SleepScreen />, language, {}, NOW_S));
+    await fireEvent.press(screen.getByTestId('stat-restorative'));
+    expect(screen.queryByTestId('detail-last7-band')).toBeNull();
+    expect(screen.getByTestId('detail-last7-caption')).not.toHaveTextContent(/Shaded|Gearceerd/);
+    expect(screen.getByTestId('detail-last7-window')).toHaveTextContent(note);
+  });
+
+  it('keeps the band when the week is exactly those 7 nights', async () => {
+    mockParams = { range: 'week', day: addDays(weekStart(at(last).day), -1) };
+    await show(<SleepScreen />);
+    await fireEvent.press(screen.getByTestId('stat-restorative'));
+    expect(screen.getByTestId('detail-last7-band')).toBeTruthy();
+    expect(screen.queryByTestId('detail-last7-window')).toBeNull();
+  });
+
+  it('says nothing about the window on the debt tile, which is the latest night', async () => {
+    mockParams = { range: 'month' };
+    await show(<SleepScreen />);
+    await fireEvent.press(screen.getByTestId('stat-debt'));
+    expect(screen.queryByTestId('detail-last7-window')).toBeNull();
+  });
+});
+
 describe('Training range tiles', () => {
   beforeEach(() => {
     mockParams = { range: 'month' };

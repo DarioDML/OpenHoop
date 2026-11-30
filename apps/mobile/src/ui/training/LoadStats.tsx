@@ -6,6 +6,7 @@ import { formatWeekday, isLoadDay, LOAD_DAY_MIN, periodStats } from '@/data/acti
 import { useAppData } from '@/data/context';
 import { daysOnTarget } from '@/data/loadDerived';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
+import { spanDays } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
 import { formatShortDay } from '@/lib/format';
 import { displayLoadThreshold, toDisplayLoad, toDisplayLoadOrNull } from '@/lib/loadDisplay';
@@ -32,7 +33,7 @@ export function LoadStats({ days, startIndex, shown }: Props): ReactElement {
   const endIndex = startIndex + shown.length - 1;
   const peakDay = stats.peakLoad?.day;
   const peakIndex = peakDay === undefined ? endIndex : days.findIndex((d) => d.day === peakDay);
-  const windowDays = shown.length === 0 ? 0 : Math.round(((shown[shown.length - 1]?.start ?? 0) - (shown[0]?.start ?? 0)) / 86_400) + 1;
+  const windowDays = spanDays(shown);
   const share = onTarget.measured === 0 ? null : Math.round((onTarget.on / onTarget.measured) * 100);
 
   return (
