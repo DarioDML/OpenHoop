@@ -251,7 +251,7 @@ describe('Training tab, Week and longer', () => {
     expect(screen.getByTestId('week-day-0')).toBeTruthy();
     expect(screen.queryByTestId('ring-load-detail')).toBeNull();
     await fireEvent.press(screen.getByTestId('week-day-0'));
-    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/day/[day]', params: { day: start } });
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/', params: { day: start } });
   });
 
   it('keeps the 7-day Load stats of the old 1W trends on Week', async () => {

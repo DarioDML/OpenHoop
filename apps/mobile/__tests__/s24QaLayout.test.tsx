@@ -38,7 +38,6 @@ import HomeScreen from '@/app/(tabs)/index';
 import HealthScreen from '@/app/(tabs)/health';
 import SleepScreen from '@/app/(tabs)/sleep';
 import TrainingScreen from '@/app/(tabs)/training';
-import PastDayScreen from '@/app/day/[day]';
 
 const LANGUAGES: readonly Language[] = ['en', 'nl'];
 
@@ -91,7 +90,7 @@ describe('past-day banner at 360 dp, font 1.3', () => {
   it.each(LANGUAGES)('shows the whole date and a compact way back in %s', async (language) => {
     s24();
     mockParams = { day: past };
-    await render(withAppData(<PastDayScreen />, language, { days }));
+    await render(withAppData(<HomeScreen />, language, { days }));
     const viewing = screen.getByTestId('past-day-viewing');
     expect(viewing).toHaveTextContent(translate(language, 'home.viewing', { day: formatLongDay(past, language) }));
     expect(viewing.props.numberOfLines).toBeUndefined();
@@ -106,7 +105,7 @@ describe('past-day banner at 360 dp, font 1.3', () => {
     s24();
     const wednesday = days.find((d) => new Date(`${d.day}T12:00:00Z`).getUTCDay() === 3)?.day ?? past;
     mockParams = { day: wednesday };
-    await render(withAppData(<PastDayScreen />, 'nl', { days }));
+    await render(withAppData(<HomeScreen />, 'nl', { days }));
     const viewing = screen.getByTestId('past-day-viewing');
     expect(viewing).toHaveTextContent(translate('nl', 'home.viewing', { day: formatLongDay(wednesday, 'nl') }));
     expect(viewing.props.numberOfLines).toBeUndefined();
@@ -116,7 +115,7 @@ describe('past-day banner at 360 dp, font 1.3', () => {
 
   it('keeps the full Back to today label on a roomy screen', async () => {
     mockParams = { day: past };
-    await render(withAppData(<PastDayScreen />, 'en', { days }));
+    await render(withAppData(<HomeScreen />, 'en', { days }));
     expect(within(screen.getByTestId('back-today')).getByText('Back to today →')).toBeTruthy();
   });
 });

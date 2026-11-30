@@ -364,7 +364,7 @@ describe('Weekly overview', () => {
     });
     const index = week.findIndex((d) => d !== null);
     await fireEvent.press(screen.getByTestId(`week-day-${index}`));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/day/[day]', params: { day: addDays(start, index) } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/', params: { day: addDays(start, index) } });
   });
 
   it('gives each empty block its own reason', async () => {

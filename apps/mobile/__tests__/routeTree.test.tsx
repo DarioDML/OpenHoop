@@ -59,6 +59,7 @@ describe('route tree', () => {
     ['/community', 'community'],
     ['/find', 'find'],
     ['/brief', 'brief'],
+    ['/day/2026-11-20', 'day/[day]'],
     ['/home/morning-brief', 'home/morning-brief'],
     ['/home/evening-review', 'home/evening-review'],
     ['/notifications', 'notifications'],

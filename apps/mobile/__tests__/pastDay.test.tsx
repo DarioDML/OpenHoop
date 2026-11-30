@@ -43,7 +43,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import PastDayScreen from '@/app/day/[day]';
+import HomeScreen from '@/app/(tabs)/index';
 import DatePickerScreen from '@/app/home/date-picker';
 import StressScreen from '@/app/health/stress';
 import HealthScreen from '@/app/(tabs)/health';
@@ -74,7 +74,7 @@ afterEach(() => {
 describe('a past day keeps its day', () => {
   it('opens the Vitals and Stress cards on that day', async () => {
     mockParams = { day: PAST };
-    await render(withAppData(<PastDayScreen />, 'en', { days }));
+    await render(withAppData(<HomeScreen />, 'en', { days }));
     await fireEvent.press(screen.getByTestId('card-vitals'));
     expect(mockPush).toHaveBeenLastCalledWith(`/health?day=${PAST}&range=day`);
     await fireEvent.press(screen.getByTestId('card-stress'));
@@ -83,7 +83,7 @@ describe('a past day keeps its day', () => {
 
   it('opens the cards without a day on today', async () => {
     mockParams = { day: '2026-11-29' };
-    await render(withAppData(<PastDayScreen />, 'en', { days }));
+    await render(withAppData(<HomeScreen />, 'en', { days }));
     await fireEvent.press(screen.getByTestId('card-vitals'));
     expect(mockPush).toHaveBeenLastCalledWith('/health?range=day');
   });
@@ -121,7 +121,7 @@ describe('a past day keeps its day', () => {
 
   it('sets the shared view day so other tabs open on it', async () => {
     mockParams = { day: PAST };
-    const view = await render(withAppData(<PastDayScreen />, 'en', { days }));
+    const view = await render(withAppData(<HomeScreen />, 'en', { days }));
     mockParams = {};
     await view.rerender(withAppData(<ViewDayProbe />, 'en', { days }));
     expect(screen.getByTestId('view-day')).toHaveTextContent(PAST);

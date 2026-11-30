@@ -1,6 +1,7 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
 export type RedirectTarget =
+  | '/'
   | '/band'
   | '/band/battery-pack'
   | '/band/configuration'

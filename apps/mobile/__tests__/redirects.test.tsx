@@ -13,6 +13,7 @@ jest.mock('expo-router', () => ({
 }));
 
 import CommunityRedirect from '@/app/community';
+import PastDayRedirect from '@/app/day/[day]';
 import EveningReviewRedirect from '@/app/home/evening-review';
 import MorningBriefRedirect from '@/app/home/morning-brief';
 import NotificationsRedirect from '@/app/home/notifications';
@@ -70,6 +71,7 @@ describe('retired routes', () => {
     ['/steps', StepsRedirect, '/training/steps'],
     ['/recovery', RecoveryRedirect, '/readiness'],
     ['/home/notifications', NotificationsRedirect, '/notifications'],
+    ['/day/[day]', PastDayRedirect, '/'],
     ['/more', MoreRedirect, '/you'],
     ['/community', CommunityRedirect, '/you'],
     ['/settings/device', DeviceRedirect, '/band'],

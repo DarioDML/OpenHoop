@@ -23,7 +23,6 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import HomeScreen from '@/app/(tabs)/index';
-import PastDayScreen from '@/app/day/[day]';
 
 const device = { ...createFixtureDevice(FIXTURE_NOW), lastSyncAt: FIRST_NIGHT_SYNC_S };
 const wrap = (node: ReactNode, language: Language = 'en') => withAppData(node, language, { days: [firstNightDay()], device }, FIRST_NIGHT_NOW_S);
@@ -80,7 +79,7 @@ describe('first week on home', () => {
   });
   it('keeps a past day free of so far, nights left and the first-week card', async () => {
     mockParams.value = { day: '2026-11-26' };
-    await render(withAppData(<PastDayScreen />, 'en', { days: [firstNightDay({ day: '2026-11-26' }), firstNightDay()], device }, FIRST_NIGHT_NOW_S));
+    await render(withAppData(<HomeScreen />, 'en', { days: [firstNightDay({ day: '2026-11-26' }), firstNightDay()], device }, FIRST_NIGHT_NOW_S));
     expect(within(screen.getByTestId('ring-load')).queryByText('So far')).toBeNull();
     expect(within(screen.getByTestId('ring-load')).getByText('Worn 8 h 2 min of 10 h')).toBeTruthy();
     expect(within(screen.getByTestId('ring-readiness')).getByText('No number yet')).toBeTruthy();

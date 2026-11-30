@@ -78,7 +78,7 @@ export default function DatePickerScreen() {
     setViewDay(day);
     if (forView) router.back();
     else if (day === last.day) router.replace('/');
-    else router.replace(`/day/${day}`);
+    else router.replace(`/?day=${day}`);
   };
 
   return (

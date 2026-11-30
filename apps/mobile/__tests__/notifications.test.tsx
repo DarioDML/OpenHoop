@@ -135,10 +135,10 @@ describe('Notification groups and goals', () => {
 });
 
 describe('Bell on Home', () => {
-  const days = createFixtureDays(FIXTURE_NOW);
+  const last = createFixtureDays(FIXTURE_NOW).at(-1)?.day ?? '';
 
   it('shows the unread count', async () => {
-    await render(withAppData(<HomeHeader days={days} index={days.length - 1} />, 'en', { inbox: INBOX }));
+    await render(withAppData(<HomeHeader day={last} />, 'en', { inbox: INBOX }));
     expect(screen.getByTestId('bell-badge')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('bell'));
     expect(mockPush).toHaveBeenLastCalledWith('/notifications');
@@ -146,7 +146,7 @@ describe('Bell on Home', () => {
   });
 
   it('shows no badge when everything is read', async () => {
-    await render(withAppData(<HomeHeader days={days} index={days.length - 1} />, 'en', { inbox: INBOX.map((entry) => ({ ...entry, read: true })) }));
+    await render(withAppData(<HomeHeader day={last} />, 'en', { inbox: INBOX.map((entry) => ({ ...entry, read: true })) }));
     expect(screen.queryByTestId('bell-badge')).toBeNull();
   });
 });
