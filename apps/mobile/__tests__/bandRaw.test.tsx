@@ -74,16 +74,16 @@ describe('Band raw data', () => {
   });
 
   it('shows the four wear-detection fields of the latest check with its time', async () => {
-    const t = Math.floor(Date.UTC(2026, 10, 28, 6, 42) / 1000);
-    const wearDetection = jest.fn(async () => ({ t, opticalNear: 812, opticalRatio: 143, ambient: 9, skinTempC: 33.4 }));
+    const t = Math.floor(Date.UTC(2026, 10, 25, 12, 0) / 1000);
+    const wearDetection = jest.fn(async () => ({ t, opticalNear: 800, opticalRatio: 100, ambient: 10, skinTempC: 33 }));
     await render(withAppData(<BandRawScreen />, 'en', { wearDetection }));
     const card = await screen.findByTestId('wear-detect');
     expect(within(card).getByText(/^The latest check the band made to tell whether it is on your wrist: /)).toBeTruthy();
-    expect(within(screen.getByTestId('wear-detect-optical-near')).getByText('812')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-optical-near')).getByText('800')).toBeTruthy();
     expect(within(screen.getByTestId('wear-detect-optical-near')).getByText('Infrared light bounced back from close by. Higher means skin is close to the sensor.')).toBeTruthy();
-    expect(within(screen.getByTestId('wear-detect-optical-ratio')).getByText('143')).toBeTruthy();
-    expect(within(screen.getByTestId('wear-detect-ambient')).getByText('9')).toBeTruthy();
-    expect(within(screen.getByTestId('wear-detect-skin-temp')).getByText('33.4 °C')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-optical-ratio')).getByText('100')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-ambient')).getByText('10')).toBeTruthy();
+    expect(within(screen.getByTestId('wear-detect-skin-temp')).getByText('33.0 °C')).toBeTruthy();
     expect(within(screen.getByTestId('wear-detect-skin-temp')).getByText('Wear skin temperature')).toBeTruthy();
   });
 

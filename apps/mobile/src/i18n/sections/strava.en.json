@@ -38,7 +38,7 @@
   "strava.error.no-client": "Save your Strava app's Client ID and Client Secret first.",
   "strava.error.invalid-client": "Strava did not accept the Client ID, Client Secret or sign-in. Check the app details and that Authorization Callback Domain is localhost.",
   "strava.error.not-connected": "Connect to Strava first.",
-  "strava.error.reconnect": "Strava no longer accepts OpenHoop's sign-in. Connect again under Settings, Integrations, Strava.",
+  "strava.error.reconnect": "Strava no longer accepts OpenHoop's sign-in. Connect again under You, Connections, Strava.",
   "strava.error.cancelled": "Sign-in was closed before it finished.",
   "strava.error.denied": "You did not allow OpenHoop on Strava.",
   "strava.error.state-mismatch": "The answer from Strava did not belong to this sign-in, so OpenHoop ignored it. Try again.",
@@ -77,6 +77,6 @@
   "strava.upload.processing": "Strava is still processing it.",
   "strava.upload.check": "Check again",
   "strava.upload.again": "Upload anyway",
-  "strava.upload.connectFirst": "Connect Strava under Settings, Integrations to upload.",
+  "strava.upload.connectFirst": "Connect Strava under You, Connections to upload.",
   "strava.upload.setUp": "Set up Strava"
 }
