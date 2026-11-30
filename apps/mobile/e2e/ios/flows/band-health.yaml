@@ -11,8 +11,20 @@ appId: app.openhoop.mobile
     direction: DOWN
     timeout: 240000
 - waitForAnimationToEnd
-- tapOn:
-    id: setting-row-appleHealth
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: hc-toggle-heartRate
+          commands:
+            - tapOn:
+                id: setting-row-appleHealth
+      - extendedWaitUntil:
+          visible:
+            id: hc-toggle-heartRate
+          timeout: 30000
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element:
@@ -20,11 +32,18 @@ appId: app.openhoop.mobile
     direction: DOWN
     timeout: 240000
 - waitForAnimationToEnd
-- tapOn:
-    id: hc-toggle-heartRate
-- extendedWaitUntil:
-    visible: "Turn On All|Health Access|.*would like to access.*"
-    timeout: 120000
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible: "Turn On All|Health Access|.*would like to access.*"
+          commands:
+            - tapOn:
+                id: hc-toggle-heartRate
+      - extendedWaitUntil:
+          visible: "Turn On All|Health Access|.*would like to access.*"
+          timeout: 60000
 - tapOn: "Turn On All"
 - tapOn: "Allow"
 - waitForAnimationToEnd
@@ -34,11 +53,18 @@ appId: app.openhoop.mobile
     direction: DOWN
     timeout: 240000
 - waitForAnimationToEnd
-- tapOn:
-    id: hc-toggle-sleep
-- extendedWaitUntil:
-    visible: "Turn On All|Health Access|.*would like to access.*"
-    timeout: 120000
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible: "Turn On All|Health Access|.*would like to access.*"
+          commands:
+            - tapOn:
+                id: hc-toggle-sleep
+      - extendedWaitUntil:
+          visible: "Turn On All|Health Access|.*would like to access.*"
+          timeout: 60000
 - tapOn: "Turn On All"
 - tapOn: "Allow"
 - waitForAnimationToEnd
@@ -48,12 +74,15 @@ appId: app.openhoop.mobile
     direction: DOWN
     timeout: 240000
 - waitForAnimationToEnd
-- tapOn:
-    id: hc-sync
-- extendedWaitUntil:
-    visible:
-      id: hc-result-sleep
-    timeout: 120000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: hc-sync
+      - extendedWaitUntil:
+          visible:
+            id: hc-result-sleep
+          timeout: 60000
 - takeScreenshot: 220-written-to-apple-health
 - assertVisible: ".* written"
 - assertNotVisible: "Could not.*"

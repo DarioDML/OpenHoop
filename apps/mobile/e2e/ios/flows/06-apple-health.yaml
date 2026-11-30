@@ -11,8 +11,20 @@ appId: app.openhoop.mobile
     direction: DOWN
     timeout: 240000
 - waitForAnimationToEnd
-- tapOn:
-    id: setting-row-appleHealth
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: hc-toggle-heartRate
+          commands:
+            - tapOn:
+                id: setting-row-appleHealth
+      - extendedWaitUntil:
+          visible:
+            id: hc-toggle-heartRate
+          timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: 060-apple-health
 - scrollUntilVisible:
@@ -21,11 +33,18 @@ appId: app.openhoop.mobile
     direction: DOWN
     timeout: 240000
 - waitForAnimationToEnd
-- tapOn:
-    id: hc-toggle-weight
-- extendedWaitUntil:
-    visible: "Turn On All|Health Access|.*would like to access.*"
-    timeout: 120000
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible: "Turn On All|Health Access|.*would like to access.*"
+          commands:
+            - tapOn:
+                id: hc-toggle-weight
+      - extendedWaitUntil:
+          visible: "Turn On All|Health Access|.*would like to access.*"
+          timeout: 60000
 - takeScreenshot: 061-health-permission
 - tapOn: "Turn On All"
 - tapOn: "Allow"
@@ -37,11 +56,14 @@ appId: app.openhoop.mobile
     direction: DOWN
     timeout: 240000
 - waitForAnimationToEnd
-- tapOn:
-    id: hc-sync
-- extendedWaitUntil:
-    visible:
-      id: hc-result-weight
-    timeout: 60000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: hc-sync
+      - extendedWaitUntil:
+          visible:
+            id: hc-result-weight
+          timeout: 60000
 - takeScreenshot: 063-health-synced
 - assertNotVisible: "Could not.*"

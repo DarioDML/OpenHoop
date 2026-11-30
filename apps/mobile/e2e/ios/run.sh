@@ -68,6 +68,7 @@ maestro_run() {
   maestro_once "$@" && return 0
   echo "::warning::$1 failed and is tried once more: $(grep -o '<failure>[^<]*' "$out/$1.xml" 2>/dev/null | cut -c10-200)"
   mv "$out/maestro-$1" "$out/maestro-$1-first" 2>/dev/null || true
+  xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
   settle
   maestro_once "$@"
 }
