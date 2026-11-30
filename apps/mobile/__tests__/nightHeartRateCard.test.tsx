@@ -177,7 +177,7 @@ describe('NightHeartRateCard time axis', () => {
   const HOUR = 3600;
   const midnight = 1_767_225_600;
   const from = midnight - HOUR / 2;
-  const to = midnight + 6 * HOUR + 50 * 60;
+  const to = midnight + 7 * HOUR;
   const width = 258;
   const x = (t: number): number => ((t - from) / (to - from)) * width;
   const hourTicks = [2, 4, 6].map((hours) => midnight + hours * HOUR);
@@ -299,7 +299,6 @@ describe('NightHeartRateCard stat row', () => {
     const styles = cells.map((cell) => JSON.stringify(StyleSheet.flatten(cell.props.style)));
     expect(new Set(styles).size).toBe(1);
     expect(within(screen.getByTestId('hr-stat-dip-label')).getByTestId('hr-stat-dip-name')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByTestId('hr-stat-dip-name').props.style).minHeight).toBeUndefined();
     await fireEvent.press(screen.getByTestId('hr-stat-dip-name'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
   });
@@ -313,11 +312,10 @@ describe('NightHeartRateCard stat row', () => {
     await render(withAppData(<NightHeartRateCard day={day} />, 'en', { days, heartRateBetween }));
     await waitFor(() => expect(screen.getByTestId('hr-min')).toBeTruthy());
     const name = screen.getByTestId('hr-stat-dip-name');
-    const slop = name.props.hitSlop as { top: number; bottom: number; left: number; right: number };
-    const lineH = 14;
-    const gapToValue = 4;
-    expect(lineH + slop.top + Math.min(slop.bottom, gapToValue)).toBeGreaterThanOrEqual(48);
-    expect(StyleSheet.flatten(name.props.style).minHeight).toBeUndefined();
+    const box = screen.getByTestId('hr-stat-dip-label');
+    const nameHeight = StyleSheet.flatten(name.props.style).minHeight as number;
+    expect(nameHeight).toBeGreaterThanOrEqual(48);
+    expect(nameHeight).toBeLessThanOrEqual(StyleSheet.flatten(box.props.style).minHeight as number);
   });
 
   it('puts a missing dip on the same line as the other values', async () => {

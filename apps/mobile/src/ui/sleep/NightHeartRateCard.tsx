@@ -43,9 +43,9 @@ const LINE_LABEL_EM = 0.6;
 const LINE_LABEL_PAD = 3;
 const LOWEST_LABEL_W = 72;
 const LABEL_STEP = 4;
-const STAT_LABEL_H = 34;
+const STAT_LABEL_H = 48;
 const STAT_VALUE_H = 22;
-const NAME_SLOP = { top: 30, bottom: 4, left: 12, right: 12 } as const;
+const NAME_SLOP = { bottom: 4, left: 12, right: 12 } as const;
 const SEGMENT_SAMPLES = 4;
 const HIT_MARGIN = 2;
 const HOUR_S = 3600;
@@ -280,7 +280,7 @@ function StatCell({ label, value, testID, explain }: StatCellProps): ReactElemen
             onPress={() => about(explain)}
             hitSlop={NAME_SLOP}
             testID={`${testID}-name`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            style={{ minHeight: STAT_LABEL_H, flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs }}>
             {text}
             <Icon name="info" size={14} color={colors.textMuted} />
           </Pressable>
