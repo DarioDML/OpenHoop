@@ -8,6 +8,7 @@ interface Props {
   size?: number;
   color?: string;
   unit?: string;
+  minimumFontScale?: number;
   unitSize?: number;
   unitColor?: string;
   style?: StyleProp<TextStyle>;
@@ -17,7 +18,7 @@ interface Props {
   adjustsFontSizeToFit?: boolean;
 }
 
-export function Num({ children, size = 44, color, unit, unitSize, unitColor, style, testID, accessibilityLabel, maxFontSizeMultiplier = 1.3, adjustsFontSizeToFit = false }: Props) {
+export function Num({ children, size = 44, color, unit, unitSize, unitColor, style, testID, accessibilityLabel, maxFontSizeMultiplier = 1.3, adjustsFontSizeToFit = false, minimumFontScale }: Props) {
   const { colors } = useTheme();
   const base: TextStyle = {
     fontFamily: fonts.numeric,
@@ -35,7 +36,8 @@ export function Num({ children, size = 44, color, unit, unitSize, unitColor, sty
       accessibilityLabel={accessibilityLabel}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
       numberOfLines={adjustsFontSizeToFit ? 1 : undefined}
-      adjustsFontSizeToFit={adjustsFontSizeToFit}>
+      adjustsFontSizeToFit={adjustsFontSizeToFit}
+      minimumFontScale={minimumFontScale}>
       {children}
       {unit ? (
         <Text style={{ fontSize: unitSize ?? Math.round(size * 0.42), color: unitColor ?? color ?? colors.text }}>

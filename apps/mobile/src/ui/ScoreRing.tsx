@@ -63,7 +63,7 @@ export function ScoreRing({
 }: Props) {
   const { colors } = useTheme();
   const { language, t, reason: reasonLabel } = useT();
-  const explainable = onExplain !== undefined && (building !== null || value === null);
+  const missing = building !== null || value === null;
   const arcColor = calibrating ? colors.textMuted : (color ?? colors.accent);
   const numberColor = calibrating ? colors.textMuted : (color ?? colors.text);
 
@@ -108,8 +108,8 @@ export function ScoreRing({
 
   return (
     <View style={{ alignItems: 'center', gap: 10 }} testID={testID}>
-      {explainable ? (
-        <Pressable accessibilityRole="button" testID={testID ? `${testID}-why` : undefined} onPress={onExplain} style={{ minWidth: 44, minHeight: 44 }}>
+      {onExplain !== undefined ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={missing ? undefined : `${label} ${formatNumber(value, decimals, language)}${unit ?? ''}`} testID={testID ? `${testID}-${missing ? 'why' : 'open'}` : undefined} onPress={onExplain} style={{ minWidth: 44, minHeight: 44 }}>
           {ring}
         </Pressable>
       ) : (

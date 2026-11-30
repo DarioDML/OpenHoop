@@ -5,13 +5,12 @@ import { formatLongDay, indexOfDay } from '@/data/dailyDerived';
 import { useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
 import { RANGE_KEYS, rangeWindow } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
 import { HeaderButton } from '@/ui/AppHeader';
 import { Page } from '@/ui/daily/bits';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { RangeBar } from '@/ui/range/RangeBar';
 import { useRangeParam } from '@/ui/range/useRangeParam';
-import { SleepDayHero, SleepDayView, SleepEditRow, SleepTonightCard } from '@/ui/sleep/SleepDayView';
+import { SleepDayHero, SleepDayView, SleepEditRow, SleepTonightCard, sleepScoreTarget } from '@/ui/sleep/SleepDayView';
 import { SleepRangeView } from '@/ui/sleep/SleepRangeView';
 import { StateCard } from '@/ui/StateCard';
 import { spacing } from '@/ui/theme';
@@ -35,11 +34,7 @@ export default function SleepScreen() {
         label={t('sleepHome.about')}
         testID="sleep-about"
         onPress={() =>
-          explain.about({
-            term: 'sleepScore',
-            index,
-            shown: { value: day.sleep.score.value === null ? null : formatNumber(day.sleep.score.value, 0, language), unit: t('unit.percent'), reason: day.sleep.score.reason },
-          })
+          explain.about(sleepScoreTarget(day, index, t, language))
         }
       />
     );
@@ -54,7 +49,7 @@ export default function SleepScreen() {
       hero={
         <View style={{ gap: spacing.lg }}>
           <RangeBar {...SLEEP_RANGES} />
-          {isDay && day !== undefined ? <SleepDayHero day={day} /> : null}
+          {isDay && day !== undefined ? <SleepDayHero day={day} index={index} /> : null}
         </View>
       }>
       {!isDay ? (

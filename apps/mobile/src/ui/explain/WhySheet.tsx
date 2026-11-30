@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { useAppData } from '@/data/context';
+import { detailFor } from '@/data/detailSheet';
 import type { MissingExplanation } from '@/data/explainMissing';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
@@ -10,6 +12,7 @@ import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/Sheet';
 import { spacing, useTheme, type ColorTokens } from '@/ui/theme';
 
+import { detailHref, detailLinkLabel, partName } from './detailLink';
 import type { ExplainTarget } from './ExplainProvider';
 import { ProgressDots } from './ProgressDots';
 import { whyText, type WhyTone } from './whyText';
@@ -40,6 +43,9 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
   const { t, language } = useT();
   const { colors } = useTheme();
   const text = whyText(t, language, missing);
+  const { days } = useAppData();
+  const content = detailFor(target.term, days, target.index);
+  const href = detailHref(target, content);
   return (
     <Sheet visible onClose={onClose} title={text.title} subtitle={text.subtitle} testID="why-sheet">
       {text.rows.map((row) => {
@@ -81,6 +87,17 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
           testID="why-profile"
         />
       ) : null}
+      {href === null ? null : (
+        <Button
+          label={detailLinkLabel(t, target, content, partName(t, target.term, target.part))}
+          variant={text.profileLink ? 'secondary' : 'primary'}
+          onPress={() => {
+            onClose();
+            router.push(href);
+          }}
+          testID="why-open"
+        />
+      )}
       <Pressable accessibilityRole="link" onPress={() => onAbout(target)} testID="why-about" style={{ minHeight: 44, justifyContent: 'center' }}>
         <AppText variant="cap" muted>
           {text.aboutLink}

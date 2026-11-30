@@ -1,10 +1,13 @@
+import type { Href } from 'expo-router';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 
 import { useAppData } from '@/data/context';
+import type { DetailPart } from '@/data/detailSheet';
 import { missingProfileFields } from '@/data/energyDerived';
 import { useWeightKg } from '@/data/useWeight';
 import { explainMissing, type MissingExplanation } from '@/data/explainMissing';
 import type { TermId } from '@/data/terms';
+import type { ParityLevel } from '@/data/types';
 
 import { AboutSheet } from './AboutSheet';
 import { WhySheet } from './WhySheet';
@@ -32,17 +35,31 @@ export interface ExplainTarget {
   index: number;
   shown: ExplainShown | null;
   facts?: ExplainFacts;
+  part?: DetailPart;
+  href?: Href | null;
+  level?: ParityLevel;
+  label?: string;
+  glossary?: boolean;
+  current?: number;
 }
+
+export interface DetailOpenOptions {
+  day?: string;
+}
+
+export type DetailFocus = 'top' | 'whatItIs';
 
 export interface ExplainApi {
   about(target: ExplainTarget): void;
+  detail(target: ExplainTarget, options?: DetailOpenOptions): void;
   why(target: ExplainTarget): void;
   close(): void;
   nowS(): number;
 }
 
 interface Open {
-  mode: 'about' | 'why';
+  mode: 'detail' | 'why';
+  focus: DetailFocus;
   target: ExplainTarget;
 }
 
@@ -83,17 +100,27 @@ interface Props {
 }
 
 export function ExplainProvider({ children, now }: Props): ReactElement {
+  const { days } = useAppData();
   const [open, setOpen] = useState<Open | null>(null);
   const nowS = now === undefined ? wallClockS() : now();
-  const about = useCallback((target: ExplainTarget) => setOpen({ mode: 'about', target }), []);
-  const why = useCallback((target: ExplainTarget) => setOpen({ mode: 'why', target }), []);
+  const about = useCallback((target: ExplainTarget) => setOpen({ mode: 'detail', focus: 'whatItIs', target }), []);
+  const why = useCallback((target: ExplainTarget) => setOpen({ mode: 'why', focus: 'top', target }), []);
+  const detail = useCallback(
+    (target: ExplainTarget, options?: DetailOpenOptions) => {
+      const at = options?.day === undefined ? -1 : days.findIndex((d) => d.day === options.day);
+      const resolved = at < 0 || at === target.index ? target : { ...target, index: at, shown: null, href: undefined, current: undefined, label: undefined };
+      const missing = resolved.shown !== null && resolved.shown.value === null;
+      setOpen({ mode: missing ? 'why' : 'detail', focus: 'top', target: resolved });
+    },
+    [days],
+  );
   const close = useCallback(() => setOpen(null), []);
-  const api = useMemo<ExplainApi>(() => ({ about, why, close, nowS: () => nowS }), [about, why, close, nowS]);
+  const api = useMemo<ExplainApi>(() => ({ about, detail, why, close, nowS: () => nowS }), [about, detail, why, close, nowS]);
   const missing = useMissingFor(open?.target ?? null, nowS);
   return (
     <ExplainContext.Provider value={api}>
       {children}
-      {open?.mode === 'about' ? <AboutSheet target={open.target} missing={missing} onClose={close} /> : null}
+      {open?.mode === 'detail' ? <AboutSheet target={open.target} missing={missing} focus={open.focus} onClose={close} /> : null}
       {open?.mode === 'why' && missing !== null ? <WhySheet target={open.target} missing={missing} onClose={close} onAbout={about} /> : null}
     </ExplainContext.Provider>
   );

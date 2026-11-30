@@ -18,6 +18,7 @@ interface Props {
   to: number;
   tzOffsetS: number;
   labels?: boolean;
+  highlight?: SleepStage;
   testID?: string;
 }
 
@@ -44,7 +45,7 @@ export function stageRuns(epochs: ReadonlyArray<StageEpochRow>): Run[] {
   return runs;
 }
 
-export function Hypnogram({ epochs, from, to, tzOffsetS, labels = true, testID }: Props) {
+export function Hypnogram({ epochs, from, to, tzOffsetS, labels = true, highlight, testID }: Props) {
   const { colors } = useTheme();
   const { t } = useT();
   const [width, setWidth] = useState(0);
@@ -91,6 +92,7 @@ export function Hypnogram({ epochs, from, to, tzOffsetS, labels = true, testID }
                   height={LANE_H}
                   rx={2}
                   fill={stageColor(colors, run.stage)}
+                  fillOpacity={highlight === undefined || highlight === run.stage ? 1 : 0.25}
                 />
               );
             })}

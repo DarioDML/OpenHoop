@@ -725,6 +725,7 @@ export function DashboardGrid({ days, index }: DayProps) {
   const rangeChip = useRangeChip();
   const day = days[index];
   if (!day) return null;
+  const pastDay = pastDayOf(days, index);
   const tileStyle = { flexBasis: '47%', flexGrow: 1 } as const;
   const explainOf = (term: TermId): { term: TermId; index: number } => ({ term, index });
   return (
@@ -744,7 +745,7 @@ export function DashboardGrid({ days, index }: DayProps) {
               unit={t('calories.unit')}
               level={PARITY.calories}
               explain={explainOf('calories')}
-              href="/training"
+              href={pastDay === null ? '/training/calories' : `/training/calories?day=${pastDay}`}
               caption={t('calories.estimate')}
             />
           );

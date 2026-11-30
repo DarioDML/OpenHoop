@@ -8,6 +8,7 @@ import { useT } from '@/i18n/useT';
 import { AppHeader } from '@/ui/AppHeader';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
+import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
 import { NotBuilt, type IssueKey } from '@/ui/NotBuilt';
@@ -21,13 +22,22 @@ interface StatTileProps {
   value: string;
   unit?: string;
   unitBelow?: boolean;
+  explain?: ExplainTarget;
   testID?: string;
 }
 
-export function StatTile({ label, value, unit, unitBelow = false, testID }: StatTileProps) {
+export function StatTile({ label, value, unit, unitBelow = false, explain, testID }: StatTileProps) {
   const { colors } = useTheme();
+  const { detail } = useExplain();
   return (
-    <View style={{ flex: 1, minWidth: 96, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, gap: 4 }} testID={testID}>
+    <Pressable
+      accessible={explain !== undefined}
+      accessibilityRole={explain === undefined ? undefined : 'button'}
+      accessibilityLabel={explain === undefined ? undefined : `${label} ${value}${unit === undefined ? '' : ` ${unit}`}`}
+      disabled={explain === undefined}
+      onPress={explain === undefined ? undefined : () => detail(explain)}
+      style={({ pressed }) => ({ flex: 1, minWidth: 96, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, gap: 4, opacity: pressed ? 0.85 : 1 })}
+      testID={testID}>
       <AppText variant="capSmall" muted>
         {label}
       </AppText>
@@ -39,7 +49,7 @@ export function StatTile({ label, value, unit, unitBelow = false, testID }: Stat
           {unit}
         </AppText>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 

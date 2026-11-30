@@ -122,6 +122,7 @@ export default function StrengthSummaryScreen() {
   const dayIndex = Math.max(0, days.findIndex((day) => day.day === session.day));
   const loadTarget: ExplainTarget = {
     term: 'load',
+    label: session.name,
     index: days.length === 0 ? 0 : dayIndex,
     shown: { value: loadValue, unit: null, reason: load === undefined || load.value !== null ? null : t(loadReasonKey(load.reason)) },
   };

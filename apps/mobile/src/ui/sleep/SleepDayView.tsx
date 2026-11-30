@@ -22,9 +22,9 @@ import {
   type ContributorId,
 } from '@/data/sleepDerived';
 import { termName, type TermId } from '@/data/terms';
-import type { ParityLevel } from '@/data/types';
+import type { Language, ParityLevel } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
-import { useT } from '@/i18n/useT';
+import { useT, type TFunction } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
 import { formatTemperature, formatTemperatureDelta, temperatureIn, temperatureRangeIn, temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
@@ -40,6 +40,7 @@ import { FlagNotice } from '@/ui/FlagNotice';
 import type { IconName } from '@/ui/Icon';
 import { LevelNote } from '@/ui/LevelNote';
 import { MetricTile } from '@/ui/MetricTile';
+import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
@@ -89,8 +90,14 @@ function HeroPill({ label, value, testID }: { label: string; value: string; test
   );
 }
 
-export function SleepDayHero({ day }: { day: DayRecord }): ReactElement {
+export function sleepScoreTarget(day: DayRecord, index: number, t: TFunction, language: Language): ExplainTarget {
+  const { value, reason } = day.sleep.score;
+  return { term: 'sleepScore', index, shown: { value: value === null ? null : formatNumber(value, 0, language), unit: t('unit.percent'), reason } };
+}
+
+export function SleepDayHero({ day, index }: { day: DayRecord; index: number }): ReactElement {
   const { t, language, reason } = useT();
+  const { detail } = useExplain();
   const { colors } = useTheme();
   const { sleep } = day;
   const night = mainNightSpan(day);
@@ -120,6 +127,7 @@ export function SleepDayHero({ day }: { day: DayRecord }): ReactElement {
         unit="%"
         sublabel={termName('sleepScore', t)}
         showLabel={false}
+        onExplain={() => detail(sleepScoreTarget(day, index, t, language))}
       />
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
         <HeroPill label={t('sleepx.slept')} value={sleep.asleepS === null ? reason('no-sleep') : formatHm(sleep.asleepS)} testID="slept" />
@@ -222,8 +230,9 @@ function YourNight({ day, index }: { day: DayRecord; index: number }): ReactElem
   );
 }
 
-function Stages({ day, stages }: { day: DayRecord; stages: NightStages }): ReactElement {
+function Stages({ day, index, stages }: { day: DayRecord; index: number; stages: NightStages }): ReactElement {
   const { t, reason } = useT();
+  const { detail } = useExplain();
   const night = mainNightSpan(day);
   const totals = day.sleep.stages?.totals ?? null;
   return (
@@ -237,15 +246,21 @@ function Stages({ day, stages }: { day: DayRecord; stages: NightStages }): React
         legend={<StageLegend testID="stage-legend" />}
       />
       {totals !== null ? (
-        <TimeInStage totals={totals} inBedS={day.sleep.inBedS} />
+        <TimeInStage totals={totals} index={index} inBedS={day.sleep.inBedS} />
       ) : (
         <Card testID="card-time-in-stage" style={{ gap: spacing.sm }}>
           <AppText variant="cap" muted accessibilityRole="header">
             {t('lastNight.timeInStage')}
           </AppText>
-          <AppText variant="body" muted testID="time-in-stage-reason">
-            {day.sleep.stages === undefined ? t('stage.notComputed') : reason(day.sleep.stages.reason)}
-          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => detail({ term: 'stages', index, shown: { value: null, unit: null, reason: day.sleep.stages?.reason ?? 'no-sleep' } })}
+            testID="time-in-stage-why"
+            style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+            <AppText variant="body" muted testID="time-in-stage-reason">
+              {day.sleep.stages === undefined ? t('stage.notComputed') : reason(day.sleep.stages.reason)}
+            </AppText>
+          </Pressable>
         </Card>
       )}
       <NightKpis day={day} epochs={stages} />
@@ -324,26 +339,34 @@ function SleepNeedCard({ days, index, day }: DayProps): ReactElement {
   const need = day.sleep.need.value;
   const breakdown = needBreakdown(days, index);
   const debt = day.sleep.debt.value;
+  const { detail } = useExplain();
+  const target: ExplainTarget = { term: 'sleepNeed', index, shown: { value: need === null ? null : formatHm(need), unit: null, reason: day.sleep.need.reason }, href: '/sleep/need' };
   return (
     <Card href="/sleep/need" testID="link-need" accessibilityLabel={t('sleepHome.needTitle')} style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 }}>
           <View style={{ flexShrink: 1 }}>
-            <MetricName target={{ term: 'sleepNeed', index, shown: null }} label={termName('sleepNeed', t)} variant="cardTitle" muted={false} testID="need-name" />
+            <MetricName target={target} label={termName('sleepNeed', t)} variant="cardTitle" muted={false} testID="need-name" />
           </View>
           <View testID="need-level">
             <ParityBadge level={PARITY.sleepNeed} />
           </View>
         </View>
-        {need === null ? (
-          <AppText variant="label" muted testID="need-total-reason">
-            {t(needReasonKey(day.sleep.need.reason))}
-          </AppText>
-        ) : (
-          <Num size={28} testID="need-total">
-            {formatHm(need)}
-          </Num>
-        )}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => detail(target)}
+          testID={need === null ? 'need-total-why' : 'need-total-open'}
+          style={({ pressed }) => ({ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end', flexShrink: 1, opacity: pressed ? 0.7 : 1 })}>
+          {need === null ? (
+            <AppText variant="label" muted testID="need-total-reason">
+              {t(needReasonKey(day.sleep.need.reason))}
+            </AppText>
+          ) : (
+            <Num size={28} testID="need-total">
+              {formatHm(need)}
+            </Num>
+          )}
+        </Pressable>
       </View>
       {breakdown !== null ? (
         <>
@@ -587,7 +610,7 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
       </Card>
 
       <YourNight day={day} index={index} />
-      <Stages day={day} stages={stages} />
+      <Stages day={day} index={index} stages={stages} />
       <NightHeartRateCard day={day} heart={heart} stages={stages} />
       <SleepNeedCard days={days} index={index} day={day} />
       <WeekAsleep days={days} index={index} day={day} />

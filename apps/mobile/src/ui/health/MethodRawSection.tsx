@@ -58,7 +58,7 @@ export function MethodRawSection({ term, derived, method, level, coverage, note 
   const share = beats?.share?.value ?? null;
   const percent = share === null ? null : formatNumber(Math.round(share * 100), 0, language);
   const beatsTarget: ExplainTarget | null =
-    beats === undefined ? null : { term: 'beatQuality', index: beats.index, shown: { value: percent, unit: t('unit.percent'), reason: beats.share?.reason ?? null } };
+    beats === undefined ? null : { term: 'beatQuality', index: beats.index, shown: { value: percent, unit: t('unit.percent'), reason: beats.share?.reason ?? null }, href: null };
 
   const runExport = async (): Promise<void> => {
     setBusy(true);

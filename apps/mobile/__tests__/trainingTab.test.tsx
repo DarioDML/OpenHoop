@@ -99,8 +99,10 @@ describe('Training tab, Day', () => {
     await fireEvent.press(screen.getByTestId('load-target-card'));
     expect(router.push).toHaveBeenLastCalledWith('/training/target');
     await fireEvent.press(screen.getByTestId('steps-card'));
+    await fireEvent.press(screen.getByTestId('detail-open'));
     expect(router.push).toHaveBeenLastCalledWith('/training/steps');
     await fireEvent.press(screen.getByTestId('calories-tile'));
+    await fireEvent.press(screen.getByTestId('detail-open'));
     expect(router.push).toHaveBeenLastCalledWith('/training/calories');
     await fireEvent.press(screen.getByTestId('hrr-summary'));
     expect(router.push).toHaveBeenLastCalledWith('/training/recovery');

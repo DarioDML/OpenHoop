@@ -12,6 +12,7 @@ import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
+import { useExplain } from '@/ui/explain/ExplainProvider';
 import { Icon } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
@@ -19,7 +20,8 @@ import { PARITY } from '@/ui/parity';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import type { DayRecord } from '@openhoop/core';
 
-export function CaloriesTile({ day, href }: { day: DayRecord; href: Href }) {
+export function CaloriesTile({ day, href, index }: { day: DayRecord; href: Href; index: number }) {
+  const { detail } = useExplain();
   const { userData, profile } = useAppData();
   const weightKg = useWeightKg();
   const { t, language, reason } = useT();
@@ -30,9 +32,9 @@ export function CaloriesTile({ day, href }: { day: DayRecord; href: Href }) {
   return (
     <Pressable
       testID="calories-tile"
-      accessibilityRole="link"
+      accessibilityRole="button"
       accessibilityLabel={termName('calories', t)}
-      onPress={() => router.push(href)}
+      onPress={() => detail({ term: 'calories', index, shown: { value: estimate === null ? null : fmt(estimate.totalKcal), unit: t('calories.unit'), reason: view.reason }, href })}
       style={({ pressed }) => ({ flex: 1, gap: 10, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
         <AppText variant="capSmall" muted>

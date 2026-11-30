@@ -76,7 +76,7 @@ export default function TermsScreen() {
                 testID={`term-${id}`}
                 title={t(TERMS[id].name)}
                 subtitle={t(termLine(id))}
-                onPress={() => explain.about({ term: id, index: days.length - 1, shown: null })}
+                onPress={() => explain.about({ term: id, index: days.length - 1, shown: null, glossary: true })}
               />
             ))}
           </ListGroup>
