@@ -5,7 +5,9 @@ import { detailFor, detailEpochsKey } from '@/data/detailSheet';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { loadBandAt } from '@/data/loadDerived';
 import { RESTORATIVE_TYPICAL, typicalStageRanges } from '@/data/sleepDerived';
+import { stressForDay } from '@/data/stressDerived';
 import { TERM_IDS } from '@/data/terms';
+import { eveningAwakeHr } from '@/data/nightHeartRate';
 import { formatNumber } from '@/lib/format';
 import { displayLoadRange } from '@/lib/loadDisplay';
 import { temperatureRangeIn } from '@/lib/units';
@@ -99,7 +101,7 @@ describe('detailFor', () => {
 
   it('links to the page for the viewed day', () => {
     expect(detailFor('hrv', days, last).href).toBe('/health/vital/hrv');
-    expect(detailFor('hrv', days, last - 2).href).toEqual({ pathname: '/health/vital/hrv', params: { day: days[last - 2]?.day } });
+    expect(detailFor('hrv', days, last - 2).href).toBe(`/health/vital/hrv?day=${days[last - 2]?.day}`);
     expect(detailFor('normalRange', days, last).href).toBeNull();
   });
 
@@ -129,5 +131,52 @@ describe('detailFor', () => {
   it('marks terms that have no day-by-day history', () => {
     expect(detailFor('normalRange', days, last).history).toBe(false);
     expect(detailFor('hrv', days, last).history).toBe(true);
+  });
+
+  it('shows beats set aside as a percentage, like the vital page', () => {
+    const day = { ...days[last], hrvBeatsRejected: { value: 0.08, reason: null, coverage: 1, algo: 'x' } } as DayRecord;
+    const content = detailFor('beatQuality', [...days.slice(0, last), day], last);
+    expect(content.value).toBe('8');
+    expect(content.unit).toBe('unit.percent');
+  });
+
+  it('judges each stage night against its own typical range', () => {
+    const content = detailFor('stages', days, last, { part: { kind: 'stage', stage: 'rem' } });
+    const week = days.slice(-7).flatMap((d) => (d.sleep.stages?.totals ? [d.sleep.stages.totals] : []));
+    const inside = week.filter((totals) => totals.rem >= typicalStageRanges(totals).rem.low && totals.rem <= typicalStageRanges(totals).rem.high).length;
+    expect(content.typical?.of).toBe(week.length);
+    expect(content.typical?.inside).toBe(inside);
+    expect(content.typical?.personal).toBe(false);
+  });
+
+  it('marks a personal baseline as personal', () => {
+    expect(detailFor('hrv', days, last).typical?.personal).toBe(true);
+  });
+
+  it('takes the sleep stress, evening heart rate and stress series from the page functions', () => {
+    const endDay = days[last]?.day ?? '';
+    expect(detailFor('sleepStress', days, last, { sleepStress: new Map([[endDay, 12]]) }).last7[6]?.value).toBe(12);
+    const day = days[last] as DayRecord;
+    expect(detailFor('eveningHr', days, last).last7[6]?.value).toBe(eveningAwakeHr(days, day));
+    expect(detailFor('stress', days, last - 1).last7[6]?.value).toBe(stressForDay(days[last - 1]).latest?.score ?? null);
+  });
+
+  it('says how far a stage is from its typical range', () => {
+    const totals = days[last]?.sleep.stages?.totals;
+    if (totals === null || totals === undefined) throw new Error('fixture night has no stages');
+    const stages = { ...days[last]?.sleep.stages, totals: { wake: 0, light: 20_000, deep: 60, rem: 5_000 } };
+    const low = { ...days[last], sleep: { ...days[last]?.sleep, stages } } as DayRecord;
+    expect(detailFor('stages', [...days.slice(0, last), low], last, { part: { kind: 'stage', stage: 'deep' } }).typical?.status).toBe('below');
+  });
+
+  it('hides the Load range while load targets are hidden', () => {
+    expect(detailFor('load', days, last, { loadTargetsHidden: true }).typical).toBeUndefined();
+    expect(detailFor('load', days, last).typical).toBeDefined();
+  });
+
+  it('links a term of a tab to that tab at Week', () => {
+    expect(detailFor('latency', days, last).href).toBe('/sleep?range=week');
+    expect(detailFor('latency', days, last - 1).href).toBe(`/sleep?range=week&day=${days[last - 1]?.day}`);
+    expect(detailFor('wearTime', days, last - 1).href).toBe('/band');
   });
 });

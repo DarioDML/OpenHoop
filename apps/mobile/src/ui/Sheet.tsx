@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode, Ref } from 'react';
+import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { useT } from '@/i18n/useT';
@@ -15,10 +15,12 @@ interface SheetProps {
   children: ReactNode;
   footer?: ReactNode;
   testID?: string;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  onScrollBeginDrag?: () => void;
+  badge?: ReactNode;
 }
 
-export function Sheet({ visible, onClose, title, subtitle, children, footer, testID, scrollRef }: SheetProps): ReactElement {
+export function Sheet({ visible, onClose, title, subtitle, children, footer, testID, scrollRef, onScrollBeginDrag, badge }: SheetProps): ReactElement {
   const { t } = useT();
   const { colors } = useTheme();
   return (
@@ -46,9 +48,12 @@ export function Sheet({ visible, onClose, title, subtitle, children, footer, tes
           <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: radius.pill, backgroundColor: colors.surface3 }} />
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
             <View style={{ flex: 1, gap: spacing.xs }}>
-              <AppText variant="h2" accessibilityRole="header">
-                {title}
-              </AppText>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: spacing.xs }}>
+                <AppText variant="h2" accessibilityRole="header" style={{ flexShrink: 1 }}>
+                  {title}
+                </AppText>
+                {badge}
+              </View>
               {subtitle === undefined ? null : (
                 <AppText variant="lead" muted>
                   {subtitle}
@@ -64,7 +69,7 @@ export function Sheet({ visible, onClose, title, subtitle, children, footer, tes
               <Icon name="close" size={20} color={colors.text} />
             </Pressable>
           </View>
-          <ScrollView ref={scrollRef} style={{ flexShrink: 1 }} contentContainerStyle={{ gap: spacing.lg }} keyboardShouldPersistTaps="handled">
+          <ScrollView ref={scrollRef} onScrollBeginDrag={onScrollBeginDrag} style={{ flexShrink: 1 }} contentContainerStyle={{ gap: spacing.lg }} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
           {footer}

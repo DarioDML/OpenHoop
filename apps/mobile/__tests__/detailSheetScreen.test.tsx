@@ -5,10 +5,13 @@ import { Pressable, ScrollView, StyleSheet, type ViewStyle } from 'react-native'
 
 import { mainNightSpan } from '@/data/dailyDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
+import { sleepStress } from '@/data/sleepDerived';
+import { TERM_IDS } from '@/data/terms';
 import type { Language } from '@/data/types';
 import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { MetricTile } from '@/ui/MetricTile';
+import { formatNumber } from '@/lib/format';
 import { StatRow } from '@/ui/daily/bits';
 import { ContributorRow } from '@/ui/readiness/ContributorRow';
 import { TimeInStage } from '@/ui/sleep/TimeInStage';
@@ -63,7 +66,7 @@ function Open({ target, mode = 'detail' }: { target: ExplainTarget; mode?: 'deta
   return <Pressable testID="open" onPress={() => (mode === 'detail' ? explain.detail(target) : explain.about(target))} />;
 }
 
-const hrvValue = String(lastDay.hrv.value);
+const hrvValue = formatNumber(lastDay.hrv.value ?? 0, 0, 'en');
 const hrv: ExplainTarget = { term: 'hrv', index: last, shown: { value: hrvValue, unit: 'ms', reason: null } };
 
 beforeEach(() => {
@@ -92,7 +95,7 @@ describe('detail sheet', () => {
   });
 
   it('tapping a name opens at "What it is"', async () => {
-    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear();
     await render(wrap(<MetricName target={hrv} testID="name-hrv" />));
     await fireEvent.press(screen.getByTestId('name-hrv'));
     const what = screen.getByTestId('detail-what');
@@ -104,7 +107,7 @@ describe('detail sheet', () => {
   });
 
   it('opens at the top when the value is tapped', async () => {
-    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear();
     await render(wrap(<Open target={hrv} />));
     await fireEvent.press(screen.getByTestId('open'));
     await act(async () => {
@@ -120,13 +123,21 @@ describe('detail sheet', () => {
     expect(screen.queryByTestId('about-sheet')).toBeNull();
   });
 
+  it('a tile with no value keeps its page link, from the why sheet', async () => {
+    await render(wrap(<MetricTile label="Steps" value={null} reason="no-data" level="A" explain={{ term: 'steps', index: last }} href="/training/steps" testID="tile-steps" />));
+    await fireEvent.press(screen.getByTestId('tile-steps'));
+    await fireEvent.press(screen.getByTestId('why-open'));
+    expect(mockPush).toHaveBeenCalledWith('/training/steps');
+    expect(screen.queryByTestId('why-sheet')).toBeNull();
+  });
+
   it('a tile opens the sheet with value, typical range, last 7, level and its page link', async () => {
     await render(wrap(<MetricTile label="HRV" value={lastDay.hrv.value} unit="ms" level="B" explain={{ term: 'hrv', index: last }} href="/health/vital/hrv" testID="tile-hrv" />));
     await fireEvent.press(screen.getByTestId('tile-hrv'));
     expect(mockPush).not.toHaveBeenCalled();
     const sheet = within(screen.getByTestId('about-sheet'));
     expect(within(sheet.getByTestId('about-shown')).getByText(hrvValue)).toBeTruthy();
-    expect(sheet.getByTestId('detail-typical')).toHaveTextContent(/^. typical \d+–\d+$/);
+    expect(sheet.getByTestId('detail-typical')).toHaveTextContent(/typical \d+–\d+$/);
     expect(sheet.getByText('Last 7 nights')).toBeTruthy();
     expect(sheet.getByTestId('detail-last7-caption')).toHaveTextContent(/Shaded = your typical range · \d of \d nights inside it/);
     expect(sheet.getByTestId('detail-level')).toHaveTextContent('Level B');
@@ -141,7 +152,7 @@ describe('detail sheet', () => {
         <StatRow
           label="Resting heart rate"
           value="52 bpm"
-          href={{ pathname: '/health/vital/resting-heart-rate', params: { day: '2026-11-20' } }}
+          href="/health/vital/resting-heart-rate?day=2026-11-20"
           explain={{ term: 'restingHr', index: last, shown: { value: '52 bpm', unit: '', reason: null } }}
           testID="vital-rhr"
         />,
@@ -149,7 +160,7 @@ describe('detail sheet', () => {
     );
     await fireEvent.press(screen.getByTestId('vital-rhr'));
     await fireEvent.press(screen.getByTestId('detail-open'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/health/vital/resting-heart-rate', params: { day: '2026-11-20' } });
+    expect(mockPush).toHaveBeenCalledWith('/health/vital/resting-heart-rate?day=2026-11-20');
   });
 
   it('a readiness contributor row opens the sheet and links on to the vital page', async () => {
@@ -186,10 +197,12 @@ describe('detail sheet', () => {
     expect(sources.getByText('0:21')).toBeTruthy();
     expect(sources.getByText('Outside workouts')).toBeTruthy();
     expect(sources.getByText('0:04')).toBeTruthy();
+    await fireEvent.press(sources.getByTestId('detail-zone-source-0'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/activity/details', params: { day: day.day, index: '0' } });
   });
 
   it('the Training steps tile opens the sheet and keeps its page link', async () => {
-    await render(wrap(<StepsTile steps={{ steps: 8000, source: 'band' }} goal={10000} href="/training/steps" index={last} />));
+    await render(wrap(<StepsTile steps={{ day: lastDay.day, steps: 8000, source: 'band', origins: [] }} goal={10000} href="/training/steps" index={last} />));
     await fireEvent.press(screen.getByTestId('steps-card'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('detail-open'));
@@ -200,7 +213,8 @@ describe('detail sheet', () => {
     await render(wrap(<Open target={{ term: 'disturbances', index: last, shown: { value: '1', unit: null, reason: null } }} />));
     await fireEvent.press(screen.getByTestId('open'));
     const when = await screen.findByTestId('detail-wake-times');
-    expect(within(when).getByText('When')).toBeTruthy();
+    expect(within(screen.getByTestId('detail-wake-section')).getByText('When')).toBeTruthy();
+    expect(screen.getByTestId('detail-caption')).toHaveTextContent('1 wake-up of 5 min or more');
     expect(within(when).getAllByTestId(/^detail-wake-\d+$/)).toHaveLength(1);
   });
 
@@ -226,13 +240,62 @@ describe('detail sheet', () => {
     expect(screen.getByTestId('detail-no-history')).toBeTruthy();
   });
 
+  it('reads the sleep stress of each night', async () => {
+    const heartRateBetween = async (from: number): Promise<{ t: number; hr: number }[]> => Array.from({ length: 24 }, (_, i) => ({ t: from + i * 300, hr: i % 6 === 0 ? 90 : 55 }));
+    const pct = sleepStress(await heartRateBetween(0))?.pct;
+    await render(wrap(<Open target={{ term: 'sleepStress', index: last, shown: { value: String(pct), unit: '%', reason: null } }} />, 'en', { heartRateBetween }));
+    await fireEvent.press(screen.getByTestId('open'));
+    const chart = await screen.findByTestId('detail-last7-chart');
+    expect(chart.props.accessibilityLabel).toContain(` ${pct}`);
+    expect(screen.getByTestId('detail-last7-caption')).toHaveTextContent('7 of 7 nights recorded');
+  });
+
+  it('opens the sheet of the asked day', async () => {
+    const OpenDay = () => {
+      const explain = useExplain();
+      return <Pressable testID="open" onPress={() => explain.detail({ term: 'hrv', index: last, shown: null }, { day: days[last - 3]?.day })} />;
+    };
+    await render(wrap(<OpenDay />));
+    await fireEvent.press(screen.getByTestId('open'));
+    await fireEvent.press(screen.getByTestId('detail-open'));
+    expect(mockPush).toHaveBeenCalledWith(`/health/vital/hrv?day=${days[last - 3]?.day}`);
+  });
+
+  it('names the range, not the night, for an average over a range', async () => {
+    await render(wrap(<MetricTile label="Consistency" value={70} level="B" explain={{ term: 'consistency', index: last, label: 'Average over the range' }} testID="tile-avg" />));
+    await fireEvent.press(screen.getByTestId('tile-avg'));
+    expect(screen.getByTestId('detail-label')).toHaveTextContent('Average over the range');
+    expect(screen.queryByTestId('detail-typical')).toBeNull();
+  });
+
+  it('a heart-rate tile opens its own sheet and links to the heart rate page', async () => {
+    await render(wrap(<Open target={{ term: 'heartRate', index: last, part: { kind: 'heartRate', stat: 'max' }, shown: { value: '150', unit: 'bpm', reason: null } }} />));
+    await fireEvent.press(screen.getByTestId('open'));
+    expect(within(screen.getByTestId('about-sheet')).getByText('Heart rate · Highest')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('detail-open'));
+    expect(mockPush).toHaveBeenCalledWith('/health/heart-rate');
+  });
+
+  it('every term opens in both languages with no days, one day and all days', async () => {
+    for (const language of ['en', 'nl'] as const) {
+      for (const set of [[], [lastDay], days]) {
+        for (const term of TERM_IDS) {
+          const view = await render(wrap(<Open target={{ term, index: set.length - 1, shown: null }} />, language, { days: set }));
+          await fireEvent.press(screen.getByTestId('open'));
+          expect(screen.getByTestId('about-sheet')).toBeTruthy();
+          await view.unmount();
+        }
+      }
+    }
+  }, 60_000);
+
   it('speaks Dutch', async () => {
     await render(wrap(<Open target={hrv} />, 'nl'));
     await fireEvent.press(screen.getByTestId('open'));
     const sheet = within(screen.getByTestId('about-sheet'));
     expect(sheet.getByText('Afgelopen 7 nachten')).toBeTruthy();
     expect(sheet.getByText('Wat het is')).toBeTruthy();
-    expect(sheet.getByTestId('detail-typical')).toHaveTextContent(/gebruikelijk/);
+    expect(sheet.getByTestId('detail-typical')).toHaveTextContent(/gangbaar/);
   });
 
   it('holds at 360 dp with 1.3x text: the value row wraps and the links stack', async () => {
@@ -240,9 +303,9 @@ describe('detail sheet', () => {
     await render(wrap(<Open target={hrv} />, 'nl'));
     await fireEvent.press(screen.getByTestId('open'));
     const row = StyleSheet.flatten<ViewStyle>(screen.getByTestId('detail-value-row').props.style);
-    expect(row.flexWrap).toBe('wrap');
+    expect(row?.flexWrap).toBe('wrap');
     const links = StyleSheet.flatten<ViewStyle>(screen.getByTestId('detail-links').props.style);
-    expect(links.flexDirection).toBe('column');
+    expect(links?.flexDirection).toBe('column');
     expect(screen.getByTestId('detail-open')).toBeTruthy();
   });
 });

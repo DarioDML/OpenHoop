@@ -70,7 +70,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
         <MetricTile
           {...tile}
           testID="stat-consistency"
-          explain={{ term: 'consistency', index }}
+          explain={{ term: 'consistency', index, label: t('sleepTrends.average') }}
           label={termName('consistency', t)}
           value={stats.consistency}
           reason={missing}
@@ -82,7 +82,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
         <MetricTile
           {...tile}
           testID="stat-efficiency"
-          explain={{ term: 'efficiency', index }}
+          explain={{ term: 'efficiency', index, label: t('sleepTrends.average') }}
           label={termName('efficiency', t)}
           value={stats.efficiency}
           reason="no-sleep"
@@ -94,7 +94,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
         <MetricTile
           {...tile}
           testID="stat-debt"
-          explain={{ term: 'sleepDebt', index }}
+          explain={{ term: 'sleepDebt', index, label: t('sleepTrends.latest') }}
           label={termName('sleepDebt', t)}
           value={stats.debtS}
           reason={missing}
@@ -106,7 +106,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
         <MetricTile
           {...tile}
           testID="stat-restorative"
-          explain={{ term: 'restorative', index }}
+          explain={{ term: 'restorative', index, label: t('sleepTrends.average') }}
           label={termName('restorative', t)}
           value={stats.restorative}
           reason={slice.some((d) => d.sleep.stages?.totals) ? 'missing-signal' : 'no-sleep'}

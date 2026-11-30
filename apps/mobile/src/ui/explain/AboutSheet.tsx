@@ -1,18 +1,22 @@
+import type { DayRecord, StageEpochRow } from '@openhoop/core';
 import { router, type Href } from 'expo-router';
-import { useRef, type ReactElement } from 'react';
-import { Pressable, ScrollView, View, type LayoutChangeEvent } from 'react-native';
+import { useRef, type ComponentRef, type ReactElement } from 'react';
+import { Pressable, View, type LayoutChangeEvent, type ScrollView } from 'react-native';
 
 import { stepsForDay } from '@/data/activityDerived';
 import { calculationOptions, choiceForTerm } from '@/data/calculationChoice';
 import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS } from '@/data/derived';
-import { detailFor, type DetailContent, type DetailPart } from '@/data/detailSheet';
+import { detailFor, type DetailContent, type DetailPart, type WeekPage } from '@/data/detailSheet';
 import { caloriesForDay } from '@/data/energyDerived';
 import type { MissingExplanation } from '@/data/explainMissing';
+import { loadTargetsHidden } from '@/data/pregnancyPrefs';
+import { autoFloors, customFloors, zoneRanges, zoneReference } from '@/data/profile';
 import { buildingProgress } from '@/data/progress';
+import { asleepFromTotals, wakeBouts } from '@/data/sleepDerived';
 import { TERMS, basisKey, termFull, termName, type TermId, type TermSpec } from '@/data/terms';
 import { useWeightKg } from '@/data/useWeight';
-import { countKey } from '@/i18n';
+import { countKey, type TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
@@ -24,11 +28,12 @@ import { useLayout } from '@/ui/layout';
 import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { Sheet } from '@/ui/Sheet';
+import { stageTotalS } from '@/ui/StageSplit';
 import { stageLabel } from '@/ui/sleep/stageLabel';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
-import { Last7Card, StageTiming, WakeTimes, ZoneSources, useDetailEpochs } from './DetailSections';
-import type { DetailFocus, ExplainFacts, ExplainShown, ExplainTarget } from './ExplainProvider';
+import { LONG_WAKE_S, Last7Card, SectionCard, StageTiming, WakeTimes, ZoneSources, useDetailSignals } from './DetailSections';
+import { useExplain, type DetailFocus, type ExplainFacts, type ExplainShown, type ExplainTarget } from './ExplainProvider';
 import { ProgressDots } from './ProgressDots';
 import { missingStatus } from './whyText';
 
@@ -40,6 +45,7 @@ interface Props {
 }
 
 const RANGE_TERMS: readonly TermId[] = ['hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp'];
+const WEEK_PAGE_KEYS: Readonly<Record<WeekPage, TranslationKey>> = { sleep: 'tabs.sleep', training: 'tabs.training', readiness: 'score.readiness' };
 const HR_STAT_KEYS = { min: 'loadx.hr.min', avg: 'loadx.hr.avg', max: 'loadx.hr.max' } as const;
 
 function FactsCard({ facts }: { facts: ExplainFacts }): ReactElement {
@@ -135,56 +141,80 @@ export const AboutSheet = DetailSheet;
 
 function partName(t: TFunction, term: TermId, part: DetailPart | undefined): string {
   if (part?.kind === 'stage') return t(stageLabel(part.stage));
-  if (part?.kind === 'zone') return t('zone.label', { zone: part.zone + 1 });
+  if (part?.kind === 'zone') return t('detail.zone', { zone: part.zone + 1 });
   if (part?.kind === 'heartRate') return `${termName(term, t)} · ${t(HR_STAT_KEYS[part.stat])}`;
   return termName(term, t);
 }
 
 function shownFrom(target: ExplainTarget, content: DetailContent, unit: string | null): ExplainShown | null {
-  if (target.shown !== null) return target.shown;
+  if (target.shown !== null || target.glossary === true) return target.shown;
   return content.value === null ? null : { value: content.value, unit, reason: null };
 }
 
-function typicalLabel(t: TFunction, content: DetailContent): { label: string; tone: 'positive' | 'warning' | 'neutral' } | null {
-  const typical = content.typical;
-  if (typical === undefined) return null;
-  const mark = typical.inRange === null ? '·' : typical.inRange ? '✓' : '!';
-  return { label: `${mark} ${t('detail.typical', { low: typical.low, high: typical.high })}`, tone: typical.inRange === null ? 'neutral' : typical.inRange ? 'positive' : 'warning' };
+function useZoneBpm(part: DetailPart | undefined): string | null {
+  const { days, profile, observedMaxHr, algoChoices } = useAppData();
+  const nowS = useExplain().nowS();
+  if (part?.kind !== 'zone') return null;
+  const reference = zoneReference(days, profile, nowS, observedMaxHr, algoChoices);
+  const floors = customFloors(profile) ?? autoFloors(reference);
+  const range = floors === null ? undefined : zoneRanges(floors, reference.max)[part.zone];
+  if (range === undefined) return null;
+  return range.high === null ? `≥${range.low}` : `${range.low}–${range.high}`;
 }
 
-function MetricDetail({ target, missing, focus, onClose }: Required<Pick<Props, 'focus'>> & Props): ReactElement {
+function captionFor(t: TFunction, target: ExplainTarget, day: DayRecord | undefined, epochs: readonly StageEpochRow[], zoneBpm: string | null): string | null {
+  const { part } = target;
+  if (part?.kind === 'zone') return zoneBpm === null ? null : t('detail.zoneBpm', { range: zoneBpm });
+  const totals = day?.sleep.stages?.totals ?? null;
+  if (part?.kind === 'stage' && totals !== null) {
+    const whole = part.stage === 'wake' ? stageTotalS(totals) : asleepFromTotals(totals);
+    if (whole <= 0) return null;
+    return t(part.stage === 'wake' ? 'lastNight.wakePct' : 'lastNight.stagePct', { pct: Math.round((totals[part.stage] / whole) * 100) });
+  }
+  if (target.term !== 'disturbances') return null;
+  const long = wakeBouts(epochs).filter((bout) => bout.end - bout.start >= LONG_WAKE_S).length;
+  return long === 0 ? null : t(countKey(long, 'detail.wakeCaption.one', 'detail.wakeCaption.other'), { count: long });
+}
+
+function MetricDetail({ target, missing, focus, onClose }: Props & { focus: DetailFocus }): ReactElement {
   const { t, language } = useT();
+  const { colors } = useTheme();
   const { narrow } = useLayout();
   const units = useUnits();
-  const { days, algoChoices, userData, profile, healthConnect } = useAppData();
+  const { days, algoChoices, userData, profile, healthConnect, cycle } = useAppData();
   const weightKg = useWeightKg();
-  const scroll = useRef<ScrollView>(null);
-  const scrolled = useRef(false);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const dragged = useRef(false);
+  const signals = useDetailSignals(target.term, days, target.index);
+  const { part } = target;
+  const zoneBpm = useZoneBpm(part);
   const spec = TERMS[target.term];
-  const part = target.part;
-  const epochs = useDetailEpochs(target.term, days, target.index);
   const content = detailFor(target.term, days, target.index, {
     language,
     units,
     part,
-    epochs: epochs.byDay,
+    epochs: signals.epochs,
+    sleepStress: signals.sleepStress,
     calories: (d) => caloriesForDay(d, userData, weightKg, profile).estimate?.totalKcal ?? null,
     steps: (d) => stepsForDay(d, healthConnect.state.steps).steps,
+    loadTargetsHidden: loadTargetsHidden(userData.pregnancyPrefs, cycle),
   });
   const day = days[target.index];
-  const unit = content.unit === null ? null : unitText(content.unit, units, t);
-  const shown = shownFrom(target, content, unit);
+  const epochs = day === undefined ? [] : (signals.epochs.get(day.day) ?? []);
+  const shown = shownFrom(target, content, content.unit === null ? null : unitText(content.unit, units, t));
   const name = partName(t, target.term, part);
-  const typical = shown?.value === null ? null : typicalLabel(t, content);
+  const { typical } = content;
+  const showTypical = typical !== undefined && shown !== null && shown.value !== null && target.label === undefined;
   const rangeProgress = RANGE_TERMS.includes(target.term) ? buildingProgress('normalRange', days, target.index) : null;
   const last = target.index === days.length - 1;
-  const night = spec.window === 'night';
-  const label = night ? t('explain.yourNight') : last ? t('explain.today') : t('explain.thatDay');
+  const label = target.label ?? (spec.window === 'night' ? t('explain.yourNight') : last ? t('explain.today') : t('explain.thatDay'));
+  const caption = target.label === undefined ? captionFor(t, target, day, epochs, zoneBpm) : null;
   const choice = choiceForTerm(target.term);
   const inUse = choice === null ? null : (calculationOptions(choice, algoChoices).find((o) => o.active) ?? null);
   const basis = inUse === null ? basisKey(spec, days[target.index] ?? days[days.length - 1]) : null;
-  const href = target.href ?? content.href;
-  const dayEpochs = day === undefined ? null : (epochs.byDay.get(day.day) ?? null);
+  const href = target.href === undefined ? content.href : target.href;
+  const linkLabel = target.href === undefined && content.weekOf !== null ? t('detail.openWeek', { page: t(WEEK_PAGE_KEYS[content.weekOf]) }) : t('detail.open', { name });
+  const level = target.level ?? content.level;
 
   const go = (to: Href): void => {
     onClose();
@@ -192,31 +222,60 @@ function MetricDetail({ target, missing, focus, onClose }: Required<Pick<Props, 
   };
 
   const onWhatLayout = (event: LayoutChangeEvent): void => {
-    if (focus !== 'whatItIs' || scrolled.current) return;
-    scrolled.current = true;
-    scroll.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: false });
+    if (focus === 'whatItIs' && !dragged.current) scroll.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: false });
   };
 
   return (
-    <Sheet visible onClose={onClose} title={name} subtitle={t(termFull(target.term))} testID="about-sheet" scrollRef={scroll}>
+    <Sheet
+      visible
+      onClose={onClose}
+      title={name}
+      subtitle={t(termFull(target.term))}
+      badge={
+        level === null ? undefined : (
+          <View testID="detail-level">
+            <ParityBadge level={level} long />
+          </View>
+        )
+      }
+      testID="about-sheet"
+      scrollRef={scroll}
+      onScrollBeginDrag={() => {
+        dragged.current = true;
+      }}>
       {shown === null ? null : (
-        <Card style={{ gap: spacing.sm }} testID="about-shown">
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }} testID="detail-value-row">
-            <AppText variant="capSmall" muted>
-              {label}
-            </AppText>
-            {shown.value !== null ? (
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, flexShrink: 1 }}>
-                <Num size={34}>{shown.value}</Num>
-                {shown.unit === null || shown.unit === '' ? null : (
-                  <AppText variant="body" muted>
-                    {shown.unit}
-                  </AppText>
-                )}
-              </View>
+        <View style={{ gap: spacing.sm }} testID="about-shown">
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }} testID="detail-value-row">
+            <View style={{ gap: 6, flexShrink: 1 }}>
+              {shown.value === null ? null : (
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs }}>
+                  <Num size={64} adjustsFontSizeToFit style={{ flexShrink: 1 }} testID="detail-value">
+                    {shown.value}
+                  </Num>
+                  {shown.unit === null || shown.unit === '' ? null : (
+                    <AppText variant="h2" color={colors.textMuted} style={{ fontWeight: '400', flexShrink: 0 }}>
+                      {shown.unit}
+                    </AppText>
+                  )}
+                </View>
+              )}
+              <AppText variant="label" muted testID="detail-label">
+                {label}
+              </AppText>
+              {caption === null ? null : (
+                <AppText variant="label" muted testID="detail-caption">
+                  {caption}
+                </AppText>
+              )}
+            </View>
+            {showTypical ? (
+              <Chip
+                label={t(`detail.typical.${typical.status ?? 'none'}`, { low: typical.low, high: typical.high })}
+                tone={typical.status === null ? 'neutral' : typical.status === 'within' ? 'positive' : 'warning'}
+                testID="detail-typical"
+              />
             ) : null}
           </View>
-          {typical === null ? null : <Chip label={typical.label} tone={typical.tone} testID="detail-typical" />}
           {shown.value === null && missing !== null ? <AppText variant="bodyStrong">{missingStatus(t, language, missing, 'sheet')}</AppText> : null}
           {rangeProgress === null ? null : (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
@@ -226,26 +285,26 @@ function MetricDetail({ target, missing, focus, onClose }: Required<Pick<Props, 
               <ProgressDots progress={rangeProgress} />
             </View>
           )}
-        </Card>
+        </View>
       )}
-      {day !== undefined && content.extra === 'stageTiming' && part?.kind === 'stage' ? <StageTiming day={day} stage={part.stage} epochs={dayEpochs} loaded={epochs.loaded} /> : null}
-      {day !== undefined && content.extra === 'zoneSources' && part?.kind === 'zone' ? <ZoneSources day={day} zone={part.zone} /> : null}
-      {day !== undefined && content.extra === 'wakeTimes' ? <WakeTimes day={day} epochs={dayEpochs} loaded={epochs.loaded} /> : null}
-      {content.history ? (
-        <Last7Card content={content} term={target.term} name={name} night={night} noDays={days.length === 0} stage={part?.kind === 'stage' ? part.stage : null} zone={part?.kind === 'zone' ? part.zone : null} />
-      ) : (
+      {target.facts === undefined ? null : <FactsCard facts={target.facts} />}
+      {day !== undefined && content.extra === 'stageTiming' && part?.kind === 'stage' ? <StageTiming day={day} stage={part.stage} epochs={epochs} loaded={signals.loaded} /> : null}
+      {day !== undefined && content.extra === 'zoneSources' && part?.kind === 'zone' ? <ZoneSources day={day} zone={part.zone} onOpen={go} /> : null}
+      {day !== undefined && content.extra === 'wakeTimes' ? <WakeTimes day={day} epochs={epochs} loaded={signals.loaded} /> : null}
+      {target.glossary === true ? null : content.history ? (
+        <Last7Card content={content} term={target.term} part={part} name={name} noDays={days.length === 0} loaded={signals.loaded} />
+      ) : content.href === null ? null : (
         <AppText variant="label" muted testID="detail-no-history">
           {t('detail.noHistory')}
         </AppText>
       )}
-      <Card style={{ gap: spacing.sm }} testID="detail-what" onLayout={onWhatLayout}>
-        <AppText variant="capSmall" muted accessibilityRole="header">
-          {t('detail.whatItIs')}
-        </AppText>
-        <AppText variant="lead" soft>
-          {t(content.whatItIs, spec.bodyParams)}
-        </AppText>
-      </Card>
+      <View testID="detail-what" onLayout={onWhatLayout}>
+        <SectionCard title={t('detail.whatItIs')} testID="detail-what-card">
+          <AppText variant="body" soft>
+            {t(content.whatItIs, spec.bodyParams)}
+          </AppText>
+        </SectionCard>
+      </View>
       {spec.lists === null ? null : (
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           {spec.lists.map((list) => (
@@ -261,22 +320,20 @@ function MetricDetail({ target, missing, focus, onClose }: Required<Pick<Props, 
         </View>
       )}
       {choice === null || inUse === null ? null : <CalculationCard option={inUse} onChange={() => go({ pathname: '/settings/calculation', params: { metric: choice } })} />}
-      <Card tone="outline" style={{ flexDirection: narrow ? 'column' : 'row', alignItems: 'flex-start', gap: spacing.md }} testID="about-level">
-        {content.level === null ? null : <ParityBadge level={content.level} long />}
-        <View style={{ flex: narrow ? undefined : 1, gap: spacing.xs }}>
-          <AppText variant="label" muted>
-            {t(spec.method)}
+      <SectionCard title={t('detail.measured')} testID="about-level">
+        <AppText variant="label" muted>
+          {t(spec.method)}
+        </AppText>
+        {basis === null ? null : (
+          <AppText variant="caption" muted testID="about-basis">
+            {t('explain.basedOn', { sources: t(basis) })}
           </AppText>
-          {basis === null ? null : (
-            <AppText variant="caption" muted testID="about-basis">
-              {t('explain.basedOn', { sources: t(basis) })}
-            </AppText>
-          )}
-        </View>
-      </Card>
-      {href === null ? null : (
-        <View style={{ flexDirection: narrow ? 'column' : 'row', gap: spacing.md }} testID="detail-links">
-          <Button label={t('detail.open', { name })} onPress={() => go(href)} testID="detail-open" style={narrow ? undefined : { flex: 1 }} />
+        )}
+      </SectionCard>
+      {href === null && part?.kind !== 'zone' ? null : (
+        <View style={{ flexDirection: narrow ? 'column' : 'row', gap: 10 }} testID="detail-links">
+          {href === null ? null : <Button label={linkLabel} onPress={() => go(href)} testID="detail-open" style={narrow ? undefined : { flex: 1 }} />}
+          {part?.kind === 'zone' ? <Button label={t('detail.zoneLimits')} variant="secondary" onPress={() => go('/you/edit')} testID="detail-zone-limits" style={narrow ? undefined : { flex: 1 }} /> : null}
         </View>
       )}
       <Pressable accessibilityRole="link" onPress={() => go({ pathname: '/coach', params: { term: target.term } })} testID="about-coach" style={{ minHeight: 44, justifyContent: 'center' }}>

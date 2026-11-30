@@ -1,17 +1,19 @@
 import { SLEEP_STAGES, type SleepStage, type StageTotals } from '@openhoop/analytics';
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 
 import { formatHm } from '@/data/dailyDerived';
 import { asleepFromTotals, rangeFlag, typicalStageRanges, type Range } from '@/data/sleepDerived';
-import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
+import { useExplain } from '@/ui/explain/ExplainProvider';
 import { Num } from '@/ui/Num';
 import { stageColor, stageTotalS } from '@/ui/StageSplit';
 import { radius, spacing, useTheme } from '@/ui/theme';
+
+import { stageLabel } from './stageLabel';
 
 const ORDER: readonly SleepStage[] = ['wake', 'light', 'deep', 'rem'];
 const BAR_H = 10;
@@ -48,22 +50,24 @@ export function StageLegend({ testID }: { testID?: string }): ReactElement {
   );
 }
 
-function stageLabel(stage: SleepStage): TranslationKey {
-  return stage === 'deep' ? 'lastNight.deep' : `stage.${stage}`;
-}
-
-function StageRow({ stage, seconds, range, share, scaleS }: { stage: SleepStage; seconds: number; range: Range; share: string | null; scaleS: number }): ReactElement {
+function StageRow({ stage, seconds, range, share, scaleS, index }: { stage: SleepStage; seconds: number; range: Range; share: string | null; scaleS: number; index: number }): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
+  const { detail } = useExplain();
   const flag = rangeFlag(seconds, range);
   const pct = (value: number): number => Math.min(100, Math.max(0, (value / scaleS) * 100));
   const low = pct(range.low);
   const high = pct(range.high);
   return (
-    <View style={{ gap: 6 }} testID={`time-in-stage-${stage}-row`}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t(stageLabel(stage))} ${formatHm(seconds)}, ${t('lastNight.typicalRange')} ${formatHm(range.low)}–${formatHm(range.high)}`}
+      onPress={() => detail({ term: 'stages', index, part: { kind: 'stage', stage }, shown: { value: formatHm(seconds), unit: null, reason: null } })}
+      style={({ pressed }) => ({ gap: 6, minHeight: 44, opacity: pressed ? 0.7 : 1 })}
+      testID={`time-in-stage-${stage}-row`}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, flexShrink: 1 }}>
-          <AppText variant="cap">{t(stageLabel(stage))}</AppText>
+          <AppText variant="cap">{`${t(stageLabel(stage))} ›`}</AppText>
           {share === null ? null : (
             <AppText variant="caption" muted numeric testID={`time-in-stage-${stage}-share`}>
               {share}
@@ -75,8 +79,6 @@ function StageRow({ stage, seconds, range, share, scaleS }: { stage: SleepStage;
         </Num>
       </View>
       <View
-        accessible
-        accessibilityLabel={`${t(stageLabel(stage))} ${formatHm(seconds)}, ${t('lastNight.typicalRange')} ${formatHm(range.low)}–${formatHm(range.high)}`}
         style={{ height: BAR_H, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
         <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct(seconds)}%`, borderRadius: radius.pill, backgroundColor: stageColor(colors, stage) }} />
         <View style={{ position: 'absolute', left: `${low}%`, width: `${Math.max(1, high - low)}%`, top: 0, bottom: 0 }} testID={`time-in-stage-${stage}-typical`}>
@@ -88,11 +90,11 @@ function StageRow({ stage, seconds, range, share, scaleS }: { stage: SleepStage;
           {t(flag === 'above' ? 'lastNight.above' : 'lastNight.below', { low: formatHm(range.low), high: formatHm(range.high) })}
         </AppText>
       )}
-    </View>
+    </Pressable>
   );
 }
 
-export function TimeInStage({ totals, inBedS = null, testID = 'card-time-in-stage' }: { totals: StageTotals; inBedS?: number | null; testID?: string }): ReactElement {
+export function TimeInStage({ totals, index, inBedS = null, testID = 'card-time-in-stage' }: { totals: StageTotals; index: number; inBedS?: number | null; testID?: string }): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
   const ranges = typicalStageRanges(totals);
@@ -127,6 +129,7 @@ export function TimeInStage({ totals, inBedS = null, testID = 'card-time-in-stag
           range={ranges[stage]}
           share={shareOf(stage)}
           scaleS={hours * HOUR_S}
+          index={index}
         />
       ))}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

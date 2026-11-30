@@ -1,10 +1,11 @@
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatDuration } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
+import { useExplain } from '@/ui/explain/ExplainProvider';
 import { Num } from '@/ui/Num';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { displayedZones } from '@/ui/ZoneBar';
@@ -18,28 +19,31 @@ export function clockDuration(seconds: number): string {
 
 interface Props {
   zoneSeconds: ReadonlyArray<number>;
+  index: number;
   testID?: string;
 }
 
-export function ZoneRows({ zoneSeconds: raw, testID }: Props): ReactElement {
+export function ZoneRows({ zoneSeconds: raw, index, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
+  const { detail } = useExplain();
   const zones = displayedZones(raw);
   const total = zones.reduce((a, b) => a + b, 0);
   const order = [4, 3, 2, 1, 0];
   return (
-    <View testID={testID} style={{ gap: 10 }}>
+    <View testID={testID}>
       {order.map((i) => {
         const seconds = zones[i] ?? 0;
         const fraction = total > 0 ? seconds / total : 0;
         const key = ZONE_KEYS[i] ?? 'zone.1';
         return (
-          <View
+          <Pressable
             key={key}
             testID={testID === undefined ? undefined : `${testID}-${i + 1}`}
-            accessible
+            accessibilityRole="button"
             accessibilityLabel={`${t(key)} ${formatDuration(t, seconds)}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            onPress={() => detail({ term: 'zones', index, part: { kind: 'zone', zone: i }, shown: { value: clockDuration(seconds), unit: null, reason: null } })}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.7 : 1 })}>
             <AppText variant="cap" style={{ width: 28 }}>
               {t('loadScreen.zones.short', { zone: i + 1 })}
             </AppText>
@@ -51,7 +55,7 @@ export function ZoneRows({ zoneSeconds: raw, testID }: Props): ReactElement {
                 {clockDuration(seconds)}
               </Num>
             </View>
-          </View>
+          </Pressable>
         );
       })}
     </View>

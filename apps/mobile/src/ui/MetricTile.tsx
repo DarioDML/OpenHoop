@@ -32,7 +32,7 @@ interface Props {
   caption?: string;
   chip?: { label: string; tone: ChipTone } | null;
   href?: Href;
-  explain?: { term: TermId; index: number };
+  explain?: { term: TermId; index: number; label?: string };
   size?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -69,9 +69,9 @@ export function MetricTile({ label, value, level, unit, reason = null, decimals 
   const explainer = useExplain();
   const hasValue = value !== null;
   const shownValue = hasValue ? (format ? format(value) : formatNumber(value, decimals, language)) : null;
-  const target: ExplainTarget | null = explain ? { term: explain.term, index: explain.index, shown: { value: shownValue, unit: unit ?? null, reason } } : null;
+  const target: ExplainTarget | null = explain ? { ...explain, shown: { value: shownValue, unit: unit ?? null, reason }, level, ...(href === undefined ? {} : { href }) } : null;
   return (
-    <Card href={href} style={[{ gap: 6 }, style]} testID={testID} accessibilityLabel={label}>
+    <Card href={target ? undefined : href} onPress={target ? () => explainer.detail(target) : undefined} style={[{ gap: 6 }, style]} testID={testID} accessibilityLabel={label}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 24 }} testID={testID ? `${testID}-icons` : undefined}>
         <ParityBadge level={level} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>

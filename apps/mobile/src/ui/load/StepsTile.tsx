@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -7,9 +7,11 @@ import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
+import { useExplain } from '@/ui/explain/ExplainProvider';
 import { Icon } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
 import { ParityBadge } from '@/ui/ParityBadge';
+import { PARITY } from '@/ui/parity';
 import { Ring } from '@/ui/Ring';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
@@ -17,19 +19,29 @@ interface Props {
   steps: StepsDay;
   goal: number | null;
   href: Href;
+  index: number;
 }
 
-export function StepsTile({ steps, goal, href }: Props): ReactElement {
+export function StepsTile({ steps, goal, href, index }: Props): ReactElement {
   const { colors } = useTheme();
   const { t, language } = useT();
+  const { detail } = useExplain();
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const fraction = steps.steps === null || goal === null ? null : steps.steps / goal;
   return (
     <Pressable
       testID="steps-card"
-      accessibilityRole="link"
+      accessibilityRole="button"
       accessibilityLabel={termName('steps', t)}
-      onPress={() => router.push(href)}
+      onPress={() =>
+        detail({
+          term: 'steps',
+          index,
+          shown: { value: steps.steps === null ? null : fmt(steps.steps), unit: null, reason: steps.steps === null ? 'no-data' : null },
+          level: steps.source === 'healthConnect' ? 'D' : PARITY.steps,
+          href,
+        })
+      }
       style={({ pressed }) => ({ flex: 1, gap: 10, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
         <AppText variant="capSmall" muted>

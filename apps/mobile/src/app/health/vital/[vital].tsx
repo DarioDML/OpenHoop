@@ -270,12 +270,12 @@ export default function VitalScreen() {
   const derived: Derived | null = day === undefined ? null : spec.pick(day);
   const baseline = index >= 0 ? baselineAt(days, index, spec.key) : null;
   const valueText = derived?.value === null || derived === null ? null : display.text(derived.value);
-  const target: ExplainTarget = { term: spec.term, index, shown: { value: valueText, unit: display.unit, reason: derived?.reason ?? 'no-data' } };
+  const target: ExplainTarget = { term: spec.term, index, shown: { value: valueText, unit: display.unit, reason: derived?.reason ?? 'no-data' }, href: null };
   const deviation = temp && day !== undefined ? day.skinTempDeviationC : null;
   const deviationShown = deviation === null || deviation.value === null ? null : formatTemperatureDelta(deviation.value, units, language);
   const heroValue = temp ? (deviationShown?.value ?? null) : valueText;
   const heroUnit = temp ? (deviationShown?.unit ?? display.unit) : display.unit;
-  const heroTarget: ExplainTarget = temp ? { term: 'skinTempChange', index, shown: { value: heroValue, unit: heroUnit, reason: deviation?.reason ?? 'no-data' } } : target;
+  const heroTarget: ExplainTarget = temp ? { term: 'skinTempChange', index, shown: { value: heroValue, unit: heroUnit, reason: deviation?.reason ?? 'no-data' }, href: null } : target;
   const chip = statusChip(t, language, derived?.value ?? null, baseline, display, temp, units);
   const pct = percentFromBaseline(derived?.value ?? null, baseline);
 

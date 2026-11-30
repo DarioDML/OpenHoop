@@ -151,7 +151,7 @@ function AwakeCard({ day, index }: { day: DayRecord | undefined; index: number }
   return (
     <Card testID="hr-awake" style={{ gap: 4 }}>
       <MetricName
-        target={{ term: 'awakeHr', index, shown: { value: awake === null ? null : formatNumber(awake, 0, language), unit: t('unit.bpm'), reason: awake === null ? 'low-coverage' : null } }}
+        target={{ term: 'awakeHr', index, shown: { value: awake === null ? null : formatNumber(awake, 0, language), unit: t('unit.bpm'), reason: awake === null ? 'low-coverage' : null }, href: null }}
         label={termName('awakeHr', t)}
         variant="capLarge"
         testID="hr-awake-name"

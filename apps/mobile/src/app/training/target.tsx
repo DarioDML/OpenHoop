@@ -65,7 +65,7 @@ function CountedCard({ day, index, isToday }: { day: DayRecord; index: number; i
           <View key={row.testID} testID={row.testID} style={[{ gap: 4, paddingVertical: spacing.md }, i > 0 ? { borderTopWidth: 1, borderTopColor: colors.border } : null]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
               <View style={{ flexShrink: 1 }}>
-                <MetricName target={{ term: row.term, index, shown: null }} variant="label" testID={`${row.testID}-name`} />
+                <MetricName target={{ term: row.term, index, shown: null, href: null }} variant="label" testID={`${row.testID}-name`} />
               </View>
               <AppText variant="bodyStrong" numeric testID={`${row.testID}-value`}>
                 {row.value}
@@ -103,7 +103,7 @@ export default function LoadTargetScreen() {
   const view = today.view;
   const percent = view?.progress === null || view === null ? null : Math.round(view.progress * 100);
   const caption = today.live ? t('loadTarget.ring.live') : today.soFar ? t('loadTarget.ring.soFar') : calendarToday ? t('loadx.target.today') : termName('load', t);
-  const explainTarget: ExplainTarget = { term: 'loadTarget', index: today.index, shown: view === null ? null : { value: `${fmt(view.aim.low)}–${fmt(view.aim.high)}`, unit: null, reason: null } };
+  const explainTarget: ExplainTarget = { term: 'loadTarget', index: today.index, shown: view === null ? null : { value: `${fmt(view.aim.low)}–${fmt(view.aim.high)}`, unit: null, reason: null }, href: null };
   const minutes = calendarToday && view !== null && view.status === 'below' && today.value !== null ? minutesToLoad(today.value, view.aim.low, today.trainingHr, today.ref) : null;
 
   const progressText = today.targetsHidden

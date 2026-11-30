@@ -222,7 +222,7 @@ function YourNight({ day, index }: { day: DayRecord; index: number }): ReactElem
   );
 }
 
-function Stages({ day, stages }: { day: DayRecord; stages: NightStages }): ReactElement {
+function Stages({ day, index, stages }: { day: DayRecord; index: number; stages: NightStages }): ReactElement {
   const { t, reason } = useT();
   const night = mainNightSpan(day);
   const totals = day.sleep.stages?.totals ?? null;
@@ -237,7 +237,7 @@ function Stages({ day, stages }: { day: DayRecord; stages: NightStages }): React
         legend={<StageLegend testID="stage-legend" />}
       />
       {totals !== null ? (
-        <TimeInStage totals={totals} inBedS={day.sleep.inBedS} />
+        <TimeInStage totals={totals} index={index} inBedS={day.sleep.inBedS} />
       ) : (
         <Card testID="card-time-in-stage" style={{ gap: spacing.sm }}>
           <AppText variant="cap" muted accessibilityRole="header">
@@ -329,7 +329,7 @@ function SleepNeedCard({ days, index, day }: DayProps): ReactElement {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 }}>
           <View style={{ flexShrink: 1 }}>
-            <MetricName target={{ term: 'sleepNeed', index, shown: null }} label={termName('sleepNeed', t)} variant="cardTitle" muted={false} testID="need-name" />
+            <MetricName target={{ term: 'sleepNeed', index, shown: { value: need === null ? null : formatHm(need), unit: null, reason: day.sleep.need.reason }, href: '/sleep/need' }} label={termName('sleepNeed', t)} variant="cardTitle" muted={false} testID="need-name" />
           </View>
           <View testID="need-level">
             <ParityBadge level={PARITY.sleepNeed} />
@@ -587,7 +587,7 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
       </Card>
 
       <YourNight day={day} index={index} />
-      <Stages day={day} stages={stages} />
+      <Stages day={day} index={index} stages={stages} />
       <NightHeartRateCard day={day} heart={heart} stages={stages} />
       <SleepNeedCard days={days} index={index} day={day} />
       <WeekAsleep days={days} index={index} day={day} />

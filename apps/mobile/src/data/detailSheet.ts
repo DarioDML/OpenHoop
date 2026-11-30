@@ -10,9 +10,11 @@ import { displayedZones } from '@/ui/ZoneBar';
 
 import { formatWeekday } from './activityDerived';
 import { formatHm, mainNightSpan, sleepEfficiency } from './dailyDerived';
-import { addDays, baselineAt, shownLoad, visibleReadiness, type Baseline, type MetricKey } from './derived';
+import { addDays, baselineAt, rangeStatus, shownLoad, visibleReadiness, type MetricKey, type RangeStatus } from './derived';
 import { loadBandAt } from './loadDerived';
+import { eveningAwakeHr, sleepingAverage } from './nightHeartRate';
 import { RESTORATIVE_TYPICAL, fallAsleepS, hoursVsNeedPct, nightEvents, restorativePct, typicalStageRanges, type Range } from './sleepDerived';
+import { stressForDay } from './stressDerived';
 import { TERMS, type TermId } from './terms';
 import type { Language, ParityLevel, Units } from './types';
 
@@ -25,6 +27,8 @@ export interface DetailTypical {
   low: string;
   high: string;
   inRange: boolean | null;
+  status: RangeStatus | null;
+  personal: boolean;
   inside: number;
   of: number;
 }
@@ -33,19 +37,21 @@ export interface DetailPoint {
   day: string;
   label: string;
   value: number | null;
+  text: string | null;
 }
 
 export interface DetailContent {
   value: string | null;
   unit: UnitKey | null;
-  caption?: string;
   typical?: DetailTypical;
   band?: Range;
   last7: DetailPoint[];
   history: boolean;
+  chart: 'bars' | 'dots';
   whatItIs: TranslationKey;
   level: ParityLevel | null;
   href: Href | null;
+  weekOf: WeekPage | null;
   extra?: DetailExtra;
 }
 
@@ -56,6 +62,8 @@ export interface DetailOptions {
   epochs?: ReadonlyMap<string, readonly StageEpochRow[]>;
   calories?: (day: DayRecord) => number | null;
   steps?: (day: DayRecord) => number | null;
+  sleepStress?: ReadonlyMap<string, number | null>;
+  loadTargetsHidden?: boolean;
 }
 
 interface Context {
@@ -65,18 +73,33 @@ interface Context {
   epochs: ReadonlyMap<string, readonly StageEpochRow[]>;
   calories: ((day: DayRecord) => number | null) | undefined;
   steps: ((day: DayRecord) => number | null) | undefined;
+  sleepStress: ReadonlyMap<string, number | null>;
+  loadTargetsHidden: boolean;
   days: readonly DayRecord[];
 }
 
 type Shape = 'int' | 'dec1' | 'signed2' | 'hm';
-type Path = '/readiness' | '/sleep' | '/sleep/need' | '/training' | '/training/target' | '/training/steps' | '/training/calories' | '/health/heart-rate' | '/health/stress' | '/health/body-age' | '/health/vo2max' | '/band' | '/strength' | VitalPath;
+type TabPath = '/sleep' | '/training' | '/readiness';
 type VitalPath = '/health/vital/hrv' | '/health/vital/resting-heart-rate' | '/health/vital/respiratory-rate' | '/health/vital/blood-oxygen' | '/health/vital/skin-temperature';
+type DayPath = VitalPath | '/sleep/need' | '/training/target' | '/training/steps' | '/training/calories' | '/health/heart-rate' | '/health/stress';
+type PlainPath = '/band' | '/health/body-age' | '/health/vo2max' | '/strength';
+type Path = TabPath | DayPath | PlainPath;
+
+const PLAIN_PATHS = ['/band', '/health/body-age', '/health/vo2max', '/strength'] as const;
+const WEEK_PAGES = { '/sleep': 'sleep', '/training': 'training', '/readiness': 'readiness' } as const;
+
+export type WeekPage = (typeof WEEK_PAGES)[TabPath];
+
+const isTabPath = (path: Path): path is TabPath => path in WEEK_PAGES;
+const isPlainPath = (path: Path): path is PlainPath => PLAIN_PATHS.some((plain) => plain === path);
 
 interface Spec {
   of?: (day: DayRecord, ctx: Context, index: number) => number | null;
   shape: Shape;
   unit: UnitKey | null;
   typical?: (days: readonly DayRecord[], index: number, ctx: Context) => Range | null;
+  population?: boolean;
+  dots?: boolean;
   path: Path | null;
   extra?: DetailExtra;
 }
@@ -89,7 +112,7 @@ const hours = (seconds: number | null | undefined): number | null => (seconds ==
 const baseline =
   (key: MetricKey) =>
   (days: readonly DayRecord[], index: number): Range | null => {
-    const b: Baseline | null = baselineAt(days, index, key);
+    const b = baselineAt(days, index, key);
     return b === null ? null : { low: b.low, high: b.high };
   };
 
@@ -126,12 +149,12 @@ const NO_HISTORY = (path: Path | null): Spec => ({ shape: 'int', unit: null, pat
 
 const SPECS: Readonly<Record<TermId, Spec>> = {
   readiness: { of: (d) => visibleReadiness(d).value, shape: 'int', unit: 'unit.percent', path: '/readiness' },
-  hrv: { of: (d) => d.hrv.value, shape: 'int', unit: 'unit.ms', typical: baseline('hrv'), path: '/health/vital/hrv' },
+  hrv: { of: (d) => d.hrv.value, shape: 'int', unit: 'unit.ms', typical: baseline('hrv'), dots: true, path: '/health/vital/hrv' },
   hrvTrend: NO_HISTORY('/health/vital/hrv'),
-  restingHr: { of: (d) => d.restingHr.value, shape: 'int', unit: 'unit.bpm', typical: baseline('restingHr'), path: '/health/vital/resting-heart-rate' },
-  respiratoryRate: { of: (d) => d.respiratoryRate.value, shape: 'dec1', unit: 'unit.perMin', typical: baseline('respiratoryRate'), path: '/health/vital/respiratory-rate' },
-  beatQuality: { of: (d) => d.hrvBeatsRejected?.value ?? null, shape: 'int', unit: 'unit.percent', path: '/health/vital/hrv' },
-  spo2: { of: (d) => d.spo2.value, shape: 'dec1', unit: 'unit.percent', typical: baseline('spo2'), path: '/health/vital/blood-oxygen' },
+  restingHr: { of: (d) => d.restingHr.value, shape: 'int', unit: 'unit.bpm', typical: baseline('restingHr'), dots: true, path: '/health/vital/resting-heart-rate' },
+  respiratoryRate: { of: (d) => d.respiratoryRate.value, shape: 'dec1', unit: 'unit.perMin', typical: baseline('respiratoryRate'), dots: true, path: '/health/vital/respiratory-rate' },
+  beatQuality: { of: (d) => (d.hrvBeatsRejected?.value == null ? null : Math.round(d.hrvBeatsRejected.value * 100)), shape: 'int', unit: 'unit.percent', path: '/health/vital/hrv' },
+  spo2: { of: (d) => d.spo2.value, shape: 'dec1', unit: 'unit.percent', typical: baseline('spo2'), dots: true, path: '/health/vital/blood-oxygen' },
   skinTemp: {
     of: (d, ctx) => (d.skinTempC.value === null ? null : temperatureIn(d.skinTempC.value, ctx.units)),
     shape: 'dec1',
@@ -142,9 +165,10 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
       const shown = temperatureRangeIn(b, ctx.units);
       return { low: shown.low, high: shown.high };
     },
+    dots: true,
     path: '/health/vital/skin-temperature',
   },
-  skinTempChange: { of: (d, ctx) => (d.skinTempDeviationC.value === null ? null : temperatureDeltaIn(d.skinTempDeviationC.value, ctx.units)), shape: 'signed2', unit: 'temperature', path: '/health/vital/skin-temperature' },
+  skinTempChange: { of: (d, ctx) => (d.skinTempDeviationC.value === null ? null : temperatureDeltaIn(d.skinTempDeviationC.value, ctx.units)), shape: 'signed2', unit: 'temperature', dots: true, path: '/health/vital/skin-temperature' },
   offNight: NO_HISTORY('/readiness'),
   normalRange: NO_HISTORY(null),
   sleepScore: { of: (d) => d.sleep.score.value, shape: 'int', unit: 'unit.percent', typical: baseline('sleepScore'), path: '/sleep' },
@@ -157,11 +181,11 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
   consistency: { of: (d) => (d.sleep.consistency.value === null ? null : Math.round(d.sleep.consistency.value)), shape: 'int', unit: 'unit.percent', path: '/sleep' },
   sleepRegularity: { of: (d) => (d.sleep.regularity?.value == null ? null : Math.round(d.sleep.regularity.value)), shape: 'int', unit: null, path: '/sleep' },
   efficiency: { of: (d) => sleepEfficiency(d), shape: 'int', unit: 'unit.percent', path: '/sleep' },
-  sleepStress: NO_HISTORY('/sleep'),
+  sleepStress: { of: (d, ctx) => ctx.sleepStress.get(d.day) ?? null, shape: 'int', unit: 'unit.percent', path: '/sleep' },
   hrDip: { of: (d) => (d.sleep.hrDip?.value == null ? null : Math.round(d.sleep.hrDip.value)), shape: 'int', unit: 'unit.percent', path: '/sleep' },
-  eveningHr: NO_HISTORY('/sleep'),
-  sleepingHr: NO_HISTORY('/sleep'),
-  restorative: { of: (d) => restorativePct(d.sleep.stages?.totals), shape: 'int', unit: 'unit.percent', typical: () => ({ ...RESTORATIVE_TYPICAL }), path: '/sleep' },
+  eveningHr: { of: (d, ctx) => eveningAwakeHr(ctx.days, d), shape: 'int', unit: 'unit.bpm', dots: true, path: '/sleep' },
+  sleepingHr: { of: (d, ctx) => sleepingAverage(eveningAwakeHr(ctx.days, d), d.sleep.hrDip?.value ?? null, null), shape: 'int', unit: 'unit.bpm', dots: true, path: '/sleep' },
+  restorative: { of: (d) => restorativePct(d.sleep.stages?.totals), shape: 'int', unit: 'unit.percent', typical: () => ({ ...RESTORATIVE_TYPICAL }), population: true, path: '/sleep' },
   latency: {
     of: (d, ctx) => {
       const s = fallAsleepS(d.sleep.periods) ?? eventsOf(d, ctx)?.latencyS ?? null;
@@ -187,23 +211,30 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
       const range = typicalStageRanges(totals)[stage];
       return { low: range.low / HOUR_S, high: range.high / HOUR_S };
     },
+    population: true,
     path: '/sleep',
     extra: 'stageTiming',
   },
-  load: { of: (_d, ctx, i) => toDisplayLoadOrNull(shownLoad(ctx.days, i).value), shape: 'int', unit: null, typical: (days, index) => {
-    const band = loadBandAt(days, index);
-    return band === null ? null : displayLoadRange(band.low, band.high);
-  }, path: '/training' },
+  load: {
+    of: (_d, ctx, i) => toDisplayLoadOrNull(shownLoad(ctx.days, i).value),
+    shape: 'int',
+    unit: null,
+    typical: (days, index, ctx) => {
+      const band = ctx.loadTargetsHidden ? null : loadBandAt(days, index);
+      return band === null ? null : displayLoadRange(band.low, band.high);
+    },
+    path: '/training',
+  },
   loadTarget: NO_HISTORY('/training/target'),
   loadTrend: NO_HISTORY('/training'),
   loadMaxHr: { of: (d) => d.loadMaxHr?.value ?? null, shape: 'int', unit: 'unit.bpm', path: '/training/target' },
-  loadDose: NO_HISTORY('/training/target'),
+  loadDose: { of: (d) => d.loadDose?.value ?? null, shape: 'int', unit: null, path: '/training/target' },
   validMinutes: { of: (d) => d.loadValidMinutes ?? null, shape: 'int', unit: 'lastNight.minUnit', path: '/training/target' },
   workoutTrigger: NO_HISTORY('/training'),
   zones: { of: (d, ctx) => hours(zoneSecondsOf(d, ctx)), shape: 'hm', unit: null, path: '/training', extra: 'zoneSources' },
   hrRecovery: NO_HISTORY('/training'),
   maxHrObserved: NO_HISTORY('/training/target'),
-  stress: NO_HISTORY('/health/stress'),
+  stress: { of: (d) => stressForDay(d).latest?.score ?? null, shape: 'dec1', unit: null, path: '/health/stress' },
   calories: { of: (d, ctx) => ctx.calories?.(d) ?? null, shape: 'int', unit: 'calories.unit', path: '/training/calories' },
   steps: { of: (d, ctx) => (ctx.steps === undefined ? d.steps : ctx.steps(d)), shape: 'int', unit: null, path: '/training/steps' },
   cadence: NO_HISTORY('/training'),
@@ -229,22 +260,30 @@ function format(value: number, shape: Shape, language: Language): string {
   }
 }
 
+/** A term that lives on a tab links to that tab at Week, its longer history; any other term links to its own page. */
 function hrefFor(path: Path | null, days: readonly DayRecord[], index: number): Href | null {
-  if (path === null) return null;
-  const day = days[index];
-  if (day === undefined || index === days.length - 1) return path;
-  return { pathname: path, params: { day: day.day } };
+  if (path === null || isPlainPath(path)) return path;
+  const day = index === days.length - 1 ? undefined : days[index]?.day;
+  if (isTabPath(path)) return day === undefined ? `${path}?range=week` : `${path}?range=week&day=${day}`;
+  return day === undefined ? path : `${path}?day=${day}`;
+}
+
+/** A fixed adult range scales with each night, so every night is held to its own; a personal baseline is the viewed day's. */
+function insideOwnRange(point: DetailPoint & { value: number }, spec: Spec, band: Range, days: readonly DayRecord[], ctx: Context): boolean {
+  const own = spec.population === true ? (spec.typical?.(days, days.findIndex((d) => d.day === point.day), ctx) ?? band) : band;
+  return point.value >= own.low && point.value <= own.high;
 }
 
 function lastSeven(spec: Spec, days: readonly DayRecord[], index: number, ctx: Context): DetailPoint[] {
   const end = days[index]?.day ?? null;
   return Array.from({ length: LAST_COUNT }, (_, i) => {
-    if (end === null) return { day: '', label: '', value: null };
+    if (end === null) return { day: '', label: '', value: null, text: null };
     const day = addDays(end, i - (LAST_COUNT - 1));
     const at = days.findIndex((d) => d.day === day);
     const record = at < 0 ? undefined : days[at];
     const value = record === undefined || spec.of === undefined ? null : spec.of(record, ctx, at);
-    return { day, label: formatWeekday(day, ctx.language), value: value !== null && Number.isFinite(value) ? value : null };
+    const shown = value !== null && Number.isFinite(value) ? value : null;
+    return { day, label: formatWeekday(day, ctx.language), value: shown, text: shown === null ? null : format(shown, spec.shape, ctx.language) };
   });
 }
 
@@ -256,6 +295,8 @@ export function detailFor(term: TermId, days: readonly DayRecord[], index: numbe
     epochs: options.epochs ?? new Map(),
     calories: options.calories,
     steps: options.steps,
+    sleepStress: options.sleepStress ?? new Map(),
+    loadTargetsHidden: options.loadTargetsHidden ?? false,
     days,
   };
   const spec = SPECS[term];
@@ -271,9 +312,11 @@ export function detailFor(term: TermId, days: readonly DayRecord[], index: numbe
     unit: spec.unit,
     last7,
     history: spec.of !== undefined,
+    chart: spec.dots === true ? 'dots' : 'bars',
     whatItIs: termSpec.body,
     level: termSpec.level,
     href: hrefFor(spec.path, days, index),
+    weekOf: spec.path !== null && isTabPath(spec.path) ? WEEK_PAGES[spec.path] : null,
   };
   if (spec.extra !== undefined) content.extra = spec.extra;
   if (band !== null) {
@@ -282,7 +325,9 @@ export function detailFor(term: TermId, days: readonly DayRecord[], index: numbe
       low: format(band.low, spec.shape, ctx.language),
       high: format(band.high, spec.shape, ctx.language),
       inRange: value === null ? null : value >= band.low && value <= band.high,
-      inside: shownIn.filter((p) => p.value >= band.low && p.value <= band.high).length,
+      status: rangeStatus(value, { ...band, mean: 0, count: 0 }),
+      personal: spec.population !== true,
+      inside: shownIn.filter((p) => insideOwnRange(p, spec, band, days, ctx)).length,
       of: shownIn.length,
     };
   }

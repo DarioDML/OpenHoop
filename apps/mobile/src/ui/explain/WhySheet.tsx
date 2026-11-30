@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { MissingExplanation } from '@/data/explainMissing';
+import { termName } from '@/data/terms';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Button } from '@/ui/controls';
@@ -40,6 +41,7 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
   const { t, language } = useT();
   const { colors } = useTheme();
   const text = whyText(t, language, missing);
+  const href = target.href ?? null;
   return (
     <Sheet visible onClose={onClose} title={text.title} subtitle={text.subtitle} testID="why-sheet">
       {text.rows.map((row) => {
@@ -81,6 +83,17 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
           testID="why-profile"
         />
       ) : null}
+      {href === null ? null : (
+        <Button
+          label={t('detail.open', { name: termName(target.term, t) })}
+          variant={text.profileLink ? 'secondary' : 'primary'}
+          onPress={() => {
+            onClose();
+            router.push(href);
+          }}
+          testID="why-open"
+        />
+      )}
       <Pressable accessibilityRole="link" onPress={() => onAbout(target)} testID="why-about" style={{ minHeight: 44, justifyContent: 'center' }}>
         <AppText variant="cap" muted>
           {text.aboutLink}

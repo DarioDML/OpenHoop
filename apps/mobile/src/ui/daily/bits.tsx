@@ -77,11 +77,13 @@ export function WhyValue({ target, testID }: { target: ExplainTarget; testID?: s
 
 export function StatRow({ label, value, caption, right, href, explain, testID }: StatRowProps) {
   const { colors } = useTheme();
+  const { detail } = useExplain();
+  const target: ExplainTarget | undefined = explain === undefined ? undefined : { ...explain, ...(href === undefined ? {} : { href }) };
   const body = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 }}>
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 96, gap: 2 }}>
         {explain ? (
-          <MetricName target={explain} label={label} variant="body" muted={false} testID={testID ? `${testID}-name` : undefined} />
+          <MetricName target={target ?? explain} label={label} variant="body" muted={false} testID={testID ? `${testID}-name` : undefined} />
         ) : (
           <AppText variant="body" style={{ fontWeight: '500' }}>
             {label}
@@ -108,9 +110,10 @@ export function StatRow({ label, value, caption, right, href, explain, testID }:
       ) : null}
     </View>
   );
-  if (!href) return <View testID={testID}>{body}</View>;
+  const press = target ? () => detail(target) : href ? () => router.push(href) : null;
+  if (press === null) return <View testID={testID}>{body}</View>;
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push(href)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+    <Pressable testID={testID} accessible={href !== undefined} accessibilityRole="button" accessibilityLabel={label} onPress={press} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       {body}
     </Pressable>
   );

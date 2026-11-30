@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -27,15 +27,16 @@ interface Props {
 export function ContributorRow({ name, caption, value, unit, chip, href, explain, divider, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
-  const { about } = useExplain();
+  const { about, detail } = useExplain();
+  const target: ExplainTarget = { ...explain, href };
   const { narrow } = useLayout();
   const chipView = chip ? <Chip label={chip.label} tone={chip.tone} testID={`${testID}-chip`} /> : null;
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="link"
+      accessibilityRole="button"
       accessibilityLabel={[name, value === null ? null : `${value}${unit ?? ''}`, chip?.label, caption].filter((part): part is string => part !== null && part !== undefined).join(', ')}
-      onPress={() => router.push(href)}
+      onPress={() => detail(target)}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -56,7 +57,7 @@ export function ContributorRow({ name, caption, value, unit, chip, href, explain
             accessibilityRole="button"
             accessibilityLabel={t('explain.whatIs', { name })}
             hitSlop={13}
-            onPress={() => about(explain)}
+            onPress={() => about(target)}
             style={{ padding: 2 }}>
             <Icon name="info" size={14} color={colors.textMuted} />
           </Pressable>

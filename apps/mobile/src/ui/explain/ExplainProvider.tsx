@@ -7,6 +7,7 @@ import { missingProfileFields } from '@/data/energyDerived';
 import { useWeightKg } from '@/data/useWeight';
 import { explainMissing, type MissingExplanation } from '@/data/explainMissing';
 import type { TermId } from '@/data/terms';
+import type { ParityLevel } from '@/data/types';
 
 import { AboutSheet } from './AboutSheet';
 import { WhySheet } from './WhySheet';
@@ -35,7 +36,10 @@ export interface ExplainTarget {
   shown: ExplainShown | null;
   facts?: ExplainFacts;
   part?: DetailPart;
-  href?: Href;
+  href?: Href | null;
+  level?: ParityLevel;
+  label?: string;
+  glossary?: boolean;
 }
 
 export interface DetailOpenOptions {
