@@ -212,7 +212,7 @@ import { widgetFileOf } from './widgetFile';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
-import { exportAll, removeLeftoverExports, type ExportContent } from './exportData';
+import { exportAll, type ExportContent } from './exportData';
 import { applyRawRetention, retentionChanged } from './rawRetention';
 import { deleteAllRawSessions, rawSessionExports } from './rawSessions';
 import { OPENHOOP_PACKAGE, nativeHealthConnect, type HealthConnectApi } from './healthConnectApi';
@@ -225,14 +225,13 @@ import {
 } from './healthConnectState';
 import { runHealthConnectSync } from './healthConnectSync';
 import { switchHealthConnectTypes } from './healthConnectSwitch';
-import { removeLeftoverReports } from './reportFiles';
-import { removeLeftoverCuffFiles } from './cuffShare';
-import { removeCsvFolder, shareCsvFile } from './csvShare';
+import { removeLeftoverShares } from './leftoverShares';
+import { HISTORY_SAMPLES_FOLDER } from './shareFolders';
+import { shareCsvFile } from './csvShare';
 import { bandEventViews } from './bandEvents';
 import { SignalMemory } from './bandSignal';
 import { historySamplesCsv, historySamplesFileName, historySamplesView, latestMainNight, type HistorySamplesView, type MainNight } from './historySamples';
 import { beatIntervalsCsvOf, hrvSeriesOf, motionSeriesOf, respiratorySeriesOf, skinTempSeriesOf, type HrvPoint, type MotionPoint, type RespiratoryPoint, type SkinTempPoint } from './nightSeries';
-import { removeLeftoverEcgFiles } from './ecgShare';
 import { wipedState } from './wipe';
 import {
   NOTIFICATION_STATE_KEY,
@@ -263,7 +262,7 @@ import { RawStreamManager, StreamBusyError } from './rawStreamManager';
 import type { StreamOwner } from './rawStreamPolicy';
 import { SETTING_KEYS, parseDataSource, parseLanguage, parseProfile, parseProfileDetails, parseUnits, storeProfile } from './settingsCodec';
 import { activeLoadReference, analyticsProfileOf, emptyProfile, mergeProfile } from './profile';
-import { createDonationWorkspace, filePartSink, removeLeftoverDonations, saveDonationParts, sharePartFile, type SaveOutcome } from './donation/files';
+import { createDonationWorkspace, filePartSink, saveDonationParts, sharePartFile, type SaveOutcome } from './donation/files';
 import type {
   ActivityDraft,
   AlarmActions,
@@ -445,7 +444,6 @@ function toModel(text: string | null): BandModel | null {
 }
 
 const DONATION_FOLDER_KEY = 'donation.folderUri';
-const HISTORY_SAMPLES_FOLDER = 'history-samples-share';
 
 function removeWorkspace(uri: string): void {
   try {
@@ -636,16 +634,7 @@ export class AppController {
       if (this.streams.active().length > 0) void this.streams.checkCaps();
       if ((this.streams.hasOwner('workout') || this.streams.bandRequested()) && this.workoutSession() === null) void this.syncWorkoutStream();
     }, STREAM_CAP_CHECK_MS);
-    try {
-      removeLeftoverExports();
-      removeLeftoverReports();
-      removeLeftoverEcgFiles();
-      removeLeftoverCuffFiles();
-      removeCsvFolder(HISTORY_SAMPLES_FOLDER);
-      removeLeftoverDonations();
-    } catch {
-      // a leftover export or report is removed again before the next one
-    }
+    removeLeftoverShares();
     try {
       this.app = await openAppStore();
     } catch (error) {
@@ -2836,6 +2825,7 @@ export class AppController {
       this.fail(error);
       return false;
     }
+    removeLeftoverShares();
     this.smartWake.cancel();
     await this.notifier.cancelAll().catch(() => undefined);
     this.notificationState = emptyNotificationState();
