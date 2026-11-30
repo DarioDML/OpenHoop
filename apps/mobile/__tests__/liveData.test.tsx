@@ -102,9 +102,9 @@ describe('LiveProvider', () => {
     expect(screen.getByTestId('card-live')).toHaveTextContent(/74/);
 
     await act(async () => mockController.patch({ live: { active: true, heartRate: null, lastRrMs: null, updatedAt: null } }));
-    expect(screen.getByTestId('card-live')).toHaveTextContent(/Waiting for the first heart rate/);
-    await act(async () => mockController.patch({ live: { active: true, heartRate: 76, lastRrMs: null, updatedAt: 7 } }));
-    expect(screen.getByTestId('card-live')).toHaveTextContent(/76.*no R-R intervals right now/);
+    expect(screen.getByTestId('card-live')).toHaveTextContent(/Waiting for R-R interval/);
+    await act(async () => mockController.patch({ live: { active: true, heartRate: 90, lastRrMs: null, updatedAt: 7 } }));
+    expect(screen.getByTestId('card-live')).toHaveTextContent(/90.*Waiting for R-R interval/);
 
 
     await act(async () => mockController.patch({ syncProgress: { phase: 'transfer', chunks: 3, percent: 40, daysDone: 0, daysTotal: 0 } }));

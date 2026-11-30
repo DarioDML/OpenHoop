@@ -4,9 +4,8 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData, useLive, useSyncProgress } from '@/data/context';
-import type { LiveState } from '@/data/types';
 import type { HomeSection } from '@/data/userData';
-import { useT, type TFunction } from '@/i18n/useT';
+import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -41,12 +40,6 @@ export function Notices({ day }: { day: DayRecord }) {
   );
 }
 
-function liveCaption(live: LiveState, t: TFunction): string {
-  if (!live.active) return t('today.liveIdle');
-  if (live.heartRate === null) return t('today.liveWaiting');
-  return live.lastRrMs === null ? t('today.liveNoRr') : t('today.liveRr', { value: live.lastRrMs });
-}
-
 export function LiveHeartRateCard() {
   const { startLive, stopLive } = useAppData();
   const live = useLive();
@@ -69,7 +62,7 @@ export function LiveHeartRateCard() {
             </AppText>
           </View>
           <AppText variant="label" muted>
-            {liveCaption(live, t)}
+            {!live.active ? t('today.liveIdle') : live.lastRrMs !== null ? t('today.liveRr', { value: live.lastRrMs }) : t('today.liveWaiting')}
           </AppText>
         </View>
         <View style={{ width: 120 }}>
