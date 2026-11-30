@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import type { DayRecord } from '@openhoop/core';
 import type { ReactNode } from 'react';
 import { BackHandler } from 'react-native';
 
@@ -18,6 +19,8 @@ import {
   vitalsSummary,
   weekProgress,
 } from '@/data/dailyDerived';
+import { defaultHealthConnectState } from '@/data/healthConnectState';
+import { formatLoad } from '@/lib/loadDisplay';
 import { defaultPlan } from '@/data/weeklyPlan';
 import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
 import { moveItem, reorderTarget, shiftFor } from '@/lib/reorder';
@@ -606,6 +609,17 @@ describe('Home sub-screens', () => {
     expect(screen.getByTestId('evening-tonight-need')).toHaveTextContent(/^Need tonight: \d+:\d\d · wake around \d\d:\d\d$/);
     await fireEvent.press(screen.getByTestId('card-evening-tonight'));
     expect(mockPush).toHaveBeenCalledWith('/sleep/tonight');
+  });
+
+  it('reviews the steps and the Load that Today shows', async () => {
+    if (last === undefined) throw new Error('fixture');
+    const open: DayRecord = { ...last, steps: null, load: { ...last.load, value: null, reason: 'low-coverage' }, loadSoFar: 9 };
+    const healthConnect = { availability: 'available' as const, granted: [], state: { ...defaultHealthConnectState(), steps: [{ day: last.day, steps: 5_000, origins: [] }] }, syncing: false };
+    await render(withAppData(<EveningReview />, 'en', { days: [...days.slice(0, -1), open], healthConnect }));
+    expect(screen.getByTestId('stat-steps')).toHaveTextContent('Steps 5000');
+    expect(screen.getByTestId('behaviour-steps')).toHaveTextContent('5000', { exact: false });
+    expect(screen.getByTestId('stat-load')).toHaveTextContent(`Load ${formatLoad(9, 'en')}`);
+    expect(screen.getByTestId('behaviour-load')).toHaveTextContent(`Load ${formatLoad(9, 'en')}`, { exact: false });
   });
 
   it('asks for the journal when nothing was logged and uses imperial room temperature', async () => {

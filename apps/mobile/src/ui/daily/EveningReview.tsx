@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { stepsForDay } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { countedWorkouts } from '@/data/countedWorkouts';
 import { formatHm, formatLongDay, formatMinutes, planBedtime } from '@/data/dailyDerived';
 import { tonightNeedS } from '@/data/sleepDerived';
-import { visibleReadiness } from '@/data/derived';
+import { shownLoad, visibleReadiness } from '@/data/derived';
 import {
   ROOM_TEMPERATURE_C,
   answeredToday,
@@ -119,7 +120,7 @@ function BehaviourRow({ tile: style, title, sub, right, first, onPress, testID }
 }
 
 export function EveningReview({ switcher }: { switcher?: ReactNode }) {
-  const { days, userData, alarm, cycle, activities } = useAppData();
+  const { days, userData, alarm, cycle, activities, healthConnect } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const units = useUnits();
@@ -127,8 +128,10 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
   const day = days[index];
   if (!day) return <NoDataPage title={t('home.evening')} body={t('empty.body')} testID="brief-none" />;
 
+  const dayLoad = shownLoad(days, index).value;
   const load = loadReview(days, index, loadTargetsHidden(userData.pregnancyPrefs, cycle));
-  const steps = stepsReview(day.steps, userData.stepsGoal);
+  const daySteps = stepsForDay(day, healthConnect.state.steps).steps;
+  const steps = stepsReview(daySteps, userData.stepsGoal);
   const rows = journalRows(userData.journal, day.day, userData.journalQuestions);
   const summary = eveningSummary(load, steps, rows);
   const firstWatch = summary.watch[0];
@@ -144,8 +147,8 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
   const { value: shownReadiness, reason: readinessReason } = visibleReadiness(day);
   const nightsLeft = readinessNightsLeft(days, index);
   const stats: BriefStat[] = [
-    { id: 'load', label: termName('load', t), value: day.load.value === null ? null : formatLoad(day.load.value, language), tone: 'info' },
-    { id: 'steps', label: termName('steps', t), value: day.steps === null ? null : formatNumber(day.steps, 0, language) },
+    { id: 'load', label: termName('load', t), value: dayLoad === null ? null : formatLoad(dayLoad, language), tone: 'info' },
+    { id: 'steps', label: termName('steps', t), value: daySteps === null ? null : formatNumber(daySteps, 0, language) },
     {
       id: 'readiness',
       label: termName('readiness', t),

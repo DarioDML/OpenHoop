@@ -1,5 +1,6 @@
 import type { DayRecord } from '@openhoop/core';
 
+import { shownLoad } from './derived';
 import { activeQuestions, type JournalQuestion } from './journalQuestions';
 import { aimAt } from './loadDerived';
 import type { JournalAnswer } from './userData';
@@ -16,7 +17,7 @@ export interface LoadReview {
 
 export function loadReview(days: readonly DayRecord[], index: number, targetsHidden = false): LoadReview | null {
   const day = days[index];
-  const value = day?.load.value ?? null;
+  const value = shownLoad(days, index).value;
   if (!day || value === null) return null;
   const aim = targetsHidden ? null : aimAt(days, index);
   const recent = days
