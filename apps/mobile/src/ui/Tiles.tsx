@@ -4,7 +4,6 @@ import { Pressable, View } from 'react-native';
 
 import { AppText, WordFitText } from './AppText';
 import { Icon, type IconName } from './Icon';
-import { Num } from './Num';
 import { radius, spacing, useTheme } from './theme';
 
 interface BadgeProps {
@@ -68,64 +67,6 @@ export function ActionTile({ icon, iconColor, label, href, onPress, background, 
       <WordFitText variant={large ? 'bodyStrong' : 'label'} numberOfLines={ACTION_LABEL_LINES} style={{ fontWeight: '600' }} testID={testID === undefined ? undefined : `${testID}-label`}>
         {label}
       </WordFitText>
-      {badge === undefined ? null : <TileBadge {...badge} />}
-    </Pressable>
-  );
-}
-
-interface MetricLinkTileProps {
-  icon: IconName;
-  iconColor: string;
-  iconBackground: string;
-  label: string;
-  value: string | null;
-  missing?: string;
-  caption?: string;
-  href?: Href;
-  onPress?: () => void;
-  badge?: BadgeProps;
-  testID?: string;
-}
-
-export function MetricLinkTile({ icon, iconColor, iconBackground, label, value, missing, caption, href, onPress, badge, testID }: MetricLinkTileProps): ReactElement {
-  const { colors } = useTheme();
-  const press = onPress ?? (href === undefined ? undefined : () => router.push(href));
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole={press === undefined ? undefined : 'button'}
-      accessibilityLabel={[label, value ?? missing, caption].filter((part): part is string => typeof part === 'string' && part.length > 0).join(', ')}
-      disabled={press === undefined}
-      onPress={press}
-      style={({ pressed }) => ({
-        flex: 1,
-        borderRadius: radius.md,
-        backgroundColor: colors.surface,
-        paddingVertical: 14,
-        paddingHorizontal: 14,
-        gap: 6,
-        opacity: pressed ? 0.85 : 1,
-      })}>
-      <View style={{ width: 32, height: 32, borderRadius: radius.sm, backgroundColor: iconBackground, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
-        <Icon name={icon} color={iconColor} size={17} />
-      </View>
-      <WordFitText variant="capSmall" muted numberOfLines={2}>
-        {label}
-      </WordFitText>
-      {value === null ? (
-        <WordFitText variant="bodyStrong" muted numberOfLines={2} testID={testID === undefined ? undefined : `${testID}-missing`}>
-          {missing ?? '–'}
-        </WordFitText>
-      ) : (
-        <Num size={28} adjustsFontSizeToFit testID={testID === undefined ? undefined : `${testID}-value`}>
-          {value}
-        </Num>
-      )}
-      {caption === undefined ? null : (
-        <AppText variant="caption" muted numberOfLines={2} testID={testID === undefined ? undefined : `${testID}-caption`}>
-          {caption}
-        </AppText>
-      )}
       {badge === undefined ? null : <TileBadge {...badge} />}
     </Pressable>
   );

@@ -5,7 +5,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { AppDataContext } from '@/data/context';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { effectiveRange, RANGE_KEYS, rangeWindow, resolveViewDay, stepDay, type RangeKey } from '@/data/viewRange';
-import { useSyncViewDay, useViewRange, ViewRangeProvider, type ViewRange } from '@/data/ViewRangeProvider';
+import { useViewRange, ViewRangeProvider, type ViewRange } from '@/data/ViewRangeProvider';
 
 import { fixtureAppData } from './support/appData';
 
@@ -265,7 +265,7 @@ describe('syncing the view day', () => {
   }
 
   function PathDay() {
-    useSyncViewDay();
+    useViewRange();
     return null;
   }
 

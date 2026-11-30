@@ -19,7 +19,7 @@ import { RadioRow } from '@/ui/controls';
 import { ChartLegend, DualLineChart } from '@/ui/DualLineChart';
 import { LevelNote } from '@/ui/LevelNote';
 import { SheetScreen } from '@/ui/SheetScreen';
-import { ActionTile, MetricLinkTile } from '@/ui/Tiles';
+import { ActionTile } from '@/ui/Tiles';
 import { ValueBars } from '@/ui/ValueBars';
 
 import { withAppData } from './support/appData';
@@ -233,19 +233,5 @@ describe('Tiles', () => {
     await render(withAppData(<ActionTile icon="plus" iconColor="#3FB0FF" label="Add activity" href="/activity/add" testID="tile" />));
     await fireEvent.press(screen.getByTestId('tile'));
     expect(mockPush).toHaveBeenCalledWith('/activity/add');
-  });
-
-  it('shows a metric tile value with its caption, or a dash when there is none', async () => {
-    await render(
-      withAppData(
-        <>
-          <MetricLinkTile icon="health" iconColor="#19E6A0" iconBackground="#0F3F3C" label="Vitals" value="5/5" caption="Within range" testID="vitals" />
-          <MetricLinkTile icon="health" iconColor="#19E6A0" iconBackground="#0F3F3C" label="Labs" value={null} testID="labs" />
-        </>,
-      ),
-    );
-    expect(screen.getByText('5/5')).toBeTruthy();
-    expect(screen.getByTestId('vitals').props.accessibilityLabel).toBe('Vitals, 5/5, Within range');
-    expect(screen.getByText('–')).toBeTruthy();
   });
 });

@@ -2,30 +2,14 @@ import type { DayRecord } from '@openhoop/core';
 import { View } from 'react-native';
 
 import { mean } from '@/data/derived';
-import type { TrendRange } from '@/data/dailyDerived';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
-import { Segmented } from '@/ui/controls';
 import { LineChart } from '@/ui/LineChart';
 import { ParityBadge } from '@/ui/ParityBadge';
 import { spacing } from '@/ui/theme';
 import type { ParityLevel } from '@/data/types';
-
-const RANGES: readonly TrendRange[] = ['1W', '1M', '6M'];
-
-export function RangeSwitch({ value, onChange }: { value: TrendRange; onChange: (value: TrendRange) => void }) {
-  const { t } = useT();
-  return (
-    <Segmented<TrendRange>
-      testID="range-switch"
-      value={value}
-      onChange={onChange}
-      options={RANGES.map((range) => ({ value: range, label: t(`daily.range.${range}`) }))}
-    />
-  );
-}
 
 interface TrendCardProps {
   title: string;

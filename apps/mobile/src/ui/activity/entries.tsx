@@ -10,14 +10,12 @@ import type { TranslationKey } from '@/i18n';
 import { reasonKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
-import { formatClock, formatDuration } from '@/lib/format';
 import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Pill } from '@/ui/Chip';
 import { Button, Field } from '@/ui/controls';
-import { Icon } from '@/ui/Icon';
-import { radius, spacing, useTheme } from '@/ui/theme';
+import { spacing, useTheme } from '@/ui/theme';
 
 export function entryTitle(t: TFunction, entry: ActivityEntry): string {
   if (entry.type !== null) return t(`activity.type.${entry.type}`);
@@ -44,41 +42,6 @@ export function loadText(t: TFunction, entry: ActivityEntry, language: 'nl' | 'e
   if (!entry.hasLoad) return null;
   if (entry.metrics.load !== null) return t('activity.load.value', { value: formatLoad(entry.metrics.load, language) });
   return t(reasonKey(entry.metrics.loadReason));
-}
-
-interface EntryRowProps {
-  entry: ActivityEntry;
-  href: Href;
-  tzOffsetS: number;
-  testID?: string;
-}
-
-export function EntryRow({ entry, href, tzOffsetS, testID }: EntryRowProps) {
-  const { colors } = useTheme();
-  const { t, language } = useT();
-  const title = entryTitle(t, entry);
-  const stats =
-    entry.metrics.avgHr !== null && entry.metrics.maxHr !== null
-      ? t('load.workoutStats', { avg: Math.round(entry.metrics.avgHr), max: Math.round(entry.metrics.maxHr) })
-      : t('activity.noHr');
-  const load = loadText(t, entry, language);
-  return (
-    <Card href={href} accessibilityLabel={title} testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <View style={{ width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="pulse" color={colors.accent} size={20} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="bodyStrong">{title}</AppText>
-        <AppText variant="label" muted numeric>
-          {formatClock(entry.start, tzOffsetS)}–{formatClock(entry.end, tzOffsetS)} · {formatDuration(t, entry.metrics.activeS)}
-        </AppText>
-        <AppText variant="caption" muted numeric>
-          {[stats, load, kindLabel(t, entry.kind)].filter((part): part is string => part !== null).join(' · ')}
-        </AppText>
-      </View>
-      <Icon name="chevronRight" color={colors.textMuted} size={18} />
-    </Card>
-  );
 }
 
 export function UndoBar() {

@@ -5,10 +5,7 @@ import { STRESS_LEVELS } from '@/data/stressDerived';
 import { useT } from '@/i18n/useT';
 import { formatDuration } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
-import type { ChipTone } from '@/ui/Chip';
 import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
-
-export const STRESS_TONE: Readonly<Record<StressLevel, ChipTone>> = { low: 'positive', medium: 'warning', high: 'negative' };
 
 export function stressColor(colors: ColorTokens, level: StressLevel): string {
   if (level === 'high') return colors.negative;

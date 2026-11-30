@@ -1,5 +1,4 @@
 {
-  "network.strava.title": "Strava",
   "network.strava.sends": "Verstuurt: alleen een activiteit die je zelf uploadt, op het moment dat je op Uploaden tikt: begin en einde, soort en naam, de hartslag van de band tijdens de activiteit en de GPS-route zonder de stukken binnen 200 m van begin en einde (tenzij je dat voor die upload uitzet). Bij het verbinden gaan ook de client-ID en het geheim van je eigen Strava-app en de aanmeldtokens mee.",
   "network.strava.to": "Naar: Strava (www.strava.com), onder het privacybeleid van Strava, in je eigen Strava-account. Er gaat niets op de achtergrond weg.",
   "strava.title": "Strava",
@@ -17,7 +16,6 @@
   "strava.clientHint": "Alleen bewaard in de beveiligde opslag van deze telefoon. Nooit in de database, de export of een log.",
   "strava.clientInvalid": "Dat lijkt niet op een Strava Client ID (cijfers) en Client Secret (letters en cijfers).",
   "strava.saveClient": "App-gegevens bewaren",
-  "strava.clientSaved": "App-gegevens bewaard op deze telefoon.",
   "strava.changeClient": "App-gegevens verwijderen",
   "strava.connect": "Verbinden met Strava",
   "strava.connecting": "Wachten op Strava…",
@@ -36,7 +34,6 @@
   "strava.status.setup": "Instellen",
   "strava.status.connected": "Verbonden",
   "strava.status.reconnect": "Opnieuw verbinden",
-  "strava.integrationsBody": "Upload de activiteiten die jij kiest",
   "strava.error.network-off": "Netwerkfuncties of Strava staat uit onder Privacy.",
   "strava.error.no-client": "Bewaar eerst de Client ID en het Client Secret van je Strava-app.",
   "strava.error.invalid-client": "Strava aanvaardde de Client ID, het Client Secret of de aanmelding niet. Controleer de app-gegevens en of Authorization Callback Domain op localhost staat.",

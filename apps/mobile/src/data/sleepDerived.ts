@@ -230,8 +230,6 @@ export function fallAsleepS(periods: readonly SleepPeriodRecord[]): number | nul
   return first.sleepOnset - first.bedOnset;
 }
 
-export const LATENCY_GOOD_MAX_S = 30 * 60;
-
 export interface NeedBreakdown {
   totalS: number;
   baselineS: number;

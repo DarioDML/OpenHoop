@@ -5,9 +5,7 @@ import type { TranslationKey } from '@/i18n';
 import { toDisplayLoad } from '@/lib/loadDisplay';
 import type { UnitKey } from '@/lib/units';
 
-import type { TFunction } from '@/i18n/useT';
-
-import { termName, type TermId } from './terms';
+import { type TermId } from './terms';
 
 import { bodyAgeHeadline, latestFitnessAge, latestPhenoAge } from './bodyAgeDerived';
 import { addDays, baselineAt, mean, metricValue, rangeStatus, visibleReadiness, type Baseline, type MetricKey, type RangeStatus } from './derived';
@@ -87,10 +85,6 @@ export function vitalsSummary(readings: readonly VitalReading[]): VitalsSummary 
   const judged = readings.filter((r) => r.status !== null).length;
   const within = readings.filter((r) => r.status === 'within').length;
   return { measured, judged, within };
-}
-
-export function isVitalId(value: string | undefined): value is VitalId {
-  return value === 'hrv' || value === 'rhr' || value === 'resp' || value === 'spo2' || value === 'temp';
 }
 
 export interface Latest {
@@ -173,10 +167,6 @@ interface CatalogueBase {
 }
 
 export type CatalogueItem = CatalogueBase & ({ term: TermId } | { term: null; labelKey: TranslationKey });
-
-export function catalogueLabel(item: CatalogueItem, t: TFunction): string {
-  return item.term === null ? t(item.labelKey) : termName(item.term, t);
-}
 
 export interface CatalogueExtra {
   sex: UserData['sex'];
@@ -393,8 +383,6 @@ export const BREATH_PATTERNS: readonly BreathPattern[] = [
   },
   { id: 'relax', steps: [{ phase: 'inhale', seconds: 4 }, { phase: 'holdIn', seconds: 7 }, { phase: 'exhale', seconds: 8 }] },
 ];
-
-export const BREATH_DURATIONS_MIN = [1, 3, 5] as const;
 
 export interface BreathPosition {
   phase: BreathPhase;

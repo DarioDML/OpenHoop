@@ -130,7 +130,6 @@
   "set.healthConnectWrite.sub": "Hartslag, HRV, slaap, training, SpO₂, ademhaling, huidtemperatuur",
   "set.healthConnectRead": "Health Connect: wat OpenHoop leest",
   "set.healthConnectRead.sub": "Gewicht, vetpercentage en stappen",
-  "set.healthConnect.lastSync": "Aan · gesynchroniseerd {time}",
   "set.appleHealth": "Apple Health",
   "set.appleHealth.sub": "Alleen op iPhone",
   "set.smartScale": "Slimme weegschaal",

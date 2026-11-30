@@ -1,5 +1,4 @@
 {
-  "network.strava.title": "Strava",
   "network.strava.sends": "Sends: only an activity you choose to upload, when you tap Upload: its start and end, its type and name, the band's heart rate during it and its GPS route without the parts within 200 m of its start and end (unless you turn that off for that upload). Connecting also sends your own Strava app's client ID and secret and the sign-in tokens.",
   "network.strava.to": "To: Strava (www.strava.com), under Strava's privacy policy, into your own Strava account. Nothing is sent in the background.",
   "strava.title": "Strava",
@@ -17,7 +16,6 @@
   "strava.clientHint": "Kept only in this phone's secure storage. Never in the database, the export or a log.",
   "strava.clientInvalid": "That does not look like a Strava Client ID (digits) and Client Secret (letters and digits).",
   "strava.saveClient": "Save app details",
-  "strava.clientSaved": "App details saved on this phone.",
   "strava.changeClient": "Remove app details",
   "strava.connect": "Connect to Strava",
   "strava.connecting": "Waiting for Strava…",
@@ -36,7 +34,6 @@
   "strava.status.setup": "Set up",
   "strava.status.connected": "Connected",
   "strava.status.reconnect": "Connect again",
-  "strava.integrationsBody": "Upload the activities you choose",
   "strava.error.network-off": "Network features or Strava is off under Privacy.",
   "strava.error.no-client": "Save your Strava app's Client ID and Client Secret first.",
   "strava.error.invalid-client": "Strava did not accept the Client ID, Client Secret or sign-in. Check the app details and that Authorization Callback Domain is localhost.",

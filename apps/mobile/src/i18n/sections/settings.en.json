@@ -130,7 +130,6 @@
   "set.healthConnectWrite.sub": "Heart rate, HRV, sleep, exercise, SpO₂, breathing, skin temperature",
   "set.healthConnectRead": "Health Connect: what OpenHoop reads",
   "set.healthConnectRead.sub": "Weight, body fat and steps",
-  "set.healthConnect.lastSync": "On · synced {time}",
   "set.appleHealth": "Apple Health",
   "set.appleHealth.sub": "iPhone only",
   "set.smartScale": "Smart scale",

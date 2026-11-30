@@ -1,17 +1,13 @@
-import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { AppHeader } from '@/ui/AppHeader';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
-import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
-import { NotBuilt, type IssueKey } from '@/ui/NotBuilt';
 import { Screen } from '@/ui/Screen';
 import { TopBar } from '@/ui/TopBar';
 import { radius, spacing, useTheme, type Tint } from '@/ui/theme';
@@ -74,57 +70,6 @@ export function ProgressBar({ fraction, color, label }: ProgressBarProps) {
       style={{ height: 8, borderRadius: 4, backgroundColor: colors.ringTrack, overflow: 'hidden' }}>
       <View style={{ width: `${f * 100}%`, height: 8, borderRadius: 4, backgroundColor: color ?? colors.accent }} />
     </View>
-  );
-}
-
-interface PlannedScreenProps {
-  title: string;
-  intro: string;
-  issue: IssueKey;
-  tint?: Tint;
-  bullets?: ReadonlyArray<TranslationKey>;
-  bulletsTitle?: string;
-  action?: { label: string; href: Href };
-  close?: boolean;
-  children?: ReactNode;
-  testID?: string;
-}
-
-export function PlannedScreen({ title, intro, issue, tint = 'load', bullets, bulletsTitle, action, close = false, children, testID }: PlannedScreenProps) {
-  const { t } = useT();
-  const { colors } = useTheme();
-  return (
-    <Screen
-      tint={tint}
-      testID={testID}
-      header={
-        <>
-          <TopBar title={title} back={!close} close={close} />
-          <AppText variant="lead" soft>
-            {intro}
-          </AppText>
-        </>
-      }>
-      <NotBuilt issue={issue} />
-      {children}
-      {bullets && bullets.length > 0 ? (
-        <ListGroup title={bulletsTitle ?? t('activity.planned.title')}>
-          {bullets.map((key) => (
-            <ListRow key={key} title={t(key)} icon={{ icon: 'check', color: colors.textMuted, background: colors.surfaceAlt }} disabled />
-          ))}
-        </ListGroup>
-      ) : null}
-      {action ? (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => router.push(action.href)}
-          style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
-          <AppText variant="capLarge" color={colors.link}>
-            {action.label}
-          </AppText>
-        </Pressable>
-      ) : null}
-    </Screen>
   );
 }
 
