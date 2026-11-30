@@ -98,7 +98,7 @@ export function SleepTimeline({ periods, tzOffsetS }: Props) {
           const inBedLonger = bedStart(p) < p.onset || bedEnd(p) > p.offset;
           return (
             <Fragment key={p.onset}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: 2 }}>
+              <View testID={`sleep-timeline-${p.nap ? 'nap' : 'main'}-${i}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: 2 }}>
                 <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: base }} />
                 <AppText variant="body" style={{ flexGrow: 1, flexShrink: 1, minWidth: 96 }}>
                   {p.nap ? t('sleep.nap') : t('sleep.main')}

@@ -1,4 +1,5 @@
 import type { DayRecord } from '@openhoop/core';
+import type { Href } from 'expo-router';
 
 import { loadTargetBand } from '@/data/activityDerived';
 import { addDays, baselineAt, percentFromBaseline, rangeStatus, visibleReadiness } from '@/data/derived';
@@ -29,7 +30,14 @@ export interface Bedtime {
 
 export const EVENING_HOUR = 18;
 
-export function briefSlot(now: Date, isToday: boolean): 'morning' | 'evening' {
+export const BRIEF_SLOTS = ['morning', 'evening'] as const;
+export type BriefSlot = (typeof BRIEF_SLOTS)[number];
+
+export function isBriefSlot(value: string | null): value is BriefSlot {
+  return BRIEF_SLOTS.some((slot) => slot === value);
+}
+
+export function briefSlot(now: Date, isToday: boolean): BriefSlot {
   return isToday && now.getHours() >= EVENING_HOUR ? 'evening' : 'morning';
 }
 
@@ -101,6 +109,7 @@ export interface PlanItem {
   id: string;
   title: string;
   reason: string;
+  href: Href;
   pill: { label: string; tone: PlanTone } | null;
 }
 
@@ -174,6 +183,7 @@ export function morningPlan(
       id: readinessText !== null ? 'readiness' : 'hrv',
       title: readinessText !== null ? readinessTitle(t, band) : t('brief.plan.hrv'),
       reason: [readinessText, hrvText].filter((part): part is string => part !== null).join(' '),
+      href: readinessText !== null ? { pathname: '/training', params: { day: day.day, range: 'day' } } : { pathname: '/health/vital/[vital]', params: { vital: 'hrv', day: day.day } },
       pill: target === null ? null : { label: t('brief.pill.load', { low: formatLoad(target.low, language), high: formatLoad(target.high, language) }), tone: 'info' },
     });
   }
@@ -186,6 +196,7 @@ export function morningPlan(
       id: 'sleep',
       title: owing ? t('brief.plan.debt') : t('brief.plan.sleep'),
       reason: [sleepText, text('debt')].filter((part): part is string => part !== null).join(' '),
+      href: { pathname: '/sleep', params: { day: day.day, range: 'day' } },
       pill:
         owing && debt !== null
           ? { label: t('brief.pill.debt', { debt: formatHm(debt) }), tone: 'warning' }
@@ -202,6 +213,7 @@ export function morningPlan(
       id: 'bedtime',
       title: t('brief.plan.bed', { bed: bedtime.bed }),
       reason: bedtimeText,
+      href: '/sleep/tonight',
       pill: { label: t('brief.pill.bedtime', { bed: bedtime.bed }), tone: 'purple' },
     });
   }
@@ -213,6 +225,7 @@ export function morningPlan(
       id: 'habit',
       title: t('brief.plan.habit'),
       reason: t('brief.plan.habitReason', { question: t(habit.labelKey), pct, nWith: habit.nWith, nWithout: habit.nWithout }),
+      href: { pathname: '/journal', params: { tab: 'impacts' } },
       pill: { label: t('brief.pill.habit', { pct }), tone: 'warning' },
     });
   }

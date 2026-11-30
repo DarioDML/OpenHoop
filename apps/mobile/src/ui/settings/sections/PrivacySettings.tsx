@@ -1,4 +1,3 @@
-import type { StorageStats } from '@openhoop/core';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
@@ -11,14 +10,13 @@ import { isValidIsoDate } from '@/lib/format';
 import { NETWORK_FEATURES, type NetworkFeature } from '@/net/features';
 import { useStrava } from '@/strava/context';
 import { AppText } from '@/ui/AppText';
-import { BigStatRow, BigStatTile } from '@/ui/BigStat';
 import { ConfirmDangerDialog } from '@/ui/ConfirmDangerDialog';
 import { Button, Field } from '@/ui/controls';
 import { useLocationSwitch } from '@/ui/manage/locationSwitch';
-import { compactCount, sizeParts } from '@/ui/manage/storageFormat';
 import { Sheet } from '@/ui/Sheet';
 import { spacing } from '@/ui/theme';
 
+import { StorageTiles } from '../StorageTiles';
 import { choice, SettingsGroup, type SettingBinding, type SettingBindings, type SettingFilter } from '../SettingRowView';
 
 type SaveState = 'idle' | 'saved' | 'invalid';
@@ -37,14 +35,13 @@ function retentionDays(next: RetentionChoice): RawRetentionDays | null {
 }
 
 export function PrivacySettings({ show }: { show: SettingFilter }) {
-  const { t, language } = useT();
-  const { settings, updateSettings, userData, updateUserData, storageStats, deleteAllData } = useAppData();
+  const { t } = useT();
+  const { settings, updateSettings, userData, updateUserData, deleteAllData } = useAppData();
   const network = userData.network;
   const localOnly = !network.enabled;
   const [ownerSince, setOwnerSince] = useState(settings.ownerSince ?? '');
   const [ownerState, setOwnerState] = useState<SaveState>('idle');
   const [ownerOpen, setOwnerOpen] = useState(false);
-  const [stats, setStats] = useState<StorageStats | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
   const retention = userData.rawRetentionDays;
   const strava = useStrava();
@@ -53,16 +50,6 @@ export function PrivacySettings({ show }: { show: SettingFilter }) {
   useEffect(() => {
     setOwnerSince(settings.ownerSince ?? '');
   }, [settings.ownerSince]);
-
-  useEffect(() => {
-    let alive = true;
-    void storageStats().then((next) => {
-      if (alive) setStats(next);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [storageStats, retention]);
 
   const saveOwnerSince = async (): Promise<void> => {
     if (!isValidIsoDate(ownerSince, new Date())) {
@@ -109,7 +96,6 @@ export function PrivacySettings({ show }: { show: SettingFilter }) {
     router.replace('/onboarding');
   };
 
-  const database = stats?.databaseBytes === null || stats === null ? null : sizeParts(stats.databaseBytes, language);
   const featureBinding = (feature: NetworkFeature): SettingBinding => ({
     kind: 'toggle',
     on: network.enabled && network.features[feature],
@@ -166,16 +152,7 @@ export function PrivacySettings({ show }: { show: SettingFilter }) {
         controlTestID: 'retention-segmented',
         extra: (
           <>
-            <BigStatRow>
-              <BigStatTile testID="privacy-database" label={t('privacy.database')} value={database?.value ?? null} unit={database?.unit} missing={t('privacy.statsMissing')} />
-              <BigStatTile
-                testID="privacy-raw"
-                label={t('privacy.rawRecords')}
-                value={stats === null ? null : compactCount(stats.rawFrames, language)}
-                missing={t('privacy.statsMissing')}
-                chip={{ label: retention === null ? t('privacy.rawKeptAll') : t('privacy.rawKeptDays', { days: retention }), tone: 'neutral' }}
-              />
-            </BigStatRow>
+            <StorageTiles />
             <AppText variant="caption" muted>
               {t('privacy.retentionBody')}
             </AppText>

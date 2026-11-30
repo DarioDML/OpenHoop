@@ -25,6 +25,7 @@ import { MetricName } from '@/ui/explain/MetricName';
 import { LevelNote } from '@/ui/LevelNote';
 import { BuzzSwitches } from '@/ui/load/BuzzSwitches';
 import { LoadRing } from '@/ui/load/LoadRing';
+import { pastAdviceText } from '@/ui/load/ReadyCard';
 import { TargetPill } from '@/ui/load/TargetPill';
 import { useLoadToday } from '@/ui/load/useLoadToday';
 import { Num } from '@/ui/Num';
@@ -44,7 +45,7 @@ interface CountedRow {
 function CountedCard({ day, index, isToday }: { day: DayRecord; index: number; isToday: boolean }): ReactElement {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const none = t('training.target.counted.none');
+  const none = t(isToday ? 'training.target.counted.none' : 'training.target.counted.noneDay');
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const maxHr = day.loadMaxHr?.value ?? null;
   const dose = day.loadDose?.value ?? null;
@@ -110,16 +111,14 @@ export default function LoadTargetScreen() {
     ? t('loadTarget.hidden.body')
     : view === null
       ? t('loadScreen.advice.calibrating')
-      : view.status === null
-        ? calendarToday
+      : !calendarToday
+        ? pastAdviceText(t, language, today)
+        : view.status === null
           ? t('loadScreen.advice.noLoad')
-          : t('training.target.noLoadDay')
-        : view.status === 'above'
-          ? t(calendarToday ? 'loadTarget.above' : 'training.target.aboveDay', { high: fmt(view.aim.high) })
-          : view.status === 'within'
-            ? t(calendarToday ? 'loadTarget.reached' : 'training.target.reachedDay', { high: fmt(view.aim.high) })
-            : !calendarToday
-              ? t('training.target.pastBelow', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
+          : view.status === 'above'
+            ? t('loadTarget.above', { high: fmt(view.aim.high) })
+            : view.status === 'within'
+              ? t('loadTarget.reached', { high: fmt(view.aim.high) })
               : minutes === null
                 ? t('loadScreen.advice.noEstimate', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
                 : minutes > MAX_ESTIMATE_MIN
@@ -135,7 +134,7 @@ export default function LoadTargetScreen() {
           <RangeBar ranges={RANGES} defaultRange="day" />
           <View style={{ alignItems: 'center', gap: 14 }}>
             <LoadRing testID="target-ring" value={today.value} aim={today.aim} caption={caption} reason={today.reason} numberSize={100} />
-            <TargetPill view={view} hidden={today.targetsHidden} testID="target-pill" />
+            <TargetPill view={view} hidden={today.targetsHidden} past={!calendarToday} testID="target-pill" />
           </View>
         </>
       }>

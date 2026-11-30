@@ -1,10 +1,10 @@
-import type { DayRecord } from '@openhoop/core';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { addDays, wearStreak } from '@/data/derived';
-import { formatLongDay, indexOfDay } from '@/data/dailyDerived';
+import { formatLongDay } from '@/data/dailyDerived';
+import { useViewBounds, useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
 import { unreadCount } from '@/lib/notificationPlan';
@@ -14,9 +14,10 @@ import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { radius, useTheme } from '@/ui/theme';
 
+export const TODAY_RANGES: ViewRangeOptions = { ranges: ['day'], defaultRange: 'day' };
+
 interface Props {
-  days: readonly DayRecord[];
-  index: number;
+  day: string;
 }
 
 export function ChevronButton({ direction, enabled, onPress, label }: { direction: 'prev' | 'next'; enabled: boolean; onPress: () => void; label: string }) {
@@ -36,25 +37,16 @@ export function ChevronButton({ direction, enabled, onPress, label }: { directio
   );
 }
 
-export function HomeHeader({ days, index }: Props) {
+export function HomeHeader({ day }: Props) {
   const { colors } = useTheme();
   const { t, language } = useT();
-  const { inbox } = useAppData();
+  const { days, inbox } = useAppData();
+  const { setDay } = useViewRange(TODAY_RANGES);
+  const { first, latest } = useViewBounds();
   const { compact } = useLayout();
   const unread = unreadCount(inbox);
-  const day = days[index];
-  if (!day) return null;
-  const isToday = index === days.length - 1;
   const streak = wearStreak(days);
-  const prevDay = addDays(day.day, -1);
-  const nextDay = addDays(day.day, 1);
-  const hasPrev = indexOfDay(days, prevDay) >= 0;
-  const hasNext = indexOfDay(days, nextDay) >= 0;
-  const goDay = (target: string, targetIsToday: boolean): void => {
-    if (targetIsToday) router.replace('/');
-    else router.replace(`/day/${target}`);
-  };
-  const dayLabel = day.day === todayIso(new Date()) ? t('common.today') : formatLongDay(day.day, language);
+  const dayLabel = day === todayIso(new Date()) ? t('common.today') : formatLongDay(day, language);
   const side = compact ? { flexGrow: 1, flexShrink: 0 } : { flex: 1 };
 
   return (
@@ -75,25 +67,25 @@ export function HomeHeader({ days, index }: Props) {
         ) : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: 2 }}>
-        <ChevronButton direction="prev" enabled={hasPrev} label={t('home.previousDay')} onPress={() => (isToday ? router.push(`/day/${prevDay}`) : goDay(prevDay, false))} />
+        <ChevronButton direction="prev" enabled={first !== null && day > first} label={t('home.previousDay')} onPress={() => setDay(addDays(day, -1))} />
         <Pressable
           testID="day-label"
           accessibilityRole="button"
           accessibilityLabel={`${dayLabel}. ${t('home.pickDay')}`}
-          onPress={() => router.push('/home/date-picker')}
+          onPress={() => router.push(`/home/date-picker?day=${day}&mode=view`)}
           style={{ minHeight: 44, maxWidth: 140, flexShrink: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' }}>
           <AppText variant="screenTitle" testID="day-label-text" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, letterSpacing: 2.7 }}>
             {dayLabel}
           </AppText>
         </Pressable>
-        <ChevronButton direction="next" enabled={hasNext} label={t('home.nextDay')} onPress={() => goDay(nextDay, indexOfDay(days, nextDay) === days.length - 1)} />
+        <ChevronButton direction="next" enabled={day < latest} label={t('home.nextDay')} onPress={() => setDay(addDays(day, 1))} />
       </View>
       <View style={{ ...side, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: compact ? 4 : 6 }}>
         <Pressable
           testID="bell"
           accessibilityRole="button"
           accessibilityLabel={unread > 0 ? t('home.notif.bellUnread', { count: unread }) : t('home.notifications')}
-          onPress={() => router.push('/home/notifications')}
+          onPress={() => router.push('/notifications')}
           hitSlop={{ left: 6, right: 6 }}
           style={{ width: 32, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="bell" color={colors.textMuted} size={20} />

@@ -13,6 +13,10 @@ jest.mock('expo-router', () => ({
 }));
 
 import CommunityRedirect from '@/app/community';
+import PastDayRedirect from '@/app/day/[day]';
+import EveningReviewRedirect from '@/app/home/evening-review';
+import MorningBriefRedirect from '@/app/home/morning-brief';
+import NotificationsRedirect from '@/app/home/notifications';
 import MetricsRedirect from '@/app/health/metrics';
 import LoadRedirect from '@/app/load/index';
 import LoadTargetRedirect from '@/app/load/target';
@@ -66,6 +70,8 @@ describe('retired routes', () => {
     ['/load/target', LoadTargetRedirect, '/training/target'],
     ['/steps', StepsRedirect, '/training/steps'],
     ['/recovery', RecoveryRedirect, '/readiness'],
+    ['/home/notifications', NotificationsRedirect, '/notifications'],
+    ['/day/[day]', PastDayRedirect, '/'],
     ['/more', MoreRedirect, '/you'],
     ['/community', CommunityRedirect, '/you'],
     ['/settings/device', DeviceRedirect, '/band'],
@@ -226,6 +232,8 @@ describe('retired routes that open a section', () => {
     ['/sleep/jet-lag', SleepJetLagRedirect, '/sleep/tonight', { section: 'trip' }],
     ['/sleep/last-night', SleepLastNightRedirect, '/sleep', { range: 'day' }],
     ['/sleep/trends', SleepTrendsRedirect, '/sleep', { range: 'week' }],
+    ['/home/morning-brief', MorningBriefRedirect, '/brief', { slot: 'morning' }],
+    ['/home/evening-review', EveningReviewRedirect, '/brief', { slot: 'evening' }],
     ['/plan', PlanRedirect, '/week', { range: 'week' }],
     ['/plan/weekly-report', PlanWeeklyRedirect, '/week', { range: 'week' }],
     ['/plan/monthly-report', PlanMonthlyRedirect, '/week', { range: 'month' }],

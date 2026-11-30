@@ -5,10 +5,10 @@ import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { Baseline } from '@/data/derived';
-import { percentFromBaseline, rangeStatus } from '@/data/derived';
+import { rangeStatus } from '@/data/derived';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
-import { formatNumber, formatSigned } from '@/lib/format';
+import { formatNumber } from '@/lib/format';
 import { AppHeader } from '@/ui/AppHeader';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -32,18 +32,6 @@ export function useRangeChip(): (value: number | null, baseline: Baseline | null
     const low = formatNumber(baseline.low, decimals, language);
     const high = formatNumber(baseline.high, decimals, language);
     return { label: t(`range.${status}`, { low, high }), tone: status === 'within' ? 'positive' : 'warning' };
-  };
-}
-
-export function usePercentChip(): (value: number | null, baseline: Baseline | null) => { label: string; tone: ChipTone } | null {
-  const { t, language } = useT();
-  return (value, baseline) => {
-    const pct = percentFromBaseline(value, baseline);
-    if (pct === null) return null;
-    const rounded = Math.round(pct);
-    const text = formatSigned(rounded, 0, language);
-    if (rounded === 0) return { label: t('daily.vsBaselineSame'), tone: 'positive' };
-    return { label: t('daily.vsBaseline', { value: text }), tone: Math.abs(pct) > 10 ? 'warning' : 'neutral' };
   };
 }
 
@@ -157,10 +145,10 @@ export function Page({ title, tint = 'neutral', children, hero, right, testID, f
   );
 }
 
-export function NoDataPage({ title, body, tabRoot = false }: { title: string; body: string; tabRoot?: boolean }) {
+export function NoDataPage({ title, body, tabRoot = false, testID }: { title: string; body: string; tabRoot?: boolean; testID?: string }) {
   const { t } = useT();
   return (
-    <Page title={title} tabRoot={tabRoot}>
+    <Page title={title} tabRoot={tabRoot} testID={testID}>
       <StateCard icon="calendar" tone="neutral" title={t('daily.noDataTitle')} body={body} actionLabel={t('daily.backToToday')} onAction={() => router.replace('/')} />
     </Page>
   );

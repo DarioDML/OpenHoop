@@ -165,7 +165,3 @@ export function wearStreak(days: readonly DayRecord[]): number {
   }
   return streak;
 }
-
-export function zoneTotalS(day: DayRecord): number {
-  return day.zoneSeconds.reduce((sum, s) => sum + s, 0);
-}

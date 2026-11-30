@@ -27,6 +27,7 @@ import { displayedZones } from '@/ui/ZoneBar';
 
 const EPOCH_TERMS: readonly TermId[] = ['latency', 'disturbances', 'stages'];
 export const LONG_WAKE_S = 5 * 60;
+const LAST_7 = 7;
 const CHART_H = 72;
 const DOT = 10;
 const DOT_PAD = 0.25;
@@ -258,6 +259,7 @@ function seriesColor(colors: ColorTokens, term: TermId, part: DetailPart | undef
 
 interface Last7Props {
   content: DetailContent;
+  windowDays?: number;
   term: TermId;
   part: DetailPart | undefined;
   name: string;
@@ -265,11 +267,13 @@ interface Last7Props {
   loaded: boolean;
 }
 
-export function Last7Card({ content, term, part, name, noDays, loaded }: Last7Props): ReactElement {
+export function Last7Card({ content, windowDays = LAST_7, term, part, name, noDays, loaded }: Last7Props): ReactElement {
   const { t } = useT();
   const { colors } = useTheme();
   const kind = TERMS[term].window;
-  const { band, typical } = content;
+  const ownWindow = windowDays === LAST_7;
+  const band = ownWindow ? content.band : undefined;
+  const typical = ownWindow ? content.typical : undefined;
   const dots = content.chart === 'dots';
   const present = content.last7.map((p) => p.value).filter((v): v is number => v !== null);
   const extremes = band === undefined ? present : [...present, band.low, band.high];
@@ -325,6 +329,11 @@ export function Last7Card({ content, term, part, name, noDays, loaded }: Last7Pr
           <AppText variant="caption" muted testID="detail-last7-caption">
             {caption}
           </AppText>
+          {windowDays > LAST_7 ? (
+            <AppText variant="caption" muted testID="detail-last7-window">
+              {t('detail.last7.window')}
+            </AppText>
+          ) : null}
         </>
       )}
     </SectionCard>

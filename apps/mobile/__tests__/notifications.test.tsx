@@ -20,7 +20,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import NotificationsScreen from '@/app/home/notifications';
+import NotificationsScreen from '@/app/notifications';
 import PermissionsScreen from '@/app/onboarding/permissions';
 import AppSettingsScreen from '@/app/you/index';
 import { HomeHeader } from '@/ui/daily/HomeHeader';
@@ -118,7 +118,7 @@ describe('Notification groups and goals', () => {
     markInboxRead.mockClear();
     await fireEvent.press(screen.getByTestId('inbox-digest:2026-11-25'));
     expect(markInboxRead).not.toHaveBeenCalled();
-    expect(mockPush).toHaveBeenCalledWith('/home/morning-brief');
+    expect(mockPush).toHaveBeenCalledWith('/brief');
   });
 
   it('hides mark all read when nothing is unread', async () => {
@@ -135,16 +135,18 @@ describe('Notification groups and goals', () => {
 });
 
 describe('Bell on Home', () => {
-  const days = createFixtureDays(FIXTURE_NOW);
+  const last = createFixtureDays(FIXTURE_NOW).at(-1)?.day ?? '';
 
   it('shows the unread count', async () => {
-    await render(withAppData(<HomeHeader days={days} index={days.length - 1} />, 'en', { inbox: INBOX }));
+    await render(withAppData(<HomeHeader day={last} />, 'en', { inbox: INBOX }));
     expect(screen.getByTestId('bell-badge')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('bell'));
+    expect(mockPush).toHaveBeenLastCalledWith('/notifications');
     expect(screen.getByLabelText('Notifications, 1 unread')).toBeTruthy();
   });
 
   it('shows no badge when everything is read', async () => {
-    await render(withAppData(<HomeHeader days={days} index={days.length - 1} />, 'en', { inbox: INBOX.map((entry) => ({ ...entry, read: true })) }));
+    await render(withAppData(<HomeHeader day={last} />, 'en', { inbox: INBOX.map((entry) => ({ ...entry, read: true })) }));
     expect(screen.queryByTestId('bell-badge')).toBeNull();
   });
 });

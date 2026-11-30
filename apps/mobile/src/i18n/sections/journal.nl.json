@@ -201,7 +201,6 @@
   "journal.trends.weekShort": "W{week}",
   "journal.trends.weekA11y": "Week {week}",
   "journal.trends.overview": "Alle gewoontes",
-  "journal.insights.tab.sleep": "Slaap",
   "journal.insights.metric.readiness": "paraatheid",
   "journal.insights.metric.sleepScore": "slaapscore",
   "journal.insights.metric.hrv": "HRV",

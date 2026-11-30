@@ -25,6 +25,7 @@ import { SettingsPage } from '@/ui/manage/SettingsPage';
 import { sizeParts } from '@/ui/manage/storageFormat';
 import { tile } from '@/ui/manage/tiles';
 import { ImportResultCard, VendorHistory } from '@/ui/manage/VendorImport';
+import { StorageTiles } from '@/ui/settings/StorageTiles';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
 const EXPORTS: ReadonlyArray<{ content: ExportContent; title: TranslationKey; body: TranslationKey }> = [
@@ -260,6 +261,9 @@ export default function DataScreen() {
           />
         </ListGroup>
       ) : null}
+
+      <CapHeader title={t('data.storage')} />
+      <StorageTiles />
 
       <CapHeader title={t('settings.export')} />
       <ExportRows />

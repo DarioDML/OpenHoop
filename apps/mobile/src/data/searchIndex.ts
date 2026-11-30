@@ -26,9 +26,8 @@ type PlainPath =
   | '/readiness'
   | '/journal'
   | '/week'
-  | '/home/morning-brief'
-  | '/home/evening-review'
-  | '/home/notifications'
+  | '/brief'
+  | '/notifications'
   | '/home/customize'
   | '/home/widgets'
   | '/health'
@@ -116,9 +115,8 @@ const AREA_LABEL: Readonly<Record<Area, TranslationKey>> = {
 
 const AREA_OF: Readonly<Partial<Record<FindPath, Area>>> = {
   '/': 'today',
-  '/home/morning-brief': 'today',
-  '/home/evening-review': 'today',
-  '/home/notifications': 'today',
+  '/brief': 'today',
+  '/notifications': 'today',
   '/home/customize': 'today',
   '/home/widgets': 'today',
   '/week': 'today',
@@ -250,9 +248,9 @@ const PAGES: readonly PageSpec[] = [
   { id: 'activityStart', label: 'activity.start.title', target: at('/activity/start'), keywords: 'find.kw.activityStart' },
   { id: 'week', label: 'plan.title', target: on('/week', { range: 'week' }), keywords: 'find.kw.week' },
   { id: 'month', label: 'plan.monthly.title', target: on('/week', { range: 'month' }), keywords: 'find.kw.month' },
-  { id: 'brief', label: 'home.brief', target: at('/home/morning-brief'), keywords: 'find.kw.brief' },
-  { id: 'evening', label: 'home.evening', target: at('/home/evening-review'), keywords: 'find.kw.evening' },
-  { id: 'notifications', label: 'home.notifications', target: at('/home/notifications'), keywords: 'find.kw.notifications' },
+  { id: 'brief', label: 'home.brief', target: at('/brief', { slot: 'morning' }), keywords: 'find.kw.brief' },
+  { id: 'evening', label: 'home.evening', target: at('/brief', { slot: 'evening' }), keywords: 'find.kw.evening' },
+  { id: 'notifications', label: 'home.notifications', target: at('/notifications'), keywords: 'find.kw.notifications' },
   { id: 'health', label: 'tabs.health', target: on('/health'), keywords: 'find.kw.health' },
   { id: 'heartRate', label: 'health.hr.title', target: at('/health/heart-rate'), keywords: 'find.kw.heartRate' },
   { id: 'ecg', label: 'health.metrics.ecg', target: at('/health/ecg'), keywords: 'find.kw.ecg', catalogueId: 'ecg' },

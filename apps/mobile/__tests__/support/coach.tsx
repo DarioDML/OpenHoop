@@ -122,7 +122,7 @@ export function makeController(options: { key?: string | null; send?: GatedFetch
   return { controller, repo, keys, send };
 }
 
-function CoachHost({ controller, children }: { controller: CoachController; children: ReactNode }) {
+export function CoachHost({ controller, children }: { controller: CoachController; children: ReactNode }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   return <CoachContext.Provider value={{ state, controller }}>{children}</CoachContext.Provider>;
 }

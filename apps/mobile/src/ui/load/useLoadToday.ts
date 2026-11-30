@@ -20,6 +20,7 @@ export interface LoadToday {
   soFar: boolean;
   live: boolean;
   isToday: boolean;
+  isLatest: boolean;
   readiness: number | null;
   aim: AimRange | null;
   view: LoadTargetView | null;
@@ -51,6 +52,7 @@ export function useLoadToday(dayIndex?: number): LoadToday | null {
     soFar: liveValue === null && shown.soFar,
     live: liveValue !== null,
     isToday,
+    isLatest: index === days.length - 1,
     readiness: visibleReadiness(day).value,
     aim,
     view: loadTargetView(value, aim),

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { BackHandler } from 'react-native';
 
 import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
 import { addDays } from '@/data/derived';
@@ -32,9 +33,10 @@ import { LAST_NIGHT_HM, TONIGHT_HM, tonightDays } from './support/tonightDays';
 let mockParams: Record<string, string | string[] | undefined> = {};
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+let mockCanGoBack = true;
 
 jest.mock('expo-router', () => ({
-  router: { push: (href: string) => mockPush(href), setParams: jest.fn(), back: jest.fn(), replace: (href: string) => mockReplace(href), canGoBack: () => true },
+  router: { push: (href: string) => mockPush(href), setParams: jest.fn(), back: jest.fn(), replace: (href: string) => mockReplace(href), canGoBack: () => mockCanGoBack },
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
@@ -46,14 +48,13 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import ActionCenterScreen from '@/app/action-center';
 import HomeScreen from '@/app/(tabs)/index';
-import PastDayScreen from '@/app/day/[day]';
 import CustomizeScreen from '@/app/home/customize';
 import DatePickerScreen from '@/app/home/date-picker';
-import MorningBriefScreen from '@/app/home/morning-brief';
-import EveningReviewScreen from '@/app/home/evening-review';
+import { EveningReview } from '@/ui/daily/EveningReview';
+import { MorningBrief } from '@/ui/daily/MorningBrief';
 import YouScreen from '@/app/you/index';
 import { latestShareHref } from '@/ui/daily/shareTarget';
-import NotificationsScreen from '@/app/home/notifications';
+import NotificationsScreen from '@/app/notifications';
 import WidgetsScreen from '@/app/home/widgets';
 import ReadinessScreen from '@/app/readiness/index';
 import JournalScreen from '@/app/journal/index';
@@ -245,11 +246,12 @@ describe('Home', () => {
   it('navigates from the day switcher and the rings', async () => {
     await render(withAppData(<HomeScreen />));
     await fireEvent.press(screen.getByTestId('day-prev'));
-    expect(mockPush).toHaveBeenCalledWith(`/day/${previous?.day}`);
+    expect(screen.getByTestId('past-day')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('back-today'));
     await fireEvent.press(screen.getByTestId('ring-readiness'));
     expect(mockPush).toHaveBeenCalledWith('/readiness');
     await fireEvent.press(screen.getByTestId('day-label'));
-    expect(mockPush).toHaveBeenCalledWith('/home/date-picker');
+    expect(mockPush).toHaveBeenCalledWith(`/home/date-picker?day=${last?.day}&mode=view`);
   });
 
   it('opens Find from the dashboard metric link', async () => {
@@ -283,7 +285,7 @@ describe('Home', () => {
   });
 
   it('the evening review shows tonight’s need, not last night’s', async () => {
-    await render(withAppData(<EveningReviewScreen />, 'en', { days: tonightDays() }));
+    await render(withAppData(<EveningReview />, 'en', { days: tonightDays() }));
     expect(screen.getByTestId('evening-tonight-need')).toHaveTextContent(new RegExp(`^Need tonight: ${TONIGHT_HM} · wake around`));
   });
 
@@ -379,7 +381,7 @@ describe('Home', () => {
 describe('Past day', () => {
   it('opens the ring screens for the day being viewed', async () => {
     mockParams = { day: previous?.day };
-    await render(withAppData(<PastDayScreen />));
+    await render(withAppData(<HomeScreen />));
     await fireEvent.press(screen.getByTestId('ring-sleep'));
     expect(mockPush).toHaveBeenCalledWith(`/sleep?day=${previous?.day}`);
     await fireEvent.press(screen.getByTestId('ring-readiness'));
@@ -390,22 +392,21 @@ describe('Past day', () => {
 
   it('renders a recorded day and offers a way back', async () => {
     mockParams = { day: previous?.day };
-    await render(withAppData(<PastDayScreen />));
+    await render(withAppData(<HomeScreen />));
     expect(screen.getByTestId('past-day')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('back-today'));
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(screen.queryByTestId('past-day')).toBeNull();
+    expect(screen.getByTestId('home')).toBeTruthy();
   });
 
-  it('has a plain title bar with the date, day arrows, a calendar button and a coach pill about that day', async () => {
+  it('keeps the Today header with the date, day arrows, the calendar and a coach pill about that day', async () => {
     mockParams = { day: previous?.day };
-    await render(withAppData(<PastDayScreen />));
+    await render(withAppData(<HomeScreen />));
     const label = formatLongDay(previous?.day ?? '', 'en');
-    expect(screen.getByTestId('past-day-title')).toHaveTextContent(label);
-    expect(screen.queryByTestId('avatar')).toBeNull();
-    await fireEvent.press(screen.getByTestId('past-day-calendar'));
-    expect(mockPush).toHaveBeenCalledWith(`/home/date-picker?day=${previous?.day}`);
-    await fireEvent.press(screen.getByTestId('day-next'));
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(screen.getByTestId('day-label-text')).toHaveTextContent(label);
+    expect(screen.getByTestId('past-day-viewing')).toHaveTextContent(label, { exact: false });
+    await fireEvent.press(screen.getByTestId('day-label'));
+    expect(mockPush).toHaveBeenCalledWith(`/home/date-picker?day=${previous?.day}&mode=view`);
     await fireEvent.press(screen.getByTestId('past-day-ask'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/coach', params: { ask: `Ask about ${label}` } });
     expect(screen.getByTestId('vitals-count')).toBeTruthy();
@@ -413,16 +414,48 @@ describe('Past day', () => {
     expect(screen.getByTestId('stress-tile-time')).toHaveTextContent(/· Estimate$/);
   });
 
-  it('shows the no-data card for unknown or invalid days', async () => {
-    mockParams = { day: addDays(last?.day ?? '2026-11-25', 40) };
-    await render(withAppData(<PastDayScreen />));
-    expect(screen.getByText('No data for this day')).toBeTruthy();
+  it('steps from day to day in place and back to today', async () => {
+    await render(withAppData(<HomeScreen />));
+    await fireEvent.press(screen.getByTestId('day-prev'));
+    expect(screen.getByTestId('past-day')).toBeTruthy();
+    expect(screen.getByTestId('day-label-text')).toHaveTextContent(formatLongDay(previous?.day ?? '', 'en'));
+    await fireEvent.press(screen.getByTestId('day-next'));
+    expect(screen.queryByTestId('past-day')).toBeNull();
+    expect(screen.getByTestId('day-next').props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
   });
 
-  it('rejects an invalid day param', async () => {
-    mockParams = { day: '../../etc' };
-    await render(withAppData(<PastDayScreen />));
-    expect(screen.getByText('That is not a valid day.')).toBeTruthy();
+  it('goes back to today from the Android back button instead of leaving the app', async () => {
+    const add = jest.spyOn(BackHandler, 'addEventListener');
+    mockParams = { day: previous?.day };
+    await render(withAppData(<HomeScreen />));
+    const handler = add.mock.lastCall?.[1];
+    const back = (): boolean | undefined => handler?.({ type: 'hardwareBackPress', timeStamp: 0 });
+    mockCanGoBack = true;
+    expect(back()).toBe(false);
+    mockCanGoBack = false;
+    await act(async () => {
+      expect(back()).toBe(true);
+    });
+    mockCanGoBack = true;
+    expect(screen.getByTestId('home')).toBeTruthy();
+    jest.restoreAllMocks();
+  });
+
+  it('says there is no data on a day the band was not worn, and steps past it', async () => {
+    const gap = previous?.day ?? '';
+    mockParams = { day: gap };
+    await render(withAppData(<HomeScreen />, 'en', { days: days.filter((d) => d.day !== gap) }));
+    expect(screen.getByText('No data for this day')).toBeTruthy();
+    expect(screen.getByTestId('back-today')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('day-prev'));
+    expect(screen.getByTestId('ring-sleep')).toBeTruthy();
+  });
+
+  it.each(['../../etc', '2099-01-01'])('falls back to the latest day for %s', async (day) => {
+    mockParams = { day };
+    await render(withAppData(<HomeScreen />));
+    expect(screen.getByTestId('home')).toBeTruthy();
+    expect(screen.queryByTestId('past-day')).toBeNull();
   });
 });
 
@@ -430,7 +463,7 @@ describe('Home sub-screens', () => {
   it('picks a day from the calendar', async () => {
     await render(withAppData(<DatePickerScreen />));
     await fireEvent.press(screen.getByTestId(`cal-${previous?.day}`));
-    expect(mockReplace).toHaveBeenCalledWith(`/day/${previous?.day}`);
+    expect(mockReplace).toHaveBeenCalledWith(`/?day=${previous?.day}`);
   });
 
   it('marks the day being viewed, goes back to today and keeps the hint', async () => {
@@ -488,7 +521,7 @@ describe('Home sub-screens', () => {
   });
 
   it('builds the morning brief from real numbers', async () => {
-    await render(withAppData(<MorningBriefScreen />));
+    await render(withAppData(<MorningBrief />));
     expect(screen.getByTestId('morning-brief')).toBeTruthy();
     expect(screen.getByTestId('line-readiness')).toBeTruthy();
     expect(screen.getByTestId('stat-readiness')).toHaveTextContent(/^Readiness \d+%$/);
@@ -500,7 +533,7 @@ describe('Home sub-screens', () => {
   });
 
   it('turns a missing readiness into an explainable chip on the brief', async () => {
-    await render(withAppData(<MorningBriefScreen />, 'en', { days: days.slice(0, 2) }));
+    await render(withAppData(<MorningBrief />, 'en', { days: days.slice(0, 2) }));
     expect(screen.getByTestId('stat-readiness')).toHaveTextContent(/^Readiness: /);
     await fireEvent.press(screen.getByTestId('stat-readiness'));
     expect(screen.getByTestId('why-sheet')).toBeTruthy();
@@ -519,7 +552,7 @@ describe('Home sub-screens', () => {
     const today = last?.day ?? '';
     const logged = { ...journal, [today]: { 'caffeine-late': true } };
     expect(worstBehaviour(days, logged, null, today)?.questionId).toBe('caffeine-late');
-    await render(withAppData(<MorningBriefScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, journal: logged } }));
+    await render(withAppData(<MorningBrief />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, journal: logged } }));
     expect(screen.getByTestId('pill-habit')).toHaveTextContent(/^−\d+% readiness$/);
     expect(worstBehaviour(days, {}, null, today)).toBeNull();
   });
@@ -561,7 +594,7 @@ describe('Home sub-screens', () => {
   it('reviews the evening with key behaviours, wind-down tips and tonight', async () => {
     const today = last?.day ?? '';
     const userData = { ...defaultUserData(), onboardingDone: true, stepsGoal: 1_000, journal: { [today]: { 'caffeine-late': true } } };
-    await render(withAppData(<EveningReviewScreen />, 'en', { userData }));
+    await render(withAppData(<EveningReview />, 'en', { userData }));
     expect(screen.getByTestId('evening-summary')).toHaveTextContent(/One thing to watch: caffeine after 14:00\.$/);
     expect(screen.getByTestId('behaviour-caffeine-late-mark')).toHaveTextContent('! late');
     expect(screen.getByTestId('stat-load')).toBeTruthy();
@@ -576,7 +609,7 @@ describe('Home sub-screens', () => {
   });
 
   it('asks for the journal when nothing was logged and uses imperial room temperature', async () => {
-    await render(withAppData(<EveningReviewScreen />, 'en', { settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
+    await render(withAppData(<EveningReview />, 'en', { settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
     expect(screen.getByTestId('behaviour-journal-empty')).toHaveTextContent(/Nothing logged in your journal today/);
     expect(within(screen.getByTestId('card-wind-down')).getByText(/^Keep the room around 64 °F\.$/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('behaviour-journal-empty'));

@@ -59,7 +59,7 @@ describe('opening a phone notification', () => {
   it('opens the inbox and leaves the entry unread when the kind is missing or unknown', async () => {
     await mount();
     open({ kind: null, id: 'sync:1' });
-    expect(mockPush).toHaveBeenCalledWith('/home/notifications');
+    expect(mockPush).toHaveBeenCalledWith('/notifications');
     await act(async () => undefined);
     expect(markInboxRead).not.toHaveBeenCalled();
   });

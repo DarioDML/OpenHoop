@@ -251,6 +251,7 @@ import { parseVendorSources } from './vendorExport/sources';
 import type { FileReport } from './vendorExport/parse';
 import type { SourceFile } from './vendorExport/sources';
 import { summariseImport, type VendorImportResult } from './vendorExport/summary';
+import { persistHomeLayoutVersion } from './homeLayout';
 import { USER_DATA_KEY, defaultUserData, parseUserData, serializeUserData, type UserData } from './userData';
 import { seedBodyLogFromProfile } from './weightSeed';
 import { buzzIfConnected } from './bandBuzz';
@@ -674,6 +675,11 @@ export class AppController {
       todayIsoDate(),
     );
     const profile = mergeProfile(baseProfile, profileDetails);
+    try {
+      await persistHomeLayoutVersion(store);
+    } catch (error) {
+      this.fail(error);
+    }
     const rawUserData = await store.getSetting(USER_DATA_KEY);
     const userData = parseUserData(rawUserData);
     if (rawUserData === null && (await store.listDevices()).length > 0) userData.onboardingDone = true;

@@ -201,14 +201,13 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
   const { typical } = content;
   const showTypical = typical !== undefined && shown !== null && shown.value !== null && target.label === undefined;
   const rangeProgress = RANGE_TERMS.includes(target.term) ? buildingProgress('normalRange', days, target.index) : null;
-  const last = target.index === days.length - 1;
-  const label = target.label ?? (spec.window === 'night' ? t('explain.yourNight') : last ? t('explain.today') : t('explain.thatDay'));
   const caption = target.label === undefined ? captionFor(t, target, day, epochs, zoneBpm) : null;
   const choice = choiceForTerm(target.term);
   const inUse = choice === null ? null : (calculationOptions(choice, algoChoices).find((o) => o.active) ?? null);
   const basis = inUse === null ? basisKey(spec, days[target.index] ?? days[days.length - 1]) : null;
   const href = detailHref(target, content);
   const isToday = day !== undefined && day.day === unixToIsoDate(nowS, deviceTzOffsetS(new Date(nowS * 1000)));
+  const label = target.label ?? (spec.window === 'night' ? t('explain.yourNight') : t(isToday ? 'explain.today' : 'explain.thatDay'));
   const linkLabel = detailLinkLabel(t, target, content, name);
   const level = target.level ?? content.level;
 
@@ -293,7 +292,7 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
       {day !== undefined && content.extra === 'zoneSources' && part?.kind === 'zone' ? <ZoneSources day={day} zone={part.zone} onOpen={go} /> : null}
       {day !== undefined && content.extra === 'wakeTimes' ? <WakeTimes day={day} epochs={epochs} loaded={signals.loaded} /> : null}
       {target.glossary === true ? null : content.history ? (
-        <Last7Card content={content} term={target.term} part={part} name={name} noDays={days.length === 0} loaded={signals.loaded} />
+        <Last7Card content={content} windowDays={target.windowDays} term={target.term} part={part} name={name} noDays={days.length === 0} loaded={signals.loaded} />
       ) : content.href === null ? null : (
         <AppText variant="label" muted testID="detail-no-history">
           {t('detail.noHistory')}

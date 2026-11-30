@@ -109,14 +109,15 @@ function BuzzNote({ today }: { today: LoadToday }): ReactElement | null {
   );
 }
 
-function pastAdviceText(t: TFunction, language: Language, today: LoadToday): string {
+export function pastAdviceText(t: TFunction, language: Language, today: LoadToday): string {
   const fmt = (v: number): string => formatLoad(v, language);
   const view = today.view;
   if (view === null) return t('loadScreen.advice.calibrating');
-  if (view.status === null) return t('training.target.noLoadDay');
+  const open = today.isLatest && !today.isToday;
+  if (view.status === null) return t(open ? 'training.target.noLoadOpen' : 'training.target.noLoadDay');
   if (view.status === 'above') return t('training.target.aboveDay', { high: fmt(view.aim.high) });
   if (view.status === 'within') return t('training.target.reachedDay', { high: fmt(view.aim.high) });
-  return t('training.target.pastBelow', { low: fmt(view.aim.low), high: fmt(view.aim.high) });
+  return t(open && today.soFar ? 'training.target.soFarBelow' : 'training.target.pastBelow', { low: fmt(view.aim.low), high: fmt(view.aim.high) });
 }
 
 export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
@@ -128,7 +129,12 @@ export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
   const advice = readyAdvice(today.value, today.aim, today.trainingHr, today.ref);
   const band = readinessBand(today.readiness);
   const past = !today.isToday;
-  const title = band === null ? t(past ? 'training.ready.dayLoad' : 'loadScreen.ready.today') : band === 'low' ? t(past ? 'training.ready.easyDay' : 'loadScreen.ready.easy') : t('loadScreen.ready.perform');
+  const title =
+    band === null
+      ? t(past ? 'training.ready.dayLoad' : 'loadScreen.ready.today')
+      : band === 'low'
+        ? t(past ? 'training.ready.easyDay' : 'loadScreen.ready.easy')
+        : t(past ? 'training.ready.performDay' : 'loadScreen.ready.perform');
   const usual = today.targetsHidden ? null : loadTargetBand(days.slice(0, today.index + 1));
   const status = rangeStatus(today.value, usual);
   const fmt = (v: number): string => formatLoad(v, language);

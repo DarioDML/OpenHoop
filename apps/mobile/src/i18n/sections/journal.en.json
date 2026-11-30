@@ -201,7 +201,6 @@
   "journal.trends.weekShort": "W{week}",
   "journal.trends.weekA11y": "Week {week}",
   "journal.trends.overview": "All behaviours",
-  "journal.insights.tab.sleep": "Sleep",
   "journal.insights.metric.readiness": "readiness",
   "journal.insights.metric.sleepScore": "sleep score",
   "journal.insights.metric.hrv": "HRV",

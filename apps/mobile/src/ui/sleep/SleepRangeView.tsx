@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { formatHm } from '@/data/dailyDerived';
 import { RESTORATIVE_TYPICAL, contributorStatus, rangeFlag, sleepTrendStats, type ContributorStatus } from '@/data/sleepDerived';
 import { termName } from '@/data/terms';
-import { rangeWindow, stepDay, type RangeKey, type RangeWindow } from '@/data/viewRange';
+import { rangeWindow, spanDays, stepDay, type RangeKey, type RangeWindow } from '@/data/viewRange';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
@@ -39,6 +39,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
 
   const index = days.indexOf(last);
   const stats = sleepTrendStats(slice);
+  const windowDays = spanDays(slice);
   const tile = { style: { flexBasis: '47%', flexGrow: 1 }, size: 40 } as const;
   const statusChip = (status: ContributorStatus | null): { label: string; tone: ChipTone } | null => {
     if (status === null) return null;
@@ -70,7 +71,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
         <MetricTile
           {...tile}
           testID="stat-consistency"
-          explain={{ term: 'consistency', index, label: t('sleepTrends.average') }}
+          explain={{ term: 'consistency', index, label: t('sleepTrends.average'), windowDays }}
           label={termName('consistency', t)}
           value={stats.consistency}
           reason={missing}
@@ -82,7 +83,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
         <MetricTile
           {...tile}
           testID="stat-efficiency"
-          explain={{ term: 'efficiency', index, label: t('sleepTrends.average') }}
+          explain={{ term: 'efficiency', index, label: t('sleepTrends.average'), windowDays }}
           label={termName('efficiency', t)}
           value={stats.efficiency}
           reason="no-sleep"
@@ -106,7 +107,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
         <MetricTile
           {...tile}
           testID="stat-restorative"
-          explain={{ term: 'restorative', index, label: t('sleepTrends.average') }}
+          explain={{ term: 'restorative', index, label: t('sleepTrends.average'), windowDays }}
           label={termName('restorative', t)}
           value={stats.restorative}
           reason={slice.some((d) => d.sleep.stages?.totals) ? 'missing-signal' : 'no-sleep'}

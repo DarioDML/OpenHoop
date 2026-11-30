@@ -201,9 +201,9 @@ describe('orphan links', () => {
     await render(withAppData(<HomeScreen />));
     expect(screen.getByTestId('card-brief-evening')).toHaveTextContent('Evening review');
     await fireEvent.press(screen.getByTestId('card-brief'));
-    expect(mockPush).toHaveBeenLastCalledWith('/home/evening-review');
+    expect(mockPush).toHaveBeenLastCalledWith('/brief');
     await fireEvent.press(screen.getByTestId('card-brief-morning'));
-    expect(mockPush).toHaveBeenLastCalledWith('/home/morning-brief');
+    expect(mockPush).toHaveBeenLastCalledWith('/brief?slot=morning');
   });
 
   it('lists rhythm alerts under Heart on the Health tab, marked not available', async () => {

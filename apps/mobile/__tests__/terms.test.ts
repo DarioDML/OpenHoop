@@ -163,7 +163,7 @@ it('uses one canonical long and short name per term', () => {
 it('keeps "Breathing" for the breathing exercise only', () => {
   const { en } = allTranslations;
   const keys = Object.keys(en).filter((key) => en[key] === 'Breathing').sort();
-  expect(keys).toEqual(['health.breathing.title', 'health.hub.breathing', 'home.action.breathing']);
+  expect(keys).toEqual(['health.breathing.title', 'home.action.breathing']);
   expect(Object.values(en).filter((value) => /breathing rate/i.test(value))).toEqual([]);
 });
 it('spells the Dutch load target with the linking s everywhere', () => {
@@ -198,9 +198,8 @@ it('names the health contributors that are terms by their term name', () => {
     expect(contributorName('leanMass', t)).toBe(t('health.contrib.leanMass'));
   }
 });
-it('keeps the old heart rate and readiness sleep keys equal to their term names', () => {
+it('keeps the readiness sleep key equal to its term name', () => {
   for (const lang of ['en', 'nl'] as const) {
-    expect(translate(lang, 'health.metrics.heartRate24h')).toBe(translate(lang, TERMS.heartRate.name));
     expect(translate(lang, 'readiness.contrib.sleep')).toBe(translate(lang, TERMS.sleepScore.name));
   }
 });

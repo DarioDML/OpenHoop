@@ -12,16 +12,23 @@ interface Props {
   tickFraction?: number | null;
   trackColor?: string;
   segments?: { count: number; filled: number } | null;
+  target?: { from: number; to: number; testID?: string } | null;
   children?: ReactNode;
   testID?: string;
 }
 
-export function Ring({ fraction, color, size = 104, strokeWidth = 7, tickFraction = null, trackColor, segments = null, children, testID }: Props) {
+const TARGET_OPACITY = 0.22;
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+export function Ring({ fraction, color, size = 104, strokeWidth = 7, tickFraction = null, trackColor, segments = null, target = null, children, testID }: Props) {
   const { colors } = useTheme();
   const half = size / 2;
   const r = half - strokeWidth / 2 - 1;
   const c = 2 * Math.PI * r;
-  const f = fraction === null ? 0 : Math.min(1, Math.max(0, fraction));
+  const f = fraction === null ? 0 : clamp01(fraction);
   const tick =
     tickFraction === null
       ? null
@@ -49,10 +56,26 @@ export function Ring({ fraction, color, size = 104, strokeWidth = 7, tickFractio
             rotation: -90 + (i / segments.count) * 360,
           }));
         })();
+  const aim = target === null ? null : { from: clamp01(target.from), to: clamp01(target.to) };
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} testID={testID}>
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
         {segments === null ? <Circle cx={half} cy={half} r={r} stroke={trackColor ?? colors.ringTrack} strokeWidth={strokeWidth} fill="none" /> : null}
+        {segments === null && aim !== null && aim.to > aim.from ? (
+          <Circle
+            testID={target?.testID}
+            cx={half}
+            cy={half}
+            r={r}
+            stroke={colors.text}
+            strokeOpacity={TARGET_OPACITY}
+            strokeWidth={strokeWidth}
+            strokeDasharray={`${c * (aim.to - aim.from)} ${c}`}
+            rotation={-90 + aim.from * 360}
+            origin={`${half}, ${half}`}
+            fill="none"
+          />
+        ) : null}
         {arcs.map((arc) => (
           <Circle
             key={arc.key}

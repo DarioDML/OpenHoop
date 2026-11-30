@@ -136,10 +136,6 @@ function useParamDay(): { requested: string | null; fresh: boolean } {
   return { requested, fresh: requested !== null && requested !== applied.current };
 }
 
-export function useSyncViewDay(): void {
-  useParamDay();
-}
-
 export function useViewRange({ ranges = RANGE_KEYS, defaultRange = 'day' }: ViewRangeOptions = {}): ViewRange {
   const store = useViewRangeStore();
   const { setDay: setStoreDay, setRange, resolve } = store;

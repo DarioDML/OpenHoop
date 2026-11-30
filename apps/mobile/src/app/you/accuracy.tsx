@@ -270,6 +270,7 @@ export default function AccuracyScreen() {
       </Card>
 
       <ListGroup>
+        <ListRow icon={tile(colors, 'info', 'info')} title={t('set.glossary')} subtitle={t('set.glossary.sub')} href="/settings/terms" testID="accuracy-glossary" />
         <ListRow
           icon={tile(colors, 'export', 'purple')}
           title={t('aboutx.donateData.row')}

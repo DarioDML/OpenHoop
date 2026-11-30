@@ -6,6 +6,7 @@ import { formatWeekday, isLoadDay, LOAD_DAY_MIN, periodStats } from '@/data/acti
 import { useAppData } from '@/data/context';
 import { daysOnTarget } from '@/data/loadDerived';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
+import { spanDays } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
 import { formatShortDay } from '@/lib/format';
 import { displayLoadThreshold, toDisplayLoad, toDisplayLoadOrNull } from '@/lib/loadDisplay';
@@ -32,12 +33,13 @@ export function LoadStats({ days, startIndex, shown }: Props): ReactElement {
   const endIndex = startIndex + shown.length - 1;
   const peakDay = stats.peakLoad?.day;
   const peakIndex = peakDay === undefined ? endIndex : days.findIndex((d) => d.day === peakDay);
+  const windowDays = spanDays(shown);
   const share = onTarget.measured === 0 ? null : Math.round((onTarget.on / onTarget.measured) * 100);
 
   return (
     <>
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <MetricTile explain={{ term: 'load', index: endIndex, label: t('loadTrends.avgLoad') }} label={t('loadTrends.avgLoad')} value={toDisplayLoadOrNull(stats.load)} level={PARITY.load} reason="no-data" size={40} style={{ flex: 1 }} testID="trend-avg" />
+        <MetricTile explain={{ term: 'load', index: endIndex, label: t('loadTrends.avgLoad'), windowDays }} label={t('loadTrends.avgLoad')} value={toDisplayLoadOrNull(stats.load)} level={PARITY.load} reason="no-data" size={40} style={{ flex: 1 }} testID="trend-avg" />
         <MetricTile
           explain={{ term: 'load', index: peakIndex }}
           label={t('loadx.trends.highest')}
@@ -74,7 +76,7 @@ export function LoadStats({ days, startIndex, shown }: Props): ReactElement {
             testID="trend-ontarget"
           />
         )}
-        <MetricTile explain={{ term: 'load', index: endIndex, label: t('loadTrends.total') }} label={t('loadTrends.total')} value={total} level={PARITY.load} size={40} style={{ flex: 1 }} testID="trend-total" />
+        <MetricTile explain={{ term: 'load', index: endIndex, label: t('loadTrends.total'), windowDays }} label={t('loadTrends.total')} value={total} level={PARITY.load} size={40} style={{ flex: 1 }} testID="trend-total" />
       </View>
       <AppText variant="label" muted testID="trend-loaddays">
         {t('loadTrends.loadDays', { count: loadDays, total: shown.length })}

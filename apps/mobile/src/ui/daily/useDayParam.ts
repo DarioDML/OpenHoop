@@ -4,16 +4,6 @@ import { useLocalSearchParams, type Href } from 'expo-router';
 import { indexOfDay, isDayString, singleParam } from '@/data/dailyDerived';
 import type { VitalRoute } from '@/ui/daily/metrics';
 
-export function dayIndexFor(days: readonly DayRecord[], requested: string | null): number {
-  if (requested === null) return days.length - 1;
-  return isDayString(requested) ? indexOfDay(days, requested) : -1;
-}
-
-export function useDayIndex(days: readonly DayRecord[]): number {
-  const params = useLocalSearchParams<{ day?: string | string[] }>();
-  return dayIndexFor(days, singleParam(params.day));
-}
-
 export function useDayIndexOr(days: readonly DayRecord[], fallback: number): number {
   const params = useLocalSearchParams<{ day?: string | string[] }>();
   const requested = singleParam(params.day);

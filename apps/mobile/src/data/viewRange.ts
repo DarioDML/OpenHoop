@@ -73,6 +73,12 @@ export function rangeWindow(day: string, range: RangeKey): RangeWindow {
   return windowOf(addMonths(monthStart(day), 1 - RANGE_MONTHS[range]), monthEnd(day));
 }
 
+export function spanDays(days: ReadonlyArray<{ day: string }>): number {
+  const first = days[0];
+  const last = days[days.length - 1];
+  return first === undefined || last === undefined ? 0 : windowOf(first.day, last.day).days;
+}
+
 export function effectiveRange(ranges: readonly RangeKey[], chosen: RangeKey | null, defaultRange: RangeKey): RangeKey {
   if (chosen !== null && ranges.includes(chosen)) return chosen;
   if (ranges.includes(defaultRange)) return defaultRange;

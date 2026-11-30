@@ -7,6 +7,7 @@ import { useAppData } from '@/data/context';
 import { addDays, daysInWeek, visibleReadiness } from '@/data/derived';
 import { isoWeekNumber, weekBlockGaps, type WeekBlockGap } from '@/data/loadDerived';
 import { termName } from '@/data/terms';
+import { useSetViewDay } from '@/data/ViewRangeProvider';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
@@ -49,6 +50,7 @@ interface DailyBlocksProps {
 }
 
 function DailyBlocks({ week, start, loads, readiness, fmt }: DailyBlocksProps) {
+  const setViewDay = useSetViewDay();
   const { t, language } = useT();
   const { colors } = useTheme();
   const dayLabel = (i: number): string => {
@@ -63,7 +65,11 @@ function DailyBlocks({ week, start, loads, readiness, fmt }: DailyBlocksProps) {
       load: loadValue === null ? t('loadWeek.noValue') : fmt(loadValue),
     });
   };
-  const open = (i: number): void => router.push({ pathname: '/day/[day]', params: { day: addDays(start, i) } });
+  const open = (i: number): void => {
+    const day = addDays(start, i);
+    setViewDay(day);
+    router.push({ pathname: '/', params: { day } });
+  };
   const block = (value: number | null, fill: string, text: string | undefined, testID: string, textTestID: string, shown: string) => (
     <View
       testID={testID}

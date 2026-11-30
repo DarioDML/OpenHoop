@@ -54,6 +54,7 @@ let mockController = new FakeController();
 
 import HomeScreen from '@/app/(tabs)/index';
 import { LiveProvider } from '@/data/LiveProvider';
+import { ViewRangeProvider } from '@/data/ViewRangeProvider';
 import { ExplainProvider } from '@/ui/explain/ExplainProvider';
 
 let appDataRenders = 0;
@@ -85,10 +86,12 @@ describe('LiveProvider', () => {
   it('updates the live cards without re-rendering app data consumers', async () => {
     await render(
       <LiveProvider>
-        <ExplainProvider>
-          <AppDataConsumer />
-          <HomeScreen />
-        </ExplainProvider>
+        <ViewRangeProvider>
+          <ExplainProvider>
+            <AppDataConsumer />
+            <HomeScreen />
+          </ExplainProvider>
+        </ViewRangeProvider>
       </LiveProvider>,
     );
     const rendersAfterMount = appDataRenders;

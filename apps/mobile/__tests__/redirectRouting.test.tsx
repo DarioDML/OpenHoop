@@ -1,6 +1,7 @@
 import { Text } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
+import PastDayRedirect from '@/app/day/[day]';
 import LoadRedirect from '@/app/load/index';
 import LoadWeekRedirect from '@/app/load/week';
 import StepsRedirect from '@/app/steps';
@@ -18,6 +19,19 @@ import JournalTrendsRedirect from '@/app/journal/trends';
 function TrainingStub() {
   return <Text testID="training-stub">Training</Text>;
 }
+
+function TodayStub() {
+  return <Text testID="today-stub">Today</Text>;
+}
+
+describe('a saved past-day link', () => {
+  it('ends on Today for the same day', async () => {
+    await renderRouter({ 'day/[day]': PastDayRedirect, '(tabs)/index': TodayStub }, { initialUrl: '/day/2026-11-20' });
+    expect(await screen.findByTestId('today-stub')).toBeTruthy();
+    expect(screen).toHavePathname('/');
+    expect(screen).toHaveSearchParams({ day: '2026-11-20' });
+  });
+});
 
 describe('a saved /load link', () => {
   it('ends on Training for the same day', async () => {

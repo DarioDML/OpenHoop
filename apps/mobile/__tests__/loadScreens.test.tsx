@@ -35,7 +35,7 @@ import RecoveryScreen from '@/app/training/recovery';
 import { TrendsView } from '@/ui/training/TrendsView';
 import { WeekView } from '@/ui/training/WeekView';
 import StepsScreen from '@/app/training/steps';
-import EveningReviewScreen from '@/app/home/evening-review';
+import { EveningReview } from '@/ui/daily/EveningReview';
 
 const days = createFixtureDays(FIXTURE_NOW);
 
@@ -76,7 +76,7 @@ describe('Load screen', () => {
     const list = withLoad(1);
     const aim = aimAt(list, list.length - 1);
     expect(aim).not.toBeNull();
-    await render(withAppData(<LoadScreen />, 'en', { days: list }));
+    await render(withAppData(<LoadScreen />, 'en', { days: list }, (list[list.length - 1]?.start ?? 0) + 12 * 3600));
     expect(screen.getByTestId('ring-load-detail-target')).toBeTruthy();
     const ring = within(screen.getByTestId('ring-load-detail'));
     expect(ring.getByText('Day load · of 100')).toBeTruthy();
@@ -364,7 +364,7 @@ describe('Weekly overview', () => {
     });
     const index = week.findIndex((d) => d !== null);
     await fireEvent.press(screen.getByTestId(`week-day-${index}`));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/day/[day]', params: { day: addDays(start, index) } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/', params: { day: addDays(start, index) } });
   });
 
   it('gives each empty block its own reason', async () => {
@@ -539,9 +539,9 @@ describe('possible workouts in counts', () => {
     const start = last.start + 10 * 3_600;
     const base = { start, end: start + 1_200, zoneSeconds: [0, 0, 1_200, 0, 0, 0], avgHr: 140, maxHr: 150, source: 'auto' as const, label: null };
     const possibleDays = [...days.slice(0, -1), { ...last, workouts: [{ ...base, trigger: 'hr' as const, possible: true }] }];
-    await render(withAppData(<EveningReviewScreen />, 'en', { days: possibleDays, activities: [] }));
+    await render(withAppData(<EveningReview />, 'en', { days: possibleDays, activities: [] }));
     expect(screen.queryByTestId('behaviour-workouts')).toBeNull();
-    await render(withAppData(<EveningReviewScreen />, 'en', { days: [...days.slice(0, -1), { ...last, workouts: [{ ...base, trigger: 'hr+cadence' as const, possible: false }] }], activities: [] }));
+    await render(withAppData(<EveningReview />, 'en', { days: [...days.slice(0, -1), { ...last, workouts: [{ ...base, trigger: 'hr+cadence' as const, possible: false }] }], activities: [] }));
     expect(screen.getByTestId('behaviour-workouts')).toBeTruthy();
   });
 });

@@ -9,13 +9,15 @@ import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
-import type { ChipTone } from '@/ui/Chip';
+import { Chip, type ChipTone } from '@/ui/Chip';
 import { Button, Segmented } from '@/ui/controls';
 import { Callout } from '@/ui/health/Callout';
 import { EcgPanel, EcgTrace } from '@/ui/health/EcgTrace';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { useLayout } from '@/ui/layout';
 import { LevelNote } from '@/ui/LevelNote';
+import { ListGroup, ListRow } from '@/ui/ListGroup';
+import { tile } from '@/ui/manage/tiles';
 import { Num } from '@/ui/Num';
 import { Ring } from '@/ui/Ring';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
@@ -173,6 +175,16 @@ export default function EcgScreen() {
           {ecgRecordings.length > 0 ? (
             <Button label={t('ecg.history', { count: ecgRecordings.length })} variant="tertiary" onPress={() => router.push('/health/ecg-result')} testID="ecg-history" />
           ) : null}
+          <ListGroup>
+            <ListRow
+              testID="ecg-rhythm"
+              title={t('health.irregularRhythm.title')}
+              subtitle={t('healthTab.rhythmSub')}
+              icon={tile(colors, 'pulse', 'plain')}
+              chip={<Chip label={t('health.hub.notAvailable')} tone="neutral" small testID="ecg-rhythm-chip" />}
+              href="/health/irregular-rhythm"
+            />
+          </ListGroup>
         </>
       )}
 

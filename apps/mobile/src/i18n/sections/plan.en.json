@@ -207,7 +207,6 @@
   "profile.hoursWornMissing": "Not measured yet",
   "profile.achievementsUnlocked": "{unlocked} of {total} unlocked",
   "profile.maxHrFromAge": "{value} bpm, from your age",
-  "profile.restingHr": "Resting heart rate",
   "profile.restingHrMeasured": "Measured at night",
   "term.level.full": "Points from your badges",
   "term.level.line": "Your level from earned badges: every 3 badge points is a new level.",

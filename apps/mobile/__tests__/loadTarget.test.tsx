@@ -59,7 +59,7 @@ describe('Load target, how today was counted', () => {
   });
 
   it('says what is not counted yet instead of a blank', async () => {
-    await render(withAppData(<LoadTargetScreen />, 'nl', { days: withCounted(190, null, undefined) }));
+    await render(withAppData(<LoadTargetScreen />, 'nl', { days: withCounted(190, null, undefined) }, latestNoon()));
     expect(screen.getByTestId('counted-dose-value')).toHaveTextContent('Nog niet geteld');
     expect(screen.getByTestId('counted-valid-value')).toHaveTextContent('Nog niet geteld');
     expect(screen.getByTestId('counted-max-hr-value')).toHaveTextContent('190 bpm');
@@ -146,6 +146,15 @@ describe('Load target words a past day as that day', () => {
     await view.rerender(withAppData(<LoadTargetScreen />, 'en', { days: pastWith(null) }, noonOfLatest));
     expect(screen.getByTestId('target-estimate')).toHaveTextContent('There is no load for this day.');
     expect(screen.getByTestId('target-estimate')).not.toHaveTextContent(/sync/i);
+    expect(screen.getByTestId('target-progress')).not.toHaveTextContent(/\byet\b/i);
+    expect(screen.getByTestId('target-counted')).not.toHaveTextContent(/\byet\b/i);
+    expect(screen.getByTestId('target-pill')).not.toHaveTextContent(/\byet\b/i);
+  });
+
+  it('drops the distance to go from the pill', async () => {
+    const { low } = aim();
+    await render(withAppData(<LoadTargetScreen />, 'en', { days: pastWith(Math.max(0, low - 2)) }, noonOfLatest));
+    expect(screen.getByTestId('target-pill-text')).toHaveTextContent(/^Target \d+–\d+$/);
   });
 
   it('describes readiness and the range for that day', async () => {
@@ -167,5 +176,46 @@ describe('Load target words a past day as that day', () => {
     await view.rerender(withAppData(<LoadTargetScreen />, 'nl', { days: pastWith(null) }, noonOfLatest));
     expect(screen.getByTestId('target-estimate')).toHaveTextContent('Er is geen belasting voor deze dag.');
     expect(treeText(screen.toJSON())).not.toMatch(/vandaag/i);
+  });
+});
+
+describe('Load target after midnight, before the next sync', () => {
+  const latestIndex = days.length - 1;
+  const range = aimAt(days, latestIndex);
+  if (range === null) throw new Error('fixture has no aim');
+  const nextNoon = (days[latestIndex]?.start ?? 0) + 36 * 3600;
+
+  function latestWith(load: number | null, soFar: boolean): DayRecord[] {
+    const last = days[latestIndex];
+    if (last === undefined) throw new Error('fixture');
+    const missing = { ...last.load, value: null, reason: 'low-coverage' as const };
+    if (load === null) return [...days.slice(0, -1), { ...last, load: missing, loadSoFar: null }];
+    return soFar
+      ? [...days.slice(0, -1), { ...last, load: missing, loadSoFar: load }]
+      : [...days.slice(0, -1), { ...last, load: { ...last.load, value: load, reason: null }, loadSoFar: null }];
+  }
+
+  const below = Math.max(0.5, range.low - 2);
+
+  it.each([
+    ['en', /^So far this day is below its target of \d+–\d+\. Sync your band to include the rest\.$/],
+    ['nl', /^Tot nu toe blijft deze dag onder het doel van \d+–\d+\. Synchroniseer je band om de rest mee te tellen\.$/],
+  ] as const)('says the day is not complete (%s)', async (language, text) => {
+    await render(withAppData(<LoadTargetScreen />, language, { days: latestWith(below, true) }, nextNoon));
+    expect(screen.getByTestId('target-estimate')).toHaveTextContent(text);
+    expect(screen.getByTestId('target-pill-text')).toHaveTextContent(/^\S+ \d+–\d+$/);
+  });
+
+  it.each([
+    ['en', 'No load is recorded for this day yet. Sync your band to add what it recorded since your last sync.'],
+    ['nl', 'Voor deze dag is nog geen belasting vastgelegd. Synchroniseer je band om toe te voegen wat hij sinds je laatste synchronisatie vastlegde.'],
+  ] as const)('says no load is recorded yet (%s)', async (language, text) => {
+    await render(withAppData(<LoadTargetScreen />, language, { days: latestWith(null, false) }, nextNoon));
+    expect(screen.getByTestId('target-estimate')).toHaveTextContent(text);
+  });
+
+  it('keeps the closed wording once the day is complete', async () => {
+    await render(withAppData(<LoadTargetScreen />, 'en', { days: latestWith(below, false) }, nextNoon));
+    expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^This day ended below its target/);
   });
 });

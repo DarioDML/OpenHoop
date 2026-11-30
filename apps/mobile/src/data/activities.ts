@@ -154,6 +154,7 @@ export function dayStrength(sessions: readonly StrengthSession[], day: string): 
 }
 
 export const SAME_SESSION_SHARE = 0.5;
+export const SAME_SESSION_MIN_OVERLAP_S = 300;
 
 export function sameStrengthSession(entry: ActivityEntry, strength: readonly StrengthItem[]): StrengthItem | null {
   if (entry.id !== null || entry.kind !== 'detected') return null;
@@ -163,7 +164,7 @@ export function sameStrengthSession(entry: ActivityEntry, strength: readonly Str
     const shorter = Math.min(length, session.end - session.start);
     if (shorter <= 0) continue;
     const overlap = Math.min(entry.end, session.end) - Math.max(entry.start, session.start);
-    if (overlap / shorter >= SAME_SESSION_SHARE) return session;
+    if (overlap >= SAME_SESSION_MIN_OVERLAP_S && overlap / shorter >= SAME_SESSION_SHARE) return session;
   }
   return null;
 }
