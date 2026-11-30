@@ -3,15 +3,16 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import { formatHm } from '@/data/dailyDerived';
 import { mean, metricValue } from '@/data/derived';
-import { tonightNeed, tonightSourceIndex, type NeedBreakdown } from '@/data/sleepDerived';
+import { needBreakdown, tonightNeed, tonightSourceIndex, type NeedBreakdown } from '@/data/sleepDerived';
 import { termName } from '@/data/terms';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
-import { formatDuration } from '@/lib/format';
+import { formatDuration, formatShortDay } from '@/lib/format';
 import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
 import { Divider, NoDataPage, Page, StatRow } from '@/ui/daily/bits';
+import { useDayIndexOr } from '@/ui/daily/useDayParam';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { LevelNote } from '@/ui/LevelNote';
 import { Num } from '@/ui/Num';
@@ -22,10 +23,31 @@ import { IconButton } from '@/ui/TopBar';
 import { spacing, useTheme } from '@/ui/theme';
 
 interface PartRow {
-  id: 'baseline' | 'load' | 'debt' | 'naps';
+  id: 'baseline' | 'load' | 'debt' | 'naps' | 'other';
   title: string;
   hint: string;
   value: string;
+}
+
+function pastParts(t: TFunction, language: 'nl' | 'en', b: NeedBreakdown): PartRow[] {
+  const rows: PartRow[] = [
+    { id: 'baseline', title: t('sleepNeed.baseline'), hint: t('sleepNeed.baselineHint'), value: formatHm(b.baselineS) },
+    {
+      id: 'load',
+      title: t('sleepNeed.loadDay'),
+      hint: b.load === null ? t('sleepNeed.loadNoneDay') : t('sleepNeed.loadHintDay', { value: formatLoad(b.load, language) }),
+      value: signedHm(b.loadS, '+'),
+    },
+    { id: 'debt', title: t('sleepNeed.debt'), hint: b.debtKnown ? t('sleepNeed.debtHintDay') : t('sleepNeed.debtNoneDay'), value: signedHm(b.debtS, '+') },
+    {
+      id: 'naps',
+      title: t('sleepNeed.naps'),
+      hint: b.napCount === 0 ? t('sleepNeed.napsNoneDay') : b.napCount === 1 ? t('sleepNeed.napsOneDay') : t('sleepNeed.napsManyDay', { count: b.napCount }),
+      value: signedHm(b.napsS, '−'),
+    },
+  ];
+  if (b.otherS !== 0) rows.push({ id: 'other', title: t('sleepNeed.other'), hint: t('sleepNeed.otherHint'), value: signedHm(Math.abs(b.otherS), b.otherS < 0 ? '−' : '+') });
+  return rows;
 }
 
 function parts(t: TFunction, language: 'nl' | 'en', b: NeedBreakdown): PartRow[] {
@@ -52,20 +74,22 @@ export default function SleepNeedScreen() {
   const { t, language, reason } = useT();
   const { colors } = useTheme();
   const explain = useExplain();
-  const index = days.length - 1;
+  const latest = days.length - 1;
+  const index = useDayIndexOr(days, latest);
+  const past = index < latest;
   const day = days[index];
   if (!day) return <NoDataPage title={termName('sleepNeed', t)} body={t('empty.body')} />;
 
-  const breakdown = tonightNeed(days, index);
+  const breakdown = past ? needBreakdown(days, index) : tonightNeed(days, index);
   const need = breakdown?.totalS ?? null;
-  const nightIndex = tonightSourceIndex(days, index) ?? index;
+  const nightIndex = past ? index : (tonightSourceIndex(days, index) ?? index);
   const night = days[nightIndex] ?? day;
   const debt = night.sleep.debt.value;
   const bank = night.sleep.bank?.value ?? null;
   const recent = days.slice(Math.max(0, index - 30), index).map((d) => metricValue(d, 'sleepNeedH'));
   const typical = mean(recent);
   const present = recent.filter((v) => v !== null).length;
-  const rows = breakdown === null ? [] : parts(t, language, breakdown);
+  const rows = breakdown === null ? [] : (past ? pastParts : parts)(t, language, breakdown);
 
   return (
     <Page
@@ -82,8 +106,8 @@ export default function SleepNeedScreen() {
       }
       hero={
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="cap" color={colors.textSoft}>
-            {t('sleepx.needTonight')}
+          <AppText variant="cap" color={colors.textSoft} testID="need-title">
+            {past ? t('sleepNeed.forDay', { day: formatShortDay(day.day, language) }) : t('sleepx.needTonight')}
           </AppText>
           {need === null ? (
             <AppText variant="title" muted testID="need-reason">
@@ -155,12 +179,12 @@ export default function SleepNeedScreen() {
         <CardHeader title={t('sleepNeed.recent')} />
         <StatRow
           label={t('sleepx.typicalNeed')}
-          caption={t(countKey(present, 'sleepx.typicalNeedHintOne', 'sleepx.typicalNeedHint'), { count: present })}
+          caption={t(past ? countKey(present, 'sleepNeed.typicalDayOne', 'sleepNeed.typicalDay') : countKey(present, 'sleepx.typicalNeedHintOne', 'sleepx.typicalNeedHint'), { count: present })}
           value={typical === null ? reason('needs-history') : formatHm(typical * 3600)}
           testID="typical-need"
         />
         <Divider />
-        <StatRow label={t('sleepNeed.debtNow')} caption={t('sleepx.debtHint')} value={debt === null ? reason(night.sleep.debt.reason) : formatDuration(t, debt)} testID="debt" />
+        <StatRow label={past ? t('sleepNeed.debtDay') : t('sleepNeed.debtNow')} caption={t('sleepx.debtHint')} value={debt === null ? reason(night.sleep.debt.reason) : formatDuration(t, debt)} testID="debt" />
         <Divider />
         <StatRow
           label={termName('sleepBank', t)}
@@ -170,7 +194,7 @@ export default function SleepNeedScreen() {
           testID="row-sleep-bank"
         />
         <Divider />
-        <StatRow label={t('sleepx.lastAsleep')} value={night.sleep.asleepS === null ? reason('no-sleep') : formatDuration(t, night.sleep.asleepS)} />
+        <StatRow label={past ? t('sleepNeed.asleepDay') : t('sleepx.lastAsleep')} value={night.sleep.asleepS === null ? reason('no-sleep') : formatDuration(t, night.sleep.asleepS)} />
       </Card>
 
       <LevelNote level={PARITY.sleepNeed} text={t('sleepNeed.level')} testID="need-level" />
