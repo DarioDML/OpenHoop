@@ -31,11 +31,10 @@ const days = createFixtureDays(FIXTURE_NOW);
 const PROFILE: Profile = { birthYear: 1990, maxHeartRate: null };
 const MAN: UserData = { ...defaultUserData(), onboardingDone: true, sex: 'male' };
 
-function lastRestingHrs(count: number): number[] {
+function lastAwakeRestingHrs(count: number): number[] {
   return days
     .slice(-count)
-    .map((d) => d.restingHr.value)
-    .filter((v): v is number => v !== null)
+    .flatMap(({ stress }) => (stress === undefined || stress === null || stress.windows.length < 12 ? [] : [Math.min(...stress.windows.map((w) => w.hr))]))
     .sort((a, b) => a - b);
 }
 
@@ -44,16 +43,20 @@ function medianOf(sorted: number[]): number {
   return sorted.length % 2 === 1 ? (sorted[mid] ?? 0) : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 }
 
+function withoutAwakeRest(source: readonly DayRecord[]): DayRecord[] {
+  return source.map((d) => ({ ...d, stress: null }));
+}
+
 function withoutRestingHr(source: readonly DayRecord[]): DayRecord[] {
   return source.map((d) => ({ ...d, restingHr: { ...d.restingHr, value: null, reason: 'no-sleep' } }));
 }
 
 describe('healthspan data', () => {
-  it('estimates VO2 max from the median resting heart rate of the last 14 nights and Tanaka', () => {
+  it('estimates VO2 max from the median awake resting heart rate of the last 14 days and Tanaka', () => {
     const view = latestVo2(days, PROFILE, 'male');
     expect(view.result.ok).toBe(true);
     if (!view.result.ok) return;
-    const rest = medianOf(lastRestingHrs(14));
+    const rest = medianOf(lastAwakeRestingHrs(14));
     expect(view.result.value.inputs).toMatchObject({ restingHr: rest, maxHrSource: 'age', ageYears: 36 });
     expect(view.result.value.inputs.maxHr).toBeCloseTo(208 - 0.7 * 36, 9);
     expect(view.result.value.vo2max).toBeCloseTo((15.3 * (208 - 0.7 * 36)) / rest, 9);
@@ -65,7 +68,7 @@ describe('healthspan data', () => {
     expect(latestVo2(days, { birthYear: null, maxHeartRate: 190 }, 'male')).toMatchObject({ result: { ok: true }, normReason: 'no-age' });
     expect(latestVo2(days, PROFILE, null).normReason).toBe('no-sex');
     expect(latestVo2(days, PROFILE, 'other').normReason).toBe('other-sex');
-    expect(latestVo2(withoutRestingHr(days), PROFILE, 'male').result).toMatchObject({ ok: false, reason: 'no-resting-hr', nights: 0 });
+    expect(latestVo2(withoutAwakeRest(days), PROFILE, 'male').result).toMatchObject({ ok: false, reason: 'no-resting-hr', days: 0 });
     expect(latestVo2([], PROFILE, 'male').day).toBeNull();
   });
 
@@ -125,9 +128,9 @@ describe('VO2 max screen', () => {
     expect(mockPush).toHaveBeenCalledWith('/you/edit');
   });
 
-  it('explains how many nights are missing', async () => {
-    await render(withAppData(<Vo2maxScreen />, 'en', { profile: PROFILE, days: withoutRestingHr(days) }));
-    expect(screen.getByText('Needs a resting heart rate from at least 5 nights in the last 14 days. Now: 0.')).toBeTruthy();
+  it('explains how many days are missing', async () => {
+    await render(withAppData(<Vo2maxScreen />, 'en', { profile: PROFILE, days: withoutAwakeRest(days) }));
+    expect(screen.getByText('Needs a heart rate while you are awake and still on at least 5 of the last 14 days. Now: 0.')).toBeTruthy();
     expect(screen.queryByTestId('vo2-edit-profile')).toBeNull();
   });
 

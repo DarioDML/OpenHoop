@@ -36,6 +36,7 @@ export interface HcSyncContext {
   exercises: readonly HcExercise[];
   exportAllowed: boolean;
   heartRate(fromS: number, toS: number): Promise<HeartRateMinute[]>;
+  firstSampleS(): Promise<number | null>;
   importBody(entries: ImportedBodyMeasurement[], withBodyFat: boolean): Promise<BodyImportResult>;
   ownPackage: string;
   nowS: number;
@@ -46,6 +47,7 @@ export interface HcSyncContext {
 export interface HcSyncOutcome {
   report: HcSyncReport;
   heartRateCursorS: number | null;
+  heartRateRewrite: boolean;
   lastImportS: number | null;
   lastStepsImportS: number | null;
   steps: HcStepsDay[];
@@ -55,11 +57,22 @@ export function isGranted(granted: ReadonlySet<string>, type: HcDataType): boole
   return granted.has(permissionKey(permissionFor(type)));
 }
 
-async function exportHeartRate(ctx: HcSyncContext, fromS: number): Promise<{ result: HcTypeResult; cursor: number | null }> {
+interface HeartRateOutcome {
+  result: HcTypeResult;
+  cursor: number | null;
+  rewrite: boolean;
+}
+
+// A rewrite replaces only hours the local data covers, and stays pending until every record is written again.
+async function exportHeartRate(ctx: HcSyncContext, fromS: number): Promise<HeartRateOutcome> {
+  const { heartRateCursorS, heartRateRewrite } = ctx.state;
   let written = 0;
-  let cursor = ctx.state.heartRateCursorS;
-  const start = Math.floor(Math.max(fromS, cursor ?? fromS) / HOUR_S) * HOUR_S;
+  let cursor = heartRateCursorS;
   try {
+    const firstS = heartRateRewrite ? await ctx.firstSampleS() : null;
+    const rewrite = firstS !== null;
+    const start = Math.floor(Math.max(fromS, rewrite ? firstS : (cursor ?? fromS)) / HOUR_S) * HOUR_S;
+    if (rewrite) await ctx.api.deleteOwn(HC_RECORD_TYPES.heartRate, start, ctx.nowS);
     for (let sliceFrom = start; sliceFrom <= ctx.nowS; sliceFrom += DAY_S) {
       const sliceTo = Math.min(sliceFrom + DAY_S, ctx.nowS);
       const last = sliceTo === ctx.nowS;
@@ -70,9 +83,9 @@ async function exportHeartRate(ctx: HcSyncContext, fromS: number): Promise<{ res
       cursor = lastHeartRateHour(records) ?? cursor;
     }
   } catch {
-    return { result: { status: 'error', step: 'write' }, cursor };
+    return { result: { status: 'error', step: 'write' }, cursor: heartRateRewrite ? heartRateCursorS : cursor, rewrite: heartRateRewrite };
   }
-  return { result: { status: 'ok', count: written }, cursor };
+  return { result: { status: 'ok', count: written }, cursor, rewrite: false };
 }
 
 async function exportType(ctx: HcSyncContext, type: Exclude<HcExportType, 'heartRate'>, fromS: number): Promise<HcTypeResult> {
@@ -171,7 +184,7 @@ export async function runHealthConnectSync(ctx: HcSyncContext): Promise<HcSyncOu
   const granted = await ctx.api.grantedPermissions();
   const results: Partial<Record<HcDataType, HcTypeResult>> = {};
   const fromS = ctx.nowS - EXPORT_WINDOW_DAYS * DAY_S;
-  let heartRateCursorS = ctx.state.heartRateCursorS;
+  let { heartRateCursorS, heartRateRewrite } = ctx.state;
   for (const type of HC_EXPORT_TYPES) {
     if (!ctx.state.export[type]) continue;
     if (!ctx.exportAllowed) {
@@ -186,6 +199,7 @@ export async function runHealthConnectSync(ctx: HcSyncContext): Promise<HcSyncOu
       const outcome = await exportHeartRate(ctx, fromS);
       results.heartRate = outcome.result;
       heartRateCursorS = outcome.cursor;
+      heartRateRewrite = outcome.rewrite;
       continue;
     }
     results[type] = await exportType(ctx, type, fromS);
@@ -197,6 +211,7 @@ export async function runHealthConnectSync(ctx: HcSyncContext): Promise<HcSyncOu
   return {
     report: { at: ctx.nowS, results },
     heartRateCursorS,
+    heartRateRewrite,
     lastImportS: imported.done ? ctx.nowS : ctx.state.lastImportS,
     lastStepsImportS: steps.lastStepsImportS,
     steps: steps.steps,

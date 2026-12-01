@@ -344,6 +344,7 @@ describe('Health Connect state', () => {
 interface FakeApi extends HealthConnectApi {
   inserted: HealthConnectRecord[][];
   deleted: string[];
+  log: ({ call: 'delete'; type: string; fromS: number; toS: number } | { call: 'insert'; count: number })[];
   reads: { type: string; fromS: number }[];
   stepReads: { fromS: number; toS: number }[];
 }
@@ -360,6 +361,7 @@ function fakeApi(granted: Permission[], options: FakeOptions = {}): FakeApi {
   const api: FakeApi = {
     inserted: [],
     deleted: [],
+    log: [],
     reads: [],
     stepReads: [],
     availability: async () => 'available',
@@ -368,10 +370,12 @@ function fakeApi(granted: Permission[], options: FakeOptions = {}): FakeApi {
     insert: async (records) => {
       if (records[0]?.recordType === options.failInsert) throw new Error('SecurityException');
       api.inserted.push(records);
+      api.log.push({ call: 'insert', count: records.length });
       return records.length;
     },
-    deleteOwn: async (type) => {
+    deleteOwn: async (type, fromS, toS) => {
       api.deleted.push(type);
+      api.log.push({ call: 'delete', type, fromS, toS });
     },
     readAll: async (type, fromS) => {
       api.reads.push({ type, fromS });
@@ -397,6 +401,7 @@ function context(api: HealthConnectApi, state: HealthConnectState, overrides: Pa
     exercises: [],
     exportAllowed: true,
     heartRate: async (fromS) => [{ t: fromS + 60, hr: 60 }],
+    firstSampleS: async () => null,
     importBody: async (entries) => ({ saved: entries.length, skipped: 0 }),
     ownPackage: 'app.openhoop.mobile',
     nowS: NOW_S,
@@ -472,6 +477,59 @@ describe('Health Connect sync', () => {
     expect(asked).toHaveLength(3);
     expect(outcome.report.results.heartRate).toEqual({ status: 'ok', count: 3 });
     expect(outcome.heartRateCursorS).toBe(firstHour + 2 * DAY_S);
+  });
+
+  describe('a heart rate rewrite', () => {
+    const write: Permission[] = [{ accessType: 'write', recordType: 'HeartRate' }];
+    const hour = (t: number): number => Math.floor(t / 3_600) * 3_600;
+
+    function pending(over: Partial<HealthConnectState> = {}): HealthConnectState {
+      const state = defaultHealthConnectState();
+      state.export.heartRate = true;
+      return { ...state, heartRateCursorS: NOW_S - 600, heartRateRewrite: true, ...over };
+    }
+
+    it('removes its own records from the first local hour on, then writes them anew and clears the request', async () => {
+      const api = fakeApi(write);
+      const first = NOW_S - 2 * DAY_S + 100;
+      const outcome = await runHealthConnectSync(context(api, pending(), { firstSampleS: async () => first }));
+      expect(api.log[0]).toEqual({ call: 'delete', type: 'HeartRate', fromS: hour(first), toS: NOW_S });
+      expect(api.log.length).toBeGreaterThan(1);
+      expect(api.log.slice(1).every((l) => l.call === 'insert')).toBe(true);
+      expect(outcome.heartRateRewrite).toBe(false);
+      expect(outcome.heartRateCursorS).not.toBeNull();
+    });
+
+    it('never reaches further back than the export window', async () => {
+      const api = fakeApi(write);
+      await runHealthConnectSync(context(api, pending(), { firstSampleS: async () => NOW_S - 400 * DAY_S }));
+      expect(api.log[0]).toMatchObject({ call: 'delete', fromS: hour(NOW_S - EXPORT_WINDOW_DAYS * DAY_S) });
+    });
+
+    it('deletes nothing without local data', async () => {
+      const api = fakeApi(write);
+      const outcome = await runHealthConnectSync(context(api, pending(), { firstSampleS: async () => null, heartRate: async () => [] }));
+      expect(api.log).toEqual([]);
+      expect(outcome.heartRateRewrite).toBe(false);
+    });
+
+    it('deletes nothing on a first export or after a reset, when no rewrite was asked', async () => {
+      const api = fakeApi(write);
+      await runHealthConnectSync(context(api, pending({ heartRateRewrite: false, heartRateCursorS: null }), { firstSampleS: async () => NOW_S - DAY_S }));
+      expect(api.log.filter((l) => l.call === 'delete')).toEqual([]);
+    });
+
+    it('stays pending with the old cursor when a write fails', async () => {
+      const state = pending();
+      const outcome = await runHealthConnectSync(context(fakeApi(write, { failInsert: 'HeartRate' }), state, { firstSampleS: async () => NOW_S - DAY_S }));
+      expect(outcome.report.results.heartRate).toEqual({ status: 'error', step: 'write' });
+      expect(outcome).toMatchObject({ heartRateRewrite: true, heartRateCursorS: state.heartRateCursorS });
+    });
+
+    it('survives a restart', () => {
+      expect(parseHealthConnectState(serializeHealthConnectState(pending())).heartRateRewrite).toBe(true);
+      expect(parseHealthConnectState('{}').heartRateRewrite).toBe(false);
+    });
   });
 
   it('starts heart rate at the export window on the first sync', async () => {

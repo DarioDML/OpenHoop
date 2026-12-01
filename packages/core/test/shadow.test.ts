@@ -146,7 +146,8 @@ describe('recompute with choices and the shadow pass', () => {
       expect(only('readiness')).toBe(record.readiness.value);
       expect(only('maxHr')).toBe(record.load.value);
       expect(values.maxHr?.[0]?.features).toEqual({ maxHr: 190 });
-      expect(values.readiness?.[0]?.features?.['z']).toEqual(expect.any(Number));
+      expect(values.readiness?.[0]).toMatchObject({ reason: 'needs-history', features: null });
+      expect(values.readiness?.[1]?.features?.['z']).toEqual(expect.any(Number));
     }
   });
 

@@ -1,4 +1,4 @@
-import { READINESS_CALIBRATING_NIGHTS } from '@openhoop/analytics';
+import { readinessNightsNeeded } from '@openhoop/analytics';
 import type { ReadinessNight } from '@openhoop/analytics';
 import type { DayRecord, Derived } from '../store/types';
 import { missing } from './derive';
@@ -26,10 +26,10 @@ function reasonOf(value: Derived): string {
 export function readinessValues(d: DayInputs, night: NightValues['part'], score: Derived): ReadinessPart {
   const version = d.versions.readiness;
   const history = readinessHistory(d.history);
-  const calibrating = history.length < READINESS_CALIBRATING_NIGHTS;
+  const calibrating = history.length < readinessNightsNeeded(version.algo);
   const without = (reason: string, algo: string): ReadinessPart => ({
     readiness: missing(reason, algo),
-    readinessCalibrating: calibrating,
+    readinessCalibrating: calibrating || reason === 'needs-history',
     readinessContributions: null,
   });
   if (d.main === null) return without('no-sleep', version.algo);

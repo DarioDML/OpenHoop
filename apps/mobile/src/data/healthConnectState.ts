@@ -29,6 +29,7 @@ export interface HcSyncReport {
 export interface HealthConnectState extends HcPreferences {
   afterBandSync: boolean;
   heartRateCursorS: number | null;
+  heartRateRewrite: boolean;
   lastImportS: number | null;
   lastStepsImportS: number | null;
   lastSync: HcSyncReport | null;
@@ -64,6 +65,7 @@ export function defaultHealthConnectState(): HealthConnectState {
     import: importOff(),
     afterBandSync: false,
     heartRateCursorS: null,
+    heartRateRewrite: false,
     lastImportS: null,
     lastStepsImportS: null,
     lastSync: null,
@@ -150,6 +152,7 @@ export function parseHealthConnectState(raw: string | null): HealthConnectState 
     import: parseFlags(parsed.import, HC_IMPORT_TYPES, importOff()),
     afterBandSync: parsed.afterBandSync === true,
     heartRateCursorS: unixOrNull(parsed.heartRateCursorS),
+    heartRateRewrite: parsed.heartRateRewrite === true,
     lastImportS: unixOrNull(parsed.lastImportS),
     lastStepsImportS: unixOrNull(parsed.lastStepsImportS),
     lastSync: parseReport(parsed.lastSync),

@@ -616,7 +616,6 @@
   "calc.resp.rsa@1.line": "Leest je ademhaling af uit het kleine ritme dat die in je hartslag achterlaat.",
   "calc.temp.night-mean@1.line": "Vergelijkt de huidtemperatuur van afgelopen nacht met het gemiddelde van je laatste 14 nachten.",
   "calc.sleep.score@1.line": "Vergelijkt de slaap die je kreeg met de slaap die je nodig had, en hoe regelmatig je nachten zijn.",
-  "calc.readiness.rec-rhr@1.line": "Vergelijkt de HRV, rusthartslag en Slaapscore van afgelopen nacht met je eigen eerdere nachten.",
   "calc.hrmax.profile@1.line": "Berekent Belasting met de maximale hartslag uit je profiel, of 208 − 0,7 × je leeftijd als die leeg is.",
   "calc.screen.title": "Berekening",
   "calc.screen.heading": "Kies hoe {metric} wordt berekend",

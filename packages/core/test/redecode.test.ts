@@ -180,8 +180,8 @@ describe('SAMPLE_DECODER_VERSION', () => {
     ];
     const decoded = JSON.stringify(frames.map((frame) => decodeRow(1, frame)));
     expect({ version: SAMPLE_DECODER_VERSION, digest: toHex(sha256(new TextEncoder().encode(decoded))) }).toEqual({
-      version: 3,
-      digest: 'f13fb44a73830f563164425c6dcc4f06779d58dd6c035ff2764553970c5b0c73',
+      version: 4,
+      digest: '40d596721cb237f3dfa1c70a8bf43d6e612fec9978be328fe279711b1680c032',
     });
   });
 });

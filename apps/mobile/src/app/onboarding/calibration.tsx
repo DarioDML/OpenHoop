@@ -1,3 +1,4 @@
+import { READINESS_CALIBRATING_NIGHTS } from '@openhoop/analytics';
 import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
@@ -17,6 +18,7 @@ const MILESTONES: ReadonlyArray<{ night: number; key: TranslationKey; icon: Icon
   { night: 1, key: 'onboarding.calibration.night1', icon: 'moon', tone: 'purple' },
   { night: 3, key: 'onboarding.calibration.night3', icon: 'heart', tone: 'gold' },
   { night: 4, key: 'onboarding.calibration.night4', icon: 'check', tone: 'positive' },
+  { night: READINESS_CALIBRATING_NIGHTS + 1, key: 'onboarding.calibration.night8', icon: 'check', tone: 'positive' },
 ];
 
 export default function CalibrationScreen() {

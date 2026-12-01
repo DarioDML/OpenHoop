@@ -116,12 +116,12 @@ describe('comparison', () => {
   });
 
   it('readiness at-baseline cluster', () => {
-    const z = [0.01, -0.04, 0.2, 0.0, 0.05, -0.3];
+    const z = [0.05, -0.2, 1, 0.0, 0.25, -1.5];
     const official = [70, 80, 95, 60, 90, 40];
-    const days = z.map((zi, i) => day(i, { readiness: [entry(ALGO.readiness, 100 * Math.exp(zi), null, { z: zi })] }));
+    const days = z.map((zi, i) => day(i, { readiness: [entry(ALGO.readiness, 50 + 17 * zi, null, { z: zi })] }));
     const vendor = vendorOf(days.map((d, i) => cycle(d.start, { recoveryPct: official[i] ?? null })));
     const report = buildReport(days, vendor, SLOTS).metrics.find((m) => m.metric === 'readiness');
-    expect(READINESS_BASELINE_Z).toBe(0.05);
+    expect(READINESS_BASELINE_Z).toBe(0.25);
     expect(report?.atBaseline).toEqual({ n: 4, median: 75, q1: 67.5, q3: 82.5 });
   });
 

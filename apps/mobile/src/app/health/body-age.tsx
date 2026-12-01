@@ -22,7 +22,7 @@ import {
 } from '@/data/bodyAgeDerived';
 import { useAppData } from '@/data/context';
 import { CONTRIBUTOR_WINDOW_DAYS, bodyAgeContributors, type Contributor, type ContributorId } from '@/data/contributors';
-import { VO2_MIN_NIGHTS, VO2_WINDOW_NIGHTS, healthspanPillars } from '@/data/healthspanDerived';
+import { VO2_MIN_DAYS, VO2_WINDOW_DAYS, healthspanPillars } from '@/data/healthspanDerived';
 import { formatConverted, formatEntered, parseBiomarkerKey } from '@/data/labs';
 import type { Language } from '@/data/types';
 import { termName } from '@/data/terms';
@@ -62,7 +62,7 @@ function bandText(t: TFunction, band: FitnessBand, fmt: Format): string {
 }
 
 function fitnessReason(t: TFunction, view: FitnessAgeView): string {
-  if (!view.vo2.ok) return t(`health.vo2max.reason.${view.vo2.reason}`, { min: VO2_MIN_NIGHTS, window: VO2_WINDOW_NIGHTS, nights: view.vo2.nights });
+  if (!view.vo2.ok) return t(`health.vo2max.reason.${view.vo2.reason}`, { min: VO2_MIN_DAYS, window: VO2_WINDOW_DAYS, days: view.vo2.days });
   if (view.reason === 'out-of-range' || view.reason === null) return t('health.vo2max.reason.out-of-range');
   return t(`health.vo2max.norm.reason.${view.reason}`);
 }

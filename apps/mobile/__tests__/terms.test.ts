@@ -36,8 +36,8 @@ it('every basis key has text in both languages', () => {
   const keys = Object.keys(en).filter((key) => key.startsWith('basis.'));
   expect(keys).toEqual(
     expect.arrayContaining([
-      'basis.stress.hr-hrv-z5m@1',
-      'basis.energy.keytel-mifflin@1',
+      'basis.stress.hr-hrv-z5m@2',
+      'basis.energy.keytel-mifflin@2',
       'basis.stages.lr-hmm30s@1',
       'basis.vo2max.uth@1',
       'basis.hrv.rmssd5m@1',
@@ -66,10 +66,10 @@ it('basisKey follows the algo of the shown day', () => {
   expect(TERMS.skinTempChange.algo?.({ ...day, skinTempDeviationC: { ...day.skinTempDeviationC, algo: 'temp.night-mean@2' } })).toBe('temp.night-mean@2');
   expect(TERMS.sleepDebt.algo?.(day)).toBe(day.sleep.need.algo);
   expect(TERMS.steps.algo?.(day)).toBeNull();
-  expect(basisKey(TERMS.stress, day)).toBe('basis.stress.hr-hrv-z5m@1');
-  expect(basisKey(TERMS.calories, undefined)).toBe('basis.energy.keytel-mifflin@1');
+  expect(basisKey(TERMS.stress, day)).toBe('basis.stress.hr-hrv-z5m@2');
+  expect(basisKey(TERMS.calories, undefined)).toBe('basis.energy.keytel-mifflin@2');
   expect(basisKey(TERMS.stages, day)).toBe('basis.stages.lr-hmm30s@1');
-  expect(basisKey(TERMS.vo2max, day)).toBe('basis.vo2max.uth@2');
+  expect(basisKey(TERMS.vo2max, day)).toBe('basis.vo2max.uth@3');
   expect(basisKey(TERMS.hrv, day)).toBeNull();
   expect(basisKey(TERMS.steps, day)).toBeNull();
 });

@@ -1,14 +1,16 @@
 import {
   BASELINE_NIGHTS,
   RECENT_NIGHTS,
-  VO2_WINDOW_NIGHTS,
+  VO2_WINDOW_DAYS,
   WEEK_DAYS,
   activityPillar,
+  awakeRestingHr,
   compareToOwnBaseline,
   compareVo2ToNorm,
   estimateVo2max,
   isAdultAge,
   parseActiveMinutes,
+  parseStressDay,
   sleepPillar,
 } from '@openhoop/analytics';
 import type { ActivityDayInput, ActivityPillar, BaselineComparison, NormComparison, SleepPillar, Vo2Result } from '@openhoop/analytics';
@@ -20,7 +22,7 @@ import type { Profile } from './types';
 import type { UserData } from './userData';
 
 export type { BaselineComparison, NormComparison } from '@openhoop/analytics';
-export { PILLAR_MIN_NIGHTS, VO2_MIN_NIGHTS, VO2_WINDOW_NIGHTS } from '@openhoop/analytics';
+export { PILLAR_MIN_NIGHTS, VO2_MIN_DAYS, VO2_WINDOW_DAYS } from '@openhoop/analytics';
 
 export const PILLAR_IDS = ['sleep', 'recovery', 'activity', 'fitness'] as const;
 export type PillarId = (typeof PILLAR_IDS)[number];
@@ -57,6 +59,22 @@ function restingHrs(window: ReadonlyArray<DayRecord | null>): Array<number | nul
   return window.map((d) => d?.restingHr.value ?? null);
 }
 
+const awakeRest = new WeakMap<DayRecord, number | null>();
+
+// The trend reads the same 14 days for each of its 90 points, and parsing a day checks every one of its windows.
+function awakeRestOf(day: DayRecord): number | null {
+  const known = awakeRest.get(day);
+  if (known !== undefined) return known;
+  const stress = parseStressDay(day.stress);
+  const value = stress === null ? null : awakeRestingHr(stress);
+  awakeRest.set(day, value);
+  return value;
+}
+
+function awakeRestingHrs(window: ReadonlyArray<DayRecord | null>): Array<number | null> {
+  return window.map((d) => (d === null ? null : awakeRestOf(d)));
+}
+
 function normFor(vo2max: number, sex: UserData['sex'], ageYears: number | null): Pick<Vo2View, 'norm' | 'normReason'> {
   if (sex === null) return { norm: null, normReason: 'no-sex' };
   if (sex === 'other') return { norm: null, normReason: 'other-sex' };
@@ -68,7 +86,7 @@ function normFor(vo2max: number, sex: UserData['sex'], ageYears: number | null):
 function vo2At(byDay: DayIndex, endDay: string, profile: Profile, sex: UserData['sex'], observedMaxHr: number | null): Vo2View {
   const ageYears = ageOnDay(profile, endDay);
   const result = estimateVo2max({
-    restingHrs: restingHrs(windowOf(byDay, endDay, VO2_WINDOW_NIGHTS)),
+    restingHrs: awakeRestingHrs(windowOf(byDay, endDay, VO2_WINDOW_DAYS)),
     maxHrSetting: profile.maxHeartRate,
     observedMaxHr,
     ageYears,
@@ -83,7 +101,7 @@ export function latestDay(days: readonly DayRecord[]): string | null {
 
 export function latestVo2(days: readonly DayRecord[], profile: Profile, sex: UserData['sex'], observedMaxHr: number | null = null): Vo2View {
   const end = latestDay(days);
-  if (end === null) return { day: null, result: { ok: false, reason: 'no-resting-hr', nights: 0 }, norm: null, normReason: null };
+  if (end === null) return { day: null, result: { ok: false, reason: 'no-resting-hr', days: 0 }, norm: null, normReason: null };
   return vo2At(indexDays(days), end, profile, sex, observedMaxHr);
 }
 

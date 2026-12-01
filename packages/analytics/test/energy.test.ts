@@ -9,6 +9,7 @@ import {
   parseActiveMinutes,
   restingKcalPerDay,
 } from '../src';
+import { walkingMlPerKg } from '../src/energy';
 import type { ActiveMinutes, BodyProfile } from '../src';
 
 const MAN: BodyProfile = { weightKg: 80, heightCm: 180, sex: 'male', ageYears: 35 };
@@ -47,6 +48,47 @@ describe('Keytel 2005 heart rate equations without VO2max', () => {
     const body: BodyProfile = { ...MAN, sex: 'other' };
     const expected = (keytelKcalPerMinute(150, MAN) + keytelKcalPerMinute(150, { ...MAN, sex: 'female' })) / 2;
     expect(keytelKcalPerMinute(150, body)).toBeCloseTo(expected, 12);
+  });
+});
+
+describe('Moore 2021 walking', () => {
+  const published = (cadence: number): number => 1.811 + 0.02014 * cadence + 7.427e-4 * cadence * cadence;
+
+  it('gives the published oxygen cost above rest at walking cadences', () => {
+    expect(walkingMlPerKg(100) + 3.5).toBeCloseTo(published(100), 9);
+    expect(walkingMlPerKg(100) + 3.5).toBeCloseTo(11.25, 1);
+    expect(walkingMlPerKg(120) + 3.5).toBeCloseTo(14.92, 1);
+  });
+
+  it('counts a few steps as part of a minute at 100 and caps the cadence', () => {
+    expect(walkingMlPerKg(25)).toBeCloseTo(walkingMlPerKg(100) / 4, 9);
+    expect(walkingMlPerKg(200)).toBe(walkingMlPerKg(143));
+    for (const none of [0, -5, Number.NaN]) expect(walkingMlPerKg(none)).toBe(0);
+  });
+
+  it('adds the steps of minutes that are not active, never of active ones', () => {
+    const hr = [70, 70, 130, null];
+    const walked = activeMinutes(hr, 60, 190, [100, 0, 160, 100]);
+    expect(walked).toMatchObject({ totalMinutes: 4, measuredMinutes: 3, activeHr: [{ bpm: 130, minutes: 1 }] });
+    expect(walked?.walkMlPerKg).toBeCloseTo(2 * walkingMlPerKg(100), 1);
+    expect(activeMinutes(hr, 60, 190)).not.toHaveProperty('walkMlPerKg');
+  });
+
+  it('turns a walked hour into about 5 kcal per litre of oxygen on top of rest', () => {
+    const still = dailyEnergy(day([]), MAN);
+    const walked = dailyEnergy({ ...day([]), walkMlPerKg: 60 * walkingMlPerKg(100) }, MAN);
+    if (!still.ok || !walked.ok) throw new Error('no estimate');
+    expect(walked.value.restingKcal).toBe(still.value.restingKcal);
+    expect(walked.value.activeKcal).toBeCloseTo((60 * walkingMlPerKg(100) * MAN.weightKg * 5) / 1000, 6);
+    expect(walked.value.activeKcal).toBeGreaterThan(150);
+    expect(walked.value.activeKcal).toBeLessThan(220);
+  });
+
+  it('keeps the walking energy through JSON and rejects a malformed one', () => {
+    const stored = { ...day([{ bpm: 130, minutes: 3 }]), walkMlPerKg: 12.5 };
+    expect(parseActiveMinutes(JSON.parse(JSON.stringify(stored)))).toEqual(stored);
+    expect(parseActiveMinutes({ ...stored, walkMlPerKg: -1 })).toBeNull();
+    expect(parseActiveMinutes({ ...stored, walkMlPerKg: 'x' })).toBeNull();
   });
 });
 

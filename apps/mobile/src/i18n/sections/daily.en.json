@@ -44,7 +44,7 @@
   "home.stress": "Stress",
   "home.brief": "Morning brief",
   "home.briefEmpty": "There is not enough data yet to write a brief.",
-  "home.briefNote": "These sentences are built from your own values with fixed templates. Readiness is a fitted model, not medical advice.",
+  "home.briefNote": "These sentences are built from your own values with fixed templates. Readiness is OpenHoop's own estimate, not medical advice.",
   "home.readMore": "Read more",
   "home.askCoach": "Ask your coach…",
   "home.myDay": "My Day",

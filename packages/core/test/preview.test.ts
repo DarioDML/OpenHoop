@@ -186,7 +186,7 @@ describe('calculation preview', () => {
 
   it('knows when each alternative can first differ from Standard', () => {
     const slot = (metric: CandidateMetric, algo: string) => firstDiffers(SLOTS, metric, algo);
-    expect(slot('readiness', CANDIDATE_ALGO.readiness)).toEqual({ kind: 'after-nights', nights: 28 });
+    expect(slot('readiness', CANDIDATE_ALGO.readiness)).toEqual({ kind: 'any-night' });
     expect(slot('maxHr', CANDIDATE_ALGO.maxHr)).toEqual({ kind: 'observed-max' });
     expect(slot('hrv', CANDIDATE_ALGO.hrv)).toEqual({ kind: 'any-night' });
     expect(slot('restingHr', CANDIDATE_ALGO.restingHr)).toEqual({ kind: 'any-night' });
@@ -196,14 +196,16 @@ describe('calculation preview', () => {
     expect(slot('hrv', 'unknown@1')).toEqual({ kind: 'any-night' });
   });
 
-  it('readiness really is identical up to 28 nights and differs after', () => {
+  it('the two earlier readiness calculations are identical up to 28 nights, and the current one starts at 7', () => {
     const night = { hrv: 40, sleepScore: 80, rhr: 55 };
     const history = (n: number) => Array.from({ length: n }, (_, i) => ({ hrv: 30 + (i % 7) * 4, sleepScore: 60 + (i % 5) * 5, rhr: 50 + (i % 4) }));
-    const v2 = SLOTS.readiness.candidates[0];
-    if (v2 === undefined) throw new Error('missing candidate');
+    const [v1, v2] = SLOTS.readiness.candidates;
+    if (v1 === undefined || v2 === undefined) throw new Error('missing candidate');
     const score = (algo: typeof v2, n: number) => SLOTS.readiness.valueOf(algo.run({ history: history(n), ...night, calibration: DEFAULT_CALIBRATION })).value;
-    for (const n of [5, 28]) expect(score(v2, n)).toBe(score(SLOTS.readiness.current, n));
-    expect(score(v2, 29)).not.toBe(score(SLOTS.readiness.current, 29));
+    for (const n of [5, 28]) expect(score(v2, n)).toBe(score(v1, n));
+    expect(score(v2, 29)).not.toBe(score(v1, 29));
+    expect(score(SLOTS.readiness.current, 6)).toBeNull();
+    expect(score(SLOTS.readiness.current, 7)).not.toBeNull();
   });
 
   it('observed max heart rate is identical unless it beats the formula and no maximum is set', () => {

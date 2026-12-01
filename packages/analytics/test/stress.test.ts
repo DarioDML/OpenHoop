@@ -11,6 +11,7 @@ import {
   stressSummary,
 } from '../src';
 import type { Sample, StressInput, StressWindow } from '../src';
+import { awakeRestingHr } from '../src';
 import { lcg, sample } from './helpers';
 
 const DAY_S = 86_400;
@@ -68,6 +69,16 @@ function calmHistory(days: number): StressWindow[][] {
 }
 
 const TODAY = 10 * DAY_S;
+
+describe('awake resting heart rate', () => {
+  const windows = (hrs: number[]): StressWindow[] => hrs.map((hr, i) => ({ t: i * STRESS_WINDOW_S, hr, rmssd: null, score: null }));
+
+  it('is the lowest still, awake five minutes of a day with at least an hour of them', () => {
+    expect(awakeRestingHr({ windows: windows([72, 70, 64, 75, 71, 70, 73, 74, 70, 69, 72, 71]) })).toBe(64);
+    expect(awakeRestingHr({ windows: windows([72, 70, 64, 75, 71, 70, 73, 74, 70, 69, 72]) })).toBeNull();
+    expect(awakeRestingHr({ windows: [] })).toBeNull();
+  });
+});
 
 describe('window features', () => {
   it('scores every complete five-minute window of a calm, still, awake stretch', () => {
@@ -131,6 +142,23 @@ describe('window features', () => {
     const windows = stressFeatures(segment({ start: TODAY, seconds: 600, hr: 64, jitterMs: 20, rr: false }), input(TODAY, 600));
     expect(windows).toHaveLength(2);
     expect(windows.every((w) => w.rmssd === null)).toBe(true);
+  });
+
+  function withBadBeats(every: number): Sample[] {
+    let k = 0;
+    return segment({ start: TODAY, seconds: 300, hr: 64, jitterMs: 20 }).map((s) => ({ ...s, rr: s.rr.map((v) => (++k % every === 0 ? v * 2 : v)) }));
+  }
+
+  it('reads the same RMSSD when one beat in thirty is missed', () => {
+    const clean = stressFeatures(segment({ start: TODAY, seconds: 300, hr: 64, jitterMs: 20 }), input(TODAY, 300))[0]?.rmssd ?? Number.NaN;
+    const missed = stressFeatures(withBadBeats(30), input(TODAY, 300))[0]?.rmssd ?? Number.NaN;
+    expect(Math.abs(missed - clean)).toBeLessThan(1);
+  });
+
+  it('scores heart rate alone when many beats are missed, instead of reading them as a high HRV', () => {
+    const [window] = stressFeatures(withBadBeats(6), input(TODAY, 300));
+    expect(window?.rmssd).toBeNull();
+    expect(window?.hr).toBeCloseTo(64, 6);
   });
 
   it('never takes a successive difference across a gap in the beat series', () => {

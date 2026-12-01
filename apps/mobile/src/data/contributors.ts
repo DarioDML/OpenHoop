@@ -118,9 +118,9 @@ function vo2(input: ContributorInput): Contributor {
   const view = latestVo2(input.days, input.profile, input.sex, input.observedMaxHr ?? null);
   if (!view.result.ok) return build('vo2max', null, 0, NO_TARGET, null, 'no-vo2');
   const { vo2max, inputs } = view.result.value;
-  if (view.norm === null) return build('vo2max', vo2max, inputs.nights, NO_TARGET, view.normReason ?? 'no-age', null);
+  if (view.norm === null) return build('vo2max', vo2max, inputs.days, NO_TARGET, view.normReason ?? 'no-age', null);
   const { mean: avg, sd } = view.norm.norm;
-  return build('vo2max', vo2max, inputs.nights, { kind: 'range', low: avg - sd, high: avg + sd, basis: 'ageSex' }, null, null);
+  return build('vo2max', vo2max, inputs.days, { kind: 'range', low: avg - sd, high: avg + sd, basis: 'ageSex' }, null, null);
 }
 
 function restingHr(input: ContributorInput): Contributor {

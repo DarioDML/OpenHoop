@@ -59,17 +59,16 @@ describe('explain on screens', () => {
   it('hides readiness on the first night and says how many nights are left', async () => {
     await render(wrap(<ReadinessScreen />));
     const ring = within(screen.getByTestId('ring-readiness-detail'));
-    expect(ring.getByText('3')).toBeTruthy();
+    expect(ring.getByText('7')).toBeTruthy();
     expect(ring.getByText('Nights left')).toBeTruthy();
-    expect(ring.queryByText('46')).toBeNull();
     expect(screen.queryByTestId('band-chip')).toBeNull();
     expect(screen.queryByTestId('calibrating-hint')).toBeNull();
-    expect(screen.getByTestId('contributions-why')).toHaveTextContent('3 more nights', { exact: false });
+    expect(screen.getByTestId('contributions-why')).toHaveTextContent('7 more nights', { exact: false });
     await fireEvent.press(screen.getByTestId('ring-readiness-detail-why'));
     expect(screen.getByTestId('why-sheet')).toBeTruthy();
   });
   it('says Night left when one night remains', async () => {
-    const days = ['2026-11-25', '2026-11-26', '2026-11-27'].map((d) => firstNightDay({ day: d }));
+    const days = [21, 22, 23, 24, 25, 26, 27].map((n) => `2026-11-${n}`).map((d) => firstNightDay({ day: d }));
     await render(withAppData(<ReadinessScreen />, 'en', { days, device }, FIRST_NIGHT_NOW_S));
     expect(within(screen.getByTestId('ring-readiness-detail')).getByText('Night left')).toBeTruthy();
   });

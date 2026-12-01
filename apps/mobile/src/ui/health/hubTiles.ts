@@ -4,7 +4,7 @@ import { bodyAgeHeadline, latestFitnessAge, latestPhenoAge, yearsDifference, typ
 import { currentWeight } from '@/data/bodyComposition';
 import { computeCycleStats, dayOfCycle, estimateNextPeriod } from '@/data/cycle';
 import { latestVitalsIndex, vitalReadings, vitalsSummary } from '@/data/healthDerived';
-import { VO2_MIN_NIGHTS, VO2_WINDOW_NIGHTS, fitnessLevel, latestVo2 } from '@/data/healthspanDerived';
+import { VO2_MIN_DAYS, VO2_WINDOW_DAYS, fitnessLevel, latestVo2 } from '@/data/healthspanDerived';
 import { rangeStatus, summarizeBiomarkers } from '@/data/labs';
 import { buildingProgress, remaining } from '@/data/progress';
 import { latestStressDayIndex, stressForDay } from '@/data/stressDerived';
@@ -125,7 +125,7 @@ function vo2Tile(input: HubInput, { t, language }: Text): HubTileText {
     return {
       value: null,
       missing: t('health.hub.tile.vo2None'),
-      caption: t(`health.vo2max.short.${view.result.reason}`, { min: VO2_MIN_NIGHTS, window: VO2_WINDOW_NIGHTS, nights: view.result.nights }),
+      caption: t(`health.vo2max.short.${view.result.reason}`, { min: VO2_MIN_DAYS, window: VO2_WINDOW_DAYS, days: view.result.days }),
     };
   }
   const { vo2max } = view.result.value;

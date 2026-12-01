@@ -109,8 +109,8 @@ describe('activity helpers', () => {
   it('prefers band history over live heart rate and drops impossible values', () => {
     const points = heartRatePoints([row(1, 2, 300, 'history'), row(1, 1, 80, 'hrm'), row(1, 1, 70, 'history')]);
     expect(points).toEqual([
-      { t: 1, hr: 70 },
-      { t: 2, hr: null },
+      { t: 1, hr: 70, steps: null },
+      { t: 2, hr: null, steps: null },
     ]);
   });
 

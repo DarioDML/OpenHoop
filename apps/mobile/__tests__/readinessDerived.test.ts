@@ -31,13 +31,20 @@ describe('readiness bands and verdict', () => {
     }
   });
 
-  it('names the contributor that cost the most points', () => {
-    expect(readinessVerdict(80, { hrv: -6, sleep: 1, rhr: 0 })).toEqual({ band: 'high', driver: null });
-    expect(readinessVerdict(55, { hrv: -6, sleep: 1, rhr: -2 })).toEqual({ band: 'medium', driver: 'hrv' });
-    expect(readinessVerdict(20, { hrv: 1, sleep: -3, rhr: -8 })).toEqual({ band: 'low', driver: 'rhr' });
-    expect(readinessVerdict(55, { hrv: -0.5, sleep: 2, rhr: 0 })).toEqual({ band: 'medium', driver: null });
-    expect(readinessVerdict(55, null)).toEqual({ band: 'medium', driver: null });
-    expect(readinessVerdict(null, null)).toBeNull();
+  it('names the contributor that cost the most points once it is about one SD under usual', () => {
+    expect(readinessVerdict(80, { hrv: 24, sleep: 2, rhr: 4 }, true)).toEqual({ band: 'high', driver: null });
+    expect(readinessVerdict(36, { hrv: -13, sleep: 1, rhr: -2 }, true)).toEqual({ band: 'medium', driver: 'hrv' });
+    expect(readinessVerdict(20, { hrv: 2, sleep: -3, rhr: -29 }, true)).toEqual({ band: 'low', driver: 'rhr' });
+    expect(readinessVerdict(38, { hrv: -4, sleep: -4, rhr: -4 }, true)).toEqual({ band: 'medium', driver: 'sleep' });
+    expect(readinessVerdict(47, { hrv: -1.2, sleep: -0.8, rhr: -1 }, true)).toEqual({ band: 'medium', driver: null });
+    expect(readinessVerdict(52, { hrv: -10, sleep: 4, rhr: 8 }, true)).toEqual({ band: 'medium', driver: null });
+    expect(readinessVerdict(45, null, true)).toEqual({ band: 'medium', driver: null });
+    expect(readinessVerdict(null, null, true)).toBeNull();
+  });
+
+  it('keeps the one-point floor of the earlier calculations, which count down from 100', () => {
+    expect(readinessVerdict(55, { hrv: -40, sleep: 1, rhr: -6 }, false)).toEqual({ band: 'medium', driver: 'hrv' });
+    expect(readinessVerdict(55, { hrv: -0.5, sleep: 2, rhr: 0 }, false)).toEqual({ band: 'medium', driver: null });
   });
 });
 

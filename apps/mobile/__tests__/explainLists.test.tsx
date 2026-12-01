@@ -41,7 +41,7 @@ beforeEach(() => {
 
 describe('explain on lists', () => {
   it('opens about from a tile name without navigating', async () => {
-    await render(wrap(<MetricTile testID="t" label="HRV" value={46.4} unit="ms" level="B" href="/health/vital/hrv" explain={{ term: 'hrv', index: 0 }} />));
+    await render(wrap(<MetricTile testID="t" label="HRV" value={40} unit="ms" level="B" href="/health/vital/hrv" explain={{ term: 'hrv', index: 0 }} />));
     await fireEvent.press(screen.getByTestId('t-name'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();

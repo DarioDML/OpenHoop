@@ -18,7 +18,9 @@ import {
   isZoneFloors,
   awakeMeanHr,
   heartRateDip,
+  READINESS_CALIBRATING_NIGHTS,
   readiness,
+  readinessOwnRange,
   sleepBankS,
   readinessV2,
   sleepConsistency,
@@ -298,7 +300,7 @@ describe('readiness', () => {
     expect(readiness({ history: [], hrv: Number.NaN, sleepScore: 80, rhr: 55 })).toEqual({
       ok: false,
       reason: 'missing-signal',
-      algo: ALGO.readiness,
+      algo: CANDIDATE_ALGO.readinessV1,
     });
     expect(readiness({ history: [], hrv: 0, sleepScore: 80, rhr: 55 }).ok).toBe(false);
   });
@@ -362,6 +364,94 @@ describe('readiness version 2', () => {
       reason: 'missing-signal',
       algo: CANDIDATE_ALGO.readiness,
     });
+  });
+});
+
+describe('readiness against the own usual nights', () => {
+  const NORMAL: ReadinessNight = { hrv: 40, sleepScore: 80, rhr: 55 };
+  const scoreOf = (r: Outcome<ReadinessResult>): number => (r.ok ? r.value.score : Number.NaN);
+
+  function gaussian(rand: () => number): number {
+    return Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+  }
+
+  function wearer(nights: number, seed: number, usual: ReadinessNight = NORMAL): ReadinessNight[] {
+    const rand = lcg(seed);
+    return Array.from({ length: nights }, () => ({
+      hrv: usual.hrv * Math.exp(0.15 * gaussian(rand)),
+      sleepScore: usual.sleepScore + 6 * gaussian(rand),
+      rhr: usual.rhr + 2 * gaussian(rand),
+    }));
+  }
+
+  it('needs 7 complete nights that were not unusual', () => {
+    const six = wearer(6, 1);
+    const unusual = wearer(20, 2).map((n) => ({ ...n, flagged: true }));
+    expect(readinessOwnRange({ history: [...unusual, ...six], ...NORMAL })).toEqual({ ok: false, reason: 'needs-history', algo: ALGO.readiness });
+    expect(readinessOwnRange({ history: [...six, NORMAL], ...NORMAL }).ok).toBe(true);
+    expect(READINESS_CALIBRATING_NIGHTS).toBe(7);
+  });
+
+  it('gives a usual night 50, whoever the wearer is', () => {
+    for (const usual of [NORMAL, { hrv: 22, sleepScore: 70, rhr: 68 }, { hrv: 120, sleepScore: 92, rhr: 43 }]) {
+      const history = wearer(28, 3, usual);
+      const mean = (pick: (n: ReadinessNight) => number): number => history.reduce((a, n) => a + pick(n), 0) / history.length;
+      const tonight = { hrv: Math.exp(mean((n) => Math.log(n.hrv))), sleepScore: mean((n) => n.sleepScore), rhr: mean((n) => n.rhr) };
+      const r = readinessOwnRange({ history, ...tonight });
+      expect(scoreOf(r)).toBeCloseTo(50, 6);
+      if (r.ok) for (const points of Object.values(r.value.contributions)) expect(points).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('does not drift while every night is the same', () => {
+    for (const n of [7, 14, 28, 60, 365]) expect(scoreOf(readinessOwnRange({ history: Array.from({ length: n }, () => NORMAL), ...NORMAL }))).toBeCloseTo(50, 9);
+  });
+
+  it('keeps about two nights in three in the medium band and rarely leaves 10 to 90', () => {
+    const nights = wearer(1200, 4);
+    const scores: number[] = [];
+    for (let i = 28; i < nights.length; i++) {
+      const tonight = nights[i];
+      if (tonight !== undefined) scores.push(scoreOf(readinessOwnRange({ history: nights.slice(0, i), ...tonight })));
+    }
+    const share = (keep: (s: number) => boolean): number => scores.filter(keep).length / scores.length;
+    expect(share((s) => s >= 34 && s < 67)).toBeGreaterThan(0.58);
+    expect(share((s) => s >= 34 && s < 67)).toBeLessThan(0.76);
+    expect(share((s) => s >= 67)).toBeGreaterThan(0.1);
+    expect(share((s) => s < 34)).toBeGreaterThan(0.1);
+    expect(share((s) => s < 10 || s > 90)).toBeLessThan(0.03);
+  });
+
+  it('rises with HRV and sleep, falls with resting heart rate, and its parts add up to the distance from 50', () => {
+    const history = wearer(28, 5);
+    const base = scoreOf(readinessOwnRange({ history, ...NORMAL }));
+    expect(scoreOf(readinessOwnRange({ history, ...NORMAL, hrv: 50 }))).toBeGreaterThan(base);
+    expect(scoreOf(readinessOwnRange({ history, ...NORMAL, sleepScore: 90 }))).toBeGreaterThan(base);
+    expect(scoreOf(readinessOwnRange({ history, ...NORMAL, rhr: 60 }))).toBeLessThan(base);
+    const r = readinessOwnRange({ history, hrv: 30, sleepScore: 88, rhr: 59 });
+    expect(r.ok && r.value.contributions.hrv + r.value.contributions.sleep + r.value.contributions.rhr).toBeCloseTo(scoreOf(r) - 50, 9);
+    expect(r.ok && r.value.contributions.hrv).toBeLessThan(0);
+    expect(r.ok && r.value.contributions.sleep).toBeGreaterThan(0);
+  });
+
+  it('a wearer with almost no spread does not swing on a one-point change', () => {
+    const history = Array.from({ length: 28 }, (_, i) => ({ ...NORMAL, rhr: 55 + (i % 2) * 0.1 }));
+    expect(Math.abs(scoreOf(readinessOwnRange({ history, ...NORMAL, hrv: 40.4, rhr: 55.2 })) - 50)).toBeLessThan(6);
+  });
+
+  it('follows the last 28 nights', () => {
+    const history = [...wearer(60, 6, { hrv: 80, sleepScore: 80, rhr: 48 }), ...wearer(28, 7)];
+    expect(scoreOf(readinessOwnRange({ history, ...NORMAL }))).toBe(scoreOf(readinessOwnRange({ history: history.slice(-28), ...NORMAL })));
+  });
+
+  it('stays strictly between 0 and 100 and refuses a missing value', () => {
+    const history = wearer(28, 8);
+    for (const hrv of [5, 300]) for (const rhr of [30, 120]) {
+      const s = scoreOf(readinessOwnRange({ history, hrv, sleepScore: 50, rhr }));
+      expect(s).toBeGreaterThanOrEqual(0);
+      expect(s).toBeLessThanOrEqual(100);
+    }
+    expect(readinessOwnRange({ history, hrv: Number.NaN, sleepScore: 80, rhr: 55 })).toEqual({ ok: false, reason: 'missing-signal', algo: ALGO.readiness });
   });
 });
 

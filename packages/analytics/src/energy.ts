@@ -1,3 +1,4 @@
+import { CADENCE_BRISK_SPM } from './cadence';
 import { ALGO, fail, succeed } from './types';
 import type { Outcome } from './types';
 
@@ -17,8 +18,15 @@ import type { Outcome } from './types';
  * A minute is active when its mean heart rate reaches 40 % of heart rate reserve, the lower bound of "moderate"
  * intensity in Garber CE, et al. ACSM position stand, Med Sci Sports Exerc 2011;43(7):1334-1359, and the lower
  * edge of OpenHoop's heart rate zone 1. Keytel was fitted on exercise and its intercept overestimates light
- * activity, so below that bound a minute counts as rest and the total stays conservative. An active minute never
- * counts for less than rest. Minutes without heart rate count as rest. For sex 'other' both equations are averaged.
+ * activity, so below that bound the heart rate adds nothing. An active minute never counts for less than rest, and
+ * minutes without heart rate count rest and steps only. For sex 'other' both equations are averaged.
+ *
+ * Steps in the minutes that are not active add the net cost of level walking from Moore CC, et al. "Development of a
+ * Cadence-based Metabolic Equation for Walking." Med Sci Sports Exerc 2021;53(1):165-173 (235 adults, simple equation):
+ *   VO2 = 1.811 + 0.02014 cadence + 0.0007427 cadence^2 mL/kg/min
+ * minus the 3.5 mL/kg/min of rest, at 5 kcal per litre of oxygen. The equation was fitted at normal walking speeds, so
+ * fewer than 100 steps in a minute count as part of a minute at 100 and more than 143 as 143. Standing, carrying and
+ * the cost of digestion are not counted, so the total is still conservative.
  */
 
 export type EnergySex = 'female' | 'male' | 'other';
@@ -40,6 +48,8 @@ export interface ActiveMinutes {
   measuredMinutes: number;
   thresholdBpm: number;
   activeHr: ActiveHrBin[];
+  /** Net oxygen of the steps in minutes that are not active, in mL per kg. */
+  walkMlPerKg?: number;
 }
 
 export interface EnergyEstimate {
@@ -53,12 +63,16 @@ export const KJ_PER_KCAL = 4.184;
 export const MINUTES_PER_DAY = 1440;
 export const ACTIVE_HRR_FRACTION = 0.4;
 export const ENERGY_MIN_MEASURED_MINUTES = 600;
+export const WALK_CADENCE_MAX = 143;
+export const KCAL_PER_LITRE_O2 = 5;
 export const ENERGY_AGE_RANGE = { min: 18, max: 100 } as const;
 
 const KEYTEL = {
   male: { intercept: -55.0969, hr: 0.6309, weight: 0.1988, age: 0.2017 },
   female: { intercept: -20.4022, hr: 0.4472, weight: -0.1263, age: 0.074 },
 } as const;
+
+const MOORE = { intercept: 1.811, cadence: 0.02014, cadenceSquared: 7.427e-4, rest: 3.5 } as const;
 
 const MIFFLIN_SEX_CONSTANT = { male: 5, female: -161 } as const;
 
@@ -86,20 +100,37 @@ export function activeThresholdBpm(rest: number, max: number): number | null {
   return rest + ACTIVE_HRR_FRACTION * (max - rest);
 }
 
-export function activeMinutes(minuteHr: (number | null)[], rest: number, max: number): ActiveMinutes | null {
+export function walkingMlPerKg(stepsPerMinute: number): number {
+  if (!Number.isFinite(stepsPerMinute) || stepsPerMinute <= 0) return 0;
+  const cadence = Math.min(WALK_CADENCE_MAX, Math.max(CADENCE_BRISK_SPM, stepsPerMinute));
+  const net = MOORE.intercept + MOORE.cadence * cadence + MOORE.cadenceSquared * cadence * cadence - MOORE.rest;
+  return net * Math.min(1, stepsPerMinute / CADENCE_BRISK_SPM);
+}
+
+export function activeMinutes(
+  minuteHr: readonly (number | null)[],
+  rest: number,
+  max: number,
+  minuteSteps: readonly (number | null)[] = [],
+): ActiveMinutes | null {
   const threshold = activeThresholdBpm(rest, max);
   if (threshold === null) return null;
   const bins = new Map<number, number>();
   let measured = 0;
-  for (const h of minuteHr) {
-    if (h === null || !Number.isFinite(h)) continue;
-    measured++;
-    if (h < threshold) continue;
+  let walk = 0;
+  minuteHr.forEach((h, k) => {
+    const valid = h !== null && Number.isFinite(h);
+    if (valid) measured++;
+    if (!valid || h < threshold) {
+      walk += walkingMlPerKg(minuteSteps[k] ?? 0);
+      return;
+    }
     const bpm = Math.round(h);
     bins.set(bpm, (bins.get(bpm) ?? 0) + 1);
-  }
+  });
   const activeHr = [...bins.entries()].sort((a, b) => a[0] - b[0]).map(([bpm, minutes]) => ({ bpm, minutes }));
-  return { totalMinutes: minuteHr.length, measuredMinutes: measured, thresholdBpm: Math.round(threshold * 10) / 10, activeHr };
+  const base = { totalMinutes: minuteHr.length, measuredMinutes: measured, thresholdBpm: Math.round(threshold * 10) / 10, activeHr };
+  return walk > 0 ? { ...base, walkMlPerKg: Math.round(walk * 10) / 10 } : base;
 }
 
 export function isValidBody(body: BodyProfile): boolean {
@@ -142,6 +173,7 @@ function estimate(minutes: ActiveMinutes, body: BodyProfile): Outcome<EnergyEsti
     active += bin.minutes;
     activeKcal += bin.minutes * Math.max(0, keytelKcalPerMinute(bin.bpm, body) - restPerMinute);
   }
+  activeKcal += ((minutes.walkMlPerKg ?? 0) * body.weightKg * KCAL_PER_LITRE_O2) / 1000;
   const restingKcal = restPerMinute * minutes.totalMinutes;
   return succeed(
     { totalKcal: restingKcal + activeKcal, restingKcal, activeKcal, activeMinutes: active },
@@ -162,13 +194,15 @@ function isActiveHrBin(value: unknown): value is ActiveHrBin {
 
 export function parseActiveMinutes(value: unknown): ActiveMinutes | null {
   if (typeof value !== 'object' || value === null) return null;
-  const candidate = value as { totalMinutes?: unknown; measuredMinutes?: unknown; thresholdBpm?: unknown; activeHr?: unknown };
-  const { totalMinutes, measuredMinutes, thresholdBpm, activeHr } = candidate;
+  const candidate = value as { totalMinutes?: unknown; measuredMinutes?: unknown; thresholdBpm?: unknown; activeHr?: unknown; walkMlPerKg?: unknown };
+  const { totalMinutes, measuredMinutes, thresholdBpm, activeHr, walkMlPerKg } = candidate;
   if (!isFiniteNumber(totalMinutes) || totalMinutes < 0) return null;
   if (!isFiniteNumber(measuredMinutes) || measuredMinutes < 0 || measuredMinutes > totalMinutes) return null;
   if (!isFiniteNumber(thresholdBpm) || thresholdBpm <= 0) return null;
   if (!Array.isArray(activeHr) || !activeHr.every(isActiveHrBin)) return null;
   const binned = activeHr.reduce((sum: number, bin: ActiveHrBin) => sum + bin.minutes, 0);
   if (binned > measuredMinutes) return null;
-  return { totalMinutes, measuredMinutes, thresholdBpm, activeHr: activeHr.map((bin: ActiveHrBin) => ({ bpm: bin.bpm, minutes: bin.minutes })) };
+  if (walkMlPerKg !== undefined && (!isFiniteNumber(walkMlPerKg) || walkMlPerKg < 0)) return null;
+  const parsed = { totalMinutes, measuredMinutes, thresholdBpm, activeHr: activeHr.map((bin: ActiveHrBin) => ({ bpm: bin.bpm, minutes: bin.minutes })) };
+  return walkMlPerKg === undefined ? parsed : { ...parsed, walkMlPerKg };
 }

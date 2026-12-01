@@ -265,7 +265,7 @@ export function heartRatePoints(rows: readonly SampleRow[]): HrPoint[] {
     const current = best.get(row.t);
     if (current === undefined || SOURCE_RANK[row.source] < SOURCE_RANK[current.source]) best.set(row.t, row);
   }
-  return [...best.values()].sort((a, b) => a.t - b.t).map((row) => ({ t: row.t, hr: validHr(row.hr) }));
+  return [...best.values()].sort((a, b) => a.t - b.t).map((row) => ({ t: row.t, hr: validHr(row.hr), steps: row.steps }));
 }
 
 export function metricsFromPoints(

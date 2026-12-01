@@ -69,7 +69,7 @@ describe('Band diagnostics', () => {
     const band = { wear: null, charging: null, boot: { lastBootAt: NOW_S - 18_000, bootCount: 31, rebootReason: 0x1001, signalProcessingVersion: '12.0.6' } };
     const updateSettings = jest.fn(async () => undefined);
     await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: { ...base.device, band }, updateSettings }));
-    expect(within(screen.getByTestId('algo-readiness')).getByText('readiness.rec-rhr@1')).toBeTruthy();
+    expect(within(screen.getByTestId('algo-readiness')).getByText('readiness.own-range@1')).toBeTruthy();
     expect(screen.getByTestId('version-decoder')).toBeTruthy();
     expect(within(screen.getByTestId('version-app')).getByText('1.2.3')).toBeTruthy();
     expect(within(screen.getByTestId('state-days')).getByText(String(base.days.length))).toBeTruthy();

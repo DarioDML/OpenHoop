@@ -530,7 +530,7 @@ describe('Home sub-screens', () => {
     expect(screen.getByTestId('stat-readiness')).toHaveTextContent(/^Readiness \d+%$/);
     expect(screen.getByTestId('brief-plan')).toBeTruthy();
     expect(within(screen.getByTestId('line-bedtime')).getByTestId('pill-bedtime')).toHaveTextContent(/^Bedtime \d\d:\d\d$/);
-    expect(screen.getByText(/Readiness is a fitted model/)).toBeTruthy();
+    expect(screen.getByText(/own estimate, not medical advice/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('brief-ask'));
     expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/coach', params: expect.objectContaining({ ask: expect.stringMatching(/^Ask /) }) }));
   });

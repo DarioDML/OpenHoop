@@ -51,7 +51,7 @@ describe('first week on home', () => {
     await render(wrap(<HomeScreen />));
     const card = within(screen.getByTestId('card-first-week'));
     expect(card.getByText('Your first week')).toBeTruthy();
-    expect(screen.getByTestId('first-week-readiness')).toHaveTextContent('3 more nights');
+    expect(screen.getByTestId('first-week-readiness')).toHaveTextContent('7 more nights');
     expect(screen.getByTestId('first-week-consistency')).toHaveTextContent('1 more night');
     expect(screen.getByTestId('first-week-normalRange')).toHaveTextContent('4 more nights');
     expect(screen.getByTestId('first-week-skinTempChange')).toHaveTextContent('3 more nights');
@@ -66,7 +66,7 @@ describe('first week on home', () => {
   });
   it('shows nights left in the readiness ring and Load so far', async () => {
     await render(wrap(<HomeScreen />));
-    expect(screen.getByLabelText('Readiness: 3 nights left before the first score')).toBeTruthy();
+    expect(screen.getByLabelText('Readiness: 7 nights left before the first score')).toBeTruthy();
     expect(within(screen.getByTestId('ring-readiness')).getByText('Nights left')).toBeTruthy();
     expect(within(screen.getByTestId('ring-load')).getByText('22')).toBeTruthy();
     expect(screen.getByTestId('ring-load').props.accessibilityLabel).toBe('Load so far today: 22 of 100');

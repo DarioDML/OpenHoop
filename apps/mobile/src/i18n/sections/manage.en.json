@@ -616,7 +616,6 @@
   "calc.resp.rsa@1.line": "Reads your breathing from the small rhythm it leaves in your heartbeat.",
   "calc.temp.night-mean@1.line": "Compares last night's skin temperature with the average of your last 14 nights.",
   "calc.sleep.score@1.line": "Compares the sleep you got with the sleep you needed, and how regular your nights are.",
-  "calc.readiness.rec-rhr@1.line": "Compares last night's HRV, resting heart rate and Sleep score with your own earlier nights.",
   "calc.hrmax.profile@1.line": "Works out Load with the maximum heart rate from your profile, or 208 − 0.7 × your age when that is empty.",
   "calc.screen.title": "Calculation",
   "calc.screen.heading": "Choose how {metric} is worked out",

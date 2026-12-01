@@ -1,5 +1,5 @@
 import { ByteReader } from './bytes';
-import { readRaw, readValue, schema, spec } from './schema';
+import { readRaw, readScaled, readValue, schema, spec } from './schema';
 
 export type BandState = 'WAKE' | 'STILL' | 'SLEEP' | 'UP';
 
@@ -13,6 +13,8 @@ export interface Biometric {
   dynamicAccelG: number;
   gravityG: [number, number, number];
   skinTempC: number | null;
+  /** What the skin sensor read, also outside the range a worn wrist can have. */
+  skinSensorC?: number;
   spo2Byte82: number;
   spo2Percent: number | null;
   bandState: BandState;
@@ -108,6 +110,7 @@ function decodeBiometric(r: ByteReader): RecordBody {
     dynamicAccelG: required(get('dynamic_accel_g')),
     gravityG: [required(get('gravity_x_g')), required(get('gravity_y_g')), required(get('gravity_z_g'))],
     skinTempC: get('skin_temp_c'),
+    skinSensorC: readScaled(r, spec(f, 'skin_temp_c')),
     spo2Byte82: byte82,
     spo2Percent: byte82 >= schema.biometric.spo2Min && byte82 <= schema.biometric.spo2Max ? byte82 : null,
     bandState: BAND_STATES[bandIndex] ?? 'WAKE',

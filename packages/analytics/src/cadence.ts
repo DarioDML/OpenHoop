@@ -1,3 +1,4 @@
+import { measuredNothing } from './series';
 import type { Sample } from './types';
 
 export const STEP_MODULUS = 65_536;
@@ -14,11 +15,14 @@ export function stepDelta(previous: number, current: number): number {
   return wrapped <= STEP_WRAP_MAX ? wrapped : current;
 }
 
-export function minuteCadence(samples: readonly Pick<Sample, 't' | 'steps'>[], from: number, to: number): (number | null)[] {
+export type StepSample = Pick<Sample, 't' | 'steps'> & Partial<Pick<Sample, 'hr' | 'state' | 'motionG'>>;
+
+export function minuteCadence(samples: readonly StepSample[], from: number, to: number): (number | null)[] {
   const minutes = Math.max(0, Math.ceil((to - from) / MINUTE_S));
   const out: (number | null)[] = Array.from({ length: minutes }, () => null);
   let previous: number | null = null;
   for (const s of samples) {
+    if (measuredNothing(s)) previous = null;
     if (s.steps === null || !Number.isFinite(s.steps)) continue;
     const delta = previous === null ? 0 : stepDelta(previous, s.steps);
     previous = s.steps;

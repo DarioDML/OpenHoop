@@ -123,7 +123,7 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
     loadValidMinutes: counted.valid,
     zoneSeconds: zones,
     workouts,
-    activeMinutes: activeMinutes(minuteHr, rest, maxHr),
+    activeMinutes: activeMinutes(minuteHr, rest, maxHr, minuteCadence(samples, start, end)),
     stress,
     loadDose,
     loadMaxHr: { value: maxHr, reason: null, coverage: null, algo: d.versions.maxHr.algo },

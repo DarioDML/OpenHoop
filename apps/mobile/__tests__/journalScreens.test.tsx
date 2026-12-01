@@ -138,6 +138,14 @@ describe('customize journal', () => {
 describe('behaviour history segment', () => {
   beforeEach(() => {
     mockParams = { tab: 'history' };
+    // The calendar shows one month, so the days before must lie in the same month as today.
+    jest.useFakeTimers({
+      now: new Date(2026, 5, 17, 12),
+      doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+    });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   function journalFor(today: string) {

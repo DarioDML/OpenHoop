@@ -1,6 +1,6 @@
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultUserData } from '@/data/userData';
-import { VO2_MIN_NIGHTS, VO2_WINDOW_NIGHTS } from '@/data/healthspanDerived';
+import { VO2_MIN_DAYS, VO2_WINDOW_DAYS } from '@/data/healthspanDerived';
 import { translate, type TranslationKey, type TranslationParams } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
@@ -68,7 +68,7 @@ const CAPTION_KEYS: ReadonlyArray<[TranslationKey, TranslationParams?]> = [
   ['health.hub.tile.vo2Level.excellent'],
   ['health.hub.tile.vo2Level.superior'],
   ['health.vo2max.short.no-max-hr'],
-  ['health.vo2max.short.no-resting-hr', { min: VO2_MIN_NIGHTS, window: VO2_WINDOW_NIGHTS, nights: 13 }],
+  ['health.vo2max.short.no-resting-hr', { min: VO2_MIN_DAYS, window: VO2_WINDOW_DAYS, nights: 13 }],
   ['health.vo2max.short.out-of-range'],
   ['health.vo2max.short.norm.no-age'],
   ['health.vo2max.short.norm.no-sex'],

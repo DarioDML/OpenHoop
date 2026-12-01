@@ -1,5 +1,6 @@
 import { DEFAULT_CALIBRATION, effectiveMaxHr } from './calibration';
 import type { Calibration, Profile } from './calibration';
+import { minuteCadence } from './cadence';
 import { activeMinutes } from './energy';
 import type { ActiveMinutes } from './energy';
 import { loadFromSum, loadSum, sumFromLoad } from './load';
@@ -16,6 +17,7 @@ export interface Interval {
 export interface HrPoint {
   t: number;
   hr: number | null;
+  steps?: number | null;
 }
 
 export const MINUTE_S = 60;
@@ -143,6 +145,13 @@ function segmentMinutes(points: readonly HrPoint[], segments: readonly Interval[
   return out;
 }
 
+function segmentSteps(points: readonly HrPoint[], segments: readonly Interval[]): (number | null)[] {
+  const counted = points.flatMap((p) => (p.steps === null || p.steps === undefined ? [] : [{ t: p.t, steps: p.steps }]));
+  if (counted.length === 0) return [];
+  if (!nonDecreasing(points)) counted.sort((a, b) => a.t - b.t);
+  return segments.flatMap((seg) => minuteCadence(counted, seg.start, seg.end));
+}
+
 function inSegments(t: number, segments: readonly Interval[]): boolean {
   for (const s of segments) if (t >= s.start && t < s.end) return true;
   return false;
@@ -200,7 +209,7 @@ export function activityMetrics(
     avgHr: hrs.length === 0 ? null : total / hrs.length,
     maxHr: peak,
     hrSeconds: hrs.length,
-    activeMinutes: activeMinutes(minuteHr, rest, max),
+    activeMinutes: activeMinutes(minuteHr, rest, max, segmentSteps(points, segments)),
   };
 }
 

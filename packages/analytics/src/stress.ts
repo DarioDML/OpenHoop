@@ -1,4 +1,4 @@
-import { RR_MAX_MS, RR_MAX_STEP_MS, RR_MIN_MS } from './rr';
+import { cleanRrRelative } from './rr';
 import { isValidHr, lowerBound, median, sortedUnique } from './series';
 import { ALGO } from './types';
 import type { Reason, Sample } from './types';
@@ -16,8 +16,11 @@ import type { Reason, Sample } from './types';
  * "additional heart rate" of Myrtek M, "Heart and Emotion: Ambulatory Monitoring Studies in Everyday Life",
  * Hogrefe & Huber 2004.
  *
- * Per window: mean heart rate, and RMSSD over runs of consecutive beats when at least 30 successive differences are
- * present (ultra-short RMSSD agrees with 5-minute RMSSD: Munoz ML et al., PLoS One 2015;10(9):e0138921).
+ * Per window: mean heart rate, and RMSSD over runs of consecutive beats (ultra-short RMSSD agrees with 5-minute RMSSD:
+ * Munoz ML et al., PLoS One 2015;10(9):e0138921). Awake, the wrist moves and many optical beats are missed or split,
+ * and each one inflates RMSSD, so beats are cleaned as for nightly HRV version 2 and RMSSD is used only when at least
+ * 30 differences are left and at least 60 % of the beats sit among clean neighbours, which is about one bad beat in ten.
+ * Otherwise the window is scored on heart rate alone.
  * Acute stress raises heart rate and lowers RMSSD (Kim HG et al., Psychiatry Investig 2018;15(3):235-245;
  * Castaldo R et al., Biomed Signal Process Control 2015;18:370-377).
  *
@@ -36,6 +39,8 @@ export const STRESS_MIN_AWAKE_FRACTION = 0.8;
 export const STRESS_MAX_MOTION_G = 0.1;
 export const STRESS_POST_WORKOUT_S = 1800;
 export const STRESS_MIN_RR_DIFFS = 30;
+export const STRESS_MIN_CLEAN_SHARE = 0.6;
+export const STRESS_MAX_BEAT_GAP_S = 2;
 export const STRESS_BASELINE_DAYS = 14;
 export const STRESS_BASELINE_MIN_DAYS = 3;
 export const STRESS_MIN_DAY_WINDOWS = 12;
@@ -103,28 +108,35 @@ function isAwake(state: Sample['state']): boolean {
   return state === 'WAKE' || state === 'STILL';
 }
 
-function inRange(x: number): boolean {
-  return x >= RR_MIN_MS && x <= RR_MAX_MS;
+function beatRuns(rows: readonly Sample[]): number[][] {
+  const runs: number[][] = [];
+  let lastT = Number.NEGATIVE_INFINITY;
+  for (const s of rows) {
+    if (s.rr.length === 0) continue;
+    const run = runs[runs.length - 1];
+    if (run === undefined || s.t - lastT > STRESS_MAX_BEAT_GAP_S) runs.push([...s.rr]);
+    else run.push(...s.rr);
+    lastT = s.t;
+  }
+  return runs;
 }
 
 function windowRmssd(rows: readonly Sample[]): number | null {
+  let beats = 0;
+  let kept = 0;
   let count = 0;
   let sum = 0;
-  let prev: number | null = null;
-  let lastT = Number.NaN;
-  for (const s of rows) {
-    if (s.rr.length === 0 || s.t !== lastT + 1) prev = null;
-    lastT = s.t;
-    for (const x of s.rr) {
-      if (!inRange(x)) continue;
-      if (prev !== null && Math.abs(x - prev) < RR_MAX_STEP_MS) {
-        sum += (x - prev) ** 2;
-        count++;
-      }
-      prev = x;
+  for (const run of beatRuns(rows)) {
+    const { accepted, kept: runKept, total } = cleanRrRelative(run);
+    beats += total;
+    kept += runKept;
+    for (let i = 0; i + 1 < run.length; i++) {
+      if (accepted[i] !== true || accepted[i + 1] !== true) continue;
+      sum += ((run[i + 1] ?? 0) - (run[i] ?? 0)) ** 2;
+      count++;
     }
   }
-  return count < STRESS_MIN_RR_DIFFS ? null : Math.sqrt(sum / count);
+  return count < STRESS_MIN_RR_DIFFS || kept < STRESS_MIN_CLEAN_SHARE * beats ? null : Math.sqrt(sum / count);
 }
 
 function blocked(t: number, input: StressInput): boolean {
@@ -222,6 +234,12 @@ export function dayStress(
   const windows =
     reason === null && baseline !== null ? features.map((w) => ({ ...w, score: stressScore(w, baseline) })) : features;
   return { algo: ALGO.stress, reason, baselineDays: baseline?.days ?? 0, windows };
+}
+
+/** Lowest five-minute mean heart rate while awake and still, from a day with at least an hour of such windows. */
+export function awakeRestingHr(day: Pick<StressDay, 'windows'>): number | null {
+  if (day.windows.length < STRESS_MIN_DAY_WINDOWS) return null;
+  return day.windows.reduce((lowest, w) => Math.min(lowest, w.hr), Infinity);
 }
 
 export interface StressSummary {

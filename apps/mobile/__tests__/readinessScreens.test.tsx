@@ -145,7 +145,7 @@ describe('Readiness screen', () => {
     expect(screen.getByText('How it is computed')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('row-method'));
     expect(screen.getByTestId('method-sheet')).toBeTruthy();
-    expect(screen.getByTestId('readiness-level')).toHaveTextContent(/not measured yet/);
+    expect(screen.getByTestId('readiness-level')).toHaveTextContent(/50 is usual for you/);
     await fireEvent.press(screen.getByTestId('readiness-about'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
   });
@@ -463,7 +463,7 @@ describe('Readiness 7-day HRV and unusual night', () => {
     expect(screen.getByTestId('about-fact-0')).toHaveTextContent(/Resting heart rate.*Usual 51–57 bpm.*58 bpm/);
     expect(screen.getByTestId('about-fact-1')).toHaveTextContent(/Respiratory rate.*Usual 14.2–15.8 \/min.*16.0/);
     expect(screen.getByTestId('about-fact-2')).toHaveTextContent(/Skin temperature.*Not recorded, too little signal/);
-    expect(sheet.getByText('Never changes Readiness')).toBeTruthy();
+    expect(sheet.getByText('Does not change that Readiness')).toBeTruthy();
     expect(sheet.getByText('Starts after 28 nights')).toBeTruthy();
     expect(sheet.getByText('Late nights, alcohol, travel and hard sessions can all move these signals together. False alarms are common, and it is not a diagnosis.')).toBeTruthy();
     expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Mishra 2020; Natarajan 2020; Smarr 2020');

@@ -9,7 +9,7 @@ import { baselineAt, shownLoad, visibleReadiness, type MetricKey } from '@/data/
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { buildingProgress, remaining } from '@/data/progress';
 import { aimAt } from '@/data/loadDerived';
-import { contributorDelta, readinessVerdict, type ContributorDelta, type ContributorId } from '@/data/readinessDerived';
+import { contributorDelta, isOwnRange, readinessVerdict, type ContributorDelta, type ContributorId } from '@/data/readinessDerived';
 import { termName, type TermId } from '@/data/terms';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -71,7 +71,7 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
   const progress = buildingProgress('readiness', days, index);
   const building: BuildingRing | null = progress === null ? null : { left: remaining(progress), have: progress.have, need: progress.need };
   const band = readinessBand(value);
-  const verdict = building === null ? readinessVerdict(value, day.readinessContributions) : null;
+  const verdict = building === null ? readinessVerdict(value, day.readinessContributions, isOwnRange(day)) : null;
   const verdictText =
     verdict === null
       ? null
@@ -127,6 +127,7 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
   const value = visibleReadiness(day).value;
   const target = readinessTarget(day, index, language);
   const contributions = day.readinessContributions;
+  const ownRange = isOwnRange(day);
   const scale = contributions ? Math.max(15, ...Object.values(contributions).map((v) => Math.abs(v))) : 15;
   const week = sliceEndingAt(days, 7, index);
   const targetsHidden = loadTargetsHidden(userData.pregnancyPrefs, cycle);
@@ -246,11 +247,11 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
         <ListRow testID="row-method" title={t('readiness.howTitle')} subtitle={t('readiness.howSub')} onPress={() => setMethodOpen(true)} />
       </ListGroup>
 
-      <LevelNote level={PARITY.readiness} text={t('readinessScreen.levelNote')} testID="readiness-level" />
+      <LevelNote level={PARITY.readiness} text={t(ownRange ? 'readinessScreen.levelNote' : 'readinessScreen.levelNoteEarlier')} testID="readiness-level" />
 
       <Sheet visible={methodOpen} onClose={() => setMethodOpen(false)} title={t('readiness.howTitle')} testID="method-sheet">
         <AppText variant="body" soft>
-          {t('readiness.howBody')}
+          {t(ownRange ? 'readiness.howBody' : 'readiness.howBodyEarlier')}
         </AppText>
       </Sheet>
     </>

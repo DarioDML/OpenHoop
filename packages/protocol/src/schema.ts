@@ -54,10 +54,14 @@ export function readRaw(r: ByteReader, s: FieldSpec, base = 0): number {
   }
 }
 
-export function readValue(r: ByteReader, s: FieldSpec, base = 0): number | null {
+export function readScaled(r: ByteReader, s: FieldSpec, base = 0): number {
   const raw = readRaw(r, s, base);
-  if (typeof s.scale !== 'number') return raw;
-  const scaled = round4(raw * s.scale);
+  return typeof s.scale === 'number' ? round4(raw * s.scale) : raw;
+}
+
+export function readValue(r: ByteReader, s: FieldSpec, base = 0): number | null {
+  const scaled = readScaled(r, s, base);
+  if (typeof s.scale !== 'number') return scaled;
   const lo = s.valid?.[0];
   const hi = s.valid?.[1];
   if (lo !== undefined && hi !== undefined && (scaled < lo || scaled > hi)) return null;

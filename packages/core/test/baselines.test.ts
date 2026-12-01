@@ -125,8 +125,8 @@ describe('personal baselines in the pipeline', () => {
     for (const s of [probe, ordinary, raised, raisedFlagged]) await s.store.driver.close();
   });
 
-  it('registers the two alternatives and bumps the day record version', () => {
-    expect(SLOTS.readiness.candidates.map((c) => c.algo)).toEqual([CANDIDATE_ALGO.readiness]);
+  it('registers the alternatives and bumps the day record version', () => {
+    expect(SLOTS.readiness.candidates.map((c) => c.algo)).toEqual([CANDIDATE_ALGO.readinessV1, CANDIDATE_ALGO.readiness]);
     expect(SLOTS.skinTemp.candidates.map((c) => c.algo)).toEqual([CANDIDATE_ALGO.skinTemp]);
     expect(DAY_RECORD_VERSION).toBeGreaterThanOrEqual(13);
   });
@@ -151,10 +151,8 @@ describe('personal baselines in the pipeline', () => {
     expect(probeDays[2]?.offNight).toEqual({ algo: ALGO.offNight, reason: 'needs-history', flagged: false, level: 'none', run: 0, signals: [], checks: [] });
   });
 
-  it('the current versions ignore flags', () => {
-    expect(raisedFlaggedDays.map((d) => [d.readiness, d.readinessContributions, d.skinTempDeviationC])).toEqual(
-      raisedDays.map((d) => [d.readiness, d.readinessContributions, d.skinTempDeviationC]),
-    );
+  it('the current skin temperature change ignores flags', () => {
+    expect(raisedFlaggedDays.map((d) => d.skinTempDeviationC)).toEqual(raisedDays.map((d) => d.skinTempDeviationC));
   });
 
   it('choosing readiness.rec-rhr@2 recomputes Readiness from 28 nights', async () => {
@@ -177,10 +175,10 @@ describe('personal baselines in the pipeline', () => {
     }
   });
 
-  it('the shadow pass reports both versions for Readiness and skin temperature', async () => {
+  it('the shadow pass reports every version for Readiness and skin temperature', async () => {
     const days = await shadowDays(ordinary.store, optsOf(ordinary));
     const day = days[0];
-    expect((day?.values.readiness ?? []).map((v) => v.algo)).toEqual([ALGO.readiness, CANDIDATE_ALGO.readiness]);
+    expect((day?.values.readiness ?? []).map((v) => v.algo)).toEqual([ALGO.readiness, CANDIDATE_ALGO.readinessV1, CANDIDATE_ALGO.readiness]);
     expect((day?.values.skinTemp ?? []).map((v) => v.algo)).toEqual([ALGO.skinTemp, CANDIDATE_ALGO.skinTemp]);
     for (const v of day?.values.skinTemp ?? []) expect(typeof v.features?.['baselineC']).toBe('number');
     expect(day?.values.readiness?.[0]?.value).toBe(day?.record.readiness.value);
