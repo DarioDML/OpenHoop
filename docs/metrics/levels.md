@@ -1,0 +1,48 @@
+# Parity levels
+
+Every value carries a level that says how it relates to the vendor's equivalent. The level is fixed per value and does not change per night.
+
+- **A**: the band measures it itself.
+- **B**: an own model, calibrated against the vendor's output.
+- **C**: an own method that gives a different result.
+- **D**: raw data only, with no judgement attached.
+
+| Level | Values |
+| --- | --- |
+| A | SpO2, skin temperature, battery pack charge (experimental, as the band relays it from the pack) |
+| B | HRV, resting heart rate, respiratory rate, sleep periods, sleep need and debt, Sleep score, Load, heart rate zones, the Load and zone split of an activity you add or record live |
+| C | The values in the list below the table |
+| D | Raw records, for example optical and motion data, and the ECG trace. Also the values you enter by hand or read from Health Connect (weight, body fat, steps on days without band steps, lab results with the reference range you copied from your own report, periods, symptoms, due date) and the plain arithmetic on them (BMI, lean mass, change over a period, unit conversion, inside or outside the range you entered, average cycle and period length, next-period estimate, pregnancy week). OpenHoop ships no reference ranges of its own |
+
+Level C values:
+
+- Readiness
+- Sleep consistency
+- Sleep regularity
+- Sleep bank (estimate)
+- Heart-rate dip
+- Sleep stages (estimate)
+- Share of beats set aside each night
+- HRV trend over 7 nights
+- Unusual night
+- Automatic workouts
+- Load trend
+- Heart-rate recovery
+- Highest steady heart rate
+- Brisk minutes
+- Calories (estimate)
+- Coach check-ins (latest day against your own 30-day range)
+- Stress (estimate)
+- Muscular load and estimated 1RM (strength training)
+- Session load (your 0 to 10 rating of a strength session times its minutes)
+- Jet lag plan (rule-based guidance)
+- VO2 max (estimate)
+- Healthspan pillars
+- Body age (fitness age and Phenotypic Age, two estimates)
+- Route distance, pace, speed and elevation gain from the phone GPS (estimates)
+
+When the data does not support a number, the app shows the reason instead of a number.
+
+You can correct the start and end of a detected sleep and add a nap by hand. A correction is stored next to the detected sleep, which is kept, so it can be restored. Sleep need, debt, Sleep score and Readiness are recomputed from your times, keep their level, and the sleep is labelled "edited" or "added by hand". HRV, resting heart rate and the other night values still come only from what the band measured while you slept.
+
+An activity's Load uses the same minute formula as the day's Load, over the heart rate the band recorded during the activity (pauses left out). The day's Load already counts every minute of heart rate once, so adding an activity never counts the same minutes twice, also when it overlaps a detected workout. Editing or deleting a detected workout is stored next to it; the detected record is kept. A workout is detected when heart rate stays above half of the reserve for 10 minutes and the band also saw brisk steps (100 a minute or more) on half of its minutes or clearly more wrist motion than usual for the day; heart rate alone gives a possible workout that you can confirm, and a brisk walk of 10 minutes or more counts as well.

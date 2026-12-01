@@ -47,7 +47,7 @@ Licence: Open Data Commons Attribution License v1.0 (ODC-By), https://opendataco
 The dataset itself is not in this repository. Derived from it:
 
 - The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`.
-- The validation numbers in the README section "Sleep stages".
+- The validation numbers in `docs/metrics/sleep-stages.md`.
 
 ## Runtime npm dependencies of the packages and the CLI
 

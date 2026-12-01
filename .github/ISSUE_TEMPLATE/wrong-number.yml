@@ -1,0 +1,55 @@
+name: A number looks wrong
+description: A value is shown, or missing, and you think that is not right
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        OpenHoop has its own calculations, so a difference with the official app alone is not a bug. These are:
+        a value that cannot be true, one that contradicts another screen, one that is there without data behind it, one that is missing although the data is there, or one that changes by itself.
+
+        Issues are public. You can describe the problem without your real values ("about twice what the other screen says").
+  - type: input
+    id: metric
+    attributes:
+      label: Which number?
+      placeholder: "Resting heart rate"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong with it?
+      options:
+        - It cannot be true
+        - It contradicts another screen
+        - It is shown although there is no data for it
+        - It is missing although the data is there
+        - It changes without new data
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What it showed, and why you think it is wrong
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: You → About
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Phone and operating system
+  - type: input
+    id: band
+    attributes:
+      label: Band and firmware
+      description: Shown on the Band page
+    validations:
+      required: true
