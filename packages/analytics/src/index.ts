@@ -3,7 +3,7 @@ export type { AlgoId, BandStateName, Night, Outcome, Reason, Sample, SleepPeriod
 export { RR_ARTEFACT_BPM, RR_MEDIAN_SPAN, RR_NORMAL_NEIGHBOURS, cleanRr, cleanRrRelative, rmssd, rmssdAccepted, stepRejectedShare } from './rr';
 export type { RrCleaning } from './rr';
 export { beatTiming, noisyBeatTiming, relativeRuns, stepRuns } from './beatTiming';
-export type { BeatRuns, BeatTiming } from './beatTiming';
+export type { BeatRun, BeatRuns, BeatTiming } from './beatTiming';
 export { HRV_BEAT_SHARE_PROBES, HRV_V2_MIN_BEAT_FRACTION, HRV_WINDOW_S, RHR_LOW_BLOCKS, nightlyHrv, nightlyHrvV1WithShare, nightlyHrvV2, restingHr, restingHrLow3, rmssdSeries } from './hrv';
 export type { HrvNight, RmssdPoint } from './hrv';
 export { RESP_MIN_PEAK_FRACTION, respiratoryRate, respiratoryRateV2, respiratoryWindows, respiratoryWindowsV2 } from './respiratory';

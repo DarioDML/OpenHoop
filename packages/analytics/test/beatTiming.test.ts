@@ -55,27 +55,32 @@ function night(rr: readonly number[]): { samples: Sample[]; night: Night } {
     bySecond.set(second, [...(bySecond.get(second) ?? []), x]);
   }
   const length = Math.floor(elapsed / 1000);
+  const hr = Math.round((60_000 * rr.length) / elapsed);
   for (let t = 0; t < length; t++) {
-    samples.push({ t, hr: 60, rr: bySecond.get(t) ?? [], steps: null, skinTempC: null, spo2Raw: null, state: 'SLEEP', motionG: 0.002 });
+    samples.push({ t, hr, rr: bySecond.get(t) ?? [], steps: null, skinTempC: null, spo2Raw: null, state: 'SLEEP', motionG: 0.002 });
   }
-  const period = { onset: 0, offset: length, asleepS: length, inBedS: length, hrMin: 60, hrMean: 60 };
+  const period = { onset: 0, offset: length, asleepS: length, inBedS: length, hrMin: hr, hrMean: hr };
   return { samples, night: { periods: [period], onset: 0, offset: length, asleepS: length, inBedS: length } };
 }
 
 const BLOCK = 300;
 
+function timingOf(stretches: readonly (readonly number[])[]): ReturnType<typeof beatTiming> {
+  return beatTiming(stretches.flatMap((rr) => stepRuns(rr)));
+}
+
 describe('beatTiming', () => {
   it.each([1, 2, 3, 4, 5])('reads independent errors as noise (seed %i)', (seed) => {
-    const interval = beatTiming([rhythm({ rr: 1000, intervalError: 25, beats: 3000, seed })]);
+    const interval = timingOf([rhythm({ rr: 1000, intervalError: 25, beats: 3000, seed })]);
     expect(interval?.acf1).toBeCloseTo(-0.5, 1);
     expect(interval?.noisy).toBe(true);
-    const time = beatTiming([rhythm({ rr: 1000, timeError: 20, beats: 3000, seed })]);
+    const time = timingOf([rhythm({ rr: 1000, timeError: 20, beats: 3000, seed })]);
     expect(time?.acf1).toBeCloseTo(-2 / 3, 1);
     expect(time?.noisy).toBe(true);
   });
 
   it.each([1, 2, 3, 4, 5])('keeps one block of a slow heart, where breathing alternates too (seed %i)', (seed) => {
-    const t = beatTiming([rhythm({ rr: 1400, breathing: 20, breathsPerMin: 18, intervalError: 8, beats: BLOCK, seed })]);
+    const t = timingOf([rhythm({ rr: 1400, breathing: 20, breathsPerMin: 18, intervalError: 8, beats: BLOCK, seed })]);
     expect(t?.acf1).toBeLessThan(-0.35);
     expect(t?.peakRatio).toBeGreaterThan(4);
     expect(t?.peakRatio).toBeLessThan(80);
@@ -83,21 +88,26 @@ describe('beatTiming', () => {
   });
 
   it('does not judge a stretch without rhythm or with too few beats', () => {
-    expect(beatTiming([])).toBeNull();
-    expect(beatTiming([rhythm({ rr: 1000, intervalError: 25, beats: 100 })])).toBeNull();
-    expect(beatTiming([Array<number>(500).fill(1000)])).toBeNull();
+    expect(timingOf([])).toBeNull();
+    expect(timingOf([rhythm({ rr: 1000, intervalError: 25, beats: 100 })])).toBeNull();
+    expect(timingOf([Array<number>(500).fill(1000)])).toBeNull();
   });
 });
 
 describe('runs', () => {
-  it('splits where each calculation drops a beat', () => {
-    expect(stepRuns([1000, 1010, 1005, 1300, 1290, 1285, 250, 1000, 1010, 1020])).toEqual([
-      [1000, 1010, 1005],
-      [1300, 1290, 1285],
-      [1000, 1010, 1020],
+  it('fills in up to two beats the step rule leaves out, and breaks at a longer gap', () => {
+    expect(stepRuns([1000, 1010, 1005, 1300, 1290, 1011, 1000, 1001])).toEqual([
+      { rr: [1000, 1010, 1005, 1007, 1009, 1011, 1000, 1001], kept: [true, true, true, false, false, true, true, true] },
     ]);
+    expect(stepRuns([1000, 1010, 1005, 1300, 1290, 1285, 1000, 1010, 1020]).map((run) => run.rr.length)).toEqual([3, 3]);
+  });
+
+  it('fills in what the stricter cleaning leaves out around one bad beat', () => {
     const steady = Array<number>(20).fill(1000);
-    expect(relativeRuns([...steady.slice(0, 10), 600, ...steady.slice(10)]).every((run) => run.every((x) => x === 1000))).toBe(true);
+    const [run, ...rest] = relativeRuns([...steady, 600, ...steady]);
+    expect(rest).toEqual([]);
+    expect(run?.kept.filter((k) => !k)).toHaveLength(5);
+    expect(run?.rr.every((x) => x === 1000)).toBe(true);
   });
 });
 
@@ -110,6 +120,9 @@ describe('nightly HRV and beat timing', () => {
   it.each([
     ['interval errors', { rr: 1000, intervalError: 25 }],
     ['beat time errors', { rr: 1000, timeError: 20 }],
+    ['large beat time errors', { rr: 1000, timeError: 40 }],
+    ['very large beat time errors', { rr: 1000, timeError: 60 }],
+    ['large interval errors', { rr: 1000, intervalError: 70 }],
     ['errors far above a weak breathing rhythm', { rr: 1400, breathing: 3, breathsPerMin: 18, timeError: 20 }],
   ])('holds HRV back on a night that is only %s', (_, shape) => {
     const { v1, v2 } = both(rhythm(shape));
@@ -135,12 +148,26 @@ describe('nightly HRV and beat timing', () => {
     expect(v2.ok).toBe(true);
   });
 
-  it('gives HRV on a slow heart with a premature beat every minute, which the step rule already leaves out', () => {
+  it('gives HRV when a noisy fifth follows very large breathing swings', () => {
+    const wide = rhythm({ rr: 1400, breathing: 115, breathsPerMin: 18, beats: 8000 });
+    const noisy = rhythm({ rr: 1400, timeError: 20, beats: 2000, seed: 2 });
+    expect(both([...wide, ...noisy]).v1.ok).toBe(true);
+  });
+
+  it('gives HRV on a slow heart with very large breathing swings', () => {
+    const { v1, v2 } = both(rhythm({ rr: 1400, breathing: 115, breathsPerMin: 18 }));
+    expect(v1.ok).toBe(true);
+    expect(v2.ok).toBe(true);
+  });
+
+  it.each([60, 100])('gives HRV on a slow heart with a premature beat every %i beats, which is not an error', (every) => {
     const rr = rhythm({ rr: 1200, breathing: 20, intervalError: 5 });
-    for (let i = 30; i + 1 < rr.length; i += 60) {
+    for (let i = 30; i + 1 < rr.length; i += every) {
       rr[i] = (rr[i] ?? 0) - 240;
       rr[i + 1] = (rr[i + 1] ?? 0) + 240;
     }
-    expect(both(rr).v1.ok).toBe(true);
+    const { v1, v2 } = both(rr);
+    expect(v1.ok).toBe(true);
+    expect(v2.ok).toBe(true);
   });
 });
