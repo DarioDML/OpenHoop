@@ -1089,7 +1089,7 @@
   "stress.level.low": "Low",
   "stress.level.medium": "Medium",
   "stress.method": "How it works",
-  "stress.methodBody": "Every 5 minutes of still, awake time outside workouts and the 30 minutes after them is compared with your own baseline of up to 14 earlier days. A higher heart rate and a lower HRV (RMSSD) raise the score. 0 means at or below your normal and each point is one standard deviation above it, up to 3. Low is below 1, medium from 1, high from 2.",
+  "stress.methodBody": "Every 5 minutes of still, awake time outside workouts and the 30 minutes after them is compared with your own baseline of up to 14 earlier days. A higher heart rate and a lower HRV (RMSSD) raise the score. While you move, the band misses beats, so HRV counts only in windows with clean beats; the others use heart rate alone. 0 means at or below your normal and each point is one standard deviation above it, up to 3. Low is below 1, medium from 1, high from 2.",
   "stress.noWindows": "No still, awake moments to score on this day",
   "stress.score": "{score} of 3",
   "stress.timeInLevel": "Time per level",

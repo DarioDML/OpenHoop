@@ -218,7 +218,7 @@ describe('pipeline', () => {
 
       it('exports the stress windows with the daily record', async () => {
         const csv = await exportCsv(weekStore, 'daily_metrics');
-        expect(csv).toContain('""stress"":{""algo"":""stress.hr-hrv-z5m@1""');
+        expect(csv).toContain('""stress"":{""algo"":""stress.hr-hrv-z5m@2""');
         expect(csv).toContain('""reason"":""needs-history""');
       });
 

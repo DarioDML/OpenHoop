@@ -133,6 +133,23 @@ describe('window features', () => {
     expect(windows.every((w) => w.rmssd === null)).toBe(true);
   });
 
+  function withBadBeats(every: number): Sample[] {
+    let k = 0;
+    return segment({ start: TODAY, seconds: 300, hr: 64, jitterMs: 20 }).map((s) => ({ ...s, rr: s.rr.map((v) => (++k % every === 0 ? v * 2 : v)) }));
+  }
+
+  it('reads the same RMSSD when one beat in thirty is missed', () => {
+    const clean = stressFeatures(segment({ start: TODAY, seconds: 300, hr: 64, jitterMs: 20 }), input(TODAY, 300))[0]?.rmssd ?? Number.NaN;
+    const missed = stressFeatures(withBadBeats(30), input(TODAY, 300))[0]?.rmssd ?? Number.NaN;
+    expect(Math.abs(missed - clean)).toBeLessThan(1);
+  });
+
+  it('scores heart rate alone when many beats are missed, instead of reading them as a high HRV', () => {
+    const [window] = stressFeatures(withBadBeats(6), input(TODAY, 300));
+    expect(window?.rmssd).toBeNull();
+    expect(window?.hr).toBeCloseTo(64, 6);
+  });
+
   it('never takes a successive difference across a gap in the beat series', () => {
     const rows: Sample[] = [];
     for (let k = 0; k < STRESS_WINDOW_S; k++) {

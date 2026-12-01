@@ -27,7 +27,9 @@ The developer command `openhoop compare` judges each calculation night by night 
 
 ## Methods this series leaves unchanged
 
-Stress, calories, sleep stages and VO2 max (version 1) keep their current calculation. Their explain sheets now name these studies in a "Based on" line. The current calculations of Readiness and Sleep score name the reference project their formulas and constants come from, and the maximum heart rate behind Load names Tanaka 2001, in their explain sheets and on the calculation screen.
+Stress version 2 (`stress.hr-hrv-z5m@2`) keeps the windows, the baseline and the score of version 1 and cleans the beats as `hrv.rmssd5m@2` does (Altini 2021 below). Optical beat detection at the wrist misses or splits beats while the wearer moves, and every such beat inflates RMSSD, so version 1 read poor signal as a high HRV and clean signal as stress. HRV now counts only with at least 30 differences between clean neighbouring beats and at least 60 % of the window's beats clean, OpenHoop's own threshold; the other windows are scored on heart rate alone.
+
+Calories, sleep stages and VO2 max (version 1) keep their current calculation, as does the rest of Stress. Their explain sheets now name these studies in a "Based on" line. The current calculations of Readiness and Sleep score name the reference project their formulas and constants come from, and the maximum heart rate behind Load names Tanaka 2001, in their explain sheets and on the calculation screen.
 
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |

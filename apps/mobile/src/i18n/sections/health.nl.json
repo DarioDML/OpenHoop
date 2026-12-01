@@ -1089,7 +1089,7 @@
   "stress.level.low": "Laag",
   "stress.level.medium": "Gemiddeld",
   "stress.method": "Hoe het werkt",
-  "stress.methodBody": "Elke 5 minuten stille, wakkere tijd buiten trainingen en het halfuur erna wordt vergeleken met je eigen basislijn van maximaal 14 eerdere dagen. Een hogere hartslag en een lagere HRV (RMSSD) verhogen de score. 0 betekent op of onder je normaal en elk punt is één standaardafwijking erboven, tot 3. Laag is onder 1, gemiddeld vanaf 1, hoog vanaf 2.",
+  "stress.methodBody": "Elke 5 minuten stille, wakkere tijd buiten trainingen en het halfuur erna wordt vergeleken met je eigen basislijn van maximaal 14 eerdere dagen. Een hogere hartslag en een lagere HRV (RMSSD) verhogen de score. Terwijl je beweegt mist de band hartslagen, dus HRV telt alleen in vensters met zuivere slagen; de andere gebruiken enkel de hartslag. 0 betekent op of onder je normaal en elk punt is één standaardafwijking erboven, tot 3. Laag is onder 1, gemiddeld vanaf 1, hoog vanaf 2.",
   "stress.noWindows": "Geen stille, wakkere momenten om te scoren op deze dag",
   "stress.score": "{score} van 3",
   "stress.timeInLevel": "Tijd per niveau",
