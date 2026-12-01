@@ -2,7 +2,7 @@
 
 Dit draaiboek loopt van uitpakken tot de eerste gesynchroniseerde nacht. Volg de stappen in volgorde. Stap 3 bepaalt wat er daarna mogelijk is.
 
-Alles wat Bluetooth raakt is tot nu toe alleen tegen een gesimuleerde band getest. Verwacht dus dat er op dag 1 iets niet meteen werkt. Noteer bij elke stap wat je ziet; de tabel onderaan is daarvoor.
+De app is getest met één MG op Android; Bluetooth vanaf een laptop en de 5.0 zijn alleen tegen een gesimuleerde band getest. Verwacht dus dat er op dag 1 iets niet meteen werkt. Noteer bij elke stap wat je ziet; de tabel onderaan is daarvoor.
 
 ## Voor je begint
 

@@ -1,0 +1,48 @@
+# Metrics
+
+How the main numbers are made, in one line each. Code paths are under `packages/analytics/src` unless they say otherwise. Values that are plain sums or come straight from a sensor, such as steps or route distance, are in the [list of levels](metrics/levels.md) instead. A value the data cannot support is left out, with the reason instead. [Evidence](evidence.md) lists the studies, how deeply each was read and what rests on it.
+
+**Level** says how a value relates to the vendor's equivalent: **A** measured by the band, **B** own model calibrated against the vendor's output, **C** own method with a different result, **D** raw data or your own entry. [What the levels mean, with the full list.](metrics/levels.md)
+
+## Night
+
+| Value | Level | Method | Code | Based on |
+| --- | --- | --- | --- | --- |
+| Sleep periods | B | The band's own sleep state, smoothed and merged into nights | `sleep.ts` | reference project |
+| [Sleep stages](metrics/sleep-stages.md) | C | Model on heart rate and motion, smoothed over the night | `stages.ts` | Walch 2019 (method and open data) |
+| HRV | B | Median RMSSD of 5-minute windows in sleep, with enough beats in each | `hrv.ts` | Task Force 1996, Liang 2024 |
+| Resting heart rate | B | Lowest 5-minute mean in sleep | `hrv.ts` | own choice; Dial 2025 for context |
+| Breathing rate | B | Rhythm of the beat intervals in sleep | `respiratory.ts` | reference project |
+| SpO₂ | A | Mean of the valid windows; each window is the median of what the band reports | `spo2.ts` | the band |
+| Skin temperature | A | Night mean of the band's sensor; the change is against your usual | `temperature.ts` | the band |
+| Sleep need, debt, Sleep score | B | Formulas and constants of the reference project, fitted on one wearer | `sleepNeed.ts` | reference project; Watson 2015, Kitamura 2016 |
+| Sleep consistency | C | Spread of bed and wake times over the last nights | `sleepNeed.ts` | own design |
+| Sleep regularity | C | Sleep Regularity Index over 7 days | `regularity.ts` | Phillips 2017 |
+| Sleep bank | C | Running balance of sleep against need | `sleepNeed.ts` | own design; Kitamura 2016, Rajdev 2013 |
+| Heart-rate dip | C | Asleep against awake mean heart rate | `sleepNeed.ts` | Baka 2021 |
+| Unusual night | C | At least two of four signals outside your last 28 nights | `offNight.ts` | own rule; Mishra 2020, Natarajan 2020, Smarr 2020, Leys 2013 |
+| HRV trend | C | 7-night mean against the 28 nights before | `hrvTrend.ts` | Plews 2014, Nuuttila 2022 |
+
+## Scores
+
+| Value | Level | Method | Code | Based on |
+| --- | --- | --- | --- | --- |
+| [Readiness](metrics/scores.md) | C | Last night's HRV, resting heart rate and Sleep score against your own last 28 nights; 50 is a usual night | `readiness.ts` | own design; the 28 nights from Manresa-Rocamora 2021, Granero-Gallegos 2020 |
+| [Load](metrics/scores.md) | B | Minutes of heart rate, weighted by intensity; model 0 to 21, shown 0 to 100 | `load.ts` | reference project; Clemente 2025 for context |
+| Load trend | C | 7-day against 42-day average of the daily dose | `loadTrend.ts` | Kontro 2025; Calvert 1976 (not read) |
+
+## Day and training
+
+| Value | Level | Method | Code | Based on |
+| --- | --- | --- | --- | --- |
+| [Stress](metrics/stress.md) | C | Awake, still 5-minute windows against your own calm; HRV only from clean beats | `stress.ts` | Munoz 2015, Leys 2013 |
+| Heart rate zones | B | Share of heart rate reserve | `zones.ts` | reference project |
+| Maximum heart rate | B/C | Your entry, else 208 − 0.7 × age. The highest steady minute (C) replaces the age formula for VO₂ max when it is higher, and for Load and zones when you choose that | `calibration.ts`, `observedMax.ts` | Tanaka 2001 |
+| Detected workouts | C | 10 minutes above half of the reserve, with steps or wrist motion | `workouts.ts` | own design |
+| Heart-rate recovery | C | Drop 60 and 120 seconds after a hard effort | `hrr.ts` | Fecchio 2019, Mongin 2023; Cole 1999 for one minute |
+| [Calories](metrics/calories.md) | C | Heart rate equation in active minutes, else resting energy plus walking | `energy.ts` | Keytel 2005, Mifflin 1990, Moore 2021 |
+| Brisk minutes | C | Minutes at 100 steps a minute or more | `cadence.ts` | Tudor-Locke 2018 |
+| [Strength](metrics/strength.md) | C/D | Volume, estimated 1RM, session rating, rep suggestion from motion | `strengthMotion.ts` (motion), `apps/mobile/src/data/strength.ts` | Epley 1985, Reynolds 2006, Haddad 2017 |
+| [VO₂ max, healthspan, body age](metrics/healthspan.md) | C | Heart rate ratio; pillars; fitness age and Phenotypic Age | `healthspan.ts`, `bodyAge.ts` | Uth 2004, Nes 2011, Molina-Garcia 2022, Loe 2013, Levine 2018 |
+
+"Reference project" is `wearable5.0` (see [third-party notices](../THIRD_PARTY_NOTICES.md)). Sleep need, Sleep score and Load rest on constants fitted on **one** wearer. Sleep stages were validated on 31 people with another watch, not on this band.

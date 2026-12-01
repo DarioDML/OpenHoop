@@ -1,0 +1,55 @@
+# Building
+
+## Run it
+
+You need Node 22.13 or newer. The project is developed on Node 26.
+
+```
+npm install
+npm test
+npm run openhoop -- sim --days 3 --db ./openhoop-data/demo.db
+npm run openhoop -- days --db ./openhoop-data/demo.db
+```
+
+The `sim` command fills a database from the simulated band. The `days` command prints the day records: readiness, load, sleep, HRV and resting heart rate.
+
+Run `npm run openhoop -- help` for the other commands: `triage`, `live`, `sync`, `recompute`, `compare`, `export`, `decode`, `profile`. Commands that use Bluetooth from a laptop were never run against a real band; they say so unless `--sim` is given.
+
+The phone app is an Expo app for Android and iOS. To run it from source on Android (it needs the Android SDK and an emulator or a device, and it is a development build, not Expo Go):
+
+```
+cd apps/mobile && npm install && npx expo run:android
+```
+
+On a Mac with Xcode, `npx expo run:ios` does the same for iOS. The app can use the real band or a built-in demo band.
+
+## Package map
+
+| Path | What it is |
+| --- | --- |
+| `packages/protocol` | Bluetooth frame format, decoders, encoders, command table and the safety lock on commands. No dependencies. |
+| `packages/analytics` | Pure functions from samples to nightly values and scores. |
+| `packages/core` | Transport and storage interfaces, session, lock detection, sync engine, database schema, pipeline, export. |
+| `packages/sim` | A simulated band that speaks the real protocol, with fault injection. |
+| `packages/ble-node` | Bluetooth transport for Node on a laptop. Not tested with a real band yet. |
+| `apps/cli` | The laptop workbench: `npm run openhoop`. |
+| `apps/mobile` | The Expo app for Android and iOS. |
+
+Dependencies point one way: `protocol` and `analytics` depend on nothing here, `core` uses both, `sim` and `ble-node` use `core` and `protocol`, and the apps sit on top.
+
+## Automatic builds
+
+The `App builds` workflow (`.github/workflows/apps.yml`) builds an Android APK and launches it on an emulator, and runs the iOS check (`.github/workflows/ios.yml`, see [How iOS is checked](#how-ios-is-checked)). It runs on pull requests and `master` pushes that change the native setup, on demand from the Actions tab, and on every `v*` tag. Tags and manual runs also build the unsigned iOS IPA. To install the files on a phone, see [Install](install.md).
+
+Pull request and on-demand builds sign the APK with the public debug key: fine for testing, but anyone could sign an update for it.
+
+## How iOS is checked
+
+Nobody on the project has an iPhone, so every iOS claim is checked on a GitHub-hosted Mac:
+
+- Every screen is opened on a large and a small simulated iPhone, light and dark, in English and Dutch, with normal and larger text. The run fails when a screen does not exist, the app crashes or a permission is missing. The screenshots are kept with the run.
+- Flows are tapped through: the demo band, quick actions, sheets, keyboards, notifications, sharing, the swipe back, Apple Health permission and sync, and the self-test, which reads a lab report as text and as a scan.
+- A simulator has no Bluetooth. A second build therefore replaces CoreBluetooth under the Bluetooth library with Nordic's CoreBluetoothMock, and the simulated band of `packages/sim` answers over a local socket. The run pairs, reads the band's settings, syncs its history and writes the result to Apple Health. The app's own code and the Bluetooth library are the real ones.
+- The IPA is checked for its version, permissions, translations, entitlements, widget extension and signature.
+
+What this cannot show: Apple's Bluetooth radio, the pairing dialog, how long iOS lets the app run at night, and signing with a real Apple ID.

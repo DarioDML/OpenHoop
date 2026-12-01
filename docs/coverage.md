@@ -1,8 +1,6 @@
-# Navigation redesign: coverage checklist
+# Where every value is
 
-Companion to `2026-11-29-navigation-redesign-design.md`. Generated from the read-only audit of 29 November 2026 (code read, app not run). Every row must still be reachable when the redesign is done. The last PR checked the whole list.
-
-The last column, "Done", names the pull request that moved the row. `apps/mobile/__tests__/coverage.test.tsx` renders every page in this list with demo data, checks each row and each "also shown" summary, each old route and each setting, and walks the taps, so a row that can no longer be reached fails the build.
+Every data point, screen and setting of the app, where it was before the navigation was rebuilt in November 2026 and where it is now. Every row must stay reachable. The "Done" column names the pull request that moved the row. `apps/mobile/__tests__/coverage.test.tsx` renders every page in this list with demo data, checks each row and each "also shown" summary, each old route and each setting, and walks the taps. A change that moves or adds a value changes this list too.
 
 Taps are counted from Today with the default Home layout. "Old places" lists every place the data point is shown before the redesign.
 

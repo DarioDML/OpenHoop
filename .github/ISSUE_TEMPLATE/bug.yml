@@ -1,0 +1,44 @@
+name: Something does not work
+description: A screen, a sync, pairing, an alarm, an export
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Leave out health values, serial numbers and screenshots you want to keep private.
+        A security problem? Use [private reporting](https://github.com/DarioDML/OpenHoop/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: |
+        I pulled down to sync in the morning. It stopped halfway, three times in a row, with the phone next to the band.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: You → About
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Phone and operating system
+      placeholder: "Pixel 8, Android 16 / iPhone 15, iOS 26.1"
+    validations:
+      required: true
+  - type: input
+    id: band
+    attributes:
+      label: Band and firmware
+      description: Shown on the Band page. Write "demo band" or "none" if there is none.
+      placeholder: "MG, 50.43.2.0"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it again
+      description: Optional. "It happens every morning" is a fine answer.

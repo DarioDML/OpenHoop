@@ -1,8 +1,8 @@
 /*
- * UNTESTED until day 1.
+ * Not tested with a real band yet.
  *
  * This is the only code in the repository that talks to a real Bluetooth adapter. It has never run
- * against a WHOOP band: the bands have not arrived, the simulator replaces this class in every test,
+ * against a WHOOP band: the simulator replaces this class in every test,
  * and the native @stoprocent/noble module is never loaded by the test suite. What is checked offline
  * is only the pure part in matching.ts. Everything below (scan filtering, GATT discovery, notification
  * subscription, Windows pairing) is written against the library's documented API and must be

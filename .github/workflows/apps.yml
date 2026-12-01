@@ -285,6 +285,6 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/OpenHoop-android.apk dist/OpenHoop-ios-unsigned.ipa dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "OpenHoop $GITHUB_REF_NAME" --prerelease --generate-notes \
-            --notes "How to install on Android or iPhone: https://github.com/$GITHUB_REPOSITORY/blob/master/docs/installeren.md
+            --notes "How to install on Android or iPhone: https://github.com/$GITHUB_REPOSITORY/blob/master/docs/install.md
 
           Check a download: compare it with SHA256SUMS.txt, or run \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."

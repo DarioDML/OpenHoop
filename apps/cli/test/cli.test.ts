@@ -358,7 +358,7 @@ describe.concurrent('usage', () => {
     const run = await cli('help');
     expect(run.code).toBe(0);
     expect(run.stdout).toContain('triage');
-    expect(run.stdout).toContain('UNTESTED until day 1');
+    expect(run.stdout).toContain('not tested with a real band yet');
     expect(run.stdout).toContain('--ignore-clock');
     expect(run.stdout).toContain('--sim-clock-offset');
   });
