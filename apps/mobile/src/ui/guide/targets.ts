@@ -1,4 +1,4 @@
-import type { GuideTargetId } from './guides';
+import type { GuidePath, GuideTargetId } from './guides';
 
 export interface TargetRect {
   x: number;
@@ -15,12 +15,15 @@ export interface TargetRegistry {
   has(id: GuideTargetId): boolean;
   /** Null when the control is not on screen, has no size, or could not be measured. */
   measure(id: GuideTargetId): Promise<TargetRect | null>;
-  /** Told when a control appears or goes away. */
-  subscribe(listener: (id: GuideTargetId) => void): () => void;
+  /** A screen with its own day switcher says which day it is on; the function it gets back ends that. */
+  showDay(path: GuidePath, day: string): () => void;
+  dayOn(path: GuidePath): string | null;
+  /** Told when a control appears or goes away, or a screen changes its day. */
+  subscribe(listener: () => void): () => void;
 }
 
-interface Registration {
-  measure: MeasureTarget;
+interface Entry<T> {
+  value: T;
 }
 
 function usable(rect: TargetRect | null): TargetRect | null {
@@ -29,35 +32,48 @@ function usable(rect: TargetRect | null): TargetRect | null {
   return finite && rect.width > 0 && rect.height > 0 ? rect : null;
 }
 
-export function createTargetRegistry(): TargetRegistry {
-  const registered = new Map<GuideTargetId, Registration[]>();
-  const listeners = new Set<(id: GuideTargetId) => void>();
-  const changed = (id: GuideTargetId): void => listeners.forEach((listener) => listener(id));
-
+/** Several screens can hold the same key; the newest one counts until it goes away. */
+function newestFirst<K, T>(changed: () => void): { add(key: K, value: T): () => void; newest(key: K): Entry<T> | undefined } {
+  const held = new Map<K, Entry<T>[]>();
   return {
-    register(id, measure) {
-      const registration: Registration = { measure };
-      registered.set(id, [...(registered.get(id) ?? []), registration]);
-      changed(id);
+    add(key, value) {
+      const entry: Entry<T> = { value };
+      held.set(key, [...(held.get(key) ?? []), entry]);
+      changed();
       return () => {
-        const left = (registered.get(id) ?? []).filter((other) => other !== registration);
-        if (left.length === (registered.get(id) ?? []).length) return;
-        if (left.length === 0) registered.delete(id);
-        else registered.set(id, left);
-        changed(id);
+        const before = held.get(key) ?? [];
+        const left = before.filter((other) => other !== entry);
+        if (left.length === before.length) return;
+        if (left.length === 0) held.delete(key);
+        else held.set(key, left);
+        changed();
       };
     },
-    has: (id) => registered.has(id),
+    newest: (key) => held.get(key)?.at(-1),
+  };
+}
+
+export function createTargetRegistry(): TargetRegistry {
+  const listeners = new Set<() => void>();
+  const changed = (): void => listeners.forEach((listener) => listener());
+  const targets = newestFirst<GuideTargetId, MeasureTarget>(changed);
+  const days = newestFirst<GuidePath, string>(changed);
+
+  return {
+    register: targets.add,
+    has: (id) => targets.newest(id) !== undefined,
     async measure(id) {
-      const newest = registered.get(id)?.at(-1);
+      const newest = targets.newest(id);
       if (newest === undefined) return null;
       try {
-        const rect = usable(await newest.measure());
-        return registered.get(id)?.at(-1) === newest ? rect : null;
+        const rect = usable(await newest.value());
+        return targets.newest(id) === newest ? rect : null;
       } catch {
         return null;
       }
     },
+    showDay: days.add,
+    dayOn: (path) => days.newest(path)?.value ?? null,
     subscribe(listener) {
       listeners.add(listener);
       return () => {

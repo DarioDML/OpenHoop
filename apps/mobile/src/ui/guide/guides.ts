@@ -3,7 +3,7 @@ import type { Href } from 'expo-router';
 
 import { DELETE_UNDO_MS, dayEntries } from '@/data/activities';
 import { indexOfDay } from '@/data/dailyDerived';
-import { editableSleeps } from '@/data/sleepEditForm';
+import { editableSleeps, type EditableSleep } from '@/data/sleepEditForm';
 import type { RangeKey } from '@/data/viewRange';
 import type { TranslationKey } from '@/i18n';
 import type { Copy } from '@/i18n/copy';
@@ -39,6 +39,7 @@ export const GUIDE_SIGNALS = [
   'sleepEdit.napPicked',
   'sleepEdit.deleteAsked',
   'sleepEdit.deleted',
+  'sleepEdit.restored',
   'alarm.enabled',
   'alarm.changed',
   'alarm.saved',
@@ -59,13 +60,19 @@ export interface GuideStep {
   done: 'arrive' | GuideSignal;
 }
 
-export interface GuideContext {
+export interface GuideDayFacts {
   day: string | null;
-  range: RangeKey;
   recorded: boolean;
   night: 'recorded' | 'removed' | 'none';
   naps: number;
   workouts: number;
+}
+
+export interface GuideContext {
+  view: GuideDayFacts;
+  /** The day of the open edit screen; null while it is closed. */
+  edit: GuideDayFacts | null;
+  range: RangeKey;
   alarmOn: boolean;
 }
 
@@ -73,6 +80,10 @@ interface GuideSpec {
   title: TranslationKey;
   open: (context: GuideContext) => Href;
   steps: readonly GuideStep[];
+  /** A screen that only opens when the last control has done its work. */
+  finish?: { from: GuidePath; to: GuidePath };
+  /** A control that undid something instead of finishing, so the guide starts over. */
+  again?: GuideSignal;
 }
 
 function dayParams(day: string | null): { day?: string } {
@@ -84,7 +95,7 @@ const tap = (control: TranslationKey): Copy => ({ key: 'guide.tap', terms: { con
 export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
   fixSleep: {
     title: 'help.q.fixSleep',
-    open: ({ day }) => ({ pathname: '/sleep', params: { ...dayParams(day), range: 'day' } }),
+    open: ({ view }) => ({ pathname: '/sleep', params: { ...dayParams(view.day), range: 'day' } }),
     steps: [
       { path: '/sleep', target: 'sleep.editRow', text: { key: 'guide.fixSleep.open', terms: { control: 'lastNight.edit' } }, done: 'arrive' },
       { path: '/sleep/edit', target: 'sleepEdit.times', text: { key: 'guide.fixSleep.times' }, done: 'sleepEdit.changed' },
@@ -103,6 +114,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
   addActivity: {
     title: 'help.q.addActivity',
     open: () => '/',
+    finish: { from: '/activity/add', to: '/activity/details' },
     steps: [
       { path: '/', target: 'tabBar.add', text: { key: 'guide.addActivity.plus' }, done: 'arrive' },
       { path: '/action-center', target: 'actions.addActivity', text: tap('home.addActivity'), done: 'arrive' },
@@ -113,7 +125,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
   },
   removeWorkout: {
     title: 'help.q.removeWorkout',
-    open: ({ day }) => ({ pathname: '/training', params: { ...dayParams(day), range: 'day' } }),
+    open: ({ view }) => ({ pathname: '/training', params: { ...dayParams(view.day), range: 'day' } }),
     steps: [
       { path: '/training', target: 'training.workouts', text: { key: 'guide.removeWorkout.pick' }, done: 'arrive' },
       { path: '/activity/details', target: 'activity.edit', text: tap('activity.details.editShort'), done: 'arrive' },
@@ -122,7 +134,8 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
   },
   removeNap: {
     title: 'help.q.removeNap',
-    open: ({ day }) => ({ pathname: '/sleep/edit', params: dayParams(day) }),
+    open: ({ view }) => ({ pathname: '/sleep/edit', params: dayParams(view.day) }),
+    again: 'sleepEdit.restored',
     steps: [
       { path: '/sleep/edit', target: 'sleepEdit.list', text: { key: 'guide.removeNap.pick' }, done: 'sleepEdit.napPicked' },
       { path: '/sleep/edit', target: 'sleepEdit.delete', text: tap('editSleep.delete'), done: 'sleepEdit.deleteAsked' },
@@ -136,53 +149,75 @@ export function stepsFor(guide: GuideId, context: GuideContext): readonly GuideS
   return GUIDES[guide].steps.filter((step) => step.target !== 'alarm.enabled' || !context.alarmOn);
 }
 
+/** What taking away a sleep on the edit screen did: only a nap that is really gone finishes a guide. */
+export function sleepRemovalSignal({ kind, source, removed }: Pick<EditableSleep, 'kind' | 'source' | 'removed'>): GuideSignal | null {
+  if (removed || source === 'edited') return 'sleepEdit.restored';
+  return kind === 'nap' ? 'sleepEdit.deleted' : null;
+}
+
 export interface GuideSource {
   days: readonly DayRecord[];
   day: string | null;
+  /** The day the edit screen is on, which has its own arrows; null while that screen is closed. */
+  editDay: string | null;
   range: RangeKey;
   sleepEdits: readonly SleepEditRow[];
   activities: readonly ActivityRow[];
   alarmOn: boolean;
+  /** The longest a nap can be; a deleted sleep no longer says which of the two it was. */
+  napMaxS: number;
 }
 
-export function guideContext({ days, day, range, sleepEdits, activities, alarmOn }: GuideSource): GuideContext {
+function dayFacts(source: GuideSource, day: string | null): GuideDayFacts {
+  const { days, sleepEdits, activities, napMaxS } = source;
   const record = day === null ? undefined : days[indexOfDay(days, day)];
-  if (record === undefined) return { day, range, recorded: false, night: 'none', naps: 0, workouts: 0, alarmOn };
+  if (record === undefined) return { day, recorded: false, night: 'none', naps: 0, workouts: 0 };
   const sleeps = editableSleeps(record, sleepEdits);
-  const nights = sleeps.filter((sleep) => sleep.kind === 'night');
+  const recordedNight = sleeps.some((sleep) => sleep.kind === 'night' && !sleep.removed);
+  const deletedNight = sleeps.some((sleep) => sleep.removed && sleep.offset - sleep.onset > napMaxS);
   return {
     day,
-    range,
     recorded: true,
-    night: nights.some((sleep) => !sleep.removed) ? 'recorded' : nights.length > 0 ? 'removed' : 'none',
+    night: recordedNight ? 'recorded' : deletedNight ? 'removed' : 'none',
     naps: sleeps.filter((sleep) => sleep.kind === 'nap' && !sleep.removed).length,
     workouts: dayEntries(days, record, activities).length,
-    alarmOn,
   };
 }
 
-const NO_DAY: Copy = { key: 'guide.why.noDay' };
-const DAY_RANGE: Copy = { key: 'guide.why.dayRange', terms: { control: 'viewRange.day' } };
+export function guideContext(source: GuideSource): GuideContext {
+  const { day, editDay, range, alarmOn } = source;
+  return { view: dayFacts(source, day), edit: editDay === null ? null : dayFacts(source, editDay), range, alarmOn };
+}
+
+interface MissingReason {
+  fact: Copy;
+  /** Where another day is picked on the screen of this control, when another day would help. */
+  otherDay: 'top' | 'arrows' | null;
+}
+
+const reason = (key: TranslationKey, otherDay: MissingReason['otherDay'] = null): MissingReason => ({ fact: { key }, otherDay });
+const DAY_RANGE: MissingReason = { fact: { key: 'guide.why.dayRange', terms: { control: 'viewRange.day' } }, otherDay: null };
 
 /** Why a step's control cannot be there at all; null when it exists and only has to be found. */
-export function blockedReason(target: GuideTargetId, context: GuideContext): Copy | null {
+export function blockedReason(target: GuideTargetId, { view, edit, range }: GuideContext): MissingReason | null {
+  const edited = edit ?? view;
   switch (target) {
     case 'sleepEdit.times':
     case 'sleepEdit.save':
-      if (!context.recorded) return NO_DAY;
-      if (context.night === 'removed') return { key: 'guide.why.nightRemoved' };
-      return context.night === 'none' ? { key: 'guide.why.noNight' } : null;
+      if (!edited.recorded) return reason('guide.why.noDay', 'arrows');
+      if (edited.night === 'removed') return reason('guide.why.nightRemoved');
+      return edited.night === 'none' ? reason('guide.why.noNight', 'arrows') : null;
     case 'sleepEdit.list':
     case 'sleepEdit.delete':
     case 'sleepEdit.deleteConfirm':
-      if (!context.recorded) return NO_DAY;
-      return context.naps === 0 ? { key: 'guide.why.noNap' } : null;
+      if (!edited.recorded) return reason('guide.why.noDay', 'arrows');
+      return edited.naps === 0 ? reason('guide.why.noNap', 'arrows') : null;
     case 'training.workouts':
-      if (!context.recorded) return NO_DAY;
-      if (context.range !== 'day') return DAY_RANGE;
-      return context.workouts === 0 ? { key: 'guide.why.noWorkout' } : null;
+      if (!view.recorded) return reason('guide.why.noDay', 'top');
+      if (range !== 'day') return DAY_RANGE;
+      return view.workouts === 0 ? reason('guide.why.noWorkout', 'top') : null;
     case 'sleep.editRow':
-      return context.range === 'day' ? null : DAY_RANGE;
+      return range === 'day' ? null : DAY_RANGE;
     default:
       return null;
   }
@@ -190,8 +225,11 @@ export function blockedReason(target: GuideTargetId, context: GuideContext): Cop
 
 const SCROLL: Copy = { key: 'guide.why.scroll' };
 const TYPE_FIRST: Copy = { key: 'guide.why.typeFirst' };
+const ALARM_SECTION: Copy = { key: 'guide.why.alarmSection', terms: { control: 'tonight.section.alarm' } };
 
 const LOOK_HINT: Readonly<Partial<Record<GuideTargetId, Copy>>> = {
+  'alarm.enabled': ALARM_SECTION,
+  'alarm.time': ALARM_SECTION,
   'alarm.save': { key: 'guide.why.saveOff', terms: { control: 'common.save' } },
   'tabBar.add': { key: 'guide.why.tabBar', terms: { today: 'tabs.today', sleep: 'tabs.sleep', training: 'tabs.training', health: 'tabs.health' } },
   'sleepEdit.delete': { key: 'guide.why.editedNap', terms: { control: 'sleepx.editRestore' } },
@@ -200,17 +238,21 @@ const LOOK_HINT: Readonly<Partial<Record<GuideTargetId, Copy>>> = {
   'activityAdd.save': TYPE_FIRST,
 };
 
-/** The honest answer behind "Don't see it?". */
-export function whyMissing(target: GuideTargetId, context: GuideContext): Copy {
-  return blockedReason(target, context) ?? LOOK_HINT[target] ?? SCROLL;
+const OTHER_DAY: Readonly<Record<'top' | 'arrows', Copy>> = { top: { key: 'guide.otherDay.top' }, arrows: { key: 'guide.otherDay.arrows' } };
+
+/** The honest answer behind "Don't see it?", for the screen that is open. */
+export function whyMissing(target: GuideTargetId, context: GuideContext): readonly Copy[] {
+  const blocked = blockedReason(target, context);
+  if (blocked === null) return [LOOK_HINT[target] ?? SCROLL];
+  return blocked.otherDay === null ? [blocked.fact] : [blocked.fact, OTHER_DAY[blocked.otherDay]];
 }
 
-/** Why a guide cannot be followed on this day, before it starts; null when it can. */
-export function guideBlocked(guide: GuideId, context: GuideContext): Copy | null {
-  const opened: GuideContext = { ...context, range: 'day' };
+/** Why a guide cannot be followed on the day in view, before any of its screens is open; null when it can. */
+export function guideBlocked(guide: GuideId, context: GuideContext): readonly Copy[] | null {
+  const opened: GuideContext = { ...context, edit: null, range: 'day' };
   for (const step of stepsFor(guide, opened)) {
-    const reason = blockedReason(step.target, opened);
-    if (reason !== null) return reason;
+    const blocked = blockedReason(step.target, opened);
+    if (blocked !== null) return blocked.otherDay === null ? [blocked.fact] : [blocked.fact, { key: 'guide.otherDay.before' }];
   }
   return null;
 }
