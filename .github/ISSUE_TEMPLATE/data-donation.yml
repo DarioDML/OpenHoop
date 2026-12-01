@@ -8,7 +8,7 @@ body:
       value: |
         Everything in this issue is public and linked to your GitHub account. The files hold health data.
         Donated data is shared under CC0 1.0: anyone may use it for anything.
-        You can withdraw at any time: comment here, email dario.demol@outlook.be, or open an issue titled "Privacy request", and the maintainer deletes this issue and his copies. Copies that others already made cannot be recalled. The README section "Donate your data" has the details.
+        You can withdraw at any time: comment here, email dario.demol@outlook.be, or open an issue titled "Privacy request", and the maintainer deletes this issue and his copies. Copies that others already made cannot be recalled. [Donate your data](https://github.com/DarioDML/OpenHoop/blob/master/docs/donate-data.md) has the details.
   - type: textarea
     id: summary
     attributes:
