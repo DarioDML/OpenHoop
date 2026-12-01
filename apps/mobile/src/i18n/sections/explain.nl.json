@@ -1,7 +1,7 @@
 {
   "term.readiness.full": "Hoe klaar je lichaam vandaag is",
   "term.readiness.line": "Hoe klaar je lichaam vandaag is voor inspanning, op basis van HRV, rusthartslag en slaap.",
-  "term.readiness.body": "Paraatheid vergelijkt de HRV, rusthartslag en slaap van afgelopen nacht met je eigen eerdere nachten. Boven je gewoonlijke niveau betekent dat je lichaam goed hersteld is. Het verschijnt zodra OpenHoop een paar van je nachten heeft gezien.",
+  "term.readiness.body": "Paraatheid vergelijkt de HRV, rusthartslag en slaap van afgelopen nacht met je eigen eerdere nachten. Met de standaardberekening verschijnt het na 7 eerdere nachten, is 50 een gewone nacht voor jou en is 34 tot 67 je normale bereik.",
   "term.hrv.full": "Hartslagvariabiliteit",
   "term.hrv.line": "Hoeveel de tijd tussen hartslagen varieert. Boven je gewoonlijke waarde betekent uitgerust.",
   "term.hrv.short": "Rustsignaal uit je hartslag",

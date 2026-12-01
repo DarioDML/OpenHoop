@@ -24,20 +24,20 @@ const tNl: TFunction = (k, p) => translate('nl', k, p);
 
 it('lists what is still building on the first night', () => {
   expect(firstWeekItems([firstNightDay()], 0).map((i) => [i.term, remaining(i.progress)])).toEqual([
-    ['readiness', 3],
+    ['readiness', 7],
     ['consistency', 1],
     ['normalRange', 4],
     ['skinTempChange', 3],
     ['stress', 3],
   ]);
-  expect(readinessNightsLeft([firstNightDay()], 0)).toBe(3);
+  expect(readinessNightsLeft([firstNightDay()], 0)).toBe(7);
   const fixture = createFixtureDays(FIXTURE_NOW);
   expect(firstWeekItems(fixture, fixture.length - 1)).toEqual([]);
 });
 
 it.each([
   ['consistency', { have: 1, need: 2, unit: 'nights' }, '2026-11-28'],
-  ['readiness', { have: 1, need: 4, unit: 'nights' }, '2026-11-30'],
+  ['readiness', { have: 1, need: 8, unit: 'nights' }, '2026-12-04'],
   ['skinTempChange', { have: 1, need: 4, unit: 'nights' }, '2026-11-30'],
   ['normalRange', { have: 1, need: 5, unit: 'nights' }, '2026-12-01'],
   ['stress', { have: 0, need: 3, unit: 'days' }, '2026-11-30'],
@@ -90,8 +90,13 @@ it('gives a past day no expected moment', () => {
 });
 
 it('keeps at least one night left while readiness is hidden', () => {
-  const usable = [0, 1, 2, 3].map((i) => firstNightDay({ day: `2026-11-2${4 + i}` }));
-  expect(readinessNightsLeft(usable, 3)).toBe(1);
+  const usable = Array.from({ length: 8 }, (_, i) => firstNightDay({ day: `2026-11-${20 + i}` }));
+  expect(readinessNightsLeft(usable, 7)).toBe(1);
+});
+
+it('counts to the three nights of an earlier calculation when it is the chosen one', () => {
+  const chosen = firstNightDay({ readiness: { value: null, reason: 'no-sleep', coverage: null, algo: 'readiness.rec-rhr@2' } });
+  expect(buildingProgress('readiness', [chosen], 0)).toEqual({ have: 1, need: 4, unit: 'nights' });
 });
 
 it('writes the consistency sheet', () => {
@@ -162,14 +167,14 @@ it('keeps the expected weekday after midnight while the next night has not happe
   const afterMidnight = Date.UTC(2026, 10, 27, 23, 14) / 1000;
   const day = firstNightDay({ end: Date.UTC(2026, 10, 27, 18, 36) / 1000 });
   const expl = explainMissing(input('readiness', 'needs-history', { days: [day], nowS: afterMidnight, lastSyncAt: day.end }));
-  expect(expl.expectedDay).toBe('2026-11-30');
-  expect(whyText(tEn, 'en', expl).rows[2]?.title).toBe('Expected Monday morning');
+  expect(expl.expectedDay).toBe('2026-12-04');
+  expect(whyText(tEn, 'en', expl).rows[2]?.title).toBe('Expected Friday morning');
 });
 
 it('counts from today once the band has sent nothing for over a day', () => {
   const later = Date.UTC(2026, 10, 30, 8, 0) / 1000;
   const day = firstNightDay({ end: Date.UTC(2026, 10, 27, 18, 36) / 1000 });
-  expect(explainMissing(input('readiness', 'needs-history', { days: [day], nowS: later, lastSyncAt: day.end })).expectedDay).toBe('2026-12-03');
+  expect(explainMissing(input('readiness', 'needs-history', { days: [day], nowS: later, lastSyncAt: day.end })).expectedDay).toBe('2026-12-07');
 });
 
 it('fills term parameters into the why-sheet footer, so valid minutes never show a raw {min}', () => {

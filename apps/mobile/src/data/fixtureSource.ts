@@ -205,9 +205,11 @@ function buildDay(i: number, epochDay: number, deviceId: number, untilS: number)
   const nightCoverage = noSleep ? null : 0.12;
   const hrv = hrvOk ? derived(round(hrvRaw, 1), 'rmssd@1', round(0.88 + rand() * 0.1, 2)) : missing(nightReason, 'rmssd@1', nightCoverage);
   const restingHr = noSleep ? missing('no-sleep', 'rhr@1') : derived(Math.round(rhrRaw), 'rhr@1', round(0.9 + rand() * 0.08, 2));
-  const readiness = hrvOk
-    ? derived(readinessRaw, 'readiness-rec-rhr@1', hrv.coverage ?? 1)
-    : missing(nightReason, 'readiness-rec-rhr@1', nightCoverage);
+  const readiness = !hrvOk
+    ? missing(nightReason, ALGO.readiness, nightCoverage)
+    : CALIBRATING.has(i)
+      ? missing('needs-history', ALGO.readiness, null)
+      : derived(readinessRaw, ALGO.readiness, hrv.coverage ?? 1);
 
   const record: DayRecord = {
     deviceId,
@@ -244,7 +246,7 @@ function buildDay(i: number, epochDay: number, deviceId: number, untilS: number)
         : derived(round(tempRaw - 33.4, 2), 'skin-temp-dev@1', 0.93),
     readiness,
     readinessCalibrating: CALIBRATING.has(i),
-    readinessContributions: hrvOk ? contributions : null,
+    readinessContributions: hrvOk && !CALIBRATING.has(i) ? contributions : null,
     load: derived(round(loadRaw, 1), 'load-hrr@1', 0.97),
     zoneSeconds,
     steps: Math.round(8200 + 3800 * Math.sin(i / 3) + noise(1500)),

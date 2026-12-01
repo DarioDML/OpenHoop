@@ -1,10 +1,10 @@
 import {
   CONSISTENCY_MIN_NIGHTS,
   CONSISTENCY_NIGHTS,
-  READINESS_CALIBRATING_NIGHTS,
   STRESS_BASELINE_MIN_DAYS,
   STRESS_MIN_DAY_WINDOWS,
   parseStressDay,
+  readinessNightsNeeded,
 } from '@openhoop/analytics';
 import { SKIN_BASELINE_MIN_DAYS, STRESS_HISTORY_DAYS } from '@openhoop/core/thresholds';
 import type { DayRecord } from '@openhoop/core';
@@ -50,7 +50,7 @@ function progressFor(term: BuildingTerm, days: readonly DayRecord[], index: numb
       if (!shown.readinessCalibrating) return null;
       return {
         have: count(before, hasReadinessInputs) + (hasReadinessInputs(shown) ? 1 : 0),
-        need: READINESS_CALIBRATING_NIGHTS + 1,
+        need: readinessNightsNeeded(shown.readiness.algo) + 1,
         unit: 'nights',
       };
     case 'consistency': {

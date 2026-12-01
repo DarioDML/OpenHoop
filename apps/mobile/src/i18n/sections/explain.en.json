@@ -1,7 +1,7 @@
 {
   "term.readiness.full": "How ready your body is today",
   "term.readiness.line": "How ready your body is for effort today, from HRV, resting heart rate and sleep.",
-  "term.readiness.body": "Readiness compares last night's HRV, resting heart rate and sleep with your own earlier nights. Above your usual means your body has recovered well. It appears once OpenHoop has seen a few of your nights.",
+  "term.readiness.body": "Readiness compares last night's HRV, resting heart rate and sleep with your own earlier nights. With the Standard calculation it appears after 7 earlier nights, 50 is a usual night for you and 34 to 67 is your normal range.",
   "term.hrv.full": "Heart rate variability",
   "term.hrv.line": "How much the time between heartbeats varies. Above your usual means rested.",
   "term.hrv.short": "Rest signal from your heartbeat",

@@ -70,7 +70,7 @@ const TEMP_LISTS: readonly [TermList, TermList] = [
 ];
 
 export const TERMS: Readonly<Record<TermId, TermSpec>> = {
-  readiness: { id: 'readiness', category: 'recovery', window: 'night', ...TERM_NAMES.readiness, hint: null, body: 'term.readiness.body', method: 'explain.method.calibrated', level: PARITY.readiness, lists: null, algo: (d) => d?.readiness.algo ?? ALGO.readiness },
+  readiness: { id: 'readiness', category: 'recovery', window: 'night', ...TERM_NAMES.readiness, hint: null, body: 'term.readiness.body', method: 'explain.method.own', level: PARITY.readiness, lists: null, algo: (d) => d?.readiness.algo ?? ALGO.readiness },
   hrv: { id: 'hrv', category: 'recovery', window: 'night', ...TERM_NAMES.hrv, hint: 'term.hrv.short', body: 'metricDetail.meaning.hrv', method: 'metricDetail.method.hrv', level: PARITY.hrv, lists: HRV_LISTS, algo: (d) => d?.hrv.algo ?? ALGO.hrv },
   hrvTrend: { id: 'hrvTrend', category: 'recovery', window: 'night', ...TERM_NAMES.hrvTrend, hint: null, body: 'term.hrvTrend.body', method: 'explain.method.own', level: PARITY.hrvTrend, lists: null, algo: (d) => d?.hrvTrend?.algo ?? ALGO.hrvTrend, points: HRV_TREND_POINTS },
   restingHr: { id: 'restingHr', category: 'recovery', window: 'night', ...TERM_NAMES.restingHr, hint: 'term.restingHr.short', body: 'metricDetail.meaning.rhr', method: 'metricDetail.method.rhr', level: PARITY.restingHr, lists: RHR_LISTS, algo: (d) => d?.restingHr.algo ?? ALGO.restingHr },

@@ -107,8 +107,8 @@ describe('choose a calculation', () => {
     const standard = within(screen.getByTestId(`calc-option-${ALGO.readiness}`));
     expect(standard.getByText('Standard')).toBeTruthy();
     expect(standard.getByText('In use')).toBeTruthy();
-    expect(standard.getByText("Compares last night's HRV, resting heart rate and Sleep score with your own earlier nights.")).toBeTruthy();
-    expect(standard.getByText('Based on: wearable5.0 project 2026')).toBeTruthy();
+    expect(standard.getByText('Compares last night with your own last 28 complete nights, without unusual nights. 50 is usual for you.')).toBeTruthy();
+    expect(standard.getByText('Based on: Manresa-Rocamora 2021; Granero-Gallegos 2020')).toBeTruthy();
     const other = within(screen.getByTestId(`calc-option-${OPTION}`));
     expect(other.getByText('Another calculation')).toBeTruthy();
     expect(other.queryByText('In use')).toBeNull();
@@ -411,7 +411,7 @@ describe('where the choice is offered', () => {
     await render(withAppData(<Open target={{ term: 'readiness', index: 0, shown: null }} />));
     await fireEvent.press(screen.getByTestId('open'));
     const card = within(screen.getByTestId('about-calculation'));
-    for (const text of ['Calculation', 'In use', 'Standard', 'Based on: wearable5.0 project 2026']) expect(card.getByText(text)).toBeTruthy();
+    for (const text of ['Calculation', 'In use', 'Standard', 'Based on: Manresa-Rocamora 2021; Granero-Gallegos 2020']) expect(card.getByText(text)).toBeTruthy();
     expect(within(screen.getByTestId('about-level')).queryByText(/^Based on/)).toBeNull();
     await fireEvent.press(card.getByText('Change calculation →'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/settings/calculation', params: { metric: 'readiness' } });

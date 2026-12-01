@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ALGO, STAGE_EPOCH_S, STAGE_MIN_COVERAGE, sleepNeedMs } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STAGE_MIN_COVERAGE, sleepNeedMs } from '@openhoop/analytics';
 import type { Profile } from '@openhoop/analytics';
-import { bindStore, dayKey, deleteDataBefore, exportCsv, newestFrameTime, nextNightNeedInputs, openStore, rebuildFromRaw, recomputeDays, stepsPerHour } from '../src/index';
+import { bindStore, dayKey, deleteDataBefore, exportCsv, newestFrameTime, nextNightNeedInputs, openStore, rebuildFromRaw, recomputeDays, saveAlgoChoice, stepsPerHour } from '../src/index';
 import type { DayRecord, DeviceRow, SampleRow, Store, SyncStateRow } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 import { TZ_S, awakeSamples, decodeRow, localMidnight, lyingAwakeSamples, nightSamples, simulateDays, stillSamples, toFrame } from './sampleFactory';
@@ -98,17 +98,15 @@ describe('pipeline', () => {
         }
       });
 
-      it('yields seven records with calibrating on the first three', async () => {
+      it('yields seven records that are all still calibrating', async () => {
         expect(records.map((r) => r.day)).toEqual([0, 1, 2, 3, 4, 5, 6].map((d) => dayKey(localMidnight(d), TZ_S)));
         for (const r of records) {
           expect(r.sleep.score).toMatchObject({ reason: null });
           expect(r.sleep.score.value).toBeGreaterThan(0);
           expect(r.hrv).toMatchObject({ reason: null });
           expect(r.hrv.value).toBeGreaterThan(20);
-          expect(r.readiness).toMatchObject({ reason: null });
-          expect(r.readiness.value).toBeGreaterThan(0);
-          expect(r.readiness.value).toBeLessThanOrEqual(100);
-          expect(r.readinessContributions).not.toBeNull();
+          expect(r.readiness).toEqual({ value: null, reason: 'needs-history', coverage: null, algo: ALGO.readiness });
+          expect(r.readinessContributions).toBeNull();
           expect(r.load).toMatchObject({ reason: null });
           expect(r.load.value).toBeGreaterThanOrEqual(0);
           expect(r.restingHr.value).toBeCloseTo(52, 0);
@@ -125,7 +123,7 @@ describe('pipeline', () => {
           expect(r.stepsByHour?.every((h) => (h.t + TZ_S) % HOUR_S === 0)).toBe(true);
           expect(r.zoneSeconds).toHaveLength(6);
         }
-        expect(records.map((r) => r.readinessCalibrating)).toEqual([true, true, true, false, false, false, false]);
+        expect(records.map((r) => r.readinessCalibrating)).toEqual(records.map(() => true));
         expect(records[0]?.sleep.need.value).toBe(27_834);
         expect(records[0]?.sleep.consistency.reason).toBe('needs-history');
         expect(records[6]?.sleep.consistency.reason).toBeNull();
@@ -252,7 +250,7 @@ describe('pipeline', () => {
       expect(loose?.sleep.score).toMatchObject({ reason: null });
       expect(loose?.restingHr).toMatchObject({ reason: null });
       expect(records[4]?.hrv.reason).toBeNull();
-      expect(records[4]?.readiness.reason).toBeNull();
+      expect(records[4]?.readiness.reason).toBe('needs-history');
     });
 
     it('a day with no sleep has no-sleep reasons for the sleep values and still an ok load', async () => {
@@ -525,8 +523,8 @@ describe('pipeline', () => {
       expect(late).toHaveLength(5);
       const stored = await storedDays();
       expect(stored).toHaveLength(5);
-      expect(stored[4]?.readinessCalibrating).toBe(false);
-      expect(stored[0]?.readinessCalibrating).toBe(true);
+      expect(stored[4]?.sleep.consistency.reason).toBeNull();
+      expect(stored[0]?.sleep.consistency.reason).toBe('needs-history');
     });
 
     it('returns nothing without samples or for an empty range', async () => {
@@ -563,6 +561,7 @@ describe('pipeline', () => {
     }
 
     it('a shortened night recomputes debt, score and readiness from that day on, and reverting restores the detected days', async () => {
+      await saveAlgoChoice(store, 'readiness', CANDIDATE_ALGO.readinessV1);
       const rows = simulateDays(deviceId, { days: 6 });
       await store.insertSamples(rows);
       const original = await recompute(rows);

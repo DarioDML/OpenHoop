@@ -176,7 +176,7 @@ describe('three simulated days through sync and pipeline', () => {
     expectNoRestrictedCommands(band);
   });
 
-  it('turns the complete days into ok sleep, HRV, readiness and load', () => {
+  it('turns the complete days into ok sleep, HRV and load, and waits for seven nights with readiness', () => {
     const complete = days.filter((d) => d.sleep.periods.some((p) => !p.nap) && d.end - d.start >= 20 * 3_600);
     expect(complete.length).toBeGreaterThanOrEqual(2);
     for (const day of complete) {
@@ -184,8 +184,8 @@ describe('three simulated days through sync and pipeline', () => {
       expect(day.sleep.score.value).not.toBeNull();
       expect(day.hrv.reason).toBeNull();
       expect(day.hrv.value).not.toBeNull();
-      expect(day.readiness.reason).toBeNull();
-      expect(day.readiness.value).not.toBeNull();
+      expect(day.readiness).toMatchObject({ value: null, reason: 'needs-history' });
+      expect(day.readinessCalibrating).toBe(true);
       expect(day.load.reason).toBeNull();
       expect(day.load.value).not.toBeNull();
     }

@@ -17,7 +17,7 @@ export const PARITY = {
   sleep: 'B',
   sleepNeed: 'B',
   sleepScore: 'B',
-  readiness: 'B',
+  readiness: 'C',
   load: 'B',
   zones: 'B',
   consistency: 'C',

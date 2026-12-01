@@ -1,3 +1,4 @@
+import { ALGO, READINESS_ONE_SD, READINESS_USUAL, READINESS_WEIGHTS } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 
 import { targetAdvice } from './activityDerived';
@@ -82,18 +83,28 @@ export interface Verdict {
   driver: VerdictDriver | null;
 }
 
-const DRIVER_FLOOR = -1;
+const EARLIER_DRIVER_FLOOR = -1;
 
-export function readinessVerdict(value: number | null, contributions: Readonly<Record<VerdictDriver, number>> | null): Verdict | null {
+export function isOwnRange(day: DayRecord): boolean {
+  return day.readiness.algo === ALGO.readiness;
+}
+
+/** Points a signal costs when it is about one SD under the wearer's usual. */
+function driverFloor(id: VerdictDriver, ownRange: boolean): number {
+  return ownRange ? -(READINESS_ONE_SD - READINESS_USUAL) * READINESS_WEIGHTS[id] : EARLIER_DRIVER_FLOOR;
+}
+
+export function readinessVerdict(value: number | null, contributions: Readonly<Record<VerdictDriver, number>> | null, ownRange: boolean): Verdict | null {
   const band = bandOf(value);
   if (band === null) return null;
   if (band === 'high' || contributions === null) return { band, driver: null };
+  if (ownRange && value !== null && value >= READINESS_USUAL) return { band, driver: null };
   const drivers: readonly VerdictDriver[] = ['hrv', 'sleep', 'rhr'];
   let driver: VerdictDriver | null = null;
-  let lowest = DRIVER_FLOOR;
+  let lowest = 0;
   for (const id of drivers) {
     const points = contributions[id];
-    if (points < lowest) {
+    if (points < driverFloor(id, ownRange) && points < lowest) {
       lowest = points;
       driver = id;
     }

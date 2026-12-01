@@ -9,7 +9,7 @@ import { dayNumber, pairedCycle, vendorValue } from './previewSummary';
 import type { Store } from './store/types';
 import type { VendorData } from './vendorImport';
 
-export const READINESS_BASELINE_Z = 0.05;
+export const READINESS_BASELINE_Z = 0.25;
 
 const DAY_S = 86_400;
 

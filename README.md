@@ -95,12 +95,13 @@ Every value carries a level that says how it relates to the vendor's equivalent.
 | --- | --- |
 | A | SpO2, skin temperature, battery pack charge (experimental, as the band relays it from the pack) |
 | A/B | HRV, resting heart rate |
-| B | Respiratory rate, sleep periods, sleep need and debt, Sleep score, Readiness, Load, heart rate zones, the Load and zone split of an activity you add or record live |
+| B | Respiratory rate, sleep periods, sleep need and debt, Sleep score, Load, heart rate zones, the Load and zone split of an activity you add or record live |
 | C | The values in the list below the table |
 | D | Raw records, for example optical and motion data, and the ECG trace. Also the values you enter by hand or read from Health Connect (weight, body fat, steps on days without band steps, lab results with the reference range you copied from your own report, periods, symptoms, due date) and the plain arithmetic on them (BMI, lean mass, change over a period, unit conversion, inside or outside the range you entered, average cycle and period length, next-period estimate, pregnancy week). OpenHoop ships no reference ranges of its own |
 
 Level C values:
 
+- Readiness
 - Sleep consistency
 - Sleep regularity
 - Sleep bank (estimate)
@@ -138,11 +139,11 @@ An activity started "with route" also records the phone's GPS position while it 
 
 ## Scores
 
-The scores are called Readiness (0 to 100), Load (0 to 100) and Sleep score (0 to 100). The Load model works on a 0 to 21 scale; the app shows it as 0 to 100 and data exports keep the 0 to 21 values. They are OpenHoop's own models. Their constants come from the open reference project `wearable5.0` and were fitted on one wearer, so they are not the vendor's scores and may differ for you. The constants live in a `Calibration` object so they can be refitted without changing code. The first three nights are labelled "calibrating".
+The scores are called Readiness (0 to 100), Load (0 to 100) and Sleep score (0 to 100). The Load model works on a 0 to 21 scale; the app shows it as 0 to 100 and data exports keep the 0 to 21 values. They are OpenHoop's own models. The constants of Load and Sleep score come from the open reference project `wearable5.0` and were fitted on one wearer, so they are not the vendor's scores and may differ for you. They live in a `Calibration` object so they can be refitted without changing code. Readiness compares last night's HRV, resting heart rate and Sleep score with your own last 28 nights, unusual nights left out: 50 is a usual night for you and 34 to 67 is your normal range. It appears after seven complete nights.
 
 Some values can get an alternative calculation beside the current one, for example a stricter way to clean heartbeats before HRV. The current calculation stays the default for everyone, and an alternative never changes a value's level. Before you switch, a preview from your own last 90 days shows both calculations day by day, the average difference, how many days would land in a different band and the largest single-day change; it says how many more nights it needs when there are fewer than 14, and says so when the difference is too small to see, unless a day would land in a different band. The official export can be shown beside them when you imported one. Switching recalculates your history, and you can switch back at any time. Nothing about an alternative is stored until you choose it. The choice sits in the value's explain sheet and under You → Accuracy and methods → Calculation per metric, and appears there once a value has an alternative. HRV, resting heart rate, respiratory rate, skin temperature change, Readiness and Load have one so far; every value uses the current calculation until you choose another. Load's alternative uses your highest steady minute of heart rate from a recorded activity as the maximum behind Load and zones, when that is above the age formula and you have not entered a maximum yourself. [docs/evidence.md](docs/evidence.md) lists the studies behind each method and how deeply each was read.
 
-Readiness can instead judge last night against your last 28 complete nights only ("Last four weeks only"), and the skin temperature change can use the median of your last 28 nights as its baseline ("Four-week median baseline"); both leave unusual nights out. On the Readiness screen a 7-day HRV average is compared with your normal of the 28 nights before, and an "unusual night" card appears when at least two of resting heart rate, breathing rate, skin temperature and HRV fall outside your usual range of the last 28 nights. Both are level C, start after 28 nights and never change Readiness. An unusual night is not a diagnosis, and false alarms are common.
+Readiness can instead use the earlier calculation, which starts from the HRV of the wearer it was fitted on ("Earlier calculation"), on every night so far or on your last 28 complete nights ("Last four weeks only"), and the skin temperature change can use the median of your last 28 nights as its baseline ("Four-week median baseline"); the two four-week options leave unusual nights out. On the Readiness screen a 7-day HRV average is compared with your normal of the 28 nights before, and an "unusual night" card appears when at least two of resting heart rate, breathing rate, skin temperature and HRV fall outside your usual range of the last 28 nights. Both are level C and start after 28 nights. Neither changes that morning's Readiness; an unusual night is left out of the usual that later nights are compared with. An unusual night is not a diagnosis, and false alarms are common.
 
 ## Sleep stages
 

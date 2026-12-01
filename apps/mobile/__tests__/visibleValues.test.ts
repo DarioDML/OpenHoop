@@ -25,7 +25,7 @@ it('shows Load so far only on the open day', () => {
   expect(shownLoad([firstNightDay({ loadSoFar: undefined })], 0)).toEqual({ value: null, soFar: false, reason: 'low-coverage' });
 });
 it('says when readiness appears in the brief', () => {
-  expect(briefLines(tEn, 'en', [firstNightDay()], 0).find((l) => l.id === 'readiness')?.text).toBe('Readiness appears after 3 more nights.');
+  expect(briefLines(tEn, 'en', [firstNightDay()], 0).find((l) => l.id === 'readiness')?.text).toBe('Readiness appears after 7 more nights.');
 });
 it('leaves readiness out of the digest and the coach context while hidden', () => {
   expect(digestFacts([firstNightDay()], new Date(FIRST_NIGHT_NOW_S * 1000))('2026-11-27')?.readiness).toBeNull();
