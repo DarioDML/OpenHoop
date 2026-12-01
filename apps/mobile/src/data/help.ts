@@ -9,6 +9,7 @@ import type { DeviceStateId } from '@/ui/manage/deviceState';
 import { foldText, meaningfulWords } from '@/ui/settings/settingsIndex';
 
 import { DELETE_UNDO_MS } from './activities';
+import { REPORT_NOTICE } from './problemReport';
 import type { Language, LockState } from './types';
 
 export const HELP_GROUPS = ['find', 'sync', 'missing', 'alarms', 'accuracy', 'privacy', 'band'] as const;
@@ -57,9 +58,17 @@ const always =
 const LEVEL_PARAGRAPHS: readonly HelpParagraph[] = (['A', 'B', 'C', 'D'] as const).map((level) => ({ key: `level.${level}`, label: { key: 'level.label', params: { level } } }));
 
 const DATA_LINK: HelpLink = { label: 'set.importExport', href: '/you/data' };
+const DATA_PLACE: Omit<Copy, 'key'> = { terms: { you: 'you.title', data: DATA_LINK.label } };
 const BAND_LINK: HelpLink = { label: 'bandPage.title', href: '/band' };
 const ALARM_LINK: HelpLink = { label: 'tonight.title', href: { pathname: '/sleep/tonight', params: { section: 'alarm' } } };
 const ACCURACY_LINK: HelpLink = { label: 'aboutx.accuracy.title', href: '/you/accuracy' };
+
+/**
+ * Two answers that describe what OpenHoop cannot do yet: sync in the background, and read an export back. When it can,
+ * only these two change.
+ */
+const SYNC_SELF: HelpEntry['answer'] = ({ smartWakeAvailable }) => [say(smartWakeAvailable ? 'help.a.syncSelfAlarm' : 'help.a.syncSelf')];
+const BACKUP: HelpEntry['answer'] = () => [say('help.a.backup', DATA_PLACE)];
 
 export const HELP_ENTRIES: readonly HelpEntry[] = [
   { id: 'fixSleep', group: 'find', question: 'help.q.fixSleep', answer: always(say('sleepx.editIntro'), say('sleepx.editRecalc'), say('sleepx.editPhysio')), guide: 'fixSleep' },
@@ -78,11 +87,11 @@ export const HELP_ENTRIES: readonly HelpEntry[] = [
   { id: 'notConnected', group: 'sync', question: 'help.q.notConnected', answer: always(say('states.notConnected.body'), say('onboarding.official.guideOnlyBody')), links: [BAND_LINK] },
   { id: 'syncStopped', group: 'sync', question: 'help.q.syncStopped', answer: always(say('help.a.syncStopped')), links: [BAND_LINK] },
   { id: 'syncOften', group: 'sync', question: 'help.q.syncOften', answer: always(say('help.a.syncOften')), links: [BAND_LINK] },
-  { id: 'syncSelf', group: 'sync', question: 'help.q.syncSelf', answer: always(say('help.a.syncSelf', { terms: { you: 'you.title' } })), links: [BAND_LINK] },
-  { id: 'switchApps', group: 'sync', question: 'help.q.switchApps', answer: always(say('onboarding.official.switchBody'), say('onboarding.official.guideSwitchBody')) },
+  { id: 'syncSelf', group: 'sync', question: 'help.q.syncSelf', answer: SYNC_SELF, links: [BAND_LINK] },
+  { id: 'switchApps', group: 'sync', question: 'help.q.switchApps', answer: always(say('help.a.officialFirmware'), say('onboarding.official.switchBody'), say('onboarding.official.guideSwitchBody')) },
 
   { id: 'noNumber', group: 'missing', question: 'help.q.noNumber', answer: always(say('help.a.noNumber'), say('why.footer.noGuessDay')) },
-  { id: 'firstNight', group: 'missing', question: 'help.q.firstNight', answer: always(say('states.waitingForData.body'), say('why.need.generic')) },
+  { id: 'firstNight', group: 'missing', question: 'help.q.firstNight', answer: always(say('states.waitingForData.body'), say('help.a.firstNight')) },
   { id: 'thinSignal', group: 'missing', question: 'help.q.thinSignal', answer: always(say('why.thin.body'), say('why.thin.fit')) },
   {
     id: 'wear',
@@ -115,15 +124,20 @@ export const HELP_ENTRIES: readonly HelpEntry[] = [
   { id: 'changed', group: 'accuracy', question: 'help.q.changed', answer: always(say('help.a.changed')) },
   { id: 'medical', group: 'accuracy', question: 'help.q.medical', answer: always(say('about.disclaimer')) },
 
-  { id: 'where', group: 'privacy', question: 'help.q.where', answer: always(say('help.a.where', { terms: { you: 'you.title', privacy: 'set.section.privacy' } })) },
-  { id: 'export', group: 'privacy', question: 'help.q.export', answer: always(say('help.a.export', { terms: { you: 'you.title', data: 'set.importExport' } }), say('privacy.export.databaseBody')), links: [DATA_LINK] },
-  { id: 'backup', group: 'privacy', question: 'help.q.backup', answer: always(say('help.a.backup', { terms: { you: 'you.title', privacy: 'set.section.privacy' } })), links: [DATA_LINK] },
+  {
+    id: 'where',
+    group: 'privacy',
+    question: 'help.q.where',
+    answer: () => [say('help.a.where', { terms: { you: 'you.title', privacy: 'set.section.privacy' } }), say('help.a.whereFiles', { terms: { raw: 'set.rawSessions' } }), say(isIos() ? 'hc.introIos' : 'hc.intro')],
+  },
+  { id: 'export', group: 'privacy', question: 'help.q.export', answer: always(say('help.a.export', DATA_PLACE), say('privacy.export.databaseBody')), links: [DATA_LINK] },
+  { id: 'backup', group: 'privacy', question: 'help.q.backup', answer: BACKUP, links: [DATA_LINK] },
   { id: 'retention', group: 'privacy', question: 'help.q.retention', answer: always(say('privacy.retentionBody')) },
   { id: 'delete', group: 'privacy', question: 'help.q.delete', answer: always(say('privacy.deleteAllBody')) },
-  { id: 'report', group: 'privacy', question: 'help.q.report', answer: always(say('help.a.report')), report: true },
+  { id: 'report', group: 'privacy', question: 'help.q.report', answer: always(say('help.a.report'), REPORT_NOTICE), report: true },
 
   { id: 'firmware', group: 'band', question: 'help.q.firmware', answer: always(say('device.firmwareBody'), say('onboarding.official.firmwareBody')) },
-  { id: 'lock', group: 'band', question: 'help.q.lock', answer: always(say('help.a.lock'), say('lock.locked.body')) },
+  { id: 'lock', group: 'band', question: 'help.q.lock', answer: always(say('help.a.lock')) },
   { id: 'clock', group: 'band', question: 'help.q.clock', answer: always(say('sync.stop.clock')), links: [BAND_LINK] },
   { id: 'charging', group: 'band', question: 'help.q.charging', answer: always(say('states.charging.body')), links: [BAND_LINK] },
 ];

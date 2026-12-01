@@ -1,8 +1,11 @@
 import { existsSync } from 'fs';
 import { join } from 'path';
+import { Platform } from 'react-native';
 
-import { HELP_ENTRIES, HELP_GROUPS, helpEntry, helpForBand, helpGroups, searchHelp, type HelpContext, type HelpGroupView } from '@/data/help';
-import { translate } from '@/i18n';
+import { HELP_ENTRIES, HELP_GROUPS, helpEntry, helpEntryView, helpForBand, helpGroups, searchHelp, type HelpContext, type HelpEntryView, type HelpGroupView } from '@/data/help';
+import { REPORT_NOTICE } from '@/data/problemReport';
+import { allTranslations, translate } from '@/i18n';
+import { copyText } from '@/i18n/copy';
 import type { TFunction } from '@/i18n/useT';
 import { GUIDE_IDS } from '@/ui/guide/guides';
 import type { DeviceStateId } from '@/ui/manage/deviceState';
@@ -12,9 +15,23 @@ const ANDROID: HelpContext = { smartWakeAvailable: true };
 
 const en: TFunction = (key, params) => translate('en', key, params);
 const nl: TFunction = (key, params) => translate('nl', key, params);
+const LANGUAGES = [
+  ['en', en],
+  ['nl', nl],
+] as const;
 
 function ids(groups: readonly HelpGroupView[]): string[] {
   return groups.flatMap((group) => group.entries.map((entry) => entry.id));
+}
+
+function view(id: string, t: TFunction = en, context: HelpContext = ANDROID): HelpEntryView {
+  const entry = helpEntry(id);
+  if (entry === null) throw new Error(`no help entry ${id}`);
+  return helpEntryView(entry, context, t);
+}
+
+function answer(id: string, t: TFunction = en, context: HelpContext = ANDROID): string {
+  return view(id, t, context).paragraphs.join(' ');
 }
 
 function routeExists(path: string): boolean {
@@ -34,10 +51,7 @@ describe('help content', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it.each([
-    ['en', en],
-    ['nl', nl],
-  ] as const)('answers every question without a placeholder left over (%s)', (_, t) => {
+  it.each(LANGUAGES)('answers every question without a placeholder left over (%s)', (_, t) => {
     for (const smartWakeAvailable of [true, false]) {
       for (const entry of helpGroups({ smartWakeAvailable }, t).flatMap((group) => group.entries)) {
         expect(entry.question).toMatch(/\?$/);
@@ -58,25 +72,89 @@ describe('help content', () => {
     expect([...offered].sort()).toEqual([...GUIDE_IDS].sort());
   });
 
-  it('names controls as they are labelled', () => {
-    const entry = helpGroups(ANDROID, nl)
-      .flatMap((group) => group.entries)
-      .find((e) => e.id === 'removeNap');
-    expect(entry?.paragraphs[0]).toContain(nl('lastNight.edit'));
-    expect(entry?.paragraphs[0]).toContain(nl('editSleep.delete'));
+  it.each(LANGUAGES)('names controls as they are labelled (%s)', (_, t) => {
+    expect(view('removeNap', t).paragraphs[0]).toContain(t('lastNight.edit'));
+    expect(view('removeNap', t).paragraphs[0]).toContain(t('editSleep.delete'));
   });
 
   it('spells out the four levels', () => {
-    const entry = helpGroups(ANDROID, en)
-      .flatMap((group) => group.entries)
-      .find((e) => e.id === 'levels');
-    expect(entry?.paragraphs).toEqual(['Level A: Measured by the band itself', 'Level B: Own model, calibrated', 'Level C: Own method, different outcome', 'Level D: Raw data only']);
+    expect(view('levels').paragraphs).toEqual(['Level A: Measured by the band itself', 'Level B: Own model, calibrated', 'Level C: Own method, different outcome', 'Level D: Raw data only']);
+  });
+});
+
+describe('answers that must stay true', () => {
+  it.each(LANGUAGES)('a report says when its lines reach GitHub, with the words shown before it opens (%s)', (_, t) => {
+    expect(view('report', t).paragraphs).toContain(copyText(REPORT_NOTICE, t));
+    expect(answer('report', t)).not.toMatch(/nothing is sent|niets verstuurd/);
   });
 
-  it('says what the phone can do about the next alarm', () => {
-    const answer = (context: HelpContext): string | undefined => helpEntry('alarmNextDay')?.answer(context)[0]?.key;
-    expect(answer({ smartWakeAvailable: true })).toBe('alarmx.rearmNote');
-    expect(answer({ smartWakeAvailable: false })).toBe('alarmx.rearmWarning');
+  it('the data lock is told as a report, about a certificate on the band', () => {
+    expect(answer('lock')).toMatch(/^Reported for firmware 50\.43 and later: the band gives its history only while it holds a valid certificate/);
+    expect(answer('lock', nl)).toMatch(/^Gemeld voor firmware 50\.43 en later/);
+    expect(answer('lock')).not.toContain(en('lock.locked.body'));
+  });
+
+  it('syncing by itself names the two moments, and only on a phone that has them', () => {
+    expect(answer('syncSelf')).toMatch(/smart wake checks your sleep, and a few minutes after the band’s alarm rings/);
+    expect(answer('syncSelf', en, { smartWakeAvailable: false })).toBe('No. After setup, OpenHoop syncs when you tell it to, with the band near your phone.');
+    expect(answer('syncSelf', nl)).toMatch(/^Nee, op twee momenten na/);
+  });
+
+  it.each(LANGUAGES)('a backup answer names the place its link opens (%s)', (_, t) => {
+    const { links, paragraphs } = view('backup', t);
+    expect(links).toHaveLength(1);
+    expect(paragraphs[0]).toContain(`${t('you.title')}, ${links[0]?.label ?? 'no link'}`);
+    expect(view('export', t).paragraphs[0]).toContain(links[0]?.label ?? 'no link');
+  });
+
+  it('does not promise that an export can be read back', () => {
+    expect(answer('backup')).toContain('OpenHoop cannot read it back yet');
+    expect(answer('backup', nl)).toContain('OpenHoop kan die nog niet teruglezen');
+  });
+
+  it('the next alarm needs a sync, also in the note on the alarm itself', () => {
+    const next = (context: HelpContext): string | undefined => helpEntry('alarmNextDay')?.answer(context)[0]?.key;
+    expect(next({ smartWakeAvailable: true })).toBe('alarmx.rearmNote');
+    expect(next({ smartWakeAvailable: false })).toBe('alarmx.rearmWarning');
+    expect(en('alarmx.rearmWarning')).toContain('Sync after a ring');
+    expect(nl('alarmx.rearmWarning')).toContain('Synchroniseer na een alarm');
+    for (const language of ['en', 'nl'] as const) {
+      const stale = Object.entries(allTranslations[language]).filter(([, text]) => /Open the app after a ring|Open de app na een alarm/.test(text));
+      expect(stale).toEqual([]);
+    }
+  });
+
+  it.each(LANGUAGES)('using the official app comes with its firmware warning first (%s)', (_, t) => {
+    expect(view('switchApps', t).paragraphs[0]).toBe(t('help.a.officialFirmware'));
+    expect(t('help.a.officialFirmware')).toMatch(/firmware/);
+  });
+
+  it.each(LANGUAGES)('only Readiness is said to compare you with your own days (%s)', (_, t) => {
+    const text = answer('differ', t);
+    expect(text).toContain(t('score.readiness'));
+    expect(text).toContain(t('metric.sleepScore'));
+    expect(text).toContain(t('score.load'));
+    expect(text).toMatch(/fitted on one wearer|op één drager zijn afgestemd/);
+  });
+
+  it.each(LANGUAGES)('where the data is names the files outside the database and what is shared (%s)', (_, t) => {
+    const real = Platform.OS;
+    try {
+      Platform.OS = 'android';
+      expect(answer('where', t)).toContain('CSV');
+      expect(answer('where', t)).toContain(t('set.rawSessions'));
+      expect(answer('where', t)).toMatch(/widget/);
+      expect(answer('where', t)).toContain('Health Connect');
+      Platform.OS = 'ios';
+      expect(answer('where', t)).toContain('iCloud');
+    } finally {
+      Platform.OS = real;
+    }
+  });
+
+  it('gives no number of days for the band’s history', () => {
+    expect(answer('syncOften')).not.toMatch(/\d/);
+    expect(answer('syncOften', nl)).not.toMatch(/\d/);
   });
 });
 
