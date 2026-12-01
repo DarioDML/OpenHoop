@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeFrame, encodeBiometric } from '@openhoop/protocol';
+import { minuteCadence } from '@openhoop/analytics';
+import { countSteps, stepsPerHour } from '../src/day/summary';
 import { WORN_MIN_SKIN_C, sampleFromPacket } from '../src/mapping';
 import type { SampleRow } from '../src/store/types';
 
@@ -35,5 +37,22 @@ describe('a band that is off the skin', () => {
 
   it('treats a record without a skin temperature as worn', () => {
     expect(sample(0)).toMatchObject({ hr: 150, skinTempC: null, state: 'SLEEP' });
+  });
+
+  it('leaves the steps it counted off the skin out of the day, its hours and its cadence', () => {
+    const at = (i: number, steps: number, skinTempC: number): SampleRow => {
+      const row = sampleFromPacket(1, decodeFrame(encodeBiometric({ recordIndex: i, unixS: 1_700_000_000 + i, packetType: 47, heartRate: 70, stepCounter: steps, skinTempC, bandState: 'WAKE' })));
+      if (row === null) throw new Error('no sample');
+      return row;
+    };
+    const rows = [at(0, 100, 33), at(1, 110, 33), at(2, 400, 6), at(3, 900, 6), at(4, 905, 33), at(5, 912, 33)];
+    expect(countSteps(rows)).toBe(17);
+    expect(stepsPerHour(rows, 0).reduce((sum, h) => sum + h.steps, 0)).toBe(17);
+    expect(minuteCadence(rows, 1_700_000_000, 1_700_000_060)).toEqual([17]);
+  });
+
+  it('keeps counting across a live heart rate row, which carries no steps', () => {
+    const base = { steps: 10, hr: 70, state: 'WAKE' as const, motionG: 0.1 };
+    expect(countSteps([base, { ...base, steps: null, state: null, motionG: null }, { ...base, steps: 25 }])).toBe(15);
   });
 });

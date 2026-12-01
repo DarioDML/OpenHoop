@@ -10,7 +10,7 @@ export { nightlySpo2, spo2Percent, spo2Windows } from './spo2';
 export type { Spo2Window } from './spo2';
 export { nightlySkinTemp } from './temperature';
 export { BED_LEAD_IN_MAX_S, SLEEP_MAX_HR, groupNights, isAsleepSample, sleepPeriods, withBedTime, withStillLeadIn, withoutAwakeTails } from './sleep';
-export { lowerBound, sortedUnique } from './series';
+export { lowerBound, measuredNothing, sortedUnique } from './series';
 export { DEFAULT_CALIBRATION, effectiveMaxHr } from './calibration';
 export type { Calibration, Profile } from './calibration';
 export {
@@ -75,6 +75,7 @@ export type { OffNightCheck, OffNightHistory, OffNightLevel, OffNightResult, Off
 export { HRV_TREND_BAND_SD, HRV_TREND_LOOKBACK, HRV_TREND_MIN_NIGHTS, HRV_TREND_REFERENCE, HRV_TREND_WINDOW, hrvTrend, hrvTrendBand, hrvTrendInputs } from './hrvTrend';
 export type { HrvTrend, HrvTrendNight, HrvTrendStatus } from './hrvTrend';
 export { CADENCE_BRISK_SPM, CADENCE_VIGOROUS_SPM, STEP_MODULUS, STEP_WRAP_MAX, cadenceMinutes, minuteCadence, stepDelta } from './cadence';
+export type { StepSample } from './cadence';
 export { ZONE_EDGES_PERCENT, ZONE_FLOOR_MAX_BPM, ZONE_FLOOR_MIN_BPM, hrrZoneFloors, isZoneFloors, zoneSeconds } from './zones';
 export type { ZoneFloors, ZoneSeconds } from './zones';
 export { WORKOUT_CADENCE_SHARE, WORKOUT_MOTION_FLOOR_G, WORKOUT_MOTION_RATIO, detectWorkouts, detectWorkoutsV2 } from './workouts';

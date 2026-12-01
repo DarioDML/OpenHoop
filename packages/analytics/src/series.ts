@@ -62,6 +62,13 @@ export function median(sortedOrNot: readonly number[]): number | null {
   return (lo + hi) / 2;
 }
 
+type Measured = Pick<Sample, 'steps'> & Partial<Pick<Sample, 'hr' | 'state' | 'motionG'>>;
+
+/** A record the band sent while it was not on a wrist: every reading is empty. */
+export function measuredNothing(s: Measured): boolean {
+  return s.steps === null && s.hr === null && s.state === null && s.motionG === null;
+}
+
 export function isValidHr(hr: number | null): hr is number {
   return hr !== null && hr >= 25 && hr <= 230;
 }

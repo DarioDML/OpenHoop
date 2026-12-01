@@ -1,15 +1,16 @@
-import { awakeMeanHr, stepDelta } from '@openhoop/analytics';
-import type { Sample } from '@openhoop/analytics';
+import { awakeMeanHr, measuredNothing, stepDelta } from '@openhoop/analytics';
+import type { StepSample } from '@openhoop/analytics';
 import type { DayRecord, HourSteps } from '../store/types';
 import type { DayInputs } from './inputs';
 
 const HOUR_S = 3_600;
 
-export function countSteps(samples: readonly Pick<Sample, 'steps'>[]): number | null {
+export function countSteps(samples: readonly Omit<StepSample, 't'>[]): number | null {
   let previous: number | null = null;
   let total = 0;
   let seen = false;
   for (const s of samples) {
+    if (measuredNothing(s)) previous = null;
     if (s.steps === null) continue;
     seen = true;
     if (previous !== null) total += stepDelta(previous, s.steps);
@@ -18,10 +19,11 @@ export function countSteps(samples: readonly Pick<Sample, 'steps'>[]): number | 
   return seen ? total : null;
 }
 
-export function stepsPerHour(samples: readonly Pick<Sample, 't' | 'steps'>[], tzOffsetS: number): HourSteps[] {
+export function stepsPerHour(samples: readonly StepSample[], tzOffsetS: number): HourSteps[] {
   const hours = new Map<number, number>();
   let previous: number | null = null;
   for (const s of samples) {
+    if (measuredNothing(s)) previous = null;
     if (s.steps === null) continue;
     const hour = Math.floor((s.t + tzOffsetS) / HOUR_S) * HOUR_S - tzOffsetS;
     hours.set(hour, (hours.get(hour) ?? 0) + (previous === null ? 0 : stepDelta(previous, s.steps)));

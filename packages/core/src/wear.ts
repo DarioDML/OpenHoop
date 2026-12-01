@@ -1,3 +1,4 @@
+import { measuredNothing } from '@openhoop/analytics';
 import type { Sample } from '@openhoop/analytics';
 import { decodeEventDetail, fromHex } from '@openhoop/protocol';
 import type { EventRow, Store } from './store/types';
@@ -54,10 +55,6 @@ export function wornSeconds(changes: readonly WearChange[], from: number, to: nu
     if (change.phase === 'on') wornS += span;
   }
   return seen ? { wornS, knownS } : null;
-}
-
-function measuredNothing(s: Sample): boolean {
-  return s.hr === null && s.rr.length === 0 && s.steps === null && s.state === null && s.motionG === null;
 }
 
 /** Seconds in which the wear detector said worn while the skin sensor showed the band was not on a wrist. */

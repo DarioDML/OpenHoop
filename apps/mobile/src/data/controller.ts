@@ -766,11 +766,39 @@ export class AppController {
     }
   }
 
-  private rewriteExportedHeartRate(): Promise<void> {
-    return this.healthConnectTask(async () => {
+  private async rewriteExportedHeartRate(): Promise<void> {
+    const noted = await this.healthConnectTask(async () => {
       const { state } = this.snapshot.healthConnect;
-      if (state.heartRateCursorS !== null) await this.saveHealthConnectState({ ...state, heartRateCursorS: null });
-    }, undefined);
+      if (state.heartRateCursorS !== null) await this.saveHealthConnectState({ ...state, heartRateRewrite: true });
+      return true;
+    }, false);
+    if (!noted) throw new AppError('error.healthConnectSync');
+  }
+
+  private async bandDevices(): Promise<DeviceRow[]> {
+    return (await this.requireApp().store.listDevices()).filter((row) => row.bleId !== DEMO_BLE_ID);
+  }
+
+  private async exportedHeartRate(fromS: number, toS: number): Promise<HeartRatePoint[]> {
+    const { store } = this.requireApp();
+    const active = this.deviceRow?.id ?? null;
+    const minutes = new Map<number, HeartRatePoint>();
+    for (const row of await this.bandDevices()) {
+      for (const point of await store.heartRateBuckets(row.id, fromS, toS, 60)) {
+        if (row.id === active || !minutes.has(point.t)) minutes.set(point.t, point);
+      }
+    }
+    return [...minutes.values()].sort((a, b) => a.t - b.t);
+  }
+
+  private async firstBandSample(): Promise<number | null> {
+    const { store } = this.requireApp();
+    let first: number | null = null;
+    for (const row of await this.bandDevices()) {
+      const range = await store.sampleRange(row.id);
+      if (range !== null && (first === null || range.first < first)) first = range.first;
+    }
+    return first;
   }
 
   private async purgeDemoRecordings(): Promise<void> {
@@ -2600,7 +2628,8 @@ export class AppController {
           days: this.snapshot.days,
           exercises: this.snapshot.days.flatMap((day) => dayEntries(this.snapshot.days, day, this.snapshot.activities)),
           exportAllowed: this.snapshot.settings.dataSource === 'band' && this.deviceRow !== null,
-          heartRate: (fromS, toS) => this.heartRateBetween(fromS, toS, 60),
+          heartRate: (fromS, toS) => this.exportedHeartRate(fromS, toS),
+          firstSampleS: () => this.firstBandSample(),
           importBody: (entries, withBodyFat) => this.importBodyEntries(entries, withBodyFat),
           ownPackage: OPENHOOP_PACKAGE,
           nowS: nowSeconds(),
@@ -2610,6 +2639,7 @@ export class AppController {
         await this.saveHealthConnectState({
           ...this.snapshot.healthConnect.state,
           heartRateCursorS: outcome.heartRateCursorS,
+          heartRateRewrite: outcome.heartRateRewrite,
           lastImportS: outcome.lastImportS,
           lastStepsImportS: outcome.lastStepsImportS,
           steps: outcome.steps,
