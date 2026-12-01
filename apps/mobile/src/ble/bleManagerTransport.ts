@@ -1,14 +1,8 @@
 /*
- * UNTESTED until day 1.
- *
- * This Transport has never run against a physical band: the owner's WHOOP 5.0 / MG bands have not
- * arrived and the Android emulator has no Bluetooth radio. Everything below follows the documented
- * behaviour of react-native-ble-manager 13 and the Android and iOS Bluetooth stacks. iOS pairs on demand
- * when an encrypted characteristic is first used, so bond() leaves it to the system there and the write
- * length comes from CoreBluetooth instead of an MTU request. Open points to verify on
- * day 1: which advertisement fields the band exposes (scan accepts the custom service UUID or a name
- * starting with WHOOP), whether the library reports characteristic UUIDs in long or short form
- * (both are normalised), the MTU the band accepts, and whether createBond succeeds without a PIN.
+ * Tested with one MG band (firmware 50.43.2.0) on Android. On iOS it ran only against a mocked CoreBluetooth; there
+ * the system pairs on demand when an encrypted characteristic is first used, so bond() leaves it to the system and
+ * the write length comes from CoreBluetooth instead of an MTU request. Scanning accepts the band's service UUID or a
+ * name that starts with WHOOP; characteristic UUIDs are normalised to the long form.
  */
 import type { BondResult, DiscoveredDevice, GattService, Transport } from '@openhoop/core';
 import { GATT } from '@openhoop/protocol';

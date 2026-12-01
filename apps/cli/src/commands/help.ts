@@ -36,7 +36,7 @@ export function helpLines(commands: readonly Command[]): string[] {
     '                     filtered by date, so records from before you owned the band may be stored',
     `sync stops without reading any history when the band clock is unset or more than ${MAX_CLOCK_OFFSET_S} s off.`,
     '',
-    'Commands that use Bluetooth print "Bluetooth path: UNTESTED until day 1" unless --sim is given.',
+    'Bluetooth from a laptop is not tested with a real band yet; commands that use it say so unless --sim is given.',
     'OpenHoop never tries to get around the firmware 50.43+ data lock. `triage` is read-only.',
   ];
 }
