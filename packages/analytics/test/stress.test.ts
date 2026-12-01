@@ -11,6 +11,7 @@ import {
   stressSummary,
 } from '../src';
 import type { Sample, StressInput, StressWindow } from '../src';
+import { awakeRestingHr } from '../src';
 import { lcg, sample } from './helpers';
 
 const DAY_S = 86_400;
@@ -68,6 +69,16 @@ function calmHistory(days: number): StressWindow[][] {
 }
 
 const TODAY = 10 * DAY_S;
+
+describe('awake resting heart rate', () => {
+  const windows = (hrs: number[]): StressWindow[] => hrs.map((hr, i) => ({ t: i * STRESS_WINDOW_S, hr, rmssd: null, score: null }));
+
+  it('is the lowest still, awake five minutes of a day with at least an hour of them', () => {
+    expect(awakeRestingHr({ windows: windows([72, 70, 64, 75, 71, 70, 73, 74, 70, 69, 72, 71]) })).toBe(64);
+    expect(awakeRestingHr({ windows: windows([72, 70, 64, 75, 71, 70, 73, 74, 70, 69, 72]) })).toBeNull();
+    expect(awakeRestingHr({ windows: [] })).toBeNull();
+  });
+});
 
 describe('window features', () => {
   it('scores every complete five-minute window of a calm, still, awake stretch', () => {

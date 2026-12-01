@@ -5,9 +5,9 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import {
   FITNESS_LEVELS,
-  VO2_MIN_NIGHTS,
+  VO2_MIN_DAYS,
   VO2_TREND_DAYS,
-  VO2_WINDOW_NIGHTS,
+  VO2_WINDOW_DAYS,
   fitnessLevel,
   latestVo2,
   scalePosition,
@@ -142,7 +142,7 @@ export default function Vo2maxScreen() {
           ) : (
             <>
               <AppText variant="body" muted testID="vo2-reason">
-                {t(`health.vo2max.reason.${view.result.reason}`, { min: VO2_MIN_NIGHTS, window: VO2_WINDOW_NIGHTS, nights: view.result.nights })}
+                {t(`health.vo2max.reason.${view.result.reason}`, { min: VO2_MIN_DAYS, window: VO2_WINDOW_DAYS, days: view.result.days })}
               </AppText>
               {view.result.reason === 'no-resting-hr' ? null : (
                 <Button label={t('health.vo2max.editProfile')} variant="secondary" onPress={() => router.push('/you/edit')} testID="vo2-edit-profile" />
@@ -200,7 +200,7 @@ export default function Vo2maxScreen() {
           minSpan={4}
         />
         <AppText variant="caption" muted>
-          {t('health.vo2max.trend.hint', { days: VO2_TREND_DAYS, window: VO2_WINDOW_NIGHTS })}
+          {t('health.vo2max.trend.hint', { days: VO2_TREND_DAYS, window: VO2_WINDOW_DAYS })}
         </AppText>
       </Card>
 
@@ -218,7 +218,7 @@ export default function Vo2maxScreen() {
             <ListRow
               testID="vo2-input-rest"
               title={termName('restingHr', t)}
-              subtitle={t('health.vo2max.inputs.restingHint', { nights: view.result.value.inputs.nights, window: VO2_WINDOW_NIGHTS })}
+              subtitle={t('health.vo2max.inputs.restingHint', { days: view.result.value.inputs.days, window: VO2_WINDOW_DAYS })}
               value={`${fmt(view.result.value.inputs.restingHr, 1)} ${t('unit.bpm')}`}
             />
             <ListRow

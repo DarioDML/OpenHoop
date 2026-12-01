@@ -55,6 +55,7 @@ export {
   sleepStateRuns,
 } from './regularity';
 export type { SleepStateRun, StateInputs } from './regularity';
+export { awakeRestingHr } from './stress';
 export { READINESS_CALIBRATING_NIGHTS, READINESS_NIGHTS, READINESS_ONE_SD, READINESS_USUAL, READINESS_WEIGHTS, readiness, readinessNightsNeeded, readinessOwnRange } from './readiness';
 export type { ReadinessNight, ReadinessResult } from './readiness';
 export { COMPARISON_MIN_HELD_OUT, LOA_Z, agreement, chronologicalSplit, concordance, noWorse } from './agreement';
@@ -168,9 +169,9 @@ export {
   SLEEP_REFERENCE_S,
   UTH_FACTOR,
   UTH_SEE_ML_KG_MIN,
-  VO2_MIN_NIGHTS,
+  VO2_MIN_DAYS,
   VO2_MIN_SEE_ML_KG_MIN,
-  VO2_WINDOW_NIGHTS,
+  VO2_WINDOW_DAYS,
   WEEK_DAYS,
   WHO_WEEKLY_MINUTES,
   activityPillar,

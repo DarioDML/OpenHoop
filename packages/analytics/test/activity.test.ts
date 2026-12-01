@@ -178,6 +178,16 @@ describe('activity metrics on ordered input', () => {
 });
 
 describe('activity calories', () => {
+  it('counts the steps of a walk whose heart rate stays below the active threshold, outside pauses', () => {
+    const points = Array.from({ length: 1800 }, (_, i) => ({ t: T0 + i, hr: 85, steps: Math.floor(i * 2) }));
+    const whole = activityMetrics(points, { start: T0, end: T0 + 1800 }, [], 60, 190);
+    const paused = activityMetrics(points, { start: T0, end: T0 + 1800 }, [{ start: T0 + 600, end: T0 + 1200 }], 60, 190);
+    const still = activityMetrics(points.map(({ t, hr }) => ({ t, hr })), { start: T0, end: T0 + 1800 }, [], 60, 190);
+    expect(whole.activeMinutes?.walkMlPerKg).toBeGreaterThan(0);
+    expect(paused.activeMinutes?.walkMlPerKg).toBeCloseTo(((whole.activeMinutes?.walkMlPerKg ?? 0) * 2) / 3, 0);
+    expect(still.activeMinutes).not.toHaveProperty('walkMlPerKg');
+  });
+
   const body = { weightKg: 70, heightCm: 178, sex: 'male' as const, ageYears: 35 };
 
   it('bins the active minutes of the window for the calorie estimate', () => {

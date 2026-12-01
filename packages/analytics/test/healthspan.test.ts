@@ -4,7 +4,7 @@ import {
   LOE_2013_NORMS,
   UTH_SEE_ML_KG_MIN,
   VO2_MIN_SEE_ML_KG_MIN,
-  VO2_MIN_NIGHTS,
+  VO2_MIN_DAYS,
   activityPillar,
   compareToOwnBaseline,
   compareVo2ToNorm,
@@ -35,7 +35,7 @@ describe('Uth heart rate ratio VO2 max', () => {
     const result = estimateVo2max({ restingHrs: [50, 52, 54, 56, 90, null, 55], maxHrSetting: null, observedMaxHr: null, ageYears: 40 });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.inputs).toEqual({ restingHr: 54.5, nights: 6, maxHr: 180, maxHrSource: 'age', ageYears: 40 });
+    expect(result.value.inputs).toEqual({ restingHr: 54.5, days: 6, maxHr: 180, maxHrSource: 'age', ageYears: 40 });
     expect(result.value.vo2max).toBeCloseTo((15.3 * 180) / 54.5, 9);
     expect(result.value.seeMlKgMin).toBe(VO2_MIN_SEE_ML_KG_MIN);
   });
@@ -65,7 +65,7 @@ describe('Uth heart rate ratio VO2 max', () => {
     expect(below.ok && below.value.inputs).toMatchObject({ maxHr: 180, maxHrSource: 'age' });
     const noAge = estimateVo2max({ restingHrs: nights(50, 7), maxHrSetting: null, observedMaxHr: 186, ageYears: null });
     expect(noAge.ok && noAge.value.inputs).toMatchObject({ maxHr: 186, maxHrSource: 'observed' });
-    expect(estimateVo2max({ restingHrs: nights(50, 7), maxHrSetting: null, observedMaxHr: 260, ageYears: null })).toEqual({ ok: false, reason: 'no-max-hr', nights: 7 });
+    expect(estimateVo2max({ restingHrs: nights(50, 7), maxHrSetting: null, observedMaxHr: 260, ageYears: null })).toEqual({ ok: false, reason: 'no-max-hr', days: 7 });
   });
 
   it('a profile setting still wins', () => {
@@ -74,25 +74,25 @@ describe('Uth heart rate ratio VO2 max', () => {
   });
 
   it('uses the second version id', () => {
-    expect(ALGO.vo2max).toBe('vo2max.uth@2');
+    expect(ALGO.vo2max).toBe('vo2max.uth@3');
   });
 
   it('gives a reason instead of a number without enough nights', () => {
-    expect(estimateVo2max({ restingHrs: nights(55, VO2_MIN_NIGHTS - 1), maxHrSetting: null, observedMaxHr: null, ageYears: 40 })).toEqual({
+    expect(estimateVo2max({ restingHrs: nights(55, VO2_MIN_DAYS - 1), maxHrSetting: null, observedMaxHr: null, ageYears: 40 })).toEqual({
       ok: false,
       reason: 'no-resting-hr',
-      nights: VO2_MIN_NIGHTS - 1,
+      days: VO2_MIN_DAYS - 1,
     });
   });
 
   it('ignores implausible resting values when counting nights', () => {
     const result = estimateVo2max({ restingHrs: [...nights(55, 4), 10, 200, Number.NaN], maxHrSetting: null, observedMaxHr: null, ageYears: 40 });
-    expect(result).toEqual({ ok: false, reason: 'no-resting-hr', nights: 4 });
+    expect(result).toEqual({ ok: false, reason: 'no-resting-hr', days: 4 });
   });
 
   it('needs an age or a maximum setting', () => {
-    expect(estimateVo2max({ restingHrs: nights(55, 7), maxHrSetting: null, observedMaxHr: null, ageYears: null })).toEqual({ ok: false, reason: 'no-max-hr', nights: 7 });
-    expect(estimateVo2max({ restingHrs: nights(55, 7), maxHrSetting: null, observedMaxHr: null, ageYears: 12 })).toEqual({ ok: false, reason: 'no-max-hr', nights: 7 });
+    expect(estimateVo2max({ restingHrs: nights(55, 7), maxHrSetting: null, observedMaxHr: null, ageYears: null })).toEqual({ ok: false, reason: 'no-max-hr', days: 7 });
+    expect(estimateVo2max({ restingHrs: nights(55, 7), maxHrSetting: null, observedMaxHr: null, ageYears: 12 })).toEqual({ ok: false, reason: 'no-max-hr', days: 7 });
   });
 
   it('falls back to age when the setting is outside a plausible range', () => {
@@ -101,7 +101,7 @@ describe('Uth heart rate ratio VO2 max', () => {
   });
 
   it('refuses results outside a plausible range', () => {
-    expect(estimateVo2max({ restingHrs: nights(30, 7), maxHrSetting: 220, observedMaxHr: null, ageYears: null })).toEqual({ ok: false, reason: 'out-of-range', nights: 7 });
+    expect(estimateVo2max({ restingHrs: nights(30, 7), maxHrSetting: 220, observedMaxHr: null, ageYears: null })).toEqual({ ok: false, reason: 'out-of-range', days: 7 });
   });
 });
 

@@ -10,6 +10,10 @@
  * 5 mL/kg/min, the SEE of the non-exercise model of Nes et al. 2011 (5.70 men, 5.14 women); resting-based estimates
  * read about 2 mL/kg/min high on average (Molina-Garcia et al. 2022).
  *
+ * Uth et al. took HRrest awake, lying in bed in the morning: the lowest one-minute average of five minutes. A heart rate
+ * measured asleep is lower and would read several mL/kg/min high, so HRrest is the lowest five-minute mean while awake
+ * and still each day (see stress.ts), and the median over the days.
+ *
  * HRmax without a setting: Tanaka H, Monahan KD, Seals DR. "Age-predicted maximal heart rate revisited."
  * J Am Coll Cardiol 2001;37(1):153-156. HRmax = 208 - 0.7 × age.
  *
@@ -26,8 +30,8 @@
 export const UTH_FACTOR = 15.3;
 export const UTH_SEE_ML_KG_MIN = { setting: 2.7, age: 4.7 } as const;
 export const VO2_MIN_SEE_ML_KG_MIN = 5;
-export const VO2_WINDOW_NIGHTS = 14;
-export const VO2_MIN_NIGHTS = 5;
+export const VO2_WINDOW_DAYS = 14;
+export const VO2_MIN_DAYS = 5;
 export const ADULT_AGE_RANGE = { min: 18, max: 100 } as const;
 export const RESTING_HR_RANGE = { min: 25, max: 120 } as const;
 export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
@@ -38,7 +42,7 @@ export type Vo2Reason = 'no-resting-hr' | 'no-max-hr' | 'out-of-range';
 
 export interface Vo2Inputs {
   restingHr: number;
-  nights: number;
+  days: number;
   maxHr: number;
   maxHrSource: MaxHrSource;
   ageYears: number | null;
@@ -50,7 +54,7 @@ export interface Vo2Estimate {
   inputs: Vo2Inputs;
 }
 
-export type Vo2Result = { ok: true; value: Vo2Estimate } | { ok: false; reason: Vo2Reason; nights: number };
+export type Vo2Result = { ok: true; value: Vo2Estimate } | { ok: false; reason: Vo2Reason; days: number };
 
 export interface Vo2Request {
   restingHrs: ReadonlyArray<number | null>;
@@ -101,10 +105,10 @@ function inRange(value: number, range: { min: number; max: number }): boolean {
 }
 
 export function estimateVo2max(request: Vo2Request): Vo2Result {
-  const nights = finite(request.restingHrs).filter((v) => inRange(v, RESTING_HR_RANGE));
-  if (nights.length < VO2_MIN_NIGHTS) return { ok: false, reason: 'no-resting-hr', nights: nights.length };
-  const restingHr = median(nights);
-  if (restingHr === null) return { ok: false, reason: 'no-resting-hr', nights: 0 };
+  const days = finite(request.restingHrs).filter((v) => inRange(v, RESTING_HR_RANGE));
+  if (days.length < VO2_MIN_DAYS) return { ok: false, reason: 'no-resting-hr', days: days.length };
+  const restingHr = median(days);
+  if (restingHr === null) return { ok: false, reason: 'no-resting-hr', days: 0 };
   const ageYears = isAdultAge(request.ageYears) ? request.ageYears : null;
   const setting = request.maxHrSetting;
   const observed = request.observedMaxHr !== null && inRange(request.observedMaxHr, MAX_HR_RANGE) ? request.observedMaxHr : null;
@@ -120,14 +124,14 @@ export function estimateVo2max(request: Vo2Request): Vo2Result {
     maxHr = tanakaMaxHr(ageYears);
     maxHrSource = 'age';
   } else {
-    return { ok: false, reason: 'no-max-hr', nights: nights.length };
+    return { ok: false, reason: 'no-max-hr', days: days.length };
   }
-  if (maxHr <= restingHr) return { ok: false, reason: 'out-of-range', nights: nights.length };
+  if (maxHr <= restingHr) return { ok: false, reason: 'out-of-range', days: days.length };
   const vo2max = uthVo2max(maxHr, restingHr);
-  if (!inRange(vo2max, VO2_PLAUSIBLE_RANGE)) return { ok: false, reason: 'out-of-range', nights: nights.length };
+  if (!inRange(vo2max, VO2_PLAUSIBLE_RANGE)) return { ok: false, reason: 'out-of-range', days: days.length };
   return {
     ok: true,
-    value: { vo2max, seeMlKgMin: Math.max(VO2_MIN_SEE_ML_KG_MIN, maxHrSource === 'observed' ? 0 : UTH_SEE_ML_KG_MIN[maxHrSource]), inputs: { restingHr, nights: nights.length, maxHr, maxHrSource, ageYears } },
+    value: { vo2max, seeMlKgMin: Math.max(VO2_MIN_SEE_ML_KG_MIN, maxHrSource === 'observed' ? 0 : UTH_SEE_ML_KG_MIN[maxHrSource]), inputs: { restingHr, days: days.length, maxHr, maxHrSource, ageYears } },
   };
 }
 

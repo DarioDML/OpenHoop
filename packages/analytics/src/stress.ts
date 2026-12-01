@@ -236,6 +236,12 @@ export function dayStress(
   return { algo: ALGO.stress, reason, baselineDays: baseline?.days ?? 0, windows };
 }
 
+/** Lowest five-minute mean heart rate while awake and still, from a day with at least an hour of such windows. */
+export function awakeRestingHr(day: Pick<StressDay, 'windows'>): number | null {
+  if (day.windows.length < STRESS_MIN_DAY_WINDOWS) return null;
+  return day.windows.reduce((lowest, w) => Math.min(lowest, w.hr), Infinity);
+}
+
 export interface StressSummary {
   seconds: Record<StressLevel, number>;
   latest: (StressWindow & { score: number }) | null;
