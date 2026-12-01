@@ -408,7 +408,7 @@
         {"name": "temp_aux1_c", "offset": 69, "type": "i16", "scale": 0.1, "valid": [0, 60], "evidence": ["noop", "johga"]},
         {"name": "temp_aux2_c", "offset": 71, "type": "i16", "scale": 0.1, "valid": [0, 60], "evidence": ["noop", "johga"]},
         {"name": "skin_temp_c", "offset": 73, "type": "u16", "scale": 0.01, "valid": [20, 45], "evidence": ["noop", "johga", "goose"],
-         "note": "An MG band (50.43.2.0) worn before it was set up reported 4-12 C for hours while its console and later records read 28-33 C; below 20 C is not a worn wrist."},
+         "note": "Below 20 C is not a worn wrist. An MG band (50.43.2.0) still in its box, before it was set up, reported a heart rate, steps and SLEEP for hours while this field and its console both read 5-12 C."},
         {"name": "status_word_75", "offset": 75, "type": "u16"},
         {"name": "status_word_77", "offset": 77, "type": "u16"},
         {"name": "status_word_79", "offset": 79, "type": "u16"},

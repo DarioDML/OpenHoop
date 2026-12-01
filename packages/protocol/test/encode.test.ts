@@ -243,4 +243,8 @@ describe('SpO2 and skin temperature rules', () => {
   ])('skin temperature %f gives %s', (temp, expected) => {
     expect(biometric(decodeFrame(encodeBiometric({ recordIndex: 1, unixS: 1, heartRate: 60, skinTempC: temp }))).skinTempC).toBe(expected);
   });
+
+  it.each([0, 4.94, 19.99, 33.82, 45.01])('keeps the skin sensor reading %f whatever it is', (temp) => {
+    expect(biometric(decodeFrame(encodeBiometric({ recordIndex: 1, unixS: 1, heartRate: 60, skinTempC: temp }))).skinSensorC).toBe(temp);
+  });
 });

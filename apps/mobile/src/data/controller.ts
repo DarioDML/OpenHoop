@@ -746,7 +746,10 @@ export class AppController {
   private async redecodeStoredSamples(): Promise<void> {
     try {
       const { store } = this.requireApp();
-      const rebuilt = await rebuildStaleSamples(store, (deviceId) => this.recompute(deviceId, null));
+      const rebuilt = await rebuildStaleSamples(store, async (deviceId) => {
+        await this.recompute(deviceId, null);
+        await this.rewriteExportedHeartRate();
+      });
       const recomputed = await recomputeStaleDays(store, (deviceId) => (rebuilt.includes(deviceId) ? Promise.resolve() : this.recompute(deviceId, null)));
       for (const deviceId of rebuilt) {
         await this.afterSignalsFor(deviceId, { from: 0, to: nowSeconds() + DAY_S }, 0).catch((error: unknown) => {
@@ -761,6 +764,13 @@ export class AppController {
       this.patch({ syncProgress: null });
       this.fail(error);
     }
+  }
+
+  private rewriteExportedHeartRate(): Promise<void> {
+    return this.healthConnectTask(async () => {
+      const { state } = this.snapshot.healthConnect;
+      if (state.heartRateCursorS !== null) await this.saveHealthConnectState({ ...state, heartRateCursorS: null });
+    }, undefined);
   }
 
   private async purgeDemoRecordings(): Promise<void> {

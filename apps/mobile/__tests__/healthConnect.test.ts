@@ -474,6 +474,18 @@ describe('Health Connect sync', () => {
     expect(outcome.heartRateCursorS).toBe(firstHour + 2 * DAY_S);
   });
 
+  it('removes its own heart rate in the window before writing it anew, and never when it only appends', async () => {
+    const state = defaultHealthConnectState();
+    state.export.heartRate = true;
+    const write: Permission[] = [{ accessType: 'write', recordType: 'HeartRate' }];
+    const anew = fakeApi(write);
+    await runHealthConnectSync(context(anew, state));
+    expect(anew.deleted).toEqual(['HeartRate']);
+    const append = fakeApi(write);
+    await runHealthConnectSync(context(append, { ...state, heartRateCursorS: NOW_S - DAY_S }));
+    expect(append.deleted).toEqual([]);
+  });
+
   it('starts heart rate at the export window on the first sync', async () => {
     const state = defaultHealthConnectState();
     state.export.heartRate = true;

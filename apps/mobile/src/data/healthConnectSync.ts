@@ -60,6 +60,7 @@ async function exportHeartRate(ctx: HcSyncContext, fromS: number): Promise<{ res
   let cursor = ctx.state.heartRateCursorS;
   const start = Math.floor(Math.max(fromS, cursor ?? fromS) / HOUR_S) * HOUR_S;
   try {
+    if (cursor === null) await ctx.api.deleteOwn(HC_RECORD_TYPES.heartRate, start, ctx.nowS);
     for (let sliceFrom = start; sliceFrom <= ctx.nowS; sliceFrom += DAY_S) {
       const sliceTo = Math.min(sliceFrom + DAY_S, ctx.nowS);
       const last = sliceTo === ctx.nowS;

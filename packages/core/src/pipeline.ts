@@ -32,7 +32,7 @@ import { observedMaxHr } from './observedMax';
 import { emptySignals, insertSignals, mergeSignals, signalRangeOf, signalsFromPacket } from './signals';
 import { applySleepEdits, editsTouching, measuredNight } from './sleepEdits';
 import type { MergedSleepPeriod } from './sleepEdits';
-import { loadWearChanges, phaseAt, wornSeconds } from './wear';
+import { emptyWornSeconds, loadWearChanges, phaseAt, wornSeconds } from './wear';
 import type { WearChange } from './wear';
 import { bindStore } from './store/store';
 import { MAIN_NIGHT_LATEST_TOD_S, SKIN_BASELINE_MIN_DAYS } from './thresholds';
@@ -255,10 +255,10 @@ function mergedPeriods(ctx: Context, samples: Sample[], from: number, to: number
   return applySleepEdits(detected, editsTouching(ctx.edits, from, to), guarded);
 }
 
-function wornDerived(ctx: Context, start: number, end: number): Derived {
+function wornDerived(ctx: Context, start: number, end: number, samples: readonly Sample[]): Derived {
   const worn = wornSeconds(ctx.wear, start, end);
   if (worn === null || end <= start) return missing('no-data', WEAR_ALGO);
-  return { value: worn.wornS, reason: null, coverage: worn.knownS / (end - start), algo: WEAR_ALGO };
+  return { value: Math.max(0, worn.wornS - emptyWornSeconds(ctx.wear, samples)), reason: null, coverage: worn.knownS / (end - start), algo: WEAR_ALGO };
 }
 
 function nightsOf(periods: MergedSleepPeriod[]): Night<MergedSleepPeriod>[] {
@@ -408,7 +408,7 @@ async function computeDay(
     workouts,
     activeMinutes,
     stress,
-    worn: wornDerived(ctx, start, end),
+    worn: wornDerived(ctx, start, end, samples),
   };
   return { record, stages: stages.epochs };
 }

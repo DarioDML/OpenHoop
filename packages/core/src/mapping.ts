@@ -1,6 +1,15 @@
 import { toHex } from '@openhoop/protocol';
-import type { Packet } from '@openhoop/protocol';
+import type { Biometric, Packet } from '@openhoop/protocol';
 import type { PackEventRow, SampleRow } from './store/types';
+
+export const WORN_MIN_SKIN_C = 15;
+
+// An MG band (50.43.2.0) in its box read 5-12 C for hours, yet its wear detector said worn and it sent a heart rate. A
+// wrist under a band stays near 20 C or above even outdoors in winter. Zero means the record has no skin temperature.
+export function offSkin(record: Pick<Biometric, 'skinSensorC'>): boolean {
+  const c = record.skinSensorC ?? 0;
+  return c > 0 && c < WORN_MIN_SKIN_C;
+}
 
 export function packEventFromPacket(deviceId: number, packet: Packet): PackEventRow | null {
   if (packet.kind !== 'packEvent') return null;
@@ -10,10 +19,14 @@ export function packEventFromPacket(deviceId: number, packet: Packet): PackEvent
 export function sampleFromPacket(deviceId: number, packet: Packet, chunkId: number | null = null): SampleRow | null {
   if (packet.kind !== 'record' || packet.record.type !== 'biometric') return null;
   const record = packet.record;
+  const source = packet.packetType === 47 ? 'history' : 'live';
+  if (offSkin(record)) {
+    return { deviceId, t: packet.unixS, source, hr: null, rr: [], steps: null, skinTempC: null, spo2Raw: null, state: null, motionG: null, chunkId };
+  }
   return {
     deviceId,
     t: packet.unixS,
-    source: packet.packetType === 47 ? 'history' : 'live',
+    source,
     hr: record.heartRate > 0 ? record.heartRate : null,
     rr: record.rrMs,
     steps: record.stepCounter,

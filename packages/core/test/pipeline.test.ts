@@ -811,6 +811,20 @@ describe('pipeline', () => {
       }
     });
 
+    it('does not count seconds in which the band measured nothing because it was off the skin', async () => {
+      const rows = simulateDays(deviceId, { days: 2 });
+      const from = (rows[0] as SampleRow).t + 20 * HOUR_S;
+      const blank = rows.map((r): SampleRow =>
+        r.t >= from && r.t < from + HOUR_S ? { ...r, hr: null, rr: [], steps: null, skinTempC: null, spo2Raw: null, state: null, motionG: null } : r,
+      );
+      await store.insertSamples(blank);
+      await wearEvents([{ t: (rows[0] as SampleRow).t, event: 9 }]);
+      const days = await recompute(blank);
+      const total = days.reduce((sum, d) => sum + (d.worn?.value ?? 0), 0);
+      const span = days.reduce((sum, d) => sum + d.end - Math.max(d.start, (rows[0] as SampleRow).t), 0);
+      expect(total).toBe(span - HOUR_S);
+    });
+
     it('says there is no wear data for a day without wear events', async () => {
       const rows = simulateDays(deviceId, { days: 1 });
       await store.insertSamples(rows);
