@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { requestPinWidget } from 'react-native-android-widget';
 
 import { useAppData } from '@/data/context';
@@ -7,6 +7,7 @@ import { widgetFileOf } from '@/data/widgetFile';
 import { useT } from '@/i18n/useT';
 import type { TranslationKey } from '@/i18n';
 import { todayIso } from '@/lib/format';
+import { isIos } from '@/lib/platform';
 import { widgetView, type WidgetName, type WidgetView } from '@/lib/widgetSnapshot';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -16,6 +17,7 @@ import { Page } from '@/ui/daily/bits';
 import { DayPreview, LockCircularPreview, LockRectPreview, ReadinessPreview, RingsPreview, WidgetPreview } from '@/ui/daily/WidgetPreview';
 import { CapHeader } from '@/ui/ListGroup';
 import { spacing } from '@/ui/theme';
+import { iosWidgetsAvailable } from '@/widgets/iosBridge';
 
 interface HomeWidget {
   name: WidgetName;
@@ -36,7 +38,8 @@ export default function WidgetsScreen() {
   const { days, device, userData, cycle, updateUserData, refreshWidgetsAfterPin } = useAppData();
   const { t, language } = useT();
   const [pinFailed, setPinFailed] = useState(false);
-  const android = Platform.OS === 'android';
+  const ios = isIos();
+  const [usable] = useState(() => !ios || iosWidgetsAvailable());
   const now = new Date();
   const file = widgetFileOf({ days, userData, cycle, language, syncedAt: device.lastSyncAt });
   const view = widgetView(file, { nowS: Math.floor(now.getTime() / 1000), today: todayIso(now), fallbackLanguage: language });
@@ -57,12 +60,12 @@ export default function WidgetsScreen() {
             {t('home.widgetsHeading')}
           </AppText>
           <AppText variant="body" soft>
-            {t('home.widgetsIntro')}
+            {t(ios ? 'home.widgetsIntroIos' : 'home.widgetsIntro')}
           </AppText>
         </View>
       }>
-      {android ? null : (
-        <Card tone="warning" testID="widgets-android-only">
+      {usable ? null : (
+        <Card tone="warning" testID="widgets-unavailable">
           <AppText variant="bodyStrong">{t('home.widgetsAndroidOnly')}</AppText>
         </Card>
       )}
@@ -78,7 +81,7 @@ export default function WidgetsScreen() {
               {t(widget.note)}
             </AppText>
           )}
-          {android ? <Button label={t('home.widgetsAdd')} variant="secondary" onPress={() => void pin(widget.name)} testID={`widget-pin-${widget.name}`} /> : null}
+          {ios ? null : <Button label={t('home.widgetsAdd')} variant="secondary" onPress={() => void pin(widget.name)} testID={`widget-pin-${widget.name}`} />}
         </View>
       ))}
       <CapHeader title={t('home.widgetsLock')} />
@@ -95,17 +98,17 @@ export default function WidgetsScreen() {
             {t('home.widgetLockRect')}
           </AppText>
         </View>
-        <Chip label={t('home.widgetsLockNotAvailable')} tone="neutral" testID="widgets-lock-not-available" />
+        {ios ? null : <Chip label={t('home.widgetsLockNotAvailable')} tone="neutral" testID="widgets-lock-not-available" />}
         <AppText variant="label" muted>
-          {t('home.widgetsLockBody')}
+          {t(ios ? 'home.widgetsLockBodyIos' : 'home.widgetsLockBody')}
         </AppText>
       </Card>
-      {android ? (
+      {usable ? (
         <>
           <Card style={{ gap: 4 }} testID="widgets-how">
             <AppText variant="bodyStrong">{t('home.widgetsHowTitle')}</AppText>
             <AppText variant="label" muted>
-              {pinFailed ? `${t('home.widgetsPinFailed')} ${t('home.widgetsHow')}` : t('home.widgetsHow')}
+              {pinFailed ? `${t('home.widgetsPinFailed')} ${t('home.widgetsHow')}` : t(ios ? 'home.widgetsHowIos' : 'home.widgetsHow')}
             </AppText>
           </Card>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -120,7 +123,7 @@ export default function WidgetsScreen() {
           <Card tone="outline" style={{ gap: 4 }} testID="widgets-privacy">
             <AppText variant="bodyStrong">{t('home.widgetsPrivacyTitle')}</AppText>
             <AppText variant="label" muted>
-              {t('home.widgetsPrivacy')}
+              {t(ios ? 'home.widgetsPrivacyIos' : 'home.widgetsPrivacy')}
             </AppText>
           </Card>
         </>

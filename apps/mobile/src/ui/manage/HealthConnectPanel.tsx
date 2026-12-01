@@ -3,10 +3,12 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import type { HcTypeResult } from '@/data/healthConnectState';
 import { EXPORT_WINDOW_DAYS, isGranted } from '@/data/healthConnectSync';
+import { storedByPhone } from '@/data/healthStore';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatAgo } from '@/lib/format';
 import { HC_EXPORT_TYPES, HC_IMPORT_TYPES, isExportType, type HcDataType } from '@/lib/healthConnectMapping';
+import { isIos } from '@/lib/platform';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -42,6 +44,11 @@ const SUBTITLES: Record<HcDataType, TranslationKey> = {
   bodyFat: 'hc.type.bodyFatBody',
   steps: 'hc.type.stepsBody',
 };
+
+function subtitleKey(type: HcDataType): TranslationKey {
+  if (storedByPhone(type)) return SUBTITLES[type];
+  return type === 'hrv' ? 'hc.type.hrvNotInApple' : 'hc.type.skinNotInApple';
+}
 
 function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
@@ -91,11 +98,20 @@ export function HealthConnectPanel() {
   const { availability, state, syncing } = healthConnect;
   const granted = new Set(healthConnect.granted);
 
+  const ios = isIos();
+
   if (availability === 'unsupported') {
-    return <Unavailable testID="hc-unsupported" title={t('appSettings.integrations.androidOnly')} body={t('hc.androidOnlyBody')} />;
+    return ios ? (
+      <Unavailable testID="hc-unsupported" title={t('hc.unsupportedIos')} body={t('hc.unsupportedIosBody')} />
+    ) : (
+      <Unavailable testID="hc-unsupported" title={t('appSettings.integrations.androidOnly')} body={t('hc.androidOnlyBody')} />
+    );
+  }
+  if (availability === 'not-entitled') {
+    return <Unavailable testID="hc-not-entitled" title={t('hc.notEntitled')} body={t('hc.notEntitledBody')} />;
   }
   if (availability === 'checking') {
-    return <Unavailable testID="hc-checking" title={t('hc.checking')} body={t('hc.intro')} />;
+    return <Unavailable testID="hc-checking" title={t('hc.checking')} body={t(ios ? 'hc.introIos' : 'hc.intro')} />;
   }
   if (availability === 'not-installed') {
     return (
@@ -130,10 +146,10 @@ export function HealthConnectPanel() {
     <View key={type} testID={`hc-row-${type}`} style={last ? { paddingVertical: spacing.xs } : { paddingVertical: spacing.xs, borderBottomWidth: 1, borderBottomColor: colors.border }}>
       <ToggleRow
         title={t(TITLES[type])}
-        subtitle={t(SUBTITLES[type])}
+        subtitle={t(subtitleKey(type))}
         value={enabled(type)}
         onChange={(value) => void setHealthConnectType(type, value)}
-        disabled={disabled}
+        disabled={disabled || !storedByPhone(type)}
         testID={`hc-toggle-${type}`}
       />
       {enabled(type) && !isGranted(granted, type) ? (
@@ -147,7 +163,7 @@ export function HealthConnectPanel() {
   return (
     <View style={{ gap: spacing.md }} testID="hc-panel">
       <AppText variant="label" muted>
-        {t('hc.intro')}
+        {t(ios ? 'hc.introIos' : 'hc.intro')}
       </AppText>
       <CapHeader title={t('hc.writeSection')} />
       <Card style={{ gap: 0, paddingVertical: spacing.xs }}>{HC_EXPORT_TYPES.map((type, i) => row(type, i === HC_EXPORT_TYPES.length - 1))}</Card>
@@ -161,6 +177,11 @@ export function HealthConnectPanel() {
       ) : null}
       <CapHeader title={t('hc.readSection')} />
       <Card style={{ gap: 0, paddingVertical: spacing.xs }}>{HC_IMPORT_TYPES.map((type, i) => row(type, i === HC_IMPORT_TYPES.length - 1, type === 'bodyFat' && !state.import.weight))}</Card>
+      {ios ? (
+        <AppText variant="caption" muted testID="hc-read-note">
+          {t('hc.readIosNote')}
+        </AppText>
+      ) : null}
 
       <Card style={{ gap: spacing.sm }}>
         <ToggleRow

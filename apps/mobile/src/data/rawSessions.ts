@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { PacketEntry } from '@/ble/packetLog';
+import { keepOutOfBackups } from '@/lib/deviceSupport';
 
 const FOLDER = 'raw-sessions';
 const NAME = /^raw-(session|imu|ppg)-\d{8}-\d{6}\.csv$/;
@@ -42,9 +43,15 @@ function folder(): Directory {
   return new Directory(Paths.document, FOLDER);
 }
 
-export async function saveRawSession(startedAt: Date, entries: readonly PacketEntry[]): Promise<RawSessionFile> {
+function createdFolder(): Directory {
   const dir = folder();
   if (!dir.exists) dir.create({ intermediates: true });
+  keepOutOfBackups(dir.uri);
+  return dir;
+}
+
+export async function saveRawSession(startedAt: Date, entries: readonly PacketEntry[]): Promise<RawSessionFile> {
+  const dir = createdFolder();
   const file = new File(dir, rawSessionName(startedAt));
   const text = rawSessionCsv(entries);
   await file.write(text);
@@ -52,8 +59,7 @@ export async function saveRawSession(startedAt: Date, entries: readonly PacketEn
 }
 
 export async function saveRawStream(kind: RawStreamFile, startedAt: Date, text: string): Promise<RawSessionFile> {
-  const dir = folder();
-  if (!dir.exists) dir.create({ intermediates: true });
+  const dir = createdFolder();
   const file = new File(dir, rawStreamName(kind, startedAt));
   await file.write(text);
   return { name: file.name, bytes: file.size ?? text.length };

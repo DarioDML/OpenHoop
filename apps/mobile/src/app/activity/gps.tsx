@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -148,7 +148,6 @@ export default function GpsActivityScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }} testID="gps-activity">
-      <Stack.Screen options={{ presentation: 'modal' }} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} testID="screen-scroll">
         <View style={{ height: mapHeight + insets.top, backgroundColor: colors.surfaceAlt }}>
           {shown !== null ? (

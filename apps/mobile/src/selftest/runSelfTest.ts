@@ -16,7 +16,11 @@ import { defaultDatabaseDirectory, deleteDatabaseAsync } from 'expo-sqlite';
 import { openExpoDriver } from '@/data/expoSqliteDriver';
 import type { TranslationKey } from '@/i18n';
 import { deviceTzOffsetS } from '@/lib/dates';
+import { keepOutOfBackups } from '@/lib/deviceSupport';
 import { toFileUri } from '@/lib/paths';
+import { isIos } from '@/lib/platform';
+
+import { checkReportScan, checkReportText } from './phoneChecks';
 
 export type CheckStatus = 'passed' | 'failed';
 
@@ -221,6 +225,16 @@ export async function runSelfTest(onResult: (result: CheckResult) => void): Prom
     if (after !== before || days.length === 0) throw new Error(`days before ${before}, after ${after}`);
     return `${inserted} live samples, ${days.length} days intact`;
   });
+
+  await record('lab-text', 'app', { key: 'selftest.labText' }, checkReportText);
+  await record('lab-scan', 'app', { key: 'selftest.labScan' }, checkReportScan);
+
+  if (isIos()) {
+    await record('backup', 'app', { key: 'selftest.backup' }, async () => {
+      if (!keepOutOfBackups(databaseDirectory().uri)) throw new Error('iOS still backs up the database folder');
+      return null;
+    });
+  }
 
   await record('cleanup', 'app', { key: 'selftest.cleanup' }, async () => {
     if (driver !== null) await driver.close();

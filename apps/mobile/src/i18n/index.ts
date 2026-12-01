@@ -1,4 +1,5 @@
 import type { Language } from '@/data/types';
+import { isIos } from '@/lib/platform';
 
 import coreEn from './en.json';
 import coreNl from './nl.json';
@@ -54,11 +55,15 @@ export const allTranslations: Readonly<Record<Language, Readonly<Record<string, 
 export const KNOWN_REASONS = ['no-data', 'low-coverage', 'no-sleep', 'missing-signal', 'needs-history', 'no-profile'] as const;
 export type KnownReason = (typeof KNOWN_REASONS)[number];
 
+const APPLE_HEALTH: Readonly<Record<Language, string>> = { en: 'Apple Health', nl: 'Apple Gezondheid' };
+
+export function healthStoreName(language: Language): string {
+  return isIos() ? APPLE_HEALTH[language] : 'Health Connect';
+}
+
 export function translate(language: Language, key: TranslationKey, params?: TranslationParams): string {
-  const template = dictionaries[language][key];
-  if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
-    const value = params[name];
+  return dictionaries[language][key].replace(/\{(\w+)\}/g, (match, name: string) => {
+    const value = params?.[name] ?? (name === 'store' ? healthStoreName(language) : undefined);
     return value === undefined ? match : String(value);
   });
 }

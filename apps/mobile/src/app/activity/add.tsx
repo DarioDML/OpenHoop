@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -62,7 +62,6 @@ export default function AddActivityScreen() {
         testID="add-activity-form"
         header={
           <>
-            <Stack.Screen options={{ presentation: 'modal' }} />
             <TopBar title={t('activity.add.title')} close back={false} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
               <ActivityGlyph type={toActivityType(form.type)} size={48} />
@@ -98,7 +97,6 @@ export default function AddActivityScreen() {
       testID="add-activity"
       header={
         <>
-          <Stack.Screen options={{ presentation: 'modal' }} />
           <TopBar title={t('activity.add.title')} close back={false} />
           <SearchField label={t('activity.add.search')} value={query} onChangeText={setQuery} testID="activity-search" />
         </>

@@ -1,0 +1,35 @@
+appId: app.openhoop.mobile
+---
+- runFlow: demo.yaml
+- tapOn:
+    id: tab-sleep
+- waitForAnimationToEnd
+- takeScreenshot: 010-sleep
+- tapOn:
+    id: tab-training
+- waitForAnimationToEnd
+- takeScreenshot: 011-training
+- tapOn:
+    id: tab-health
+- waitForAnimationToEnd
+- takeScreenshot: 012-health
+- tapOn:
+    id: tab-index
+- waitForAnimationToEnd
+- assertVisible:
+    id: tab-sleep
+- stopApp
+- launchApp:
+    clearState: false
+    clearKeychain: false
+- extendedWaitUntil:
+    visible:
+      id: tab-sleep
+    timeout: 120000
+- assertNotVisible:
+    id: welcome-skip
+- extendedWaitUntil:
+    visible:
+      id: ring-readiness
+    timeout: 60000
+- takeScreenshot: 013-after-restart

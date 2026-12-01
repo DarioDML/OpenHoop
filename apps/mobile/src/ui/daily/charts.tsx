@@ -33,9 +33,11 @@ export function TrendCard({ title, slice, pick, decimals, minSpan, level, color,
   const last = slice[slice.length - 1];
   return (
     <Card style={{ gap: spacing.md }} testID={`card-${testID}`}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
-          <AppText variant="bodyStrong">{title}</AppText>
+          <AppText variant="bodyStrong" style={{ flexShrink: 1 }}>
+            {title}
+          </AppText>
           {level ? <ParityBadge level={level} /> : null}
         </View>
         {average !== null ? (

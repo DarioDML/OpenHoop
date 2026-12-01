@@ -46,6 +46,7 @@ export function ValueBars({ bars, highlight, height = 80, max, barWidth = 22, sh
             key={bar.key}
             testID={testID === undefined ? undefined : `${testID}-${bar.key}`}
             accessible={bar.blank !== true}
+            accessibilityElementsHidden={bar.blank === true}
             importantForAccessibility={bar.blank === true ? 'no-hide-descendants' : 'auto'}
             accessibilityLabel={bar.blank === true ? undefined : `${bar.a11yLabel ?? bar.label}: ${bar.value === null ? '–' : (bar.display ?? String(bar.value))}`}
             style={fill ? { alignItems: 'center', gap: 6, flex: 1, minWidth: 0 } : { alignItems: 'center', gap: 6, minWidth: barWidth + 12 }}>

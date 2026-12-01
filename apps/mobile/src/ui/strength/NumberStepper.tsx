@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
+import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { fonts, radius, useTheme } from '@/ui/theme';
 
@@ -21,6 +22,7 @@ const BUTTON = 28;
 
 export function NumberStepper({ value, onChangeText, onStep, label, lessLabel, moreLabel, decimal = false, error = false, disabled = false, testID }: Props): ReactElement {
   const { colors } = useTheme();
+  const { t } = useT();
   const button = (direction: -1 | 1): ReactElement => (
     <Pressable
       accessibilityRole="button"
@@ -64,6 +66,7 @@ export function NumberStepper({ value, onChangeText, onStep, label, lessLabel, m
         editable={!disabled}
         accessibilityLabel={label}
         keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+        inputAccessoryViewButtonLabel={t('common.done')}
         selectTextOnFocus
         maxFontSizeMultiplier={1.3}
         testID={testID}

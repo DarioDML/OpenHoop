@@ -1,0 +1,110 @@
+appId: app.openhoop.mobile
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible:
+      id: welcome-skip
+    timeout: 120000
+- tapOn:
+    id: welcome-skip
+- extendedWaitUntil:
+    visible:
+      id: welcome-start
+    timeout: 20000
+- tapOn:
+    id: welcome-start
+- extendedWaitUntil:
+    visible:
+      id: name-input
+    timeout: 20000
+- tapOn:
+    id: onboarding-primary
+- extendedWaitUntil:
+    visible:
+      id: height-input
+    timeout: 20000
+- takeScreenshot: 200-body
+- tapOn:
+    id: onboarding-primary
+- waitForAnimationToEnd
+- takeScreenshot: 201-goals
+- tapOn:
+    id: onboarding-primary
+- extendedWaitUntil:
+    visible:
+      id: permission-bluetooth
+    timeout: 20000
+- takeScreenshot: 202-permissions
+- tapOn:
+    id: onboarding-primary
+- waitForAnimationToEnd
+- takeScreenshot: 203-official-app
+- tapOn:
+    id: onboarding-primary
+- extendedWaitUntil:
+    visible:
+      id: scan-button
+    timeout: 20000
+- tapOn:
+    id: scan-button
+- extendedWaitUntil:
+    visible:
+      id: "pair-0A9E5C1B.*"
+    timeout: 300000
+- takeScreenshot: 204-found
+- tapOn:
+    id: "pair-0A9E5C1B.*"
+- extendedWaitUntil:
+    visible:
+      id: since-input
+    timeout: 20000
+- tapOn:
+    id: since-input
+- eraseText: 12
+- inputText: ${SINCE}
+- takeScreenshot: 205-worn-since
+- hideKeyboard:
+    optional: true
+- tapOn:
+    id: bond-button
+- extendedWaitUntil:
+    visible:
+      id: connected-continue
+    timeout: 120000
+- takeScreenshot: 206-connected
+- tapOn:
+    id: connected-continue
+- extendedWaitUntil:
+    visible:
+      id: setup-continue
+    timeout: 600000
+- takeScreenshot: 207-setup-done
+- tapOn:
+    id: setup-continue
+- waitForAnimationToEnd
+- tapOn:
+    id: wear-done
+- waitForAnimationToEnd
+- tapOn:
+    id: calibration-finish
+- extendedWaitUntil:
+    visible:
+      id: tab-sleep
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 208-today-from-band
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///band
+- waitForAnimationToEnd
+- takeScreenshot: 209-band-page
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///health/heart-rate
+- waitForAnimationToEnd
+- takeScreenshot: 210-heart-rate

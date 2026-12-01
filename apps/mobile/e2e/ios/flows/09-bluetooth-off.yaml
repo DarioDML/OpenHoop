@@ -1,0 +1,14 @@
+appId: app.openhoop.mobile
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///onboarding/pair
+- waitForAnimationToEnd
+- tapOn:
+    id: scan-button
+- extendedWaitUntil:
+    visible:
+      id: pair-failure
+    timeout: 30000
+- takeScreenshot: 090-no-bluetooth

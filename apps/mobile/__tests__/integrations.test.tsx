@@ -38,7 +38,7 @@ function view(patch: Partial<HealthConnectView> = {}, state: Partial<HealthConne
 
 async function openConnections(ui: ReactElement): Promise<void> {
   await render(ui);
-  const row = screen.queryByTestId('setting-row-healthConnect');
+  const row = screen.queryByTestId(isIos() ? 'setting-row-appleHealth' : 'setting-row-healthConnect');
   if (row !== null && row.props.accessibilityRole === 'button') await fireEvent.press(row);
 }
 
@@ -177,20 +177,38 @@ describe('Integrations (M4) with Health Connect', () => {
 });
 
 describe('Integrations (M4) layout', () => {
-  it('marks Apple Health not built and Health Connect Android only on iOS', async () => {
+  it('opens Apple Health on iOS and marks Health Connect Android only', async () => {
     jest.mocked(isIos).mockReturnValue(true);
-    await openConnections(withAppData(<IntegrationsScreen />));
-    expect(within(screen.getByTestId('apple-health-status')).getByText('Not built')).toBeTruthy();
-    expect(screen.getByTestId('setting-row-appleHealth')).toHaveTextContent(/iOS only/);
-    expect(within(screen.getByTestId('hc-status')).getByText('Android only')).toBeTruthy();
-    expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
+    const setHealthConnectType = jest.fn(async () => true);
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}), setHealthConnectType }));
+    expect(within(screen.getByTestId('health-connect-status')).getByText('Android only')).toBeTruthy();
+    expect(screen.getByText('Write to Apple Health')).toBeTruthy();
+    expect(screen.getByTestId('hc-read-note')).toBeTruthy();
+    await fireEvent(screen.getByTestId('hc-toggle-sleep'), 'valueChange', true);
+    expect(setHealthConnectType).toHaveBeenCalledWith('sleep', true);
   });
 
-  it('opens Health Connect on Android and keeps Apple Health as a not built row', async () => {
+  it('keeps HRV and skin temperature in the Apple Health list, switched off with the reason', async () => {
+    jest.mocked(isIos).mockReturnValue(true);
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}) }));
+    expect(screen.getByTestId('hc-toggle-hrv').props.disabled).toBe(true);
+    expect(screen.getByTestId('hc-row-hrv')).toHaveTextContent(/SDNN/);
+    expect(screen.getByTestId('hc-toggle-skinTemperature').props.disabled).toBe(true);
+    expect(screen.getByTestId('hc-row-skinTemperature')).toHaveTextContent(/wrist temperature/);
+  });
+
+  it('explains a copy that was signed without Apple Health', async () => {
+    jest.mocked(isIos).mockReturnValue(true);
+    await openConnections(withAppData(<IntegrationsScreen />, 'nl', { healthConnect: view({ availability: 'not-entitled' }) }));
+    expect(screen.getByTestId('hc-not-entitled')).toHaveTextContent(/gratis Apple ID/);
+    expect(within(screen.getByTestId('hc-status')).getByText('Niet in deze kopie')).toBeTruthy();
+    expect(screen.queryByTestId('hc-sync')).toBeNull();
+  });
+
+  it('opens Health Connect on Android and says Apple Health is iPhone only', async () => {
     await openConnections(withAppData(<IntegrationsScreen />));
     expect(screen.getByTestId('hc-toggle-sleep')).toBeTruthy();
-    expect(screen.getByTestId('setting-row-appleHealth')).toHaveTextContent(/iPhone only/);
-    expect(within(screen.getByTestId('apple-health-status')).getByText('Not built')).toBeTruthy();
+    expect(within(screen.getByTestId('apple-health-status')).getByText('iPhone only')).toBeTruthy();
   });
 
   it('switches Strava auto-share and picks the types to share', async () => {

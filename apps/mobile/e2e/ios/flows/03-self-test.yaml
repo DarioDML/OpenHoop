@@ -1,0 +1,36 @@
+appId: app.openhoop.mobile
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: openhoop:///band/diagnostics
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: selftest-run
+    direction: DOWN
+    timeout: 240000
+- waitForAnimationToEnd
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            visible: "Start self-test"
+          commands:
+            - tapOn:
+                id: selftest-run
+      - extendedWaitUntil:
+          notVisible: "Start self-test"
+          timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: selftest-run
+      text: "Run again"
+    timeout: 600000
+- waitForAnimationToEnd
+- takeScreenshot: 030-self-test
+- copyTextFrom:
+    id: selftest-summary
+- evalScript: ${output.parts = maestro.copiedText.match(/\d+/g)}
+- assertTrue: ${output.parts[0] === output.parts[1] && Number(output.parts[0]) > 10}

@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, type TextProps, type TextStyle } from 'react-native';
 
+import { isIos } from '@/lib/platform';
+
 import { breaksMidWord, fitFontSize } from './layout';
 import { fontForWeight, maxFontScale, typeScale, useTheme, type TypeVariant } from './theme';
+import { plainText, useAnnouncement } from './useAnnouncement';
 
 interface Props extends TextProps {
   variant?: TypeVariant;
@@ -14,6 +17,8 @@ interface Props extends TextProps {
 
 export function AppText({ variant = 'body', muted = false, soft = false, color, numeric = false, style, maxFontSizeMultiplier, ...rest }: Props) {
   const { colors } = useTheme();
+  const region = rest.accessibilityLiveRegion;
+  useAnnouncement(region === 'polite' || region === 'assertive' ? plainText(rest.children) : null);
   const scale = typeScale[variant];
   const base: TextStyle = {
     ...scale,
@@ -46,8 +51,9 @@ export function WordFitText({ children, variant = 'body', fontSize, maxFontSizeM
   const styled = StyleSheet.flatten(style)?.fontSize;
   const base = fontSize ?? (typeof styled === 'number' ? styled : scale.fontSize);
   const cap = maxFontSizeMultiplier ?? maxFontScale[variant];
-  const size = fitFontSize(base, fontScale, cap, current.shrink);
-  const atFloor = size <= fitFontSize(base, fontScale, cap, 0);
+  const hyphenates = !isIos();
+  const size = fitFontSize(base, fontScale, cap, current.shrink, hyphenates);
+  const atFloor = size <= fitFontSize(base, fontScale, cap, 0, hyphenates);
   const sized: TextStyle = { fontSize: size, lineHeight: Math.round((scale.lineHeight / scale.fontSize) * size) };
   return (
     <AppText

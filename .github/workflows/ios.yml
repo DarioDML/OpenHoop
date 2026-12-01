@@ -1,0 +1,268 @@
+name: iOS check
+
+on:
+  workflow_call:
+    inputs:
+      build_ipa:
+        description: Also build the unsigned device IPA
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      build_ipa:
+        description: Also build the unsigned device IPA
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  MAESTRO_VERSION: 2.13.0
+  MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
+  MAESTRO_CLI_NO_ANALYTICS: '1'
+  MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
+
+jobs:
+  simulator-app:
+    name: Simulator app (${{ matrix.variant }})
+    runs-on: macos-26
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # "band" replaces CoreBluetooth, which a simulator lacks, with a mock that a simulated band answers.
+        variant: [app, band]
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - name: Install workspace packages the app imports by path
+        run: npm ci --ignore-scripts
+        working-directory: .
+      - run: npm ci
+      - name: Draw the widgets from what the app writes for them
+        if: matrix.variant == 'app'
+        env:
+          WIDGET_PAYLOAD_OUT: ${{ runner.temp }}/widget-payload.json
+        run: |
+          npx jest iosWidgets
+          swiftc -o "$RUNNER_TEMP/draw-widgets" ios-widgets/WidgetData.swift ios-widgets/WidgetViews.swift e2e/ios/widgets/main.swift
+          "$RUNNER_TEMP/draw-widgets" "$WIDGET_PAYLOAD_OUT" node_modules/@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf "$RUNNER_TEMP/widgets"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.variant == 'app'
+        with:
+          name: ios-widgets
+          path: ${{ runner.temp }}/widgets
+          if-no-files-found: error
+          retention-days: 10
+      - name: Fingerprint the native side
+        run: |
+          hash=$(npx fingerprint fingerprint:generate --platform ios | node e2e/ios/fingerprint-hash.mjs)
+          echo "NATIVE_KEY=ios-sim-$VARIANT-$(xcodebuild -version | tr -d '\n ')-$hash-${{ hashFiles('apps/mobile/ios-widgets/**', 'apps/mobile/plugins/**') }}-${{ matrix.variant == 'band' && hashFiles('apps/mobile/e2e/ios/ble-mock/*.swift', 'apps/mobile/e2e/ios/ble-mock/*.mjs') || 'plain' }}" >> "$GITHUB_ENV"
+      - name: Restore an app with the same native side
+        id: native
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/app/OpenHoop.app
+          key: ${{ env.NATIVE_KEY }}
+      - name: Put the Bluetooth mock under the Bluetooth library
+        if: matrix.variant == 'band' && steps.native.outputs.cache-hit != 'true'
+        run: node e2e/ios/ble-mock/apply.mjs
+      - if: steps.native.outputs.cache-hit != 'true' && matrix.variant == 'app'
+        run: npx expo prebuild --platform ios --clean
+      - if: steps.native.outputs.cache-hit != 'true' && matrix.variant == 'band'
+        run: |
+          npx expo prebuild --platform ios --clean --no-install
+          node e2e/ios/ble-mock/podfile.mjs
+          (cd ios && pod install)
+      - name: Build for the simulator (arm64 only, the runner's architecture)
+        if: steps.native.outputs.cache-hit != 'true'
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace OpenHoop.xcworkspace -scheme OpenHoop -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/simulator" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES -quiet build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              grep -E "error:|fatal error|\*\* BUILD" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -60
+              tail -n 40 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+          mkdir -p "$RUNNER_TEMP/app"
+          cp -R "$RUNNER_TEMP/simulator/Build/Products/Release-iphonesimulator/OpenHoop.app" "$RUNNER_TEMP/app/"
+      - if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/app/OpenHoop.app
+          key: ${{ env.NATIVE_KEY }}
+      - name: Embed this commit's JavaScript
+        env:
+          EXPO_PUBLIC_DEMO_HISTORY_DAYS: ${{ matrix.variant == 'app' && '7' || '1' }}
+        run: |
+          app="$RUNNER_TEMP/app/OpenHoop.app"
+          rm -rf "$app/main.jsbundle" "$app/assets"
+          npx expo export:embed --platform ios --dev false --minify false --bytecode --reset-cache \
+            --entry-file index.ts --bundle-output "$app/main.jsbundle" --assets-dest "$app"
+          codesign --force --sign - --preserve-metadata=entitlements "$app"
+          tar -C "$RUNNER_TEMP/app" -czf "$RUNNER_TEMP/OpenHoop-simulator.tgz" OpenHoop.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-simulator-${{ matrix.variant }}
+          path: ${{ runner.temp }}/OpenHoop-simulator.tgz
+          if-no-files-found: error
+          retention-days: 5
+
+  check:
+    name: ${{ matrix.name }}
+    needs: simulator-app
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Taps and flows
+            id: flows
+            device: iPhone 17 Pro
+            appearance: light
+            locale: en_US
+            language: en
+            text: large
+            suite: flows
+          - name: Every screen on a large iPhone
+            id: screens-large
+            device: iPhone 17 Pro Max
+            appearance: light
+            locale: en_US
+            language: en
+            text: large
+            suite: screens
+          - name: Every screen on a small iPhone, dark, Dutch, larger text
+            id: screens-small
+            device: iPhone SE (3rd generation)
+            appearance: dark
+            locale: nl_BE
+            language: nl
+            text: extra-extra-large
+            suite: screens
+          - name: Pair and sync with a simulated band
+            id: band
+            device: iPhone 17
+            appearance: dark
+            locale: en_US
+            language: en
+            text: large
+            suite: band
+            variant: band
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Maestro
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Install the packages the simulated band needs
+        if: matrix.suite == 'band'
+        run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-simulator-${{ matrix.variant || 'app' }}
+          path: ${{ runner.temp }}
+      - name: Boot the simulator and run
+        env:
+          DEVICE: ${{ matrix.device }}
+          APPEARANCE: ${{ matrix.appearance }}
+          APP_LOCALE: ${{ matrix.locale }}
+          APP_LANGUAGE: ${{ matrix.language }}
+          TEXT_SIZE: ${{ matrix.text }}
+          SUITE: ${{ matrix.suite }}
+        run: |
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/OpenHoop-simulator.tgz"
+          bash apps/mobile/e2e/ios/run.sh "$RUNNER_TEMP/OpenHoop.app" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        continue-on-error: true
+        with:
+          name: ios-${{ matrix.id }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 10
+
+  ipa:
+    name: Unsigned IPA
+    if: inputs.build_ipa
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - name: Install workspace packages the app imports by path
+        run: npm ci --ignore-scripts
+        working-directory: .
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --clean
+      - name: Build for a device without a signing identity
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild -workspace OpenHoop.xcworkspace -scheme OpenHoop -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/device" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -quiet build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              grep -E "error:|fatal error|\*\* BUILD" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -60
+              tail -n 40 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+      - name: Pack the IPA
+        run: |
+          app="$RUNNER_TEMP/ipa/Payload/OpenHoop.app"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/device/Build/Products/Release-iphoneos/OpenHoop.app" "$app"
+          bash scripts/adhoc-sign.sh "$app" ios
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/OpenHoop-ios-unsigned.ipa" Payload)
+      - name: Check the IPA
+        run: python3 scripts/check-ipa.py "$RUNNER_TEMP/OpenHoop-ios-unsigned.ipa"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openhoop-ios
+          path: ${{ runner.temp }}/OpenHoop-ios-unsigned.ipa
+          if-no-files-found: error

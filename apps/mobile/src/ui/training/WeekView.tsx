@@ -90,7 +90,7 @@ function DailyBlocks({ week, start, loads, readiness, fmt }: DailyBlocksProps) {
   const cell = (i: number, primary: boolean, children: ReactNode) => {
     const style = { flex: 1, minWidth: 0 } as const;
     const testID = primary ? `week-day-${i}` : `week-day-load-${i}`;
-    const a11y = primary ? { accessible: true, accessibilityLabel: dayLabel(i) } : { accessible: false, importantForAccessibility: 'no-hide-descendants' as const };
+    const a11y = primary ? { accessible: true, accessibilityLabel: dayLabel(i) } : { accessible: false, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const };
     if (week[i] === null) {
       return (
         <View key={i} testID={testID} {...a11y} style={[style, { opacity: 0.8 }]}>

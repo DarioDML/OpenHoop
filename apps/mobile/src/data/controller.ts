@@ -175,9 +175,11 @@ import { detectLanguage, translate, type TranslationKey } from '@/i18n';
 import { deviceTzOffsetS, isoDaysAgo, ownerSinceToUnix, todayIsoDate, unixToIsoDate } from '@/lib/dates';
 import { isExportType, permissionFor, permissionKey, wantedPermissions, type HcDataType } from '@/lib/healthConnectMapping';
 import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
+import { isIos } from '@/lib/platform';
 import { setThemePreference } from '@/lib/themePreference';
 import { alertText } from '@/lib/notificationText';
-import { androidWidgetBridge, type WidgetBridge } from '@/widgets/bridge';
+import { type WidgetBridge } from '@/widgets/bridge';
+import { phoneWidgetBridge } from '@/widgets/phoneBridge';
 import { setNetworkPrefs } from '@/net';
 import { coachActive } from '@/coach/prefs';
 import { strictestPrefs } from '@/net/features';
@@ -206,6 +208,7 @@ import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, seriali
 import { jetLagWakeOverrides } from './jetLag';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
 import { newestChanged } from './bodyComposition';
+import { demoHistoryDays } from './demoHistory';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { openAppStore, type AppStore } from './appStore';
 import { storageProblemOf, type StorageProblem } from './storageProblem';
@@ -216,7 +219,8 @@ import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switc
 import { exportAll, type ExportContent } from './exportData';
 import { applyRawRetention, retentionChanged } from './rawRetention';
 import { deleteAllRawSessions, rawSessionExports } from './rawSessions';
-import { OPENHOOP_PACKAGE, nativeHealthConnect, type HealthConnectApi } from './healthConnectApi';
+import { OPENHOOP_PACKAGE, type HealthConnectApi } from './healthConnectApi';
+import { phoneHealthStore } from './healthStore';
 import {
   HEALTH_CONNECT_STATE_KEY,
   defaultHealthConnectState,
@@ -305,9 +309,10 @@ import type {
 export const DEMO_SEED = 20261125;
 export const DEMO_BLE_ID = `sim:${DEMO_SEED}`;
 export const DEMO_OWNER_SINCE_DAYS = 10;
-export const DEMO_HISTORY_DAYS = 1;
+export const DEMO_HISTORY_DAYS = demoHistoryDays(process.env.EXPO_PUBLIC_DEMO_HISTORY_DAYS);
 const DAY_S = 86_400;
 const SCAN_MS = 6_000;
+const IOS_PAIRING_WAIT_MS = 45_000;
 const PROGRESS_INTERVAL_MS = 250;
 const EARLIEST_DAY = '0000-01-01';
 const LATEST_DAY = '9999-12-31';
@@ -482,6 +487,7 @@ export class AppController {
   private userDataChain: Promise<void> = Promise.resolve();
   private syncRun: Promise<void> | null = null;
   private liveAbort: AbortController | null = null;
+  private wakeRuns = 0;
   private liveRun: Promise<void> | null = null;
   private readonly loadBuzz = new LoadBuzzRunner({
     connected: () => this.conn !== null && this.conn.session.isConnected,
@@ -507,8 +513,8 @@ export class AppController {
 
   constructor(
     private readonly notifier: Notifier = expoNotifier,
-    private readonly healthConnect: HealthConnectApi = nativeHealthConnect,
-    private readonly widgets: WidgetBridge = androidWidgetBridge,
+    private readonly healthConnect: HealthConnectApi = phoneHealthStore(),
+    private readonly widgets: WidgetBridge = phoneWidgetBridge,
     private readonly smartWake: SmartWakeScheduler = smartWakeScheduler,
   ) {
     const language = detectLanguage(getLocales()[0]?.languageCode);
@@ -630,6 +636,8 @@ export class AppController {
     this.started = true;
     AppState.addEventListener('change', (state) => {
       if (state !== 'active') void this.streams.background();
+      if (state === 'background') void this.releaseIdleLink();
+      if (state === 'active') this.refreshSmartAvailable();
     });
     setInterval(() => {
       if (this.streams.active().length > 0) void this.streams.checkCaps();
@@ -726,7 +734,7 @@ export class AppController {
     void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
     void this.refreshHealthConnect();
-    if (dataSource === 'demo') void this.sync();
+    if (dataSource === 'demo' && userData.onboardingDone) void this.sync();
   }
 
   private async loadBandReports(deviceId: number): Promise<void> {
@@ -927,6 +935,21 @@ export class AppController {
     }
   }
 
+  /** iOS would wake the app for every packet of an idle link, and a held link hides the band from the smart wake connection. */
+  private async releaseIdleLink(): Promise<void> {
+    if (!isIos() || this.snapshot.settings.dataSource !== 'band' || this.linkInUse()) return;
+    await this.exclusive(async () => {
+      if (this.linkInUse() || this.conn === null || AppState.currentState !== 'background') return;
+      await this.dropConnection();
+      this.setConnection('disconnected');
+      this.smartWake.rearm();
+    });
+  }
+
+  private linkInUse(): boolean {
+    return this.syncRun !== null || this.liveAbort !== null || this.ecgAbort !== null || this.wakeRuns > 0 || this.streams.active().length > 0 || this.streams.bandRequested();
+  }
+
   private async openConnection(bleId: string, ownerSinceUnix: number | null): Promise<Connection> {
     const { store } = this.requireApp();
     const source = this.snapshot.settings.dataSource;
@@ -940,7 +963,7 @@ export class AppController {
       if ((await transport.bond()) === 'refused') throw new BleError('bond-refused');
       const info = await readDeviceInformation(transport);
       const logged = loggedTransport(transport);
-      const session = new Session(logged, { now: () => Date.now() });
+      const session = new Session(logged, { now: () => Date.now(), ...(isIos() && source === 'band' ? { helloTimeoutMs: IOS_PAIRING_WAIT_MS } : {}) });
       session.onPacket((packet, raw) => {
         packetLog.record('rx', describePacket(packet), raw);
         this.streams.onPacket(session, packet);
@@ -1039,6 +1062,7 @@ export class AppController {
       () => undefined,
     ).finally(() => {
       this.syncRun = null;
+      void this.releaseIdleLink();
       void this.loadBuzz.check(this.loadBuzz.todayLoad());
     });
     this.syncRun = run;
@@ -1356,7 +1380,14 @@ export class AppController {
     return { plan: { ...plan, mode: plan.mode }, live };
   }
 
+  /** On iOS this changes while the app runs: the first pairing asks for Bluetooth. */
+  private refreshSmartAvailable(): void {
+    const smartAvailable = this.smartWake.available();
+    if (smartAvailable !== this.snapshot.alarm.smartAvailable) this.patchAlarm({ smartAvailable });
+  }
+
   private scheduleSmartWake(): void {
+    this.refreshSmartAvailable();
     const { plan, armed, smartAvailable } = this.snapshot.alarm;
     const job = wakeJob(plan, armed, nowSeconds(), smartAvailable);
     if (job === null) this.smartWake.cancel();
@@ -1366,15 +1397,25 @@ export class AppController {
 
   private queueSmartCheck(atS: number): void {
     const language = this.snapshot.settings.language;
-    this.smartWake.schedule(atS, translate(language, 'alarm.smart.notifyTitle'), translate(language, 'alarm.smart.notifyBody'));
+    this.smartWake.schedule({ atS, title: translate(language, 'alarm.smart.notifyTitle'), text: translate(language, 'alarm.smart.notifyBody'), bandId: this.deviceRow?.bleId ?? null });
   }
 
   private queueRearm(atS: number): void {
     const language = this.snapshot.settings.language;
-    this.smartWake.schedule(atS, translate(language, 'alarmx.rearmTitle'), translate(language, 'alarmx.rearmBody'));
+    this.smartWake.schedule({ atS, title: translate(language, 'alarmx.rearmTitle'), text: translate(language, 'alarmx.rearmBody'), bandId: this.deviceRow?.bleId ?? null });
   }
 
   smartWakeCheck = async (): Promise<void> => {
+    this.wakeRuns += 1;
+    try {
+      await this.runSmartWakeCheck();
+    } finally {
+      this.wakeRuns -= 1;
+      await this.releaseIdleLink();
+    }
+  };
+
+  private async runSmartWakeCheck(): Promise<void> {
     if (rearmDue(this.snapshot.alarm.plan, this.snapshot.alarm.armed, nowSeconds())) {
       this.quietSync = true;
       try {
@@ -1426,7 +1467,7 @@ export class AppController {
     } catch (error) {
       this.patchAlarm({ problem: alarmProblem(error) });
     }
-  };
+  }
 
   private async ringSmartWake(plan: AlarmPlan, live: ArmedAlarm, reason: SmartRingReason, epoch: RecentWake | null): Promise<void> {
     await this.exclusive(async () => {
@@ -1704,6 +1745,8 @@ export class AppController {
     }
     if (patch.dataSource !== undefined && patch.dataSource !== current.dataSource) {
       await this.switchSource(patch.dataSource);
+    } else if (patch.dataSource === 'demo') {
+      void this.sync();
     }
   };
 

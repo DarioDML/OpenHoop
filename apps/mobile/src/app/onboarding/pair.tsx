@@ -10,6 +10,7 @@ import type { DiscoveredBand } from '@/data/types';
 import type { TranslationKey, TranslationParams } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { isValidIsoDate, todayIso } from '@/lib/format';
+import { isIos } from '@/lib/platform';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button, Field } from '@/ui/controls';
@@ -212,7 +213,7 @@ export default function PairScanScreen() {
         />
         <NoteBox icon="alert" tone="warning" title={since === today ? t('onboarding.pair.sinceToday') : undefined} body={t('pairing.sinceWarning')} testID="since-warning" />
         <AppText variant="caption" muted>
-          {t('pairing.bondBody')}
+          {t(isIos() ? 'pairing.bondBodyIos' : 'pairing.bondBody')}
         </AppText>
       </Sheet>
     </OnboardingPage>

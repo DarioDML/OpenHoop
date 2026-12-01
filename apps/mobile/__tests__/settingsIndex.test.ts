@@ -106,7 +106,7 @@ describe('settings index', () => {
     expect(byId.get('locationPermission')?.section).toBe('privacy');
     expect(byId.get('officialAppMode')?.control).toBe('segmented');
     expect(byId.get('teams')?.chip).toBe('notBuilt');
-    expect(byId.get('appleHealth')?.chip).toBe('notBuilt');
+    expect(byId.get('appleHealth')?.chip).toBeUndefined();
     expect(byId.get('strava')?.href).toBe('/settings/strava');
   });
 

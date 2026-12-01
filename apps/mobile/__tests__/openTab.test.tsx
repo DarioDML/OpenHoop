@@ -4,7 +4,7 @@ import { act, fireEvent, within } from '@testing-library/react-native';
 import { router, Stack, useRootNavigationState } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { renderRouter, screen } from 'expo-router/testing-library';
-import { BackHandler, Text } from 'react-native';
+import { BackHandler, Platform, Text } from 'react-native';
 
 import { createFixtureDays } from '@/data/fixtureSource';
 import { useSetViewDay, useViewRange } from '@/data/ViewRangeProvider';
@@ -89,6 +89,8 @@ const TREE = {
   'readiness/index': ReadinessScreen,
   'health/vital/[vital]': VitalScreen,
   'load/trends': LoadTrendsRedirect,
+  'action-center': () => <Text testID="stub-action-center">sheet</Text>,
+  'home/date-picker': () => <Text testID="stub-date-picker">sheet</Text>,
 };
 
 function routeNames(state: RouteState | undefined): string[] {
@@ -121,6 +123,28 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+});
+
+describe('a page opened from a sheet', () => {
+  it('takes the place of the sheet on iOS, which would otherwise cover the page', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    for (const sheet of ['/action-center', '/home/date-picker'] as const) {
+      await start();
+      await go(() => router.push(sheet));
+      await go(() => openTab('/brief?slot=morning'));
+      expect(screen).toHavePathname('/brief');
+      expect(routeNames(rootState)).not.toContain(sheet.slice(1));
+    }
+  });
+
+  it('keeps the sheet to come back to on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await start();
+    await go(() => router.push('/action-center'));
+    await go(() => openTab('/brief?slot=morning'));
+    expect(screen).toHavePathname('/brief');
+    expect(routeNames(rootState)).toContain('action-center');
+  });
 });
 
 describe('a link to a tab page keeps one set of tabs', () => {

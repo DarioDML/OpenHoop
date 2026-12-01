@@ -16,6 +16,7 @@ import { BIOMARKER_IDS, BIOMARKER_UNITS, CUSTOM_PICK, LAB_LIMITS, isBiomarkerId,
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
+import { isIos } from '@/lib/platform';
 import { netFetch } from '@/net';
 import { featureEnabled } from '@/net/features';
 import { AppText } from '@/ui/AppText';
@@ -243,7 +244,7 @@ export default function LabsImportScreen() {
           ) : null}
           {chosen === 'device' ? (
             <AppText variant="body" muted testID="labs-import-device-body">
-              {deviceReady ? t('health.labsImport.method.deviceBody') : t('health.labsImport.method.deviceUnavailable')}
+              {deviceReady ? t(isIos() ? 'health.labsImport.method.deviceBodyIos' : 'health.labsImport.method.deviceBody') : t('health.labsImport.method.deviceUnavailable')}
             </AppText>
           ) : (
             <AppText variant="body" color={colors.warning} testID="labs-import-claude-body">

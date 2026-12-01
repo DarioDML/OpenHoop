@@ -86,9 +86,9 @@
   "onboarding.permissions.notifications": "Notifications",
   "onboarding.permissions.notificationsBody": "Morning digest and sync problems",
   "onboarding.permissions.notificationsBlocked": "Notifications are blocked for OpenHoop in your phone settings.",
-  "onboarding.permissions.healthConnect": "Health Connect",
-  "onboarding.permissions.healthConnectBody": "Heart rate, resting heart rate, sleep and workouts go to other apps through Health Connect",
-  "onboarding.permissions.healthConnectMissing": "Health Connect did not give every permission. Allow them in Health Connect, or pick types under You, Connections.",
+  "onboarding.permissions.healthConnect": "{store}",
+  "onboarding.permissions.healthConnectBody": "Heart rate, resting heart rate, sleep and workouts go to other apps through {store}",
+  "onboarding.permissions.healthConnectMissing": "{store} did not give every permission. Allow them in {store}, or pick types under You, Connections.",
   "onboarding.permissions.location": "Location",
   "onboarding.permissions.locationBody": "GPS routes for workouts you record",
   "onboarding.permissions.locationBlocked": "Location is blocked for OpenHoop in your phone settings.",
@@ -188,6 +188,6 @@
   "onboarding.calibration.home": "Go to Home",
   "onboarding.permissions.healthConnectWhen": "Nothing is written until the next band sync. Add other data under You, Connections.",
   "onboarding.permissions.healthConnectManual": "Nothing is written until you sync it under You, Connections, where you can also add other data.",
-  "onboarding.permissions.healthConnectDenied": "Health Connect gave no permission, so nothing is shared.",
+  "onboarding.permissions.healthConnectDenied": "{store} gave no permission, so nothing is shared.",
   "onboarding.pair.sinceToday": "Everything on the band before today will be erased."
 }

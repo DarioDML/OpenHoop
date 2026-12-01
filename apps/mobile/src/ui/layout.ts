@@ -60,10 +60,12 @@ export function breaksMidWord(text: string, lines: readonly string[]): boolean {
 }
 
 export const MIN_FIT_TEXT_DP = 11;
+/** iOS cannot hyphenate, so a long word gets a little smaller there instead of breaking without a hyphen. */
+export const MIN_FIT_TEXT_IOS = 10;
 
-export function fitFontSize(base: number, fontScale: number, cap: number, shrink: number): number {
+export function fitFontSize(base: number, fontScale: number, cap: number, shrink: number, hyphenates = true): number {
   const scale = Number.isFinite(fontScale) && fontScale > 0 ? fontScale : 1;
   const wanted = base * (cap > 0 ? Math.min(scale, cap) : scale);
-  const floor = Math.min(wanted, Math.max(base, MIN_FIT_TEXT_DP));
+  const floor = Math.min(wanted, hyphenates ? Math.max(base, MIN_FIT_TEXT_DP) : Math.min(base, MIN_FIT_TEXT_IOS));
   return Math.max(floor, wanted * shrink);
 }

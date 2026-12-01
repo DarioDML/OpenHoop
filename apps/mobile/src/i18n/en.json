@@ -116,6 +116,7 @@
   "pairing.sinceInvalid": "Enter a valid date that is not in the future.",
   "pairing.sinceWarning": "Once the app has read the band, the band clears that history. Readings from before this date are then gone for good, also from the band. Keep today only for a second-hand band or a fresh start; otherwise pick the day you started wearing it.",
   "pairing.bondBody": "OpenHoop now asks your phone to pair with the band. Confirm the request if your phone shows one.",
+  "pairing.bondBodyIos": "OpenHoop now connects to the band. Your iPhone asks to pair with it: tap Pair.",
   "pairing.bondStart": "Pair the band",
   "pairing.bonding": "Pairing…",
   "settings.maxHr": "Maximum heart rate (bpm)",
@@ -194,6 +195,9 @@
   "settings.ownerLaterBody": "You are choosing a later date. OpenHoop will delete all readings, events and log lines from before {date} and recompute your days. This cannot be undone. Raw blocks from the band are only kept whole, so a block that spans {date} stays and may still hold some readings from before it. Those no longer count anywhere.",
   "settings.ownerLaterConfirm": "Delete",
   "selftest.concurrent": "Live readings while recomputing",
+  "selftest.labText": "Read a lab report PDF",
+  "selftest.labScan": "Read a scanned lab report",
+  "selftest.backup": "The database stays out of backups",
   "common.close": "Close",
   "common.save": "Save",
   "common.saved": "Saved",
@@ -216,7 +220,7 @@
   "readiness.high": "High",
   "readiness.medium": "Medium",
   "readiness.low": "Low",
-  "error.healthConnect": "Health Connect could not be opened.",
-  "error.healthConnectSync": "Health Connect sync did not finish. Nothing on this phone was lost; try again.",
+  "error.healthConnect": "{store} could not be opened.",
+  "error.healthConnectSync": "{store} sync did not finish. Nothing on this phone was lost; try again.",
   "settings.sourceBand": "The real band is the band you wear, read over Bluetooth. Its data stays on this phone unless you turn on a network feature."
 }

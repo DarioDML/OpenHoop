@@ -7,6 +7,7 @@ import { HC_ONBOARDING_TYPES } from '@/data/healthConnectSwitch';
 import { isGranted } from '@/data/healthConnectSync';
 import { useT } from '@/i18n/useT';
 import { HC_EXPORT_TYPES } from '@/lib/healthConnectMapping';
+import { isIos } from '@/lib/platform';
 import { AppText } from '@/ui/AppText';
 import { Chip } from '@/ui/Chip';
 import { Button, Toggle } from '@/ui/controls';
@@ -55,9 +56,12 @@ export default function PermissionsScreen() {
     void switchHealthConnect(next).finally(() => setHcBusy(false));
   };
 
+  const ios = isIos();
+  const noStore = availability === 'unsupported' || availability === 'not-entitled';
+
   const hcSubtitle =
-    availability === 'unsupported'
-      ? t('hc.androidOnlyBody')
+    noStore
+      ? t(availability === 'not-entitled' ? 'hc.notEntitledBody' : ios ? 'hc.unsupportedIosBody' : 'hc.androidOnlyBody')
       : availability === 'not-installed'
         ? t('hc.notInstalled')
         : availability === 'update-required'
@@ -65,8 +69,8 @@ export default function PermissionsScreen() {
           : t('onboarding.permissions.healthConnectBody');
 
   const hcRight =
-    availability === 'unsupported' ? (
-      <Chip label={t('appSettings.integrations.androidOnly')} />
+    noStore ? (
+      <Chip label={t(ios ? 'hc.notEntitledChip' : 'appSettings.integrations.androidOnly')} />
     ) : needsInstall ? null : (
       <Toggle
         value={exportOn}

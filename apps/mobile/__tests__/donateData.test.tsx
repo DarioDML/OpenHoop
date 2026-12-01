@@ -7,6 +7,8 @@ import type { BuiltDonation, Language } from '@/data/types';
 
 import { fixtureAppData, withAppData, type AppDataOverrides } from './support/appData';
 
+jest.mock('@/lib/platform', () => ({ isIos: jest.fn(() => false) }));
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),

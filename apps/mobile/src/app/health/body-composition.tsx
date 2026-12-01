@@ -1,6 +1,6 @@
 import type { BodyMeasurement } from '@openhoop/core';
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   BODY_LIMITS,
@@ -89,7 +89,7 @@ export default function BodyCompositionScreen() {
   const toward = firstPoint === undefined || lastPoint === undefined ? null : towardGoal(firstPoint.weightKg, lastPoint.weightKg, goalKg);
   const fromHealthConnect = bodyMeasurements.filter((entry) => entry.source === 'health_connect');
   const apps = appNameList(fromHealthConnect.map((entry) => entry.origin));
-  const android = Platform.OS === 'android';
+  const storeUsable = healthConnect.availability !== 'unsupported' && healthConnect.availability !== 'not-entitled';
 
   const arrow = (change: number, decimals: number, suffix: string): string => `${change > 0 ? '↑' : change < 0 ? '↓' : '→'} ${fmt(Math.abs(change), decimals)}${suffix}`;
   const changeChip = (change: number | null, decimals: number, suffix: string, tone: ChipTone): { label: string; tone: ChipTone } | null =>
@@ -158,7 +158,7 @@ export default function BodyCompositionScreen() {
       ? apps.length > 0
         ? t('health.bodyComposition.source.healthConnectApps', { apps: apps.join(', ') })
         : t('health.bodyComposition.source.healthConnect')
-      : android && healthConnect.availability !== 'unsupported'
+      : storeUsable
         ? t('health.bodyComposition.source.manualHc')
         : t('health.bodyComposition.source.manual');
 
@@ -263,7 +263,7 @@ export default function BodyCompositionScreen() {
           icon={{ icon: 'scale', color: colors.textSoft, background: colors.surfaceAlt }}
           title={t('health.bodyComposition.source.title')}
           subtitle={sourceText}
-          href={android && healthConnect.availability !== 'unsupported' ? { pathname: '/you', params: { section: 'connections' } } : undefined}
+          href={storeUsable ? { pathname: '/you', params: { section: 'connections' } } : undefined}
         />
         <ListRow
           testID="body-goal"

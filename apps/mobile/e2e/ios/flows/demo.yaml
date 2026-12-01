@@ -1,0 +1,59 @@
+appId: app.openhoop.mobile
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible:
+      id: welcome-skip
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 000-welcome-1
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: welcome-back
+          commands:
+            - swipe:
+                direction: LEFT
+                duration: 800
+      - extendedWaitUntil:
+          visible:
+            id: welcome-back
+          timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 000-welcome-2
+- tapOn:
+    id: welcome-next
+- waitForAnimationToEnd
+- takeScreenshot: 000-welcome-3
+- tapOn:
+    id: welcome-next
+- waitForAnimationToEnd
+- takeScreenshot: 000-welcome-4
+- tapOn:
+    id: welcome-next
+- waitForAnimationToEnd
+- assertVisible:
+    id: welcome-start
+- takeScreenshot: 000-welcome-5
+- tapOn:
+    id: welcome-demo
+- extendedWaitUntil:
+    visible:
+      id: tab-sleep
+    timeout: 240000
+- takeScreenshot: 001-syncing
+- extendedWaitUntil:
+    visible:
+      id: ring-readiness
+    timeout: 420000
+- extendedWaitUntil:
+    notVisible:
+      id: sync-banner
+    timeout: 420000
+- takeScreenshot: 002-today

@@ -50,8 +50,10 @@ AltStore kan de app later zelf vernieuwen zonder kabel, zolang je computer met A
 
 - De ondertekening is **7 dagen** geldig. Daarna start de app niet meer tot je ze opnieuw ondertekent: in Sideloadly door de stappen te herhalen, in AltStore met **Refresh All** of automatisch. Je gegevens blijven bewaard.
 - Je kunt zo maximaal **3 apps** tegelijk installeren.
-- Bij de eerste keer verbinden met de band vraagt iOS om Bluetooth-toegang. Tik op **Sta toe**. Heb je dat geweigerd: **Instellingen → OpenHoop → Bluetooth**.
+- **Apple Gezondheid** werkt niet met AltStore of SideStore en een gratis Apple ID: die toestemming geeft Apple daar niet. Met een betaald ontwikkelaarsaccount wel. Of Sideloadly ze met een gratis Apple ID meegeeft, is niet getest. De app zegt het als ze ontbreekt; al het andere werkt.
+- **Widgets** tellen als een extra app-ID (een gratis Apple ID mag er 10 per 7 dagen maken). Vraagt je programma of het de app-extensies moet behouden, kies dan behouden als je widgets wilt.
+- Bij de eerste keer verbinden met de band vraagt iOS om Bluetooth-toegang. Tik op **Sta toe**. Heb je dat geweigerd: **Instellingen → OpenHoop → Bluetooth**. Daarna vraagt iOS om met de band te koppelen: tik op **Koppel**.
 
 ## Problemen melden
 
-De iPhone-versie wordt automatisch gebouwd en op een simulator gestart, maar is nooit op een echte iPhone getest. Werkt er iets niet, open dan een [issue](https://github.com/DarioDML/OpenHoop/issues) met je iPhone-model, de iOS-versie en wat je zag. Een schermafbeelding helpt.
+De iPhone-versie wordt automatisch gebouwd en op gesimuleerde iPhones helemaal doorlopen, met een nagebootste band, maar is nooit op een echte iPhone getest. Werkt er iets niet, open dan een [issue](https://github.com/DarioDML/OpenHoop/issues) met je iPhone-model, de iOS-versie en wat je zag. Een schermafbeelding helpt.

@@ -90,6 +90,10 @@ const EXERCISE_TYPES: Readonly<Record<string, number>> = {
   hiking: 37,
 };
 
+export function exerciseName(type: number): string {
+  return Object.entries(EXERCISE_TYPES).find(([, value]) => value === type)?.[0] ?? 'other';
+}
+
 export function isoTime(unixS: number): string {
   return new Date(unixS * 1000).toISOString();
 }

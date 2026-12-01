@@ -79,10 +79,10 @@ describe('note dictation', () => {
       expect(speechCalls.getSupportedLocales).not.toHaveBeenCalled();
     });
 
-    it('is off on iOS, where a missing model silently falls back to Apple servers', async () => {
+    it('is off on iOS without the app module, where a missing model silently falls back to Apple servers', async () => {
       jest.replaceProperty(Platform, 'OS', 'ios');
       await renderLog();
-      expect(await screen.findByText(/not available on iPhone yet/)).toBeTruthy();
+      expect(await screen.findByText(/no on-device speech recogniser/)).toBeTruthy();
       expect(screen.queryByTestId('note-dictate-start')).toBeNull();
     });
 

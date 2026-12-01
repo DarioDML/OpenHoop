@@ -13,6 +13,7 @@ import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatClock, formatShortDay } from '@/lib/format';
+import { isIos } from '@/lib/platform';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button, RadioRow, Segmented } from '@/ui/controls';
@@ -301,7 +302,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
       <View style={{ gap: spacing.sm }} testID="alarm-smart">
         <AppText variant="bodyStrong">{t('alarm.smartTitle')}</AppText>
         <AppText variant="label" muted>
-          {smartOk ? t('alarm.smart.needs') : t('alarm.smart.unavailable')}
+          {smartOk ? t(isIos() ? 'alarm.smart.needsIos' : 'alarm.smart.needs') : t(isIos() ? 'alarm.smart.unavailableIos' : 'alarm.smart.unavailable')}
         </AppText>
         {smartOk && audit.judged > 0 ? (
           <AppText variant="label" muted testID="alarm-audit">

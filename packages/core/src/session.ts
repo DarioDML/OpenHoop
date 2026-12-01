@@ -24,6 +24,8 @@ export interface SessionOptions {
   now?: () => number;
   clock?: Clock;
   responseTimeoutMs?: number;
+  /** How long the first command may take. On iOS it waits for the user to accept the pairing dialog. */
+  helloTimeoutMs?: number;
 }
 
 export class CommandTimeoutError extends Error {
@@ -54,6 +56,7 @@ export class DisconnectedError extends Error {
 
 interface Pending {
   command: number;
+  timeoutMs: number;
   resolve: (response: CommandResponse) => void;
   reject: (error: Error) => void;
   cancelTimer: () => void;
@@ -68,6 +71,7 @@ const NOTIFY_CHANNELS = [GATT.cmdFromStrap, GATT.eventsFromStrap, GATT.dataFromS
 export class Session {
   readonly clock: Clock;
   private readonly responseTimeoutMs: number;
+  private readonly helloTimeoutMs: number;
   private sequence = 0;
   private readonly pending = new Map<string, Pending>();
   private readonly packetListeners = new Set<(packet: Packet, raw: Uint8Array) => void>();
@@ -88,6 +92,7 @@ export class Session {
     const now = opts.now;
     this.clock = now === undefined ? base : { now, schedule: (ms, fn) => base.schedule(ms, fn) };
     this.responseTimeoutMs = opts.responseTimeoutMs ?? 5_000;
+    this.helloTimeoutMs = opts.helloTimeoutMs ?? this.responseTimeoutMs;
   }
 
   get hello(): HelloInfo | null {
@@ -205,7 +210,8 @@ export class Session {
     if (this.disconnected) return Promise.reject(new DisconnectedError());
     const key = `${command}:${sequence}`;
     return new Promise<CommandResponse>((resolve, reject) => {
-      const entry: Pending = { command, resolve, reject, cancelTimer: () => undefined };
+      const timeoutMs = command === Command.GET_HELLO ? this.helloTimeoutMs : this.responseTimeoutMs;
+      const entry: Pending = { command, timeoutMs, resolve, reject, cancelTimer: () => undefined };
       this.pending.set(key, entry);
       this.armTimer(key, entry);
       this.transport.write(GATT.service, GATT.cmdToStrap, frame).catch((error: unknown) => {
@@ -218,7 +224,7 @@ export class Session {
 
   private armTimer(key: string, entry: Pending): void {
     entry.cancelTimer();
-    entry.cancelTimer = this.clock.schedule(this.responseTimeoutMs, () => {
+    entry.cancelTimer = this.clock.schedule(entry.timeoutMs, () => {
       if (this.pending.get(key) !== entry) return;
       this.pending.delete(key);
       entry.reject(new CommandTimeoutError(entry.command));
