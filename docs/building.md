@@ -13,7 +13,7 @@ npm run openhoop -- days --db ./openhoop-data/demo.db
 
 The `sim` command fills a database from the simulated band. The `days` command prints the day records: readiness, load, sleep, HRV and resting heart rate.
 
-Run `npm run openhoop -- help` for the other commands: `triage`, `live`, `sync`, `recompute`, `export`, `decode`, `profile`. Commands that use Bluetooth from a laptop were never run against a real band; they say so unless `--sim` is given.
+Run `npm run openhoop -- help` for the other commands: `triage`, `live`, `sync`, `recompute`, `compare`, `export`, `decode`, `profile`. Commands that use Bluetooth from a laptop were never run against a real band; they say so unless `--sim` is given.
 
 The phone app is an Expo app for Android and iOS. To run it from source on Android (it needs the Android SDK and an emulator or a device, and it is a development build, not Expo Go):
 
@@ -35,7 +35,7 @@ On a Mac with Xcode, `npx expo run:ios` does the same for iOS. The app can use t
 | `apps/cli` | The laptop workbench: `npm run openhoop`. |
 | `apps/mobile` | The Expo app for Android and iOS. |
 
-Dependencies point one way: `protocol`, then `analytics`, then `core`, then `sim`, `ble-node`, `cli` and `mobile`.
+Dependencies point one way: `protocol` and `analytics` depend on nothing here, `core` uses both, `sim` and `ble-node` use `core` and `protocol`, and the apps sit on top.
 
 ## Automatic builds
 

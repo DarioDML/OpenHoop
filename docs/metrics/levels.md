@@ -10,8 +10,7 @@ Every value carries a level that says how it relates to the vendor's equivalent.
 | Level | Values |
 | --- | --- |
 | A | SpO2, skin temperature, battery pack charge (experimental, as the band relays it from the pack) |
-| A/B | HRV, resting heart rate |
-| B | Respiratory rate, sleep periods, sleep need and debt, Sleep score, Load, heart rate zones, the Load and zone split of an activity you add or record live |
+| B | HRV, resting heart rate, respiratory rate, sleep periods, sleep need and debt, Sleep score, Load, heart rate zones, the Load and zone split of an activity you add or record live |
 | C | The values in the list below the table |
 | D | Raw records, for example optical and motion data, and the ECG trace. Also the values you enter by hand or read from Health Connect (weight, body fat, steps on days without band steps, lab results with the reference range you copied from your own report, periods, symptoms, due date) and the plain arithmetic on them (BMI, lean mass, change over a period, unit conversion, inside or outside the range you entered, average cycle and period length, next-period estimate, pregnancy week). OpenHoop ships no reference ranges of its own |
 

@@ -461,7 +461,7 @@ const REACH: Readonly<Record<string, readonly [from: string, ...press: string[]]
 };
 const THIRD_TAP = ['/health/biomarker', '/health/ecg-result', '/strength/exercise', '/strength/summary', '/strength/trends'];
 
-const DOC = readFileSync(join(__dirname, '..', '..', '..', 'docs', 'superpowers', 'specs', '2026-11-29-navigation-redesign-coverage.md'), 'utf8').replace(/\r\n/g, '\n');
+const DOC = readFileSync(join(__dirname, '..', '..', '..', 'docs', 'coverage.md'), 'utf8').replace(/\r\n/g, '\n');
 const APP_DIR = join(__dirname, '..', 'src', 'app');
 
 function section(number: number): string[][] {

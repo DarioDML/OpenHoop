@@ -59,9 +59,9 @@ English and Dutch.
 
 ## Known limits
 
-- **One band, one wearer.** Checked with one MG on firmware 50.43.2.0 and one Android phone. WHOOP 5.0 is untested. WHOOP 4.0 and other devices are not supported.
-- **The data lock.** A band on firmware 50.43 or later gives its history only while its vendor certificate lasts. OpenHoop cannot change that. See [The band](band.md#the-data-lock).
-- **Syncing needs the app.** The band syncs when you pull down or tap Sync, and for smart wake. There is no background sync.
+- **One band, one wearer.** Used with one MG on firmware 50.43.2.0 and one Android phone. WHOOP 5.0 is untested. WHOOP 4.0 and other devices are not supported.
+- **The data lock.** A band on firmware 50.43 or later is reported to give its history only while its vendor certificate lasts. OpenHoop cannot change that. See [The band](band.md#the-data-lock).
+- **Syncing needs the app.** The band syncs when you pull down or tap Sync, for smart wake, and shortly after an alarm rings. There is no other background sync.
 - **No restore.** You can export your data, but the app cannot read an export back in.
 - **iPhone** is checked only on simulated iPhones with a simulated band.
 - **No store.** You install the app yourself; with a free Apple ID the iPhone app has to be signed again every 7 days.

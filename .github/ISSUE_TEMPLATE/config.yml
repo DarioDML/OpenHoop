@@ -2,7 +2,7 @@ blank_issues_enabled: true
 contact_links:
   - name: How a number is made
     url: https://github.com/DarioDML/OpenHoop/blob/master/docs/metrics.md
-    about: Method, level and source of every value.
+    about: Method, level and source of the main values.
   - name: Why the band gives no history
     url: https://github.com/DarioDML/OpenHoop/blob/master/docs/band.md#the-data-lock
     about: The firmware data lock, and what still works.

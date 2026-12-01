@@ -14,7 +14,7 @@ Thanks for looking. Reports from real bands help most, code is welcome, and a qu
 | The laptop command line | `apps/cli` |
 | Screens, Bluetooth on the phone, widgets, Health Connect and Apple Health | `apps/mobile` |
 
-Dependencies point one way. `protocol` and `analytics` depend on nothing in the repository; `core` uses both; `sim` and `ble-node` use `core` and `protocol`; the apps use everything.
+Dependencies point one way. `protocol` and `analytics` depend on nothing in the repository; `core` uses both; `sim` and `ble-node` use `core` and `protocol`; the apps sit on top.
 
 ## Ground rules
 
@@ -25,6 +25,7 @@ Dependencies point one way. `protocol` and `analytics` depend on nothing in the 
 - **No health data in the repository.** Tests, fixtures, commits and pull requests use invented, round values only. Never your own.
 - **No network by default.** A new request needs its own switch, a fixed https address in the gate (`apps/mobile/src/net`), and a paragraph in [PRIVACY.md](PRIVACY.md).
 - **Bump the version that fits.** `SAMPLE_DECODER_VERSION` when the same frames are stored differently, `DAY_RECORD_VERSION` when a day record gains or changes a value (`packages/core/src/versions.ts`), so stored data is recomputed once.
+- **Nothing gets lost.** [docs/coverage.md](docs/coverage.md) lists every value and where it is shown; a test checks it.
 - Every text exists in English and Dutch. Layouts hold on a 360 dp wide screen with larger text.
 
 ## Setting up

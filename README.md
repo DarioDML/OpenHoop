@@ -4,9 +4,9 @@
 
 Read your own WHOOP 5.0 / MG band, on your own phone. OpenHoop talks to the band over Bluetooth and works out sleep, heart rate variability, readiness and load from what it measured. No account, no server, no subscription.
 
-> **Status: early.** Built and checked with one MG band (firmware 50.43.2.0) on Android. WHOOP 5.0 is untested. The iPhone app runs through simulated iPhones on every change but was never tried on a real one. There is no release yet. [What has been checked, fact by fact.](docs/provenance.md)
+> **Status: early.** Used with one MG band (firmware 50.43.2.0) on one Android phone. WHOOP 5.0 is untested. The iPhone app is walked through on simulated iPhones but was never tried on a real one. There is no release yet. [Which protocol facts were verified on the band, row by row.](docs/provenance.md)
 
-> **Keep the official WHOOP app away from the band.** It can update the firmware without asking. From firmware 50.43 the band gives its history only while it holds a certificate signed by the vendor, and OpenHoop does not bypass that. Live heart rate still works. [More about the data lock.](docs/band.md#the-data-lock)
+> **Keep the official WHOOP app away from the band.** It can update the firmware without asking. From firmware 50.43 the band is reported to give its history only while it holds a certificate signed by the vendor, and OpenHoop does not bypass that. Live heart rate is reported to keep working. [More about the data lock.](docs/band.md#the-data-lock)
 
 ## What it does
 
@@ -17,7 +17,7 @@ Read your own WHOOP 5.0 / MG band, on your own phone. OpenHoop talks to the band
 - **Health:** stress, VO₂ max, body age, cycle, symptoms, lab results, a PDF report
 - **Band:** alarm and smart wake, live heart rate, raw ECG trace (MG), raw motion and optical data, settings
 - **Around it:** journal, coach with your own API key, widgets, Health Connect, Apple Health, Strava upload
-- **Your data:** everything in an encrypted database on the phone; export it whenever you like
+- **Your data:** in an encrypted database on the phone; export it whenever you like
 
 The [full list, with the known limits](docs/features.md).
 
@@ -60,3 +60,5 @@ OpenHoop does not diagnose, treat or monitor any condition, and it makes no rhyt
 Code under `packages/` is [Apache-2.0](LICENSE-APACHE), code under `apps/` is [GPL-3.0-only](LICENSE-GPL); [LICENSE](LICENSE) explains the split. Third-party material keeps its own licence, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 OpenHoop is not affiliated with or endorsed by WHOOP, Inc.
+
+Created in [T3 Code](https://t3.codes).

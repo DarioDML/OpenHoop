@@ -31,6 +31,8 @@ OpenHoop can upload activities you choose to your own Strava account. It never r
 ## Sharing an activity
 
 From an activity you can make a snapshot image. The card is drawn on the phone, handed to the system share sheet and the temporary file is deleted afterwards. Nothing is uploaded. You choose which values appear, the name is off by default, and the time of day is never drawn. Each value keeps its level. A value the data cannot support is left out, and a card without heart rate says so.
+## Routes
+
 An activity started "with route" also records the phone's GPS position while it runs and the app is open. Fixes with an accuracy worse than 30 m, impossible jumps (faster than 12 m/s on foot or 30 m/s otherwise) and positions that did not move are skipped. Distance is the haversine sum over the recorded parts; a pause or a GPS gap of more than a minute starts a new part and adds no distance. Pace and speed use the activity's active time, and need at least 100 m. Elevation gain needs altitude on most fixes and ignores changes below 3 m.
 
 ## Health report

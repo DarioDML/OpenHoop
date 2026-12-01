@@ -16,6 +16,6 @@ export function lastHrv(samples: Sample[]): number | string {
 
 A calculation returns an `Outcome`: a value with its coverage and the id of the calculation, or the reason there is none. It never fills a gap with a guess.
 
-[docs/metrics.md](../../docs/metrics.md) lists each method, [docs/evidence.md](../../docs/evidence.md) the studies behind it. A changed calculation gets a new id in `types.ts`.
+[docs/metrics.md](../../docs/metrics.md) lists each method, [docs/evidence.md](../../docs/evidence.md) the studies behind it. A changed formula gets a new id in `types.ts`.
 
 Depends on nothing in this repository, and stays that way. Licence: Apache-2.0.

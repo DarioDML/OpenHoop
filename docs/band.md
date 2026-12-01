@@ -2,7 +2,7 @@
 
 ## The data lock
 
-From firmware 50.43 the band withholds history unless it holds a certificate signed by the vendor. OpenHoop does not and will not bypass this: it never tries to capture, replay or forge that certificate, and the commands involved cannot be built in the code. Live heart rate over the standard Bluetooth heart rate profile still works on a locked band. The source of this is in [provenance.md](provenance.md).
+From firmware 50.43 the band is publicly reported to withhold history unless it holds a certificate signed by the vendor. OpenHoop does not and will not bypass this: it never tries to capture, replay or forge that certificate, and the commands involved cannot be built in the code. Live heart rate over the standard Bluetooth heart rate profile is reported to keep working on a locked band. The last row of the table in [provenance.md](provenance.md) has the source; it is not verified on our own band.
 
 On a locked band OpenHoop says so and shows no history. The first command to run on a new band is `triage`, which is read-only and reports the firmware version and whether the band releases data.
 
