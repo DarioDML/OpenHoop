@@ -2,7 +2,7 @@ export const RR_MIN_MS = 300;
 export const RR_MAX_MS = 2000;
 export const RR_MAX_STEP_MS = 200;
 
-function inRange(x: number): boolean {
+export function inRrRange(x: number): boolean {
   return x >= RR_MIN_MS && x <= RR_MAX_MS;
 }
 
@@ -10,7 +10,7 @@ export function cleanRr(rrMs: readonly number[], maxStepMs: number = RR_MAX_STEP
   const out: number[] = [];
   let prev: number | null = null;
   for (const x of rrMs) {
-    if (!inRange(x)) continue;
+    if (!inRrRange(x)) continue;
     if (prev === null || Math.abs(x - prev) < maxStepMs) out.push(x);
     prev = x;
   }
@@ -22,7 +22,7 @@ export function rmssd(rrMs: number[], maxStepMs: number = RR_MAX_STEP_MS): numbe
   let sum = 0;
   let prev: number | null = null;
   for (const x of rrMs) {
-    if (!inRange(x)) continue;
+    if (!inRrRange(x)) continue;
     if (prev !== null) {
       const d = x - prev;
       if (Math.abs(d) < maxStepMs) {
@@ -68,11 +68,11 @@ export function cleanRrRelative(rrMs: readonly number[]): RrCleaning {
   const normal: boolean[] = new Array<boolean>(n).fill(false);
   for (let i = 0; i < n; i++) {
     const x = rrMs[i] ?? Number.NaN;
-    if (!inRange(x)) continue;
+    if (!inRrRange(x)) continue;
     let count = 0;
     for (let j = Math.max(0, i - half); j <= Math.min(n - 1, i + half); j++) {
       const v = rrMs[j] ?? Number.NaN;
-      if (inRange(v)) near[count++] = v;
+      if (inRrRange(v)) near[count++] = v;
     }
     if (count < RR_MEDIAN_MIN_VALUES) continue;
     normal[i] = Math.abs(60_000 / x - 60_000 / sortedMedian(near, count)) <= RR_ARTEFACT_BPM;

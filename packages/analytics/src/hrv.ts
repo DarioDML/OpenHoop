@@ -1,3 +1,4 @@
+import { BEAT_TIMING_TILE_S, noisyBeatTiming } from './beatTiming';
 import { cleanRr, cleanRrRelative, rmssd, rmssdAccepted, stepRejectedShare } from './rr';
 import { isValidHr, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
 import { RESTLESS_MIN_S, restlessThreshold } from './sleep';
@@ -95,6 +96,7 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
   if (!slices.some((s) => s.some((x) => x.rr.length > 0))) return fail('missing-signal', ALGO.hrv);
 
   const values: number[] = [];
+  const tiles: Sample[][] = [];
   const covered = new IntervalUnion();
   night.periods.forEach((period, p) => {
     const slice = slices[p] ?? [];
@@ -122,12 +124,13 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
       const v = windowRmssd(rr, meanHr, HRV_WINDOW_S);
       if (v === null) continue;
       values.push(v);
+      if ((start - period.onset) % BEAT_TIMING_TILE_S === 0) tiles.push(slice.slice(lo, hi));
       covered.add(start, end);
     }
   });
 
   const value = median(values);
-  if (values.length < HRV_MIN_WINDOWS || value === null) return fail('low-coverage', ALGO.hrv);
+  if (values.length < HRV_MIN_WINDOWS || value === null || noisyBeatTiming(tiles)) return fail('low-coverage', ALGO.hrv);
   return succeed(value, covered.seconds() / nightSeconds(night), ALGO.hrv);
 }
 
@@ -149,6 +152,7 @@ export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: n
 
   const minAcceptedMs = minBeatFraction * HRV_WINDOW_S * 1000;
   const values: number[] = [];
+  const tiles: Sample[][] = [];
   const covered = new IntervalUnion();
   let kept = 0;
   let total = 0;
@@ -187,12 +191,13 @@ export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: n
       const v = rmssdAccepted(rr, accepted, from, to);
       if (v === null) continue;
       values.push(v);
+      if ((start - period.onset) % BEAT_TIMING_TILE_S === 0) tiles.push(slice.slice(lo, hi));
       covered.add(start, end);
     }
   });
 
   const value = median(values);
-  if (values.length < HRV_MIN_WINDOWS || value === null) return fail('low-coverage', algo);
+  if (values.length < HRV_MIN_WINDOWS || value === null || noisyBeatTiming(tiles)) return fail('low-coverage', algo);
   return succeed({ rmssd: value, rejectedShare: total > 0 ? 1 - kept / total : null }, covered.seconds() / nightSeconds(night), algo);
 }
 
