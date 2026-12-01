@@ -1,0 +1,219 @@
+import { RR_MAX_STEP_MS, cleanRrRelative, inRrRange } from './rr';
+import type { Sample } from './types';
+
+export const BEAT_TIMING_TILE_S = 300;
+export const BEAT_TIMING_SEGMENT = 64;
+export const BEAT_TIMING_MIN_SEGMENTS = 4;
+export const BEAT_TIMING_MIN_TILES = 6;
+export const BEAT_TIMING_MAX_ACF = -0.35;
+export const BEAT_TIMING_MIN_PEAK = 4;
+export const BEAT_TIMING_BAND_FROM = 0.1;
+const MAX_SILENCE_S = 2;
+export const BEAT_TIMING_MAX_FILLED = 0.2;
+const STEP_BRIDGE = 2;
+const RELATIVE_BRIDGE = 5;
+
+export interface BeatTiming {
+  acf1: number;
+  peakRatio: number;
+  noisy: boolean;
+}
+
+/** Consecutive beats. A beat that is not kept was dropped and is filled in by interpolation, for the spectrum only. */
+export interface BeatRun {
+  rr: number[];
+  kept: boolean[];
+}
+
+export type BeatRuns = (rrMs: readonly number[]) => BeatRun[];
+
+class RunBuilder {
+  readonly runs: BeatRun[] = [];
+  private run: BeatRun = { rr: [], kept: [] };
+  private dropped = 0;
+
+  constructor(private readonly bridge: number) {}
+
+  last(): number | null {
+    return this.run.rr[this.run.rr.length - 1] ?? null;
+  }
+
+  add(x: number): void {
+    const last = this.last();
+    if (last !== null) {
+      for (let i = 1; i <= this.dropped; i++) {
+        this.run.rr.push(last + ((x - last) * i) / (this.dropped + 1));
+        this.run.kept.push(false);
+      }
+    }
+    this.dropped = 0;
+    this.run.rr.push(x);
+    this.run.kept.push(true);
+  }
+
+  drop(): void {
+    this.dropped++;
+    if (this.dropped > this.bridge) this.close();
+  }
+
+  close(): void {
+    if (this.run.rr.length > 2) this.runs.push(this.run);
+    this.run = { rr: [], kept: [] };
+    this.dropped = 0;
+  }
+}
+
+/** The beats the step rule scores: a beat 200 ms or more from the last one is left out. */
+export const stepRuns: BeatRuns = (rrMs) => {
+  const builder = new RunBuilder(STEP_BRIDGE);
+  for (const x of rrMs) {
+    const last = builder.last();
+    if (inRrRange(x) && (last === null || Math.abs(x - last) < RR_MAX_STEP_MS)) builder.add(x);
+    else builder.drop();
+  }
+  builder.close();
+  return builder.runs;
+};
+
+/** The beats the stricter cleaning scores. */
+export const relativeRuns: BeatRuns = (rrMs) => {
+  const { accepted } = cleanRrRelative(rrMs);
+  const builder = new RunBuilder(RELATIVE_BRIDGE);
+  rrMs.forEach((x, i) => {
+    if (accepted[i] === true) builder.add(x);
+    else builder.drop();
+  });
+  builder.close();
+  return builder.runs;
+};
+
+function differenceAcf1(runs: readonly BeatRun[]): number | null {
+  const series: (number | null)[] = [];
+  let count = 0;
+  let sum = 0;
+  for (const { rr, kept } of runs) {
+    series.push(null);
+    for (let i = 1; i < rr.length; i++) {
+      if (kept[i] !== true || kept[i - 1] !== true) {
+        series.push(null);
+        continue;
+      }
+      const d = (rr[i] ?? 0) - (rr[i - 1] ?? 0);
+      series.push(d);
+      count++;
+      sum += d;
+    }
+  }
+  if (count === 0) return null;
+  const mean = sum / count;
+  let variance = 0;
+  let covariance = 0;
+  let prev: number | null = null;
+  for (const raw of series) {
+    const d = raw === null ? null : raw - mean;
+    if (d !== null) {
+      variance += d * d;
+      if (prev !== null) covariance += d * prev;
+    }
+    prev = d;
+  }
+  return variance > 0 ? covariance / variance : null;
+}
+
+const N = BEAT_TIMING_SEGMENT;
+const WINDOW = Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+const COS = Array.from({ length: N }, (_, i) => Math.cos((2 * Math.PI * i) / N));
+const SIN = Array.from({ length: N }, (_, i) => Math.sin((2 * Math.PI * i) / N));
+const FIRST_BIN = Math.ceil(BEAT_TIMING_BAND_FROM * N);
+const LAST_BIN = N / 2;
+
+function addSegment(run: readonly number[], from: number, power: Float64Array): void {
+  const centre = (N - 1) / 2;
+  let mean = 0;
+  for (let i = 0; i < N; i++) mean += (run[from + i] ?? 0) / N;
+  let slope = 0;
+  let spread = 0;
+  for (let i = 0; i < N; i++) {
+    slope += (i - centre) * (run[from + i] ?? 0);
+    spread += (i - centre) ** 2;
+  }
+  slope /= spread;
+  const x = WINDOW.map((w, i) => w * ((run[from + i] ?? 0) - mean - slope * (i - centre)));
+  for (let k = FIRST_BIN; k <= LAST_BIN; k++) {
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < N; i++) {
+      re += (x[i] ?? 0) * (COS[(k * i) % N] ?? 0);
+      im += (x[i] ?? 0) * (SIN[(k * i) % N] ?? 0);
+    }
+    power[k] = (power[k] ?? 0) + re * re + im * im;
+  }
+}
+
+function peakToMedian(runs: readonly BeatRun[]): number | null {
+  const power = new Float64Array(LAST_BIN + 1);
+  let segments = 0;
+  for (const { rr } of runs) {
+    for (let from = 0; from + N <= rr.length; from += N / 2) {
+      addSegment(rr, from, power);
+      segments++;
+    }
+  }
+  if (segments < BEAT_TIMING_MIN_SEGMENTS) return null;
+  const band = Array.from(power.subarray(FIRST_BIN)).sort((a, b) => a - b);
+  const middle = band[band.length >> 1] ?? 0;
+  const peak = band[band.length - 1] ?? 0;
+  return middle > 0 ? peak / middle : null;
+}
+
+function filledShare(runs: readonly BeatRun[]): number {
+  let filled = 0;
+  let total = 0;
+  for (const { kept } of runs) {
+    total += kept.length;
+    for (const k of kept) if (!k) filled++;
+  }
+  return total > 0 ? filled / total : 1;
+}
+
+export function beatTiming(runs: readonly BeatRun[]): BeatTiming | null {
+  if (filledShare(runs) > BEAT_TIMING_MAX_FILLED) return null;
+  const acf1 = differenceAcf1(runs);
+  if (acf1 === null) return null;
+  const peakRatio = peakToMedian(runs);
+  if (peakRatio === null) return null;
+  return { acf1, peakRatio, noisy: acf1 < BEAT_TIMING_MAX_ACF && peakRatio < BEAT_TIMING_MIN_PEAK };
+}
+
+function stretches(samples: readonly Sample[]): number[][] {
+  const out: number[][] = [];
+  let last = Number.NEGATIVE_INFINITY;
+  for (const s of samples) {
+    if (s.rr.length === 0) continue;
+    const current = out[out.length - 1];
+    if (current === undefined || s.t - last > MAX_SILENCE_S) out.push([...s.rr]);
+    else current.push(...s.rr);
+    last = s.t;
+  }
+  return out;
+}
+
+/**
+ * Whether the successive differences of a night are beat-timing error rather than heart rhythm.
+ *
+ * Independent errors make the differences alternate: their lag-1 autocorrelation is -0.5 when the error sits in the
+ * intervals and -2/3 when it sits in the beat times, whatever its size. Breathing at a slow heart rate can look the
+ * same (a rhythm of f cycles per beat gives cos 2 pi f), but it stands out as a line in the spectrum of the intervals,
+ * where errors are flat or rise slowly. The tiles are 5-minute windows that gave a value. One is noise only when the
+ * beats of both cleaning rules say so: the step rule leaves out premature beats, which look like errors, and the
+ * stricter cleaning keeps very large breathing swings, which the step rule cuts up. The night is noise when more than
+ * half of the tiles are. A tile that cannot be judged counts as good.
+ */
+export function noisyBeatTiming(tiles: readonly (readonly Sample[])[]): boolean {
+  if (tiles.length < BEAT_TIMING_MIN_TILES) return false;
+  const noisy = tiles.filter((tile) => {
+    const parts = stretches(tile);
+    return [stepRuns, relativeRuns].every((runsOf) => beatTiming(parts.flatMap((rr) => runsOf(rr)))?.noisy === true);
+  });
+  return noisy.length > tiles.length / 2;
+}
