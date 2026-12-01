@@ -1,4 +1,4 @@
-import { beatTiming } from './beatTiming';
+import { noisyBeatTiming, relativeRuns, stepRuns } from './beatTiming';
 import { cleanRr, cleanRrRelative, rmssd, rmssdAccepted, stepRejectedShare } from './rr';
 import { isValidHr, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
 import { RESTLESS_MIN_S, restlessThreshold } from './sleep';
@@ -88,10 +88,6 @@ export function rmssdSeries(samples: readonly Sample[], windowS: number): RmssdP
   return out;
 }
 
-function noisyBeats(slices: readonly (readonly Sample[])[]): boolean {
-  return beatTiming(slices.map((slice) => slice.flatMap((s) => s.rr)))?.noisy === true;
-}
-
 export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
   const guard = nightGuard(samples, night);
   if (guard !== null) return fail(guard, ALGO.hrv);
@@ -132,7 +128,7 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
   });
 
   const value = median(values);
-  if (values.length < HRV_MIN_WINDOWS || value === null || noisyBeats(slices)) return fail('low-coverage', ALGO.hrv);
+  if (values.length < HRV_MIN_WINDOWS || value === null || noisyBeatTiming(slices, stepRuns)) return fail('low-coverage', ALGO.hrv);
   return succeed(value, covered.seconds() / nightSeconds(night), ALGO.hrv);
 }
 
@@ -197,7 +193,7 @@ export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: n
   });
 
   const value = median(values);
-  if (values.length < HRV_MIN_WINDOWS || value === null || noisyBeats(slices)) return fail('low-coverage', algo);
+  if (values.length < HRV_MIN_WINDOWS || value === null || noisyBeatTiming(slices, relativeRuns)) return fail('low-coverage', algo);
   return succeed({ rmssd: value, rejectedShare: total > 0 ? 1 - kept / total : null }, covered.seconds() / nightSeconds(night), algo);
 }
 

@@ -1,10 +1,14 @@
-import { cleanRrRelative } from './rr';
+import { RR_MAX_STEP_MS, cleanRrRelative, inRrRange } from './rr';
+import type { Sample } from './types';
 
+export const BEAT_TIMING_BLOCK_S = 300;
 export const BEAT_TIMING_SEGMENT = 64;
-export const BEAT_TIMING_MIN_SEGMENTS = 20;
+export const BEAT_TIMING_MIN_SEGMENTS = 4;
+export const BEAT_TIMING_MIN_BLOCKS = 6;
 export const BEAT_TIMING_MAX_ACF = -0.35;
-export const BEAT_TIMING_MIN_PEAK = 3;
+export const BEAT_TIMING_MIN_PEAK = 4;
 export const BEAT_TIMING_BAND_FROM = 0.1;
+const MAX_SILENCE_S = 2;
 
 export interface BeatTiming {
   acf1: number;
@@ -12,21 +16,33 @@ export interface BeatTiming {
   noisy: boolean;
 }
 
-function acceptedRuns(rrMs: readonly number[]): number[][] {
-  const { accepted } = cleanRrRelative(rrMs);
+export type BeatRuns = (rrMs: readonly number[]) => number[][];
+
+function splitRuns(rrMs: readonly number[], joins: (i: number) => boolean): number[][] {
   const runs: number[][] = [];
   let run: number[] = [];
-  rrMs.forEach((x, i) => {
-    if (accepted[i] === true) {
-      run.push(x);
-      return;
-    }
+  const close = (): void => {
     if (run.length > 2) runs.push(run);
     run = [];
+  };
+  rrMs.forEach((x, i) => {
+    if (!joins(i)) close();
+    if (inRrRange(x)) run.push(x);
+    else close();
   });
-  if (run.length > 2) runs.push(run);
+  close();
   return runs;
 }
+
+/** The beats the step rule scores: a step of 200 ms or more is not a difference it uses. */
+export const stepRuns: BeatRuns = (rrMs) =>
+  splitRuns(rrMs, (i) => i === 0 || Math.abs((rrMs[i] ?? 0) - (rrMs[i - 1] ?? 0)) < RR_MAX_STEP_MS);
+
+/** The beats the stricter cleaning scores. */
+export const relativeRuns: BeatRuns = (rrMs) => {
+  const { accepted } = cleanRrRelative(rrMs);
+  return splitRuns(rrMs.map((x, i) => (accepted[i] === true ? x : Number.NaN)), () => true);
+};
 
 function differenceAcf1(runs: readonly (readonly number[])[]): number | null {
   let count = 0;
@@ -97,19 +113,51 @@ function peakToMedian(runs: readonly (readonly number[])[]): number | null {
   return middle > 0 ? peak / middle : null;
 }
 
+export function beatTiming(runs: readonly (readonly number[])[]): BeatTiming | null {
+  const acf1 = differenceAcf1(runs);
+  if (acf1 === null) return null;
+  const peakRatio = peakToMedian(runs);
+  if (peakRatio === null) return null;
+  return { acf1, peakRatio, noisy: acf1 < BEAT_TIMING_MAX_ACF && peakRatio < BEAT_TIMING_MIN_PEAK };
+}
+
+function blocks(slice: readonly Sample[]): number[][][] {
+  const out = new Map<number, number[][]>();
+  const origin = slice[0]?.t ?? 0;
+  let last = Number.NEGATIVE_INFINITY;
+  for (const s of slice) {
+    if (s.rr.length === 0) continue;
+    const index = Math.floor((s.t - origin) / BEAT_TIMING_BLOCK_S);
+    const stretches = out.get(index) ?? [];
+    const current = stretches[stretches.length - 1];
+    if (current === undefined || s.t - last > MAX_SILENCE_S) stretches.push([...s.rr]);
+    else current.push(...s.rr);
+    out.set(index, stretches);
+    last = s.t;
+  }
+  return [...out.values()];
+}
+
 /**
- * Whether a night's successive differences are beat-timing error rather than heart rhythm.
+ * Whether the successive differences of a night are beat-timing error rather than heart rhythm.
  *
  * Independent errors make the differences alternate: their lag-1 autocorrelation is -0.5 when the error sits in the
  * intervals and -2/3 when it sits in the beat times, whatever its size. Breathing at a slow heart rate can look the
  * same (a rhythm of f cycles per beat gives cos 2 pi f), but it stands out as a line in the spectrum of the intervals,
- * where errors are flat or rise slowly. A night is noisy only when the differences alternate and no line stands out.
- * Null: too few clean stretches to judge, and then nothing is held back.
+ * where errors are flat or rise slowly. Each 5-minute block is judged on the beats the calculation scores, so a noisy
+ * stretch or a drifting breathing rate does not speak for the night. A night is noisy when most of its blocks are.
+ * Blocks with too few clean stretches are not judged, and without enough judged blocks nothing is held back.
  */
-export function beatTiming(stretches: readonly (readonly number[])[]): BeatTiming | null {
-  const runs = stretches.flatMap((rr) => acceptedRuns(rr));
-  const acf1 = differenceAcf1(runs);
-  const peakRatio = peakToMedian(runs);
-  if (acf1 === null || peakRatio === null) return null;
-  return { acf1, peakRatio, noisy: acf1 < BEAT_TIMING_MAX_ACF && peakRatio < BEAT_TIMING_MIN_PEAK };
+export function noisyBeatTiming(slices: readonly (readonly Sample[])[], runsOf: BeatRuns): boolean {
+  let judged = 0;
+  let noisy = 0;
+  for (const slice of slices) {
+    for (const stretches of blocks(slice)) {
+      const timing = beatTiming(stretches.flatMap((rr) => runsOf(rr)));
+      if (timing === null) continue;
+      judged++;
+      if (timing.noisy) noisy++;
+    }
+  }
+  return judged >= BEAT_TIMING_MIN_BLOCKS && noisy > judged / 2;
 }
