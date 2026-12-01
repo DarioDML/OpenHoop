@@ -10,7 +10,7 @@ import { PAIR_AGAIN_KEY } from './bandIdentity';
 import { phoneBackupFiles } from './files';
 import type { BackupHost } from './flow';
 import { RESTORED_KEY } from './settings';
-import type { BackupView } from './view';
+import type { BackupView } from './state';
 
 export interface BackupLinks {
   app(): AppStore | null;

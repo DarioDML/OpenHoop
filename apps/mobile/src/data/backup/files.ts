@@ -7,8 +7,9 @@ import { uriToPath } from '@/lib/paths';
 
 import { saveDonationParts } from '../donation/files';
 import type { DatabaseFolder } from './databaseFiles';
-import type { BackupFile, BackupFiles, PickedFile, SaveResult } from './flow';
+import type { BackupFiles, SaveResult } from './flow';
 import { EXPORTED_DATABASE, HEADER_BYTES, extractDatabase, sourceKind } from './source';
+import type { BackupFile, PickedFile } from './state';
 
 const BACKUP_PREFIX = 'openhoop-backup-';
 const RESTORE_PREFIX = 'openhoop-restore-';

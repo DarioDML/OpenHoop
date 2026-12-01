@@ -1,9 +1,10 @@
-import { BackupError, SCHEMA_VERSION, openStore, type SqlDriver } from '@openhoop/core';
+import { BackupError, SCHEMA_VERSION, bindStore, openStore, type SqlDriver } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { adoptRestoredBand } from '@/data/backup/bandIdentity';
 import { FIRST_DATABASE, STAGING_DATABASE, commitStaging, openNewest, removeOthers } from '@/data/backup/databaseFiles';
 import { hasRoomFor, inspectSource, restoreFrom, stageRestore, type RestorePlan } from '@/data/backup/restore';
 
@@ -230,6 +231,26 @@ describe('a restore that is cut off', () => {
     expect(phone.folder.names()).not.toContain(STAGING_DATABASE);
     await phone.die();
     expect(await restarted(phone)).toMatchObject(OLD);
+  });
+});
+
+describe('pairing the band after a restore on another phone', () => {
+  it('moves the restored history to the new Bluetooth id in one step', async () => {
+    const phone = await phoneWith();
+    const store = bindStore(phone.current);
+    const row = await adoptRestoredBand(store, { bleId: 'new-phone-id', serial: 'S-1', model: 'MG' });
+    expect(row).toMatchObject({ id: 1, bleId: 'new-phone-id', ownerSince: 1000 });
+    expect(await store.getSetting('band.bleId')).toBe('new-phone-id');
+    expect((await store.listDevices()).map((device) => device.bleId)).toEqual(['new-phone-id']);
+    expect(await phone.current.all('SELECT COUNT(*) AS n FROM daily_metrics WHERE device_id = 1')).toEqual([{ n: 1 }]);
+  });
+
+  it('leaves everything as it is for another band', async () => {
+    const phone = await phoneWith();
+    const store = bindStore(phone.current);
+    expect(await adoptRestoredBand(store, { bleId: 'other', serial: 'S-9', model: 'MG' })).toBeNull();
+    expect(await store.getSetting('band.bleId')).toBe(OLD_BAND);
+    expect((await store.listDevices()).map((device) => device.bleId)).toEqual([OLD_BAND]);
   });
 });
 

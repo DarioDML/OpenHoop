@@ -4,9 +4,10 @@ import { mkdtempSync, rmSync, statSync, truncateSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { BackupFlow, REPLACE_ALL_DATA, backupFileName, type BackupFile, type BackupHost, type BackupState, type PickedFile, type SaveResult } from '@/data/backup/flow';
+import { BackupFlow, backupFileName, type BackupHost, type SaveResult } from '@/data/backup/flow';
 import { RESTORED_KEY } from '@/data/backup/settings';
 import type { SourceKind } from '@/data/backup/source';
+import { REPLACE_ALL_DATA, type BackupFile, type BackupState, type PickedFile } from '@/data/backup/state';
 import { EXPORT_SQL } from '@/data/backup/write';
 
 import { NEW_BAND, OLD_BAND, makeBackup, makePhone, type Fault, type TestPhone } from './support/restoreHost';

@@ -208,10 +208,11 @@ import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, seriali
 import { jetLagWakeOverrides } from './jetLag';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
 import { adoptRestoredBand, ownerSinceAfter, PAIR_AGAIN_KEY } from './backup/bandIdentity';
-import { BackupFlow, type BackupActions } from './backup/flow';
+import { BackupFlow } from './backup/flow';
 import { phoneBackupHost } from './backup/host';
 import { DONATION_FOLDER_KEY } from './backup/settings';
-import { NO_BACKUP, loadBackupFacts, type BackupView } from './backup/view';
+import { NO_BACKUP, type BackupActions, type BackupView } from './backup/state';
+import { loadBackupFacts } from './backup/view';
 import { newestChanged } from './bodyComposition';
 import { demoHistoryDays } from './demoHistory';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
