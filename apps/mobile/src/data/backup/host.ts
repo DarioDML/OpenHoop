@@ -1,0 +1,69 @@
+import { BACKUP_MADE_AT_KEY, storageStats } from '@openhoop/core';
+
+import { todayIsoDate } from '@/lib/dates';
+import { restartApp } from '@/lib/restartApp';
+
+import { databaseFolder, forgetAppStore, keepingStaging, openStagingDatabase, type AppStore } from '../appStore';
+import { openMemoryDriver } from '../expoSqliteDriver';
+import { SETTING_KEYS } from '../settingsCodec';
+import { PAIR_AGAIN_KEY } from './bandIdentity';
+import { phoneBackupFiles } from './files';
+import type { BackupHost } from './flow';
+import { RESTORED_KEY } from './settings';
+import type { BackupView } from './view';
+
+export interface BackupLinks {
+  app(): AppStore | null;
+  exclusive<T>(task: () => Promise<T>): Promise<T>;
+  settle(): Promise<void>;
+  quiesce(): Promise<void>;
+  closed(): void;
+  publish(change: Partial<BackupView>): void;
+}
+
+export function phoneBackupHost(links: BackupLinks): BackupHost {
+  const saveSetting = async (key: string, value: string): Promise<void> => {
+    await links.app()?.store.setSetting(key, value);
+  };
+  return {
+    driver: () => links.app()?.driver ?? null,
+    exclusive: (task) => links.exclusive(() => keepingStaging(task)),
+    settle: links.settle,
+    files: phoneBackupFiles,
+    restore: {
+      get folder() {
+        return databaseFolder();
+      },
+      openScratch: openMemoryDriver,
+      openStaging: openStagingDatabase,
+      quiesce: links.quiesce,
+      closeCurrent: async () => {
+        const app = links.app();
+        links.closed();
+        forgetAppStore();
+        await app?.driver.close();
+      },
+      restart: restartApp,
+    },
+    databaseBytes: async () => {
+      const app = links.app();
+      return app === null ? 0 : ((await storageStats(app.driver)).databaseBytes ?? 0);
+    },
+    currentBleId: async () => {
+      const app = links.app();
+      if (app === null || (await app.store.getSetting(PAIR_AGAIN_KEY)) === '1') return null;
+      return app.store.getSetting(SETTING_KEYS.bandBleId);
+    },
+    noteBackup: async (madeAt) => {
+      await saveSetting(BACKUP_MADE_AT_KEY, String(madeAt));
+      links.publish({ lastAt: madeAt });
+    },
+    clearRestored: async () => {
+      await saveSetting(RESTORED_KEY, '');
+      links.publish({ restored: null, restoreUndone: false });
+    },
+    nowS: () => Math.floor(Date.now() / 1000),
+    today: todayIsoDate,
+    publish: (state) => links.publish({ state }),
+  };
+}

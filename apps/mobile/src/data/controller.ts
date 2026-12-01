@@ -207,6 +207,11 @@ import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, rearmDue, smartWakeDecis
 import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, serializeSmartWakeLog, type SmartRingReason } from './smartWakeLog';
 import { jetLagWakeOverrides } from './jetLag';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
+import { adoptRestoredBand, ownerSinceAfter, PAIR_AGAIN_KEY } from './backup/bandIdentity';
+import { BackupFlow, type BackupActions } from './backup/flow';
+import { phoneBackupHost } from './backup/host';
+import { DONATION_FOLDER_KEY } from './backup/settings';
+import { NO_BACKUP, loadBackupFacts, type BackupView } from './backup/view';
 import { newestChanged } from './bodyComposition';
 import { demoHistoryDays } from './demoHistory';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
@@ -365,6 +370,7 @@ export interface Snapshot {
   ecgLive: EcgLiveState;
   rawLive: RawLiveState;
   motion: MotionState;
+  backup: BackupView;
 }
 
 interface Connection {
@@ -387,7 +393,7 @@ export interface SyncTimings {
   chunks: number;
 }
 
-const SYNC_FAILURES_NOT_ALERTED = new Set<TranslationKey>(['error.noBandPaired', 'error.ownerSinceMissing']);
+const SYNC_FAILURES_NOT_ALERTED = new Set<TranslationKey>(['error.noBandPaired', 'error.ownerSinceMissing', 'error.bandPairAgain']);
 
 const IDLE_LIVE: LiveState = { active: false, heartRate: null, lastRrMs: null, updatedAt: null, dayLoad: null };
 const BUZZ_LOOPS: Readonly<Record<BandBuzz, number>> = { test: TEST_BUZZ_LOOPS, target: TEST_BUZZ_LOOPS, top: WARN_BUZZ_LOOPS, find: FIND_BAND_LOOPS };
@@ -448,8 +454,6 @@ function toModel(text: string | null): BandModel | null {
   if (/5\.0/.test(text)) return '5.0';
   return null;
 }
-
-const DONATION_FOLDER_KEY = 'donation.folderUri';
 
 function removeWorkspace(uri: string): void {
   try {
@@ -553,6 +557,7 @@ export class AppController {
       ecgLive: IDLE_ECG,
       rawLive: IDLE_RAW_LIVE,
       motion: { highRate: false, bandRecording: false, sets: {} },
+      backup: NO_BACKUP,
     };
   }
 
@@ -651,7 +656,8 @@ export class AppController {
       this.fail(error instanceof AppError ? error : new AppError('error.storage', undefined, { cause: error }));
       return;
     }
-    const { store } = this.app;
+    const { store, restoreUndone } = this.app;
+    this.patchBackup({ restoreUndone });
     await this.activityStore().purgeDeleted(null);
     const language = parseLanguage(await store.getSetting(SETTING_KEYS.language)) ?? this.snapshot.settings.language;
     const dataSource = parseDataSource(await store.getSetting(SETTING_KEYS.dataSource));
@@ -825,6 +831,7 @@ export class AppController {
     this.batteryPack = null;
     this.bandStatus = null;
     this.hrBroadcast = null;
+    this.patchBackup(await loadBackupFacts(store));
     await this.signals.load(store, bleId);
     let armed: ArmedAlarm | null = null;
     let alarmEvents: AlarmView['events'] = [];
@@ -1000,6 +1007,8 @@ export class AppController {
       await transport.connect(bleId);
       if ((await transport.bond()) === 'refused') throw new BleError('bond-refused');
       const info = await readDeviceInformation(transport);
+      const afterRestore = this.snapshot.backup.pairAgain && source === 'band';
+      const known = existing ?? (afterRestore ? await adoptRestoredBand(store, { bleId, serial: info.serial, model: toModel(info.model) }) : null);
       const logged = loggedTransport(transport);
       const session = new Session(logged, { now: () => Date.now(), ...(isIos() && source === 'band' ? { helloTimeoutMs: IOS_PAIRING_WAIT_MS } : {}) });
       session.onPacket((packet, raw) => {
@@ -1009,12 +1018,12 @@ export class AppController {
       const hello = await session.open();
       const row = await store.upsertDevice({
         bleId,
-        name: source === 'demo' ? 'WHOOP SIM' : (info.model ?? existing?.name ?? null),
-        model: toModel(info.model) ?? existing?.model ?? null,
+        name: source === 'demo' ? 'WHOOP SIM' : (info.model ?? known?.name ?? null),
+        model: toModel(info.model) ?? known?.model ?? null,
         firmware: formatFirmware(hello.firmware),
-        serial: info.serial ?? existing?.serial ?? null,
-        ownerSince,
-        configSnapshot: existing?.configSnapshot ?? null,
+        serial: info.serial ?? known?.serial ?? null,
+        ownerSince: afterRestore ? ownerSinceAfter(ownerSince, known?.ownerSince ?? null) : ownerSince,
+        configSnapshot: known?.configSnapshot ?? null,
       });
       this.deviceRow = row;
       if (row.ownerSince !== null) {
@@ -1053,6 +1062,7 @@ export class AppController {
     await this.dropConnection();
     const bleId = await this.activeBleId();
     if (bleId === null) throw new AppError('error.noBandPaired');
+    if (this.snapshot.backup.pairAgain && this.snapshot.settings.dataSource === 'band') throw new AppError('error.bandPairAgain');
     const ownerSince =
       this.deviceRow === null && this.snapshot.settings.dataSource === 'demo'
         ? (ownerSinceToUnix(isoDaysAgo(nowSeconds(), DEMO_OWNER_SINCE_DAYS, deviceTzOffsetS(new Date())), deviceTzOffsetS(new Date())))
@@ -1253,13 +1263,36 @@ export class AppController {
       await this.signals.atPairing(store, bandId);
       try {
         const conn = await this.openConnection(bandId, ownerSinceUnix);
-        if (this.snapshot.settings.dataSource === 'band') await store.setSetting(SETTING_KEYS.bandBleId, bandId);
+        if (this.snapshot.settings.dataSource === 'band') {
+          await store.setSetting(SETTING_KEYS.bandBleId, bandId);
+          await store.setSetting(PAIR_AGAIN_KEY, '');
+        }
         await this.loadActiveDevice();
         await this.probe(conn);
       } catch (error) {
         throw toAppError(error);
       }
     });
+
+  private patchBackup(change: Partial<BackupView>): void {
+    this.patch({ backup: { ...this.snapshot.backup, ...change } });
+  }
+
+  private readonly backupFlow: BackupActions = new BackupFlow(
+    phoneBackupHost({
+      app: () => this.app,
+      exclusive: (task) => this.exclusive(task),
+      settle: async () => {
+        await this.stopLiveInternal();
+        await this.streams.releaseAll();
+      },
+      quiesce: () => this.dropConnection(),
+      closed: () => {
+        this.app = null;
+      },
+      publish: (change) => this.patchBackup(change),
+    }),
+  );
 
   private async stopLiveInternal(): Promise<void> {
     const abort = this.liveAbort;
@@ -2959,7 +2992,7 @@ export class AppController {
   saveDonation = async (built: BuiltDonation): Promise<SaveOutcome> => {
     const app = this.requireApp();
     const platform = Platform.OS === 'ios' ? 'ios' : 'android';
-    const remembered = platform === 'android' ? await app.store.getSetting(DONATION_FOLDER_KEY) : null;
+    const remembered = platform === 'android' ? (await app.store.getSetting(DONATION_FOLDER_KEY)) || null : null;
     const outcome = await saveDonationParts(
       new Directory(built.workspaceUri),
       built.parts.map((part) => part.fileName),
@@ -3011,6 +3044,7 @@ export class AppController {
       saveDonation: this.saveDonation,
       shareDonationPart: this.shareDonationPart,
       discardDonation: this.discardDonation,
+      backupActions: this.backupFlow,
       updateProfile: this.updateProfile,
       setAlgoChoice: this.setAlgoChoice,
       previewCalculation: this.previewCalculation,

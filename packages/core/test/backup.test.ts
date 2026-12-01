@@ -175,7 +175,10 @@ describe('copyBackup', () => {
     });
     const target = join(dir, 'target.db');
     const driver = await attached(path, target);
-    await copyBackup(driver, 'source', SCHEMA_VERSION);
+    const progress: [number, number][] = [];
+    await copyBackup(driver, 'source', SCHEMA_VERSION, (done, total) => progress.push([done, total]));
+    const total = progress.length - 1;
+    expect(progress).toEqual(Array.from({ length: total + 1 }, (_, done) => [done, total]));
     expect(await dump(driver, 'main')).toEqual(await dump(driver, 'source'));
     expect(await driver.all("SELECT seq FROM main.sqlite_sequence WHERE name = 'strength_exercises'")).toEqual([{ seq: 9 }]);
     await closeAll();

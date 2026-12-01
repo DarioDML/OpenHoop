@@ -168,11 +168,12 @@ export async function inspectBackup(scratch: SqlDriver, schema: string): Promise
   });
 }
 
-async function copyRows(target: SqlDriver, schema: string): Promise<void> {
+async function copyRows(target: SqlDriver, schema: string, onProgress: (done: number, total: number) => void): Promise<void> {
   await target.exec('PRAGMA foreign_keys = OFF');
   await target.transaction(async (tx) => {
     const tables = await tx.all<{ name: string }>("SELECT name FROM main.sqlite_master WHERE type = 'table' AND substr(name, 1, 7) <> 'sqlite_' ORDER BY name");
-    for (const { name } of tables) {
+    for (const [index, { name }] of tables.entries()) {
+      onProgress(index, tables.length);
       const columns = (await columnsOf(tx, 'main', name)).map((column) => quoted(column.name)).join(', ');
       await tx.run(`INSERT INTO main.${quoted(name)} (${columns}) SELECT ${columns} FROM ${schema}.${quoted(name)}`);
     }
@@ -185,6 +186,7 @@ async function copyRows(target: SqlDriver, schema: string): Promise<void> {
       );
     }
     if ((await tx.all('PRAGMA main.foreign_key_check')).length > 0) throw new BackupError('damaged');
+    onProgress(tables.length, tables.length);
   });
   await target.exec('PRAGMA foreign_keys = ON');
 }
@@ -197,12 +199,12 @@ function isBadData(error: unknown): boolean {
  * Fills an empty database from an attached backup. The tables come from this app's own migrations and only rows are
  * copied, so nothing in the file's schema is ever run.
  */
-export async function copyBackup(target: SqlDriver, schema: string, version: number): Promise<void> {
+export async function copyBackup(target: SqlDriver, schema: string, version: number, onProgress: (done: number, total: number) => void = () => undefined): Promise<void> {
   const name = checkedSchema(schema);
   if (!Number.isInteger(version) || version < 1 || version > SCHEMA_VERSION) throw new BackupError('not-openhoop');
   await migrate(target, version);
   try {
-    await copyRows(target, name);
+    await copyRows(target, name, onProgress);
   } catch (error) {
     throw isBadData(error) ? new BackupError('damaged', { cause: error }) : error;
   }
