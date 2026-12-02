@@ -23,9 +23,9 @@ describe('the Today layout moves to the new order once', () => {
     expect(data.homeLayoutVersion).toBe(HOME_LAYOUT_VERSION);
   });
 
-  it('leaves another saved order alone, with the version set', () => {
+  it('leaves another saved order alone apart from adding What stood out after the brief, with the version set', () => {
     const data = parseUserData(savedBefore(['week', 'summary', 'brief']));
-    expect(data.homeSections).toEqual(['week', 'summary', 'brief']);
+    expect(data.homeSections).toEqual(['week', 'summary', 'brief', 'stoodOut']);
     expect(data.homeLayoutVersion).toBe(HOME_LAYOUT_VERSION);
   });
 

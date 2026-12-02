@@ -277,7 +277,7 @@ export function parseUserData(raw: string | null): UserData {
     dashboardTiles: tiles.length > 0 ? tiles : base.dashboardTiles,
     previousDashboardTiles: previous && previous.length > 0 ? previous : null,
     homeSections: Array.isArray(parsed.homeSections) ? sections : base.homeSections,
-    homeLayoutVersion: HOME_LAYOUT_VERSION,
+    homeLayoutVersion: Math.max(layoutVersion ?? HOME_LAYOUT_VERSION, HOME_LAYOUT_VERSION),
     previousHomeSections: previousSections,
     notifications: {
       enabled: notifications.enabled === true,
