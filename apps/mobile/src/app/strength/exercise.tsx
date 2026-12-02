@@ -17,6 +17,7 @@ import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
 import { StrengthPage, useStrengthLabels } from '@/ui/strength/parts';
 import { spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
 
 const SHOWN_ENTRIES = 10;
 
@@ -191,11 +192,7 @@ export default function StrengthExerciseScreen() {
             ) : null}
           </>
         )}
-        <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>
-          <AppText variant="caption" muted style={{ flex: 1 }}>
-            {t('strength.exercise.rmNote')}
-          </AppText>
-        </View>
+        <LevelLine level="C" text={t('strength.exercise.rmNote')} testID="exercise-rm-note" />
       </Card>
 
       <StatRow>

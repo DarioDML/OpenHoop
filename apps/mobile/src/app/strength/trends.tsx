@@ -31,6 +31,7 @@ import { GridTile, StatGrid } from '@/ui/StatGrid';
 import { MuscleLoadRows, StrengthPage, todayIso, useStrengthLabels } from '@/ui/strength/parts';
 import { ValueBars } from '@/ui/ValueBars';
 import { spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
 
 function monthLabel(day: string, language: 'en' | 'nl'): string {
   const [y, m] = day.split('-').map(Number);
@@ -202,11 +203,7 @@ export default function StrengthTrendsScreen() {
           </Section>
           <Section title={t('strength.trends.muscles')}>
             <Card testID="trends-muscles">
-              <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>
-                <AppText variant="caption" muted style={{ flex: 1 }}>
-                  {t('strength.trends.musclesBody')}
-                </AppText>
-              </View>
+              <LevelLine level="C" text={t('strength.trends.musclesBody')} testID="trends-muscles-note" />
               <MuscleLoadRows rows={muscleTotals} testID="trends-muscle-rows" />
             </Card>
           </Section>

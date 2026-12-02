@@ -70,7 +70,8 @@ describe('cycle screen', () => {
     expect(screen.getByTestId('cycle-next-day')).toHaveTextContent('2026-11-27');
     expect(screen.getByTestId('cycle-next-value')).toHaveTextContent('In 2 days');
     expect(screen.getByTestId('cycle-basis')).toHaveTextContent(/Cycles used: 2/);
-    expect(screen.getByTestId('cycle-temp-note')).toHaveTextContent(/Raw data, not interpreted/);
+    expect(screen.getByTestId('cycle-temp-note')).toHaveTextContent(/^Measured\. .*Raw data, not interpreted/);
+    expect(screen.getByTestId('cycle-overview-note')).toHaveTextContent(/^Raw\. /);
   });
 
   it('places today on the phase wheel and labels everything as an estimate', async () => {

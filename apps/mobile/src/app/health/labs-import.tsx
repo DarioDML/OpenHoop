@@ -26,6 +26,7 @@ import { Button, Field, Segmented, Toggle } from '@/ui/controls';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { markerName } from '@/ui/health/labsText';
 import { spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
 
 type Method = 'device' | 'claude';
 type PickError = Exclude<PickOutcome['status'], 'picked' | 'cancelled'>;
@@ -365,11 +366,7 @@ function ReviewList({ rows, dropped, invalid, notice, saving, onChange, onDay, o
       ) : null}
       {folded && showOthers ? others.map(card) : null}
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-          <AppText variant="caption" muted style={{ flex: 1 }}>
-            {t('health.labsImport.review.enteredNote')}
-          </AppText>
-        </View>
+        <LevelLine level="D" text={t('health.labsImport.review.enteredNote')} testID="labs-import-entered-note" />
         {notice !== null ? (
           <AppText variant="body" color={colors.negative} testID="labs-import-notice">
             {notice}

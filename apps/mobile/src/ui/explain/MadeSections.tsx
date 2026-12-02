@@ -1,11 +1,13 @@
-import { STAGE_VALIDATION } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, READINESS_NIGHTS, READINESS_V2_NIGHTS, SKIN_V2_NIGHTS, STAGE_VALIDATION } from '@openhoop/analytics';
 import type { DayRecord, Derived } from '@openhoop/core';
+import { SKIN_BASELINE_NIGHTS } from '@openhoop/core/calculations';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { compareWithOfficial, type AccuracyMetric } from '@/data/accuracy';
 import type { CalculationOption } from '@/data/calculationChoice';
 import { useAppData } from '@/data/context';
+import { mainNightSpan } from '@/data/dailyDerived';
 import { baselineAt, BASELINE_DAYS, type MetricKey } from '@/data/derived';
 import type { TermId } from '@/data/terms';
 import type { Language, ParityLevel } from '@/data/types';
@@ -76,7 +78,28 @@ export function termDerived(term: TermId, day: DayRecord): Derived | null {
   }
 }
 
-const USUAL_KEY: Partial<Record<TermId, MetricKey>> = { hrv: 'hrv', restingHr: 'restingHr', respiratoryRate: 'respiratoryRate', spo2: 'spo2', skinTemp: 'skinTemp', skinTempChange: 'skinTemp', sleepScore: 'sleepScore' };
+const USUAL_KEY: Partial<Record<TermId, MetricKey>> = { hrv: 'hrv', restingHr: 'restingHr', respiratoryRate: 'respiratoryRate', spo2: 'spo2', skinTemp: 'skinTemp', sleepScore: 'sleepScore' };
+
+/** Terms worked out from the night's recording; their certainty is how much of the time in bed the band recorded. */
+const NIGHT_TERMS: readonly TermId[] = ['hrv', 'beatQuality', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp', 'skinTempChange', 'sleepScore', 'readiness', 'stages', 'restorative', 'latency', 'disturbances'];
+
+/** What each calculation's own coverage counts, where it counts time or readings at all. */
+const COVERAGE_LINE: Partial<Record<TermId, TranslationKey>> = {
+  hrv: 'made.measured.windows',
+  beatQuality: 'made.measured.windows',
+  restingHr: 'made.measured.windows',
+  respiratoryRate: 'made.measured.breathing',
+  spo2: 'made.measured.oxygen',
+  skinTemp: 'made.measured.temperature',
+  skinTempChange: 'made.measured.temperature',
+};
+
+/** Calculations that leave unusual nights out, and over how many usable nights. */
+const LEAVES_OUT: Readonly<Record<string, number>> = {
+  [ALGO.readiness]: READINESS_NIGHTS,
+  [CANDIDATE_ALGO.readiness]: READINESS_V2_NIGHTS,
+  [CANDIDATE_ALGO.skinTemp]: SKIN_V2_NIGHTS,
+};
 
 const STAGE_TERMS: readonly TermId[] = ['stages', 'restorative', 'latency', 'disturbances'];
 
@@ -123,42 +146,91 @@ function percent(value: number): number {
   return Math.round(value * 100);
 }
 
-function measuredText(t: TFunction, term: TermId, day: DayRecord | undefined, derived: Derived | null, night: boolean): string | null {
+/** The share of the time in bed the band recorded, from the night's recorded stretches; null when they are not stored. */
+export function recordedShare(day: DayRecord): number | null {
+  const span = mainNightSpan(day);
+  const runs = day.sleep.stateRuns;
+  if (span === null || runs === undefined || runs.length === 0) return null;
+  const length = span.offset - span.onset;
+  if (length <= 0) return null;
+  let covered = 0;
+  for (const [start, end] of runs) covered += Math.max(0, Math.min(end, span.offset) - Math.max(start, span.onset));
+  return Math.min(1, covered / length);
+}
+
+function measuredText(t: TFunction, term: TermId, day: DayRecord | undefined, derived: Derived | null): string | null {
   if (day === undefined) return null;
-  if (STAGE_TERMS.includes(term)) {
-    const coverage = day.sleep.stages?.coverage ?? null;
-    return coverage === null ? null : t('made.measured.stages', { pct: percent(coverage) });
-  }
   if (term === 'load' || term === 'validMinutes' || term === 'loadDose') {
     return day.loadValidMinutes === undefined ? null : t('made.measured.minutes', { minutes: day.loadValidMinutes });
   }
-  const coverage = derived?.coverage ?? null;
-  if (coverage === null) return null;
-  return t(night ? 'made.measured.night' : 'made.measured.day', { pct: percent(coverage) });
+  if (!NIGHT_TERMS.includes(term)) return null;
+  const recorded = recordedShare(day);
+  const parts = [recorded === null ? null : t('made.measured.recorded', { pct: percent(recorded) })];
+  if (STAGE_TERMS.includes(term)) {
+    const coverage = day.sleep.stages?.coverage ?? null;
+    parts.push(coverage === null ? null : t('made.measured.stages', { pct: percent(coverage) }));
+  } else {
+    const line = COVERAGE_LINE[term];
+    const coverage = derived?.coverage ?? null;
+    parts.push(line === undefined || coverage === null ? null : t(line, { pct: percent(coverage) }));
+  }
+  const text = parts.filter((part): part is string => part !== null);
+  return text.length === 0 ? null : text.join(' ');
+}
+
+/** Unusual nights among the ones a calculation looked back over; zero for calculations that use every night. */
+function unusualLeftOut(term: TermId, days: readonly DayRecord[], index: number, derived: Derived | null): number {
+  const earlier = days.slice(0, Math.max(0, index));
+  if (term === 'readiness') {
+    const window = derived === null ? undefined : LEAVES_OUT[derived.algo];
+    if (window === undefined) return 0;
+    let kept = 0;
+    let flagged = 0;
+    for (let i = earlier.length - 1; i >= 0 && kept < window; i--) {
+      const night = earlier[i];
+      if (night === undefined || night.hrv.value === null || night.sleep.score.value === null || night.restingHr.value === null) continue;
+      if (night.offNight?.flagged === true) flagged++;
+      else kept++;
+    }
+    return flagged;
+  }
+  if (term === 'skinTempChange') {
+    const window = derived === null ? undefined : LEAVES_OUT[derived.algo];
+    return window === undefined ? 0 : earlier.slice(-window).filter((d) => d.offNight?.flagged === true && d.skinTempC.value !== null).length;
+  }
+  if (USUAL_KEY[term] === undefined) return 0;
+  return days.slice(Math.max(0, index - BASELINE_DAYS), index).filter((d) => d.offNight?.flagged === true).length;
 }
 
 function leftOutText(t: TFunction, language: Language, term: TermId, days: readonly DayRecord[], index: number, derived: Derived | null): string | null {
   const day = days[index];
   if (day === undefined) return null;
+  const parts: (string | null)[] = [];
   if (term === 'hrv' || term === 'beatQuality') {
     const share = day.hrvBeatsRejected?.value ?? null;
-    const coverage = day.hrv.coverage;
-    const beats = share === null ? (day.hrvBeatsRejected === undefined || day.hrvBeatsRejected === null ? null : t('made.left.beatsUnknown')) : t('made.left.beats', { pct: formatNumber(share * 100, 1, language) });
-    const gap = coverage === null || coverage >= 1 ? null : t('made.left.signal', { pct: percent(1 - coverage) });
-    const parts = [beats, gap].filter((part): part is string => part !== null);
-    return parts.length === 0 ? null : parts.join(' ');
+    parts.push(share === null ? (day.hrvBeatsRejected === undefined || day.hrvBeatsRejected === null ? null : t('made.left.beatsUnknown')) : t('made.left.beats', { pct: formatNumber(share * 100, 1, language) }));
   }
-  if (term === 'readiness' || USUAL_KEY[term] !== undefined) {
-    const from = Math.max(0, index - BASELINE_DAYS);
-    const unusual = days.slice(from, index).filter((d) => d.offNight?.flagged === true).length;
-    return unusual === 0 ? null : t(countKey(unusual, 'made.left.unusualOne', 'made.left.unusual'), { count: unusual });
-  }
-  if (derived?.coverage !== null && derived?.coverage !== undefined && derived.coverage < 1) return t('made.left.signal', { pct: percent(1 - derived.coverage) });
-  return null;
+  if (term === 'spo2' && derived?.coverage !== null && derived?.coverage !== undefined && derived.coverage < 1) parts.push(t('made.left.oxygen', { pct: percent(1 - derived.coverage) }));
+  const unusual = unusualLeftOut(term, days, index, derived);
+  if (unusual > 0) parts.push(t(countKey(unusual, 'made.left.unusualOne', 'made.left.unusual'), { count: unusual }));
+  const text = parts.filter((part): part is string => part !== null);
+  return text.length === 0 ? null : text.join(' ');
 }
 
-function setAgainstText(t: TFunction, term: TermId, days: readonly DayRecord[], index: number, format: (value: number) => string): string | null {
+/** The skin temperature a night's change is measured from: the mean of the last nights in version 1, the median without unusual nights in version 2. */
+function skinBaselineText(t: TFunction, days: readonly DayRecord[], index: number, derived: Derived | null): string {
+  const earlier = days.slice(0, Math.max(0, index));
+  if (derived?.algo === CANDIDATE_ALGO.skinTemp) {
+    const count = earlier.slice(-SKIN_V2_NIGHTS).filter((d) => d.offNight?.flagged !== true && d.skinTempC.value !== null).length;
+    return t('made.against.skinMedian', { count });
+  }
+  const count = Math.min(SKIN_BASELINE_NIGHTS, earlier.filter((d) => d.skinTempC.value !== null).length);
+  return t('made.against.skinMean', { count });
+}
+
+function setAgainstText(t: TFunction, term: TermId, days: readonly DayRecord[], index: number, derived: Derived | null, format: (value: number) => string): string | null {
   if (term === 'readiness') return t('made.against.readiness');
+  if (term === 'skinTempChange') return derived?.value === null || derived === null ? t('made.against.learning') : skinBaselineText(t, days, index, derived);
   const key = USUAL_KEY[term];
   if (key === undefined) return null;
   const baseline = baselineAt(days, index, key);
@@ -173,23 +245,22 @@ interface MadeProps {
   extraLines?: readonly string[];
   inUse: CalculationOption | null;
   basis: string | null;
-  night: boolean;
   format: (value: number) => string;
   exportFile?: MethodExport;
   onChange: (() => void) | null;
 }
 
 /** How a value was made, as steps: what the band measured, what was left out, how it was worked out, what it was set against. */
-export function MadeCard({ term, index, method, extraLines = [], inUse, basis, night, format, exportFile, onChange }: MadeProps): ReactElement {
+export function MadeCard({ term, index, method, extraLines = [], inUse, basis, format, exportFile, onChange }: MadeProps): ReactElement {
   const { t, language } = useT();
   const { days, device } = useAppData();
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<'idle' | 'empty' | 'failed'>('idle');
   const day = days[index];
   const derived = day === undefined ? null : termDerived(term, day);
-  const measured = measuredText(t, term, day, derived, night);
+  const measured = measuredText(t, term, day, derived);
   const leftOut = leftOutText(t, language, term, days, index, derived);
-  const against = setAgainstText(t, term, days, index, format);
+  const against = setAgainstText(t, term, days, index, derived, format);
   const latest = index === days.length - 1;
   const made = latest && device.lastSyncAt !== null && day !== undefined ? t('made.when', { time: formatClock(device.lastSyncAt, day.tzOffsetS) }) : t('made.whenDay');
   const runExport = async (): Promise<void> => {
@@ -283,11 +354,10 @@ export function CertainCard({ term, level, index, notes, night }: CertainProps):
   const { colors } = useTheme();
   const { days, vendorData, userData } = useAppData();
   const day = days[index];
-  const derived = day === undefined ? null : termDerived(term, day);
   const metric = ACCURACY_OF[term] ?? null;
   const comparison = useMemo(() => (metric === null || !userData.vendorUse.accuracy ? null : (compareWithOfficial(days, vendorData).find((c) => c.metric === metric) ?? null)), [metric, days, vendorData, userData.vendorUse.accuracy]);
-  const coverage = STAGE_TERMS.includes(term) ? (day?.sleep.stages?.coverage ?? null) : (derived?.coverage ?? null);
-  const thisOne = coverage === null ? null : t(coverage >= 0.6 ? (night ? 'made.certain.enoughNight' : 'made.certain.enoughDay') : night ? 'made.certain.thinNight' : 'made.certain.thinDay', { pct: percent(coverage) });
+  const recorded = day === undefined || !NIGHT_TERMS.includes(term) ? null : recordedShare(day);
+  const thisOne = recorded === null ? null : t(recorded >= 0.6 ? 'made.certain.recordedEnough' : 'made.certain.recordedThin', { pct: percent(recorded) });
   const unit = metric === null ? null : ACCURACY_UNIT[metric];
   const checked =
     metric === null

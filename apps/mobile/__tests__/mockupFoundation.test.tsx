@@ -17,7 +17,7 @@ import {
 import { CoachAsk } from '@/ui/CoachAsk';
 import { RadioRow } from '@/ui/controls';
 import { ChartLegend, DualLineChart } from '@/ui/DualLineChart';
-import { LevelNote } from '@/ui/LevelNote';
+import { LevelLine, LevelNote } from '@/ui/LevelNote';
 import { SheetScreen } from '@/ui/SheetScreen';
 import { ActionTile } from '@/ui/Tiles';
 import { ValueBars } from '@/ui/ValueBars';
@@ -191,6 +191,15 @@ describe('LevelNote', () => {
     expect(screen.getByTestId('note-title')).toHaveTextContent('Worked out');
     expect(screen.queryByText('B')).toBeNull();
     expect(screen.queryByLabelText(/Level B/)).toBeNull();
+  });
+});
+
+describe('LevelLine', () => {
+  it('puts the level in words before a note inside a card, never the letter', async () => {
+    await render(withAppData(<LevelLine level="C" text="An estimate from your sets." testID="line" />));
+    expect(screen.getByTestId('line')).toHaveTextContent('Estimated. An estimate from your sets.');
+    expect(screen.getByTestId('line').props.accessibilityLabel).toBe('Estimated. An estimate from your sets.');
+    expect(screen.queryByText('C')).toBeNull();
   });
 });
 

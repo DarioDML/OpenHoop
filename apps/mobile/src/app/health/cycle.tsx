@@ -39,7 +39,8 @@ import { MetricName } from '@/ui/explain/MetricName';
 import { CycleWheel } from '@/ui/health/CycleWheel';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { useLayout } from '@/ui/layout';
-import { LevelNote } from '@/ui/LevelNote';
+import { LevelLine, LevelNote } from '@/ui/LevelNote';
+import { PARITY } from '@/ui/parity';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -344,11 +345,7 @@ export default function CycleScreen() {
               {t('health.cycle.stat.skipped', { count: stats.skippedGaps, min: CYCLE_LIMITS.minCycleDays, max: CYCLE_LIMITS.maxCycleDays })}
             </AppText>
           ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-            <AppText variant="caption" muted style={{ flex: 1 }}>
-              {t('health.cycle.overview.note')}
-            </AppText>
-          </View>
+          <LevelLine level="D" text={t('health.cycle.overview.note')} testID="cycle-overview-note" />
         </Card>
 
         <Card testID="cycle-next">
@@ -403,11 +400,7 @@ export default function CycleScreen() {
           <AppText variant="caption" muted>
             {t('health.cycle.timeline.legendPeriod')}
           </AppText>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-            <AppText variant="caption" muted style={{ flex: 1 }} testID="cycle-temp-note">
-              {t('health.cycle.timeline.legendTemp')}
-            </AppText>
-          </View>
+          <LevelLine level={PARITY.skinTemp} text={t('health.cycle.timeline.legendTemp')} testID="cycle-temp-note" />
         </Card>
       </Section>
 

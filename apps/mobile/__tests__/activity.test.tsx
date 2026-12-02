@@ -269,7 +269,7 @@ describe('steps', () => {
     await render(withAppData(<StepsScreen />, 'en', { days: shown, healthConnect }));
     expect(screen.getByText(/^6\D?543$/).props.testID).toBe('steps-today');
     expect(screen.getByTestId('steps-today-source').props.children).toBe('From Health Connect (Samsung Health)');
-    expect(screen.getByTestId('steps-hc-days').props.children).toContain('Days from Health Connect: 1.');
+    expect(screen.getByTestId('steps-hc-days')).toHaveTextContent(/^Raw\. Days from Health Connect: 1\./);
   });
 
   it('shows goal progress when a goal is set', async () => {

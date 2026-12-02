@@ -35,6 +35,7 @@ import { KeyValueRow } from '@/ui/manage/rows';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
 import { spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
 
 const SHOWN_ENTRIES = 15;
 const GOAL_TEXT = /^\d{1,3}([.,]\d{1,2})?$/;
@@ -396,11 +397,7 @@ export default function BodyCompositionScreen() {
         ) : null}
       </Section>
 
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-        <AppText variant="caption" muted style={{ flex: 1 }} testID="body-entered-note">
-          {t('health.bodyComposition.trend.enteredNote')}
-        </AppText>
-      </View>
+      <LevelLine level="D" text={t('health.bodyComposition.trend.enteredNote')} testID="body-entered-note" />
       <AppText variant="caption" muted>
         {t('health.bodyComposition.body')}
       </AppText>

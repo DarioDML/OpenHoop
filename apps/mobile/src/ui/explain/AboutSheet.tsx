@@ -21,7 +21,7 @@ import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import { openTab } from '@/lib/openTab';
-import { unitText, useUnits } from '@/lib/units';
+import { temperatureIn, unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
@@ -319,8 +319,7 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
           extraLines={target.madeLines}
           inUse={inUse}
           basis={inUse?.basis != null ? t(inUse.basis) : basis === null ? null : t(basis)}
-          night={spec.window === 'night'}
-          format={(value) => formatNumber(value, content.unit === 'unit.perMin' || content.unit === 'temperature' || target.term === 'spo2' ? 1 : 0, language)}
+          format={(value) => (content.unit === 'temperature' ? `${formatNumber(temperatureIn(value, units), 1, language)} ${unitText('temperature', units, t)}` : formatNumber(value, content.unit === 'unit.perMin' || target.term === 'spo2' ? 1 : 0, language))}
           exportFile={target.exportFile}
           onChange={choice === null ? null : () => go({ pathname: '/settings/calculation', params: { metric: choice } })}
         />
