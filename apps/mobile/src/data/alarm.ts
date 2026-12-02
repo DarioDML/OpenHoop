@@ -32,8 +32,10 @@ export const ALARM_PLAN_KEY = 'alarm.plan';
 export const DEFAULT_ALARM_PLAN: AlarmPlan = { enabled: false, minutes: 7 * 60, mode: 'exact', windowMin: 30, days: EVERY_DAY };
 const DAY_MIN = 1440;
 
+export const ARMED_ALARM_PREFIX = 'alarm.armed.';
+
 export function armedAlarmKey(deviceId: number): string {
-  return `alarm.armed.${deviceId}`;
+  return `${ARMED_ALARM_PREFIX}${deviceId}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

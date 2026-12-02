@@ -7,11 +7,14 @@ export interface ExpoDriver extends SqlDriver {
   database: SQLiteDatabase;
 }
 
-export async function openExpoDriver(name: string, key: Uint8Array): Promise<ExpoDriver> {
+/** DELETE keeps everything in one file, for a database that is about to be renamed. */
+export type JournalMode = 'WAL' | 'DELETE';
+
+export async function openExpoDriver(name: string, key: Uint8Array, journal: JournalMode = 'WAL'): Promise<ExpoDriver> {
   const database = await openDatabaseAsync(name, { useNewConnection: true });
   try {
     await database.execAsync(keyPragma(key));
-    await database.execAsync('PRAGMA journal_mode = WAL');
+    await database.execAsync(`PRAGMA journal_mode = ${journal}`);
     await database.execAsync('PRAGMA synchronous = FULL');
     await database.execAsync('PRAGMA foreign_keys = ON');
     await database.getFirstAsync('SELECT count(*) FROM sqlite_master');
@@ -19,7 +22,15 @@ export async function openExpoDriver(name: string, key: Uint8Array): Promise<Exp
     await database.closeAsync();
     throw error;
   }
+  return driverFor(database);
+}
 
+/** An empty database in memory, to attach a file to and look at it. */
+export async function openMemoryDriver(): Promise<ExpoDriver> {
+  return driverFor(await openDatabaseAsync(':memory:', { useNewConnection: true }));
+}
+
+function driverFor(database: SQLiteDatabase): ExpoDriver {
   const driver = createSerialDriver({
     async exec(sql) {
       await database.execAsync(sql);

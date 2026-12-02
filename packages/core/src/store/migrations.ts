@@ -556,13 +556,13 @@ export class DatabaseTooNewError extends Error {
   }
 }
 
-export async function migrate(driver: SqlDriver): Promise<void> {
+export async function migrate(driver: SqlDriver, target: number = SCHEMA_VERSION): Promise<void> {
   const rows = await driver.all<{ user_version: number }>('PRAGMA user_version');
   const current = rows[0]?.user_version ?? 0;
   if (current > SCHEMA_VERSION) {
     throw new DatabaseTooNewError(current, SCHEMA_VERSION);
   }
-  for (let version = current + 1; version <= SCHEMA_VERSION; version++) {
+  for (let version = current + 1; version <= target; version++) {
     const script = MIGRATIONS[version - 1];
     if (script === undefined) throw new Error(`Missing migration ${version}`);
     await driver.transaction(async (tx) => {

@@ -1,3 +1,4 @@
+import { removeLeftoverBackups } from './backup/files';
 import { removeCsvFolder } from './csvShare';
 import { removeLeftoverCuffFiles } from './cuffShare';
 import { removeLeftoverDonations } from './donation/files';
@@ -14,6 +15,7 @@ const SWEEPS: ReadonlyArray<() => void> = [
   () => removeCsvFolder(HISTORY_SAMPLES_FOLDER),
   () => removeCsvFolder(VITAL_FOLDER),
   removeLeftoverDonations,
+  removeLeftoverBackups,
 ];
 
 export function removeLeftoverShares(): void {

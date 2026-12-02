@@ -10,6 +10,7 @@ describe('notification targets', () => {
     ['coachCheckin', '/coach/check-in'],
     ['syncFailed', '/band'],
     ['dataAtRisk', '/band'],
+    ['copyReminder', '/you/data'],
   ];
 
   it.each(cases)('opens %s on %s', (kind, route) => {

@@ -47,3 +47,4 @@ export * from './observedMax';
 export * from './coach';
 export * from './routes';
 export * from './donation';
+export * from './backup';

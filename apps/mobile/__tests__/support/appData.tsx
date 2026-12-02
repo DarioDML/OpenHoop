@@ -4,6 +4,8 @@ import { AppDataContext, LiveDataContext } from '@/data/context';
 import { createFixtureDays, createFixtureDevice, createFixtureSettings } from '@/data/fixtureSource';
 import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
 import { IDLE_CALCULATION } from '@/data/calculationChoice';
+import { NO_BACKGROUND_VIEW } from '@/data/backgroundSync/view';
+import { NO_BACKUP, type BackupActions } from '@/data/backup/state';
 import type { AlarmActions, AppData, BandActions, EcgActions, Language, LiveData, LiveDataStore, MotionActions, RawStreamActions, StrengthActions } from '@/data/types';
 import { defaultHealthConnectState } from '@/data/healthConnectState';
 import { defaultUserData } from '@/data/userData';
@@ -57,6 +59,11 @@ export function fixtureMotionActions(): MotionActions {
 
 export function fixtureRawStreams(): RawStreamActions {
   return { start: async () => true, stop: async () => undefined, setBandRecording: async () => true, imuSeconds: () => [], opticalSeconds: () => [] };
+}
+
+export function fixtureBackupActions(): BackupActions {
+  const noop = async (): Promise<void> => undefined;
+  return { make: noop, save: noop, share: noop, discardCopy: () => undefined, choose: noop, inspect: noop, restore: noop, cancelRestore: () => undefined, clearRestored: noop, acceptRestoreUndone: noop, setReminder: async () => true };
 }
 
 export type AppDataOverrides = Partial<AppData & LiveData>;
@@ -137,6 +144,14 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     saveDonation: async () => ({ kind: 'cancelled' }),
     shareDonationPart: noop,
     discardDonation: () => undefined,
+    backup: NO_BACKUP,
+    backupActions: fixtureBackupActions(),
+    backgroundSync: NO_BACKGROUND_VIEW,
+    backgroundSyncActions: {
+      set: async () => true,
+      openBatterySettings: () => true,
+      checkBand: async () => ({ permission: true, bluetoothOn: true, paired: true, unrestrictedBattery: null, problem: null }),
+    },
     updateProfile: noop,
     setAlgoChoice: async () => true,
     previewCalculation: noop,

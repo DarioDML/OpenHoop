@@ -407,6 +407,8 @@
   "notif.goalHit.steps": "{value} steps today. Your goal was {target}.",
   "notif.coach.title": "Coach check-in",
   "notif.coach.body": "How did today go? Open the coach to talk it through.",
+  "notif.copy.title": "Time for a new copy",
+  "notif.copy.body": "Your last copy of your data is {days} days old. Make a new one so nothing since then is only on this phone.",
   "appSettings.integrations.notBuilt": "Not built",
   "appSettings.integrations.appleExport": "Apple Health export",
   "appSettings.integrations.appleExportBody": "XML archive. Not built yet.",

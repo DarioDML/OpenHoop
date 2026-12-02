@@ -32,6 +32,7 @@ const FILTER_OF: Record<AlertKind, Exclude<Filter, 'all'>> = {
   windDown: 'insights',
   stepsGoal: 'goals',
   coachCheckin: 'insights',
+  copyReminder: 'device',
 };
 
 function tileOf(colors: ColorTokens, kind: AlertKind): IconTileStyle {
@@ -40,6 +41,7 @@ function tileOf(colors: ColorTokens, kind: AlertKind): IconTileStyle {
   if (kind === 'dataAtRisk') return tile(colors, 'alert', 'negative');
   if (kind === 'windDown') return tile(colors, 'moon', 'purple');
   if (kind === 'coachCheckin') return tile(colors, 'coach', 'purple');
+  if (kind === 'copyReminder') return tile(colors, 'lock', 'neutral');
   return tile(colors, 'check', 'positive');
 }
 
