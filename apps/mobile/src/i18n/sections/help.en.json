@@ -58,7 +58,7 @@
   "help.a.where": "In OpenHoop’s own database on this phone. OpenHoop has no account and no server. Nothing goes online unless you switch on a network feature yourself, under {you}, {privacy}.",
   "help.a.whereFiles": "Two things lie outside that database: raw sessions you record ({raw}) are plain CSV files, and the widgets read a small file with the values they show.",
   "help.a.export": "{you}, {data} makes files you can keep: tables, the full database, or everything in one zip.",
-  "help.a.backup": "Yes. Under {you}, {data}, “Copy of your data” makes a copy locked with a passphrase you choose. Save it somewhere off this phone. On a new phone, put it back while pairing or from the same place. A forgotten passphrase cannot be recovered.",
+  "help.a.backup": "Yes. Under {you}, {data}, “Copy of your data” makes a backup locked with a passphrase you choose. Save it somewhere off this phone. On a new phone, put it back while pairing or from the same place. A forgotten passphrase cannot be recovered.",
   "help.a.report": "The app version, the phone’s system and its version, and the band’s model and firmware. Never health values, names, serial numbers or logs. You see the exact lines before the browser opens.",
   "help.a.lock": "Reported for firmware 50.43 and later: the band gives its history only while it holds a valid certificate signed by its maker. OpenHoop cannot renew or bypass it. What is already on this phone stays here.",
   "guide.count": "Step {step} of {steps}",

@@ -8,6 +8,7 @@ import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { isValidIsoDate } from '@/lib/format';
 import { NETWORK_FEATURES, type NetworkFeature } from '@/net/features';
+import { lastCopyText } from '@/ui/backup/format';
 import { useStrava } from '@/strava/context';
 import { AppText } from '@/ui/AppText';
 import { ConfirmDangerDialog } from '@/ui/ConfirmDangerDialog';
@@ -35,8 +36,8 @@ function retentionDays(next: RetentionChoice): RawRetentionDays | null {
 }
 
 export function PrivacySettings({ show }: { show: SettingFilter }) {
-  const { t } = useT();
-  const { settings, updateSettings, userData, updateUserData, deleteAllData } = useAppData();
+  const { t, language } = useT();
+  const { settings, updateSettings, userData, updateUserData, deleteAllData, backup } = useAppData();
   const network = userData.network;
   const localOnly = !network.enabled;
   const [ownerSince, setOwnerSince] = useState(settings.ownerSince ?? '');
@@ -129,6 +130,7 @@ export function PrivacySettings({ show }: { show: SettingFilter }) {
       controlTestID: 'local-only-toggle',
     },
     ...Object.fromEntries(NETWORK_FEATURES.map((feature) => [FEATURE_ROW[feature], featureBinding(feature)])),
+    encryptedBackup: { kind: 'info', value: lastCopyText(backup.lastCopy, t, language) },
     locationPermission: {
       kind: 'press',
       value: locationStatus,

@@ -89,7 +89,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'networkStrava', section: 'privacy', label: 'set.networkStrava', sub: 'set.networkStrava.sub', keywords: ['set.kw.network'], control: 'toggle' },
   { id: 'locationPermission', section: 'privacy', label: 'set.locationPermission', sub: 'set.locationPermission.sub', keywords: ['set.kw.location'], control: 'button' },
   { id: 'retention', section: 'privacy', label: 'set.retention', sub: 'set.retention.sub', keywords: ['set.kw.retention'], control: 'segmented' },
-  { id: 'encryptedBackup', section: 'privacy', label: 'set.encryptedBackup', sub: 'set.encryptedBackup.sub', keywords: ['set.kw.backup'], control: 'value', chip: 'notBuilt' },
+  { id: 'encryptedBackup', section: 'privacy', label: 'set.encryptedBackup', sub: 'set.encryptedBackup.sub', keywords: ['set.kw.backup'], control: 'link', href: '/you/copy' },
   { id: 'importExport', section: 'privacy', label: 'set.importExport', sub: 'set.importExport.sub', keywords: ['set.kw.importExport'], control: 'link', href: '/you/data' },
   { id: 'importForAccuracy', section: 'privacy', label: 'set.importForAccuracy', sub: 'set.onData', keywords: ['set.kw.importExport'], control: 'link', href: '/you/data' },
   { id: 'importForHistory', section: 'privacy', label: 'set.importForHistory', sub: 'set.onData', keywords: ['set.kw.importExport'], control: 'link', href: '/you/data' },

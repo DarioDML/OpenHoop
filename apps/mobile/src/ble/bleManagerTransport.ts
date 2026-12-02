@@ -42,12 +42,23 @@ function isBand(peripheral: Peripheral): boolean {
   return isBandName(peripheralName(peripheral)) || advertisesService(peripheral.advertising.serviceUUIDs, GATT.service);
 }
 
+function androidPermissions(): Permission[] {
+  if (Platform.OS !== 'android') return [];
+  return Number(Platform.Version) >= ANDROID_12
+    ? [PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN, PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT]
+    : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
+}
+
+async function hasAndroidPermissions(): Promise<boolean> {
+  for (const permission of androidPermissions()) {
+    if (!(await PermissionsAndroid.check(permission))) return false;
+  }
+  return true;
+}
+
 async function requestAndroidPermissions(): Promise<void> {
-  if (Platform.OS !== 'android') return;
-  const needed: Permission[] =
-    Number(Platform.Version) >= ANDROID_12
-      ? [PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN, PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT]
-      : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
+  const needed = androidPermissions();
+  if (needed.length === 0) return;
   const result = await PermissionsAndroid.requestMultiple(needed);
   for (const permission of needed) {
     if (result[permission] !== PermissionsAndroid.RESULTS.GRANTED) throw new BleError('permission', permission);
@@ -124,22 +135,38 @@ export class BleManagerTransport implements Transport {
   private readonly refusedNotifications = new Map<string, { domain: string; code: number }>();
   private eventSubscriptions: EventSubscription[] = [];
 
-  async prepare(): Promise<void> {
-    await requestAndroidPermissions();
-    if (!this.started) {
-      try {
-        await BleManager.start({ showAlert: false });
-      } catch (error) {
-        throw new BleError('unavailable', describeBleRejection(error));
-      }
-      this.started = true;
-    }
-    let state: BleState;
+  private async radioState(): Promise<BleState> {
     try {
-      state = await settledState();
+      if (!this.started) await BleManager.start({ showAlert: false });
+      this.started = true;
+      return await settledState();
     } catch (error) {
       throw new BleError('unavailable', describeBleRejection(error));
     }
+  }
+
+  /** Why the band cannot be tried without asking the wearer for something; null when it can. */
+  async reach(id: string): Promise<'no-permission' | 'bluetooth-off' | 'not-bonded' | null> {
+    const checks = await this.checks(id);
+    if (!checks.permission) return 'no-permission';
+    if (checks.bluetoothOn === false) return 'bluetooth-off';
+    return checks.paired === false ? 'not-bonded' : null;
+  }
+
+  /** Looks at permission, radio and pairing without asking for any of them. Null where it cannot be told. */
+  async checks(id: string | null): Promise<{ permission: boolean; bluetoothOn: boolean | null; paired: boolean | null }> {
+    if (!(await hasAndroidPermissions())) return { permission: false, bluetoothOn: null, paired: null };
+    const state = await this.radioState();
+    if (state === BleState.Unauthorized) return { permission: false, bluetoothOn: null, paired: null };
+    const bluetoothOn = state === BleState.On;
+    if (Platform.OS !== 'android' || id === null || !bluetoothOn) return { permission: true, bluetoothOn, paired: null };
+    const bonded = await BleManager.getBondedPeripherals();
+    return { permission: true, bluetoothOn, paired: bonded.some((peripheral) => peripheral.id === id) };
+  }
+
+  async prepare(): Promise<void> {
+    await requestAndroidPermissions();
+    const state = await this.radioState();
     if (state === BleState.Unsupported) throw new BleError('unavailable', state);
     if (state === BleState.Unauthorized) throw new BleError('permission', state);
     if (state !== BleState.On) throw new BleError('off', state);

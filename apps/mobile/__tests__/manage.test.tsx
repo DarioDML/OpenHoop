@@ -451,10 +451,11 @@ describe('Data and privacy', () => {
     alert.mockRestore();
   });
 
-  it('says encrypted backup is not built and switches local-only mode', async () => {
+  it('links the copy of your data and switches local-only mode', async () => {
     const updateUserData = jest.fn(async () => true);
     await render(withAppData(<YouScreen />, 'en', { updateUserData }));
-    expect(within(screen.getByTestId('setting-row-encryptedBackup')).getByText('Not built')).toBeTruthy();
+    expect(within(screen.getByTestId('setting-row-encryptedBackup')).getByText('No copy yet')).toBeTruthy();
+    expect(within(screen.getByTestId('setting-row-encryptedBackup')).queryByText('Not built')).toBeNull();
     expect(screen.getByTestId('setting-row-localOnly')).toHaveTextContent(/No network traffic/);
     await fireEvent(screen.getByTestId('local-only-toggle'), 'valueChange', false);
     expect(updateUserData).toHaveBeenCalledWith({ network: expect.objectContaining({ enabled: true }) });

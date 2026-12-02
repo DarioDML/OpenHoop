@@ -348,6 +348,8 @@ describe('Pair scan (A6)', () => {
     expect(screen.getByTestId('pair-switch-note')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('pair-help'));
     expect(router.push).toHaveBeenCalledWith('/onboarding/official-app');
+    await fireEvent.press(screen.getByTestId('pair-restore'));
+    expect(router.push).toHaveBeenCalledWith('/you/copy/restore');
     await fireEvent.press(screen.getByTestId('pair-demo'));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/onboarding/setup'));
     expect(updateSettings).toHaveBeenCalledWith({ dataSource: 'demo' });

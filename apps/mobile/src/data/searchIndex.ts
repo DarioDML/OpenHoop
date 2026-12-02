@@ -57,6 +57,7 @@ type PlainPath =
   | '/you/achievements'
   | '/you/accuracy'
   | '/you/data'
+  | '/you/copy'
   | '/coach'
   | '/settings/terms'
   | '/settings/donate-data'
@@ -379,6 +380,7 @@ const SETTING_PATHS: ReadonlySet<string> = new Set<FindPath>([
   '/you/achievements',
   '/you/accuracy',
   '/you/data',
+  '/you/copy',
   '/strength',
   '/journal',
   '/band',

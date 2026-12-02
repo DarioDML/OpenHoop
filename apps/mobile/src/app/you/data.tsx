@@ -25,6 +25,7 @@ import { SettingsPage } from '@/ui/manage/SettingsPage';
 import { sizeParts } from '@/ui/manage/storageFormat';
 import { tile } from '@/ui/manage/tiles';
 import { ImportResultCard, VendorHistory } from '@/ui/manage/VendorImport';
+import { lastCopyText } from '@/ui/backup/format';
 import { StorageTiles } from '@/ui/settings/StorageTiles';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
@@ -101,9 +102,9 @@ function PickedFileCard({ picked, usable }: { picked: Picked; usable: boolean })
 }
 
 export default function DataScreen() {
-  const { t } = useT();
+  const { t, language } = useT();
   const { colors } = useTheme();
-  const { importVendorFiles, userData, updateUserData, settings } = useAppData();
+  const { importVendorFiles, userData, updateUserData, settings, backup } = useAppData();
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<VendorImportResult | null>(null);
@@ -266,6 +267,9 @@ export default function DataScreen() {
       <StorageTiles />
 
       <CapHeader title={t('settings.export')} />
+      <ListGroup>
+        <ListRow icon={tile(colors, 'lock', 'plain')} title={t('copy.title')} subtitle={lastCopyText(backup.lastCopy, t, language)} href="/you/copy" testID="data-copy" />
+      </ListGroup>
       <ExportRows />
 
       <CapHeader title={t('set.donateData')} />

@@ -73,6 +73,20 @@ export function defaultHealthConnectState(): HealthConnectState {
   };
 }
 
+/** The same choices without anything that reads from the health store. */
+export function withoutImports(state: HealthConnectState): HealthConnectState {
+  return { ...state, import: importOff() };
+}
+
+export function keepImportResults(before: HcSyncReport | null, after: HcSyncReport): HcSyncReport {
+  const results = { ...after.results };
+  for (const type of HC_IMPORT_TYPES) {
+    const kept = before?.results[type];
+    if (results[type] === undefined && kept !== undefined) results[type] = kept;
+  }
+  return { at: after.at, results };
+}
+
 function isRecord(value: Json | undefined): value is { [key: string]: Json } {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

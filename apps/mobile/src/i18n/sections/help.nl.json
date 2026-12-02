@@ -58,7 +58,7 @@
   "help.a.where": "In de eigen database van OpenHoop op deze telefoon. OpenHoop heeft geen account en geen server. Er gaat niets online, tenzij je zelf een netwerkfunctie aanzet onder {you}, {privacy}.",
   "help.a.whereFiles": "Twee dingen staan buiten die database: ruwe sessies die je opneemt ({raw}) zijn gewone CSV-bestanden, en de widgets lezen een klein bestand met de waarden die ze tonen.",
   "help.a.export": "{you}, {data} maakt bestanden die je kunt bewaren: tabellen, de volledige database of alles in één zip.",
-  "help.a.backup": "Ja. Onder {you}, {data} maakt ‘Kopie van je gegevens’ een kopie die op slot zit met een wachtzin die je zelf kiest. Bewaar hem ergens buiten deze telefoon. Op een nieuwe telefoon zet je hem terug tijdens het koppelen of op dezelfde plek. Een vergeten wachtzin kan niemand terughalen.",
+  "help.a.backup": "Ja. Onder {you}, {data} maakt ‘Kopie van je gegevens’ een back-up die op slot zit met een wachtzin die je zelf kiest. Bewaar hem ergens buiten deze telefoon. Op een nieuwe telefoon zet je hem terug tijdens het koppelen of op dezelfde plek. Een vergeten wachtzin kan niemand terughalen.",
   "help.a.report": "De appversie, het systeem van de telefoon met zijn versie, en het model en de firmware van de band. Nooit gezondheidswaarden, namen, serienummers of logboeken. Je ziet de exacte regels voordat de browser opent.",
   "help.a.lock": "Gemeld voor firmware 50.43 en later: de band geeft zijn geschiedenis alleen zolang hij een geldig certificaat bevat dat zijn maker heeft ondertekend. OpenHoop kan dat niet vernieuwen of omzeilen. Wat al op deze telefoon staat, blijft hier.",
   "guide.count": "Stap {step} van {steps}",
