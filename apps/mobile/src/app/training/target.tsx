@@ -116,9 +116,9 @@ export default function LoadTargetScreen() {
         : view.status === null
           ? t('loadScreen.advice.noLoad')
           : view.status === 'above'
-            ? t('loadTarget.above', { high: fmt(view.aim.high) })
+            ? t('loadTarget.above', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
             : view.status === 'within'
-              ? t('loadTarget.reached', { high: fmt(view.aim.high) })
+              ? t('loadTarget.reached', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
               : minutes === null
                 ? t('loadScreen.advice.noEstimate', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
                 : minutes > MAX_ESTIMATE_MIN

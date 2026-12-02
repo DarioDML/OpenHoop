@@ -44,8 +44,10 @@ export function adviceText(t: TFunction, language: Language, advice: ReadyAdvice
         return low === high ? t('loadScreen.advice.belowOneNoReadiness', { minutes: low }) : t('loadScreen.advice.belowNoReadiness', { low, high });
       }
       const readiness = Math.round(today.readiness);
-      if (high === null) return t('loadScreen.advice.belowOpen', { readiness, low, hours });
-      return low === high ? t('loadScreen.advice.belowOne', { readiness, minutes: low }) : t('loadScreen.advice.below', { readiness, low, high });
+      const band = readinessBand(today.readiness);
+      const word = band === null ? '' : t(`readiness.${band}`).toLocaleLowerCase(language === 'nl' ? 'nl-NL' : 'en-GB');
+      if (high === null) return t('loadScreen.advice.belowOpen', { readiness, band: word, low, hours });
+      return low === high ? t('loadScreen.advice.belowOne', { readiness, band: word, minutes: low }) : t('loadScreen.advice.below', { readiness, band: word, low, high });
     }
   }
 }
@@ -115,8 +117,8 @@ export function pastAdviceText(t: TFunction, language: Language, today: LoadToda
   if (view === null) return t('loadScreen.advice.calibrating');
   const open = today.isLatest && !today.isToday;
   if (view.status === null) return t(open ? 'training.target.noLoadOpen' : 'training.target.noLoadDay');
-  if (view.status === 'above') return t('training.target.aboveDay', { high: fmt(view.aim.high) });
-  if (view.status === 'within') return t('training.target.reachedDay', { high: fmt(view.aim.high) });
+  if (view.status === 'above') return t('training.target.aboveDay', { low: fmt(view.aim.low), high: fmt(view.aim.high) });
+  if (view.status === 'within') return t('training.target.reachedDay', { low: fmt(view.aim.low), high: fmt(view.aim.high) });
   return t(open && today.soFar ? 'training.target.soFarBelow' : 'training.target.pastBelow', { low: fmt(view.aim.low), high: fmt(view.aim.high) });
 }
 
@@ -141,7 +143,7 @@ export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
 
   return (
     <Card testID="load-ready" style={{ gap: 10 }}>
-      <AppText variant="cardTitle" color={band === null ? colors.textMuted : readinessColor(colors, today.readiness)}>
+      <AppText variant="cardTitle" color={band === null ? colors.textMuted : readinessColor(colors, today.readiness)} testID="load-ready-title">
         {title}
       </AppText>
       <AppText variant="body" soft testID="load-ready-advice">
@@ -160,18 +162,18 @@ export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
       <Pressable
         testID="load-target-card"
         accessibilityRole="link"
-        accessibilityLabel={t('loadx.target.title')}
+        accessibilityLabel={t('loadScreen.usual.title')}
         onPress={() => router.push('/training/target')}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md, opacity: pressed ? 0.7 : 1 })}>
         <View style={{ flex: 1, gap: 6 }}>
-          <AppText variant="bodyStrong">{t('loadx.target.title')}</AppText>
+          <AppText variant="body" style={{ fontWeight: '500' }}>
+            {t('loadScreen.usual.title')}
+          </AppText>
           {usual ? (
-            <>
-              <AppText variant="label" muted testID="load-usual-range">
-                {t(past ? 'training.usual.rangeDay' : 'loadScreen.usual.range', { low: fmt(usual.low), high: fmt(usual.high) })}
-              </AppText>
-              {status ? <Chip tone={status === 'within' ? 'positive' : 'info'} label={t(past ? `training.usual.${status}Day` : `loadScreen.usual.${status}`)} small testID="load-usual-status" /> : null}
-            </>
+            <AppText variant="label" muted testID="load-usual-range">
+              {t(past ? 'training.usual.rangeDay' : 'loadScreen.usual.range', { low: fmt(usual.low), high: fmt(usual.high) })}
+              {status ? <AppText variant="label" muted testID="load-usual-status">{` ${t(past ? `training.usual.${status}Day` : `loadScreen.usual.${status}`)}`}</AppText> : null}
+            </AppText>
           ) : (
             <Chip label={t('range.calibrating')} tone="warning" small />
           )}

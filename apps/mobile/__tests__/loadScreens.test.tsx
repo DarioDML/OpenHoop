@@ -81,10 +81,10 @@ describe('Load screen', () => {
     await render(withAppData(<LoadScreen />, 'en', { days: list }, (list[list.length - 1]?.start ?? 0) + 12 * 3600));
     expect(screen.getByTestId('ring-load-detail-target')).toBeTruthy();
     const ring = within(screen.getByTestId('ring-load-detail'));
-    expect(ring.getByText('Day load · of 100')).toBeTruthy();
+    expect(ring.getByText('of 100')).toBeTruthy();
     expect(ring.getByText('5')).toBeTruthy();
     expect(ring.queryByText(/21/)).toBeNull();
-    expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent('Target 33–46 · 28 to go');
+    expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent('Target 33–46, 28 to go');
     await fireEvent.press(screen.getByTestId('load-target-pill'));
     expect(router.push).toHaveBeenCalledWith('/training/target');
   });
@@ -94,20 +94,20 @@ describe('Load screen', () => {
     expectNoRawLoadScale([treeText(screen.toJSON())]);
     const ring = textOf(screen.getByTestId('ring-load-detail'));
     expect(ring).toContain('100');
-    expectLoadOnDisplayScale(ring.replace('Day load · of 100', ''));
+    expectLoadOnDisplayScale(ring.replace('of 100', ''));
     expectLoadOnDisplayScale(textOf(screen.getByTestId('load-target-pill-text')));
   });
 
   it('gives a time-based advice below the target and plain advice inside or above it', async () => {
     const view = await render(withAppData(<LoadScreen />, 'en', { days: withLoad(1) }, todayClock(lastDay())));
-    expect(screen.getByTestId('load-ready-advice')).toHaveTextContent(/min in zone 2–3 lands you inside/);
+    expect(screen.getByTestId('load-ready-advice')).toHaveTextContent(/minutes in zone 2 or 3 brings you into today's target/);
     expect(screen.getByTestId('load-ready-basis')).toHaveTextContent(/^Estimated at \d+ bpm, your usual heart rate in zone 2–3\.$/);
     await view.rerender(withAppData(<LoadScreen />, 'en', { days: withLoad(20.5) }, todayClock(lastDay())));
     expect(screen.getByTestId('load-ready-advice')).toHaveTextContent("You're past the top of today's target. Keep the rest of the day easy so you recover for tomorrow.");
     expect(screen.getByTestId('load-target-pill-text')).toHaveTextContent(/past the top$/);
     expect(screen.queryByTestId('load-ready-basis')).toBeNull();
-    expect(screen.getByTestId('load-usual-status')).toHaveTextContent('Today: above your usual range');
-    expect(screen.getByTestId('load-usual-range')).toHaveTextContent(/^Usual range .+, before today's readiness$/);
+    expect(screen.getByTestId('load-usual-status')).toHaveTextContent('Today is above it.');
+    expect(screen.getByTestId('load-usual-range')).toHaveTextContent(/^\S+ before today's readiness\. Today is (inside|above|below) it\.$/);
   });
 
   it('says the target is calibrating with too few days', async () => {
@@ -163,7 +163,7 @@ describe('Load screen', () => {
     await render(withAppData(<LoadScreen />, 'en', { days: list, live: { active: true, heartRate: 150, lastRrMs: 400, updatedAt: nowS * 1000, dayLoad: 6.4 } }, nowS));
     const ring = within(screen.getByTestId('ring-load-detail'));
     expect(ring.getByText('30')).toBeTruthy();
-    expect(ring.getByText('Live · of 100')).toBeTruthy();
+    expect(ring.getByText('of 100, live')).toBeTruthy();
   });
 
   it('keeps zones, heart rate, steps, calories, history and links', async () => {
@@ -201,12 +201,12 @@ describe('Load target screen', () => {
     const list = withLoad(20.9);
     const aim = aimAt(list, list.length - 1);
     const view = await render(withAppData(<LoadTargetScreen />, 'en', { days: list }, todayClock(lastDay(list))));
-    expect(screen.getByTestId('target-estimate')).toHaveTextContent("You passed the top of today's target (46).");
+    expect(screen.getByTestId('target-estimate')).toHaveTextContent("You went past the top of today's target of 33 to 46.");
     expect(screen.getByTestId('target-progress-percent')).toHaveTextContent('100%');
     expect(screen.queryByTestId('target-basis')).toBeNull();
     const inside = withLoad(((aim?.low ?? 0) + (aim?.high ?? 0)) / 2);
     await view.rerender(withAppData(<LoadTargetScreen />, 'en', { days: inside }, todayClock(lastDay(inside))));
-    expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^You reached today's target\./);
+    expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^You reached today's target of \d+ to \d+\./);
   });
 
   it('says the target needs more days while calibrating', async () => {
