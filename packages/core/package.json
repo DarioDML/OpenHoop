@@ -16,7 +16,8 @@
     "./ecg-symptoms": "./src/ecgSymptoms.ts",
     "./versions": "./src/versions.ts",
     "./raw-streams": "./src/rawStreams.ts",
-    "./session": "./src/session.ts"
+    "./session": "./src/session.ts",
+    "./sample-csv": "./src/sampleCsv.ts"
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",

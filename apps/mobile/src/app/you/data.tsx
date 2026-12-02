@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { termName } from '@/data/terms';
+import { splitSampleFiles, type SampleFilesResult } from '@/data/sampleFiles';
 import type { FileReport } from '@/data/vendorExport/parse';
 import { pickVendorFiles } from '@/data/vendorExport/pickFiles';
 import { previewCounts, totalBytes, vendorFrom } from '@/data/vendorExport/preview';
@@ -103,10 +104,11 @@ function PickedFileCard({ picked, usable }: { picked: Picked; usable: boolean })
 export default function DataScreen() {
   const { t } = useT();
   const { colors } = useTheme();
-  const { importVendorFiles, userData, updateUserData, settings } = useAppData();
+  const { importVendorFiles, importSampleFiles, userData, updateUserData, settings } = useAppData();
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<VendorImportResult | null>(null);
+  const [sampleResult, setSampleResult] = useState<SampleFilesResult | null>(null);
   const use = userData.vendorUse;
   const fromDay = use.history ? null : settings.ownerSince;
   const parsed = useMemo(() => (picked === null ? null : parseVendorSources(picked.files)), [picked]);
@@ -119,8 +121,11 @@ export default function DataScreen() {
     try {
       const next = await pickVendorFiles();
       if (!next.picked) return;
+      const split = splitSampleFiles(next.files);
+      if (split.samples.length > 0) setSampleResult(await importSampleFiles(split.samples));
+      if (split.rest.length === 0 && next.rejected.length === 0) return;
       setResult(null);
-      setPicked({ files: next.files, rejected: next.rejected });
+      setPicked({ files: split.rest, rejected: next.rejected });
     } catch {
       setPicked(null);
     } finally {
@@ -151,6 +156,9 @@ export default function DataScreen() {
             </AppText>
             <AppText variant="label" muted>
               {t('import.formats')}
+            </AppText>
+            <AppText variant="label" muted>
+              {t('import.samples.formats')}
             </AppText>
             <Button label={busy ? t('import.choosing') : t('import.choose')} onPress={() => void choose()} disabled={busy} testID="import-choose" />
           </Card>
@@ -242,6 +250,14 @@ export default function DataScreen() {
         </View>
       ) : null}
 
+      {sampleResult === null ? null : (
+        <Card style={{ gap: 6 }} testID="import-samples-result">
+          <AppText variant="bodyStrong">{t('import.samples.title')}</AppText>
+          <AppText variant="label" muted>
+            {t('import.samples.done', { added: sampleResult.added, present: sampleResult.present, skipped: sampleResult.skipped })}
+          </AppText>
+        </Card>
+      )}
       {result === null ? null : <ImportResultCard result={result} />}
       <VendorHistory onRemoved={() => setResult(null)} />
 

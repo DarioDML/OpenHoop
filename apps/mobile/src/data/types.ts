@@ -25,6 +25,7 @@ import type { PermissionState } from './notifier';
 import type { EditableSleep, SleepEditRequest } from './sleepEditForm';
 import type { SmartRing } from './smartWakeLog';
 import type { UserData } from './userData';
+import type { SampleFile, SampleFilesResult } from './sampleFiles';
 import type { FileReport } from './vendorExport/parse';
 import type { SourceFile } from './vendorExport/sources';
 import type { VendorImportResult } from './vendorExport/summary';
@@ -356,6 +357,7 @@ export interface AppData {
   saveJournalNote(id: number | null, input: JournalNoteInput): Promise<boolean>;
   removeJournalNote(id: number): Promise<boolean>;
   importVendorFiles(files: SourceFile[], rejected: FileReport[], options?: { fromDay?: string | null }): Promise<VendorImportResult | null>;
+  importSampleFiles(files: SampleFile[]): Promise<SampleFilesResult | null>;
   removeVendorData(): Promise<boolean>;
   heartRateBetween(fromS: number, toS: number, bucketS?: number): Promise<HeartRatePoint[]>;
   spo2Between(fromS: number, toS: number): Promise<Spo2Point[]>;

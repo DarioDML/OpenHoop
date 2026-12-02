@@ -33,6 +33,8 @@ const CYCLES_CSV = [
   '2024-01-16 22:00:00,2024-01-17 22:00:00,UTC+01:00,70,50,70,33.4,96.5,10.1,,',
 ].join('\n');
 
+const SAMPLES_CSV = ['t,hr,rr,steps,skin_temp_c,motion_g,state', '1799990000,61,980,12,33.5,0.1,WAKE'].join('\n');
+
 const cycle = (startT: number, day: string, recoveryPct: number | null) => ({
   startT,
   endT: null,
@@ -131,6 +133,29 @@ describe('import screen', () => {
     expect(screen.getByTestId('use-accuracy')).toBeTruthy();
     expect(screen.getByTestId('use-history')).toBeTruthy();
     expect(screen.getByTestId('import-from-day')).toHaveTextContent(/No worn-since date is set yet/);
+  });
+
+  it('adds a per-second band samples file straight away and leaves the other files for the preview', async () => {
+    const samples = strToU8(SAMPLES_CSV);
+    pick.mockResolvedValue({ picked: true, files: [{ name: 'gap.csv', bytes: samples }, { name: 'physiological_cycles.csv', bytes: strToU8(CYCLES_CSV) }], rejected: [] });
+    const importSampleFiles = jest.fn(async () => ({ added: 1, present: 2, skipped: 3 }));
+    await render(withAppData(<ImportExportScreen />, 'en', { importSampleFiles }));
+    fireEvent.press(screen.getByTestId('import-choose'));
+    await waitFor(() => expect(screen.getByTestId('import-samples-result')).toBeTruthy());
+    expect(importSampleFiles).toHaveBeenCalledWith([{ name: 'gap.csv', text: expect.stringContaining('1799990000,61') }]);
+    expect(within(screen.getByTestId('import-samples-result')).getByText('1 seconds added. 2 were already stored and 3 rows were left out.')).toBeTruthy();
+    expect(screen.getByTestId('found-cycles')).toBeTruthy();
+  });
+
+  it('shows only the samples result when nothing else was picked', async () => {
+    const samples = strToU8(SAMPLES_CSV);
+    pick.mockResolvedValue({ picked: true, files: [{ name: 'gap.csv', bytes: samples }], rejected: [] });
+    const importSampleFiles = jest.fn(async () => ({ added: 1, present: 0, skipped: 0 }));
+    await render(withAppData(<ImportExportScreen />, 'en', { importSampleFiles }));
+    fireEvent.press(screen.getByTestId('import-choose'));
+    await waitFor(() => expect(screen.getByTestId('import-samples-result')).toBeTruthy());
+    expect(screen.getByTestId('import-choose')).toBeTruthy();
+    expect(screen.queryByTestId('import-run')).toBeNull();
   });
 
   it('does nothing when the picker is cancelled', async () => {
