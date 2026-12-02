@@ -63,6 +63,7 @@ import {
   emptyCycleData,
   insertPeriod,
   loadCycleData,
+  lockAfterSync,
   needsLockProbe,
   probeLock,
   readDeviceInformation,
@@ -388,6 +389,7 @@ interface Connection {
   session: Session;
   deviceId: number;
   heldChunk: HeldChunk | null;
+  released: boolean;
 }
 
 interface TransferPages {
@@ -1191,7 +1193,7 @@ export class AppController {
         this.connection = 'disconnected';
         this.patchDevice();
       });
-      const conn: Connection = { transport: logged, session, deviceId: row.id, heldChunk: null };
+      const conn: Connection = { transport: logged, session, deviceId: row.id, heldChunk: null, released: false };
       this.conn = conn;
       if ((await store.getSetting(ecgCleanupKey(row.id))) === '1' && (await stopEcg(session))) {
         await store.setSetting(ecgCleanupKey(row.id), '');
@@ -1234,6 +1236,7 @@ export class AppController {
     try {
       const result = await probeLock(conn.session);
       conn.heldChunk = result.heldChunk;
+      conn.released = result.sawHistory;
       this.lockState = result.state;
       await this.requireApp().store.setSetting(this.lockKey(conn.deviceId), result.state);
       this.backlogPages = result.pagesBehind;
@@ -1325,17 +1328,19 @@ export class AppController {
         deviceId,
         heldChunk,
         signal: quiet?.signal,
+        released: conn.released,
         onProgress: (progress) => this.onTransferProgress(progress, backlogRecords, pages),
       });
       const transferMs = Date.now() - startedAt;
       saved = result.samples;
       this.lastSyncCounts = { saved, discarded: result.discardedBeforeOwner };
-      if (result.stoppedBy === 'locked') {
-        this.lockState = 'locked';
-        await store.setSetting(this.lockKey(deviceId), 'locked');
-      } else if (result.stoppedBy === 'complete') {
-        this.backlogPages = 0;
+      conn.released = conn.released || result.chunks > 0;
+      const lockState = lockAfterSync(this.lockState, result);
+      if (lockState !== this.lockState) {
+        this.lockState = lockState;
+        await store.setSetting(this.lockKey(deviceId), lockState);
       }
+      if (result.stoppedBy === 'complete') this.backlogPages = 0;
       const computeStarted = Date.now();
       await this.recompute(deviceId, previousNewest === null ? null : previousNewest - INCREMENTAL_RECOMPUTE_BACK_S);
       await this.pruneRaw();
