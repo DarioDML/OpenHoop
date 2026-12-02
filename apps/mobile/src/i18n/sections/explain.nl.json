@@ -363,7 +363,7 @@
   "made.left.beatsUnknown": "Hoeveel slagen onduidelijk leken, is voor deze nacht niet bekend.",
   "made.measured.recorded": "De band nam {pct}% van je tijd in bed op.",
   "made.measured.windows": "Bruikbare stukken van 5 minuten besloegen {pct}% van de nacht.",
-  "made.measured.breathing": "Stukken met een bruikbare ademhaling besloegen {pct}% van de nacht.",
+  "made.measured.breathing": "Stukken met een bruikbare ademhalingsfrequentie besloegen {pct}% van de nacht.",
   "made.measured.oxygen": "{pct}% van de zuurstofmetingen was bruikbaar.",
   "made.measured.temperature": "Huidtemperatuurmetingen voor {pct}% van de nacht.",
   "made.left.oxygen": "{pct}% van de zuurstofmetingen was onduidelijk en is weggelaten.",

@@ -363,7 +363,7 @@
   "made.left.beatsUnknown": "How many beats looked unclear is not known for this night.",
   "made.measured.recorded": "The band recorded {pct}% of your time in bed.",
   "made.measured.windows": "Usable 5-minute stretches covered {pct}% of the night.",
-  "made.measured.breathing": "Stretches with a usable breathing rate covered {pct}% of the night.",
+  "made.measured.breathing": "Stretches with a usable respiratory rate covered {pct}% of the night.",
   "made.measured.oxygen": "{pct}% of the oxygen readings could be used.",
   "made.measured.temperature": "Skin temperature readings for {pct}% of the night.",
   "made.left.oxygen": "{pct}% of the oxygen readings were unclear and left out.",
