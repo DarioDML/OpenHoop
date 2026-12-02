@@ -104,7 +104,7 @@
   "lock.no-data": "Geen data",
   "lock.unknown": "Onbekend",
   "lock.locked.title": "De band houdt zijn data achter",
-  "lock.locked.body": "De firmware van de band geeft geen geschiedenis vrij aan apps van derden. OpenHoop omzeilt dit niet en probeert dat ook nooit. Je live hartslag werkt wel gewoon.",
+  "lock.locked.body": "Gemeld voor firmware 50.43 en later: de band houdt zijn geschiedenis achter zolang er geen geldig certificaat op staat dat zijn maker heeft ondertekend. OpenHoop kan dat niet vernieuwen of omzeilen. Je live hartslag werkt wel gewoon.",
   "danger.command": "WISSEN",
   "pairing.oneBondBody": "Is de band nog gekoppeld aan een andere telefoon of app, dan kan OpenHoop er geen verbinding mee maken. Open op die telefoon de Bluetooth-instellingen, kies de band en kies Vergeten of Ontkoppelen. Wacht een minuut en zoek hem hier daarna opnieuw.",
   "pairing.scanStart": "Zoeken naar banden",

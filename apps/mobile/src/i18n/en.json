@@ -104,7 +104,7 @@
   "lock.no-data": "No data",
   "lock.unknown": "Unknown",
   "lock.locked.title": "The band is withholding its data",
-  "lock.locked.body": "The band's firmware does not release its history to third-party apps. OpenHoop does not bypass this and never tries to. Your live heart rate still works.",
+  "lock.locked.body": "Reported for firmware 50.43 and later: the band holds its history back while it has no valid certificate signed by its maker. OpenHoop cannot renew or bypass it. Your live heart rate still works.",
   "danger.command": "ERASE",
   "pairing.oneBondBody": "If the band is still paired with another phone or app, OpenHoop cannot connect to it. On that phone open the Bluetooth settings, pick the band and choose Forget or Unpair. Wait a minute, then search for it here again.",
   "pairing.scanStart": "Search for bands",
