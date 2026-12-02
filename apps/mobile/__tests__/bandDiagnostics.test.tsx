@@ -78,7 +78,7 @@ describe('Band diagnostics', () => {
     expect(screen.queryByTestId('band-info-signal')).toBeNull();
     expect(within(screen.getByTestId('version-signal')).getByText('12.0.6')).toBeTruthy();
     expect(screen.getAllByText('12.0.6')).toHaveLength(1);
-    expect(within(screen.getByTestId('diagnostics-level')).getByLabelText(/^Level D/)).toBeTruthy();
+    expect(screen.getByTestId('diagnostics-level').props.accessibilityLabel).toMatch(/^Raw\. /);
     await fireEvent.press(screen.getByRole('tab', { name: 'Real band' }));
     expect(updateSettings).toHaveBeenCalledWith({ dataSource: 'band' });
   });

@@ -116,9 +116,9 @@ export default function LoadTargetScreen() {
         : view.status === null
           ? t('loadScreen.advice.noLoad')
           : view.status === 'above'
-            ? t('loadTarget.above', { high: fmt(view.aim.high) })
+            ? t('loadTarget.above', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
             : view.status === 'within'
-              ? t('loadTarget.reached', { high: fmt(view.aim.high) })
+              ? t('loadTarget.reached', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
               : minutes === null
                 ? t('loadScreen.advice.noEstimate', { low: fmt(view.aim.low), high: fmt(view.aim.high) })
                 : minutes > MAX_ESTIMATE_MIN
@@ -140,7 +140,7 @@ export default function LoadTargetScreen() {
       }>
       <Card testID="target-progress" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-          <MetricName target={explainTarget} label={termName('loadTarget', t)} variant="cap" testID="target-progress-name" />
+          <MetricName target={explainTarget} label={termName('loadTarget', t)} variant="cardTitle" testID="target-progress-name" />
           {percent !== null ? (
             <Num size={22} testID="target-progress-percent">
               {`${percent}%`}
@@ -218,7 +218,7 @@ export default function LoadTargetScreen() {
         </Card>
       ) : null}
 
-      <LevelNote level={PARITY.load} text={t('loadTarget.levelNote')} testID="target-level" />
+      <LevelNote level={PARITY.load} text={t('loadTarget.levelNote')} target={{ term: 'loadTarget', index: dayIndex === -1 ? days.length - 1 : dayIndex, shown: null }} title={t('made.row.one')} testID="target-level" />
     </Screen>
   );
 }

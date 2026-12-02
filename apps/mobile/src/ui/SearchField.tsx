@@ -1,7 +1,7 @@
 import { TextInput, View } from 'react-native';
 
 import { Icon } from './Icon';
-import { fonts, radius, spacing, useTheme } from './theme';
+import { fonts, radius, spacing, typeScale, useTheme } from './theme';
 
 interface Props {
   value: string;
@@ -39,7 +39,7 @@ export function SearchField({ value, onChangeText, label, placeholder, autoFocus
         autoCorrect={false}
         returnKeyType="search"
         autoFocus={autoFocus}
-        style={{ flex: 1, minHeight: 48, color: colors.text, fontSize: 16, fontFamily: fonts.regular }}
+        style={{ flex: 1, minHeight: 48, color: colors.text, fontSize: typeScale.lead.fontSize, fontFamily: fonts.regular }}
       />
     </View>
   );

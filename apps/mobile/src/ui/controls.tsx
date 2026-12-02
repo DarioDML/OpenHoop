@@ -5,7 +5,7 @@ import { useT } from '@/i18n/useT';
 import { AppText, WordFitText } from './AppText';
 import { Chip } from './Chip';
 import { Icon, type IconName } from './Icon';
-import { fonts, radius, spacing, useTheme } from './theme';
+import { fonts, radius, spacing, typeScale, useTheme } from './theme';
 
 interface ButtonProps {
   label: string;
@@ -48,7 +48,7 @@ export function Button({ label, onPress, variant = 'primary', disabled = false, 
           borderWidth: bordered ? 2 : 0,
           opacity: disabled ? 0.4 : pressed ? 0.8 : 1,
           borderRadius: radius.pill,
-          minHeight: compact ? 44 : 56,
+          minHeight: compact ? 44 : 52,
           paddingHorizontal: variant === 'tertiary' ? spacing.md : compact ? spacing.lg : spacing.xl,
           paddingVertical: spacing.sm,
           flexDirection: 'row',
@@ -59,7 +59,7 @@ export function Button({ label, onPress, variant = 'primary', disabled = false, 
         style,
       ]}>
       {icon ? <Icon name={icon} color={foreground} size={18} strokeWidth={2} /> : null}
-      <AppText variant="capLarge" color={foreground} style={{ flexShrink: 1, textAlign: 'center' }}>
+      <AppText variant="action" color={foreground} style={{ flexShrink: 1, textAlign: 'center' }}>
         {label}
       </AppText>
     </Pressable>
@@ -95,6 +95,7 @@ export function Segmented<T extends string>({ options, value, onChange, wrap = f
             accessibilityLabel={option.accessibilityLabel}
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
+            hitSlop={{ top: 4, bottom: 4 }}
             style={{
               ...cell,
               minWidth: 0,
@@ -140,7 +141,7 @@ export function Field({ label, hint, error = false, suffix, style, ...rest }: Fi
   const { t } = useT();
   return (
     <View style={{ gap: 6 }}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="label" muted>
         {label}
       </AppText>
       <View style={{ justifyContent: 'center' }}>
@@ -159,7 +160,7 @@ export function Field({ label, hint, error = false, suffix, style, ...rest }: Fi
               color: colors.text,
               paddingHorizontal: 14,
               paddingRight: suffix ? 56 : 14,
-              fontSize: 16,
+              fontSize: typeScale.lead.fontSize,
               fontFamily: fonts.regular,
             },
             style,
@@ -197,7 +198,7 @@ export function Toggle({ value, onChange, label, disabled = false, testID }: Tog
       value={value}
       disabled={disabled}
       onValueChange={onChange}
-      trackColor={{ false: colors.surface3, true: colors.positive }}
+      trackColor={{ false: colors.surface3, true: colors.accent }}
       ios_backgroundColor={colors.surface3}
       thumbColor={Platform.OS === 'ios' ? undefined : value ? colors.primaryOn : colors.textMuted}
       style={{ alignSelf: 'center' }}

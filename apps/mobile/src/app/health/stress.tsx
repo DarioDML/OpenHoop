@@ -67,7 +67,7 @@ function HourBars({ hours }: { hours: readonly StressHour[] }): ReactElement {
                 width: TICK_WIDTH,
                 ...(first ? { left: 0 } : last ? { right: 0 } : { left: `${center}%`, marginLeft: -TICK_WIDTH / 2 }),
               }}>
-              <AppText variant="caption" muted numeric numberOfLines={1} style={{ textAlign: first ? 'left' : last ? 'right' : 'center' }} testID={`stress-tick-${i}`}>
+              <AppText variant="caption" muted numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ textAlign: first ? 'left' : last ? 'right' : 'center' }} testID={`stress-tick-${i}`}>
                 {formatClock(hour.start, hour.tzOffsetS)}
               </AppText>
             </View>
@@ -139,7 +139,7 @@ export default function StressScreen() {
                 <Num size={72} testID="stress-score">
                   {formatNumber(view.latest.score, 1, language)}
                 </Num>
-                <AppText variant="capLarge" color={levelColor} testID="stress-latest-level">
+                <AppText variant="cardTitle" color={levelColor} testID="stress-latest-level">
                   {t(`stress.level.${view.latest.level}`)}
                 </AppText>
               </View>
@@ -167,7 +167,7 @@ export default function StressScreen() {
         <>
           <Card testID="stress-hours-card">
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <AppText variant="capLarge" muted>
+              <AppText variant="cardTitle">
                 {t('health.stress.lastHours', { hours: STRESS_HOURS })}
               </AppText>
               <AppText variant="label" muted numeric>
@@ -177,7 +177,7 @@ export default function StressScreen() {
             <HourBars hours={hours} />
           </Card>
           <Card testID="stress-levels">
-            <AppText variant="capLarge" muted>
+            <AppText variant="cardTitle">
               {t('stress.timeInLevel')}
             </AppText>
             <StressLevels seconds={view.seconds} />
@@ -212,7 +212,7 @@ export default function StressScreen() {
           {t('stress.methodBody')}
         </AppText>
       </Card>
-      <LevelNote level={PARITY.stress} text={t('stress.disclaimer')} testID="stress-disclaimer" />
+      <LevelNote level={PARITY.stress} text={t('stress.disclaimer')} target={{ term: 'stress', index, shown: null }} title={t('made.row.one')} testID="stress-disclaimer" />
     </HealthPage>
   );
 }

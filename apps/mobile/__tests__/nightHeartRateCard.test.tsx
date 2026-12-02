@@ -311,11 +311,10 @@ describe('NightHeartRateCard stat row', () => {
     ];
     await render(withAppData(<NightHeartRateCard day={day} />, 'en', { days, heartRateBetween }));
     await waitFor(() => expect(screen.getByTestId('hr-min')).toBeTruthy());
-    const name = screen.getByTestId('hr-stat-dip-name');
-    const box = screen.getByTestId('hr-stat-dip-label');
-    const nameHeight = StyleSheet.flatten(name.props.style).minHeight as number;
-    expect(nameHeight).toBeGreaterThanOrEqual(48);
-    expect(nameHeight).toBeLessThanOrEqual(StyleSheet.flatten(box.props.style).minHeight as number);
+    const cell = screen.getByTestId('hr-stat-dip-label').parent;
+    if (cell === null) throw new Error('the dip label sits in no cell');
+    expect(StyleSheet.flatten(cell.props.style).minHeight as number).toBeGreaterThanOrEqual(44);
+    expect(screen.getByTestId('hr-stat-dip-name')).toHaveTextContent(/\w/);
   });
 
   it('puts a missing dip on the same line as the other values', async () => {

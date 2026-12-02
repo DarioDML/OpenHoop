@@ -178,7 +178,7 @@ export function JournalLog({ log }: { log: JournalLogState }): ReactElement {
         onPress={() => router.push('/journal/customize')}
         hitSlop={8}
         style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-        <AppText variant="cap" color={colors.purple}>
+        <AppText variant="link" color={colors.purple}>
           {`${t('journal.customizeLink')} →`}
         </AppText>
       </Pressable>

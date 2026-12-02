@@ -199,7 +199,7 @@ function PreviewSection({ section, text }: { section: ReportSection; text: Repor
   }
   return (
     <Card testID={`report-section-${section.id}`}>
-      <AppText variant="capLarge" muted>
+      <AppText variant="cardTitle">
         {sectionTitle(section.id, t)}
       </AppText>
       {body}
@@ -353,7 +353,7 @@ export default function ReportScreen() {
       </View>
 
       <View style={{ gap: spacing.sm }}>
-        <AppText variant="capLarge" muted>
+        <AppText variant="section">
           {t('health.report.include.title')}
         </AppText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} testID="report-chips">

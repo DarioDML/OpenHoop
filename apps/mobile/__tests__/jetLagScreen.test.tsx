@@ -108,6 +108,7 @@ describe('jet lag screen', () => {
     expect(screen.getByTestId('jetlag-direction')).toHaveTextContent(has('8 h ahead of home'));
     expect(screen.getByTestId('jetlag-direction')).toHaveTextContent(has('earlier by about 1 h per day'));
     expect(screen.getByTestId('jetlag-departure')).toHaveTextContent(has('Home 10:00 · Destination 18:00'));
+    expect(screen.getByTestId('jetlag-level')).toHaveTextContent(/^Estimated\. /);
     for (const offset of [-3, -2, -1, 0, 1, 2, 3, 4]) expect(screen.getByTestId(`jetlag-day-${offset}`)).toBeTruthy();
     expect(screen.getByTestId('jetlag-bed--3')).toHaveTextContent(has('Home 22:00 · Destination 06:00'));
     expect(screen.getByTestId('jetlag-seek--3')).toBeTruthy();

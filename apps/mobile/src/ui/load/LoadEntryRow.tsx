@@ -75,7 +75,7 @@ export function LoadEntryRow({ entry, href, tzOffsetS, sameAs = null, testID }: 
         )}
       </View>
       <View style={{ flex: 1, gap: 6, minWidth: 0 }}>
-        <AppText variant="capLarge" numberOfLines={1}>
+        <AppText variant="name" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {title}
         </AppText>
         <AppText variant="label" muted numeric>

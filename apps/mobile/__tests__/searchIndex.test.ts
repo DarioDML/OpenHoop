@@ -464,6 +464,19 @@ describe('search index', () => {
     expect(ids.indexOf('page-sleep')).toBeLessThan(ids.indexOf('metric-hrv'));
   });
 
+  it.each([
+    ['en', 'latency', 'metric-latency'],
+    ['en', 'disturbances', 'metric-disturbances'],
+    ['en', 'restorative', 'metric-restorative'],
+    ['nl', 'onderbrekingen', 'metric-disturbances'],
+    ['nl', 'herstellend', 'metric-restorative'],
+    ['en', 'time to fall asleep', 'metric-latency'],
+    ['en', 'times awake', 'metric-disturbances'],
+    ['nl', 'keren wakker', 'metric-disturbances'],
+  ] as const)('still finds the sleep values under their old and new names (%s "%s")', (language, query, id) => {
+    expect(search(language === 'en' ? en : nl, query).slice(0, 3).map((entry) => entry.id)).toContain(id);
+  });
+
   it('finds quiet hours under its other Dutch name', () => {
     expect(search(nl, 'rustige uren')[0]?.id).toBe('setting-quietHours');
   });

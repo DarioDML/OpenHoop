@@ -13,7 +13,7 @@ import { Icon } from '@/ui/Icon';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { SettingsPage } from '@/ui/manage/SettingsPage';
 import { ParityBadge } from '@/ui/ParityBadge';
-import { fonts, radius, spacing, useTheme } from '@/ui/theme';
+import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 
 const CATEGORIES: ReadonlyArray<{ id: TermCategory; label: TranslationKey }> = [
   { id: 'recovery', label: 'terms.cat.recovery' },
@@ -57,7 +57,7 @@ export default function TermsScreen() {
           value={query}
           onChangeText={setQuery}
           autoCorrect={false}
-          style={{ flex: 1, minHeight: 44, color: colors.text, fontSize: 16, fontFamily: fonts.regular }}
+          style={{ flex: 1, minHeight: 44, color: colors.text, fontSize: typeScale.lead.fontSize, fontFamily: fonts.regular }}
         />
       </View>
       {visible.length === 0 ? (

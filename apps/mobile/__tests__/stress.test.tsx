@@ -104,7 +104,7 @@ describe('Home stress tile', () => {
     const level = screen.getByTestId('stress-tile-level');
     expect(level).toHaveTextContent(/^(Low|Medium|High)$/);
     expect(screen.getByTestId('stress-tile-score')).toHaveTextContent(formatNumber(latest?.score ?? 0, 1, 'en'));
-    expect(screen.getByTestId('stress-tile-time')).toHaveTextContent(`at ${formatClock(latest?.t ?? 0, last.tzOffsetS)} · Estimate`);
+    expect(screen.getByTestId('stress-tile-time')).toHaveTextContent(`${formatNumber(latest?.score ?? 0, 1, 'en')} of 3 at ${formatClock(latest?.t ?? 0, last.tzOffsetS)}`);
     await fireEvent.press(screen.getByTestId('card-stress'));
     expect(mockPush).toHaveBeenCalledWith('/health/stress');
   });
@@ -162,9 +162,9 @@ describe('Stress screen', () => {
 });
 
 describe('metric list', () => {
-  it('lists the latest stress score with level C', async () => {
+  it('lists the latest stress score without a level letter', async () => {
     await render(withAppData(<MetricsScreen />));
-    expect(screen.getByTestId('metric-stress')).toHaveTextContent(`Stress${formatNumber(latestStressScore(days) ?? 0, 1, 'en')}C`);
+    expect(screen.getByTestId('metric-stress')).toHaveTextContent(`Stress${formatNumber(latestStressScore(days) ?? 0, 1, 'en')}`);
   });
 });
 

@@ -23,7 +23,7 @@ export function AppText({ variant = 'body', muted = false, soft = false, color, 
   const base: TextStyle = {
     ...scale,
     fontFamily: fontForWeight(scale.fontWeight),
-    color: color ?? (muted ? colors.textMuted : soft ? colors.textSoft : colors.text),
+    color: color ?? (muted ? colors.textMuted : soft ? colors.textSoft : variant === 'link' ? colors.link : colors.text),
     ...(numeric ? { fontVariant: ['tabular-nums'] } : null),
   };
   return <Text maxFontSizeMultiplier={maxFontSizeMultiplier ?? maxFontScale[variant]} {...rest} style={[base, style]} />;

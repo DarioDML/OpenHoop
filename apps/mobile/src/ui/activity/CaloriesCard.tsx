@@ -15,8 +15,6 @@ import { Button } from '@/ui/controls';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { Icon } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
-import { PARITY } from '@/ui/parity';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import type { DayRecord } from '@openhoop/core';
 
@@ -37,7 +35,7 @@ export function CaloriesTile({ day, href, index }: { day: DayRecord; href: Href;
       onPress={() => detail({ term: 'calories', index, shown: { value: estimate === null ? null : fmt(estimate.totalKcal), unit: t('calories.unit'), reason: view.reason }, href })}
       style={({ pressed }) => ({ flex: 1, gap: 10, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-        <AppText variant="capSmall" muted>
+        <AppText variant="name">
           {termName('calories', t)}
         </AppText>
         <Icon name="chevronRight" color={colors.textMuted} size={12} />
@@ -72,7 +70,6 @@ export function CaloriesCard({ day, compact = false }: { day: DayRecord; compact
         <AppText variant="cardTitle">{t('calories.title')}</AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           {compact && estimate !== null ? <Chip label={t('calories.estimate')} tone="info" /> : null}
-          <ParityBadge level={PARITY.calories} />
         </View>
       </View>
       {estimate === null ? (

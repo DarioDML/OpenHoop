@@ -46,7 +46,7 @@ export function StatesBoard() {
     <View style={{ gap: spacing.md }} testID="states-gallery">
       <CapHeader title={t('bandPage.diag.statesSection')} />
       <View style={{ gap: spacing.sm }} testID="states-hero">
-        <AppText variant="capLarge" soft>
+        <AppText variant="label" soft>
           {t('states.gallery.eyebrow')}
         </AppText>
         <AppText variant="title" accessibilityRole="header">

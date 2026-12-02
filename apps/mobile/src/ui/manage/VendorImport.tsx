@@ -41,7 +41,7 @@ export function ImportResultCard({ result }: ResultProps) {
       })}
       {result.files.length > 0 ? (
         <View style={{ gap: 2 }}>
-          <AppText variant="capSmall" muted>
+          <AppText variant="cardTitle">
             {t('import.result.files')}
           </AppText>
           {result.files.map((file, index) => (
@@ -231,7 +231,7 @@ export function VendorHistory({ onRemoved }: HistoryProps) {
 
       <Card testID="import-chart-card">
         <SourceChip />
-        <AppText variant="capLarge" muted>
+        <AppText variant="cardTitle">
           {t('import.chart.title')}
         </AppText>
         <LineChart

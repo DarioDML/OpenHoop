@@ -1,0 +1,81 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`the rings on Today show the same words and numbers as before in Dutch in the classic hero 1`] = `
+[
+  "83",
+  "%",
+  "Slaapscore",
+  " ›",
+  "73",
+  "%",
+  "Hoog",
+  "Paraatheid",
+  " ›",
+  "48",
+  "van 100",
+  "Belasting",
+  " ›",
+  "Streepje = gisteren",
+  " · ",
+  "Gesynchroniseerd 08:00",
+]
+`;
+
+exports[`the rings on Today show the same words and numbers as before in Dutch in the compact hero 1`] = `
+[
+  "73",
+  "%",
+  "Hoog",
+  "Paraatheid",
+  " ›",
+  "HRV",
+  "65",
+  " ms",
+  "Belasting",
+  "48",
+  "Slaapscore",
+  "83",
+  "%",
+  "Gesynchroniseerd 08:00",
+]
+`;
+
+exports[`the rings on Today show the same words and numbers as before in the classic hero 1`] = `
+[
+  "83",
+  "%",
+  "Sleep score",
+  " ›",
+  "73",
+  "%",
+  "High",
+  "Readiness",
+  " ›",
+  "48",
+  "of 100",
+  "Load",
+  " ›",
+  "Tick = yesterday",
+  " · ",
+  "Synced 08:00, pull to sync",
+]
+`;
+
+exports[`the rings on Today show the same words and numbers as before in the compact hero 1`] = `
+[
+  "73",
+  "%",
+  "High",
+  "Readiness",
+  " ›",
+  "HRV",
+  "65",
+  " ms",
+  "Load",
+  "48",
+  "Sleep score",
+  "83",
+  "%",
+  "Synced 08:00, pull to sync",
+]
+`;

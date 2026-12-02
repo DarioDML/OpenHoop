@@ -118,7 +118,7 @@ export default function Vo2maxScreen() {
       testID="health-vo2max"
       hero={
         <View style={{ gap: spacing.sm }} testID="vo2-card">
-          <AppText variant="capLarge" muted>
+          <AppText variant="label" muted>
             {t('health.vo2max.estimated')}
           </AppText>
           {view.result.ok ? (
@@ -153,7 +153,7 @@ export default function Vo2maxScreen() {
       }>
       {view.result.ok ? (
         <Card testID="vo2-norm">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {t('health.vo2max.level.title')}
           </AppText>
           {view.norm !== null ? (
@@ -186,7 +186,7 @@ export default function Vo2maxScreen() {
       ) : null}
 
       <Card testID="vo2-trend">
-        <AppText variant="capLarge" muted>
+        <AppText variant="cardTitle">
           {t('health.vo2max.trend.cap', { days: VO2_TREND_DAYS })}
         </AppText>
         <LineChart
@@ -241,10 +241,9 @@ export default function Vo2maxScreen() {
       <AppText variant="body" muted>
         {t('health.vo2max.body')}
       </AppText>
-      <LevelNote level={PARITY.vo2max} text={t('health.vo2max.levelNote')} testID="vo2-level" />
+      <LevelNote level={PARITY.vo2max} text={t('health.vo2max.levelNote')} target={{ term: 'vo2max', index: days.length - 1, shown: null }} title={t('made.row.one')} testID="vo2-level" />
       <MethodCard
         testID="vo2-method"
-        level={PARITY.vo2max}
         title={t('health.vo2max.method.title')}
         lines={[
           t('health.vo2max.derivation'),

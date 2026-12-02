@@ -119,7 +119,7 @@ export function HrvTrendCard({ days, index, testID }: Props): ReactElement | nul
   return (
     <Card testID={testID} style={{ gap: spacing.md }}>
       <View style={{ alignSelf: 'flex-start' }}>
-        <MetricName target={target} label={t('hrvTrendCard.title')} variant="cap" testID={`${testID}-name`} />
+        <MetricName target={target} label={t('hrvTrendCard.title')} variant="cardTitle" testID={`${testID}-name`} />
       </View>
       {view.kind === 'status' ? (
         <View style={{ gap: 10, marginTop: -4 }}>

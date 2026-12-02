@@ -202,7 +202,7 @@ export default function EcgResultScreen() {
       </View>
     ) : (
       <View style={{ gap: spacing.sm }} testID="ecg-hero">
-        <AppText variant="capLarge" muted>
+        <AppText variant="label" muted>
           {t('ecg.recorded')}
         </AppText>
         <View style={{ flexDirection: layout.narrow ? 'column' : 'row', alignItems: layout.narrow ? 'flex-start' : 'flex-end', justifyContent: 'space-between', gap: spacing.sm }}>
@@ -228,7 +228,7 @@ export default function EcgResultScreen() {
       ) : (
         <>
           <EcgPanel testID="ecg-strips">
-            <AppText variant="capSmall" muted style={{ paddingHorizontal: spacing.sm, paddingTop: spacing.sm }}>
+            <AppText variant="label" muted style={{ paddingHorizontal: spacing.sm, paddingTop: spacing.sm }}>
               {t('ecg.strips', { seconds: ECG_STRIP_S })}
             </AppText>
             {current === null ? (
@@ -254,7 +254,7 @@ export default function EcgResultScreen() {
           <Callout icon="info" title={t('ecg.info.title')} body={t('ecg.info.body')} testID="ecg-info" />
 
           <View style={{ gap: spacing.sm }} testID="ecg-feel">
-            <AppText variant="capLarge" muted>
+            <AppText variant="section">
               {t('ecg.feel.question')}
             </AppText>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>

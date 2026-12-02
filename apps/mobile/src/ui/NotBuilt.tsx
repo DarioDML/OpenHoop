@@ -79,7 +79,7 @@ export function NotBuilt({ issue, body, compact = false, testID }: Props) {
           hitSlop={8}
           onPress={() => void Linking.openURL(issueUrl(issue))}
           style={{ minHeight: 32, justifyContent: 'center' }}>
-          <AppText variant="cap" color={colors.link}>
+          <AppText variant="link" color={colors.link}>
             {t('notBuilt.issue', { number })} →
           </AppText>
         </Pressable>

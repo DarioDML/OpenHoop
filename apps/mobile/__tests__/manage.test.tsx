@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import type { useEffect } from 'react';
 import { Alert, Linking } from 'react-native';
 
+import { translate } from '@/i18n';
 import { createFixtureDevice } from '@/data/fixtureSource';
 import { pickDeviceState } from '@/ui/manage/deviceState';
 import { serialCode } from '@/ui/manage/safetyCode';
@@ -313,7 +314,8 @@ describe('Battery pack', () => {
     expect(screen.getByText('3.30.5.0')).toBeTruthy();
     expect(screen.getByText('Experimental')).toBeTruthy();
     expect(screen.getByText('Last reported')).toBeTruthy();
-    expect(screen.getByText(`Level ${PARITY.batteryPack}`)).toBeTruthy();
+    expect(screen.queryByText(`Level ${PARITY.batteryPack}`)).toBeNull();
+    expect(screen.getAllByText(translate('en', `level.word.${PARITY.batteryPack}`)).length).toBeGreaterThan(0);
   });
 
   it('keeps the identity when the last report had no charge', async () => {

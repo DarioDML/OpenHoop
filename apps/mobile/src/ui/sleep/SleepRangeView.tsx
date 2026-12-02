@@ -65,7 +65,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
           {previousCount(days, window, range) > slice.length ? t(countKey(slice.length, 'sleepDay.fewEarlierOne', 'sleepDay.fewEarlier'), { count: slice.length }) : t(countKey(slice.length, 'trends.fewDaysOne', 'trends.fewDays'), { count: slice.length })}
         </AppText>
       ) : null}
-      <TrendCard testID="score" title={termName('sleepScore', t)} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />
+      <TrendCard testID="score" title={termName('sleepScore', t)} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} color={colors.metric.sleep} unit="%" />
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }} testID="trend-stats">
         <MetricTile
@@ -120,13 +120,13 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
 
       <BedWakeChart slice={slice} />
 
-      <AppText variant="capLarge" muted accessibilityRole="header">
+      <AppText variant="section" accessibilityRole="header">
         {t('sleepTrends.more')}
       </AppText>
-      <TrendCard testID="asleep" title={termName('asleep', t)} slice={slice} pick={(d) => (d.sleep.asleepS === null ? null : d.sleep.asleepS / 3600)} decimals={1} minSpan={2} level={PARITY.sleep} color={colors.metric.sleep} unit="h" />
+      <TrendCard testID="asleep" title={termName('asleep', t)} slice={slice} pick={(d) => (d.sleep.asleepS === null ? null : d.sleep.asleepS / 3600)} decimals={1} minSpan={2} color={colors.metric.sleep} unit="h" />
       <StageTrend slice={slice} />
-      <TrendCard testID="consistency" title={termName('consistency', t)} slice={slice} pick={(d) => d.sleep.consistency.value} decimals={0} minSpan={10} level={PARITY.consistency} color={colors.metric.sleep} unit="%" />
-      <TrendCard testID="debt" title={termName('sleepDebt', t)} slice={slice} pick={(d) => (d.sleep.debt.value === null ? null : d.sleep.debt.value / 3600)} decimals={1} minSpan={1} level={PARITY.sleepNeed} color={colors.metric.sleep} unit="h" />
+      <TrendCard testID="consistency" title={termName('consistency', t)} slice={slice} pick={(d) => d.sleep.consistency.value} decimals={0} minSpan={10} color={colors.metric.sleep} unit="%" />
+      <TrendCard testID="debt" title={termName('sleepDebt', t)} slice={slice} pick={(d) => (d.sleep.debt.value === null ? null : d.sleep.debt.value / 3600)} decimals={1} minSpan={1} color={colors.metric.sleep} unit="h" />
     </View>
   );
 }

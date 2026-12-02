@@ -73,10 +73,10 @@ function Snapshot({ snapshot, onChange, onRestore, disabled }: SnapshotProps) {
       {flags.known.length > 0 ? (
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.sm }}>
-            <AppText variant="capLarge" muted>
+            <AppText variant="section">
               {t('bandConfig.flagsTitle')}
             </AppText>
-            <AppText variant="cap" muted testID="config-flags-count">
+            <AppText variant="label" muted testID="config-flags-count">
               {t('bandConfig.flagsCount', { shown: coverage.read, total: coverage.known })}
             </AppText>
           </View>
@@ -212,7 +212,7 @@ export default function BandConfigScreen() {
         right={device.configSnapshot === null ? undefined : <IconButton icon="import" label={t('bandConfig.share')} onPress={share} color={colors.text} testID="config-share" />}
       />
       <View style={{ gap: spacing.sm }} testID="config-hero">
-        <AppText variant="capLarge" soft>
+        <AppText variant="label" soft>
           {t('bandConfig.eyebrow', { model: device.model ?? unknown, firmware: device.firmware ?? unknown })}
         </AppText>
         <AppText variant="h1" accessibilityRole="header" testID="config-summary">

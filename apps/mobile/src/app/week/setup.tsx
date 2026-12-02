@@ -100,7 +100,7 @@ export default function PlanSetupScreen() {
       ) : null}
 
       <Card>
-        <AppText variant="capSmall" muted>
+        <AppText variant="label" muted>
           {t('plan.setup.difficulty')}
         </AppText>
         <StepSlider<PlanLevel>

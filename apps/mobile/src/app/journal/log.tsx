@@ -24,7 +24,7 @@ import { VoiceMic } from '@/ui/health/VoiceMic';
 import { Icon } from '@/ui/Icon';
 import { CapHeader } from '@/ui/ListGroup';
 import { Section } from '@/ui/Section';
-import { fonts, radius, spacing, useTheme } from '@/ui/theme';
+import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 
 const MAX_TRANSCRIPT = 2000;
 
@@ -217,7 +217,7 @@ export default function JournalLogScreen() {
   return (
     <HealthPage title={t('journal.voice.title')} tint="coach" testID="journal-log" hero={<VoiceMic dictation={mic} />}>
       <Card style={{ gap: spacing.sm }} testID="voice-transcript-card">
-        <AppText variant="capSmall" muted>
+        <AppText variant="label" muted>
           {t('journal.voice.transcriptLabel')}
         </AppText>
         <TextInput
@@ -229,7 +229,7 @@ export default function JournalLogScreen() {
           placeholderTextColor={colors.textFaint}
           multiline
           textAlignVertical="top"
-          style={{ minHeight: 96, color: colors.text, fontSize: 17, lineHeight: 25, fontFamily: fonts.regular, padding: 0 }}
+          style={{ minHeight: 96, color: colors.text, ...typeScale.lead, fontFamily: fonts.regular, padding: 0 }}
         />
       </Card>
 
@@ -286,7 +286,7 @@ export default function JournalLogScreen() {
           {t('journal.log.body')}
         </AppText>
         <Card testID="note-form">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {editingId === null ? t('journal.log.addTitle') : t('journal.log.editTitle')}
           </AppText>
           <Field
@@ -314,7 +314,7 @@ export default function JournalLogScreen() {
           />
           <NoteDictation onText={appendText} sessionKey={dictationSession} />
           <View style={{ gap: spacing.sm }}>
-            <AppText variant="capSmall" muted>
+            <AppText variant="label" muted>
               {t('journal.log.tags')}
             </AppText>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} testID="note-tags">

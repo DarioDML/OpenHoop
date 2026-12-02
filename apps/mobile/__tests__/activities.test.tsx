@@ -565,7 +565,7 @@ describe('live activity screen', () => {
     }
     expect(screen.getByTestId('live-avg')).toHaveTextContent(/150/);
     expect(screen.getByTestId('live-target')).toBeTruthy();
-    expect(within(screen.getByTestId('live-target-header')).getByText('B')).toBeTruthy();
+    expect(within(screen.getByTestId('live-target-header')).queryByText('B')).toBeNull();
     await fireEvent.press(screen.getByTestId('live-pause'));
     nowMs += 20_000;
     await fireEvent.press(screen.getByTestId('live-resume'));

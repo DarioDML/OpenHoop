@@ -65,6 +65,10 @@ function curve(value: number): { t: number; value: number }[] {
   return Array.from({ length: 12 }, (_, i) => ({ t: from + i * 300, value: value + (i % 3) }));
 }
 
+async function openMade(): Promise<void> {
+  await act(async () => fireEvent.press(screen.getByTestId('metric-level')));
+}
+
 const series = {
   hrvSeries: jest.fn(async () => curve(50).map((p) => ({ t: p.t, ms: p.value }))),
   heartRateBetween: jest.fn(async () => curve(52).map((p) => ({ t: p.t, hr: p.value }))),
@@ -111,8 +115,9 @@ describe.each(VITAL_SLUGS)('the %s page', (slug: VitalSlug) => {
   it('shows the calculation in use', async () => {
     mockParams = { vital: slug };
     await render(withAppData(<VitalScreen />, 'en', series));
+    await openMade();
     expect(screen.getByTestId('method-calculation')).toBeTruthy();
-    expect(screen.getByTestId('method-coverage')).toBeTruthy();
+    expect(screen.getByTestId('made-measured')).toBeTruthy();
   });
 });
 
@@ -130,23 +135,26 @@ describe('Method and raw data', () => {
   it('HRV names the standard calculation and links to change it', async () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'en', series));
+    await openMade();
     expect(screen.getByTestId('method-calculation')).toHaveTextContent(translate('en', 'calc.hrv.rmssd5m@1.line'), { exact: false });
-    await act(async () => fireEvent.press(screen.getByTestId('method-change')));
+    expect(screen.getByTestId('made-left')).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByTestId('about-calculation-change')));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/settings/calculation', params: { metric: 'hrv' } });
-    expect(screen.getByTestId('method-beats')).toBeTruthy();
   });
 
   it('blood oxygen has no other calculation, so no change link', async () => {
     mockParams = { vital: 'blood-oxygen' };
     await render(withAppData(<VitalScreen />, 'en', series));
+    await openMade();
     expect(screen.getByTestId('method-calculation')).toHaveTextContent(translate('en', 'metricDetail.method.spo2'), { exact: false });
-    expect(screen.queryByTestId('method-change')).toBeNull();
+    expect(screen.queryByTestId('about-calculation-change')).toBeNull();
   });
 
   it('the HRV export shares the night beat intervals as CSV rows', async () => {
     const beatIntervalsCsv = jest.fn(async () => 'local_time,unix_s,rr_ms\r\n2026-11-25 01:00:00,1,1001\r\n2026-11-25 01:00:01,2,990\r\n');
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'en', { ...series, beatIntervalsCsv }));
+    await openMade();
     await act(async () => fireEvent.press(screen.getByTestId('method-export')));
     expect(beatIntervalsCsv).toHaveBeenCalledWith(night?.onset, (night?.offset ?? 0) + 1);
     const [, name, csv] = mockShare.mock.calls[0] ?? [];
@@ -158,6 +166,7 @@ describe('Method and raw data', () => {
     mockParams = { vital: 'skin-temperature' };
     await render(withAppData(<VitalScreen />, 'en', { ...series, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
     await waitFor(() => expect(measured(chart('night-curve-chart'))).toBeGreaterThan(5));
+    await openMade();
     await act(async () => fireEvent.press(screen.getByTestId('method-export')));
     const [, name, csv] = mockShare.mock.calls[0] ?? [];
     expect(name).toBe(`openhoop-skin-temperature-${latest.day}.csv`);
@@ -171,6 +180,7 @@ describe('Method and raw data', () => {
     mockParams = { vital: 'resting-heart-rate' };
     await render(withAppData(<VitalScreen />, 'en', series));
     await act(async () => fireEvent.press(screen.getByTestId('range-month')));
+    await openMade();
     await act(async () => fireEvent.press(screen.getByTestId('method-export')));
     const [, name, csv] = mockShare.mock.calls[0] ?? [];
     expect(name).toMatch(/^openhoop-resting-heart-rate-2026-11-01-2026-11-25\.csv$/);
@@ -268,7 +278,7 @@ describe('Dutch at 360 dp', () => {
     await render(withAppData(<VitalScreen />, 'nl', series));
     expect(screen.getByTestId('range-label').props.accessibilityLabel).toBeTruthy();
     for (const key of ['range-day', 'range-week', 'range-month', 'range-6m', 'range-year'] as const) expect(screen.getByTestId(key)).toBeTruthy();
-    expect(screen.getByText(translate('nl', 'vital.method.title'))).toBeTruthy();
+    expect(screen.getByText(translate('nl', 'made.row.one'))).toBeTruthy();
     expect(screen.getByText(translate('nl', 'vital.also.title'))).toBeTruthy();
   });
 });
@@ -278,7 +288,8 @@ describe('review fixes', () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'en', { ...series, algoChoices: { hrv: CANDIDATE_ALGO.hrv } }));
     await waitFor(() => expect(screen.getByTestId('night-curve-note')).toHaveTextContent(translate('en', 'vital.curve.otherCalc')));
-    expect(screen.getByTestId('method-calculation-note')).toHaveTextContent(translate('en', 'vital.curve.otherCalc'));
+    await openMade();
+    expect(within(screen.getByTestId('about-made')).getByText(translate('en', 'vital.curve.otherCalc'))).toBeTruthy();
   });
 
   it('labels the respiratory curve the same way, and says nothing with the standard calculation', async () => {
@@ -289,19 +300,20 @@ describe('review fixes', () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'en', series));
     expect(screen.queryByTestId('night-curve-note')).toBeNull();
-    expect(screen.queryByTestId('method-calculation-note')).toBeNull();
+    await openMade();
+    expect(within(screen.getByTestId('about-made')).queryByText(translate('en', 'vital.curve.otherCalc'))).toBeNull();
   });
 
   it('defines the range in place and says it is not a medical reference range, on Day and on Month', async () => {
     mockParams = { vital: 'resting-heart-rate' };
     await render(withAppData(<VitalScreen />, 'en', series));
-    expect(screen.getByText(/not a medical reference range/)).toBeTruthy();
+    expect(screen.getByText(/not a medical range/)).toBeTruthy();
     await act(async () => fireEvent.press(screen.getByTestId('baseline-name')));
     expect(screen.getByTestId('about-sheet')).toHaveTextContent(translate('en', 'term.normalRange.name'), { exact: false });
     await act(async () => fireEvent.press(screen.getByTestId('about-sheet-close')));
     await act(async () => fireEvent.press(screen.getByTestId('range-month')));
     expect(screen.getByTestId('vital-range-note')).toHaveTextContent(translate('en', 'metricDetail.bandNote'), { exact: false });
-    expect(screen.getByText(/not a medical reference range/)).toBeTruthy();
+    expect(screen.getByText(/not a medical range/)).toBeTruthy();
   });
 
   it('shows the hint line under the hero label', async () => {
@@ -313,11 +325,13 @@ describe('review fixes', () => {
   it('says there is nothing to export for a night without beats, and only a real failure fails', async () => {
     mockParams = { vital: 'hrv' };
     const view = await render(withAppData(<VitalScreen />, 'en', { ...series, beatIntervalsCsv: async () => 'local_time,unix_s,rr_ms\r\n' }));
+    await openMade();
     await act(async () => fireEvent.press(screen.getByTestId('method-export')));
     expect(mockShare).not.toHaveBeenCalled();
     expect(screen.getByTestId('method-export-row')).toHaveTextContent(translate('en', 'vital.export.empty'), { exact: false });
     await view.unmount();
     await render(withAppData(<VitalScreen />, 'en', { ...series, beatIntervalsCsv: async () => Promise.reject(new Error('store')) }));
+    await openMade();
     await act(async () => fireEvent.press(screen.getByTestId('method-export')));
     expect(screen.getByTestId('method-export-row')).toHaveTextContent(translate('en', 'vital.export.failed'), { exact: false });
   });
@@ -325,6 +339,7 @@ describe('review fixes', () => {
   it('a day without a night has nothing to export', async () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'en', { ...series, days: [] }));
+    await openMade();
     await act(async () => fireEvent.press(screen.getByTestId('method-export')));
     expect(screen.getByTestId('method-export-row')).toHaveTextContent(translate('en', 'vital.export.empty'), { exact: false });
   });
@@ -368,6 +383,7 @@ describe('review fixes', () => {
     const before = runs.slice(0, runs.indexOf('night-curve-stage-run-2')).reduce((sum, id) => sum + flexOf(id), 0);
     expect(before).toBeCloseTo((second.onset - from) / total, 6);
 
+    await openMade();
     await act(async () => fireEvent.press(screen.getByTestId('method-export')));
     expect(beatIntervalsCsv.mock.calls).toEqual([
       [first.onset, first.offset + 1],
@@ -391,6 +407,7 @@ describe('review fixes', () => {
     mockParams = { vital: 'skin-temperature' };
     await render(withAppData(<VitalScreen />, 'en', { ...series, skinTempSeries, days: [...days.slice(0, -1), split] }));
     await waitFor(() => expect(measured(chart('night-curve-chart'))).toBe(2));
+    await openMade();
     await act(async () => fireEvent.press(screen.getByTestId('method-export')));
     const [, , csv] = mockShare.mock.calls[0] ?? [];
     expect(csv?.trimEnd().split('\r\n')).toHaveLength(3);
@@ -410,13 +427,17 @@ describe('round 2 polish', () => {
     mockParams = { vital: 'hrv' };
     const view = await render(withAppData(<VitalScreen />, 'en', { ...series, algoChoices: { hrv: CANDIDATE_ALGO.hrv } }));
     await waitFor(() => expect(screen.getByTestId('night-curve-note')).toBeTruthy());
-    expect(within(screen.getByTestId('method-calculation-block')).getByTestId('method-calculation-note')).toBeTruthy();
+    await openMade();
+    expect(within(screen.getByTestId('about-made')).getByText(translate('en', 'vital.curve.otherCalc'))).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByTestId('about-sheet-close')));
     await act(async () => fireEvent.press(screen.getByTestId('range-month')));
-    expect(screen.queryByTestId('method-calculation-note')).toBeNull();
+    await openMade();
+    expect(within(screen.getByTestId('about-made')).queryByText(translate('en', 'vital.curve.otherCalc'))).toBeNull();
     await view.unmount();
     await render(withAppData(<VitalScreen />, 'en', { ...series, days: [], algoChoices: { hrv: CANDIDATE_ALGO.hrv } }));
     expect(screen.queryByTestId('night-curve-note')).toBeNull();
-    expect(screen.queryByTestId('method-calculation-note')).toBeNull();
+    await openMade();
+    expect(within(screen.getByTestId('about-made')).queryByText(translate('en', 'vital.curve.otherCalc'))).toBeNull();
   });
 
   it('names the shaded band only when a band is drawn', async () => {
@@ -428,6 +449,6 @@ describe('round 2 polish', () => {
     await render(withAppData(<VitalScreen />, 'en', { ...series, days: [latest] }));
     await act(async () => fireEvent.press(screen.getByTestId('range-month')));
     expect(screen.getByTestId('vital-range-note')).not.toHaveTextContent(translate('en', 'metricDetail.bandNote'), { exact: false });
-    expect(screen.getByTestId('vital-range-note')).toHaveTextContent(/not a medical reference range/);
+    expect(screen.getByTestId('vital-range-note')).toHaveTextContent(/not a medical range/);
   });
 });

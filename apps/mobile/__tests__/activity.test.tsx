@@ -128,7 +128,7 @@ describe('load screens', () => {
     await render(withAppData(<LoadScreen />));
     const latest = days[days.length - 1];
     expect(screen.getByTestId('hr-max')).toBeTruthy();
-    expect(screen.getByText('Heart-rate zones that day')).toBeTruthy();
+    expect(screen.getByText(/^Time in each heart-rate zone/)).toBeTruthy();
     expect(screen.getByTestId('load-zone-1')).toBeTruthy();
     expect(screen.getByTestId('calories-tile')).toBeTruthy();
     if (latest && latest.workouts.length > 0) expect(screen.getByTestId(`entry-w:${latest.workouts[0]?.start}`)).toBeTruthy();
@@ -269,7 +269,7 @@ describe('steps', () => {
     await render(withAppData(<StepsScreen />, 'en', { days: shown, healthConnect }));
     expect(screen.getByText(/^6\D?543$/).props.testID).toBe('steps-today');
     expect(screen.getByTestId('steps-today-source').props.children).toBe('From Health Connect (Samsung Health)');
-    expect(screen.getByTestId('steps-hc-days').props.children).toContain('Days from Health Connect: 1.');
+    expect(screen.getByTestId('steps-hc-days')).toHaveTextContent(/^Raw\. Days from Health Connect: 1\./);
   });
 
   it('shows goal progress when a goal is set', async () => {

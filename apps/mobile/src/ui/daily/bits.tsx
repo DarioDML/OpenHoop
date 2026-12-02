@@ -15,10 +15,10 @@ import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import type { ChipTone } from '@/ui/Chip';
 import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
-import { MetricName } from '@/ui/explain/MetricName';
 import { Icon } from '@/ui/Icon';
 import type { IconTileStyle } from '@/ui/ListGroup';
 import { missingStatus } from '@/ui/explain/whyText';
+import { Num } from '@/ui/Num';
 import { StateCard } from '@/ui/StateCard';
 import { TopBar } from '@/ui/TopBar';
 import { Screen } from '@/ui/Screen';
@@ -47,40 +47,38 @@ interface StatRowProps {
   testID?: string;
 }
 
+/** Why a value is missing, in the place of the number; the row around it opens the reason. */
 export function WhyValue({ target, testID, inline = false }: { target: ExplainTarget; testID?: string; inline?: boolean }) {
   const { t, language } = useT();
-  const explain = useExplain();
   const missing = useMissing(target);
   const status = missing === null ? t('why.notYet') : missingStatus(t, language, missing, 'compact');
   return (
-    <Pressable
-      accessibilityRole="button"
+    <View
       testID={testID ? `${testID}-why` : undefined}
-      onPress={() => explain.why(target)}
       style={inline ? { minHeight: 44, justifyContent: 'flex-start', flexShrink: 1 } : { minHeight: 44, justifyContent: 'center', flexShrink: 1, maxWidth: '60%' }}>
       <AppText variant="bodyStrong" muted style={{ textAlign: inline ? 'left' : 'right' }}>
-        {`${status} ›`}
+        {status}
       </AppText>
-    </Pressable>
+    </View>
   );
 }
+
+const NUMBER_LIKE = /^[\d\s.,:%+−–-]*\d[\d\s.,:%+−–-]*(\s?[a-zA-Z/°%]{1,6})?$/;
 
 export function StatRow({ label, value, caption, below, right, href, explain, testID }: StatRowProps) {
   const { colors } = useTheme();
   const { detail } = useExplain();
   const target: ExplainTarget | undefined = explain === undefined ? undefined : { ...explain, ...(href === undefined ? {} : { href }) };
+  const press = target ? () => detail(target) : href ? () => openTab(href) : null;
+  const numeric = NUMBER_LIKE.test(value);
   const body = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingVertical: spacing.xs }}>
       <View testID={testID ? `${testID}-name-column` : undefined} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 96, gap: 2 }}>
-        {explain ? (
-          <MetricName target={target ?? explain} label={label} variant="body" muted={false} testID={testID ? `${testID}-name` : undefined} />
-        ) : (
-          <AppText variant="body" style={{ fontWeight: '500' }}>
-            {label}
-          </AppText>
-        )}
+        <AppText variant="body" style={{ fontWeight: '500' }} testID={testID ? `${testID}-name` : undefined}>
+          {label}
+        </AppText>
         {caption ? (
-          <AppText variant="caption" muted>
+          <AppText variant="label" muted>
             {caption}
           </AppText>
         ) : null}
@@ -93,22 +91,21 @@ export function StatRow({ label, value, caption, below, right, href, explain, te
       {right}
       {explain?.shown?.value === null ? (
         <WhyValue target={explain} testID={testID} />
+      ) : numeric ? (
+        <Num size={22} testID={testID ? `${testID}-value` : undefined} style={{ flexShrink: 1, maxWidth: '60%', textAlign: 'right' }}>
+          {value}
+        </Num>
       ) : (
         <AppText variant="bodyStrong" numeric testID={testID ? `${testID}-value` : undefined} style={{ flexShrink: 1, maxWidth: '60%', textAlign: 'right' }}>
           {value}
         </AppText>
       )}
-      {href ? (
-        <AppText variant="title" color={colors.textMuted}>
-          ›
-        </AppText>
-      ) : null}
+      {press ? <Icon name="chevronRight" size={16} color={colors.textMuted} /> : null}
     </View>
   );
-  const press = target ? () => detail(target) : href ? () => openTab(href) : null;
   if (press === null) return <View testID={testID}>{body}</View>;
   return (
-    <Pressable testID={testID} accessible={href !== undefined} accessibilityRole="button" accessibilityLabel={label} onPress={press} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={[label, value, caption].filter((part): part is string => part !== undefined && part !== '').join(', ')} onPress={press} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       {body}
     </Pressable>
   );
@@ -192,13 +189,13 @@ interface CapRowProps {
 export function CapRow({ title, links = [] }: CapRowProps) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm }}>
-      <AppText variant="capLarge" muted accessibilityRole="header" style={{ flex: 1, minWidth: 0 }}>
+      <AppText variant="section" accessibilityRole="header" style={{ flex: 1, minWidth: 0 }}>
         {title}
       </AppText>
       <View style={{ flexDirection: 'row', flexShrink: 0, gap: spacing.md }}>
         {links.map((link) => (
           <Pressable key={link.label} testID={link.testID} accessibilityRole="link" onPress={link.onPress} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <AppText variant="cap" muted>
+            <AppText variant="link">
               {link.label}
             </AppText>
           </Pressable>
@@ -308,14 +305,14 @@ interface SectionTitleProps {
 export function SectionTitle({ title, links = [] }: SectionTitleProps) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', marginTop: spacing.sm, columnGap: spacing.md }}>
-      <AppText variant="h2" accessibilityRole="header" style={{ flexShrink: 1 }}>
+      <AppText variant="section" accessibilityRole="header" style={{ flexShrink: 1 }}>
         {title}
       </AppText>
       {links.length > 0 ? (
         <View style={{ flexDirection: 'row', gap: spacing.lg }}>
           {links.map((link) => (
             <Pressable key={link.label} testID={link.testID} accessibilityRole="link" onPress={link.onPress} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
-              <AppText variant="cap" muted>
+              <AppText variant="link">
                 {link.label}
               </AppText>
             </Pressable>

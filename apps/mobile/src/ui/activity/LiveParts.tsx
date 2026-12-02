@@ -32,7 +32,7 @@ export function ZoneStrip({ zone, testID }: ZoneStripProps) {
         return (
           <View key={z} style={{ flex: active ? 2 : 1, alignItems: 'center', gap: 6 }} testID={active && testID ? `${testID}-active` : undefined}>
             <View style={{ alignSelf: 'stretch', height: active ? 28 : 12, borderRadius: 6, backgroundColor: color, opacity: active ? 1 : 0.45 }} />
-            <AppText variant="capSmall" color={active ? colors.text : colors.textMuted}>
+            <AppText variant="label" color={active ? colors.text : colors.textMuted}>
               {ZONE_LABELS[z]}
             </AppText>
           </View>

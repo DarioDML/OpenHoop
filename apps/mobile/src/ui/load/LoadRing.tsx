@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Line } from 'react-native-svg';
 
 import type { AimRange } from '@/data/readinessDerived';
 import { useT } from '@/i18n/useT';
@@ -16,6 +16,7 @@ interface Props {
   reason?: string | null;
   size?: number;
   numberSize?: number;
+  tick?: number | null;
   onExplain?: () => void;
   testID?: string;
 }
@@ -29,7 +30,7 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-export function LoadRing({ value, aim, caption, reason = null, size = 220, numberSize = 96, onExplain, testID }: Props): ReactElement {
+export function LoadRing({ value, aim, caption, reason = null, size = 220, numberSize = 88, tick = null, onExplain, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t, language, reason: reasonLabel } = useT();
   const half = size / 2;
@@ -43,6 +44,9 @@ export function LoadRing({ value, aim, caption, reason = null, size = 220, numbe
   const aimStart = target === null ? 0 : clamp01(target.low / max);
   const aimSpan = target === null ? 0 : clamp01(target.high / max) - aimStart;
   const shown = value === null ? null : formatLoad(value, language);
+  const tickAngle = tick === null ? null : clamp01(tick / max) * 2 * Math.PI - Math.PI / 2;
+  const tickInner = ringR - RING_STROKE / 2 - 2;
+  const tickOuter = ringR + RING_STROKE / 2 + 2;
   const a11y =
     shown === null
       ? reasonLabel(reason)
@@ -84,6 +88,18 @@ export function LoadRing({ value, aim, caption, reason = null, size = 220, numbe
             fill="none"
           />
         ) : null}
+        {tickAngle === null ? null : (
+          <Line
+            testID={testID === undefined ? undefined : `${testID}-tick`}
+            x1={half + tickInner * Math.cos(tickAngle)}
+            y1={half + tickInner * Math.sin(tickAngle)}
+            x2={half + tickOuter * Math.cos(tickAngle)}
+            y2={half + tickOuter * Math.sin(tickAngle)}
+            stroke={colors.text}
+            strokeWidth={2}
+            strokeLinecap="round"
+          />
+        )}
       </Svg>
       {shown === null ? (
         <AppText variant="label" muted style={{ textAlign: 'center', paddingHorizontal: 36 }}>
@@ -95,14 +111,14 @@ export function LoadRing({ value, aim, caption, reason = null, size = 220, numbe
             {shown}
           </Num>
           <AppText
-            variant="cap"
-            muted
+            variant="body"
+            soft
             testID={testID === undefined ? undefined : `${testID}-caption`}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.7}
             maxFontSizeMultiplier={1.2}
-            style={{ maxWidth: Math.round(size * CAPTION_WIDTH_RATIO), letterSpacing: 0.4, textAlign: 'center' }}>
+            style={{ maxWidth: Math.round(size * CAPTION_WIDTH_RATIO), textAlign: 'center', fontWeight: '500' }}>
             {caption}
           </AppText>
         </View>

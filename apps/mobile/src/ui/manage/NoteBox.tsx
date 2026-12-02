@@ -25,7 +25,7 @@ export function NoteBox({ icon, title, body, tone = 'neutral', children, testID 
       <Icon name={icon} color={warning ? colors.warning : colors.textSoft} size={20} />
       <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
         {title === undefined ? null : (
-          <AppText variant="bodyStrong" color={warning ? colors.warning : colors.textSoft} style={{ fontSize: 14, lineHeight: 19 }}>
+          <AppText variant="bodyStrong" color={warning ? colors.warning : colors.textSoft}>
             {title}
           </AppText>
         )}

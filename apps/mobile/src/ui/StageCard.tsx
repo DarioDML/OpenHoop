@@ -10,8 +10,6 @@ import { useT } from '@/i18n/useT';
 import { AppText } from './AppText';
 import { Card } from './Card';
 import { Hypnogram } from './Hypnogram';
-import { ParityBadge } from './ParityBadge';
-import { PARITY } from './parity';
 import { StageSplit } from './StageSplit';
 import { spacing } from './theme';
 
@@ -33,7 +31,6 @@ export function StageCard({ stages, hypnogram, edited = false, split = true, leg
     <Card style={{ gap: spacing.md }} testID={testID}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <AppText variant="cardTitle">{t('stage.title')}</AppText>
-        <ParityBadge level={PARITY.stages} />
       </View>
       {totals !== null ? (
         <>

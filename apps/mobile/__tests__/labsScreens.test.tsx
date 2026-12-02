@@ -122,7 +122,7 @@ describe('biomarker detail screen', () => {
     expect(screen.getByTestId('biomarker-range-2')).toHaveTextContent('Range on your report: 3.9 to 5.6 mmol/L');
     expect(screen.getByTestId('biomarker-status-2')).toHaveTextContent("Outside your report's range");
     expect(screen.getByTestId('biomarker-note-2')).toBeTruthy();
-    expect(screen.getByTestId('biomarker-entered-note')).toBeTruthy();
+    expect(screen.getByTestId('biomarker-entered-note')).toHaveTextContent(/^Raw\. /);
     expect(screen.queryByTestId('biomarker-converted')).toBeNull();
   });
 

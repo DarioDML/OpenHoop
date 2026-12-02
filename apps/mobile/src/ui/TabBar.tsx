@@ -10,7 +10,7 @@ import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { useLayout } from './layout';
 import { GradientFill } from './Screen';
-import { radius, useTheme } from './theme';
+import { radius, useBarColors } from './theme';
 
 export const TABS = [
   { name: 'index', title: 'tabs.today', icon: 'home' },
@@ -38,7 +38,7 @@ export function tabBarFootprint(compact: boolean): number {
   return size.lift + Math.max(size.bar, size.coach);
 }
 
-const SHADOW = { shadowColor: '#000000', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 12 }, elevation: 12 } as const;
+const SHADOW = { shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 12 }, elevation: 12 } as const;
 
 export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
   const items: TabItem[] = state.routes.map((route, index) => {
@@ -49,7 +49,7 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
 }
 
 export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onSelect: (key: string) => void }) {
-  const { colors } = useTheme();
+  const bar = useBarColors();
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const { compact } = useLayout();
@@ -63,7 +63,7 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
     const item = items[index];
     if (!item) return null;
     const { focused, label } = item;
-    const color = focused ? colors.text : colors.textMuted;
+    const color = focused ? bar.active : bar.inactive;
     const onPress = (): void => {
       if (!focused) onSelect(item.key);
     };
@@ -101,12 +101,13 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
           flex: 1,
           height: barHeight,
           borderRadius: radius.pill,
-          backgroundColor: colors.surfaceAlt,
+          backgroundColor: bar.surface,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-around',
           paddingHorizontal: 4,
           ...SHADOW,
+          shadowColor: bar.shadow,
         }}>
         {tab(0)}
         {tab(1)}
@@ -115,8 +116,8 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
           accessibilityLabel={t('a11y.actionCenter')}
           testID="tab-action-center"
           onPress={() => router.push('/action-center')}
-          style={{ width: plusSize, height: plusSize, marginHorizontal: 2, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="plus" color={colors.primaryOn} strokeWidth={2.5} />
+          style={{ width: plusSize, height: plusSize, marginHorizontal: 2, borderRadius: radius.pill, backgroundColor: bar.plus, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="plus" color={bar.plusIcon} strokeWidth={2.5} />
         </Pressable>
         {tab(2)}
         {tab(3)}
@@ -126,10 +127,10 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
         accessibilityLabel={t('a11y.coach')}
         testID="tab-coach"
         onPress={() => router.push('/coach')}
-        style={{ width: coachSize, height: coachSize, borderRadius: radius.pill, padding: 3, overflow: 'hidden', ...SHADOW }}>
-        <GradientFill id="coach-ring" from={colors.coach.from} to={colors.coach.to} angle="diagonal" />
-        <View style={{ flex: 1, borderRadius: radius.pill, backgroundColor: colors.coach.surface, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="coach" color={colors.text} size={compact ? 22 : 26} />
+        style={{ width: coachSize, height: coachSize, borderRadius: radius.pill, padding: 3, overflow: 'hidden', ...SHADOW, shadowColor: bar.shadow }}>
+        <GradientFill id="coach-ring" from={bar.coachFrom} to={bar.coachTo} angle="diagonal" />
+        <View style={{ flex: 1, borderRadius: radius.pill, backgroundColor: bar.coachSurface, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="coach" color={bar.coachIcon} size={compact ? 22 : 26} />
         </View>
       </Pressable>
     </View>

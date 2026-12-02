@@ -5,10 +5,10 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
 
 import { dayEntries, type ActivityEntry } from '@/data/activities';
-import { stepsForDay } from '@/data/activityDerived';
 import { coachCheckIns } from '@/coach/checkIns';
 import { useAppData } from '@/data/context';
-import { MIN_BASELINE_NIGHTS, baselineAt } from '@/data/derived';
+import { LOAD_DAY_MIN, stepsForDay } from '@/data/activityDerived';
+import { MIN_BASELINE_NIGHTS, addDays, weekStart } from '@/data/derived';
 import { buildingProgress } from '@/data/progress';
 import { termName, type TermId } from '@/data/terms';
 import { caloriesForDay } from '@/data/energyDerived';
@@ -16,6 +16,7 @@ import { useWeightKg } from '@/data/useWeight';
 import { stressForDay } from '@/data/stressDerived';
 import { formatHm, formatMinutes, mainPeriod, vitalsSummary, weekProgress } from '@/data/dailyDerived';
 import { planInputFor } from '@/data/planInput';
+import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { tonightNeedS } from '@/data/sleepDerived';
 import { defaultPlan, planWeek, type GoalProgress, type PlanGoal, type WeeklyPlan } from '@/data/weeklyPlan';
 import { deviceTzOffsetS } from '@/lib/dates';
@@ -25,33 +26,33 @@ import { strengthWeek } from '@/data/strength';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, todayIso } from '@/lib/format';
-import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
+import { displayLoadThreshold, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
 import { openTab } from '@/lib/openTab';
-import { temperatureIn, temperatureRangeIn, unitText, useUnits } from '@/lib/units';
+import { temperatureIn, unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card, CardHeader } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
 import { CoachMark } from '@/ui/CoachAsk';
 import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
-import { MetricName } from '@/ui/explain/MetricName';
 import { Icon, type IconName } from '@/ui/Icon';
 import { trailFitsInline, useLayout } from '@/ui/layout';
 import { tile } from '@/ui/manage/tiles';
 import { MetricTile } from '@/ui/MetricTile';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
+import { levelWord, spokenParts } from '@/ui/levelWord';
 import { PARITY } from '@/ui/parity';
-import { GoalDots, goalDotsWidth } from '@/ui/plan/GoalDots';
+import { formatDayRange } from '@/ui/plan/goals';
 import { stressColor } from '@/ui/health/StressLevels';
 import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
 
 import { entryHref, entryTitle } from '@/ui/activity/entries';
 
-import { GoalSeal, IconTile, ProgressBar, SectionTitle, WeekDots, useRangeChip, weekDotsMinWidth } from './bits';
-import { briefLines, briefSlot, tonightBedtime } from './briefText';
+import { GoalSeal, IconTile, ProgressBar, SectionTitle, WeekDots, weekDotsMinWidth } from './bits';
+import { briefSlot, briefSummary, tonightBedtime } from './briefText';
 import { METRIC_SPECS, TILE_TERM, slugForTile, vitalRoute } from './metrics';
 import { pastDayOf, withDay } from './useDayParam';
+import { useUsual } from './useUsual';
 
 interface DayProps {
   days: readonly DayRecord[];
@@ -85,7 +86,7 @@ function TileLine({
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       {icon}
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="cap" color={titleColor} testID={testID}>
+        <AppText variant="name" color={titleColor} testID={testID}>
           {title}
         </AppText>
         <AppText variant="label" muted numeric testID={detailTestID}>
@@ -106,31 +107,29 @@ export function VitalsCard({ days, index, big = false }: TileCardProps) {
   const { compact } = useLayout();
   const summary = vitalsSummary(days, index);
   const allIn = summary.inRange === summary.measured;
-  const status = allIn ? t('home.vitalsAllIn') : t('home.vitalsOutside', { count: summary.outside.length });
-  const style = tile(colors, allIn ? 'check' : 'alert', allIn ? 'positive' : 'warning');
+  const style = tile(colors, allIn ? 'check' : 'alert', 'neutral');
+  const statement = t('home.vitalsOf', { inRange: summary.inRange, measured: summary.measured });
   return (
-    <Card href={vitalsHref(pastDayOf(days, index))} testID="card-vitals" accessibilityLabel={t('home.vitals')} style={[halfCard(compact), { gap: 12 }]}>
-      <AppText variant="capSmall" muted>
-        {t('home.vitals')} ›
-      </AppText>
+    <Card
+      href={vitalsHref(pastDayOf(days, index))}
+      testID="card-vitals"
+      accessibilityLabel={summary.measured > 0 ? `${t('home.vitals')}. ${statement} ${t('home.vitalsInside')}` : t('home.vitals')}
+      style={[halfCard(compact), { gap: 12 }]}>
+      <TileHead title={t('home.vitals')} />
       {summary.measured > 0 && big ? (
         <>
-          <Num size={40} testID="vitals-count" accessibilityLabel={t('home.vitalsWithin', { inRange: summary.inRange, measured: summary.measured })}>
-            {`${summary.inRange}/${summary.measured}`}
+          <Num size={40} testID="vitals-count">
+            {statement}
           </Num>
-          <Chip label={status} tone={allIn ? 'positive' : 'warning'} />
+          <AppText variant="label" muted>
+            {t('home.vitalsInside')}
+          </AppText>
         </>
       ) : summary.measured > 0 ? (
-        <TileLine
-          icon={<IconTile tile={style} />}
-          title={status}
-          titleColor={style.color}
-          detail={t('home.vitalsWithin', { inRange: summary.inRange, measured: summary.measured })}
-          detailTestID="vitals-count"
-        />
+        <TileLine icon={<IconTile tile={style} size={40} />} title={statement} detail={t('home.vitalsInside')} testID="vitals-count" />
       ) : summary.calibrating ? (
         <TileLine
-          icon={<IconTile tile={tile(colors, 'check')} />}
+          icon={<IconTile tile={tile(colors, 'check', 'neutral')} size={40} />}
           title={t('home.vitalsMeasured', { count: summary.withValue, total: summary.total })}
           detail={t('home.vitalsRangesFrom', { night: MIN_BASELINE_NIGHTS + 1 })}
           testID="vitals-count"
@@ -141,6 +140,18 @@ export function VitalsCard({ days, index, big = false }: TileCardProps) {
         </AppText>
       )}
     </Card>
+  );
+}
+
+function TileHead({ title }: { title: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+      <AppText variant="name" style={{ flexShrink: 1 }}>
+        {title}
+      </AppText>
+      <Icon name="chevronRight" color={colors.textMuted} size={16} />
+    </View>
   );
 }
 
@@ -165,46 +176,46 @@ export function StressCard({ days, index, big = false }: TileCardProps) {
     shown: { value: latest ? formatNumber(latest.score, 1, language) : null, unit: null, reason: view.reason },
   };
   const score = latest ? formatNumber(latest.score, 1, language) : null;
+  const detail = latest && day && score !== null ? t('stress.tileDetail', { score, time: formatClock(latest.t, day.tzOffsetS) }) : '';
   return (
-    <Card href={withDay('/health/stress', pastDayOf(days, index))} testID="card-stress" accessibilityLabel={termName('stress', t)} style={[halfCard(compact), { gap: 12 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginVertical: -15 }}>
-        <MetricName target={target} label={termName('stress', t)} testID="stress-tile-name" />
-        <ParityBadge level={PARITY.stress} />
-      </View>
+    <Card
+      href={withDay('/health/stress', pastDayOf(days, index))}
+      testID="card-stress"
+      accessibilityLabel={spokenParts([termName('stress', t), latest ? t(`stress.level.${latest.level}`) : null, detail, levelWord(t, PARITY.stress)])}
+      style={[halfCard(compact), { gap: 12 }]}>
+      <TileHead title={termName('stress', t)} />
       {latest && day && score !== null && big ? (
         <>
           <Num size={40} testID="stress-tile-score">
             {score}
           </Num>
-          <Chip
-            label={t(`stress.level.${latest.level}`)}
-            tone={latest.level === 'low' ? 'positive' : latest.level === 'medium' ? 'warning' : 'negative'}
-            testID="stress-tile-level"
-          />
-          <AppText variant="caption" muted numeric testID="stress-tile-time">
-            {`${t('stress.at', { time: formatClock(latest.t, day.tzOffsetS) })} · ${t('stress.estimate')}`}
+          <AppText variant="name" color={stressColor(colors, latest.level)} testID="stress-tile-level">
+            {t(`stress.level.${latest.level}`)}
+          </AppText>
+          <AppText variant="label" muted numeric testID="stress-tile-time">
+            {detail}
           </AppText>
         </>
       ) : latest && day && score !== null ? (
         <TileLine
           icon={
-            <IconTile tile={{ icon: 'pulse', color: stressColor(colors, latest.level), background: stressSoft(colors, latest.level) }}>
-              <Num size={17} color={stressColor(colors, latest.level)} testID="stress-tile-score" maxFontSizeMultiplier={1}>
+            <IconTile tile={{ icon: 'pulse', color: stressColor(colors, latest.level), background: stressSoft(colors, latest.level) }} size={40}>
+              <Num size={18} color={stressColor(colors, latest.level)} testID="stress-tile-score" maxFontSizeMultiplier={1}>
                 {score}
               </Num>
             </IconTile>
           }
           title={t(`stress.level.${latest.level}`)}
           titleColor={stressColor(colors, latest.level)}
-          detail={`${t('stress.at', { time: formatClock(latest.t, day.tzOffsetS) })} · ${t('stress.estimate')}`}
+          detail={detail}
           testID="stress-tile-level"
           detailTestID="stress-tile-time"
         />
       ) : building ? (
         <Pressable accessibilityRole="button" testID="stress-tile-why" onPress={() => why(target)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <IconTile tile={tile(colors, 'clock')} />
+          <IconTile tile={tile(colors, 'clock')} size={40} />
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="cap" muted testID="stress-tile-reason">
+            <AppText variant="name" muted testID="stress-tile-reason">
               {t('stress.notYet')}
             </AppText>
             <AppText variant="label" muted>
@@ -224,8 +235,9 @@ export function StressCard({ days, index, big = false }: TileCardProps) {
 export function MorningBriefCard({ days, index }: DayProps) {
   const { t, language } = useT();
   const { colors } = useTheme();
+  const { userData, cycle } = useAppData();
   const evening = briefSlot(new Date(), index === days.length - 1) === 'evening';
-  const lines = evening ? [] : briefLines(t, language, days, index);
+  const summary = evening ? [] : briefSummary(t, language, days, index, loadTargetsHidden(userData.pregnancyPrefs, cycle));
   return (
     <Card
       href="/brief"
@@ -243,9 +255,9 @@ export function MorningBriefCard({ days, index }: DayProps) {
         <AppText variant="lead" soft>
           {t('home.eveningTeaser')}
         </AppText>
-      ) : lines.length > 0 ? (
-        <AppText variant="lead" soft numberOfLines={3}>
-          {lines.map((line) => line.text).join(' ')}
+      ) : summary.length > 0 ? (
+        <AppText variant="lead" soft testID="card-brief-text">
+          {summary.join(' ')}
         </AppText>
       ) : (
         <AppText variant="body" muted>
@@ -253,14 +265,12 @@ export function MorningBriefCard({ days, index }: DayProps) {
         </AppText>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <AppText variant="cap" color={colors.purple}>
-          {t('home.readMore')} →
+        <AppText variant="link" color={colors.purple}>
+          {t('home.readMore')}
         </AppText>
         {evening ? (
           <Pressable accessibilityRole="link" onPress={() => router.push('/brief?slot=morning')} hitSlop={8} testID="card-brief-morning" style={{ minHeight: 44, justifyContent: 'center' }}>
-            <AppText variant="cap" muted>
-              {t('home.brief')}
-            </AppText>
+            <AppText variant="link">{t('home.brief')}</AppText>
           </Pressable>
         ) : null}
       </View>
@@ -317,9 +327,12 @@ function ActionButton({ label, href, filled, testID }: ActionButtonProps) {
       accessibilityLabel={label}
       onPress={() => openTab(href)}
       style={({ pressed }) => ({
-        flex: 1,
-        minHeight: 56,
-        paddingHorizontal: spacing.sm,
+        flexGrow: 1,
+        flexBasis: 150,
+        minHeight: 52,
+        paddingHorizontal: spacing.md,
+        flexDirection: 'row',
+        gap: spacing.sm,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: radius.pill,
@@ -328,7 +341,8 @@ function ActionButton({ label, href, filled, testID }: ActionButtonProps) {
         backgroundColor: filled ? colors.primary : 'transparent',
         opacity: pressed ? 0.8 : 1,
       })}>
-      <AppText variant="cap" color={filled ? colors.primaryOn : colors.text} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 13 }}>
+      {filled ? null : <Icon name="plus" color={colors.text} size={18} strokeWidth={2} />}
+      <AppText variant="action" color={filled ? colors.primaryOn : colors.text} numberOfLines={2} style={{ textAlign: 'center', flexShrink: 1 }}>
         {label}
       </AppText>
     </Pressable>
@@ -340,6 +354,7 @@ interface DayRowProps {
   iconColor: string;
   tileColor: string;
   value: string;
+  unit: string;
   title: string;
   span: string;
   fraction: number | null;
@@ -349,34 +364,41 @@ interface DayRowProps {
   testID?: string;
 }
 
-function DayRow({ icon, iconColor, tileColor, value, title, span, fraction, barColor, href, a11y, testID }: DayRowProps) {
+function DayRow({ icon, iconColor, tileColor, value, unit, title, span, fraction, barColor, href, a11y, testID }: DayRowProps) {
   const { colors } = useTheme();
   return (
     <Card href={href} testID={testID} accessibilityLabel={a11y} style={{ padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
       <View
         style={{
           width: 104,
-          height: 56,
+          minHeight: 60,
           borderRadius: radius.sm,
           backgroundColor: tileColor,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
           gap: spacing.sm,
+          paddingVertical: 6,
+          paddingHorizontal: 4,
         }}>
         <Icon name={icon} color={iconColor} size={18} />
-        <Num size={26} adjustsFontSizeToFit maxFontSizeMultiplier={1.1} style={{ maxWidth: 66 }}>
-          {value}
-        </Num>
+        <View style={{ alignItems: 'flex-start', flexShrink: 1 }}>
+          <Num size={26} adjustsFontSizeToFit maxFontSizeMultiplier={1.1} style={{ maxWidth: 66 }}>
+            {value}
+          </Num>
+          <AppText variant="caption" soft maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit>
+            {unit}
+          </AppText>
+        </View>
       </View>
-      <View style={{ flex: 1, gap: 6, minWidth: 0 }} testID={testID === undefined ? undefined : `${testID}-body`}>
-        <AppText variant="cap" style={{ fontSize: 13 }} testID={testID === undefined ? undefined : `${testID}-title`}>
+      <View style={{ flex: 1, gap: 5, minWidth: 0 }} testID={testID === undefined ? undefined : `${testID}-body`}>
+        <AppText variant="name" testID={testID === undefined ? undefined : `${testID}-title`}>
           {title}
         </AppText>
         <AppText variant="label" muted numeric testID={testID === undefined ? undefined : `${testID}-span`}>
           {span}
         </AppText>
-        {fraction === null ? null : <ProgressBar fraction={fraction} color={barColor} height={2} />}
+        {fraction === null ? null : <ProgressBar fraction={fraction} color={barColor} height={3} />}
       </View>
       <Icon name="chevronRight" color={colors.textMuted} size={18} />
     </Card>
@@ -411,8 +433,9 @@ export function MyDayCard({ days, index, actions = true }: MyDayProps) {
           iconColor={colors.purple}
           tileColor={colors.purpleSoft}
           value={formatHm(main.asleepS)}
+          unit={t('home.rowAsleep')}
           title={t('home.lastSleep')}
-          span={[`${formatClock(main.onset, day.tzOffsetS)} – ${formatClock(main.offset, day.tzOffsetS)}`, ...(need === null ? [] : [t('home.rowNeed', { need: formatHm(need) })])].join(' · ')}
+          span={[t('home.rowSpan', { from: formatClock(main.onset, day.tzOffsetS), to: formatClock(main.offset, day.tzOffsetS) }), ...(need === null ? [] : [t('home.rowNeed', { need: formatHm(need) })])].join(', ')}
           fraction={need === null || need <= 0 ? null : main.asleepS / need}
           barColor={colors.metric.sleep}
           href={`/sleep?day=${day.day}&range=day`}
@@ -435,8 +458,9 @@ export function MyDayCard({ days, index, actions = true }: MyDayProps) {
             iconColor={colors.metric.loadBright}
             tileColor={colors.accentSoft}
             value={entryValue(entry, language)}
-            title={entry.kind === 'detected' ? `${title} · ${t('home.rowDetected')}` : title}
-            span={`${formatClock(entry.start, day.tzOffsetS)} – ${formatClock(entry.end, day.tzOffsetS)} · ${formatDuration(t, entry.metrics.activeS)}`}
+            unit={entry.metrics.load === null ? t('home.rowActive') : termName('load', t)}
+            title={entry.kind === 'detected' ? t('home.rowDetectedTitle', { title }) : title}
+            span={`${t('home.rowSpan', { from: formatClock(entry.start, day.tzOffsetS), to: formatClock(entry.end, day.tzOffsetS) })}, ${formatDuration(t, entry.metrics.activeS)}`}
             fraction={entry.metrics.load === null ? null : toDisplayLoad(entry.metrics.load) / LOAD_DISPLAY_MAX}
             barColor={colors.metric.loadBright}
             href={entryHref(entry, day.day, entry.id === null ? day.workouts.findIndex((w) => w.start === entry.detectedStart) : null)}
@@ -449,8 +473,8 @@ export function MyDayCard({ days, index, actions = true }: MyDayProps) {
         );
       })}
       {actions ? (
-        <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          <ActionButton testID="btn-add-activity" label={`+ ${t('home.addActivity')}`} href="/action-center" filled={false} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+          <ActionButton testID="btn-add-activity" label={t('home.addActivity')} href="/action-center" filled={false} />
           <ActionButton testID="btn-start-activity" label={t('home.startActivity')} href="/activity/start" filled />
         </View>
       ) : null}
@@ -470,7 +494,6 @@ interface WeekRowProps {
 }
 
 const WEEK_LABEL_DP = 84;
-const BAR_MIN_DP = 48;
 
 function WeekRow({ label, a11y, children, value, met, caption, minMiddle = weekDotsMinWidth(7), testID }: WeekRowProps) {
   const { t } = useT();
@@ -498,7 +521,7 @@ function WeekRow({ label, a11y, children, value, met, caption, minMiddle = weekD
         style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 28 }}
         onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
         testID={`${testID}-row`}>
-        <AppText variant="cap" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ width: WEEK_LABEL_DP }}>
+        <AppText variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ width: WEEK_LABEL_DP }}>
           {label}
         </AppText>
         <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
@@ -522,42 +545,41 @@ function GoalRow({ goal, plan }: { goal: GoalProgress; plan: WeeklyPlan }) {
   const testID = GOAL_TEST_ID[goal.goal];
   const met = goal.state === 'met';
   const fmt = (value: number): string => formatNumber(Math.round(value), 0, language);
-  if (goal.goal === 'loadDays' || goal.goal === 'sleepScore') {
-    const sleep = goal.goal === 'sleepScore';
-    const color = sleep ? colors.purple : colors.metric.loadBright;
-    return (
-      <WeekRow
-        label={sleep ? t('home.week.sleep') : termName('load', t)}
-        a11y={t(sleep ? 'plan.goal.sleepScore.title' : 'plan.goal.loadDays.title')}
-        value={t(sleep ? 'plan.count.nights' : 'plan.count.days', { done: goal.done, target: goal.target })}
-        caption={sleep ? t('home.week.sleepRule', { min: plan.sleepScoreMin }) : undefined}
-        met={met}
-        minMiddle={goalDotsWidth(goal.dots.length)}
-        testID={testID}>
-        <GoalDots dots={goal.dots} color={color} label={t(sleep ? 'plan.goal.sleepScore.title' : 'plan.goal.loadDays.title')} testID={`${testID}-dots`} />
-      </WeekRow>
-    );
-  }
-  const strength = goal.goal === 'strength';
+  const compactSteps = (value: number): string => (value >= 1000 ? t('home.week.thousands', { value: formatNumber(value / 1000, 1, language) }) : fmt(value));
+  const label =
+    goal.goal === 'loadDays'
+      ? t('home.week.loadRule', { threshold: displayLoadThreshold(LOAD_DAY_MIN) })
+      : goal.goal === 'sleepScore'
+        ? t('home.week.sleepRuleShort', { min: plan.sleepScoreMin })
+        : goal.goal === 'strength'
+          ? t('home.week.strengthMinutes')
+          : t('home.week.stepsADay');
+  const value =
+    goal.goal === 'steps'
+      ? t('home.week.of', { done: compactSteps(goal.measured === 0 ? 0 : goal.done / goal.measured), target: compactSteps(plan.steps) })
+      : t('home.week.of', { done: fmt(goal.done), target: fmt(goal.target) });
+  const color = goal.goal === 'sleepScore' ? colors.metric.sleep : goal.goal === 'strength' ? colors.purple : colors.metric.loadBright;
+  const fraction = goal.goal === 'steps' ? (plan.steps <= 0 || goal.measured === 0 ? 0 : goal.done / goal.measured / plan.steps) : goal.target <= 0 ? 0 : goal.done / goal.target;
   return (
-    <WeekRow
-      label={strength ? t('strength.week.label') : termName('steps', t)}
-      a11y={t(strength ? 'plan.goal.strength.title' : 'plan.goal.steps.title')}
-      value={
-        strength
-          ? t('plan.count.minutes', { done: goal.done, target: goal.target })
-          : t('plan.count.steps', { done: fmt(goal.measured === 0 ? 0 : goal.done / goal.measured), target: fmt(plan.steps) })
-      }
-      met={met}
-      minMiddle={BAR_MIN_DP}
-      testID={testID}>
-      <ProgressBar fraction={goal.target <= 0 ? 0 : goal.done / goal.target} color={colors.metric.loadBright} testID={`${testID}-bar`} />
-    </WeekRow>
+    <View accessible accessibilityLabel={[`${label}: ${value}`, met ? t('home.week.goalMet') : null].filter((part): part is string => part !== null).join(', ')} style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }} testID={`${testID}-row`}>
+        <AppText variant="body" style={{ flexShrink: 1 }}>
+          {label}
+        </AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }} testID={`${testID}-trail`}>
+          {met ? <GoalSeal label={t('home.week.goalMet')} testID={`${testID}-seal`} /> : null}
+          <AppText variant="bodyStrong" soft numeric testID={testID}>
+            {value}
+          </AppText>
+        </View>
+      </View>
+      <ProgressBar fraction={fraction} color={color} height={5} testID={`${testID}-bar`} />
+    </View>
   );
 }
 
 export function WeekCard({ days, index }: DayProps) {
-  const { t } = useT();
+  const { t, language } = useT();
   const { colors } = useTheme();
   const { userData, strength, activities, healthConnect } = useAppData();
   const day = days[index];
@@ -581,7 +603,7 @@ export function WeekCard({ days, index }: DayProps) {
     const week = planWeek(plan, input);
     return (
       <Card href="/week?range=week" testID="card-week" accessibilityLabel={t('home.thisWeek')} style={{ gap: spacing.lg }}>
-        <CardHeader title={t('home.thisWeek')} action={`${t('home.weeklyPlan')} ›`} href="/week?range=week" />
+        <CardHeader title={t('home.thisWeek')} action={`${formatDayRange(weekStart(day.day), addDays(weekStart(day.day), 6), language)} ›`} href="/week?range=week" />
         {week.goals.map((goal) => (
           <GoalRow key={goal.goal} goal={goal} plan={plan} />
         ))}
@@ -645,7 +667,7 @@ export function AlarmCard({ testID, onPress }: { testID: string; onPress?: () =>
   const { t } = useT();
   return (
     <Card href={onPress === undefined ? '/sleep/tonight?section=alarm' : undefined} onPress={onPress} testID={testID} accessibilityLabel={t('home.alarm')} style={{ flex: 1, gap: 6 }}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="name">
         {`${t('home.alarm')} ›`}
       </AppText>
       <AlarmSummary testID={testID} />
@@ -666,16 +688,16 @@ export function TonightCard({ days, index }: DayProps) {
   if (value.time !== null) parts.push(t('home.tonightAlarmMode', { mode: t(`alarm.mode.${alarm.plan.mode}`) }));
   else if (bedtime) parts.push(t('home.tonightWake', { wake: bedtime.wake }));
   return (
-    <Card testID="card-tonight" style={{ gap: 14 }}>
-      <CardHeader title={t('home.tonight')} action={`${t('tonight.title')} ›`} href="/sleep/tonight" />
-      <View style={{ flexDirection: 'row', gap: spacing.md }}>
+    <Card testID="card-tonight" style={{ gap: 12 }}>
+      <CardHeader title={t('home.tonight')} chevron href="/sleep/tonight" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${t('home.bedtime')}: ${bedtime ? bedtime.bed : t('home.tonightNoBed')}`}
           onPress={() => router.push('/sleep/tonight')}
-          style={{ flex: 1, gap: 6 }}
+          style={{ flexGrow: 1, flexBasis: 110, gap: 4, minHeight: 44 }}
           testID="tonight-planner">
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('home.bedtime')}
           </AppText>
           {bedtime ? (
@@ -692,9 +714,9 @@ export function TonightCard({ days, index }: DayProps) {
           accessibilityRole="button"
           accessibilityLabel={`${t('home.alarm')}: ${value.time ?? t('alarm.status.off')}`}
           onPress={() => router.push('/sleep/tonight?section=alarm')}
-          style={{ flex: 1, gap: 6 }}
+          style={{ flexGrow: 1, flexBasis: 110, gap: 4, minHeight: 44 }}
           testID="tonight-alarm">
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('home.alarm')}
           </AppText>
           {value.time === null ? (
@@ -706,13 +728,13 @@ export function TonightCard({ days, index }: DayProps) {
               {value.time}
             </Num>
           )}
-          <AppText variant="caption" color={value.time !== null && !value.armed ? colors.warning : colors.textMuted} testID="tonight-alarm-state">
+          <AppText variant="label" color={value.time !== null && !value.armed ? colors.warning : colors.textMuted} testID="tonight-alarm-state">
             {value.time === null ? t('alarm.summary.off') : value.armed ? t('alarm.summary.armed') : t('alarm.summary.pending')}
           </AppText>
         </Pressable>
       </View>
       <AppText variant="label" muted testID="tonight-note">
-        {parts.join(' · ')}
+        {parts.join('. ')}
       </AppText>
     </Card>
   );
@@ -721,9 +743,10 @@ export function TonightCard({ days, index }: DayProps) {
 export function DashboardGrid({ days, index }: DayProps) {
   const { userData, profile, healthConnect } = useAppData();
   const weightKg = useWeightKg();
-  const { t } = useT();
+  const { t, language } = useT();
+  const { colors } = useTheme();
   const units = useUnits();
-  const rangeChip = useRangeChip();
+  const usual = useUsual();
   const day = days[index];
   if (!day) return null;
   const pastDay = pastDayOf(days, index);
@@ -765,7 +788,13 @@ export function DashboardGrid({ days, index }: DayProps) {
               level={fromHc ? 'D' : PARITY.steps}
               explain={explainOf('steps')}
               href="/training/steps"
-              caption={fromHc ? t('steps.fromHealthConnect') : userData.stepsGoal === null ? undefined : t('home.stepsGoal', { goal: userData.stepsGoal })}
+              goal={steps.steps === null || userData.stepsGoal === null || userData.stepsGoal <= 0 ? null : { fraction: steps.steps / userData.stepsGoal, color: colors.metric.loadBright }}
+              caption={[
+                steps.steps === null || userData.stepsGoal === null || userData.stepsGoal <= 0 ? null : t('home.stepsOfGoal', { percent: Math.round((steps.steps / userData.stepsGoal) * 100), goal: formatNumber(userData.stepsGoal, 0, language) }),
+                fromHc ? t('steps.fromHealthConnect') : null,
+              ]
+                .filter((part): part is string => part !== null)
+                .join('. ') || undefined}
             />
           );
         }
@@ -805,7 +834,6 @@ export function DashboardGrid({ days, index }: DayProps) {
         if (slug === null) return null;
         const spec = METRIC_SPECS[slug];
         const derived = spec.pick(day);
-        const baseline = baselineAt(days, index, spec.key);
         const temp = slug === 'temp';
         const value = temp && derived.value !== null ? temperatureIn(derived.value, units) : derived.value;
         return (
@@ -821,7 +849,7 @@ export function DashboardGrid({ days, index }: DayProps) {
             level={spec.level}
             explain={explainOf(spec.term)}
             href={vitalRoute(slug)}
-            chip={rangeChip(value, temp && baseline !== null ? temperatureRangeIn(baseline, units) : baseline, spec.decimals)}
+            usual={usual(slug, days, index)}
           />
         );
       })}

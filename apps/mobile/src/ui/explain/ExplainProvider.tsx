@@ -11,6 +11,7 @@ import type { ParityLevel } from '@/data/types';
 import { isIos } from '@/lib/platform';
 
 import { AboutSheet } from './AboutSheet';
+import type { MethodExport } from './MadeSections';
 import { WhySheet } from './WhySheet';
 
 export interface ExplainShown {
@@ -43,6 +44,9 @@ export interface ExplainTarget {
   glossary?: boolean;
   current?: number;
   windowDays?: number;
+  exportFile?: MethodExport;
+  notes?: readonly string[];
+  madeLines?: readonly string[];
 }
 
 export interface DetailOpenOptions {
@@ -93,6 +97,11 @@ function useMissingFor(target: ExplainTarget | null, nowS: number): MissingExpla
       profileGaps: missingProfileFields(userData, weightKg, profile),
     });
   }, [target, days, device.lastSyncAt, userData, weightKg, profile, nowS]);
+}
+
+/** The number sheet for a target even when its value is missing, for the "How it was made" entries. */
+export function madeTarget(target: ExplainTarget): ExplainTarget {
+  return target.shown !== null && target.shown.value === null ? { ...target, shown: null } : target;
 }
 
 export function useMissing(target: ExplainTarget): MissingExplanation | null {

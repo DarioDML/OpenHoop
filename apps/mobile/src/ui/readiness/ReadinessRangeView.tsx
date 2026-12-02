@@ -17,7 +17,6 @@ import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { CoachAsk } from '@/ui/CoachAsk';
 import { TrendCard } from '@/ui/daily/charts';
-import { PARITY } from '@/ui/parity';
 import { BandSplit } from '@/ui/readiness/BandSplit';
 import { monthShort, weekdayShort } from '@/ui/readiness/format';
 import { StateCard } from '@/ui/StateCard';
@@ -81,7 +80,7 @@ export function ReadinessRangeView({ days, window, range }: Props): ReactElement
 
       <Card testID="card-readiness-bars" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText variant="cap" muted accessibilityRole="header">
+          <AppText variant="cardTitle" accessibilityRole="header">
             {termName('readiness', t)}
           </AppText>
           {average === null ? null : (
@@ -112,7 +111,7 @@ export function ReadinessRangeView({ days, window, range }: Props): ReactElement
       </Card>
 
       <Card testID="card-band-counts" style={{ gap: spacing.md }}>
-        <AppText variant="cap" muted accessibilityRole="header">
+        <AppText variant="cardTitle" accessibilityRole="header">
           {t('readinessTrends.lastDays', { days: slice.length })}
         </AppText>
         <BandSplit high={counts.high} medium={counts.medium} low={counts.low} testID="band-split" />
@@ -125,14 +124,13 @@ export function ReadinessRangeView({ days, window, range }: Props): ReactElement
         pick={(d) => d.hrv.value}
         decimals={0}
         minSpan={10}
-        level={PARITY.hrv}
         color={colors.text}
         band={hrvBand}
         unit={t('unit.ms')}
       />
-      <TrendCard testID="rhr" title={termName('restingHr', t)} slice={slice} pick={(d) => d.restingHr.value} decimals={0} minSpan={6} level={PARITY.restingHr} unit={t('unit.bpm')} />
-      <TrendCard testID="load" title={termName('load', t)} slice={slice} pick={(d) => toDisplayLoadOrNull(d.load.value)} decimals={0} minSpan={scaleLoadDifference(4)} level={PARITY.load} color={colors.metric.loadBright} />
-      <TrendCard testID="sleep" title={termName('sleepScore', t)} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} level={PARITY.sleepScore} color={colors.metric.sleep} unit="%" />
+      <TrendCard testID="rhr" title={termName('restingHr', t)} slice={slice} pick={(d) => d.restingHr.value} decimals={0} minSpan={6} unit={t('unit.bpm')} />
+      <TrendCard testID="load" title={termName('load', t)} slice={slice} pick={(d) => toDisplayLoadOrNull(d.load.value)} decimals={0} minSpan={scaleLoadDifference(4)} color={colors.metric.loadBright} />
+      <TrendCard testID="sleep" title={termName('sleepScore', t)} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} color={colors.metric.sleep} unit="%" />
       {hrvBand ? (
         <AppText variant="caption" muted>
           {t('readinessx.bandNote')}

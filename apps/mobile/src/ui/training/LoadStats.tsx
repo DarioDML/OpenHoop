@@ -55,7 +55,7 @@ export function LoadStats({ days, startIndex, shown }: Props): ReactElement {
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
         {targetsHidden ? (
           <Card style={{ flex: 1, gap: 10 }} testID="trend-ontarget">
-            <AppText variant="capSmall" muted>
+            <AppText variant="label" muted>
               {t('loadTrends.onTarget')}
             </AppText>
             <AppText variant="label" muted testID="trend-ontarget-hidden">

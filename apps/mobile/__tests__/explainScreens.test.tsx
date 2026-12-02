@@ -52,7 +52,7 @@ describe('explain on screens', () => {
   it('uses stage wake for the sleep efficiency row and explains consistency', async () => {
     await render(withAppData(<SleepScreen />, 'en', { days: [staged(3_600)], device }, FIRST_NIGHT_NOW_S));
     expect(screen.getByTestId('contrib-efficiency')).toHaveTextContent('88%', { exact: false });
-    expect(screen.getByTestId('contrib-consistency')).toHaveTextContent('1 more night ›', { exact: false });
+    expect(screen.getByTestId('contrib-consistency')).toHaveTextContent('1 more night', { exact: false });
     await fireEvent.press(screen.getByTestId('contrib-consistency-why'));
     expect(screen.getByTestId('why-sheet')).toBeTruthy();
   });
@@ -76,7 +76,7 @@ describe('explain on screens', () => {
     await render(wrap(<LoadScreen />));
     const ring = within(screen.getByTestId('ring-load-detail'));
     expect(ring.getByText('22')).toBeTruthy();
-    expect(ring.getByText('So far · of 100')).toBeTruthy();
+    expect(ring.getByText('of 100 so far')).toBeTruthy();
     expect(screen.getByText('So far today · synced 10:21')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('load-about'));
     expect(within(screen.getByTestId('about-sheet')).getByText('How hard your heart worked')).toBeTruthy();

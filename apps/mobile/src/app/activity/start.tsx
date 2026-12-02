@@ -130,7 +130,7 @@ export default function StartActivityScreen() {
               hitSlop={8}
               testID="start-change"
               style={{ minHeight: 32, justifyContent: 'center' }}>
-              <AppText variant="cap" color={colors.link}>
+              <AppText variant="link" color={colors.link}>
                 {t('activity.start.change')}
               </AppText>
             </Pressable>

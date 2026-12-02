@@ -103,6 +103,28 @@ export function briefLines(t: TFunction, language: Language, days: readonly DayR
   return lines;
 }
 
+/** The morning brief in whole sentences, so a preview never stops inside a number. */
+export function briefSummary(t: TFunction, language: Language, days: readonly DayRecord[], index: number, targetsHidden = false): string[] {
+  const day = days[index];
+  if (!day) return [];
+  const sentences: string[] = [];
+  const band = readinessBand(visibleReadiness(day).value);
+  const nightsLeft = readinessNightsLeft(days, index);
+  if (band !== null) sentences.push(t(`brief.sum.${band}`));
+  else if (nightsLeft !== null) sentences.push(nightsLeft === 1 ? t('brief.readinessHiddenOne') : t('brief.readinessHidden', { count: nightsLeft }));
+  const asleep = day.sleep.asleepS;
+  const need = day.sleep.need.value;
+  if (asleep !== null) sentences.push(need === null ? t('brief.sleepOnly', { asleep: formatDuration(t, asleep) }) : t('brief.sum.sleep', { asleep: formatHm(asleep), need: formatHm(need) }));
+  const aim = targetsHidden ? null : aimAt(days, index);
+  const bed = tonightBedtime(days, index)?.bed ?? null;
+  const low = aim === null ? null : formatLoad(aim.low, language);
+  const high = aim === null ? null : formatLoad(aim.high, language);
+  if (low !== null && high !== null && bed !== null) sentences.push(t('brief.sum.aimBed', { low, high, bed }));
+  else if (low !== null && high !== null) sentences.push(t('brief.sum.aim', { low, high }));
+  else if (bed !== null) sentences.push(t('brief.sum.bed', { bed }));
+  return sentences;
+}
+
 export type PlanTone = 'info' | 'purple' | 'warning' | 'positive' | 'neutral';
 
 export interface PlanItem {

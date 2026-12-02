@@ -36,7 +36,7 @@ function Choice({ label, selected, onPress, testID }: ChoiceProps) {
         backgroundColor: selected ? colors.primary : colors.surfaceAlt,
         opacity: pressed ? 0.8 : 1,
       })}>
-      <AppText variant="bodyStrong" color={selected ? colors.primaryOn : colors.textMuted} style={{ fontSize: 14 }}>
+      <AppText variant="bodyStrong" color={selected ? colors.primaryOn : colors.textMuted}>
         {label}
       </AppText>
     </Pressable>

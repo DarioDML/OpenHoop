@@ -20,9 +20,8 @@ import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
-import { LevelNote } from '@/ui/LevelNote';
+import { LevelLine, LevelNote } from '@/ui/LevelNote';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { TargetStepper } from '@/ui/plan/TargetStepper';
 import { weekdayShort } from '@/ui/readiness/format';
@@ -40,7 +39,6 @@ function HealthConnectSource({ entry }: { entry: StepsDay }) {
   const apps = appNameList(entry.origins);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
-      <ParityBadge level="D" />
       <AppText variant="caption" muted style={{ flexShrink: 1 }} testID="steps-today-source">
         {apps.length === 0 ? t('steps.fromHealthConnect') : t('steps.fromHealthConnectApp', { app: apps.join(', ') })}
       </AppText>
@@ -167,7 +165,7 @@ export default function StepsScreen() {
                   <Num size={64} adjustsFontSizeToFit testID="steps-today">
                     {fmt(today.steps)}
                   </Num>
-                  <AppText variant="cap" muted>
+                  <AppText variant="label" muted>
                     {t('stepsScreen.today')}
                   </AppText>
                 </View>
@@ -185,7 +183,7 @@ export default function StepsScreen() {
       <GoalRow goal={goal} />
 
       <Card testID="steps-hour-card" style={{ gap: spacing.md }}>
-        <AppText variant="cap" muted>
+        <AppText variant="cardTitle">
           {t('stepsScreen.byHour')}
         </AppText>
         {hourNote !== null || hours === null ? (
@@ -199,7 +197,7 @@ export default function StepsScreen() {
 
       {today.source === 'band' && record?.cadence ? (
         <Card testID="steps-cadence" style={{ gap: spacing.md }}>
-          <MetricName target={{ term: 'cadence', index: days.indexOf(record), shown: null }} variant="cap" testID="steps-cadence-name" />
+          <MetricName target={{ term: 'cadence', index: days.indexOf(record), shown: null }} variant="cardTitle" testID="steps-cadence-name" />
           <StatRow>
             <StatTile label={t('cadence.brisk')} value={fmt(record.cadence.briskMin)} unit={t('cadence.minutes')} testID="steps-cadence-brisk" />
             <StatTile label={t('cadence.vigorous')} value={fmt(record.cadence.vigorousMin)} unit={t('cadence.minutes')} testID="steps-cadence-vigorous" />
@@ -212,7 +210,7 @@ export default function StepsScreen() {
 
       <Card testID="steps-days-card" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText variant="cap" muted testID="steps-days-title">
+          <AppText variant="cardTitle" testID="steps-days-title">
             {range === 'week' ? t('training.steps.week') : t('training.steps.month')}
           </AppText>
           {stats.average !== null ? (
@@ -250,12 +248,7 @@ export default function StepsScreen() {
           />
         )}
         {fromHc > 0 ? (
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
-            <ParityBadge level="D" />
-            <AppText variant="caption" muted style={{ flex: 1 }} testID="steps-hc-days">
-              {t('steps.hcDays', { count: fromHc })}
-            </AppText>
-          </View>
+          <LevelLine level="D" text={t('steps.hcDays', { count: fromHc })} testID="steps-hc-days" />
         ) : null}
       </Card>
 
@@ -269,7 +262,7 @@ export default function StepsScreen() {
         </AppText>
       ) : null}
 
-      <LevelNote level={PARITY.steps} text={t('stepsScreen.levelNote')} testID="steps-level" />
+      <LevelNote level={PARITY.steps} text={t('stepsScreen.levelNote')} target={{ term: 'steps', index: record === null ? days.length - 1 : days.indexOf(record), shown: null }} title={t('made.row.one')} testID="steps-level" />
     </Screen>
   );
 }

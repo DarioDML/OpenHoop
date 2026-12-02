@@ -33,7 +33,7 @@ function LegendItem({ label, dashed, testID }: { label: string; dashed: boolean;
   return (
     <View style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
       <Swatch dashed={dashed} />
-      <AppText variant="capSmall" muted style={{ flexShrink: 1 }} testID={testID}>
+      <AppText variant="label" muted style={{ flexShrink: 1 }} testID={testID}>
         {label}
       </AppText>
     </View>
@@ -123,7 +123,7 @@ export function LoadTrendCard({ days, index, today }: Props): ReactElement {
   const need = coverage ? LOAD_TREND_MIN_DOSES : model.need;
   return (
     <Card testID="card-load-trend" style={{ gap: spacing.md }}>
-      <MetricName target={target} variant="cap" accessibilityLabel={t('loadTrend.about')} onPress={() => setOpen(true)} testID="load-trend-name" />
+      <MetricName target={target} variant="cardTitle" accessibilityLabel={t('loadTrend.about')} onPress={() => setOpen(true)} testID="load-trend-name" />
       {'state' in view ? (
         <>
           <View style={{ gap: spacing.sm, marginTop: -4 }}>

@@ -32,9 +32,9 @@ import { CoachAsk } from '@/ui/CoachAsk';
 import { Icon } from '@/ui/Icon';
 import { ToggleRow } from '@/ui/manage/rows';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
-import { PARITY } from '@/ui/parity';
 import { radius, spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
+import { PARITY } from '@/ui/parity';
 
 function formState(saved: SavedJetLagPlan | null, history: { bedMinutes: number; wakeMinutes: number } | null, home: string | null): TripForm {
   if (saved !== null) {
@@ -79,7 +79,7 @@ function PreDaysStepper({ value, effective, auto, max, onChange }: { value: numb
   );
   return (
     <View style={{ gap: 6 }}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="label" muted>
         {t('jetlag.preDays')}
       </AppText>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -162,7 +162,7 @@ function ShiftPlanCard({ plan }: { plan: JetLagPlan }) {
     <Card testID="jetlag-shift-plan" style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <AppText variant="cardTitle">{t('jetlagx.shiftPlan')}</AppText>
-        <AppText variant="capSmall" muted>
+        <AppText variant="label" muted>
           {plan.days.length === 1 ? t('jetlagx.daysOne') : t('jetlagx.daysMany', { count: plan.days.length })}
         </AppText>
       </View>
@@ -290,7 +290,7 @@ export function JetLagSection() {
 
   const row = (label: string, value: string, testID: string, tone: 'default' | 'seek' | 'avoid' = 'default') => (
     <View style={{ gap: 2 }}>
-      <AppText variant="capSmall" color={tone === 'seek' ? colors.positive : tone === 'avoid' ? colors.warning : colors.textMuted}>
+      <AppText variant="label" color={tone === 'seek' ? colors.positive : tone === 'avoid' ? colors.warning : colors.textMuted}>
         {label}
       </AppText>
       <AppText variant="body" testID={testID}>
@@ -405,19 +405,19 @@ export function JetLagSection() {
               </AppText>
             )}
             <View style={{ gap: 2 }}>
-              <AppText variant="capSmall" muted>
+              <AppText variant="label" muted>
                 {t('jetlag.departs')}
               </AppText>
               <AppText variant="body" testID="jetlag-departure">
                 {t('jetlag.bothClocks', { home: point(plan.departure, 'home'), dest: point(plan.departure, 'dest') })}
               </AppText>
             </View>
-            <ParityBadge level={PARITY.jetLag} long />
+            <LevelLine level={PARITY.jetLag} text={t(`level.${PARITY.jetLag}`)} testID="jetlag-level" />
           </Card>
 
           {plan.days.length > 0 ? (
             <>
-              <AppText variant="capLarge" muted accessibilityRole="header">
+              <AppText variant="section" accessibilityRole="header">
                 {t('jetlag.planTitle')}
               </AppText>
               {plan.days.map((day) => (

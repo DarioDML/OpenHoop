@@ -88,7 +88,7 @@ function PickedFileCard({ picked, usable }: { picked: Picked; usable: boolean })
         <Icon name="journal" color={colors.text} size={20} />
       </View>
       <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
-        <AppText variant="bodyStrong" numberOfLines={1} style={{ fontSize: 17 }}>
+        <AppText variant="cardTitle">
           {name}
         </AppText>
         <AppText variant="label" muted>
@@ -175,7 +175,7 @@ export default function DataScreen() {
           </BigStatRow>
           {problems.length > 0 ? (
             <View style={{ gap: 2 }} testID="import-problems">
-              <AppText variant="capSmall" muted>
+              <AppText variant="label" muted>
                 {t('import.problems')}
               </AppText>
               {problems.map((file, index) => (

@@ -40,7 +40,7 @@ describe('body composition screen', () => {
     expect(screen.getByTestId('body-entries-empty')).toBeTruthy();
     expect(within(screen.getByTestId('body-latest')).getByText('Not set')).toBeTruthy();
     expect(within(screen.getByTestId('body-bmi')).getByText('Not set')).toBeTruthy();
-    expect(screen.getByTestId('body-entered-note')).toBeTruthy();
+    expect(screen.getByTestId('body-entered-note')).toHaveTextContent(/^Raw\. /);
   });
 
   it('shows the latest value, change, BMI and lean mass from the entries, labelled as entered', async () => {

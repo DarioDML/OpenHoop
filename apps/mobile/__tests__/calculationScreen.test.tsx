@@ -410,17 +410,17 @@ describe('where the choice is offered', () => {
   it('the explain sheet links to the choice only for metrics with alternatives', async () => {
     await render(withAppData(<Open target={{ term: 'readiness', index: 0, shown: null }} />));
     await fireEvent.press(screen.getByTestId('open'));
-    const card = within(screen.getByTestId('about-calculation'));
-    for (const text of ['Calculation', 'In use', 'Standard', 'Based on: Manresa-Rocamora 2021; Granero-Gallegos 2020']) expect(card.getByText(text)).toBeTruthy();
+    expect(screen.getByTestId('method-calculation')).toHaveTextContent(/^Standard\. /);
+    expect(screen.getByTestId('about-basis')).toHaveTextContent(/Based on: Manresa-Rocamora 2021; Granero-Gallegos 2020$/);
     expect(within(screen.getByTestId('about-level')).queryByText(/^Based on/)).toBeNull();
-    await fireEvent.press(card.getByText('Change calculation →'));
+    await fireEvent.press(screen.getByTestId('about-calculation-change'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/settings/calculation', params: { metric: 'readiness' } });
   });
 
   it('the explain sheet of a value without an alternative has no calculation card', async () => {
     await render(withAppData(<Open target={{ term: 'hrv', index: 0, shown: null }} />));
     await fireEvent.press(screen.getByTestId('open'));
-    expect(screen.queryByTestId('about-calculation')).toBeNull();
+    expect(screen.queryByTestId('about-calculation-change')).toBeNull();
   });
 
   it('Accuracy lists the calculations that can be changed', async () => {

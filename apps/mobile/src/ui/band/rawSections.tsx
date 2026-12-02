@@ -18,17 +18,17 @@ import { LevelNote } from '@/ui/LevelNote';
 import { IconButton } from '@/ui/TopBar';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { sizeParts } from '@/ui/manage/storageFormat';
-import { fonts, radius, spacing, useTheme } from '@/ui/theme';
+import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 
 const SHOWN_PACKETS = 40;
 const HEX_PREVIEW = 32;
 
 function PacketLine({ entry }: { entry: PacketEntry }) {
   const { colors } = useTheme();
-  const mono = { fontFamily: fonts.mono, fontWeight: '400' as const, fontSize: 12, lineHeight: 18 };
+  const mono = { ...typeScale.mono, fontFamily: fonts.mono };
   return (
     <AppText variant="caption" style={mono} testID={`packet-${entry.id}`}>
-      <AppText variant="caption" color={colors.textFaint} style={mono}>
+      <AppText variant="caption" color={colors.textMuted} style={mono}>
         {packetClock(entry.at)}{' '}
       </AppText>
       <AppText variant="caption" color={entry.direction === 'rx' ? colors.info : colors.positive} style={mono}>
@@ -375,7 +375,7 @@ export function StreamsSection() {
             {raw.optical.channels.map((channel) => (
               <ChannelTrace key={`${channel.block}${channel.slot}`} channel={channel} />
             ))}
-            <AppText variant="caption" color={colors.textFaint} style={{ paddingTop: spacing.sm }}>
+            <AppText variant="caption" color={colors.textMuted} style={{ paddingTop: spacing.sm }}>
               {t('dev.channel.note')}
             </AppText>
           </View>

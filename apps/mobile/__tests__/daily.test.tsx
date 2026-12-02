@@ -217,7 +217,7 @@ describe('Home', () => {
     expect(screen.getByTestId('card-brief')).toBeTruthy();
     expect(screen.getByTestId('card-live')).toBeTruthy();
     expect(screen.getByTestId('dashboard-grid')).toBeTruthy();
-    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.getByTestId('day-label-text')).toHaveTextContent(/^Today, /);
     expect(screen.getByTestId('synced-line')).toBeTruthy();
   });
 
@@ -265,7 +265,8 @@ describe('Home', () => {
 
   it('draws the mockup tiles: vitals check tile, stress number tile, sleep row and the sync line under the dials', async () => {
     await render(withAppData(<HomeScreen />));
-    expect(screen.getByTestId('vitals-count')).toHaveTextContent(/metrics in range/);
+    expect(screen.getByTestId('vitals-count')).toHaveTextContent(/^\d of \d$/);
+    expect(screen.getByTestId('card-vitals')).toHaveTextContent(/inside your usual/);
     expect(screen.getByTestId('stress-tile-score')).toBeTruthy();
     expect(screen.getByTestId('row-last-sleep')).toBeTruthy();
     expect(screen.getByTestId('synced-line')).toHaveTextContent(/pull to sync/);
@@ -307,12 +308,12 @@ describe('Home', () => {
   it('builds the week card from the weekly plan, one row per goal', async () => {
     const plan = { ...defaultPlan(null), goals: ['loadDays' as const, 'sleepScore' as const, 'steps' as const], sleepScoreMin: 75 };
     await render(withAppData(<HomeScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, weeklyPlan: plan } }));
-    expect(screen.getByTestId('week-load')).toHaveTextContent(/^\d\/3 days$/);
-    expect(screen.getByTestId('week-sleep')).toHaveTextContent(/^\d\/4 nights$/);
-    expect(screen.getByText('A night counts at a sleep score of 75% or more')).toBeTruthy();
+    expect(screen.getByTestId('week-load')).toHaveTextContent(/^\d of 3$/);
+    expect(screen.getByTestId('week-sleep')).toHaveTextContent(/^\d of 4$/);
+    expect(screen.getByText('Nights with Sleep score 75 or more')).toBeTruthy();
     expect(screen.getByTestId('week-steps-bar')).toBeTruthy();
     expect(screen.queryByTestId('week-strength')).toBeNull();
-    expect(screen.getByTestId('week-load-dots')).toBeTruthy();
+    expect(screen.getByTestId('week-load-bar')).toBeTruthy();
   });
 
   it('offers to set up the plan when it has no goals', async () => {
@@ -359,7 +360,8 @@ describe('Home', () => {
     await render(withAppData(<HomeScreen />, 'en', { days: worn, userData: { ...defaultUserData(), onboardingDone: true, dashboardTiles: ['wearTime'] } }));
     expect(screen.getByTestId('tile-wearTime-value')).toHaveTextContent('15 h 12 min');
     expect(within(screen.getByTestId('tile-wearTime')).getByText('Worn')).toBeTruthy();
-    expect(within(screen.getByTestId('tile-wearTime')).getByText('A')).toBeTruthy();
+    expect(screen.getByTestId('tile-wearTime').props.accessibilityLabel).toContain('Measured');
+    expect(within(screen.getByTestId('tile-wearTime')).queryByText('A')).toBeNull();
     await fireEvent.press(screen.getByTestId('tile-wearTime'));
     await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith('/band');
@@ -374,7 +376,7 @@ describe('Home', () => {
 
   it('shows why calories are missing and the stress tile has a value instead of a not-built notice', async () => {
     await render(withAppData(<HomeScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, dashboardTiles: ['hrv', 'calories'] } }));
-    expect(screen.getByTestId('tile-calories-reason')).toHaveTextContent('Body profile incomplete ›');
+    expect(screen.getByTestId('tile-calories-reason')).toHaveTextContent('Body profile incomplete');
     expect(screen.queryByText('Issue #13')).toBeNull();
     expect(screen.queryByText('Issue #15')).toBeNull();
     expect(screen.getByTestId('stress-tile-level')).toBeTruthy();
@@ -414,7 +416,7 @@ describe('Past day', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/coach', params: { ask: `Ask about ${label}` } });
     expect(screen.getByTestId('vitals-count')).toBeTruthy();
     expect(screen.getByTestId('row-last-sleep')).toBeTruthy();
-    expect(screen.getByTestId('stress-tile-time')).toHaveTextContent(/· Estimate$/);
+    expect(screen.getByTestId('stress-tile-time')).toHaveTextContent(/ of 3 at \d\d:\d\d$/);
   });
 
   it('steps from day to day in place and back to today', async () => {

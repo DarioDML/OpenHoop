@@ -37,7 +37,7 @@ export function AboutPanel() {
     <View style={{ gap: spacing.md }} testID="about">
       <View style={{ alignItems: 'center', gap: spacing.md }} testID="about-hero">
         <AppMark />
-        <AppText variant="h1" accessibilityRole="header" style={{ fontSize: 34, lineHeight: 40 }}>
+        <AppText variant="h1" accessibilityRole="header">
           OpenHoop
         </AppText>
         <MonoLine text={build === null ? t('about.version', { version }) : t('aboutx.versionBuild', { version, build })} testID="about-version" />

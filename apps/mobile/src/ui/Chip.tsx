@@ -41,7 +41,7 @@ export function Chip({ label, tone = 'neutral', small = false, testID }: Props) 
     <View
       testID={testID}
       style={{ alignSelf: 'flex-start', paddingHorizontal: small ? 7 : 9, paddingVertical: small ? 2 : 4, borderRadius: radius.pill, backgroundColor: bg }}>
-      <AppText variant={small ? 'capSmall' : 'caption'} color={fg} style={small ? { fontSize: 10, lineHeight: 13 } : { fontWeight: '600' }}>
+      <AppText variant="caption" color={fg} style={{ fontWeight: '600' }}>
         {label}
       </AppText>
     </View>

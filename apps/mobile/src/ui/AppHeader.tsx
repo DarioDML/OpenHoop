@@ -46,7 +46,7 @@ export function BatteryChip() {
         <Icon name="band" color={colors.textMuted} size={18} />
       ) : (
         <>
-          <AppText variant="label" numeric muted numberOfLines={1} testID="battery-percent" style={{ fontWeight: '600' }}>
+          <AppText variant="label" numeric muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="battery-percent" style={{ fontWeight: '600' }}>
             {percent}%
           </AppText>
           <BatteryGlyph percent={percent} />
@@ -69,7 +69,7 @@ export function HeaderAvatar() {
       accessibilityLabel={t('home.openYou')}
       onPress={() => router.push('/you')}
       hitSlop={4}
-      style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
       {initial !== null ? (
         <AppText variant="bodyStrong" testID="avatar-initial">
           {initial}
@@ -124,7 +124,7 @@ export function AppHeader({ title, back = false, search = false, right }: Props)
       ) : (
         <HeaderAvatar />
       )}
-      <View style={{ flex: 1, flexShrink: 1, minWidth: 0, paddingHorizontal: 4 }}>
+      <View style={{ flex: 1, flexShrink: 1, minWidth: 0, paddingHorizontal: 4, alignItems: 'flex-start' }}>
         <AppText
           variant="screenTitle"
           accessibilityRole="header"
@@ -132,7 +132,7 @@ export function AppHeader({ title, back = false, search = false, right }: Props)
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.7}
-          style={{ flexShrink: 1, minWidth: 0, textAlign: 'center' }}>
+          style={{ flexShrink: 1, minWidth: 0 }}>
           {title}
         </AppText>
       </View>

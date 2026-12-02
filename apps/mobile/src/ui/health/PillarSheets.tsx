@@ -101,7 +101,7 @@ function Baseline({ label, unit, comparison, decimals, testID }: { label: string
   const fmt = (value: number): string => formatNumber(value, decimals, language);
   return (
     <Card testID={testID}>
-      <AppText variant="capLarge" muted>
+      <AppText variant="cardTitle">
         {label}
       </AppText>
       {comparison === null ? (
@@ -233,14 +233,14 @@ function Detail({ id, pillars, go }: { id: PillarId; pillars: HealthspanPillars;
     <>
       {body}
       <Card testID="pillar-inputs">
-        <AppText variant="capLarge" muted>
+        <AppText variant="cardTitle">
           {t('health.pillar.inputs')}
         </AppText>
         <AppText variant="label" soft>
           {inputs}
         </AppText>
       </Card>
-      <MethodCard testID="pillar-method" level={PARITY.pillars} title={t('health.pillar.method')} lines={[t(method)]} />
+      <MethodCard testID="pillar-method" title={t('health.pillar.method')} lines={[t(method)]} />
     </>
   );
 }

@@ -29,8 +29,8 @@ import { CenteredIntro } from '@/ui/health/CenteredIntro';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { markerName } from '@/ui/health/labsText';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
 
 function today(): string {
   return todayIso(new Date(Date.now()));
@@ -147,12 +147,12 @@ export default function LabsUploadScreen() {
         </Card>
       ) : (
         <Card testID="labs-form">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {editing ? t('health.labsUpload.form.editTitle') : t('health.labsUpload.form.addTitle')}
           </AppText>
 
           <View style={{ gap: 6 }}>
-            <AppText variant="capSmall" muted>
+            <AppText variant="label" muted>
               {t('health.labsUpload.field.biomarker')}
             </AppText>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -182,7 +182,7 @@ export default function LabsUploadScreen() {
 
           {catalogueUnits !== null ? (
             <View style={{ gap: 6 }}>
-              <AppText variant="capSmall" muted>
+              <AppText variant="label" muted>
                 {t('health.labsUpload.field.unit')}
               </AppText>
               <Segmented
@@ -271,12 +271,7 @@ export default function LabsUploadScreen() {
             testID="labs-input-note"
           />
 
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-            <ParityBadge level="D" />
-            <AppText variant="caption" muted style={{ flex: 1 }} testID="labs-upload-entered-note">
-              {t('health.labsUpload.enteredNote')}
-            </AppText>
-          </View>
+          <LevelLine level="D" text={t('health.labsUpload.enteredNote')} testID="labs-upload-entered-note" />
           <Button
             label={editing ? t('health.labsUpload.action.saveEdit') : t('health.labsUpload.action.save')}
             onPress={() => void submit()}

@@ -26,7 +26,6 @@ import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
 import { pastDayOf, withDay } from '@/ui/daily/useDayParam';
 import { MetricName } from '@/ui/explain/MetricName';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { Sparkline } from '@/ui/Sparkline';
 import { useLiveHeartRate } from '@/ui/health/useLiveHeartRate';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -55,7 +54,7 @@ function Stat({ label, value, testID }: StatProps) {
   const { colors } = useTheme();
   return (
     <Card style={{ flex: 1, gap: 4, paddingHorizontal: spacing.md }}>
-      <WordFitText variant="capSmall" muted numberOfLines={2}>
+      <WordFitText variant="name" numberOfLines={2}>
         {label}
       </WordFitText>
       {value === null ? (
@@ -97,7 +96,7 @@ function Spo2Card({ day, index, points }: { day: DayRecord; index: number; point
   const data = night === null || points === null ? [] : bucketSpo2(points, night.from, night.to);
   return (
     <Card testID="hr-spo2">
-      <AppText variant="capLarge" muted>
+      <AppText variant="cardTitle">
         {t('health.hr.spo2Title')}
       </AppText>
       {night === null ? (
@@ -136,7 +135,7 @@ function LiveHero() {
     <View style={{ gap: spacing.sm }} testID="hr-live">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <View style={{ width: 8, height: 8, borderRadius: radius.pill, backgroundColor: colors.negative }} />
-        <AppText variant="capLarge" color={colors.positive}>
+        <AppText variant="cardTitle" color={colors.positive}>
           {t('hr.live.title')}
         </AppText>
       </View>
@@ -157,7 +156,7 @@ function AwakeCard({ day, index }: { day: DayRecord | undefined; index: number }
       <MetricName
         target={{ term: 'awakeHr', index, shown: { value: awake === null ? null : formatNumber(awake, 0, language), unit: t('unit.bpm'), reason: awake === null ? 'low-coverage' : null }, href: null }}
         label={termName('awakeHr', t)}
-        variant="capLarge"
+        variant="cardTitle"
         testID="hr-awake-name"
       />
       {awake === null ? (
@@ -189,7 +188,7 @@ function MotionTrace({ points, span }: { points: readonly MotionPoint[] | null; 
   const measured = data.filter((v) => v !== null).length;
   return (
     <View style={{ gap: 4 }} testID="hr-motion">
-      <AppText variant="capSmall" muted>
+      <AppText variant="name">
         {t('hr.motion.title')}
       </AppText>
       {measured < 2 ? (
@@ -318,7 +317,6 @@ export default function HeartRateScreen() {
     <HealthPage
       title={t('health.hr.title')}
       testID="health-heart-rate"
-      right={<ParityBadge level="A" />}
       hero={
         <View style={{ gap: spacing.md }}>
           <LiveHero />
@@ -360,7 +358,7 @@ export default function HeartRateScreen() {
       {tab === 'resting' ? (
         <>
           <Card testID="hr-resting">
-            <AppText variant="capLarge" muted>
+            <AppText variant="cardTitle">
               {termName('restingHr', t)}
             </AppText>
             {day?.restingHr.value !== null && day?.restingHr.value !== undefined ? (
@@ -394,7 +392,7 @@ export default function HeartRateScreen() {
           <Stats stats={stats} />
           <AwakeCard day={day} index={index} />
           <Card>
-            <AppText variant="capLarge" muted testID="hr-window">
+            <AppText variant="cardTitle" testID="hr-window">
               {day && span ? t('health.hr.window', { day: formatShortDay(day.day, language), from: formatClock(span.from, day.tzOffsetS), to: formatClock(span.to, day.tzOffsetS) }) : t('health.hr.title')}
             </AppText>
             {span === null ? (

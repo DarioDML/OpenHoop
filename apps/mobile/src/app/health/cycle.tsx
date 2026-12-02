@@ -39,8 +39,7 @@ import { MetricName } from '@/ui/explain/MetricName';
 import { CycleWheel } from '@/ui/health/CycleWheel';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { useLayout } from '@/ui/layout';
-import { LevelNote } from '@/ui/LevelNote';
-import { ParityBadge } from '@/ui/ParityBadge';
+import { LevelLine, LevelNote } from '@/ui/LevelNote';
 import { PARITY } from '@/ui/parity';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
@@ -63,7 +62,7 @@ function OverviewStat({ label, value, unit, missing, testID }: { label: string; 
   if (value !== null) return <StatTile label={label} value={value} unit={unit} testID={testID} />;
   return (
     <View style={{ flex: 1, minWidth: 96, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, gap: 4 }} testID={testID}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="name">
         {label}
       </AppText>
       <AppText variant="body" muted testID={`${testID}-missing`}>
@@ -219,7 +218,7 @@ export default function CycleScreen() {
             {wheel === null || wheel.overdue ? t('health.cycle.phase.title') : t('health.cycle.phase.named', { phase: phaseName(wheel.phase) })}
           </AppText>
           {wheel !== null && !wheel.overdue ? (
-            <AppText variant="capSmall" muted testID="cycle-phase-left">
+            <AppText variant="label" muted testID="cycle-phase-left">
               {wheel.daysLeftInPhase === 0 ? t('health.cycle.phase.lastDay') : wheel.daysLeftInPhase === 1 ? t('health.cycle.phase.leftOne') : t('health.cycle.phase.left', { count: wheel.daysLeftInPhase })}
             </AppText>
           ) : null}
@@ -264,7 +263,7 @@ export default function CycleScreen() {
 
       {formOpen || editingId !== null ? (
         <Card testID="cycle-form">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {editingId === null ? t('health.cycle.form.addTitle') : t('health.cycle.form.editTitle')}
           </AppText>
           <Field
@@ -289,7 +288,7 @@ export default function CycleScreen() {
             placeholder="YYYY-MM-DD"
             testID="cycle-input-end"
           />
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('health.cycle.field.flow')}
           </AppText>
           <Segmented
@@ -346,16 +345,11 @@ export default function CycleScreen() {
               {t('health.cycle.stat.skipped', { count: stats.skippedGaps, min: CYCLE_LIMITS.minCycleDays, max: CYCLE_LIMITS.maxCycleDays })}
             </AppText>
           ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-            <ParityBadge level="D" />
-            <AppText variant="caption" muted style={{ flex: 1 }}>
-              {t('health.cycle.overview.note')}
-            </AppText>
-          </View>
+          <LevelLine level="D" text={t('health.cycle.overview.note')} testID="cycle-overview-note" />
         </Card>
 
         <Card testID="cycle-next">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {t('health.cycle.next.title')}
           </AppText>
           {pregnant ? (
@@ -406,12 +400,7 @@ export default function CycleScreen() {
           <AppText variant="caption" muted>
             {t('health.cycle.timeline.legendPeriod')}
           </AppText>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-            <ParityBadge level={PARITY.skinTemp} />
-            <AppText variant="caption" muted style={{ flex: 1 }} testID="cycle-temp-note">
-              {t('health.cycle.timeline.legendTemp')}
-            </AppText>
-          </View>
+          <LevelLine level={PARITY.skinTemp} text={t('health.cycle.timeline.legendTemp')} testID="cycle-temp-note" />
         </Card>
       </Section>
 

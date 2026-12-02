@@ -27,7 +27,7 @@ export function ParityBadge({ level, long = false }: Props) {
       accessible
       accessibilityLabel={`${t('level.label', { level })}: ${t(`level.${level}`)}`}
       style={{ paddingHorizontal: 7, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: bg, alignSelf: 'flex-start' }}>
-      <AppText variant="capSmall" color={fg} style={{ fontSize: 10, lineHeight: 13 }}>
+      <AppText variant="micro" color={fg}>
         {long ? t('level.label', { level }) : level}
       </AppText>
     </View>

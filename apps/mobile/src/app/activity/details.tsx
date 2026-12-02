@@ -29,13 +29,13 @@ import { MetricName } from '@/ui/explain/MetricName';
 import { Button } from '@/ui/controls';
 import { HeartRateChart } from '@/ui/health/HeartRateChart';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { Screen } from '@/ui/Screen';
 import { ScoreRing } from '@/ui/ScoreRing';
 import { spacing, useTheme } from '@/ui/theme';
 import { IconButton, TopBar } from '@/ui/TopBar';
 import { StravaUploadCard } from '@/ui/strava/StravaUploadCard';
+import { LevelNote } from '@/ui/LevelNote';
 
 export default function ActivityDetailsScreen() {
   const pendingDelete = usePendingDelete();
@@ -156,7 +156,6 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
                   size={120}
                   strokeWidth={9}
                   numberSize={44}
-                  sublabelSize={10}
                   color={colors.metric.load}
                   showLabel={false}
                 />
@@ -182,7 +181,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
       ) : null}
       {triggerText !== null ? (
         <Card tone="outline" testID="detail-trigger" style={{ gap: 4 }}>
-          <MetricName target={{ term: 'workoutTrigger', index: days.findIndex((d) => d.day === day), shown: null }} variant="capSmall" testID="detail-trigger-name" />
+          <MetricName target={{ term: 'workoutTrigger', index: days.findIndex((d) => d.day === day), shown: null }} variant="label" testID="detail-trigger-name" />
           <AppText variant="label" muted>
             {triggerText}
           </AppText>
@@ -198,10 +197,9 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
 
       <Card testID="detail-hr" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText variant="cap" muted>
+          <AppText variant="cardTitle">
             {termName('heartRate', t)}
           </AppText>
-          <ParityBadge level={PARITY.heartRate} />
         </View>
         {heart === null ? (
           <AppText variant="label" muted testID="detail-hr-loading">
@@ -229,7 +227,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
 
       {entry.note !== null ? (
         <Card>
-          <AppText variant="capSmall" muted>
+          <AppText variant="cardTitle">
             {t('activity.form.note')}
           </AppText>
           <AppText variant="body" testID="detail-note">
@@ -237,12 +235,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
           </AppText>
         </Card>
       ) : null}
-      <Card tone="outline" style={{ gap: 4 }}>
-        <ParityBadge level={entry.kind === 'detected' ? PARITY.workouts : PARITY.load} long />
-        <AppText variant="label" muted>
-          {t('activity.details.dayLoad')}
-        </AppText>
-      </Card>
+      <LevelNote level={entry.kind === 'detected' ? PARITY.workouts : PARITY.load} text={t('activity.details.dayLoad')} testID="detail-day-load" />
       <RouteSection activityId={entry.id} activeS={m.activeS} type={entry.type} route={route} />
       <StravaUploadCard entry={entry} title={title} tzOffsetS={tzOffsetS} />
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
@@ -287,10 +280,9 @@ function DetailTile({ tile }: { tile: Tile }) {
   return (
     <Card testID={tile.testID} style={{ flex: 1, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <AppText variant="capSmall" muted numberOfLines={1} style={{ flexShrink: 1 }}>
+        <AppText variant="name" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1 }}>
           {tile.label}
         </AppText>
-        {tile.level !== undefined ? <ParityBadge level={tile.level} /> : null}
       </View>
       {numeric ? (
         <Num size={40} unit={tile.unit} unitSize={18} unitColor={colors.textMuted} testID={tile.valueTestID}>

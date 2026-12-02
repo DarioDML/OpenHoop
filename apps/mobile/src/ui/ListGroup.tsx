@@ -19,7 +19,7 @@ export function ListGroup({ title, children }: GroupProps) {
   return (
     <View style={{ gap: spacing.sm }}>
       {title ? (
-        <AppText variant="capLarge" muted style={{ marginTop: spacing.sm }}>
+        <AppText variant="section" style={{ marginTop: spacing.sm }}>
           {title}
         </AppText>
       ) : null}
@@ -127,12 +127,12 @@ interface CapHeaderProps {
 export function CapHeader({ title, action, onAction }: CapHeaderProps) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm }}>
-      <AppText variant="capLarge" muted style={{ flex: 1, minWidth: 0 }}>
+      <AppText variant="section" style={{ flex: 1, minWidth: 0 }}>
         {title}
       </AppText>
       {action && onAction ? (
         <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center', flexShrink: 0 }}>
-          <AppText variant="cap" muted>
+          <AppText variant="link">
             {action}
           </AppText>
         </Pressable>

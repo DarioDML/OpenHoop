@@ -106,7 +106,7 @@ export default function SleepNeedScreen() {
       }
       hero={
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="cap" color={colors.textSoft} testID="need-title">
+          <AppText variant="label" color={colors.textSoft} testID="need-title">
             {past ? t('sleepNeed.forDay', { day: formatShortDay(day.day, language) }) : t('sleepx.needTonight')}
           </AppText>
           {need === null ? (
@@ -197,7 +197,7 @@ export default function SleepNeedScreen() {
         <StatRow label={past ? t('sleepNeed.asleepDay') : t('sleepx.lastAsleep')} value={night.sleep.asleepS === null ? reason('no-sleep') : formatDuration(t, night.sleep.asleepS)} />
       </Card>
 
-      <LevelNote level={PARITY.sleepNeed} text={t('sleepNeed.level')} testID="need-level" />
+      <LevelNote level={PARITY.sleepNeed} text={t('sleepNeed.level')} target={{ term: 'sleepNeed', index, shown: null }} title={t('made.row.one')} testID="need-level" />
     </Page>
   );
 }

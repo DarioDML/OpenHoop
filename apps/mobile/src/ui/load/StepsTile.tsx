@@ -10,7 +10,6 @@ import { AppText } from '@/ui/AppText';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { Icon } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { Ring } from '@/ui/Ring';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -44,7 +43,7 @@ export function StepsTile({ steps, goal, href, index }: Props): ReactElement {
       }
       style={({ pressed }) => ({ flex: 1, gap: 10, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-        <AppText variant="capSmall" muted>
+        <AppText variant="name">
           {termName('steps', t)}
         </AppText>
         <Icon name="chevronRight" color={colors.textMuted} size={12} />
@@ -68,7 +67,6 @@ export function StepsTile({ steps, goal, href, index }: Props): ReactElement {
       ) : null}
       {steps.source === 'healthConnect' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-          <ParityBadge level="D" />
           <AppText variant="caption" muted style={{ flex: 1 }} testID="steps-card-source">
             {t('steps.fromHealthConnect')}
           </AppText>

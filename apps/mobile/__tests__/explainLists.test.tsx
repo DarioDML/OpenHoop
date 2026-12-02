@@ -48,7 +48,7 @@ describe('explain on lists', () => {
   });
   it('says how many nights a missing tile needs and opens why', async () => {
     await render(wrap(<MetricTile testID="t" label="Skin temp change" value={null} reason="needs-history" level="A" explain={{ term: 'skinTempChange', index: 0 }} />));
-    expect(screen.getByTestId('t-reason')).toHaveTextContent('3 more nights ›');
+    expect(screen.getByTestId('t-reason')).toHaveTextContent('3 more nights');
     await fireEvent.press(screen.getByTestId('t-why'));
     expect(screen.getByTestId('why-sheet')).toBeTruthy();
   });
@@ -68,7 +68,7 @@ describe('explain on lists', () => {
   it('explains vitals in place on the first night', async () => {
     await render(wrap(<HealthScreen />));
     expect(screen.getByTestId('health-vitals-nights-left')).toHaveTextContent('Your ranges show after 4 nights', { exact: false });
-    await fireEvent.press(screen.getByTestId('health-vital-hrv-name'));
+    await fireEvent.press(screen.getByTestId('health-vitals-title'));
     expect(screen.getByTestId('about-sheet')).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
   });

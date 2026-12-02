@@ -43,15 +43,16 @@ describe('explain sheets', () => {
     expect(screen.getByLabelText('What is HRV?')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('name-hrv'));
     const sheet = within(screen.getByTestId('about-sheet'));
-    for (const text of ['Heart rate variability', 'Your night', '46', 'ms', 'Often higher after', 'A long night\nA rest day\nA calm evening', 'Level B', 'Your usual range shows after 4 nights'])
+    for (const text of ['Heart rate variability', 'Your night', '46', 'ms', 'Often higher after', 'A long night\nA rest day\nA calm evening', 'Your usual range shows after 4 nights'])
       expect(sheet.getByText(text)).toBeTruthy();
     expect(sheet.getByLabelText('1 of 5 nights')).toBeTruthy();
+    expect(within(screen.getByTestId('detail-level-active')).getByText('B')).toBeTruthy();
   });
 
   it('the about sheet shows Based on for stress', async () => {
     await render(wrap(<Open mode="about" target={{ term: 'stress', index: 0, shown: null }} />));
     await fireEvent.press(screen.getByTestId('open'));
-    expect(within(screen.getByTestId('about-level')).getByText('Based on: Task Force 1996; Munoz 2015; Leys 2013')).toBeTruthy();
+    expect(within(screen.getByTestId('about-made')).getByTestId('about-basis')).toHaveTextContent(/Based on: Task Force 1996; Munoz 2015; Leys 2013$/);
   });
 
   it('the about sheet leaves out Based on where no study is named', async () => {
@@ -130,8 +131,9 @@ describe('sheet layout from N3 and N4', () => {
     const shown = within(screen.getByTestId('about-shown'));
     expect(shown.getByText('Your night')).toBeTruthy();
     expect(shown.getByText('46')).toBeTruthy();
-    expect(within(screen.getByTestId('detail-level')).getByText('Level B')).toBeTruthy();
-    expect(within(screen.getByTestId('about-level')).getByText('How it is measured')).toBeTruthy();
+    expect(within(screen.getByTestId('detail-level-active')).getByText('B')).toBeTruthy();
+    expect(within(screen.getByTestId('about-level')).getByText('How certain')).toBeTruthy();
+    expect(within(screen.getByTestId('about-made')).getByText('How it was made')).toBeTruthy();
     expect(screen.getByTestId('about-coach')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('about-sheet-close'));
     expect(screen.queryByTestId('about-sheet')).toBeNull();

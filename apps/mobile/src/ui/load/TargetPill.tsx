@@ -6,6 +6,7 @@ import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { displayLoadRange, toDisplayLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
+import { Icon } from '@/ui/Icon';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
 export function targetPillText(t: TFunction, view: LoadTargetView | null, hidden = false, past = false): string {
@@ -34,9 +35,10 @@ export function TargetPill({ view, hidden = false, past = false, marker = false,
   const body = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
       {marker && view !== null ? <View style={{ width: 16, height: 3, borderRadius: radius.pill, backgroundColor: colors.metric.loadBright }} /> : null}
-      <AppText variant="label" color={marker ? colors.info : colors.textSoft} style={{ textAlign: 'center', fontWeight: '400' }} testID={testID === undefined ? undefined : `${testID}-text`}>
+      <AppText variant={marker ? 'name' : 'label'} color={marker ? colors.text : colors.textSoft} style={{ textAlign: 'center', flexShrink: 1 }} testID={testID === undefined ? undefined : `${testID}-text`}>
         {text}
       </AppText>
+      {onPress === undefined ? null : <Icon name="chevronRight" size={16} color={colors.textMuted} />}
     </View>
   );
   if (onPress === undefined) return <View testID={testID}>{body}</View>;

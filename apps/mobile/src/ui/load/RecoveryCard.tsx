@@ -30,7 +30,7 @@ export function RecoveryValues({ peakHr, hrr60, hrr120, testID }: { peakHr: numb
   const { colors } = useTheme();
   const cell = (label: string, drop: number, suffix: string): ReactElement => (
     <View style={{ flex: 1, minWidth: 0, gap: 6 }} testID={`${testID}-${suffix}`}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="label" muted>
         {label}
       </AppText>
       <Num size={44} unit={t('unit.bpm')} unitSize={20} unitColor={colors.textMuted}>
@@ -99,7 +99,7 @@ export function SheetBox({ rows }: { rows: readonly { label: string; value: stri
     <Card style={{ gap: 0, paddingVertical: 2 }}>
       {rows.map((row, i) => (
         <View key={row.testID} style={[{ gap: 4, paddingVertical: 14 }, i < rows.length - 1 ? { borderBottomWidth: 1, borderBottomColor: colors.border } : null]} testID={row.testID}>
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {row.label}
           </AppText>
           <Num size={36}>{row.value}</Num>
@@ -211,7 +211,7 @@ export function RecoveryCard({ days, index, activities }: Props): ReactElement {
   const middle = model.points[Math.floor((model.points.length - 1) / 2)];
   return (
     <Card testID="card-hr-recovery" style={{ gap: spacing.md }}>
-      <MetricName target={target} variant="cap" accessibilityLabel={t('hrr.about')} onPress={() => setOpen(true)} testID="hrr-name" />
+      <MetricName target={target} variant="cardTitle" accessibilityLabel={t('hrr.about')} onPress={() => setOpen(true)} testID="hrr-name" />
       {model.state === 'trend' && latest !== null ? (
         <View style={{ gap: spacing.sm, marginTop: -4 }}>
           <AppText variant="title" testID="hrr-headline">
@@ -289,7 +289,7 @@ export function RecoverySummaryCard({ days, index, activities }: Props): ReactEl
       onPress={() => router.push('/training/recovery')}
       style={({ pressed }) => ({ gap: spacing.md, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-        <AppText variant="cap" muted style={{ flexShrink: 1 }} testID="hrr-summary-title">
+        <AppText variant="cardTitle" style={{ flexShrink: 1 }} testID="hrr-summary-title">
           {title}
         </AppText>
         <Icon name="chevronRight" color={colors.textMuted} size={18} />

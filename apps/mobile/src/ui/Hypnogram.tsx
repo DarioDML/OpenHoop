@@ -66,7 +66,7 @@ export function Hypnogram({ epochs, from, to, tzOffsetS, labels = true, highligh
         <View style={{ width: LABEL_W, gap: LANE_GAP }}>
           {LANES.map((stage) => (
             <View key={stage} style={{ height: LANE_H, justifyContent: 'center' }}>
-              <AppText variant="caption" muted numberOfLines={1} maxFontSizeMultiplier={1.2}>
+              <AppText variant="caption" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}>
                 {t(`stage.${stage}`)}
               </AppText>
             </View>
@@ -106,7 +106,7 @@ export function Hypnogram({ epochs, from, to, tzOffsetS, labels = true, highligh
                   variant="caption"
                   muted
                   numeric
-                  numberOfLines={1}
+                  numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
                   maxFontSizeMultiplier={1.2}
                   style={{ position: 'absolute', left: Math.min(Math.max(px(tick) - TICK_W / 2, 0), width - TICK_W), width: TICK_W, textAlign: 'center' }}>
                   {formatClock(tick, tzOffsetS).slice(0, 2)}

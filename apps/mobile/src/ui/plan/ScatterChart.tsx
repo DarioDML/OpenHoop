@@ -78,7 +78,7 @@ export function ScatterChart({ points, xDomain, yDomain, invertY = false, shade 
             </Svg>
           ) : null}
           {shade && shadeLabel ? (
-            <AppText variant="capSmall" muted style={{ position: 'absolute', top: PAD + 6, right: PAD + 8 }}>
+            <AppText variant="label" muted style={{ position: 'absolute', top: PAD + 6, right: PAD + 8 }}>
               {shadeLabel}
             </AppText>
           ) : null}

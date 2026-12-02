@@ -61,7 +61,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
 
   return (
     <BriefShell switcher={switcher} testID="morning-brief" title={t('home.brief')} tint="community" icon="sun" iconColor={colors.gold} heading={heading} sub={<StatChips stats={stats} />}>
-      <AppText variant="capLarge" muted>
+      <AppText variant="section">
         {t('brief.todaysPlan')}
       </AppText>
       {plan.length > 0 ? (

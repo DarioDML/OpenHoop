@@ -32,6 +32,7 @@ import { LoadEntryRow } from '@/ui/load/LoadEntryRow';
 import { LoadRing } from '@/ui/load/LoadRing';
 import { LoadTrendCard } from '@/ui/load/LoadTrendCard';
 import { ReadyCard } from '@/ui/load/ReadyCard';
+import { RingTickLine } from '@/ui/ScoreRing';
 import { RecoverySummaryCard } from '@/ui/load/RecoveryCard';
 import { StepsTile } from '@/ui/load/StepsTile';
 import { StrengthEntryRow } from '@/ui/load/StrengthEntryRow';
@@ -49,24 +50,37 @@ function withDayParam(pathname: '/training/steps' | '/training/calories' | '/hea
 
 export function DayHeader({ today, explainTarget }: { today: LoadToday; explainTarget: ExplainTarget }): ReactElement {
   const { t } = useT();
-  const { device } = useAppData();
+  const { colors } = useTheme();
+  const { device, days } = useAppData();
   const explain = useExplain();
   const caption = today.live
     ? t('loadScreen.ring.live', { max: LOAD_DISPLAY_MAX })
     : today.soFar
       ? t('loadScreen.ring.soFar', { max: LOAD_DISPLAY_MAX })
       : t('loadScreen.ring.day', { max: LOAD_DISPLAY_MAX });
+  const yesterday = today.index > 0 ? toDisplayLoadOrNull(days[today.index - 1]?.load.value ?? null) : null;
   return (
-    <View style={{ alignItems: 'center', gap: spacing.lg }}>
-      <LoadRing testID="ring-load-detail" value={today.value} aim={today.aim} caption={caption} reason={today.reason} onExplain={() => explain.detail(explainTarget)} />
-      <View style={{ alignItems: 'center', gap: spacing.xs }}>
-        <TargetPill view={today.view} hidden={today.targetsHidden} past={!today.isToday} marker onPress={() => router.push('/training/target')} testID="load-target-pill" />
-        {today.soFar && device.lastSyncAt !== null ? (
-          <AppText variant="caption" muted>
-            {t('loadx.soFarCaption', { time: formatClock(device.lastSyncAt, today.day.tzOffsetS) })}
-          </AppText>
-        ) : null}
-      </View>
+    <View style={{ alignItems: 'center', gap: spacing.sm }}>
+      <LoadRing testID="ring-load-detail" value={today.value} aim={today.aim} caption={caption} reason={today.reason} tick={yesterday} onExplain={() => explain.detail(explainTarget)} />
+      <Pressable
+        testID="load-name"
+        accessibilityRole="button"
+        accessibilityLabel={t('made.open', { name: termName('load', t) })}
+        onPress={() => explain.detail(explainTarget)}
+        style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <AppText variant="cardTitle">{termName('load', t)}</AppText>
+        <Icon name="chevronRight" size={16} color={colors.textMuted} />
+      </Pressable>
+      <AppText variant="label" soft style={{ textAlign: 'center', marginTop: -8 }}>
+        {t('term.load.line')}
+      </AppText>
+      <TargetPill view={today.view} hidden={today.targetsHidden} past={!today.isToday} marker onPress={() => router.push('/training/target')} testID="load-target-pill" />
+      <RingTickLine value={yesterday} past={!today.isLatest} testID="load-tick" />
+      {today.soFar && device.lastSyncAt !== null ? (
+        <AppText variant="label" soft>
+          {t('loadx.soFarCaption', { time: formatClock(device.lastSyncAt, today.day.tzOffsetS) })}
+        </AppText>
+      ) : null}
     </View>
   );
 }
@@ -147,11 +161,11 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
       <Button label={t('loadx.addActivity')} variant="secondary" onPress={() => router.push('/activity/add')} testID="training-add-activity" />
 
       <Card testID="load-zones" style={{ gap: spacing.md }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="cap" muted testID="load-zones-title" style={{ flexShrink: 1 }}>
+        <View style={{ gap: 4 }}>
+          <AppText variant="cardTitle" testID="load-zones-title">
             {t(today.isToday ? 'loadScreen.zones.title' : 'loadScreen.zones.titleDay')}
           </AppText>
-          <AppText variant="caption" muted>
+          <AppText variant="label" muted>
             {t('loadScreen.zones.unit')}
           </AppText>
         </View>
@@ -174,7 +188,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           onPress={() => router.push(withDayParam('/health/heart-rate', pastDay))}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44, opacity: pressed ? 0.7 : 1 })}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 }}>
-            <AppText variant="cap" muted style={{ flexShrink: 1 }}>
+            <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
               {termName('heartRate', t)}
             </AppText>
             <Icon name="chevronRight" color={colors.textMuted} size={12} />
@@ -208,7 +222,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
       <LoadTrendCard days={days} index={index} today={isLatest} />
 
       <Card testID="load-history" style={{ gap: spacing.md }}>
-        <AppText variant="cap" muted>
+        <AppText variant="cardTitle">
           {t('load.history')}
         </AppText>
         <BarChart
@@ -237,7 +251,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
         <ListRow title={t('loadx.link.plan')} href="/week?range=week" icon={{ icon: 'target', color: colors.accent, background: colors.accentSoft }} testID="training-plan" />
       </ListGroup>
 
-      <LevelNote level={PARITY.load} text={t('loadScreen.levelNote')} testID="load-level" />
+      <LevelNote level={PARITY.load} text={t('loadScreen.levelNote')} target={{ term: 'load', index, shown: null }} title={t('made.row.named', { name: termName('load', t) })} testID="load-level" />
     </>
   );
 }

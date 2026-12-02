@@ -61,7 +61,7 @@ export function SleepTimeline({ periods, tzOffsetS }: Props) {
               const drawnS = p.offset - p.onset + 1;
               const ratio = drawnS > 0 ? Math.min(1, p.asleepS / drawnS) : 0;
               const innerW = w * ratio;
-              const base = p.nap ? colors.zones[1] : colors.accent;
+              const base = p.nap ? colors.zones[1] : colors.metric.sleep;
               return (
                 <G key={p.onset}>
                   <Rect testID={`sleep-timeline-bed-${i}`} x={bedX} y={y} width={bedW} height={ROW_H} rx={radius.sm} fill={base} opacity={BED_OPACITY} />
@@ -82,7 +82,7 @@ export function SleepTimeline({ periods, tzOffsetS }: Props) {
                     variant="caption"
                     muted
                     numeric
-                    numberOfLines={1}
+                    numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
                     maxFontSizeMultiplier={1.2}
                     style={{ position: 'absolute', left, width: TICK_W, textAlign: 'center' }}>
                     {label}
@@ -94,7 +94,7 @@ export function SleepTimeline({ periods, tzOffsetS }: Props) {
       </View>
       <View style={{ gap: spacing.sm }}>
         {periods.map((p, i) => {
-          const base = p.nap ? colors.zones[1] : colors.accent;
+          const base = p.nap ? colors.zones[1] : colors.metric.sleep;
           const inBedLonger = bedStart(p) < p.onset || bedEnd(p) > p.offset;
           return (
             <Fragment key={p.onset}>
@@ -113,13 +113,13 @@ export function SleepTimeline({ periods, tzOffsetS }: Props) {
               {inBedLonger ? (
                 <View testID={`sleep-timeline-in-bed-${i}`} style={{ flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm }}>
                   <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: base, opacity: BED_OPACITY }} />
-                  <AppText variant="body" numberOfLines={1} style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
+                  <AppText variant="body" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
                     {termName('inBed', t, true)}
                   </AppText>
-                  <AppText variant="bodyStrong" numeric numberOfLines={1} style={{ flexShrink: 0 }}>
+                  <AppText variant="bodyStrong" numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 0 }}>
                     {formatClock(bedStart(p), tzOffsetS)}–{formatClock(bedEnd(p), tzOffsetS)}
                   </AppText>
-                  <AppText variant="label" muted numeric numberOfLines={1} style={{ flexShrink: 0 }}>
+                  <AppText variant="label" muted numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 0 }}>
                     {formatDuration(t, p.inBedS)}
                   </AppText>
                 </View>

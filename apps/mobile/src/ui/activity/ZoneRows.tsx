@@ -47,7 +47,7 @@ export function ZoneRows({ zoneSeconds, ranges, testID }: Props) {
   return (
     <Card testID={testID} style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }}>
-        <AppText variant="cap" muted style={{ flexShrink: 1 }}>
+        <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
           {t('load.zones')}
         </AppText>
         <AppText variant="caption" muted>
@@ -65,7 +65,7 @@ export function ZoneRows({ zoneSeconds, ranges, testID }: Props) {
             accessible
             accessibilityLabel={t('activity.details.zoneRowA11y', { zone, range: ranges.labels[i], time: formatDuration(t, seconds) })}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <AppText variant="capSmall" numberOfLines={1} style={{ width: 108 }}>
+            <AppText variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ width: 108 }}>
               {`Z${zone} ${ranges.labels[i]}`}
             </AppText>
             <View style={{ flex: 1, height: 10, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>

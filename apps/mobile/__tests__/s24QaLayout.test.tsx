@@ -216,22 +216,20 @@ describe('phone check of 30 November', () => {
     expect(Number(StyleSheet.flatten(caption.props.style).maxWidth)).toBeLessThanOrEqual(124);
   });
 
-  it('keeps the stepper in one row on today on a wide screen, between the side groups', async () => {
+  it('gives the day stepper its own row under the header, as drawn', async () => {
     jest.useFakeTimers({ now: FIXTURE_NOW });
     await render(withAppData(<HomeScreen />, 'en', { days }));
-    expect(within(screen.getByTestId('header-top')).getByTestId('day-label')).toBeTruthy();
-    expect(screen.queryByTestId('header-stepper')).toBeNull();
+    expect(within(screen.getByTestId('header-stepper')).getByTestId('day-label')).toBeTruthy();
+    expect(within(screen.getByTestId('header-top')).queryByTestId('day-label')).toBeNull();
   });
 
-  it('keeps every night vital value next to its name: the chip and the badge sit under the name', async () => {
+  it('keeps every night vital value next to its name, with its usual under it', async () => {
     s24();
     await render(withAppData(<SleepScreen />, 'en', { days }));
     for (const id of ['vital-hrv', 'vital-rhr', 'vital-spo2', 'vital-skin-temp']) {
       expect(screen.getByTestId(`${id}-value`)).toBeTruthy();
-      const below = screen.getByTestId(`${id}-below`);
-      expect(within(below).getByTestId(`${id}-level`)).toBeTruthy();
-      expect(within(screen.getByTestId(`${id}-name-column`)).getByTestId(`${id}-below`)).toBeTruthy();
-      expect(Number(StyleSheet.flatten(below.props.style).marginBottom)).toBeGreaterThanOrEqual(spacing.sm);
+      expect(screen.getByTestId(`${id}-name`)).toBeTruthy();
+      expect(screen.getByTestId(`${id}-line`)).toHaveTextContent(/usual/i);
     }
   });
 

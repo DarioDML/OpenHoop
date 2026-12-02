@@ -248,7 +248,7 @@ export function ExercisePicker({ exclude = [], onPick, onClose }: PickerProps) {
         {t('strength.picker.deleteHint')}
       </AppText>
 
-      <AppText variant="capLarge" muted style={{ marginTop: spacing.md }}>
+      <AppText variant="cardTitle" style={{ marginTop: spacing.md }}>
         {t('strength.picker.createTitle')}
       </AppText>
       <Field
@@ -268,7 +268,7 @@ export function ExercisePicker({ exclude = [], onPick, onClose }: PickerProps) {
         }}
         testID="picker-name"
       />
-      <AppText variant="capSmall" muted>
+      <AppText variant="label" muted>
         {t('strength.picker.muscle')}
       </AppText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>

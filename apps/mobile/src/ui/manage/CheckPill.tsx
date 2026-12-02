@@ -34,7 +34,7 @@ export function CheckPill({ label, selected, onPress, role = 'checkbox', testID 
         opacity: pressed ? 0.8 : 1,
       })}>
       {selected ? <Icon name="check" color={colors.positive} size={16} strokeWidth={2.25} /> : null}
-      <AppText variant="body" color={selected ? colors.text : colors.textMuted} style={{ fontSize: 14, fontFamily: fonts.medium }}>
+      <AppText variant="body" color={selected ? colors.text : colors.textMuted} style={{ fontFamily: fonts.medium }}>
         {label}
       </AppText>
     </Pressable>

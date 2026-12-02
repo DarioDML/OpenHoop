@@ -21,7 +21,7 @@ interface Props {
   testID?: string;
 }
 
-export function MetricName({ target, label, variant = 'capSmall', muted = true, icon = true, numberOfLines = 2, onPress, accessibilityLabel, testID }: Props): ReactElement {
+export function MetricName({ target, label, variant = 'name', muted = false, icon = true, numberOfLines = 2, onPress, accessibilityLabel, testID }: Props): ReactElement {
   const { t } = useT();
   const { colors } = useTheme();
   const explain = useExplain();

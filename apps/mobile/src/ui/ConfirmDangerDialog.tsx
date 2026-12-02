@@ -5,7 +5,7 @@ import { useT } from '@/i18n/useT';
 
 import { AppText } from './AppText';
 import { Button, Field } from './controls';
-import { radius, spacing, useTheme } from './theme';
+import { overlay, radius, spacing, useTheme } from './theme';
 
 interface Props {
   visible: boolean;
@@ -39,9 +39,9 @@ export function ConfirmDangerDialog({ visible, commandName, title, body, confirm
     <Modal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: spacing.lg }}>
+        style={{ flex: 1, backgroundColor: overlay.scrim, justifyContent: 'center', padding: spacing.lg }}>
         <View style={{ backgroundColor: colors.sheet, borderRadius: radius.lg, padding: spacing.xl, gap: spacing.lg, borderWidth: 1, borderColor: colors.negative }}>
-          <AppText variant="cardTitle" accessibilityRole="header" style={{ fontSize: 20 }}>
+          <AppText variant="title" accessibilityRole="header">
             {title}
           </AppText>
           <AppText variant="body">{body}</AppText>

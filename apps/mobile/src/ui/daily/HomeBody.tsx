@@ -13,9 +13,11 @@ import { Button } from '@/ui/controls';
 import { FlagNotice } from '@/ui/FlagNotice';
 import { DeviceStateCard } from '@/ui/manage/DeviceStateCard';
 import { pickDeviceState } from '@/ui/manage/deviceState';
+import { Icon } from '@/ui/Icon';
 import { NoticeCard } from '@/ui/NoticeCard';
+import { Num } from '@/ui/Num';
 import { SyncBanner } from '@/ui/SyncBanner';
-import { spacing } from '@/ui/theme';
+import { spacing, useTheme } from '@/ui/theme';
 
 import { SectionTitle } from './bits';
 import { FirstWeekCard } from './FirstWeekCard';
@@ -44,36 +46,35 @@ export function LiveHeartRateCard() {
   const { startLive, stopLive } = useAppData();
   const live = useLive();
   const { t, language } = useT();
+  const { colors } = useTheme();
   return (
     <Card testID="card-live" style={{ gap: spacing.md }}>
-      <Pressable testID="live-open" accessibilityRole="link" accessibilityLabel={t('today.live')} onPress={() => router.push('/health/heart-rate')} style={{ minHeight: 44, justifyContent: 'center', marginVertical: -10 }}>
-        <AppText variant="capSmall" muted>
-          {t('today.live')} ›
+      <Pressable
+        testID="live-open"
+        accessibilityRole="link"
+        accessibilityLabel={t('today.live')}
+        onPress={() => router.push('/health/heart-rate')}
+        style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginVertical: -10 }}>
+        <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
+          {t('today.live')}
         </AppText>
+        <Icon name="chevronRight" size={16} color={colors.textMuted} />
       </Pressable>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <AppText variant="display" numeric>
-              {live.active && live.heartRate !== null ? formatNumber(live.heartRate, 0, language) : '–'}
-            </AppText>
-            <AppText variant="label" muted>
-              {t('unit.bpm')}
-            </AppText>
-          </View>
-          <AppText variant="label" muted>
-            {!live.active ? t('today.liveIdle') : live.lastRrMs !== null ? t('today.liveRr', { value: live.lastRrMs }) : t('today.liveWaiting')}
-          </AppText>
-        </View>
-        <View style={{ width: 120 }}>
-          <Button
-            label={live.active ? t('today.liveStop') : t('today.liveStart')}
-            variant={live.active ? 'secondary' : 'primary'}
-            onPress={() => void (live.active ? stopLive() : startLive())}
-            testID="live-toggle"
-          />
-        </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.md }}>
+        <Num size={44} unit={t('unit.bpm')} unitSize={20} unitColor={colors.textMuted} testID="live-value">
+          {live.active && live.heartRate !== null ? formatNumber(live.heartRate, 0, language) : '–'}
+        </Num>
+        <Button
+          label={live.active ? t('today.liveStop') : t('today.liveStart')}
+          variant={live.active ? 'secondary' : 'primary'}
+          compact
+          onPress={() => void (live.active ? stopLive() : startLive())}
+          testID="live-toggle"
+        />
       </View>
+      <AppText variant="label" muted>
+        {!live.active ? t('today.liveIdle') : live.lastRrMs !== null ? t('today.liveRr', { value: live.lastRrMs }) : t('today.liveWaiting')}
+      </AppText>
     </Card>
   );
 }

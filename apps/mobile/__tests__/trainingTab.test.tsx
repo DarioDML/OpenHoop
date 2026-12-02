@@ -191,8 +191,8 @@ describe('Training tab, Day', () => {
   });
 
   it.each([
-    ['en', 'Was ready to perform', 'Ready to perform'],
-    ['nl', 'Was klaar om te presteren', 'Klaar om te presteren'],
+    ['en', 'Readiness was high that day', 'Ready to perform'],
+    ['nl', 'Die dag was je paraatheid hoog', 'Klaar om te presteren'],
   ] as const)('titles a good past day as that day, and today as today (%s)', async (language, was, now) => {
     const latest = lastDay();
     const noon = latest.start + 12 * 3600;

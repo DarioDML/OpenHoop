@@ -281,15 +281,15 @@ export default function StrengthLiveScreen() {
       <View style={{ flex: 1, gap: 6, minWidth: 0 }}>
         {exercise !== undefined ? (
           <>
-            <AppText variant="cap" color={colors.info} testID="live-position">
+            <AppText variant="label" color={colors.info} testID="live-position">
               {t('strength.live.exerciseOf', { n: index + 1, total: exercises.length })}
             </AppText>
-            <AppText variant="title" style={{ fontSize: 26, lineHeight: 32 }} testID="live-exercise-name">
+            <AppText variant="title" testID="live-exercise-name">
               {labels.nameOf(exercise.exerciseKey, exercise.exerciseName)}
             </AppText>
           </>
         ) : (
-          <AppText variant="cap" color={colors.info}>
+          <AppText variant="label" color={colors.info}>
             {t('strength.live.noExercise')}
           </AppText>
         )}
@@ -346,10 +346,10 @@ export default function StrengthLiveScreen() {
     return (
       <Card testID={`live-exercise-${key}`} style={{ gap: spacing.xs }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="capSmall" muted style={{ width: 28 }}>
+          <AppText variant="label" muted style={{ width: 28 }}>
             {t('strength.live.setHead')}
           </AppText>
-          <AppText variant="capSmall" muted style={{ flex: 1 }} numberOfLines={2}>
+          <AppText variant="label" muted style={{ flex: 1 }} numberOfLines={2}>
             {`${t('strength.live.reps')} · ${labels.unit}`}
           </AppText>
           {logged.length === 0 ? (
@@ -487,10 +487,10 @@ export default function StrengthLiveScreen() {
       center={
         <View testID="live-elapsed" accessible accessibilityRole="header" accessibilityLabel={`${session.name}, ${t('strength.live.elapsed')} ${formatClockTimer(durationS(session, nowS))}`}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-            <AppText variant="screenTitle" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
+            <AppText variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
               {session.name}
             </AppText>
-            <AppText variant="screenTitle" numberOfLines={1} style={{ flexShrink: 0 }}>
+            <AppText variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 0 }}>
               {` · ${formatClockTimer(durationS(session, nowS))}`}
             </AppText>
           </View>
@@ -552,7 +552,7 @@ export default function StrengthLiveScreen() {
       <Card testID="live-rest">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
           <View style={{ gap: 4 }}>
-            <AppText variant="capSmall" muted>
+            <AppText variant="label" muted>
               {t('strength.live.rest')}
             </AppText>
             <Num size={48} testID="live-rest-value">
@@ -579,7 +579,7 @@ export default function StrengthLiveScreen() {
                   justifyContent: 'center',
                   opacity: rest.status !== 'running' ? 0.4 : pressed ? 0.7 : 1,
                 })}>
-                <AppText variant="cap">{t(direction < 0 ? 'strength.live.restLess' : 'strength.live.restMore', { seconds: REST_STEP_S })}</AppText>
+                <AppText variant="name">{t(direction < 0 ? 'strength.live.restLess' : 'strength.live.restMore', { seconds: REST_STEP_S })}</AppText>
               </Pressable>
             ))}
           </View>

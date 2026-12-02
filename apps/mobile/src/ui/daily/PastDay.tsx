@@ -42,7 +42,7 @@ export function PastDayBanner({ day, onToday }: { day: string; onToday: () => vo
         onPress={onToday}
         hitSlop={6}
         style={{ minHeight: 44, flexShrink: 0, justifyContent: 'center', paddingHorizontal: compact ? spacing.sm : spacing.md }}>
-        <AppText variant="cap" color={colors.primaryOn}>
+        <AppText variant="name" color={colors.primaryOn}>
           {compact ? t('common.today') : t('daily.backToToday')} →
         </AppText>
       </Pressable>

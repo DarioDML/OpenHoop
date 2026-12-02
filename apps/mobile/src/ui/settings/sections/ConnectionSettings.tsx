@@ -125,7 +125,7 @@ export function ConnectionSettings({ show }: { show: SettingFilter }) {
           <>
             {autoShare.mode === 'byType' ? (
               <View style={{ gap: spacing.sm }}>
-                <AppText variant="capSmall" muted>
+                <AppText variant="label" muted>
                   {t('strava.autoShare.typesLabel')}
                 </AppText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>

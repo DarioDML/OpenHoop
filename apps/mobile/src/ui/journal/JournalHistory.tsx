@@ -25,7 +25,7 @@ function StatColumn({ label, value, testID }: { label: string; value: number; te
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, minWidth: 0, gap: 6 }} testID={testID} accessible accessibilityLabel={`${label}: ${value}`}>
-      <AppText variant="capLarge" color={colors.levelC} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+      <AppText variant="cardTitle" color={colors.levelC} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
         {label}
       </AppText>
       <Num size={56}>{value}</Num>
@@ -172,7 +172,7 @@ export function JournalHistory(): ReactElement {
           </Card>
 
           <Card testID="trend-weeks">
-            <AppText variant="capLarge" muted>
+            <AppText variant="cardTitle">
               {t('journal.trends.perWeek')}
             </AppText>
             <ValueBars

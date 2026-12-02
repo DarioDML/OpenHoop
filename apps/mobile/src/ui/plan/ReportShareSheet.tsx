@@ -58,14 +58,14 @@ export function ReportShareSheet({ visible, onClose, title, range, headline, sta
       testID={testID}
       footer={<Button label={sharing ? t('plan.share.sharing') : t('plan.share.action')} icon="share" onPress={() => void share()} disabled={sharing} testID={`${testID}-send`} />}>
       <View ref={card} collapsable={false} style={{ backgroundColor: colors.sheet, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md, borderWidth: 1, borderColor: colors.border }}>
-        <AppText variant="capSmall" muted>
+        <AppText variant="label" muted>
           {`OpenHoop · ${title} · ${range}`}
         </AppText>
         <AppText variant="title">{headline}</AppText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           {stats.map((stat) => (
             <View key={stat.label} style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, gap: 4 }}>
-              <AppText variant="capSmall" muted>
+              <AppText variant="label" muted>
                 {stat.label}
               </AppText>
               <Num size={30} unit={stat.unit} unitSize={13} unitColor={colors.textMuted}>

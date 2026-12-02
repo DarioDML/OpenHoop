@@ -46,7 +46,6 @@ import { useLayout } from '@/ui/layout';
 import { LevelNote } from '@/ui/LevelNote';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { Section } from '@/ui/Section';
 import { spacing, useTheme } from '@/ui/theme';
@@ -70,10 +69,9 @@ function fitnessReason(t: TFunction, view: FitnessAgeView): string {
 function CardHeader({ title }: { title: string }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-      <AppText variant="capLarge" muted>
+      <AppText variant="cardTitle">
         {title}
       </AppText>
-      <ParityBadge level={PARITY.bodyAge} />
     </View>
   );
 }
@@ -140,7 +138,6 @@ function FitnessSection({ view, fmt }: { view: FitnessAgeView; fmt: Format }) {
       </ListGroup>
       <MethodCard
         testID="body-age-fitness-method"
-        level={PARITY.bodyAge}
         title={t('health.bodyAge.method')}
         lines={[t('health.bodyAge.fitness.method1'), t('health.bodyAge.fitness.method2'), t('health.bodyAge.fitness.method3')]}
       />
@@ -226,7 +223,6 @@ function PhenoSection({ view, fmt }: { view: PhenoAgeView; fmt: Format }) {
       </ListGroup>
       <MethodCard
         testID="body-age-pheno-method"
-        level={PARITY.bodyAge}
         title={t('health.bodyAge.method')}
         lines={[
           t('health.bodyAge.pheno.method1'),
@@ -248,7 +244,7 @@ function PaceCard({ pace }: { pace: PaceOfAging }) {
   return (
     <Card testID="body-age-pace">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
-        <AppText variant="capLarge" muted style={{ flexShrink: 1 }}>
+        <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
           {t('health.bodyAge.pace.title')}
         </AppText>
         {pace.ok ? (
@@ -307,7 +303,7 @@ function Hero({ headline }: { headline: BodyAgeHeadline }) {
             {missing}
           </AppText>
         )}
-        <AppText variant="capLarge" style={{ marginTop: spacing.xs }}>
+        <AppText variant="cardTitle" style={{ marginTop: spacing.xs }}>
           {termName('bodyAge', t)}
         </AppText>
       </DotCloud>
@@ -331,7 +327,7 @@ function Contributors({ list, onOpen }: { list: readonly Contributor[]; onOpen: 
   const text = { t, language, units };
   return (
     <View style={{ gap: spacing.sm }}>
-      <AppText variant="capLarge" muted style={{ marginTop: spacing.sm }}>
+      <AppText variant="section" style={{ marginTop: spacing.sm }}>
         {t('health.bodyAge.contributors', { count: list.length, weeks: CONTRIBUTOR_WINDOW_DAYS / 7 })}
       </AppText>
       <ListGroup>
@@ -394,7 +390,7 @@ export default function BodyAgeScreen() {
       <PillarRows pillars={pillars} prefix="body-age-pillar" onOpen={(id) => setOpen({ kind: 'pillar', id })} />
       <FitnessSection view={fitness} fmt={fmt} />
       <PhenoSection view={pheno} fmt={fmt} />
-      <LevelNote level={PARITY.bodyAge} text={t('health.bodyAge.levelNote')} testID="body-age-level" />
+      <LevelNote level={PARITY.bodyAge} text={t('health.bodyAge.levelNote')} target={{ term: 'bodyAge', index: days.length - 1, shown: null }} title={t('made.row.one')} testID="body-age-level" />
       <PillarSheets open={open} onChange={setOpen} />
     </HealthPage>
   );

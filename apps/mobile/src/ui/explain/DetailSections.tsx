@@ -122,7 +122,7 @@ export function useDetailSignals(term: TermId, days: readonly DayRecord[], index
 export function SectionCard({ title, testID, children }: { title: string; testID: string; children: ReactNode }): ReactElement {
   return (
     <Card style={{ gap: 10, padding: 14 }} testID={testID}>
-      <AppText variant="capSmall" muted accessibilityRole="header">
+      <AppText variant="cardTitle" accessibilityRole="header">
         {title}
       </AppText>
       {children}

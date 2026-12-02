@@ -16,7 +16,7 @@ interface BadgeProps {
 function TileBadge({ label, color, background }: BadgeProps): ReactElement {
   return (
     <View style={{ position: 'absolute', top: 12, right: 10, paddingHorizontal: 7, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: background }}>
-      <AppText variant="capSmall" color={color} style={{ fontSize: 9, lineHeight: 12, letterSpacing: 0.9 }}>
+      <AppText variant="micro" color={color}>
         {label}
       </AppText>
     </View>

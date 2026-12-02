@@ -26,12 +26,12 @@ import { BarChart } from '@/ui/BarChart';
 import { Card } from '@/ui/Card';
 import { Button, Segmented } from '@/ui/controls';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
 import { MuscleLoadRows, StrengthPage, todayIso, useStrengthLabels } from '@/ui/strength/parts';
 import { ValueBars } from '@/ui/ValueBars';
 import { spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
 
 function monthLabel(day: string, language: 'en' | 'nl'): string {
   const [y, m] = day.split('-').map(Number);
@@ -84,7 +84,7 @@ export default function StrengthTrendsScreen() {
       }>
       <Card testID="trends-minutes-card">
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="capSmall" muted style={{ flexShrink: 1 }}>
+          <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
             {t(`strength.trends.minutes.${unitTitle}`)}
           </AppText>
           <AppText variant="label" muted>
@@ -111,7 +111,7 @@ export default function StrengthTrendsScreen() {
 
       <Card testID="trends-goal">
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
-          <AppText variant="capSmall" muted>
+          <AppText variant="cardTitle">
             {t('strength.trends.goal')}
           </AppText>
           {goal.kind === 'goal' ? (
@@ -203,12 +203,7 @@ export default function StrengthTrendsScreen() {
           </Section>
           <Section title={t('strength.trends.muscles')}>
             <Card testID="trends-muscles">
-              <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>
-                <ParityBadge level="C" />
-                <AppText variant="caption" muted style={{ flex: 1 }}>
-                  {t('strength.trends.musclesBody')}
-                </AppText>
-              </View>
+              <LevelLine level="C" text={t('strength.trends.musclesBody')} testID="trends-muscles-note" />
               <MuscleLoadRows rows={muscleTotals} testID="trends-muscle-rows" />
             </Card>
           </Section>

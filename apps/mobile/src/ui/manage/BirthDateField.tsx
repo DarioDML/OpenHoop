@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { TextInput, View, type TextInputInstance } from 'react-native';
 
 import { AppText } from '@/ui/AppText';
-import { fonts, spacing, useTheme } from '@/ui/theme';
+import { fonts, spacing, typeScale, useTheme } from '@/ui/theme';
 
 export type BirthPart = 'day' | 'month' | 'year';
 
@@ -47,7 +47,7 @@ export function BirthDateField({ label, day, month, year, onChange, partLabels, 
       keyboardType="number-pad"
       maxLength={LENGTHS[part]}
       testID={`birth-${part}-input`}
-      style={{ width: WIDTHS[part], minHeight: 50, color: colors.text, fontSize: 16, fontFamily: fonts.regular, textAlign: 'center', padding: 0 }}
+      style={{ width: WIDTHS[part], minHeight: 50, color: colors.text, fontSize: typeScale.lead.fontSize, fontFamily: fonts.regular, textAlign: 'center', padding: 0 }}
     />
   );
 
@@ -59,7 +59,7 @@ export function BirthDateField({ label, day, month, year, onChange, partLabels, 
 
   return (
     <View style={{ gap: 6 }}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="label" muted>
         {label}
       </AppText>
       <View

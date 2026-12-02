@@ -163,7 +163,7 @@ export default function StrengthSummaryScreen() {
   const hero = (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
       {heroItem(
-        <AppText variant="capSmall" color={colors.info}>
+        <AppText variant="label" color={colors.info}>
           {t('strength.summary.volume')}
         </AppText>,
         <Num size={40} unit={volume.unit} unitSize={18} unitColor={colors.textMuted} adjustsFontSizeToFit>
@@ -172,7 +172,7 @@ export default function StrengthSummaryScreen() {
         'summary-volume',
       )}
       {heroItem(
-        <AppText variant="capSmall" color={colors.info}>
+        <AppText variant="label" color={colors.info}>
           {t('strength.summary.time')}
         </AppText>,
         <Num size={40} adjustsFontSizeToFit>
@@ -181,7 +181,7 @@ export default function StrengthSummaryScreen() {
         'summary-duration',
       )}
       {heroItem(
-        <MetricName target={loadTarget} label={termName('load', t)} variant="capSmall" muted={false} testID="summary-load-name" />,
+        <MetricName target={loadTarget} label={termName('load', t)} variant="label" muted={false} testID="summary-load-name" />,
         loadValue === null ? (
           <AppText variant="label" soft testID="summary-load-missing" style={{ maxWidth: 120 }}>
             {load === undefined ? '' : t(loadReasonKey(load.reason))}
@@ -232,7 +232,7 @@ export default function StrengthSummaryScreen() {
           )
         ) : (
           <View testID="summary-session-load-row" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.md, rowGap: spacing.xs }}>
-            <MetricName target={sessionLoadTarget} label={termName('sessionLoad', t)} variant="capSmall" muted={false} testID="summary-session-load-name" />
+            <MetricName target={sessionLoadTarget} label={termName('sessionLoad', t)} variant="label" muted={false} testID="summary-session-load-name" />
             <Num size={30} testID="summary-session-load-value">
               {labels.num(rpeLoad.load, 0)}
             </Num>

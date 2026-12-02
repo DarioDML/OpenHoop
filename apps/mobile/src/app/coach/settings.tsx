@@ -135,7 +135,7 @@ export default function CoachSettingsScreen() {
           testID="coach-key-save"
         />
         {state.hasKey ? <Button label={t('coach.settings.removeKey')} variant="danger" onPress={confirmRemoveKey} testID="coach-key-remove" /> : null}
-        <AppText variant="capSmall" muted>
+        <AppText variant="label" muted>
           {t('coach.settings.claudeModel')}
         </AppText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>

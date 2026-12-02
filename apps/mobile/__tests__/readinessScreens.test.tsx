@@ -9,6 +9,7 @@ import { ScrollView } from 'react-native';
 
 import { addDays } from '@/data/derived';
 import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
+import { translate } from '@/i18n';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
@@ -45,8 +46,8 @@ function scoredDays(value: number) {
 describe('Readiness screen', () => {
   it('shows the band inside the ring and a verdict built from the contributors', async () => {
     await render(withAppData(<ReadinessScreen />, 'en', { days: scoredDays(52) }));
-    const ring = within(screen.getByTestId('ring-readiness-detail'));
-    expect(ring.getByText('Medium')).toBeTruthy();
+    expect(screen.getByTestId('readiness-band')).toHaveTextContent('Medium');
+    expect(within(screen.getByTestId('ring-readiness-detail')).getByText('of 100')).toBeTruthy();
     expect(screen.getByTestId('readiness-verdict')).toHaveTextContent(/Train, but keep it moderate\.$/);
   });
 
@@ -87,8 +88,7 @@ describe('Readiness screen', () => {
   it('lists every contributor against its baseline and links to its detail', async () => {
     await render(withAppData(<ReadinessScreen />));
     for (const id of ['hrv', 'rhr', 'sleep', 'resp', 'spo2', 'temp']) expect(screen.getByTestId(`row-${id}`)).toBeTruthy();
-    expect(screen.getByTestId('row-hrv-caption')).toHaveTextContent(/^Baseline \d+ ms$/);
-    expect(screen.getByTestId('row-hrv-chip')).toHaveTextContent(/^(= normal|↑ \d+% higher|↓ \d+% lower)$/);
+    expect(screen.getByTestId('row-hrv-line')).toHaveTextContent(/^Average \d+ ms, (the same|\d+% (higher|lower))$/);
     await fireEvent.press(screen.getByTestId('row-hrv'));
     await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith('/health/vital/hrv');
@@ -126,8 +126,9 @@ describe('Readiness screen', () => {
     if (last === undefined) throw new Error('no fixture day');
     const tempDays = [...days.slice(0, -1), { ...last, skinTempDeviationC: { ...last.skinTempDeviationC, value: -0.4, reason: null } }];
     await render(withAppData(<ReadinessScreen />, 'en', { days: tempDays, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
-    expect(screen.getByTestId('row-temp-value')).toHaveTextContent('−0.7 °F');
-    expect(screen.getByTestId('row-temp-caption')).toHaveTextContent('Change from your baseline');
+    expect(screen.getByTestId('row-temp-value')).toHaveTextContent('−0.7');
+    expect(screen.getByTestId('row-temp-unit')).toHaveTextContent('°F');
+    expect(screen.getByTestId('row-temp-line')).toHaveTextContent('Change from your usual');
   });
 
   it('links impacts and the Week range and draws the last seven days', async () => {
@@ -203,19 +204,15 @@ describe('Vital page', () => {
   it('the HRV page shows the share of beats set aside', async () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'en', { days: withShare({ value: 0.034, reason: null, coverage: 0.9, algo: ALGO.hrv }) }));
-    const row = within(screen.getByTestId('row-beats-set-aside'));
-    expect(row.getByText('Beats set aside')).toBeTruthy();
-    expect(row.getByText('3%')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('row-beats-set-aside-name'));
-    expect(screen.getByText('Share of heartbeats set aside as artefacts')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('metric-made'));
+    expect(screen.getByTestId('row-beats-set-aside')).toHaveTextContent(/^3.4% of the beats looked unclear and were left out./);
   });
 
   it('the row explains a missing share', async () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'nl', { days: withShare({ value: null, reason: 'low-coverage', coverage: null, algo: ALGO.hrv }) }));
-    expect(within(screen.getByTestId('row-beats-set-aside')).getByText('Weggelaten slagen')).toBeTruthy();
-    expect(screen.getByTestId('row-beats-set-aside-why')).toHaveTextContent('Te weinig signaal ›');
-    expect(screen.queryByText(/%$/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('metric-made'));
+    expect(screen.getByTestId('row-beats-set-aside')).toHaveTextContent(translate('nl', 'made.left.beatsUnknown'), { exact: false });
   });
 
   it('shows the share only on the HRV page', async () => {
@@ -228,7 +225,7 @@ describe('Vital page', () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />));
     expect(screen.getAllByTestId('chip-status')).toHaveLength(1);
-    expect(screen.getByTestId('chip-status')).toHaveTextContent(/^(✓ within \d+–\d+|! \d+% (over|under) baseline)$/);
+    expect(screen.getByTestId('chip-status')).toHaveTextContent(/^(Inside|Above|Below) your usual \d+–\d+, (at your average|\d+% (above|below) your average)$/);
     expect(screen.getByTestId('baseline-pct')).toBeTruthy();
     expect(screen.getByTestId('metric-level')).toHaveTextContent(/beat-to-beat timing/);
     expect(screen.getByTestId('night-curve')).toBeTruthy();

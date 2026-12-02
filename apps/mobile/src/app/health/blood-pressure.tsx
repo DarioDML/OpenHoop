@@ -132,7 +132,7 @@ export default function BloodPressureScreen() {
       ) : null}
 
       <Card>
-        <AppText variant="capLarge" muted>
+        <AppText variant="cardTitle">
           {t('health.feature.pointsTitleKnow')}
         </AppText>
         <CheckList tone="muted" items={[t('health.bloodPressure.p1'), t('health.bloodPressure.p2'), t('health.bloodPressure.p3')]} />

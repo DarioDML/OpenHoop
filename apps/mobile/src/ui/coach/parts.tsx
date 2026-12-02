@@ -19,7 +19,6 @@ import { featureEnabled } from '@/net/features';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { StateCard } from '@/ui/StateCard';
 import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
 
@@ -118,7 +117,6 @@ export function MetricChips({ chips, days, testID }: { chips: readonly ResolvedC
             <AppText variant="label" color={tone.fg} numeric style={{ fontWeight: '600' }}>
               {label}
             </AppText>
-            <ParityBadge level={COACH_METRIC_SPECS[chip.metric].level} />
           </View>
         );
       })}
@@ -169,7 +167,6 @@ export function CheckInCard({ checkIn, onAsk, onDismiss }: CheckInCardProps) {
             ? t('coach.checkIn.weekUsual', { value: formatMetric(t, language, checkIn.metric, checkIn.usual) })
             : t('coach.checkIn.usual', { value: formatMetric(t, language, checkIn.metric, checkIn.usual) })}
         </AppText>
-        <ParityBadge level={spec.level} />
       </View>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Button label={t('coach.checkIn.ask')} variant="secondary" onPress={onAsk} style={{ flex: 1 }} testID={`check-in-ask-${checkIn.id}`} />

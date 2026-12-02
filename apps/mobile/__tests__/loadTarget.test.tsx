@@ -137,9 +137,9 @@ describe('Load target words a past day as that day', () => {
   it('says the day went past, reached or ended below its target, never today', async () => {
     const { low, high } = aim();
     const view = await render(withAppData(<LoadTargetScreen />, 'en', { days: pastWith(high + 1) }, noonOfLatest));
-    expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^This day passed the top of its target \(\d+\)\.$/);
+    expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^This day went past the top of its target of \d+ to \d+\.$/);
     await view.rerender(withAppData(<LoadTargetScreen />, 'en', { days: pastWith((low + high) / 2) }, noonOfLatest));
-    expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^This day reached its target\./);
+    expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^This day reached its target of \d+ to \d+\./);
     await view.rerender(withAppData(<LoadTargetScreen />, 'en', { days: pastWith(Math.max(0, low - 2)) }, noonOfLatest));
     expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^This day ended below its target of \d+–\d+\.$/);
     expect(screen.queryByTestId('target-basis')).toBeNull();
@@ -169,7 +169,7 @@ describe('Load target words a past day as that day', () => {
   it('says the same in Dutch', async () => {
     const { low, high } = aim();
     const view = await render(withAppData(<LoadTargetScreen />, 'nl', { days: pastWith(high + 1) }, noonOfLatest));
-    expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^Deze dag ging over de bovengrens van zijn doel \(\d+\)\.$/);
+    expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^Deze dag ging over de bovengrens van het doel van \d+ tot \d+\.$/);
     expect(screen.getByTestId('target-today')).toHaveTextContent(/^Doel op deze dag: \d+–\d+$/);
     await view.rerender(withAppData(<LoadTargetScreen />, 'nl', { days: pastWith(Math.max(0, low - 2)) }, noonOfLatest));
     expect(screen.getByTestId('target-estimate')).toHaveTextContent(/^Deze dag eindigde onder het doel van \d+–\d+\.$/);

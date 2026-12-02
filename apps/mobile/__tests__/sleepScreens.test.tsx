@@ -73,7 +73,9 @@ describe('Sleep deep dive', () => {
 
   it('explains a missing sleep stress value instead of a dash', async () => {
     await render(withAppData(<SleepScreen />));
-    await waitFor(() => expect(screen.getByTestId('contrib-stress-why')).toHaveTextContent('›', { exact: false }));
+    await waitFor(() => expect(screen.getByTestId('contrib-stress-why')).toHaveTextContent(/\w/));
+    await fireEvent.press(screen.getByTestId('contrib-stress'));
+    expect(screen.getByTestId('why-sheet')).toBeTruthy();
   });
 
   it('asks the coach about the weakest contributor', async () => {
@@ -86,15 +88,13 @@ describe('Sleep deep dive', () => {
   it('breaks the need into parts and links to the need page', async () => {
     await render(withAppData(<SleepScreen />));
     expect(screen.getByTestId('need-bar')).toBeTruthy();
-    expect(screen.getByTestId('need-legend-baseline')).toHaveTextContent(/^Baseline 7:44$/);
+    expect(screen.getByTestId('need-legend-baseline')).toHaveTextContent(/^Base need 7:44$/);
     expect(screen.getByTestId('need-legend-load')).toHaveTextContent(/^Load \+\d:\d\d$/);
-    expect(within(screen.getByTestId('link-need')).getByTestId('need-name')).toHaveTextContent(/^Sleep need/);
-    expect(within(screen.getByTestId('link-need')).getByTestId('need-level')).toBeTruthy();
+    expect(within(screen.getByTestId('link-need')).getByTestId('need-name')).toHaveTextContent(/^Sleep you needed$/);
     await fireEvent.press(screen.getByTestId('link-need'));
     expect(mockPush).toHaveBeenCalledWith('/sleep/need');
     await render(withAppData(<SleepScreen />, 'nl'));
-    expect(within(screen.getByTestId('link-need')).getByTestId('need-name')).toHaveTextContent(/^Slaapbehoefte/);
-    expect(within(screen.getByTestId('link-need')).getByTestId('need-level')).toBeTruthy();
+    expect(within(screen.getByTestId('link-need')).getByTestId('need-name')).toHaveTextContent(/^Slaap die je nodig had$/);
   });
 
   it('shows tonight\'s plan and sets the alarm to the planned wake time', async () => {
@@ -244,7 +244,7 @@ describe('Heart-rate dip and sleep bank', () => {
     await waitFor(() => expect(screen.getByTestId('hr-stat-dip')).toHaveTextContent('21%'));
     await fireEvent.press(screen.getByTestId('hr-stat-dip-name'));
     expect(screen.getByTestId('about-sheet')).toHaveTextContent(/How much lower your heart rate was asleep than awake/);
-    expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Baka 2021');
+    expect(screen.getByTestId('about-basis')).toHaveTextContent(/Based on: Baka 2021$/);
   });
 
   it('a rise in heart rate stays a number without a label', async () => {
@@ -265,17 +265,17 @@ describe('Heart-rate dip and sleep bank', () => {
     expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/^Sleep bankLast 14 nights3 h 25 min$/);
     await fireEvent.press(screen.getByTestId('row-sleep-bank-name'));
     expect(screen.getByTestId('about-sheet')).toHaveTextContent(/does not change Sleep need or the Sleep score/);
-    expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Kitamura 2016; Rajdev 2013');
+    expect(screen.getByTestId('about-basis')).toHaveTextContent(/Based on: Kitamura 2016; Rajdev 2013$/);
   });
 
   it('says how many nights the bank still needs', async () => {
     const early = lastDay((d) => ({ ...d, sleep: { ...d.sleep, bank: { value: null, reason: 'needs-history', coverage: null, algo: 'sleep.bank@1' } } }));
     await render(withAppData(<SleepNeedScreen />, 'nl', { days: early }));
-    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/^SlaapbankLaatste 14 nachtenNog niet ›$/);
+    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/^SlaapbankLaatste 14 nachtenNog niet$/);
     await fireEvent.press(screen.getByTestId('row-sleep-bank-why'));
     expect(screen.getByTestId('why-sheet')).toHaveTextContent(/Er zijn meer nachten nodig/);
     await render(withAppData(<SleepNeedScreen />, 'en', { days: early }));
-    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/^Sleep bankLast 14 nightsNot yet ›$/);
+    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/^Sleep bankLast 14 nightsNot yet$/);
   });
 });
 

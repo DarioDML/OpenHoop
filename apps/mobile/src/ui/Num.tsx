@@ -16,15 +16,16 @@ interface Props {
   accessibilityLabel?: string;
   maxFontSizeMultiplier?: number;
   adjustsFontSizeToFit?: boolean;
+  weight?: 'bold' | 'medium';
 }
 
-export function Num({ children, size = 44, color, unit, unitSize, unitColor, style, testID, accessibilityLabel, maxFontSizeMultiplier = 1.3, adjustsFontSizeToFit = false, minimumFontScale }: Props) {
+export function Num({ children, size = 44, color, unit, unitSize, unitColor, style, testID, accessibilityLabel, maxFontSizeMultiplier = 1.3, adjustsFontSizeToFit = false, minimumFontScale, weight = 'bold' }: Props) {
   const { colors } = useTheme();
   const base: TextStyle = {
-    fontFamily: fonts.numeric,
+    fontFamily: weight === 'bold' ? fonts.numeric : fonts.numericMedium,
     fontSize: size,
     lineHeight: Math.round(size * 1.05),
-    fontWeight: '700',
+    fontWeight: weight === 'bold' ? '700' : '600',
     color: color ?? colors.text,
     fontVariant: ['tabular-nums'],
     includeFontPadding: false,
@@ -40,7 +41,7 @@ export function Num({ children, size = 44, color, unit, unitSize, unitColor, sty
       minimumFontScale={minimumFontScale}>
       {children}
       {unit ? (
-        <Text style={{ fontSize: unitSize ?? Math.round(size * 0.42), color: unitColor ?? color ?? colors.text }}>
+        <Text style={{ fontFamily: fonts.numericMedium, fontWeight: '600', fontSize: unitSize ?? Math.round(size * 0.42), color: unitColor ?? color ?? colors.text }}>
           {unit.startsWith('%') ? unit : ` ${unit}`}
         </Text>
       ) : null}

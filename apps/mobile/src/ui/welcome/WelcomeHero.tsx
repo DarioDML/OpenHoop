@@ -28,7 +28,7 @@ function HeroDate({ fit, children }: HeroProps & { children: string }): ReactEle
       variant="bodyStrong"
       soft
       allowFontScaling={false}
-      numberOfLines={1}
+      numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
       style={{ position: 'absolute', left: 0, right: 0, top: fit.dateTop, textAlign: 'center', fontSize: HERO_TEXT.date.size * fit.textScale, lineHeight: HERO_TEXT.date.line * fit.textScale }}>
       {children}
     </AppText>
@@ -117,7 +117,7 @@ export function StartHero({ fit }: HeroProps): ReactElement {
   const wordmark = { fontSize: HERO_TEXT.wordmark.size * fit.textScale, lineHeight: HERO_TEXT.wordmark.line * fit.textScale, letterSpacing: -0.4 } as const;
   return (
     <>
-      <AppText variant="h1" allowFontScaling={false} numberOfLines={1} testID="welcome-wordmark" style={[wordmark, { position: 'absolute', left: 0, right: 0, top: fit.wordmarkTop, textAlign: 'center', fontFamily: fonts.bold, ...OWN_WEIGHT }]}>
+      <AppText variant="h1" allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="welcome-wordmark" style={[wordmark, { position: 'absolute', left: 0, right: 0, top: fit.wordmarkTop, textAlign: 'center', fontFamily: fonts.bold, ...OWN_WEIGHT }]}>
         Open
         <AppText variant="h1" allowFontScaling={false} style={[wordmark, { fontFamily: fonts.medium, ...OWN_WEIGHT }]}>
           Hoop

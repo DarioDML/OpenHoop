@@ -172,7 +172,7 @@ export default function SymptomsScreen() {
       testID="health-symptoms"
       right={<IconButton icon="check" label={t('health.symptoms.action.save')} onPress={() => void submit()} testID="symptom-save-top" />}>
       <View style={{ gap: spacing.md }} testID="symptom-form">
-        <AppText variant="capLarge" muted>
+        <AppText variant="section">
           {day.trim() === today ? t('health.symptoms.today') : validDay ? shortDay(day.trim()) : t('health.symptoms.field.day')}
         </AppText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -196,7 +196,7 @@ export default function SymptomsScreen() {
 
         {selected.map((symptom) => (
           <View key={symptom} style={{ gap: spacing.sm }}>
-            <AppText variant="capLarge" muted>
+            <AppText variant="cardTitle">
               {t('health.symptoms.intensityFor', { symptom: t(`health.symptoms.symptom.${symptom}`) })}
             </AppText>
             <Segmented
@@ -208,7 +208,7 @@ export default function SymptomsScreen() {
           </View>
         ))}
 
-        <AppText variant="capLarge" muted>
+        <AppText variant="cardTitle">
           {t('health.cycle.field.flow')}
         </AppText>
         <Segmented

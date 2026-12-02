@@ -139,7 +139,7 @@ export function ReadinessPreview({ view, testID }: { view: WidgetView; testID: s
         <Message view={view} />
       ) : (
         <>
-          <AppText variant="capSmall" muted>
+          <AppText variant="ringCaption" muted>
             {view.scores[0].label}
           </AppText>
           <View>
@@ -181,7 +181,7 @@ export function RingsPreview({ view, testID }: { view: WidgetView; testID: strin
                 {line.value}
               </Num>
             </Ring>
-            <AppText variant="capSmall" muted numberOfLines={1} style={{ fontSize: 10 }}>
+            <AppText variant="ringCaption" muted numberOfLines={1} style={{ fontSize: 10 }}>
               {line.label}
             </AppText>
           </View>
@@ -260,7 +260,7 @@ export function LockRectPreview({ view, testID }: { view: WidgetView; testID: st
         </AppText>
       ) : (
         <>
-          <AppText variant="capSmall" numberOfLines={1}>
+          <AppText variant="ringCaption" numberOfLines={1}>
             {`${view.scores[0].label} ${view.scores[0].value}`}
           </AppText>
           <AppText variant="label" soft numberOfLines={1}>

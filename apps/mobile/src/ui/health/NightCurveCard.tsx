@@ -81,7 +81,7 @@ export function NightCurveCard({ title, data, band, stages, span, reason, note =
   return (
     <Card style={{ gap: 12 }} testID={testID}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <AppText variant="cap" muted style={{ flex: 1, minWidth: 0 }}>
+        <AppText variant="cardTitle" style={{ flex: 1, minWidth: 0 }}>
           {title}
         </AppText>
         <Chip label={t('vital.curve.new')} tone="info" small />

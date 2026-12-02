@@ -41,7 +41,7 @@ function AmountPill({ label, selected, onPress, testID }: AmountPillProps) {
         opacity: pressed ? 0.8 : 1,
       })}>
       {selected ? <Icon name="check" color={colors.gold} size={16} strokeWidth={2} /> : null}
-      <AppText variant="bodyStrong" color={selected ? colors.text : colors.textMuted} style={{ fontSize: 17 }}>
+      <AppText variant="cardTitle" color={selected ? colors.text : colors.textMuted}>
         {label}
       </AppText>
     </Pressable>
@@ -78,7 +78,7 @@ export function SupportPanel() {
     <View style={{ gap: spacing.md }} testID="support">
       <View style={{ gap: spacing.md }} testID="support-hero">
         <Icon name="gift" color={colors.gold} size={44} />
-        <AppText variant="h1" accessibilityRole="header" style={{ fontSize: 34, lineHeight: 40 }}>
+        <AppText variant="h1" accessibilityRole="header">
           {t('aboutx.support.free')}
         </AppText>
         <AppText variant="lead" soft>

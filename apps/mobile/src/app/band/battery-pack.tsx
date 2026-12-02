@@ -16,7 +16,6 @@ import { LevelNote } from '@/ui/LevelNote';
 import { KeyValueRow } from '@/ui/manage/rows';
 import { CHARGING_REPORT_FRESH_S } from '@/ui/manage/deviceState';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { Ring } from '@/ui/Ring';
 import { Screen } from '@/ui/Screen';
@@ -91,7 +90,7 @@ export default function BatteryPackScreen() {
     <Screen header={header} tint="neutral" testID="battery-pack">
       <Card style={{ gap: spacing.md }} testID="pack-charges">
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md }}>
-          <AppText variant="capSmall" muted style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="cardTitle" style={{ flex: 1, minWidth: 0 }}>
             {t('device.pack.chargesTitle')}
           </AppText>
           <AppText variant="label" muted style={{ flexShrink: 0 }}>
@@ -145,7 +144,6 @@ export default function BatteryPackScreen() {
             <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
               {t('device.pack.reportTitle')}
             </AppText>
-            <ParityBadge level={PARITY.batteryPack} long />
           </View>
           {charge !== null && <KeyValueRow label={t('device.pack.charge')} value={`${charge}${t('unit.percent')}`} testID="pack-report-charge" />}
           {reportedAt !== null && <KeyValueRow label={t('device.pack.reported')} value={formatAgo(t, nowS, reportedAt)} />}

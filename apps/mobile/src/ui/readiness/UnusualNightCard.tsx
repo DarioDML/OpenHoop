@@ -187,7 +187,7 @@ export function UnusualNightCard({ days, index, testID }: Props): ReactElement |
   return (
     <Card testID={testID} style={{ gap: 10, paddingBottom: spacing.xs }}>
       <View style={{ alignSelf: 'flex-start' }}>
-        <MetricName target={target} label={termName('offNight', t)} variant="cap" testID={`${testID}-name`} />
+        <MetricName target={target} label={termName('offNight', t)} variant="cardTitle" testID={`${testID}-name`} />
       </View>
       <AppText variant="title" style={{ marginTop: -4 }} testID={`${testID}-headline`}>
         {headlineOf(view, t)}

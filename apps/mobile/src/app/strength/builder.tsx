@@ -37,7 +37,7 @@ import { GradientFill } from '@/ui/Screen';
 import { DragList } from '@/ui/strength/DragList';
 import { ExercisePicker, StrengthPage, useStrengthLabels } from '@/ui/strength/parts';
 import { IconButton, goBack } from '@/ui/TopBar';
-import { fonts, radius, spacing, useTheme } from '@/ui/theme';
+import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 
 interface Row {
   localId: number;
@@ -393,7 +393,7 @@ export default function StrengthBuilderScreen() {
                 color: colors.text,
                 paddingLeft: spacing.lg,
                 paddingRight: 56,
-                fontSize: 16,
+                fontSize: typeScale.lead.fontSize,
                 fontFamily: fonts.regular,
               }}
             />

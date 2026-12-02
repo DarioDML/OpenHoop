@@ -87,13 +87,13 @@ export default function EcgScreen() {
           <Num size={layout.narrow ? 40 : 48} testID="ecg-countdown-value">
             {live.active ? String(seconds) : String(DURATION_S)}
           </Num>
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {live.active ? t('ecg.hero.of', { total: DURATION_S }) : t('ecg.hero.seconds')}
           </AppText>
         </Ring>
       </View>
       <View style={{ flex: layout.narrow ? undefined : 1, gap: spacing.sm }}>
-        <AppText variant="cardTitle" accessibilityRole="header" style={{ fontSize: 18, lineHeight: 24 }}>
+        <AppText variant="cardTitle" accessibilityRole="header">
           {live.active ? t('ecg.hero.activeTitle') : t('ecg.hero.idleTitle')}
         </AppText>
         <AppText variant="body" color={colors.textSoft}>
@@ -154,7 +154,7 @@ export default function EcgScreen() {
           </Card>
 
           <View style={{ gap: spacing.sm }}>
-            <AppText variant="capSmall" muted>
+            <AppText variant="label" muted>
               {t('ecg.wrist')}
             </AppText>
             <Segmented<Wrist>

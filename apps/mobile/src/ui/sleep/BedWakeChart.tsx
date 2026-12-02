@@ -32,7 +32,7 @@ export function BedWakeChart({ slice, testID = 'card-bed-wake' }: { slice: reado
   return (
     <Card testID={testID} style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm }}>
-        <AppText variant="cap" muted accessibilityRole="header">
+        <AppText variant="cardTitle" accessibilityRole="header">
           {t('sleepTrends.bedWake')}
         </AppText>
         {frame === null ? null : (

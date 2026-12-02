@@ -113,8 +113,8 @@ describe('screens at S24 size', () => {
   it('keeps the whole unit in the Health row and the name on its own line', async () => {
     s24();
     await render(withAppData(<HealthScreen />));
-    expect(screen.getByTestId('health-vital-respiratory-rate-sub')).toHaveTextContent('/min', { exact: false });
-    expect(within(screen.getByTestId('health-vital-respiratory-rate-name')).getByText('Respiratory rate')).toBeTruthy();
+    expect(screen.getByTestId('health-vital-respiratory-rate-unit')).toHaveTextContent('/min');
+    expect(screen.getByTestId('health-vital-respiratory-rate-name')).toHaveTextContent('Respiratory rate');
   });
 });
 

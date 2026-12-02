@@ -130,9 +130,7 @@ describe.each(['en', 'nl'] as const)('each metric label is exactly its term name
 
   it('Health vitals, with the short change name on the temperature row', async () => {
     await render(withAppData(<HealthScreen />, language));
-    expectOnlyTermNames(language);
-    for (const term of ['hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp'] as const) expect(labelOf(term)).toBe(long(term));
-    expect(screen.getByTestId('health-vital-skin-temperature-sub')).toHaveTextContent(new RegExp(`${short('skinTempChange')} [+−-]?\\d`));
+    for (const metric of METRIC_SLUGS) expect(screen.getByTestId(`health-vital-${VITAL_OF_METRIC[metric]}-name`)).toHaveTextContent(long(METRIC_SPECS[metric].term));
   });
 
   it('the metric list', async () => {
@@ -147,7 +145,7 @@ describe.each(['en', 'nl'] as const)('each metric label is exactly its term name
   it('Readiness', async () => {
     await render(withAppData(<ReadinessScreen />, language));
     expectOnlyTermNames(language, false);
-    for (const [id, term] of Object.entries(READINESS_ROW_TERM)) expect(within(screen.getByTestId(`row-${id}`)).getByText(`${short(term)} ›`)).toBeTruthy();
+    for (const [id, term] of Object.entries(READINESS_ROW_TERM)) expect(screen.getByTestId(`row-${id}-name`)).toHaveTextContent(long(term === 'skinTempChange' ? 'skinTemp' : term));
   });
 
   it('Readiness, Week to Year', async () => {
@@ -183,20 +181,20 @@ describe.each(['en', 'nl'] as const)('each metric label is exactly its term name
     await render(withAppData(<VitalScreen />, language));
     expect(screen.getAllByText(long(term)).length).toBeGreaterThan(0);
     expect(screen.getByTestId(`pill-${VITAL_OF_METRIC[metric]}`)).toHaveTextContent(short(term));
-    if (metric === 'hrv') expect(within(screen.getByTestId('method-beats')).getByText(long('beatQuality'))).toBeTruthy();
   });
 
   it('Home tiles', async () => {
     await render(withAppData(<DashboardGrid days={days} index={days.length - 1} />, language, { userData }));
-    const shown = expectOnlyTermNames(language);
-    for (const term of ['hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp'] as const) expect(shown.find((s) => s.term === term)?.label).toBe(long(term));
+    for (const term of ['hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp'] as const) expect(screen.getByTestId(`tile-${term}-name`)).toHaveTextContent(long(term));
   });
 
   it('Sleep, with the short name on the change tile', async () => {
     await render(withAppData(<SleepScreen />, language));
-    expectOnlyTermNames(language);
-    for (const term of ['asleep', 'inBed', 'sleepNeed', 'respiratoryRate', 'skinTemp'] as const) expect(labelOf(term)).toBe(long(term));
-    expect(labelOf('skinTempChange')).toBe(short('skinTempChange'));
+    expect(screen.getByTestId('night-asleep-name')).toHaveTextContent(long('asleep'));
+    expect(screen.getByTestId('night-in-bed-name')).toHaveTextContent(long('inBed'));
+    expect(screen.getByTestId('kpi-resp-name')).toHaveTextContent(long('respiratoryRate'));
+    expect(screen.getByTestId('vital-skin-temp-name')).toHaveTextContent(long('skinTemp'));
+    expect(screen.getByTestId('vital-skin-temp-change-name')).toHaveTextContent(short('skinTempChange'));
   });
 
   it('Cycle, with the short change name on the tile', async () => {

@@ -67,7 +67,7 @@ function StageRow({ stage, seconds, range, share, scaleS, index }: { stage: Slee
       testID={`time-in-stage-${stage}-row`}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, flexShrink: 1 }}>
-          <AppText variant="cap">{`${t(stageLabel(stage))} ›`}</AppText>
+          <AppText variant="name">{`${t(stageLabel(stage))} ›`}</AppText>
           {share === null ? null : (
             <AppText variant="caption" muted numeric testID={`time-in-stage-${stage}-share`}>
               {share}
@@ -109,7 +109,7 @@ export function TimeInStage({ totals, index, inBedS = null, testID = 'card-time-
   return (
     <Card testID={testID} style={{ gap: spacing.lg }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <AppText variant="cap" muted accessibilityRole="header">
+        <AppText variant="cardTitle" accessibilityRole="header">
           {t('lastNight.timeInStage')}
         </AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

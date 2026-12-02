@@ -94,7 +94,7 @@ export function PlanGoals({ days, today, thisWeek }: Props): ReactElement {
   return (
     <View style={{ gap: spacing.md }} testID="plan-goals">
       <View style={{ gap: spacing.sm }}>
-        <AppText variant="cap" soft testID="plan-week-range">
+        <AppText variant="label" soft testID="plan-week-range">
           {t('plan.weekRange', { week: week.isoWeek, range: formatDayRange(week.start, week.end, language) })}
         </AppText>
         {hasGoals ? (
@@ -151,7 +151,7 @@ export function PlanGoals({ days, today, thisWeek }: Props): ReactElement {
                   style={[{ gap: 10, paddingVertical: 14 }, index < week.goals.length - 1 ? { borderBottomWidth: 1, borderBottomColor: colors.border } : null]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 }}>
-                      <AppText variant="capLarge">{t(`plan.cap.${g.goal}`)}</AppText>
+                      <AppText variant="name">{t(`plan.cap.${g.goal}`)}</AppText>
                       <Chip small tone={STATE_TONE[g.state]} label={t(!thisWeek && g.state === 'behind' ? 'plan.state.missed' : STATE_KEY[g.state])} testID={`plan-state-${g.goal}`} />
                     </View>
                     <AppText variant="label" muted numeric testID={`plan-count-${g.goal}`}>

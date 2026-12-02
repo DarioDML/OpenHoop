@@ -37,8 +37,6 @@ import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
-import { PARITY } from '@/ui/parity';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { goBack } from '@/ui/TopBar';
 
@@ -206,7 +204,7 @@ export default function GpsActivityScreen() {
             gap: spacing.lg,
           }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-            <AppText variant="cap" muted numberOfLines={1} style={{ flexShrink: 1 }}>
+            <AppText variant="label" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1 }}>
               {`${t(`activity.type.${type}`)} · ${t('route.title')}`}
             </AppText>
             <LiveStatus phase={session.phase} testID="gps-status" />
@@ -258,7 +256,7 @@ export default function GpsActivityScreen() {
                   <Num size={32} color={colors.metric.loadBright}>
                     {formatLoad(hud.load, language)}
                   </Num>
-                  <AppText variant="capSmall" muted>
+                  <AppText variant="label" muted>
                     {t('activity.live.load')}
                   </AppText>
                 </View>
@@ -269,7 +267,7 @@ export default function GpsActivityScreen() {
 
               {lastSplits.length > 0 ? (
                 <View style={{ gap: spacing.sm }} testID="gps-splits">
-                  <AppText variant="capSmall" muted>
+                  <AppText variant="label" muted>
                     {t('route.splits')}
                   </AppText>
                   {lastSplits.map((split) => (
@@ -299,7 +297,6 @@ export default function GpsActivityScreen() {
                     {t('route.live.unavailable')}
                   </AppText>
                 ) : null}
-                <ParityBadge level={PARITY.route} />
               </View>
             </>
           )}
@@ -342,7 +339,7 @@ function BigStat({ label, value, unit, note = false, testID }: { label: string; 
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, gap: 6, minWidth: 0 }} testID={testID}>
-      <AppText variant="capSmall" muted numberOfLines={1}>
+      <AppText variant="label" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}
       </AppText>
       {note ? (

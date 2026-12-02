@@ -15,9 +15,9 @@ import { Button } from '@/ui/controls';
 import { LineChart } from '@/ui/LineChart';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { StrengthPage, useStrengthLabels } from '@/ui/strength/parts';
 import { spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
 
 const SHOWN_ENTRIES = 10;
 
@@ -86,7 +86,7 @@ export default function StrengthExerciseScreen() {
   const hero =
     best === null ? null : (
       <View style={{ gap: spacing.sm }} testID="exercise-best">
-        <AppText variant="cap" soft>
+        <AppText variant="label" soft>
           {t('strength.exercise.bestSet')}
         </AppText>
         {best.weightKg > 0 ? (
@@ -109,7 +109,7 @@ export default function StrengthExerciseScreen() {
   return (
     <StrengthPage title={name} intro={t('strength.exercise.muscle', { muscle: labels.muscleName(info.muscle) })} testID="strength-exercise" hero={hero}>
       <Card>
-        <AppText variant="capSmall" muted>
+        <AppText variant="cardTitle">
           {t('strength.exercise.volumeChart')}
         </AppText>
         <LineChart
@@ -168,7 +168,7 @@ export default function StrengthExerciseScreen() {
 
       <Card testID="exercise-rm">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {t('strength.exercise.bestRm')}
           </AppText>
           <Chip label={t('strength.exercise.estimate')} tone="purple" small />
@@ -192,12 +192,7 @@ export default function StrengthExerciseScreen() {
             ) : null}
           </>
         )}
-        <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>
-          <ParityBadge level="C" />
-          <AppText variant="caption" muted style={{ flex: 1 }}>
-            {t('strength.exercise.rmNote')}
-          </AppText>
-        </View>
+        <LevelLine level="C" text={t('strength.exercise.rmNote')} testID="exercise-rm-note" />
       </Card>
 
       <StatRow>

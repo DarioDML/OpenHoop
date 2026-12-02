@@ -11,8 +11,6 @@ import { useT } from '@/i18n/useT';
 
 import { AppText } from './AppText';
 import { Card } from './Card';
-import { ParityBadge } from './ParityBadge';
-import { PARITY } from './parity';
 import { stageColor, stageTotalS } from './StageSplit';
 import { spacing, useTheme } from './theme';
 
@@ -43,7 +41,6 @@ export function StageTrend({ slice, height = 120 }: Props) {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
           <AppText variant="bodyStrong">{t('stage.trendTitle')}</AppText>
-          <ParityBadge level={PARITY.stages} />
         </View>
         {staged.length > 0 ? (
           <AppText variant="label" muted numeric>
