@@ -1,12 +1,12 @@
-import { BACKUP_MADE_AT_KEY, BAND_BLE_ID_KEY, DATA_SOURCE_KEY, type DeviceRow, type SqlDriver, type SqlValue } from '@openhoop/core';
+import { BAND_BLE_ID_KEY, DATA_SOURCE_KEY, type BackupContents, type DeviceRow, type SqlDriver, type SqlValue } from '@openhoop/core';
 import { strToU8, zipSync } from 'fflate';
 
 import { needsPairingAgain, ownerSinceAfter, restoredRowFor, PAIR_AGAIN_KEY } from '@/data/backup/bandIdentity';
 import { FIRST_DATABASE, STAGING_DATABASE, newestFirst, nextDatabase, openNewest, removeOthers, removeStaging, type DatabaseFolder } from '@/data/backup/databaseFiles';
-import { MAX_PASSPHRASE, MIN_PASSPHRASE, cleanPassphrase, newPassphraseProblem, openablePassphrase, passphraseProblem } from '@/data/backup/passphrase';
-import { DONATION_FOLDER_KEY, RESTORED_KEY, parseMadeAt, parseRestoredNote, phoneBoundSettings } from '@/data/backup/settings';
+import { MAX_PASSPHRASE, MIN_PASSPHRASE, cleanPassphrase, newPassphraseProblem, openablePassphrase, passphraseProblem, passphraseStrength } from '@/data/backup/passphrase';
+import { DONATION_FOLDER_KEY, LAST_COPY_KEY, REMINDER_KEY, RESTORED_KEY, parseCopySummary, parseReminder, parseRestoredNote, phoneBoundSettings, serializeCopySummary } from '@/data/backup/settings';
 import { HEADER_BYTES, PAGE_BYTES, extractDatabase, sourceKind } from '@/data/backup/source';
-import { loadBackupFacts } from '@/data/backup/view';
+import { COPY_REMINDER_DAYS, copyAgeDays, copyReminderDue, daysOnlyHere, loadBackupFacts } from '@/data/backup/view';
 import { DETACH_SQL, EXPORT_SQL, writeBackup } from '@/data/backup/write';
 import { HEALTH_CONNECT_STATE_KEY, defaultHealthConnectState, parseHealthConnectState, serializeHealthConnectState } from '@/data/healthConnectState';
 import { SETTING_KEYS } from '@/data/settingsCodec';
@@ -66,6 +66,17 @@ describe('passphrase rules', () => {
     expect(newPassphraseProblem('correct horse battery', 'correct horse batterz')).toBe('different');
     expect(newPassphraseProblem('short', 'other')).toBe('short');
     expect(newPassphraseProblem('correct horse battery', ' correct horse battery ')).toBeNull();
+  });
+
+  it('rates strength for a meter of four steps', () => {
+    expect(passphraseStrength('short')).toBe(0);
+    expect(passphraseStrength('aaaaaaaaaaaaaaaa')).toBe(1);
+    expect(passphraseStrength('abcdefghijkl')).toBe(2);
+    expect(passphraseStrength('tulip river canyon')).toBe(3);
+    expect(passphraseStrength('one two three four')).toBe(3);
+    expect(passphraseStrength('abcdefghijklmn')).toBe(2);
+    expect(passphraseStrength('harbour lemon quiet tractor')).toBe(4);
+    expect(passphraseStrength('owl elm fig ash yew')).toBe(4);
   });
 
   it('lets any passphrase open a file that was made elsewhere', () => {
@@ -328,37 +339,74 @@ describe('the band after a restore', () => {
 });
 
 describe('settings that belong to one phone', () => {
-  const note = { at: 1_800_000_000, days: 12 };
+  const contents: BackupContents = { version: 19, demo: false, days: 12, workouts: 3, firstDay: '2026-01-01', lastDay: '2026-01-12', lastSyncAt: 5, madeAt: 1_799_000_000, bandBleId: 'x' };
+  const facts = { at: 1_800_000_000, contents };
 
-  it('marks the restore and drops the folder this phone gave access to', async () => {
-    expect(await phoneBoundSettings(async () => null, { note, pairAgain: true })).toEqual({
-      [RESTORED_KEY]: '{"at":1800000000,"days":12}',
+  it('marks the restore, keeps the copy it came from as the last copy and drops the folder this phone gave access to', async () => {
+    expect(await phoneBoundSettings(async () => null, { ...facts, pairAgain: true })).toEqual({
+      [RESTORED_KEY]: '{"at":1800000000,"days":12,"firstDay":"2026-01-01","lastDay":"2026-01-12"}',
+      [LAST_COPY_KEY]: '{"madeAt":1799000000,"bytes":null,"days":12,"firstDay":"2026-01-01","lastDay":"2026-01-12"}',
       [PAIR_AGAIN_KEY]: '1',
       [DONATION_FOLDER_KEY]: '',
     });
+    const plain = await phoneBoundSettings(async () => null, { ...facts, contents: { ...contents, madeAt: null }, pairAgain: false });
+    expect(plain[LAST_COPY_KEY]).toBe('');
   });
 
   it('starts the health export again on another phone and leaves it alone on the same one', async () => {
     const state = { ...defaultHealthConnectState(), afterBandSync: true, heartRateCursorS: 1_700_000_000, heartRateRewrite: true, lastSync: { at: 5, results: {} } };
     const read = async (): Promise<string> => serializeHealthConnectState(state);
-    const other = await phoneBoundSettings(read, { note, pairAgain: true });
+    const other = await phoneBoundSettings(read, { ...facts, pairAgain: true });
     expect(parseHealthConnectState(other[HEALTH_CONNECT_STATE_KEY] ?? null)).toEqual({ ...state, heartRateCursorS: null, heartRateRewrite: false, lastSync: null });
-    const same = await phoneBoundSettings(read, { note, pairAgain: false });
+    const same = await phoneBoundSettings(read, { ...facts, pairAgain: false });
     expect(same[HEALTH_CONNECT_STATE_KEY]).toBeUndefined();
     expect(same[PAIR_AGAIN_KEY]).toBe('');
   });
 
   it('reads its own notes back and ignores anything else', () => {
-    expect(parseRestoredNote('{"at":5,"days":2}')).toEqual({ at: 5, days: 2 });
+    expect(parseRestoredNote('{"at":5,"days":2,"firstDay":"2026-01-01","lastDay":"bad"}')).toEqual({ at: 5, days: 2, firstDay: '2026-01-01', lastDay: null });
     for (const raw of [null, '', 'x', '[]', '{"at":"5","days":2}', '{"at":5}', '{"at":-1,"days":2}']) expect(parseRestoredNote(raw)).toBeNull();
-    expect(parseMadeAt('1800000000')).toBe(1_800_000_000);
-    for (const raw of [null, '', '0', '-5', '1.5', 'x', '9'.repeat(20)]) expect(parseMadeAt(raw)).toBeNull();
+    const copy = { madeAt: 1_800_000_000, bytes: 4096, days: 3, firstDay: '2026-01-01', lastDay: '2026-01-03' };
+    expect(parseCopySummary(serializeCopySummary(copy))).toEqual(copy);
+    expect(parseCopySummary('{"madeAt":5,"days":1,"bytes":-1}')).toEqual({ madeAt: 5, bytes: null, days: 1, firstDay: null, lastDay: null });
+    for (const raw of [null, '', 'x', '{"madeAt":0,"days":1}', '{"madeAt":5}', '{"madeAt":1.5,"days":1}']) expect(parseCopySummary(raw)).toBeNull();
+    expect([parseReminder('1'), parseReminder('0'), parseReminder(null), parseReminder('yes')]).toEqual([true, false, null, null]);
   });
 
   it('loads what a screen shows', async () => {
-    const values: Record<string, string> = { [BACKUP_MADE_AT_KEY]: '1800000000', [PAIR_AGAIN_KEY]: '1', [RESTORED_KEY]: '{"at":5,"days":2}' };
-    expect(await loadBackupFacts({ getSetting: async (key) => values[key] ?? null })).toEqual({ lastAt: 1_800_000_000, pairAgain: true, restored: { at: 5, days: 2 } });
-    expect(await loadBackupFacts({ getSetting: async () => null })).toEqual({ lastAt: null, pairAgain: false, restored: null });
+    const values: Record<string, string> = {
+      [LAST_COPY_KEY]: '{"madeAt":1800000000,"bytes":10,"days":2,"firstDay":"2026-01-01","lastDay":"2026-01-02"}',
+      [PAIR_AGAIN_KEY]: '1',
+      [RESTORED_KEY]: '{"at":5,"days":2}',
+      [REMINDER_KEY]: '1',
+    };
+    expect(await loadBackupFacts({ getSetting: async (key) => values[key] ?? null })).toEqual({
+      lastCopy: { madeAt: 1_800_000_000, bytes: 10, days: 2, firstDay: '2026-01-01', lastDay: '2026-01-02' },
+      pairAgain: true,
+      restored: { at: 5, days: 2, firstDay: null, lastDay: null },
+      reminder: true,
+    });
+    expect(await loadBackupFacts({ getSetting: async () => null })).toEqual({ lastCopy: null, pairAgain: false, restored: null, reminder: null });
+  });
+
+  it('works out the age of the last copy and the days only this phone holds', () => {
+    const DAY = 86_400;
+    expect(copyAgeDays(null, 10 * DAY)).toBeNull();
+    expect(copyAgeDays(DAY, 15 * DAY - 1)).toBe(13);
+    expect(copyAgeDays(5 * DAY, DAY)).toBe(0);
+    expect(daysOnlyHere(['2026-01-01', '2026-01-02', '2026-01-03'], '2026-01-02')).toBe(1);
+    expect(daysOnlyHere(['2026-01-01'], null)).toBe(1);
+  });
+
+  it('reminds only when switched on, there is data, and the last copy is a month old or missing', () => {
+    const DAY = 86_400;
+    const now = 100 * DAY;
+    expect(copyReminderDue(null, null, true, now)).toBe(false);
+    expect(copyReminderDue(false, null, true, now)).toBe(false);
+    expect(copyReminderDue(true, null, false, now)).toBe(false);
+    expect(copyReminderDue(true, null, true, now)).toBe(true);
+    expect(copyReminderDue(true, now - (COPY_REMINDER_DAYS - 1) * DAY, true, now)).toBe(false);
+    expect(copyReminderDue(true, now - COPY_REMINDER_DAYS * DAY, true, now)).toBe(true);
   });
 
   it('reads the same settings as the app writes', () => {

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, statSync, truncateSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BackupError, SCHEMA_VERSION, attachBackup, copyBackup, copySchemaVersion, inspectBackup, markBackup, openStore, rebindDevice } from '../src/index';
+import { BackupError, SCHEMA_VERSION, attachBackup, copyBackup, copySchemaVersion, inspectBackup, markBackup, openStore, rebindDevice, summarizeDatabase } from '../src/index';
 import type { SqlDriver } from '../src/index';
 import { MIGRATIONS, migrate } from '../src/store/migrations';
 import { openNodeDriver } from '../src/node/index';
@@ -74,6 +74,7 @@ describe('inspectBackup', () => {
       version: SCHEMA_VERSION,
       demo: false,
       days: 2,
+      workouts: 0,
       firstDay: '2026-01-10',
       lastDay: '2026-01-12',
       lastSyncAt: DAY_T,
@@ -164,6 +165,22 @@ async function dump(driver: SqlDriver, schema: string): Promise<Record<string, u
   for (const { name } of tables) out[name] = await driver.all(`SELECT * FROM ${schema}."${name}"`);
   return out;
 }
+
+describe('summarizeDatabase', () => {
+  it('counts the workouts that were not deleted, of the real band only', async () => {
+    const path = await makeSource('sum.db', SCHEMA_VERSION, {
+      extra: `INSERT INTO activities (device_id, source, type, start, end, created_at, updated_at) VALUES (1, 'manual', 'run', 100, 200, 1, 1), (1, 'manual', 'run', 300, 400, 1, 1), (2, 'manual', 'run', 300, 400, 1, 1);
+              INSERT INTO activities (device_id, source, type, start, end, created_at, updated_at, deleted_at) VALUES (1, 'manual', 'run', 500, 600, 1, 1, 7)`,
+    });
+    const driver = track(openNodeDriver(path));
+    expect(await summarizeDatabase(driver)).toMatchObject({ version: SCHEMA_VERSION, days: 2, workouts: 2, lastDay: '2026-01-12' });
+  });
+
+  it('counts no workouts in a database from before they existed', async () => {
+    const driver = track(openNodeDriver(await makeSource('v5.db', 5)));
+    expect(await summarizeDatabase(driver)).toMatchObject({ version: 5, workouts: 0, days: 2 });
+  });
+});
 
 describe('copyBackup', () => {
   it('copies every table and the counters behind automatic ids', async () => {
