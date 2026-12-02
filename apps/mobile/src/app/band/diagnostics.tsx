@@ -36,7 +36,7 @@ function ConsoleLog({ lines }: { lines: readonly ConsoleLineView[] | null }) {
       ) : (
         lines.map((line, index) => (
           <AppText key={`${line.t}-${index}`} variant="caption" style={mono} testID={`console-line-${index}`}>
-            <AppText variant="caption" color={colors.textFaint} style={mono}>
+            <AppText variant="caption" color={colors.textMuted} style={mono}>
               {formatClock(line.t, deviceTzOffsetS(new Date(line.t * 1000)))}{' '}
             </AppText>
             <AppText variant="caption" style={mono}>

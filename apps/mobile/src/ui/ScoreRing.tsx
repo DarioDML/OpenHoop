@@ -122,7 +122,7 @@ export function ScoreRing({
       {showLabel ? (
         <View style={{ alignItems: 'center', gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <AppText variant="label" muted numberOfLines={1}>
+            <AppText variant="label" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {label}
             </AppText>
           </View>

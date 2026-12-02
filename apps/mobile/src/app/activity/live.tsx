@@ -83,7 +83,7 @@ export default function LiveActivityScreen() {
         back={false}
         center={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <AppText variant="label" muted numberOfLines={1} style={{ flexShrink: 1 }}>
+            <AppText variant="label" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1 }}>
               {t(`activity.type.${type}`)}
             </AppText>
             <LiveStatus phase={session.phase} testID="live-status" />

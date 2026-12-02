@@ -487,10 +487,10 @@ export default function StrengthLiveScreen() {
       center={
         <View testID="live-elapsed" accessible accessibilityRole="header" accessibilityLabel={`${session.name}, ${t('strength.live.elapsed')} ${formatClockTimer(durationS(session, nowS))}`}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-            <AppText variant="screenTitle" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
+            <AppText variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
               {session.name}
             </AppText>
-            <AppText variant="screenTitle" numberOfLines={1} style={{ flexShrink: 0 }}>
+            <AppText variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 0 }}>
               {` · ${formatClockTimer(durationS(session, nowS))}`}
             </AppText>
           </View>

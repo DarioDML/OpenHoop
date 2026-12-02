@@ -204,7 +204,7 @@ export default function GpsActivityScreen() {
             gap: spacing.lg,
           }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-            <AppText variant="label" muted numberOfLines={1} style={{ flexShrink: 1 }}>
+            <AppText variant="label" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1 }}>
               {`${t(`activity.type.${type}`)} · ${t('route.title')}`}
             </AppText>
             <LiveStatus phase={session.phase} testID="gps-status" />
@@ -339,7 +339,7 @@ function BigStat({ label, value, unit, note = false, testID }: { label: string; 
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, gap: 6, minWidth: 0 }} testID={testID}>
-      <AppText variant="label" muted numberOfLines={1}>
+      <AppText variant="label" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}
       </AppText>
       {note ? (

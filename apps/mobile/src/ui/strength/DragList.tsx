@@ -3,7 +3,7 @@ import { Animated, PanResponder, View, type PanResponderInstance } from 'react-n
 
 import { reorderTarget, shiftFor } from '@/lib/reorder';
 import { Icon } from '@/ui/Icon';
-import { radius, spacing, useTheme } from '@/ui/theme';
+import { overlay, radius, spacing, useTheme } from '@/ui/theme';
 
 interface Drag {
   from: number;
@@ -58,7 +58,7 @@ function DragRow({ rowKey, index, dragging, shift, dy, handlers, onLayout, child
         transform: [{ translateY: dragging ? dy : shift }],
         zIndex: dragging ? 2 : 0,
         elevation: dragging ? 6 : 0,
-        shadowColor: '#000000',
+        shadowColor: overlay.shadow,
         shadowOpacity: dragging ? 0.35 : 0,
         shadowRadius: 8,
         shadowOffset: { width: 0, height: 4 },

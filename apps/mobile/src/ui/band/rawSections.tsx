@@ -28,7 +28,7 @@ function PacketLine({ entry }: { entry: PacketEntry }) {
   const mono = { ...typeScale.mono, fontFamily: fonts.mono };
   return (
     <AppText variant="caption" style={mono} testID={`packet-${entry.id}`}>
-      <AppText variant="caption" color={colors.textFaint} style={mono}>
+      <AppText variant="caption" color={colors.textMuted} style={mono}>
         {packetClock(entry.at)}{' '}
       </AppText>
       <AppText variant="caption" color={entry.direction === 'rx' ? colors.info : colors.positive} style={mono}>
@@ -375,7 +375,7 @@ export function StreamsSection() {
             {raw.optical.channels.map((channel) => (
               <ChannelTrace key={`${channel.block}${channel.slot}`} channel={channel} />
             ))}
-            <AppText variant="caption" color={colors.textFaint} style={{ paddingTop: spacing.sm }}>
+            <AppText variant="caption" color={colors.textMuted} style={{ paddingTop: spacing.sm }}>
               {t('dev.channel.note')}
             </AppText>
           </View>

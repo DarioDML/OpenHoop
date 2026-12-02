@@ -72,7 +72,7 @@ export default function CalibrationScreen() {
                 )}
               </View>
               <View style={{ alignSelf: 'stretch', marginHorizontal: spacing.sm, height: 6, borderRadius: radius.pill, backgroundColor: recorded ? colors.pink : colors.pinkSoft }} />
-              <AppText variant="caption" muted numberOfLines={1}>
+              <AppText variant="caption" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {t('onboarding.calibration.night', { n })}
               </AppText>
             </View>

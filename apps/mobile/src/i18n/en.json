@@ -216,7 +216,7 @@
   "range.within": "✓ within {low}–{high}",
   "range.above": "↑ above {low}–{high}",
   "range.below": "↓ below {low}–{high}",
-  "range.calibrating": "● Calibrating range",
+  "range.calibrating": "● Learning your range",
   "readiness.high": "High",
   "readiness.medium": "Medium",
   "readiness.low": "Low",

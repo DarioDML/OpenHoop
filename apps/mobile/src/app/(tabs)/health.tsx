@@ -238,7 +238,7 @@ export default function HealthScreen() {
               opacity: pressed ? 0.85 : 1,
             })}>
             <Icon name="search" color={colors.textMuted} size={20} />
-            <AppText variant="lead" muted style={{ flex: 1 }} numberOfLines={1}>
+            <AppText variant="lead" muted style={{ flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {t('healthTab.find')}
             </AppText>
           </Pressable>

@@ -124,7 +124,7 @@ export function TrendChart({ series, labels, height, accessibilityLabel, dots, m
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }} testID={testID === undefined ? undefined : `${testID}-axis`}>
         {labels.map((label, i) => (
-          <AppText key={`${label}-${i}`} variant="caption" muted numberOfLines={1} style={{ flexShrink: 1 }}>
+          <AppText key={`${label}-${i}`} variant="caption" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1 }}>
             {label}
           </AppText>
         ))}

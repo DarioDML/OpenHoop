@@ -240,6 +240,9 @@ export const barColors: Readonly<Record<'dark' | 'light', BarColors>> = {
   },
 };
 
+/** Colours shared by both themes: the dim layer behind a dialog and the shadow under a lifted row. */
+export const overlay = { scrim: 'rgba(0,0,0,0.6)', shadow: '#000000' } as const;
+
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 } as const;
 

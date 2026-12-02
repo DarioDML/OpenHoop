@@ -283,7 +283,7 @@ function DetailTile({ tile }: { tile: Tile }) {
   return (
     <Card testID={tile.testID} style={{ flex: 1, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <AppText variant="name" numberOfLines={1} style={{ flexShrink: 1 }}>
+        <AppText variant="name" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1 }}>
           {tile.label}
         </AppText>
       </View>

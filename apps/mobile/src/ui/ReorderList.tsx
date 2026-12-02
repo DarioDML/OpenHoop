@@ -7,7 +7,7 @@ import { moveItem, reorderTarget, shiftFor } from '@/lib/reorder';
 import { AppText } from './AppText';
 import { Toggle } from './controls';
 import { Icon } from './Icon';
-import { radius, spacing, useTheme } from './theme';
+import { overlay, radius, spacing, useTheme } from './theme';
 
 interface Drag {
   from: number;
@@ -86,7 +86,7 @@ function ShownRow({ item, label, index, count, canHide, dragging, shift, dy, han
         transform: [{ translateY }],
         zIndex: dragging ? 2 : 0,
         elevation: dragging ? 6 : 0,
-        shadowColor: '#000000',
+        shadowColor: overlay.shadow,
         shadowOpacity: dragging ? 0.35 : 0,
         shadowRadius: 8,
         shadowOffset: { width: 0, height: 4 },

@@ -67,7 +67,7 @@ function HourBars({ hours }: { hours: readonly StressHour[] }): ReactElement {
                 width: TICK_WIDTH,
                 ...(first ? { left: 0 } : last ? { right: 0 } : { left: `${center}%`, marginLeft: -TICK_WIDTH / 2 }),
               }}>
-              <AppText variant="caption" muted numeric numberOfLines={1} style={{ textAlign: first ? 'left' : last ? 'right' : 'center' }} testID={`stress-tick-${i}`}>
+              <AppText variant="caption" muted numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ textAlign: first ? 'left' : last ? 'right' : 'center' }} testID={`stress-tick-${i}`}>
                 {formatClock(hour.start, hour.tzOffsetS)}
               </AppText>
             </View>

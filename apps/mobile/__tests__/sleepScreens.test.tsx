@@ -88,7 +88,7 @@ describe('Sleep deep dive', () => {
   it('breaks the need into parts and links to the need page', async () => {
     await render(withAppData(<SleepScreen />));
     expect(screen.getByTestId('need-bar')).toBeTruthy();
-    expect(screen.getByTestId('need-legend-baseline')).toHaveTextContent(/^Baseline 7:44$/);
+    expect(screen.getByTestId('need-legend-baseline')).toHaveTextContent(/^Base need 7:44$/);
     expect(screen.getByTestId('need-legend-load')).toHaveTextContent(/^Load \+\d:\d\d$/);
     expect(within(screen.getByTestId('link-need')).getByTestId('need-name')).toHaveTextContent(/^Sleep you needed$/);
     await fireEvent.press(screen.getByTestId('link-need'));

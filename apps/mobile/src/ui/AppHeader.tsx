@@ -46,7 +46,7 @@ export function BatteryChip() {
         <Icon name="band" color={colors.textMuted} size={18} />
       ) : (
         <>
-          <AppText variant="label" numeric muted numberOfLines={1} testID="battery-percent" style={{ fontWeight: '600' }}>
+          <AppText variant="label" numeric muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="battery-percent" style={{ fontWeight: '600' }}>
             {percent}%
           </AppText>
           <BatteryGlyph percent={percent} />

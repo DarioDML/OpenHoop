@@ -231,7 +231,7 @@ function ChartLabel({ text, left, top, color, testID, onPress, accessibilityLabe
     <AppText
       variant="caption"
       numeric
-      numberOfLines={1}
+      numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
       maxFontSizeMultiplier={LABEL_SCALE}
       color={color}
       testID={testID}
@@ -483,7 +483,7 @@ export function NightHeartRateCard({ day, heart: sharedHeart, stages: sharedStag
             variant="caption"
             muted
             numeric
-            numberOfLines={1}
+            numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
             maxFontSizeMultiplier={LABEL_SCALE}
             testID={`hr-tick-${tick}`}
             style={{ position: 'absolute', left, width: tickW, textAlign: align }}>

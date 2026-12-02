@@ -95,6 +95,7 @@ export function Segmented<T extends string>({ options, value, onChange, wrap = f
             accessibilityLabel={option.accessibilityLabel}
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
+            hitSlop={{ top: 4, bottom: 4 }}
             style={{
               ...cell,
               minWidth: 0,
