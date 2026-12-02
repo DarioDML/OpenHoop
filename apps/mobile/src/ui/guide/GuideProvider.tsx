@@ -17,11 +17,9 @@ export interface GuideScroller {
   scrollBy(dy: number): void;
 }
 
-interface GuideApi {
+/** What never changes while the app runs: the registry and what can be done with a tour or a guide. */
+interface GuideActions {
   registry: TargetRegistry;
-  tour: TourState;
-  guide: GuideState;
-  context: GuideContext;
   startTour(tour: TourId): void;
   /** Starts a live guide; returns why it cannot be followed on the day in view instead, when it cannot. */
   startGuide(guide: GuideId): string | null;
@@ -33,13 +31,26 @@ interface GuideApi {
   scroller(): GuideScroller | null;
 }
 
+/** What a tour or a guide is doing now; `context` is there only while a guide runs. */
+interface GuideRun {
+  tour: TourState;
+  guide: GuideState;
+  context: GuideContext | null;
+}
+
+export type GuideApi = GuideActions & GuideRun;
+
 export type GuideTargetRef = ComponentRef<typeof View>;
 type ScrollRef = ComponentRef<typeof ScrollView>;
 
-const GuideCtx = createContext<GuideApi | null>(null);
+const ActionsCtx = createContext<GuideActions | null>(null);
+const RunCtx = createContext<GuideRun | null>(null);
 
+/** For the overlay and Help, which follow the run; controls use the hooks below, which never re-render with it. */
 export function useGuide(): GuideApi | null {
-  return useContext(GuideCtx);
+  const actions = useContext(ActionsCtx);
+  const run = useContext(RunCtx);
+  return useMemo(() => (actions === null || run === null ? null : { ...actions, ...run }), [actions, run]);
 }
 
 function measureView(ref: RefObject<GuideTargetRef | null>): Promise<TargetRect | null> {
@@ -56,8 +67,7 @@ function measureView(ref: RefObject<GuideTargetRef | null>): Promise<TargetRect 
 /** Registers a real control as something a tour or a guide can point at. Attach the returned ref to the control. */
 export function useGuideTarget(id: TargetId | readonly TargetId[] | null): RefObject<GuideTargetRef | null> {
   const ref = useRef<GuideTargetRef | null>(null);
-  const api = useContext(GuideCtx);
-  const registry = api?.registry ?? null;
+  const registry = useContext(ActionsCtx)?.registry ?? null;
   const ids = id === null ? '' : typeof id === 'string' ? id : id.join(',');
   useEffect(() => {
     if (registry === null || ids === '') return undefined;
@@ -79,26 +89,25 @@ export function GuideTarget({ id, children, style }: { id: TargetId | readonly T
 
 /** What a control reports while a guide runs; does nothing when no guide is there. */
 export function useGuideSignal(): (signal: GuideSignal) => void {
-  const api = useContext(GuideCtx);
-  return useCallback((signal: GuideSignal) => api?.signal(signal), [api]);
+  const actions = useContext(ActionsCtx);
+  return useCallback((signal: GuideSignal) => actions?.signal(signal), [actions]);
 }
 
 /** Lets the open screen's scroll view be moved by a guide; returns the ref and the scroll handler to attach. */
 export function useGuideScroll(): { ref: RefObject<ScrollRef | null>; onScroll: (y: number) => void } {
-  const api = useContext(GuideCtx);
+  const actions = useContext(ActionsCtx);
   const ref = useRef<ScrollRef | null>(null);
   const offset = useRef(0);
   useEffect(() => {
-    if (api === null) return undefined;
-    return api.setScroller({ scrollBy: (dy) => ref.current?.scrollTo({ y: Math.max(0, offset.current + dy), animated: false }) });
-  }, [api]);
+    if (actions === null) return undefined;
+    return actions.setScroller({ scrollBy: (dy) => ref.current?.scrollTo({ y: Math.max(0, offset.current + dy), animated: false }) });
+  }, [actions]);
   return { ref, onScroll: (y) => (offset.current = y) };
 }
 
 /** A screen with its own day arrows says which day it shows, for the guides that work on that screen. */
 export function useGuideDay(path: Parameters<TargetRegistry['showDay']>[0], day: string | null): void {
-  const api = useContext(GuideCtx);
-  const registry = api?.registry ?? null;
+  const registry = useContext(ActionsCtx)?.registry ?? null;
   useEffect(() => (registry === null || day === null ? undefined : registry.showDay(path, day)), [registry, path, day]);
 }
 
@@ -108,14 +117,21 @@ export function GuideProvider({ children, overlay }: { children: ReactNode; over
   const { days, sleepEdits, activities, alarm, sleepEditLimits } = useAppData();
   const { day, range } = useViewRange();
   const registry = useMemo(() => createTargetRegistry(), []);
-  const [, setVersion] = useState(0);
-  useEffect(() => registry.subscribe(() => setVersion((v) => v + 1)), [registry]);
   const [tour, tourDispatch] = useReducer(tourReducer, TOUR_IDLE);
   const [guide, guideDispatch] = useReducer(guideReducer, GUIDE_IDLE as GuideState);
+  const running = guide.kind === 'running';
+  const [, setRegistryVersion] = useState(0);
+  useEffect(() => (running ? registry.subscribe(() => setRegistryVersion((v) => v + 1)) : undefined), [running, registry]);
   const scrollers = useRef<GuideScroller[]>([]);
-  const context = guideContext({ days, day, editDay: registry.dayOn('/sleep/edit'), range, sleepEdits, activities, alarmOn: alarm.plan.enabled, napMaxS: sleepEditLimits.napMaxS });
-  const pathRef = useRef(path);
-  pathRef.current = path;
+  const editDay = running ? registry.dayOn('/sleep/edit') : null;
+  const alarmOn = alarm.plan.enabled;
+  const napMaxS = sleepEditLimits.napMaxS;
+  const context = useMemo(
+    () => (running ? guideContext({ days, day, editDay, range, sleepEdits, activities, alarmOn, napMaxS }) : null),
+    [running, days, day, editDay, range, sleepEdits, activities, alarmOn, napMaxS],
+  );
+  const latest = useRef({ path, t, source: { days, day, range, sleepEdits, activities, alarmOn, napMaxS } });
+  latest.current = { path, t, source: { days, day, range, sleepEdits, activities, alarmOn, napMaxS } };
 
   useEffect(() => {
     tourDispatch({ type: 'path', path });
@@ -129,35 +145,21 @@ export function GuideProvider({ children, overlay }: { children: ReactNode; over
     return () => clearTimeout(timer);
   }, [deadline]);
 
-  const contextRef = useRef(context);
-  contextRef.current = context;
-
-  const setScroller = useCallback((next: GuideScroller | null) => {
-    if (next === null) return () => undefined;
-    scrollers.current = [...scrollers.current, next];
-    return () => {
-      scrollers.current = scrollers.current.filter((other) => other !== next);
-    };
-  }, []);
-  const scroller = useCallback(() => scrollers.current.at(-1) ?? null, []);
-
-  const api = useMemo<GuideApi>(
+  const actions = useMemo<GuideActions>(
     () => ({
       registry,
-      tour,
-      guide,
-      context,
       startTour: (id) => {
         guideDispatch({ type: 'exit' });
         router.push(TOURS[id].open);
         tourDispatch({ type: 'start', tour: id });
       },
       startGuide: (id) => {
-        const now = contextRef.current;
+        const { source, path: from, t: words } = latest.current;
+        const now = guideContext({ ...source, editDay: registry.dayOn('/sleep/edit') });
         const blocked = guideBlocked(id, now);
-        if (blocked !== null) return joinCopies(blocked, t);
+        if (blocked !== null) return joinCopies(blocked, words);
         tourDispatch({ type: 'stop' });
-        guideDispatch({ type: 'start', guide: id, context: now, path: pathRef.current, atMs: Date.now() });
+        guideDispatch({ type: 'start', guide: id, context: now, path: from, atMs: Date.now() });
         router.push(GUIDES[id].open(now));
         return null;
       },
@@ -168,16 +170,25 @@ export function GuideProvider({ children, overlay }: { children: ReactNode; over
         guideDispatch({ type: 'exit' });
       },
       signal: (signal) => guideDispatch({ type: 'signal', signal }),
-      setScroller,
-      scroller,
+      setScroller: (next) => {
+        if (next === null) return () => undefined;
+        scrollers.current = [...scrollers.current, next];
+        return () => {
+          scrollers.current = scrollers.current.filter((other) => other !== next);
+        };
+      },
+      scroller: () => scrollers.current.at(-1) ?? null,
     }),
-    [registry, tour, guide, context, t, setScroller, scroller],
+    [registry],
   );
+  const run = useMemo<GuideRun>(() => ({ tour, guide, context }), [tour, guide, context]);
 
   return (
-    <GuideCtx.Provider value={api}>
-      {children}
-      {overlay}
-    </GuideCtx.Provider>
+    <ActionsCtx.Provider value={actions}>
+      <RunCtx.Provider value={run}>
+        {children}
+        {overlay}
+      </RunCtx.Provider>
+    </ActionsCtx.Provider>
   );
 }

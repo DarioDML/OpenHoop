@@ -96,7 +96,7 @@ export function GuideOverlay(): ReactElement | null {
   const { height } = useWindowDimensions();
   const [missingOpen, setMissingOpen] = useState(false);
   const stop = api === null ? null : tourStopView(api.tour, t);
-  const step = api === null || api.guide.kind !== 'running' ? null : guideStepView(api.guide.run, api.context, t);
+  const step = api === null || api.guide.kind !== 'running' || api.context === null ? null : guideStepView(api.guide.run, api.context, t);
   const target = stop?.target ?? step?.target ?? null;
   const rect = useTargetRect(target);
   const announcement = stop?.announcement ?? step?.announcement ?? null;
