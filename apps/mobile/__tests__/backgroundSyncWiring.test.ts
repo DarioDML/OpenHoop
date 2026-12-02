@@ -3,6 +3,7 @@ import { join } from 'path';
 
 import appJson from '../app.json';
 import packageJson from '../package.json';
+import { REMOVED_COMPONENTS, applyLeanWorkManager } from '../plugins/withLeanWorkManager';
 import { RUN_LIMIT_MS } from '@/data/backgroundSync/policy';
 import { BACKGROUND_SYNC_TASK, backgroundScheduler } from '@/lib/backgroundSyncNative';
 
@@ -62,6 +63,34 @@ describe('background sync on Android', () => {
     expect(value('TASK_TIMEOUT_MS')).toBeGreaterThan(RUN_LIMIT_MS);
     expect(value('WATCHDOG_MS')).toBeGreaterThan(value('TASK_TIMEOUT_MS'));
     expect(value('WATCHDOG_MS')).toBeLessThan(10 * 60_000);
+  });
+});
+
+describe('the WorkManager parts the app keeps', () => {
+  const G = join(ROOT, 'node_modules', 'react-native-android-widget', 'android', 'build.gradle');
+
+  function manifest(application: Record<string, unknown> = {}): { manifest: { $: Record<string, string>; application: Record<string, unknown>[] } } {
+    return { manifest: { $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' }, application: [application] } };
+  }
+
+  it('removes the untyped foreground service and the diagnostics receiver, and nothing else', () => {
+    const lean = applyLeanWorkManager(manifest({ service: [{ $: { 'android:name': 'app.openhoop.smartwake.SmartWakeTaskService' } }] }));
+    const application = lean.manifest.application[0] ?? {};
+    expect(lean.manifest.$['xmlns:tools']).toBe('http://schemas.android.com/tools');
+    expect(application.service).toEqual([
+      { $: { 'android:name': 'app.openhoop.smartwake.SmartWakeTaskService' } },
+      { $: { 'android:name': 'androidx.work.impl.foreground.SystemForegroundService', 'tools:node': 'remove' } },
+    ]);
+    expect(application.receiver).toEqual([{ $: { 'android:name': 'androidx.work.impl.diagnostics.DiagnosticsReceiver', 'tools:node': 'remove' } }]);
+    expect(applyLeanWorkManager(lean)).toEqual(lean);
+    expect(Object.values(REMOVED_COMPONENTS).flat()).not.toContain('androidx.work.impl.background.systemalarm.RescheduleReceiver');
+    expect(Object.values(REMOVED_COMPONENTS).flat()).not.toContain('androidx.work.impl.background.systemjob.SystemJobService');
+  });
+
+  it('is part of the build and keeps blocking the network permission WorkManager asks for', () => {
+    expect(appJson.expo.plugins).toContain('./plugins/withLeanWorkManager');
+    expect(appJson.expo.android.blockedPermissions).toContain('android.permission.ACCESS_NETWORK_STATE');
+    expect(text(G)).toContain('androidx.work:work-runtime:');
   });
 });
 
