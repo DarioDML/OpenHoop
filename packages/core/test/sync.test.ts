@@ -152,7 +152,12 @@ function pendingAckBand(chunks: Uint8Array[][], complete: Uint8Array): (out: Out
 // The same band can also refuse the first request after the probe: its console then logs "hist transfer start
 // response ack while transfer already active" and "Historical Dump Exit", no frame follows, and the request
 // after that serves the unacknowledged chunk again from its start.
-function busyAfterProbeBand(chunks: Uint8Array[][], complete: Uint8Array, recovers: boolean): (out: Outgoing, emit: Emit) => boolean {
+function busyAfterProbeBand(
+  chunks: Uint8Array[][],
+  complete: Uint8Array,
+  recovers: boolean,
+  stray: Uint8Array | null = null,
+): (out: Outgoing, emit: Emit) => boolean {
   let next = 0;
   let pending: number | null = null;
   let stale = false;
@@ -170,6 +175,7 @@ function busyAfterProbeBand(chunks: Uint8Array[][], complete: Uint8Array, recove
     if (out.command === 22) {
       emit(GATT.cmdFromStrap, reply(out));
       if (stale) {
+        if (stray !== null) emit(GATT.dataFromStrap, stray);
         if (recovers) {
           stale = false;
           pending = null;
@@ -232,6 +238,17 @@ describe('syncHistory after the lock probe', () => {
     expect(log.filter((l) => l.startsWith('ack'))).toEqual([0, 1, 2].map((n) => `ack:${toHex(token(n))}`));
     expect(await sampleCount()).toBe(30);
     expect(clock.now() - start).toBeLessThan(15_000);
+  });
+
+  it('asks again when only an event arrives after the refused request', async () => {
+    const stray = encodeEvent({ event: 9, unixS: T0 + 2 });
+    const { session } = await band({ firmware: '50.43.2.0', onCommand: busyAfterProbeBand(chunks(), historyComplete(T0 + 500), true, stray) });
+    const probe = await probeLock(session);
+
+    const result = await syncHistory(session, store, { deviceId, heldChunk: probe.heldChunk });
+
+    expect(result).toMatchObject({ chunks: 3, samples: 30, stoppedBy: 'complete' });
+    expect(await sampleCount()).toBe(30);
   });
 
   it('reports idle, not locked, when a band that just sent history stays silent', async () => {

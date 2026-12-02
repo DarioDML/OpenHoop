@@ -380,6 +380,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     let open = false;
     let chunkBaseline = 0;
     let sawFrame = false;
+    let sawHistory = false;
     let loneEnds = 0;
     let reacknowledged = false;
     let tally = emptyTally();
@@ -399,7 +400,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
 
     request();
     for (;;) {
-      const event = await queue.next(askAgain && !sawFrame ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs);
+      const event = await queue.next(askAgain && !sawHistory ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs);
       if (event.type === 'disconnect') return finish('disconnect');
       if (event.type === 'abort') {
         await abortTransfer();
@@ -412,7 +413,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       }
       if (event.type === 'idle') {
         await abortTransfer();
-        if (askAgain && !sawFrame) {
+        if (askAgain && !sawHistory) {
           askAgain = false;
           const drained = await drainUntilQuiet();
           if (drained !== 'quiet') return finish(drained);
@@ -425,6 +426,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       }
       sawFrame = true;
       const { packet, raw, integrity } = event;
+      if (packet.kind === 'record' || packet.kind === 'metadata') sawHistory = true;
 
       if (!open) {
         if (isMeta(packet, 'HISTORY_START')) {
@@ -514,6 +516,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         chunkBaseline = integrity;
         totals.chunks += 1;
         progress();
+        if (held !== null && endToken !== null && sameBytes(endToken, held.endToken)) held = null;
         if (endToken !== null) {
           try {
             await session.acknowledgeHistory(endToken);
