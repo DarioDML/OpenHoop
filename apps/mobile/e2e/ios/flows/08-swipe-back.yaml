@@ -7,16 +7,16 @@ appId: app.openhoop.mobile
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element:
-      id: card-brief-morning
+      id: card-brief
     direction: DOWN
 - retry:
     maxRetries: 2
     commands:
       - tapOn:
-          id: card-brief-morning
+          id: card-brief
       - extendedWaitUntil:
           visible:
-            id: morning-brief
+            id: brief-slots
           timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 080-brief
@@ -26,7 +26,7 @@ appId: app.openhoop.mobile
     duration: 400
 - waitForAnimationToEnd
 - assertVisible:
-    id: card-brief-morning
+    id: card-brief
 - assertNotVisible:
-    id: morning-brief
+    id: brief-slots
 - takeScreenshot: 081-swiped-back
