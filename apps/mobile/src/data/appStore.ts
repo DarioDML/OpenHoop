@@ -1,6 +1,6 @@
 import { openStore, type Store } from '@openhoop/core';
 import { getRandomBytes } from 'expo-crypto';
-import { Directory } from 'expo-file-system';
+import { Directory, File } from 'expo-file-system';
 import { AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY, deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
 import { defaultDatabaseDirectory } from 'expo-sqlite';
 
@@ -11,8 +11,9 @@ import { isIos } from '@/lib/platform';
 import { THEME_ITEM } from '@/lib/themePreference';
 import { STRAVA_ITEMS } from '@/strava/vault';
 
-import { STAGING_DATABASE, newestFirst, openNewest, parseUndone, removeNewer, serializeUndone, settleGenerations, type DatabaseFolder } from './backup/databaseFiles';
+import { STAGING_DATABASE, newestFirst, openNewest, parseUndone, removeNewer, serializeUndone, type DatabaseFolder } from './backup/databaseFiles';
 import { folderOf } from './backup/files';
+import { KEEP_KEY, KEPT_FOLDER, parseKeep, serializeKeep, settleAfterOpen, type KeptShelf } from './backup/keptDatabases';
 import { openExpoDriver, type ExpoDriver } from './expoSqliteDriver';
 import { keyToHex, parseKeyHex } from './keyHex';
 
@@ -44,6 +45,41 @@ function databaseDirectory(): Directory {
 
 export function databaseFolder(): DatabaseFolder {
   return folderOf(databaseDirectory());
+}
+
+/** Beside the databases, so it stays out of backups with them and a move onto it is a rename. */
+export function keptDirectory(): Directory {
+  return new Directory(databaseDirectory(), KEPT_FOLDER);
+}
+
+export function keptShelf(): KeptShelf {
+  const shelf = keptDirectory();
+  return {
+    names: () => (shelf.exists ? shelf.list().flatMap((entry) => (entry instanceof File ? [entry.name] : [])) : []),
+    bytes: (name) => new File(shelf, name).size ?? 0,
+    remove: (name) => {
+      const file = new File(shelf, name);
+      if (file.exists) file.delete();
+    },
+    take: async (from, as) => {
+      if (!shelf.exists) shelf.create({ intermediates: true });
+      keepOutOfBackups(shelf.uri);
+      const target = new File(shelf, as);
+      if (target.exists) throw new Error('The kept name is taken');
+      await new File(databaseDirectory(), from).move(target);
+    },
+  };
+}
+
+/** Every file on the shelf, for an export of the kept databases as they are. */
+export function keptFiles(): File[] {
+  const shelf = keptDirectory();
+  return shelf.exists ? shelf.list().flatMap((entry) => (entry instanceof File ? [entry] : [])) : [];
+}
+
+/** The key as SQLCipher takes it when a kept database is attached; it goes to the database and nowhere else. */
+export async function databaseKeyForAttach(): Promise<string> {
+  return `x'${keyToHex(await loadOrCreateKey())}'`;
 }
 
 /** The iOS keychain outlives the app, so a reinstall would find the last owner's coach key and sign-ins. The database key stays: it opens nothing without its file. */
@@ -119,7 +155,10 @@ export function openAppStore(): Promise<AppStore> {
       await forgetPreviousInstall();
       const key = await loadOrCreateKey();
       const { name, opened, undone } = await openNewest(databaseFolder(), (file) => openDatabase(file, key));
-      const waiting = settleGenerations(databaseFolder(), name, undone, parseUndone(await opened.store.getSetting(UNDONE_KEY)), stagingUses === 0);
+      const plan = parseKeep(await opened.store.getSetting(KEEP_KEY));
+      const before = parseUndone(await opened.store.getSetting(UNDONE_KEY));
+      const { left, waiting } = await settleAfterOpen(databaseFolder(), keptShelf(), name, plan, undone, before, stagingUses === 0);
+      if (plan.length > 0) await opened.store.setSetting(KEEP_KEY, serializeKeep(left));
       await opened.store.setSetting(UNDONE_KEY, serializeUndone(waiting));
       keepOutOfBackups(databaseDirectory().uri);
       return { ...opened, databaseName: name, key, restoreUndone: undone !== null };

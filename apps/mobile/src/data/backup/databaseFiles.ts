@@ -4,7 +4,7 @@ export const FIRST_DATABASE = 'openhoop.db';
 export const STAGING_DATABASE = 'openhoop-staging.db';
 
 const RESTORED = /^openhoop-r([1-9]\d{0,5})\.db$/;
-const SIDE_FILES = ['-wal', '-shm', '-journal'] as const;
+export const SIDE_FILES = ['-wal', '-shm', '-journal'] as const;
 
 export interface DatabaseFolder {
   names(): string[];
@@ -13,7 +13,7 @@ export interface DatabaseFolder {
   rename(from: string, to: string): void;
 }
 
-function generationOf(name: string): number | null {
+export function generationOf(name: string): number | null {
   if (name === FIRST_DATABASE) return 0;
   const match = RESTORED.exec(name);
   return match === null ? null : Number(match[1]);
@@ -60,9 +60,13 @@ function generationsBy(folder: DatabaseFolder, inUse: string, keep: (generation:
   return newestFirst(folder.names()).filter((name) => name !== inUse && keep(generationOf(name) ?? 0, current));
 }
 
-/** Removes the generations older than the one in use, and the staging file unless a restore is building it. A file that cannot be removed now is removed on the next start. */
-export function removeOlder(folder: DatabaseFolder, inUse: string, withStaging: boolean): void {
-  removeQuietly(folder, [...(withStaging ? [STAGING_DATABASE] : []), ...generationsBy(folder, inUse, (generation, current) => generation < current)]);
+/**
+ * Removes the generations older than the one in use, and the staging file unless a restore is building it. A file that
+ * cannot be removed now is removed on the next start. Protected names are waiting to be kept aside and stay.
+ */
+export function removeOlder(folder: DatabaseFolder, inUse: string, withStaging: boolean, protect: readonly string[] = []): void {
+  const older = generationsBy(folder, inUse, (generation, current) => generation < current).filter((name) => !protect.includes(name));
+  removeQuietly(folder, [...(withStaging ? [STAGING_DATABASE] : []), ...older]);
 }
 
 /** Only for a restored database that failed to open twice the same way, or that the wearer gave up on. */
@@ -95,8 +99,15 @@ export function failureKind(error: unknown): string {
  * After opening: older generations go, newer ones stay. A newer one that failed is removed only when it fails the
  * same way on the next start too; until then the note says which one waits.
  */
-export function settleGenerations(folder: DatabaseFolder, inUse: string, undone: UndoneRestore | null, before: UndoneRestore | null, withStaging: boolean): UndoneRestore | null {
-  removeOlder(folder, inUse, withStaging);
+export function settleGenerations(
+  folder: DatabaseFolder,
+  inUse: string,
+  undone: UndoneRestore | null,
+  before: UndoneRestore | null,
+  withStaging: boolean,
+  protect: readonly string[] = [],
+): UndoneRestore | null {
+  removeOlder(folder, inUse, withStaging, protect);
   if (undone === null) return null;
   if (before !== null && before.name === undone.name && before.reason === undone.reason) {
     removeNewer(folder, inUse);

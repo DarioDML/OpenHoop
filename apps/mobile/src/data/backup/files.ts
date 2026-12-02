@@ -12,6 +12,7 @@ import { EXPORTED_DATABASE, HEADER_BYTES, extractDatabase, sourceKind } from './
 import type { BackupFile, PickedFile } from './state';
 
 const BACKUP_PREFIX = 'openhoop-backup-';
+const KEPT_COPY = 'kept.db';
 const RESTORE_PREFIX = 'openhoop-restore-';
 const PICKED_NAME = 'picked';
 const MIME = 'application/octet-stream';
@@ -62,6 +63,26 @@ async function pick(): Promise<PickedFile | null> {
     return await described(new File(folder, PICKED_NAME), asset.name, folder);
   } catch (error) {
     if (copy.exists) copy.delete();
+    folder.delete();
+    throw error;
+  }
+}
+
+/** The kept database and its logs, copied under one name so SQLite finds the logs; the kept files stay as they are. */
+export async function copyKept(shelf: Directory, name: string): Promise<PickedFile> {
+  const folder = workspace(RESTORE_PREFIX);
+  try {
+    let bytes = 0;
+    for (const suffix of ['', '-wal', '-shm']) {
+      const source = new File(shelf, `${name}${suffix}`);
+      if (!source.exists) continue;
+      bytes += source.size ?? 0;
+      await source.copy(new File(folder, `${KEPT_COPY}${suffix}`));
+    }
+    const main = new File(folder, KEPT_COPY);
+    if (!main.exists) throw new Error('The kept database is gone');
+    return { name, path: uriToPath(main.uri), folderUri: folder.uri, bytes, kind: 'kept' };
+  } catch (error) {
     folder.delete();
     throw error;
   }

@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { Alert, AppState, type AlertButton, type AppStateStatus } from 'react-native';
 
 import type { SyncAttempt } from '@/data/backgroundSync/log';
 import type { BackgroundSyncView } from '@/data/backgroundSync/view';
-import { IDLE_BACKUP, NO_BACKUP, REPLACE_ALL_DATA, type BackupState, type BackupView, type PickedFile } from '@/data/backup/state';
+import { IDLE_BACKUP, NO_BACKUP, REPLACE_ALL_DATA, type BackupState, type BackupView, type KeptDatabase, type PickedFile } from '@/data/backup/state';
 import type { BandEventView } from '@/data/types';
 import { isIos } from '@/lib/platform';
 
@@ -255,11 +255,34 @@ describe('put a copy back', () => {
     expect(screen.getByTestId('restore-warn-lost')).toHaveTextContent(/^Geen dag hier is nieuwer dan de kopie\./);
   });
 
-  it('says the unreadable data here goes for good', async () => {
+  it('says the unreadable data here is kept aside, not deleted', async () => {
     const backup = view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current: null, pairAgain: false, otherPhone: false } });
     await render(withAppData(<RestoreScreen />, 'en', { backup, storageProblem: { kind: 'unavailable' } }));
-    expect(screen.getByTestId('restore-warn-unreadable')).toHaveTextContent(/removes it for good/);
+    expect(screen.getByTestId('restore-warn-unreadable')).toHaveTextContent(/does not delete it: it is kept aside/);
+    expect(screen.getByTestId('restore-warn')).not.toHaveTextContent(/for good/);
     expect(screen.queryByTestId('restore-copy-first')).toBeNull();
+    await screen.rerender(withAppData(<RestoreScreen />, 'nl', { backup, storageProblem: { kind: 'unavailable' } }));
+    expect(screen.getByTestId('restore-warn-unreadable')).toHaveTextContent(/ze worden apart bewaard/);
+  });
+
+  it('refuses a third kept database and leads to the kept ones', async () => {
+    const backup = view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current: null, pairAgain: false, otherPhone: false }, restoreProblem: 'kept-full' });
+    await render(withAppData(<RestoreScreen />, 'en', { backup, storageProblem: { kind: 'unavailable' } }));
+    expect(screen.getByTestId('restore-problem-kept-full')).toHaveTextContent(/Two databases are already kept/);
+    await fireEvent.press(screen.getByTestId('restore-kept-full-open'));
+    expect(router.push).toHaveBeenCalledWith('/you/copy');
+  });
+
+  it('tries a kept database without a passphrase, and says when it still does not open', async () => {
+    const kept: PickedFile = { name: 'openhoop-kept-2026-12-01.db', path: '/cache/kept.db', folderUri: 'file:///cache/kept', bytes: 4_000_000, kind: 'kept' };
+    const restore = jest.fn(async () => undefined);
+    await render(withAppData(<RestoreScreen />, 'en', { backup: view({ restore: { kind: 'confirm', file: kept, contents, current, pairAgain: false, otherPhone: false } }), backupActions: { ...fixtureBackupActions(), restore } }));
+    expect(screen.queryByTestId('restore-passphrase')).toBeNull();
+    await fireEvent.press(screen.getByTestId('restore-confirm'));
+    await fireEvent.press(screen.getByTestId('restore-go'));
+    expect(restore).toHaveBeenCalledWith(null, REPLACE_ALL_DATA);
+    await screen.rerender(withAppData(<RestoreScreen />, 'en', { backup: view({ restore: { kind: 'chosen', file: kept, needsPassphrase: false }, restoreProblem: 'still-unreadable' }) }));
+    expect(screen.getByTestId('restore-problem-still-unreadable')).toHaveTextContent(/still cannot be read\. It stays kept, and nothing changed\./);
   });
 
   it('makes the copy of this phone on its own page and waits until it is saved', async () => {
@@ -329,6 +352,52 @@ describe('put a copy back', () => {
     await render(withAppData(<RestoreScreen />, 'nl', { backup: view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current, pairAgain: true, otherPhone: true } }) }));
     expect(screen.getByTestId('restore-warn')).toBeTruthy();
     expect(screen.getByTestId('restore-row-lastSync')).toBeTruthy();
+  });
+});
+
+describe('a kept database', () => {
+  const KEPT: KeptDatabase = { name: 'openhoop-kept-2026-12-01.db', day: '2026-12-01', bytes: 3_000_000 };
+
+  it('shows its date and size, and tries to open it on the restore page', async () => {
+    const tryKept = jest.fn(async () => undefined);
+    await render(withAppData(<CopyScreen />, 'en', { backup: view({}, { kept: [KEPT] }), backupActions: { ...fixtureBackupActions(), tryKept } }));
+    const card = screen.getByTestId(`copy-kept-${KEPT.name}`);
+    expect(card).toHaveTextContent(/An earlier database could not be opened and is kept/);
+    expect(card).toHaveTextContent(/Kept 1 Dec, 3(\.0)? MB/);
+    await fireEvent.press(screen.getByTestId(`copy-kept-try-${KEPT.name}`));
+    expect(tryKept).toHaveBeenCalledWith(KEPT.name);
+    expect(router.push).toHaveBeenCalledWith('/you/copy/restore');
+  });
+
+  it('is deleted only after the wearer confirms', async () => {
+    const deleteKept = jest.fn(async () => true);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await render(withAppData(<CopyScreen />, 'en', { backup: view({}, { kept: [KEPT] }), backupActions: { ...fixtureBackupActions(), deleteKept } }));
+    await fireEvent.press(screen.getByTestId(`copy-kept-delete-${KEPT.name}`));
+    expect(deleteKept).not.toHaveBeenCalled();
+    const buttons: AlertButton[] = alert.mock.calls[0]?.[2] ?? [];
+    expect(alert.mock.calls[0]?.[0]).toBe('Delete the kept database?');
+    buttons.find((button) => button.style === 'destructive')?.onPress?.();
+    expect(deleteKept).toHaveBeenCalledWith(KEPT.name);
+    alert.mockRestore();
+  });
+
+  it('shows nothing when none is kept, and holds in Dutch at 360 dp', async () => {
+    await render(withAppData(<CopyScreen />));
+    expect(screen.queryByText('An earlier database could not be opened and is kept')).toBeNull();
+    Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
+    await screen.rerender(withAppData(<CopyScreen />, 'nl', { backup: view({}, { kept: [KEPT] }) }));
+    expect(screen.getByTestId(`copy-kept-${KEPT.name}`)).toHaveTextContent(/Een eerdere database ging niet open en is bewaard/);
+  });
+
+  it('can be exported as it is from the data page, only while one is kept', async () => {
+    const exportData = jest.fn(async () => undefined);
+    await render(withAppData(<DataScreen />, 'en', { exportData }));
+    expect(screen.queryByTestId('export-kept')).toBeNull();
+    await screen.rerender(withAppData(<DataScreen />, 'en', { exportData, backup: view({}, { kept: [KEPT] }) }));
+    expect(screen.getByTestId('export-kept')).toHaveTextContent(/Kept database, as it is/);
+    await fireEvent.press(screen.getByTestId('export-kept'));
+    expect(exportData).toHaveBeenCalledWith('kept');
   });
 });
 

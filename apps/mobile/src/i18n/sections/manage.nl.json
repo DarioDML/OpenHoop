@@ -441,6 +441,8 @@
   "privacy.export.jsonBody": "Elke tabel als JSON, met trainingen inclusief hartslag en gps",
   "privacy.export.database": "Volledige database",
   "privacy.export.databaseBody": "SQLite-kopie. Niet versleuteld, dus bewaar ze veilig.",
+  "privacy.export.kept": "Bewaarde database, zoals hij is",
+  "privacy.export.keptBody": "De eerdere database die niet open ging. Hij blijft vergrendeld met de sleutel van deze telefoon.",
   "privacy.export.all": "Alles in één zip",
   "privacy.export.busy": "Export wordt klaargemaakt…",
   "privacy.deleteAllBody": "Wist elke waarde, score, dagboeknotitie, instelling, import en bewaarde ruwe sessie die OpenHoop op deze telefoon bewaart, ook de bandconfiguratie van voor OpenHoop iets veranderde, zodat die wijzigingen niet meer met één tik terug te zetten zijn. Een wekker op de band wordt geannuleerd als de band verbonden is; anders blijft hij op de band staan. Strava blijft verbonden en de coachsleutel blijft bewaard tot je ze op hun eigen scherm verwijdert.",

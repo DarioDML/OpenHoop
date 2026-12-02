@@ -3,12 +3,13 @@ import { storageStats, summarizeDatabase } from '@openhoop/core';
 import { todayIsoDate } from '@/lib/dates';
 import { restartApp } from '@/lib/restartApp';
 
-import { closeAppStore, databaseFolder, giveUpRestore, keepingStaging, openStagingDatabase, reopenAppStore, type AppStore } from '../appStore';
+import { closeAppStore, databaseFolder, databaseKeyForAttach, giveUpRestore, keepingStaging, keptDirectory, keptShelf, openStagingDatabase, reopenAppStore, type AppStore } from '../appStore';
 import { openMemoryDriver } from '../expoSqliteDriver';
 import { installId } from '../installId';
 import { SETTING_KEYS } from '../settingsCodec';
 import { PAIR_AGAIN_KEY } from './bandIdentity';
-import { phoneBackupFiles } from './files';
+import { copyKept, phoneBackupFiles } from './files';
+import { keptOn, removeKept } from './keptDatabases';
 import type { BackupHost } from './flow';
 import { LAST_COPY_KEY, REMINDER_KEY, RESTORED_KEY, serializeCopySummary } from './settings';
 import type { BackupView } from './state';
@@ -60,6 +61,14 @@ export function phoneBackupHost(links: BackupLinks): BackupHost {
       return app.store.getSetting(SETTING_KEYS.bandBleId);
     },
     installId,
+    deviceKey: databaseKeyForAttach,
+    kept: {
+      list: () => keptOn(keptShelf()),
+      shelfNames: () => keptShelf().names(),
+      remove: (name) => removeKept(keptShelf(), name),
+      copy: (name) => copyKept(keptDirectory(), name),
+      publish: (kept) => links.publish({ kept }),
+    },
     summary: async () => {
       const app = links.app();
       return app === null ? null : summarizeDatabase(app.driver);

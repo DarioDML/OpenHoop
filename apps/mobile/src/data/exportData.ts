@@ -81,11 +81,13 @@ async function writePlaintextCopy(app: AppStore, target: File): Promise<boolean>
   }
 }
 
-export type ExportContent = 'all' | 'csv' | 'json' | 'database' | 'sessions';
+/** 'kept' is a database this phone set aside, as it is: still locked with this phone's key. */
+export type ExportContent = 'all' | 'csv' | 'json' | 'database' | 'sessions' | 'kept';
 
 export interface ExportOptions {
   content?: ExportContent;
   jsonFor?: (store: Store, table: ExportTable) => Promise<string>;
+  keptFiles?: readonly File[];
 }
 
 export interface ExportSummary {
@@ -117,7 +119,12 @@ export async function exportAll(
         archive[`${table}.json`] = [strToU8(await jsonFor(app.store, table)), { level: 1 }];
       }
     }
-    if (content !== 'database') {
+    if (content === 'kept') {
+      const kept = options.keptFiles ?? [];
+      if (kept.length === 0) throw new AppError('error.exportDatabase');
+      for (const file of kept) archive[`kept/${file.name}`] = [await file.bytes(), { level: 0 }];
+    }
+    if (content !== 'database' && content !== 'kept') {
       for (const [name, text] of Object.entries(extraFiles)) {
         archive[name] = [strToU8(text), { level: 1 }];
       }

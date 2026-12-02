@@ -1,6 +1,7 @@
 import { BackupError, type SqlDriver } from '@openhoop/core';
 
 import { needsPairingAgain } from './bandIdentity';
+import { KEEP_KEY, planKeeping, serializeKeep, type KeepItem } from './keptDatabases';
 import { cleanPassphrase, newPassphraseProblem, openablePassphrase } from './passphrase';
 import { hasRoomFor, inspectSource, restoreFrom, roomFor, type RestoreHost, type RestoreSource } from './restore';
 import { phoneBoundSettings } from './settings';
@@ -15,6 +16,7 @@ import {
   type CopySummary,
   type CopyWork,
   type DataSummary,
+  type KeptDatabase,
   type PickedFile,
   type RestoreFailure,
   type RestoreWork,
@@ -35,6 +37,16 @@ export interface BackupFiles {
   freeBytes(): number;
 }
 
+export interface KeptHost {
+  list(): KeptDatabase[];
+  /** Every file on the shelf, to name a new kept database. */
+  shelfNames(): string[];
+  remove(name: string): boolean;
+  /** The kept database and its logs copied into a folder of their own, so trying it never changes the kept file. */
+  copy(name: string): Promise<PickedFile>;
+  publish(kept: KeptDatabase[]): void;
+}
+
 export interface BackupHost {
   driver(): SqlDriver | null;
   exclusive<T>(task: () => Promise<T>): Promise<T>;
@@ -47,6 +59,9 @@ export interface BackupHost {
   summary(): Promise<DataSummary | null>;
   currentBleId(): Promise<string | null>;
   installId(): Promise<string>;
+  /** This phone's database key as SQLCipher takes it; it is only handed to the database. */
+  deviceKey(): Promise<string>;
+  kept: KeptHost;
   noteBackup(copy: CopySummary): Promise<void>;
   clearRestored(): Promise<void>;
   acceptRestoreUndone(): Promise<void>;
@@ -60,7 +75,8 @@ export function backupFileName(day: string): string {
   return `openhoop-backup-${/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : 'copy'}.ohbackup`;
 }
 
-function failureOf(error: unknown, kind: SourceKind, otherwise: RestoreFailure): RestoreFailure {
+function failureOf(error: unknown, kind: SourceKind | 'kept', otherwise: RestoreFailure): RestoreFailure {
+  if (kind === 'kept') return error instanceof BackupError && error.problem === 'too-new' ? 'too-new' : 'still-unreadable';
   if (!(error instanceof BackupError)) return otherwise;
   switch (error.problem) {
     case 'wrong-key':
@@ -102,10 +118,29 @@ export class BackupFlow implements BackupActions {
     }
   }
 
-  private sourceOf(file: PickedFile, passphrase: string | null): RestoreSource | null {
+  private async sourceOf(file: PickedFile, passphrase: string | null): Promise<RestoreSource | null> {
     if (file.kind === 'plain') return { path: file.path, key: '' };
+    if (file.kind === 'kept') return { path: file.path, key: await this.host.deviceKey() };
     const key = passphrase === null ? null : openablePassphrase(passphrase);
     return key === null ? null : { path: file.path, key };
+  }
+
+  private publishKept(): void {
+    try {
+      this.host.kept.publish(this.host.kept.list());
+    } catch {
+      // the list is read again on the next start
+    }
+  }
+
+  /** With no database open, every database file here could not be opened, so a restore keeps them aside. */
+  private keepPlan(): KeepItem[] | null | 'none' {
+    if (this.host.driver() !== null) return 'none';
+    try {
+      return planKeeping(this.host.restore.folder.names(), this.host.kept.shelfNames(), this.host.today());
+    } catch {
+      return null;
+    }
   }
 
   private restoreResting(): boolean {
@@ -200,7 +235,7 @@ export class BackupFlow implements BackupActions {
       this.setRestore({ kind: 'idle' }, problem);
       return null;
     };
-    if (picked.kind === 'plain' || picked.kind === 'encrypted') return picked;
+    if (picked.kind === 'plain' || picked.kind === 'encrypted' || picked.kind === 'kept') return picked;
     if (picked.kind === 'other') return refuse('not-a-backup');
     const room = roomFor(this.host.files.freeBytes());
     const limit = Math.min(MAX_DATABASE_BYTES, room);
@@ -219,12 +254,12 @@ export class BackupFlow implements BackupActions {
     if (restore.kind !== 'chosen' && restore.kind !== 'confirm') return;
     const { file } = restore;
     const chosen: RestoreWork = { kind: 'chosen', file, needsPassphrase: file.kind === 'encrypted' };
-    const source = this.sourceOf(file, passphrase);
-    if (source === null) return this.setRestore(chosen, 'wrong-passphrase');
     this.setRestore({ kind: 'inspecting', file });
     try {
+      const source = await this.sourceOf(file, passphrase);
+      if (source === null) return this.setRestore(chosen, 'wrong-passphrase');
       const contents = await inspectSource(this.host.restore, source);
-      const otherPhone = file.kind !== 'encrypted' || contents.installId !== (await this.host.installId());
+      const otherPhone = file.kind !== 'kept' && (file.kind !== 'encrypted' || contents.installId !== (await this.host.installId()));
       const pairAgain = !contents.demo && contents.bandBleId !== null && (otherPhone || needsPairingAgain(await this.host.currentBleId(), contents.bandBleId));
       const current = await this.host.summary().catch(() => null);
       this.setRestore({ kind: 'confirm', file, contents, current, pairAgain, otherPhone });
@@ -238,9 +273,12 @@ export class BackupFlow implements BackupActions {
     if (restore.kind !== 'confirm' || confirmation !== REPLACE_ALL_DATA) return;
     if (this.state.copy.kind === 'making') return this.setRestore(restore, 'busy');
     const { file, contents, pairAgain, otherPhone } = restore;
-    const source = this.sourceOf(file, passphrase);
-    if (source === null) return this.setRestore(restore, 'wrong-passphrase');
+    const source = await this.sourceOf(file, passphrase).catch(() => null);
+    if (source === null) return this.setRestore(restore, file.kind === 'kept' ? 'still-unreadable' : 'wrong-passphrase');
     if (!hasRoomFor(file.bytes, this.host.files.freeBytes())) return this.setRestore(restore, 'no-room');
+    const keep = this.keepPlan();
+    if (keep === null) return this.setRestore(restore, 'kept-full');
+    const keepSetting = keep === 'none' ? '' : serializeKeep(keep);
     this.setRestore({ kind: 'restoring', done: 0, total: 0 });
     try {
       await this.host.settle();
@@ -248,7 +286,10 @@ export class BackupFlow implements BackupActions {
         restoreFrom(this.host.restore, {
           source,
           version: contents.version,
-          patch: (read) => phoneBoundSettings(read, { at: this.host.nowS(), contents, pairAgain, otherPhone }),
+          patch: async (read) => {
+            const changes = await phoneBoundSettings(read, { at: this.host.nowS(), contents, pairAgain, otherPhone });
+            return { ...changes, set: { ...changes.set, [KEEP_KEY]: keepSetting } };
+          },
           onProgress: (done, total) => this.setRestore({ kind: 'restoring', done, total }),
           onCommitted: () => {
             this.removeQuietly(file.folderUri);
@@ -279,5 +320,39 @@ export class BackupFlow implements BackupActions {
 
   setReminder(on: boolean): Promise<boolean> {
     return this.host.setReminder(on);
+  }
+
+  async tryKept(name: string): Promise<void> {
+    if (!this.restoreResting()) return;
+    const before = this.state.restore;
+    let entry: KeptDatabase | undefined;
+    try {
+      entry = this.host.kept.list().find((kept) => kept.name === name);
+    } catch {
+      entry = undefined;
+    }
+    if (entry === undefined) return this.setRestore(before, 'cannot-read');
+    if (!hasRoomFor(entry.bytes, this.host.files.freeBytes())) return this.setRestore(before, 'no-room');
+    this.setRestore({ kind: 'picking' });
+    let file: PickedFile;
+    try {
+      file = await this.host.kept.copy(name);
+    } catch {
+      return this.setRestore(before, 'cannot-read');
+    }
+    if ('file' in before) this.removeQuietly(before.file.folderUri);
+    this.setRestore({ kind: 'chosen', file, needsPassphrase: false });
+    await this.inspect(null);
+  }
+
+  async deleteKept(name: string): Promise<boolean> {
+    let removed: boolean;
+    try {
+      removed = this.host.kept.remove(name);
+    } catch {
+      removed = false;
+    }
+    this.publishKept();
+    return removed;
   }
 }

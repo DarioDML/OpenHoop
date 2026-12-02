@@ -217,12 +217,13 @@ import { adoptRestoredBand, ownerSinceAfter, PAIR_AGAIN_KEY } from './backup/ban
 import { BackupFlow } from './backup/flow';
 import { phoneBackupHost } from './backup/host';
 import { DONATION_FOLDER_KEY } from './backup/settings';
+import { keptOn, removeAllKept } from './backup/keptDatabases';
 import { NO_BACKUP, type BackupActions, type BackupView } from './backup/state';
 import { loadBackupFacts } from './backup/view';
 import { newestChanged } from './bodyComposition';
 import { demoHistoryDays } from './demoHistory';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
-import { openAppStore, type AppStore } from './appStore';
+import { keptFiles, keptShelf, openAppStore, type AppStore } from './appStore';
 import { storageProblemOf, type StorageProblem } from './storageProblem';
 import { widgetFileOf } from './widgetFile';
 import { planInputFor } from './planInput';
@@ -673,12 +674,14 @@ export class AppController {
     try {
       this.app = await openAppStore();
     } catch (error) {
+      this.publishKept();
       this.patch({ ready: true, storageProblem: storageProblemOf(error) });
       this.fail(error instanceof AppError ? error : new AppError('error.storage', undefined, { cause: error }));
       return;
     }
     const { store, restoreUndone } = this.app;
     this.patchBackup({ restoreUndone });
+    this.publishKept();
     await this.activityStore().purgeDeleted(null);
     const language = parseLanguage(await store.getSetting(SETTING_KEYS.language)) ?? this.snapshot.settings.language;
     const dataSource = parseDataSource(await store.getSetting(SETTING_KEYS.dataSource));
@@ -1465,6 +1468,14 @@ export class AppController {
 
   private patchBackup(change: Partial<BackupView>): void {
     this.patch({ backup: { ...this.snapshot.backup, ...change } });
+  }
+
+  private publishKept(): void {
+    try {
+      this.patchBackup({ kept: keptOn(keptShelf()) });
+    } catch {
+      this.patchBackup({ kept: [] });
+    }
   }
 
   private readonly backupFlow: BackupActions = new BackupFlow(
@@ -3028,9 +3039,9 @@ export class AppController {
     const app = this.requireApp();
     try {
       await this.exclusive(async () => {
-        const sessions = await rawSessionExports().catch((): Record<string, string> => ({}));
+        const sessions = content === 'kept' ? {} : await rawSessionExports().catch((): Record<string, string> => ({}));
         const extras =
-          content === 'sessions'
+          content === 'sessions' || content === 'kept'
             ? sessions
             : {
                 'console_lines.csv': await consoleLinesCsv(app.store),
@@ -3038,7 +3049,7 @@ export class AppController {
                 'health-connect.json': JSON.stringify(this.snapshot.healthConnect.state, null, 2),
                 ...sessions,
               };
-        return exportAll(app, exportCsv, extras, { content, jsonFor: exportJson });
+        return exportAll(app, exportCsv, extras, { content, jsonFor: exportJson, keptFiles: content === 'kept' ? keptFiles() : [] });
       });
     } catch (error) {
       this.fail(error);
@@ -3149,6 +3160,8 @@ export class AppController {
         await app.driver.exec('VACUUM').catch(() => undefined);
       });
       deleteAllRawSessions();
+      removeAllKept(keptShelf());
+      this.patchBackup({ kept: [] });
     } catch (error) {
       this.fail(error);
       return false;
