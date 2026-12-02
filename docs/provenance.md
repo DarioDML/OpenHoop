@@ -26,7 +26,7 @@ A tier column below lists the tags as the schema or findings give them. A fact w
 | History metadata (start, end, complete) and the end token | `packages/protocol/src/decode.ts`, `packages/core/src/sync.ts` | Schema `metadata_types`, `metadata_49`; FINDINGS section 10 | apk, noop | no |
 | Acknowledgement frame for a history chunk (command 23 with the end token) | `packages/protocol/src/commands.ts` (`historyAck`), `packages/core/src/sync.ts`; golden vector in `packages/protocol/test/commands.test.ts` | FINDINGS sections 10 and 17 | observed by the reference author on own strap and in a capture of the official app; not tagged in the schema | no |
 | R18 heart rate, R-R intervals in milliseconds, steps, skin temperature, band state | `packages/protocol/src/records.ts`, `packages/analytics` | Schema `records/18` fields; FINDINGS sections 8 and 12 | apk, noop, johga, goose, corpus (per field) | no |
-| R-R values are milliseconds in R18 | `packages/protocol/src/records.ts` | FINDINGS section 8 | corpus | no |
+| R-R values are milliseconds in R18 | `packages/protocol/src/records.ts`, `packages/analytics/src/stageBeats.ts` | FINDINGS section 8 | corpus | no |
 | SpO2 in R18 byte 82, valid between 70 and 100, status codes otherwise | `packages/protocol/src/records.ts`, `packages/analytics/src/spo2.ts` | Schema `records/18/spo2`; FINDINGS section 13 | corpus, noop | no |
 | R16 and R17 structure | `packages/protocol/src/records.ts` | Schema `records/16`, `records/17` | noop, corpus | no |
 | R20 optical record structure | `packages/protocol/src/records.ts` | Schema `records/20`; FINDINGS section 4 | noop, corpus | no |

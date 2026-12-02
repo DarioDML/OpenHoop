@@ -49,6 +49,28 @@ The dataset itself is not in this repository. Derived from it:
 - The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`.
 - The validation numbers in `docs/metrics/sleep-stages.md`.
 
+## The Bitbrain Open Access Sleep (BOAS) dataset
+
+Source: López-Larraz E, Sierra-Torralba M, Clemente S, Fierro G, Oriol D, Minguez J, Montesano L, Klinzing JG. "The Bitbrain Open Access Sleep (BOAS) dataset" (version 1.1.3). OpenNeuro ds005555, 2024. https://doi.org/10.18112/openneuro.ds005555.v1.1.3
+Licence: CC0 1.0 Universal, as stated in the dataset's `dataset_description.json`, https://creativecommons.org/publicdomain/zero/1.0/
+
+The dataset itself is not in this repository. Derived from it:
+
+- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`, which reads its finger pulse wave, head motion and consensus stages.
+- The validation numbers in `docs/metrics/sleep-stages.md`.
+
+## Haaglanden Medisch Centrum sleep staging database
+
+Source: Alvarez-Estevez D, Rijsman R. "Haaglanden Medisch Centrum sleep staging database" (version 1.1). PhysioNet. https://doi.org/10.13026/t79q-fr32
+Standard PhysioNet citation: Goldberger A, Amaral L, Glass L, Hausdorff J, Ivanov PC, Mark R, Mietus JE, Moody GB, Peng CK, Stanley HE. "PhysioBank, PhysioToolkit, and PhysioNet: Components of a new research resource for complex physiologic signals". Circulation 2000;101(23):e215-e220.
+Related paper: Alvarez-Estevez D, Rijsman RM. "Inter-database validation of a deep learning approach for automatic sleep scoring". PLoS One 2021;16(8):e0256111.
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+The dataset itself is not in this repository. Derived from it:
+
+- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`, which reads its ECG and stages.
+- The validation numbers in `docs/metrics/sleep-stages.md`.
+
 ## Runtime npm dependencies of the packages and the CLI
 
 The licences below are as stated in each package's own `package.json` in `node_modules`.
