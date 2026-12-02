@@ -1474,7 +1474,13 @@ export class AppController {
       closed: () => {
         this.app = null;
       },
-      publish: (change) => this.patchBackup(change),
+      reopened: (app) => {
+        this.app = app;
+      },
+      publish: (change) => {
+        this.patchBackup(change);
+        if (change.lastCopy !== undefined || change.reminder !== undefined) void this.refreshNotifications();
+      },
     }),
   );
 
@@ -2615,6 +2621,7 @@ export class AppController {
             windDown: wind,
             steps: stepsGoalFacts(this.snapshot.days, userData.stepsGoal, now),
             coachReady: coachActive(userData.coach, userData.network),
+            copy: { lastAt: this.snapshot.backup.lastCopy?.madeAt ?? null, reminder: this.snapshot.backup.reminder },
           })
         : [];
       this.patch({ notificationPermission: permission });
@@ -3125,6 +3132,7 @@ export class AppController {
 
   deleteAllData = async (): Promise<boolean> => {
     const app = this.requireApp();
+    if (this.snapshot.backup.restoreUndone) await this.backupFlow.acceptRestoreUndone().catch(() => undefined);
     await this.stopLiveInternal();
     await this.streams.releaseAll();
     try {

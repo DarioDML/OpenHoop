@@ -67,19 +67,20 @@ async function pick(): Promise<PickedFile | null> {
   }
 }
 
-async function unzip(picked: PickedFile): Promise<PickedFile | null> {
+export async function unzip(picked: PickedFile, maxBytes: number): Promise<PickedFile | null> {
   const folder = new Directory(picked.folderUri);
   const zip = new File(folder, PICKED_NAME);
   const target = new File(folder, EXPORTED_DATABASE);
   target.create({ overwrite: true });
   const input = zip.open(FileMode.ReadOnly);
   const output = target.open(FileMode.WriteOnly);
-  let found: boolean;
+  let found = false;
   try {
-    found = await extractDatabase({ read: (length) => input.readBytes(length) }, { write: (bytes) => output.writeBytes(bytes) });
+    found = await extractDatabase({ read: (length) => input.readBytes(length) }, { write: (bytes) => output.writeBytes(bytes) }, maxBytes);
   } finally {
     input.close();
     output.close();
+    if (!found && target.exists) target.delete();
   }
   zip.delete();
   return found ? described(target, picked.name, folder) : null;

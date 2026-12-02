@@ -130,9 +130,10 @@ export async function makePhone(fault: Fault | null = null): Promise<TestPhone> 
     open.push(driver);
     return driver;
   };
-  const current = track(await freshDatabase(join(dir, FIRST_DATABASE)));
-  await seedBand(current, OLD_BAND, ['2026-02-01']);
+  const first = track(await freshDatabase(join(dir, FIRST_DATABASE)));
+  await seedBand(first, OLD_BAND, ['2026-02-01']);
   const folder = realFolder(dir, faultPoint);
+  const phone: { current: SqlDriver } = { current: first };
   const host: RestoreHost = {
     folder,
     openScratch: async () => {
@@ -148,7 +149,11 @@ export async function makePhone(fault: Fault | null = null): Promise<TestPhone> 
     quiesce: async () => faultPoint.pass('quiesce'),
     closeCurrent: async () => {
       faultPoint.pass('closeCurrent');
-      await current.close();
+      await phone.current.close();
+    },
+    reopenCurrent: async () => {
+      faultPoint.pass('reopenCurrent');
+      phone.current = track(quick(join(dir, FIRST_DATABASE)));
     },
     restart: async () => faultPoint.pass('restart'),
   };
@@ -160,7 +165,9 @@ export async function makePhone(fault: Fault | null = null): Promise<TestPhone> 
     folder,
     host,
     point: faultPoint,
-    current,
+    get current() {
+      return phone.current;
+    },
     die,
     dispose: async () => {
       await die();

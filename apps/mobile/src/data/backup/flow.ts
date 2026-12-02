@@ -2,9 +2,9 @@ import { BackupError, type SqlDriver } from '@openhoop/core';
 
 import { needsPairingAgain } from './bandIdentity';
 import { cleanPassphrase, newPassphraseProblem, openablePassphrase } from './passphrase';
-import { hasRoomFor, inspectSource, restoreFrom, type RestoreHost, type RestoreSource } from './restore';
+import { hasRoomFor, inspectSource, restoreFrom, roomFor, type RestoreHost, type RestoreSource } from './restore';
 import { phoneBoundSettings } from './settings';
-import type { SourceKind } from './source';
+import { MAX_DATABASE_BYTES, ZipLimitError, type SourceKind } from './source';
 import {
   IDLE_BACKUP,
   REPLACE_ALL_DATA,
@@ -27,8 +27,8 @@ export interface BackupFiles {
   create(name: string): { path: string; folderUri: string };
   bytes(path: string): number;
   pick(): Promise<PickedFile | null>;
-  /** The database inside an export zip, written beside it; null when the zip holds none. */
-  unzip(file: PickedFile): Promise<PickedFile | null>;
+  /** The database inside an export zip, written beside it; null when the zip holds none. Throws ZipLimitError past maxBytes, leaving nothing behind. */
+  unzip(file: PickedFile, maxBytes: number): Promise<PickedFile | null>;
   save(file: BackupFile): Promise<SaveResult>;
   share(file: BackupFile): Promise<void>;
   remove(folderUri: string): void;
@@ -46,8 +46,10 @@ export interface BackupHost {
   /** What the database in use holds; null when it cannot be read. */
   summary(): Promise<DataSummary | null>;
   currentBleId(): Promise<string | null>;
+  installId(): Promise<string>;
   noteBackup(copy: CopySummary): Promise<void>;
   clearRestored(): Promise<void>;
+  acceptRestoreUndone(): Promise<void>;
   setReminder(on: boolean): Promise<boolean>;
   nowS(): number;
   today(): string;
@@ -130,7 +132,7 @@ export class BackupFlow implements BackupActions {
         const name = backupFileName(this.host.today());
         const target = this.host.files.create(name);
         folderUri = target.folderUri;
-        await writeBackup(driver, target.path, cleanPassphrase(passphrase), madeAt);
+        await writeBackup(driver, target.path, cleanPassphrase(passphrase), madeAt, await this.host.installId());
         return { name, path: target.path, folderUri: target.folderUri, bytes: this.host.files.bytes(target.path), madeAt, contents };
       });
       if (done === null) this.setCopy({ kind: 'idle' }, 'no-room');
@@ -199,11 +201,14 @@ export class BackupFlow implements BackupActions {
     };
     if (picked.kind === 'plain' || picked.kind === 'encrypted') return picked;
     if (picked.kind === 'other') return refuse('not-a-backup');
-    if (!hasRoomFor(picked.bytes, this.host.files.freeBytes())) return refuse('no-room');
+    const room = roomFor(this.host.files.freeBytes());
+    const limit = Math.min(MAX_DATABASE_BYTES, room);
+    if (limit <= 0) return refuse('no-room');
     try {
-      const inside = await this.host.files.unzip(picked);
+      const inside = await this.host.files.unzip(picked, limit);
       return inside !== null && inside.kind === 'plain' ? inside : refuse('not-a-backup');
-    } catch {
+    } catch (error) {
+      if (error instanceof ZipLimitError) return refuse(room < MAX_DATABASE_BYTES ? 'no-room' : 'not-a-backup');
       return refuse('cannot-read');
     }
   }
@@ -218,9 +223,10 @@ export class BackupFlow implements BackupActions {
     this.setRestore({ kind: 'inspecting', file });
     try {
       const contents = await inspectSource(this.host.restore, source);
-      const pairAgain = !contents.demo && needsPairingAgain(await this.host.currentBleId(), contents.bandBleId);
+      const otherPhone = file.kind !== 'encrypted' || contents.installId !== (await this.host.installId());
+      const pairAgain = !contents.demo && contents.bandBleId !== null && (otherPhone || needsPairingAgain(await this.host.currentBleId(), contents.bandBleId));
       const current = await this.host.summary().catch(() => null);
-      this.setRestore({ kind: 'confirm', file, contents, current, pairAgain });
+      this.setRestore({ kind: 'confirm', file, contents, current, pairAgain, otherPhone });
     } catch (error) {
       this.setRestore(chosen, failureOf(error, file.kind, 'cannot-read'));
     }
@@ -230,7 +236,7 @@ export class BackupFlow implements BackupActions {
     const { restore } = this.state;
     if (restore.kind !== 'confirm' || confirmation !== REPLACE_ALL_DATA) return;
     if (this.state.copy.kind === 'making') return this.setRestore(restore, 'busy');
-    const { file, contents, pairAgain } = restore;
+    const { file, contents, pairAgain, otherPhone } = restore;
     const source = this.sourceOf(file, passphrase);
     if (source === null) return this.setRestore(restore, 'wrong-passphrase');
     if (!hasRoomFor(file.bytes, this.host.files.freeBytes())) return this.setRestore(restore, 'no-room');
@@ -241,7 +247,7 @@ export class BackupFlow implements BackupActions {
         restoreFrom(this.host.restore, {
           source,
           version: contents.version,
-          patch: (read) => phoneBoundSettings(read, { at: this.host.nowS(), contents, pairAgain }),
+          patch: (read) => phoneBoundSettings(read, { at: this.host.nowS(), contents, pairAgain, otherPhone }),
           onProgress: (done, total) => this.setRestore({ kind: 'restoring', done, total }),
           onCommitted: () => {
             this.removeQuietly(file.folderUri);
@@ -264,6 +270,10 @@ export class BackupFlow implements BackupActions {
 
   clearRestored(): Promise<void> {
     return this.host.clearRestored();
+  }
+
+  acceptRestoreUndone(): Promise<void> {
+    return this.host.acceptRestoreUndone();
   }
 
   setReminder(on: boolean): Promise<boolean> {

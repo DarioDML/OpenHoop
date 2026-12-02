@@ -1,11 +1,11 @@
 import { BackupError, SCHEMA_VERSION, bindStore, openStore, type SqlDriver } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { adoptRestoredBand } from '@/data/backup/bandIdentity';
-import { FIRST_DATABASE, STAGING_DATABASE, commitStaging, openNewest, removeOthers } from '@/data/backup/databaseFiles';
+import { FIRST_DATABASE, STAGING_DATABASE, commitStaging, openNewest, settleGenerations } from '@/data/backup/databaseFiles';
 import { hasRoomFor, inspectSource, restoreFrom, stageRestore, type RestorePlan } from '@/data/backup/restore';
 
 import { NEW_BAND, OLD_BAND, bandOf, makeBackup, makePhone, realFolder, type Fault, type TestPhone } from './support/restoreHost';
@@ -32,8 +32,8 @@ async function phoneWith(fault: Fault | null = null): Promise<TestPhone> {
   return phone;
 }
 
-function planFor(path: string, patch: Record<string, string> = {}): RestorePlan {
-  return { source: { path, key: '' }, version: SCHEMA_VERSION, patch: async () => patch, onProgress: () => undefined, onCommitted: () => undefined };
+function planFor(path: string, set: Record<string, string> = {}, clearPrefixes: readonly string[] = []): RestorePlan {
+  return { source: { path, key: '' }, version: SCHEMA_VERSION, patch: async () => ({ set, clearPrefixes }), onProgress: () => undefined, onCommitted: () => undefined };
 }
 
 interface AfterRestart {
@@ -57,13 +57,13 @@ async function restarted(phone: TestPhone): Promise<AfterRestart> {
       throw error;
     }
   });
-  removeOthers(folder, name);
+  settleGenerations(folder, name, undone, null, true);
   const band = await bandOf(opened);
   const rows = await opened.all<{ n: number }>('SELECT COUNT(*) AS n FROM daily_metrics');
   const integrity = await opened.all<{ integrity_check: string }>('PRAGMA integrity_check');
   expect(integrity).toEqual([{ integrity_check: 'ok' }]);
   await opened.close();
-  return { name, band, undone, days: rows[0]?.n ?? 0, files: folder.names().filter((file) => file.endsWith('.db')) };
+  return { name, band, undone: undone !== null, days: rows[0]?.n ?? 0, files: folder.names().filter((file) => file.endsWith('.db')) };
 }
 
 /** Every step, except that only one in five of the many rows and tables written to the staging file. */
@@ -81,22 +81,56 @@ describe('a restore', () => {
     const contents = await inspectSource(phone.host, { path, key: '' });
     expect(contents).toMatchObject({ days: 3, firstDay: '2026-01-10', lastDay: '2026-01-12', lastSyncAt: 1_700_000_000, bandBleId: NEW_BAND });
     const progress: number[] = [];
-    let committedBeforeClose = false;
+    let committedAfterClose = false;
     const outcome = await restoreFrom(phone.host, {
       ...planFor(path, { 'backup.restored': '{"at":5,"days":3}' }),
       version: contents.version,
       onProgress: (done) => progress.push(done),
       onCommitted: () => {
-        committedBeforeClose = !phone.point.log.includes('closeCurrent') && phone.point.log.includes('rename');
+        committedAfterClose = phone.point.log.includes('closeCurrent') && phone.point.log.includes('rename') && !phone.point.log.includes('restart');
       },
     });
     expect(outcome).toBe('restarting');
-    expect(committedBeforeClose).toBe(true);
+    expect(committedAfterClose).toBe(true);
     expect(progress[0]).toBe(0);
     expect(progress.length).toBeGreaterThan(10);
-    expect(phone.point.log.slice(-3)).toEqual(['rename', 'closeCurrent', 'restart']);
+    expect(phone.point.log.slice(-3)).toEqual(['closeCurrent', 'rename', 'restart']);
     await phone.die();
     expect(await restarted(phone)).toMatchObject({ ...NEW, undone: false });
+  });
+
+  it('closes the database in use before the swap, so nothing written after it lands in the old file', async () => {
+    const phone = await phoneWith();
+    const before = phone.current;
+    await restoreFrom(phone.host, planFor(await makeBackup(sources)));
+    await expect(before.run("INSERT INTO settings (key, value) VALUES ('late', '1')")).rejects.toThrow();
+    expect(phone.point.log.indexOf('closeCurrent')).toBeLessThan(phone.point.log.indexOf('rename'));
+  });
+
+  it('opens the database in use again when the swap fails after it was closed', async () => {
+    const complete = await phoneWith();
+    await restoreFrom(complete.host, planFor(await makeBackup(sources)));
+    const renameStep = complete.point.log.indexOf('rename') + 1;
+    const phone = await phoneWith({ kind: 'error', step: renameStep, message: 'disk I/O error' });
+    await expect(restoreFrom(phone.host, planFor(await makeBackup(sources, { name: 'again' })))).rejects.toThrow('disk I/O error');
+    expect(phone.point.log).toContain('reopenCurrent');
+    expect(await bandOf(phone.current)).toBe(OLD_BAND);
+  });
+
+  it('removes the settings a restore must not take over, by name and by prefix', async () => {
+    const phone = await phoneWith();
+    const path = await makeBackup(sources);
+    const driver = openNodeDriver(path);
+    await driver.exec("INSERT INTO settings (key, value) VALUES ('alarm.armed.1', 'x'), ('alarm.armed.2', 'y'), ('alarm.plan', 'kept'); PRAGMA journal_mode = DELETE");
+    await driver.close();
+    await restoreFrom(phone.host, planFor(path, { 'notifications.state': '' }, ['alarm.armed.']));
+    await phone.die();
+    const restored = openNodeDriver(join(phone.dir, 'openhoop-r1.db'));
+    expect(await restored.all("SELECT key, value FROM settings WHERE key LIKE 'alarm.%' OR key = 'notifications.state' ORDER BY key")).toEqual([
+      { key: 'alarm.plan', value: 'kept' },
+      { key: 'notifications.state', value: '' },
+    ]);
+    await restored.close();
   });
 
   it('leaves the old database usable until the moment it restarts', async () => {
@@ -206,18 +240,42 @@ describe('a restore that is cut off', () => {
     }
   });
 
-  it('goes back to the database from before when the restored one cannot be opened', async () => {
+  it('goes back to the database from before when the restored one cannot be opened, and keeps the restored one until it fails again the same way', async () => {
     const phone = await phoneWith();
     await restoreFrom(phone.host, planFor(await makeBackup(sources)));
     await phone.die();
+    const folder = realFolder(phone.dir);
     const opened: string[] = [];
-    const result = await openNewest(realFolder(phone.dir), async (name) => {
-      opened.push(name);
-      if (name !== FIRST_DATABASE) throw new Error('file is not a database');
+    const start = (reason: string) =>
+      openNewest(folder, async (name) => {
+        opened.push(name);
+        if (name !== FIRST_DATABASE) throw new Error(reason);
+        return name;
+      });
+    const first = await start('database or disk is full');
+    expect(opened).toEqual(['openhoop-r1.db', FIRST_DATABASE]);
+    expect(first).toEqual({ name: FIRST_DATABASE, opened: FIRST_DATABASE, undone: { name: 'openhoop-r1.db', reason: 'full' } });
+    const note = settleGenerations(folder, first.name, first.undone, null, true);
+    expect(folder.names()).toContain('openhoop-r1.db');
+    const second = await start('file is not a database');
+    expect(settleGenerations(folder, second.name, second.undone, note, true)).toEqual({ name: 'openhoop-r1.db', reason: 'unreadable' });
+    expect(folder.names()).toContain('openhoop-r1.db');
+    const third = await start('file is not a database');
+    expect(settleGenerations(folder, third.name, third.undone, { name: 'openhoop-r1.db', reason: 'unreadable' }, true)).toBeNull();
+    expect(folder.names()).not.toContain('openhoop-r1.db');
+  });
+
+  it('opens the restored database once the passing problem is gone', async () => {
+    const phone = await phoneWith();
+    await restoreFrom(phone.host, planFor(await makeBackup(sources)));
+    await phone.die();
+    const folder = realFolder(phone.dir);
+    const failing = await openNewest(folder, async (name) => {
+      if (name !== FIRST_DATABASE) throw new Error('disk I/O error');
       return name;
     });
-    expect(opened).toEqual(['openhoop-r1.db', FIRST_DATABASE]);
-    expect(result).toEqual({ name: FIRST_DATABASE, opened: FIRST_DATABASE, undone: true });
+    settleGenerations(folder, failing.name, failing.undone, null, true);
+    expect(await restarted(phone)).toMatchObject({ ...NEW, undone: false });
   });
 
   it('reports a damaged backup and changes nothing', async () => {
@@ -251,6 +309,15 @@ describe('pairing the band after a restore on another phone', () => {
     expect(await adoptRestoredBand(store, { bleId: 'other', serial: 'S-9', model: 'MG' })).toBeNull();
     expect(await store.getSetting('band.bleId')).toBe(OLD_BAND);
     expect((await store.listDevices()).map((device) => device.bleId)).toEqual([OLD_BAND]);
+  });
+});
+
+describe('deleting all data', () => {
+  it('also drops a restored database that waits to be tried again, so it cannot come back on a later start', () => {
+    const source = readFileSync(join(__dirname, '..', 'src', 'data', 'controller.ts'), 'utf8');
+    const body = source.slice(source.indexOf('deleteAllData = async'), source.indexOf('listDonationDays = async'));
+    expect(body).toContain('acceptRestoreUndone()');
+    expect(body.indexOf('acceptRestoreUndone()')).toBeLessThan(body.indexOf('wipeAllData('));
   });
 });
 

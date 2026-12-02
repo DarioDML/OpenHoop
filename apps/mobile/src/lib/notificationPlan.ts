@@ -7,6 +7,8 @@ import { planWeek, type PlanGoal, type PlanInput as WeekInput, type WeeklyPlan }
 export const DIGEST_CLOCK = '07:00';
 export const COACH_CHECKIN_CLOCK = '19:00';
 export const DATA_AT_RISK_DAYS = 2;
+export const COPY_REMINDER_DAYS = 30;
+export const COPY_REMINDER_CLOCK = '10:00';
 export const DIGEST_HORIZON_DAYS = 3;
 export const SYNC_ALERT_GAP_MS = 6 * 3_600_000;
 export const INBOX_LIMIT = 50;
@@ -80,7 +82,8 @@ export type AlertPayload =
   | ({ kind: 'goal' } & GoalFact)
   | { kind: 'windDown'; bed: number }
   | { kind: 'stepsGoal'; day: string; value: number; target: number }
-  | { kind: 'coachCheckin'; day: string };
+  | { kind: 'coachCheckin'; day: string }
+  | { kind: 'copyReminder'; days: number };
 
 export type AlertKind = AlertPayload['kind'];
 export type Alert = AlertPayload & { id: string; at: number };
@@ -99,6 +102,8 @@ export interface PlanInput {
   steps?: readonly StepsGoalFact[];
   coachReady?: boolean;
   windDown?: WindDown | null;
+  /** The newest copy that was saved or shared, and the wearer's choice; the reminder is on once there is a copy. */
+  copy?: { lastAt: number | null; reminder: boolean | null } | null;
 }
 
 export interface WindDown {
@@ -215,7 +220,31 @@ export function kindEnabled(prefs: NotificationPrefs, kind: AlertKind): boolean 
     case 'syncFailed':
     case 'dataAtRisk':
       return prefs.syncProblems;
+    case 'copyReminder':
+      return true;
   }
+}
+
+export function copyReminderId(lastAt: number, month: number): string {
+  return `copy:${lastAt}:${month}`;
+}
+
+/** Once a month after the newest copy, at mid-morning outside quiet hours, until a new copy is made or the wearer turns it off. */
+export function planCopyReminder(input: Pick<PlanInput, 'now' | 'prefs' | 'sent' | 'copy'>): Alert | null {
+  const copy = input.copy;
+  if (copy === null || copy === undefined || copy.lastAt === null || copy.reminder === false) return null;
+  const { now, prefs } = input;
+  const lastMs = copy.lastAt * 1000;
+  const elapsed = Math.floor((now.getTime() - lastMs) / (COPY_REMINDER_DAYS * DAY_MS));
+  const minutes = clockMinutes(COPY_REMINDER_CLOCK) ?? 10 * 60;
+  for (let month = Math.max(1, elapsed); month <= Math.max(1, elapsed) + 1; month += 1) {
+    const id = copyReminderId(copy.lastAt, month);
+    if (input.sent.includes(id)) continue;
+    const slot = atMinutes(new Date(lastMs + month * COPY_REMINDER_DAYS * DAY_MS), minutes);
+    const at = outOfQuiet(new Date(Math.max(slot.getTime(), now.getTime())), prefs);
+    return { kind: 'copyReminder', id, at: at.getTime(), days: Math.max(month * COPY_REMINDER_DAYS, Math.floor((at.getTime() - lastMs) / DAY_MS)) };
+  }
+  return null;
 }
 
 export function planDataAtRisk(input: Pick<PlanInput, 'now' | 'prefs' | 'sent' | 'lastSyncAt' | 'watchBand'>): Alert | null {
@@ -269,6 +298,8 @@ export function planAlerts(input: PlanInput): Alert[] {
     if (risk !== null) planned.push(risk);
   }
   if (prefs.morningDigest) planned.push(...planDigests(input));
+  const copyReminder = planCopyReminder(input);
+  if (copyReminder !== null) planned.push(copyReminder);
   if (prefs.goals) planned.push(...planGoals(input));
   if (prefs.goals) planned.push(...planStepsGoal(input));
   if (prefs.coachCheckins === true) {

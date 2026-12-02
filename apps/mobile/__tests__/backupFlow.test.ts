@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { BackupFlow, backupFileName, type BackupHost, type SaveResult } from '@/data/backup/flow';
 import { RESTORED_KEY } from '@/data/backup/settings';
-import type { SourceKind } from '@/data/backup/source';
+import { MAX_DATABASE_BYTES, ZipLimitError, type SourceKind } from '@/data/backup/source';
 import { IDLE_BACKUP, REPLACE_ALL_DATA, type BackupFile, type BackupState, type CopySummary, type PickedFile } from '@/data/backup/state';
 import { EXPORT_SQL } from '@/data/backup/write';
 
@@ -15,6 +15,8 @@ import { NEW_BAND, OLD_BAND, makeBackup, makePhone, type Fault, type TestPhone }
 jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
 
 const GOOD = 'correct horse battery';
+const THIS_INSTALL = 'ab'.repeat(16);
+const OTHER_INSTALL = 'cd'.repeat(16);
 const ROOM = 10 * 1024 ** 3;
 
 interface Bench {
@@ -32,6 +34,8 @@ interface Bench {
   executed: string[];
   exportError: Error | null;
   unzipped: PickedFile | null | Error;
+  unzipLimits: number[];
+  install: string;
   last(): BackupState;
 }
 
@@ -69,6 +73,8 @@ async function benchWith(fault: Fault | null = null): Promise<Bench> {
     executed: [],
     exportError: null,
     unzipped: null,
+    unzipLimits: [],
+    install: THIS_INSTALL,
     last: () => bench.states.at(-1) ?? IDLE_BACKUP,
   };
   const driver: SqlDriver = {
@@ -99,7 +105,8 @@ async function benchWith(fault: Fault | null = null): Promise<Bench> {
         if (next instanceof Error) throw next;
         return next;
       },
-      unzip: async () => {
+      unzip: async (_file, maxBytes) => {
+        bench.unzipLimits.push(maxBytes);
         if (bench.unzipped instanceof Error) throw bench.unzipped;
         return bench.unzipped;
       },
@@ -117,6 +124,8 @@ async function benchWith(fault: Fault | null = null): Promise<Bench> {
     databaseBytes: async () => 1_000,
     summary: async () => summarizeDatabase(phone.current),
     currentBleId: async () => bench.current,
+    installId: async () => bench.install,
+    acceptRestoreUndone: async () => void events.push('acceptRestoreUndone'),
     noteBackup: async (copy) => void bench.noted.push(copy),
     clearRestored: async () => void events.push('clearRestored'),
     setReminder: async (on) => {
@@ -271,11 +280,53 @@ describe('restoring', () => {
     expect(bench.phone.point.log).not.toContain('openStaging');
   });
 
-  it('keeps the pairing of a band this phone already used', async () => {
+  async function copyFrom(install: string | null): Promise<string> {
+    const path = await makeBackup(sources, { name: `copy-${install ?? 'none'}` });
+    const driver = openNodeDriver(path);
+    if (install !== null) await driver.run("INSERT INTO settings (key, value) VALUES ('backup.installId', ?), ('backup.madeAt', '1799000000')", [install]);
+    await driver.run("INSERT INTO settings (key, value) VALUES ('alarm.armed.1', '{}'), ('notifications.state', '{\"pending\":[]}')");
+    await driver.exec('PRAGMA journal_mode = DELETE');
+    await driver.close();
+    return path;
+  }
+
+  async function restoredSettings(bench: Bench): Promise<Record<string, string>> {
+    await bench.phone.die();
+    const restored = openNodeDriver(join(bench.phone.dir, 'openhoop-r1.db'));
+    const rows = await restored.all<{ key: string; value: string }>('SELECT key, value FROM settings');
+    await restored.close();
+    return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  }
+
+  it('keeps the pairing and the phone state of a copy this install made of a band it already used', async () => {
     const bench = await benchWith();
     bench.current = NEW_BAND;
-    await toConfirm(bench, await makeBackup(sources));
-    expect(bench.last().restore).toMatchObject({ kind: 'confirm', pairAgain: false });
+    await toConfirm(bench, await copyFrom(THIS_INSTALL), 'encrypted');
+    expect(bench.last().restore).toMatchObject({ kind: 'confirm', pairAgain: false, otherPhone: false });
+    await bench.flow.restore(GOOD, REPLACE_ALL_DATA);
+    const settings = await restoredSettings(bench);
+    expect(settings['alarm.armed.1']).toBe('{}');
+    expect(settings['notifications.state']).toBe('{"pending":[]}');
+    expect(settings['backup.installId']).toBe('');
+  });
+
+  it('treats a copy from another install as another phone, even with the same Bluetooth id', async () => {
+    const bench = await benchWith();
+    bench.current = NEW_BAND;
+    await toConfirm(bench, await copyFrom(OTHER_INSTALL), 'encrypted');
+    expect(bench.last().restore).toMatchObject({ kind: 'confirm', pairAgain: true, otherPhone: true });
+    await bench.flow.restore(GOOD, REPLACE_ALL_DATA);
+    const settings = await restoredSettings(bench);
+    expect(settings['alarm.armed.1']).toBeUndefined();
+    expect(settings['notifications.state']).toBe('');
+    expect(settings['band.pairAgain']).toBe('1');
+  });
+
+  it('treats a plain export as another phone, since it cannot say where it came from', async () => {
+    const bench = await benchWith();
+    bench.current = NEW_BAND;
+    await toConfirm(bench, await copyFrom(THIS_INSTALL));
+    expect(bench.last().restore).toMatchObject({ kind: 'confirm', otherPhone: true, pairAgain: true });
   });
 
   it('does nothing without the confirmation step', async () => {
@@ -430,6 +481,25 @@ describe('restoring', () => {
     expect(bench.last()).toMatchObject({ restore: { kind: 'idle' }, restoreProblem: 'no-room' });
   });
 
+  it('lets a zip inflate only into the room the phone has, and says so when it runs out', async () => {
+    const bench = await benchWith();
+    const zip = join(sources, 'export.zip');
+    writeFileSync(zip, 'zip');
+    bench.free = 500 * 1024 ** 2;
+    bench.unzipped = new ZipLimitError();
+    bench.picks.push(picked(zip, 'zip'));
+    await bench.flow.choose();
+    expect(bench.unzipLimits).toEqual([500 * 1024 ** 2 - 64 * 1024 ** 2]);
+    expect(bench.last()).toMatchObject({ restore: { kind: 'idle' }, restoreProblem: 'no-room' });
+    expect(bench.removed).toEqual([`file://${zip}-folder`]);
+
+    bench.free = MAX_DATABASE_BYTES * 2;
+    bench.picks.push(picked(zip, 'zip'));
+    await bench.flow.choose();
+    expect(bench.unzipLimits.at(-1)).toBe(MAX_DATABASE_BYTES);
+    expect(bench.last()).toMatchObject({ restore: { kind: 'idle' }, restoreProblem: 'not-a-backup' });
+  });
+
   it('keeps what was chosen when the next choice is cancelled or fails', async () => {
     const bench = await benchWith();
     await toConfirm(bench, await makeBackup(sources));
@@ -441,9 +511,10 @@ describe('restoring', () => {
     expect(bench.last()).toMatchObject({ restore: { kind: 'confirm' }, restoreProblem: 'cannot-read' });
   });
 
-  it('forgets the read note of a finished restore', async () => {
+  it('forgets the read note of a finished restore, and gives up on one that would not open only when asked', async () => {
     const bench = await benchWith();
     await bench.flow.clearRestored();
-    expect(bench.events).toEqual(['clearRestored']);
+    await bench.flow.acceptRestoreUndone();
+    expect(bench.events).toEqual(['clearRestored', 'acceptRestoreUndone']);
   });
 });
