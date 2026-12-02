@@ -53,8 +53,8 @@ describe('the answer', () => {
   });
 
   it('counts what stood out', () => {
-    expect(viewOf({ restingHr: 60 })).toMatchObject({ headline: '1 value stood out', body: null, more: null });
-    expect(viewOf({ restingHr: 60, hrv: 30 }, text('nl')).headline).toBe('2 waarden vielen op');
+    expect(viewOf({ restingHr: 60 })).toMatchObject({ headline: '1 value was different from your own days', body: null, more: null });
+    expect(viewOf({ restingHr: 60, hrv: 30 }, text('nl')).headline).toBe('2 waarden weken af van je eigen dagen');
   });
 
   it('counts all of them and says how many are not listed', () => {
@@ -85,13 +85,19 @@ describe('the answer', () => {
 });
 
 describe('what was not compared', () => {
-  it('is listed with its reason', () => {
-    const view = newest({}, { end: 9 });
+  it('is the day that is not over, with what there is so far', () => {
+    const view = newest({ steps: 8412 }, { end: 9 });
     expect(view.headline).toBe('Nothing stood out');
-    expect(view.notCompared).toEqual([
-      { key: 'steps', name: 'Steps', reason: 'the day is not over' },
-      { key: 'load', name: 'Load', reason: 'the day is not over' },
-    ]);
+    expect(view.notCompared).toEqual([]);
+    expect(view.waiting).toEqual({
+      title: 'Today, not over yet',
+      body: 'Compared when the day is over.',
+      values: [
+        { key: 'steps', name: 'Steps', soFar: '8412 so far' },
+        { key: 'load', name: 'Load', soFar: '38 so far' },
+      ],
+    });
+    expect(viewOf({}).waiting).toBeNull();
   });
 
   it.each<[string, Partial<DayRecord>, string, string]>([
@@ -155,6 +161,69 @@ describe('a finding', () => {
   });
 });
 
+describe('what the screen shows of each value', () => {
+  it('sums up the day in one line', () => {
+    expect(viewOf({}).sub).toBe('All 8 values compared were like your own days.');
+    expect(viewOf({ restingHr: 60, steps: 60_000 }).sub).toBe('Resting heart rate and steps were higher. The other 6 were like your own days.');
+    expect(viewOf({ hrv: 20 }).sub).toBe('HRV was lower. The other 7 were like your own days.');
+    expect(viewOf({ restingHr: 60, hrv: 20 }, text('nl')).sub).toBe('Rusthartslag was hoger. HRV was lager. De andere 6 waren zoals je eigen dagen.');
+    expect(viewOf({ restingHr: 90 }, text(), {}, usualDays(2)).sub).toBeNull();
+  });
+
+  it('has a row for every compared value, in the order of the values', () => {
+    const view = viewOf({ restingHr: 60 });
+    expect(view.rows.map((r) => r.key)).toEqual(STAND_OUT_KEYS);
+    expect(view.rows.filter((r) => r.standsOut).map((r) => r.key)).toEqual(['restingHr']);
+  });
+
+  it('gives a value that stood out its distance from the average, its usual and its rank', () => {
+    const row = viewOf({ restingHr: 60 }).rows[0];
+    expect(row).toMatchObject({
+      name: 'Resting heart rate',
+      value: '60 bpm',
+      direction: 'above',
+      delta: '+10 bpm',
+      detail: '60 bpm that night. Your usual 48–52.',
+      rank: 'Higher than all of your usual nights.',
+      label: 'Resting heart rate +10 bpm. 60 bpm that night. Your usual 48–52. Higher than all of your usual nights.',
+    });
+    expect(viewOf({ steps: 60_000 }).rows.find((r) => r.key === 'steps')).toMatchObject({ delta: '+52000', detail: '60000 that day. Your usual 6474–9526.', rank: 'Higher than all of your usual days.' });
+    expect(viewOf({ asleepH: 3 }).rows.find((r) => r.key === 'asleepH')).toMatchObject({ delta: '−4 h 30 min', rank: 'Lower than all of your usual nights.' });
+    expect(viewOf({ restingHr: 60 }, text('nl')).rows[0]).toMatchObject({ detail: '60 bpm die nacht. Je gewone 48–52.', rank: 'Hoger dan al je gewone nachten.' });
+  });
+
+  it('says how many usual nights a value passed when it did not pass all', () => {
+    const before = usualDays(BEFORE);
+    before[25] = standOutDay(addDays(FIRST_DAY, 25), { restingHr: 62 });
+    expect(viewOf({ restingHr: 61 }, text(), {}, before).rows[0]?.rank).toBe('Higher than 29 of your 30 usual nights.');
+  });
+
+  it('leaves a value like the own days plain', () => {
+    expect(viewOf({ restingHr: 60 }).rows[1]).toMatchObject({ key: 'hrv', value: '60 ms', standsOut: false, direction: null, delta: null, detail: null, rank: null, label: 'HRV 60 ms, like your own days' });
+  });
+
+  it('puts the usual in the middle of the bar, this day as a dot and each usual day as a small dot', () => {
+    const plain = viewOf({}).rows[0]?.track;
+    expect(plain?.usualFrom).toBeCloseTo(0.375, 3);
+    expect(plain?.usualTo).toBeCloseTo(0.625, 3);
+    expect(plain?.dot).toBeCloseTo(0.5, 2);
+    expect(plain?.earlier).toHaveLength(30);
+    for (const dot of plain?.earlier ?? []) expect(dot).toBeGreaterThan(0.3);
+    expect(viewOf({ restingHr: 60 }).rows[0]?.track?.dot).toBeGreaterThan(0.9);
+    expect(viewOf({ restingHr: 20 }).rows[0]?.track?.dot).toBeCloseTo(0.03, 5);
+  });
+
+  it('explains the bar, the decision and the quiet days, and offers a note', () => {
+    const view = viewOf({});
+    expect(view.legend).toEqual({ bar: 'The bar is your usual. The dot is this day.', dots: 'Each small dot is one of your own days. The number is how far it was from your average.' });
+    expect(view.decided[0]).toContain('fewer than 1 day in 10');
+    expect(view.decided[1]).toBe('It does not say why, and it is not good or bad.');
+    expect(view.quiet).toBe('28 of your last 28 days had nothing that stood out.');
+    expect(view.note).toEqual({ title: 'Add a note to this day', sub: 'In your journal, only for you', href: { pathname: '/journal/log', params: { day: DAY } } });
+    expect(viewOf({}, text('nl')).quiet).toBe('Op 28 van je laatste 28 dagen viel niets op.');
+  });
+});
+
 describe('what the user logged', () => {
   const journal: Journal = { [DAY]: { alcohol: 2, sauna: true, water: 0, nap: false } };
 
@@ -189,23 +258,24 @@ describe('what the user logged', () => {
 });
 
 describe('history', () => {
-  it('names the day and the values, without numbers of its own', () => {
+  it('names the day, the values and which way they went, without numbers of their own', () => {
     const before = usualDays(BEFORE);
-    before[20] = standOutDay(addDays(FIRST_DAY, 20), { restingHr: 70 });
+    before[20] = standOutDay(addDays(FIRST_DAY, 20), { restingHr: 70, hrv: 20, steps: 60_000 });
     const [entry] = viewOf({}, text(), {}, before).history;
-    expect(entry).toMatchObject({ day: addDays(FIRST_DAY, 20), names: 'Resting heart rate' });
+    expect(entry).toMatchObject({ day: addDays(FIRST_DAY, 20), summary: 'Resting heart rate and steps higher, HRV lower' });
     expect(entry?.label).toMatch(/21 Jan/);
+    expect(viewOf({}, text('nl'), {}, before).history[0]?.summary).toBe('Rusthartslag en stappen hoger, HRV lager');
   });
 
   it('says how many are behind the five it names', () => {
     const before = usualDays(40);
     before[35] = standOutDay(addDays(FIRST_DAY, 35), farOff());
-    expect(viewOf({}, text(), {}, before).history[0]?.names).toMatch(/ and \d more$/);
+    expect(viewOf({}, text(), {}, before).history[0]?.summary).toMatch(/ and \d more$/);
   });
 });
 
 describe('wording', () => {
-  const CLOCK = ['standOut.noValues.clock', 'standOut.notCompared.clock'];
+  const CLOCK = ['standOut.noValues.clock', 'standOut.notCompared.clock', 'standOut.decidedLimits'];
   const keys = Object.keys(allTranslations.en).filter((key) => key.startsWith('standOut.') && !CLOCK.includes(key));
 
   it.each(['en', 'nl'] as const)('never judges, explains or names a cause (%s)', (language) => {

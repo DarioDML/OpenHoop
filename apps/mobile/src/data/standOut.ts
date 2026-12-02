@@ -4,7 +4,7 @@ import { ONGOING_GAP_S } from '@openhoop/core/thresholds';
 import type { DayRecord } from '@openhoop/core';
 
 import { mainNightSpan } from './dailyDerived';
-import { BASELINE_DAYS, MIN_BASELINE_NIGHTS, addDays, baselineAt, baselineValues, mean, metricValue, type Baseline } from './derived';
+import { BASELINE_DAYS, MIN_BASELINE_NIGHTS, addDays, baselineAt, baselineValues, mean, metricValue, shownLoad, type Baseline } from './derived';
 
 export const STAND_OUT_KEYS = ['restingHr', 'hrv', 'respiratoryRate', 'skinTemp', 'spo2', 'asleepH', 'steps', 'load'] as const;
 export type StandOutKey = (typeof STAND_OUT_KEYS)[number];
@@ -120,6 +120,18 @@ export interface NotCompared {
   reason: NotComparedReason;
   /** Own nights or days still missing, for `history`. */
   missing: number;
+  /** What there is so far, for a day that is not over; null otherwise. */
+  soFar: number | null;
+}
+
+/** A value that was compared, whether it stood out or not. */
+export interface StandOutValue {
+  key: StandOutKey;
+  value: number;
+  /** The normal range the rest of the app shows for this day. */
+  range: Baseline | null;
+  /** The usual nights or days it was compared with. */
+  earlier: readonly number[];
 }
 
 export interface StandOutItem {
@@ -140,7 +152,7 @@ export type NoValuesReason = 'none' | 'clock' | 'running' | 'gap';
 export type StandOutState =
   | { kind: 'no-values'; reason: NoValuesReason; notCompared: readonly NotCompared[] }
   | { kind: 'needs-history'; missing: number; notCompared: readonly NotCompared[] }
-  | { kind: 'compared'; items: readonly StandOutItem[]; total: number; compared: readonly StandOutKey[]; notCompared: readonly NotCompared[]; mayStillRun: boolean };
+  | { kind: 'compared'; items: readonly StandOutItem[]; total: number; compared: readonly StandOutKey[]; values: readonly StandOutValue[]; notCompared: readonly NotCompared[]; mayStillRun: boolean };
 
 interface Candidate {
   key: StandOutKey;
@@ -150,14 +162,21 @@ interface Candidate {
 
 export interface StandOutDay {
   day: string;
-  keys: readonly StandOutKey[];
+  found: readonly { key: StandOutKey; direction: StandOutItem['direction'] }[];
   total: number;
+}
+
+export interface QuietDays {
+  quiet: number;
+  judged: number;
 }
 
 export interface StandOutJudge {
   at(index: number): StandOutState;
   /** Days before `before` with something that stood out, newest first. */
   history(before: string): StandOutDay[];
+  /** Of the judged days among the `count` up to and with `index`, how many had nothing that stood out. */
+  quiet(index: number, count?: number): QuietDays;
 }
 
 /** Judges any of `days`, reading each night's recording once. */
@@ -173,11 +192,9 @@ export function standOutJudge(days: readonly DayRecord[]): StandOutJudge {
 
   const problemAt = (index: number, day: DayRecord, key: StandOutKey): Exclude<NotComparedReason, 'history'> | null => {
     if (day.flags.includes(CLOCK_OFFSET)) return 'clock';
+    if (STAND_OUT_SPAN[key] === 'day' && index === days.length - 1) return 'notOver';
     if (metricValue(day, key) === null) return 'none';
-    if (STAND_OUT_SPAN[key] === 'day') {
-      if (index === days.length - 1) return 'notOver';
-      return day.flags.includes(PARTIAL_DAY) ? 'gap' : null;
-    }
+    if (STAND_OUT_SPAN[key] === 'day') return day.flags.includes(PARTIAL_DAY) ? 'gap' : null;
     if (key === 'asleepH' && day.sleep.periods.some((p) => !p.nap && p.source === 'manual')) return 'typed';
     const night = nightAt(index);
     if (night === 'open') return 'notOver';
@@ -207,11 +224,11 @@ export function standOutJudge(days: readonly DayRecord[]): StandOutJudge {
       const problem = problemAt(index, day, key);
       const value = metricValue(day, key);
       if (problem !== null || value === null) {
-        notCompared.push({ key, reason: problem ?? 'none', missing: 0 });
+        notCompared.push({ key, reason: problem ?? 'none', missing: 0, soFar: problem === 'notOver' && STAND_OUT_SPAN[key] === 'day' ? (key === 'load' ? shownLoad(days, index).value : value) : null });
         continue;
       }
       const earlier = earlierValues(index, day, key);
-      if (earlier.length < MIN_BASELINE_NIGHTS) notCompared.push({ key, reason: 'history', missing: MIN_BASELINE_NIGHTS - earlier.length });
+      if (earlier.length < MIN_BASELINE_NIGHTS) notCompared.push({ key, reason: 'history', missing: MIN_BASELINE_NIGHTS - earlier.length, soFar: null });
       else candidates.push({ key, value, earlier });
     }
     if (candidates.length === 0) return nothingCompared(notCompared);
@@ -225,7 +242,8 @@ export function standOutJudge(days: readonly DayRecord[]): StandOutJudge {
       const beyond = earlier.filter((v) => (direction === 'above' ? v < value : v > value)).length;
       return [{ key, span: STAND_OUT_SPAN[key], direction, value, range, beyond, of: earlier.length, distance }];
     });
-    return { kind: 'compared', items, total, compared: candidates.map((c) => c.key), notCompared, mayStillRun: nightAt(index) === 'fresh' };
+    const values = candidates.map(({ key, value, earlier }) => ({ key, value, range: baselineAt(days, index, key), earlier }));
+    return { kind: 'compared', items, total, compared: candidates.map((c) => c.key), values, notCompared, mayStillRun: nightAt(index) === 'fresh' };
   };
 
   const history = (before: string): StandOutDay[] => {
@@ -234,12 +252,24 @@ export function standOutJudge(days: readonly DayRecord[]): StandOutJudge {
       const day = days[i];
       if (day === undefined || day.day >= before) continue;
       const state = at(i);
-      if (state.kind === 'compared' && state.total > 0) out.push({ day: day.day, keys: state.items.map((item) => item.key), total: state.total });
+      if (state.kind === 'compared' && state.total > 0) out.push({ day: day.day, found: state.items.map(({ key, direction }) => ({ key, direction })), total: state.total });
     }
     return out;
   };
 
-  return { at, history };
+  const quiet = (index: number, count = BASELINE_DAYS): QuietDays => {
+    let judged = 0;
+    let calm = 0;
+    for (let i = Math.max(0, index - count + 1); i <= index; i++) {
+      const state = at(i);
+      if (state.kind !== 'compared') continue;
+      judged++;
+      if (state.total === 0) calm++;
+    }
+    return { quiet: calm, judged };
+  };
+
+  return { at, history, quiet };
 }
 
 function nothingCompared(notCompared: readonly NotCompared[]): StandOutState {

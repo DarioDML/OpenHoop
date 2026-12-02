@@ -8,6 +8,7 @@ import {
   nightStateAt,
   standOutAt,
   standOutHistory,
+  standOutJudge,
   type NotComparedReason,
   type StandOutItem,
   type StandOutKey,
@@ -67,6 +68,7 @@ describe('what stood out on a day', () => {
     const state = judged({});
     expect(items(state)).toEqual([]);
     expect(compared(state)).toEqual(STAND_OUT_KEYS);
+    expect(comparedState(state).values.map((v) => v.key)).toEqual(STAND_OUT_KEYS);
     expect(state.notCompared).toEqual([]);
   });
 
@@ -212,7 +214,7 @@ describe('the gate', () => {
     expect(judged({ restingHr: 90 }, {}, usualDays(2))).toMatchObject({ kind: 'needs-history', missing: 2 });
     const state = judged({ restingHr: 90 }, {}, usualDays(4));
     expect(compared(state)).toEqual(['steps', 'load']);
-    expect(state.notCompared.find((n) => n.key === 'restingHr')).toEqual({ key: 'restingHr', reason: 'history', missing: 1 });
+    expect(state.notCompared.find((n) => n.key === 'restingHr')).toEqual({ key: 'restingHr', reason: 'history', missing: 1, soFar: null });
   });
 
   it('judges from the night the normal range appears, with a wider margin', () => {
@@ -223,7 +225,7 @@ describe('the gate', () => {
 
   it('lists a value that still needs nights, with how many', () => {
     const before = usualDays(BEFORE).map((d, i) => (i < BEFORE - 2 ? { ...d, spo2: { value: null, reason: 'no-data', coverage: null, algo: d.spo2.algo } } : d));
-    expect(judged({}, {}, before).notCompared).toEqual([{ key: 'spo2', reason: 'history', missing: 2 }]);
+    expect(judged({}, {}, before).notCompared).toEqual([{ key: 'spo2', reason: 'history', missing: 2, soFar: null }]);
   });
 
   it('names a day without values and a day with a wrong clock', () => {
@@ -291,6 +293,26 @@ describe('what is never a finding', () => {
   });
 });
 
+describe('quiet days', () => {
+  it('counts the judged days up to this one that had nothing', () => {
+    const days = usualDays(BEFORE + 2);
+    days[BEFORE - 3] = standOutDay(addDays(FIRST_DAY, BEFORE - 3), { restingHr: 70 });
+    expect(standOutJudge(days).quiet(BEFORE, 10)).toEqual({ quiet: 9, judged: 10 });
+    expect(standOutJudge(days).quiet(0)).toEqual({ quiet: 0, judged: 0 });
+  });
+});
+
+describe('the newest day', () => {
+  it('keeps what its steps and Load are so far', () => {
+    const day = standOutDay(DAY, { steps: 4321 }, { load: { value: null, reason: null, coverage: null, algo: 'load' }, loadSoFar: 6.3 }, { end: 12 });
+    const state = standOutAt([...usualDays(BEFORE), day], BEFORE);
+    expect(state.notCompared).toEqual([
+      { key: 'steps', reason: 'notOver', missing: 0, soFar: 4321 },
+      { key: 'load', reason: 'notOver', missing: 0, soFar: 6.3 },
+    ]);
+  });
+});
+
 describe('history', () => {
   it('lists earlier days with findings, newest first, and never the day itself', () => {
     const days = usualDays(60);
@@ -298,7 +320,7 @@ describe('history', () => {
     days[50] = standOutDay(addDays(FIRST_DAY, 50), { hrv: 10, respiratoryRate: 20 });
     expect(standOutHistory(days, addDays(FIRST_DAY, 59)).map((d) => d.day)).toEqual([addDays(FIRST_DAY, 50), addDays(FIRST_DAY, 40)]);
     expect(standOutHistory(days, addDays(FIRST_DAY, 50)).map((d) => d.day)).toEqual([addDays(FIRST_DAY, 40)]);
-    expect(standOutHistory(days, addDays(FIRST_DAY, 59))[0]).toMatchObject({ keys: expect.arrayContaining(['hrv', 'respiratoryRate']), total: 2 });
+    expect(standOutHistory(days, addDays(FIRST_DAY, 59))[0]).toMatchObject({ found: expect.arrayContaining([{ key: 'hrv', direction: 'below' }, { key: 'respiratoryRate', direction: 'above' }]), total: 2 });
   });
 });
 
