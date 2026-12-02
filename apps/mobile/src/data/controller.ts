@@ -62,8 +62,11 @@ import {
   deleteSymptom,
   emptyCycleData,
   insertPeriod,
+  importSamples,
   loadCycleData,
+  lockAfterSync,
   needsLockProbe,
+  parseSampleCsv,
   probeLock,
   readDeviceInformation,
   latestBandStatus,
@@ -263,6 +266,7 @@ import {
 } from './notificationState';
 import { expoNotifier, type Notifier, type PermissionState } from './notifier';
 import { otherSleepSpans, recomputeFrom, type SleepEditRequest, type EditableSleep } from './sleepEditForm';
+import type { SampleFile, SampleFilesResult } from './sampleFiles';
 import { vendorFrom } from './vendorExport/preview';
 import { parseVendorSources } from './vendorExport/sources';
 import type { FileReport } from './vendorExport/parse';
@@ -389,6 +393,7 @@ interface Connection {
   session: Session;
   deviceId: number;
   heldChunk: HeldChunk | null;
+  released: boolean;
 }
 
 interface TransferPages {
@@ -1194,7 +1199,7 @@ export class AppController {
         this.connection = 'disconnected';
         this.patchDevice();
       });
-      const conn: Connection = { transport: logged, session, deviceId: row.id, heldChunk: null };
+      const conn: Connection = { transport: logged, session, deviceId: row.id, heldChunk: null, released: false };
       this.conn = conn;
       if ((await store.getSetting(ecgCleanupKey(row.id))) === '1' && (await stopEcg(session))) {
         await store.setSetting(ecgCleanupKey(row.id), '');
@@ -1237,6 +1242,7 @@ export class AppController {
     try {
       const result = await probeLock(conn.session);
       conn.heldChunk = result.heldChunk;
+      conn.released = result.sawHistory;
       this.lockState = result.state;
       await this.requireApp().store.setSetting(this.lockKey(conn.deviceId), result.state);
       this.backlogPages = result.pagesBehind;
@@ -1328,17 +1334,19 @@ export class AppController {
         deviceId,
         heldChunk,
         signal: quiet?.signal,
+        released: conn.released,
         onProgress: (progress) => this.onTransferProgress(progress, backlogRecords, pages),
       });
       const transferMs = Date.now() - startedAt;
       saved = result.samples;
       this.lastSyncCounts = { saved, discarded: result.discardedBeforeOwner };
-      if (result.stoppedBy === 'locked') {
-        this.lockState = 'locked';
-        await store.setSetting(this.lockKey(deviceId), 'locked');
-      } else if (result.stoppedBy === 'complete') {
-        this.backlogPages = 0;
+      conn.released = conn.released || result.chunks > 0;
+      const lockState = lockAfterSync(this.lockState, result);
+      if (lockState !== this.lockState) {
+        this.lockState = lockState;
+        await store.setSetting(this.lockKey(deviceId), lockState);
       }
+      if (result.stoppedBy === 'complete') this.backlogPages = 0;
       const computeStarted = Date.now();
       await this.recompute(deviceId, previousNewest === null ? null : previousNewest - INCREMENTAL_RECOMPUTE_BACK_S);
       await this.pruneRaw();
@@ -2207,6 +2215,38 @@ export class AppController {
     this.userDataChain = run.then(() => undefined);
     return run;
   };
+
+  importSampleFiles = (files: SampleFile[]): Promise<SampleFilesResult | null> =>
+    this.exclusive(async () => {
+      try {
+        const row = this.deviceRow;
+        if (this.snapshot.settings.dataSource !== 'band' || row === null) throw new AppError('error.noBandPaired');
+        const { store } = this.requireApp();
+        const total: SampleFilesResult = { added: 0, present: 0, skipped: 0 };
+        let from: number | null = null;
+        for (const file of files) {
+          const parsed = parseSampleCsv(file.text, nowSeconds());
+          const done = await importSamples(store, row.id, parsed.rows);
+          total.added += done.added;
+          total.present += done.present;
+          total.skipped += parsed.invalid + done.beforeOwner + done.afterNewest;
+          if (done.range !== null) from = from === null ? done.range.from : Math.min(from, done.range.from);
+        }
+        if (from !== null) {
+          try {
+            await this.recompute(row.id, from - INCREMENTAL_RECOMPUTE_BACK_S);
+          } catch (error) {
+            this.fail(error);
+          } finally {
+            this.patch({ syncProgress: null });
+          }
+        }
+        return total;
+      } catch (error) {
+        this.fail(error);
+        return null;
+      }
+    });
 
   removeVendorData = (): Promise<boolean> => {
     const run = this.userDataChain.then(async () => {
@@ -3282,6 +3322,7 @@ export class AppController {
       saveCuffReading: this.saveCuffReading,
       removeCuffReading: this.removeCuffReading,
       importVendorFiles: this.importVendorFiles,
+      importSampleFiles: this.importSampleFiles,
       removeVendorData: this.removeVendorData,
       savePeriod: this.savePeriod,
       removePeriod: this.removePeriod,

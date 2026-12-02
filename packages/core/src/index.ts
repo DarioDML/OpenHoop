@@ -6,6 +6,8 @@ export type * from './transport';
 export * from './mapping';
 export * from './session';
 export * from './lockProbe';
+export * from './sampleCsv';
+export * from './sampleImport';
 export * from './sync';
 export * from './live';
 export * from './deviceInfo';

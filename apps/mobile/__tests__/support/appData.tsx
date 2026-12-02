@@ -187,6 +187,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     saveJournalNote: async () => true,
     removeJournalNote: async () => true,
     importVendorFiles: async () => null,
+    importSampleFiles: async () => null,
     removeVendorData: async () => true,
     heartRateBetween: async () => [],
     spo2Between: async () => [],

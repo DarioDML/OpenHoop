@@ -4,7 +4,11 @@
 
 From firmware 50.43 the band is publicly reported to withhold history unless it holds a certificate signed by the vendor. OpenHoop does not and will not bypass this: it never tries to capture, replay or forge that certificate, and the commands involved cannot be built in the code. Live heart rate over the standard Bluetooth heart rate profile is reported to keep working on a locked band. The last row of the table in [provenance.md](provenance.md) has the source; it is not verified on our own band.
 
-On a locked band OpenHoop says so and shows no history. The first command to run on a new band is `triage`, which is read-only and reports the firmware version and whether the band releases data.
+On a locked band OpenHoop says so and shows no history. It reads the lock from silence: a band on that firmware that answers a history request with nothing counts as locked, unless it sent history earlier on the same connection. A band that has just sent history can refuse one request while its previous transfer is still open, so OpenHoop then asks once more. A sync that brings history clears the label. The first command to run on a new band is `triage`, which is read-only and reports the firmware version and whether the band releases data.
+
+## Filling a gap from a file
+
+The band hands each stretch of history out once: when another program reads and acknowledges it, OpenHoop cannot get it from the band any more. You → Import, export and donate accepts a CSV with one row per second of band data to fill such a gap. The first line must be `t,hr,rr,steps,skin_temp_c,motion_g,state`: Unix seconds, heart rate in bpm, beat intervals in ms separated by spaces, the band's step counter, skin temperature in °C, movement in g and the band state (`WAKE`, `STILL`, `SLEEP` or `UP`). An empty field means no value. Rows with a value a band cannot report are left out, and so are rows from before the owner-since date. A second that is already stored is never replaced, and a row newer than the newest second the band itself delivered is refused, so it cannot stand in the way of the band's own record. The rows carry no SpO2 reading. The scores of the days they touch are computed again.
 
 ## Haptic alarm
 
