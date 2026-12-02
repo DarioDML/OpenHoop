@@ -16,6 +16,8 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - HRV, resting heart rate, breathing rate, SpO₂ and skin temperature against your normal range
 - Unusual-night notice, 7-night HRV trend, beat quality of every night
 - Morning brief and evening review
+- What stood out: which values of a day were far from your own days, as a direction and a distance, never a verdict
+- One sheet per number that says how it was made, from what, and how certain it is
 
 ## Training
 
@@ -28,6 +30,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 ## Health
 
 - Stress, calories, steps and brisk minutes
+- A guided breathing timer
 - VO₂ max, four healthspan pillars, fitness age and Phenotypic Age
 - Cycle, symptoms and pregnancy
 - Weight and body composition, blood pressure readings you enter from a cuff
@@ -46,7 +49,16 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Heart rate broadcast, find my band, battery and battery pack, wear and charging history
 - Raw optical and motion streams, console log, configuration with undo
 
+## Help
+
+- Common questions with answers checked against the app
+- Guided tours that point at the real controls
+- Report a problem: a prefilled public form, with the exact text shown first
+
 ## Your data, elsewhere
+
+- Copy of your data: one file locked with a passphrase you choose; put it back on a new phone or after a loss. You can ask for a reminder when your last copy gets old
+- A database that cannot be opened is kept, not deleted, so it can be tried again later
 
 - Health Connect and Apple Health, per data type
 - Strava upload through your own API application
@@ -61,8 +73,9 @@ English and Dutch.
 
 - **One band, one wearer.** Used with one MG on firmware 50.43.2.0 and one Android phone. WHOOP 5.0 is untested. WHOOP 4.0 and other devices are not supported.
 - **The data lock.** A band on firmware 50.43 or later is reported to give its history only while its vendor certificate lasts. OpenHoop cannot change that. See [The band](band.md#the-data-lock).
-- **Syncing needs the app.** The band syncs when you pull down or tap Sync, for smart wake, and shortly after an alarm rings. There is no other background sync.
-- **No restore.** You can export your data, but the app cannot read an export back in.
+- **Background sync is Android only.** On Android the band syncs about every two hours when Android allows it, and when you open the app; Samsung and other phones can delay it. An iPhone syncs only while the app is open.
+- **A forgotten passphrase cannot be recovered.** A restore replaces what is on the phone, and days synced after the copy was made are lost.
+- **Android never backs OpenHoop up by itself**, and leaves it out of a transfer to a new phone. Move phones with a copy.
 - **iPhone** is checked only on simulated iPhones with a simulated band.
 - **No store.** You install the app yourself; with a free Apple ID the iPhone app has to be signed again every 7 days.
 - Scores with constants fitted on one wearer, and sleep stages validated on another watch: see [Metrics](metrics.md).

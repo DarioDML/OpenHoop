@@ -6,6 +6,15 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 
 The first release will contain everything in [docs/features.md](docs/features.md).
 
+### New
+
+- **What stood out:** a page and a section on Today with the values of a day that were far from your own days.
+- **Clearer screens:** plain words, every number with its scale or usual range, one sheet per number that says how it was made, and a new palette checked for contrast and colour blindness.
+- **Help:** answers, guided tours and a way to report a problem.
+- **Copy of your data:** a passphrase-locked copy you can put back on a new phone.
+- **Background sync on Android,** with the last day of syncs and the reason for any gap on the band page.
+- **Fill a gap** in band data from a per-second CSV.
+
 ### Better numbers
 
 - **Before the band is on a wrist:** a band still in its box can send a heart rate made of noise. Records with a skin temperature below 15 °C now hold nothing.

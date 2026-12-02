@@ -8,16 +8,22 @@ Read your own WHOOP 5.0 / MG band, on your own phone. OpenHoop talks to the band
 
 > **Keep the official WHOOP app away from the band.** It can update the firmware without asking. From firmware 50.43 the band is reported to give its history only while it holds a certificate signed by the vendor, and OpenHoop does not bypass that. Live heart rate is reported to keep working. [More about the data lock.](docs/band.md#the-data-lock)
 
+| <img src="assets/screenshots/today.png" width="180" alt="Today"> | <img src="assets/screenshots/hrv.png" width="180" alt="HRV"> | <img src="assets/screenshots/stood-out.png" width="180" alt="What stood out"> | <img src="assets/screenshots/copy.png" width="180" alt="Copy of your data"> |
+| :---: | :---: | :---: | :---: |
+| Today | A number and your usual | What stood out | Copy of your data |
+
+Screens from the demo band, with invented data.
+
 ## What it does
 
 - **Sleep:** sleep periods, need and debt, estimated stages, regularity, naps, corrections by hand
 - **Night values:** HRV, resting heart rate, breathing rate, SpO₂, skin temperature, each against your own normal
 - **Scores:** Readiness, Sleep score and Load, all 0 to 100
 - **Training:** live and manual activities, GPS routes, strength sessions, detected workouts, heart rate zones
-- **Health:** stress, VO₂ max, body age, cycle, symptoms, lab results, a PDF report
+- **Health:** what stood out about a day, stress, VO₂ max, body age, cycle, symptoms, lab results, a PDF report
 - **Band:** alarm and smart wake, live heart rate, raw ECG trace (MG), raw motion and optical data, settings
-- **Around it:** journal, coach with your own API key, widgets, Health Connect, Apple Health, Strava upload
-- **Your data:** in an encrypted database on the phone; export it whenever you like
+- **Around it:** journal, help with guided tours, coach with your own API key, widgets, Health Connect, Apple Health, Strava upload, background sync on Android
+- **Your data:** in an encrypted database on the phone; a copy locked with your own passphrase that you can put back on a new phone; export whenever you like
 
 The [full list, with the known limits](docs/features.md).
 
