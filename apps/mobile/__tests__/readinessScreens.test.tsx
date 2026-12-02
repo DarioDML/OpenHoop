@@ -9,6 +9,7 @@ import { ScrollView } from 'react-native';
 
 import { addDays } from '@/data/derived';
 import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
+import { translate } from '@/i18n';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
@@ -203,19 +204,15 @@ describe('Vital page', () => {
   it('the HRV page shows the share of beats set aside', async () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'en', { days: withShare({ value: 0.034, reason: null, coverage: 0.9, algo: ALGO.hrv }) }));
-    const row = within(screen.getByTestId('row-beats-set-aside'));
-    expect(row.getByText('Beats set aside')).toBeTruthy();
-    expect(row.getByText('3%')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('row-beats-set-aside-name'));
-    expect(screen.getByText('Share of heartbeats set aside as artefacts')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('metric-made'));
+    expect(screen.getByTestId('row-beats-set-aside')).toHaveTextContent(/^3.4% of the beats looked unclear and were left out./);
   });
 
   it('the row explains a missing share', async () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'nl', { days: withShare({ value: null, reason: 'low-coverage', coverage: null, algo: ALGO.hrv }) }));
-    expect(within(screen.getByTestId('row-beats-set-aside')).getByText('Weggelaten slagen')).toBeTruthy();
-    expect(screen.getByTestId('row-beats-set-aside-why')).toHaveTextContent('Te weinig signaal');
-    expect(screen.queryByText(/%$/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('metric-made'));
+    expect(screen.getByTestId('row-beats-set-aside')).toHaveTextContent(translate('nl', 'made.left.beatsUnknown'), { exact: false });
   });
 
   it('shows the share only on the HRV page', async () => {

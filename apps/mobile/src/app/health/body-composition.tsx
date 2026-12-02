@@ -32,7 +32,6 @@ import { HealthPage } from '@/ui/health/HealthPage';
 import { LineChart } from '@/ui/LineChart';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { KeyValueRow } from '@/ui/manage/rows';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
 import { spacing, useTheme } from '@/ui/theme';
@@ -398,7 +397,6 @@ export default function BodyCompositionScreen() {
       </Section>
 
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-        <ParityBadge level="D" />
         <AppText variant="caption" muted style={{ flex: 1 }} testID="body-entered-note">
           {t('health.bodyComposition.trend.enteredNote')}
         </AppText>

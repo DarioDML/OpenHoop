@@ -95,7 +95,8 @@ describe('a past day keeps its day', () => {
     await fireEvent.press(screen.getByTestId('range-day'));
     expect(screen.getByTestId('range-label')).toHaveTextContent('Fri 27 Nov');
     const past = days.find((d) => d.day === PAST);
-    expect(screen.getByTestId('health-vital-hrv-sub')).toHaveTextContent(`${Math.round(past?.hrv.value ?? 0)} ms`, { exact: false });
+    expect(screen.getByTestId('health-vital-hrv-value')).toHaveTextContent(`${Math.round(past?.hrv.value ?? 0)}`);
+    expect(screen.getByTestId('health-vital-hrv-unit')).toHaveTextContent('ms');
     await fireEvent.press(screen.getByTestId('health-vital-hrv'));
     expect(mockPush).toHaveBeenLastCalledWith(`/health/vital/hrv?day=${PAST}`);
   });

@@ -21,7 +21,6 @@ import { Chip } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { Ring } from '@/ui/Ring';
 import { Screen } from '@/ui/Screen';
@@ -151,7 +150,6 @@ export default function LiveActivityScreen() {
           <AppText variant="cardTitle" style={{ flex: 1, minWidth: 0 }}>
             {t('activity.live.target.title')}
           </AppText>
-          <ParityBadge level={PARITY.load} />
         </View>
         {targetsHidden ? (
           <AppText variant="label" muted testID="live-target-hidden">

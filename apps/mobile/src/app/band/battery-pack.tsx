@@ -16,7 +16,6 @@ import { LevelNote } from '@/ui/LevelNote';
 import { KeyValueRow } from '@/ui/manage/rows';
 import { CHARGING_REPORT_FRESH_S } from '@/ui/manage/deviceState';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { Ring } from '@/ui/Ring';
 import { Screen } from '@/ui/Screen';
@@ -145,7 +144,6 @@ export default function BatteryPackScreen() {
             <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
               {t('device.pack.reportTitle')}
             </AppText>
-            <ParityBadge level={PARITY.batteryPack} long />
           </View>
           {charge !== null && <KeyValueRow label={t('device.pack.charge')} value={`${charge}${t('unit.percent')}`} testID="pack-report-charge" />}
           {reportedAt !== null && <KeyValueRow label={t('device.pack.reported')} value={formatAgo(t, nowS, reportedAt)} />}

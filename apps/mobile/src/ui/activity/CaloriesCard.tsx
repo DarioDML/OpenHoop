@@ -15,8 +15,6 @@ import { Button } from '@/ui/controls';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { Icon } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
-import { PARITY } from '@/ui/parity';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import type { DayRecord } from '@openhoop/core';
 
@@ -72,7 +70,6 @@ export function CaloriesCard({ day, compact = false }: { day: DayRecord; compact
         <AppText variant="cardTitle">{t('calories.title')}</AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           {compact && estimate !== null ? <Chip label={t('calories.estimate')} tone="info" /> : null}
-          <ParityBadge level={PARITY.calories} />
         </View>
       </View>
       {estimate === null ? (

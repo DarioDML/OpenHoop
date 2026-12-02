@@ -46,7 +46,6 @@ import { useLayout } from '@/ui/layout';
 import { LevelNote } from '@/ui/LevelNote';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { Section } from '@/ui/Section';
 import { spacing, useTheme } from '@/ui/theme';
@@ -73,7 +72,6 @@ function CardHeader({ title }: { title: string }) {
       <AppText variant="cardTitle">
         {title}
       </AppText>
-      <ParityBadge level={PARITY.bodyAge} />
     </View>
   );
 }
@@ -140,7 +138,6 @@ function FitnessSection({ view, fmt }: { view: FitnessAgeView; fmt: Format }) {
       </ListGroup>
       <MethodCard
         testID="body-age-fitness-method"
-        level={PARITY.bodyAge}
         title={t('health.bodyAge.method')}
         lines={[t('health.bodyAge.fitness.method1'), t('health.bodyAge.fitness.method2'), t('health.bodyAge.fitness.method3')]}
       />
@@ -226,7 +223,6 @@ function PhenoSection({ view, fmt }: { view: PhenoAgeView; fmt: Format }) {
       </ListGroup>
       <MethodCard
         testID="body-age-pheno-method"
-        level={PARITY.bodyAge}
         title={t('health.bodyAge.method')}
         lines={[
           t('health.bodyAge.pheno.method1'),
@@ -394,7 +390,7 @@ export default function BodyAgeScreen() {
       <PillarRows pillars={pillars} prefix="body-age-pillar" onOpen={(id) => setOpen({ kind: 'pillar', id })} />
       <FitnessSection view={fitness} fmt={fmt} />
       <PhenoSection view={pheno} fmt={fmt} />
-      <LevelNote level={PARITY.bodyAge} text={t('health.bodyAge.levelNote')} testID="body-age-level" />
+      <LevelNote level={PARITY.bodyAge} text={t('health.bodyAge.levelNote')} target={{ term: 'bodyAge', index: days.length - 1, shown: null }} title={t('made.row.one')} testID="body-age-level" />
       <PillarSheets open={open} onChange={setOpen} />
     </HealthPage>
   );

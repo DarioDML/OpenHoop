@@ -10,7 +10,7 @@
   "device.batteryPack": "Batterijpack",
   "device.firmwareTitle": "Updates zijn geblokkeerd",
   "device.firmwareBody": "Firmware-updates kunnen het dataformaat veranderen. Deze app werkt de firmware nooit bij.",
-  "device.flags.levelD": "Niveau D: configuratie zoals gelezen van de band. Aan is 1 en uit is 2, zoals de band ze meldt.",
+  "device.flags.levelD": "Configuratie zoals gelezen van de band. Aan is 1 en uit is 2, zoals de band ze meldt.",
   "device.pack.title": "Batterijpack",
   "device.pack.body": "Als een batterijpack de band oplaadt, geeft de band door wat de pack meldt. OpenHoop toont de laatste melding uit een synchronisatie. Het uitlezen van de pack is experimenteel.",
   "device.pack.bandBattery": "Bandbatterij",

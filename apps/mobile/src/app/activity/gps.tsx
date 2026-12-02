@@ -37,8 +37,6 @@ import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
-import { PARITY } from '@/ui/parity';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { goBack } from '@/ui/TopBar';
 
@@ -299,7 +297,6 @@ export default function GpsActivityScreen() {
                     {t('route.live.unavailable')}
                   </AppText>
                 ) : null}
-                <ParityBadge level={PARITY.route} />
               </View>
             </>
           )}

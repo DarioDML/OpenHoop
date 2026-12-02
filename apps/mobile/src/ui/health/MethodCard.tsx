@@ -1,22 +1,19 @@
 import { View } from 'react-native';
 
-import type { ParityLevel } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { spacing, useTheme } from '@/ui/theme';
 
 interface Props {
   title: string;
   lines: readonly string[];
-  level: ParityLevel;
   basis?: string;
   testID?: string;
 }
 
-export function MethodCard({ title, lines, level, basis, testID }: Props) {
+export function MethodCard({ title, lines, basis, testID }: Props) {
   const { colors } = useTheme();
   const { t } = useT();
   return (
@@ -40,7 +37,6 @@ export function MethodCard({ title, lines, level, basis, testID }: Props) {
         </AppText>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-        <ParityBadge level={level} />
         <AppText variant="caption" muted style={{ flex: 1 }} testID={testID ? `${testID}-level` : undefined}>
           {t('health.healthspan.levelNote')}
         </AppText>

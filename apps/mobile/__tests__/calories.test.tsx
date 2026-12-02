@@ -84,12 +84,12 @@ describe('calories derivation', () => {
 });
 
 describe('calories tile', () => {
-  it('shows the estimate with its level and label on the dashboard', async () => {
+  it('shows the estimate with its label and no level letter on the dashboard', async () => {
     const expected = caloriesForDay(latest(), BODY, 80, PROFILE).estimate?.totalKcal ?? 0;
     await render(withAppData(<HomeScreen />, 'en', { userData: BODY, profile: PROFILE }));
     expect(screen.getByTestId('tile-calories-value')).toHaveTextContent(formatNumber(expected, 0, 'en'));
     expect(screen.getByText('Estimate')).toBeTruthy();
-    expect(screen.getAllByText('C').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText('C')).toHaveLength(0);
   });
 });
 

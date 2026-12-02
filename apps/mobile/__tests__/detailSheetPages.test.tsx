@@ -258,7 +258,8 @@ describe('Sleep page', () => {
     await show(<SleepScreen />);
     await fireEvent.press(screen.getByTestId('vital-hrv'));
     const value = formatNumber(past.hrv.value ?? 0, 0, 'en');
-    expect(screen.getByTestId('detail-value')).toHaveTextContent(`${value} ms`);
+    expect(screen.getByTestId('detail-value')).toHaveTextContent(value);
+    expect(within(screen.getByTestId('about-shown')).getByText('ms')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('detail-last7-chart').props.accessibilityLabel).toMatch(new RegExp(`${formatWeekday(past.day, 'en')} ${value}$`)));
     await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith(`/health/vital/hrv?day=${past.day}`);

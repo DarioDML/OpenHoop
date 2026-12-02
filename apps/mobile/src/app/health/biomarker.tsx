@@ -19,7 +19,6 @@ import { useLayout } from '@/ui/layout';
 import { LineChart } from '@/ui/LineChart';
 import { KeyValueRow } from '@/ui/manage/rows';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { Section } from '@/ui/Section';
 import { spacing, useTheme } from '@/ui/theme';
 
@@ -185,7 +184,6 @@ export default function BiomarkerScreen() {
           </AppText>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-          <ParityBadge level="D" />
           <AppText variant="caption" muted style={{ flex: 1 }} testID="biomarker-entered-note">
             {t('health.biomarker.enteredNote')}
           </AppText>

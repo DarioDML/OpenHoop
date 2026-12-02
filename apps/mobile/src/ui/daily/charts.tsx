@@ -7,9 +7,7 @@ import { formatNumber, formatShortDay } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { LineChart } from '@/ui/LineChart';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { spacing } from '@/ui/theme';
-import type { ParityLevel } from '@/data/types';
 
 interface TrendCardProps {
   title: string;
@@ -17,7 +15,6 @@ interface TrendCardProps {
   pick: (day: DayRecord) => number | null;
   decimals: number;
   minSpan: number;
-  level?: ParityLevel;
   color?: string;
   band?: { low: number; high: number } | null;
   unit?: string;
@@ -25,7 +22,7 @@ interface TrendCardProps {
   height?: number;
 }
 
-export function TrendCard({ title, slice, pick, decimals, minSpan, level, color, band = null, unit, testID, height }: TrendCardProps) {
+export function TrendCard({ title, slice, pick, decimals, minSpan, color, band = null, unit, testID, height }: TrendCardProps) {
   const { t, language } = useT();
   const values = slice.map(pick);
   const average = mean(values);
@@ -38,7 +35,6 @@ export function TrendCard({ title, slice, pick, decimals, minSpan, level, color,
           <AppText variant="bodyStrong" style={{ flexShrink: 1 }}>
             {title}
           </AppText>
-          {level ? <ParityBadge level={level} /> : null}
         </View>
         {average !== null ? (
           <AppText variant="label" muted numeric testID={`avg-${testID}`}>

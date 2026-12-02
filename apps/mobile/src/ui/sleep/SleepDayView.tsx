@@ -360,13 +360,20 @@ function SleepNeedCard({ days, index, day }: DayProps): ReactElement {
   const debt = day.sleep.debt.value;
   const pastDay = pastDayOf(days, index);
   const href = withDay('/sleep/need', pastDay);
+  const { detail } = useExplain();
+  const target: ExplainTarget = { term: 'sleepNeed', index, shown: { value: need === null ? null : formatHm(need), unit: null, reason: day.sleep.need.reason }, href };
   return (
     <Card href={href} testID="link-need" accessibilityLabel={pastDay === null ? t('sleepHome.needTitle') : termName('sleepNeed', t)} style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }}>
         <AppText variant="cardTitle" style={{ flexShrink: 1 }} testID="need-name">
           {t('sleepx.youNeeded')}
         </AppText>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }} testID={need === null ? 'need-total-why' : 'need-total-open'}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={need === null ? t(needReasonKey(day.sleep.need.reason)) : `${t('sleepx.youNeeded')} ${formatHm(need)}`}
+          onPress={() => detail(target)}
+          testID={need === null ? 'need-total-why' : 'need-total-open'}
+          style={({ pressed }) => ({ minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, flexShrink: 1, opacity: pressed ? 0.7 : 1 })}>
           {need === null ? (
             <AppText variant="label" muted testID="need-total-reason" style={{ flexShrink: 1, textAlign: 'right' }}>
               {t(needReasonKey(day.sleep.need.reason))}
@@ -377,7 +384,7 @@ function SleepNeedCard({ days, index, day }: DayProps): ReactElement {
             </Num>
           )}
           <Icon name="chevronRight" size={16} color={colors.textMuted} />
-        </View>
+        </Pressable>
       </View>
       {breakdown !== null ? (
         <>
@@ -580,8 +587,8 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
       <SleepTonightCard days={days} index={index} />
       <SleepEditRow day={day.day} />
       <CoachAsk question={question()} testID="sleep-coach" />
-      <LevelNote level={PARITY.sleepScore} text={t('sleepHome.level')} testID="sleep-level" />
-      <LevelNote level={PARITY.stages} text={t('lastNight.level')} testID="last-night-level" />
+      <LevelNote level={PARITY.sleepScore} text={t('sleepHome.level')} target={{ term: 'sleepScore', index, shown: null }} testID="sleep-level" />
+      <LevelNote level={PARITY.stages} text={t('lastNight.level')} target={{ term: 'stages', index, shown: null }} title={t('made.row.stages')} testID="last-night-level" />
     </>
   );
 }

@@ -241,10 +241,9 @@ export default function Vo2maxScreen() {
       <AppText variant="body" muted>
         {t('health.vo2max.body')}
       </AppText>
-      <LevelNote level={PARITY.vo2max} text={t('health.vo2max.levelNote')} testID="vo2-level" />
+      <LevelNote level={PARITY.vo2max} text={t('health.vo2max.levelNote')} target={{ term: 'vo2max', index: days.length - 1, shown: null }} title={t('made.row.one')} testID="vo2-level" />
       <MethodCard
         testID="vo2-method"
-        level={PARITY.vo2max}
         title={t('health.vo2max.method.title')}
         lines={[
           t('health.vo2max.derivation'),

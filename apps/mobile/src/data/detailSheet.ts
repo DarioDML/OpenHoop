@@ -45,6 +45,7 @@ export interface DetailPoint {
 
 export interface DetailContent {
   value: string | null;
+  number: number | null;
   unit: UnitKey | null;
   typical?: DetailTypical;
   band?: Range;
@@ -325,6 +326,7 @@ export function detailFor(term: TermId, days: readonly DayRecord[], index: numbe
   const shownIn = last7.filter((p): p is DetailPoint & { value: number } => p.value !== null);
   const content: DetailContent = {
     value: value === null ? null : format(value, spec.shape, ctx.language),
+    number: value,
     unit: spec.unit,
     last7,
     history: spec.of !== undefined,

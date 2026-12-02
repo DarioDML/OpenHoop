@@ -105,9 +105,9 @@ describe('Band raw data', () => {
     expect(screen.queryByTestId('wear-detect-optical-near')).toBeNull();
   });
 
-  it('carries the Level D badge', async () => {
+  it('says the data is raw, in a word and without the letter', async () => {
     await render(withAppData(<BandRawScreen />));
-    expect(within(screen.getByTestId('raw-level')).getByLabelText(/^Level D/)).toBeTruthy();
+    expect(screen.getByTestId('raw-level').props.accessibilityLabel).toMatch(/^Raw\. /);
   });
 
   it('shows last night as movement, skin temperature and beat-interval traces and exports them', async () => {

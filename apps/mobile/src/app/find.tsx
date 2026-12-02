@@ -20,7 +20,6 @@ import { Pill } from '@/ui/Chip';
 import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { missingStatus } from '@/ui/explain/whyText';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { Screen } from '@/ui/Screen';
 import { SearchField } from '@/ui/SearchField';
 import { spacing } from '@/ui/theme';
@@ -102,7 +101,7 @@ function MetricRow({ entry, item, reading, href }: MetricRowProps) {
   const { t, language } = useT();
   const units = useUnits();
   if (item.term !== null) return <TermMetricRow entry={entry} item={item} term={item.term} reading={reading} href={href} />;
-  return <ListRow testID={`metric-${item.id}`} title={entry.label} subtitle={readingText(reading, t, language, units) ?? entry.sub} right={item.level ? <ParityBadge level={item.level} /> : undefined} href={href} />;
+  return <ListRow testID={`metric-${item.id}`} title={entry.label} subtitle={readingText(reading, t, language, units) ?? entry.sub} href={href} />;
 }
 
 function TermMetricRow({ entry, item, term, reading, href }: MetricRowProps & { term: TermId }) {
@@ -125,7 +124,6 @@ function TermMetricRow({ entry, item, term, reading, href }: MetricRowProps & { 
       subtitle={value ?? reason()}
       right={
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          {item.level ? <ParityBadge level={item.level} /> : null}
           <IconButton icon="info" label={t('explain.whatIs', { name: entry.label })} onPress={() => (why ? explain.why(target) : explain.about(target))} testID={`metric-${item.id}-about`} />
         </View>
       }

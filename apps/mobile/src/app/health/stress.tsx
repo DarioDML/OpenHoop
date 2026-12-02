@@ -212,7 +212,7 @@ export default function StressScreen() {
           {t('stress.methodBody')}
         </AppText>
       </Card>
-      <LevelNote level={PARITY.stress} text={t('stress.disclaimer')} testID="stress-disclaimer" />
+      <LevelNote level={PARITY.stress} text={t('stress.disclaimer')} target={{ term: 'stress', index, shown: null }} title={t('made.row.one')} testID="stress-disclaimer" />
     </HealthPage>
   );
 }

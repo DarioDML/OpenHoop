@@ -10,7 +10,6 @@ import { AppText } from '@/ui/AppText';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { Icon } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { Ring } from '@/ui/Ring';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -68,7 +67,6 @@ export function StepsTile({ steps, goal, href, index }: Props): ReactElement {
       ) : null}
       {steps.source === 'healthConnect' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-          <ParityBadge level="D" />
           <AppText variant="caption" muted style={{ flex: 1 }} testID="steps-card-source">
             {t('steps.fromHealthConnect')}
           </AppText>

@@ -29,7 +29,6 @@ import { MetricName } from '@/ui/explain/MetricName';
 import { Button } from '@/ui/controls';
 import { HeartRateChart } from '@/ui/health/HeartRateChart';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { Screen } from '@/ui/Screen';
 import { ScoreRing } from '@/ui/ScoreRing';
@@ -200,7 +199,6 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
           <AppText variant="cardTitle">
             {termName('heartRate', t)}
           </AppText>
-          <ParityBadge level={PARITY.heartRate} />
         </View>
         {heart === null ? (
           <AppText variant="label" muted testID="detail-hr-loading">
@@ -237,7 +235,6 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
         </Card>
       ) : null}
       <Card tone="outline" style={{ gap: 4 }}>
-        <ParityBadge level={entry.kind === 'detected' ? PARITY.workouts : PARITY.load} long />
         <AppText variant="label" muted>
           {t('activity.details.dayLoad')}
         </AppText>
@@ -289,7 +286,6 @@ function DetailTile({ tile }: { tile: Tile }) {
         <AppText variant="name" numberOfLines={1} style={{ flexShrink: 1 }}>
           {tile.label}
         </AppText>
-        {tile.level !== undefined ? <ParityBadge level={tile.level} /> : null}
       </View>
       {numeric ? (
         <Num size={40} unit={tile.unit} unitSize={18} unitColor={colors.textMuted} testID={tile.valueTestID}>

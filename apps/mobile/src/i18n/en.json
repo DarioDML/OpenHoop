@@ -51,7 +51,6 @@
   "sleep.main": "Night sleep",
   "sleep.nap": "Nap",
   "sleep.summary": "Sleep",
-  "sleep.coverage": "Coverage {pct}%",
   "sleep.noPeriods": "No sleep was recorded for this day.",
   "readiness.screenTitle": "Readiness",
   "readiness.contributions": "What counts",

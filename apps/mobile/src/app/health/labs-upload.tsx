@@ -29,7 +29,6 @@ import { CenteredIntro } from '@/ui/health/CenteredIntro';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { markerName } from '@/ui/health/labsText';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { spacing, useTheme } from '@/ui/theme';
 
 function today(): string {
@@ -272,7 +271,6 @@ export default function LabsUploadScreen() {
           />
 
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-            <ParityBadge level="D" />
             <AppText variant="caption" muted style={{ flex: 1 }} testID="labs-upload-entered-note">
               {t('health.labsUpload.enteredNote')}
             </AppText>

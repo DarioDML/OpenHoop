@@ -19,16 +19,18 @@ import { useWeightKg } from '@/data/useWeight';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
+import { formatNumber } from '@/lib/format';
 import { openTab } from '@/lib/openTab';
 import { unitText, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
-import { CalculationCard } from '@/ui/calculation/CalculationCard';
 import { Card } from '@/ui/Card';
-import { Chip } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
 import { useLayout } from '@/ui/layout';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
+import { levelWord } from '@/ui/levelWord';
+import { ReadinessScale } from '@/ui/readiness/ReadinessScale';
+import { UsualBar } from '@/ui/UsualBar';
+import { usualSentence } from '@/ui/usualText';
 import { Sheet } from '@/ui/Sheet';
 import { stageTotalS } from '@/ui/StageSplit';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -37,6 +39,7 @@ import { detailHref, detailLinkLabel, partName } from './detailLink';
 import { LONG_WAKE_S, Last7Card, SectionCard, StageTiming, WakeTimes, ZoneSources, useDetailSignals } from './DetailSections';
 import { useExplain, type DetailFocus, type ExplainFacts, type ExplainShown, type ExplainTarget } from './ExplainProvider';
 import { ProgressDots } from './ProgressDots';
+import { CertainCard, MadeCard } from './MadeSections';
 import { missingStatus } from './whyText';
 
 interface Props {
@@ -227,13 +230,6 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
       onClose={onClose}
       title={name}
       subtitle={t(termFull(target.term))}
-      badge={
-        level === null ? undefined : (
-          <View testID="detail-level">
-            <ParityBadge level={level} long />
-          </View>
-        )
-      }
       testID="about-sheet"
       scrollRef={scroll}
       onScrollBeginDrag={() => {
@@ -264,14 +260,25 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
                 </AppText>
               )}
             </View>
-            {showTypical ? (
-              <Chip
-                label={t(`detail.range.${typical.kind}.${typical.status ?? 'none'}`, { low: typical.low, high: typical.high })}
-                tone={typical.status === null ? 'neutral' : typical.status === 'within' ? 'positive' : 'warning'}
-                testID="detail-typical"
-              />
-            ) : null}
           </View>
+          {showTypical && content.number !== null && content.band !== undefined && typical.kind === 'normal' ? (
+            <UsualBar
+              value={content.number}
+              usual={content.band}
+              limits={{ low: typical.low, high: typical.high }}
+              surface={colors.sheet}
+              accessibilityLabel={usualSentence(t, typical.status ?? 'within', { low: typical.low, high: typical.high })}
+              testID="detail-usual"
+            />
+          ) : null}
+          {target.term === 'readiness' && content.number !== null && target.label === undefined ? <ReadinessScale value={content.number} /> : null}
+          {showTypical ? (
+            <AppText variant="name" testID="detail-typical">
+              {typical.kind === 'normal' && typical.status !== null
+                ? usualSentence(t, typical.status, { low: typical.low, high: typical.high })
+                : t(`detail.range.${typical.kind}.${typical.status ?? 'none'}`, { low: typical.low, high: typical.high })}
+            </AppText>
+          ) : null}
           {showTypical && typical.targetDiffers ? (
             <AppText variant="caption" muted testID="detail-target-note">
               {t(isToday ? 'detail.targetNote.today' : 'detail.targetNote.day')}
@@ -288,7 +295,27 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
           )}
         </View>
       )}
+      <View testID="detail-what" onLayout={onWhatLayout}>
+        <AppText variant="lead" soft testID="detail-what-card">
+          {t(content.whatItIs, spec.bodyParams)}
+        </AppText>
+      </View>
       {target.facts === undefined ? null : <FactsCard facts={target.facts} />}
+      {target.glossary === true ? null : (
+        <MadeCard
+          term={target.term}
+          index={target.index}
+          method={t(spec.method)}
+          extraLines={target.madeLines}
+          inUse={inUse}
+          basis={inUse?.basis != null ? t(inUse.basis) : basis === null ? null : t(basis)}
+          night={spec.window === 'night'}
+          format={(value) => formatNumber(value, content.unit === 'unit.perMin' || content.unit === 'temperature' || target.term === 'spo2' ? 1 : 0, language)}
+          exportFile={target.exportFile}
+          onChange={choice === null ? null : () => go({ pathname: '/settings/calculation', params: { metric: choice } })}
+        />
+      )}
+      {target.glossary === true ? null : <CertainCard term={target.term} level={level} index={target.index} notes={target.notes ?? []} night={spec.window === 'night'} />}
       {day !== undefined && content.extra === 'stageTiming' && part?.kind === 'stage' ? <StageTiming day={day} stage={part.stage} epochs={epochs} loaded={signals.loaded} /> : null}
       {day !== undefined && content.extra === 'zoneSources' && part?.kind === 'zone' ? <ZoneSources day={day} zone={part.zone} onOpen={go} /> : null}
       {day !== undefined && content.extra === 'wakeTimes' ? <WakeTimes day={day} epochs={epochs} loaded={signals.loaded} /> : null}
@@ -299,13 +326,7 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
           {t('detail.noHistory')}
         </AppText>
       )}
-      <View testID="detail-what" onLayout={onWhatLayout}>
-        <SectionCard title={t('detail.whatItIs')} testID="detail-what-card">
-          <AppText variant="body" soft>
-            {t(content.whatItIs, spec.bodyParams)}
-          </AppText>
-        </SectionCard>
-      </View>
+
       {spec.lists === null ? null : (
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           {spec.lists.map((list) => (
@@ -320,17 +341,18 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
           ))}
         </View>
       )}
-      {choice === null || inUse === null ? null : <CalculationCard option={inUse} onChange={() => go({ pathname: '/settings/calculation', params: { metric: choice } })} />}
-      <SectionCard title={t('detail.measured')} testID="about-level">
-        <AppText variant="label" muted>
-          {t(spec.method)}
-        </AppText>
-        {basis === null ? null : (
-          <AppText variant="caption" muted testID="about-basis">
-            {t('explain.basedOn', { sources: t(basis) })}
+      {target.glossary === true ? (
+        <SectionCard title={t('detail.measured')} testID="about-measured">
+          <AppText variant="label" muted>
+            {t(spec.method)}
           </AppText>
-        )}
-      </SectionCard>
+          {level === null ? null : (
+            <AppText variant="label" soft testID="detail-level">
+              {`${t('level.label', { level })}: ${levelWord(t, level)}. ${t(`made.level.${level}`)}`}
+            </AppText>
+          )}
+        </SectionCard>
+      ) : null}
       {href === null && part?.kind !== 'zone' ? null : (
         <View style={{ flexDirection: narrow ? 'column' : 'row', gap: 10 }} testID="detail-links">
           {href === null ? null : <Button label={linkLabel} onPress={() => go(href)} testID="detail-open" style={narrow ? undefined : { flex: 1 }} />}
@@ -343,9 +365,10 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
         </AppText>
       </Pressable>
       <Pressable accessibilityRole="link" onPress={() => go('/settings/terms')} testID="about-all-terms" style={{ minHeight: 44, justifyContent: 'center' }}>
-        <AppText variant="link">
-          {t('explain.allTerms')}
-        </AppText>
+        <AppText variant="link">{t('explain.allTerms')}</AppText>
+      </Pressable>
+      <Pressable accessibilityRole="link" onPress={() => go('/you/accuracy')} testID="about-accuracy" style={{ minHeight: 44, justifyContent: 'center' }}>
+        <AppText variant="link">{t('made.accuracy')}</AppText>
       </Pressable>
     </Sheet>
   );

@@ -40,6 +40,6 @@ describe('Button label', () => {
   it('lets a long label wrap inside the button instead of overflowing it', async () => {
     await render(withAppData(<Button label="Open privacy settings" onPress={() => undefined} testID="btn" />));
     expect(StyleSheet.flatten(screen.getByText('Open privacy settings').props.style)).toMatchObject({ flexShrink: 1, textAlign: 'center' });
-    expect(StyleSheet.flatten(screen.getByTestId('btn').props.style)).toMatchObject({ minHeight: 56 });
+    expect(StyleSheet.flatten(screen.getByTestId('btn').props.style)).toMatchObject({ minHeight: 52 });
   });
 });

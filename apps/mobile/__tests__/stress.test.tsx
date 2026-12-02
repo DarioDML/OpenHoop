@@ -162,9 +162,9 @@ describe('Stress screen', () => {
 });
 
 describe('metric list', () => {
-  it('lists the latest stress score with level C', async () => {
+  it('lists the latest stress score without a level letter', async () => {
     await render(withAppData(<MetricsScreen />));
-    expect(screen.getByTestId('metric-stress')).toHaveTextContent(`Stress${formatNumber(latestStressScore(days) ?? 0, 1, 'en')}C`);
+    expect(screen.getByTestId('metric-stress')).toHaveTextContent(`Stress${formatNumber(latestStressScore(days) ?? 0, 1, 'en')}`);
   });
 });
 

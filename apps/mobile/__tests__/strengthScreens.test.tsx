@@ -1138,7 +1138,7 @@ describe('home week card', () => {
         userData: { ...defaultUserData(), onboardingDone: true, weeklyPlan: { ...defaultPlan(null), goals: ['strength'], strengthMinutes: goal } },
       });
     await render(withAppData(<WeekCard days={days} index={days.length - 1} />, 'en', withGoal(minutes + 30)));
-    expect(screen.getByTestId('week-strength')).toHaveTextContent(`${minutes}/${minutes + 30} min`);
+    expect(screen.getByTestId('week-strength')).toHaveTextContent(`${minutes} of ${minutes + 30}`);
     expect(screen.queryByTestId('week-load')).toBeNull();
     expect(screen.getByTestId('week-strength-bar')).toBeTruthy();
     expect(screen.queryByTestId('week-strength-seal')).toBeNull();

@@ -26,7 +26,6 @@ import { BarChart } from '@/ui/BarChart';
 import { Card } from '@/ui/Card';
 import { Button, Segmented } from '@/ui/controls';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
 import { MuscleLoadRows, StrengthPage, todayIso, useStrengthLabels } from '@/ui/strength/parts';
@@ -204,7 +203,6 @@ export default function StrengthTrendsScreen() {
           <Section title={t('strength.trends.muscles')}>
             <Card testID="trends-muscles">
               <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>
-                <ParityBadge level="C" />
                 <AppText variant="caption" muted style={{ flex: 1 }}>
                   {t('strength.trends.musclesBody')}
                 </AppText>

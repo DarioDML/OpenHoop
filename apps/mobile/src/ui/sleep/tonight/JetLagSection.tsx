@@ -32,8 +32,6 @@ import { CoachAsk } from '@/ui/CoachAsk';
 import { Icon } from '@/ui/Icon';
 import { ToggleRow } from '@/ui/manage/rows';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
-import { PARITY } from '@/ui/parity';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
 function formState(saved: SavedJetLagPlan | null, history: { bedMinutes: number; wakeMinutes: number } | null, home: string | null): TripForm {
@@ -412,7 +410,6 @@ export function JetLagSection() {
                 {t('jetlag.bothClocks', { home: point(plan.departure, 'home'), dest: point(plan.departure, 'dest') })}
               </AppText>
             </View>
-            <ParityBadge level={PARITY.jetLag} long />
           </Card>
 
           {plan.days.length > 0 ? (

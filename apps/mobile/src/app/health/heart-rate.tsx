@@ -26,7 +26,6 @@ import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
 import { pastDayOf, withDay } from '@/ui/daily/useDayParam';
 import { MetricName } from '@/ui/explain/MetricName';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { Sparkline } from '@/ui/Sparkline';
 import { useLiveHeartRate } from '@/ui/health/useLiveHeartRate';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -318,7 +317,6 @@ export default function HeartRateScreen() {
     <HealthPage
       title={t('health.hr.title')}
       testID="health-heart-rate"
-      right={<ParityBadge level="A" />}
       hero={
         <View style={{ gap: spacing.md }}>
           <LiveHero />

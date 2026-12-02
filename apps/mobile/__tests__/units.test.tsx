@@ -104,9 +104,9 @@ describe('imperial units everywhere a temperature or weight appears', () => {
 
   it('shows the Health skin temperature range numbers in °F', async () => {
     const view = await render(withAppData(<HealthScreen />, 'en', { settings: settings('imperial') }));
-    expect(screen.getByTestId('health-vital-skin-temperature-sub')).toHaveTextContent(/range 9\d[.,]\d–9\d[.,]\d/);
+    expect(screen.getByTestId('health-vital-skin-temperature-line')).toHaveTextContent(/usual 9\d[.,]\d–9\d[.,]\d/i);
     await view.unmount();
     await render(withAppData(<HealthScreen />, 'en', { settings: settings('metric') }));
-    expect(screen.getByTestId('health-vital-skin-temperature-sub')).toHaveTextContent(/range 3\d[.,]\d–3\d[.,]\d/);
+    expect(screen.getByTestId('health-vital-skin-temperature-line')).toHaveTextContent(/usual 3\d[.,]\d–3\d[.,]\d/i);
   });
 });

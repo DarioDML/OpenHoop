@@ -25,9 +25,9 @@ import { Chip, Pill, type ChipTone } from '@/ui/Chip';
 import { NoDataPage, Page } from '@/ui/daily/bits';
 import { METRIC_SLUGS, METRIC_SPECS, VITAL_OF_METRIC, isVitalSlug, metricOfVital, vitalRoute, type MetricSlug, type MetricSpec } from '@/ui/daily/metrics';
 import { withDay } from '@/ui/daily/useDayParam';
-import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
+import { madeTarget as madeOpen, useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { missingStatus } from '@/ui/explain/whyText';
-import { MethodRawSection, type ExportResult, type MethodExport } from '@/ui/health/MethodRawSection';
+import type { ExportResult, MethodExport } from '@/ui/explain/MadeSections';
 import { NightCurveCard, type NightSpan } from '@/ui/health/NightCurveCard';
 import { useNightCurve } from '@/ui/health/useNightCurve';
 import { LevelNote } from '@/ui/LevelNote';
@@ -350,6 +350,8 @@ export default function VitalScreen() {
   })();
   const rangeDelta = rangeMean !== null && previousMean !== null ? display.value(rangeMean) - display.value(previousMean) : null;
 
+  const madeLines = [range === 'day' ? null : t('vital.method.coverageRange', { measured: nights.filter((n) => n.value !== null).length, total }), calcNote].filter((line): line is string => line !== null);
+  const made: ExplainTarget = { ...heroTarget, exportFile, madeLines };
   return (
     <Page
       title={title}
@@ -394,7 +396,7 @@ export default function VitalScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('made.open', { name: title })}
-                    onPress={() => explain.detail(heroTarget)}
+                    onPress={() => explain.detail(madeOpen(made))}
                     testID="metric-made"
                     style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, opacity: pressed ? 0.8 : 1 })}>
                     <Icon name="info" size={18} color={colors.textSoft} />
@@ -485,24 +487,7 @@ export default function VitalScreen() {
         </AppText>
       </Card>
 
-      <MethodRawSection
-        term={spec.term}
-        derived={derived}
-        method={spec.method}
-        level={spec.level}
-        coverage={
-          range !== 'day'
-            ? t('vital.method.coverageRange', { measured: nights.filter((n) => n.value !== null).length, total })
-            : derived?.coverage === null || derived === null
-              ? t('vital.method.coverageNone')
-              : t('vital.method.coverageNight', { percent: formatNumber(Math.round(derived.coverage * 100), 0, language) })
-        }
-        note={calcNote}
-        beats={metric === 'hrv' ? { share: day?.hrvBeatsRejected ?? null, index } : undefined}
-        exportFile={exportFile}
-      />
-
-      <LevelNote level={spec.level} text={t(spec.method)} testID="metric-level" />
+      <LevelNote level={spec.level} text={t(spec.method)} target={made} title={t('made.row.one')} testID="metric-level" />
     </Page>
   );
 }

@@ -244,7 +244,7 @@ describe('Heart-rate dip and sleep bank', () => {
     await waitFor(() => expect(screen.getByTestId('hr-stat-dip')).toHaveTextContent('21%'));
     await fireEvent.press(screen.getByTestId('hr-stat-dip-name'));
     expect(screen.getByTestId('about-sheet')).toHaveTextContent(/How much lower your heart rate was asleep than awake/);
-    expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Baka 2021');
+    expect(screen.getByTestId('about-basis')).toHaveTextContent(/Based on: Baka 2021$/);
   });
 
   it('a rise in heart rate stays a number without a label', async () => {
@@ -265,7 +265,7 @@ describe('Heart-rate dip and sleep bank', () => {
     expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/^Sleep bankLast 14 nights3 h 25 min$/);
     await fireEvent.press(screen.getByTestId('row-sleep-bank-name'));
     expect(screen.getByTestId('about-sheet')).toHaveTextContent(/does not change Sleep need or the Sleep score/);
-    expect(screen.getByTestId('about-basis')).toHaveTextContent('Based on: Kitamura 2016; Rajdev 2013');
+    expect(screen.getByTestId('about-basis')).toHaveTextContent(/Based on: Kitamura 2016; Rajdev 2013$/);
   });
 
   it('says how many nights the bank still needs', async () => {

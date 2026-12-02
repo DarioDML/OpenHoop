@@ -15,7 +15,6 @@ import { Button } from '@/ui/controls';
 import { LineChart } from '@/ui/LineChart';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { StrengthPage, useStrengthLabels } from '@/ui/strength/parts';
 import { spacing, useTheme } from '@/ui/theme';
 
@@ -193,7 +192,6 @@ export default function StrengthExerciseScreen() {
           </>
         )}
         <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>
-          <ParityBadge level="C" />
           <AppText variant="caption" muted style={{ flex: 1 }}>
             {t('strength.exercise.rmNote')}
           </AppText>

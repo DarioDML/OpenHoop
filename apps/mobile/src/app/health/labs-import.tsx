@@ -25,7 +25,6 @@ import { Pill } from '@/ui/Chip';
 import { Button, Field, Segmented, Toggle } from '@/ui/controls';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { markerName } from '@/ui/health/labsText';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { spacing, useTheme } from '@/ui/theme';
 
 type Method = 'device' | 'claude';
@@ -367,7 +366,6 @@ function ReviewList({ rows, dropped, invalid, notice, saving, onChange, onDay, o
       {folded && showOthers ? others.map(card) : null}
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-          <ParityBadge level="D" />
           <AppText variant="caption" muted style={{ flex: 1 }}>
             {t('health.labsImport.review.enteredNote')}
           </AppText>

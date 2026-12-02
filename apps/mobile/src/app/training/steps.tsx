@@ -22,7 +22,6 @@ import { useExplain } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { LevelNote } from '@/ui/LevelNote';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { TargetStepper } from '@/ui/plan/TargetStepper';
 import { weekdayShort } from '@/ui/readiness/format';
@@ -40,7 +39,6 @@ function HealthConnectSource({ entry }: { entry: StepsDay }) {
   const apps = appNameList(entry.origins);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
-      <ParityBadge level="D" />
       <AppText variant="caption" muted style={{ flexShrink: 1 }} testID="steps-today-source">
         {apps.length === 0 ? t('steps.fromHealthConnect') : t('steps.fromHealthConnectApp', { app: apps.join(', ') })}
       </AppText>
@@ -251,7 +249,6 @@ export default function StepsScreen() {
         )}
         {fromHc > 0 ? (
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
-            <ParityBadge level="D" />
             <AppText variant="caption" muted style={{ flex: 1 }} testID="steps-hc-days">
               {t('steps.hcDays', { count: fromHc })}
             </AppText>
@@ -269,7 +266,7 @@ export default function StepsScreen() {
         </AppText>
       ) : null}
 
-      <LevelNote level={PARITY.steps} text={t('stepsScreen.levelNote')} testID="steps-level" />
+      <LevelNote level={PARITY.steps} text={t('stepsScreen.levelNote')} target={{ term: 'steps', index: record === null ? days.length - 1 : days.indexOf(record), shown: null }} title={t('made.row.one')} testID="steps-level" />
     </Screen>
   );
 }

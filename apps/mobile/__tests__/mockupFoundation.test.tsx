@@ -185,10 +185,12 @@ describe('DualLineChart', () => {
 });
 
 describe('LevelNote', () => {
-  it('shows the level badge with its explanation', async () => {
-    await render(withAppData(<LevelNote level="B" text="Fitted model, gap measured." testID="note" />));
-    expect(screen.getByText('Fitted model, gap measured.')).toBeTruthy();
-    expect(screen.getByLabelText(/Level B/)).toBeTruthy();
+  it('shows the level as a word with its explanation, never the letter', async () => {
+    await render(withAppData(<LevelNote level="B" text="Worked out from your nights." testID="note" />));
+    expect(screen.getByText('Worked out from your nights.')).toBeTruthy();
+    expect(screen.getByTestId('note-title')).toHaveTextContent('Worked out');
+    expect(screen.queryByText('B')).toBeNull();
+    expect(screen.queryByLabelText(/Level B/)).toBeNull();
   });
 });
 

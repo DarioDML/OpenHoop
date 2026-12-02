@@ -10,7 +10,7 @@
   "device.batteryPack": "Battery pack",
   "device.firmwareTitle": "Updates are blocked",
   "device.firmwareBody": "Firmware updates can change the data format. This app never updates firmware.",
-  "device.flags.levelD": "Level D: configuration as read from the band. On is 1 and off is 2, as the band reports them.",
+  "device.flags.levelD": "Configuration as read from the band. On is 1 and off is 2, as the band reports them.",
   "device.pack.title": "Battery pack",
   "device.pack.body": "When a battery pack charges the band, the band passes on what the pack reports. OpenHoop shows the last report from a sync. Reading the pack is experimental.",
   "device.pack.bandBattery": "Band battery",

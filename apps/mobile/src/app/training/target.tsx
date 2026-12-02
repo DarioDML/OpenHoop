@@ -218,7 +218,7 @@ export default function LoadTargetScreen() {
         </Card>
       ) : null}
 
-      <LevelNote level={PARITY.load} text={t('loadTarget.levelNote')} testID="target-level" />
+      <LevelNote level={PARITY.load} text={t('loadTarget.levelNote')} target={{ term: 'loadTarget', index: dayIndex === -1 ? days.length - 1 : dayIndex, shown: null }} title={t('made.row.one')} testID="target-level" />
     </Screen>
   );
 }

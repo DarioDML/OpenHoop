@@ -8,6 +8,7 @@ import { createFixtureDays } from '@/data/fixtureSource';
 import { sleepStress } from '@/data/sleepDerived';
 import { TERM_IDS } from '@/data/terms';
 import type { Language } from '@/data/types';
+import { translate } from '@/i18n';
 import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
 import { MetricTile } from '@/ui/MetricTile';
@@ -94,12 +95,12 @@ describe('detail sheet', () => {
     expect(sheet.getByTestId('detail-last7')).toBeTruthy();
   });
 
-  it('tapping a name opens at "What it is"', async () => {
+  it('tapping a name opens at the plain line of what it is', async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear();
     await render(wrap(<MetricName target={hrv} testID="name-hrv" />));
     await fireEvent.press(screen.getByTestId('name-hrv'));
     const what = screen.getByTestId('detail-what');
-    expect(within(what).getByText('What it is')).toBeTruthy();
+    expect(within(what).getByTestId('detail-what-card')).toHaveTextContent(translate('en', 'metricDetail.meaning.hrv'));
     await act(async () => {
       fireEvent(what, 'layout', { nativeEvent: { layout: { x: 0, y: 420, width: 320, height: 90 } } });
     });
@@ -137,10 +138,11 @@ describe('detail sheet', () => {
     expect(mockPush).not.toHaveBeenCalled();
     const sheet = within(screen.getByTestId('about-sheet'));
     expect(within(sheet.getByTestId('about-shown')).getByText(hrvValue)).toBeTruthy();
-    expect(sheet.getByTestId('detail-typical')).toHaveTextContent(/normal range \d+–\d+$/);
+    expect(sheet.getByTestId('detail-typical')).toHaveTextContent(/(Inside|Above|Below) your usual \d+–\d+$/);
+    expect(sheet.getByTestId('detail-usual')).toBeTruthy();
     expect(sheet.getByText('Last 7 nights')).toBeTruthy();
     expect(sheet.getByTestId('detail-last7-caption')).toHaveTextContent(/Shaded = your normal range · \d of \d nights inside it/);
-    expect(sheet.getByTestId('detail-level')).toHaveTextContent('Level B');
+    expect(within(sheet.getByTestId('detail-level-active')).getByText('B')).toBeTruthy();
     await fireEvent.press(sheet.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith('/health/vital/hrv');
     expect(screen.queryByTestId('about-sheet')).toBeNull();
@@ -329,8 +331,9 @@ describe('detail sheet', () => {
     await fireEvent.press(screen.getByTestId('open'));
     const sheet = within(screen.getByTestId('about-sheet'));
     expect(sheet.getByText('Afgelopen 7 nachten')).toBeTruthy();
-    expect(sheet.getByText('Wat het is')).toBeTruthy();
-    expect(sheet.getByTestId('detail-typical')).toHaveTextContent(/normaal|normale/);
+    expect(sheet.getByText('Hoe het is gemaakt')).toBeTruthy();
+    expect(sheet.getByText('Hoe zeker')).toBeTruthy();
+    expect(sheet.getByTestId('detail-typical')).toHaveTextContent(/je gewone/);
   });
 
   it('holds at 360 dp with 1.3x text: the value row wraps and the links stack', async () => {
@@ -339,11 +342,11 @@ describe('detail sheet', () => {
     await fireEvent.press(screen.getByTestId('open'));
     expect(screen.getByTestId('detail-value').props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 });
     const sheet = within(screen.getByTestId('about-sheet'));
-    for (const text of ['Afgelopen 7 nachten', 'Wat het is', 'Hoe het gemeten wordt']) expect(sheet.getByText(text).props.numberOfLines).toBeUndefined();
+    for (const text of ['Afgelopen 7 nachten', 'Hoe het is gemaakt', 'Hoe zeker']) expect(sheet.getByText(text).props.numberOfLines).toBeUndefined();
     for (const header of sheet.getAllByRole('header')) expect(header.props.numberOfLines).toBeUndefined();
     expect(sheet.getByTestId('detail-last7-caption')).toHaveTextContent(/^Gearceerd = je normale bereik/);
     expect(sheet.getByTestId('detail-last7-caption').props.numberOfLines).toBeUndefined();
-    expect(within(sheet.getByTestId('detail-typical')).getByText(/normaal|normale/).props.numberOfLines).toBeUndefined();
+    expect(sheet.getByTestId('detail-typical').props.numberOfLines).toBeUndefined();
     const row = StyleSheet.flatten<ViewStyle>(screen.getByTestId('detail-value-row').props.style);
     expect(row?.flexWrap).toBe('wrap');
     const links = StyleSheet.flatten<ViewStyle>(screen.getByTestId('detail-links').props.style);

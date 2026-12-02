@@ -40,8 +40,6 @@ import { CycleWheel } from '@/ui/health/CycleWheel';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { useLayout } from '@/ui/layout';
 import { LevelNote } from '@/ui/LevelNote';
-import { ParityBadge } from '@/ui/ParityBadge';
-import { PARITY } from '@/ui/parity';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -347,7 +345,6 @@ export default function CycleScreen() {
             </AppText>
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-            <ParityBadge level="D" />
             <AppText variant="caption" muted style={{ flex: 1 }}>
               {t('health.cycle.overview.note')}
             </AppText>
@@ -407,7 +404,6 @@ export default function CycleScreen() {
             {t('health.cycle.timeline.legendPeriod')}
           </AppText>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-            <ParityBadge level={PARITY.skinTemp} />
             <AppText variant="caption" muted style={{ flex: 1 }} testID="cycle-temp-note">
               {t('health.cycle.timeline.legendTemp')}
             </AppText>

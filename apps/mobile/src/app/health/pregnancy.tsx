@@ -21,7 +21,6 @@ import { Icon } from '@/ui/Icon';
 import { LineChart } from '@/ui/LineChart';
 import { ToggleRow } from '@/ui/manage/rows';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
@@ -258,7 +257,6 @@ export default function PregnancyScreen() {
                     <AppText variant="bodyStrong" style={{ flex: 1 }}>
                       {termName(spec.term, t)}
                     </AppText>
-                    <ParityBadge level={spec.level} />
                   </View>
                   <LineChart
                     data={series.map((point) => point.value)}

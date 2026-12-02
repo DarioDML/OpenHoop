@@ -240,7 +240,7 @@ function Detail({ id, pillars, go }: { id: PillarId; pillars: HealthspanPillars;
           {inputs}
         </AppText>
       </Card>
-      <MethodCard testID="pillar-method" level={PARITY.pillars} title={t('health.pillar.method')} lines={[t(method)]} />
+      <MethodCard testID="pillar-method" title={t('health.pillar.method')} lines={[t(method)]} />
     </>
   );
 }
