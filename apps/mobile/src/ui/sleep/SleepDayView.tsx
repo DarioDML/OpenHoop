@@ -58,6 +58,7 @@ import { RegularityCard } from './RegularityCard';
 import { StageLegend, TimeInStage } from './TimeInStage';
 import { useNightHeartRate } from './useNightHeartRate';
 import { useNightStages, type NightStages } from './useNightStages';
+import { GuideTarget } from '@/ui/guide/GuideProvider';
 
 const CONTRIBUTOR_UI: Readonly<Record<ContributorId, { icon: IconName; term: TermId; level?: ParityLevel; testID: string }>> = {
   hoursVsNeed: { icon: 'clock', term: 'hoursVsNeed', level: PARITY.sleep, testID: 'contrib-hours' },
@@ -116,22 +117,24 @@ export function SleepDayHero({ day, index }: { day: DayRecord; index: number }):
         </AppText>
         {edited(day) ? <Chip label={t('sleepx.sourceEdited')} tone="info" small testID="night-edited" /> : null}
       </View>
-      <ScoreRing
-        testID="ring-sleep-score"
-        label={termName('sleepScore', t)}
-        value={sleep.score.value}
-        max={100}
-        reason={sleep.score.reason}
-        color={colors.metric.sleep}
-        numberColor={colors.text}
-        size={200}
-        strokeWidth={10}
-        numberSize={88}
-        scale={t('ring.ofMax', { max: 100 })}
-        tickValue={yesterday}
-        showLabel={false}
-        onExplain={() => detail(target)}
-      />
+      <GuideTarget id="night.score">
+        <ScoreRing
+          testID="ring-sleep-score"
+          label={termName('sleepScore', t)}
+          value={sleep.score.value}
+          max={100}
+          reason={sleep.score.reason}
+          color={colors.metric.sleep}
+          numberColor={colors.text}
+          size={200}
+          strokeWidth={10}
+          numberSize={88}
+          scale={t('ring.ofMax', { max: 100 })}
+          tickValue={yesterday}
+          showLabel={false}
+          onExplain={() => detail(target)}
+        />
+      </GuideTarget>
       <View style={{ alignItems: 'center', gap: 4 }}>
         <Pressable
           accessibilityRole="button"
@@ -577,15 +580,25 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
         })}
       </Card>
 
-      <YourNight day={day} index={index} />
-      <Stages day={day} index={index} stages={stages} />
+      <GuideTarget id="night.asleep">
+        <YourNight day={day} index={index} />
+      </GuideTarget>
+      <GuideTarget id="night.stages">
+        <Stages day={day} index={index} stages={stages} />
+      </GuideTarget>
       <NightHeartRateCard day={day} heart={heart} stages={stages} />
-      <SleepNeedCard days={days} index={index} day={day} />
+      <GuideTarget id="night.need">
+        <SleepNeedCard days={days} index={index} day={day} />
+      </GuideTarget>
       <WeekAsleep days={days} index={index} day={day} />
       <RegularityCard days={days} index={index} />
       <NightVitals days={days} index={index} day={day} />
-      <SleepTonightCard days={days} index={index} />
-      <SleepEditRow day={day.day} />
+      <GuideTarget id="night.tonight">
+        <SleepTonightCard days={days} index={index} />
+      </GuideTarget>
+      <GuideTarget id={['night.edit', 'sleep.editRow']}>
+        <SleepEditRow day={day.day} />
+      </GuideTarget>
       <CoachAsk question={question()} testID="sleep-coach" />
       <LevelNote level={PARITY.sleepScore} text={t('sleepHome.level')} target={{ term: 'sleepScore', index, shown: null }} testID="sleep-level" />
       <LevelNote level={PARITY.stages} text={t('lastNight.level')} target={{ term: 'stages', index, shown: null }} title={t('made.row.stages')} testID="last-night-level" />

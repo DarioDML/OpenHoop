@@ -43,6 +43,7 @@ import { PARITY } from '@/ui/parity';
 import { useSessionLoads } from '@/ui/strength/useSessionLoads';
 import { spacing, useTheme } from '@/ui/theme';
 import { displayedZones } from '@/ui/ZoneBar';
+import { GuideTarget } from '@/ui/guide/GuideProvider';
 
 function withDayParam(pathname: '/training/steps' | '/training/calories' | '/health/heart-rate', day: string | null): Href {
   return day === null ? pathname : { pathname, params: { day } };
@@ -61,7 +62,9 @@ export function DayHeader({ today, explainTarget }: { today: LoadToday; explainT
   const yesterday = today.index > 0 ? toDisplayLoadOrNull(days[today.index - 1]?.load.value ?? null) : null;
   return (
     <View style={{ alignItems: 'center', gap: spacing.sm }}>
-      <LoadRing testID="ring-load-detail" value={today.value} aim={today.aim} caption={caption} reason={today.reason} tick={yesterday} onExplain={() => explain.detail(explainTarget)} />
+      <GuideTarget id="training.load">
+        <LoadRing testID="ring-load-detail" value={today.value} aim={today.aim} caption={caption} reason={today.reason} tick={yesterday} onExplain={() => explain.detail(explainTarget)} />
+      </GuideTarget>
       <Pressable
         testID="load-name"
         accessibilityRole="button"
@@ -74,7 +77,9 @@ export function DayHeader({ today, explainTarget }: { today: LoadToday; explainT
       <AppText variant="label" soft style={{ textAlign: 'center', marginTop: -8 }}>
         {t('term.load.line')}
       </AppText>
-      <TargetPill view={today.view} hidden={today.targetsHidden} past={!today.isToday} marker onPress={() => router.push('/training/target')} testID="load-target-pill" />
+      <GuideTarget id="training.target">
+        <TargetPill view={today.view} hidden={today.targetsHidden} past={!today.isToday} marker onPress={() => router.push('/training/target')} testID="load-target-pill" />
+      </GuideTarget>
       <RingTickLine value={yesterday} past={!today.isLatest} testID="load-tick" />
       {today.soFar && device.lastSyncAt !== null ? (
         <AppText variant="label" soft>
@@ -130,7 +135,9 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
 
       <UndoBar />
       <View style={{ gap: spacing.sm }}>
-        <CapHeader title={t('loadScreen.activities')} />
+        <GuideTarget id={['training.activities', 'training.workouts']}>
+          <CapHeader title={t('loadScreen.activities')} />
+        </GuideTarget>
         {totals.count > 0 ? (
           <AppText variant="label" muted>
             {t('activity.totals', { count: totals.count, time: formatDuration(t, totals.seconds) })}
@@ -160,23 +167,27 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
       ) : null}
       <Button label={t('loadx.addActivity')} variant="secondary" onPress={() => router.push('/activity/add')} testID="training-add-activity" />
 
-      <Card testID="load-zones" style={{ gap: spacing.md }}>
-        <View style={{ gap: 4 }}>
-          <AppText variant="cardTitle" testID="load-zones-title">
-            {t(today.isToday ? 'loadScreen.zones.title' : 'loadScreen.zones.titleDay')}
+      <GuideTarget id="training.zones">
+        <Card testID="load-zones" style={{ gap: spacing.md }}>
+          <View style={{ gap: 4 }}>
+            <AppText variant="cardTitle" testID="load-zones-title">
+              {t(today.isToday ? 'loadScreen.zones.title' : 'loadScreen.zones.titleDay')}
+            </AppText>
+            <AppText variant="label" muted>
+              {t('loadScreen.zones.unit')}
+            </AppText>
+          </View>
+          <ZoneRows zoneSeconds={day.zoneSeconds} index={index} testID="load-zone" />
+          <AppText variant="caption" muted>
+            {t('load.zonesTotal', { time: formatDuration(t, zoneTotal) })}
           </AppText>
-          <AppText variant="label" muted>
-            {t('loadScreen.zones.unit')}
-          </AppText>
-        </View>
-        <ZoneRows zoneSeconds={day.zoneSeconds} index={index} testID="load-zone" />
-        <AppText variant="caption" muted>
-          {t('load.zonesTotal', { time: formatDuration(t, zoneTotal) })}
-        </AppText>
-      </Card>
+        </Card>
+      </GuideTarget>
 
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <StepsTile steps={steps} goal={userData.stepsGoal} href={withDayParam('/training/steps', pastDay)} index={index} />
+        <GuideTarget id="training.steps" style={{ flex: 1 }}>
+          <StepsTile steps={steps} goal={userData.stepsGoal} href={withDayParam('/training/steps', pastDay)} index={index} />
+        </GuideTarget>
         <CaloriesTile day={day} href={withDayParam('/training/calories', pastDay)} index={index} />
       </View>
 

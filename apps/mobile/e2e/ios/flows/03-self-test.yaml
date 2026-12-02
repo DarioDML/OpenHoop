@@ -29,6 +29,10 @@ appId: app.openhoop.mobile
       text: "Run again"
     timeout: 600000
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: selftest-summary
+    direction: DOWN
 - takeScreenshot: 030-self-test
 - copyTextFrom:
     id: selftest-summary

@@ -17,6 +17,7 @@ import { Screen } from '@/ui/Screen';
 import { SearchField } from '@/ui/SearchField';
 import { TopBar } from '@/ui/TopBar';
 import { spacing, useTheme } from '@/ui/theme';
+import { GuideTarget, useGuideSignal } from '@/ui/guide/GuideProvider';
 
 export default function AddActivityScreen() {
   const { t } = useT();
@@ -31,7 +32,9 @@ export default function AddActivityScreen() {
   const shown = ACTIVITY_TYPES.filter((type) => matchesActivitySearch(t(`activity.type.${type}`), query));
   const recent = recentActivityTypes(activities);
 
+  const signal = useGuideSignal();
   const choose = (type: ActivityType): void => {
+    signal('activityAdd.typeChosen');
     setForm(defaultForm(type, Math.floor(Date.now() / 1000), deviceTzOffsetS(new Date())));
     setError(null);
   };
@@ -52,6 +55,7 @@ export default function AddActivityScreen() {
       setFailed(true);
       return;
     }
+    signal('activityAdd.saved');
     router.replace({ pathname: '/activity/details', params: { id: String(id) } });
   };
 
@@ -71,11 +75,24 @@ export default function AddActivityScreen() {
             </View>
           </>
         }
-        footer={<Button label={t('activity.form.save')} onPress={() => void save()} disabled={saving} testID="form-save" />}>
+        footer={
+          <GuideTarget id="activityAdd.save">
+            <Button label={t('activity.form.save')} onPress={() => void save()} disabled={saving} testID="form-save" />
+          </GuideTarget>
+        }>
         <AppText variant="label" muted>
           {t('activity.add.formIntro')}
         </AppText>
-        <ActivityFormFields form={form} onChange={setForm} error={error} />
+        <GuideTarget id="activityAdd.time">
+          <ActivityFormFields
+            form={form}
+            onChange={(next) => {
+              if (next.date !== form.date || next.startTime !== form.startTime || next.endTime !== form.endTime) signal('activityAdd.timeChanged');
+              setForm(next);
+            }}
+            error={error}
+          />
+        </GuideTarget>
         {failed ? (
           <AppText variant="label" color={colors.negative} testID="form-failed">
             {notice === null ? t('activity.form.failed') : t(notice.key, notice.params)}
@@ -126,7 +143,9 @@ export default function AddActivityScreen() {
           {t('activity.add.none')}
         </AppText>
       ) : (
-        <ActivityTypeGrid types={shown} onChoose={choose} testIDPrefix="activity-type" />
+        <GuideTarget id="activityAdd.type">
+          <ActivityTypeGrid types={shown} onChoose={choose} testIDPrefix="activity-type" />
+        </GuideTarget>
       )}
     </Screen>
   );

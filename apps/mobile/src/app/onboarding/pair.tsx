@@ -181,6 +181,7 @@ export default function PairScanScreen() {
       <View style={{ gap: spacing.xs }}>
         <Button label={t('onboarding.pair.help')} variant="tertiary" onPress={() => router.push('/onboarding/official-app')} testID="pair-help" />
         <Button label={t('onboarding.pair.useDemo')} variant="tertiary" onPress={() => void startDemo()} testID="pair-demo" />
+        <Button label={t('onboarding.pair.restore')} variant="tertiary" onPress={() => router.push('/you/copy/restore')} testID="pair-restore" />
       </View>
       <Sheet
         visible={selected !== null}

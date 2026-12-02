@@ -19,6 +19,7 @@ import { Card } from '@/ui/Card';
 import { Button, RadioRow, Segmented } from '@/ui/controls';
 import { Callout } from '@/ui/daily/bits';
 import { fitsSideBySide, useLayout } from '@/ui/layout';
+import { GuideTarget, useGuideSignal } from '@/ui/guide/GuideProvider';
 import { ToggleRow } from '@/ui/manage/rows';
 import { Num } from '@/ui/Num';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -77,7 +78,13 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const { alarm, alarmActions, device, days, userData } = useAppData();
   const [edit, setEdit] = useState<AlarmPlan | null>(() => (fromPlanner === null || (alarm.plan.enabled && alarm.plan.minutes === fromPlanner) ? null : { ...alarm.plan, enabled: true, minutes: fromPlanner }));
   const draft = edit ?? alarm.plan;
-  const setDraft = (change: (plan: AlarmPlan) => AlarmPlan): void => setEdit(change(draft));
+  const signal = useGuideSignal();
+  const setDraft = (change: (plan: AlarmPlan) => AlarmPlan): void => {
+    const next = change(draft);
+    if (next.enabled && !draft.enabled) signal('alarm.enabled');
+    if (next.minutes !== draft.minutes) signal('alarm.changed');
+    setEdit(next);
+  };
   const [saving, setSaving] = useState(false);
   const [ringing, setRinging] = useState(false);
   const nowS = Math.floor(Date.now() / 1000);
@@ -90,6 +97,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
     try {
       await alarmActions.save(draft);
       setEdit(null);
+      signal('alarm.saved');
     } finally {
       setSaving(false);
     }
@@ -147,7 +155,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
 
   return (
     <View testID="sleep-alarm" style={{ gap: spacing.md }}>
-        <View style={{ alignItems: 'center', gap: spacing.sm, opacity: draft.enabled ? 1 : 0.6 }}>
+        <GuideTarget id="alarm.time" style={{ alignItems: 'center', gap: spacing.sm, opacity: draft.enabled ? 1 : 0.6 }}>
           <Num size={96} testID="alarm-time" adjustsFontSizeToFit>
             {time}
           </Num>
@@ -160,7 +168,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
             {stepper(STEP_MIN, '+', 'alarm-later', t('alarm.later'))}
             {stepper(HOUR_MIN, '»', 'alarm-hour-later', t('alarm.hourLater'))}
           </View>
-        </View>
+        </GuideTarget>
       {edit !== null && fromPlanner !== null && edit.minutes === fromPlanner ? (
         <AppText variant="label" muted testID="alarm-from-planner">
           {t('alarmx.fromPlanner')}
@@ -173,9 +181,11 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
         </AppText>
       ) : null}
 
+      <GuideTarget id="alarm.enabled">
       <Card style={{ paddingVertical: spacing.xs }}>
         <ToggleRow title={t('alarm.enabled')} subtitle={t('sleepx.alarmIntro')} value={draft.enabled} onChange={(enabled) => setDraft((plan) => ({ ...plan, enabled }))} testID="alarm-enabled" />
       </Card>
+      </GuideTarget>
 
       <AppText variant="section" accessibilityRole="header" style={{ marginTop: spacing.sm }}>
         {t('alarmx.type')}
@@ -270,7 +280,9 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
           testID="alarm-test"
           style={actionsStacked ? undefined : { flex: 1.6 }}
         />
-        <Button label={saving ? t('alarm.saving') : t('common.save')} onPress={() => void save()} disabled={busy || samePlan(draft, alarm.plan)} testID="alarm-save" style={actionsStacked ? undefined : { flex: 1 }} />
+        <GuideTarget id="alarm.save" style={actionsStacked ? undefined : { flex: 1 }}>
+          <Button label={saving ? t('alarm.saving') : t('common.save')} onPress={() => void save()} disabled={busy || samePlan(draft, alarm.plan)} testID="alarm-save" />
+        </GuideTarget>
       </View>
 
       <Card testID="alarm-status" style={{ gap: 6 }}>

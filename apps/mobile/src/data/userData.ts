@@ -19,9 +19,9 @@ export type JournalAnswer = boolean | number;
 export const DASHBOARD_TILES = ['hrv', 'restingHr', 'steps', 'respiratoryRate', 'spo2', 'skinTemp', 'sleepDebt', 'calories', 'wearTime'] as const;
 export type DashboardTile = (typeof DASHBOARD_TILES)[number];
 
-export const HOME_SECTIONS = ['brief', 'summary', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard'] as const;
+export const HOME_SECTIONS = ['brief', 'stoodOut', 'summary', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard'] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
-export const HOME_LAYOUT_VERSION = 1;
+export const HOME_LAYOUT_VERSION = 2;
 const FORMER_DEFAULT_SECTIONS: readonly HomeSection[] = ['summary', 'brief', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard'];
 
 export const GOALS = ['performance', 'sleep', 'longevity', 'stress', 'strength', 'cycle', 'recovery', 'fitness', 'health'] as const;
@@ -105,6 +105,8 @@ export interface UserData {
   cuffLog: boolean;
   pregnancyPrefs: PregnancyPrefs;
   weightGoalKg: number | null;
+  /** Null until the wearer has chosen. */
+  backgroundSync: boolean | null;
 }
 
 export const DEFAULT_DASHBOARD: DashboardTile[] = ['hrv', 'restingHr', 'steps', 'respiratoryRate'];
@@ -146,6 +148,7 @@ export function defaultUserData(): UserData {
     cuffLog: false,
     pregnancyPrefs: defaultPregnancyPrefs(),
     weightGoalKg: null,
+    backgroundSync: null,
   };
 }
 
@@ -237,6 +240,13 @@ function parseWindDown(value: Json | undefined): UserData['windDown'] {
   return at === null || bed === null ? null : { at, bed };
 }
 
+/** Layouts saved before "What stood out" existed get it as the second section, after the brief; it can be hidden like any other. */
+function withStoodOut(saved: readonly HomeSection[], version: number | null): HomeSection[] {
+  if ((version !== null && version >= 2) || saved.includes('stoodOut')) return [...saved];
+  const at = saved.indexOf('brief') + 1;
+  return [...saved.slice(0, at), 'stoodOut', ...saved.slice(at)];
+}
+
 export function layoutVersionOf(record: Readonly<Record<string, Json>>): number | null {
   return wholeNumberIn(record.homeLayoutVersion, 1, Number.MAX_SAFE_INTEGER);
 }
@@ -256,7 +266,7 @@ export function parseUserData(raw: string | null): UserData {
   const previous = Array.isArray(parsed.previousDashboardTiles) ? listOf(parsed.previousDashboardTiles, DASHBOARD_TILES) : null;
   const saved = listOf(parsed.homeSections, HOME_SECTIONS);
   const layoutVersion = layoutVersionOf(parsed);
-  const sections = layoutVersion === null && saved.join() === FORMER_DEFAULT_SECTIONS.join() ? base.homeSections : saved;
+  const sections = layoutVersion === null && saved.join() === FORMER_DEFAULT_SECTIONS.join() ? base.homeSections : withStoodOut(saved, layoutVersion);
   const previousSections = Array.isArray(parsed.previousHomeSections) ? listOf(parsed.previousHomeSections, HOME_SECTIONS) : null;
   return {
     name: textOrNull(parsed.name, 40),
@@ -270,7 +280,7 @@ export function parseUserData(raw: string | null): UserData {
     dashboardTiles: tiles.length > 0 ? tiles : base.dashboardTiles,
     previousDashboardTiles: previous && previous.length > 0 ? previous : null,
     homeSections: Array.isArray(parsed.homeSections) ? sections : base.homeSections,
-    homeLayoutVersion: layoutVersion ?? HOME_LAYOUT_VERSION,
+    homeLayoutVersion: Math.max(layoutVersion ?? HOME_LAYOUT_VERSION, HOME_LAYOUT_VERSION),
     previousHomeSections: previousSections,
     notifications: {
       enabled: notifications.enabled === true,
@@ -305,6 +315,7 @@ export function parseUserData(raw: string | null): UserData {
     cuffLog: parsed.cuffLog === true,
     pregnancyPrefs: parsePregnancyPrefs(parsed.pregnancyPrefs),
     weightGoalKg: numberIn(parsed.weightGoalKg, 25, 300),
+    backgroundSync: typeof parsed.backgroundSync === 'boolean' ? parsed.backgroundSync : null,
   };
 }
 

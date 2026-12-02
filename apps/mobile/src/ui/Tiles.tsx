@@ -6,6 +6,8 @@ import { openTab } from '@/lib/openTab';
 import { AppText, WordFitText } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { radius, spacing, useTheme } from './theme';
+import { useGuideTarget } from './guide/GuideProvider';
+import type { TargetId } from './guide/targets';
 
 interface BadgeProps {
   label: string;
@@ -36,15 +38,19 @@ interface ActionTileProps {
   badge?: BadgeProps;
   disabled?: boolean;
   accessibilityHint?: string;
+  /** The name a live guide points at this tile by. */
+  guide?: TargetId | null;
   testID?: string;
 }
 
-export function ActionTile({ icon, iconColor, label, href, onPress, background, size = 'small', badge, disabled = false, accessibilityHint, testID }: ActionTileProps): ReactElement {
+export function ActionTile({ icon, iconColor, label, href, onPress, background, size = 'small', badge, disabled = false, accessibilityHint, guide = null, testID }: ActionTileProps): ReactElement {
   const { colors } = useTheme();
+  const guideRef = useGuideTarget(guide);
   const large = size === 'large';
   const press = onPress ?? (href === undefined ? undefined : () => openTab(href));
   return (
     <Pressable
+      ref={guideRef}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}

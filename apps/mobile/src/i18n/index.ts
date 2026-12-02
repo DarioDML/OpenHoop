@@ -5,6 +5,8 @@ import coreEn from './en.json';
 import coreNl from './nl.json';
 import activityEn from './sections/activity.en.json';
 import activityNl from './sections/activity.nl.json';
+import backupEn from './sections/backup.en.json';
+import backupNl from './sections/backup.nl.json';
 import bandEn from './sections/band.en.json';
 import bandNl from './sections/band.nl.json';
 import coachEn from './sections/coach.en.json';
@@ -17,6 +19,8 @@ import findEn from './sections/find.en.json';
 import findNl from './sections/find.nl.json';
 import healthEn from './sections/health.en.json';
 import healthNl from './sections/health.nl.json';
+import helpEn from './sections/help.en.json';
+import helpNl from './sections/help.nl.json';
 import journalEn from './sections/journal.en.json';
 import journalNl from './sections/journal.nl.json';
 import strengthEn from './sections/strength.en.json';
@@ -42,8 +46,8 @@ import vitalNl from './sections/vital.nl.json';
 import trainingEn from './sections/training.en.json';
 import trainingNl from './sections/training.nl.json';
 
-const nl = { ...coreNl, ...manageNl, ...dailyNl, ...activityNl, ...healthNl, ...coachNl, ...strengthNl, ...routeNl, ...stravaNl, ...explainNl, ...readinessNl, ...planNl, ...sleepNl, ...onboardingNl, ...journalNl, ...bandNl, ...settingsNl, ...trainingNl, ...vitalNl, ...findNl };
-const en = { ...coreEn, ...manageEn, ...dailyEn, ...activityEn, ...healthEn, ...coachEn, ...strengthEn, ...routeEn, ...stravaEn, ...explainEn, ...readinessEn, ...planEn, ...sleepEn, ...onboardingEn, ...journalEn, ...bandEn, ...settingsEn, ...trainingEn, ...vitalEn, ...findEn };
+const nl = { ...coreNl, ...manageNl, ...dailyNl, ...activityNl, ...healthNl, ...coachNl, ...strengthNl, ...routeNl, ...stravaNl, ...explainNl, ...readinessNl, ...planNl, ...sleepNl, ...onboardingNl, ...journalNl, ...bandNl, ...settingsNl, ...trainingNl, ...vitalNl, ...findNl, ...helpNl, ...backupNl };
+const en = { ...coreEn, ...manageEn, ...dailyEn, ...activityEn, ...healthEn, ...coachEn, ...strengthEn, ...routeEn, ...stravaEn, ...explainEn, ...readinessEn, ...planEn, ...sleepEn, ...onboardingEn, ...journalEn, ...bandEn, ...settingsEn, ...trainingEn, ...vitalEn, ...findEn, ...helpEn, ...backupEn };
 
 export type TranslationKey = keyof typeof nl;
 export type TranslationParams = Record<string, string | number>;

@@ -33,6 +33,9 @@ import TrainingScreen from '@/app/(tabs)/training';
 import VitalScreen from '@/app/health/vital/[vital]';
 import ReadinessScreen from '@/app/readiness';
 import YouScreen from '@/app/you/index';
+import HelpScreen from '@/app/help/index';
+import ReportScreen from '@/app/help/report';
+import StoodOutScreen from '@/app/stood-out';
 
 const SRC = join(__dirname, '..', 'src');
 
@@ -335,6 +338,9 @@ const SCREENS: readonly (readonly [string, ComponentType, Record<string, string>
   ['Readiness', ReadinessScreen, {}],
   ['HRV', VitalScreen, { vital: 'hrv' }],
   ['You', YouScreen, {}],
+  ['What stood out', StoodOutScreen, {}],
+  ['Help', HelpScreen, {}],
+  ['Report a problem', ReportScreen, {}],
 ];
 
 describe('touch targets', () => {

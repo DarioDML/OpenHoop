@@ -17,6 +17,7 @@ import { spacing, useTheme } from '@/ui/theme';
 const SECTION_LABEL: Readonly<Record<HomeSection, TranslationKey>> = {
   summary: 'home.section.summary',
   brief: 'home.section.brief',
+  stoodOut: 'home.section.stoodOut',
   coach: 'home.section.coach',
   live: 'home.section.live',
   myDay: 'home.section.myDay',

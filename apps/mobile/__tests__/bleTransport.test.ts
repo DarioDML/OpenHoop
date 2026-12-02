@@ -129,6 +129,57 @@ describe('BleManagerTransport on iOS', () => {
   });
 });
 
+describe('whether the band can be tried without asking for anything', () => {
+  const BAND = 'AA:00:00:00:00:01';
+
+  it('never asks for a permission on Android, it only looks', async () => {
+    setPlatform('android');
+    const check = jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
+    const request = jest.spyOn(PermissionsAndroid, 'requestMultiple');
+    expect(await new BleManagerTransport().reach(BAND)).toBe('no-permission');
+    expect(check).toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+    expect(ble.start).not.toHaveBeenCalled();
+  });
+
+  it('says when Bluetooth is off', async () => {
+    setPlatform('android');
+    jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
+    ble.checkState.mockResolvedValueOnce(BleState.Off);
+    expect(await new BleManagerTransport().reach(BAND)).toBe('bluetooth-off');
+  });
+
+  it('does not connect to a band the phone has no pairing with, which would open a dialog', async () => {
+    setPlatform('android');
+    jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
+    ble.getBondedPeripherals.mockResolvedValueOnce([]);
+    const transport = new BleManagerTransport();
+    expect(await transport.reach(BAND)).toBe('not-bonded');
+    ble.getBondedPeripherals.mockResolvedValueOnce([{ id: BAND, rssi: -60, advertising: {} }]);
+    expect(await transport.reach(BAND)).toBeNull();
+    expect(ble.connect).not.toHaveBeenCalled();
+    expect(ble.createBond).not.toHaveBeenCalled();
+    expect(ble.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a screen each check apart', async () => {
+    setPlatform('android');
+    jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
+    ble.getBondedPeripherals.mockResolvedValueOnce([]);
+    expect(await new BleManagerTransport().checks(BAND)).toEqual({ permission: true, bluetoothOn: true, paired: false });
+    ble.checkState.mockResolvedValueOnce(BleState.Off);
+    expect(await new BleManagerTransport().checks(BAND)).toEqual({ permission: true, bluetoothOn: false, paired: null });
+    expect(await new BleManagerTransport().checks(null)).toEqual({ permission: true, bluetoothOn: true, paired: null });
+  });
+
+  it('leaves pairing to the system on iOS', async () => {
+    expect(await new BleManagerTransport().reach(BAND)).toBeNull();
+    ble.checkState.mockResolvedValueOnce(BleState.Unauthorized);
+    expect(await new BleManagerTransport().reach(BAND)).toBe('no-permission');
+    expect(ble.getBondedPeripherals).not.toHaveBeenCalled();
+  });
+});
+
 describe('BleManagerTransport connecting on iOS', () => {
   it('gives up on a band that never answers, because CoreBluetooth would wait for ever', async () => {
     jest.useFakeTimers();

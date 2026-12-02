@@ -66,11 +66,11 @@ async function copyInto(source: File, target: File): Promise<void> {
   }
 }
 
-async function writeInto(workspace: Directory, fileNames: readonly string[], target: Directory): Promise<boolean> {
+async function writeInto(workspace: Directory, fileNames: readonly string[], target: Directory, mime: string): Promise<boolean> {
   const written: File[] = [];
   try {
     for (const name of fileNames) {
-      const out = target.createFile(name, ZIP_MIME);
+      const out = target.createFile(name, mime);
       written.push(out);
       await copyInto(new File(workspace, name), out);
     }
@@ -92,8 +92,9 @@ export async function saveDonationParts(
   fileNames: readonly string[],
   remembered: string | null,
   platform: 'android' | 'ios',
+  mime: string = ZIP_MIME,
 ): Promise<SaveOutcome> {
-  if (platform === 'android' && remembered !== null && (await writeInto(workspace, fileNames, new Directory(remembered)))) {
+  if (platform === 'android' && remembered !== null && (await writeInto(workspace, fileNames, new Directory(remembered), mime))) {
     return { kind: 'saved', folderUri: remembered };
   }
   let target: Directory;
@@ -102,7 +103,7 @@ export async function saveDonationParts(
   } catch (error) {
     return isCancel(error) ? { kind: 'cancelled' } : { kind: 'shareEach' };
   }
-  return (await writeInto(workspace, fileNames, target)) ? { kind: 'saved', folderUri: target.uri } : { kind: 'shareEach' };
+  return (await writeInto(workspace, fileNames, target, mime)) ? { kind: 'saved', folderUri: target.uri } : { kind: 'shareEach' };
 }
 
 export async function sharePartFile(workspace: Directory, fileName: string): Promise<void> {

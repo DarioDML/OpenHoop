@@ -21,6 +21,7 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | Sleep bank | C | Running balance of sleep against need | `sleepNeed.ts` | own design; Kitamura 2016, Rajdev 2013 |
 | Heart-rate dip | C | Asleep against awake mean heart rate | `sleepNeed.ts` | Baka 2021 |
 | Unusual night | C | At least two of four signals outside your last 28 nights | `offNight.ts` | own rule; Mishra 2020, Natarajan 2020, Smarr 2020, Leys 2013 |
+| What stood out | C | Each night and day value against your usual nights or days of the last month, listed only when a steady wearer would see that on fewer than 1 day in 10 | `standOut.ts`, `apps/mobile/src/data/standOut.ts` | own rule; Šidák 1967, Coskun 2022 |
 | HRV trend | C | 7-night mean against the 28 nights before | `hrvTrend.ts` | Plews 2014, Nuuttila 2022 |
 
 ## Scores

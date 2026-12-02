@@ -1,4 +1,4 @@
-import type { DayRecord, StageEpochRow } from '@openhoop/core';
+import type { DayRecord, Derived, StageEpochRow } from '@openhoop/core';
 import type { Href } from 'expo-router';
 import { useRef, type ComponentRef, type ReactElement } from 'react';
 import { Pressable, View, type LayoutChangeEvent, type ScrollView } from 'react-native';
@@ -39,7 +39,7 @@ import { detailHref, detailLinkLabel, partName } from './detailLink';
 import { LONG_WAKE_S, Last7Card, SectionCard, StageTiming, WakeTimes, ZoneSources, useDetailSignals } from './DetailSections';
 import { useExplain, type DetailFocus, type ExplainFacts, type ExplainShown, type ExplainTarget } from './ExplainProvider';
 import { ProgressDots } from './ProgressDots';
-import { CertainCard, MadeCard } from './MadeSections';
+import { CertainCard, MadeCard, termDerived } from './MadeSections';
 import { missingStatus } from './whyText';
 
 interface Props {
@@ -50,6 +50,15 @@ interface Props {
 }
 
 const RANGE_TERMS: readonly TermId[] = ['hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp'];
+
+
+/** What a problem report may carry about the number it came from: its name, day, calculation and coverage, never the value. */
+function reportParams(term: TermId, day: DayRecord, derived: Derived | null): Record<string, string> {
+  const params: Record<string, string> = { term, day: day.day };
+  if (derived !== null) params.calc = derived.algo;
+  if (derived?.coverage !== null && derived?.coverage !== undefined) params.coverage = String(derived.coverage);
+  return params;
+}
 
 function FactsCard({ facts }: { facts: ExplainFacts }): ReactElement {
   const { colors } = useTheme();
@@ -369,6 +378,11 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
       <Pressable accessibilityRole="link" onPress={() => go('/you/accuracy')} testID="about-accuracy" style={{ minHeight: 44, justifyContent: 'center' }}>
         <AppText variant="link">{t('made.accuracy')}</AppText>
       </Pressable>
+      {day === undefined || target.glossary === true ? null : (
+        <Pressable accessibilityRole="link" onPress={() => go({ pathname: '/help/report', params: reportParams(target.term, day, termDerived(target.term, day)) })} testID="about-report" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <AppText variant="link">{t('report.title')}</AppText>
+        </Pressable>
+      )}
     </Sheet>
   );
 }

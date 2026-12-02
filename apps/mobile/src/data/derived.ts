@@ -82,17 +82,18 @@ export interface Baseline {
   count: number;
 }
 
-/**
- * Personal normal range: mean ± 1 SD of the values before `index` (the day itself and unusual nights are excluded),
- * over at most `window` days. Null until there are enough nights.
- */
-export function baselineAt(days: readonly DayRecord[], index: number, key: MetricKey, window = BASELINE_DAYS): Baseline | null {
-  const from = Math.max(0, index - window);
-  const values = days
-    .slice(from, Math.max(0, index))
+/** The values a normal range at `index` is drawn from: at most `window` earlier days, without the day itself and without unusual nights. */
+export function baselineValues(days: readonly DayRecord[], index: number, key: MetricKey, window = BASELINE_DAYS): number[] {
+  return days
+    .slice(Math.max(0, index - window), Math.max(0, index))
     .filter((day) => day.offNight?.flagged !== true)
-    .map((day) => metricValue(day, key));
-  const present = values.filter((v): v is number => v !== null);
+    .map((day) => metricValue(day, key))
+    .filter((v): v is number => v !== null);
+}
+
+/** Personal normal range: mean ± 1 SD of `baselineValues`. Null until there are enough nights. */
+export function baselineAt(days: readonly DayRecord[], index: number, key: MetricKey, window = BASELINE_DAYS): Baseline | null {
+  const present = baselineValues(days, index, key, window);
   if (present.length < MIN_BASELINE_NIGHTS) return null;
   const m = mean(present);
   const sd = stdev(present);

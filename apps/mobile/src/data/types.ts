@@ -3,6 +3,8 @@ import type { Wrist } from '@openhoop/protocol';
 import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
 import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
 
+import type { BackgroundSyncActions, BackgroundSyncView } from '@/data/backgroundSync/view';
+import type { BackupActions, BackupView } from '@/data/backup/state';
 import type { StorageProblem } from '@/data/storageProblem';
 import type { TranslationKey, TranslationParams } from '@/i18n';
 import type { HcDataType } from '@/lib/healthConnectMapping';
@@ -336,6 +338,10 @@ export interface AppData {
   saveDonation(built: BuiltDonation): Promise<SaveOutcome>;
   shareDonationPart(built: BuiltDonation, fileName: string): Promise<void>;
   discardDonation(built: BuiltDonation): void;
+  backup: BackupView;
+  backupActions: BackupActions;
+  backgroundSync: BackgroundSyncView;
+  backgroundSyncActions: BackgroundSyncActions;
   updateProfile(patch: Partial<Profile>): Promise<void>;
   setAlgoChoice(metric: CandidateMetric, algo: string | null): Promise<boolean>;
   previewCalculation(metric: CandidateMetric, optionAlgo: string): Promise<void>;

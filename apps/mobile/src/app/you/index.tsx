@@ -38,6 +38,16 @@ function sheetOf(value: string | string[] | undefined): AboutSheet | null {
   return value === 'about' || value === 'support' ? value : null;
 }
 
+function HelpEntry() {
+  const { t } = useT();
+  const { colors } = useTheme();
+  return (
+    <ListGroup>
+      <ListRow icon={tile(colors, 'help')} title={t('help.row')} subtitle={t('help.rowSub')} href="/help" testID="you-help" />
+    </ListGroup>
+  );
+}
+
 function Shortcuts() {
   const { t } = useT();
   const { colors } = useTheme();
@@ -88,6 +98,7 @@ export default function YouScreen() {
       <NoticeCard />
       <SearchField value={query} onChangeText={(text) => setQuery(text.slice(0, MAX_QUERY))} label={t('set.search')} testID="settings-search" />
       {browsing ? <ProfileCard stats={profileStats} /> : null}
+      {browsing ? <HelpEntry /> : null}
       {focus !== null && matches === null ? (
         <Button label={t('set.showAll')} variant="soft" compact onPress={() => setFocus(null)} testID="settings-show-all" />
       ) : null}

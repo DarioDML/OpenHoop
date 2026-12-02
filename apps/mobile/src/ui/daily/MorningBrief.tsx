@@ -1,3 +1,4 @@
+import type { DayRecord } from '@openhoop/core';
 import type { ReactNode } from 'react';
 
 import { useAppData } from '@/data/context';
@@ -13,10 +14,31 @@ import { BriefShell, PlanCard, StatChips, type BriefStat } from '@/ui/daily/Brie
 import { morningPlan, morningQuestion } from '@/ui/daily/briefText';
 import { NoDataPage } from '@/ui/daily/bits';
 import { LevelNote } from '@/ui/LevelNote';
+import { ListRow } from '@/ui/ListGroup';
 import { PARITY } from '@/ui/parity';
+import { standOutSentence, useStandOutView } from '@/ui/standOut/StandOutCard';
 import { readinessBand, useTheme } from '@/ui/theme';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { termName } from '@/data/terms';
+
+/** The brief's row for what stood out last night, opening its page. */
+function StoodOutRow({ days, index }: { days: readonly DayRecord[]; index: number }) {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const view = useStandOutView(days, index);
+  const day = days[index]?.day;
+  return (
+    <Card style={{ gap: 0, paddingVertical: 4 }}>
+      <ListRow
+        testID="brief-stood-out"
+        icon={{ icon: 'sparkle', color: colors.textSoft, background: colors.surfaceAlt }}
+        title={t('standOut.title')}
+        subtitle={standOutSentence(view)}
+        href={day === undefined ? '/stood-out' : { pathname: '/stood-out', params: { day } }}
+      />
+    </Card>
+  );
+}
 
 export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
   const { days, userData, cycle } = useAppData();
@@ -73,6 +95,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
           </AppText>
         </Card>
       )}
+      <StoodOutRow days={days} index={index} />
       <CoachAsk question={morningQuestion(t, days, index)} testID="brief-ask" />
       <LevelNote level={PARITY.readiness} text={t('home.briefNote')} />
     </BriefShell>

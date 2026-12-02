@@ -132,7 +132,7 @@ describe('live heart rate', () => {
 
 describe('the order of Today', () => {
   it('starts with the brief, as on the approved board', () => {
-    expect(HOME_SECTIONS).toEqual(['brief', 'summary', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard']);
+    expect(HOME_SECTIONS).toEqual(['brief', 'stoodOut', 'summary', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard']);
     expect(isCustomLayout(defaultUserData())).toBe(false);
   });
 

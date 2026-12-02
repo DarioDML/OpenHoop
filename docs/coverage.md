@@ -146,6 +146,7 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 11 | Activity class, gravity vector, second temperature sensor, ECG lead channels | Decoded by the protocol package | Not stored as fields and not shown; they stay in the raw chunks. | Band › Raw data (labelled "decoded, not used yet") | ✓ #142 |
 | 12 | Signal strength after pairing | Read while scanning | Shown during onboarding only. | Band | ✓ #142 |
 | 13 | Resting, active and active-time calorie split | Computed with the calorie estimate | The tiles exist in the card component but the only caller uses the compact form. | Training › Calories | ✓ #146 |
+| 14 | Which values stood out from the wearer's own days | Computed from the nightly and daily values against the wearer's usual nights and days | Not shown. | Today: "What stood out" card (second section, can be hidden) and its page `/stood-out`; a row in the morning brief; search | ✓ |
 
 ## 3. Screens: old route to new place
 
@@ -254,6 +255,15 @@ Old routes stay as redirects so deep links, notifications, widgets and saved lin
 | `/coach/memory` | Memory | 2 | Coach | `/coach` | Unchanged. One memory switch instead of two. | ✓ #139 |
 | `/coach/settings` | Coach settings | 2 | Coach | `/coach` | Unchanged; the same rows also appear in the settings list under Coach. | ✓ #139 |
 | `/onboarding/pair` | Pair a band | 3 | Band | `/band` | Button "Pair a band" on Band. | ✓ #142 |
+
+### New pages
+
+| Page | Route | Way in | What it holds |
+|---|---|---|---|
+| What stood out | `/stood-out` | Today card (second section), morning brief row, search | Which values of a day stood out from the wearer's own days, how far, and the other days that had something. |
+| Help | `/help` | You › Help, search | Often asked questions with their answers, "Show me around" tours, problem rows and look-up rows. |
+| Report a problem | `/help/report` | Help, the number sheet ("Report a problem") | The report form; the exact text is shown before anything leaves the phone. |
+| Show me around | overlay | Help tours and "Show me" on an answer | Points at the real controls on Today, Sleep, Training and Band, and guides through fixing a night, the alarm, adding or removing an activity and removing a nap. |
 
 ## 4. Settings and actions
 

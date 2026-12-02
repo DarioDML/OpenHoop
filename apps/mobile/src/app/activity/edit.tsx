@@ -36,6 +36,7 @@ import { Icon } from '@/ui/Icon';
 import { Screen } from '@/ui/Screen';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
+import { GuideTarget, useGuideSignal } from '@/ui/guide/GuideProvider';
 
 const SOURCE_OF: Record<EntryKind, ActivitySource> = { detected: 'auto', edited: 'auto', manual: 'manual', live: 'live' };
 
@@ -52,6 +53,7 @@ function initialForm(entry: ActivityEntry, tzOffsetS: number): ActivityForm {
 
 function EditForm({ resolved }: { resolved: ResolvedEntry }) {
   const { activities, saveActivity, deleteActivity, notice } = useAppData();
+  const signal = useGuideSignal();
   const { t, language } = useT();
   const { colors } = useTheme();
   const { entry, workout, tzOffsetS } = resolved;
@@ -116,8 +118,10 @@ function EditForm({ resolved }: { resolved: ResolvedEntry }) {
           ? await deleteActivity({ kind: 'detected', workout })
           : false;
     setBusy(false);
-    if (ok) close();
-    else setFailed(true);
+    if (ok) {
+      signal('activity.deleted');
+      close();
+    } else setFailed(true);
   };
 
   const day = unixToIsoDate(entry.start, tzOffsetS);
@@ -212,7 +216,9 @@ function EditForm({ resolved }: { resolved: ResolvedEntry }) {
           {notice === null ? t('activity.form.failed') : t(notice.key, notice.params)}
         </AppText>
       ) : null}
-      <Button label={t('activity.delete')} icon="trash" variant="danger" disabled={busy} onPress={() => void remove()} testID="edit-delete" />
+      <GuideTarget id="activityEdit.delete">
+        <Button label={t('activity.delete')} icon="trash" variant="danger" disabled={busy} onPress={() => void remove()} testID="edit-delete" />
+      </GuideTarget>
       <AppText variant="label" muted testID="edit-delete-hint">
         {t('activity.edit.deleteHint', { seconds: DELETE_UNDO_MS / 1000 })}
       </AppText>

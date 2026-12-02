@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -22,7 +23,15 @@ export function StorageProblemScreen({ problem }: { problem: StorageProblem }) {
           body={t('storage.tooNew.body', { found: problem.found, supported: problem.supported })}
         />
       ) : (
-        <StateCard icon="alert" tone="negative" title={t('storage.unavailable.title')} body={t('error.storage')} />
+        <StateCard
+          icon="alert"
+          tone="negative"
+          title={t('storage.unavailable.title')}
+          body={t('error.storage')}
+          actionLabel={t('storage.restore')}
+          onAction={() => router.push('/you/copy/restore')}
+          testID="storage-unavailable"
+        />
       )}
     </View>
   );

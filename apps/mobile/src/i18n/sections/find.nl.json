@@ -78,5 +78,7 @@
   "find.kw.term.level": "niveau badges",
   "find.kw.term.latency": "latentie inslaaplatentie inslapen in slaap vallen",
   "find.kw.term.disturbances": "onderbrekingen ontwaken wakker geworden",
-  "find.kw.term.restorative": "herstellend diep rem herstellende slaap"
+  "find.kw.term.restorative": "herstellend diep rem herstellende slaap",
+  "find.kw.stoodOut": "opgevallen ongewoon anders vergeleken eigen dagen",
+  "find.kw.help": "hulp vragen antwoorden rondleiding laat zien probleem melden fout"
 }

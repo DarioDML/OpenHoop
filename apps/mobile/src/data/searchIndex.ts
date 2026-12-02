@@ -27,6 +27,8 @@ type PlainPath =
   | '/journal'
   | '/week'
   | '/brief'
+  | '/stood-out'
+  | '/help'
   | '/notifications'
   | '/home/customize'
   | '/home/widgets'
@@ -55,6 +57,7 @@ type PlainPath =
   | '/you/achievements'
   | '/you/accuracy'
   | '/you/data'
+  | '/you/copy'
   | '/coach'
   | '/settings/terms'
   | '/settings/donate-data'
@@ -116,6 +119,7 @@ const AREA_LABEL: Readonly<Record<Area, TranslationKey>> = {
 const AREA_OF: Readonly<Partial<Record<FindPath, Area>>> = {
   '/': 'today',
   '/brief': 'today',
+  '/stood-out': 'today',
   '/notifications': 'today',
   '/home/customize': 'today',
   '/home/widgets': 'today',
@@ -252,6 +256,8 @@ const PAGES: readonly PageSpec[] = [
   { id: 'week', label: 'plan.title', target: on('/week', { range: 'week' }), keywords: 'find.kw.week' },
   { id: 'month', label: 'plan.monthly.title', target: on('/week', { range: 'month' }), keywords: 'find.kw.month' },
   { id: 'brief', label: 'home.brief', target: at('/brief', { slot: 'morning' }), keywords: 'find.kw.brief' },
+  { id: 'stoodOut', label: 'standOut.title', target: on('/stood-out'), keywords: 'find.kw.stoodOut' },
+  { id: 'help', label: 'help.title', target: at('/help'), keywords: 'find.kw.help' },
   { id: 'evening', label: 'home.evening', target: at('/brief', { slot: 'evening' }), keywords: 'find.kw.evening' },
   { id: 'notifications', label: 'home.notifications', target: at('/notifications'), keywords: 'find.kw.notifications' },
   { id: 'health', label: 'tabs.health', target: on('/health'), keywords: 'find.kw.health' },
@@ -295,6 +301,14 @@ function isVitalRoute(path: FindPath): path is VitalRoute {
 
 function hrefOf({ path, params }: Target): Href {
   return params === undefined || isVitalRoute(path) ? path : { pathname: path, params };
+}
+
+/** The page that shows a term, on a given day where the page takes one; built here, never taken from a link. */
+export function termHref(term: TermId, day: string | null): Href {
+  const target = TERM_TARGET[term];
+  if (!target.day || day === null) return hrefOf(target);
+  if (isVitalRoute(target.path)) return withDay(target.path, day);
+  return { pathname: target.path, params: { ...target.params, day } };
 }
 
 export function entryHref(entry: SearchEntry, day: string | null): Href {
@@ -366,6 +380,7 @@ const SETTING_PATHS: ReadonlySet<string> = new Set<FindPath>([
   '/you/achievements',
   '/you/accuracy',
   '/you/data',
+  '/you/copy',
   '/strength',
   '/journal',
   '/band',

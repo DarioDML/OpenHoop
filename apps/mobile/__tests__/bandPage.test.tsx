@@ -125,7 +125,7 @@ describe('Band page', () => {
     expect(within(screen.getByTestId('band-verdict')).getByText('Data withheld')).toBeTruthy();
     expect(screen.queryByText('All good')).toBeNull();
     expect(screen.getAllByText('The band is withholding its data')).toHaveLength(1);
-    expect(screen.getAllByText(/does not release its history to third-party apps/)).toHaveLength(1);
+    expect(screen.getAllByText(/holds its history back while it has no valid certificate/)).toHaveLength(1);
     expect(screen.queryByText('Withheld by the band')).toBeNull();
   });
 

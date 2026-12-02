@@ -5,22 +5,28 @@ appId: app.openhoop.mobile
     commands:
       - openLink: openhoop:///
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: card-brief
+    direction: DOWN
 - retry:
     maxRetries: 2
     commands:
       - tapOn:
-          id: ring-readiness
+          id: card-brief
       - extendedWaitUntil:
-          notVisible:
-            id: ring-readiness
+          visible:
+            id: brief-slots
           timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 080-readiness
+- takeScreenshot: 080-brief
 - swipe:
     start: 1%, 50%
     end: 90%, 50%
     duration: 400
 - waitForAnimationToEnd
 - assertVisible:
-    id: ring-readiness
+    id: card-brief
+- assertNotVisible:
+    id: brief-slots
 - takeScreenshot: 081-swiped-back
