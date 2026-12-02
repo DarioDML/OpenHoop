@@ -28,6 +28,10 @@ export type SyncStop = 'complete' | 'disconnect' | 'abort' | 'idle' | 'locked' |
 // The band answers every request with only the HISTORY_END of a chunk it still holds; after this many, stop asking.
 export const MAX_LONE_HISTORY_ENDS = 3;
 
+// A band that still counts the lock probe's transfer as active ends it on the next request and sends nothing.
+// It answers within a second, so a short wait and one more request get the history.
+export const RELEASED_FIRST_FRAME_WAIT_MS = 5_000;
+
 export interface SyncResult {
   chunks: number;
   frames: number;
@@ -45,6 +49,12 @@ export interface SyncOptions {
   idleTimeoutMs?: number;
   clockPolicy?: 'strict' | 'store-all';
   heldChunk?: HeldChunk | null;
+  released?: boolean;
+}
+
+export function lockAfterSync<T extends string>(current: T, result: Pick<SyncResult, 'stoppedBy' | 'chunks'>): T | 'open' | 'locked' {
+  if (result.stoppedBy === 'locked') return 'locked';
+  return result.chunks > 0 ? 'open' : current;
 }
 
 function widen(a: { from: number; to: number } | null, b: { from: number; to: number } | null): { from: number; to: number } | null {
@@ -362,6 +372,8 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
   };
 
   let held = opts.heldChunk ?? null;
+  const released = opts.released === true || held !== null;
+  let askAgain = released;
   try {
     let reRequests = 0;
     let damagedAttempts = 0;
@@ -387,7 +399,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
 
     request();
     for (;;) {
-      const event = await queue.next(idleTimeoutMs);
+      const event = await queue.next(askAgain && !sawFrame ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs);
       if (event.type === 'disconnect') return finish('disconnect');
       if (event.type === 'abort') {
         await abortTransfer();
@@ -400,8 +412,15 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       }
       if (event.type === 'idle') {
         await abortTransfer();
+        if (askAgain && !sawFrame) {
+          askAgain = false;
+          const drained = await drainUntilQuiet();
+          if (drained !== 'quiet') return finish(drained);
+          request();
+          continue;
+        }
         const firmware = session.hello?.firmware;
-        const locked = !sawFrame && firmware !== undefined && isDataLockFirmware(firmware);
+        const locked = !sawFrame && !released && firmware !== undefined && isDataLockFirmware(firmware);
         return finish(locked ? 'locked' : 'idle');
       }
       sawFrame = true;

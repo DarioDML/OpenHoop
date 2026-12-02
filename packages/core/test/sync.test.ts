@@ -18,12 +18,13 @@ import {
   OwnerSinceRequiredError,
   Session,
   imuBetween,
+  lockAfterSync,
   openStore,
   opticalBetween,
   probeLock,
   syncHistory,
 } from '../src/index';
-import type { DeviceRow, SampleRow, SqlDriver, SqlValue, Store } from '../src/index';
+import type { DeviceRow, SampleRow, SqlDriver, SqlValue, Store, SyncResult, SyncStop } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
 import type { BandScript, Emit, Outgoing } from './fakeTransport';
 import { FakeTransport, VirtualClock, biometricChunk, historyComplete, reply, scriptBand, token } from './fakeTransport';
@@ -148,8 +149,102 @@ function pendingAckBand(chunks: Uint8Array[][], complete: Uint8Array): (out: Out
   };
 }
 
+// The same band can also refuse the first request after the probe: its console then logs "hist transfer start
+// response ack while transfer already active" and "Historical Dump Exit", no frame follows, and the request
+// after that serves the unacknowledged chunk again from its start.
+function busyAfterProbeBand(chunks: Uint8Array[][], complete: Uint8Array, recovers: boolean): (out: Outgoing, emit: Emit) => boolean {
+  let next = 0;
+  let pending: number | null = null;
+  let stale = false;
+  let serving = false;
+  const serve = (emit: Emit): void => {
+    const chunk = chunks[next];
+    if (chunk === undefined) {
+      emit(GATT.dataFromStrap, complete);
+      return;
+    }
+    pending = next;
+    for (const frame of chunk) emit(GATT.dataFromStrap, frame);
+  };
+  return (out, emit) => {
+    if (out.command === 22) {
+      emit(GATT.cmdFromStrap, reply(out));
+      if (stale) {
+        if (recovers) {
+          stale = false;
+          pending = null;
+        }
+        return true;
+      }
+      serving = true;
+      serve(emit);
+      return true;
+    }
+    if (out.command === 23) {
+      if (pending !== null && toHex(out.args.subarray(1, 9)) === toHex(token(pending))) {
+        pending = null;
+        next += 1;
+        if (serving) serve(emit);
+      }
+      return true;
+    }
+    if (out.command === 20) {
+      if (pending !== null) stale = true;
+      serving = false;
+      emit(GATT.cmdFromStrap, reply(out));
+      return true;
+    }
+    return false;
+  };
+}
+
+describe('lockAfterSync', () => {
+  const result = (stoppedBy: SyncStop, chunks: number): Pick<SyncResult, 'stoppedBy' | 'chunks'> => ({ stoppedBy, chunks });
+
+  it('clears a locked label once a sync brings history', () => {
+    expect(lockAfterSync('locked', result('complete', 8))).toBe('open');
+    expect(lockAfterSync('no-data', result('disconnect', 1))).toBe('open');
+  });
+
+  it('keeps the label when a sync brings nothing', () => {
+    expect(lockAfterSync('locked', result('idle', 0))).toBe('locked');
+    expect(lockAfterSync('open', result('complete', 0))).toBe('open');
+    expect(lockAfterSync('unknown', result('pending', 0))).toBe('unknown');
+  });
+
+  it('marks the band locked when the sync says so', () => {
+    expect(lockAfterSync('open', result('locked', 0))).toBe('locked');
+  });
+});
+
 describe('syncHistory after the lock probe', () => {
   const chunks = (): Uint8Array[][] => [0, 1, 2].map((n) => biometricChunk(n, { firstT: T0 + n * 100, count: 10 }));
+
+  it('asks again when the band refuses the first request after the probe, and does not call it locked', async () => {
+    const { session, clock } = await band({ firmware: '50.43.2.0', onCommand: busyAfterProbeBand(chunks(), historyComplete(T0 + 500), true) });
+    const probe = await probeLock(session);
+    expect(probe.state).toBe('open');
+    const start = clock.now();
+
+    const result = await syncHistory(session, store, { deviceId, heldChunk: probe.heldChunk });
+
+    expect(result).toMatchObject({ chunks: 3, samples: 30, stoppedBy: 'complete' });
+    expect(log.filter((l) => l.startsWith('ack'))).toEqual([0, 1, 2].map((n) => `ack:${toHex(token(n))}`));
+    expect(await sampleCount()).toBe(30);
+    expect(clock.now() - start).toBeLessThan(15_000);
+  });
+
+  it('reports idle, not locked, when a band that just sent history stays silent', async () => {
+    const { session } = await band({ firmware: '50.43.2.0', onCommand: busyAfterProbeBand(chunks(), historyComplete(T0 + 500), false) });
+    const probe = await probeLock(session);
+
+    const held = await syncHistory(session, store, { deviceId, heldChunk: probe.heldChunk });
+    const released = await syncHistory(session, store, { deviceId, released: true });
+
+    expect(held).toMatchObject({ chunks: 0, stoppedBy: 'idle' });
+    expect(released).toMatchObject({ chunks: 0, stoppedBy: 'idle' });
+    expect(log.filter((l) => l.startsWith('ack'))).toEqual([]);
+  });
 
   it('commits the chunk the probe held when the band answers with only its HISTORY_END', async () => {
     const { session } = await band({ onCommand: pendingAckBand(chunks(), historyComplete(T0 + 500)) });
