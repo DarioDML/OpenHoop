@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Pressable } from 'react-native';
 
 import { mainNightSpan } from '@/data/dailyDerived';
-import { createFixtureDays } from '@/data/fixtureSource';
+import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
 import type { TermId } from '@/data/terms';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { recordedShare } from '@/ui/explain/MadeSections';
@@ -43,8 +43,8 @@ function Open({ term }: { term: TermId }) {
   return <Pressable testID="open" onPress={() => explain.detail({ term, index: last, shown: null })} />;
 }
 
-async function sheet(term: TermId, days: DayRecord[]): Promise<void> {
-  await render(withAppData(<Open term={term} />, 'en', { days }, NOW_S));
+async function sheet(term: TermId, days: DayRecord[], units: 'metric' | 'imperial' = 'metric'): Promise<void> {
+  await render(withAppData(<Open term={term} />, 'en', { days, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units } }, NOW_S));
   await fireEvent.press(screen.getByTestId('open'));
 }
 
@@ -85,6 +85,17 @@ describe('the skin temperature change baseline', () => {
     const day = { ...lastDay(), skinTempDeviationC: { value: 0.3, reason: null, coverage: 0.9, algo: CANDIDATE_ALGO.skinTemp } };
     await sheet('skinTempChange', [...base.slice(0, last), day]);
     expect(screen.getByTestId('made-against')).toHaveTextContent(/The middle of your skin temperature on your last \d+ nights, without unusual nights\./);
+  });
+});
+
+describe('the skin temperature range in the chosen unit', () => {
+  it('prints the usual range in °F for imperial users and in °C otherwise', async () => {
+    const view = await render(withAppData(<Open term="skinTemp" />, 'en', { days: base, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }, NOW_S));
+    await fireEvent.press(screen.getByTestId('open'));
+    expect(screen.getByTestId('made-against')).toHaveTextContent(/Usual 9\d[.,]\d °F–9\d[.,]\d °F/);
+    await view.unmount();
+    await sheet('skinTemp', base);
+    expect(screen.getByTestId('made-against')).toHaveTextContent(/Usual 3\d[.,]\d °C–3\d[.,]\d °C/);
   });
 });
 
