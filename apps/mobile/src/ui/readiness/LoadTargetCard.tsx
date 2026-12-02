@@ -6,6 +6,7 @@ import type { AimRange } from '@/data/readinessDerived';
 import { useT } from '@/i18n/useT';
 import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
+import { Icon } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
 import { Ring } from '@/ui/Ring';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -35,14 +36,12 @@ export function LoadTargetCard({ aim, hidden = false, load, testID }: Props): Re
         gap: 14,
         padding: spacing.lg,
         borderRadius: radius.md,
-        backgroundColor: colors.tint.load,
+        backgroundColor: colors.surface,
         opacity: pressed ? 0.85 : 1,
       })}>
       <Ring size={40} strokeWidth={5} fraction={fraction} color={colors.metric.loadBright} trackColor={colors.accentSoft} />
       <View style={{ flex: 1, gap: 4 }}>
-        <AppText variant="label" color={colors.info}>
-          {t('readinessScreen.target.title')}
-        </AppText>
+        <AppText variant="name">{t('readinessScreen.target.title')}</AppText>
         {low === null || high === null ? (
           <AppText variant="label" soft testID={testID === undefined ? undefined : hidden ? `${testID}-hidden` : `${testID}-calibrating`}>
             {hidden ? t('loadTarget.hidden.pill') : t('readinessScreen.target.calibrating')}
@@ -53,10 +52,13 @@ export function LoadTargetCard({ aim, hidden = false, load, testID }: Props): Re
             <Num size={24} testID={testID === undefined ? undefined : `${testID}-range`}>{`${low}–${high}`}</Num>
           </View>
         )}
+        {load === null ? null : (
+          <AppText variant="label" muted testID={testID === undefined ? undefined : `${testID}-so-far`}>
+            {t('readinessScreen.target.soFar', { value: formatLoad(load, language) })}
+          </AppText>
+        )}
       </View>
-      <AppText variant="title" color={colors.info}>
-        ›
-      </AppText>
+      <Icon name="chevronRight" size={18} color={colors.textMuted} />
     </Pressable>
   );
 }

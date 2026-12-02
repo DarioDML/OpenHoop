@@ -55,7 +55,7 @@
   "sleep.noPeriods": "No sleep was recorded for this day.",
   "readiness.screenTitle": "Readiness",
   "readiness.contributions": "What counts",
-  "readiness.contributionsHint": "Points above or below your own normal",
+  "readiness.contributionsHint": "Points above or below 50, a usual night",
   "readiness.contrib.hrv": "HRV",
   "readiness.contrib.sleep": "Sleep score",
   "readiness.contrib.rhr": "Resting heart rate",

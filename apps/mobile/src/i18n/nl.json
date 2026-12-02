@@ -55,7 +55,7 @@
   "sleep.noPeriods": "Voor deze dag is geen slaap vastgelegd.",
   "readiness.screenTitle": "Paraatheid",
   "readiness.contributions": "Wat telt mee",
-  "readiness.contributionsHint": "Punten boven of onder je eigen normaal",
+  "readiness.contributionsHint": "Punten boven of onder 50, een gewone nacht",
   "readiness.contrib.hrv": "HRV",
   "readiness.contrib.sleep": "Slaapscore",
   "readiness.contrib.rhr": "Rusthartslag",

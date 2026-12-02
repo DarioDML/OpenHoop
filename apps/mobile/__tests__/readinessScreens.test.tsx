@@ -45,8 +45,8 @@ function scoredDays(value: number) {
 describe('Readiness screen', () => {
   it('shows the band inside the ring and a verdict built from the contributors', async () => {
     await render(withAppData(<ReadinessScreen />, 'en', { days: scoredDays(52) }));
-    const ring = within(screen.getByTestId('ring-readiness-detail'));
-    expect(ring.getByText('Medium')).toBeTruthy();
+    expect(screen.getByTestId('readiness-band')).toHaveTextContent('Medium');
+    expect(within(screen.getByTestId('ring-readiness-detail')).getByText('of 100')).toBeTruthy();
     expect(screen.getByTestId('readiness-verdict')).toHaveTextContent(/Train, but keep it moderate\.$/);
   });
 
@@ -87,8 +87,7 @@ describe('Readiness screen', () => {
   it('lists every contributor against its baseline and links to its detail', async () => {
     await render(withAppData(<ReadinessScreen />));
     for (const id of ['hrv', 'rhr', 'sleep', 'resp', 'spo2', 'temp']) expect(screen.getByTestId(`row-${id}`)).toBeTruthy();
-    expect(screen.getByTestId('row-hrv-caption')).toHaveTextContent(/^Baseline \d+ ms$/);
-    expect(screen.getByTestId('row-hrv-chip')).toHaveTextContent(/^(= normal|↑ \d+% higher|↓ \d+% lower)$/);
+    expect(screen.getByTestId('row-hrv-line')).toHaveTextContent(/^Average \d+ ms, (the same|\d+% (higher|lower))$/);
     await fireEvent.press(screen.getByTestId('row-hrv'));
     await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith('/health/vital/hrv');
@@ -126,8 +125,9 @@ describe('Readiness screen', () => {
     if (last === undefined) throw new Error('no fixture day');
     const tempDays = [...days.slice(0, -1), { ...last, skinTempDeviationC: { ...last.skinTempDeviationC, value: -0.4, reason: null } }];
     await render(withAppData(<ReadinessScreen />, 'en', { days: tempDays, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
-    expect(screen.getByTestId('row-temp-value')).toHaveTextContent('−0.7 °F');
-    expect(screen.getByTestId('row-temp-caption')).toHaveTextContent('Change from your baseline');
+    expect(screen.getByTestId('row-temp-value')).toHaveTextContent('−0.7');
+    expect(screen.getByTestId('row-temp-unit')).toHaveTextContent('°F');
+    expect(screen.getByTestId('row-temp-line')).toHaveTextContent('Change from your usual');
   });
 
   it('links impacts and the Week range and draws the last seven days', async () => {

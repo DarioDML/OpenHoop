@@ -184,8 +184,7 @@ describe('Readiness page at 360 dp, font 1.3, in Dutch', () => {
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
     await render(withAppData(<ReadinessScreen />, 'nl', { days: withRecords(lastIndex) }));
     const title = screen.getByRole('header', { name: 'Paraatheid' });
-    expect(title.props.adjustsFontSizeToFit).toBe(true);
-    expect(title.props.minimumFontScale).toBe(0.7);
+    expect(title.props.numberOfLines).toBe(2);
     expect(screen.getByTestId('range-segments')).toBeTruthy();
   });
 });
