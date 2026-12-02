@@ -5,7 +5,20 @@ import { cleanPassphrase, newPassphraseProblem, openablePassphrase } from './pas
 import { hasRoomFor, inspectSource, restoreFrom, type RestoreHost, type RestoreSource } from './restore';
 import { phoneBoundSettings } from './settings';
 import type { SourceKind } from './source';
-import { IDLE_BACKUP, REPLACE_ALL_DATA, type BackupActions, type BackupFailure, type BackupFile, type BackupState, type BackupWork, type PickedFile } from './state';
+import {
+  IDLE_BACKUP,
+  REPLACE_ALL_DATA,
+  type BackupActions,
+  type BackupFile,
+  type BackupState,
+  type CopyFailure,
+  type CopySummary,
+  type CopyWork,
+  type DataSummary,
+  type PickedFile,
+  type RestoreFailure,
+  type RestoreWork,
+} from './state';
 import { writeBackup } from './write';
 
 export type SaveResult = 'saved' | 'cancelled' | 'failed';
@@ -30,9 +43,12 @@ export interface BackupHost {
   files: BackupFiles;
   restore: RestoreHost;
   databaseBytes(): Promise<number>;
+  /** What the database in use holds; null when it cannot be read. */
+  summary(): Promise<DataSummary | null>;
   currentBleId(): Promise<string | null>;
-  noteBackup(madeAt: number): Promise<void>;
+  noteBackup(copy: CopySummary): Promise<void>;
   clearRestored(): Promise<void>;
+  setReminder(on: boolean): Promise<boolean>;
   nowS(): number;
   today(): string;
   publish(state: BackupState): void;
@@ -42,7 +58,7 @@ export function backupFileName(day: string): string {
   return `openhoop-backup-${/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : 'copy'}.ohbackup`;
 }
 
-function failureOf(error: unknown, kind: SourceKind, otherwise: BackupFailure): BackupFailure {
+function failureOf(error: unknown, kind: SourceKind, otherwise: RestoreFailure): RestoreFailure {
   if (!(error instanceof BackupError)) return otherwise;
   switch (error.problem) {
     case 'wrong-key':
@@ -55,26 +71,30 @@ function failureOf(error: unknown, kind: SourceKind, otherwise: BackupFailure): 
   }
 }
 
+const NOTHING: DataSummary = { days: 0, firstDay: null, lastDay: null, lastSyncAt: null, workouts: 0 };
+
 /** Keeps no passphrase between steps: each step that needs it is given it. */
 export class BackupFlow implements BackupActions {
   private state: BackupState = IDLE_BACKUP;
 
   constructor(private readonly host: BackupHost) {}
 
-  private set(work: BackupWork, problem: BackupFailure | null = null): void {
-    this.state = { work, problem };
+  private publish(change: Partial<BackupState>): void {
+    this.state = { ...this.state, ...change };
     this.host.publish(this.state);
   }
 
-  private fail(problem: BackupFailure): void {
-    this.set(this.state.work, problem);
+  private setCopy(copy: CopyWork, copyProblem: CopyFailure | null = null): void {
+    this.publish({ copy, copyProblem });
   }
 
-  private removeFolder(): void {
-    const { work } = this.state;
-    if (!('file' in work)) return;
+  private setRestore(restore: RestoreWork, restoreProblem: RestoreFailure | null = null): void {
+    this.publish({ restore, restoreProblem });
+  }
+
+  private removeQuietly(folderUri: string): void {
     try {
-      this.host.files.remove(work.file.folderUri);
+      this.host.files.remove(folderUri);
     } catch {
       // the next start removes it
     }
@@ -86,91 +106,95 @@ export class BackupFlow implements BackupActions {
     return key === null ? null : { path: file.path, key };
   }
 
-  private restingStep(): boolean {
-    return this.state.work.kind === 'idle' || this.state.work.kind === 'made' || this.state.work.kind === 'chosen' || this.state.work.kind === 'confirm';
+  private restoreResting(): boolean {
+    const { kind } = this.state.restore;
+    return kind === 'idle' || kind === 'chosen' || kind === 'confirm';
   }
 
   async make(passphrase: string, repeated: string): Promise<void> {
-    if (!this.restingStep()) return;
+    const before = this.state.copy;
+    if (before.kind === 'making' || this.state.restore.kind === 'restoring') return;
     const problem = newPassphraseProblem(passphrase, repeated);
-    if (problem !== null) return this.fail(problem);
+    if (problem !== null) return this.setCopy(before, problem);
     const driver = this.host.driver();
-    if (driver === null) return this.fail('no-database');
-    this.removeFolder();
-    this.set({ kind: 'making' });
+    if (driver === null) return this.setCopy(before, 'no-database');
+    if (before.kind === 'made') this.removeQuietly(before.file.folderUri);
+    this.setCopy({ kind: 'making', days: 0 });
     let folderUri: string | null = null;
     try {
       const done = await this.host.exclusive(async (): Promise<BackupFile | null> => {
         if (!hasRoomFor(await this.host.databaseBytes(), this.host.files.freeBytes())) return null;
+        const contents = (await this.host.summary()) ?? NOTHING;
+        this.setCopy({ kind: 'making', days: contents.days });
         const madeAt = this.host.nowS();
         const name = backupFileName(this.host.today());
         const target = this.host.files.create(name);
         folderUri = target.folderUri;
         await writeBackup(driver, target.path, cleanPassphrase(passphrase), madeAt);
-        return { name, path: target.path, folderUri: target.folderUri, bytes: this.host.files.bytes(target.path), madeAt };
+        return { name, path: target.path, folderUri: target.folderUri, bytes: this.host.files.bytes(target.path), madeAt, contents };
       });
-      if (done === null) this.set({ kind: 'idle' }, 'no-room');
-      else this.set({ kind: 'made', file: done, saved: false });
+      if (done === null) this.setCopy({ kind: 'idle' }, 'no-room');
+      else this.setCopy({ kind: 'made', file: done, saved: false });
     } catch {
       if (folderUri !== null) this.removeQuietly(folderUri);
-      this.set({ kind: 'idle' }, 'cannot-make');
-    }
-  }
-
-  private removeQuietly(folderUri: string): void {
-    try {
-      this.host.files.remove(folderUri);
-    } catch {
-      // the next start removes it
+      this.setCopy({ kind: 'idle' }, 'cannot-make');
     }
   }
 
   private async handedOver(file: BackupFile): Promise<void> {
-    await this.host.noteBackup(file.madeAt).catch(() => undefined);
-    const { work } = this.state;
-    if (work.kind === 'made' && work.file === file) this.set({ kind: 'made', file, saved: true });
+    const { days, firstDay, lastDay } = file.contents;
+    await this.host.noteBackup({ madeAt: file.madeAt, bytes: file.bytes, days, firstDay, lastDay }).catch(() => undefined);
+    const { copy } = this.state;
+    if (copy.kind === 'made' && copy.file === file) this.setCopy({ kind: 'made', file, saved: true });
   }
 
   async save(): Promise<void> {
-    const { work } = this.state;
-    if (work.kind !== 'made') return;
-    const result = await this.host.files.save(work.file).catch((): SaveResult => 'failed');
-    if (result === 'saved') await this.handedOver(work.file);
-    else if (result === 'failed') this.fail('cannot-save');
+    const { copy } = this.state;
+    if (copy.kind !== 'made') return;
+    const result = await this.host.files.save(copy.file).catch((): SaveResult => 'failed');
+    if (result === 'saved') await this.handedOver(copy.file);
+    else if (result === 'failed') this.setCopy(copy, 'cannot-save');
   }
 
   async share(): Promise<void> {
-    const { work } = this.state;
-    if (work.kind !== 'made') return;
+    const { copy } = this.state;
+    if (copy.kind !== 'made') return;
     try {
-      await this.host.files.share(work.file);
+      await this.host.files.share(copy.file);
     } catch {
-      return this.fail('cannot-share');
+      return this.setCopy(copy, 'cannot-share');
     }
-    await this.handedOver(work.file);
+    await this.handedOver(copy.file);
+  }
+
+  discardCopy(): void {
+    const { copy } = this.state;
+    if (copy.kind === 'making') return;
+    if (copy.kind === 'made') this.removeQuietly(copy.file.folderUri);
+    this.setCopy({ kind: 'idle' });
   }
 
   async choose(): Promise<void> {
-    if (!this.restingStep()) return;
-    const before = this.state.work;
-    this.set({ kind: 'picking' });
+    if (!this.restoreResting()) return;
+    const before = this.state.restore;
+    this.setRestore({ kind: 'picking' });
     let picked: PickedFile | null;
     try {
       picked = await this.host.files.pick();
     } catch {
-      return this.set(before, 'cannot-read');
+      return this.setRestore(before, 'cannot-read');
     }
-    if (picked === null) return this.set(before);
+    if (picked === null) return this.setRestore(before);
     if ('file' in before) this.removeQuietly(before.file.folderUri);
     const file = await this.unpacked(picked);
     if (file === null) return;
-    this.set({ kind: 'chosen', file, needsPassphrase: file.kind === 'encrypted' });
+    this.setRestore({ kind: 'chosen', file, needsPassphrase: file.kind === 'encrypted' });
   }
 
   private async unpacked(picked: PickedFile): Promise<PickedFile | null> {
-    const refuse = (problem: BackupFailure): null => {
+    const refuse = (problem: RestoreFailure): null => {
       this.removeQuietly(picked.folderUri);
-      this.set({ kind: 'idle' }, problem);
+      this.setRestore({ kind: 'idle' }, problem);
       return null;
     };
     if (picked.kind === 'plain' || picked.kind === 'encrypted') return picked;
@@ -185,57 +209,64 @@ export class BackupFlow implements BackupActions {
   }
 
   async inspect(passphrase: string | null): Promise<void> {
-    const { work } = this.state;
-    if (work.kind !== 'chosen' && work.kind !== 'confirm') return;
-    const { file } = work;
-    const chosen: BackupWork = { kind: 'chosen', file, needsPassphrase: file.kind === 'encrypted' };
+    const { restore } = this.state;
+    if (restore.kind !== 'chosen' && restore.kind !== 'confirm') return;
+    const { file } = restore;
+    const chosen: RestoreWork = { kind: 'chosen', file, needsPassphrase: file.kind === 'encrypted' };
     const source = this.sourceOf(file, passphrase);
-    if (source === null) return this.set(chosen, 'wrong-passphrase');
-    this.set({ kind: 'inspecting', file });
+    if (source === null) return this.setRestore(chosen, 'wrong-passphrase');
+    this.setRestore({ kind: 'inspecting', file });
     try {
       const contents = await inspectSource(this.host.restore, source);
       const pairAgain = !contents.demo && needsPairingAgain(await this.host.currentBleId(), contents.bandBleId);
-      this.set({ kind: 'confirm', file, contents, pairAgain });
+      const current = await this.host.summary().catch(() => null);
+      this.setRestore({ kind: 'confirm', file, contents, current, pairAgain });
     } catch (error) {
-      this.set(chosen, failureOf(error, file.kind, 'cannot-read'));
+      this.setRestore(chosen, failureOf(error, file.kind, 'cannot-read'));
     }
   }
 
   async restore(passphrase: string | null, confirmation: typeof REPLACE_ALL_DATA): Promise<void> {
-    const { work } = this.state;
-    if (work.kind !== 'confirm' || confirmation !== REPLACE_ALL_DATA) return;
-    const { file, contents, pairAgain } = work;
+    const { restore } = this.state;
+    if (restore.kind !== 'confirm' || confirmation !== REPLACE_ALL_DATA) return;
+    if (this.state.copy.kind === 'making') return this.setRestore(restore, 'busy');
+    const { file, contents, pairAgain } = restore;
     const source = this.sourceOf(file, passphrase);
-    if (source === null) return this.fail('wrong-passphrase');
-    if (!hasRoomFor(file.bytes, this.host.files.freeBytes())) return this.fail('no-room');
-    this.set({ kind: 'restoring', done: 0, total: 0 });
+    if (source === null) return this.setRestore(restore, 'wrong-passphrase');
+    if (!hasRoomFor(file.bytes, this.host.files.freeBytes())) return this.setRestore(restore, 'no-room');
+    this.setRestore({ kind: 'restoring', done: 0, total: 0 });
     try {
       await this.host.settle();
       const outcome = await this.host.exclusive(() =>
         restoreFrom(this.host.restore, {
           source,
           version: contents.version,
-          patch: (read) => phoneBoundSettings(read, { note: { at: this.host.nowS(), days: contents.days }, pairAgain }),
-          onProgress: (done, total) => this.set({ kind: 'restoring', done, total }),
+          patch: (read) => phoneBoundSettings(read, { at: this.host.nowS(), contents, pairAgain }),
+          onProgress: (done, total) => this.setRestore({ kind: 'restoring', done, total }),
           onCommitted: () => {
             this.removeQuietly(file.folderUri);
-            this.set({ kind: 'restarting' });
+            this.setRestore({ kind: 'restarting' });
           },
         }),
       );
-      this.set({ kind: outcome });
+      this.setRestore({ kind: outcome });
     } catch (error) {
-      this.set(work, failureOf(error, file.kind, 'restore-failed'));
+      this.setRestore(restore, failureOf(error, file.kind, 'restore-failed'));
     }
   }
 
-  cancel(): void {
-    if (!this.restingStep()) return;
-    this.removeFolder();
-    this.set({ kind: 'idle' });
+  cancelRestore(): void {
+    if (!this.restoreResting()) return;
+    const { restore } = this.state;
+    if ('file' in restore) this.removeQuietly(restore.file.folderUri);
+    this.setRestore({ kind: 'idle' });
   }
 
   clearRestored(): Promise<void> {
     return this.host.clearRestored();
+  }
+
+  setReminder(on: boolean): Promise<boolean> {
+    return this.host.setReminder(on);
   }
 }

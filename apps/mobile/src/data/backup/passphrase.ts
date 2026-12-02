@@ -38,3 +38,18 @@ export function openablePassphrase(text: string): string | null {
   const clean = cleanPassphrase(text);
   return clean === '' || Array.from(clean).length > MAX_PASSPHRASE || hasControl(clean) ? null : clean;
 }
+
+export type PassphraseStrength = 0 | 1 | 2 | 3 | 4;
+
+/** For a meter of four steps: 0 cannot be used, 2 is long enough, 4 is five words or as long. */
+export function passphraseStrength(text: string): PassphraseStrength {
+  const problem = passphraseProblem(text);
+  if (problem === 'simple') return 1;
+  if (problem !== null) return 0;
+  const clean = cleanPassphrase(text);
+  const length = Array.from(clean).length;
+  const words = clean.split(/\s+/).filter((word) => Array.from(word).length >= 3).length;
+  if (length >= 24 || words >= 5) return 4;
+  if (length >= 18 || words >= 4) return 3;
+  return 2;
+}

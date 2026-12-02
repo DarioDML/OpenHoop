@@ -1,4 +1,4 @@
-import { BACKUP_MADE_AT_KEY, storageStats } from '@openhoop/core';
+import { storageStats, summarizeDatabase } from '@openhoop/core';
 
 import { todayIsoDate } from '@/lib/dates';
 import { restartApp } from '@/lib/restartApp';
@@ -9,7 +9,7 @@ import { SETTING_KEYS } from '../settingsCodec';
 import { PAIR_AGAIN_KEY } from './bandIdentity';
 import { phoneBackupFiles } from './files';
 import type { BackupHost } from './flow';
-import { RESTORED_KEY } from './settings';
+import { LAST_COPY_KEY, REMINDER_KEY, RESTORED_KEY, serializeCopySummary } from './settings';
 import type { BackupView } from './state';
 
 export interface BackupLinks {
@@ -54,9 +54,19 @@ export function phoneBackupHost(links: BackupLinks): BackupHost {
       if (app === null || (await app.store.getSetting(PAIR_AGAIN_KEY)) === '1') return null;
       return app.store.getSetting(SETTING_KEYS.bandBleId);
     },
-    noteBackup: async (madeAt) => {
-      await saveSetting(BACKUP_MADE_AT_KEY, String(madeAt));
-      links.publish({ lastAt: madeAt });
+    summary: async () => {
+      const app = links.app();
+      return app === null ? null : summarizeDatabase(app.driver);
+    },
+    noteBackup: async (copy) => {
+      await saveSetting(LAST_COPY_KEY, serializeCopySummary(copy));
+      links.publish({ lastCopy: copy });
+    },
+    setReminder: async (on) => {
+      if (links.app() === null) return false;
+      await saveSetting(REMINDER_KEY, on ? '1' : '0');
+      links.publish({ reminder: on });
+      return true;
     },
     clearRestored: async () => {
       await saveSetting(RESTORED_KEY, '');

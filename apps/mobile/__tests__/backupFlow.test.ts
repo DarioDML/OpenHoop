@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, openStore, type SqlDriver } from '@openhoop/core';
+import { SCHEMA_VERSION, openStore, summarizeDatabase, type SqlDriver } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import { mkdtempSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { BackupFlow, backupFileName, type BackupHost, type SaveResult } from '@/data/backup/flow';
 import { RESTORED_KEY } from '@/data/backup/settings';
 import type { SourceKind } from '@/data/backup/source';
-import { REPLACE_ALL_DATA, type BackupFile, type BackupState, type PickedFile } from '@/data/backup/state';
+import { IDLE_BACKUP, REPLACE_ALL_DATA, type BackupFile, type BackupState, type CopySummary, type PickedFile } from '@/data/backup/state';
 import { EXPORT_SQL } from '@/data/backup/write';
 
 import { NEW_BAND, OLD_BAND, makeBackup, makePhone, type Fault, type TestPhone } from './support/restoreHost';
@@ -24,7 +24,7 @@ interface Bench {
   removed: string[];
   events: string[];
   picks: (PickedFile | null | Error)[];
-  noted: number[];
+  noted: CopySummary[];
   free: number;
   saveResult: SaveResult | Error;
   shareError: Error | null;
@@ -54,7 +54,6 @@ function picked(path: string, kind: SourceKind = 'plain', bytes = statSync(path)
 async function benchWith(fault: Fault | null = null): Promise<Bench> {
   const phone = await makePhone(fault);
   const events: string[] = [];
-  let driver: SqlDriver | null = null;
   const bench: Bench = {
     phone,
     flow: undefined as never,
@@ -70,9 +69,9 @@ async function benchWith(fault: Fault | null = null): Promise<Bench> {
     executed: [],
     exportError: null,
     unzipped: null,
-    last: () => bench.states.at(-1) ?? { work: { kind: 'idle' }, problem: null },
+    last: () => bench.states.at(-1) ?? IDLE_BACKUP,
   };
-  driver = {
+  const driver: SqlDriver = {
     ...phone.current,
     exec: async (sql) => {
       bench.executed.push(sql);
@@ -116,9 +115,14 @@ async function benchWith(fault: Fault | null = null): Promise<Bench> {
     },
     restore: phone.host,
     databaseBytes: async () => 1_000,
+    summary: async () => summarizeDatabase(phone.current),
     currentBleId: async () => bench.current,
-    noteBackup: async (madeAt) => void bench.noted.push(madeAt),
+    noteBackup: async (copy) => void bench.noted.push(copy),
     clearRestored: async () => void events.push('clearRestored'),
+    setReminder: async (on) => {
+      events.push(`reminder ${on}`);
+      return true;
+    },
     nowS: () => 1_800_000_000,
     today: () => '2027-01-15',
     publish: (state) => void bench.states.push(state),
@@ -129,24 +133,28 @@ async function benchWith(fault: Fault | null = null): Promise<Bench> {
 }
 
 function madeFile(bench: Bench): BackupFile {
-  const { work } = bench.last();
-  if (work.kind !== 'made') throw new Error(`expected a made backup, got ${work.kind}`);
-  return work.file;
+  const { copy } = bench.last();
+  if (copy.kind !== 'made') throw new Error(`expected a made copy, got ${copy.kind}`);
+  return copy.file;
 }
 
 async function toConfirm(bench: Bench, path: string, kind: SourceKind = 'plain'): Promise<void> {
   bench.picks.push(picked(path, kind));
   await bench.flow.choose();
   await bench.flow.inspect(kind === 'plain' ? null : GOOD);
-  expect(bench.last().work.kind).toBe('confirm');
+  expect(bench.last().restore.kind).toBe('confirm');
 }
 
-describe('making a backup', () => {
-  it('makes one file with the date in its name and waits for it to be saved', async () => {
+describe('making a copy', () => {
+  it('makes one file with the date in its name, says what it holds and waits for it to be saved', async () => {
     const bench = await benchWith();
     await bench.flow.make(GOOD, GOOD);
-    expect(bench.states.map((state) => state.work.kind)).toEqual(['making', 'made']);
-    expect(madeFile(bench)).toMatchObject({ name: 'openhoop-backup-2027-01-15.ohbackup', madeAt: 1_800_000_000 });
+    expect(bench.states.map((state) => state.copy)).toEqual([
+      { kind: 'making', days: 0 },
+      { kind: 'making', days: 1 },
+      expect.objectContaining({ kind: 'made', saved: false }),
+    ]);
+    expect(madeFile(bench)).toMatchObject({ name: 'openhoop-backup-2027-01-15.ohbackup', madeAt: 1_800_000_000, contents: { days: 1, firstDay: '2026-02-01', lastDay: '2026-02-01', workouts: 0 } });
     expect(bench.noted).toEqual([]);
     expect(bench.executed.join('\n')).not.toContain(GOOD);
     expect(JSON.stringify(bench.states)).not.toContain(GOOD);
@@ -159,7 +167,7 @@ describe('making a backup', () => {
   ] as const)('says the passphrase is %s and does nothing', async (problem, first, second) => {
     const bench = await benchWith();
     await bench.flow.make(first, second);
-    expect(bench.states).toEqual([{ work: { kind: 'idle' }, problem }]);
+    expect(bench.states).toEqual([{ ...IDLE_BACKUP, copyProblem: problem }]);
     expect(bench.executed).toEqual([]);
   });
 
@@ -167,7 +175,7 @@ describe('making a backup', () => {
     const bench = await benchWith();
     bench.free = 1_000;
     await bench.flow.make(GOOD, GOOD);
-    expect(bench.last()).toEqual({ work: { kind: 'idle' }, problem: 'no-room' });
+    expect(bench.last()).toMatchObject({ copy: { kind: 'idle' }, copyProblem: 'no-room' });
     expect(bench.executed).toEqual([]);
   });
 
@@ -175,11 +183,11 @@ describe('making a backup', () => {
     const bench = await benchWith();
     bench.exportError = new Error('database or disk is full');
     await bench.flow.make(GOOD, GOOD);
-    expect(bench.last()).toEqual({ work: { kind: 'idle' }, problem: 'cannot-make' });
+    expect(bench.last()).toMatchObject({ copy: { kind: 'idle' }, copyProblem: 'cannot-make' });
     expect(bench.removed).toEqual(['file://openhoop-backup-2027-01-15.ohbackup-folder']);
   });
 
-  it('counts as a backup only once it was saved or shared', async () => {
+  it('counts as the last copy only once it was saved or shared, with what it held', async () => {
     const bench = await benchWith();
     await bench.flow.make(GOOD, GOOD);
     bench.saveResult = 'cancelled';
@@ -187,14 +195,14 @@ describe('making a backup', () => {
     expect(bench.noted).toEqual([]);
     bench.saveResult = 'failed';
     await bench.flow.save();
-    expect(bench.last()).toMatchObject({ work: { kind: 'made', saved: false }, problem: 'cannot-save' });
+    expect(bench.last()).toMatchObject({ copy: { kind: 'made', saved: false }, copyProblem: 'cannot-save' });
     bench.saveResult = new Error('permission revoked');
     await bench.flow.save();
-    expect(bench.last().problem).toBe('cannot-save');
+    expect(bench.last().copyProblem).toBe('cannot-save');
     bench.saveResult = 'saved';
     await bench.flow.save();
-    expect(bench.noted).toEqual([1_800_000_000]);
-    expect(bench.last()).toMatchObject({ work: { kind: 'made', saved: true }, problem: null });
+    expect(bench.noted).toEqual([{ madeAt: 1_800_000_000, bytes: madeFile(bench).bytes, days: 1, firstDay: '2026-02-01', lastDay: '2026-02-01' }]);
+    expect(bench.last()).toMatchObject({ copy: { kind: 'made', saved: true }, copyProblem: null });
   });
 
   it('can be shared instead, and says when that is not possible', async () => {
@@ -202,22 +210,26 @@ describe('making a backup', () => {
     await bench.flow.make(GOOD, GOOD);
     bench.shareError = new Error('not available');
     await bench.flow.share();
-    expect(bench.last().problem).toBe('cannot-share');
+    expect(bench.last().copyProblem).toBe('cannot-share');
     expect(bench.noted).toEqual([]);
     bench.shareError = null;
     await bench.flow.share();
-    expect(bench.noted).toEqual([1_800_000_000]);
+    expect(bench.noted).toHaveLength(1);
   });
 
-  it('removes the file when the wearer is done with it', async () => {
+  it('removes the file when the wearer is done with it, and the older one when a new one is made', async () => {
     const bench = await benchWith();
     await bench.flow.make(GOOD, GOOD);
-    bench.flow.cancel();
+    rmSync(madeFile(bench).path);
+    await bench.flow.make(GOOD, GOOD);
+    expect(bench.last().copyProblem).toBeNull();
     expect(bench.removed).toEqual(['file://openhoop-backup-2027-01-15.ohbackup-folder']);
-    expect(bench.last()).toEqual({ work: { kind: 'idle' }, problem: null });
+    bench.flow.discardCopy();
+    expect(bench.removed).toHaveLength(2);
+    expect(bench.last().copy).toEqual({ kind: 'idle' });
   });
 
-  it('has nothing to save before a backup was made', async () => {
+  it('has nothing to save before a copy was made', async () => {
     const bench = await benchWith();
     await bench.flow.save();
     await bench.flow.share();
@@ -228,22 +240,42 @@ describe('making a backup', () => {
     expect(backupFileName('2027-01-15')).toBe('openhoop-backup-2027-01-15.ohbackup');
     expect(backupFileName('../../x')).toBe('openhoop-backup-copy.ohbackup');
   });
+
+  it('stores the reminder choice', async () => {
+    const bench = await benchWith();
+    expect(await bench.flow.setReminder(true)).toBe(true);
+    expect(bench.events).toEqual(['reminder true']);
+  });
 });
 
 describe('restoring', () => {
-  it('shows what a backup holds before it can replace anything', async () => {
+  it('shows what a copy holds next to what this phone holds before it can replace anything', async () => {
     const bench = await benchWith();
     await toConfirm(bench, await makeBackup(sources));
-    const { work } = bench.last();
-    expect(work).toMatchObject({ kind: 'confirm', pairAgain: true, contents: { days: 3, firstDay: '2026-01-10', lastDay: '2026-01-12', lastSyncAt: 1_700_000_000, version: SCHEMA_VERSION } });
+    expect(bench.last().restore).toMatchObject({
+      kind: 'confirm',
+      pairAgain: true,
+      contents: { days: 3, workouts: 0, firstDay: '2026-01-10', lastDay: '2026-01-12', lastSyncAt: 1_700_000_000, version: SCHEMA_VERSION },
+      current: { days: 1, firstDay: '2026-02-01', lastDay: '2026-02-01', workouts: 0 },
+    });
     expect(bench.phone.folder.names().filter((name) => name.endsWith('.db'))).toEqual(['openhoop.db']);
+  });
+
+  it('checks a copy without changing anything', async () => {
+    const bench = await benchWith();
+    const path = await makeBackup(sources);
+    await toConfirm(bench, path);
+    bench.flow.cancelRestore();
+    expect(bench.last().restore).toEqual({ kind: 'idle' });
+    expect(bench.removed).toEqual([`file://${path}-folder`]);
+    expect(bench.phone.point.log).not.toContain('openStaging');
   });
 
   it('keeps the pairing of a band this phone already used', async () => {
     const bench = await benchWith();
     bench.current = NEW_BAND;
     await toConfirm(bench, await makeBackup(sources));
-    expect(bench.last().work).toMatchObject({ kind: 'confirm', pairAgain: false });
+    expect(bench.last().restore).toMatchObject({ kind: 'confirm', pairAgain: false });
   });
 
   it('does nothing without the confirmation step', async () => {
@@ -253,8 +285,20 @@ describe('restoring', () => {
     bench.picks.push(picked(await makeBackup(sources)));
     await bench.flow.choose();
     await bench.flow.restore(null, REPLACE_ALL_DATA);
-    expect(bench.last().work.kind).toBe('chosen');
+    expect(bench.last().restore.kind).toBe('chosen');
     expect(bench.phone.point.log).not.toContain('rename');
+  });
+
+  it('can copy this phone first and then put the chosen copy back', async () => {
+    const bench = await benchWith();
+    const path = await makeBackup(sources);
+    await toConfirm(bench, path);
+    await bench.flow.make(GOOD, GOOD);
+    await bench.flow.save();
+    expect(bench.last()).toMatchObject({ copy: { kind: 'made', saved: true }, restore: { kind: 'confirm' } });
+    expect(bench.removed).toEqual([]);
+    await bench.flow.restore(null, REPLACE_ALL_DATA);
+    expect(bench.last().restore).toEqual({ kind: 'restarting' });
   });
 
   it('replaces the data, removes the picked copy and restarts', async () => {
@@ -262,14 +306,14 @@ describe('restoring', () => {
     const path = await makeBackup(sources);
     await toConfirm(bench, path);
     await bench.flow.restore(null, REPLACE_ALL_DATA);
-    expect(bench.last()).toEqual({ work: { kind: 'restarting' }, problem: null });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'restarting' }, restoreProblem: null });
     expect(bench.events).toEqual(['settle', 'exclusive']);
     expect(bench.removed).toEqual([`file://${path}-folder`]);
-    expect(bench.states.some((state) => state.work.kind === 'restoring' && state.work.total > 10)).toBe(true);
+    expect(bench.states.some((state) => state.restore.kind === 'restoring' && state.restore.total > 10)).toBe(true);
     await bench.phone.die();
     const restored = openNodeDriver(join(bench.phone.dir, 'openhoop-r1.db'));
     const store = await openStore(restored);
-    expect(await store.getSetting(RESTORED_KEY)).toBe('{"at":1800000000,"days":3}');
+    expect(await store.getSetting(RESTORED_KEY)).toBe('{"at":1800000000,"days":3,"firstDay":"2026-01-10","lastDay":"2026-01-12"}');
     expect(await store.getSetting('band.pairAgain')).toBe('1');
     await restored.close();
   });
@@ -281,7 +325,7 @@ describe('restoring', () => {
     };
     await toConfirm(bench, await makeBackup(sources));
     await bench.flow.restore(null, REPLACE_ALL_DATA);
-    expect(bench.last().work.kind).toBe('restart-needed');
+    expect(bench.last().restore.kind).toBe('restart-needed');
   });
 
   it('goes back to the confirmation when it fails, with the old data in use', async () => {
@@ -289,7 +333,7 @@ describe('restoring', () => {
     const path = await makeBackup(sources);
     await toConfirm(bench, path);
     await bench.flow.restore(null, REPLACE_ALL_DATA);
-    expect(bench.last()).toMatchObject({ work: { kind: 'confirm' }, problem: 'restore-failed' });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'confirm' }, restoreProblem: 'restore-failed' });
     expect(bench.phone.folder.names()).toContain('openhoop.db');
     expect(bench.phone.folder.names()).not.toContain('openhoop-staging.db');
     expect(bench.removed).toEqual([]);
@@ -300,7 +344,7 @@ describe('restoring', () => {
     await toConfirm(bench, await makeBackup(sources));
     bench.free = 1_000;
     await bench.flow.restore(null, REPLACE_ALL_DATA);
-    expect(bench.last()).toMatchObject({ work: { kind: 'confirm' }, problem: 'no-room' });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'confirm' }, restoreProblem: 'no-room' });
     expect(bench.phone.point.log).not.toContain('openStaging');
   });
 
@@ -310,28 +354,28 @@ describe('restoring', () => {
     writeFileSync(noise, Uint8Array.from({ length: 8192 }, (_, i) => (i * 37 + 11) & 0xff));
     bench.picks.push(picked(noise, 'encrypted'));
     await bench.flow.choose();
-    expect(bench.last().work).toMatchObject({ kind: 'chosen', needsPassphrase: true });
+    expect(bench.last().restore).toMatchObject({ kind: 'chosen', needsPassphrase: true });
     await bench.flow.inspect(null);
-    expect(bench.last()).toMatchObject({ work: { kind: 'chosen' }, problem: 'wrong-passphrase' });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'chosen' }, restoreProblem: 'wrong-passphrase' });
     await bench.flow.inspect(GOOD);
-    expect(bench.last()).toMatchObject({ work: { kind: 'chosen', needsPassphrase: true }, problem: 'wrong-passphrase' });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'chosen', needsPassphrase: true }, restoreProblem: 'wrong-passphrase' });
     expect(bench.phone.folder.names().filter((name) => name.endsWith('.db'))).toEqual(['openhoop.db']);
   });
 
-  it('refuses a backup from a newer app, a damaged one and a file of another app', async () => {
+  it('refuses a copy from a newer app, a damaged one and a file of another app', async () => {
     const bench = await benchWith();
     const newer = await makeBackup(sources, { name: 'newer', userVersion: SCHEMA_VERSION + 1 });
     bench.picks.push(picked(newer));
     await bench.flow.choose();
     await bench.flow.inspect(null);
-    expect(bench.last()).toMatchObject({ work: { kind: 'chosen' }, problem: 'too-new' });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'chosen' }, restoreProblem: 'too-new' });
 
     const cut = await makeBackup(sources, { name: 'cut' });
     truncateSync(cut, Math.floor(statSync(cut).size / 2));
     bench.picks.push(picked(cut));
     await bench.flow.choose();
     await bench.flow.inspect(null);
-    expect(bench.last().problem).toBe('damaged');
+    expect(bench.last().restoreProblem).toBe('damaged');
 
     const other = join(sources, 'other');
     const driver = openNodeDriver(other);
@@ -340,14 +384,14 @@ describe('restoring', () => {
     bench.picks.push(picked(other));
     await bench.flow.choose();
     await bench.flow.inspect(null);
-    expect(bench.last().problem).toBe('not-a-backup');
+    expect(bench.last().restoreProblem).toBe('not-a-backup');
   });
 
   it('takes a plain export that says version 0', async () => {
     const bench = await benchWith();
     await toConfirm(bench, await makeBackup(sources, { userVersion: 0 }));
     await bench.flow.restore(null, REPLACE_ALL_DATA);
-    expect(bench.last().work.kind).toBe('restarting');
+    expect(bench.last().restore.kind).toBe('restarting');
   });
 
   it('refuses a file that is neither a database nor an export', async () => {
@@ -356,7 +400,7 @@ describe('restoring', () => {
     writeFileSync(path, 'not a database');
     bench.picks.push(picked(path, 'other'));
     await bench.flow.choose();
-    expect(bench.last()).toEqual({ work: { kind: 'idle' }, problem: 'not-a-backup' });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'idle' }, restoreProblem: 'not-a-backup' });
     expect(bench.removed).toEqual([`file://${path}-folder`]);
   });
 
@@ -368,22 +412,22 @@ describe('restoring', () => {
     bench.picks.push(picked(zip, 'zip'));
     bench.unzipped = picked(inside);
     await bench.flow.choose();
-    expect(bench.last().work).toMatchObject({ kind: 'chosen', needsPassphrase: false });
+    expect(bench.last().restore).toMatchObject({ kind: 'chosen', needsPassphrase: false });
 
     bench.picks.push(picked(zip, 'zip'));
     bench.unzipped = null;
     await bench.flow.choose();
-    expect(bench.last()).toEqual({ work: { kind: 'idle' }, problem: 'not-a-backup' });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'idle' }, restoreProblem: 'not-a-backup' });
 
     bench.picks.push(picked(zip, 'zip'));
     bench.unzipped = new Error('broken zip');
     await bench.flow.choose();
-    expect(bench.last()).toEqual({ work: { kind: 'idle' }, problem: 'cannot-read' });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'idle' }, restoreProblem: 'cannot-read' });
 
     bench.free = 1_000;
     bench.picks.push(picked(zip, 'zip'));
     await bench.flow.choose();
-    expect(bench.last()).toEqual({ work: { kind: 'idle' }, problem: 'no-room' });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'idle' }, restoreProblem: 'no-room' });
   });
 
   it('keeps what was chosen when the next choice is cancelled or fails', async () => {
@@ -391,10 +435,10 @@ describe('restoring', () => {
     await toConfirm(bench, await makeBackup(sources));
     bench.picks.push(null);
     await bench.flow.choose();
-    expect(bench.last()).toMatchObject({ work: { kind: 'confirm' }, problem: null });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'confirm' }, restoreProblem: null });
     bench.picks.push(new Error('no permission'));
     await bench.flow.choose();
-    expect(bench.last()).toMatchObject({ work: { kind: 'confirm' }, problem: 'cannot-read' });
+    expect(bench.last()).toMatchObject({ restore: { kind: 'confirm' }, restoreProblem: 'cannot-read' });
   });
 
   it('forgets the read note of a finished restore', async () => {

@@ -17,6 +17,7 @@ export interface BackupContents {
   version: number;
   demo: boolean;
   days: number;
+  workouts: number;
   firstDay: string | null;
   lastDay: string | null;
   lastSyncAt: number | null;
@@ -146,17 +147,26 @@ async function readContents(driver: SqlDriver, schema: string, version: number):
     `SELECT COUNT(DISTINCT x.day) AS days, MIN(x.day) AS first_day, MAX(x.day) AS last_day FROM ${schema}.daily_metrics x ${source}`,
   );
   const [sync] = await driver.all<{ at: number | null }>(`SELECT MAX(x.last_sync_at) AS at FROM ${schema}.sync_state x ${source}`);
+  const hasActivities = (await driver.all(`SELECT name FROM ${schema}.sqlite_master WHERE type = 'table' AND name = 'activities'`)).length > 0;
+  const [activities] = hasActivities ? await driver.all<{ n: number }>(`SELECT COUNT(*) AS n FROM ${schema}.activities x ${source} AND x.deleted_at IS NULL`) : [];
   const bleId = settings.get(BAND_BLE_ID_KEY);
   return {
     version,
     demo,
     days: days?.days ?? 0,
+    workouts: activities?.n ?? 0,
     firstDay: dayOrNull(days?.first_day),
     lastDay: dayOrNull(days?.last_day),
     lastSyncAt: unixOrNull(sync?.at),
     madeAt: unixOrNull(settings.get(BACKUP_MADE_AT_KEY)),
     bandBleId: bleId === undefined || bleId === '' ? null : bleId,
   };
+}
+
+/** What a database of this app holds, for the one in use as much as for a backup. */
+export async function summarizeDatabase(driver: SqlDriver, schema = 'main'): Promise<BackupContents> {
+  const name = checkedSchema(schema);
+  return readContents(driver, name, await claimedVersion(driver, name));
 }
 
 /** Reads an attached backup without changing it. The scratch database must be empty. */
