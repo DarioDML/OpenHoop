@@ -52,6 +52,7 @@ import BandConfigurationScreen from '@/app/band/configuration';
 import BandDiagnosticsScreen from '@/app/band/diagnostics';
 import BandRawScreen from '@/app/band/raw';
 import BriefScreen from '@/app/brief';
+import StoodOutScreen from '@/app/stood-out';
 import CoachScreen from '@/app/coach/index';
 import CoachCheckInScreen from '@/app/coach/check-in';
 import CoachHistoryScreen from '@/app/coach/history';
@@ -122,6 +123,7 @@ const VIEWS: Readonly<Record<string, View>> = {
   '/journal@impacts': { route: '/journal', Screen: JournalScreen, params: { tab: 'impacts' } },
   '/journal@history': { route: '/journal', Screen: JournalScreen, params: { tab: 'history' } },
   '/brief': { route: '/brief', Screen: BriefScreen, hour: 8 },
+  '/stood-out': { route: '/stood-out', Screen: StoodOutScreen },
   '/brief@evening': { route: '/brief', Screen: BriefScreen, hour: 19 },
   '/notifications': { route: '/notifications', Screen: NotificationsScreen },
   '/week': { route: '/week', Screen: WeekReviewScreen, params: { range: 'week' } },
@@ -328,6 +330,7 @@ const NEVER_SHOWN: Readonly<Record<number, Places>> = {
   11: { '/band/raw': ['decoded-unused'] },
   12: { '/band': ['band-status-signal'] },
   13: { '/training/calories': ['calories-resting', 'calories-active', 'calories-active-time'] },
+  14: { '/stood-out': ['stood-out-headline', 'stood-out-decided'], '/': ['card-stood-out'], '/brief': ['brief-stood-out'] },
 };
 
 /** Section 4: a setting is its row on You, unless its control lives on another page. */
@@ -413,6 +416,7 @@ const TABS = ['/sleep', '/training', '/health'];
 const REACH: Readonly<Record<string, readonly [from: string, ...press: string[]]>> = {
   '/readiness': ['/', 'ring-readiness'],
   '/brief': ['/', 'card-brief'],
+  '/stood-out': ['/', 'card-stood-out'],
   '/notifications': ['/', 'bell'],
   '/week': ['/', 'card-week'],
   '/find': ['/', 'link-all-metrics'],
@@ -596,7 +600,7 @@ describe('section 1: every data point is on its new page and its summaries', () 
 describe('section 2: data that was never shown has a place', () => {
   const rows = section(2);
 
-  it('covers all 13 rows', () => {
+  it('covers all 14 rows', () => {
     expect(Object.keys(NEVER_SHOWN).map(Number)).toEqual(rows.map((row) => Number(row[0])));
   });
 

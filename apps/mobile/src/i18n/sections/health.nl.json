@@ -1178,5 +1178,21 @@
   "healthTab.avg.above": "Gemiddelde boven je gewone {low}–{high}",
   "healthTab.avg.below": "Gemiddelde onder je gewone {low}–{high}",
   "health.vitals.allInside": "Alle {count} liggen binnen je gewone bereik",
-  "health.vitals.inside": "{within} van {judged} liggen binnen je gewone bereik"
+  "health.vitals.inside": "{within} van {judged} liggen binnen je gewone bereik",
+  "standOut.title": "Wat opviel",
+  "standOut.section.stood": "Viel op",
+  "standOut.section.like": "Zoals je eigen dagen",
+  "standOut.section.notCompared": "Niet vergeleken",
+  "standOut.section.logged": "In je dagboek",
+  "standOut.section.decided": "Hoe dit bepaald wordt",
+  "standOut.section.history": "Andere dagen",
+  "standOut.method": "Hoe het gemaakt wordt",
+  "standOut.key.usual": "Je gewone bereik",
+  "standOut.key.stood": "Viel op",
+  "standOut.key.direction": "Omhoog is hoger, omlaag is lager",
+  "standOut.card.legend": "Grijs: je gewone bereik. Stippen: deze dag.",
+  "standOut.card.follow": "{names} volgen als de dag voorbij is.",
+  "standOut.notLogged": "Niet ingevuld",
+  "standOut.earlier": "Eerdere dag",
+  "standOut.later": "Latere dag"
 }

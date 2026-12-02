@@ -527,5 +527,6 @@
   "home.week.strengthMinutes": "Strength minutes",
   "home.week.stepsADay": "Steps a day",
   "home.week.of": "{done} of {target}",
-  "home.stepsOfGoal": "{percent}% of your {goal} goal"
+  "home.stepsOfGoal": "{percent}% of your {goal} goal",
+  "home.section.stoodOut": "What stood out"
 }

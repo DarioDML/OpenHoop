@@ -146,6 +146,7 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 11 | Activity class, gravity vector, second temperature sensor, ECG lead channels | Decoded by the protocol package | Not stored as fields and not shown; they stay in the raw chunks. | Band › Raw data (labelled "decoded, not used yet") | ✓ #142 |
 | 12 | Signal strength after pairing | Read while scanning | Shown during onboarding only. | Band | ✓ #142 |
 | 13 | Resting, active and active-time calorie split | Computed with the calorie estimate | The tiles exist in the card component but the only caller uses the compact form. | Training › Calories | ✓ #146 |
+| 14 | Which values stood out from the wearer's own days | Computed from the nightly and daily values against the wearer's usual nights and days | Not shown. | Today: "What stood out" card (second section, can be hidden) and its page `/stood-out`; a row in the morning brief; search | ✓ |
 
 ## 3. Screens: old route to new place
 

@@ -419,6 +419,11 @@ export function standOutView({ days, index, journal, questions }: StandOutSource
   };
 }
 
+/** Names joined into a phrase that opens a sentence, for example "Steps and Load". */
+export function joinedNames(names: readonly string[], t: TFunction): string {
+  return joined(names, t);
+}
+
 /** The two paragraphs behind "How it is made". */
 export function standOutMethod(t: TFunction): readonly string[] {
   return [t('standOut.how'), t('standOut.howLimits')];

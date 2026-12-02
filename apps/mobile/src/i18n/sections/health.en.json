@@ -1178,5 +1178,21 @@
   "healthTab.avg.above": "Average above your usual {low}–{high}",
   "healthTab.avg.below": "Average below your usual {low}–{high}",
   "health.vitals.allInside": "All {count} are inside your usual range",
-  "health.vitals.inside": "{within} of {judged} are inside your usual range"
+  "health.vitals.inside": "{within} of {judged} are inside your usual range",
+  "standOut.title": "What stood out",
+  "standOut.section.stood": "Stood out",
+  "standOut.section.like": "Like your own days",
+  "standOut.section.notCompared": "Not compared",
+  "standOut.section.logged": "In your journal",
+  "standOut.section.decided": "How this is decided",
+  "standOut.section.history": "Other days",
+  "standOut.method": "How it is made",
+  "standOut.key.usual": "Your usual",
+  "standOut.key.stood": "Stood out",
+  "standOut.key.direction": "Up is higher, down is lower",
+  "standOut.card.legend": "Shaded: your usual. Dots: this day.",
+  "standOut.card.follow": "{names} follow when the day is over.",
+  "standOut.notLogged": "Not filled in",
+  "standOut.earlier": "Earlier day",
+  "standOut.later": "Later day"
 }

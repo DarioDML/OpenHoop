@@ -527,5 +527,6 @@
   "home.week.strengthMinutes": "Minuten krachttraining",
   "home.week.stepsADay": "Stappen per dag",
   "home.week.of": "{done} van {target}",
-  "home.stepsOfGoal": "{percent}% van je doel van {goal}"
+  "home.stepsOfGoal": "{percent}% van je doel van {goal}",
+  "home.section.stoodOut": "Wat opviel"
 }
