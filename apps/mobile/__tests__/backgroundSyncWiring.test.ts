@@ -3,6 +3,7 @@ import { join } from 'path';
 
 import appJson from '../app.json';
 import packageJson from '../package.json';
+import { RUN_LIMIT_MS } from '@/data/backgroundSync/policy';
 import { BACKGROUND_SYNC_TASK, backgroundScheduler } from '@/lib/backgroundSyncNative';
 
 const ROOT = join(__dirname, '..');
@@ -58,7 +59,7 @@ describe('background sync on Android', () => {
   it('gives the transfer less time than the task, and the task less than Android allows', () => {
     const worker = text(KOTLIN, 'BackgroundSyncWorker.kt');
     const value = (name: string): number => Number(new RegExp(`${name} = ([\\d_]+)L`).exec(worker)?.[1]?.replaceAll('_', ''));
-    expect(value('TASK_TIMEOUT_MS')).toBeGreaterThan(5 * 60_000);
+    expect(value('TASK_TIMEOUT_MS')).toBeGreaterThan(RUN_LIMIT_MS);
     expect(value('WATCHDOG_MS')).toBeGreaterThan(value('TASK_TIMEOUT_MS'));
     expect(value('WATCHDOG_MS')).toBeLessThan(10 * 60_000);
   });

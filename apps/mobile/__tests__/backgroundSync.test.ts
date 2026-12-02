@@ -4,6 +4,7 @@ import {
   FOREGROUND_RETRY_S,
   FOREGROUND_STALE_S,
   NO_BACKGROUND_SYNC,
+  RUN_LIMIT_MS,
   SKIP_REASONS,
   TRANSFER_LIMIT_MS,
   afterOutcome,
@@ -132,6 +133,7 @@ interface Bench {
   sync: ((signal: AbortSignal) => Promise<RunResult | 'busy'>) | null;
   saveFails: boolean;
   settleFails: boolean;
+  settle: Promise<void> | null;
 }
 
 function benchWith(change: Partial<Bench> = {}): Bench {
@@ -147,6 +149,7 @@ function benchWith(change: Partial<Bench> = {}): Bench {
     sync: null,
     saveFails: false,
     settleFails: false,
+    settle: null,
     ...change,
   };
   bench.host = {
@@ -165,6 +168,7 @@ function benchWith(change: Partial<Bench> = {}): Bench {
     },
     settle: async () => {
       bench.log.push('settle');
+      if (bench.settle !== null) return bench.settle;
       if (bench.settleFails) throw new Error('widget failed');
     },
     state: () => bench.state,
@@ -180,6 +184,7 @@ function benchWith(change: Partial<Bench> = {}): Bench {
         bench.stop = null;
       };
     },
+    overran: async () => void bench.log.push('overran'),
     nowS: () => NOW,
   };
   return bench;
@@ -289,6 +294,43 @@ describe('one background run', () => {
     const bench = benchWith({ facts: null });
     expect(await new BackgroundSyncRunner(bench.host).run()).toEqual({ kind: 'skipped', reason: 'storage' });
     expect(bench.log).toEqual([]);
+  });
+
+  it('never waits for what follows a sync past the end of the run, and lets go of the band then', async () => {
+    jest.useFakeTimers();
+    const bench = benchWith({ settle: new Promise<void>(() => undefined) });
+    const run = new BackgroundSyncRunner(bench.host).run();
+    await jest.advanceTimersByTimeAsync(RUN_LIMIT_MS - 1);
+    expect(bench.log).not.toContain('overran');
+    await jest.advanceTimersByTimeAsync(1);
+    expect(await run).toEqual({ kind: 'ran', result: 'done' });
+    expect(bench.log.slice(-3)).toEqual(['overran', 'save', 'notBefore now']);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('stops waiting for a sync that does not end, counts it as cut short and lets go of the band', async () => {
+    jest.useFakeTimers();
+    const bench = benchWith({ sync: () => new Promise<RunResult>(() => undefined) });
+    const run = new BackgroundSyncRunner(bench.host).run();
+    await jest.advanceTimersByTimeAsync(RUN_LIMIT_MS);
+    expect(await run).toEqual({ kind: 'ran', result: 'cut-short' });
+    expect(bench.log).toContain('overran');
+    expect(bench.log).not.toContain('settle');
+  });
+
+  it('ends the run at once when Android stops it', async () => {
+    jest.useFakeTimers();
+    const bench = benchWith({ settle: new Promise<void>(() => undefined) });
+    const run = new BackgroundSyncRunner(bench.host).run();
+    await jest.advanceTimersByTimeAsync(10);
+    bench.stop?.();
+    expect(await run).toEqual({ kind: 'ran', result: 'done' });
+    expect(bench.log).toContain('overran');
+  });
+
+  it('keeps the run inside the time Android gives the task', () => {
+    expect(TRANSFER_LIMIT_MS).toBeLessThan(RUN_LIMIT_MS);
+    expect(RUN_LIMIT_MS).toBeLessThan(520_000);
   });
 
   it('stops the transfer before Android ends the run, and when Android asks for it', async () => {

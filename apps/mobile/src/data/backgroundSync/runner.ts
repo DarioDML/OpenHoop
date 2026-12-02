@@ -1,4 +1,5 @@
 import {
+  RUN_LIMIT_MS,
   TRANSFER_LIMIT_MS,
   afterOutcome,
   backgroundSkip,
@@ -24,8 +25,12 @@ export interface BackgroundHost {
   /** Android is told, so it does not start the app before then. */
   notBefore(atS: number | null): void;
   onStop(stop: () => void): () => void;
+  /** The run ran out of time while the sync or what follows it still went on: the band link must go now. */
+  overran(): Promise<void>;
   nowS(): number;
 }
+
+const LATE = Symbol('late');
 
 /** One background run from start to end. It never throws: there is nobody to tell. */
 export class BackgroundSyncRunner {
@@ -57,15 +62,28 @@ export class BackgroundSyncRunner {
     const problem = facts.bleId === null ? null : await this.host.reach(facts.bleId);
     if (problem !== null) return { kind: 'skipped', reason: problem };
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), TRANSFER_LIMIT_MS);
-    const stopListening = this.host.onStop(() => abort.abort());
+    const timers: ReturnType<typeof setTimeout>[] = [setTimeout(() => abort.abort(), TRANSFER_LIMIT_MS)];
+    let end: () => void = () => undefined;
+    const deadline = new Promise<typeof LATE>((resolve) => {
+      end = () => resolve(LATE);
+      timers.push(setTimeout(end, RUN_LIMIT_MS));
+    });
+    const stopListening = this.host.onStop(() => {
+      abort.abort();
+      end();
+    });
     try {
-      const { result } = await this.host.sync(abort.signal);
-      if (result === 'busy') return { kind: 'skipped', reason: 'busy' };
-      await this.host.settle().catch(() => undefined);
-      return { kind: 'ran', result };
+      const synced = await Promise.race([this.host.sync(abort.signal), deadline]);
+      if (synced === LATE) {
+        await this.host.overran().catch(() => undefined);
+        return { kind: 'ran', result: 'cut-short' };
+      }
+      if (synced.result === 'busy') return { kind: 'skipped', reason: 'busy' };
+      const settled = await Promise.race([this.host.settle().catch(() => undefined), deadline]);
+      if (settled === LATE) await this.host.overran().catch(() => undefined);
+      return { kind: 'ran', result: synced.result };
     } finally {
-      clearTimeout(timer);
+      for (const timer of timers) clearTimeout(timer);
       stopListening();
     }
   }

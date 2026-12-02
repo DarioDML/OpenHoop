@@ -1086,6 +1086,11 @@ export class AppController {
     },
     notBefore: (atS) => this.backgroundJobs.notBefore(atS),
     onStop: (stop) => this.backgroundJobs.onStop(stop),
+    overran: async () => {
+      if (AppState.currentState === 'active') return;
+      await this.dropConnection();
+      this.setConnection('disconnected');
+    },
     nowS: nowSeconds,
   });
 

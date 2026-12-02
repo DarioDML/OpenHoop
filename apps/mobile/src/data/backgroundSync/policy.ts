@@ -10,6 +10,8 @@ export const FOREGROUND_RETRY_S = 5 * 60;
 export const BACKGROUND_RECENT_S = 30 * 60;
 /** Android ends a job after ten minutes; what comes after the transfer needs the rest. */
 export const TRANSFER_LIMIT_MS = 5 * 60_000;
+/** The whole run, what follows the sync included, ends before the 520 s Android gives the headless task. */
+export const RUN_LIMIT_MS = 500_000;
 const FREE_FAILURES = 2;
 const MAX_BACKOFF_S = 12 * 3600;
 
