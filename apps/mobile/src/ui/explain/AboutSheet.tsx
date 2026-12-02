@@ -309,7 +309,6 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
           extraLines={target.madeLines}
           inUse={inUse}
           basis={inUse?.basis != null ? t(inUse.basis) : basis === null ? null : t(basis)}
-          night={spec.window === 'night'}
           format={(value) => formatNumber(value, content.unit === 'unit.perMin' || content.unit === 'temperature' || target.term === 'spo2' ? 1 : 0, language)}
           exportFile={target.exportFile}
           onChange={choice === null ? null : () => go({ pathname: '/settings/calculation', params: { metric: choice } })}
