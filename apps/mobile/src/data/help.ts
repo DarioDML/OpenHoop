@@ -10,6 +10,7 @@ import { foldText, meaningfulWords } from '@/ui/settings/settingsIndex';
 
 import { DELETE_UNDO_MS } from './activities';
 import { REPORT_NOTICE } from './problemReport';
+import { tourList, type TourListItem } from '@/ui/guide/tours';
 import type { Language, LockState } from './types';
 
 export const HELP_GROUPS = ['find', 'sync', 'missing', 'alarms', 'accuracy', 'privacy', 'band'] as const;
@@ -90,6 +91,14 @@ export const HELP_ENTRIES: readonly HelpEntry[] = [
   { id: 'syncSelf', group: 'sync', question: 'help.q.syncSelf', answer: SYNC_SELF, links: [BAND_LINK] },
   { id: 'switchApps', group: 'sync', question: 'help.q.switchApps', answer: always(say('help.a.officialFirmware'), say('onboarding.official.switchBody'), say('onboarding.official.guideSwitchBody')) },
 
+  {
+    id: 'rings',
+    group: 'missing',
+    question: 'help.q.rings',
+    answer: always(say('help.a.rings', { terms: { sleep: 'metric.sleepScore', readiness: 'score.readiness', load: 'score.load' } })),
+  },
+  { id: 'usualRange', group: 'missing', question: 'help.q.usualRange', answer: always(say('term.normalRange.body')) },
+  { id: 'noSync', group: 'sync', question: 'help.q.noSync', answer: always(say('help.a.noSync', { terms: { band: 'bandPage.title' } })), links: [BAND_LINK] },
   { id: 'noNumber', group: 'missing', question: 'help.q.noNumber', answer: always(say('help.a.noNumber'), say('why.footer.noGuessDay')) },
   { id: 'firstNight', group: 'missing', question: 'help.q.firstNight', answer: always(say('states.waitingForData.body'), say('help.a.firstNight')) },
   { id: 'thinSignal', group: 'missing', question: 'help.q.thinSignal', answer: always(say('why.thin.body'), say('why.thin.fit')) },
@@ -198,6 +207,50 @@ function groupViews(entries: readonly HelpEntry[], context: HelpContext, t: TFun
     const own = entries.filter((entry) => entry.group === group);
     return own.length === 0 ? [] : [{ group, title: t(HELP_GROUP_TITLE[group]), entries: own.map((entry) => helpEntryView(entry, context, t)) }];
   });
+}
+
+/** The questions the Help page opens with, in this order. */
+export const HELP_OFTEN = ['rings', 'noNumber', 'usualRange', 'noSync', 'fixSleep', 'backup', 'levels'] as const;
+
+export interface HelpRow {
+  id: string;
+  title: string;
+  sub: string;
+  /** Null for the problem report, which opens in place. */
+  href: Href | null;
+}
+
+const PROBLEM_ROWS: readonly { id: string; title: TranslationKey; sub: TranslationKey; href: Href | null }[] = [
+  { id: 'report', title: 'help.row.report', sub: 'help.row.reportSub', href: null },
+  { id: 'band', title: 'help.row.band', sub: 'help.row.bandSub', href: '/band' },
+  { id: 'selfTest', title: 'set.selfTest', sub: 'help.row.selfTestSub', href: '/band/diagnostics' },
+];
+
+const LOOK_UP_ROWS: readonly { id: string; title: TranslationKey; sub: TranslationKey; href: Href }[] = [
+  { id: 'terms', title: 'terms.title', sub: 'terms.aboutBody', href: '/settings/terms' },
+  { id: 'accuracy', title: 'help.row.made', sub: 'help.row.madeSub', href: '/you/accuracy' },
+  { id: 'coach', title: 'help.row.coach', sub: 'help.row.coachSub', href: '/coach' },
+  { id: 'about', title: 'set.about', sub: 'set.about.sub', href: '/settings/about' },
+  { id: 'support', title: 'set.support', sub: 'set.support.sub', href: '/settings/support' },
+];
+
+export interface HelpPageView {
+  searchHint: string;
+  often: readonly HelpEntryView[];
+  tours: readonly TourListItem[];
+  problems: readonly HelpRow[];
+  lookUp: readonly HelpRow[];
+  /** Every question by group, for search and for "more questions". */
+  groups: readonly HelpGroupView[];
+}
+
+export function helpPage(context: HelpContext, t: TFunction): HelpPageView {
+  const often = HELP_OFTEN.flatMap((id) => {
+    const entry = helpEntry(id);
+    return entry === null ? [] : [helpEntryView(entry, context, t)];
+  });
+  const row = ({ id, title, sub, href }: { id: string; title: TranslationKey; sub: TranslationKey; href: Href | null }): HelpRow => ({ id, title: t(title), sub: t(sub), href });
+  return { searchHint: t('help.searchHint'), often, tours: tourList(t), problems: PROBLEM_ROWS.map(row), lookUp: LOOK_UP_ROWS.map(row), groups: helpGroups(context, t) };
 }
 
 export function helpGroups(context: HelpContext, t: TFunction): HelpGroupView[] {

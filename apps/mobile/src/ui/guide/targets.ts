@@ -1,4 +1,8 @@
 import type { GuidePath, GuideTargetId } from './guides';
+import type { TourTargetId } from './tours';
+
+/** A control a live guide or a tour can point at. */
+export type TargetId = GuideTargetId | TourTargetId;
 
 export interface TargetRect {
   x: number;
@@ -11,10 +15,10 @@ export type MeasureTarget = () => Promise<TargetRect | null>;
 
 export interface TargetRegistry {
   /** Registers a control and returns the function that takes it away again. */
-  register(id: GuideTargetId, measure: MeasureTarget): () => void;
-  has(id: GuideTargetId): boolean;
+  register(id: TargetId, measure: MeasureTarget): () => void;
+  has(id: TargetId): boolean;
   /** Null when the control is not on screen, has no size, or could not be measured. */
-  measure(id: GuideTargetId): Promise<TargetRect | null>;
+  measure(id: TargetId): Promise<TargetRect | null>;
   /** A screen with its own day switcher says which day it is on; the function it gets back ends that. */
   showDay(path: GuidePath, day: string): () => void;
   dayOn(path: GuidePath): string | null;
@@ -56,7 +60,7 @@ function newestFirst<K, T>(changed: () => void): { add(key: K, value: T): () => 
 export function createTargetRegistry(): TargetRegistry {
   const listeners = new Set<() => void>();
   const changed = (): void => listeners.forEach((listener) => listener());
-  const targets = newestFirst<GuideTargetId, MeasureTarget>(changed);
+  const targets = newestFirst<TargetId, MeasureTarget>(changed);
   const days = newestFirst<GuidePath, string>(changed);
 
   return {

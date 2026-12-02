@@ -2,7 +2,7 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { Platform } from 'react-native';
 
-import { HELP_ENTRIES, HELP_GROUPS, helpEntry, helpEntryView, helpForBand, helpGroups, searchHelp, type HelpContext, type HelpEntryView, type HelpGroupView } from '@/data/help';
+import { HELP_ENTRIES, HELP_GROUPS, helpEntry, helpEntryView, helpForBand, helpGroups, helpPage, searchHelp, type HelpContext, type HelpEntryView, type HelpGroupView } from '@/data/help';
 import { REPORT_NOTICE } from '@/data/problemReport';
 import { allTranslations, translate } from '@/i18n';
 import { copyText } from '@/i18n/copy';
@@ -189,5 +189,49 @@ describe('help search', () => {
   it('keeps the groups and shows everything without words', () => {
     expect(searchHelp('  ', ANDROID, en)).toEqual(helpGroups(ANDROID, en));
     expect(searchHelp('zzz', ANDROID, en)).toEqual([]);
+  });
+});
+
+describe('the Help page', () => {
+  it('opens with the questions people ask most, in order', () => {
+    const page = helpPage(ANDROID, en);
+    expect(page.searchHint).toBe('Finds answers, numbers, settings and words.');
+    expect(page.often.map((entry) => entry.question)).toEqual([
+      'What do the three rings mean?',
+      'Why is there no number?',
+      'What is my usual range?',
+      'The band did not sync. What now?',
+      'How do I change last night’s times?',
+      'How do I move to a new phone?',
+      'What do levels A to D mean?',
+    ]);
+    expect(page.often.find((entry) => entry.id === 'fixSleep')?.guide).toBe('fixSleep');
+  });
+
+  it('answers the rings with the names the rings carry', () => {
+    expect(answer('rings')).toBe('Sleep score: how much of the sleep you needed you got. Readiness: how ready your body is, 50 is a usual night. Load: how hard your heart worked today. Each goes from 0 to 100.');
+    expect(answer('rings', nl)).toMatch(/^Slaapscore: .* Paraatheid: .* Belasting: /);
+  });
+
+  it('lists the tours with their number of stops', () => {
+    expect(helpPage(ANDROID, nl).tours.map((tour) => `${tour.title}, ${tour.stops}`)).toEqual(['Vandaag, 5 stops', 'Je nacht, 6 stops', 'Training en Belasting, 5 stops', 'Je band, 3 stops']);
+  });
+
+  it('has the rows for when something is not right and for looking things up, on screens that exist', () => {
+    const page = helpPage(ANDROID, en);
+    expect(page.problems.map((row) => [row.title, row.sub])).toEqual([
+      ['Report a problem', 'You see everything before it goes anywhere'],
+      ['Band page', 'Syncs, and why one did not happen'],
+      ['Phone self-test', 'Checks storage, time and Bluetooth'],
+    ]);
+    expect(page.problems[0]?.href).toBeNull();
+    expect(page.lookUp.map((row) => row.title)).toEqual(['All terms', 'How numbers are made', 'Ask the coach', 'About OpenHoop', 'Support the project']);
+    for (const row of [...page.problems, ...page.lookUp]) {
+      if (row.href !== null) expect(routeExists(typeof row.href === 'string' ? row.href : row.href.pathname)).toBe(true);
+    }
+  });
+
+  it('still keeps every question for search', () => {
+    expect(helpPage(ANDROID, en).groups.flatMap((group) => group.entries)).toHaveLength(HELP_ENTRIES.length);
   });
 });
