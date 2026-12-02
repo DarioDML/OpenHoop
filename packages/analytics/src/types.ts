@@ -53,7 +53,7 @@ export const ALGO = {
   workouts: 'workouts.hrr50@2',
   energy: 'energy.keytel-mifflin@2',
   stress: 'stress.hr-hrv-z5m@2',
-  stages: 'stages.lr-hmm30s@1',
+  stages: 'stages.nn-hmm30s@2',
   strengthMotion: 'strength.motion@2',
   ecgMovement: 'ecg.movement-p75@1',
   hrvTrend: 'hrv.trend7d@1',

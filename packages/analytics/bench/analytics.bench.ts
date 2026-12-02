@@ -1,5 +1,5 @@
 import { test } from 'vitest';
-import { activityMetrics, nightlyHrv, nightlyHrvV2, projectDayLoad, respiratoryRate, sortedUnique } from '../src';
+import { activityMetrics, classifyRecentStages, classifyStages, nightlyHrv, nightlyHrvV2, projectDayLoad, respiratoryRate, sortedUnique } from '../src';
 import type { HrPoint, Interval, Sample } from '../src';
 import { beatSamples, nightOf, sample } from '../test/helpers';
 
@@ -12,6 +12,8 @@ const nightSamples = beatSamples({
   seconds: NIGHT_S,
   rr: (t) => 1150 + 45 * Math.sin(2 * Math.PI * 0.25 * t),
 });
+
+const stageSamples: Sample[] = nightSamples.map((s) => ({ ...s, hr: 52 + (s.t % 7), motionG: 0.002 + (s.t % 11) / 10_000 }));
 
 const daySamples: Sample[] = Array.from({ length: DAY_S }, (_, t) => sample(t, { hr: 60 + (t % 40), state: 'WAKE' }));
 
@@ -50,6 +52,18 @@ test('activity', async ({ bench }) => {
     }),
     bench('projectDayLoad, 10,800 points, 5 pauses', () => {
       projectDayLoad(20, POINTS, points, paused, 55, 185);
+    }),
+    RUN,
+  );
+});
+
+test('stages', async ({ bench }) => {
+  await bench.compare(
+    bench('classifyStages, 8 h night with beats', () => {
+      classifyStages(stageSamples, [{ onset: 0, offset: NIGHT_S - 1 }]);
+    }),
+    bench('classifyRecentStages, 8 h night with beats', () => {
+      classifyRecentStages(stageSamples, 0, NIGHT_S, 4);
     }),
     RUN,
   );
