@@ -17,9 +17,11 @@ import {
   type BackgroundSyncState,
   type ReachProblem,
   type RunResult,
+  type SkipReason,
   type SyncFacts,
 } from '@/data/backgroundSync/policy';
 
+import { appendAttempt, attemptOf, parseSyncLog, serializeSyncLog, syncDay, type SyncAttempt } from '@/data/backgroundSync/log';
 import { QuietRun, resultOfFailure, resultOfStop } from '@/data/backgroundSync/quiet';
 import { backgroundView } from '@/data/backgroundSync/view';
 
@@ -157,9 +159,9 @@ function benchWith(change: Partial<Bench> = {}): Bench {
     },
     sync: async (signal) => {
       bench.log.push('sync');
-      if (bench.sync !== null) return bench.sync(signal);
+      if (bench.sync !== null) return { result: await bench.sync(signal), samples: 0 };
       if (bench.result instanceof Error) throw bench.result;
-      return bench.result;
+      return { result: bench.result, samples: 10 };
     },
     settle: async () => {
       bench.log.push('settle');
@@ -184,7 +186,7 @@ function benchWith(change: Partial<Bench> = {}): Bench {
 }
 
 describe('what a screen can show', () => {
-  const input = { available: true, on: true, state: NO_BACKGROUND_SYNC, nativeSkip: null, unrestrictedBattery: null };
+  const input = { available: true, on: true, state: NO_BACKGROUND_SYNC, nativeSkip: null, unrestrictedBattery: null, log: [] };
 
   it('shows the newest run or the newest reason there was none', () => {
     const state = { ...NO_BACKGROUND_SYNC, lastSyncAt: NOW, lastTryAt: NOW, last: { kind: 'ran', result: 'done' } as const, lastAt: NOW };
@@ -202,7 +204,7 @@ describe('what a screen can show', () => {
 
 describe('a quiet sync', () => {
   it('hides its progress until the wearer asks for a sync', () => {
-    const quiet = new QuietRun();
+    const quiet = new QuietRun('opened');
     expect(quiet.hidesProgress).toBe(false);
     quiet.begin();
     expect(quiet.hidesProgress).toBe(true);
@@ -213,12 +215,12 @@ describe('a quiet sync', () => {
 
   it('stops with its parent or on its own', () => {
     const parent = new AbortController();
-    const quiet = new QuietRun(parent.signal);
+    const quiet = new QuietRun('background', parent.signal);
     expect(quiet.signal.aborted).toBe(false);
     parent.abort();
     expect(quiet.signal.aborted).toBe(true);
-    expect(new QuietRun(parent.signal).signal.aborted).toBe(true);
-    const own = new QuietRun();
+    expect(new QuietRun('background', parent.signal).signal.aborted).toBe(true);
+    const own = new QuietRun('opened');
     own.abort();
     expect(own.signal.aborted).toBe(true);
   });
@@ -316,5 +318,37 @@ describe('one background run', () => {
     expect(bench.log.filter((line) => line === 'sync')).toHaveLength(1);
     await runner.run();
     expect(bench.log.filter((line) => line === 'sync')).toHaveLength(2);
+  });
+});
+
+describe('the log of syncs', () => {
+  const at = (hoursAgo: number): number => NOW - hoursAgo * HOUR;
+  const ran = (hoursAgo: number, result: RunResult = 'done', samples = 100): SyncAttempt => ({ at: at(hoursAgo), trigger: 'background', result, reason: null, samples });
+  const skipped = (hoursAgo: number, reason: SkipReason): SyncAttempt => ({ at: at(hoursAgo), trigger: 'background', result: 'skipped', reason, samples: 0 });
+
+  it('records a background skip with its reason, but not the ones where nothing was wrong', () => {
+    expect(attemptOf({ kind: 'skipped', reason: 'bluetooth-off' }, NOW, 0)).toEqual({ at: NOW, trigger: 'background', result: 'skipped', reason: 'bluetooth-off', samples: 0 });
+    expect(attemptOf({ kind: 'skipped', reason: 'recent' }, NOW, 0)).toBeNull();
+    expect(attemptOf({ kind: 'skipped', reason: 'off' }, NOW, 0)).toBeNull();
+    expect(attemptOf({ kind: 'ran', result: 'done' }, NOW, 312)).toEqual({ at: NOW, trigger: 'background', result: 'done', reason: null, samples: 312 });
+  });
+
+  it('keeps two days and drops what lies in the future', () => {
+    const log = appendAttempt([ran(49), ran(47), { ...ran(0), at: NOW + 3 * HOUR }], ran(0), NOW);
+    expect(log.map((entry) => entry.at)).toEqual([at(47), NOW]);
+  });
+
+  it('reads its own log back and ignores anything else', () => {
+    const log = [ran(2), skipped(1, 'battery-saver'), { at: NOW, trigger: 'manual' as const, result: 'out-of-reach' as const, reason: null, samples: 0 }];
+    expect(parseSyncLog(serializeSyncLog(log))).toEqual(log);
+    for (const raw of [null, '', '{}', 'x']) expect(parseSyncLog(raw)).toEqual([]);
+    expect(parseSyncLog(JSON.stringify([{ at: 5, trigger: 'pull', result: 'done', reason: null }, { at: 5, trigger: 'manual', result: 'skipped', reason: null }, { at: 5, trigger: 'manual', result: 'done', reason: 'busy' }]))).toEqual([]);
+  });
+
+  it('counts the syncs of a day and finds the longest stretch without one, with the reasons given in it', () => {
+    const log = [ran(30), ran(23), ran(20), skipped(17, 'bluetooth-off'), skipped(15, 'bluetooth-off'), ran(14, 'out-of-reach', 0), ran(12), ran(6), ran(1)];
+    expect(syncDay(log, NOW)).toEqual({ syncs: 5, failed: 1, longestGap: { from: at(20), to: at(12), reasons: ['bluetooth-off'] } });
+    expect(syncDay([], NOW)).toEqual({ syncs: 0, failed: 0, longestGap: { from: at(24), to: NOW, reasons: [] } });
+    expect(syncDay([ran(23), ran(21), ran(19), ran(17), ran(15), ran(13), ran(11), ran(9), ran(7), ran(5), ran(3), ran(1)], NOW).longestGap).toBeNull();
   });
 });

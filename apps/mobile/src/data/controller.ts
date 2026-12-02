@@ -208,7 +208,8 @@ import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, seriali
 import { jetLagWakeOverrides } from './jetLag';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
 import { backgroundScheduler, type BackgroundScheduler } from '@/lib/backgroundSyncNative';
-import { BACKGROUND_INTERVAL_MIN, BACKGROUND_SYNC_KEY, NO_BACKGROUND_SYNC, backgroundSyncOn, foregroundSyncDue, parseBackgroundSync, serializeBackgroundSync, unwatchedSyncAt, wantsBackgroundSync, type BackgroundSyncState, type ReachProblem, type SyncFacts } from './backgroundSync/policy';
+import { BACKGROUND_INTERVAL_MIN, BACKGROUND_SYNC_KEY, NO_BACKGROUND_SYNC, backgroundSyncOn, foregroundSyncDue, parseBackgroundSync, serializeBackgroundSync, unwatchedSyncAt, wantsBackgroundSync, type BackgroundSyncState, type ReachProblem, type RunResult, type SyncFacts } from './backgroundSync/policy';
+import { SYNC_LOG_KEY, appendAttempt, attemptOf, parseSyncLog, serializeSyncLog, type SyncAttempt, type SyncTrigger } from './backgroundSync/log';
 import { QuietRun, resultOfFailure, resultOfStop } from './backgroundSync/quiet';
 import { BackgroundSyncRunner } from './backgroundSync/runner';
 import { NO_BACKGROUND_VIEW, backgroundView, type BackgroundSyncActions, type BackgroundSyncView } from './backgroundSync/view';
@@ -502,6 +503,7 @@ export class AppController {
   private quietRun: QuietRun | null = null;
   private foregroundTryAt: number | null = null;
   private lastSyncUnwatched = false;
+  private syncLog: SyncAttempt[] = [];
   private backgroundState: BackgroundSyncState = NO_BACKGROUND_SYNC;
   private liveAbort: AbortController | null = null;
   private wakeRuns = 0;
@@ -874,6 +876,7 @@ export class AppController {
     this.patch({ settings: { ...this.snapshot.settings, ownerSince }, alarm: { ...this.snapshot.alarm, armed, events: alarmEvents, problem: null }, ecgRecordings });
     this.patchDevice();
     this.backgroundState = parseBackgroundSync(await store.getSetting(BACKGROUND_SYNC_KEY));
+    this.syncLog = parseSyncLog(await store.getSetting(SYNC_LOG_KEY));
     this.applyBackgroundSchedule();
     await this.refreshDays();
   }
@@ -1043,7 +1046,14 @@ export class AppController {
     this.foregroundTryAt = nowSeconds();
     const bleId = this.deviceRow?.bleId;
     if (bleId === undefined || (await this.reachProblem(bleId).catch((): ReachProblem => 'bluetooth-off')) !== null || this.linkInUse()) return;
-    await this.startSync(new QuietRun());
+    await this.startSync(new QuietRun('opened'));
+  }
+
+  private async noteAttempt(attempt: SyncAttempt | null): Promise<void> {
+    if (attempt === null || this.app === null || this.snapshot.settings.dataSource !== 'band') return;
+    this.syncLog = appendAttempt(this.syncLog, attempt, nowSeconds());
+    this.refreshBackgroundView();
+    await this.app.store.setSetting(SYNC_LOG_KEY, serializeSyncLog(this.syncLog)).catch(() => undefined);
   }
 
   /** What the wearer asks for goes before a sync nobody asked for. */
@@ -1058,10 +1068,10 @@ export class AppController {
     facts: () => (this.app === null ? null : this.syncFacts()),
     reach: (bleId) => this.reachProblem(bleId),
     sync: async (signal) => {
-      if (this.linkInUse()) return 'busy';
-      const quiet = new QuietRun(signal);
+      if (this.linkInUse()) return { result: 'busy', samples: 0 };
+      const quiet = new QuietRun('background', signal);
       await this.startSync(quiet);
-      return quiet.result;
+      return { result: quiet.result, samples: quiet.samples };
     },
     settle: async () => {
       await this.healthConnectRun;
@@ -1081,7 +1091,8 @@ export class AppController {
 
   backgroundSync = async (): Promise<void> => {
     const held = this.conn?.session.isConnected === true;
-    await this.background.run();
+    const outcome = await this.background.run();
+    if (outcome.kind === 'skipped') await this.noteAttempt(attemptOf(outcome, nowSeconds(), 0));
     if (held || this.conn === null) return;
     await this.exclusive(async () => {
       if (this.conn === null || this.linkInUse() || AppState.currentState === 'active') return;
@@ -1098,6 +1109,7 @@ export class AppController {
         state: this.backgroundState,
         nativeSkip: this.backgroundJobs.lastSkip(),
         unrestrictedBattery: this.backgroundJobs.unrestrictedBattery(),
+        log: this.syncLog,
       }),
     });
   }
@@ -1126,6 +1138,12 @@ export class AppController {
       return this.updateUserData({ backgroundSync: on });
     },
     openBatterySettings: () => this.backgroundJobs.openBatterySettings(),
+    checkBand: async () => {
+      const transport = await this.transportFor('band');
+      const checks = transport instanceof BleManagerTransport ? await transport.checks(this.deviceRow?.bleId ?? null) : { permission: true, bluetoothOn: null, paired: null };
+      const problem = !checks.permission ? 'no-permission' : checks.bluetoothOn === false ? 'bluetooth-off' : checks.paired === false ? 'not-bonded' : null;
+      return { ...checks, unrestrictedBattery: this.backgroundJobs.unrestrictedBattery(), problem };
+    },
   };
 
   private async openConnection(bleId: string, ownerSinceUnix: number | null): Promise<Connection> {
@@ -1270,6 +1288,7 @@ export class AppController {
     const { store } = this.requireApp();
     let failed = false;
     let saved = 0;
+    let runResult: RunResult = 'failed';
     try {
       if (quiet?.isSilent !== true) {
         this.lastSyncCounts = null;
@@ -1335,15 +1354,21 @@ export class AppController {
       if (result.stoppedBy === 'idle' && result.chunks === 0) throw new AppError('sync.stop.idle');
       const stopNotice = STOP_NOTICES[result.stoppedBy];
       if (stopNotice !== undefined) throw new AppError(stopNotice);
-      if (quiet !== null) quiet.result = resultOfStop(result.stoppedBy);
+      runResult = resultOfStop(result.stoppedBy);
       await this.forgetBackgroundFailures();
     } catch (error) {
       const silent = quiet?.isSilent === true;
       const appError = silent ? toAppError(error) : this.fail(error);
-      if (quiet !== null) quiet.result = resultOfFailure(appError.key, saved);
+      runResult = resultOfFailure(appError.key, saved);
       failed = !silent && !this.quietSync && this.snapshot.settings.dataSource === 'band' && !SYNC_FAILURES_NOT_ALERTED.has(appError.key);
       throw appError;
     } finally {
+      if (quiet !== null) {
+        quiet.result = runResult;
+        quiet.samples = saved;
+      }
+      const trigger: SyncTrigger = quiet?.trigger ?? (this.quietSync ? 'smart-wake' : 'manual');
+      void this.noteAttempt({ at: nowSeconds(), trigger, result: runResult, reason: null, samples: saved });
       void this.refreshNotifications({ syncFailed: failed });
       void this.refreshWidgets();
       if (this.connection === 'syncing') this.connection = this.conn?.session.isConnected === true ? 'connected' : 'disconnected';

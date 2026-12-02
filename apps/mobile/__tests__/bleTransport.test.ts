@@ -162,6 +162,16 @@ describe('whether the band can be tried without asking for anything', () => {
     expect(ble.start).toHaveBeenCalledTimes(1);
   });
 
+  it('tells a screen each check apart', async () => {
+    setPlatform('android');
+    jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
+    ble.getBondedPeripherals.mockResolvedValueOnce([]);
+    expect(await new BleManagerTransport().checks(BAND)).toEqual({ permission: true, bluetoothOn: true, paired: false });
+    ble.checkState.mockResolvedValueOnce(BleState.Off);
+    expect(await new BleManagerTransport().checks(BAND)).toEqual({ permission: true, bluetoothOn: false, paired: null });
+    expect(await new BleManagerTransport().checks(null)).toEqual({ permission: true, bluetoothOn: true, paired: null });
+  });
+
   it('leaves pairing to the system on iOS', async () => {
     expect(await new BleManagerTransport().reach(BAND)).toBeNull();
     ble.checkState.mockResolvedValueOnce(BleState.Unauthorized);

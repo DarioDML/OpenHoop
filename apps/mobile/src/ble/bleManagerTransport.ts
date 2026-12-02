@@ -153,13 +153,21 @@ export class BleManagerTransport implements Transport {
 
   /** Why the band cannot be tried without asking the wearer for something; null when it can. */
   async reach(id: string): Promise<'no-permission' | 'bluetooth-off' | 'not-bonded' | null> {
-    if (!(await hasAndroidPermissions())) return 'no-permission';
+    const checks = await this.checks(id);
+    if (!checks.permission) return 'no-permission';
+    if (checks.bluetoothOn === false) return 'bluetooth-off';
+    return checks.paired === false ? 'not-bonded' : null;
+  }
+
+  /** Looks at permission, radio and pairing without asking for any of them. Null where it cannot be told. */
+  async checks(id: string | null): Promise<{ permission: boolean; bluetoothOn: boolean | null; paired: boolean | null }> {
+    if (!(await hasAndroidPermissions())) return { permission: false, bluetoothOn: null, paired: null };
     const state = await this.radioState();
-    if (state === BleState.Unauthorized) return 'no-permission';
-    if (state !== BleState.On) return 'bluetooth-off';
-    if (Platform.OS !== 'android') return null;
+    if (state === BleState.Unauthorized) return { permission: false, bluetoothOn: null, paired: null };
+    const bluetoothOn = state === BleState.On;
+    if (Platform.OS !== 'android' || id === null || !bluetoothOn) return { permission: true, bluetoothOn, paired: null };
     const bonded = await BleManager.getBondedPeripherals();
-    return bonded.some((peripheral) => peripheral.id === id) ? null : 'not-bonded';
+    return { permission: true, bluetoothOn, paired: bonded.some((peripheral) => peripheral.id === id) };
   }
 
   async prepare(): Promise<void> {

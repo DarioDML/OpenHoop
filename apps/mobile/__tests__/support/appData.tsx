@@ -147,7 +147,11 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     backup: NO_BACKUP,
     backupActions: fixtureBackupActions(),
     backgroundSync: NO_BACKGROUND_VIEW,
-    backgroundSyncActions: { set: async () => true, openBatterySettings: () => true },
+    backgroundSyncActions: {
+      set: async () => true,
+      openBatterySettings: () => true,
+      checkBand: async () => ({ permission: true, bluetoothOn: true, paired: true, unrestrictedBattery: null, problem: null }),
+    },
     updateProfile: noop,
     setAlgoChoice: async () => true,
     previewCalculation: noop,

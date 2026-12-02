@@ -16,7 +16,7 @@ export interface BackgroundHost {
   facts(): SyncFacts | null;
   reach(bleId: string): Promise<ReachProblem | null>;
   /** 'busy' when something took the band before this sync had its turn. */
-  sync(abort: AbortSignal): Promise<RunResult | 'busy'>;
+  sync(abort: AbortSignal): Promise<{ result: RunResult | 'busy'; samples: number }>;
   /** Waits for what follows a sync: widgets, notifications and the health export. */
   settle(): Promise<void>;
   state(): BackgroundSyncState;
@@ -60,7 +60,7 @@ export class BackgroundSyncRunner {
     const timer = setTimeout(() => abort.abort(), TRANSFER_LIMIT_MS);
     const stopListening = this.host.onStop(() => abort.abort());
     try {
-      const result = await this.host.sync(abort.signal);
+      const { result } = await this.host.sync(abort.signal);
       if (result === 'busy') return { kind: 'skipped', reason: 'busy' };
       await this.host.settle().catch(() => undefined);
       return { kind: 'ran', result };

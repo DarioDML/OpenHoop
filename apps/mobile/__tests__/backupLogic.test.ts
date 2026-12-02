@@ -4,6 +4,7 @@ import { strToU8, zipSync } from 'fflate';
 import { needsPairingAgain, ownerSinceAfter, restoredRowFor, PAIR_AGAIN_KEY } from '@/data/backup/bandIdentity';
 import { FIRST_DATABASE, STAGING_DATABASE, newestFirst, nextDatabase, openNewest, removeOthers, removeStaging, type DatabaseFolder } from '@/data/backup/databaseFiles';
 import { MAX_PASSPHRASE, MIN_PASSPHRASE, cleanPassphrase, newPassphraseProblem, openablePassphrase, passphraseProblem, passphraseStrength } from '@/data/backup/passphrase';
+import { SYNC_LOG_KEY } from '@/data/backgroundSync/log';
 import { BACKGROUND_SYNC_KEY } from '@/data/backgroundSync/policy';
 import { DONATION_FOLDER_KEY, LAST_COPY_KEY, REMINDER_KEY, RESTORED_KEY, parseCopySummary, parseReminder, parseRestoredNote, phoneBoundSettings, serializeCopySummary } from '@/data/backup/settings';
 import { HEADER_BYTES, PAGE_BYTES, extractDatabase, sourceKind } from '@/data/backup/source';
@@ -350,6 +351,7 @@ describe('settings that belong to one phone', () => {
       [PAIR_AGAIN_KEY]: '1',
       [DONATION_FOLDER_KEY]: '',
       [BACKGROUND_SYNC_KEY]: '',
+      [SYNC_LOG_KEY]: '',
     });
     const plain = await phoneBoundSettings(async () => null, { ...facts, contents: { ...contents, madeAt: null }, pairAgain: false });
     expect(plain[LAST_COPY_KEY]).toBe('');

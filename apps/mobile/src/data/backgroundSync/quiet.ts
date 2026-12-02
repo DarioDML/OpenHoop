@@ -10,8 +10,12 @@ export class QuietRun {
   private silent = true;
   private running = false;
   result: RunResult | 'busy' = 'failed';
+  samples = 0;
 
-  constructor(parent: AbortSignal | null = null) {
+  constructor(
+    readonly trigger: 'opened' | 'background',
+    parent: AbortSignal | null = null,
+  ) {
     if (parent === null) return;
     if (parent.aborted) this.controller.abort();
     else parent.addEventListener('abort', () => this.controller.abort());
