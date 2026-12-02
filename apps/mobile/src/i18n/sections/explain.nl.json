@@ -323,5 +323,7 @@
   "ring.ofMax": "van {max}",
   "ring.ofMaxSoFar": "van {max} tot nu toe",
   "ring.usualReadiness": "50 is gewoon voor jou",
-  "made.open": "{name}. Hoe dit getal is gemaakt"
+  "made.open": "{name}. Hoe dit getal is gemaakt",
+  "usual.learningShort": "Je gewone bereik wordt nog geleerd",
+  "made.howShort": "Hoe het is gemaakt"
 }

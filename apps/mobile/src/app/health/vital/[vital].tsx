@@ -27,7 +27,6 @@ import { METRIC_SLUGS, METRIC_SPECS, VITAL_OF_METRIC, isVitalSlug, metricOfVital
 import { withDay } from '@/ui/daily/useDayParam';
 import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { missingStatus } from '@/ui/explain/whyText';
-import { MetricName } from '@/ui/explain/MetricName';
 import { MethodRawSection, type ExportResult, type MethodExport } from '@/ui/health/MethodRawSection';
 import { NightCurveCard, type NightSpan } from '@/ui/health/NightCurveCard';
 import { useNightCurve } from '@/ui/health/useNightCurve';
@@ -37,8 +36,11 @@ import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { tile } from '@/ui/manage/tiles';
 import { Num } from '@/ui/Num';
 import { RangeBar } from '@/ui/range/RangeBar';
-import { spacing, useTheme } from '@/ui/theme';
+import { radius, spacing, useTheme } from '@/ui/theme';
 import { HrvTrendCard } from '@/ui/readiness/HrvTrendCard';
+import { Icon } from '@/ui/Icon';
+import { UsualBar } from '@/ui/UsualBar';
+import { usualSentence } from '@/ui/usualText';
 import { IconButton } from '@/ui/TopBar';
 
 const SPO2_CLAMP = { max: 100 } as const;
@@ -93,37 +95,46 @@ function MissingHero({ target, text }: { target: ExplainTarget; text?: string })
 
 function statusChip(t: TFunction, language: Language, value: number | null, baseline: Baseline | null, display: Display, temp: boolean, units: Units): { label: string; tone: ChipTone } | null {
   if (value === null) return null;
-  if (baseline === null) return { label: t('range.calibrating'), tone: 'neutral' };
-  const status = rangeStatus(value, baseline);
-  if (status === 'within') return { label: t('vital.status.within', { low: display.text(baseline.low), high: display.text(baseline.high) }), tone: 'positive' };
+  if (baseline === null) return { label: t('usual.learningShort'), tone: 'neutral' };
+  const status = rangeStatus(value, baseline) ?? 'within';
+  const sentence = usualSentence(t, status, { low: display.text(baseline.low), high: display.text(baseline.high) });
   const pct = percentFromBaseline(value, baseline);
-  const gap = temp ? `${formatNumber(temperatureDeltaIn(Math.abs(value - baseline.mean), units), 1, language)} ${display.unit}` : `${formatNumber(Math.abs(pct ?? 0), 0, language)}%`;
-  return { label: t(status === 'above' ? 'metricScreen.status.over' : 'metricScreen.status.under', { value: gap }), tone: 'warning' };
+  const diff = value - baseline.mean;
+  const gap = temp ? `${formatNumber(temperatureDeltaIn(Math.abs(diff), units), 1, language)} ${display.unit}` : `${formatNumber(Math.abs(pct ?? 0), 0, language)}%`;
+  const rounded = temp ? Math.abs(temperatureDeltaIn(diff, units)) < 0.05 : Math.round(Math.abs(pct ?? 0)) === 0;
+  const versus = rounded ? t('vital.status.atAverage') : t(diff > 0 ? 'vital.status.aboveAverage' : 'vital.status.belowAverage', { value: gap });
+  return { label: `${sentence}, ${versus}`, tone: 'neutral' };
 }
 
 function BaselineCard({ baseline, pct, display, temp, index }: { baseline: Baseline | null; pct: number | null; display: Display; temp: boolean; index: number }) {
   const { t, language } = useT();
+  const { colors } = useTheme();
+  const explain = useExplain();
   return (
     <Card style={{ gap: spacing.md }} testID="card-baseline">
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }}>
-        <MetricName target={{ term: 'normalRange', index, shown: null }} label={t('metricDetail.baseline')} variant="cardTitle" testID="baseline-name" />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('explain.whatIs', { name: t('vital.usual.title') })}
+        onPress={() => explain.about({ term: 'normalRange', index, shown: null })}
+        testID="baseline-name"
+        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, minHeight: 44 }}>
+        <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
+          {t('vital.usual.title')}
+        </AppText>
         {baseline ? (
-          <Num size={22} testID="baseline-mean">
-            {display.withUnit(display.text(baseline.mean))}
+          <Num size={22} unit={display.unit} unitSize={13} unitColor={colors.textMuted} testID="baseline-range">
+            {`${display.text(baseline.low)}–${display.text(baseline.high)}`}
           </Num>
         ) : null}
-      </View>
+      </Pressable>
       {baseline ? (
         <View style={{ gap: 4 }}>
-          <AppText variant="label" muted testID="baseline-range">
-            {t('metricDetail.normalRange', { low: display.text(baseline.low), high: display.text(baseline.high), unit: display.unit })}
-          </AppText>
-          <AppText variant="caption" muted>
-            {t(countKey(baseline.count, 'metricDetail.baselineNightsOne', 'metricDetail.baselineNights'), { count: baseline.count })}
+          <AppText variant="label" soft testID="baseline-mean">
+            {t(countKey(baseline.count, 'vital.usual.bodyOne', 'vital.usual.body'), { count: baseline.count, avg: display.withUnit(display.text(baseline.mean)) })}
           </AppText>
           {pct === null || temp ? null : (
-            <AppText variant="caption" muted testID="baseline-pct">
-              {Math.round(pct) === 0 ? t('daily.vsBaselineSame') : t('daily.vsBaseline', { value: formatSigned(Math.round(pct), 0, language) })}
+            <AppText variant="label" muted testID="baseline-pct">
+              {Math.round(pct) === 0 ? t('daily.vsBaselineSame') : t(pct > 0 ? 'vital.usual.above' : 'vital.usual.below', { value: formatNumber(Math.abs(Math.round(pct)), 0, language) })}
             </AppText>
           )}
         </View>
@@ -372,27 +383,44 @@ export default function VitalScreen() {
             )}
             {range === 'day' ? (
               <>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.md }}>
                   {heroValue === null ? (
                     <MissingHero target={heroTarget} />
                   ) : (
-                    <Num size={80} unit={heroUnit} unitSize={36} unitColor={colors.textMuted} testID="metric-value">
+                    <Num size={80} unit={heroUnit} unitSize={32} unitColor={colors.textMuted} testID="metric-value">
                       {heroValue}
                     </Num>
                   )}
-                  {chip && !temp ? (
-                    <View style={{ paddingBottom: 6 }}>
-                      <Chip label={chip.label} tone={chip.tone} testID="chip-status" />
-                    </View>
-                  ) : null}
-                </View>
-                {temp && valueText !== null ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm }}>
-                    <AppText variant="label" muted testID="metric-absolute">
-                      {t('metricScreen.measuredTemp', { value: display.withUnit(valueText) })}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('made.open', { name: title })}
+                    onPress={() => explain.detail(heroTarget)}
+                    testID="metric-made"
+                    style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, opacity: pressed ? 0.8 : 1 })}>
+                    <Icon name="info" size={18} color={colors.textSoft} />
+                    <AppText variant="label" style={{ fontWeight: '600' }}>
+                      {t('made.howShort')}
                     </AppText>
-                    {chip ? <Chip label={chip.label} tone={chip.tone} testID="chip-status" /> : null}
-                  </View>
+                  </Pressable>
+                </View>
+                {derived?.value != null && baseline !== null ? (
+                  <UsualBar
+                    value={display.value(derived.value)}
+                    usual={display.band(baseline)}
+                    limits={{ low: display.text(baseline.low), high: display.text(baseline.high) }}
+                    accessibilityLabel={usualSentence(t, rangeStatus(derived.value, baseline) ?? 'within', { low: display.text(baseline.low), high: display.text(baseline.high) })}
+                    testID="metric-usual"
+                  />
+                ) : null}
+                {temp && valueText !== null ? (
+                  <AppText variant="label" soft testID="metric-absolute">
+                    {t('metricScreen.measuredTemp', { value: display.withUnit(valueText) })}
+                  </AppText>
+                ) : null}
+                {chip ? (
+                  <AppText variant="name" testID="chip-status">
+                    {chip.label}
+                  </AppText>
                 ) : null}
               </>
             ) : (

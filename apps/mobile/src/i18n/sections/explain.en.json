@@ -323,5 +323,7 @@
   "ring.ofMax": "of {max}",
   "ring.ofMaxSoFar": "of {max} so far",
   "ring.usualReadiness": "50 is your usual",
-  "made.open": "{name}. How this number was made"
+  "made.open": "{name}. How this number was made",
+  "usual.learningShort": "Your usual is still being learnt",
+  "made.howShort": "How it was made"
 }

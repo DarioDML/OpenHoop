@@ -295,13 +295,13 @@ describe('review fixes', () => {
   it('defines the range in place and says it is not a medical reference range, on Day and on Month', async () => {
     mockParams = { vital: 'resting-heart-rate' };
     await render(withAppData(<VitalScreen />, 'en', series));
-    expect(screen.getByText(/not a medical reference range/)).toBeTruthy();
+    expect(screen.getByText(/not a medical range/)).toBeTruthy();
     await act(async () => fireEvent.press(screen.getByTestId('baseline-name')));
     expect(screen.getByTestId('about-sheet')).toHaveTextContent(translate('en', 'term.normalRange.name'), { exact: false });
     await act(async () => fireEvent.press(screen.getByTestId('about-sheet-close')));
     await act(async () => fireEvent.press(screen.getByTestId('range-month')));
     expect(screen.getByTestId('vital-range-note')).toHaveTextContent(translate('en', 'metricDetail.bandNote'), { exact: false });
-    expect(screen.getByText(/not a medical reference range/)).toBeTruthy();
+    expect(screen.getByText(/not a medical range/)).toBeTruthy();
   });
 
   it('shows the hint line under the hero label', async () => {
@@ -428,6 +428,6 @@ describe('round 2 polish', () => {
     await render(withAppData(<VitalScreen />, 'en', { ...series, days: [latest] }));
     await act(async () => fireEvent.press(screen.getByTestId('range-month')));
     expect(screen.getByTestId('vital-range-note')).not.toHaveTextContent(translate('en', 'metricDetail.bandNote'), { exact: false });
-    expect(screen.getByTestId('vital-range-note')).toHaveTextContent(/not a medical reference range/);
+    expect(screen.getByTestId('vital-range-note')).toHaveTextContent(/not a medical range/);
   });
 });

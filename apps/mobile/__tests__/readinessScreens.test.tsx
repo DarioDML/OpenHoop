@@ -228,7 +228,7 @@ describe('Vital page', () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />));
     expect(screen.getAllByTestId('chip-status')).toHaveLength(1);
-    expect(screen.getByTestId('chip-status')).toHaveTextContent(/^(✓ within \d+–\d+|! \d+% (over|under) baseline)$/);
+    expect(screen.getByTestId('chip-status')).toHaveTextContent(/^(Inside|Above|Below) your usual \d+–\d+, (at your average|\d+% (above|below) your average)$/);
     expect(screen.getByTestId('baseline-pct')).toBeTruthy();
     expect(screen.getByTestId('metric-level')).toHaveTextContent(/beat-to-beat timing/);
     expect(screen.getByTestId('night-curve')).toBeTruthy();
