@@ -7,10 +7,14 @@ import { sample } from './helpers';
 interface Fixture {
   hr: (number | null)[];
   motion: (number | null)[];
-  features: (number[] | null)[];
+  beats: [number, number][];
+  featureEpochs: number[];
+  features: (number | null)[][];
   stages: (SleepStage | null)[];
   posterior: number[][];
+  posteriorWithoutBeats: number[][];
   partialCutEpochs: number;
+  partialFeatures: (number | null)[][];
   partialLast: number[];
 }
 
@@ -18,36 +22,43 @@ const fixture = JSON.parse(readFileSync(new URL('./fixtures/stages-parity.json',
 const T0 = 1_764_000_000;
 const TOL = 1e-6;
 
-function nightSamples(scaleMotion = 1): Sample[] {
+const beatsAt = new Map<number, number[]>();
+for (const [second, rr] of fixture.beats) beatsAt.set(second, [...(beatsAt.get(second) ?? []), rr]);
+
+function nightSamples(scaleMotion = 1, beats = true): Sample[] {
   return fixture.hr.map((hr, i) => {
     const m = fixture.motion[i] ?? null;
-    return sample(T0 + i, { hr, motionG: m === null ? null : m * scaleMotion, state: 'SLEEP' });
+    return sample(T0 + i, { hr, rr: beats ? (beatsAt.get(i) ?? []) : [], motionG: m === null ? null : m * scaleMotion, state: 'SLEEP' });
   });
 }
 
 const epochs = Math.floor(fixture.hr.length / STAGE_EPOCH_S);
 const span = { onset: T0, offset: T0 + fixture.hr.length - 1 };
 
-function close(actual: readonly number[], expected: readonly number[]): void {
+function close(actual: readonly number[], expected: readonly (number | null)[]): void {
   expect(actual).toHaveLength(expected.length);
-  actual.forEach((v, i) => expect(Math.abs(v - (expected[i] ?? Number.NaN))).toBeLessThan(TOL));
+  actual.forEach((v, i) => {
+    const e = expected[i] ?? null;
+    if (e === null) expect(v).toBeNaN();
+    else expect(Math.abs(v - e)).toBeLessThan(TOL);
+  });
 }
 
 describe('sleep stages, parity with train_stages.py', () => {
   const trace = stageTrace(nightSamples(), T0, epochs);
 
   it('computes the same features per epoch', () => {
-    expect(trace).not.toBeNull();
-    expect(trace?.features).toHaveLength(fixture.features.length);
-    fixture.features.forEach((expected, k) => {
-      const actual = trace?.features[k] ?? null;
-      if (expected === null) expect(actual).toBeNull();
-      else close(actual ?? [], expected);
-    });
+    expect(trace?.features).toHaveLength(epochs);
+    fixture.featureEpochs.forEach((k, i) => close(trace?.features[k] ?? [], fixture.features[i] ?? []));
   });
 
   it('smooths to the same posterior', () => {
     fixture.posterior.forEach((expected, k) => close(trace?.posterior[k] ?? [], expected));
+  });
+
+  it('gives the same posterior on heart rate and motion alone when the night has no beats', () => {
+    const bare = stageTrace(nightSamples(1, false), T0, epochs);
+    fixture.featureEpochs.forEach((k, i) => close(bare?.posterior[k] ?? [], fixture.posteriorWithoutBeats[i] ?? []));
   });
 
   it('labels the whole night like the reference', () => {
@@ -64,7 +75,11 @@ describe('sleep stages, parity with train_stages.py', () => {
   });
 
   it('filters a partial night forward only, as the reference does', () => {
-    const now = T0 + fixture.partialCutEpochs * STAGE_EPOCH_S;
+    const cut = fixture.partialCutEpochs;
+    const now = T0 + cut * STAGE_EPOCH_S;
+    const partial = stageTrace(nightSamples().filter((s) => s.t < now), T0, cut, true);
+    const tail = partial?.features.slice(-fixture.partialFeatures.length) ?? [];
+    fixture.partialFeatures.forEach((expected, i) => close(tail[i] ?? [], expected));
     const result = classifyRecentStages(nightSamples(), T0, now, 3);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -81,6 +96,28 @@ describe('sleep stages, behaviour', () => {
     const scaled = classifyStages(nightSamples(4), [span]);
     expect(base.ok && scaled.ok).toBe(true);
     if (base.ok && scaled.ok) expect(scaled.value.epochs).toEqual(base.value.epochs);
+  });
+
+  it('falls back to heart rate and motion when the night has too few beats', () => {
+    const few = nightSamples().map((s, i) => (i < 1200 ? s : { ...s, rr: [] }));
+    expect(classifyStages(few, [span])).toEqual(classifyStages(nightSamples(1, false), [span]));
+  });
+
+  it('survives unusable beat intervals', () => {
+    const odd = nightSamples().map((s, i) => ({ ...s, rr: i % 3 === 0 ? [Number.NaN, 0, -5, 9000] : [] }));
+    const result = classifyStages(odd, [span]);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.epochs.length).toBe(fixture.stages.filter((s) => s !== null).length);
+  });
+
+  it('does not change when every beat interval is stamped a second later', () => {
+    const base = classifyStages(nightSamples(), [span]);
+    const later = nightSamples().map((s, i, all) => ({ ...s, rr: all[i - 1]?.rr ?? [] }));
+    const shifted = classifyStages(later, [span]);
+    expect(base.ok && shifted.ok).toBe(true);
+    if (!base.ok || !shifted.ok) return;
+    const same = base.value.epochs.filter((e, k) => shifted.value.epochs[k]?.stage === e.stage).length;
+    expect(same / base.value.epochs.length).toBeGreaterThan(0.97);
   });
 
   it('ignores samples after now for a partial night', () => {
