@@ -102,7 +102,7 @@
   "states.offline.title": "Offline",
   "states.offline.body": "Niets heeft internet nodig. Je data staat veilig op deze telefoon.",
   "states.dataAtRisk.title": "Data in gevaar",
-  "states.dataAtRisk.body": "Al {days} dagen niet gesynchroniseerd. De band overschrijft zijn geschiedenis na ongeveer 20 dagen.",
+  "states.dataAtRisk.body": "Al {days} dagen niet gesynchroniseerd. De band bewaart maar een beperkte geschiedenis en overschrijft het oudste deel.",
   "states.firstDay.title": "Eerste dag",
   "states.firstDay.body": "Draag je band vanavond. Je eerste scores komen morgenochtend.",
   "states.waitingForData.title": "Band gekoppeld, nog geen data",

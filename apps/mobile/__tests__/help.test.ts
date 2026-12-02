@@ -152,7 +152,14 @@ describe('answers that must stay true', () => {
     }
   });
 
+  it('tells the data lock on the band page the same way as in Help', () => {
+    expect(en('lock.locked.body')).toMatch(/^Reported for firmware 50\.43 and later: the band holds its history back while it has no valid certificate signed by its maker\./);
+    expect(nl('lock.locked.body')).toMatch(/^Gemeld voor firmware 50\.43 en later/);
+    for (const t of [en, nl]) expect(t('lock.locked.body')).not.toMatch(/third-party|derden/);
+  });
+
   it('gives no number of days for the band’s history', () => {
+    for (const t of [en, nl]) expect(t('states.dataAtRisk.body', { days: 7 }).replace('7', '')).not.toMatch(/\d/);
     expect(answer('syncOften')).not.toMatch(/\d/);
     expect(answer('syncOften', nl)).not.toMatch(/\d/);
   });
