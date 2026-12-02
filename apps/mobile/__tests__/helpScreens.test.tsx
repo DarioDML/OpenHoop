@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import type { ReactElement, ReactNode } from 'react';
-import { Linking, Share } from 'react-native';
+import { useEffect, type ReactElement, type ReactNode } from 'react';
+import { BackHandler, Linking, Share } from 'react-native';
 
 import { createFixtureDays } from '@/data/fixtureSource';
 import { translate } from '@/i18n';
@@ -165,6 +165,63 @@ describe('Show me around', () => {
     );
     expect(registered('today.plus') && registered('tabBar.add')).toBe(true);
   }, 30_000);
+});
+
+/** Stands in for a control the overlay could measure, so the shades are drawn around it. */
+function FakeTarget({ id }: { id: TargetId }): null {
+  const registry = useGuide()?.registry ?? null;
+  useEffect(() => registry?.register(id, async () => ({ x: 20, y: 300, width: 300, height: 60 })), [registry, id]);
+  return null;
+}
+
+describe('the overlay never traps the user', () => {
+  async function liveGuide(withTarget: boolean): Promise<void> {
+    await render(guided(<HelpScreen />));
+    await fireEvent.changeText(screen.getByTestId('help-search'), 'times');
+    if (screen.queryByTestId('help-fixSleep-answer') === null) await fireEvent.press(screen.getByTestId('help-fixSleep-question'));
+    await fireEvent.press(screen.getByTestId('help-fixSleep-show-me'));
+    mockPath = '/sleep';
+    await screen.rerender(
+      guided(
+        <>
+          <SleepScreen />
+          {withTarget ? <FakeTarget id="sleep.editRow" /> : null}
+        </>,
+      ),
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
+  }
+
+  it('lets every touch through around the control in a live guide', async () => {
+    await liveGuide(true);
+    expect(screen.getByTestId('guide-ring')).toBeTruthy();
+    for (const shade of screen.getAllByTestId('guide-dim')) expect(shade.props.pointerEvents).toBe('none');
+  });
+
+  it('dims nothing in a live guide when the control is not there', async () => {
+    await liveGuide(false);
+    expect(screen.getByTestId('guide-card')).toBeTruthy();
+    expect(screen.queryByTestId('guide-dim')).toBeNull();
+  });
+
+  it('holds the screen during a tour, and Stop and Android back both end it', async () => {
+    const listeners: (() => boolean)[] = [];
+    const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      listeners.push(handler as () => boolean);
+      return { remove: () => undefined };
+    });
+    await render(guided(<HelpScreen />));
+    await fireEvent.press(screen.getByTestId('help-tour-today'));
+    mockPath = '/';
+    await screen.rerender(guided(<HomeScreen />));
+    expect(screen.getByTestId('guide-dim', { includeHiddenElements: true }).props.pointerEvents).toBe('auto');
+    expect(screen.getByTestId('tour-stop')).toBeTruthy();
+    await act(async () => {
+      expect(listeners.at(-1)?.()).toBe(true);
+    });
+    expect(screen.queryByTestId('tour-card')).toBeNull();
+    spy.mockRestore();
+  });
 });
 
 describe('Report a problem', () => {

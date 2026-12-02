@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { AccessibilityInfo, Pressable, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n/useT';
@@ -57,22 +57,27 @@ function useTargetRect(target: TargetId | null): TargetRect | null {
   return target === null ? null : rect;
 }
 
-function Dim({ rect, passThrough }: { rect: TargetRect | null; passThrough: boolean }): ReactElement {
+/**
+ * Dims everything but the control. A tour holds the screen still, so its shades take touches; a live guide only
+ * shows the way, so its shades let every touch through and it dims nothing when the control is not there.
+ */
+function Dim({ rect, blocking }: { rect: TargetRect | null; blocking: boolean }): ReactElement | null {
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
+  const pointerEvents = blocking ? 'auto' : 'none';
   const shade = { position: 'absolute' as const, backgroundColor: colors.background, opacity: 0.85 };
-  if (rect === null) return <View style={{ ...shade, top: 0, left: 0, right: 0, bottom: 0 }} testID="guide-dim" />;
+  if (rect === null) return blocking ? <View pointerEvents="auto" style={{ ...shade, top: 0, left: 0, right: 0, bottom: 0 }} testID="guide-dim" /> : null;
   const top = Math.max(0, rect.y - RING);
   const bottom = Math.min(height, rect.y + rect.height + RING);
   const left = Math.max(0, rect.x - RING);
   const right = Math.min(width, rect.x + rect.width + RING);
   return (
     <>
-      <View testID="guide-dim" style={{ ...shade, top: 0, left: 0, right: 0, height: top }} />
-      <View style={{ ...shade, top: bottom, left: 0, right: 0, bottom: 0 }} />
-      <View style={{ ...shade, top, left: 0, width: left, height: bottom - top }} />
-      <View style={{ ...shade, top, left: right, right: 0, height: bottom - top }} />
-      {passThrough ? null : <View style={{ position: 'absolute', top, left, width: right - left, height: bottom - top }} />}
+      <View pointerEvents={pointerEvents} testID="guide-dim" style={{ ...shade, top: 0, left: 0, right: 0, height: top }} />
+      <View pointerEvents={pointerEvents} style={{ ...shade, top: bottom, left: 0, right: 0, bottom: 0 }} />
+      <View pointerEvents={pointerEvents} style={{ ...shade, top, left: 0, width: left, height: bottom - top }} />
+      <View pointerEvents={pointerEvents} style={{ ...shade, top, left: right, right: 0, height: bottom - top }} />
+      {blocking ? <View pointerEvents="auto" style={{ position: 'absolute', top, left, width: right - left, height: bottom - top }} /> : null}
       <View pointerEvents="none" testID="guide-ring" style={{ position: 'absolute', top, left, width: right - left, height: bottom - top, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.text }} />
     </>
   );
@@ -99,13 +104,23 @@ export function GuideOverlay(): ReactElement | null {
     setMissingOpen(false);
     if (announcement !== null) AccessibilityInfo.announceForAccessibility(announcement);
   }, [announcement]);
+  const touring = stop !== null;
+  const stopRun = api?.stop;
+  useEffect(() => {
+    if (!touring || stopRun === undefined) return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      stopRun();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [touring, stopRun]);
   if (api === null || (stop === null && step === null)) return null;
   const ink = colors.primaryOn;
   const place = cardPlace(rect, height);
 
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} testID="guide-overlay">
-      <Dim rect={rect} passThrough={step !== null} />
+      <Dim rect={rect} blocking={stop !== null} />
       <View
         accessibilityViewIsModal={stop !== null}
         accessibilityRole="none"
