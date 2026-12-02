@@ -2,9 +2,10 @@ import type { Store } from '@openhoop/core';
 
 import { PAIR_AGAIN_KEY } from './bandIdentity';
 import { LAST_COPY_KEY, REMINDER_KEY, RESTORED_KEY, parseCopySummary, parseReminder, parseRestoredNote } from './settings';
+import { COPY_REMINDER_DAYS } from '@/lib/notificationPlan';
+
 import type { BackupView } from './state';
 
-export const COPY_REMINDER_DAYS = 30;
 const DAY_S = 86_400;
 
 export async function loadBackupFacts(store: Pick<Store, 'getSetting'>): Promise<Pick<BackupView, 'lastCopy' | 'pairAgain' | 'restored' | 'reminder'>> {
@@ -26,9 +27,8 @@ export function daysOnlyHere(days: readonly string[], lastCopyDay: string | null
   return lastCopyDay === null ? days.length : days.filter((day) => day > lastCopyDay).length;
 }
 
-/** The reminder stays off until the wearer turns it on, and asks again only once a month. */
-export function copyReminderDue(reminder: boolean | null, lastCopyAt: number | null, hasData: boolean, nowS: number): boolean {
-  if (reminder !== true || !hasData) return false;
+/** The reminder is on once there is a copy, unless the wearer turned it off, and is due once the copy is a month old. */
+export function copyReminderDue(reminder: boolean | null, lastCopyAt: number | null, nowS: number): boolean {
   const age = copyAgeDays(lastCopyAt, nowS);
-  return age === null || age >= COPY_REMINDER_DAYS;
+  return reminder !== false && age !== null && age >= COPY_REMINDER_DAYS;
 }

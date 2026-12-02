@@ -14,12 +14,12 @@ async function attached(driver: SqlDriver, path: string, key: string, work: () =
 }
 
 /** SQLCipher itself encrypts the copy with the passphrase; no plain text of it ever reaches the disk. */
-export async function writeBackup(driver: SqlDriver, path: string, key: string, madeAtS: number): Promise<void> {
+export async function writeBackup(driver: SqlDriver, path: string, key: string, madeAtS: number, installId: string): Promise<void> {
   if (key === '') throw new Error('A backup needs a passphrase');
   await attached(driver, path, key, async () => {
     await driver.exec(EXPORT_SQL);
     await copySchemaVersion(driver, SCHEMA);
-    await markBackup(driver, SCHEMA, madeAtS);
+    await markBackup(driver, SCHEMA, madeAtS, installId);
   });
   await attached(driver, path, key, async () => {
     const damage = await driver.all(`PRAGMA ${SCHEMA}.cipher_integrity_check`);

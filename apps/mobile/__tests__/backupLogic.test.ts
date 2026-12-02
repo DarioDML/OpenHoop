@@ -1,12 +1,29 @@
-import { BAND_BLE_ID_KEY, DATA_SOURCE_KEY, type BackupContents, type DeviceRow, type SqlDriver, type SqlValue } from '@openhoop/core';
+import { BACKUP_INSTALL_KEY, BACKUP_MADE_AT_KEY, BAND_BLE_ID_KEY, DATA_SOURCE_KEY, type BackupContents, type DeviceRow, type SqlDriver, type SqlValue } from '@openhoop/core';
 import { strToU8, zipSync } from 'fflate';
 
 import { needsPairingAgain, ownerSinceAfter, restoredRowFor, PAIR_AGAIN_KEY } from '@/data/backup/bandIdentity';
-import { FIRST_DATABASE, STAGING_DATABASE, newestFirst, nextDatabase, openNewest, removeOthers, removeStaging, type DatabaseFolder } from '@/data/backup/databaseFiles';
+import {
+  FIRST_DATABASE,
+  STAGING_DATABASE,
+  failureKind,
+  newestFirst,
+  nextDatabase,
+  openNewest,
+  parseUndone,
+  removeNewer,
+  removeOlder,
+  removeStaging,
+  serializeUndone,
+  settleGenerations,
+  type DatabaseFolder,
+} from '@/data/backup/databaseFiles';
 import { MAX_PASSPHRASE, MIN_PASSPHRASE, cleanPassphrase, newPassphraseProblem, openablePassphrase, passphraseProblem, passphraseStrength } from '@/data/backup/passphrase';
 import { DONATION_FOLDER_KEY, LAST_COPY_KEY, REMINDER_KEY, RESTORED_KEY, parseCopySummary, parseReminder, parseRestoredNote, phoneBoundSettings, serializeCopySummary } from '@/data/backup/settings';
-import { HEADER_BYTES, PAGE_BYTES, extractDatabase, sourceKind } from '@/data/backup/source';
-import { COPY_REMINDER_DAYS, copyAgeDays, copyReminderDue, daysOnlyHere, loadBackupFacts } from '@/data/backup/view';
+import { HEADER_BYTES, PAGE_BYTES, ZipLimitError, extractDatabase, sourceKind } from '@/data/backup/source';
+import { copyAgeDays, copyReminderDue, daysOnlyHere, loadBackupFacts } from '@/data/backup/view';
+import { ARMED_ALARM_PREFIX, armedAlarmKey } from '@/data/alarm';
+import { NOTIFICATION_STATE_KEY } from '@/data/notificationState';
+import { COPY_REMINDER_DAYS } from '@/lib/notificationPlan';
 import { DETACH_SQL, EXPORT_SQL, writeBackup } from '@/data/backup/write';
 import { HEALTH_CONNECT_STATE_KEY, defaultHealthConnectState, parseHealthConnectState, serializeHealthConnectState } from '@/data/healthConnectState';
 import { SETTING_KEYS } from '@/data/settingsCodec';
@@ -109,6 +126,8 @@ function recordingDriver(calls: Call[], rows: (sql: string) => Record<string, Sq
   return driver;
 }
 
+const INSTALL = 'ab'.repeat(16);
+
 const PASSPHRASES = [`it's "quoted" -- ok`, "'; DROP TABLE devices; --", 'back\\slash \\" here', 'ünïcödé wachtwoord', '合言葉はとても長いです！ん', 'percent %s $1 ? :name'];
 
 describe('writeBackup', () => {
@@ -119,6 +138,7 @@ describe('writeBackup', () => {
       "/data/user/0/app's cache/backup.ohbackup",
       passphrase,
       1_800_000_000,
+      INSTALL,
     );
     expect(calls.map((call) => call.sql)).toEqual([
       'ATTACH DATABASE ? AS backup KEY ?',
@@ -126,6 +146,7 @@ describe('writeBackup', () => {
       EXPORT_SQL,
       'PRAGMA main.user_version',
       'PRAGMA backup.user_version = 19',
+      'INSERT INTO backup.settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
       'INSERT INTO backup.settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
       DETACH_SQL,
       'ATTACH DATABASE ? AS backup KEY ?',
@@ -149,18 +170,18 @@ describe('writeBackup', () => {
         if (sql === EXPORT_SQL) throw new Error('database or disk is full');
       },
     };
-    await expect(writeBackup(failing, '/x', 'correct horse battery', 1)).rejects.toThrow('full');
+    await expect(writeBackup(failing, '/x', 'correct horse battery', 1, INSTALL)).rejects.toThrow('full');
     expect(calls.at(-1)?.sql).toBe(DETACH_SQL);
   });
 
   it('refuses a copy that does not read back', async () => {
     const driver = recordingDriver([], (sql) => (sql.includes('user_version') ? [{ user_version: 19 }] : sql.includes('cipher_integrity_check') ? [{ cipher_integrity_check: 'page 3 is damaged' }] : []));
-    await expect(writeBackup(driver, '/x', 'correct horse battery', 1)).rejects.toThrow('read back');
+    await expect(writeBackup(driver, '/x', 'correct horse battery', 1, INSTALL)).rejects.toThrow('read back');
   });
 
   it('never writes one without a passphrase, which would not be encrypted', async () => {
     const calls: Call[] = [];
-    await expect(writeBackup(recordingDriver(calls), '/x', '', 1)).rejects.toThrow('passphrase');
+    await expect(writeBackup(recordingDriver(calls), '/x', '', 1, INSTALL)).rejects.toThrow('passphrase');
     expect(calls).toEqual([]);
   });
 });
@@ -191,7 +212,7 @@ describe('database files', () => {
 
   it('opens the first database on a new phone', async () => {
     const folder = memoryFolder([]);
-    expect(await openNewest(folder, async (name) => name)).toEqual({ name: FIRST_DATABASE, opened: FIRST_DATABASE, undone: false });
+    expect(await openNewest(folder, async (name) => name)).toEqual({ name: FIRST_DATABASE, opened: FIRST_DATABASE, undone: null });
   });
 
   it('never falls back behind a database from a newer app', async () => {
@@ -212,14 +233,50 @@ describe('database files', () => {
     await expect(run).rejects.toThrow('cannot open openhoop-r1.db');
   });
 
-  it('removes the others with their side files and keeps going when one is stuck', () => {
-    const names = [FIRST_DATABASE, `${FIRST_DATABASE}-wal`, `${FIRST_DATABASE}-shm`, 'openhoop-r1.db', 'openhoop-r1.db-wal', STAGING_DATABASE, `${STAGING_DATABASE}-journal`, 'keep.txt'];
+  it('removes older generations with their side files, never a newer one, and keeps going when one is stuck', () => {
+    const names = [FIRST_DATABASE, `${FIRST_DATABASE}-wal`, `${FIRST_DATABASE}-shm`, 'openhoop-r1.db', 'openhoop-r1.db-wal', 'openhoop-r2.db', STAGING_DATABASE, `${STAGING_DATABASE}-journal`, 'keep.txt'];
     const folder = memoryFolder(names);
-    removeOthers(folder, 'openhoop-r1.db');
-    expect(folder.left()).toEqual(['keep.txt', 'openhoop-r1.db', 'openhoop-r1.db-wal']);
-    const stuck = memoryFolder([FIRST_DATABASE, STAGING_DATABASE, 'openhoop-r1.db'], [STAGING_DATABASE]);
-    removeOthers(stuck, 'openhoop-r1.db');
-    expect(stuck.left()).toEqual([STAGING_DATABASE, 'openhoop-r1.db'].sort());
+    removeOlder(folder, 'openhoop-r1.db', true);
+    expect(folder.left()).toEqual(['keep.txt', 'openhoop-r1.db', 'openhoop-r1.db-wal', 'openhoop-r2.db']);
+    const stuck = memoryFolder([FIRST_DATABASE, STAGING_DATABASE, 'openhoop-r1.db'], [FIRST_DATABASE]);
+    removeOlder(stuck, 'openhoop-r1.db', true);
+    expect(stuck.left()).toEqual([FIRST_DATABASE, 'openhoop-r1.db'].sort());
+    const building = memoryFolder([FIRST_DATABASE, STAGING_DATABASE, 'openhoop-r1.db']);
+    removeOlder(building, 'openhoop-r1.db', false);
+    expect(building.left()).toEqual([STAGING_DATABASE, 'openhoop-r1.db'].sort());
+  });
+
+  it('removes a newer generation only when asked', () => {
+    const folder = memoryFolder([FIRST_DATABASE, 'openhoop-r1.db', 'openhoop-r1.db-wal', 'openhoop-r2.db']);
+    removeNewer(folder, FIRST_DATABASE);
+    expect(folder.left()).toEqual([FIRST_DATABASE]);
+  });
+
+  it('falls back to the older database and says which restore waits and why', async () => {
+    const result = await openNewest(memoryFolder([FIRST_DATABASE, 'openhoop-r1.db']), async (name) => {
+      if (name === 'openhoop-r1.db') throw new Error('database or disk is full');
+      return name;
+    });
+    expect(result).toEqual({ name: FIRST_DATABASE, opened: FIRST_DATABASE, undone: { name: 'openhoop-r1.db', reason: 'full' } });
+  });
+
+  it('keeps a restore that failed once to open, and gives up on it only when it fails the same way again', () => {
+    const undone = { name: 'openhoop-r1.db', reason: 'io' };
+    const folder = memoryFolder([FIRST_DATABASE, 'openhoop-r1.db']);
+    expect(settleGenerations(folder, FIRST_DATABASE, undone, null, true)).toEqual(undone);
+    expect(folder.left()).toEqual(['openhoop-r1.db', FIRST_DATABASE]);
+    expect(settleGenerations(folder, FIRST_DATABASE, undone, { name: 'openhoop-r1.db', reason: 'full' }, true)).toEqual(undone);
+    expect(folder.left()).toEqual(['openhoop-r1.db', FIRST_DATABASE]);
+    expect(settleGenerations(folder, FIRST_DATABASE, undone, undone, true)).toBeNull();
+    expect(folder.left()).toEqual([FIRST_DATABASE]);
+  });
+
+  it('sorts open failures and reads its own note back', () => {
+    expect([new Error('database or disk is full'), new Error('file is not a database'), new Error('disk I/O error'), new Error('boom'), 'x'].map(failureKind)).toEqual(['full', 'unreadable', 'io', 'other', 'other']);
+    const undone = { name: 'openhoop-r12.db', reason: 'unreadable' };
+    expect(parseUndone(serializeUndone(undone))).toEqual(undone);
+    expect(serializeUndone(null)).toBe('');
+    for (const raw of [null, '', 'openhoop.db:full', 'openhoop-r1.db:weird', '../x.db:full']) expect(parseUndone(raw)).toBeNull();
   });
 
   it('removes only the staging database on request', () => {
@@ -292,6 +349,23 @@ describe('extractDatabase', () => {
   it('stops at a size no database of this app has', async () => {
     await expect(extracted(zipSync({ 'openhoop.db': [database, { level: 6 }] }), 10_000)).rejects.toThrow('too large');
   });
+
+  it('stops a zip that inflates far beyond its size without writing past the limit or holding it all', async () => {
+    const bomb = zipSync({ 'openhoop.db': [new Uint8Array(20 * 1024 * 1024), { level: 9 }] });
+    expect(bomb.length).toBeLessThan(100_000);
+    const limit = 1024 * 1024;
+    let written = 0;
+    let largest = 0;
+    const run = extractDatabase(byteSource(bomb, 32 * 1024), {
+      write: async (bytes) => {
+        written += bytes.length;
+        largest = Math.max(largest, bytes.length);
+      },
+    }, limit);
+    await expect(run).rejects.toThrow(ZipLimitError);
+    expect(written).toBeLessThanOrEqual(limit);
+    expect(largest).toBeLessThanOrEqual(limit);
+  });
 });
 
 function deviceRow(id: number, change: Partial<DeviceRow>): DeviceRow {
@@ -339,28 +413,38 @@ describe('the band after a restore', () => {
 });
 
 describe('settings that belong to one phone', () => {
-  const contents: BackupContents = { version: 19, demo: false, days: 12, workouts: 3, firstDay: '2026-01-01', lastDay: '2026-01-12', lastSyncAt: 5, madeAt: 1_799_000_000, bandBleId: 'x' };
+  const contents: BackupContents = { version: 19, demo: false, days: 12, workouts: 3, firstDay: '2026-01-01', lastDay: '2026-01-12', lastSyncAt: 5, madeAt: 1_799_000_000, installId: INSTALL, bandBleId: 'x' };
   const facts = { at: 1_800_000_000, contents };
 
-  it('marks the restore, keeps the copy it came from as the last copy and drops the folder this phone gave access to', async () => {
-    expect(await phoneBoundSettings(async () => null, { ...facts, pairAgain: true })).toEqual({
-      [RESTORED_KEY]: '{"at":1800000000,"days":12,"firstDay":"2026-01-01","lastDay":"2026-01-12"}',
-      [LAST_COPY_KEY]: '{"madeAt":1799000000,"bytes":null,"days":12,"firstDay":"2026-01-01","lastDay":"2026-01-12"}',
-      [PAIR_AGAIN_KEY]: '1',
-      [DONATION_FOLDER_KEY]: '',
+  it('marks the restore, keeps the copy it came from as the last copy and drops what only one phone may use', async () => {
+    expect(await phoneBoundSettings(async () => null, { ...facts, pairAgain: true, otherPhone: false })).toEqual({
+      set: {
+        [RESTORED_KEY]: '{"at":1800000000,"days":12,"firstDay":"2026-01-01","lastDay":"2026-01-12"}',
+        [LAST_COPY_KEY]: '{"madeAt":1799000000,"bytes":null,"days":12,"firstDay":"2026-01-01","lastDay":"2026-01-12"}',
+        [PAIR_AGAIN_KEY]: '1',
+        [DONATION_FOLDER_KEY]: '',
+        [BACKUP_MADE_AT_KEY]: '',
+        [BACKUP_INSTALL_KEY]: '',
+      },
+      clearPrefixes: [],
     });
-    const plain = await phoneBoundSettings(async () => null, { ...facts, contents: { ...contents, madeAt: null }, pairAgain: false });
-    expect(plain[LAST_COPY_KEY]).toBe('');
+    const plain = await phoneBoundSettings(async () => null, { ...facts, contents: { ...contents, madeAt: null }, pairAgain: false, otherPhone: true });
+    expect(plain.set[LAST_COPY_KEY]).toBe('');
   });
 
-  it('starts the health export again on another phone and leaves it alone on the same one', async () => {
+  it('on another phone resets the health export, the notification plan and the armed alarms, and leaves them on the same one', async () => {
     const state = { ...defaultHealthConnectState(), afterBandSync: true, heartRateCursorS: 1_700_000_000, heartRateRewrite: true, lastSync: { at: 5, results: {} } };
     const read = async (): Promise<string> => serializeHealthConnectState(state);
-    const other = await phoneBoundSettings(read, { ...facts, pairAgain: true });
-    expect(parseHealthConnectState(other[HEALTH_CONNECT_STATE_KEY] ?? null)).toEqual({ ...state, heartRateCursorS: null, heartRateRewrite: false, lastSync: null });
-    const same = await phoneBoundSettings(read, { ...facts, pairAgain: false });
-    expect(same[HEALTH_CONNECT_STATE_KEY]).toBeUndefined();
-    expect(same[PAIR_AGAIN_KEY]).toBe('');
+    const other = await phoneBoundSettings(read, { ...facts, pairAgain: false, otherPhone: true });
+    expect(parseHealthConnectState(other.set[HEALTH_CONNECT_STATE_KEY] ?? null)).toEqual({ ...state, heartRateCursorS: null, heartRateRewrite: false, lastSync: null });
+    expect(other.set[NOTIFICATION_STATE_KEY]).toBe('');
+    expect(other.clearPrefixes).toEqual([ARMED_ALARM_PREFIX]);
+    expect(armedAlarmKey(3).startsWith(ARMED_ALARM_PREFIX)).toBe(true);
+    const same = await phoneBoundSettings(read, { ...facts, pairAgain: false, otherPhone: false });
+    expect(same.set[HEALTH_CONNECT_STATE_KEY]).toBeUndefined();
+    expect(same.set[NOTIFICATION_STATE_KEY]).toBeUndefined();
+    expect(same.clearPrefixes).toEqual([]);
+    expect(same.set[PAIR_AGAIN_KEY]).toBe('');
   });
 
   it('reads its own notes back and ignores anything else', () => {
@@ -398,15 +482,15 @@ describe('settings that belong to one phone', () => {
     expect(daysOnlyHere(['2026-01-01'], null)).toBe(1);
   });
 
-  it('reminds only when switched on, there is data, and the last copy is a month old or missing', () => {
+  it('reminds once there is a copy a month old, unless the wearer turned it off', () => {
     const DAY = 86_400;
     const now = 100 * DAY;
-    expect(copyReminderDue(null, null, true, now)).toBe(false);
-    expect(copyReminderDue(false, null, true, now)).toBe(false);
-    expect(copyReminderDue(true, null, false, now)).toBe(false);
-    expect(copyReminderDue(true, null, true, now)).toBe(true);
-    expect(copyReminderDue(true, now - (COPY_REMINDER_DAYS - 1) * DAY, true, now)).toBe(false);
-    expect(copyReminderDue(true, now - COPY_REMINDER_DAYS * DAY, true, now)).toBe(true);
+    expect(copyReminderDue(null, null, now)).toBe(false);
+    expect(copyReminderDue(true, null, now)).toBe(false);
+    expect(copyReminderDue(null, now - COPY_REMINDER_DAYS * DAY, now)).toBe(true);
+    expect(copyReminderDue(false, now - COPY_REMINDER_DAYS * DAY, now)).toBe(false);
+    expect(copyReminderDue(true, now - (COPY_REMINDER_DAYS - 1) * DAY, now)).toBe(false);
+    expect(copyReminderDue(true, now - COPY_REMINDER_DAYS * DAY, now)).toBe(true);
   });
 
   it('reads the same settings as the app writes', () => {

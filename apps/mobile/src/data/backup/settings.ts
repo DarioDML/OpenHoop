@@ -1,9 +1,12 @@
-import type { BackupContents } from '@openhoop/core';
+import { BACKUP_INSTALL_KEY, BACKUP_MADE_AT_KEY, type BackupContents } from '@openhoop/core';
 
 import { isRecord, parseJson, type Json } from '@/lib/json';
 
+import { ARMED_ALARM_PREFIX } from '../alarm';
 import { HEALTH_CONNECT_STATE_KEY, parseHealthConnectState, serializeHealthConnectState } from '../healthConnectState';
+import { NOTIFICATION_STATE_KEY } from '../notificationState';
 import { PAIR_AGAIN_KEY } from './bandIdentity';
+import type { SettingsChanges } from './restore';
 import type { CopySummary, RestoredNote } from './state';
 
 export const RESTORED_KEY = 'backup.restored';
@@ -56,20 +59,26 @@ interface RestoreFacts {
   at: number;
   contents: BackupContents;
   pairAgain: boolean;
+  /** The copy was made by another install, or is a plain export that cannot say. */
+  otherPhone: boolean;
 }
 
-/** What a restored database may not take over as it stands: permissions and progress that belong to one phone. */
-export async function phoneBoundSettings(read: (key: string) => Promise<string | null>, { at, contents, pairAgain }: RestoreFacts): Promise<Readonly<Record<string, string>>> {
+/** What a restored database may not take over as it stands: permissions, schedules and progress that belong to one phone. */
+export async function phoneBoundSettings(read: (key: string) => Promise<string | null>, { at, contents, pairAgain, otherPhone }: RestoreFacts): Promise<SettingsChanges> {
   const { days, firstDay, lastDay, madeAt } = contents;
-  const changes: Record<string, string> = {
+  const set: Record<string, string> = {
     [RESTORED_KEY]: JSON.stringify({ at, days, firstDay, lastDay }),
     [LAST_COPY_KEY]: madeAt === null ? '' : serializeCopySummary({ madeAt, bytes: null, days, firstDay, lastDay }),
     [PAIR_AGAIN_KEY]: pairAgain ? '1' : '',
     [DONATION_FOLDER_KEY]: '',
+    [BACKUP_MADE_AT_KEY]: '',
+    [BACKUP_INSTALL_KEY]: '',
   };
+  if (!otherPhone) return { set, clearPrefixes: [] };
+  set[NOTIFICATION_STATE_KEY] = '';
   const health = await read(HEALTH_CONNECT_STATE_KEY);
-  if (pairAgain && health !== null) {
-    changes[HEALTH_CONNECT_STATE_KEY] = serializeHealthConnectState({ ...parseHealthConnectState(health), heartRateCursorS: null, heartRateRewrite: false, lastSync: null });
+  if (health !== null) {
+    set[HEALTH_CONNECT_STATE_KEY] = serializeHealthConnectState({ ...parseHealthConnectState(health), heartRateCursorS: null, heartRateRewrite: false, lastSync: null });
   }
-  return changes;
+  return { set, clearPrefixes: [ARMED_ALARM_PREFIX] };
 }

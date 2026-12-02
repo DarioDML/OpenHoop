@@ -79,6 +79,7 @@ describe('inspectBackup', () => {
       lastDay: '2026-01-12',
       lastSyncAt: DAY_T,
       madeAt: null,
+      installId: null,
       bandBleId: 'AA:00:00:00:00:01',
     });
     expect(statSync(path).size).toBe(before);
@@ -92,10 +93,17 @@ describe('inspectBackup', () => {
   it('reads when the backup was made', async () => {
     const path = await makeSource('made.db', SCHEMA_VERSION);
     const writer = await attached(path);
-    await markBackup(writer, 'source', 1_800_000_000);
-    await markBackup(writer, 'source', 1_800_000_100);
+    await markBackup(writer, 'source', 1_800_000_000, 'ab'.repeat(16));
+    await markBackup(writer, 'source', 1_800_000_100, 'cd'.repeat(16));
     await closeAll();
-    expect(await inspectBackup(await attached(path), 'source')).toMatchObject({ madeAt: 1_800_000_100 });
+    expect(await inspectBackup(await attached(path), 'source')).toMatchObject({ madeAt: 1_800_000_100, installId: 'cd'.repeat(16) });
+  });
+
+  it('refuses an install id that is not its own random hex, and ignores one read from a file', async () => {
+    const path = await makeSource('install.db', SCHEMA_VERSION, { extra: "INSERT INTO settings (key, value) VALUES ('backup.installId', 'not-hex')" });
+    const writer = await attached(path);
+    await expect(markBackup(writer, 'source', 1, "x'; DROP TABLE devices; --")).rejects.toThrow('install id');
+    expect(await inspectBackup(writer, 'source')).toMatchObject({ installId: null });
   });
 
   it.each(MIGRATIONS.map((_, i) => i + 1))('recognises version %i by its tables when the file says version 0', async (version) => {
@@ -262,7 +270,7 @@ describe('a sealed copy', () => {
     const copy = await makeSource('copy.db', SCHEMA_VERSION, { userVersion: 0, fill: false });
     await source.run('ATTACH DATABASE ? AS backup KEY ?', [copy, '']);
     await copySchemaVersion(source, 'backup');
-    await markBackup(source, 'backup', 1_800_000_000);
+    await markBackup(source, 'backup', 1_800_000_000, 'ab'.repeat(16));
     expect(await source.all('PRAGMA backup.user_version')).toEqual([{ user_version: SCHEMA_VERSION }]);
     expect(await source.all("SELECT value FROM main.settings WHERE key = 'backup.madeAt'")).toEqual([]);
   });

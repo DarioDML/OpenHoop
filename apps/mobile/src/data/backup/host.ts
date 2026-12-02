@@ -3,8 +3,9 @@ import { storageStats, summarizeDatabase } from '@openhoop/core';
 import { todayIsoDate } from '@/lib/dates';
 import { restartApp } from '@/lib/restartApp';
 
-import { databaseFolder, forgetAppStore, keepingStaging, openStagingDatabase, type AppStore } from '../appStore';
+import { closeAppStore, databaseFolder, giveUpRestore, keepingStaging, openStagingDatabase, reopenAppStore, type AppStore } from '../appStore';
 import { openMemoryDriver } from '../expoSqliteDriver';
+import { installId } from '../installId';
 import { SETTING_KEYS } from '../settingsCodec';
 import { PAIR_AGAIN_KEY } from './bandIdentity';
 import { phoneBackupFiles } from './files';
@@ -18,6 +19,7 @@ export interface BackupLinks {
   settle(): Promise<void>;
   quiesce(): Promise<void>;
   closed(): void;
+  reopened(app: AppStore): void;
   publish(change: Partial<BackupView>): void;
 }
 
@@ -40,8 +42,11 @@ export function phoneBackupHost(links: BackupLinks): BackupHost {
       closeCurrent: async () => {
         const app = links.app();
         links.closed();
-        forgetAppStore();
+        closeAppStore();
         await app?.driver.close();
+      },
+      reopenCurrent: async () => {
+        links.reopened(await reopenAppStore());
       },
       restart: restartApp,
     },
@@ -54,6 +59,7 @@ export function phoneBackupHost(links: BackupLinks): BackupHost {
       if (app === null || (await app.store.getSetting(PAIR_AGAIN_KEY)) === '1') return null;
       return app.store.getSetting(SETTING_KEYS.bandBleId);
     },
+    installId,
     summary: async () => {
       const app = links.app();
       return app === null ? null : summarizeDatabase(app.driver);
@@ -70,7 +76,12 @@ export function phoneBackupHost(links: BackupLinks): BackupHost {
     },
     clearRestored: async () => {
       await saveSetting(RESTORED_KEY, '');
-      links.publish({ restored: null, restoreUndone: false });
+      links.publish({ restored: null });
+    },
+    acceptRestoreUndone: async () => {
+      const app = links.app();
+      if (app !== null) await giveUpRestore(app);
+      links.publish({ restoreUndone: false });
     },
     nowS: () => Math.floor(Date.now() / 1000),
     today: todayIsoDate,

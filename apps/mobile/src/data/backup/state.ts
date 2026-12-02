@@ -44,7 +44,7 @@ export type RestoreWork =
   | { kind: 'chosen'; file: PickedFile; needsPassphrase: boolean }
   | { kind: 'inspecting'; file: PickedFile }
   /** The passphrase opened it; also the end of "check a copy", which then simply cancels. */
-  | { kind: 'confirm'; file: PickedFile; contents: BackupContents; current: DataSummary | null; pairAgain: boolean }
+  | { kind: 'confirm'; file: PickedFile; contents: BackupContents; current: DataSummary | null; pairAgain: boolean; otherPhone: boolean }
   | { kind: 'restoring'; done: number; total: number }
   | { kind: 'restarting' }
   | { kind: 'restart-needed' };
@@ -76,6 +76,8 @@ export interface BackupActions {
   cancelRestore(): void;
   /** The wearer has read what a finished restore brought back. */
   clearRestored(): Promise<void>;
+  /** The wearer read that a restored database would not open; it is removed and the data in use stays. */
+  acceptRestoreUndone(): Promise<void>;
   setReminder(on: boolean): Promise<boolean>;
 }
 

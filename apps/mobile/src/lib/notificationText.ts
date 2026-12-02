@@ -33,6 +33,9 @@ export function alertText(language: Language, alert: AlertPayload): AlertText {
       body: translate(language, 'notif.goalHit.steps', { value: formatNumber(alert.value, 0, language), target: formatNumber(alert.target, 0, language) }),
     };
   }
+  if (alert.kind === 'copyReminder') {
+    return { title: translate(language, 'notif.copy.title'), body: translate(language, 'notif.copy.body', { days: alert.days }) };
+  }
   if (alert.kind === 'coachCheckin') {
     return { title: translate(language, 'notif.coach.title'), body: translate(language, 'notif.coach.body') };
   }

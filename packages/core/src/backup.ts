@@ -22,10 +22,14 @@ export interface BackupContents {
   lastDay: string | null;
   lastSyncAt: number | null;
   madeAt: number | null;
+  /** The random id of the install that made the copy; null for a plain export. */
+  installId: string | null;
   bandBleId: string | null;
 }
 
 export const BACKUP_MADE_AT_KEY = 'backup.madeAt';
+export const BACKUP_INSTALL_KEY = 'backup.installId';
+const INSTALL_ID = /^[0-9a-f]{32}$/;
 export const BAND_BLE_ID_KEY = 'band.bleId';
 export const DATA_SOURCE_KEY = 'ui.dataSource';
 
@@ -135,8 +139,9 @@ function unixOrNull(value: number | string | null | undefined): number | null {
 }
 
 async function readContents(driver: SqlDriver, schema: string, version: number): Promise<BackupContents> {
-  const rows = await driver.all<{ key: string; value: string }>(`SELECT key, value FROM ${schema}.settings WHERE key IN (?, ?, ?)`, [
+  const rows = await driver.all<{ key: string; value: string }>(`SELECT key, value FROM ${schema}.settings WHERE key IN (?, ?, ?, ?)`, [
     BACKUP_MADE_AT_KEY,
+    BACKUP_INSTALL_KEY,
     BAND_BLE_ID_KEY,
     DATA_SOURCE_KEY,
   ]);
@@ -159,6 +164,7 @@ async function readContents(driver: SqlDriver, schema: string, version: number):
     lastDay: dayOrNull(days?.last_day),
     lastSyncAt: unixOrNull(sync?.at),
     madeAt: unixOrNull(settings.get(BACKUP_MADE_AT_KEY)),
+    installId: INSTALL_ID.test(settings.get(BACKUP_INSTALL_KEY) ?? '') ? (settings.get(BACKUP_INSTALL_KEY) ?? null) : null,
     bandBleId: bleId === undefined || bleId === '' ? null : bleId,
   };
 }
@@ -222,11 +228,12 @@ export async function copyBackup(target: SqlDriver, schema: string, version: num
   await checkIntegrity(target, 'main');
 }
 
-export async function markBackup(driver: SqlDriver, schema: string, madeAtS: number): Promise<void> {
-  await driver.run(`INSERT INTO ${checkedSchema(schema)}.settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, [
-    BACKUP_MADE_AT_KEY,
-    String(madeAtS),
-  ]);
+/** Writes when the copy was made and by which install, so a restore can tell this phone from another. */
+export async function markBackup(driver: SqlDriver, schema: string, madeAtS: number, installId: string): Promise<void> {
+  if (!INSTALL_ID.test(installId)) throw new Error('Invalid install id');
+  const sql = `INSERT INTO ${checkedSchema(schema)}.settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+  await driver.run(sql, [BACKUP_MADE_AT_KEY, String(madeAtS)]);
+  await driver.run(sql, [BACKUP_INSTALL_KEY, installId]);
 }
 
 /** The same band has another Bluetooth id on another phone; its history stays with the row it already has. */

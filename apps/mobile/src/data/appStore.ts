@@ -11,7 +11,7 @@ import { isIos } from '@/lib/platform';
 import { THEME_ITEM } from '@/lib/themePreference';
 import { STRAVA_ITEMS } from '@/strava/vault';
 
-import { STAGING_DATABASE, newestFirst, openNewest, removeOthers, type DatabaseFolder } from './backup/databaseFiles';
+import { STAGING_DATABASE, newestFirst, openNewest, parseUndone, removeNewer, serializeUndone, settleGenerations, type DatabaseFolder } from './backup/databaseFiles';
 import { folderOf } from './backup/files';
 import { openExpoDriver, type ExpoDriver } from './expoSqliteDriver';
 import { keyToHex, parseKeyHex } from './keyHex';
@@ -62,7 +62,10 @@ async function openDatabase(name: string, key: Uint8Array): Promise<{ store: Sto
   }
 }
 
+const UNDONE_KEY = 'restore.undone';
+
 let stagingUses = 0;
+let swapping = false;
 
 /** A database beside the one in use, with this phone's key and all in one file. */
 export async function openStagingDatabase(): Promise<ExpoDriver> {
@@ -83,20 +86,43 @@ export async function keepingStaging<T>(work: () => Promise<T>): Promise<T> {
 
 let opening: Promise<AppStore> | null = null;
 
-/** The next call opens the newest database again. */
-export function forgetAppStore(): void {
+export class SwapInProgressError extends Error {
+  constructor() {
+    super('The database is being replaced');
+    this.name = 'SwapInProgressError';
+  }
+}
+
+/** Closes the way to the database in use: from here until the app restarts nothing may write to it. */
+export function closeAppStore(): void {
+  swapping = true;
   opening = null;
 }
 
+/** The swap did not happen, so the database in use may be opened again. */
+export function reopenAppStore(): Promise<AppStore> {
+  swapping = false;
+  opening = null;
+  return openAppStore();
+}
+
+/** The wearer gave up on a restored database that would not open. */
+export async function giveUpRestore(app: AppStore): Promise<void> {
+  removeNewer(databaseFolder(), app.databaseName);
+  await app.store.setSetting(UNDONE_KEY, '');
+}
+
 export function openAppStore(): Promise<AppStore> {
+  if (swapping) return Promise.reject(new SwapInProgressError());
   if (opening === null) {
     opening = (async () => {
       await forgetPreviousInstall();
       const key = await loadOrCreateKey();
       const { name, opened, undone } = await openNewest(databaseFolder(), (file) => openDatabase(file, key));
-      if (stagingUses === 0) removeOthers(databaseFolder(), name);
+      const waiting = settleGenerations(databaseFolder(), name, undone, parseUndone(await opened.store.getSetting(UNDONE_KEY)), stagingUses === 0);
+      await opened.store.setSetting(UNDONE_KEY, serializeUndone(waiting));
       keepOutOfBackups(databaseDirectory().uri);
-      return { ...opened, databaseName: name, key, restoreUndone: undone };
+      return { ...opened, databaseName: name, key, restoreUndone: undone !== null };
     })();
     opening.catch(() => {
       opening = null;
