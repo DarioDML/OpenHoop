@@ -41,6 +41,10 @@ function userData(coach: CoachPrefs = defaultCoachPrefs(), extra: Partial<Return
   return { ...fixtureAppData().userData, network: NETWORK_ON, coach, ...extra };
 }
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -72,6 +76,7 @@ describe('coach settings', () => {
   });
 
   it('limits what the coach sees with the data switches', async () => {
+    jest.useFakeTimers({ now: FIXTURE_NOW, doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
     const updateUserData = jest.fn(async () => true);
     const repo = memoryRepo();
     await repo.addMemory('Runs on Sunday', 'user', 1);
