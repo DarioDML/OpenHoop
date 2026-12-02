@@ -153,7 +153,7 @@ export default function ReportScreen(): ReactElement {
         </View>
       </Card>
       <Button label={t('report.open')} icon="link" onPress={() => setReading(true)} testID="report-open" />
-      <Button label={t('report.share')} icon="upload" variant="secondary" onPress={() => void Share.share({ message: text })} testID="report-share" />
+      <Button label={t('report.share')} icon="upload" variant="secondary" onPress={() => void Share.share({ message: text })} testID="help-report-share" />
       <Sheet visible={reading} onClose={() => setReading(false)} title={t('report.textTitle')} testID="report-text-sheet">
         <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.md }}>
           <AppText variant="mono" testID="report-text" selectable>
@@ -169,7 +169,7 @@ export default function ReportScreen(): ReactElement {
           </AppText>
         ) : null}
         <Button label={t('report.openNow')} icon="link" onPress={() => void openPage()} testID="report-open-now" />
-        <Button label={t('report.share')} icon="upload" variant="secondary" onPress={() => void Share.share({ message: text })} testID="report-share-sheet" />
+        <Button label={t('report.share')} icon="upload" variant="secondary" onPress={() => void Share.share({ message: text })} testID="help-report-share-sheet" />
         <Button label={t('common.close')} variant="tertiary" onPress={() => setReading(false)} testID="report-text-close" />
       </Sheet>
     </Page>

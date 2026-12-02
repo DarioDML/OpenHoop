@@ -266,6 +266,12 @@ describe('Report a problem', () => {
     open.mockRestore();
   });
 
+  it('has testIDs of its own, apart from the health report', async () => {
+    await render(guided(<ReportScreen />));
+    expect(screen.getByTestId('help-report-share')).toBeTruthy();
+    expect(screen.queryByTestId('report-share')).toBeNull();
+  });
+
   it('leaves out what is switched off, in the text and in the address', async () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
     await render(guided(<ReportScreen />));
@@ -274,7 +280,7 @@ describe('Report a problem', () => {
     await fireEvent(screen.getByTestId('report-part-appPhone'), 'valueChange', false);
     await fireEvent.press(screen.getByTestId('report-read'));
     expect(screen.getByTestId('report-text')).not.toHaveTextContent(/OpenHoop \d/);
-    await act(async () => fireEvent.press(screen.getByTestId('report-share-sheet')));
+    await act(async () => fireEvent.press(screen.getByTestId('help-report-share-sheet')));
     expect(share).toHaveBeenCalledWith({ message: expect.not.stringMatching(/OpenHoop \d/) as string });
     share.mockRestore();
   });
