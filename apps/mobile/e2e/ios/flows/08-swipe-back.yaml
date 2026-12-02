@@ -9,18 +9,18 @@ appId: app.openhoop.mobile
     maxRetries: 2
     commands:
       - tapOn:
-          id: ring-readiness
+          id: ring-sleep
       - extendedWaitUntil:
           notVisible:
-            id: ring-readiness
+            id: ring-sleep
           timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 080-readiness
+- takeScreenshot: 080-sleep
 - swipe:
     start: 1%, 50%
     end: 90%, 50%
     duration: 400
 - waitForAnimationToEnd
 - assertVisible:
-    id: ring-readiness
+    id: ring-sleep
 - takeScreenshot: 081-swiped-back
