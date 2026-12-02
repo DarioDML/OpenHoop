@@ -73,7 +73,9 @@ describe('Sleep deep dive', () => {
 
   it('explains a missing sleep stress value instead of a dash', async () => {
     await render(withAppData(<SleepScreen />));
-    await waitFor(() => expect(screen.getByTestId('contrib-stress-why')).toHaveTextContent('›', { exact: false }));
+    await waitFor(() => expect(screen.getByTestId('contrib-stress-why')).toHaveTextContent(/\w/));
+    await fireEvent.press(screen.getByTestId('contrib-stress'));
+    expect(screen.getByTestId('why-sheet')).toBeTruthy();
   });
 
   it('asks the coach about the weakest contributor', async () => {
@@ -271,11 +273,11 @@ describe('Heart-rate dip and sleep bank', () => {
   it('says how many nights the bank still needs', async () => {
     const early = lastDay((d) => ({ ...d, sleep: { ...d.sleep, bank: { value: null, reason: 'needs-history', coverage: null, algo: 'sleep.bank@1' } } }));
     await render(withAppData(<SleepNeedScreen />, 'nl', { days: early }));
-    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/^SlaapbankLaatste 14 nachtenNog niet ›$/);
+    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/^SlaapbankLaatste 14 nachtenNog niet$/);
     await fireEvent.press(screen.getByTestId('row-sleep-bank-why'));
     expect(screen.getByTestId('why-sheet')).toHaveTextContent(/Er zijn meer nachten nodig/);
     await render(withAppData(<SleepNeedScreen />, 'en', { days: early }));
-    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/^Sleep bankLast 14 nightsNot yet ›$/);
+    expect(screen.getByTestId('row-sleep-bank')).toHaveTextContent(/^Sleep bankLast 14 nightsNot yet$/);
   });
 });
 

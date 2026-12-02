@@ -216,11 +216,11 @@ describe('phone check of 30 November', () => {
     expect(Number(StyleSheet.flatten(caption.props.style).maxWidth)).toBeLessThanOrEqual(124);
   });
 
-  it('keeps the stepper in one row on today on a wide screen, between the side groups', async () => {
+  it('gives the day stepper its own row under the header, as drawn', async () => {
     jest.useFakeTimers({ now: FIXTURE_NOW });
     await render(withAppData(<HomeScreen />, 'en', { days }));
-    expect(within(screen.getByTestId('header-top')).getByTestId('day-label')).toBeTruthy();
-    expect(screen.queryByTestId('header-stepper')).toBeNull();
+    expect(within(screen.getByTestId('header-stepper')).getByTestId('day-label')).toBeTruthy();
+    expect(within(screen.getByTestId('header-top')).queryByTestId('day-label')).toBeNull();
   });
 
   it('keeps every night vital value next to its name: the chip and the badge sit under the name', async () => {

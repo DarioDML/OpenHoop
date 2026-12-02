@@ -123,7 +123,6 @@ export function SleepDayHero({ day, index }: { day: DayRecord; index: number }):
         strokeWidth={10}
         numberSize={88}
         unitSize={40}
-        sublabelSize={12}
         unit="%"
         sublabel={termName('sleepScore', t)}
         showLabel={false}

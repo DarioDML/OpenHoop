@@ -104,7 +104,7 @@ describe('Home stress tile', () => {
     const level = screen.getByTestId('stress-tile-level');
     expect(level).toHaveTextContent(/^(Low|Medium|High)$/);
     expect(screen.getByTestId('stress-tile-score')).toHaveTextContent(formatNumber(latest?.score ?? 0, 1, 'en'));
-    expect(screen.getByTestId('stress-tile-time')).toHaveTextContent(`at ${formatClock(latest?.t ?? 0, last.tzOffsetS)} · Estimate`);
+    expect(screen.getByTestId('stress-tile-time')).toHaveTextContent(`${formatNumber(latest?.score ?? 0, 1, 'en')} of 3 at ${formatClock(latest?.t ?? 0, last.tzOffsetS)}`);
     await fireEvent.press(screen.getByTestId('card-stress'));
     expect(mockPush).toHaveBeenCalledWith('/health/stress');
   });

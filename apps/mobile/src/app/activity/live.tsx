@@ -134,7 +134,6 @@ export default function LiveActivityScreen() {
               size={130}
               strokeWidth={9}
               numberSize={44}
-              sublabelSize={10}
               color={colors.metric.load}
               showLabel={false}
             />

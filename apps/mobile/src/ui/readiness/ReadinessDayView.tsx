@@ -96,7 +96,6 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
         sublabel={band === null || day.readinessCalibrating ? undefined : t(`readiness.${band}`)}
         numberSize={96}
         unitSize={43}
-        sublabelSize={13}
         showLabel={false}
       />
       {verdictText === null ? null : (

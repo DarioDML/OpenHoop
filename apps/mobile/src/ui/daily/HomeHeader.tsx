@@ -16,7 +16,6 @@ import { radius, useTheme } from '@/ui/theme';
 
 export const TODAY_RANGES: ViewRangeOptions = { ranges: ['day'], defaultRange: 'day' };
 
-const ONE_ROW_TEXT_WIDTH = 400;
 
 interface Props {
   day: string;
@@ -45,23 +44,22 @@ export function HomeHeader({ day }: Props) {
   const { days, inbox } = useAppData();
   const { setDay } = useViewRange(TODAY_RANGES);
   const { first, latest } = useViewBounds();
-  const { compact, textWidth } = useLayout();
+  const { compact, narrow } = useLayout();
   const unread = unreadCount(inbox);
   const streak = wearStreak(days);
   const isToday = day === todayIso(new Date());
-  const ownRow = !isToday || textWidth < ONE_ROW_TEXT_WIDTH;
-  const dayLabel = isToday ? t('common.today') : formatLongDay(day, language);
-  const side = compact || ownRow ? { flexGrow: 1, flexShrink: 0 } : { flex: 1 };
+  const dayLabel = isToday ? t('home.todayDated', { day: formatLongDay(day, language) }) : formatLongDay(day, language);
+  const side = { flexGrow: 1, flexShrink: 0 };
   const stepper = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: 2 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', flexShrink: 1, minWidth: 0, gap: 2 }}>
       <ChevronButton direction="prev" enabled={first !== null && day > first} label={t('home.previousDay')} onPress={() => setDay(addDays(day, -1))} />
       <Pressable
         testID="day-label"
         accessibilityRole="button"
         accessibilityLabel={`${dayLabel}. ${t('home.pickDay')}`}
         onPress={() => router.push(`/home/date-picker?day=${day}&mode=view`)}
-        style={{ minHeight: 44, maxWidth: ownRow ? 240 : 140, flexShrink: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' }}>
-        <AppText variant="screenTitle" testID="day-label-text" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, letterSpacing: 2.7 }}>
+        style={{ minHeight: 44, flex: 1, flexShrink: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' }}>
+        <AppText variant="cardTitle" testID="day-label-text" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1 }}>
           {dayLabel}
         </AppText>
       </Pressable>
@@ -82,12 +80,11 @@ export function HomeHeader({ day }: Props) {
               style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 28, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt }}>
               <Icon name="flame" color={colors.metric.streak} size={14} strokeWidth={2} />
               <AppText variant="label" numeric style={{ fontWeight: '600' }}>
-                {streak}
+                {narrow ? String(streak) : t('home.streakDays', { count: streak })}
               </AppText>
             </View>
           ) : null}
         </View>
-        {ownRow ? null : stepper}
         <View style={{ ...side, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: compact ? 4 : 6 }}>
           <Pressable
             testID="bell"
@@ -121,11 +118,9 @@ export function HomeHeader({ day }: Props) {
           <BatteryChip />
         </View>
       </View>
-      {ownRow ? (
-        <View testID="header-stepper" style={{ alignItems: 'center' }}>
-          {stepper}
-        </View>
-      ) : null}
+      <View testID="header-stepper" style={{ alignItems: 'stretch' }}>
+        {stepper}
+      </View>
     </View>
   );
 }

@@ -31,25 +31,26 @@ describe('MetricTile', () => {
     expect(screen.getByText('No data')).toBeTruthy();
   });
 
-  it('renders the value, unit and parity level when present', async () => {
+  it('renders the value and unit, and gives the level in words to screen readers only', async () => {
     await render(wrap('nl', <MetricTile testID="t" label="HRV" value={52.4} decimals={1} unit="ms" level="B" />));
     expect(screen.getByText('52,4')).toBeTruthy();
     expect(screen.getByText('ms')).toBeTruthy();
-    expect(screen.getByText('B')).toBeTruthy();
+    expect(screen.queryByText('B')).toBeNull();
+    expect(screen.getByTestId('t').props.accessibilityLabel).toContain('Berekend');
   });
 
-  it('puts the level badge above the name so the name gets the whole tile width', async () => {
+  it('gives the name the whole tile width, with no letter and no second button', async () => {
     await render(wrap('en', <MetricTile testID="t" label="Respiratory rate" value={14} level="B" href="/health/vital/respiratory-rate" />));
-    expect(screen.getByTestId('t-icons')).toHaveTextContent('B');
     expect(screen.getByTestId('t-label')).toHaveTextContent('Respiratory rate');
     expect(screen.getByTestId('t-label')).not.toHaveTextContent('›');
+    expect(screen.queryByTestId('t-info')).toBeNull();
   });
 
   it('reserves two lines for the name so tiles in a row line up', () => {
-    expect(labelBlockHeight(1)).toBe(28);
-    expect(labelBlockHeight(1.3)).toBe(38);
-    expect(labelBlockHeight(3)).toBe(labelBlockHeight(1.4));
-    expect(labelBlockHeight(Number.NaN)).toBe(28);
+    expect(labelBlockHeight(1)).toBe(40);
+    expect(labelBlockHeight(1.3)).toBe(52);
+    expect(labelBlockHeight(3)).toBe(labelBlockHeight(1.8));
+    expect(labelBlockHeight(Number.NaN)).toBe(40);
   });
 
   it('treats a real zero as a value', async () => {

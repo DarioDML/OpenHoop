@@ -151,7 +151,7 @@ describe('My day and Tonight', () => {
     if (need === null) throw new Error('the fixture has no sleep need');
     await show({}, language);
     const row = screen.getByTestId('row-last-sleep-span');
-    expect(row).toHaveTextContent(new RegExp(`· ${word} ${formatHm(need)}$`));
+    expect(row).toHaveTextContent(new RegExp(`, ${word} ${formatHm(need)}$`));
     expect(row.props.numberOfLines).toBeUndefined();
   });
 
@@ -161,13 +161,13 @@ describe('My day and Tonight', () => {
     const workout = { ...base, start: last.start + 8 * 3600, end: last.start + 8 * 3600 + 40 * 60, possible: false };
     await show({ days: [...days.slice(0, -1), { ...last, workouts: [workout] }], activities: [] });
     const rows = screen.getAllByTestId(/^row-entry-.*-span$/);
-    expect(rows[0]).toHaveTextContent(/ · \d+ (min|h.*)$/);
-    expect(screen.getAllByTestId(/^row-entry-.*-title$/)[0]).toHaveTextContent(/ · detected$/);
+    expect(rows[0]).toHaveTextContent(/, \d+ (min|h.*)$/);
+    expect(screen.getAllByTestId(/^row-entry-.*-title$/)[0]).toHaveTextContent(/, found by itself$/);
   });
 
   it('names the page the Tonight card opens', async () => {
     await show();
-    await fireEvent.press(within(screen.getByTestId('card-tonight')).getByText(`${translate('en', 'tonight.title')} ›`));
+    await fireEvent.press(within(screen.getByTestId('card-tonight')).getByLabelText(translate('en', 'home.tonight')));
     expect(mockPush).toHaveBeenLastCalledWith('/sleep/tonight');
   });
 

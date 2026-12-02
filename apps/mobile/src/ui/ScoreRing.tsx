@@ -6,7 +6,6 @@ import { useT } from '@/i18n/useT';
 
 import { AppText } from './AppText';
 import { Num } from './Num';
-import { ParityBadge } from './ParityBadge';
 import { Ring } from './Ring';
 import { useTheme } from './theme';
 
@@ -20,7 +19,7 @@ interface Props {
   label: string;
   value: number | null;
   max: number;
-  level: ParityLevel;
+  level?: ParityLevel;
   reason?: string | null;
   decimals?: number;
   calibrating?: boolean;
@@ -32,8 +31,8 @@ interface Props {
   sublabel?: string;
   numberSize?: number;
   unitSize?: number;
-  sublabelSize?: number;
   tickValue?: number | null;
+  scale?: string;
   building?: BuildingRing | null;
   onExplain?: () => void;
   testID?: string;
@@ -43,7 +42,6 @@ export function ScoreRing({
   label,
   value,
   max,
-  level,
   reason = null,
   decimals = 0,
   calibrating = false,
@@ -55,8 +53,8 @@ export function ScoreRing({
   sublabel,
   numberSize,
   unitSize,
-  sublabelSize = 9,
   tickValue = null,
+  scale,
   building = null,
   onExplain,
   testID,
@@ -83,17 +81,21 @@ export function ScoreRing({
           <Num size={Math.round(size * 0.38)} color={colors.pink}>
             {formatNumber(building.left, 0, language)}
           </Num>
-          <AppText variant="label" color={colors.pink} style={{ fontSize: 9, lineHeight: 11 }}>
+          <AppText variant="label" color={colors.pink} numberOfLines={2} style={{ textAlign: 'center', maxWidth: size * 0.6 }}>
             {building.left === 1 ? t('readiness.nightsLeftOne') : t('readiness.nightsLeft')}
           </AppText>
         </View>
       ) : value !== null ? (
         <View style={{ alignItems: 'center', gap: 2 }}>
-          <Num size={numberSize ?? Math.round(size * 0.38)} color={numberColor} unit={unit} unitSize={unitSize ?? Math.round(size * 0.17)}>
+          <Num size={numberSize ?? Math.round(size * 0.38)} color={numberColor} unit={scale === undefined ? unit : undefined} unitSize={unitSize ?? Math.round(size * 0.17)} maxFontSizeMultiplier={1}>
             {formatNumber(value, decimals, language)}
           </Num>
-          {sublabel ? (
-            <AppText variant="label" color={numberColor} style={{ fontSize: sublabelSize, lineHeight: Math.round(sublabelSize * 1.25) }}>
+          {scale !== undefined ? (
+            <AppText variant="body" soft maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit testID={testID ? `${testID}-scale` : undefined} style={{ fontWeight: '500', maxWidth: size * 0.62, textAlign: 'center' }}>
+              {scale}
+            </AppText>
+          ) : sublabel ? (
+            <AppText variant="label" color={numberColor} maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit style={{ maxWidth: size * 0.62, textAlign: 'center' }}>
               {sublabel}
             </AppText>
           ) : null}
@@ -109,7 +111,7 @@ export function ScoreRing({
   return (
     <View style={{ alignItems: 'center', gap: 10 }} testID={testID}>
       {onExplain !== undefined ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={missing ? undefined : `${label} ${formatNumber(value, decimals, language)}${unit ?? ''}`} testID={testID ? `${testID}-${missing ? 'why' : 'open'}` : undefined} onPress={onExplain} style={{ minWidth: 44, minHeight: 44 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={missing ? undefined : `${label} ${formatNumber(value, decimals, language)}${scale === undefined ? (unit ?? '') : ` ${scale}`}`} testID={testID ? `${testID}-${missing ? 'why' : 'open'}` : undefined} onPress={onExplain} style={{ minWidth: 44, minHeight: 44 }}>
           {ring}
         </Pressable>
       ) : (
@@ -122,9 +124,31 @@ export function ScoreRing({
               {label}
             </AppText>
           </View>
-          <ParityBadge level={level} />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+interface TickLineProps {
+  value: number | null;
+  past: boolean;
+  format?: (value: number) => string;
+  testID?: string;
+}
+
+/** Says in words what the white tick on a ring is: the value of the day before. */
+export function RingTickLine({ value, past, format, testID }: TickLineProps) {
+  const { colors } = useTheme();
+  const { t, language } = useT();
+  if (value === null) return null;
+  const shown = format === undefined ? formatNumber(value, 0, language) : format(value);
+  return (
+    <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+      <View style={{ width: 2, height: 12, borderRadius: 2, backgroundColor: colors.text }} />
+      <AppText variant="label" soft style={{ flexShrink: 1 }}>
+        {t(past ? 'ring.tickDay' : 'ring.tick', { value: shown })}
+      </AppText>
     </View>
   );
 }

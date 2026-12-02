@@ -156,7 +156,6 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
                   size={120}
                   strokeWidth={9}
                   numberSize={44}
-                  sublabelSize={10}
                   color={colors.metric.load}
                   showLabel={false}
                 />

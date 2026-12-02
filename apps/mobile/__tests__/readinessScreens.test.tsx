@@ -214,7 +214,7 @@ describe('Vital page', () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'nl', { days: withShare({ value: null, reason: 'low-coverage', coverage: null, algo: ALGO.hrv }) }));
     expect(within(screen.getByTestId('row-beats-set-aside')).getByText('Weggelaten slagen')).toBeTruthy();
-    expect(screen.getByTestId('row-beats-set-aside-why')).toHaveTextContent('Te weinig signaal ›');
+    expect(screen.getByTestId('row-beats-set-aside-why')).toHaveTextContent('Te weinig signaal');
     expect(screen.queryByText(/%$/)).toBeNull();
   });
 

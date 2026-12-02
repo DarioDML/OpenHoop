@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { useT } from '@/i18n/useT';
 import { openTab } from '@/lib/openTab';
 
-import { AppText } from './AppText';
+import { WordFitText } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { useTheme } from './theme';
 
@@ -18,8 +18,6 @@ interface Props {
   center?: ReactNode;
 }
 
-const LONG_TITLE = 20;
-const TIGHT = { letterSpacing: 1 } as const;
 
 export function goBack(): void {
   if (router.canGoBack()) router.back();
@@ -31,7 +29,7 @@ export function TopBar({ title, back = true, onBack, close = false, right, cente
   const { t } = useT();
   const leading = back || close;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 48 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, gap: 4 }}>
       {leading ? (
         <Pressable
           accessibilityRole="button"
@@ -44,11 +42,11 @@ export function TopBar({ title, back = true, onBack, close = false, right, cente
       ) : (
         <View style={{ width: 44 }} />
       )}
-      <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }}>
+      <View style={{ flex: 1, alignItems: center === undefined ? 'flex-start' : 'center', minWidth: 0 }}>
         {center ?? (title ? (
-          <AppText variant="screenTitle" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={title.length > LONG_TITLE ? TIGHT : undefined}>
+          <WordFitText variant="screenTitle" accessibilityRole="header" numberOfLines={2} style={{ flexShrink: 1 }}>
             {title}
-          </AppText>
+          </WordFitText>
         ) : null)}
       </View>
       <View style={{ minWidth: 44, alignItems: 'flex-end' }}>{right}</View>
