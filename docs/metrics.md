@@ -9,7 +9,7 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | Value | Level | Method | Code | Based on |
 | --- | --- | --- | --- | --- |
 | Sleep periods | B | The band's own sleep state, smoothed and merged into nights | `sleep.ts` | reference project |
-| [Sleep stages](metrics/sleep-stages.md) | C | Model on heart rate and motion, smoothed over the night | `stages.ts` | Walch 2019 (method and open data) |
+| [Sleep stages](metrics/sleep-stages.md) | C | Small neural network on heart rate, beat intervals and motion, smoothed over the night | `stages.ts` | Walch 2019, López-Larraz 2024, Alvarez-Estevez 2021 (open data) |
 | HRV | B | Median RMSSD of 5-minute windows in sleep, with enough beats in each | `hrv.ts` | Task Force 1996, Liang 2024 |
 | Resting heart rate | B | Lowest 5-minute mean in sleep | `hrv.ts` | own choice; Dial 2025 for context |
 | Breathing rate | B | Rhythm of the beat intervals in sleep | `respiratory.ts` | reference project |
@@ -45,4 +45,4 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | [Strength](metrics/strength.md) | C/D | Volume, estimated 1RM, session rating, rep suggestion from motion | `strengthMotion.ts` (motion), `apps/mobile/src/data/strength.ts` | Epley 1985, Reynolds 2006, Haddad 2017 |
 | [VO₂ max, healthspan, body age](metrics/healthspan.md) | C | Heart rate ratio; pillars; fitness age and Phenotypic Age | `healthspan.ts`, `bodyAge.ts` | Uth 2004, Nes 2011, Molina-Garcia 2022, Loe 2013, Levine 2018 |
 
-"Reference project" is `wearable5.0` (see [third-party notices](../THIRD_PARTY_NOTICES.md)). Sleep need, Sleep score and Load rest on constants fitted on **one** wearer. Sleep stages were validated on 31 people with another watch, not on this band.
+"Reference project" is `wearable5.0` (see [third-party notices](../THIRD_PARTY_NOTICES.md)). Sleep need, Sleep score and Load rest on constants fitted on **one** wearer. Sleep stages were validated on 31 people with another watch, and their beat part on finger pulse and ECG recordings, not on this band.
