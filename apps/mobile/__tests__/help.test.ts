@@ -110,7 +110,7 @@ describe('answers that must stay true', () => {
   });
 
   it('says the copy is locked with a passphrase that cannot be recovered', () => {
-    expect(answer('backup')).toContain('“Copy of your data” makes a copy locked with a passphrase you choose');
+    expect(answer('backup')).toContain('“Copy of your data” makes a backup locked with a passphrase you choose');
     expect(answer('backup')).toContain('A forgotten passphrase cannot be recovered.');
     expect(answer('backup', nl)).toContain('Een vergeten wachtzin kan niemand terughalen.');
   });
