@@ -62,9 +62,11 @@ import {
   deleteSymptom,
   emptyCycleData,
   insertPeriod,
+  importSamples,
   loadCycleData,
   lockAfterSync,
   needsLockProbe,
+  parseSampleCsv,
   probeLock,
   readDeviceInformation,
   latestBandStatus,
@@ -263,6 +265,7 @@ import {
 } from './notificationState';
 import { expoNotifier, type Notifier, type PermissionState } from './notifier';
 import { otherSleepSpans, recomputeFrom, type SleepEditRequest, type EditableSleep } from './sleepEditForm';
+import type { SampleFile, SampleFilesResult } from './sampleFiles';
 import { vendorFrom } from './vendorExport/preview';
 import { parseVendorSources } from './vendorExport/sources';
 import type { FileReport } from './vendorExport/parse';
@@ -2202,6 +2205,38 @@ export class AppController {
     return run;
   };
 
+  importSampleFiles = (files: SampleFile[]): Promise<SampleFilesResult | null> =>
+    this.exclusive(async () => {
+      try {
+        const row = this.deviceRow;
+        if (this.snapshot.settings.dataSource !== 'band' || row === null) throw new AppError('error.noBandPaired');
+        const { store } = this.requireApp();
+        const total: SampleFilesResult = { added: 0, present: 0, skipped: 0 };
+        let from: number | null = null;
+        for (const file of files) {
+          const parsed = parseSampleCsv(file.text, nowSeconds());
+          const done = await importSamples(store, row.id, parsed.rows);
+          total.added += done.added;
+          total.present += done.present;
+          total.skipped += parsed.invalid + done.beforeOwner + done.afterNewest;
+          if (done.range !== null) from = from === null ? done.range.from : Math.min(from, done.range.from);
+        }
+        if (from !== null) {
+          try {
+            await this.recompute(row.id, from - INCREMENTAL_RECOMPUTE_BACK_S);
+          } catch (error) {
+            this.fail(error);
+          } finally {
+            this.patch({ syncProgress: null });
+          }
+        }
+        return total;
+      } catch (error) {
+        this.fail(error);
+        return null;
+      }
+    });
+
   removeVendorData = (): Promise<boolean> => {
     const run = this.userDataChain.then(async () => {
       try {
@@ -3274,6 +3309,7 @@ export class AppController {
       saveCuffReading: this.saveCuffReading,
       removeCuffReading: this.removeCuffReading,
       importVendorFiles: this.importVendorFiles,
+      importSampleFiles: this.importSampleFiles,
       removeVendorData: this.removeVendorData,
       savePeriod: this.savePeriod,
       removePeriod: this.removePeriod,
