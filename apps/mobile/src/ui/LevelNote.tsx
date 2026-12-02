@@ -76,3 +76,15 @@ export function LevelNote({ level, text, target, title, testID }: Props): ReactE
     </View>
   );
 }
+
+/** A level in words with the note that explains it, for a note inside a card. The letter stays on the number sheet and the accuracy page. */
+export function LevelLine({ level, text, testID }: { level: ParityLevel; text: string; testID?: string }): ReactElement {
+  const { t } = useT();
+  const word = levelWord(t, level);
+  return (
+    <AppText variant="caption" muted accessibilityLabel={`${word}. ${text}`} testID={testID}>
+      <AppText variant="caption" soft style={{ fontWeight: '600' }}>{`${word}. `}</AppText>
+      {text}
+    </AppText>
+  );
+}

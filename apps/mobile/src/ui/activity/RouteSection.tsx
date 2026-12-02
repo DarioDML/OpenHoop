@@ -31,6 +31,8 @@ import { spacing, useTheme } from '../theme';
 import { StatRow, StatTile } from './parts';
 import { RouteMap } from './RouteMap';
 import { useActivityRoute } from './useActivityRoute';
+import { LevelLine } from '../LevelNote';
+import { PARITY } from '../parity';
 
 interface Props {
   activityId: number | null;
@@ -140,9 +142,7 @@ export function RouteSection({ activityId, activeS, type, route: given }: Props)
           </View>
           <Toggle label={t('route.hideEnds')} value={hide} onChange={(on) => void updateUserData({ hideRouteEnds: on })} testID="route-hide-toggle" />
         </View>
-        <AppText variant="caption" muted>
-          {t('route.estimate')}
-        </AppText>
+        <LevelLine level={PARITY.route} text={t('route.estimate')} testID="route-estimate" />
       </Card>
       {derived.splits.length > 0 ? (
         <Card testID="route-splits" style={{ gap: spacing.sm }}>

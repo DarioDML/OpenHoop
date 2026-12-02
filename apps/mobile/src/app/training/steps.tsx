@@ -20,7 +20,7 @@ import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { MetricName } from '@/ui/explain/MetricName';
-import { LevelNote } from '@/ui/LevelNote';
+import { LevelLine, LevelNote } from '@/ui/LevelNote';
 import { Num } from '@/ui/Num';
 import { PARITY } from '@/ui/parity';
 import { TargetStepper } from '@/ui/plan/TargetStepper';
@@ -248,11 +248,7 @@ export default function StepsScreen() {
           />
         )}
         {fromHc > 0 ? (
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
-            <AppText variant="caption" muted style={{ flex: 1 }} testID="steps-hc-days">
-              {t('steps.hcDays', { count: fromHc })}
-            </AppText>
-          </View>
+          <LevelLine level="D" text={t('steps.hcDays', { count: fromHc })} testID="steps-hc-days" />
         ) : null}
       </Card>
 

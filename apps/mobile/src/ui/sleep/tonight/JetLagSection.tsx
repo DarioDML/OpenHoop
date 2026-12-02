@@ -33,6 +33,8 @@ import { Icon } from '@/ui/Icon';
 import { ToggleRow } from '@/ui/manage/rows';
 import { Num } from '@/ui/Num';
 import { radius, spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
+import { PARITY } from '@/ui/parity';
 
 function formState(saved: SavedJetLagPlan | null, history: { bedMinutes: number; wakeMinutes: number } | null, home: string | null): TripForm {
   if (saved !== null) {
@@ -410,6 +412,7 @@ export function JetLagSection() {
                 {t('jetlag.bothClocks', { home: point(plan.departure, 'home'), dest: point(plan.departure, 'dest') })}
               </AppText>
             </View>
+            <LevelLine level={PARITY.jetLag} text={t(`level.${PARITY.jetLag}`)} testID="jetlag-level" />
           </Card>
 
           {plan.days.length > 0 ? (

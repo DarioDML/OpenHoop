@@ -21,6 +21,7 @@ import { KeyValueRow } from '@/ui/manage/rows';
 import { Num } from '@/ui/Num';
 import { Section } from '@/ui/Section';
 import { spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
 
 const RESULT_VALUE_MIN_WIDTH = 140;
 const FLAT_SPAN_SHARE = 0.04;
@@ -183,11 +184,7 @@ export default function BiomarkerScreen() {
             {t('health.biomarker.hidden', { count: hidden, unit: history.unit })}
           </AppText>
         ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-          <AppText variant="caption" muted style={{ flex: 1 }} testID="biomarker-entered-note">
-            {t('health.biomarker.enteredNote')}
-          </AppText>
-        </View>
+        <LevelLine level="D" text={t('health.biomarker.enteredNote')} testID="biomarker-entered-note" />
       </Card>
 
       <Card testID="biomarker-linked">

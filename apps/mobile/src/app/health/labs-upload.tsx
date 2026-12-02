@@ -30,6 +30,7 @@ import { HealthPage } from '@/ui/health/HealthPage';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { markerName } from '@/ui/health/labsText';
 import { spacing, useTheme } from '@/ui/theme';
+import { LevelLine } from '@/ui/LevelNote';
 
 function today(): string {
   return todayIso(new Date(Date.now()));
@@ -270,11 +271,7 @@ export default function LabsUploadScreen() {
             testID="labs-input-note"
           />
 
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-            <AppText variant="caption" muted style={{ flex: 1 }} testID="labs-upload-entered-note">
-              {t('health.labsUpload.enteredNote')}
-            </AppText>
-          </View>
+          <LevelLine level="D" text={t('health.labsUpload.enteredNote')} testID="labs-upload-entered-note" />
           <Button
             label={editing ? t('health.labsUpload.action.saveEdit') : t('health.labsUpload.action.save')}
             onPress={() => void submit()}

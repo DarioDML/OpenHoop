@@ -35,6 +35,7 @@ import { ScoreRing } from '@/ui/ScoreRing';
 import { spacing, useTheme } from '@/ui/theme';
 import { IconButton, TopBar } from '@/ui/TopBar';
 import { StravaUploadCard } from '@/ui/strava/StravaUploadCard';
+import { LevelNote } from '@/ui/LevelNote';
 
 export default function ActivityDetailsScreen() {
   const pendingDelete = usePendingDelete();
@@ -234,11 +235,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
           </AppText>
         </Card>
       ) : null}
-      <Card tone="outline" style={{ gap: 4 }}>
-        <AppText variant="label" muted>
-          {t('activity.details.dayLoad')}
-        </AppText>
-      </Card>
+      <LevelNote level={entry.kind === 'detected' ? PARITY.workouts : PARITY.load} text={t('activity.details.dayLoad')} testID="detail-day-load" />
       <RouteSection activityId={entry.id} activeS={m.activeS} type={entry.type} route={route} />
       <StravaUploadCard entry={entry} title={title} tzOffsetS={tzOffsetS} />
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
