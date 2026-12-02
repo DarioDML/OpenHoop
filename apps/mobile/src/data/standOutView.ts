@@ -12,7 +12,7 @@ import { formatLongDay } from './dailyDerived';
 import type { Baseline } from './derived';
 import { journalRows } from './eveningReview';
 import type { JournalQuestion } from './journalQuestions';
-import { STAND_OUT_KEYS, STAND_OUT_SPAN, standOutJudge, type NotCompared, type StandOutDay, type StandOutItem, type StandOutKey, type StandOutState, type StandOutValue } from './standOut';
+import { STAND_OUT_KEYS, STAND_OUT_SPAN, judgeFor, type NotCompared, type StandOutDay, type StandOutItem, type StandOutKey, type StandOutState, type StandOutValue } from './standOut';
 import { termName, type TermId } from './terms';
 import type { Language, Units } from './types';
 import type { JournalAnswer } from './userData';
@@ -391,13 +391,14 @@ export interface StandOutSource {
   questions: readonly string[] | null;
 }
 
-export function standOutView({ days, index, journal, questions }: StandOutSource, text: StandOutText): StandOutView {
+/** `history: false` leaves out the other days and the quiet count, which only the page shows. */
+export function standOutView({ days, index, journal, questions }: StandOutSource, text: StandOutText, { history = true }: { history?: boolean } = {}): StandOutView {
   const { t } = text;
-  const judge = standOutJudge(days);
+  const judge = judgeFor(days);
   const state = judge.at(index);
   const day = days[index]?.day ?? null;
   const items = state.kind === 'compared' ? state.items : [];
-  const quiet = day === null ? { quiet: 0, judged: 0 } : judge.quiet(index);
+  const quiet = day === null || !history ? { quiet: 0, judged: 0 } : judge.quiet(index);
   return {
     kind: state.kind,
     headline: standOutHeadline(state, t),
@@ -413,7 +414,7 @@ export function standOutView({ days, index, journal, questions }: StandOutSource
     notCompared: state.notCompared.filter((n) => !(n.reason === 'notOver' && STAND_OUT_SPAN[n.key] === 'day')).map((n) => ({ key: n.key, name: nameOf(n.key, t), reason: notComparedText(n, t) })),
     logged: day === null ? [] : journalRows(journal, day, questions).map(({ question, answer }) => ({ id: question.id, name: t(question.nameKey), value: answerText(question, answer, text) })),
     note: day === null ? null : { title: t('standOut.note.title'), sub: t('standOut.note.sub'), href: { pathname: '/journal/log', params: { day } } },
-    history: day === null ? [] : judge.history(day).map((entry) => historyView(entry, text)),
+    history: day === null || !history ? [] : judge.history(day).map((entry) => historyView(entry, text)),
     quiet: quiet.judged < 2 ? null : t('standOut.quietDays', { quiet: quiet.quiet, judged: quiet.judged }),
     decided: [t('standOut.decided'), t('standOut.decidedLimits')],
   };

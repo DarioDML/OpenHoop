@@ -215,7 +215,8 @@ export function standOutJudge(days: readonly DayRecord[]): StandOutJudge {
     return baselineValues([...comparable, day], comparable.length, key);
   };
 
-  const at = (index: number): StandOutState => {
+  const judged = new Map<number, StandOutState>();
+  const judge = (index: number): StandOutState => {
     const day = days[index];
     if (day === undefined) return { kind: 'no-values', reason: 'none', notCompared: [] };
     const candidates: Candidate[] = [];
@@ -244,6 +245,14 @@ export function standOutJudge(days: readonly DayRecord[]): StandOutJudge {
     });
     const values = candidates.map(({ key, value, earlier }) => ({ key, value, range: baselineAt(days, index, key), earlier }));
     return { kind: 'compared', items, total, compared: candidates.map((c) => c.key), values, notCompared, mayStillRun: nightAt(index) === 'fresh' };
+  };
+
+  const at = (index: number): StandOutState => {
+    const known = judged.get(index);
+    if (known !== undefined) return known;
+    const state = judge(index);
+    judged.set(index, state);
+    return state;
   };
 
   const history = (before: string): StandOutDay[] => {
@@ -280,10 +289,21 @@ function nothingCompared(notCompared: readonly NotCompared[]): StandOutState {
   return { kind: 'no-values', reason, notCompared };
 }
 
+const JUDGES = new WeakMap<readonly DayRecord[], StandOutJudge>();
+
+/** One judgement per list of days, shared by Today, the brief and the page, so a day is judged once after each sync. */
+export function judgeFor(days: readonly DayRecord[]): StandOutJudge {
+  const known = JUDGES.get(days);
+  if (known !== undefined) return known;
+  const made = standOutJudge(days);
+  JUDGES.set(days, made);
+  return made;
+}
+
 export function standOutAt(days: readonly DayRecord[], index: number): StandOutState {
-  return standOutJudge(days).at(index);
+  return judgeFor(days).at(index);
 }
 
 export function standOutHistory(days: readonly DayRecord[], before: string): StandOutDay[] {
-  return standOutJudge(days).history(before);
+  return judgeFor(days).history(before);
 }

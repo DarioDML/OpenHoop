@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { addDays } from '@/data/derived';
 import { buildSearchIndex, search } from '@/data/searchIndex';
+import { judgeFor } from '@/data/standOut';
+import { standOutView } from '@/data/standOutView';
 import { defaultUserData, HOME_SECTIONS, parseUserData, serializeUserData } from '@/data/userData';
 import { translate } from '@/i18n';
 
@@ -123,6 +125,30 @@ describe('What stood out on Today', () => {
     expect(parseUserData(JSON.stringify(hidden)).homeSections).toEqual(['brief', 'summary']);
     const noBrief = { ...old, homeSections: ['summary'], homeLayoutVersion: 1 };
     expect(parseUserData(JSON.stringify(noBrief)).homeSections).toEqual(['stoodOut', 'summary']);
+  });
+});
+
+describe('the cost after a sync', () => {
+  const text = { t: (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params), language: 'en' as const, units: 'metric' as const };
+
+  it('judges each list of days once and each day once, for Today, the brief and the page together', () => {
+    const days = daysWith({ restingHr: 62 });
+    const judge = judgeFor(days);
+    expect(judgeFor(days)).toBe(judge);
+    expect(judge.at(BEFORE)).toBe(judge.at(BEFORE));
+  });
+
+  it('leaves the other days out on Today and in the brief', () => {
+    const days = daysWith({ restingHr: 62 });
+    const judge = judgeFor(days);
+    const history = jest.spyOn(judge, 'history');
+    const quiet = jest.spyOn(judge, 'quiet');
+    const view = standOutView({ days, index: BEFORE + 1, journal: {}, questions: null }, text, { history: false });
+    expect(view.history).toEqual([]);
+    expect(view.quiet).toBeNull();
+    expect(history).not.toHaveBeenCalled();
+    expect(quiet).not.toHaveBeenCalled();
+    expect(standOutView({ days, index: BEFORE + 1, journal: {}, questions: null }, text).history.map((entry) => entry.day)).toEqual([DAY]);
   });
 });
 

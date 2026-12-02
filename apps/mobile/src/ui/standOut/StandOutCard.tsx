@@ -13,12 +13,13 @@ import { radius, spacing, useTheme } from '@/ui/theme';
 
 import { StandOutStrip } from './StandOutParts';
 
+/** What stood out on one day, without the other days: for Today and the brief. */
 export function useStandOutView(days: readonly DayRecord[], index: number): StandOutView {
   const { t, language } = useT();
   const units = useUnits();
   const { userData } = useAppData();
   return useMemo(
-    () => standOutView({ days, index, journal: userData.journal, questions: userData.journalQuestions }, { t, language, units }),
+    () => standOutView({ days, index, journal: userData.journal, questions: userData.journalQuestions }, { t, language, units }, { history: false }),
     [days, index, userData.journal, userData.journalQuestions, t, language, units],
   );
 }
