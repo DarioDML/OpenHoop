@@ -932,9 +932,8 @@
   "health.symptoms.title": "Symptomen vastleggen",
   "health.symptoms.today": "Vandaag",
   "health.vitals.calibratingTitle": "Je bereiken worden gekalibreerd",
-  "health.vitals.footnote": "Jouw bereik is het gemiddelde van de voorgaande 30 dagen plus of min één standaarddeviatie. Het is geen medisch referentiebereik.",
+  "health.vitals.footnote": "Elk bereik komt uit je eigen eerdere nachten. Het is geen medisch bereik.",
   "health.vitals.liveChart": "Live hartslag van de laatste minuten",
-  "health.vitals.someOutside": "Buiten je bereik: {count}",
   "health.vitals.title": "Vitale waarden",
   "health.vo2max.asOf": "Tot en met {day}",
   "health.vo2max.body": "Een schatting van je aerobe fitheid uit je rust- en maximale hartslag. Ze komt uit een formule voor een groep mensen, niet uit een meting, en kan voor jou een paar punten afwijken.",
@@ -1101,5 +1100,10 @@
   "term.vo2max.body": "VO₂max is de meeste zuurstof die je lichaam per kilogram per minuut kan gebruiken bij volle inspanning. Hoger betekent fitter. OpenHoop schat hem uit je rust- en maximale hartslag; een labotest meet hem.",
   "term.vo2max.full": "Maximale zuurstofopname",
   "term.vo2max.line": "Hoeveel zuurstof je lichaam kan gebruiken bij volle inspanning, geschat uit je hartslag.",
-  "term.vo2max.method": "Formule van Uth et al. 2004 uit rust- en maximale hartslag. De gewone fout is enkele mL/kg/min."
+  "term.vo2max.method": "Formule van Uth et al. 2004 uit rust- en maximale hartslag. De gewone fout is enkele mL/kg/min.",
+  "healthTab.avg.within": "Gemiddelde binnen je gewone {low}–{high}",
+  "healthTab.avg.above": "Gemiddelde boven je gewone {low}–{high}",
+  "healthTab.avg.below": "Gemiddelde onder je gewone {low}–{high}",
+  "health.vitals.allInside": "Alle {count} liggen binnen je gewone bereik",
+  "health.vitals.inside": "{within} van {judged} liggen binnen je gewone bereik"
 }

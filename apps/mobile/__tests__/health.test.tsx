@@ -86,8 +86,8 @@ describe('healthDerived', () => {
 describe('health screens', () => {
   it('shows real vitals against a personal range on Health', async () => {
     await render(withAppData(<HealthTab />));
-    expect(screen.getByTestId('health-vitals-title')).toHaveTextContent(/in your range$/);
-    expect(screen.getByTestId('health-vital-hrv-sub')).toHaveTextContent(/range \d+–\d+/);
+    expect(screen.getByTestId('health-vitals-statement')).toHaveTextContent(/inside your usual range$/);
+    expect(screen.getByTestId('health-vital-hrv-line')).toHaveTextContent(/usual \d+–\d+/);
   });
 
   it('shows the finder, every section and the reasons for missing values', async () => {

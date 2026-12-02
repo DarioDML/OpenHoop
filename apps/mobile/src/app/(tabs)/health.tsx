@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useState, type ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { MIN_BASELINE_NIGHTS, mean, type Baseline, type MetricKey } from '@/data/derived';
@@ -19,16 +19,16 @@ import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { METRIC_SLUGS, METRIC_SPECS, VITAL_OF_METRIC, vitalRoute, type MetricSlug } from '@/ui/daily/metrics';
 import { withDay } from '@/ui/daily/useDayParam';
-import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
-import { MetricName } from '@/ui/explain/MetricName';
+import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { ProgressDots } from '@/ui/explain/ProgressDots';
-import { missingStatus } from '@/ui/explain/whyText';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { hubTileText, type HubInput, type HubTileId, type HubTileText } from '@/ui/health/hubTiles';
 import { useLiveHeartRate } from '@/ui/health/useLiveHeartRate';
 import { Icon, type IconName } from '@/ui/Icon';
 import { ListGroup, ListRow, type IconTileStyle } from '@/ui/ListGroup';
-import { MissingValue } from '@/ui/MetricTile';
+import { MetricRow } from '@/ui/MetricRow';
+import type { UsualView } from '@/ui/daily/useUsual';
+import { usualStatus } from '@/data/usual';
 import { RangeBar } from '@/ui/range/RangeBar';
 import { useRangeParam } from '@/ui/range/useRangeParam';
 import { Sparkline } from '@/ui/Sparkline';
@@ -71,16 +71,16 @@ function vitalSubtitle(t: TFunction, language: Language, units: Units, metric: M
   if (row.value === null) return null;
   const shown = shownFor(metric, units, language, t);
   const decimals = METRIC_SPECS[metric].decimals;
-  const value = shown.value(row.value);
   const day = range === 'day';
   const band = row.baseline === null ? null : shown.band(row.baseline);
+  const status = band === null ? null : usualStatus(metric === 'temp' ? temperatureIn(row.value, units) : row.value, band);
   const text =
-    band === null
-      ? t(day ? 'healthTab.dayNoRange' : 'healthTab.avgNoRange', { value })
-      : t(day ? 'healthTab.day' : 'healthTab.avg', { value, low: formatNumber(band.low, decimals, language), high: formatNumber(band.high, decimals, language) });
+    band === null || status === null
+      ? t(day ? 'healthTab.dayNoRange' : 'healthTab.avgNoRange')
+      : t(day ? `usual.${status}` : `healthTab.avg.${status}`, { low: formatNumber(band.low, decimals, language), high: formatNumber(band.high, decimals, language) });
   if (metric !== 'temp' || change === null) return text;
   const delta = formatTemperatureDelta(change, units, language);
-  return t('healthTab.withChange', { text, name: termName('skinTempChange', t, true), change: `${delta.value} ${delta.unit}` });
+  return `${t('usual.fromUsual', { change: `${delta.value} ${delta.unit}` })}. ${text}`;
 }
 
 interface VitalRowProps {
@@ -95,49 +95,40 @@ interface VitalRowProps {
 function VitalRow({ metric, row, subtitle, target, href, series }: VitalRowProps): ReactElement {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const missing = useMissing(target);
+  const units = useUnits();
   const look = VITAL_TONE[metric];
   const { fg, bg } = look.tone(colors);
   const slug = VITAL_OF_METRIC[metric];
   const testID = `health-vital-${slug}`;
-  const name = termName(METRIC_SPECS[metric].term, t);
+  const spec = METRIC_SPECS[metric];
+  const name = termName(spec.term, t);
   const points = series.filter((v) => v !== null).length;
-  const hint = TERMS[METRIC_SPECS[metric].term].hint;
-  const shown = row.value === null || subtitle === null ? null : subtitle;
-  const status = missing === null ? t('why.noNumber') : missingStatus(t, language, missing, 'row');
-  const open = (): void => router.push(href);
+  const hint = TERMS[spec.term].hint;
+  const temp = metric === 'temp';
+  const value = row.value === null ? null : temp ? temperatureIn(row.value, units) : row.value;
+  const range = row.baseline === null ? null : temp ? temperatureRangeIn(row.baseline, units) : { low: row.baseline.low, high: row.baseline.high };
+  const text = (v: number): string => formatNumber(v, spec.decimals, language);
+  const usual: UsualView | null =
+    value === null
+      ? null
+      : { value, range, limits: range === null ? null : { low: text(range.low), high: text(range.high) }, status: usualStatus(value, range), coverage: null, learning: null, change: null };
+  const shown = shownFor(metric, units, language, t);
   return (
-    <Pressable accessible={false} onPress={open} testID={testID} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${name}. ${shown ?? status}`}
-        onPress={open}
-        testID={`${testID}-open`}
-        style={({ pressed }) => [StyleSheet.absoluteFill, { borderRadius: radius.sm, backgroundColor: pressed ? colors.surfaceAlt : 'transparent' }]}
-      />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 68, paddingVertical: spacing.sm }}>
-        <View style={{ width: 36, height: 36, borderRadius: radius.sm, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={look.icon} color={fg} size={18} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <MetricName target={target} label={name} variant="bodyStrong" muted={false} testID={`${testID}-name`} />
-          {shown === null ? (
-            <MissingValue target={target} testID={testID} />
-          ) : (
-            <AppText variant="label" muted numeric accessible={false} importantForAccessibility="no" testID={`${testID}-sub`}>
-              {shown}
-            </AppText>
-          )}
-          {hint === null ? null : (
-            <AppText variant="caption" muted testID={`${testID}-hint`}>
-              {t(hint)}
-            </AppText>
-          )}
-        </View>
-        {points >= 2 ? <Sparkline data={series} color={fg} width={64} height={24} accessibilityLabel={t('healthTab.trend', { name })} testID={`${testID}-spark`} /> : null}
-        <Icon name="chevronRight" color={colors.textMuted} size={18} />
-      </View>
-    </Pressable>
+    <MetricRow
+      testID={testID}
+      label={name}
+      value={value === null ? null : text(value)}
+      unit={shown.unit}
+      icon={{ icon: look.icon, color: fg, background: bg }}
+      hint={hint === null ? null : t(hint)}
+      usual={usual}
+      line={subtitle}
+      level={TERMS[spec.term].level ?? undefined}
+      target={target}
+      onPress={() => router.push(href)}
+      trailing={points >= 2 ? <Sparkline data={series} color={fg} width={64} height={24} accessibilityLabel={t('healthTab.trend', { name })} testID={`${testID}-spark`} /> : undefined}
+      divider={metric !== 'temp'}
+    />
   );
 }
 
@@ -204,7 +195,8 @@ export default function HealthScreen() {
   const progress = anchor >= 0 ? buildingProgress('normalRange', days, anchor) : null;
   const changeKey: MetricKey = 'skinTempDeviation';
   const change = mean(nightsIn(days, window, changeKey).map((n) => n.value));
-  const vitalsTitle = judged > 0 ? t('healthTab.vitalsCount', { title: t('health.vitals.title'), within, judged }) : t('health.vitals.title');
+  const vitalsTitle = t('health.vitals.title');
+  const vitalsStatement = judged === 0 ? null : within === judged ? t('health.vitals.allInside', { count: judged }) : t('health.vitals.inside', { within, judged });
 
   const hr = heartRateIn(days, window);
   const hrSummary = hr === null ? t('health.hr.noData') : t('health.hr.summary', { min: formatNumber(hr.min, 0, language), avg: formatNumber(hr.avg, 0, language), max: formatNumber(hr.max, 0, language) });
@@ -257,20 +249,20 @@ export default function HealthScreen() {
         <View style={{ marginTop: spacing.sm }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${vitalsTitle}. ${t('explain.whatIs', { name: termName('normalRange', t) })}`}
+            accessibilityLabel={`${vitalsTitle}. ${vitalsStatement ?? ''} ${t('explain.whatIs', { name: termName('normalRange', t) })}`.trim()}
             onPress={() => explain.about({ term: 'normalRange', index: anchor, shown: null })}
             testID="health-vitals-title"
             style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
             <AppText variant="section" style={{ flexShrink: 1 }}>
               {vitalsTitle}
             </AppText>
-            <Icon name="info" color={colors.textMuted} size={14} />
+            <Icon name="info" color={colors.textMuted} size={16} />
           </Pressable>
-          {judged > within ? (
-            <AppText variant="label" color={colors.warning} testID="health-vitals-outside">
-              {t('health.vitals.someOutside', { count: judged - within })}
+          {vitalsStatement === null ? null : (
+            <AppText variant="label" muted testID="health-vitals-statement">
+              {vitalsStatement}
             </AppText>
-          ) : null}
+          )}
         </View>
         {progress !== null ? <Calibrating left={{ count: remaining(progress), progress }} /> : null}
         <ListGroup>
@@ -279,7 +271,7 @@ export default function HealthScreen() {
             const shown = shownFor(metric, units, language, t);
             const index = row.lastIndex;
             const derived = index >= 0 && days[index] !== undefined ? spec.pick(days[index]) : null;
-            const target: ExplainTarget = { term: spec.term, index, shown: { value: row.value === null ? null : shown.value(row.value), unit: shown.unit, reason: derived?.reason ?? 'no-data' } };
+            const target: ExplainTarget = { term: spec.term, index, shown: { value: row.value === null ? null : shown.value(row.value), unit: shown.unit, reason: derived?.reason ?? 'no-data' }, href: withDay(vitalRoute(metric), pastDay) };
             const series = row.series.map((v) => (v === null ? null : metric === 'temp' ? temperatureIn(v, units) : v));
             return (
               <VitalRow

@@ -73,9 +73,10 @@ describe('Health opens on Month', () => {
   it('shows the month and the vitals against your range', async () => {
     await render(withAppData(<HealthScreen />, 'en'));
     expect(screen.getByTestId('range-label')).toHaveTextContent('November 2026');
-    expect(screen.getByTestId('health-vitals-title')).toHaveTextContent(/^Vitals · \d of \d in your range$/);
+    expect(screen.getByTestId('health-vitals-title')).toHaveTextContent(/^Vitals$/);
+    expect(screen.getByTestId('health-vitals-statement')).toHaveTextContent(/^(All \d are|\d of \d are) inside your usual range$/);
     for (const vital of ['hrv', 'resting-heart-rate', 'respiratory-rate', 'blood-oxygen', 'skin-temperature']) expect(screen.getByTestId(`health-vital-${vital}`)).toBeTruthy();
-    expect(screen.getByTestId('health-vital-hrv')).toHaveTextContent(/Avg \d+ ms · range \d+–\d+/);
+    expect(screen.getByTestId('health-vital-hrv')).toHaveTextContent(/Average (inside|above|below) your usual \d+–\d+/);
   });
 
   it('a chosen Day shows that night and carries the day into the vital page', async () => {
@@ -83,7 +84,7 @@ describe('Health opens on Month', () => {
     await render(withAppData(<HealthScreen />, 'en'));
     await act(async () => fireEvent.press(screen.getByTestId('range-day')));
     expect(screen.getByTestId('range-label')).toHaveTextContent('20 Nov', { exact: false });
-    expect(screen.getByTestId('health-vital-hrv')).not.toHaveTextContent('Avg', { exact: false });
+    expect(screen.getByTestId('health-vital-hrv')).not.toHaveTextContent('Average', { exact: false });
     await act(async () => fireEvent.press(screen.getByTestId('health-vital-hrv')));
     expect(mockPush).toHaveBeenCalledWith('/health/vital/hrv?day=2026-11-20');
   });
@@ -128,32 +129,21 @@ describe('Health opens on Month', () => {
     expect(mockPush).toHaveBeenCalledWith(`/health/stress?day=${days[at]?.day ?? ''}`);
   });
 
-  it('a vital row is one button with its value and range, and its name is another', async () => {
+  it('a vital row is one button with its value, its usual and its level in words', async () => {
     await render(withAppData(<HealthScreen />, 'en'));
     const row = screen.getByTestId('health-vital-hrv');
-    expect(row.props.accessible).toBe(false);
-    const open = within(row).getByTestId('health-vital-hrv-open');
-    expect(open.props.accessibilityRole).toBe('button');
-    expect(open.props.accessibilityLabel).toMatch(/^HRV\. Avg \d+ ms · range \d+–\d+$/);
-    expect(within(open).queryByTestId('health-vital-hrv-name')).toBeNull();
-    const name = within(row).getByTestId('health-vital-hrv-name');
-    expect(name.props.accessibilityRole).toBe('button');
-    expect(name.props.accessibilityLabel).toMatch(/^What is /);
-    expect(within(row).getByTestId('health-vital-hrv-sub').props.importantForAccessibility).toBe('no');
-    await act(async () => fireEvent.press(open));
+    expect(row.props.accessibilityRole).toBe('button');
+    expect(row.props.accessibilityLabel).toMatch(/^HRV \d+ ms\. .*Average (inside|above|below) your usual \d+–\d+\. Worked out$/);
+    expect(screen.getByTestId('health-vital-hrv-bar')).toBeTruthy();
+    await act(async () => fireEvent.press(row));
     expect(mockPush).toHaveBeenCalledWith('/health/vital/hrv');
-    mockPush.mockClear();
-    await act(async () => fireEvent.press(name));
-    expect(mockPush).not.toHaveBeenCalled();
-    expect(screen.getByTestId('about-sheet')).toBeTruthy();
   });
 
   it('a vital row without a value says why, with the reason as its own button', async () => {
     await render(withAppData(<HealthScreen />, 'en', { days: [] }));
     const row = screen.getByTestId('health-vital-hrv');
-    const reason = screen.getByTestId('health-vital-hrv-reason').props.children.replace(' ›', '');
-    expect(within(row).getByTestId('health-vital-hrv-open').props.accessibilityLabel).toMatch(new RegExp(`\\. ${reason}$`));
-    expect(within(row).getByTestId('health-vital-hrv-why').props.accessibilityRole).toBe('button');
+    const reason = String(within(row).getByTestId('health-vital-hrv-why').props.children);
+    expect(row.props.accessibilityLabel).toContain(reason);
   });
 
   it('shows skin temperature in °F with imperial units', async () => {
@@ -172,7 +162,7 @@ describe('no data yet', () => {
   it('no days: every vital row gives a reason and nothing crashes', async () => {
     await render(withAppData(<HealthScreen />, 'en', { days: [] }));
     expect(screen.getByTestId('health-vitals-title')).toHaveTextContent(translate('en', 'health.vitals.title'));
-    for (const vital of ['hrv', 'resting-heart-rate']) expect(screen.getByTestId(`health-vital-${vital}-reason`)).toBeTruthy();
+    for (const vital of ['hrv', 'resting-heart-rate']) expect(screen.getByTestId(`health-vital-${vital}-why`)).toBeTruthy();
     expect(screen.getByTestId('health-row-heart-rate')).toHaveTextContent(translate('en', 'health.hr.noData'), { exact: false });
   });
 
@@ -196,22 +186,22 @@ describe('Dutch at 360 dp and 1.3x text', () => {
 describe('review fixes', () => {
   it('names the range in place and says it is not a medical reference range', async () => {
     await render(withAppData(<HealthScreen />, 'en'));
-    expect(screen.getByTestId('health-vitals-footnote')).toHaveTextContent(/not a medical reference range/);
+    expect(screen.getByTestId('health-vitals-footnote')).toHaveTextContent(/not a medical range/);
     await act(async () => fireEvent.press(screen.getByTestId('health-vitals-title')));
     expect(screen.getByTestId('about-sheet')).toHaveTextContent(translate('en', 'term.normalRange.name'), { exact: false });
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it('counts the vitals outside the range in the warning colour', async () => {
+  it('says in one statement how many vitals are inside the usual, without a colour for outside', async () => {
     const base = createFixtureDays(FIXTURE_NOW);
     const last = base[base.length - 1];
     if (last === undefined) throw new Error('no day');
     const high = [...base.slice(0, -1), { ...last, restingHr: { ...last.restingHr, value: 90, reason: null } }];
     await render(withAppData(<HealthScreen />, 'en', { days: high }));
     await act(async () => fireEvent.press(screen.getByTestId('range-day')));
-    const outside = screen.getByTestId('health-vitals-outside');
-    expect(outside).toHaveTextContent(/^Outside your range: [1-5]$/);
-    expect(StyleSheet.flatten(outside.props.style).color).toBe(lightColors.warning);
+    const statement = screen.getByTestId('health-vitals-statement');
+    expect(statement).toHaveTextContent(/^[0-4] of [1-5] are inside your usual range$/);
+    expect(StyleSheet.flatten(statement.props.style).color).toBe(lightColors.textMuted);
   });
 
   it('shows each vital hint line under its row', async () => {
@@ -234,7 +224,7 @@ describe('review fixes', () => {
     const warm = [...base.slice(0, -1), { ...last, skinTempDeviationC: { ...last.skinTempDeviationC, value: 0.3, reason: null } }];
     await render(withAppData(<HealthScreen />, 'en', { days: warm, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
     await act(async () => fireEvent.press(screen.getByTestId('range-day')));
-    expect(screen.getByTestId('health-vital-skin-temperature-sub')).toHaveTextContent(/\+0[.,]5 °F$/);
+    expect(screen.getByTestId('health-vital-skin-temperature-line')).toHaveTextContent(/^\+0[.,]5 °F from your usual\./);
   });
 
   it('opens on Day when a link asks for it', async () => {
@@ -248,7 +238,7 @@ describe('round 2 polish', () => {
   it('reads the visible count in the header label', async () => {
     await render(withAppData(<HealthScreen />, 'en'));
     const label = String(screen.getByTestId('health-vitals-title').props.accessibilityLabel);
-    expect(label).toMatch(/^Vitals · \d of \d in your range\. /);
+    expect(label).toMatch(/^Vitals\. (All \d are|\d of \d are) inside your usual range /);
     expect(label).toContain(translate('en', 'term.normalRange.name'));
   });
 });

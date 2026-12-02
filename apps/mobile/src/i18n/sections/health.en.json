@@ -932,9 +932,8 @@
   "health.symptoms.title": "Log symptoms",
   "health.symptoms.today": "Today",
   "health.vitals.calibratingTitle": "Calibrating your ranges",
-  "health.vitals.footnote": "Your range is the average of the previous 30 days plus or minus one standard deviation. It is not a medical reference range.",
+  "health.vitals.footnote": "Each range comes from your own earlier nights. It is not a medical range.",
   "health.vitals.liveChart": "Live heart rate over the last minutes",
-  "health.vitals.someOutside": "Outside your range: {count}",
   "health.vitals.title": "Vitals",
   "health.vo2max.asOf": "Up to {day}",
   "health.vo2max.body": "An estimate of your aerobic fitness from your resting and maximum heart rate. It comes from a population formula, not from a measurement, and can be several points off for you.",
@@ -1101,5 +1100,10 @@
   "term.vo2max.body": "VO₂ max is the most oxygen your body can use per kilogram per minute at full effort. Higher means fitter. OpenHoop estimates it from your resting and maximum heart rate; a lab test measures it.",
   "term.vo2max.full": "Maximal oxygen uptake",
   "term.vo2max.line": "How much oxygen your body can use at full effort, estimated from your heart rate.",
-  "term.vo2max.method": "Uth et al. 2004 formula from resting and maximum heart rate. The typical error is several mL/kg/min."
+  "term.vo2max.method": "Uth et al. 2004 formula from resting and maximum heart rate. The typical error is several mL/kg/min.",
+  "healthTab.avg.within": "Average inside your usual {low}–{high}",
+  "healthTab.avg.above": "Average above your usual {low}–{high}",
+  "healthTab.avg.below": "Average below your usual {low}–{high}",
+  "health.vitals.allInside": "All {count} are inside your usual range",
+  "health.vitals.inside": "{within} of {judged} are inside your usual range"
 }
