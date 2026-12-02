@@ -37,10 +37,13 @@ const EXPORTS: ReadonlyArray<{ content: ExportContent; title: TranslationKey; bo
   { content: 'all', title: 'privacy.export.all', body: 'settings.exportBody' },
 ];
 
+const KEPT_EXPORT = { content: 'kept', title: 'privacy.export.kept', body: 'privacy.export.keptBody' } as const;
+
 function ExportRows() {
   const { t } = useT();
   const { colors } = useTheme();
-  const { exportData } = useAppData();
+  const { exportData, backup } = useAppData();
+  const rows = backup.kept.length > 0 ? [...EXPORTS, KEPT_EXPORT] : EXPORTS;
   const [exporting, setExporting] = useState<ExportContent | null>(null);
   const run = async (content: ExportContent): Promise<void> => {
     if (exporting !== null) return;
@@ -54,7 +57,7 @@ function ExportRows() {
   return (
     <>
       <ListGroup>
-        {EXPORTS.map((item) => (
+        {rows.map((item) => (
           <ListRow
             key={item.content}
             icon={tile(colors, 'import', 'plain')}

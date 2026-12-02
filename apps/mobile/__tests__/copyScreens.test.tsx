@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { Alert, AppState, type AlertButton, type AppStateStatus } from 'react-native';
 
 import type { SyncAttempt } from '@/data/backgroundSync/log';
 import type { BackgroundSyncView } from '@/data/backgroundSync/view';
-import { IDLE_BACKUP, NO_BACKUP, REPLACE_ALL_DATA, type BackupState, type BackupView, type PickedFile } from '@/data/backup/state';
+import { IDLE_BACKUP, NO_BACKUP, REPLACE_ALL_DATA, type BackupState, type BackupView, type KeptDatabase, type PickedFile } from '@/data/backup/state';
 import type { BandEventView } from '@/data/types';
+import { deviceTzOffsetS } from '@/lib/dates';
+import { formatClock } from '@/lib/format';
 import { isIos } from '@/lib/platform';
 
 import { fixtureAppData, fixtureBackupActions, withAppData } from './support/appData';
@@ -38,7 +40,7 @@ import CopyScreen from '@/app/you/copy/index';
 import MakeCopyScreen from '@/app/you/copy/new';
 import RestoreScreen from '@/app/you/copy/restore';
 import DataScreen from '@/app/you/data';
-import { AutoSyncCard, withOwnSyncs } from '@/ui/band/AutoSyncCard';
+import { AutoSyncCard, syncLead, withOwnSyncs } from '@/ui/band/AutoSyncCard';
 import { StorageProblemScreen } from '@/ui/StorageProblemScreen';
 
 const NOW_S = Math.floor(Date.now() / 1000);
@@ -255,11 +257,34 @@ describe('put a copy back', () => {
     expect(screen.getByTestId('restore-warn-lost')).toHaveTextContent(/^Geen dag hier is nieuwer dan de kopie\./);
   });
 
-  it('says the unreadable data here goes for good', async () => {
+  it('says the unreadable data here is kept aside, not deleted', async () => {
     const backup = view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current: null, pairAgain: false, otherPhone: false } });
     await render(withAppData(<RestoreScreen />, 'en', { backup, storageProblem: { kind: 'unavailable' } }));
-    expect(screen.getByTestId('restore-warn-unreadable')).toHaveTextContent(/removes it for good/);
+    expect(screen.getByTestId('restore-warn-unreadable')).toHaveTextContent(/does not delete it: it is kept aside/);
+    expect(screen.getByTestId('restore-warn')).not.toHaveTextContent(/for good/);
     expect(screen.queryByTestId('restore-copy-first')).toBeNull();
+    await screen.rerender(withAppData(<RestoreScreen />, 'nl', { backup, storageProblem: { kind: 'unavailable' } }));
+    expect(screen.getByTestId('restore-warn-unreadable')).toHaveTextContent(/ze worden apart bewaard/);
+  });
+
+  it('refuses a third kept database and leads to the kept ones', async () => {
+    const backup = view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current: null, pairAgain: false, otherPhone: false }, restoreProblem: 'kept-full' });
+    await render(withAppData(<RestoreScreen />, 'en', { backup, storageProblem: { kind: 'unavailable' } }));
+    expect(screen.getByTestId('restore-problem-kept-full')).toHaveTextContent(/Two databases are already kept/);
+    await fireEvent.press(screen.getByTestId('restore-kept-full-open'));
+    expect(router.push).toHaveBeenCalledWith('/you/copy');
+  });
+
+  it('tries a kept database without a passphrase, and says when it still does not open', async () => {
+    const kept: PickedFile = { name: 'openhoop-kept-2026-12-01.db', path: '/cache/kept.db', folderUri: 'file:///cache/kept', bytes: 4_000_000, kind: 'kept' };
+    const restore = jest.fn(async () => undefined);
+    await render(withAppData(<RestoreScreen />, 'en', { backup: view({ restore: { kind: 'confirm', file: kept, contents, current, pairAgain: false, otherPhone: false } }), backupActions: { ...fixtureBackupActions(), restore } }));
+    expect(screen.queryByTestId('restore-passphrase')).toBeNull();
+    await fireEvent.press(screen.getByTestId('restore-confirm'));
+    await fireEvent.press(screen.getByTestId('restore-go'));
+    expect(restore).toHaveBeenCalledWith(null, REPLACE_ALL_DATA);
+    await screen.rerender(withAppData(<RestoreScreen />, 'en', { backup: view({ restore: { kind: 'chosen', file: kept, needsPassphrase: false }, restoreProblem: 'still-unreadable' }) }));
+    expect(screen.getByTestId('restore-problem-still-unreadable')).toHaveTextContent(/still cannot be read\. It stays kept, and nothing changed\./);
   });
 
   it('makes the copy of this phone on its own page and waits until it is saved', async () => {
@@ -332,6 +357,52 @@ describe('put a copy back', () => {
   });
 });
 
+describe('a kept database', () => {
+  const KEPT: KeptDatabase = { name: 'openhoop-kept-2026-12-01.db', day: '2026-12-01', bytes: 3_000_000 };
+
+  it('shows its date and size, and tries to open it on the restore page', async () => {
+    const tryKept = jest.fn(async () => undefined);
+    await render(withAppData(<CopyScreen />, 'en', { backup: view({}, { kept: [KEPT] }), backupActions: { ...fixtureBackupActions(), tryKept } }));
+    const card = screen.getByTestId(`copy-kept-${KEPT.name}`);
+    expect(card).toHaveTextContent(/An earlier database could not be opened and is kept/);
+    expect(card).toHaveTextContent(/Kept 1 Dec, 3(\.0)? MB/);
+    await fireEvent.press(screen.getByTestId(`copy-kept-try-${KEPT.name}`));
+    expect(tryKept).toHaveBeenCalledWith(KEPT.name);
+    expect(router.push).toHaveBeenCalledWith('/you/copy/restore');
+  });
+
+  it('is deleted only after the wearer confirms', async () => {
+    const deleteKept = jest.fn(async () => true);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await render(withAppData(<CopyScreen />, 'en', { backup: view({}, { kept: [KEPT] }), backupActions: { ...fixtureBackupActions(), deleteKept } }));
+    await fireEvent.press(screen.getByTestId(`copy-kept-delete-${KEPT.name}`));
+    expect(deleteKept).not.toHaveBeenCalled();
+    const buttons: AlertButton[] = alert.mock.calls[0]?.[2] ?? [];
+    expect(alert.mock.calls[0]?.[0]).toBe('Delete the kept database?');
+    buttons.find((button) => button.style === 'destructive')?.onPress?.();
+    expect(deleteKept).toHaveBeenCalledWith(KEPT.name);
+    alert.mockRestore();
+  });
+
+  it('shows nothing when none is kept, and holds in Dutch at 360 dp', async () => {
+    await render(withAppData(<CopyScreen />));
+    expect(screen.queryByText('An earlier database could not be opened and is kept')).toBeNull();
+    Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
+    await screen.rerender(withAppData(<CopyScreen />, 'nl', { backup: view({}, { kept: [KEPT] }) }));
+    expect(screen.getByTestId(`copy-kept-${KEPT.name}`)).toHaveTextContent(/Een eerdere database ging niet open en is bewaard/);
+  });
+
+  it('can be exported as it is from the data page, only while one is kept', async () => {
+    const exportData = jest.fn(async () => undefined);
+    await render(withAppData(<DataScreen />, 'en', { exportData }));
+    expect(screen.queryByTestId('export-kept')).toBeNull();
+    await screen.rerender(withAppData(<DataScreen />, 'en', { exportData, backup: view({}, { kept: [KEPT] }) }));
+    expect(screen.getByTestId('export-kept')).toHaveTextContent(/Kept database, as it is/);
+    await fireEvent.press(screen.getByTestId('export-kept'));
+    expect(exportData).toHaveBeenCalledWith('kept');
+  });
+});
+
 describe('ways in', () => {
   it('links the copy from the data page with the last copy date', async () => {
     await render(withAppData(<DataScreen />));
@@ -376,6 +447,55 @@ describe('sync by itself', () => {
     expect(screen.getByTestId('auto-sync-body')).toHaveTextContent(/iOS does not let it start by itself/);
     expect(screen.queryByTestId('auto-sync-toggle')).toBeNull();
     expect(screen.queryByTestId('auto-sync-battery')).toBeNull();
+  });
+
+  function clock(unixS: number): string {
+    return formatClock(unixS, deviceTzOffsetS(new Date(unixS * 1000)));
+  }
+
+  function card(log: SyncAttempt[], extra: Partial<BackgroundSyncView> = {}, language: 'en' | 'nl' = 'en') {
+    return withAppData(<AutoSyncCard />, language, { settings: { ...bandSettings(), language }, device: bandDevice(), backgroundSync: sync({ log, ...extra }) });
+  }
+
+  it('leads with a sync that just happened, and tells an earlier gap after it in the past tense', async () => {
+    const log = [attempt(NOW_S - 20 * HOUR_S, 'done', 50), attempt(NOW_S - 14 * HOUR_S, 'out-of-reach'), attempt(NOW_S - 30, 'done', 40)];
+    await render(card(log));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent('Synced just now, 40 readings');
+    expect(screen.queryByTestId('auto-sync-failed-why')).toBeNull();
+    expect(screen.queryByText(/Could not sync/)).toBeNull();
+    expect(screen.getByTestId('sync-strip-gap-note')).toHaveTextContent(
+      `Earlier: no sync from ${clock(NOW_S - 20 * HOUR_S)} to ${clock(NOW_S - 30)}. The band was out of reach. The band kept everything and sent it at ${clock(NOW_S - 30)}.`,
+    );
+    await screen.rerender(card(log, {}, 'nl'));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent('Zojuist gesynchroniseerd, 40 metingen');
+    expect(screen.getByTestId('sync-strip-gap-note')).toHaveTextContent(/^Eerder: geen synchronisatie van /);
+    expect(screen.queryByText(/Kon niet synchroniseren/)).toBeNull();
+  });
+
+  it('gives the time of an older sync and when it tries next', async () => {
+    await render(card([attempt(NOW_S - 2 * HOUR_S, 'done', 1)], { nextTryAt: NOW_S + HOUR_S }));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent(`Last time ${clock(NOW_S - 2 * HOUR_S)}, 1 reading`);
+    expect(screen.getByTestId('auto-sync-next')).toHaveTextContent(`Next try about ${clock(NOW_S + HOUR_S)}.`);
+  });
+
+  it('says it could not sync only when the newest try failed, with the sync before it', async () => {
+    const log = [attempt(NOW_S - 3 * HOUR_S, 'done', 120), attempt(NOW_S - 10 * 60, 'out-of-reach')];
+    await render(card(log));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent(`Could not sync at ${clock(NOW_S - 10 * 60)}`);
+    expect(screen.getByTestId('auto-sync-failed-why')).toHaveTextContent(`The band was out of reach. Last time ${clock(NOW_S - 3 * HOUR_S)}, 120 readings.`);
+    expect(syncLead([...log, attempt(NOW_S - 60, 'skipped', 0, 'bluetooth-off')], NOW_S).kind).toBe('failed');
+    expect(syncLead([...log, attempt(NOW_S - 60, 'cut-short', 4)], NOW_S)).toEqual({ kind: 'synced', at: NOW_S - 60, samples: 4, justNow: false });
+    await screen.rerender(card([attempt(NOW_S - 10 * 60, 'failed')], {}, 'nl'));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent(`Kon niet synchroniseren om ${clock(NOW_S - 10 * 60)}`);
+    expect(screen.getByTestId('auto-sync-failed-why')).toHaveTextContent('Een synchronisatie werd niet afgerond.');
+  });
+
+  it('says there was no sync yet, without a gap or a failure', async () => {
+    await render(card([]));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent('No sync yet');
+    expect(screen.queryByTestId('sync-strip-gap-note')).toBeNull();
+    expect(screen.queryByText(/Could not sync/)).toBeNull();
+    expect(screen.getByText('A failed try')).toBeTruthy();
   });
 
   it('marks a gap in the last day with its reason and when the data came', async () => {

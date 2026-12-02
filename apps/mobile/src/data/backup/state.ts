@@ -28,7 +28,15 @@ export interface PickedFile {
   path: string;
   folderUri: string;
   bytes: number;
-  kind: SourceKind;
+  /** 'kept' is a copy of a database this phone set aside; it opens with this phone's key. */
+  kind: SourceKind | 'kept';
+}
+
+/** A database that could not be opened when a restore replaced it, kept until the wearer removes it. */
+export interface KeptDatabase {
+  name: string;
+  day: string;
+  bytes: number;
 }
 
 /** Making a copy and putting one back are separate, so a screen can copy this phone first and then restore. */
@@ -52,7 +60,19 @@ export type RestoreWork =
 
 export type CopyFailure = PassphraseProblem | 'no-database' | 'no-room' | 'cannot-make' | 'cannot-save' | 'cannot-share';
 
-export type RestoreFailure = 'no-room' | 'busy' | 'cannot-read' | 'not-a-backup' | 'wrong-passphrase' | 'damaged' | 'too-new' | 'restore-failed';
+export type RestoreFailure =
+  | 'no-room'
+  | 'busy'
+  | 'cannot-read'
+  | 'not-a-backup'
+  | 'wrong-passphrase'
+  | 'damaged'
+  | 'too-new'
+  | 'restore-failed'
+  /** A kept database still does not open. */
+  | 'still-unreadable'
+  /** Putting a copy back would keep a third unreadable database. */
+  | 'kept-full';
 
 export interface BackupState {
   copy: CopyWork;
@@ -80,6 +100,9 @@ export interface BackupActions {
   /** The wearer read that a restored database would not open; it is removed and the data in use stays. */
   acceptRestoreUndone(): Promise<void>;
   setReminder(on: boolean): Promise<boolean>;
+  /** Opens a copy of a kept database the way a picked file opens; the kept file itself is never changed. */
+  tryKept(name: string): Promise<void>;
+  deleteKept(name: string): Promise<boolean>;
 }
 
 export interface RestoredNote {
@@ -100,6 +123,7 @@ export interface BackupView {
   restoreUndone: boolean;
   /** The wearer's choice for a reminder when the last copy is old; null until chosen. */
   reminder: boolean | null;
+  kept: KeptDatabase[];
 }
 
-export const NO_BACKUP: BackupView = { state: IDLE_BACKUP, lastCopy: null, pairAgain: false, restored: null, restoreUndone: false, reminder: null };
+export const NO_BACKUP: BackupView = { state: IDLE_BACKUP, lastCopy: null, pairAgain: false, restored: null, restoreUndone: false, reminder: null, kept: [] };

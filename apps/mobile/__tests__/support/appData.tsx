@@ -63,7 +63,21 @@ export function fixtureRawStreams(): RawStreamActions {
 
 export function fixtureBackupActions(): BackupActions {
   const noop = async (): Promise<void> => undefined;
-  return { make: noop, save: noop, share: noop, discardCopy: () => undefined, choose: noop, inspect: noop, restore: noop, cancelRestore: () => undefined, clearRestored: noop, acceptRestoreUndone: noop, setReminder: async () => true };
+  return {
+    make: noop,
+    save: noop,
+    share: noop,
+    discardCopy: () => undefined,
+    choose: noop,
+    inspect: noop,
+    restore: noop,
+    cancelRestore: () => undefined,
+    clearRestored: noop,
+    acceptRestoreUndone: noop,
+    setReminder: async () => true,
+    tryKept: noop,
+    deleteKept: async () => true,
+  };
 }
 
 export type AppDataOverrides = Partial<AppData & LiveData>;

@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { BackupFlow, backupFileName, type BackupHost, type SaveResult } from '@/data/backup/flow';
+import { KEEP_KEY } from '@/data/backup/keptDatabases';
 import { RESTORED_KEY } from '@/data/backup/settings';
 import { MAX_DATABASE_BYTES, ZipLimitError, type SourceKind } from '@/data/backup/source';
-import { IDLE_BACKUP, REPLACE_ALL_DATA, type BackupFile, type BackupState, type CopySummary, type PickedFile } from '@/data/backup/state';
+import { IDLE_BACKUP, REPLACE_ALL_DATA, type BackupFile, type BackupState, type CopySummary, type KeptDatabase, type PickedFile } from '@/data/backup/state';
 import { EXPORT_SQL } from '@/data/backup/write';
 
 import { NEW_BAND, OLD_BAND, makeBackup, makePhone, type Fault, type TestPhone } from './support/restoreHost';
@@ -36,6 +37,12 @@ interface Bench {
   unzipped: PickedFile | null | Error;
   unzipLimits: number[];
   install: string;
+  /** False while the database in use could not be opened. */
+  open: boolean;
+  shelf: string[];
+  kept: KeptDatabase[];
+  keptCopies: (PickedFile | Error)[];
+  publishedKept: KeptDatabase[][];
   last(): BackupState;
 }
 
@@ -75,6 +82,11 @@ async function benchWith(fault: Fault | null = null): Promise<Bench> {
     unzipped: null,
     unzipLimits: [],
     install: THIS_INSTALL,
+    open: true,
+    shelf: [],
+    kept: [],
+    keptCopies: [],
+    publishedKept: [],
     last: () => bench.states.at(-1) ?? IDLE_BACKUP,
   };
   const driver: SqlDriver = {
@@ -91,7 +103,7 @@ async function benchWith(fault: Fault | null = null): Promise<Bench> {
     },
   };
   const host: BackupHost = {
-    driver: () => driver,
+    driver: () => (bench.open ? driver : null),
     exclusive: async (task) => {
       events.push('exclusive');
       return task();
@@ -125,6 +137,22 @@ async function benchWith(fault: Fault | null = null): Promise<Bench> {
     summary: async () => summarizeDatabase(phone.current),
     currentBleId: async () => bench.current,
     installId: async () => bench.install,
+    deviceKey: async () => '',
+    kept: {
+      list: () => bench.kept,
+      shelfNames: () => bench.shelf,
+      remove: (name) => {
+        const before = bench.kept.length;
+        bench.kept = bench.kept.filter((kept) => kept.name !== name);
+        return bench.kept.length < before;
+      },
+      copy: async () => {
+        const next = bench.keptCopies.shift();
+        if (next === undefined || next instanceof Error) throw next ?? new Error('no copy');
+        return next;
+      },
+      publish: (kept) => void bench.publishedKept.push(kept),
+    },
     acceptRestoreUndone: async () => void events.push('acceptRestoreUndone'),
     noteBackup: async (copy) => void bench.noted.push(copy),
     clearRestored: async () => void events.push('clearRestored'),
@@ -302,6 +330,103 @@ describe('restoring', () => {
     await restored.close();
     return Object.fromEntries(rows.map((row) => [row.key, row.value]));
   }
+
+  describe('over a database that could not be opened', () => {
+    it('writes into the restored database which files to keep aside on the next start, named by date', async () => {
+      const bench = await benchWith();
+      await toConfirm(bench, await makeBackup(sources));
+      bench.open = false;
+      await bench.flow.restore(null, REPLACE_ALL_DATA);
+      expect(bench.last().restore).toEqual({ kind: 'restarting' });
+      expect((await restoredSettings(bench))[KEEP_KEY]).toBe('openhoop.db>openhoop-kept-2027-01-15.db');
+    });
+
+    it('refuses with a clear reason, and changes nothing, when two are already kept', async () => {
+      const bench = await benchWith();
+      await toConfirm(bench, await makeBackup(sources));
+      bench.open = false;
+      bench.shelf = ['openhoop-kept-2026-11-01.db', 'openhoop-kept-2026-12-01.db'];
+      await bench.flow.restore(null, REPLACE_ALL_DATA);
+      expect(bench.last()).toMatchObject({ restore: { kind: 'confirm' }, restoreProblem: 'kept-full' });
+      expect(bench.phone.point.log).not.toContain('openStaging');
+      expect(bench.phone.folder.names().filter((name) => name.endsWith('.db'))).toEqual(['openhoop.db']);
+    });
+
+    it('keeps nothing aside over a database that opened, even when the copy carries an old plan', async () => {
+      const bench = await benchWith();
+      const path = await makeBackup(sources, { name: 'with-plan' });
+      const driver = openNodeDriver(path);
+      await driver.run('INSERT INTO settings (key, value) VALUES (?, ?)', [KEEP_KEY, 'openhoop.db>openhoop-kept-2026-01-01.db']);
+      await driver.exec('PRAGMA journal_mode = DELETE');
+      await driver.close();
+      await toConfirm(bench, path);
+      await bench.flow.restore(null, REPLACE_ALL_DATA);
+      expect((await restoredSettings(bench))[KEEP_KEY]).toBe('');
+    });
+  });
+
+  describe('a kept database', () => {
+    const KEPT: KeptDatabase = { name: 'openhoop-kept-2026-12-01.db', day: '2026-12-01', bytes: 4_096 };
+
+    async function keptCopy(): Promise<PickedFile> {
+      const path = await makeBackup(sources, { name: 'kept-copy', days: ['2026-11-28', '2026-11-29'] });
+      return { name: KEPT.name, path, folderUri: `file://${path}-folder`, bytes: statSync(path).size, kind: 'kept' };
+    }
+
+    it('opens a copy of it with this phone key and shows the same comparison, changing nothing', async () => {
+      const bench = await benchWith();
+      bench.kept = [KEPT];
+      bench.keptCopies.push(await keptCopy());
+      await bench.flow.tryKept(KEPT.name);
+      expect(bench.last().restore).toMatchObject({ kind: 'confirm', otherPhone: false, contents: { days: 2 }, current: { days: 1 } });
+      expect(bench.phone.point.log).not.toContain('openStaging');
+      expect(bench.kept).toEqual([KEPT]);
+    });
+
+    it('puts it back without a passphrase and leaves the kept file to the wearer', async () => {
+      const bench = await benchWith();
+      bench.kept = [KEPT];
+      const copy = await keptCopy();
+      bench.keptCopies.push(copy);
+      await bench.flow.tryKept(KEPT.name);
+      await bench.flow.restore(null, REPLACE_ALL_DATA);
+      expect(bench.last().restore).toEqual({ kind: 'restarting' });
+      expect(bench.removed).toEqual([copy.folderUri]);
+      expect(bench.kept).toEqual([KEPT]);
+    });
+
+    it('says it still does not open, and nothing changed', async () => {
+      const bench = await benchWith();
+      bench.kept = [KEPT];
+      const path = join(sources, 'broken.db');
+      writeFileSync(path, Buffer.alloc(8_192, 7));
+      bench.keptCopies.push({ name: KEPT.name, path, folderUri: `file://${path}-folder`, bytes: 8_192, kind: 'kept' });
+      await bench.flow.tryKept(KEPT.name);
+      expect(bench.last()).toMatchObject({ restore: { kind: 'chosen' }, restoreProblem: 'still-unreadable' });
+      expect(bench.kept).toEqual([KEPT]);
+    });
+
+    it('says when it cannot be copied or there is no room for the copy', async () => {
+      const bench = await benchWith();
+      await bench.flow.tryKept('openhoop-kept-2020-01-01.db');
+      expect(bench.last().restoreProblem).toBe('cannot-read');
+      bench.kept = [KEPT];
+      bench.keptCopies.push(new Error('gone'));
+      await bench.flow.tryKept(KEPT.name);
+      expect(bench.last()).toMatchObject({ restore: { kind: 'idle' }, restoreProblem: 'cannot-read' });
+      bench.free = 0;
+      await bench.flow.tryKept(KEPT.name);
+      expect(bench.last().restoreProblem).toBe('no-room');
+    });
+
+    it('is deleted only when asked, and the list is shown again', async () => {
+      const bench = await benchWith();
+      bench.kept = [KEPT];
+      expect(await bench.flow.deleteKept(KEPT.name)).toBe(true);
+      expect(bench.publishedKept).toEqual([[]]);
+      expect(await bench.flow.deleteKept(KEPT.name)).toBe(false);
+    });
+  });
 
   it('keeps the pairing and the phone state of a copy this install made of a band it already used', async () => {
     const bench = await benchWith();

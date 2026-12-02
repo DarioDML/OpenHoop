@@ -30,6 +30,7 @@
     },
     "android": {
       "package": "app.openhoop.mobile",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0D1114",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -80,7 +81,8 @@
       [
         "expo-secure-store",
         {
-          "faceIDPermission": false
+          "faceIDPermission": false,
+          "configureAndroidBackup": false
         }
       ],
       "expo-localization",
@@ -130,6 +132,7 @@
       ],
       "./plugins/withLocalNotificationsOnly",
       "./plugins/withLeanWorkManager",
+      "./plugins/withNoAndroidBackup",
       "./plugins/withAndroidBuildFixes",
       "./plugins/withReleaseSigning",
       "./plugins/withIosWidgets",

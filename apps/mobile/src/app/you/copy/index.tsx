@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 
 import { copyAgeDays, daysOnlyHere } from '@/data/backup/view';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { CopyStrip } from '@/ui/backup/CopyStrip';
-import { copyHeadline, localDayOf } from '@/ui/backup/format';
+import type { KeptDatabase } from '@/data/backup/state';
+import { copyHeadline, dayMonth, localDayOf, sizeText } from '@/ui/backup/format';
 import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
 import { Icon, type IconName } from '@/ui/Icon';
@@ -31,6 +32,41 @@ function Item({ icon, text, positive }: { icon: IconName; text: string; positive
         {text}
       </AppText>
     </View>
+  );
+}
+
+function KeptCard({ kept }: { kept: KeptDatabase }) {
+  const { t, language } = useT();
+  const { colors } = useTheme();
+  const { backupActions } = useAppData();
+  const confirmDelete = (): void => {
+    Alert.alert(t('copy.kept.deleteTitle'), t('copy.kept.deleteBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.delete'), style: 'destructive', onPress: () => void backupActions.deleteKept(kept.name) },
+    ]);
+  };
+  return (
+    <Card tone="warning" style={{ gap: spacing.sm }} testID={`copy-kept-${kept.name}`}>
+      <AppText variant="bodyStrong" color={colors.warning}>
+        {t('copy.kept.title')}
+      </AppText>
+      <AppText variant="label" muted numeric>
+        {t('copy.kept.meta', { date: dayMonth(kept.day, language), size: sizeText(kept.bytes, language) })}
+      </AppText>
+      <AppText variant="body">{t('copy.kept.body')}</AppText>
+      <Button
+        label={t('copy.kept.try')}
+        variant="secondary"
+        compact
+        onPress={() => {
+          void backupActions.tryKept(kept.name);
+          router.push('/you/copy/restore');
+        }}
+        testID={`copy-kept-try-${kept.name}`}
+        style={{ alignSelf: 'flex-start' }}
+      />
+      <Button label={t('copy.kept.delete')} variant="tertiary" compact onPress={confirmDelete} testID={`copy-kept-delete-${kept.name}`} style={{ alignSelf: 'flex-start' }} />
+    </Card>
   );
 }
 
@@ -67,6 +103,10 @@ export default function CopyScreen() {
           <Button label={t('copy.undone.action')} variant="secondary" compact onPress={() => void backupActions.acceptRestoreUndone()} testID="copy-undone-accept" style={{ alignSelf: 'flex-start' }} />
         </Card>
       ) : null}
+
+      {backup.kept.map((kept) => (
+        <KeptCard key={kept.name} kept={kept} />
+      ))}
 
       <Card style={{ gap: spacing.md }} testID="copy-in">
         <AppText variant="cardTitle">{t('copy.in.title')}</AppText>

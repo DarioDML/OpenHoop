@@ -28,6 +28,8 @@ const PROBLEM_TEXT: Readonly<Record<RestoreFailure, readonly [TranslationKey, Tr
   'no-room': ['copyRestore.room.title', 'copyRestore.room.body'],
   'cannot-read': ['copyRestore.read.title', 'copyRestore.read.body'],
   'restore-failed': ['copyRestore.failed.title', 'copyRestore.failed.body'],
+  'still-unreadable': ['copyRestore.stillUnreadable.title', 'copyRestore.stillUnreadable.body'],
+  'kept-full': ['copyRestore.keptFull.title', 'copyRestore.keptFull.body'],
   busy: ['copyRestore.busy.title', 'copyRestore.busy.body'],
 };
 
@@ -199,7 +201,7 @@ export default function RestoreScreen() {
   if (restore.kind === 'confirm') {
     const { contents, current, pairAgain } = restore;
     const encrypted = file?.kind === 'encrypted';
-    const canCopyFirst = encrypted && storageProblem === null && current !== null && current.days > 0;
+    const canCopyFirst = storageProblem === null && current !== null && current.days > 0;
     const copyReady = copy.kind === 'made' && copy.saved;
     const waitingForCopy = copyFirst && !copyReady;
     const lost = daysOnlyHere(
@@ -234,6 +236,9 @@ export default function RestoreScreen() {
           </AppText>
         </View>
         {problemCard}
+        {restoreProblem === 'kept-full' ? (
+          <Button label={t('copyRestore.keptFull.open')} variant="secondary" onPress={() => router.push('/you/copy')} testID="restore-kept-full-open" />
+        ) : null}
         <AppText variant="cardTitle">{t('copyRestore.changes')}</AppText>
         <CompareTable now={current} after={contents} />
         {checking ? null : (
