@@ -7,6 +7,8 @@ import type { SyncAttempt } from '@/data/backgroundSync/log';
 import type { BackgroundSyncView } from '@/data/backgroundSync/view';
 import { IDLE_BACKUP, NO_BACKUP, REPLACE_ALL_DATA, type BackupState, type BackupView, type KeptDatabase, type PickedFile } from '@/data/backup/state';
 import type { BandEventView } from '@/data/types';
+import { deviceTzOffsetS } from '@/lib/dates';
+import { formatClock } from '@/lib/format';
 import { isIos } from '@/lib/platform';
 
 import { fixtureAppData, fixtureBackupActions, withAppData } from './support/appData';
@@ -38,7 +40,7 @@ import CopyScreen from '@/app/you/copy/index';
 import MakeCopyScreen from '@/app/you/copy/new';
 import RestoreScreen from '@/app/you/copy/restore';
 import DataScreen from '@/app/you/data';
-import { AutoSyncCard, withOwnSyncs } from '@/ui/band/AutoSyncCard';
+import { AutoSyncCard, syncLead, withOwnSyncs } from '@/ui/band/AutoSyncCard';
 import { StorageProblemScreen } from '@/ui/StorageProblemScreen';
 
 const NOW_S = Math.floor(Date.now() / 1000);
@@ -445,6 +447,55 @@ describe('sync by itself', () => {
     expect(screen.getByTestId('auto-sync-body')).toHaveTextContent(/iOS does not let it start by itself/);
     expect(screen.queryByTestId('auto-sync-toggle')).toBeNull();
     expect(screen.queryByTestId('auto-sync-battery')).toBeNull();
+  });
+
+  function clock(unixS: number): string {
+    return formatClock(unixS, deviceTzOffsetS(new Date(unixS * 1000)));
+  }
+
+  function card(log: SyncAttempt[], extra: Partial<BackgroundSyncView> = {}, language: 'en' | 'nl' = 'en') {
+    return withAppData(<AutoSyncCard />, language, { settings: { ...bandSettings(), language }, device: bandDevice(), backgroundSync: sync({ log, ...extra }) });
+  }
+
+  it('leads with a sync that just happened, and tells an earlier gap after it in the past tense', async () => {
+    const log = [attempt(NOW_S - 20 * HOUR_S, 'done', 50), attempt(NOW_S - 14 * HOUR_S, 'out-of-reach'), attempt(NOW_S - 30, 'done', 40)];
+    await render(card(log));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent('Synced just now, 40 readings');
+    expect(screen.queryByTestId('auto-sync-failed-why')).toBeNull();
+    expect(screen.queryByText(/Could not sync/)).toBeNull();
+    expect(screen.getByTestId('sync-strip-gap-note')).toHaveTextContent(
+      `Earlier: no sync from ${clock(NOW_S - 20 * HOUR_S)} to ${clock(NOW_S - 30)}. The band was out of reach. The band kept everything and sent it at ${clock(NOW_S - 30)}.`,
+    );
+    await screen.rerender(card(log, {}, 'nl'));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent('Zojuist gesynchroniseerd, 40 metingen');
+    expect(screen.getByTestId('sync-strip-gap-note')).toHaveTextContent(/^Eerder: geen synchronisatie van /);
+    expect(screen.queryByText(/Kon niet synchroniseren/)).toBeNull();
+  });
+
+  it('gives the time of an older sync and when it tries next', async () => {
+    await render(card([attempt(NOW_S - 2 * HOUR_S, 'done', 1)], { nextTryAt: NOW_S + HOUR_S }));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent(`Last time ${clock(NOW_S - 2 * HOUR_S)}, 1 reading`);
+    expect(screen.getByTestId('auto-sync-next')).toHaveTextContent(`Next try about ${clock(NOW_S + HOUR_S)}.`);
+  });
+
+  it('says it could not sync only when the newest try failed, with the sync before it', async () => {
+    const log = [attempt(NOW_S - 3 * HOUR_S, 'done', 120), attempt(NOW_S - 10 * 60, 'out-of-reach')];
+    await render(card(log));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent(`Could not sync at ${clock(NOW_S - 10 * 60)}`);
+    expect(screen.getByTestId('auto-sync-failed-why')).toHaveTextContent(`The band was out of reach. Last time ${clock(NOW_S - 3 * HOUR_S)}, 120 readings.`);
+    expect(syncLead([...log, attempt(NOW_S - 60, 'skipped', 0, 'bluetooth-off')], NOW_S).kind).toBe('failed');
+    expect(syncLead([...log, attempt(NOW_S - 60, 'cut-short', 4)], NOW_S)).toEqual({ kind: 'synced', at: NOW_S - 60, samples: 4, justNow: false });
+    await screen.rerender(card([attempt(NOW_S - 10 * 60, 'failed')], {}, 'nl'));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent(`Kon niet synchroniseren om ${clock(NOW_S - 10 * 60)}`);
+    expect(screen.getByTestId('auto-sync-failed-why')).toHaveTextContent('Een synchronisatie werd niet afgerond.');
+  });
+
+  it('says there was no sync yet, without a gap or a failure', async () => {
+    await render(card([]));
+    expect(screen.getByTestId('auto-sync-last')).toHaveTextContent('No sync yet');
+    expect(screen.queryByTestId('sync-strip-gap-note')).toBeNull();
+    expect(screen.queryByText(/Could not sync/)).toBeNull();
+    expect(screen.getByText('A failed try')).toBeTruthy();
   });
 
   it('marks a gap in the last day with its reason and when the data came', async () => {

@@ -20,6 +20,8 @@ import { radius, spacing, useTheme } from '@/ui/theme';
 
 const DAY_S = 24 * 3600;
 const TICKS_S = [18 * 3600, 12 * 3600, 6 * 3600] as const;
+/** As long as the band page says "just now". */
+const JUST_NOW_S = 60;
 
 function clock(unixS: number): string {
   return formatClock(unixS, deviceTzOffsetS(new Date(unixS * 1000)));
@@ -31,6 +33,60 @@ export function reasonKey(reason: SkipReason | 'out-of-reach' | 'failed'): Trans
 
 function brought(entry: SyncAttempt): boolean {
   return entry.result === 'done' || entry.result === 'cut-short';
+}
+
+function tried(entry: SyncAttempt): boolean {
+  return brought(entry) || entry.result === 'failed' || entry.result === 'out-of-reach';
+}
+
+export type SyncLead =
+  | { kind: 'none' }
+  | { kind: 'synced'; at: number; samples: number; justNow: boolean }
+  /** Only when the newest try failed and nothing synced after it. */
+  | { kind: 'failed'; at: number; reason: 'out-of-reach' | 'failed'; lastSync: SyncAttempt | null };
+
+/** What the card says first: the newest outcome, whatever happened earlier in the day. */
+export function syncLead(log: readonly SyncAttempt[], nowS: number): SyncLead {
+  const tries = log.filter(tried).sort((a, b) => a.at - b.at);
+  const newest = tries.at(-1);
+  if (newest === undefined) return { kind: 'none' };
+  if (brought(newest)) return { kind: 'synced', at: newest.at, samples: newest.samples, justNow: nowS - newest.at < JUST_NOW_S };
+  const lastSync = [...tries].reverse().find(brought) ?? null;
+  return { kind: 'failed', at: newest.at, reason: newest.result === 'out-of-reach' ? 'out-of-reach' : 'failed', lastSync };
+}
+
+function syncedText(entry: { at: number; samples: number }, t: (key: TranslationKey, params?: Record<string, string | number>) => string): string {
+  return t(countKey(entry.samples, 'autoSync.lastOne', 'autoSync.last'), { time: clock(entry.at), count: entry.samples });
+}
+
+function SyncLeadLines({ lead, next }: { lead: SyncLead; next: number | null }) {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const headline =
+    lead.kind === 'none'
+      ? t('autoSync.never')
+      : lead.kind === 'failed'
+        ? t('autoSync.failedAt', { time: clock(lead.at) })
+        : lead.justNow
+          ? t(countKey(lead.samples, 'autoSync.justNowOne', 'autoSync.justNow'), { count: lead.samples })
+          : syncedText(lead, t);
+  return (
+    <View style={{ gap: 2 }} testID="auto-sync-lead">
+      <AppText variant="bodyStrong" color={lead.kind === 'failed' ? colors.warning : undefined} testID="auto-sync-last">
+        {headline}
+      </AppText>
+      {lead.kind === 'failed' ? (
+        <AppText variant="label" soft testID="auto-sync-failed-why">
+          {[t(reasonKey(lead.reason)), ...(lead.lastSync === null ? [] : [`${syncedText(lead.lastSync, t)}.`])].join(' ')}
+        </AppText>
+      ) : null}
+      {next === null ? null : (
+        <AppText variant="label" soft testID="auto-sync-next">
+          {t('autoSync.next', { time: clock(next) })}
+        </AppText>
+      )}
+    </View>
+  );
 }
 
 /** Syncs that ran without being asked join what the band did, newest first. */
@@ -94,20 +150,18 @@ function Legend({ color, text }: { color: string; text: string }) {
   );
 }
 
+/** A stretch without a sync is told after the newest outcome, in the past tense once a sync ended it. */
 function GapNote({ gap, log }: { gap: { from: number; to: number; reasons: SkipReason[] }; log: readonly SyncAttempt[] }) {
   const { t } = useT();
   const failed = log.some((entry) => entry.at > gap.from && entry.at < gap.to && (entry.result === 'out-of-reach' || entry.result === 'failed'));
-  const reasons: TranslationKey[] = [...gap.reasons.map(reasonKey), ...(failed && gap.reasons.length === 0 ? [reasonKey('out-of-reach')] : [])];
+  const reasons = [...gap.reasons.map(reasonKey), ...(failed && gap.reasons.length === 0 ? [reasonKey('out-of-reach')] : [])].map((key) => t(key));
   const after = log.find((entry) => entry.at >= gap.to && brought(entry));
+  if (after === undefined && reasons.length === 0) return null;
+  const opening = after === undefined ? t('autoSync.gapSince', { from: clock(gap.from) }) : t('autoSync.gap', { from: clock(gap.from), to: clock(gap.to) });
   return (
-    <View style={{ gap: 2 }} testID="sync-strip-gap-note">
-      <AppText variant="bodyStrong">{t('autoSync.gap', { from: clock(gap.from), to: clock(gap.to) })}</AppText>
-      {reasons.length === 0 && after === undefined ? null : (
-        <AppText variant="label" soft>
-          {[...reasons.map((key) => t(key)), ...(after === undefined ? [] : [t('autoSync.kept', { time: clock(after.at) })])].join(' ')}
-        </AppText>
-      )}
-    </View>
+    <AppText variant="label" soft testID="sync-strip-gap-note">
+      {[opening, ...reasons, ...(after === undefined ? [] : [t('autoSync.kept', { time: clock(after.at) })])].join(' ')}
+    </AppText>
   );
 }
 
@@ -163,22 +217,19 @@ export function AutoSyncCard() {
   }, [android, realBand, backgroundSyncActions]);
 
   if (settings.dataSource !== 'band') return null;
-  const lastSync = [...backgroundSync.log].reverse().find(brought) ?? null;
-  const lastText =
-    lastSync === null ? t('autoSync.never') : t(countKey(lastSync.samples, 'autoSync.lastOne', 'autoSync.last'), { time: clock(lastSync.at), count: lastSync.samples });
+  const lead = syncLead(backgroundSync.log, nowS);
+  const next = running && backgroundSync.nextTryAt !== null && backgroundSync.nextTryAt > nowS ? backgroundSync.nextTryAt : null;
   const skip = lastLine(backgroundSync, waiting, t);
   const body = android ? (running ? 'autoSync.body.on' : 'autoSync.body.off') : isIos() ? 'autoSync.body.ios' : 'autoSync.body.off';
   return (
     <Card style={{ gap: spacing.md }} testID="auto-sync">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <AppText variant="cardTitle">{t(running ? 'autoSync.title.on' : 'autoSync.title.off')}</AppText>
-          <AppText variant="label" muted testID="auto-sync-last">
-            {lastText}
-          </AppText>
-        </View>
-        {android ? <Toggle label={t('autoSync.switch')} value={on} onChange={(next) => void backgroundSyncActions.set(next)} testID="auto-sync-toggle" /> : null}
+        <AppText variant="cardTitle" style={{ flex: 1, minWidth: 0 }}>
+          {t(running ? 'autoSync.title.on' : 'autoSync.title.off')}
+        </AppText>
+        {android ? <Toggle label={t('autoSync.switch')} value={on} onChange={(choice) => void backgroundSyncActions.set(choice)} testID="auto-sync-toggle" /> : null}
       </View>
+      <SyncLeadLines lead={lead} next={next} />
       <AppText variant="body" soft testID="auto-sync-body">
         {t(body)}
       </AppText>
@@ -193,11 +244,6 @@ export function AutoSyncCard() {
           {skip}
         </AppText>
       )}
-      {running && backgroundSync.nextTryAt !== null && backgroundSync.nextTryAt > nowS ? (
-        <AppText variant="label" soft testID="auto-sync-next">
-          {t('autoSync.next', { time: clock(backgroundSync.nextTryAt) })}
-        </AppText>
-      ) : null}
       {android && checks !== null ? (
         <View style={{ gap: spacing.xs }} testID="auto-sync-checks">
           <Check ok={checks.bluetoothOn !== false} text={t(checks.bluetoothOn === false ? 'autoSync.check.bluetoothOff' : 'autoSync.check.bluetoothOn')} testID="check-bluetooth" />
