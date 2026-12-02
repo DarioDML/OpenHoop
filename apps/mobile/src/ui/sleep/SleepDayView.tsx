@@ -5,7 +5,6 @@ import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { formatHm, formatLongDay, formatMinutes, mainNightSpan, mainPeriod, sliceEndingAt } from '@/data/dailyDerived';
-import { baselineAt } from '@/data/derived';
 import {
   SLEEP_STRESS_BUCKET_S,
   effectiveGoal,
@@ -21,12 +20,12 @@ import {
   type Contributor,
   type ContributorId,
 } from '@/data/sleepDerived';
-import { termName, type TermId } from '@/data/terms';
+import { TERMS, termName, type TermId } from '@/data/terms';
 import type { Language, ParityLevel } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
-import { formatTemperature, formatTemperatureDelta, temperatureIn, temperatureRangeIn, temperatureUnit, useUnits } from '@/lib/units';
+import { formatTemperature, formatTemperatureDelta, temperatureUnit, useUnits } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { BarChart } from '@/ui/BarChart';
 import { Card, CardHeader } from '@/ui/Card';
@@ -34,18 +33,19 @@ import { Chip } from '@/ui/Chip';
 import { CoachAsk } from '@/ui/CoachAsk';
 import { Button } from '@/ui/controls';
 import { alarmValue } from '@/ui/daily/cards';
-import { Divider, StatRow, useRangeChip } from '@/ui/daily/bits';
+import { Divider, SectionTitle, StatRow } from '@/ui/daily/bits';
 import { pastDayOf, withDay } from '@/ui/daily/useDayParam';
+import { useUsual } from '@/ui/daily/useUsual';
+import { MetricRow } from '@/ui/MetricRow';
+import type { IconTileStyle } from '@/ui/ListGroup';
 import { FlagNotice } from '@/ui/FlagNotice';
-import type { IconName } from '@/ui/Icon';
+import { Icon, type IconName } from '@/ui/Icon';
 import { LevelNote } from '@/ui/LevelNote';
 import { MetricTile } from '@/ui/MetricTile';
 import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
-import { MetricName } from '@/ui/explain/MetricName';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { PARITY } from '@/ui/parity';
-import { ScoreRing } from '@/ui/ScoreRing';
+import { RingTickLine, ScoreRing } from '@/ui/ScoreRing';
 import { SleepTimeline } from '@/ui/SleepTimeline';
 import { StageCard } from '@/ui/StageCard';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -79,8 +79,8 @@ function edited(day: DayRecord): boolean {
 function HeroPill({ label, value, testID }: { label: string; value: string; testID: string }): ReactElement {
   const { colors } = useTheme();
   return (
-    <View style={{ height: 36, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-      <AppText variant="label" muted>
+    <View style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <AppText variant="label" soft>
         {label}
       </AppText>
       <Num size={20} testID={testID}>
@@ -99,15 +99,20 @@ export function SleepDayHero({ day, index }: { day: DayRecord; index: number }):
   const { t, language, reason } = useT();
   const { detail } = useExplain();
   const { colors } = useTheme();
+  const { days } = useAppData();
   const { sleep } = day;
   const night = mainNightSpan(day);
   const need = sleep.need.value;
+  const yesterday = index > 0 ? (days[index - 1]?.sleep.score.value ?? null) : null;
+  const target = sleepScoreTarget(day, index, t, language);
+  const gap = need === null || sleep.asleepS === null ? null : need - sleep.asleepS;
+  const gapLine = gap === null ? null : gap > 60 ? t('sleepx.short', { gap: formatHm(gap) }) : gap < -60 ? t('sleepx.more', { gap: formatHm(-gap) }) : t('sleepx.allNeeded');
   return (
-    <View style={{ alignItems: 'center', gap: 20 }} testID="sleep-hero">
+    <View style={{ alignItems: 'center', gap: 16 }} testID="sleep-hero">
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
-        <AppText variant="label" color={colors.levelC} numeric testID="night-span">
+        <AppText variant="label" soft numeric testID="night-span">
           {formatLongDay(day.day, language)}
-          {night ? ` · ${formatClock(night.onset, day.tzOffsetS)} – ${formatClock(night.offset, day.tzOffsetS)}` : ''}
+          {night ? `, ${t('home.rowSpan', { from: formatClock(night.onset, day.tzOffsetS), to: formatClock(night.offset, day.tzOffsetS) })}` : ''}
         </AppText>
         {edited(day) ? <Chip label={t('sleepx.sourceEdited')} tone="info" small testID="night-edited" /> : null}
       </View>
@@ -116,22 +121,41 @@ export function SleepDayHero({ day, index }: { day: DayRecord; index: number }):
         label={termName('sleepScore', t)}
         value={sleep.score.value}
         max={100}
-        level={PARITY.sleepScore}
         reason={sleep.score.reason}
         color={colors.metric.sleep}
+        numberColor={colors.text}
         size={200}
         strokeWidth={10}
         numberSize={88}
-        unitSize={40}
-        unit="%"
-        sublabel={termName('sleepScore', t)}
+        scale={t('ring.ofMax', { max: 100 })}
+        tickValue={yesterday}
         showLabel={false}
-        onExplain={() => detail(sleepScoreTarget(day, index, t, language))}
+        onExplain={() => detail(target)}
       />
+      <View style={{ alignItems: 'center', gap: 4 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('made.open', { name: termName('sleepScore', t) })}
+          onPress={() => detail(target)}
+          testID="sleep-score-name"
+          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, marginVertical: -8 }}>
+          <AppText variant="cardTitle">{termName('sleepScore', t)}</AppText>
+          <Icon name="chevronRight" size={16} color={colors.textMuted} />
+        </Pressable>
+        <AppText variant="label" soft style={{ textAlign: 'center' }}>
+          {t('term.sleepScore.line')}
+        </AppText>
+      </View>
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
         <HeroPill label={t('sleepx.slept')} value={sleep.asleepS === null ? reason('no-sleep') : formatHm(sleep.asleepS)} testID="slept" />
         <HeroPill label={t('sleepx.needed')} value={need === null ? t(needReasonKey(sleep.need.reason)) : formatHm(need)} testID="needed" />
       </View>
+      {gapLine === null ? null : (
+        <AppText variant="label" soft testID="sleep-gap" style={{ textAlign: 'center' }}>
+          {gapLine}
+        </AppText>
+      )}
+      <RingTickLine value={yesterday} past={index !== days.length - 1} testID="sleep-tick" />
     </View>
   );
 }
@@ -178,9 +202,10 @@ function NapSources({ day }: { day: DayRecord }): ReactElement | null {
 
 function NightTotals({ day, index }: { day: DayRecord; index: number }): ReactElement {
   const { t } = useT();
-  const rows: { term: 'asleep' | 'inBed'; value: number | null; testID: string }[] = [
-    { term: 'asleep', value: day.sleep.asleepS, testID: 'night-asleep' },
-    { term: 'inBed', value: day.sleep.inBedS, testID: 'night-in-bed' },
+  const night = mainNightSpan(day);
+  const rows: { term: 'asleep' | 'inBed'; value: number | null; caption: string | null; testID: string }[] = [
+    { term: 'asleep', value: day.sleep.asleepS, caption: t('sleepx.hint.asleep'), testID: 'night-asleep' },
+    { term: 'inBed', value: day.sleep.inBedS, caption: night === null ? null : t('home.rowSpan', { from: formatClock(night.onset, day.tzOffsetS), to: formatClock(night.offset, day.tzOffsetS) }), testID: 'night-in-bed' },
   ];
   return (
     <View>
@@ -191,12 +216,8 @@ function NightTotals({ day, index }: { day: DayRecord; index: number }): ReactEl
             {i > 0 ? <Divider /> : null}
             <StatRow
               label={termName(row.term, t)}
+              caption={row.caption ?? undefined}
               value={shown ?? ''}
-              right={
-                <View testID={`${row.testID}-level`}>
-                  <ParityBadge level={PARITY.sleep} />
-                </View>
-              }
               explain={{ term: row.term, index, shown: { value: shown, unit: '', reason: 'no-sleep' } }}
               testID={row.testID}
             />
@@ -270,12 +291,11 @@ function Stages({ day, index, stages }: { day: DayRecord; index: number; stages:
 function NightKpis({ day, epochs }: { day: DayRecord; epochs: NightStages }): ReactElement {
   const { t } = useT();
   const { days } = useAppData();
-  const rangeChip = useRangeChip();
+  const usual = useUsual();
   const index = days.findIndex((d) => d.day === day.day);
   const pastDay = pastDayOf(days, index);
   const night = mainNightSpan(day);
   const totals = day.sleep.stages?.totals ?? null;
-  const coverage = day.respiratoryRate.coverage;
   const events = night !== null && epochs.epochs.length > 0 ? nightEvents(epochs.epochs, night.onset) : null;
   const latencyS = fallAsleepS(day.sleep.periods) ?? events?.latencyS ?? null;
   const stageReason = epochs.staged ? (epochs.loaded ? 'missing-signal' : null) : (day.sleep.stages?.reason ?? 'no-sleep');
@@ -324,8 +344,7 @@ function NightKpis({ day, epochs }: { day: DayRecord; epochs: NightStages }): Re
         reason={day.respiratoryRate.reason}
         unit={t('unit.perMin')}
         decimals={1}
-        chip={rangeChip(resp, index < 0 ? null : baselineAt(days, index, 'respiratoryRate'), 1)}
-        caption={coverage === null ? undefined : t('sleep.coverage', { pct: Math.round(coverage * 100) })}
+        usual={index < 0 ? null : usual('resp', days, index)}
         href={withDay('/health/vital/respiratory-rate', pastDay)}
         level={PARITY.respiratoryRate}
       />
@@ -335,31 +354,21 @@ function NightKpis({ day, epochs }: { day: DayRecord; epochs: NightStages }): Re
 
 function SleepNeedCard({ days, index, day }: DayProps): ReactElement {
   const { t } = useT();
+  const { colors } = useTheme();
   const need = day.sleep.need.value;
   const breakdown = needBreakdown(days, index);
   const debt = day.sleep.debt.value;
-  const { detail } = useExplain();
   const pastDay = pastDayOf(days, index);
   const href = withDay('/sleep/need', pastDay);
-  const target: ExplainTarget = { term: 'sleepNeed', index, shown: { value: need === null ? null : formatHm(need), unit: null, reason: day.sleep.need.reason }, href };
   return (
-    <Card href={href} testID="link-need" accessibilityLabel={pastDay === null ? t('sleepHome.needTitle') : termName('sleepNeed', t)} style={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 }}>
-          <View style={{ flexShrink: 1 }}>
-            <MetricName target={target} label={termName('sleepNeed', t)} variant="cardTitle" muted={false} testID="need-name" />
-          </View>
-          <View testID="need-level">
-            <ParityBadge level={PARITY.sleepNeed} />
-          </View>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => detail(target)}
-          testID={need === null ? 'need-total-why' : 'need-total-open'}
-          style={({ pressed }) => ({ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end', flexShrink: 1, opacity: pressed ? 0.7 : 1 })}>
+    <Card href={href} testID="link-need" accessibilityLabel={pastDay === null ? t('sleepHome.needTitle') : termName('sleepNeed', t)} style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }}>
+        <AppText variant="cardTitle" style={{ flexShrink: 1 }} testID="need-name">
+          {t('sleepx.youNeeded')}
+        </AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }} testID={need === null ? 'need-total-why' : 'need-total-open'}>
           {need === null ? (
-            <AppText variant="label" muted testID="need-total-reason">
+            <AppText variant="label" muted testID="need-total-reason" style={{ flexShrink: 1, textAlign: 'right' }}>
               {t(needReasonKey(day.sleep.need.reason))}
             </AppText>
           ) : (
@@ -367,7 +376,8 @@ function SleepNeedCard({ days, index, day }: DayProps): ReactElement {
               {formatHm(need)}
             </Num>
           )}
-        </Pressable>
+          <Icon name="chevronRight" size={16} color={colors.textMuted} />
+        </View>
       </View>
       {breakdown !== null ? (
         <>
@@ -375,12 +385,14 @@ function SleepNeedCard({ days, index, day }: DayProps): ReactElement {
           <NeedLegend breakdown={breakdown} testID="need-legend" />
         </>
       ) : null}
-      <StatRow
-        label={termName('sleepDebt', t)}
-        value={debt === null ? '' : formatHm(debt)}
-        explain={{ term: 'sleepDebt', index, shown: { value: debt === null ? null : formatHm(debt), unit: '', reason: day.sleep.debt.reason } }}
-        testID="need-debt"
-      />
+      <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
+        <StatRow
+          label={t('sleepx.shortNow')}
+          value={debt === null ? '' : formatHm(debt)}
+          explain={{ term: 'sleepDebt', index, shown: { value: debt === null ? null : formatHm(debt), unit: '', reason: day.sleep.debt.reason } }}
+          testID="need-debt"
+        />
+      </View>
     </Card>
   );
 }
@@ -404,108 +416,51 @@ function WeekAsleep({ days, index, day }: DayProps): ReactElement {
 
 function NightVitals({ days, index, day }: DayProps): ReactElement {
   const { t, language } = useT();
+  const { colors } = useTheme();
   const units = useUnits();
-  const rangeChip = useRangeChip();
+  const usual = useUsual();
   const pastDay = pastDayOf(days, index);
-  const coverage = (value: number | null): string | null => (value === null ? null : t('sleep.coverage', { pct: Math.round(value * 100) }));
-  const caption = (...parts: (string | null)[]): string | undefined => {
-    const shown = parts.filter((part): part is string => part !== null);
-    return shown.length === 0 ? undefined : shown.join(' · ');
-  };
-  const chip = (value: number | null, key: 'hrv' | 'restingHr' | 'spo2' | 'skinTemp', decimals: number, testID: string): ReactElement | undefined => {
-    const baseline = baselineAt(days, index, key);
-    const inUnits = key === 'skinTemp' && value !== null;
-    const shown = inUnits
-      ? rangeChip(temperatureIn(value, units), baseline === null ? null : temperatureRangeIn(baseline, units), decimals)
-      : rangeChip(value, baseline, decimals);
-    return shown === null ? undefined : <Chip label={shown.label} tone={shown.tone} small testID={testID} />;
-  };
+  const tile = (icon: IconName, fg: string, bg: string): IconTileStyle => ({ icon, color: fg, background: bg });
   const temp = day.skinTempC.value;
   const change = day.skinTempDeviationC.value;
-  const tempText = temp === null ? null : `${formatTemperature(temp, units, language).value} ${temperatureUnit(units)}`;
-  const changeText = change === null ? null : `${formatTemperatureDelta(change, units, language, 2).value} ${temperatureUnit(units)}`;
+  const tempShown = temp === null ? null : formatTemperature(temp, units, language).value;
+  const changeShown = change === null ? null : formatTemperatureDelta(change, units, language, 2).value;
   const rows = [
-    {
-      testID: 'vital-hrv',
-      term: 'hrv' as const,
-      label: termName('hrv', t),
-      value: day.hrv.value === null ? null : `${formatNumber(day.hrv.value, 0, language)} ${t('unit.ms')}`,
-      reason: day.hrv.reason,
-      caption: caption(coverage(day.hrv.coverage)),
-      chip: chip(day.hrv.value, 'hrv', 0, 'vital-hrv-chip'),
-      level: PARITY.hrv,
-      href: withDay('/health/vital/hrv', pastDay),
-    },
-    {
-      testID: 'vital-rhr',
-      term: 'restingHr' as const,
-      label: termName('restingHr', t),
-      value: day.restingHr.value === null ? null : `${formatNumber(day.restingHr.value, 0, language)} ${t('unit.bpm')}`,
-      reason: day.restingHr.reason,
-      caption: caption(coverage(day.restingHr.coverage)),
-      chip: chip(day.restingHr.value, 'restingHr', 0, 'vital-rhr-chip'),
-      level: PARITY.restingHr,
-      href: withDay('/health/vital/resting-heart-rate', pastDay),
-    },
-    {
-      testID: 'vital-spo2',
-      term: 'spo2' as const,
-      label: termName('spo2', t),
-      value: day.spo2.value === null ? null : `${formatNumber(day.spo2.value, 1, language)} ${t('unit.percent')}`,
-      reason: day.spo2.reason,
-      caption: caption(coverage(day.spo2.coverage)),
-      chip: chip(day.spo2.value, 'spo2', 1, 'vital-spo2-chip'),
-      level: PARITY.spo2,
-      href: withDay('/health/vital/blood-oxygen', pastDay),
-    },
-    {
-      testID: 'vital-skin-temp',
-      term: 'skinTemp' as const,
-      label: termName('skinTemp', t),
-      value: tempText,
-      reason: day.skinTempC.reason,
-      caption: caption(coverage(day.skinTempC.coverage)),
-      chip: chip(temp, 'skinTemp', 1, 'vital-skin-temp-chip'),
-      level: PARITY.skinTemp,
-      href: withDay('/health/vital/skin-temperature', pastDay),
-    },
-    {
-      testID: 'vital-skin-temp-change',
-      term: 'skinTempChange' as const,
-      label: termName('skinTempChange', t, true),
-      value: changeText,
-      reason: day.skinTempDeviationC.reason,
-      caption: caption(coverage(day.skinTempDeviationC.coverage)),
-      chip: undefined,
-      level: PARITY.skinTemp,
-      href: undefined,
-    },
+    { testID: 'vital-hrv', term: 'hrv' as const, slug: 'hrv' as const, icon: tile('pulse', colors.positive, colors.positiveSoft), value: day.hrv.value === null ? null : formatNumber(day.hrv.value, 0, language), unit: t('unit.ms'), reason: day.hrv.reason, href: withDay('/health/vital/hrv', pastDay) },
+    { testID: 'vital-rhr', term: 'restingHr' as const, slug: 'rhr' as const, icon: tile('heart', colors.pink, colors.pinkSoft), value: day.restingHr.value === null ? null : formatNumber(day.restingHr.value, 0, language), unit: t('unit.bpm'), reason: day.restingHr.reason, href: withDay('/health/vital/resting-heart-rate', pastDay) },
+    { testID: 'vital-spo2', term: 'spo2' as const, slug: 'spo2' as const, icon: tile('drop', colors.info, colors.infoSoft), value: day.spo2.value === null ? null : formatNumber(day.spo2.value, 1, language), unit: t('unit.percent'), reason: day.spo2.reason, href: withDay('/health/vital/blood-oxygen', pastDay) },
+    { testID: 'vital-skin-temp', term: 'skinTemp' as const, slug: 'temp' as const, icon: tile('thermometer', colors.warning, colors.warningSoft), value: tempShown, unit: temperatureUnit(units), reason: day.skinTempC.reason, href: withDay('/health/vital/skin-temperature', pastDay) },
   ];
   return (
-    <Card testID="card-night-vitals" style={{ gap: 0 }}>
-      <CardHeader title={t('sleepDay.nightVitals')} />
-      {rows.map((row, i) => (
-        <View key={row.testID}>
-          {i > 0 ? <Divider /> : null}
-          <StatRow
-            label={row.label}
-            value={row.value ?? ''}
-            caption={row.caption}
-            below={
-              <>
-                {row.chip}
-                <View testID={`${row.testID}-level`}>
-                  <ParityBadge level={row.level} />
-                </View>
-              </>
-            }
-            href={row.href}
-            explain={{ term: row.term, index, shown: { value: row.value, unit: '', reason: row.reason } }}
+    <View style={{ gap: spacing.md }} testID="card-night-vitals">
+      <SectionTitle title={t('sleepDay.nightVitals')} />
+      <Card style={{ gap: 0, paddingVertical: spacing.xs }}>
+        {rows.map((row) => (
+          <MetricRow
+            key={row.testID}
+            label={termName(row.term, t)}
+            value={row.value}
+            unit={row.unit}
+            icon={row.icon}
+            usual={usual(row.slug, days, index)}
+            level={TERMS[row.term].level ?? undefined}
+            target={{ term: row.term, index, shown: { value: row.value, unit: row.unit, reason: row.reason }, href: row.href }}
+            divider
             testID={row.testID}
           />
-        </View>
-      ))}
-    </Card>
+        ))}
+        <MetricRow
+          label={termName('skinTempChange', t, true)}
+          value={changeShown}
+          unit={temperatureUnit(units)}
+          icon={tile('thermometer', colors.warning, colors.warningSoft)}
+          line={t('sleepx.hint.skinTempChange')}
+          level={PARITY.skinTemp}
+          target={{ term: 'skinTempChange', index, shown: { value: changeShown, unit: temperatureUnit(units), reason: day.skinTempDeviationC.reason } }}
+          testID="vital-skin-temp-change"
+        />
+      </Card>
+    </View>
   );
 }
 
@@ -577,6 +532,10 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
   const contributors = sleepContributors(day, stress?.pct ?? null, night === null ? 'no-sleep' : 'low-coverage');
   const weakest = weakestContributor(contributors);
   const shownPct = (c: Contributor) => ({ value: c.value === null ? null : String(c.value), unit: t('unit.percent'), reason: c.reason });
+  const contributorHint = (id: ContributorId): string =>
+    id === 'hoursVsNeed' && day.sleep.asleepS !== null && day.sleep.need.value !== null
+      ? t('sleepx.hoursOfNeed', { asleep: formatHm(day.sleep.asleepS), need: formatHm(day.sleep.need.value) })
+      : t(`sleepx.hint.${id}`);
   const question = (): string => {
     if (weakest === null || weakest.status === null) return t('sleepHome.ask.none');
     if (weakest.status === 'optimal') return t('sleepHome.ask.allGood');
@@ -598,6 +557,7 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
               key={c.id}
               icon={ui.icon}
               label={termName(ui.term, t)}
+              hint={contributorHint(c.id)}
               target={{ term: ui.term, index, shown: shownPct(c) }}
               level={ui.level}
               value={c.value}

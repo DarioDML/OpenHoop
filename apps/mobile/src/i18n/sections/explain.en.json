@@ -322,5 +322,6 @@
   "ring.tickDay": "White tick: the day before, {value}",
   "ring.ofMax": "of {max}",
   "ring.ofMaxSoFar": "of {max} so far",
-  "ring.usualReadiness": "50 is your usual"
+  "ring.usualReadiness": "50 is your usual",
+  "made.open": "{name}. How this number was made"
 }

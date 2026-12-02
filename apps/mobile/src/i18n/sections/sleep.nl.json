@@ -288,5 +288,17 @@
   "nightHr.eveningNone": "Geen wakkere meting de avond ervoor, dus geen avondlijn en geen daling.",
   "sleepDay.fewEarlier": "Nog maar {count} nachten in deze periode. Tik op ‹ voor de vorige.",
   "sleepDay.fewEarlierOne": "Nog maar 1 nacht in deze periode. Tik op ‹ voor de vorige.",
-  "lastNight.inBedTotal": "Tijd in bed {time} · aandelen zijn van je slaaptijd, wakker van je tijd in bed"
+  "lastNight.inBedTotal": "Tijd in bed {time} · aandelen zijn van je slaaptijd, wakker van je tijd in bed",
+  "sleepx.short": "{gap} korter dan je nodig had",
+  "sleepx.more": "{gap} langer dan je nodig had",
+  "sleepx.allNeeded": "Alle slaap die je nodig had",
+  "sleepx.hoursOfNeed": "{asleep} van {need}",
+  "sleepx.hint.hoursVsNeed": "Je slaap tegenover je behoefte",
+  "sleepx.hint.consistency": "Dezelfde bed- en opstatijden als eerder",
+  "sleepx.hint.efficiency": "Geslapen terwijl je in bed lag",
+  "sleepx.hint.sleepStress": "Deel van de nacht. Minder is beter",
+  "sleepx.hint.asleep": "Zonder de wakkere momenten",
+  "sleepx.youNeeded": "Slaap die je nodig had",
+  "sleepx.shortNow": "Slaap die je nu tekortkomt",
+  "sleepx.hint.skinTempChange": "Vergeleken met je gewone nachten"
 }

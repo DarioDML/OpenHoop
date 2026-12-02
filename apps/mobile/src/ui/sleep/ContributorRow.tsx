@@ -6,10 +6,9 @@ import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { WhyValue } from '@/ui/daily/bits';
 import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
-import { MetricName } from '@/ui/explain/MetricName';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
+import { levelWord, spokenParts } from '@/ui/levelWord';
 import type { ParityLevel } from '@/data/types';
 import { useTheme, type ColorTokens } from '@/ui/theme';
 
@@ -23,12 +22,12 @@ export function StatusSegments({ status, testID }: { status: ContributorStatus |
   const { colors } = useTheme();
   const { t } = useT();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }} testID={testID}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 3 }} testID={testID}>
       {SEGMENTS.map((segment) => (
         <View key={segment} style={{ width: 28, height: 4, borderRadius: 2, backgroundColor: segment === status ? statusColor(colors, segment) : colors.surface3 }} />
       ))}
       {status === null ? null : (
-        <AppText variant="caption" color={statusColor(colors, status)} style={{ marginLeft: 6 }} testID={testID === undefined ? undefined : `${testID}-word`}>
+        <AppText variant="label" color={statusColor(colors, status)} style={{ marginLeft: 3 }} testID={testID === undefined ? undefined : `${testID}-word`}>
           {t(`sleepHome.status.${status}`)}
         </AppText>
       )}
@@ -39,6 +38,7 @@ export function StatusSegments({ status, testID }: { status: ContributorStatus |
 interface Props {
   icon: IconName;
   label: string;
+  hint?: string;
   target: ExplainTarget;
   value: number | null;
   status: ContributorStatus | null;
@@ -48,35 +48,32 @@ interface Props {
   testID: string;
 }
 
-export function ContributorRow({ icon, label, target, value, status, pending = false, last = false, level, testID }: Props): ReactElement {
+export function ContributorRow({ icon, label, hint, target, value, status, pending = false, last = false, level, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
   const { detail } = useExplain();
   return (
     <Pressable
       testID={testID}
-      accessible={false}
+      accessibilityRole="button"
+      accessibilityLabel={spokenParts([label, value === null ? null : `${value}%`, hint, status === null ? null : t(`sleepHome.status.${status}`), level === undefined ? null : levelWord(t, level)])}
       disabled={pending}
       onPress={() => detail(target)}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border, opacity: pressed ? 0.7 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border, opacity: pressed ? 0.7 : 1 })}>
       <Icon name={icon} color={colors.purple} size={22} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View style={{ flexShrink: 1 }}>
-            <MetricName target={target} label={label} variant="name" muted={false} testID={`${testID}-name`} />
-          </View>
-          {level === undefined ? null : (
-            <View testID={`${testID}-level`}>
-              <ParityBadge level={level} />
-            </View>
-          )}
-        </View>
-        <View style={{ marginTop: -8, paddingBottom: 10 }}>
-          <StatusSegments status={status} testID={`${testID}-status`} />
-        </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <AppText variant="name" testID={`${testID}-name`}>
+          {label}
+        </AppText>
+        {hint === undefined ? null : (
+          <AppText variant="label" muted testID={`${testID}-hint`}>
+            {hint}
+          </AppText>
+        )}
+        <StatusSegments status={status} testID={`${testID}-status`} />
       </View>
       {value !== null ? (
-        <Num size={30} unit="%" unitSize={15} testID={`${testID}-value`}>
+        <Num size={30} unit="%" unitSize={16} testID={`${testID}-value`}>
           {String(value)}
         </Num>
       ) : pending ? (
@@ -86,6 +83,7 @@ export function ContributorRow({ icon, label, target, value, status, pending = f
       ) : (
         <WhyValue target={target} testID={testID} />
       )}
+      <Icon name="chevronRight" size={16} color={colors.textMuted} />
     </Pressable>
   );
 }

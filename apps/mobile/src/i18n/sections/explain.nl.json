@@ -322,5 +322,6 @@
   "ring.tickDay": "Wit streepje: de dag ervoor, {value}",
   "ring.ofMax": "van {max}",
   "ring.ofMaxSoFar": "van {max} tot nu toe",
-  "ring.usualReadiness": "50 is gewoon voor jou"
+  "ring.usualReadiness": "50 is gewoon voor jou",
+  "made.open": "{name}. Hoe dit getal is gemaakt"
 }

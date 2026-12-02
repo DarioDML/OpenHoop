@@ -248,7 +248,7 @@ describe('Sleep tab, review fixes', () => {
     await show({ days: [...fixture.slice(0, -1), plain] });
     expect(screen.queryByTestId('sleep-timeline-in-bed-0')).toBeNull();
     expect(screen.getByTestId('night-in-bed')).toHaveTextContent(formatDuration(en, 7 * 3600 + 58 * 60), { exact: false });
-    expect(screen.getByTestId('night-in-bed-level')).toBeTruthy();
+    expect(screen.getByTestId('night-in-bed').props.accessibilityLabel).toContain(formatDuration(en, 7 * 3600 + 58 * 60));
   });
 
   it('explains a missing time in bed', async () => {
@@ -269,15 +269,13 @@ describe('Sleep tab, review fixes', () => {
     expect(screen.getByTestId('milestone-out-of-bed')).toHaveTextContent(formatClock(main.offset + 780, tz), { exact: false });
   });
 
-  it('shows skin temperature and its range chip in °F with imperial units', async () => {
+  it('shows skin temperature and its usual in °F with imperial units', async () => {
     await show({ settings: IMPERIAL });
     expect(screen.getByTestId('vital-skin-temp')).toHaveTextContent(/°F/);
-    const chip = screen.getByTestId('vital-skin-temp-chip');
-    const text = within(chip)
-      .queryAllByText(/\d/)
-      .map((node) => String(node.props.children))
-      .join(' ');
-    const numbers = text.match(/\d+(?:[.,]\d+)?/g) ?? [];
+    const text = String(screen.getByTestId('vital-skin-temp-line').props.children);
+    expect(text).toMatch(/usual/i);
+    const usualPart = text.split(/usual/i).pop() ?? '';
+    const numbers = usualPart.match(/\d+(?:[.,]\d+)?/g) ?? [];
     expect(numbers.length).toBeGreaterThan(0);
     for (const n of numbers) expect(Number(n.replace(',', '.'))).toBeGreaterThan(80);
   });
@@ -296,13 +294,12 @@ describe('Sleep tab, review fixes', () => {
     expect(screen.getByTestId('sleep-trends')).toBeTruthy();
   });
 
-  it('gives respiratory rate its coverage and opens its page for the viewed day', async () => {
+  it('gives respiratory rate its usual and opens its page for the viewed day', async () => {
     const past = fixture[fixture.length - 3];
     if (past === undefined) throw new Error('fixture too short');
     mockParams = { day: past.day };
     await show();
-    const coverage = past.respiratoryRate.coverage;
-    if (coverage !== null) expect(screen.getByTestId('kpi-resp')).toHaveTextContent(`${Math.round(coverage * 100)}%`, { exact: false });
+    expect(screen.getByTestId('kpi-resp')).toHaveTextContent(/Usual|Your usual/);
     await fireEvent.press(screen.getByTestId('kpi-resp'));
     await fireEvent.press(screen.getByTestId('detail-open'));
     expect(mockPush).toHaveBeenCalledWith(`/health/vital/respiratory-rate?day=${past.day}`);
@@ -330,13 +327,14 @@ describe('Sleep tab, review fixes', () => {
     expect(screen.getByTestId('card-time-in-stage-in-bed')).toHaveTextContent(formatHm(inBedS), { exact: false });
   });
 
-  it('shows the evidence level where the old tile values now live', async () => {
+  it('keeps the level off the screen but in what screen readers say', async () => {
     await show();
-    expect(screen.getByTestId('need-level')).toBeTruthy();
-    expect(screen.getByTestId('contrib-hours-level')).toBeTruthy();
-    expect(screen.getByTestId('contrib-consistency-level')).toBeTruthy();
+    expect(within(screen.getByTestId('card-contributors')).queryByText(/^[ABCD]$/)).toBeNull();
+    expect(within(screen.getByTestId('card-night-vitals')).queryByText(/^[ABCD]$/)).toBeNull();
+    expect(screen.getByTestId('contrib-hours').props.accessibilityLabel).toContain('Worked out');
+    expect(screen.getByTestId('contrib-consistency').props.accessibilityLabel).toContain('Estimated');
     for (const id of ['vital-hrv', 'vital-rhr', 'vital-spo2', 'vital-skin-temp', 'vital-skin-temp-change']) {
-      expect(screen.getByTestId(`${id}-level`)).toBeTruthy();
+      expect(screen.getByTestId(id).props.accessibilityLabel).toMatch(/Measured|Worked out|Estimated/);
     }
   });
 

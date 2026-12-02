@@ -27,6 +27,7 @@ interface Props {
   strokeWidth?: number;
   showLabel?: boolean;
   color?: string;
+  numberColor?: string;
   unit?: string;
   sublabel?: string;
   numberSize?: number;
@@ -49,6 +50,7 @@ export function ScoreRing({
   strokeWidth = 7,
   showLabel = true,
   color,
+  numberColor: numberColorProp,
   unit,
   sublabel,
   numberSize,
@@ -63,7 +65,7 @@ export function ScoreRing({
   const { language, t, reason: reasonLabel } = useT();
   const missing = building !== null || value === null;
   const arcColor = calibrating ? colors.textMuted : (color ?? colors.accent);
-  const numberColor = calibrating ? colors.textMuted : (color ?? colors.text);
+  const numberColor = calibrating ? colors.textMuted : (numberColorProp ?? color ?? colors.text);
 
   const ring = (
     <Ring

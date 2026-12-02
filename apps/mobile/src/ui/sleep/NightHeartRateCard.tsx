@@ -15,11 +15,8 @@ import { Card } from '@/ui/Card';
 import { StatRow, WhyValue } from '@/ui/daily/bits';
 import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { stageRuns } from '@/ui/Hypnogram';
-import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { Num } from '@/ui/Num';
-import { ParityBadge } from '@/ui/ParityBadge';
-import { PARITY } from '@/ui/parity';
 import { stageColor } from '@/ui/StageSplit';
 import { spacing, useTheme } from '@/ui/theme';
 
@@ -45,7 +42,6 @@ const LOWEST_LABEL_W = 72;
 const LABEL_STEP = 4;
 const STAT_LABEL_H = 48;
 const STAT_VALUE_H = 22;
-const NAME_SLOP = { bottom: 4, left: 12, right: 12 } as const;
 const SEGMENT_SAMPLES = 4;
 const HIT_MARGIN = 2;
 const HOUR_S = 3600;
@@ -260,42 +256,31 @@ interface StatCellProps {
 }
 
 function StatCell({ label, value, testID, explain }: StatCellProps): ReactElement {
-  const { t } = useT();
   const { colors } = useTheme();
-  const { about } = useExplain();
-  const text = (
-    <WordFitText variant="label" color={colors.textMuted} numberOfLines={2} maxFontSizeMultiplier={LABEL_SCALE} style={{ flexShrink: 1 }}>
-      {label}
-    </WordFitText>
-  );
-  return (
-    <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+  const { detail } = useExplain();
+  const body = (
+    <>
       <View testID={`${testID}-label`} style={{ minHeight: STAT_LABEL_H, justifyContent: 'flex-end' }}>
-        {explain === undefined ? (
-          text
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('explain.whatIs', { name: label })}
-            onPress={() => about(explain)}
-            hitSlop={NAME_SLOP}
-            testID={`${testID}-name`}
-            style={{ minHeight: STAT_LABEL_H, flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs }}>
-            {text}
-            <Icon name="info" size={14} color={colors.textMuted} />
-          </Pressable>
-        )}
+        <WordFitText variant="label" color={colors.textMuted} numberOfLines={2} maxFontSizeMultiplier={LABEL_SCALE} style={{ flexShrink: 1 }} testID={explain === undefined ? undefined : `${testID}-name`}>
+          {label}
+        </WordFitText>
       </View>
       <View testID={`${testID}-value`} style={{ minHeight: STAT_VALUE_H, justifyContent: 'flex-start', alignItems: 'flex-start' }}>
         {typeof value === 'string' ? (
-          <Num size={20} testID={testID}>
+          <Num size={22} testID={testID}>
             {value}
           </Num>
         ) : (
           value
         )}
       </View>
-    </View>
+    </>
+  );
+  if (explain === undefined) return <View style={{ flex: 1, minWidth: 0, gap: 3 }}>{body}</View>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}. ${typeof value === 'string' ? value : ''}`.trim()} onPress={() => detail(explain)} style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 44, gap: 3, opacity: pressed ? 0.7 : 1 })}>
+      {body}
+    </Pressable>
   );
 }
 
@@ -342,7 +327,6 @@ export function NightHeartRateCard({ day, heart: sharedHeart, stages: sharedStag
         <AppText variant="cardTitle" accessibilityRole="header">
           {termName('heartRate', t)}
         </AppText>
-        <ParityBadge level={PARITY.heartRate} />
       </View>
       {lowest !== null ? (
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }} testID="hr-min" accessible accessibilityLabel={t('sleepx.hrMin', { value: bpm(lowest.hr) })}>
