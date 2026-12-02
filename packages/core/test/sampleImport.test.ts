@@ -46,7 +46,7 @@ describe('parseSampleCsv', () => {
       `${T0},61,,,,,AWAKE`,
       `${T0},61,,,,`,
       `12,61,,,,,`,
-      `${NOW + 200_000},61,,,,,`,
+      `${NOW + 1},61,,,,,`,
       `${T0}.5,61,,,,,`,
       `${T0},6e1,,,,,`,
       `${T0},61,900 900 900 900 900 900 900,,,,`,
@@ -66,9 +66,18 @@ describe('importSamples', () => {
   let store: Store;
   let deviceId: number;
 
+  const delivered = (newestSampleT: number | null): Promise<void> =>
+    store.commitChunk({ deviceId, endToken: null, frames: [], clockOffsetS: null, receivedAt: 1 }, [], {
+      events: [],
+      console: [],
+      unknownFrames: 0,
+      syncState: { deviceId, lastEndToken: null, lastSyncAt: 1, newestSampleT, readPage: null, writePage: null, trimPage: null, totalPages: null },
+    }).then(() => undefined);
+
   beforeEach(async () => {
     store = await openStore(openNodeDriver(':memory:'));
     deviceId = (await store.upsertDevice(DEVICE)).id;
+    await delivered(T0 + 5_000);
   });
 
   afterEach(async () => {
@@ -80,7 +89,7 @@ describe('importSamples', () => {
 
   it('adds the rows as history without a chunk', async () => {
     const result = await importSamples(store, deviceId, rows(T0 + 100, 3, 70));
-    expect(result).toEqual({ added: 3, present: 0, beforeOwner: 0, range: { from: T0 + 100, to: T0 + 102 } });
+    expect(result).toEqual({ added: 3, present: 0, beforeOwner: 0, afterNewest: 0, range: { from: T0 + 100, to: T0 + 102 } });
     const stored = await store.samplesBetween(deviceId, T0, T0 + 1_000);
     expect(stored).toHaveLength(3);
     expect(stored[0]).toMatchObject({ t: T0 + 100, source: 'history', hr: 70, rr: [1000], steps: 0, skinTempC: 33.5, spo2Raw: null, state: 'WAKE', motionG: 0.1, chunkId: null });
@@ -92,12 +101,22 @@ describe('importSamples', () => {
     expect(result).toMatchObject({ added: 2, present: 1 });
     const kept = (await store.samplesBetween(deviceId, T0 + 101, T0 + 102))[0];
     expect(kept).toMatchObject({ hr: 55, spo2Raw: 97, state: 'SLEEP' });
-    expect(await importSamples(store, deviceId, rows(T0 + 100, 3, 70))).toEqual({ added: 0, present: 3, beforeOwner: 0, range: null });
+    expect(await importSamples(store, deviceId, rows(T0 + 100, 3, 70))).toEqual({ added: 0, present: 3, beforeOwner: 0, afterNewest: 0, range: null });
   });
 
   it('leaves out rows from before the owner had the band', async () => {
     const result = await importSamples(store, deviceId, rows(T0 - 2, 4, 70));
-    expect(result).toEqual({ added: 2, present: 0, beforeOwner: 2, range: { from: T0, to: T0 + 1 } });
+    expect(result).toEqual({ added: 2, present: 0, beforeOwner: 2, afterNewest: 0, range: { from: T0, to: T0 + 1 } });
+  });
+
+  it('refuses seconds newer than the newest one the band delivered, so a later sync is not shadowed', async () => {
+    const result = await importSamples(store, deviceId, rows(T0 + 4_999, 4, 70));
+    expect(result).toEqual({ added: 2, present: 0, beforeOwner: 0, afterNewest: 2, range: { from: T0 + 4_999, to: T0 + 5_000 } });
+  });
+
+  it('adds nothing for a band that never synced', async () => {
+    const other = await store.upsertDevice({ ...DEVICE, bleId: 'EE:FF' });
+    expect(await importSamples(store, other.id, rows(T0 + 100, 2, 70))).toEqual({ added: 0, present: 0, beforeOwner: 0, afterNewest: 2, range: null });
   });
 
   it('refuses a band without an owner-since date', async () => {

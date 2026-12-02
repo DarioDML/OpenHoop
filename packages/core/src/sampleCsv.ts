@@ -2,7 +2,7 @@ import { BAND_STATES } from '@openhoop/protocol';
 import type { BandState } from '@openhoop/protocol';
 
 export const SAMPLE_CSV_HEADER = 't,hr,rr,steps,skin_temp_c,motion_g,state';
-export const MAX_SAMPLE_CSV_ROWS = 1_000_000;
+export const MAX_SAMPLE_CSV_ROWS = 400_000;
 
 const MIN_T = 1_577_836_800;
 const MAX_BEATS_PER_SECOND = 6;
@@ -69,7 +69,7 @@ function sampleFromLine(line: string, nowS: number): ImportedSample | null {
   const fields = line.split(',');
   if (fields.length !== 7) return null;
   const [tField = '', hrField = '', rrField = '', stepsField = '', tempField = '', motionField = '', stateField = ''] = fields.map((field) => field.trim());
-  const t = integerIn(tField, MIN_T, nowS + 86_400);
+  const t = integerIn(tField, MIN_T, nowS);
   const hr = integerIn(hrField, 20, 250);
   const rr = beats(rrField);
   const steps = integerIn(stepsField, 0, 4_294_967_295);

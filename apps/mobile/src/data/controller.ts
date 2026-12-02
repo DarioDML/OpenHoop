@@ -1981,12 +1981,14 @@ export class AppController {
           const done = await importSamples(store, row.id, parsed.rows);
           total.added += done.added;
           total.present += done.present;
-          total.skipped += parsed.invalid + done.beforeOwner;
+          total.skipped += parsed.invalid + done.beforeOwner + done.afterNewest;
           if (done.range !== null) from = from === null ? done.range.from : Math.min(from, done.range.from);
         }
         if (from !== null) {
           try {
             await this.recompute(row.id, from - INCREMENTAL_RECOMPUTE_BACK_S);
+          } catch (error) {
+            this.fail(error);
           } finally {
             this.patch({ syncProgress: null });
           }

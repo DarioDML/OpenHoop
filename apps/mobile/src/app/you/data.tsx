@@ -122,9 +122,9 @@ export default function DataScreen() {
       const next = await pickVendorFiles();
       if (!next.picked) return;
       const split = splitSampleFiles(next.files);
-      if (split.samples.length > 0) setSampleResult(await importSampleFiles(split.samples));
-      if (split.rest.length === 0 && next.rejected.length === 0) return;
       setResult(null);
+      setSampleResult(split.samples.length > 0 ? await importSampleFiles(split.samples) : null);
+      if (split.rest.length === 0 && next.rejected.length === 0) return;
       setPicked({ files: split.rest, rejected: next.rejected });
     } catch {
       setPicked(null);
