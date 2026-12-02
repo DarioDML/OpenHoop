@@ -5,22 +5,28 @@ appId: app.openhoop.mobile
     commands:
       - openLink: openhoop:///
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: card-brief-morning
+    direction: DOWN
 - retry:
     maxRetries: 2
     commands:
       - tapOn:
-          id: ring-sleep
+          id: card-brief-morning
       - extendedWaitUntil:
-          notVisible:
-            id: ring-sleep
+          visible:
+            id: morning-brief
           timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 080-sleep
+- takeScreenshot: 080-brief
 - swipe:
     start: 1%, 50%
     end: 90%, 50%
     duration: 400
 - waitForAnimationToEnd
 - assertVisible:
-    id: ring-sleep
+    id: card-brief-morning
+- assertNotVisible:
+    id: morning-brief
 - takeScreenshot: 081-swiped-back
