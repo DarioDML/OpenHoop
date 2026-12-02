@@ -94,10 +94,12 @@ describe('answers that must stay true', () => {
     expect(answer('lock')).not.toContain(en('lock.locked.body'));
   });
 
-  it('syncing by itself names the two moments, and only on a phone that has them', () => {
-    expect(answer('syncSelf')).toMatch(/smart wake checks your sleep, and a few minutes after the band’s alarm rings/);
-    expect(answer('syncSelf', en, { smartWakeAvailable: false })).toBe('No. After setup, OpenHoop syncs when you tell it to, with the band near your phone.');
-    expect(answer('syncSelf', nl)).toMatch(/^Nee, op twee momenten na/);
+  it('syncing by itself says what Android does in the background and what an iPhone does not', () => {
+    expect(answer('syncSelf')).toMatch(/^Yes, with a paired band near your phone\. About every two hours Android/);
+    expect(answer('syncSelf')).toContain('“Sync in the background”');
+    expect(answer('syncSelf', en, { smartWakeAvailable: false })).toMatch(/^Partly\. .*iPhone does not let it start by itself/);
+    expect(answer('syncSelf', nl)).toMatch(/^Ja, met een gekoppelde band/);
+    expect(answer('syncSelf', nl, { smartWakeAvailable: false })).toMatch(/^Deels\./);
   });
 
   it.each(LANGUAGES)('a backup answer names the place its link opens (%s)', (_, t) => {
@@ -107,9 +109,10 @@ describe('answers that must stay true', () => {
     expect(view('export', t).paragraphs[0]).toContain(links[0]?.label ?? 'no link');
   });
 
-  it('does not promise that an export can be read back', () => {
-    expect(answer('backup')).toContain('OpenHoop cannot read it back yet');
-    expect(answer('backup', nl)).toContain('OpenHoop kan die nog niet teruglezen');
+  it('says the copy is locked with a passphrase that cannot be recovered', () => {
+    expect(answer('backup')).toContain('“Copy of your data” makes a copy locked with a passphrase you choose');
+    expect(answer('backup')).toContain('A forgotten passphrase cannot be recovered.');
+    expect(answer('backup', nl)).toContain('Een vergeten wachtzin kan niemand terughalen.');
   });
 
   it('the next alarm needs a sync, also in the note on the alarm itself', () => {
@@ -189,7 +192,8 @@ describe('help search', () => {
   it('finds a question in either language', () => {
     expect(ids(searchHelp('alarm phone off', ANDROID, en))).toContain('alarmAlone');
     expect(ids(searchHelp('wekker', ANDROID, en))).toContain('setAlarm');
-    expect(ids(searchHelp('backup', ANDROID, nl))).toContain('backup');
+    expect(ids(searchHelp('kopie', ANDROID, nl))).toContain('backup');
+    expect(ids(searchHelp('passphrase', ANDROID, en))).toContain('backup');
     expect(ids(searchHelp('firmware', ANDROID, en))).toEqual(expect.arrayContaining(['firmware', 'lock', 'report']));
   });
 
