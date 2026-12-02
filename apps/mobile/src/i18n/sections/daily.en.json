@@ -139,7 +139,7 @@
   "stage.coverage": "Estimated for {pct}% of the night.",
   "stage.edited": "Follows your corrected times and uses only what the band measured.",
   "stage.notComputed": "Stages appear once this night has been recomputed.",
-  "stage.note": "An estimate from heart rate and motion, not a sleep lab result. Checked against sleep lab recordings of {subjects} people, it gave the lab's stage for {accuracy}% of 30-second epochs (kappa {kappa}). Deep sleep tends to read high and time awake low. Naps and sleep you add by hand get no stages.",
+  "stage.note": "An estimate from heart rate, beat intervals and motion, not a sleep lab result. Checked against sleep lab recordings of {subjects} people, with heart rate and motion only, it gave the lab's stage for {accuracy}% of 30-second epochs (kappa {kappa}). On a single night the minutes of a stage can be off by half an hour or more. Naps and sleep you add by hand get no stages.",
   "stage.trendTitle": "Sleep stages per night",
   "stage.trendNights": "{count} nights",
   "stage.trendNightsOne": "1 night",

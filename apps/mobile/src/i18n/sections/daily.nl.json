@@ -139,7 +139,7 @@
   "stage.coverage": "Geschat voor {pct}% van de nacht.",
   "stage.edited": "Volgt je aangepaste tijden en gebruikt alleen wat de band mat.",
   "stage.notComputed": "Slaapfasen verschijnen zodra deze nacht opnieuw berekend is.",
-  "stage.note": "Een schatting uit hartslag en beweging, geen uitslag van een slaaplab. Vergeleken met slaaplabmetingen van {subjects} mensen gaf ze voor {accuracy}% van de tijdvakken van 30 seconden dezelfde fase als het lab (kappa {kappa}). Diepe slaap valt meestal te hoog uit en wakker liggen te laag. Dutjes en slaap die je zelf toevoegt krijgen geen fasen.",
+  "stage.note": "Een schatting uit hartslag, hartslagintervallen en beweging, geen uitslag van een slaaplab. Vergeleken met slaaplabmetingen van {subjects} mensen, met alleen hartslag en beweging, gaf ze voor {accuracy}% van de tijdvakken van 30 seconden dezelfde fase als het lab (kappa {kappa}). In één nacht kunnen de minuten van een fase er een half uur of meer naast zitten. Dutjes en slaap die je zelf toevoegt krijgen geen fasen.",
   "stage.trendTitle": "Slaapfasen per nacht",
   "stage.trendNights": "{count} nachten",
   "stage.trendNightsOne": "1 nacht",

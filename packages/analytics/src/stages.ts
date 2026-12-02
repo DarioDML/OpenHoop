@@ -1,4 +1,6 @@
-import { isValidHr, lowerBound, median, sortedUnique } from './series';
+import { sortedUnique } from './series';
+import { STAGE_EPOCH_S, epochSeries, hasSignal, stageFeatures } from './stageFeatures';
+import type { StageFeatures } from './stageFeatures';
 import { STAGE_MODEL } from './stagesModel';
 import { ALGO, fail, succeed } from './types';
 import type { Outcome, Sample } from './types';
@@ -6,32 +8,28 @@ import type { Outcome, Sample } from './types';
 /**
  * Sleep stages, OpenHoop's own method (parity C). Not the vendor's stages and not a polysomnogram.
  *
- * Design after Walch O, Huang Y, Forger D, Goldstein C, "Sleep stage prediction with raw acceleration and
- * photoplethysmography heart rate data derived from a consumer wearable device", Sleep 2019;42(12):zsz180:
- * 30-second epochs, heart rate and motion features plus time in the night. Fitted on their open dataset (PhysioNet
- * sleep-accel v1.0.0, ODC-BY 1.0) with packages/analytics/test/train_stages.py; only the coefficients ship here.
+ * Thirty-second epochs from three signals the band delivers: heart rate, wrist motion and beat intervals. Every feature is
+ * expressed against the night itself: heart rate against its median of the hour on either side, its variability and the motion
+ * against the night's medians and ranks, and the beat measures (stageBeats.ts) against their night medians, so slow drifts and
+ * constant differences between sensors cancel. A small neural network (one hidden layer) turns the features of an epoch into wake /
+ * light (N1+N2) / deep (N3) / REM probabilities; epochs without enough beats use heart rate and motion only. A four-state hidden
+ * Markov model with transition rates counted on the sleep-accel people smooths them.
  *
- * Per epoch: mean heart rate and mean band motion (at least 10 of 30 seconds). Each night is referenced to itself:
- * heart rate as (mean - night median) / (1.4826 x MAD), motion as ln(motion / night median + 0.1), so a constant
- * scale difference between the dataset's accelerometer and the band's motion value cancels. Features use only the
- * current and earlier epochs. A multinomial logistic regression gives wake / light (N1+N2) / deep (N3) / REM
- * probabilities; a four-state hidden Markov model with transition rates from the same dataset smooths them
- * (forward-backward for a finished night, forward only for a night still in progress).
+ * A finished night uses windows on both sides of the epoch and smooths forward and backward. Its wake epochs are the ones most
+ * likely awake, as many as the night's summed wake probability times a share chosen by cross-validation; the others take their
+ * most likely sleep stage. A night in progress has its own network on windows and references of the epochs so far, smooths
+ * forward only and takes the most likely stage.
+ *
+ * Fitted with packages/analytics/test/train_stages.py on three open datasets: sleep-accel (Walch 2019, watch heart rate and wrist
+ * acceleration), BOAS (López-Larraz 2024, finger pulse and head motion; only wake / NREM / REM of its labels) and HMC (Alvarez-Estevez
+ * 2021, ECG, no motion). Only the coefficients ship here. No dataset has wrist motion and beat intervals with lab stages at once.
  */
 
 export type SleepStage = (typeof STAGE_MODEL.classes)[number];
 export const SLEEP_STAGES: readonly SleepStage[] = STAGE_MODEL.classes;
-export const STAGE_EPOCH_S = 30;
 export const STAGE_MIN_COVERAGE = 0.8;
-export const STAGE_MIN_VALID_S = 10;
+export { STAGE_EPOCH_S, STAGE_MIN_VALID_S } from './stageFeatures';
 
-const HR_SCALE_FLOOR = 1;
-const MOTION_FLOOR_G = 1e-4;
-const MOTION_OFFSET = 0.1;
-const ACTIVE_RATIO = 2;
-const QUIET_CAP = 60;
-const HOURS_CAP = 10;
-const MAD_SCALE = 1.4826;
 const CLASS_COUNT = 4;
 
 export type StageProbabilities = readonly [number, number, number, number];
@@ -57,110 +55,20 @@ export interface StageSpan {
   offset: number;
 }
 
-interface EpochSeries {
-  hr: number[];
-  motion: number[];
+interface StageNet {
+  readonly hidden: readonly (readonly number[])[];
+  readonly hiddenBias: readonly number[];
+  readonly output: readonly (readonly number[])[];
+  readonly outputBias: readonly number[];
 }
 
-interface Reference {
-  hrMedian: number;
-  hrScale: number;
-  motionMedian: number;
-}
-
-function epochSeries(rows: readonly Sample[], start: number, count: number): EpochSeries {
-  const hrSum = new Array<number>(count).fill(0);
-  const hrN = new Array<number>(count).fill(0);
-  const motSum = new Array<number>(count).fill(0);
-  const motN = new Array<number>(count).fill(0);
-  const end = start + count * STAGE_EPOCH_S;
-  for (let i = lowerBound(rows, start); i < rows.length; i++) {
-    const r = rows[i];
-    if (r === undefined || r.t >= end) break;
-    const k = Math.floor((r.t - start) / STAGE_EPOCH_S);
-    if (isValidHr(r.hr)) {
-      hrSum[k] = (hrSum[k] ?? 0) + r.hr;
-      hrN[k] = (hrN[k] ?? 0) + 1;
-    }
-    if (r.motionG !== null && Number.isFinite(r.motionG) && r.motionG >= 0) {
-      motSum[k] = (motSum[k] ?? 0) + r.motionG;
-      motN[k] = (motN[k] ?? 0) + 1;
-    }
-  }
-  const mean = (sum: number[], n: number[]): number[] =>
-    sum.map((s, k) => ((n[k] ?? 0) >= STAGE_MIN_VALID_S ? s / (n[k] ?? 1) : Number.NaN));
-  return { hr: mean(hrSum, hrN), motion: mean(motSum, motN) };
-}
-
-function finite(values: readonly number[]): number[] {
-  return values.filter((v) => !Number.isNaN(v));
-}
-
-function reference(series: EpochSeries): Reference | null {
-  const hr = finite(series.hr);
-  const motion = finite(series.motion);
-  const hrMedian = median(hr);
-  const motionMedian = median(motion);
-  if (hrMedian === null || motionMedian === null) return null;
-  const mad = median(hr.map((v) => Math.abs(v - hrMedian))) ?? 0;
-  return { hrMedian, hrScale: Math.max(MAD_SCALE * mad, HR_SCALE_FLOOR), motionMedian: Math.max(motionMedian, MOTION_FLOOR_G) };
-}
-
-function trailing(values: readonly number[], k: number, width: number): number[] {
-  const out: number[] = [];
-  for (let i = Math.max(0, k - width + 1); i <= k; i++) {
-    const v = values[i];
-    if (v !== undefined && !Number.isNaN(v)) out.push(v);
-  }
-  return out;
-}
-
-function average(values: readonly number[]): number {
-  let sum = 0;
-  for (const v of values) sum += v;
-  return sum / values.length;
-}
-
-function stageFeatures(series: EpochSeries, ref: Reference): (number[] | null)[] {
-  const { hrMedian, hrScale, motionMedian } = ref;
-  const m = series.motion.map((v) => Math.log(v / motionMedian + MOTION_OFFSET));
-  const hz = series.hr.map((v) => (v - hrMedian) / hrScale);
-  const step = hz.map((v, k) => (k === 0 ? 0 : Math.abs(v - (hz[k - 1] ?? Number.NaN))));
-  const out: (number[] | null)[] = [];
-  let sinceActive = 0;
-  for (let k = 0; k < series.hr.length; k++) {
-    const hr = series.hr[k] ?? Number.NaN;
-    const motion = series.motion[k] ?? Number.NaN;
-    if (!Number.isNaN(motion) && motion > ACTIVE_RATIO * motionMedian) sinceActive = 0;
-    else sinceActive++;
-    if (Number.isNaN(hr) || Number.isNaN(motion)) {
-      out.push(null);
-      continue;
-    }
-    const h10 = trailing(series.hr, k, 10);
-    const mean10 = average(h10);
-    let ss = 0;
-    for (const v of h10) ss += (v - mean10) ** 2;
-    const z60 = average(trailing(hz, k, 60));
-    const hours = Math.min(((k + 0.5) * STAGE_EPOCH_S) / 3600, HOURS_CAP);
-    const features = [
-      (average(trailing(series.hr, k, 5)) - hrMedian) / hrScale,
-      (average(trailing(series.hr, k, 20)) - hrMedian) / hrScale,
-      Math.sqrt(ss / h10.length) / hrScale,
-      m[k] ?? Number.NaN,
-      average(trailing(m, k, 10)),
-      average(trailing(m, k, 40)),
-      Math.log(1 + Math.min(sinceActive, QUIET_CAP)),
-      hours,
-      (hours * hours) / HOURS_CAP,
-      z60,
-      (hz[k] ?? Number.NaN) - z60,
-      average(trailing(m, k, 120)),
-      average(trailing(step, k, 10)),
-    ];
-    out.push(features.every(Number.isFinite) ? features : null);
-  }
-  return out;
+interface StageNetwork {
+  readonly features: readonly string[];
+  readonly beatsFrom: number;
+  readonly priorPower: readonly number[];
+  readonly mean: readonly number[];
+  readonly scale: readonly number[];
+  readonly nets: readonly StageNet[];
 }
 
 function normalize(values: number[]): number[] {
@@ -169,18 +77,47 @@ function normalize(values: number[]): number[] {
   return values.map((v) => v / sum);
 }
 
-function emission(features: readonly number[] | null): number[] {
-  if (features === null) return new Array<number>(CLASS_COUNT).fill(1);
-  const z = STAGE_MODEL.weights.map((row, c) => {
-    let acc = STAGE_MODEL.intercept[c] ?? 0;
-    row.forEach((w, f) => {
-      acc += w * (((features[f] ?? 0) - (STAGE_MODEL.mean[f] ?? 0)) / (STAGE_MODEL.scale[f] ?? 1));
-    });
-    return acc;
+function networkInput(model: StageNetwork, row: Float64Array): Float64Array {
+  const count = model.features.length;
+  const input = new Float64Array(count + 2);
+  for (let f = 0; f < count; f++) {
+    const z = ((row[f] ?? Number.NaN) - (model.mean[f] ?? 0)) / (model.scale[f] ?? 1);
+    input[f] = Number.isFinite(z) ? Math.min(Math.max(z, -STAGE_MODEL.inputCap), STAGE_MODEL.inputCap) : 0;
+  }
+  input[count] = 1;
+  input[count + 1] = Number.isFinite(row[model.beatsFrom] ?? Number.NaN) ? 1 : 0;
+  return input;
+}
+
+function weighted(weights: readonly number[], input: Float64Array | readonly number[], bias: number): number {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i++) sum += (weights[i] ?? 0) * (input[i] ?? 0);
+  return sum * STAGE_MODEL.weightUnit;
+}
+
+function addLogProbabilities(net: StageNet, input: Float64Array, total: number[]): void {
+  const hidden = net.hidden.map((row, h) => Math.max(weighted(row, input, net.hiddenBias[h] ?? 0), 0));
+  const logits = net.output.map((row, c) => weighted(row, hidden, net.outputBias[c] ?? 0));
+  const top = Math.max(...logits);
+  let sum = 0;
+  for (const v of logits) sum += Math.exp(v - top);
+  logits.forEach((v, c) => {
+    total[c] = (total[c] ?? 0) + v - top - Math.log(sum);
   });
-  const top = Math.max(...z);
-  const p = normalize(z.map((v) => Math.exp(v - top)));
-  return normalize(p.map((v, c) => v / (STAGE_MODEL.prior[c] ?? 1) ** STAGE_MODEL.priorPower));
+}
+
+function emission(model: StageNetwork, row: Float64Array, scored: boolean): number[] {
+  if (!scored) return new Array<number>(CLASS_COUNT).fill(1);
+  const total = new Array<number>(CLASS_COUNT).fill(0);
+  const input = networkInput(model, row);
+  for (const net of model.nets) addLogProbabilities(net, input, total);
+  const e = total.map((v, c) => STAGE_MODEL.temper * (v / model.nets.length - (model.priorPower[c] ?? 0) * Math.log(STAGE_MODEL.prior[c] ?? 1)));
+  const top = Math.max(...e);
+  return e.map((v) => Math.exp(v - top));
+}
+
+function emissions(model: StageNetwork, features: StageFeatures): number[][] {
+  return features.rows.map((row, k) => emission(model, row, features.scored[k] === true));
 }
 
 function forward(emissions: readonly number[][]): number[][] {
@@ -219,21 +156,35 @@ function stageAt(index: number): SleepStage {
   return SLEEP_STAGES[index] ?? 'light';
 }
 
-function noSignal(series: EpochSeries): boolean {
-  return finite(series.hr).length === 0 || finite(series.motion).length === 0;
+function nightLabels(posterior: readonly number[][], picked: readonly number[]): SleepStage[] {
+  const wakeOf = (k: number): number => posterior[k]?.[0] ?? 0;
+  let expected = 0;
+  for (const k of picked) expected += wakeOf(k);
+  const count = Math.floor(STAGE_MODEL.wakeShare * expected + 0.5);
+  const awake = new Set(
+    picked
+      .slice()
+      .sort((a, b) => wakeOf(b) - wakeOf(a) || a - b)
+      .slice(0, count),
+  );
+  return picked.map((k) => (awake.has(k) ? 'wake' : stageAt(1 + argmax((posterior[k] ?? []).slice(1)))));
 }
 
 export interface StageTrace {
-  features: (number[] | null)[];
+  features: number[][];
+  scored: boolean[];
   posterior: number[][];
 }
 
-export function stageTrace(samples: readonly Sample[], onset: number, epochs: number): StageTrace | null {
-  const series = epochSeries(sortedUnique(samples), onset, epochs);
-  const ref = reference(series);
-  if (ref === null) return null;
-  const features = stageFeatures(series, ref);
-  return { features, posterior: forwardBackward(features.map(emission)) };
+/** The features and smoothed probabilities behind the stages, for the parity tests; `live` gives the filtered ones. */
+export function stageTrace(samples: readonly Sample[], onset: number, epochs: number, live = false): StageTrace | null {
+  const rows = sortedUnique(samples);
+  const series = epochSeries(rows, onset, epochs);
+  if (!hasSignal(series)) return null;
+  const model: StageNetwork = live ? STAGE_MODEL.live : STAGE_MODEL.night;
+  const features = stageFeatures(rows, series, onset, model.features, live);
+  const em = emissions(model, features);
+  return { features: features.rows.map((row) => [...row]), scored: features.scored, posterior: live ? forward(em) : forwardBackward(em) };
 }
 
 export function classifyStages(samples: readonly Sample[], spans: readonly StageSpan[]): Outcome<StagedNight> {
@@ -246,48 +197,47 @@ export function classifyStages(samples: readonly Sample[], spans: readonly Stage
   if (count <= 0) return fail('no-sleep', ALGO.stages);
   const rows = sortedUnique(samples);
   const series = epochSeries(rows, onset, count);
-  if (noSignal(series)) return fail('missing-signal', ALGO.stages);
-  const ref = reference(series);
-  if (ref === null) return fail('missing-signal', ALGO.stages);
-  const features = stageFeatures(series, ref);
-  const posterior = forwardBackward(features.map(emission));
+  if (!hasSignal(series)) return fail('missing-signal', ALGO.stages);
+  const features = stageFeatures(rows, series, onset, STAGE_MODEL.night.features, false);
+  const posterior = forwardBackward(emissions(STAGE_MODEL.night, features));
   const inside = (t: number): boolean => sorted.some((s) => t >= s.onset && t + STAGE_EPOCH_S <= s.offset + 1);
-  const totals: StageTotals = { wake: 0, light: 0, deep: 0, rem: 0 };
-  const epochs: StageEpoch[] = [];
+  const picked: number[] = [];
   let expected = 0;
   for (let k = 0; k < count; k++) {
-    const t = onset + k * STAGE_EPOCH_S;
-    if (!inside(t)) continue;
+    if (!inside(onset + k * STAGE_EPOCH_S)) continue;
     expected++;
-    const p = posterior[k];
-    if (features[k] === null || p === undefined) continue;
-    const stage = stageAt(argmax(p));
-    epochs.push({ t, stage });
-    totals[stage] += STAGE_EPOCH_S;
+    if (features.scored[k] === true && posterior[k] !== undefined) picked.push(k);
   }
   if (expected === 0) return fail('no-sleep', ALGO.stages);
-  const coverage = epochs.length / expected;
+  const coverage = picked.length / expected;
   if (coverage < STAGE_MIN_COVERAGE) return fail('low-coverage', ALGO.stages);
+  const totals: StageTotals = { wake: 0, light: 0, deep: 0, rem: 0 };
+  const labels = nightLabels(posterior, picked);
+  const epochs: StageEpoch[] = picked.map((k, i) => {
+    const stage = labels[i] ?? 'light';
+    totals[stage] += STAGE_EPOCH_S;
+    return { t: onset + k * STAGE_EPOCH_S, stage };
+  });
   return succeed({ epochs, totals }, coverage, ALGO.stages);
 }
 
 /**
  * Stages for a night that is still going on, for example a smart-wake window. Uses the samples from `onset` to `now`
- * only: the night reference is the epochs so far and the smoothing runs forward, so an epoch's probabilities never
- * depend on later data. Returns the last `count` scored epochs, oldest first.
+ * only: the windows end at the epoch, the references are the epochs so far and the smoothing runs forward, so nothing
+ * depends on samples after `now`. Returns the last `count` scored epochs, oldest first.
  */
 export function classifyRecentStages(samples: readonly Sample[], onset: number, now: number, count = 10): Outcome<RecentStageEpoch[]> {
   const epochs = Math.floor((now - onset) / STAGE_EPOCH_S);
   if (epochs <= 0) return fail('no-sleep', ALGO.stages);
-  const series = epochSeries(sortedUnique(samples), onset, epochs);
-  const ref = noSignal(series) ? null : reference(series);
-  if (ref === null) return fail('missing-signal', ALGO.stages);
-  const features = stageFeatures(series, ref);
-  const alpha = forward(features.map(emission));
+  const rows = sortedUnique(samples);
+  const series = epochSeries(rows, onset, epochs);
+  if (!hasSignal(series)) return fail('missing-signal', ALGO.stages);
+  const features = stageFeatures(rows, series, onset, STAGE_MODEL.live.features, true);
+  const alpha = forward(emissions(STAGE_MODEL.live, features));
   const out: RecentStageEpoch[] = [];
   for (let k = Math.max(0, epochs - count); k < epochs; k++) {
     const a = alpha[k];
-    if (features[k] === null || a === undefined) continue;
+    if (features.scored[k] !== true || a === undefined) continue;
     out.push({
       t: onset + k * STAGE_EPOCH_S,
       stage: stageAt(argmax(a)),
