@@ -136,25 +136,25 @@ export class BackupFlow implements BackupActions {
         return { name, path: target.path, folderUri: target.folderUri, bytes: this.host.files.bytes(target.path), madeAt, contents };
       });
       if (done === null) this.setCopy({ kind: 'idle' }, 'no-room');
-      else this.setCopy({ kind: 'made', file: done, saved: false });
+      else this.setCopy({ kind: 'made', file: done, saved: false, shared: false });
     } catch {
       if (folderUri !== null) this.removeQuietly(folderUri);
       this.setCopy({ kind: 'idle' }, 'cannot-make');
     }
   }
 
-  private async handedOver(file: BackupFile): Promise<void> {
+  private async savedAway(file: BackupFile): Promise<void> {
     const { days, firstDay, lastDay } = file.contents;
     await this.host.noteBackup({ madeAt: file.madeAt, bytes: file.bytes, days, firstDay, lastDay }).catch(() => undefined);
     const { copy } = this.state;
-    if (copy.kind === 'made' && copy.file === file) this.setCopy({ kind: 'made', file, saved: true });
+    if (copy.kind === 'made' && copy.file === file) this.setCopy({ ...copy, saved: true });
   }
 
   async save(): Promise<void> {
     const { copy } = this.state;
     if (copy.kind !== 'made') return;
     const result = await this.host.files.save(copy.file).catch((): SaveResult => 'failed');
-    if (result === 'saved') await this.handedOver(copy.file);
+    if (result === 'saved') await this.savedAway(copy.file);
     else if (result === 'failed') this.setCopy(copy, 'cannot-save');
   }
 
@@ -166,7 +166,8 @@ export class BackupFlow implements BackupActions {
     } catch {
       return this.setCopy(copy, 'cannot-share');
     }
-    await this.handedOver(copy.file);
+    const now = this.state.copy;
+    if (now.kind === 'made' && now.file === copy.file) this.setCopy({ ...now, shared: true });
   }
 
   discardCopy(): void {

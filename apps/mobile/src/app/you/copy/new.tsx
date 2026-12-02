@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -20,6 +21,8 @@ export default function MakeCopyScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
   const { backup, backupActions } = useAppData();
+  const { then } = useLocalSearchParams<{ then?: string }>();
+  const forRestore = then === 'restore';
   const { copy, copyProblem } = backup.state;
   const [passphrase, setPassphrase] = useState('');
   const [repeated, setRepeated] = useState('');
@@ -66,9 +69,10 @@ export default function MakeCopyScreen() {
           detail={t(countKey(file.contents.days, 'make.ready.metaOne', 'make.ready.meta'), { days: file.contents.days, size })}
           testID="make-file"
         />
-        <AppText variant="body" soft>
-          {copy.saved ? t('make.ready.saved') : t('make.ready.body')}
+        <AppText variant="body" soft testID="make-ready-text">
+          {t(copy.saved ? 'make.ready.saved' : copy.shared ? 'make.ready.shared' : 'make.ready.body')}
         </AppText>
+        {forRestore && copy.saved ? <Button label={t('make.backToRestore')} onPress={() => router.back()} testID="make-back-restore" /> : null}
         {copyProblem === null ? null : (
           <AppText variant="label" color={colors.warning} testID="make-problem">
             {t(`make.problem.${copyProblem}`)}

@@ -25,7 +25,11 @@ export function CopyStrip({ firstDay, copy, onlyHere }: Props) {
   const label =
     copy === null
       ? t('copy.strip.labelNone', { from, to: today })
-      : t('copy.strip.label', { from, to: today, made: dayMonth(copy.madeDay, language), inCopy, onlyHere });
+      : [
+          t('copy.strip.label', { from, to: today }),
+          t(countKey(inCopy, 'copy.strip.inCopyOne', 'copy.strip.inCopy'), { made: dayMonth(copy.madeDay, language), count: inCopy }),
+          t(countKey(onlyHere, 'copy.strip.onlyHereOne', 'copy.strip.onlyHere'), { count: onlyHere }),
+        ].join(' ');
   return (
     <View style={{ gap: spacing.sm }} testID="copy-strip">
       <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ flexDirection: 'row', gap: 3, height: 28 }}>

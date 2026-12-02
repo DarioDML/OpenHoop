@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Pressable, View } from 'react-native';
 
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -18,11 +18,19 @@ interface PassphraseFieldProps {
   testID: string;
 }
 
-/** A passphrase box that can show what was typed; nothing is kept beyond the screen. */
+/** A passphrase box that can show what was typed until the app leaves the screen; password managers are kept out. */
 export function PassphraseField({ label, value, onChange, hint, error = false, testID }: PassphraseFieldProps) {
   const { t } = useT();
   const { colors } = useTheme();
   const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') setShown(false);
+    });
+    return () => subscription.remove();
+  }, []);
+
   return (
     <View style={{ gap: spacing.xs }}>
       <Field
@@ -33,7 +41,7 @@ export function PassphraseField({ label, value, onChange, hint, error = false, t
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="off"
-        textContentType="password"
+        textContentType="none"
         importantForAutofill="no"
         error={error}
         hint={hint}

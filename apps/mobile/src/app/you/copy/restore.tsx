@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { REPLACE_ALL_DATA, type DataSummary, type RestoreFailure } from '@/data/backup/state';
+import { daysOnlyHere } from '@/data/backup/view';
 import { useAppData } from '@/data/context';
 import { countKey, type TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -80,12 +81,6 @@ function RestoredView() {
   const { t, language } = useT();
   const { backup, backupActions } = useAppData();
   const note = backup.restored;
-  useEffect(
-    () => () => {
-      void backupActions.clearRestored();
-    },
-    [backupActions],
-  );
   if (note === null) return null;
   const range = note.firstDay !== null && note.lastDay !== null ? { from: dayMonth(note.firstDay, language), to: dayMonth(note.lastDay, language) } : null;
   return (
@@ -120,12 +115,16 @@ export default function RestoreScreen() {
   const { colors } = useTheme();
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const checking = mode === 'check';
-  const { backup, backupActions, storageProblem } = useAppData();
-  const { restore, restoreProblem, copy, copyProblem } = backup.state;
+  const { backup, backupActions, storageProblem, days } = useAppData();
+  const { restore, restoreProblem, copy } = backup.state;
   const [passphrase, setPassphrase] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [copyFirst, setCopyFirst] = useState(false);
-  const [askAgain, setAskAgain] = useState(false);
+  const holdsPassphrase = restore.kind === 'chosen' || restore.kind === 'confirm';
+
+  useEffect(() => {
+    if (!holdsPassphrase) setPassphrase('');
+  }, [holdsPassphrase]);
   const title = t(checking ? 'copyRestore.checkTitle' : 'copyRestore.title');
 
   if (backup.restored !== null && restore.kind === 'idle') {
@@ -167,8 +166,6 @@ export default function RestoreScreen() {
     );
   }
 
-  if (restore.kind === 'confirm' && restore.file.kind === 'encrypted' && passphrase === '' && !askAgain) setAskAgain(true);
-
   const picking = restore.kind === 'picking';
   const file = 'file' in restore ? restore.file : null;
   const chooseButton = (
@@ -179,7 +176,6 @@ export default function RestoreScreen() {
       onPress={() => {
         setPassphrase('');
         setConfirmed(false);
-        setAskAgain(false);
         void backupActions.choose();
       }}
       disabled={picking || restore.kind === 'inspecting'}
@@ -206,13 +202,10 @@ export default function RestoreScreen() {
     const canCopyFirst = encrypted && storageProblem === null && current !== null && current.days > 0;
     const copyReady = copy.kind === 'made' && copy.saved;
     const waitingForCopy = copyFirst && !copyReady;
-    const goRestore = async (): Promise<void> => {
-      if (waitingForCopy) {
-        if (copy.kind !== 'made') await backupActions.make(passphrase, passphrase);
-        return;
-      }
-      await backupActions.restore(encrypted ? passphrase : null, REPLACE_ALL_DATA);
-    };
+    const lost = daysOnlyHere(
+      days.map((record) => record.day),
+      contents.lastDay,
+    );
     const footer = checking ? (
       <Button
         label={t('copyRestore.done')}
@@ -224,10 +217,10 @@ export default function RestoreScreen() {
       />
     ) : (
       <Button
-        label={waitingForCopy ? t('copy.makeFirst') : t('copyRestore.go')}
-        variant={waitingForCopy ? 'primary' : 'danger'}
-        onPress={() => void goRestore()}
-        disabled={!confirmed || copy.kind === 'making' || (encrypted && passphrase === '')}
+        label={t('copyRestore.go')}
+        variant="danger"
+        onPress={() => void backupActions.restore(encrypted ? passphrase : null, REPLACE_ALL_DATA)}
+        disabled={!confirmed || waitingForCopy || copy.kind === 'making' || (encrypted && passphrase === '')}
         testID="restore-go"
       />
     );
@@ -241,7 +234,6 @@ export default function RestoreScreen() {
           </AppText>
         </View>
         {problemCard}
-        {encrypted && askAgain && !checking ? <PassphraseField label={t('copyRestore.passphrase')} value={passphrase} onChange={setPassphrase} testID="restore-passphrase" /> : null}
         <AppText variant="cardTitle">{t('copyRestore.changes')}</AppText>
         <CompareTable now={current} after={contents} />
         {checking ? null : (
@@ -250,29 +242,38 @@ export default function RestoreScreen() {
               <AppText variant="bodyStrong" color={colors.warning}>
                 {t('copyRestore.warn.title')}
               </AppText>
-              <AppText variant="body">{t(countKey(current?.days ?? 0, 'copyRestore.warn.bodyOne', 'copyRestore.warn.body'), { count: current?.days ?? 0 })}</AppText>
+              {current === null ? (
+                <AppText variant="body" testID="restore-warn-unreadable">
+                  {t('copyRestore.warn.unreadable')}
+                </AppText>
+              ) : (
+                <>
+                  <AppText variant="body">{t(countKey(current.days, 'copyRestore.warn.bodyOne', 'copyRestore.warn.body'), { count: current.days })}</AppText>
+                  <AppText variant="body" testID="restore-warn-lost">
+                    {lost === 0 ? t('copyRestore.warn.lostNone') : t(countKey(lost, 'copyRestore.warn.lostOne', 'copyRestore.warn.lost'), { count: lost })}
+                  </AppText>
+                </>
+              )}
               {pairAgain ? <AppText variant="body">{t('copyRestore.warn.pairAgain')}</AppText> : null}
             </Card>
             {canCopyFirst ? <CheckRow label={t('copyRestore.copyFirst')} subtitle={t('copyRestore.copyFirstBody')} checked={copyFirst} onChange={setCopyFirst} testID="restore-copy-first" /> : null}
-            {copyFirst && copy.kind === 'making' ? <BusyBar testID="restore-copy-busy" /> : null}
-            {copyFirst && copyProblem !== null ? (
-              <AppText variant="label" color={colors.warning} testID="restore-copy-problem">
-                {t(`make.problem.${copyProblem}`)}
-              </AppText>
-            ) : null}
-            {copyFirst && copy.kind === 'made' ? (
-              <View style={{ gap: spacing.sm }} testID="restore-copy-ready">
-                <AppText variant="body" soft>
-                  {copy.saved ? t('make.ready.saved') : t('make.ready.body')}
+            {copyFirst && copyReady ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }} testID="restore-copy-done">
+                <Icon name="check" size={18} color={colors.positive} />
+                <AppText variant="body" color={colors.positive} style={{ flex: 1, minWidth: 0 }}>
+                  {t('copyRestore.copyFirst.done')}
                 </AppText>
-                {copy.saved ? null : (
-                  <>
-                    <Button label={t('make.save')} icon="download" variant="secondary" onPress={() => void backupActions.save()} testID="restore-copy-save" />
-                    <Button label={t('make.share')} icon="share" variant="tertiary" onPress={() => void backupActions.share()} testID="restore-copy-share" />
-                  </>
-                )}
               </View>
             ) : null}
+            {copyFirst && !copyReady ? (
+              <Button
+                label={t(copy.kind === 'made' ? 'copyRestore.copyFirst.save' : 'copyRestore.copyFirst.make')}
+                variant="secondary"
+                onPress={() => router.push({ pathname: '/you/copy/new', params: { then: 'restore' } })}
+                testID="restore-copy-make"
+              />
+            ) : null}
+            {encrypted ? <PassphraseField label={t('copyRestore.passphrase')} value={passphrase} onChange={setPassphrase} testID="restore-passphrase" /> : null}
             <CheckRow label={t('copyRestore.confirm')} checked={confirmed} onChange={setConfirmed} testID="restore-confirm" />
           </>
         )}

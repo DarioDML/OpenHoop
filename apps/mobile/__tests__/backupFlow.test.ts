@@ -196,7 +196,7 @@ describe('making a copy', () => {
     expect(bench.removed).toEqual(['file://openhoop-backup-2027-01-15.ohbackup-folder']);
   });
 
-  it('counts as the last copy only once it was saved or shared, with what it held', async () => {
+  it('counts as the last copy only once it was saved, with what it held', async () => {
     const bench = await benchWith();
     await bench.flow.make(GOOD, GOOD);
     bench.saveResult = 'cancelled';
@@ -214,7 +214,7 @@ describe('making a copy', () => {
     expect(bench.last()).toMatchObject({ copy: { kind: 'made', saved: true }, copyProblem: null });
   });
 
-  it('can be shared instead, and says when that is not possible', async () => {
+  it('can be shared, which never counts as saved since the sheet does not say where it went', async () => {
     const bench = await benchWith();
     await bench.flow.make(GOOD, GOOD);
     bench.shareError = new Error('not available');
@@ -223,7 +223,12 @@ describe('making a copy', () => {
     expect(bench.noted).toEqual([]);
     bench.shareError = null;
     await bench.flow.share();
+    expect(bench.noted).toEqual([]);
+    expect(bench.last()).toMatchObject({ copy: { kind: 'made', saved: false, shared: true }, copyProblem: null });
+    bench.saveResult = 'saved';
+    await bench.flow.save();
     expect(bench.noted).toHaveLength(1);
+    expect(bench.last()).toMatchObject({ copy: { kind: 'made', saved: true, shared: true } });
   });
 
   it('removes the file when the wearer is done with it, and the older one when a new one is made', async () => {

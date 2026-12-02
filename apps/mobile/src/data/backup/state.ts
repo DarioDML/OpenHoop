@@ -36,7 +36,8 @@ export type CopyWork =
   | { kind: 'idle' }
   /** SQLCipher copies in one step, so there is no percentage, only what is being copied. */
   | { kind: 'making'; days: number }
-  | { kind: 'made'; file: BackupFile; saved: boolean };
+  /** Only a save counts: a share sheet does not say whether the file reached anywhere. */
+  | { kind: 'made'; file: BackupFile; saved: boolean; shared: boolean };
 
 export type RestoreWork =
   | { kind: 'idle' }

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import type { SyncAttempt } from '@/data/backgroundSync/log';
 import type { BackgroundSyncView } from '@/data/backgroundSync/view';
@@ -11,7 +12,7 @@ import { isIos } from '@/lib/platform';
 import { fixtureAppData, fixtureBackupActions, withAppData } from './support/appData';
 
 const mockWindow = { width: 412, height: 915, scale: 3, fontScale: 1 };
-const mockParams: { mode?: string } = {};
+const mockParams: { mode?: string; then?: string } = {};
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -58,6 +59,14 @@ function bandDevice() {
   return { ...fixtureAppData().device, name: 'Band' };
 }
 
+function daysFrom(first: number, count: number) {
+  const base = fixtureAppData().days[0];
+  if (base === undefined) throw new Error('the fixture has no days');
+  return Array.from({ length: count }, (_, i) => ({ ...base, day: `2026-02-${String(first + i).padStart(2, '0')}` }));
+}
+
+const MADE_FILE = { name: 'openhoop-copy.db', path: '/cache/a.db', folderUri: '', bytes: 2_000_000, madeAt: NOW_S, contents: { days: 40, firstDay: '2026-01-01', lastDay: '2026-02-09', lastSyncAt: null, workouts: 5 } };
+
 function sync(view: Partial<BackgroundSyncView>): BackgroundSyncView {
   return { available: true, on: true, lastSyncAt: null, last: null, failures: 0, nextTryAt: null, unrestrictedBattery: null, log: [], ...view };
 }
@@ -65,6 +74,7 @@ function sync(view: Partial<BackgroundSyncView>): BackgroundSyncView {
 beforeEach(() => {
   Object.assign(mockWindow, { width: 412, height: 915, fontScale: 1 });
   delete mockParams.mode;
+  delete mockParams.then;
   jest.mocked(router.push).mockClear();
   jest.mocked(router.back).mockClear();
   jest.mocked(router.replace).mockClear();
@@ -105,6 +115,20 @@ describe('copy page', () => {
     expect(screen.getByTestId('copy-restore')).toBeTruthy();
   });
 
+  it('says one day in the singular on the strip', async () => {
+    const backup = view({}, { lastCopy: { madeAt: NOW_S - DAY_S, bytes: 1_000_000, days: 1, firstDay: '2026-02-01', lastDay: '2026-02-01' } });
+    await render(withAppData(<CopyScreen />, 'en', { backup, days: daysFrom(1, 2) }));
+    expect(screen.getByLabelText(/holds 1 day\. 1 day is only on this phone\.$/)).toBeTruthy();
+    await screen.rerender(withAppData(<CopyScreen />, 'nl', { backup, days: daysFrom(1, 2) }));
+    expect(screen.getByLabelText(/bevat 1 dag\. 1 dag staat alleen op deze telefoon\.$/)).toBeTruthy();
+  });
+
+  it('says what a copy leaves out and that an unsaved copy goes at the next start', async () => {
+    await render(withAppData(<CopyScreen />));
+    expect(screen.getByTestId('copy-out')).toHaveTextContent(/If needed, you pair it again\./);
+    expect(screen.getByTestId('copy-lock')).toHaveTextContent(/A copy you do not save is deleted the next time OpenHoop starts\./);
+  });
+
   it('holds at 360 dp with font scale 1.3 in Dutch', async () => {
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
     await render(withAppData(<CopyScreen />, 'nl'));
@@ -139,14 +163,49 @@ describe('make a copy', () => {
   it('offers save, share and remove for a made copy', async () => {
     const save = jest.fn(async () => undefined);
     const discardCopy = jest.fn();
-    const file = { name: 'openhoop-copy.db', path: '/cache/a.db', folderUri: '', bytes: 2_000_000, madeAt: NOW_S, contents: { days: 40, firstDay: '2026-01-01', lastDay: '2026-02-09', lastSyncAt: null, workouts: 5 } };
-    await render(withAppData(<MakeCopyScreen />, 'en', { backup: view({ copy: { kind: 'made', file, saved: false }, copyProblem: 'cannot-save' }), backupActions: { ...fixtureBackupActions(), save, discardCopy } }));
+    await render(withAppData(<MakeCopyScreen />, 'en', { backup: view({ copy: { kind: 'made', file: MADE_FILE, saved: false, shared: false }, copyProblem: 'cannot-save' }), backupActions: { ...fixtureBackupActions(), save, discardCopy } }));
     expect(screen.getByTestId('make-file')).toHaveTextContent(/40 days/);
     expect(screen.getByTestId('make-problem')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('make-save'));
     expect(save).toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('make-remove'));
     expect(discardCopy).toHaveBeenCalled();
+  });
+
+  it('says a shared copy may not have arrived and does not call it saved', async () => {
+    await render(withAppData(<MakeCopyScreen />, 'en', { backup: view({ copy: { kind: 'made', file: MADE_FILE, saved: false, shared: true } }) }));
+    expect(screen.getByTestId('make-ready-text')).toHaveTextContent(/^Shared\. Check that it arrived\./);
+    expect(screen.queryByText('Saved. This is now your last copy.')).toBeNull();
+  });
+
+  it('goes back to the restore once the copy made for it is saved', async () => {
+    mockParams.then = 'restore';
+    await render(withAppData(<MakeCopyScreen />, 'en', { backup: view({ copy: { kind: 'made', file: MADE_FILE, saved: false, shared: true } }) }));
+    expect(screen.queryByTestId('make-back-restore')).toBeNull();
+    await screen.rerender(withAppData(<MakeCopyScreen />, 'en', { backup: view({ copy: { kind: 'made', file: MADE_FILE, saved: true, shared: true } }) }));
+    await fireEvent.press(screen.getByTestId('make-back-restore'));
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it('keeps password managers out and hides a shown passphrase when the app leaves the screen', async () => {
+    const listeners: ((state: AppStateStatus) => void)[] = [];
+    const addListener = jest.mocked(AppState.addEventListener);
+    const original = addListener.getMockImplementation();
+    addListener.mockImplementation((_type, listener) => {
+      listeners.push(listener);
+      return { remove: () => undefined };
+    });
+    try {
+      await render(withAppData(<MakeCopyScreen />));
+      const field = (): { secureTextEntry?: boolean; textContentType?: string; autoComplete?: string; importantForAutofill?: string } => screen.getByTestId('make-passphrase').props;
+      expect(field()).toMatchObject({ secureTextEntry: true, textContentType: 'none', autoComplete: 'off', importantForAutofill: 'no' });
+      await fireEvent.press(screen.getByTestId('make-passphrase-show'));
+      expect(field().secureTextEntry).toBe(false);
+      await act(async () => listeners.forEach((listener) => listener('background')));
+      expect(field().secureTextEntry).toBe(true);
+    } finally {
+      addListener.mockImplementation(original ?? (() => ({ remove: () => undefined })));
+    }
   });
 });
 
@@ -173,10 +232,12 @@ describe('put a copy back', () => {
   it('compares now and after and restores only after the confirmation', async () => {
     const restore = jest.fn(async () => undefined);
     const backup = view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current, pairAgain: true, otherPhone: true } });
-    await render(withAppData(<RestoreScreen />, 'en', { backup, backupActions: { ...fixtureBackupActions(), restore } }));
+    await render(withAppData(<RestoreScreen />, 'en', { backup, backupActions: { ...fixtureBackupActions(), restore }, days: daysFrom(1, 3) }));
     expect(within(screen.getByTestId('restore-row-days')).getByText('2')).toBeTruthy();
     expect(within(screen.getByTestId('restore-row-days')).getByText('30')).toBeTruthy();
-    expect(screen.getByTestId('restore-warn')).toHaveTextContent(/The 2 days that are here now go away/);
+    expect(screen.getByTestId('restore-warn')).toHaveTextContent(/The 2 days here now are replaced by what the copy holds\./);
+    expect(screen.getByTestId('restore-warn-lost')).toHaveTextContent('3 days synced after this copy was made are lost. The band only gives what it has not sent yet.');
+    expect(screen.getByTestId('restore-warn')).not.toHaveTextContent(/comes back/);
     expect(screen.getByTestId('restore-copy-first')).toBeTruthy();
     expect(screen.getByTestId('restore-go').props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(screen.getByTestId('restore-confirm'));
@@ -186,20 +247,57 @@ describe('put a copy back', () => {
     expect(restore).toHaveBeenCalledWith('river lantern orbit copper', REPLACE_ALL_DATA);
   });
 
-  it('makes a copy of this phone first when asked, with the restore passphrase', async () => {
+  it('says one lost day in the singular, and none when the copy is newest', async () => {
+    const backup = view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current, pairAgain: false, otherPhone: false } });
+    await render(withAppData(<RestoreScreen />, 'en', { backup, days: daysFrom(1, 1) }));
+    expect(screen.getByTestId('restore-warn-lost')).toHaveTextContent(/^1 day synced after this copy was made is lost\./);
+    await screen.rerender(withAppData(<RestoreScreen />, 'nl', { backup, days: [] }));
+    expect(screen.getByTestId('restore-warn-lost')).toHaveTextContent(/^Geen dag hier is nieuwer dan de kopie\./);
+  });
+
+  it('says the unreadable data here goes for good', async () => {
+    const backup = view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current: null, pairAgain: false, otherPhone: false } });
+    await render(withAppData(<RestoreScreen />, 'en', { backup, storageProblem: { kind: 'unavailable' } }));
+    expect(screen.getByTestId('restore-warn-unreadable')).toHaveTextContent(/removes it for good/);
+    expect(screen.queryByTestId('restore-copy-first')).toBeNull();
+  });
+
+  it('makes the copy of this phone on its own page and waits until it is saved', async () => {
     const make = jest.fn(async () => undefined);
     const restore = jest.fn(async () => undefined);
-    const backup = view({ restore: { kind: 'chosen', file: ENCRYPTED, needsPassphrase: true } });
     const actions = { ...fixtureBackupActions(), make, restore };
-    await render(withAppData(<RestoreScreen />, 'en', { backup, backupActions: actions }));
-    await fireEvent.changeText(screen.getByTestId('restore-passphrase'), 'river lantern orbit copper');
-    await screen.rerender(withAppData(<RestoreScreen />, 'en', { backup: view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current, pairAgain: false, otherPhone: false } }), backupActions: actions }));
+    const confirm = (copy: BackupState['copy']) => view({ copy, restore: { kind: 'confirm', file: ENCRYPTED, contents, current, pairAgain: false, otherPhone: false } });
+    await render(withAppData(<RestoreScreen />, 'en', { backup: confirm({ kind: 'idle' }), backupActions: actions }));
     await fireEvent.press(screen.getByTestId('restore-copy-first'));
     await fireEvent.press(screen.getByTestId('restore-confirm'));
-    expect(screen.getByTestId('restore-go')).toHaveTextContent('Make a copy');
+    await fireEvent.changeText(screen.getByTestId('restore-passphrase'), 'river lantern orbit copper');
+    expect(screen.getByTestId('restore-go').props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId('restore-copy-make')).toHaveTextContent('Make the copy of this phone');
+    await fireEvent.press(screen.getByTestId('restore-copy-make'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/you/copy/new', params: { then: 'restore' } });
+    expect(make).not.toHaveBeenCalled();
+
+    await screen.rerender(withAppData(<RestoreScreen />, 'en', { backup: confirm({ kind: 'made', file: MADE_FILE, saved: false, shared: true }), backupActions: actions }));
+    expect(screen.getByTestId('restore-copy-make')).toHaveTextContent('Save the copy of this phone');
+    expect(screen.getByTestId('restore-go').props.accessibilityState.disabled).toBe(true);
+
+    await screen.rerender(withAppData(<RestoreScreen />, 'en', { backup: confirm({ kind: 'made', file: MADE_FILE, saved: true, shared: true }), backupActions: actions }));
+    expect(screen.getByTestId('restore-copy-done')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('restore-go'));
-    expect(make).toHaveBeenCalledWith('river lantern orbit copper', 'river lantern orbit copper');
-    expect(restore).not.toHaveBeenCalled();
+    expect(restore).toHaveBeenCalledWith('river lantern orbit copper', REPLACE_ALL_DATA);
+  });
+
+  it('forgets the passphrase once the file was opened, and asks for it again to put it back', async () => {
+    const actions = fixtureBackupActions();
+    await render(withAppData(<RestoreScreen />, 'en', { backup: view({ restore: { kind: 'chosen', file: ENCRYPTED, needsPassphrase: true } }), backupActions: actions }));
+    await fireEvent.changeText(screen.getByTestId('restore-passphrase'), 'river lantern orbit copper');
+    await screen.rerender(withAppData(<RestoreScreen />, 'en', { backup: view({ restore: { kind: 'inspecting', file: ENCRYPTED } }), backupActions: actions }));
+    await screen.rerender(withAppData(<RestoreScreen />, 'en', { backup: view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current, pairAgain: false, otherPhone: false } }), backupActions: actions }));
+    expect(screen.getByTestId('restore-passphrase').props.value).toBe('');
+    await fireEvent.changeText(screen.getByTestId('restore-passphrase'), 'river lantern orbit copper');
+    await screen.rerender(withAppData(<RestoreScreen />, 'en', { backup: view({ restore: { kind: 'idle' } }), backupActions: actions }));
+    await screen.rerender(withAppData(<RestoreScreen />, 'en', { backup: view({ restore: { kind: 'chosen', file: ENCRYPTED, needsPassphrase: true } }), backupActions: actions }));
+    expect(screen.getByTestId('restore-passphrase').props.value).toBe('');
   });
 
   it('only checks a copy in check mode', async () => {
@@ -219,6 +317,8 @@ describe('put a copy back', () => {
     expect(screen.getByTestId('restore-back')).toHaveTextContent(/Your data is back/);
     await fireEvent.press(screen.getByTestId('restore-todo-pair'));
     expect(router.push).toHaveBeenCalledWith('/onboarding/pair');
+    await fireEvent.press(screen.getByTestId('restore-todo-strava'));
+    expect(clearRestored).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('restore-today'));
     expect(clearRestored).toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith('/');
@@ -283,6 +383,22 @@ describe('sync by itself', () => {
     await render(withAppData(<AutoSyncCard />, 'en', { settings: bandSettings(), device: bandDevice(), backgroundSync: sync({ log }) }));
     expect(screen.getAllByTestId('sync-strip-sync')).toHaveLength(2);
     expect(screen.getByTestId('sync-strip-gap-note')).toHaveTextContent(/Bluetooth was off on this phone\. The band kept everything and sent it at/);
+  });
+
+  it('does not claim to sync by itself without a band, or before it is paired again', async () => {
+    const openBatterySettings = jest.fn(() => true);
+    const actions = { set: async () => true, openBatterySettings, checkBand: async () => ({ permission: true, bluetoothOn: true, paired: true, unrestrictedBattery: false, problem: null }) };
+    const unpaired = { ...fixtureAppData().device, name: null, model: null };
+    await render(withAppData(<AutoSyncCard />, 'en', { settings: bandSettings(), device: unpaired, backgroundSync: sync({ last: { at: NOW_S - HOUR_S, outcome: { kind: 'skipped', reason: 'no-band' } } }), backgroundSyncActions: actions }));
+    expect(screen.getByText('Syncs when you open the app')).toBeTruthy();
+    expect(screen.getByTestId('auto-sync-waiting')).toHaveTextContent('No band is paired.');
+    expect(screen.queryByTestId('auto-sync-skip')).toBeNull();
+    expect(screen.getByTestId('auto-sync-toggle').props.value).toBe(true);
+    expect(screen.queryByTestId('auto-sync-battery')).toBeNull();
+
+    await screen.rerender(withAppData(<AutoSyncCard />, 'en', { settings: bandSettings(), device: bandDevice(), backup: view({}, { pairAgain: true }), backgroundSync: sync({}), backgroundSyncActions: actions }));
+    expect(screen.getByTestId('auto-sync-waiting')).toHaveTextContent('The band has to be paired on this phone again.');
+    expect(screen.getByText('Syncs when you open the app')).toBeTruthy();
   });
 
   it('shows nothing for demo data', async () => {

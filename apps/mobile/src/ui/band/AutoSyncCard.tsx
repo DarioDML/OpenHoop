@@ -123,21 +123,23 @@ function Check({ ok, text, testID }: { ok: boolean; text: string; testID: string
   );
 }
 
-function lastLine(view: BackgroundSyncView, t: (key: TranslationKey, params?: Record<string, string | number>) => string): string | null {
+function lastLine(view: BackgroundSyncView, waiting: SkipReason | null, t: (key: TranslationKey, params?: Record<string, string | number>) => string): string | null {
   const last = view.last;
-  if (last === null || last.outcome.kind !== 'skipped' || last.outcome.reason === 'recent' || last.outcome.reason === 'off') return null;
+  if (last === null || last.outcome.kind !== 'skipped' || last.outcome.reason === 'recent' || last.outcome.reason === 'off' || last.outcome.reason === waiting) return null;
   return t('autoSync.lastSkip', { time: clock(last.at), reason: t(reasonKey(last.outcome.reason)) });
 }
 
 /** Whether and how the band syncs without being asked, with the last day of tries and what may stop them. */
 export function AutoSyncCard() {
   const { t } = useT();
-  const { backgroundSync, backgroundSyncActions, settings, device } = useAppData();
+  const { backgroundSync, backgroundSyncActions, settings, device, backup } = useAppData();
   const [checks, setChecks] = useState<BandChecks | null>(null);
   const nowS = Math.floor(Date.now() / 1000);
   const android = backgroundSync.available;
   const realBand = settings.dataSource === 'band' && bandPaired(device);
   const on = android && backgroundSync.on;
+  const waiting: SkipReason | null = !on ? null : !realBand ? 'no-band' : backup.pairAgain ? 'pair-again' : null;
+  const running = on && waiting === null;
 
   useEffect(() => {
     if (!android || !realBand) return undefined;
@@ -164,13 +166,13 @@ export function AutoSyncCard() {
   const lastSync = [...backgroundSync.log].reverse().find(brought) ?? null;
   const lastText =
     lastSync === null ? t('autoSync.never') : t(countKey(lastSync.samples, 'autoSync.lastOne', 'autoSync.last'), { time: clock(lastSync.at), count: lastSync.samples });
-  const skip = lastLine(backgroundSync, t);
-  const body = android ? (on ? 'autoSync.body.on' : 'autoSync.body.off') : isIos() ? 'autoSync.body.ios' : 'autoSync.body.off';
+  const skip = lastLine(backgroundSync, waiting, t);
+  const body = android ? (running ? 'autoSync.body.on' : 'autoSync.body.off') : isIos() ? 'autoSync.body.ios' : 'autoSync.body.off';
   return (
     <Card style={{ gap: spacing.md }} testID="auto-sync">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <AppText variant="cardTitle">{t(on ? 'autoSync.title.on' : 'autoSync.title.off')}</AppText>
+          <AppText variant="cardTitle">{t(running ? 'autoSync.title.on' : 'autoSync.title.off')}</AppText>
           <AppText variant="label" muted testID="auto-sync-last">
             {lastText}
           </AppText>
@@ -180,13 +182,18 @@ export function AutoSyncCard() {
       <AppText variant="body" soft testID="auto-sync-body">
         {t(body)}
       </AppText>
+      {waiting === null ? null : (
+        <AppText variant="label" soft testID="auto-sync-waiting">
+          {t(reasonKey(waiting))}
+        </AppText>
+      )}
       <SyncStrip log={backgroundSync.log} nowS={nowS} />
       {skip === null ? null : (
         <AppText variant="label" soft testID="auto-sync-skip">
           {skip}
         </AppText>
       )}
-      {on && backgroundSync.nextTryAt !== null && backgroundSync.nextTryAt > nowS ? (
+      {running && backgroundSync.nextTryAt !== null && backgroundSync.nextTryAt > nowS ? (
         <AppText variant="label" soft testID="auto-sync-next">
           {t('autoSync.next', { time: clock(backgroundSync.nextTryAt) })}
         </AppText>
@@ -201,7 +208,7 @@ export function AutoSyncCard() {
           )}
         </View>
       ) : null}
-      {android && on && checks?.unrestrictedBattery !== true ? (
+      {running && checks?.unrestrictedBattery !== true ? (
         <View style={{ gap: spacing.sm }} testID="auto-sync-battery">
           <AppText variant="label" soft>
             {t('autoSync.battery.note')}
