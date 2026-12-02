@@ -75,5 +75,8 @@
   "find.kw.term.bodyAge": "fitheidsleeftijd fenotypische leeftijd verouderingstempo",
   "find.kw.term.vo2max": "vo2 max conditie aerobe fitheid vo2max",
   "find.kw.term.sessionLoad": "sessiebelasting rpe kracht",
-  "find.kw.term.level": "niveau badges"
+  "find.kw.term.level": "niveau badges",
+  "find.kw.term.latency": "latentie inslaaplatentie inslapen in slaap vallen",
+  "find.kw.term.disturbances": "onderbrekingen ontwaken wakker geworden",
+  "find.kw.term.restorative": "herstellend diep rem herstellende slaap"
 }
