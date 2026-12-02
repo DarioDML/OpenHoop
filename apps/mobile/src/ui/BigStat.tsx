@@ -24,7 +24,7 @@ export function BigStatTile({ label, value, unit, missing, chip = null, caption,
       accessible
       accessibilityLabel={[label, value === null ? missing : `${value}${unit === undefined ? '' : ` ${unit}`}`, chip?.label, caption].filter((part): part is string => typeof part === 'string' && part.length > 0).join(', ')}
       style={{ flex: 1, minWidth: 0, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, paddingTop: 18, gap: 10 }}>
-      <WordFitText variant="capSmall" muted numberOfLines={2}>
+      <WordFitText variant="name" numberOfLines={2}>
         {label}
       </WordFitText>
       {value === null ? (

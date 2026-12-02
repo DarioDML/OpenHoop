@@ -5,7 +5,7 @@ import { useT } from '@/i18n/useT';
 import { AppText, WordFitText } from './AppText';
 import { Chip } from './Chip';
 import { Icon, type IconName } from './Icon';
-import { fonts, radius, spacing, useTheme } from './theme';
+import { fonts, radius, spacing, typeScale, useTheme } from './theme';
 
 interface ButtonProps {
   label: string;
@@ -59,7 +59,7 @@ export function Button({ label, onPress, variant = 'primary', disabled = false, 
         style,
       ]}>
       {icon ? <Icon name={icon} color={foreground} size={18} strokeWidth={2} /> : null}
-      <AppText variant="capLarge" color={foreground} style={{ flexShrink: 1, textAlign: 'center' }}>
+      <AppText variant="action" color={foreground} style={{ flexShrink: 1, textAlign: 'center' }}>
         {label}
       </AppText>
     </Pressable>
@@ -140,7 +140,7 @@ export function Field({ label, hint, error = false, suffix, style, ...rest }: Fi
   const { t } = useT();
   return (
     <View style={{ gap: 6 }}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="label" muted>
         {label}
       </AppText>
       <View style={{ justifyContent: 'center' }}>
@@ -159,7 +159,7 @@ export function Field({ label, hint, error = false, suffix, style, ...rest }: Fi
               color: colors.text,
               paddingHorizontal: 14,
               paddingRight: suffix ? 56 : 14,
-              fontSize: 16,
+              fontSize: typeScale.lead.fontSize,
               fontFamily: fonts.regular,
             },
             style,

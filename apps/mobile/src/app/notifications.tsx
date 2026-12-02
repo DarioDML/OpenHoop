@@ -114,12 +114,12 @@ function Group({
   return (
     <View testID={testID}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
-        <AppText variant="capLarge" muted accessibilityRole="header">
+        <AppText variant="section" accessibilityRole="header">
           {title}
         </AppText>
         {action === undefined ? null : (
           <Pressable testID="mark-all-read" accessibilityRole="button" onPress={action.onPress} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <AppText variant="cap" muted>
+            <AppText variant="link">
               {action.label}
             </AppText>
           </Pressable>
@@ -185,7 +185,7 @@ export default function NotificationsScreen() {
           {markAll === undefined ? null : (
             <View style={{ alignItems: 'flex-end' }}>
               <Pressable testID="mark-all-read" accessibilityRole="button" onPress={markAll.onPress} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
-                <AppText variant="cap" muted>
+                <AppText variant="link">
                   {markAll.label}
                 </AppText>
               </Pressable>

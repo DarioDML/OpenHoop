@@ -120,7 +120,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
 
       <BedWakeChart slice={slice} />
 
-      <AppText variant="capLarge" muted accessibilityRole="header">
+      <AppText variant="section" accessibilityRole="header">
         {t('sleepTrends.more')}
       </AppText>
       <TrendCard testID="asleep" title={termName('asleep', t)} slice={slice} pick={(d) => (d.sleep.asleepS === null ? null : d.sleep.asleepS / 3600)} decimals={1} minSpan={2} level={PARITY.sleep} color={colors.metric.sleep} unit="h" />

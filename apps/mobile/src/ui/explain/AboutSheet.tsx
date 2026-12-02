@@ -53,7 +53,7 @@ function FactsCard({ facts }: { facts: ExplainFacts }): ReactElement {
   return (
     <Card style={{ gap: 0, paddingVertical: 2 }} testID="about-facts">
       {facts.heading === null ? null : (
-        <AppText variant="capSmall" muted style={{ paddingTop: spacing.md, paddingBottom: spacing.xs }}>
+        <AppText variant="cardTitle" style={{ paddingTop: spacing.md, paddingBottom: spacing.xs }}>
           {facts.heading}
         </AppText>
       )}
@@ -61,7 +61,7 @@ function FactsCard({ facts }: { facts: ExplainFacts }): ReactElement {
         const divider = i < facts.rows.length - 1 ? { borderBottomWidth: 1, borderBottomColor: colors.border } : null;
         return facts.layout === 'stacked' ? (
           <View key={row.label} testID={`about-fact-${i}`} style={[{ gap: spacing.xs, paddingVertical: spacing.md }, divider]}>
-            <AppText variant="capSmall" muted>
+            <AppText variant="label" muted>
               {row.label}
             </AppText>
             <Num size={28}>{row.value}</Num>
@@ -310,7 +310,7 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           {spec.lists.map((list) => (
             <Card key={list.title} style={{ flex: 1, gap: spacing.sm }}>
-              <AppText variant="capSmall" muted>
+              <AppText variant="name">
                 {t(list.title)}
               </AppText>
               <AppText variant="body" soft>
@@ -338,12 +338,12 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
         </View>
       )}
       <Pressable accessibilityRole="link" onPress={() => go({ pathname: '/coach', params: { term: target.term } })} testID="about-coach" style={{ minHeight: 44, justifyContent: 'center' }}>
-        <AppText variant="cap" muted>
+        <AppText variant="link">
           {t('explain.askCoach')}
         </AppText>
       </Pressable>
       <Pressable accessibilityRole="link" onPress={() => go('/settings/terms')} testID="about-all-terms" style={{ minHeight: 44, justifyContent: 'center' }}>
-        <AppText variant="cap" muted>
+        <AppText variant="link">
           {t('explain.allTerms')}
         </AppText>
       </Pressable>

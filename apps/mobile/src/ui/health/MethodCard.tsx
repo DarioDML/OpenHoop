@@ -21,7 +21,7 @@ export function MethodCard({ title, lines, level, basis, testID }: Props) {
   const { t } = useT();
   return (
     <Card testID={testID}>
-      <AppText variant="capLarge" muted>
+      <AppText variant="cardTitle">
         {title}
       </AppText>
       {lines.map((line) => (

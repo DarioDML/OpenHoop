@@ -4,7 +4,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { useT } from '@/i18n/useT';
 import { zoneTitle } from '@/lib/timeZones';
 import { AppText } from '@/ui/AppText';
-import { fonts, radius, spacing, useTheme } from '@/ui/theme';
+import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 
 const MAX_VISIBLE = 8;
 
@@ -31,7 +31,7 @@ export function ZonePicker({ label, value, options, onChange, testID }: Props) {
 
   return (
     <View style={{ gap: 6 }}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="label" muted>
         {label}
       </AppText>
       <Pressable
@@ -72,7 +72,7 @@ export function ZonePicker({ label, value, options, onChange, testID }: Props) {
               backgroundColor: colors.surfaceAlt,
               color: colors.text,
               paddingHorizontal: 14,
-              fontSize: 16,
+              fontSize: typeScale.lead.fontSize,
               fontFamily: fonts.regular,
             }}
           />

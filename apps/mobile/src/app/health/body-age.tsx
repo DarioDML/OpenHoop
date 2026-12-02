@@ -70,7 +70,7 @@ function fitnessReason(t: TFunction, view: FitnessAgeView): string {
 function CardHeader({ title }: { title: string }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-      <AppText variant="capLarge" muted>
+      <AppText variant="cardTitle">
         {title}
       </AppText>
       <ParityBadge level={PARITY.bodyAge} />
@@ -248,7 +248,7 @@ function PaceCard({ pace }: { pace: PaceOfAging }) {
   return (
     <Card testID="body-age-pace">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
-        <AppText variant="capLarge" muted style={{ flexShrink: 1 }}>
+        <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
           {t('health.bodyAge.pace.title')}
         </AppText>
         {pace.ok ? (
@@ -307,7 +307,7 @@ function Hero({ headline }: { headline: BodyAgeHeadline }) {
             {missing}
           </AppText>
         )}
-        <AppText variant="capLarge" style={{ marginTop: spacing.xs }}>
+        <AppText variant="cardTitle" style={{ marginTop: spacing.xs }}>
           {termName('bodyAge', t)}
         </AppText>
       </DotCloud>
@@ -331,7 +331,7 @@ function Contributors({ list, onOpen }: { list: readonly Contributor[]; onOpen: 
   const text = { t, language, units };
   return (
     <View style={{ gap: spacing.sm }}>
-      <AppText variant="capLarge" muted style={{ marginTop: spacing.sm }}>
+      <AppText variant="section" style={{ marginTop: spacing.sm }}>
         {t('health.bodyAge.contributors', { count: list.length, weeks: CONTRIBUTOR_WINDOW_DAYS / 7 })}
       </AppText>
       <ListGroup>

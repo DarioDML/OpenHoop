@@ -241,10 +241,16 @@ export const typeScale = {
   h1: { fontSize: 30, lineHeight: 35, fontWeight: '600' },
   value: { fontSize: 26, lineHeight: 32, fontWeight: '700' },
   display: { fontSize: 44, lineHeight: 50, fontWeight: '700' },
-  cap: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 1.7, textTransform: 'uppercase' },
-  capSmall: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 1.5, textTransform: 'uppercase' },
-  capLarge: { fontSize: 13, lineHeight: 18, fontWeight: '600', letterSpacing: 1.8, textTransform: 'uppercase' },
-  screenTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: 2.7, textTransform: 'uppercase' },
+  section: { fontSize: 22, lineHeight: 28, fontWeight: '600' },
+  sheetHeading: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
+  name: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  link: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  action: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  micro: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
+  mono: { fontSize: 12, lineHeight: 18, fontWeight: '400' },
+  screenTitle: { fontSize: 22, lineHeight: 28, fontWeight: '600' },
+  ringLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 1.7, textTransform: 'uppercase' },
+  ringCaption: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 1.5, textTransform: 'uppercase' },
 } as const satisfies Record<string, TypeStyle>;
 
 export type TypeVariant = keyof typeof typeScale;
@@ -261,10 +267,16 @@ export const maxFontScale: Readonly<Record<TypeVariant, number>> = {
   h1: 1.5,
   value: 1.4,
   display: 1.3,
-  cap: 1.4,
-  capSmall: 1.4,
-  capLarge: 1.4,
+  section: 1.5,
+  sheetHeading: 1.5,
+  name: 1.8,
+  link: 1.6,
+  action: 1.5,
+  micro: 1.3,
+  mono: 2,
   screenTitle: 1.4,
+  ringLabel: 1.4,
+  ringCaption: 1.4,
 };
 
 export interface Theme {

@@ -293,7 +293,7 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
           <StatChips stats={stats} />
         </View>
       }>
-      <AppText variant="capLarge" muted style={{ marginTop: spacing.sm }}>
+      <AppText variant="section" style={{ marginTop: spacing.sm }}>
         {t('evening.keyBehaviours')}
       </AppText>
       <View style={{ backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 4, paddingHorizontal: spacing.lg }} testID="card-behaviours">

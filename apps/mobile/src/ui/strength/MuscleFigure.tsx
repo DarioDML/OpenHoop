@@ -5,7 +5,7 @@ import Svg, { Circle, Rect, Text as SvgText } from 'react-native-svg';
 
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
-import { spacing, useTheme } from '@/ui/theme';
+import { spacing, typeScale, useTheme } from '@/ui/theme';
 
 interface Region {
   x: number;
@@ -83,8 +83,8 @@ export function MuscleFigure({ intensity, summary, testID }: Props): ReactElemen
         />
       );
     }),
-    <SvgText key={`${label}-label`} x={center} y={194} textAnchor="middle" fill={colors.textMuted} fontSize={10} letterSpacing={1.2}>
-      {label.toUpperCase()}
+    <SvgText key={`${label}-label`} x={center} y={194} textAnchor="middle" fill={colors.textMuted} fontSize={typeScale.micro.fontSize}>
+      {label}
     </SvgText>,
   ];
   return (

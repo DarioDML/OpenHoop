@@ -148,7 +148,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
 
       <Card testID="load-zones" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="cap" muted testID="load-zones-title" style={{ flexShrink: 1 }}>
+          <AppText variant="cardTitle" testID="load-zones-title" style={{ flexShrink: 1 }}>
             {t(today.isToday ? 'loadScreen.zones.title' : 'loadScreen.zones.titleDay')}
           </AppText>
           <AppText variant="caption" muted>
@@ -174,7 +174,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           onPress={() => router.push(withDayParam('/health/heart-rate', pastDay))}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44, opacity: pressed ? 0.7 : 1 })}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 }}>
-            <AppText variant="cap" muted style={{ flexShrink: 1 }}>
+            <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
               {termName('heartRate', t)}
             </AppText>
             <Icon name="chevronRight" color={colors.textMuted} size={12} />
@@ -208,7 +208,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
       <LoadTrendCard days={days} index={index} today={isLatest} />
 
       <Card testID="load-history" style={{ gap: spacing.md }}>
-        <AppText variant="cap" muted>
+        <AppText variant="cardTitle">
           {t('load.history')}
         </AppText>
         <BarChart

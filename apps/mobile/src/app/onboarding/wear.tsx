@@ -105,7 +105,7 @@ export default function WearGuideScreen() {
                 opacity: pressed ? 0.85 : 1,
               })}>
               <PlaceArt place={item.place} />
-              <AppText variant="bodyStrong" style={{ fontSize: 14, textAlign: 'center' }}>
+              <AppText variant="bodyStrong" style={{ textAlign: 'center' }}>
                 {t(item.title)}
               </AppText>
               <AppText variant="caption" muted style={{ textAlign: 'center' }}>
@@ -117,7 +117,7 @@ export default function WearGuideScreen() {
       </View>
       {picked === 'garment' ? (
         <View style={{ gap: spacing.sm }} testID="wear-garment-where">
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('onboarding.wear.garmentWhere')}
           </AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>

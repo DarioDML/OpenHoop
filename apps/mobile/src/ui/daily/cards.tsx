@@ -85,7 +85,7 @@ function TileLine({
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       {icon}
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="cap" color={titleColor} testID={testID}>
+        <AppText variant="name" color={titleColor} testID={testID}>
           {title}
         </AppText>
         <AppText variant="label" muted numeric testID={detailTestID}>
@@ -110,7 +110,7 @@ export function VitalsCard({ days, index, big = false }: TileCardProps) {
   const style = tile(colors, allIn ? 'check' : 'alert', allIn ? 'positive' : 'warning');
   return (
     <Card href={vitalsHref(pastDayOf(days, index))} testID="card-vitals" accessibilityLabel={t('home.vitals')} style={[halfCard(compact), { gap: 12 }]}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="name">
         {t('home.vitals')} ›
       </AppText>
       {summary.measured > 0 && big ? (
@@ -204,7 +204,7 @@ export function StressCard({ days, index, big = false }: TileCardProps) {
         <Pressable accessibilityRole="button" testID="stress-tile-why" onPress={() => why(target)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <IconTile tile={tile(colors, 'clock')} />
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="cap" muted testID="stress-tile-reason">
+            <AppText variant="name" testID="stress-tile-reason">
               {t('stress.notYet')}
             </AppText>
             <AppText variant="label" muted>
@@ -253,12 +253,12 @@ export function MorningBriefCard({ days, index }: DayProps) {
         </AppText>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <AppText variant="cap" color={colors.purple}>
+        <AppText variant="link" color={colors.purple}>
           {t('home.readMore')} →
         </AppText>
         {evening ? (
           <Pressable accessibilityRole="link" onPress={() => router.push('/brief?slot=morning')} hitSlop={8} testID="card-brief-morning" style={{ minHeight: 44, justifyContent: 'center' }}>
-            <AppText variant="cap" muted>
+            <AppText variant="link">
               {t('home.brief')}
             </AppText>
           </Pressable>
@@ -328,7 +328,7 @@ function ActionButton({ label, href, filled, testID }: ActionButtonProps) {
         backgroundColor: filled ? colors.primary : 'transparent',
         opacity: pressed ? 0.8 : 1,
       })}>
-      <AppText variant="cap" color={filled ? colors.primaryOn : colors.text} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 13 }}>
+      <AppText variant="action" color={filled ? colors.primaryOn : colors.text} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}
       </AppText>
     </Pressable>
@@ -370,7 +370,7 @@ function DayRow({ icon, iconColor, tileColor, value, title, span, fraction, barC
         </Num>
       </View>
       <View style={{ flex: 1, gap: 6, minWidth: 0 }} testID={testID === undefined ? undefined : `${testID}-body`}>
-        <AppText variant="cap" style={{ fontSize: 13 }} testID={testID === undefined ? undefined : `${testID}-title`}>
+        <AppText variant="name" testID={testID === undefined ? undefined : `${testID}-title`}>
           {title}
         </AppText>
         <AppText variant="label" muted numeric testID={testID === undefined ? undefined : `${testID}-span`}>
@@ -498,7 +498,7 @@ function WeekRow({ label, a11y, children, value, met, caption, minMiddle = weekD
         style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 28 }}
         onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
         testID={`${testID}-row`}>
-        <AppText variant="cap" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ width: WEEK_LABEL_DP }}>
+        <AppText variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ width: WEEK_LABEL_DP }}>
           {label}
         </AppText>
         <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
@@ -645,7 +645,7 @@ export function AlarmCard({ testID, onPress }: { testID: string; onPress?: () =>
   const { t } = useT();
   return (
     <Card href={onPress === undefined ? '/sleep/tonight?section=alarm' : undefined} onPress={onPress} testID={testID} accessibilityLabel={t('home.alarm')} style={{ flex: 1, gap: 6 }}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="name">
         {`${t('home.alarm')} ›`}
       </AppText>
       <AlarmSummary testID={testID} />
@@ -675,7 +675,7 @@ export function TonightCard({ days, index }: DayProps) {
           onPress={() => router.push('/sleep/tonight')}
           style={{ flex: 1, gap: 6 }}
           testID="tonight-planner">
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('home.bedtime')}
           </AppText>
           {bedtime ? (
@@ -694,7 +694,7 @@ export function TonightCard({ days, index }: DayProps) {
           onPress={() => router.push('/sleep/tonight?section=alarm')}
           style={{ flex: 1, gap: 6 }}
           testID="tonight-alarm">
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('home.alarm')}
           </AppText>
           {value.time === null ? (

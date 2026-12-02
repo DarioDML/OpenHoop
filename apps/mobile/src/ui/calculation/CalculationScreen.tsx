@@ -80,7 +80,7 @@ function StatBlock({ label, text, last }: { label: string; text: StatText; last:
   const { colors } = useTheme();
   return (
     <View style={{ gap: spacing.xs, paddingVertical: 14, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border }}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="label" muted>
         {label}
       </AppText>
       <Num size={28}>{text.title}</Num>
@@ -131,7 +131,7 @@ function Nights({ metric, points, names, today, ctx }: NightsProps): ReactElemen
   const { t, language } = ctx;
   return (
     <View testID="calc-nights" style={{ gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md }}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="label" muted>
         {t('calc.night.title')}
       </AppText>
       {recentNights(points, RECENT_NIGHTS).map((point) => (
@@ -302,10 +302,10 @@ export function CalculationScreen({ metric }: Props): ReactElement {
     <>
       <TopBar title={t('calc.screen.title')} />
       <View style={{ gap: spacing.md }}>
-        <AppText variant="capLarge" soft>
+        <AppText variant="label" soft>
           {metricName}
         </AppText>
-        <AppText variant="h1" accessibilityRole="header" style={{ fontSize: 24, lineHeight: 29 }}>
+        <AppText variant="title" accessibilityRole="header">
           {t('calc.screen.heading', { metric: metricName })}
         </AppText>
         <AppText variant="label" soft>
@@ -346,7 +346,7 @@ export function CalculationScreen({ metric }: Props): ReactElement {
           </View>
         </View>
       ) : null}
-      <AppText variant="capLarge" muted>
+      <AppText variant="section">
         {t('calc.list.title')}
       </AppText>
       {options.map((option) => (
@@ -355,7 +355,7 @@ export function CalculationScreen({ metric }: Props): ReactElement {
       <View
         testID="calc-range"
         style={{ flexDirection: compact ? 'column' : 'row', alignItems: compact ? 'stretch' : 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.sm }}>
-        <AppText variant="capLarge" muted>
+        <AppText variant="section">
           {t('calc.range.title')}
         </AppText>
         <View accessibilityLabel={t('calc.range.label')} style={compact ? undefined : { width: 200 }}>

@@ -56,7 +56,7 @@ function CaloriesRange({ slots }: { slots: readonly Slot[] }): ReactElement {
   return (
     <>
       <Card testID="calories-days" style={{ gap: spacing.md }}>
-        <AppText variant="cap" muted>
+        <AppText variant="cardTitle">
           {t('training.calories.days')}
         </AppText>
         <BarChart
@@ -66,7 +66,7 @@ function CaloriesRange({ slots }: { slots: readonly Slot[] }): ReactElement {
           endLabel={formatShortDay(slots[slots.length - 1]?.day ?? '', language)}
         />
       </Card>
-      <AppText variant="cap" muted>
+      <AppText variant="section">
         {t('training.calories.average')}
       </AppText>
       <StatRow>

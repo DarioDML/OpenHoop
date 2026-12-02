@@ -86,7 +86,7 @@ export function ActivityRecoveryCard({ days, start, end, type, zoneSeconds }: Pr
       : { label: t('hrr.sheet.average'), value: t('hrr.sheet.averageLater', { min: RECOVERY_TREND_MIN }), sub: t('hrr.sheet.averageLaterSub', { count: summary.count }), testID: 'detail-hrr-sheet-average' };
   return (
     <Card testID="detail-hrr" style={{ gap: spacing.md }}>
-      <MetricName target={target} variant="cap" accessibilityLabel={t('hrr.about')} onPress={() => setOpen(true)} testID="detail-hrr-name" />
+      <MetricName target={target} variant="cardTitle" accessibilityLabel={t('hrr.about')} onPress={() => setOpen(true)} testID="detail-hrr-name" />
       {event !== null && at1 !== null && at2 !== null ? (
         <>
           <RecoveryValues peakHr={event.peakHr} hrr60={event.hrr60} hrr120={event.hrr120} testID="detail-hrr" />

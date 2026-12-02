@@ -261,7 +261,7 @@ export default function HealthScreen() {
             onPress={() => explain.about({ term: 'normalRange', index: anchor, shown: null })}
             testID="health-vitals-title"
             style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-            <AppText variant="capLarge" muted style={{ flexShrink: 1 }}>
+            <AppText variant="section" style={{ flexShrink: 1 }}>
               {vitalsTitle}
             </AppText>
             <Icon name="info" color={colors.textMuted} size={14} />

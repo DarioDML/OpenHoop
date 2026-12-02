@@ -95,7 +95,7 @@ export default function BiomarkerScreen() {
       testID="health-biomarker"
       hero={
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="capLarge" muted testID="biomarker-name">
+          <AppText variant="label" muted testID="biomarker-name">
             {latestEntry === undefined ? name : `${name} · ${formatShortDay(latestEntry.day, language)}`}
           </AppText>
           {shownValue === null ? null : (
@@ -111,7 +111,7 @@ export default function BiomarkerScreen() {
         </View>
       }>
       <Card testID="biomarker-range-card">
-        <AppText variant="capLarge" muted>
+        <AppText variant="cardTitle">
           {t('health.biomarker.rangeTitle')}
         </AppText>
         {hasRange && shownValue !== null && (shownLow !== null || shownHigh !== null) ? (
@@ -131,7 +131,7 @@ export default function BiomarkerScreen() {
       </Card>
 
       <Card testID="biomarker-chart-card">
-        <AppText variant="capLarge" muted>
+        <AppText variant="cardTitle">
           {t('health.biomarker.chartTitle')}
         </AppText>
         <AppText variant="caption" muted>
@@ -139,7 +139,7 @@ export default function BiomarkerScreen() {
         </AppText>
         {history.units.length > 1 ? (
           <View style={{ gap: spacing.sm }}>
-            <AppText variant="capSmall" muted>
+            <AppText variant="label" muted>
               {t('health.biomarker.unitTitle')}
             </AppText>
             <Segmented testID="biomarker-units" value={history.unit} onChange={setUnit} options={history.units.map((value) => ({ value, label: value }))} />

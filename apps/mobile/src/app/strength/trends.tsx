@@ -84,7 +84,7 @@ export default function StrengthTrendsScreen() {
       }>
       <Card testID="trends-minutes-card">
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="capSmall" muted style={{ flexShrink: 1 }}>
+          <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
             {t(`strength.trends.minutes.${unitTitle}`)}
           </AppText>
           <AppText variant="label" muted>
@@ -111,7 +111,7 @@ export default function StrengthTrendsScreen() {
 
       <Card testID="trends-goal">
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
-          <AppText variant="capSmall" muted>
+          <AppText variant="cardTitle">
             {t('strength.trends.goal')}
           </AppText>
           {goal.kind === 'goal' ? (

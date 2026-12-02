@@ -125,7 +125,7 @@ export default function SetupScreen() {
           <Num size={64} unit={fraction === null ? undefined : '%'} unitSize={28} testID="setup-percent">
             {fraction === null ? '…' : String(Math.round(fraction * 100))}
           </Num>
-          <AppText variant="cap" muted style={{ textAlign: 'center' }} testID="setup-phase">
+          <AppText variant="label" muted style={{ textAlign: 'center' }} testID="setup-phase">
             {t(ringKey)}
           </AppText>
         </Ring>

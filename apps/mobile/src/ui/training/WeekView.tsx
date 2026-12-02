@@ -176,7 +176,7 @@ export function WeekView({ start }: Props): ReactElement {
   return (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-        <AppText variant="capLarge" testID="week-title" style={{ flexShrink: 1 }}>
+        <AppText variant="section" testID="week-title" style={{ flexShrink: 1 }}>
           {t('loadWeek.title', { week: isoWeekNumber(start) })}
         </AppText>
         <IconButton icon="info" label={t('loadWeek.info')} onPress={() => setAbout(true)} testID="week-info" />
@@ -190,7 +190,7 @@ export function WeekView({ start }: Props): ReactElement {
       ) : null}
 
       <Card testID="week-chart-card" style={{ gap: spacing.md }}>
-        <AppText variant="cap" muted>
+        <AppText variant="cardTitle">
           {t('loadWeek.chartTitle')}
         </AppText>
         <DualLineChart
@@ -204,7 +204,7 @@ export function WeekView({ start }: Props): ReactElement {
       </Card>
 
       <Card testID="week-blocks" style={{ gap: spacing.md }}>
-        <AppText variant="cap" muted>
+        <AppText variant="cardTitle">
           {t('loadWeek.blocks')}
         </AppText>
         <DailyBlocks week={week} start={start} loads={loads} readiness={readiness} fmt={fmt} />

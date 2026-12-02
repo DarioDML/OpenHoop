@@ -45,7 +45,7 @@ function textHeight(text: string, variant: TypeVariant, width: number, fontScale
 function needsFor(language: Language, width: number, fontScale: number): SheetNeed[] {
   const gutter = layoutFor(width, 800, fontScale).compact ? COMPACT_GUTTER : GUTTER;
   const inner = width - 2 * gutter;
-  const button = Math.max(56, Math.ceil(typeScale.capLarge.lineHeight * Math.min(fontScale, 1.4)) + 16);
+  const button = Math.max(56, Math.ceil(typeScale.action.lineHeight * Math.min(fontScale, maxFontScale.action)) + 16);
   return PAGE_KEYS.map((page, i) => {
     const title = copy(language, page === '' ? 'title' : `${page}Title`);
     const body = copy(language, page === '' ? 'body' : `${page}Body`);

@@ -95,14 +95,14 @@ export function LoadRing({ value, aim, caption, reason = null, size = 220, numbe
             {shown}
           </Num>
           <AppText
-            variant="cap"
+            variant="label"
             muted
             testID={testID === undefined ? undefined : `${testID}-caption`}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.7}
             maxFontSizeMultiplier={1.2}
-            style={{ maxWidth: Math.round(size * CAPTION_WIDTH_RATIO), letterSpacing: 0.4, textAlign: 'center' }}>
+            style={{ maxWidth: Math.round(size * CAPTION_WIDTH_RATIO), textAlign: 'center' }}>
             {caption}
           </AppText>
         </View>

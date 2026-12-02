@@ -18,7 +18,7 @@ import { LevelNote } from '@/ui/LevelNote';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { KeyValueRow } from '@/ui/manage/rows';
 import { Screen } from '@/ui/Screen';
-import { fonts, radius, spacing, useTheme } from '@/ui/theme';
+import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
 
 const CONSOLE_LIMIT = 40;
@@ -26,7 +26,7 @@ const CONSOLE_LIMIT = 40;
 function ConsoleLog({ lines }: { lines: readonly ConsoleLineView[] | null }) {
   const { t } = useT();
   const { colors } = useTheme();
-  const mono = { fontFamily: fonts.mono, fontWeight: '400' as const, fontSize: 12, lineHeight: 18 };
+  const mono = { ...typeScale.mono, fontFamily: fonts.mono };
   return (
     <View testID="console-log" style={{ backgroundColor: colors.background, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.lg, gap: 4 }}>
       {lines === null ? null : lines.length === 0 ? (

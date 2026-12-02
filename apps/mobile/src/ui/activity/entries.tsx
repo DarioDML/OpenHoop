@@ -96,7 +96,7 @@ export function ActivityFormFields({ form, onChange, error, showType = true, bef
     <View style={{ gap: spacing.md }}>
       {showType ? (
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('activity.edit.type')}
           </AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>

@@ -19,7 +19,7 @@ export function CalculationCard({ option, onChange }: Props): ReactElement {
   return (
     <Card testID="about-calculation" style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-        <AppText variant="capSmall" muted>
+        <AppText variant="cardTitle">
           {t('calc.screen.title')}
         </AppText>
         <Chip label={t('calc.option.inUse')} tone="positive" />
@@ -34,7 +34,7 @@ export function CalculationCard({ option, onChange }: Props): ReactElement {
         </AppText>
       )}
       <Pressable accessibilityRole="link" onPress={onChange} testID="about-calculation-change" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-        <AppText variant="cap" color={colors.link}>
+        <AppText variant="link" color={colors.link}>
           {t('calc.card.change')}
         </AppText>
       </Pressable>

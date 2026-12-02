@@ -58,8 +58,8 @@ export function MissingValue({ target, testID }: MissingValueProps): ReactElemen
 }
 
 export function labelBlockHeight(fontScale: number, lines = LABEL_LINES): number {
-  const scale = Number.isFinite(fontScale) && fontScale > 0 ? Math.min(fontScale, maxFontScale.capSmall) : 1;
-  return Math.ceil(typeScale.capSmall.lineHeight * scale) * lines;
+  const scale = Number.isFinite(fontScale) && fontScale > 0 ? Math.min(fontScale, maxFontScale.name) : 1;
+  return Math.ceil(typeScale.name.lineHeight * scale) * lines;
 }
 
 export function MetricTile({ label, value, level, unit, reason = null, decimals = 0, format, caption, chip, href, explain, size = 44, style, testID }: Props) {
@@ -93,7 +93,7 @@ export function MetricTile({ label, value, level, unit, reason = null, decimals 
         {target ? (
           <MetricName target={target} label={label} icon={false} testID={testID ? `${testID}-name` : undefined} />
         ) : (
-          <WordFitText variant="capSmall" muted numberOfLines={LABEL_LINES}>
+          <WordFitText variant="name" numberOfLines={LABEL_LINES}>
             {label}
           </WordFitText>
         )}

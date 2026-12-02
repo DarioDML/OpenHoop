@@ -189,7 +189,7 @@ function EditForm({ resolved }: { resolved: ResolvedEntry }) {
         </View>
       ) : null}
 
-      <AppText variant="capLarge" muted style={{ marginTop: spacing.sm }}>
+      <AppText variant="section" style={{ marginTop: spacing.sm }}>
         {t('activity.edit.time')}
       </AppText>
       <ActivityFormFields

@@ -210,7 +210,7 @@ export default function EditProfileScreen() {
       <Card style={{ gap: spacing.lg }}>
         <Field label={t('profile.name')} value={name} onChangeText={touch(setName)} maxLength={40} testID="profile-name-input" />
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('profile.sex')}
           </AppText>
           <Segmented<SexChoice>
@@ -225,7 +225,7 @@ export default function EditProfileScreen() {
           />
         </View>
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('profile.goals')}
           </AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>

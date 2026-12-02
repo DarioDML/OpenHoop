@@ -264,7 +264,7 @@ function StatCell({ label, value, testID, explain }: StatCellProps): ReactElemen
   const { colors } = useTheme();
   const { about } = useExplain();
   const text = (
-    <WordFitText variant="capSmall" color={colors.textMuted} numberOfLines={2} maxFontSizeMultiplier={LABEL_SCALE} style={{ flexShrink: 1 }}>
+    <WordFitText variant="label" color={colors.textMuted} numberOfLines={2} maxFontSizeMultiplier={LABEL_SCALE} style={{ flexShrink: 1 }}>
       {label}
     </WordFitText>
   );
@@ -339,7 +339,7 @@ export function NightHeartRateCard({ day, heart: sharedHeart, stages: sharedStag
   const header = (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 }}>
-        <AppText variant="cap" muted accessibilityRole="header">
+        <AppText variant="cardTitle" accessibilityRole="header">
           {termName('heartRate', t)}
         </AppText>
         <ParityBadge level={PARITY.heartRate} />

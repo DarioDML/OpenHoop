@@ -139,7 +139,7 @@ export default function StressScreen() {
                 <Num size={72} testID="stress-score">
                   {formatNumber(view.latest.score, 1, language)}
                 </Num>
-                <AppText variant="capLarge" color={levelColor} testID="stress-latest-level">
+                <AppText variant="cardTitle" color={levelColor} testID="stress-latest-level">
                   {t(`stress.level.${view.latest.level}`)}
                 </AppText>
               </View>
@@ -167,7 +167,7 @@ export default function StressScreen() {
         <>
           <Card testID="stress-hours-card">
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <AppText variant="capLarge" muted>
+              <AppText variant="cardTitle">
                 {t('health.stress.lastHours', { hours: STRESS_HOURS })}
               </AppText>
               <AppText variant="label" muted numeric>
@@ -177,7 +177,7 @@ export default function StressScreen() {
             <HourBars hours={hours} />
           </Card>
           <Card testID="stress-levels">
-            <AppText variant="capLarge" muted>
+            <AppText variant="cardTitle">
               {t('stress.timeInLevel')}
             </AppText>
             <StressLevels seconds={view.seconds} />

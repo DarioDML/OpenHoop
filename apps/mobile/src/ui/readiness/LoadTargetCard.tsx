@@ -40,7 +40,7 @@ export function LoadTargetCard({ aim, hidden = false, load, testID }: Props): Re
       })}>
       <Ring size={40} strokeWidth={5} fraction={fraction} color={colors.metric.loadBright} trackColor={colors.accentSoft} />
       <View style={{ flex: 1, gap: 4 }}>
-        <AppText variant="capSmall" color={colors.info}>
+        <AppText variant="label" color={colors.info}>
           {t('readinessScreen.target.title')}
         </AppText>
         {low === null || high === null ? (

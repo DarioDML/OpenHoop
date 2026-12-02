@@ -49,7 +49,7 @@ export function ContributorRow({ name, caption, value, unit, chip, href, explain
       })}>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-          <AppText variant="cap" numberOfLines={2} style={{ flexShrink: 1 }}>
+          <AppText variant="name" numberOfLines={2} style={{ flexShrink: 1 }}>
             {`${name} ›`}
           </AppText>
           <Pressable

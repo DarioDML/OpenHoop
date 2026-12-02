@@ -31,7 +31,7 @@ export function PageHero({ icon, iconColor, iconBackground, title, body, mono, l
     <View testID={testID} style={{ flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'flex-start' : 'center', gap: stacked ? spacing.lg : spacing.lg }}>
       {tile}
       <View style={{ flex: stacked ? undefined : 1, gap: 6, minWidth: 0 }}>
-        <AppText variant={stacked ? 'h1' : 'title'} accessibilityRole="header" style={stacked ? { fontSize: 32, lineHeight: 38 } : { fontSize: 24, lineHeight: 30 }}>
+        <AppText variant={stacked ? 'h1' : 'title'} accessibilityRole="header">
           {title}
         </AppText>
         {mono === undefined ? null : <MonoLine text={mono} />}
@@ -49,7 +49,7 @@ export function PageHero({ icon, iconColor, iconBackground, title, body, mono, l
 export function MonoLine({ text, testID }: { text: string; testID?: string }): ReactElement {
   const { colors } = useTheme();
   return (
-    <AppText variant="label" testID={testID} color={colors.textMuted} style={{ fontFamily: fonts.mono, fontWeight: '400', letterSpacing: 0.4 }}>
+    <AppText variant="label" testID={testID} color={colors.textMuted} style={{ fontFamily: fonts.mono, fontWeight: '400' }}>
       {text}
     </AppText>
   );

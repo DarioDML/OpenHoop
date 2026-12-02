@@ -182,7 +182,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
       ) : null}
       {triggerText !== null ? (
         <Card tone="outline" testID="detail-trigger" style={{ gap: 4 }}>
-          <MetricName target={{ term: 'workoutTrigger', index: days.findIndex((d) => d.day === day), shown: null }} variant="capSmall" testID="detail-trigger-name" />
+          <MetricName target={{ term: 'workoutTrigger', index: days.findIndex((d) => d.day === day), shown: null }} variant="label" testID="detail-trigger-name" />
           <AppText variant="label" muted>
             {triggerText}
           </AppText>
@@ -198,7 +198,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
 
       <Card testID="detail-hr" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText variant="cap" muted>
+          <AppText variant="cardTitle">
             {termName('heartRate', t)}
           </AppText>
           <ParityBadge level={PARITY.heartRate} />
@@ -229,7 +229,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
 
       {entry.note !== null ? (
         <Card>
-          <AppText variant="capSmall" muted>
+          <AppText variant="cardTitle">
             {t('activity.form.note')}
           </AppText>
           <AppText variant="body" testID="detail-note">
@@ -287,7 +287,7 @@ function DetailTile({ tile }: { tile: Tile }) {
   return (
     <Card testID={tile.testID} style={{ flex: 1, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <AppText variant="capSmall" muted numberOfLines={1} style={{ flexShrink: 1 }}>
+        <AppText variant="name" numberOfLines={1} style={{ flexShrink: 1 }}>
           {tile.label}
         </AppText>
         {tile.level !== undefined ? <ParityBadge level={tile.level} /> : null}

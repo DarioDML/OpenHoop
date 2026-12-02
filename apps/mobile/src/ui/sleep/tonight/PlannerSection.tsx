@@ -125,7 +125,7 @@ export function PlannerSection({ onAlarm }: { onAlarm: (minutes: number | null) 
 
   return (
     <View testID="sleep-planner" style={{ gap: spacing.md }}>
-      <AppText variant="capLarge" muted accessibilityRole="header">
+      <AppText variant="section" accessibilityRole="header">
         {t('sleepx.goalTonight')}
       </AppText>
       <View style={{ gap: 10 }} accessibilityRole="radiogroup">
@@ -147,7 +147,7 @@ export function PlannerSection({ onAlarm }: { onAlarm: (minutes: number | null) 
           <>
             <View style={{ flexDirection: 'row', gap: spacing.md }}>
               <View style={{ flex: 1, gap: 6 }}>
-                <AppText variant="capSmall" muted>
+                <AppText variant="label" muted>
                   {t('sleepx.bedBy')}
                 </AppText>
                 <Num size={48} testID="plan-bed" adjustsFontSizeToFit>
@@ -155,7 +155,7 @@ export function PlannerSection({ onAlarm }: { onAlarm: (minutes: number | null) 
                 </Num>
               </View>
               <View style={{ flex: 1, gap: 6 }}>
-                <AppText variant="capSmall" muted>
+                <AppText variant="label" muted>
                   {t('sleepx.wake')}
                 </AppText>
                 <Num size={48} testID="plan-wake" adjustsFontSizeToFit>

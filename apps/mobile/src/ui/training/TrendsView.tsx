@@ -55,7 +55,7 @@ export function TrendsView({ span }: Props): ReactElement {
 
   return (
     <>
-      <AppText variant="capLarge" testID="trends-title">
+      <AppText variant="section" testID="trends-title">
         {t('loadx.trends.title')}
       </AppText>
       {shown.length < expected ? (
@@ -65,7 +65,7 @@ export function TrendsView({ span }: Props): ReactElement {
       ) : null}
       <Card testID="trend-chart-card" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="cap" muted style={{ flexShrink: 1 }}>
+          <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
             {t('loadTrends.chartTitle')}
           </AppText>
           <AppText variant="label" muted testID="trend-chart-avg">

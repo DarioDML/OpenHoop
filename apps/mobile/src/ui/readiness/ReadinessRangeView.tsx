@@ -81,7 +81,7 @@ export function ReadinessRangeView({ days, window, range }: Props): ReactElement
 
       <Card testID="card-readiness-bars" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText variant="cap" muted accessibilityRole="header">
+          <AppText variant="cardTitle" accessibilityRole="header">
             {termName('readiness', t)}
           </AppText>
           {average === null ? null : (
@@ -112,7 +112,7 @@ export function ReadinessRangeView({ days, window, range }: Props): ReactElement
       </Card>
 
       <Card testID="card-band-counts" style={{ gap: spacing.md }}>
-        <AppText variant="cap" muted accessibilityRole="header">
+        <AppText variant="cardTitle" accessibilityRole="header">
           {t('readinessTrends.lastDays', { days: slice.length })}
         </AppText>
         <BandSplit high={counts.high} medium={counts.medium} low={counts.low} testID="band-split" />

@@ -150,7 +150,7 @@ function Milestones({ period, tzOffsetS }: { period: SleepPeriodRecord; tzOffset
     <View testID="night-milestones" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}>
       {steps.map((step, i) => (
         <View key={step.key} style={{ flexBasis: '25%', flexGrow: 1, minWidth: 72, gap: 2 }} testID={`milestone-${step.key}`}>
-          <AppText variant="capSmall" muted numberOfLines={2}>
+          <AppText variant="label" muted numberOfLines={2}>
             {`${i > 0 ? '→ ' : ''}${t(step.label)}`}
           </AppText>
           <AppText variant="bodyStrong" numeric>
@@ -249,7 +249,7 @@ function Stages({ day, index, stages }: { day: DayRecord; index: number; stages:
         <TimeInStage totals={totals} index={index} inBedS={day.sleep.inBedS} />
       ) : (
         <Card testID="card-time-in-stage" style={{ gap: spacing.sm }}>
-          <AppText variant="cap" muted accessibilityRole="header">
+          <AppText variant="cardTitle" accessibilityRole="header">
             {t('lastNight.timeInStage')}
           </AppText>
           <Pressable
@@ -523,14 +523,14 @@ export function SleepTonightCard({ days, index }: Omit<DayProps, 'day'>): ReactE
       <Pressable accessibilityRole="button" accessibilityLabel={t('tonight.title')} onPress={() => router.push('/sleep/tonight')} testID="planner-open" style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
           <AppText variant="cardTitle">{`${t('tonight.title')} ›`}</AppText>
-          <AppText variant="capSmall" color={colors.purple} testID="planner-goal" style={{ flexShrink: 1, textAlign: 'right' }}>
+          <AppText variant="label" color={colors.purple} testID="planner-goal" style={{ flexShrink: 1, textAlign: 'right' }}>
             {t(`planner.goal.${goal}`)}
           </AppText>
         </View>
         {bed ? (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
             <View style={{ gap: 6 }}>
-              <AppText variant="capSmall" muted>
+              <AppText variant="label" muted>
                 {t('sleepx.bedBy')}
               </AppText>
               <Num size={40} testID="planner-bed">
@@ -538,7 +538,7 @@ export function SleepTonightCard({ days, index }: Omit<DayProps, 'day'>): ReactE
               </Num>
             </View>
             <View style={{ gap: 6, alignItems: 'flex-end' }}>
-              <AppText variant="capSmall" muted>
+              <AppText variant="label" muted>
                 {t('sleepx.wake')}
               </AppText>
               <Num size={40} testID="planner-wake">
@@ -588,7 +588,7 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
     <>
       <FlagNotice flags={day.flags} />
 
-      <AppText variant="capLarge" muted accessibilityRole="header">
+      <AppText variant="section" accessibilityRole="header">
         {t('sleepx.contributors')}
       </AppText>
       <Card testID="card-contributors" style={{ gap: 0, paddingVertical: spacing.xs }}>

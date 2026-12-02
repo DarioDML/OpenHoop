@@ -108,7 +108,7 @@ export default function BreathingScreen() {
       <View style={{ alignItems: 'center', gap: spacing.lg, paddingTop: spacing.md }}>
         <BreathBlob size={blobSize} target={target} durationMs={phase === null ? 600 : (position?.phaseSeconds ?? 0) * 1000} testID="breath-blob" />
         <View style={{ alignItems: 'center', gap: spacing.xs }}>
-          <AppText variant="h2" testID="breath-phase" accessibilityLiveRegion="polite" style={{ textTransform: 'uppercase', letterSpacing: 2, fontSize: 22 }}>
+          <AppText variant="title" testID="breath-phase" accessibilityLiveRegion="polite">
             {running && position ? t(PHASE_LABEL[position.phase]) : finished ? t('health.breathing.done') : t('health.breathing.ready')}
           </AppText>
           <AppText variant="body" muted style={{ textAlign: 'center' }} testID="breath-steps">
@@ -123,7 +123,7 @@ export default function BreathingScreen() {
         <View style={{ flexDirection: 'row', gap: spacing.xxl, justifyContent: 'center' }}>
           {live.active && live.heartRate !== null ? (
             <View style={{ alignItems: 'center', gap: 2 }}>
-              <AppText variant="capSmall" muted>
+              <AppText variant="label" muted>
                 {termName('heartRate', t)}
               </AppText>
               <Num size={40} unit={t('unit.bpm')} unitSize={16} unitColor={colors.textMuted} testID="breath-hr">
@@ -132,7 +132,7 @@ export default function BreathingScreen() {
             </View>
           ) : null}
           <View style={{ alignItems: 'center', gap: 2 }}>
-            <AppText variant="capSmall" muted>
+            <AppText variant="label" muted>
               {t('health.breathing.timeLeft')}
             </AppText>
             <Num size={40} testID="breath-left">
@@ -144,7 +144,7 @@ export default function BreathingScreen() {
 
       {running ? null : (
         <>
-          <AppText variant="capLarge" muted>
+          <AppText variant="section">
             {t('health.breathing.pattern')}
           </AppText>
           <Segmented
@@ -153,7 +153,7 @@ export default function BreathingScreen() {
             onChange={setPatternId}
             options={BREATH_PATTERNS.map((p) => ({ value: p.id, label: t(PATTERN_LABEL[p.id]) }))}
           />
-          <AppText variant="capLarge" muted>
+          <AppText variant="section">
             {t('health.breathing.duration')}
           </AppText>
           <Segmented

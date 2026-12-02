@@ -147,12 +147,12 @@ export default function LabsUploadScreen() {
         </Card>
       ) : (
         <Card testID="labs-form">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {editing ? t('health.labsUpload.form.editTitle') : t('health.labsUpload.form.addTitle')}
           </AppText>
 
           <View style={{ gap: 6 }}>
-            <AppText variant="capSmall" muted>
+            <AppText variant="label" muted>
               {t('health.labsUpload.field.biomarker')}
             </AppText>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -182,7 +182,7 @@ export default function LabsUploadScreen() {
 
           {catalogueUnits !== null ? (
             <View style={{ gap: 6 }}>
-              <AppText variant="capSmall" muted>
+              <AppText variant="label" muted>
                 {t('health.labsUpload.field.unit')}
               </AppText>
               <Segmented

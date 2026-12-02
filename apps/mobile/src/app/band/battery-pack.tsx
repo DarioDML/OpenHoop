@@ -91,7 +91,7 @@ export default function BatteryPackScreen() {
     <Screen header={header} tint="neutral" testID="battery-pack">
       <Card style={{ gap: spacing.md }} testID="pack-charges">
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md }}>
-          <AppText variant="capSmall" muted style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="cardTitle" style={{ flex: 1, minWidth: 0 }}>
             {t('device.pack.chargesTitle')}
           </AppText>
           <AppText variant="label" muted style={{ flexShrink: 0 }}>

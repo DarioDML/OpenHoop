@@ -71,14 +71,14 @@ export function CycleWheel({ wheel, size, dayLabel, phaseLabel, emptyLabel, acce
         </AppText>
       ) : (
         <View style={{ alignItems: 'center' }}>
-          <AppText variant="capSmall" color={colors.textSoft}>
+          <AppText variant="label" color={colors.textSoft}>
             {dayLabel}
           </AppText>
           <Num size={Math.round(size * 0.3)} testID={testID ? `${testID}-day` : undefined}>
             {String(wheel.day)}
           </Num>
           {phaseLabel === null ? null : (
-            <AppText variant="cap" color={wheel.overdue ? colors.textSoft : colors.cyclePhase[wheel.phase]} testID={testID ? `${testID}-phase` : undefined}>
+            <AppText variant="name" color={wheel.overdue ? colors.textSoft : colors.cyclePhase[wheel.phase]} testID={testID ? `${testID}-phase` : undefined}>
               {phaseLabel}
             </AppText>
           )}

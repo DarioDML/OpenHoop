@@ -105,7 +105,7 @@ export function WeeklyReportBody({ days, today, thisWeek, sharing, onCloseShare 
     <View style={{ gap: spacing.md }} testID="weekly-report">
       {enough ? (
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="cap" soft testID="report-verdict-cap">
+          <AppText variant="label" soft testID="report-verdict-cap">
             {spanText(t, current.length, thisWeek, range)}
           </AppText>
           <AppText variant="h2" accessibilityRole="header" testID="report-verdict">
@@ -126,7 +126,7 @@ export function WeeklyReportBody({ days, today, thisWeek, sharing, onCloseShare 
       ) : (
         <>
           <Card testID="report-balance">
-            <AppText variant="capSmall" muted>
+            <AppText variant="cardTitle">
               {t('plan.chart.balance')}
             </AppText>
             <ScatterChart
@@ -146,7 +146,7 @@ export function WeeklyReportBody({ days, today, thisWeek, sharing, onCloseShare 
             </AppText>
           </Card>
           <Card testID="report-bedtimes">
-            <AppText variant="capSmall" muted>
+            <AppText variant="cardTitle">
               {t('plan.chart.consistency')}
             </AppText>
             <ScatterChart

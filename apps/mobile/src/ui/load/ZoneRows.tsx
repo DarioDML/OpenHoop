@@ -44,7 +44,7 @@ export function ZoneRows({ zoneSeconds: raw, index, testID }: Props): ReactEleme
             accessibilityLabel={`${t(key)} ${formatDuration(t, seconds)}`}
             onPress={() => detail({ term: 'zones', index, part: { kind: 'zone', zone: i }, shown: { value: clockDuration(seconds), unit: null, reason: null } })}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.7 : 1 })}>
-            <AppText variant="cap" style={{ width: 28 }}>
+            <AppText variant="name" style={{ width: 28 }}>
               {t('loadScreen.zones.short', { zone: i + 1 })}
             </AppText>
             <View style={{ flex: 1, height: 10, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>

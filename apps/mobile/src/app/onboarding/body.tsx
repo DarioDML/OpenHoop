@@ -155,7 +155,7 @@ export default function BodyScreen() {
         error={birthInvalid}
       />
       <View style={{ gap: 6 }}>
-        <AppText variant="capSmall" muted>
+        <AppText variant="label" muted>
           {t('onboarding.body.sex')}
         </AppText>
         <Segmented<SexChoice>

@@ -93,7 +93,7 @@ export default function DatePickerScreen() {
       <View style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', gap: 4 }}>
           {initials.map((letter, i) => (
-            <AppText key={i} variant="caption" muted style={{ flex: 1, textAlign: 'center', fontSize: 11 }}>
+            <AppText key={i} variant="caption" muted style={{ flex: 1, textAlign: 'center' }}>
               {letter}
             </AppText>
           ))}
@@ -111,7 +111,7 @@ export default function DatePickerScreen() {
                     accessible
                     accessibilityLabel={`${formatLongDay(cell.day, language)}, ${t('home.pickNoData')}`}
                     style={{ flex: 1, height: CELL_HEIGHT, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
-                    <AppText variant="body" numeric color={colors.textFaint} style={{ fontSize: 14, fontWeight: '500' }}>
+                    <AppText variant="label" numeric color={colors.textFaint}>
                       {dayNumber}
                     </AppText>
                     <View style={{ height: 6 }} />
@@ -143,7 +143,7 @@ export default function DatePickerScreen() {
                     justifyContent: 'center',
                     gap: 3,
                   }}>
-                  <AppText variant="body" numeric color={isSelected ? colors.primaryOn : colors.text} style={{ fontSize: 14, fontWeight: '600' }}>
+                  <AppText variant="label" numeric color={isSelected ? colors.primaryOn : colors.text} style={{ fontWeight: '600' }}>
                     {dayNumber}
                   </AppText>
                   <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: shownReadiness === null ? 'transparent' : tone }} />

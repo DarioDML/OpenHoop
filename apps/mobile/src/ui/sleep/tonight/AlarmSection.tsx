@@ -177,7 +177,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
         <ToggleRow title={t('alarm.enabled')} subtitle={t('sleepx.alarmIntro')} value={draft.enabled} onChange={(enabled) => setDraft((plan) => ({ ...plan, enabled }))} testID="alarm-enabled" />
       </Card>
 
-      <AppText variant="capLarge" muted accessibilityRole="header" style={{ marginTop: spacing.sm }}>
+      <AppText variant="section" accessibilityRole="header" style={{ marginTop: spacing.sm }}>
         {t('alarmx.type')}
       </AppText>
       <View style={{ gap: 10 }} accessibilityRole="radiogroup">
@@ -198,7 +198,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
 
       {smartOk ? (
         <View style={{ gap: 10, marginTop: spacing.sm }}>
-          <AppText variant="capLarge" muted accessibilityRole="header">
+          <AppText variant="section" accessibilityRole="header">
             {t('alarmx.smartWindow')}
           </AppText>
           {mode === 'goal' ? (
@@ -221,7 +221,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
       </AppText>
 
       <View style={{ gap: 10, marginTop: spacing.sm }}>
-        <AppText variant="capLarge" muted accessibilityRole="header">
+        <AppText variant="section" accessibilityRole="header">
           {t('alarmx.repeat')}
         </AppText>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }} testID="alarm-days">
@@ -274,7 +274,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
       </View>
 
       <Card testID="alarm-status" style={{ gap: 6 }}>
-        <AppText variant="capSmall" muted>
+        <AppText variant="label" muted>
           {t('alarm.status.title')}
         </AppText>
         <AppText variant="bodyStrong" testID="alarm-status-text">

@@ -428,7 +428,7 @@ export default function BandScreen() {
       </ListGroup>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm }}>
-        <AppText variant="capLarge" muted style={{ flexShrink: 1 }}>
+        <AppText variant="section" style={{ flexShrink: 1 }}>
           {t('bandPage.eventsSection')}
         </AppText>
         <Chip label={t('bandPage.new')} tone="info" small />

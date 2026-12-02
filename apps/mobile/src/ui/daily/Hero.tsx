@@ -97,7 +97,7 @@ export function HeroRing({
                 {formatNumber(building.left, 0, language)}
               </Num>
               <AppText
-                variant="capSmall"
+                variant="ringCaption"
                 color={colors.pink}
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -119,7 +119,7 @@ export function HeroRing({
               </Num>
               {caption ? (
                 <AppText
-                  variant="capSmall"
+                  variant="ringCaption"
                   color={captionColor ?? color}
                   numberOfLines={1}
                   adjustsFontSizeToFit
@@ -149,7 +149,7 @@ export function HeroRing({
         onPress={() => openTab(href)}
         style={{ alignSelf: 'stretch', minHeight: 44, justifyContent: 'center' }}>
         <AppText
-          variant="cap"
+          variant="ringLabel"
           color={colors.textMuted}
           numberOfLines={1}
           adjustsFontSizeToFit
@@ -212,7 +212,7 @@ function CompactStat({ label, value, unit, href, explain, caption = null, testID
       accessibilityLabel={label}
       onPress={() => (value === null ? why(explain) : openTab(href))}
       style={{ gap: 2, minHeight: 44, justifyContent: 'center' }}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="ringCaption" muted>
         {label}
       </AppText>
       {value === null ? (
@@ -225,7 +225,7 @@ function CompactStat({ label, value, unit, href, explain, caption = null, testID
         </Num>
       )}
       {value === null || caption === null ? null : (
-        <AppText variant="capSmall" muted>
+        <AppText variant="ringCaption" muted>
           {caption}
         </AppText>
       )}

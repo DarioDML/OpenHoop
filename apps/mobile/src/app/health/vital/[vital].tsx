@@ -106,7 +106,7 @@ function BaselineCard({ baseline, pct, display, temp, index }: { baseline: Basel
   return (
     <Card style={{ gap: spacing.md }} testID="card-baseline">
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }}>
-        <MetricName target={{ term: 'normalRange', index, shown: null }} label={t('metricDetail.baseline')} variant="cap" testID="baseline-name" />
+        <MetricName target={{ term: 'normalRange', index, shown: null }} label={t('metricDetail.baseline')} variant="cardTitle" testID="baseline-name" />
         {baseline ? (
           <Num size={22} testID="baseline-mean">
             {display.withUnit(display.text(baseline.mean))}
@@ -158,7 +158,7 @@ function RangeBody({ nights, days, spec, window, range, display, total }: { nigh
   return (
     <>
       <Card style={{ gap: spacing.md }} testID="vital-range-card">
-        <AppText variant="cap" muted>
+        <AppText variant="cardTitle">
           {t(weekly ? 'vital.range.weekly' : 'vital.range.nightly')}
         </AppText>
         {summary.measured === 0 ? (
@@ -362,7 +362,7 @@ export default function VitalScreen() {
           </ScrollView>
           <RangeBar />
           <View style={{ gap: spacing.sm }}>
-            <AppText variant="cap" soft testID="metric-hero-name">
+            <AppText variant="name" soft testID="metric-hero-name">
               {heroLabel}
             </AppText>
             {hint === null ? null : (

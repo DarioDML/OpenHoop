@@ -118,7 +118,7 @@ export default function Vo2maxScreen() {
       testID="health-vo2max"
       hero={
         <View style={{ gap: spacing.sm }} testID="vo2-card">
-          <AppText variant="capLarge" muted>
+          <AppText variant="label" muted>
             {t('health.vo2max.estimated')}
           </AppText>
           {view.result.ok ? (
@@ -153,7 +153,7 @@ export default function Vo2maxScreen() {
       }>
       {view.result.ok ? (
         <Card testID="vo2-norm">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {t('health.vo2max.level.title')}
           </AppText>
           {view.norm !== null ? (
@@ -186,7 +186,7 @@ export default function Vo2maxScreen() {
       ) : null}
 
       <Card testID="vo2-trend">
-        <AppText variant="capLarge" muted>
+        <AppText variant="cardTitle">
           {t('health.vo2max.trend.cap', { days: VO2_TREND_DAYS })}
         </AppText>
         <LineChart

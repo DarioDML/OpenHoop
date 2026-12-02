@@ -208,7 +208,7 @@ function RegularitySheet({ model, day, onClose }: SheetProps): ReactElement {
       </AppText>
       <Card style={{ gap: 0, paddingVertical: 2 }}>
         <View style={[{ gap: 4, paddingVertical: 14 }, divider]}>
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('sleepReg.sheet.last7')}
           </AppText>
           <Num size={28} testID="regularity-sheet-now">
@@ -219,7 +219,7 @@ function RegularitySheet({ model, day, onClose }: SheetProps): ReactElement {
           </AppText>
         </View>
         <View style={{ gap: 4, paddingVertical: 14 }}>
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('sleepReg.sheet.before')}
           </AppText>
           <Num size={28} testID="regularity-sheet-before">
@@ -275,7 +275,7 @@ export function RegularityCard({ days, index }: Props): ReactElement {
     <Card testID="card-regularity" style={{ gap: spacing.md }}>
       <MetricName
         target={target}
-        variant="cap"
+        variant="cardTitle"
         accessibilityLabel={t('sleepReg.about')}
         onPress={() => setOpen(true)}
         testID="regularity-name"

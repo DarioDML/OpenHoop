@@ -47,7 +47,7 @@ export function LiveHeartRateCard() {
   return (
     <Card testID="card-live" style={{ gap: spacing.md }}>
       <Pressable testID="live-open" accessibilityRole="link" accessibilityLabel={t('today.live')} onPress={() => router.push('/health/heart-rate')} style={{ minHeight: 44, justifyContent: 'center', marginVertical: -10 }}>
-        <AppText variant="capSmall" muted>
+        <AppText variant="cardTitle">
           {t('today.live')} ›
         </AppText>
       </Pressable>

@@ -198,7 +198,7 @@ export default function AccuracyScreen() {
     <>
       <TopBar title={t('aboutx.accuracy.title')} right={<IconButton icon="share" label={t('aboutx.accuracy.share')} onPress={share} color={colors.text} testID="accuracy-share" />} />
       <View style={{ gap: spacing.sm }} testID="accuracy-hero">
-        <AppText variant="capLarge" soft>
+        <AppText variant="label" soft>
           {summary.nights === 0 ? t('aboutx.accuracy.eyebrowNone') : t(countKey(summary.nights, 'aboutx.accuracy.eyebrowOne', 'aboutx.accuracy.eyebrow'), { nights: summary.nights })}
         </AppText>
         <AppText variant="h1" accessibilityRole="header" testID="accuracy-summary">

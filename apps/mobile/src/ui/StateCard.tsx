@@ -41,7 +41,7 @@ export function StateCard({ icon, tone, title, body, actionLabel, onAction, fram
         <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={icon} color={fg} size={28} />
         </View>
-        <AppText variant="bodyStrong" style={{ textAlign: 'center', fontSize: 16 }}>
+        <AppText variant="bodyStrong" style={{ textAlign: 'center' }}>
           {title}
         </AppText>
         <AppText variant="label" muted style={{ textAlign: 'center' }}>
@@ -66,10 +66,10 @@ export function StateCard({ icon, tone, title, body, actionLabel, onAction, fram
       <View style={{ width: 80, height: 80, borderRadius: 26, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={icon} color={fg} size={36} />
       </View>
-      <AppText variant="cardTitle" style={{ fontSize: 18, textAlign: 'center' }}>
+      <AppText variant="cardTitle" style={{ textAlign: 'center' }}>
         {title}
       </AppText>
-      <AppText variant="body" muted style={{ textAlign: 'center', fontSize: 14 }}>
+      <AppText variant="body" muted style={{ textAlign: 'center' }}>
         {body}
       </AppText>
       {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} style={{ alignSelf: 'stretch' }} /> : null}

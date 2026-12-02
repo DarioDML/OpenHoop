@@ -205,7 +205,7 @@ export default function BodyCompositionScreen() {
       </StatGrid>
 
       <Card testID="body-trend">
-        <AppText variant="capLarge" muted>
+        <AppText variant="cardTitle">
           {t('health.bodyComposition.weight')}
         </AppText>
         <LineChart
@@ -306,7 +306,7 @@ export default function BodyCompositionScreen() {
       ) : null}
 
       <Card testID="body-form">
-        <AppText variant="capLarge" muted>
+        <AppText variant="cardTitle">
           {editingId === null ? t('health.bodyComposition.form.addTitle') : t('health.bodyComposition.form.editTitle')}
         </AppText>
         <Field

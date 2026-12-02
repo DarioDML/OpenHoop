@@ -140,7 +140,7 @@ export default function LoadTargetScreen() {
       }>
       <Card testID="target-progress" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-          <MetricName target={explainTarget} label={termName('loadTarget', t)} variant="cap" testID="target-progress-name" />
+          <MetricName target={explainTarget} label={termName('loadTarget', t)} variant="cardTitle" testID="target-progress-name" />
           {percent !== null ? (
             <Num size={22} testID="target-progress-percent">
               {`${percent}%`}

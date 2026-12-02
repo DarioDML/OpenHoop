@@ -63,7 +63,7 @@ export function ContributorRow({ icon, label, target, value, status, pending = f
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <View style={{ flexShrink: 1 }}>
-            <MetricName target={target} label={label} variant="cap" muted={false} testID={`${testID}-name`} />
+            <MetricName target={target} label={label} variant="name" muted={false} testID={`${testID}-name`} />
           </View>
           {level === undefined ? null : (
             <View testID={`${testID}-level`}>

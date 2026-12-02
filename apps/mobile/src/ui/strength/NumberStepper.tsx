@@ -3,7 +3,7 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
-import { fonts, radius, useTheme } from '@/ui/theme';
+import { fonts, radius, typeScale, useTheme } from '@/ui/theme';
 
 interface Props {
   value: string;
@@ -41,7 +41,7 @@ export function NumberStepper({ value, onChangeText, onStep, label, lessLabel, m
         justifyContent: 'center',
         opacity: pressed ? 0.7 : 1,
       })}>
-      <AppText variant="bodyStrong" style={{ fontSize: 18, lineHeight: 22 }}>
+      <AppText variant="cardTitle">
         {direction < 0 ? '−' : '+'}
       </AppText>
     </Pressable>
@@ -78,7 +78,7 @@ export function NumberStepper({ value, onChangeText, onStep, label, lessLabel, m
           textAlign: 'center',
           color: colors.text,
           fontFamily: fonts.numeric,
-          fontSize: 20,
+          fontSize: typeScale.sheetHeading.fontSize,
         }}
       />
       {button(1)}

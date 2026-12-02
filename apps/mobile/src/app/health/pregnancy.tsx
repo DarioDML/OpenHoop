@@ -213,7 +213,7 @@ export default function PregnancyScreen() {
           </Card>
 
           <Card testID="pregnancy-week">
-            <AppText variant="capLarge" muted>
+            <AppText variant="cardTitle">
               {t('health.pregnancy.week.title')}
             </AppText>
             {progress.stage === 'ongoing' ? (

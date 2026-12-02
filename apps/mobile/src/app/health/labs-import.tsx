@@ -215,7 +215,7 @@ export default function LabsImportScreen() {
       }>
       {phase.step === 'choose' && csv ? (
         <Card testID="labs-import-csv">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {t('health.labsImport.csv.title')}
           </AppText>
           <AppText variant="body" muted>
@@ -228,7 +228,7 @@ export default function LabsImportScreen() {
 
       {phase.step === 'choose' && !csv ? (
         <Card testID="labs-import-choose">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {t('health.labsImport.method.title')}
           </AppText>
           {claudeReady ? (
@@ -435,7 +435,7 @@ function ReviewCard({ row, invalid, onChange }: ReviewCardProps) {
 
       {picking || has('biomarker') || (row.selected && row.draft.biomarker === '') ? (
         <View style={{ gap: 6 }}>
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('health.labsUpload.field.biomarker')}
           </AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -468,7 +468,7 @@ function ReviewCard({ row, invalid, onChange }: ReviewCardProps) {
 
       {catalogueUnits !== null ? (
         <View style={{ gap: 6 }}>
-          <AppText variant="capSmall" color={has('unit') ? colors.negative : colors.textMuted}>
+          <AppText variant="label" color={has('unit') ? colors.negative : colors.textMuted}>
             {t('health.labsUpload.field.unit')}
           </AppText>
           <Segmented testID={`${prefix}-unit`} value={draft.unit} onChange={(unit) => patch({ unit })} options={catalogueUnits.map((unit) => ({ value: unit.label, label: unit.label }))} />

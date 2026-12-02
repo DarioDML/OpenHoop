@@ -83,7 +83,7 @@ export function ScoreRing({
           <Num size={Math.round(size * 0.38)} color={colors.pink}>
             {formatNumber(building.left, 0, language)}
           </Num>
-          <AppText variant="capSmall" color={colors.pink} style={{ fontSize: 9, lineHeight: 11 }}>
+          <AppText variant="label" color={colors.pink} style={{ fontSize: 9, lineHeight: 11 }}>
             {building.left === 1 ? t('readiness.nightsLeftOne') : t('readiness.nightsLeft')}
           </AppText>
         </View>
@@ -93,7 +93,7 @@ export function ScoreRing({
             {formatNumber(value, decimals, language)}
           </Num>
           {sublabel ? (
-            <AppText variant="capSmall" color={numberColor} style={{ fontSize: sublabelSize, lineHeight: Math.round(sublabelSize * 1.25) }}>
+            <AppText variant="label" color={numberColor} style={{ fontSize: sublabelSize, lineHeight: Math.round(sublabelSize * 1.25) }}>
               {sublabel}
             </AppText>
           ) : null}
@@ -118,7 +118,7 @@ export function ScoreRing({
       {showLabel ? (
         <View style={{ alignItems: 'center', gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <AppText variant="cap" muted numberOfLines={1}>
+            <AppText variant="label" muted numberOfLines={1}>
               {label}
             </AppText>
           </View>

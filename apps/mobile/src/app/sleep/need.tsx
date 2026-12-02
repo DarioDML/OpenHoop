@@ -106,7 +106,7 @@ export default function SleepNeedScreen() {
       }
       hero={
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="cap" color={colors.textSoft} testID="need-title">
+          <AppText variant="label" color={colors.textSoft} testID="need-title">
             {past ? t('sleepNeed.forDay', { day: formatShortDay(day.day, language) }) : t('sleepx.needTonight')}
           </AppText>
           {need === null ? (

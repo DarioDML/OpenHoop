@@ -221,11 +221,11 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
 
       <Card testID="card-week" style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }}>
-          <AppText variant="cap" muted accessibilityRole="header" style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="cardTitle" accessibilityRole="header" style={{ flex: 1, minWidth: 0 }}>
             {t('readinessx.last7')}
           </AppText>
           <Pressable testID="link-trends" accessibilityRole="button" hitSlop={8} onPress={onWeek} style={{ minHeight: 32, justifyContent: 'center' }}>
-            <AppText variant="capSmall" muted>
+            <AppText variant="link">
               {t('readinessScreen.weekLink')}
             </AppText>
           </Pressable>

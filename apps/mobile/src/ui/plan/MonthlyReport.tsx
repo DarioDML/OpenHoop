@@ -185,7 +185,7 @@ export function MonthlyReportBody({ days, current: thisMonth, sharing, onCloseSh
       return (
         <>
           <Card>
-            <AppText variant="capSmall" muted>
+            <AppText variant="cardTitle">
               {termName('readiness', t)}
             </AppText>
             <LineChart
@@ -207,7 +207,7 @@ export function MonthlyReportBody({ days, current: thisMonth, sharing, onCloseSh
       return (
         <>
           <Card>
-            <AppText variant="capSmall" muted>
+            <AppText variant="cardTitle">
               {termName('asleep', t)}
             </AppText>
             <LineChart
@@ -233,7 +233,7 @@ export function MonthlyReportBody({ days, current: thisMonth, sharing, onCloseSh
       return (
         <>
           <Card>
-            <AppText variant="capSmall" muted>
+            <AppText variant="cardTitle">
               {termName('load', t)}
             </AppText>
             <BarChart data={current.map((d) => toDisplayLoadOrNull(d.load.value))} max={LOAD_DISPLAY_MAX} formatTick={(v) => fmt(v)} startLabel={current[0] ? shortDate(current[0].day, language) : undefined} endLabel={shortDate(last.day, language)} testID="report-load-chart" />
@@ -254,7 +254,7 @@ export function MonthlyReportBody({ days, current: thisMonth, sharing, onCloseSh
     <View style={{ gap: spacing.md }} testID="monthly-report">
       {enough ? (
         <View style={{ gap: 10 }}>
-          <AppText variant="cap" soft testID="report-page-label">
+          <AppText variant="label" soft testID="report-page-label">
             {t('plan.month.pageRange', { page: page + 1, total: PAGES, range: spanText(t, current.length, thisMonth, range) })}
           </AppText>
           <AppText variant="h2" accessibilityRole="header" testID="report-headline">

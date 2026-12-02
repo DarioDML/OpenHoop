@@ -68,7 +68,7 @@ export function WelcomeTopBar({ page, width, scrollX, top, onBack, onSkip }: Pro
       <View pointerEvents="box-none" style={{ flex: 1, minWidth: 0, alignItems: 'flex-end' }}>
         {page < LAST_PAGE ? (
           <Pressable accessibilityRole="button" hitSlop={8} onPress={onSkip} testID="welcome-skip" style={{ minWidth: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
-            <AppText variant="cap" soft numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            <AppText variant="link" numberOfLines={1} maxFontSizeMultiplier={1.2}>
               {t('onboarding.welcome.skip')}
             </AppText>
           </Pressable>

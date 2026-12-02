@@ -63,7 +63,7 @@ function OverviewStat({ label, value, unit, missing, testID }: { label: string; 
   if (value !== null) return <StatTile label={label} value={value} unit={unit} testID={testID} />;
   return (
     <View style={{ flex: 1, minWidth: 96, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, gap: 4 }} testID={testID}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="name">
         {label}
       </AppText>
       <AppText variant="body" muted testID={`${testID}-missing`}>
@@ -219,7 +219,7 @@ export default function CycleScreen() {
             {wheel === null || wheel.overdue ? t('health.cycle.phase.title') : t('health.cycle.phase.named', { phase: phaseName(wheel.phase) })}
           </AppText>
           {wheel !== null && !wheel.overdue ? (
-            <AppText variant="capSmall" muted testID="cycle-phase-left">
+            <AppText variant="label" muted testID="cycle-phase-left">
               {wheel.daysLeftInPhase === 0 ? t('health.cycle.phase.lastDay') : wheel.daysLeftInPhase === 1 ? t('health.cycle.phase.leftOne') : t('health.cycle.phase.left', { count: wheel.daysLeftInPhase })}
             </AppText>
           ) : null}
@@ -264,7 +264,7 @@ export default function CycleScreen() {
 
       {formOpen || editingId !== null ? (
         <Card testID="cycle-form">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {editingId === null ? t('health.cycle.form.addTitle') : t('health.cycle.form.editTitle')}
           </AppText>
           <Field
@@ -289,7 +289,7 @@ export default function CycleScreen() {
             placeholder="YYYY-MM-DD"
             testID="cycle-input-end"
           />
-          <AppText variant="capSmall" muted>
+          <AppText variant="label" muted>
             {t('health.cycle.field.flow')}
           </AppText>
           <Segmented
@@ -355,7 +355,7 @@ export default function CycleScreen() {
         </Card>
 
         <Card testID="cycle-next">
-          <AppText variant="capLarge" muted>
+          <AppText variant="cardTitle">
             {t('health.cycle.next.title')}
           </AppText>
           {pregnant ? (

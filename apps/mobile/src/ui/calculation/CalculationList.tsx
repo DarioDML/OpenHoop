@@ -38,10 +38,10 @@ export function CalculationList(): ReactElement | null {
   return (
     <View testID="accuracy-calculations" style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm }}>
-        <AppText variant="capLarge" muted>
+        <AppText variant="section">
           {t('calc.list.title')}
         </AppText>
-        <AppText variant="capSmall" muted>
+        <AppText variant="label" muted>
           {t('calc.accuracy.action')}
         </AppText>
       </View>

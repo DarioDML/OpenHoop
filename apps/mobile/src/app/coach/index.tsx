@@ -25,7 +25,7 @@ import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { GradientFill } from '@/ui/Screen';
-import { fonts, radius, spacing, useTheme } from '@/ui/theme';
+import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 import { IconButton, TopBar } from '@/ui/TopBar';
 
 interface ChipSpec {
@@ -405,7 +405,7 @@ export default function CoachScreen() {
                 paddingHorizontal: 18,
                 paddingTop: 15,
                 paddingBottom: 15,
-                fontSize: 16,
+                fontSize: typeScale.lead.fontSize,
                 fontFamily: fonts.regular,
               }}
             />

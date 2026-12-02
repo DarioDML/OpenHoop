@@ -209,7 +209,7 @@ export default function EditSleepScreen() {
       {showEditor ? (
         <View style={{ gap: spacing.md }} testID="edit-form">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-            <AppText variant="cap" muted>
+            <AppText variant="label" muted>
               {label(current)}
             </AppText>
             {current !== null ? sourceChip(current) : null}

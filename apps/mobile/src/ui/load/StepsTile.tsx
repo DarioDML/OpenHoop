@@ -44,7 +44,7 @@ export function StepsTile({ steps, goal, href, index }: Props): ReactElement {
       }
       style={({ pressed }) => ({ flex: 1, gap: 10, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-        <AppText variant="capSmall" muted>
+        <AppText variant="name">
           {termName('steps', t)}
         </AppText>
         <Icon name="chevronRight" color={colors.textMuted} size={12} />

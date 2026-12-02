@@ -112,7 +112,7 @@ export function HomeHeader({ day }: Props) {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <AppText variant="caption" numeric color={colors.accentOn} style={{ fontWeight: '700', fontSize: 10, lineHeight: 12 }}>
+                <AppText variant="micro" numeric color={colors.accentOn}>
                   {unread > 9 ? '9+' : unread}
                 </AppText>
               </View>

@@ -84,7 +84,7 @@ export default function LiveActivityScreen() {
         back={false}
         center={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <AppText variant="cap" muted numberOfLines={1} style={{ flexShrink: 1 }}>
+            <AppText variant="label" muted numberOfLines={1} style={{ flexShrink: 1 }}>
               {t(`activity.type.${type}`)}
             </AppText>
             <LiveStatus phase={session.phase} testID="live-status" />
@@ -104,12 +104,12 @@ export default function LiveActivityScreen() {
             <Num size={96} color={zoneColor} testID="live-hr" accessibilityLabel={heartRate === null ? noHr : `${fmt(heartRate)} ${t('unit.bpm')}`}>
               {heartRate !== null ? fmt(heartRate) : '–'}
             </Num>
-            <AppText variant="cap" muted>
+            <AppText variant="label" muted>
               {t('unit.bpm')}
             </AppText>
           </View>
         </Ring>
-        <AppText variant="cap" testID="live-zone" color={zoneColor} muted={zone === null || zone === 0}>
+        <AppText variant="name" testID="live-zone" color={zoneColor} muted={zone === null || zone === 0}>
           {zoneText}
         </AppText>
       </View>
@@ -213,7 +213,7 @@ function HudStat({ label, value, unit, testID }: { label: string; value: string;
   const { colors } = useTheme();
   return (
     <View style={{ gap: 2 }} testID={testID}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="label" muted>
         {label}
       </AppText>
       {unit === undefined ? (

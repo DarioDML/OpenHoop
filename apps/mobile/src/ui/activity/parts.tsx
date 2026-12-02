@@ -34,7 +34,7 @@ export function StatTile({ label, value, unit, unitBelow = false, explain, testI
       onPress={explain === undefined ? undefined : () => detail(explain)}
       style={({ pressed }) => ({ flex: 1, minWidth: 96, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, gap: 4, opacity: pressed ? 0.85 : 1 })}
       testID={testID}>
-      <AppText variant="capSmall" muted>
+      <AppText variant="name">
         {label}
       </AppText>
       <Num size={30} unit={unitBelow ? undefined : unit} unitSize={13} unitColor={colors.textMuted}>

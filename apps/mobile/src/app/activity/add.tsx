@@ -106,7 +106,7 @@ export default function AddActivityScreen() {
       </AppText>
       {searching ? null : (
         <View style={{ gap: spacing.md }}>
-          <AppText variant="capLarge" muted>
+          <AppText variant="section">
             {t('activity.add.recent')}
           </AppText>
           {recent.length > 0 ? (
@@ -118,7 +118,7 @@ export default function AddActivityScreen() {
           )}
         </View>
       )}
-      <AppText variant="capLarge" muted style={{ marginTop: spacing.sm }}>
+      <AppText variant="section" style={{ marginTop: spacing.sm }}>
         {t('activity.add.all')}
       </AppText>
       {shown.length === 0 ? (

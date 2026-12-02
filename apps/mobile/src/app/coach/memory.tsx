@@ -161,7 +161,7 @@ export default function CoachMemoryScreen() {
       {groups.map(({ category, notes }) => (
         <View key={category} style={{ gap: spacing.sm }} testID={`coach-memory-group-${category}`}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.sm }}>
-            <AppText variant="capLarge" muted>
+            <AppText variant="section">
               {t(`coach.memory.cat.${category}`)}
             </AppText>
             <Pressable
@@ -171,7 +171,7 @@ export default function CoachMemoryScreen() {
               hitSlop={10}
               testID={`coach-memory-add-${category}`}
               style={{ minHeight: 44, justifyContent: 'center' }}>
-              <AppText variant="cap" muted>
+              <AppText variant="link">
                 {t('coach.memory.addShort')}
               </AppText>
             </Pressable>

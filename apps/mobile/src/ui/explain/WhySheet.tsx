@@ -100,7 +100,7 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
         />
       )}
       <Pressable accessibilityRole="link" onPress={() => onAbout(target)} testID="why-about" style={{ minHeight: 44, justifyContent: 'center' }}>
-        <AppText variant="cap" muted>
+        <AppText variant="link">
           {text.aboutLink}
         </AppText>
       </Pressable>

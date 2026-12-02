@@ -141,7 +141,7 @@ export function ReadyCard({ today }: { today: LoadToday }): ReactElement {
 
   return (
     <Card testID="load-ready" style={{ gap: 10 }}>
-      <AppText variant="capLarge" color={band === null ? colors.textMuted : readinessColor(colors, today.readiness)}>
+      <AppText variant="cardTitle" color={band === null ? colors.textMuted : readinessColor(colors, today.readiness)}>
         {title}
       </AppText>
       <AppText variant="body" soft testID="load-ready-advice">

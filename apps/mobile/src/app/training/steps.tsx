@@ -167,7 +167,7 @@ export default function StepsScreen() {
                   <Num size={64} adjustsFontSizeToFit testID="steps-today">
                     {fmt(today.steps)}
                   </Num>
-                  <AppText variant="cap" muted>
+                  <AppText variant="label" muted>
                     {t('stepsScreen.today')}
                   </AppText>
                 </View>
@@ -185,7 +185,7 @@ export default function StepsScreen() {
       <GoalRow goal={goal} />
 
       <Card testID="steps-hour-card" style={{ gap: spacing.md }}>
-        <AppText variant="cap" muted>
+        <AppText variant="cardTitle">
           {t('stepsScreen.byHour')}
         </AppText>
         {hourNote !== null || hours === null ? (
@@ -199,7 +199,7 @@ export default function StepsScreen() {
 
       {today.source === 'band' && record?.cadence ? (
         <Card testID="steps-cadence" style={{ gap: spacing.md }}>
-          <MetricName target={{ term: 'cadence', index: days.indexOf(record), shown: null }} variant="cap" testID="steps-cadence-name" />
+          <MetricName target={{ term: 'cadence', index: days.indexOf(record), shown: null }} variant="cardTitle" testID="steps-cadence-name" />
           <StatRow>
             <StatTile label={t('cadence.brisk')} value={fmt(record.cadence.briskMin)} unit={t('cadence.minutes')} testID="steps-cadence-brisk" />
             <StatTile label={t('cadence.vigorous')} value={fmt(record.cadence.vigorousMin)} unit={t('cadence.minutes')} testID="steps-cadence-vigorous" />
@@ -212,7 +212,7 @@ export default function StepsScreen() {
 
       <Card testID="steps-days-card" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText variant="cap" muted testID="steps-days-title">
+          <AppText variant="cardTitle" testID="steps-days-title">
             {range === 'week' ? t('training.steps.week') : t('training.steps.month')}
           </AppText>
           {stats.average !== null ? (
