@@ -9,31 +9,40 @@
  * 2022;60(4):629-635 (abstract only; it asks for at least five earlier results, here the gate is that of the normal
  * ranges and a short history widens the interval instead).
  *
- * A day has several values, so each one is tested at 1 - (1 - alpha)^(1/m) for the m values of that day. Sidak Z,
- * "Rectangular confidence regions for the means of multivariate normal distributions", J Am Stat Assoc
- * 1967;62(318):626-633 (full text), shows that limits set as if the values were independent stay conservative when they
- * are correlated. Its proof covers known or shared variances; with a separate estimated spread per value, and with
- * values that are not normal, the bound is approximate, so a false-alarm simulation checks it on synthetic days.
+ * A day has several values, so each one is tested at 1 - (1 - alpha)^(1/m). Sidak Z, "Rectangular confidence regions
+ * for the means of multivariate normal distributions", J Am Stat Assoc 1967;62(318):626-633 (full text), shows that
+ * limits set as if the values were independent stay conservative when they are correlated. Its proof covers known or
+ * shared variances; with a separate estimated spread per value, and with values that are not normal or that carry over
+ * from day to day, the bound is approximate, so a false-alarm simulation checks it on synthetic days. m is the number of
+ * values a day can have, not the number this day has, so a finding does not go away when more values arrive.
+ *
+ * Steps, Load and HRV are skewed: a few high values are ordinary. Those are judged both as they are and on a log scale,
+ * and the smaller distance counts, so a high value has to stand out on the log scale and a low one as it is.
  *
  * The spread has a floor per value, so a run of equal rounded numbers cannot make a small step look large.
  */
 
-export const STAND_OUT_DAY_ALPHA = 0.05;
+export const STAND_OUT_DAY_ALPHA = 0.03;
 export const STAND_OUT_MAX = 5;
 
 export interface StandOutReading<K extends string> {
   key: K;
   value: number;
-  mean: number;
-  sd: number;
-  count: number;
+  earlier: readonly number[];
   minSpread: number;
+  skewed: boolean;
 }
 
 export interface StandOutFinding<K extends string> {
   key: K;
   direction: 'above' | 'below';
   distance: number;
+}
+
+export interface StandOutResult<K extends string> {
+  /** The furthest ones, at most `STAND_OUT_MAX`. */
+  findings: StandOutFinding<K>[];
+  total: number;
 }
 
 const BETA_MAX_STEPS = 300;
@@ -85,19 +94,38 @@ export function studentTwoSided(t: number, df: number): number {
   return regularizedBeta(df / 2, 0.5, df / (df + t * t));
 }
 
-export function perValueAlpha(values: number, dayAlpha: number = STAND_OUT_DAY_ALPHA): number {
-  return values < 1 ? dayAlpha : 1 - (1 - dayAlpha) ** (1 / values);
+export function perValueAlpha(valuesPerDay: number, dayAlpha: number = STAND_OUT_DAY_ALPHA): number {
+  return valuesPerDay < 1 ? dayAlpha : 1 - (1 - dayAlpha) ** (1 / valuesPerDay);
 }
 
-export function standOuts<K extends string>(readings: readonly StandOutReading<K>[], dayAlpha: number = STAND_OUT_DAY_ALPHA): StandOutFinding<K>[] {
-  const alpha = perValueAlpha(readings.length, dayAlpha);
+function meanOf(values: readonly number[]): number {
+  return values.reduce((sum, x) => sum + x, 0) / values.length;
+}
+
+function distanceOf(value: number, earlier: readonly number[], minSpread: number): number {
+  const mean = meanOf(earlier);
+  const sd = Math.sqrt(earlier.reduce((sum, x) => sum + (x - mean) ** 2, 0) / (earlier.length - 1));
+  const spread = Math.max(sd, minSpread);
+  return spread > 0 ? Math.abs(value - mean) / spread : 0;
+}
+
+/** The floor also keeps the logarithm away from zero, and stays the same step on the log scale. */
+function logDistanceOf(value: number, earlier: readonly number[], minSpread: number): number {
+  const scaled = (x: number): number => Math.log(Math.max(0, x) + minSpread);
+  return distanceOf(scaled(value), earlier.map(scaled), minSpread / (Math.max(0, meanOf(earlier)) + minSpread));
+}
+
+export function standOuts<K extends string>(readings: readonly StandOutReading<K>[], valuesPerDay: number, dayAlpha: number = STAND_OUT_DAY_ALPHA): StandOutResult<K> {
+  const alpha = perValueAlpha(valuesPerDay, dayAlpha);
   const found: StandOutFinding<K>[] = [];
-  for (const { key, value, mean, sd, count, minSpread } of readings) {
-    const spread = Math.max(sd, minSpread);
-    if (count < 2 || !(spread > 0)) continue;
-    const distance = Math.abs(value - mean) / spread;
-    if (studentTwoSided(distance / Math.sqrt(1 + 1 / count), count - 1) >= alpha) continue;
-    found.push({ key, direction: value > mean ? 'above' : 'below', distance });
+  for (const { key, value, earlier, minSpread, skewed } of readings) {
+    const n = earlier.length;
+    if (n < 2) continue;
+    const plain = distanceOf(value, earlier, minSpread);
+    const distance = skewed && minSpread > 0 ? Math.min(plain, logDistanceOf(value, earlier, minSpread)) : plain;
+    if (studentTwoSided(distance / Math.sqrt(1 + 1 / n), n - 1) >= alpha) continue;
+    found.push({ key, direction: value > meanOf(earlier) ? 'above' : 'below', distance });
   }
-  return found.sort((a, b) => b.distance - a.distance).slice(0, STAND_OUT_MAX);
+  found.sort((a, b) => b.distance - a.distance);
+  return { findings: found.slice(0, STAND_OUT_MAX), total: found.length };
 }

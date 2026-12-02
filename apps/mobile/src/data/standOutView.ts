@@ -11,7 +11,7 @@ import { METRIC_SPECS, vitalRoute, type MetricSlug } from '@/ui/daily/metrics';
 import { formatLongDay } from './dailyDerived';
 import { journalRows } from './eveningReview';
 import type { JournalQuestion } from './journalQuestions';
-import { standOutAt, standOutHistory, type StandOutItem, type StandOutKey, type StandOutState } from './standOut';
+import { standOutJudge, type NotCompared, type StandOutDay, type StandOutItem, type StandOutKey, type StandOutState } from './standOut';
 import { termName, type TermId } from './terms';
 import type { Language, Units } from './types';
 import type { JournalAnswer } from './userData';
@@ -28,6 +28,12 @@ export interface StandOutFindingView {
   sentence: string;
   detail: string;
   href: Href;
+}
+
+export interface StandOutNotComparedView {
+  key: StandOutKey;
+  name: string;
+  reason: string;
 }
 
 export interface StandOutLoggedView {
@@ -48,7 +54,12 @@ export interface StandOutView {
   headline: string;
   body: string | null;
   findings: readonly StandOutFindingView[];
+  /** How many stood out beyond the ones listed; null when all are. */
+  more: string | null;
+  /** The night is over, but only just; null otherwise. */
+  caution: string | null;
   comparedNames: readonly string[];
+  notCompared: readonly StandOutNotComparedView[];
   logged: readonly StandOutLoggedView[];
   history: readonly StandOutHistoryView[];
 }
@@ -121,15 +132,12 @@ function shownOf(key: StandOutKey, text: StandOutText): Shown {
 function detailOf(item: StandOutItem, text: StandOutText): string {
   const shown = shownOf(item.key, text);
   const value = shown.round(item.value);
-  const low = shown.round(item.usual.low);
-  const high = shown.round(item.usual.high);
+  const low = shown.round(item.range.low);
+  const high = shown.round(item.range.high);
   const gap = item.direction === 'above' ? value - high : low - value;
-  return text.t(item.direction === 'above' ? 'standOut.distance.above' : 'standOut.distance.below', {
-    value: shown.text(value),
-    gap: shown.text(Math.max(0, gap)),
-    low: shown.bare(low),
-    high: shown.text(high),
-  });
+  const params = { value: shown.text(value), low: shown.bare(low), high: shown.text(high) };
+  if (gap <= 0) return text.t('standOut.distance.inside', params);
+  return text.t(item.direction === 'above' ? 'standOut.distance.above' : 'standOut.distance.below', { ...params, gap: shown.text(gap) });
 }
 
 function hrefOf(key: StandOutKey, day: string): Href {
@@ -154,25 +162,59 @@ function findingView(item: StandOutItem, day: string, text: StandOutText): Stand
   };
 }
 
-const NO_VALUES_BODY = { none: 'standOut.noValues.none', clock: 'standOut.noValues.clock', running: 'standOut.noValues.running' } as const satisfies Record<string, TranslationKey>;
+function notComparedText({ key, reason, missing }: NotCompared, t: TFunction): string {
+  if (reason === 'history') return t(countKey(missing, 'standOut.needsOne', 'standOut.needs'), { count: missing });
+  if (reason === 'notOver') return t(key === 'steps' || key === 'load' ? 'standOut.notCompared.dayNotOver' : 'standOut.notCompared.nightNotOver');
+  return t(`standOut.notCompared.${reason}`);
+}
+
+const NO_VALUES_BODY = {
+  none: 'standOut.noValues.none',
+  clock: 'standOut.noValues.clock',
+  running: 'standOut.noValues.running',
+  gap: 'standOut.noValues.gap',
+} as const satisfies Record<string, TranslationKey>;
 
 export function standOutHeadline(state: StandOutState, t: TFunction): string {
   if (state.kind === 'no-values') return t('standOut.noValues');
   if (state.kind === 'needs-history') return t(countKey(state.missing, 'standOut.needsOne', 'standOut.needs'), { count: state.missing });
-  if (state.items.length === 0) return t('standOut.nothing');
-  return t(countKey(state.items.length, 'standOut.countOne', 'standOut.count'), { count: state.items.length });
+  if (state.total === 0) return t('standOut.nothing');
+  return t(countKey(state.total, 'standOut.countOne', 'standOut.count'), { count: state.total });
 }
 
 function bodyOf(state: StandOutState, t: TFunction): string | null {
   if (state.kind === 'no-values') return t(NO_VALUES_BODY[state.reason]);
   if (state.kind === 'needs-history') return t('standOut.needsBody');
-  return state.items.length === 0 ? t('standOut.nothingBody') : null;
+  return state.total === 0 ? t('standOut.nothingBody') : null;
 }
 
-function answerText(question: JournalQuestion, answer: JournalAnswer, text: StandOutText): string | null {
+function moreOf(state: StandOutState, t: TFunction): string | null {
+  const more = state.kind === 'compared' ? state.total - state.items.length : 0;
+  return more > 0 ? t(countKey(more, 'standOut.moreOne', 'standOut.more'), { count: more }) : null;
+}
+
+interface AmountKeys {
+  one: TranslationKey;
+  other: TranslationKey;
+}
+
+const AMOUNT: Readonly<Partial<Record<TranslationKey, AmountKeys>>> = {
+  'journal.unit.drinks': { one: 'standOut.amount.drinksOne', other: 'standOut.amount.drinks' },
+  'journal.unit.glasses': { one: 'standOut.amount.glassesOne', other: 'standOut.amount.glasses' },
+  'journal.unit.cups': { one: 'standOut.amount.cupsOne', other: 'standOut.amount.cups' },
+};
+
+function answerText(question: JournalQuestion, answer: JournalAnswer, { t, language }: StandOutText): string | null {
   if (typeof answer !== 'number') return null;
-  const count = formatNumber(answer, 0, text.language);
-  return question.unitKey === undefined ? count : `${count} ${text.t(question.unitKey)}`;
+  const amount = question.unitKey === undefined ? undefined : AMOUNT[question.unitKey];
+  const count = formatNumber(answer, 0, language);
+  return amount === undefined ? count : t(countKey(answer, amount.one, amount.other), { count });
+}
+
+function historyView({ day, keys, total }: StandOutDay, { t, language }: StandOutText): StandOutHistoryView {
+  const names = keys.map((key) => nameOf(key, t)).join(', ');
+  const more = total - keys.length;
+  return { day, label: formatLongDay(day, language), names: more > 0 ? t('standOut.historyMore', { names, count: more }) : names };
 }
 
 export interface StandOutSource {
@@ -183,8 +225,9 @@ export interface StandOutSource {
 }
 
 export function standOutView({ days, index, journal, questions }: StandOutSource, text: StandOutText): StandOutView {
-  const { t, language } = text;
-  const state = standOutAt(days, index);
+  const { t } = text;
+  const judge = standOutJudge(days);
+  const state = judge.at(index);
   const day = days[index]?.day ?? null;
   const items = state.kind === 'compared' ? state.items : [];
   return {
@@ -192,9 +235,12 @@ export function standOutView({ days, index, journal, questions }: StandOutSource
     headline: standOutHeadline(state, t),
     body: bodyOf(state, t),
     findings: day === null ? [] : items.map((item) => findingView(item, day, text)),
+    more: moreOf(state, t),
+    caution: state.kind === 'compared' && state.mayStillRun ? t('standOut.mayStillRun') : null,
     comparedNames: state.kind === 'compared' ? state.compared.map((key) => nameOf(key, t)) : [],
+    notCompared: state.notCompared.map((n) => ({ key: n.key, name: nameOf(n.key, t), reason: notComparedText(n, t) })),
     logged: day === null ? [] : journalRows(journal, day, questions).map(({ question, answer }) => ({ id: question.id, name: t(question.nameKey), value: answerText(question, answer, text) })),
-    history: day === null ? [] : standOutHistory(days, day).map((entry) => ({ day: entry.day, label: formatLongDay(entry.day, language), names: entry.keys.map((key) => nameOf(key, t)).join(', ') })),
+    history: day === null ? [] : judge.history(day).map((entry) => historyView(entry, text)),
   };
 }
 

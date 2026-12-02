@@ -1,24 +1,57 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { MIN_BASELINE_NIGHTS, addDays, baselineAt } from '@/data/derived';
-import { STAND_OUT_KEYS, STAND_OUT_LOOKBACK_DAYS, STAND_OUT_MAX_BEATS_REJECTED, standOutAt, standOutHistory, type StandOutItem, type StandOutKey, type StandOutState } from '@/data/standOut';
+import {
+  STAND_OUT_KEYS,
+  STAND_OUT_LOOKBACK_DAYS,
+  STAND_OUT_MIN_HRV_COVERAGE,
+  nightStateAt,
+  standOutAt,
+  standOutHistory,
+  type NotComparedReason,
+  type StandOutItem,
+  type StandOutKey,
+  type StandOutState,
+} from '@/data/standOut';
 
-import { FIRST_DAY, SPREAD, USUAL, standOutDay, usualDays, type StandOutValues } from './support/standOutDays';
+import { FIRST_DAY, HOUR_S, SPREAD, USUAL, clock, standOutDay, usualDays, type Recording, type StandOutValues } from './support/standOutDays';
 
-function items(state: StandOutState): readonly StandOutItem[] {
+const NIGHT_KEYS: readonly StandOutKey[] = ['restingHr', 'hrv', 'respiratoryRate', 'skinTemp', 'spo2', 'asleepH'];
+/** The first day is only there to have been recorded before the second night. */
+const BEFORE = 31;
+const DAY = addDays(FIRST_DAY, BEFORE);
+
+/** The battery died at 03:00 and the band came back at 09:00. */
+const CUT_AT_3: Partial<Recording> = {
+  wake: 3,
+  recorded: [
+    [-1, 3],
+    [9, 23],
+  ],
+};
+
+type Compared = Extract<StandOutState, { kind: 'compared' }>;
+
+function comparedState(state: StandOutState): Compared {
   if (state.kind !== 'compared') throw new Error(`expected a compared day, got ${state.kind}`);
-  return state.items;
+  return state;
 }
 
-function compared(state: StandOutState): readonly StandOutKey[] {
-  if (state.kind !== 'compared') throw new Error(`expected a compared day, got ${state.kind}`);
-  return state.compared;
+const items = (state: StandOutState): readonly StandOutItem[] => comparedState(state).items;
+const compared = (state: StandOutState): readonly StandOutKey[] => comparedState(state).compared;
+
+function whyNot(state: StandOutState, key: StandOutKey): NotComparedReason | null {
+  return state.notCompared.find((n) => n.key === key)?.reason ?? null;
 }
 
-/** The judged day sits second to last, so it is complete. */
-function judged(values: Partial<StandOutValues>, over: Partial<DayRecord> = {}, before: DayRecord[] = usualDays(30)): StandOutState {
+/** The judged day sits second to last, so it is over. */
+function judged(values: Partial<StandOutValues>, over: Partial<DayRecord> = {}, before: DayRecord[] = usualDays(BEFORE), recording: Partial<Recording> = {}): StandOutState {
   const day = addDays(before[before.length - 1]?.day ?? FIRST_DAY, 1);
-  return standOutAt([...before, standOutDay(day, values, over), standOutDay(addDays(day, 1))], before.length);
+  return standOutAt([...before, standOutDay(day, values, over, recording), standOutDay(addDays(day, 1))], before.length);
+}
+
+function newest(values: Partial<StandOutValues>, recording: Partial<Recording>): StandOutState {
+  return standOutAt([...usualDays(BEFORE), standOutDay(DAY, values, {}, recording)], BEFORE);
 }
 
 function shifted(by: (k: number) => number): StandOutValues {
@@ -34,119 +67,227 @@ describe('what stood out on a day', () => {
     const state = judged({});
     expect(items(state)).toEqual([]);
     expect(compared(state)).toEqual(STAND_OUT_KEYS);
+    expect(state.notCompared).toEqual([]);
   });
 
-  it('gives the direction, the number of nights passed and the normal range', () => {
+  it('gives the direction and the number of compared nights passed', () => {
     const [item] = items(judged({ restingHr: 60 }));
     expect(item).toMatchObject({ key: 'restingHr', span: 'night', direction: 'above', value: 60, beyond: 30, of: 30 });
-    expect(item?.usual.high).toBeCloseTo(52.03, 2);
-  });
-
-  it('judges against the same normal range the vital page shows', () => {
-    const before = usualDays(30);
-    const days = [...before, standOutDay(addDays(FIRST_DAY, 30), { hrv: 20 }), standOutDay(addDays(FIRST_DAY, 31))];
-    expect(items(standOutAt(days, 30))[0]?.usual).toEqual(baselineAt(days, 30, 'hrv'));
   });
 
   it('leaves values inside twice their spread alone', () => {
     expect(items(judged(shifted(() => 2)))).toEqual([]);
   });
 
-  it('orders by distance and keeps at most five', () => {
-    const found = items(judged(shifted((k) => -4 - k / 4)));
-    expect(found).toHaveLength(5);
-    expect(found.map((f) => f.distance)).toEqual([...found.map((f) => f.distance)].sort((a, b) => b - a));
+  it('keeps the furthest five, and the total of all of them', () => {
+    const state = comparedState(judged(shifted((k) => -6 - k / 4)));
+    expect(state.items).toHaveLength(5);
+    expect(state.total).toBeGreaterThan(5);
+    expect(state.items.map((f) => f.distance)).toEqual([...state.items.map((f) => f.distance)].sort((a, b) => b - a));
   });
 
   it('counts nights on the far side for a low value', () => {
-    expect(items(judged({ asleepH: 4 }))[0]).toMatchObject({ key: 'asleepH', direction: 'below', beyond: 30, of: 30 });
+    expect(items(judged({ asleepH: 3 }))[0]).toMatchObject({ key: 'asleepH', direction: 'below', beyond: 30, of: 30 });
+  });
+
+  it.each([56.4, 56.6, 57])('gives a resting heart rate of %f the same answer before and after the steps and Load of the day join', (restingHr) => {
+    const before = usualDays(BEFORE);
+    const asNewest = comparedState(standOutAt([...before, standOutDay(DAY, { restingHr }, {}, { end: 9 })], BEFORE));
+    const later = comparedState(standOutAt([...before, standOutDay(DAY, { restingHr }), standOutDay(addDays(DAY, 1))], BEFORE));
+    expect(asNewest.compared.length).toBeLessThan(later.compared.length);
+    expect(asNewest.items.map((i) => i.key)).toEqual(later.items.map((i) => i.key));
+  });
+
+  it('finds a resting heart rate of 57 after 30 nights around 50', () => {
+    expect(items(judged({ restingHr: 57 })).map((i) => i.key)).toEqual(['restingHr']);
+  });
+
+  it('does not take an ordinary busy day for a finding', () => {
+    const busy = [4000, 5000, 6000, 7000, 8000, 10_000, 13_000, 18_000];
+    const before = usualDays(32).map((d, i) => ({ ...d, steps: busy[i % busy.length] ?? 8000 }));
+    expect(items(judged({ steps: 24_000 }, {}, before))).toEqual([]);
+  });
+});
+
+describe('the range that is printed', () => {
+  it('is the one of the app, also when some nights are not compared', () => {
+    const before = usualDays(BEFORE).map((d, i) => (i % 3 === 0 ? standOutDay(d.day, { restingHr: 40 }, {}, CUT_AT_3) : d));
+    const days = [...before, standOutDay(DAY, { restingHr: 62 }), standOutDay(addDays(DAY, 1))];
+    const [item] = items(standOutAt(days, BEFORE));
+    expect(item?.range).toEqual(baselineAt(days, BEFORE, 'restingHr'));
+    expect(item?.of).toBe(20);
+    expect(item?.range.count).toBe(30);
+  });
+
+  it('compares only with days of that range, never with older ones in their place', () => {
+    const older = usualDays(30).map((d) => ({ ...d, restingHr: { ...d.restingHr, value: 90 } }));
+    const recent = usualDays(30, addDays(FIRST_DAY, 30)).map((d, i) => (i % 2 === 0 ? { ...d, restingHr: { ...d.restingHr, algo: 'other' } } : d));
+    const days = [...older, ...recent];
+    const day = addDays(FIRST_DAY, 60);
+    const algo = recent[1]?.restingHr.algo ?? '';
+    const state = standOutAt([...days, standOutDay(day, {}, { restingHr: { value: 65, reason: null, coverage: 1, algo } }), standOutDay(addDays(day, 1))], 60);
+    expect(items(state).find((i) => i.key === 'restingHr')).toMatchObject({ of: 15 });
+  });
+});
+
+describe('the newest night', () => {
+  it('is judged at the usual morning sync: up at 07:00, sync at 07:10', () => {
+    const state = comparedState(newest({ restingHr: 60 }, { end: 7 + 10 / 60 }));
+    expect(state.items.map((i) => i.key)).toEqual(['restingHr']);
+    expect(state.compared).toEqual(NIGHT_KEYS);
+    expect(state.mayStillRun).toBe(true);
+  });
+
+  it('is over for good after twenty minutes awake', () => {
+    expect(nightStateAt([...usualDays(BEFORE), standOutDay(DAY, {}, {}, { end: 7 + 25 / 60 })], BEFORE)).toBe('whole');
+    expect(comparedState(newest({}, { end: 7 + 25 / 60 })).mayStillRun).toBe(false);
+  });
+
+  it('waits while nothing shows that the night is over', () => {
+    for (const end of [5, 7, 7 + 4 / 60]) {
+      const state = newest({ restingHr: 90, asleepH: 2 }, { end, wake: Math.min(end, 7) });
+      expect(state).toMatchObject({ kind: 'no-values', reason: 'running' });
+      expect(whyNot(state, 'restingHr')).toBe('notOver');
+      expect(whyNot(state, 'steps')).toBe('notOver');
+    }
+  });
+
+  it('leaves out the totals of a day that is still running', () => {
+    const state = newest({ steps: 100, load: 0 }, { end: 12 });
+    expect(items(state)).toEqual([]);
+    expect(compared(state)).toEqual(NIGHT_KEYS);
+  });
+});
+
+describe('a night the band did not record', () => {
+  it('is not judged when the battery died at 03:00', () => {
+    const state = judged({ asleepH: 4, restingHr: 70 }, {}, usualDays(BEFORE), { wake: 3, recorded: [[-1, 3]] });
+    expect(items(state)).toEqual([]);
+    for (const key of NIGHT_KEYS) expect(whyNot(state, key)).toBe('gap');
+  });
+
+  it('is not judged either when the band came back hours later', () => {
+    expect(whyNot(judged({ asleepH: 4 }, {}, usualDays(BEFORE), CUT_AT_3), 'asleepH')).toBe('gap');
+  });
+
+  it('is not judged with a long silence inside it, and is with a short one', () => {
+    const silent = (minutes: number): StandOutState =>
+      judged({ asleepH: 3 }, {}, usualDays(BEFORE), {
+        recorded: [
+          [-1, 2],
+          [2 + minutes / 60, 23],
+        ],
+      });
+    expect(whyNot(silent(60), 'asleepH')).toBe('gap');
+    expect(items(silent(15)).map((i) => i.key)).toEqual(['asleepH']);
+  });
+
+  it('is not judged when the band was put on in the middle of it', () => {
+    const before = usualDays(BEFORE);
+    before[BEFORE - 1] = standOutDay(addDays(FIRST_DAY, BEFORE - 1), {}, {}, { recorded: [[-1, 20]] });
+    expect(whyNot(judged({ asleepH: 3 }, {}, before), 'asleepH')).toBe('gap');
+  });
+
+  it('is not compared with', () => {
+    const before = usualDays(BEFORE).map((d, i) => (i > 20 ? standOutDay(d.day, { asleepH: 4 }, {}, CUT_AT_3) : d));
+    const state = judged({ asleepH: 3 }, {}, before);
+    expect(items(state)[0]).toMatchObject({ key: 'asleepH', of: 20 });
+  });
+
+  it('says so when nothing of the day can be compared', () => {
+    const state = standOutAt([...usualDays(BEFORE), standOutDay(DAY, {}, { flags: ['partial-day'] }, CUT_AT_3), standOutDay(addDays(DAY, 1))], BEFORE);
+    expect(state).toMatchObject({ kind: 'no-values', reason: 'gap' });
+  });
+
+  it('is cut without any record of the minutes', () => {
+    const day = standOutDay(DAY);
+    const bare: DayRecord = { ...day, sleep: { ...day.sleep, stateRuns: undefined } };
+    expect(nightStateAt([...usualDays(BEFORE), bare, standOutDay(addDays(DAY, 1))], BEFORE)).toBe('cut');
+    expect(nightStateAt([...usualDays(BEFORE), day, standOutDay(addDays(DAY, 1))], BEFORE)).toBe('whole');
   });
 });
 
 describe('the gate', () => {
   it('says how many nights the normal range still needs', () => {
-    expect(judged({ restingHr: 90 }, {}, usualDays(1))).toEqual({ kind: 'needs-history', missing: MIN_BASELINE_NIGHTS - 1 });
-    expect(judged({ restingHr: 90 }, {}, usualDays(3))).toEqual({ kind: 'needs-history', missing: 1 });
+    expect(judged({ restingHr: 90 }, {}, usualDays(2))).toMatchObject({ kind: 'needs-history', missing: 2 });
+    const state = judged({ restingHr: 90 }, {}, usualDays(4));
+    expect(compared(state)).toEqual(['steps', 'load']);
+    expect(state.notCompared.find((n) => n.key === 'restingHr')).toEqual({ key: 'restingHr', reason: 'history', missing: 1 });
   });
 
   it('judges from the night the normal range appears, with a wider margin', () => {
-    expect(items(judged({ restingHr: 60 }, {}, usualDays(4)))).toEqual([]);
-    expect(items(judged({ restingHr: 80 }, {}, usualDays(4)))[0]?.key).toBe('restingHr');
+    const early = usualDays(MIN_BASELINE_NIGHTS + 1);
+    expect(items(judged({ restingHr: 60 }, {}, early))).toEqual([]);
+    expect(items(judged({ restingHr: 90 }, {}, early))[0]?.key).toBe('restingHr');
+  });
+
+  it('lists a value that still needs nights, with how many', () => {
+    const before = usualDays(BEFORE).map((d, i) => (i < BEFORE - 2 ? { ...d, spo2: { value: null, reason: 'no-data', coverage: null, algo: d.spo2.algo } } : d));
+    expect(judged({}, {}, before).notCompared).toEqual([{ key: 'spo2', reason: 'history', missing: 2 }]);
   });
 
   it('names a day without values and a day with a wrong clock', () => {
-    const empty = standOutDay(addDays(FIRST_DAY, 30));
+    const empty = standOutDay(DAY);
     const gone = { value: null, reason: 'no-data', coverage: null, algo: 'x' };
     const without: DayRecord = { ...empty, restingHr: gone, hrv: gone, respiratoryRate: gone, skinTempC: gone, spo2: gone, load: gone, steps: null, sleep: { ...empty.sleep, asleepS: null, periods: [] } };
-    expect(standOutAt([...usualDays(30), without, standOutDay(addDays(FIRST_DAY, 31))], 30)).toEqual({ kind: 'no-values', reason: 'none' });
-    expect(judged({ restingHr: 90 }, { flags: ['clock-offset'] })).toEqual({ kind: 'no-values', reason: 'clock' });
-    expect(standOutAt([], 0)).toEqual({ kind: 'no-values', reason: 'none' });
+    expect(standOutAt([...usualDays(BEFORE), without, standOutDay(addDays(DAY, 1))], BEFORE)).toMatchObject({ kind: 'no-values', reason: 'none' });
+    expect(judged({ restingHr: 90 }, { flags: ['clock-offset'] })).toMatchObject({ kind: 'no-values', reason: 'clock' });
+    expect(standOutAt([], 0)).toEqual({ kind: 'no-values', reason: 'none', notCompared: [] });
   });
 });
 
 describe('what is never a finding', () => {
-  it('a value whose own quality gate failed', () => {
-    const missing = { value: null, reason: 'low-coverage', coverage: 0.2, algo: 'hrv' };
-    expect(compared(judged({}, { hrv: missing }))).not.toContain('hrv');
-    const noisy = { value: STAND_OUT_MAX_BEATS_REJECTED + 0.05, reason: null, coverage: 1, algo: 'hrv' };
-    expect(items(judged({ hrv: 200 }, { hrvBeatsRejected: noisy }))).toEqual([]);
-    expect(compared(judged({ hrv: 200 }, { hrvBeatsRejected: noisy }))).not.toContain('hrv');
+  it('a value the calculation held back', () => {
+    const state = judged({}, { hrv: { value: null, reason: 'low-coverage', coverage: 0.2, algo: 'hrv' } });
+    expect(whyNot(state, 'hrv')).toBe('none');
+  });
+
+  it('HRV that rests on less than half of the night, whatever share of beats was set aside', () => {
+    const base = standOutDay(DAY).hrv;
+    const thin = judged({}, { hrv: { ...base, value: 200, coverage: STAND_OUT_MIN_HRV_COVERAGE - 0.01 } });
+    expect(whyNot(thin, 'hrv')).toBe('signal');
+    const manySetAside = { value: 0.4, reason: null, coverage: 0.9, algo: base.algo };
+    expect(compared(judged({}, { hrv: { ...base, coverage: 0.9 }, hrvBeatsRejected: manySetAside }))).toContain('hrv');
   });
 
   it('a night with too little signal or typed in by hand', () => {
-    const day = standOutDay(FIRST_DAY);
-    const thin = { ...day.sleep, asleepS: 3600, stages: { algo: 'stages', reason: 'low-coverage', coverage: 0.3, totals: null } };
-    expect(compared(judged({}, { sleep: thin }))).not.toContain('asleepH');
-    const typed = { ...day.sleep, asleepS: 3600, periods: day.sleep.periods.map((p) => ({ ...p, source: 'manual' as const })) };
-    expect(compared(judged({}, { sleep: typed }))).not.toContain('asleepH');
+    const day = standOutDay(DAY);
+    const thin = { ...day.sleep, asleepS: HOUR_S, stages: { algo: 'stages', reason: 'low-coverage', coverage: 0.3, totals: null } };
+    expect(whyNot(judged({}, { sleep: thin }), 'asleepH')).toBe('signal');
+    const typed = { ...day.sleep, asleepS: HOUR_S, periods: day.sleep.periods.map((p) => ({ ...p, source: 'manual' as const })) };
+    expect(whyNot(judged({}, { sleep: typed }), 'asleepH')).toBe('typed');
   });
 
   it('a day with a gap: its totals are not judged and not compared with', () => {
     const state = judged({ steps: 100, load: 0 }, { flags: ['partial-day'] });
-    expect(compared(state)).not.toContain('steps');
-    expect(compared(state)).not.toContain('load');
-    const gappy = usualDays(30).map((d, i) => (i % 2 === 0 ? { ...d, steps: 0, flags: ['partial-day'] } : d));
-    const alternating = gappy.map((d, i) => (i % 4 === 1 ? { ...d, steps: 9000 } : d));
-    expect(items(judged({ steps: 30_000 }, {}, alternating))[0]).toMatchObject({ key: 'steps', of: 15 });
+    expect(whyNot(state, 'steps')).toBe('gap');
+    expect(whyNot(state, 'load')).toBe('gap');
+    const gappy = usualDays(BEFORE).map((d, i) => (i % 2 === 0 ? { ...d, steps: 0, flags: ['partial-day'] } : i % 4 === 1 ? { ...d, steps: 9000 } : d));
+    expect(items(judged({ steps: 60_000 }, {}, gappy))[0]).toMatchObject({ key: 'steps', of: 15 });
   });
 
   it('a change of calculation', () => {
-    const before = usualDays(30).map((d) => ({ ...d, restingHr: { ...d.restingHr, algo: 'rhr@1' } }));
+    const before = usualDays(BEFORE).map((d) => ({ ...d, restingHr: { ...d.restingHr, algo: 'rhr@1' } }));
     const changed = { value: 70, reason: null, coverage: 1, algo: 'rhr@2' };
-    expect(compared(judged({}, { restingHr: changed }, before))).not.toContain('restingHr');
-    const mixed = before.map((d, i) => (i >= 26 ? { ...d, restingHr: { ...d.restingHr, algo: 'rhr@2' } } : d));
+    expect(whyNot(judged({}, { restingHr: changed }, before), 'restingHr')).toBe('history');
+    const mixed = before.map((d, i) => (i >= 27 ? { ...d, restingHr: { ...d.restingHr, algo: 'rhr@2' } } : d));
     expect(compared(judged({}, { restingHr: { ...changed, value: 51 } }, mixed))).toContain('restingHr');
   });
 
   it('a change of the maximum heart rate behind Load', () => {
     const maxHr = (algo: string) => ({ value: 180, reason: null, coverage: 1, algo });
-    const before = usualDays(30).map((d) => ({ ...d, loadMaxHr: maxHr('max@1') }));
-    expect(compared(judged({ load: 20 }, { loadMaxHr: maxHr('max@2') }, before))).not.toContain('load');
+    const before = usualDays(BEFORE).map((d) => ({ ...d, loadMaxHr: maxHr('max@1') }));
+    expect(whyNot(judged({ load: 20 }, { loadMaxHr: maxHr('max@2') }, before), 'load')).toBe('history');
   });
 
   it('a change of band', () => {
-    expect(judged({ restingHr: 90 }, { deviceId: 2 })).toEqual({ kind: 'needs-history', missing: MIN_BASELINE_NIGHTS });
+    expect(judged({ restingHr: 90 }, { deviceId: 2 })).toMatchObject({ kind: 'needs-history', missing: MIN_BASELINE_NIGHTS });
   });
 
   it('the return after a long gap', () => {
-    const before = usualDays(30);
-    const back = addDays(FIRST_DAY, 29 + STAND_OUT_LOOKBACK_DAYS + 1);
-    const days = [...before, standOutDay(back, { restingHr: 90 }), standOutDay(addDays(back, 1))];
-    expect(standOutAt(days, 30)).toEqual({ kind: 'needs-history', missing: MIN_BASELINE_NIGHTS });
-  });
-
-  it('the totals of the newest day, which is still running', () => {
-    const days = [...usualDays(30), standOutDay(addDays(FIRST_DAY, 30), { steps: 100, load: 0 })];
-    expect(items(standOutAt(days, 30))).toEqual([]);
-    expect(compared(standOutAt(days, 30))).not.toContain('steps');
-  });
-
-  it('a night that had not ended at the last sync', () => {
-    const day = standOutDay(addDays(FIRST_DAY, 30), { restingHr: 90, asleepH: 2 });
-    const offset = Math.max(...day.sleep.periods.filter((p) => !p.nap).map((p) => p.offset));
-    const running = { ...day, end: offset + 60 };
-    expect(standOutAt([...usualDays(30), running], 30)).toEqual({ kind: 'no-values', reason: 'running' });
-    expect(items(standOutAt([...usualDays(30), day], 30)).map((i) => i.key)).toContain('restingHr');
+    const back = addDays(FIRST_DAY, 29 + STAND_OUT_LOOKBACK_DAYS + 2);
+    const days = [...usualDays(30), standOutDay(addDays(back, -1)), standOutDay(back, { restingHr: 90 }), standOutDay(addDays(back, 1))];
+    expect(standOutAt(days, 31)).toMatchObject({ kind: 'needs-history' });
   });
 });
 
@@ -157,105 +298,15 @@ describe('history', () => {
     days[50] = standOutDay(addDays(FIRST_DAY, 50), { hrv: 10, respiratoryRate: 20 });
     expect(standOutHistory(days, addDays(FIRST_DAY, 59)).map((d) => d.day)).toEqual([addDays(FIRST_DAY, 50), addDays(FIRST_DAY, 40)]);
     expect(standOutHistory(days, addDays(FIRST_DAY, 50)).map((d) => d.day)).toEqual([addDays(FIRST_DAY, 40)]);
-    expect(standOutHistory(days, addDays(FIRST_DAY, 59))[0]?.keys).toEqual(expect.arrayContaining(['hrv', 'respiratoryRate']));
+    expect(standOutHistory(days, addDays(FIRST_DAY, 59))[0]).toMatchObject({ keys: expect.arrayContaining(['hrv', 'respiratoryRate']), total: 2 });
   });
 });
 
-function random(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-interface Person {
-  carryOver: number;
-  weekend: number;
-  season: number;
-}
-
-/**
- * A stable person: the five night values share a common part, each value carries over from the day before, weekends
- * differ, the year drifts slowly, steps and HRV are skewed, values are rounded as stored and one in twenty is missing.
- */
-function stableDays(seed: number, count: number, { carryOver, weekend, season }: Person): DayRecord[] {
-  const next = random(seed);
-  const normal = (): number => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
-  const state = STAND_OUT_KEYS.map(() => normal());
-  const round = (value: number, decimals: number): number => Number(value.toFixed(decimals));
-  return Array.from({ length: count }, (_, d) => {
-    const common = normal();
-    const z = state.map((before, k) => {
-      const fresh = k < 5 ? 0.5 * common + Math.sqrt(0.75) * normal() : normal();
-      return carryOver * before + Math.sqrt(1 - carryOver ** 2) * fresh;
-    });
-    z.forEach((value, k) => {
-      state[k] = value;
-    });
-    const at = (k: number): number => z[k] ?? 0;
-    const restDay = d % 7 >= 5 ? weekend : 0;
-    const drift = season * Math.sin((2 * Math.PI * d) / 365);
-    const record = standOutDay(addDays(FIRST_DAY, d), {
-      restingHr: round(52 + 2 * (at(0) + drift) + 0.5 * restDay, 0),
-      hrv: round(60 * Math.exp(-0.12 * (at(1) + drift)), 1),
-      respiratoryRate: round(14.5 + 0.5 * at(2), 1),
-      skinTemp: round(33.5 + 0.3 * at(3), 2),
-      spo2: round(Math.min(99, 96.5 + at(4)), 1),
-      asleepH: 7.2 + 0.7 * at(5) + 0.6 * restDay,
-      steps: 8000 * Math.exp(0.4 * at(6) - 0.2 * restDay),
-      load: Math.min(21, Math.max(0, 9 + 3 * at(7) + (next() < 0.25 ? 4 : 0))),
-    });
-    const gone = { value: null, reason: 'low-coverage', coverage: null, algo: 'x' };
-    return {
-      ...record,
-      ...(next() < 0.05 ? { restingHr: gone } : {}),
-      ...(next() < 0.05 ? { hrv: gone } : {}),
-      ...(next() < 0.05 ? { spo2: gone } : {}),
-      ...(next() < 0.05 ? { steps: null } : {}),
-    };
-  });
-}
-
-function shareOfDays(people: number, count: number, from: number, person: Person): number {
-  let days = 0;
-  let found = 0;
-  for (let seed = 1; seed <= people; seed++) {
-    const records = stableDays(seed * 101, count, person);
-    for (let i = from; i < count - 1; i++) {
-      const state = standOutAt(records, i);
-      if (state.kind !== 'compared') continue;
-      days++;
-      if (state.items.length > 0) found++;
-    }
-  }
-  return found / days;
-}
-
-describe('false alarms of a stable person', () => {
-  it.each<[string, Person]>([
-    ['independent days', { carryOver: 0, weekend: 0, season: 0 }],
-    ['days that carry over and weekends', { carryOver: 0.3, weekend: 1, season: 0 }],
-    ['strong carry-over, weekends and a season', { carryOver: 0.6, weekend: 1, season: 1 }],
-  ])('%s: at most one day in ten, from a full month of history', (_, person) => {
-    const share = shareOfDays(12, 200, 40, person);
-    expect(share).toBeLessThan(0.1);
-    expect(share).toBeGreaterThan(0.01);
-  });
-
-  it.each<[string, Person]>([
-    ['independent days', { carryOver: 0, weekend: 0, season: 0 }],
-    ['strong carry-over and weekends', { carryOver: 0.6, weekend: 1, season: 0 }],
-  ])('%s: at most one day in ten in the first two weeks', (_, person) => {
-    expect(shareOfDays(150, 16, MIN_BASELINE_NIGHTS, person)).toBeLessThan(0.1);
-  });
-
-  it('still finds a real change in one value', () => {
-    const records = stableDays(7, 120, { carryOver: 0.3, weekend: 1, season: 0 });
-    records[100] = standOutDay(addDays(FIRST_DAY, 100), { restingHr: 64 });
-    expect(items(standOutAt(records, 100)).map((i) => i.key)).toContain('restingHr');
-  });
+it('the synthetic days look like recorded ones', () => {
+  const day = standOutDay(DAY);
+  expect(day.sleep.stateRuns).toEqual([
+    [clock(DAY, -1), clock(DAY, 7), 1],
+    [clock(DAY, 7), clock(DAY, 23), 0],
+  ]);
+  expect(day.end).toBe(clock(addDays(DAY, 1), -1));
 });

@@ -76,7 +76,7 @@ export {
 } from './offNight';
 export type { OffNightCheck, OffNightHistory, OffNightLevel, OffNightResult, OffNightSignal, OffNightValues } from './offNight';
 export { STAND_OUT_DAY_ALPHA, STAND_OUT_MAX, perValueAlpha, standOuts, studentTwoSided } from './standOut';
-export type { StandOutFinding, StandOutReading } from './standOut';
+export type { StandOutFinding, StandOutReading, StandOutResult } from './standOut';
 export { HRV_TREND_BAND_SD, HRV_TREND_LOOKBACK, HRV_TREND_MIN_NIGHTS, HRV_TREND_REFERENCE, HRV_TREND_WINDOW, hrvTrend, hrvTrendBand, hrvTrendInputs } from './hrvTrend';
 export type { HrvTrend, HrvTrendNight, HrvTrendStatus } from './hrvTrend';
 export { CADENCE_BRISK_SPM, CADENCE_VIGOROUS_SPM, STEP_MODULUS, STEP_WRAP_MAX, cadenceMinutes, minuteCadence, stepDelta } from './cadence';
