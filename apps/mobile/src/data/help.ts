@@ -10,7 +10,7 @@ import { foldText, meaningfulWords } from '@/ui/settings/settingsIndex';
 
 import { DELETE_UNDO_MS } from './activities';
 import { REPORT_NOTICE } from './problemReport';
-import { tourList, type TourListItem } from '@/ui/guide/tours';
+import { tourList, type TourId, type TourListItem } from '@/ui/guide/tours';
 import type { Language, LockState } from './types';
 
 export const HELP_GROUPS = ['find', 'sync', 'missing', 'alarms', 'accuracy', 'privacy', 'band'] as const;
@@ -47,6 +47,8 @@ export interface HelpEntry {
   answer: (context: HelpContext) => readonly HelpParagraph[];
   links?: readonly HelpLink[];
   guide?: GuideId;
+  /** A tour that shows the answer on the screen it is about. */
+  tour?: TourId;
   report?: boolean;
 }
 
@@ -96,6 +98,7 @@ export const HELP_ENTRIES: readonly HelpEntry[] = [
     group: 'missing',
     question: 'help.q.rings',
     answer: always(say('help.a.rings', { terms: { sleep: 'metric.sleepScore', readiness: 'score.readiness', load: 'score.load' } })),
+    tour: 'today',
   },
   { id: 'usualRange', group: 'missing', question: 'help.q.usualRange', answer: always(say('term.normalRange.body')) },
   { id: 'noSync', group: 'sync', question: 'help.q.noSync', answer: always(say('help.a.noSync', { terms: { band: 'bandPage.title' } })), links: [BAND_LINK] },
@@ -177,6 +180,7 @@ export interface HelpEntryView {
   paragraphs: readonly string[];
   links: readonly { label: string; href: Href }[];
   guide: GuideId | null;
+  tour: TourId | null;
   report: boolean;
 }
 
@@ -198,6 +202,7 @@ export function helpEntryView(entry: HelpEntry, context: HelpContext, t: TFuncti
     paragraphs: entry.answer(context).map((paragraph) => paragraphText(paragraph, t)),
     links: (entry.links ?? []).map(({ label, href }) => ({ label: t(label), href })),
     guide: entry.guide ?? null,
+    tour: entry.tour ?? null,
     report: entry.report ?? false,
   };
 }

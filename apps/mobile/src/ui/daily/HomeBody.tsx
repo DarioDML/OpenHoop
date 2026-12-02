@@ -24,6 +24,7 @@ import { StandOutCard } from '@/ui/standOut/StandOutCard';
 import { SectionTitle } from './bits';
 import { FirstWeekCard } from './FirstWeekCard';
 import { CoachPill, DashboardGrid, MorningBriefCard, MyDayCard, StressCard, TonightCard, VitalsCard, WeekCard } from './cards';
+import { GuideTarget } from '@/ui/guide/GuideProvider';
 
 interface Props {
   days: readonly DayRecord[];
@@ -89,7 +90,9 @@ export function HomeBody({ days, index }: Props) {
   const sections: Record<HomeSection, ReactNode> = {
     summary: (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
-        <VitalsCard days={days} index={index} />
+        <GuideTarget id="today.vitals">
+          <VitalsCard days={days} index={index} />
+        </GuideTarget>
         <StressCard days={days} index={index} />
       </View>
     ),

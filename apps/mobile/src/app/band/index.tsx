@@ -30,6 +30,7 @@ import { Sheet } from '@/ui/Sheet';
 import { SyncBanner } from '@/ui/SyncBanner';
 import { spacing, useTheme, type ColorTokens } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
+import { GuideTarget } from '@/ui/guide/GuideProvider';
 
 type Busy = 'test' | 'find' | 'stop' | 'hr' | null;
 
@@ -312,7 +313,9 @@ export default function BandScreen() {
         </Card>
       ) : null}
 
-      <CapHeader title={t('bandPage.statusSection')} />
+      <GuideTarget id="band.status">
+        <CapHeader title={t('bandPage.statusSection')} />
+      </GuideTarget>
       <ListGroup>
         <StatusRow testID="band-status-connection" label={t('band.connection')} value={t(`connection.${device.connection}`)} />
         <StatusRow testID="band-status-battery" label={t('bandPage.status.bandBattery')} value={batteryValue} />
@@ -350,7 +353,9 @@ export default function BandScreen() {
 
       <CapHeader title={t('bandPage.actionsSection')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-        <Button label={syncing ? t('band.syncing') : t('band.sync')} onPress={() => void sync()} disabled={syncing} testID="sync-button" style={{ flexGrow: 1 }} />
+        <GuideTarget id="band.sync">
+          <Button label={syncing ? t('band.syncing') : t('band.sync')} onPress={() => void sync()} disabled={syncing} testID="sync-button" style={{ flexGrow: 1 }} />
+        </GuideTarget>
         {findActive ? (
           <Button label={t('device.actions.stop')} variant="soft" onPress={() => void stop()} disabled={busy !== null} testID="buzz-stop" style={{ flexGrow: 1 }} />
         ) : (
@@ -452,7 +457,9 @@ export default function BandScreen() {
           testID="config-row"
         />
         <ListRow title={t('bandPage.raw.title')} subtitle={t('bandPage.raw.rowBody')} href="/band/raw" testID="raw-row" />
-        <ListRow title={t('bandPage.diag.title')} subtitle={t('bandPage.diag.rowBody')} href="/band/diagnostics" testID="diagnostics-row" />
+        <GuideTarget id="band.diagnostics">
+          <ListRow title={t('bandPage.diag.title')} subtitle={t('bandPage.diag.rowBody')} href="/band/diagnostics" testID="diagnostics-row" />
+        </GuideTarget>
         <ListRow title={paired ? t('bandPage.pairAnother') : t('band.pair')} subtitle={t('bandPage.pairBody')} href="/onboarding/pair" testID="pair-link" />
         <ListRow
           title={t('device.unpair')}

@@ -19,6 +19,8 @@ import { Num } from '@/ui/Num';
 import { heroRingSize, useLayout } from '@/ui/layout';
 import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { missingStatus } from '@/ui/explain/whyText';
+import { useGuideTarget } from '@/ui/guide/GuideProvider';
+import type { TourTargetId } from '@/ui/guide/tours';
 import { Ring } from '@/ui/Ring';
 import type { BuildingRing } from '@/ui/ScoreRing';
 import { readinessBand, readinessColor, spacing, useTheme } from '@/ui/theme';
@@ -46,6 +48,15 @@ interface RingProps {
 function strokeOf(size: number): number {
   return size > 120 ? 10 : 7;
 }
+
+/** The Today tour points at the rings and the compact numbers by these names. */
+const HERO_TARGET: Readonly<Record<string, TourTargetId>> = {
+  'ring-sleep': 'today.sleep',
+  'ring-readiness': 'today.readiness',
+  'ring-load': 'today.load',
+  'stat-sleep': 'today.sleep',
+  'stat-load': 'today.load',
+};
 
 export function HeroRing({
   label,
@@ -75,9 +86,11 @@ export function HeroRing({
   const nightsLeftLabel = building === null ? null : building.left === 1 ? t('readiness.nightsLeftA11yOne') : t('readiness.nightsLeftA11y', { count: building.left });
   const accessibilityLabel = nightsLeftLabel ?? (text === null ? `${label}: ${status}` : (a11yLabel ?? `${label}: ${text}${percent ? '%' : ''}`));
   const stroke = strokeOf(size);
+  const guideRef = useGuideTarget(testID === undefined ? null : (HERO_TARGET[testID] ?? null));
   return (
     <View style={{ alignItems: 'center', gap: 10, flex: 1 }}>
       <Pressable
+        ref={guideRef}
         testID={testID}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
@@ -205,8 +218,10 @@ function CompactStat({ label, value, unit, href, explain, caption = null, testID
   const { t, language } = useT();
   const { why } = useExplain();
   const missing = useMissing(explain);
+  const guideRef = useGuideTarget(HERO_TARGET[testID] ?? null);
   return (
     <Pressable
+      ref={guideRef}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}

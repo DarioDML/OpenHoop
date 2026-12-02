@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { useGuideTarget } from '@/ui/guide/GuideProvider';
 
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -58,6 +59,7 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
   const coachSize = size.coach;
   const plusSize = size.plus;
   const barHeight = size.bar;
+  const plusRef = useGuideTarget(['today.plus', 'tabBar.add']);
 
   const tab = (index: number) => {
     const item = items[index];
@@ -112,6 +114,7 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
         {tab(0)}
         {tab(1)}
         <Pressable
+          ref={plusRef}
           accessibilityRole="button"
           accessibilityLabel={t('a11y.actionCenter')}
           testID="tab-action-center"

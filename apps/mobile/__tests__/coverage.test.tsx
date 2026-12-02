@@ -53,6 +53,7 @@ import BandDiagnosticsScreen from '@/app/band/diagnostics';
 import BandRawScreen from '@/app/band/raw';
 import BriefScreen from '@/app/brief';
 import StoodOutScreen from '@/app/stood-out';
+import HelpScreen from '@/app/help/index';
 import CoachScreen from '@/app/coach/index';
 import CoachCheckInScreen from '@/app/coach/check-in';
 import CoachHistoryScreen from '@/app/coach/history';
@@ -124,6 +125,7 @@ const VIEWS: Readonly<Record<string, View>> = {
   '/journal@history': { route: '/journal', Screen: JournalScreen, params: { tab: 'history' } },
   '/brief': { route: '/brief', Screen: BriefScreen, hour: 8 },
   '/stood-out': { route: '/stood-out', Screen: StoodOutScreen },
+  '/help': { route: '/help', Screen: HelpScreen },
   '/brief@evening': { route: '/brief', Screen: BriefScreen, hour: 19 },
   '/notifications': { route: '/notifications', Screen: NotificationsScreen },
   '/week': { route: '/week', Screen: WeekReviewScreen, params: { range: 'week' } },
@@ -417,6 +419,7 @@ const REACH: Readonly<Record<string, readonly [from: string, ...press: string[]]
   '/readiness': ['/', 'ring-readiness'],
   '/brief': ['/', 'card-brief'],
   '/stood-out': ['/', 'card-stood-out'],
+  '/help': ['/you', 'you-help'],
   '/notifications': ['/', 'bell'],
   '/week': ['/', 'card-week'],
   '/find': ['/', 'link-all-metrics'],

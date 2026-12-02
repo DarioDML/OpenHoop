@@ -256,6 +256,15 @@ Old routes stay as redirects so deep links, notifications, widgets and saved lin
 | `/coach/settings` | Coach settings | 2 | Coach | `/coach` | Unchanged; the same rows also appear in the settings list under Coach. | ✓ #139 |
 | `/onboarding/pair` | Pair a band | 3 | Band | `/band` | Button "Pair a band" on Band. | ✓ #142 |
 
+### New pages
+
+| Page | Route | Way in | What it holds |
+|---|---|---|---|
+| What stood out | `/stood-out` | Today card (second section), morning brief row, search | Which values of a day stood out from the wearer's own days, how far, and the other days that had something. |
+| Help | `/help` | You › Help, search | Often asked questions with their answers, "Show me around" tours, problem rows and look-up rows. |
+| Report a problem | `/help/report` | Help, the number sheet ("Report a problem") | The report form; the exact text is shown before anything leaves the phone. |
+| Show me around | overlay | Help tours and "Show me" on an answer | Points at the real controls on Today, Sleep, Training and Band, and guides through fixing a night, the alarm, adding or removing an activity and removing a nap. |
+
 ## 4. Settings and actions
 
 Every row becomes a row in the searchable list on You, or on the Band page where noted. Search on You finds each by its label.

@@ -11,6 +11,8 @@ import { PageTracker, SHEET_ROUTES } from '@/lib/openTab';
 import { StravaProvider } from '@/strava/StravaProvider';
 import { ExplainProvider } from '@/ui/explain/ExplainProvider';
 import { useAppFonts } from '@/ui/fonts';
+import { GuideOverlay } from '@/ui/guide/GuideOverlay';
+import { GuideProvider } from '@/ui/guide/GuideProvider';
 import { useTheme } from '@/ui/theme';
 
 type ScreenOptions = NonNullable<ComponentProps<typeof Stack.Screen>['options']>;
@@ -81,7 +83,9 @@ export default function RootLayout() {
           <CoachProvider>
             <StravaProvider>
               <ExplainProvider>
-                <RootStack />
+                <GuideProvider overlay={<GuideOverlay />}>
+                  <RootStack />
+                </GuideProvider>
               </ExplainProvider>
             </StravaProvider>
           </CoachProvider>

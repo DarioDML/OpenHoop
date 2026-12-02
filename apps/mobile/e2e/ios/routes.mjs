@@ -17,6 +17,7 @@ const QUERY = {
   'activity/share': `?day=${yesterday}&index=0`,
   'sleep/edit': `?day=${yesterday}`,
   'stood-out': `?day=${yesterday}`,
+  'help/report': `?metric=HRV&day=${yesterday}`,
 };
 const SKIP = new Set(['+native-intent', 'strava-callback']);
 const SHEETS = ['health/pillar', 'settings/about', 'settings/support', 'action-center', 'home/date-picker', 'settings/safety-lock'];

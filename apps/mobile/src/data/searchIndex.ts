@@ -28,6 +28,7 @@ type PlainPath =
   | '/week'
   | '/brief'
   | '/stood-out'
+  | '/help'
   | '/notifications'
   | '/home/customize'
   | '/home/widgets'
@@ -255,6 +256,7 @@ const PAGES: readonly PageSpec[] = [
   { id: 'month', label: 'plan.monthly.title', target: on('/week', { range: 'month' }), keywords: 'find.kw.month' },
   { id: 'brief', label: 'home.brief', target: at('/brief', { slot: 'morning' }), keywords: 'find.kw.brief' },
   { id: 'stoodOut', label: 'standOut.title', target: on('/stood-out'), keywords: 'find.kw.stoodOut' },
+  { id: 'help', label: 'help.title', target: at('/help'), keywords: 'find.kw.help' },
   { id: 'evening', label: 'home.evening', target: at('/brief', { slot: 'evening' }), keywords: 'find.kw.evening' },
   { id: 'notifications', label: 'home.notifications', target: at('/notifications'), keywords: 'find.kw.notifications' },
   { id: 'health', label: 'tabs.health', target: on('/health'), keywords: 'find.kw.health' },

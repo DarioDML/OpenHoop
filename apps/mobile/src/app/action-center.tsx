@@ -80,6 +80,7 @@ export default function ActionCenterScreen() {
               background={entry.id === 'start' ? colors.tint.load : colors.surfaceAlt}
               label={t(entry.label)}
               href={entry.href}
+              guide={entry.id === 'add' ? 'actions.addActivity' : null}
             />
           ))}
         </View>
@@ -93,6 +94,7 @@ export default function ActionCenterScreen() {
                 iconColor={toneColor(colors, entry.tone)}
                 label={t(entry.label)}
                 href={entry.href}
+                guide={entry.id === 'add' ? 'actions.addActivity' : null}
                 accessibilityHint={entry.id === 'ecg' ? t('health.mg.badge') : undefined}
                 badge={entry.id === 'ecg' ? { label: t('home.ac.mg'), color: colors.pink, background: colors.pinkSoft } : undefined}
               />

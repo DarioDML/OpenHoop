@@ -14,6 +14,8 @@ import { Card, CardHeader } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { Button, Field, Segmented } from '@/ui/controls';
 import { Divider, NoDataPage, Page } from '@/ui/daily/bits';
+import { GuideTarget, useGuideDay, useGuideSignal } from '@/ui/guide/GuideProvider';
+import { sleepRemovalSignal } from '@/ui/guide/guides';
 import { Icon } from '@/ui/Icon';
 import { ListRow } from '@/ui/ListGroup';
 import { Timeline24, timelineWindow } from '@/ui/sleep/Timeline24';
@@ -52,6 +54,8 @@ export default function EditSleepScreen() {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [status, setStatus] = useState<TranslationKey | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const signal = useGuideSignal();
+  useGuideDay('/sleep/edit', selected);
   const [busy, setBusy] = useState(false);
 
   const day = days[index];
@@ -78,6 +82,7 @@ export default function EditSleepScreen() {
   const edit = (patch: Partial<Pick<Draft, 'start' | 'end'>>): void => {
     if (key === null) return;
     setDraft({ key, start: patch.start ?? startText, end: patch.end ?? endText });
+    signal('sleepEdit.changed');
     setProblem(null);
     setStatus(null);
   };
@@ -90,6 +95,7 @@ export default function EditSleepScreen() {
   };
 
   const pick = (item: EditableSleep): void => {
+    if (item.kind === 'nap' && !item.removed) signal('sleepEdit.napPicked');
     setMode('edit');
     setPicked(item.key);
     setStatus(null);
@@ -126,6 +132,7 @@ export default function EditSleepScreen() {
       setPicked(null);
       if (mode === 'nap') setMode('edit');
       setStatus('sleepx.editSaved');
+      signal('sleepEdit.saved');
     } else {
       setProblem(outcome);
     }
@@ -137,6 +144,8 @@ export default function EditSleepScreen() {
     const done = item.editId === null ? await removeDetectedSleep(item) : await deleteSleepEdit(item.editId);
     setBusy(false);
     if (done) {
+      const removal = sleepRemovalSignal(item);
+      if (removal !== null) signal(removal);
       reset();
       setPicked(null);
       setStatus(item.removed ? 'editSleep.restoredStatus' : item.editId === null ? 'editSleep.deletedStatus' : item.source === 'manual' ? 'sleepx.editDeleted' : 'sleepx.editRestored');
@@ -229,14 +238,14 @@ export default function EditSleepScreen() {
               {editedTarget}
             </AppText>
           ) : null}
-          <View style={{ flexDirection: 'row', gap: spacing.md }}>
+          <GuideTarget id="sleepEdit.times" style={{ flexDirection: 'row', gap: spacing.md }}>
             <View style={{ flex: 1 }}>
               <Field testID="edit-start" label={t('sleepx.editStart')} value={startText} onChangeText={(start) => edit({ start })} placeholder="23:15" keyboardType="numbers-and-punctuation" maxLength={5} />
             </View>
             <View style={{ flex: 1 }}>
               <Field testID="edit-end" label={t('sleepx.editEnd')} value={endText} onChangeText={(end) => edit({ end })} placeholder="07:00" keyboardType="numbers-and-punctuation" maxLength={5} />
             </View>
-          </View>
+          </GuideTarget>
           <AppText variant="caption" muted>
             {t('sleepx.editTimeHint')}
           </AppText>
@@ -279,17 +288,24 @@ export default function EditSleepScreen() {
 
       {showEditor ? (
         <View style={{ gap: spacing.md }}>
-          <Button testID="edit-save" label={t('common.save')} disabled={busy} onPress={() => void save()} />
+          <GuideTarget id="sleepEdit.save">
+            <Button testID="edit-save" label={t('common.save')} disabled={busy} onPress={() => void save()} />
+          </GuideTarget>
           {draft !== null && draft.key === key ? <Button testID="edit-cancel" label={t('common.cancel')} variant="tertiary" disabled={busy} onPress={reset} /> : null}
           {current !== null && !confirming ? (
+            <GuideTarget id="sleepEdit.delete">
             <Button
               testID="edit-revert"
               label={current.source === 'edited' ? t('sleepx.editRestore') : t('editSleep.delete')}
               variant="danger"
               icon={current.source === 'edited' ? 'sync' : 'trash'}
               disabled={busy}
-              onPress={() => setConfirming(true)}
+              onPress={() => {
+                setConfirming(true);
+                signal('sleepEdit.deleteAsked');
+              }}
             />
+            </GuideTarget>
           ) : null}
           {current !== null && confirming ? (
             <Card tone="danger" testID="edit-delete-confirm-card" style={{ gap: spacing.md }}>
@@ -297,7 +313,9 @@ export default function EditSleepScreen() {
               <AppText variant="label" muted testID="edit-delete-body">
                 {current.source === 'manual' ? t('editSleep.deleteNapBody') : current.source === 'edited' ? t('editSleep.deleteEditedBody') : t('editSleep.deleteDetectedBody')}
               </AppText>
-              <Button testID="edit-delete-confirm" label={current.source === 'edited' ? t('sleepx.editRestore') : t('editSleep.delete')} variant="danger" disabled={busy} onPress={() => void remove(current)} />
+              <GuideTarget id="sleepEdit.deleteConfirm">
+                <Button testID="edit-delete-confirm" label={current.source === 'edited' ? t('sleepx.editRestore') : t('editSleep.delete')} variant="danger" disabled={busy} onPress={() => void remove(current)} />
+              </GuideTarget>
               <Button testID="edit-delete-cancel" label={t('common.cancel')} variant="tertiary" disabled={busy} onPress={() => setConfirming(false)} />
             </Card>
           ) : null}
@@ -305,6 +323,7 @@ export default function EditSleepScreen() {
       ) : null}
 
       {items.length > 0 ? (
+        <GuideTarget id="sleepEdit.list">
         <Card style={{ gap: 0 }} testID="edit-list">
           <CardHeader title={t('editSleep.otherSleeps')} />
           {items.map((item, i) => (
@@ -320,6 +339,7 @@ export default function EditSleepScreen() {
             </View>
           ))}
         </Card>
+        </GuideTarget>
       ) : null}
 
       <AppText variant="caption" muted>

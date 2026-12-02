@@ -5,6 +5,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useLayout } from './layout';
 import { radius, spacing, useTheme, type Tint } from './theme';
+import { useGuideScroll } from './guide/GuideProvider';
 
 export const TAB_BAR_SPACE = 120;
 const BUTTON_NAV_INSET = 32;
@@ -74,7 +75,9 @@ export function Screen({
   const { gutter } = useLayout();
   const [scrolled, setScrolled] = useState(false);
   const bottom = footer ? spacing.lg : insets.bottom + (withTabBar ? TAB_BAR_SPACE : spacing.xxl);
+  const guideScroll = useGuideScroll();
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
+    guideScroll.onScroll(event.nativeEvent.contentOffset.y);
     const next = event.nativeEvent.contentOffset.y > 4;
     setScrolled((current) => (current === next ? current : next));
   };
@@ -118,6 +121,7 @@ export function Screen({
       )}
       {scroll ? (
         <ScrollView
+          ref={guideScroll.ref}
           style={{ flex: 1 }}
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
