@@ -19,15 +19,24 @@ export interface DigestFacts {
   load: number | null;
 }
 
-export function digestFacts(days: readonly DayRecord[], now: Date): (day: string) => DigestFacts | null {
+const NIGHT_OVER_S = 45 * 60;
+
+/** A night that still ran when the band was last read may go on, so its scores are not final. */
+export function nightOver(record: DayRecord, lastSyncAt: number | null): boolean {
+  if (lastSyncAt === null) return true;
+  return record.sleep.periods.every((period) => period.nap || lastSyncAt - period.offset >= NIGHT_OVER_S);
+}
+
+export function digestFacts(days: readonly DayRecord[], now: Date, lastSyncAt: number | null = null): (day: string) => DigestFacts | null {
   const byDay = new Map(days.map((record) => [record.day, record]));
   return (day) => {
     const record = byDay.get(day);
     if (record === undefined) return null;
     const yesterday = byDay.get(addDays(day, -1));
+    const final = nightOver(record, lastSyncAt);
     return {
-      readiness: visibleReadiness(record).value,
-      sleepScore: record.sleep.score.value,
+      readiness: final ? visibleReadiness(record).value : null,
+      sleepScore: final ? record.sleep.score.value : null,
       load: yesterday !== undefined && yesterday.end * 1000 <= now.getTime() ? yesterday.load.value : null,
     };
   };

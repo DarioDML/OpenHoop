@@ -1,0 +1,111 @@
+import { existsSync, readFileSync } from 'fs';
+import { join } from 'path';
+
+import appJson from '../app.json';
+import packageJson from '../package.json';
+import { BACKGROUND_SYNC_TASK, backgroundScheduler } from '@/lib/backgroundSyncNative';
+
+const ROOT = join(__dirname, '..');
+const MODULE = join(ROOT, 'modules', 'smart-wake');
+const KOTLIN = join(MODULE, 'android', 'src', 'main', 'java', 'app', 'openhoop', 'smartwake');
+
+function text(...parts: string[]): string {
+  return readFileSync(join(...parts), 'utf8');
+}
+
+jest.mock('expo', () => ({ ...jest.requireActual<object>('expo'), requireOptionalNativeModule: () => null }));
+
+describe('background sync on Android', () => {
+  it('asks for no permission of its own', () => {
+    const manifest = text(MODULE, 'android', 'src', 'main', 'AndroidManifest.xml');
+    const asked = [...manifest.matchAll(/android\.permission\.([A-Z_]+)/g)].map((match) => match[1]);
+    expect(asked).toEqual(['SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_CONNECTED_DEVICE', 'WAKE_LOCK']);
+    expect(appJson.expo.android.permissions.every((permission) => permission.startsWith('android.permission.health.'))).toBe(true);
+    expect(appJson.expo.android.blockedPermissions).toContain('android.permission.ACCESS_NETWORK_STATE');
+  });
+
+  it('adds no package and uses the WorkManager the widgets already bring', () => {
+    const names = Object.keys(packageJson.dependencies);
+    expect(names).not.toContain('expo-background-task');
+    expect(names).not.toContain('expo-task-manager');
+    const version = /androidx\.work:work-runtime:([\d.]+)/;
+    const ours = version.exec(text(MODULE, 'android', 'build.gradle'))?.[1];
+    const widgets = version.exec(text(ROOT, 'node_modules', 'react-native-android-widget', 'android', 'build.gradle'))?.[1];
+    expect(ours).toBeDefined();
+    expect(ours).toBe(widgets);
+  });
+
+  it('never needs the network and waits for a battery that is not low', () => {
+    const worker = text(KOTLIN, 'BackgroundSyncWorker.kt');
+    expect(worker).not.toContain('NetworkType');
+    expect(worker).toContain('setRequiresBatteryNotLow(true)');
+    expect(worker).toContain('isPowerSaveMode');
+  });
+
+  it('opens a settings page that needs no permission', () => {
+    const module = text(KOTLIN, 'SmartWakeModule.kt');
+    expect(module).toContain('ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS');
+    expect(module).not.toContain('ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS');
+  });
+
+  it('runs the task the app registers', () => {
+    expect(text(KOTLIN, 'BackgroundSyncWorker.kt')).toContain(`private const val TASK_NAME = "${BACKGROUND_SYNC_TASK}"`);
+    const index = text(ROOT, 'index.ts');
+    expect(index).toContain('registerHeadlessTask(BACKGROUND_SYNC_TASK');
+    expect(index.indexOf('registerHeadlessTask(BACKGROUND_SYNC_TASK')).toBeGreaterThan(index.indexOf("Platform.OS === 'android'"));
+  });
+
+  it('gives the transfer less time than the task, and the task less than Android allows', () => {
+    const worker = text(KOTLIN, 'BackgroundSyncWorker.kt');
+    const value = (name: string): number => Number(new RegExp(`${name} = ([\\d_]+)L`).exec(worker)?.[1]?.replaceAll('_', ''));
+    expect(value('TASK_TIMEOUT_MS')).toBeGreaterThan(5 * 60_000);
+    expect(value('WATCHDOG_MS')).toBeGreaterThan(value('TASK_TIMEOUT_MS'));
+    expect(value('WATCHDOG_MS')).toBeLessThan(10 * 60_000);
+  });
+});
+
+describe('background sync on iOS', () => {
+  it('changes nothing about the app bundle', () => {
+    expect(appJson.expo.ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central']);
+    expect(Object.keys(appJson.expo.ios.infoPlist)).not.toContain('BGTaskSchedulerPermittedIdentifiers');
+    expect(text(MODULE, 'ios', 'SmartWakeModule.swift')).not.toContain('scheduleBackgroundSync');
+    expect(existsSync(join(ROOT, 'node_modules', 'expo-background-task'))).toBe(false);
+  });
+
+  it('does nothing without the Android module', () => {
+    expect(backgroundScheduler.available()).toBe(false);
+    backgroundScheduler.schedule(120);
+    backgroundScheduler.cancel();
+    backgroundScheduler.notBefore(5);
+    expect(backgroundScheduler.lastSkip()).toBeNull();
+    expect(backgroundScheduler.unrestrictedBattery()).toBeNull();
+    expect(backgroundScheduler.openBatterySettings()).toBe(false);
+    expect(() => backgroundScheduler.onStop(() => undefined)()).not.toThrow();
+  });
+});
+
+describe('the controller', () => {
+  const source = text(ROOT, 'src', 'data', 'controller.ts');
+  const body = (from: string, to: string): string => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+
+  it('lets everything the wearer starts go before a quiet sync', () => {
+    for (const from of ['startLive = async', 'readBandConfig = async', 'private async onBand(', 'private async startEcg(', 'private readonly rawStreamSet']) {
+      const start = body(from, '});');
+      expect(start.indexOf('yieldQuietSync()')).toBeGreaterThan(0);
+      const busy = start.indexOf('this.syncRun !== null');
+      if (busy > 0) expect(start.indexOf('yieldQuietSync()')).toBeLessThan(busy);
+    }
+  });
+
+  it('never ends a live session for a quiet sync', () => {
+    const run = body('private async runSync(', 'try {');
+    expect(run.indexOf('this.bandTaken()')).toBeGreaterThan(0);
+    expect(run.indexOf('this.bandTaken()')).toBeLessThan(run.indexOf('stopLiveInternal()'));
+  });
+
+  it('releases a link that the background run opened', () => {
+    const run = body('backgroundSync = async', 'private refreshBackgroundView');
+    expect(run).toContain('this.dropConnection()');
+    expect(run).toContain('if (held');
+  });
+});

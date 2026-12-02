@@ -4,6 +4,7 @@ import { strToU8, zipSync } from 'fflate';
 import { needsPairingAgain, ownerSinceAfter, restoredRowFor, PAIR_AGAIN_KEY } from '@/data/backup/bandIdentity';
 import { FIRST_DATABASE, STAGING_DATABASE, newestFirst, nextDatabase, openNewest, removeOthers, removeStaging, type DatabaseFolder } from '@/data/backup/databaseFiles';
 import { MAX_PASSPHRASE, MIN_PASSPHRASE, cleanPassphrase, newPassphraseProblem, openablePassphrase, passphraseProblem } from '@/data/backup/passphrase';
+import { BACKGROUND_SYNC_KEY } from '@/data/backgroundSync/policy';
 import { DONATION_FOLDER_KEY, RESTORED_KEY, parseMadeAt, parseRestoredNote, phoneBoundSettings } from '@/data/backup/settings';
 import { HEADER_BYTES, PAGE_BYTES, extractDatabase, sourceKind } from '@/data/backup/source';
 import { loadBackupFacts } from '@/data/backup/view';
@@ -335,6 +336,7 @@ describe('settings that belong to one phone', () => {
       [RESTORED_KEY]: '{"at":1800000000,"days":12}',
       [PAIR_AGAIN_KEY]: '1',
       [DONATION_FOLDER_KEY]: '',
+      [BACKGROUND_SYNC_KEY]: '',
     });
   });
 

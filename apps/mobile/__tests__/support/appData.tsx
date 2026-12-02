@@ -4,6 +4,7 @@ import { AppDataContext, LiveDataContext } from '@/data/context';
 import { createFixtureDays, createFixtureDevice, createFixtureSettings } from '@/data/fixtureSource';
 import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
 import { IDLE_CALCULATION } from '@/data/calculationChoice';
+import { NO_BACKGROUND_VIEW } from '@/data/backgroundSync/view';
 import { NO_BACKUP, type BackupActions } from '@/data/backup/state';
 import type { AlarmActions, AppData, BandActions, EcgActions, Language, LiveData, LiveDataStore, MotionActions, RawStreamActions, StrengthActions } from '@/data/types';
 import { defaultHealthConnectState } from '@/data/healthConnectState';
@@ -145,6 +146,8 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     discardDonation: () => undefined,
     backup: NO_BACKUP,
     backupActions: fixtureBackupActions(),
+    backgroundSync: NO_BACKGROUND_VIEW,
+    backgroundSyncActions: { set: async () => true, openBatterySettings: () => true },
     updateProfile: noop,
     setAlgoChoice: async () => true,
     previewCalculation: noop,

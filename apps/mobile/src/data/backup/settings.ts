@@ -1,5 +1,6 @@
 import { isRecord, parseJson, type Json } from '@/lib/json';
 
+import { BACKGROUND_SYNC_KEY } from '../backgroundSync/policy';
 import { HEALTH_CONNECT_STATE_KEY, parseHealthConnectState, serializeHealthConnectState } from '../healthConnectState';
 import { PAIR_AGAIN_KEY } from './bandIdentity';
 
@@ -41,6 +42,7 @@ export async function phoneBoundSettings(read: (key: string) => Promise<string |
     [RESTORED_KEY]: JSON.stringify({ at: note.at, days: note.days }),
     [PAIR_AGAIN_KEY]: pairAgain ? '1' : '',
     [DONATION_FOLDER_KEY]: '',
+    [BACKGROUND_SYNC_KEY]: '',
   };
   const health = await read(HEALTH_CONNECT_STATE_KEY);
   if (pairAgain && health !== null) {

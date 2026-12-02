@@ -207,6 +207,11 @@ import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, rearmDue, smartWakeDecis
 import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, serializeSmartWakeLog, type SmartRingReason } from './smartWakeLog';
 import { jetLagWakeOverrides } from './jetLag';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
+import { backgroundScheduler, type BackgroundScheduler } from '@/lib/backgroundSyncNative';
+import { BACKGROUND_INTERVAL_MIN, BACKGROUND_SYNC_KEY, NO_BACKGROUND_SYNC, backgroundSyncOn, foregroundSyncDue, parseBackgroundSync, serializeBackgroundSync, unwatchedSyncAt, wantsBackgroundSync, type BackgroundSyncState, type ReachProblem, type SyncFacts } from './backgroundSync/policy';
+import { QuietRun, resultOfFailure, resultOfStop } from './backgroundSync/quiet';
+import { BackgroundSyncRunner } from './backgroundSync/runner';
+import { NO_BACKGROUND_VIEW, backgroundView, type BackgroundSyncActions, type BackgroundSyncView } from './backgroundSync/view';
 import { adoptRestoredBand, ownerSinceAfter, PAIR_AGAIN_KEY } from './backup/bandIdentity';
 import { BackupFlow } from './backup/flow';
 import { phoneBackupHost } from './backup/host';
@@ -230,8 +235,10 @@ import { phoneHealthStore } from './healthStore';
 import {
   HEALTH_CONNECT_STATE_KEY,
   defaultHealthConnectState,
+  keepImportResults,
   parseHealthConnectState,
   serializeHealthConnectState,
+  withoutImports,
   type HealthConnectState,
 } from './healthConnectState';
 import { runHealthConnectSync } from './healthConnectSync';
@@ -372,6 +379,7 @@ export interface Snapshot {
   rawLive: RawLiveState;
   motion: MotionState;
   backup: BackupView;
+  backgroundSync: BackgroundSyncView;
 }
 
 interface Connection {
@@ -491,6 +499,10 @@ export class AppController {
   private chain: Promise<unknown> = Promise.resolve();
   private userDataChain: Promise<void> = Promise.resolve();
   private syncRun: Promise<void> | null = null;
+  private quietRun: QuietRun | null = null;
+  private foregroundTryAt: number | null = null;
+  private lastSyncUnwatched = false;
+  private backgroundState: BackgroundSyncState = NO_BACKGROUND_SYNC;
   private liveAbort: AbortController | null = null;
   private wakeRuns = 0;
   private liveRun: Promise<void> | null = null;
@@ -521,6 +533,7 @@ export class AppController {
     private readonly healthConnect: HealthConnectApi = phoneHealthStore(),
     private readonly widgets: WidgetBridge = phoneWidgetBridge,
     private readonly smartWake: SmartWakeScheduler = smartWakeScheduler,
+    private readonly backgroundJobs: BackgroundScheduler = backgroundScheduler,
   ) {
     const language = detectLanguage(getLocales()[0]?.languageCode);
     this.snapshot = {
@@ -559,6 +572,7 @@ export class AppController {
       rawLive: IDLE_RAW_LIVE,
       motion: { highRate: false, bandRecording: false, sets: {} },
       backup: NO_BACKUP,
+      backgroundSync: NO_BACKGROUND_VIEW,
     };
   }
 
@@ -576,7 +590,8 @@ export class AppController {
     return this.appDataCache;
   };
 
-  private patch(change: Partial<Snapshot>): void {
+  private patch(wanted: Partial<Snapshot>): void {
+    const change = this.quietRun?.hidesProgress === true && wanted.syncProgress !== undefined ? { ...wanted, syncProgress: null } : wanted;
     this.snapshot = { ...this.snapshot, ...change };
     if (changesAppData(change)) this.appDataCache = null;
     for (const listener of [...this.listeners]) listener();
@@ -643,7 +658,10 @@ export class AppController {
     AppState.addEventListener('change', (state) => {
       if (state !== 'active') void this.streams.background();
       if (state === 'background') void this.releaseIdleLink();
-      if (state === 'active') this.refreshSmartAvailable();
+      if (state !== 'active') return;
+      this.refreshSmartAvailable();
+      this.refreshBackgroundView();
+      void this.foregroundSync();
     });
     setInterval(() => {
       if (this.streams.active().length > 0) void this.streams.checkCaps();
@@ -742,6 +760,7 @@ export class AppController {
     void this.refreshNotifications();
     void this.refreshHealthConnect();
     if (dataSource === 'demo' && userData.onboardingDone) void this.sync();
+    if (AppState.currentState === 'active') void this.foregroundSync();
   }
 
   private async loadBandReports(deviceId: number): Promise<void> {
@@ -854,6 +873,8 @@ export class AppController {
     }
     this.patch({ settings: { ...this.snapshot.settings, ownerSince }, alarm: { ...this.snapshot.alarm, armed, events: alarmEvents, problem: null }, ecgRecordings });
     this.patchDevice();
+    this.backgroundState = parseBackgroundSync(await store.getSetting(BACKGROUND_SYNC_KEY));
+    this.applyBackgroundSchedule();
     await this.refreshDays();
   }
 
@@ -993,8 +1014,119 @@ export class AppController {
   }
 
   private linkInUse(): boolean {
-    return this.syncRun !== null || this.liveAbort !== null || this.ecgAbort !== null || this.wakeRuns > 0 || this.streams.active().length > 0 || this.streams.bandRequested();
+    return this.syncRun !== null || this.wakeRuns > 0 || this.bandTaken();
   }
+
+  private bandTaken(): boolean {
+    return this.liveAbort !== null || this.ecgAbort !== null || this.streams.active().length > 0 || this.streams.bandRequested();
+  }
+
+  private syncFacts(): SyncFacts {
+    return {
+      source: this.snapshot.settings.dataSource,
+      bleId: this.deviceRow?.bleId ?? null,
+      pairAgain: this.snapshot.backup.pairAgain,
+      hasStartDate: (this.deviceRow?.ownerSince ?? null) !== null,
+      lastSyncAt: this.lastSyncAt,
+      busy: this.linkInUse() || this.workoutSession() !== null,
+      nowS: nowSeconds(),
+    };
+  }
+
+  private async reachProblem(bleId: string): Promise<ReachProblem | null> {
+    const transport = await this.transportFor('band');
+    return transport instanceof BleManagerTransport ? transport.reach(bleId) : null;
+  }
+
+  private async foregroundSync(): Promise<void> {
+    if (this.app === null || !foregroundSyncDue(this.syncFacts(), this.foregroundTryAt)) return;
+    this.foregroundTryAt = nowSeconds();
+    const bleId = this.deviceRow?.bleId;
+    if (bleId === undefined || (await this.reachProblem(bleId).catch((): ReachProblem => 'bluetooth-off')) !== null || this.linkInUse()) return;
+    await this.startSync(new QuietRun());
+  }
+
+  /** What the wearer asks for goes before a sync nobody asked for. */
+  private async yieldQuietSync(): Promise<void> {
+    if (this.quietRun?.isSilent !== true) return;
+    this.quietRun.abort();
+    await this.syncRun;
+  }
+
+  private readonly background = new BackgroundSyncRunner({
+    enabled: () => this.backgroundJobs.available() && backgroundSyncOn(this.snapshot.userData.backgroundSync),
+    facts: () => (this.app === null ? null : this.syncFacts()),
+    reach: (bleId) => this.reachProblem(bleId),
+    sync: async (signal) => {
+      if (this.linkInUse()) return 'busy';
+      const quiet = new QuietRun(signal);
+      await this.startSync(quiet);
+      return quiet.result;
+    },
+    settle: async () => {
+      await this.healthConnectRun;
+      await this.notificationChain;
+      await this.widgetChain;
+    },
+    state: () => this.backgroundState,
+    save: async (state) => {
+      this.backgroundState = state;
+      this.refreshBackgroundView();
+      await this.requireApp().store.setSetting(BACKGROUND_SYNC_KEY, serializeBackgroundSync(state));
+    },
+    notBefore: (atS) => this.backgroundJobs.notBefore(atS),
+    onStop: (stop) => this.backgroundJobs.onStop(stop),
+    nowS: nowSeconds,
+  });
+
+  backgroundSync = async (): Promise<void> => {
+    const held = this.conn?.session.isConnected === true;
+    await this.background.run();
+    if (held || this.conn === null) return;
+    await this.exclusive(async () => {
+      if (this.conn === null || this.linkInUse() || AppState.currentState === 'active') return;
+      await this.dropConnection();
+      this.setConnection('disconnected');
+    });
+  };
+
+  private refreshBackgroundView(): void {
+    this.patch({
+      backgroundSync: backgroundView({
+        available: this.backgroundJobs.available(),
+        on: backgroundSyncOn(this.snapshot.userData.backgroundSync),
+        state: this.backgroundState,
+        nativeSkip: this.backgroundJobs.lastSkip(),
+        unrestrictedBattery: this.backgroundJobs.unrestrictedBattery(),
+      }),
+    });
+  }
+
+  private applyBackgroundSchedule(): void {
+    const { userData, settings, backup } = this.snapshot;
+    if (this.backgroundJobs.available()) {
+      if (wantsBackgroundSync(backgroundSyncOn(userData.backgroundSync), settings.dataSource, this.deviceRow?.bleId ?? null, backup.pairAgain)) this.backgroundJobs.schedule(BACKGROUND_INTERVAL_MIN);
+      else this.backgroundJobs.cancel();
+    }
+    this.refreshBackgroundView();
+  }
+
+  /** A band that can be reached again, or a wearer who turns this on, ends the wait after failures. */
+  private async forgetBackgroundFailures(): Promise<void> {
+    if (this.backgroundState.failures === 0) return;
+    this.backgroundState = { ...this.backgroundState, failures: 0 };
+    this.backgroundJobs.notBefore(null);
+    this.refreshBackgroundView();
+    await this.requireApp().store.setSetting(BACKGROUND_SYNC_KEY, serializeBackgroundSync(this.backgroundState));
+  }
+
+  private readonly backgroundActionSet: BackgroundSyncActions = {
+    set: async (on: boolean) => {
+      if (on) await this.forgetBackgroundFailures().catch(() => undefined);
+      return this.updateUserData({ backgroundSync: on });
+    },
+    openBatterySettings: () => this.backgroundJobs.openBatterySettings(),
+  };
 
   private async openConnection(bleId: string, ownerSinceUnix: number | null): Promise<Connection> {
     const { store } = this.requireApp();
@@ -1099,32 +1231,51 @@ export class AppController {
   }
 
   sync = (): Promise<void> => {
-    if (this.syncRun !== null) return this.syncRun;
+    if (this.syncRun !== null) {
+      this.quietRun?.show();
+      return this.syncRun;
+    }
     if (this.streams.hasOwner('developer')) {
       this.fail(new AppError('error.syncStreamsOn'));
       return Promise.resolve();
     }
-    const run = this.exclusive(() => this.runSync()).then(
+    return this.startSync(null);
+  };
+
+  private startSync(quiet: QuietRun | null): Promise<void> {
+    this.quietRun = quiet;
+    const run = this.exclusive(() => this.runSync(quiet)).then(
       () => {
+        if (quiet?.result === 'busy') return;
         if (this.snapshot.healthConnect.state.afterBandSync && this.snapshot.settings.dataSource === 'band') void this.syncHealthConnect();
       },
       () => undefined,
     ).finally(() => {
       this.syncRun = null;
+      this.quietRun = null;
       void this.releaseIdleLink();
       void this.loadBuzz.check(this.loadBuzz.todayLoad());
     });
     this.syncRun = run;
     return run;
-  };
+  }
 
-  private async runSync(): Promise<void> {
+  private async runSync(quiet: QuietRun | null): Promise<void> {
+    if (quiet?.isSilent === true && (quiet.signal.aborted || this.bandTaken())) {
+      quiet.result = 'busy';
+      return;
+    }
+    quiet?.begin();
     await this.stopLiveInternal();
     const { store } = this.requireApp();
     let failed = false;
+    let saved = 0;
     try {
-      this.lastSyncCounts = null;
-      this.patch({ notice: null, syncProgress: this.progressView('connecting', 0, null, 0, 0) });
+      if (quiet?.isSilent !== true) {
+        this.lastSyncCounts = null;
+        this.patch({ notice: null });
+      }
+      this.patch({ syncProgress: this.progressView('connecting', 0, null, 0, 0) });
       await this.requireOwnerSince();
       const conn = await this.ensureConnection();
       const deviceId = conn.deviceId;
@@ -1149,10 +1300,12 @@ export class AppController {
       const result = await syncHistory(conn.session, store, {
         deviceId,
         heldChunk,
+        signal: quiet?.signal,
         onProgress: (progress) => this.onTransferProgress(progress, backlogRecords, pages),
       });
       const transferMs = Date.now() - startedAt;
-      this.lastSyncCounts = { saved: result.samples, discarded: result.discardedBeforeOwner };
+      saved = result.samples;
+      this.lastSyncCounts = { saved, discarded: result.discardedBeforeOwner };
       if (result.stoppedBy === 'locked') {
         this.lockState = 'locked';
         await store.setSetting(this.lockKey(deviceId), 'locked');
@@ -1174,6 +1327,7 @@ export class AppController {
       const computeMs = Date.now() - computeStarted;
       const after = await store.getSyncState(deviceId);
       this.lastSyncAt = after?.lastSyncAt ?? this.lastSyncAt;
+      this.lastSyncUnwatched = quiet !== null && AppState.currentState !== 'active';
       this.lastTimings = { transferMs, computeMs, samples: result.samples, chunks: result.chunks };
       if (__DEV__) console.log(`openhoop sync timings: ${JSON.stringify(this.lastTimings)}`);
       if (conn.session.isConnected) this.battery = await conn.session.battery().catch(() => this.battery);
@@ -1181,9 +1335,13 @@ export class AppController {
       if (result.stoppedBy === 'idle' && result.chunks === 0) throw new AppError('sync.stop.idle');
       const stopNotice = STOP_NOTICES[result.stoppedBy];
       if (stopNotice !== undefined) throw new AppError(stopNotice);
+      if (quiet !== null) quiet.result = resultOfStop(result.stoppedBy);
+      await this.forgetBackgroundFailures();
     } catch (error) {
-      const appError = this.fail(error);
-      failed = !this.quietSync && this.snapshot.settings.dataSource === 'band' && !SYNC_FAILURES_NOT_ALERTED.has(appError.key);
+      const silent = quiet?.isSilent === true;
+      const appError = silent ? toAppError(error) : this.fail(error);
+      if (quiet !== null) quiet.result = resultOfFailure(appError.key, saved);
+      failed = !silent && !this.quietSync && this.snapshot.settings.dataSource === 'band' && !SYNC_FAILURES_NOT_ALERTED.has(appError.key);
       throw appError;
     } finally {
       void this.refreshNotifications({ syncFailed: failed });
@@ -1307,6 +1465,7 @@ export class AppController {
   }
 
   startLive = async (): Promise<void> => {
+    await this.yieldQuietSync();
     if (this.liveAbort !== null) return;
     if (this.syncRun !== null) {
       this.fail(new AppError('error.busySyncing'));
@@ -1347,6 +1506,7 @@ export class AppController {
   };
 
   readBandConfig = async (): Promise<void> => {
+    await this.yieldQuietSync();
     if (this.syncRun !== null || this.liveAbort !== null) {
       this.fail(new AppError('error.bandConfigBusy'));
       return;
@@ -1382,6 +1542,7 @@ export class AppController {
   }
 
   private async onBand(task: (conn: Connection) => Promise<void>, blockDuringLive: boolean): Promise<boolean> {
+    await this.yieldQuietSync();
     if (this.syncRun !== null || (blockDuringLive && this.liveAbort !== null)) {
       this.fail(new AppError('error.bandBusy'));
       return false;
@@ -1574,6 +1735,7 @@ export class AppController {
     save: async (plan: AlarmPlan): Promise<AlarmSaveOutcome> => {
       await this.requireApp().store.setSetting(ALARM_PLAN_KEY, serializeAlarmPlan(plan));
       this.patchAlarm({ plan });
+      await this.yieldQuietSync();
       if (this.syncRun !== null) return 'pending';
       try {
         await this.exclusive(async () => this.applyAlarm(await this.ensureConnection()));
@@ -1604,7 +1766,10 @@ export class AppController {
   });
 
   private readonly rawStreamSet: RawStreamActions = {
-    start: (owner: StreamOwner, kinds: readonly StreamKind[]) => this.streams.start(owner, kinds),
+    start: async (owner: StreamOwner, kinds: readonly StreamKind[]) => {
+      await this.yieldQuietSync();
+      return this.streams.start(owner, kinds);
+    },
     stop: (owner: StreamOwner, kinds?: readonly StreamKind[]) => this.streams.stop(owner, kinds),
     setBandRecording: (on: boolean) => this.streams.setBandRecording(on),
     imuSeconds: () => this.streams.imuSeconds(),
@@ -1637,6 +1802,7 @@ export class AppController {
   };
 
   private async startEcg(wrist: Wrist): Promise<number | null> {
+    await this.yieldQuietSync();
     if (this.syncRun !== null || this.liveAbort !== null || this.ecgAbort !== null) {
       this.fail(new AppError('error.bandBusy'));
       return null;
@@ -1892,6 +2058,7 @@ export class AppController {
         this.patch({ userData: next });
         if (patch.theme !== undefined) setThemePreference(next.theme);
         if (retentionChanged(patch)) void this.exclusive(() => this.pruneRaw());
+        if (patch.backgroundSync !== undefined) this.applyBackgroundSchedule();
         if (refreshesNotifications(patch)) void this.refreshNotifications();
         if (patch.widgetValues !== undefined || patch.pregnancyPrefs !== undefined) void this.refreshWidgets();
         if (patch.jetLagShiftAlarm !== undefined || (patch.jetLagPlan !== undefined && next.jetLagShiftAlarm)) void this.reapplyAlarm();
@@ -2412,7 +2579,7 @@ export class AppController {
             prefs,
             pending: settled.pending,
             sent: settled.sent,
-            factsFor: digestFacts(this.snapshot.days, now),
+            factsFor: digestFacts(this.snapshot.days, now, settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null),
             goals: goalFacts(
               userData.weeklyPlan,
               planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, localDay(now), now),
@@ -2654,11 +2821,14 @@ export class AppController {
     if (this.healthConnectRun !== null) return this.healthConnectRun;
     const run = this.healthConnectTask(async () => {
       if (this.app === null || this.snapshot.healthConnect.availability !== 'available') return;
+      // Health Connect lets an app that is not on screen write, but not read.
+      const writeOnly = !isIos() && AppState.currentState !== 'active';
+      const { state } = this.snapshot.healthConnect;
       this.patchHealthConnect({ syncing: true });
       try {
         const outcome = await runHealthConnectSync({
           api: this.healthConnect,
-          state: this.snapshot.healthConnect.state,
+          state: writeOnly ? withoutImports(state) : state,
           days: this.snapshot.days,
           exercises: this.snapshot.days.flatMap((day) => dayEntries(this.snapshot.days, day, this.snapshot.activities)),
           exportAllowed: this.snapshot.settings.dataSource === 'band' && this.deviceRow !== null,
@@ -2677,7 +2847,7 @@ export class AppController {
           lastImportS: outcome.lastImportS,
           lastStepsImportS: outcome.lastStepsImportS,
           steps: outcome.steps,
-          lastSync: outcome.report,
+          lastSync: writeOnly ? keepImportResults(state.lastSync, outcome.report) : outcome.report,
         });
         await this.readGranted();
       } catch {
@@ -3046,6 +3216,7 @@ export class AppController {
       shareDonationPart: this.shareDonationPart,
       discardDonation: this.discardDonation,
       backupActions: this.backupFlow,
+      backgroundSyncActions: this.backgroundActionSet,
       updateProfile: this.updateProfile,
       setAlgoChoice: this.setAlgoChoice,
       previewCalculation: this.previewCalculation,
