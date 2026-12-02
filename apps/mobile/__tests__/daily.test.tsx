@@ -712,7 +712,7 @@ describe('Sleep', () => {
     expect(sleepStagesBetween).toHaveBeenCalledWith(main?.onset, (main?.offset ?? 0) + 1);
     expect(screen.getByTestId('time-in-stage-deep')).toBeTruthy();
     expect(screen.getByTestId('stage-legend')).toBeTruthy();
-    expect(screen.getByText(/Deep sleep tends to read high/)).toBeTruthy();
+    expect(screen.getByText(/off by half an hour or more/)).toBeTruthy();
     expect(screen.queryByTestId('not-built-stages')).toBeNull();
   });
 
