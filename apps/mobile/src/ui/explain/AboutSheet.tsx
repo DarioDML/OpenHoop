@@ -14,7 +14,7 @@ import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { autoFloors, customFloors, zoneRanges, zoneReference } from '@/data/profile';
 import { buildingProgress } from '@/data/progress';
 import { asleepFromTotals, wakeBouts } from '@/data/sleepDerived';
-import { TERMS, basisKey, termFull, termName, type TermId, type TermSpec } from '@/data/terms';
+import { TERMS, basisKey, termFull, type TermId, type TermSpec } from '@/data/terms';
 import { useWeightKg } from '@/data/useWeight';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
@@ -53,11 +53,10 @@ const RANGE_TERMS: readonly TermId[] = ['hrv', 'restingHr', 'respiratoryRate', '
 
 
 /** What a problem report may carry about the number it came from: its name, day, calculation and coverage, never the value. */
-function reportParams(metric: string, day: DayRecord, derived: Derived | null, href: Href | null): Record<string, string> {
-  const params: Record<string, string> = { metric, day: day.day };
+function reportParams(term: TermId, day: DayRecord, derived: Derived | null): Record<string, string> {
+  const params: Record<string, string> = { term, day: day.day };
   if (derived !== null) params.calc = derived.algo;
   if (derived?.coverage !== null && derived?.coverage !== undefined) params.coverage = String(derived.coverage);
-  if (typeof href === 'string') params.href = href;
   return params;
 }
 
@@ -380,7 +379,7 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
         <AppText variant="link">{t('made.accuracy')}</AppText>
       </Pressable>
       {day === undefined || target.glossary === true ? null : (
-        <Pressable accessibilityRole="link" onPress={() => go({ pathname: '/help/report', params: reportParams(termName(target.term, t), day, termDerived(target.term, day), href) })} testID="about-report" style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Pressable accessibilityRole="link" onPress={() => go({ pathname: '/help/report', params: reportParams(target.term, day, termDerived(target.term, day)) })} testID="about-report" style={{ minHeight: 44, justifyContent: 'center' }}>
           <AppText variant="link">{t('report.title')}</AppText>
         </Pressable>
       )}

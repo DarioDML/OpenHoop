@@ -302,6 +302,14 @@ function hrefOf({ path, params }: Target): Href {
   return params === undefined || isVitalRoute(path) ? path : { pathname: path, params };
 }
 
+/** The page that shows a term, on a given day where the page takes one; built here, never taken from a link. */
+export function termHref(term: TermId, day: string | null): Href {
+  const target = TERM_TARGET[term];
+  if (!target.day || day === null) return hrefOf(target);
+  if (isVitalRoute(target.path)) return withDay(target.path, day);
+  return { pathname: target.path, params: { ...target.params, day } };
+}
+
 export function entryHref(entry: SearchEntry, day: string | null): Href {
   if (!entry.takesDay || day === null) return entry.href;
   if (isVitalRoute(entry.path)) return withDay(entry.path, day);

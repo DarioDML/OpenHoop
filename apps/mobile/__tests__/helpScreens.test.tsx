@@ -174,6 +174,30 @@ function FakeTarget({ id }: { id: TargetId }): null {
   return null;
 }
 
+describe('a report opened from a link', () => {
+  it('takes only a known term, rebuilds the link to its page itself and drops anything else', async () => {
+    const day = days[days.length - 1]?.day ?? '';
+    mockParams = { term: 'hrv', day, metric: '<b>Anything</b>', href: 'https://example.invalid/x' };
+    await render(guided(<ReportScreen />));
+    expect(screen.getByTestId('report-number')).toHaveTextContent(/^HRV, /);
+    expect(screen.queryByText(/Anything/)).toBeNull();
+    mockPush.mockClear();
+    await fireEvent.press(screen.getByTestId('report-number'));
+    expect(mockPush).toHaveBeenCalledWith(`/health/vital/hrv?day=${day}`);
+    expect(mockPush).not.toHaveBeenCalledWith(expect.stringContaining('example.invalid'));
+  });
+
+  it('shows no number for an unknown term or a day that is not a day', async () => {
+    mockParams = { term: 'notATerm', day: '2026-01-01' };
+    const view = await render(guided(<ReportScreen />));
+    expect(screen.queryByTestId('report-number')).toBeNull();
+    await view.unmount();
+    mockParams = { term: 'hrv', day: 'yesterday' };
+    await render(guided(<ReportScreen />));
+    expect(screen.queryByTestId('report-number')).toBeNull();
+  });
+});
+
 describe('the overlay never traps the user', () => {
   async function liveGuide(withTarget: boolean): Promise<void> {
     await render(guided(<HelpScreen />));
@@ -227,7 +251,7 @@ describe('the overlay never traps the user', () => {
 describe('Report a problem', () => {
   it('shows the exact text before anything goes out, and only opens the page from there', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockImplementation(async () => undefined);
-    mockParams = { metric: 'HRV', day: days[days.length - 1]?.day ?? '', calc: 'hrv.rmssd5m@1', coverage: '0.9' };
+    mockParams = { term: 'hrv', day: days[days.length - 1]?.day ?? '', calc: 'hrv.rmssd5m@1', coverage: '0.9' };
     await render(guided(<ReportScreen />));
     expect(screen.getByTestId('report-topic-number').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('report-number')).toHaveTextContent(/^HRV, /);
