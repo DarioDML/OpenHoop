@@ -61,7 +61,7 @@ export function SleepTimeline({ periods, tzOffsetS }: Props) {
               const drawnS = p.offset - p.onset + 1;
               const ratio = drawnS > 0 ? Math.min(1, p.asleepS / drawnS) : 0;
               const innerW = w * ratio;
-              const base = p.nap ? colors.zones[1] : colors.accent;
+              const base = p.nap ? colors.zones[1] : colors.metric.sleep;
               return (
                 <G key={p.onset}>
                   <Rect testID={`sleep-timeline-bed-${i}`} x={bedX} y={y} width={bedW} height={ROW_H} rx={radius.sm} fill={base} opacity={BED_OPACITY} />
@@ -94,7 +94,7 @@ export function SleepTimeline({ periods, tzOffsetS }: Props) {
       </View>
       <View style={{ gap: spacing.sm }}>
         {periods.map((p, i) => {
-          const base = p.nap ? colors.zones[1] : colors.accent;
+          const base = p.nap ? colors.zones[1] : colors.metric.sleep;
           const inBedLonger = bedStart(p) < p.onset || bedEnd(p) > p.offset;
           return (
             <Fragment key={p.onset}>

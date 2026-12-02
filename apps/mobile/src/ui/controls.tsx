@@ -197,7 +197,7 @@ export function Toggle({ value, onChange, label, disabled = false, testID }: Tog
       value={value}
       disabled={disabled}
       onValueChange={onChange}
-      trackColor={{ false: colors.surface3, true: colors.positive }}
+      trackColor={{ false: colors.surface3, true: colors.accent }}
       ios_backgroundColor={colors.surface3}
       thumbColor={Platform.OS === 'ios' ? undefined : value ? colors.primaryOn : colors.textMuted}
       style={{ alignSelf: 'center' }}
