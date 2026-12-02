@@ -76,8 +76,8 @@ describe('a sync in the background', () => {
     expect(backgroundSkip(true, { ...READY, ...change }, NO_BACKGROUND_SYNC)).toBe(reason);
   });
 
-  it('stays off until the wearer turns it on', () => {
-    expect([null, false, true].map(backgroundSyncOn)).toEqual([false, false, true]);
+  it('is on unless the wearer turned it off', () => {
+    expect([null, false, true].map(backgroundSyncOn)).toEqual([true, false, true]);
   });
 
   it('asks Android for runs only when they can do something', () => {

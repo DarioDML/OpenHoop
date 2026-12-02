@@ -13,6 +13,7 @@ import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatAgo, formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
+import { AutoSyncCard, withOwnSyncs } from '@/ui/band/AutoSyncCard';
 import { bandPaired, missingBacklog, missingBandValue } from '@/ui/band/missing';
 import { Card } from '@/ui/Card';
 import { Chip, type ChipTone } from '@/ui/Chip';
@@ -161,7 +162,7 @@ function EventList({ events }: { events: readonly BandEventView[] | null }) {
 }
 
 export default function BandScreen() {
-  const { device, days, settings, sync, bandActions, userData, updateUserData, motion, motionActions, bandEvents, lastSignal } = useAppData();
+  const { device, days, settings, sync, bandActions, userData, updateUserData, motion, motionActions, bandEvents, lastSignal, backgroundSync } = useAppData();
   const { day: viewedDay, isLatest } = useViewRange();
   const syncProgress = useSyncProgress();
   const { t, language } = useT();
@@ -312,6 +313,30 @@ export default function BandScreen() {
         </Card>
       ) : null}
 
+      <AutoSyncCard />
+
+      <CapHeader title={t('bandPage.actionsSection')} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+        <Button label={syncing ? t('band.syncing') : t('band.sync')} onPress={() => void sync()} disabled={syncing} testID="sync-button" style={{ flexGrow: 1 }} />
+        {findActive ? (
+          <Button label={t('device.actions.stop')} variant="soft" onPress={() => void stop()} disabled={busy !== null} testID="buzz-stop" style={{ flexGrow: 1 }} />
+        ) : (
+          <Button label={t('device.find')} variant="soft" onPress={() => void find()} disabled={blocked} testID="buzz-find" style={{ flexGrow: 1 }} />
+        )}
+        <Button label={t('device.buzz')} variant="soft" onPress={() => void run('test', () => bandActions.buzz('test'))} disabled={blocked} testID="buzz-test" style={{ flexGrow: 1 }} />
+      </View>
+      <View style={{ gap: 2 }}>
+        <AppText variant="caption" muted>
+          {`${t('device.findTitle')}: ${t('device.findBody')}`}
+        </AppText>
+        <AppText variant="caption" muted>
+          {`${t('device.haptics')}: ${t('device.hapticsBody')}`}
+        </AppText>
+        <AppText variant="caption" muted>
+          {t('device.rangeNote')}
+        </AppText>
+      </View>
+
       <CapHeader title={t('bandPage.statusSection')} />
       <ListGroup>
         <StatusRow testID="band-status-connection" label={t('band.connection')} value={t(`connection.${device.connection}`)} />
@@ -348,27 +373,6 @@ export default function BandScreen() {
         </View>
       </Card>
 
-      <CapHeader title={t('bandPage.actionsSection')} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-        <Button label={syncing ? t('band.syncing') : t('band.sync')} onPress={() => void sync()} disabled={syncing} testID="sync-button" style={{ flexGrow: 1 }} />
-        {findActive ? (
-          <Button label={t('device.actions.stop')} variant="soft" onPress={() => void stop()} disabled={busy !== null} testID="buzz-stop" style={{ flexGrow: 1 }} />
-        ) : (
-          <Button label={t('device.find')} variant="soft" onPress={() => void find()} disabled={blocked} testID="buzz-find" style={{ flexGrow: 1 }} />
-        )}
-        <Button label={t('device.buzz')} variant="soft" onPress={() => void run('test', () => bandActions.buzz('test'))} disabled={blocked} testID="buzz-test" style={{ flexGrow: 1 }} />
-      </View>
-      <View style={{ gap: 2 }}>
-        <AppText variant="caption" muted>
-          {`${t('device.findTitle')}: ${t('device.findBody')}`}
-        </AppText>
-        <AppText variant="caption" muted>
-          {`${t('device.haptics')}: ${t('device.hapticsBody')}`}
-        </AppText>
-        <AppText variant="caption" muted>
-          {t('device.rangeNote')}
-        </AppText>
-      </View>
       <ListGroup>
         <View style={{ paddingVertical: spacing.md, gap: spacing.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -434,7 +438,7 @@ export default function BandScreen() {
         <Chip label={t('bandPage.new')} tone="info" small />
       </View>
       <View testID="band-events">
-        <EventList events={events} />
+        <EventList events={withOwnSyncs(events, backgroundSync.log, EVENT_LIMIT)} />
       </View>
 
       <CapHeader title={t('bandPage.moreSection')} />

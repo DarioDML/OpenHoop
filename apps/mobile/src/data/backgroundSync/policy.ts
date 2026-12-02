@@ -50,9 +50,9 @@ export interface BackgroundSyncState {
 
 export const NO_BACKGROUND_SYNC: BackgroundSyncState = { lastSyncAt: null, lastTryAt: null, last: null, lastAt: null, failures: 0 };
 
-/** Off until the wearer turns it on: the switch that would turn a default off does not exist yet. */
+/** On unless the wearer turned it off; Android is only asked for runs when there is a paired real band. */
 export function backgroundSyncOn(choice: boolean | null): boolean {
-  return choice === true;
+  return choice !== false;
 }
 
 export interface SyncFacts {

@@ -1,4 +1,5 @@
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { Tabs } from 'expo-router/js-tabs';
 
 import { useAppData } from '@/data/context';
@@ -10,7 +11,20 @@ import { useTheme } from '@/ui/theme';
 export default function TabsLayout() {
   const { colors } = useTheme();
   const { t } = useT();
-  const { userData, storageProblem } = useAppData();
+  const { userData, storageProblem, backup } = useAppData();
+  const shown = useRef({ restored: false, undone: false });
+  const settled = storageProblem === null && userData.onboardingDone;
+
+  useEffect(() => {
+    if (!settled) return;
+    if (backup.restored !== null && !shown.current.restored) {
+      shown.current.restored = true;
+      router.push('/you/copy/restore');
+    } else if (backup.restoreUndone && !shown.current.undone) {
+      shown.current.undone = true;
+      router.push('/you/copy');
+    }
+  }, [settled, backup.restored, backup.restoreUndone]);
 
   if (storageProblem !== null) return <StorageProblemScreen problem={storageProblem} />;
   if (!userData.onboardingDone) return <Redirect href="/onboarding" />;

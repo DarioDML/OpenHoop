@@ -75,8 +75,8 @@ export function phoneBackupHost(links: BackupLinks): BackupHost {
       return true;
     },
     clearRestored: async () => {
-      await saveSetting(RESTORED_KEY, '');
       links.publish({ restored: null });
+      await saveSetting(RESTORED_KEY, '');
     },
     acceptRestoreUndone: async () => {
       const app = links.app();

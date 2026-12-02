@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import type * as ReactNative from 'react-native';
 
 import { storageProblemOf } from '@/data/storageProblem';
@@ -7,7 +8,7 @@ import { fixtureAppData, withAppData } from './support/appData';
 
 jest.mock('expo-router', () => {
   const { Text } = jest.requireActual<typeof ReactNative>('react-native');
-  return { Redirect: ({ href }: { href: string }) => <Text testID="redirect">{href}</Text> };
+  return { Redirect: ({ href }: { href: string }) => <Text testID="redirect">{href}</Text>, router: { push: jest.fn() } };
 });
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('expo-router/js-tabs', () => {
@@ -65,5 +66,31 @@ describe('a database the app cannot open', () => {
     const base = fixtureAppData();
     await render(withAppData(<TabsLayout />, 'en', { userData: { ...base.userData, onboardingDone: false } }));
     expect(screen.getByTestId('redirect')).toBeTruthy();
+  });
+});
+
+describe('after putting a copy back', () => {
+  beforeEach(() => jest.mocked(router.push).mockClear());
+
+  it('opens what came back once, over Today', async () => {
+    const base = fixtureAppData();
+    const backup = { ...base.backup, restored: { at: 1_000, days: 30, firstDay: '2026-01-01', lastDay: '2026-01-30' } };
+    await render(withAppData(<TabsLayout />, 'en', { backup }));
+    await screen.rerender(withAppData(<TabsLayout />, 'en', { backup: { ...backup } }));
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith('/you/copy/restore');
+    expect(screen.getByTestId('tabs')).toBeTruthy();
+  });
+
+  it('opens the copy page when a restored database would not open', async () => {
+    const base = fixtureAppData();
+    await render(withAppData(<TabsLayout />, 'en', { backup: { ...base.backup, restoreUndone: true } }));
+    expect(router.push).toHaveBeenCalledWith('/you/copy');
+  });
+
+  it('offers to put a copy back when the database cannot be read', async () => {
+    await render(withAppData(<TabsLayout />, 'en', { storageProblem: { kind: 'unavailable' } }));
+    expect(screen.getByText('Put a copy back')).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
   });
 });
