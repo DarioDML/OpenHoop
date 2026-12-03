@@ -4,7 +4,6 @@ import type { ActivityRow, DayRecord, StrengthSession } from '@openhoop/core';
 
 import { unixToIsoDate } from '@/lib/dates';
 
-import { dayOfActivity } from './activities';
 import { addDays, mean } from './derived';
 import { ageOnDay, fractionalAge, latestAwakeRestingHr } from './healthspanDerived';
 import type { Profile } from './types';
@@ -75,37 +74,56 @@ export interface StrengthLogInput {
 export interface StrengthDay {
   day: string;
   seconds: number;
+  started: boolean;
 }
 
 function daysBetween(from: string, to: string): number {
   return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
 }
 
+// The newest record that started by t, whose window runs to the next record as on the activity list; before the first
+// record, the first one.
 function offsetAt(days: readonly DayRecord[], t: number): number {
-  return (dayOfActivity(days, t) ?? days[days.length - 1])?.tzOffsetS ?? 0;
+  let low = 0;
+  let high = days.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if ((days[mid]?.start ?? Number.POSITIVE_INFINITY) <= t) low = mid + 1;
+    else high = mid - 1;
+  }
+  return (days[high] ?? days[0])?.tzOffsetS ?? 0;
 }
 
-// Finished sessions and workouts typed as strength are merged first, so time logged twice counts once. Each piece then
-// goes to the local calendar day it falls on, as in the weekly plan, and today is left out.
+const MOST_WESTERN_OFFSET_S = 12 * 3600;
+
+// Finished sessions and workouts typed as strength are merged first, so time logged twice counts once. The seconds of
+// each piece go to the local calendar days they fall on, as in the weekly plan, but only the day it starts on is a
+// strength day. Today is left out.
 export function strengthDays(input: StrengthLogInput): StrengthDay[] {
-  const seconds = new Map<string, number>();
+  const byDay = new Map<string, StrengthDay>();
+  const cutoff = dayStartUnix(input.today, -MOST_WESTERN_OFFSET_S);
   for (const interval of finishedStrengthIntervals(input.sessions, input.activities)) {
+    if (interval.start >= cutoff) break;
     const tz = offsetAt(input.days, interval.start);
-    for (let day = unixToIsoDate(interval.start, tz); day < input.today; day = addDays(day, 1)) {
+    const first = unixToIsoDate(interval.start, tz);
+    for (let day = first; day < input.today; day = addDays(day, 1)) {
       const start = dayStartUnix(day, tz);
       if (start >= interval.end) break;
       const inDay = overlapSeconds(interval, { start, end: start + DAY_S });
-      if (inDay > 0) seconds.set(day, (seconds.get(day) ?? 0) + inDay);
+      if (inDay <= 0) continue;
+      const entry = byDay.get(day) ?? { day, seconds: 0, started: false };
+      byDay.set(day, { day, seconds: entry.seconds + inDay, started: entry.started || day === first });
     }
   }
-  return [...seconds].map(([day, s]) => ({ day, seconds: s })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  return [...byDay.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
 // Strength is only known from what is logged. Someone who does not log is left out, and someone who just started
 // logging is not divided over weeks from before the first session.
 export function strengthMinutesPerWeek(input: StrengthLogInput, log: readonly StrengthDay[] = strengthDays(input)): StrengthReading {
-  const first = log[0]?.day ?? null;
-  const newest = log[log.length - 1]?.day ?? null;
+  const started = log.filter((d) => d.started);
+  const first = started[0]?.day ?? null;
+  const newest = started[started.length - 1]?.day ?? null;
   if (first === null || newest === null) return { minutes: null, reason: 'never-logged' };
   if (newest < addDays(input.today, -STRENGTH_RECENT_DAYS)) return { minutes: null, reason: 'not-logging' };
   const weeks = Math.min(EXPOSURE_WINDOW_DAYS / WEEK_DAYS, Math.max(1, daysBetween(first, input.today) / WEEK_DAYS));

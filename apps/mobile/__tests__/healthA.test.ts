@@ -199,6 +199,16 @@ describe('body age contributors', () => {
     expect(contributorById(input({ activities: [workout(1, today)] }), 'strength')).toMatchObject({ value: null, reason: 'no-sessions' });
   });
 
+  it('counts one strength day for a workout across midnight, with all its minutes', () => {
+    const start = dayStartUnix(addDays(today, -2), tz) - 600;
+    const late = contributorById(input({ activities: [workout(1, addDays(today, -3), { start, end: start + 1200 })] }), 'strength');
+    expect(late.measured).toBe(1);
+    expect(late.value).toBeCloseTo(1 / 4, 9);
+    expect(late.minutes).toBeCloseTo(20, 9);
+    const seconds = contributorById(input({ activities: [workout(1, addDays(today, -3), { start: start - 3000, end: start + 605 })] }), 'strength');
+    expect(seconds.measured).toBe(1);
+  });
+
   it('counts a session and a workout on the same day and time once', () => {
     const day = addDays(today, -2);
     const lifted = session(1, day);

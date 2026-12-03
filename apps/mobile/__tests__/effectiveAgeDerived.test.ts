@@ -138,7 +138,7 @@ describe('strength minutes', () => {
   });
 
   it('counts a workout added by hand as strength, without any session', () => {
-    expect(strengthDays(log([], [workout(1, 3, 45)]))).toEqual([{ day: addDays(today, -3), seconds: 45 * 60 }]);
+    expect(strengthDays(log([], [workout(1, 3, 45)]))).toEqual([{ day: addDays(today, -3), seconds: 45 * 60, started: true }]);
     expect(strengthMinutesPerWeek(log([], [workout(1, 3, 45)]))).toEqual({ minutes: 45 });
   });
 
@@ -173,13 +173,31 @@ describe('strength minutes', () => {
 
   it('keeps only the part before midnight of a workout that runs into today', () => {
     const late = workout(1, 1, 60, { start: at(0, 0) - 1800, end: at(0, 0) + 1800 });
-    expect(strengthDays(log([], [late]))).toEqual([{ day: addDays(today, -1), seconds: 1800 }]);
+    expect(strengthDays(log([], [late]))).toEqual([{ day: addDays(today, -1), seconds: 1800, started: true }]);
   });
 
-  it('places a workout on the local day of the day record it falls in', () => {
-    const record = day(3, { tzOffsetS: 7200 });
-    const lateUtc = workout(1, 4, 30, { start: dayStartUnix(record.day, 7200) + 1800, end: dayStartUnix(record.day, 7200) + 3600 });
-    expect(strengthDays({ ...log([], [lateUtc]), days: [record] }).map((d) => d.day)).toEqual([record.day]);
+  it('places a workout on the local day of the day record whose time it falls in', () => {
+    const boundary = at(3, 6);
+    const west = day(4, { tzOffsetS: 0, start: at(4, 6), end: boundary });
+    const east = day(3, { tzOffsetS: 7200, start: boundary, end: at(2, 6) });
+    const inWest = workout(1, 4, 10, { start: at(4, 23) + 1800, end: at(4, 23) + 2400 });
+    const inEast = workout(2, 3, 10, { start: at(3, 23) + 1800, end: at(3, 23) + 2400 });
+    const input = { ...log([], [inWest, inEast]), days: [west, east] };
+    expect(strengthDays(input).map((d) => d.day)).toEqual([addDays(today, -4), addDays(today, -2)]);
+  });
+
+  it('counts a workout across midnight as one day, with its minutes on both sides', () => {
+    const late = workout(1, 3, 20, { start: at(3, 23) + 3000, end: at(2, 0) + 600 });
+    expect(strengthDays(log([], [late]))).toEqual([
+      { day: addDays(today, -3), seconds: 600, started: true },
+      { day: addDays(today, -2), seconds: 600, started: false },
+    ]);
+    expect(strengthMinutesPerWeek(log([], [late]))).toEqual({ minutes: 20 });
+  });
+
+  it('keeps a few seconds past midnight from making a strength day of their own', () => {
+    const late = workout(1, 3, 60, { start: at(3, 23), end: at(2, 0) + 5 });
+    expect(strengthDays(log([], [late])).filter((d) => d.started).map((d) => d.day)).toEqual([addDays(today, -3)]);
   });
 
   it('applies the 90-day and first-week rules to workouts alone', () => {

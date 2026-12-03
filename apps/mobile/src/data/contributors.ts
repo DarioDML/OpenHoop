@@ -107,7 +107,7 @@ function strength(input: ContributorInput): Uncounted {
   const done = logged.filter((d) => d.day >= from);
   const target: ContributorTarget = { kind: 'range', low: WHO_STRENGTH_DAYS, high: null, basis: 'adults' };
   if (logged.length === 0) return build('strength', null, 0, target, null, 'no-sessions');
-  const activeDays = done.length;
+  const activeDays = done.filter((d) => d.started).length;
   const seconds = done.reduce((sum, d) => sum + d.seconds, 0);
   return build('strength', activeDays / WEEKS, activeDays, target, null, 'no-sessions', strengthMinutesPerWeek(input, logged).minutes ?? seconds / 60 / WEEKS);
 }
