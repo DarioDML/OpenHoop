@@ -18,14 +18,14 @@ Body age is an effective age (level C): your age plus the years that published s
 | Sleep duration | mean hours asleep, at least 7 nights | Yin et al., J Am Heart Assoc 2017;6(9):e005947: 1.06 per hour under 7. Nothing is counted above 7 hours (Saint-Maurice et al., Sleep 2024;47(3):zsad312) | 7 hours |
 | Sleep regularity | mean Sleep Regularity Index, at least 4 days that have one | Windred et al., Sleep 2024;47(1):zsad253, fully adjusted, by fifths of the index | 80.9, the middle fifth |
 | Activity | steps a day, or weekly minutes with a vigorous minute counted twice; at least 7 days measured for 10 hours | Paluch et al., Lancet Public Health 2022;7(3):e219-e228; Arem et al., JAMA Intern Med 2015;175(6):959-967 | 8000 steps (6000 from age 60); 150 minutes |
-| Strength | logged minutes a week | Momma et al., Br J Sports Med 2022;56(13):755-763 | 0.85, any against none |
+| Strength | minutes a week from logged strength sessions and activities set to strength training | Momma et al., Br J Sports Med 2022;56(13):755-763 | 0.85, any against none |
 | Resting heart rate | the awake resting heart rate of the VO2 max estimate | Zhang et al., CMAJ 2016;188(3):E53-E63: 1.09 per 10 beats a minute | 65 (Quer et al., PLoS One 2020;15(2):e0227709) |
 
 Choices that are OpenHoop's own, and limits:
 
 - Steps and minutes measure the same thing, so only the one that gives the fewer years counts. A step count misses cycling and swimming; heart rate minutes miss easy walking.
 - Moderate is zone 1 (40 to 59 % of heart rate reserve) and vigorous zones 2 to 5 (60 % or more), after Garber et al., Med Sci Sports Exerc 2011;43(7):1334-1359. The reserve starts from the resting heart rate of your nights, which is lower than an awake one, so the minutes read on the generous side.
-- Strength counts only when a session was logged in the last 90 days: without a log nothing is known. A first session is not spread over weeks from before it. More than 40 minutes a week counts like 40; the rise at high volumes in the published curve rests on few studies and is not used.
+- Strength is read from two places: the sessions logged in the strength tracker and the activities added by hand or changed to strength training. Deleted activities and sessions still going are left out. Where a session and an activity overlap, the shared time counts once, the same merge the weekly plan uses. Each piece of time goes to the calendar day it falls on, in the time zone of the band day around it, and today is left out. Strength counts only when something was logged in the last 90 days: without a log nothing is known. A first session or activity is not spread over weeks from before it. More than 40 minutes a week counts like 40; the rise at high volumes in the published curve rests on few studies and is not used.
 - The fifths of the Sleep Regularity Index are placed at the middle of their range; the two outer ones, which have no published centre, at 65 and 90.
 - From age 60 the steps curve is flat above 7842, where the published risk levels off.
 - Not counted: the VO2 max estimate (it is made from the resting heart rate and would count it twice), zones 4 and 5 on their own (they are inside the minutes) and lean body mass (no published figures per sex were found).
