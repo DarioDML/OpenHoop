@@ -4,12 +4,37 @@ import type { Sample } from './types';
 import { zoneSeconds } from './zones';
 import type { ZoneFloors } from './zones';
 
+/**
+ * Automatic workouts, OpenHoop's own method (parity C).
+ *
+ * Version 1 (`detectWorkouts`): every second at or above 50 % of heart rate reserve, joined across gaps of at most
+ * 120 s, for at least 10 minutes. 50 % of reserve sits in the middle of the moderate band (40-59 % of reserve) of
+ * Garber CE et al., Med Sci Sports Exerc 2011;43(7):1334-1359.
+ *
+ * Version 3 (`detectWorkoutsV2`) forms bouts from two signals. A heart-rate piece is a version-1 stretch of any length.
+ * A cadence piece is a run of brisk minutes (at least 100 steps a minute, the moderate-walking threshold of
+ * Tudor-Locke C et al., Br J Sports Med 2018;52(12):776-788) with at most two missing minutes between them. Pieces of
+ * either kind that overlap or touch are one active run. Two runs are joined when the gap between them is at most
+ * 300 s and no longer than either run, and no sleep period falls in it: 300 s is our own choice, the length of a
+ * traffic light, a drink or a change of exercise, and the "no longer than either run" rule keeps a short burst from
+ * pulling a quiet stretch into a workout. A bout is kept when it lasts at least 10 minutes and at least 60 % of its
+ * seconds lie in a piece (also our own choice); otherwise it is split at its longest gap and each side is tried again,
+ * so a stretch that version 1 found on its own is never lost. Seconds inside a sleep period never count.
+ *
+ * Trigger: a bout without a heart-rate piece is `cadence`. A bout whose heart-rate pieces add up to less than
+ * 10 minutes but that has a cadence piece needed the steps and is `hr+cadence`. Otherwise brisk cadence on at least
+ * half its minutes gives `hr+cadence`, median wrist motion at least twice the day's awake median and at least
+ * 0.015 g gives `hr+motion`, and heart rate alone is `hr`, a possible workout for the user to confirm.
+ */
+
 export const WORKOUT_MIN_S = 600;
 export const WORKOUT_MAX_GAP_S = 120;
 export const WORKOUT_RESERVE_FRACTION = 0.5;
 export const WORKOUT_CADENCE_SHARE = 0.5;
 export const WORKOUT_MOTION_RATIO = 2;
 export const WORKOUT_MOTION_FLOOR_G = 0.015;
+export const WORKOUT_MERGE_GAP_S = 300;
+export const WORKOUT_ACTIVE_SHARE = 0.6;
 
 const MINUTE_S = 60;
 
@@ -28,15 +53,48 @@ export interface WorkoutV2 extends Workout {
   possible: boolean;
 }
 
-function heartRateSpans(rows: readonly Sample[], rest: number, max: number): [number, number][] {
-  const spans: [number, number][] = [];
+interface Span {
+  start: number;
+  end: number;
+}
+
+interface Piece extends Span {
+  kind: 'hr' | 'cadence';
+}
+
+interface Run extends Span {
+  pieces: Piece[];
+}
+
+type Awake = (t: number) => boolean;
+
+const always: Awake = () => true;
+
+function length(s: Span): number {
+  return s.end - s.start + 1;
+}
+
+function heartRateRuns(rows: readonly Sample[], rest: number, max: number, awake: Awake): Span[] {
+  const spans: Span[] = [];
+  let broken = false;
   for (const s of rows) {
+    if (!awake(s.t)) {
+      broken = true;
+      continue;
+    }
     if (s.hr === null || (s.hr - rest) / (max - rest) < WORKOUT_RESERVE_FRACTION) continue;
     const last = spans[spans.length - 1];
-    if (last !== undefined && s.t - last[1] - 1 <= WORKOUT_MAX_GAP_S) last[1] = s.t;
-    else spans.push([s.t, s.t]);
+    if (last !== undefined && !broken && s.t - last.end - 1 <= WORKOUT_MAX_GAP_S) last.end = s.t;
+    else spans.push({ start: s.t, end: s.t });
+    broken = false;
   }
-  return spans.filter(([start, end]) => end - start + 1 >= WORKOUT_MIN_S);
+  return spans;
+}
+
+function heartRateSpans(rows: readonly Sample[], rest: number, max: number): [number, number][] {
+  return heartRateRuns(rows, rest, max, always)
+    .filter((s) => length(s) >= WORKOUT_MIN_S)
+    .map((s) => [s.start, s.end]);
 }
 
 function between(rows: readonly Sample[], start: number, end: number): Sample[] {
@@ -80,8 +138,12 @@ function motionOf(rows: readonly Sample[]): number[] {
   return out;
 }
 
-function inSleep(t: number, sleepSpans: readonly { start: number; end: number }[]): boolean {
+function inSleep(t: number, sleepSpans: readonly Span[]): boolean {
   return sleepSpans.some((s) => t >= s.start && t <= s.end);
+}
+
+function sleepWithin(from: number, to: number, sleepSpans: readonly Span[]): boolean {
+  return sleepSpans.some((s) => s.start <= to && s.end >= from);
 }
 
 function briskShare(rows: readonly Sample[], start: number, end: number): number {
@@ -90,28 +152,88 @@ function briskShare(rows: readonly Sample[], start: number, end: number): number
   return cadence.filter((spm) => spm !== null && spm >= CADENCE_BRISK_SPM).length / cadence.length;
 }
 
-function cadenceSpans(rows: readonly Sample[]): [number, number][] {
+function cadenceRuns(rows: readonly Sample[], sleepSpans: readonly Span[]): Span[] {
   const first = rows[0];
   const last = rows[rows.length - 1];
   if (first === undefined || last === undefined) return [];
   const origin = Math.floor(first.t / MINUTE_S) * MINUTE_S;
-  const runs: [number, number][] = [];
+  const runs: Span[] = [];
+  let broken = false;
   minuteCadence(rows, origin, last.t + 1).forEach((spm, k) => {
-    if (spm === null || spm < CADENCE_BRISK_SPM) return;
     const minute = origin + k * MINUTE_S;
+    if (sleepWithin(minute, minute + MINUTE_S - 1, sleepSpans)) {
+      broken = true;
+      return;
+    }
+    if (spm === null || spm < CADENCE_BRISK_SPM) return;
     const previous = runs[runs.length - 1];
-    if (previous !== undefined && minute - previous[1] - MINUTE_S <= WORKOUT_MAX_GAP_S) previous[1] = minute;
-    else runs.push([minute, minute]);
+    if (previous !== undefined && !broken && minute - previous.end - MINUTE_S <= WORKOUT_MAX_GAP_S) previous.end = minute;
+    else runs.push({ start: minute, end: minute });
+    broken = false;
   });
-  const out: [number, number][] = [];
-  for (const [from, to] of runs) {
-    if (to + MINUTE_S - from < WORKOUT_MIN_S) continue;
-    const inside = between(rows, from, to + MINUTE_S - 1);
+  const out: Span[] = [];
+  for (const run of runs) {
+    const inside = between(rows, run.start, run.end + MINUTE_S - 1);
     const a = inside[0];
     const b = inside[inside.length - 1];
-    if (a !== undefined && b !== undefined) out.push([a.t, b.t]);
+    if (a !== undefined && b !== undefined) out.push({ start: a.t, end: b.t });
   }
   return out;
+}
+
+function activeRuns(pieces: readonly Piece[]): Run[] {
+  const runs: Run[] = [];
+  for (const p of [...pieces].sort((a, b) => a.start - b.start)) {
+    const last = runs[runs.length - 1];
+    if (last !== undefined && p.start <= last.end + 1) {
+      last.end = Math.max(last.end, p.end);
+      last.pieces.push(p);
+    } else runs.push({ start: p.start, end: p.end, pieces: [p] });
+  }
+  return runs;
+}
+
+function chains(runs: readonly Run[], sleepSpans: readonly Span[]): Run[][] {
+  const out: Run[][] = [];
+  for (const run of runs) {
+    const chain = out[out.length - 1];
+    const previous = chain?.[chain.length - 1];
+    const gap = previous === undefined ? Infinity : run.start - previous.end - 1;
+    const joins =
+      chain !== undefined &&
+      previous !== undefined &&
+      gap <= WORKOUT_MERGE_GAP_S &&
+      gap <= length(previous) &&
+      gap <= length(run) &&
+      !sleepWithin(previous.end + 1, run.start - 1, sleepSpans);
+    if (joins) chain.push(run);
+    else out.push([run]);
+  }
+  return out;
+}
+
+function bouts(chain: readonly Run[]): Run[][] {
+  const first = chain[0];
+  const last = chain[chain.length - 1];
+  if (first === undefined || last === undefined) return [];
+  const total = last.end - first.start + 1;
+  if (total < WORKOUT_MIN_S) return [];
+  const covered = chain.reduce((sum, r) => sum + length(r), 0);
+  if (covered / total >= WORKOUT_ACTIVE_SHARE) return [[...chain]];
+  let split = 1;
+  let widest = -Infinity;
+  for (let i = 1; i < chain.length; i++) {
+    const gap = (chain[i]?.start ?? 0) - (chain[i - 1]?.end ?? 0);
+    if (gap > widest) {
+      widest = gap;
+      split = i;
+    }
+  }
+  return [...bouts(chain.slice(0, split)), ...bouts(chain.slice(split))];
+}
+
+function covered(pieces: readonly Piece[], kind: Piece['kind']): number {
+  return pieces.filter((p) => p.kind === kind).reduce((sum, p) => sum + length(p), 0);
 }
 
 export function detectWorkoutsV2(
@@ -123,22 +245,35 @@ export function detectWorkoutsV2(
 ): WorkoutV2[] {
   if (!Number.isFinite(rest) || !Number.isFinite(max) || max <= rest) return [];
   const rows = sortedUnique(samples);
-  const awakeMedian = median(motionOf(rows.filter((r) => !inSleep(r.t, sleepSpans))));
-  const hrSpans = heartRateSpans(rows, rest, max);
+  const awake: Awake = (t) => !inSleep(t, sleepSpans);
+  const awakeMedian = median(motionOf(rows.filter((r) => awake(r.t))));
+  const pieces: Piece[] = [
+    ...heartRateRuns(rows, rest, max, awake).map((s): Piece => ({ ...s, kind: 'hr' })),
+    ...cadenceRuns(rows, sleepSpans).map((s): Piece => ({ ...s, kind: 'cadence' })),
+  ];
   const out: WorkoutV2[] = [];
-  for (const [start, end] of hrSpans) {
-    const inside = between(rows, start, end);
-    const w = workoutOf(inside, start, end, rest, max, floors);
-    if (w === null) continue;
-    const motion = median(motionOf(inside));
-    const moving = motion !== null && awakeMedian !== null && motion >= WORKOUT_MOTION_RATIO * awakeMedian && motion >= WORKOUT_MOTION_FLOOR_G;
-    const trigger: WorkoutTrigger = briskShare(rows, start, end) >= WORKOUT_CADENCE_SHARE ? 'hr+cadence' : moving ? 'hr+motion' : 'hr';
-    out.push({ ...w, trigger, possible: trigger === 'hr' });
-  }
-  for (const [start, end] of cadenceSpans(rows)) {
-    if (hrSpans.some(([a, b]) => start <= b && end >= a)) continue;
-    const w = workoutOf(between(rows, start, end), start, end, rest, max, floors);
-    if (w !== null) out.push({ ...w, trigger: 'cadence', possible: false });
+  for (const chain of chains(activeRuns(pieces), sleepSpans)) {
+    for (const bout of bouts(chain)) {
+      const start = bout[0]?.start;
+      const end = bout[bout.length - 1]?.end;
+      if (start === undefined || end === undefined) continue;
+      const inside = between(rows, start, end);
+      const w = workoutOf(inside, start, end, rest, max, floors);
+      if (w === null) continue;
+      const parts = bout.flatMap((r) => r.pieces);
+      const hrS = covered(parts, 'hr');
+      const cadenceS = covered(parts, 'cadence');
+      let trigger: WorkoutTrigger;
+      if (hrS === 0) trigger = 'cadence';
+      else if (cadenceS > 0 && hrS < WORKOUT_MIN_S) trigger = 'hr+cadence';
+      else if (briskShare(rows, start, end) >= WORKOUT_CADENCE_SHARE) trigger = 'hr+cadence';
+      else {
+        const motion = median(motionOf(inside));
+        const moving = motion !== null && awakeMedian !== null && motion >= WORKOUT_MOTION_RATIO * awakeMedian && motion >= WORKOUT_MOTION_FLOOR_G;
+        trigger = moving ? 'hr+motion' : 'hr';
+      }
+      out.push({ ...w, trigger, possible: trigger === 'hr' });
+    }
   }
   return out.sort((a, b) => a.start - b.start);
 }

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { formatElapsed, formatWeekday } from '@/data/activityDerived';
-import { chartBucketS, dayOfActivity } from '@/data/activities';
+import { chartBucketS, detectedWorkoutFor } from '@/data/activities';
 import { useAppData, usePendingDelete } from '@/data/context';
 import { caloriesForActivity } from '@/data/energyDerived';
 import { useWeightKg } from '@/data/useWeight';
@@ -63,7 +63,7 @@ export default function ActivityDetailsScreen() {
 }
 
 function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
-  const { deleteActivity, userData, profile, days, heartRateBetween, observedMaxHr, algoChoices } = useAppData();
+  const { deleteActivity, userData, profile, days, activities, heartRateBetween, observedMaxHr, algoChoices } = useAppData();
   const weightKg = useWeightKg();
   const { t, language, reason } = useT();
   const { colors } = useTheme();
@@ -97,7 +97,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
   const m = entry.metrics;
   const calories = entry.hasLoad ? caloriesForActivity(m.activeMinutes, entry.start, userData, weightKg, profile) : null;
   const title = entryTitle(t, entry);
-  const detectedFrom = workout ?? (entry.detectedStart === null ? null : (dayOfActivity(days, entry.detectedStart)?.workouts.find((w) => w.source === 'auto' && w.start === entry.detectedStart) ?? null));
+  const detectedFrom = workout ?? detectedWorkoutFor(days, activities, entry);
   const autoWorkout = detectedFrom !== null && detectedFrom.source === 'auto' ? detectedFrom : null;
   const trigger = autoWorkout?.trigger ?? null;
   const triggerText =

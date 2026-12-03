@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import { MIN_PAIRS, compareWithOfficial, pairedCycle, pairedSleep, summarise } from '@/data/accuracy';
 import { isoWeekNumber, weeklyCharges } from '@/data/charges';
+import { dayEntries } from '@/data/activities';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { applyRawRetention, retentionChanged, retentionCutoff } from '@/data/rawRetention';
 import { previewCounts, vendorFrom } from '@/data/vendorExport/preview';
@@ -134,6 +135,18 @@ describe('Strava auto-share', () => {
     const shared = autoShareCandidates({ ...base, activities, prefs, ledger: { 'activity:1': { status: 'done', uploadId: null, activityId: '9', at: 1 } } });
     expect(shared.map((candidate) => candidate.entry.id)).not.toContain(1);
     expect(autoShareCandidates({ ...base, activities, prefs, failed: new Set(['activity:2']) }).map((candidate) => candidate.entry.id)).not.toContain(2);
+  });
+
+  it('does not share a detected workout again when it was shared under an earlier start', () => {
+    const detected = days.flatMap((day) => dayEntries(days, day, []).filter((entry) => entry.kind === 'detected').map((entry) => ({ day, entry })))[0];
+    if (detected === undefined) throw new Error('fixture has no detected workout');
+    const { day, entry } = detected;
+    const input = { days: [day], activities: [], failed: new Set<string>(), nowS: entry.end + 86_400, prefs: { mode: 'all' as const, types: [], since: entry.start - 10 } };
+    const done = { status: 'done' as const, uploadId: null, activityId: '9', at: 1 };
+    const starts = (ledger: Record<string, typeof done>): number[] => autoShareCandidates({ ...input, ledger }).map((candidate) => candidate.entry.start);
+    expect(starts({})).toContain(entry.start);
+    expect(starts({ [`detected:${entry.start + 30}`]: done })).not.toContain(entry.start);
+    expect(starts({ [`detected:${entry.end + 600}`]: done })).toContain(entry.start);
   });
 
   it('shares only the picked types in By type mode', () => {

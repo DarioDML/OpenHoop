@@ -68,6 +68,19 @@ export interface AutoShareCandidate {
   tzOffsetS: number;
 }
 
+const DETECTED_KEY = /^detected:(\d+)$/;
+
+// A workout detected again can start at another second. One that was shared under its earlier start is not sent twice.
+function sharedUnderEarlierStart(entry: ActivityEntry, ledger: Ledger): boolean {
+  if (entry.kind !== 'detected' && entry.kind !== 'edited') return false;
+  return Object.keys(ledger).some((key) => {
+    const match = DETECTED_KEY.exec(key);
+    if (match === null) return false;
+    const at = Number(match[1]);
+    return at >= entry.start && at <= entry.end;
+  });
+}
+
 export function autoShareCandidates({ days, activities, prefs, ledger, failed, nowS }: CandidateInput): AutoShareCandidate[] {
   const since = prefs.since;
   if (prefs.mode === 'manual' || since === null) return [];
@@ -77,7 +90,7 @@ export function autoShareCandidates({ days, activities, prefs, ledger, failed, n
       if (entry.kind === 'live' || entry.start < since || entry.end > nowS - AUTO_SHARE_SETTLE_S) continue;
       if (!sharesType(prefs, entry.type)) continue;
       const key = stravaKey(entry);
-      if (ledger[key] !== undefined || failed.has(key)) continue;
+      if (ledger[key] !== undefined || failed.has(key) || sharedUnderEarlierStart(entry, ledger)) continue;
       out.push({ entry, tzOffsetS: day.tzOffsetS });
     }
   }
