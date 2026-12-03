@@ -1,6 +1,6 @@
 # Install
 
-OpenHoop is not in the Play Store or the App Store. You install it yourself from the [releases page](https://github.com/DarioDML/OpenHoop/releases). As long as that page is empty there is no release yet, and the way to get the app is to [build it](building.md). Each version has two files:
+OpenHoop is not in the Play Store or the App Store. You install it yourself from the [releases page](https://github.com/DarioDML/OpenHoop/releases). Each version has two files:
 
 | File | For |
 | --- | --- |
