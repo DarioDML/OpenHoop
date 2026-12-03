@@ -4,6 +4,7 @@ import type { ActivityRow, DayRecord, StrengthSession, WorkoutRecord } from '@op
 import { parseIsoDate, unixToIsoDate } from '@/lib/dates';
 
 import { ACTIVITY_TYPES, type ActivityType } from './activityDerived';
+import { matchOverrides } from './overrides';
 import { sessionTotals } from './strength';
 
 export type EntryKind = 'detected' | 'edited' | 'manual' | 'live';
@@ -114,8 +115,9 @@ export function dayEntries(days: readonly DayRecord[], day: DayRecord, rows: rea
   const own = rows.filter((r) => isOwn(r) && r.deletedAt === null && dayOfActivity(days, r.start)?.day === day.day);
   const ownWindows = own.map((r) => ({ start: r.start, end: r.end }));
   const out: ActivityEntry[] = own.map((r) => fromRow(r, r.source === 'live' ? 'live' : 'manual'));
+  const overrides = matchOverrides(day.workouts, rows);
   for (const workout of day.workouts) {
-    const override = workout.source === 'auto' ? rows.find((r) => r.source === 'auto' && r.detectedStart === workout.start) : undefined;
+    const override = overrides.get(workout);
     if (override !== undefined) {
       if (override.deletedAt === null) out.push(fromRow(override, 'edited'));
       continue;
@@ -189,10 +191,17 @@ export function entryById(rows: readonly ActivityRow[], id: number): ActivityEnt
   return fromRow(row, row.source === 'auto' ? 'edited' : row.source);
 }
 
-export function entryForWorkout(rows: readonly ActivityRow[], workout: WorkoutRecord): ActivityEntry | null {
-  const override = rows.find((r) => r.source === 'auto' && r.detectedStart === workout.start);
+export function entryForWorkout(rows: readonly ActivityRow[], workout: WorkoutRecord, dayWorkouts: readonly WorkoutRecord[] = [workout]): ActivityEntry | null {
+  const override = matchOverrides(dayWorkouts.includes(workout) ? dayWorkouts : [workout], rows).get(workout);
   if (override === undefined) return fromWorkout(workout);
   return override.deletedAt === null ? fromRow(override, 'edited') : null;
+}
+
+export function detectedWorkoutFor(days: readonly DayRecord[], rows: readonly ActivityRow[], entry: Pick<ActivityEntry, 'id' | 'detectedStart' | 'start'>): WorkoutRecord | null {
+  if (entry.id === null || entry.detectedStart === null) return null;
+  const workouts = (dayOfActivity(days, entry.detectedStart) ?? dayOfActivity(days, entry.start))?.workouts ?? [];
+  const overrides = matchOverrides(workouts, rows);
+  return workouts.find((w) => overrides.get(w)?.id === entry.id) ?? null;
 }
 
 export function parseIdParam(value: string | string[] | undefined): number | null {

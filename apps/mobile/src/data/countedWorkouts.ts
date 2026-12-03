@@ -1,9 +1,12 @@
 import type { ActivityRow, WorkoutRecord } from '@openhoop/core';
 
+import { matchOverrides } from './overrides';
+
 export function isPossibleWorkout(workout: WorkoutRecord, activities: readonly ActivityRow[]): boolean {
-  return workout.possible === true && !activities.some((a) => a.detectedStart === workout.start);
+  return workout.possible === true && !matchOverrides([workout], activities).has(workout);
 }
 
 export function countedWorkouts(workouts: readonly WorkoutRecord[], activities: readonly ActivityRow[]): WorkoutRecord[] {
-  return workouts.filter((w) => !isPossibleWorkout(w, activities));
+  const confirmed = matchOverrides(workouts, activities);
+  return workouts.filter((w) => w.possible !== true || confirmed.has(w));
 }

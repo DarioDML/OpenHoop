@@ -162,6 +162,14 @@ describe('counted workouts', () => {
     expect(countedWorkouts(list, []).map((w) => w.start)).toEqual([5_000]);
     expect(countedWorkouts(list, [row({ detectedStart: 1_000 })]).map((w) => w.start)).toEqual([1_000, 5_000]);
   });
+
+  it('keeps a confirmation when the workout is detected again with another start', () => {
+    const list = [workout(1_000, true), workout(5_000, false)];
+    const confirmed = row({ detectedStart: 1_120, start: 1_120, end: 1_900 });
+    expect(countedWorkouts(list, [confirmed]).map((w) => w.start)).toEqual([1_000, 5_000]);
+    expect(isPossibleWorkout(workout(1_000, true), [confirmed])).toBe(false);
+    expect(isPossibleWorkout(workout(1_000, true), [row({ detectedStart: 1_800, start: 1_800, end: 2_700 })])).toBe(true);
+  });
 });
 
 describe('the running day on the load trend card', () => {

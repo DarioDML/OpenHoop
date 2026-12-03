@@ -182,7 +182,7 @@ export function useResolvedEntry(): ResolvedEntry | null {
   }
   const ref = resolveWorkout(days, params.day, params.index);
   if (ref === null) return null;
-  const entry = entryForWorkout(activities, ref.workout);
+  const entry = entryForWorkout(activities, ref.workout, ref.day.workouts);
   if (entry === null) return null;
   const query: Record<string, string> = entry.id === null ? { day: ref.day.day, index: String(ref.index) } : { id: String(entry.id) };
   return { entry, workout: ref.workout, tzOffsetS: ref.day.tzOffsetS, query };

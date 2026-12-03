@@ -1,4 +1,4 @@
-import type { ActivityRow, DayRecord, StrengthSession } from '@openhoop/core';
+import type { ActivityRow, DayRecord, StrengthSession, WorkoutRecord } from '@openhoop/core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -9,6 +9,7 @@ import {
   dayStrength,
   dayTotals,
   defaultForm,
+  detectedWorkoutFor,
   entryById,
   entryForWorkout,
   keepSeconds,
@@ -182,6 +183,52 @@ describe('day entries', () => {
     expect(entryForWorkout([{ ...edited, deletedAt: 5 }], workout)).toBeNull();
     expect(entryForWorkout([], workout)).toMatchObject({ kind: 'detected', hasLoad: false });
     expect(day.workouts).toContain(workout);
+  });
+
+  it('keeps an edit or deletion when a later detection moves the start', () => {
+    const day = dayWithWorkout();
+    const workout = day.workouts.find((w) => w.source === 'auto');
+    if (workout === undefined) throw new Error('no detected workout');
+    const moved: WorkoutRecord = { ...workout, start: workout.start - 240 };
+    const again: DayRecord = { ...day, workouts: day.workouts.map((w) => (w === workout ? moved : w)) };
+    const edited = activity({ id: 9, source: 'auto', detectedStart: workout.start, type: 'padel', start: workout.start, end: workout.end });
+    const entries = dayEntries(days, again, [edited]);
+    expect(entries.filter((e) => e.id === 9)).toEqual([expect.objectContaining({ kind: 'edited', type: 'padel' })]);
+    expect(entries.some((e) => e.key === `w:${moved.start}`)).toBe(false);
+    expect(dayEntries(days, again, [{ ...edited, deletedAt: 5 }]).some((e) => e.key === `w:${moved.start}` || e.id === 9)).toBe(false);
+    expect(entryForWorkout([edited], moved, again.workouts)).toMatchObject({ kind: 'edited', id: 9 });
+    expect(entryForWorkout([{ ...edited, deletedAt: 5 }], moved, again.workouts)).toBeNull();
+    const entry = entryById([edited], 9);
+    if (entry === null) throw new Error('edit not found');
+    expect(detectedWorkoutFor(days.map((d) => (d === day ? again : d)), [edited], entry)).toBe(moved);
+  });
+
+  it('does not hand an edit to a workout that only touches it', () => {
+    const day = dayWithWorkout();
+    const workout = day.workouts.find((w) => w.source === 'auto');
+    if (workout === undefined) throw new Error('no detected workout');
+    const length = workout.end - workout.start;
+    const later: WorkoutRecord = { ...workout, start: workout.end - 60, end: workout.end - 60 + length };
+    const again: DayRecord = { ...day, workouts: day.workouts.map((w) => (w === workout ? later : w)) };
+    const edited = activity({ id: 9, source: 'auto', detectedStart: workout.start, type: 'padel', start: workout.start, end: workout.end });
+    expect(dayEntries(days, again, [edited]).find((e) => e.key === `w:${later.start}`)).toMatchObject({ kind: 'detected' });
+    expect(entryForWorkout([edited], later, again.workouts)).toMatchObject({ kind: 'detected' });
+  });
+
+  it('gives one edit to the workout it overlaps most', () => {
+    const day = dayWithWorkout();
+    const workout = day.workouts.find((w) => w.source === 'auto');
+    if (workout === undefined) throw new Error('no detected workout');
+    const cut = workout.start + Math.round((workout.end - workout.start) * 0.6);
+    const first: WorkoutRecord = { ...workout, end: cut };
+    const second: WorkoutRecord = { ...workout, start: cut + 1 };
+    const again: DayRecord = { ...day, workouts: day.workouts.flatMap((w) => (w === workout ? [first, second] : [w])) };
+    const edited = activity({ id: 9, source: 'auto', detectedStart: workout.start - 999, type: 'padel', start: workout.start, end: workout.end });
+    const entries = dayEntries(days, again, [edited]);
+    expect(entries.filter((e) => e.id === 9)).toHaveLength(1);
+    expect(entries.find((e) => e.key === `w:${second.start}`)).toMatchObject({ kind: 'detected' });
+    expect(entryForWorkout([edited], first, again.workouts)).toMatchObject({ id: 9 });
+    expect(entryForWorkout([edited], second, again.workouts)).toMatchObject({ kind: 'detected' });
   });
 
   it('shows one entry when a logged activity covers a detected workout, and counts the overlap once', () => {
