@@ -12,7 +12,7 @@ import { useViewRange } from '@/data/ViewRangeProvider';
 import { useWeightKg } from '@/data/useWeight';
 import type { TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
-import { formatDuration, formatNumber } from '@/lib/format';
+import { formatDuration, formatNumber, todayIso } from '@/lib/format';
 import { formatTemperature, formatTemperatureDelta, formatWeight, useUnits } from '@/lib/units';
 import { AppHeader } from '@/ui/AppHeader';
 import { AppText } from '@/ui/AppText';
@@ -134,7 +134,7 @@ function TermMetricRow({ entry, item, term, reading, href }: MetricRowProps & { 
 
 export default function FindScreen() {
   const { t, language } = useT();
-  const { days, userData, profile, labResults, observedMaxHr } = useAppData();
+  const { days, userData, profile, labResults, strength, observedMaxHr } = useAppData();
   const weightKg = useWeightKg();
   const { day, isLatest } = useViewRange();
   const params = useLocalSearchParams<{ q?: string | string[] }>();
@@ -150,7 +150,7 @@ export default function FindScreen() {
   const trimmed = query.trim();
   const results = useMemo(() => search(index, trimmed), [index, trimmed]);
   const viewedDay = isLatest ? null : day;
-  const extra: CatalogueExtra = { sex: userData.sex, labResults, observedMaxHr: observedMaxHr?.bpm ?? null };
+  const extra: CatalogueExtra = { sex: userData.sex, labResults, sessions: strength.sessions, today: todayIso(new Date(Date.now())), observedMaxHr: observedMaxHr?.bpm ?? null };
 
   const row = (entry: SearchEntry): ReactElement => {
     const href = entryHref(entry, viewedDay);

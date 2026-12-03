@@ -1,8 +1,10 @@
 import { PILLAR_MIN_NIGHTS } from '@openhoop/analytics';
+import type { ExposureId } from '@openhoop/analytics';
 import type { BodyMeasurement, DayRecord, StrengthSession } from '@openhoop/core';
 
 import { sortMeasurements } from './bodyComposition';
 import { addDays, mean } from './derived';
+import { isFullDay, latestEffectiveAge, strengthMinutesPerWeek, type EffectiveAgeView } from './effectiveAgeDerived';
 import { ageOnDay, healthspanPillars, latestVo2 } from './healthspanDerived';
 import type { Profile } from './types';
 import type { UserData } from './userData';
@@ -30,8 +32,17 @@ export type ContributorTarget = { kind: 'range'; low: number; high: number | nul
 export type ContributorReason = 'needs-days' | 'needs-nights' | 'no-sessions' | 'no-entries' | 'no-body-fat' | 'no-vo2' | 'needs-baseline';
 export type TargetReason = 'no-age' | 'no-sex' | 'other-sex' | 'age-out-of-range' | 'none-published';
 
+export type CountMissing = 'no-age' | 'needs-days' | 'needs-regularity' | 'not-logged';
+export type CountExcluded = 'in-resting-hr' | 'in-minutes' | 'no-curve' | 'via-steps' | 'via-minutes';
+
+export type ContributorCount =
+  | { kind: 'counted'; years: number; input: number | null }
+  | { kind: 'missing'; reason: CountMissing }
+  | { kind: 'excluded'; reason: CountExcluded };
+
 export interface Contributor {
   id: ContributorId;
+  count: ContributorCount;
   value: number | null;
   minutes: number | null;
   measured: number;
@@ -63,13 +74,15 @@ function windowDays(input: ContributorInput): DayRecord[] {
   return input.days.filter((day) => day.day >= from && day.day < input.today);
 }
 
-function build(id: ContributorId, value: number | null, measured: number, target: ContributorTarget, targetReason: TargetReason | null, reason: ContributorReason | null, minutes: number | null = null): Contributor {
+type Uncounted = Omit<Contributor, 'count'>;
+
+function build(id: ContributorId, value: number | null, measured: number, target: ContributorTarget, targetReason: TargetReason | null, reason: ContributorReason | null, minutes: number | null = null): Uncounted {
   return { id, value, minutes, measured, target, targetReason, status: value === null ? null : statusFor(value, target), reason: value === null ? reason : null };
 }
 
 const NO_TARGET: ContributorTarget = { kind: 'none' };
 
-function nightly(id: ContributorId, values: Array<number | null>, target: ContributorTarget, targetReason: TargetReason | null): Contributor {
+function nightly(id: ContributorId, values: Array<number | null>, target: ContributorTarget, targetReason: TargetReason | null): Uncounted {
   const present = values.filter((v): v is number => v !== null && Number.isFinite(v));
   const value = present.length >= PILLAR_MIN_NIGHTS ? mean(present) : null;
   return build(id, value, present.length, target, targetReason, 'needs-nights');
@@ -80,41 +93,38 @@ function sleepTarget(age: number | null): ContributorTarget {
   return { kind: 'range', low: SLEEP_TARGET_H.adult.low * 3600, high: SLEEP_TARGET_H.adult.high * 3600, basis: age === null ? 'adults' : 'age' };
 }
 
-function worn(day: DayRecord): boolean {
-  return day.heartRate.avg !== null;
-}
-
-function zoneMinutesPerWeek(id: ContributorId, days: readonly DayRecord[], zones: readonly number[], target: ContributorTarget, targetReason: TargetReason | null): Contributor {
-  const measured = days.filter(worn);
+function zoneMinutesPerWeek(id: ContributorId, days: readonly DayRecord[], zones: readonly number[], target: ContributorTarget, targetReason: TargetReason | null): Uncounted {
+  const measured = days.filter(isFullDay);
   if (measured.length < PILLAR_MIN_NIGHTS) return build(id, null, measured.length, target, targetReason, 'needs-days');
   const seconds = measured.reduce((sum, day) => sum + zones.reduce((acc, zone) => acc + (day.zoneSeconds[zone] ?? 0), 0), 0);
   return build(id, (seconds / 60 / measured.length) * 7, measured.length, target, targetReason, 'needs-days');
 }
 
-function strength(input: ContributorInput): Contributor {
+function strength(input: ContributorInput): Uncounted {
   const from = addDays(input.today, -CONTRIBUTOR_WINDOW_DAYS);
-  const done = input.sessions.filter((s) => s.endedAt !== null && s.day >= from && s.day < input.today);
+  const logged = input.sessions.filter((s) => s.endedAt !== null && s.day < input.today);
+  const done = logged.filter((s) => s.day >= from);
   const target: ContributorTarget = { kind: 'range', low: WHO_STRENGTH_DAYS, high: null, basis: 'adults' };
-  if (done.length === 0) return build('strength', null, 0, target, null, 'no-sessions');
+  if (logged.length === 0) return build('strength', null, 0, target, null, 'no-sessions');
   const activeDays = new Set(done.map((s) => s.day)).size;
   const seconds = done.reduce((sum, s) => sum + Math.max(0, (s.endedAt ?? s.startedAt) - s.startedAt), 0);
-  return build('strength', activeDays / WEEKS, activeDays, target, null, 'no-sessions', seconds / 60 / WEEKS);
+  return build('strength', activeDays / WEEKS, activeDays, target, null, 'no-sessions', strengthMinutesPerWeek(input.sessions, input.today).minutes ?? seconds / 60 / WEEKS);
 }
 
-function steps(days: readonly DayRecord[], age: number | null): Contributor {
+function steps(days: readonly DayRecord[], age: number | null): Uncounted {
   const target: ContributorTarget =
     age === null
       ? NO_TARGET
       : age >= STEPS_TARGET.olderFrom
         ? { kind: 'range', low: STEPS_TARGET.older.low, high: STEPS_TARGET.older.high, basis: 'age' }
         : { kind: 'range', low: STEPS_TARGET.younger.low, high: STEPS_TARGET.younger.high, basis: 'age' };
-  const values = days.filter(worn).map((day) => day.steps);
+  const values = days.filter(isFullDay).map((day) => day.steps);
   const present = values.filter((v): v is number => v !== null && Number.isFinite(v));
   const value = present.length >= PILLAR_MIN_NIGHTS ? mean(present) : null;
   return build('steps', value, present.length, target, age === null ? 'no-age' : null, 'needs-days');
 }
 
-function vo2(input: ContributorInput): Contributor {
+function vo2(input: ContributorInput): Uncounted {
   const view = latestVo2(input.days, input.profile, input.sex, input.observedMaxHr ?? null);
   if (!view.result.ok) return build('vo2max', null, 0, NO_TARGET, null, 'no-vo2');
   const { vo2max, inputs } = view.result.value;
@@ -123,14 +133,14 @@ function vo2(input: ContributorInput): Contributor {
   return build('vo2max', vo2max, inputs.days, { kind: 'range', low: avg - sd, high: avg + sd, basis: 'ageSex' }, null, null);
 }
 
-function restingHr(input: ContributorInput): Contributor {
+function restingHr(input: ContributorInput): Uncounted {
   const { rhr } = healthspanPillars(input.days, input.profile, input.sex, input.observedMaxHr ?? null);
   if (rhr === null) return build('restingHr', null, 0, NO_TARGET, null, 'needs-baseline');
   const target: ContributorTarget = { kind: 'range', low: rhr.baselineMean - rhr.baselineSd, high: rhr.baselineMean + rhr.baselineSd, basis: 'own' };
   return build('restingHr', rhr.recentMean, rhr.recentCount, target, null, null);
 }
 
-function leanMass(measurements: readonly BodyMeasurement[]): Contributor {
+function leanMass(measurements: readonly BodyMeasurement[]): Uncounted {
   const sorted = sortMeasurements(measurements);
   if (sorted.length === 0) return build('leanMass', null, 0, NO_TARGET, 'none-published', 'no-entries');
   const latest = [...sorted].reverse().find((m) => m.bodyFatPct !== null);
@@ -138,7 +148,39 @@ function leanMass(measurements: readonly BodyMeasurement[]): Contributor {
   return build('leanMass', latest.weightKg * (1 - latest.bodyFatPct / 100), 1, NO_TARGET, 'none-published', null);
 }
 
-export function bodyAgeContributors(input: ContributorInput): Contributor[] {
+const EXPOSURE_OF: Readonly<Partial<Record<ContributorId, ExposureId>>> = {
+  sleepHours: 'sleepDuration',
+  sleepConsistency: 'sleepRegularity',
+  strength: 'strength',
+  restingHr: 'restingHr',
+};
+
+function countFor(id: ContributorId, view: EffectiveAgeView): ContributorCount {
+  const { readings } = view;
+  const yearsOf = (exposure: ExposureId): number | null => view.result.exposures.find((e) => e.id === exposure)?.years ?? null;
+  if (id === 'vo2max') return { kind: 'excluded', reason: 'in-resting-hr' };
+  if (id === 'zones45') return { kind: 'excluded', reason: 'in-minutes' };
+  if (id === 'leanMass') return { kind: 'excluded', reason: 'no-curve' };
+  if (view.ageYears === null) return { kind: 'missing', reason: 'no-age' };
+  if (id === 'steps' || id === 'moderateVigorous') {
+    const activity = view.result.exposures.find((e) => e.id === 'activity');
+    if (activity === undefined) return { kind: 'missing', reason: 'needs-days' };
+    const mine = id === 'steps' ? 'steps' : 'minutes';
+    if (activity.basis !== mine) return { kind: 'excluded', reason: mine === 'steps' ? 'via-minutes' : 'via-steps' };
+    return { kind: 'counted', years: activity.years, input: mine === 'minutes' ? readings.weightedMinutes : null };
+  }
+  const exposure = EXPOSURE_OF[id];
+  const years = exposure === undefined ? null : yearsOf(exposure);
+  if (years === null) return { kind: 'missing', reason: id === 'strength' ? 'not-logged' : id === 'sleepConsistency' ? 'needs-regularity' : 'needs-days' };
+  const input = id === 'sleepConsistency' ? readings.sri : id === 'restingHr' ? readings.restingHr : null;
+  return { kind: 'counted', years, input };
+}
+
+export function bodyAgeContributors(input: ContributorInput, view: EffectiveAgeView = latestEffectiveAge(input)): Contributor[] {
+  return uncounted(input).map((c) => ({ ...c, count: countFor(c.id, view) }));
+}
+
+function uncounted(input: ContributorInput): Uncounted[] {
   const days = windowDays(input);
   const age = ageOnDay(input.profile, input.today);
   return CONTRIBUTOR_IDS.map((id) => {

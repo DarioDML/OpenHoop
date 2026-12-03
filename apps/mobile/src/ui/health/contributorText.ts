@@ -88,6 +88,18 @@ export function targetBasis(c: Contributor, t: TFunction): string {
   return t(`health.contrib.target.${c.targetReason ?? 'none-published'}`);
 }
 
+export function contributorCount(c: Contributor, { t, language }: { t: TFunction; language: Language }): string {
+  const { count } = c;
+  if (count.kind === 'missing') return t(`health.contrib.count.${count.reason}`);
+  if (count.kind === 'excluded') return t(`health.contrib.notCounted.${count.reason}`);
+  const years = formatNumber(Math.abs(count.years), 1, language);
+  const worth = Number(years.replace(',', '.')) === 0 ? t('health.contrib.count.same') : t(count.years > 0 ? 'health.contrib.count.older' : 'health.contrib.count.younger', { years });
+  if (count.input === null) return worth;
+  const value = formatNumber(count.input, 0, language);
+  const from = c.id === 'sleepConsistency' ? t('health.contrib.counted.sri', { value }) : c.id === 'restingHr' ? t('health.contrib.counted.awakeHr', { value }) : t('health.contrib.counted.weighted', { value });
+  return `${from} · ${worth}`;
+}
+
 export function contributorReason(c: Contributor, t: TFunction): string {
   return c.reason === null ? t('why.noNumber') : t(`health.contrib.reason.${c.reason}`);
 }

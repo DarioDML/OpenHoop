@@ -158,7 +158,7 @@ export default function HealthScreen() {
   const { colors } = useTheme();
   const explain = useExplain();
   const units = useUnits();
-  const { days, device, profile, userData, labResults, bodyMeasurements, cycle, ecgRecordings, observedMaxHr, sync } = useAppData();
+  const { days, device, profile, userData, labResults, bodyMeasurements, cycle, ecgRecordings, strength, observedMaxHr, sync } = useAppData();
   const view = useViewRange(HEALTH_RANGES);
   const range = useRangeParam(view.range, view.setRange);
   const { day, isLatest } = view;
@@ -177,6 +177,7 @@ export default function HealthScreen() {
     profile,
     userData,
     labResults,
+    sessions: strength.sessions,
     bodyMeasurements,
     cycle,
     ecgRecordings,

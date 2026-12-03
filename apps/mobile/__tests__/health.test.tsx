@@ -181,14 +181,19 @@ describe('health screens', () => {
   });
 
   it('shows body age in all metrics once it can be worked out', async () => {
-    await render(withAppData(<MetricsScreen />, 'en', { profile: { birthYear: 1981, maxHeartRate: null }, userData: { ...defaultUserData(), onboardingDone: true, sex: 'male' } }));
-    expect(screen.getByTestId('metric-bodyAge')).toHaveTextContent(/years · Fitness/);
-    expect(screen.getByTestId('metric-bodyAge-about')).toBeTruthy();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
+    try {
+      await render(withAppData(<MetricsScreen />, 'en', { profile: { birthYear: 1981, maxHeartRate: null }, userData: { ...defaultUserData(), onboardingDone: true, sex: 'male' } }));
+      expect(screen.getByTestId('metric-bodyAge')).toHaveTextContent(/years · Last 4 weeks/);
+      expect(screen.getByTestId('metric-bodyAge-about')).toBeTruthy();
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('says why body age is missing in all metrics instead of No data', async () => {
-    await render(withAppData(<MetricsScreen />, 'en', { profile: { birthYear: 1981, maxHeartRate: null } }));
-    expect(screen.getByTestId('metric-bodyAge')).toHaveTextContent(/Set your sex in your profile/);
+    await render(withAppData(<MetricsScreen />, 'en', { profile: { birthYear: null, maxHeartRate: null } }));
+    expect(screen.getByTestId('metric-bodyAge')).toHaveTextContent(/Add your birth date in your profile/);
   });
 
   it('filters the metric list', async () => {

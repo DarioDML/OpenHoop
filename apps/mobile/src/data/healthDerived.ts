@@ -1,4 +1,4 @@
-import type { DayRecord, Derived, LabResult } from '@openhoop/core';
+import type { DayRecord, Derived, LabResult, StrengthSession } from '@openhoop/core';
 import type { Href } from 'expo-router';
 
 import type { TranslationKey } from '@/i18n';
@@ -7,7 +7,7 @@ import type { UnitKey } from '@/lib/units';
 
 import type { TermId } from './terms';
 
-import { bodyAgeHeadline, latestFitnessAge, latestPhenoAge } from './bodyAgeDerived';
+import { currentBodyAge } from './bodyAgeDerived';
 import { addDays, baselineAt, mean, metricValue, rangeStatus, visibleReadiness, type Baseline, type MetricKey, type RangeStatus } from './derived';
 import { latestStressScore } from './stressDerived';
 import type { ParityLevel, Profile } from './types';
@@ -171,6 +171,8 @@ export type CatalogueItem = CatalogueBase & ({ term: TermId } | { term: null; la
 export interface CatalogueExtra {
   sex: UserData['sex'];
   labResults: readonly LabResult[];
+  sessions: readonly StrengthSession[];
+  today: string;
   observedMaxHr?: number | null;
 }
 
@@ -237,12 +239,8 @@ export const CATALOGUE: readonly CatalogueItem[] = [
     href: '/health/body-age',
     read: (days, _weightKg, profile, extra) => {
       if (extra === undefined) return { kind: 'none' };
-      const headline = bodyAgeHeadline(latestFitnessAge(days, profile, extra.sex, extra.observedMaxHr ?? null), latestPhenoAge(extra.labResults, profile));
+      const headline = currentBodyAge({ days, profile, sessions: extra.sessions, today: extra.today, labResults: extra.labResults });
       if (headline.kind === 'age') return { kind: 'number', value: headline.age, decimals: 1, unitKey: 'health.bodyAge.years', noteKey: `health.bodyAge.sourceShort.${headline.source}` };
-      if (headline.kind === 'bound') {
-        const key = headline.direction === 'younger-than' ? 'health.bodyAge.fitness.below' : 'health.bodyAge.fitness.above';
-        return { kind: 'text', key, params: { age: Math.round(headline.age) }, noteKey: 'health.bodyAge.sourceShort.fitness' };
-      }
       return { kind: 'none', reasonKey: `health.bodyAge.none.${headline.reason}` };
     },
   },

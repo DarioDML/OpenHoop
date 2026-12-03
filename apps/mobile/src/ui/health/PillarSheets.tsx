@@ -28,7 +28,7 @@ import { Card } from '@/ui/Card';
 import { Chip, type ChipTone } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
 import { SemiGauge } from '@/ui/Gauge';
-import { contributorName, contributorReason, contributorSource, contributorStatus, contributorTarget, contributorTone, contributorValue, targetBasis, zoneTone } from '@/ui/health/contributorText';
+import { contributorCount, contributorName, contributorReason, contributorSource, contributorStatus, contributorTarget, contributorTone, contributorValue, targetBasis, zoneTone } from '@/ui/health/contributorText';
 import { MethodCard } from '@/ui/health/MethodCard';
 import type { IconName } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
@@ -334,7 +334,7 @@ function ContributorBody({ id, onChange, go }: { id: ContributorId; onChange: Ch
           </AppText>
         ) : null}
         <AppText variant="caption" muted>
-          {t('health.contrib.window', { weeks: CONTRIBUTOR_WINDOW_DAYS / 7 })}
+          {t('health.contrib.window', { weeks: CONTRIBUTOR_WINDOW_DAYS / 7 })} {contributorCount(c, { t, language })}
         </AppText>
       </Card>
       <Card testID="contributor-advice">

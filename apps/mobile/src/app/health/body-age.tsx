@@ -22,6 +22,7 @@ import {
 } from '@/data/bodyAgeDerived';
 import { useAppData } from '@/data/context';
 import { CONTRIBUTOR_WINDOW_DAYS, bodyAgeContributors, type Contributor, type ContributorId } from '@/data/contributors';
+import { latestEffectiveAge } from '@/data/effectiveAgeDerived';
 import { VO2_MIN_DAYS, VO2_WINDOW_DAYS, healthspanPillars } from '@/data/healthspanDerived';
 import { formatConverted, formatEntered, parseBiomarkerKey } from '@/data/labs';
 import type { Language } from '@/data/types';
@@ -35,7 +36,7 @@ import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
 import { useExplain } from '@/ui/explain/ExplainProvider';
-import { contributorName, contributorReason, contributorTone, contributorValue } from '@/ui/health/contributorText';
+import { contributorCount, contributorName, contributorReason, contributorTone, contributorValue } from '@/ui/health/contributorText';
 import { cloudClearWidth, DotCloud } from '@/ui/health/DotCloud';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { PillarRows, PillarSheets, sheetFromParams, type BodyAgeSheet } from '@/ui/health/PillarSheets';
@@ -315,7 +316,7 @@ function Hero({ headline }: { headline: BodyAgeHeadline }) {
         </AppText>
       ) : null}
       <AppText variant="label" muted style={{ textAlign: 'center' }} testID="body-age-source">
-        {headline.kind === 'none' ? t('health.bodyAge.body') : headline.source === 'pheno' ? t('health.bodyAge.sourcePheno') : t('health.bodyAge.sourceFitness')}
+        {headline.kind === 'none' ? t('health.bodyAge.body') : headline.source === 'pheno' ? t('health.bodyAge.sourcePheno') : t('health.bodyAge.sourceEffective')}
       </AppText>
     </View>
   );
@@ -338,7 +339,7 @@ function Contributors({ list, onOpen }: { list: readonly Contributor[]; onOpen: 
               key={c.id}
               testID={`body-age-contrib-${c.id}`}
               title={contributorName(c.id, t)}
-              subtitle={value === null ? contributorReason(c, t) : undefined}
+              subtitle={value === null && c.count.kind !== 'counted' ? contributorReason(c, t) : contributorCount(c, text)}
               right={value === null ? undefined : <Chip label={value} tone={contributorTone(c)} testID={`body-age-contrib-${c.id}-value`} />}
               onPress={() => onOpen(c.id)}
             />
@@ -358,9 +359,11 @@ export default function BodyAgeScreen() {
   const observed = observedMaxHr?.bpm ?? null;
   const fitness = latestFitnessAge(days, profile, userData.sex, observed);
   const pheno = latestPhenoAge(labResults, profile);
-  const headline = bodyAgeHeadline(fitness, pheno);
+  const today = todayIso(new Date(Date.now()));
+  const effective = latestEffectiveAge({ days, profile, sessions: strength.sessions, today });
+  const headline = bodyAgeHeadline(effective, pheno);
   const pace = paceFromLabs(labResults, profile);
-  const contributors = bodyAgeContributors({ days, profile, sex: userData.sex, sessions: strength.sessions, bodyMeasurements, today: todayIso(new Date(Date.now())), observedMaxHr: observed });
+  const contributors = bodyAgeContributors({ days, profile, sex: userData.sex, sessions: strength.sessions, bodyMeasurements, today, observedMaxHr: observed }, effective);
   const pillars = healthspanPillars(days, profile, userData.sex, observed);
   const params = useLocalSearchParams<{ sheet?: string; id?: string; contributor?: string }>();
   const linked = `${params.sheet ?? ''}|${params.id ?? ''}|${params.contributor ?? ''}`;

@@ -3,7 +3,8 @@ import type { FitnessAge, PhenoAgeEstimate, PhenoAgeInputs, PhenoAgeReason, Vo2R
 import type { DayRecord, LabResult } from '@openhoop/core';
 
 import { addDays } from './derived';
-import { ageOnDay, latestVo2 } from './healthspanDerived';
+import { latestEffectiveAge, type EffectiveAgeView, type ExposureRequest } from './effectiveAgeDerived';
+import { ageOnDay, fractionalAge, latestVo2 } from './healthspanDerived';
 import { convertLabValue, parseBiomarkerKey, resultsFor, type BiomarkerId } from './labs';
 import type { Profile } from './types';
 import type { UserData } from './userData';
@@ -42,6 +43,8 @@ export function fitnessBand(fitness: FitnessAge): FitnessBand {
   if (younger.kind === 'younger-than') return { kind: 'below', age: older.age };
   return { kind: 'above', age: younger.age };
 }
+
+export { fractionalAge } from './healthspanDerived';
 
 export const PHENO_WINDOW_DAYS = 90;
 
@@ -131,20 +134,18 @@ function dayNumber(day: string): number {
   return Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 }
 
-export type BodyAgeSource = 'pheno' | 'fitness';
+export type BodyAgeSource = 'effective' | 'pheno';
 
-export type BodyAgeHeadline =
-  | { kind: 'age'; source: BodyAgeSource; age: number; ownAge: number | null; day: string | null }
-  | { kind: 'bound'; source: 'fitness'; direction: 'younger-than' | 'older-than'; age: number; ownAge: number | null; day: string | null }
-  | { kind: 'none'; reason: 'no-vo2' | FitnessAgeReason };
+export type BodyAgeHeadline = { kind: 'age'; source: BodyAgeSource; age: number; ownAge: number | null; day: string | null } | { kind: 'none'; reason: 'no-age' | 'too-few' };
 
-export function bodyAgeHeadline(fitness: FitnessAgeView, pheno: PhenoAgeView): BodyAgeHeadline {
+export function bodyAgeHeadline(effective: EffectiveAgeView, pheno: PhenoAgeView): BodyAgeHeadline {
+  if (effective.result.ok && effective.ageYears !== null) return { kind: 'age', source: 'effective', age: effective.result.age, ownAge: effective.ageYears, day: null };
   if (pheno.result.ok) return { kind: 'age', source: 'pheno', age: pheno.result.value.phenoAge, ownAge: pheno.ageYears, day: pheno.newestDay };
-  if (!fitness.vo2.ok) return { kind: 'none', reason: 'no-vo2' };
-  if (fitness.fitness === null) return { kind: 'none', reason: fitness.reason ?? 'out-of-range' };
-  const { point } = fitness.fitness;
-  if (point.kind === 'age') return { kind: 'age', source: 'fitness', age: point.age, ownAge: fitness.ageYears, day: fitness.day };
-  return { kind: 'bound', source: 'fitness', direction: point.kind, age: point.age, ownAge: fitness.ageYears, day: fitness.day };
+  return { kind: 'none', reason: effective.ageYears === null ? 'no-age' : 'too-few' };
+}
+
+export function currentBodyAge(request: ExposureRequest & { labResults: readonly LabResult[] }): BodyAgeHeadline {
+  return bodyAgeHeadline(latestEffectiveAge(request), latestPhenoAge(request.labResults, request.profile));
 }
 
 export function yearsDifference(headline: BodyAgeHeadline): number | null {
@@ -158,13 +159,6 @@ export interface PhenoPoint {
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-export function fractionalAge(profile: Profile, day: string): number | null {
-  const born = profile.birthDate ?? null;
-  if (born === null || !ISO_DAY.test(born) || ageOnDay(profile, day) === null) return null;
-  const years = (dayNumber(day) - dayNumber(born)) / DAYS_PER_YEAR;
-  return Number.isFinite(years) ? years : null;
-}
 
 export function phenoAgeHistory(labResults: readonly LabResult[], profile: Profile): PhenoPoint[] {
   const drawDays = [...new Set(labResults.map((r) => r.day))].sort();

@@ -1,6 +1,8 @@
 import {
   BASELINE_NIGHTS,
   RECENT_NIGHTS,
+  RESTING_HR_RANGE,
+  VO2_MIN_DAYS,
   VO2_WINDOW_DAYS,
   WEEK_DAYS,
   activityPillar,
@@ -9,6 +11,7 @@ import {
   compareVo2ToNorm,
   estimateVo2max,
   isAdultAge,
+  median,
   parseActiveMinutes,
   parseStressDay,
   sleepPillar,
@@ -43,6 +46,17 @@ export interface Vo2View {
 export function ageOnDay(profile: Profile, day: string): number | null {
   const age = ageOn(profile, day);
   return age !== null && isAdultAge(age) ? age : null;
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+const DAYS_PER_YEAR = 365.25;
+
+export function fractionalAge(profile: Profile, day: string): number | null {
+  const born = profile.birthDate ?? null;
+  if (born === null || !ISO_DAY.test(born) || ageOnDay(profile, day) === null) return null;
+  const years = (Date.parse(`${day}T00:00:00Z`) - Date.parse(`${born}T00:00:00Z`)) / DAY_MS / DAYS_PER_YEAR;
+  return Number.isFinite(years) ? years : null;
 }
 
 type DayIndex = ReadonlyMap<string, DayRecord>;
@@ -105,6 +119,17 @@ function vo2At(byDay: DayIndex, endDay: string, profile: Profile, sex: UserData[
 
 export function latestDay(days: readonly DayRecord[]): string | null {
   return days[days.length - 1]?.day ?? null;
+}
+
+export function latestAwakeRestingHr(days: readonly DayRecord[]): { bpm: number; days: number } | null {
+  const end = latestDay(days);
+  if (end === null) return null;
+  const values = awakeRestingHrs(windowOf(indexDays(days), end, VO2_WINDOW_DAYS), runningDay(days)).filter(
+    (v): v is number => v !== null && v >= RESTING_HR_RANGE.min && v <= RESTING_HR_RANGE.max,
+  );
+  if (values.length < VO2_MIN_DAYS) return null;
+  const bpm = median(values);
+  return bpm === null ? null : { bpm, days: values.length };
 }
 
 export function latestVo2(days: readonly DayRecord[], profile: Profile, sex: UserData['sex'], observedMaxHr: number | null = null): Vo2View {

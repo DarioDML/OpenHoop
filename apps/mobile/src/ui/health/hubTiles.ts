@@ -1,6 +1,6 @@
-import type { BandModel, BodyMeasurement, CycleData, DayRecord, EcgSummary, LabResult } from '@openhoop/core';
+import type { BandModel, BodyMeasurement, CycleData, DayRecord, EcgSummary, LabResult, StrengthSession } from '@openhoop/core';
 
-import { bodyAgeHeadline, latestFitnessAge, latestPhenoAge, yearsDifference, type BodyAgeHeadline } from '@/data/bodyAgeDerived';
+import { currentBodyAge, yearsDifference, type BodyAgeHeadline } from '@/data/bodyAgeDerived';
 import { currentWeight } from '@/data/bodyComposition';
 import { computeCycleStats, dayOfCycle, estimateNextPeriod } from '@/data/cycle';
 import { latestVitalsIndex, vitalReadings, vitalsSummary } from '@/data/healthDerived';
@@ -25,6 +25,7 @@ export interface HubInput {
   profile: Profile;
   userData: UserData;
   labResults: readonly LabResult[];
+  sessions: readonly StrengthSession[];
   bodyMeasurements: readonly BodyMeasurement[];
   cycle: CycleData;
   ecgRecordings: readonly EcgSummary[];
@@ -50,16 +51,13 @@ export function bodyAgeCaption(headline: BodyAgeHeadline, { t, language }: Text)
 }
 
 export function bodyAgeMissing(headline: BodyAgeHeadline, t: TFunction): string {
-  if (headline.kind === 'bound') return t(headline.direction === 'younger-than' ? 'health.bodyAge.fitness.below' : 'health.bodyAge.fitness.above', { age: Math.round(headline.age) });
-  if (headline.kind === 'none') return t(`health.bodyAge.none.${headline.reason}`);
-  return '';
+  return headline.kind === 'none' ? t(`health.bodyAge.none.${headline.reason}`) : '';
 }
 
 function bodyAgeTile(input: HubInput, text: Text): HubTileText {
-  const headline = bodyAgeHeadline(latestFitnessAge(input.days, input.profile, input.userData.sex, input.observedMaxHr ?? null), latestPhenoAge(input.labResults, input.profile));
+  const headline = currentBodyAge({ days: input.days, profile: input.profile, sessions: input.sessions, today: input.today, labResults: input.labResults });
   if (headline.kind === 'age') return { value: formatNumber(headline.age, 1, text.language), caption: bodyAgeCaption(headline, text) };
-  const missing = headline.kind === 'none' ? text.t('health.hub.tile.noEstimate') : bodyAgeMissing(headline, text.t);
-  return { value: null, missing, caption: bodyAgeCaption(headline, text) };
+  return { value: null, missing: text.t('health.hub.tile.noEstimate'), caption: bodyAgeCaption(headline, text) };
 }
 
 function vitalsTile(input: HubInput, { t }: Text): HubTileText {

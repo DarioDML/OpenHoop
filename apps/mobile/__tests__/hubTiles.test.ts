@@ -16,6 +16,7 @@ function input(overrides: Partial<HubInput> = {}): HubInput {
     profile: { birthYear: 1981, maxHeartRate: null },
     userData: defaultUserData(),
     labResults: [],
+    sessions: [],
     bodyMeasurements: [],
     cycle: { periods: [], symptoms: [], pregnancy: null },
     ecgRecordings: [],
@@ -42,11 +43,9 @@ const cases: ReadonlyArray<[string, HubInput]> = [
 ];
 
 const CAPTION_KEYS: ReadonlyArray<[TranslationKey, TranslationParams?]> = [
-  ['health.hub.tile.bodyAgeWhy.no-vo2'],
-  ['health.hub.tile.bodyAgeWhy.no-sex'],
-  ['health.hub.tile.bodyAgeWhy.other-sex'],
-  ['health.hub.tile.bodyAgeWhy.out-of-range'],
-  ['health.bodyAge.sourceShort.fitness'],
+  ['health.hub.tile.bodyAgeWhy.no-age'],
+  ['health.hub.tile.bodyAgeWhy.too-few'],
+  ['health.bodyAge.sourceShort.effective'],
   ['health.bodyAge.sourceShort.pheno'],
   ['health.hub.tile.vitalsWithin'],
   ['health.hub.tile.noVitalsHint'],
@@ -90,7 +89,7 @@ describe('hub caption strings', () => {
 
   it.each(['en', 'nl'] as const)('keep the body age source with a two-digit gap in %s', (language) => {
     const t: TFunction = (key, params) => translate(language, key, params);
-    for (const source of ['fitness', 'pheno'] as const) {
+    for (const source of ['effective', 'pheno'] as const) {
       for (const ownAge of [52.3, 27.7, 40]) {
         const caption = bodyAgeCaption({ kind: 'age', source, age: 40, ownAge, day: null }, { t, language });
         expect(caption.startsWith(translate(language, `health.hub.tile.bodyAgeSource.${source}`))).toBe(true);

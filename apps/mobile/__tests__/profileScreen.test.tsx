@@ -6,7 +6,7 @@ import { achievements, currentRun, levelOf } from '@/data/activityDerived';
 import { createFixtureDays, createFixtureDevice, createFixtureSettings } from '@/data/fixtureSource';
 import { bodyAgeSummary, streaks } from '@/data/profileSummary';
 import { defaultUserData } from '@/data/userData';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, todayIso } from '@/lib/format';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
@@ -55,20 +55,15 @@ describe('streaks', () => {
 });
 
 describe('body age summary', () => {
-  it('asks for a birth date first and explains other gaps', () => {
-    expect(bodyAgeSummary(days, [], { birthYear: null, maxHeartRate: null }, null)).toEqual({ kind: 'missing', reason: 'noAge' });
-    const withAge = bodyAgeSummary(days, [], { birthYear: 1990, maxHeartRate: null }, null);
-    expect(withAge.kind === 'missing' ? withAge.reason : 'value').toMatch(/needsNights|noSex/);
+  const today = todayIso(FIXTURE_NOW);
+
+  it('asks for a birth date first and for a week of days after that', () => {
+    expect(bodyAgeSummary(days, [], { birthYear: null, maxHeartRate: null }, [], today)).toEqual({ kind: 'missing', reason: 'noAge' });
+    expect(bodyAgeSummary([], [], { birthYear: 1990, maxHeartRate: null }, [], today)).toEqual({ kind: 'missing', reason: 'tooFew' });
   });
 
-  it('gives an estimate from fitness when age and sex are known', () => {
-    const summary = bodyAgeSummary(days, [], { birthYear: 1990, maxHeartRate: null }, 'male');
-    if (summary.kind === 'value') {
-      expect(summary.source).toBe('fitness');
-      expect(summary.ageYears).toBe(36);
-    } else {
-      expect(summary.reason).toBe('needsNights');
-    }
+  it('gives an age from the last four weeks when the age is known', () => {
+    expect(bodyAgeSummary(days, [], { birthYear: 1990, maxHeartRate: null }, [], today)).toMatchObject({ kind: 'value', source: 'effective', ageYears: 36 });
   });
 });
 

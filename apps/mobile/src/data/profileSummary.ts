@@ -1,34 +1,16 @@
-import type { DayRecord, LabResult } from '@openhoop/core';
+import type { DayRecord, LabResult, StrengthSession } from '@openhoop/core';
 
 import { LOAD_DAY_MIN, READINESS_HIGH, currentRun } from './activityDerived';
-import { latestFitnessAge, latestPhenoAge } from './bodyAgeDerived';
+import { currentBodyAge } from './bodyAgeDerived';
 import { visibleReadiness } from './derived';
 import type { Profile } from './types';
-import type { UserData } from './userData';
 
-export type BodyAgeSummary =
-  | { kind: 'value'; value: number; bound: 'exact' | 'below' | 'above'; ageYears: number | null; source: 'labs' | 'fitness' }
-  | { kind: 'missing'; reason: 'noAge' | 'needsNights' | 'noSex' | 'none' };
+export type BodyAgeSummary = { kind: 'value'; value: number; ageYears: number | null; source: 'labs' | 'effective' } | { kind: 'missing'; reason: 'noAge' | 'tooFew' };
 
-export function bodyAgeSummary(
-  days: readonly DayRecord[],
-  labResults: readonly LabResult[],
-  profile: Profile,
-  sex: UserData['sex'],
-  observedMaxHr: number | null = null,
-): BodyAgeSummary {
-  const pheno = latestPhenoAge(labResults, profile);
-  if (pheno.result.ok) return { kind: 'value', value: pheno.result.value.phenoAge, bound: 'exact', ageYears: pheno.ageYears, source: 'labs' };
-  const fitness = latestFitnessAge(days, profile, sex, observedMaxHr);
-  if (fitness.fitness !== null) {
-    const { point } = fitness.fitness;
-    const bound = point.kind === 'age' ? 'exact' : point.kind === 'younger-than' ? 'below' : 'above';
-    return { kind: 'value', value: point.age, bound, ageYears: fitness.ageYears, source: 'fitness' };
-  }
-  if (profile.birthYear === null) return { kind: 'missing', reason: 'noAge' };
-  if (!fitness.vo2.ok) return { kind: 'missing', reason: 'needsNights' };
-  if (fitness.reason === 'no-sex') return { kind: 'missing', reason: 'noSex' };
-  return { kind: 'missing', reason: 'none' };
+export function bodyAgeSummary(days: readonly DayRecord[], labResults: readonly LabResult[], profile: Profile, sessions: readonly StrengthSession[], today: string): BodyAgeSummary {
+  const headline = currentBodyAge({ days, profile, sessions, today, labResults });
+  if (headline.kind === 'age') return { kind: 'value', value: headline.age, ageYears: headline.ownAge, source: headline.source === 'pheno' ? 'labs' : 'effective' };
+  return { kind: 'missing', reason: headline.reason === 'no-age' ? 'noAge' : 'tooFew' };
 }
 
 export const SLEEP_STREAK_MIN = 70;
