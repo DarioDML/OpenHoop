@@ -265,9 +265,9 @@ function ContributorBody({ id, onChange, go }: { id: ContributorId; onChange: Ch
   const { colors } = useTheme();
   const units = useUnits();
   const { width, gutter } = useLayout();
-  const { days, profile, userData, labResults, bodyMeasurements, strength, observedMaxHr } = useAppData();
+  const { days, profile, userData, labResults, bodyMeasurements, strength, activities, observedMaxHr } = useAppData();
   const c = contributorById(
-    { days, profile, sex: userData.sex, sessions: strength.sessions, bodyMeasurements, today: todayIso(new Date(Date.now())), observedMaxHr: observedMaxHr?.bpm ?? null },
+    { days, profile, sex: userData.sex, sessions: strength.sessions, activities, bodyMeasurements, today: todayIso(new Date(Date.now())), observedMaxHr: observedMaxHr?.bpm ?? null },
     id,
   );
   const text = { t, language, units };

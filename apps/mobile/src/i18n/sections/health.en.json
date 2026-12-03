@@ -433,7 +433,7 @@
   "health.contrib.steps.source": "Paluch et al., Lancet Public Health 2022;7:e219-e228: across 15 studies the lower risk of death levelled off at about 6,000–8,000 steps a day from age 60 and 8,000–10,000 below 60.",
   "health.contrib.strength": "Strength days",
   "health.contrib.strength.advice": "Two sessions a week that work all major muscle groups meet the WHO advice. Body-weight exercises count.",
-  "health.contrib.strength.source": "WHO 2020: muscle-strengthening activity on 2 or more days a week. Counted from the strength sessions you log in OpenHoop.",
+  "health.contrib.strength.source": "WHO 2020: muscle-strengthening activity on 2 or more days a week. Counted from the strength sessions you log in OpenHoop and the activities you add or set to Strength training; time logged in both counts once.",
   "health.contrib.strengthMinutes": "About {value} minutes of strength training a week",
   "health.contrib.target.age-out-of-range": "No reference values for your age",
   "health.contrib.target.no-age": "Add your birth year to see the target for your age",

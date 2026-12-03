@@ -73,7 +73,7 @@ const STEADY = history(130, () => 7000);
 const OLDER = history(130, (ago) => (ago > 40 ? 9500 : 4500));
 
 function spanOf(days: readonly DayRecord[]): number {
-  const view = bodyAgeTrail({ days, profile: PROFILE, sessions: [], today });
+  const view = bodyAgeTrail({ days, profile: PROFILE, sessions: [], activities: [], today });
   if (view.state !== 'ready') throw new Error(`expected a trail, got ${view.state}`);
   return view.spanWeeks;
 }
@@ -86,7 +86,7 @@ describe('Trail card', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('heads younger with the change, both ends, what moved it and the newest point', async () => {
-    const view = bodyAgeTrail({ days: YOUNGER, profile: PROFILE, sessions: [], today });
+    const view = bodyAgeTrail({ days: YOUNGER, profile: PROFILE, sessions: [], activities: [], today });
     if (view.state !== 'ready') throw new Error(`expected a trail, got ${view.state}`);
     await show(YOUNGER);
     expect(screen.getByTestId('body-age-trail-word')).toHaveTextContent('Heading younger');
@@ -106,7 +106,7 @@ describe('Trail card', () => {
     await show(YOUNGER);
     const plot = screen.getByTestId('body-age-trail-chart-plot');
     await fireEvent(plot, 'layout', { nativeEvent: { layout: { width: 288, height: 210, x: 0, y: 0 } } });
-    const view = bodyAgeTrail({ days: YOUNGER, profile: PROFILE, sessions: [], today });
+    const view = bodyAgeTrail({ days: YOUNGER, profile: PROFILE, sessions: [], activities: [], today });
     if (view.state !== 'ready') throw new Error('expected a trail');
     expect(screen.getByTestId('body-age-trail-chart-now')).toBeTruthy();
     expect(screen.getByTestId('body-age-trail-chart-value', { includeHiddenElements: true })).toHaveTextContent(view.now.younger.toFixed(1));
@@ -190,7 +190,7 @@ describe('Trail explanation', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('opens from the title, the pill and All habits, and lists every habit then and now', async () => {
-    const view = bodyAgeTrail({ days: YOUNGER, profile: PROFILE, sessions: [], today });
+    const view = bodyAgeTrail({ days: YOUNGER, profile: PROFILE, sessions: [], activities: [], today });
     if (view.state !== 'ready') throw new Error('expected a trail');
     await show(YOUNGER);
     for (const opener of ['body-age-trail-info', 'body-age-trail-pill', 'body-age-trail-habits']) {

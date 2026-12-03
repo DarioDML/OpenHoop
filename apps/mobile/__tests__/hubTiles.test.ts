@@ -17,6 +17,7 @@ function input(overrides: Partial<HubInput> = {}): HubInput {
     userData: defaultUserData(),
     labResults: [],
     sessions: [],
+    activities: [],
     bodyMeasurements: [],
     cycle: { periods: [], symptoms: [], pregnancy: null },
     ecgRecordings: [],

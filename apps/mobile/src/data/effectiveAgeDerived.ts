@@ -1,10 +1,14 @@
-import { ACTIVITY_FULL_DAY_MINUTES, effectiveAge, parseActiveMinutes } from '@openhoop/analytics';
+import { ACTIVITY_FULL_DAY_MINUTES, effectiveAge, overlapSeconds, parseActiveMinutes } from '@openhoop/analytics';
 import type { EffectiveAgeResult } from '@openhoop/analytics';
-import type { DayRecord, StrengthSession } from '@openhoop/core';
+import type { ActivityRow, DayRecord, StrengthSession } from '@openhoop/core';
 
+import { unixToIsoDate } from '@/lib/dates';
+
+import { dayOfActivity } from './activities';
 import { addDays, mean } from './derived';
 import { ageOnDay, fractionalAge, latestAwakeRestingHr } from './healthspanDerived';
 import type { Profile } from './types';
+import { dayStartUnix, finishedStrengthIntervals } from './weeklyPlan';
 
 export const EXPOSURE_WINDOW_DAYS = 28;
 export const EXPOSURE_MIN_DAYS = 7;
@@ -14,6 +18,7 @@ export const STALE_AFTER_DAYS = 7;
 
 const WEEK_DAYS = 7;
 const DAY_MS = 86_400_000;
+const DAY_S = 86_400;
 const PARTIAL_DAY = 'partial-day';
 const MODERATE_ZONE = 1;
 
@@ -60,21 +65,52 @@ export function weightedMinutesPerWeek(window: readonly DayRecord[]): number | n
 
 export type StrengthReading = { minutes: number } | { minutes: null; reason: 'never-logged' | 'not-logging' };
 
+export interface StrengthLogInput {
+  sessions: readonly StrengthSession[];
+  activities: readonly ActivityRow[];
+  days: readonly DayRecord[];
+  today: string;
+}
+
+export interface StrengthDay {
+  day: string;
+  seconds: number;
+}
+
 function daysBetween(from: string, to: string): number {
   return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
 }
 
+function offsetAt(days: readonly DayRecord[], t: number): number {
+  return (dayOfActivity(days, t) ?? days[days.length - 1])?.tzOffsetS ?? 0;
+}
+
+// Finished sessions and workouts typed as strength are merged first, so time logged twice counts once. Each piece then
+// goes to the local calendar day it falls on, as in the weekly plan, and today is left out.
+export function strengthDays(input: StrengthLogInput): StrengthDay[] {
+  const seconds = new Map<string, number>();
+  for (const interval of finishedStrengthIntervals(input.sessions, input.activities)) {
+    const tz = offsetAt(input.days, interval.start);
+    for (let day = unixToIsoDate(interval.start, tz); day < input.today; day = addDays(day, 1)) {
+      const start = dayStartUnix(day, tz);
+      if (start >= interval.end) break;
+      const inDay = overlapSeconds(interval, { start, end: start + DAY_S });
+      if (inDay > 0) seconds.set(day, (seconds.get(day) ?? 0) + inDay);
+    }
+  }
+  return [...seconds].map(([day, s]) => ({ day, seconds: s })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+}
+
 // Strength is only known from what is logged. Someone who does not log is left out, and someone who just started
 // logging is not divided over weeks from before the first session.
-export function strengthMinutesPerWeek(sessions: readonly StrengthSession[], today: string): StrengthReading {
-  const done = sessions.filter((s) => s.endedAt !== null && s.day < today);
-  const first = done.reduce<string | null>((min, s) => (min === null || s.day < min ? s.day : min), null);
-  if (first === null) return { minutes: null, reason: 'never-logged' };
-  const recentFrom = addDays(today, -STRENGTH_RECENT_DAYS);
-  if (!done.some((s) => s.day >= recentFrom)) return { minutes: null, reason: 'not-logging' };
-  const weeks = Math.min(EXPOSURE_WINDOW_DAYS / WEEK_DAYS, Math.max(1, daysBetween(first, today) / WEEK_DAYS));
-  const from = addDays(today, -EXPOSURE_WINDOW_DAYS);
-  const seconds = done.filter((s) => s.day >= from).reduce((sum, s) => sum + Math.max(0, (s.endedAt ?? s.startedAt) - s.startedAt), 0);
+export function strengthMinutesPerWeek(input: StrengthLogInput, log: readonly StrengthDay[] = strengthDays(input)): StrengthReading {
+  const first = log[0]?.day ?? null;
+  const newest = log[log.length - 1]?.day ?? null;
+  if (first === null || newest === null) return { minutes: null, reason: 'never-logged' };
+  if (newest < addDays(input.today, -STRENGTH_RECENT_DAYS)) return { minutes: null, reason: 'not-logging' };
+  const weeks = Math.min(EXPOSURE_WINDOW_DAYS / WEEK_DAYS, Math.max(1, daysBetween(first, input.today) / WEEK_DAYS));
+  const from = addDays(input.today, -EXPOSURE_WINDOW_DAYS);
+  const seconds = log.filter((d) => d.day >= from).reduce((sum, d) => sum + d.seconds, 0);
   return { minutes: seconds / 60 / weeks };
 }
 
@@ -87,11 +123,8 @@ export interface ExposureReadings {
   restingHr: number | null;
 }
 
-export interface ExposureRequest {
-  days: readonly DayRecord[];
+export interface ExposureRequest extends StrengthLogInput {
   profile: Profile;
-  sessions: readonly StrengthSession[];
-  today: string;
 }
 
 export interface EffectiveAgeView {
@@ -107,7 +140,7 @@ function isFresh(days: readonly DayRecord[], today: string): boolean {
 }
 
 export function exposureReadings(request: ExposureRequest): ExposureReadings {
-  const strength = strengthMinutesPerWeek(request.sessions, request.today);
+  const strength = strengthMinutesPerWeek(request);
   if (!isFresh(request.days, request.today)) return { sleepHours: null, sri: null, steps: null, weightedMinutes: null, strength, restingHr: null };
   const window = exposureWindow(request.days, request.today);
   return {

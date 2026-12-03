@@ -169,7 +169,7 @@ export interface PlanInput {
   closed?: boolean;
 }
 
-function dayStartUnix(day: string, tzOffsetS: number): number {
+export function dayStartUnix(day: string, tzOffsetS: number): number {
   const [y, m, d] = day.split('-').map(Number);
   return Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1) / 1000 - tzOffsetS;
 }
@@ -182,13 +182,17 @@ export function isoWeek(day: string): number {
   return Math.floor((date.getTime() - yearStart) / (DAY_S * 1000) / 7) + 1;
 }
 
-export function strengthIntervals(sessions: readonly StrengthSession[], activities: readonly ActivityRow[], nowS: number, today: string): Interval[] {
+export function finishedStrengthIntervals(sessions: readonly StrengthSession[], activities: readonly ActivityRow[]): Interval[] {
   const finished = finishedSessions(sessions).map((s) => ({ start: s.startedAt, end: s.endedAt ?? s.startedAt }));
-  const open = sessions.filter((s) => s.endedAt === null && s.day === today && s.startedAt < nowS).map((s) => ({ start: s.startedAt, end: nowS }));
   const fromActivities = activities
     .filter((a) => a.deletedAt === null && a.type === 'strength')
     .flatMap((a) => activeSegments({ start: a.start, end: a.end }, a.paused));
-  return normalizeIntervals([...finished, ...open, ...fromActivities]);
+  return normalizeIntervals([...finished, ...fromActivities]);
+}
+
+export function strengthIntervals(sessions: readonly StrengthSession[], activities: readonly ActivityRow[], nowS: number, today: string): Interval[] {
+  const open = sessions.filter((s) => s.endedAt === null && s.day === today && s.startedAt < nowS).map((s) => ({ start: s.startedAt, end: nowS }));
+  return normalizeIntervals([...finishedStrengthIntervals(sessions, activities), ...open]);
 }
 
 export function strengthMinutesBetween(intervals: readonly Interval[], window: Interval): number {

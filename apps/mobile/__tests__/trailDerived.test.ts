@@ -1,10 +1,11 @@
-import type { DayRecord } from '@openhoop/core';
+import type { ActivityRow, DayRecord } from '@openhoop/core';
 
 import { addDays } from '@/data/derived';
 import { latestEffectiveAge } from '@/data/effectiveAgeDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
-import { TRAIL_MIN_WEEKS, TRAIL_STEADY_YEARS, TRAIL_WEEKS, bodyAgeTrail, trailDirection, trailMove } from '@/data/trailDerived';
+import { TRAIL_MIN_WEEKS, TRAIL_STEADY_YEARS, TRAIL_WEEKS, bodyAgeTrail, trailDirection, trailMove, type TrailWeek } from '@/data/trailDerived';
 import type { Profile } from '@/data/types';
+import { dayStartUnix } from '@/data/weeklyPlan';
 import { todayIso } from '@/lib/format';
 
 import { FIXTURE_NOW } from './support/appData';
@@ -30,7 +31,7 @@ function history(count: number, stepsAt: (ago: number) => number, endAgo = 1): D
   });
 }
 
-const request = (days: readonly DayRecord[], profile: Profile = PROFILE) => ({ days, profile, sessions: [], today });
+const request = (days: readonly DayRecord[], profile: Profile = PROFILE) => ({ days, profile, sessions: [], activities: [], today });
 
 describe('direction of the body age', () => {
   it('reads younger, steady or older from a change of 0.3 years', () => {
@@ -79,6 +80,39 @@ describe('direction of the body age', () => {
     expect(view.now.younger).toBeCloseTo(-headline.result.years, 12);
     expect(view.direction).toBe('steady');
     expect(view.moved).toBeCloseTo(0, 9);
+  });
+
+  it('sees strength typed on a workout in the weeks after it, not before', () => {
+    const days = history(130, () => 7000);
+    const tz = base.tzOffsetS;
+    const workout = (id: number, ago: number): ActivityRow => {
+      const start = dayStartUnix(addDays(today, -ago), tz) + 18 * 3600;
+      return {
+        id,
+        deviceId: 1,
+        source: 'manual',
+        detectedStart: null,
+        type: 'strength',
+        start,
+        end: start + 45 * 60,
+        paused: [],
+        note: null,
+        deletedAt: null,
+        metrics: { activeS: 45 * 60, load: null, loadReason: null, zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: null, maxHr: null, hrSeconds: 0, activeMinutes: null },
+        createdAt: 1,
+        updatedAt: 1,
+      };
+    };
+    const activities = [2, 5, 9, 12, 16, 19, 23, 26].map((ago, i) => workout(i + 1, ago));
+    const plain = bodyAgeTrail(request(days));
+    const lifting = bodyAgeTrail({ ...request(days), activities });
+    const hasStrength = (week: TrailWeek | undefined): boolean => week?.exposures.some((e) => e.id === 'strength') ?? false;
+    expect(hasStrength(lifting.weeks[lifting.weeks.length - 1])).toBe(true);
+    expect(hasStrength(lifting.weeks[0])).toBe(false);
+    expect(plain.weeks.some(hasStrength)).toBe(false);
+    if (lifting.state !== 'ready' || plain.state !== 'ready') throw new Error('expected two trails');
+    expect(lifting.now.younger).not.toBeCloseTo(plain.now.younger, 6);
+    expect(lifting.then.younger).toBeCloseTo(plain.then.younger, 12);
   });
 
   it('heads older when the steps drop', () => {
