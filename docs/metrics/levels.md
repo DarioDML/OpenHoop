@@ -38,7 +38,7 @@ Level C values:
 - Jet lag plan (rule-based guidance)
 - VO2 max (estimate)
 - Healthspan pillars
-- Body age (fitness age and Phenotypic Age, two estimates)
+- Body age (an effective age from five habits; fitness age and Phenotypic Age beside it)
 - Route distance, pace, speed and elevation gain from the phone GPS (estimates)
 
 When the data does not support a number, the app shows the reason instead of a number.

@@ -4,11 +4,13 @@ import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { PHENO_MARKERS, PHENO_WINDOW_DAYS, fitnessBand, latestFitnessAge, latestPhenoAge } from '@/data/bodyAgeDerived';
+import { latestEffectiveAge } from '@/data/effectiveAgeDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { CATALOGUE } from '@/data/healthDerived';
 import { latestVo2 } from '@/data/healthspanDerived';
 import type { Profile } from '@/data/types';
 import { defaultUserData, type UserData } from '@/data/userData';
+import { todayIso } from '@/lib/format';
 import { CLOUD_CLEAR, cloudClearWidth, cloudDots } from '@/ui/health/DotCloud';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
@@ -174,11 +176,28 @@ describe('Body age screen', () => {
 
 describe('Body age hero, pace and contributors', () => {
   beforeEach(() => mockPush.mockClear());
+  afterEach(() => jest.restoreAllMocks());
 
-  it('shows the blood-test age in the hero with the difference to your age', async () => {
+  it('shows the age from the last four weeks in the hero and says on each row what it counts for', async () => {
+    const effective = latestEffectiveAge({ days, profile: PROFILE, sessions: [], today: todayIso(FIXTURE_NOW) });
+    if (!effective.result.ok) throw new Error('expected an effective age');
+    jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
+    await render(withAppData(<BodyAgeScreen />, 'en', { days, profile: PROFILE, userData: MAN, labResults: panel() }));
+    expect(screen.getByTestId('body-age-value')).toHaveTextContent(effective.result.age.toFixed(1));
+    expect(screen.getByTestId('body-age-source')).toHaveTextContent(/Meeting every target gives your own age/);
+    expect(screen.getByTestId('body-age-contrib-sleepHours')).toHaveTextContent(/Counts as/);
+    expect(screen.getByTestId('body-age-contrib-vo2max')).toHaveTextContent(/Not counted twice: made from your resting heart rate/);
+    expect(screen.getByTestId('body-age-contrib-zones45')).toHaveTextContent(/Inside the active minutes/);
+    const activity = effective.result.exposures.find((e) => e.id === 'activity');
+    expect(screen.getByTestId(activity?.basis === 'steps' ? 'body-age-contrib-moderateVigorous' : 'body-age-contrib-steps')).toHaveTextContent(/Not counted twice/);
+    expect(screen.getByTestId('body-age-fitness')).toBeTruthy();
+    expect(screen.getByTestId('body-age-pheno')).toBeTruthy();
+  });
+
+  it('shows the blood-test age in the hero when the band has no week of days yet', async () => {
     const pheno = latestPhenoAge(panel(), PROFILE);
     if (!pheno.result.ok) throw new Error(pheno.result.reason);
-    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: MAN, labResults: panel() }));
+    await render(withAppData(<BodyAgeScreen />, 'en', { days: [], profile: PROFILE, userData: MAN, labResults: panel() }));
     expect(screen.getByTestId('body-age-value')).toHaveTextContent(pheno.result.value.phenoAge.toFixed(1));
     const diff = 45 - pheno.result.value.phenoAge;
     expect(screen.getByTestId('body-age-diff')).toHaveTextContent(`${Math.abs(diff).toFixed(1)} years ${diff > 0 ? 'younger' : 'older'} than your age`);
@@ -198,8 +217,8 @@ describe('Body age hero, pace and contributors', () => {
   });
 
   it('says why there is no body age and lists nine contributors that open their detail', async () => {
-    await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: { ...MAN, sex: null } }));
-    expect(screen.getByTestId('body-age-missing')).toHaveTextContent('Set your sex in your profile');
+    await render(withAppData(<BodyAgeScreen />, 'en', { profile: { birthYear: null, maxHeartRate: null }, userData: MAN }));
+    expect(screen.getByTestId('body-age-missing')).toHaveTextContent('Add your birth date in your profile');
     expect(StyleSheet.flatten(screen.getByTestId('body-age-missing').props.style).maxWidth).toBeLessThanOrEqual(cloudClearWidth(280));
     expect(screen.getByText('9 contributors · last 4 weeks')).toBeTruthy();
     expect(screen.getByTestId('body-age-contrib-leanMass')).toHaveTextContent(/No body measurement entered yet/);

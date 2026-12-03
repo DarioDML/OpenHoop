@@ -1,5 +1,6 @@
 /**
- * Body age, OpenHoop's own methods (parity C). Two separate ages, never merged into one number.
+ * Fitness age and Phenotypic Age, OpenHoop's own methods (parity C). Two separate ages, shown beside the body age of
+ * effectiveAge.ts and not part of it.
  *
  * Fitness age: the age at which the Loe 2013 norm mean VO2max for the user's sex equals the user's estimate
  * (Loe H, et al. PLoS One 2013;8(5):e64319, Table 2), linear between age-group midpoints (25, 35, ... 75; the open

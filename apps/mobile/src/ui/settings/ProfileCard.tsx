@@ -10,7 +10,7 @@ import { initialOf } from '@/data/userData';
 import { countKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, todayIso } from '@/lib/format';
 import { displayLoadThreshold } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Chip, type ChipTone } from '@/ui/Chip';
@@ -32,7 +32,7 @@ function compact(value: number, language: Language): string {
 }
 
 function bodyAgeChip(t: TFunction, summary: BodyAgeSummary, language: Language): { label: string; tone: ChipTone } | null {
-  if (summary.kind !== 'value' || summary.bound !== 'exact' || summary.ageYears === null) return null;
+  if (summary.kind !== 'value' || summary.ageYears === null) return null;
   const diff = summary.ageYears - summary.value;
   if (Math.abs(diff) < 0.05) return { label: t('profile.bodyAge.same'), tone: 'neutral' };
   const years = formatNumber(Math.abs(diff), 1, language);
@@ -40,17 +40,15 @@ function bodyAgeChip(t: TFunction, summary: BodyAgeSummary, language: Language):
 }
 
 function bodyAgeValue(summary: BodyAgeSummary, language: Language): string | null {
-  if (summary.kind !== 'value') return null;
-  const value = formatNumber(summary.value, 1, language);
-  return summary.bound === 'below' ? `<${value}` : summary.bound === 'above' ? `>${value}` : value;
+  return summary.kind === 'value' ? formatNumber(summary.value, 1, language) : null;
 }
 
 export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileStats }) {
-  const { days, userData, profile, device, labResults, observedMaxHr } = useAppData();
+  const { days, userData, profile, device, labResults, strength } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const initial = initialOf(userData.name);
-  const bodyAge = bodyAgeSummary(days, labResults, profile, userData.sex, observedMaxHr?.bpm ?? null);
+  const bodyAge = bodyAgeSummary(days, labResults, profile, strength.sessions, todayIso(new Date(Date.now())));
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const since = stats.memberSince ? t('profile.since', { month: formatMonthYear(stats.memberSince, language) }) : null;
   const band = device.model ? t('profile.band', { model: device.model }) : null;

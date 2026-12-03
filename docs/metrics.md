@@ -44,6 +44,6 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | [Calories](metrics/calories.md) | C | Heart rate equation in active minutes, else resting energy plus walking | `energy.ts` | Keytel 2005, Mifflin 1990, Moore 2021 |
 | Brisk minutes | C | Minutes at 100 steps a minute or more | `cadence.ts` | Tudor-Locke 2018 |
 | [Strength](metrics/strength.md) | C/D | Volume, estimated 1RM, session rating, rep suggestion from motion | `strengthMotion.ts` (motion), `apps/mobile/src/data/strength.ts` | Epley 1985, Reynolds 2006, Haddad 2017 |
-| [VO₂ max, healthspan, body age](metrics/healthspan.md) | C | Heart rate ratio; pillars; fitness age and Phenotypic Age | `healthspan.ts`, `bodyAge.ts` | Uth 2004, Nes 2011, Molina-Garcia 2022, Loe 2013, Levine 2018 |
+| [VO₂ max, healthspan, body age](metrics/healthspan.md) | C | Heart rate ratio; pillars; effective age; fitness age and Phenotypic Age | `healthspan.ts`, `effectiveAge.ts`, `bodyAge.ts` | Uth 2004, Nes 2011, Molina-Garcia 2022, Loe 2013, Levine 2018, Spiegelhalter 2016, Yin 2017, Windred 2024, Paluch 2022, Arem 2015, Momma 2022, Zhang 2016 |
 
 "Reference project" is `wearable5.0` (see [third-party notices](../THIRD_PARTY_NOTICES.md)). Sleep need, Sleep score and Load rest on constants fitted on **one** wearer. Sleep stages were validated on 31 people with another watch, and their beat part on finger pulse and ECG recordings, not on this band.

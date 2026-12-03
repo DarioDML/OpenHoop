@@ -1,8 +1,9 @@
 import type { BodyMeasurement, DayRecord, LabResult, StrengthSession } from '@openhoop/core';
 
-import { PACE_MIN_DAYS, bodyAgeHeadline, fractionalAge, latestFitnessAge, latestPhenoAge, paceFromLabs, paceOfAging, phenoAgeHistory, yearsDifference } from '@/data/bodyAgeDerived';
+import { PACE_MIN_DAYS, bodyAgeHeadline, currentBodyAge, fractionalAge, latestPhenoAge, paceFromLabs, paceOfAging, phenoAgeHistory, yearsDifference } from '@/data/bodyAgeDerived';
 import { CONTRIBUTOR_IDS, CONTRIBUTOR_WINDOW_DAYS, STEPS_TARGET, bodyAgeContributors, contributorById, contributorScale, statusFor, type ContributorInput } from '@/data/contributors';
 import { addDays } from '@/data/derived';
+import { isFullDay, latestEffectiveAge } from '@/data/effectiveAgeDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { FITNESS_LEVELS, fitnessLevel, scalePosition } from '@/data/healthspanDerived';
 import { bucketSpo2, hrStats, nearestPoint, pointsIn, restingSeries, tabWindows, windowSpan } from '@/data/heartRateView';
@@ -42,30 +43,37 @@ function input(overrides: Partial<ContributorInput> = {}): ContributorInput {
 }
 
 describe('body age headline', () => {
-  it('prefers the blood-test age and never merges the two ages', () => {
+  const request = { days, profile: BORN, sessions: [], today };
+
+  it('is the effective age when enough of the last four weeks can be counted', () => {
+    const effective = latestEffectiveAge(request);
+    const headline = bodyAgeHeadline(effective, latestPhenoAge(panel('2026-11-01', 1), BORN));
+    if (!effective.result.ok || headline.kind !== 'age') throw new Error('expected an effective age');
+    expect(headline.source).toBe('effective');
+    expect(headline.age).toBe(effective.result.age);
+    expect(yearsDifference(headline)).toBeCloseTo(-effective.result.years, 9);
+    expect(currentBodyAge({ ...request, labResults: [] })).toEqual(headline);
+  });
+
+  it('falls back to the blood-test age when the band cannot give one yet', () => {
     const pheno = latestPhenoAge(panel('2026-11-01', 1), PROFILE);
-    const fitness = latestFitnessAge(days, PROFILE, 'male');
-    const headline = bodyAgeHeadline(fitness, pheno);
+    const headline = bodyAgeHeadline(latestEffectiveAge({ ...request, profile: PROFILE, days: [] }), pheno);
     if (!pheno.result.ok || headline.kind !== 'age') throw new Error('expected a PhenoAge');
     expect(headline.source).toBe('pheno');
     expect(headline.age).toBe(pheno.result.value.phenoAge);
     expect(yearsDifference(headline)).toBeCloseTo(45 - pheno.result.value.phenoAge, 9);
   });
 
-  it('falls back to the fitness age point estimate', () => {
-    const fitness = latestFitnessAge(days, PROFILE, 'male');
-    const headline = bodyAgeHeadline(fitness, latestPhenoAge([], PROFILE));
-    expect(headline.kind === 'age' || headline.kind === 'bound').toBe(true);
-    if (headline.kind !== 'none') expect(headline.source).toBe('fitness');
-  });
-
   it('says why there is no body age', () => {
-    expect(bodyAgeHeadline(latestFitnessAge(days, NO_AGE, 'male'), latestPhenoAge([], NO_AGE))).toEqual({ kind: 'none', reason: 'no-vo2' });
-    expect(bodyAgeHeadline(latestFitnessAge(days, PROFILE, null), latestPhenoAge([], PROFILE))).toEqual({ kind: 'none', reason: 'no-sex' });
+    expect(currentBodyAge({ days, profile: NO_AGE, sessions: [], today, labResults: [] })).toEqual({ kind: 'none', reason: 'no-age' });
+    expect(currentBodyAge({ days: [], profile: PROFILE, sessions: [], today, labResults: [] })).toEqual({ kind: 'none', reason: 'too-few' });
+    const rows = bodyAgeContributors(input({ profile: NO_AGE }));
+    expect(rows.find((c) => c.id === 'sleepHours')?.count).toEqual({ kind: 'missing', reason: 'no-age' });
+    expect(rows.find((c) => c.id === 'vo2max')?.count).toEqual({ kind: 'excluded', reason: 'in-resting-hr' });
   });
 
   it('has no difference without a known age', () => {
-    expect(yearsDifference({ kind: 'age', source: 'fitness', age: 30, ownAge: null, day: null })).toBeNull();
+    expect(yearsDifference({ kind: 'age', source: 'pheno', age: 30, ownAge: null, day: null })).toBeNull();
   });
 });
 
@@ -133,8 +141,9 @@ describe('body age contributors', () => {
     expect(unknown.status).toBeNull();
   });
 
-  it('averages zone minutes per worn week and skips today', () => {
-    const window = days.filter((d) => d.day >= addDays(today, -CONTRIBUTOR_WINDOW_DAYS) && d.day < today && d.heartRate.avg !== null);
+  it('averages zone minutes per week of full days and skips today', () => {
+    const window = days.filter((d) => d.day >= addDays(today, -CONTRIBUTOR_WINDOW_DAYS) && d.day < today && isFullDay(d));
+    expect(window.length).toBeGreaterThan(0);
     const seconds = window.reduce((sum, d) => sum + (d.zoneSeconds[4] ?? 0) + (d.zoneSeconds[5] ?? 0), 0);
     const zones = contributorById(input(), 'zones45');
     expect(zones.value).toBeCloseTo((seconds / 60 / window.length) * 7, 9);
@@ -161,8 +170,10 @@ describe('body age contributors', () => {
     const strength = contributorById(input({ sessions: [session(1, addDays(today, -2)), session(2, addDays(today, -9)), session(3, addDays(today, -40))] }), 'strength');
     expect(strength.value).toBeCloseTo(2 / 4, 9);
     expect(strength.minutes).toBeCloseTo(90 / 4, 9);
+    expect(contributorById(input({ sessions: [session(5, addDays(today, -7))] }), 'strength').minutes).toBeCloseTo(45, 9);
     expect(strength.status).toBe('below');
     expect(contributorById(input(), 'strength')).toMatchObject({ value: null, reason: 'no-sessions' });
+    expect(contributorById(input({ sessions: [session(4, addDays(today, -40))] }), 'strength')).toMatchObject({ value: 0, minutes: 0, status: 'below' });
   });
 
   it('works out lean mass only from a measured body fat', () => {
@@ -206,7 +217,7 @@ describe('VO2 max fitness level', () => {
 });
 
 describe('contributor scale', () => {
-  const base = { id: 'moderateVigorous' as const, minutes: null, measured: 10, targetReason: null, status: null, reason: null };
+  const base = { id: 'moderateVigorous' as const, minutes: null, measured: 10, targetReason: null, status: null, reason: null, count: { kind: 'missing' as const, reason: 'needs-days' as const } };
 
   it('puts a two-sided target in the middle third', () => {
     const scale = contributorScale({ ...base, value: 225, target: { kind: 'range', low: 150, high: 300, basis: 'adults' } });
@@ -269,7 +280,7 @@ describe('contributor and hub wording', () => {
   const t: TFunction = (key, params) => translate('en', key, params);
 
   it('treats a resting heart rate below your own range as good and never calls your range a target', () => {
-    const rhr = { id: 'restingHr' as const, value: 50, minutes: null, measured: 7, target: { kind: 'range' as const, low: 52, high: 58, basis: 'own' as const }, targetReason: null, status: 'below' as const, reason: null };
+    const rhr = { id: 'restingHr' as const, value: 50, minutes: null, measured: 7, target: { kind: 'range' as const, low: 52, high: 58, basis: 'own' as const }, targetReason: null, status: 'below' as const, reason: null, count: { kind: 'missing' as const, reason: 'needs-days' as const } };
     expect(contributorTone(rhr)).toBe('positive');
     expect(contributorTone({ ...rhr, value: 62, status: 'above' })).toBe('warning');
     expect(contributorStatus(rhr, t)).toBe('Below your usual');
@@ -278,8 +289,9 @@ describe('contributor and hub wording', () => {
 
   it('keeps the hub body age caption to one short line', () => {
     expect(bodyAgeCaption({ kind: 'age', source: 'pheno', age: 40, ownAge: 43.2, day: null }, { t, language: 'en' })).toBe('Labs · 3.2 yrs younger');
-    expect(bodyAgeCaption({ kind: 'age', source: 'fitness', age: 40, ownAge: null, day: null }, { t, language: 'en' })).toBe('Fitness');
-    expect(bodyAgeCaption({ kind: 'none', reason: 'no-vo2' }, { t, language: 'en' })).toBe('Needs VO₂ max');
+    expect(bodyAgeCaption({ kind: 'age', source: 'effective', age: 40, ownAge: 38.9, day: null }, { t, language: 'en' })).toBe('4 weeks · 1.1 yrs older');
+    expect(bodyAgeCaption({ kind: 'age', source: 'effective', age: 40, ownAge: null, day: null }, { t, language: 'en' })).toBe('Last 4 weeks');
+    expect(bodyAgeCaption({ kind: 'none', reason: 'too-few' }, { t, language: 'en' })).toBe('Needs a week of data');
   });
 
   it('picks the custom-zone wording for zone contributors', () => {
