@@ -203,6 +203,18 @@ describe('day entries', () => {
     expect(detectedWorkoutFor(days.map((d) => (d === day ? again : d)), [edited], entry)).toBe(moved);
   });
 
+  it('shows the kept edit when a joined workout also covers a deleted one', () => {
+    const day = dayWithWorkout();
+    const workout = day.workouts.find((w) => w.source === 'auto');
+    if (workout === undefined) throw new Error('no detected workout');
+    const middle = Math.round((workout.start + workout.end) / 2);
+    const removed = activity({ id: 8, source: 'auto', detectedStart: workout.start, start: workout.start, end: middle, deletedAt: 5 });
+    const edited = activity({ id: 9, source: 'auto', detectedStart: middle + 60, type: 'padel', start: middle + 60, end: workout.end });
+    const entries = dayEntries(days, day, [removed, edited]);
+    expect(entries.filter((e) => e.id === 9)).toEqual([expect.objectContaining({ kind: 'edited', type: 'padel' })]);
+    expect(entries.some((e) => e.id === 8)).toBe(false);
+  });
+
   it('does not hand an edit to a workout that only touches it', () => {
     const day = dayWithWorkout();
     const workout = day.workouts.find((w) => w.source === 'auto');

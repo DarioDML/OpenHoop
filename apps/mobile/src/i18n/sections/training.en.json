@@ -53,7 +53,7 @@
   "term.validMinutes.body": "Only minutes with a usable heart rate count towards Load. Minutes off the wrist, while charging or with a lost signal are left out. With fewer than {min} valid minutes there is no Load for the day yet; the ring then shows the Load so far.",
   "term.workoutTrigger.full": "What made the band mark this as a workout",
   "term.workoutTrigger.line": "Why a stretch of the day was detected as a workout.",
-  "term.workoutTrigger.body": "A workout is detected when your heart rate stays at half your reserve or more for at least ten minutes, or when you keep a brisk step rate for that long. A high heart rate together with brisk steps or a lot of movement counts as a workout. A high heart rate with little movement is shown as a possible workout, so you can confirm it.",
+  "term.workoutTrigger.body": "A workout is detected when a high heart rate (half your reserve or more), brisk steps, or both fill at least ten minutes. Pauses of up to five minutes are bridged. A high heart rate together with brisk steps or a lot of movement counts as a workout, and so do brisk steps alone. A high heart rate with little movement is shown as a possible workout, so you can confirm it.",
   "term.loadMaxHr.shortName": "Max HR used",
   "term.loadDose.shortName": "Load dose",
   "term.validMinutes.shortName": "Valid min",

@@ -142,6 +142,8 @@ describe('possible workouts', () => {
     const w = workout(1_000, true);
     expect(isPossibleWorkout(w, [])).toBe(true);
     expect(isPossibleWorkout(w, [row({ detectedStart: 1_000 })])).toBe(false);
+    expect(isPossibleWorkout(w, [row({ detectedStart: 1_000, deletedAt: 5 })])).toBe(true);
+    expect(countedWorkouts([w], [row({ detectedStart: 1_000, deletedAt: 5 })])).toEqual([]);
     expect(isPossibleWorkout(workout(1_000, false), [])).toBe(false);
     expect(isPossibleWorkout({ ...w, possible: undefined }, [])).toBe(false);
   });
