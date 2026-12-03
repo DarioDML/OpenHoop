@@ -1,4 +1,5 @@
-import type { ActivityRow, DayRecord, VendorCycle, VendorSleep } from '@openhoop/core';
+import type { WorkoutKind } from '@openhoop/analytics';
+import type { ActivityRow, DayRecord, VendorCycle, VendorSleep, WorkoutRecord } from '@openhoop/core';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { MIN_PAIRS, compareWithOfficial, pairedCycle, pairedSleep, summarise } from '@/data/accuracy';
@@ -7,7 +8,7 @@ import { dayEntries } from '@/data/activities';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { applyRawRetention, retentionChanged, retentionCutoff } from '@/data/rawRetention';
 import { previewCounts, vendorFrom } from '@/data/vendorExport/preview';
-import { autoShareCandidates, defaultAutoSharePrefs, parseAutoSharePrefs, sharesType, toggleType, withMode } from '@/strava/autoShare';
+import { autoShareCandidates, defaultAutoSharePrefs, parseAutoSharePrefs, sharesType, toggleType, withMode, type CandidateInput } from '@/strava/autoShare';
 
 import { isCustomLayout, previousLayoutPatch } from '@/data/layoutRestore';
 import { DEFAULT_DASHBOARD, HOME_SECTIONS, defaultUserData, parseUserData, serializeUserData } from '@/data/userData';
@@ -153,6 +154,34 @@ describe('Strava auto-share', () => {
     const prefs = { mode: 'byType' as const, types: ['running' as const], since: dayStart };
     expect(autoShareCandidates({ ...base, activities, prefs }).map((candidate) => candidate.entry.type)).toEqual(['running']);
     expect(sharesType(prefs, null)).toBe(false);
+  });
+
+  it('shares a detected workout of a picked kind in By type mode, only when it started after sharing was turned on', () => {
+    if (today === undefined) throw new Error('fixture has no days');
+    const auto = (offset: number, kind?: WorkoutKind): WorkoutRecord => ({
+      start: dayStart + offset,
+      end: dayStart + offset + 1_500,
+      zoneSeconds: [0, 0, 0, 0, 0, 0],
+      avgHr: 140,
+      maxHr: 160,
+      source: 'auto',
+      label: null,
+      trigger: 'hr+cadence',
+      possible: false,
+      ...(kind === undefined ? {} : { kind }),
+    });
+    const early = auto(1_000, 'running');
+    const jog = auto(4_000, 'running');
+    const walk = auto(7_000, 'walking');
+    const plain = auto(10_000);
+    const reset = auto(13_000, 'running');
+    const day: DayRecord = { ...today, workouts: [early, jog, walk, plain, reset] };
+    const edited: ActivityRow = { ...run(9, 'other', reset.start, reset.end), source: 'auto', detectedStart: reset.start };
+    const input = { days: [day], activities: [edited], failed: new Set<string>(), nowS: dayStart + 30_000, prefs: { mode: 'byType' as const, types: ['running' as const], since: dayStart + 2_000 } };
+    const starts = (ledger: CandidateInput['ledger']): number[] => autoShareCandidates({ ...input, ledger }).map((candidate) => candidate.entry.start);
+    expect(starts({})).toEqual([jog.start]);
+    expect(starts({ [`detected:${jog.start + 30}`]: { status: 'done', uploadId: null, activityId: '9', at: 1 } })).toEqual([]);
+    expect(autoShareCandidates({ ...input, ledger: {}, prefs: { ...input.prefs, types: ['walking'] } }).map((candidate) => candidate.entry.start)).toEqual([walk.start]);
   });
 });
 

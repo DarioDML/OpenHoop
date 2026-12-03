@@ -1,3 +1,7 @@
+import type { WorkoutKind } from '@openhoop/analytics';
+import type { WorkoutRecord } from '@openhoop/core';
+
+import { entryForWorkout } from '@/data/activities';
 import type { RoutePoint } from '@/data/route';
 import type { Json } from '@/lib/json';
 import { checkRequest, createGate } from '@/net/gate';
@@ -14,7 +18,7 @@ import {
 import { REFRESH_MARGIN_S } from '@/strava/controller';
 import { parseLedger, serializeLedger } from '@/strava/ledger';
 import { isStravaCallback } from '@/strava/redirect';
-import { buildTcx, externalId, localIso, planUpload, stravaKey, uploadRoute, type UploadSource } from '@/strava/tcx';
+import { buildTcx, externalId, localIso, planUpload, stravaKey, stravaSportType, uploadRoute, type UploadSource } from '@/strava/tcx';
 import { parseStoredClient, parseStoredTokens } from '@/strava/vault';
 
 import { CLIENT, NOW_S, STATE, STRAVA_ON, fakeStrava, json, makeStrava, memoryLedger, memoryVault, tokens, type SentRequest } from './support/strava';
@@ -203,6 +207,37 @@ describe('Strava activity file', () => {
     expect(plan.tcx).not.toContain(`<LatitudeDegrees>${(route[0]?.lat ?? 0).toFixed(7)}</LatitudeDegrees>`);
     expect(plan.tcx).toContain('<Position>');
     expect(buildTcx({ type: 'cycling', startS: START, endS: END, heartRate: [], route })).toMatch(/<TotalTimeSeconds>1800<\/TotalTimeSeconds><DistanceMeters>599\.\d<\/DistanceMeters>/);
+  });
+
+  it('sends a detected run or walk with its sport, and a workout without a kind as a generic workout', () => {
+    const detected = (kind?: WorkoutKind): UploadSource => {
+      const workout: WorkoutRecord = {
+        start: START,
+        end: END,
+        zoneSeconds: [0, 0, 0, 0, 0, 0],
+        avgHr: 130,
+        maxHr: 150,
+        source: 'auto',
+        label: null,
+        trigger: 'hr+cadence',
+        possible: false,
+        ...(kind === undefined ? {} : { kind }),
+      };
+      const entry = entryForWorkout([], workout);
+      if (entry === null) throw new Error('entry missing');
+      return source({ key: stravaKey(entry), type: entry.type, name: 'x' });
+    };
+    const sports = [detected('running'), detected('walking'), detected()].map((s) => {
+      const plan = planUpload(s);
+      if (plan?.kind !== 'file') throw new Error('expected a file');
+      return [plan.sportType, /<Activity Sport="(\w+)">/.exec(plan.tcx)?.[1]];
+    });
+    expect(sports).toEqual([
+      ['Run', 'Running'],
+      ['Walk', 'Other'],
+      ['Workout', 'Other'],
+    ]);
+    expect(stravaSportType('walking')).toBe('Walk');
   });
 
   it('creates a manual entry when there is neither heart rate nor a route to send', () => {

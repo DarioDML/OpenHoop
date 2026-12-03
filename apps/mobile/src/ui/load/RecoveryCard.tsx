@@ -120,18 +120,19 @@ function headline(t: TFunction, language: Language, model: CardModel): string {
   return sameMonth ? t(`hrr.${model.direction}.day`, { date: dayMonth(first.day, language) }) : t(`hrr.${model.direction}.month`, { month: monthName(first.day, language) });
 }
 
-function noun(t: TFunction, activities: readonly ActivityRow[], point: RecoveryPoint): string {
-  return t(nounKey(effortType(activities, point.stopT)));
+function noun(t: TFunction, activities: readonly ActivityRow[], point: RecoveryPoint, days: readonly DayRecord[]): string {
+  return t(nounKey(effortType(activities, point.stopT, days)));
 }
 
 interface SheetProps {
   model: CardModel;
   day: DayRecord | undefined;
+  days: readonly DayRecord[];
   activities: readonly ActivityRow[];
   onClose: () => void;
 }
 
-function RecoverySheet({ model, day, activities, onClose }: SheetProps): ReactElement {
+function RecoverySheet({ model, day, days, activities, onClose }: SheetProps): ReactElement {
   const { t, language } = useT();
   const { colors } = useTheme();
   const basis = basisKey(TERMS.hrRecovery, day);
@@ -142,7 +143,7 @@ function RecoverySheet({ model, day, activities, onClose }: SheetProps): ReactEl
       : {
           label: t('hrr.sheet.latest'),
           value: t('hrr.bpm', { value: bpm(latest.hrr60) }),
-          sub: t('hrr.sheet.latestSub', { noun: noun(t, activities, latest), date: formatLongDay(latest.day, language), hrr120: bpm(latest.hrr120) }),
+          sub: t('hrr.sheet.latestSub', { noun: noun(t, activities, latest, days), date: formatLongDay(latest.day, language), hrr120: bpm(latest.hrr120) }),
           testID: 'hrr-sheet-latest',
         },
     model.state === 'trend' && model.average60 !== null
@@ -229,8 +230,8 @@ export function RecoveryCard({ days, index, activities }: Props): ReactElement {
           </AppText>
           <AppText variant="label" soft>
             {model.needed === 1
-              ? t('hrr.firstSubOne', { noun: noun(t, activities, latest), date: formatLongDay(latest.day, language), min: RECOVERY_TREND_MIN })
-              : t('hrr.firstSub', { noun: noun(t, activities, latest), date: formatLongDay(latest.day, language), min: RECOVERY_TREND_MIN, needed: model.needed })}
+              ? t('hrr.firstSubOne', { noun: noun(t, activities, latest, days), date: formatLongDay(latest.day, language), min: RECOVERY_TREND_MIN })
+              : t('hrr.firstSub', { noun: noun(t, activities, latest, days), date: formatLongDay(latest.day, language), min: RECOVERY_TREND_MIN, needed: model.needed })}
           </AppText>
         </View>
       ) : null}
@@ -271,7 +272,7 @@ export function RecoveryCard({ days, index, activities }: Props): ReactElement {
           </View>
         </>
       ) : null}
-      {open ? <RecoverySheet model={model} day={days[index]} activities={activities} onClose={() => setOpen(false)} /> : null}
+      {open ? <RecoverySheet model={model} day={days[index]} days={days} activities={activities} onClose={() => setOpen(false)} /> : null}
     </Card>
   );
 }
@@ -280,7 +281,7 @@ export function RecoverySummaryCard({ days, index, activities }: Props): ReactEl
   const { t } = useT();
   const { colors } = useTheme();
   const latest = recoveryCard(days, index).latest;
-  const title = latest === null ? termName('hrRecovery', t) : t('training.recovery.after', { noun: noun(t, activities, latest) });
+  const title = latest === null ? termName('hrRecovery', t) : t('training.recovery.after', { noun: noun(t, activities, latest, days) });
   return (
     <Pressable
       testID="hrr-summary"
@@ -324,7 +325,7 @@ export function RecoveryHistory({ days, index, activities }: Props): ReactElemen
         <ListRow
           key={`${point.day}:${point.stopT}`}
           title={formatLongDay(point.day, language)}
-          subtitle={`${t('training.recovery.row', { noun: noun(t, activities, point), peak: bpm(point.peakHr) })}
+          subtitle={`${t('training.recovery.row', { noun: noun(t, activities, point, days), peak: bpm(point.peakHr) })}
 ${t('training.recovery.rowValues', { hrr60: bpm(point.hrr60), hrr120: bpm(point.hrr120) })}`}
           href={{ pathname: '/training', params: { day: point.day, range: 'day' } }}
           testID={`hrr-history-${point.day}`}
