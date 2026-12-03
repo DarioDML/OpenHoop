@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALGO,
+  CADENCE_BRISK_SPM,
+  CADENCE_VIGOROUS_SPM,
   WORKOUT_ACTIVE_SHARE,
   WORKOUT_CADENCE_SHARE,
+  WORKOUT_KIND_SHARE,
   WORKOUT_MERGE_GAP_S,
   WORKOUT_MOTION_FLOOR_G,
   WORKOUT_MOTION_RATIO,
+  WORKOUT_RUN_SPM,
   detectWorkoutsV2,
 } from '../src';
 import type { Sample } from '../src';
@@ -43,7 +47,7 @@ const awake = (seconds: number): Part => ({ seconds, hr: 70, spm: 0, motion: 0.0
 describe('automatic workouts version 2', () => {
   it('uses the corroboration constants and the new id', () => {
     expect([WORKOUT_CADENCE_SHARE, WORKOUT_MOTION_RATIO, WORKOUT_MOTION_FLOOR_G]).toEqual([0.5, 2, 0.015]);
-    expect(ALGO.workouts).toBe('workouts.bouts@3');
+    expect(ALGO.workouts).toBe('workouts.bouts@4');
   });
 
   it('a seated heart-rate rise without motion or cadence is a possible workout', () => {
@@ -179,5 +183,65 @@ describe('automatic workouts version 2', () => {
     ]);
     const w = detectWorkoutsV2(samples, REST, MAX, null, []);
     expect(w.map((x) => x.trigger)).toEqual(['hr+cadence']);
+  });
+});
+
+describe('workout kind from cadence', () => {
+  const walk = (seconds: number): Part => ({ seconds, hr: 112, spm: 116, motion: 0.2 });
+  const jog = (seconds: number): Part => ({ seconds, hr: 162, spm: 164, motion: 0.4 });
+  const kinds = (parts: readonly Part[]): (string | null)[] => detectWorkoutsV2(day([awake(3_600), ...parts, awake(3_600)]).samples, REST, MAX, null, []).map((w) => w.kind);
+
+  it('uses the kind constants', () => {
+    expect([WORKOUT_RUN_SPM, WORKOUT_KIND_SHARE, CADENCE_BRISK_SPM]).toEqual([140, 0.6, 100]);
+    expect(WORKOUT_RUN_SPM).toBeGreaterThan(CADENCE_VIGOROUS_SPM);
+  });
+
+  it('a steady brisk walk is walking', () => {
+    expect(kinds([walk(1_500)])).toEqual(['walking']);
+  });
+
+  it('a run is running', () => {
+    expect(kinds([jog(1_500)])).toEqual(['running']);
+  });
+
+  it('a fast walk below the running line is still walking', () => {
+    expect(kinds([{ seconds: 1_500, hr: 125, spm: 134, motion: 0.25 }])).toEqual(['walking']);
+  });
+
+  it('a walk with a short jog is walking', () => {
+    expect(kinds([walk(900), jog(300), walk(900)])).toEqual(['walking']);
+  });
+
+  it('a run with walking breaks is running', () => {
+    expect(kinds([jog(360), walk(120), jog(360), walk(120), jog(360), walk(120), jog(360)])).toEqual(['running']);
+  });
+
+  it('half walking and half running gets no kind', () => {
+    expect(kinds([walk(900), jog(900)])).toEqual([null]);
+  });
+
+  it('a heart-rate-only bout never gets a kind', () => {
+    const w = detectWorkoutsV2(day([awake(3_600), { seconds: 1_200, hr: 160, spm: 0, motion: 0.01 }, awake(3_600)]).samples, REST, MAX, null, []);
+    expect(w).toEqual([expect.objectContaining({ possible: true, kind: null })]);
+  });
+
+  it('a bout with almost no steps gets no kind', () => {
+    expect(kinds([{ seconds: 1_800, hr: 150, spm: 12, motion: 0.06 }])).toEqual([null]);
+  });
+
+  it('a bout with too few minutes that have steps gets no kind', () => {
+    const { samples } = day([awake(3_600), jog(1_200), awake(3_600)]);
+    const start = T0 + 3_600;
+    const gappy = samples.map((s) => (s.t >= start + 300 && s.t < start + 1_200 ? { ...s, steps: null } : s));
+    const w = detectWorkoutsV2(gappy, REST, MAX, null, []);
+    expect(w).toHaveLength(1);
+    expect(w[0]?.kind).toBeNull();
+  });
+
+  it('a bout whose measured minutes are mostly a run is running even with some missing minutes', () => {
+    const { samples } = day([awake(3_600), jog(1_800), awake(3_600)]);
+    const start = T0 + 3_600;
+    const gappy = samples.map((s) => (s.t >= start + 600 && s.t < start + 840 ? { ...s, steps: null } : s));
+    expect(detectWorkoutsV2(gappy, REST, MAX, null, []).map((w) => w.kind)).toEqual(['running']);
   });
 });

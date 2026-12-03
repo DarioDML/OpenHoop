@@ -8,7 +8,7 @@ import {
 } from '@openhoop/analytics';
 import type { ActivityRow, DayRecord } from '@openhoop/core';
 
-import { toActivityType } from './activities';
+import { dayEntries, dayOfActivity, toActivityType } from './activities';
 export { countedWorkouts, isPossibleWorkout } from './countedWorkouts';
 import type { ActivityType } from './activityDerived';
 import { addDays } from './derived';
@@ -170,7 +170,15 @@ export function activityRecovery(days: readonly DayRecord[], activity: { start: 
 }
 
 
-export function effortType(activities: readonly ActivityRow[], stopT: number): ActivityType {
-  const match = activities.find((a) => a.deletedAt === null && stopT >= a.start && stopT <= a.end + RECOVERY_STOP_AFTER_S);
-  return match === undefined ? 'other' : toActivityType(match.type);
+export function effortType(activities: readonly ActivityRow[], stopT: number, days: readonly DayRecord[] = []): ActivityType {
+  const covers = (a: { start: number; end: number }): boolean => stopT >= a.start && stopT <= a.end + RECOVERY_STOP_AFTER_S;
+  const match = activities.find((a) => a.deletedAt === null && covers(a));
+  if (match !== undefined) return toActivityType(match.type);
+  const around = new Set([dayOfActivity(days, stopT), dayOfActivity(days, stopT - RECOVERY_STOP_AFTER_S)]);
+  for (const day of around) {
+    if (day === null) continue;
+    const type = dayEntries(days, day, activities).find((e) => e.kind === 'detected' && e.type !== null && covers(e))?.type ?? null;
+    if (type !== null) return type;
+  }
+  return 'other';
 }

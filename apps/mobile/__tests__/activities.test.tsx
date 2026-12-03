@@ -1,3 +1,4 @@
+import type { WorkoutKind } from '@openhoop/analytics';
 import type { ActivityRow, DayRecord, StrengthSession, WorkoutRecord } from '@openhoop/core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -26,6 +27,9 @@ import { defaultUserData } from '@/data/userData';
 import { activeSeconds, hudFor, IDLE_SESSION, liveReducer, sessionWindow, type LiveSession } from '@/data/liveSession';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { toDisplayLoad } from '@/lib/loadDisplay';
+import { translate } from '@/i18n';
+import type { TFunction } from '@/i18n/useT';
+import { entryTitle } from '@/ui/activity/entries';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
@@ -261,6 +265,70 @@ describe('day entries', () => {
     expect(entryById([activity({ deletedAt: 3 })], 7)).toBeNull();
     expect(entryById([activity({ source: 'live' })], 7)).toMatchObject({ kind: 'live', hasLoad: true });
     expect(dayEntries(days, lastDay(), [activity({ deletedAt: 3 })]).some((e) => e.id === 7)).toBe(false);
+  });
+});
+
+describe('kind of a detected workout', () => {
+  const en: TFunction = (key, params) => translate('en', key, params);
+
+  function kinded(kind: WorkoutKind | undefined): { all: DayRecord[]; day: DayRecord; workout: WorkoutRecord; index: number } {
+    const plain = dayWithWorkout();
+    const index = plain.workouts.findIndex((w) => w.source === 'auto');
+    const original = plain.workouts[index];
+    if (original === undefined) throw new Error('no detected workout');
+    const workout: WorkoutRecord = { ...original, possible: false, ...(kind === undefined ? {} : { kind }) };
+    const day: DayRecord = { ...plain, workouts: plain.workouts.map((w, i) => (i === index ? workout : w)) };
+    return { all: days.map((d) => (d === plain ? day : d)), day, workout, index };
+  }
+
+  it('shows the detected kind as the type, with the translated type name as the title', () => {
+    const { all, day, workout } = kinded('running');
+    const entry = dayEntries(all, day, []).find((e) => e.key === `w:${workout.start}`);
+    expect(entry).toMatchObject({ kind: 'detected', type: 'running', label: null });
+    if (entry === undefined) throw new Error('entry missing');
+    expect(entryTitle(en, entry)).toBe('Running');
+    expect(entryForWorkout([], kinded('walking').workout)?.type).toBe('walking');
+  });
+
+  it('keeps the generic title for a workout without a kind', () => {
+    const { all, day, workout } = kinded(undefined);
+    const entry = dayEntries(all, day, []).find((e) => e.key === `w:${workout.start}`);
+    if (entry === undefined) throw new Error('entry missing');
+    expect(entry.type).toBeNull();
+    expect(entryTitle(en, entry)).toBe('Workout');
+  });
+
+  it("keeps the user's own type over the detected kind", () => {
+    const { all, day, workout } = kinded('running');
+    const edited = activity({ id: 9, source: 'auto', detectedStart: workout.start, type: 'walking', start: workout.start, end: workout.end });
+    expect(dayEntries(all, day, [edited]).filter((e) => e.detectedStart === workout.start)).toEqual([expect.objectContaining({ kind: 'edited', type: 'walking', id: 9 })]);
+    expect(entryForWorkout([edited], workout)).toMatchObject({ kind: 'edited', type: 'walking' });
+  });
+
+  it('keeps "Other" when the user set an edited workout back to no type', () => {
+    const { all, day, workout } = kinded('running');
+    const edited = activity({ id: 9, source: 'auto', detectedStart: workout.start, type: 'other', start: workout.start, end: workout.end });
+    const entry = dayEntries(all, day, [edited]).find((e) => e.detectedStart === workout.start);
+    expect(entry).toMatchObject({ kind: 'edited', type: 'other' });
+    if (entry === undefined) throw new Error('entry missing');
+    expect(entryTitle(en, entry)).toBe('Other');
+  });
+
+  it('prefills the edit form with the detected kind', async () => {
+    const { all, day, workout, index } = kinded('walking');
+    mockParams = { day: day.day, index: String(index) };
+    const saveActivity = jest.fn(async () => 3);
+    await render(withAppData(<EditActivityScreen />, 'en', { days: all, saveActivity }));
+    await fireEvent.press(screen.getByTestId('edit-save'));
+    await waitFor(() => expect(saveActivity).toHaveBeenCalledWith(expect.objectContaining({ source: 'auto', detectedStart: workout.start, type: 'walking' }), undefined));
+  });
+
+  it('titles the details screen with the detected kind', async () => {
+    const { all, day, index } = kinded('running');
+    mockParams = { day: day.day, index: String(index) };
+    await render(withAppData(<ActivityDetailsScreen />, 'en', { days: all }));
+    expect(screen.getAllByText('Running').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Workout')).toBeNull();
   });
 });
 

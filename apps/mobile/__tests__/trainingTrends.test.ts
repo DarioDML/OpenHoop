@@ -156,6 +156,17 @@ describe('effort type', () => {
     expect(effortType(rows, 2_400)).toBe('other');
     expect(effortType(rows, 5_500)).toBe('other');
   });
+
+  it('names a detected run by its kind, unless the user gave it another type', () => {
+    const [day] = trainingDays([{}]);
+    if (day === undefined) throw new Error('no day');
+    const run: WorkoutRecord = { ...workout(day.start + 3_600, false), kind: 'running' };
+    const days = [{ ...day, workouts: [run] }];
+    expect(effortType([], run.end + 60, days)).toBe('running');
+    expect(effortType([], run.end + 60)).toBe('other');
+    expect(effortType([row({ source: 'auto', detectedStart: run.start, type: 'other', start: run.start, end: run.end })], run.end + 60, days)).toBe('other');
+    expect(effortType([row({ source: 'auto', detectedStart: run.start, type: 'other', start: run.start, end: run.end, deletedAt: 5 })], run.end + 60, days)).toBe('other');
+  });
 });
 
 describe('counted workouts', () => {

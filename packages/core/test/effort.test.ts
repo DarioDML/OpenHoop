@@ -121,6 +121,16 @@ describe('effort stage', () => {
     const samples = day([calm(3_600), { seconds: 900, hr: 160, spm: 0, motion: 0.01 }, calm(3_600)]);
     const workouts = effortValues(inputs({ samples }), null).workouts;
     expect(workouts).toEqual([expect.objectContaining({ source: 'auto', trigger: 'hr', possible: true, label: null })]);
+    expect(workouts[0]).not.toHaveProperty('kind');
+  });
+
+  it('stores the kind of a detected run and walk, and leaves the free-text label alone', () => {
+    const samples = day([calm(3_600), { seconds: 1_500, hr: 165, spm: 162, motion: 0.4 }, calm(3_600), { seconds: 1_500, hr: 110, spm: 115, motion: 0.2 }, calm(3_600)]);
+    const workouts = effortValues(inputs({ samples }), null).workouts;
+    expect(workouts.map((w) => [w.kind, w.label])).toEqual([
+      ['running', null],
+      ['walking', null],
+    ]);
   });
 
   it('keeps manual workouts as they were', () => {
@@ -156,6 +166,15 @@ describe('stored effort fields', () => {
     expect(read?.hrRecovery).toBeUndefined();
     expect(read?.cadence).toBeUndefined();
     expect(read?.workouts[0]?.possible).toBeUndefined();
+    expect(read?.workouts[0]?.kind).toBeUndefined();
+  });
+
+  it('a stored day keeps the kind of its detected workouts', async () => {
+    const deviceId = (await store.upsertDevice(DEVICE)).id;
+    const run = { start: 1, end: 1_500, zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: 160, maxHr: 170, source: 'auto' as const, label: null, trigger: 'hr+cadence' as const, possible: false, kind: 'running' as const };
+    await store.replaceDay(blankDay(3, { deviceId, workouts: [run] }));
+    const [read] = await store.listDays(deviceId, '0000-01-01', '9999-12-31');
+    expect(read?.workouts[0]?.kind).toBe('running');
   });
 
   it('recompute stores the new fields on every day', async () => {

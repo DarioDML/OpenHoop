@@ -73,7 +73,7 @@ function fromWorkout(workout: WorkoutRecord): ActivityEntry {
     kind: 'detected',
     id: null,
     detectedStart: workout.start,
-    type: null,
+    type: workout.kind ?? null,
     label: workout.label,
     start: workout.start,
     end: workout.end,

@@ -1,6 +1,8 @@
-import type { DayRecord, Derived, ImportedBodyMeasurement, SleepPeriodRecord, WorkoutRecord } from '@openhoop/core';
+import type { WorkoutKind } from '@openhoop/analytics';
+import type { ActivityRow, DayRecord, Derived, ImportedBodyMeasurement, SleepPeriodRecord, WorkoutRecord } from '@openhoop/core';
 import type { HealthConnectRecord, Permission } from 'react-native-health-connect';
 
+import { dayEntries } from '@/data/activities';
 import type { HealthConnectApi } from '@/data/healthConnectApi';
 import { defaultHealthConnectState, parseHealthConnectState, serializeHealthConnectState, type HealthConnectState } from '@/data/healthConnectState';
 import { EXPORT_WINDOW_DAYS, FIRST_IMPORT_DAYS, IMPORT_OVERLAP_DAYS, runHealthConnectSync, type HcSyncContext } from '@/data/healthConnectSync';
@@ -144,6 +146,48 @@ describe('Health Connect mapping', () => {
       [clientRecordId('activity', 6), 0, 1],
     ]);
     expect(records[1]?.startTime).toBe(new Date((NOW_S - 7_200) * 1000).toISOString());
+  });
+
+  it('exports a detected run or walk as running or walking, unless the user chose another type', () => {
+    const auto = (start: number, kind?: WorkoutKind): WorkoutRecord => ({
+      start,
+      end: start + 1_500,
+      zoneSeconds: [0, 0, 0, 0, 0, 0],
+      avgHr: 140,
+      maxHr: 160,
+      source: 'auto',
+      label: null,
+      trigger: 'hr+cadence',
+      possible: false,
+      ...(kind === undefined ? {} : { kind }),
+    });
+    const run = auto(NOW_S - 10_000, 'running');
+    const walk = auto(NOW_S - 7_000, 'walking');
+    const plain = auto(NOW_S - 4_000);
+    const reset = auto(NOW_S - 2_000, 'running');
+    const day = makeDay({}, [], [run, walk, plain, reset]);
+    const row: ActivityRow = {
+      id: 3,
+      deviceId: 1,
+      source: 'auto',
+      detectedStart: reset.start,
+      type: 'other',
+      start: reset.start,
+      end: reset.end,
+      paused: [],
+      note: null,
+      deletedAt: null,
+      metrics: { activeS: 1_500, load: null, loadReason: 'no-data', zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: null, maxHr: null, hrSeconds: 0, activeMinutes: null },
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const records = exerciseSessionRecords(dayEntries([day], day, [row]), WINDOW);
+    expect(records.map((r) => [r.metadata?.clientRecordId, r.exerciseType])).toEqual([
+      [clientRecordId('exercise', run.start), 56],
+      [clientRecordId('exercise', walk.start), 79],
+      [clientRecordId('exercise', plain.start), 0],
+      [clientRecordId('exercise', reset.start), 0],
+    ]);
   });
 
   it('groups minute heart rate into hourly records with whole beats and stable ids', () => {

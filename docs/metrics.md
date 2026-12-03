@@ -39,7 +39,7 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | [Stress](metrics/stress.md) | C | Awake, still 5-minute windows against your own calm; HRV only from clean beats | `stress.ts` | Munoz 2015, Leys 2013 |
 | Heart rate zones | B | Share of heart rate reserve | `zones.ts` | reference project |
 | Maximum heart rate | B/C | Your entry, else 208 − 0.7 × age. The highest steady minute (C) replaces the age formula for VO₂ max when it is higher, and for Load and zones when you choose that | `calibration.ts`, `observedMax.ts` | Tanaka 2001 |
-| Detected workouts | C | 10 minutes of heart rate above half of the reserve or brisk steps, short pauses joined; steps or wrist motion confirm | `workouts.ts` | own design |
+| Detected workouts | C | 10 minutes of heart rate above half of the reserve or brisk steps, short pauses joined; steps or wrist motion confirm; mostly 140 steps a minute or more is a run, mostly brisk walking a walk | `workouts.ts` | own design; Tudor-Locke 2018 for walking cadence |
 | Heart-rate recovery | C | Drop 60 and 120 seconds after a hard effort | `hrr.ts` | Fecchio 2019, Mongin 2023; Cole 1999 for one minute |
 | [Calories](metrics/calories.md) | C | Heart rate equation in active minutes, else resting energy plus walking | `energy.ts` | Keytel 2005, Mifflin 1990, Moore 2021 |
 | Brisk minutes | C | Minutes at 100 steps a minute or more | `cadence.ts` | Tudor-Locke 2018 |

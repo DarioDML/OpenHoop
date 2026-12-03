@@ -108,6 +108,7 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
     label: null,
     trigger: w.trigger,
     possible: w.possible,
+    ...(w.kind === null ? {} : { kind: w.kind }),
   }));
   const manual = (d.existing?.workouts ?? []).filter((w) => w.source === 'manual' && w.start >= start && w.start < end);
   const workouts = [...auto, ...manual].sort((a, b) => a.start - b.start);
