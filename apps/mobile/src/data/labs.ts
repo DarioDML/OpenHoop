@@ -260,6 +260,16 @@ export function summarizeBiomarkers(results: readonly LabResult[]): BiomarkerSum
   });
 }
 
+export interface OwnMarker {
+  group: string;
+  name: string;
+  latest: LabResult;
+}
+
+export function ownMarkers(results: readonly LabResult[]): OwnMarker[] {
+  return summarizeBiomarkers(results).flatMap((summary) => (summary.ref.kind === 'custom' ? [{ group: summary.group, name: summary.ref.name, latest: summary.latest }] : []));
+}
+
 export interface LabHistoryPoint {
   result: LabResult;
   value: number;

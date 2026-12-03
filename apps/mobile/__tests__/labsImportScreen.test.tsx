@@ -1,4 +1,4 @@
-import type { LabResultInput } from '@openhoop/core';
+import type { LabResult, LabResultInput } from '@openhoop/core';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -76,12 +76,12 @@ function saver(result = true): Save {
   return jest.fn<Promise<boolean>, [number | null, LabResultInput]>(async () => result);
 }
 
-async function open(options: { save?: Save; labs?: boolean; key?: string | null; language?: 'en' | 'nl' } = {}): Promise<Save> {
+async function open(options: { save?: Save; labs?: boolean; key?: string | null; language?: 'en' | 'nl'; labResults?: LabResult[] } = {}): Promise<Save> {
   const save = options.save ?? saver();
   const { controller } = makeController({ key: options.key === undefined ? TEST_KEY : options.key });
   await controller.load();
   const network = { enabled: options.labs === true, features: { coach: false, maps: false, labs: options.labs === true, strava: false } };
-  await render(withCoach(<LabsImportScreen />, controller, { saveLabResult: save, userData: { ...defaultUserData(), onboardingDone: true, network } }, options.language ?? 'en'));
+  await render(withCoach(<LabsImportScreen />, controller, { saveLabResult: save, labResults: options.labResults ?? [], userData: { ...defaultUserData(), onboardingDone: true, network } }, options.language ?? 'en'));
   return save;
 }
 
@@ -150,6 +150,48 @@ describe('lab import on the phone', () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
     expect(save).toHaveBeenNthCalledWith(1, null, expect.objectContaining({ biomarker: 'crp', value: 0.5, refHigh: 5, note: 'On the report: <0.5' }));
     expect(save).toHaveBeenNthCalledWith(2, null, expect.objectContaining({ biomarker: 'custom:Hematocriet', unit: '%', value: 42.1 }));
+  });
+
+  it('recognises a biomarker you saved before and switches it on', async () => {
+    const earlier: LabResult = { id: 7, biomarker: 'custom:Hematocriet', unit: '%', value: 44, day: '2026-05-02', refLow: 40, refHigh: 50, note: null, createdAt: 7 };
+    const save = await open({ labResults: [earlier] });
+    await fireEvent.press(screen.getByTestId('labs-import-pick'));
+    await waitFor(() => expect(screen.getByTestId('labs-import-review')).toBeTruthy());
+    expect(screen.queryByTestId('labs-import-others')).toBeNull();
+    expect(screen.queryByTestId('labs-import-others-keep')).toBeNull();
+    expect(screen.getByTestId('labs-import-row-3-status')).toHaveTextContent(part('Recognised as Hematocriet, a biomarker you saved before'));
+    expect(screen.getByTestId('labs-import-row-3-select').props.value).toBe(true);
+    await fireEvent.press(screen.getByTestId('labs-import-save'));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+    expect(save).toHaveBeenNthCalledWith(3, null, { biomarker: 'custom:Hematocriet', unit: '%', value: 42.1, day: '2026-11-18', refLow: 40, refHigh: 50, note: null });
+  });
+
+  it('keeps every unrecognised result as your own with one button', async () => {
+    const save = await open();
+    await fireEvent.press(screen.getByTestId('labs-import-pick'));
+    await waitFor(() => expect(screen.getByTestId('labs-import-review')).toBeTruthy());
+    expect(screen.queryByTestId('labs-import-row-3')).toBeNull();
+    expect(screen.getByTestId('labs-import-others-keep')).toHaveTextContent(part('Keep it as your own biomarker'));
+    await fireEvent.press(screen.getByTestId('labs-import-others-keep'));
+    expect(screen.queryByTestId('labs-import-others-keep')).toBeNull();
+    expect(screen.getByTestId('labs-import-row-3-select').props.value).toBe(true);
+    expect(screen.getByTestId('labs-import-row-3-name').props.value).toBe('Hematocriet');
+    await fireEvent.press(screen.getByTestId('labs-import-save'));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+    expect(save).toHaveBeenNthCalledWith(3, null, expect.objectContaining({ biomarker: 'custom:Hematocriet', unit: '%', value: 42.1 }));
+  });
+
+  it('offers to keep them all when nothing on the report was recognised', async () => {
+    mockRead.mockResolvedValue({ ok: true, lines: ['Datum staalname: 18/11/2026', 'Hematocriet 42,1 % 40,0 - 50,0', 'Magnesium 0,85 mmol/L 0,70 - 1,00'], source: 'text' });
+    const save = await open();
+    await fireEvent.press(screen.getByTestId('labs-import-pick'));
+    await waitFor(() => expect(screen.getByTestId('labs-import-review')).toBeTruthy());
+    expect(screen.queryByTestId('labs-import-others')).toBeNull();
+    expect(screen.getByTestId('labs-import-others-keep')).toHaveTextContent(part('Keep 2 as your own biomarkers'));
+    await fireEvent.press(screen.getByTestId('labs-import-others-keep'));
+    await fireEvent.press(screen.getByTestId('labs-import-save'));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save).toHaveBeenNthCalledWith(2, null, expect.objectContaining({ biomarker: 'custom:Magnesium', unit: 'mmol/L', value: 0.85 }));
   });
 
   it('asks for a unit when an unmatched row is mapped to a marker whose units differ', async () => {

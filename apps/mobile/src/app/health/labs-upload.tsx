@@ -9,14 +9,18 @@ import {
   CUSTOM_PICK,
   LAB_LIMITS,
   convertLabValue,
+  customKey,
   draftFromResult,
   emptyLabDraft,
   formatConverted,
+  groupKey,
   isBiomarkerId,
+  ownMarkers,
   parseBiomarkerKey,
   validateLabDraft,
   type LabDraft,
   type LabField,
+  type OwnMarker,
 } from '@/data/labs';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
@@ -65,6 +69,13 @@ export default function LabsUploadScreen() {
     if (biomarker === draft.biomarker) return;
     const units = isBiomarkerId(biomarker) ? BIOMARKER_UNITS[biomarker] : [];
     patch({ biomarker, unit: units[0]?.label ?? '' });
+  };
+
+  const own = ownMarkers(labResults);
+  const ownGroup = draft.biomarker === CUSTOM_PICK ? groupKey(customKey(draft.customName)) : null;
+  const pickOwn = (marker: OwnMarker): void => {
+    const last = draftFromResult(marker.latest);
+    patch({ biomarker: CUSTOM_PICK, customName: last.customName, unit: last.unit, refLow: last.refLow, refHigh: last.refHigh });
   };
 
   const submit = async (): Promise<void> => {
@@ -159,8 +170,28 @@ export default function LabsUploadScreen() {
               {BIOMARKER_IDS.map((id) => (
                 <Pill key={id} label={markerName({ kind: 'catalogue', id }, t)} selected={draft.biomarker === id} onPress={() => pick(id)} testID={`labs-pick-${id}`} />
               ))}
-              <Pill label={t('health.labs.marker.custom')} selected={draft.biomarker === CUSTOM_PICK} onPress={() => pick(CUSTOM_PICK)} testID="labs-pick-custom" />
+              <Pill
+                label={t('health.labs.marker.custom')}
+                selected={draft.biomarker === CUSTOM_PICK && !own.some((marker) => marker.group === ownGroup)}
+                onPress={() => pick(CUSTOM_PICK)}
+                testID="labs-pick-custom"
+              />
             </View>
+            {own.length > 0 ? (
+              <View style={{ gap: 6 }} testID="labs-own-markers">
+                <AppText variant="label" muted>
+                  {t('health.labsUpload.field.own')}
+                </AppText>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  {own.map((marker, index) => (
+                    <Pill key={marker.group} label={marker.name} selected={marker.group === ownGroup} onPress={() => pickOwn(marker)} testID={`labs-pick-own-${index}`} />
+                  ))}
+                </View>
+                <AppText variant="caption" muted>
+                  {t('health.labsUpload.field.ownHint')}
+                </AppText>
+              </View>
+            ) : null}
             {has('biomarker') && draft.biomarker !== CUSTOM_PICK ? (
               <AppText variant="caption" color={colors.negative} testID="labs-biomarker-error">
                 {t('health.labsUpload.field.biomarker')}
