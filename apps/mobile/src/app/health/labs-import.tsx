@@ -11,7 +11,7 @@ import { parseLabCsv } from '@/data/labImport/csv';
 import { discardReport, pickCsvFile, pickReportFile, takeReportPhoto, type CsvPick, type PickOutcome, type ReportFile } from '@/data/labImport/files';
 import { parseLabText } from '@/data/labImport/parse';
 import { onDeviceAvailable, readOnDevice, uploadFor, type DeviceReadError, type UploadError } from '@/data/labImport/reader';
-import { remapRow, rowsFromCandidates, sharedDay, validateSelected, withDay, type ReviewRow } from '@/data/labImport/review';
+import { countUnmatched, keepUnmatched, remapRow, rowsFromCandidates, sharedDay, validateSelected, withDay, type ReviewRow } from '@/data/labImport/review';
 import { BIOMARKER_IDS, BIOMARKER_UNITS, CUSTOM_PICK, LAB_LIMITS, isBiomarkerId, type LabDraft, type LabField } from '@/data/labs';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -68,7 +68,7 @@ function failureKey(failure: Failure): TranslationKey {
 export default function LabsImportScreen() {
   const { t } = useT();
   const { colors } = useTheme();
-  const { userData, saveLabResult } = useAppData();
+  const { userData, labResults, saveLabResult } = useAppData();
   const { state: coach } = useCoach();
   const params = useLocalSearchParams<{ source?: string }>();
   const csv = params.source === 'csv';
@@ -104,7 +104,7 @@ export default function LabsImportScreen() {
         if (!read.ok) return show({ step: 'failed', failure: { kind: 'device', error: read.error } });
         const parsed = parseLabText(read.lines, day);
         if (parsed.candidates.length === 0) return show({ step: 'failed', failure: { kind: 'nothing' } });
-        return show({ step: 'review', rows: rowsFromCandidates(parsed.candidates, note), dropped: 0 });
+        return show({ step: 'review', rows: rowsFromCandidates(parsed.candidates, note, labResults), dropped: 0 });
       }
       const upload = await uploadFor(file);
       if (!upload.ok) return show({ step: 'failed', failure: { kind: 'upload', error: upload.error } });
@@ -118,7 +118,7 @@ export default function LabsImportScreen() {
       const reply = await requestLabExtraction(netFetch, { apiKey, model: userData.coach.model, upload: upload.upload, today: day });
       if (!reply.ok) return show({ step: 'failed', failure: { kind: 'claude', error: reply.error } });
       if (reply.candidates.length === 0) return show({ step: 'failed', failure: { kind: 'nothing' } });
-      return show({ step: 'review', rows: rowsFromCandidates(reply.candidates, note), dropped: reply.dropped });
+      return show({ step: 'review', rows: rowsFromCandidates(reply.candidates, note, labResults), dropped: reply.dropped });
     } finally {
       discardReport(file.uri);
     }
@@ -144,7 +144,7 @@ export default function LabsImportScreen() {
     const parsed = parseLabCsv(outcome.text, today());
     if (parsed.candidates.length === 0) return show({ step: 'failed', failure: { kind: 'csv', error: 'nothing' } });
     const note = (value: string): string => t('health.labsImport.review.censoredNote', { value });
-    show({ step: 'review', rows: rowsFromCandidates(parsed.candidates, note), dropped: 0 });
+    show({ step: 'review', rows: rowsFromCandidates(parsed.candidates, note, labResults), dropped: 0 });
   };
 
   const updateRow = (id: string, change: (row: ReviewRow) => ReviewRow): void => {
@@ -155,6 +155,12 @@ export default function LabsImportScreen() {
       delete next[id];
       return next;
     });
+    setNotice(null);
+  };
+
+  const keepOthers = (): void => {
+    setPhase((current) => (current.step === 'review' ? { ...current, rows: keepUnmatched(current.rows) } : current));
+    setInvalid({});
     setNotice(null);
   };
 
@@ -291,6 +297,7 @@ export default function LabsImportScreen() {
           saving={saving}
           onChange={updateRow}
           onDay={setDay}
+          onKeepOthers={keepOthers}
           onSave={() => void save(phase.rows)}
           onReset={reset}
         />
@@ -307,20 +314,34 @@ interface ReviewListProps {
   saving: boolean;
   onChange: (id: string, change: (row: ReviewRow) => ReviewRow) => void;
   onDay: (day: string) => void;
+  onKeepOthers: () => void;
   onSave: () => void;
   onReset: () => void;
 }
 
-function ReviewList({ rows, dropped, invalid, notice, saving, onChange, onDay, onSave, onReset }: ReviewListProps) {
+function ReviewList({ rows, dropped, invalid, notice, saving, onChange, onDay, onKeepOthers, onSave, onReset }: ReviewListProps) {
   const { t } = useT();
   const { colors } = useTheme();
   const [showOthers, setShowOthers] = useState(false);
   const selected = rows.filter((row) => row.selected).length;
   const day = sharedDay(rows);
-  const known = rows.filter((row) => row.matchedAs !== null);
-  const others = rows.filter((row) => row.matchedAs === null);
+  const known = rows.filter((row) => row.matchedAs !== null || row.remembered);
+  const others = rows.filter((row) => row.matchedAs === null && !row.remembered);
+  const keepable = countUnmatched(rows);
   const folded = known.length > 0 && others.length > 0;
   if (!showOthers && others.some((row) => invalid[row.id] !== undefined)) setShowOthers(true);
+  const keepButton =
+    keepable === 0 ? null : (
+      <Button
+        label={keepable === 1 ? t('health.labsImport.review.othersKeepOne') : t('health.labsImport.review.othersKeep', { count: keepable })}
+        variant="secondary"
+        onPress={() => {
+          onKeepOthers();
+          setShowOthers(true);
+        }}
+        testID="labs-import-others-keep"
+      />
+    );
   const card = (row: ReviewRow) => <ReviewCard key={row.id} row={row} invalid={invalid[row.id] ?? []} onChange={(change) => onChange(row.id, change)} />;
   return (
     <View style={{ gap: spacing.lg }} testID="labs-import-review">
@@ -348,6 +369,7 @@ function ReviewList({ rows, dropped, invalid, notice, saving, onChange, onDay, o
           placeholder="YYYY-MM-DD"
           testID="labs-import-day"
         />
+        {folded ? null : keepButton}
       </Card>
       {folded ? known.map(card) : rows.map(card)}
       {folded ? (
@@ -356,6 +378,7 @@ function ReviewList({ rows, dropped, invalid, notice, saving, onChange, onDay, o
           <AppText variant="label" muted>
             {t('health.labsImport.review.othersBody')}
           </AppText>
+          {keepButton}
           <Button
             label={showOthers ? t('health.labsImport.review.othersHide') : t('health.labsImport.review.othersShow')}
             variant="secondary"
@@ -407,7 +430,9 @@ function ReviewCard({ row, invalid, onChange }: ReviewCardProps) {
               ? t('health.labsImport.review.unmatched')
               : row.matchedAs !== null && row.matchedAs === draft.biomarker
                 ? t('health.labsImport.review.matched', { marker: markerName({ kind: 'catalogue', id: row.matchedAs }, t) })
-                : t('health.labsImport.review.changed')}
+                : row.remembered && draft.biomarker === CUSTOM_PICK
+                  ? t('health.labsImport.review.remembered', { marker: draft.customName })
+                  : t('health.labsImport.review.changed')}
           </AppText>
           <AppText variant="caption" muted numeric testID={`${prefix}-printed`}>
             {t('health.labsImport.review.printed', { value: shown, unit: row.printedUnit })}

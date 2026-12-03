@@ -1,7 +1,9 @@
+import type { LabResult } from '@openhoop/core';
+
 import { BIOMARKER_IDS, validateLabDraft } from '@/data/labs';
 import { BIOMARKER_ALIASES, matchBiomarker } from '@/data/labImport/aliases';
 import { findDate, findReportDay, parseLabText, parseRange, parseResultLine, type LabCandidate } from '@/data/labImport/parse';
-import { remapRow, rowsFromCandidates, sharedDay, validateSelected, withDay } from '@/data/labImport/review';
+import { countUnmatched, keepUnmatched, remapRow, rowsFromCandidates, sharedDay, validateSelected, withDay } from '@/data/labImport/review';
 import { assembleRows, readNativeText, textLines, type OcrLine } from '@/data/labImport/rows';
 import { normalizeUnit, printedUnit } from '@/data/labImport/units';
 
@@ -398,5 +400,45 @@ describe('review rows', () => {
     const ok = validateSelected(fixed, TODAY);
     expect(ok.ok && ok.inputs.map((i) => i.input.biomarker)).toEqual(['glucose', 'crp', 'custom:Hb']);
     expect(validateSelected(rows.map((r) => ({ ...r, selected: false })), TODAY)).toEqual({ ok: true, inputs: [] });
+  });
+
+  const saved = (biomarker: string): LabResult => ({ id: 1, biomarker, unit: 'mmol/L', value: 9, day: '2026-08-01', refLow: null, refHigh: null, note: null, createdAt: 1 });
+
+  it('recognises a result saved before as your own biomarker and selects it', () => {
+    const rows = rowsFromCandidates(candidates, (v) => v, [saved('custom:HB'), saved('glucose')]);
+    expect(rows[2]).toMatchObject({ selected: true, remembered: true, matchedAs: null });
+    expect(rows[2]?.draft).toMatchObject({ biomarker: 'custom', customName: 'HB', unit: 'mmol/L', refLow: '8.5', refHigh: '11' });
+    expect(rows[0]).toMatchObject({ selected: true, remembered: false, matchedAs: 'glucose' });
+    const checked = validateSelected(rows, TODAY);
+    expect(checked.ok && checked.inputs.map((i) => i.input.biomarker)).toEqual(['glucose', 'custom:HB']);
+  });
+
+  it('leaves a flagged or repeated own biomarker off', () => {
+    const own: LabCandidate[] = [
+      { name: 'Marker A', biomarker: null, value: 7, censored: null, unit: '%', refLow: 2, refHigh: 10, day: '2026-11-18' },
+      { name: 'Marker A', biomarker: null, value: 500, censored: null, unit: '/µL', refLow: 200, refHigh: 800, day: '2026-11-18' },
+      { name: 'Marker A', biomarker: null, value: 8, censored: null, unit: '%', refLow: 2, refHigh: 10, day: '2026-11-18' },
+      { name: 'Marker A', biomarker: null, value: 1, censored: '<', unit: 'g/L', refLow: null, refHigh: null, day: '2026-11-18' },
+    ];
+    const rows = rowsFromCandidates(own, (v) => v, [saved('custom:Marker A')]);
+    expect(rows.map((r) => r.selected)).toEqual([true, true, false, false]);
+    expect(rows.every((r) => r.remembered)).toBe(true);
+  });
+
+  it('keeps every unrecognised result as your own in one go, except flagged and repeated ones', () => {
+    const report: LabCandidate[] = [
+      ...candidates,
+      { name: 'Hb', biomarker: null, value: 9.1, censored: null, unit: 'mmol/L', refLow: 8.5, refHigh: 11, day: '2026-11-18' },
+      { name: 'Marker B', biomarker: null, value: 20, censored: null, unit: 'mmol/L', refLow: 10, refHigh: 30, day: '2026-11-18' },
+      { name: 'Marker C', biomarker: null, value: 5, censored: '<', unit: 'µg/L', refLow: 10, refHigh: null, day: '2026-11-18' },
+    ];
+    const rows = rowsFromCandidates(report, (v) => v);
+    expect(countUnmatched(rows)).toBe(2);
+    const kept = keepUnmatched(rows);
+    expect(kept.map((r) => r.selected)).toEqual([true, false, true, false, true, false]);
+    expect(kept.map((r) => r.draft.biomarker)).toEqual(['glucose', 'crp', 'custom', '', 'custom', '']);
+    expect(kept[4]?.draft.customName).toBe('Marker B');
+    expect(countUnmatched(kept)).toBe(0);
+    expect(keepUnmatched(kept)).toEqual(kept);
   });
 });

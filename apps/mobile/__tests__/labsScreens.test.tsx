@@ -305,6 +305,30 @@ describe('lab entry screen', () => {
     );
   });
 
+  it('fills in one of your own biomarkers from its last result', async () => {
+    const save: Save = jest.fn<Promise<boolean>, [number | null, LabResultInput]>(async () => true);
+    const earlier = [
+      lab(3, { biomarker: 'custom:Vitamin B12', unit: 'pmol/L', value: 280, day: '2026-05-02', refLow: 145, refHigh: 569 }),
+      lab(4, { biomarker: 'custom:Magnesium', unit: 'mmol/L', value: 0.85, day: '2026-05-02', refLow: 0.7, refHigh: 1 }),
+    ];
+    await open(save, { labResults: earlier });
+    expect(screen.getByTestId('labs-own-markers')).toHaveTextContent(/Your own biomarkers/);
+    expect(screen.getByTestId('labs-pick-own-0')).toHaveTextContent('Magnesium');
+    await fireEvent.press(screen.getByTestId('labs-pick-own-1'));
+    expect(screen.getByTestId('labs-input-name').props.value).toBe('Vitamin B12');
+    expect(screen.getByTestId('labs-input-custom-unit').props.value).toBe('pmol/L');
+    await fireEvent.changeText(screen.getByTestId('labs-input-value'), '310');
+    await fireEvent.press(screen.getByTestId('labs-save'));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(null, { biomarker: 'custom:Vitamin B12', unit: 'pmol/L', value: 310, day: '2026-11-25', refLow: 145, refHigh: 569, note: null }),
+    );
+  });
+
+  it('shows no own biomarkers before one was saved', async () => {
+    await open(jest.fn<Promise<boolean>, [number | null, LabResultInput]>(async () => true), { labResults: glucoseHistory });
+    expect(screen.queryByTestId('labs-own-markers')).toBeNull();
+  });
+
   it('pre-selects the biomarker from the route', async () => {
     mockParams.biomarker = 'hba1c';
     await open(jest.fn<Promise<boolean>, [number | null, LabResultInput]>(async () => true));

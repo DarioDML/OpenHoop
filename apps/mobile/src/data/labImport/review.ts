@@ -1,6 +1,6 @@
-import type { LabResultInput } from '@openhoop/core';
+import type { LabResult, LabResultInput } from '@openhoop/core';
 
-import { BIOMARKER_UNITS, CUSTOM_PICK, LAB_LIMITS, isBiomarkerId, validateLabDraft, type BiomarkerId, type LabDraft, type LabField } from '@/data/labs';
+import { BIOMARKER_UNITS, CUSTOM_PICK, LAB_LIMITS, customKey, groupKey, isBiomarkerId, ownMarkers, validateLabDraft, type BiomarkerId, type LabDraft, type LabField } from '@/data/labs';
 
 import type { Censor, LabCandidate } from './parse';
 import { normalizeUnit } from './units';
@@ -11,6 +11,7 @@ export interface ReviewRow {
   printedValue: string;
   printedUnit: string;
   matchedAs: BiomarkerId | null;
+  remembered: boolean;
   selected: boolean;
   censored: Censor | null;
   ambiguous: boolean;
@@ -21,14 +22,25 @@ function plain(value: number): string {
   return Number(value.toFixed(4)).toString();
 }
 
-export function rowsFromCandidates(candidates: readonly LabCandidate[], censoredNote: (printed: string) => string): ReviewRow[] {
+function ownGroup(name: string): string {
+  return groupKey(customKey(name.slice(0, LAB_LIMITS.nameLength)));
+}
+
+function ownSlot(name: string, unit: string, day: string): string {
+  return `${ownGroup(name)}|${unit.trim().toLowerCase()}|${day}`;
+}
+
+export function rowsFromCandidates(candidates: readonly LabCandidate[], censoredNote: (printed: string) => string, saved: readonly LabResult[] = []): ReviewRow[] {
   const chosen = new Set<string>();
+  const own = new Map(ownMarkers(saved).map((marker) => [marker.group, marker.name]));
   return candidates.map((candidate, index) => {
     const printedValue = `${candidate.censored ?? ''}${plain(candidate.value)}`;
     const day = candidate.day ?? '';
-    const slot = `${candidate.biomarker ?? ''}|${day}`;
+    const ownName = candidate.biomarker === null ? (own.get(ownGroup(candidate.name)) ?? null) : null;
+    const slot = candidate.biomarker === null ? ownSlot(candidate.name, candidate.unit, day) : `${candidate.biomarker}|${day}`;
     const ambiguous = candidate.ambiguous === true;
-    const selected = candidate.biomarker !== null && candidate.censored === null && !ambiguous && !chosen.has(slot);
+    const recognised = candidate.biomarker !== null || ownName !== null;
+    const selected = recognised && candidate.censored === null && !ambiguous && !chosen.has(slot);
     if (selected) chosen.add(slot);
     return {
       id: `row-${index}`,
@@ -36,12 +48,13 @@ export function rowsFromCandidates(candidates: readonly LabCandidate[], censored
       printedValue,
       printedUnit: candidate.unit,
       matchedAs: candidate.biomarker,
+      remembered: ownName !== null,
       selected,
       censored: candidate.censored,
       ambiguous,
       draft: {
-        biomarker: candidate.biomarker ?? '',
-        customName: candidate.biomarker === null ? candidate.name.slice(0, LAB_LIMITS.nameLength) : '',
+        biomarker: candidate.biomarker ?? (ownName === null ? '' : CUSTOM_PICK),
+        customName: candidate.biomarker === null ? (ownName ?? candidate.name.slice(0, LAB_LIMITS.nameLength)) : '',
         unit: candidate.unit,
         value: plain(candidate.value),
         day,
@@ -72,6 +85,26 @@ export function remapRow(row: ReviewRow, biomarker: string): ReviewRow {
     return { ...row, draft: { ...row.draft, biomarker, customName: row.draft.customName === '' ? row.printedName.slice(0, LAB_LIMITS.nameLength) : row.draft.customName } };
   }
   return row;
+}
+
+function keepable(row: ReviewRow): boolean {
+  return row.draft.biomarker === '' && row.censored === null && !row.ambiguous;
+}
+
+export function keepUnmatched(rows: readonly ReviewRow[]): ReviewRow[] {
+  const taken = new Set(rows.filter((row) => row.selected && row.draft.biomarker === CUSTOM_PICK).map((row) => ownSlot(row.draft.customName, row.draft.unit, row.draft.day)));
+  return rows.map((row) => {
+    if (!keepable(row)) return row;
+    const kept = remapRow(row, CUSTOM_PICK);
+    const slot = ownSlot(kept.draft.customName, kept.draft.unit, kept.draft.day);
+    if (taken.has(slot)) return row;
+    taken.add(slot);
+    return { ...kept, selected: true };
+  });
+}
+
+export function countUnmatched(rows: readonly ReviewRow[]): number {
+  return keepUnmatched(rows).filter((row, index) => row !== rows[index]).length;
 }
 
 export type ReviewValidation = { ok: true; inputs: Array<{ id: string; input: LabResultInput }> } | { ok: false; invalid: Record<string, LabField[]> };
