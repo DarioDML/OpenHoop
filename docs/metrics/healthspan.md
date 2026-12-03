@@ -31,7 +31,8 @@ Choices that are OpenHoop's own, and limits:
 - Not counted: the VO2 max estimate (it is made from the resting heart rate and would count it twice), zones 4 and 5 on their own (they are inside the minutes) and lean body mass (no published figures per sex were found).
 - The habits overlap a little (a low resting heart rate partly reflects activity). No published correction exists, so none is applied.
 - The studies are observational. The years say how a value compares; they do not say what changing it will do.
-- At least three habits must be measured. Until then the Phenotypic Age is shown when it is complete.
+- At least three habits must be measured, your age must be known and the band must have been read in the last 7 days. Until then the Phenotypic Age is shown when it is complete.
+- With zones you set yourself, zone 1 still counts as moderate and zones 2 to 5 as vigorous, whatever heart rates you gave them.
 
 Two more ages are shown beside it and are not part of it:
 
