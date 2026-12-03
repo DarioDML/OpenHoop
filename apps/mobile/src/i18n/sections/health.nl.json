@@ -1046,7 +1046,7 @@
   "health.vo2max.method.formula": "VO₂ max ≈ 15,3 × maximale hartslag ÷ rusthartslag (Uth e.a., Eur J Appl Physiol 2004;91:111-115). Zonder maximum in je profiel: 208 − 0,7 × leeftijd (Tanaka e.a., J Am Coll Cardiol 2001;37:153-156).",
   "health.vo2max.method.limit1": "De factor 15,3 is bepaald bij 10 van 46 goed getrainde mannen van 21 tot 51 jaar en getest bij de andere 36. Volgens de auteurs moet hij voor andere groepen nog gecontroleerd worden; er deden geen vrouwen of ongetrainde mensen mee.",
   "health.vo2max.method.limit2": "In dat onderzoek was de gebruikelijke afwijking 2,7 ml/kg/min met een gemeten maximale hartslag en 4,7 met een maximum dat uit de leeftijd is voorspeld.",
-  "health.vo2max.method.limit3": "De rusthartslag hier is elke dag je laagste 5 minuten wakker en stil, omdat de formule gemaakt is met een hartslag die wakker in bed gemeten werd. Hij ligt hoger dan de rusthartslag van je nachten.",
+  "health.vo2max.method.limit3": "De rusthartslag hier is elke dag je laagste 5 minuten wakker en stil, omdat de formule gemaakt is met een hartslag die wakker in bed gemeten werd. Hij ligt hoger dan de rusthartslag van je nachten. De dag die nog loopt telt niet mee, omdat zijn laagste waarde nog niet bekend is.",
   "health.vo2max.method.limit4": "Een maximale hartslag uit een echte maximale inspanning, ingevuld bij je profiel, geeft een betere schatting dan een maximum dat uit je leeftijd is voorspeld.",
   "health.vo2max.method.title": "Methode en grenzen",
   "health.vo2max.norm.above": "Je schatting ligt meer dan één standaardafwijking boven het gemiddelde van die groep.",
