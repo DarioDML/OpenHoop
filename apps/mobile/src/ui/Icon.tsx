@@ -17,6 +17,8 @@ export const ICON_PATHS = {
   chevronDown: 'M5 9l7 7 7-7',
   close: 'M6 6l12 12M18 6L6 18',
   check: 'M5 12l5 5L19 7',
+  checkCircle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.5 2.5L16 9.5',
+  circle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.5v.5',
   alert: 'M12 11v6M12 7.5v.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
   load: 'M13 2L4 14h7l-1 8 9-12h-7l1-8z',

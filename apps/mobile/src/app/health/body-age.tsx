@@ -1,28 +1,26 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { useMemo, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 
 import {
-  PACE_MIN_DAYS,
-  PACE_SCALE,
   PHENO_WINDOW_DAYS,
   bodyAgeHeadline,
   fitnessBand,
   latestFitnessAge,
   latestPhenoAge,
   paceFromLabs,
+  phenoAgeHistory,
   yearsDifference,
   type BodyAgeHeadline,
   type FitnessAgeView,
   type FitnessBand,
-  type PaceOfAging,
   type PhenoAgeView,
   type PhenoMarkerRow,
 } from '@/data/bodyAgeDerived';
 import { useAppData } from '@/data/context';
 import { CONTRIBUTOR_WINDOW_DAYS, bodyAgeContributors, type Contributor, type ContributorId } from '@/data/contributors';
 import { latestEffectiveAge } from '@/data/effectiveAgeDerived';
+import { bodyAgeTrail } from '@/data/trailDerived';
 import { VO2_MIN_DAYS, VO2_WINDOW_DAYS, healthspanPillars } from '@/data/healthspanDerived';
 import { formatConverted, formatEntered, parseBiomarkerKey } from '@/data/labs';
 import type { Language } from '@/data/types';
@@ -40,6 +38,8 @@ import { contributorCount, contributorName, contributorReason, contributorTone, 
 import { cloudClearWidth, DotCloud } from '@/ui/health/DotCloud';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { PillarRows, PillarSheets, sheetFromParams, type BodyAgeSheet } from '@/ui/health/PillarSheets';
+import { TrailCard, TrailPill } from '@/ui/health/TrailCard';
+import { TrailSheets, type TrailSheetKind } from '@/ui/health/TrailSheets';
 import { bodyAgeMissing } from '@/ui/health/hubTiles';
 import { markerName } from '@/ui/health/labsText';
 import { MethodCard } from '@/ui/health/MethodCard';
@@ -236,56 +236,7 @@ function PhenoSection({ view, fmt }: { view: PhenoAgeView; fmt: Format }) {
   );
 }
 
-function PaceCard({ pace }: { pace: PaceOfAging }) {
-  const { t, language } = useT();
-  const { colors } = useTheme();
-  const [width, setWidth] = useState(0);
-  const span = PACE_SCALE.max - PACE_SCALE.min;
-  const at = (value: number): number => Math.min(1, Math.max(0, (value - PACE_SCALE.min) / span));
-  return (
-    <Card testID="body-age-pace">
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
-        <AppText variant="cardTitle" style={{ flexShrink: 1 }}>
-          {t('health.bodyAge.pace.title')}
-        </AppText>
-        {pace.ok ? (
-          <Num size={30} testID="body-age-pace-value">
-            {t('health.bodyAge.pace.value', { value: formatNumber(pace.pace, 1, language) })}
-          </Num>
-        ) : null}
-      </View>
-      <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)} style={{ height: 28, justifyContent: 'center' }}>
-        {width > 0 ? (
-          <Svg width={width} height={28}>
-            <Defs>
-              <LinearGradient id="pace" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor={colors.positive} />
-                <Stop offset="0.5" stopColor={colors.textMuted} />
-                <Stop offset="1" stopColor={colors.negative} />
-              </LinearGradient>
-            </Defs>
-            <Rect x={0} y={8} width={width} height={12} rx={6} fill="url(#pace)" opacity={pace.ok ? 1 : 0.35} />
-            {pace.ok ? <Circle cx={6 + at(pace.pace) * (width - 12)} cy={14} r={11} fill={colors.primary} stroke={colors.background} strokeWidth={3} /> : null}
-          </Svg>
-        ) : null}
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {[PACE_SCALE.min, 1, PACE_SCALE.max].map((tick) => (
-          <AppText key={tick} variant="caption" muted numeric>
-            {t('health.bodyAge.pace.value', { value: formatNumber(tick, 1, language) })}
-          </AppText>
-        ))}
-      </View>
-      <AppText variant="label" muted testID="body-age-pace-note">
-        {pace.ok
-          ? t('health.bodyAge.pace.between', { from: pace.from.day, to: pace.to.day })
-          : t(`health.bodyAge.pace.reason.${pace.reason}`, { days: PACE_MIN_DAYS, draws: pace.draws })}
-      </AppText>
-    </Card>
-  );
-}
-
-function Hero({ headline }: { headline: BodyAgeHeadline }) {
+function Hero({ headline, pill }: { headline: BodyAgeHeadline; pill: ReactNode }) {
   const { t, language } = useT();
   const { colors } = useTheme();
   const { width, gutter } = useLayout();
@@ -315,6 +266,7 @@ function Hero({ headline }: { headline: BodyAgeHeadline }) {
             : t(diff > 0 ? 'health.bodyAge.youngerThanAge' : 'health.bodyAge.olderThanAge', { years: formatNumber(Math.abs(diff), 1, language) })}
         </AppText>
       ) : null}
+      {pill}
       <AppText variant="label" muted style={{ textAlign: 'center' }} testID="body-age-source">
         {headline.kind === 'none' ? t('health.bodyAge.body') : headline.source === 'pheno' ? t('health.bodyAge.sourcePheno') : t('health.bodyAge.sourceEffective')}
       </AppText>
@@ -363,6 +315,9 @@ export default function BodyAgeScreen() {
   const effective = latestEffectiveAge({ days, profile, sessions: strength.sessions, today });
   const headline = bodyAgeHeadline(effective, pheno);
   const pace = paceFromLabs(labResults, profile);
+  const history = !pace.ok && pace.reason === 'needs-birth-date' ? [] : phenoAgeHistory(labResults, profile);
+  const trail = useMemo(() => bodyAgeTrail({ days, profile, sessions: strength.sessions, today }), [days, profile, strength.sessions, today]);
+  const [trailSheet, setTrailSheet] = useState<TrailSheetKind | null>(null);
   const contributors = bodyAgeContributors({ days, profile, sex: userData.sex, sessions: strength.sessions, bodyMeasurements, today, observedMaxHr: observed }, effective);
   const pillars = healthspanPillars(days, profile, userData.sex, observed);
   const params = useLocalSearchParams<{ sheet?: string; id?: string; contributor?: string }>();
@@ -387,14 +342,15 @@ export default function BodyAgeScreen() {
           testID="body-age-about"
         />
       }
-      hero={<Hero headline={headline} />}>
-      <PaceCard pace={pace} />
+      hero={<Hero headline={headline} pill={<TrailPill view={trail} onPress={() => setTrailSheet('trail')} />} />}>
+      <TrailCard view={trail} pace={pace} today={today} onInfo={() => setTrailSheet('trail')} onBlood={() => setTrailSheet('blood')} />
       <Contributors list={contributors} onOpen={(id) => setOpen({ kind: 'contributor', id })} />
       <PillarRows pillars={pillars} prefix="body-age-pillar" onOpen={(id) => setOpen({ kind: 'pillar', id })} />
       <FitnessSection view={fitness} fmt={fmt} />
       <PhenoSection view={pheno} fmt={fmt} />
       <LevelNote level={PARITY.bodyAge} text={t('health.bodyAge.levelNote')} target={{ term: 'bodyAge', index: days.length - 1, shown: null }} title={t('made.row.one')} testID="body-age-level" />
       <PillarSheets open={open} onChange={setOpen} />
+      <TrailSheets open={trailSheet} onClose={() => setTrailSheet(null)} view={trail} pace={pace} history={history} />
     </HealthPage>
   );
 }

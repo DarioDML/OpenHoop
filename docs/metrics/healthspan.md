@@ -34,6 +34,10 @@ Choices that are OpenHoop's own, and limits:
 - At least three habits must be measured, your age must be known and the band must have been read in the last 7 days. Until then the Phenotypic Age is shown when it is complete.
 - With zones you set yourself, zone 1 still counts as moderate and zones 2 to 5 as vigorous, whatever heart rates you gave them.
 
+The trail shows which way body age moves. Counting back from today there is one point a week for 12 weeks: the body age worked out from the 28 days before that day, set against your age on it, so a birthday never moves it. The newest point is the body age at the top of the screen. A week counts when the band was worn on at least 14 of those 28 days and a body age could be worked out. With 6 counted weeks the direction is the change from the first counted week to now: younger or older from 0.3 years, steady in between. No line is fitted. With fewer weeks the card says how many it has and from which day the trail shows; when the last 2 weeks have none, the trail is paused. The habits whose years changed most between the two ends are listed.
+
+Between blood tests: the change in Phenotypic Age between the first and the newest complete panel, set against the time that passed between them. It needs a full birth date (the age on each draw day, to the day) and two complete panels at least 180 days apart; until then the sheet lists which of the three is missing.
+
 Two more ages are shown beside it and are not part of it:
 
 - Fitness age: the age at which the Loe 2013 mean VO2 max for your sex equals your estimate, on a straight line between the middle of each age group (25 to 75; the 70+ group counts as 70 to 79). It is shown as a band: the VO2 max estimate plus and minus its shown error (at least 5 mL/kg/min), each turned into an age. Outside 25 to 75 it only says "younger than" or "older than". It needs your sex (men or women, as in the reference data) and a VO2 max estimate.

@@ -32,6 +32,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Stress, calories, steps and brisk minutes
 - A guided breathing timer
 - VO₂ max, four healthspan pillars, fitness age and Phenotypic Age
+- Body age trail: which way body age moved over 12 weeks, and how the blood-test age changed between two panels
 - Cycle, symptoms and pregnancy
 - Weight and body composition, blood pressure readings you enter from a cuff
 - Lab results, by hand or read from a photo or PDF on the phone
