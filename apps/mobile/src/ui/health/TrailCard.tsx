@@ -37,7 +37,13 @@ interface ChartModel {
   label: string;
 }
 
-function chartModel(view: TrailView, today: string, text: TrailText): ChartModel {
+const TICK_ROOM = 0.4;
+
+function roomBetween(a: number, b: number, slots: number): boolean {
+  return Math.abs(b - a) / (slots - 1) >= TICK_ROOM;
+}
+
+export function chartModel(view: TrailView, today: string, text: TrailText): ChartModel {
   const { t, language } = text;
   const younger = view.weeks.map((w) => w.younger);
   const thisWeek = t('health.bodyAge.trail.thisWeek');
@@ -54,20 +60,22 @@ function chartModel(view: TrailView, today: string, text: TrailText): ChartModel
     case 'no-age':
       return { slots: TRAIL_WEEKS, values: EXAMPLE, ghostTo: null, ticks: [], label: t('health.bodyAge.trail.chart.no-age') };
     case 'building': {
-      const counted = view.weeks.filter((w): w is typeof w & { younger: number } => w.younger !== null);
+      const label = t('health.bodyAge.trail.chart.building', { counted: view.counted, total: TRAIL_MIN_WEEKS });
+      const firstIndex = view.weeks.findIndex((w) => w.younger !== null);
+      if (firstIndex < 0) return { slots: TRAIL_MIN_WEEKS, values: [], ghostTo: TRAIL_MIN_WEEKS - 1, ticks: [], label };
+      const lastIndex = view.weeks.length - 1 - [...view.weeks].reverse().findIndex((w) => w.younger !== null);
+      const end = view.weeks.length - 1 - firstIndex + view.needed;
+      const slots = end + 1;
+      const values = Array.from({ length: slots }, (_, slot) => view.weeks[firstIndex + slot]?.younger ?? null);
+      const first = view.weeks[firstIndex];
+      const newest = view.weeks[lastIndex];
+      const newestSlot = lastIndex - firstIndex;
       const ticks: TrailTick[] = [];
-      const first = counted[0];
-      const newest = counted[counted.length - 1];
-      if (first !== undefined && counted.length > 1) ticks.push({ slot: 0, text: dayMonth(first.day, language), strong: false, end: false });
-      if (newest !== undefined && counted.length < TRAIL_MIN_WEEKS - 1) ticks.push({ slot: counted.length - 1, text: newest.day === today ? thisWeek : dayMonth(newest.day, language), strong: true, end: false });
-      if (view.from !== null) ticks.push({ slot: TRAIL_MIN_WEEKS - 1, text: dayMonth(view.from, language), strong: false, end: true });
-      return {
-        slots: TRAIL_MIN_WEEKS,
-        values: counted.map((w) => w.younger),
-        ghostTo: TRAIL_MIN_WEEKS - 1,
-        ticks,
-        label: t('health.bodyAge.trail.chart.building', { counted: view.counted, total: TRAIL_MIN_WEEKS }),
-      };
+      const newestFits = newest !== undefined && roomBetween(newestSlot, end, slots);
+      if (first !== undefined && newestSlot > 0 && (!newestFits || roomBetween(0, newestSlot, slots))) ticks.push({ slot: 0, text: dayMonth(first.day, language), strong: false, end: false });
+      if (newest !== undefined && newestFits) ticks.push({ slot: newestSlot, text: newest.day === today ? thisWeek : dayMonth(newest.day, language), strong: true, end: false });
+      if (view.from !== null) ticks.push({ slot: end, text: dayMonth(view.from, language), strong: false, end: true });
+      return { slots, values, ghostTo: end, ticks, label };
     }
   }
 }
@@ -174,7 +182,7 @@ export function TrailCard({ view, pace, today, onInfo, onBlood }: CardProps) {
       ? t('health.bodyAge.trail.span.building', { counted: view.counted, total: TRAIL_MIN_WEEKS })
       : view.state === 'no-age'
         ? t('health.bodyAge.trail.span.no-age')
-        : t(`health.bodyAge.trail.span.${view.state}`, { weeks: TRAIL_WEEKS });
+        : t(`health.bodyAge.trail.span.${view.state}`, { weeks: view.state === 'ready' ? view.spanWeeks : TRAIL_WEEKS });
   const format = (value: number): string => formatNumber(value, 1, language);
   return (
     <Card testID="body-age-trail">
@@ -195,11 +203,10 @@ export function TrailCard({ view, pace, today, onInfo, onBlood }: CardProps) {
         </AppText>
       </View>
       <Headline view={view} text={text} />
-      <View style={{ gap: spacing.xs }}>
-        <AppText variant="caption" muted style={{ fontWeight: '600' }}>
-          {t('health.bodyAge.trail.axis')}
-        </AppText>
-        <TrailChart
+      <TrailChart
+          title={t('health.bodyAge.trail.axis')}
+          titleBelowZero={t('health.bodyAge.trail.axisBelow')}
+          zeroLabel={t('health.bodyAge.trail.zero')}
           slots={chart.slots}
           values={chart.values}
           ghostTo={chart.ghostTo}
@@ -210,7 +217,6 @@ export function TrailCard({ view, pace, today, onInfo, onBlood }: CardProps) {
           label={chart.label}
           testID="body-age-trail-chart"
         />
-      </View>
       <AppText variant="label" muted testID="body-age-trail-note">
         {noteFor(view, text)}
       </AppText>

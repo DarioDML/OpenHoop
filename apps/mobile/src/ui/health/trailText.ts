@@ -70,7 +70,7 @@ export function wasText(then: number, now: number, text: TrailText): string {
 export function trailPill(view: TrailView, { t }: TrailText): string {
   switch (view.state) {
     case 'ready':
-      return t('health.bodyAge.trail.pill.ready', { direction: t(`health.bodyAge.trail.direction.${view.direction}`), weeks: TRAIL_WEEKS });
+      return t('health.bodyAge.trail.pill.ready', { direction: t(`health.bodyAge.trail.direction.${view.direction}`), weeks: view.spanWeeks });
     case 'building':
       return t('health.bodyAge.trail.pill.building', { counted: view.counted, total: TRAIL_MIN_WEEKS });
     case 'paused':
@@ -98,22 +98,34 @@ export function bloodChange(pace: Extract<PaceOfAging, { ok: true }>): BloodChan
 export function bloodRow(pace: PaceOfAging, { t, language }: TrailText): string {
   if (!pace.ok) return t(`health.bodyAge.blood.reason.${pace.reason}`, { days: PACE_MIN_DAYS, draws: pace.draws });
   const change = bloodChange(pace);
-  const values = { change: rounded(change.change, language), passed: formatNumber(change.passed, 1, language), from: change.from.day, to: change.to.day };
-  return t(change.change < 0 && !isNone(change.change) ? 'health.bodyAge.blood.row.fell' : 'health.bodyAge.blood.row.rose', values);
+  const way = bloodWay(change.change);
+  return t(`health.bodyAge.blood.row.${way}`, bloodValues(change, language));
+}
+
+type BloodWay = 'rose' | 'fell' | 'same';
+
+function bloodWay(change: number): BloodWay {
+  if (isNone(change)) return 'same';
+  return change < 0 ? 'fell' : 'rose';
+}
+
+function bloodValues(change: BloodChange, language: Language): Record<'change' | 'passed' | 'from' | 'to', string> {
+  return { change: rounded(change.change, language), passed: formatNumber(change.passed, 1, language), from: change.from.day, to: change.to.day };
 }
 
 export function bloodResult(change: BloodChange, { t, language }: TrailText): string {
-  const fell = change.change < 0 && !isNone(change.change);
-  const values = { change: rounded(change.change, language), passed: formatNumber(change.passed, 1, language), from: change.from.day, to: change.to.day };
-  const said = t(fell ? 'health.bodyAge.blood.text.fell' : 'health.bodyAge.blood.text.rose', values);
+  const way = bloodWay(change.change);
+  const said = t(`health.bodyAge.blood.text.${way}`, bloodValues(change, language));
+  if (way === 'same') return said;
   const shown = (value: number): number => Number(value.toFixed(1));
-  const compare = fell
-    ? 'health.bodyAge.blood.compare.fell'
-    : shown(change.change) === shown(change.passed)
-      ? 'health.bodyAge.blood.compare.same'
-      : change.change < change.passed
-        ? 'health.bodyAge.blood.compare.slower'
-        : 'health.bodyAge.blood.compare.faster';
+  const compare =
+    way === 'fell'
+      ? 'health.bodyAge.blood.compare.fell'
+      : shown(change.change) === shown(change.passed)
+        ? 'health.bodyAge.blood.compare.same'
+        : change.change < change.passed
+          ? 'health.bodyAge.blood.compare.slower'
+          : 'health.bodyAge.blood.compare.faster';
   return `${said} ${t(compare)}`;
 }
 

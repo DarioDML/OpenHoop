@@ -3,7 +3,7 @@ import type { DayRecord } from '@openhoop/core';
 import { addDays } from '@/data/derived';
 import { latestEffectiveAge } from '@/data/effectiveAgeDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
-import { TRAIL_MIN_WEEKS, TRAIL_STEADY_YEARS, TRAIL_WEEKS, bodyAgeTrail, trailDirection } from '@/data/trailDerived';
+import { TRAIL_MIN_WEEKS, TRAIL_STEADY_YEARS, TRAIL_WEEKS, bodyAgeTrail, trailDirection, trailMove } from '@/data/trailDerived';
 import type { Profile } from '@/data/types';
 import { todayIso } from '@/lib/format';
 
@@ -40,13 +40,30 @@ describe('direction of the body age', () => {
     expect(trailDirection(-TRAIL_STEADY_YEARS)).toBe('older');
   });
 
+  it('decides on the change as it is shown, rounded to one decimal', () => {
+    expect(trailMove(2.0, 2.25)).toBe(0.3);
+    expect(trailDirection(trailMove(2.0, 2.25))).toBe('younger');
+    expect(trailMove(2.0, 2.27)).toBe(0.3);
+    expect(trailDirection(trailMove(2.0, 2.27))).toBe('younger');
+    expect(trailMove(2.0, 2.34)).toBe(0.3);
+    expect(trailDirection(trailMove(2.0, 2.34))).toBe('younger');
+    expect(2.3 - 2.0).toBeLessThan(0.3);
+    expect(trailMove(2.0, 2.3)).toBe(0.3);
+    expect(trailDirection(trailMove(2.0, 2.3))).toBe('younger');
+    expect(trailMove(2.25, 2.0)).toBe(-0.3);
+    expect(trailDirection(trailMove(2.27, 2.0))).toBe('older');
+    expect(trailMove(2.0, 2.24)).toBe(0.2);
+    expect(trailDirection(trailMove(2.0, 2.24))).toBe('steady');
+  });
+
   it('heads younger when the steps of the last weeks are higher than twelve weeks ago', () => {
     const days = history(130, (ago) => (ago > 60 ? 5000 : 9500));
     const view = bodyAgeTrail(request(days));
     if (view.state !== 'ready') throw new Error(`expected a trail, got ${view.state}`);
     expect(view.weeks).toHaveLength(TRAIL_WEEKS);
     expect(view.direction).toBe('younger');
-    expect(view.moved).toBeCloseTo(view.now.younger - view.then.younger, 12);
+    expect(view.moved).toBe(trailMove(view.then.younger, view.now.younger));
+    expect(view.moved).toBeCloseTo(view.now.younger - view.then.younger, 1);
     expect(view.moved).toBeGreaterThan(1);
     expect(view.spanWeeks).toBe(TRAIL_WEEKS - 1);
     expect(view.now.day).toBe(today);

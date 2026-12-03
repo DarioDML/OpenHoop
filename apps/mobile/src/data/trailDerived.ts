@@ -67,6 +67,13 @@ export function trailDirection(moved: number): TrailDirection {
   return 'steady';
 }
 
+// The direction is read from the change as it is shown, one decimal, so the number and the word never disagree.
+export function trailMove(then: number, now: number): number {
+  const change = now - then;
+  const shown = Number(Math.abs(change).toFixed(1));
+  return shown === 0 ? 0 : Math.sign(change) * shown;
+}
+
 export function bodyAgeTrail(request: ExposureRequest): TrailView {
   const weeks = Array.from({ length: TRAIL_WEEKS }, (_, i) => weekAt(request, TRAIL_WEEKS - 1 - i));
   if (latestEffectiveAge(request).ageYears === null) return { state: 'no-age', weeks };
@@ -78,7 +85,7 @@ export function bodyAgeTrail(request: ExposureRequest): TrailView {
     const needed = TRAIL_MIN_WEEKS - counted.length;
     return { state: 'building', weeks, counted: counted.length, needed, from: counted.length === 0 ? null : addDays(request.today, needed * WEEK_DAYS) };
   }
-  const moved = now.younger - then.younger;
+  const moved = trailMove(then.younger, now.younger);
   const spanWeeks = Math.round((Date.parse(`${now.day}T00:00:00Z`) - Date.parse(`${then.day}T00:00:00Z`)) / 86_400_000 / WEEK_DAYS);
   return { state: 'ready', weeks, direction: trailDirection(moved), moved, then: { day: then.day, younger: then.younger }, now: { day: now.day, younger: now.younger }, spanWeeks, movers: movers(then, now) };
 }

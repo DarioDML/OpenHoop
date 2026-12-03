@@ -9,6 +9,7 @@ import { bodyAgeTrail } from '@/data/trailDerived';
 import type { Profile } from '@/data/types';
 import { defaultUserData, type UserData } from '@/data/userData';
 import { todayIso } from '@/lib/format';
+import { dayMonth } from '@/ui/load/trendText';
 
 import { FIXTURE_NOW, withAppData } from './support/appData';
 
@@ -71,6 +72,12 @@ const YOUNGER = history(130, (ago) => (ago > 60 ? 5000 : 9500));
 const STEADY = history(130, () => 7000);
 const OLDER = history(130, (ago) => (ago > 40 ? 9500 : 4500));
 
+function spanOf(days: readonly DayRecord[]): number {
+  const view = bodyAgeTrail({ days, profile: PROFILE, sessions: [], today });
+  if (view.state !== 'ready') throw new Error(`expected a trail, got ${view.state}`);
+  return view.spanWeeks;
+}
+
 describe('Trail card', () => {
   beforeEach(() => {
     mockPush.mockClear();
@@ -85,8 +92,8 @@ describe('Trail card', () => {
     expect(screen.getByTestId('body-age-trail-word')).toHaveTextContent('Heading younger');
     expect(screen.getByTestId('body-age-trail-number')).toHaveTextContent(`${Math.abs(view.moved).toFixed(1)} years`);
     expect(screen.getByTestId('body-age-trail-sub')).toHaveTextContent(`younger, set against your own age, than ${view.spanWeeks} weeks ago.`, { exact: false });
-    expect(screen.getByTestId('body-age-trail-span')).toHaveTextContent('12 weeks');
-    expect(screen.getByTestId('body-age-trail-pill-text')).toHaveTextContent('Heading younger · 12 weeks');
+    expect(screen.getByTestId('body-age-trail-span')).toHaveTextContent(`${view.spanWeeks} weeks`);
+    expect(screen.getByTestId('body-age-trail-pill-text')).toHaveTextContent(`Heading younger · ${view.spanWeeks} weeks`);
     expect(screen.getByTestId('body-age-trail-mover-activity')).toHaveTextContent(/Activity.*Counted .*, now .*younger/);
     expect(screen.getByText(`What moved it · ${view.spanWeeks} weeks`)).toBeTruthy();
     expect(screen.getByTestId('body-age-trail-note')).toHaveTextContent(/One point a week/);
@@ -110,13 +117,13 @@ describe('Trail card', () => {
     await show(STEADY);
     expect(screen.getByTestId('body-age-trail-word')).toHaveTextContent('Holding steady');
     expect(screen.getByTestId('body-age-trail-sub')).toHaveTextContent(/Less than 0\.3 years either way counts as steady/);
-    expect(screen.getByTestId('body-age-trail-pill-text')).toHaveTextContent('Holding steady · 12 weeks');
+    expect(screen.getByTestId('body-age-trail-pill-text')).toHaveTextContent(`Holding steady · ${spanOf(STEADY)} weeks`);
   });
 
   it('heads older in the same colour as younger', async () => {
     await show(OLDER);
     expect(screen.getByTestId('body-age-trail-word')).toHaveTextContent('Heading older');
-    expect(screen.getByTestId('body-age-trail-pill-text')).toHaveTextContent('Heading older · 12 weeks');
+    expect(screen.getByTestId('body-age-trail-pill-text')).toHaveTextContent(`Heading older · ${spanOf(OLDER)} weeks`);
     expect(screen.getByTestId('body-age-trail-sub')).toHaveTextContent(/older, set against your own age/);
   });
 
@@ -130,6 +137,15 @@ describe('Trail card', () => {
     expect(screen.getByTestId('body-age-trail-when')).toHaveTextContent(`From ${formatLongDay(addDays(today, 14), 'en')}`, { exact: false });
     expect(screen.getByTestId('body-age-trail-pill-text')).toHaveTextContent('Trail · 4 of 6 weeks');
     expect(screen.queryByTestId('body-age-trail-moved')).toBeNull();
+  });
+
+  it('builds up from two counted weeks with This week and the end date apart, and no first date crowding them', async () => {
+    await show(history(26, () => 8000));
+    expect(screen.getByTestId('body-age-trail-span')).toHaveTextContent('2 of 6 weeks');
+    await fireEvent(screen.getByTestId('body-age-trail-chart-plot'), 'layout', { nativeEvent: { layout: { width: 288, height: 210, x: 0, y: 0 } } });
+    expect(screen.getByText('This week', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText(dayMonth(addDays(today, 28), 'en'), { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText(dayMonth(addDays(today, -7), 'en'), { includeHiddenElements: true })).toBeNull();
   });
 
   it('builds up without a date until two weeks of wear', async () => {
@@ -164,7 +180,7 @@ describe('Trail card', () => {
   it('reads naturally in Dutch', async () => {
     await show(YOUNGER, PROFILE, [], 'nl');
     expect(screen.getByTestId('body-age-trail-word')).toHaveTextContent('Richting jonger');
-    expect(screen.getByTestId('body-age-trail-pill-text')).toHaveTextContent('Richting jonger · 12 weken');
+    expect(screen.getByTestId('body-age-trail-pill-text')).toHaveTextContent(`Richting jonger · ${spanOf(YOUNGER)} weken`);
     expect(screen.getByText('Spoor')).toBeTruthy();
   });
 });
