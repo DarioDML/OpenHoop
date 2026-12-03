@@ -1,4 +1,4 @@
-import type { ActiveMinutes, HrrEvent, HrvTrendStatus, LoadTrendState, OffNightCheck, OffNightLevel, OffNightSignal, SleepStage, SleepStateRun, StageTotals, StressDay, WorkoutTrigger } from '@openhoop/analytics';
+import type { ActiveMinutes, HrrEvent, HrvTrendStatus, LoadTrendState, OffNightCheck, OffNightLevel, OffNightSignal, SleepStage, SleepStateRun, StageTotals, StressDay, WorkoutKind, WorkoutTrigger } from '@openhoop/analytics';
 import type { SignalRows } from '../signals';
 import type { EncodedChunk } from './chunkCodec';
 
@@ -145,6 +145,7 @@ export interface WorkoutRecord {
   label: string | null;
   trigger?: WorkoutTrigger;
   possible?: boolean;
+  kind?: WorkoutKind;
 }
 
 export interface LoadTrendRecord {

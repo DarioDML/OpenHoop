@@ -25,6 +25,15 @@ import type { ZoneFloors } from './zones';
  * 10 minutes but that has a cadence piece needed the steps and is `hr+cadence`. Otherwise brisk cadence on at least
  * half its minutes gives `hr+cadence`, median wrist motion at least twice the day's awake median and at least
  * 0.015 g gives `hr+motion`, and heart rate alone is `hr`, a possible workout for the user to confirm.
+ *
+ * Version 4 adds a kind from the per-minute step cadence over the bout's whole minutes that have a step count. When at
+ * least 60 % of those minutes are at a running cadence the bout is `running`; when at least 60 % are brisk walking
+ * (at least 100 steps a minute, below the running line) it is `walking`; otherwise, or with fewer than 10 such minutes,
+ * or for a possible workout, it has no kind. Tudor-Locke 2018 puts moderate walking at 100 and vigorous walking at
+ * about 130 steps a minute and gives no running threshold. The running line of 140 steps a minute is our own choice:
+ * it sits above vigorous walking, which brisk walkers rarely pass, and below ordinary running cadence, which sits
+ * well above it. The 60 % share is also our own choice, so a walk with a short jog or a run with walking breaks takes
+ * the kind that filled it, and a bout that is half one and half the other gets none.
  */
 
 export const WORKOUT_MIN_S = 600;
@@ -35,8 +44,11 @@ export const WORKOUT_MOTION_RATIO = 2;
 export const WORKOUT_MOTION_FLOOR_G = 0.015;
 export const WORKOUT_MERGE_GAP_S = 300;
 export const WORKOUT_ACTIVE_SHARE = 0.6;
+export const WORKOUT_RUN_SPM = 140;
+export const WORKOUT_KIND_SHARE = 0.6;
 
 const MINUTE_S = 60;
+const WORKOUT_KIND_MIN_MINUTES = WORKOUT_MIN_S / MINUTE_S;
 
 export interface Workout {
   start: number;
@@ -48,9 +60,12 @@ export interface Workout {
 
 export type WorkoutTrigger = 'hr+cadence' | 'hr+motion' | 'hr' | 'cadence';
 
+export type WorkoutKind = 'running' | 'walking';
+
 export interface WorkoutV2 extends Workout {
   trigger: WorkoutTrigger;
   possible: boolean;
+  kind: WorkoutKind | null;
 }
 
 interface Span {
@@ -150,6 +165,17 @@ function briskShare(rows: readonly Sample[], start: number, end: number): number
   const cadence = minuteCadence(rows, start, end + 1);
   if (cadence.length === 0) return 0;
   return cadence.filter((spm) => spm !== null && spm >= CADENCE_BRISK_SPM).length / cadence.length;
+}
+
+function kindOf(rows: readonly Sample[], start: number, end: number): WorkoutKind | null {
+  const whole = Math.floor((end - start + 1) / MINUTE_S);
+  const measured = minuteCadence(rows, start, start + whole * MINUTE_S).filter((spm): spm is number => spm !== null);
+  if (measured.length < WORKOUT_KIND_MIN_MINUTES) return null;
+  const running = measured.filter((spm) => spm >= WORKOUT_RUN_SPM).length;
+  const walking = measured.filter((spm) => spm >= CADENCE_BRISK_SPM && spm < WORKOUT_RUN_SPM).length;
+  if (running >= WORKOUT_KIND_SHARE * measured.length) return 'running';
+  if (walking >= WORKOUT_KIND_SHARE * measured.length) return 'walking';
+  return null;
 }
 
 function cadenceRuns(rows: readonly Sample[], sleepSpans: readonly Span[]): Span[] {
@@ -272,7 +298,8 @@ export function detectWorkoutsV2(
         const moving = motion !== null && awakeMedian !== null && motion >= WORKOUT_MOTION_RATIO * awakeMedian && motion >= WORKOUT_MOTION_FLOOR_G;
         trigger = moving ? 'hr+motion' : 'hr';
       }
-      out.push({ ...w, trigger, possible: trigger === 'hr' });
+      const possible = trigger === 'hr';
+      out.push({ ...w, trigger, possible, kind: possible ? null : kindOf(rows, start, end) });
     }
   }
   return out.sort((a, b) => a.start - b.start);

@@ -83,8 +83,18 @@ export { CADENCE_BRISK_SPM, CADENCE_VIGOROUS_SPM, STEP_MODULUS, STEP_WRAP_MAX, c
 export type { StepSample } from './cadence';
 export { ZONE_EDGES_PERCENT, ZONE_FLOOR_MAX_BPM, ZONE_FLOOR_MIN_BPM, hrrZoneFloors, isZoneFloors, zoneSeconds } from './zones';
 export type { ZoneFloors, ZoneSeconds } from './zones';
-export { WORKOUT_ACTIVE_SHARE, WORKOUT_CADENCE_SHARE, WORKOUT_MERGE_GAP_S, WORKOUT_MOTION_FLOOR_G, WORKOUT_MOTION_RATIO, detectWorkouts, detectWorkoutsV2 } from './workouts';
-export type { Workout, WorkoutTrigger, WorkoutV2 } from './workouts';
+export {
+  WORKOUT_ACTIVE_SHARE,
+  WORKOUT_CADENCE_SHARE,
+  WORKOUT_KIND_SHARE,
+  WORKOUT_MERGE_GAP_S,
+  WORKOUT_MOTION_FLOOR_G,
+  WORKOUT_MOTION_RATIO,
+  WORKOUT_RUN_SPM,
+  detectWorkouts,
+  detectWorkoutsV2,
+} from './workouts';
+export type { Workout, WorkoutKind, WorkoutTrigger, WorkoutV2 } from './workouts';
 export {
   ACTIVE_HRR_FRACTION,
   ENERGY_AGE_RANGE,
