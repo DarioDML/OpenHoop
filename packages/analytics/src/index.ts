@@ -210,6 +210,34 @@ export type {
 } from './healthspan';
 export { PHENO_AGE, fitnessAge, fitnessAgeAt, fitnessAnchors, phenotypicAge } from './bodyAge';
 export type { FitnessAge, FitnessAgePoint, FitnessAnchor, PhenoAgeEstimate, PhenoAgeInputs, PhenoAgeReason, PhenoAgeResult } from './bodyAge';
+export {
+  EFFECTIVE_MIN_EXPOSURES,
+  EXPOSURE_IDS,
+  RESTING_HR_HAZARD,
+  SLEEP_CURVE,
+  SLEEP_REFERENCE_H,
+  SRI_CURVE,
+  SRI_REFERENCE,
+  STEPS_CURVE,
+  STEPS_REFERENCE,
+  STRENGTH_CURVE,
+  STRENGTH_REFERENCE_HR,
+  WEIGHTED_MINUTES_CURVE,
+  WEIGHTED_MINUTES_REFERENCE,
+  YEARS_PER_LN_HAZARD,
+  activityYears,
+  effectiveAge,
+  exposureYears,
+  hazardAt,
+  restingHrYears,
+  sleepYears,
+  sriYears,
+  stepsYears,
+  strengthYears,
+  weightedMinutesYears,
+  yearsFor,
+} from './effectiveAge';
+export type { ActivityBasis, EffectiveAgeResult, ExposureId, ExposureInputs, ExposureYears, HazardPoint } from './effectiveAge';
 export { SLEEP_STAGES, STAGE_EPOCH_S, STAGE_MIN_COVERAGE, STAGE_VALIDATION, classifyRecentStages, classifyStages, stageTrace } from './stages';
 export type { RecentStageEpoch, SleepStage, StageEpoch, StageProbabilities, StageSpan, StageTotals, StageTrace, StagedNight } from './stages';
 export { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, repPeriodS, wristMovementG } from './strengthMotion';
