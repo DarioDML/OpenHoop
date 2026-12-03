@@ -48,13 +48,17 @@ function weekAt(request: ExposureRequest, weeksAgo: number): TrailWeek {
   return { day, younger: view.result.ok && counted ? -view.result.years : null, exposures: view.result.exposures };
 }
 
-function movers(then: TrailWeek, now: TrailWeek): TrailMover[] {
+export function trailChanges(then: TrailWeek, now: TrailWeek): TrailMover[] {
   const out: TrailMover[] = [];
   for (const to of now.exposures) {
     const from = then.exposures.find((e) => e.id === to.id);
     if (from !== undefined) out.push({ id: to.id, from: from.years, to: to.years, change: to.years - from.years });
   }
-  return out.sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, TRAIL_MOVERS);
+  return out.sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+}
+
+function movers(then: TrailWeek, now: TrailWeek): TrailMover[] {
+  return trailChanges(then, now).slice(0, TRAIL_MOVERS);
 }
 
 export function trailDirection(moved: number): TrailDirection {

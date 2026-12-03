@@ -268,7 +268,7 @@ const DATA: Readonly<Record<number, Places>> = {
   71: { '/strength': ['/strength/summary>summary-hr-avg', '/strength/summary>summary-hr-max'] },
   72: { '/strength': ['template-edit-7', 'template-start-7'] },
   73: { '/health/vo2max': ['vo2-card', 'vo2-scale'], '/health': ['health-row-vo2max'], '/health/body-age': ['body-age-contrib-vo2max'] },
-  74: { '/health/body-age': ['body-age-cloud', 'body-age-pace', 'body-age-fitness', 'body-age-pheno'], '/health': ['health-row-body-age'], '/you': ['profile-body-age'] },
+  74: { '/health/body-age': ['body-age-cloud', 'body-age-trail', 'body-age-fitness', 'body-age-pheno'], '/health': ['health-row-body-age'], '/you': ['profile-body-age'] },
   75: { '/health/body-age': CONTRIBUTORS },
   76: { '/health/body-age': PILLARS },
   77: { '/health/body-composition': ['body-latest', 'body-chart'], '/health': ['health-row-body'], '/you': ['setting-row-weight'], '/health/report': ['report-average-weight'] },
