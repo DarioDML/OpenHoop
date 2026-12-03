@@ -58,12 +58,12 @@ describe('body age summary', () => {
   const today = todayIso(FIXTURE_NOW);
 
   it('asks for a birth date first and for a week of days after that', () => {
-    expect(bodyAgeSummary(days, [], { birthYear: null, maxHeartRate: null }, [], today)).toEqual({ kind: 'missing', reason: 'noAge' });
-    expect(bodyAgeSummary([], [], { birthYear: 1990, maxHeartRate: null }, [], today)).toEqual({ kind: 'missing', reason: 'tooFew' });
+    expect(bodyAgeSummary(days, [], { birthYear: null, maxHeartRate: null }, [], [], today)).toEqual({ kind: 'missing', reason: 'noAge' });
+    expect(bodyAgeSummary([], [], { birthYear: 1990, maxHeartRate: null }, [], [], today)).toEqual({ kind: 'missing', reason: 'tooFew' });
   });
 
   it('gives an age from the last four weeks when the age is known', () => {
-    expect(bodyAgeSummary(days, [], { birthYear: 1990, maxHeartRate: null }, [], today)).toMatchObject({ kind: 'value', source: 'effective', ageYears: 36 });
+    expect(bodyAgeSummary(days, [], { birthYear: 1990, maxHeartRate: null }, [], [], today)).toMatchObject({ kind: 'value', source: 'effective', ageYears: 36 });
   });
 });
 

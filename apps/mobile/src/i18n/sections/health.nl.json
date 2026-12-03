@@ -433,7 +433,7 @@
   "health.contrib.steps.source": "Paluch et al., Lancet Public Health 2022;7:e219-e228: over 15 studies vlakte het lagere sterfterisico af rond 6.000–8.000 stappen per dag vanaf 60 jaar en 8.000–10.000 onder 60.",
   "health.contrib.strength": "Krachtdagen",
   "health.contrib.strength.advice": "Twee sessies per week die alle grote spiergroepen trainen, halen het advies van de WHO. Oefeningen met je eigen gewicht tellen mee.",
-  "health.contrib.strength.source": "WHO 2020: spierversterkende activiteit op 2 of meer dagen per week. Geteld uit de krachtsessies die je in OpenHoop logt.",
+  "health.contrib.strength.source": "WHO 2020: spierversterkende activiteit op 2 of meer dagen per week. Geteld uit de krachtsessies die je in OpenHoop logt en de activiteiten die je toevoegt of op Krachttraining zet; tijd die in beide staat telt één keer.",
   "health.contrib.strengthMinutes": "Ongeveer {value} minuten krachttraining per week",
   "health.contrib.target.age-out-of-range": "Geen referentiewaarden voor je leeftijd",
   "health.contrib.target.no-age": "Vul je geboortejaar in om het doel voor je leeftijd te zien",

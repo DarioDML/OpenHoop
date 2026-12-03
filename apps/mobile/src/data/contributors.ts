@@ -1,10 +1,10 @@
 import { PILLAR_MIN_NIGHTS } from '@openhoop/analytics';
 import type { ExposureId } from '@openhoop/analytics';
-import type { BodyMeasurement, DayRecord, StrengthSession } from '@openhoop/core';
+import type { ActivityRow, BodyMeasurement, DayRecord, StrengthSession } from '@openhoop/core';
 
 import { sortMeasurements } from './bodyComposition';
 import { addDays, mean } from './derived';
-import { isFullDay, latestEffectiveAge, strengthMinutesPerWeek, type EffectiveAgeView } from './effectiveAgeDerived';
+import { isFullDay, latestEffectiveAge, strengthDays, strengthMinutesPerWeek, type EffectiveAgeView } from './effectiveAgeDerived';
 import { ageOnDay, healthspanPillars, latestVo2 } from './healthspanDerived';
 import type { Profile } from './types';
 import type { UserData } from './userData';
@@ -57,6 +57,7 @@ export interface ContributorInput {
   profile: Profile;
   sex: UserData['sex'];
   sessions: readonly StrengthSession[];
+  activities: readonly ActivityRow[];
   bodyMeasurements: readonly BodyMeasurement[];
   today: string;
   observedMaxHr?: number | null;
@@ -102,13 +103,13 @@ function zoneMinutesPerWeek(id: ContributorId, days: readonly DayRecord[], zones
 
 function strength(input: ContributorInput): Uncounted {
   const from = addDays(input.today, -CONTRIBUTOR_WINDOW_DAYS);
-  const logged = input.sessions.filter((s) => s.endedAt !== null && s.day < input.today);
-  const done = logged.filter((s) => s.day >= from);
+  const logged = strengthDays(input);
+  const done = logged.filter((d) => d.day >= from);
   const target: ContributorTarget = { kind: 'range', low: WHO_STRENGTH_DAYS, high: null, basis: 'adults' };
   if (logged.length === 0) return build('strength', null, 0, target, null, 'no-sessions');
-  const activeDays = new Set(done.map((s) => s.day)).size;
-  const seconds = done.reduce((sum, s) => sum + Math.max(0, (s.endedAt ?? s.startedAt) - s.startedAt), 0);
-  return build('strength', activeDays / WEEKS, activeDays, target, null, 'no-sessions', strengthMinutesPerWeek(input.sessions, input.today).minutes ?? seconds / 60 / WEEKS);
+  const activeDays = done.filter((d) => d.started).length;
+  const seconds = done.reduce((sum, d) => sum + d.seconds, 0);
+  return build('strength', activeDays / WEEKS, activeDays, target, null, 'no-sessions', strengthMinutesPerWeek(input, logged).minutes ?? seconds / 60 / WEEKS);
 }
 
 function steps(days: readonly DayRecord[], age: number | null): Uncounted {

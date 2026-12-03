@@ -44,11 +44,11 @@ function bodyAgeValue(summary: BodyAgeSummary, language: Language): string | nul
 }
 
 export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileStats }) {
-  const { days, userData, profile, device, labResults, strength } = useAppData();
+  const { days, userData, profile, device, labResults, strength, activities } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const initial = initialOf(userData.name);
-  const bodyAge = bodyAgeSummary(days, labResults, profile, strength.sessions, todayIso(new Date(Date.now())));
+  const bodyAge = bodyAgeSummary(days, labResults, profile, strength.sessions, activities, todayIso(new Date(Date.now())));
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const since = stats.memberSince ? t('profile.since', { month: formatMonthYear(stats.memberSince, language) }) : null;
   const band = device.model ? t('profile.band', { model: device.model }) : null;

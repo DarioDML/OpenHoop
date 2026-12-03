@@ -1,4 +1,4 @@
-import type { BandModel, BodyMeasurement, CycleData, DayRecord, EcgSummary, LabResult, StrengthSession } from '@openhoop/core';
+import type { ActivityRow, BandModel, BodyMeasurement, CycleData, DayRecord, EcgSummary, LabResult, StrengthSession } from '@openhoop/core';
 
 import { currentBodyAge, yearsDifference, type BodyAgeHeadline } from '@/data/bodyAgeDerived';
 import { currentWeight } from '@/data/bodyComposition';
@@ -26,6 +26,7 @@ export interface HubInput {
   userData: UserData;
   labResults: readonly LabResult[];
   sessions: readonly StrengthSession[];
+  activities: readonly ActivityRow[];
   bodyMeasurements: readonly BodyMeasurement[];
   cycle: CycleData;
   ecgRecordings: readonly EcgSummary[];
@@ -55,7 +56,7 @@ export function bodyAgeMissing(headline: BodyAgeHeadline, t: TFunction): string 
 }
 
 function bodyAgeTile(input: HubInput, text: Text): HubTileText {
-  const headline = currentBodyAge({ days: input.days, profile: input.profile, sessions: input.sessions, today: input.today, labResults: input.labResults });
+  const headline = currentBodyAge({ days: input.days, profile: input.profile, sessions: input.sessions, activities: input.activities, today: input.today, labResults: input.labResults });
   if (headline.kind === 'age') return { value: formatNumber(headline.age, 1, text.language), caption: bodyAgeCaption(headline, text) };
   return { value: null, missing: text.t('health.hub.tile.noEstimate'), caption: bodyAgeCaption(headline, text) };
 }

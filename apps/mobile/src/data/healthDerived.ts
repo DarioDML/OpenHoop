@@ -1,4 +1,4 @@
-import type { DayRecord, Derived, LabResult, StrengthSession } from '@openhoop/core';
+import type { ActivityRow, DayRecord, Derived, LabResult, StrengthSession } from '@openhoop/core';
 import type { Href } from 'expo-router';
 
 import type { TranslationKey } from '@/i18n';
@@ -172,6 +172,7 @@ export interface CatalogueExtra {
   sex: UserData['sex'];
   labResults: readonly LabResult[];
   sessions: readonly StrengthSession[];
+  activities: readonly ActivityRow[];
   today: string;
   observedMaxHr?: number | null;
 }
@@ -239,7 +240,7 @@ export const CATALOGUE: readonly CatalogueItem[] = [
     href: '/health/body-age',
     read: (days, _weightKg, profile, extra) => {
       if (extra === undefined) return { kind: 'none' };
-      const headline = currentBodyAge({ days, profile, sessions: extra.sessions, today: extra.today, labResults: extra.labResults });
+      const headline = currentBodyAge({ days, profile, sessions: extra.sessions, activities: extra.activities, today: extra.today, labResults: extra.labResults });
       if (headline.kind === 'age') return { kind: 'number', value: headline.age, decimals: 1, unitKey: 'health.bodyAge.years', noteKey: `health.bodyAge.sourceShort.${headline.source}` };
       return { kind: 'none', reasonKey: `health.bodyAge.none.${headline.reason}` };
     },

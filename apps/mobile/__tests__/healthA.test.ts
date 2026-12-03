@@ -1,4 +1,4 @@
-import type { BodyMeasurement, DayRecord, LabResult, StrengthSession } from '@openhoop/core';
+import type { ActivityRow, BodyMeasurement, DayRecord, LabResult, StrengthSession } from '@openhoop/core';
 
 import { PACE_MIN_DAYS, bodyAgeHeadline, currentBodyAge, fractionalAge, latestPhenoAge, paceFromLabs, paceOfAging, phenoAgeHistory, yearsDifference } from '@/data/bodyAgeDerived';
 import { CONTRIBUTOR_IDS, CONTRIBUTOR_WINDOW_DAYS, STEPS_TARGET, bodyAgeContributors, contributorById, contributorScale, statusFor, type ContributorInput } from '@/data/contributors';
@@ -8,6 +8,7 @@ import { createFixtureDays } from '@/data/fixtureSource';
 import { FITNESS_LEVELS, fitnessLevel, scalePosition } from '@/data/healthspanDerived';
 import { bucketSpo2, hrStats, nearestPoint, pointsIn, restingSeries, tabWindows, windowSpan } from '@/data/heartRateView';
 import type { Profile } from '@/data/types';
+import { dayStartUnix } from '@/data/weeklyPlan';
 import { translate } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { contributorSource, contributorStatus, contributorTone, zoneTone } from '@/ui/health/contributorText';
@@ -39,11 +40,11 @@ function panel(day: string, firstId: number, patch: Record<string, number> = {})
 }
 
 function input(overrides: Partial<ContributorInput> = {}): ContributorInput {
-  return { days, profile: PROFILE, sex: 'male', sessions: [], bodyMeasurements: [], today, ...overrides };
+  return { days, profile: PROFILE, sex: 'male', sessions: [], activities: [], bodyMeasurements: [], today, ...overrides };
 }
 
 describe('body age headline', () => {
-  const request = { days, profile: BORN, sessions: [], today };
+  const request = { days, profile: BORN, sessions: [], activities: [], today };
 
   it('is the effective age when enough of the last four weeks can be counted', () => {
     const effective = latestEffectiveAge(request);
@@ -65,8 +66,8 @@ describe('body age headline', () => {
   });
 
   it('says why there is no body age', () => {
-    expect(currentBodyAge({ days, profile: NO_AGE, sessions: [], today, labResults: [] })).toEqual({ kind: 'none', reason: 'no-age' });
-    expect(currentBodyAge({ days: [], profile: PROFILE, sessions: [], today, labResults: [] })).toEqual({ kind: 'none', reason: 'too-few' });
+    expect(currentBodyAge({ days, profile: NO_AGE, sessions: [], activities: [], today, labResults: [] })).toEqual({ kind: 'none', reason: 'no-age' });
+    expect(currentBodyAge({ days: [], profile: PROFILE, sessions: [], activities: [], today, labResults: [] })).toEqual({ kind: 'none', reason: 'too-few' });
     const rows = bodyAgeContributors(input({ profile: NO_AGE }));
     expect(rows.find((c) => c.id === 'sleepHours')?.count).toEqual({ kind: 'missing', reason: 'no-age' });
     expect(rows.find((c) => c.id === 'vo2max')?.count).toEqual({ kind: 'excluded', reason: 'in-resting-hr' });
@@ -165,8 +166,65 @@ describe('body age contributors', () => {
     expect(contributorById(input({ days: few }), 'sleepHours')).toMatchObject({ value: null, reason: 'needs-nights' });
   });
 
+  const tz = days[days.length - 1]?.tzOffsetS ?? 0;
+  const session = (id: number, day: string): StrengthSession => {
+    const startedAt = dayStartUnix(day, tz) + 10 * 3600;
+    return { id, templateId: null, name: 'Push', day, startedAt, endedAt: startedAt + 45 * 60, sessionRpe: null, exercises: [], sets: [] };
+  };
+  const workout = (id: number, day: string, over: Partial<ActivityRow> = {}): ActivityRow => {
+    const start = dayStartUnix(day, tz) + 18 * 3600;
+    return {
+      id,
+      deviceId: 1,
+      source: 'manual',
+      detectedStart: null,
+      type: 'strength',
+      start,
+      end: start + 45 * 60,
+      paused: [],
+      note: null,
+      deletedAt: null,
+      metrics: { activeS: 45 * 60, load: null, loadReason: null, zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: null, maxHr: null, hrSeconds: 0, activeMinutes: null },
+      createdAt: 1,
+      updatedAt: 1,
+      ...over,
+    };
+  };
+
+  it('counts strength workouts logged outside the tracker as strength days', () => {
+    const typed = contributorById(input({ activities: [workout(1, addDays(today, -2)), workout(2, addDays(today, -9), { source: 'auto', detectedStart: 1 })] }), 'strength');
+    expect(typed).toMatchObject({ measured: 2, reason: null, count: { kind: 'counted' } });
+    expect(typed.value).toBeCloseTo(2 / 4, 9);
+    expect(contributorById(input({ activities: [workout(1, addDays(today, -2), { type: 'running' }), workout(2, addDays(today, -3), { deletedAt: 1 })] }), 'strength')).toMatchObject({ value: null, reason: 'no-sessions', count: { kind: 'missing', reason: 'not-logged' } });
+    expect(contributorById(input({ activities: [workout(1, today)] }), 'strength')).toMatchObject({ value: null, reason: 'no-sessions' });
+  });
+
+  it('counts one strength day for a workout across midnight, with all its minutes', () => {
+    const start = dayStartUnix(addDays(today, -2), tz) - 600;
+    const late = contributorById(input({ activities: [workout(1, addDays(today, -3), { start, end: start + 1200 })] }), 'strength');
+    expect(late.measured).toBe(1);
+    expect(late.value).toBeCloseTo(1 / 4, 9);
+    expect(late.minutes).toBeCloseTo(20, 9);
+    const seconds = contributorById(input({ activities: [workout(1, addDays(today, -3), { start: start - 3000, end: start + 605 })] }), 'strength');
+    expect(seconds.measured).toBe(1);
+  });
+
+  it('counts a session and a workout on the same day and time once', () => {
+    const day = addDays(today, -2);
+    const lifted = session(1, day);
+    const both = contributorById(input({ sessions: [lifted], activities: [workout(2, day, { start: lifted.startedAt, end: lifted.endedAt ?? lifted.startedAt })] }), 'strength');
+    expect(both.measured).toBe(1);
+    expect(both.minutes).toBeCloseTo(45, 9);
+  });
+
+  it('moves the body age years of strength when a workout is typed as strength', () => {
+    const before = contributorById(input({ profile: BORN }), 'strength');
+    const after = contributorById(input({ profile: BORN, activities: [workout(1, addDays(today, -2)), workout(2, addDays(today, -5))] }), 'strength');
+    expect(before.count).toEqual({ kind: 'missing', reason: 'not-logged' });
+    expect(after.count.kind).toBe('counted');
+  });
+
   it('counts strength days per week against the WHO two days', () => {
-    const session = (id: number, day: string): StrengthSession => ({ id, templateId: null, name: 'Push', day, startedAt: 1000, endedAt: 1000 + 45 * 60, sessionRpe: null, exercises: [], sets: [] });
     const strength = contributorById(input({ sessions: [session(1, addDays(today, -2)), session(2, addDays(today, -9)), session(3, addDays(today, -40))] }), 'strength');
     expect(strength.value).toBeCloseTo(2 / 4, 9);
     expect(strength.minutes).toBeCloseTo(90 / 4, 9);

@@ -1,4 +1,4 @@
-import type { DayRecord, LabResult, StrengthSession } from '@openhoop/core';
+import type { ActivityRow, DayRecord, LabResult, StrengthSession } from '@openhoop/core';
 
 import { LOAD_DAY_MIN, READINESS_HIGH, currentRun } from './activityDerived';
 import { currentBodyAge } from './bodyAgeDerived';
@@ -7,8 +7,8 @@ import type { Profile } from './types';
 
 export type BodyAgeSummary = { kind: 'value'; value: number; ageYears: number | null; source: 'labs' | 'effective' } | { kind: 'missing'; reason: 'noAge' | 'tooFew' };
 
-export function bodyAgeSummary(days: readonly DayRecord[], labResults: readonly LabResult[], profile: Profile, sessions: readonly StrengthSession[], today: string): BodyAgeSummary {
-  const headline = currentBodyAge({ days, profile, sessions, today, labResults });
+export function bodyAgeSummary(days: readonly DayRecord[], labResults: readonly LabResult[], profile: Profile, sessions: readonly StrengthSession[], activities: readonly ActivityRow[], today: string): BodyAgeSummary {
+  const headline = currentBodyAge({ days, profile, sessions, activities, today, labResults });
   if (headline.kind === 'age') return { kind: 'value', value: headline.age, ageYears: headline.ownAge, source: headline.source === 'pheno' ? 'labs' : 'effective' };
   return { kind: 'missing', reason: headline.reason === 'no-age' ? 'noAge' : 'tooFew' };
 }

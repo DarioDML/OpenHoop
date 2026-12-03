@@ -1,15 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { LabResult } from '@openhoop/core';
+import type { ActivityRow, LabResult } from '@openhoop/core';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { PHENO_MARKERS, PHENO_WINDOW_DAYS, fitnessBand, latestFitnessAge, latestPhenoAge } from '@/data/bodyAgeDerived';
+import { addDays } from '@/data/derived';
 import { latestEffectiveAge } from '@/data/effectiveAgeDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { CATALOGUE } from '@/data/healthDerived';
 import { latestVo2 } from '@/data/healthspanDerived';
 import type { Profile } from '@/data/types';
 import { defaultUserData, type UserData } from '@/data/userData';
+import { dayStartUnix } from '@/data/weeklyPlan';
 import { todayIso } from '@/lib/format';
 import { CLOUD_CLEAR, cloudClearWidth, cloudDots } from '@/ui/health/DotCloud';
 
@@ -179,7 +181,7 @@ describe('Body age hero, trail and contributors', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('shows the age from the last four weeks in the hero and says on each row what it counts for', async () => {
-    const effective = latestEffectiveAge({ days, profile: PROFILE, sessions: [], today: todayIso(FIXTURE_NOW) });
+    const effective = latestEffectiveAge({ days, profile: PROFILE, sessions: [], activities: [], today: todayIso(FIXTURE_NOW) });
     if (!effective.result.ok) throw new Error('expected an effective age');
     jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
     await render(withAppData(<BodyAgeScreen />, 'en', { days, profile: PROFILE, userData: MAN, labResults: panel() }));
@@ -192,6 +194,37 @@ describe('Body age hero, trail and contributors', () => {
     expect(screen.getByTestId(activity?.basis === 'steps' ? 'body-age-contrib-moderateVigorous' : 'body-age-contrib-steps')).toHaveTextContent(/Not counted twice/);
     expect(screen.getByTestId('body-age-fitness')).toBeTruthy();
     expect(screen.getByTestId('body-age-pheno')).toBeTruthy();
+  });
+
+  it('counts activities set to strength training on the strength row and in the hero', async () => {
+    const today = todayIso(FIXTURE_NOW);
+    const tz = days[days.length - 1]?.tzOffsetS ?? 0;
+    const activities = [2, 5].map((ago, i): ActivityRow => {
+      const start = dayStartUnix(addDays(today, -ago), tz) + 18 * 3600;
+      return {
+        id: i + 1,
+        deviceId: 1,
+        source: 'manual',
+        detectedStart: null,
+        type: 'strength',
+        start,
+        end: start + 45 * 60,
+        paused: [],
+        note: null,
+        deletedAt: null,
+        metrics: { activeS: 45 * 60, load: null, loadReason: null, zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: null, maxHr: null, hrSeconds: 0, activeMinutes: null },
+        createdAt: 1,
+        updatedAt: 1,
+      };
+    });
+    const effective = latestEffectiveAge({ days, profile: PROFILE, sessions: [], activities, today });
+    if (!effective.result.ok) throw new Error('expected an effective age');
+    expect(effective.result.exposures.some((e) => e.id === 'strength')).toBe(true);
+    jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
+    await render(withAppData(<BodyAgeScreen />, 'en', { days, profile: PROFILE, userData: MAN, activities }));
+    expect(screen.getByTestId('body-age-value')).toHaveTextContent(effective.result.age.toFixed(1));
+    expect(screen.getByTestId('body-age-contrib-strength')).toHaveTextContent(/Counts as/);
+    expect(screen.getByTestId('body-age-contrib-strength')).not.toHaveTextContent(/no recent sessions logged/);
   });
 
   it('shows the blood-test age in the hero when the band has no week of days yet', async () => {
