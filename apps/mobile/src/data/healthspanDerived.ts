@@ -71,8 +71,16 @@ function awakeRestOf(day: DayRecord): number | null {
   return value;
 }
 
-function awakeRestingHrs(window: ReadonlyArray<DayRecord | null>): Array<number | null> {
-  return window.map((d) => (d === null ? null : awakeRestOf(d)));
+const PARTIAL_DAY = 'partial-day';
+
+// The newest day may still be running, and its lowest value is only known once it is over.
+function runningDay(days: readonly DayRecord[]): string | null {
+  const newest = days[days.length - 1];
+  return newest !== undefined && newest.flags.includes(PARTIAL_DAY) ? newest.day : null;
+}
+
+function awakeRestingHrs(window: ReadonlyArray<DayRecord | null>, running: string | null): Array<number | null> {
+  return window.map((d) => (d === null || d.day === running ? null : awakeRestOf(d)));
 }
 
 function normFor(vo2max: number, sex: UserData['sex'], ageYears: number | null): Pick<Vo2View, 'norm' | 'normReason'> {
@@ -83,10 +91,10 @@ function normFor(vo2max: number, sex: UserData['sex'], ageYears: number | null):
   return norm === null ? { norm: null, normReason: 'age-out-of-range' } : { norm, normReason: null };
 }
 
-function vo2At(byDay: DayIndex, endDay: string, profile: Profile, sex: UserData['sex'], observedMaxHr: number | null): Vo2View {
+function vo2At(byDay: DayIndex, endDay: string, profile: Profile, sex: UserData['sex'], observedMaxHr: number | null, running: string | null): Vo2View {
   const ageYears = ageOnDay(profile, endDay);
   const result = estimateVo2max({
-    restingHrs: awakeRestingHrs(windowOf(byDay, endDay, VO2_WINDOW_DAYS)),
+    restingHrs: awakeRestingHrs(windowOf(byDay, endDay, VO2_WINDOW_DAYS), running),
     maxHrSetting: profile.maxHeartRate,
     observedMaxHr,
     ageYears,
@@ -102,7 +110,7 @@ export function latestDay(days: readonly DayRecord[]): string | null {
 export function latestVo2(days: readonly DayRecord[], profile: Profile, sex: UserData['sex'], observedMaxHr: number | null = null): Vo2View {
   const end = latestDay(days);
   if (end === null) return { day: null, result: { ok: false, reason: 'no-resting-hr', days: 0 }, norm: null, normReason: null };
-  return vo2At(indexDays(days), end, profile, sex, observedMaxHr);
+  return vo2At(indexDays(days), end, profile, sex, observedMaxHr, runningDay(days));
 }
 
 export interface Vo2Trend {
@@ -118,8 +126,9 @@ export function vo2Trend(days: readonly DayRecord[], profile: Profile, count = V
   const end = latestDay(days);
   if (end === null) return { points: [], firstDay: null, lastDay: null, measured: 0 };
   const byDay = indexDays(days);
+  const running = runningDay(days);
   const points = Array.from({ length: count }, (_, i) => {
-    const view = vo2At(byDay, addDays(end, -(count - 1 - i)), profile, null, observedMaxHr);
+    const view = vo2At(byDay, addDays(end, -(count - 1 - i)), profile, null, observedMaxHr, running);
     return view.result.ok ? view.result.value.vo2max : null;
   });
   return { points, firstDay: addDays(end, -(count - 1)), lastDay: end, measured: points.filter((p) => p !== null).length };

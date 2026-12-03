@@ -12,7 +12,8 @@
  *
  * Uth et al. took HRrest awake, lying in bed in the morning: the lowest one-minute average of five minutes. A heart rate
  * measured asleep is lower and would read several mL/kg/min high, so HRrest is the lowest five-minute mean while awake
- * and still each day (see stress.ts), and the median over the days.
+ * and still each day (see stress.ts), and the median over the days. The caller leaves out the newest day while it is
+ * still running: its lowest value is not known yet.
  *
  * HRmax without a setting: Tanaka H, Monahan KD, Seals DR. "Age-predicted maximal heart rate revisited."
  * J Am Coll Cardiol 2001;37(1):153-156. HRmax = 208 - 0.7 × age.

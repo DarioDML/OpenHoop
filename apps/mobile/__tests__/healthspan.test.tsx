@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { addDays } from '@/data/derived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { CATALOGUE } from '@/data/healthDerived';
 import { ageOnDay, fitnessLevel, healthspanPillars, isPillarId, latestVo2, vo2Trend } from '@/data/healthspanDerived';
@@ -61,6 +62,27 @@ describe('healthspan data', () => {
     expect(view.result.value.inputs.maxHr).toBeCloseTo(208 - 0.7 * 36, 9);
     expect(view.result.value.vo2max).toBeCloseTo((15.3 * (208 - 0.7 * 36)) / rest, 9);
     expect(view.norm?.norm).toMatchObject({ sex: 'male', ageFrom: 30, mean: 49.1 });
+  });
+
+  it('leaves the day that is still running out of the resting heart rate', () => {
+    const last = days[days.length - 1];
+    if (last === undefined || last.stress === null || last.stress === undefined) throw new Error('fixture has no stress day');
+    const morningOnly = Array.from({ length: 12 }, (_, i) => ({ t: last.end + i * 300, hr: 90, rmssd: null, score: null }));
+    const running: DayRecord = { ...last, day: addDays(last.day, 1), flags: ['partial-day'], stress: { ...last.stress, windows: morningOnly } };
+    const counted = (...extra: DayRecord[]): { restingHr: number; days: number } => {
+      const view = latestVo2([...days, ...extra], PROFILE, 'male');
+      if (!view.result.ok) throw new Error('no estimate');
+      return { restingHr: view.result.value.inputs.restingHr, days: view.result.value.inputs.days };
+    };
+    const unfinished = counted(running);
+    const absent = counted({ ...running, stress: null });
+    const finished = counted({ ...running, flags: [] });
+    expect(unfinished).toEqual(absent);
+    expect(finished.days).toBe(absent.days + 1);
+
+    const dayAfter: DayRecord = { ...running, day: addDays(running.day, 1), flags: [], stress: null };
+    expect(counted(running, dayAfter).days).toBe(counted({ ...running, stress: null }, dayAfter).days + 1);
+    expect(vo2Trend([...days, running], PROFILE, 1).points).toEqual(vo2Trend([...days, { ...running, stress: null }], PROFILE, 1).points);
   });
 
   it('gives reasons for a missing age, sex or resting heart rate', () => {

@@ -1041,7 +1041,7 @@
   "health.vo2max.method.formula": "VO₂ max ≈ 15.3 × maximum heart rate ÷ resting heart rate (Uth et al., Eur J Appl Physiol 2004;91:111-115). Without a maximum in your profile: 208 − 0.7 × age (Tanaka et al., J Am Coll Cardiol 2001;37:153-156).",
   "health.vo2max.method.limit1": "The factor 15.3 came from 10 of 46 well-trained men aged 21 to 51 and was tested on the other 36. The authors say other groups still need to be checked; the study had no women or untrained people.",
   "health.vo2max.method.limit2": "In that study the typical error was 2.7 mL/kg/min with a measured maximum heart rate and 4.7 with one predicted from age.",
-  "health.vo2max.method.limit3": "The resting heart rate here is your lowest 5 minutes awake and still each day, because the formula was made with a heart rate measured awake in bed. It is higher than the resting heart rate of your nights.",
+  "health.vo2max.method.limit3": "The resting heart rate here is your lowest 5 minutes awake and still each day, because the formula was made with a heart rate measured awake in bed. It is higher than the resting heart rate of your nights. The day that is still running is left out, because its lowest value is not known yet.",
   "health.vo2max.method.limit4": "A maximum heart rate from a real all-out effort, entered in your profile, gives a better estimate than one predicted from age.",
   "health.vo2max.method.title": "Method and limits",
   "health.vo2max.norm.above": "Your estimate is more than one standard deviation above that group's average.",
