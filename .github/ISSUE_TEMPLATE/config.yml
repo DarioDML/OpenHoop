@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask a question or share an idea
+    url: https://github.com/DarioDML/OpenHoop/discussions
+    about: Not a bug? Questions, ideas and reports from other bands go here.
   - name: How a number is made
     url: https://github.com/DarioDML/OpenHoop/blob/master/docs/metrics.md
     about: Method, level and source of the main values.

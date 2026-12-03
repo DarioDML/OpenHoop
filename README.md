@@ -1,18 +1,34 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<div align="center">
+
+<img src="assets/icon.svg" width="96" height="96" alt="">
 
 # OpenHoop
 
-Read your own WHOOP 5.0 / MG band, on your own phone. OpenHoop talks to the band over Bluetooth and works out sleep, heart rate variability, readiness and load from what it measured. No account, no server, no subscription.
+**Read your own WHOOP 5.0 / MG band on your own phone.**<br>
+Sleep, HRV, readiness and load, worked out on the device. No account, no server, no subscription.
 
+[![CI](https://github.com/DarioDML/OpenHoop/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/DarioDML/OpenHoop/actions/workflows/ci.yml)
+[![Licence: Apache-2.0 and GPL-3.0](https://img.shields.io/badge/licence-Apache--2.0%20%2B%20GPL--3.0-3557B7)](#licence)
+[![Android and iPhone](https://img.shields.io/badge/platform-Android%20%C2%B7%20iPhone-3557B7)](docs/install.md)
+[![No telemetry](https://img.shields.io/badge/telemetry-none-3557B7)](PRIVACY.md)
+
+[Install](#install) · [What it does](#what-it-does) · [How each number is made](docs/metrics.md) · [Try it without a band](#try-it-without-a-band) · [Ask a question](https://github.com/DarioDML/OpenHoop/discussions)
+
+<img src="assets/demo.gif" width="300" alt="A walk through the app in dark mode: Today, sleep, HRV against your usual, training load, health, what stood out and the copy of your data">
+
+Screens from the demo band, with invented data.
+
+</div>
+
+> [!NOTE]
 > **Status: early.** Used with one MG band (firmware 50.43.2.0) on one Android phone. WHOOP 5.0 is untested. The iPhone app is walked through on simulated iPhones but was never tried on a real one. There is no release yet. [Which protocol facts were verified on the band, row by row.](docs/provenance.md)
 
+> [!WARNING]
 > **Keep the official WHOOP app away from the band.** It can update the firmware without asking. From firmware 50.43 the band is reported to give its history only while it holds a certificate signed by the vendor, and OpenHoop does not bypass that. Live heart rate is reported to keep working. [More about the data lock.](docs/band.md#the-data-lock)
 
 | <img src="assets/screenshots/today.png" width="180" alt="Today"> | <img src="assets/screenshots/hrv.png" width="180" alt="HRV"> | <img src="assets/screenshots/stood-out.png" width="180" alt="What stood out"> | <img src="assets/screenshots/copy.png" width="180" alt="Copy of your data"> |
 | :---: | :---: | :---: | :---: |
 | Today | A number and your usual | What stood out | Copy of your data |
-
-Screens from the demo band, with invented data.
 
 ## What it does
 
@@ -39,6 +55,18 @@ OpenHoop has its own scores and does not reproduce the vendor's. Every value car
 
 Nederlands: [OpenHoop installeren](docs/install.nl.md).
 
+### Try it without a band
+
+On a laptop with Node 22.13 or newer, the simulated band fills a database and prints the days:
+
+```
+git clone https://github.com/DarioDML/OpenHoop && cd OpenHoop && npm install
+npm run openhoop -- sim --days 9 --db ./openhoop-data/demo.db
+npm run openhoop -- days --db ./openhoop-data/demo.db
+```
+
+Readiness appears after seven complete nights, because it compares a night with your own earlier ones. [More commands.](docs/building.md)
+
 ## Privacy
 
 Nothing leaves the phone unless you ask for it. There is no telemetry. Network access is off until you switch on one feature (coach, maps or Strava), and then goes only to that feature's fixed address. Details in [PRIVACY.md](PRIVACY.md).
@@ -56,6 +84,8 @@ Nothing leaves the phone unless you ask for it. There is no telemetry. Network a
 ## Help out
 
 Reports from real bands are the most useful thing you can send: [open an issue](https://github.com/DarioDML/OpenHoop/issues/new/choose), [contribute code](CONTRIBUTING.md), [donate data](docs/donate-data.md) or [support the project](docs/support.md).
+
+A question, an idea or a band that behaves differently: [start a discussion](https://github.com/DarioDML/OpenHoop/discussions).
 
 ## Not a medical device
 
