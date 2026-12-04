@@ -84,8 +84,8 @@ describe('network gate', () => {
 
 describe('only the gate touches the network', () => {
   const SRC = join(__dirname, '..', 'src');
-  const ALLOWED = new Set([join('net', 'index.ts')]);
-  const FORBIDDEN = /\bfetch\s*\(|\bXMLHttpRequest\b|\bnew\s+WebSocket\b|\bEventSource\b/;
+  const ALLOWED = new Set([join('net', 'index.ts'), join('net', 'download.ts')]);
+  const FORBIDDEN = /\bfetch\s*\(|\bXMLHttpRequest\b|\bnew\s+WebSocket\b|\bEventSource\b|\bdownloadFileAsync\b|\bcreateDownloadTask\b|\bdownloadAsync\b/;
 
   function files(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
@@ -103,8 +103,9 @@ describe('only the gate touches the network', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('still sees the one allowed call, so the scan works', () => {
+  it('still sees the allowed calls, so the scan works', () => {
     expect(FORBIDDEN.test(readFileSync(join(SRC, 'net', 'index.ts'), 'utf8'))).toBe(true);
+    expect(FORBIDDEN.test(readFileSync(join(SRC, 'net', 'download.ts'), 'utf8'))).toBe(true);
   });
 });
 
