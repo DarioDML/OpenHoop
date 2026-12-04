@@ -216,8 +216,8 @@ import { SYNC_LOG_KEY, appendAttempt, attemptOf, parseSyncLog, serializeSyncLog,
 import { QuietRun, resultOfFailure, resultOfStop } from './backgroundSync/quiet';
 import { BackgroundSyncRunner } from './backgroundSync/runner';
 import { NO_BACKGROUND_VIEW, backgroundView, type BackgroundSyncActions, type BackgroundSyncView } from './backgroundSync/view';
-import { LAST_SEEN_VERSION_KEY, notesFor, whatsNewDecision } from '@/lib/updates/whatsNew';
-import { UPDATE_STATE_KEY, emptyUpdateState, parseUpdateState, runUpdateCheck, serializeUpdateState, type UpdateState } from './updateCheck';
+import { LAST_SEEN_VERSION_KEY, notesFor, whatsNewOnStart } from '@/lib/updates/whatsNew';
+import { UPDATE_STATE_KEY, emptyUpdateState, parseUpdateState, runUpdateCheck, serializeUpdateState, updatesTurnedOn, type UpdateState } from './updateCheck';
 import { adoptRestoredBand, ownerSinceAfter, PAIR_AGAIN_KEY } from './backup/bandIdentity';
 import { BackupFlow } from './backup/flow';
 import { phoneBackupHost } from './backup/host';
@@ -725,8 +725,8 @@ export class AppController {
     const update = parseUpdateState(await store.getSetting(UPDATE_STATE_KEY));
     const currentVersion = Constants.expoConfig?.version ?? '0';
     const lastSeenVersion = await store.getSetting(LAST_SEEN_VERSION_KEY);
-    const whatsNew = whatsNewDecision(lastSeenVersion, currentVersion, userData.onboardingDone) === 'show' && notesFor(currentVersion) !== null ? currentVersion : null;
-    if (lastSeenVersion !== currentVersion) await store.setSetting(LAST_SEEN_VERSION_KEY, currentVersion);
+    const { show: whatsNew, saveNow } = whatsNewOnStart(lastSeenVersion, currentVersion, userData.onboardingDone, notesFor(currentVersion) !== null);
+    if (saveNow) await store.setSetting(LAST_SEEN_VERSION_KEY, currentVersion);
     setNetworkPrefs(userData.network);
     setThemePreference(userData.theme);
     try {
@@ -783,6 +783,7 @@ export class AppController {
     void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
     void this.refreshHealthConnect();
+    void this.checkForUpdate();
     if (dataSource === 'demo' && userData.onboardingDone) void this.sync();
     if (AppState.currentState === 'active') void this.foregroundSync();
   }
@@ -2130,6 +2131,7 @@ export class AppController {
         if (retentionChanged(patch)) void this.exclusive(() => this.pruneRaw());
         if (patch.backgroundSync !== undefined) this.applyBackgroundSchedule();
         if (refreshesNotifications(patch)) void this.refreshNotifications();
+        if (updatesTurnedOn(network, next.network)) void this.checkForUpdate();
         if (patch.widgetValues !== undefined || patch.pregnancyPrefs !== undefined) void this.refreshWidgets();
         if (patch.jetLagShiftAlarm !== undefined || (patch.jetLagPlan !== undefined && next.jetLagShiftAlarm)) void this.reapplyAlarm();
         return true;
@@ -2729,7 +2731,9 @@ export class AppController {
   };
 
   dismissWhatsNew = (): void => {
+    const shown = this.snapshot.whatsNew;
     this.patch({ whatsNew: null });
+    if (shown !== null && this.app !== null) void this.app.store.setSetting(LAST_SEEN_VERSION_KEY, shown).catch(() => undefined);
   };
 
   refreshWidgets = (): Promise<void> => {

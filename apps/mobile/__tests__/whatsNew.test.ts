@@ -1,6 +1,6 @@
 import appJson from '../app.json';
 
-import { notesFor, whatsNewDecision } from '@/lib/updates/whatsNew';
+import { notesFor, whatsNewDecision, whatsNewOnStart } from '@/lib/updates/whatsNew';
 
 describe('whatsNewDecision', () => {
   it('stays silent on a fresh install', () => {
@@ -21,5 +21,21 @@ describe('notesFor', () => {
   it('reads the bundled notes of a version and nothing for an unknown one', () => {
     expect(notesFor(appJson.expo.version)).toContain('### New');
     expect(notesFor('9.9.9')).toBeNull();
+  });
+});
+
+describe('whatsNewOnStart', () => {
+  it('saves the version at once on a fresh install or an unchanged version', () => {
+    expect(whatsNewOnStart(null, '0.3.0', false, true)).toEqual({ show: null, saveNow: true });
+    expect(whatsNewOnStart('0.3.0', '0.3.0', true, true)).toEqual({ show: null, saveNow: false });
+  });
+
+  it('waits to save until the sheet is closed, so a start in the background does not use it up', () => {
+    expect(whatsNewOnStart('0.2.0', '0.3.0', true, true)).toEqual({ show: '0.3.0', saveNow: false });
+    expect(whatsNewOnStart(null, '0.3.0', true, true)).toEqual({ show: '0.3.0', saveNow: false });
+  });
+
+  it('saves at once when there are no notes to show', () => {
+    expect(whatsNewOnStart('0.2.0', '0.3.0', true, false)).toEqual({ show: null, saveNow: true });
   });
 });

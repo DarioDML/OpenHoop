@@ -1,4 +1,4 @@
-import { CHECK_INTERVAL_MS, RELEASES_URL, REQUEST_TIMEOUT_MS, emptyUpdateState, parseUpdateState, runUpdateCheck, serializeUpdateState, type UpdateState } from '@/data/updateCheck';
+import { CHECK_INTERVAL_MS, RELEASES_URL, REQUEST_TIMEOUT_MS, updatesTurnedOn, emptyUpdateState, parseUpdateState, runUpdateCheck, serializeUpdateState, type UpdateState } from '@/data/updateCheck';
 import type { Json } from '@/lib/json';
 import { NetworkRefusedError, type GatedFetch } from '@/net/gate';
 
@@ -135,5 +135,15 @@ describe('update state storage', () => {
     expect(parseUpdateState(null)).toEqual(emptyUpdateState());
     expect(parseUpdateState('not json')).toEqual(emptyUpdateState());
     expect(parseUpdateState('{"lastCheckAt":"x","available":{"version":1},"announced":[1,"0.3.0"]}')).toEqual({ lastCheckAt: null, available: null, announced: ['0.3.0'] });
+  });
+});
+
+describe('updatesTurnedOn', () => {
+  const off = { coach: false, maps: false, labs: false, strava: false, updates: false };
+  it('is true only when the updates feature goes from off to on', () => {
+    expect(updatesTurnedOn({ enabled: false, features: off }, { enabled: true, features: { ...off, updates: true } })).toBe(true);
+    expect(updatesTurnedOn({ enabled: true, features: off }, { enabled: true, features: { ...off, updates: true } })).toBe(true);
+    expect(updatesTurnedOn({ enabled: true, features: { ...off, updates: true } }, { enabled: true, features: { ...off, updates: true } })).toBe(false);
+    expect(updatesTurnedOn({ enabled: true, features: { ...off, updates: true } }, { enabled: false, features: { ...off, updates: true } })).toBe(false);
   });
 });

@@ -13,3 +13,8 @@ export function notesFor(version: string): string | null {
   const notes = Object.prototype.hasOwnProperty.call(NOTES, version) ? NOTES[version] : undefined;
   return notes === undefined || notes === '' ? null : notes;
 }
+
+export function whatsNewOnStart(lastSeen: string | null, current: string, onboardingDone: boolean, hasNotes: boolean): { show: string | null; saveNow: boolean } {
+  if (whatsNewDecision(lastSeen, current, onboardingDone) === 'show' && hasNotes) return { show: current, saveNow: false };
+  return { show: null, saveNow: lastSeen !== current };
+}

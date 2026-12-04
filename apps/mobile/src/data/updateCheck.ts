@@ -1,5 +1,6 @@
 import { isRecord, parseJson, type Json } from '@/lib/json';
 import { parseReleases, pickUpdate, type Release, type ReleaseAsset } from '@/lib/updates/releases';
+import { featureEnabled, type NetworkPrefs } from '@/net/features';
 import { NetworkRefusedError, type GatedFetch } from '@/net/gate';
 
 export const UPDATE_STATE_KEY = 'updates.state';
@@ -95,4 +96,8 @@ export async function runUpdateCheck({ request, installed, now, state }: UpdateC
   const fresh = available !== null && !state.announced.includes(available.version);
   const announced = fresh ? [...state.announced, available.version].slice(-ANNOUNCED_KEPT) : state.announced;
   return { state: { lastCheckAt: now, available, announced }, announce: fresh ? available : null };
+}
+
+export function updatesTurnedOn(before: NetworkPrefs, after: NetworkPrefs): boolean {
+  return !featureEnabled(before, 'updates') && featureEnabled(after, 'updates');
 }
