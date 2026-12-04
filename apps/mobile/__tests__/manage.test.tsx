@@ -6,6 +6,7 @@ import { Alert, Linking } from 'react-native';
 
 import { translate } from '@/i18n';
 import { createFixtureDevice } from '@/data/fixtureSource';
+import { defaultUserData } from '@/data/userData';
 import { pickDeviceState } from '@/ui/manage/deviceState';
 import { serialCode } from '@/ui/manage/safetyCode';
 import { donationUrl, parseDonationAmount } from '@/ui/manage/links';
@@ -504,6 +505,9 @@ describe('About, accuracy and support', () => {
 
   it('says on About whether a newer version is out and opens the update screen', async () => {
     await render(withAppData(<AboutScreen />));
+    expect(within(screen.getByTestId('about-update')).getByText('Off under Privacy, so OpenHoop does not check')).toBeTruthy();
+    const on = { ...defaultUserData(), network: { enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: true } } };
+    await render(withAppData(<AboutScreen />, 'en', { userData: on }));
     expect(within(screen.getByTestId('about-update')).getByText('You have the newest version')).toBeTruthy();
     const available = {
       version: '1.3.0',

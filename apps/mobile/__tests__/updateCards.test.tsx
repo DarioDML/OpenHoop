@@ -61,11 +61,18 @@ describe('UpdateOfferCard', () => {
 });
 
 describe('UpdateBanner', () => {
+  const ON = { ...USER, network: { enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: true } } };
+
   it('shows a newer version and opens the update screen', async () => {
-    await render(withAppData(<UpdateBanner />, 'en', { update: FOUND }));
+    await render(withAppData(<UpdateBanner />, 'en', { update: FOUND, userData: ON }));
     expect(screen.getByText('OpenHoop 0.3.0 is available')).toBeTruthy();
     fireEvent.press(screen.getByTestId('update-banner'));
     expect(jest.mocked(router.push)).toHaveBeenCalledWith('/update');
+  });
+
+  it('stays hidden once Updates is switched off, so a stale version does not linger', async () => {
+    await render(withAppData(<UpdateBanner />, 'en', { update: FOUND, userData: USER }));
+    expect(screen.queryByTestId('update-banner')).toBeNull();
   });
 
   it('stays hidden without a newer version', async () => {

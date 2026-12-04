@@ -28,5 +28,6 @@
   "update.offer.no": "Nee, bedankt",
   "update.whatsNewTitle": "Nieuw in {version}",
   "update.whatsNewAbout": "Nieuw in deze versie",
-  "update.close": "Begrepen"
+  "update.close": "Begrepen",
+  "update.offAbout": "Uit onder Privacy, dus OpenHoop kijkt niet"
 }

@@ -28,5 +28,6 @@
   "update.offer.no": "No thanks",
   "update.whatsNewTitle": "What's new in {version}",
   "update.whatsNewAbout": "What's new in this version",
-  "update.close": "Got it"
+  "update.close": "Got it",
+  "update.offAbout": "Off under Privacy, so OpenHoop does not check"
 }

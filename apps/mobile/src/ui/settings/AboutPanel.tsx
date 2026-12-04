@@ -5,6 +5,7 @@ import { useAppData } from '@/data/context';
 import type { ParityLevel } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { pickUpdate } from '@/lib/updates/releases';
+import { featureEnabled } from '@/net/features';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
@@ -33,7 +34,8 @@ export function AboutPanel() {
   const { t } = useT();
   const { colors } = useTheme();
   const version = Constants.expoConfig?.version ?? '0';
-  const { update } = useAppData();
+  const { update, userData } = useAppData();
+  const checking = featureEnabled(userData.network, 'updates');
   const newer = update.available === null ? null : pickUpdate([update.available], version);
   const build = (Platform.OS === 'ios' ? Constants.expoConfig?.ios?.buildNumber : Constants.expoConfig?.android?.versionCode) ?? null;
 
@@ -54,7 +56,7 @@ export function AboutPanel() {
         <ListRow
           icon={tile(colors, 'download', newer === null ? 'plain' : 'positive')}
           title={t('update.aboutTitle')}
-          subtitle={newer === null ? t('update.none') : t('update.available', { version: newer.version })}
+          subtitle={newer !== null ? t('update.available', { version: newer.version }) : checking ? t('update.none') : t('update.offAbout')}
           href="/update"
           testID="about-update"
         />

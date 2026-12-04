@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { pickUpdate } from '@/lib/updates/releases';
+import { featureEnabled } from '@/net/features';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
@@ -13,8 +14,8 @@ import { spacing, useTheme } from '@/ui/theme';
 export function UpdateBanner() {
   const { t } = useT();
   const { colors } = useTheme();
-  const { update } = useAppData();
-  const newer = update.available === null ? null : pickUpdate([update.available], Constants.expoConfig?.version ?? '0');
+  const { update, userData } = useAppData();
+  const newer = update.available === null || !featureEnabled(userData.network, 'updates') ? null : pickUpdate([update.available], Constants.expoConfig?.version ?? '0');
   if (newer === null) return null;
   return (
     <Card tone="accent" onPress={() => router.push('/update')} accessibilityLabel={t('update.available', { version: newer.version })} testID="update-banner">
