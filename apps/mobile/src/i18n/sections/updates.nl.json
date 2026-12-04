@@ -21,5 +21,9 @@
   "update.fail.network": "Updates staat uit onder Privacy, dus er kan niets gedownload worden.",
   "update.fail.install": "Android kon het installatieprogramma niet openen. Download de nieuwe versie via de releasepagina.",
   "update.aboutTitle": "Updates",
-  "update.available": "OpenHoop {version} is beschikbaar"
+  "update.available": "OpenHoop {version} is beschikbaar",
+  "update.offer.title": "Laten weten als er een nieuwe versie is?",
+  "update.offer.body": "Eén keer per dag vraagt OpenHoop GitHub naar de lijst met versies. Er wordt niets over jou verstuurd. Je zet het uit onder Privacy.",
+  "update.offer.yes": "Ja, laat het weten",
+  "update.offer.no": "Nee, bedankt"
 }

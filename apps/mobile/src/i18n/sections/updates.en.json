@@ -21,5 +21,9 @@
   "update.fail.network": "Updates is off under Privacy, so nothing can be downloaded.",
   "update.fail.install": "Android could not open the installer. Download the new version from the release page.",
   "update.aboutTitle": "Updates",
-  "update.available": "OpenHoop {version} is available"
+  "update.available": "OpenHoop {version} is available",
+  "update.offer.title": "Tell me when a new version is out?",
+  "update.offer.body": "Once a day OpenHoop asks GitHub for the list of versions. Nothing about you is sent. You can switch it off under Privacy.",
+  "update.offer.yes": "Yes, tell me",
+  "update.offer.no": "No thanks"
 }

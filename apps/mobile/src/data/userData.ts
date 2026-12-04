@@ -70,6 +70,8 @@ export interface SavedJetLagPlan {
   anchorSource: JetLagAnchorSource;
 }
 
+export type UpdateOffer = 'unasked' | 'yes' | 'no';
+
 export interface UserData {
   name: string | null;
   heightCm: number | null;
@@ -78,6 +80,7 @@ export interface UserData {
   goals: Goal[];
   stepsGoal: number | null;
   onboardingDone: boolean;
+  updateOffer: UpdateOffer;
   homeHero: HomeHero;
   dashboardTiles: DashboardTile[];
   previousDashboardTiles: DashboardTile[] | null;
@@ -121,6 +124,7 @@ export function defaultUserData(): UserData {
     goals: [],
     stepsGoal: null,
     onboardingDone: false,
+    updateOffer: 'unasked',
     homeHero: 'classic',
     dashboardTiles: [...DEFAULT_DASHBOARD],
     previousDashboardTiles: null,
@@ -277,6 +281,7 @@ export function parseUserData(raw: string | null): UserData {
     goals: listOf(parsed.goals, GOALS),
     stepsGoal: numberIn(parsed.stepsGoal, 1000, 50000),
     onboardingDone: parsed.onboardingDone === true,
+    updateOffer: oneOf(parsed.updateOffer, ['yes', 'no'] as const) ?? 'unasked',
     homeHero: oneOf(parsed.homeHero, ['classic', 'compact'] as const) ?? base.homeHero,
     dashboardTiles: tiles.length > 0 ? tiles : base.dashboardTiles,
     previousDashboardTiles: previous && previous.length > 0 ? previous : null,
