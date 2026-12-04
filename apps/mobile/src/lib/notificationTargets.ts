@@ -11,6 +11,7 @@ const TARGETS: Readonly<Record<AlertKind, Href>> = {
   syncFailed: '/band',
   dataAtRisk: '/band',
   copyReminder: '/you/data',
+  update: '/update',
 };
 
 export function isAlertKind(value: unknown): value is AlertKind {

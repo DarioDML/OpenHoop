@@ -49,6 +49,7 @@ export interface NotificationPrefs {
   syncProblems: boolean;
   goals: boolean;
   coachCheckins?: boolean;
+  appUpdates?: boolean;
   quietStart: string;
   quietEnd: string;
 }
@@ -126,7 +127,7 @@ export function defaultUserData(): UserData {
     homeSections: [...HOME_SECTIONS],
     homeLayoutVersion: HOME_LAYOUT_VERSION,
     previousHomeSections: null,
-    notifications: { enabled: false, morningDigest: true, syncProblems: true, goals: true, coachCheckins: false, quietStart: '22:00', quietEnd: '07:00' },
+    notifications: { enabled: false, morningDigest: true, syncProblems: true, goals: true, coachCheckins: false, appUpdates: true, quietStart: '22:00', quietEnd: '07:00' },
     journalQuestions: null,
     journal: {},
     weeklyPlan: null,
@@ -288,6 +289,7 @@ export function parseUserData(raw: string | null): UserData {
       syncProblems: typeof notifications.syncProblems === 'boolean' ? notifications.syncProblems : base.notifications.syncProblems,
       goals: notifications.goals === true,
       coachCheckins: notifications.coachCheckins === true,
+      appUpdates: notifications.appUpdates !== false,
       quietStart: clockOr(notifications.quietStart, base.notifications.quietStart),
       quietEnd: clockOr(notifications.quietEnd, base.notifications.quietEnd),
     },

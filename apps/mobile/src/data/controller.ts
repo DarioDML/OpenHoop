@@ -177,7 +177,7 @@ import { BleError } from '@/ble/errors';
 import { detectLanguage, translate, type TranslationKey } from '@/i18n';
 import { deviceTzOffsetS, isoDaysAgo, ownerSinceToUnix, todayIsoDate, unixToIsoDate } from '@/lib/dates';
 import { isExportType, permissionFor, permissionKey, wantedPermissions, type HcDataType } from '@/lib/healthConnectMapping';
-import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
+import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { isIos } from '@/lib/platform';
 import { setThemePreference } from '@/lib/themePreference';
 import { alertText } from '@/lib/notificationText';
@@ -2651,7 +2651,7 @@ export class AppController {
     return run;
   }
 
-  refreshNotifications = (options: { syncFailed?: boolean } = {}): Promise<void> =>
+  refreshNotifications = (options: { syncFailed?: boolean; update?: string } = {}): Promise<void> =>
     this.notificationTask(async () => {
       if (this.app === null) return;
       const permission = await this.notifier.permission();
@@ -2666,7 +2666,8 @@ export class AppController {
       const active = (prefs.enabled || winding) && delivered;
       const recentIds = [...settled.pending.map((alert) => alert.id), ...settled.sent];
       const failure = options.syncFailed === true ? syncFailedAlert(now, prefs, recentIds) : null;
-      const fresh: Alert[] = failure === null ? [] : [failure];
+      const announced = options.update === undefined ? null : updateAlert(now, prefs, options.update);
+      const fresh: Alert[] = [failure, announced].filter((alert): alert is Alert => alert !== null);
       let pending = active
         ? planAlerts({
             now,
@@ -2712,7 +2713,7 @@ export class AppController {
         if (state === current) return;
         this.patch({ update: state });
         await this.requireApp().store.setSetting(UPDATE_STATE_KEY, serializeUpdateState(state));
-        if (announce !== null) await this.refreshNotifications();
+        if (announce !== null) await this.refreshNotifications({ update: announce.version });
       })
       .catch(() => undefined);
     this.updateChain = run;

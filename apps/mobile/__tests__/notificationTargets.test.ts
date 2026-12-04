@@ -11,6 +11,7 @@ describe('notification targets', () => {
     ['syncFailed', '/band'],
     ['dataAtRisk', '/band'],
     ['copyReminder', '/you/data'],
+    ['update', '/update'],
   ];
 
   it.each(cases)('opens %s on %s', (kind, route) => {

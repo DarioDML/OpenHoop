@@ -42,6 +42,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'morningDigest', section: 'notifications', label: 'set.morningDigest', sub: 'set.morningDigest.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
   { id: 'syncProblems', section: 'notifications', label: 'set.syncProblems', sub: 'set.syncProblems.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
   { id: 'goalHits', section: 'notifications', label: 'set.goalHits', sub: 'set.goalHits.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
+  { id: 'appUpdates', section: 'notifications', label: 'set.appUpdates', sub: 'set.appUpdates.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
   { id: 'coachCheckins', section: 'notifications', label: 'set.coachCheckins', sub: 'set.coachCheckins.sub', keywords: ['set.kw.coachCheckins'], control: 'segmented' },
   { id: 'quietHours', section: 'notifications', label: 'set.quietHours', sub: 'set.quietHours.sub', keywords: ['set.kw.quietHours'], control: 'button' },
 
