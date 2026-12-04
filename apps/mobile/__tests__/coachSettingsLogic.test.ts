@@ -29,7 +29,7 @@ import { jsonResponse, makeController, memoryRepo, replyBody } from './support/c
 const days = createFixtureDays(FIXTURE_NOW);
 const today = days[days.length - 1]?.day ?? '2026-11-25';
 const journal: Record<string, Record<string, JournalAnswer>> = { [today]: { alcohol: 2, sauna: false }, [addDays(today, -1)]: { 'caffeine-late': true }, [addDays(today, -30)]: { nap: true } };
-const NETWORK = { enabled: true, features: { coach: true, maps: false, labs: false, strava: false } };
+const NETWORK = { enabled: true, features: { coach: true, maps: false, labs: false, strava: false, updates: false } };
 
 function withValue(day: DayRecord, hrv: number | null): DayRecord {
   return { ...day, hrv: { ...day.hrv, value: hrv } };

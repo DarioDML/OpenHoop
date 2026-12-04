@@ -34,7 +34,7 @@ import PrivacyScreen from '@/app/you/index';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const latest = days[days.length - 1];
-const NETWORK_ON = { enabled: true, features: { coach: true, maps: false, labs: false, strava: false } };
+const NETWORK_ON = { enabled: true, features: { coach: true, maps: false, labs: false, strava: false, updates: false } };
 
 function userData(network = NETWORK_ON, coach = defaultCoachPrefs()) {
   return { ...fixtureAppData().userData, network, coach };
@@ -313,14 +313,14 @@ describe('privacy network settings', () => {
     expect(screen.getByTestId('network-feature-labs').props.value).toBe(false);
     expect(screen.getByTestId('setting-row-networkLabs')).toHaveTextContent(/Read lab reports with Claude/);
     fireEvent(screen.getByTestId('local-only-toggle'), 'valueChange', false);
-    expect(updateUserData).toHaveBeenCalledWith({ network: { enabled: true, features: { coach: false, maps: false, labs: false, strava: false } } });
+    expect(updateUserData).toHaveBeenCalledWith({ network: { enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: false } } });
   });
 
   it('switches the coach feature on once network features are on', async () => {
     const updateUserData = jest.fn(async () => true);
     const { controller } = makeController();
-    await render(withCoach(<PrivacyScreen />, controller, { updateUserData, userData: userData({ enabled: true, features: { coach: false, maps: false, labs: false, strava: false } }) }));
+    await render(withCoach(<PrivacyScreen />, controller, { updateUserData, userData: userData({ enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: false } }) }));
     fireEvent(screen.getByTestId('network-feature-coach'), 'valueChange', true);
-    expect(updateUserData).toHaveBeenCalledWith({ network: { enabled: true, features: { coach: true, maps: false, labs: false, strava: false } } });
+    expect(updateUserData).toHaveBeenCalledWith({ network: { enabled: true, features: { coach: true, maps: false, labs: false, strava: false, updates: false } } });
   });
 });

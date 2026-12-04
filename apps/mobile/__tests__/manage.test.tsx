@@ -6,6 +6,7 @@ import { Alert, Linking } from 'react-native';
 
 import { translate } from '@/i18n';
 import { createFixtureDevice } from '@/data/fixtureSource';
+import { defaultUserData } from '@/data/userData';
 import { pickDeviceState } from '@/ui/manage/deviceState';
 import { serialCode } from '@/ui/manage/safetyCode';
 import { donationUrl, parseDonationAmount } from '@/ui/manage/links';
@@ -500,6 +501,24 @@ describe('About, accuracy and support', () => {
     await fireEvent.press(screen.getByTestId(id));
     expect(open).toHaveBeenCalledWith('https://github.com/DarioDML/OpenHoop');
     open.mockRestore();
+  });
+
+  it('says on About whether a newer version is out and opens the update screen', async () => {
+    await render(withAppData(<AboutScreen />));
+    expect(within(screen.getByTestId('about-update')).getByText('Off under Privacy, so OpenHoop does not check')).toBeTruthy();
+    const on = { ...defaultUserData(), network: { enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: true } } };
+    await render(withAppData(<AboutScreen />, 'en', { userData: on }));
+    expect(within(screen.getByTestId('about-update')).getByText('You have the newest version')).toBeTruthy();
+    const available = {
+      version: '1.3.0',
+      tag: 'v1.3.0',
+      pageUrl: 'https://github.com/DarioDML/OpenHoop/releases/tag/v1.3.0',
+      publishedAt: '2026-12-09T10:00:00Z',
+      notes: '',
+      assets: [],
+    };
+    await render(withAppData(<AboutScreen />, 'en', { update: { lastCheckAt: 1, available, announced: ['1.3.0'] } }));
+    expect(within(screen.getByTestId('about-update')).getByText('OpenHoop 1.3.0 is available')).toBeTruthy();
   });
 
   it('shows the app version from the config', async () => {

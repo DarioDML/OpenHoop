@@ -1,5 +1,5 @@
 import appJson from '../app.json';
-import { buildNumberFor } from '../app.config';
+import appConfig, { buildNumberFor } from '../app.config';
 import localeEn from '../locales/en.json';
 import localeNl from '../locales/nl.json';
 import packageJson from '../package.json';
@@ -114,11 +114,28 @@ describe('dictation permissions', () => {
     expect(blocked).toEqual(expect.arrayContaining(['android.permission.ACCESS_NETWORK_STATE', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE']));
   });
 
-  it('adds no permission to the explicit list beyond Health Connect access', () => {
-    expect(appJson.expo.android.permissions.every((permission) => permission.startsWith('android.permission.health.'))).toBe(true);
+  it('adds no permission to the explicit list beyond Health Connect access and installing updates', () => {
+    expect(appJson.expo.android.permissions.every((permission) => permission.startsWith('android.permission.health.') || permission === 'android.permission.REQUEST_INSTALL_PACKAGES')).toBe(true);
+    expect(appJson.expo.android.permissions).toContain('android.permission.REQUEST_INSTALL_PACKAGES');
   });
 
   it('pins the speech library to an exact version', () => {
     expect(packageJson.dependencies['expo-speech-recognition']).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+});
+
+describe('release build flag', () => {
+  const base = { name: appJson.expo.name, slug: appJson.expo.slug, version: appJson.expo.version, extra: { kept: 'yes' } };
+  const saved = process.env.OPENHOOP_UNSIGNED_RELEASE;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.OPENHOOP_UNSIGNED_RELEASE;
+    else process.env.OPENHOOP_UNSIGNED_RELEASE = saved;
+  });
+
+  it('marks only the CI release build', () => {
+    process.env.OPENHOOP_UNSIGNED_RELEASE = '1';
+    expect(appConfig({ config: base, projectRoot: '.', staticConfigPath: null, packageJsonPath: null }).extra).toEqual({ kept: 'yes', releaseBuild: true });
+    delete process.env.OPENHOOP_UNSIGNED_RELEASE;
+    expect(appConfig({ config: base, projectRoot: '.', staticConfigPath: null, packageJsonPath: null }).extra).toEqual({ kept: 'yes', releaseBuild: false });
   });
 });

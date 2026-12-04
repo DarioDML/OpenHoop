@@ -177,13 +177,13 @@ import { BleError } from '@/ble/errors';
 import { detectLanguage, translate, type TranslationKey } from '@/i18n';
 import { deviceTzOffsetS, isoDaysAgo, ownerSinceToUnix, todayIsoDate, unixToIsoDate } from '@/lib/dates';
 import { isExportType, permissionFor, permissionKey, wantedPermissions, type HcDataType } from '@/lib/healthConnectMapping';
-import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
+import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { isIos } from '@/lib/platform';
 import { setThemePreference } from '@/lib/themePreference';
 import { alertText } from '@/lib/notificationText';
 import { type WidgetBridge } from '@/widgets/bridge';
 import { phoneWidgetBridge } from '@/widgets/phoneBridge';
-import { setNetworkPrefs } from '@/net';
+import { netFetch, setNetworkPrefs } from '@/net';
 import { coachActive } from '@/coach/prefs';
 import { strictestPrefs } from '@/net/features';
 
@@ -216,6 +216,9 @@ import { SYNC_LOG_KEY, appendAttempt, attemptOf, parseSyncLog, serializeSyncLog,
 import { QuietRun, resultOfFailure, resultOfStop } from './backgroundSync/quiet';
 import { BackgroundSyncRunner } from './backgroundSync/runner';
 import { NO_BACKGROUND_VIEW, backgroundView, type BackgroundSyncActions, type BackgroundSyncView } from './backgroundSync/view';
+import { LAST_SEEN_VERSION_KEY, notesFor, whatsNewOnStart } from '@/lib/updates/whatsNew';
+import { clearUpdateDownloads } from './updateFiles';
+import { UPDATE_STATE_KEY, emptyUpdateState, parseUpdateState, runUpdateCheck, serializeUpdateState, updatesTurnedOn, type UpdateState } from './updateCheck';
 import { adoptRestoredBand, ownerSinceAfter, PAIR_AGAIN_KEY } from './backup/bandIdentity';
 import { BackupFlow } from './backup/flow';
 import { phoneBackupHost } from './backup/host';
@@ -374,6 +377,8 @@ export interface Snapshot {
   syncProgress: SyncProgressView | null;
   notice: Notice | null;
   inbox: InboxEntry[];
+  update: UpdateState;
+  whatsNew: string | null;
   notificationPermission: PermissionState;
   healthConnect: HealthConnectView;
   activities: ActivityRow[];
@@ -531,6 +536,7 @@ export class AppController {
   private notificationState: NotificationState = emptyNotificationState();
   private notificationChain: Promise<void> = Promise.resolve();
   private widgetChain: Promise<void> = Promise.resolve();
+  private updateChain: Promise<void> = Promise.resolve();
   private healthConnectChain: Promise<void> = Promise.resolve();
   private healthConnectRun: Promise<void> | null = null;
   lastTimings: SyncTimings | null = null;
@@ -569,6 +575,8 @@ export class AppController {
       syncProgress: null,
       notice: null,
       inbox: [],
+      update: emptyUpdateState(),
+      whatsNew: null,
       notificationPermission: 'undetermined',
       healthConnect: { availability: 'checking', granted: [], state: defaultHealthConnectState(), syncing: false },
       activities: [],
@@ -715,6 +723,11 @@ export class AppController {
     const userData = parseUserData(rawUserData);
     if (rawUserData === null && (await store.listDevices()).length > 0) userData.onboardingDone = true;
     this.notificationState = parseNotificationState(await store.getSetting(NOTIFICATION_STATE_KEY));
+    const update = parseUpdateState(await store.getSetting(UPDATE_STATE_KEY));
+    const currentVersion = Constants.expoConfig?.version ?? '0';
+    const lastSeenVersion = await store.getSetting(LAST_SEEN_VERSION_KEY);
+    const { show: whatsNew, saveNow } = whatsNewOnStart(lastSeenVersion, currentVersion, userData.onboardingDone, notesFor(currentVersion) !== null);
+    if (saveNow) await store.setSetting(LAST_SEEN_VERSION_KEY, currentVersion);
     setNetworkPrefs(userData.network);
     setThemePreference(userData.theme);
     try {
@@ -747,6 +760,8 @@ export class AppController {
       observedMaxHr: parseObservedMaxHr(storedObservedMax),
       cycle,
       inbox: this.notificationState.inbox,
+      update,
+      whatsNew,
       healthConnect: { ...this.snapshot.healthConnect, state: healthConnectState },
       strength,
       alarm: {
@@ -769,6 +784,8 @@ export class AppController {
     void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
     void this.refreshHealthConnect();
+    clearUpdateDownloads();
+    void this.checkForUpdate();
     if (dataSource === 'demo' && userData.onboardingDone) void this.sync();
     if (AppState.currentState === 'active') void this.foregroundSync();
   }
@@ -1085,6 +1102,7 @@ export class AppController {
       await this.healthConnectRun;
       await this.notificationChain;
       await this.widgetChain;
+      await this.checkForUpdate();
     },
     state: () => this.backgroundState,
     save: async (state) => {
@@ -2115,6 +2133,7 @@ export class AppController {
         if (retentionChanged(patch)) void this.exclusive(() => this.pruneRaw());
         if (patch.backgroundSync !== undefined) this.applyBackgroundSchedule();
         if (refreshesNotifications(patch)) void this.refreshNotifications();
+        if (updatesTurnedOn(network, next.network)) void this.checkForUpdate();
         if (patch.widgetValues !== undefined || patch.pregnancyPrefs !== undefined) void this.refreshWidgets();
         if (patch.jetLagShiftAlarm !== undefined || (patch.jetLagPlan !== undefined && next.jetLagShiftAlarm)) void this.reapplyAlarm();
         return true;
@@ -2644,7 +2663,7 @@ export class AppController {
     return run;
   }
 
-  refreshNotifications = (options: { syncFailed?: boolean } = {}): Promise<void> =>
+  refreshNotifications = (options: { syncFailed?: boolean; update?: string } = {}): Promise<void> =>
     this.notificationTask(async () => {
       if (this.app === null) return;
       const permission = await this.notifier.permission();
@@ -2659,7 +2678,8 @@ export class AppController {
       const active = (prefs.enabled || winding) && delivered;
       const recentIds = [...settled.pending.map((alert) => alert.id), ...settled.sent];
       const failure = options.syncFailed === true ? syncFailedAlert(now, prefs, recentIds) : null;
-      const fresh: Alert[] = failure === null ? [] : [failure];
+      const announced = options.update === undefined ? null : updateAlert(now, prefs, options.update);
+      const fresh: Alert[] = [failure, announced].filter((alert): alert is Alert => alert !== null);
       let pending = active
         ? planAlerts({
             now,
@@ -2695,6 +2715,28 @@ export class AppController {
       }
       await this.saveNotificationState({ ...settled, pending });
     });
+
+  checkForUpdate = (): Promise<void> => {
+    const run = this.updateChain
+      .then(async () => {
+        if (this.app === null) return;
+        const current = this.snapshot.update;
+        const { state, announce } = await runUpdateCheck({ request: netFetch, installed: Constants.expoConfig?.version ?? '0', now: Date.now(), state: current });
+        if (state === current) return;
+        this.patch({ update: state });
+        await this.requireApp().store.setSetting(UPDATE_STATE_KEY, serializeUpdateState(state));
+        if (announce !== null) await this.refreshNotifications({ update: announce.version });
+      })
+      .catch(() => undefined);
+    this.updateChain = run;
+    return run;
+  };
+
+  dismissWhatsNew = (): void => {
+    const shown = this.snapshot.whatsNew;
+    this.patch({ whatsNew: null });
+    if (shown !== null && this.app !== null) void this.app.store.setSetting(LAST_SEEN_VERSION_KEY, shown).catch(() => undefined);
+  };
 
   refreshWidgets = (): Promise<void> => {
     const run = this.widgetChain.then(async () => {
@@ -3349,6 +3391,8 @@ export class AppController {
       undoDelete: this.undoDelete,
       clearNotice: this.clearNotice,
       refreshNotifications: this.refreshNotifications,
+      checkForUpdate: this.checkForUpdate,
+      dismissWhatsNew: this.dismissWhatsNew,
       setNotificationsEnabled: this.setNotificationsEnabled,
       requestNotificationPermission: this.requestNotificationPermission,
       refreshWidgets: this.refreshWidgets,

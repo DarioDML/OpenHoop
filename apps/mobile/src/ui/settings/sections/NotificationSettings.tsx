@@ -108,6 +108,7 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
     morningDigest: toggle(prefs.morningDigest, (morningDigest) => savePrefs({ morningDigest }), 'toggle-morning-digest'),
     syncProblems: { ...toggle(prefs.syncProblems, (syncProblems) => savePrefs({ syncProblems }), 'toggle-sync-problems'), sub: t('appSettings.syncProblemsBody', { days: DATA_AT_RISK_DAYS }) },
     goalHits: toggle(prefs.goals, (goals) => savePrefs({ goals }), 'toggle-goals'),
+    appUpdates: toggle(prefs.appUpdates !== false, (appUpdates) => savePrefs({ appUpdates }), 'toggle-app-updates'),
     coachCheckins: choice<CoachProactivity>(
       proactivity,
       COACH_PROACTIVITY.map((value) => ({ value, label: t(`coach.settings.proactivity.${value}`), testID: `coach-checkins-${value}` })),

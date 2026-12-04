@@ -26,6 +26,7 @@ import type { PermissionState } from './notifier';
 
 import type { EditableSleep, SleepEditRequest } from './sleepEditForm';
 import type { SmartRing } from './smartWakeLog';
+import type { UpdateState } from './updateCheck';
 import type { UserData } from './userData';
 import type { SampleFile, SampleFilesResult } from './sampleFiles';
 import type { FileReport } from './vendorExport/parse';
@@ -303,6 +304,8 @@ export interface AppData {
   calculationFailure: CalculationFailure | null;
   notice: Notice | null;
   inbox: InboxEntry[];
+  update: UpdateState;
+  whatsNew: string | null;
   notificationPermission: PermissionState;
   healthConnect: HealthConnectView;
   activities: ActivityRow[];
@@ -382,6 +385,8 @@ export interface AppData {
   undoDelete(): Promise<void>;
   clearNotice(): void;
   refreshNotifications(): Promise<void>;
+  checkForUpdate(): Promise<void>;
+  dismissWhatsNew(): void;
   setNotificationsEnabled(enabled: boolean): Promise<PermissionState>;
   requestNotificationPermission(): Promise<PermissionState>;
   refreshWidgets(): Promise<void>;

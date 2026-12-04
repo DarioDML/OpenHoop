@@ -58,7 +58,7 @@ import PrivacyScreen from '@/app/you/index';
 const LAT = 51.05;
 const LON = 3.72;
 const M_PER_DEG = 111_195;
-const MAPS_ON: NetworkPrefs = { enabled: true, features: { coach: false, maps: true, labs: false, strava: false } };
+const MAPS_ON: NetworkPrefs = { enabled: true, features: { coach: false, maps: true, labs: false, strava: false, updates: false } };
 
 function location(tMs: number, northM: number, accuracy = 5): LocationObject {
   return {

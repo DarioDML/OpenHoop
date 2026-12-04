@@ -49,6 +49,7 @@ export interface NotificationPrefs {
   syncProblems: boolean;
   goals: boolean;
   coachCheckins?: boolean;
+  appUpdates?: boolean;
   quietStart: string;
   quietEnd: string;
 }
@@ -69,6 +70,8 @@ export interface SavedJetLagPlan {
   anchorSource: JetLagAnchorSource;
 }
 
+export type UpdateOffer = 'unasked' | 'yes' | 'no';
+
 export interface UserData {
   name: string | null;
   heightCm: number | null;
@@ -77,6 +80,7 @@ export interface UserData {
   goals: Goal[];
   stepsGoal: number | null;
   onboardingDone: boolean;
+  updateOffer: UpdateOffer;
   homeHero: HomeHero;
   dashboardTiles: DashboardTile[];
   previousDashboardTiles: DashboardTile[] | null;
@@ -120,13 +124,14 @@ export function defaultUserData(): UserData {
     goals: [],
     stepsGoal: null,
     onboardingDone: false,
+    updateOffer: 'unasked',
     homeHero: 'classic',
     dashboardTiles: [...DEFAULT_DASHBOARD],
     previousDashboardTiles: null,
     homeSections: [...HOME_SECTIONS],
     homeLayoutVersion: HOME_LAYOUT_VERSION,
     previousHomeSections: null,
-    notifications: { enabled: false, morningDigest: true, syncProblems: true, goals: true, coachCheckins: false, quietStart: '22:00', quietEnd: '07:00' },
+    notifications: { enabled: false, morningDigest: true, syncProblems: true, goals: true, coachCheckins: false, appUpdates: true, quietStart: '22:00', quietEnd: '07:00' },
     journalQuestions: null,
     journal: {},
     weeklyPlan: null,
@@ -276,6 +281,7 @@ export function parseUserData(raw: string | null): UserData {
     goals: listOf(parsed.goals, GOALS),
     stepsGoal: numberIn(parsed.stepsGoal, 1000, 50000),
     onboardingDone: parsed.onboardingDone === true,
+    updateOffer: oneOf(parsed.updateOffer, ['yes', 'no'] as const) ?? 'unasked',
     homeHero: oneOf(parsed.homeHero, ['classic', 'compact'] as const) ?? base.homeHero,
     dashboardTiles: tiles.length > 0 ? tiles : base.dashboardTiles,
     previousDashboardTiles: previous && previous.length > 0 ? previous : null,
@@ -288,6 +294,7 @@ export function parseUserData(raw: string | null): UserData {
       syncProblems: typeof notifications.syncProblems === 'boolean' ? notifications.syncProblems : base.notifications.syncProblems,
       goals: notifications.goals === true,
       coachCheckins: notifications.coachCheckins === true,
+      appUpdates: notifications.appUpdates !== false,
       quietStart: clockOr(notifications.quietStart, base.notifications.quietStart),
       quietEnd: clockOr(notifications.quietEnd, base.notifications.quietEnd),
     },

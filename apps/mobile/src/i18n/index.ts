@@ -41,13 +41,15 @@ import settingsEn from './sections/settings.en.json';
 import settingsNl from './sections/settings.nl.json';
 import stravaEn from './sections/strava.en.json';
 import stravaNl from './sections/strava.nl.json';
+import updatesEn from './sections/updates.en.json';
+import updatesNl from './sections/updates.nl.json';
 import vitalEn from './sections/vital.en.json';
 import vitalNl from './sections/vital.nl.json';
 import trainingEn from './sections/training.en.json';
 import trainingNl from './sections/training.nl.json';
 
-const nl = { ...coreNl, ...manageNl, ...dailyNl, ...activityNl, ...healthNl, ...coachNl, ...strengthNl, ...routeNl, ...stravaNl, ...explainNl, ...readinessNl, ...planNl, ...sleepNl, ...onboardingNl, ...journalNl, ...bandNl, ...settingsNl, ...trainingNl, ...vitalNl, ...findNl, ...helpNl, ...backupNl };
-const en = { ...coreEn, ...manageEn, ...dailyEn, ...activityEn, ...healthEn, ...coachEn, ...strengthEn, ...routeEn, ...stravaEn, ...explainEn, ...readinessEn, ...planEn, ...sleepEn, ...onboardingEn, ...journalEn, ...bandEn, ...settingsEn, ...trainingEn, ...vitalEn, ...findEn, ...helpEn, ...backupEn };
+const nl = { ...coreNl, ...manageNl, ...dailyNl, ...activityNl, ...healthNl, ...coachNl, ...strengthNl, ...routeNl, ...stravaNl, ...explainNl, ...readinessNl, ...planNl, ...sleepNl, ...onboardingNl, ...journalNl, ...bandNl, ...settingsNl, ...trainingNl, ...vitalNl, ...findNl, ...helpNl, ...backupNl, ...updatesNl };
+const en = { ...coreEn, ...manageEn, ...dailyEn, ...activityEn, ...healthEn, ...coachEn, ...strengthEn, ...routeEn, ...stravaEn, ...explainEn, ...readinessEn, ...planEn, ...sleepEn, ...onboardingEn, ...journalEn, ...bandEn, ...settingsEn, ...trainingEn, ...vitalEn, ...findEn, ...helpEn, ...backupEn, ...updatesEn };
 
 export type TranslationKey = keyof typeof nl;
 export type TranslationParams = Record<string, string | number>;

@@ -75,7 +75,7 @@ describe('Strava network gate', () => {
 
   it('reports network-off and sends nothing when Strava is switched off', async () => {
     const transport = jest.fn(async () => new Response('{}', { status: 200 }));
-    const off = { ...STRAVA_ON, features: { ...STRAVA_ON.features, strava: false } };
+    const off = { ...STRAVA_ON, features: { ...STRAVA_ON.features, strava: false, updates: false } };
     const { controller } = makeStrava({ vault: memoryVault(CLIENT, tokens()), send: createGate(() => off, transport) });
     await controller.load();
     expect(await controller.upload(source())).toBe(false);

@@ -17,6 +17,7 @@ import {
   planDigests,
   reconcile,
   syncFailedAlert,
+  updateAlert,
   trimInbox,
   unreadCount,
   type Alert,
@@ -328,6 +329,7 @@ describe('inbox', () => {
       syncProblems: true,
       goals: false,
       coachCheckins: false,
+      appUpdates: true,
       quietStart: '22:00',
       quietEnd: '07:00',
     });
@@ -423,5 +425,40 @@ describe('steps goal hits and coach check-ins', () => {
     expect(parseNotificationState(serializeNotificationState(state))).toEqual(state);
     const tampered = JSON.stringify({ pending: [{ ...hit, day: '2026-11-26' }, { ...coach, id: 'coach:x' }, { ...hit, value: -1 }], inbox: [], sent: [] });
     expect(parseNotificationState(tampered).pending).toEqual([]);
+  });
+});
+
+describe('update alerts', () => {
+  it('announces a version once, outside quiet hours', () => {
+    const alert = updateAlert(at(25, 12), PREFS, '0.3.0');
+    expect(alert).toEqual({ kind: 'update', id: 'update:0.3.0', at: at(25, 12).getTime(), version: '0.3.0' });
+    expect(updateAlert(at(25, 23), PREFS, '0.3.0')?.at).toBe(at(26, 7).getTime());
+  });
+
+  it('respects the master switch and its own switch, which starts on', () => {
+    expect(updateAlert(at(25, 12), { ...PREFS, enabled: false }, '0.3.0')).toBeNull();
+    expect(updateAlert(at(25, 12), { ...PREFS, appUpdates: false }, '0.3.0')).toBeNull();
+    expect(defaultUserData().notifications.appUpdates).toBe(true);
+    expect(parseUserData(JSON.stringify({ notifications: { enabled: true } })).notifications.appUpdates).toBe(true);
+    expect(parseUserData(JSON.stringify({ notifications: { enabled: true, appUpdates: false } })).notifications.appUpdates).toBe(false);
+  });
+
+  it('plans a fresh update alert and keeps it while it waits for the end of quiet hours', () => {
+    const fresh = updateAlert(at(25, 23), PREFS, '0.3.0');
+    if (fresh === null) throw new Error('expected an alert');
+    expect(planAlerts(input({ now: at(25, 23), fresh: [fresh] }))).toContainEqual(fresh);
+    expect(planAlerts(input({ now: at(25, 23, 30), pending: [fresh] }))).toContainEqual(fresh);
+  });
+
+  it('drops update alerts when their switch is off and never plans one already sent', () => {
+    const fresh = updateAlert(at(25, 12), PREFS, '0.3.0');
+    if (fresh === null) throw new Error('expected an alert');
+    expect(planAlerts(input({ prefs: { ...PREFS, appUpdates: false }, fresh: [fresh] }))).not.toContainEqual(fresh);
+    expect(planAlerts(input({ sent: [fresh.id], fresh: [fresh] }))).not.toContainEqual(fresh);
+  });
+
+  it('reads as the new version', () => {
+    expect(alertText('en', { kind: 'update', version: '0.3.0' })).toEqual({ title: 'OpenHoop 0.3.0 is out', body: "See what's new and update." });
+    expect(alertText('nl', { kind: 'update', version: '0.3.0' })).toEqual({ title: 'OpenHoop 0.3.0 is uit', body: 'Bekijk wat er nieuw is en werk bij.' });
   });
 });

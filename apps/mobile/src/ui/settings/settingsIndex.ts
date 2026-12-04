@@ -42,6 +42,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'morningDigest', section: 'notifications', label: 'set.morningDigest', sub: 'set.morningDigest.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
   { id: 'syncProblems', section: 'notifications', label: 'set.syncProblems', sub: 'set.syncProblems.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
   { id: 'goalHits', section: 'notifications', label: 'set.goalHits', sub: 'set.goalHits.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
+  { id: 'appUpdates', section: 'notifications', label: 'set.appUpdates', sub: 'set.appUpdates.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
   { id: 'coachCheckins', section: 'notifications', label: 'set.coachCheckins', sub: 'set.coachCheckins.sub', keywords: ['set.kw.coachCheckins'], control: 'segmented' },
   { id: 'quietHours', section: 'notifications', label: 'set.quietHours', sub: 'set.quietHours.sub', keywords: ['set.kw.quietHours'], control: 'button' },
 
@@ -87,6 +88,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'networkMaps', section: 'privacy', label: 'set.networkMaps', sub: 'set.networkMaps.sub', keywords: ['set.kw.network'], control: 'toggle' },
   { id: 'networkLabs', section: 'privacy', label: 'set.networkLabs', sub: 'set.networkLabs.sub', keywords: ['set.kw.network'], control: 'toggle' },
   { id: 'networkStrava', section: 'privacy', label: 'set.networkStrava', sub: 'set.networkStrava.sub', keywords: ['set.kw.network'], control: 'toggle' },
+  { id: 'networkUpdates', section: 'privacy', label: 'set.networkUpdates', sub: 'set.networkUpdates.sub', keywords: ['set.kw.network'], control: 'toggle' },
   { id: 'locationPermission', section: 'privacy', label: 'set.locationPermission', sub: 'set.locationPermission.sub', keywords: ['set.kw.location'], control: 'button' },
   { id: 'retention', section: 'privacy', label: 'set.retention', sub: 'set.retention.sub', keywords: ['set.kw.retention'], control: 'segmented' },
   { id: 'encryptedBackup', section: 'privacy', label: 'set.encryptedBackup', sub: 'set.encryptedBackup.sub', keywords: ['set.kw.backup'], control: 'link', href: '/you/copy' },

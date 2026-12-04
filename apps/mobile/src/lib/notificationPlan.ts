@@ -83,7 +83,8 @@ export type AlertPayload =
   | { kind: 'windDown'; bed: number }
   | { kind: 'stepsGoal'; day: string; value: number; target: number }
   | { kind: 'coachCheckin'; day: string }
-  | { kind: 'copyReminder'; days: number };
+  | { kind: 'copyReminder'; days: number }
+  | { kind: 'update'; version: string };
 
 export type AlertKind = AlertPayload['kind'];
 export type Alert = AlertPayload & { id: string; at: number };
@@ -222,6 +223,8 @@ export function kindEnabled(prefs: NotificationPrefs, kind: AlertKind): boolean 
       return prefs.syncProblems;
     case 'copyReminder':
       return true;
+    case 'update':
+      return prefs.appUpdates !== false;
   }
 }
 
@@ -270,6 +273,11 @@ export function syncFailedAlert(now: Date, prefs: NotificationPrefs, recentIds: 
   return { kind: 'syncFailed', id: `sync:${now.getTime()}`, at: outOfQuiet(now, prefs).getTime() };
 }
 
+export function updateAlert(now: Date, prefs: NotificationPrefs, version: string): Alert | null {
+  if (!prefs.enabled || prefs.appUpdates === false) return null;
+  return { kind: 'update', id: `update:${version}`, at: outOfQuiet(now, prefs).getTime(), version };
+}
+
 export function goalAlertId(fact: Pick<GoalFact, 'goal' | 'week'>): string {
   return `goal:${fact.goal}:${fact.week}`;
 }
@@ -296,6 +304,12 @@ export function planAlerts(input: PlanInput): Alert[] {
     planned.push(...(input.fresh ?? []).filter((alert) => alert.kind === 'syncFailed'));
     const risk = planDataAtRisk(input);
     if (risk !== null) planned.push(risk);
+  }
+  if (prefs.appUpdates !== false) {
+    for (const alert of input.pending) {
+      if (alert.kind === 'update' && alert.at > now.getTime()) planned.push(alert);
+    }
+    planned.push(...(input.fresh ?? []).filter((alert) => alert.kind === 'update' && !input.sent.includes(alert.id)));
   }
   if (prefs.morningDigest) planned.push(...planDigests(input));
   const copyReminder = planCopyReminder(input);

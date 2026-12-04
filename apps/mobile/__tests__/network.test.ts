@@ -5,18 +5,18 @@ import { defaultNetworkPrefs, featureEnabled, parseNetworkPrefs, strictestPrefs,
 import { NetworkRefusedError, checkRequest, createGate, type Transport } from '@/net/gate';
 import { defaultUserData, parseUserData, serializeUserData } from '@/data/userData';
 
-const ON: NetworkPrefs = { enabled: true, features: { coach: true, maps: false, labs: false, strava: false } };
+const ON: NetworkPrefs = { enabled: true, features: { coach: true, maps: false, labs: false, strava: false, updates: false } };
 const URL_OK = 'https://api.anthropic.com/v1/messages';
 
 describe('network prefs', () => {
   it('default to everything off', () => {
-    expect(defaultNetworkPrefs()).toEqual({ enabled: false, features: { coach: false, maps: false, labs: false, strava: false } });
+    expect(defaultNetworkPrefs()).toEqual({ enabled: false, features: { coach: false, maps: false, labs: false, strava: false, updates: false } });
     expect(defaultUserData().network).toEqual(defaultNetworkPrefs());
     expect(parseUserData(null).network).toEqual(defaultNetworkPrefs());
   });
 
   it('only accept literal true and survive a round trip', () => {
-    expect(parseNetworkPrefs({ enabled: 'yes', features: { coach: 1, maps: false, labs: false, strava: false } })).toEqual(defaultNetworkPrefs());
+    expect(parseNetworkPrefs({ enabled: 'yes', features: { coach: 1, maps: false, labs: false, strava: false, updates: false } })).toEqual(defaultNetworkPrefs());
     expect(parseNetworkPrefs([true])).toEqual(defaultNetworkPrefs());
     const stored = serializeUserData({ ...defaultUserData(), network: ON });
     expect(parseUserData(stored).network).toEqual(ON);
@@ -24,8 +24,8 @@ describe('network prefs', () => {
 
   it('needs both switches for a feature', () => {
     expect(featureEnabled(ON, 'coach')).toBe(true);
-    expect(featureEnabled({ enabled: false, features: { coach: true, maps: false, labs: false, strava: false } }, 'coach')).toBe(false);
-    expect(featureEnabled({ enabled: true, features: { coach: false, maps: false, labs: false, strava: false } }, 'coach')).toBe(false);
+    expect(featureEnabled({ enabled: false, features: { coach: true, maps: false, labs: false, strava: false, updates: false } }, 'coach')).toBe(false);
+    expect(featureEnabled({ enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: false } }, 'coach')).toBe(false);
   });
 
   it('take the strictest of two settings while a change is saved', () => {
@@ -36,8 +36,8 @@ describe('network prefs', () => {
 
 describe('network gate', () => {
   it.each([
-    ['global switch off', { enabled: false, features: { coach: true, maps: false, labs: false, strava: false } }, URL_OK, 'network-off'],
-    ['feature off', { enabled: true, features: { coach: false, maps: false, labs: false, strava: false } }, URL_OK, 'feature-off'],
+    ['global switch off', { enabled: false, features: { coach: true, maps: false, labs: false, strava: false, updates: false } }, URL_OK, 'network-off'],
+    ['feature off', { enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: false } }, URL_OK, 'feature-off'],
     ['plain http', ON, 'http://api.anthropic.com/v1/messages', 'not-https'],
     ['another host', ON, 'https://example.com/v1/messages', 'host-not-allowed'],
     ['a look-alike host', ON, 'https://api.anthropic.com.evil.example/v1', 'host-not-allowed'],
@@ -68,7 +68,7 @@ describe('network gate', () => {
     const transport = jest.fn<ReturnType<Transport>, Parameters<Transport>>(async () => new Response('{}'));
     const send = createGate(() => prefs, transport);
     await send('coach', URL_OK, { method: 'POST', body: '{}' });
-    prefs = { enabled: false, features: { coach: true, maps: false, labs: false, strava: false } };
+    prefs = { enabled: false, features: { coach: true, maps: false, labs: false, strava: false, updates: false } };
     await expect(send('coach', URL_OK, { method: 'POST' })).rejects.toMatchObject({ reason: 'network-off' });
     expect(transport).toHaveBeenCalledTimes(1);
     expect(transport.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', redirect: 'error', credentials: 'omit' });
@@ -84,8 +84,8 @@ describe('network gate', () => {
 
 describe('only the gate touches the network', () => {
   const SRC = join(__dirname, '..', 'src');
-  const ALLOWED = new Set([join('net', 'index.ts')]);
-  const FORBIDDEN = /\bfetch\s*\(|\bXMLHttpRequest\b|\bnew\s+WebSocket\b|\bEventSource\b/;
+  const ALLOWED = new Set([join('net', 'index.ts'), join('net', 'download.ts')]);
+  const FORBIDDEN = /\bfetch\s*\(|\bXMLHttpRequest\b|\bnew\s+WebSocket\b|\bEventSource\b|\bdownloadFileAsync\b|\bcreateDownloadTask\b|\bdownloadAsync\b/;
 
   function files(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
@@ -103,7 +103,29 @@ describe('only the gate touches the network', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('still sees the one allowed call, so the scan works', () => {
+  it('still sees the allowed calls, so the scan works', () => {
     expect(FORBIDDEN.test(readFileSync(join(SRC, 'net', 'index.ts'), 'utf8'))).toBe(true);
+    expect(FORBIDDEN.test(readFileSync(join(SRC, 'net', 'download.ts'), 'utf8'))).toBe(true);
+  });
+});
+
+describe('updates feature', () => {
+  const UPDATES: NetworkPrefs = { enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: true } };
+  const LIST = 'https://api.github.com/repos/DarioDML/OpenHoop/releases?per_page=10';
+
+  it('allows the GitHub release list and downloads only for updates', () => {
+    expect(checkRequest(UPDATES, 'updates', LIST)).toEqual({ allowed: true });
+    expect(checkRequest(UPDATES, 'updates', 'https://github.com/DarioDML/OpenHoop/releases/download/v0.3.0/OpenHoop-android.apk')).toEqual({ allowed: true });
+    expect(checkRequest(UPDATES, 'updates', 'https://release-assets.githubusercontent.com/x')).toEqual({ allowed: true });
+  });
+
+  it('keeps GitHub out of the other features and other hosts out of updates', () => {
+    expect(checkRequest({ ...UPDATES, features: { ...UPDATES.features, maps: true } }, 'maps', LIST)).toEqual({ allowed: false, reason: 'host-not-allowed' });
+    expect(checkRequest(UPDATES, 'updates', 'https://evil.example/x')).toEqual({ allowed: false, reason: 'host-not-allowed' });
+  });
+
+  it('starts off, also for prefs stored before it existed', () => {
+    expect(defaultNetworkPrefs().features.updates).toBe(false);
+    expect(parseNetworkPrefs({ enabled: true, features: { maps: true } }).features.updates).toBe(false);
   });
 });

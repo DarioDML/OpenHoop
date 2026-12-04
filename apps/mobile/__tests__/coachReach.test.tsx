@@ -22,7 +22,7 @@ const PREFS: NotificationPrefs = { enabled: true, morningDigest: false, syncProb
 describe('coach notification', () => {
   it('replans notifications when the coach or network settings change', () => {
     expect(refreshesNotifications({ coach: defaultCoachPrefs() })).toBe(true);
-    expect(refreshesNotifications({ network: { enabled: false, features: { coach: false, maps: false, labs: false, strava: false } } })).toBe(true);
+    expect(refreshesNotifications({ network: { enabled: false, features: { coach: false, maps: false, labs: false, strava: false, updates: false } } })).toBe(true);
     expect(refreshesNotifications({ notifications: PREFS })).toBe(true);
     expect(refreshesNotifications({ name: 'x' })).toBe(false);
   });

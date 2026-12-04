@@ -25,6 +25,9 @@ import { SectionTitle } from './bits';
 import { FirstWeekCard } from './FirstWeekCard';
 import { CoachPill, DashboardGrid, MorningBriefCard, MyDayCard, StressCard, TonightCard, VitalsCard, WeekCard } from './cards';
 import { GuideTarget } from '@/ui/guide/GuideProvider';
+import { UpdateBanner } from '@/ui/update/UpdateBanner';
+import { UpdateOfferCard } from '@/ui/update/UpdateOfferCard';
+import { WhatsNewSheet } from '@/ui/update/WhatsNewSheet';
 
 interface Props {
   days: readonly DayRecord[];
@@ -119,6 +122,9 @@ export function HomeBody({ days, index }: Props) {
   return (
     <>
       <Notices day={day} />
+      <UpdateBanner />
+      <UpdateOfferCard />
+      <WhatsNewSheet />
       <FirstWeekCard days={days} index={index} />
       {userData.homeSections.map((section) => (
         <View key={section} style={{ gap: spacing.md }}>
