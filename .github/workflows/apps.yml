@@ -225,12 +225,17 @@ jobs:
           "$build_tools/zipalign" -c -P 16 4 "$RUNNER_TEMP/OpenHoop-android.apk"
           certs=$("$build_tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/OpenHoop-android.apk")
           echo "$certs"
+          # apksigner prints "Signer #1 certificate SHA-256 digest:" or, from build-tools 37, "V3.0 Signer: certificate SHA-256 digest:".
+          actual=$(echo "$certs" | grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' | sed 's/.*: //' | sort -u)
+          if [ "$(echo "$actual" | grep -c .)" -ne 1 ]; then
+            echo "::error::Expected exactly one signing certificate in apksigner's output, found: ${actual:-none}."
+            exit 1
+          fi
           if [ "$IS_TAG" = true ]; then
             if [ -z "$EXPECTED_CERT_SHA256" ]; then
               echo "::error::Set the repository variable ANDROID_SIGNING_CERT_SHA256 to the release certificate fingerprint."
               exit 1
             fi
-            actual=$(echo "$certs" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)
             expected=$(echo "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')
             if [ "$actual" != "$expected" ]; then
               echo "::error::The APK was signed with certificate $actual, but ANDROID_SIGNING_CERT_SHA256 expects $expected."
