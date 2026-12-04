@@ -22,7 +22,7 @@ describe('background sync on Android', () => {
     const manifest = text(MODULE, 'android', 'src', 'main', 'AndroidManifest.xml');
     const asked = [...manifest.matchAll(/android\.permission\.([A-Z_]+)/g)].map((match) => match[1]);
     expect(asked).toEqual(['SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_CONNECTED_DEVICE', 'WAKE_LOCK']);
-    expect(appJson.expo.android.permissions.every((permission) => permission.startsWith('android.permission.health.'))).toBe(true);
+    expect(appJson.expo.android.permissions.every((permission) => permission.startsWith('android.permission.health.') || permission === 'android.permission.REQUEST_INSTALL_PACKAGES')).toBe(true);
     expect(appJson.expo.android.blockedPermissions).toContain('android.permission.ACCESS_NETWORK_STATE');
   });
 

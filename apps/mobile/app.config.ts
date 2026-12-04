@@ -23,5 +23,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     version,
     android: { ...config.android, versionCode: buildNumber },
     ios: { ...config.ios, buildNumber: String(buildNumber) },
+    extra: { ...config.extra, releaseBuild: process.env.OPENHOOP_UNSIGNED_RELEASE === '1' },
   };
 };

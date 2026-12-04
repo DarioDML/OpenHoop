@@ -103,6 +103,12 @@ Native library added by the donation sheet (`expo-web-browser`):
 | `expo-web-browser` | 58.1.0 | MIT | Opening the GitHub Sponsors checkout in a Chrome Custom Tab or Safari view over the app |
 | `androidx.browser:browser` | 1.6.0 | Apache-2.0 | Chrome Custom Tabs on Android, pulled in by `expo-web-browser` |
 
+Native library added by in-app updates (`expo-intent-launcher`):
+
+| Library | Version | Licence | Used for |
+| --- | --- | --- | --- |
+| `expo-intent-launcher` | 58.0.3 | MIT | Handing a downloaded and checked update to Android's package installer |
+
 Native library added by journal dictation (`expo-speech-recognition`):
 
 | Library | Version | Licence | Used for |

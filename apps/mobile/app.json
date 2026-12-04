@@ -49,7 +49,8 @@
         "android.permission.health.WRITE_EXERCISE",
         "android.permission.health.WRITE_OXYGEN_SATURATION",
         "android.permission.health.WRITE_RESPIRATORY_RATE",
-        "android.permission.health.WRITE_SKIN_TEMPERATURE"
+        "android.permission.health.WRITE_SKIN_TEMPERATURE",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
