@@ -1,0 +1,64 @@
+name: Report from my band
+description: You tried OpenHoop with a real WHOOP 5.0 or MG. Tell us what worked, even if nothing did.
+title: "Band report: "
+labels: ["band-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying it. Every report helps, including "it never connected".
+        Issues are public. Describe what you saw in words: no health values, no serial numbers, no screenshots with your own numbers on them.
+        Keep the official WHOOP app away from the band while testing; it can update the firmware ([why](https://github.com/DarioDML/OpenHoop/blob/master/docs/band.md#the-data-lock)).
+  - type: dropdown
+    id: band
+    attributes:
+      label: Band
+      options:
+        - WHOOP 5.0
+        - WHOOP MG
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Band firmware
+      description: Shown on the Band page. Write "not shown" if the app never got that far.
+      placeholder: "50.43.2.0"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Phone or laptop, and operating system
+      placeholder: "Pixel 8, Android 16 / iPhone 15, iOS 26.1 / laptop CLI, Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: You → About
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked?
+      description: Tick what you saw working. Leave the rest empty.
+      options:
+        - label: The app found the band and paired
+        - label: Live heart rate
+        - label: Battery level
+        - label: A sync brought history (nights, days)
+        - label: Alarm or haptics
+        - label: The app said the band is locked or gives no data
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: In your own words. What did you expect, what did you get? What does the Diagnostics page say about the band's state?
+      placeholder: |
+        Paired on the first try and live heart rate showed up. The first sync ran for a minute, then the Band page said "No data".
+    validations:
+      required: true
