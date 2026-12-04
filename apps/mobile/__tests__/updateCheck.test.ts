@@ -1,4 +1,4 @@
-import { CHECK_INTERVAL_MS, RELEASES_URL, emptyUpdateState, parseUpdateState, runUpdateCheck, serializeUpdateState, type UpdateState } from '@/data/updateCheck';
+import { CHECK_INTERVAL_MS, RELEASES_URL, REQUEST_TIMEOUT_MS, emptyUpdateState, parseUpdateState, runUpdateCheck, serializeUpdateState, type UpdateState } from '@/data/updateCheck';
 import type { Json } from '@/lib/json';
 import { NetworkRefusedError, type GatedFetch } from '@/net/gate';
 
@@ -77,6 +77,25 @@ describe('runUpdateCheck', () => {
     });
     const state = emptyUpdateState();
     expect(await runUpdateCheck({ request: fetch, installed: '0.2.0', now: NOW, state })).toEqual({ state, announce: null });
+  });
+
+  it('gives up on a stalled connection after the timeout, so later checks are not stuck', async () => {
+    jest.useFakeTimers();
+    try {
+      const request: GatedFetch = jest.fn(
+        (_feature, _url, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      );
+      const state = emptyUpdateState();
+      const pending = runUpdateCheck({ request, installed: '0.2.0', now: NOW, state });
+      await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      await expect(pending).resolves.toEqual({ state, announce: null });
+      expect(REQUEST_TIMEOUT_MS).toBe(15_000);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it.each([

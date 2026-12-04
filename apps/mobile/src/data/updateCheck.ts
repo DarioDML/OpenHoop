@@ -5,6 +5,7 @@ import { NetworkRefusedError, type GatedFetch } from '@/net/gate';
 export const UPDATE_STATE_KEY = 'updates.state';
 export const RELEASES_URL = 'https://api.github.com/repos/DarioDML/OpenHoop/releases?per_page=10';
 export const CHECK_INTERVAL_MS = 86_400_000;
+export const REQUEST_TIMEOUT_MS = 15_000;
 const ANNOUNCED_KEPT = 20;
 
 export interface UpdateState {
@@ -67,15 +68,20 @@ export function serializeUpdateState(state: UpdateState): string {
 }
 
 async function fetchReleases(request: GatedFetch, installed: string): Promise<Json | undefined | 'refused' | 'unreachable'> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await request('updates', RELEASES_URL, {
       method: 'GET',
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': `OpenHoop/${installed}` },
+      signal: abort.signal,
     });
     if (!response.ok) return undefined;
     return parseJson(await response.text());
   } catch (error) {
     return error instanceof NetworkRefusedError ? 'refused' : 'unreachable';
+  } finally {
+    clearTimeout(timer);
   }
 }
 
