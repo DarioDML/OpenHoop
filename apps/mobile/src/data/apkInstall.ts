@@ -27,7 +27,18 @@ export function updateRoute(release: Release, platform: 'android' | 'ios', relea
 
 const fail = (reason: InstallFailure): InstallResult => ({ ok: false, reason });
 
-export async function installUpdate(release: Release, deps: InstallDeps, onProgress: (fraction: number) => void): Promise<InstallResult> {
+let running: Promise<InstallResult> | null = null;
+
+export function installUpdate(release: Release, deps: InstallDeps, onProgress: (fraction: number) => void): Promise<InstallResult> {
+  if (running !== null) return running;
+  const run = runInstall(release, deps, onProgress).finally(() => {
+    running = null;
+  });
+  running = run;
+  return run;
+}
+
+async function runInstall(release: Release, deps: InstallDeps, onProgress: (fraction: number) => void): Promise<InstallResult> {
   const apkUrl = assetUrl(release, APK_NAME);
   const sumsUrl = assetUrl(release, SUMS_NAME);
   if (apkUrl === null || sumsUrl === null) return fail('download-failed');

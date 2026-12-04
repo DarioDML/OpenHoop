@@ -217,6 +217,7 @@ import { QuietRun, resultOfFailure, resultOfStop } from './backgroundSync/quiet'
 import { BackgroundSyncRunner } from './backgroundSync/runner';
 import { NO_BACKGROUND_VIEW, backgroundView, type BackgroundSyncActions, type BackgroundSyncView } from './backgroundSync/view';
 import { LAST_SEEN_VERSION_KEY, notesFor, whatsNewOnStart } from '@/lib/updates/whatsNew';
+import { clearUpdateDownloads } from './updateFiles';
 import { UPDATE_STATE_KEY, emptyUpdateState, parseUpdateState, runUpdateCheck, serializeUpdateState, updatesTurnedOn, type UpdateState } from './updateCheck';
 import { adoptRestoredBand, ownerSinceAfter, PAIR_AGAIN_KEY } from './backup/bandIdentity';
 import { BackupFlow } from './backup/flow';
@@ -783,6 +784,7 @@ export class AppController {
     void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
     void this.refreshHealthConnect();
+    clearUpdateDownloads();
     void this.checkForUpdate();
     if (dataSource === 'demo' && userData.onboardingDone) void this.sync();
     if (AppState.currentState === 'active') void this.foregroundSync();

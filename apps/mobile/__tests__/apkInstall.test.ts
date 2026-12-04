@@ -108,3 +108,27 @@ describe('installUpdate', () => {
     expect(await installUpdate(release([]), deps(), () => undefined)).toEqual({ ok: false, reason: 'download-failed' });
   });
 });
+
+describe('one install at a time', () => {
+  it('shares a running install instead of downloading twice', async () => {
+    let release1: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release1 = resolve;
+    });
+    const downloads: string[] = [];
+    const d = deps({
+      download: async (url) => {
+        downloads.push(url);
+        if (url.endsWith(APK_NAME)) await gate;
+        return url.endsWith(APK_NAME) ? 'file:///cache/updates/OpenHoop-android.apk' : 'file:///cache/updates/SHA256SUMS.txt';
+      },
+    });
+    const first = installUpdate(release(), d, () => undefined);
+    const second = installUpdate(release(), d, () => undefined);
+    release1();
+    expect(await first).toEqual({ ok: true });
+    expect(await second).toEqual({ ok: true });
+    expect(downloads.filter((url) => url.endsWith(APK_NAME))).toHaveLength(1);
+    expect(d.opened).toHaveLength(1);
+  });
+});
