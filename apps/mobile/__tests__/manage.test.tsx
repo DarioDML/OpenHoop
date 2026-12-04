@@ -502,6 +502,21 @@ describe('About, accuracy and support', () => {
     open.mockRestore();
   });
 
+  it('says on About whether a newer version is out and opens the update screen', async () => {
+    await render(withAppData(<AboutScreen />));
+    expect(within(screen.getByTestId('about-update')).getByText('You have the newest version')).toBeTruthy();
+    const available = {
+      version: '1.3.0',
+      tag: 'v1.3.0',
+      pageUrl: 'https://github.com/DarioDML/OpenHoop/releases/tag/v1.3.0',
+      publishedAt: '2026-12-09T10:00:00Z',
+      notes: '',
+      assets: [],
+    };
+    await render(withAppData(<AboutScreen />, 'en', { update: { lastCheckAt: 1, available, announced: ['1.3.0'] } }));
+    expect(within(screen.getByTestId('about-update')).getByText('OpenHoop 1.3.0 is available')).toBeTruthy();
+  });
+
   it('shows the app version from the config', async () => {
     await render(withAppData(<AboutScreen />));
     expect(screen.getByTestId('about-version')).toHaveTextContent(/^(Version 1\.2\.3|v1\.2\.3 · build \d+)$/);

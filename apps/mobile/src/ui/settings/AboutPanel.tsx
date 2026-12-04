@@ -1,8 +1,10 @@
 import Constants from 'expo-constants';
 import { Linking, Platform, View } from 'react-native';
 
+import { useAppData } from '@/data/context';
 import type { ParityLevel } from '@/data/types';
 import { useT } from '@/i18n/useT';
+import { pickUpdate } from '@/lib/updates/releases';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
@@ -31,6 +33,8 @@ export function AboutPanel() {
   const { t } = useT();
   const { colors } = useTheme();
   const version = Constants.expoConfig?.version ?? '0';
+  const { update } = useAppData();
+  const newer = update.available === null ? null : pickUpdate([update.available], version);
   const build = (Platform.OS === 'ios' ? Constants.expoConfig?.ios?.buildNumber : Constants.expoConfig?.android?.versionCode) ?? null;
 
   return (
@@ -45,6 +49,16 @@ export function AboutPanel() {
           {t('about.local')}
         </AppText>
       </View>
+
+      <ListGroup>
+        <ListRow
+          icon={tile(colors, 'download', newer === null ? 'plain' : 'positive')}
+          title={t('update.aboutTitle')}
+          subtitle={newer === null ? t('update.none') : t('update.available', { version: newer.version })}
+          href="/update"
+          testID="about-update"
+        />
+      </ListGroup>
 
       <ListGroup>
         <ListRow
