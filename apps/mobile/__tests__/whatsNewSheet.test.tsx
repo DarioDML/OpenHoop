@@ -10,6 +10,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '0.2.0' } } }));
+jest.mock('@/data/changelog.json', () => ({ '0.2.0': '### New\n\n- Synthetic note' }));
 
 import WhatsNewScreen from '@/app/whats-new';
 import { WhatsNewSheet } from '@/ui/update/WhatsNewSheet';

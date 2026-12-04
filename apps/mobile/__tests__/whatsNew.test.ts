@@ -1,3 +1,5 @@
+import appJson from '../app.json';
+
 import { notesFor, whatsNewDecision } from '@/lib/updates/whatsNew';
 
 describe('whatsNewDecision', () => {
@@ -17,7 +19,7 @@ describe('whatsNewDecision', () => {
 
 describe('notesFor', () => {
   it('reads the bundled notes of a version and nothing for an unknown one', () => {
-    expect(notesFor('0.2.0')).toContain('### New');
+    expect(notesFor(appJson.expo.version)).toContain('### New');
     expect(notesFor('9.9.9')).toBeNull();
   });
 });
