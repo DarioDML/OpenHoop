@@ -2,9 +2,9 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
-## 0.2.0 (2026-12-03)
+## 0.2.1 (2026-12-04)
 
-The first published release. It contains everything in [docs/features.md](docs/features.md). Version 0.1.0 was tagged but never published; its changes are part of this one.
+The first published release. It contains everything in [docs/features.md](docs/features.md). Versions 0.1.0 and 0.2.0 were tagged but never published; their changes are part of this one.
 
 ### New
 
