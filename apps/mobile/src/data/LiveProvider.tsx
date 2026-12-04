@@ -23,6 +23,7 @@ export function LiveProvider({ children }: Props) {
     const refresh = (): void => {
       void controller.refreshNotifications();
       void controller.refreshWidgets();
+      void controller.checkForUpdate();
     };
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();

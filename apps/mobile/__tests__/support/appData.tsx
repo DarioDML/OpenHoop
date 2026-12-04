@@ -8,6 +8,7 @@ import { NO_BACKGROUND_VIEW } from '@/data/backgroundSync/view';
 import { NO_BACKUP, type BackupActions } from '@/data/backup/state';
 import type { AlarmActions, AppData, BandActions, EcgActions, Language, LiveData, LiveDataStore, MotionActions, RawStreamActions, StrengthActions } from '@/data/types';
 import { defaultHealthConnectState } from '@/data/healthConnectState';
+import { emptyUpdateState } from '@/data/updateCheck';
 import { defaultUserData } from '@/data/userData';
 import { ViewRangeProvider } from '@/data/ViewRangeProvider';
 
@@ -199,6 +200,8 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     sleepStagesBetween: async () => [],
     routeFor: async () => [],
     inbox: [],
+    update: emptyUpdateState(),
+    checkForUpdate: noop,
     notificationPermission: 'undetermined',
     refreshNotifications: noop,
     setNotificationsEnabled: async () => 'granted',

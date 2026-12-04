@@ -183,7 +183,7 @@ import { setThemePreference } from '@/lib/themePreference';
 import { alertText } from '@/lib/notificationText';
 import { type WidgetBridge } from '@/widgets/bridge';
 import { phoneWidgetBridge } from '@/widgets/phoneBridge';
-import { setNetworkPrefs } from '@/net';
+import { netFetch, setNetworkPrefs } from '@/net';
 import { coachActive } from '@/coach/prefs';
 import { strictestPrefs } from '@/net/features';
 
@@ -216,6 +216,7 @@ import { SYNC_LOG_KEY, appendAttempt, attemptOf, parseSyncLog, serializeSyncLog,
 import { QuietRun, resultOfFailure, resultOfStop } from './backgroundSync/quiet';
 import { BackgroundSyncRunner } from './backgroundSync/runner';
 import { NO_BACKGROUND_VIEW, backgroundView, type BackgroundSyncActions, type BackgroundSyncView } from './backgroundSync/view';
+import { UPDATE_STATE_KEY, emptyUpdateState, parseUpdateState, runUpdateCheck, serializeUpdateState, type UpdateState } from './updateCheck';
 import { adoptRestoredBand, ownerSinceAfter, PAIR_AGAIN_KEY } from './backup/bandIdentity';
 import { BackupFlow } from './backup/flow';
 import { phoneBackupHost } from './backup/host';
@@ -374,6 +375,7 @@ export interface Snapshot {
   syncProgress: SyncProgressView | null;
   notice: Notice | null;
   inbox: InboxEntry[];
+  update: UpdateState;
   notificationPermission: PermissionState;
   healthConnect: HealthConnectView;
   activities: ActivityRow[];
@@ -531,6 +533,7 @@ export class AppController {
   private notificationState: NotificationState = emptyNotificationState();
   private notificationChain: Promise<void> = Promise.resolve();
   private widgetChain: Promise<void> = Promise.resolve();
+  private updateChain: Promise<void> = Promise.resolve();
   private healthConnectChain: Promise<void> = Promise.resolve();
   private healthConnectRun: Promise<void> | null = null;
   lastTimings: SyncTimings | null = null;
@@ -569,6 +572,7 @@ export class AppController {
       syncProgress: null,
       notice: null,
       inbox: [],
+      update: emptyUpdateState(),
       notificationPermission: 'undetermined',
       healthConnect: { availability: 'checking', granted: [], state: defaultHealthConnectState(), syncing: false },
       activities: [],
@@ -715,6 +719,7 @@ export class AppController {
     const userData = parseUserData(rawUserData);
     if (rawUserData === null && (await store.listDevices()).length > 0) userData.onboardingDone = true;
     this.notificationState = parseNotificationState(await store.getSetting(NOTIFICATION_STATE_KEY));
+    const update = parseUpdateState(await store.getSetting(UPDATE_STATE_KEY));
     setNetworkPrefs(userData.network);
     setThemePreference(userData.theme);
     try {
@@ -747,6 +752,7 @@ export class AppController {
       observedMaxHr: parseObservedMaxHr(storedObservedMax),
       cycle,
       inbox: this.notificationState.inbox,
+      update,
       healthConnect: { ...this.snapshot.healthConnect, state: healthConnectState },
       strength,
       alarm: {
@@ -1085,6 +1091,7 @@ export class AppController {
       await this.healthConnectRun;
       await this.notificationChain;
       await this.widgetChain;
+      await this.checkForUpdate();
     },
     state: () => this.backgroundState,
     save: async (state) => {
@@ -2696,6 +2703,22 @@ export class AppController {
       await this.saveNotificationState({ ...settled, pending });
     });
 
+  checkForUpdate = (): Promise<void> => {
+    const run = this.updateChain
+      .then(async () => {
+        if (this.app === null) return;
+        const current = this.snapshot.update;
+        const { state, announce } = await runUpdateCheck({ request: netFetch, installed: Constants.expoConfig?.version ?? '0', now: Date.now(), state: current });
+        if (state === current) return;
+        this.patch({ update: state });
+        await this.requireApp().store.setSetting(UPDATE_STATE_KEY, serializeUpdateState(state));
+        if (announce !== null) await this.refreshNotifications();
+      })
+      .catch(() => undefined);
+    this.updateChain = run;
+    return run;
+  };
+
   refreshWidgets = (): Promise<void> => {
     const run = this.widgetChain.then(async () => {
       if (await this.widgets.placed() === 0) {
@@ -3349,6 +3372,7 @@ export class AppController {
       undoDelete: this.undoDelete,
       clearNotice: this.clearNotice,
       refreshNotifications: this.refreshNotifications,
+      checkForUpdate: this.checkForUpdate,
       setNotificationsEnabled: this.setNotificationsEnabled,
       requestNotificationPermission: this.requestNotificationPermission,
       refreshWidgets: this.refreshWidgets,
