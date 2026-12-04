@@ -25,5 +25,8 @@
   "update.offer.title": "Laten weten als er een nieuwe versie is?",
   "update.offer.body": "Eén keer per dag vraagt OpenHoop GitHub naar de lijst met versies. Er wordt niets over jou verstuurd. Je zet het uit onder Privacy.",
   "update.offer.yes": "Ja, laat het weten",
-  "update.offer.no": "Nee, bedankt"
+  "update.offer.no": "Nee, bedankt",
+  "update.whatsNewTitle": "Nieuw in {version}",
+  "update.whatsNewAbout": "Nieuw in deze versie",
+  "update.close": "Begrepen"
 }

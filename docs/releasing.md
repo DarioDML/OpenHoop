@@ -1,6 +1,6 @@
 # Releasing
 
-1. Bump `expo.version` in `apps/mobile/app.json` in a PR and merge it. The Android `versionCode` and iOS `buildNumber` are derived from it in `app.config.ts` (`1.2.3` becomes `1002003`), so every release installs over the previous one.
+1. Bump `expo.version` in `apps/mobile/app.json` and add a `## <version> (<date>)` section to `CHANGELOG.md` in a PR, then run `npm run changelog` in `apps/mobile` so the app ships the same text for its "What's new" sheet (a test fails when the two differ). Merge the PR. The Android `versionCode` and iOS `buildNumber` are derived from it in `app.config.ts` (`1.2.3` becomes `1002003`), so every release installs over the previous one.
 2. Tag the merge commit on `master` as `v<version>` (or `v<version>-rc.1`) and push the tag. Only admins can create `v*` tags, and tags cannot be moved or deleted.
 3. The tag run checks that the tag matches `app.json` and is on `master`, reruns CI, and builds an **unsigned** APK. Signing happens in a separate job in the `release` environment, which waits for your approval and is the only place the key exists.
 4. The release gets the APK, the IPA, `SHA256SUMS.txt` and a build-provenance attestation (`gh attestation verify <file> --repo DarioDML/OpenHoop`).

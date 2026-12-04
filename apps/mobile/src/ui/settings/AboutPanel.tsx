@@ -58,6 +58,7 @@ export function AboutPanel() {
           href="/update"
           testID="about-update"
         />
+        <ListRow icon={tile(colors, 'sparkle', 'plain')} title={t('update.whatsNewAbout')} href="/whats-new" testID="about-whats-new" />
       </ListGroup>
 
       <ListGroup>

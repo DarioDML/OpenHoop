@@ -25,5 +25,8 @@
   "update.offer.title": "Tell me when a new version is out?",
   "update.offer.body": "Once a day OpenHoop asks GitHub for the list of versions. Nothing about you is sent. You can switch it off under Privacy.",
   "update.offer.yes": "Yes, tell me",
-  "update.offer.no": "No thanks"
+  "update.offer.no": "No thanks",
+  "update.whatsNewTitle": "What's new in {version}",
+  "update.whatsNewAbout": "What's new in this version",
+  "update.close": "Got it"
 }

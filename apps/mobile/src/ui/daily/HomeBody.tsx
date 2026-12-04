@@ -27,6 +27,7 @@ import { CoachPill, DashboardGrid, MorningBriefCard, MyDayCard, StressCard, Toni
 import { GuideTarget } from '@/ui/guide/GuideProvider';
 import { UpdateBanner } from '@/ui/update/UpdateBanner';
 import { UpdateOfferCard } from '@/ui/update/UpdateOfferCard';
+import { WhatsNewSheet } from '@/ui/update/WhatsNewSheet';
 
 interface Props {
   days: readonly DayRecord[];
@@ -123,6 +124,7 @@ export function HomeBody({ days, index }: Props) {
       <Notices day={day} />
       <UpdateBanner />
       <UpdateOfferCard />
+      <WhatsNewSheet />
       <FirstWeekCard days={days} index={index} />
       {userData.homeSections.map((section) => (
         <View key={section} style={{ gap: spacing.md }}>

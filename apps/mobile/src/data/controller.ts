@@ -216,6 +216,7 @@ import { SYNC_LOG_KEY, appendAttempt, attemptOf, parseSyncLog, serializeSyncLog,
 import { QuietRun, resultOfFailure, resultOfStop } from './backgroundSync/quiet';
 import { BackgroundSyncRunner } from './backgroundSync/runner';
 import { NO_BACKGROUND_VIEW, backgroundView, type BackgroundSyncActions, type BackgroundSyncView } from './backgroundSync/view';
+import { LAST_SEEN_VERSION_KEY, notesFor, whatsNewDecision } from '@/lib/updates/whatsNew';
 import { UPDATE_STATE_KEY, emptyUpdateState, parseUpdateState, runUpdateCheck, serializeUpdateState, type UpdateState } from './updateCheck';
 import { adoptRestoredBand, ownerSinceAfter, PAIR_AGAIN_KEY } from './backup/bandIdentity';
 import { BackupFlow } from './backup/flow';
@@ -376,6 +377,7 @@ export interface Snapshot {
   notice: Notice | null;
   inbox: InboxEntry[];
   update: UpdateState;
+  whatsNew: string | null;
   notificationPermission: PermissionState;
   healthConnect: HealthConnectView;
   activities: ActivityRow[];
@@ -573,6 +575,7 @@ export class AppController {
       notice: null,
       inbox: [],
       update: emptyUpdateState(),
+      whatsNew: null,
       notificationPermission: 'undetermined',
       healthConnect: { availability: 'checking', granted: [], state: defaultHealthConnectState(), syncing: false },
       activities: [],
@@ -720,6 +723,10 @@ export class AppController {
     if (rawUserData === null && (await store.listDevices()).length > 0) userData.onboardingDone = true;
     this.notificationState = parseNotificationState(await store.getSetting(NOTIFICATION_STATE_KEY));
     const update = parseUpdateState(await store.getSetting(UPDATE_STATE_KEY));
+    const currentVersion = Constants.expoConfig?.version ?? '0';
+    const lastSeenVersion = await store.getSetting(LAST_SEEN_VERSION_KEY);
+    const whatsNew = whatsNewDecision(lastSeenVersion, currentVersion, userData.onboardingDone) === 'show' && notesFor(currentVersion) !== null ? currentVersion : null;
+    if (lastSeenVersion !== currentVersion) await store.setSetting(LAST_SEEN_VERSION_KEY, currentVersion);
     setNetworkPrefs(userData.network);
     setThemePreference(userData.theme);
     try {
@@ -753,6 +760,7 @@ export class AppController {
       cycle,
       inbox: this.notificationState.inbox,
       update,
+      whatsNew,
       healthConnect: { ...this.snapshot.healthConnect, state: healthConnectState },
       strength,
       alarm: {
@@ -2720,6 +2728,10 @@ export class AppController {
     return run;
   };
 
+  dismissWhatsNew = (): void => {
+    this.patch({ whatsNew: null });
+  };
+
   refreshWidgets = (): Promise<void> => {
     const run = this.widgetChain.then(async () => {
       if (await this.widgets.placed() === 0) {
@@ -3374,6 +3386,7 @@ export class AppController {
       clearNotice: this.clearNotice,
       refreshNotifications: this.refreshNotifications,
       checkForUpdate: this.checkForUpdate,
+      dismissWhatsNew: this.dismissWhatsNew,
       setNotificationsEnabled: this.setNotificationsEnabled,
       requestNotificationPermission: this.requestNotificationPermission,
       refreshWidgets: this.refreshWidgets,

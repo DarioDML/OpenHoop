@@ -59,7 +59,8 @@
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "changelog": "node scripts/changelog.js json"
   },
   "private": true,
   "license": "GPL-3.0-only",

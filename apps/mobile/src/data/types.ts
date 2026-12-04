@@ -305,6 +305,7 @@ export interface AppData {
   notice: Notice | null;
   inbox: InboxEntry[];
   update: UpdateState;
+  whatsNew: string | null;
   notificationPermission: PermissionState;
   healthConnect: HealthConnectView;
   activities: ActivityRow[];
@@ -385,6 +386,7 @@ export interface AppData {
   clearNotice(): void;
   refreshNotifications(): Promise<void>;
   checkForUpdate(): Promise<void>;
+  dismissWhatsNew(): void;
   setNotificationsEnabled(enabled: boolean): Promise<PermissionState>;
   requestNotificationPermission(): Promise<PermissionState>;
   refreshWidgets(): Promise<void>;
