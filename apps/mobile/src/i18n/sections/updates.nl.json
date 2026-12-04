@@ -1,0 +1,4 @@
+{
+  "network.updates.sends": "Verstuurt: één keer per dag een vraag naar de lijst met OpenHoop-versies, met je IP-adres en de naam en versie van de app. Als je op Bijwerken tikt, de download van de nieuwe versie en de controlesommen. Niets over jou.",
+  "network.updates.to": "Naar: GitHub (api.github.com, github.com), waar OpenHoop gepubliceerd wordt, onder het privacybeleid van GitHub."
+}

@@ -1,0 +1,4 @@
+{
+  "network.updates.sends": "Sends: once a day, a request for the list of OpenHoop versions, with your IP address and the app name and version. When you tap Update, the download of the new version and its checksums. Nothing about you.",
+  "network.updates.to": "To: GitHub (api.github.com, github.com), where OpenHoop is published, under GitHub's privacy policy."
+}

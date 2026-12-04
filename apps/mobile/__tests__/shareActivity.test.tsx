@@ -111,7 +111,7 @@ async function open(rows: ActivityRow[] = [activity()], extra: Record<string, un
   await render(withAppData(<ShareActivityScreen />, 'en', { activities: rows, ...extra }));
 }
 
-const MAPS_ON: NetworkPrefs = { enabled: true, features: { coach: false, maps: true, labs: false, strava: false } };
+const MAPS_ON: NetworkPrefs = { enabled: true, features: { coach: false, maps: true, labs: false, strava: false, updates: false } };
 
 beforeEach(() => {
   setNetworkPrefs(defaultNetworkPrefs());

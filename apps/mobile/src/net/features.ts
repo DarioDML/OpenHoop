@@ -1,6 +1,6 @@
 import { isRecord, type Json } from '@/lib/json';
 
-export const NETWORK_FEATURES = ['coach', 'maps', 'labs', 'strava'] as const;
+export const NETWORK_FEATURES = ['coach', 'maps', 'labs', 'strava', 'updates'] as const;
 export type NetworkFeature = (typeof NETWORK_FEATURES)[number];
 
 export const FEATURE_HOSTS: Readonly<Record<NetworkFeature, readonly string[]>> = {
@@ -8,6 +8,7 @@ export const FEATURE_HOSTS: Readonly<Record<NetworkFeature, readonly string[]>> 
   maps: ['tile.openstreetmap.org'],
   labs: ['api.anthropic.com'],
   strava: ['www.strava.com'],
+  updates: ['api.github.com', 'github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'],
 };
 
 export interface NetworkPrefs {
@@ -16,7 +17,7 @@ export interface NetworkPrefs {
 }
 
 function allFeatures(value: (feature: NetworkFeature) => boolean): Record<NetworkFeature, boolean> {
-  const out: Record<NetworkFeature, boolean> = { coach: false, maps: false, labs: false, strava: false };
+  const out: Record<NetworkFeature, boolean> = { coach: false, maps: false, labs: false, strava: false, updates: false };
   for (const feature of NETWORK_FEATURES) out[feature] = value(feature);
   return out;
 }

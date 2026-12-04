@@ -83,7 +83,7 @@ export function json(status: number, body: object | null): Route {
   return () => new Response(body === null ? '' : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
-export const STRAVA_ON: NetworkPrefs = { enabled: true, features: { coach: false, maps: false, labs: false, strava: true } };
+export const STRAVA_ON: NetworkPrefs = { enabled: true, features: { coach: false, maps: false, labs: false, strava: true, updates: false } };
 
 export function makeStrava(options: Partial<StravaDeps> & { vault?: MemoryVault; ledger?: MemoryLedger; redirect?: AuthSessionResult } = {}) {
   const vault = options.vault ?? memoryVault();

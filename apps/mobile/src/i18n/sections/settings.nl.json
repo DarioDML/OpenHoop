@@ -99,6 +99,8 @@
   "set.networkLabs.sub": "Verstuurt het labverslag dat je kiest om het te laten lezen",
   "set.networkStrava": "Netwerk: Strava",
   "set.networkStrava.sub": "Uploadt naar je eigen Strava-account",
+  "set.networkUpdates": "Netwerk: Updates",
+  "set.networkUpdates.sub": "Laat weten als er een nieuwe versie is",
   "set.networkOff": "Zet eerst Alleen lokaal uit.",
   "set.locationPermission": "Locatie",
   "set.locationPermission.sub": "GPS-routes voor trainingen die je opneemt",

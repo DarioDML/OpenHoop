@@ -99,6 +99,8 @@
   "set.networkLabs.sub": "Sends the lab report you pick to be read",
   "set.networkStrava": "Network: Strava",
   "set.networkStrava.sub": "Uploads to your own Strava account",
+  "set.networkUpdates": "Network: Updates",
+  "set.networkUpdates.sub": "Tells you when a new version is out",
   "set.networkOff": "Turn off local-only mode first.",
   "set.locationPermission": "Location",
   "set.locationPermission.sub": "GPS routes for workouts you record",

@@ -35,7 +35,7 @@ import CoachSettingsScreen from '@/app/coach/settings';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const today = days[days.length - 1]?.day ?? '2026-11-25';
-const NETWORK_ON = { enabled: true, features: { coach: true, maps: false, labs: false, strava: false } };
+const NETWORK_ON = { enabled: true, features: { coach: true, maps: false, labs: false, strava: false, updates: false } };
 
 function userData(coach: CoachPrefs = defaultCoachPrefs(), extra: Partial<ReturnType<typeof fixtureAppData>['userData']> = {}) {
   return { ...fixtureAppData().userData, network: NETWORK_ON, coach, ...extra };

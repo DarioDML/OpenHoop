@@ -23,9 +23,9 @@ import { choice, SettingsGroup, type SettingBinding, type SettingBindings, type 
 type SaveState = 'idle' | 'saved' | 'invalid';
 type RetentionChoice = '7' | '30' | 'all';
 
-const FEATURE_ROW: Record<NetworkFeature, string> = { coach: 'networkCoach', maps: 'networkMaps', labs: 'networkLabs', strava: 'networkStrava' };
-const FEATURE_TO: Record<NetworkFeature, TranslationKey> = { coach: 'network.coach.to', maps: 'network.maps.to', labs: 'network.labs.to', strava: 'network.strava.to' };
-const FEATURE_SENDS: Record<NetworkFeature, TranslationKey> = { coach: 'network.coach.sends', maps: 'network.maps.sends', labs: 'network.labs.sends', strava: 'network.strava.sends' };
+const FEATURE_ROW: Record<NetworkFeature, string> = { coach: 'networkCoach', maps: 'networkMaps', labs: 'networkLabs', strava: 'networkStrava', updates: 'networkUpdates' };
+const FEATURE_TO: Record<NetworkFeature, TranslationKey> = { coach: 'network.coach.to', maps: 'network.maps.to', labs: 'network.labs.to', strava: 'network.strava.to', updates: 'network.updates.to' };
+const FEATURE_SENDS: Record<NetworkFeature, TranslationKey> = { coach: 'network.coach.sends', maps: 'network.maps.sends', labs: 'network.labs.sends', strava: 'network.strava.sends', updates: 'network.updates.sends' };
 
 function retentionChoice(days: RawRetentionDays | null): RetentionChoice {
   return days === null ? 'all' : days === 7 ? '7' : '30';
