@@ -225,6 +225,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     openHealthConnectSettings: () => undefined,
     installHealthConnect: noop,
     activities: [],
+    setAside: [],
     saveActivity: async () => 1,
     deleteActivity: async () => true,
     undoDelete: noop,

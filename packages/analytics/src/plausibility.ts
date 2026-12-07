@@ -7,6 +7,10 @@ export const PLAUSIBLE_SLEEP_MAX_S = 20 * HOUR_S;
 export const PLAUSIBLE_HR_MIN_BPM = 25;
 export const PLAUSIBLE_HR_MAX_BPM = 230;
 
+export const SET_ASIDE_SLEEP_REASON = 'implausible-sleep';
+export const SET_ASIDE_HEART_RATE_REASON = 'implausible-heart-rate';
+export type SetAsideValueReason = typeof SET_ASIDE_SLEEP_REASON | typeof SET_ASIDE_HEART_RATE_REASON;
+
 export type SpanProblem = 'end-not-after-start' | 'too-long';
 export type HeartRateProblem = 'heart-rate-out-of-range';
 export type PlausibilityProblem = SpanProblem | HeartRateProblem;

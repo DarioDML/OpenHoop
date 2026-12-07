@@ -370,5 +370,16 @@
   "made.against.skinMean": "Het gemiddelde van je huidtemperatuur op je laatste {count} nachten.",
   "made.against.skinMedian": "Het midden van je huidtemperatuur op je laatste {count} nachten, zonder ongewone nachten.",
   "made.certain.recordedEnough": "De band nam {pct}% van je tijd in bed op. Dat is genoeg.",
-  "made.certain.recordedThin": "De band nam maar {pct}% van je tijd in bed op, dus lees het met voorzichtigheid."
+  "made.certain.recordedThin": "De band nam maar {pct}% van je tijd in bed op, dus lees het met voorzichtigheid.",
+  "setAside.kind.workout": "Training",
+  "setAside.kind.activity": "Activiteit",
+  "setAside.kind.sleep": "Slaapperiode",
+  "setAside.field.min": "Laagste hartslag",
+  "setAside.field.avg": "Gemiddelde hartslag",
+  "setAside.field.max": "Hoogste hartslag",
+  "setAside.field.awakeAvg": "Gemiddelde hartslag wakker",
+  "setAside.field.resting": "Rusthartslag",
+  "setAside.why.too-long": "het duurt langer dan {hours} uur, wat niet kan kloppen.",
+  "setAside.why.end-not-after-start": "het einde ligt niet na het begin, wat niet kan kloppen.",
+  "setAside.why.heart-rate-out-of-range": "{value} bpm ligt buiten {min} tot {max} bpm, wat niet kan kloppen."
 }

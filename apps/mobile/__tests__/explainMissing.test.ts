@@ -1,4 +1,7 @@
-import { explainMissing, type MissingInput } from '@/data/explainMissing';
+import { SET_ASIDE_HEART_RATE_REASON, SET_ASIDE_SLEEP_REASON } from '@openhoop/analytics';
+import type { SetAsideItem } from '@openhoop/core';
+
+import { explainMissing, setAsideText, type MissingInput } from '@/data/explainMissing';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { buildingProgress, firstWeekItems, readinessNightsLeft, remaining } from '@/data/progress';
 import type { TermId } from '@/data/terms';
@@ -181,4 +184,45 @@ it('fills term parameters into the why-sheet footer, so valid minutes never show
   const w = whyText(tNl, 'nl', explainMissing(input('validMinutes', 'needs-history')));
   expect(w.footer).toContain('600');
   expect(w.footer).not.toContain('{min}');
+});
+
+describe('values set aside because they cannot be right', () => {
+  const day = firstNightDay();
+  const sleep: SetAsideItem = { kind: 'sleep', day: day.day, start: 1_000_000, end: 1_000_000 + 21 * 3_600, reason: 'too-long' };
+  const resting: SetAsideItem = { kind: 'heart-rate', day: day.day, field: 'resting', value: 240, reason: 'heart-rate-out-of-range' };
+  const otherDay: SetAsideItem = { ...sleep, day: '2026-11-20' };
+
+  it('gives the set-aside sleep period of that day as the reason', () => {
+    const expl = explainMissing(input('hrv', SET_ASIDE_SLEEP_REASON, { setAside: [sleep, resting, otherDay] }));
+    expect(expl).toMatchObject({ kind: 'other', reason: SET_ASIDE_SLEEP_REASON, setAside: [sleep] });
+    expect(missingStatus(tEn, 'en', expl, 'row')).toBe('Set aside: sleep over 20 hours');
+    expect(missingStatus(tNl, 'nl', expl, 'row')).toBe('Apart gezet: slaap langer dan 20 uur');
+  });
+
+  it('gives the set-aside heart rate as the reason', () => {
+    const expl = explainMissing(input('restingHr', SET_ASIDE_HEART_RATE_REASON, { setAside: [sleep, resting] }));
+    expect(expl.setAside).toEqual([resting]);
+    expect(missingStatus(tEn, 'en', expl, 'row')).toBe('Set aside: heart rate out of range');
+  });
+
+  it('lists nothing for other reasons', () => {
+    expect(explainMissing(input('hrv', 'low-coverage', { setAside: [sleep] })).setAside).toEqual([]);
+  });
+
+  it('words each item in both languages', () => {
+    const say = (t: TFunction, item: SetAsideItem): string => {
+      const text = setAsideText(item);
+      return `${t(text.what)}: ${t(text.why, text.params)}`;
+    };
+    expect(say(tEn, sleep)).toBe('Sleep period: it lasts longer than 20 hours, which cannot be right.');
+    expect(say(tNl, sleep)).toBe('Slaapperiode: het duurt langer dan 20 uur, wat niet kan kloppen.');
+    expect(say(tEn, { kind: 'workout', day: day.day, start: 1, end: 1, reason: 'end-not-after-start' })).toBe(
+      'Workout: its end is not after its start, which cannot be right.',
+    );
+    expect(say(tEn, { kind: 'activity', id: 3, day: null, start: 1, end: 1 + 25 * 3_600, reason: 'too-long' })).toBe(
+      'Activity: it lasts longer than 24 hours, which cannot be right.',
+    );
+    expect(say(tEn, resting)).toBe('Resting heart rate: 240 bpm is outside 25 to 230 bpm, which cannot be right.');
+    expect(say(tNl, resting)).toBe('Rusthartslag: 240 bpm ligt buiten 25 tot 230 bpm, wat niet kan kloppen.');
+  });
 });

@@ -156,11 +156,12 @@ import {
   type DonationProgress,
 } from '@openhoop/core';
 import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
-import type { StrengthSession } from '@openhoop/core';
+import { activitySetAside, plausibleActivities, plausibleDay, setAsideItems } from '@openhoop/core';
+import type { SetAsideItem, StrengthSession } from '@openhoop/core';
 import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
 import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
-import { spo2Windows } from '@openhoop/analytics';
+import { spanProblem, spo2Windows } from '@openhoop/analytics';
 import type { Profile as AnalyticsProfile } from '@openhoop/analytics';
 import { commandName, formatFirmware, type Wrist } from '@openhoop/protocol';
 import { SimBand } from '@openhoop/sim';
@@ -382,6 +383,7 @@ export interface Snapshot {
   notificationPermission: PermissionState;
   healthConnect: HealthConnectView;
   activities: ActivityRow[];
+  setAside: SetAsideItem[];
   pendingDelete: PendingDelete | null;
   alarm: AlarmView;
   ecgRecordings: EcgSummary[];
@@ -580,6 +582,7 @@ export class AppController {
       notificationPermission: 'undetermined',
       healthConnect: { availability: 'checking', granted: [], state: defaultHealthConnectState(), syncing: false },
       activities: [],
+      setAside: [],
       pendingDelete: null,
       alarm: { plan: DEFAULT_ALARM_PLAN, armed: null, events: [], problem: null, smartAvailable: false, smartLog: [] },
       ecgRecordings: [],
@@ -913,10 +916,10 @@ export class AppController {
   private async refreshDays(): Promise<void> {
     const { store } = this.requireApp();
     const row = this.deviceRow;
-    const days = row === null ? [] : await store.listDays(row.id, EARLIEST_DAY, LATEST_DAY);
+    const stored = row === null ? [] : await store.listDays(row.id, EARLIEST_DAY, LATEST_DAY);
     const sleepEdits = row === null ? [] : await store.listSleepEdits(row.id);
     const activities = row === null ? [] : await this.activityStore().list(row.id);
-    this.patch({ days, sleepEdits, activities });
+    this.patch({ days: stored.map(plausibleDay), sleepEdits, activities: plausibleActivities(activities), setAside: setAsideItems(stored, activities) });
     if (row !== null) await this.judgeSmartRings(row.id);
     void this.refreshWidgets();
   }
@@ -948,7 +951,8 @@ export class AppController {
 
   private async loadActivities(): Promise<void> {
     const activities = this.deviceRow === null ? [] : await this.activityStore().list(this.deviceRow.id);
-    this.patch({ activities });
+    const setAside = [...this.snapshot.setAside.filter((item) => item.kind !== 'activity'), ...activitySetAside(activities, this.snapshot.days)];
+    this.patch({ activities: plausibleActivities(activities), setAside });
   }
 
   private async metricsFor(deviceId: number, input: ActivityInput, days: readonly DayRecord[]): Promise<ActivityMetricsRecord> {
@@ -985,9 +989,9 @@ export class AppController {
 
   private async refreshActivityMetrics(deviceId: number, from: number | null): Promise<void> {
     const activities = this.activityStore();
-    const stale = (await activities.list(deviceId)).filter((row) => row.deletedAt === null && (from === null || row.end >= from));
+    const stale = (await activities.list(deviceId)).filter((row) => row.deletedAt === null && spanProblem(row.start, row.end) === null && (from === null || row.end >= from));
     if (stale.length === 0) return;
-    const days = await this.requireApp().store.listDays(deviceId, EARLIEST_DAY, LATEST_DAY);
+    const days = (await this.requireApp().store.listDays(deviceId, EARLIEST_DAY, LATEST_DAY)).map(plausibleDay);
     for (const row of stale) await activities.setMetrics(row.id, await this.metricsFor(deviceId, row, days));
   }
 

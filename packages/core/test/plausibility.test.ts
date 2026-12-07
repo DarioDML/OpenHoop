@@ -60,6 +60,7 @@ function nightDay(onsetOffset: number): DayRecord {
     readiness: value(70),
     readinessContributions: { hrv: 1, sleep: 1, rhr: 1 },
     heartRate: { min: 50, avg: 70, max: 150, awakeAvg: 75 },
+    hrvTrend: { algo: 'hrv.trend@1', reason: null, meanLn: 4, low: 3.9, high: 4.1, status: 'within', nights: 7, referenceNights: 28 },
   });
 }
 
@@ -112,6 +113,7 @@ describe('sleep periods', () => {
     expect(clean.sleep.bank?.reason).toBe(SET_ASIDE_SLEEP_REASON);
     expect(clean.sleep.stages).toMatchObject({ reason: SET_ASIDE_SLEEP_REASON, totals: null });
     expect(clean.readinessContributions).toBeNull();
+    expect(clean.hrvTrend).toMatchObject({ reason: SET_ASIDE_SLEEP_REASON, meanLn: null, status: null, nights: 7 });
     expect(clean.sleep.need).toEqual(day.sleep.need);
     expect(daySetAside(day)).toEqual([{ kind: 'sleep', day: day.day, start: day.start, end: day.start + 20 * HOUR_S + 1, reason: 'too-long' }]);
   });

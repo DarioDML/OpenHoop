@@ -370,5 +370,16 @@
   "made.against.skinMean": "The average of your skin temperature on your last {count} nights.",
   "made.against.skinMedian": "The middle of your skin temperature on your last {count} nights, without unusual nights.",
   "made.certain.recordedEnough": "The band recorded {pct}% of your time in bed. That is enough.",
-  "made.certain.recordedThin": "The band recorded only {pct}% of your time in bed, so read it with care."
+  "made.certain.recordedThin": "The band recorded only {pct}% of your time in bed, so read it with care.",
+  "setAside.kind.workout": "Workout",
+  "setAside.kind.activity": "Activity",
+  "setAside.kind.sleep": "Sleep period",
+  "setAside.field.min": "Lowest heart rate",
+  "setAside.field.avg": "Average heart rate",
+  "setAside.field.max": "Highest heart rate",
+  "setAside.field.awakeAvg": "Average awake heart rate",
+  "setAside.field.resting": "Resting heart rate",
+  "setAside.why.too-long": "it lasts longer than {hours} hours, which cannot be right.",
+  "setAside.why.end-not-after-start": "its end is not after its start, which cannot be right.",
+  "setAside.why.heart-rate-out-of-range": "{value} bpm is outside {min} to {max} bpm, which cannot be right."
 }

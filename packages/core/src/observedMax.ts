@@ -1,4 +1,4 @@
-import { normalizeIntervals, plausibleObservedMax, sustainedPeak } from '@openhoop/analytics';
+import { normalizeIntervals, plausibleObservedMax, spanProblem, sustainedPeak } from '@openhoop/analytics';
 import { bindActivityStore, heartRatePoints } from './activities';
 import type { Store } from './store/types';
 
@@ -47,7 +47,7 @@ export function observedMaxUpdate(stored: ObservedMaxHr | null, found: ObservedM
 export async function observedMaxHr(store: Store, deviceId: number, ageYears: number | null, since?: number): Promise<ObservedMaxHr | null> {
   let best: ObservedMaxHr | null = null;
   for (const activity of await bindActivityStore(store.driver).list(deviceId)) {
-    if (activity.deletedAt !== null || activity.end <= activity.start) continue;
+    if (activity.deletedAt !== null || spanProblem(activity.start, activity.end) !== null) continue;
     if (since !== undefined && activity.end < since) continue;
     const paused = normalizeIntervals(activity.paused);
     const hr: (number | null)[] = Array.from({ length: activity.end - activity.start }, () => null);

@@ -33,6 +33,8 @@ describe('reason-to-text mapping', () => {
     'missing-signal': { nl: 'Signaal ontbreekt', en: 'Signal missing' },
     'needs-history': { nl: 'Eerst meer nachten nodig', en: 'Needs more nights first' },
     'no-profile': { nl: 'Lichaamsprofiel onvolledig', en: 'Body profile incomplete' },
+    'implausible-sleep': { nl: 'Apart gezet: slaap langer dan 20 uur', en: 'Set aside: sleep over 20 hours' },
+    'implausible-heart-rate': { nl: 'Apart gezet: hartslag buiten bereik', en: 'Set aside: heart rate out of range' },
   };
 
   it.each(KNOWN_REASONS)('maps %s in both languages', (reason) => {

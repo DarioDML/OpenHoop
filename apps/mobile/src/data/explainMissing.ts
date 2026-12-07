@@ -1,5 +1,14 @@
-import type { DayRecord } from '@openhoop/core';
+import {
+  PLAUSIBLE_HR_MAX_BPM,
+  PLAUSIBLE_HR_MIN_BPM,
+  PLAUSIBLE_SLEEP_MAX_S,
+  PLAUSIBLE_SPAN_MAX_S,
+  SET_ASIDE_HEART_RATE_REASON,
+  SET_ASIDE_SLEEP_REASON,
+} from '@openhoop/analytics';
+import type { DayRecord, SetAsideItem } from '@openhoop/core';
 
+import type { TranslationKey, TranslationParams } from '@/i18n';
 import { STALE_AFTER_S } from '@/lib/widgetSnapshot';
 
 import type { ProfileField } from './energyDerived';
@@ -17,6 +26,7 @@ export interface MissingInput {
   nowS: number;
   lastSyncAt: number | null;
   profileGaps: readonly ProfileField[];
+  setAside?: readonly SetAsideItem[];
 }
 
 export interface MissingExplanation {
@@ -30,6 +40,38 @@ export interface MissingExplanation {
   expectedDay: string | null;
   wornMinutes: number | null;
   profileGaps: readonly ProfileField[];
+  setAside: SetAsideItem[];
+}
+
+export interface SetAsideText {
+  what: TranslationKey;
+  why: TranslationKey;
+  params: TranslationParams;
+}
+
+const HOUR_S = 3_600;
+
+const SET_ASIDE_KIND: Readonly<Record<string, SetAsideItem['kind']>> = {
+  [SET_ASIDE_SLEEP_REASON]: 'sleep',
+  [SET_ASIDE_HEART_RATE_REASON]: 'heart-rate',
+};
+
+function setAsideFor(items: readonly SetAsideItem[], day: DayRecord | undefined, reason: string | null): SetAsideItem[] {
+  const kind = reason === null ? undefined : SET_ASIDE_KIND[reason];
+  if (kind === undefined || day === undefined) return [];
+  return items.filter((item) => item.kind === kind && item.day === day.day);
+}
+
+export function setAsideText(item: SetAsideItem): SetAsideText {
+  if (item.kind === 'heart-rate') {
+    return {
+      what: `setAside.field.${item.field}`,
+      why: 'setAside.why.heart-rate-out-of-range',
+      params: { value: Math.round(item.value), min: PLAUSIBLE_HR_MIN_BPM, max: PLAUSIBLE_HR_MAX_BPM },
+    };
+  }
+  const maxS = item.kind === 'sleep' ? PLAUSIBLE_SLEEP_MAX_S : PLAUSIBLE_SPAN_MAX_S;
+  return { what: `setAside.kind.${item.kind}`, why: `setAside.why.${item.reason}`, params: { hours: maxS / HOUR_S } };
 }
 
 function hasSamples(day: DayRecord, window: 'night' | 'day'): boolean {
@@ -56,7 +98,7 @@ function classify(input: MissingInput, progress: Progress | null): MissingKind {
 }
 
 export function explainMissing(input: MissingInput): MissingExplanation {
-  const { term, reason, days, index, nowS, lastSyncAt, profileGaps } = input;
+  const { term, reason, days, index, nowS, lastSyncAt, profileGaps, setAside = [] } = input;
   const day = days[index];
   const window = TERMS[term].window;
   const progress = isBuildingTerm(term) ? buildingProgress(term, days, index) : null;
@@ -76,5 +118,6 @@ export function explainMissing(input: MissingInput): MissingExplanation {
       needsNightsProgress !== null && current && day !== undefined ? expectedDay(day.day, day.end, nowS, tzOffsetS, remaining(needsNightsProgress)) : null,
     wornMinutes: kind === 'day-running' ? (day?.loadValidMinutes ?? null) : null,
     profileGaps,
+    setAside: setAsideFor(setAside, day, reason),
   };
 }

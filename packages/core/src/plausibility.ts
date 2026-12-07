@@ -1,11 +1,9 @@
-import { heartRateProblem, sleepProblem, spanProblem } from '@openhoop/analytics';
-import type { HeartRateProblem, SpanProblem } from '@openhoop/analytics';
+import { SET_ASIDE_HEART_RATE_REASON, SET_ASIDE_SLEEP_REASON, heartRateProblem, sleepProblem, spanProblem } from '@openhoop/analytics';
+import type { HeartRateProblem, SetAsideValueReason, SpanProblem } from '@openhoop/analytics';
 import type { ActivityRow } from './activities';
 import type { DayRecord, Derived, SleepPeriodRecord } from './store/types';
 
-export const SET_ASIDE_SLEEP_REASON = 'implausible-sleep';
-export const SET_ASIDE_HEART_RATE_REASON = 'implausible-heart-rate';
-export type SetAsideValueReason = typeof SET_ASIDE_SLEEP_REASON | typeof SET_ASIDE_HEART_RATE_REASON;
+export { SET_ASIDE_HEART_RATE_REASON, SET_ASIDE_SLEEP_REASON } from '@openhoop/analytics';
 
 export const SET_ASIDE_HEART_RATE_FIELDS = ['min', 'avg', 'max', 'awakeAvg', 'resting'] as const;
 export type SetAsideHeartRateField = (typeof SET_ASIDE_HEART_RATE_FIELDS)[number];
@@ -96,6 +94,7 @@ function withoutNight(day: DayRecord): DayRecord {
     skinTempDeviationC: aside(day.skinTempDeviationC, reason),
     readiness: aside(day.readiness, reason),
     readinessContributions: null,
+    ...(day.hrvTrend === undefined ? {} : { hrvTrend: { ...day.hrvTrend, reason, meanLn: null, low: null, high: null, status: null } }),
   };
 }
 
