@@ -150,6 +150,7 @@ export const schema = {
   },
   bandEvents: {
     ownNames: stringTable(schemaJson.event_48.own_names),
+    fuelGauge: ownPayload(schemaJson.event_48.payloads['63']),
     bootInfo: ownPayload(schemaJson.event_48.own_payloads['61']),
     bootCounter: ownPayload(schemaJson.event_48.own_payloads['62']),
     chargerReport: ownPayload(schemaJson.event_48.own_payloads['110']),

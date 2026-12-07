@@ -66,7 +66,7 @@ describe('Band diagnostics', () => {
 
   it('keeps the versions, current state, restarts and developer tools from the Developer screen', async () => {
     const base = fixtureAppData();
-    const band = { wear: null, charging: null, boot: { lastBootAt: NOW_S - 18_000, bootCount: 31, rebootReason: 0x1001, signalProcessingVersion: '12.0.6' } };
+    const band = { wear: null, charging: null, boot: { lastBootAt: NOW_S - 18_000, bootCount: 31, rebootReason: 0x1001, signalProcessingVersion: '12.0.6' }, battery: null };
     const updateSettings = jest.fn(async () => undefined);
     await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: { ...base.device, band }, updateSettings }));
     expect(within(screen.getByTestId('algo-readiness')).getByText('readiness.own-range@1')).toBeTruthy();
@@ -93,7 +93,7 @@ describe('Band diagnostics', () => {
     expect(screen.queryByText('Unknown')).toBeNull();
     await view.unmount();
 
-    const band = { wear: null, charging: null, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null } };
+    const band = { wear: null, charging: null, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null };
     await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: { ...base.device, band } }));
     for (const id of ['band-info-restarts', 'band-info-last', 'band-info-reason', 'version-signal']) {
       expect(within(screen.getByTestId(id)).getByText('The band has not sent this yet')).toBeTruthy();

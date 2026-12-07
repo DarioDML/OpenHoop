@@ -93,6 +93,20 @@ describe('decodeEventDetail', () => {
     expect(decodeEventDetail(62, payload)).toEqual({ kind: 'bootCounter', bootCount: 31 });
   });
 
+  it('reads the fuel gauge report sent with every battery level, as the console prints "strap current"', () => {
+    expect(decodeEventDetail(63, fromHex('0368ffd0ff3a012e01f60500'))).toEqual({
+      kind: 'fuelGauge',
+      currentMa: -1.52,
+      averageCurrentMa: -0.48,
+      tempC: 31.4,
+      secondTempC: 30.2,
+      remainingMah: 152.6,
+    });
+    expect(decodeEventDetail(63, fromHex('03762f1c2ea501a001e60300'))).toMatchObject({ currentMa: 121.5, averageCurrentMa: 118.04, remainingMah: 99.8 });
+    expect(decodeEventDetail(63, fromHex('0268ffd0ff3a012e01f60500'))).toBeNull();
+    expect(decodeEventDetail(63, fromHex('0368ffd0ff3a012e01f605'))).toBeNull();
+  });
+
   it('rejects a payload of the wrong length or revision', () => {
     expect(decodeEventDetail(117, fromHex('010200'))).toBeNull();
     expect(decodeEventDetail(117, fromHex('02020000'))).toBeNull();

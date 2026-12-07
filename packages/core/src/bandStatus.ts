@@ -1,5 +1,7 @@
 import { decodeEventDetail, fromHex } from '@openhoop/protocol';
 import type { EventDetail } from '@openhoop/protocol';
+import type { BatteryHealth } from './batteryHealth';
+import { latestBatteryHealth } from './batteryHealth';
 import type { EventRow, Store } from './store/types';
 import type { WearPhase } from './wear';
 import { WEAR_EVENTS, loadWearChanges, wearPhaseOf } from './wear';
@@ -13,6 +15,7 @@ export interface BandStatus {
     rebootReason: number | null;
     signalProcessingVersion: string | null;
   };
+  battery: BatteryHealth | null;
 }
 
 const CHARGING_ON = 7;
@@ -72,6 +75,7 @@ export async function latestBandStatus(store: Store, deviceId: number): Promise<
       rebootReason: reboot?.kind === 'reboot' ? reboot.preRebootReason : null,
       signalProcessingVersion: version === null ? null : `${version.major}.${version.minor}.${version.patch}`,
     },
+    battery: await latestBatteryHealth(store, deviceId),
   };
 }
 

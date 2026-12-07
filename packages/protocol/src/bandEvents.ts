@@ -37,10 +37,24 @@ export type EventDetail =
   | { kind: 'chargerReport'; chargerStatus: number; charging: boolean }
   | { kind: 'reboot'; preRebootReason: number }
   | { kind: 'bootInfo'; firmware: FirmwareVersion; signalProcessingVersion: { major: number; minor: number; patch: number } }
-  | { kind: 'bootCounter'; bootCount: number };
+  | { kind: 'bootCounter'; bootCount: number }
+  | FuelGauge;
+
+export interface FuelGauge {
+  kind: 'fuelGauge';
+  currentMa: number;
+  averageCurrentMa: number;
+  tempC: number;
+  secondTempC: number;
+  remainingMah: number;
+}
 
 const U16_MAX = 0xffff;
 const SKIN_TEMP_BASE_C = 10;
+
+function hundredths(value: number): number {
+  return Math.round(value * 100) / 100;
+}
 
 interface Layout {
   length: number;
@@ -111,6 +125,18 @@ export function decodeEventDetail(event: number, payload: Uint8Array): EventDeta
     case 62: {
       const read = reader(e.bootCounter, payload);
       return read === null ? null : { kind: 'bootCounter', bootCount: read('boot_count') };
+    }
+    case 63: {
+      const read = reader(e.fuelGauge, payload);
+      if (read === null) return null;
+      return {
+        kind: 'fuelGauge',
+        currentMa: hundredths(read('current_ma')),
+        averageCurrentMa: hundredths(read('average_current_ma')),
+        tempC: hundredths(read('temp_c')),
+        secondTempC: hundredths(read('second_temp_c')),
+        remainingMah: hundredths(read('remaining_mah')),
+      };
     }
     case 110: {
       const read = reader(e.chargerReport, payload);
