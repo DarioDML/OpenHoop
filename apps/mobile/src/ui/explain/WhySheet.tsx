@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -47,12 +47,17 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
   const { days, userData } = useAppData();
   const content = detailFor(target.term, days, target.index, { logs: userData });
   const href = detailHref(target, content);
+  const night = missing.setAside.find((item) => item.kind === 'sleep');
+  const go = (to: Href): void => {
+    onClose();
+    openTab(to);
+  };
   return (
     <Sheet visible onClose={onClose} title={text.title} subtitle={text.subtitle} testID="why-sheet">
-      {text.rows.map((row) => {
+      {text.rows.map((row, i) => {
         const tone = toneColors(colors, row.tone);
         return (
-          <View key={row.id} style={{ flexDirection: 'row', gap: spacing.md }}>
+          <View key={`${row.id}-${i}`} style={{ flexDirection: 'row', gap: spacing.md }}>
             <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: tone.bg, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name={row.icon} size={20} color={tone.fg} />
             </View>
@@ -88,10 +93,16 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
           testID="why-profile"
         />
       ) : null}
+      {night === undefined ? null : <Button label={t('setAside.fixTimes')} onPress={() => go({ pathname: '/sleep/edit', params: { day: night.day } })} testID="why-fix" />}
+      {missing.setAside.length === 0 ? null : (
+        <Pressable accessibilityRole="link" onPress={() => go('/you/set-aside')} testID="why-set-aside" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <AppText variant="link">{t('setAside.all')}</AppText>
+        </Pressable>
+      )}
       {href === null ? null : (
         <Button
           label={detailLinkLabel(t, target, content, partName(t, target.term, target.part))}
-          variant={text.profileLink ? 'secondary' : 'primary'}
+          variant={text.profileLink || night !== undefined ? 'secondary' : 'primary'}
           onPress={() => {
             onClose();
             openTab(href);

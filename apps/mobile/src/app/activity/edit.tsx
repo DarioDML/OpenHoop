@@ -1,3 +1,4 @@
+import { spanProblem } from '@openhoop/analytics';
 import type { ActivitySource } from '@openhoop/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -34,6 +35,7 @@ import { Pill } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { Screen } from '@/ui/Screen';
+import { rangeText } from '@/ui/setAside/text';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
 import { GuideTarget, useGuideSignal } from '@/ui/guide/GuideProvider';
@@ -48,17 +50,25 @@ export default function EditActivityScreen() {
 }
 
 function initialForm(entry: ActivityEntry, tzOffsetS: number): ActivityForm {
-  return formFor(entry.type ?? 'other', entry.start, entry.end, entry.note, tzOffsetS);
+  const form = formFor(entry.type ?? 'other', entry.start, entry.end, entry.note, tzOffsetS);
+  return spanProblem(entry.start, entry.end) === null ? form : { ...form, endTime: '' };
+}
+
+const FIX_FRAME_S = 3_600;
+
+function initialFrame(entry: ActivityEntry, tzOffsetS: number): RangeWindow {
+  const end = spanProblem(entry.start, entry.end) === null ? entry.end : entry.start + FIX_FRAME_S;
+  return rangeWindow({ start: entry.start, end }, tzOffsetS);
 }
 
 function EditForm({ resolved }: { resolved: ResolvedEntry }) {
-  const { activities, saveActivity, deleteActivity, notice } = useAppData();
+  const { activities, asideActivities, saveActivity, deleteActivity, notice } = useAppData();
   const signal = useGuideSignal();
   const { t, language } = useT();
   const { colors } = useTheme();
   const { entry, workout, tzOffsetS } = resolved;
   const [form, setForm] = useState<ActivityForm>(() => initialForm(entry, tzOffsetS));
-  const [frame, setFrame] = useState<RangeWindow>(() => rangeWindow({ start: entry.start, end: entry.end }, tzOffsetS));
+  const [frame, setFrame] = useState<RangeWindow>(() => initialFrame(entry, tzOffsetS));
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,7 +100,7 @@ function EditForm({ resolved }: { resolved: ResolvedEntry }) {
     setError(null);
     setBusy(true);
     setFailed(false);
-    const row = entry.id === null ? undefined : activities.find((r) => r.id === entry.id);
+    const row = entry.id === null ? undefined : [...activities, ...asideActivities].find((r) => r.id === entry.id);
     const times = keepSeconds(entry, result.value);
     const id = await saveActivity(
       {
@@ -125,6 +135,7 @@ function EditForm({ resolved }: { resolved: ResolvedEntry }) {
   };
 
   const day = unixToIsoDate(entry.start, tzOffsetS);
+  const aside = spanProblem(entry.start, entry.end) !== null;
 
   return (
     <Screen
@@ -138,9 +149,14 @@ function EditForm({ resolved }: { resolved: ResolvedEntry }) {
       footer={<Button label={t('activity.edit.save')} onPress={() => void save()} disabled={busy} testID="edit-save" />}>
       <Card>
         <AppText variant="cardTitle">{entryTitle(t, entry)}</AppText>
-        <AppText variant="label" muted numeric>
-          {formatShortDay(day, language)} · {formatClock(entry.start, tzOffsetS)}–{formatClock(entry.end, tzOffsetS)} · {formatDuration(t, entry.metrics.activeS)}
+        <AppText variant="label" muted numeric testID="edit-when">
+          {aside ? rangeText(t, language, entry.start, entry.end, tzOffsetS) : `${formatShortDay(day, language)} · ${formatClock(entry.start, tzOffsetS)}–${formatClock(entry.end, tzOffsetS)}`} · {formatDuration(t, entry.metrics.activeS)}
         </AppText>
+        {aside ? (
+          <AppText variant="label" soft testID="edit-aside-hint">
+            {t('setAside.editHint')}
+          </AppText>
+        ) : null}
         {entry.kind === 'detected' || entry.kind === 'edited' ? (
           <AppText variant="caption" muted testID="edit-detected-note">
             {t('activity.edit.detectedNote')}

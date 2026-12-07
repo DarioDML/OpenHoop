@@ -15,6 +15,8 @@ import {
   minuteMeans,
   parseStressDay,
   recoveryEvents,
+  sleepProblem,
+  spanProblem,
   succeed,
   zoneSeconds,
 } from '@openhoop/analytics';
@@ -97,7 +99,7 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
   const floors = isZoneFloors(d.profile.zoneFloors) ? d.profile.zoneFloors : null;
   const zones: number[] =
     floors !== null || maxHr > rest ? [...zoneSeconds(samples.map((s) => s.hr), rest, maxHr, floors)] : [0, 0, 0, 0, 0, 0];
-  const sleepSpans = d.periods.map((p) => ({ start: p.onset, end: p.offset }));
+  const sleepSpans = d.periods.filter((p) => sleepProblem(p.onset, p.offset) === null).map((p) => ({ start: p.onset, end: p.offset }));
   const auto: WorkoutRecord[] = detectWorkoutsV2(samples, rest, maxHr, floors, sleepSpans).map((w) => ({
     start: w.start,
     end: w.end,
@@ -116,7 +118,8 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
     const stored = parseStressDay(h.stress);
     return stored !== null && stored.algo === ALGO.stress ? stored.windows : [];
   });
-  const stress = dayStress(samples, { start, end, workouts, sleep: sleepSpans, activeThresholdBpm: activeThresholdBpm(rest, maxHr) }, stressHistory);
+  const plausible = workouts.filter((w) => spanProblem(w.start, w.end) === null);
+  const stress = dayStress(samples, { start, end, workouts: plausible, sleep: sleepSpans, activeThresholdBpm: activeThresholdBpm(rest, maxHr) }, stressHistory);
 
   return {
     load,

@@ -83,7 +83,7 @@ export function useExplain(): ExplainApi {
 }
 
 function useMissingFor(target: ExplainTarget | null, nowS: number): MissingExplanation | null {
-  const { days, device, userData, profile } = useAppData();
+  const { days, device, userData, profile, setAside } = useAppData();
   const weightKg = useWeightKg();
   return useMemo(() => {
     if (target === null || target.shown === null || target.shown.value !== null) return null;
@@ -95,8 +95,9 @@ function useMissingFor(target: ExplainTarget | null, nowS: number): MissingExpla
       nowS,
       lastSyncAt: device.lastSyncAt,
       profileGaps: missingProfileFields(userData, weightKg, profile),
+      setAside,
     });
-  }, [target, days, device.lastSyncAt, userData, weightKg, profile, nowS]);
+  }, [target, days, device.lastSyncAt, userData, weightKg, profile, nowS, setAside]);
 }
 
 /** The number sheet for a target even when its value is missing, for the "How it was made" entries. */

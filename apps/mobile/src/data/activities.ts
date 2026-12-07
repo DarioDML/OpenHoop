@@ -1,4 +1,4 @@
-import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, sameSession, totalSeconds, type ActiveMinutes } from '@openhoop/analytics';
+import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, sameSession, spanProblem, totalSeconds, type ActiveMinutes } from '@openhoop/analytics';
 import type { ActivityRow, DayRecord, StrengthSession, WorkoutRecord } from '@openhoop/core';
 
 import { parseIsoDate, unixToIsoDate } from '@/lib/dates';
@@ -125,6 +125,11 @@ export function dayEntries(days: readonly DayRecord[], day: DayRecord, rows: rea
     if (sameSession({ start: workout.start, end: workout.end }, ownWindows)) continue;
     out.push(fromWorkout(workout));
   }
+  const used = new Set([...overrides.values()].map((row) => row.id));
+  for (const workout of day.asideWorkouts ?? []) {
+    const fixed = asideOverride(rows, workout);
+    if (fixed !== undefined && fixed.deletedAt === null && !used.has(fixed.id)) out.push(fromRow(fixed, 'edited'));
+  }
   return out.sort((a, b) => a.start - b.start);
 }
 
@@ -197,9 +202,26 @@ export function entryForWorkout(rows: readonly ActivityRow[], workout: WorkoutRe
   return override.deletedAt === null ? fromRow(override, 'edited') : null;
 }
 
+function asideOverride(rows: readonly ActivityRow[], workout: WorkoutRecord): ActivityRow | undefined {
+  return rows.find((row) => row.source === 'auto' && row.detectedStart === workout.start);
+}
+
+export function entryForAside(rows: readonly ActivityRow[], workout: WorkoutRecord): ActivityEntry | null {
+  const override = asideOverride(rows, workout);
+  if (override === undefined) return fromWorkout(workout);
+  return override.deletedAt === null ? fromRow(override, 'edited') : null;
+}
+
+/** A set-aside entry keeps its record but shows none of the numbers worked out over its span. */
+export function withoutAsideValues(entry: ActivityEntry): ActivityEntry {
+  if (spanProblem(entry.start, entry.end) === null) return entry;
+  return { ...entry, metrics: { ...entry.metrics, activeS: Math.max(0, entry.end - entry.start), load: null, loadReason: null, activeMinutes: null } };
+}
+
 export function detectedWorkoutFor(days: readonly DayRecord[], rows: readonly ActivityRow[], entry: Pick<ActivityEntry, 'id' | 'detectedStart' | 'start'>): WorkoutRecord | null {
   if (entry.id === null || entry.detectedStart === null) return null;
-  const workouts = (dayOfActivity(days, entry.detectedStart) ?? dayOfActivity(days, entry.start))?.workouts ?? [];
+  const found = dayOfActivity(days, entry.detectedStart) ?? dayOfActivity(days, entry.start);
+  const workouts = [...(found?.workouts ?? []), ...(found?.asideWorkouts ?? [])];
   const overrides = matchOverrides(workouts, rows);
   return workouts.find((w) => overrides.get(w)?.id === entry.id) ?? null;
 }

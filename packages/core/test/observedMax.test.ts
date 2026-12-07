@@ -97,6 +97,14 @@ describe('observed maximum heart rate', () => {
     expect(OBSERVED_MAX_KEY).toBe('hrmax.observed');
   });
 
+  it('ignores a stored activity longer than 24 h', async () => {
+    const activities = bindActivityStore(store.driver);
+    await store.insertSamples(rows(deviceId, T0, 1_200, () => 190));
+    const long = await activities.save(activity(deviceId, T0, 1_200), EMPTY, 1);
+    await store.driver.run('UPDATE activities SET end = ? WHERE id = ?', [T0 + 24 * 3_600 + 1, long.id]);
+    expect(await observedMaxHr(store, deviceId, 30)).toBeNull();
+  });
+
   it('ignores deleted activities and paused stretches', async () => {
     const activities = bindActivityStore(store.driver);
     await store.insertSamples([

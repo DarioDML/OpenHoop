@@ -48,6 +48,7 @@ export const TERM_IDS = [
   'cadence',
   'wearTime',
   'level',
+  'setAside',
   'bodyAge',
   'vo2max',
   'sessionLoad',
@@ -113,6 +114,7 @@ export const TERM_NAMES: Readonly<Record<TermId, TermNameKeys>> = {
   heartRate: { name: 'metric.heartRate', shortName: 'term.heartRate.shortName' },
   awakeHr: { name: 'metric.awakeHr', shortName: 'term.awakeHr.shortName' },
   level: { name: 'profile.level.title', shortName: 'term.level.shortName' },
+  setAside: { name: 'setAside.tag', shortName: 'term.setAside.shortName' },
 };
 
 export function isTermId(value: string | null | undefined): value is TermId {

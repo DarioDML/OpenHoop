@@ -1,4 +1,4 @@
-import { ALGO, CANDIDATE_ALGO, LOAD_MIN_VALID_MINUTES } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, LOAD_MIN_VALID_MINUTES, PLAUSIBLE_HR_MAX_BPM, PLAUSIBLE_HR_MIN_BPM, PLAUSIBLE_SLEEP_MAX_S, PLAUSIBLE_SPAN_MAX_S } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 
 import { isTranslationKey, type TranslationKey } from '@/i18n';
@@ -121,6 +121,7 @@ export const TERMS: Readonly<Record<TermId, TermSpec>> = {
   heartRate: { id: 'heartRate', category: 'effort', window: 'day', ...TERM_NAMES.heartRate, hint: null, body: 'term.heartRate.body', method: 'explain.method.band', level: PARITY.heartRate, lists: null, algo: () => null },
   awakeHr: { id: 'awakeHr', category: 'effort', window: 'day', ...TERM_NAMES.awakeHr, hint: null, body: 'term.awakeHr.body', method: 'explain.method.own', level: PARITY.heartRate, lists: null, algo: () => ALGO.hrDip },
   level: { id: 'level', category: 'effort', window: 'day', ...TERM_NAMES.level, hint: null, body: 'term.level.body', method: 'explain.method.own', level: null, lists: null, algo: () => null },
+  setAside: { id: 'setAside', category: 'effort', window: 'day', ...TERM_NAMES.setAside, hint: null, body: 'term.setAside.body', bodyParams: { hours: PLAUSIBLE_SPAN_MAX_S / 3_600, sleepHours: PLAUSIBLE_SLEEP_MAX_S / 3_600, min: PLAUSIBLE_HR_MIN_BPM, max: PLAUSIBLE_HR_MAX_BPM }, method: 'explain.method.own', level: null, lists: null, algo: () => null },
 };
 
 export function termFull(id: TermId): TranslationKey {

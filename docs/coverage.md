@@ -128,6 +128,7 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 118 | You & app | Health Connect and Strava status | `/settings/integrations`: Chips, last sync and result per type<br>`/health/body-composition`: Row "Source"<br>`/activity/details`: Strava card and sheet (one activity) | You › Settings list `/you` | Training › Activity `/activity/details` |  | ✓ #143 |
 | 119 | You & app | Network state (local-only, per feature) | `/settings/privacy`: Hero and per-feature disclosure text (current)<br>`/coach/settings`: Row (current) | You › Settings list `/you` |  |  | ✓ #143 |
 | 120 | Coach | Coach conversation, check-ins, memory, history | `/`: Pill "Ask your coach…" with a Check-in chip<br>`/coach`: Metric chips, check-in cards, messages (latest day)<br>`/coach/check-in`: Banner, message, data chips (latest day; last week)<br>`/coach/memory`: Notes in 5 groups<br>`/coach/history`: Conversation list with search<br>`/coach/settings`: Key status, memory count, "What the coach sees" (last 7 days) | Coach `/coach` | Today `/` | Its settings are not in More. | ✓ #139 |
+| 121 | You & app | Set-aside values (stored values that cannot be right) | none: new with the checks | You › Set-aside values `/you/set-aside` | Training `/training`, Sleep `/sleep`, Today › Week review `/week` | Rows only show where a value is set aside. Each opens the screen that fixes it. Nothing on Today. | ✓ #192 |
 
 ## 2. Collected or computed, never shown before
 

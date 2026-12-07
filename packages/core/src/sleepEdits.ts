@@ -1,10 +1,8 @@
-import { isAsleepSample, lowerBound, sortedUnique } from '@openhoop/analytics';
+import { PLAUSIBLE_HR_MAX_BPM, PLAUSIBLE_HR_MIN_BPM, isAsleepSample, lowerBound, sortedUnique } from '@openhoop/analytics';
 import type { Night, Sample, SleepPeriod } from '@openhoop/analytics';
 import type { SleepEdit, SleepSource } from './store/types';
 
 const HOUR_S = 3_600;
-const HR_MIN = 25;
-const HR_MAX = 230;
 
 export const EDITED_SLEEP_MAX_S = 16 * HOUR_S;
 export const MANUAL_NAP_MAX_S = 4 * HOUR_S;
@@ -80,7 +78,7 @@ function summarize(rows: readonly Sample[], start: number, end: number): Summary
     const row = rows[i];
     if (row === undefined || row.t >= end) break;
     if (isAsleepSample(row)) asleepS++;
-    if (row.hr !== null && row.hr >= HR_MIN && row.hr <= HR_MAX) {
+    if (row.hr !== null && row.hr >= PLAUSIBLE_HR_MIN_BPM && row.hr <= PLAUSIBLE_HR_MAX_BPM) {
       hrMin = hrMin === null ? row.hr : Math.min(hrMin, row.hr);
       hrSum += row.hr;
       hrCount++;

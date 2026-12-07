@@ -2,9 +2,11 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { spanProblem } from '@openhoop/analytics';
 import { formatElapsed, formatWeekday } from '@/data/activityDerived';
 import { chartBucketS, detectedWorkoutFor } from '@/data/activities';
 import { useAppData, usePendingDelete } from '@/data/context';
+import { formatHm } from '@/data/dailyDerived';
 import { caloriesForActivity } from '@/data/energyDerived';
 import { useWeightKg } from '@/data/useWeight';
 import { customFloors, zoneReference } from '@/data/profile';
@@ -37,6 +39,9 @@ import { IconButton, TopBar } from '@/ui/TopBar';
 import { StravaUploadCard } from '@/ui/strava/StravaUploadCard';
 import { GuideTarget } from '@/ui/guide/GuideProvider';
 import { LevelNote } from '@/ui/LevelNote';
+import { ActivityAsideCard, AsideLoadRing } from '@/ui/setAside/ActivityAsideCard';
+import { SetAsideTag } from '@/ui/setAside/SetAsideTag';
+import { rangeText } from '@/ui/setAside/text';
 
 export default function ActivityDetailsScreen() {
   const pendingDelete = usePendingDelete();
@@ -108,7 +113,10 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
         : trigger === 'hr' && entry.kind !== 'detected'
           ? t('workout.trigger.hrConfirmed')
           : t(`workout.trigger.${trigger}`);
+  const duration = spanProblem(entry.start, entry.end) === null ? formatElapsed(m.activeS) : formatHm(m.activeS);
   const share = (): void => router.push({ pathname: '/activity/share', params: query });
+  const edit = (): void => router.push({ pathname: '/activity/edit', params: query });
+  const aside = spanProblem(entry.start, entry.end) !== null;
 
   const remove = async (): Promise<void> => {
     setDeleting(true);
@@ -145,7 +153,9 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
         <>
           <TopBar title={title} right={<IconButton icon="share" label={t('activity.share.title')} onPress={share} color={colors.text} />} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
-            {entry.hasLoad ? (
+            {aside ? (
+              <AsideLoadRing />
+            ) : entry.hasLoad ? (
               <View testID="detail-load">
                 <ScoreRing
                   label={t('activity.live.load')}
@@ -164,16 +174,20 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
             ) : null}
             <View style={{ flex: 1, gap: 6, minWidth: 0 }}>
               <AppText variant="label" soft numeric testID="detail-when">
-                {formatWeekday(day, language)} {formatShortDay(day, language)} · {formatClock(entry.start, tzOffsetS)}–{formatClock(entry.end, tzOffsetS)}
+                {aside ? rangeText(t, language, entry.start, entry.end, tzOffsetS) : `${formatWeekday(day, language)} ${formatShortDay(day, language)} · ${formatClock(entry.start, tzOffsetS)}–${formatClock(entry.end, tzOffsetS)}`}
               </AppText>
-              <Num size={40} testID="detail-duration" accessibilityLabel={`${t('activity.details.duration')} ${formatElapsed(m.activeS)}`}>
-                {formatElapsed(m.activeS)}
+              <Num size={40} testID="detail-duration" accessibilityLabel={`${t('activity.details.duration')} ${duration}`}>
+                {duration}
               </Num>
-              <Chip tone={entry.kind === 'detected' ? 'info' : 'neutral'} label={kindLabel(t, entry.kind)} testID="detail-kind" />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                <Chip tone={entry.kind === 'detected' ? 'info' : 'neutral'} label={kindLabel(t, entry.kind)} testID="detail-kind" />
+                {aside ? <SetAsideTag label={t('setAside.tag')} testID="detail-aside-tag" /> : null}
+              </View>
             </View>
           </View>
         </>
       }>
+      {aside ? <ActivityAsideCard entry={entry} index={days.findIndex((d) => d.day === day)} onFix={edit} /> : null}
       <TileGrid tiles={tiles} />
       {calories !== null && calories.reason === 'no-profile' ? (
         <AppText variant="label" muted testID="detail-calories-profile">
@@ -188,7 +202,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
           </AppText>
         </Card>
       ) : null}
-      {entry.hasLoad && m.load === null ? (
+      {!aside && entry.hasLoad && m.load === null ? (
         <Card tone="outline">
           <AppText variant="label" muted testID="detail-no-load">
             {t(m.loadReason === 'low-coverage' ? 'activity.details.lowCoverage' : 'activity.details.noHr')}
@@ -241,7 +255,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
       <StravaUploadCard entry={entry} title={title} tzOffsetS={tzOffsetS} />
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
         <GuideTarget id="activity.edit" style={{ flex: 1 }}>
-          <Button label={t('activity.details.editShort')} accessibilityLabel={t('activity.details.edit')} icon="edit" variant="secondary" onPress={() => router.push({ pathname: '/activity/edit', params: query })} testID="detail-edit" />
+          <Button label={t('activity.details.editShort')} accessibilityLabel={t('activity.details.edit')} icon="edit" variant="secondary" onPress={edit} testID="detail-edit" />
         </GuideTarget>
         <Button label={t('activity.share.title')} icon="share" onPress={share} style={{ flex: 1 }} testID="detail-share" />
       </View>

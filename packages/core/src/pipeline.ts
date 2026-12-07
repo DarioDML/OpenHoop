@@ -2,6 +2,8 @@ import {
   ALGO,
   BED_LEAD_IN_MAX_S,
   DEFAULT_CALIBRATION,
+  PLAUSIBLE_HR_MAX_BPM,
+  PLAUSIBLE_HR_MIN_BPM,
   classifyStages,
   groupNights,
   sleepPeriods,
@@ -29,6 +31,7 @@ import { sleepScores } from './day/sleepScores';
 import { daySummary } from './day/summary';
 import { packEventFromPacket, sampleFromPacket } from './mapping';
 import { observedMaxHr } from './observedMax';
+import { plausibleDay } from './plausibility';
 import { emptySignals, insertSignals, mergeSignals, signalRangeOf, signalsFromPacket } from './signals';
 import { applySleepEdits, editsTouching, measuredNight } from './sleepEdits';
 import type { MergedSleepPeriod } from './sleepEdits';
@@ -61,8 +64,6 @@ const SCAN_AFTER_S = 18 * HOUR_S;
 const CLOCK_OFFSET_LIMIT_S = 120;
 const PARTIAL_DAY_SAMPLES = 20 * HOUR_S;
 export { SKIN_BASELINE_MIN_DAYS };
-const HR_MIN = 25;
-const HR_MAX = 230;
 const EARLIEST_DAY = '0000-01-01';
 
 export const SOURCE_RANK: Readonly<Record<SampleSource, number>> = { history: 0, live: 1, hrm: 2 };
@@ -143,7 +144,7 @@ export function dayKey(unixS: number, tzOffsetS: number): string {
 }
 
 export function validHr(hr: number | null): number | null {
-  return hr !== null && hr >= HR_MIN && hr <= HR_MAX ? hr : null;
+  return hr !== null && hr >= PLAUSIBLE_HR_MIN_BPM && hr <= PLAUSIBLE_HR_MAX_BPM ? hr : null;
 }
 
 export function samplesFromRows(rows: SampleRow[]): Sample[] {
@@ -462,7 +463,7 @@ async function runDays(
   for (;;) {
     const firstIndex = await firstAffectedDay(ctx, from);
     if (firstIndex === null) return [];
-    const history = await store.listDays(deviceId, EARLIEST_DAY, formatDayIndex(firstIndex - 1));
+    const history = (await store.listDays(deviceId, EARLIEST_DAY, formatDayIndex(firstIndex - 1))).map(plausibleDay);
     if (history.length === 0 && from > range.first) {
       from = range.first;
       continue;
@@ -483,7 +484,7 @@ async function runDays(
         await store.replaceDay(record);
         await store.replaceSleepStages(deviceId, start, end, computed.stages);
       }
-      history.push(record);
+      history.push(plausibleDay(record));
       evictBefore(ctx, Math.min(end, localMidnight(index + 2, ctx.tz) - SCAN_BEFORE_S));
       out.push({ day: record.day, start, end, record, active, values: collector?.values() ?? {} });
     }
