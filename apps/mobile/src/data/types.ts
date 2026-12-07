@@ -111,6 +111,12 @@ export interface Settings {
 /** forgotten: this phone dropped the pairing; settings: the wearer still has to choose Forget in the Bluetooth settings. */
 export type UnpairOutcome = 'forgotten' | 'settings';
 
+/** alarmStillSet: the band could not be reached to switch its alarm off, so it will still buzz once. */
+export interface UnpairResult {
+  bond: UnpairOutcome;
+  alarmStillSet: boolean;
+}
+
 export interface DiscoveredBand {
   id: string;
   name: string;
@@ -316,7 +322,7 @@ export interface AppData {
   setAside: SetAsideItem[];
   scan(): Promise<DiscoveredBand[]>;
   pair(bandId: string, ownerSince: string): Promise<void>;
-  unpairBand(): Promise<UnpairOutcome | null>;
+  unpairBand(): Promise<UnpairResult | null>;
   sync(): Promise<void>;
   startLive(): Promise<void>;
   reportLiveLoad(dayLoad: number | null): void;

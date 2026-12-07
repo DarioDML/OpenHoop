@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import type { UnpairOutcome } from '@/data/types';
+import type { UnpairResult } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Button, Field } from '@/ui/controls';
@@ -18,7 +18,7 @@ export default function SafetyLockScreen() {
   const { device, unpairBand } = useAppData();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<UnpairOutcome | null>(null);
+  const [outcome, setOutcome] = useState<UnpairResult | null>(null);
   const fromSerial = serialCode(device.serial);
   const code = fromSerial ?? t('danger.command');
   const matches = codeMatches(typed, code);
@@ -36,7 +36,7 @@ export default function SafetyLockScreen() {
   if (outcome !== null) {
     return (
       <SheetScreen title={t('device.safety.title')} testID="safety-lock" footer={<Button label={t('common.done')} onPress={goBack} testID="unpair-done" />}>
-        <View style={{ alignItems: 'center', gap: spacing.sm }} testID={`unpair-${outcome}`}>
+        <View style={{ alignItems: 'center', gap: spacing.sm }} testID={`unpair-${outcome.bond}`}>
           <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="band" color={colors.text} size={24} />
           </View>
@@ -44,8 +44,13 @@ export default function SafetyLockScreen() {
             {t('device.safety.done')}
           </AppText>
           <AppText variant="body" muted style={{ textAlign: 'center' }}>
-            {t(outcome === 'forgotten' ? 'device.safety.doneBody' : 'device.safety.doneSettings')}
+            {t(outcome.bond === 'forgotten' ? 'device.safety.doneBody' : 'device.safety.doneSettings')}
           </AppText>
+          {outcome.alarmStillSet ? (
+            <AppText variant="label" muted style={{ textAlign: 'center' }} testID="unpair-alarm-left">
+              {t('device.safety.alarmLeft')}
+            </AppText>
+          ) : null}
         </View>
       </SheetScreen>
     );

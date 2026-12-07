@@ -127,7 +127,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     calculationFailure: null,
     scan: async () => [],
     pair: noop,
-    unpairBand: async () => 'forgotten',
+    unpairBand: async () => ({ bond: 'forgotten', alarmStillSet: false }),
     sync: noop,
     startLive: noop,
     reportLiveLoad: () => undefined,

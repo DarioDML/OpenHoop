@@ -195,7 +195,7 @@ describe('Device settings', () => {
 describe('Safety lock', () => {
   it('asks for the last four serial characters before it unpairs', async () => {
     const base = fixtureAppData();
-    const unpairBand = jest.fn(async () => 'forgotten' as const);
+    const unpairBand = jest.fn(async () => ({ bond: 'forgotten' as const, alarmStillSet: false }));
     await render(withAppData(<SafetyLockScreen />, 'en', { device: { ...base.device, serial: '5B01-77A7', backlogPages: 12 }, unpairBand }));
     expect(screen.getByText('Unpair this band?')).toBeTruthy();
     expect(screen.getByTestId('safety-keeps-history')).toBeTruthy();
@@ -210,17 +210,19 @@ describe('Safety lock', () => {
     expect(unpairBand).toHaveBeenCalledTimes(1);
     expect(await screen.findByTestId('unpair-forgotten')).toBeTruthy();
     expect(screen.getByText('Band unpaired')).toBeTruthy();
+    expect(screen.queryByTestId('unpair-alarm-left')).toBeNull();
     await fireEvent.press(screen.getByTestId('unpair-done'));
     expect(router.back).toHaveBeenCalled();
   });
 
   it('asks for Forget in the Bluetooth settings where the phone cannot drop the pairing itself', async () => {
-    const unpairBand = jest.fn(async () => 'settings' as const);
+    const unpairBand = jest.fn(async () => ({ bond: 'settings' as const, alarmStillSet: true }));
     await render(withAppData(<SafetyLockScreen />, 'en', { unpairBand }));
     await fireEvent.changeText(screen.getByTestId('danger-input'), 'UNPAIR');
     await fireEvent.press(screen.getByTestId('danger-confirm'));
     expect(await screen.findByTestId('unpair-settings')).toBeTruthy();
-    expect(screen.getByText(/choose Forget This Device/)).toBeTruthy();
+    expect(screen.getByText(/choose Forget or Unpair/)).toBeTruthy();
+    expect(screen.getByTestId('unpair-alarm-left')).toBeTruthy();
   });
 
   it('closes without a result when unpairing fails', async () => {
