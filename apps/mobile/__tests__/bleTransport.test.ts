@@ -41,6 +41,7 @@ jest.mock('react-native-ble-manager', () => {
       readRSSI: jest.fn(() => Promise.resolve(-61)),
       getBondedPeripherals: jest.fn(() => Promise.reject(new Error('not supported'))),
       createBond: jest.fn(() => Promise.reject(new Error('not supported'))),
+      removeBond: jest.fn(() => Promise.resolve()),
       onDidUpdateState: jest.fn((listener: StateListener) => {
         mockStateListeners.add(listener);
         return { remove: () => mockStateListeners.delete(listener) };
@@ -274,6 +275,34 @@ describe('BleManagerTransport on Android', () => {
     await expect(transport.bond()).resolves.toBe('bonded');
     expect(ble.requestMTU).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF', 247);
     expect(ble.write).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF', 'fd4b0001', 'fd4b0002', [0], 244);
+  });
+});
+
+describe('forgetting the band', () => {
+  it('drops the pairing on Android', async () => {
+    setPlatform('android');
+    ble.getBondedPeripherals.mockResolvedValueOnce([{ id: 'AA:BB', rssi: -60, advertising: {} }]);
+    await expect(new BleManagerTransport().forgetBond('AA:BB')).resolves.toBe('forgotten');
+    expect(ble.removeBond).toHaveBeenCalledWith('AA:BB');
+  });
+
+  it('has nothing to drop when Android no longer holds the pairing', async () => {
+    setPlatform('android');
+    ble.getBondedPeripherals.mockResolvedValueOnce([]);
+    await expect(new BleManagerTransport().forgetBond('AA:BB')).resolves.toBe('forgotten');
+    expect(ble.removeBond).not.toHaveBeenCalled();
+  });
+
+  it('sends the wearer to the Bluetooth settings when Android refuses', async () => {
+    setPlatform('android');
+    ble.getBondedPeripherals.mockResolvedValueOnce([{ id: 'AA:BB', rssi: -60, advertising: {} }]);
+    ble.removeBond.mockRejectedValueOnce(new Error('refused'));
+    await expect(new BleManagerTransport().forgetBond('AA:BB')).resolves.toBe('settings');
+  });
+
+  it('leaves forgetting to the Bluetooth settings on iOS', async () => {
+    await expect(new BleManagerTransport().forgetBond('uuid-1')).resolves.toBe('settings');
+    expect(ble.removeBond).not.toHaveBeenCalled();
   });
 });
 

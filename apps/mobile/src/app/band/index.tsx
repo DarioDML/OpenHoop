@@ -163,7 +163,7 @@ function EventList({ events }: { events: readonly BandEventView[] | null }) {
 }
 
 export default function BandScreen() {
-  const { device, days, settings, sync, bandActions, userData, updateUserData, motion, motionActions, bandEvents, lastSignal, backgroundSync } = useAppData();
+  const { device, days, settings, sync, bandActions, userData, updateUserData, motion, motionActions, bandEvents, lastSignal, backgroundSync, backup } = useAppData();
   const { day: viewedDay, isLatest } = useViewRange();
   const syncProgress = useSyncProgress();
   const { t, language } = useT();
@@ -203,13 +203,14 @@ export default function BandScreen() {
   const charging = device.band?.charging ?? null;
   const boot = device.band?.boot ?? null;
   const serial = device.serial ?? null;
-  const paired = bandPaired(device);
+  const paired = bandPaired(device) && !backup.pairAgain;
   const heroTitle = device.model === null ? (device.name ?? t('bandPage.noBand')) : t('more.deviceModel', { model: device.model });
   const summary = config.status === 'ok' ? changeSummary(config.snapshot) : null;
   const hr = device.hrBroadcast;
   const hrStatus =
     hr === null ? t('device.actions.hrUnknown') : t('device.actions.hrLastSet', { state: t(hr.on ? 'bandConfig.on' : 'bandConfig.off'), ago: formatAgo(t, nowS, hr.at) });
   const demo = settings.dataSource === 'demo';
+  const unpairable = paired && !demo;
   const signal = demo ? null : lastSignal();
   const strength = signal === null ? null : signalStrength(signal.rssi);
   const pack = device.batteryPack;
@@ -477,9 +478,9 @@ export default function BandScreen() {
         <ListRow title={paired ? t('bandPage.pairAnother') : t('band.pair')} subtitle={t('bandPage.pairBody')} href="/onboarding/pair" testID="pair-link" />
         <ListRow
           title={t('device.unpair')}
-          subtitle={t('bandPage.unpairBody')}
-          chip={<Chip label={t('bandPage.notBuilt')} tone="warning" small />}
+          subtitle={t(unpairable ? 'bandPage.unpairBody' : 'bandPage.unpairNone')}
           destructive
+          disabled={!unpairable}
           onPress={() => router.push('/settings/safety-lock')}
           testID="danger-entry"
         />
