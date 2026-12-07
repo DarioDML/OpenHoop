@@ -328,6 +328,18 @@ export class BleManagerTransport implements Transport {
     }
   }
 
+  /** iOS gives apps no way to drop a pairing, so there the wearer has to choose Forget in the Bluetooth settings. */
+  async forgetBond(id: string): Promise<'forgotten' | 'settings'> {
+    if (Platform.OS !== 'android') return 'settings';
+    try {
+      const bonded = await BleManager.getBondedPeripherals();
+      if (bonded.some((peripheral) => peripheral.id === id)) await BleManager.removeBond(id);
+      return 'forgotten';
+    } catch {
+      return 'settings';
+    }
+  }
+
   onDisconnect(callback: () => void): () => void {
     this.disconnectCallbacks.add(callback);
     return () => {

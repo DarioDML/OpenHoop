@@ -327,6 +327,7 @@ import type {
   StrengthActions,
   SyncCounts,
   SyncProgressView,
+  UnpairResult,
 } from './types';
 
 export const DEMO_SEED = 20261125;
@@ -1508,6 +1509,40 @@ export class AppController {
         throw toAppError(error);
       }
     });
+
+  /** Keeps the band's row and history, so pairing it again shows every day it already counted. */
+  unpairBand = async (): Promise<UnpairResult | null> => {
+    try {
+      const { store } = this.requireApp();
+      const bleId = this.snapshot.settings.dataSource === 'band' ? await this.activeBleId() : null;
+      if (bleId === null || this.snapshot.backup.pairAgain) throw new AppError('error.noBandPaired');
+      await this.stopLiveInternal();
+      await this.streams.releaseAll();
+      const { outcome, alarmCleared } = await this.exclusive(async () => {
+        let cleared = this.snapshot.alarm.armed === null;
+        if (!cleared) {
+          const live = await this.ensureConnection().catch(() => null);
+          cleared = live !== null && (await cancelAlarm(live.session).then(() => true, () => false));
+        }
+        await this.dropConnection();
+        this.setConnection('disconnected');
+        if (cleared && this.deviceRow !== null) await store.setSetting(armedAlarmKey(this.deviceRow.id), '');
+        await store.setSetting(PAIR_AGAIN_KEY, '1');
+        const transport = await this.transportFor('band');
+        const forgot = transport instanceof BleManagerTransport ? await transport.forgetBond(bleId) : 'settings';
+        return { outcome: forgot, alarmCleared: cleared };
+      });
+      this.smartWake.cancel();
+      if (alarmCleared) this.patchAlarm({ armed: null, problem: null });
+      this.patchBackup({ pairAgain: true });
+      this.applyBackgroundSchedule();
+      void this.refreshNotifications();
+      return { bond: outcome, alarmStillSet: !alarmCleared };
+    } catch (error) {
+      this.fail(error);
+      return null;
+    }
+  };
 
   private patchBackup(change: Partial<BackupView>): void {
     this.patch({ backup: { ...this.snapshot.backup, ...change } });
@@ -2709,7 +2744,7 @@ export class AppController {
               planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
             ),
             lastSyncAt: this.lastSyncAt === null ? null : this.lastSyncAt * 1000,
-            watchBand: settings.dataSource === 'band' && this.deviceRow !== null,
+            watchBand: settings.dataSource === 'band' && this.deviceRow !== null && !this.snapshot.backup.pairAgain,
             fresh,
             windDown: wind,
             steps: stepsGoalFacts(this.snapshot.days, userData.stepsGoal, now),
@@ -3340,6 +3375,7 @@ export class AppController {
       sleepEditLimits: { napMaxS: MANUAL_NAP_MAX_S, sleepMaxS: EDITED_SLEEP_MAX_S },
       scan: this.scan,
       pair: this.pair,
+      unpairBand: this.unpairBand,
       sync: this.sync,
       startLive: this.startLive,
       reportLiveLoad: this.reportLiveLoad,

@@ -6,7 +6,7 @@ import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { defaultUserData } from '@/data/userData';
 import { SETTINGS } from '@/ui/settings/settingsIndex';
 
-import { withAppData, type AppDataOverrides } from './support/appData';
+import { fixtureAppData, withAppData, type AppDataOverrides } from './support/appData';
 import { CoachHost, makeController } from './support/coach';
 import { COVERAGE_NOW_S, coverageData, coverageLatest } from './support/coverageData';
 import { SETTINGS_CHECKLIST } from './support/settingsChecklist';
@@ -167,6 +167,7 @@ const VIEWS: Readonly<Record<string, View>> = {
   '/health/report': { route: '/health/report', Screen: HealthReportScreen },
   '/health/report@all': { route: '/health/report', Screen: HealthReportScreen, press: ['report-toggle-ecg', 'report-toggle-cycle'] },
   '/band': { route: '/band', Screen: BandScreen },
+  '/band@paired': { route: '/band', Screen: BandScreen, data: { settings: { ...fixtureAppData().settings, dataSource: 'band' } } },
   '/band/battery-pack': { route: '/band/battery-pack', Screen: BatteryPackScreen },
   '/band/configuration': { route: '/band/configuration', Screen: BandConfigurationScreen },
   '/band/raw': { route: '/band/raw', Screen: BandRawScreen },
@@ -405,7 +406,7 @@ const KEPT: Readonly<Record<string, readonly [from: string, ...press: string[]]>
   '/health/labs-import': ['/health/labs-upload', 'labs-import-open'],
   '/journal/log': ['/journal', 'journal-add-note'],
   '/journal/customize': ['/journal', 'journal-customize'],
-  '/settings/safety-lock': ['/band', 'danger-entry'],
+  '/settings/safety-lock': ['/band@paired', 'danger-entry'],
   '/settings/strava': ['/you', 'setting-row-strava'],
   '/settings/calculation': ['/you/accuracy', 'accuracy-calculation-hrv'],
   '/settings/donate-data': ['/you/data', 'data-donate'],
