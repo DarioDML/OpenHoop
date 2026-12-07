@@ -18,7 +18,7 @@ import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber, todayIso } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
-import { CheckInCard, ErrorCard, GateState, MetricChips, checkInQuestion, useCoachGate } from '@/ui/coach/parts';
+import { CheckInCard, ErrorCard, GateState, MetricChips, SavedMemoryLine, checkInQuestion, useCoachGate } from '@/ui/coach/parts';
 import { useDictation } from '@/ui/health/useDictation';
 import { micNoticeKey } from '@/ui/health/VoiceMic';
 import { Icon } from '@/ui/Icon';
@@ -176,7 +176,13 @@ export default function CoachScreen() {
           contentContainerStyle={{ paddingTop: insets.top + spacing.lg, paddingHorizontal: gutter, paddingBottom: spacing.xl, gap: spacing.lg }}>
           <TopBar
             title={t('coach.title')}
-            right={<IconButton icon="settings" label={t('coach.settings.title')} onPress={() => router.push('/coach/settings')} testID="coach-settings-link" />}
+            right={
+              <View style={{ flexDirection: 'row' }}>
+                <IconButton icon="clock" label={t('coach.history.title')} onPress={() => router.push('/coach/history')} testID="coach-history-link" />
+                <IconButton icon="layers" label={t('coach.memory.title')} onPress={() => router.push('/coach/memory')} testID="coach-memory-link" />
+                <IconButton icon="settings" label={t('coach.settings.title')} onPress={() => router.push('/coach/settings')} testID="coach-settings-link" />
+              </View>
+            }
           />
 
           {state.conversations.length > 0 || activeTitle !== null ? (
@@ -282,6 +288,16 @@ export default function CoachScreen() {
                   </View>
                 ),
               )}
+              {state.saved.map((saved) => (
+                <SavedMemoryLine
+                  key={saved.kind}
+                  saved={saved}
+                  text={state.memory.find((note) => note.id === saved.id)?.text ?? null}
+                  onUndo={() => {
+                    if (saved.id !== null) void controller.undoSaved(saved.id);
+                  }}
+                />
+              ))}
               <AppText variant="caption" muted>
                 {t('coach.disclaimer')}
               </AppText>

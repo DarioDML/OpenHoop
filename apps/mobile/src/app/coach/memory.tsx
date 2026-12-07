@@ -1,141 +1,171 @@
 import type { CoachMemoryNote } from '@openhoop/core';
-import { useState } from 'react';
+import { COACH_MEMORY_LIMITS } from '@openhoop/core/coach-memory-kinds';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useCoach } from '@/coach/CoachContext';
-import { MEMORY_NOTES, MEMORY_NOTE_LENGTH, notesFull } from '@/coach/controller';
-import { MEMORY_CATEGORIES, memoryCategoryOf, memoryKey, withMemoryCategory, withoutMemoryCategories, type MemoryCategory } from '@/coach/prefs';
+import { MEMORY_NOTE_LENGTH, kindFull } from '@/coach/controller';
+import { ALL_GROUPS, MEMORY_SECTIONS, PROFILE_GROUPS, categoryOfGroup, groupLabel, groupOf, kindOfGroup, notesNewestFirst, type MemoryGroup, type MemorySection } from '@/coach/memoryGroups';
+import { memoryKey, withMemoryCategory, withoutMemoryCategories } from '@/coach/prefs';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
-import { Pill } from '@/ui/Chip';
+import { MemoryForm, MemoryRow, fullText, validNote } from '@/ui/coach/memoryParts';
 import { ErrorCard } from '@/ui/coach/parts';
-import { Button, Field, Toggle } from '@/ui/controls';
+import { Button, Toggle } from '@/ui/controls';
 import { HealthPage } from '@/ui/health/HealthPage';
-import { Icon } from '@/ui/Icon';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
-import { radius, spacing, useTheme } from '@/ui/theme';
+import { spacing, useTheme } from '@/ui/theme';
 
-type AddState = 'idle' | 'invalid' | 'full';
-
-const ALWAYS_SHOWN: readonly MemoryCategory[] = ['goals', 'lifestyle', 'preferences', 'events'];
-
-function validNote(text: string): boolean {
-  const trimmed = text.trim();
-  return trimmed !== '' && trimmed.length <= MEMORY_NOTE_LENGTH;
+interface Adding {
+  section: MemorySection;
+  group: MemoryGroup;
+  text: string;
+  invalid: boolean;
 }
+
+interface Editing {
+  id: number;
+  group: MemoryGroup;
+  text: string;
+}
+
+const FIRST_GROUP: Readonly<Record<MemorySection, MemoryGroup>> = { profile: 'injuries', correction: 'correction', note: 'note' };
 
 export default function CoachMemoryScreen() {
   const { t } = useT();
   const { colors } = useTheme();
   const { userData, updateUserData } = useAppData();
   const { state, controller } = useCoach();
-  const [adding, setAdding] = useState<MemoryCategory | null>(null);
-  const [draft, setDraft] = useState('');
-  const [addState, setAddState] = useState<AddState>('idle');
-  const [editing, setEditing] = useState<{ id: number; text: string; category: MemoryCategory } | null>(null);
+  const [adding, setAdding] = useState<Adding | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const prefs = userData.coach;
   const memoryOn = prefs.memory;
-  const full = notesFull(state.memory);
-  const groups = MEMORY_CATEGORIES.map((category) => ({ category, notes: state.memory.filter((note) => memoryCategoryOf(prefs, note) === category) })).filter(
-    (group) => ALWAYS_SHOWN.includes(group.category) || group.notes.length > 0,
-  );
 
-  const openAdd = (category: MemoryCategory): void => {
-    setAdding(category);
-    setDraft('');
-    setAddState(full ? 'full' : 'idle');
+  const openAdd = (section: MemorySection): void => {
+    setEditing(null);
+    setAdding({ section, group: FIRST_GROUP[section], text: '', invalid: false });
   };
 
-  const add = async (category: MemoryCategory): Promise<void> => {
-    if (full) {
-      setAddState('full');
+  const add = async (): Promise<void> => {
+    if (adding === null) return;
+    const kind = kindOfGroup(adding.group);
+    if (kindFull(state.memory, kind)) return;
+    if (!validNote(adding.text)) {
+      setAdding({ ...adding, invalid: true });
       return;
     }
-    if (!validNote(draft)) {
-      setAddState('invalid');
-      return;
-    }
-    const note = await controller.addMemoryNote(draft);
+    const note = await controller.addMemoryNote(adding.text, kind);
     if (note === null) return;
-    await updateUserData({ coach: withMemoryCategory(prefs, note, category, state.memory) });
-    setDraft('');
-    setAddState('idle');
+    const category = categoryOfGroup(adding.group);
+    if (category !== null) await updateUserData({ coach: withMemoryCategory(prefs, note, category, state.memory) });
     setAdding(null);
   };
 
+  const moveBlocked = (note: CoachMemoryNote, group: MemoryGroup): boolean => kindOfGroup(group) !== note.kind && kindFull(state.memory, kindOfGroup(group));
+
   const saveEdit = async (note: CoachMemoryNote): Promise<void> => {
-    if (editing === null || !validNote(editing.text)) return;
-    if (!(await controller.updateMemory(editing.id, editing.text))) return;
-    if (editing.category !== memoryCategoryOf(prefs, note)) await updateUserData({ coach: withMemoryCategory(prefs, note, editing.category, state.memory) });
+    if (editing === null || !validNote(editing.text) || moveBlocked(note, editing.group)) return;
+    if (!(await controller.updateMemory(editing.id, editing.text, kindOfGroup(editing.group)))) return;
+    const category = categoryOfGroup(editing.group);
+    if (category !== null && editing.group !== groupOf(prefs, note)) await updateUserData({ coach: withMemoryCategory(prefs, note, category, state.memory) });
     setEditing(null);
   };
 
   const remove = async (note: CoachMemoryNote): Promise<void> => {
     if (!(await controller.deleteMemory(note.id))) return;
+    setEditing(null);
     if (prefs.memoryCategories[memoryKey(note)] !== undefined) {
       await updateUserData({ coach: withoutMemoryCategories(prefs, state.memory.filter((other) => other.id !== note.id)) });
     }
   };
 
-  const noteRow = (note: CoachMemoryNote, last: boolean) => {
-    const divider = last ? null : { borderBottomWidth: 1, borderBottomColor: colors.border };
-    if (editing?.id === note.id) {
+  const noteRow = (note: CoachMemoryNote) => {
+    if (editing?.id !== note.id) {
       return (
-        <View key={note.id} style={[{ gap: spacing.md, paddingVertical: spacing.md }, divider]} testID={`coach-memory-edit-${note.id}`}>
-          <Field
-            label={t('coach.memory.editLabel')}
-            value={editing.text}
-            onChangeText={(text) => setEditing({ ...editing, text })}
-            error={!validNote(editing.text)}
-            hint={validNote(editing.text) ? undefined : t('coach.memory.invalid', { max: MEMORY_NOTE_LENGTH })}
-            testID="coach-memory-edit-input"
-          />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {MEMORY_CATEGORIES.map((category) => (
-              <Pill
-                key={category}
-                label={t(`coach.memory.cat.${category}`)}
-                selected={editing.category === category}
-                onPress={() => setEditing({ ...editing, category })}
-                testID={`coach-memory-category-${category}`}
-              />
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button label={t('common.save')} variant="secondary" onPress={() => void saveEdit(note)} style={{ flex: 1 }} testID="coach-memory-edit-save" />
-            <Button label={t('common.cancel')} variant="tertiary" onPress={() => setEditing(null)} />
-          </View>
-        </View>
+        <MemoryRow
+          note={note}
+          onPress={() => {
+            setAdding(null);
+            setEditing({ id: note.id, text: note.text, group: groupOf(prefs, note) });
+          }}
+        />
       );
     }
+    const error = !validNote(editing.text) ? t('coach.memory.invalid', { max: MEMORY_NOTE_LENGTH }) : moveBlocked(note, editing.group) ? fullText(t, kindOfGroup(editing.group)) : null;
     return (
-      <View key={note.id} style={[{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64, paddingVertical: spacing.sm }, divider]} testID={`coach-memory-note-${note.id}`}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityHint={t('coach.memory.editHint')}
-          onPress={() => setEditing({ id: note.id, text: note.text, category: memoryCategoryOf(prefs, note) })}
-          testID={`coach-memory-edit-button-${note.id}`}
-          style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <AppText variant="body" style={{ fontWeight: '500' }}>
-            {note.text}
-          </AppText>
-          <AppText variant="caption" muted>
-            {note.source === 'coach' ? t('coach.memory.fromCoach') : t('coach.memory.fromYou')}
-          </AppText>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('coach.memory.deleteNote')}
-          onPress={() => void remove(note)}
-          hitSlop={6}
-          testID={`coach-memory-delete-${note.id}`}
-          style={({ pressed }) => ({ width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceAlt, opacity: pressed ? 0.8 : 1 })}>
-          <Icon name="trash" color={colors.textMuted} size={18} />
-        </Pressable>
+      <View testID={`coach-memory-edit-${note.id}`}>
+        <MemoryForm
+          label={t('coach.memory.editLabel')}
+          text={editing.text}
+          onChangeText={(text) => setEditing({ ...editing, text })}
+          error={error}
+          groups={ALL_GROUPS}
+          group={editing.group}
+          onGroup={(group) => setEditing({ ...editing, group })}
+          saveLabel={t('common.save')}
+          onSave={() => void saveEdit(note)}
+          onCancel={() => setEditing(null)}
+          onDelete={() => void remove(note)}
+          inputTestID="coach-memory-edit-input"
+          saveTestID="coach-memory-edit-save"
+          deleteTestID={`coach-memory-delete-${note.id}`}
+        />
       </View>
     );
+  };
+
+  const addForm = (form: Adding) => {
+    const kind = kindOfGroup(form.group);
+    const error = kindFull(state.memory, kind) ? fullText(t, kind) : form.invalid ? t('coach.memory.invalid', { max: MEMORY_NOTE_LENGTH }) : null;
+    return (
+      <MemoryForm
+        label={t('coach.memory.addLabel')}
+        text={form.text}
+        onChangeText={(text) => setAdding({ ...form, text, invalid: false })}
+        error={error}
+        groups={form.section === 'profile' ? PROFILE_GROUPS : null}
+        group={form.group}
+        onGroup={(group) => setAdding({ ...form, group, invalid: false })}
+        saveLabel={t('coach.memory.add')}
+        onSave={() => void add()}
+        onCancel={() => setAdding(null)}
+        inputTestID="coach-memory-input"
+        saveTestID="coach-memory-add"
+      />
+    );
+  };
+
+  const divided = (rows: ReadonlyArray<{ key: string; node: ReactNode }>) =>
+    rows.map(({ key, node }, index) => (
+      <View key={key} style={index === 0 ? null : { borderTopWidth: 1, borderTopColor: colors.border }}>
+        {node}
+      </View>
+    ));
+
+  const sectionRows = (section: MemorySection): Array<{ key: string; node: ReactNode }> => {
+    const form = adding?.section === section ? [{ key: 'add', node: addForm(adding) }] : [];
+    if (section !== 'profile') {
+      const notes = section === 'note' ? notesNewestFirst(state.memory) : state.memory.filter((note) => note.kind === 'correction');
+      return [...form, ...notes.map((note) => ({ key: String(note.id), node: noteRow(note) }))];
+    }
+    const items = state.memory.filter((note) => note.kind === 'profile' || note.kind === 'avoid');
+    const groups = PROFILE_GROUPS.map((group) => ({ group, notes: items.filter((note) => groupOf(prefs, note) === group) })).filter((entry) => entry.notes.length > 0);
+    return [
+      ...form,
+      ...groups.map(({ group, notes }) => ({
+        key: group,
+        node: (
+          <View testID={`coach-memory-group-${group}`}>
+            <AppText variant="label" muted accessibilityRole="header" style={{ fontWeight: '600', paddingTop: spacing.md }}>
+              {t(groupLabel(group))}
+            </AppText>
+            {divided(notes.map((note) => ({ key: String(note.id), node: noteRow(note) })))}
+          </View>
+        ),
+      })),
+    ];
   };
 
   return (
@@ -158,58 +188,38 @@ export default function CoachMemoryScreen() {
         </AppText>
       ) : null}
 
-      {groups.map(({ category, notes }) => (
-        <View key={category} style={{ gap: spacing.sm }} testID={`coach-memory-group-${category}`}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.sm }}>
-            <AppText variant="section">
-              {t(`coach.memory.cat.${category}`)}
-            </AppText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('coach.memory.addTo', { group: t(`coach.memory.cat.${category}`) })}
-              onPress={() => openAdd(category)}
-              hitSlop={10}
-              testID={`coach-memory-add-${category}`}
-              style={{ minHeight: 44, justifyContent: 'center' }}>
-              <AppText variant="link">
-                {t('coach.memory.addShort')}
-              </AppText>
-            </Pressable>
+      {MEMORY_SECTIONS.map((section) => {
+        const rows = sectionRows(section);
+        const title = t(`coach.memory.section.${section}`);
+        return (
+          <View key={section} style={{ gap: spacing.sm }} testID={`coach-memory-section-${section}`}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <AppText variant="section" accessibilityRole="header">
+                  {title}
+                </AppText>
+                <AppText variant="label" muted>
+                  {t(`coach.memory.section.${section}Body`)}
+                </AppText>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('coach.memory.addTo', { group: title })}
+                onPress={() => openAdd(section)}
+                hitSlop={10}
+                testID={`coach-memory-add-to-${section}`}
+                style={{ minHeight: 44, justifyContent: 'center', flexShrink: 0 }}>
+                <AppText variant="link">{t('coach.memory.addShort')}</AppText>
+              </Pressable>
+            </View>
+            {rows.length > 0 ? <Card style={{ paddingVertical: spacing.xs, gap: 0 }}>{divided(rows)}</Card> : null}
           </View>
-          {notes.length > 0 || adding === category ? (
-            <Card style={{ paddingVertical: spacing.xs, gap: 0 }}>
-              {adding === category ? (
-                <View style={{ gap: spacing.md, paddingVertical: spacing.md, ...(notes.length > 0 ? { borderBottomWidth: 1, borderBottomColor: colors.border } : null) }}>
-                  <Field
-                    label={t('coach.memory.addLabel')}
-                    value={draft}
-                    onChangeText={(value) => {
-                      setDraft(value);
-                      setAddState('idle');
-                    }}
-                    maxLength={MEMORY_NOTE_LENGTH + 20}
-                    autoFocus
-                    error={addState !== 'idle'}
-                    hint={
-                      addState === 'invalid'
-                        ? t('coach.memory.invalid', { max: MEMORY_NOTE_LENGTH })
-                        : addState === 'full'
-                          ? t('coach.memory.full', { max: MEMORY_NOTES })
-                          : undefined
-                    }
-                    testID="coach-memory-input"
-                  />
-                  <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                    <Button label={t('coach.memory.add')} variant="secondary" onPress={() => void add(category)} style={{ flex: 1 }} testID="coach-memory-add" />
-                    <Button label={t('common.cancel')} variant="tertiary" onPress={() => setAdding(null)} testID="coach-memory-add-cancel" />
-                  </View>
-                </View>
-              ) : null}
-              {notes.map((note, index) => noteRow(note, index === notes.length - 1))}
-            </Card>
-          ) : null}
-        </View>
-      ))}
+        );
+      })}
+      <AppText variant="label" muted style={{ textAlign: 'center' }} testID="coach-memory-count">
+        {t('coach.memory.count', { count: notesNewestFirst(state.memory).length, max: COACH_MEMORY_LIMITS.note })}
+      </AppText>
+      <Button label={t('coach.memory.add')} variant="secondary" icon="plus" onPress={() => openAdd('note')} testID="coach-memory-add-note" />
     </HealthPage>
   );
 }

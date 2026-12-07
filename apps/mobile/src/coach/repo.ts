@@ -24,7 +24,7 @@ export interface CoachRepo {
   deleteConversation(conversationId: number): Promise<boolean>;
   memory(): Promise<CoachMemoryNote[]>;
   addMemory(text: string, source: CoachMemorySource, now: number, kind?: CoachMemoryKind): Promise<number | null>;
-  updateMemory(id: number, text: string, now: number): Promise<boolean>;
+  updateMemory(id: number, text: string, now: number, kind?: CoachMemoryKind): Promise<boolean>;
   deleteMemory(id: number): Promise<boolean>;
   deleteAll(): Promise<void>;
 }
@@ -37,7 +37,7 @@ export function sqlCoachRepo(driver: () => Promise<SqlDriver>): CoachRepo {
     deleteConversation: async (conversationId) => deleteCoachConversation(await driver(), conversationId),
     memory: async () => listCoachMemory(await driver()),
     addMemory: async (text, source, now, kind) => addCoachMemory(await driver(), text, source, now, kind),
-    updateMemory: async (id, text, now) => updateCoachMemory(await driver(), id, text, now),
+    updateMemory: async (id, text, now, kind) => updateCoachMemory(await driver(), id, text, now, kind),
     deleteMemory: async (id) => deleteCoachMemory(await driver(), id),
     deleteAll: async () => deleteAllCoachData(await driver()),
   };

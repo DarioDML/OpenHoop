@@ -1,8 +1,8 @@
 import { groundedIn } from '@/coach/grounding';
 import { REPLY_SCHEMA } from '@/coach/api';
 import { JOURNAL_NOTE_CONTEXT_CHARS, JOURNAL_NOTE_CONTEXT_NOTES, buildJournalNotesSummary, buildMemorySummary, buildSystemPrompt, type CoachMemoryItem } from '@/coach/context';
-import { notesFull, promptFor, savedMemoryKey, type SendContext } from '@/coach/controller';
-import { ALL_COACH_TONES, COACH_TONES, defaultCoachPrefs, parseCoachPrefs } from '@/coach/prefs';
+import { kindFull, promptFor, savedMemoryKey, type SendContext } from '@/coach/controller';
+import { COACH_TONES, defaultCoachPrefs, parseCoachPrefs } from '@/coach/prefs';
 import { parseCoachReply } from '@/coach/reply';
 import { allTranslations } from '@/i18n';
 import { todayIso } from '@/lib/format';
@@ -83,17 +83,16 @@ describe('coach answer rules', () => {
 });
 
 describe('numbers tone', () => {
-  it('exists for the prompt but is not offered in the settings list yet', () => {
-    expect(ALL_COACH_TONES).toContain('numbers');
-    expect(COACH_TONES).not.toContain('numbers');
+  it('is offered in the settings list and read back from saved preferences', () => {
+    expect(COACH_TONES).toContain('numbers');
     expect(parseCoachPrefs({ tone: 'numbers' }).tone).toBe('numbers');
     expect(parseCoachPrefs({ tone: 'shouty' }).tone).toBe('neutral');
   });
 
-  it('asks for one line of advice and the dated values without encouragement', () => {
+  it('asks for dated values and targets without advice or encouragement', () => {
     const prompt = buildSystemPrompt({ days: [], today, language: 'en', memory: null, tone: 'numbers' });
     expect(prompt).toContain('Tone: just the numbers');
-    expect(prompt).toContain('No encouragement');
+    expect(prompt).toContain('No advice in words, no encouragement');
     expect(prompt).not.toContain('Tone: neutral');
   });
 
@@ -199,8 +198,8 @@ describe('memory screen cap', () => {
   it('counts only notes toward the notes limit', () => {
     const many = (kind: 'note' | 'correction', count: number) =>
       Array.from({ length: count }, (_, i) => ({ id: i, text: `${kind} ${i}`, source: 'user' as const, kind, createdAt: 1, updatedAt: 1 }));
-    expect(notesFull([...many('correction', 50), ...many('note', 10)])).toBe(false);
-    expect(notesFull(many('note', 50))).toBe(true);
+    expect(kindFull([...many('correction', 50), ...many('note', 10)], 'note')).toBe(false);
+    expect(kindFull(many('note', 50), 'note')).toBe(true);
   });
 });
 

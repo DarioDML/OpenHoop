@@ -25,7 +25,7 @@ const MODEL_LABELS: Record<CoachModel, string> = {
   'claude-haiku-5-5': 'Haiku 5.5',
 };
 
-type KeyState = 'idle' | 'invalid' | 'saved';
+type KeyState = 'idle' | 'invalid';
 const ACCESS_ROWS: readonly (keyof CoachAccess)[] = ['scores', 'journal', 'sensors'];
 
 export default function CoachSettingsScreen() {
@@ -35,6 +35,7 @@ export default function CoachSettingsScreen() {
   const { state, controller } = useCoach();
   const [keyDraft, setKeyDraft] = useState('');
   const [keyState, setKeyState] = useState<KeyState>('idle');
+  const [replacing, setReplacing] = useState(false);
   const prefs = userData.coach;
   const networkOn = featureEnabled(userData.network, 'coach');
   const proactivity = effectiveProactivity(prefs);
@@ -48,20 +49,27 @@ export default function CoachSettingsScreen() {
     savePrefs({ ...prefs, access: { ...prefs.access, [key]: value } });
   };
 
+  const keyField = !state.hasKey || replacing;
+
+  const closeReplace = (): void => {
+    setReplacing(false);
+    setKeyDraft('');
+    setKeyState('idle');
+  };
+
   const saveKey = async (): Promise<void> => {
     if (cleanApiKey(keyDraft) === null) {
       setKeyState('invalid');
       return;
     }
-    const saved = await controller.saveKey(keyDraft);
-    setKeyDraft('');
-    setKeyState(saved ? 'saved' : 'idle');
+    if (await controller.saveKey(keyDraft)) closeReplace();
+    else setKeyDraft('');
   };
 
   const confirmRemoveKey = (): void => {
     Alert.alert(t('coach.settings.removeKeyTitle'), t('coach.settings.removeKeyBody'), [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('coach.settings.removeKey'), style: 'destructive', onPress: () => void controller.removeKey() },
+      { text: t('coach.settings.removeKey'), style: 'destructive', onPress: () => void controller.removeKey().then(closeReplace) },
     ]);
   };
 
@@ -111,30 +119,38 @@ export default function CoachSettingsScreen() {
         <AppText variant="body" testID="coach-key-status">
           {state.hasKey ? t('coach.settings.keySaved') : t('coach.settings.keyNone')}
         </AppText>
-        <Field
-          label={state.hasKey ? t('coach.settings.keyReplace') : t('coach.settings.keyLabel')}
-          value={keyDraft}
-          onChangeText={(value) => {
-            setKeyDraft(value);
-            setKeyState('idle');
-          }}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="off"
-          importantForAutofill="no"
-          error={keyState === 'invalid'}
-          hint={keyState === 'invalid' ? t('coach.settings.keyInvalid') : t('coach.settings.keyHint')}
-          testID="coach-key-input"
-        />
-        <Button
-          label={keyState === 'saved' ? t('common.saved') : t('coach.settings.saveKey')}
-          variant="secondary"
-          onPress={() => void saveKey()}
-          disabled={keyDraft.trim() === ''}
-          testID="coach-key-save"
-        />
-        {state.hasKey ? <Button label={t('coach.settings.removeKey')} variant="danger" onPress={confirmRemoveKey} testID="coach-key-remove" /> : null}
+        {keyField ? (
+          <>
+            <Field
+              label={state.hasKey ? t('coach.settings.keyReplace') : t('coach.settings.keyLabel')}
+              value={keyDraft}
+              onChangeText={(value) => {
+                setKeyDraft(value);
+                setKeyState('idle');
+              }}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              importantForAutofill="no"
+              error={keyState === 'invalid'}
+              hint={keyState === 'invalid' ? t('coach.settings.keyInvalid') : t('coach.settings.keyHint')}
+              testID="coach-key-input"
+            />
+            <Button label={t('coach.settings.saveKey')} variant="secondary" onPress={() => void saveKey()} disabled={keyDraft.trim() === ''} testID="coach-key-save" />
+          </>
+        ) : null}
+        {state.hasKey ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg }}>
+            {replacing ? (
+              <Button label={t('common.cancel')} variant="tertiary" compact onPress={closeReplace} testID="coach-key-cancel" />
+            ) : (
+              <Button label={t('coach.settings.keyReplace')} variant="tertiary" compact onPress={() => setReplacing(true)} testID="coach-key-replace" />
+            )}
+            <Button label={t('coach.settings.removeKey')} variant="tertiary" compact onPress={confirmRemoveKey} testID="coach-key-remove" />
+          </View>
+        ) : null}
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.border }} />
         <AppText variant="label" muted>
           {t('coach.settings.claudeModel')}
         </AppText>
@@ -155,6 +171,7 @@ export default function CoachSettingsScreen() {
             key={tone}
             label={t(`coach.settings.tone.${tone}`)}
             subtitle={t(`coach.settings.tone.${tone}Body`)}
+            example={tone === 'numbers' ? { title: t('coach.settings.tone.example'), text: t('coach.settings.tone.numbersExample') } : undefined}
             selected={prefs.tone === tone}
             onSelect={() => savePrefs({ ...prefs, tone })}
             testID={`coach-tone-${tone}`}
@@ -185,6 +202,13 @@ export default function CoachSettingsScreen() {
             testID={`coach-access-row-${key}`}
           />
         ))}
+        <ListRow
+          title={t('coach.settings.access.memory')}
+          subtitle={t('coach.settings.access.memoryBody')}
+          chevron={false}
+          right={<Toggle label={t('coach.settings.access.memory')} value={prefs.memory} onChange={(memory) => savePrefs({ ...prefs, memory })} testID="coach-access-memory" />}
+          testID="coach-access-row-memory"
+        />
       </ListGroup>
 
       <ListGroup>

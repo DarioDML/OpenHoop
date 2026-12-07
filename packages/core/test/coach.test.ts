@@ -102,6 +102,19 @@ describe('coach storage', () => {
     ]);
   });
 
+  it('moves an item to another kind, keeping its date, unless that list is full', async () => {
+    const id = await addCoachMemory(store.driver, 'Running', 'coach', 5);
+    if (id === null) throw new Error('note not saved');
+    expect(await updateCoachMemory(store.driver, id, 'Running uphill', 6, 'avoid')).toBe(true);
+    expect(await listCoachMemory(store.driver)).toEqual([{ id, text: 'Running uphill', source: 'user', kind: 'avoid', createdAt: 5, updatedAt: 6 }]);
+    for (let i = 0; i < COACH_MEMORY_LIMITS.profile; i++) await addCoachMemory(store.driver, `profile ${i}`, 'user', i, 'profile');
+    expect(await updateCoachMemory(store.driver, id, 'Running uphill', 7, 'profile')).toBe(false);
+    expect((await listCoachMemory(store.driver))[0]).toMatchObject({ id, kind: 'avoid', updatedAt: 6 });
+    expect(await updateCoachMemory(store.driver, 9_999, 'nothing', 8, 'note')).toBe(false);
+    const kind: string = 'secret';
+    await expect(updateCoachMemory(store.driver, id, 'x', 9, kind as CoachMemoryKind)).rejects.toThrow(CoachInputError);
+  });
+
   it('rejects an unknown kind at the boundary', async () => {
     const kind: string = 'secret';
     await expect(addCoachMemory(store.driver, 'x', 'user', 1, kind as CoachMemoryKind)).rejects.toThrow(CoachInputError);

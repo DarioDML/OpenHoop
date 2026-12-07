@@ -66,11 +66,13 @@ export function memoryRepo(): MemoryRepo {
       notes = [...notes, { id, text: text.trim(), source, kind, createdAt: now, updatedAt: now }];
       return id;
     },
-    async updateMemory(id, text, now) {
+    async updateMemory(id, text, now, kind) {
       written.push(text);
-      const found = notes.some((n) => n.id === id);
-      notes = notes.map((n) => (n.id === id ? { ...n, text: text.trim(), source: 'user', updatedAt: now } : n));
-      return found;
+      const found = notes.find((n) => n.id === id);
+      if (found === undefined) return false;
+      if (kind !== undefined && kind !== found.kind && notes.filter((n) => n.kind === kind).length >= MEMORY_LIMITS[kind]) return false;
+      notes = notes.map((n) => (n.id === id ? { ...n, text: text.trim(), source: 'user', kind: kind ?? n.kind, updatedAt: now } : n));
+      return true;
     },
     async deleteMemory(id) {
       const before = notes.length;

@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useCoach } from '@/coach/CoachContext';
 import type { DayRecord } from '@openhoop/core';
 
 import { chipStatus, type ChipStatus } from '@/coach/chipStatus';
 import type { CheckIn } from '@/coach/checkIns';
+import { savedMemoryKey, type CoachMemorySaved } from '@/coach/controller';
 import { COACH_METRIC_SPECS, coachShownValue, type CoachMetric } from '@/coach/metrics';
 import type { CheckInReplyKind } from '@/coach/prefs';
 import type { ResolvedChip } from '@/coach/reply';
@@ -19,6 +20,7 @@ import { featureEnabled } from '@/net/features';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
+import { Icon } from '@/ui/Icon';
 import { StateCard } from '@/ui/StateCard';
 import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
 
@@ -187,6 +189,40 @@ export function ErrorCard({ message, actionLabel, onAction }: { message: string;
         <View style={{ alignSelf: 'flex-start' }}>
           <Button label={actionLabel} variant="secondary" onPress={onAction} testID="coach-error-action" />
         </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function SavedMemoryLine({ saved, text, onUndo }: { saved: CoachMemorySaved; text: string | null; onUndo: () => void }) {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const kept = saved.status === 'saved';
+  return (
+    <View
+      testID={`coach-saved-${saved.kind}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border }}>
+      <Icon name="layers" color={colors.textMuted} size={18} />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <AppText variant="label" soft={kept} muted={!kept} accessibilityLiveRegion="polite" style={{ fontWeight: kept ? '600' : '500' }}>
+          {t(savedMemoryKey(saved))}
+        </AppText>
+        {kept && text !== null ? (
+          <AppText variant="label" muted>
+            {text}
+          </AppText>
+        ) : null}
+      </View>
+      {kept ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('coach.memory.undo')}
+          onPress={onUndo}
+          hitSlop={8}
+          testID={`coach-saved-undo-${saved.kind}`}
+          style={{ minHeight: 44, justifyContent: 'center', flexShrink: 0 }}>
+          <AppText variant="link">{t('coach.memory.undo')}</AppText>
+        </Pressable>
       ) : null}
     </View>
   );

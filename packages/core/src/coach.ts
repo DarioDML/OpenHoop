@@ -1,21 +1,10 @@
+import { COACH_MEMORY_LIMITS, isCoachMemoryKind, type CoachMemoryKind } from './coachMemoryKinds';
 import type { SqlDriver } from './store/types';
+
+export * from './coachMemoryKinds';
 
 export type CoachRole = 'user' | 'coach';
 export type CoachMemorySource = 'user' | 'coach';
-
-export const COACH_MEMORY_KINDS = ['note', 'profile', 'avoid', 'correction'] as const;
-export type CoachMemoryKind = (typeof COACH_MEMORY_KINDS)[number];
-
-export const COACH_MEMORY_LIMITS: Readonly<Record<CoachMemoryKind, number>> = {
-  note: 50,
-  correction: 50,
-  profile: 20,
-  avoid: 20,
-};
-
-export function isCoachMemoryKind(value: unknown): value is CoachMemoryKind {
-  return typeof value === 'string' && (COACH_MEMORY_KINDS as readonly string[]).includes(value);
-}
 
 export const COACH_LIMITS = {
   titleLength: 80,
@@ -187,10 +176,20 @@ export async function addCoachMemory(driver: SqlDriver, text: string, source: Co
   });
 }
 
-export async function updateCoachMemory(driver: SqlDriver, id: number, text: string, now: number): Promise<boolean> {
+export async function updateCoachMemory(driver: SqlDriver, id: number, text: string, now: number, kind?: CoachMemoryKind): Promise<boolean> {
+  if (kind !== undefined && !isCoachMemoryKind(kind)) throw new CoachInputError('unknown coach memory kind');
   const clean = cleanText(text, COACH_LIMITS.memoryLength);
-  const result = await driver.run("UPDATE coach_memory SET text = ?, source = 'user', updated_at = ? WHERE id = ?", [clean, now, id]);
-  return result.changes > 0;
+  return driver.transaction(async (tx) => {
+    const current = (await tx.all<{ kind: string }>('SELECT kind FROM coach_memory WHERE id = ?', [id]))[0]?.kind;
+    if (current === undefined) return false;
+    const next = kind ?? current;
+    if (kind !== undefined && kind !== current) {
+      const count = await tx.all<{ n: number }>('SELECT COUNT(*) AS n FROM coach_memory WHERE kind = ?', [kind]);
+      if ((count[0]?.n ?? 0) >= COACH_MEMORY_LIMITS[kind]) return false;
+    }
+    const result = await tx.run("UPDATE coach_memory SET text = ?, source = 'user', kind = ?, updated_at = ? WHERE id = ?", [clean, next, now, id]);
+    return result.changes > 0;
+  });
 }
 
 export async function deleteCoachMemory(driver: SqlDriver, id: number): Promise<boolean> {
