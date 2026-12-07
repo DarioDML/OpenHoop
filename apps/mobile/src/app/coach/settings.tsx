@@ -26,7 +26,7 @@ const MODEL_LABELS: Record<CoachModel, string> = {
 };
 
 type KeyState = 'idle' | 'invalid' | 'saved';
-const ACCESS_ROWS: readonly (keyof CoachAccess)[] = ['scores', 'journal', 'sensors'];
+const ACCESS_ROWS: readonly (keyof CoachAccess)[] = ['scores', 'journal', 'sensors', 'event'];
 
 export default function CoachSettingsScreen() {
   const { t, language } = useT();

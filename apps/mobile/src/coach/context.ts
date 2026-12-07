@@ -169,7 +169,7 @@ export function buildSystemPrompt({ days, today, language, memory, access = defa
   else parts.push(`Today is ${today}.\nThe wearer chose not to share scores and vitals. Say so when asked about them, and use an empty "chips" list.`);
   if (access.sensors) parts.push(buildSensorSummary(days, today));
   if (access.journal && journal !== undefined) parts.push(buildJournalSummary(journal, today));
-  const eventLine = buildEventLine(event, today);
+  const eventLine = access.event ? buildEventLine(event, today) : null;
   if (eventLine !== null) parts.push(eventLine);
   const notes = memory === null ? null : buildMemorySummary(memory);
   if (notes !== null) parts.push(notes);

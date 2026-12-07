@@ -21,6 +21,7 @@ export interface CoachAccess {
   scores: boolean;
   journal: boolean;
   sensors: boolean;
+  event: boolean;
 }
 
 export interface CheckInReply {
@@ -49,7 +50,7 @@ export interface CoachPrefs {
 }
 
 export function defaultCoachAccess(): CoachAccess {
-  return { scores: true, journal: false, sensors: false };
+  return { scores: true, journal: false, sensors: false, event: false };
 }
 
 export function defaultCoachPrefs(): CoachPrefs {
@@ -85,6 +86,7 @@ function parseAccess(value: Json | undefined): CoachAccess {
   if (typeof value.scores === 'boolean') access.scores = value.scores;
   if (typeof value.journal === 'boolean') access.journal = value.journal;
   if (typeof value.sensors === 'boolean') access.sensors = value.sensors;
+  if (typeof value.event === 'boolean') access.event = value.event;
   return access;
 }
 

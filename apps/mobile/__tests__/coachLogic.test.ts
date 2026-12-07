@@ -253,7 +253,7 @@ describe('coach prefs', () => {
       enabled: true,
       tone: 'neutral',
       proactivity: 'off',
-      access: { scores: true, journal: false, sensors: false },
+      access: { scores: true, journal: false, sensors: false, event: false },
       memoryCategories: {},
       checkInReplies: [],
     });

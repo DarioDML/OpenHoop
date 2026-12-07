@@ -83,7 +83,7 @@ describe('coach settings', () => {
     const { controller } = makeController({ repo });
     await controller.load();
     const journal = { [today]: { alcohol: 2 } };
-    const coach = { ...defaultCoachPrefs(), memory: false, access: { scores: false, journal: true, sensors: true } };
+    const coach = { ...defaultCoachPrefs(), memory: false, access: { scores: false, journal: true, sensors: true, event: false } };
     await render(withCoach(<CoachSettingsScreen />, controller, { userData: userData(coach, { journal }), updateUserData }));
     const text = String(screen.getByTestId('coach-sees').props.children);
     expect(text).toContain(`${today}: alcohol 2`);
@@ -91,7 +91,7 @@ describe('coach settings', () => {
     expect(text).not.toContain('day | readiness');
     expect(text).not.toContain('Runs on Sunday');
     await fireEvent(screen.getByTestId('coach-access-scores'), 'valueChange', true);
-    expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...coach, access: { scores: true, journal: true, sensors: true } } });
+    expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...coach, access: { scores: true, journal: true, sensors: true, event: false } } });
     expect(screen.queryByTestId('coach-access-memory')).toBeNull();
     expect(screen.getByTestId('coach-settings-memory-value')).toHaveTextContent('Off');
   });
@@ -208,7 +208,7 @@ describe('coach chat', () => {
     if (!latest) throw new Error('fixture has no days');
     const changed = [...days.slice(0, -1), { ...latest, hrv: { ...latest.hrv, value: 5 } }];
     const send = replying('Rest well.');
-    const coach = { ...withProactivity(defaultCoachPrefs(), 'patterns'), access: { scores: false, journal: false, sensors: false } };
+    const coach = { ...withProactivity(defaultCoachPrefs(), 'patterns'), access: { scores: false, journal: false, sensors: false, event: false } };
     const { controller } = makeController({ send });
     await controller.load();
     await render(withCoach(<CoachCheckInScreen />, controller, { days: changed, userData: userData(coach) }));

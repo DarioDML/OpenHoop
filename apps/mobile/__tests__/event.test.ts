@@ -1,6 +1,6 @@
 import { buildEventLine, buildSystemPrompt } from '@/coach/context';
 import { promptFor } from '@/coach/controller';
-import { defaultCoachPrefs } from '@/coach/prefs';
+import { defaultCoachAccess, defaultCoachPrefs, parseCoachPrefs } from '@/coach/prefs';
 import { eventStatus, parseEvent, type TrainingEvent } from '@/data/event';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultUserData, parseUserData, serializeUserData } from '@/data/userData';
@@ -103,10 +103,27 @@ describe('event in the coach prompt', () => {
     expect(buildEventLine({ ...event, name: 'Spring\nrun', goal: 'Finish\n\nit' }, '2027-02-28')).toBe("The wearer's event: Spring run, date: 2027-03-10, days left: 10, goal: Finish it.");
   });
 
-  it('is in the prompt only when an event is set', () => {
-    expect(buildSystemPrompt({ ...base, today: '2027-02-28', event })).toContain("The wearer's event: Spring run");
-    expect(buildSystemPrompt({ ...base, today: '2027-02-28' })).not.toContain("The wearer's event");
-    const ctx = { days: [], today: '2027-02-28', language: 'en', units: 'metric', prefs: defaultCoachPrefs(), event } as const;
-    expect(promptFor(ctx, [])).toContain('days left: 10');
+  it('is in the prompt only when the wearer lets the coach read it', () => {
+    const allowed = { ...defaultCoachAccess(), event: true };
+    expect(buildSystemPrompt({ ...base, today: '2027-02-28', event, access: allowed })).toContain("The wearer's event: Spring run");
+    expect(buildSystemPrompt({ ...base, today: '2027-02-28', access: allowed })).not.toContain("The wearer's event");
+    const prefs = { ...defaultCoachPrefs(), access: allowed };
+    expect(promptFor({ days: [], today: '2027-02-28', language: 'en', units: 'metric', prefs, event }, [])).toContain('days left: 10');
+  });
+
+  it.each([
+    ['by default', defaultCoachAccess()],
+    ['with every switch off', { scores: false, journal: false, sensors: false, event: false }],
+    ['with only the event switch off', { scores: true, journal: true, sensors: true, event: false }],
+  ])('sends nothing of the event %s', (_label, access) => {
+    const prompt = buildSystemPrompt({ ...base, today: '2027-02-28', event, access });
+    for (const part of [event.name, event.date, 'Finish it']) expect(prompt).not.toContain(part);
+  });
+
+  it('is off until switched on, also for settings stored before the switch existed', () => {
+    expect(defaultCoachAccess().event).toBe(false);
+    expect(parseCoachPrefs({ access: { scores: true, journal: true, sensors: true } }).access.event).toBe(false);
+    expect(parseCoachPrefs({ access: { event: 'yes' } }).access.event).toBe(false);
+    expect(parseCoachPrefs({ access: { event: true } }).access.event).toBe(true);
   });
 });

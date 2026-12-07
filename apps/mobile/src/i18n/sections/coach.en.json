@@ -120,6 +120,8 @@
   "coach.settings.access.journalBody": "Your journal answers of the last 7 days.",
   "coach.settings.access.sensors": "Sensor details",
   "coach.settings.access.sensorsBody": "Daily respiratory rate, blood oxygen, skin temperature, heart rate, steps and sleep time. Never raw samples.",
+  "coach.settings.access.event": "Your event",
+  "coach.settings.access.eventBody": "The name, date and goal of the event you are training for.",
   "coach.settings.access.memory": "Memory",
   "coach.settings.access.memoryBody": "The notes in Coach memory.",
   "coach.settings.memoryCount": "{count} entries",
