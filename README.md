@@ -75,7 +75,7 @@ Nothing leaves the phone unless you ask for it. There is no telemetry. Network a
 
 | For | Read |
 | --- | --- |
-| Using it | [Features](docs/features.md) · [Install](docs/install.md) · [The band](docs/band.md) · [Integrations](docs/integrations.md) |
+| Using it | [Features](docs/features.md) · [Install](docs/install.md) · [The band](docs/band.md) · [Integrations](docs/integrations.md) · [Your own AI assistant](docs/ai-assistant.md) |
 | Understanding the numbers | [Metrics](docs/metrics.md) · [Evidence](docs/evidence.md) · [Levels](docs/metrics/levels.md) |
 | Building it | [Building](docs/building.md) · [Releasing](docs/releasing.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) |
 | The protocol | [Provenance](docs/provenance.md): the source and test status of every fact |
