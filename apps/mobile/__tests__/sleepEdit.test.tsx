@@ -87,6 +87,12 @@ describe('sleepEditForm', () => {
     ]);
   });
 
+  it('still offers a set-aside night so it can be fixed', () => {
+    const long = period({ onset: MIDNIGHT - HOUR_S, offset: MIDNIGHT + 21 * HOUR_S, asleepS: 20 * HOUR_S });
+    const aside = { ...base, sleep: { ...base.sleep, periods: [], asidePeriods: [long] } };
+    expect(itemOf(aside, 'night')).toMatchObject({ onset: MIDNIGHT - HOUR_S, targetOffset: MIDNIGHT + 21 * HOUR_S });
+  });
+
   it('joins a split night and keeps the original target of an edited night', () => {
     const split = withPeriods(base, [period({ offset: MIDNIGHT + 2 * HOUR_S - 1, asleepS: 3 * HOUR_S }), period({ onset: MIDNIGHT + 3 * HOUR_S, asleepS: 4 * HOUR_S })]);
     expect(itemOf(split, 'night')).toMatchObject({ onset: MIDNIGHT - HOUR_S, offset: MIDNIGHT + 7 * HOUR_S, asleepS: 7 * HOUR_S, targetOffset: MIDNIGHT + 7 * HOUR_S - 1 });

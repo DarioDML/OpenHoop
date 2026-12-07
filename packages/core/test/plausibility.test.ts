@@ -118,6 +118,16 @@ describe('sleep periods', () => {
     expect(daySetAside(day)).toEqual([{ kind: 'sleep', day: day.day, start: day.start, end: day.start + 20 * HOUR_S + 1, reason: 'too-long' }]);
   });
 
+  it('keeps a set-aside night reachable for a fix and clears the hypnogram and regularity built on it', () => {
+    const base = nightDay(20 * HOUR_S + 1);
+    const day = { ...base, sleep: { ...base.sleep, stateRuns: [[base.start, base.start + HOUR_S, 1] as const], regularity: value(80) } };
+    const clean = plausibleDay(day);
+    expect(clean.sleep.asidePeriods?.map((p) => [p.onset, p.offset])).toEqual([[day.start, day.start + 20 * HOUR_S + 1]]);
+    expect(clean.sleep.stateRuns).toEqual([]);
+    expect(clean.sleep.regularity).toMatchObject({ value: null, reason: SET_ASIDE_SLEEP_REASON });
+    expect(plausibleDay(nightDay(8 * HOUR_S)).sleep.asidePeriods).toBeUndefined();
+  });
+
   it('keeps a main night of exactly 20 h', () => {
     const day = nightDay(20 * HOUR_S);
     expect(plausibleDay(day)).toBe(day);

@@ -75,7 +75,7 @@ export function setAsideText(item: SetAsideItem): SetAsideText {
 }
 
 function hasSamples(day: DayRecord, window: 'night' | 'day'): boolean {
-  return window === 'night' ? day.sleep.periods.some((p) => !p.nap) : day.heartRate.avg !== null;
+  return window === 'night' ? [...day.sleep.periods, ...(day.sleep.asidePeriods ?? [])].some((p) => !p.nap) : day.heartRate.avg !== null;
 }
 
 function bandState(day: DayRecord | undefined, window: 'night' | 'day', nowS: number, lastSyncAt: number | null): BandState {

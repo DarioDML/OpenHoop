@@ -84,6 +84,8 @@ function withoutNight(day: DayRecord): DayRecord {
       ...(sleep.bank === undefined ? {} : { bank: aside(sleep.bank, reason) }),
       ...(sleep.hrDip === undefined ? {} : { hrDip: aside(sleep.hrDip, reason) }),
       ...(sleep.stages === undefined ? {} : { stages: { ...sleep.stages, reason, coverage: null, totals: null } }),
+      ...(sleep.stateRuns === undefined ? {} : { stateRuns: [] }),
+      ...(sleep.regularity === undefined ? {} : { regularity: aside(sleep.regularity, reason) }),
     },
     hrv: aside(day.hrv, reason),
     ...(day.hrvBeatsRejected === undefined ? {} : { hrvBeatsRejected: aside(day.hrvBeatsRejected, reason) }),
@@ -121,7 +123,7 @@ export function plausibleDay(day: DayRecord): DayRecord {
   const kept: DayRecord = {
     ...day,
     workouts,
-    sleep: { ...day.sleep, periods },
+    sleep: periods.length === day.sleep.periods.length ? day.sleep : { ...day.sleep, periods, asidePeriods: day.sleep.periods.filter((p) => periodProblem(p) !== null) },
     heartRate: summaryAside ? cleanHeartRate(day.heartRate) : day.heartRate,
   };
   if (nightAside) return withoutNight(kept);

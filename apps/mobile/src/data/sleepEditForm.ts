@@ -63,7 +63,7 @@ function targetOf(period: SleepPeriodRecord, edits: readonly SleepEditRow[]): { 
 
 export function editableSleeps(day: DayRecord, edits: readonly SleepEditRow[]): EditableSleep[] {
   const out: EditableSleep[] = [];
-  const night = day.sleep.periods.filter((p) => !p.nap);
+  const night = [...day.sleep.periods, ...(day.sleep.asidePeriods ?? [])].filter((p) => !p.nap).sort((a, b) => a.onset - b.onset);
   const first = night[0];
   const last = night[night.length - 1];
   if (first !== undefined && last !== undefined) {

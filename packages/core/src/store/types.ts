@@ -215,6 +215,7 @@ export interface DayRecord {
   flags: string[];
   sleep: {
     periods: SleepPeriodRecord[];
+    asidePeriods?: SleepPeriodRecord[];
     asleepS: number | null;
     inBedS: number | null;
     need: Derived;
