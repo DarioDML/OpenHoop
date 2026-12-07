@@ -111,7 +111,7 @@ describe('live HUD', () => {
     const todayKey = unixToIsoDate(Math.floor(FIXTURE_NOW.getTime() / 1000), deviceTzOffsetS(FIXTURE_NOW));
     const on = { atTarget: true, overTop: false, lastTarget: null, lastTop: null };
     const view = await render(withAppData(<LiveActivityScreen />, 'en', { live: liveAt(120, 1), userData: { ...defaultUserData(), loadBuzz: on } }));
-    const aim = aimAt(fixtureDays, fixtureDays.length - 1);
+    const aim = aimAt(fixtureDays, fixtureDays.length - 1, {});
     if (aim === null) throw new Error('the fixture has no load target');
     const low = formatLoad(aim.low, 'en');
     expect(await screen.findByTestId('live-buzz')).toHaveTextContent(new RegExp(`^Buzz at ${low}$`));

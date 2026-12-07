@@ -59,7 +59,7 @@ describe('pregnancy preferences', () => {
   it('take the target off the evening review', () => {
     const days = createFixtureDays(FIXTURE_NOW);
     const index = days.findIndex((day) => day.load.value !== null);
-    expect(loadReview(days, index, true)?.mark ?? null).toBeNull();
+    expect(loadReview(days, index, {}, true)?.mark ?? null).toBeNull();
   });
 });
 

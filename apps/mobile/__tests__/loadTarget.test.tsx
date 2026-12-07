@@ -123,7 +123,7 @@ describe('Load target words a past day as that day', () => {
     return days.map((d, i) => (i === pastIndex ? { ...d, load: { ...d.load, value: load, reason: load === null ? 'no-data' : null }, loadSoFar: null } : d));
   }
   function aim(): { low: number; high: number } {
-    const range = aimAt(days, pastIndex);
+    const range = aimAt(days, pastIndex, {});
     if (range === null) throw new Error('fixture has no aim');
     return range;
   }
@@ -181,7 +181,7 @@ describe('Load target words a past day as that day', () => {
 
 describe('Load target after midnight, before the next sync', () => {
   const latestIndex = days.length - 1;
-  const range = aimAt(days, latestIndex);
+  const range = aimAt(days, latestIndex, {});
   if (range === null) throw new Error('fixture has no aim');
   const nextNoon = (days[latestIndex]?.start ?? 0) + 36 * 3600;
 

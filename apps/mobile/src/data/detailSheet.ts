@@ -10,6 +10,7 @@ import { displayedZones } from '@/ui/ZoneBar';
 
 import { formatWeekday } from './activityDerived';
 import { formatHm, mainNightSpan, sleepEfficiency } from './dailyDerived';
+import type { Journal } from './journalTrends';
 import { addDays, baselineAt, rangeStatus, shownLoad, visibleReadiness, type MetricKey, type RangeStatus } from './derived';
 import { aimAt, loadBandAt } from './loadDerived';
 import { eveningAwakeHr, sleepingAverage } from './nightHeartRate';
@@ -69,6 +70,7 @@ export interface DetailOptions {
   sleepStress?: ReadonlyMap<string, number | null>;
   nightMeanHr?: ReadonlyMap<string, number | null>;
   loadTargetsHidden?: boolean;
+  journal?: Journal;
   current?: number;
 }
 
@@ -82,6 +84,7 @@ interface Context {
   sleepStress: ReadonlyMap<string, number | null>;
   nightMeanHr: ReadonlyMap<string, number | null>;
   loadTargetsHidden: boolean;
+  journal: Journal;
   days: readonly DayRecord[];
 }
 
@@ -106,7 +109,7 @@ interface Spec {
   unit: UnitKey | null;
   typical?: (days: readonly DayRecord[], index: number, ctx: Context) => Range | null;
   rangeKind?: RangeKind;
-  targetDiffers?: (days: readonly DayRecord[], index: number, band: Range) => boolean;
+  targetDiffers?: (days: readonly DayRecord[], index: number, band: Range, ctx: Context) => boolean;
   dots?: boolean;
   path: Path | null;
   extra?: DetailExtra;
@@ -232,8 +235,8 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
       return band === null ? null : displayLoadRange(band.low, band.high);
     },
     rangeKind: 'usual',
-    targetDiffers: (days, index, band) => {
-      const aim = aimAt(days, index);
+    targetDiffers: (days, index, band, ctx) => {
+      const aim = aimAt(days, index, ctx.journal);
       if (aim === null) return false;
       const target = displayLoadRange(aim.low, aim.high);
       return target.low !== band.low || target.high !== band.high;
@@ -314,6 +317,7 @@ export function detailFor(term: TermId, days: readonly DayRecord[], index: numbe
     sleepStress: options.sleepStress ?? new Map(),
     nightMeanHr: options.nightMeanHr ?? new Map(),
     loadTargetsHidden: options.loadTargetsHidden ?? false,
+    journal: options.journal ?? {},
     days,
   };
   const spec = SPECS[term];
@@ -345,7 +349,7 @@ export function detailFor(term: TermId, days: readonly DayRecord[], index: numbe
       inRange: value === null ? null : value >= band.low && value <= band.high,
       status: rangeStatus(value, { ...band, mean: 0, count: 0 }),
       kind: spec.rangeKind ?? 'normal',
-      targetDiffers: spec.targetDiffers?.(days, index, band) ?? false,
+      targetDiffers: spec.targetDiffers?.(days, index, band, ctx) ?? false,
       inside: shownIn.filter((p) => insideOwnRange(p, spec, band, days, ctx)).length,
       of: shownIn.length,
     };

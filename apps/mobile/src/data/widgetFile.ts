@@ -17,6 +17,6 @@ export function widgetFileOf({ days, userData, cycle, language, syncedAt }: Inpu
     syncedAt,
     language,
     readinessNightsLeft: readinessNightsLeft(days, days.length - 1),
-    loadTarget: loadTargetsHidden(userData.pregnancyPrefs, cycle) ? null : aimAt(days, days.length - 1),
+    loadTarget: loadTargetsHidden(userData.pregnancyPrefs, cycle) ? null : aimAt(days, days.length - 1, userData.journal),
   });
 }

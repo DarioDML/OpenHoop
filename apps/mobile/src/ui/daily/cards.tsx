@@ -237,7 +237,7 @@ export function MorningBriefCard({ days, index }: DayProps) {
   const { colors } = useTheme();
   const { userData, cycle } = useAppData();
   const evening = briefSlot(new Date(), index === days.length - 1) === 'evening';
-  const summary = evening ? [] : briefSummary(t, language, days, index, loadTargetsHidden(userData.pregnancyPrefs, cycle));
+  const summary = evening ? [] : briefSummary(t, language, days, index, userData.journal, loadTargetsHidden(userData.pregnancyPrefs, cycle));
   return (
     <Card
       href="/brief"

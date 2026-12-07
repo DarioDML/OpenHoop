@@ -523,6 +523,7 @@ export class AppController {
     connected: () => this.conn !== null && this.conn.session.isConnected,
     syncing: () => this.syncRun !== null,
     days: () => this.snapshot.days,
+    journal: () => this.snapshot.userData.journal,
     prefs: () => (loadTargetsHidden(this.snapshot.userData.pregnancyPrefs, this.snapshot.cycle) ? { ...this.snapshot.userData.loadBuzz, atTarget: false, overTop: false } : this.snapshot.userData.loadBuzz),
     buzz: (kind) => this.bandActionSet.buzz(kind),
     save: (last) => this.updateUserData({ loadBuzz: { ...this.snapshot.userData.loadBuzz, ...last } }),

@@ -15,7 +15,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Readiness against your own last 28 nights, with what moved it
 - HRV, resting heart rate, breathing rate, SpO₂ and skin temperature against your normal range
 - Unusual-night notice, 7-night HRV trend, beat quality of every night
-- Morning brief and evening review
+- Morning brief and evening review; how you feel comes first: a logged illness or injury keeps the advice easy for three days
 - What stood out: which values of a day were far from your own days, as a direction and a distance, never a verdict
 - One sheet per number that says how it was made, from what, and how certain it is
 

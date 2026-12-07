@@ -63,7 +63,7 @@ afterEach(() => {
 describe.each([80, 20])('one Load target at readiness %d', (readiness) => {
   const days = daysAt(readiness);
   const latest = days[index] as DayRecord;
-  const aim = aimAt(days, index);
+  const aim = aimAt(days, index, {});
   const usual = loadBandAt(days, index);
   if (aim === null || usual === null) throw new Error('the fixture has no load target');
   const target = displayLoadRange(aim.low, aim.high);
@@ -122,7 +122,7 @@ describe.each([80, 20])('one Load target at readiness %d', (readiness) => {
   it('is that of the viewed day on a past Readiness', async () => {
     const at = index - 20;
     const past = daysAt(readiness, at);
-    const pastAim = aimAt(past, at);
+    const pastAim = aimAt(past, at, {});
     if (pastAim === null) throw new Error('the fixture has no load target');
     const shown = displayLoadRange(pastAim.low, pastAim.high);
     mockParams = { day: (past[at] as DayRecord).day, range: 'day' };
@@ -135,7 +135,7 @@ it('the widget keeps the exact range, so rounding never moves the shown target',
   for (let readiness = 0; readiness <= 100; readiness += 10) {
     for (let at = index - 25; at <= index; at++) {
       const days = daysAt(readiness, at).slice(0, at + 1);
-      const aim = aimAt(days, at);
+      const aim = aimAt(days, at, {});
       const file = widgetFileOf({ days, userData, cycle, language: 'en', syncedAt: null });
       if (aim === null || file.kind !== 'values' || file.loadTarget === null) continue;
       expect(displayLoadRange(file.loadTarget.low, file.loadTarget.high)).toEqual(displayLoadRange(aim.low, aim.high));

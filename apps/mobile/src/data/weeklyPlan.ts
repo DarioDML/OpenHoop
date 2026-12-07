@@ -8,6 +8,8 @@ import { displayLoadThreshold } from '@/lib/loadDisplay';
 
 import { LOAD_DAY_MIN, READINESS_HIGH, READINESS_LOW } from './activityDerived';
 import { addDays, visibleReadiness, weekdayIndex, weekStart } from './derived';
+import { feelingFirst } from './feelingFirst';
+import type { Journal } from './journalTrends';
 import { finishedSessions } from './strength';
 
 export const PLAN_GOALS = ['loadDays', 'sleepScore', 'strength', 'steps'] as const;
@@ -278,9 +280,10 @@ export function planWeek(plan: WeeklyPlan, input: PlanInput): PlanWeek {
 export interface AdviceLine {
   key: TranslationKey;
   params?: TranslationParams;
+  labels?: Record<string, TranslationKey>;
 }
 
-export function planAdvice(plan: WeeklyPlan, week: PlanWeek, today: DayRecord | null): AdviceLine[] {
+export function planAdvice(plan: WeeklyPlan, week: PlanWeek, today: DayRecord | null, journal: Journal): AdviceLine[] {
   if (week.goals.length === 0) return [];
   if (week.goals.every((g) => g.state === 'met')) return [{ key: 'plan.left.allDone' }];
   const lines: AdviceLine[] = [];
@@ -298,7 +301,10 @@ export function planAdvice(plan: WeeklyPlan, week: PlanWeek, today: DayRecord | 
   }
   const load = week.goals.find((g) => g.goal === 'loadDays');
   const readiness = today === null ? null : visibleReadiness(today).value;
-  if (load !== undefined && load.state === 'onTrack' && load.dots[week.elapsed - 1] !== 'hit' && readiness !== null) {
+  const feeling = today === null ? null : feelingFirst(journal, today.day);
+  if (load !== undefined && load.state === 'onTrack' && load.dots[week.elapsed - 1] !== 'hit' && feeling !== null) {
+    lines.push({ key: 'plan.left.todayFeeling', labels: { question: feeling.labelKey } });
+  } else if (load !== undefined && load.state === 'onTrack' && load.dots[week.elapsed - 1] !== 'hit' && readiness !== null) {
     if (readiness >= READINESS_HIGH) lines.push({ key: 'plan.left.todayHigh' });
     else if (readiness < READINESS_LOW) lines.push({ key: 'plan.left.todayLow' });
   }

@@ -3,6 +3,7 @@ import type { DayRecord } from '@openhoop/core';
 import { shownLoad } from './derived';
 import { activeQuestions, type JournalQuestion } from './journalQuestions';
 import { aimAt } from './loadDerived';
+import type { Journal } from './journalTrends';
 import type { JournalAnswer } from './userData';
 
 export type LoadMark = 'onTarget' | 'below' | 'above';
@@ -15,11 +16,11 @@ export interface LoadReview {
   weekAverage: number | null;
 }
 
-export function loadReview(days: readonly DayRecord[], index: number, targetsHidden = false): LoadReview | null {
+export function loadReview(days: readonly DayRecord[], index: number, journal: Journal, targetsHidden = false): LoadReview | null {
   const day = days[index];
   const value = shownLoad(days, index).value;
   if (!day || value === null) return null;
-  const aim = targetsHidden ? null : aimAt(days, index);
+  const aim = targetsHidden ? null : aimAt(days, index, journal);
   const recent = days
     .slice(Math.max(0, index - 7), index)
     .map((d) => d.load.value)

@@ -42,9 +42,9 @@ describe('load target', () => {
   it('uses the same usual band as the Load screen and narrows it by readiness', () => {
     const index = days.length - 1;
     expect(loadBandAt(days, index)).toEqual(loadTargetBand(days));
-    expect(aimAt(days, index)).toEqual(loadAimRange(loadTargetBand(days), visibleReadiness(last()).value));
-    expect(aimAt(days, 0)).toBeNull();
-    expect(aimAt(days, 99)).toBeNull();
+    expect(aimAt(days, index, {})).toEqual(loadAimRange(loadTargetBand(days), visibleReadiness(last()).value));
+    expect(aimAt(days, 0, {})).toBeNull();
+    expect(aimAt(days, 99, {})).toBeNull();
   });
 
   it('shows how far the load is from the target', () => {
@@ -129,11 +129,11 @@ describe('time to target', () => {
 describe('days on target', () => {
   it('counts days whose load landed in that day’s own target', () => {
     const from = days.length - 7;
-    const result = daysOnTarget(days, from, days.length);
+    const result = daysOnTarget(days, from, days.length, {});
     let on = 0;
     let measured = 0;
     for (let i = from; i < days.length; i++) {
-      const aim = aimAt(days, i);
+      const aim = aimAt(days, i, {});
       const load = days[i]?.load.value ?? null;
       if (aim === null || load === null) continue;
       measured++;
@@ -141,7 +141,7 @@ describe('days on target', () => {
     }
     expect(result).toEqual({ on, measured });
     expect(result.measured).toBe(7);
-    expect(daysOnTarget(days, 0, 3)).toEqual({ on: 0, measured: 0 });
+    expect(daysOnTarget(days, 0, 3, {})).toEqual({ on: 0, measured: 0 });
   });
 });
 

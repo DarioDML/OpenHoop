@@ -28,7 +28,7 @@ export function LoadStats({ days, startIndex, shown }: Props): ReactElement {
   const { t, language } = useT();
   const stats = periodStats(shown);
   const total = shown.reduce((sum, d) => sum + (d.load.value === null ? 0 : toDisplayLoad(d.load.value)), 0);
-  const onTarget = daysOnTarget(days, startIndex, startIndex + shown.length);
+  const onTarget = daysOnTarget(days, startIndex, startIndex + shown.length, userData.journal);
   const loadDays = shown.filter((d) => isLoadDay(d)).length;
   const endIndex = startIndex + shown.length - 1;
   const peakDay = stats.peakLoad?.day;

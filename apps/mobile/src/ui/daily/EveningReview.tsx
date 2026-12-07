@@ -136,7 +136,7 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
   if (!day) return <NoDataPage title={t('home.evening')} body={t('empty.body')} testID="brief-none" />;
 
   const dayLoad = shownLoad(days, index).value;
-  const load = loadReview(days, index, loadTargetsHidden(userData.pregnancyPrefs, cycle));
+  const load = loadReview(days, index, userData.journal, loadTargetsHidden(userData.pregnancyPrefs, cycle));
   const daySteps = stepsForDay(day, healthConnect.state.steps).steps;
   const steps = stepsReview(daySteps, userData.stepsGoal);
   const rows = journalRows(userData.journal, day.day, userData.journalQuestions);

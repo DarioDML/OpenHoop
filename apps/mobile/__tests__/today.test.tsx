@@ -71,7 +71,7 @@ describe('the Load ring on Today', () => {
     return [...days.slice(0, -1), { ...last, load, loadSoFar: soFar ? value : null }];
   }
 
-  const aim = aimAt(days, index);
+  const aim = aimAt(days, index, {});
   if (aim === null) throw new Error('the fixture has no load target');
   const target = displayLoadRange(aim.low, aim.high);
 

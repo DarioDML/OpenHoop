@@ -162,7 +162,7 @@ describe('dailyDerived', () => {
 
   it('reviews the evening from load, steps and today’s journal answers', () => {
     const index = days.length - 1;
-    const load = loadReview(days, index);
+    const load = loadReview(days, index, {});
     expect(load?.value).toBe(last?.load.value);
     if (load !== null && load.low !== null && load.high !== null) {
       const expected = load.value < load.low ? 'below' : load.value > load.high ? 'above' : 'onTarget';
