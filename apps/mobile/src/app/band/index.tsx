@@ -281,6 +281,21 @@ export default function BandScreen() {
   const restartsValue =
     boot?.bootCount == null ? missing : boot.lastBootAt === null ? String(boot.bootCount) : t('bandPage.status.restartsValue', { count: boot.bootCount, ago: formatAgo(t, nowS, boot.lastBootAt) });
   const restartsDetail = boot?.rebootReason == null ? undefined : t('bandPage.status.restartsReason', { reason: `0x${boot.rebootReason.toString(16).padStart(4, '0')}` });
+  const health = device.band?.battery ?? null;
+  const healthCapacity = Math.round(health?.fullChargeMah ?? 0);
+  const healthValue =
+    health === null ? missing : health.percent === null ? t('bandPage.health.capacity', { capacity: healthCapacity }) : t('bandPage.health.value', { percent: health.percent });
+  const healthDetail =
+    health === null
+      ? undefined
+      : health.percent === null || health.cycleCount === null || health.reportedAt === null
+        ? t('bandPage.health.noPercent')
+        : t(countKey(health.cycleCount, 'bandPage.health.detailOne', 'bandPage.health.detail'), {
+            capacity: healthCapacity,
+            count: health.cycleCount,
+            ago: formatAgo(t, nowS, health.reportedAt),
+          });
+  const healthNote = health === null || health.percent === null ? undefined : t('bandPage.health.explain');
   const signalUnit = t('bandPage.signal.unit');
   const signalValue = demo
     ? t('bandPage.signal.demo')
@@ -354,12 +369,7 @@ export default function BandScreen() {
         <StatusRow testID="band-status-history" label={t('bandPage.status.history')} value={t(`bandPage.history.${device.lockState}`)} />
         <StatusRow testID="band-status-firmware" label={t('band.firmware')} value={firmwareValue} />
         <StatusRow testID="band-status-restarts" label={t('device.info.restarts')} value={restartsValue} detail={restartsDetail} onPress={() => router.push('/band/diagnostics')} />
-        <StatusRow
-          testID="band-status-battery-health"
-          label={t('device.tile.health')}
-          value={t('bandPage.notReported')}
-          chip={<Chip label={t('device.pack.notReported')} small />}
-        />
+        <StatusRow testID="band-status-battery-health" label={t('device.tile.health')} value={healthValue} detail={healthDetail} note={healthNote} />
         <StatusRow
           testID="band-status-signal"
           label={t('bandPage.status.signal')}

@@ -36,6 +36,7 @@ function fullDevice(): DeviceStatus {
       wear: { phase: 'on', since: NOW_S - 7_200 },
       charging: { charging: false, at: NOW_S - 600 },
       boot: { lastBootAt: NOW_S - 18_000, bootCount: 31, rebootReason: 0x1001, signalProcessingVersion: '12.0.6' },
+      battery: { percent: 91, fullChargeMah: 185.2, fullChargeAt: NOW_S - 600, cycleCount: 57, reportedAt: NOW_S - 18_000 },
     },
     lastSyncAt: NOW_S - 600,
     lastSyncCounts: { saved: 1_284, discarded: 0 },
@@ -94,10 +95,37 @@ describe('Band page', () => {
     expect(router.push).toHaveBeenCalledWith('/settings/safety-lock');
   });
 
-  it('says the band does not report its battery health', async () => {
+  it('shows the battery health the band reports, with what the figure means', async () => {
+    await render(withAppData(<BandScreen />, 'en', { device: fullDevice() }));
+    const row = within(screen.getByTestId('band-status-battery-health'));
+    expect(row.getByText('91% of its original capacity')).toBeTruthy();
+    expect(row.getByText('185 mAh on a full charge · 57 charge cycles at the last restart, 5 h ago')).toBeTruthy();
+    expect(row.getByText("The band's own measure of how much charge its battery holds compared with new.")).toBeTruthy();
+    expect(row.queryByText('Not reported')).toBeNull();
+  });
+
+  it('counts a single charge cycle in the singular', async () => {
+    const device = fullDevice();
+    const battery = { percent: 100, fullChargeMah: 203.6, fullChargeAt: NOW_S - 600, cycleCount: 1, reportedAt: NOW_S - 18_000 };
+    await render(withAppData(<BandScreen />, 'en', { device: { ...device, band: device.band === null ? null : { ...device.band, battery } } }));
+    expect(within(screen.getByTestId('band-status-battery-health')).getByText('204 mAh on a full charge · 1 charge cycle at the last restart, 5 h ago')).toBeTruthy();
+  });
+
+  it('shows the full charge alone until the band has restarted once, and says why', async () => {
+    const device = fullDevice();
+    const battery = { percent: null, fullChargeMah: 185.2, fullChargeAt: NOW_S - 600, cycleCount: null, reportedAt: null };
+    await render(withAppData(<BandScreen />, 'en', { device: { ...device, band: device.band === null ? null : { ...device.band, battery } } }));
+    const row = within(screen.getByTestId('band-status-battery-health'));
+    expect(row.getByText('185 mAh on a full charge')).toBeTruthy();
+    expect(row.getByText('The band gives a percentage and its charge cycles when it restarts. OpenHoop has not seen a restart yet.')).toBeTruthy();
+    expect(row.queryByText(/% of its original capacity/)).toBeNull();
+  });
+
+  it('says why the battery health is missing before the band sent it', async () => {
     await render(withAppData(<BandScreen />));
-    expect(within(screen.getByTestId('band-status-battery-health')).getByText('The band does not report this')).toBeTruthy();
-    expect(within(screen.getByTestId('band-status-battery-health')).getByText('Not reported')).toBeTruthy();
+    const row = within(screen.getByTestId('band-status-battery-health'));
+    expect(row.getByText('The band has not sent this yet')).toBeTruthy();
+    expect(row.queryByText('The band does not report this')).toBeNull();
   });
 
   it('shows the signal strength seen at pairing, or that it was not seen yet', async () => {
@@ -144,7 +172,7 @@ describe('Band page', () => {
     expect(screen.queryByText('Unknown')).toBeNull();
     await view.unmount();
 
-    const notSent: DeviceStatus = { ...base, backlogPages: null, band: { wear: null, charging: null, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null } } };
+    const notSent: DeviceStatus = { ...base, backlogPages: null, band: { wear: null, charging: null, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null } };
     await render(withAppData(<BandScreen />, 'en', { device: notSent }));
     for (const id of ['band-status-wear', 'band-status-charging', 'band-status-restarts']) {
       expect(within(screen.getByTestId(`${id}-text`)).getByText('The band has not sent this yet')).toBeTruthy();
@@ -252,9 +280,18 @@ describe('Band page', () => {
     const empty: DeviceStatus = { ...fixtureAppData().device, name: null, model: null, firmware: null, batteryPercent: null, lastSyncAt: null, backlogPages: null, lockState: 'unknown', connection: 'disconnected' };
     await render(withAppData(<BandScreen />, 'nl', { device: empty, days: [] }));
     expect(within(screen.getByTestId('band-verdict')).getByText('Band niet verbonden')).toBeTruthy();
-    expect(within(screen.getByTestId('band-status-battery-health')).getByText('De band meldt dit niet')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-battery-health')).getByText('Koppel een band om dit te zien')).toBeTruthy();
     expect(within(screen.getByTestId('band-status-battery')).getByText('Batterij band')).toBeTruthy();
     expect(within(screen.getByTestId('danger-entry')).getByText('Niet gebouwd')).toBeTruthy();
     expect(within(screen.getByTestId('pair-link')).getByText('Een band koppelen')).toBeTruthy();
+  });
+
+  it('shows the battery health in Dutch at 360 dp with font scale 1.3', async () => {
+    Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
+    await render(withAppData(<BandScreen />, 'nl', { device: fullDevice() }));
+    const row = within(screen.getByTestId('band-status-battery-health'));
+    expect(row.getByText('91% van de oorspronkelijke capaciteit')).toBeTruthy();
+    expect(row.getByText('185 mAh bij een volle lading · 57 laadcycli bij de laatste herstart, 5 u geleden')).toBeTruthy();
+    expect(row.getByText('De eigen meting van de band: hoeveel lading de batterij nog vasthoudt vergeleken met nieuw.')).toBeTruthy();
   });
 });

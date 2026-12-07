@@ -143,7 +143,7 @@ describe('Device settings', () => {
     expect(screen.getByText('SN 4A01-77A7')).toBeTruthy();
     expect(within(screen.getByTestId('band-status-battery-text')).getByText(new RegExp(`^${base.device.batteryPercent ?? ''}% · read `))).toBeTruthy();
     expect(within(screen.getByTestId('band-status-firmware-text')).getByText(base.device.firmware ?? '')).toBeTruthy();
-    expect(within(screen.getByTestId('band-status-battery-health')).getByText('Not reported')).toBeTruthy();
+    expect(within(screen.getByTestId('band-status-battery-health')).getByText('The band has not sent this yet')).toBeTruthy();
     expect(screen.getByText('Not read from the band yet')).toBeTruthy();
   });
 
@@ -262,6 +262,7 @@ describe('Band status on the device screen', () => {
     wear: { phase: 'on' as const, since: NOW_S - 7_200 },
     charging: { charging: false, at: NOW_S - 600 },
     boot: { lastBootAt: NOW_S - 18_000, bootCount: 31, rebootReason: 0x1001, signalProcessingVersion: '12.0.6' },
+    battery: null,
   };
 
   it('shows the wear state, charging and band info with their times', async () => {
@@ -711,7 +712,7 @@ describe('System states', () => {
   it('shows Charging when the band was charging at a sync under 15 minutes ago, before low battery', () => {
     const device = createFixtureDevice(FIXTURE_NOW);
     const days = fixtureAppData().days;
-    const band = { wear: null, charging: { charging: true, at: NOW_S - 650 }, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null } };
+    const band = { wear: null, charging: { charging: true, at: NOW_S - 650 }, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null };
     const charging = { ...device, connection: 'connected' as const, batteryPercent: 10, lastSyncAt: NOW_S - 600, band };
     expect(pickDeviceState({ device: charging, days, syncProgress: null, nowS: NOW_S })).toBe('charging');
     expect(pickDeviceState({ device: { ...charging, lastSyncAt: NOW_S - 901 }, days, syncProgress: null, nowS: NOW_S })).toBe('lowBattery');
@@ -721,7 +722,7 @@ describe('System states', () => {
   it('does not show Charging from an old charging report after a fresh but partial sync', () => {
     const device = createFixtureDevice(FIXTURE_NOW);
     const days = fixtureAppData().days;
-    const band = { wear: null, charging: { charging: true, at: NOW_S - 86_400 }, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null } };
+    const band = { wear: null, charging: { charging: true, at: NOW_S - 86_400 }, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null };
     const stale = { ...device, connection: 'connected' as const, batteryPercent: 10, lastSyncAt: NOW_S - 60, band };
     expect(pickDeviceState({ device: stale, days, syncProgress: null, nowS: NOW_S })).toBe('lowBattery');
   });
