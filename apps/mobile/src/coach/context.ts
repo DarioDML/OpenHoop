@@ -1,6 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { addDays, metricValue, type MetricKey } from '@/data/derived';
+import { eventStatus, type TrainingEvent } from '@/data/event';
 import type { Language, Units } from '@/data/types';
 import type { JournalAnswer } from '@/data/userData';
 
@@ -138,6 +139,16 @@ export function buildMemorySummary(notes: readonly string[]): string | null {
   return ['Notes the wearer asked you to remember:', ...notes.map((note) => `- ${note.replace(/\s+/g, ' ')}`)].join('\n');
 }
 
+export function buildEventLine(event: TrainingEvent | null, today: string): string | null {
+  const status = eventStatus(event, today);
+  if (status.kind === 'none') return null;
+  const oneLine = (text: string): string => text.replace(/\s+/g, ' ');
+  const { name, date, goal } = status.event;
+  const when = status.kind === 'finished' ? 'already over' : status.daysLeft === 0 ? 'today' : `days left: ${status.daysLeft}`;
+  const aim = goal === null ? '' : `, goal: ${oneLine(goal)}`;
+  return `The wearer's event: ${oneLine(name)}, date: ${date}, ${when}${aim}.`;
+}
+
 export interface SystemPromptInput {
   days: readonly DayRecord[];
   today: string;
@@ -148,15 +159,18 @@ export interface SystemPromptInput {
   tone?: CoachTone;
   proactivity?: CoachProactivity;
   units?: Units;
+  event?: TrainingEvent | null;
 }
 
-export function buildSystemPrompt({ days, today, language, memory, access = defaultCoachAccess(), journal, tone = 'neutral', proactivity = 'off', units = 'metric' }: SystemPromptInput): string {
+export function buildSystemPrompt({ days, today, language, memory, access = defaultCoachAccess(), journal, tone = 'neutral', proactivity = 'off', units = 'metric', event = null }: SystemPromptInput): string {
   const rules = [...INSTRUCTIONS, TONE[tone], PROACTIVITY[proactivity], REPLY_LANGUAGE[language], UNITS[units]];
   const parts = [rules.join('\n')];
   if (access.scores) parts.push(buildDataSummary(days, today));
   else parts.push(`Today is ${today}.\nThe wearer chose not to share scores and vitals. Say so when asked about them, and use an empty "chips" list.`);
   if (access.sensors) parts.push(buildSensorSummary(days, today));
   if (access.journal && journal !== undefined) parts.push(buildJournalSummary(journal, today));
+  const eventLine = buildEventLine(event, today);
+  if (eventLine !== null) parts.push(eventLine);
   const notes = memory === null ? null : buildMemorySummary(memory);
   if (notes !== null) parts.push(notes);
   return parts.join('\n\n');

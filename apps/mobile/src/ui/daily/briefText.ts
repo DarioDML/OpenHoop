@@ -4,10 +4,11 @@ import type { Href } from 'expo-router';
 import { addDays, baselineAt, percentFromBaseline, rangeStatus, visibleReadiness } from '@/data/derived';
 import { aimAt } from '@/data/loadDerived';
 import { isWatchedHabit } from '@/data/eveningReview';
+import type { EventStatus } from '@/data/event';
 import { compareBehaviour } from '@/data/healthDerived';
 import { activeQuestions } from '@/data/journalQuestions';
 import type { JournalAnswer } from '@/data/userData';
-import type { TranslationKey } from '@/i18n';
+import { countKey, type TranslationKey } from '@/i18n';
 import { readinessNightsLeft } from '@/data/progress';
 import { formatHm, formatMinutes, planBedtime } from '@/data/dailyDerived';
 import { tonightNeedS } from '@/data/sleepDerived';
@@ -50,7 +51,14 @@ export function tonightBedtime(days: readonly DayRecord[], index: number): Bedti
   return { bed: formatMinutes(plan.bedMinutes), wake: formatMinutes(plan.wakeMinutes), need: formatHm(need) };
 }
 
-export function briefLines(t: TFunction, language: Language, days: readonly DayRecord[], index: number): BriefLine[] {
+function eventLine(t: TFunction, status: EventStatus): string | null {
+  if (status.kind !== 'upcoming') return null;
+  const { name } = status.event;
+  if (status.daysLeft === 0) return t('brief.event.today', { name });
+  return t(countKey(status.daysLeft, 'brief.event.dayOne', 'brief.event.days'), { count: status.daysLeft, name });
+}
+
+export function briefLines(t: TFunction, language: Language, days: readonly DayRecord[], index: number, event: EventStatus = { kind: 'none' }): BriefLine[] {
   const day = days[index];
   if (!day) return [];
   const lines: BriefLine[] = [];
@@ -99,6 +107,9 @@ export function briefLines(t: TFunction, language: Language, days: readonly DayR
 
   const bedtime = tonightBedtime(days, index);
   if (bedtime) lines.push({ id: 'bedtime', text: t('brief.bedtime', { bed: bedtime.bed, wake: bedtime.wake, need: bedtime.need }) });
+
+  const countdown = eventLine(t, event);
+  if (countdown !== null) lines.push({ id: 'event', text: countdown });
 
   return lines;
 }
@@ -188,10 +199,11 @@ export function morningPlan(
   journal: Record<string, Record<string, JournalAnswer>>,
   selectedQuestions: readonly string[] | null,
   targetsHidden = false,
+  event: EventStatus = { kind: 'none' },
 ): PlanItem[] {
   const day = days[index];
   if (!day) return [];
-  const lines = briefLines(t, language, days, index);
+  const lines = briefLines(t, language, days, index, event);
   const text = (id: string): string | null => lines.find((line) => line.id === id)?.text ?? null;
   const items: PlanItem[] = [];
 
@@ -251,6 +263,10 @@ export function morningPlan(
       pill: { label: t('brief.pill.habit', { pct }), tone: 'warning' },
     });
   }
+
+  const countdown = text('event');
+  const first = items[0];
+  if (countdown !== null && first !== undefined) items[0] = { ...first, reason: `${first.reason} ${countdown}` };
   return items;
 }
 

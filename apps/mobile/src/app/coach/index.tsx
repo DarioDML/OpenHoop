@@ -87,8 +87,8 @@ export default function CoachScreen() {
   const withValues = userData.coach.access.scores;
 
   const context = useCallback(
-    (): SendContext => ({ days, today, language, units: settings.units, prefs: userData.coach, network: userData.network, journal: userData.journal }),
-    [days, today, language, settings.units, userData.coach, userData.network, userData.journal],
+    (): SendContext => ({ days, today, language, units: settings.units, prefs: userData.coach, network: userData.network, journal: userData.journal, event: userData.event }),
+    [days, today, language, settings.units, userData.coach, userData.network, userData.journal, userData.event],
   );
 
   useEffect(() => {

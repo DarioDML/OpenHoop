@@ -6,6 +6,7 @@ import { THEME_PREFERENCES, type ThemePreference } from '@/lib/themePreference';
 import { isValidTimeZone } from '@/lib/timeZones';
 import { defaultAutoSharePrefs, parseAutoSharePrefs, type AutoSharePrefs } from '@/strava/autoShare';
 
+import { parseEvent, type TrainingEvent } from './event';
 import { defaultLoadBuzzPrefs, type LoadBuzzPrefs, parseLoadBuzzPrefs } from './loadBuzz';
 import { defaultPregnancyPrefs, parsePregnancyPrefs, type PregnancyPrefs } from './pregnancyPrefs';
 import { parseWeeklyPlan, type WeeklyPlan } from './weeklyPlan';
@@ -91,6 +92,7 @@ export interface UserData {
   journalQuestions: string[] | null;
   journal: Record<string, Record<string, JournalAnswer>>;
   weeklyPlan: WeeklyPlan | null;
+  event: TrainingEvent | null;
   network: NetworkPrefs;
   coach: CoachPrefs;
   jetLagPlan: SavedJetLagPlan | null;
@@ -135,6 +137,7 @@ export function defaultUserData(): UserData {
     journalQuestions: null,
     journal: {},
     weeklyPlan: null,
+    event: null,
     network: defaultNetworkPrefs(),
     coach: defaultCoachPrefs(),
     jetLagPlan: null,
@@ -301,6 +304,7 @@ export function parseUserData(raw: string | null): UserData {
     journalQuestions: Array.isArray(parsed.journalQuestions) ? stringList(parsed.journalQuestions, 40, 40).filter((id) => ID.test(id)) : null,
     journal: parseJournal(parsed.journal),
     weeklyPlan: parseWeeklyPlan(parsed.weeklyPlan),
+    event: parseEvent(parsed.event),
     network: parseNetworkPrefs(parsed.network),
     coach: parseCoachPrefs(parsed.coach),
     jetLagPlan: parseJetLagPlan(parsed.jetLagPlan),
