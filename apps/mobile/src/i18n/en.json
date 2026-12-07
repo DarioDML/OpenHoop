@@ -105,7 +105,7 @@
   "lock.unknown": "Unknown",
   "lock.locked.title": "The band is withholding its data",
   "lock.locked.body": "Reported for firmware 50.43 and later: the band holds its history back while it has no valid certificate signed by its maker. OpenHoop cannot renew or bypass it. Your live heart rate still works.",
-  "danger.command": "ERASE",
+  "danger.command": "UNPAIR",
   "pairing.oneBondBody": "If the band is still paired with another phone or app, OpenHoop cannot connect to it. On that phone open the Bluetooth settings, pick the band and choose Forget or Unpair. Wait a minute, then search for it here again.",
   "pairing.scanStart": "Search for bands",
   "pairing.scanning": "Searching…",
@@ -169,7 +169,7 @@
   "storage.tooNew.body": "Your data on this phone was saved by a newer version of OpenHoop (database version {found}; this app reads up to version {supported}). Nothing was changed or deleted. Install that newer version to see your data again.",
   "storage.unavailable.title": "Your data cannot be opened",
   "error.noBandPaired": "No band is paired yet. Pair one on the Band page, or pick the demo band on You, under General.",
-  "error.bandPairAgain": "Your data was restored on another phone. Pair your band again on the Band page; your history stays.",
+  "error.bandPairAgain": "This phone is not paired with your band. Pair it again on the Band page; your history stays.",
   "error.busySyncing": "A sync is running. Wait until it finishes, then start live heart rate.",
   "error.shareUnavailable": "Sharing is not available on this device.",
   "pairing.lockedDone": "Paired, but the band does not release its history.",
@@ -223,5 +223,7 @@
   "readiness.low": "Low",
   "error.healthConnect": "{store} could not be opened.",
   "error.healthConnectSync": "{store} sync did not finish. Nothing on this phone was lost; try again.",
-  "settings.sourceBand": "The real band is the band you wear, read over Bluetooth. Its data stays on this phone unless you turn on a network feature."
+  "settings.sourceBand": "The real band is the band you wear, read over Bluetooth. Its data stays on this phone unless you turn on a network feature.",
+  "reason.implausible-sleep": "Set aside: sleep over 20 hours",
+  "reason.implausible-heart-rate": "Set aside: heart rate out of range"
 }

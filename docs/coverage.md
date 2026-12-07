@@ -128,7 +128,8 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 118 | You & app | Health Connect and Strava status | `/settings/integrations`: Chips, last sync and result per type<br>`/health/body-composition`: Row "Source"<br>`/activity/details`: Strava card and sheet (one activity) | You › Settings list `/you` | Training › Activity `/activity/details` |  | ✓ #143 |
 | 119 | You & app | Network state (local-only, per feature) | `/settings/privacy`: Hero and per-feature disclosure text (current)<br>`/coach/settings`: Row (current) | You › Settings list `/you` |  |  | ✓ #143 |
 | 120 | Coach | Coach conversation, check-ins, memory, history | `/`: Pill "Ask your coach…" with a Check-in chip<br>`/coach`: Metric chips, check-in cards, messages (latest day)<br>`/coach/check-in`: Banner, message, data chips (latest day; last week)<br>`/coach/memory`: Notes in 5 groups<br>`/coach/history`: Conversation list with search<br>`/coach/settings`: Key status, memory count, "What the coach sees" (last 7 days) | Coach `/coach` | Today `/` | Its settings are not in More. | ✓ #139 |
-| 121 | You & app | How many nights or days have each value, week by week, and why some do not | New with the history page | You › Your history `/you/history` |  | Counts only, no values. | ✓ #195 |
+| 121 | You & app | Set-aside values (stored values that cannot be right) | none: new with the checks | You › Set-aside values `/you/set-aside` | Training `/training`, Sleep `/sleep`, Today › Week review `/week` | Rows only show where a value is set aside. Each opens the screen that fixes it. Nothing on Today. | ✓ #192 |
+| 122 | You & app | How many nights or days have each value, week by week, and why some do not | New with the history page | You › Your history `/you/history` |  | Counts only, no values. | ✓ #195 |
 
 ## 2. Collected or computed, never shown before
 
@@ -343,7 +344,7 @@ Every row becomes a row in the searchable list on You, or on the Band page where
 | 68 | Coach source: On-device model (disabled) / Your own API key | radio | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 69 | API key: Paste your key / Save key / Remove key | secure field/buttons | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 70 | Claude model: Sonnet 5.5 / Opus 5.5 / Haiku 5.5 | pills | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
-| 71 | Tone: Neutral / Encouraging / Direct | radio | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
+| 71 | Tone: Neutral / Encouraging / Direct / Just the numbers | radio | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 72 | Proactivity: Off / Weekly / Patterns only | segmented | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 73 | Data the coach can read: Scores and vitals / Journal / Sensor details / Memory | 4 toggles | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 74 | Delete all coach data | danger button | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |

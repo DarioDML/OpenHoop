@@ -1,6 +1,6 @@
 import type { Interval, ZoneFloors } from '@openhoop/analytics';
 import type { Wrist } from '@openhoop/protocol';
-import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
+import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, SetAsideItem, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
 import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
 
 import type { BackgroundSyncActions, BackgroundSyncView } from '@/data/backgroundSync/view';
@@ -106,6 +106,15 @@ export interface Settings {
   dataSource: DataSource;
   ownerSince: string | null;
   units: Units;
+}
+
+/** forgotten: this phone dropped the pairing; settings: the wearer still has to choose Forget in the Bluetooth settings. */
+export type UnpairOutcome = 'forgotten' | 'settings';
+
+/** alarmStillSet: the band could not be reached to switch its alarm off, so it will still buzz once. */
+export interface UnpairResult {
+  bond: UnpairOutcome;
+  alarmStillSet: boolean;
 }
 
 export interface DiscoveredBand {
@@ -309,8 +318,11 @@ export interface AppData {
   notificationPermission: PermissionState;
   healthConnect: HealthConnectView;
   activities: ActivityRow[];
+  asideActivities: ActivityRow[];
+  setAside: SetAsideItem[];
   scan(): Promise<DiscoveredBand[]>;
   pair(bandId: string, ownerSince: string): Promise<void>;
+  unpairBand(): Promise<UnpairResult | null>;
   sync(): Promise<void>;
   startLive(): Promise<void>;
   reportLiveLoad(dayLoad: number | null): void;

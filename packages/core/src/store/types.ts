@@ -215,6 +215,7 @@ export interface DayRecord {
   flags: string[];
   sleep: {
     periods: SleepPeriodRecord[];
+    asidePeriods?: SleepPeriodRecord[];
     asleepS: number | null;
     inBedS: number | null;
     need: Derived;
@@ -247,6 +248,7 @@ export interface DayRecord {
   stepsByHour?: HourSteps[] | null;
   heartRate: { min: number | null; avg: number | null; max: number | null; awakeAvg?: number | null };
   workouts: WorkoutRecord[];
+  asideWorkouts?: WorkoutRecord[];
   loadDose?: Derived;
   loadMaxHr?: Derived;
   loadTrend?: LoadTrendRecord;

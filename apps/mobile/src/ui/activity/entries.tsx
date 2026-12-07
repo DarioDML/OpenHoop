@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { ACTIVITY_TYPES, resolveWorkout } from '@/data/activityDerived';
-import { dayOfActivity, entryById, entryForWorkout, parseIdParam, type ActivityEntry, type ActivityForm, type EntryKind, type FormError } from '@/data/activities';
+import { dayOfActivity, entryById, entryForAside, entryForWorkout, parseIdParam, withoutAsideValues, type ActivityEntry, type ActivityForm, type EntryKind, type FormError } from '@/data/activities';
 import { useAppData, usePendingDelete } from '@/data/context';
 import type { TranslationKey } from '@/i18n';
 import { reasonKey } from '@/i18n';
@@ -171,14 +171,25 @@ export interface ResolvedEntry {
 }
 
 export function useResolvedEntry(): ResolvedEntry | null {
-  const { days, activities } = useAppData();
-  const params = useLocalSearchParams<{ id?: string; day?: string; index?: string }>();
+  const { days, activities, asideActivities } = useAppData();
+  const params = useLocalSearchParams<{ id?: string; day?: string; index?: string; aside?: string }>();
+  const rows = asideActivities.length === 0 ? activities : [...activities, ...asideActivities];
   const id = parseIdParam(params.id);
   if (id !== null) {
-    const entry = entryById(activities, id);
+    const entry = entryById(rows, id);
     if (entry === null) return null;
     const tzOffsetS = dayOfActivity(days, entry.start)?.tzOffsetS ?? deviceTzOffsetS(new Date(entry.start * 1000));
-    return { entry, workout: null, tzOffsetS, query: { id: String(id) } };
+    return { entry: withoutAsideValues(entry), workout: null, tzOffsetS, query: { id: String(id) } };
+  }
+  const asideStart = parseIdParam(params.aside);
+  if (asideStart !== null) {
+    const day = days.find((d) => d.day === params.day);
+    const workout = day?.asideWorkouts?.find((w) => w.start === asideStart);
+    if (day === undefined || workout === undefined) return null;
+    const entry = entryForAside(rows, workout);
+    if (entry === null) return null;
+    const query: Record<string, string> = entry.id === null ? { day: day.day, aside: String(asideStart) } : { id: String(entry.id) };
+    return { entry: withoutAsideValues(entry), workout, tzOffsetS: day.tzOffsetS, query };
   }
   const ref = resolveWorkout(days, params.day, params.index);
   if (ref === null) return null;

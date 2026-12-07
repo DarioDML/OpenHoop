@@ -1,4 +1,5 @@
-import type { DayRecord } from '@openhoop/core';
+import { SET_ASIDE_HEART_RATE_REASON } from '@openhoop/analytics';
+import type { DayRecord, SetAsideHeartRate } from '@openhoop/core';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -9,6 +10,7 @@ import { baselineAt } from '@/data/derived';
 import { latestHeartRateDayIndex } from '@/data/healthDerived';
 import { HR_TABS, bucketSpo2, hrStats, pointsIn, restingSeries, tabWindows, windowSpan, type HrStats, type HrTab, type HrWindow } from '@/data/heartRateView';
 import { slotted, type MotionPoint } from '@/data/nightSeries';
+import { heartRateAside, isHeartRateAside } from '@/data/setAside';
 import type { HeartRatePoint, Spo2Point } from '@/data/types';
 import { useViewRange, type ViewRangeOptions } from '@/data/ViewRangeProvider';
 import { termName } from '@/data/terms';
@@ -26,6 +28,7 @@ import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { Num } from '@/ui/Num';
 import { pastDayOf, withDay } from '@/ui/daily/useDayParam';
 import { MetricName } from '@/ui/explain/MetricName';
+import { HeartRateAsideNote } from '@/ui/setAside/HeartRateAsideNote';
 import { Sparkline } from '@/ui/Sparkline';
 import { useLiveHeartRate } from '@/ui/health/useLiveHeartRate';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -70,7 +73,7 @@ function Stat({ label, value, testID }: StatProps) {
   );
 }
 
-function Stats({ stats }: { stats: HrStats | null }) {
+function Stats({ stats }: { stats: ShownStats | null }) {
   const { t } = useT();
   return (
     <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -81,10 +84,13 @@ function Stats({ stats }: { stats: HrStats | null }) {
   );
 }
 
-function dayStats(day: DayRecord | undefined): HrStats | null {
+type ShownStats = Record<keyof HrStats, number | null>;
+
+function dayStats(day: DayRecord | undefined, aside: readonly SetAsideHeartRate[]): ShownStats | null {
   const hr = day?.heartRate;
-  if (hr === undefined || hr.avg === null) return null;
-  return { min: hr.min ?? hr.avg, max: hr.max ?? hr.avg, avg: hr.avg };
+  if (hr === undefined || (hr.avg === null && aside.length === 0)) return null;
+  const left = (field: 'min' | 'max'): number | null => (aside.some((item) => item.field === field) ? null : (hr[field] ?? hr.avg));
+  return { min: left('min'), max: left('max'), avg: hr.avg };
 }
 
 function Spo2Card({ day, index, points }: { day: DayRecord; index: number; points: readonly Spo2Point[] | null }) {
@@ -150,11 +156,13 @@ function LiveHero() {
 function AwakeCard({ day, index }: { day: DayRecord | undefined; index: number }) {
   const { t, language } = useT();
   const { colors } = useTheme();
+  const { setAside } = useAppData();
   const awake = day?.heartRate.awakeAvg ?? null;
+  const missing = isHeartRateAside(setAside, day?.day, 'awakeAvg') ? SET_ASIDE_HEART_RATE_REASON : 'low-coverage';
   return (
     <Card testID="hr-awake" style={{ gap: 4 }}>
       <MetricName
-        target={{ term: 'awakeHr', index, shown: { value: awake === null ? null : formatNumber(awake, 0, language), unit: t('unit.bpm'), reason: awake === null ? 'low-coverage' : null }, href: null }}
+        target={{ term: 'awakeHr', index, shown: { value: awake === null ? null : formatNumber(awake, 0, language), unit: t('unit.bpm'), reason: awake === null ? missing : null }, href: null }}
         label={termName('awakeHr', t)}
         variant="cardTitle"
         testID="hr-awake-name"
@@ -226,11 +234,11 @@ function Legend() {
 export default function HeartRateScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { days, heartRateBetween, spo2Between, motionSeries, activities } = useAppData();
+  const { days, heartRateBetween, spo2Between, motionSeries, activities, setAside } = useAppData();
   const view = useViewRange(DAY_ONLY);
   const [steppedTo, setSteppedTo] = useState<string | null>(null);
   const viewIndex = indexOfDay(days, view.day);
-  const keepsDay = viewIndex >= 0 && (steppedTo === view.day || days[viewIndex]?.heartRate.avg != null);
+  const keepsDay = viewIndex >= 0 && (steppedTo === view.day || days[viewIndex]?.heartRate.avg != null || heartRateAside(setAside, view.day).length > 0);
   const index = keepsDay ? viewIndex : latestHeartRateDayIndex(days);
   const [tab, setTab] = useState<HrTab>('24h');
   const [points, setPoints] = useState<HeartRatePoint[]>([]);
@@ -308,7 +316,7 @@ export default function HeartRateScreen() {
   const windows: HrWindow[] = day && tab !== 'resting' ? tabWindows(day, tab) : [];
   const span = tab === '24h' && day ? { from: day.start, to: day.end } : windowSpan(windows);
   const shown = tab === '24h' ? points : pointsIn(points, windows);
-  const stats = tab === '24h' ? dayStats(day) : hrStats(shown);
+  const stats = tab === '24h' ? dayStats(day, heartRateAside(setAside, day?.day)) : hrStats(shown);
   const scrubLabel = (point: HeartRatePoint): string =>
     t('health.hr.scrub', { time: formatClock(point.t, day?.tzOffsetS ?? 0), bpm: formatNumber(point.hr, 0, language) });
   const resting = day ? restingSeries(days, index) : [];
@@ -367,7 +375,7 @@ export default function HeartRateScreen() {
               </Num>
             ) : (
               <AppText variant="bodyStrong" muted testID="hr-resting-missing">
-                {t('health.hr.restingNone')}
+                {t(isHeartRateAside(setAside, day?.day, 'resting') ? 'reason.implausible-heart-rate' : 'health.hr.restingNone')}
               </AppText>
             )}
             <AppText variant="label" muted>
@@ -383,6 +391,7 @@ export default function HeartRateScreen() {
               minSpan={4}
             />
           </Card>
+          <HeartRateAsideNote index={index} fields={['resting']} testID="hr-resting-aside" />
           <ListGroup>
             <ListRow testID="hr-resting-detail" title={t('health.hr.restingDetail')} href={withDay('/health/vital/resting-heart-rate', pastDayOf(days, index))} />
           </ListGroup>
@@ -390,6 +399,7 @@ export default function HeartRateScreen() {
       ) : (
         <>
           <Stats stats={stats} />
+          {tab === '24h' ? <HeartRateAsideNote index={index} fields={['min', 'max', 'avg', 'awakeAvg']} testID="hr-aside" /> : null}
           <AwakeCard day={day} index={index} />
           <Card>
             <AppText variant="cardTitle" testID="hr-window">

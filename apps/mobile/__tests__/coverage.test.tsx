@@ -6,7 +6,7 @@ import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { defaultUserData } from '@/data/userData';
 import { SETTINGS } from '@/ui/settings/settingsIndex';
 
-import { withAppData, type AppDataOverrides } from './support/appData';
+import { fixtureAppData, withAppData, type AppDataOverrides } from './support/appData';
 import { CoachHost, makeController } from './support/coach';
 import { COVERAGE_NOW_S, coverageData, coverageLatest } from './support/coverageData';
 import { SETTINGS_CHECKLIST } from './support/settingsChecklist';
@@ -97,6 +97,7 @@ import DataScreen from '@/app/you/data';
 import HistoryScreen from '@/app/you/history';
 import EditProfileScreen from '@/app/you/edit';
 import YouScreen from '@/app/you/index';
+import SetAsideScreen from '@/app/you/set-aside';
 
 interface View {
   route: string;
@@ -167,6 +168,7 @@ const VIEWS: Readonly<Record<string, View>> = {
   '/health/report': { route: '/health/report', Screen: HealthReportScreen },
   '/health/report@all': { route: '/health/report', Screen: HealthReportScreen, press: ['report-toggle-ecg', 'report-toggle-cycle'] },
   '/band': { route: '/band', Screen: BandScreen },
+  '/band@paired': { route: '/band', Screen: BandScreen, data: { settings: { ...fixtureAppData().settings, dataSource: 'band' } } },
   '/band/battery-pack': { route: '/band/battery-pack', Screen: BatteryPackScreen },
   '/band/configuration': { route: '/band/configuration', Screen: BandConfigurationScreen },
   '/band/raw': { route: '/band/raw', Screen: BandRawScreen },
@@ -180,6 +182,7 @@ const VIEWS: Readonly<Record<string, View>> = {
   '/you/accuracy': { route: '/you/accuracy', Screen: AccuracyScreen },
   '/you/data': { route: '/you/data', Screen: DataScreen },
   '/you/history': { route: '/you/history', Screen: HistoryScreen },
+  '/you/set-aside': { route: '/you/set-aside', Screen: SetAsideScreen },
   '/settings/donate-data': { route: '/settings/donate-data', Screen: DonateDataScreen },
   '/settings/terms': { route: '/settings/terms', Screen: TermsScreen },
   '/coach': { route: '/coach', Screen: CoachScreen },
@@ -317,7 +320,13 @@ const DATA: Readonly<Record<number, Places>> = {
   118: { '/you': ['setting-row-healthConnect', 'setting-row-strava'], '/activity/details': ['strava-upload-card'] },
   119: { '/you': ['setting-row-localOnly', 'network-feature-coach', 'network-feature-maps', 'network-feature-labs', 'network-feature-strava'] },
   120: { '/coach': ['coach-composer', 'coach-link-history', 'coach-link-memory', 'coach-link-check-in', 'coach-link-settings'], '/': ['coach-pill'] },
-  121: { '/you/history': ['history-days', 'history-asleep-count', 'history-readiness-strip', 'history-steps-count'] },
+  121: {
+    '/you/set-aside': ['set-aside-count', 'set-aside-activity-99', 'set-aside-checks'],
+    '/training': ['aside-activity-99'],
+    '/sleep': ['aside-sleep-1000'],
+    '/week': [`week-aside-${coverageLatest.day}`],
+  },
+  122: { '/you/history': ['history-days', 'history-asleep-count', 'history-readiness-strip', 'history-steps-count'] },
 };
 
 /** Section 2: data that had no place before. */
@@ -400,7 +409,7 @@ const KEPT: Readonly<Record<string, readonly [from: string, ...press: string[]]>
   '/health/labs-import': ['/health/labs-upload', 'labs-import-open'],
   '/journal/log': ['/journal', 'journal-add-note'],
   '/journal/customize': ['/journal', 'journal-customize'],
-  '/settings/safety-lock': ['/band', 'danger-entry'],
+  '/settings/safety-lock': ['/band@paired', 'danger-entry'],
   '/settings/strava': ['/you', 'setting-row-strava'],
   '/settings/calculation': ['/you/accuracy', 'accuracy-calculation-hrv'],
   '/settings/donate-data': ['/you/data', 'data-donate'],
@@ -469,6 +478,7 @@ const REACH: Readonly<Record<string, readonly [from: string, ...press: string[]]
   '/you/accuracy': ['/you', 'setting-row-accuracyReport'],
   '/you/data': ['/you', 'setting-row-importExport'],
   '/you/history': ['/you', 'setting-row-history'],
+  '/you/set-aside': ['/you', 'setting-row-setAside'],
   '/settings/terms': ['/you', 'setting-row-glossary'],
 };
 const THIRD_TAP = ['/health/biomarker', '/health/ecg-result', '/strength/exercise', '/strength/summary', '/strength/trends'];
@@ -590,8 +600,8 @@ afterEach(() => {
 describe('section 1: every data point is on its new page and its summaries', () => {
   const rows = section(1);
 
-  it('covers all 121 rows of the checklist', () => {
-    expect(rows.map((row) => Number(row[0]))).toEqual(Array.from({ length: 121 }, (_, i) => i + 1));
+  it('covers all 122 rows of the checklist', () => {
+    expect(rows.map((row) => Number(row[0]))).toEqual(Array.from({ length: 122 }, (_, i) => i + 1));
     expect(Object.keys(DATA).map(Number)).toEqual(rows.map((row) => Number(row[0])));
   });
 

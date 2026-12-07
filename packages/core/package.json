@@ -13,6 +13,7 @@
     "./regularity": "./src/day/regularity.ts",
     "./night-need": "./src/day/nightNeed.ts",
     "./cuff-readings": "./src/cuffReadings.ts",
+    "./coach-memory-kinds": "./src/coachMemoryKinds.ts",
     "./ecg-symptoms": "./src/ecgSymptoms.ts",
     "./versions": "./src/versions.ts",
     "./raw-streams": "./src/rawStreams.ts",

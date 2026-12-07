@@ -156,11 +156,12 @@ import {
   type DonationProgress,
 } from '@openhoop/core';
 import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
-import type { StrengthSession } from '@openhoop/core';
+import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausibleActivities, plausibleDay, unhandledSetAside } from '@openhoop/core';
+import type { SetAsideItem, StrengthSession } from '@openhoop/core';
 import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
 import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
-import { spo2Windows } from '@openhoop/analytics';
+import { spanProblem, spo2Windows } from '@openhoop/analytics';
 import type { Profile as AnalyticsProfile } from '@openhoop/analytics';
 import { commandName, formatFirmware, type Wrist } from '@openhoop/protocol';
 import { SimBand } from '@openhoop/sim';
@@ -326,6 +327,7 @@ import type {
   StrengthActions,
   SyncCounts,
   SyncProgressView,
+  UnpairResult,
 } from './types';
 
 export const DEMO_SEED = 20261125;
@@ -382,6 +384,8 @@ export interface Snapshot {
   notificationPermission: PermissionState;
   healthConnect: HealthConnectView;
   activities: ActivityRow[];
+  asideActivities: ActivityRow[];
+  setAside: SetAsideItem[];
   pendingDelete: PendingDelete | null;
   alarm: AlarmView;
   ecgRecordings: EcgSummary[];
@@ -533,6 +537,7 @@ export class AppController {
   private lastProgressAt = 0;
   private pendingTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingCreated = false;
+  private dayAside: SetAsideItem[] = [];
   private started = false;
   private notificationState: NotificationState = emptyNotificationState();
   private notificationChain: Promise<void> = Promise.resolve();
@@ -581,6 +586,8 @@ export class AppController {
       notificationPermission: 'undetermined',
       healthConnect: { availability: 'checking', granted: [], state: defaultHealthConnectState(), syncing: false },
       activities: [],
+      asideActivities: [],
+      setAside: [],
       pendingDelete: null,
       alarm: { plan: DEFAULT_ALARM_PLAN, armed: null, events: [], problem: null, smartAvailable: false, smartLog: [] },
       ecgRecordings: [],
@@ -914,10 +921,12 @@ export class AppController {
   private async refreshDays(): Promise<void> {
     const { store } = this.requireApp();
     const row = this.deviceRow;
-    const days = row === null ? [] : await store.listDays(row.id, EARLIEST_DAY, LATEST_DAY);
+    const stored = row === null ? [] : await store.listDays(row.id, EARLIEST_DAY, LATEST_DAY);
     const sleepEdits = row === null ? [] : await store.listSleepEdits(row.id);
     const activities = row === null ? [] : await this.activityStore().list(row.id);
-    this.patch({ days, sleepEdits, activities });
+    this.dayAside = stored.flatMap(daySetAside);
+    const days = stored.map(plausibleDay);
+    this.patch({ days, sleepEdits, ...this.activityViews(activities, days) });
     if (row !== null) await this.judgeSmartRings(row.id);
     void this.refreshWidgets();
   }
@@ -949,7 +958,15 @@ export class AppController {
 
   private async loadActivities(): Promise<void> {
     const activities = this.deviceRow === null ? [] : await this.activityStore().list(this.deviceRow.id);
-    this.patch({ activities });
+    this.patch(this.activityViews(activities, this.snapshot.days));
+  }
+
+  private activityViews(rows: readonly ActivityRow[], days: readonly DayRecord[]): Pick<Snapshot, 'activities' | 'asideActivities' | 'setAside'> {
+    return {
+      activities: plausibleActivities(rows),
+      asideActivities: asideActivities(rows),
+      setAside: [...unhandledSetAside(this.dayAside, rows), ...activitySetAside(rows, days)],
+    };
   }
 
   private async metricsFor(deviceId: number, input: ActivityInput, days: readonly DayRecord[]): Promise<ActivityMetricsRecord> {
@@ -986,9 +1003,9 @@ export class AppController {
 
   private async refreshActivityMetrics(deviceId: number, from: number | null): Promise<void> {
     const activities = this.activityStore();
-    const stale = (await activities.list(deviceId)).filter((row) => row.deletedAt === null && (from === null || row.end >= from));
+    const stale = (await activities.list(deviceId)).filter((row) => row.deletedAt === null && spanProblem(row.start, row.end) === null && (from === null || row.end >= from));
     if (stale.length === 0) return;
-    const days = await this.requireApp().store.listDays(deviceId, EARLIEST_DAY, LATEST_DAY);
+    const days = (await this.requireApp().store.listDays(deviceId, EARLIEST_DAY, LATEST_DAY)).map(plausibleDay);
     for (const row of stale) await activities.setMetrics(row.id, await this.metricsFor(deviceId, row, days));
   }
 
@@ -1492,6 +1509,40 @@ export class AppController {
         throw toAppError(error);
       }
     });
+
+  /** Keeps the band's row and history, so pairing it again shows every day it already counted. */
+  unpairBand = async (): Promise<UnpairResult | null> => {
+    try {
+      const { store } = this.requireApp();
+      const bleId = this.snapshot.settings.dataSource === 'band' ? await this.activeBleId() : null;
+      if (bleId === null || this.snapshot.backup.pairAgain) throw new AppError('error.noBandPaired');
+      await this.stopLiveInternal();
+      await this.streams.releaseAll();
+      const { outcome, alarmCleared } = await this.exclusive(async () => {
+        let cleared = this.snapshot.alarm.armed === null;
+        if (!cleared) {
+          const live = await this.ensureConnection().catch(() => null);
+          cleared = live !== null && (await cancelAlarm(live.session).then(() => true, () => false));
+        }
+        await this.dropConnection();
+        this.setConnection('disconnected');
+        if (cleared && this.deviceRow !== null) await store.setSetting(armedAlarmKey(this.deviceRow.id), '');
+        await store.setSetting(PAIR_AGAIN_KEY, '1');
+        const transport = await this.transportFor('band');
+        const forgot = transport instanceof BleManagerTransport ? await transport.forgetBond(bleId) : 'settings';
+        return { outcome: forgot, alarmCleared: cleared };
+      });
+      this.smartWake.cancel();
+      if (alarmCleared) this.patchAlarm({ armed: null, problem: null });
+      this.patchBackup({ pairAgain: true });
+      this.applyBackgroundSchedule();
+      void this.refreshNotifications();
+      return { bond: outcome, alarmStillSet: !alarmCleared };
+    } catch (error) {
+      this.fail(error);
+      return null;
+    }
+  };
 
   private patchBackup(change: Partial<BackupView>): void {
     this.patch({ backup: { ...this.snapshot.backup, ...change } });
@@ -2597,7 +2648,7 @@ export class AppController {
   removeJournalNote = (id: number): Promise<boolean> => this.runNoteChange((driver) => deleteJournalNote(driver, id));
 
   routeFor = async (activityId: number): Promise<RoutePoint[]> => {
-    if (this.app === null || !this.snapshot.activities.some((a) => a.id === activityId && a.deletedAt === null)) return [];
+    if (this.app === null || ![...this.snapshot.activities, ...this.snapshot.asideActivities].some((a) => a.id === activityId && a.deletedAt === null)) return [];
     return listRoute(this.app.driver, activityId);
   };
 
@@ -2693,7 +2744,7 @@ export class AppController {
               planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
             ),
             lastSyncAt: this.lastSyncAt === null ? null : this.lastSyncAt * 1000,
-            watchBand: settings.dataSource === 'band' && this.deviceRow !== null,
+            watchBand: settings.dataSource === 'band' && this.deviceRow !== null && !this.snapshot.backup.pairAgain,
             fresh,
             windDown: wind,
             steps: stepsGoalFacts(this.snapshot.days, userData.stepsGoal, now),
@@ -3063,7 +3114,8 @@ export class AppController {
             id = existing.id;
           } else {
             const w = target.workout;
-            const draft: ActivityInput = { deviceId: device.id, source: 'auto', detectedStart: w.start, type: 'other', start: w.start, end: w.end, paused: [], note: null };
+            const end = spanProblem(w.start, w.end) === null ? w.end : w.start + ACTIVITY_MIN_S;
+            const draft: ActivityInput = { deviceId: device.id, source: 'auto', detectedStart: w.start, type: 'other', start: w.start, end, paused: [], note: null };
             id = (await activities.save(draft, NO_METRICS, now)).id;
             created = true;
           }
@@ -3323,6 +3375,7 @@ export class AppController {
       sleepEditLimits: { napMaxS: MANUAL_NAP_MAX_S, sleepMaxS: EDITED_SLEEP_MAX_S },
       scan: this.scan,
       pair: this.pair,
+      unpairBand: this.unpairBand,
       sync: this.sync,
       startLive: this.startLive,
       reportLiveLoad: this.reportLiveLoad,

@@ -142,9 +142,9 @@ describe('bottom sheets at S24 size', () => {
     await render(withAppData(<SafetyLockScreen />));
     expect(screen.getByTestId('safety-lock-sheet')).toBeTruthy();
     const ids = testIdsInOrder(screen.toJSON());
-    expect(ids.indexOf('safety-nothing-sent')).toBeGreaterThan(-1);
-    expect(ids.indexOf('safety-nothing-sent')).toBeLessThan(ids.indexOf('danger-confirm'));
-    expect(within(screen.getByTestId('safety-lock-footer')).getByTestId('safety-nothing-sent')).toBeTruthy();
+    expect(ids.indexOf('safety-keeps-history')).toBeGreaterThan(-1);
+    expect(ids.indexOf('safety-keeps-history')).toBeLessThan(ids.indexOf('danger-confirm'));
+    expect(within(screen.getByTestId('safety-lock-footer')).getByTestId('safety-keeps-history')).toBeTruthy();
     expect(within(screen.getByTestId('safety-lock-footer')).getByTestId('danger-confirm')).toBeTruthy();
     expect(within(screen.getByTestId('safety-lock-footer')).getByTestId('safety-cancel')).toBeTruthy();
   });

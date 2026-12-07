@@ -206,3 +206,11 @@ Sleep stages version 2 (`stages.nn-hmm30s@2`) adds beat intervals to heart rate 
 | Alvarez-Estevez D, Rijsman R. Haaglanden Medisch Centrum sleep staging database, version 1.1. PhysioNet | year not checked | 52 of its 151 recordings used | dataset | snippet (licence file and record list) | [doi:10.13026/t79q-fr32](https://doi.org/10.13026/t79q-fr32) | Training and checking the beat features: ECG beats and four stages, without motion |
 | Alvarez-Estevez D, Rijsman RM. Inter-database validation of a deep learning approach for automatic sleep scoring. PLoS One 16(8):e0256111 | 2021 | not applicable | method reference | not read | [doi:10.1371/journal.pone.0256111](https://doi.org/10.1371/journal.pone.0256111) | The paper the HMC database asks to cite |
 | Task Force of the European Society of Cardiology and the North American Society of Pacing and Electrophysiology. Heart rate variability: standards of measurement, physiological interpretation and clinical use. Circulation 93(5):1043-1065 | 1996 | not applicable | consensus | depth not recorded | listed above | The LF and HF bands of the beat spectrum |
+
+## Values that cannot be right
+
+Stored values that cannot be right are set aside, not used: a workout or activity longer than 24 hours or whose end is not after its start, a sleep period longer than 20 hours, and a heart-rate summary value (lowest, average, highest, awake average or resting) outside 25 to 230 bpm. The stored row is kept as it is; it is left out of scores, baselines and totals, and the day gives the reason instead of the value. When a main night is set aside, every value made from that night goes with it. The 24 hours match the limit for activities you type in; the 20 hours sit above the 16-hour limit for an edited night; 25 to 230 bpm is the range the band's samples already have to fall in. All three are own design.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design; no study sets these limits | 2026 | not applicable | own design | not applicable | [`plausibility.ts`](../packages/analytics/src/plausibility.ts) | The limits for setting stored values aside: 24 h per workout or activity, 20 h per sleep period, 25 to 230 bpm per heart-rate summary value |
