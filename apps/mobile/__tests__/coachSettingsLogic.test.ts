@@ -44,14 +44,14 @@ describe('what the coach may read', () => {
   });
 
   it('leaves the score table out when scores are off', () => {
-    const prompt = buildSystemPrompt({ days, today, language: 'en', memory: null, access: { scores: false, journal: false, sensors: false } });
+    const prompt = buildSystemPrompt({ days, today, language: 'en', memory: null, access: { scores: false, journal: false, sensors: false, event: false } });
     expect(prompt).not.toContain('day | readiness');
     expect(prompt).not.toMatch(/^\d{4}-\d{2}-\d{2} \|/m);
     expect(prompt).toContain('chose not to share scores');
   });
 
   it('adds the recent journal answers only when allowed', () => {
-    const prompt = buildSystemPrompt({ days, today, language: 'en', memory: null, journal, access: { scores: true, journal: true, sensors: false } });
+    const prompt = buildSystemPrompt({ days, today, language: 'en', memory: null, journal, access: { scores: true, journal: true, sensors: false, event: false } });
     expect(prompt).toContain(`${today}: alcohol 2, sauna no`);
     expect(prompt).toContain('caffeine-late yes');
     expect(prompt).not.toContain('nap yes');
@@ -59,7 +59,7 @@ describe('what the coach may read', () => {
   });
 
   it('adds daily sensor summaries, never raw samples, only when allowed', () => {
-    const prompt = buildSystemPrompt({ days, today, language: 'en', memory: null, access: { scores: false, journal: false, sensors: true } });
+    const prompt = buildSystemPrompt({ days, today, language: 'en', memory: null, access: { scores: false, journal: false, sensors: true, event: false } });
     expect(prompt).toContain('day | respiratoryRate | spo2 | skinTempDeviationC | hrMin | hrAvg | hrMax | steps | asleepH');
     expect(prompt).toContain('not raw samples');
     expect(buildSensorSummary([], today)).toContain('No days are recorded yet.');
@@ -74,7 +74,7 @@ describe('what the coach may read', () => {
   });
 
   it('builds the prompt from the saved preferences, with memory behind its own switch', () => {
-    const prefs = withProactivity({ ...defaultCoachPrefs(), tone: 'direct', memory: false, access: { scores: false, journal: true, sensors: false } }, 'patterns');
+    const prefs = withProactivity({ ...defaultCoachPrefs(), tone: 'direct', memory: false, access: { scores: false, journal: true, sensors: false, event: false } }, 'patterns');
     const ctx: Omit<SendContext, 'network'> = { days, today, language: 'en', units: 'metric', prefs, journal };
     const prompt = promptFor(ctx, [{ id: 1, text: 'Runs on Sunday', source: 'user', kind: 'note', createdAt: 1, updatedAt: 1 }]);
     expect(prompt).toContain('Tone: direct');
@@ -91,7 +91,7 @@ describe('what the coach may read', () => {
     const base: SendContext = { days, today, language: 'en', units: 'metric', prefs: defaultCoachPrefs(), network: NETWORK, journal };
     await controller.send('How was yesterday?', base);
     expect(send.mock.calls[0]?.[2].body).not.toContain('alcohol 2');
-    await controller.send('And now?', { ...base, prefs: { ...defaultCoachPrefs(), access: { scores: true, journal: true, sensors: false } } });
+    await controller.send('And now?', { ...base, prefs: { ...defaultCoachPrefs(), access: { scores: true, journal: true, sensors: false, event: false } } });
     expect(send.mock.calls[1]?.[2].body).toContain('alcohol 2');
   });
 });
@@ -167,7 +167,7 @@ describe('coach preferences', () => {
   it('reads old preferences without the new fields', () => {
     const old = parseCoachPrefs({ model: 'claude-opus-5-5', memory: false, checkIns: true, dismissedCheckIns: [] });
     expect(old).toMatchObject({ model: 'claude-opus-5-5', memory: false, checkIns: true, enabled: true, tone: 'neutral', proactivity: 'patterns' });
-    expect(old.access).toEqual({ scores: true, journal: false, sensors: false });
+    expect(old.access).toEqual({ scores: true, journal: false, sensors: false, event: false });
     expect(parseCoachPrefs({ checkIns: false }).proactivity).toBe('off');
   });
 
@@ -183,7 +183,7 @@ describe('coach preferences', () => {
     expect(parsed.enabled).toBe(true);
     expect(parsed.tone).toBe('neutral');
     expect(parsed.proactivity).toBe('off');
-    expect(parsed.access).toEqual({ scores: true, journal: true, sensors: false });
+    expect(parsed.access).toEqual({ scores: true, journal: true, sensors: false, event: false });
     expect(parsed.memoryCategories).toEqual({ '1@2': 'goals' });
     expect(parsed.checkInReplies).toEqual([{ id: '2026-11-25:hrv', reply: 'tired', conversationId: null }]);
   });

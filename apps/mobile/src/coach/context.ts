@@ -1,6 +1,7 @@
 import type { CoachMemoryKind, DayRecord } from '@openhoop/core';
 
 import { addDays, metricValue, type MetricKey } from '@/data/derived';
+import { eventStatus, type TrainingEvent } from '@/data/event';
 import { TERM_NAMES } from '@/data/termNames';
 import type { Language, Units } from '@/data/types';
 import { feelingFirst, lastEasyDay, type FeelingLogs } from '@/data/feelingFirst';
@@ -227,6 +228,16 @@ export function buildJournalNotesSummary(notes: readonly JournalNoteRef[], today
   return [header, ...recent].join('\n');
 }
 
+export function buildEventLine(event: TrainingEvent | null, today: string): string | null {
+  const status = eventStatus(event, today);
+  if (status.kind === 'none') return null;
+  const oneLine = (text: string): string => text.replace(/\s+/g, ' ');
+  const { name, date, goal } = status.event;
+  const when = status.kind === 'finished' ? 'already over' : status.daysLeft === 0 ? 'today' : `days left: ${status.daysLeft}`;
+  const aim = goal === null ? '' : `, goal: ${oneLine(goal)}`;
+  return `The wearer's event: ${oneLine(name)}, date: ${date}, ${when}${aim}.`;
+}
+
 export interface SystemPromptInput {
   days: readonly DayRecord[];
   today: string;
@@ -239,6 +250,7 @@ export interface SystemPromptInput {
   tone?: CoachTone;
   proactivity?: CoachProactivity;
   units?: Units;
+  event?: TrainingEvent | null;
 }
 
 export function buildSystemPrompt({
@@ -253,6 +265,7 @@ export function buildSystemPrompt({
   tone = 'neutral',
   proactivity = 'off',
   units = 'metric',
+  event = null,
 }: SystemPromptInput): string {
   const rules = [...INSTRUCTIONS, TONE[tone], PROACTIVITY[proactivity], REPLY_LANGUAGE[language], UNITS[units]];
   const parts = [rules.join('\n')];
@@ -265,6 +278,8 @@ export function buildSystemPrompt({
     if (feeling !== null) parts.push(feeling);
   }
   if (access.journal && journalNotes !== undefined) parts.push(buildJournalNotesSummary(journalNotes, today));
+  const eventLine = access.event ? buildEventLine(event, today) : null;
+  if (eventLine !== null) parts.push(eventLine);
   const notes = memory === null ? null : buildMemorySummary(memory);
   if (notes !== null) parts.push(notes);
   return parts.join('\n\n');

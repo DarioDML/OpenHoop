@@ -3,11 +3,12 @@ import { useState, type ReactNode } from 'react';
 
 import { useAppData } from '@/data/context';
 import { visibleReadiness } from '@/data/derived';
+import { eventStatus } from '@/data/event';
 import { feelingFirst, type FeelingFirst } from '@/data/feelingFirst';
 import { readinessNightsLeft } from '@/data/progress';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, todayIso } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { CoachAsk } from '@/ui/CoachAsk';
@@ -82,7 +83,8 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
     },
   ];
   const heading = userData.name ? t('home.goodMorningName', { name: userData.name }) : t('home.goodMorning');
-  const plan = morningPlan(t, language, days, index, userData, userData.journalQuestions, loadTargetsHidden(userData.pregnancyPrefs, cycle));
+  const countdown = eventStatus(userData.event, todayIso(new Date()));
+  const plan = morningPlan(t, language, days, index, userData, userData.journalQuestions, loadTargetsHidden(userData.pregnancyPrefs, cycle), countdown);
 
   return (
     <BriefShell switcher={switcher} testID="morning-brief" title={t('home.brief')} tint="community" icon="sun" iconColor={colors.gold} heading={heading} sub={<StatChips stats={stats} />}>

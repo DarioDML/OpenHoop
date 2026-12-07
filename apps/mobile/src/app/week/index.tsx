@@ -8,7 +8,8 @@ import { useViewBounds, useViewRange, type ViewRangeOptions } from '@/data/ViewR
 import { rangeWindow, type RangeKey } from '@/data/viewRange';
 import { useT } from '@/i18n/useT';
 import { AppHeader, HeaderButton } from '@/ui/AppHeader';
-import { ListGroup, ListRow } from '@/ui/ListGroup';
+import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
+import { EventSection } from '@/ui/plan/EventSection';
 import { MonthlyReportBody } from '@/ui/plan/MonthlyReport';
 import { PlanGoals } from '@/ui/plan/PlanGoals';
 import { WeeklyReportBody } from '@/ui/plan/WeeklyReport';
@@ -57,6 +58,8 @@ export default function WeekReviewScreen() {
       {days.length === 0 ? <StateCard icon="calendar" tone="neutral" title={t('empty.title')} body={t('empty.body')} testID="week-none" /> : null}
       {isWeek ? (
         <>
+          <EventSection />
+          <CapHeader title={t('plan.section.plan')} />
           <PlanGoals days={scoped} today={end} thisWeek={thisWeek} />
           <WeeklyReportBody days={scoped} today={end} thisWeek={thisWeek} sharing={sharing} onCloseShare={() => setSharing(false)} />
           <ListGroup>

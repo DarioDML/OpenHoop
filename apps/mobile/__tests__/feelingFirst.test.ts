@@ -198,9 +198,9 @@ describe('feeling first for the coach', () => {
   });
 
   it('names a recent illness only when the journal is shared', () => {
-    const shared = buildSystemPrompt({ days: [], today: '2026-03-10', language: 'en', memory: null, journal: ill, access: { scores: true, sensors: false, journal: true } });
+    const shared = buildSystemPrompt({ days: [], today: '2026-03-10', language: 'en', memory: null, journal: ill, access: { scores: true, sensors: false, journal: true, event: false } });
     expect(shared).toContain('Feeling first: the wearer logged fever on 2026-03-09. Until 2026-03-12, advise no hard training');
-    const hidden = buildSystemPrompt({ days: [], today: '2026-03-10', language: 'en', memory: null, journal: ill, access: { scores: true, sensors: false, journal: false } });
+    const hidden = buildSystemPrompt({ days: [], today: '2026-03-10', language: 'en', memory: null, journal: ill, access: { scores: true, sensors: false, journal: false, event: false } });
     expect(hidden).not.toContain('Feeling first:');
     expect(buildFeelingSummary(logs(ill), '2026-03-13')).toBeNull();
     expect(buildFeelingSummary(logs(ill, '2026-03-10'), '2026-03-10')).toBeNull();

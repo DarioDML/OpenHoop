@@ -2,6 +2,7 @@ import type { CoachConversation, CoachMemoryKind, CoachMemoryNote, CoachMessage,
 import { COACH_MEMORY_LIMITS } from '@openhoop/core/coach-memory-kinds';
 
 import type { Language, Units } from '@/data/types';
+import type { TrainingEvent } from '@/data/event';
 import type { JournalAnswer } from '@/data/userData';
 import type { TranslationKey } from '@/i18n';
 import { featureEnabled, type NetworkPrefs } from '@/net/features';
@@ -76,6 +77,7 @@ export interface SendContext {
   prefs: CoachPrefs;
   network: NetworkPrefs;
   journal?: Readonly<Record<string, Readonly<Record<string, JournalAnswer>>>>;
+  event?: TrainingEvent | null;
   journalNotes?: readonly JournalNoteRef[];
   feelingWellDay?: string | null;
 }
@@ -102,6 +104,7 @@ export function promptFor(ctx: Omit<SendContext, 'network'>, memory: readonly Co
     memory: ctx.prefs.memory ? memory.map((note) => ({ kind: note.kind, text: note.text, createdAt: note.createdAt })) : null,
     access: ctx.prefs.access,
     journal: ctx.journal,
+    event: ctx.event,
     journalNotes: ctx.journalNotes,
     feelingWellDay: ctx.feelingWellDay,
     tone: ctx.prefs.tone,

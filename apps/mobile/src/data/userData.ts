@@ -6,6 +6,7 @@ import { THEME_PREFERENCES, type ThemePreference } from '@/lib/themePreference';
 import { isValidTimeZone } from '@/lib/timeZones';
 import { defaultAutoSharePrefs, parseAutoSharePrefs, type AutoSharePrefs } from '@/strava/autoShare';
 
+import { parseEvent, type TrainingEvent } from './event';
 import { defaultLoadBuzzPrefs, type LoadBuzzPrefs, parseLoadBuzzPrefs } from './loadBuzz';
 import { defaultPregnancyPrefs, parsePregnancyPrefs, type PregnancyPrefs } from './pregnancyPrefs';
 import { parseWeeklyPlan, type WeeklyPlan } from './weeklyPlan';
@@ -93,6 +94,7 @@ export interface UserData {
   /** The day "I feel well again" was pressed: logs up to it no longer make that day or a later one easy. */
   feelingWellDay: string | null;
   weeklyPlan: WeeklyPlan | null;
+  event: TrainingEvent | null;
   network: NetworkPrefs;
   coach: CoachPrefs;
   jetLagPlan: SavedJetLagPlan | null;
@@ -138,6 +140,7 @@ export function defaultUserData(): UserData {
     journal: {},
     feelingWellDay: null,
     weeklyPlan: null,
+    event: null,
     network: defaultNetworkPrefs(),
     coach: defaultCoachPrefs(),
     jetLagPlan: null,
@@ -305,6 +308,7 @@ export function parseUserData(raw: string | null): UserData {
     journal: parseJournal(parsed.journal),
     feelingWellDay: typeof parsed.feelingWellDay === 'string' && parseIsoDate(parsed.feelingWellDay) !== null ? parsed.feelingWellDay : null,
     weeklyPlan: parseWeeklyPlan(parsed.weeklyPlan),
+    event: parseEvent(parsed.event),
     network: parseNetworkPrefs(parsed.network),
     coach: parseCoachPrefs(parsed.coach),
     jetLagPlan: parseJetLagPlan(parsed.jetLagPlan),

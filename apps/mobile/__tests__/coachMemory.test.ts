@@ -71,7 +71,7 @@ describe('coach answer rules', () => {
     const nl = buildSystemPrompt({ days: [], today, language: 'nl', memory: null });
     expect(en).toContain(`readiness = "${allTranslations.en['score.readiness']}"`);
     expect(nl).toContain(`readiness = "${allTranslations.nl['score.readiness']}"`);
-    const hidden = buildSystemPrompt({ days: [], today, language: 'en', memory: null, access: { scores: false, journal: false, sensors: false } });
+    const hidden = buildSystemPrompt({ days: [], today, language: 'en', memory: null, access: { scores: false, journal: false, sensors: false, event: false } });
     expect(hidden).not.toContain('readiness = "');
   });
 
@@ -163,7 +163,7 @@ describe('journal notes in the context', () => {
   ];
 
   it('sends the last 7 days, dated and newest first, only with the journal switch on', () => {
-    const on = buildSystemPrompt({ days: [], today, language: 'en', memory: null, journal: {}, journalNotes: notes, access: { scores: true, journal: true, sensors: false } });
+    const on = buildSystemPrompt({ days: [], today, language: 'en', memory: null, journal: {}, journalNotes: notes, access: { scores: true, journal: true, sensors: false, event: false } });
     expect(on).toContain('- 2026-11-24: Slept at a hotel');
     expect(on).toContain('- 2026-11-19: Legs heavy after the long run');
     expect(on.indexOf('2026-11-24: Slept')).toBeLessThan(on.indexOf('2026-11-19: Legs'));
@@ -189,7 +189,7 @@ describe('journal notes in the context', () => {
   });
 
   it('goes through promptFor from the send context', () => {
-    const prefs = { ...defaultCoachPrefs(), access: { scores: true, journal: true, sensors: false } };
+    const prefs = { ...defaultCoachPrefs(), access: { scores: true, journal: true, sensors: false, event: false } };
     expect(promptFor(context({ prefs, journal: {}, journalNotes: notes }), [])).toContain('Slept at a hotel');
   });
 });

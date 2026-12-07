@@ -26,7 +26,7 @@ const MODEL_LABELS: Record<CoachModel, string> = {
 };
 
 type KeyState = 'idle' | 'invalid';
-const ACCESS_ROWS: readonly (keyof CoachAccess)[] = ['scores', 'journal', 'sensors'];
+const ACCESS_ROWS: readonly (keyof CoachAccess)[] = ['scores', 'journal', 'sensors', 'event'];
 
 export default function CoachSettingsScreen() {
   const { t, language } = useT();
@@ -39,7 +39,7 @@ export default function CoachSettingsScreen() {
   const prefs = userData.coach;
   const networkOn = featureEnabled(userData.network, 'coach');
   const proactivity = effectiveProactivity(prefs);
-  const sees = promptFor({ days, today: todayIso(new Date()), language, units: settings.units, prefs, journal: userData.journal, journalNotes, feelingWellDay: userData.feelingWellDay }, state.memory);
+  const sees = promptFor({ days, today: todayIso(new Date()), language, units: settings.units, prefs, journal: userData.journal, journalNotes, feelingWellDay: userData.feelingWellDay, event: userData.event }, state.memory);
 
   const savePrefs = (next: CoachPrefs): void => {
     void updateUserData({ coach: next });
