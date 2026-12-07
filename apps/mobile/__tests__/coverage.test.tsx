@@ -94,6 +94,7 @@ import WeekReviewScreen from '@/app/week/index';
 import AccuracyScreen from '@/app/you/accuracy';
 import AchievementsScreen from '@/app/you/achievements';
 import DataScreen from '@/app/you/data';
+import HistoryScreen from '@/app/you/history';
 import EditProfileScreen from '@/app/you/edit';
 import YouScreen from '@/app/you/index';
 import SetAsideScreen from '@/app/you/set-aside';
@@ -180,6 +181,7 @@ const VIEWS: Readonly<Record<string, View>> = {
   '/you/achievements': { route: '/you/achievements', Screen: AchievementsScreen },
   '/you/accuracy': { route: '/you/accuracy', Screen: AccuracyScreen },
   '/you/data': { route: '/you/data', Screen: DataScreen },
+  '/you/history': { route: '/you/history', Screen: HistoryScreen },
   '/you/set-aside': { route: '/you/set-aside', Screen: SetAsideScreen },
   '/settings/donate-data': { route: '/settings/donate-data', Screen: DonateDataScreen },
   '/settings/terms': { route: '/settings/terms', Screen: TermsScreen },
@@ -324,6 +326,7 @@ const DATA: Readonly<Record<number, Places>> = {
     '/sleep': ['aside-sleep-1000'],
     '/week': [`week-aside-${coverageLatest.day}`],
   },
+  122: { '/you/history': ['history-days', 'history-asleep-count', 'history-readiness-strip', 'history-steps-count'] },
 };
 
 /** Section 2: data that had no place before. */
@@ -474,6 +477,7 @@ const REACH: Readonly<Record<string, readonly [from: string, ...press: string[]]
   '/you/achievements': ['/you', 'profile-achievements'],
   '/you/accuracy': ['/you', 'setting-row-accuracyReport'],
   '/you/data': ['/you', 'setting-row-importExport'],
+  '/you/history': ['/you', 'setting-row-history'],
   '/you/set-aside': ['/you', 'setting-row-setAside'],
   '/settings/terms': ['/you', 'setting-row-glossary'],
 };
@@ -596,8 +600,8 @@ afterEach(() => {
 describe('section 1: every data point is on its new page and its summaries', () => {
   const rows = section(1);
 
-  it('covers all 121 rows of the checklist', () => {
-    expect(rows.map((row) => Number(row[0]))).toEqual(Array.from({ length: 121 }, (_, i) => i + 1));
+  it('covers all 122 rows of the checklist', () => {
+    expect(rows.map((row) => Number(row[0]))).toEqual(Array.from({ length: 122 }, (_, i) => i + 1));
     expect(Object.keys(DATA).map(Number)).toEqual(rows.map((row) => Number(row[0])));
   });
 
