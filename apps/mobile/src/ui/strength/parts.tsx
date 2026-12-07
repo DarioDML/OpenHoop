@@ -9,7 +9,7 @@ import type { Units } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatWeekdayDate } from '@/lib/format';
 import { toDisplayLoad } from '@/lib/loadDisplay';
 import { useUnits, weightIn, weightUnit, type Measure } from '@/lib/units';
 import { ProgressBar } from '@/ui/activity/parts';
@@ -35,12 +35,6 @@ export function loadReasonKey(reason: string | null): TranslationKey {
 
 export function loadText(t: TFunction, load: SessionLoad, num: (value: number, decimals?: number) => string): string {
   return load.value === null ? t(loadReasonKey(load.reason)) : t('strength.load.value', { value: num(toDisplayLoad(load.value), 0) });
-}
-
-export function formatSessionDay(day: string, language: 'en' | 'nl'): string {
-  const [y, m, d] = day.split('-').map(Number);
-  const date = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1));
-  return date.toLocaleDateString(language === 'nl' ? 'nl-NL' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 function tidy(value: number): number {
@@ -94,7 +88,7 @@ export function useStrengthLabels(): StrengthLabels {
     },
     volume,
     setSummary: (sets, reps, kg) => (kg > 0 ? t('strength.common.setSummary', { sets, reps, weight: weightText(kg) }) : t('strength.common.setSummaryBody', { sets, reps })),
-    day: (day) => formatSessionDay(day, language),
+    day: (day) => formatWeekdayDate(day, language),
   };
 }
 

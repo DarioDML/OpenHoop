@@ -200,6 +200,8 @@ const TERM_TARGET: Readonly<Record<TermId, Target>> = {
   loadMaxHr: on('/training/target'),
   maxHrObserved: at('/you/edit'),
   setAside: at('/you/set-aside'),
+  coachProfile: at('/coach/memory'),
+  coachCorrection: at('/coach/memory'),
 };
 
 const TERM_KEYWORDS: Readonly<Partial<Record<TermId, TranslationKey>>> = {

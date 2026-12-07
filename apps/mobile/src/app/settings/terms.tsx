@@ -19,6 +19,7 @@ const CATEGORIES: ReadonlyArray<{ id: TermCategory; label: TranslationKey }> = [
   { id: 'recovery', label: 'terms.cat.recovery' },
   { id: 'sleep', label: 'terms.cat.sleep' },
   { id: 'effort', label: 'terms.cat.effort' },
+  { id: 'coach', label: 'terms.cat.coach' },
 ];
 const LEVELS: ReadonlyArray<ParityLevel> = ['A', 'B', 'C', 'D'];
 

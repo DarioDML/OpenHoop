@@ -54,6 +54,8 @@ export const TERM_IDS = [
   'sessionLoad',
   'heartRate',
   'awakeHr',
+  'coachProfile',
+  'coachCorrection',
 ] as const;
 export type TermId = (typeof TERM_IDS)[number];
 
@@ -115,6 +117,8 @@ export const TERM_NAMES: Readonly<Record<TermId, TermNameKeys>> = {
   awakeHr: { name: 'metric.awakeHr', shortName: 'term.awakeHr.shortName' },
   level: { name: 'profile.level.title', shortName: 'term.level.shortName' },
   setAside: { name: 'setAside.tag', shortName: 'term.setAside.shortName' },
+  coachProfile: { name: 'term.coachProfile.name', shortName: 'term.coachProfile.shortName' },
+  coachCorrection: { name: 'term.coachCorrection.name', shortName: 'term.coachCorrection.shortName' },
 };
 
 export function isTermId(value: string | null | undefined): value is TermId {
