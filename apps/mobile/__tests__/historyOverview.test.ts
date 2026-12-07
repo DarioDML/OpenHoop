@@ -70,6 +70,19 @@ describe('history overview', () => {
     );
   });
 
+  it('says a night was set aside instead of that there was no sleep', () => {
+    const period = template?.sleep.periods[0];
+    if (period === undefined) throw new Error('no fixture sleep');
+    const aside = (nap: boolean) =>
+      history(10, (day, index) =>
+        index === 4 ? { ...day, sleep: { ...day.sleep, periods: [], asidePeriods: [{ ...period, nap }], asleepS: null }, hrv: lacks('no-sleep'), steps: null } : day,
+      );
+    expect(coverage(aside(false), 'asleep')).toMatchObject({ days: 9, reason: 'implausible-sleep', reasonDay: '2027-01-05' });
+    expect(coverage(aside(false), 'hrv')).toMatchObject({ reason: 'implausible-sleep' });
+    expect(coverage(aside(false), 'steps')).toMatchObject({ reason: 'no-data' });
+    expect(coverage(aside(true), 'asleep')).toMatchObject({ reason: 'no-sleep' });
+  });
+
   it('calls a value complete from 90 percent of the days and patchy below that', () => {
     const without = (count: number) => history(20, (day, index) => (index < count ? { ...day, hrv: lacks('low-coverage') } : day));
     expect(coverage(without(2), 'hrv')).toMatchObject({ days: 18, total: 20, completeness: 'complete', reason: 'low-coverage', reasonDays: 2 });

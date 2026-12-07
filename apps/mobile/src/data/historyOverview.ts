@@ -2,6 +2,7 @@ import type { DayRecord } from '@openhoop/core';
 
 import { daysBetween } from './cycle';
 import { addDays, metricValue, shownLoad, visibleReadiness, type MetricKey } from './derived';
+import { withSetAsideReason } from './explainMissing';
 import type { TermId } from './terms';
 
 export const HISTORY_VALUES = ['asleep', 'readiness', 'hrv', 'restingHr', 'respiratoryRate', 'spo2', 'skinTemp', 'load', 'steps'] as const satisfies readonly TermId[];
@@ -67,7 +68,8 @@ function coverageOf(days: readonly DayRecord[], calendar: readonly string[], ind
   calendar.forEach((day, offset) => {
     const index = indexOf.get(day);
     const record = index === undefined ? undefined : days[index];
-    const { value, reason } = index === undefined || record === undefined ? NO_RECORD : READ[term](days, index, record);
+    const { value, reason: stored } = index === undefined || record === undefined ? NO_RECORD : READ[term](days, index, record);
+    const reason = withSetAsideReason(term, stored, record);
     const present = value !== null && Number.isFinite(value);
     if (!present && day === today) return;
     const week = weeks[weeks.length - 1 - Math.floor((calendar.length - 1 - offset) / 7)];

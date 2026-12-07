@@ -9,9 +9,11 @@ import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { useExplain } from '@/ui/explain/ExplainProvider';
-import { CapHeader } from '@/ui/ListGroup';
+import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { SettingsPage } from '@/ui/manage/SettingsPage';
 import { Num } from '@/ui/Num';
+import { SetAsideIcon } from '@/ui/setAside/SetAsideRow';
+import { useSetAsideEntries } from '@/ui/setAside/SetAsideRows';
 import { HistoryRow } from '@/ui/settings/HistoryRow';
 import { StateCard } from '@/ui/StateCard';
 import { radius, spacing, useTheme } from '@/ui/theme';
@@ -21,6 +23,7 @@ export default function HistoryScreen() {
   const { t, language } = useT();
   const { colors, dark } = useTheme();
   const explain = useExplain();
+  const setAside = useSetAsideEntries().length;
   const today = todayIso(new Date());
   const overview = useMemo(() => historyOverview(days, today), [days, today]);
 
@@ -70,6 +73,17 @@ export default function HistoryScreen() {
           </View>
         ))}
       </View>
+      {setAside === 0 ? null : (
+        <ListGroup>
+          <ListRow
+            leading={<SetAsideIcon icon="layers" />}
+            title={t('set.setAside')}
+            subtitle={t(countKey(setAside, 'history.setAsideOne', 'history.setAside'), { count: setAside })}
+            href="/you/set-aside"
+            testID="history-set-aside"
+          />
+        </ListGroup>
+      )}
       <AppText variant="label" muted>
         {t('history.footnote')}
       </AppText>

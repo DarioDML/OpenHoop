@@ -1,5 +1,6 @@
-import type { DayRecord } from '@openhoop/core';
+import type { DayRecord, SetAsideItem } from '@openhoop/core';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 
 import { addDays } from '@/data/derived';
@@ -81,6 +82,23 @@ describe('your history', () => {
   it('keeps every week of a long history', async () => {
     await show(steps('2025-01-01', 400));
     expect(screen.getByTestId('history-steps-strip-week-57')).toBeTruthy();
+  });
+
+  it('links to the set-aside values only when there are some', async () => {
+    await show(gappy);
+    expect(screen.queryByTestId('history-set-aside')).toBeNull();
+    await screen.unmount();
+    const aside: SetAsideItem[] = [
+      { kind: 'heart-rate', day: '2027-01-01', field: 'min', value: 3, reason: 'heart-rate-out-of-range' },
+      { kind: 'heart-rate', day: '2027-01-02', field: 'min', value: 3, reason: 'heart-rate-out-of-range' },
+    ];
+    await render(withAppData(<HistoryScreen />, 'en', { days: gappy, setAside: aside }));
+    expect(screen.getByTestId('history-set-aside')).toHaveTextContent(/Set-aside values.*2 values kept but not counted/);
+    await fireEvent.press(screen.getByTestId('history-set-aside'));
+    expect(router.push).toHaveBeenCalledWith('/you/set-aside');
+    await screen.unmount();
+    await render(withAppData(<HistoryScreen />, 'nl', { days: gappy, setAside: aside.slice(0, 1) }));
+    expect(screen.getByTestId('history-set-aside')).toHaveTextContent(/1 waarde bewaard maar niet meegeteld/);
   });
 
   it('says so when there is no history', async () => {

@@ -269,6 +269,8 @@
   "history.strip": "{name}, week per week over {count} weken: {weeks}",
   "history.stripOne": "{name}, 1 week: {weeks}",
   "history.week": "{present} van {total}",
+  "history.setAside": "{count} waarden bewaard maar niet meegeteld",
+  "history.setAsideOne": "1 waarde bewaard maar niet meegeteld",
   "history.footnote": "Vandaag telt alleen mee voor waarden die er al zijn. Een nacht telt voor de dag waarop je wakker wordt.",
   "history.what.asleep": "Wanneer je sliep en hoe lang",
   "history.what.readiness": "Hoe klaar je lichaam vandaag is, van 0 tot 100",

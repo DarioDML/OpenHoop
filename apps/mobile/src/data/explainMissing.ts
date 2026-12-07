@@ -106,15 +106,14 @@ function classify(input: MissingInput, progress: Progress | null): MissingKind {
   return 'other';
 }
 
-function reasonFor(input: MissingInput): string | null {
-  const { term, reason, days, index } = input;
+export function withSetAsideReason(term: TermId, reason: string | null, day: DayRecord | undefined): string | null {
   const unrecorded = reason === 'no-sleep' || reason === 'no-data';
-  const nightAside = days[index]?.sleep.asidePeriods?.some((p) => !p.nap) === true;
+  const nightAside = day?.sleep.asidePeriods?.some((p) => !p.nap) === true;
   return unrecorded && nightAside && TERMS[term].window === 'night' ? SET_ASIDE_SLEEP_REASON : reason;
 }
 
 export function explainMissing(given: MissingInput): MissingExplanation {
-  const input = { ...given, reason: reasonFor(given) };
+  const input = { ...given, reason: withSetAsideReason(given.term, given.reason, given.days[given.index]) };
   const { term, reason, days, index, nowS, lastSyncAt, profileGaps, setAside = [] } = input;
   const day = days[index];
   const window = TERMS[term].window;
