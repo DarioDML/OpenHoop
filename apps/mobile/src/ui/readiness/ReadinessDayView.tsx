@@ -171,7 +171,7 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
   const scale = contributions ? Math.max(15, ...Object.values(contributions).map((v) => Math.abs(v))) : 15;
   const week = sliceEndingAt(days, 7, index);
   const targetsHidden = loadTargetsHidden(userData.pregnancyPrefs, cycle);
-  const aim = targetsHidden ? null : aimAt(days, index);
+  const aim = targetsHidden ? null : aimAt(days, index, userData);
 
 
   const averageLine = (id: ContributorId, value: number | null, baseline: Baseline | null, decimals: number, unit: string | undefined): string | null => {

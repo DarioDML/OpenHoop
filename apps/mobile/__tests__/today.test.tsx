@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { formatHm } from '@/data/dailyDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { aimAt } from '@/data/loadDerived';
@@ -71,7 +72,7 @@ describe('the Load ring on Today', () => {
     return [...days.slice(0, -1), { ...last, load, loadSoFar: soFar ? value : null }];
   }
 
-  const aim = aimAt(days, index);
+  const aim = aimAt(days, index, NO_FEELING_LOGS);
   if (aim === null) throw new Error('the fixture has no load target');
   const target = displayLoadRange(aim.low, aim.high);
 

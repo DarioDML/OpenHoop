@@ -66,6 +66,7 @@
   "plan.left.steps": "Vanaf nu zo'n {steps} stappen per dag om je gemiddelde te halen.",
   "plan.left.todayHigh": "Je paraatheid is vandaag hoog, dus vandaag past een belastingsdag.",
   "plan.left.todayLow": "Je paraatheid is vandaag laag. Hou het vandaag licht en gebruik de dagen erna.",
+  "plan.left.todayFeeling": "Je noteerde onlangs “{question}”. Hou het vandaag licht en gebruik de dagen erna.",
   "plan.left.daysLeft.one": "Na vandaag nog één dag.",
   "plan.left.daysLeft.other": "Na vandaag nog {count} dagen.",
   "plan.left.lastDay": "Vandaag is de laatste dag van deze planweek.",

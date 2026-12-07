@@ -44,8 +44,8 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
   const { t, language } = useT();
   const { colors } = useTheme();
   const text = whyText(t, language, missing);
-  const { days } = useAppData();
-  const content = detailFor(target.term, days, target.index);
+  const { days, userData } = useAppData();
+  const content = detailFor(target.term, days, target.index, { logs: userData });
   const href = detailHref(target, content);
   const night = missing.setAside.find((item) => item.kind === 'sleep');
   const go = (to: Href): void => {

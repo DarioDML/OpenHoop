@@ -2,6 +2,7 @@ import type { DayRecord } from '@openhoop/core';
 
 import { addDays, metricValue, type MetricKey } from '@/data/derived';
 import type { Language, Units } from '@/data/types';
+import { feelingFirst, lastEasyDay, type FeelingLogs } from '@/data/feelingFirst';
 import type { JournalAnswer } from '@/data/userData';
 
 import { COACH_METRICS, COACH_METRIC_SPECS, coachMetricValue, coachShownValue } from './metrics';
@@ -17,6 +18,7 @@ const INSTRUCTIONS = [
   '- The numbers are estimates from a consumer band, not medical measurements. The level (A to D) says how close a metric is to the original app; A is closest.',
   '- Numbers before words: put the 1 to 3 most relevant metrics in "chips", each as a metric name and a day from the table that has a value. Use an empty list when no number fits.',
   '- Keep "text" short: at most 3 sentences and under 60 words, plain language, no lists, no markdown.',
+  '- How the wearer feels comes before the numbers. If they say they are ill, feverish or injured, advise against hard training whatever the scores say. Before you suggest a hard session, ask how they feel unless the journal below already tells you.',
   '- Set "remember" to a short note only when the wearer explicitly asks you to remember something. Otherwise set it to null.',
 ];
 
@@ -133,6 +135,13 @@ export function buildJournalSummary(journal: Readonly<Record<string, Readonly<Re
   return lines.join('\n');
 }
 
+export function buildFeelingSummary(logs: FeelingLogs, today: string): string | null {
+  const feeling = feelingFirst(logs, today);
+  if (feeling === null) return null;
+  const until = lastEasyDay(feeling);
+  return `Feeling first: the wearer logged ${feeling.questionId} on ${feeling.day}. Until ${until}, advise no hard training, whatever the scores say, and ask how they feel now.`;
+}
+
 export function buildMemorySummary(notes: readonly string[]): string | null {
   if (notes.length === 0) return null;
   return ['Notes the wearer asked you to remember:', ...notes.map((note) => `- ${note.replace(/\s+/g, ' ')}`)].join('\n');
@@ -145,18 +154,23 @@ export interface SystemPromptInput {
   memory: readonly string[] | null;
   access?: CoachAccess;
   journal?: Readonly<Record<string, Readonly<Record<string, JournalAnswer>>>>;
+  feelingWellDay?: string | null;
   tone?: CoachTone;
   proactivity?: CoachProactivity;
   units?: Units;
 }
 
-export function buildSystemPrompt({ days, today, language, memory, access = defaultCoachAccess(), journal, tone = 'neutral', proactivity = 'off', units = 'metric' }: SystemPromptInput): string {
+export function buildSystemPrompt({ days, today, language, memory, access = defaultCoachAccess(), journal, feelingWellDay = null, tone = 'neutral', proactivity = 'off', units = 'metric' }: SystemPromptInput): string {
   const rules = [...INSTRUCTIONS, TONE[tone], PROACTIVITY[proactivity], REPLY_LANGUAGE[language], UNITS[units]];
   const parts = [rules.join('\n')];
   if (access.scores) parts.push(buildDataSummary(days, today));
   else parts.push(`Today is ${today}.\nThe wearer chose not to share scores and vitals. Say so when asked about them, and use an empty "chips" list.`);
   if (access.sensors) parts.push(buildSensorSummary(days, today));
-  if (access.journal && journal !== undefined) parts.push(buildJournalSummary(journal, today));
+  if (access.journal && journal !== undefined) {
+    parts.push(buildJournalSummary(journal, today));
+    const feeling = buildFeelingSummary({ journal, feelingWellDay }, today);
+    if (feeling !== null) parts.push(feeling);
+  }
   const notes = memory === null ? null : buildMemorySummary(memory);
   if (notes !== null) parts.push(notes);
   return parts.join('\n\n');

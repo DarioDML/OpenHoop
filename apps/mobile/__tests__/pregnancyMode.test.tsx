@@ -2,6 +2,7 @@ import type { CycleData } from '@openhoop/core';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { loadReview } from '@/data/eveningReview';
 import { defaultPregnancyPrefs, loadTargetsHidden, parsePregnancyPrefs, trimesterOf, weightGoalsPaused } from '@/data/pregnancyPrefs';
@@ -59,7 +60,7 @@ describe('pregnancy preferences', () => {
   it('take the target off the evening review', () => {
     const days = createFixtureDays(FIXTURE_NOW);
     const index = days.findIndex((day) => day.load.value !== null);
-    expect(loadReview(days, index, true)?.mark ?? null).toBeNull();
+    expect(loadReview(days, index, NO_FEELING_LOGS, true)?.mark ?? null).toBeNull();
   });
 });
 

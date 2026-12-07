@@ -38,6 +38,7 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | --- | --- | --- | --- | --- |
 | [Stress](metrics/stress.md) | C | Awake, still 5-minute windows against your own calm; HRV only from clean beats | `stress.ts` | Munoz 2015, Leys 2013 |
 | Heart rate zones | B | Share of heart rate reserve | `zones.ts` | reference project |
+| Load aim | C | Your usual Load of the last 30 days, narrowed by Readiness. When you logged feeling ill, a fever, a cold or flu, or an injury today or on the three days before, it stays in the lower half whatever Readiness says, the morning brief and weekly plan say to keep it easy, and each such day takes one off the week’s load-day goal. “I feel well again” ends this early | `apps/mobile/src/data/loadDerived.ts`, `apps/mobile/src/data/feelingFirst.ts` | own design |
 | Maximum heart rate | B/C | Your entry, else 208 − 0.7 × age. The highest steady minute (C) replaces the age formula for VO₂ max when it is higher, and for Load and zones when you choose that | `calibration.ts`, `observedMax.ts` | Tanaka 2001 |
 | Detected workouts | C | 10 minutes of heart rate above half of the reserve or brisk steps, short pauses joined; steps or wrist motion confirm; mostly 140 steps a minute or more is a run, mostly brisk walking a walk | `workouts.ts` | own design; Tudor-Locke 2018 for walking cadence |
 | Heart-rate recovery | C | Drop 60 and 120 seconds after a hard effort | `hrr.ts` | Fecchio 2019, Mongin 2023; Cole 1999 for one minute |

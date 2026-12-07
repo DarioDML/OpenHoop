@@ -2,6 +2,7 @@ import type { StrengthSession } from '@openhoop/core';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { createFixtureDays } from '@/data/fixtureSource';
 import type { Language } from '@/data/types';
 import { defaultUserData } from '@/data/userData';
@@ -41,7 +42,7 @@ const withPlan: AppDataOverrides = { userData: { ...defaultUserData(), weeklyPla
 const LAST_SUNDAY = '2026-11-22';
 
 function pastWeek(input: Partial<PlanInput>, target: WeeklyPlan = plan) {
-  return planWeek(target, { days, sessions: [], activities: [], steps: [], today: LAST_SUNDAY, nowS: FIXTURE_NOW.getTime() / 1000, tzOffsetS: 0, closed: true, ...input });
+  return planWeek(target, { days, sessions: [], activities: [], steps: [], logs: NO_FEELING_LOGS, today: LAST_SUNDAY, nowS: FIXTURE_NOW.getTime() / 1000, tzOffsetS: 0, closed: true, ...input });
 }
 
 function oneShort(): WeeklyPlan {

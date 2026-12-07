@@ -22,12 +22,12 @@ export interface AimRange {
   high: number;
 }
 
-export function loadAimRange(band: Baseline | null, readiness: number | null): AimRange | null {
+export function loadAimRange(band: Baseline | null, readiness: number | null, keepEasy = false): AimRange | null {
   if (band === null) return null;
   const span = band.high - band.low;
   if (span <= 0) return { low: band.low, high: band.high };
   const mid = band.low + span / 2;
-  switch (targetAdvice(readiness)) {
+  switch (keepEasy ? 'lower' : targetAdvice(readiness)) {
     case 'lower':
       return { low: band.low, high: mid };
     case 'upper':
