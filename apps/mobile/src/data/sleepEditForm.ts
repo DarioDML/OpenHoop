@@ -1,3 +1,4 @@
+import { sleepProblem } from '@openhoop/analytics';
 import type { DayRecord, SleepEditRow, SleepPeriodRecord, SleepSource, SleepSpan } from '@openhoop/core';
 
 import { ownerSinceToUnix, unixToIsoDate } from '@/lib/dates';
@@ -27,6 +28,7 @@ export interface EditableSleep {
   targetOnset: number | null;
   targetOffset: number | null;
   removed: boolean;
+  aside: boolean;
 }
 
 export function parseClock(text: string): number | null {
@@ -50,6 +52,10 @@ export function clockTimeOnDay(day: string, minutes: number, tzOffsetS: number):
   return midnight === null ? null : midnight + minutes * MINUTE_S;
 }
 
+function isAside(period: SleepPeriodRecord): boolean {
+  return sleepProblem(period.onset, period.offset) !== null;
+}
+
 function exclusiveEnd(period: SleepPeriodRecord): number {
   return period.source === 'detected' ? period.offset + 1 : period.offset;
 }
@@ -63,7 +69,8 @@ function targetOf(period: SleepPeriodRecord, edits: readonly SleepEditRow[]): { 
 
 export function editableSleeps(day: DayRecord, edits: readonly SleepEditRow[]): EditableSleep[] {
   const out: EditableSleep[] = [];
-  const night = [...day.sleep.periods, ...(day.sleep.asidePeriods ?? [])].filter((p) => !p.nap).sort((a, b) => a.onset - b.onset);
+  const periods = [...day.sleep.periods, ...(day.sleep.asidePeriods ?? [])];
+  const night = periods.filter((p) => !p.nap).sort((a, b) => a.onset - b.onset);
   const first = night[0];
   const last = night[night.length - 1];
   if (first !== undefined && last !== undefined) {
@@ -79,6 +86,7 @@ export function editableSleeps(day: DayRecord, edits: readonly SleepEditRow[]): 
       editId: edited?.editId ?? null,
       ...target,
       removed: false,
+      aside: night.some(isAside),
     });
   }
   for (const edit of edits) {
@@ -94,9 +102,10 @@ export function editableSleeps(day: DayRecord, edits: readonly SleepEditRow[]): 
       targetOnset: edit.targetOnset,
       targetOffset: edit.targetOffset,
       removed: true,
+      aside: false,
     });
   }
-  for (const nap of day.sleep.periods.filter((p) => p.nap)) {
+  for (const nap of periods.filter((p) => p.nap)) {
     out.push({
       key: `nap-${nap.onset}`,
       kind: 'nap',
@@ -107,6 +116,7 @@ export function editableSleeps(day: DayRecord, edits: readonly SleepEditRow[]): 
       editId: nap.editId,
       ...targetOf(nap, edits),
       removed: false,
+      aside: isAside(nap),
     });
   }
   return out.sort((a, b) => a.onset - b.onset);

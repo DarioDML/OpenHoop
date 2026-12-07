@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SET_ASIDE_HEART_RATE_REASON, SET_ASIDE_SLEEP_REASON, daySetAside, plausibleActivities, plausibleDay, setAsideItems } from '../src/index';
+import { SET_ASIDE_HEART_RATE_REASON, SET_ASIDE_SLEEP_REASON, asideActivities, daySetAside, plausibleActivities, plausibleDay, setAsideItems, unhandledSetAside } from '../src/index';
 import type { ActivityRow, DayRecord, Derived, SleepPeriodRecord, WorkoutRecord } from '../src/index';
 import { blankDay } from './dayFactory';
 
@@ -171,5 +171,29 @@ describe('activities', () => {
     const day = blankDay(10);
     const lost = activity(4, day.end + 5 * 24 * HOUR_S, day.end + 5 * 24 * HOUR_S);
     expect(setAsideItems([day], [lost])).toEqual([{ kind: 'activity', id: 4, day: null, start: lost.start, end: lost.end, reason: 'end-not-after-start' }]);
+  });
+});
+
+describe('set-aside items that can still be fixed', () => {
+  const long = workout(1_000, 1_000 + 25 * HOUR_S);
+
+  it('keeps a set-aside workout on the clean day so it can be opened', () => {
+    const fine = workout(500, 600);
+    const clean = plausibleDay(blankDay(10, { workouts: [fine, long] }));
+    expect(clean.workouts).toEqual([fine]);
+    expect(clean.asideWorkouts).toEqual([long]);
+  });
+
+  it('drops a detected workout once the user fixed or deleted it', () => {
+    const item = { kind: 'workout' as const, day: '2026-01-11', start: long.start, end: long.end, reason: 'too-long' as const };
+    const handled: ActivityRow = { ...activity(1, long.start, long.start + HOUR_S), source: 'auto', detectedStart: long.start };
+    expect(unhandledSetAside([item], [])).toEqual([item]);
+    expect(unhandledSetAside([item], [handled])).toEqual([]);
+    expect(unhandledSetAside([item], [{ ...handled, deletedAt: 5 }])).toEqual([]);
+  });
+
+  it('hands back the live rows that were left out', () => {
+    const broken = activity(1, 0, 25 * HOUR_S);
+    expect(asideActivities([broken, activity(2, 0, HOUR_S), activity(3, 0, 25 * HOUR_S, 9)])).toEqual([broken]);
   });
 });

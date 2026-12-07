@@ -50,4 +50,4 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 
 ## Values that cannot be right
 
-A stored value that cannot be right is set aside: a workout or activity longer than 24 hours or that ends before it starts, a sleep period longer than 20 hours, or a heart-rate summary outside 25 to 230 bpm. It stays stored but does not count in scores, baselines or totals, and the day says why instead of showing it (`plausibility.ts`, `packages/core/src/plausibility.ts`; own design, see [Evidence](evidence.md#values-that-cannot-be-right)).
+A stored value that cannot be right is set aside: a workout or activity longer than 24 hours or that ends before it starts, a sleep period longer than 20 hours, or a heart-rate summary outside 25 to 230 bpm. It stays stored but does not count in scores, baselines or totals, and the day says why instead of showing it (`plausibility.ts`, `packages/core/src/plausibility.ts`; own design, see [Evidence](evidence.md#values-that-cannot-be-right)). You › Privacy and data lists them. A workout or night can be fixed or deleted, but none can be marked as real.

@@ -214,15 +214,17 @@ describe('values set aside because they cannot be right', () => {
       const text = setAsideText(item);
       return `${t(text.what)}: ${t(text.why, text.params)}`;
     };
-    expect(say(tEn, sleep)).toBe('Sleep period: it lasts longer than 20 hours, which cannot be right.');
-    expect(say(tNl, sleep)).toBe('Slaapperiode: het duurt langer dan 20 uur, wat niet kan kloppen.');
-    expect(say(tEn, { kind: 'workout', day: day.day, start: 1, end: 1, reason: 'end-not-after-start' })).toBe(
-      'Workout: its end is not after its start, which cannot be right.',
-    );
-    expect(say(tEn, { kind: 'activity', id: 3, day: null, start: 1, end: 1 + 25 * 3_600, reason: 'too-long' })).toBe(
-      'Activity: it lasts longer than 24 hours, which cannot be right.',
-    );
-    expect(say(tEn, resting)).toBe('Resting heart rate: 240 bpm is outside 25 to 230 bpm, which cannot be right.');
-    expect(say(tNl, resting)).toBe('Rusthartslag: 240 bpm ligt buiten 25 tot 230 bpm, wat niet kan kloppen.');
+    expect(say(tEn, sleep)).toBe('Sleep period: Longer than any night of sleep.');
+    expect(say(tNl, sleep)).toMatch(/^Slaapperiode: /);
+    expect(say(tEn, { kind: 'workout', day: day.day, start: 1, end: 1, reason: 'end-not-after-start' })).toBe('Workout: Its end is not after its start.');
+    expect(say(tEn, { kind: 'activity', id: 3, day: null, start: 1, end: 1 + 25 * 3_600, reason: 'too-long' })).toBe('Activity: Longer than a day. The band most likely missed the end.');
+    expect(say(tEn, resting)).toBe('Resting heart rate: A heart cannot beat that fast. Most likely the band slipped.');
+    expect(say(tEn, { ...resting, value: 3 })).toBe('Resting heart rate: A heart cannot beat that slowly. Most likely the band slipped.');
+  });
+
+  it('puts each set-aside value in the why sheet with its reason', () => {
+    const rows = whyText(tEn, 'en', explainMissing(input('restingHr', SET_ASIDE_HEART_RATE_REASON, { setAside: [resting] }))).rows;
+    expect(rows.filter((row) => row.id === 'aside')).toMatchObject([{ title: 'Resting heart rate: 240 bpm', body: 'A heart cannot beat that fast. Most likely the band slipped.' }]);
+    expect(rows.some((row) => row.id === 'cause')).toBe(false);
   });
 });

@@ -82,15 +82,15 @@ describe('sleepEditForm', () => {
   it('lists the night as one item and each nap, with exclusive ends', () => {
     const items = editableSleeps(plainDay, []);
     expect(items).toEqual([
-      { key: `night-${nightPeriod.onset}`, kind: 'night', onset: nightPeriod.onset, offset: MIDNIGHT + 7 * HOUR_S, asleepS: 7 * HOUR_S, source: 'detected', editId: null, targetOnset: nightPeriod.onset, targetOffset: nightPeriod.offset, removed: false },
-      { key: `nap-${napPeriod.onset}`, kind: 'nap', onset: napPeriod.onset, offset: MIDNIGHT + 14.5 * HOUR_S, asleepS: 1_500, source: 'detected', editId: null, targetOnset: napPeriod.onset, targetOffset: napPeriod.offset, removed: false },
+      { key: `night-${nightPeriod.onset}`, kind: 'night', onset: nightPeriod.onset, offset: MIDNIGHT + 7 * HOUR_S, asleepS: 7 * HOUR_S, source: 'detected', editId: null, targetOnset: nightPeriod.onset, targetOffset: nightPeriod.offset, removed: false, aside: false },
+      { key: `nap-${napPeriod.onset}`, kind: 'nap', onset: napPeriod.onset, offset: MIDNIGHT + 14.5 * HOUR_S, asleepS: 1_500, source: 'detected', editId: null, targetOnset: napPeriod.onset, targetOffset: napPeriod.offset, removed: false, aside: false },
     ]);
   });
 
   it('still offers a set-aside night so it can be fixed', () => {
     const long = period({ onset: MIDNIGHT - HOUR_S, offset: MIDNIGHT + 21 * HOUR_S, asleepS: 20 * HOUR_S });
     const aside = { ...base, sleep: { ...base.sleep, periods: [], asidePeriods: [long] } };
-    expect(itemOf(aside, 'night')).toMatchObject({ onset: MIDNIGHT - HOUR_S, targetOffset: MIDNIGHT + 21 * HOUR_S });
+    expect(itemOf(aside, 'night')).toMatchObject({ onset: MIDNIGHT - HOUR_S, targetOffset: MIDNIGHT + 21 * HOUR_S, aside: true });
   });
 
   it('joins a split night and keeps the original target of an edited night', () => {

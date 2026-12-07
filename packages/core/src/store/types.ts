@@ -248,6 +248,7 @@ export interface DayRecord {
   stepsByHour?: HourSteps[] | null;
   heartRate: { min: number | null; avg: number | null; max: number | null; awakeAvg?: number | null };
   workouts: WorkoutRecord[];
+  asideWorkouts?: WorkoutRecord[];
   loadDose?: Derived;
   loadMaxHr?: Derived;
   loadTrend?: LoadTrendRecord;

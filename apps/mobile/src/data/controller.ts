@@ -156,7 +156,7 @@ import {
   type DonationProgress,
 } from '@openhoop/core';
 import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
-import { activitySetAside, plausibleActivities, plausibleDay, setAsideItems } from '@openhoop/core';
+import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausibleActivities, plausibleDay, unhandledSetAside } from '@openhoop/core';
 import type { SetAsideItem, StrengthSession } from '@openhoop/core';
 import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
 import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
@@ -383,6 +383,7 @@ export interface Snapshot {
   notificationPermission: PermissionState;
   healthConnect: HealthConnectView;
   activities: ActivityRow[];
+  asideActivities: ActivityRow[];
   setAside: SetAsideItem[];
   pendingDelete: PendingDelete | null;
   alarm: AlarmView;
@@ -534,6 +535,7 @@ export class AppController {
   private lastProgressAt = 0;
   private pendingTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingCreated = false;
+  private dayAside: SetAsideItem[] = [];
   private started = false;
   private notificationState: NotificationState = emptyNotificationState();
   private notificationChain: Promise<void> = Promise.resolve();
@@ -582,6 +584,7 @@ export class AppController {
       notificationPermission: 'undetermined',
       healthConnect: { availability: 'checking', granted: [], state: defaultHealthConnectState(), syncing: false },
       activities: [],
+      asideActivities: [],
       setAside: [],
       pendingDelete: null,
       alarm: { plan: DEFAULT_ALARM_PLAN, armed: null, events: [], problem: null, smartAvailable: false, smartLog: [] },
@@ -919,7 +922,9 @@ export class AppController {
     const stored = row === null ? [] : await store.listDays(row.id, EARLIEST_DAY, LATEST_DAY);
     const sleepEdits = row === null ? [] : await store.listSleepEdits(row.id);
     const activities = row === null ? [] : await this.activityStore().list(row.id);
-    this.patch({ days: stored.map(plausibleDay), sleepEdits, activities: plausibleActivities(activities), setAside: setAsideItems(stored, activities) });
+    this.dayAside = stored.flatMap(daySetAside);
+    const days = stored.map(plausibleDay);
+    this.patch({ days, sleepEdits, ...this.activityViews(activities, days) });
     if (row !== null) await this.judgeSmartRings(row.id);
     void this.refreshWidgets();
   }
@@ -951,8 +956,15 @@ export class AppController {
 
   private async loadActivities(): Promise<void> {
     const activities = this.deviceRow === null ? [] : await this.activityStore().list(this.deviceRow.id);
-    const setAside = [...this.snapshot.setAside.filter((item) => item.kind !== 'activity'), ...activitySetAside(activities, this.snapshot.days)];
-    this.patch({ activities: plausibleActivities(activities), setAside });
+    this.patch(this.activityViews(activities, this.snapshot.days));
+  }
+
+  private activityViews(rows: readonly ActivityRow[], days: readonly DayRecord[]): Pick<Snapshot, 'activities' | 'asideActivities' | 'setAside'> {
+    return {
+      activities: plausibleActivities(rows),
+      asideActivities: asideActivities(rows),
+      setAside: [...unhandledSetAside(this.dayAside, rows), ...activitySetAside(rows, days)],
+    };
   }
 
   private async metricsFor(deviceId: number, input: ActivityInput, days: readonly DayRecord[]): Promise<ActivityMetricsRecord> {
@@ -2600,7 +2612,7 @@ export class AppController {
   removeJournalNote = (id: number): Promise<boolean> => this.runNoteChange((driver) => deleteJournalNote(driver, id));
 
   routeFor = async (activityId: number): Promise<RoutePoint[]> => {
-    if (this.app === null || !this.snapshot.activities.some((a) => a.id === activityId && a.deletedAt === null)) return [];
+    if (this.app === null || ![...this.snapshot.activities, ...this.snapshot.asideActivities].some((a) => a.id === activityId && a.deletedAt === null)) return [];
     return listRoute(this.app.driver, activityId);
   };
 
@@ -3066,7 +3078,8 @@ export class AppController {
             id = existing.id;
           } else {
             const w = target.workout;
-            const draft: ActivityInput = { deviceId: device.id, source: 'auto', detectedStart: w.start, type: 'other', start: w.start, end: w.end, paused: [], note: null };
+            const end = spanProblem(w.start, w.end) === null ? w.end : w.start + ACTIVITY_MIN_S;
+            const draft: ActivityInput = { deviceId: device.id, source: 'auto', detectedStart: w.start, type: 'other', start: w.start, end, paused: [], note: null };
             id = (await activities.save(draft, NO_METRICS, now)).id;
             created = true;
           }

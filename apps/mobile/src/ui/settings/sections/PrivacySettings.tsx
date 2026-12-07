@@ -37,7 +37,7 @@ function retentionDays(next: RetentionChoice): RawRetentionDays | null {
 
 export function PrivacySettings({ show }: { show: SettingFilter }) {
   const { t, language } = useT();
-  const { settings, updateSettings, userData, updateUserData, deleteAllData, backup } = useAppData();
+  const { settings, updateSettings, userData, updateUserData, deleteAllData, backup, setAside } = useAppData();
   const network = userData.network;
   const localOnly = !network.enabled;
   const [ownerSince, setOwnerSince] = useState(settings.ownerSince ?? '');
@@ -131,6 +131,7 @@ export function PrivacySettings({ show }: { show: SettingFilter }) {
     },
     ...Object.fromEntries(NETWORK_FEATURES.map((feature) => [FEATURE_ROW[feature], featureBinding(feature)])),
     encryptedBackup: { kind: 'info', value: lastCopyText(backup.lastCopy, t, language) },
+    setAside: { kind: 'info', value: setAside.length === 0 ? undefined : String(setAside.length) },
     locationPermission: {
       kind: 'press',
       value: locationStatus,

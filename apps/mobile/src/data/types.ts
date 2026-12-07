@@ -309,6 +309,7 @@ export interface AppData {
   notificationPermission: PermissionState;
   healthConnect: HealthConnectView;
   activities: ActivityRow[];
+  asideActivities: ActivityRow[];
   setAside: SetAsideItem[];
   scan(): Promise<DiscoveredBand[]>;
   pair(bandId: string, ownerSince: string): Promise<void>;

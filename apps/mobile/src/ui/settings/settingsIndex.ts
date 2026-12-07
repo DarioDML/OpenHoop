@@ -98,6 +98,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'importFiles', section: 'privacy', label: 'set.importFiles', sub: 'set.onData', keywords: ['set.kw.importExport'], control: 'link', href: '/you/data' },
   { id: 'exportData', section: 'privacy', label: 'set.exportData', sub: 'set.onData', keywords: ['set.kw.importExport'], control: 'link', href: '/you/data' },
   { id: 'donateData', section: 'privacy', label: 'set.donateData', sub: 'set.donateData.sub', keywords: ['set.kw.donate'], control: 'link', href: '/settings/donate-data' },
+  { id: 'setAside', section: 'privacy', label: 'set.setAside', sub: 'set.setAside.sub', keywords: ['set.kw.setAside'], control: 'link', href: '/you/set-aside' },
   { id: 'wornSince', section: 'privacy', label: 'set.wornSince', sub: 'set.wornSince.sub', keywords: ['set.kw.wornSince'], control: 'button' },
   { id: 'deleteAll', section: 'privacy', label: 'set.deleteAll', sub: 'set.deleteAll.sub', keywords: ['set.kw.deleteAll'], control: 'button' },
 

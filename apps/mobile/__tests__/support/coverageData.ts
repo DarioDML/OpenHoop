@@ -165,6 +165,11 @@ export function coverageData(): AppDataOverrides {
     },
     motion: { highRate: true, bandRecording: false, sets: { 20: { status: 'readable', repsDetected: 5, tutS: 20, tempoS: 2.5, intensityDrop: 0.1, factor: 1 }, 21: { status: 'readable', repsDetected: 5, tutS: 20, tempoS: 2.5, intensityDrop: 0.1, factor: 1 } } },
     activities: [activity],
+    asideActivities: [{ ...activity, id: 99, start: coverageLatest.start, end: coverageLatest.start + 41 * 3600 }],
+    setAside: [
+      { kind: 'activity', id: 99, day: coverageLatest.day, start: coverageLatest.start, end: coverageLatest.start + 41 * 3600, reason: 'too-long' },
+      { kind: 'sleep', day: coverageLatest.day, start: 1000, end: 1000 + 22 * 3600, reason: 'too-long' },
+    ],
     routeFor: async () => route,
     ecgRecordings: [ecg],
     ecgActions: { ...fixtureEcgActions(), samples: async () => Array.from({ length: 1000 }, (_, i) => (i % 128 === 40 ? 1000 : 0)) },

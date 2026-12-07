@@ -45,6 +45,7 @@ export interface MissingExplanation {
 
 export interface SetAsideText {
   what: TranslationKey;
+  short: TranslationKey;
   why: TranslationKey;
   params: TranslationParams;
 }
@@ -66,12 +67,19 @@ export function setAsideText(item: SetAsideItem): SetAsideText {
   if (item.kind === 'heart-rate') {
     return {
       what: `setAside.field.${item.field}`,
-      why: 'setAside.why.heart-rate-out-of-range',
+      short: 'setAside.short.heart-rate',
+      why: item.value < PLAUSIBLE_HR_MIN_BPM ? 'setAside.why.heart-rate-low' : 'setAside.why.heart-rate-high',
       params: { value: Math.round(item.value), min: PLAUSIBLE_HR_MIN_BPM, max: PLAUSIBLE_HR_MAX_BPM },
     };
   }
-  const maxS = item.kind === 'sleep' ? PLAUSIBLE_SLEEP_MAX_S : PLAUSIBLE_SPAN_MAX_S;
-  return { what: `setAside.kind.${item.kind}`, why: `setAside.why.${item.reason}`, params: { hours: maxS / HOUR_S } };
+  const sleep = item.kind === 'sleep';
+  const problem = item.reason === 'end-not-after-start' ? 'ends-first' : sleep ? 'long-sleep' : 'long-span';
+  return {
+    what: `setAside.kind.${item.kind}`,
+    short: `setAside.short.${problem}`,
+    why: `setAside.why.${problem}`,
+    params: { hours: (sleep ? PLAUSIBLE_SLEEP_MAX_S : PLAUSIBLE_SPAN_MAX_S) / HOUR_S },
+  };
 }
 
 function hasSamples(day: DayRecord, window: 'night' | 'day'): boolean {
@@ -87,6 +95,7 @@ function bandState(day: DayRecord | undefined, window: 'night' | 'day', nowS: nu
 function classify(input: MissingInput, progress: Progress | null): MissingKind {
   const { term, reason } = input;
   const window = TERMS[term].window;
+  if (reason !== null && reason in SET_ASIDE_KIND) return 'other';
   if (reason === 'no-data' || reason === 'no-sleep') return 'not-recorded';
   if (reason === 'low-coverage' && window === 'night') return 'thin-signal';
   if (progress !== null) return 'needs-nights';
@@ -97,7 +106,15 @@ function classify(input: MissingInput, progress: Progress | null): MissingKind {
   return 'other';
 }
 
-export function explainMissing(input: MissingInput): MissingExplanation {
+function reasonFor(input: MissingInput): string | null {
+  const { term, reason, days, index } = input;
+  const unrecorded = reason === 'no-sleep' || reason === 'no-data';
+  const nightAside = days[index]?.sleep.asidePeriods?.some((p) => !p.nap) === true;
+  return unrecorded && nightAside && TERMS[term].window === 'night' ? SET_ASIDE_SLEEP_REASON : reason;
+}
+
+export function explainMissing(given: MissingInput): MissingExplanation {
+  const input = { ...given, reason: reasonFor(given) };
   const { term, reason, days, index, nowS, lastSyncAt, profileGaps, setAside = [] } = input;
   const day = days[index];
   const window = TERMS[term].window;

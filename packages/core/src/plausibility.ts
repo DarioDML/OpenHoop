@@ -123,6 +123,7 @@ export function plausibleDay(day: DayRecord): DayRecord {
   const kept: DayRecord = {
     ...day,
     workouts,
+    ...(workouts.length === day.workouts.length ? {} : { asideWorkouts: day.workouts.filter((w) => spanProblem(w.start, w.end) !== null) }),
     sleep: periods.length === day.sleep.periods.length ? day.sleep : { ...day.sleep, periods, asidePeriods: day.sleep.periods.filter((p) => periodProblem(p) !== null) },
     heartRate: summaryAside ? cleanHeartRate(day.heartRate) : day.heartRate,
   };
@@ -152,6 +153,15 @@ export function activitySetAside(rows: readonly ActivityRow[], days: readonly Da
   return out;
 }
 
+export function unhandledSetAside(items: readonly SetAsideItem[], activities: readonly ActivityRow[]): SetAsideItem[] {
+  const handled = new Set(activities.filter((row) => row.source === 'auto').map((row) => row.detectedStart));
+  return items.filter((item) => item.kind !== 'workout' || !handled.has(item.start));
+}
+
 export function setAsideItems(days: readonly DayRecord[], activities: readonly ActivityRow[] = []): SetAsideItem[] {
-  return [...days.flatMap(daySetAside), ...activitySetAside(activities, days)];
+  return [...unhandledSetAside(days.flatMap(daySetAside), activities), ...activitySetAside(activities, days)];
+}
+
+export function asideActivities<R extends Pick<ActivityRow, 'start' | 'end' | 'deletedAt'>>(rows: readonly R[]): R[] {
+  return rows.filter((row) => liveActivity(row) && spanProblem(row.start, row.end) !== null);
 }
