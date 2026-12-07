@@ -76,7 +76,7 @@ describe('what the coach may read', () => {
   it('builds the prompt from the saved preferences, with memory behind its own switch', () => {
     const prefs = withProactivity({ ...defaultCoachPrefs(), tone: 'direct', memory: false, access: { scores: false, journal: true, sensors: false, event: false } }, 'patterns');
     const ctx: Omit<SendContext, 'network'> = { days, today, language: 'en', units: 'metric', prefs, journal };
-    const prompt = promptFor(ctx, [{ id: 1, text: 'Runs on Sunday', source: 'user', createdAt: 1, updatedAt: 1 }]);
+    const prompt = promptFor(ctx, [{ id: 1, text: 'Runs on Sunday', source: 'user', kind: 'note', createdAt: 1, updatedAt: 1 }]);
     expect(prompt).toContain('Tone: direct');
     expect(prompt).toContain('mention it');
     expect(prompt).toContain('alcohol 2');

@@ -144,14 +144,15 @@ describe('coach reply', () => {
       ],
       text: 'Your HRV dipped.',
       remember: 'Trains on Tuesdays',
+      correction: null,
       structured: true,
     });
     expect(reply?.chips).toHaveLength(MAX_CHIPS);
   });
 
   it('falls back to plain text when the shape is invalid', () => {
-    expect(parseCoachReply('Just words.')).toEqual({ chips: [], text: 'Just words.', remember: null, structured: false });
-    expect(parseCoachReply('{"text": 5}')).toEqual({ chips: [], text: '{"text": 5}', remember: null, structured: false });
+    expect(parseCoachReply('Just words.')).toEqual({ chips: [], text: 'Just words.', remember: null, correction: null, structured: false });
+    expect(parseCoachReply('{"text": 5}')).toEqual({ chips: [], text: '{"text": 5}', remember: null, correction: null, structured: false });
     expect(parseCoachReply('{"chips":[],"text":"  "}')?.structured).toBe(false);
     expect(parseCoachReply('   ')).toBeNull();
   });
@@ -204,8 +205,8 @@ describe('what the coach sees', () => {
   });
 
   it('adds memory notes only when given and asks for the user language', () => {
-    expect(buildSystemPrompt({ days: [], today, language: 'nl', memory: ['Runs on Sunday'] })).toContain('- Runs on Sunday');
-    expect(buildSystemPrompt({ days: [], today, language: 'nl', memory: ['Runs on Sunday'] })).toContain('Reply in Dutch');
+    expect(buildSystemPrompt({ days: [], today, language: 'nl', memory: [{ kind: 'note', text: 'Runs on Sunday', createdAt: 1 }] })).toContain(': Runs on Sunday');
+    expect(buildSystemPrompt({ days: [], today, language: 'nl', memory: [{ kind: 'note', text: 'Runs on Sunday', createdAt: 1 }] })).toContain('Reply in Dutch');
     expect(buildSystemPrompt({ days: [], today, language: 'en', memory: null })).not.toContain('remember:');
   });
 });

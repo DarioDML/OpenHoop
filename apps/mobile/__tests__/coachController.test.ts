@@ -41,10 +41,10 @@ describe('coach controller', () => {
     const send = sender(jsonResponse(200, replyBody({ chips: [{ metric: 'hrv', day: today }], text: 'Your HRV is steady.', remember: 'Trains on Tuesdays' })));
     const { controller } = makeController({ send });
     await controller.load();
-    expect(await controller.send('  How is my HRV?  ', context())).toBe(true);
+    expect(await controller.send('  How is my HRV? Remember I train on Tuesdays.  ', context())).toBe(true);
     const state = controller.getState();
     expect(state.messages.map((m) => [m.role, m.text])).toEqual([
-      ['user', 'How is my HRV?'],
+      ['user', 'How is my HRV? Remember I train on Tuesdays.'],
       ['coach', 'Your HRV is steady.'],
     ]);
     expect(parseJson(state.messages[1]?.chips ?? '')).toEqual([{ metric: 'hrv', day: today }]);

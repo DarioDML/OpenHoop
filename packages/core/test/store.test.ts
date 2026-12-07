@@ -128,7 +128,7 @@ describe('store', () => {
     await expect(raw.exec('UPDATE strength_sessions SET session_rpe = -1')).rejects.toThrow();
     await raw.exec('UPDATE strength_sessions SET session_rpe = 0');
     await raw.exec('UPDATE strength_sessions SET session_rpe = 10');
-    expect(await raw.all('PRAGMA user_version')).toEqual([{ user_version: 19 }]);
+    expect(await raw.all('PRAGMA user_version')).toEqual([{ user_version: MIGRATIONS.length }]);
     await raw.close();
   });
 

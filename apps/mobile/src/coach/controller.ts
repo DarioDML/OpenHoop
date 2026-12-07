@@ -1,13 +1,16 @@
-import type { CoachConversation, CoachMemoryNote, CoachMessage, DayRecord } from '@openhoop/core';
+import type { CoachConversation, CoachMemoryKind, CoachMemoryNote, CoachMessage, DayRecord } from '@openhoop/core';
+import { COACH_MEMORY_LIMITS } from '@openhoop/core/coach-memory-kinds';
 
 import type { Language, Units } from '@/data/types';
 import type { TrainingEvent } from '@/data/event';
 import type { JournalAnswer } from '@/data/userData';
+import type { TranslationKey } from '@/i18n';
 import { featureEnabled, type NetworkPrefs } from '@/net/features';
 import type { GatedFetch } from '@/net/gate';
 
 import { requestCoachReply, type CoachErrorKind, type CoachTurn } from './api';
-import { buildSystemPrompt } from './context';
+import { groundedIn } from './grounding';
+import { buildSystemPrompt, type JournalNoteRef } from './context';
 import type { KeyStore } from './keyStore';
 import { effectiveProactivity, type CheckInReplyKind, type CoachPrefs } from './prefs';
 import { parseCoachReply, serializeChips } from './reply';
@@ -15,14 +18,43 @@ import type { CoachRepo } from './repo';
 
 export const MAX_QUESTION_LENGTH = 1000;
 export const MEMORY_NOTE_LENGTH = 200;
-export const MEMORY_NOTES = 50;
 export const HISTORY_MESSAGES = 20;
+
+export interface CoachMemorySaved {
+  kind: CoachMemoryKind;
+  status: 'saved' | 'full' | 'undone';
+  id: number | null;
+}
+
+const SAVED_KEYS: Readonly<Record<CoachMemoryKind, TranslationKey>> = {
+  note: 'coach.memory.saved.note',
+  profile: 'coach.memory.saved.profile',
+  avoid: 'coach.memory.saved.avoid',
+  correction: 'coach.memory.saved.correction',
+};
+
+const FULL_KEYS: Readonly<Record<CoachMemoryKind, TranslationKey>> = {
+  note: 'coach.memory.full.note',
+  profile: 'coach.memory.full.profile',
+  avoid: 'coach.memory.full.avoid',
+  correction: 'coach.memory.full.correction',
+};
+
+export function kindFull(memory: readonly CoachMemoryNote[], kind: CoachMemoryKind): boolean {
+  return memory.filter((note) => note.kind === kind).length >= COACH_MEMORY_LIMITS[kind];
+}
+
+export function savedMemoryKey(saved: CoachMemorySaved): TranslationKey {
+  if (saved.status === 'undone') return 'coach.memory.saved.undone';
+  return saved.status === 'saved' ? SAVED_KEYS[saved.kind] : FULL_KEYS[saved.kind];
+}
 
 export interface CoachState {
   ready: boolean;
   hasKey: boolean;
   conversations: CoachConversation[];
   memory: CoachMemoryNote[];
+  saved: CoachMemorySaved[];
   activeId: number | null;
   messages: CoachMessage[];
   sending: boolean;
@@ -46,6 +78,7 @@ export interface SendContext {
   network: NetworkPrefs;
   journal?: Readonly<Record<string, Readonly<Record<string, JournalAnswer>>>>;
   event?: TrainingEvent | null;
+  journalNotes?: readonly JournalNoteRef[];
   feelingWellDay?: string | null;
 }
 
@@ -68,10 +101,11 @@ export function promptFor(ctx: Omit<SendContext, 'network'>, memory: readonly Co
     today: ctx.today,
     language: ctx.language,
     units: ctx.units,
-    memory: ctx.prefs.memory ? memory.map((note) => note.text) : null,
+    memory: ctx.prefs.memory ? memory.map((note) => ({ kind: note.kind, text: note.text, createdAt: note.createdAt })) : null,
     access: ctx.prefs.access,
     journal: ctx.journal,
     event: ctx.event,
+    journalNotes: ctx.journalNotes,
     feelingWellDay: ctx.feelingWellDay,
     tone: ctx.prefs.tone,
     proactivity: effectiveProactivity(ctx.prefs),
@@ -84,6 +118,7 @@ export class CoachController {
     hasKey: false,
     conversations: [],
     memory: [],
+    saved: [],
     activeId: null,
     messages: [],
     sending: false,
@@ -138,12 +173,12 @@ export class CoachController {
   open = async (conversationId: number | null): Promise<void> => {
     this.cancelInflight();
     if (conversationId === null) {
-      this.patch({ activeId: null, messages: [], error: null });
+      this.patch({ activeId: null, messages: [], error: null, saved: [] });
       return;
     }
     await this.guard(async () => {
       const messages = await this.deps.repo.messages(conversationId);
-      this.patch({ activeId: messages.length > 0 ? conversationId : null, messages, error: null });
+      this.patch({ activeId: messages.length > 0 ? conversationId : null, messages, error: null, saved: [] });
     }, undefined);
   };
 
@@ -162,7 +197,7 @@ export class CoachController {
     const turns: CoachTurn[] = [...historyTurns(this.state.messages), { role: 'user', content: text }];
     const abort = new AbortController();
     this.inflight = abort;
-    this.patch({ sending: true, error: null });
+    this.patch({ sending: true, error: null, saved: [] });
     try {
       const apiKey = await this.deps.keys.load();
       if (abort.signal.aborted) return false;
@@ -201,13 +236,24 @@ export class CoachController {
           ],
           now,
         );
-        if (!abort.signal.aborted && ctx.prefs.memory && reply.remember !== null) await this.deps.repo.addMemory(reply.remember, 'coach', now);
+        const saved: CoachMemorySaved[] = [];
+        if (!abort.signal.aborted && ctx.prefs.memory) {
+          const requested: ReadonlyArray<[CoachMemoryKind, string | null]> = [
+            ['note', reply.remember],
+            ['correction', reply.correction],
+          ];
+          for (const [kind, memoryText] of requested) {
+            if (memoryText === null || !groundedIn(memoryText, text)) continue;
+            const savedId = await this.deps.repo.addMemory(memoryText, 'coach', now, kind);
+            saved.push({ kind, status: savedId === null ? 'full' : 'saved', id: savedId });
+          }
+        }
         const [messages, conversations, memory] = await Promise.all([
           this.deps.repo.messages(id),
           this.deps.repo.conversations(),
           this.deps.repo.memory(),
         ]);
-        this.patch(abort.signal.aborted ? { conversations, memory } : { activeId: id, messages, conversations, memory });
+        this.patch(abort.signal.aborted ? { conversations, memory } : { activeId: id, messages, conversations, memory, saved });
         return true;
       }, false);
     } finally {
@@ -250,17 +296,18 @@ export class CoachController {
 
   addMemory = async (text: string): Promise<boolean> => (await this.addMemoryNote(text)) !== null;
 
-  addMemoryNote = async (text: string): Promise<CoachMemoryNote | null> =>
+  addMemoryNote = async (text: string, kind: CoachMemoryKind = 'note'): Promise<CoachMemoryNote | null> =>
     this.guard(async () => {
-      const id = await this.deps.repo.addMemory(text, 'user', this.deps.now());
+      const id = await this.deps.repo.addMemory(text, 'user', this.deps.now(), kind);
       await this.refreshMemory();
       return id === null ? null : (this.state.memory.find((note) => note.id === id) ?? null);
     }, null);
 
-  updateMemory = async (id: number, text: string): Promise<boolean> =>
+  updateMemory = async (id: number, text: string, kind?: CoachMemoryKind): Promise<boolean> =>
     this.guard(async () => {
-      const updated = await this.deps.repo.updateMemory(id, text, this.deps.now());
+      const updated = await this.deps.repo.updateMemory(id, text, this.deps.now(), kind);
       await this.refreshMemory();
+      if (updated && kind !== undefined) this.patch({ saved: this.state.saved.filter((entry) => entry.id !== id || entry.kind === kind) });
       return updated;
     }, false);
 
@@ -268,7 +315,18 @@ export class CoachController {
     this.guard(async () => {
       const deleted = await this.deps.repo.deleteMemory(id);
       await this.refreshMemory();
+      // SQLite hands a deleted id to the next row, so a stale saved line must not outlive its item.
+      this.patch({ saved: this.state.saved.filter((entry) => entry.id !== id) });
       return deleted;
+    }, false);
+
+  undoSaved = async (id: number): Promise<boolean> =>
+    this.guard(async () => {
+      if (!this.state.saved.some((entry) => entry.id === id)) return false;
+      await this.deps.repo.deleteMemory(id);
+      await this.refreshMemory();
+      this.patch({ saved: this.state.saved.map((entry) => (entry.id === id ? { ...entry, status: 'undone', id: null } : entry)) });
+      return true;
     }, false);
 
   saveKey = async (key: string): Promise<boolean> =>
@@ -291,7 +349,7 @@ export class CoachController {
       this.cancelInflight();
       await this.deps.keys.remove();
       await this.deps.repo.deleteAll();
-      this.patch({ hasKey: false, conversations: [], memory: [], activeId: null, messages: [], error: null });
+      this.patch({ hasKey: false, conversations: [], memory: [], saved: [], activeId: null, messages: [], error: null });
       return true;
     }, false);
 }
