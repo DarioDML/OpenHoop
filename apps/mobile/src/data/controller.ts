@@ -327,6 +327,7 @@ import type {
   StrengthActions,
   SyncCounts,
   SyncProgressView,
+  UnpairOutcome,
 } from './types';
 
 export const DEMO_SEED = 20261125;
@@ -1508,6 +1509,35 @@ export class AppController {
         throw toAppError(error);
       }
     });
+
+  /** Keeps the band's row and history, so pairing it again shows every day it already counted. */
+  unpairBand = async (): Promise<UnpairOutcome | null> => {
+    try {
+      const { store } = this.requireApp();
+      const bleId = this.snapshot.settings.dataSource === 'band' ? await this.activeBleId() : null;
+      if (bleId === null || this.snapshot.backup.pairAgain) throw new AppError('error.noBandPaired');
+      await this.stopLiveInternal();
+      await this.streams.releaseAll();
+      const outcome = await this.exclusive(async () => {
+        const conn = this.conn;
+        if (conn !== null && conn.session.isConnected && this.snapshot.alarm.armed !== null) await cancelAlarm(conn.session).catch(() => undefined);
+        await this.dropConnection();
+        this.setConnection('disconnected');
+        if (this.deviceRow !== null) await store.setSetting(armedAlarmKey(this.deviceRow.id), '');
+        await store.setSetting(PAIR_AGAIN_KEY, '1');
+        const transport = await this.transportFor('band');
+        return transport instanceof BleManagerTransport ? transport.forgetBond(bleId) : 'settings';
+      });
+      this.smartWake.cancel();
+      this.patchAlarm({ armed: null, problem: null });
+      this.patchBackup({ pairAgain: true });
+      this.applyBackgroundSchedule();
+      return outcome;
+    } catch (error) {
+      this.fail(error);
+      return null;
+    }
+  };
 
   private patchBackup(change: Partial<BackupView>): void {
     this.patch({ backup: { ...this.snapshot.backup, ...change } });
@@ -3340,6 +3370,7 @@ export class AppController {
       sleepEditLimits: { napMaxS: MANUAL_NAP_MAX_S, sleepMaxS: EDITED_SLEEP_MAX_S },
       scan: this.scan,
       pair: this.pair,
+      unpairBand: this.unpairBand,
       sync: this.sync,
       startLive: this.startLive,
       reportLiveLoad: this.reportLiveLoad,

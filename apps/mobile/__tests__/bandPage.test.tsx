@@ -85,13 +85,26 @@ describe('Band page', () => {
     expect(await screen.findByTestId('band-events-empty')).toBeTruthy();
   });
 
-  it('shows unpair as Not built and opens the safety lock sheet', async () => {
-    await render(withAppData(<BandScreen />));
+  it('offers unpair behind the safety lock sheet', async () => {
+    await render(withAppData(<BandScreen />, 'en', { settings: { ...fixtureAppData().settings, dataSource: 'band' } }));
     const row = screen.getByTestId('danger-entry');
-    expect(within(row).getByText('Not built')).toBeTruthy();
-    expect(within(row).getByText('Sends nothing to the band yet')).toBeTruthy();
+    expect(within(row).getByText('This phone forgets the band; your history stays')).toBeTruthy();
     await fireEvent.press(row);
     expect(router.push).toHaveBeenCalledWith('/settings/safety-lock');
+  });
+
+  it('cannot unpair the demo band', async () => {
+    await render(withAppData(<BandScreen />));
+    expect(screen.getByTestId('danger-entry').props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('has nothing to unpair once the band waits to be paired again', async () => {
+    const base = fixtureAppData();
+    await render(withAppData(<BandScreen />, 'en', { settings: { ...base.settings, dataSource: 'band' }, backup: { ...base.backup, pairAgain: true } }));
+    const row = screen.getByTestId('danger-entry');
+    expect(within(row).getByText('No band paired on this phone')).toBeTruthy();
+    expect(row.props.accessibilityState.disabled).toBe(true);
+    expect(within(screen.getByTestId('pair-link')).getByText('Pair a band')).toBeTruthy();
   });
 
   it('says the band does not report its battery health', async () => {
@@ -254,7 +267,7 @@ describe('Band page', () => {
     expect(within(screen.getByTestId('band-verdict')).getByText('Band niet verbonden')).toBeTruthy();
     expect(within(screen.getByTestId('band-status-battery-health')).getByText('De band meldt dit niet')).toBeTruthy();
     expect(within(screen.getByTestId('band-status-battery')).getByText('Batterij band')).toBeTruthy();
-    expect(within(screen.getByTestId('danger-entry')).getByText('Niet gebouwd')).toBeTruthy();
+    expect(within(screen.getByTestId('danger-entry')).getByText('Geen band gekoppeld op deze telefoon')).toBeTruthy();
     expect(within(screen.getByTestId('pair-link')).getByText('Een band koppelen')).toBeTruthy();
   });
 });

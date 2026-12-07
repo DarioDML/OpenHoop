@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
+import type { UnpairOutcome } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Button, Field } from '@/ui/controls';
@@ -14,17 +15,41 @@ import { goBack } from '@/ui/TopBar';
 export default function SafetyLockScreen() {
   const { t } = useT();
   const { colors } = useTheme();
-  const { device } = useAppData();
+  const { device, unpairBand } = useAppData();
   const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<UnpairOutcome | null>(null);
   const fromSerial = serialCode(device.serial);
   const code = fromSerial ?? t('danger.command');
   const matches = codeMatches(typed, code);
 
-  const confirm = (): void => {
-    if (!matches) return;
+  const confirm = async (): Promise<void> => {
+    if (!matches || busy) return;
+    setBusy(true);
+    const result = await unpairBand();
+    setBusy(false);
     setTyped('');
-    goBack();
+    if (result === null) goBack();
+    else setOutcome(result);
   };
+
+  if (outcome !== null) {
+    return (
+      <SheetScreen title={t('device.safety.title')} testID="safety-lock" footer={<Button label={t('common.done')} onPress={goBack} testID="unpair-done" />}>
+        <View style={{ alignItems: 'center', gap: spacing.sm }} testID={`unpair-${outcome}`}>
+          <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="band" color={colors.text} size={24} />
+          </View>
+          <AppText variant="title" accessibilityRole="header" style={{ textAlign: 'center' }}>
+            {t('device.safety.done')}
+          </AppText>
+          <AppText variant="body" muted style={{ textAlign: 'center' }}>
+            {t(outcome === 'forgotten' ? 'device.safety.doneBody' : 'device.safety.doneSettings')}
+          </AppText>
+        </View>
+      </SheetScreen>
+    );
+  }
 
   return (
     <SheetScreen
@@ -32,14 +57,14 @@ export default function SafetyLockScreen() {
       testID="safety-lock"
       footer={
         <View style={{ gap: spacing.sm }}>
-          <View testID="safety-nothing-sent" style={{ flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.warningSoft }}>
-            <Icon name="info" color={colors.warning} size={16} />
+          <View testID="safety-keeps-history" style={{ flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceAlt }}>
+            <Icon name="info" color={colors.textMuted} size={16} />
             <AppText variant="caption" style={{ flex: 1, minWidth: 0 }}>
-              {t('device.safety.nothingSent')}
+              {t('device.safety.keepsHistory')}
             </AppText>
           </View>
-          <Button label={t('device.safety.confirmNothing')} variant="outlineDanger" disabled={!matches} onPress={confirm} testID="danger-confirm" />
-          <Button label={t('common.cancel')} onPress={goBack} testID="safety-cancel" />
+          <Button label={t('device.unpair')} variant="outlineDanger" disabled={!matches || busy} onPress={() => void confirm()} testID="danger-confirm" />
+          <Button label={t('common.cancel')} onPress={goBack} disabled={busy} testID="safety-cancel" />
         </View>
       }>
       <View style={{ alignItems: 'center', gap: spacing.sm }}>
@@ -66,7 +91,7 @@ export default function SafetyLockScreen() {
         autoCorrect={false}
         maxLength={12}
         returnKeyType="done"
-        onSubmitEditing={confirm}
+        onSubmitEditing={() => void confirm()}
         hint={fromSerial === null ? t('device.safety.noSerialHint') : t('device.safety.serialHint')}
         testID="danger-input"
       />

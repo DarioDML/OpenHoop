@@ -108,6 +108,9 @@ export interface Settings {
   units: Units;
 }
 
+/** forgotten: this phone dropped the pairing; settings: the wearer still has to choose Forget in the Bluetooth settings. */
+export type UnpairOutcome = 'forgotten' | 'settings';
+
 export interface DiscoveredBand {
   id: string;
   name: string;
@@ -313,6 +316,7 @@ export interface AppData {
   setAside: SetAsideItem[];
   scan(): Promise<DiscoveredBand[]>;
   pair(bandId: string, ownerSince: string): Promise<void>;
+  unpairBand(): Promise<UnpairOutcome | null>;
   sync(): Promise<void>;
   startLive(): Promise<void>;
   reportLiveLoad(dayLoad: number | null): void;
