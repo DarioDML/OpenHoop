@@ -223,5 +223,7 @@
   "readiness.low": "Low",
   "error.healthConnect": "{store} could not be opened.",
   "error.healthConnectSync": "{store} sync did not finish. Nothing on this phone was lost; try again.",
-  "settings.sourceBand": "The real band is the band you wear, read over Bluetooth. Its data stays on this phone unless you turn on a network feature."
+  "settings.sourceBand": "The real band is the band you wear, read over Bluetooth. Its data stays on this phone unless you turn on a network feature.",
+  "reason.implausible-sleep": "Set aside: sleep over 20 hours",
+  "reason.implausible-heart-rate": "Set aside: heart rate out of range"
 }

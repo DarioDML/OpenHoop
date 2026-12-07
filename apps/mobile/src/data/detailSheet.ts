@@ -259,6 +259,7 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
   cadence: NO_HISTORY('/training'),
   wearTime: { of: (d) => hours(d.worn?.value), shape: 'hm', unit: null, path: '/band' },
   level: NO_HISTORY(null),
+  setAside: NO_HISTORY(null),
   bodyAge: NO_HISTORY('/health/body-age'),
   vo2max: NO_HISTORY('/health/vo2max'),
   sessionLoad: NO_HISTORY('/strength'),

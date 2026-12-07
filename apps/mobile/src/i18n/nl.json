@@ -223,5 +223,7 @@
   "readiness.low": "Laag",
   "error.healthConnect": "{store} kon niet geopend worden.",
   "error.healthConnectSync": "De sync met {store} is niet afgerond. Er ging niets verloren op deze telefoon; probeer het opnieuw.",
-  "settings.sourceBand": "De echte band is de band die je draagt, gelezen via Bluetooth. De gegevens blijven op deze telefoon, tenzij je een netwerkfunctie aanzet."
+  "settings.sourceBand": "De echte band is de band die je draagt, gelezen via Bluetooth. De gegevens blijven op deze telefoon, tenzij je een netwerkfunctie aanzet.",
+  "reason.implausible-sleep": "Apart gezet: slaap langer dan 20 uur",
+  "reason.implausible-heart-rate": "Apart gezet: hartslag buiten bereik"
 }

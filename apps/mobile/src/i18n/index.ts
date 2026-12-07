@@ -58,7 +58,7 @@ const dictionaries: Record<Language, Record<TranslationKey, string>> = { nl, en 
 
 export const allTranslations: Readonly<Record<Language, Readonly<Record<string, string>>>> = { nl, en };
 
-export const KNOWN_REASONS = ['no-data', 'low-coverage', 'no-sleep', 'missing-signal', 'needs-history', 'no-profile'] as const;
+export const KNOWN_REASONS = ['no-data', 'low-coverage', 'no-sleep', 'missing-signal', 'needs-history', 'no-profile', 'implausible-sleep', 'implausible-heart-rate'] as const;
 export type KnownReason = (typeof KNOWN_REASONS)[number];
 
 const APPLE_HEALTH: Readonly<Record<Language, string>> = { en: 'Apple Health', nl: 'Apple Gezondheid' };

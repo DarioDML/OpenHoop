@@ -1,4 +1,4 @@
-import { WHO_WEEKLY_MINUTES } from '@openhoop/analytics';
+import { SET_ASIDE_HEART_RATE_REASON, WHO_WEEKLY_MINUTES } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 import { router, type Href } from 'expo-router';
 import type { ReactElement } from 'react';
@@ -11,6 +11,7 @@ import { sliceEndingAt } from '@/data/dailyDerived';
 import { addDays, weekStart } from '@/data/derived';
 import type { HeartRateStat } from '@/data/detailSheet';
 import { activeMinutesOf } from '@/data/healthspanDerived';
+import { entryOnDay, isHeartRateAside } from '@/data/setAside';
 import { durationS, finishedSessions } from '@/data/strength';
 import { termName } from '@/data/terms';
 import { countKey } from '@/i18n';
@@ -40,6 +41,8 @@ import { TargetPill } from '@/ui/load/TargetPill';
 import type { LoadToday } from '@/ui/load/useLoadToday';
 import { ZoneRows } from '@/ui/load/ZoneRows';
 import { PARITY } from '@/ui/parity';
+import { HeartRateAsideNote } from '@/ui/setAside/HeartRateAsideNote';
+import { ActivityAsideRows, useSetAsideEntries } from '@/ui/setAside/SetAsideRows';
 import { useSessionLoads } from '@/ui/strength/useSessionLoads';
 import { spacing, useTheme } from '@/ui/theme';
 import { displayedZones } from '@/ui/ZoneBar';
@@ -102,7 +105,7 @@ function weekActiveMinutes(days: readonly DayRecord[], day: string): number | nu
 }
 
 export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boolean }): ReactElement {
-  const { days, userData, activities, healthConnect, strength } = useAppData();
+  const { days, userData, activities, healthConnect, strength, setAside } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const { day, index } = today;
@@ -117,6 +120,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
   const sessionLoads = useSessionLoads(daySessions);
   const items = dayItems(entries, strengthItems);
   const totals = dayTotals(entries, strengthItems);
+  const hasAside = useSetAsideEntries().some((entry) => (entry.item.kind === 'activity' || entry.item.kind === 'workout') && entryOnDay(entry, day));
   const activeToday = activeMinutesOf(day);
   const activeWeek = weekActiveMinutes(days, day.day);
   const weekFrom = weekStart(day.day);
@@ -126,7 +130,8 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
   const hrUnit = (value: number | null): string | undefined => (value === null ? undefined : t('unit.bpm'));
   const hrTarget = (stat: HeartRateStat): ExplainTarget => {
     const value = day.heartRate[stat];
-    return { term: 'heartRate', index, part: { kind: 'heartRate', stat }, shown: { value: value === null ? null : fmt(value), unit: t('unit.bpm'), reason: value === null ? 'no-data' : null }, href: withDayParam('/health/heart-rate', pastDay) };
+    const missing = isHeartRateAside(setAside, day.day, stat) ? SET_ASIDE_HEART_RATE_REASON : 'no-data';
+    return { term: 'heartRate', index, part: { kind: 'heartRate', stat }, shown: { value: value === null ? null : fmt(value), unit: t('unit.bpm'), reason: value === null ? missing : null }, href: withDayParam('/health/heart-rate', pastDay) };
   };
 
   return (
@@ -144,7 +149,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           </AppText>
         ) : null}
       </View>
-      {items.length === 0 ? (
+      {items.length === 0 && !hasAside ? (
         <Card>
           <AppText variant="body" muted>
             {t('load.noWorkouts')}
@@ -160,6 +165,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           return <LoadEntryRow key={item.key} entry={entry} href={entryHref(entry, day.day, workoutIndex)} tzOffsetS={day.tzOffsetS} sameAs={item.sameAs} testID={`entry-${item.key}`} />;
         })
       )}
+      <ActivityAsideRows day={day} />
       {totals.count > 0 ? (
         <AppText variant="caption" muted>
           {t('activity.dayLoadNote')}
@@ -213,6 +219,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           <StatTile label={t('loadx.hr.max')} value={hrValue(day.heartRate.max)} unit={hrUnit(day.heartRate.max)} unitBelow explain={hrTarget('max')} testID="hr-max" />
           <StatTile label={t('loadx.hr.avg')} value={hrValue(day.heartRate.avg)} unit={hrUnit(day.heartRate.avg)} unitBelow explain={hrTarget('avg')} testID="hr-avg" />
         </StatRow>
+        <HeartRateAsideNote index={index} fields={['min', 'max', 'avg']} testID="training-hr-aside" />
       </View>
 
       <ListGroup>

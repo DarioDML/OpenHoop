@@ -57,6 +57,7 @@ type PlainPath =
   | '/you/achievements'
   | '/you/accuracy'
   | '/you/data'
+  | '/you/set-aside'
   | '/you/copy'
   | '/coach'
   | '/settings/terms'
@@ -198,6 +199,7 @@ const TERM_TARGET: Readonly<Record<TermId, Target>> = {
   level: at('/you'),
   loadMaxHr: on('/training/target'),
   maxHrObserved: at('/you/edit'),
+  setAside: at('/you/set-aside'),
 };
 
 const TERM_KEYWORDS: Readonly<Partial<Record<TermId, TranslationKey>>> = {
@@ -382,6 +384,7 @@ const SETTING_PATHS: ReadonlySet<string> = new Set<FindPath>([
   '/you/achievements',
   '/you/accuracy',
   '/you/data',
+  '/you/set-aside',
   '/you/copy',
   '/strength',
   '/journal',

@@ -17,6 +17,7 @@ import { StageTrend } from '@/ui/StageTrend';
 import { StateCard } from '@/ui/StateCard';
 import { spacing, useTheme } from '@/ui/theme';
 
+import { SleepAsideRows } from '../setAside/SetAsideRows';
 import { BedWakeChart } from './BedWakeChart';
 
 export function sliceWindow(days: readonly DayRecord[], window: RangeWindow): DayRecord[] {
@@ -65,6 +66,7 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
           {previousCount(days, window, range) > slice.length ? t(countKey(slice.length, 'sleepDay.fewEarlierOne', 'sleepDay.fewEarlier'), { count: slice.length }) : t(countKey(slice.length, 'trends.fewDaysOne', 'trends.fewDays'), { count: slice.length })}
         </AppText>
       ) : null}
+      <SleepAsideRows days={slice} />
       <TrendCard testID="score" title={termName('sleepScore', t)} slice={slice} pick={(d) => d.sleep.score.value} decimals={0} minSpan={10} color={colors.metric.sleep} unit="%" />
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }} testID="trend-stats">
