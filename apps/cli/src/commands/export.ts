@@ -49,7 +49,7 @@ async function exportDays(ctx: Context, dir: string): Promise<CommandResult> {
 async function run(ctx: Context): Promise<CommandResult> {
   const dir = resolveExportDir(ctx.args.string('dir'));
   if (ctx.dbPath === ':memory:') throw new CliError('there is nothing to export from an in-memory database');
-  if (ctx.json) return exportDays(ctx, dir);
+  if (ctx.args.flag('days')) return exportDays(ctx, dir);
   const store = await ctx.store();
   await mkdir(dir, { recursive: true });
   const target = join(dir, DATABASE_NAME);
@@ -75,9 +75,9 @@ async function run(ctx: Context): Promise<CommandResult> {
 
 export const exportCommand: Command = {
   name: 'export',
-  summary: 'Write the database and one CSV file per table; with --json only your days',
-  usage: ['export --dir <path>', 'export --json --dir <path>'],
-  options: { dir: { type: 'string' } },
+  summary: 'Write the database and one CSV file per table; with --days only your days',
+  usage: ['export --dir <path>', 'export --days --dir <path>'],
+  options: { dir: { type: 'string' }, days: { type: 'boolean' } },
   bluetooth: false,
   run,
 };

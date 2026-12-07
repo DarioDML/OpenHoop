@@ -19,16 +19,16 @@ You need a computer with the project on it: see [Building](building.md).
 **Then write the days.** Make a folder for your assistant, apart from the database, and run this in the OpenHoop folder:
 
 ```
-npm run openhoop -- export --json --dir <assistant folder> --db <path to openhoop.db>
+npm run openhoop -- export --days --dir <assistant folder> --db <path to openhoop.db>
 ```
 
-It writes one file, `openhoop_days.json`. Without `--json` the same command writes the whole database and CSV files, which is not what you want here.
+It writes one file, `openhoop_days.json`. Without `--days` the same command writes the whole database and CSV files, which is not what you want here.
 
 To try it without a band:
 
 ```
 npm run openhoop -- sim --days 9 --db ./openhoop-data/demo.db
-npm run openhoop -- export --json --dir ./assistant-demo --db ./openhoop-data/demo.db
+npm run openhoop -- export --days --dir ./assistant-demo --db ./openhoop-data/demo.db
 ```
 
 The file is as new as the database you give it. For newer days, make a new export on the phone first.
@@ -81,7 +81,7 @@ My data is in `openhoop_days.json` in this folder. It comes from OpenHoop.
 ## How you coach me
 
 - Before any advice, run the export again and read the JSON:
-  `npm --prefix <path to OpenHoop> run openhoop -- export --json --dir <full path to this folder> --db <full path to openhoop.db>`
+  `npm --prefix <path to OpenHoop> run openhoop -- export --days --dir <full path to this folder> --db <full path to openhoop.db>`
   If you cannot run it, ask me for a new file.
 - Look at the newest day. If it is older than yesterday, say so first.
 - Every number comes with its date and its name from `metrics`.

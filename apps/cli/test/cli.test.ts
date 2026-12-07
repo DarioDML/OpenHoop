@@ -229,9 +229,9 @@ describe('a simulated database', () => {
     await copy.driver.close();
   });
 
-  it('with --json writes only the days file, oldest first, matching the day records', async () => {
+  it('with --days writes only the days file, oldest first, matching the day records', async () => {
     const target = join(dir, 'export-json');
-    const run = await cli('export', '--json', '--dir', target, '--db', db());
+    const run = await cli('export', '--days', '--json', '--dir', target, '--db', db());
     expect(run.code, run.stderr).toBe(0);
     expect(readdirSync(target)).toEqual(['openhoop_days.json']);
     expect(parseJson(run).files).toHaveLength(1);
@@ -250,8 +250,8 @@ describe('a simulated database', () => {
     }
   });
 
-  it('with --json refuses the folder of the live database', async () => {
-    const run = await cli('export', '--json', '--dir', dir, '--db', db());
+  it('with --days refuses the folder of the live database', async () => {
+    const run = await cli('export', '--days', '--json', '--dir', dir, '--db', db());
     expect(run.code).toBe(1);
     expect(parseJson(run).error).toEqual(expect.stringContaining('live database'));
     expect(existsSync(join(dir, 'openhoop_days.json'))).toBe(false);

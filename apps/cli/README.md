@@ -11,7 +11,7 @@ The laptop workbench: `npm run openhoop -- <command>` from the repository root.
 | `days` | Prints day records |
 | `recompute` | Computes the days again from stored data |
 | `compare` | Compares each calculation with an imported official export |
-| `export` | Writes the database and CSV files; with `--json` only your days, as `openhoop_days.json` |
+| `export` | Writes the database and CSV files; with `--days` only your days, as `openhoop_days.json` |
 | `decode`, `profile` | Decode frames, set the profile |
 
 `npm run openhoop -- help` explains the options. The database of the command line is not encrypted; keep it somewhere safe.
