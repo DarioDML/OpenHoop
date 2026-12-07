@@ -342,7 +342,7 @@ Every row becomes a row in the searchable list on You, or on the Band page where
 | 68 | Coach source: On-device model (disabled) / Your own API key | radio | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 69 | API key: Paste your key / Save key / Remove key | secure field/buttons | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 70 | Claude model: Sonnet 5.5 / Opus 5.5 / Haiku 5.5 | pills | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
-| 71 | Tone: Neutral / Encouraging / Direct | radio | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
+| 71 | Tone: Neutral / Encouraging / Direct / Just the numbers | radio | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 72 | Proactivity: Off / Weekly / Patterns only | segmented | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 73 | Data the coach can read: Scores and vitals / Journal / Sensor details / Memory | 4 toggles | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 74 | Delete all coach data | danger button | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |

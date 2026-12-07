@@ -94,8 +94,8 @@ const EXPORTS: Record<ExportTable, ExportSpec> = {
     order: 'conversation_id, id',
   },
   coach_memory: {
-    columns: ['id', 'text', 'source', 'created_at', 'updated_at'],
-    select: 'id, text, source, created_at, updated_at',
+    columns: ['id', 'text', 'source', 'created_at', 'updated_at', 'kind'],
+    select: 'id, text, source, created_at, updated_at, kind',
     order: 'id',
   },
   cycle_periods: {
