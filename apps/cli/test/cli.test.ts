@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -206,7 +206,7 @@ describe('a simulated database', () => {
 
   it('exports the database and one CSV per table', async () => {
     const target = join(dir, 'export');
-    const run = await cli('export', '--dir', target, '--db', db(), '--json');
+    const run = await cli('export', '--dir', target, '--db', db());
     expect(run.code, run.stderr).toBe(0);
     for (const name of [
       'openhoop.db',
@@ -227,6 +227,34 @@ describe('a simulated database', () => {
     const copy = await openStore(openNodeDriver(join(target, 'openhoop.db')));
     expect((await copy.listDevices()).length).toBe(1);
     await copy.driver.close();
+  });
+
+  it('with --json writes only the days file, oldest first, matching the day records', async () => {
+    const target = join(dir, 'export-json');
+    const run = await cli('export', '--json', '--dir', target, '--db', db());
+    expect(run.code, run.stderr).toBe(0);
+    expect(readdirSync(target)).toEqual(['openhoop_days.json']);
+    expect(parseJson(run).files).toHaveLength(1);
+
+    const data = asRecord(JSON.parse(readFileSync(join(target, 'openhoop_days.json'), 'utf8')));
+    expect(Object.keys(data)).toEqual(['generated_at', 'app_version', 'metrics', 'days']);
+    expect(data.app_version).toMatch(/^\d+\.\d+\.\d+/);
+    const exported = (data.days as unknown[]).map(asRecord);
+    const stored = (parseJson(await cli('days', '--json', '--db', db())).days as unknown[]).map(asRecord);
+    expect(exported.map((d) => d.day)).toEqual(stored.map((d) => d.day));
+    expect(exported.map((d) => d.day)).toEqual(exported.map((d) => d.day).sort());
+    for (const day of exported) {
+      for (const key of Object.keys(asRecord(data.metrics))) {
+        expect(day[key] === null || typeof day[key] === 'number', key).toBe(true);
+      }
+    }
+  });
+
+  it('with --json refuses the folder of the live database', async () => {
+    const run = await cli('export', '--json', '--dir', dir, '--db', db());
+    expect(run.code).toBe(1);
+    expect(parseJson(run).error).toEqual(expect.stringContaining('live database'));
+    expect(existsSync(join(dir, 'openhoop_days.json'))).toBe(false);
   });
 
   it('rebuilds from the raw archive to the same day records', async () => {

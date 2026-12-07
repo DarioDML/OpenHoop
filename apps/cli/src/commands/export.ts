@@ -1,10 +1,12 @@
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { consoleLinesCsv, exportCsv } from '@openhoop/core';
 import type { ExportTable } from '@openhoop/core';
 import { CliError, UsageError } from '../args';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
+import { APP_VERSION, buildDaysExport } from '../daysJson';
+import { chooseStored } from '../devices';
 
 const TABLES: readonly ExportTable[] = [
   'devices',
@@ -20,16 +22,38 @@ const TABLES: readonly ExportTable[] = [
   'ecg_recordings',
 ];
 const DATABASE_NAME = 'openhoop.db';
+const DAYS_NAME = 'openhoop_days.json';
+const LIVE_FOLDER = '--dir must not be the folder that holds the live database';
+
+export function resolveExportDir(text: string | undefined): string {
+  if (text === undefined || text.length === 0 || text.includes('\0')) throw new UsageError('export needs --dir <path>');
+  return resolve(text);
+}
+
+async function exportDays(ctx: Context, dir: string): Promise<CommandResult> {
+  if (relative(dir, dirname(ctx.dbPath)) === '') throw new CliError(LIVE_FOLDER);
+  const store = await ctx.store();
+  const device = chooseStored(await store.listDevices(), ctx.deviceSelector);
+  const records = await store.listDays(device.id, '0000-01-01', '9999-12-31');
+  const data = buildDaysExport(records, { generatedAt: new Date(ctx.nowMs()), appVersion: APP_VERSION });
+  const text = `${JSON.stringify(data, null, 2)}\n`;
+  const file = join(dir, DAYS_NAME);
+  await mkdir(dir, { recursive: true });
+  await writeFile(file, text, 'utf8');
+  const bytes = Buffer.byteLength(text);
+  ctx.log(`${file}  ${bytes} bytes`);
+  ctx.log(`Exported ${data.days.length} days to ${file}`);
+  return { json: { dir, files: [{ file, bytes }] } };
+}
 
 async function run(ctx: Context): Promise<CommandResult> {
-  const dirText = ctx.args.string('dir');
-  if (dirText === undefined || dirText.length === 0 || dirText.includes('\0')) throw new UsageError('export needs --dir <path>');
+  const dir = resolveExportDir(ctx.args.string('dir'));
   if (ctx.dbPath === ':memory:') throw new CliError('there is nothing to export from an in-memory database');
-  const dir = resolve(dirText);
+  if (ctx.json) return exportDays(ctx, dir);
   const store = await ctx.store();
   await mkdir(dir, { recursive: true });
   const target = join(dir, DATABASE_NAME);
-  if (resolve(target) === resolve(ctx.dbPath)) throw new CliError('--dir must not be the folder that holds the live database');
+  if (resolve(target) === resolve(ctx.dbPath)) throw new CliError(LIVE_FOLDER);
 
   await rm(target, { force: true });
   await store.driver.run('VACUUM INTO ?', [target]);
@@ -51,8 +75,8 @@ async function run(ctx: Context): Promise<CommandResult> {
 
 export const exportCommand: Command = {
   name: 'export',
-  summary: 'Write a copy of the database and one CSV file per table',
-  usage: ['export --dir <path>'],
+  summary: 'Write the database and one CSV file per table; with --json only your days',
+  usage: ['export --dir <path>', 'export --json --dir <path>'],
   options: { dir: { type: 'string' } },
   bluetooth: false,
   run,
