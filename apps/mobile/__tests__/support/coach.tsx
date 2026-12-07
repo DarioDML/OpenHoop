@@ -1,4 +1,4 @@
-import type { CoachConversation, CoachMemoryNote, CoachMessage } from '@openhoop/core';
+import type { CoachConversation, CoachMemoryKind, CoachMemoryNote, CoachMessage } from '@openhoop/core';
 import type { ReactElement, ReactNode } from 'react';
 import { useSyncExternalStore } from 'react';
 
@@ -10,6 +10,8 @@ import type { AppData, Language } from '@/data/types';
 import type { GatedFetch } from '@/net/gate';
 
 import { withAppData } from './appData';
+
+const MEMORY_LIMITS: Readonly<Record<CoachMemoryKind, number>> = { note: 50, correction: 50, profile: 20, avoid: 20 };
 
 export const TEST_KEY = 'sk-ant-api03-TESTKEYabcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -57,11 +59,11 @@ export function memoryRepo(): MemoryRepo {
     async memory() {
       return notes;
     },
-    async addMemory(text, source, now) {
+    async addMemory(text, source, now, kind = 'note') {
       written.push(text);
-      if (notes.length >= 50) return null;
+      if (notes.filter((n) => n.kind === kind).length >= MEMORY_LIMITS[kind]) return null;
       const id = nextId++;
-      notes = [...notes, { id, text: text.trim(), source, createdAt: now, updatedAt: now }];
+      notes = [...notes, { id, text: text.trim(), source, kind, createdAt: now, updatedAt: now }];
       return id;
     },
     async updateMemory(id, text, now) {

@@ -3,12 +3,26 @@ import type { SqlDriver } from './store/types';
 export type CoachRole = 'user' | 'coach';
 export type CoachMemorySource = 'user' | 'coach';
 
+export const COACH_MEMORY_KINDS = ['note', 'profile', 'avoid', 'correction'] as const;
+export type CoachMemoryKind = (typeof COACH_MEMORY_KINDS)[number];
+
+export const COACH_MEMORY_LIMITS: Readonly<Record<CoachMemoryKind, number>> = {
+  note: 50,
+  correction: 50,
+  profile: 20,
+  avoid: 20,
+};
+
+export function isCoachMemoryKind(value: unknown): value is CoachMemoryKind {
+  return typeof value === 'string' && (COACH_MEMORY_KINDS as readonly string[]).includes(value);
+}
+
 export const COACH_LIMITS = {
   titleLength: 80,
   messageLength: 4000,
   chipsLength: 2000,
   memoryLength: 200,
-  memoryNotes: 50,
+  memoryNotes: COACH_MEMORY_LIMITS.note,
 } as const;
 
 export interface CoachConversation {
@@ -38,6 +52,7 @@ export interface CoachMemoryNote {
   id: number;
   text: string;
   source: CoachMemorySource;
+  kind: CoachMemoryKind;
   createdAt: number;
   updatedAt: number;
 }
@@ -68,7 +83,7 @@ function cleanChips(chips: string): string {
 
 type ConversationRow = { id: number; title: string; created_at: number; updated_at: number; message_count: number };
 type MessageRow = { id: number; conversation_id: number; role: string; text: string; chips: string; created_at: number };
-type MemoryRow = { id: number; text: string; source: string; created_at: number; updated_at: number };
+type MemoryRow = { id: number; text: string; source: string; kind: string; created_at: number; updated_at: number };
 
 function toRole(value: string): CoachRole {
   return value === 'coach' ? 'coach' : 'user';
@@ -147,22 +162,27 @@ export async function deleteCoachConversation(driver: SqlDriver, conversationId:
 }
 
 export async function listCoachMemory(driver: SqlDriver): Promise<CoachMemoryNote[]> {
-  const rows = await driver.all<MemoryRow>('SELECT id, text, source, created_at, updated_at FROM coach_memory ORDER BY id');
-  return rows.map((row) => ({
-    id: row.id,
-    text: row.text,
-    source: row.source === 'coach' ? 'coach' : 'user',
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+  const rows = await driver.all<MemoryRow>('SELECT id, text, source, kind, created_at, updated_at FROM coach_memory ORDER BY id');
+  return rows.map((row) => {
+    if (!isCoachMemoryKind(row.kind)) throw new CoachInputError('unknown coach memory kind in database');
+    return {
+      id: row.id,
+      text: row.text,
+      source: row.source === 'coach' ? 'coach' : 'user',
+      kind: row.kind,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  });
 }
 
-export async function addCoachMemory(driver: SqlDriver, text: string, source: CoachMemorySource, now: number): Promise<number | null> {
+export async function addCoachMemory(driver: SqlDriver, text: string, source: CoachMemorySource, now: number, kind: CoachMemoryKind = 'note'): Promise<number | null> {
+  if (!isCoachMemoryKind(kind)) throw new CoachInputError('unknown coach memory kind');
   const clean = cleanText(text, COACH_LIMITS.memoryLength);
   return driver.transaction(async (tx) => {
-    const count = await tx.all<{ n: number }>('SELECT COUNT(*) AS n FROM coach_memory');
-    if ((count[0]?.n ?? 0) >= COACH_LIMITS.memoryNotes) return null;
-    const result = await tx.run('INSERT INTO coach_memory (text, source, created_at, updated_at) VALUES (?, ?, ?, ?)', [clean, source, now, now]);
+    const count = await tx.all<{ n: number }>('SELECT COUNT(*) AS n FROM coach_memory WHERE kind = ?', [kind]);
+    if ((count[0]?.n ?? 0) >= COACH_MEMORY_LIMITS[kind]) return null;
+    const result = await tx.run('INSERT INTO coach_memory (text, source, kind, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [clean, source, kind, now, now]);
     return result.lastInsertRowid;
   });
 }
