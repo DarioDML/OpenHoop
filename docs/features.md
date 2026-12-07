@@ -64,6 +64,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Health Connect and Apple Health, per data type
 - Strava upload through your own API application
 - Export of the whole database and one CSV file per table; import of the official app's export for comparison
+- Your days as one JSON file on a computer, [for your own AI assistant](ai-assistant.md)
 - Home-screen widgets on Android and iPhone
 
 ## Languages
