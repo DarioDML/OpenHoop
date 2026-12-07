@@ -253,7 +253,7 @@ function useHeroValues(days: readonly DayRecord[], index: number) {
   const { t, language } = useT();
   const { userData, cycle } = useAppData();
   const day = days[index];
-  const aim = loadTargetsHidden(userData.pregnancyPrefs, cycle) ? null : aimAt(days, index);
+  const aim = loadTargetsHidden(userData.pregnancyPrefs, cycle) ? null : aimAt(days, index, userData);
   const yesterday = index > 0 ? days[index - 1] : undefined;
   const visible = day ? visibleReadiness(day) : null;
   const readiness = visible?.value ?? null;

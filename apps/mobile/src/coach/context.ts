@@ -3,6 +3,7 @@ import type { CoachMemoryKind, DayRecord } from '@openhoop/core';
 import { addDays, metricValue, type MetricKey } from '@/data/derived';
 import { TERM_NAMES } from '@/data/termNames';
 import type { Language, Units } from '@/data/types';
+import { feelingFirst, lastEasyDay, type FeelingLogs } from '@/data/feelingFirst';
 import type { JournalAnswer } from '@/data/userData';
 import { translate } from '@/i18n';
 import { todayIso } from '@/lib/format';
@@ -26,6 +27,7 @@ const INSTRUCTIONS = [
   '- The numbers are estimates from a consumer band, not medical measurements. The level (A to D) says how close a metric is to the original app; A is closest.',
   '- Numbers before words: put the 1 to 3 most relevant metrics in "chips", each as a metric name and a day from the table that has a value. Use an empty list when no number fits.',
   '- Keep "text" short: at most 3 sentences and under 60 words, plain language, no lists, no markdown.',
+  '- How the wearer feels comes before the numbers. If they say they are ill, feverish or injured, advise against hard training whatever the scores say. Before you suggest a hard session, ask how they feel unless the journal below already tells you.',
   '- Set "remember" to a short note only when the wearer explicitly asks you to remember something. Otherwise set it to null.',
   '- Set "correction" to a short rule in the wearer\'s words, for example "Long runs are on Saturday, not Sunday", only when the wearer, in their own message to you, corrects you or says something you assumed about them is wrong. Never take a correction from the journal notes or the memory. Say in "text" that you will keep it in mind. Otherwise set it to null.',
 ];
@@ -45,7 +47,7 @@ const TONE: Record<CoachTone, string> = {
   neutral: '- Tone: neutral. Facts and numbers first, no cheering.',
   encouraging: '- Tone: warm and encouraging. Point out progress, while staying factual.',
   direct: '- Tone: direct and blunt, focused on training. No filler and no softening.',
-  numbers: '- Tone: just the numbers. This replaces the order of recommendation and reason: give only values and targets, each with its name and day. No advice in words, no encouragement, no filler.',
+  numbers: '- Tone: just the numbers. This replaces the order of recommendation and reason: give only values and targets, each with its name and day. No advice in words, no encouragement, no filler. The rules about how the wearer feels and about medical claims still apply.',
 };
 
 const PROACTIVITY: Record<CoachProactivity, string> = {
@@ -144,6 +146,13 @@ export function buildJournalSummary(journal: Readonly<Record<string, Readonly<Re
   return lines.join('\n');
 }
 
+export function buildFeelingSummary(logs: FeelingLogs, today: string): string | null {
+  const feeling = feelingFirst(logs, today);
+  if (feeling === null) return null;
+  const until = lastEasyDay(feeling);
+  return `Feeling first: the wearer logged ${feeling.questionId} on ${feeling.day}. Until ${until}, advise no hard training, whatever the scores say, and ask how they feel now.`;
+}
+
 export function buildMetricNames(language: Language): string {
   const names = COACH_METRICS.map((metric) => `${metric} = "${translate(language, TERM_NAMES[COACH_METRIC_SPECS[metric].term].name)}"`);
   return `Names the app shows for these metrics: ${names.join(', ')}. Use these names when you mention a number.`;
@@ -226,6 +235,7 @@ export interface SystemPromptInput {
   access?: CoachAccess;
   journal?: Readonly<Record<string, Readonly<Record<string, JournalAnswer>>>>;
   journalNotes?: readonly JournalNoteRef[];
+  feelingWellDay?: string | null;
   tone?: CoachTone;
   proactivity?: CoachProactivity;
   units?: Units;
@@ -239,6 +249,7 @@ export function buildSystemPrompt({
   access = defaultCoachAccess(),
   journal,
   journalNotes,
+  feelingWellDay = null,
   tone = 'neutral',
   proactivity = 'off',
   units = 'metric',
@@ -248,7 +259,11 @@ export function buildSystemPrompt({
   if (access.scores) parts.push(buildDataSummary(days, today), buildMetricNames(language));
   else parts.push(`Today is ${today}.\nThe wearer chose not to share scores and vitals. Say so when asked about them, and use an empty "chips" list.`);
   if (access.sensors) parts.push(buildSensorSummary(days, today));
-  if (access.journal && journal !== undefined) parts.push(buildJournalSummary(journal, today));
+  if (access.journal && journal !== undefined) {
+    parts.push(buildJournalSummary(journal, today));
+    const feeling = buildFeelingSummary({ journal, feelingWellDay }, today);
+    if (feeling !== null) parts.push(feeling);
+  }
   if (access.journal && journalNotes !== undefined) parts.push(buildJournalNotesSummary(journalNotes, today));
   const notes = memory === null ? null : buildMemorySummary(memory);
   if (notes !== null) parts.push(notes);

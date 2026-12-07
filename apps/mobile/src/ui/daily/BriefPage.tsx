@@ -84,7 +84,7 @@ export function StatChips({ stats }: { stats: readonly BriefStat[] }) {
   );
 }
 
-export function PlanCard({ items, testID }: { items: readonly PlanItem[]; testID?: string }) {
+export function PlanCard({ items, testID, onWhy }: { items: readonly PlanItem[]; testID?: string; onWhy?: () => void }) {
   const { colors } = useTheme();
   return (
     <Card style={{ gap: spacing.xl, paddingVertical: spacing.xl }} testID={testID}>
@@ -94,7 +94,7 @@ export function PlanCard({ items, testID }: { items: readonly PlanItem[]; testID
           testID={`line-${item.id}`}
           accessibilityRole="button"
           accessibilityLabel={`${item.title}. ${item.reason}`}
-          onPress={() => openTab(item.href)}
+          onPress={() => (item.href === null ? onWhy?.() : openTab(item.href))}
           style={({ pressed }) => ({ flexDirection: 'row', gap: spacing.lg, opacity: pressed ? 0.8 : 1 })}>
           <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
             <AppText variant="bodyStrong" numeric>

@@ -66,6 +66,7 @@
   "plan.left.steps": "About {steps} steps a day from now on to reach your average.",
   "plan.left.todayHigh": "Your readiness is high today, so today suits a load day.",
   "plan.left.todayLow": "Your readiness is low today. Keep today light and use the days after.",
+  "plan.left.todayFeeling": "You logged “{question}” recently. Keep today light and use the days after.",
   "plan.left.daysLeft.one": "One day left after today.",
   "plan.left.daysLeft.other": "{count} days left after today.",
   "plan.left.lastDay": "Today is the last day of this plan week.",

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { router } from 'expo-router';
 import type { LocationObject } from 'expo-location';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import type { RoutePoint } from '@/data/route';
 import type { ActivityDraft } from '@/data/types';
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -203,7 +204,7 @@ describe('live GPS activity', () => {
     await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
     for (let i = 0; i < 5; i++) await act(async () => mockOnLocation?.(location(nowMs + i * 2000, i * 10)));
     const fixture = createFixtureDays(FIXTURE_NOW);
-    const aim = aimAt(fixture, fixture.length - 1);
+    const aim = aimAt(fixture, fixture.length - 1, NO_FEELING_LOGS);
     if (aim === null) throw new Error('the fixture has no load target');
     expect(screen.getByTestId('gps-buzz')).toHaveTextContent(new RegExp(`^Buzz at ${formatLoad(aim.low, 'en')}$`));
     expectLoadOnDisplayScale(textOf(screen.getByTestId('gps-buzz')));

@@ -3,13 +3,14 @@ import type { Href } from 'expo-router';
 
 import { addDays, baselineAt, percentFromBaseline, rangeStatus, visibleReadiness } from '@/data/derived';
 import { aimAt } from '@/data/loadDerived';
+import { FEELING_FIRST_DAYS, feelingFirst, type FeelingFirst, type FeelingLogs } from '@/data/feelingFirst';
 import { isWatchedHabit } from '@/data/eveningReview';
 import { compareBehaviour } from '@/data/healthDerived';
 import { activeQuestions } from '@/data/journalQuestions';
 import type { JournalAnswer } from '@/data/userData';
 import type { TranslationKey } from '@/i18n';
 import { readinessNightsLeft } from '@/data/progress';
-import { formatHm, formatMinutes, planBedtime } from '@/data/dailyDerived';
+import { formatHm, formatLongDay, formatMinutes, planBedtime } from '@/data/dailyDerived';
 import { tonightNeedS } from '@/data/sleepDerived';
 import type { TFunction } from '@/i18n/useT';
 import { readinessBand } from '@/ui/theme';
@@ -103,19 +104,33 @@ export function briefLines(t: TFunction, language: Language, days: readonly DayR
   return lines;
 }
 
+function feelingSentence(t: TFunction, feeling: FeelingFirst): string {
+  const what = t(feeling.phraseKey);
+  return feeling.daysAgo === 0 ? t('brief.sum.feelingToday', { what }) : t('brief.sum.feeling', { what, n: feeling.daysAgo, total: FEELING_FIRST_DAYS });
+}
+
+function feelingReason(t: TFunction, language: Language, feeling: FeelingFirst): string {
+  const what = t(feeling.phraseKey);
+  return feeling.daysAgo === 0
+    ? t('brief.plan.feelingReasonToday', { what, total: FEELING_FIRST_DAYS })
+    : t('brief.plan.feelingReason', { what, date: formatLongDay(feeling.day, language), n: feeling.daysAgo, total: FEELING_FIRST_DAYS });
+}
+
 /** The morning brief in whole sentences, so a preview never stops inside a number. */
-export function briefSummary(t: TFunction, language: Language, days: readonly DayRecord[], index: number, targetsHidden = false): string[] {
+export function briefSummary(t: TFunction, language: Language, days: readonly DayRecord[], index: number, logs: FeelingLogs, targetsHidden = false): string[] {
   const day = days[index];
   if (!day) return [];
   const sentences: string[] = [];
   const band = readinessBand(visibleReadiness(day).value);
   const nightsLeft = readinessNightsLeft(days, index);
-  if (band !== null) sentences.push(t(`brief.sum.${band}`));
+  const feeling = feelingFirst(logs, day.day);
+  if (feeling !== null) sentences.push(feelingSentence(t, feeling));
+  else if (band !== null) sentences.push(t(`brief.sum.${band}`));
   else if (nightsLeft !== null) sentences.push(nightsLeft === 1 ? t('brief.readinessHiddenOne') : t('brief.readinessHidden', { count: nightsLeft }));
   const asleep = day.sleep.asleepS;
   const need = day.sleep.need.value;
   if (asleep !== null) sentences.push(need === null ? t('brief.sleepOnly', { asleep: formatDuration(t, asleep) }) : t('brief.sum.sleep', { asleep: formatHm(asleep), need: formatHm(need) }));
-  const aim = targetsHidden ? null : aimAt(days, index);
+  const aim = targetsHidden ? null : aimAt(days, index, logs);
   const bed = tonightBedtime(days, index)?.bed ?? null;
   const low = aim === null ? null : formatLoad(aim.low, language);
   const high = aim === null ? null : formatLoad(aim.high, language);
@@ -131,7 +146,8 @@ export interface PlanItem {
   id: string;
   title: string;
   reason: string;
-  href: Href;
+  /** Null opens the sheet that explains an easy day. */
+  href: Href | null;
   pill: { label: string; tone: PlanTone } | null;
 }
 
@@ -185,7 +201,7 @@ export function morningPlan(
   language: Language,
   days: readonly DayRecord[],
   index: number,
-  journal: Record<string, Record<string, JournalAnswer>>,
+  logs: FeelingLogs,
   selectedQuestions: readonly string[] | null,
   targetsHidden = false,
 ): PlanItem[] {
@@ -197,15 +213,22 @@ export function morningPlan(
 
   const readinessText = text('readiness');
   const hrvText = text('hrv');
-  if (readinessText !== null || hrvText !== null) {
+  const feeling = feelingFirst(logs, day.day);
+  if (readinessText !== null || hrvText !== null || feeling !== null) {
     const readiness = visibleReadiness(day).value;
     const band = readinessText !== null && readiness !== null ? readinessBand(readiness) : null;
-    const target = targetsHidden ? null : aimAt(days, index);
+    const target = targetsHidden ? null : aimAt(days, index, logs);
+    const feelingText = feeling === null ? null : feelingReason(t, language, feeling);
     items.push({
-      id: readinessText !== null ? 'readiness' : 'hrv',
-      title: readinessText !== null ? readinessTitle(t, band) : t('brief.plan.hrv'),
-      reason: [readinessText, hrvText].filter((part): part is string => part !== null).join(' '),
-      href: readinessText !== null ? { pathname: '/training', params: { day: day.day, range: 'day' } } : { pathname: '/health/vital/[vital]', params: { vital: 'hrv', day: day.day } },
+      id: feeling !== null ? 'feeling' : readinessText !== null ? 'readiness' : 'hrv',
+      title: feeling !== null ? t('brief.plan.feeling') : readinessText !== null ? readinessTitle(t, band) : t('brief.plan.hrv'),
+      reason: [feelingText, readinessText, hrvText].filter((part): part is string => part !== null).join(' '),
+      href:
+        feeling !== null
+          ? null
+          : readinessText !== null
+            ? { pathname: '/training', params: { day: day.day, range: 'day' } }
+            : { pathname: '/health/vital/[vital]', params: { vital: 'hrv', day: day.day } },
       pill: target === null ? null : { label: t('brief.pill.load', { low: formatLoad(target.low, language), high: formatLoad(target.high, language) }), tone: 'info' },
     });
   }
@@ -240,7 +263,7 @@ export function morningPlan(
     });
   }
 
-  const habit = worstBehaviour(days.slice(0, index + 1), journal, selectedQuestions, day.day);
+  const habit = worstBehaviour(days.slice(0, index + 1), logs.journal, selectedQuestions, day.day);
   if (habit !== null) {
     const pct = formatNumber(Math.abs(habit.deltaPct), 0, language);
     items.push({

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { addDays, weekStart } from '@/data/derived';
 import { caloriesForDay } from '@/data/energyDerived';
 import { activeMinutesOf } from '@/data/healthspanDerived';
@@ -211,7 +212,7 @@ describe('Training tab, Day', () => {
   it('drops the distance to go from the header pill on a past day', async () => {
     const latest = lastDay();
     const index = days.length - 6;
-    const aim = aimAt(days, index);
+    const aim = aimAt(days, index, NO_FEELING_LOGS);
     const past = days[index];
     if (past === undefined || aim === null) throw new Error('fixture');
     const low = days.map((d, i) => (i === index ? { ...d, load: { ...d.load, value: Math.max(0.5, aim.low - 2), reason: null } } : d));
@@ -267,7 +268,7 @@ describe('Training tab, Week and longer', () => {
     const startIndex = days.findIndex((d) => d.day >= start);
     const week = days.slice(startIndex).filter((d) => d.day <= addDays(start, 6));
     const stats = periodStats(week);
-    const target = daysOnTarget(days, startIndex, startIndex + week.length);
+    const target = daysOnTarget(days, startIndex, startIndex + week.length, NO_FEELING_LOGS);
     expect(screen.getByTestId('trend-avg-value')).toHaveTextContent(String(toDisplayLoad(stats.load ?? 0)));
     expect(screen.getByTestId('trend-peak-value')).toHaveTextContent(String(toDisplayLoad(stats.peakLoad?.value ?? 0)));
     expect(screen.getByTestId('trend-ontarget-value')).toHaveTextContent(`${target.on}/${target.measured}`);
