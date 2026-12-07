@@ -45,6 +45,7 @@ export * from './vendorImport';
 export * from './sleepEdits';
 export * from './labResults';
 export * from './activities';
+export * from './plausibility';
 export * from './observedMax';
 export * from './coach';
 export * from './routes';

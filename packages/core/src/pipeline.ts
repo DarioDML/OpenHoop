@@ -31,6 +31,7 @@ import { sleepScores } from './day/sleepScores';
 import { daySummary } from './day/summary';
 import { packEventFromPacket, sampleFromPacket } from './mapping';
 import { observedMaxHr } from './observedMax';
+import { plausibleDay } from './plausibility';
 import { emptySignals, insertSignals, mergeSignals, signalRangeOf, signalsFromPacket } from './signals';
 import { applySleepEdits, editsTouching, measuredNight } from './sleepEdits';
 import type { MergedSleepPeriod } from './sleepEdits';
@@ -462,7 +463,7 @@ async function runDays(
   for (;;) {
     const firstIndex = await firstAffectedDay(ctx, from);
     if (firstIndex === null) return [];
-    const history = await store.listDays(deviceId, EARLIEST_DAY, formatDayIndex(firstIndex - 1));
+    const history = (await store.listDays(deviceId, EARLIEST_DAY, formatDayIndex(firstIndex - 1))).map(plausibleDay);
     if (history.length === 0 && from > range.first) {
       from = range.first;
       continue;
@@ -483,7 +484,7 @@ async function runDays(
         await store.replaceDay(record);
         await store.replaceSleepStages(deviceId, start, end, computed.stages);
       }
-      history.push(record);
+      history.push(plausibleDay(record));
       evictBefore(ctx, Math.min(end, localMidnight(index + 2, ctx.tz) - SCAN_BEFORE_S));
       out.push({ day: record.day, start, end, record, active, values: collector?.values() ?? {} });
     }

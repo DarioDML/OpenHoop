@@ -15,6 +15,7 @@ import {
   minuteMeans,
   parseStressDay,
   recoveryEvents,
+  spanProblem,
   succeed,
   zoneSeconds,
 } from '@openhoop/analytics';
@@ -116,7 +117,8 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
     const stored = parseStressDay(h.stress);
     return stored !== null && stored.algo === ALGO.stress ? stored.windows : [];
   });
-  const stress = dayStress(samples, { start, end, workouts, sleep: sleepSpans, activeThresholdBpm: activeThresholdBpm(rest, maxHr) }, stressHistory);
+  const plausible = workouts.filter((w) => spanProblem(w.start, w.end) === null);
+  const stress = dayStress(samples, { start, end, workouts: plausible, sleep: sleepSpans, activeThresholdBpm: activeThresholdBpm(rest, maxHr) }, stressHistory);
 
   return {
     load,
