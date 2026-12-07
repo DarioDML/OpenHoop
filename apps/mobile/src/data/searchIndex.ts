@@ -57,6 +57,7 @@ type PlainPath =
   | '/you/achievements'
   | '/you/accuracy'
   | '/you/data'
+  | '/you/history'
   | '/you/set-aside'
   | '/you/copy'
   | '/coach'
@@ -291,6 +292,7 @@ const PAGES: readonly PageSpec[] = [
   { id: 'achievements', label: 'profile.achievements', target: at('/you/achievements'), keywords: 'find.kw.achievements' },
   { id: 'accuracy', label: 'aboutx.accuracy.title', target: at('/you/accuracy'), keywords: 'find.kw.accuracy' },
   { id: 'data', label: 'set.importExport', target: at('/you/data'), keywords: 'find.kw.data' },
+  { id: 'history', label: 'history.title', target: at('/you/history'), keywords: 'find.kw.history' },
   { id: 'coach', label: 'coach.title', target: at('/coach'), keywords: 'find.kw.coach' },
   { id: 'glossary', label: 'terms.title', target: at('/settings/terms'), keywords: 'find.kw.glossary' },
 ];
@@ -386,6 +388,7 @@ const SETTING_PATHS: ReadonlySet<string> = new Set<FindPath>([
   '/you/achievements',
   '/you/accuracy',
   '/you/data',
+  '/you/history',
   '/you/set-aside',
   '/you/copy',
   '/strength',
