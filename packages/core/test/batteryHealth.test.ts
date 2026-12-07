@@ -104,6 +104,7 @@ describe('latestBatteryHealth', () => {
     await commit([{ t: T0, event: BOOT }], fragments(deviceId, T0 + 26, DUMP));
     expect(await latestBatteryHealth(store, deviceId)).toEqual({
       percent: 91,
+      estimated: false,
       fullChargeMah: 185.2,
       fullChargeAt: T0 + 26,
       cycleCount: 57,
@@ -116,6 +117,7 @@ describe('latestBatteryHealth', () => {
     await commit(reading(T0, 62.5, 180));
     expect(await latestBatteryHealth(store, deviceId)).toEqual({
       percent: null,
+      estimated: false,
       fullChargeMah: 180,
       fullChargeAt: T0,
       cycleCount: null,
@@ -126,7 +128,7 @@ describe('latestBatteryHealth', () => {
   it('keeps the boot percentage while newer reports agree with it within rounding', async () => {
     await commit([{ t: T0, event: BOOT }], fragments(deviceId, T0 + 26, DUMP));
     await commit([...reading(T0 + 3_600, 40.2, 185.2), ...reading(T0 + 7_200, 39.4, 184.9)]);
-    expect(await latestBatteryHealth(store, deviceId)).toMatchObject({ percent: 91, fullChargeAt: T0 + 7_200, cycleCount: 57, reportedAt: T0 + 26 });
+    expect(await latestBatteryHealth(store, deviceId)).toMatchObject({ percent: 91, estimated: false, fullChargeAt: T0 + 7_200, cycleCount: 57, reportedAt: T0 + 26 });
   });
 
   it('lowers the percentage when the band later reports a smaller full charge', async () => {
@@ -134,11 +136,33 @@ describe('latestBatteryHealth', () => {
     await commit([...reading(T0 + 86_400, 80, 176), ...reading(T0 + 90_000, 78, 176), ...reading(T0 + 93_600, 76, 176)]);
     expect(await latestBatteryHealth(store, deviceId)).toEqual({
       percent: 86,
+      estimated: true,
       fullChargeMah: 176,
       fullChargeAt: T0 + 93_600,
       cycleCount: 57,
       reportedAt: T0 + 26,
     });
+  });
+
+  it('treats a full charge within one percent of the boot figure as the same, and beyond it as a change', async () => {
+    await commit([{ t: T0, event: BOOT }], fragments(deviceId, T0 + 26, DUMP.replace('185.20 mAh', '200.00 mAh')));
+    await commit(reading(T0 + 3_600, 50, 198));
+    expect(await latestBatteryHealth(store, deviceId)).toMatchObject({ percent: 91, estimated: false, fullChargeMah: 198 });
+    await commit(reading(T0 + 7_200, 50, 196));
+    await commit(reading(T0 + 7_300, 50, 196));
+    await commit(reading(T0 + 7_400, 50, 196));
+    expect(await latestBatteryHealth(store, deviceId)).toMatchObject({ percent: 89, estimated: true, fullChargeMah: 196 });
+  });
+
+  it('never estimates more than 100 percent when the full charge grows', async () => {
+    await commit([{ t: T0, event: BOOT }], fragments(deviceId, T0 + 26, DUMP.replace('91 percent', '99 percent')));
+    await commit(reading(T0 + 3_600, 50, 195));
+    expect(await latestBatteryHealth(store, deviceId)).toMatchObject({ percent: 100, estimated: true, fullChargeMah: 195 });
+  });
+
+  it('ignores a report from the same second as the boot log', async () => {
+    await commit([{ t: T0, event: BOOT }, ...reading(T0 + 26, 50, 150)], fragments(deviceId, T0 + 26, DUMP));
+    expect(await latestBatteryHealth(store, deviceId)).toMatchObject({ percent: 91, estimated: false, fullChargeMah: 185.2, fullChargeAt: T0 + 26 });
   });
 
   it('ignores reports from before the boot log and levels too low to divide by', async () => {

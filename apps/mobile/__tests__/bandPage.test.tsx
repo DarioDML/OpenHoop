@@ -36,7 +36,7 @@ function fullDevice(): DeviceStatus {
       wear: { phase: 'on', since: NOW_S - 7_200 },
       charging: { charging: false, at: NOW_S - 600 },
       boot: { lastBootAt: NOW_S - 18_000, bootCount: 31, rebootReason: 0x1001, signalProcessingVersion: '12.0.6' },
-      battery: { percent: 91, fullChargeMah: 185.2, fullChargeAt: NOW_S - 600, cycleCount: 57, reportedAt: NOW_S - 18_000 },
+      battery: { percent: 91, estimated: false, fullChargeMah: 185.2, fullChargeAt: NOW_S - 600, cycleCount: 57, reportedAt: NOW_S - 18_000 },
     },
     lastSyncAt: NOW_S - 600,
     lastSyncCounts: { saved: 1_284, discarded: 0 },
@@ -106,19 +106,29 @@ describe('Band page', () => {
 
   it('counts a single charge cycle in the singular', async () => {
     const device = fullDevice();
-    const battery = { percent: 100, fullChargeMah: 203.6, fullChargeAt: NOW_S - 600, cycleCount: 1, reportedAt: NOW_S - 18_000 };
+    const battery = { percent: 100, estimated: false, fullChargeMah: 203.6, fullChargeAt: NOW_S - 600, cycleCount: 1, reportedAt: NOW_S - 18_000 };
     await render(withAppData(<BandScreen />, 'en', { device: { ...device, band: device.band === null ? null : { ...device.band, battery } } }));
     expect(within(screen.getByTestId('band-status-battery-health')).getByText('204 mAh on a full charge · 1 charge cycle at the last restart, 5 h ago')).toBeTruthy();
   });
 
   it('shows the full charge alone until the band has restarted once, and says why', async () => {
     const device = fullDevice();
-    const battery = { percent: null, fullChargeMah: 185.2, fullChargeAt: NOW_S - 600, cycleCount: null, reportedAt: null };
+    const battery = { percent: null, estimated: false, fullChargeMah: 185.2, fullChargeAt: NOW_S - 600, cycleCount: null, reportedAt: null };
     await render(withAppData(<BandScreen />, 'en', { device: { ...device, band: device.band === null ? null : { ...device.band, battery } } }));
     const row = within(screen.getByTestId('band-status-battery-health'));
     expect(row.getByText('185 mAh on a full charge')).toBeTruthy();
-    expect(row.getByText('The band gives a percentage and its charge cycles when it restarts. OpenHoop has not seen a restart yet.')).toBeTruthy();
+    expect(row.getByText('The band gives a percentage and its charge cycles in the log it writes when it restarts. OpenHoop has not read one yet.')).toBeTruthy();
     expect(row.queryByText(/% of its original capacity/)).toBeNull();
+  });
+
+  it('says so when the percentage is an estimate from a full charge that changed since the restart', async () => {
+    const device = fullDevice();
+    const battery = { percent: 86, estimated: true, fullChargeMah: 176, fullChargeAt: NOW_S - 600, cycleCount: 57, reportedAt: NOW_S - 18_000 };
+    await render(withAppData(<BandScreen />, 'en', { device: { ...device, band: device.band === null ? null : { ...device.band, battery } } }));
+    const row = within(screen.getByTestId('band-status-battery-health'));
+    expect(row.getByText('86% of its original capacity')).toBeTruthy();
+    expect(row.getByText("Estimated from the band's figure at its last restart and the full charge it reports now.")).toBeTruthy();
+    expect(row.queryByText(/The band's own measure/)).toBeNull();
   });
 
   it('says why the battery health is missing before the band sent it', async () => {

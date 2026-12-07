@@ -142,7 +142,7 @@ export function coverageData(): AppDataOverrides {
         wear: { phase: 'on', since: COVERAGE_NOW_S - 7200 },
         charging: { charging: false, at: COVERAGE_NOW_S - 600 },
         boot: { lastBootAt: COVERAGE_NOW_S - DAY_S, bootCount: 3, rebootReason: 0x1001, signalProcessingVersion: '1.0.0' },
-        battery: { percent: 94, fullChargeMah: 190, fullChargeAt: COVERAGE_NOW_S - 600, cycleCount: 21, reportedAt: COVERAGE_NOW_S - DAY_S },
+        battery: { percent: 94, estimated: false, fullChargeMah: 190, fullChargeAt: COVERAGE_NOW_S - 600, cycleCount: 21, reportedAt: COVERAGE_NOW_S - DAY_S },
       },
     },
     profile: { birthYear: 1990, maxHeartRate: 190 },

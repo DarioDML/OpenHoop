@@ -295,7 +295,7 @@ export default function BandScreen() {
             count: health.cycleCount,
             ago: formatAgo(t, nowS, health.reportedAt),
           });
-  const healthNote = health === null || health.percent === null ? undefined : t('bandPage.health.explain');
+  const healthNote = health === null || health.percent === null ? undefined : t(health.estimated ? 'bandPage.health.explainEstimated' : 'bandPage.health.explain');
   const signalUnit = t('bandPage.signal.unit');
   const signalValue = demo
     ? t('bandPage.signal.demo')

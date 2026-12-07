@@ -10,6 +10,7 @@ export interface HealthDump {
 
 export interface BatteryHealth {
   percent: number | null;
+  estimated: boolean;
   fullChargeMah: number;
   fullChargeAt: number;
   cycleCount: number | null;
@@ -97,11 +98,11 @@ export async function latestBatteryHealth(store: Store, deviceId: number): Promi
   const dump = await bootDump(store, deviceId);
   const gauged = await gaugedFullCharge(store, deviceId, dump?.at ?? Number.NEGATIVE_INFINITY);
   if (dump === null) {
-    return gauged === null ? null : { percent: null, fullChargeMah: gauged.mah, fullChargeAt: gauged.at, cycleCount: null, reportedAt: null };
+    return gauged === null ? null : { percent: null, estimated: false, fullChargeMah: gauged.mah, fullChargeAt: gauged.at, cycleCount: null, reportedAt: null };
   }
   const reported = { cycleCount: dump.cycleCount, reportedAt: dump.at };
-  if (gauged === null) return { percent: dump.stateOfHealthPercent, fullChargeMah: dump.fullChargeMah, fullChargeAt: dump.at, ...reported };
-  const ratio = gauged.mah / dump.fullChargeMah;
-  const percent = Math.abs(ratio - 1) <= SAME_CAPACITY ? dump.stateOfHealthPercent : Math.min(100, Math.round(dump.stateOfHealthPercent * ratio));
-  return { percent, fullChargeMah: gauged.mah, fullChargeAt: gauged.at, ...reported };
+  if (gauged === null) return { percent: dump.stateOfHealthPercent, estimated: false, fullChargeMah: dump.fullChargeMah, fullChargeAt: dump.at, ...reported };
+  const estimated = Math.abs(gauged.mah - dump.fullChargeMah) > dump.fullChargeMah * SAME_CAPACITY;
+  const percent = estimated ? Math.min(100, Math.round((dump.stateOfHealthPercent * gauged.mah) / dump.fullChargeMah)) : dump.stateOfHealthPercent;
+  return { percent, estimated, fullChargeMah: gauged.mah, fullChargeAt: gauged.at, ...reported };
 }
