@@ -22,13 +22,16 @@ const FUEL_GAUGE = 63;
 const BOOTS_LOOKED_AT = 3;
 const BOOT_LOG_BEFORE_S = 60;
 const BOOT_LOG_AFTER_S = 300;
-const READINGS_LOOKED_AT = 40;
+const READINGS_LOOKED_AT = 600;
 const READINGS_USED = 5;
 const MIN_SOC_PERCENT = 20;
 const MAX_FULL_CHARGE_MAH = 2_000;
 const SAME_CAPACITY = 0.01;
 
-const DUMP = /State of Health\s*->\s*(\d+)\s*percent\s*\n\s*Full Charge Capacity\s*->\s*(\d+(?:\.\d+)?)\s*mAh\s*\n\s*Cycle Count\s*->\s*(\d+)\s*cycle/;
+const BETWEEN_LINES = '[\\s\\S]{0,200}?';
+const DUMP = new RegExp(
+  ['State of Health\\s*->\\s*(\\d+)\\s*percent', 'Full Charge Capacity\\s*->\\s*(\\d+(?:\\.\\d+)?)\\s*mAh', 'Cycle Count\\s*->\\s*(\\d+)\\s*cycle'].join(BETWEEN_LINES),
+);
 
 export function parseHealthDump(text: string): HealthDump | null {
   const match = DUMP.exec(text);

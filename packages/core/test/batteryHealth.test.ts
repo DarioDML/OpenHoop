@@ -148,6 +148,18 @@ describe('latestBatteryHealth', () => {
     expect(await latestBatteryHealth(store, deviceId)).toMatchObject({ percent: 91, fullChargeMah: 185.2, fullChargeAt: T0 + 26 });
   });
 
+  it('keeps the last good capacity through a long stretch of low battery', async () => {
+    await commit([...reading(T0, 60, 180), ...reading(T0 + 600, 58, 180), ...reading(T0 + 1_200, 56, 180)]);
+    await commit(Array.from({ length: 60 }, (_, index) => reading(T0 + 2_000 + index * 30, 10, 180)).flat());
+    expect(await latestBatteryHealth(store, deviceId)).toMatchObject({ percent: null, fullChargeMah: 180, fullChargeAt: T0 + 1_200 });
+  });
+
+  it('reads a dump with another console line printed between its lines', async () => {
+    const interleaved = DUMP.replace('  Full Charge', ' 31, 1750: SUPERVISOR: SOC report: 40.20\n  Full Charge');
+    await commit([{ t: T0, event: BOOT }], fragments(deviceId, T0 + 26, interleaved));
+    expect(await latestBatteryHealth(store, deviceId)).toMatchObject({ percent: 91, fullChargeMah: 185.2, cycleCount: 57 });
+  });
+
   it('skips a boot whose log lost the dump and falls back to the boot before it', async () => {
     await commit([{ t: T0, event: BOOT }], fragments(deviceId, T0 + 26, DUMP));
     const broken = fragments(deviceId, T0 + 5_026, DUMP).filter((_, index) => index !== 2);
