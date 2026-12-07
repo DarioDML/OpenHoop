@@ -1,9 +1,10 @@
 import type { DayRecord } from '@openhoop/core';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { useAppData } from '@/data/context';
 import { visibleReadiness } from '@/data/derived';
 import { eventStatus } from '@/data/event';
+import { feelingFirst, type FeelingFirst } from '@/data/feelingFirst';
 import { readinessNightsLeft } from '@/data/progress';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -14,6 +15,7 @@ import { CoachAsk } from '@/ui/CoachAsk';
 import { BriefShell, PlanCard, StatChips, type BriefStat } from '@/ui/daily/BriefPage';
 import { morningPlan, morningQuestion } from '@/ui/daily/briefText';
 import { NoDataPage } from '@/ui/daily/bits';
+import { WhyEasySheet } from '@/ui/daily/WhyEasySheet';
 import { LevelNote } from '@/ui/LevelNote';
 import { ListRow } from '@/ui/ListGroup';
 import { PARITY } from '@/ui/parity';
@@ -45,6 +47,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
   const { days, userData, cycle } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
+  const [why, setWhy] = useState<FeelingFirst | null>(null);
   const index = days.length - 1;
   const day = days[index];
   if (!day) return <NoDataPage title={t('home.brief')} body={t('empty.body')} testID="brief-none" />;
@@ -81,7 +84,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
   ];
   const heading = userData.name ? t('home.goodMorningName', { name: userData.name }) : t('home.goodMorning');
   const countdown = eventStatus(userData.event, todayIso(new Date()));
-  const plan = morningPlan(t, language, days, index, userData.journal, userData.journalQuestions, loadTargetsHidden(userData.pregnancyPrefs, cycle), countdown);
+  const plan = morningPlan(t, language, days, index, userData, userData.journalQuestions, loadTargetsHidden(userData.pregnancyPrefs, cycle), countdown);
 
   return (
     <BriefShell switcher={switcher} testID="morning-brief" title={t('home.brief')} tint="community" icon="sun" iconColor={colors.gold} heading={heading} sub={<StatChips stats={stats} />}>
@@ -89,7 +92,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
         {t('brief.todaysPlan')}
       </AppText>
       {plan.length > 0 ? (
-        <PlanCard items={plan} testID="brief-plan" />
+        <PlanCard items={plan} testID="brief-plan" onWhy={() => setWhy(feelingFirst(userData, day.day))} />
       ) : (
         <Card>
           <AppText variant="body" muted>
@@ -100,6 +103,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
       <StoodOutRow days={days} index={index} />
       <CoachAsk question={morningQuestion(t, days, index)} testID="brief-ask" />
       <LevelNote level={PARITY.readiness} text={t('home.briefNote')} />
+      {why === null ? null : <WhyEasySheet feeling={why} days={days} index={index} onClose={() => setWhy(null)} />}
     </BriefShell>
   );
 }

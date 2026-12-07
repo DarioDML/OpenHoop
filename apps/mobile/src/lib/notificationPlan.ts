@@ -63,7 +63,7 @@ export function goalFacts(plan: WeeklyPlan | null, input: WeekInput): GoalFact[]
   const facts: GoalFact[] = [];
   for (const progress of week.goals) {
     const goal = ALERT_GOAL[progress.goal];
-    if (goal === undefined || progress.state !== 'met') continue;
+    if (goal === undefined || progress.state !== 'met' || progress.target === 0) continue;
     facts.push({ goal, week: week.start, count: progress.done, target: progress.target, scoreMin: progress.goal === 'sleepScore' ? plan.sleepScoreMin : null });
   }
   return facts;

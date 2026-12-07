@@ -82,8 +82,8 @@ describe('countdown in the morning brief', () => {
   });
 
   it('adds the line to the first plan item without adding an item', () => {
-    const plain = morningPlan(t('en'), 'en', days, index, {}, null);
-    const counted = morningPlan(t('en'), 'en', days, index, {}, null, false, eventStatus(event, '2027-02-28'));
+    const plain = morningPlan(t('en'), 'en', days, index, { journal: {}, feelingWellDay: null }, null);
+    const counted = morningPlan(t('en'), 'en', days, index, { journal: {}, feelingWellDay: null }, null, false, eventStatus(event, '2027-02-28'));
     expect(counted.map((item) => item.id)).toEqual(plain.map((item) => item.id));
     expect(counted[0]?.reason).toBe(`${plain[0]?.reason} 10 days to Spring run.`);
     expect(counted.slice(1)).toEqual(plain.slice(1));

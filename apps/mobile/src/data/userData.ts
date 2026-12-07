@@ -91,6 +91,8 @@ export interface UserData {
   notifications: NotificationPrefs;
   journalQuestions: string[] | null;
   journal: Record<string, Record<string, JournalAnswer>>;
+  /** The day "I feel well again" was pressed: logs up to it no longer make that day or a later one easy. */
+  feelingWellDay: string | null;
   weeklyPlan: WeeklyPlan | null;
   event: TrainingEvent | null;
   network: NetworkPrefs;
@@ -136,6 +138,7 @@ export function defaultUserData(): UserData {
     notifications: { enabled: false, morningDigest: true, syncProblems: true, goals: true, coachCheckins: false, appUpdates: true, quietStart: '22:00', quietEnd: '07:00' },
     journalQuestions: null,
     journal: {},
+    feelingWellDay: null,
     weeklyPlan: null,
     event: null,
     network: defaultNetworkPrefs(),
@@ -303,6 +306,7 @@ export function parseUserData(raw: string | null): UserData {
     },
     journalQuestions: Array.isArray(parsed.journalQuestions) ? stringList(parsed.journalQuestions, 40, 40).filter((id) => ID.test(id)) : null,
     journal: parseJournal(parsed.journal),
+    feelingWellDay: typeof parsed.feelingWellDay === 'string' && parseIsoDate(parsed.feelingWellDay) !== null ? parsed.feelingWellDay : null,
     weeklyPlan: parseWeeklyPlan(parsed.weeklyPlan),
     event: parseEvent(parsed.event),
     network: parseNetworkPrefs(parsed.network),

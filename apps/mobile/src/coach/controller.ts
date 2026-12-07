@@ -46,6 +46,7 @@ export interface SendContext {
   network: NetworkPrefs;
   journal?: Readonly<Record<string, Readonly<Record<string, JournalAnswer>>>>;
   event?: TrainingEvent | null;
+  feelingWellDay?: string | null;
 }
 
 export interface CheckInDraft {
@@ -71,6 +72,7 @@ export function promptFor(ctx: Omit<SendContext, 'network'>, memory: readonly Co
     access: ctx.prefs.access,
     journal: ctx.journal,
     event: ctx.event,
+    feelingWellDay: ctx.feelingWellDay,
     tone: ctx.prefs.tone,
     proactivity: effectiveProactivity(ctx.prefs),
   });

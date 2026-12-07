@@ -1,5 +1,6 @@
 import type { DayRecord } from '@openhoop/core';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultLoadBuzzPrefs, type LoadBuzzPrefs, type LoadBuzzThreshold } from '@/data/loadBuzz';
 import { LOAD_BUZZ_RETRY_MS, LoadBuzzRunner, type LoadBuzzDays } from '@/data/loadBuzzRunner';
@@ -44,6 +45,7 @@ function fake(days: DayRecord[], hold = false): Fake {
     connected: () => state.connected,
     syncing: () => state.syncing,
     days: () => state.days,
+    logs: () => NO_FEELING_LOGS,
     prefs: () => state.prefs,
     buzz: async (kind) => {
       buzzes.push(kind);
@@ -125,6 +127,7 @@ describe('LoadBuzzRunner', () => {
       connected: () => true,
       syncing: () => false,
       days: () => days,
+      logs: () => NO_FEELING_LOGS,
       prefs: () => f.state.prefs,
       buzz: () => {
         calls++;
@@ -154,7 +157,7 @@ describe('LoadBuzzRunner', () => {
 
   it('buzzes at the lower end of the target from the load so far', async () => {
     const list = withLoad(null);
-    const aim = aimAt(list, list.length - 1);
+    const aim = aimAt(list, list.length - 1, NO_FEELING_LOGS);
     const open = withLoad(null, (aim?.low ?? 0) + 0.1);
     const f = fake(open);
     f.state.prefs = { ...f.state.prefs, overTop: false };

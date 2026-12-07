@@ -66,6 +66,7 @@
   "plan.left.steps": "About {steps} steps a day from now on to reach your average.",
   "plan.left.todayHigh": "Your readiness is high today, so today suits a load day.",
   "plan.left.todayLow": "Your readiness is low today. Keep today light and use the days after.",
+  "plan.left.todayFeeling": "You logged “{question}” recently. Keep today light and use the days after.",
   "plan.left.daysLeft.one": "One day left after today.",
   "plan.left.daysLeft.other": "{count} days left after today.",
   "plan.left.lastDay": "Today is the last day of this plan week.",
@@ -254,7 +255,7 @@
   "plan.event.goal.hint": "A time, a distance or anything you like.",
   "plan.event.changes": "What it changes",
   "plan.event.changes.does": "A countdown here and one line in the morning brief, until the day itself.",
-  "plan.event.changes.not": "Your advice, Readiness, Load and goals stay as they are.",
+  "plan.event.changes.not": "Your advice, Readiness, Load and goals stay as they are. How you feel still comes first.",
   "plan.event.remove": "Remove event",
   "plan.event.remove.note": "Removes the name, date and goal. Your training data stays."
 }
