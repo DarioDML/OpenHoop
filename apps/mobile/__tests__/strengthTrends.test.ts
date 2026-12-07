@@ -1,5 +1,6 @@
 import type { StrengthSession } from '@openhoop/core';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import {
   monthStart,
   periodBuckets,
@@ -116,7 +117,7 @@ describe('period buckets', () => {
 });
 
 describe('weekly strength goal', () => {
-  const planInput = { days: [], sessions: SESSIONS, activities: [], steps: [], today: TODAY, nowS: NOW_S, tzOffsetS: 0 };
+  const planInput = { days: [], sessions: SESSIONS, activities: [], steps: [], logs: NO_FEELING_LOGS, today: TODAY, nowS: NOW_S, tzOffsetS: 0 };
 
   it('measures this week against the plan’s strength minutes', () => {
     const plan = { ...defaultPlan(null), goals: ['strength' as const], strengthMinutes: 150 };

@@ -184,6 +184,7 @@ const TERM_TARGET: Readonly<Record<TermId, Target>> = {
   workoutTrigger: on('/training', { range: 'day' }),
   zones: on('/training', { range: 'day' }),
   loadTarget: on('/training/target'),
+  easyDay: on('/training/target'),
   hrRecovery: on('/training/recovery'),
   steps: on('/training/steps'),
   cadence: on('/training/steps'),
@@ -233,6 +234,7 @@ const TERM_KEYWORDS: Readonly<Partial<Record<TermId, TranslationKey>>> = {
 
 const TERM_SPELLINGS: Readonly<Partial<Record<TermId, readonly string[]>>> = {
   loadTarget: ['belastingdoel'],
+  easyDay: ['rustdag'],
 };
 
 interface PageSpec {

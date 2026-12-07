@@ -206,6 +206,7 @@ function MetricDetail({ target, missing, focus, onClose }: Props & { focus: Deta
     calories: (d) => caloriesForDay(d, userData, weightKg, profile).estimate?.totalKcal ?? null,
     steps: (d) => stepsForDay(d, healthConnect.state.steps).steps,
     loadTargetsHidden: loadTargetsHidden(userData.pregnancyPrefs, cycle),
+    logs: userData,
   });
   const day = days[target.index];
   const epochs = day === undefined ? [] : (signals.epochs.get(day.day) ?? []);
