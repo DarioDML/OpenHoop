@@ -10,7 +10,7 @@ import { displayedZones } from '@/ui/ZoneBar';
 
 import { formatWeekday } from './activityDerived';
 import { formatHm, mainNightSpan, sleepEfficiency } from './dailyDerived';
-import type { Journal } from './journalTrends';
+import { NO_FEELING_LOGS, type FeelingLogs } from './feelingFirst';
 import { addDays, baselineAt, rangeStatus, shownLoad, visibleReadiness, type MetricKey, type RangeStatus } from './derived';
 import { aimAt, loadBandAt } from './loadDerived';
 import { eveningAwakeHr, sleepingAverage } from './nightHeartRate';
@@ -70,7 +70,7 @@ export interface DetailOptions {
   sleepStress?: ReadonlyMap<string, number | null>;
   nightMeanHr?: ReadonlyMap<string, number | null>;
   loadTargetsHidden?: boolean;
-  journal?: Journal;
+  logs?: FeelingLogs;
   current?: number;
 }
 
@@ -84,7 +84,7 @@ interface Context {
   sleepStress: ReadonlyMap<string, number | null>;
   nightMeanHr: ReadonlyMap<string, number | null>;
   loadTargetsHidden: boolean;
-  journal: Journal;
+  logs: FeelingLogs;
   days: readonly DayRecord[];
 }
 
@@ -236,7 +236,7 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
     },
     rangeKind: 'usual',
     targetDiffers: (days, index, band, ctx) => {
-      const aim = aimAt(days, index, ctx.journal);
+      const aim = aimAt(days, index, ctx.logs);
       if (aim === null) return false;
       const target = displayLoadRange(aim.low, aim.high);
       return target.low !== band.low || target.high !== band.high;
@@ -244,6 +244,7 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
     path: '/training',
   },
   loadTarget: NO_HISTORY('/training/target'),
+  easyDay: NO_HISTORY('/training/target'),
   loadTrend: NO_HISTORY('/training'),
   loadMaxHr: { of: (d) => d.loadMaxHr?.value ?? null, shape: 'int', unit: 'unit.bpm', path: '/training/target' },
   loadDose: { of: (d) => d.loadDose?.value ?? null, shape: 'int', unit: null, path: '/training/target' },
@@ -317,7 +318,7 @@ export function detailFor(term: TermId, days: readonly DayRecord[], index: numbe
     sleepStress: options.sleepStress ?? new Map(),
     nightMeanHr: options.nightMeanHr ?? new Map(),
     loadTargetsHidden: options.loadTargetsHidden ?? false,
-    journal: options.journal ?? {},
+    logs: options.logs ?? NO_FEELING_LOGS,
     days,
   };
   const spec = SPECS[term];

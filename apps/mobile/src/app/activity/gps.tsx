@@ -263,7 +263,7 @@ export default function GpsActivityScreen() {
               </View>
 
               <ZoneStrip zone={heartRate === null ? null : zone} testID="gps-zones" />
-              {targetsHidden ? null : <BuzzChip prefs={userData.loadBuzz} aim={aimAt(days, days.length - 1, userData.journal)} todayKey={unixToIsoDate(now, deviceTzOffsetS(new Date(now * 1000)))} testID="gps-buzz" />}
+              {targetsHidden ? null : <BuzzChip prefs={userData.loadBuzz} aim={aimAt(days, days.length - 1, userData)} todayKey={unixToIsoDate(now, deviceTzOffsetS(new Date(now * 1000)))} testID="gps-buzz" />}
 
               {lastSplits.length > 0 ? (
                 <View style={{ gap: spacing.sm }} testID="gps-splits">

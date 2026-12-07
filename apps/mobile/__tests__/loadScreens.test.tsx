@@ -3,6 +3,7 @@ import type { DayRecord } from '@openhoop/core';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { useAppData } from '@/data/context';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultLoadBuzzPrefs } from '@/data/loadBuzz';
@@ -76,7 +77,7 @@ beforeEach(() => {
 describe('Load screen', () => {
   it('shows the ring with the target range and how far there is to go', async () => {
     const list = withLoad(1);
-    const aim = aimAt(list, list.length - 1, {});
+    const aim = aimAt(list, list.length - 1, NO_FEELING_LOGS);
     expect(aim).not.toBeNull();
     await render(withAppData(<LoadScreen />, 'en', { days: list }, (list[list.length - 1]?.start ?? 0) + 12 * 3600));
     expect(screen.getByTestId('ring-load-detail-target')).toBeTruthy();
@@ -199,7 +200,7 @@ describe('Load target screen', () => {
 
   it('says when the target is reached or passed', async () => {
     const list = withLoad(20.9);
-    const aim = aimAt(list, list.length - 1, {});
+    const aim = aimAt(list, list.length - 1, NO_FEELING_LOGS);
     const view = await render(withAppData(<LoadTargetScreen />, 'en', { days: list }, todayClock(lastDay(list))));
     expect(screen.getByTestId('target-estimate')).toHaveTextContent("You went past the top of today's target of 33 to 46.");
     expect(screen.getByTestId('target-progress-percent')).toHaveTextContent('100%');
@@ -302,7 +303,7 @@ describe('Load trends screen', () => {
   it('draws load against readiness with a legend and four tiles', async () => {
     const week = days.slice(-7);
     const stats = periodStats(week);
-    const target = daysOnTarget(days, days.length - 7, days.length, {});
+    const target = daysOnTarget(days, days.length - 7, days.length, NO_FEELING_LOGS);
     await render(withAppData(<LoadTrendsScreen />));
     expect(screen.getByTestId('trend-chart').props.children).toBeTruthy();
     expect(screen.getByLabelText('Load and readiness over 7 days')).toBeTruthy();

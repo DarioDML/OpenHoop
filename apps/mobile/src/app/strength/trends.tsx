@@ -46,7 +46,7 @@ export default function StrengthTrendsScreen() {
   const [range, setRange] = useState<TrendRange>('1m');
   const today = days[days.length - 1]?.day ?? todayIso();
   const now = new Date(Date.now());
-  const input = planInputFor(days, strength.sessions, activities, [], today, now);
+  const input = planInputFor(days, strength.sessions, activities, [], userData, today, now);
   const buckets = periodBuckets(range, strength.sessions, today);
   const hasData = buckets.some((bucket) => bucket.sessions > 0);
   const bars = strengthMinuteBars(range, input);

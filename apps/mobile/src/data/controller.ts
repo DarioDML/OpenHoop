@@ -523,7 +523,7 @@ export class AppController {
     connected: () => this.conn !== null && this.conn.session.isConnected,
     syncing: () => this.syncRun !== null,
     days: () => this.snapshot.days,
-    journal: () => this.snapshot.userData.journal,
+    logs: () => this.snapshot.userData,
     prefs: () => (loadTargetsHidden(this.snapshot.userData.pregnancyPrefs, this.snapshot.cycle) ? { ...this.snapshot.userData.loadBuzz, atTarget: false, overTop: false } : this.snapshot.userData.loadBuzz),
     buzz: (kind) => this.bandActionSet.buzz(kind),
     save: (last) => this.updateUserData({ loadBuzz: { ...this.snapshot.userData.loadBuzz, ...last } }),
@@ -2135,7 +2135,7 @@ export class AppController {
         if (patch.backgroundSync !== undefined) this.applyBackgroundSchedule();
         if (refreshesNotifications(patch)) void this.refreshNotifications();
         if (updatesTurnedOn(network, next.network)) void this.checkForUpdate();
-        if (patch.widgetValues !== undefined || patch.pregnancyPrefs !== undefined) void this.refreshWidgets();
+        if (patch.widgetValues !== undefined || patch.pregnancyPrefs !== undefined || patch.feelingWellDay !== undefined) void this.refreshWidgets();
         if (patch.jetLagShiftAlarm !== undefined || (patch.jetLagPlan !== undefined && next.jetLagShiftAlarm)) void this.reapplyAlarm();
         return true;
       } catch (error) {
@@ -2690,7 +2690,7 @@ export class AppController {
             factsFor: digestFacts(this.snapshot.days, now, settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null),
             goals: goalFacts(
               userData.weeklyPlan,
-              planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, localDay(now), now),
+              planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
             ),
             lastSyncAt: this.lastSyncAt === null ? null : this.lastSyncAt * 1000,
             watchBand: settings.dataSource === 'band' && this.deviceRow !== null,

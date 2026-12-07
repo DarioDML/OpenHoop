@@ -42,7 +42,7 @@ export function useLoadToday(dayIndex?: number): LoadToday | null {
   const liveValue = isToday && live.active && live.dayLoad !== undefined && live.dayLoad !== null ? live.dayLoad : null;
   const value = liveValue ?? shown.value;
   const targetsHidden = loadTargetsHidden(userData.pregnancyPrefs, cycle);
-  const aim = targetsHidden ? null : aimAt(days, index, userData.journal);
+  const aim = targetsHidden ? null : aimAt(days, index, userData);
   const ref = referenceFor(days, profile, nowS, observedMaxHr, algoChoices);
   return {
     day,

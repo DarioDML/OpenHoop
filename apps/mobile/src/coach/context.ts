@@ -2,8 +2,7 @@ import type { DayRecord } from '@openhoop/core';
 
 import { addDays, metricValue, type MetricKey } from '@/data/derived';
 import type { Language, Units } from '@/data/types';
-import { feelingFirst, FEELING_FIRST_DAYS } from '@/data/feelingFirst';
-import type { Journal } from '@/data/journalTrends';
+import { feelingFirst, lastEasyDay, type FeelingLogs } from '@/data/feelingFirst';
 import type { JournalAnswer } from '@/data/userData';
 
 import { COACH_METRICS, COACH_METRIC_SPECS, coachMetricValue, coachShownValue } from './metrics';
@@ -136,10 +135,10 @@ export function buildJournalSummary(journal: Readonly<Record<string, Readonly<Re
   return lines.join('\n');
 }
 
-export function buildFeelingSummary(journal: Journal, today: string): string | null {
-  const feeling = feelingFirst(journal, today);
+export function buildFeelingSummary(logs: FeelingLogs, today: string): string | null {
+  const feeling = feelingFirst(logs, today);
   if (feeling === null) return null;
-  const until = addDays(feeling.day, FEELING_FIRST_DAYS - 1);
+  const until = lastEasyDay(feeling);
   return `Feeling first: the wearer logged ${feeling.questionId} on ${feeling.day}. Until ${until}, advise no hard training, whatever the scores say, and ask how they feel now.`;
 }
 
@@ -155,12 +154,13 @@ export interface SystemPromptInput {
   memory: readonly string[] | null;
   access?: CoachAccess;
   journal?: Readonly<Record<string, Readonly<Record<string, JournalAnswer>>>>;
+  feelingWellDay?: string | null;
   tone?: CoachTone;
   proactivity?: CoachProactivity;
   units?: Units;
 }
 
-export function buildSystemPrompt({ days, today, language, memory, access = defaultCoachAccess(), journal, tone = 'neutral', proactivity = 'off', units = 'metric' }: SystemPromptInput): string {
+export function buildSystemPrompt({ days, today, language, memory, access = defaultCoachAccess(), journal, feelingWellDay = null, tone = 'neutral', proactivity = 'off', units = 'metric' }: SystemPromptInput): string {
   const rules = [...INSTRUCTIONS, TONE[tone], PROACTIVITY[proactivity], REPLY_LANGUAGE[language], UNITS[units]];
   const parts = [rules.join('\n')];
   if (access.scores) parts.push(buildDataSummary(days, today));
@@ -168,7 +168,7 @@ export function buildSystemPrompt({ days, today, language, memory, access = defa
   if (access.sensors) parts.push(buildSensorSummary(days, today));
   if (access.journal && journal !== undefined) {
     parts.push(buildJournalSummary(journal, today));
-    const feeling = buildFeelingSummary(journal, today);
+    const feeling = buildFeelingSummary({ journal, feelingWellDay }, today);
     if (feeling !== null) parts.push(feeling);
   }
   const notes = memory === null ? null : buildMemorySummary(memory);

@@ -91,7 +91,7 @@ export function WeeklyReportBody({ days, today, thisWeek, sharing, onCloseShare 
   const now = new Date();
   const week =
     plan !== null && plan.goals.length > 0
-      ? planWeek(plan, { days, sessions: strength.sessions, activities, steps: mergeSteps(days, healthConnect.state.steps), today, nowS: Math.floor(now.getTime() / 1000), tzOffsetS: deviceTzOffsetS(now), closed: !thisWeek })
+      ? planWeek(plan, { days, sessions: strength.sessions, activities, steps: mergeSteps(days, healthConnect.state.steps), logs: userData, today, nowS: Math.floor(now.getTime() / 1000), tzOffsetS: deviceTzOffsetS(now), closed: !thisWeek })
       : null;
   const weekCaption = thisWeek ? t('plan.report.weekSoFar') : t('plan.report.thatWeek');
 

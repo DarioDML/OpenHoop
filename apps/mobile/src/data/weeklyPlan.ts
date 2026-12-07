@@ -8,8 +8,7 @@ import { displayLoadThreshold } from '@/lib/loadDisplay';
 
 import { LOAD_DAY_MIN, READINESS_HIGH, READINESS_LOW } from './activityDerived';
 import { addDays, visibleReadiness, weekdayIndex, weekStart } from './derived';
-import { feelingFirst } from './feelingFirst';
-import type { Journal } from './journalTrends';
+import { feelingFirst, type FeelingLogs } from './feelingFirst';
 import { finishedSessions } from './strength';
 
 export const PLAN_GOALS = ['loadDays', 'sleepScore', 'strength', 'steps'] as const;
@@ -165,6 +164,7 @@ export interface PlanInput {
   sessions: readonly StrengthSession[];
   activities: readonly ActivityRow[];
   steps: readonly StepsEntry[];
+  logs: FeelingLogs;
   today: string;
   nowS: number;
   tzOffsetS: number;
@@ -232,10 +232,16 @@ export function planWeek(plan: WeeklyPlan, input: PlanInput): PlanWeek {
         const value = day === undefined ? null : (day.load.value ?? day.loadSoFar ?? null);
         return value === null ? null : value >= LOAD_DAY_MIN;
       });
-      const dots = values.map((v, i) => dotFor(i, todayIndex, v, closed));
+      const easy = keys.map((k) => feelingFirst(input.logs, k) !== null);
+      const dots = values.map((v, i): DotState => {
+        if (easy[i] !== true) return dotFor(i, todayIndex, v, closed);
+        return i > todayIndex ? 'open' : 'none';
+      });
       const done = dots.filter((d) => d === 'hit').length;
-      const chances = remaining + (dots[todayIndex] === 'hit' ? 0 : todayChance);
-      return { goal, done, target: plan.loadDays, left: Math.max(0, plan.loadDays - done), state: countState(done, plan.loadDays, chances), dots, measured: values.filter((v) => v !== null).length };
+      const target = Math.max(0, plan.loadDays - easy.filter(Boolean).length);
+      const todayOpen = easy[todayIndex] !== true && dots[todayIndex] !== 'hit';
+      const chances = easy.slice(elapsed).filter((e) => !e).length + (todayOpen ? todayChance : 0);
+      return { goal, done, target, left: Math.max(0, target - done), state: countState(done, target, chances), dots, measured: values.filter((v) => v !== null).length };
     }
     if (goal === 'sleepScore') {
       const values = keys.map((k) => {
@@ -283,7 +289,7 @@ export interface AdviceLine {
   labels?: Record<string, TranslationKey>;
 }
 
-export function planAdvice(plan: WeeklyPlan, week: PlanWeek, today: DayRecord | null, journal: Journal): AdviceLine[] {
+export function planAdvice(plan: WeeklyPlan, week: PlanWeek, today: DayRecord | null, logs: FeelingLogs): AdviceLine[] {
   if (week.goals.length === 0) return [];
   if (week.goals.every((g) => g.state === 'met')) return [{ key: 'plan.left.allDone' }];
   const lines: AdviceLine[] = [];
@@ -301,7 +307,7 @@ export function planAdvice(plan: WeeklyPlan, week: PlanWeek, today: DayRecord | 
   }
   const load = week.goals.find((g) => g.goal === 'loadDays');
   const readiness = today === null ? null : visibleReadiness(today).value;
-  const feeling = today === null ? null : feelingFirst(journal, today.day);
+  const feeling = today === null ? null : feelingFirst(logs, today.day);
   if (load !== undefined && load.state === 'onTrack' && load.dots[week.elapsed - 1] !== 'hit' && feeling !== null) {
     lines.push({ key: 'plan.left.todayFeeling', labels: { question: feeling.labelKey } });
   } else if (load !== undefined && load.state === 'onTrack' && load.dots[week.elapsed - 1] !== 'hit' && readiness !== null) {

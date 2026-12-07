@@ -3,8 +3,7 @@ import type { ActivityRow, DayRecord, HourSteps, ObservedMaxHr } from '@openhoop
 import type { AlgoChoices } from '@openhoop/core/calculations';
 
 import { countedWorkouts } from './countedWorkouts';
-import { feelingFirst } from './feelingFirst';
-import type { Journal } from './journalTrends';
+import { feelingFirst, type FeelingLogs } from './feelingFirst';
 import { addDays, baselineAt, rangeStatus, visibleReadiness, weekStart, type Baseline, type RangeStatus } from './derived';
 import { activeLoadReference } from './profile';
 import { loadAimRange, type AimRange } from './readinessDerived';
@@ -23,10 +22,10 @@ export function loadBandAt(days: readonly DayRecord[], index: number): Baseline 
   return { ...baseline, low: Math.max(0, baseline.low), high: Math.min(LOAD_SCALE_MAX, baseline.high) };
 }
 
-export function aimAt(days: readonly DayRecord[], index: number, journal: Journal): AimRange | null {
+export function aimAt(days: readonly DayRecord[], index: number, logs: FeelingLogs): AimRange | null {
   const day = days[index];
   if (day === undefined) return null;
-  return loadAimRange(loadBandAt(days, index), visibleReadiness(day).value, feelingFirst(journal, day.day) !== null);
+  return loadAimRange(loadBandAt(days, index), visibleReadiness(day).value, feelingFirst(logs, day.day) !== null);
 }
 
 export interface LoadTargetView {
@@ -117,12 +116,12 @@ export interface TargetDays {
   measured: number;
 }
 
-export function daysOnTarget(days: readonly DayRecord[], from: number, to: number, journal: Journal): TargetDays {
+export function daysOnTarget(days: readonly DayRecord[], from: number, to: number, logs: FeelingLogs): TargetDays {
   let on = 0;
   let measured = 0;
   for (let i = Math.max(0, from); i < Math.min(days.length, to); i++) {
     const load = days[i]?.load.value ?? null;
-    const aim = aimAt(days, i, journal);
+    const aim = aimAt(days, i, logs);
     if (load === null || aim === null) continue;
     measured++;
     if (load >= aim.low && load <= aim.high) on++;

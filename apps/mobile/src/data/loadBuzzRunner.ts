@@ -1,7 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { shownLoad } from './derived';
-import type { Journal } from './journalTrends';
+import type { FeelingLogs } from './feelingFirst';
 import { loadBuzzDecision, type LoadBuzzDecision, type LoadBuzzPrefs, type LoadBuzzThreshold } from './loadBuzz';
 import { aimAt } from './loadDerived';
 
@@ -13,7 +13,7 @@ export interface LoadBuzzHost {
   connected(): boolean;
   syncing(): boolean;
   days(): readonly DayRecord[];
-  journal(): Journal;
+  logs(): FeelingLogs;
   prefs(): LoadBuzzPrefs;
   buzz(kind: LoadBuzzThreshold): Promise<boolean>;
   save(days: LoadBuzzDays): Promise<boolean>;
@@ -47,7 +47,7 @@ export class LoadBuzzRunner {
     const day = days[index];
     if (day === undefined) return Promise.resolve();
     const nowS = Math.floor(host.nowMs() / 1000);
-    const decision = loadBuzzDecision({ prefs: host.prefs(), load, aim: aimAt(days, index, host.journal()), day: day.day, nowS, tzOffsetS: host.tzOffsetS(nowS) });
+    const decision = loadBuzzDecision({ prefs: host.prefs(), load, aim: aimAt(days, index, host.logs()), day: day.day, nowS, tzOffsetS: host.tzOffsetS(nowS) });
     if (decision === null) return Promise.resolve();
     const run = this.attempt(decision).finally(() => {
       this.running = null;

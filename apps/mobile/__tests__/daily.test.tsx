@@ -3,6 +3,7 @@ import type { DayRecord } from '@openhoop/core';
 import type { ReactNode } from 'react';
 import { BackHandler } from 'react-native';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
 import { addDays } from '@/data/derived';
 import {
@@ -162,7 +163,7 @@ describe('dailyDerived', () => {
 
   it('reviews the evening from load, steps and today’s journal answers', () => {
     const index = days.length - 1;
-    const load = loadReview(days, index, {});
+    const load = loadReview(days, index, NO_FEELING_LOGS);
     expect(load?.value).toBe(last?.load.value);
     if (load !== null && load.low !== null && load.high !== null) {
       const expected = load.value < load.low ? 'below' : load.value > load.high ? 'above' : 'onTarget';
@@ -285,7 +286,7 @@ describe('Home', () => {
     const index = shown.length - 1;
     expect(briefLines(t, 'en', shown, index).find((line) => line.id === 'bedtime')?.text).toMatch(new RegExp(`^To get ${TONIGHT_HM} of sleep`));
     expect(tonightBedtime(shown, index)?.need).toBe(TONIGHT_HM);
-    expect(morningPlan(t, 'en', shown, index, {}, null).find((item) => item.id === 'bedtime')).toBeDefined();
+    expect(morningPlan(t, 'en', shown, index, NO_FEELING_LOGS, null).find((item) => item.id === 'bedtime')).toBeDefined();
   });
 
   it('the evening review shows tonight’s need, not last night’s', async () => {
@@ -565,12 +566,12 @@ describe('Home sub-screens', () => {
   it('builds the morning plan only from real values and flags a habit only when it was just logged and is not a good one', () => {
     const index = days.length - 1;
     const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params);
-    const plan = morningPlan(t, 'en', days, index, {}, null);
+    const plan = morningPlan(t, 'en', days, index, NO_FEELING_LOGS, null);
     expect(plan.map((item) => item.id)).toEqual(expect.arrayContaining(['readiness', 'sleep', 'bedtime']));
     expect(plan.every((item) => item.title.length > 0 && item.reason.length > 0)).toBe(true);
     expect(plan.find((item) => item.id === 'bedtime')?.pill).toEqual({ label: expect.stringMatching(/^Bedtime \d\d:\d\d$/), tone: 'purple' });
     expect(plan.some((item) => item.id === 'habit')).toBe(false);
-    expect(morningPlan(t, 'en', [], 0, {}, null)).toEqual([]);
+    expect(morningPlan(t, 'en', [], 0, NO_FEELING_LOGS, null)).toEqual([]);
 
     const recent = days.slice(-30);
     const values = recent.map((d) => d.readiness.value).filter((v): v is number => v !== null).sort((x, y) => x - y);
@@ -589,11 +590,11 @@ describe('Home sub-screens', () => {
     old[today] = { 'caffeine-late': false };
     old[addDays(today, -1)] = { 'caffeine-late': false };
     expect(loggedRecently(old, 'caffeine-late', today)).toBe(false);
-    expect(morningPlan(t, 'en', days, index, old, null).some((item) => item.id === 'habit')).toBe(false);
+    expect(morningPlan(t, 'en', days, index, { journal: old, feelingWellDay: null }, null).some((item) => item.id === 'habit')).toBe(false);
     const good = { ...linked('read-before-sleep'), [today]: { 'read-before-sleep': true } };
-    expect(morningPlan(t, 'en', days, index, good, ['read-before-sleep']).some((item) => item.id === 'habit')).toBe(false);
+    expect(morningPlan(t, 'en', days, index, { journal: good, feelingWellDay: null }, ['read-before-sleep']).some((item) => item.id === 'habit')).toBe(false);
     const fresh = { ...linked('caffeine-late'), [addDays(today, -1)]: { 'caffeine-late': true } };
-    expect(morningPlan(t, 'en', days, index, fresh, null).find((item) => item.id === 'habit')?.pill?.tone).toBe('warning');
+    expect(morningPlan(t, 'en', days, index, { journal: fresh, feelingWellDay: null }, null).find((item) => item.id === 'habit')?.pill?.tone).toBe('warning');
   });
 
   it('reviews the evening with key behaviours, wind-down tips and tonight', async () => {

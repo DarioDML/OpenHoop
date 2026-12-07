@@ -237,7 +237,7 @@ export function MorningBriefCard({ days, index }: DayProps) {
   const { colors } = useTheme();
   const { userData, cycle } = useAppData();
   const evening = briefSlot(new Date(), index === days.length - 1) === 'evening';
-  const summary = evening ? [] : briefSummary(t, language, days, index, userData.journal, loadTargetsHidden(userData.pregnancyPrefs, cycle));
+  const summary = evening ? [] : briefSummary(t, language, days, index, userData, loadTargetsHidden(userData.pregnancyPrefs, cycle));
   return (
     <Card
       href="/brief"
@@ -543,7 +543,7 @@ function GoalRow({ goal, plan }: { goal: GoalProgress; plan: WeeklyPlan }) {
   const { t, language } = useT();
   const { colors } = useTheme();
   const testID = GOAL_TEST_ID[goal.goal];
-  const met = goal.state === 'met';
+  const met = goal.state === 'met' && goal.target > 0;
   const fmt = (value: number): string => formatNumber(Math.round(value), 0, language);
   const compactSteps = (value: number): string => (value >= 1000 ? t('home.week.thousands', { value: formatNumber(value / 1000, 1, language) }) : fmt(value));
   const label =
@@ -585,7 +585,7 @@ export function WeekCard({ days, index }: DayProps) {
   const day = days[index];
   if (!day) return null;
   const plan = userData.weeklyPlan;
-  const input = planInputFor(days, strength.sessions, activities, healthConnect.state.steps, day.day, new Date());
+  const input = planInputFor(days, strength.sessions, activities, healthConnect.state.steps, userData, day.day, new Date());
 
   if (plan !== null && plan.goals.length === 0) {
     return (

@@ -45,7 +45,7 @@ export function WhySheet({ target, missing, onClose, onAbout }: Props): ReactEle
   const { colors } = useTheme();
   const text = whyText(t, language, missing);
   const { days, userData } = useAppData();
-  const content = detailFor(target.term, days, target.index, { journal: userData.journal });
+  const content = detailFor(target.term, days, target.index, { logs: userData });
   const href = detailHref(target, content);
   return (
     <Sheet visible onClose={onClose} title={text.title} subtitle={text.subtitle} testID="why-sheet">

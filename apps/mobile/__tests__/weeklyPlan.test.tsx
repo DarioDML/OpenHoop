@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { router } from 'expo-router';
 import type { ActivityRow, DayRecord, StrengthSession } from '@openhoop/core';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultUserData, parseUserData } from '@/data/userData';
 import {
@@ -40,7 +41,7 @@ const days = createFixtureDays(FIXTURE_NOW);
 const today = days[days.length - 1]?.day ?? '2026-11-25';
 
 function input(overrides: Partial<PlanInput> = {}): PlanInput {
-  return { days, sessions: [], activities: [], steps: [], today, nowS: FIXTURE_NOW.getTime() / 1000, tzOffsetS: 0, ...overrides };
+  return { days, sessions: [], activities: [], steps: [], logs: NO_FEELING_LOGS, today, nowS: FIXTURE_NOW.getTime() / 1000, tzOffsetS: 0, ...overrides };
 }
 
 function withScore(source: readonly DayRecord[], day: string, score: number): DayRecord[] {
@@ -174,16 +175,16 @@ describe('plan progress', () => {
     const week = planWeek(stepsPlan, input({ steps }));
     expect(week.goals[0]).toMatchObject({ done: 21000, target: 56000, left: 35000, state: 'onTrack' });
     expect(week.goals[0]?.dots.slice(0, 3)).toEqual(['hit', 'hit', 'partial']);
-    expect(planAdvice(stepsPlan, week, null, {})[0]).toEqual({ key: 'plan.left.steps', params: { steps: 7000 } });
+    expect(planAdvice(stepsPlan, week, null, NO_FEELING_LOGS)[0]).toEqual({ key: 'plan.left.steps', params: { steps: 7000 } });
   });
 
   it('gives plain advice for what is left', () => {
     const week = planWeek(plan, input());
-    const lines = planAdvice(plan, week, null, {});
+    const lines = planAdvice(plan, week, null, NO_FEELING_LOGS);
     expect(lines[lines.length - 1]).toEqual({ key: 'plan.left.daysLeft.other', params: { count: 4 } });
-    const sunday = planAdvice(plan, planWeek(plan, input({ today: '2026-11-29' })), null, {});
+    const sunday = planAdvice(plan, planWeek(plan, input({ today: '2026-11-29' })), null, NO_FEELING_LOGS);
     expect(sunday[sunday.length - 1]).toEqual({ key: 'plan.left.lastDay' });
-    const done = planAdvice(plan, { ...week, goals: week.goals.map((g) => ({ ...g, state: 'met' as const })) }, null, {});
+    const done = planAdvice(plan, { ...week, goals: week.goals.map((g) => ({ ...g, state: 'met' as const })) }, null, NO_FEELING_LOGS);
     expect(done).toEqual([{ key: 'plan.left.allDone' }]);
   });
 });
