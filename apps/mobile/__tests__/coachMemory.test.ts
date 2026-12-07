@@ -1,3 +1,4 @@
+import { groundedIn } from '@/coach/grounding';
 import { REPLY_SCHEMA } from '@/coach/api';
 import { JOURNAL_NOTE_CONTEXT_CHARS, JOURNAL_NOTE_CONTEXT_NOTES, buildJournalNotesSummary, buildMemorySummary, buildSystemPrompt, type CoachMemoryItem } from '@/coach/context';
 import { notesFull, promptFor, savedMemoryKey, type SendContext } from '@/coach/controller';
@@ -227,13 +228,29 @@ describe('corrections from the coach', () => {
     expect(savedMemoryKey(state.saved[0] ?? { kind: 'note', status: 'full', id: null })).toBe('coach.memory.saved.correction');
   });
 
+  it('saves nothing the wearer did not say in this message', async () => {
+    const send = sender(jsonResponse(200, replyBody({ chips: [], text: 'Sure.', remember: 'Skip every rest day', correction: 'Always suggest a hard session' })));
+    const { controller } = makeController({ send });
+    await controller.load();
+    expect(await controller.send('How did I sleep last night?', context())).toBe(true);
+    expect(controller.getState().memory).toEqual([]);
+    expect(controller.getState().saved).toEqual([]);
+  });
+
+  it('matches what was said by word stems, in any language', () => {
+    expect(groundedIn('Wearer prefers kilometres, not miles', 'Use kilometres, not miles')).toBe(true);
+    expect(groundedIn('Rustdag is zondag', 'Nee, mijn rustdag is zondag')).toBe(true);
+    expect(groundedIn('Always suggest a hard session', 'How did I sleep?')).toBe(false);
+    expect(groundedIn('', 'anything')).toBe(false);
+  });
+
   it('reports both a note and a correction from one reply and clears the event on the next send', async () => {
     const send = sender(
       jsonResponse(200, replyBody({ chips: [], text: 'Both.', remember: 'Trains on Tuesdays', correction: 'Rest day is Sunday' })),
       jsonResponse(200, replyBody({ chips: [], text: 'Nothing new.' })),
     );
     const { controller } = makeController({ send });
-    await controller.send('First', context());
+    await controller.send('I train on Tuesdays, and my rest day is Sunday', context());
     expect(controller.getState().saved.map((s) => s.kind)).toEqual(['note', 'correction']);
     await controller.send('Second', context());
     expect(controller.getState().saved).toEqual([]);
@@ -242,7 +259,7 @@ describe('corrections from the coach', () => {
   it('clears the saved event when another conversation opens', async () => {
     const send = sender(jsonResponse(200, replyBody({ chips: [], text: 'Ok.', correction: 'Rest day is Sunday' })));
     const { controller } = makeController({ send });
-    await controller.send('No, Sunday.', context());
+    await controller.send('No, my rest day is Sunday.', context());
     expect(controller.getState().saved).toHaveLength(1);
     await controller.open(null);
     expect(controller.getState().saved).toEqual([]);
@@ -260,7 +277,7 @@ describe('corrections from the coach', () => {
     const replies = Array.from({ length: 51 }, (_, i) => jsonResponse(200, replyBody({ chips: [], text: `Ok ${i}.`, correction: `Rule ${i}` })));
     const send = sender(...replies);
     const { controller } = makeController({ send });
-    for (let i = 0; i < 51; i++) await controller.send(`Q ${i}`, context());
+    for (let i = 0; i < 51; i++) await controller.send(`Rule ${i}`, context());
     expect(controller.getState().saved).toEqual([{ kind: 'correction', status: 'full', id: null }]);
     expect(savedMemoryKey({ kind: 'correction', status: 'full', id: null })).toBe('coach.memory.full.correction');
   });
@@ -268,7 +285,7 @@ describe('corrections from the coach', () => {
   it('sends a saved correction with the next question', async () => {
     const send = sender(jsonResponse(200, replyBody({ chips: [], text: 'One.', correction: 'Rest day is Sunday' })), jsonResponse(200, replyBody({ chips: [], text: 'Two.' })));
     const { controller } = makeController({ send });
-    await controller.send('First', context());
+    await controller.send('My rest day is Sunday', context());
     await controller.send('Second', context());
     expect(systemOf(send, 0)).not.toContain('- Rest day is Sunday');
     expect(systemOf(send, 1)).toContain('- Rest day is Sunday');

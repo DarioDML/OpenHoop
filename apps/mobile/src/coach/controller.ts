@@ -7,6 +7,7 @@ import { featureEnabled, type NetworkPrefs } from '@/net/features';
 import type { GatedFetch } from '@/net/gate';
 
 import { requestCoachReply, type CoachErrorKind, type CoachTurn } from './api';
+import { groundedIn } from './grounding';
 import { buildSystemPrompt, type JournalNoteRef } from './context';
 import type { KeyStore } from './keyStore';
 import { effectiveProactivity, type CheckInReplyKind, type CoachPrefs } from './prefs';
@@ -235,9 +236,9 @@ export class CoachController {
             ['note', reply.remember],
             ['correction', reply.correction],
           ];
-          for (const [kind, text] of requested) {
-            if (text === null) continue;
-            const savedId = await this.deps.repo.addMemory(text, 'coach', now, kind);
+          for (const [kind, memoryText] of requested) {
+            if (memoryText === null || !groundedIn(memoryText, text)) continue;
+            const savedId = await this.deps.repo.addMemory(memoryText, 'coach', now, kind);
             saved.push({ kind, status: savedId === null ? 'full' : 'saved', id: savedId });
           }
         }
