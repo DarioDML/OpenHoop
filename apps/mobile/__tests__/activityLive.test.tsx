@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { CANDIDATE_ALGO } from '@openhoop/analytics';
 
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { aimAt } from '@/data/loadDerived';
 import { defaultUserData } from '@/data/userData';
@@ -111,7 +112,7 @@ describe('live HUD', () => {
     const todayKey = unixToIsoDate(Math.floor(FIXTURE_NOW.getTime() / 1000), deviceTzOffsetS(FIXTURE_NOW));
     const on = { atTarget: true, overTop: false, lastTarget: null, lastTop: null };
     const view = await render(withAppData(<LiveActivityScreen />, 'en', { live: liveAt(120, 1), userData: { ...defaultUserData(), loadBuzz: on } }));
-    const aim = aimAt(fixtureDays, fixtureDays.length - 1);
+    const aim = aimAt(fixtureDays, fixtureDays.length - 1, NO_FEELING_LOGS);
     if (aim === null) throw new Error('the fixture has no load target');
     const low = formatLoad(aim.low, 'en');
     expect(await screen.findByTestId('live-buzz')).toHaveTextContent(new RegExp(`^Buzz at ${low}$`));

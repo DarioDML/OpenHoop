@@ -1,3 +1,4 @@
+import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { parseNotificationState, serializeNotificationState } from '@/data/notificationState';
 import { defaultUserData, parseUserData, type NotificationPrefs } from '@/data/userData';
 import {
@@ -229,7 +230,7 @@ describe('weekly goal alerts', () => {
   it('builds goal facts from the plan week, only for switched-on goals that are met', () => {
     const now = new Date('2026-11-25T12:00:00Z');
     const days = createFixtureDays(now);
-    const week = { days, sessions: [], activities: [], steps: [], today: '2026-11-25', nowS: Math.floor(now.getTime() / 1000), tzOffsetS: 0 };
+    const week = { days, sessions: [], activities: [], steps: [], logs: NO_FEELING_LOGS, today: '2026-11-25', nowS: Math.floor(now.getTime() / 1000), tzOffsetS: 0 };
     expect(goalFacts(null, week)).toEqual([]);
     const plan = { ...defaultPlan(null), goals: ['loadDays' as const, 'sleepScore' as const, 'steps' as const], loadDays: 1, sleepNights: 1, sleepScoreMin: 50, steps: 1000 };
     const progress = planWeek(plan, week).goals;

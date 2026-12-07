@@ -52,7 +52,7 @@ export default function LiveActivityScreen() {
   const zone = hud.zone;
   const zoneColor = zone !== null && zone > 0 ? colors.zones[zone - 1] : undefined;
   const targetsHidden = loadTargetsHidden(userData.pregnancyPrefs, cycle);
-  const aim = targetsHidden ? null : aimAt(days, days.length - 1);
+  const aim = targetsHidden ? null : aimAt(days, days.length - 1, userData);
   const status = loadTargetView(hud.projectedDayLoad, aim)?.status ?? null;
   const calories = caloriesForActivity(hud.activeMinutes, session.startedAt ?? now, userData, weightKg, profile);
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);

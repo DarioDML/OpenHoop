@@ -81,6 +81,7 @@ export function PlanGoals({ days, today, thisWeek }: Props): ReactElement {
     sessions: strength.sessions,
     activities,
     steps: mergeSteps(days, healthConnect.state.steps),
+    logs: userData,
     today,
     nowS: Math.floor(now.getTime() / 1000),
     tzOffsetS: deviceTzOffsetS(now),
@@ -88,7 +89,7 @@ export function PlanGoals({ days, today, thisWeek }: Props): ReactElement {
   });
   const fmt = (value: number): string => formatNumber(value, 0, language);
   const latest = days[days.length - 1] ?? null;
-  const advice = plan === null || !thisWeek ? [] : planAdvice(plan, week, latest);
+  const advice = plan === null || !thisWeek ? [] : planAdvice(plan, week, latest, userData);
   const hasGoals = plan !== null && plan.goals.length > 0;
 
   return (
@@ -177,7 +178,7 @@ export function PlanGoals({ days, today, thisWeek }: Props): ReactElement {
                 <CardHeader title={t('plan.whatsLeft')} />
                 {advice.map((line, i) => (
                   <AppText key={`${line.key}-${i}`} variant="body" color={colors.textSoft}>
-                    {t(line.key, line.params)}
+                    {t(line.key, { ...line.params, ...Object.fromEntries(Object.entries(line.labels ?? {}).map(([name, key]) => [name, t(key)])) })}
                   </AppText>
                 ))}
               </Card>

@@ -38,7 +38,7 @@ export default function CoachSettingsScreen() {
   const prefs = userData.coach;
   const networkOn = featureEnabled(userData.network, 'coach');
   const proactivity = effectiveProactivity(prefs);
-  const sees = promptFor({ days, today: todayIso(new Date()), language, units: settings.units, prefs, journal: userData.journal }, state.memory);
+  const sees = promptFor({ days, today: todayIso(new Date()), language, units: settings.units, prefs, journal: userData.journal, feelingWellDay: userData.feelingWellDay }, state.memory);
 
   const savePrefs = (next: CoachPrefs): void => {
     void updateUserData({ coach: next });

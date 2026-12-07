@@ -44,6 +44,7 @@ export interface SendContext {
   prefs: CoachPrefs;
   network: NetworkPrefs;
   journal?: Readonly<Record<string, Readonly<Record<string, JournalAnswer>>>>;
+  feelingWellDay?: string | null;
 }
 
 export interface CheckInDraft {
@@ -68,6 +69,7 @@ export function promptFor(ctx: Omit<SendContext, 'network'>, memory: readonly Co
     memory: ctx.prefs.memory ? memory.map((note) => note.text) : null,
     access: ctx.prefs.access,
     journal: ctx.journal,
+    feelingWellDay: ctx.feelingWellDay,
     tone: ctx.prefs.tone,
     proactivity: effectiveProactivity(ctx.prefs),
   });
