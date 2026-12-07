@@ -30,8 +30,9 @@ export const REPLY_SCHEMA: Json = {
     },
     text: { type: 'string' },
     remember: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    correction: { anyOf: [{ type: 'string' }, { type: 'null' }] },
   },
-  required: ['chips', 'text', 'remember'],
+  required: ['chips', 'text', 'remember', 'correction'],
   additionalProperties: false,
 };
 

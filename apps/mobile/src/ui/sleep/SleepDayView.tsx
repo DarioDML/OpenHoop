@@ -47,6 +47,7 @@ import { Num } from '@/ui/Num';
 import { PARITY } from '@/ui/parity';
 import { RingTickLine, ScoreRing } from '@/ui/ScoreRing';
 import { SleepTimeline } from '@/ui/SleepTimeline';
+import { SleepAsideRows } from '@/ui/setAside/SetAsideRows';
 import { StageCard } from '@/ui/StageCard';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
@@ -234,6 +235,7 @@ function NightTotals({ day, index }: { day: DayRecord; index: number }): ReactEl
 function YourNight({ day, index }: { day: DayRecord; index: number }): ReactElement {
   const { t } = useT();
   const main = mainPeriod(day);
+  const nightAside = day.sleep.asidePeriods?.some((period) => !period.nap) === true;
   return (
     <Card testID="card-timeline" style={{ gap: spacing.md }}>
       <CardHeader title={t('sleep.timeline')} />
@@ -243,7 +245,7 @@ function YourNight({ day, index }: { day: DayRecord; index: number }): ReactElem
           {main !== null ? <Milestones period={main} tzOffsetS={day.tzOffsetS} /> : null}
           <NapSources day={day} />
         </>
-      ) : (
+      ) : nightAside ? null : (
         <AppText variant="body" muted testID="timeline-none">
           {t('sleep.noPeriods')}
         </AppText>
@@ -555,6 +557,7 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
   return (
     <>
       <FlagNotice flags={day.flags} />
+      <SleepAsideRows days={[day]} />
 
       <AppText variant="section" accessibilityRole="header">
         {t('sleepx.contributors')}

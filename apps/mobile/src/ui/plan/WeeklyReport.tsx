@@ -25,6 +25,7 @@ import { GridTile, StatGrid } from '../StatGrid';
 import { readinessColor, spacing, useTheme } from '../theme';
 import { formatDayRange } from './goals';
 import { ChangeRows, LoadDaysCard, tooFewText } from './reportParts';
+import { SetAsideDays } from './SetAsideDays';
 import { ReportShareSheet } from './ReportShareSheet';
 import { ScatterChart } from './ScatterChart';
 
@@ -188,6 +189,7 @@ export function WeeklyReportBody({ days, today, thisWeek, sharing, onCloseShare 
           <LoadDaysCard stats={cur} total={current.length} />
         </>
       )}
+      <SetAsideDays days={current} />
       <AppText variant="caption" muted>
         {t('plan.report.note')}
       </AppText>

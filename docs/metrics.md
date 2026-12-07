@@ -48,3 +48,7 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | [VO₂ max, healthspan, body age](metrics/healthspan.md) | C | Heart rate ratio; pillars; effective age; fitness age and Phenotypic Age | `healthspan.ts`, `effectiveAge.ts`, `bodyAge.ts` | Uth 2004, Nes 2011, Molina-Garcia 2022, Loe 2013, Levine 2018, Spiegelhalter 2016, Yin 2017, Windred 2024, Paluch 2022, Arem 2015, Momma 2022, Zhang 2016 |
 
 "Reference project" is `wearable5.0` (see [third-party notices](../THIRD_PARTY_NOTICES.md)). Sleep need, Sleep score and Load rest on constants fitted on **one** wearer. Sleep stages were validated on 31 people with another watch, and their beat part on finger pulse and ECG recordings, not on this band.
+
+## Values that cannot be right
+
+A stored value that cannot be right is set aside: a workout or activity longer than 24 hours or that ends before it starts, a sleep period longer than 20 hours, or a heart-rate summary outside 25 to 230 bpm. It stays stored but does not count in scores, baselines or totals, and the day says why instead of showing it (`plausibility.ts`, `packages/core/src/plausibility.ts`; own design, see [Evidence](evidence.md#values-that-cannot-be-right)). You › Privacy and data lists them. A workout or night can be fixed or deleted, but none can be marked as real.

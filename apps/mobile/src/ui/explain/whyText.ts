@@ -1,7 +1,7 @@
 import { LOAD_MIN_VALID_MINUTES } from '@openhoop/analytics';
 
 import { formatWeekday } from '@/data/activityDerived';
-import type { MissingExplanation } from '@/data/explainMissing';
+import { setAsideText, type MissingExplanation } from '@/data/explainMissing';
 import { remaining, type BuildingTerm, type Progress } from '@/data/progress';
 import { TERMS } from '@/data/terms';
 import type { Language } from '@/data/types';
@@ -13,7 +13,7 @@ import type { IconName } from '@/ui/Icon';
 export type WhyTone = 'positive' | 'pink' | 'info' | 'warning' | 'neutral';
 
 export interface WhyRow {
-  id: 'band' | 'cause' | 'source' | 'next' | 'expected';
+  id: 'band' | 'cause' | 'source' | 'next' | 'expected' | 'aside';
   icon: IconName;
   tone: WhyTone;
   title: string;
@@ -133,7 +133,17 @@ function subtitleFor(t: TFunction, language: Language, expl: MissingExplanation)
   }
 }
 
+function asideRows(t: TFunction, expl: MissingExplanation): WhyRow[] {
+  return expl.setAside.map((item) => {
+    const text = setAsideText(item);
+    const what = t(text.what);
+    const title = item.kind === 'heart-rate' ? `${what}: ${Math.round(item.value)} ${t('unit.bpm')}` : what;
+    return row('aside', 'alert', 'warning', title, t(text.why, text.params));
+  });
+}
+
 function causeRows(t: TFunction, language: Language, expl: MissingExplanation): WhyRow[] {
+  if (expl.setAside.length > 0) return asideRows(t, expl);
   switch (expl.kind) {
     case 'needs-nights':
       return needsNightsRows(t, language, expl);

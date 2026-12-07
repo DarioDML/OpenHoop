@@ -1,4 +1,4 @@
-import { ALGO, CANDIDATE_ALGO, LOAD_MIN_VALID_MINUTES } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, LOAD_MIN_VALID_MINUTES, PLAUSIBLE_HR_MAX_BPM, PLAUSIBLE_HR_MIN_BPM, PLAUSIBLE_SLEEP_MAX_S, PLAUSIBLE_SPAN_MAX_S } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 
 import { isTranslationKey, type TranslationKey } from '@/i18n';
@@ -9,7 +9,7 @@ import type { ParityLevel } from './types';
 
 export { TERM_IDS, isTermId, termName, type TermId } from './termNames';
 
-export type TermCategory = 'recovery' | 'sleep' | 'effort';
+export type TermCategory = 'recovery' | 'sleep' | 'effort' | 'coach';
 
 export interface TermList {
   title: TranslationKey;
@@ -69,6 +69,15 @@ const TEMP_LISTS: readonly [TermList, TermList] = [
   { title: 'explain.list.coolerWith', items: 'term.skinTemp.cooler' },
 ];
 
+const COACH_PROFILE_POINTS: readonly TermPoint[] = [
+  { title: 'term.coachProfile.point1.title', body: 'term.coachProfile.point1.body' },
+  { title: 'term.coachProfile.point2.title', body: 'term.coachProfile.point2.body' },
+];
+const COACH_CORRECTION_POINTS: readonly TermPoint[] = [
+  { title: 'term.coachCorrection.point1.title', body: 'term.coachCorrection.point1.body' },
+  { title: 'term.coachCorrection.point2.title', body: 'term.coachCorrection.point2.body' },
+];
+
 export const TERMS: Readonly<Record<TermId, TermSpec>> = {
   readiness: { id: 'readiness', category: 'recovery', window: 'night', ...TERM_NAMES.readiness, hint: null, body: 'term.readiness.body', method: 'explain.method.own', level: PARITY.readiness, lists: null, algo: (d) => d?.readiness.algo ?? ALGO.readiness },
   hrv: { id: 'hrv', category: 'recovery', window: 'night', ...TERM_NAMES.hrv, hint: 'term.hrv.short', body: 'metricDetail.meaning.hrv', method: 'metricDetail.method.hrv', level: PARITY.hrv, lists: HRV_LISTS, algo: (d) => d?.hrv.algo ?? ALGO.hrv },
@@ -121,6 +130,9 @@ export const TERMS: Readonly<Record<TermId, TermSpec>> = {
   heartRate: { id: 'heartRate', category: 'effort', window: 'day', ...TERM_NAMES.heartRate, hint: null, body: 'term.heartRate.body', method: 'explain.method.band', level: PARITY.heartRate, lists: null, algo: () => null },
   awakeHr: { id: 'awakeHr', category: 'effort', window: 'day', ...TERM_NAMES.awakeHr, hint: null, body: 'term.awakeHr.body', method: 'explain.method.own', level: PARITY.heartRate, lists: null, algo: () => ALGO.hrDip },
   level: { id: 'level', category: 'effort', window: 'day', ...TERM_NAMES.level, hint: null, body: 'term.level.body', method: 'explain.method.own', level: null, lists: null, algo: () => null },
+  setAside: { id: 'setAside', category: 'effort', window: 'day', ...TERM_NAMES.setAside, hint: null, body: 'term.setAside.body', bodyParams: { hours: PLAUSIBLE_SPAN_MAX_S / 3_600, sleepHours: PLAUSIBLE_SLEEP_MAX_S / 3_600, min: PLAUSIBLE_HR_MIN_BPM, max: PLAUSIBLE_HR_MAX_BPM }, method: 'explain.method.own', level: null, lists: null, algo: () => null },
+  coachProfile: { id: 'coachProfile', category: 'coach', window: 'day', ...TERM_NAMES.coachProfile, hint: null, body: 'term.coachProfile.body', method: 'term.coach.method', level: null, lists: null, algo: () => null, points: COACH_PROFILE_POINTS },
+  coachCorrection: { id: 'coachCorrection', category: 'coach', window: 'day', ...TERM_NAMES.coachCorrection, hint: null, body: 'term.coachCorrection.body', method: 'term.coach.method', level: null, lists: null, algo: () => null, points: COACH_CORRECTION_POINTS },
 };
 
 export function termFull(id: TermId): TranslationKey {

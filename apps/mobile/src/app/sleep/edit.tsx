@@ -18,6 +18,8 @@ import { GuideTarget, useGuideDay, useGuideSignal } from '@/ui/guide/GuideProvid
 import { sleepRemovalSignal } from '@/ui/guide/guides';
 import { Icon } from '@/ui/Icon';
 import { ListRow } from '@/ui/ListGroup';
+import { SleepAsideCard } from '@/ui/setAside/SleepAsideCard';
+import { SetAsideTag } from '@/ui/setAside/SetAsideTag';
 import { Timeline24, timelineWindow } from '@/ui/sleep/Timeline24';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
@@ -156,7 +158,15 @@ export default function EditSleepScreen() {
   };
 
   const sourceChip = (item: EditableSleep) =>
-    item.removed ? (
+    item.aside ? (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }} testID="edit-aside-chips">
+        <SetAsideTag label={t('setAside.tag')} />
+        <Chip
+          label={item.source === 'detected' ? t('sleepx.editDetected', { start: clock(item.onset), end: clock(item.offset) }) : t(item.source === 'manual' ? 'sleepx.sourceManual' : 'sleepx.sourceEdited')}
+          small
+        />
+      </View>
+    ) : item.removed ? (
       <Chip label={t('editSleep.removedChip')} tone="warning" small />
     ) : item.source === 'detected' ? undefined : (
       <Chip label={item.source === 'manual' ? t('sleepx.sourceManual') : t('sleepx.sourceEdited')} tone="info" small />
@@ -214,6 +224,7 @@ export default function EditSleepScreen() {
           {t(status)}
         </AppText>
       ) : null}
+      {current !== null && current.aside ? <SleepAsideCard sleep={current} index={index} tzOffsetS={tz} /> : null}
 
       {showEditor ? (
         <View style={{ gap: spacing.md }} testID="edit-form">

@@ -5,13 +5,13 @@ export const COACH_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-hai
 export type CoachModel = (typeof COACH_MODELS)[number];
 export const DEFAULT_COACH_MODEL: CoachModel = 'claude-sonnet-5-5';
 
-export const COACH_TONES = ['neutral', 'encouraging', 'direct'] as const;
+export const COACH_TONES = ['neutral', 'encouraging', 'direct', 'numbers'] as const;
 export type CoachTone = (typeof COACH_TONES)[number];
 
 export const COACH_PROACTIVITY = ['off', 'weekly', 'patterns'] as const;
 export type CoachProactivity = (typeof COACH_PROACTIVITY)[number];
 
-export const MEMORY_CATEGORIES = ['goals', 'lifestyle', 'preferences', 'events', 'other'] as const;
+export const MEMORY_CATEGORIES = ['injuries', 'goals', 'lifestyle', 'preferences', 'events', 'other'] as const;
 export type MemoryCategory = (typeof MEMORY_CATEGORIES)[number];
 
 export const CHECK_IN_REPLIES = ['sick', 'tired', 'travelling', 'later'] as const;
@@ -30,7 +30,7 @@ export interface CheckInReply {
 }
 
 const MAX_DISMISSED = 60;
-const MAX_CATEGORIES = 60;
+const MAX_CATEGORIES = 140;
 const MAX_REPLIES = 30;
 const CHECK_IN_ID = /^\d{4}-\d{2}-\d{2}:[a-zA-Z]{1,20}$/;
 const MEMORY_KEY = /^\d{1,12}@\d{1,12}$/;

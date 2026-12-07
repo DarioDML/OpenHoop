@@ -255,6 +255,7 @@ export function CheckRow({ label, subtitle, badge, checked, onChange, testID }: 
 interface RadioRowProps {
   label: string;
   subtitle?: string;
+  example?: { title: string; text: string };
   selected: boolean;
   onSelect: () => void;
   accent?: string;
@@ -262,7 +263,7 @@ interface RadioRowProps {
   testID?: string;
 }
 
-export function RadioRow({ label, subtitle, selected, onSelect, accent, disabled = false, testID }: RadioRowProps) {
+export function RadioRow({ label, subtitle, example, selected, onSelect, accent, disabled = false, testID }: RadioRowProps) {
   const { colors } = useTheme();
   const ring = accent ?? colors.purple;
   return (
@@ -270,7 +271,7 @@ export function RadioRow({ label, subtitle, selected, onSelect, accent, disabled
       testID={testID}
       accessibilityRole="radio"
       accessibilityState={{ selected, disabled }}
-      accessibilityLabel={subtitle ? `${label}, ${subtitle}` : label}
+      accessibilityLabel={[label, subtitle, example === undefined ? undefined : `${example.title}: ${example.text}`].filter(Boolean).join(', ')}
       disabled={disabled}
       onPress={onSelect}
       style={({ pressed }) => ({
@@ -296,6 +297,16 @@ export function RadioRow({ label, subtitle, selected, onSelect, accent, disabled
             {subtitle}
           </AppText>
         ) : null}
+        {example === undefined ? null : (
+          <View style={{ marginTop: spacing.sm, paddingVertical: 10, paddingHorizontal: spacing.md, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt, gap: 2 }}>
+            <AppText variant="caption" muted style={{ fontWeight: '600' }}>
+              {example.title}
+            </AppText>
+            <AppText variant="label" soft style={{ fontFamily: fonts.mono }} testID={testID === undefined ? undefined : `${testID}-example`}>
+              {example.text}
+            </AppText>
+          </View>
+        )}
       </View>
     </Pressable>
   );
