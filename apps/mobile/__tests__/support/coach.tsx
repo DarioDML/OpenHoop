@@ -112,8 +112,8 @@ export function messageBody(text: string, stopReason = 'end_turn'): object {
   return { id: 'msg_1', type: 'message', role: 'assistant', content: [{ type: 'text', text }], stop_reason: stopReason };
 }
 
-export function replyBody(reply: { chips: Array<{ metric: string; day: string }>; text: string; remember?: string | null }): object {
-  return messageBody(JSON.stringify({ remember: null, ...reply }));
+export function replyBody(reply: { chips: Array<{ metric: string; day: string }>; text: string; remember?: string | null; correction?: string | null }): object {
+  return messageBody(JSON.stringify({ remember: null, correction: null, ...reply }));
 }
 
 export function makeController(options: { key?: string | null; send?: GatedFetch; repo?: MemoryRepo; allowed?: () => boolean } = {}) {

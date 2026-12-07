@@ -5,8 +5,9 @@ export const COACH_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-hai
 export type CoachModel = (typeof COACH_MODELS)[number];
 export const DEFAULT_COACH_MODEL: CoachModel = 'claude-sonnet-5-5';
 
-export const COACH_TONES = ['neutral', 'encouraging', 'direct'] as const;
-export type CoachTone = (typeof COACH_TONES)[number];
+export const ALL_COACH_TONES = ['neutral', 'encouraging', 'direct', 'numbers'] as const;
+export type CoachTone = (typeof ALL_COACH_TONES)[number];
+export const COACH_TONES: readonly CoachTone[] = ['neutral', 'encouraging', 'direct'];
 
 export const COACH_PROACTIVITY = ['off', 'weekly', 'patterns'] as const;
 export type CoachProactivity = (typeof COACH_PROACTIVITY)[number];
@@ -123,7 +124,7 @@ export function parseCoachPrefs(value: Json | undefined): CoachPrefs {
     prefs.dismissedCheckIns = [...new Set(ids)].slice(-MAX_DISMISSED);
   }
   prefs.enabled = value.enabled !== false;
-  prefs.tone = oneOf(value.tone, COACH_TONES) ?? 'neutral';
+  prefs.tone = oneOf(value.tone, ALL_COACH_TONES) ?? 'neutral';
   prefs.proactivity = oneOf(value.proactivity, COACH_PROACTIVITY) ?? (prefs.checkIns ? 'patterns' : 'off');
   prefs.access = parseAccess(value.access);
   prefs.memoryCategories = parseCategories(value.memoryCategories);

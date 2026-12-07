@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useCoach } from '@/coach/CoachContext';
-import { MEMORY_NOTES, MEMORY_NOTE_LENGTH } from '@/coach/controller';
+import { MEMORY_NOTES, MEMORY_NOTE_LENGTH, notesFull } from '@/coach/controller';
 import { MEMORY_CATEGORIES, memoryCategoryOf, memoryKey, withMemoryCategory, withoutMemoryCategories, type MemoryCategory } from '@/coach/prefs';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
@@ -37,7 +37,7 @@ export default function CoachMemoryScreen() {
   const [editing, setEditing] = useState<{ id: number; text: string; category: MemoryCategory } | null>(null);
   const prefs = userData.coach;
   const memoryOn = prefs.memory;
-  const full = state.memory.length >= MEMORY_NOTES;
+  const full = notesFull(state.memory);
   const groups = MEMORY_CATEGORIES.map((category) => ({ category, notes: state.memory.filter((note) => memoryCategoryOf(prefs, note) === category) })).filter(
     (group) => ALWAYS_SHOWN.includes(group.category) || group.notes.length > 0,
   );

@@ -1,12 +1,13 @@
-import type { CoachConversation, CoachMemoryNote, CoachMessage, DayRecord } from '@openhoop/core';
+import type { CoachConversation, CoachMemoryKind, CoachMemoryNote, CoachMessage, DayRecord } from '@openhoop/core';
 
 import type { Language, Units } from '@/data/types';
 import type { JournalAnswer } from '@/data/userData';
+import type { TranslationKey } from '@/i18n';
 import { featureEnabled, type NetworkPrefs } from '@/net/features';
 import type { GatedFetch } from '@/net/gate';
 
 import { requestCoachReply, type CoachErrorKind, type CoachTurn } from './api';
-import { buildSystemPrompt } from './context';
+import { buildSystemPrompt, type JournalNoteRef } from './context';
 import type { KeyStore } from './keyStore';
 import { effectiveProactivity, type CheckInReplyKind, type CoachPrefs } from './prefs';
 import { parseCoachReply, serializeChips } from './reply';
@@ -17,11 +18,40 @@ export const MEMORY_NOTE_LENGTH = 200;
 export const MEMORY_NOTES = 50;
 export const HISTORY_MESSAGES = 20;
 
+export interface CoachMemorySaved {
+  kind: CoachMemoryKind;
+  status: 'saved' | 'full';
+  id: number | null;
+}
+
+const SAVED_KEYS: Readonly<Record<CoachMemoryKind, TranslationKey>> = {
+  note: 'coach.memory.saved.note',
+  profile: 'coach.memory.saved.profile',
+  avoid: 'coach.memory.saved.avoid',
+  correction: 'coach.memory.saved.correction',
+};
+
+const FULL_KEYS: Readonly<Record<CoachMemoryKind, TranslationKey>> = {
+  note: 'coach.memory.full.note',
+  profile: 'coach.memory.full.profile',
+  avoid: 'coach.memory.full.avoid',
+  correction: 'coach.memory.full.correction',
+};
+
+export function notesFull(memory: readonly CoachMemoryNote[]): boolean {
+  return memory.filter((note) => note.kind === 'note').length >= MEMORY_NOTES;
+}
+
+export function savedMemoryKey(saved: CoachMemorySaved): TranslationKey {
+  return saved.status === 'saved' ? SAVED_KEYS[saved.kind] : FULL_KEYS[saved.kind];
+}
+
 export interface CoachState {
   ready: boolean;
   hasKey: boolean;
   conversations: CoachConversation[];
   memory: CoachMemoryNote[];
+  saved: CoachMemorySaved[];
   activeId: number | null;
   messages: CoachMessage[];
   sending: boolean;
@@ -44,6 +74,7 @@ export interface SendContext {
   prefs: CoachPrefs;
   network: NetworkPrefs;
   journal?: Readonly<Record<string, Readonly<Record<string, JournalAnswer>>>>;
+  journalNotes?: readonly JournalNoteRef[];
 }
 
 export interface CheckInDraft {
@@ -65,9 +96,10 @@ export function promptFor(ctx: Omit<SendContext, 'network'>, memory: readonly Co
     today: ctx.today,
     language: ctx.language,
     units: ctx.units,
-    memory: ctx.prefs.memory ? memory.map((note) => note.text) : null,
+    memory: ctx.prefs.memory ? memory.map((note) => ({ kind: note.kind, text: note.text, createdAt: note.createdAt })) : null,
     access: ctx.prefs.access,
     journal: ctx.journal,
+    journalNotes: ctx.journalNotes,
     tone: ctx.prefs.tone,
     proactivity: effectiveProactivity(ctx.prefs),
   });
@@ -79,6 +111,7 @@ export class CoachController {
     hasKey: false,
     conversations: [],
     memory: [],
+    saved: [],
     activeId: null,
     messages: [],
     sending: false,
@@ -133,12 +166,12 @@ export class CoachController {
   open = async (conversationId: number | null): Promise<void> => {
     this.cancelInflight();
     if (conversationId === null) {
-      this.patch({ activeId: null, messages: [], error: null });
+      this.patch({ activeId: null, messages: [], error: null, saved: [] });
       return;
     }
     await this.guard(async () => {
       const messages = await this.deps.repo.messages(conversationId);
-      this.patch({ activeId: messages.length > 0 ? conversationId : null, messages, error: null });
+      this.patch({ activeId: messages.length > 0 ? conversationId : null, messages, error: null, saved: [] });
     }, undefined);
   };
 
@@ -157,7 +190,7 @@ export class CoachController {
     const turns: CoachTurn[] = [...historyTurns(this.state.messages), { role: 'user', content: text }];
     const abort = new AbortController();
     this.inflight = abort;
-    this.patch({ sending: true, error: null });
+    this.patch({ sending: true, error: null, saved: [] });
     try {
       const apiKey = await this.deps.keys.load();
       if (abort.signal.aborted) return false;
@@ -196,13 +229,24 @@ export class CoachController {
           ],
           now,
         );
-        if (!abort.signal.aborted && ctx.prefs.memory && reply.remember !== null) await this.deps.repo.addMemory(reply.remember, 'coach', now);
+        const saved: CoachMemorySaved[] = [];
+        if (!abort.signal.aborted && ctx.prefs.memory) {
+          const requested: ReadonlyArray<[CoachMemoryKind, string | null]> = [
+            ['note', reply.remember],
+            ['correction', reply.correction],
+          ];
+          for (const [kind, text] of requested) {
+            if (text === null) continue;
+            const savedId = await this.deps.repo.addMemory(text, 'coach', now, kind);
+            saved.push({ kind, status: savedId === null ? 'full' : 'saved', id: savedId });
+          }
+        }
         const [messages, conversations, memory] = await Promise.all([
           this.deps.repo.messages(id),
           this.deps.repo.conversations(),
           this.deps.repo.memory(),
         ]);
-        this.patch(abort.signal.aborted ? { conversations, memory } : { activeId: id, messages, conversations, memory });
+        this.patch(abort.signal.aborted ? { conversations, memory } : { activeId: id, messages, conversations, memory, saved });
         return true;
       }, false);
     } finally {
@@ -286,7 +330,7 @@ export class CoachController {
       this.cancelInflight();
       await this.deps.keys.remove();
       await this.deps.repo.deleteAll();
-      this.patch({ hasKey: false, conversations: [], memory: [], activeId: null, messages: [], error: null });
+      this.patch({ hasKey: false, conversations: [], memory: [], saved: [], activeId: null, messages: [], error: null });
       return true;
     }, false);
 }

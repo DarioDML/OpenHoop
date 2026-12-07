@@ -31,14 +31,14 @@ const ACCESS_ROWS: readonly (keyof CoachAccess)[] = ['scores', 'journal', 'senso
 export default function CoachSettingsScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { days, userData, updateUserData, settings } = useAppData();
+  const { days, userData, updateUserData, settings, journalNotes } = useAppData();
   const { state, controller } = useCoach();
   const [keyDraft, setKeyDraft] = useState('');
   const [keyState, setKeyState] = useState<KeyState>('idle');
   const prefs = userData.coach;
   const networkOn = featureEnabled(userData.network, 'coach');
   const proactivity = effectiveProactivity(prefs);
-  const sees = promptFor({ days, today: todayIso(new Date()), language, units: settings.units, prefs, journal: userData.journal }, state.memory);
+  const sees = promptFor({ days, today: todayIso(new Date()), language, units: settings.units, prefs, journal: userData.journal, journalNotes }, state.memory);
 
   const savePrefs = (next: CoachPrefs): void => {
     void updateUserData({ coach: next });

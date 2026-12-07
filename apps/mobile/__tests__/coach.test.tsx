@@ -284,7 +284,7 @@ describe('coach settings', () => {
     const sees = screen.getByTestId('coach-sees');
     const text = String(sees.props.children);
     expect(text).toContain('day | readiness | sleepScore | load | hrv | restingHr');
-    expect(text).toContain('- Runs on Sunday');
+    expect(text).toContain(': Runs on Sunday');
     expect(text).not.toContain('Alexandra');
   });
 
