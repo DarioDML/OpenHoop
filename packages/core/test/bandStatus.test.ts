@@ -52,6 +52,7 @@ describe('latestBandStatus', () => {
       wear: null,
       charging: null,
       boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null },
+      battery: null,
     });
   });
 

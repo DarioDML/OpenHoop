@@ -259,12 +259,17 @@ function decodeEvent(r: ByteReader): Packet {
   const detail = decodeEventDetail(event, payload);
   if (detail !== null) packet.detail = detail;
   if (event === 3) {
-    const pr = new ByteReader(payload);
-    const soc = attempt(() => readValue(pr, spec(schema.event.battery, 'soc_percent')));
-    const mv = attempt(() => readValue(pr, spec(schema.event.battery, 'millivolts')));
-    if (soc !== null && mv !== null) packet.battery = { socPercent: soc, millivolts: mv };
+    const battery = decodeBatteryLevel(payload);
+    if (battery !== null) packet.battery = battery;
   }
   return packet;
+}
+
+export function decodeBatteryLevel(payload: Uint8Array): { socPercent: number; millivolts: number } | null {
+  const pr = new ByteReader(payload);
+  const soc = attempt(() => readValue(pr, spec(schema.event.battery, 'soc_percent')));
+  const mv = attempt(() => readValue(pr, spec(schema.event.battery, 'millivolts')));
+  return soc === null || mv === null ? null : { socPercent: soc, millivolts: mv };
 }
 
 function decodeConsole(r: ByteReader): Packet {

@@ -88,6 +88,14 @@ export async function consoleLines(store: Store, deviceId: number): Promise<Cons
   return joinConsoleFragments(rows.filter(isFragment));
 }
 
+export async function consoleLinesBetween(store: Store, deviceId: number, fromS: number, toS: number): Promise<ConsoleLine[]> {
+  const rows = await store.driver.all<Record<string, SqlValue>>(
+    'SELECT id, t, sequence, text FROM console_log WHERE device_id = ? AND t BETWEEN ? AND ? ORDER BY id',
+    [deviceId, fromS, toS],
+  );
+  return joinConsoleFragments(rows.filter(isFragment));
+}
+
 const FRAGMENTS_PER_LINE = 8;
 
 export async function latestConsoleLines(store: Store, deviceId: number, limit: number): Promise<ConsoleLine[]> {
