@@ -2,6 +2,8 @@ import {
   ALGO,
   BED_LEAD_IN_MAX_S,
   DEFAULT_CALIBRATION,
+  PLAUSIBLE_HR_MAX_BPM,
+  PLAUSIBLE_HR_MIN_BPM,
   classifyStages,
   groupNights,
   sleepPeriods,
@@ -61,8 +63,6 @@ const SCAN_AFTER_S = 18 * HOUR_S;
 const CLOCK_OFFSET_LIMIT_S = 120;
 const PARTIAL_DAY_SAMPLES = 20 * HOUR_S;
 export { SKIN_BASELINE_MIN_DAYS };
-const HR_MIN = 25;
-const HR_MAX = 230;
 const EARLIEST_DAY = '0000-01-01';
 
 export const SOURCE_RANK: Readonly<Record<SampleSource, number>> = { history: 0, live: 1, hrm: 2 };
@@ -143,7 +143,7 @@ export function dayKey(unixS: number, tzOffsetS: number): string {
 }
 
 export function validHr(hr: number | null): number | null {
-  return hr !== null && hr >= HR_MIN && hr <= HR_MAX ? hr : null;
+  return hr !== null && hr >= PLAUSIBLE_HR_MIN_BPM && hr <= PLAUSIBLE_HR_MAX_BPM ? hr : null;
 }
 
 export function samplesFromRows(rows: SampleRow[]): Sample[] {

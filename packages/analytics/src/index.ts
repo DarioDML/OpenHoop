@@ -253,3 +253,5 @@ export { SLEEP_STAGES, STAGE_EPOCH_S, STAGE_MIN_COVERAGE, STAGE_VALIDATION, clas
 export type { RecentStageEpoch, SleepStage, StageEpoch, StageProbabilities, StageSpan, StageTotals, StageTrace, StagedNight } from './stages';
 export { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, repPeriodS, wristMovementG } from './strengthMotion';
 export type { Bout, MotionSecond, SetMotion } from './strengthMotion';
+export { PLAUSIBLE_HR_MAX_BPM, PLAUSIBLE_HR_MIN_BPM, PLAUSIBLE_SLEEP_MAX_S, PLAUSIBLE_SPAN_MAX_S, heartRateProblem, sleepProblem, spanProblem } from './plausibility';
+export type { HeartRateProblem, PlausibilityProblem, SpanProblem } from './plausibility';
