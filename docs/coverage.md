@@ -128,6 +128,7 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 118 | You & app | Health Connect and Strava status | `/settings/integrations`: Chips, last sync and result per type<br>`/health/body-composition`: Row "Source"<br>`/activity/details`: Strava card and sheet (one activity) | You › Settings list `/you` | Training › Activity `/activity/details` |  | ✓ #143 |
 | 119 | You & app | Network state (local-only, per feature) | `/settings/privacy`: Hero and per-feature disclosure text (current)<br>`/coach/settings`: Row (current) | You › Settings list `/you` |  |  | ✓ #143 |
 | 120 | Coach | Coach conversation, check-ins, memory, history | `/`: Pill "Ask your coach…" with a Check-in chip<br>`/coach`: Metric chips, check-in cards, messages (latest day)<br>`/coach/check-in`: Banner, message, data chips (latest day; last week)<br>`/coach/memory`: Notes in 5 groups<br>`/coach/history`: Conversation list with search<br>`/coach/settings`: Key status, memory count, "What the coach sees" (last 7 days) | Coach `/coach` | Today `/` | Its settings are not in More. | ✓ #139 |
+| 121 | You & app | How many nights or days have each value, week by week, and why some do not | New with the history page | You › Your history `/you/history` |  | Counts only, no values. | ✓ #195 |
 
 ## 2. Collected or computed, never shown before
 
@@ -261,6 +262,7 @@ Old routes stay as redirects so deep links, notifications, widgets and saved lin
 | Page | Route | Way in | What it holds |
 |---|---|---|---|
 | What stood out | `/stood-out` | Today card (second section), morning brief row, search | Which values of a day stood out from the wearer's own days, how far, and the other days that had something. |
+| Your history | `/you/history` | You › Privacy and data, search | Days with data, and per value how many nights or days have it, a week-by-week strip and the reason for the rest, with the "why" sheet. |
 | Help | `/help` | You › Help, search | Often asked questions with their answers, "Show me around" tours, problem rows and look-up rows. |
 | Report a problem | `/help/report` | Help, the number sheet ("Report a problem") | The report form; the exact text is shown before anything leaves the phone. |
 | Show me around | overlay | Help tours and "Show me" on an answer | Points at the real controls on Today, Sleep, Training and Band, and guides through fixing a night, the alarm, adding or removing an activity and removing a nap. |
