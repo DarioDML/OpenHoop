@@ -233,3 +233,12 @@ OpenHoop sets the band's clock when it reads more than 5 seconds away from the p
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`bandActions.ts`](../packages/core/src/bandActions.ts) | `CLOCK_MAX_DRIFT_S` = 5 s before the band clock is set; the 15-byte name limit |
+
+## Smart wake goal tiers and high-frequency sync
+
+In goal mode, smart wake now rings once you have slept the share of your sleep need that your sleep goal asks for: all of it for Peak (1.0), 0.85 for Plan and 0.7 for Get by. With no goal set it keeps the full need, as before. From two hours before the wake time, each night check first asks the band for high-frequency sync and asks it to stop once the phone has rung the band or the wake time has passed. A band that refuses is checked as before. The phone never rings the band within 120 seconds of the wake time, the same two minutes it already leaves to the band, so a slow check cannot make the band ring twice. On Android the alarm screen warns when battery optimisation is on for OpenHoop, because the system may then defer the checks.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design / owner-supplied constants, not validated | 2026 | not applicable | own design | not applicable | [`smartWake.ts`](../apps/mobile/src/data/smartWake.ts) | `SLEEP_GOAL_FRACTION` (1.0 / 0.85 / 0.7), `HIGH_FREQ_SYNC_LEAD_S` = 2 h, `WAKE_SLOP_S` = 120 s |
+| Android Developers. Optimize for Doze and App Standby | 2024 | not applicable | method reference | not read; cited for the platform behaviour | [developer.android.com](https://developer.android.com/training/monitoring-device-state/doze-standby) | Why battery optimisation can delay the background checks, and the battery-optimisation notice on the alarm screen |

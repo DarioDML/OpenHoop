@@ -3,6 +3,7 @@ import type { DayRecord } from '@openhoop/core';
 import { rangForThisAlarm, type AlarmMode, type AlarmPlan, type ArmedAlarm } from './alarm';
 import { mainNightSpan } from './dailyDerived';
 import { tonightNeedS } from './sleepDerived';
+import type { SleepGoal } from './userData';
 
 export const CHECK_EVERY_S = 300;
 export const LEAVE_TO_BAND_S = 120;
@@ -10,6 +11,9 @@ export const GOAL_WINDOW_S = 90 * 60;
 export const LIGHT_THRESHOLD = 0.6;
 export const LIGHT_EPOCHS = 2;
 export const FRESH_S = 10 * 60;
+export const SLEEP_GOAL_FRACTION: Readonly<Record<SleepGoal, number>> = { peak: 1.0, plan: 0.85, getBy: 0.7 };
+export const HIGH_FREQ_SYNC_LEAD_S = 2 * 3600;
+export const WAKE_SLOP_S = 120;
 
 export interface RecentEpoch {
   t: number;
@@ -26,6 +30,7 @@ export interface SmartWakeInput {
   awake: boolean;
   asleepS: number | null;
   needS: number | null;
+  sleepGoal?: SleepGoal | null;
 }
 
 export type SmartWakeDecision =
@@ -46,6 +51,18 @@ function lightMoment(recent: readonly RecentEpoch[] | null, nowS: number): boole
   return score >= LIGHT_THRESHOLD;
 }
 
+export function goalNeedS(needS: number | null, sleepGoal: SleepGoal | null | undefined): number | null {
+  return needS === null ? null : needS * SLEEP_GOAL_FRACTION[sleepGoal ?? 'peak'];
+}
+
+export function isHighFreqSyncWindow(wakeAt: number, nowS: number): boolean {
+  return wakeAt - HIGH_FREQ_SYNC_LEAD_S <= nowS && nowS < wakeAt;
+}
+
+export function phoneMayRing(wakeAt: number, nowS: number): boolean {
+  return nowS < wakeAt - WAKE_SLOP_S;
+}
+
 export function smartWakeNeedS(days: readonly DayRecord[], nightOnsetS: number | null): number | null {
   const index = days.length - 1;
   const newest = days[index];
@@ -57,13 +74,14 @@ export function smartWakeNeedS(days: readonly DayRecord[], nightOnsetS: number |
 
 export function smartWakeDecision(input: SmartWakeInput): SmartWakeDecision {
   const { mode, wakeAt, nowS } = input;
-  const lastChance = wakeAt - LEAVE_TO_BAND_S;
+  const lastChance = wakeAt - Math.max(LEAVE_TO_BAND_S, WAKE_SLOP_S);
   if (nowS >= lastChance) return { kind: 'band' };
   const start = windowStart(mode, wakeAt, input.windowMin);
   if (nowS < start) return { kind: 'check', at: start };
   if (input.awake) return { kind: 'ring', reason: 'awake' };
   if (mode === 'window' && lightMoment(input.recent, nowS)) return { kind: 'ring', reason: 'light' };
-  if (mode === 'goal' && input.asleepS !== null && input.needS !== null && input.asleepS >= input.needS) return { kind: 'ring', reason: 'goal' };
+  const needS = goalNeedS(input.needS, input.sleepGoal);
+  if (mode === 'goal' && input.asleepS !== null && needS !== null && input.asleepS >= needS) return { kind: 'ring', reason: 'goal' };
   return { kind: 'check', at: Math.min(nowS + CHECK_EVERY_S, lastChance) };
 }
 
