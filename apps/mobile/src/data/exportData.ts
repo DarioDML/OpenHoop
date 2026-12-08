@@ -8,7 +8,7 @@ import { exportFolderName, isExportFolder, isSafeSqlPath, uriToPath } from '@/li
 
 import { AppError } from './errors';
 import type { AppStore } from './appStore';
-import { zipStream, type ZipStream } from './zipStream';
+import { zipStream, type ByteReader, type ZipStream } from './zipStream';
 
 export const EXPORT_TABLES: ReadonlyArray<ExportTable> = [
   'devices',
@@ -64,13 +64,13 @@ function removeFolder(folder: Directory): void {
   }
 }
 
-async function addFile(zip: ZipStream, name: string, file: File): Promise<void> {
-  const input = file.open(FileMode.ReadOnly);
-  try {
-    await zip.addStream(name, (length) => input.readBytes(length));
-  } finally {
-    input.close();
-  }
+function openReader(file: File): ByteReader {
+  const handle = file.open(FileMode.ReadOnly);
+  return { read: (length) => handle.readBytes(length), close: () => handle.close() };
+}
+
+async function addText(zip: ZipStream, name: string, parts: (onPart: TextSink) => Promise<void>): Promise<void> {
+  await zip.addDeflated(name, (onPart) => parts((text) => onPart(strToU8(text))));
 }
 
 async function writePlaintextCopy(app: AppStore, target: File): Promise<boolean> {
@@ -94,9 +94,13 @@ async function writePlaintextCopy(app: AppStore, target: File): Promise<boolean>
 /** 'kept' is a database this phone set aside, as it is: still locked with this phone's key. */
 export type ExportContent = 'all' | 'csv' | 'json' | 'database' | 'sessions' | 'kept';
 
+export type TextSink = (text: string) => Promise<void>;
+/** Hands a table over in parts, so no single read or write has to hold the whole of a large table. */
+export type TableParts = (store: Store, table: ExportTable, onPart: TextSink) => Promise<void>;
+
 export interface ExportOptions {
   content?: ExportContent;
-  jsonFor?: (store: Store, table: ExportTable) => Promise<string>;
+  jsonFor?: TableParts;
   keptFiles?: readonly File[];
 }
 
@@ -107,7 +111,7 @@ export interface ExportSummary {
 
 export async function exportAll(
   app: AppStore,
-  csvFor: (store: Store, table: ExportTable) => Promise<string>,
+  csvFor: TableParts,
   extraFiles: Readonly<Record<string, string>> = {},
   options: ExportOptions = {},
 ): Promise<ExportSummary> {
@@ -127,29 +131,35 @@ export async function exportAll(
     try {
       const zip = zipStream((chunk) => output.writeBytes(chunk));
       if (content === 'all' || content === 'csv') {
-        for (const table of EXPORT_TABLES) await zip.addBytes(`${table}.csv`, strToU8(await csvFor(app.store, table)), 1);
+        for (const table of EXPORT_TABLES) await addText(zip, `${table}.csv`, (onPart) => csvFor(app.store, table, onPart));
       }
       const jsonFor = options.jsonFor;
       if (content === 'json' && jsonFor !== undefined) {
-        for (const table of EXPORT_TABLES) await zip.addBytes(`${table}.json`, strToU8(await jsonFor(app.store, table)), 1);
+        for (const table of EXPORT_TABLES) await addText(zip, `${table}.json`, (onPart) => jsonFor(app.store, table, onPart));
       }
-      for (const file of kept) await addFile(zip, `kept/${file.name}`, file);
+      for (const file of kept) await zip.addStored(`kept/${file.name}`, () => openReader(file));
       if (content !== 'database' && content !== 'kept') {
-        for (const [name, text] of Object.entries(extraFiles)) await zip.addBytes(name, strToU8(text), 1);
+        for (const [name, text] of Object.entries(extraFiles)) await addText(zip, name, (onPart) => onPart(text));
       }
       if (content === 'all' || content === 'database') {
         const plaintext = new File(folder, PLAINTEXT_NAME);
         databaseIncluded = await writePlaintextCopy(app, plaintext);
         if (databaseIncluded) {
-          await addFile(zip, PLAINTEXT_NAME, plaintext);
+          await zip.addStored(PLAINTEXT_NAME, () => openReader(plaintext));
           plaintext.delete();
         }
       }
       if (content === 'database' && !databaseIncluded) throw new AppError('error.exportDatabase');
       await zip.finish();
-    } finally {
-      output.close();
+    } catch (error) {
+      try {
+        output.close();
+      } catch {
+        // the error that stopped the zip is the one worth reporting
+      }
+      throw error;
     }
+    output.close();
 
     await shareAsync(zipFile.uri, { mimeType: 'application/zip', dialogTitle: 'OpenHoop' });
     return { databaseIncluded, tables: EXPORT_TABLES.length };

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deflateSync } from 'fflate';
-import { encodeChunk, exportCsv, openStore } from '../src/index';
+import { encodeChunk, exportCsv, exportCsvParts, exportJson, exportJsonParts, openStore } from '../src/index';
 import type { DayRecord, Derived, DeviceRow, SampleRow, SleepEditInput, Store, SyncStateRow } from '../src/index';
 import { MIGRATIONS } from '../src/store/migrations';
 import { openStrictDriver } from './strictDriver';
@@ -600,6 +600,34 @@ describe('store', () => {
     expect(await exportCsv(store, 'console_log')).toContain('"a,b"');
     expect(await exportCsv(store, 'raw_chunks')).toContain(',AB,');
     await expect(exportCsv(store, 'settings' as 'devices')).rejects.toThrow();
+  });
+
+  it('exports a table in pages with exactly the text of a single read', async () => {
+    const samples = [1_000, 1_001, 1_002, 1_003, 1_004].map((t) => sample(device.id, t, { rr: [], state: t % 2 === 0 ? 'WAKE' : 'SLEEP' }));
+    await store.commitChunk(
+      { deviceId: device.id, endToken: new Uint8Array([0xcd]), frames: [new Uint8Array([2])], clockOffsetS: null, receivedAt: 2 },
+      samples,
+      { events: [], console: [], unknownFrames: 0, syncState: syncState(device.id) },
+    );
+    const paged = async (write: (onPart: (text: string) => Promise<void>) => Promise<void>): Promise<string[]> => {
+      const parts: string[] = [];
+      await write(async (text) => {
+        parts.push(text);
+      });
+      return parts;
+    };
+    for (const pageRows of [1, 2, 5, 6]) {
+      const csv = await paged((onPart) => exportCsvParts(store, 'samples_1hz', onPart, pageRows));
+      expect(csv.join('')).toBe(await exportCsv(store, 'samples_1hz'));
+      const json = await paged((onPart) => exportJsonParts(store, 'samples_1hz', onPart, pageRows));
+      expect(json.join('')).toBe(await exportJson(store, 'samples_1hz'));
+    }
+    const csvLines = (await exportCsv(store, 'samples_1hz')).split('\r\n');
+    expect(csvLines).toHaveLength(7);
+    expect(csvLines.slice(1, 6).map((line) => line.split(',')[1])).toEqual(['1000', '1001', '1002', '1003', '1004']);
+    const rows: unknown = JSON.parse(await exportJson(store, 'samples_1hz'));
+    expect(Array.isArray(rows) && rows.length).toBe(5);
+    expect(await exportJson(store, 'events')).toBe('[]\n');
   });
   describe('sleep edits', () => {
     const edit = (overrides: Partial<SleepEditInput> = {}): SleepEditInput => ({

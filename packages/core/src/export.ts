@@ -221,11 +221,41 @@ export function csvText(columns: readonly string[], rows: readonly Record<string
   return `${lines.join('\r\n')}\r\n`;
 }
 
-export async function exportCsv(store: Store, table: ExportTable): Promise<string> {
+/** Rows per query: small enough that one page never strains a phone's memory on its way out of SQLite. */
+export const EXPORT_PAGE_ROWS = 50_000;
+
+export type ExportPartSink = (text: string) => Promise<void>;
+
+function exportSpec(table: ExportTable): ExportSpec {
   if (!Object.prototype.hasOwnProperty.call(EXPORTS, table)) throw new Error(`Table cannot be exported: ${String(table)}`);
-  const spec = EXPORTS[table];
-  const rows = await store.driver.all<Record<string, SqlValue>>(`SELECT ${spec.select} FROM ${table} ORDER BY ${spec.order}`);
-  return csvText(spec.columns, rows);
+  return EXPORTS[table];
+}
+
+/** Every order ends in a unique key, so consecutive pages neither repeat nor skip a row. */
+async function eachPage(store: Store, table: ExportTable, spec: ExportSpec, pageRows: number, onRows: (rows: Record<string, SqlValue>[]) => Promise<void>): Promise<void> {
+  for (let offset = 0; ; offset += pageRows) {
+    const rows = await store.driver.all<Record<string, SqlValue>>(`SELECT ${spec.select} FROM ${table} ORDER BY ${spec.order} LIMIT ? OFFSET ?`, [pageRows, offset]);
+    if (rows.length > 0) await onRows(rows);
+    if (rows.length < pageRows) return;
+  }
+}
+
+export async function exportCsvParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS): Promise<void> {
+  const spec = exportSpec(table);
+  await onPart(`${spec.columns.join(',')}\r\n`);
+  await eachPage(store, table, spec, pageRows, (rows) => onPart(`${rows.map((row) => spec.columns.map((c) => cell(row[c])).join(',')).join('\r\n')}\r\n`));
+}
+
+async function collect(write: (onPart: ExportPartSink) => Promise<void>): Promise<string> {
+  const parts: string[] = [];
+  await write(async (text) => {
+    parts.push(text);
+  });
+  return parts.join('');
+}
+
+export async function exportCsv(store: Store, table: ExportTable): Promise<string> {
+  return collect((onPart) => exportCsvParts(store, table, onPart));
 }
 
 function jsonValue(value: SqlValue | undefined): string | number | null {
@@ -233,13 +263,20 @@ function jsonValue(value: SqlValue | undefined): string | number | null {
   return value;
 }
 
+export async function exportJsonParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS): Promise<void> {
+  const spec = exportSpec(table);
+  let first = true;
+  await onPart('[');
+  await eachPage(store, table, spec, pageRows, async (rows) => {
+    const objects = rows.map((row) => JSON.stringify(Object.fromEntries(spec.columns.map((column) => [column, jsonValue(row[column])]))));
+    await onPart(`${first ? '' : ','}${objects.join(',')}`);
+    first = false;
+  });
+  await onPart(']\n');
+}
+
 export async function exportJson(store: Store, table: ExportTable): Promise<string> {
-  if (!Object.prototype.hasOwnProperty.call(EXPORTS, table)) throw new Error(`Table cannot be exported: ${String(table)}`);
-  const spec = EXPORTS[table];
-  const rows = await store.driver.all<Record<string, SqlValue>>(`SELECT ${spec.select} FROM ${table} ORDER BY ${spec.order}`);
-  const objects = rows.map((row) => Object.fromEntries(spec.columns.map((column) => [column, jsonValue(row[column])])));
-  return `${JSON.stringify(objects)}
-`;
+  return collect((onPart) => exportJsonParts(store, table, onPart));
 }
 
 export async function consoleLinesCsv(store: Store): Promise<string> {

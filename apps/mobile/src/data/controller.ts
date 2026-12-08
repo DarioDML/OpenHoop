@@ -23,7 +23,7 @@ import {
   deleteBodyMeasurement,
   deleteJournalNote,
   deleteDataBefore,
-  exportJson,
+  exportJsonParts,
   pruneRawBefore,
   chargeStartsSince,
   storageStats as readStorageStats,
@@ -44,7 +44,7 @@ import {
   type SyncDiagnostics,
   latestWearDetection,
   type WearDetection,
-  exportCsv,
+  exportCsvParts,
   importBodyMeasurements,
   emptyVendorData,
   insertBodyMeasurement,
@@ -3184,7 +3184,7 @@ export class AppController {
                 'health-connect.json': JSON.stringify(this.snapshot.healthConnect.state, null, 2),
                 ...sessions,
               };
-        return exportAll(app, exportCsv, extras, { content, jsonFor: exportJson, keptFiles: content === 'kept' ? keptFiles() : [] });
+        return exportAll(app, exportCsvParts, extras, { content, jsonFor: exportJsonParts, keptFiles: content === 'kept' ? keptFiles() : [] });
       });
     } catch (error) {
       this.fail(error);
