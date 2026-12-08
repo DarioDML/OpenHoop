@@ -1,4 +1,4 @@
-import { CLOCK_FAR_OFF_S, CLOCK_MAX_DRIFT_S, checkBandName, clockStanding, clockSyncKey, clockWithSeconds, offsetParts, parseClockSync, renameCheck, serializeClockSync, type ClockSyncRecord } from '@/data/bandClock';
+import { CLOCK_FAR_OFF_S, CLOCK_MAX_DRIFT_S, bandNameKey, checkBandName, clockStanding, clockSyncKey, clockWithSeconds, offsetParts, parseBandName, parseClockSync, renameCheck, serializeBandName, serializeClockSync, type ClockSyncRecord } from '@/data/bandClock';
 
 describe('clock sync record', () => {
   const record: ClockSyncRecord = { at: 1_800_000_000, outcome: 'set', beforeS: 300, afterS: 0 };
@@ -82,5 +82,23 @@ describe('rename check', () => {
     expect(renameCheck('é'.repeat(8), 'Band A')).toEqual({ kind: 'over', bytes: 16, max: 15 });
     expect(renameCheck('Band B', 'Band A')).toEqual({ kind: 'ok', bytes: 6, max: 15 });
     expect(renameCheck('Band B', null)).toEqual({ kind: 'ok', bytes: 6, max: 15 });
+  });
+});
+
+describe('band name record', () => {
+  it('round-trips and keys by device', () => {
+    const record = { name: 'Band Zwei é', at: 1_700_000_000 };
+    expect(parseBandName(serializeBandName(record))).toEqual(record);
+    expect(bandNameKey(7)).toBe('bandName.7');
+  });
+
+  it('drops records it cannot trust', () => {
+    expect(parseBandName(null)).toBeNull();
+    expect(parseBandName('{')).toBeNull();
+    expect(parseBandName('[]')).toBeNull();
+    expect(parseBandName(JSON.stringify({ name: '', at: 1 }))).toBeNull();
+    expect(parseBandName(JSON.stringify({ name: 'x'.repeat(16), at: 1 }))).toBeNull();
+    expect(parseBandName(JSON.stringify({ name: 'Band', at: 0 }))).toBeNull();
+    expect(parseBandName(JSON.stringify({ name: 7, at: 1 }))).toBeNull();
   });
 });

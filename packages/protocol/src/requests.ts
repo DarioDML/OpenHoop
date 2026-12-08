@@ -341,9 +341,15 @@ export function advertisingNameReadBody(): Uint8Array {
   return Uint8Array.of(REVISION_1);
 }
 
+const NAME_REPLY_LENGTH_AT = 2;
+
+/** The band replies [01][01][length][name][00][padding]; the length counts the closing zero. */
 export function decodeAdvertisingName(body: Uint8Array): string | null {
-  if (body.length < 2 || body[0] !== REVISION_1) return null;
-  const length = body[1] ?? 0;
-  if (length < 1 || length > ADVERTISING_NAME_MAX_BYTES || body.length < 2 + length) return null;
-  return utf8Text(body.subarray(2, 2 + length));
+  const length = body[NAME_REPLY_LENGTH_AT] ?? 0;
+  const start = NAME_REPLY_LENGTH_AT + 1;
+  if (length < 1 || length > ADVERTISING_NAME_MAX_BYTES + 1 || body.length < start + length) return null;
+  let end = start + length;
+  while (end > start && body[end - 1] === 0) end -= 1;
+  if (end === start || end - start > ADVERTISING_NAME_MAX_BYTES) return null;
+  return utf8Text(body.subarray(start, end));
 }

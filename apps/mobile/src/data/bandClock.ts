@@ -104,3 +104,31 @@ export function renameCheck(name: string, current: string | null): RenameCheck {
   if (current !== null && trimmed === current.trim()) return { kind: 'same', bytes, max };
   return { kind: 'ok', bytes, max };
 }
+
+export interface BandNameRecord {
+  name: string;
+  at: number;
+}
+
+export function bandNameKey(deviceId: number): string {
+  return `bandName.${deviceId}`;
+}
+
+export function parseBandName(raw: string | null): BandNameRecord | null {
+  if (raw === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+  const { name, at } = parsed as Record<string, unknown>;
+  if (typeof name !== 'string' || !checkBandName(name).valid) return null;
+  if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) return null;
+  return { name, at };
+}
+
+export function serializeBandName(record: BandNameRecord): string {
+  return JSON.stringify({ name: record.name, at: record.at });
+}

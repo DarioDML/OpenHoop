@@ -251,10 +251,17 @@ describe('BandConfigScreen', () => {
 });
 
 describe('BandConfigScreen clock and name', () => {
+  it('fetches the band name once when none is stored yet', async () => {
+    const readName = jest.fn(async () => true);
+    await render(withAppData(<BandConfigScreen />, 'en', appData(null, { bandActions: { ...fixtureBandActions(), readName } }, { name: 'MG', bandName: null })));
+    expect(readName).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('band-rename-row-value')).toHaveTextContent('Unknown');
+  });
+
   it('opens the band clock and the band name from their own rows', async () => {
     const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
     const syncDiagnostics = async () => ({ unknownFrames: null, clockOffsetS: 12, readPage: null, writePage: null, trimPage: null });
-    await render(withAppData(<BandConfigScreen />, 'en', appData(null, { syncDiagnostics }, { name: 'Band A', lastSyncAt: NOW_S - 600 })));
+    await render(withAppData(<BandConfigScreen />, 'en', appData(null, { syncDiagnostics }, { name: 'MG', bandName: { name: 'Band A', at: NOW_S - 600 }, lastSyncAt: NOW_S - 600 })));
     await waitFor(() => expect(screen.getByTestId('band-clock-row-value')).toHaveTextContent('+12 s ahead'));
     expect(screen.getByTestId('band-rename-row-value')).toHaveTextContent('Band A');
     await fireEvent.press(screen.getByTestId('band-clock-row'));
