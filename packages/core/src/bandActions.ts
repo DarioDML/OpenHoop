@@ -11,6 +11,7 @@ import {
   stopHapticsBody,
 } from '@openhoop/protocol';
 import type { CommandGrant, ConfigWriteValue } from '@openhoop/protocol';
+import { CLOCK_MAX_DRIFT_S } from './clockDrift';
 import type { KeyKind } from './config';
 import { valueFromReply } from './config';
 import type { Session } from './session';
@@ -95,7 +96,6 @@ export async function writeConfigValue(
   return { before, after };
 }
 
-export const CLOCK_MAX_DRIFT_S = 5;
 
 export interface ClockSyncOptions {
   force?: boolean;
@@ -121,6 +121,8 @@ export class ClockSyncError extends Error {
 function withinDrift(offsetS: number | null, maxDriftS: number): offsetS is number {
   return offsetS !== null && Math.abs(offsetS) <= maxDriftS;
 }
+
+export { CLOCK_MAX_DRIFT_S };
 
 export async function syncBandClock(session: Session, nowMs: number, opts: ClockSyncOptions = {}): Promise<ClockSyncResult> {
   const maxDriftS = opts.maxDriftS ?? CLOCK_MAX_DRIFT_S;
