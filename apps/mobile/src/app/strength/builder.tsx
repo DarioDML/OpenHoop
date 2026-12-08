@@ -9,16 +9,21 @@ import { secureKeyStore } from '@/coach/keyStore';
 import { singleParam } from '@/data/dailyDerived';
 import { useAppData } from '@/data/context';
 import {
-  SET_PHASES,
   STRENGTH_LIMITS,
   activeSession,
   cleanName,
+  compressPlan,
+  expandPlan,
   exerciseRefs,
+  groupExercises,
+  isWristQuiet,
   phaseOf,
   planned,
+  setMarks,
   targetDraftOf,
   validateTargetDraft,
   type ExerciseRef,
+  type PlanSet,
   type SetPhase,
   type TargetDraft,
   type TargetField,
@@ -32,21 +37,42 @@ import { netFetch } from '@/net';
 import { coachActive } from '@/coach/prefs';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
-import { Pill } from '@/ui/Chip';
 import { Button, Field } from '@/ui/controls';
 import { Icon, type IconName } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { CapHeader } from '@/ui/ListGroup';
 import { GradientFill } from '@/ui/Screen';
 import { DragList } from '@/ui/strength/DragList';
-import { ExercisePicker, StrengthPage, useStrengthLabels } from '@/ui/strength/parts';
+import { ExercisePicker, StrengthPage, planSummaryText, useStrengthLabels } from '@/ui/strength/parts';
+import { SetTypeLegend, SetTypeMark, SetTypeSheet } from '@/ui/strength/SetType';
+import { Num } from '@/ui/Num';
 import { IconButton, goBack } from '@/ui/TopBar';
 import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 
-interface Row {
+interface Block {
   localId: number;
   base: PlannedExercise;
   draft: TargetDraft;
+}
+
+interface Row {
+  localId: number;
+  blocks: Block[];
+}
+
+interface SetLine {
+  block: Block;
+  offset: number;
+  set: PlanSet | null;
+}
+
+interface TypeTarget {
+  rowId: number;
+  blockId: number;
+  offset: number;
+  phase: SetPhase;
+  n: number;
+  context: string;
 }
 
 type RowProblems = Record<number, TargetField[]>;
@@ -86,8 +112,12 @@ export default function StrengthBuilderScreen() {
     return counter.current;
   };
   const [name, setName] = useState(existing?.name ?? '');
-  const [rows, setRows] = useState<Row[]>(() => (existing?.items ?? []).map((item) => ({ localId: nextId(), base: item, draft: targetDraftOf(item, labels.units) })));
+  const rowsOf = (items: readonly PlannedExercise[]): Row[] =>
+    groupExercises(items).map((group) => ({ localId: nextId(), blocks: group.items.map((item) => ({ localId: nextId(), base: item, draft: targetDraftOf(item, labels.units) })) }));
+  const [rows, setRows] = useState<Row[]>(() => rowsOf(existing?.items ?? []));
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
+  const [editing, setEditing] = useState<Readonly<Record<number, number>>>({});
+  const [typeTarget, setTypeTarget] = useState<TypeTarget | null>(null);
   const [reorder, setReorder] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -136,19 +166,53 @@ export default function StrengthBuilderScreen() {
     }
     const item = planned(ref);
     const localId = nextId();
-    setRows((current) => [...current, { localId, base: item, draft: targetDraftOf(item, labels.units) }]);
+    setRows((current) => [...current, { localId, blocks: [{ localId: nextId(), base: item, draft: targetDraftOf(item, labels.units) }] }]);
     setExpanded((current) => new Set([...current, localId]));
     setPicking(false);
     clearErrors();
   };
 
-  const patchRow = (localId: number, change: Partial<TargetDraft>): void => {
-    setRows((current) => current.map((row) => (row.localId === localId ? { ...row, draft: { ...row.draft, ...change } } : row)));
+  const setsIn = (block: Block): number | null => {
+    const checked = validateTargetDraft(block.draft, labels.units, block.base.weightKg);
+    return checked.ok ? checked.value.sets : null;
+  };
+
+  const patchBlock = (blockId: number, change: Partial<TargetDraft>): void => {
+    setRows((current) => current.map((row) => ({ ...row, blocks: row.blocks.map((block) => (block.localId === blockId ? { ...block, draft: { ...block.draft, ...change } } : block)) })));
     clearErrors();
   };
 
-  const setRowPhase = (localId: number, phase: SetPhase): void => {
-    setRows((current) => current.map((row) => (row.localId === localId ? { ...row, base: { ...row.base, phase } } : row)));
+  const retype = (target: TypeTarget, phase: SetPhase): void => {
+    const row = rows.find((item) => item.localId === target.rowId);
+    const block = row?.blocks.find((item) => item.localId === target.blockId);
+    if (row === undefined || block === undefined || phaseOf(block.base.phase) === phase) return;
+    const count = setsIn(block) ?? 1;
+    const piece = (sets: number, setPhase: SetPhase): Block => ({ localId: nextId(), base: { ...block.base, phase: setPhase }, draft: { ...block.draft, sets: `${sets}` } });
+    const own = phaseOf(block.base.phase);
+    const single = piece(1, phase);
+    const pieces =
+      count <= 1
+        ? [{ ...block, base: { ...block.base, phase } }]
+        : [...(target.offset > 0 ? [piece(target.offset, own)] : []), single, ...(count - target.offset - 1 > 0 ? [piece(count - target.offset - 1, own)] : [])];
+    const chosen = pieces.length === 1 ? (pieces[0]?.localId ?? block.localId) : single.localId;
+    setRows((current) => current.map((item) => (item.localId === row.localId ? { ...item, blocks: item.blocks.flatMap((other) => (other.localId === block.localId ? pieces : [other])) } : item)));
+    setEditing((current) => ({ ...current, [row.localId]: chosen }));
+    clearErrors();
+  };
+
+  const addSet = (row: Row): void => {
+    const last = row.blocks[row.blocks.length - 1];
+    if (last === undefined) return;
+    const count = setsIn(last);
+    if (count === null || count >= STRENGTH_LIMITS.sets.max) return;
+    patchBlock(last.localId, { sets: `${count + 1}` });
+    setEditing((current) => ({ ...current, [row.localId]: last.localId }));
+  };
+
+  const removeBlock = (row: Row, blockId: number): void => {
+    setRows((current) => current.map((item) => (item.localId === row.localId ? { ...item, blocks: item.blocks.filter((block) => block.localId !== blockId) } : item)));
+    setEditing((current) => Object.fromEntries(Object.entries(current).filter(([rowId]) => Number(rowId) !== row.localId)));
+    clearErrors();
   };
 
   const move = (from: number, to: number): void => {
@@ -177,15 +241,28 @@ export default function StrengthBuilderScreen() {
     }
     const found: RowProblems = {};
     const items: PlannedExercise[] = [];
-    rows.forEach((row, index) => {
-      const result = validateTargetDraft(row.draft, labels.units, row.base.weightKg);
-      if (!result.ok) found[index] = result.invalid;
-      else items.push({ ...row.base, ...result.value });
-    });
+    const firstBad: Record<number, number> = {};
+    for (const row of rows) {
+      const valid: PlannedExercise[] = [];
+      for (const block of row.blocks) {
+        const result = validateTargetDraft(block.draft, labels.units, block.base.weightKg);
+        if (!result.ok) {
+          found[block.localId] = result.invalid;
+          firstBad[row.localId] ??= block.localId;
+        } else valid.push({ ...block.base, ...result.value });
+      }
+      const first = row.blocks[0]?.base;
+      if (first !== undefined) items.push(...compressPlan(first, expandPlan(valid)));
+    }
     if (Object.keys(found).length > 0) {
       setProblems(found);
-      setExpanded((current) => new Set([...current, ...rows.filter((_, index) => found[index] !== undefined).map((row) => row.localId)]));
+      setExpanded((current) => new Set([...current, ...rows.filter((row) => firstBad[row.localId] !== undefined).map((row) => row.localId)]));
+      setEditing((current) => ({ ...current, ...firstBad }));
       setFormError('targets');
+      return null;
+    }
+    if (items.length > STRENGTH_LIMITS.items.max) {
+      setFormError('tooMany');
       return null;
     }
     return { name: cleaned, items };
@@ -254,8 +331,9 @@ export default function StrengthBuilderScreen() {
       return;
     }
     const previous = latest.current;
-    setRows(result.items.map((item) => ({ localId: nextId(), base: item, draft: targetDraftOf(item, labels.units) })));
+    setRows(rowsOf(result.items));
     setExpanded(new Set());
+    setEditing({});
     if (previous.name.trim() === '' && result.name !== null) setName(result.name);
     clearErrors();
     setCoachPhase({ step: 'filled', count: result.items.length, dropped: result.dropped, previous });
@@ -292,26 +370,38 @@ export default function StrengthBuilderScreen() {
 
   const title = name.trim() === '' ? t(existing === null ? 'strength.builder.newTitle' : 'strength.builder.title') : name.trim();
 
+  const lineOf = (row: Row): SetLine[] =>
+    row.blocks.flatMap((block) => {
+      const checked = validateTargetDraft(block.draft, labels.units, block.base.weightKg);
+      if (!checked.ok) return [{ block, offset: 0, set: null }];
+      return Array.from({ length: checked.value.sets }, (_, offset): SetLine => ({ block, offset, set: { phase: phaseOf(block.base.phase), reps: checked.value.reps, weightKg: checked.value.weightKg } }));
+    });
+
   const renderRow = (row: Row, index: number): ReactElement => {
-    const bad = problems[index] ?? [];
-    const label = labels.nameOf(row.base.exerciseKey, row.base.exerciseName);
-    const open = expanded.has(row.localId) || bad.length > 0;
-    const checked = validateTargetDraft(row.draft, labels.units, row.base.weightKg);
-    const phase = phaseOf(row.base.phase);
-    const sets = checked.ok ? labels.setSummary(checked.value.sets, checked.value.reps, checked.value.weightKg) : t('strength.builder.checkRow');
-    const summary = checked.ok && phase !== 'main' ? `${sets} · ${t(`strength.phase.${phase}`)}` : sets;
+    const first = row.blocks[0]?.base;
+    if (first === undefined) return <View testID={`builder-row-${index}`} />;
+    const label = labels.nameOf(first.exerciseKey, first.exerciseName);
+    const lines = lineOf(row);
+    const allValid = lines.every((line) => line.set !== null);
+    const bad = row.blocks.some((block) => (problems[block.localId] ?? []).length > 0);
+    const open = expanded.has(row.localId) || bad;
+    const summary = allValid ? planSummaryText(t, labels, lines.flatMap((line) => (line.set === null ? [] : [line.set]))) : t('strength.builder.checkRow');
+    const marks = setMarks(lines.map((line) => phaseOf(line.block.base.phase)));
+    const selectedId = editing[row.localId] ?? (row.blocks.find((block) => phaseOf(block.base.phase) === 'main') ?? row.blocks[0])?.localId;
+    const selected = row.blocks.find((block) => block.localId === selectedId) ?? row.blocks[0];
+    const selectedBad = selected === undefined ? [] : (problems[selected.localId] ?? []);
     const fields = [
       { key: 'sets' as const, label: t('strength.builder.sets'), decimal: false },
       { key: 'reps' as const, label: t('strength.builder.reps'), decimal: false },
       { key: 'weight' as const, label: t('strength.builder.weight'), decimal: true },
     ];
-    const fieldFor = (field: (typeof fields)[number]): ReactElement => (
+    const fieldFor = (block: Block, field: (typeof fields)[number]): ReactElement => (
       <Field
         label={field.label}
-        error={bad.includes(field.key)}
+        error={selectedBad.includes(field.key)}
         suffix={field.key === 'weight' ? labels.unit : undefined}
-        value={row.draft[field.key]}
-        onChangeText={(value) => patchRow(row.localId, draftPatch(field.key, value))}
+        value={block.draft[field.key]}
+        onChangeText={(value) => patchBlock(block.localId, draftPatch(field.key, value))}
         keyboardType={field.decimal ? 'decimal-pad' : 'number-pad'}
         testID={`builder-${field.key}-${index}`}
       />
@@ -323,9 +413,17 @@ export default function StrengthBuilderScreen() {
             <AppText variant="body" style={{ fontWeight: '500' }}>
               {label}
             </AppText>
-            <AppText variant="label" color={checked.ok ? colors.textMuted : colors.negative} numeric testID={`builder-summary-${index}`}>
+            <AppText variant="label" color={allValid ? colors.textMuted : colors.negative} numeric testID={`builder-summary-${index}`}>
               {summary}
             </AppText>
+            {isWristQuiet(first.exerciseKey) ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }} testID={`builder-wrist-quiet-${index}`}>
+                <Icon name="steps" color={colors.textMuted} size={15} />
+                <AppText variant="caption" muted style={{ flexShrink: 1 }}>
+                  {t('strength.builder.wristQuiet')}
+                </AppText>
+              </View>
+            ) : null}
           </View>
           {reorder ? (
             <>
@@ -338,29 +436,75 @@ export default function StrengthBuilderScreen() {
         </View>
         {open && !reorder ? (
           <View style={{ gap: spacing.sm }}>
-            <View style={{ flexDirection: narrow ? 'column' : 'row', gap: spacing.sm }}>
-              {fields.slice(0, 2).map((field) => (
-                <View key={field.key} style={narrow ? undefined : { flex: 1 }}>
-                  {fieldFor(field)}
+            <View testID={`builder-sets-list-${index}`}>
+              {lines.map((line, at) => {
+                const mark = marks[at] ?? { phase: 'main' as const, n: at + 1 };
+                const text = line.set === null ? t('strength.builder.checkRow') : `${line.set.reps} × ${labels.weightText(line.set.weightKg)}`;
+                const isSelected = line.block.localId === selected?.localId;
+                return (
+                  <View
+                    key={`${line.block.localId}-${line.offset}`}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, borderBottomWidth: at === lines.length - 1 ? 0 : 1, borderBottomColor: colors.border }}>
+                    <SetTypeMark
+                      phase={mark.phase}
+                      n={mark.n}
+                      label={t('strength.phase.changeSet', { phase: t(`strength.phase.long.${mark.phase}`), reps: line.set?.reps ?? line.block.draft.reps, weight: line.set === null ? line.block.draft.weight : labels.weightText(line.set.weightKg) })}
+                      onPress={() =>
+                        setTypeTarget({
+                          rowId: row.localId,
+                          blockId: line.block.localId,
+                          offset: line.offset,
+                          phase: mark.phase,
+                          n: mark.n,
+                          context: t('strength.setType.planned', {
+                            name: label,
+                            set: t(`strength.phase.numbered.${mark.phase}`, { n: mark.n }),
+                            reps: line.set?.reps ?? line.block.draft.reps,
+                            weight: line.set === null ? `${line.block.draft.weight} ${labels.unit}` : labels.weightText(line.set.weightKg),
+                          }),
+                        })
+                      }
+                      testID={`builder-set-type-${index}-${at}`}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('strength.builder.editSet', { n: at + 1, reps: line.set?.reps ?? line.block.draft.reps, weight: line.set === null ? line.block.draft.weight : labels.weightText(line.set.weightKg) })}
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => setEditing((current) => ({ ...current, [row.localId]: line.block.localId }))}
+                      testID={`builder-set-${index}-${at}`}
+                      style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+                      <Num size={21} color={line.set === null ? colors.negative : isSelected ? colors.text : colors.textSoft} style={{ flexShrink: 1 }}>
+                        {text}
+                      </Num>
+                      <AppText variant="label" muted numberOfLines={1} style={{ flexShrink: 0 }}>
+                        {t(`strength.phase.${mark.phase}`)}
+                      </AppText>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+            <Button label={t('strength.builder.addSet')} variant="tertiary" icon="plus" onPress={() => addSet(row)} testID={`builder-add-set-${index}`} />
+            {selected === undefined ? null : (
+              <View style={{ gap: spacing.sm }}>
+                <View style={{ flexDirection: narrow ? 'column' : 'row', gap: spacing.sm }}>
+                  {fields.slice(0, 2).map((field) => (
+                    <View key={field.key} style={narrow ? undefined : { flex: 1 }}>
+                      {fieldFor(selected, field)}
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-            {fields.slice(2).map((field) => (
-              <View key={field.key}>{fieldFor(field)}</View>
-            ))}
-            <View style={{ gap: spacing.xs }}>
-              <AppText variant="label" muted>
-                {t('strength.builder.phase')}
-              </AppText>
-              <View testID={`builder-phases-${index}`} accessibilityRole="radiogroup" accessibilityLabel={t('strength.phase.label')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-                {SET_PHASES.map((option) => (
-                  <Pill key={option} label={t(`strength.phase.${option}`)} selected={phase === option} onPress={() => setRowPhase(row.localId, option)} testID={`builder-phase-${index}-${option}`} />
+                {fields.slice(2).map((field) => (
+                  <View key={field.key}>{fieldFor(selected, field)}</View>
                 ))}
+                {row.blocks.length > 1 ? (
+                  <Button label={t('strength.builder.removeBlock')} variant="tertiary" icon="trash" onPress={() => removeBlock(row, selected.localId)} testID={`builder-remove-block-${index}`} />
+                ) : null}
               </View>
-            </View>
+            )}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
               <AppText variant="caption" muted style={{ flex: 1 }}>
-                {labels.muscleName(row.base.muscle)}
+                {labels.muscleName(first.muscle)}
               </AppText>
               <Button
                 label={t('strength.builder.removeShort')}
@@ -473,6 +617,8 @@ export default function StrengthBuilderScreen() {
         testID="builder-name"
       />
 
+      <CapHeader title={t('strength.phase.legend')} />
+      <SetTypeLegend note testID="builder-legend" />
       <CapHeader
         title={t('strength.builder.items')}
         action={rows.length > 1 ? t(reorder ? 'strength.builder.reorderDone' : 'strength.builder.reorder') : undefined}
@@ -489,7 +635,7 @@ export default function StrengthBuilderScreen() {
         {`${t('strength.builder.intro')} ${targetHint} ${t('strength.builder.dragHint')}`}
       </AppText>
       {picking ? (
-        <ExercisePicker exclude={rows.map((row) => row.base.exerciseKey)} onPick={add} onClose={() => setPicking(false)} />
+        <ExercisePicker exclude={rows.flatMap((row) => row.blocks.map((block) => block.base.exerciseKey))} onPick={add} onClose={() => setPicking(false)} />
       ) : (
         <Button label={t('strength.builder.add')} variant="soft" icon="plus" onPress={() => setPicking(true)} testID="builder-add" />
       )}
@@ -514,6 +660,16 @@ export default function StrengthBuilderScreen() {
           <Button label={t('strength.builder.delete')} variant="tertiary" onPress={() => setConfirmDelete(true)} testID="builder-delete" />
         )
       ) : null}
+      <SetTypeSheet
+        visible={typeTarget !== null}
+        context={typeTarget?.context ?? ''}
+        current={typeTarget?.phase ?? 'main'}
+        onSave={(phase) => {
+          if (typeTarget !== null) retype(typeTarget, phase);
+          setTypeTarget(null);
+        }}
+        onClose={() => setTypeTarget(null)}
+      />
     </StrengthPage>
   );
 }

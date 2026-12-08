@@ -4,30 +4,36 @@ import {
   LIBRARY,
   activeSession,
   cleanName,
+  compressPlan,
   epleyOneRepMax,
   exerciseHistory,
   exerciseLabel,
   exerciseRefs,
   exerciseVolumes,
+  expandPlan,
   formatClockTimer,
+  groupExercises,
   heartRateStats,
   isWorkingSet,
   isWristQuiet,
   libraryIdOf,
   lowerConfidenceOneRm,
   muscleLoad,
-  nextPhase,
   newRecords,
   oneRepMaxSet,
+  phaseChangeVolumeKg,
+  planSummary,
   restRemainingS,
   selectsWrist,
   sensorOrientationFor,
   sessionRpeLoad,
   sessionTotals,
   sessionsThisWeek,
+  setMarks,
   setVolumeKg,
   suggestReps,
   strengthWeek,
+  suggestPlannedSet,
   suggestSet,
   validateSetDraft,
   validateTargetDraft,
@@ -236,12 +242,72 @@ describe('set phases', () => {
     expect(history.heaviest?.weightKg).toBe(100);
   });
 
-  it('cycles through the phases, starting from working for an unset phase', () => {
-    expect(nextPhase(undefined)).toBe('dropset');
-    expect(nextPhase('warmup')).toBe('main');
-    expect(nextPhase('main')).toBe('dropset');
-    expect(nextPhase('dropset')).toBe('cooldown');
-    expect(nextPhase('cooldown')).toBe('warmup');
+  it('counts only the volume a type change adds or takes away', () => {
+    expect(phaseChangeVolumeKg(working, 'warmup')).toBe(-500);
+    expect(phaseChangeVolumeKg(warmup, 'main')).toBe(320);
+    expect(phaseChangeVolumeKg(legacy, 'dropset')).toBe(0);
+    expect(phaseChangeVolumeKg(warmup, 'warmup')).toBe(0);
+  });
+});
+
+describe('per-set plans', () => {
+  const ref = { exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest' as const };
+  const plan = [
+    { ...ref, sets: 1, reps: 10, weightKg: 40, phase: 'warmup' as const },
+    { ...ref, sets: 1, reps: 5, weightKg: 50, phase: 'warmup' as const },
+    { ...ref, sets: 3, reps: 8, weightKg: 70 },
+    { ...ref, sets: 1, reps: 12, weightKg: 50, phase: 'dropset' as const },
+  ];
+
+  it('expands planned blocks into single sets and packs them back', () => {
+    const sets = expandPlan(plan);
+    expect(sets.map((one) => one.phase)).toEqual(['warmup', 'warmup', 'main', 'main', 'main', 'dropset']);
+    expect(compressPlan(ref, sets)).toEqual(plan);
+  });
+
+  it('merges neighbouring equal sets but keeps a block within the set limit', () => {
+    const single = { phase: 'main' as const, reps: 5, weightKg: 100 };
+    expect(compressPlan(ref, [single, single])).toEqual([{ ...ref, sets: 2, reps: 5, weightKg: 100 }]);
+    expect(compressPlan(ref, Array.from({ length: 21 }, () => single)).map((item) => item.sets)).toEqual([20, 1]);
+    expect(compressPlan(ref, [])).toEqual([]);
+  });
+
+  it('groups items by exercise in the order each first appears', () => {
+    const groups = groupExercises([{ exerciseKey: 'a' }, { exerciseKey: 'b' }, { exerciseKey: 'a' }]);
+    expect(groups.map((group) => [group.exerciseKey, group.items.length])).toEqual([
+      ['a', 2],
+      ['b', 1],
+    ]);
+  });
+
+  it('numbers sets within their type', () => {
+    expect(setMarks(['warmup', 'warmup', 'main', 'main', 'dropset', 'main']).map((mark) => `${mark.phase}${mark.n}`)).toEqual([
+      'warmup1',
+      'warmup2',
+      'main1',
+      'main2',
+      'dropset1',
+      'main3',
+    ]);
+  });
+
+  it('summarises a plan with counts and one working target only when the working sets agree', () => {
+    expect(planSummary(expandPlan(plan))).toEqual({ counts: { warmup: 2, main: 3, dropset: 1, cooldown: 0 }, working: null });
+    expect(planSummary(expandPlan(plan.slice(0, 3)))).toEqual({ counts: { warmup: 2, main: 3, dropset: 0, cooldown: 0 }, working: { phase: 'main', reps: 8, weightKg: 70 } });
+    expect(planSummary([]).working).toBeNull();
+  });
+
+  it('suggests the next planned set, carrying logged values only while the plan repeats', () => {
+    const exercise = { exerciseKey: ref.exerciseKey, reps: 8, weightKg: 70 };
+    const sets = expandPlan(plan);
+    const logged = (reps: number, weightKg: number, phase: 'warmup' | 'main') => set({ exerciseKey: ref.exerciseKey, muscle: 'chest', reps, weightKg, phase });
+    expect(suggestPlannedSet(exercise, sets, [])).toEqual({ reps: '10', weight: '40', rpe: '', phase: 'warmup', storedKg: 40 });
+    expect(suggestPlannedSet(exercise, sets, [logged(10, 40, 'warmup')])).toEqual({ reps: '5', weight: '50', rpe: '', phase: 'warmup', storedKg: 50 });
+    const three = [logged(10, 40, 'warmup'), logged(5, 50, 'warmup'), logged(8, 72.5, 'main')];
+    expect(suggestPlannedSet(exercise, sets, three)).toEqual({ reps: '8', weight: '72.5', rpe: '', phase: 'main', storedKg: 72.5 });
+    const five = [...three, logged(8, 72.5, 'main'), logged(8, 72.5, 'main')];
+    expect(suggestPlannedSet(exercise, sets, five)).toEqual({ reps: '12', weight: '50', rpe: '', phase: 'dropset', storedKg: 50 });
+    expect(suggestPlannedSet(exercise, [], [])).toEqual({ reps: '8', weight: '70', rpe: '', phase: 'main', storedKg: 70 });
   });
 });
 

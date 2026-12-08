@@ -60,9 +60,9 @@ describe('Strength live set types at 360 dp and 1.3x text', () => {
       sets: [{ ...BENCH, sessionId: 3, phase: 'warmup' }],
     };
     await render(withAppData(<StrengthLiveScreen />, 'en', { strength: { customExercises: [], templates: [], sessions: [running] } }));
-    expect(style('live-phases-lib:bench_press').flexWrap).toBe('wrap');
-    expect(screen.getByTestId('live-set-phase-1')).toBeTruthy();
-    expect(screen.getByLabelText('Set 1 is Warm-up. Change the set type')).toBeTruthy();
+    expect(screen.getByTestId('live-phase-lib:bench_press')).toHaveTextContent('1');
+    expect(screen.getByTestId('live-set-phase-1')).toHaveTextContent('W');
+    expect(screen.getByLabelText(/^Warm-up, .* Change type$/)).toBeTruthy();
   });
 });
 

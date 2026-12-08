@@ -1,5 +1,5 @@
 import { lowConfidenceReps, type LoadReference } from '@openhoop/analytics';
-import type { SessionExercise, StrengthSession } from '@openhoop/core';
+import type { SessionExercise, StrengthSession, StrengthSet } from '@openhoop/core';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { AppState, Pressable, View } from 'react-native';
@@ -8,24 +8,26 @@ import { useAppData, useLive, useRawLive } from '@/data/context';
 import { REST_IDLE, REST_STEP_S, restBuzzDue, restReducer, restView, type RestEvent, type RestTimer } from '@/data/restTimer';
 import {
   REST_OPTIONS_S,
-  SET_PHASES,
   STRENGTH_LIMITS,
   activeSession,
   durationS,
+  expandPlan,
   formatClockTimer,
+  groupExercises,
   isWristQuiet,
-  nextPhase,
+  phaseChangeVolumeKg,
   phaseOf,
   planned,
   sessionLoad,
   sessionTotals,
+  setMarks,
   type SessionLoad,
-  setsDone,
   stepDraftValue,
+  suggestPlannedSet,
   suggestReps,
-  suggestSet,
-  suggestedWeightKg,
   validateSetDraft,
+  weightInputText,
+  type ExerciseGroup,
   type ExerciseRef,
   type RestSeconds,
   type SetDraft,
@@ -35,6 +37,8 @@ import {
 import type { HeartRatePoint, SetMotionView } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { deviceTzOffsetS } from '@/lib/dates';
+import { formatClock } from '@/lib/format';
 import { toDisplayLoad } from '@/lib/loadDisplay';
 import { weightIn } from '@/lib/units';
 import { ProgressBar } from '@/ui/activity/parts';
@@ -49,7 +53,8 @@ import { Num } from '@/ui/Num';
 import { Section } from '@/ui/Section';
 import { StatGrid, GridTile } from '@/ui/StatGrid';
 import { NumberStepper } from '@/ui/strength/NumberStepper';
-import { ExercisePicker, StrengthPage, useStrengthLabels } from '@/ui/strength/parts';
+import { ExercisePicker, StrengthPage, planSummaryText, useStrengthLabels } from '@/ui/strength/parts';
+import { SetTypeLegend, SetTypeMark, SetTypeSheet } from '@/ui/strength/SetType';
 import { useSessionHeartRate } from '@/ui/strength/useSessionHeartRate';
 import { referenceKey, useLoadReference } from '@/ui/strength/useSessionLoads';
 import { goBack } from '@/ui/TopBar';
@@ -114,12 +119,13 @@ function liveLoadMissing(reason: string | null): TranslationKey {
   return 'strength.live.loadNone';
 }
 
-function useMotionText(): (view: SetMotionView | undefined, highRate: boolean, wristQuiet: boolean) => string | null {
+function useMotionText(): (view: SetMotionView | undefined, highRate: boolean, wristQuiet: boolean, warmup: boolean) => string | null {
   const { t } = useT();
   const labels = useStrengthLabels();
-  return (view, highRate, wristQuiet) => {
+  return (view, highRate, wristQuiet, warmup) => {
     if (view === undefined) return null;
     if (view.status === 'readable' && view.repsDetected !== null) {
+      if (warmup) return t('strength.motion.lineWarmup', { reps: view.repsDetected });
       const values = { reps: view.repsDetected, tut: Math.round(view.tutS ?? 0), tempo: labels.num(view.tempoS ?? 0, 1) };
       return t(lowConfidenceReps(view.repsDetected) ? 'strength.motion.lineFew' : 'strength.motion.line', values);
     }
@@ -131,6 +137,8 @@ function useMotionText(): (view: SetMotionView | undefined, highRate: boolean, w
 }
 
 const LIVE_REPS_MS = 3_000;
+
+type TypeTarget = { kind: 'logged'; set: StrengthSet; n: number; name: string } | { kind: 'next'; slot: string; phase: SetPhase; n: number; name: string; draft: SetDraft };
 const STREAM_RESUME_MS = 15_000;
 
 export default function StrengthLiveScreen() {
@@ -151,6 +159,7 @@ export default function StrengthLiveScreen() {
   const [drafts, setDrafts] = useState<Record<string, SetDraft>>({});
   const [invalid, setInvalid] = useState<Record<string, SetField[]>>({});
   const [phases, setPhases] = useState<Record<string, SetPhase>>({});
+  const [typeTarget, setTypeTarget] = useState<TypeTarget | null>(null);
   const [picking, setPicking] = useState(false);
   const [restS, setRestS] = useState<RestSeconds>(90);
   const [buzzOnRest, setBuzzOnRest] = useState(false);
@@ -227,9 +236,16 @@ export default function StrengthLiveScreen() {
   const nowS = Math.floor(nowMs / 1000);
   const rest = restView(timer, nowMs);
   const total = session.sets.length;
-  const exercises = session.exercises;
+  const exercises = groupExercises(session.exercises);
   const index = Math.min(current, Math.max(0, exercises.length - 1));
-  const exercise: SessionExercise | undefined = exercises[index];
+  const exercise: ExerciseGroup<SessionExercise> | undefined = exercises[index];
+  const upNext: ExerciseGroup<SessionExercise> | undefined = exercises[index + 1];
+  const firstOf = (group: ExerciseGroup<SessionExercise>): SessionExercise | undefined => group.items[0];
+  const groupName = (group: ExerciseGroup<SessionExercise>): string => {
+    const first = firstOf(group);
+    return first === undefined ? group.exerciseKey : labels.nameOf(first.exerciseKey, first.exerciseName);
+  };
+  const loggedOf = (key: string): StrengthSet[] => session.sets.filter((set) => set.exerciseKey === key);
   const volume = labels.volume(sessionTotals(session.sets).volumeKg);
   const weightStep = labels.units === 'imperial' ? 5 : 2.5;
   const weightLimits = { min: 0, max: Math.floor(weightIn(STRENGTH_LIMITS.weightKg.max, labels.units)) };
@@ -284,6 +300,40 @@ export default function StrengthLiveScreen() {
     if (await strengthActions.addSessionExercise(session.id, planned(ref))) setCurrent(exercises.length);
   };
 
+  const removeGroup = async (group: ExerciseGroup<SessionExercise>): Promise<void> => {
+    for (const item of group.items) await strengthActions.removeSessionExercise(item.id);
+  };
+
+  const saveType = (phase: SetPhase): void => {
+    const target = typeTarget;
+    setTypeTarget(null);
+    if (target === null) return;
+    if (target.kind === 'logged') {
+      if (phaseOf(target.set.phase) !== phase) void strengthActions.setSetPhase(target.set.id, phase);
+      return;
+    }
+    setPhases((existing) => ({ ...existing, [target.slot]: phase }));
+  };
+
+  const typeContext = (target: TypeTarget): string => {
+    if (target.kind === 'logged') {
+      const phase = phaseOf(target.set.phase);
+      return t('strength.setType.logged', {
+        name: target.name,
+        set: t(`strength.phase.numbered.${phase}`, { n: target.n }),
+        reps: target.set.reps,
+        weight: labels.weightText(target.set.weightKg),
+        time: formatClock(target.set.doneAt, deviceTzOffsetS(new Date(target.set.doneAt * 1000))),
+      });
+    }
+    return t('strength.setType.planned', {
+      name: target.name,
+      set: t(`strength.phase.numbered.${target.phase}`, { n: target.n }),
+      reps: target.draft.reps,
+      weight: `${target.draft.weight} ${labels.unit}`,
+    });
+  };
+
   const hero = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
       <View style={{ flex: 1, gap: 6, minWidth: 0 }}>
@@ -293,7 +343,7 @@ export default function StrengthLiveScreen() {
               {t('strength.live.exerciseOf', { n: index + 1, total: exercises.length })}
             </AppText>
             <AppText variant="title" testID="live-exercise-name">
-              {labels.nameOf(exercise.exerciseKey, exercise.exerciseName)}
+              {groupName(exercise)}
             </AppText>
           </>
         ) : (
@@ -315,17 +365,25 @@ export default function StrengthLiveScreen() {
     </View>
   );
 
-  const setTable = (item: SessionExercise): ReactElement => {
-    const key = item.exerciseKey;
-    const name = labels.nameOf(key, item.exerciseName);
-    const logged = session.sets.filter((set) => set.exerciseKey === key);
-    const base = suggestSet(item, session.sets, labels.units);
+  const setTable = (group: ExerciseGroup<SessionExercise>): ReactElement | null => {
+    const item = firstOf(group);
+    if (item === undefined) return null;
+    const key = group.exerciseKey;
+    const name = groupName(group);
+    const logged = loggedOf(key);
+    const plan = expandPlan(group.items);
+    const suggestion = suggestPlannedSet(item, plan, session.sets, labels.units);
+    const base: SetDraft = { reps: suggestion.reps, weight: suggestion.weight, rpe: suggestion.rpe };
     const draft = drafts[key] ?? base;
     const bad = invalid[key] ?? [];
-    const upcoming = Math.max(0, item.sets - logged.length - 1);
+    const upcoming = plan.slice(logged.length + 1);
     const counted = suggestReps(bandReps, draft.reps);
-    const phase = phases[key] ?? phaseOf(item.phase);
+    const slot = `${key}:${logged.length}`;
+    const phase = phases[slot] ?? suggestion.phase;
     const wristQuiet = isWristQuiet(key);
+    const marks = setMarks([...logged.map((set) => phaseOf(set.phase)), phase, ...upcoming.map((set) => set.phase)]);
+    const markAt = (at: number): { phase: SetPhase; n: number } => marks[at] ?? { phase: 'main', n: at + 1 };
+    const target = Math.max(plan.length, logged.length + 1);
     const steppers = (value: SetDraft, active: boolean, row: number): ReactElement => (
       <View style={{ flexDirection: stackSteppers ? 'column' : 'row', gap: spacing.sm, alignItems: stackSteppers ? 'flex-start' : 'center' }}>
         <NumberStepper
@@ -353,11 +411,13 @@ export default function StrengthLiveScreen() {
         />
       </View>
     );
+    const activeMark = markAt(logged.length);
+    const fewReps = counted !== null && lowConfidenceReps(counted);
     return (
       <Card testID={`live-exercise-${key}`} style={{ gap: spacing.xs }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="label" muted style={{ width: 28 }}>
-            {t('strength.live.setHead')}
+          <AppText variant="label" muted style={{ width: 36 }} numberOfLines={1}>
+            {t('strength.live.typeHead')}
           </AppText>
           <AppText variant="label" muted style={{ flex: 1 }} numberOfLines={2}>
             {`${t('strength.live.reps')} · ${labels.unit}`}
@@ -367,7 +427,7 @@ export default function StrengthLiveScreen() {
               testID={`live-remove-${key}`}
               accessibilityRole="button"
               accessibilityLabel={t('strength.live.removeExercise', { name })}
-              onPress={() => void strengthActions.removeSessionExercise(item.id)}
+              onPress={() => void removeGroup(group)}
               style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="trash" color={colors.textMuted} size={18} />
             </Pressable>
@@ -375,94 +435,62 @@ export default function StrengthLiveScreen() {
         </View>
         {logged.map((set, at) => {
           const line = `${t('strength.live.setLine', { n: at + 1, reps: set.reps, weight: labels.weightText(set.weightKg) })}${set.rpe === null ? '' : ` · ${t('strength.live.setRpe', { rpe: labels.num(set.rpe, Number.isInteger(set.rpe) ? 0 : 1) })}`}`;
-          const measured = motionText(motion.sets[set.id], motion.highRate, wristQuiet);
-          const setPhase = phaseOf(set.phase);
+          const mark = markAt(at);
+          const measured = motionText(motion.sets[set.id], motion.highRate, wristQuiet, mark.phase === 'warmup');
           return (
-            <View key={set.id}>
-            <View
-              testID={`live-set-${set.id}`}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, borderTopWidth: 1, borderTopColor: colors.border, opacity: 0.7 }}>
-              <Num size={18} color={colors.textMuted} style={{ width: 28 }}>
-                {`${at + 1}`}
-              </Num>
-              <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
-                <View accessible accessibilityLabel={line} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
+            <View key={set.id} style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
+              <View testID={`live-set-${set.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52 }}>
+                <SetTypeMark
+                  phase={mark.phase}
+                  n={mark.n}
+                  label={t('strength.phase.changeSet', { phase: t(`strength.phase.long.${mark.phase}`), reps: set.reps, weight: labels.weightText(set.weightKg) })}
+                  onPress={() => setTypeTarget({ kind: 'logged', set, n: mark.n, name })}
+                  testID={`live-set-phase-${set.id}`}
+                />
+                <View accessible accessibilityLabel={line} style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, opacity: 0.7 }}>
                   <Num size={20}>{`${set.reps} ×`}</Num>
                   <Num size={20} unit={labels.unit} unitSize={12} unitColor={colors.textMuted}>
                     {labels.weight(set.weightKg)}
                   </Num>
                   {set.rpe === null ? null : <Chip label={t('strength.live.setRpe', { rpe: labels.num(set.rpe, Number.isInteger(set.rpe) ? 0 : 1) })} small />}
                 </View>
+                <Icon name="checkCircle" color={colors.positive} size={26} strokeWidth={2.2} />
                 <Pressable
-                  testID={`live-set-phase-${set.id}`}
+                  testID={`live-delete-set-${set.id}`}
                   accessibilityRole="button"
-                  accessibilityLabel={t('strength.phase.change', { n: at + 1, phase: t(`strength.phase.${setPhase}`) })}
-                  hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
-                  onPress={() => void strengthActions.setSetPhase(set.id, nextPhase(setPhase))}>
-                  <Chip label={t(`strength.phase.${setPhase}`)} tone={setPhase === 'main' ? 'neutral' : 'info'} small />
+                  accessibilityLabel={t('strength.live.removeSet', { n: at + 1, name })}
+                  onPress={() => void strengthActions.removeSet(set.id)}
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="close" color={colors.textMuted} size={16} />
                 </Pressable>
               </View>
-              <Icon name="check" color={colors.positive} size={22} strokeWidth={2.5} />
-              <Pressable
-                testID={`live-delete-set-${set.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={t('strength.live.removeSet', { n: at + 1, name })}
-                onPress={() => void strengthActions.removeSet(set.id)}
-                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="close" color={colors.textMuted} size={16} />
-              </Pressable>
-            </View>
-            {measured === null ? null : (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 36, paddingBottom: spacing.xs }} testID={`live-set-motion-${set.id}`}>
-                <Icon name="pulse" color={colors.accent} size={14} />
-                <AppText variant="caption" muted style={{ flexShrink: 1 }}>
-                  {measured}
-                </AppText>
-              </View>
-            )}
+              {measured === null ? null : (
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingLeft: 44, paddingBottom: spacing.sm }} testID={`live-set-motion-${set.id}`}>
+                  <Icon name="pulse" color={colors.accent} size={14} />
+                  <AppText variant="caption" muted style={{ flexShrink: 1 }}>
+                    {measured}
+                  </AppText>
+                </View>
+              )}
             </View>
           );
         })}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: spacing.xs }}>
-          <Num size={18} color={colors.textMuted} style={{ width: 28 }}>
-            {`${logged.length + 1}`}
-          </Num>
-          <View style={{ flex: 1, gap: spacing.xs }}>
-            {steppers(draft, true, logged.length + 1)}
-            <View testID={`live-phases-${key}`} accessibilityRole="radiogroup" accessibilityLabel={t('strength.phase.label')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-              {SET_PHASES.map((option) => (
-                <Pill
-                  key={option}
-                  label={t(`strength.phase.${option}`)}
-                  selected={phase === option}
-                  onPress={() => setPhases((existing) => ({ ...existing, [key]: option }))}
-                  testID={`live-phase-${key}-${option}`}
-                />
-              ))}
-            </View>
-            {phase === 'warmup' ? (
-              <AppText variant="caption" muted testID={`live-warmup-note-${key}`}>
-                {t('strength.phase.warmupNote')}
-              </AppText>
-            ) : null}
-            {counted !== null && item === exercise ? (
-              <Pressable
-                testID={`live-band-reps-${key}`}
-                accessibilityRole="button"
-                onPress={() => patchDraft(key, draft, { reps: String(counted) })}
-                style={{ alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft }}>
-                <Icon name="pulse" color={colors.accent} size={14} />
-                <AppText variant="label">{t('strength.motion.counted', { n: counted })}</AppText>
-              </Pressable>
-            ) : null}
-          </View>
+          <SetTypeMark
+            phase={activeMark.phase}
+            n={activeMark.n}
+            label={t('strength.phase.changeSet', { phase: t(`strength.phase.long.${activeMark.phase}`), reps: draft.reps, weight: `${draft.weight} ${labels.unit}` })}
+            onPress={() => setTypeTarget({ kind: 'next', slot, phase: activeMark.phase, n: activeMark.n, name, draft })}
+            testID={`live-phase-${key}`}
+          />
+          <View style={{ flex: 1, gap: spacing.xs }}>{steppers(draft, true, logged.length + 1)}</View>
           <Pressable
             testID={`live-log-${key}`}
             accessibilityRole="button"
             accessibilityLabel={t('strength.live.markDone', { n: logged.length + 1, name })}
             accessibilityState={{ disabled: busy }}
             disabled={busy}
-            onPress={() => void log(key, item.exerciseName, item.muscle, draft, suggestedWeightKg(item, session.sets), phase)}
+            onPress={() => void log(key, item.exerciseName, item.muscle, draft, suggestion.storedKg, phase)}
             style={({ pressed }) => ({
               width: 44,
               height: 44,
@@ -476,21 +504,58 @@ export default function StrengthLiveScreen() {
             <Icon name="check" color={colors.textMuted} size={18} />
           </Pressable>
         </View>
-        {Array.from({ length: upcoming }, (_, at) => {
+        {counted !== null && group === exercise ? (
+          <View style={{ gap: 6, paddingLeft: 44, paddingBottom: spacing.sm }}>
+            <Pressable
+              testID={`live-band-reps-${key}`}
+              accessibilityRole="button"
+              onPress={() => patchDraft(key, draft, { reps: String(counted) })}
+              style={{
+                alignSelf: 'flex-start',
+                minHeight: 44,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: spacing.md,
+                borderRadius: radius.pill,
+                borderWidth: 1.5,
+                borderStyle: fewReps ? 'dashed' : 'solid',
+                borderColor: fewReps ? colors.textMuted : colors.accent,
+                backgroundColor: fewReps ? 'transparent' : colors.accentSoft,
+              }}>
+              <Icon name="pulse" color={fewReps ? colors.textMuted : colors.accent} size={14} />
+              <AppText variant="label">{t(fewReps ? 'strength.motion.countedFew' : 'strength.motion.counted', { n: counted })}</AppText>
+            </Pressable>
+            {fewReps ? (
+              <AppText variant="caption" muted testID={`live-band-reps-few-${key}`}>
+                {t('strength.motion.countedFewNote', { n: counted })}
+              </AppText>
+            ) : null}
+          </View>
+        ) : null}
+        {upcoming.map((planSet, at) => {
           const row = logged.length + 2 + at;
+          const mark = markAt(logged.length + 1 + at);
+          const value: SetDraft = { reps: `${planSet.reps}`, weight: weightInputText(planSet.weightKg, labels.units), rpe: '' };
           return (
             <View key={`plan-${row}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: spacing.xs }}>
-              <Num size={18} color={colors.textMuted} style={{ width: 28 }}>
-                {`${row}`}
-              </Num>
-              <View style={{ flex: 1 }}>{steppers(base, false, row)}</View>
+              <SetTypeMark phase={mark.phase} n={mark.n} label={t(`strength.phase.long.${mark.phase}`)} testID={`live-plan-phase-${key}-${row}`} />
+              <View style={{ flex: 1 }}>{steppers(value, false, row)}</View>
               <View style={{ width: 44, height: 44, borderRadius: radius.pill, borderWidth: 2, borderColor: colors.border }} />
             </View>
           );
         })}
         <AppText variant="caption" muted numeric>
-          {t('strength.live.progress', { done: setsDone(item, session.sets), target: item.sets })}
+          {t('strength.live.progress', { done: logged.length, target })}
         </AppText>
+        {wristQuiet ? (
+          <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }} testID={`live-wrist-quiet-${key}`}>
+            <Icon name="steps" color={colors.textMuted} size={16} />
+            <AppText variant="caption" muted style={{ flex: 1 }}>
+              {t('strength.live.wristQuiet')}
+            </AppText>
+          </View>
+        ) : null}
         <Field
           label={t('strength.live.rpe')}
           error={bad.includes('rpe')}
@@ -513,6 +578,25 @@ export default function StrengthLiveScreen() {
       </Card>
     );
   };
+
+  const upNextCard = (group: ExerciseGroup<SessionExercise>): ReactElement => (
+    <Card testID="live-up-next" style={{ gap: spacing.sm }}>
+      <AppText variant="label" muted>
+        {t('strength.live.upNext')}
+      </AppText>
+      <AppText variant="bodyStrong" testID="live-up-next-name">
+        {`${groupName(group)} · ${planSummaryText(t, labels, expandPlan(group.items))}`}
+      </AppText>
+      {isWristQuiet(group.exerciseKey) ? (
+        <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }} testID="live-up-next-wrist">
+          <Icon name="steps" color={colors.textMuted} size={18} />
+          <AppText variant="label" color={colors.textSoft} style={{ flex: 1 }}>
+            {t('strength.live.wristQuiet')}
+          </AppText>
+        </View>
+      ) : null}
+    </Card>
+  );
 
   return (
     <StrengthPage
@@ -560,7 +644,10 @@ export default function StrengthLiveScreen() {
           {t('strength.live.empty')}
         </AppText>
       ) : (
-        setTable(exercise)
+        <>
+          <SetTypeLegend testID="live-legend" />
+          {setTable(exercise)}
+        </>
       )}
 
       {motion.highRate ? (
@@ -646,8 +733,10 @@ export default function StrengthLiveScreen() {
           caption={t('strength.live.loadNote')}
           testID="live-load"
         />
-        <GridTile label={t('strength.live.volume')} value={volume.value} unit={volume.unit} testID="live-volume" />
+        <GridTile label={t('strength.live.volume')} value={volume.value} unit={volume.unit} caption={t('strength.live.volumeNote')} testID="live-volume" />
       </StatGrid>
+
+      {upNext === undefined ? null : upNextCard(upNext)}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
         <Button
@@ -669,13 +758,13 @@ export default function StrengthLiveScreen() {
       {exercises.length > 1 ? (
         <Section title={t('strength.live.exercises')}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {exercises.map((item, at) => (
+            {exercises.map((group, at) => (
               <Pill
-                key={item.id}
-                label={t('strength.live.jump', { name: labels.nameOf(item.exerciseKey, item.exerciseName), done: setsDone(item, session.sets), target: item.sets })}
+                key={group.exerciseKey}
+                label={t('strength.live.jump', { name: groupName(group), done: loggedOf(group.exerciseKey).length, target: expandPlan(group.items).length })}
                 selected={at === index}
                 onPress={() => setCurrent(at)}
-                testID={`live-jump-${item.exerciseKey}`}
+                testID={`live-jump-${group.exerciseKey}`}
               />
             ))}
           </View>
@@ -684,7 +773,7 @@ export default function StrengthLiveScreen() {
 
       <Section title={t('strength.live.addExercise')}>
         {picking ? (
-          <ExercisePicker exclude={exercises.map((item) => item.exerciseKey)} onPick={(ref) => void add(ref)} onClose={() => setPicking(false)} />
+          <ExercisePicker exclude={exercises.map((group) => group.exerciseKey)} onPick={(ref) => void add(ref)} onClose={() => setPicking(false)} />
         ) : (
           <Button label={t('strength.live.addExercise')} variant="secondary" icon="plus" onPress={() => setPicking(true)} testID="live-add" />
         )}
@@ -698,6 +787,18 @@ export default function StrengthLiveScreen() {
       ) : (
         <Button label={t('strength.live.discard')} variant="tertiary" onPress={() => setConfirmDiscard(true)} testID="live-discard" />
       )}
+      <SetTypeSheet
+        visible={typeTarget !== null}
+        context={typeTarget === null ? '' : typeContext(typeTarget)}
+        current={typeTarget === null ? 'main' : typeTarget.kind === 'logged' ? phaseOf(typeTarget.set.phase) : typeTarget.phase}
+        impact={
+          typeTarget?.kind === 'logged'
+            ? { set: typeTarget.set, exerciseName: typeTarget.name, volumeText: labels.volumeText, deltaKg: (to) => phaseChangeVolumeKg(typeTarget.set, to) }
+            : undefined
+        }
+        onSave={saveType}
+        onClose={() => setTypeTarget(null)}
+      />
     </StrengthPage>
   );
 }
