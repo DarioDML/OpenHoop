@@ -13,10 +13,14 @@ import {
   openStore,
   removeStrengthSessionExercise,
   saveStrengthTemplate,
+  isSetPhase,
+  phaseOf,
   setSessionRpe,
+  setStrengthSetPhase,
   startStrengthSession,
 } from '../src/index';
 import type { MuscleGroup, PlannedExercise, SqlDriver, StrengthSetInput } from '../src/index';
+import { migrate } from '../src/store/migrations';
 import { openStrictDriver } from './strictDriver';
 
 const SQUAT: PlannedExercise = { exerciseKey: 'lib:back_squat', exerciseName: 'Back squat', muscle: 'quads', sets: 3, reps: 5, weightKg: 100 };
@@ -70,7 +74,7 @@ describe('strength storage', () => {
     expect(await deleteStrengthTemplate(driver, id ?? 0)).toBe(true);
     expect((await listStrengthData(driver)).templates).toEqual([]);
     expect(await exportCsv(await openStore(driver), 'strength_template_items')).toBe(
-      'id,template_id,position,exercise_key,exercise_name,muscle,sets,reps,weight_kg\r\n',
+      'id,template_id,position,exercise_key,exercise_name,muscle,sets,reps,weight_kg,phase\r\n',
     );
   });
 
@@ -127,6 +131,49 @@ describe('strength storage', () => {
     expect(await listStrengthData(driver)).toEqual({ customExercises: [], templates: [], sessions: [] });
   });
 
+  it('stores set phases, defaults to main and lets a set change phase', async () => {
+    const id = await startStrengthSession(driver, { templateId: null, name: 'Push', day: '2026-11-25', exercises: [{ ...SQUAT, phase: 'warmup' }, BENCH] }, 1_000);
+    const warm = await addStrengthSet(driver, id, { ...SET, phase: 'warmup', weightKg: 40 }, 1_100);
+    const plain = await addStrengthSet(driver, id, SET, 1_200);
+    expect(warm?.phase).toBe('warmup');
+    expect(plain?.phase).toBe('main');
+    expect(await setStrengthSetPhase(driver, plain?.id ?? 0, 'dropset')).toBe(true);
+    expect(await setStrengthSetPhase(driver, 999, 'main')).toBe(false);
+    const [session] = (await listStrengthData(driver)).sessions;
+    expect(session?.sets.map((set) => set.phase)).toEqual(['warmup', 'dropset']);
+    expect(session?.exercises.map((exercise) => exercise.phase)).toEqual(['warmup', undefined]);
+  });
+
+  it('refuses an unknown phase', async () => {
+    const id = await startStrengthSession(driver, { templateId: null, name: 'Push', day: '2026-11-25', exercises: [SQUAT] }, 1_000);
+    const set = await addStrengthSet(driver, id, SET, 1_100);
+    const odd: unknown = 'stretch';
+    await expect(setStrengthSetPhase(driver, set?.id ?? 0, odd as 'main')).rejects.toThrow();
+    expect(isSetPhase('cooldown')).toBe(true);
+    expect(isSetPhase('stretch')).toBe(false);
+    expect(phaseOf(null)).toBe('main');
+    expect(phaseOf('dropset')).toBe('dropset');
+  });
+
+  it('loads sets stored before phases existed as main', async () => {
+    const old = openStrictDriver();
+    await migrate(old, 20);
+    await old.run('INSERT INTO strength_sessions (template_id, name, day, started_at) VALUES (NULL, ?, ?, ?)', ['Push', '2026-11-25', 1_000]);
+    await old.run(
+      'INSERT INTO strength_session_exercises (session_id, position, exercise_key, exercise_name, muscle, sets, reps, weight_kg) VALUES (1, 0, ?, ?, ?, 3, 5, 100)',
+      ['lib:back_squat', 'Back squat', 'quads'],
+    );
+    await old.run('INSERT INTO strength_sets (session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at) VALUES (1, ?, ?, ?, 5, 100, NULL, 1100)', [
+      'lib:back_squat',
+      'Back squat',
+      'quads',
+    ]);
+    await migrate(old);
+    const [session] = (await listStrengthData(old)).sessions;
+    expect(session?.sets.map((set) => set.phase)).toEqual(['main']);
+    expect(session?.exercises[0]?.phase).toBeUndefined();
+  });
+
   it('exports every strength table as CSV', async () => {
     const store = await openStore(driver);
     await insertCustomExercise(driver, { name: 'Sled, push', muscle: 'quads' }, 5);
@@ -135,11 +182,11 @@ describe('strength storage', () => {
     await addStrengthSet(driver, id, SET, 1_100);
     expect(await exportCsv(store, 'strength_exercises')).toBe('id,name,muscle,created_at\r\n1,"Sled, push",quads,5\r\n');
     expect(await exportCsv(store, 'strength_templates')).toBe('id,name,created_at,updated_at\r\n1,Leg day,10,10\r\n');
-    expect(await exportCsv(store, 'strength_template_items')).toContain('1,1,0,lib:back_squat,Back squat,quads,3,5,100\r\n');
+    expect(await exportCsv(store, 'strength_template_items')).toContain('1,1,0,lib:back_squat,Back squat,quads,3,5,100,main\r\n');
     expect(await exportCsv(store, 'strength_sessions')).toBe('id,template_id,name,day,started_at,ended_at,session_rpe\r\n1,1,Leg day,2026-11-25,1000,,\r\n');
-    expect(await exportCsv(store, 'strength_session_exercises')).toContain('1,1,0,lib:back_squat,Back squat,quads,3,5,100\r\n');
+    expect(await exportCsv(store, 'strength_session_exercises')).toContain('1,1,0,lib:back_squat,Back squat,quads,3,5,100,main\r\n');
     expect(await exportCsv(store, 'strength_sets')).toBe(
-      'id,session_id,exercise_key,exercise_name,muscle,reps,weight_kg,rpe,done_at\r\n1,1,lib:back_squat,Back squat,quads,5,100,8,1100\r\n',
+      'id,session_id,exercise_key,exercise_name,muscle,reps,weight_kg,rpe,done_at,phase\r\n1,1,lib:back_squat,Back squat,quads,5,100,8,1100,main\r\n',
     );
   });
 

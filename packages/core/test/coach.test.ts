@@ -17,7 +17,7 @@ import {
   updateCoachMemory,
 } from '../src/index';
 import type { CoachMemoryKind, Store } from '../src/index';
-import { MIGRATIONS } from '../src/store/migrations';
+import { MIGRATIONS, SCHEMA_VERSION } from '../src/store/migrations';
 import { openStrictDriver } from './strictDriver';
 
 describe('coach storage', () => {
@@ -144,7 +144,7 @@ describe('coach storage', () => {
     await raw.exec("INSERT INTO coach_memory (text, source, created_at, updated_at) VALUES ('Trains on Tuesdays', 'coach', 100, 200)");
     const migrated = await openStore(raw);
     expect(await listCoachMemory(migrated.driver)).toEqual([{ id: 1, text: 'Trains on Tuesdays', source: 'coach', kind: 'note', createdAt: 100, updatedAt: 200 }]);
-    expect(await raw.all('PRAGMA user_version')).toEqual([{ user_version: MIGRATIONS.length }]);
+    expect(await raw.all('PRAGMA user_version')).toEqual([{ user_version: SCHEMA_VERSION }]);
     await raw.close();
   });
 

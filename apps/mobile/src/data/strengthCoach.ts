@@ -5,7 +5,7 @@ import type { CoachModel } from '@/coach/prefs';
 import { isRecord, parseJson, type Json } from '@/lib/json';
 import type { GatedFetch } from '@/net/gate';
 
-import { STRENGTH_LIMITS, cleanName, finishedSessions, roundKg, type ExerciseRef } from './strength';
+import { STRENGTH_LIMITS, cleanName, finishedSessions, roundKg, workingSets, type ExerciseRef } from './strength';
 import type { Language } from './types';
 
 export const DESCRIPTION_LIMITS = { min: 3, max: 300 } as const;
@@ -56,7 +56,7 @@ export function recentWeights(sessions: readonly StrengthSession[], limit: numbe
   for (const session of finishedSessions(sessions)) {
     const keys = new Set(session.sets.map((set) => set.exerciseKey));
     for (const key of keys) {
-      const sets = session.sets.filter((set) => set.exerciseKey === key && set.weightKg > 0);
+      const sets = workingSets(session.sets).filter((set) => set.exerciseKey === key && set.weightKg > 0);
       if (sets.length === 0) continue;
       const top = sets.reduce((best, set) => (set.weightKg > best.weightKg || (set.weightKg === best.weightKg && set.reps > best.reps) ? set : best));
       latest.delete(key);

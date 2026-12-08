@@ -7,6 +7,7 @@ import {
   buzz,
   readConfigValue,
   readKeys,
+  selectWrist,
   setHeartRateProfile,
   stopBuzz,
   writeConfigValue,
@@ -36,6 +37,17 @@ async function openBand(): Promise<{ band: SimBand; session: Session }> {
 }
 
 describe('band actions on the simulated band', () => {
+  it('selects the wrist with a write grant', async () => {
+    const { band, session } = await openBand();
+    const before = band.writesReceived;
+    await selectWrist(session, 'right');
+    expect(band.ecgWrist).toBe(1);
+    await selectWrist(session, 'left');
+    expect(band.ecgWrist).toBe(2);
+    expect(band.writesReceived).toBe(before + 2);
+    await expect(async () => session.send(Command.SELECT_WRIST, Uint8Array.of(1, 1))).rejects.toBeInstanceOf(ConfirmationRequiredError);
+  });
+
   it('buzzes, stops and switches the heart rate profile with write grants only', async () => {
     const { band, session } = await openBand();
     await buzz(session, 1);

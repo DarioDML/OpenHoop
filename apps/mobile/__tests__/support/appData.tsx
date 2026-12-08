@@ -29,6 +29,7 @@ export function fixtureStrengthActions(): StrengthActions {
     removeSessionExercise: async () => true,
     logSet: async () => true,
     removeSet: async () => true,
+    setSetPhase: async () => true,
     finishSession: async () => true,
     setSessionRpe: async () => true,
     removeSession: async () => true,

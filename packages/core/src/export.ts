@@ -124,8 +124,8 @@ const EXPORTS: Record<ExportTable, ExportSpec> = {
     order: 'id',
   },
   strength_template_items: {
-    columns: ['id', 'template_id', 'position', 'exercise_key', 'exercise_name', 'muscle', 'sets', 'reps', 'weight_kg'],
-    select: 'id, template_id, position, exercise_key, exercise_name, muscle, sets, reps, weight_kg',
+    columns: ['id', 'template_id', 'position', 'exercise_key', 'exercise_name', 'muscle', 'sets', 'reps', 'weight_kg', 'phase'],
+    select: 'id, template_id, position, exercise_key, exercise_name, muscle, sets, reps, weight_kg, phase',
     order: 'template_id, position, id',
   },
   strength_sessions: {
@@ -134,13 +134,13 @@ const EXPORTS: Record<ExportTable, ExportSpec> = {
     order: 'started_at, id',
   },
   strength_session_exercises: {
-    columns: ['id', 'session_id', 'position', 'exercise_key', 'exercise_name', 'muscle', 'sets', 'reps', 'weight_kg'],
-    select: 'id, session_id, position, exercise_key, exercise_name, muscle, sets, reps, weight_kg',
+    columns: ['id', 'session_id', 'position', 'exercise_key', 'exercise_name', 'muscle', 'sets', 'reps', 'weight_kg', 'phase'],
+    select: 'id, session_id, position, exercise_key, exercise_name, muscle, sets, reps, weight_kg, phase',
     order: 'session_id, position, id',
   },
   strength_sets: {
-    columns: ['id', 'session_id', 'exercise_key', 'exercise_name', 'muscle', 'reps', 'weight_kg', 'rpe', 'done_at'],
-    select: 'id, session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at',
+    columns: ['id', 'session_id', 'exercise_key', 'exercise_name', 'muscle', 'reps', 'weight_kg', 'rpe', 'done_at', 'phase'],
+    select: 'id, session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at, phase',
     order: 'session_id, id',
   },
   journal_notes: {

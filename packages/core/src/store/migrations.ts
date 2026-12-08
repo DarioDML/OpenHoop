@@ -551,7 +551,13 @@ const V21 = `
 ALTER TABLE body_measurements ADD COLUMN lean_mass_kg REAL CHECK (lean_mass_kg IS NULL OR lean_mass_kg > 0);
 `;
 
-export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21];
+const V22 = `
+ALTER TABLE strength_sets ADD COLUMN phase TEXT CHECK (phase IS NULL OR phase IN ('warmup', 'main', 'dropset', 'cooldown'));
+ALTER TABLE strength_template_items ADD COLUMN phase TEXT CHECK (phase IS NULL OR phase IN ('warmup', 'main', 'dropset', 'cooldown'));
+ALTER TABLE strength_session_exercises ADD COLUMN phase TEXT CHECK (phase IS NULL OR phase IN ('warmup', 'main', 'dropset', 'cooldown'));
+`;
+
+export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

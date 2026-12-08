@@ -3,7 +3,20 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import { MUSCLE_GROUPS, STRENGTH_LIMITS, cleanName, exerciseLabel, exerciseRefs, formatVolume, type ExerciseRef, type LibraryId, type MuscleLoad } from '@/data/strength';
+import {
+  MUSCLE_GROUPS,
+  SET_PHASES,
+  STRENGTH_LIMITS,
+  cleanName,
+  exerciseLabel,
+  exerciseRefs,
+  formatVolume,
+  planSummary,
+  type ExerciseRef,
+  type LibraryId,
+  type MuscleLoad,
+  type PlanSet,
+} from '@/data/strength';
 import type { SessionLoad } from '@/data/strength';
 import type { Units } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
@@ -39,6 +52,18 @@ export function loadText(t: TFunction, load: SessionLoad, num: (value: number, d
 
 function tidy(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/** "3 × 8 · 70 kg", "1 warm-up · 3 × 10 · 45 kg" or "2 warm-up · 3 working · 1 drop". */
+export function planSummaryText(t: TFunction, labels: Pick<StrengthLabels, 'setSummary'>, sets: readonly PlanSet[]): string {
+  const summary = planSummary(sets);
+  if (summary.working !== null) {
+    const working = labels.setSummary(summary.counts.main, summary.working.reps, summary.working.weightKg);
+    return summary.counts.warmup > 0 ? `${t('strength.phase.count.warmup', { n: summary.counts.warmup })} · ${working}` : working;
+  }
+  return SET_PHASES.filter((phase) => summary.counts[phase] > 0)
+    .map((phase) => t(`strength.phase.count.${phase}`, { n: summary.counts[phase] }))
+    .join(' · ');
 }
 
 export interface StrengthLabels {
