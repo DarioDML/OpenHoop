@@ -476,7 +476,7 @@ export default function StrengthBuilderScreen() {
                       <Num size={21} color={line.set === null ? colors.negative : isSelected ? colors.text : colors.textSoft} style={{ flexShrink: 1 }}>
                         {text}
                       </Num>
-                      <AppText variant="label" muted numberOfLines={1} style={{ flexShrink: 0 }}>
+                      <AppText variant="label" muted style={{ flexShrink: 1, textAlign: 'right' }}>
                         {t(`strength.phase.${mark.phase}`)}
                       </AppText>
                     </Pressable>
