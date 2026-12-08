@@ -33,7 +33,6 @@ interface MarkProps {
   testID?: string;
 }
 
-/** The square in front of a set: W, D or C for warm-up, drop and cool-down, the set number for a working set. */
 export function SetTypeMark({ phase, n, size = 36, label, onPress, disabled = false, testID }: MarkProps) {
   const { t } = useT();
   const { colors } = useTheme();

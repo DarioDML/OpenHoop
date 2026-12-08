@@ -728,6 +728,23 @@ describe('live session', () => {
     expect(removeSet).toHaveBeenCalledWith(withSet.sets[0]?.id);
   });
 
+  it('forgets a changed next-set type once a logged set is deleted', async () => {
+    const removeSet = jest.fn(async () => true);
+    const first = set(3, 'lib:bench_press', 'Bench press', 'chest', 8, 60);
+    const second = { ...set(3, 'lib:bench_press', 'Bench press', 'chest', 8, 60), id: first.id + 1 };
+    const twoLogged: StrengthSession = { ...running, sets: [first, second] };
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [twoLogged] }), actions({ removeSet }))));
+    const before = screen.getByTestId('live-phase-lib:bench_press').props.accessibilityLabel;
+    await fireEvent.press(screen.getByTestId('live-phase-lib:bench_press'));
+    await fireEvent.press(screen.getByTestId('set-type-option-warmup'));
+    await fireEvent.press(screen.getByTestId('set-type-save'));
+    expect(screen.getByTestId('live-phase-lib:bench_press')).toHaveTextContent('W');
+    await fireEvent.press(screen.getByTestId(`live-delete-set-${first.id}`));
+    await waitFor(() => expect(removeSet).toHaveBeenCalledWith(first.id));
+    expect(screen.getByTestId('live-phase-lib:bench_press')).not.toHaveTextContent('W');
+    expect(screen.getByTestId('live-phase-lib:bench_press').props.accessibilityLabel).toBe(before);
+  });
+
   it('logs a warm-up set, takes the planned phase as default and changes a logged set', async () => {
     const logSet = jest.fn(async () => true);
     const setSetPhase = jest.fn(async () => true);

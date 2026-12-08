@@ -256,6 +256,15 @@ export default function StrengthLiveScreen() {
     setInvalid((existing) => ({ ...existing, [key]: [] }));
   };
 
+  const clearPhases = (key: string): void => {
+    setPhases((existing) => Object.fromEntries(Object.entries(existing).filter(([slot]) => !slot.startsWith(`${key}:`))));
+  };
+
+  const removeLogged = async (key: string, id: number): Promise<void> => {
+    clearPhases(key);
+    await strengthActions.removeSet(id);
+  };
+
   const log = async (key: string, name: string, muscle: ExerciseRef['muscle'], draft: SetDraft, storedKg: number, phase: SetPhase): Promise<void> => {
     const result = validateSetDraft(draft, labels.units, storedKg);
     if (!result.ok) {
@@ -266,6 +275,7 @@ export default function StrengthLiveScreen() {
     const saved = await strengthActions.logSet(session.id, { exerciseKey: key, exerciseName: name, muscle, ...result.value, phase });
     setBusy(false);
     if (!saved) return;
+    clearPhases(key);
     setDrafts((existing) => Object.fromEntries(Object.entries(existing).filter(([other]) => other !== key)));
     setInvalid((existing) => ({ ...existing, [key]: [] }));
     dispatch({ kind: 'start', atMs: Date.now(), seconds: restS });
@@ -416,7 +426,7 @@ export default function StrengthLiveScreen() {
     return (
       <Card testID={`live-exercise-${key}`} style={{ gap: spacing.xs }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="label" muted style={{ width: 36 }} numberOfLines={1}>
+          <AppText variant="label" muted style={{ minWidth: 36 }}>
             {t('strength.live.typeHead')}
           </AppText>
           <AppText variant="label" muted style={{ flex: 1 }} numberOfLines={2}>
@@ -459,7 +469,7 @@ export default function StrengthLiveScreen() {
                   testID={`live-delete-set-${set.id}`}
                   accessibilityRole="button"
                   accessibilityLabel={t('strength.live.removeSet', { n: at + 1, name })}
-                  onPress={() => void strengthActions.removeSet(set.id)}
+                  onPress={() => void removeLogged(key, set.id)}
                   style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="close" color={colors.textMuted} size={16} />
                 </Pressable>

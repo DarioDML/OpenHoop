@@ -151,7 +151,6 @@ export interface ExerciseGroup<T> {
   items: T[];
 }
 
-/** Items of the same exercise, in the order each exercise first appears. */
 export function groupExercises<T extends { exerciseKey: string }>(items: readonly T[]): Array<ExerciseGroup<T>> {
   const groups: Array<ExerciseGroup<T>> = [];
   const byKey = new Map<string, ExerciseGroup<T>>();
@@ -173,7 +172,6 @@ export interface SetMark {
   n: number;
 }
 
-/** Each set's type with its number among the sets of that type, so working sets read 1, 2, 3. */
 export function setMarks(phases: readonly SetPhase[]): SetMark[] {
   const seen: Record<SetPhase, number> = { warmup: 0, main: 0, dropset: 0, cooldown: 0 };
   return phases.map((phase) => {
@@ -187,7 +185,7 @@ export interface PlanSummary {
   working: PlanSet | null;
 }
 
-/** Set counts per type, plus the one working target when every working set is the same and there are no drop or cool-down sets. */
+// `working` is set only when every working set is identical and there are no drop or cool-down sets.
 export function planSummary(sets: readonly PlanSet[]): PlanSummary {
   const counts: Record<SetPhase, number> = { warmup: 0, main: 0, dropset: 0, cooldown: 0 };
   for (const set of sets) counts[set.phase] += 1;
@@ -202,7 +200,6 @@ export interface PlannedSetDraft extends SetDraft {
   storedKg: number;
 }
 
-/** The next set of an exercise: the plan's next set, or the last logged values while the plan repeats the same set. */
 export function suggestPlannedSet(
   exercise: Pick<SessionExercise, 'exerciseKey' | 'reps' | 'weightKg'>,
   plan: readonly PlanSet[],
@@ -219,7 +216,6 @@ export function suggestPlannedSet(
   return { reps: `${source.reps}`, weight: weightInputText(source.weightKg, units), rpe: '', phase: target.phase, storedKg: source.weightKg };
 }
 
-/** How much a logged set changes the session volume when its type changes; warm-ups never count. */
 export function phaseChangeVolumeKg(set: { reps: number; weightKg: number; phase?: SetPhase }, to: SetPhase): number {
   const before = isWorkingSet(set) ? setVolumeKg(set) : 0;
   const after = isWorkingSet({ phase: to }) ? setVolumeKg(set) : 0;
