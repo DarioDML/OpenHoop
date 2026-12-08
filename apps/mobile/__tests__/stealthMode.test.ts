@@ -87,6 +87,8 @@ describe('stealth mode from the quick settings tile and the icon shortcut', () =
     expect(encodeHidden(['stress', 'readiness'])).toBe('readiness,stress');
     expect(decodeHidden('stress,hrv,,readiness')).toEqual(['readiness', 'stress']);
     expect(decodeHidden('')).toEqual([]);
+    expect(encodeHidden([])).toBe('none');
+    expect(decodeHidden(encodeHidden([]))).toEqual([]);
   });
 
   it('copies the app state to the native side the first time', () => {
@@ -119,6 +121,12 @@ describe('stealth mode from the quick settings tile and the icon shortcut', () =
     expect(nativeHiddenMetrics({ enabled: false, changedAt: 1, hidden: 'load' })).toEqual([]);
     expect(nativeHiddenMetrics({ enabled: true, changedAt: 1, hidden: 'load' })).toEqual(['load']);
     expect(nativeHiddenMetrics({ enabled: true, changedAt: 1, hidden: '' })).toEqual(['readiness', 'load', 'sleepScore', 'stress']);
+    expect(nativeHiddenMetrics({ enabled: true, changedAt: 1, hidden: encodeHidden([]) })).toEqual([]);
+    const unticked = withMetricHidden(withStealthEnabled(defaultStealthMode(), true, 1), 'readiness', false, 2);
+    const lastOff = (['load', 'sleepScore', 'stress'] as const).reduce((mode, metric) => withMetricHidden(mode, metric, false, 3), unticked);
+    const pushed = reconcileStealth(lastOff, null).native;
+    expect(lastOff).toMatchObject({ enabled: true, hidden: [] });
+    expect(nativeHiddenMetrics(pushed)).toEqual(hiddenMetrics(lastOff));
   });
 });
 

@@ -61,8 +61,11 @@ export function withMetricHidden(mode: StealthMode, metric: StealthMetric, hidde
   return { ...mode, hidden: inOrder(hidden ? [...rest, metric] : rest), changedAt: at };
 }
 
+const NONE_PICKED = 'none';
+
+/** An explicit empty pick is stored as "none"; an empty string means the app never wrote one. */
 export function encodeHidden(metrics: readonly StealthMetric[]): string {
-  return inOrder(metrics).join(',');
+  return metrics.length === 0 ? NONE_PICKED : inOrder(metrics).join(',');
 }
 
 export function decodeHidden(raw: string): StealthMetric[] {
@@ -78,8 +81,7 @@ export function parseNativeStealth(value: Json | undefined): NativeStealth | nul
 /** What a home-screen widget should hide when the switch was flipped outside the app. */
 export function nativeHiddenMetrics(native: NativeStealth | null): StealthMetric[] {
   if (native === null || !native.enabled) return [];
-  const picked = decodeHidden(native.hidden);
-  return picked.length === 0 ? [...STEALTH_METRICS] : picked;
+  return native.hidden === '' ? [...STEALTH_METRICS] : decodeHidden(native.hidden);
 }
 
 function toNative(mode: StealthMode): NativeStealth {
