@@ -1,7 +1,9 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 
 import { deleteWidgetFile, readWidgetFile } from '@/data/widgetStorage';
-import { WIDGET_NAMES, type WidgetName } from '@/lib/widgetSnapshot';
+import { nativeHiddenMetrics } from '@/data/stealth';
+import { stealthNative } from '@/lib/stealthNative';
+import { WIDGET_NAMES, withStealthMask, type WidgetName } from '@/lib/widgetSnapshot';
 
 import { placedWidgetIds } from './bridge';
 import { currentView } from './currentView';
@@ -18,5 +20,5 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, renderWidget
     return;
   }
   if (!isWidgetName(widgetInfo.widgetName)) return;
-  draw(renderWidget(widgetInfo.widgetName, currentView(readWidgetFile())));
+  draw(renderWidget(widgetInfo.widgetName, currentView(withStealthMask(readWidgetFile(), nativeHiddenMetrics(stealthNative.read())))));
 }

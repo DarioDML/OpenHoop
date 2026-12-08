@@ -22,6 +22,7 @@ import {
   type SummaryLead,
 } from '@/data/eveningReview';
 import { readinessNightsLeft } from '@/data/progress';
+import { hiddenMetrics } from '@/data/stealth';
 import { countKey, type TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatNumber, todayIso } from '@/lib/format';
@@ -135,8 +136,10 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
   const day = days[index];
   if (!day) return <NoDataPage title={t('home.evening')} body={t('empty.body')} testID="brief-none" />;
 
+  const hidden = hiddenMetrics(userData.stealthMode);
+  const loadHidden = hidden.includes('load');
   const dayLoad = shownLoad(days, index).value;
-  const load = loadReview(days, index, userData, loadTargetsHidden(userData.pregnancyPrefs, cycle));
+  const load = loadHidden ? null : loadReview(days, index, userData, loadTargetsHidden(userData.pregnancyPrefs, cycle));
   const daySteps = stepsForDay(day, healthConnect.state.steps).steps;
   const steps = stepsReview(daySteps, userData.stepsGoal);
   const rows = journalRows(userData.journal, day.day, userData.journalQuestions);
@@ -154,7 +157,7 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
   const { value: shownReadiness, reason: readinessReason } = visibleReadiness(day);
   const nightsLeft = readinessNightsLeft(days, index);
   const stats: BriefStat[] = [
-    { id: 'load', label: termName('load', t), value: dayLoad === null ? null : formatLoad(dayLoad, language), tone: 'info' },
+    { id: 'load', label: termName('load', t), value: dayLoad === null ? null : formatLoad(dayLoad, language), tone: 'info', hidden: loadHidden },
     { id: 'steps', label: termName('steps', t), value: daySteps === null ? null : formatNumber(daySteps, 0, language) },
     {
       id: 'readiness',
@@ -163,6 +166,7 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
       missing: nightsLeft === null ? undefined : t(countKey(nightsLeft, 'why.status.nightsOne', 'why.status.nights'), { count: nightsLeft }),
       unit: '%',
       explain: { term: 'readiness', index, shown: { value: null, unit: null, reason: readinessReason } },
+      hidden: hidden.includes('readiness'),
     },
   ];
 

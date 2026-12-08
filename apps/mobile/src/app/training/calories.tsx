@@ -64,6 +64,11 @@ function CaloriesRange({ slots }: { slots: readonly Slot[] }): ReactElement {
           formatTick={(v) => fmt(v)}
           startLabel={formatShortDay(slots[0]?.day ?? '', language)}
           endLabel={formatShortDay(slots[slots.length - 1]?.day ?? '', language)}
+          scrubLabel={(i) => {
+            const date = formatShortDay(slots[i]?.day ?? '', language);
+            const estimate = estimates[i] ?? null;
+            return estimate === null ? t('trends.scrubNone', { day: date }) : t('trends.scrubValue', { day: date, value: `${fmt(estimate.totalKcal)} ${unit}` });
+          }}
         />
       </Card>
       <AppText variant="section">

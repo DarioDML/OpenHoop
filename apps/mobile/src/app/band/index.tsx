@@ -14,6 +14,7 @@ import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatAgo, formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { AutoSyncCard, withOwnSyncs } from '@/ui/band/AutoSyncCard';
+import { LowBatteryCard, LowBatteryReminderRow } from '@/ui/band/LowBatteryReminder';
 import { bandPaired, missingBacklog, missingBandValue } from '@/ui/band/missing';
 import { Card } from '@/ui/Card';
 import { Chip, type ChipTone } from '@/ui/Chip';
@@ -320,6 +321,7 @@ export default function BandScreen() {
     <Screen header={header} tint="neutral" testID="band-page">
       <NoticeCard />
       <SyncBanner detailed />
+      <LowBatteryCard nowS={nowS} />
 
       {device.lockState === 'locked' ? (
         <Card tone="warning" style={{ gap: 6 }}>
@@ -389,7 +391,9 @@ export default function BandScreen() {
         </View>
       </Card>
 
+      <CapHeader title={t('bandPage.settingsSection')} />
       <ListGroup>
+        <LowBatteryReminderRow />
         <View style={{ paddingVertical: spacing.md, gap: spacing.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             <View style={{ flex: 1, gap: 3 }}>
@@ -446,6 +450,9 @@ export default function BandScreen() {
           testID="wear-row"
         />
       </ListGroup>
+      <AppText variant="caption" muted testID="low-battery-foot">
+        {t('bandPage.lowBattery.foot')}
+      </AppText>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm }}>
         <AppText variant="section" style={{ flexShrink: 1 }}>

@@ -14,7 +14,7 @@ function isRecord(value: Json | undefined): value is { [key: string]: Json } {
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const ALERT_ID = /^(digest:\d{4}-\d{2}-\d{2}|risk:\d{1,15}|sync:\d{1,15}|goal:(load|sleep|strength):\d{4}-\d{2}-\d{2}|wind:\d{1,15}|steps:\d{4}-\d{2}-\d{2}|coach:\d{4}-\d{2}-\d{2}|copy:\d{1,15}:\d{1,4})$/;
+const ALERT_ID = /^(digest:\d{4}-\d{2}-\d{2}|risk:\d{1,15}|battery:\d{1,15}|sync:\d{1,15}|goal:(load|sleep|strength):\d{4}-\d{2}-\d{2}|wind:\d{1,15}|steps:\d{4}-\d{2}-\d{2}|coach:\d{4}-\d{2}-\d{2}|copy:\d{1,15}:\d{1,4})$/;
 
 function score(value: Json | undefined, max: number): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max ? value : null;
@@ -27,7 +27,8 @@ function parseAlert(value: Json | undefined): Alert | null {
   if (typeof at !== 'number' || !Number.isSafeInteger(at) || at <= 0) return null;
   if (kind === 'digest') {
     if (typeof value.day !== 'string' || !ISO_DAY.test(value.day) || id !== `digest:${value.day}`) return null;
-    return { kind, id, at, day: value.day, readiness: score(value.readiness, 100), sleepScore: score(value.sleepScore, 100), load: score(value.load, 21) };
+    const facts: Alert = { kind, id, at, day: value.day, readiness: score(value.readiness, 100), sleepScore: score(value.sleepScore, 100), load: score(value.load, 21) };
+    return value.hidden === true ? { ...facts, hidden: true } : facts;
   }
   if (kind === 'syncFailed' && id.startsWith('sync:')) return { kind, id, at };
   if (kind === 'goal') {
@@ -58,6 +59,11 @@ function parseAlert(value: Json | undefined): Alert | null {
     const days = typeof value.days === 'number' && Number.isInteger(value.days) && value.days > 0 && value.days <= 36500 ? value.days : null;
     return days === null ? null : { kind, id, at, days };
   }
+  if (kind === 'lowBattery' && id.startsWith('battery:')) {
+    const percent = typeof value.percent === 'number' && Number.isInteger(value.percent) && value.percent >= 0 && value.percent <= 100 ? value.percent : null;
+    const hours = typeof value.hours === 'number' && Number.isInteger(value.hours) && value.hours >= 0 && value.hours <= 8760 ? value.hours : null;
+    return percent === null ? null : hours === null ? { kind, id, at, percent } : { kind, id, at, percent, hours };
+  }
   if (kind === 'dataAtRisk' && id.startsWith('risk:')) {
     const days = typeof value.days === 'number' && Number.isInteger(value.days) && value.days > 0 && value.days <= 3650 ? value.days : null;
     return days === null ? null : { kind, id, at, days };
@@ -81,7 +87,8 @@ export function refreshesNotifications(patch: Partial<UserData>): boolean {
     patch.weeklyPlan !== undefined ||
     patch.windDown !== undefined ||
     patch.coach !== undefined ||
-    patch.network !== undefined
+    patch.network !== undefined ||
+    patch.stealthMode !== undefined
   );
 }
 
@@ -113,4 +120,34 @@ export function parseNotificationState(raw: string | null): NotificationState {
 
 export function serializeNotificationState(state: NotificationState): string {
   return JSON.stringify(state);
+}
+
+export interface SyncBattery {
+  percent: number;
+  syncAt: number;
+}
+
+export const SYNC_BATTERY_PREFIX = 'notifications.battery.';
+
+export function syncBatteryKey(deviceId: number): string {
+  return `${SYNC_BATTERY_PREFIX}${deviceId}`;
+}
+
+export function parseSyncBattery(raw: string | null): SyncBattery | null {
+  if (raw === null || raw === '') return null;
+  let parsed: Json;
+  try {
+    parsed = JSON.parse(raw) as Json;
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+  const { percent, syncAt } = parsed;
+  if (typeof percent !== 'number' || !Number.isFinite(percent) || percent < 0 || percent > 100) return null;
+  if (typeof syncAt !== 'number' || !Number.isSafeInteger(syncAt) || syncAt <= 0) return null;
+  return { percent, syncAt };
+}
+
+export function serializeSyncBattery(reading: SyncBattery): string {
+  return JSON.stringify(reading);
 }

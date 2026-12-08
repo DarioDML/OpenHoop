@@ -56,7 +56,7 @@ describe('widgets screen on Android', () => {
 
   it('shows no numbers in the preview when values are off', async () => {
     await render(withAppData(<WidgetsScreen />, 'nl', { userData: { ...defaultUserData(), onboardingDone: true, widgetValues: false } }));
-    expect(screen.getAllByText('Waarden staan uit').length).toBe(6);
+    expect(screen.getAllByText('Waarden staan uit').length).toBe(9);
     expect(screen.queryByTestId('widget-preview-OpenHoopScores-readiness')).toBeNull();
   });
 

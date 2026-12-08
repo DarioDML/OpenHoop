@@ -6,7 +6,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 
 - Sleep periods from the band's own sleep detection, naps, corrections by hand that can be undone
 - Sleep need, debt and bank, Sleep score, consistency, regularity, efficiency, heart-rate dip
-- Estimated stages (awake, light, deep, REM) with their measured accuracy next to them
+- Estimated stages (awake, light, deep, REM) with their measured accuracy next to them; restorative sleep (deep plus REM) per night
 - Planner for tonight, jet lag plan
 - Alarm that rings on the band itself; smart wake that rings earlier in a light moment or once you have slept enough
 - Smart wake follows your sleep goal (full need, about 85 % or about 70 %) inside the window you pick; a second smart mode, When Readiness looks high, wakes you early only when last night's Readiness is high; asks the band for faster syncing in the last two hours, and warns on Android when battery optimisation may delay it
@@ -23,14 +23,15 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 ## Training
 
 - Load for the day with a target, heart rate zones, load trend, weekly plan; Load ignores heart-rate spikes above your maximum + 3 bpm and can use an optional smooth curve with a ceiling
-- Activities: live, added by hand, with a GPS route (current and average pace or speed while recording), detected from heart rate and motion
+- Activities: live, added by hand, with a GPS route (pace or speed now next to the average while recording, a note to pause when you stop moving, hold to end), detected from heart rate and motion
 - Strength training: builder, live sessions with rest timer, templates, muscular load, estimated 1RM, rep suggestion from wrist motion
-- Heart-rate recovery, highest steady heart rate, trends
+- Heart-rate recovery, highest steady heart rate, trends; aerobic against high-intensity minutes per day
+- Trend screens offer Day, Week, Month, 6M, Year and All; hold a chart for a moment, then drag, to read each day's value
 - Share card of an activity, drawn on the phone
 
 ## Health
 
-- Stress, calories, steps and brisk minutes
+- Stress, calories, steps and brisk minutes; daytime and sleep stress side by side over 28 days
 - A guided breathing timer
 - VO₂ max, four healthspan pillars, fitness age and Phenotypic Age
 - Body age trail: which way body age moved over 12 weeks, and how the blood-test age changed between two panels
@@ -48,9 +49,9 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 
 - MG: 30-second raw ECG trace, stored and drawn, never interpreted
 - Live heart rate, over the standard heart rate profile too
-- Heart rate broadcast, find my band, battery and battery pack, wear and charging history
+- Heart rate broadcast, find my band, battery and battery pack, wear and charging history; a reminder to charge when the band went quiet for 12 hours after a sync under 15 %
 - Raw optical and motion streams, console log, configuration with undo
-- Band clock check that sets a clock more than 5 seconds off and reads it back; rename the band (up to 15 bytes, typed confirmation)
+- Band clock page that compares the band clock with the phone, says how far off it is, and sets a clock more than 5 seconds off and reads it back; band name page that renames the band (up to 15 bytes, counted live) after a from-and-to confirmation, and reads the name back
 
 ## Help
 
@@ -67,7 +68,8 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Strava upload through your own API application
 - Export of the whole database and one CSV file per table; import of the official app's export for comparison
 - Your days as one JSON file on a computer, [for your own AI assistant](ai-assistant.md)
-- Home-screen widgets on Android and iPhone
+- Home-screen widgets on Android and iPhone: the scores, and small single widgets for band battery, Stress and steps
+- Stealth mode: hide the scores you pick (Readiness, Sleep score, Load, Stress) on Today, in briefs, on score pages, on widgets, in the coach and in the morning digest; recording and storage carry on. Measurements (HRV, resting heart rate) and the Band and Steps widgets stay visible. Its own settings page; one tap from an Android quick settings tile, an app-icon long-press shortcut, or an iPhone home-screen quick action. Score pages offer "Show it this once"
 
 ## Languages
 

@@ -192,10 +192,10 @@ import {
   type HcDataType,
   type HcImportedExercise,
 } from '@/lib/healthConnectMapping';
-import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
+import { digestFacts, goalFacts, localDay, planAlerts, reconcile, shownGoalFacts, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { isIos } from '@/lib/platform';
 import { setThemePreference } from '@/lib/themePreference';
-import { alertText } from '@/lib/notificationText';
+import { alertActions, alertText } from '@/lib/notificationText';
 import { type WidgetBridge } from '@/widgets/bridge';
 import { phoneWidgetBridge } from '@/widgets/phoneBridge';
 import { netFetch, setNetworkPrefs } from '@/net';
@@ -251,6 +251,7 @@ import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { keptFiles, keptShelf, openAppStore, type AppStore } from './appStore';
 import { storageProblemOf, type StorageProblem } from './storageProblem';
 import { widgetFileOf } from './widgetFile';
+import { hiddenMetrics, isHidden } from './stealth';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
@@ -283,9 +284,13 @@ import {
   NOTIFICATION_STATE_KEY,
   emptyNotificationState,
   parseNotificationState,
+  parseSyncBattery,
   refreshesNotifications,
   serializeNotificationState,
+  serializeSyncBattery,
+  syncBatteryKey,
   type NotificationState,
+  type SyncBattery,
 } from './notificationState';
 import { expoNotifier, type Notifier, type PermissionState } from './notifier';
 import { otherSleepSpans, recomputeFrom, type SleepEditRequest, type EditableSleep } from './sleepEditForm';
@@ -525,6 +530,7 @@ export class AppController {
   private lockState: LockState = 'unknown';
   private connection: ConnectionState = 'disconnected';
   private battery: number | null = null;
+  private syncBattery: SyncBattery | null = null;
   private batteryPack: BatteryPackState | null = null;
   private bandStatus: BandStatus | null = null;
   private hrBroadcast: HrBroadcastState | null = null;
@@ -549,7 +555,7 @@ export class AppController {
     syncing: () => this.syncRun !== null,
     days: () => this.snapshot.days,
     logs: () => this.snapshot.userData,
-    prefs: () => (loadTargetsHidden(this.snapshot.userData.pregnancyPrefs, this.snapshot.cycle) ? { ...this.snapshot.userData.loadBuzz, atTarget: false, overTop: false } : this.snapshot.userData.loadBuzz),
+    prefs: () => (loadTargetsHidden(this.snapshot.userData.pregnancyPrefs, this.snapshot.cycle) || isHidden(this.snapshot.userData.stealthMode, 'load') ? { ...this.snapshot.userData.loadBuzz, atTarget: false, overTop: false } : this.snapshot.userData.loadBuzz),
     buzz: (kind) => this.bandActionSet.buzz(kind),
     save: (last) => this.updateUserData({ loadBuzz: { ...this.snapshot.userData.loadBuzz, ...last } }),
     nowMs: () => Date.now(),
@@ -653,6 +659,7 @@ export class AppController {
         firmware: row?.firmware ?? null,
         serial: row?.serial ?? null,
         batteryPercent: this.battery,
+        syncBatteryPercent: this.syncBattery !== null && this.syncBattery.syncAt === this.lastSyncAt ? this.syncBattery.percent : null,
         lastSyncAt: this.lastSyncAt,
         backlogPages: this.backlogPages,
         lastSyncCounts: this.lastSyncCounts,
@@ -903,6 +910,7 @@ export class AppController {
     this.deviceRow = rows.find((row) => row.bleId === bleId) ?? null;
     this.lockState = 'unknown';
     this.battery = null;
+    this.syncBattery = null;
     this.backlogPages = null;
     this.lastSyncAt = null;
     this.lastSyncCounts = null;
@@ -925,6 +933,7 @@ export class AppController {
       ecgRecordings = await listEcgRecordings(store.driver, this.deviceRow.id);
       const state = await store.getSyncState(this.deviceRow.id);
       this.lastSyncAt = state?.lastSyncAt ?? null;
+      this.syncBattery = parseSyncBattery(await store.getSetting(syncBatteryKey(this.deviceRow.id)));
       const savedLock = await store.getSetting(this.lockKey(this.deviceRow.id));
       if (savedLock === 'open' || savedLock === 'locked' || savedLock === 'no-data') this.lockState = savedLock;
       if (this.deviceRow.ownerSince !== null) {
@@ -1429,7 +1438,9 @@ export class AppController {
       this.lastSyncUnwatched = quiet !== null && AppState.currentState !== 'active';
       this.lastTimings = { transferMs, computeMs, samples: result.samples, chunks: result.chunks };
       if (__DEV__) console.log(`openhoop sync timings: ${JSON.stringify(this.lastTimings)}`);
-      if (conn.session.isConnected) this.battery = await conn.session.battery().catch(() => this.battery);
+      const syncBattery = conn.session.isConnected ? await conn.session.battery().catch(() => null) : null;
+      if (syncBattery !== null) this.battery = syncBattery;
+      await this.rememberSyncBattery(store, deviceId, syncBattery);
       if (result.stoppedBy === 'disconnect') throw new AppError('error.disconnected');
       if (result.stoppedBy === 'idle' && result.chunks === 0) throw new AppError('sync.stop.idle');
       const stopNotice = STOP_NOTICES[result.stoppedBy];
@@ -2292,7 +2303,7 @@ export class AppController {
         if (patch.backgroundSync !== undefined) this.applyBackgroundSchedule();
         if (refreshesNotifications(patch)) void this.refreshNotifications();
         if (updatesTurnedOn(network, next.network)) void this.checkForUpdate();
-        if (patch.widgetValues !== undefined || patch.pregnancyPrefs !== undefined || patch.feelingWellDay !== undefined) void this.refreshWidgets();
+        if (patch.widgetValues !== undefined || patch.stealthMode !== undefined || patch.pregnancyPrefs !== undefined || patch.feelingWellDay !== undefined) void this.refreshWidgets();
         if (patch.jetLagShiftAlarm !== undefined || (patch.jetLagPlan !== undefined && next.jetLagShiftAlarm)) void this.reapplyAlarm();
         return true;
       } catch (error) {
@@ -2898,6 +2909,13 @@ export class AppController {
     return this.app.store.sleepStagesBetween(row.id, fromS, toS);
   };
 
+  private async rememberSyncBattery(store: AppStore['store'], deviceId: number, percent: number | null): Promise<void> {
+    if (percent === null || this.lastSyncAt === null) return;
+    const reading = { percent, syncAt: this.lastSyncAt };
+    this.syncBattery = reading;
+    await store.setSetting(syncBatteryKey(deviceId), serializeSyncBattery(reading)).catch(() => undefined);
+  }
+
   private async saveNotificationState(state: NotificationState): Promise<void> {
     this.notificationState = state;
     await this.requireApp().store.setSetting(NOTIFICATION_STATE_KEY, serializeNotificationState(state));
@@ -2933,10 +2951,18 @@ export class AppController {
             prefs,
             pending: settled.pending,
             sent: settled.sent,
-            factsFor: digestFacts(this.snapshot.days, now, settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null),
-            goals: goalFacts(
-              userData.weeklyPlan,
-              planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
+            factsFor: digestFacts(
+              this.snapshot.days,
+              now,
+              settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null,
+              hiddenMetrics(userData.stealthMode),
+            ),
+            goals: shownGoalFacts(
+              goalFacts(
+                userData.weeklyPlan,
+                planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
+              ),
+              hiddenMetrics(userData.stealthMode),
             ),
             lastSyncAt: this.lastSyncAt === null ? null : this.lastSyncAt * 1000,
             watchBand: settings.dataSource === 'band' && this.deviceRow !== null && !this.snapshot.backup.pairAgain,
@@ -2945,13 +2971,14 @@ export class AppController {
             steps: stepsGoalFacts(this.snapshot.days, userData.stepsGoal, now),
             coachReady: coachActive(userData.coach, userData.network),
             copy: { lastAt: this.snapshot.backup.lastCopy?.madeAt ?? null, reminder: this.snapshot.backup.reminder },
+            battery: this.syncBattery === null ? null : { percent: this.syncBattery.percent, syncAt: this.syncBattery.syncAt * 1000 },
           })
         : [];
       this.patch({ notificationPermission: permission });
       try {
         if (active) {
           const channel = translate(settings.language, 'notif.channel');
-          const texts = pending.map((alert) => ({ id: alert.id, kind: alert.kind, at: alert.at, ...alertText(settings.language, alert) }));
+          const texts = pending.map((alert) => ({ id: alert.id, kind: alert.kind, at: alert.at, ...alertText(settings.language, alert), ...alertActions(settings.language, alert) }));
           await this.notifier.replaceAll(texts, channel, now.getTime());
         } else {
           await this.notifier.cancelAll();
@@ -2992,7 +3019,7 @@ export class AppController {
         return;
       }
       const { days, userData, cycle, settings } = this.snapshot;
-      await this.widgets.publish(widgetFileOf({ days, userData, cycle, language: settings.language, syncedAt: this.lastSyncAt }));
+      await this.widgets.publish(widgetFileOf({ days, userData, cycle, language: settings.language, syncedAt: this.lastSyncAt, device: this.snapshot.device }));
     });
     this.widgetChain = run.catch(() => undefined);
     return this.widgetChain;

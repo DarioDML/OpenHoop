@@ -25,7 +25,7 @@ import { SYNC_LOG_KEY } from '@/data/backgroundSync/log';
 import { BACKGROUND_SYNC_KEY } from '@/data/backgroundSync/policy';
 import { USER_DATA_KEY, defaultUserData, parseUserData, serializeUserData } from '@/data/userData';
 import { ARMED_ALARM_PREFIX, armedAlarmKey } from '@/data/alarm';
-import { NOTIFICATION_STATE_KEY } from '@/data/notificationState';
+import { NOTIFICATION_STATE_KEY, SYNC_BATTERY_PREFIX } from '@/data/notificationState';
 import { COPY_REMINDER_DAYS } from '@/lib/notificationPlan';
 import { DETACH_SQL, EXPORT_SQL, writeBackup } from '@/data/backup/write';
 import { HEALTH_CONNECT_STATE_KEY, defaultHealthConnectState, parseHealthConnectState, serializeHealthConnectState } from '@/data/healthConnectState';
@@ -443,7 +443,7 @@ describe('settings that belong to one phone', () => {
     const other = await phoneBoundSettings(read, { ...facts, pairAgain: false, otherPhone: true });
     expect(parseHealthConnectState(other.set[HEALTH_CONNECT_STATE_KEY] ?? null)).toEqual({ ...state, heartRateCursorS: null, heartRateRewrite: false, lastSync: null });
     expect(other.set[NOTIFICATION_STATE_KEY]).toBe('');
-    expect(other.clearPrefixes).toEqual([ARMED_ALARM_PREFIX]);
+    expect(other.clearPrefixes).toEqual([ARMED_ALARM_PREFIX, SYNC_BATTERY_PREFIX]);
     expect(armedAlarmKey(3).startsWith(ARMED_ALARM_PREFIX)).toBe(true);
     const same = await phoneBoundSettings(read, { ...facts, pairAgain: false, otherPhone: false });
     expect(same.set[HEALTH_CONNECT_STATE_KEY]).toBeUndefined();

@@ -10,6 +10,7 @@ describe('notification targets', () => {
     ['coachCheckin', '/coach/check-in'],
     ['syncFailed', '/band'],
     ['dataAtRisk', '/band'],
+    ['lowBattery', '/band'],
     ['copyReminder', '/you/data'],
     ['update', '/update'],
   ];

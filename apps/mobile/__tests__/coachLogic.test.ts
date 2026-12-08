@@ -4,6 +4,7 @@ import type * as SecureStore from 'expo-secure-store';
 import { API_VERSION, FALLBACK_BETA, MESSAGES_URL, buildHeaders, buildRequestBody, errorForStatus, readMessageResponse, requestCoachReply } from '@/coach/api';
 import { scanForCheckIns } from '@/coach/checkIns';
 import { CONTEXT_DAYS, buildDataSummary, buildSystemPrompt } from '@/coach/context';
+import { shownCoachMetrics } from '@/coach/metrics';
 import { cleanApiKey, secureKeyStore } from '@/coach/keyStore';
 import { DEFAULT_COACH_MODEL, defaultCoachPrefs, parseCoachPrefs, withDismissed } from '@/coach/prefs';
 import { MAX_CHIPS, parseCoachReply, parseStoredChips, resolveChips, serializeChips } from '@/coach/reply';
@@ -202,6 +203,26 @@ describe('what the coach sees', () => {
     if (!latest) throw new Error('fixture has no days');
     expect(buildDataSummary([withValue(latest, { hrv: null })], today)).toMatch(/ \| - \| /);
     expect(buildDataSummary([], today)).toContain('No days are recorded yet.');
+  });
+
+  it('leaves scores hidden in Stealth mode out of the table and tells the coach why', () => {
+    const prompt = buildSystemPrompt({ days, today, language: 'en', memory: null, hidden: ['readiness', 'load', 'stress'] });
+    expect(prompt).toContain('day | sleepScore | hrv | restingHr');
+    expect(prompt).not.toContain('| readiness |');
+    expect(prompt).toContain('Stealth mode to hide these scores');
+    expect(shownCoachMetrics(['sleepScore', 'stress'])).toEqual(['readiness', 'load', 'hrv', 'restingHr']);
+    expect(buildSystemPrompt({ days, today, language: 'en', memory: null })).not.toContain('Stealth mode');
+  });
+
+  it('drops reply chips for hidden scores', () => {
+    const latest = days[days.length - 1];
+    if (!latest) throw new Error('fixture has no days');
+    const present = [withValue(latest, { readiness: 70, hrv: 50 })];
+    const chips = [
+      { metric: 'readiness' as const, day: latest.day },
+      { metric: 'hrv' as const, day: latest.day },
+    ];
+    expect(resolveChips(chips, present, ['readiness']).map((chip) => chip.metric)).toEqual(['hrv']);
   });
 
   it('adds memory notes only when given and asks for the user language', () => {

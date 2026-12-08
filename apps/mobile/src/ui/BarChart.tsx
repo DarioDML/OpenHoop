@@ -3,6 +3,7 @@ import { View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 
 import { AppText } from './AppText';
+import { SCRUB_DASH, SCRUB_DIM_OPACITY, useChartScrub } from './chartScrub';
 import { useTheme } from './theme';
 
 interface Props {
@@ -12,15 +13,18 @@ interface Props {
   formatTick: (value: number) => string;
   startLabel?: string;
   endLabel?: string;
+  scrubLabel?: (index: number) => string;
   testID?: string;
 }
 
 const AXIS_WIDTH = 40;
 const GAP = 3;
 
-export function BarChart({ data, height = 110, max, formatTick, startLabel, endLabel, testID }: Props) {
+export function BarChart({ data, height = 110, max, formatTick, startLabel, endLabel, scrubLabel, testID }: Props) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
+  const scrub = useChartScrub(scrubLabel !== undefined && data.length > 0, (px) => (width <= 0 ? null : Math.min(data.length - 1, Math.max(0, Math.floor((px / width) * data.length)))));
+  const active = scrub.active;
   const onLayout = (event: LayoutChangeEvent): void => setWidth(event.nativeEvent.layout.width);
 
   const present = data.filter((v): v is number => v !== null);
@@ -32,6 +36,11 @@ export function BarChart({ data, height = 110, max, formatTick, startLabel, endL
 
   return (
     <View testID={testID} style={{ gap: 4 }}>
+      {scrubLabel !== undefined ? (
+        <AppText variant="label" numeric muted={active === null} testID={testID ? `${testID}-scrub` : undefined} accessibilityLiveRegion="polite" style={{ minHeight: 18, paddingLeft: AXIS_WIDTH }}>
+          {active === null ? ' ' : scrubLabel(active)}
+        </AppText>
+      ) : null}
       <View style={{ flexDirection: 'row', height }}>
         <View style={{ width: AXIS_WIDTH, justifyContent: 'space-between' }}>
           <AppText variant="caption" muted numeric>
@@ -41,9 +50,9 @@ export function BarChart({ data, height = 110, max, formatTick, startLabel, endL
             {formatTick(bottom)}
           </AppText>
         </View>
-        <View style={{ flex: 1 }} onLayout={onLayout}>
+        <View style={{ flex: 1 }} onLayout={onLayout} testID={testID ? `${testID}-plot` : undefined} {...scrub.handlers}>
           {width > 0 ? (
-            <Svg width={width} height={height}>
+            <Svg width={width} height={height} pointerEvents="none">
               <Line x1={0} x2={width} y1={zeroY} y2={zeroY} stroke={colors.grid} strokeWidth={1} />
               {data.map((v, i) => {
                 if (v === null) return null;
@@ -59,10 +68,22 @@ export function BarChart({ data, height = 110, max, formatTick, startLabel, endL
                     height={h}
                     rx={Math.min(3, barW / 2)}
                     fill={v >= 0 ? colors.accent : colors.negative}
-                    opacity={isLast ? 1 : 0.6}
+                    opacity={active === null ? (isLast ? 1 : 0.6) : i === active ? 1 : SCRUB_DIM_OPACITY}
                   />
                 );
               })}
+              {active === null ? null : (
+                <Line
+                  testID={testID ? `${testID}-indicator` : undefined}
+                  x1={active * (barW + GAP) + barW / 2}
+                  x2={active * (barW + GAP) + barW / 2}
+                  y1={0}
+                  y2={height}
+                  stroke={colors.textMuted}
+                  strokeWidth={1}
+                  strokeDasharray={SCRUB_DASH}
+                />
+              )}
             </Svg>
           ) : null}
         </View>

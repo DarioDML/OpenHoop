@@ -8,6 +8,7 @@ import { isWatchedHabit } from '@/data/eveningReview';
 import type { EventStatus } from '@/data/event';
 import { compareBehaviour } from '@/data/healthDerived';
 import { activeQuestions } from '@/data/journalQuestions';
+import type { StealthMetric } from '@/data/stealth';
 import type { JournalAnswer } from '@/data/userData';
 import { countKey, type TranslationKey } from '@/i18n';
 import { readinessNightsLeft } from '@/data/progress';
@@ -59,7 +60,14 @@ function eventLine(t: TFunction, status: EventStatus): string | null {
   return t(countKey(status.daysLeft, 'brief.event.dayOne', 'brief.event.days'), { count: status.daysLeft, name });
 }
 
-export function briefLines(t: TFunction, language: Language, days: readonly DayRecord[], index: number, event: EventStatus = { kind: 'none' }): BriefLine[] {
+export function briefLines(
+  t: TFunction,
+  language: Language,
+  days: readonly DayRecord[],
+  index: number,
+  event: EventStatus = { kind: 'none' },
+  hidden: readonly StealthMetric[] = [],
+): BriefLine[] {
   const day = days[index];
   if (!day) return [];
   const lines: BriefLine[] = [];
@@ -67,7 +75,9 @@ export function briefLines(t: TFunction, language: Language, days: readonly DayR
   const readiness = visibleReadiness(day).value;
   const band = readinessBand(readiness);
   const nightsLeft = readinessNightsLeft(days, index);
-  if (readiness !== null && band !== null) {
+  if (hidden.includes('readiness')) {
+    lines.push({ id: 'readiness', text: t('brief.readinessStealth') });
+  } else if (readiness !== null && band !== null) {
     lines.push({ id: 'readiness', text: t('brief.readiness', { band: t(`readiness.${band}`), value: Math.round(readiness) }) });
   } else if (nightsLeft !== null) {
     lines.push({ id: 'readiness', text: nightsLeft === 1 ? t('brief.readinessHiddenOne') : t('brief.readinessHidden', { count: nightsLeft }) });
@@ -128,7 +138,15 @@ function feelingReason(t: TFunction, language: Language, feeling: FeelingFirst):
 }
 
 /** The morning brief in whole sentences, so a preview never stops inside a number. */
-export function briefSummary(t: TFunction, language: Language, days: readonly DayRecord[], index: number, logs: FeelingLogs, targetsHidden = false): string[] {
+export function briefSummary(
+  t: TFunction,
+  language: Language,
+  days: readonly DayRecord[],
+  index: number,
+  logs: FeelingLogs,
+  targetsHidden = false,
+  hidden: readonly StealthMetric[] = [],
+): string[] {
   const day = days[index];
   if (!day) return [];
   const sentences: string[] = [];
@@ -136,6 +154,7 @@ export function briefSummary(t: TFunction, language: Language, days: readonly Da
   const nightsLeft = readinessNightsLeft(days, index);
   const feeling = feelingFirst(logs, day.day);
   if (feeling !== null) sentences.push(feelingSentence(t, feeling));
+  else if (hidden.includes('readiness')) sentences.push(t('brief.readinessStealth'));
   else if (band !== null) sentences.push(t(`brief.sum.${band}`));
   else if (nightsLeft !== null) sentences.push(nightsLeft === 1 ? t('brief.readinessHiddenOne') : t('brief.readinessHidden', { count: nightsLeft }));
   const asleep = day.sleep.asleepS;
@@ -216,10 +235,12 @@ export function morningPlan(
   selectedQuestions: readonly string[] | null,
   targetsHidden = false,
   event: EventStatus = { kind: 'none' },
+  hidden: readonly StealthMetric[] = [],
 ): PlanItem[] {
   const day = days[index];
   if (!day) return [];
-  const lines = briefLines(t, language, days, index, event);
+  const lines = briefLines(t, language, days, index, event, hidden);
+  const readinessHidden = hidden.includes('readiness');
   const text = (id: string): string | null => lines.find((line) => line.id === id)?.text ?? null;
   const items: PlanItem[] = [];
 
@@ -233,7 +254,7 @@ export function morningPlan(
     const feelingText = feeling === null ? null : feelingReason(t, language, feeling);
     items.push({
       id: feeling !== null ? 'feeling' : readinessText !== null ? 'readiness' : 'hrv',
-      title: feeling !== null ? t('brief.plan.feeling') : readinessText !== null ? readinessTitle(t, band) : t('brief.plan.hrv'),
+      title: feeling !== null ? t('brief.plan.feeling') : readinessHidden ? t('brief.plan.hidden') : readinessText !== null ? readinessTitle(t, band) : t('brief.plan.hrv'),
       reason: [feelingText, readinessText, hrvText].filter((part): part is string => part !== null).join(' '),
       href:
         feeling !== null
@@ -293,12 +314,12 @@ export function morningPlan(
   return items;
 }
 
-export function morningQuestion(t: TFunction, days: readonly DayRecord[], index: number): string {
+export function morningQuestion(t: TFunction, days: readonly DayRecord[], index: number, hidden: readonly StealthMetric[] = []): string {
   const day = days[index];
   if (!day) return t('brief.ask.today');
   const hrv = day.hrv.value;
   if (hrv !== null && rangeStatus(hrv, baselineAt(days, index, 'hrv')) === 'below') return t('brief.ask.hrvLow');
-  const readiness = visibleReadiness(day).value;
+  const readiness = hidden.includes('readiness') ? null : visibleReadiness(day).value;
   if (readiness !== null && readinessBand(readiness) === 'low') return t('brief.ask.readinessLow');
   return t('brief.ask.today');
 }

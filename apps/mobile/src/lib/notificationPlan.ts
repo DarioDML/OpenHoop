@@ -1,6 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { addDays, visibleReadiness } from '@/data/derived';
+import type { StealthMetric } from '@/data/stealth';
 import type { NotificationPrefs } from '@/data/userData';
 import { planWeek, type PlanGoal, type PlanInput as WeekInput, type WeeklyPlan } from '@/data/weeklyPlan';
 
@@ -11,6 +12,8 @@ export const COPY_REMINDER_DAYS = 30;
 export const COPY_REMINDER_CLOCK = '10:00';
 export const DIGEST_HORIZON_DAYS = 3;
 export const SYNC_ALERT_GAP_MS = 6 * 3_600_000;
+export const BATTERY_SILENCE_PERCENT = 15;
+export const BATTERY_SILENCE_MS = 12 * 3_600_000;
 export const INBOX_LIMIT = 50;
 export const SENT_LIMIT = 100;
 const DAY_MS = 86_400_000;
@@ -19,6 +22,7 @@ export interface DigestFacts {
   readiness: number | null;
   sleepScore: number | null;
   load: number | null;
+  hidden?: true;
 }
 
 const NIGHT_OVER_S = 45 * 60;
@@ -29,18 +33,34 @@ export function nightOver(record: DayRecord, lastSyncAt: number | null): boolean
   return record.sleep.periods.every((period) => period.nap || lastSyncAt - period.offset >= NIGHT_OVER_S);
 }
 
-export function digestFacts(days: readonly DayRecord[], now: Date, lastSyncAt: number | null = null): (day: string) => DigestFacts | null {
+export function digestFacts(days: readonly DayRecord[], now: Date, lastSyncAt: number | null = null, hidden: readonly StealthMetric[] = []): (day: string) => DigestFacts | null {
   const byDay = new Map(days.map((record) => [record.day, record]));
+  const shown = (metric: StealthMetric, value: number | null): number | null => (hidden.includes(metric) ? null : value);
+  const masked = hidden.some((metric) => metric === 'readiness' || metric === 'sleepScore' || metric === 'load');
   return (day) => {
     const record = byDay.get(day);
     if (record === undefined) return null;
     const yesterday = byDay.get(addDays(day, -1));
     const final = nightOver(record, lastSyncAt);
-    return {
-      readiness: final ? visibleReadiness(record).value : null,
-      sleepScore: final ? record.sleep.score.value : null,
-      load: yesterday !== undefined && yesterday.end * 1000 <= now.getTime() ? yesterday.load.value : null,
+    const facts: DigestFacts = {
+      readiness: final ? shown('readiness', visibleReadiness(record).value) : null,
+      sleepScore: final ? shown('sleepScore', record.sleep.score.value) : null,
+      load: yesterday !== undefined && yesterday.end * 1000 <= now.getTime() ? shown('load', yesterday.load.value) : null,
     };
+    return masked ? { ...facts, hidden: true } : facts;
+  };
+}
+
+export function maskDigest(alert: AlertPayload, hidden: readonly StealthMetric[]): AlertPayload {
+  if (alert.kind !== 'digest') return alert;
+  const masked = hidden.filter((metric) => metric === 'readiness' || metric === 'sleepScore' || metric === 'load');
+  if (masked.length === 0) return alert;
+  return {
+    ...alert,
+    readiness: masked.includes('readiness') ? null : alert.readiness,
+    sleepScore: masked.includes('sleepScore') ? null : alert.sleepScore,
+    load: masked.includes('load') ? null : alert.load,
+    hidden: true,
   };
 }
 
@@ -56,6 +76,16 @@ export interface GoalFact {
 }
 
 const ALERT_GOAL: Readonly<Partial<Record<PlanGoal, GoalKind>>> = { loadDays: 'load', sleepScore: 'sleep', strength: 'strength' };
+
+const GOAL_SCORE: Readonly<Partial<Record<GoalKind, StealthMetric>>> = { load: 'load', sleep: 'sleepScore' };
+
+/** Goal alerts about a score Stealth mode hides wait until it is shown again. */
+export function shownGoalFacts(facts: readonly GoalFact[], hidden: readonly StealthMetric[]): GoalFact[] {
+  return facts.filter((fact) => {
+    const score = GOAL_SCORE[fact.goal];
+    return score === undefined || !hidden.includes(score);
+  });
+}
 
 export function goalFacts(plan: WeeklyPlan | null, input: WeekInput): GoalFact[] {
   if (plan === null) return [];
@@ -79,6 +109,7 @@ export type AlertPayload =
   | ({ kind: 'digest'; day: string } & DigestFacts)
   | { kind: 'syncFailed' }
   | { kind: 'dataAtRisk'; days: number }
+  | { kind: 'lowBattery'; percent: number; hours?: number }
   | ({ kind: 'goal' } & GoalFact)
   | { kind: 'windDown'; bed: number }
   | { kind: 'stepsGoal'; day: string; value: number; target: number }
@@ -105,6 +136,12 @@ export interface PlanInput {
   windDown?: WindDown | null;
   /** The newest copy that was saved or shared, and the wearer's choice; the reminder is on once there is a copy. */
   copy?: { lastAt: number | null; reminder: boolean | null } | null;
+  battery?: BatteryReading | null;
+}
+
+export interface BatteryReading {
+  percent: number;
+  syncAt: number;
 }
 
 export interface WindDown {
@@ -221,6 +258,8 @@ export function kindEnabled(prefs: NotificationPrefs, kind: AlertKind): boolean 
     case 'syncFailed':
     case 'dataAtRisk':
       return prefs.syncProblems;
+    case 'lowBattery':
+      return prefs.lowBattery !== false;
     case 'copyReminder':
       return true;
     case 'update':
@@ -259,6 +298,26 @@ export function planDataAtRisk(input: Pick<PlanInput, 'now' | 'prefs' | 'sent' |
   const at = outOfQuiet(new Date(due), prefs).getTime();
   const days = Math.max(DATA_AT_RISK_DAYS, Math.floor((at - lastSyncAt) / DAY_MS));
   return { kind: 'dataAtRisk', id, at, days };
+}
+
+export function batteryAlertId(lastSyncAt: number): string {
+  return `battery:${lastSyncAt}`;
+}
+
+export function batteryWentQuiet(percent: number | null, lastSyncAtS: number | null, nowS: number): boolean {
+  if (percent === null || lastSyncAtS === null) return false;
+  return percent < BATTERY_SILENCE_PERCENT && (nowS - lastSyncAtS) * 1000 > BATTERY_SILENCE_MS;
+}
+
+export function planLowBattery(input: Pick<PlanInput, 'now' | 'prefs' | 'sent' | 'lastSyncAt' | 'watchBand' | 'battery'>): Alert | null {
+  const { now, prefs, lastSyncAt, battery } = input;
+  if (!prefs.enabled || !kindEnabled(prefs, 'lowBattery') || !input.watchBand || lastSyncAt === null) return null;
+  if (battery === null || battery === undefined || battery.syncAt !== lastSyncAt || battery.percent >= BATTERY_SILENCE_PERCENT) return null;
+  const id = batteryAlertId(lastSyncAt);
+  if (input.sent.includes(id)) return null;
+  const due = Math.max(lastSyncAt + BATTERY_SILENCE_MS + 1, now.getTime());
+  const at = outOfQuiet(new Date(due), prefs).getTime();
+  return { kind: 'lowBattery', id, at, percent: Math.round(battery.percent), hours: Math.round((at - lastSyncAt) / 3_600_000) };
 }
 
 function syncAlertTime(id: string): number | null {
@@ -305,6 +364,8 @@ export function planAlerts(input: PlanInput): Alert[] {
     const risk = planDataAtRisk(input);
     if (risk !== null) planned.push(risk);
   }
+  const battery = planLowBattery(input);
+  if (battery !== null) planned.push(battery);
   if (prefs.appUpdates !== false) {
     for (const alert of input.pending) {
       if (alert.kind === 'update' && alert.at > now.getTime()) planned.push(alert);

@@ -4,7 +4,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { AppDataContext } from '@/data/context';
 import { createFixtureDays } from '@/data/fixtureSource';
-import { effectiveRange, RANGE_KEYS, rangeWindow, resolveViewDay, stepDay, type RangeKey } from '@/data/viewRange';
+import { effectiveRange, hasPreviousRange, RANGE_KEYS, rangeLabel, rangeWindow, resolveViewDay, stepDay, type RangeKey } from '@/data/viewRange';
 import { useViewRange, ViewRangeProvider, type ViewRange } from '@/data/ViewRangeProvider';
 
 import { fixtureAppData } from './support/appData';
@@ -58,6 +58,18 @@ describe('stepDay', () => {
     ['year', '2026-11-27', 1, '2027-11-27'],
   ])('%s from %s by %i lands on %s', (range, day, direction, expected) => {
     expect(stepDay(day, range, direction)).toBe(expected);
+  });
+});
+
+describe('the All range', () => {
+  it('runs from the first recorded day to the chosen day and never steps', () => {
+    expect(rangeWindow('2026-03-10', 'all', '2026-01-01')).toEqual({ from: '2026-01-01', to: '2026-03-10', days: 69 });
+    expect(rangeWindow('2026-03-10', 'all')).toEqual({ from: '2026-03-10', to: '2026-03-10', days: 1 });
+    expect(rangeWindow('2026-03-10', 'all', '2026-04-01')).toEqual({ from: '2026-03-10', to: '2026-03-10', days: 1 });
+    expect(stepDay('2026-03-10', 'all', -1)).toBe('2026-03-10');
+    expect(hasPreviousRange('all')).toBe(false);
+    expect(hasPreviousRange('6m')).toBe(true);
+    expect(rangeLabel(rangeWindow('2026-03-10', 'all', '2025-11-01'), 'all', 'en')).toBe('Nov 2025 – Mar 2026');
   });
 });
 

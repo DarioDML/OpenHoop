@@ -223,6 +223,42 @@
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen",
               "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "OpenHoopBattery",
+              "label": "OpenHoop battery",
+              "description": "Band battery with charging and battery pack",
+              "minWidth": "57dp",
+              "minHeight": "57dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "OpenHoopStress",
+              "label": "OpenHoop stress",
+              "description": "Latest Stress with its level",
+              "minWidth": "57dp",
+              "minHeight": "57dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "OpenHoopSteps",
+              "label": "OpenHoop steps",
+              "description": "Today's steps and brisk minutes",
+              "minWidth": "57dp",
+              "minHeight": "57dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen",
+              "updatePeriodMillis": 1800000
             }
           ]
         }

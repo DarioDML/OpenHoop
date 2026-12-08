@@ -5,11 +5,13 @@ import {
   addNotificationResponseReceivedListener,
   cancelAllScheduledNotificationsAsync,
   clearLastNotificationResponseAsync,
+  dismissNotificationAsync,
   getAllScheduledNotificationsAsync,
   getLastNotificationResponseAsync,
   getPermissionsAsync,
   requestPermissionsAsync,
   scheduleNotificationAsync,
+  setNotificationCategoryAsync,
   setNotificationChannelAsync,
   setNotificationHandler,
   type NotificationPermissionsStatus,
@@ -28,6 +30,12 @@ export interface ScheduledText {
   at: number;
   title: string;
   body: string;
+  actions?: NotificationActions;
+}
+
+export interface NotificationActions {
+  open: string;
+  later: string;
 }
 
 export interface OpenedNotification {
@@ -46,6 +54,12 @@ export interface Notifier {
 }
 
 const CHANNEL_ID = 'openhoop-alerts';
+const ACTION_OPEN = 'open';
+const ACTION_LATER = 'later';
+
+function categoryId(kind: AlertKind): string {
+  return `openhoop_${kind}`;
+}
 
 function toState(status: NotificationPermissionsStatus): PermissionState {
   if (status.granted) return 'granted';
@@ -88,9 +102,16 @@ export const expoNotifier: Notifier = {
     await ensureChannel(channelName);
     await cancelAllScheduledNotificationsAsync();
     for (const item of items) {
+      const category = item.actions === undefined ? null : categoryId(item.kind);
+      if (category !== null && item.actions !== undefined) {
+        await setNotificationCategoryAsync(category, [
+          { identifier: ACTION_OPEN, buttonTitle: item.actions.open, options: { opensAppToForeground: true } },
+          { identifier: ACTION_LATER, buttonTitle: item.actions.later, options: { opensAppToForeground: false } },
+        ]).catch(() => null);
+      }
       await scheduleNotificationAsync({
         identifier: item.id,
-        content: { title: item.title, body: item.body, data: { kind: item.kind } },
+        content: { title: item.title, body: item.body, data: { kind: item.kind }, ...(category === null ? {} : { categoryIdentifier: category }) },
         trigger: item.at <= now ? (Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null) : { type: SchedulableTriggerInputTypes.DATE, date: item.at, channelId: CHANNEL_ID },
       });
     }
@@ -109,14 +130,21 @@ export const expoNotifier: Notifier = {
   },
   onOpened(listener) {
     let active = true;
+    const handle = (response: NotificationResponse): void => {
+      if (response.actionIdentifier === ACTION_LATER) {
+        void dismissNotificationAsync(response.notification.request.identifier).catch(() => undefined);
+        return;
+      }
+      listener(openedOf(response));
+    };
     void getLastNotificationResponseAsync()
       .then(async (response) => {
         if (response === null || !active) return;
         await clearLastNotificationResponseAsync();
-        listener(openedOf(response));
+        handle(response);
       })
       .catch(() => undefined);
-    const subscription = addNotificationResponseReceivedListener((response) => listener(openedOf(response)));
+    const subscription = addNotificationResponseReceivedListener(handle);
     return () => {
       active = false;
       subscription.remove();

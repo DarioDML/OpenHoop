@@ -64,6 +64,7 @@ type PlainPath =
   | '/settings/terms'
   | '/settings/donate-data'
   | '/settings/strava'
+  | '/settings/stealth'
   | '/coach/settings'
   | '/coach/memory'
   | '/coach/check-in'
@@ -400,6 +401,7 @@ const SETTING_PATHS: ReadonlySet<string> = new Set<FindPath>([
   '/settings/terms',
   '/settings/donate-data',
   '/settings/strava',
+  '/settings/stealth',
   '/coach/settings',
   '/coach/memory',
   '/coach/check-in',
