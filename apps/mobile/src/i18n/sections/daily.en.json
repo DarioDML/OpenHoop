@@ -12,6 +12,8 @@
   "viewRange.6m": "6M",
   "viewRange.6mLong": "6 months",
   "viewRange.year": "Year",
+  "viewRange.all": "All",
+  "viewRange.allLong": "All history",
   "viewRange.earlier": "Earlier",
   "viewRange.later": "Later",
   "viewRange.pick": "Pick a day, {label}",

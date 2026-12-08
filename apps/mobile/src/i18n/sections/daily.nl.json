@@ -12,6 +12,8 @@
   "viewRange.6m": "6M",
   "viewRange.6mLong": "6 maanden",
   "viewRange.year": "Jaar",
+  "viewRange.all": "Alles",
+  "viewRange.allLong": "Hele geschiedenis",
   "viewRange.earlier": "Eerder",
   "viewRange.later": "Later",
   "viewRange.pick": "Kies een dag, {label}",

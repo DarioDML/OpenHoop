@@ -50,7 +50,7 @@ export default function ReadinessScreen() {
         </View>
       }>
       {range !== 'day' ? (
-        <ReadinessRangeView days={days} window={rangeWindow(view.day, range)} range={range} />
+        <ReadinessRangeView days={days} window={rangeWindow(view.day, range, days[0]?.day ?? null)} range={range} />
       ) : day !== undefined ? (
         <ReadinessDayView days={days} index={index} onWeek={() => view.setRange('week')} />
       ) : (

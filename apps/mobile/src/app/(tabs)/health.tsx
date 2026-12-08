@@ -162,7 +162,7 @@ export default function HealthScreen() {
   const view = useViewRange(HEALTH_RANGES);
   const range = useRangeParam(view.range, view.setRange);
   const { day, isLatest } = view;
-  const window = range === view.range ? view.window : rangeWindow(day, range);
+  const window = range === view.range ? view.window : rangeWindow(day, range, days[0]?.day ?? null);
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async (): Promise<void> => {
     setRefreshing(true);
