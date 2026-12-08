@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useAppData } from '@/data/context';
 import type { HcTypeResult } from '@/data/healthConnectState';
 import { EXPORT_WINDOW_DAYS, isGranted } from '@/data/healthConnectSync';
-import { storedByPhone } from '@/data/healthStore';
+import { androidOnly, storedByPhone } from '@/data/healthStore';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatAgo } from '@/lib/format';
@@ -26,9 +26,14 @@ const TITLES: Record<HcDataType, TranslationKey> = {
   spo2: 'hc.type.spo2',
   respiratoryRate: 'hc.type.respiratoryRate',
   skinTemperature: 'hc.type.skinTemperature',
+  activeCalories: 'hc.type.activeCalories',
+  stepsExport: 'hc.type.stepsExport',
   weight: 'hc.type.weight',
   bodyFat: 'hc.type.bodyFat',
   steps: 'hc.type.steps',
+  exerciseImport: 'hc.type.exerciseImport',
+  leanBodyMass: 'hc.type.leanBodyMass',
+  menstruation: 'hc.type.menstruation',
 };
 
 const SUBTITLES: Record<HcDataType, TranslationKey> = {
@@ -40,13 +45,21 @@ const SUBTITLES: Record<HcDataType, TranslationKey> = {
   spo2: 'hc.type.nightlyBody',
   respiratoryRate: 'hc.type.nightlyBody',
   skinTemperature: 'hc.type.skinTemperatureBody',
+  activeCalories: 'hc.type.activeCaloriesBody',
+  stepsExport: 'hc.type.stepsExportBody',
   weight: 'hc.type.weightBody',
   bodyFat: 'hc.type.bodyFatBody',
   steps: 'hc.type.stepsBody',
+  exerciseImport: 'hc.type.exerciseImportBody',
+  leanBodyMass: 'hc.type.leanBodyMassBody',
+  menstruation: 'hc.type.menstruationBody',
 };
+
+const NEEDS_WEIGHT: readonly HcDataType[] = ['bodyFat', 'leanBodyMass'];
 
 function subtitleKey(type: HcDataType): TranslationKey {
   if (storedByPhone(type)) return SUBTITLES[type];
+  if (androidOnly(type)) return 'hc.type.notOnIphone';
   return type === 'hrv' ? 'hc.type.hrvNotInApple' : 'hc.type.skinNotInApple';
 }
 
@@ -90,6 +103,7 @@ export function HealthConnectPanel() {
     settings,
     setHealthConnectType,
     setHealthConnectAfterSync,
+    setHealthConnectSleepStages,
     requestHealthConnectAccess,
     syncHealthConnect,
     openHealthConnectSettings,
@@ -157,6 +171,16 @@ export function HealthConnectPanel() {
           {t('hc.denied')}
         </AppText>
       ) : null}
+      {type === 'sleep' && storedByPhone('sleep') && !ios ? (
+        <ToggleRow
+          title={t('hc.type.sleepStages')}
+          subtitle={t('hc.type.sleepStagesBody')}
+          value={state.export.sleep && state.sleepStages}
+          onChange={(value) => void setHealthConnectSleepStages(value)}
+          disabled={!state.export.sleep}
+          testID="hc-toggle-sleepStages"
+        />
+      ) : null}
     </View>
   );
 
@@ -176,7 +200,7 @@ export function HealthConnectPanel() {
         </AppText>
       ) : null}
       <CapHeader title={t('hc.readSection')} />
-      <Card style={{ gap: 0, paddingVertical: spacing.xs }}>{HC_IMPORT_TYPES.map((type, i) => row(type, i === HC_IMPORT_TYPES.length - 1, type === 'bodyFat' && !state.import.weight))}</Card>
+      <Card style={{ gap: 0, paddingVertical: spacing.xs }}>{HC_IMPORT_TYPES.map((type, i) => row(type, i === HC_IMPORT_TYPES.length - 1, NEEDS_WEIGHT.includes(type) && !state.import.weight))}</Card>
       {ios ? (
         <AppText variant="caption" muted testID="hc-read-note">
           {t('hc.readIosNote')}

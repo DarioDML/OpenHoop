@@ -76,11 +76,28 @@ describe('Integrations (M4) with Health Connect', () => {
     expect(setHealthConnectType).toHaveBeenCalledWith('sleep', true);
   });
 
+  it('offers the new types off, a sleep stage switch only with sleep on, and lean mass only with weight', async () => {
+    const setHealthConnectSleepStages = jest.fn(async () => undefined);
+    const off = view();
+    const first = await render(withAppData(<IntegrationsScreen />, 'en', { healthConnect: off, setHealthConnectSleepStages }));
+    const row = screen.queryByTestId('setting-row-healthConnect');
+    if (row !== null && row.props.accessibilityRole === 'button') await fireEvent.press(row);
+    for (const type of ['activeCalories', 'stepsExport', 'exerciseImport', 'leanBodyMass', 'menstruation']) expect(screen.getByTestId(`hc-toggle-${type}`).props.value).toBe(false);
+    expect(screen.getByTestId('hc-toggle-sleepStages').props.disabled).toBe(true);
+    expect(screen.getByTestId('hc-toggle-leanBodyMass').props.disabled).toBe(true);
+    await first.unmount();
+    const on = view({ granted: ['write:SleepSession'] }, { export: { ...defaultHealthConnectState().export, sleep: true } });
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: on, setHealthConnectSleepStages }));
+    expect(screen.getByTestId('hc-toggle-sleepStages').props.disabled).toBe(false);
+    await fireEvent(screen.getByTestId('hc-toggle-sleepStages'), 'valueChange', true);
+    expect(setHealthConnectSleepStages).toHaveBeenCalledWith(true);
+  });
+
   it('offers steps as its own read switch and reports what the last sync imported', async () => {
     const setHealthConnectType = jest.fn(async () => true);
     const healthConnect = view(
       { granted: ['read:Steps'] },
-      { import: { weight: false, bodyFat: false, steps: true }, lastSync: { at: NOW_S, results: { steps: { status: 'ok', count: 12 } } } },
+      { import: { weight: false, bodyFat: false, steps: true, exerciseImport: false, leanBodyMass: false, menstruation: false }, lastSync: { at: NOW_S, results: { steps: { status: 'ok', count: 12 } } } },
     );
     await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect, setHealthConnectType }));
     expect(screen.getByTestId('hc-toggle-steps').props.value).toBe(true);

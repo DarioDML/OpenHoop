@@ -296,6 +296,7 @@
   "health.bodyComposition.body": "Log your weight and body fat by hand and follow the trend. Everything here is typed in by you. The band does not measure it.",
   "health.bodyComposition.entries.empty": "No entries yet. Add your first measurement above.",
   "health.bodyComposition.entries.fat": "{value} % body fat",
+  "health.bodyComposition.entries.lean": "{value} lean mass",
   "health.bodyComposition.entries.fromHealthConnect": "From {store}",
   "health.bodyComposition.entries.fromHealthConnectApp": "From {store} ({app})",
   "health.bodyComposition.entries.title": "Entries",

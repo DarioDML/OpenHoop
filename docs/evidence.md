@@ -214,3 +214,12 @@ Stored values that cannot be right are set aside, not used: a workout or activit
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design; no study sets these limits | 2026 | not applicable | own design | not applicable | [`plausibility.ts`](../packages/analytics/src/plausibility.ts) | The limits for setting stored values aside: 24 h per workout or activity, 20 h per sleep period, 25 to 230 bpm per heart-rate summary value |
+
+## Health Connect import and export rules
+
+Sleep stages written to Health Connect use its stage constants (awake 1, light 4, deep 5, REM 6) and merge neighbouring 30-second epochs of the same stage. Exercise sessions are read and written per the Health Connect record types, and exercise and menstruation imports follow its change-log tokens: changes are paged until there are no more, and an expired token is replaced by a fresh one with a 30-day read. The rules for what is skipped are OpenHoop's own: an imported session that overlaps a local activity by at least half of the shorter one is treated as the same session; a menstruation day with no flow level counts as medium; a run of more than 14 consecutive days is not imported (the cycle log's longest period); lean body mass is kept only below the weight it is attached to and from 10 kg up.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| Android Developers. Health Connect: synchronise data (change tokens) and data types | 2026 | not applicable | method reference | not read | [developer.android.com/health-and-fitness/guides/health-connect](https://developer.android.com/health-and-fitness/guides/health-connect) | Record types, sleep stage constants, change tokens and their expiry in [`healthConnectMapping.ts`](../apps/mobile/src/lib/healthConnectMapping.ts) and [`healthConnectSync.ts`](../apps/mobile/src/data/healthConnectSync.ts) |
+| OpenHoop, own design; no study sets these rules | 2026 | not applicable | own design | not applicable | [`healthConnectMapping.ts`](../apps/mobile/src/lib/healthConnectMapping.ts) | Overlap of half the shorter session for duplicates, unknown flow as medium, 14-day period limit, lean mass from 10 kg and below weight |

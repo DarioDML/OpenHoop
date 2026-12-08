@@ -177,7 +177,14 @@ import { describePacket, loggedTransport, packetLog } from '@/ble/packetLog';
 import { BleError } from '@/ble/errors';
 import { detectLanguage, translate, type TranslationKey } from '@/i18n';
 import { deviceTzOffsetS, isoDaysAgo, ownerSinceToUnix, todayIsoDate, unixToIsoDate } from '@/lib/dates';
-import { isExportType, permissionFor, permissionKey, wantedPermissions, type HcDataType } from '@/lib/healthConnectMapping';
+import {
+  isExportType,
+  permissionFor,
+  permissionKey,
+  wantedPermissions,
+  type HcDataType,
+  type HcImportedExercise,
+} from '@/lib/healthConnectMapping';
 import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { isIos } from '@/lib/platform';
 import { setThemePreference } from '@/lib/themePreference';
@@ -227,7 +234,9 @@ import { DONATION_FOLDER_KEY } from './backup/settings';
 import { keptOn, removeAllKept } from './backup/keptDatabases';
 import { NO_BACKUP, type BackupActions, type BackupView } from './backup/state';
 import { loadBackupFacts } from './backup/view';
-import { newestChanged } from './bodyComposition';
+import { parseActivityType } from './activityDerived';
+import { currentWeightKg, newestChanged } from './bodyComposition';
+import { caloriesForDay } from './energyDerived';
 import { demoHistoryDays } from './demoHistory';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { keptFiles, keptShelf, openAppStore, type AppStore } from './appStore';
@@ -248,6 +257,7 @@ import {
   parseHealthConnectState,
   serializeHealthConnectState,
   withoutImports,
+  withoutToken,
   type HealthConnectState,
 } from './healthConnectState';
 import { runHealthConnectSync } from './healthConnectSync';
@@ -2214,11 +2224,11 @@ export class AppController {
     }
   }
 
-  private importBodyEntries(entries: ImportedBodyMeasurement[], withBodyFat: boolean): Promise<BodyImportResult> {
+  private importBodyEntries(entries: ImportedBodyMeasurement[], withBodyFat: boolean, withLeanMass: boolean): Promise<BodyImportResult> {
     const run = this.userDataChain.then(async () => {
       const { driver } = this.requireApp();
       const before = this.snapshot.bodyMeasurements;
-      const result = await importBodyMeasurements(driver, entries, nowSeconds(), { bodyFat: withBodyFat });
+      const result = await importBodyMeasurements(driver, entries, nowSeconds(), { bodyFat: withBodyFat, leanMass: withLeanMass });
       if (result.saved > 0) await this.applyBodyChange(before);
       return result;
     });
@@ -2228,6 +2238,77 @@ export class AppController {
     );
     return run;
   }
+
+  private importCyclePeriods(periods: PeriodInput[]): Promise<number> {
+    const run = this.userDataChain.then(async () => {
+      const { driver } = this.requireApp();
+      const current = await loadCycleData(driver);
+      const now = nowSeconds();
+      let saved = 0;
+      await driver.transaction(async (tx) => {
+        for (const period of periods) {
+          const end = period.endDay ?? period.startDay;
+          const clash = current.periods.some((p) => p.startDay <= end && (p.endDay ?? p.startDay) >= period.startDay);
+          if (clash) continue;
+          await insertPeriod(tx, period, now);
+          saved++;
+        }
+      });
+      if (saved > 0) this.patch({ cycle: await loadCycleData(driver) });
+      return saved;
+    });
+    this.userDataChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  private importActivities = (entries: HcImportedExercise[]): Promise<{ externalId: string; activityId: number }[]> =>
+    this.exclusive(async () => {
+      const device = this.deviceRow;
+      if (device === null) throw new AppError('activity.error.noBand');
+      const { driver } = this.requireApp().store;
+      const now = nowSeconds();
+      const prepared: { externalId: string; input: ActivityInput; metrics: ActivityMetricsRecord }[] = [];
+      for (const entry of entries) {
+        const input = checkActivityInput({
+          deviceId: device.id,
+          source: 'manual',
+          detectedStart: null,
+          type: parseActivityType(entry.type),
+          start: entry.start,
+          end: entry.end,
+          paused: [],
+          note: entry.origin === null ? 'Health Connect' : `Health Connect (${entry.origin})`,
+        });
+        prepared.push({ externalId: entry.externalId, input, metrics: await this.metricsFor(device.id, input, this.snapshot.days) });
+      }
+      const saved = await driver.transaction(async (tx) => {
+        const store = bindActivityStore(tx);
+        const out: { externalId: string; activityId: number }[] = [];
+        for (const item of prepared) out.push({ externalId: item.externalId, activityId: (await store.save(item.input, item.metrics, now)).id });
+        return out;
+      });
+      if (prepared.length > 0) {
+        await this.loadActivities();
+        await this.afterActivityChange(Math.min(...prepared.map((p) => p.input.start)));
+      }
+      return saved;
+    });
+
+  private removeImportedActivity = (id: number): Promise<boolean> =>
+    this.exclusive(async () => {
+      const device = this.deviceRow;
+      if (device === null) return false;
+      const activities = this.activityStore();
+      const row = await activities.get(id);
+      if (row === null || row.deviceId !== device.id || row.deletedAt !== null || row.source !== 'manual' || row.updatedAt !== row.createdAt) return false;
+      await activities.setDeleted(id, nowSeconds(), nowSeconds());
+      await this.loadActivities();
+      await this.afterActivityChange(row.start);
+      return true;
+    });
 
   private runBodyChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
@@ -2986,6 +3067,7 @@ export class AppController {
         state.steps = [];
         state.lastStepsImportS = null;
       }
+      if (!enabled) state.changeTokens = withoutToken(state.changeTokens, type);
       await this.saveHealthConnectState(state);
       if (!enabled || this.snapshot.healthConnect.availability !== 'available') return true;
       const permission = permissionFor(type);
@@ -3004,6 +3086,11 @@ export class AppController {
       this.patchHealthConnect({ granted: result.granted });
       return result.on;
     }, []);
+
+  setHealthConnectSleepStages = (enabled: boolean): Promise<void> =>
+    this.healthConnectTask(async () => {
+      await this.saveHealthConnectState({ ...this.snapshot.healthConnect.state, sleepStages: enabled });
+    }, undefined);
 
   setHealthConnectAfterSync = (enabled: boolean): Promise<void> =>
     this.healthConnectTask(async () => {
@@ -3034,7 +3121,16 @@ export class AppController {
           exportAllowed: this.snapshot.settings.dataSource === 'band' && this.deviceRow !== null,
           heartRate: (fromS, toS) => this.exportedHeartRate(fromS, toS),
           firstSampleS: () => this.firstBandSample(),
-          importBody: (entries, withBodyFat) => this.importBodyEntries(entries, withBodyFat),
+          importBody: (entries, withBodyFat, withLeanMass) => this.importBodyEntries(entries, withBodyFat, withLeanMass),
+          sleepStages: (fromS, toS) => this.sleepStagesBetween(fromS, toS),
+          activeKcal: (day) => {
+            const { userData, bodyMeasurements, profile } = this.snapshot;
+            return caloriesForDay(day, userData, currentWeightKg(bodyMeasurements, userData.weightKg), profile).estimate?.activeKcal ?? null;
+          },
+          importExercises: (entries) => this.importActivities(entries),
+          removeImportedExercise: (id) => this.removeImportedActivity(id),
+          importPeriods: (periods) => this.importCyclePeriods(periods),
+          cyclePeriods: this.snapshot.cycle.periods,
           ownPackage: OPENHOOP_PACKAGE,
           nowS: nowSeconds(),
           version: Date.now(),
@@ -3047,6 +3143,9 @@ export class AppController {
           lastImportS: outcome.lastImportS,
           lastStepsImportS: outcome.lastStepsImportS,
           steps: outcome.steps,
+          changeTokens: outcome.changeTokens,
+          importedExercises: outcome.importedExercises,
+          menstruationDays: outcome.menstruationDays,
           lastSync: writeOnly ? keepImportResults(state.lastSync, outcome.report) : outcome.report,
         });
         await this.readGranted();
@@ -3481,6 +3580,7 @@ export class AppController {
       setHealthConnectType: this.setHealthConnectType,
       setHealthConnectTypes: this.setHealthConnectTypes,
       setHealthConnectAfterSync: this.setHealthConnectAfterSync,
+      setHealthConnectSleepStages: this.setHealthConnectSleepStages,
       requestHealthConnectAccess: this.requestHealthConnectAccess,
       syncHealthConnect: this.syncHealthConnect,
       openHealthConnectSettings: this.openHealthConnectSettings,

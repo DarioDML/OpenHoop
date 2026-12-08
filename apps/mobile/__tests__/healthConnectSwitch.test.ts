@@ -33,7 +33,7 @@ describe('switching Health Connect types', () => {
     expect(api.asked).toHaveLength(1);
     expect(api.asked[0]).toEqual(HC_ONBOARDING_TYPES.map(permissionFor));
     expect(result.on).toEqual(['heartRate', 'restingHeartRate', 'sleep', 'exercise']);
-    expect(result.state.export).toEqual({ heartRate: true, restingHeartRate: true, hrv: false, sleep: true, exercise: true, spo2: false, respiratoryRate: false, skinTemperature: false });
+    expect(result.state.export).toEqual({ heartRate: true, restingHeartRate: true, hrv: false, sleep: true, exercise: true, spo2: false, respiratoryRate: false, skinTemperature: false, activeCalories: false, stepsExport: false });
     expect(result.granted).toEqual(expect.arrayContaining(HC_ONBOARDING_TYPES.map((type) => key(permissionFor(type)))));
   });
 

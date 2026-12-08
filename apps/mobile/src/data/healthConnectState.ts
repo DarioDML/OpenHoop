@@ -1,9 +1,11 @@
 import {
+  HC_CHANGE_LOG_TYPES,
   HC_EXPORT_TYPES,
   HC_IMPORT_TYPES,
   MAX_DAY_STEPS,
   MAX_STEPS_DAYS,
   isStepsOrigin,
+  type HcChangeLogType,
   type HcDataType,
   type HcExportType,
   type HcImportType,
@@ -26,7 +28,16 @@ export interface HcSyncReport {
   results: Partial<Record<HcDataType, HcTypeResult>>;
 }
 
+export interface HcImportedExerciseLink {
+  id: string;
+  activityId: number | null;
+}
+
 export interface HealthConnectState extends HcPreferences {
+  sleepStages: boolean;
+  changeTokens: Partial<Record<HcImportType, string>>;
+  importedExercises: HcImportedExerciseLink[];
+  menstruationDays: string[];
   afterBandSync: boolean;
   heartRateCursorS: number | null;
   heartRateRewrite: boolean;
@@ -41,6 +52,10 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 const ALL_TYPES: readonly HcDataType[] = [...HC_EXPORT_TYPES, ...HC_IMPORT_TYPES];
 const STEPS: readonly HcFailedStep[] = ['read', 'write', 'store'];
 const MAX_COUNT = 10_000_000;
+export const MAX_IMPORTED_EXERCISES = 2_000;
+export const MAX_MENSTRUATION_DAYS = 3_660;
+const MAX_TOKEN_LENGTH = 4_096;
+const MAX_ID_LENGTH = 200;
 
 function exportOff(): Record<HcExportType, boolean> {
   return {
@@ -52,17 +67,23 @@ function exportOff(): Record<HcExportType, boolean> {
     spo2: false,
     respiratoryRate: false,
     skinTemperature: false,
+    activeCalories: false,
+    stepsExport: false,
   };
 }
 
 function importOff(): Record<HcImportType, boolean> {
-  return { weight: false, bodyFat: false, steps: false };
+  return { weight: false, bodyFat: false, steps: false, exerciseImport: false, leanBodyMass: false, menstruation: false };
 }
 
 export function defaultHealthConnectState(): HealthConnectState {
   return {
     export: exportOff(),
     import: importOff(),
+    sleepStages: false,
+    changeTokens: {},
+    importedExercises: [],
+    menstruationDays: [],
     afterBandSync: false,
     heartRateCursorS: null,
     heartRateRewrite: false,
@@ -76,6 +97,12 @@ export function defaultHealthConnectState(): HealthConnectState {
 /** The same choices without anything that reads from the health store. */
 export function withoutImports(state: HealthConnectState): HealthConnectState {
   return { ...state, import: importOff() };
+}
+
+export function withoutToken(tokens: Partial<Record<HcImportType, string>>, type: HcDataType): Partial<Record<HcImportType, string>> {
+  const next = { ...tokens };
+  for (const key of HC_IMPORT_TYPES) if (key === type) delete next[key];
+  return next;
 }
 
 export function keepImportResults(before: HcSyncReport | null, after: HcSyncReport): HcSyncReport {
@@ -151,6 +178,37 @@ function parseSteps(value: Json | undefined): HcStepsDay[] {
   return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-MAX_STEPS_DAYS);
 }
 
+function parseTokens(value: Json | undefined): Partial<Record<HcChangeLogType, string>> {
+  const out: Partial<Record<HcChangeLogType, string>> = {};
+  if (!isRecord(value)) return out;
+  for (const type of HC_CHANGE_LOG_TYPES) {
+    const token = value[type];
+    if (typeof token === 'string' && token !== '' && token.length <= MAX_TOKEN_LENGTH) out[type] = token;
+  }
+  return out;
+}
+
+function parseExerciseLinks(value: Json | undefined): HcImportedExerciseLink[] {
+  if (!Array.isArray(value)) return [];
+  const byId = new Map<string, HcImportedExerciseLink>();
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const { id, activityId } = item;
+    if (typeof id !== 'string' || id === '' || id.length > MAX_ID_LENGTH) continue;
+    const linked = typeof activityId === 'number' && Number.isSafeInteger(activityId) && activityId > 0 ? activityId : null;
+    byId.delete(id);
+    byId.set(id, { id, activityId: linked });
+  }
+  return [...byId.values()].slice(-MAX_IMPORTED_EXERCISES);
+}
+
+function parseDays(value: Json | undefined): string[] {
+  if (!Array.isArray(value)) return [];
+  const days = new Set<string>();
+  for (const item of value) if (typeof item === 'string' && ISO_DAY.test(item)) days.add(item);
+  return [...days].sort().slice(-MAX_MENSTRUATION_DAYS);
+}
+
 export function parseHealthConnectState(raw: string | null): HealthConnectState {
   const base = defaultHealthConnectState();
   if (raw === null || raw === '') return base;
@@ -164,6 +222,10 @@ export function parseHealthConnectState(raw: string | null): HealthConnectState 
   return {
     export: parseFlags(parsed.export, HC_EXPORT_TYPES, exportOff()),
     import: parseFlags(parsed.import, HC_IMPORT_TYPES, importOff()),
+    sleepStages: parsed.sleepStages === true,
+    changeTokens: parseTokens(parsed.changeTokens),
+    importedExercises: parseExerciseLinks(parsed.importedExercises),
+    menstruationDays: parseDays(parsed.menstruationDays),
     afterBandSync: parsed.afterBandSync === true,
     heartRateCursorS: unixOrNull(parsed.heartRateCursorS),
     heartRateRewrite: parsed.heartRateRewrite === true,

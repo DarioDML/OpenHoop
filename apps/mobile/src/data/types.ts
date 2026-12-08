@@ -409,6 +409,7 @@ export interface AppData {
   setHealthConnectType(type: HcDataType, enabled: boolean): Promise<boolean>;
   setHealthConnectTypes(types: readonly HcDataType[], enabled: boolean): Promise<HcDataType[]>;
   setHealthConnectAfterSync(enabled: boolean): Promise<void>;
+  setHealthConnectSleepStages(enabled: boolean): Promise<void>;
   requestHealthConnectAccess(): Promise<void>;
   syncHealthConnect(): Promise<void>;
   openHealthConnectSettings(): void;

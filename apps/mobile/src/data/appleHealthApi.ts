@@ -110,6 +110,7 @@ export function createAppleHealth(native: AppleHealthModule | null): HealthConne
       await module().deleteOwn(recordType, fromS, toS);
     },
     async readAll(recordType, fromS, toS) {
+      if (recordType !== 'Weight' && recordType !== 'BodyFat') return [];
       const samples = await module().readSamples(recordType, fromS, toS);
       return samples.map(({ id, time, value, source }) => ({
         metadata: { id, dataOrigin: source },

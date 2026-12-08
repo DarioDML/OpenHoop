@@ -296,6 +296,7 @@
   "health.bodyComposition.body": "Log je gewicht en vetpercentage met de hand en volg de trend. Alles hier typ je zelf in. De band meet het niet.",
   "health.bodyComposition.entries.empty": "Nog geen metingen. Voeg hierboven je eerste meting toe.",
   "health.bodyComposition.entries.fat": "{value} % vet",
+  "health.bodyComposition.entries.lean": "{value} vetvrije massa",
   "health.bodyComposition.entries.fromHealthConnect": "Uit {store}",
   "health.bodyComposition.entries.fromHealthConnectApp": "Uit {store} ({app})",
   "health.bodyComposition.entries.title": "Metingen",
