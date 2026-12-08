@@ -1,6 +1,7 @@
 import type { BodyMeasurement } from '@openhoop/core';
 import type { ReactElement, ReactNode, useEffect } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { router } from 'expo-router';
 
 import { isIos } from '@/lib/platform';
@@ -46,6 +47,13 @@ function bandSettings() {
   return { ...fixtureAppData().settings, dataSource: 'band' as const };
 }
 
+const REAL_OS = Platform.OS;
+
+function onIphone(): void {
+  jest.mocked(isIos).mockReturnValue(true);
+  Platform.OS = 'ios';
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
@@ -53,6 +61,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  Platform.OS = REAL_OS;
   jest.restoreAllMocks();
 });
 
@@ -62,7 +71,8 @@ describe('Integrations (M4) with Health Connect', () => {
     expect(within(screen.getByTestId('hc-status')).getByText('Off')).toBeTruthy();
     expect(screen.getByTestId('hc-toggle-sleep').props.value).toBe(false);
     expect(screen.getByTestId('hc-sync').props.accessibilityState.disabled).toBe(true);
-    expect(screen.getByText('Not synced yet')).toBeTruthy();
+    expect(screen.getByTestId('hc-status-title')).toHaveTextContent('Nothing shared yet');
+    expect(screen.getByTestId('hc-last-sync')).toHaveTextContent('Turn on a switch below to start.');
     expect(within(screen.getByTestId('strava-status')).getByText('Off')).toBeTruthy();
     expect(screen.getByTestId('integrations-others')).toBeTruthy();
     expect(screen.queryByTestId('not-built-integrations')).toBeNull();
@@ -91,6 +101,25 @@ describe('Integrations (M4) with Health Connect', () => {
     expect(screen.getByTestId('hc-toggle-sleepStages').props.disabled).toBe(false);
     await fireEvent(screen.getByTestId('hc-toggle-sleepStages'), 'valueChange', true);
     expect(setHealthConnectSleepStages).toHaveBeenCalledWith(true);
+  });
+
+  it('marks the six new switches New and explains a new type in detail once it is on', async () => {
+    const state = defaultHealthConnectState();
+    state.export.sleep = true;
+    state.import.menstruation = true;
+    Platform.OS = 'android';
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({ granted: ['write:SleepSession', 'read:MenstruationFlow'] }, state) }));
+    for (const type of ['sleepStages', 'activeCalories', 'stepsExport', 'exerciseImport', 'leanBodyMass', 'menstruation']) {
+      expect(within(screen.getByTestId(`hc-row-${type}`)).getByTestId(`hc-new-${type}`)).toHaveTextContent(/New/i);
+    }
+    for (const type of ['heartRate', 'sleep', 'spo2', 'weight', 'steps']) expect(screen.queryByTestId(`hc-new-${type}`)).toBeNull();
+    expect(screen.getByTestId('hc-row-menstruation')).toHaveTextContent(/Period days, for the cycle page/);
+    expect(screen.getByTestId('hc-detail-menstruation')).toHaveTextContent(/never change/);
+    expect(screen.queryByTestId('hc-detail-exerciseImport')).toBeNull();
+    expect(screen.getByText('Send from OpenHoop')).toBeTruthy();
+    expect(screen.getByText('Read into OpenHoop')).toBeTruthy();
+    expect(screen.getByTestId('hc-manage-body')).toHaveTextContent(/asks Android once/);
+    expect(screen.queryByTestId('hc-ios-missing')).toBeNull();
   });
 
   it('offers steps as its own read switch and reports what the last sync imported', async () => {
@@ -142,7 +171,8 @@ describe('Integrations (M4) with Health Connect', () => {
     await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}, state), syncHealthConnect, settings: bandSettings() }));
     await fireEvent.press(screen.getByTestId('hc-sync'));
     expect(syncHealthConnect).toHaveBeenCalled();
-    expect(screen.getByText('Last sync 2 min ago')).toBeTruthy();
+    expect(screen.getByTestId('hc-status-title')).toHaveTextContent('Some access is missing');
+    expect(screen.getByTestId('hc-last-sync')).toHaveTextContent('Last synced 2 min ago, 6 records');
     expect(within(screen.getByTestId('hc-result-sleep')).getByText('4 written')).toBeTruthy();
     expect(within(screen.getByTestId('hc-result-weight')).getByText('2 new or changed')).toBeTruthy();
     expect(within(screen.getByTestId('hc-result-hrv')).getByText('Could not write')).toBeTruthy();
@@ -195,18 +225,30 @@ describe('Integrations (M4) with Health Connect', () => {
 
 describe('Integrations (M4) layout', () => {
   it('opens Apple Health on iOS and marks Health Connect Android only', async () => {
-    jest.mocked(isIos).mockReturnValue(true);
+    onIphone();
     const setHealthConnectType = jest.fn(async () => true);
     await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}), setHealthConnectType }));
     expect(within(screen.getByTestId('health-connect-status')).getByText('Android only')).toBeTruthy();
-    expect(screen.getByText('Write to Apple Health')).toBeTruthy();
+    expect(screen.getByText('Send from OpenHoop')).toBeTruthy();
+    expect(screen.getByText('Share data with the Health app on this iPhone. Scores are never sent.')).toBeTruthy();
     expect(screen.getByTestId('hc-read-note')).toBeTruthy();
     await fireEvent(screen.getByTestId('hc-toggle-sleep'), 'valueChange', true);
     expect(setHealthConnectType).toHaveBeenCalledWith('sleep', true);
   });
 
+  it('lists the six Android-only types on iPhone as not available yet, without a New mark', async () => {
+    onIphone();
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}) }));
+    expect(screen.getByTestId('hc-ios-missing')).toHaveTextContent(/6 types are not on iPhone yet/);
+    for (const type of ['sleepStages', 'activeCalories', 'stepsExport', 'exerciseImport', 'leanBodyMass', 'menstruation']) {
+      expect(screen.getByTestId(`hc-toggle-${type}`).props.disabled).toBe(true);
+      expect(screen.getByTestId(`hc-row-${type}`)).toHaveTextContent(/Not available on iPhone yet/);
+      expect(screen.queryByTestId(`hc-new-${type}`)).toBeNull();
+    }
+  });
+
   it('keeps HRV and skin temperature in the Apple Health list, switched off with the reason', async () => {
-    jest.mocked(isIos).mockReturnValue(true);
+    onIphone();
     await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}) }));
     expect(screen.getByTestId('hc-toggle-hrv').props.disabled).toBe(true);
     expect(screen.getByTestId('hc-row-hrv')).toHaveTextContent(/SDNN/);
@@ -215,7 +257,7 @@ describe('Integrations (M4) layout', () => {
   });
 
   it('explains a copy that was signed without Apple Health', async () => {
-    jest.mocked(isIos).mockReturnValue(true);
+    onIphone();
     await openConnections(withAppData(<IntegrationsScreen />, 'nl', { healthConnect: view({ availability: 'not-entitled' }) }));
     expect(screen.getByTestId('hc-not-entitled')).toHaveTextContent(/gratis Apple ID/);
     expect(within(screen.getByTestId('hc-status')).getByText('Niet in deze kopie')).toBeTruthy();
