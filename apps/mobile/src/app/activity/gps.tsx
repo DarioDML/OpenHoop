@@ -412,22 +412,22 @@ export default function GpsActivityScreen() {
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
           <Tile label={t('route.distance')} testID="gps-distance">
-            <Num size={32} unit={distance.unit} unitSize={16} unitColor={colors.textMuted}>
+            <Num size={32} adjustsFontSizeToFit unit={distance.unit} unitSize={16} unitColor={colors.textMuted}>
               {distance.value}
             </Num>
           </Tile>
           <Tile label={t('route.live.heartRate')} note={running && heartRate === null ? t('activity.live.noHrYet') : zone !== null && zone > 0 ? t(ZONE_KEYS[zone - 1] ?? 'activity.live.noZone') : t('activity.live.noZone')} testID="gps-hr">
-            <Num size={32} color={zoneColor} unit={heartRate === null ? undefined : t('unit.bpm')} unitSize={16} unitColor={colors.textMuted}>
+            <Num size={32} adjustsFontSizeToFit color={zoneColor} unit={heartRate === null ? undefined : t('unit.bpm')} unitSize={16} unitColor={colors.textMuted}>
               {heartRate === null ? '–' : fmt(heartRate)}
             </Num>
           </Tile>
           <Tile label={t('activity.live.load')} note={hud.projectedDayLoad === null ? undefined : t('route.live.loadToday', { value: formatLoad(hud.projectedDayLoad, language) })} testID="gps-load">
-            <Num size={32} color={colors.metric.loadBright} accessibilityLabel={`${t('activity.live.load')} ${hud.load === null ? t('activity.live.noHrYet') : formatLoad(hud.load, language)}`}>
+            <Num size={32} adjustsFontSizeToFit color={colors.metric.loadBright} accessibilityLabel={`${t('activity.live.load')} ${hud.load === null ? t('activity.live.noHrYet') : formatLoad(hud.load, language)}`}>
               {formatLoad(hud.load, language)}
             </Num>
           </Tile>
           <Tile label={t('calories.title')} note={kcal === null ? t('route.live.noEstimate') : t('route.live.estimate')} testID="gps-calories">
-            <Num size={32} unit={kcal === null ? undefined : t('calories.unit')} unitSize={16} unitColor={colors.textMuted}>
+            <Num size={32} adjustsFontSizeToFit unit={kcal === null ? undefined : t('calories.unit')} unitSize={16} unitColor={colors.textMuted}>
               {kcal === null ? '–' : fmt(kcal)}
             </Num>
           </Tile>
