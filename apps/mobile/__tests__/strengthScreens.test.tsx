@@ -383,6 +383,19 @@ describe('workout builder', () => {
   });
 });
 
+describe('workout builder set phases', () => {
+  it('saves the chosen set type with the exercise', async () => {
+    const saveTemplate = jest.fn(async () => 7);
+    mockParams = { id: '7' };
+    await render(withAppData(<StrengthBuilderScreen />, 'en', app(data({ templates: [TEMPLATE] }), actions({ saveTemplate }))));
+    await fireEvent.press(screen.getByTestId('builder-edit-0'));
+    await fireEvent.press(screen.getByTestId('builder-phase-0-warmup'));
+    expect(screen.getByTestId('builder-summary-0')).toHaveTextContent(/Warm-up/);
+    await fireEvent.press(screen.getByTestId('builder-save'));
+    await waitFor(() => expect(saveTemplate).toHaveBeenCalledWith(7, expect.objectContaining({ items: [expect.objectContaining({ exerciseKey: 'lib:bench_press', phase: 'warmup' })] })));
+  });
+});
+
 describe('workout builder with the coach', () => {
   const network = { ...defaultNetworkPrefs(), enabled: true, features: { ...defaultNetworkPrefs().features, coach: true } };
   const withNetwork = (on: boolean): AppDataOverrides => ({ userData: { ...defaultUserData(), onboardingDone: true, network: on ? network : defaultNetworkPrefs() } });
@@ -559,6 +572,22 @@ describe('motion during a session', () => {
     expect(motionActions.setBandRecording).toHaveBeenCalledWith(true);
   });
 
+  it('flags a two-rep count as less certain and stays quiet about unreadable motion on wrist-quiet exercises', async () => {
+    const two = { ...readable, repsDetected: 2 };
+    const view = await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: motionOn({ 901: two }) })));
+    expect(screen.getByText('Band counted 2 reps, less certain below 3 · 21 s · 2.6 s per rep')).toBeTruthy();
+    await view.unmount();
+    const press: StrengthSession = {
+      ...running,
+      exercises: [{ id: 13, sessionId: 4, position: 0, exerciseKey: 'lib:leg_press', exerciseName: 'Leg press', muscle: 'quads', sets: 3, reps: 10, weightKg: 120 }],
+      sets: [{ ...benchSet, id: 902, exerciseKey: 'lib:leg_press', exerciseName: 'Leg press', muscle: 'quads' }],
+    };
+    const unreadable = { status: 'unreadable' as const, repsDetected: null, tutS: null, tempoS: null, intensityDrop: null, factor: 1 };
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [press] }), actions(), { motion: motionOn({ 902: unreadable }) })));
+    expect(screen.queryByText('Motion not readable for this exercise')).toBeNull();
+    expect(screen.queryByTestId('live-set-motion-902')).toBeNull();
+  });
+
   it('shows no motion card while high-rate motion is off', async () => {
     await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions())));
     expect(screen.queryByTestId('live-motion')).toBeNull();
@@ -627,7 +656,7 @@ describe('live session', () => {
     await fireEvent.changeText(screen.getByTestId('live-rpe-lib:bench_press'), '8.5');
     await fireEvent.press(screen.getByTestId('live-log-lib:bench_press'));
     await waitFor(() =>
-      expect(logSet).toHaveBeenCalledWith(3, { exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 7, weightKg: 60, rpe: 8.5 }),
+      expect(logSet).toHaveBeenCalledWith(3, { exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 7, weightKg: 60, rpe: 8.5, phase: 'main' }),
     );
   });
 
@@ -650,6 +679,27 @@ describe('live session', () => {
     expect(screen.getByTestId('live-reps-lib:bench_press').props.value).toBe('6');
     await fireEvent.press(screen.getByTestId(`live-delete-set-${withSet.sets[0]?.id}`));
     expect(removeSet).toHaveBeenCalledWith(withSet.sets[0]?.id);
+  });
+
+  it('logs a warm-up set, takes the planned phase as default and changes a logged set', async () => {
+    const logSet = jest.fn(async () => true);
+    const setSetPhase = jest.fn(async () => true);
+    const warm = set(3, 'lib:bench_press', 'Bench press', 'chest', 10, 40);
+    const planned: StrengthSession = {
+      ...running,
+      exercises: [{ id: 11, sessionId: 3, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60, phase: 'dropset' }],
+      sets: [{ ...warm, phase: 'warmup' }],
+    };
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [planned] }), actions({ logSet, setSetPhase }))));
+    expect(screen.getByTestId('live-phase-lib:bench_press-dropset').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    expect(screen.getByLabelText('Set 1 is Warm-up. Change the set type')).toBeTruthy();
+    expect(within(screen.getByTestId('live-volume')).queryByText(/400/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('live-phase-lib:bench_press-warmup'));
+    expect(screen.getByText('Warm-up sets are logged but left out of volume.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('live-log-lib:bench_press'));
+    await waitFor(() => expect(logSet).toHaveBeenCalledWith(3, expect.objectContaining({ phase: 'warmup' })));
+    await fireEvent.press(screen.getByTestId(`live-set-phase-${warm.id}`));
+    expect(setSetPhase).toHaveBeenCalledWith(warm.id, 'main');
   });
 
   it('cannot finish without a set, then finishes and opens the summary', async () => {
@@ -717,7 +767,7 @@ describe('live session', () => {
     expect(screen.getByTestId('live-weight-lib:bench_press').props.value).toBe('62.5');
     await fireEvent.press(screen.getByTestId('live-log-lib:bench_press'));
     await waitFor(() =>
-      expect(logSet).toHaveBeenCalledWith(3, { exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 9, weightKg: 62.5, rpe: null }),
+      expect(logSet).toHaveBeenCalledWith(3, { exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 9, weightKg: 62.5, rpe: null, phase: 'main' }),
     );
   });
 

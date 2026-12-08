@@ -9,14 +9,17 @@ import { secureKeyStore } from '@/coach/keyStore';
 import { singleParam } from '@/data/dailyDerived';
 import { useAppData } from '@/data/context';
 import {
+  SET_PHASES,
   STRENGTH_LIMITS,
   activeSession,
   cleanName,
   exerciseRefs,
+  phaseOf,
   planned,
   targetDraftOf,
   validateTargetDraft,
   type ExerciseRef,
+  type SetPhase,
   type TargetDraft,
   type TargetField,
 } from '@/data/strength';
@@ -29,6 +32,7 @@ import { netFetch } from '@/net';
 import { coachActive } from '@/coach/prefs';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
+import { Pill } from '@/ui/Chip';
 import { Button, Field } from '@/ui/controls';
 import { Icon, type IconName } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
@@ -141,6 +145,10 @@ export default function StrengthBuilderScreen() {
   const patchRow = (localId: number, change: Partial<TargetDraft>): void => {
     setRows((current) => current.map((row) => (row.localId === localId ? { ...row, draft: { ...row.draft, ...change } } : row)));
     clearErrors();
+  };
+
+  const setRowPhase = (localId: number, phase: SetPhase): void => {
+    setRows((current) => current.map((row) => (row.localId === localId ? { ...row, base: { ...row.base, phase } } : row)));
   };
 
   const move = (from: number, to: number): void => {
@@ -289,7 +297,9 @@ export default function StrengthBuilderScreen() {
     const label = labels.nameOf(row.base.exerciseKey, row.base.exerciseName);
     const open = expanded.has(row.localId) || bad.length > 0;
     const checked = validateTargetDraft(row.draft, labels.units, row.base.weightKg);
-    const summary = checked.ok ? labels.setSummary(checked.value.sets, checked.value.reps, checked.value.weightKg) : t('strength.builder.checkRow');
+    const phase = phaseOf(row.base.phase);
+    const sets = checked.ok ? labels.setSummary(checked.value.sets, checked.value.reps, checked.value.weightKg) : t('strength.builder.checkRow');
+    const summary = checked.ok && phase !== 'main' ? `${sets} · ${t(`strength.phase.${phase}`)}` : sets;
     const fields = [
       { key: 'sets' as const, label: t('strength.builder.sets'), decimal: false },
       { key: 'reps' as const, label: t('strength.builder.reps'), decimal: false },
@@ -338,6 +348,16 @@ export default function StrengthBuilderScreen() {
             {fields.slice(2).map((field) => (
               <View key={field.key}>{fieldFor(field)}</View>
             ))}
+            <View style={{ gap: spacing.xs }}>
+              <AppText variant="label" muted>
+                {t('strength.builder.phase')}
+              </AppText>
+              <View testID={`builder-phases-${index}`} accessibilityRole="radiogroup" accessibilityLabel={t('strength.phase.label')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                {SET_PHASES.map((option) => (
+                  <Pill key={option} label={t(`strength.phase.${option}`)} selected={phase === option} onPress={() => setRowPhase(row.localId, option)} testID={`builder-phase-${index}-${option}`} />
+                ))}
+              </View>
+            </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
               <AppText variant="caption" muted style={{ flex: 1 }}>
                 {labels.muscleName(row.base.muscle)}

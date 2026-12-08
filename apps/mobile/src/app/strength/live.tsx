@@ -1,4 +1,4 @@
-import type { LoadReference } from '@openhoop/analytics';
+import { lowConfidenceReps, type LoadReference } from '@openhoop/analytics';
 import type { SessionExercise, StrengthSession } from '@openhoop/core';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
@@ -8,10 +8,14 @@ import { useAppData, useLive, useRawLive } from '@/data/context';
 import { REST_IDLE, REST_STEP_S, restBuzzDue, restReducer, restView, type RestEvent, type RestTimer } from '@/data/restTimer';
 import {
   REST_OPTIONS_S,
+  SET_PHASES,
   STRENGTH_LIMITS,
   activeSession,
   durationS,
   formatClockTimer,
+  isWristQuiet,
+  nextPhase,
+  phaseOf,
   planned,
   sessionLoad,
   sessionTotals,
@@ -26,6 +30,7 @@ import {
   type RestSeconds,
   type SetDraft,
   type SetField,
+  type SetPhase,
 } from '@/data/strength';
 import type { HeartRatePoint, SetMotionView } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
@@ -109,14 +114,16 @@ function liveLoadMissing(reason: string | null): TranslationKey {
   return 'strength.live.loadNone';
 }
 
-function useMotionText(): (view: SetMotionView | undefined, highRate: boolean) => string | null {
+function useMotionText(): (view: SetMotionView | undefined, highRate: boolean, wristQuiet: boolean) => string | null {
   const { t } = useT();
   const labels = useStrengthLabels();
-  return (view, highRate) => {
+  return (view, highRate, wristQuiet) => {
     if (view === undefined) return null;
     if (view.status === 'readable' && view.repsDetected !== null) {
-      return t('strength.motion.line', { reps: view.repsDetected, tut: Math.round(view.tutS ?? 0), tempo: labels.num(view.tempoS ?? 0, 1) });
+      const values = { reps: view.repsDetected, tut: Math.round(view.tutS ?? 0), tempo: labels.num(view.tempoS ?? 0, 1) };
+      return t(lowConfidenceReps(view.repsDetected) ? 'strength.motion.lineFew' : 'strength.motion.line', values);
     }
+    if (wristQuiet) return null;
     if (view.status === 'unreadable') return t('strength.motion.unreadable');
     if (view.status === 'unmatched') return t('strength.motion.unmatched');
     return highRate ? t('strength.motion.none') : null;
@@ -143,6 +150,7 @@ export default function StrengthLiveScreen() {
 
   const [drafts, setDrafts] = useState<Record<string, SetDraft>>({});
   const [invalid, setInvalid] = useState<Record<string, SetField[]>>({});
+  const [phases, setPhases] = useState<Record<string, SetPhase>>({});
   const [picking, setPicking] = useState(false);
   const [restS, setRestS] = useState<RestSeconds>(90);
   const [buzzOnRest, setBuzzOnRest] = useState(false);
@@ -232,14 +240,14 @@ export default function StrengthLiveScreen() {
     setInvalid((existing) => ({ ...existing, [key]: [] }));
   };
 
-  const log = async (key: string, name: string, muscle: ExerciseRef['muscle'], draft: SetDraft, storedKg: number): Promise<void> => {
+  const log = async (key: string, name: string, muscle: ExerciseRef['muscle'], draft: SetDraft, storedKg: number, phase: SetPhase): Promise<void> => {
     const result = validateSetDraft(draft, labels.units, storedKg);
     if (!result.ok) {
       setInvalid((existing) => ({ ...existing, [key]: result.invalid }));
       return;
     }
     setBusy(true);
-    const saved = await strengthActions.logSet(session.id, { exerciseKey: key, exerciseName: name, muscle, ...result.value });
+    const saved = await strengthActions.logSet(session.id, { exerciseKey: key, exerciseName: name, muscle, ...result.value, phase });
     setBusy(false);
     if (!saved) return;
     setDrafts((existing) => Object.fromEntries(Object.entries(existing).filter(([other]) => other !== key)));
@@ -316,6 +324,8 @@ export default function StrengthLiveScreen() {
     const bad = invalid[key] ?? [];
     const upcoming = Math.max(0, item.sets - logged.length - 1);
     const counted = suggestReps(bandReps, draft.reps);
+    const phase = phases[key] ?? phaseOf(item.phase);
+    const wristQuiet = isWristQuiet(key);
     const steppers = (value: SetDraft, active: boolean, row: number): ReactElement => (
       <View style={{ flexDirection: stackSteppers ? 'column' : 'row', gap: spacing.sm, alignItems: stackSteppers ? 'flex-start' : 'center' }}>
         <NumberStepper
@@ -365,23 +375,32 @@ export default function StrengthLiveScreen() {
         </View>
         {logged.map((set, at) => {
           const line = `${t('strength.live.setLine', { n: at + 1, reps: set.reps, weight: labels.weightText(set.weightKg) })}${set.rpe === null ? '' : ` · ${t('strength.live.setRpe', { rpe: labels.num(set.rpe, Number.isInteger(set.rpe) ? 0 : 1) })}`}`;
-          const measured = motionText(motion.sets[set.id], motion.highRate);
+          const measured = motionText(motion.sets[set.id], motion.highRate, wristQuiet);
+          const setPhase = phaseOf(set.phase);
           return (
             <View key={set.id}>
             <View
               testID={`live-set-${set.id}`}
-              accessible
-              accessibilityLabel={line}
               style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, borderTopWidth: 1, borderTopColor: colors.border, opacity: 0.7 }}>
               <Num size={18} color={colors.textMuted} style={{ width: 28 }}>
                 {`${at + 1}`}
               </Num>
               <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
-                <Num size={20}>{`${set.reps} ×`}</Num>
-                <Num size={20} unit={labels.unit} unitSize={12} unitColor={colors.textMuted}>
-                  {labels.weight(set.weightKg)}
-                </Num>
-                {set.rpe === null ? null : <Chip label={t('strength.live.setRpe', { rpe: labels.num(set.rpe, Number.isInteger(set.rpe) ? 0 : 1) })} small />}
+                <View accessible accessibilityLabel={line} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
+                  <Num size={20}>{`${set.reps} ×`}</Num>
+                  <Num size={20} unit={labels.unit} unitSize={12} unitColor={colors.textMuted}>
+                    {labels.weight(set.weightKg)}
+                  </Num>
+                  {set.rpe === null ? null : <Chip label={t('strength.live.setRpe', { rpe: labels.num(set.rpe, Number.isInteger(set.rpe) ? 0 : 1) })} small />}
+                </View>
+                <Pressable
+                  testID={`live-set-phase-${set.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('strength.phase.change', { n: at + 1, phase: t(`strength.phase.${setPhase}`) })}
+                  hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
+                  onPress={() => void strengthActions.setSetPhase(set.id, nextPhase(setPhase))}>
+                  <Chip label={t(`strength.phase.${setPhase}`)} tone={setPhase === 'main' ? 'neutral' : 'info'} small />
+                </Pressable>
               </View>
               <Icon name="check" color={colors.positive} size={22} strokeWidth={2.5} />
               <Pressable
@@ -410,6 +429,22 @@ export default function StrengthLiveScreen() {
           </Num>
           <View style={{ flex: 1, gap: spacing.xs }}>
             {steppers(draft, true, logged.length + 1)}
+            <View testID={`live-phases-${key}`} accessibilityRole="radiogroup" accessibilityLabel={t('strength.phase.label')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+              {SET_PHASES.map((option) => (
+                <Pill
+                  key={option}
+                  label={t(`strength.phase.${option}`)}
+                  selected={phase === option}
+                  onPress={() => setPhases((existing) => ({ ...existing, [key]: option }))}
+                  testID={`live-phase-${key}-${option}`}
+                />
+              ))}
+            </View>
+            {phase === 'warmup' ? (
+              <AppText variant="caption" muted testID={`live-warmup-note-${key}`}>
+                {t('strength.phase.warmupNote')}
+              </AppText>
+            ) : null}
             {counted !== null && item === exercise ? (
               <Pressable
                 testID={`live-band-reps-${key}`}
@@ -427,7 +462,7 @@ export default function StrengthLiveScreen() {
             accessibilityLabel={t('strength.live.markDone', { n: logged.length + 1, name })}
             accessibilityState={{ disabled: busy }}
             disabled={busy}
-            onPress={() => void log(key, item.exerciseName, item.muscle, draft, suggestedWeightKg(item, session.sets))}
+            onPress={() => void log(key, item.exerciseName, item.muscle, draft, suggestedWeightKg(item, session.sets), phase)}
             style={({ pressed }) => ({
               width: 44,
               height: 44,

@@ -23,6 +23,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
+import StrengthLiveScreen from '@/app/strength/live';
 import StrengthSummaryScreen from '@/app/strength/summary';
 
 const START = Math.floor(FIXTURE_NOW.getTime() / 1000) - 86_400;
@@ -43,6 +44,26 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+});
+
+describe('Strength live set types at 360 dp and 1.3x text', () => {
+  it('wraps the set type choice and the logged set row', async () => {
+    const running: StrengthSession = {
+      id: 3,
+      templateId: null,
+      name: 'Push',
+      day: '2026-11-25',
+      startedAt: START,
+      endedAt: null,
+      sessionRpe: null,
+      exercises: [{ id: 11, sessionId: 3, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
+      sets: [{ ...BENCH, sessionId: 3, phase: 'warmup' }],
+    };
+    await render(withAppData(<StrengthLiveScreen />, 'en', { strength: { customExercises: [], templates: [], sessions: [running] } }));
+    expect(style('live-phases-lib:bench_press').flexWrap).toBe('wrap');
+    expect(screen.getByTestId('live-set-phase-1')).toBeTruthy();
+    expect(screen.getByLabelText('Set 1 is Warm-up. Change the set type')).toBeTruthy();
+  });
 });
 
 describe('Strength summary at 360 dp and 1.3x text', () => {
