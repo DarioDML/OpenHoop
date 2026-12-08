@@ -14,6 +14,7 @@ import { useExplain } from '@/ui/explain/ExplainProvider';
 import { SemiGauge } from '@/ui/Gauge';
 import { HealthPage } from '@/ui/health/HealthPage';
 import { HiddenMark, useHidden } from '@/ui/HiddenMark';
+import { StressCompare } from '@/ui/health/StressCompare';
 import { StressLevels, stressColor } from '@/ui/health/StressLevels';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
@@ -212,6 +213,7 @@ function StressScreenContent() {
           </Card>
         </>
       ) : null}
+      <StressCompare days={days} index={index} />
       <ListGroup>
         <ListRow
           testID="stress-breathing"

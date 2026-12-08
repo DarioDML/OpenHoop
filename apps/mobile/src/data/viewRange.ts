@@ -2,9 +2,9 @@ import { formatLongDay, formatMonthTitle, isDayString } from './dailyDerived';
 import { addDays, weekStart } from './derived';
 import type { Language } from './types';
 
-export type RangeKey = 'day' | 'week' | 'month' | '6m' | 'year';
+export type RangeKey = 'day' | 'week' | 'month' | '6m' | 'year' | 'all';
 
-export const RANGE_KEYS: readonly RangeKey[] = ['day', 'week', 'month', '6m', 'year'];
+export const RANGE_KEYS: readonly RangeKey[] = ['day', 'week', 'month', '6m', 'year', 'all'];
 
 export interface RangeWindow {
   from: string;
@@ -64,8 +64,9 @@ function windowOf(from: string, to: string): RangeWindow {
   return { from, to, days: epochDay(to) - epochDay(from) + 1 };
 }
 
-export function rangeWindow(day: string, range: RangeKey): RangeWindow {
+export function rangeWindow(day: string, range: RangeKey, first: string | null = null): RangeWindow {
   if (range === 'day') return windowOf(day, day);
+  if (range === 'all') return windowOf(first !== null && first < day ? first : day, day);
   if (range === 'week') {
     const from = weekStart(day);
     return windowOf(from, addDays(from, 6));
@@ -85,7 +86,12 @@ export function effectiveRange(ranges: readonly RangeKey[], chosen: RangeKey | n
   return ranges[0] ?? defaultRange;
 }
 
+export function hasPreviousRange(range: RangeKey): boolean {
+  return range !== 'all';
+}
+
 export function stepDay(day: string, range: RangeKey, direction: -1 | 1): string {
+  if (range === 'all') return day;
   if (range === 'day') return addDays(day, direction);
   if (range === 'week') return addDays(day, 7 * direction);
   return addMonths(day, RANGE_MONTHS[range] * direction);

@@ -38,8 +38,8 @@ export function RangeBar({ ranges = RANGE_KEYS, defaultRange }: ViewRangeOptions
   const { day, range, window, setDay, setRange } = useViewRange({ ranges, defaultRange });
   const { latest, first } = useViewBounds();
   const label = rangeLabel(window, range, language);
-  const canEarlier = first !== null && window.from > first;
-  const canLater = first !== null && window.to < latest;
+  const canEarlier = range !== 'all' && first !== null && window.from > first;
+  const canLater = range !== 'all' && first !== null && window.to < latest;
   const step = (direction: -1 | 1): void => {
     const target = stepDay(day, range, direction);
     setDay(first !== null && target < first ? first : target);
@@ -47,7 +47,7 @@ export function RangeBar({ ranges = RANGE_KEYS, defaultRange }: ViewRangeOptions
   const options = ranges.map((key) => ({
     value: key,
     label: t(`viewRange.${key}`),
-    accessibilityLabel: key === '6m' ? t('viewRange.6mLong') : t(`viewRange.${key}`),
+    accessibilityLabel: key === '6m' ? t('viewRange.6mLong') : key === 'all' ? t('viewRange.allLong') : t(`viewRange.${key}`),
     testID: `range-${key}`,
   }));
 

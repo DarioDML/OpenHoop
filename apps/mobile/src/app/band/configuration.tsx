@@ -26,7 +26,7 @@ import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { LevelNote } from '@/ui/LevelNote';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
-import { BandClockCard, BandRenameCard } from '@/ui/band/BandClockSection';
+import { BandClockRows } from '@/ui/band/BandClockSection';
 import { ConfigFieldRow, writableText } from '@/ui/manage/ConfigFieldRow';
 import { KeyValueRow } from '@/ui/manage/rows';
 import { tile } from '@/ui/manage/tiles';
@@ -326,8 +326,7 @@ export default function BandConfigScreen() {
         </>
       ) : null}
 
-      <BandClockCard busy={busy} />
-      <BandRenameCard busy={busy} />
+      <BandClockRows />
 
       <LevelNote level="D" text={t('device.flags.levelD')} />
 

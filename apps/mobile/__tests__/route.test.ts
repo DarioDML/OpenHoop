@@ -14,8 +14,10 @@ import {
   rollingPaceSecondsPerKm,
   rollingSpeedMps,
   ROLLING_SPEED_WINDOW_MS,
+  paceComparison,
   paceSecondsPerKm,
   routeStats,
+  speedComparison,
   SEGMENT_GAP_MS,
   speedKmh,
   splits,
@@ -260,5 +262,21 @@ describe('hidden route ends setting', () => {
     expect(parseUserData(null).hideRouteEnds).toBe(true);
     expect(parseUserData(JSON.stringify({ hideRouteEnds: 'no' })).hideRouteEnds).toBe(true);
     expect(parseUserData(serializeUserData({ ...defaultUserData(), hideRouteEnds: false })).hideRouteEnds).toBe(false);
+  });
+});
+
+describe('live pace and speed against the average', () => {
+  it('says how many seconds per unit the current pace is faster or slower', () => {
+    expect(paceComparison(300, 330, 1000)).toEqual({ kind: 'faster', amount: 30 });
+    expect(paceComparison(340, 330, 1000)).toEqual({ kind: 'slower', amount: 10 });
+    expect(paceComparison(300, 310, 1609.344)).toEqual({ kind: 'faster', amount: 16 });
+    expect(paceComparison(330.3, 330, 1000)).toEqual({ kind: 'same' });
+  });
+
+  it('says how much faster or slower the current speed is, in the shown unit', () => {
+    expect(speedComparison(24, 20, 1000)).toEqual({ kind: 'faster', amount: 4 });
+    expect(speedComparison(18.5, 20, 1000)).toEqual({ kind: 'slower', amount: 1.5 });
+    expect(speedComparison(20, 10, 1609.344)).toEqual({ kind: 'faster', amount: 6.2 });
+    expect(speedComparison(20.02, 20, 1000)).toEqual({ kind: 'same' });
   });
 });

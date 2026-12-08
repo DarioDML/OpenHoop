@@ -36,7 +36,7 @@ function TrainingScreenContent() {
   const range = useRangeParam(chosen, setRange);
   const index = indexOfDay(days, day);
   const today = useLoadToday(index === -1 ? days.length : index);
-  const span = rangeWindow(day, range);
+  const span = rangeWindow(day, range, days[0]?.day ?? null);
   const target = today === null ? null : loadExplainTarget(today, language);
 
   const header = (

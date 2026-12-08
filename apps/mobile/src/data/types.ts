@@ -71,6 +71,7 @@ export interface DeviceStatus {
   firmware: string | null;
   serial?: string | null;
   batteryPercent: number | null;
+  syncBatteryPercent?: number | null;
   lastSyncAt: number | null;
   backlogPages: number | null;
   lastSyncCounts: SyncCounts | null;

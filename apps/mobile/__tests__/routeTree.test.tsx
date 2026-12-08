@@ -69,6 +69,8 @@ describe('route tree', () => {
     ['/band/diagnostics', 'band/diagnostics'],
     ['/band/configuration', 'band/configuration'],
     ['/band/battery-pack', 'band/battery-pack'],
+    ['/band/clock', 'band/clock'],
+    ['/band/rename', 'band/rename'],
     ['/settings/safety-lock', 'settings/safety-lock'],
   ])('%s resolves to %s', async (url, file) => {
     await renderRouter(stubTree(), { initialUrl: url });

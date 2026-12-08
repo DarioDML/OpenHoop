@@ -6,6 +6,7 @@
   "vital.avg.month": "Month average",
   "vital.avg.6m": "6-month average",
   "vital.avg.year": "Year average",
+  "vital.avg.all": "Average over all history",
   "vital.curve.title": "Through the night",
   "vital.curve.titleHeart": "Heart rate through the night",
   "vital.curve.new": "New",

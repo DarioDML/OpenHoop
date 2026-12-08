@@ -29,6 +29,7 @@ const FILTER_OF: Record<AlertKind, Exclude<Filter, 'all'>> = {
   digest: 'insights',
   syncFailed: 'device',
   dataAtRisk: 'device',
+  lowBattery: 'device',
   goal: 'goals',
   windDown: 'insights',
   stepsGoal: 'goals',
@@ -41,6 +42,7 @@ function tileOf(colors: ColorTokens, kind: AlertKind): IconTileStyle {
   if (kind === 'digest') return tile(colors, 'sun', 'gold');
   if (kind === 'syncFailed') return tile(colors, 'sync', 'warning');
   if (kind === 'dataAtRisk') return tile(colors, 'alert', 'negative');
+  if (kind === 'lowBattery') return tile(colors, 'battery', 'warning');
   if (kind === 'windDown') return tile(colors, 'moon', 'purple');
   if (kind === 'coachCheckin') return tile(colors, 'coach', 'purple');
   if (kind === 'copyReminder') return tile(colors, 'lock', 'neutral');

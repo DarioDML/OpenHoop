@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated } from 'react-native';
 import type { ReactNode } from 'react';
 
 import type { JournalAnswer } from '@/data/userData';
+import { SCRUB_HOLD_MS } from '@/ui/chartScrub';
 import { defaultUserData } from '@/data/userData';
 import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
 import { addDays } from '@/data/derived';
@@ -159,7 +160,10 @@ describe('health screens', () => {
     expect(screen.getByTestId('hr-scrub-note')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('hr-chart-touch')).toBeTruthy());
     await fireEvent(screen.getByTestId('hr-chart-touch'), 'layout', { nativeEvent: { layout: { width: 300, height: 180, x: 0, y: 0 } } });
-    await fireEvent(screen.getByTestId('hr-chart-touch'), 'responderGrant', { nativeEvent: { locationX: 0 } });
+    await fireEvent(screen.getByTestId('hr-chart-touch'), 'responderGrant', { nativeEvent: { locationX: 0, locationY: 0 } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, SCRUB_HOLD_MS + 50));
+    });
     expect(screen.getByTestId('hr-chart-scrub')).toHaveTextContent(/60 bpm/);
     expect(screen.getByTestId('hr-tab-resting').props.accessibilityRole).toBe('tab');
     await fireEvent.press(screen.getByTestId('hr-tab-resting'));
