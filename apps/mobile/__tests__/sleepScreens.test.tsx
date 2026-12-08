@@ -423,16 +423,18 @@ describe('Haptic alarm', () => {
     await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm(), alarmActions: { ...fixtureAlarmActions(), save } }));
     expect(screen.getByTestId('alarm-window-line')).toHaveTextContent('Buzzes at 06:50');
     await fireEvent.press(screen.getByTestId('alarm-type-goal'));
-    expect(screen.getByTestId('alarm-window-line')).toHaveTextContent('Wake window 05:20 – 06:50');
-    expect(screen.getByTestId('alarm-goal-window')).toBeTruthy();
+    expect(screen.getByTestId('alarm-window-line')).toHaveTextContent('Buzzes between 06:20 and 06:50');
+    expect(screen.getByTestId('alarm-goal')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('alarm-type-window'));
+    expect(screen.queryByTestId('alarm-goal')).toBeNull();
     await fireEvent.press(screen.getByText('15 min'));
-    expect(screen.getByTestId('alarm-window-line')).toHaveTextContent('Wake window 06:35 – 06:50');
+    expect(screen.getByTestId('alarm-window-line')).toHaveTextContent('Buzzes between 06:35 and 06:50');
     await fireEvent.press(screen.getByText('Off'));
     expect(screen.getByTestId('alarm-type-exact').props.accessibilityState.selected).toBe(true);
     await fireEvent.press(screen.getByText('30 min'));
+    expect(screen.getByTestId('alarm-type-goal').props.accessibilityState.selected).toBe(true);
     await fireEvent.press(screen.getByTestId('alarm-save'));
-    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ mode: 'window', windowMin: 30 })));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ mode: 'goal', windowMin: 30 })));
   });
 
   it('sizes the seven repeat days to share the row instead of a fixed width', async () => {
