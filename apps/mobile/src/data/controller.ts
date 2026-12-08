@@ -2592,7 +2592,7 @@ export class AppController {
     const session = this.snapshot.strength.sessions.find((s) => s.id === sessionId);
     if (deviceId === undefined || session === undefined) return;
     try {
-      await computeSessionMotion(this.requireApp().driver, deviceId, session, this.conn?.session.clockOffsetS() ?? 0);
+      await computeSessionMotion(this.requireApp().driver, deviceId, session, this.conn?.session.clockOffsetS() ?? 0, this.strengthOrientation());
     } catch (error) {
       this.fail(error);
       return;
@@ -2602,14 +2602,14 @@ export class AppController {
 
   private async afterSignalsFor(deviceId: number, range: { from: number; to: number }, offsetS: number): Promise<void> {
     const { driver } = this.requireApp();
-    const result = await afterSignals(driver, deviceId, range, offsetS);
+    const result = await afterSignals(driver, deviceId, range, offsetS, this.strengthOrientation());
     if (result.sessions > 0) await this.refreshSetMotion();
     if (result.ecg > 0 && this.deviceRow?.id === deviceId) this.patch({ ecgRecordings: await listEcgRecordings(driver, deviceId) });
   }
 
   private async reanalyseMotion(deviceId: number, offsetS: number): Promise<void> {
     try {
-      const redone = await reanalyseStaleMotion(this.requireApp().driver, deviceId, offsetS);
+      const redone = await reanalyseStaleMotion(this.requireApp().driver, deviceId, offsetS, this.strengthOrientation());
       if (redone > 0) await this.refreshSetMotion();
     } catch (error) {
       this.fail(error);

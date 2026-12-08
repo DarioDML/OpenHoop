@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { singleParam } from '@/data/dailyDerived';
 import { useAppData } from '@/data/context';
-import { bestSet, exerciseHistory, lowerConfidenceOneRm, exerciseRecords, exercisesUsed } from '@/data/strength';
+import { bestSet, exerciseHistory, lowerConfidenceOneRm, exerciseRecords, exercisesUsed, workingSets } from '@/data/strength';
 import { useT } from '@/i18n/useT';
 import { weightIn } from '@/lib/units';
 import { StatRow, StatTile } from '@/ui/activity/parts';
@@ -209,7 +209,7 @@ export default function StrengthExerciseScreen() {
             title={labels.day(entry.day)}
             subtitle={[
               setsText(entry.sets),
-              t('strength.exercise.entryMeta', { sets: entry.sets.length, volume: labels.volumeText(entry.volumeKg) }),
+              t('strength.exercise.entryMeta', { sets: workingSets(entry.sets).length, volume: labels.volumeText(entry.volumeKg) }),
               ...(entry.oneRepMaxKg === null ? [] : [t('strength.exercise.entryRm', { value: labels.weightText(Math.round(entry.oneRepMaxKg * 10) / 10) })]),
             ].join('\n')}
             href={{ pathname: '/strength/summary', params: { id: String(entry.sessionId) } }}

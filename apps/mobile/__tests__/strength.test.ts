@@ -226,6 +226,16 @@ describe('set phases', () => {
     expect(muscleLoad([warmup, working]).map((row) => [row.muscle, row.sets, row.volumeKg])).toEqual([['quads', 1, 500]]);
   });
 
+  it('keeps warm-ups out of the top set, 1RM, set count and records', () => {
+    const history = exerciseHistory([session(1, '2026-11-20', [warmup]), session(2, '2026-11-21', [{ ...warmup, id: nextSetId++ }, working])], 'lib:back_squat');
+    expect(history.entries.map((entry) => [entry.sets.length, entry.oneRepMaxKg === null, entry.topSet === null])).toEqual([
+      [2, false, false],
+      [1, true, true],
+    ]);
+    expect(history.totalSets).toBe(1);
+    expect(history.heaviest?.weightKg).toBe(100);
+  });
+
   it('cycles through the phases, starting from working for an unset phase', () => {
     expect(nextPhase(undefined)).toBe('dropset');
     expect(nextPhase('warmup')).toBe('main');

@@ -1,4 +1,4 @@
-import { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, normalizeMotionSecond, wristMovementG } from '@openhoop/analytics';
+import { DEFAULT_ORIENTATION, STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, normalizeMotionSecond, wristMovementG } from '@openhoop/analytics';
 import type { Bout, MotionSecond, SensorOrientation, SetMotion } from '@openhoop/analytics';
 import { GYRO_INVALID } from '@openhoop/protocol';
 import type { ImuSecond } from './signals';
@@ -60,13 +60,19 @@ async function writeRows(driver: SqlDriver, rows: readonly SetMotionRow[]): Prom
   }
 }
 
-export async function computeSessionMotion(driver: SqlDriver, deviceId: number, session: StrengthSession, offsetS: number): Promise<SetMotionRow[]> {
+export async function computeSessionMotion(
+  driver: SqlDriver,
+  deviceId: number,
+  session: StrengthSession,
+  offsetS: number,
+  orientation: SensorOrientation = DEFAULT_ORIENTATION,
+): Promise<SetMotionRow[]> {
   const sets = [...session.sets].sort((a, b) => a.doneAt - b.doneAt || a.id - b.id);
   const lastSet = sets[sets.length - 1];
   if (lastSet === undefined) return [];
   const startBand = session.startedAt + offsetS;
   const endBand = lastSet.doneAt + offsetS + DONE_PAD_S;
-  const seconds = (await imuBetween(driver, deviceId, startBand - STRENGTH_MOTION.searchS, endBand)).map(toMotionSecond);
+  const seconds = (await imuBetween(driver, deviceId, startBand - STRENGTH_MOTION.searchS, endBand)).map((s) => orientedMotionSecond(s, orientation));
 
   const bouts: (Bout | null)[] = [];
   let after = startBand - 1;
@@ -141,7 +147,7 @@ export async function sessionsNeedingMotion(driver: SqlDriver, fromBand: number,
   return rows.map((r) => r.id);
 }
 
-export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, offsetS: number): Promise<number> {
+export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, offsetS: number, orientation: SensorOrientation = DEFAULT_ORIENTATION): Promise<number> {
   const rows = await driver.all<{ id: number }>(
     `SELECT DISTINCT st.session_id AS id FROM strength_set_motion m JOIN strength_sets st ON st.id = m.set_id WHERE m.algo != ? ORDER BY st.session_id`,
     [STRENGTH_MOTION.algo],
@@ -156,7 +162,7 @@ export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, 
     const lastKept = kept[kept.length - 1]?.t;
     if (firstKept === undefined || lastKept === undefined) continue;
     if (firstKept > session.startedAt + offsetS + 1 || lastKept + 1 < last + offsetS) continue;
-    await computeSessionMotion(driver, deviceId, session, offsetS);
+    await computeSessionMotion(driver, deviceId, session, offsetS, orientation);
     redone += 1;
   }
   return redone;
@@ -195,11 +201,12 @@ export async function afterSignals(
   deviceId: number,
   range: { from: number; to: number },
   offsetS: number,
+  orientation: SensorOrientation = DEFAULT_ORIENTATION,
 ): Promise<{ sessions: number; ecg: number }> {
   const ids = await sessionsNeedingMotion(driver, range.from, range.to, offsetS);
   if (ids.length > 0) {
     const sessions = (await listStrengthData(driver)).sessions.filter((s) => ids.includes(s.id));
-    for (const session of sessions) await computeSessionMotion(driver, deviceId, session, offsetS);
+    for (const session of sessions) await computeSessionMotion(driver, deviceId, session, offsetS, orientation);
   }
   const ecg = await computeEcgMovement(driver, deviceId, range.from, range.to, offsetS);
   return { sessions: ids.length, ecg };

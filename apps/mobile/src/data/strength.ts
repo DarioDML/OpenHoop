@@ -373,7 +373,7 @@ export function exerciseVolumes(sets: readonly StrengthSet[]): ExerciseVolume[] 
       sets: totals.sets,
       reps: totals.reps,
       volumeKg: totals.volumeKg,
-      topSet: topSetOf(list),
+      topSet: topSetOf(workingSets(list)),
     };
   });
 }
@@ -478,8 +478,8 @@ export function exerciseHistory(sessions: readonly StrengthSession[], exerciseKe
       day: session.day,
       sets,
       volumeKg: sessionTotals(sets).volumeKg,
-      topSet: topSetOf(sets),
-      oneRepMaxKg: bestOneRepMax(sets),
+      topSet: topSetOf(workingSets(sets)),
+      oneRepMaxKg: bestOneRepMax(workingSets(sets)),
     });
   }
   entries.reverse();
@@ -489,11 +489,11 @@ export function exerciseHistory(sessions: readonly StrengthSession[], exerciseKe
     if (entry.oneRepMaxKg !== null && (bestOneRepMaxEntry === null || entry.oneRepMaxKg > bestOneRepMaxEntry.kg)) {
       bestOneRepMaxEntry = { kg: entry.oneRepMaxKg, day: entry.day };
     }
-    for (const set of entry.sets) {
+    for (const set of workingSets(entry.sets)) {
       if (heaviest === null || set.weightKg > heaviest.weightKg) heaviest = { weightKg: set.weightKg, reps: set.reps, day: entry.day };
     }
   }
-  return { entries, bestOneRepMax: bestOneRepMaxEntry, heaviest, totalSets: entries.reduce((sum, entry) => sum + entry.sets.length, 0) };
+  return { entries, bestOneRepMax: bestOneRepMaxEntry, heaviest, totalSets: entries.reduce((sum, entry) => sum + workingSets(entry.sets).length, 0) };
 }
 
 export function exercisesUsed(sessions: readonly StrengthSession[]): Array<{ key: string; name: string; muscle: MuscleGroup }> {
@@ -592,8 +592,9 @@ export interface BestSet extends DatedSet {
 export function bestSet(history: ExerciseHistory): BestSet | null {
   let best: BestSet | null = null;
   for (const entry of [...history.entries].reverse()) {
-    const estimated = oneRepMaxSet(entry.sets);
-    for (const set of entry.sets) {
+    const working = workingSets(entry.sets);
+    const estimated = oneRepMaxSet(working);
+    for (const set of working) {
       const oneRepMaxKg = set === estimated ? epleyOneRepMax(set.weightKg, set.reps) : null;
       const candidate: BestSet = { reps: set.reps, weightKg: set.weightKg, day: entry.day, oneRepMaxKg };
       if (best === null || betterSet(candidate, best)) best = candidate;
@@ -630,13 +631,13 @@ function usualWeight(sets: readonly StrengthSet[]): number | null {
 
 export function exerciseRecords(history: ExerciseHistory): ExerciseRecords {
   const chronological = [...history.entries].reverse();
-  const all = chronological.flatMap((entry) => entry.sets);
+  const all = chronological.flatMap((entry) => workingSets(entry.sets));
   const usual = usualWeight(all);
   let heaviest: DatedSet | null = null;
   let mostReps: DatedSet | null = null;
   let bestVolume: ExerciseRecords['bestVolume'] = null;
   for (const entry of chronological) {
-    for (const set of entry.sets) {
+    for (const set of workingSets(entry.sets)) {
       if (set.weightKg > 0 && (heaviest === null || set.weightKg > heaviest.weightKg + 0.004 || (sameWeight(set.weightKg, heaviest.weightKg) && set.reps > heaviest.reps))) {
         heaviest = { weightKg: set.weightKg, reps: set.reps, day: entry.day };
       }
@@ -670,9 +671,9 @@ export function sessionRecords(session: StrengthSession, all: readonly StrengthS
   const records: SessionRecord[] = [];
   for (const exercise of exerciseVolumes(session.sets)) {
     const key = exercise.exerciseKey;
-    const before = earlier.map((other) => other.sets.filter((set) => set.exerciseKey === key)).filter((sets) => sets.length > 0);
-    if (before.length === 0) continue;
-    const now = session.sets.filter((set) => set.exerciseKey === key);
+    const before = earlier.map((other) => workingSets(other.sets).filter((set) => set.exerciseKey === key)).filter((sets) => sets.length > 0);
+    const now = workingSets(session.sets).filter((set) => set.exerciseKey === key);
+    if (before.length === 0 || now.length === 0) continue;
     const base: RecordBase = { exerciseKey: key, exerciseName: exercise.exerciseName };
     const previous = before.flat();
     const heaviestNow = Math.max(...now.map((set) => set.weightKg));
