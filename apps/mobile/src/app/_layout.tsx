@@ -32,6 +32,7 @@ const NO_SWIPE: ScreenOptions = { gestureEnabled: false };
 const PAGE_OPTIONS: Readonly<Record<string, ScreenOptions>> = {
   'activity/add': ACTIVITY_PRESENTATION,
   'activity/edit': ACTIVITY_PRESENTATION,
+  'activity/merge': ACTIVITY_PRESENTATION,
   'activity/start': ACTIVITY_PRESENTATION,
   'activity/gps': { ...ACTIVITY_PRESENTATION, ...NO_SWIPE },
   'activity/live': { ...ACTIVITY_PRESENTATION, ...NO_SWIPE },

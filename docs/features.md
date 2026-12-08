@@ -5,6 +5,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 ## Sleep
 
 - Sleep periods from the band's own sleep detection, naps, corrections by hand that can be undone
+- Make a nap the day's main sleep, or count a night as a nap; the days are recomputed and the change can be undone
 - Sleep need, debt and bank, Sleep score, consistency, regularity, efficiency, heart-rate dip
 - Estimated stages (awake, light, deep, REM) with their measured accuracy next to them; restorative sleep (deep plus REM) per night
 - Planner for tonight, jet lag plan
@@ -24,6 +25,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 
 - Load for the day with a target, heart rate zones, load trend, weekly plan; Load ignores heart-rate spikes above your maximum + 3 bpm and can use an optional smooth curve with a ceiling
 - Activities: live, added by hand, with a GPS route (pace or speed now next to the average while recording, a note to pause when you stop moving, hold to end), detected from heart rate and motion
+- Merge two or more activities of the same or the next day into one, with the routes joined and the values worked out again; split them again at any time
 - Strength training: builder, live sessions with rest timer, templates, set types (warm-up, working, drop set, cool-down), muscular load, estimated 1RM, rep suggestion from wrist motion oriented by how the band is worn
 - Heart-rate recovery, highest steady heart rate, trends; aerobic against high-intensity minutes per day
 - Trend screens offer Day, Week, Month, 6M, Year and All; hold a chart for a moment, then drag, to read each day's value

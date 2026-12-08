@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { spanProblem } from '@openhoop/analytics';
 import { formatElapsed, formatWeekday } from '@/data/activityDerived';
-import { chartBucketS, detectedWorkoutFor } from '@/data/activities';
+import { chartBucketS, detectedWorkoutFor, mergedSources } from '@/data/activities';
 import { useAppData, usePendingDelete } from '@/data/context';
 import { formatHm } from '@/data/dailyDerived';
 import { caloriesForActivity } from '@/data/energyDerived';
@@ -20,6 +20,7 @@ import { LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { formatDistance, useUnits } from '@/lib/units';
 import { entryTitle, kindLabel, UndoBar, useResolvedEntry, type ResolvedEntry } from '@/ui/activity/entries';
 import { ActivityRecoveryCard } from '@/ui/activity/ActivityRecoveryCard';
+import { MadeFromCard, MergeButton } from '@/ui/activity/MergeCard';
 import { NoDataScreen } from '@/ui/activity/parts';
 import { RouteSection } from '@/ui/activity/RouteSection';
 import { useActivityRoute } from '@/ui/activity/useActivityRoute';
@@ -33,6 +34,7 @@ import { HeartRateChart } from '@/ui/health/HeartRateChart';
 import { Num } from '@/ui/Num';
 import { PARITY } from '@/ui/parity';
 import { Screen } from '@/ui/Screen';
+import { Snackbar } from '@/ui/Snackbar';
 import { ScoreRing } from '@/ui/ScoreRing';
 import { spacing, useTheme } from '@/ui/theme';
 import { IconButton, TopBar } from '@/ui/TopBar';
@@ -68,7 +70,10 @@ export default function ActivityDetailsScreen() {
 }
 
 function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
-  const { deleteActivity, userData, profile, days, activities, heartRateBetween, observedMaxHr, algoChoices } = useAppData();
+  const { deleteActivity, userData, profile, days, activities, heartRateBetween, observedMaxHr, algoChoices, splitMerged } = useAppData();
+  const params = useLocalSearchParams<{ merged?: string }>();
+  const [justMerged, setJustMerged] = useState(params.merged !== undefined);
+  const [undoing, setUndoing] = useState(false);
   const weightKg = useWeightKg();
   const { t, language, reason } = useT();
   const { colors } = useTheme();
@@ -117,6 +122,18 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
   const share = (): void => router.push({ pathname: '/activity/share', params: query });
   const edit = (): void => router.push({ pathname: '/activity/edit', params: query });
   const aside = spanProblem(entry.start, entry.end) !== null;
+  const sources = mergedSources(activities, entry.id);
+
+  const undoMerge = async (): Promise<void> => {
+    if (entry.id === null || undoing) return;
+    setUndoing(true);
+    const firstPart = sources[0];
+    const ok = await splitMerged(entry.id);
+    setUndoing(false);
+    if (!ok) return;
+    setJustMerged(false);
+    if (firstPart !== undefined) router.replace({ pathname: '/activity/details', params: { id: String(firstPart.id) } });
+  };
 
   const remove = async (): Promise<void> => {
     setDeleting(true);
@@ -149,6 +166,17 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
     <Screen
       tint="load"
       testID="activity-details"
+      footer={
+        justMerged && sources.length > 0 ? (
+          <Snackbar
+            testID="detail-merged-snackbar"
+            message={t('activity.merge.done', { count: sources.length })}
+            actionLabel={t('activity.undo')}
+            disabled={undoing}
+            onAction={() => void undoMerge()}
+          />
+        ) : undefined
+      }
       header={
         <>
           <TopBar title={title} right={<IconButton icon="share" label={t('activity.share.title')} onPress={share} color={colors.text} />} />
@@ -182,6 +210,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 <Chip tone={entry.kind === 'detected' ? 'info' : 'neutral'} label={kindLabel(t, entry.kind)} testID="detail-kind" />
                 {aside ? <SetAsideTag label={t('setAside.tag')} testID="detail-aside-tag" /> : null}
+                {sources.length > 0 ? <Chip tone="info" label={t('activity.merge.mergedChip', { count: sources.length })} testID="detail-merged-chip" /> : null}
               </View>
             </View>
           </View>
@@ -189,6 +218,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
       }>
       {aside ? <ActivityAsideCard entry={entry} index={days.findIndex((d) => d.day === day)} onFix={edit} /> : null}
       <TileGrid tiles={tiles} />
+      {aside ? null : <MadeFromCard entry={entry} route={route} tzOffsetS={tzOffsetS} />}
       {calories !== null && calories.reason === 'no-profile' ? (
         <AppText variant="label" muted testID="detail-calories-profile">
           {t('calories.needsProfile')}
@@ -259,6 +289,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
         </GuideTarget>
         <Button label={t('activity.share.title')} icon="share" onPress={share} style={{ flex: 1 }} testID="detail-share" />
       </View>
+      {aside ? null : <MergeButton entry={entry} query={query} />}
       <Button label={t('activity.delete')} icon="trash" variant="danger" disabled={deleting} onPress={() => void remove()} testID="detail-delete" />
     </Screen>
   );

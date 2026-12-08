@@ -42,7 +42,7 @@ import type { MergedSleepPeriod } from './sleepEdits';
 import { emptyWornSeconds, loadWearChanges, phaseAt, wornSeconds } from './wear';
 import type { WearChange } from './wear';
 import { bindStore } from './store/store';
-import { MAIN_NIGHT_LATEST_TOD_S, SKIN_BASELINE_MIN_DAYS } from './thresholds';
+import { MAIN_NIGHT_LATEST_TOD_S, MAIN_NIGHT_SCAN_AFTER_S, SKIN_BASELINE_MIN_DAYS } from './thresholds';
 import type {
   DayRecord,
   DeleteBeforeResult,
@@ -51,6 +51,7 @@ import type {
   SampleRow,
   SampleSource,
   SleepEdit,
+  SleepRole,
   SleepPeriodRecord,
   SleepStagesSummary,
   StageEpochRow,
@@ -64,7 +65,7 @@ const WEAR_ALGO = 'wear.time@1';
 const HOUR_S = 3_600;
 const BLOCK_S = HOUR_S;
 const SCAN_BEFORE_S = 12 * HOUR_S;
-const SCAN_AFTER_S = 18 * HOUR_S;
+const SCAN_AFTER_S = MAIN_NIGHT_SCAN_AFTER_S;
 const CLOCK_OFFSET_LIMIT_S = 120;
 const PARTIAL_DAY_SAMPLES = 20 * HOUR_S;
 export { SKIN_BASELINE_MIN_DAYS };
@@ -238,12 +239,27 @@ function evictBefore(ctx: Context, unixS: number): void {
   for (const index of ctx.blocks.keys()) if (index < limit) ctx.blocks.delete(index);
 }
 
-function pickMainNight<P extends SleepPeriod>(nights: Night<P>[], index: number, tz: number): Night<P> | null {
+type NightRole = SleepRole | null;
+
+function nightRole(night: Night<SleepPeriod & { role?: SleepRole }>): NightRole {
+  if (night.periods.some((p) => p.role === 'main')) return 'main';
+  return night.periods.some((p) => p.role === 'nap') ? 'nap' : null;
+}
+
+export function pickMainNight<P extends SleepPeriod & { role?: SleepRole }>(nights: Night<P>[], index: number, tz: number): Night<P> | null {
   let best: Night<P> | null = null;
+  let bestPromoted = false;
   for (const night of nights) {
     if (localDayIndex(night.offset, tz) !== index) continue;
-    if (timeOfDay(night.offset, tz) >= MAIN_NIGHT_LATEST_TOD_S) continue;
-    if (best === null || night.asleepS > best.asleepS) best = night;
+    const role = nightRole(night);
+    if (role === 'nap') continue;
+    const promoted = role === 'main';
+    if (!promoted && timeOfDay(night.offset, tz) >= MAIN_NIGHT_LATEST_TOD_S) continue;
+    if (bestPromoted && !promoted) continue;
+    if (best === null || (promoted && !bestPromoted) || night.asleepS > best.asleepS) {
+      best = night;
+      bestPromoted = promoted;
+    }
   }
   return best;
 }
@@ -268,7 +284,7 @@ function wornDerived(ctx: Context, start: number, end: number, samples: readonly
 }
 
 function nightsOf(periods: MergedSleepPeriod[]): Night<MergedSleepPeriod>[] {
-  return groupNights(periods.filter((p) => p.source !== 'manual'));
+  return groupNights(periods.filter((p) => p.source !== 'manual' || p.role === 'main'));
 }
 
 async function mainNightOf(ctx: Context, index: number): Promise<Night<MergedSleepPeriod> | null> {

@@ -6,6 +6,8 @@ import {
   bindStore,
   checkActivityInput,
   computeActivityMetrics,
+  mergeActivities as mergeStoredActivities,
+  unmergeActivity,
   addStrengthSessionExercise,
   addStrengthSet,
   deleteCustomExercise,
@@ -179,7 +181,7 @@ import { Directory } from 'expo-file-system';
 import { getLocales } from 'expo-localization';
 import { AppState, Platform } from 'react-native';
 
-import { dayEntries, DELETE_UNDO_MS } from './activities';
+import { dayEntries, DELETE_UNDO_MS, detectedMergeInput, mergeTargetStart, type MergeTarget } from './activities';
 import { BleManagerTransport } from '@/ble/bleManagerTransport';
 import { describePacket, loggedTransport, packetLog } from '@/ble/packetLog';
 import { BleError } from '@/ble/errors';
@@ -294,7 +296,7 @@ import {
   type SyncBattery,
 } from './notificationState';
 import { expoNotifier, type Notifier, type PermissionState } from './notifier';
-import { otherSleepSpans, recomputeFrom, type SleepEditRequest, type EditableSleep } from './sleepEditForm';
+import { otherSleepSpans, recomputeFrom, sleepRoleRequest, sleepRoleUndo, type EditableSleep, type SleepEditRequest, type SleepRoleAction, type SleepRoleUndo } from './sleepEditForm';
 import type { SampleFile, SampleFilesResult } from './sampleFiles';
 import { vendorFrom } from './vendorExport/preview';
 import { parseVendorSources } from './vendorExport/sources';
@@ -349,6 +351,7 @@ import type {
   Profile,
   Settings,
   SleepEditOutcome,
+  MergeOutcome,
   StrengthActions,
   SyncCounts,
   SyncProgressView,
@@ -3115,6 +3118,7 @@ export class AppController {
           offset: request.offset,
           createdAt: nowSeconds(),
           removed: false,
+          ...(previous?.role === undefined ? {} : { role: previous.role }),
         });
         await this.recompute(row.id, recomputeFrom(request, previous));
         return 'saved';
@@ -3142,6 +3146,60 @@ export class AppController {
           removed: true,
         });
         await this.recompute(row.id, recomputeFrom({ onset: item.onset, targetOnset: item.targetOnset }, null));
+        return true;
+      } catch (error) {
+        this.fail(error);
+        return false;
+      } finally {
+        this.patch({ syncProgress: null });
+      }
+    });
+
+  setSleepRole = (item: EditableSleep, action: SleepRoleAction): Promise<SleepRoleUndo | null> =>
+    this.exclusive(async () => {
+      try {
+        const row = this.deviceRow;
+        if (row === null || item.removed) return null;
+        const request = sleepRoleRequest(item, action, this.snapshot.sleepEdits);
+        if (request === null) return null;
+        const previous = request.id === null ? null : (this.snapshot.sleepEdits.find((e) => e.id === request.id) ?? null);
+        const savedId = await this.requireApp().store.saveSleepEdit({
+          id: request.id,
+          deviceId: row.id,
+          targetOnset: request.targetOnset,
+          targetOffset: request.targetOffset,
+          onset: request.onset,
+          offset: request.offset,
+          createdAt: nowSeconds(),
+          removed: false,
+          role: request.role,
+        });
+        await this.recompute(row.id, recomputeFrom(request, previous));
+        return sleepRoleUndo(request, savedId, previous);
+      } catch (error) {
+        this.fail(error);
+        return null;
+      } finally {
+        this.patch({ syncProgress: null });
+      }
+    });
+
+  undoSleepRole = (undo: SleepRoleUndo): Promise<boolean> =>
+    this.exclusive(async () => {
+      try {
+        const row = this.deviceRow;
+        if (row === null) return false;
+        const { store } = this.requireApp();
+        const id = undo.kind === 'delete' ? undo.id : undo.edit.id;
+        const current = this.snapshot.sleepEdits.find((e) => e.id === id) ?? null;
+        if (current === null) return false;
+        if (undo.kind === 'delete') {
+          if (!(await store.deleteSleepEdit(row.id, undo.id))) return false;
+          await this.recompute(row.id, recomputeFrom(current, null));
+        } else {
+          await store.saveSleepEdit({ ...undo.edit, deviceId: row.id });
+          await this.recompute(row.id, recomputeFrom(undo.edit, current));
+        }
         return true;
       } catch (error) {
         this.fail(error);
@@ -3399,6 +3457,58 @@ export class AppController {
         this.patch({ pendingDelete: { id, until: Date.now() + UNDO_MS } });
         await this.loadActivities();
         await this.afterActivityChange(since);
+        return true;
+      } catch (error) {
+        this.fail(error);
+        return false;
+      }
+    });
+
+  mergeEntries = (targets: readonly MergeTarget[], type?: string): Promise<MergeOutcome> =>
+    this.exclusive(async (): Promise<MergeOutcome> => {
+      try {
+        await this.finishPendingDelete();
+        const device = this.deviceRow;
+        if (device === null) throw new AppError('activity.error.noBand');
+        const rows = this.snapshot.activities;
+        const starts = targets.map((target) => mergeTargetStart(target, rows));
+        const known = starts.filter((s): s is number => s !== null);
+        if (known.length !== starts.length) return { ok: false, problem: 'missing' };
+        if (known.length < 2) return { ok: false, problem: 'too-few' };
+        const start = Math.min(...known);
+        const { days, profile, observedMaxHr, algoChoices } = this.snapshot;
+        const ref = activeLoadReference(days, profile, observedMaxHr, algoChoices, start, new Date(start * 1000).getFullYear());
+        const result = await mergeStoredActivities(
+          this.requireApp().store,
+          targets.flatMap((target) => (target.kind === 'activity' ? [target.id] : [])),
+          {
+            tzOffsetS: deviceTzOffsetS(new Date(start * 1000)),
+            now: nowSeconds(),
+            ref,
+            detected: targets.flatMap((target) => (target.kind === 'detected' ? [detectedMergeInput(device.id, target.workout)] : [])),
+            ...(type === undefined ? {} : { type }),
+          },
+        );
+        if (!result.ok) return { ok: false, problem: result.problem };
+        await this.loadActivities();
+        await this.afterActivityChange(start);
+        return { ok: true, id: result.merged.id };
+      } catch (error) {
+        this.fail(error instanceof ActivityInputError || error instanceof RouteInputError ? new AppError('activity.error.invalid') : error);
+        return { ok: false, problem: 'error' };
+      }
+    });
+
+  splitMerged = (id: number): Promise<boolean> =>
+    this.exclusive(async () => {
+      try {
+        const device = this.deviceRow;
+        if (device === null) throw new AppError('activity.error.noBand');
+        const row = this.snapshot.activities.find((a) => a.id === id) ?? null;
+        const restored = await unmergeActivity(this.requireApp().store, id, nowSeconds());
+        if (restored === null) return false;
+        await this.loadActivities();
+        await this.afterActivityChange(row?.start ?? null);
         return true;
       } catch (error) {
         this.fail(error);
@@ -3710,9 +3820,13 @@ export class AppController {
       saveSleepEdit: this.saveSleepEdit,
       deleteSleepEdit: this.deleteSleepEdit,
       removeDetectedSleep: this.removeDetectedSleep,
+      setSleepRole: this.setSleepRole,
+      undoSleepRole: this.undoSleepRole,
       saveActivity: this.saveActivity,
       deleteActivity: this.deleteActivity,
       undoDelete: this.undoDelete,
+      mergeEntries: this.mergeEntries,
+      splitMerged: this.splitMerged,
       clearNotice: this.clearNotice,
       refreshNotifications: this.refreshNotifications,
       checkForUpdate: this.checkForUpdate,

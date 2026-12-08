@@ -682,6 +682,47 @@ describe('pipeline', () => {
       expect(await recomputeAfterEdit(night.onset)).toEqual(original);
     });
 
+    it('a nap promoted to main sleep starts the day and undoing the edit restores the detected days', async () => {
+      const rows = simulateDays(deviceId, { days: 4, napDays: [2] });
+      await store.insertSamples(rows);
+      const original = await recompute(rows);
+      const nap = original[2]?.sleep.periods.find((p) => p.nap);
+      if (nap === undefined) throw new Error('missing nap');
+      const night = nightOf(original[2]);
+      const id = await store.saveSleepEdit({ id: null, deviceId, targetOnset: nap.onset, targetOffset: nap.offset, onset: nap.onset, offset: nap.offset + 1, createdAt: 1, removed: false, role: 'main' });
+
+      const promoted = await recomputeAfterEdit(nap.onset);
+      const index = promoted.findIndex((d) => d.start === nap.onset);
+      expect(index).toBeGreaterThan(0);
+      expect(promoted[index]?.sleep.periods.find((p) => !p.nap)).toMatchObject({ onset: nap.onset, source: 'edited', editId: id });
+      const before = promoted[index - 1];
+      expect(before?.end).toBe(nap.onset);
+      expect(before?.sleep.periods.find((p) => p.onset === night.onset)).toMatchObject({ nap: true, source: 'detected' });
+
+      expect(await store.deleteSleepEdit(deviceId, id)).toBe(true);
+      expect(await recomputeAfterEdit(nap.onset)).toEqual(original);
+    });
+
+    it('a night demoted to a nap no longer starts its day and undoing the edit restores the detected days', async () => {
+      const rows = simulateDays(deviceId, { days: 4 });
+      await store.insertSamples(rows);
+      const original = await recompute(rows);
+      const night = nightOf(original[2]);
+      const id = await store.saveSleepEdit({ id: null, deviceId, targetOnset: night.onset, targetOffset: night.offset, onset: night.onset, offset: night.offset + 1, createdAt: 1, removed: false, role: 'nap' });
+
+      const demoted = await recomputeAfterEdit(night.onset);
+      const all = demoted.flatMap((d) => d.sleep.periods);
+      expect(all.find((p) => p.onset === night.onset)).toMatchObject({ nap: true, source: 'edited', editId: id });
+      expect(demoted.find((d) => d.day === original[2]?.day)?.start).toBe(localMidnight(2));
+
+      await store.saveSleepEdit({ id, deviceId, targetOnset: night.onset, targetOffset: night.offset, onset: night.onset, offset: night.offset + 1, createdAt: 1, removed: false });
+      const cleared = await recomputeAfterEdit(night.onset);
+      expect(cleared[2]?.sleep.periods.find((p) => !p.nap)).toMatchObject({ onset: night.onset, source: 'edited' });
+
+      expect(await store.deleteSleepEdit(deviceId, id)).toBe(true);
+      expect(await recomputeAfterEdit(night.onset)).toEqual(original);
+    });
+
     it('keeps a nap added after the newest reading', async () => {
       const rows = simulateDays(deviceId, { days: 2 });
       await store.insertSamples(rows);

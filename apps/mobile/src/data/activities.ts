@@ -1,5 +1,6 @@
 import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, sameSession, spanProblem, totalSeconds, type ActiveMinutes } from '@openhoop/analytics';
-import type { ActivityRow, DayRecord, StrengthSession, WorkoutRecord } from '@openhoop/core';
+import type { ActivityInput, ActivityRow, DayRecord, RoutePoint, StrengthSession, WorkoutRecord } from '@openhoop/core';
+import { mergeGaps } from '@openhoop/core/activity-merge';
 
 import { parseIsoDate, unixToIsoDate } from '@/lib/dates';
 
@@ -224,6 +225,81 @@ export function detectedWorkoutFor(days: readonly DayRecord[], rows: readonly Ac
   const workouts = [...(found?.workouts ?? []), ...(found?.asideWorkouts ?? [])];
   const overrides = matchOverrides(workouts, rows);
   return workouts.find((w) => overrides.get(w)?.id === entry.id) ?? null;
+}
+
+export type MergeTarget = { kind: 'activity'; id: number } | { kind: 'detected'; workout: WorkoutRecord };
+
+export interface MergeCandidate {
+  key: string;
+  entry: ActivityEntry;
+  target: MergeTarget;
+}
+
+export function mergeTarget(entry: Pick<ActivityEntry, 'id' | 'detectedStart'>, workouts: readonly WorkoutRecord[]): MergeTarget | null {
+  if (entry.id !== null) return { kind: 'activity', id: entry.id };
+  const workout = workouts.find((w) => w.start === entry.detectedStart);
+  return workout === undefined ? null : { kind: 'detected', workout };
+}
+
+export function mergeTargetStart(target: MergeTarget, rows: readonly ActivityRow[]): number | null {
+  if (target.kind === 'detected') return target.workout.start;
+  return rows.find((r) => r.id === target.id)?.start ?? null;
+}
+
+export function detectedMergeInput(deviceId: number, workout: WorkoutRecord): ActivityInput {
+  return { deviceId, source: 'auto', detectedStart: workout.start, type: workout.kind ?? 'other', start: workout.start, end: workout.end, paused: [], note: null };
+}
+
+export function mergeCandidates(days: readonly DayRecord[], rows: readonly ActivityRow[], entry: Pick<ActivityEntry, 'key' | 'start' | 'end'>): MergeCandidate[] {
+  const home = dayOfActivity(days, entry.start);
+  if (home === null) return [];
+  const index = days.indexOf(home);
+  const out: MergeCandidate[] = [];
+  for (const day of days.slice(Math.max(0, index - 1), index + 2)) {
+    for (const other of dayEntries(days, day, rows)) {
+      if (other.key === entry.key || spanProblem(other.start, other.end) !== null) continue;
+      if (Math.max(entry.end, other.end) - Math.min(entry.start, other.start) > ACTIVITY_MAX_S) continue;
+      const target = mergeTarget(other, day.workouts);
+      if (target !== null) out.push({ key: other.key, entry: other, target });
+    }
+  }
+  return out.sort((a, b) => a.entry.start - b.entry.start);
+}
+
+export function mergedSources(rows: readonly ActivityRow[], id: number | null): ActivityRow[] {
+  return id === null ? [] : rows.filter((r) => r.mergedInto === id).sort((a, b) => a.start - b.start || a.id - b.id);
+}
+
+export interface MergePreview {
+  start: number;
+  end: number;
+  gaps: { start: number; end: number }[];
+  type: ActivityType | null;
+}
+
+/** What merging these entries gives: one span, the time between them as pauses and the longest one's type. */
+export function mergePreview(entries: readonly Pick<ActivityEntry, 'start' | 'end' | 'type'>[]): MergePreview | null {
+  if (entries.length < 2) return null;
+  const longest = entries.reduce((best, e) => (e.end - e.start > best.end - best.start ? e : best));
+  return {
+    start: Math.min(...entries.map((e) => e.start)),
+    end: Math.max(...entries.map((e) => e.end)),
+    gaps: mergeGaps(entries),
+    type: longest.type,
+  };
+}
+
+export type MadeFromPart = { kind: 'part'; row: ActivityRow; index: number } | { kind: 'pause'; start: number; end: number };
+
+/** The originals of a merged activity in time order, with the time between them as pauses. */
+export function madeFromParts(sources: readonly ActivityRow[]): MadeFromPart[] {
+  const gaps = mergeGaps(sources);
+  const parts: MadeFromPart[] = [...sources.map((row, index) => ({ kind: 'part' as const, row, index })), ...gaps.map((g) => ({ kind: 'pause' as const, ...g }))];
+  return parts.sort((a, b) => (a.kind === 'part' ? a.row.start : a.start) - (b.kind === 'part' ? b.row.start : b.start));
+}
+
+export function routeWithin(route: readonly RoutePoint[], startS: number, endS: number): RoutePoint[] {
+  return route.filter((p) => p.tMs >= startS * 1000 && p.tMs <= endS * 1000);
 }
 
 export function parseIdParam(value: string | string[] | undefined): number | null {

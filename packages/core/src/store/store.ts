@@ -13,6 +13,7 @@ import type {
   SampleRow,
   SampleSource,
   SleepEditRow,
+  SleepRole,
   SleepSource,
   SqlDriver,
   SqlValue,
@@ -171,7 +172,12 @@ type SleepEditDb = {
   offset: number;
   created_at: number;
   removed: number;
+  role: string | null;
 };
+
+function isSleepRole(value: string | null): value is SleepRole {
+  return value === 'main' || value === 'nap';
+}
 
 function toSleepEdit(row: SleepEditDb): SleepEditRow {
   return {
@@ -183,6 +189,7 @@ function toSleepEdit(row: SleepEditDb): SleepEditRow {
     offset: row.offset,
     createdAt: row.created_at,
     removed: row.removed === 1,
+    ...(isSleepRole(row.role) ? { role: row.role } : {}),
   };
 }
 
@@ -560,16 +567,16 @@ export function bindStore(driver: SqlDriver): Store {
     async saveSleepEdit(edit) {
       if (edit.id === null) {
         const result = await driver.run(
-          `INSERT INTO sleep_edits (device_id, target_onset, target_offset, onset, offset, created_at, removed)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [edit.deviceId, edit.targetOnset, edit.targetOffset, edit.onset, edit.offset, edit.createdAt, edit.removed ? 1 : 0],
+          `INSERT INTO sleep_edits (device_id, target_onset, target_offset, onset, offset, created_at, removed, role)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [edit.deviceId, edit.targetOnset, edit.targetOffset, edit.onset, edit.offset, edit.createdAt, edit.removed ? 1 : 0, edit.role ?? null],
         );
         return result.lastInsertRowid;
       }
       const result = await driver.run(
-        `UPDATE sleep_edits SET target_onset = ?, target_offset = ?, onset = ?, offset = ?, created_at = ?, removed = ?
+        `UPDATE sleep_edits SET target_onset = ?, target_offset = ?, onset = ?, offset = ?, created_at = ?, removed = ?, role = ?
          WHERE id = ? AND device_id = ?`,
-        [edit.targetOnset, edit.targetOffset, edit.onset, edit.offset, edit.createdAt, edit.removed ? 1 : 0, edit.id, edit.deviceId],
+        [edit.targetOnset, edit.targetOffset, edit.onset, edit.offset, edit.createdAt, edit.removed ? 1 : 0, edit.role ?? null, edit.id, edit.deviceId],
       );
       if (result.changes === 0) throw new Error(`Sleep edit ${edit.id} does not exist`);
       return edit.id;

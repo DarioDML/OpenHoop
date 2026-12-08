@@ -268,6 +268,22 @@ Sleep stages written to Health Connect use its stage constants (awake 1, light 4
 | Android Developers. Health Connect: synchronise data (change tokens) and data types | 2026 | not applicable | method reference | not read | [developer.android.com/health-and-fitness/guides/health-connect](https://developer.android.com/health-and-fitness/guides/health-connect) | Record types, sleep stage constants, change tokens and their expiry in [`healthConnectMapping.ts`](../apps/mobile/src/lib/healthConnectMapping.ts) and [`healthConnectSync.ts`](../apps/mobile/src/data/healthConnectSync.ts) |
 | OpenHoop, own design; no study sets these rules | 2026 | not applicable | own design | not applicable | [`healthConnectMapping.ts`](../apps/mobile/src/lib/healthConnectMapping.ts) | Overlap of half the shorter session for duplicates, unknown flow as medium, 14-day period limit, lean mass from 10 kg and below weight |
 
+## Main sleep choice
+
+The main sleep of a day is the longest night that ends on that day before 15:00. A correction can mark one sleep as the main sleep or as a nap: a sleep marked main wins over every unmarked night that ends on the same day, also after 15:00 and when it is shorter, and a sleep marked as a nap is never the main sleep. A sleep can only be made the main sleep when it ends before 18:00, because the day boundary is searched up to 18 hours after midnight. These rules are own design.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design; no study sets these rules | 2026 | not applicable | own design | not applicable | [`pipeline.ts`](../packages/core/src/pipeline.ts) | Choosing the main sleep with a marked main sleep or nap, and the 18:00 limit for making a sleep the main sleep |
+
+## Merged activities
+
+Two or more activities can be merged when they come from the same band and start on the same or neighbouring local days, and the merged span is at most 24 hours, the limit for any activity. The merged activity runs from the earliest start to the latest end and keeps every pause of the originals; the time between them, which no original covers, counts as a pause, so it is left out of moving time and Load. It takes the type of the longest original unless another type is picked when merging, and the notes of all of them, and its heart-rate values and Load are computed again over the span with the same formula as any activity. The routes are joined in time order and each original route part starts a new segment, so no straight line is drawn across the gap. These rules are own design.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design; no study sets these rules | 2026 | not applicable | own design | not applicable | [`activities.ts`](../packages/core/src/activities.ts), [`activityMerge.ts`](../packages/core/src/activityMerge.ts) | Which activities can be merged, the merged span, type, notes and route segments |
+
 ## Smart wake goal tiers and high-frequency sync
 
 In goal mode (Smart wake), smart wake now rings once you have slept the share of your sleep need that your sleep goal asks for: all of it for Peak (1.0), 0.85 for Plan and 0.7 for Get by, and only while the last epochs do not look deep. With no goal set it keeps the full need, as before. Both smart modes now watch the window you pick (15, 30 or 45 minutes) instead of a fixed 90 minutes for the goal. The window mode is called When Readiness looks high: it rings only once the newest day already holds the night in progress with a Readiness of at least 67, the existing high cut-off, and the last epochs do not look deep; otherwise the band rings at the set time. From two hours before the wake time, each night check first asks the band for high-frequency sync and asks it to stop once the phone has rung the band or the wake time has passed. A band that refuses is checked as before. If the band cannot be reached to stop it, later checks try again for up to 12 hours after the wake time. The phone never rings the band within 120 seconds of the wake time, the same two minutes it already leaves to the band, so a slow check cannot make the band ring twice. On Android the alarm screen warns when battery optimisation is on for OpenHoop, because the system may then defer the checks.

@@ -219,6 +219,8 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     saveSleepEdit: async () => 'saved',
     deleteSleepEdit: async () => true,
     removeDetectedSleep: async () => true,
+    setSleepRole: async () => null,
+    undoSleepRole: async () => true,
     healthConnect: { availability: 'available', granted: [], state: defaultHealthConnectState(), syncing: false },
     refreshHealthConnect: noop,
     setHealthConnectType: async () => true,
@@ -235,6 +237,8 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     saveActivity: async () => 1,
     deleteActivity: async () => true,
     undoDelete: noop,
+    mergeEntries: async () => ({ ok: false, problem: 'error' }),
+    splitMerged: async () => true,
     ...appOverrides,
   };
 }

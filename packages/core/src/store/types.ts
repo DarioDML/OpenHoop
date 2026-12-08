@@ -105,6 +105,7 @@ export interface Derived {
 }
 
 export type SleepSource = 'detected' | 'edited' | 'manual';
+export type SleepRole = 'main' | 'nap';
 
 export interface SleepPeriodRecord {
   onset: number;
@@ -126,6 +127,7 @@ export interface SleepEdit {
   onset: number;
   offset: number;
   removed: boolean;
+  role?: SleepRole;
 }
 
 export interface SleepEditRow extends SleepEdit {
