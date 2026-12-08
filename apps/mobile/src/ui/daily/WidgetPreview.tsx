@@ -13,6 +13,8 @@ function toneColor(colors: ColorTokens, tone: WidgetTone): string {
   if (tone === 'text') return colors.text;
   if (tone === 'muted') return colors.textMuted;
   if (tone === 'warning') return colors.warning;
+  if (tone === 'positive') return colors.positive;
+  if (tone === 'negative') return colors.negative;
   if (tone === 'sleep') return colors.metric.sleep;
   if (tone === 'load') return colors.metric.load;
   if (tone === 'readinessHigh') return colors.metric.readinessHigh;
@@ -149,6 +151,36 @@ export function ReadinessPreview({ view, testID }: { view: WidgetView; testID: s
             {view.scores[0].note === null ? null : (
               <AppText variant="caption" muted numberOfLines={2}>
                 {view.scores[0].note}
+              </AppText>
+            )}
+          </View>
+          <AppText variant="caption" color={view.stale ? colors.warning : colors.textMuted} numberOfLines={1}>
+            {view.age}
+          </AppText>
+        </>
+      )}
+    </PreviewFrame>
+  );
+}
+
+export function SinglePreview({ view, metric, testID }: { view: WidgetView; metric: 'battery' | 'stress' | 'steps'; testID: string }) {
+  const { colors } = useTheme();
+  return (
+    <PreviewFrame testID={testID} width={140}>
+      {view.kind === 'message' ? (
+        <Message view={view} />
+      ) : (
+        <>
+          <AppText variant="ringCaption" muted numberOfLines={1}>
+            {view[metric].label}
+          </AppText>
+          <View>
+            <Num size={36} color={toneColor(colors, view[metric].tone)} testID={`${testID}-${metric}`} maxFontSizeMultiplier={1}>
+              {view[metric].value}
+            </Num>
+            {view[metric].note === null ? null : (
+              <AppText variant="caption" muted numberOfLines={2}>
+                {view[metric].note}
               </AppText>
             )}
           </View>

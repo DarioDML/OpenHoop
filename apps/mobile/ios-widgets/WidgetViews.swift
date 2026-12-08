@@ -126,6 +126,38 @@ struct ReadinessView: View {
   }
 }
 
+struct SingleView: View {
+  let values: WidgetValues
+  let key: String
+  let palette: WidgetPalette
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if let line = values.single(key) {
+        Text(line.label.uppercased())
+          .font(.system(size: 11, weight: .semibold))
+          .kerning(1.2)
+          .foregroundStyle(palette.color("muted"))
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+        Spacer(minLength: 2)
+        Text(line.value).font(NumberFont.size(44)).foregroundStyle(palette.color(line.tone)).lineLimit(1).minimumScaleFactor(0.5)
+        if let note = line.note {
+          Text(note).font(.system(size: 11)).foregroundStyle(palette.color("muted")).lineLimit(2).minimumScaleFactor(0.8)
+        }
+      } else {
+        Text(speaksDutch ? "Open OpenHoop om bij te werken" : "Open OpenHoop to update")
+          .font(.system(size: 12))
+          .foregroundStyle(palette.color("muted"))
+          .lineLimit(3)
+      }
+      Spacer(minLength: 2)
+      AgeView(values: values, palette: palette)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
 struct RingView: View {
   let fraction: Double?
   let color: Color

@@ -233,6 +233,7 @@ import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { keptFiles, keptShelf, openAppStore, type AppStore } from './appStore';
 import { storageProblemOf, type StorageProblem } from './storageProblem';
 import { widgetFileOf } from './widgetFile';
+import { hiddenMetrics } from './stealth';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
@@ -2189,7 +2190,7 @@ export class AppController {
         if (patch.backgroundSync !== undefined) this.applyBackgroundSchedule();
         if (refreshesNotifications(patch)) void this.refreshNotifications();
         if (updatesTurnedOn(network, next.network)) void this.checkForUpdate();
-        if (patch.widgetValues !== undefined || patch.pregnancyPrefs !== undefined || patch.feelingWellDay !== undefined) void this.refreshWidgets();
+        if (patch.widgetValues !== undefined || patch.stealthMode !== undefined || patch.pregnancyPrefs !== undefined || patch.feelingWellDay !== undefined) void this.refreshWidgets();
         if (patch.jetLagShiftAlarm !== undefined || (patch.jetLagPlan !== undefined && next.jetLagShiftAlarm)) void this.reapplyAlarm();
         return true;
       } catch (error) {
@@ -2756,7 +2757,12 @@ export class AppController {
             prefs,
             pending: settled.pending,
             sent: settled.sent,
-            factsFor: digestFacts(this.snapshot.days, now, settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null),
+            factsFor: digestFacts(
+              this.snapshot.days,
+              now,
+              settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null,
+              hiddenMetrics(userData.stealthMode),
+            ),
             goals: goalFacts(
               userData.weeklyPlan,
               planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
@@ -2815,7 +2821,7 @@ export class AppController {
         return;
       }
       const { days, userData, cycle, settings } = this.snapshot;
-      await this.widgets.publish(widgetFileOf({ days, userData, cycle, language: settings.language, syncedAt: this.lastSyncAt }));
+      await this.widgets.publish(widgetFileOf({ days, userData, cycle, language: settings.language, syncedAt: this.lastSyncAt, device: this.snapshot.device }));
     });
     this.widgetChain = run.catch(() => undefined);
     return this.widgetChain;

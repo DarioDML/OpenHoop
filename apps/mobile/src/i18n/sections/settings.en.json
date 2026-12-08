@@ -52,6 +52,8 @@
   "set.widgets.sub": "Home-screen widgets",
   "set.widgetValues": "Show values on widgets",
   "set.widgetValues.sub": "Off removes the copy kept for widgets",
+  "set.stealthMode": "Stealth mode",
+  "set.stealthMode.sub": "Hides the scores you pick on Today, in briefs, on score pages and on widgets. The band keeps recording and everything is still stored.",
 
   "set.editProfile": "Edit profile",
   "set.editProfile.sub": "Name, body, goals, zones and steps goal",
@@ -202,6 +204,7 @@
   "set.kw.quietHours": "quiet do not disturb night silent from until start end",
   "set.kw.todayLayout": "home layout customise dashboard tiles",
   "set.kw.widgets": "widgets home screen",
+  "set.kw.stealthMode": "stealth hide hidden scores discreet privacy",
   "set.kw.profile": "profile name",
   "set.kw.achievements": "badges level points",
   "set.kw.goals": "goals improve",

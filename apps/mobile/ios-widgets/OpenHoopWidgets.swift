@@ -180,6 +180,39 @@ struct OverviewWidget: Widget {
   }
 }
 
+struct BatteryWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "OpenHoopBattery", provider: ScoreProvider()) { entry in
+      HomeWidgetView(entry: entry) { SingleView(values: $0, key: "battery", palette: $1) }
+    }
+    .configurationDisplayName(speaksDutch ? "Batterij" : "Battery")
+    .description(speaksDutch ? "Batterij van de band, opladen en batterijpack" : "Band battery with charging and battery pack")
+    .supportedFamilies([.systemSmall])
+  }
+}
+
+struct StressWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "OpenHoopStress", provider: ScoreProvider()) { entry in
+      HomeWidgetView(entry: entry) { SingleView(values: $0, key: "stress", palette: $1) }
+    }
+    .configurationDisplayName("Stress")
+    .description(speaksDutch ? "Je laatste Stress met het niveau" : "Latest Stress with its level")
+    .supportedFamilies([.systemSmall])
+  }
+}
+
+struct StepsWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "OpenHoopSteps", provider: ScoreProvider()) { entry in
+      HomeWidgetView(entry: entry) { SingleView(values: $0, key: "steps", palette: $1) }
+    }
+    .configurationDisplayName(speaksDutch ? "Stappen" : "Steps")
+    .description(speaksDutch ? "De stappen en stevige minuten van vandaag" : "Today's steps and brisk minutes")
+    .supportedFamilies([.systemSmall])
+  }
+}
+
 struct LockWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "OpenHoopLock", provider: ScoreProvider()) { entry in
@@ -199,6 +232,9 @@ struct OpenHoopWidgetBundle: WidgetBundle {
     DayWidget()
     ScoresWidget()
     OverviewWidget()
+    BatteryWidget()
+    StressWidget()
+    StepsWidget()
     LockWidget()
   }
 }

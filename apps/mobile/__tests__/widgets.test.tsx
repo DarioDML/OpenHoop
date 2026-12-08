@@ -160,6 +160,50 @@ describe('new widget styles', () => {
   });
 });
 
+describe('single-value widgets', () => {
+  const now = new Date('2026-11-25T12:00:00Z');
+  const extras: WidgetValues = {
+    ...VALUES,
+    battery: { percent: 10, charging: false, packPercent: 70 },
+    stress: { latestScore: 1.2, level: 'medium', highMinutes: 10 },
+    steps: { total: 8000, briskMinutes: 30 },
+  };
+
+  it('draws battery, stress and steps in light and dark with the sync age, and opens the app', () => {
+    for (const [name, wanted] of [
+      ['OpenHoopBattery', ['BAND BATTERY', '10%', 'Pack 70%']],
+      ['OpenHoopStress', ['STRESS', '1.2', 'Medium · 10 min high']],
+      ['OpenHoopSteps', ['STEPS', '8000', '30 brisk min.']],
+    ] as const) {
+      const [light, dark] = both(renderWidget(name, currentView(extras, now)));
+      expect(light.texts).toEqual(dark.texts);
+      expect(light.texts).toEqual(expect.arrayContaining([...wanted]));
+      expect(light.texts.some((text) => text.startsWith('Synced'))).toBe(true);
+      expect(light.clickActions).toEqual(['OPEN_APP']);
+    }
+  });
+
+  it('draws an old snapshot without these values as missing, not as zero', () => {
+    const [light] = both(renderWidget('OpenHoopSteps', currentView(VALUES, now)));
+    expect(light.texts).toEqual(expect.arrayContaining(['STEPS', '–', 'No data']));
+    expect(light.texts).not.toContain('0');
+  });
+
+  it('shows a calm hidden state for a stress hidden by stealth mode', () => {
+    const hidden: WidgetValues = { ...extras, stress: { latestScore: null, level: null, highMinutes: 0 }, hidden: ['stress'] };
+    const [light] = both(renderWidget('OpenHoopStress', currentView(hidden, now)));
+    expect(light.texts).toEqual(expect.arrayContaining(['STRESS', '–', 'Hidden']));
+    expect(light.texts).not.toContain('1.2');
+  });
+
+  it('shows the values-off message on every new widget', () => {
+    for (const name of ['OpenHoopBattery', 'OpenHoopStress', 'OpenHoopSteps'] as const) {
+      const [light] = both(renderWidget(name, currentView({ v: 1, kind: 'off', language: 'en' }, now)));
+      expect(light.texts).toEqual(['Values are off', 'Turn them on in OpenHoop under Widgets.']);
+    }
+  });
+});
+
 describe('widget task handler', () => {
   function props(widgetAction: WidgetTaskHandlerProps['widgetAction'], name = 'OpenHoopScores', id = 1): WidgetTaskHandlerProps & { renderWidget: jest.Mock } {
     return { widgetInfo: info(name, id), widgetAction, renderWidget: jest.fn() };
@@ -201,7 +245,16 @@ describe('android widget bridge', () => {
     expect(await androidWidgetBridge.placed()).toBe(1);
     await androidWidgetBridge.publish(VALUES);
     expect(readWidgetFile()).toEqual(VALUES);
-    expect(mocked.requestWidgetUpdate.mock.calls.map(([request]) => request.widgetName)).toEqual(['OpenHoopScores', 'OpenHoopOverview', 'OpenHoopReadiness', 'OpenHoopRings', 'OpenHoopDay']);
+    expect(mocked.requestWidgetUpdate.mock.calls.map(([request]) => request.widgetName)).toEqual([
+      'OpenHoopScores',
+      'OpenHoopOverview',
+      'OpenHoopReadiness',
+      'OpenHoopRings',
+      'OpenHoopDay',
+      'OpenHoopBattery',
+      'OpenHoopStress',
+      'OpenHoopSteps',
+    ]);
     await androidWidgetBridge.clear();
     expect(readWidgetFile()).toBeNull();
   });

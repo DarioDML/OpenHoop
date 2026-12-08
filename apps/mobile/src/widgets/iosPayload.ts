@@ -13,6 +13,9 @@ export type IosWidgetPalette = Record<'background' | 'tile' | 'track' | WidgetTo
 export interface IosWidgetValues {
   scores: WidgetLine[];
   vitals: WidgetLine[];
+  battery: WidgetLine;
+  stress: WidgetLine;
+  steps: WidgetLine;
   age: string;
   stale: boolean;
   headline: string;
@@ -36,6 +39,8 @@ function palette(colors: ColorTokens): IosWidgetPalette {
     text: colors.text,
     muted: colors.textMuted,
     warning: colors.warning,
+    positive: colors.positive,
+    negative: colors.negative,
     sleep: colors.metric.sleep,
     load: colors.metric.load,
     readinessHigh: colors.metric.readinessHigh,
@@ -46,8 +51,8 @@ function palette(colors: ColorTokens): IosWidgetPalette {
 
 function entryOf(at: number, view: WidgetView): IosWidgetEntry {
   if (view.kind === 'message') return { at, message: { title: view.title, body: view.body } };
-  const { scores, vitals, age, stale, headline, loadLine } = view;
-  return { at, values: { scores: [...scores], vitals: [...vitals], age, stale, headline, loadLine } };
+  const { scores, vitals, battery, stress, steps, age, stale, headline, loadLine } = view;
+  return { at, values: { scores: [...scores], vitals: [...vitals], battery, stress, steps, age, stale, headline, loadLine } };
 }
 
 function localMidnight(now: Date, daysAhead: number): number {

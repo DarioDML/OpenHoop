@@ -13,6 +13,9 @@ struct WidgetLine: Decodable {
 struct WidgetValues: Decodable {
   let scores: [WidgetLine]
   let vitals: [WidgetLine]
+  let battery: WidgetLine?
+  let stress: WidgetLine?
+  let steps: WidgetLine?
   let age: String
   let stale: Bool
   let headline: String
@@ -20,6 +23,15 @@ struct WidgetValues: Decodable {
 
   func score(_ key: String) -> WidgetLine? { scores.first { $0.key == key } }
   func vital(_ key: String) -> WidgetLine? { vitals.first { $0.key == key } }
+
+  func single(_ key: String) -> WidgetLine? {
+    switch key {
+    case "battery": return battery
+    case "stress": return stress
+    case "steps": return steps
+    default: return nil
+    }
+  }
 }
 
 struct WidgetMessage: Decodable {

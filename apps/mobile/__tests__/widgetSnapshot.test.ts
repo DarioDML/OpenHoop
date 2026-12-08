@@ -34,7 +34,7 @@ describe('buildWidgetFile', () => {
     if (!latest) throw new Error('fixture has no days');
     const file = buildWidgetFile({ enabled: true, day: latest, syncedAt: NOW_S, language: 'nl', readinessNightsLeft: null });
     if (file.kind !== 'values') throw new Error('expected values');
-    expect(Object.keys(file).sort()).toEqual(['calibrating', 'day', 'hrv', 'kind', 'language', 'load', 'loadTarget', 'nightsLeft', 'readiness', 'restingHr', 'sleep', 'syncedAt', 'v']);
+    expect(Object.keys(file).sort()).toEqual(['battery', 'calibrating', 'day', 'hidden', 'hrv', 'kind', 'language', 'load', 'loadTarget', 'nightsLeft', 'readiness', 'restingHr', 'sleep', 'steps', 'stress', 'syncedAt', 'v']);
     expect(file.day).toBe(latest.day);
     expect(file.readiness.value).toBe(latest.readiness.value === null ? null : Math.round(latest.readiness.value));
     expect(file.language).toBe('nl');
@@ -155,6 +155,127 @@ describe('widget extras', () => {
     expect(ringSvg(0.5, '#FF0000', '#333333')).toContain('stroke-dasharray');
     expect(ringSvg(null, '#FF0000', '#333333')).not.toContain('stroke-dasharray');
     expect(ringSvg(2, '#FF0000', '#333333')).toContain(`stroke-dasharray="${(2 * Math.PI * 29).toFixed(2)} `);
+  });
+});
+
+describe('battery, stress and steps widgets', () => {
+  const context = { nowS: NOW_S, today: '2026-11-25', fallbackLanguage: 'en' as const };
+
+  it('stores the band battery, the latest stress and the steps of the day', () => {
+    if (!latest) throw new Error('fixture has no days');
+    const day = { ...latest, steps: 8_000.4, cadence: { algo: 'test', briskMin: 30, vigorousMin: 5, measuredMin: 600 } };
+    const file = buildWidgetFile({ enabled: true, day, syncedAt: NOW_S, language: 'en', readinessNightsLeft: null, battery: { percent: 60.4, charging: false, packPercent: 80 } });
+    if (file.kind !== 'values') throw new Error('expected values');
+    expect(file.battery).toEqual({ percent: 60, charging: false, packPercent: 80 });
+    expect(file.steps).toEqual({ total: 8_000, briskMinutes: 30 });
+    expect(file.stress?.highMinutes).toBeGreaterThanOrEqual(0);
+    expect(file.hidden).toEqual([]);
+    expect(parseWidgetFile(serializeWidgetFile(file))).toEqual(file);
+  });
+
+  it('stores no battery when the band was never read and drops broken numbers', () => {
+    if (!latest) throw new Error('fixture has no days');
+    const none = buildWidgetFile({ enabled: true, day: latest, syncedAt: NOW_S, language: 'en', readinessNightsLeft: null });
+    expect(none.kind === 'values' && none.battery).toEqual({ percent: null, charging: false, packPercent: null });
+    const broken = buildWidgetFile({ enabled: true, day: { ...latest, steps: -5 }, syncedAt: NOW_S, language: 'en', readinessNightsLeft: null, battery: { percent: 250, charging: true, packPercent: Number.NaN } });
+    if (broken.kind !== 'values') throw new Error('expected values');
+    expect(broken.battery).toEqual({ percent: null, charging: true, packPercent: null });
+    expect(broken.steps?.total).toBeNull();
+  });
+
+  it('shows each value with its note and tone', () => {
+    const view = widgetView(
+      values({
+        battery: { percent: 10, charging: false, packPercent: 70 },
+        stress: { latestScore: 2.4, level: 'high', highMinutes: 25 },
+        steps: { total: 12_000, briskMinutes: 40 },
+      }),
+      context,
+    );
+    if (view.kind !== 'values') throw new Error('expected values');
+    expect(view.battery).toMatchObject({ label: 'Band battery', value: '10%', note: 'Pack 70%', tone: 'warning', fraction: 0.1 });
+    expect(view.stress).toMatchObject({ label: 'Stress', value: '2.4', note: 'High · 25 min high', tone: 'negative' });
+    expect(view.steps).toMatchObject({ value: '12000', note: '40 brisk min.', tone: 'text' });
+    const charging = widgetView(values({ battery: { percent: 10, charging: true, packPercent: null }, stress: { latestScore: 0.4, level: 'low', highMinutes: 0 } }), context);
+    if (charging.kind !== 'values') throw new Error('expected values');
+    expect(charging.battery).toMatchObject({ note: 'Charging', tone: 'text' });
+    expect(charging.stress).toMatchObject({ note: 'Low', tone: 'positive' });
+  });
+
+  it('writes Dutch numbers and words', () => {
+    const view = widgetView(values({ language: 'nl', stress: { latestScore: 1.5, level: 'medium', highMinutes: 5 }, steps: { total: 12_000, briskMinutes: null } }), context);
+    if (view.kind !== 'values') throw new Error('expected values');
+    expect(view.stress).toMatchObject({ label: 'Stress', value: '1,5', note: 'Gemiddeld · 5 min hoog' });
+    expect(view.steps).toMatchObject({ label: 'Stappen', value: '12000', note: null });
+  });
+
+  it('still reads and draws a snapshot written before these widgets existed', () => {
+    const older = values();
+    const parsed = parseWidgetFile(JSON.stringify(older));
+    expect(parsed).toEqual(older);
+    const view = widgetView(parsed, context);
+    if (view.kind !== 'values') throw new Error('expected values');
+    for (const line of [view.battery, view.stress, view.steps]) expect(line).toMatchObject({ value: '–', note: 'No data', tone: 'muted', fraction: null });
+    expect(view.scores[0].value).toBe('72%');
+  });
+
+  it('ignores a broken new field instead of dropping the whole snapshot', () => {
+    const raw = JSON.stringify({ ...values(), battery: { percent: 'full' }, stress: { latestScore: 9, level: 'high', highMinutes: 1 }, steps: { total: 1.5 }, hidden: ['load', 'hrv'] });
+    const parsed = parseWidgetFile(raw);
+    expect(parsed).toEqual({ ...values(), hidden: ['load'] });
+  });
+});
+
+describe('stealth mode on widgets', () => {
+  const context = { nowS: NOW_S, today: '2026-11-25', fallbackLanguage: 'en' as const };
+
+  it('never writes a hidden score to the widget copy', () => {
+    if (!latest) throw new Error('fixture has no days');
+    const file = buildWidgetFile({
+      enabled: true,
+      day: latest,
+      syncedAt: NOW_S,
+      language: 'en',
+      readinessNightsLeft: null,
+      loadTarget: { low: 8, high: 12 },
+      hidden: ['readiness', 'sleepScore', 'load', 'stress'],
+    });
+    if (file.kind !== 'values') throw new Error('expected values');
+    expect(file.readiness).toEqual({ value: null, reason: 'hidden' });
+    expect(file.sleep).toEqual({ value: null, reason: 'hidden' });
+    expect(file.load).toEqual({ value: null, reason: 'hidden' });
+    expect(file.loadTarget).toBeNull();
+    expect(file.stress).toEqual({ latestScore: null, level: null, highMinutes: 0 });
+    expect(file.hidden).toEqual(['readiness', 'load', 'sleepScore', 'stress']);
+    expect(file.hrv).toEqual({ value: latest.hrv.value === null ? null : Math.round(latest.hrv.value), reason: latest.hrv.value === null ? expect.any(String) : null });
+    expect(parseWidgetFile(serializeWidgetFile(file))).toEqual(file);
+  });
+
+  it('draws a calm hidden state instead of a number or a reason', () => {
+    const view = widgetView(
+      values({
+        readiness: { value: null, reason: 'hidden' },
+        load: { value: null, reason: 'hidden' },
+        calibrating: true,
+        nightsLeft: 2,
+        stress: { latestScore: null, level: null, highMinutes: 0 },
+        hidden: ['readiness', 'load', 'stress'],
+      }),
+      context,
+    );
+    if (view.kind !== 'values') throw new Error('expected values');
+    expect(view.scores[0]).toMatchObject({ value: '–', note: 'Hidden', tone: 'muted', fraction: null });
+    expect(view.scores[1]).toMatchObject({ value: '81%' });
+    expect(view.scores[2]).toMatchObject({ value: '–', note: 'Hidden' });
+    expect(view.stress).toMatchObject({ value: '–', note: 'Hidden' });
+    expect(view.headline).toBe('Scores hidden');
+    expect(view.loadLine).toBe('Load Hidden');
+    const nl = widgetView(values({ language: 'nl', readiness: { value: null, reason: 'hidden' }, hidden: ['readiness'] }), context);
+    expect(nl.kind === 'values' && nl.scores[0].note).toBe('Verborgen');
+  });
+
+  it('keeps the values-off switch above stealth mode', () => {
+    expect(buildWidgetFile({ enabled: false, day: latest, syncedAt: NOW_S, language: 'en', readinessNightsLeft: null, hidden: ['readiness'] })).toEqual({ v: 1, kind: 'off', language: 'en' });
   });
 });
 

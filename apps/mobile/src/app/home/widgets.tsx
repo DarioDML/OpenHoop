@@ -14,7 +14,7 @@ import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { Button, Toggle } from '@/ui/controls';
 import { Page } from '@/ui/daily/bits';
-import { DayPreview, LockCircularPreview, LockRectPreview, ReadinessPreview, RingsPreview, WidgetPreview } from '@/ui/daily/WidgetPreview';
+import { DayPreview, LockCircularPreview, LockRectPreview, ReadinessPreview, RingsPreview, SinglePreview, WidgetPreview } from '@/ui/daily/WidgetPreview';
 import { CapHeader } from '@/ui/ListGroup';
 import { spacing } from '@/ui/theme';
 import { iosWidgetsAvailable } from '@/widgets/iosBridge';
@@ -32,6 +32,9 @@ const HOME_WIDGETS: ReadonlyArray<HomeWidget> = [
   { name: 'OpenHoopDay', label: 'home.widgetDay', note: 'home.widgetDayNote', preview: (view, testID) => <DayPreview view={view} testID={testID} /> },
   { name: 'OpenHoopScores', label: 'home.widgetScores', preview: (view, testID) => <WidgetPreview view={view} size="small" testID={testID} /> },
   { name: 'OpenHoopOverview', label: 'home.widgetOverview', preview: (view, testID) => <WidgetPreview view={view} size="wide" testID={testID} /> },
+  { name: 'OpenHoopBattery', label: 'home.widgetBattery', preview: (view, testID) => <SinglePreview view={view} metric="battery" testID={testID} /> },
+  { name: 'OpenHoopStress', label: 'home.widgetStress', preview: (view, testID) => <SinglePreview view={view} metric="stress" testID={testID} /> },
+  { name: 'OpenHoopSteps', label: 'home.widgetSteps', preview: (view, testID) => <SinglePreview view={view} metric="steps" testID={testID} /> },
 ];
 
 export default function WidgetsScreen() {
@@ -41,7 +44,7 @@ export default function WidgetsScreen() {
   const ios = isIos();
   const [usable] = useState(() => !ios || iosWidgetsAvailable());
   const now = new Date();
-  const file = widgetFileOf({ days, userData, cycle, language, syncedAt: device.lastSyncAt });
+  const file = widgetFileOf({ days, userData, cycle, language, syncedAt: device.lastSyncAt, device });
   const view = widgetView(file, { nowS: Math.floor(now.getTime() / 1000), today: todayIso(now), fallbackLanguage: language });
 
   const pin = async (widgetName: WidgetName): Promise<void> => {

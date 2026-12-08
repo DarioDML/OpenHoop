@@ -9,6 +9,7 @@ import { defaultAutoSharePrefs, parseAutoSharePrefs, type AutoSharePrefs } from 
 import { parseEvent, type TrainingEvent } from './event';
 import { defaultLoadBuzzPrefs, type LoadBuzzPrefs, parseLoadBuzzPrefs } from './loadBuzz';
 import { defaultPregnancyPrefs, parsePregnancyPrefs, type PregnancyPrefs } from './pregnancyPrefs';
+import { defaultStealthMode, parseStealthMode, type StealthMode } from './stealth';
 import { parseWeeklyPlan, type WeeklyPlan } from './weeklyPlan';
 
 export const USER_DATA_KEY = 'user.data';
@@ -102,6 +103,7 @@ export interface UserData {
   windDown: { at: number; bed: number } | null;
   jetLagShiftAlarm: boolean;
   widgetValues: boolean;
+  stealthMode: StealthMode;
   hideRouteEnds: boolean;
   loadBuzz: LoadBuzzPrefs;
   wearLocation: WearLocation | null;
@@ -148,6 +150,7 @@ export function defaultUserData(): UserData {
     windDown: null,
     jetLagShiftAlarm: false,
     widgetValues: true,
+    stealthMode: defaultStealthMode(),
     hideRouteEnds: true,
     loadBuzz: defaultLoadBuzzPrefs(),
     wearLocation: null,
@@ -316,6 +319,7 @@ export function parseUserData(raw: string | null): UserData {
     windDown: parseWindDown(parsed.windDown),
     jetLagShiftAlarm: parsed.jetLagShiftAlarm === true,
     widgetValues: parsed.widgetValues !== false,
+    stealthMode: parseStealthMode(parsed.stealthMode),
     hideRouteEnds: typeof parsed.hideRouteEnds === 'boolean' ? parsed.hideRouteEnds : base.hideRouteEnds,
     loadBuzz: parseLoadBuzzPrefs(parsed.loadBuzz),
     wearLocation: oneOf(parsed.wearLocation, WEAR_LOCATIONS),

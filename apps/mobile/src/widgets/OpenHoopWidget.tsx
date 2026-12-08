@@ -32,6 +32,8 @@ function palette(mode: Mode): Palette {
     text: colors.text,
     muted: colors.textMuted,
     warning: colors.warning,
+    positive: colors.positive,
+    negative: colors.negative,
     sleep: colors.metric.sleep,
     load: colors.metric.load,
     readinessHigh: colors.metric.readinessHigh,
@@ -246,7 +248,46 @@ export function DayWidget({ view, mode }: { view: WidgetView; mode: Mode }) {
   );
 }
 
+type SingleKey = 'battery' | 'stress' | 'steps';
+
+export function SingleWidget({ view, mode, metric }: { view: WidgetView; mode: Mode; metric: SingleKey }) {
+  const colors = palette(mode);
+  if (view.kind === 'message') {
+    return (
+      <Shell view={view} colors={colors}>
+        <Message view={view} colors={colors} />
+      </Shell>
+    );
+  }
+  const line = view[metric];
+  return (
+    <FlexWidget
+      clickAction="OPEN_APP"
+      accessibilityLabel={`${line.label} ${line.note ?? line.value}`}
+      style={{
+        height: 'match_parent',
+        width: 'match_parent',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        padding: 6,
+        borderRadius: 16,
+        backgroundColor: colors.background,
+      }}>
+      <TextWidget text={line.label.toUpperCase()} style={{ fontSize: 10, letterSpacing: 0.1, fontWeight: '600', color: colors.muted }} maxLines={1} truncate="END" />
+      <FlexWidget style={{ flexDirection: 'column' }}>
+        <TextWidget text={line.value} style={{ fontSize: 22, fontFamily: NUMBER_FONT, color: colors.tone(line.tone) }} maxLines={1} />
+        {line.note === null ? null : <TextWidget text={line.note} style={{ fontSize: 10, color: colors.muted }} maxLines={1} truncate="END" />}
+      </FlexWidget>
+      <TextWidget text={view.age} style={{ fontSize: 9, color: view.stale ? colors.tone('warning') : colors.muted }} maxLines={1} truncate="END" />
+    </FlexWidget>
+  );
+}
+
+const SINGLE: Readonly<Partial<Record<WidgetName, SingleKey>>> = { OpenHoopBattery: 'battery', OpenHoopStress: 'stress', OpenHoopSteps: 'steps' };
+
 export function renderWidget(name: WidgetName, view: WidgetView): WidgetRepresentation {
+  const single = SINGLE[name];
+  if (single !== undefined) return { light: <SingleWidget view={view} mode="light" metric={single} />, dark: <SingleWidget view={view} mode="dark" metric={single} /> };
   if (name === 'OpenHoopOverview') return { light: <OverviewWidget view={view} mode="light" />, dark: <OverviewWidget view={view} mode="dark" /> };
   if (name === 'OpenHoopReadiness') return { light: <ReadinessWidget view={view} mode="light" />, dark: <ReadinessWidget view={view} mode="dark" /> };
   if (name === 'OpenHoopRings') return { light: <RingsWidget view={view} mode="light" />, dark: <RingsWidget view={view} mode="dark" /> };

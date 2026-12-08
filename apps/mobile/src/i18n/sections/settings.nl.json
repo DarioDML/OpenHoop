@@ -52,6 +52,8 @@
   "set.widgets.sub": "Widgets op je beginscherm",
   "set.widgetValues": "Waarden op widgets tonen",
   "set.widgetValues.sub": "Uit wist de kopie die voor widgets bewaard wordt",
+  "set.stealthMode": "Stealthmodus",
+  "set.stealthMode.sub": "Verbergt de scores die je kiest op Vandaag, in briefings, op scorepagina's en op widgets. De band blijft opnemen en alles wordt nog bewaard.",
 
   "set.editProfile": "Profiel bewerken",
   "set.editProfile.sub": "Naam, lichaam, doelen, zones en stappendoel",
@@ -202,6 +204,7 @@
   "set.kw.quietHours": "stil niet storen nacht vanaf tot begin einde rustige uren",
   "set.kw.todayLayout": "start indeling aanpassen dashboard tegels",
   "set.kw.widgets": "widgets beginscherm",
+  "set.kw.stealthMode": "stealth verbergen verborgen scores onopvallend privacy",
   "set.kw.profile": "profiel naam",
   "set.kw.achievements": "badges niveau punten",
   "set.kw.goals": "doelen verbeteren",
