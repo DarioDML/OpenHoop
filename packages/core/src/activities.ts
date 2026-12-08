@@ -259,13 +259,14 @@ export function bindActivityStore(driver: SqlDriver): ActivityStore {
       const params: SqlValue[] = deviceId === null ? [] : [deviceId];
       const purge = (): Promise<{ changes: number }> =>
         driver.run(`DELETE FROM activities WHERE ${scope}deleted_at IS NOT NULL AND source IN ('manual', 'live') AND merged_into IS NULL`, params);
-      const first = await purge();
-      const orphans = await driver.run(
-        `UPDATE activities SET merged_into = NULL, merge_created = 0 WHERE ${scope}merged_into IS NOT NULL AND merged_into NOT IN (SELECT id FROM activities)`,
-        params,
-      );
-      const second = orphans.changes > 0 ? await purge() : { changes: 0 };
-      return first.changes + second.changes;
+      const release = (): Promise<{ changes: number }> =>
+        driver.run(
+          `UPDATE activities SET merged_into = NULL, merge_created = 0 WHERE ${scope}merged_into IS NOT NULL AND merged_into NOT IN (SELECT id FROM activities)`,
+          params,
+        );
+      let purged = (await purge()).changes;
+      while ((await release()).changes > 0) purged += (await purge()).changes;
+      return purged;
     },
   };
 }

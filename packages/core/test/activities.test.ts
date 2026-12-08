@@ -250,6 +250,19 @@ describe('activity merge', () => {
     expect(await activities.list(device.id)).toHaveLength(1);
   });
 
+  it('purges every level of a nested merge once the top merged activity is deleted', async () => {
+    const a = await activities.save(input(device.id, { start: T0, end: T0 + 600 }), EMPTY, 1);
+    const b = await activities.save(input(device.id, { start: T0 + 900, end: T0 + 1500 }), EMPTY, 1);
+    const c = await activities.save(input(device.id, { start: T0 + 1800, end: T0 + 2400 }), EMPTY, 1);
+    const inner = await mergeActivities(store, [a.id, b.id], { tzOffsetS: 0, now: 50, ref: REF });
+    if (!inner.ok) throw new Error(inner.problem);
+    const outer = await mergeActivities(store, [inner.merged.id, c.id], { tzOffsetS: 0, now: 60, ref: REF });
+    if (!outer.ok) throw new Error(outer.problem);
+    await activities.setDeleted(outer.merged.id, 70, 70);
+    expect(await activities.purgeDeleted(device.id)).toBe(5);
+    expect(await activities.list(device.id)).toEqual([]);
+  });
+
   it('purges the originals of a deleted merged activity but keeps a detected one as an override', async () => {
     const own = await activities.save(input(device.id, { start: T0, end: T0 + 1200 }), EMPTY, 1);
     const auto = await activities.save(input(device.id, { source: 'auto', detectedStart: T0 + 1500, start: T0 + 1500, end: T0 + 2400 }), EMPTY, 1);
