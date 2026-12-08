@@ -209,7 +209,7 @@
   "alarm.problem.notArmed": "The band did not confirm the alarm. Try again near the band.",
   "alarm.problem.notRung": "The band did not play the alarm, so the set time stays on the band.",
   "sleepx.edit": "Edit sleep",
-  "sleepx.editIntro": "Correct the times of a night or add a nap the band missed.",
+  "sleepx.editIntro": "Correct the times, add a nap the band missed, or pick which sleep counts as the night.",
   "sleepx.editRecalc": "Your times replace the detected ones. Sleep need, debt, Sleep score and Readiness are recomputed from that day on. The band readings stay stored, so you can restore the detected times at any time.",
   "sleepx.editPhysio": "HRV, resting heart rate and the other night values still come only from what the band measured while you slept.",
   "sleepx.editNight": "Night",

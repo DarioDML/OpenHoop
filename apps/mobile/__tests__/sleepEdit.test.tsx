@@ -11,6 +11,8 @@ import {
   otherSleepSpans,
   parseClock,
   recomputeFrom,
+  roleSwapPartner,
+  sleepLine,
   sleepRoleAction,
   sleepRoleRequest,
   sleepRoleUndo,
@@ -261,7 +263,8 @@ describe('Edit sleep screen', () => {
   it('renders in Dutch', async () => {
     await render(withAppData(<EditSleepScreen />, 'nl', { days: [plainDay] }));
     expect(screen.getByText('Dutje toevoegen')).toBeTruthy();
-    expect(within(screen.getByTestId('edit-list')).getByText('Nacht')).toBeTruthy();
+    expect(within(screen.getByTestId('edit-list')).getByText('Hoofdslaap')).toBeTruthy();
+    expect(within(screen.getByTestId('edit-list')).getByText('Dutje')).toBeTruthy();
   });
 });
 
@@ -362,28 +365,76 @@ describe('sleep roles', () => {
     expect(sleepRoleUndo({ ...request, id: 4 }, 4, previous)).toEqual({ kind: 'restore', edit: previous });
   });
 
-  it('promotes a nap from the edit screen and undoes it', async () => {
+  it('promotes a nap from the options sheet, explains what changed and undoes it', async () => {
     const undo: SleepRoleUndo = { kind: 'delete', id: 30 };
     const setSleepRole = jest.fn(async () => undo);
     const undoSleepRole = jest.fn(async () => true);
     await render(withAppData(<EditSleepScreen />, 'en', { days: [plainDay], setSleepRole, undoSleepRole }));
-    expect(screen.getByTestId('edit-role-change')).toHaveTextContent('Count this as a nap');
-    await fireEvent.press(screen.getByTestId(`edit-item-nap-${napPeriod.onset}`));
-    expect(screen.getByTestId('edit-role-change')).toHaveTextContent('Make this the main sleep');
+    const night = itemOf(plainDay, 'night');
+    const nap = itemOf(plainDay, 'nap');
+    expect(within(screen.getByTestId(`edit-item-${night.key}`)).getByText('Main sleep')).toBeTruthy();
+    expect(within(screen.getByTestId(`edit-item-${nap.key}`)).getByText('Nap')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`edit-more-${night.key}`));
+    expect(screen.getByTestId('edit-options')).toHaveTextContent(/Counted as the main sleep now/);
+    expect(screen.getByTestId('edit-role-change')).toHaveTextContent(/Count as a nap/);
+    expect(screen.getByTestId('edit-role-change')).toHaveTextContent(/The 14:00 sleep becomes the main sleep/);
+    await fireEvent.press(screen.getByTestId('edit-options-close'));
+    await fireEvent.press(screen.getByTestId(`edit-more-${nap.key}`));
+    expect(screen.getByTestId('edit-options')).toHaveTextContent(/Sleep 14:00 – 14:30/);
+    expect(screen.getByTestId('edit-role-change')).toHaveTextContent(/Make this the main sleep/);
+    expect(screen.getByTestId('edit-role-change')).toHaveTextContent(/The 23:00 sleep becomes a nap/);
     await fireEvent.press(screen.getByTestId('edit-role-change'));
-    await waitFor(() => expect(screen.getByTestId('edit-status')).toHaveTextContent('This sleep is now your main sleep. Your days are recomputed.'));
-    expect(setSleepRole).toHaveBeenCalledWith(itemOf(plainDay, 'nap'), 'promote');
-    await fireEvent.press(screen.getByTestId('edit-role-undo'));
+    await waitFor(() => expect(screen.getByTestId('edit-role-snackbar')).toHaveTextContent(/The 14:00 sleep is now the main sleep/));
+    expect(setSleepRole).toHaveBeenCalledWith(nap, 'promote');
+    expect(screen.getByTestId('edit-worked-out')).toHaveTextContent(/Worked out again/);
+    expect(screen.getByTestId('edit-worked-out')).toHaveTextContent(/switch back any time/);
+    await fireEvent.press(screen.getByTestId('edit-role-snackbar-action'));
     await waitFor(() => expect(screen.getByTestId('edit-status')).toHaveTextContent(/Change undone/));
     expect(undoSleepRole).toHaveBeenCalledWith(undo);
-    expect(screen.queryByTestId('edit-role-undo')).toBeNull();
+    expect(screen.queryByTestId('edit-role-snackbar')).toBeNull();
+    expect(screen.queryByTestId('edit-worked-out')).toBeNull();
+  });
+
+  it('opens the times or the delete confirmation from the options sheet', async () => {
+    await render(withAppData(<EditSleepScreen />, 'en', { days: [plainDay] }));
+    const nap = itemOf(plainDay, 'nap');
+    await fireEvent.press(screen.getByTestId(`edit-more-${nap.key}`));
+    await fireEvent.press(screen.getByTestId('edit-option-times'));
+    expect(screen.queryByTestId('edit-options')).toBeNull();
+    expect(screen.getByTestId('edit-start').props.value).toBe('14:00');
+    await fireEvent.press(screen.getByTestId(`edit-more-${nap.key}`));
+    await fireEvent.press(screen.getByTestId('edit-option-delete'));
+    expect(screen.getByTestId('edit-delete-confirm-card')).toBeTruthy();
   });
 
   it('shows the role chip in Dutch', async () => {
     const edit: SleepEditRow = { id: 6, deviceId: 1, targetOnset: napPeriod.onset, targetOffset: napPeriod.offset, onset: napPeriod.onset, offset: napPeriod.offset + 1, createdAt: 1, removed: false, role: 'nap' };
     const demoted = withPeriods(base, [{ ...napPeriod, source: 'edited', editId: 6 }]);
     await render(withAppData(<EditSleepScreen />, 'nl', { days: [demoted], sleepEdits: [edit] }));
-    expect(within(screen.getByTestId('edit-list')).getByText('Telt als dutje')).toBeTruthy();
+    expect(within(screen.getByTestId('edit-list')).getByText('Dutje')).toBeTruthy();
+  });
+
+  it('lays the sleeps of a day on a 24-hour line from the 6-hour mark before the first one', () => {
+    const line = sleepLine(editableSleeps(plainDay, []), TZ);
+    expect(line?.start).toBe(MIDNIGHT - 6 * HOUR_S);
+    expect(line?.segments.map((s) => s.main)).toEqual([true, false]);
+    expect(line?.segments[0]?.from).toBeCloseTo(5 / 24);
+    expect(line?.segments[1]?.from).toBeCloseTo(20 / 24);
+    expect(sleepLine([], TZ)).toBeNull();
+    const removed = { ...itemOf(plainDay, 'night'), removed: true };
+    expect(sleepLine([removed], TZ)).toBeNull();
+  });
+
+  it('names the sleep a role change moves the other way', () => {
+    const items = editableSleeps(plainDay, []);
+    const night = itemOf(plainDay, 'night');
+    const nap = itemOf(plainDay, 'nap');
+    expect(roleSwapPartner(items, nap, 'promote', TZ)?.key).toBe(night.key);
+    expect(roleSwapPartner(items, night, 'demote', TZ)?.key).toBe(nap.key);
+    const lateNap = withPeriods(base, [nightPeriod, period({ onset: MIDNIGHT + 15 * HOUR_S, offset: MIDNIGHT + 16 * HOUR_S - 1, asleepS: HOUR_S, nap: true })]);
+    expect(roleSwapPartner(editableSleeps(lateNap, []), itemOf(lateNap, 'night'), 'demote', TZ)).toBeNull();
+    const manual = withPeriods(base, [nightPeriod, period({ ...napPeriod, source: 'manual', editId: 8 })]);
+    expect(roleSwapPartner(editableSleeps(manual, []), itemOf(manual, 'night'), 'demote', TZ)).toBeNull();
   });
 });
 

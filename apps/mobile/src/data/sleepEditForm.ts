@@ -1,6 +1,6 @@
 import { sleepProblem } from '@openhoop/analytics';
 import type { DayRecord, SleepEditRow, SleepPeriodRecord, SleepRole, SleepSource, SleepSpan } from '@openhoop/core';
-import { MAIN_NIGHT_SCAN_AFTER_S } from '@openhoop/core/thresholds';
+import { MAIN_NIGHT_LATEST_TOD_S, MAIN_NIGHT_SCAN_AFTER_S } from '@openhoop/core/thresholds';
 
 import { ownerSinceToUnix, unixToIsoDate } from '@/lib/dates';
 import { formatClock } from '@/lib/format';
@@ -203,4 +203,47 @@ export type SleepRoleUndo = { kind: 'delete'; id: number } | { kind: 'restore'; 
 
 export function sleepRoleUndo(request: SleepRoleRequest, savedId: number, previous: SleepEditRow | null): SleepRoleUndo {
   return request.id === null || previous === null ? { kind: 'delete', id: savedId } : { kind: 'restore', edit: previous };
+}
+
+const LINE_STEP_S = 6 * 3_600;
+
+export interface SleepLineSegment {
+  key: string;
+  from: number;
+  to: number;
+  main: boolean;
+}
+
+export interface SleepLine {
+  start: number;
+  segments: SleepLineSegment[];
+}
+
+/** The 24 hours of the day overview start on the 6-hour mark at or before the earliest sleep shown. */
+export function sleepLine(items: readonly EditableSleep[], tzOffsetS: number): SleepLine | null {
+  const shown = items.filter((i) => !i.removed);
+  const first = shown.reduce<number | null>((min, i) => (min === null || i.onset < min ? i.onset : min), null);
+  if (first === null) return null;
+  const local = first + tzOffsetS;
+  const start = Math.floor(local / LINE_STEP_S) * LINE_STEP_S - tzOffsetS;
+  const end = start + DAY_S;
+  const segments = shown.flatMap((i) => {
+    const from = Math.max(i.onset, start);
+    const to = Math.min(i.offset, end);
+    return to <= from ? [] : [{ key: i.key, from: (from - start) / DAY_S, to: (to - start) / DAY_S, main: i.kind === 'night' }];
+  });
+  return { start, segments };
+}
+
+/** The other sleep a role change moves: the night a promoted nap replaces, or the sleep likely to become the night after a demotion. */
+export function roleSwapPartner(items: readonly EditableSleep[], item: EditableSleep, action: SleepRoleAction, tzOffsetS: number): EditableSleep | null {
+  const others = items.filter((i) => i.key !== item.key && !i.removed && !i.aside);
+  if (action === 'promote') return others.find((i) => i.kind === 'night') ?? null;
+  const candidates = others.filter((i) => (i.source !== 'manual' || i.role === 'main') && i.role !== 'nap' && sleepRoleAction(i, tzOffsetS) !== null && timeOfDayS(i.offset - 1, tzOffsetS) < MAIN_NIGHT_LATEST_TOD_S);
+  return candidates.reduce<EditableSleep | null>((best, i) => (best === null || i.asleepS > best.asleepS ? i : best), null);
+}
+
+function timeOfDayS(unixS: number, tzOffsetS: number): number {
+  const local = unixS + tzOffsetS;
+  return local - Math.floor(local / DAY_S) * DAY_S;
 }
