@@ -127,9 +127,12 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
   const undoMerge = async (): Promise<void> => {
     if (entry.id === null || undoing) return;
     setUndoing(true);
+    const firstPart = sources[0];
     const ok = await splitMerged(entry.id);
     setUndoing(false);
-    if (ok) setJustMerged(false);
+    if (!ok) return;
+    setJustMerged(false);
+    if (firstPart !== undefined) router.replace({ pathname: '/activity/details', params: { id: String(firstPart.id) } });
   };
 
   const remove = async (): Promise<void> => {

@@ -22,7 +22,6 @@ export function Snackbar({ message, actionLabel, onAction, disabled = false, tes
   return (
     <View
       testID={testID}
-      accessibilityLiveRegion="polite"
       style={{
         flexDirection: 'row',
         alignItems: 'center',

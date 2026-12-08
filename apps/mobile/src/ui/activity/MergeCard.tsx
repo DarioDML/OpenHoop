@@ -72,9 +72,14 @@ export function MadeFromCard({ entry, route, tzOffsetS }: { entry: ActivityEntry
   const split = async (): Promise<void> => {
     setBusy(true);
     setFailed(false);
+    const firstPart = sources[0];
     const ok = await splitMerged(id);
     setBusy(false);
-    if (!ok) setFailed(true);
+    if (!ok) {
+      setFailed(true);
+      return;
+    }
+    if (firstPart !== undefined) router.replace({ pathname: '/activity/details', params: { id: String(firstPart.id) } });
   };
 
   return (

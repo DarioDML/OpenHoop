@@ -323,6 +323,7 @@ describe('activity merge', () => {
     expect(screen.getByTestId('detail-merged-snackbar')).toHaveTextContent(/2 activities merged into one/);
     await fireEvent.press(screen.getByTestId('detail-merged-snackbar-action'));
     await waitFor(() => expect(splitMerged).toHaveBeenCalledWith(30));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: '/activity/details', params: { id: '7' } }));
   });
 
   it('builds the merge preview and the made-from list from the spans alone', () => {

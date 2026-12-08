@@ -33,15 +33,16 @@ export default function MergeActivitiesScreen() {
   const { t } = useT();
   const resolved = useResolvedEntry();
   const { days, activities } = useAppData();
-  if (resolved === null) return <NoDataScreen title={t('activity.merge.title')} notFound />;
+  const [merging, setMerging] = useState(false);
+  if (resolved === null) return merging ? null : <NoDataScreen title={t('activity.merge.title')} notFound />;
   const { entry, workout, tzOffsetS } = resolved;
   const self = workout !== null && entry.id === null ? ({ kind: 'detected', workout } as const) : mergeTarget(entry, []);
   if (self === null) return <NoDataScreen title={t('activity.merge.title')} notFound />;
   const all: Pickable[] = [{ entry, target: self }, ...mergeCandidates(days, activities, entry).map((c) => ({ entry: c.entry, target: c.target }))].sort((a, b) => a.entry.start - b.entry.start);
-  return <MergePicker key={entry.key} start={entry.key} all={all} tzOffsetS={tzOffsetS} />;
+  return <MergePicker key={entry.key} start={entry.key} all={all} tzOffsetS={tzOffsetS} onMerging={setMerging} />;
 }
 
-function MergePicker({ start, all, tzOffsetS }: { start: string; all: readonly Pickable[]; tzOffsetS: number }): ReactElement {
+function MergePicker({ start, all, tzOffsetS, onMerging }: { start: string; all: readonly Pickable[]; tzOffsetS: number; onMerging: (on: boolean) => void }): ReactElement {
   const { mergeEntries } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
@@ -76,13 +77,18 @@ function MergePicker({ start, all, tzOffsetS }: { start: string; all: readonly P
   const merge = async (): Promise<void> => {
     if (chosen.length < 2 || busy) return;
     setBusy(true);
+    onMerging(true);
     const outcome = await mergeEntries(
       chosen.map((p) => p.target),
       type ?? undefined,
     );
+    if (outcome.ok) {
+      router.replace({ pathname: '/activity/details', params: { id: String(outcome.id), merged: String(chosen.length) } });
+      return;
+    }
     setBusy(false);
-    if (outcome.ok) router.replace({ pathname: '/activity/details', params: { id: String(outcome.id), merged: String(chosen.length) } });
-    else setProblem(`activity.merge.problem.${outcome.problem}`);
+    onMerging(false);
+    setProblem(`activity.merge.problem.${outcome.problem}`);
   };
 
   const summary = (): string => {

@@ -212,6 +212,7 @@ export default function EditSleepScreen() {
       setPicked(null);
       showStatus('editSleep.undoneStatus');
     } else {
+      showStatus(null);
       setProblem('error');
     }
   };

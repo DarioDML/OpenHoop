@@ -2993,6 +2993,7 @@ export class AppController {
         const row = this.deviceRow;
         if (row === null || item.removed) return null;
         const request = sleepRoleRequest(item, action, this.snapshot.sleepEdits);
+        if (request === null) return null;
         const previous = request.id === null ? null : (this.snapshot.sleepEdits.find((e) => e.id === request.id) ?? null);
         const savedId = await this.requireApp().store.saveSleepEdit({
           id: request.id,

@@ -192,9 +192,10 @@ export interface SleepRoleRequest {
   role: SleepRole;
 }
 
-export function sleepRoleRequest(item: EditableSleep, action: SleepRoleAction, edits: readonly SleepEditRow[]): SleepRoleRequest {
+export function sleepRoleRequest(item: EditableSleep, action: SleepRoleAction, edits: readonly SleepEditRow[]): SleepRoleRequest | null {
   const role: SleepRole = action === 'promote' ? 'main' : 'nap';
   const edit = item.editId === null ? undefined : edits.find((e) => e.id === item.editId && !e.removed);
+  if (item.editId !== null && edit === undefined) return null;
   if (edit !== undefined) return { id: edit.id, targetOnset: edit.targetOnset, targetOffset: edit.targetOffset, onset: edit.onset, offset: edit.offset, role };
   return { id: null, targetOnset: item.targetOnset, targetOffset: item.targetOffset, onset: item.onset, offset: item.offset, role };
 }

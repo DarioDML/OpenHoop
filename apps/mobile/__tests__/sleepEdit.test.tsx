@@ -355,6 +355,7 @@ describe('sleep roles', () => {
     const edited = withPeriods(base, [period({ onset: edit.onset, offset: edit.offset, source: 'edited', editId: 6 })]);
     const night = itemOf(edited, 'night', [edit]);
     expect(sleepRoleRequest(night, 'demote', [edit])).toEqual({ id: 6, targetOnset: 10, targetOffset: 20, onset: edit.onset, offset: edit.offset, role: 'nap' });
+    expect(sleepRoleRequest(night, 'demote', [])).toBeNull();
     expect(itemOf(edited, 'night', [{ ...edit, role: 'main' }]).role).toBe('main');
   });
 
