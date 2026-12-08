@@ -8,7 +8,8 @@
     "goose": "Documented by b-nnett/goose.",
     "johga": "Johga/Gadgetbridgefork branch whoop; author-reported on own strap.",
     "constructed": "Arithmetic/structural rule only; no physical validation.",
-    "own": "OpenHoop, on the author's own MG band (firmware 50.43.2.0): every decoded value matched the band's own console log line printed at the same timestamp."
+    "own": "OpenHoop, on the author's own MG band (firmware 50.43.2.0): every decoded value matched the band's own console log line printed at the same timestamp.",
+    "owner": "Owner-supplied specification (2026-12-08); not verified on hardware."
   },
   "gatt": {
     "service": "fd4b0001-cce1-4033-93ce-002d5875f58a",
@@ -98,6 +99,22 @@
       "AlarmHapticsPattern": "waveformEffect1..8 u8, loopControlForEffects u16, overallWaveformLoopControl u8, alarmDurationInSeconds u8 (12 bytes)"
     },
     "evidence": ["apk", "noop"]
+  },
+  "owner_supplied_commands": {
+    "_note": "Command names and request bodies from the owner-supplied specification of 2026-12-08, kept apart from the tagged sources above. Little-endian, args after [cmd][seq]. Not sent to a strap.",
+    "names": {"160": "TOGGLE_REALTIME_STEPS"},
+    "request_bodies": {
+      "3": "on u8",
+      "160": "on u8",
+      "10": "wholeSeconds i32, subseconds i32 (1/32768 s), UTC",
+      "146": "01, wholeSeconds i32, subseconds u16 (1/32768 s), UTC",
+      "140": "01, length u8 (1-15), name UTF-8 bytes",
+      "105": "01, on u8",
+      "153": "01, on u8",
+      "154": "01, on u8",
+      "25": "fe fe fe fe fe fe fe fe (trim all)"
+    },
+    "evidence": ["owner"]
   },
   "feature_flags": {
     "set_request": "SET_FF_VALUE (120) / SET_DEVICE_CONFIG_VALUE (119) args: [0x01][key, 32 bytes NUL-padded ASCII][value, 32 bytes NUL-padded ASCII]",

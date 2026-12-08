@@ -11,6 +11,7 @@ Sources are files and sections of the MIT-licensed reference project `wearable5.
 - `johga`: author-reported on the author's own strap, from a Gadgetbridge fork.
 - `constructed`: an arithmetic or structural rule with no physical validation.
 - `own`: checked by OpenHoop on the author's MG band (firmware 50.43.2.0): every decoded value matched the line the band's own console log printed at the same timestamp.
+- `owner`: from the repository owner's specification of 2026-12-08, kept in its own schema section (`owner_supplied_commands`); not a capture and not checked on a band.
 
 A tier column below lists the tags as the schema or findings give them. A fact with several tags is attested by several sources. Where a fact comes from a section of FINDINGS that is not tagged in the schema, the tier column says so.
 
@@ -68,6 +69,13 @@ A tier column below lists the tags as the schema or findings give them. A fact w
 | Filtered ECG reading on the MG: ABORT_HISTORICAL_TRANSMITS (20), SELECT_WRIST (123) `[01][1 right, 2 left]`, TOGGLE_LABRADOR_FILTERED (139) `[01][01]`, TOGGLE_LABRADOR_RAW_SAVE (125) `[01][01]`, 20 again, then TOGGLE_LABRADOR_DATA_GENERATION (124) `[01][02]` (`03` restarts). Stop: 124 `[01][01]`, 139 `[01][00]`, 125 `[01][00]`. Every step answers SUCCESS `[01][00][00]` | `packages/protocol/src/requests.ts`, `packages/core/src/ecg.ts` | OpenStrap/protocol `lib/src/commands.dart` and `constants.dart` (filtered reading, internal name Labrador), facts only; OpenHoop capture | own | yes |
 | While generation runs, the band sends one packet 43 record of layout 17 per second with up to 100 signed 16-bit samples (about 100 per second) and a quality byte that rises from 0 to 3 as the finger makes contact; the first records can be empty | `packages/core/src/ecg.ts`, `packages/protocol/src/records.ts` | Schema `records/17`; OpenHoop capture of a 30-second reading | noop, corpus, own | yes |
 | Firmware 50.43 data lock: the band answers commands but sends no history without a vendor-signed certificate; live heart rate over the standard profile still works | `packages/core/src/lockProbe.ts`, `packages/protocol/src/firmware.ts` | Public issue https://github.com/OpenStrap/edge/issues/673 | third-party report; not tagged | no |
+| TOGGLE_REALTIME_STEPS (160), classed as a session command | `packages/protocol/src/commands.ts`, schema `owner_supplied_commands.names` | owner-supplied specification (2026-12-08) | owner | no |
+| SET_CLOCK_DEPRECATED (10) body: `[i32 whole seconds][i32 1/32768 s]`, little-endian, UTC; used on 5.0 and MG bands | `packages/protocol/src/requests.ts` (`clockSetDeprecatedBody`), `packages/core/src/bandActions.ts` (`syncBandClock`) | owner-supplied specification (2026-12-08) | owner | no |
+| SET_CLOCK (146) revision 2 body: `[01][i32 whole seconds][u16 1/32768 s]`, little-endian, UTC | `packages/protocol/src/requests.ts` (`clockSetRev2Body`) | owner-supplied specification (2026-12-08) | owner | no |
+| SET_ADVERTISING_NAME (140) body: `[01][u8 length 1-15][name, UTF-8]` | `packages/protocol/src/requests.ts` (`advertisingNameBody`), `packages/core/src/bandActions.ts` (`renameBand`) | owner-supplied specification (2026-12-08) | owner | no |
+| TOGGLE_REALTIME_HR (3) and TOGGLE_REALTIME_STEPS (160) take the bare state byte `[on]` | `packages/protocol/src/requests.ts` | owner-supplied specification (2026-12-08) | owner | no |
+| TOGGLE_IMU_MODE_HISTORICAL (105), ENABLE_OPTICAL_DATA (107) and TOGGLE_PERSISTENT_R20/R21 (153, 154) take `[01][on]` | `packages/protocol/src/requests.ts` | owner-supplied specification (2026-12-08); for 107 also schema `commands.request_bodies` | owner (107 also apk) | no |
+| FORCE_TRIM (25) trims everything with eight `fe` bytes; the command stays dangerous and no action sends it | `packages/protocol/src/requests.ts` (`forceTrimAllBody`) | owner-supplied specification (2026-12-08) | owner | no |
 
 ## Guesses awaiting a band
 
@@ -78,7 +86,10 @@ These are built into the code or the design, but nothing is known about them fro
 | Bonding from Windows through the Node Bluetooth library, and on Android | Never run against a band. |
 | Pairing behaviour on Windows and on Android | Not documented in any source used. |
 | Whether the firmware version can be read through the standard service without a bond | Not documented. |
-| The exact body of `SET_CLOCK` | Not documented. |
+| The exact body of `SET_CLOCK` and `SET_CLOCK_DEPRECATED` | The layouts come from the owner-supplied specification; no capture shows them and no band has received them. |
+| The request and reply of `GET_CLOCK_DEPRECATED` (11) | The code sends no arguments and reads the reply as the schema's `responses/GET_CLOCK_DEPRECATED`; if the band refuses, it falls back to the clock in the hello reply. |
+| The reply of `GET_ADVERTISING_NAME` (141) | The code sends `[01]` and reads the reply as `[01][length][UTF-8 name]`, the layout of the set body; any other reply reads as no name, so a rename is reported as not confirmed. |
+| The arguments of `ENTER_HIGH_FREQ_SYNC` (96) and `EXIT_HIGH_FREQ_SYNC` (97) | The code sends none; callers treat a refusal as "not supported". |
 | Throughput and behaviour with a real, full ring buffer | Only simulated. |
 | Whether the heart rate profile works while the band is bonded to another device | Unknown. |
 | The arguments of `GET_BATTERY_LEVEL` and `TOGGLE_REALTIME_HR` | The code sends the arguments listed in the code; no source confirms them. |
