@@ -127,7 +127,7 @@ export const HELP_ENTRIES: readonly HelpEntry[] = [
     id: 'smartWake',
     group: 'alarms',
     question: 'help.q.smartWake',
-    answer: ({ smartWakeAvailable }) => [say('alarmx.greenHint'), say(smartWakeAvailable ? (isIos() ? 'alarm.smart.needsIos' : 'alarm.smart.needs') : isIos() ? 'alarm.smart.unavailableIos' : 'alarm.smart.unavailable')],
+    answer: ({ smartWakeAvailable }) => [say('alarmx.deepHint'), say(smartWakeAvailable ? (isIos() ? 'alarm.smart.needsIos' : 'alarm.smart.needs') : isIos() ? 'alarm.smart.unavailableIos' : 'alarm.smart.unavailable')],
   },
 
   { id: 'levels', group: 'accuracy', question: 'help.q.levels', answer: always(...LEVEL_PARAGRAPHS), links: [ACCURACY_LINK] },
