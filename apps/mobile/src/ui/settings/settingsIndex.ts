@@ -51,6 +51,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'widgets', section: 'today', label: 'set.widgets', sub: 'set.widgets.sub', keywords: ['set.kw.widgets'], control: 'link', href: '/home/widgets' },
   { id: 'weekReview', section: 'today', label: 'set.weekReview', sub: 'set.weekReview.sub', keywords: ['set.kw.weekReview'], control: 'link', href: '/week?range=week' },
   { id: 'widgetValues', section: 'today', label: 'set.widgetValues', sub: 'set.widgetValues.sub', keywords: ['set.kw.widgets'], control: 'toggle' },
+  { id: 'stealthMode', section: 'today', label: 'set.stealthMode', sub: 'set.stealthMode.sub', keywords: ['set.kw.stealthMode'], control: 'toggle' },
 
   { id: 'editProfile', section: 'profile', label: 'set.editProfile', sub: 'set.editProfile.sub', keywords: ['set.kw.profile'], control: 'link', href: '/you/edit' },
   { id: 'achievements', section: 'profile', label: 'set.achievements', keywords: ['set.kw.achievements'], control: 'link', href: '/you/achievements' },

@@ -1,6 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { addDays, visibleReadiness } from '@/data/derived';
+import type { StealthMetric } from '@/data/stealth';
 import type { NotificationPrefs } from '@/data/userData';
 import { planWeek, type PlanGoal, type PlanInput as WeekInput, type WeeklyPlan } from '@/data/weeklyPlan';
 
@@ -19,6 +20,7 @@ export interface DigestFacts {
   readiness: number | null;
   sleepScore: number | null;
   load: number | null;
+  hidden?: true;
 }
 
 const NIGHT_OVER_S = 45 * 60;
@@ -29,18 +31,21 @@ export function nightOver(record: DayRecord, lastSyncAt: number | null): boolean
   return record.sleep.periods.every((period) => period.nap || lastSyncAt - period.offset >= NIGHT_OVER_S);
 }
 
-export function digestFacts(days: readonly DayRecord[], now: Date, lastSyncAt: number | null = null): (day: string) => DigestFacts | null {
+export function digestFacts(days: readonly DayRecord[], now: Date, lastSyncAt: number | null = null, hidden: readonly StealthMetric[] = []): (day: string) => DigestFacts | null {
   const byDay = new Map(days.map((record) => [record.day, record]));
+  const shown = (metric: StealthMetric, value: number | null): number | null => (hidden.includes(metric) ? null : value);
+  const masked = hidden.some((metric) => metric === 'readiness' || metric === 'sleepScore' || metric === 'load');
   return (day) => {
     const record = byDay.get(day);
     if (record === undefined) return null;
     const yesterday = byDay.get(addDays(day, -1));
     const final = nightOver(record, lastSyncAt);
-    return {
-      readiness: final ? visibleReadiness(record).value : null,
-      sleepScore: final ? record.sleep.score.value : null,
-      load: yesterday !== undefined && yesterday.end * 1000 <= now.getTime() ? yesterday.load.value : null,
+    const facts: DigestFacts = {
+      readiness: final ? shown('readiness', visibleReadiness(record).value) : null,
+      sleepScore: final ? shown('sleepScore', record.sleep.score.value) : null,
+      load: yesterday !== undefined && yesterday.end * 1000 <= now.getTime() ? shown('load', yesterday.load.value) : null,
     };
+    return masked ? { ...facts, hidden: true } : facts;
   };
 }
 

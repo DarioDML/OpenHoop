@@ -5,7 +5,9 @@ import Svg, { Circle, Line } from 'react-native-svg';
 import type { AimRange } from '@/data/readinessDerived';
 import { useT } from '@/i18n/useT';
 import { displayLoadRange, formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
+import { termName } from '@/data/termNames';
 import { AppText } from '@/ui/AppText';
+import { HiddenMark } from '@/ui/HiddenMark';
 import { Num } from '@/ui/Num';
 import { useTheme } from '@/ui/theme';
 
@@ -17,6 +19,7 @@ interface Props {
   size?: number;
   numberSize?: number;
   tick?: number | null;
+  hidden?: boolean;
   onExplain?: () => void;
   testID?: string;
 }
@@ -30,7 +33,10 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-export function LoadRing({ value, aim, caption, reason = null, size = 220, numberSize = 88, tick = null, onExplain, testID }: Props): ReactElement {
+export function LoadRing({ value: rawValue, aim: rawAim, caption, reason = null, size = 220, numberSize = 88, tick: rawTick = null, hidden = false, onExplain, testID }: Props): ReactElement {
+  const value = hidden ? null : rawValue;
+  const aim = hidden ? null : rawAim;
+  const tick = hidden ? null : rawTick;
   const { colors } = useTheme();
   const { t, language, reason: reasonLabel } = useT();
   const half = size / 2;
@@ -47,8 +53,9 @@ export function LoadRing({ value, aim, caption, reason = null, size = 220, numbe
   const tickAngle = tick === null ? null : clamp01(tick / max) * 2 * Math.PI - Math.PI / 2;
   const tickInner = ringR - RING_STROKE / 2 - 2;
   const tickOuter = ringR + RING_STROKE / 2 + 2;
-  const a11y =
-    shown === null
+  const a11y = hidden
+    ? t('stealth.hiddenA11y', { label: termName('load', t) })
+    : shown === null
       ? reasonLabel(reason)
       : target === null
         ? t('loadScreen.ring.a11y', { value: shown, max })
@@ -101,7 +108,9 @@ export function LoadRing({ value, aim, caption, reason = null, size = 220, numbe
           />
         )}
       </Svg>
-      {shown === null ? (
+      {hidden ? (
+        <HiddenMark size="large" testID={testID === undefined ? undefined : `${testID}-hidden`} />
+      ) : shown === null ? (
         <AppText variant="label" muted style={{ textAlign: 'center', paddingHorizontal: 36 }}>
           {reasonLabel(reason)}
         </AppText>
@@ -129,7 +138,7 @@ export function LoadRing({ value, aim, caption, reason = null, size = 220, numbe
   return (
     <View testID={testID} style={{ alignItems: 'center' }}>
       {onExplain !== undefined ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={a11y} testID={testID === undefined ? undefined : `${testID}-${value === null ? 'why' : 'open'}`} onPress={onExplain} style={{ minWidth: 44, minHeight: 44 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={a11y} testID={testID === undefined ? undefined : `${testID}-${!hidden && value === null ? 'why' : 'open'}`} onPress={onExplain} style={{ minWidth: 44, minHeight: 44 }}>
           {ring}
         </Pressable>
       ) : (

@@ -21,6 +21,7 @@ import { useExplain, useMissing, type ExplainTarget } from '@/ui/explain/Explain
 import { missingStatus } from '@/ui/explain/whyText';
 import { useGuideTarget } from '@/ui/guide/GuideProvider';
 import type { TourTargetId } from '@/ui/guide/tours';
+import { HiddenMark, useHidden } from '@/ui/HiddenMark';
 import { Ring } from '@/ui/Ring';
 import type { BuildingRing } from '@/ui/ScoreRing';
 import { readinessBand, readinessColor, spacing, useTheme } from '@/ui/theme';
@@ -42,6 +43,7 @@ interface RingProps {
   a11yLabel?: string;
   href: Href;
   size?: number;
+  hidden?: boolean;
   testID: string;
 }
 
@@ -74,6 +76,7 @@ export function HeroRing({
   a11yLabel,
   href,
   size = 104,
+  hidden = false,
   testID,
 }: RingProps) {
   const { colors } = useTheme();
@@ -82,9 +85,11 @@ export function HeroRing({
   const missing = useMissing(explain);
   const text = value === null ? null : formatNumber(value, decimals, language);
   const status = missing === null ? t('why.noNumber') : missingStatus(t, language, missing, 'row');
-  const explainable = building !== null || value === null;
+  const explainable = !hidden && (building !== null || value === null);
   const nightsLeftLabel = building === null ? null : building.left === 1 ? t('readiness.nightsLeftA11yOne') : t('readiness.nightsLeftA11y', { count: building.left });
-  const accessibilityLabel = nightsLeftLabel ?? (text === null ? `${label}: ${status}` : (a11yLabel ?? `${label}: ${text}${percent ? '%' : ''}`));
+  const accessibilityLabel = hidden
+    ? t('stealth.hiddenA11y', { label })
+    : (nightsLeftLabel ?? (text === null ? `${label}: ${status}` : (a11yLabel ?? `${label}: ${text}${percent ? '%' : ''}`)));
   const stroke = strokeOf(size);
   const guideRef = useGuideTarget(testID === undefined ? null : (HERO_TARGET[testID] ?? null));
   return (
@@ -99,12 +104,14 @@ export function HeroRing({
         <Ring
           size={size}
           strokeWidth={stroke}
-          fraction={value === null ? null : value / max}
+          fraction={hidden || value === null ? null : value / max}
           color={building === null ? color : colors.pink}
-          segments={building === null ? null : { count: building.need, filled: building.have }}
-          target={target === null ? null : { from: target.low / max, to: target.high / max, testID: `${testID}-target` }}
-          tickFraction={tick === null ? null : tick / max}>
-          {building !== null ? (
+          segments={hidden || building === null ? null : { count: building.need, filled: building.have }}
+          target={hidden || target === null ? null : { from: target.low / max, to: target.high / max, testID: `${testID}-target` }}
+          tickFraction={hidden || tick === null ? null : tick / max}>
+          {hidden ? (
+            <HiddenMark testID={`${testID}-hidden`} />
+          ) : building !== null ? (
             <View style={{ alignItems: 'center', gap: 2 }}>
               <Num size={Math.round(size * 0.38)} color={colors.pink} maxFontSizeMultiplier={1}>
                 {formatNumber(building.left, 0, language)}
@@ -211,10 +218,11 @@ interface CompactStatProps {
   href: Href;
   explain: ExplainTarget;
   caption?: string | null;
+  hidden?: boolean;
   testID: string;
 }
 
-function CompactStat({ label, value, unit, href, explain, caption = null, testID }: CompactStatProps) {
+function CompactStat({ label, value, unit, href, explain, caption = null, hidden = false, testID }: CompactStatProps) {
   const { t, language } = useT();
   const { why } = useExplain();
   const missing = useMissing(explain);
@@ -224,13 +232,15 @@ function CompactStat({ label, value, unit, href, explain, caption = null, testID
       ref={guideRef}
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() => (value === null ? why(explain) : openTab(href))}
+      accessibilityLabel={hidden ? t('stealth.hiddenA11y', { label }) : label}
+      onPress={() => (!hidden && value === null ? why(explain) : openTab(href))}
       style={{ gap: 2, minHeight: 44, justifyContent: 'center' }}>
       <AppText variant="ringCaption" muted>
         {label}
       </AppText>
-      {value === null ? (
+      {hidden ? (
+        <HiddenMark size="inline" testID={`${testID}-hidden`} />
+      ) : value === null ? (
         <AppText variant="label" muted>
           {missing === null ? t('why.noNumber') : missingStatus(t, language, missing, 'row')}
         </AppText>
@@ -239,7 +249,7 @@ function CompactStat({ label, value, unit, href, explain, caption = null, testID
           {value}
         </Num>
       )}
-      {value === null || caption === null ? null : (
+      {hidden || value === null || caption === null ? null : (
         <AppText variant="ringCaption" muted>
           {caption}
         </AppText>
@@ -252,6 +262,7 @@ function useHeroValues(days: readonly DayRecord[], index: number) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const { userData, cycle } = useAppData();
+  const hides = useHidden();
   const day = days[index];
   const aim = loadTargetsHidden(userData.pregnancyPrefs, cycle) ? null : aimAt(days, index, userData);
   const yesterday = index > 0 ? days[index - 1] : undefined;
@@ -270,6 +281,7 @@ function useHeroValues(days: readonly DayRecord[], index: number) {
   const loadTarget: ExplainTarget = { term: 'load', index, shown: { value: load.value === null ? null : formatLoad(load.value, language), unit: null, reason: load.reason } };
   return {
     day,
+    hidden: { readiness: hides('readiness'), sleep: hides('sleepScore'), load: hides('load') },
     readiness,
     readinessTone: day?.readinessCalibrating ? colors.textMuted : readinessColor(colors, readiness),
     bandLabel: band ? t(`readiness.${band}`) : null,
@@ -321,6 +333,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
             caption={v.bandLabel}
             href={withDay('/readiness', pastDay)}
             size={compactRingSize}
+            hidden={v.hidden.readiness}
           />
           <View style={{ flex: 1, gap: spacing.md }}>
             <CompactStat
@@ -338,6 +351,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
               href={withDay('/training', pastDay)}
               explain={v.loadTarget}
               caption={v.load.soFar ? t('load.soFar') : null}
+              hidden={v.hidden.load}
               testID="stat-load"
             />
             <CompactStat
@@ -346,6 +360,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
               unit="%"
               href={withDay('/sleep', pastDay)}
               explain={v.sleepTarget}
+              hidden={v.hidden.sleep}
               testID="stat-sleep"
             />
           </View>
@@ -369,6 +384,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
           explain={v.sleepTarget}
           href={withDay('/sleep', pastDay)}
           size={ringSize}
+          hidden={v.hidden.sleep}
         />
         <HeroRing
           testID="ring-readiness"
@@ -383,6 +399,7 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
           caption={v.bandLabel}
           href={withDay('/readiness', pastDay)}
           size={ringSize}
+          hidden={v.hidden.readiness}
         />
         <HeroRing
           testID="ring-load"
@@ -398,9 +415,10 @@ export function Hero({ days, index, variant, footnote }: HeroProps) {
           a11yLabel={loadA11y(t, language, v.load, v.loadAim)}
           href={withDay('/training', pastDay)}
           size={ringSize}
+          hidden={v.hidden.load}
         />
       </View>
-      <Footnote text={footnote} tick />
+      <Footnote text={footnote} tick={!(v.hidden.sleep && v.hidden.readiness && v.hidden.load)} />
     </View>
   );
 }

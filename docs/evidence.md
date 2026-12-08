@@ -214,3 +214,9 @@ Stored values that cannot be right are set aside, not used: a workout or activit
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design; no study sets these limits | 2026 | not applicable | own design | not applicable | [`plausibility.ts`](../packages/analytics/src/plausibility.ts) | The limits for setting stored values aside: 24 h per workout or activity, 20 h per sleep period, 25 to 230 bpm per heart-rate summary value |
+
+## Widgets and stealth mode
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`widgetSnapshot.ts`](../apps/mobile/src/lib/widgetSnapshot.ts) | The band battery widget turns its number to the warning colour below 15 % while the band is not charging. Stress on the widget is the latest 5-minute score with its level and the minutes at High that day; steps show the day total with brisk minutes. Stealth mode only hides values on screen, on widgets and in the morning digest; nothing is computed differently and nothing stops being recorded. |

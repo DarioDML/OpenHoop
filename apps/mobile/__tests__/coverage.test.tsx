@@ -705,7 +705,7 @@ describe('section 3: every old route still opens', () => {
 describe('section 4: every setting is reachable', () => {
   const rows = section(4);
 
-  it('covers all 78 rows', () => {
+  it('covers all 79 rows', () => {
     expect([...new Set(SETTINGS_CHECKLIST.map(([row]) => row))]).toEqual(rows.map((row) => Number(row[0])));
   });
 

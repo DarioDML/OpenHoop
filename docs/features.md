@@ -65,7 +65,8 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Strava upload through your own API application
 - Export of the whole database and one CSV file per table; import of the official app's export for comparison
 - Your days as one JSON file on a computer, [for your own AI assistant](ai-assistant.md)
-- Home-screen widgets on Android and iPhone
+- Home-screen widgets on Android and iPhone: the scores, and small single widgets for band battery, Stress and steps
+- Stealth mode: hide the scores you pick (Readiness, Sleep score, Load, Stress) on Today, in briefs, on score pages, on widgets and in the morning digest; recording and storage carry on
 
 ## Languages
 

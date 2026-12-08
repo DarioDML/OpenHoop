@@ -5,6 +5,7 @@ import { formatNumber } from '@/lib/format';
 import { useT } from '@/i18n/useT';
 
 import { AppText } from './AppText';
+import { HiddenMark } from './HiddenMark';
 import { Num } from './Num';
 import { Ring } from './Ring';
 import { useTheme } from './theme';
@@ -35,6 +36,7 @@ interface Props {
   tickValue?: number | null;
   scale?: string;
   building?: BuildingRing | null;
+  hidden?: boolean;
   onExplain?: () => void;
   testID?: string;
 }
@@ -58,6 +60,7 @@ export function ScoreRing({
   tickValue = null,
   scale,
   building = null,
+  hidden = false,
   onExplain,
   testID,
 }: Props) {
@@ -71,11 +74,15 @@ export function ScoreRing({
     <Ring
       size={size}
       strokeWidth={strokeWidth}
-      fraction={value === null ? null : value / max}
+      fraction={hidden || value === null ? null : value / max}
       color={building === null ? arcColor : colors.pink}
-      segments={building === null ? null : { count: building.need, filled: building.have }}
-      tickFraction={tickValue === null ? null : tickValue / max}>
-      {building !== null ? (
+      segments={hidden || building === null ? null : { count: building.need, filled: building.have }}
+      tickFraction={hidden || tickValue === null ? null : tickValue / max}>
+      {hidden ? (
+        <View accessible accessibilityLabel={t('stealth.hiddenA11y', { label })}>
+          <HiddenMark size="large" testID={testID ? `${testID}-hidden` : undefined} />
+        </View>
+      ) : building !== null ? (
         <View
           style={{ alignItems: 'center', gap: 2 }}
           accessible
@@ -113,7 +120,7 @@ export function ScoreRing({
   return (
     <View style={{ alignItems: 'center', gap: 10 }} testID={testID}>
       {onExplain !== undefined ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={missing ? undefined : `${label} ${formatNumber(value, decimals, language)}${scale === undefined ? (unit ?? '') : ` ${scale}`}`} testID={testID ? `${testID}-${missing ? 'why' : 'open'}` : undefined} onPress={onExplain} style={{ minWidth: 44, minHeight: 44 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={hidden ? t('stealth.hiddenA11y', { label }) : missing ? undefined : `${label} ${formatNumber(value, decimals, language)}${scale === undefined ? (unit ?? '') : ` ${scale}`}`} testID={testID ? `${testID}-${missing ? 'why' : 'open'}` : undefined} onPress={onExplain} style={{ minWidth: 44, minHeight: 44 }}>
           {ring}
         </Pressable>
       ) : (

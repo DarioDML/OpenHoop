@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
+import { termName } from '@/data/termNames';
 import { STRESS_HOURS, hourTicks, latestStressDayIndex, recentStress, stressForDay, stressHours, stressTimeline, type StressHour } from '@/data/stressDerived';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
@@ -12,6 +13,7 @@ import { useDayIndexOr } from '@/ui/daily/useDayParam';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { SemiGauge } from '@/ui/Gauge';
 import { HealthPage } from '@/ui/health/HealthPage';
+import { HiddenMark, useHidden } from '@/ui/HiddenMark';
 import { StressLevels, stressColor } from '@/ui/health/StressLevels';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
@@ -88,13 +90,14 @@ export default function StressScreen() {
   const [index, setIndex] = useState<number>(opened);
   const day = days[index];
   const view = stressForDay(day);
+  const hidden = useHidden()('stress');
   const timeline = day ? stressTimeline(view.windows, day.start, day.end) : [];
   const recent = recentStress(days, index);
   const hours = day && view.latest ? stressHours(recent.windows, view.latest.t, day.tzOffsetS, STRESS_HOURS, recent.spans) : [];
   const hasPrev = index > 0;
   const hasNext = index < days.length - 1;
   const gaugeSize = Math.min(300, width - gutter * 2 - 40);
-  const fraction = view.latest === null ? null : Math.min(view.latest.score, SCALE_MAX) / SCALE_MAX;
+  const fraction = hidden || view.latest === null ? null : Math.min(view.latest.score, SCALE_MAX) / SCALE_MAX;
   const levelColor = view.latest === null ? colors.textMuted : stressColor(colors, view.latest.level);
 
   return (
@@ -132,9 +135,11 @@ export default function StressScreen() {
             stroke={16}
             progress={fraction === null ? null : { to: fraction, color: levelColor }}
             marker={fraction}
-            accessibilityLabel={view.latest === null ? undefined : `${t(`stress.level.${view.latest.level}`)}, ${t('stress.score', { score: formatNumber(view.latest.score, 1, language) })}`}
+            accessibilityLabel={hidden ? t('stealth.hiddenA11y', { label: termName('stress', t) }) : view.latest === null ? undefined : `${t(`stress.level.${view.latest.level}`)}, ${t('stress.score', { score: formatNumber(view.latest.score, 1, language) })}`}
             testID="stress-gauge">
-            {view.latest ? (
+            {hidden ? (
+              <HiddenMark size="large" testID="stress-hidden" />
+            ) : view.latest ? (
               <View style={{ alignItems: 'center' }}>
                 <Num size={72} testID="stress-score">
                   {formatNumber(view.latest.score, 1, language)}
@@ -149,7 +154,7 @@ export default function StressScreen() {
               </AppText>
             )}
           </SemiGauge>
-          {view.latest && day ? (
+          {!hidden && view.latest && day ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
               <Chip label={t('stress.estimate')} tone="purple" small />
               <AppText variant="label" muted numeric testID="stress-latest-time" style={{ textAlign: 'center' }}>

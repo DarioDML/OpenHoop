@@ -46,6 +46,7 @@ import { useExplain, type ExplainTarget } from '@/ui/explain/ExplainProvider';
 import { Num } from '@/ui/Num';
 import { PARITY } from '@/ui/parity';
 import { RingTickLine, ScoreRing } from '@/ui/ScoreRing';
+import { useHidden } from '@/ui/HiddenMark';
 import { SleepTimeline } from '@/ui/SleepTimeline';
 import { SleepAsideRows } from '@/ui/setAside/SetAsideRows';
 import { StageCard } from '@/ui/StageCard';
@@ -102,6 +103,7 @@ export function SleepDayHero({ day, index }: { day: DayRecord; index: number }):
   const { detail } = useExplain();
   const { colors } = useTheme();
   const { days } = useAppData();
+  const hidden = useHidden()('sleepScore');
   const { sleep } = day;
   const night = mainNightSpan(day);
   const need = sleep.need.value;
@@ -133,6 +135,7 @@ export function SleepDayHero({ day, index }: { day: DayRecord; index: number }):
           scale={t('ring.ofMax', { max: 100 })}
           tickValue={yesterday}
           showLabel={false}
+          hidden={hidden}
           onExplain={() => detail(target)}
         />
       </GuideTarget>
@@ -159,7 +162,7 @@ export function SleepDayHero({ day, index }: { day: DayRecord; index: number }):
           {gapLine}
         </AppText>
       )}
-      <RingTickLine value={yesterday} past={index !== days.length - 1} testID="sleep-tick" />
+      <RingTickLine value={hidden ? null : yesterday} past={index !== days.length - 1} testID="sleep-tick" />
     </View>
   );
 }

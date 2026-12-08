@@ -25,6 +25,7 @@ import { MetricName } from '@/ui/explain/MetricName';
 import { LevelNote } from '@/ui/LevelNote';
 import { BuzzSwitches } from '@/ui/load/BuzzSwitches';
 import { LoadRing } from '@/ui/load/LoadRing';
+import { useHidden } from '@/ui/HiddenMark';
 import { pastAdviceText } from '@/ui/load/ReadyCard';
 import { TargetPill } from '@/ui/load/TargetPill';
 import { useLoadToday } from '@/ui/load/useLoadToday';
@@ -93,6 +94,7 @@ export default function LoadTargetScreen() {
   const { day, isLatest } = useViewRange({ ranges: RANGES, defaultRange: 'day' });
   const dayIndex = indexOfDay(days, day);
   const today = useLoadToday(dayIndex === -1 ? days.length : dayIndex);
+  const loadHidden = useHidden()('load');
   if (today === null) return <NoDataScreen title={t('loadx.target.screen')} />;
 
   const calendarToday = today.isToday;
@@ -133,7 +135,7 @@ export default function LoadTargetScreen() {
           <TopBar title={t('loadx.target.screen')} />
           <RangeBar ranges={RANGES} defaultRange="day" />
           <View style={{ alignItems: 'center', gap: 14 }}>
-            <LoadRing testID="target-ring" value={today.value} aim={today.aim} caption={caption} reason={today.reason} numberSize={100} />
+            <LoadRing testID="target-ring" value={today.value} aim={today.aim} caption={caption} reason={today.reason} numberSize={100} hidden={loadHidden} />
             <TargetPill view={view} hidden={today.targetsHidden} past={!calendarToday} testID="target-pill" />
           </View>
         </>

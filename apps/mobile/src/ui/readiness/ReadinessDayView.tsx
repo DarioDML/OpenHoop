@@ -35,6 +35,7 @@ import { HrvTrendCard } from '@/ui/readiness/HrvTrendCard';
 import { LoadTargetCard } from '@/ui/readiness/LoadTargetCard';
 import { UnusualNightCard } from '@/ui/readiness/UnusualNightCard';
 import { RingTickLine, ScoreRing, type BuildingRing } from '@/ui/ScoreRing';
+import { useHidden } from '@/ui/HiddenMark';
 import { ReadinessScale } from '@/ui/readiness/ReadinessScale';
 import { Sheet } from '@/ui/Sheet';
 import { SignedBar } from '@/ui/SignedBar';
@@ -69,6 +70,7 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
   const { t, language } = useT();
   const { colors } = useTheme();
   const explain = useExplain();
+  const hidden = useHidden()('readiness');
   const day = days[index];
   if (day === undefined) return null;
   const visible = visibleReadiness(day);
@@ -76,7 +78,7 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
   const progress = buildingProgress('readiness', days, index);
   const building: BuildingRing | null = progress === null ? null : { left: remaining(progress), have: progress.have, need: progress.need };
   const band = readinessBand(value);
-  const verdict = building === null ? readinessVerdict(value, day.readinessContributions, isOwnRange(day)) : null;
+  const verdict = hidden ? null : building === null ? readinessVerdict(value, day.readinessContributions, isOwnRange(day)) : null;
   const previous = index > 0 ? days[index - 1] : undefined;
   const yesterday = previous === undefined ? null : visibleReadiness(previous).value;
   const target = readinessTarget(day, index, language);
@@ -104,8 +106,9 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
         tickValue={yesterday}
         numberSize={88}
         showLabel={false}
+        hidden={hidden}
       />
-      {band === null || day.readinessCalibrating ? null : (
+      {hidden || band === null || day.readinessCalibrating ? null : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('made.open', { name: `${termName('readiness', t)}, ${t(`readiness.${band}`)}` })}
@@ -118,13 +121,13 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
           <Icon name="chevronRight" size={16} color={colors.textMuted} />
         </Pressable>
       )}
-      {value === null || !isOwnRange(day) ? null : (
+      {hidden || value === null || !isOwnRange(day) ? null : (
         <AppText variant="cardTitle" testID="readiness-usual">
           {t('ring.usualReadiness')}
         </AppText>
       )}
-      <RingTickLine value={yesterday} past={index !== days.length - 1} testID="readiness-tick" />
-      {value === null ? null : <ReadinessScale value={value} />}
+      <RingTickLine value={hidden ? null : yesterday} past={index !== days.length - 1} testID="readiness-tick" />
+      {hidden || value === null ? null : <ReadinessScale value={value} />}
       {verdictText === null ? null : (
         <AppText variant="body" soft style={{ textAlign: 'center', maxWidth: 340 }} testID="readiness-verdict">
           {verdictText}
