@@ -37,9 +37,9 @@ describe('day dose', () => {
   });
 
   it('dayDose keeps growing where Load stops at 21', () => {
-    const hard = dayDose(steady(1440, 200), 55, 185);
-    const harder = dayDose(steady(1440, 210), 55, 185);
-    const load = dayLoad(steady(1440, 210), 55, 185);
+    const hard = dayDose(steady(1440, 175), 55, 185);
+    const harder = dayDose(steady(1440, 187), 55, 185);
+    const load = dayLoad(steady(1440, 187), 55, 185);
     expect(load).toMatchObject({ ok: true, value: LOAD_MAX });
     if (!hard.ok || !harder.ok) throw new Error('expected doses');
     expect(harder.value).toBeGreaterThan(hard.value);

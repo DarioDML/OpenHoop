@@ -7,7 +7,13 @@ import {
   formatPace,
   haversineM,
   markerStepM,
+  MAX_FIX_AGE_MS,
+  MAX_SPEED_DT_S,
   maxSpeedFor,
+  MIN_DISPLAY_SPEED_MPS,
+  rollingPaceSecondsPerKm,
+  rollingSpeedMps,
+  ROLLING_SPEED_WINDOW_MS,
   paceSecondsPerKm,
   routeStats,
   SEGMENT_GAP_MS,
@@ -81,6 +87,56 @@ describe('pace and speed', () => {
   });
 });
 
+describe('rolling speed and pace', () => {
+  it('averages the last ten seconds of the newest segment', () => {
+    const points = line(30, 4, 2000);
+    expect(ROLLING_SPEED_WINDOW_MS).toBe(10_000);
+    expect(rollingSpeedMps(points)).toBeCloseTo(2, 6);
+    expect(rollingPaceSecondsPerKm(points)).toBeCloseTo(500, 3);
+  });
+
+  it('follows a change of speed within the window instead of the whole route', () => {
+    const slow = line(20, 2, 2000);
+    const lastSlow = slow[slow.length - 1];
+    if (lastSlow === undefined) throw new Error('route');
+    const fast = Array.from({ length: 10 }, (_, i) => ({ ...lastSlow, tMs: lastSlow.tMs + (i + 1) * 2000, lat: lastSlow.lat + ((i + 1) * 8) / M_PER_DEG_LAT }));
+    expect(rollingSpeedMps([...slow, ...fast])).toBeCloseTo(4, 6);
+  });
+
+  it('caps each step at three seconds so a late fix cannot hide speed', () => {
+    expect(MAX_SPEED_DT_S).toBe(3);
+    const points = line(3, 30, 6000);
+    expect(rollingSpeedMps(points)).toBeCloseTo(10, 6);
+  });
+
+  it('ignores earlier segments', () => {
+    const points = line(10, 10, 2000, (i) => ({ segment: i < 8 ? 0 : 1 }));
+    expect(rollingSpeedMps(points)).toBeCloseTo(5, 6);
+    expect(rollingSpeedMps(line(6, 10, 2000, (i) => ({ segment: i })))).toBeNull();
+  });
+
+  it('returns nothing when standing still, empty or when the last fix is too old', () => {
+    expect(rollingSpeedMps([])).toBeNull();
+    expect(rollingSpeedMps(line(1, 10, 2000))).toBeNull();
+    expect(MIN_DISPLAY_SPEED_MPS).toBe(0.3);
+    expect(rollingSpeedMps(line(10, 0.4, 2000))).toBeNull();
+    expect(rollingPaceSecondsPerKm(line(10, 0.4, 2000))).toBeNull();
+    const points = line(10, 10, 2000);
+    const last = points[points.length - 1];
+    if (last === undefined) throw new Error('route');
+    expect(rollingSpeedMps(points, last.tMs + 4000)).toBeCloseTo(5, 6);
+    expect(rollingSpeedMps(points, last.tMs + ROLLING_SPEED_WINDOW_MS + 1)).toBeNull();
+    expect(rollingSpeedMps(points, last.tMs - 60_000)).toBeCloseTo(5, 6);
+  });
+
+  it('skips pairs without a time step', () => {
+    const points = line(4, 10, 2000);
+    const last = points[points.length - 1];
+    if (last === undefined) throw new Error('route');
+    expect(rollingSpeedMps([...points, { ...last }])).toBeCloseTo(5, 6);
+  });
+});
+
 describe('bad fixes', () => {
   it('drops invalid, inaccurate, stale and impossible fixes', () => {
     const last = toPoint(null, fix(0), 0);
@@ -95,6 +151,18 @@ describe('bad fixes', () => {
     expect(checkFix(last, fix(1, { lat: LAT + 100 / M_PER_DEG_LAT }), max, 0)).toBe('too-fast');
     expect(checkFix(last, fix(1, { lat: LAT + 0.5 / M_PER_DEG_LAT }), max, 0)).toBe('still');
     expect(checkFix(last, fix(1), max, 0)).toBe('ok');
+  });
+
+  it('rejects fixes older or newer than the freshness limit when the clock is given', () => {
+    const max = maxSpeedFor('running');
+    const f = fix(0);
+    expect(MAX_FIX_AGE_MS).toBe(10_000);
+    expect(checkFix(null, f, max, 0, T0 + MAX_FIX_AGE_MS)).toBe('ok');
+    expect(checkFix(null, f, max, 0, T0 + MAX_FIX_AGE_MS + 1)).toBe('stale');
+    expect(checkFix(null, f, max, 0, T0 - MAX_FIX_AGE_MS - 1)).toBe('stale');
+    expect(checkFix(null, f, max, 0)).toBe('ok');
+    expect(checkFix(null, f, max, 0, Number.NaN)).toBe('ok');
+    expect(checkFix(null, fix(0, { accuracyM: 80 }), max, 0, T0 + 60_000)).toBe('inaccurate');
   });
 
   it('allows a jump after a pause or a long gap and starts a new segment', () => {

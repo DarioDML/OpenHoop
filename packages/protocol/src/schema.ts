@@ -120,7 +120,7 @@ function ownPayload(source: { length: number; revision: number; fields: readonly
 
 export const schema = {
   gatt: schemaJson.gatt,
-  commandNames: stringTable(schemaJson.commands),
+  commandNames: new Map([...stringTable(schemaJson.commands), ...stringTable(schemaJson.owner_supplied_commands.names)]),
   destructive: schemaJson.commands.destructive,
   packetTypes: stringTable(schemaJson.packet_types),
   events: stringTable(schemaJson.events),

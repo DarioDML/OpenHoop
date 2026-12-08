@@ -1,4 +1,4 @@
-import { CANDIDATE_ALGO } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO } from '@openhoop/analytics';
 
 import {
   activeLoadReference,
@@ -147,6 +147,8 @@ describe('the load reference with the chosen maximum', () => {
     expect(activeLoadReference(days, profile, observed, {}, at, 2026).max).toBeCloseTo(180, 9);
     expect(activeLoadReference(days, profile, observed, { maxHr: CANDIDATE_ALGO.maxHr }, at, 2026).max).toBe(191);
     expect(activeLoadReference(days, profile, null, { maxHr: CANDIDATE_ALGO.maxHr }, at, 2026).max).toBeCloseTo(180, 9);
+    expect(activeLoadReference(days, profile, null, {}, at, 2026).loadAlgo).toBe(ALGO.load);
+    expect(activeLoadReference(days, profile, null, { load: CANDIDATE_ALGO.load }, at, 2026).loadAlgo).toBe(CANDIDATE_ALGO.load);
   });
 
   it('keeps an explicit profile maximum and the resting heart rate', () => {

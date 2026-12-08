@@ -168,6 +168,7 @@ describe('live GPS activity', () => {
     const route = draft?.route ?? [];
     expect(route).toHaveLength(40);
     expect(route.every((p) => p.segment === 0 && p.accuracyM === 5)).toBe(true);
+    expect(route.map((p) => Math.round((p.lat - LAT) * M_PER_DEG))).toEqual(Array.from({ length: 40 }, (_, i) => i * 10));
     expect(await screen.findByTestId('gps-saved')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('gps-view'));
     expect(router.replace).toHaveBeenCalledWith({ pathname: '/activity/details', params: { id: '42' } });
@@ -226,6 +227,38 @@ describe('live GPS activity', () => {
     }
     expect(screen.getAllByText(/^km \d$/).map((node) => node.props.children)).toEqual(['km 2', 'km 1']);
   }, 30_000);
+
+  it('shows the current pace next to the average and skips stale fixes', async () => {
+    let nowMs = FIXTURE_NOW.getTime();
+    jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    mockParams = { type: 'running', start: '1' };
+    await render(withAppData(<GpsActivityScreen />));
+    await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
+    expect(screen.getByTestId('gps-current')).toHaveTextContent(/Current pace.*No recent movement/);
+    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/Average pace/);
+    for (let i = 0; i < 30; i++) {
+      nowMs += 2000;
+      await act(async () => mockOnLocation?.(location(nowMs, i * 8)));
+    }
+    expect(screen.getByTestId('gps-current')).toHaveTextContent(/Current pace\s*4:\d\d\s*\/km/);
+    nowMs += 30_000;
+    await act(async () => mockOnLocation?.(location(nowMs - 20_000, 400)));
+    expect(screen.getByTestId('gps-skipped')).toHaveTextContent('1 unreliable GPS fixes skipped');
+  });
+
+  it('shows current speed for a ride', async () => {
+    let nowMs = FIXTURE_NOW.getTime();
+    jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    mockParams = { type: 'cycling', start: '1' };
+    await render(withAppData(<GpsActivityScreen />, 'nl'));
+    await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
+    for (let i = 0; i < 20; i++) {
+      nowMs += 2000;
+      await act(async () => mockOnLocation?.(location(nowMs, i * 12)));
+    }
+    expect(screen.getByTestId('gps-current')).toHaveTextContent(/Huidige snelheid\s*2\d,\d\s*km\/u?h/);
+    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/Gemiddelde snelheid/);
+  });
 
   it('starts a new segment after a pause and ignores fixes while paused', async () => {
     let nowMs = FIXTURE_NOW.getTime();

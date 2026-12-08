@@ -15,6 +15,8 @@ import {
   markerStepM,
   MIN_PACE_DISTANCE_M,
   paceSecondsPerKm,
+  rollingPaceSecondsPerKm,
+  rollingSpeedMps,
   routeSplits,
   speedKmh,
   usesPace,
@@ -73,7 +75,7 @@ export default function GpsActivityScreen() {
   const { session, save, running, hud, heartRate, now } = recording;
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
 
-  const { points, progress } = gps;
+  const { smoothedPoints: points, progress } = gps;
   const { shown, lastSplits } = useMemo(
     () => ({
       shown: visibleRoute([...points], userData.hideRouteEnds ? HIDDEN_ZONE_M : 0, 0, markerStepM(progress.distanceM, units)),
@@ -122,6 +124,15 @@ export default function GpsActivityScreen() {
   const paceSeconds = paceSecondsPerKm(progress.distanceM, hud.activeS);
   const speed = speedKmh(progress.distanceM, hud.activeS);
   const paceValue: Measure | null = pace ? (paceSeconds === null ? null : formatPace(paceSeconds, units)) : speed === null ? null : formatSpeed(speed, units, language);
+  const currentPaceSeconds = running ? rollingPaceSecondsPerKm(points, now * 1000) : null;
+  const currentSpeedMps = running ? rollingSpeedMps(points, now * 1000) : null;
+  const currentValue: Measure | null = pace
+    ? currentPaceSeconds === null
+      ? null
+      : formatPace(currentPaceSeconds, units)
+    : currentSpeedMps === null
+      ? null
+      : formatSpeed(currentSpeedMps * 3.6, units, language);
   const needs = formatShortDistance(MIN_PACE_DISTANCE_M, units, language);
   const distance = formatDistance(progress.distanceM, units, language, 2);
   const signal = gpsSignal(gps.state === 'recording', progress.accuracyM);
@@ -227,16 +238,25 @@ export default function GpsActivityScreen() {
               <View style={{ flexDirection: 'row', gap: spacing.md }}>
                 <BigStat label={t('route.distance')} value={distance.value} unit={distance.unit} testID="gps-distance" />
                 <BigStat
-                  label={t(pace ? 'route.pace' : 'route.speed')}
+                  label={session.phase === 'paused' ? t('activity.live.paused') : t('activity.live.elapsed')}
+                  value={formatElapsed(hud.activeS)}
+                  testID="gps-elapsed"
+                />
+              </View>
+              <View style={{ flexDirection: 'row', gap: spacing.md }}>
+                <BigStat
+                  label={t(pace ? 'route.currentPace' : 'route.currentSpeed')}
+                  value={currentValue === null ? t('route.currentNone') : currentValue.value}
+                  unit={currentValue?.unit}
+                  note={currentValue === null}
+                  testID="gps-current"
+                />
+                <BigStat
+                  label={t(pace ? 'route.averagePace' : 'route.averageSpeed')}
                   value={paceValue === null ? t('route.needsDistanceUnit', { distance: `${needs.value} ${needs.unit}` }) : paceValue.value}
                   unit={paceValue?.unit}
                   note={paceValue === null}
                   testID="gps-pace"
-                />
-                <BigStat
-                  label={session.phase === 'paused' ? t('activity.live.paused') : t('activity.live.elapsed')}
-                  value={formatElapsed(hud.activeS)}
-                  testID="gps-elapsed"
                 />
               </View>
 

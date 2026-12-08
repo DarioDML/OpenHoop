@@ -33,11 +33,12 @@ const TINT: Readonly<Record<CandidateMetric, Tint>> = {
   readiness: 'recovery',
   sleepScore: 'sleep',
   maxHr: 'load',
+  load: 'load',
 };
 
 const RECENT_NIGHTS = 7;
 
-const FEEDS_THE_PLAN: readonly CandidateMetric[] = ['hrv', 'restingHr', 'readiness', 'sleepScore', 'maxHr'];
+const FEEDS_THE_PLAN: readonly CandidateMetric[] = ['hrv', 'restingHr', 'readiness', 'sleepScore', 'maxHr', 'load'];
 
 function OptionCard({ option, selected, onPress }: { option: CalculationOption; selected: boolean; onPress: () => void }): ReactElement {
   const { t } = useT();

@@ -109,7 +109,33 @@ export {
   restingKcalPerDay,
 } from './energy';
 export type { ActiveHrBin, ActiveMinutes, BodyProfile, EnergyEstimate, EnergySex } from './energy';
-export { LOAD_MAX, LOAD_MIN_VALID_MINUTES, dayDose, dayLoad, loadFromSum, loadSum, sumFromLoad } from './load';
+export {
+  DSE_LOAD_MODEL,
+  LOAD_HR_HEADROOM_BPM,
+  LOAD_MAX,
+  LOAD_MIN_VALID_MINUTES,
+  LOAD_MODELS,
+  SIGMOID_LOAD_DOSE_DIVISOR,
+  SIGMOID_LOAD_K,
+  SIGMOID_LOAD_MODEL,
+  SIGMOID_LOAD_PEAK_RATE,
+  SIGMOID_LOAD_RESERVE_FLOOR,
+  SIGMOID_LOAD_WIDTH,
+  dayDose,
+  dayLoad,
+  defaultScaleDose,
+  doseFromSigmoidLoad,
+  loadFromSum,
+  loadModelFor,
+  loadSum,
+  minuteLoadTerm,
+  sigmoidLoadFromDose,
+  sigmoidLoadRate,
+  sigmoidMinuteDose,
+  sigmoidReserve,
+  sumFromLoad,
+} from './load';
+export type { LoadModel, LoadSum } from './load';
 export {
   LOAD_TREND_BAND,
   LOAD_TREND_FATIGUE_DAYS,
