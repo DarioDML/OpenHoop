@@ -1,10 +1,22 @@
 import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { parseNotificationState, serializeNotificationState } from '@/data/notificationState';
-import { defaultStealthMode, hiddenMetrics, isHidden, parseStealthMode, withMetricHidden, withStealthEnabled } from '@/data/stealth';
+import {
+  decodeHidden,
+  defaultStealthMode,
+  encodeHidden,
+  hiddenMetrics,
+  isHidden,
+  nativeHiddenMetrics,
+  parseNativeStealth,
+  parseStealthMode,
+  reconcileStealth,
+  withMetricHidden,
+  withStealthEnabled,
+} from '@/data/stealth';
 import { defaultUserData, parseUserData, serializeUserData } from '@/data/userData';
 import { translate } from '@/i18n';
-import { digestFacts, maskDigest } from '@/lib/notificationPlan';
+import { digestFacts, maskDigest, shownGoalFacts } from '@/lib/notificationPlan';
 import { alertText } from '@/lib/notificationText';
 import { briefLines, briefSummary, morningPlan, morningQuestion } from '@/ui/daily/briefText';
 
@@ -15,43 +27,112 @@ const index = days.length - 1;
 const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params);
 
 describe('stealth mode settings', () => {
+  const off = { enabled: false, hidden: [], changedAt: 0 };
+
   it('is off with nothing hidden by default and for settings saved before it existed', () => {
-    expect(defaultStealthMode()).toEqual({ enabled: false, hidden: [] });
-    expect(defaultUserData().stealthMode).toEqual({ enabled: false, hidden: [] });
-    expect(parseUserData('{}').stealthMode).toEqual({ enabled: false, hidden: [] });
-    expect(parseUserData(JSON.stringify({ widgetValues: false })).stealthMode).toEqual({ enabled: false, hidden: [] });
+    expect(defaultStealthMode()).toEqual(off);
+    expect(defaultUserData().stealthMode).toEqual(off);
+    expect(parseUserData('{}').stealthMode).toEqual(off);
+    expect(parseUserData(JSON.stringify({ widgetValues: false })).stealthMode).toEqual(off);
+    expect(parseStealthMode({ enabled: true, hidden: ['load'] })).toEqual({ enabled: true, hidden: ['load'], changedAt: 0 });
   });
 
   it('keeps only known scores, once each, in a fixed order', () => {
-    expect(parseStealthMode({ enabled: true, hidden: ['stress', 'hrv', 'readiness', 'stress', 3] })).toEqual({ enabled: true, hidden: ['readiness', 'stress'] });
-    expect(parseStealthMode({ enabled: 'yes', hidden: 'readiness' })).toEqual({ enabled: false, hidden: [] });
-    expect(parseStealthMode(null)).toEqual({ enabled: false, hidden: [] });
-    expect(parseStealthMode([true])).toEqual({ enabled: false, hidden: [] });
+    expect(parseStealthMode({ enabled: true, hidden: ['stress', 'hrv', 'readiness', 'stress', 3], changedAt: 1_000 })).toEqual({ enabled: true, hidden: ['readiness', 'stress'], changedAt: 1_000 });
+    expect(parseStealthMode({ enabled: 'yes', hidden: 'readiness', changedAt: -5 })).toEqual(off);
+    expect(parseStealthMode({ enabled: false, hidden: [], changedAt: 'soon' })).toEqual(off);
+    expect(parseStealthMode(null)).toEqual(off);
+    expect(parseStealthMode([true])).toEqual(off);
   });
 
   it('round-trips through the stored user data', () => {
-    const data = { ...defaultUserData(), stealthMode: { enabled: true, hidden: ['load' as const, 'sleepScore' as const] } };
-    expect(parseUserData(serializeUserData(data)).stealthMode).toEqual({ enabled: true, hidden: ['load', 'sleepScore'] });
+    const data = { ...defaultUserData(), stealthMode: { enabled: true, hidden: ['load' as const, 'sleepScore' as const], changedAt: 2_000 } };
+    expect(parseUserData(serializeUserData(data)).stealthMode).toEqual({ enabled: true, hidden: ['load', 'sleepScore'], changedAt: 2_000 });
   });
 
   it('hides nothing while off, even with scores picked', () => {
-    const mode = { enabled: false, hidden: ['readiness' as const] };
+    const mode = { enabled: false, hidden: ['readiness' as const], changedAt: 0 };
     expect(hiddenMetrics(mode)).toEqual([]);
     expect(isHidden(mode, 'readiness')).toBe(false);
     expect(isHidden({ ...mode, enabled: true }, 'readiness')).toBe(true);
     expect(isHidden({ ...mode, enabled: true }, 'load')).toBe(false);
   });
 
-  it('hides every score when turned on with nothing picked, and keeps the picks when turned off', () => {
-    const on = withStealthEnabled(defaultStealthMode(), true);
-    expect(on).toEqual({ enabled: true, hidden: ['readiness', 'load', 'sleepScore', 'stress'] });
-    const fewer = withMetricHidden(on, 'load', false);
-    expect(fewer.hidden).toEqual(['readiness', 'sleepScore', 'stress']);
-    const off = withStealthEnabled(fewer, false);
-    expect(off).toEqual({ enabled: false, hidden: ['readiness', 'sleepScore', 'stress'] });
-    expect(withStealthEnabled(off, true).hidden).toEqual(['readiness', 'sleepScore', 'stress']);
-    expect(withMetricHidden(off, 'load', true).hidden).toEqual(['readiness', 'load', 'sleepScore', 'stress']);
-    expect(withMetricHidden(off, 'load', true).enabled).toBe(false);
+  it('hides every score when turned on with nothing picked, keeps the picks when turned off and stamps each change', () => {
+    const on = withStealthEnabled(defaultStealthMode(), true, 100);
+    expect(on).toEqual({ enabled: true, hidden: ['readiness', 'load', 'sleepScore', 'stress'], changedAt: 100 });
+    const fewer = withMetricHidden(on, 'load', false, 200);
+    expect(fewer).toEqual({ enabled: true, hidden: ['readiness', 'sleepScore', 'stress'], changedAt: 200 });
+    const turnedOff = withStealthEnabled(fewer, false, 300);
+    expect(turnedOff).toEqual({ enabled: false, hidden: ['readiness', 'sleepScore', 'stress'], changedAt: 300 });
+    expect(withStealthEnabled(turnedOff, true, 400).hidden).toEqual(['readiness', 'sleepScore', 'stress']);
+    expect(withMetricHidden(turnedOff, 'load', true, 500).hidden).toEqual(['readiness', 'load', 'sleepScore', 'stress']);
+    expect(withMetricHidden(turnedOff, 'load', true, 500).enabled).toBe(false);
+  });
+});
+
+describe('stealth mode from the quick settings tile and the icon shortcut', () => {
+  const app = { enabled: false, hidden: ['readiness' as const], changedAt: 1_000 };
+
+  it('reads only well-formed native state', () => {
+    expect(parseNativeStealth({ enabled: true, changedAt: 5, hidden: 'load' })).toEqual({ enabled: true, changedAt: 5, hidden: 'load' });
+    expect(parseNativeStealth(null)).toBeNull();
+    expect(parseNativeStealth({ enabled: 'yes', changedAt: 5, hidden: '' })).toBeNull();
+    expect(parseNativeStealth({ enabled: true, changedAt: Number.NaN, hidden: '' })).toBeNull();
+    expect(parseNativeStealth({ enabled: true, changedAt: -1, hidden: '' })).toBeNull();
+    expect(parseNativeStealth({ enabled: true, changedAt: 5 })).toBeNull();
+  });
+
+  it('encodes the picked scores for the native side and ignores anything unknown on the way back', () => {
+    expect(encodeHidden(['stress', 'readiness'])).toBe('readiness,stress');
+    expect(decodeHidden('stress,hrv,,readiness')).toEqual(['readiness', 'stress']);
+    expect(decodeHidden('')).toEqual([]);
+  });
+
+  it('copies the app state to the native side the first time', () => {
+    expect(reconcileStealth(app, null)).toEqual({ app: null, native: { enabled: false, changedAt: 1_000, hidden: 'readiness' } });
+  });
+
+  it('does nothing when both sides agree', () => {
+    expect(reconcileStealth(app, { enabled: false, changedAt: 1_000, hidden: 'readiness' })).toEqual({ app: null, native: null });
+  });
+
+  it('takes a newer flip from the tile and keeps the picked scores', () => {
+    const result = reconcileStealth(app, { enabled: true, changedAt: 2_000, hidden: 'readiness' });
+    expect(result).toEqual({ app: { enabled: true, hidden: ['readiness'], changedAt: 2_000 }, native: null });
+  });
+
+  it('picks every score when the tile turns it on with nothing picked, and tells the native side', () => {
+    const empty = { enabled: false, hidden: [], changedAt: 1_000 };
+    const result = reconcileStealth(empty, { enabled: true, changedAt: 2_000, hidden: '' });
+    expect(result.app).toEqual({ enabled: true, hidden: ['readiness', 'load', 'sleepScore', 'stress'], changedAt: 2_000 });
+    expect(result.native).toEqual({ enabled: true, changedAt: 2_000, hidden: 'readiness,load,sleepScore,stress' });
+  });
+
+  it('pushes a newer change made in the app', () => {
+    const newer = { enabled: true, hidden: ['load' as const], changedAt: 3_000 };
+    expect(reconcileStealth(newer, { enabled: false, changedAt: 2_000, hidden: 'readiness' })).toEqual({ app: null, native: { enabled: true, changedAt: 3_000, hidden: 'load' } });
+  });
+
+  it('lets a widget hide scores when the tile turned stealth on before the app ran', () => {
+    expect(nativeHiddenMetrics(null)).toEqual([]);
+    expect(nativeHiddenMetrics({ enabled: false, changedAt: 1, hidden: 'load' })).toEqual([]);
+    expect(nativeHiddenMetrics({ enabled: true, changedAt: 1, hidden: 'load' })).toEqual(['load']);
+    expect(nativeHiddenMetrics({ enabled: true, changedAt: 1, hidden: '' })).toEqual(['readiness', 'load', 'sleepScore', 'stress']);
+  });
+});
+
+describe('stealth mode pauses score notifications', () => {
+  const facts = [
+    { goal: 'load' as const, week: '2026-01-05', count: 3, target: 3, scoreMin: null },
+    { goal: 'sleep' as const, week: '2026-01-05', count: 5, target: 5, scoreMin: 70 },
+    { goal: 'strength' as const, week: '2026-01-05', count: 2, target: 2, scoreMin: null },
+  ];
+
+  it('holds goal alerts about a hidden score and keeps the others', () => {
+    expect(shownGoalFacts(facts, [])).toEqual(facts);
+    expect(shownGoalFacts(facts, ['load']).map((fact) => fact.goal)).toEqual(['sleep', 'strength']);
+    expect(shownGoalFacts(facts, ['sleepScore', 'load', 'readiness']).map((fact) => fact.goal)).toEqual(['strength']);
   });
 });
 

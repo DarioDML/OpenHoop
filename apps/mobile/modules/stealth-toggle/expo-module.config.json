@@ -1,0 +1,10 @@
+{
+  "platforms": ["android", "apple"],
+  "apple": {
+    "modules": ["StealthToggleModule"],
+    "appDelegateSubscribers": ["StealthToggleAppDelegate"]
+  },
+  "android": {
+    "modules": ["app.openhoop.stealth.StealthToggleModule"]
+  }
+}
