@@ -80,6 +80,7 @@
   "trends.fewDaysOne": "There is 1 day of data. The rest follows as you keep wearing the band.",
   "trends.average": "Average {value}",
   "trends.noValues": "No values in this period",
+  "trends.holdHint": "Press and hold a chart to see the values at that point.",
   "trends.scrubValue": "{day}: {value}",
   "trends.scrubNone": "{day}: no value",
   "band.model": "Model",

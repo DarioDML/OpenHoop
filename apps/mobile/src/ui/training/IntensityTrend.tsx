@@ -2,62 +2,108 @@ import type { DayRecord } from '@openhoop/core';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 
-import { intensitySeries, intensityTotals } from '@/data/extraTrends';
+import { formatHm } from '@/data/dailyDerived';
+import { MONTH_BUCKETS_FROM_DAYS, hardShareTrend, intensityBuckets, intensitySeries, intensityTotals, type IntensityBucket } from '@/data/extraTrends';
+import type { Language } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
-import { ChartLegend, DualLineChart, type DualSeriesKey } from '@/ui/DualLineChart';
+import { ChartLegend } from '@/ui/DualLineChart';
+import { PairBarChart } from '@/ui/PairBarChart';
 import { spacing, useTheme } from '@/ui/theme';
 
 const MIN_SCALE_MIN = 30;
 
-export function IntensityTrend({ shown, labels }: { shown: readonly DayRecord[]; labels: readonly string[] }): ReactElement | null {
+function monthName(key: string, language: Language, month: 'short' | 'long'): string {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, 1)).toLocaleDateString(language === 'nl' ? 'nl-NL' : 'en-GB', { month, timeZone: 'UTC' });
+}
+
+function bucketLabel(bucket: IntensityBucket, byMonth: boolean, language: Language, month: 'short' | 'long'): string {
+  return byMonth ? monthName(bucket.key, language, month) : formatShortDay(bucket.key, language);
+}
+
+export function IntensityTrend({ shown }: { shown: readonly DayRecord[] }): ReactElement | null {
   const { t, language } = useT();
   const { colors } = useTheme();
   const points = intensitySeries(shown);
   const totals = intensityTotals(points);
   if (totals.days === 0) return null;
-  const aerobic = points.map((p) => p.aerobicMin);
-  const high = points.map((p) => p.highMin);
-  const max = Math.max(MIN_SCALE_MIN, ...aerobic.map((v) => v ?? 0), ...high.map((v) => v ?? 0));
-  const minutes = (v: number): string => formatNumber(v, 0, language);
-  const aerobicColor = colors.zones[1];
-  const highColor = colors.zones[3];
-  const scrubLabel = (index: number, series: DualSeriesKey): string => {
-    const point = points[index];
-    const day = point ? formatShortDay(point.day, language) : '';
-    const value = series === 'primary' ? (point?.aerobicMin ?? null) : (point?.highMin ?? null);
-    const name = t(series === 'primary' ? 'intensityTrend.aerobicShort' : 'intensityTrend.highShort');
-    return value === null ? t('intensityTrend.scrubNone', { day, name }) : t('intensityTrend.scrub', { day, name, value: minutes(value) });
-  };
+  const byMonth = shown.length >= MONTH_BUCKETS_FROM_DAYS;
+  const buckets = intensityBuckets(points, byMonth);
+  const total = totals.aerobicMin + totals.highMin;
+  const easyPct = total > 0 ? Math.round((totals.aerobicMin / total) * 100) : null;
+  const hardPct = easyPct === null ? null : 100 - easyPct;
+  const trend = hardShareTrend(buckets);
+  const easyColor = colors.zones[1];
+  const hardColor = colors.zones[3];
+  const hours = byMonth;
+  const tick = (minutes: number): string => (hours ? t('intensityTrend.hours', { value: formatNumber(minutes / 60, 0, language) }) : t('intensityTrend.minutes', { value: formatNumber(minutes, 0, language) }));
+  const amount = (minutes: number | null): string => (minutes === null ? '–' : hours ? formatHm(minutes * 60) : formatNumber(minutes, 0, language));
+  const takeaway = easyPct === null || trend === null ? null : t(`intensityTrend.takeaway.${easyPct >= 50 ? 'easy' : 'hard'}.${trend}`);
 
   return (
     <Card testID="intensity-card" style={{ gap: spacing.md }}>
-      <View style={{ gap: 2 }}>
-        <AppText variant="cardTitle">{t('intensityTrend.title')}</AppText>
+      <AppText variant="title">{t('intensityTrend.title')}</AppText>
+      {easyPct === null || hardPct === null ? (
         <AppText variant="label" muted testID="intensity-share">
-          {totals.highShare === null ? t('intensityTrend.noZoneTime') : t('intensityTrend.share', { percent: Math.round(totals.highShare) })}
+          {t('intensityTrend.noZoneTime')}
         </AppText>
-      </View>
-      <DualLineChart
+      ) : (
+        <View style={{ flexDirection: 'row', gap: spacing.xl }} testID="intensity-share">
+          <View>
+            <AppText variant="h2" numeric color={easyColor}>
+              {`${easyPct}%`}
+            </AppText>
+            <AppText variant="label" muted>
+              {t('intensityTrend.easyZones')}
+            </AppText>
+          </View>
+          <View>
+            <AppText variant="h2" numeric color={hardColor}>
+              {`${hardPct}%`}
+            </AppText>
+            <AppText variant="label" muted>
+              {t('intensityTrend.hardZones')}
+            </AppText>
+          </View>
+        </View>
+      )}
+      <AppText variant="body" muted>
+        {t(byMonth ? 'intensityTrend.explainMonth' : 'intensityTrend.explainDay')}
+      </AppText>
+      <PairBarChart
         testID="intensity-chart"
-        accessibilityLabel={t('intensityTrend.a11y', { count: shown.length, aerobic: minutes(totals.aerobicMin), high: minutes(totals.highMin) })}
-        primary={{ data: aerobic, max, color: aerobicColor, dots: true }}
-        secondary={{ data: high, max, color: highColor, dots: true }}
-        labels={labels}
-        scrubLabel={scrubLabel}
+        mode="stack"
+        accessibilityLabel={t('intensityTrend.a11y', { count: shown.length, aerobic: formatHm(totals.aerobicMin * 60), high: formatHm(totals.highMin * 60) })}
+        bars={buckets.map((b) => ({ a: b.aerobicMin, b: b.highMin }))}
+        colors={{ a: easyColor, b: hardColor }}
+        names={{ a: t('intensityTrend.easyShort'), b: t('intensityTrend.hardShort') }}
+        max={MIN_SCALE_MIN}
+        formatTick={tick}
+        labels={buckets.map((b) => bucketLabel(b, byMonth, language, 'short'))}
+        tooltip={(i) => {
+          const bucket = buckets[i];
+          return {
+            title: bucket === undefined ? '' : bucketLabel(bucket, byMonth, language, 'long'),
+            a: amount(bucket?.aerobicMin ?? null),
+            b: amount(bucket?.highMin ?? null),
+          };
+        }}
       />
       <ChartLegend
         testID="intensity-legend"
         items={[
-          { label: t('intensityTrend.legendAerobic', { value: minutes(totals.aerobicMin) }), color: aerobicColor, series: aerobic },
-          { label: t('intensityTrend.legendHigh', { value: minutes(totals.highMin) }), color: highColor, series: high },
+          { label: t('intensityTrend.legendEasy'), color: easyColor, series: buckets.map((b) => b.aerobicMin) },
+          { label: t('intensityTrend.legendHard'), color: hardColor, series: buckets.map((b) => b.highMin) },
         ]}
       />
-      <AppText variant="caption" muted>
-        {t('intensityTrend.note')}
-      </AppText>
+      {takeaway === null ? null : (
+        <AppText variant="body" soft testID="intensity-takeaway">
+          {takeaway}
+        </AppText>
+      )}
     </Card>
   );
 }

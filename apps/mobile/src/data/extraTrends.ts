@@ -82,3 +82,81 @@ export function stressPairs(days: readonly DayRecord[], sleepByDay: ReadonlyMap<
 export function stressPairMeans(pairs: readonly StressPair[]): { daytime: number | null; sleep: number | null } {
   return { daytime: mean(pairs.map((p) => p.daytime)), sleep: mean(pairs.map((p) => p.sleep)) };
 }
+
+export const MONTH_BUCKETS_FROM_DAYS = 62;
+export const WEEK_BUCKETS_FROM_DAYS = 32;
+export const HARD_SHARE_STEADY_POINTS = 5;
+
+export interface IntensityBucket {
+  key: string;
+  aerobicMin: number | null;
+  highMin: number | null;
+}
+
+export function intensityBuckets(points: readonly IntensityPoint[], byMonth: boolean): IntensityBucket[] {
+  const buckets: IntensityBucket[] = [];
+  for (const p of points) {
+    const key = byMonth ? p.day.slice(0, 7) : p.day;
+    let bucket = buckets[buckets.length - 1];
+    if (bucket === undefined || bucket.key !== key) {
+      bucket = { key, aerobicMin: null, highMin: null };
+      buckets.push(bucket);
+    }
+    if (p.aerobicMin === null || p.highMin === null) continue;
+    bucket.aerobicMin = (bucket.aerobicMin ?? 0) + p.aerobicMin;
+    bucket.highMin = (bucket.highMin ?? 0) + p.highMin;
+  }
+  return buckets;
+}
+
+export type HardTrend = 'up' | 'down' | 'same';
+
+function hardShare(buckets: readonly IntensityBucket[]): number | null {
+  const totals = intensityTotals(buckets.map((b) => ({ day: b.key, aerobicMin: b.aerobicMin, highMin: b.highMin })));
+  return totals.highShare;
+}
+
+export function hardShareTrend(buckets: readonly IntensityBucket[]): HardTrend | null {
+  const filled = buckets.filter((b) => b.aerobicMin !== null && b.highMin !== null && b.aerobicMin + b.highMin > 0);
+  if (filled.length < 2) return null;
+  const half = Math.floor(filled.length / 2);
+  const before = hardShare(filled.slice(0, half));
+  const after = hardShare(filled.slice(filled.length - half));
+  if (before === null || after === null) return null;
+  if (after - before > HARD_SHARE_STEADY_POINTS) return 'up';
+  if (before - after > HARD_SHARE_STEADY_POINTS) return 'down';
+  return 'same';
+}
+
+export interface WeekPoint {
+  key: string;
+  value: number | null;
+}
+
+export function weeklyMeans(days: readonly string[], values: readonly (number | null)[], weekOf: (day: string) => string): WeekPoint[] {
+  const out: { key: string; sum: number; n: number }[] = [];
+  days.forEach((day, i) => {
+    const key = weekOf(day);
+    let bucket = out[out.length - 1];
+    if (bucket === undefined || bucket.key !== key) {
+      bucket = { key, sum: 0, n: 0 };
+      out.push(bucket);
+    }
+    const value = values[i] ?? null;
+    if (value === null) return;
+    bucket.sum += value;
+    bucket.n += 1;
+  });
+  return out.map((b) => ({ key: b.key, value: b.n === 0 ? null : b.sum / b.n }));
+}
+
+export function weeksOutside(points: readonly WeekPoint[], band: { low: number; high: number }): { inside: number; outside: number } {
+  let inside = 0;
+  let outside = 0;
+  for (const p of points) {
+    if (p.value === null) continue;
+    if (p.value < band.low || p.value > band.high) outside += 1;
+    else inside += 1;
+  }
+  return { inside, outside };
+}

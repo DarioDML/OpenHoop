@@ -80,6 +80,7 @@
   "trends.fewDaysOne": "Er is 1 dag aan data. De rest volgt zodra je langer meedraagt.",
   "trends.average": "Gemiddeld {value}",
   "trends.noValues": "Geen waarden in deze periode",
+  "trends.holdHint": "Houd een grafiek ingedrukt om de waarden op dat punt te zien.",
   "trends.scrubValue": "{day}: {value}",
   "trends.scrubNone": "{day}: geen waarde",
   "band.model": "Model",

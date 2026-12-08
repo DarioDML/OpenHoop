@@ -11,6 +11,7 @@ import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDis
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { ChartLegend, DualLineChart } from '@/ui/DualLineChart';
+import { HoldHint } from '@/ui/HoldHint';
 import { weekdayShort } from '@/ui/readiness/format';
 import { spacing, useTheme } from '@/ui/theme';
 
@@ -69,6 +70,7 @@ export function TrendsView({ span }: Props): ReactElement {
       <AppText variant="section" testID="trends-title">
         {t('loadx.trends.title')}
       </AppText>
+      <HoldHint testID="trends-hold-hint" />
       {shown.length < expected ? (
         <AppText variant="label" muted testID="trends-few">
           {t('trends.fewDays', { count: shown.length })}
@@ -103,7 +105,7 @@ export function TrendsView({ span }: Props): ReactElement {
           },
         ]}
       />
-      <IntensityTrend shown={shown} labels={labels} />
+      <IntensityTrend shown={shown} />
       <LoadStats days={days} startIndex={startIndex} shown={shown} />
     </>
   );

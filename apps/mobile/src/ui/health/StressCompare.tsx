@@ -4,13 +4,15 @@ import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { mainNightSpan } from '@/data/dailyDerived';
-import { STRESS_COMPARE_DAYS, stressPairMeans, stressPairs } from '@/data/extraTrends';
+import { weekStart } from '@/data/derived';
+import { STRESS_COMPARE_DAYS, stressPairMeans, stressPairs, weeklyMeans } from '@/data/extraTrends';
 import { SLEEP_STRESS_BUCKET_S, sleepStress } from '@/data/sleepDerived';
 import { useT } from '@/i18n/useT';
 import { formatNumber, formatShortDay } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
-import { ChartLegend, DualLineChart } from '@/ui/DualLineChart';
+import { ChartLegend } from '@/ui/DualLineChart';
+import { PairBarChart } from '@/ui/PairBarChart';
 import { spacing, useTheme } from '@/ui/theme';
 
 const NO_VALUES: ReadonlyMap<string, number | null> = new Map();
@@ -65,35 +67,63 @@ export function StressCompare({ days, index }: { days: readonly DayRecord[]; ind
   const pct = (v: number | null): string => (v === null ? '–' : `${formatNumber(v, 0, language)}%`);
   const daytimeColor = colors.levelC;
   const sleepColor = colors.metric.sleep;
-  const labels = pairs.map((p) => formatShortDay(p.day, language));
-  const scrubLabel = (i: number): string => {
-    const pair = pairs[i];
-    return t('stressCompare.scrub', { day: pair ? formatShortDay(pair.day, language) : '', daytime: pct(pair?.daytime ?? null), sleep: pct(pair?.sleep ?? null) });
+  const dayKeys = pairs.map((p) => p.day);
+  const weeksDay = weeklyMeans(dayKeys, daytime, weekStart);
+  const weeksSleep = weeklyMeans(dayKeys, sleep, weekStart);
+  const weekLabel = (i: number): string => {
+    const week = weeksDay[i];
+    return week ? formatShortDay(week.key, language) : '';
   };
+  const takeaway = means.daytime === null || means.sleep === null ? null : t(means.daytime >= means.sleep ? 'stressCompare.takeawayDay' : 'stressCompare.takeawayNight');
 
   return (
     <Card testID="stress-compare" style={{ gap: spacing.md }}>
-      <View style={{ gap: 2 }}>
-        <AppText variant="cardTitle">{t('stressCompare.title')}</AppText>
-        <AppText variant="label" muted>
-          {t('stressCompare.subtitle', { count: pairs.length })}
-        </AppText>
+      <AppText variant="title">{t('stressCompare.title')}</AppText>
+      <View style={{ flexDirection: 'row', gap: spacing.xl }} testID="stress-compare-headline">
+        <View>
+          <AppText variant="h2" numeric color={daytimeColor}>
+            {pct(means.daytime)}
+          </AppText>
+          <AppText variant="label" muted>
+            {t('stressCompare.daytime')}
+          </AppText>
+        </View>
+        <View>
+          <AppText variant="h2" numeric color={sleepColor}>
+            {pct(means.sleep)}
+          </AppText>
+          <AppText variant="label" muted>
+            {t('stressCompare.duringSleep')}
+          </AppText>
+        </View>
       </View>
-      <DualLineChart
+      <AppText variant="body" muted>
+        {t('stressCompare.subtitle', { count: pairs.length })}
+      </AppText>
+      <PairBarChart
         testID="stress-compare-chart"
+        mode="group"
         accessibilityLabel={t('stressCompare.a11y', { count: pairs.length, daytime: pct(means.daytime), sleep: pct(means.sleep) })}
-        primary={{ data: daytime, max: 100, color: daytimeColor, dots: true }}
-        secondary={{ data: sleep, max: 100, color: sleepColor, dots: true }}
-        labels={labels}
-        scrubLabel={scrubLabel}
+        bars={weeksDay.map((w, i) => ({ a: w.value, b: weeksSleep[i]?.value ?? null }))}
+        colors={{ a: daytimeColor, b: sleepColor }}
+        names={{ a: t('stressCompare.daytime'), b: t('stressCompare.duringSleep') }}
+        max={25}
+        formatTick={(v) => pct(v)}
+        labels={weeksDay.map((_, i) => weekLabel(i))}
+        tooltip={(i) => ({ title: t('stressCompare.weekOf', { day: weekLabel(i) }), a: pct(weeksDay[i]?.value ?? null), b: pct(weeksSleep[i]?.value ?? null) })}
       />
       <ChartLegend
         testID="stress-compare-legend"
         items={[
-          { label: t('stressCompare.legendDaytime', { value: pct(means.daytime) }), color: daytimeColor, series: daytime },
-          { label: t('stressCompare.legendSleep', { value: pct(means.sleep) }), color: sleepColor, series: sleep },
+          { label: t('stressCompare.legendDaytime'), color: daytimeColor, series: daytime },
+          { label: t('stressCompare.legendSleep'), color: sleepColor, series: sleep },
         ]}
       />
+      {takeaway === null ? null : (
+        <AppText variant="body" soft testID="stress-compare-takeaway">
+          {takeaway}
+        </AppText>
+      )}
       <AppText variant="caption" muted>
         {t('stressCompare.note')}
       </AppText>

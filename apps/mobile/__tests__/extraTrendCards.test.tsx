@@ -1,5 +1,5 @@
 import type { DayRecord } from '@openhoop/core';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAppData } from '@/data/context';
@@ -46,14 +46,35 @@ async function hold(testID: string, locationX: number, locationY = 0): Promise<v
   });
 }
 
-describe('aerobic vs high-intensity card', () => {
-  it('sums zone minutes for the period and reads a day on hold', async () => {
+function MonthsTrends() {
+  const { days: list } = useAppData();
+  const to = list[list.length - 1]?.day ?? '2026-01-07';
+  return <TrendsView span={{ from: addDays(to, -179), to, days: 180 }} />;
+}
+
+describe('easy and hard minutes card', () => {
+  it('splits the zone time into easy and hard shares and reads a day on hold', async () => {
     const zoned = days.map((d) => ({ ...d, zoneSeconds: [0, 600, 600, 600, 300, 300] }));
     await render(withAppData(<WeekTrends />, 'en', { days: zoned }));
-    expect(screen.getByTestId('intensity-share')).toHaveTextContent('25% of your zone time was high intensity');
-    expect(screen.getByTestId('intensity-legend')).toHaveTextContent('Aerobic, zones 1–3 · 210 minHigh intensity, zones 4–5 · 70 min');
-    await hold('intensity-chart-plot', 200, 0);
-    expect(screen.getByTestId('intensity-chart-scrub')).toHaveTextContent(/: Aerobic 30 min$/);
+    expect(screen.getByTestId('trends-hold-hint')).toHaveTextContent('Press and hold a chart to see the values at that point.');
+    expect(screen.getByTestId('intensity-share')).toHaveTextContent('75%zones 1–325%zones 4–5');
+    expect(screen.getByTestId('intensity-legend')).toHaveTextContent('Zones 1–3Zones 4–5');
+    expect(screen.getByTestId('intensity-takeaway')).toHaveTextContent('Most of your training is easy, with a hard share that stays about the same.');
+    expect(screen.queryByTestId('intensity-chart-tip')).toBeNull();
+    await hold('intensity-chart-plot', 199, 0);
+    expect(screen.getByTestId('intensity-chart-indicator')).toBeTruthy();
+    expect(screen.getByTestId('intensity-chart-tip')).toHaveTextContent(/1–330/);
+    expect(screen.getByTestId('intensity-chart-tip')).toHaveTextContent(/4–510$/);
+  });
+
+  it('sums the minutes per month as hours over long ranges', async () => {
+    const first = days[0];
+    if (first === undefined) throw new Error('fixture');
+    const zoned = Array.from({ length: 120 }, (_, i) => ({ ...(days[i % days.length] ?? first), day: addDays('2026-01-01', i), zoneSeconds: [0, 600, 600, 600, 300, 300] }));
+    await render(withAppData(<MonthsTrends />, 'en', { days: zoned }));
+    expect(screen.getByText('Time in heart-rate zones each month. Zones 1 to 3 are easy to steady, 4 and 5 are hard.')).toBeTruthy();
+    await hold('intensity-chart-plot', 199, 0);
+    expect(screen.getByTestId('intensity-chart-tip')).toHaveTextContent(/:\d\d/);
   });
 
   it('stays away when no day has zone time', async () => {
@@ -68,7 +89,19 @@ describe('restorative sleep trend', () => {
     const window = lastWeek(staged);
     await render(withAppData(<SleepRangeView days={staged} window={window} range="week" />, 'en', { days: staged }));
     expect(sliceWindow(staged, window).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('avg-restorative')).toHaveTextContent('Average 33%');
+    expect(screen.getByTestId('restorative-headline')).toHaveTextContent('33%latest night · typical 33–48%');
+    expect(screen.getByText('Deep plus REM sleep, as a share of your time asleep. One point per night.')).toBeTruthy();
+    expect(screen.getByTestId('sleep-hold-hint')).toBeTruthy();
+    expect(screen.queryByTestId('restorative-takeaway')).toBeNull();
+  });
+
+  it('shows one point per week over long ranges and counts the weeks inside the typical range', async () => {
+    const staged = days.map((d) => ({ ...d, sleep: { ...d.sleep, stages: { algo: 'test', reason: null, coverage: 1, totals: { wake: 600, light: 14_400, deep: 3_600, rem: 3_600 } } } }));
+    const to = staged[staged.length - 1]?.day ?? '2026-01-07';
+    const window = { from: addDays(to, -179), to, days: 180 };
+    await render(withAppData(<SleepRangeView days={staged} window={window} range="6m" />, 'en', { days: staged }));
+    expect(screen.getByTestId('restorative-headline')).toHaveTextContent('33%this week · typical 33–48%');
+    expect(screen.getByTestId('restorative-takeaway')).toHaveTextContent(/^Inside the typical range (\d+) of (\d+) weeks\.$/);
   });
 });
 
@@ -76,8 +109,10 @@ describe('daytime vs sleep stress', () => {
   it('pairs the daytime high-stress share with the night share', async () => {
     const night = (from: number): HeartRatePoint[] => Array.from({ length: 20 }, (_, i) => ({ t: from + i * 300, hr: i < 15 ? 50 : 60 }));
     await render(withAppData(<StressScreen />, 'en', { heartRateBetween: async (from: number) => night(from) }));
-    expect(await screen.findByText('Sleep · avg 25%')).toBeTruthy();
-    expect(screen.getByTestId('stress-compare-legend')).toHaveTextContent(/^Daytime · avg \d+%Sleep · avg 25%$/);
+    await waitFor(() => expect(screen.getByTestId('stress-compare-headline')).toHaveTextContent(/^\d+%daytime25%during sleep$/), { timeout: 4000 });
+    expect(screen.getByTestId('stress-compare-legend')).toHaveTextContent('DaytimeDuring sleep');
+    await hold('stress-compare-chart-plot', 199, 0);
+    expect(screen.getByTestId('stress-compare-chart-tip')).toHaveTextContent(/^Week of .*during sleep25%$/);
   });
 
   it('is left out when there is nothing to compare', async () => {
