@@ -215,7 +215,7 @@ import {
   type ArmedAlarm,
   type WakeOverride,
 } from './alarm';
-import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, phoneMayRing, rearmDue, smartWakeDecision, smartWakeNeedS, wakeJob, windowStart } from './smartWake';
+import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, phoneMayRing, rearmDue, smartWakeDecision, smartWakeNeedS, smartWakeReadiness, wakeJob, windowStart } from './smartWake';
 import { applyHighFreq, leaveHighFreq, type HighFreqHost } from './smartWakeHighFreq';
 import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, serializeSmartWakeLog, type SmartRingReason } from './smartWakeLog';
 import { jetLagWakeOverrides } from './jetLag';
@@ -1828,7 +1828,7 @@ export class AppController {
       return;
     }
     const lastChance = before.live.wakeAt - LEAVE_TO_BAND_S;
-    const safetyNet = Math.max(nowSeconds() + CHECK_EVERY_S, windowStart(before.plan.mode, before.live.wakeAt, before.plan.windowMin));
+    const safetyNet = Math.max(nowSeconds() + CHECK_EVERY_S, windowStart(before.live.wakeAt, before.plan.windowMin));
     if (safetyNet < lastChance) this.queueSmartCheck(safetyNet);
     try {
       this.quietSync = true;
@@ -1858,6 +1858,7 @@ export class AppController {
         asleepS: night.asleepS,
         needS: smartWakeNeedS(this.snapshot.days, night.onset),
         sleepGoal: this.snapshot.userData.sleepGoal,
+        readiness: smartWakeReadiness(this.snapshot.days, night.onset),
       });
       if (decision.kind === 'check') this.queueSmartCheck(decision.at);
       else if (decision.kind === 'band') this.queueRearm(smart.live.wakeAt + REARM_AFTER_S);

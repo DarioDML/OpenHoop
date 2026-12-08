@@ -2,12 +2,13 @@ import type { DayRecord } from '@openhoop/core';
 
 import { rangForThisAlarm, type AlarmMode, type AlarmPlan, type ArmedAlarm } from './alarm';
 import { mainNightSpan } from './dailyDerived';
+import { visibleReadiness } from './derived';
+import { READINESS_HIGH } from './readinessDerived';
 import { tonightNeedS } from './sleepDerived';
 import type { SleepGoal } from './userData';
 
 export const CHECK_EVERY_S = 300;
 export const LEAVE_TO_BAND_S = 120;
-export const GOAL_WINDOW_S = 90 * 60;
 export const LIGHT_THRESHOLD = 0.6;
 export const LIGHT_EPOCHS = 2;
 export const FRESH_S = 10 * 60;
@@ -31,6 +32,7 @@ export interface SmartWakeInput {
   asleepS: number | null;
   needS: number | null;
   sleepGoal?: SleepGoal | null;
+  readiness?: number | null;
 }
 
 export type SmartWakeDecision =
@@ -38,11 +40,11 @@ export type SmartWakeDecision =
   | { kind: 'check'; at: number }
   | { kind: 'band' };
 
-export function windowStart(mode: Exclude<AlarmMode, 'exact'>, wakeAt: number, windowMin: number): number {
-  return wakeAt - (mode === 'goal' ? GOAL_WINDOW_S : windowMin * 60);
+export function windowStart(wakeAt: number, windowMin: number): number {
+  return wakeAt - windowMin * 60;
 }
 
-function lightMoment(recent: readonly RecentEpoch[] | null, nowS: number): boolean {
+function notDeep(recent: readonly RecentEpoch[] | null, nowS: number): boolean {
   if (recent === null || recent.length < LIGHT_EPOCHS) return false;
   const last = recent.slice(-LIGHT_EPOCHS);
   const newest = last[last.length - 1];
@@ -63,25 +65,39 @@ export function phoneMayRing(wakeAt: number, nowS: number): boolean {
   return nowS < wakeAt - WAKE_SLOP_S;
 }
 
-export function smartWakeNeedS(days: readonly DayRecord[], nightOnsetS: number | null): number | null {
-  const index = days.length - 1;
-  const newest = days[index];
-  if (newest === undefined) return null;
+function tonightsOwnDay(days: readonly DayRecord[], nightOnsetS: number | null): DayRecord | null {
+  const newest = days.at(-1);
+  if (newest === undefined || nightOnsetS === null) return null;
   const own = mainNightSpan(newest);
-  if (own !== null && nightOnsetS !== null && own.offset >= nightOnsetS) return newest.sleep.need.value;
-  return tonightNeedS(days, index);
+  return own !== null && own.offset >= nightOnsetS ? newest : null;
+}
+
+export function smartWakeNeedS(days: readonly DayRecord[], nightOnsetS: number | null): number | null {
+  const own = tonightsOwnDay(days, nightOnsetS);
+  if (own !== null) return own.sleep.need.value;
+  return days.length === 0 ? null : tonightNeedS(days, days.length - 1);
+}
+
+export function smartWakeReadiness(days: readonly DayRecord[], nightOnsetS: number | null): number | null {
+  const own = tonightsOwnDay(days, nightOnsetS);
+  return own === null ? null : visibleReadiness(own).value;
+}
+
+export function readinessLooksHigh(readiness: number | null | undefined): boolean {
+  return readiness !== null && readiness !== undefined && readiness >= READINESS_HIGH;
 }
 
 export function smartWakeDecision(input: SmartWakeInput): SmartWakeDecision {
   const { mode, wakeAt, nowS } = input;
   const lastChance = wakeAt - Math.max(LEAVE_TO_BAND_S, WAKE_SLOP_S);
   if (nowS >= lastChance) return { kind: 'band' };
-  const start = windowStart(mode, wakeAt, input.windowMin);
+  const start = windowStart(wakeAt, input.windowMin);
   if (nowS < start) return { kind: 'check', at: start };
   if (input.awake) return { kind: 'ring', reason: 'awake' };
-  if (mode === 'window' && lightMoment(input.recent, nowS)) return { kind: 'ring', reason: 'light' };
+  const settled = notDeep(input.recent, nowS);
+  if (mode === 'window' && settled && readinessLooksHigh(input.readiness)) return { kind: 'ring', reason: 'light' };
   const needS = goalNeedS(input.needS, input.sleepGoal);
-  if (mode === 'goal' && input.asleepS !== null && needS !== null && input.asleepS >= needS) return { kind: 'ring', reason: 'goal' };
+  if (mode === 'goal' && settled && input.asleepS !== null && needS !== null && input.asleepS >= needS) return { kind: 'ring', reason: 'goal' };
   return { kind: 'check', at: Math.min(nowS + CHECK_EVERY_S, lastChance) };
 }
 
@@ -97,7 +113,7 @@ export type WakeJob = { kind: 'smart'; at: number } | { kind: 'rearm'; at: numbe
  */
 export function wakeJob(plan: AlarmPlan, armed: ArmedAlarm | null, nowS: number, available: boolean): WakeJob | null {
   if (!available || !plan.enabled || armed === null || !armed.confirmed || armed.wakeAt <= nowS) return null;
-  if (plan.mode !== 'exact' && !rangForThisAlarm(armed)) return { kind: 'smart', at: Math.max(nowS + MIN_DELAY_S, windowStart(plan.mode, armed.wakeAt, plan.windowMin)) };
+  if (plan.mode !== 'exact' && !rangForThisAlarm(armed)) return { kind: 'smart', at: Math.max(nowS + MIN_DELAY_S, windowStart(armed.wakeAt, plan.windowMin)) };
   return { kind: 'rearm', at: armed.wakeAt + REARM_AFTER_S };
 }
 

@@ -12,7 +12,11 @@ import {
 
 const WAKE = 1_800_000_000;
 const NEED_S = 8 * 3600;
-const goal: SmartWakeInput = { mode: 'goal', wakeAt: WAKE, windowMin: 30, nowS: WAKE - 3600, recent: null, awake: false, asleepS: null, needS: NEED_S };
+const SETTLED = [
+  { t: WAKE - 660, wake: 0.2, light: 0.5 },
+  { t: WAKE - 630, wake: 0.1, light: 0.6 },
+];
+const goal: SmartWakeInput = { mode: 'goal', wakeAt: WAKE, windowMin: 30, nowS: WAKE - 600, recent: SETTLED, awake: false, asleepS: null, needS: NEED_S };
 
 describe('sleep goal tiers', () => {
   it('scales the need by the goal', () => {

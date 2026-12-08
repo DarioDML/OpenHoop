@@ -99,24 +99,46 @@ describe('Haptic alarm', () => {
     expect(screen.queryByTestId('not-built-alarm')).toBeNull();
   });
 
-  it('saves a smart window with its length and explains when checks start', async () => {
+  it('saves the Readiness alarm with its window and explains when checks start', async () => {
     const save = jest.fn(async () => 'on-band' as const);
     await render(withAppData(<HapticAlarmScreen />, 'en', { alarmActions: { ...fixtureAlarmActions(), save }, alarm: alarm({ plan: PLAN }) }));
-    await fireEvent.press(screen.getByText('Smart window'));
+    await fireEvent.press(screen.getByText('When Readiness looks high'));
     await fireEvent.press(screen.getByText('45 min'));
-    expect(screen.getByTestId('alarm-mode-body').props.children).toMatch(/^From 06:00 the phone connects/);
+    expect(screen.getByTestId('alarm-mode-body').props.children).toMatch(/^From 06:00 the phone connects.*Readiness/);
     await fireEvent.press(screen.getByTestId('alarm-save'));
     await waitFor(() => expect(save).toHaveBeenCalledWith({ ...PLAN, mode: 'window', windowMin: 45 }));
   });
 
-  it('explains the sleep goal with a 90-minute window', async () => {
-    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: { ...PLAN, mode: 'goal' } }) }));
-    expect(screen.getByTestId('alarm-mode-body').props.children).toMatch(/^From 05:15 .*sleep need/);
+  it('runs smart wake in the chosen window', async () => {
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: { ...PLAN, mode: 'goal', windowMin: 45 } }) }));
+    expect(screen.getByTestId('alarm-mode-body').props.children).toMatch(/^From 06:00 .*sleep goal/);
+    expect(screen.getByTestId('alarm-window-line')).toHaveTextContent('Buzzes between 06:00 and 06:45');
+  });
+
+  it('picks the sleep goal for smart wake and shows what each tier asks for', async () => {
+    const updateUserData = jest.fn(async () => true);
+    await render(withAppData(<HapticAlarmScreen />, 'en', { days: tonightDays(), alarm: alarm({ plan: { ...PLAN, mode: 'goal' } }), updateUserData }));
+    expect(screen.getByTestId('alarm-tier-peak').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('alarm-tier-peak-value').props.children).toBe(TONIGHT_HM);
+    expect(screen.getByText('About 85 %')).toBeTruthy();
+    expect(screen.getByTestId('alarm-goal-note').props.children).toBe(`Tonight your sleep need is ${TONIGHT_HM}. If you reach the goal before 06:15, smart wake waits for the window. If you don’t reach it, you still wake at 06:45.`);
+    await fireEvent.press(screen.getByTestId('alarm-tier-getBy'));
+    expect(updateUserData).toHaveBeenCalledWith({ sleepGoal: 'getBy' });
+    await fireEvent.press(screen.getByTestId('alarm-tier-peak'));
+    expect(updateUserData).toHaveBeenCalledWith({ sleepGoal: 'peak' });
+  });
+
+  it('says when there is no sleep need yet for the goal', async () => {
+    await render(withAppData(<HapticAlarmScreen />, 'nl', { days: [], alarm: alarm({ plan: { ...PLAN, mode: 'goal' } }) }));
+    expect(screen.queryByTestId('alarm-tier-peak-value')).toBeNull();
+    expect(screen.getByTestId('alarm-goal-note').props.children).toMatch(/^Er is nog geen slaapbehoefte voor vannacht/);
+    expect(screen.getByText('Als Readiness hoog lijkt')).toBeTruthy();
   });
 
   it('offers only the exact time where smart wake cannot run', async () => {
     await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: { ...PLAN, mode: 'window' }, smartAvailable: false }) }));
-    expect(screen.queryByText('Smart window')).toBeNull();
+    expect(screen.queryByText('Window')).toBeNull();
+    expect(screen.queryByText('When Readiness looks high')).toBeNull();
     expect(screen.getByText(/only the exact time works/)).toBeTruthy();
   });
 
@@ -143,20 +165,21 @@ describe('Haptic alarm', () => {
   });
 
   it('no smart-wake copy promises less grogginess or light sleep', () => {
-    const smartKey = /^(alarm\.smart\.|alarmx\.(green|smart|audit|goal)|sleepx\.alarm)/;
+    const smartKey = /^(alarm\.smart\.|alarm\.battery\.|alarmx\.(readiness|deep|tier|smart|audit|goal)|sleepx\.alarm)/;
     for (const language of ['en', 'nl'] as const) {
       const entries = Object.entries(allTranslations[language]).filter(([key]) => smartKey.test(key));
       expect(entries.length).toBeGreaterThan(8);
       for (const [key, value] of entries) expect([key, value]).not.toEqual([key, expect.stringMatching(/groggy|\bsuf|light sleep|light-sleep|light moment|lichte slaap|licht moment|fris wakker|refreshed/i)]);
     }
-    expect(allTranslations.en['alarmx.greenHint']).toMatch(/tries to avoid waking you from deep sleep/);
-    expect(allTranslations.nl['alarmx.greenHint']).toMatch(/probeert je niet uit diepe slaap te wekken/);
+    expect(allTranslations.en['alarmx.deepHint']).toMatch(/tries to avoid waking you from deep sleep/);
+    expect(allTranslations.nl['alarmx.deepHint']).toMatch(/probeert je niet uit diepe slaap te wekken/);
   });
 
   it('the goal alarm and the planner use tonight’s need, not last night’s', async () => {
     expect(TONIGHT_HM).not.toBe(LAST_NIGHT_HM);
     await render(withAppData(<HapticAlarmScreen />, 'en', { days: tonightDays(), alarm: alarm({ plan: PLAN }) }));
-    expect(screen.getByTestId('alarm-type-goal')).toHaveTextContent(new RegExp(`Buzz once you've slept ${TONIGHT_HM}$`));
+    await render(withAppData(<HapticAlarmScreen />, 'en', { days: tonightDays(), alarm: alarm({ plan: { ...PLAN, mode: 'goal' } }) }));
+    expect(screen.getByTestId('alarm-tier-peak-value').props.children).toBe(TONIGHT_HM);
     await render(withAppData(<SleepPlannerScreen />, 'en', { days: tonightDays(), alarm: alarm({ plan: PLAN }) }));
     expect(screen.getByTestId('goal-peak')).toHaveTextContent(new RegExp(`100% of need · ${TONIGHT_HM}$`));
   });
@@ -175,7 +198,9 @@ describe('Haptic alarm battery notice', () => {
     const openBatterySettings = jest.fn(() => true);
     await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: SMART, batteryOptimised: true }), alarmActions: { ...fixtureAlarmActions(), openBatterySettings } }));
     expect(screen.getByTestId('alarm-battery')).toBeTruthy();
-    expect(screen.getByText('Battery saving may delay smart wake')).toBeTruthy();
+    expect(screen.getByText('Battery saving may delay the wake checks')).toBeTruthy();
+    expect(screen.getByText('Android can put OpenHoop to sleep overnight. Then the band may buzz late in the window, or only at 06:45.')).toBeTruthy();
+    expect(screen.getByText('Pick Unrestricted for OpenHoop, then come back.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('alarm-battery-open'));
     expect(openBatterySettings).toHaveBeenCalledTimes(1);
   });
@@ -193,6 +218,6 @@ describe('Haptic alarm battery notice', () => {
 
   it('reads in Dutch', async () => {
     await render(withAppData(<HapticAlarmScreen />, 'nl', { alarm: alarm({ plan: SMART, batteryOptimised: true }) }));
-    expect(screen.getByText('Batterijbesparing kan slim wekken vertragen')).toBeTruthy();
+    expect(screen.getByText('Batterijbesparing kan de wekcontroles vertragen')).toBeTruthy();
   });
 });
