@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ALGO, CANDIDATE_ALGO, DEFAULT_CALIBRATION, sumFromLoad } from '@openhoop/analytics';
-import type { Profile, Sample } from '@openhoop/analytics';
-import { DAY_RECORD_VERSION, SLOTS, activeVersions, openStore, recomputeDays } from '../src/index';
+import { ALGO, CANDIDATE_ALGO, DEFAULT_CALIBRATION, STRESS_POST_WORKOUT_S, STRESS_WINDOW_S, sumFromLoad } from '@openhoop/analytics';
+import type { Interval, Profile, Sample, StressWindow } from '@openhoop/analytics';
+import { DAY_RECORD_VERSION, SLOTS, activeVersions, addStrengthSet, bindActivityStore, finishStrengthSession, openStore, recomputeDays, startStrengthSession } from '../src/index';
 import type { DayRecord, DeviceRow, Store } from '../src/index';
 import { effortValues } from '../src/day/effort';
 import type { DayInputs } from '../src/day/inputs';
@@ -27,6 +27,7 @@ function inputs(overrides: Partial<DayInputs>): DayInputs {
     periods: [],
     stageEpochs: [],
     wear: [],
+    activities: [],
     history: [],
     existing: null,
     profile: PROFILE,
@@ -60,6 +61,10 @@ function day(parts: readonly Part[], start = dayStartAt(TODAY)): Sample[] {
 }
 
 const calm = (seconds: number): Part => ({ seconds, hr: 70, spm: 0, motion: 0.02 });
+
+function touches(w: StressWindow, span: Interval): boolean {
+  return w.t <= span.end + STRESS_POST_WORKOUT_S && w.t + STRESS_WINDOW_S > span.start;
+}
 
 function doseDay(index: number, dose: number | null): DayRecord {
   return blankDay(index, { loadDose: dose === null ? { value: null, reason: 'low-coverage', coverage: null, algo: ALGO.load } : { value: dose, reason: null, coverage: 1, algo: ALGO.load } });
@@ -139,6 +144,17 @@ describe('effort stage', () => {
     const workouts = effortValues(inputs({ samples: day([calm(3_600)]), existing: blankDay(TODAY, { workouts: [manual] }) }), null).workouts;
     expect(workouts).toEqual([manual]);
   });
+
+  it('leaves a logged activity and the half hour after it out of stress', () => {
+    const start = dayStartAt(TODAY);
+    const activity: Interval = { start: start + 7_200, end: start + 9_000 };
+    const samples = day([calm(36_000)]);
+    const before = effortValues(inputs({ samples }), null).stress?.windows ?? [];
+    const after = effortValues(inputs({ samples, activities: [activity] }), null).stress?.windows ?? [];
+    expect(before.some((w) => touches(w, activity))).toBe(true);
+    expect(after.some((w) => touches(w, activity))).toBe(false);
+    expect(after).toEqual(before.filter((w) => !touches(w, activity)));
+  });
 });
 
 describe('stored effort fields', () => {
@@ -176,6 +192,48 @@ describe('stored effort fields', () => {
     const [read] = await store.listDays(deviceId, '0000-01-01', '9999-12-31');
     expect(read?.workouts[0]?.kind).toBe('running');
   });
+
+  it('recompute leaves logged activities out of stress, but not deleted ones', async () => {
+    const deviceId = (await store.upsertDevice(DEVICE)).id;
+    const rows = simulateDays(deviceId, { days: 2 });
+    await store.insertSamples(rows);
+    const opts = { deviceId, from: rows[0]?.t ?? 0, to: (rows[rows.length - 1]?.t ?? 0) + 1, profile: PROFILE, tzOffsetS: TZ_S };
+    const windowsOf = (records: readonly DayRecord[]): StressWindow[] => records.flatMap((r) => r.stress?.windows ?? []);
+    const before = windowsOf(await recomputeDays(store, opts));
+    const target = before[Math.floor(before.length / 2)];
+    expect(target).toBeDefined();
+    const kept = before[before.length - 1];
+    if (target === undefined || kept === undefined) return;
+    const activity: Interval = { start: target.t + 60, end: target.t + 1_260 };
+    const deleted: Interval = { start: kept.t + 60, end: kept.t + 1_260 };
+    const activities = bindActivityStore(store.driver);
+    const metrics = { activeS: 0, load: null, loadReason: 'no-data', zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: null, maxHr: null, hrSeconds: 0, activeMinutes: null };
+    const input = { deviceId, source: 'manual' as const, detectedStart: null, type: 'strength', paused: [], note: null };
+    await activities.save({ ...input, ...activity }, metrics, 1);
+    const removed = await activities.save({ ...input, ...deleted }, metrics, 1);
+    await activities.setDeleted(removed.id, 2, 2);
+    const after = windowsOf(await recomputeDays(store, opts));
+    expect(after.some((w) => touches(w, activity))).toBe(false);
+    expect(after.some((w) => w.t === kept.t)).toBe(true);
+  }, 60_000);
+
+  it('recompute leaves a finished strength session out of stress', async () => {
+    const deviceId = (await store.upsertDevice(DEVICE)).id;
+    const rows = simulateDays(deviceId, { days: 2 });
+    await store.insertSamples(rows);
+    const opts = { deviceId, from: rows[0]?.t ?? 0, to: (rows[rows.length - 1]?.t ?? 0) + 1, profile: PROFILE, tzOffsetS: TZ_S };
+    const windowsOf = (records: readonly DayRecord[]): StressWindow[] => records.flatMap((r) => r.stress?.windows ?? []);
+    const target = windowsOf(await recomputeDays(store, opts))[0];
+    expect(target).toBeDefined();
+    if (target === undefined) return;
+    const session: Interval = { start: target.t + 60, end: target.t + 1_260 };
+    const exercise = { exerciseKey: 'lib:back_squat', exerciseName: 'Back squat', muscle: 'quads' as const };
+    const id = await startStrengthSession(store.driver, { templateId: null, name: 'Legs', day: '2026-01-01', exercises: [{ ...exercise, sets: 1, reps: 5, weightKg: 100 }] }, session.start);
+    await addStrengthSet(store.driver, id, { ...exercise, reps: 5, weightKg: 100, rpe: null }, session.start + 60);
+    await finishStrengthSession(store.driver, id, session.end);
+    const after = windowsOf(await recomputeDays(store, opts));
+    expect(after.some((w) => touches(w, session))).toBe(false);
+  }, 60_000);
 
   it('recompute stores the new fields on every day', async () => {
     const deviceId = (await store.upsertDevice(DEVICE)).id;

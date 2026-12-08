@@ -787,7 +787,7 @@ export class AppController {
     void this.refreshSetMotion();
     void this.syncWorkoutStream();
     void this.exclusive(() => this.redecodeStoredSamples());
-    if (storedObservedMax === null) void this.exclusive(() => this.afterActivityChange()).catch((error: unknown) => this.fail(error));
+    if (storedObservedMax === null) void this.exclusive(() => this.afterActivityChange(null)).catch((error: unknown) => this.fail(error));
     void this.exclusive(() => this.pruneRaw());
     void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
@@ -988,14 +988,17 @@ export class AppController {
     return update.changed;
   }
 
-  private async afterActivityChange(): Promise<void> {
+  // Stress leaves out logged activities, so the days from a changed activity on are recomputed.
+  private async afterActivityChange(since: number | null): Promise<void> {
     const deviceId = this.deviceRow?.id;
     if (deviceId === undefined) return;
     const changed = await this.refreshObservedMax(deviceId, null);
-    if (!changed || this.snapshot.algoChoices.maxHr !== CANDIDATE_ALGO.maxHr) return;
+    const maxMoved = changed && this.snapshot.algoChoices.maxHr === CANDIDATE_ALGO.maxHr;
+    if (since === null && !maxMoved) return;
+    const from = maxMoved ? null : since;
     this.patch({ syncProgress: this.progressView('compute', 0, null, 0, 0) });
     try {
-      await this.recompute(deviceId, null);
+      await this.recompute(deviceId, from);
     } finally {
       this.patch({ syncProgress: null });
     }
@@ -2448,6 +2451,15 @@ export class AppController {
 
   private resumingStream = false;
 
+  private recomputeAfterSession(id: number): void {
+    const session = this.snapshot.strength.sessions.find((s) => s.id === id);
+    if (session !== undefined) this.recomputeFrom(session.startedAt);
+  }
+
+  private recomputeFrom(since: number): void {
+    void this.exclusive(() => this.afterActivityChange(since)).catch((error: unknown) => this.fail(error));
+  }
+
   private async afterStrength<T>(run: Promise<T>): Promise<T> {
     const result = await run;
     void this.syncWorkoutStream();
@@ -2608,6 +2620,7 @@ export class AppController {
         const done = await this.runStrength((driver) => finishStrengthSession(driver, id, nowSeconds()), false);
         if (done) void this.refreshNotifications();
         if (done) void this.computeMotionFor(id);
+        if (done) this.recomputeAfterSession(id);
         void this.syncWorkoutStream();
         return done;
       },
@@ -2616,7 +2629,12 @@ export class AppController {
           await setSessionRpe(driver, id, rpe);
           return true;
         }, false),
-      removeSession: (id: number) => this.afterStrength(this.runStrength((driver) => deleteStrengthSession(driver, id), false)),
+      removeSession: async (id: number) => {
+        const session = this.snapshot.strength.sessions.find((s) => s.id === id);
+        const done = await this.afterStrength(this.runStrength((driver) => deleteStrengthSession(driver, id), false));
+        if (done && session !== undefined && session.endedAt !== null) this.recomputeFrom(session.startedAt);
+        return done;
+      },
     };
   }
 
@@ -3067,6 +3085,8 @@ export class AppController {
         const { route, ...fields } = draft;
         const input = checkActivityInput({ ...fields, deviceId: device.id });
         const metrics = await this.metricsFor(device.id, input, this.snapshot.days);
+        const previous = id === undefined ? null : await this.activityStore().get(id);
+        const since = Math.min(input.start, previous?.start ?? input.start);
         const now = nowSeconds();
         const saved =
           route === undefined
@@ -3079,13 +3099,13 @@ export class AppController {
         if (input.source === 'live') {
           this.patch({ syncProgress: this.progressView('compute', 0, null, 0, 0) });
           try {
-            await this.recompute(device.id, input.start);
+            await this.recompute(device.id, since);
           } finally {
             this.patch({ syncProgress: null });
           }
         } else {
           await this.loadActivities();
-          await this.afterActivityChange();
+          await this.afterActivityChange(since);
         }
         return saved.id;
       } catch (error) {
@@ -3103,13 +3123,16 @@ export class AppController {
         const activities = this.activityStore();
         const now = nowSeconds();
         let id: number;
+        let since: number;
         let created = false;
         if (target.kind === 'activity') {
           const row = await activities.get(target.id);
           if (row === null || row.deviceId !== device.id) throw new AppError('activity.error.missing');
           id = row.id;
+          since = row.start;
         } else {
           const existing = await activities.findDetected(device.id, target.workout.start);
+          since = existing?.start ?? target.workout.start;
           if (existing !== null) {
             id = existing.id;
           } else {
@@ -3129,7 +3152,7 @@ export class AppController {
         }, UNDO_MS);
         this.patch({ pendingDelete: { id, until: Date.now() + UNDO_MS } });
         await this.loadActivities();
-        await this.afterActivityChange();
+        await this.afterActivityChange(since);
         return true;
       } catch (error) {
         this.fail(error);
@@ -3144,10 +3167,11 @@ export class AppController {
       this.clearPendingTimer();
       try {
         const activities = this.activityStore();
+        const row = await activities.get(pending.id);
         if (this.pendingCreated) await activities.remove(pending.id);
         else await activities.setDeleted(pending.id, null, nowSeconds());
         await this.loadActivities();
-        await this.afterActivityChange();
+        if (row !== null) await this.afterActivityChange(row.start);
       } catch (error) {
         this.fail(error);
       } finally {

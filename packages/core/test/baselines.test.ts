@@ -224,6 +224,7 @@ function stageInputs(history: DayRecord[], key = '2026-03-01'): DayInputs {
     periods: [],
     stageEpochs: [],
     wear: [],
+    activities: [],
     history,
     existing: null,
     profile: PROFILE,

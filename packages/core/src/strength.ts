@@ -319,6 +319,13 @@ export async function finishStrengthSession(driver: SqlDriver, id: number, nowS:
   return result.changes > 0;
 }
 
+export async function finishedSessionSpans(driver: SqlDriver): Promise<{ start: number; end: number }[]> {
+  const rows = await driver.all<{ started_at: number; ended_at: number }>(
+    'SELECT started_at, ended_at FROM strength_sessions WHERE ended_at IS NOT NULL ORDER BY started_at',
+  );
+  return rows.map((r) => ({ start: r.started_at, end: r.ended_at }));
+}
+
 export async function setSessionRpe(driver: SqlDriver, sessionId: number, rpe: number | null): Promise<void> {
   if (rpe !== null && (!Number.isInteger(rpe) || rpe < SESSION_RPE_RANGE.min || rpe > SESSION_RPE_RANGE.max)) throw new Error(INVALID);
   await driver.run('UPDATE strength_sessions SET session_rpe = ? WHERE id = ?', [rpe, sessionId]);
