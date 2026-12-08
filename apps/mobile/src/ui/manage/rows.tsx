@@ -52,16 +52,27 @@ interface ToggleRowProps {
   value: boolean;
   onChange: (value: boolean) => void;
   disabled?: boolean;
+  badge?: ReactNode;
   testID?: string;
 }
 
-export function ToggleRow({ title, subtitle, value, onChange, disabled = false, testID }: ToggleRowProps) {
+export function ToggleRow({ title, subtitle, value, onChange, disabled = false, badge, testID }: ToggleRowProps) {
+  const titleText = (
+    <AppText variant="body" style={{ fontWeight: '500', flexShrink: 1 }}>
+      {title}
+    </AppText>
+  );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: subtitle ? 68 : 56, paddingVertical: spacing.sm, opacity: disabled ? 0.6 : 1 }}>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <AppText variant="body" style={{ fontWeight: '500' }}>
-          {title}
-        </AppText>
+        {badge === undefined ? (
+          titleText
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
+            {titleText}
+            {badge}
+          </View>
+        )}
         {subtitle ? (
           <AppText variant="label" muted>
             {subtitle}

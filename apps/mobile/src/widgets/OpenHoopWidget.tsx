@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { FlexWidget, OverlapWidget, SvgWidget, TextWidget, type HexColor, type WidgetRepresentation } from 'react-native-android-widget';
 
-import { ringSvg, type WidgetLine, type WidgetName, type WidgetTone, type WidgetView } from '@/lib/widgetSnapshot';
+import { iconSvg, ringSvg, type WidgetFoot, type WidgetIcon, type WidgetLine, type WidgetName, type WidgetTone, type WidgetView } from '@/lib/widgetSnapshot';
 import { darkColors, lightColors, type ColorTokens } from '@/ui/theme';
 
 type Mode = 'light' | 'dark';
@@ -21,6 +21,7 @@ interface Palette {
   background: HexColor;
   text: HexColor;
   muted: HexColor;
+  soft: HexColor;
   track: HexColor;
   tile: HexColor;
   tone: (tone: WidgetTone) => HexColor;
@@ -32,6 +33,8 @@ function palette(mode: Mode): Palette {
     text: colors.text,
     muted: colors.textMuted,
     warning: colors.warning,
+    positive: colors.positive,
+    negative: colors.negative,
     sleep: colors.metric.sleep,
     load: colors.metric.load,
     readinessHigh: colors.metric.readinessHigh,
@@ -42,6 +45,7 @@ function palette(mode: Mode): Palette {
     background: hex(colors.surface),
     text: hex(colors.text),
     muted: hex(colors.textMuted),
+    soft: hex(colors.textSoft),
     track: hex(colors.ringTrack),
     tile: hex(colors.surfaceAlt),
     tone: (tone) => hex(tones[tone]),
@@ -246,7 +250,72 @@ export function DayWidget({ view, mode }: { view: WidgetView; mode: Mode }) {
   );
 }
 
+type SingleKey = 'battery' | 'stress' | 'steps';
+
+function Glyph({ icon, color, size, stroke = 2 }: { icon: WidgetIcon; color: HexColor; size: number; stroke?: number }) {
+  return <SvgWidget svg={iconSvg(icon, color, size, stroke)} style={{ width: size, height: size }} />;
+}
+
+function Foot({ foot, colors }: { foot: WidgetFoot; colors: Palette }) {
+  return (
+    <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 3 }}>
+      {foot.clock ? <Glyph icon="clock" color={colors.muted} size={10} /> : null}
+      {foot.before === '' ? null : <TextWidget text={foot.before} style={{ fontSize: 10, color: colors.muted }} maxLines={1} truncate="END" />}
+      {foot.strong === '' ? null : <TextWidget text={foot.strong} style={{ fontSize: 10, fontWeight: '700', color: colors.soft }} maxLines={1} />}
+      {foot.after === '' ? null : <TextWidget text={foot.after} style={{ fontSize: 10, color: colors.muted }} maxLines={1} truncate="END" />}
+    </FlexWidget>
+  );
+}
+
+export function SingleWidget({ view, mode, metric }: { view: WidgetView; mode: Mode; metric: SingleKey }) {
+  const colors = palette(mode);
+  if (view.kind === 'message') {
+    return (
+      <Shell view={view} colors={colors}>
+        <Message view={view} colors={colors} />
+      </Shell>
+    );
+  }
+  const item = view[metric];
+  return (
+    <FlexWidget
+      clickAction="OPEN_APP"
+      accessibilityLabel={item.a11y}
+      style={{
+        height: 'match_parent',
+        width: 'match_parent',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        padding: 8,
+        borderRadius: 20,
+        backgroundColor: colors.background,
+      }}>
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 4 }}>
+        <Glyph icon={metric} color={colors.muted} size={11} />
+        <TextWidget text={item.label} style={{ fontSize: 11, fontWeight: '600', color: colors.muted }} maxLines={1} truncate="END" />
+      </FlexWidget>
+      {item.hidden ? (
+        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 4 }}>
+          <Glyph icon="eyeOff" color={colors.muted} size={20} stroke={1.8} />
+          <TextWidget text={item.value} style={{ fontSize: 14, fontWeight: '700', color: colors.muted }} maxLines={1} truncate="END" />
+        </FlexWidget>
+      ) : (
+        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 4 }}>
+          <TextWidget text={item.value} style={{ fontSize: metric === 'steps' ? 22 : 24, fontFamily: NUMBER_FONT, color: colors.tone(item.tone) }} maxLines={1} />
+          {item.charging ? <Glyph icon="bolt" color={colors.tone(item.tone === 'muted' ? 'muted' : 'positive')} size={14} stroke={2.2} /> : null}
+          {item.level === null ? null : <TextWidget text={item.level.text} style={{ fontSize: 11, fontWeight: '700', color: colors.tone(item.level.tone) }} maxLines={1} truncate="END" />}
+        </FlexWidget>
+      )}
+      <Foot foot={item.foot} colors={colors} />
+    </FlexWidget>
+  );
+}
+
+const SINGLE: Readonly<Partial<Record<WidgetName, SingleKey>>> = { OpenHoopBattery: 'battery', OpenHoopStress: 'stress', OpenHoopSteps: 'steps' };
+
 export function renderWidget(name: WidgetName, view: WidgetView): WidgetRepresentation {
+  const single = SINGLE[name];
+  if (single !== undefined) return { light: <SingleWidget view={view} mode="light" metric={single} />, dark: <SingleWidget view={view} mode="dark" metric={single} /> };
   if (name === 'OpenHoopOverview') return { light: <OverviewWidget view={view} mode="light" />, dark: <OverviewWidget view={view} mode="dark" /> };
   if (name === 'OpenHoopReadiness') return { light: <ReadinessWidget view={view} mode="light" />, dark: <ReadinessWidget view={view} mode="dark" /> };
   if (name === 'OpenHoopRings') return { light: <RingsWidget view={view} mode="light" />, dark: <RingsWidget view={view} mode="dark" /> };

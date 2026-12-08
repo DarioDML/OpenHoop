@@ -6,7 +6,7 @@ import { ARMED_ALARM_PREFIX } from '../alarm';
 import { SYNC_LOG_KEY } from '../backgroundSync/log';
 import { BACKGROUND_SYNC_KEY } from '../backgroundSync/policy';
 import { HEALTH_CONNECT_STATE_KEY, parseHealthConnectState, serializeHealthConnectState } from '../healthConnectState';
-import { NOTIFICATION_STATE_KEY } from '../notificationState';
+import { NOTIFICATION_STATE_KEY, SYNC_BATTERY_PREFIX } from '../notificationState';
 import { USER_DATA_KEY, parseUserData, serializeUserData } from '../userData';
 import { PAIR_AGAIN_KEY } from './bandIdentity';
 import type { SettingsChanges } from './restore';
@@ -87,5 +87,5 @@ export async function phoneBoundSettings(read: (key: string) => Promise<string |
   if (health !== null) {
     set[HEALTH_CONNECT_STATE_KEY] = serializeHealthConnectState({ ...parseHealthConnectState(health), heartRateCursorS: null, heartRateRewrite: false, lastSync: null });
   }
-  return { set, clearPrefixes: [ARMED_ALARM_PREFIX] };
+  return { set, clearPrefixes: [ARMED_ALARM_PREFIX, SYNC_BATTERY_PREFIX] };
 }

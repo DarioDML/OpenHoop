@@ -10,6 +10,7 @@ import { fonts, radius, spacing, typeScale, useTheme } from './theme';
 interface ButtonProps {
   label: string;
   onPress: () => void;
+  onLongPress?: () => void;
   variant?: 'primary' | 'secondary' | 'tertiary' | 'danger' | 'soft' | 'outlineDanger';
   disabled?: boolean;
   icon?: IconName;
@@ -19,7 +20,7 @@ interface ButtonProps {
   accessibilityLabel?: string;
 }
 
-export function Button({ label, onPress, variant = 'primary', disabled = false, icon, compact = false, style, testID, accessibilityLabel }: ButtonProps) {
+export function Button({ label, onPress, onLongPress, variant = 'primary', disabled = false, icon, compact = false, style, testID, accessibilityLabel }: ButtonProps) {
   const { colors } = useTheme();
   const background =
     variant === 'primary' ? colors.primary : variant === 'danger' ? colors.negativeSoft : variant === 'soft' ? colors.surfaceAlt : 'transparent';
@@ -41,6 +42,9 @@ export function Button({ label, onPress, variant = 'primary', disabled = false, 
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityActions={onLongPress === undefined ? undefined : [{ name: 'longpress' }]}
+      onAccessibilityAction={onLongPress === undefined ? undefined : (event) => (event.nativeEvent.actionName === 'longpress' ? onLongPress() : undefined)}
       style={({ pressed }) => [
         {
           backgroundColor: background,

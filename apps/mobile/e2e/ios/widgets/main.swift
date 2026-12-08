@@ -51,6 +51,9 @@ func run() throws {
       try draw(RingsView(values: values, palette: palette), size.medium, background: background, dark: dark, to: url("rings"))
       try draw(DayView(values: values, palette: palette), size.medium, background: background, dark: dark, to: url("day"))
       try draw(OverviewView(values: values, palette: palette), size.medium, background: background, dark: dark, to: url("overview"))
+      for key in ["battery", "stress", "steps"] {
+        try draw(SingleView(values: values, key: key, palette: palette), size.small, background: background, dark: dark, to: url(key))
+      }
       try draw(RingsView(values: stale, palette: palette), size.medium, background: background, dark: dark, to: url("rings-stale"))
       try draw(MessageView(message: .missing, palette: palette), size.small, background: background, dark: dark, to: url("missing"))
     }

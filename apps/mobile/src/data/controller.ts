@@ -164,14 +164,15 @@ import {
   type DonationDay,
   type DonationProgress,
 } from '@openhoop/core';
-import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
+import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, orientedMotionSecond, reanalyseStaleMotion, selectWrist, setStrengthSetPhase } from '@openhoop/core';
+import type { SetPhase } from '@openhoop/core';
 import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausibleActivities, plausibleDay, unhandledSetAside } from '@openhoop/core';
 import type { SetAsideItem, StrengthSession } from '@openhoop/core';
 import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
-import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore, liveBoutSettled } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
 import { spanProblem, spo2Windows } from '@openhoop/analytics';
-import type { Profile as AnalyticsProfile } from '@openhoop/analytics';
+import type { Profile as AnalyticsProfile, SensorOrientation } from '@openhoop/analytics';
 import { Command, commandName, formatFirmware, type Wrist } from '@openhoop/protocol';
 import { SimBand } from '@openhoop/sim';
 import Constants from 'expo-constants';
@@ -186,11 +187,18 @@ import { describePacket, loggedTransport, packetLog } from '@/ble/packetLog';
 import { BleError } from '@/ble/errors';
 import { detectLanguage, translate, type TranslationKey } from '@/i18n';
 import { deviceTzOffsetS, isoDaysAgo, ownerSinceToUnix, todayIsoDate, unixToIsoDate } from '@/lib/dates';
-import { isExportType, permissionFor, permissionKey, wantedPermissions, type HcDataType } from '@/lib/healthConnectMapping';
-import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
+import {
+  isExportType,
+  permissionFor,
+  permissionKey,
+  wantedPermissions,
+  type HcDataType,
+  type HcImportedExercise,
+} from '@/lib/healthConnectMapping';
+import { digestFacts, goalFacts, localDay, planAlerts, reconcile, shownGoalFacts, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { isIos } from '@/lib/platform';
 import { setThemePreference } from '@/lib/themePreference';
-import { alertText } from '@/lib/notificationText';
+import { alertActions, alertText } from '@/lib/notificationText';
 import { type WidgetBridge } from '@/widgets/bridge';
 import { phoneWidgetBridge } from '@/widgets/phoneBridge';
 import { netFetch, setNetworkPrefs } from '@/net';
@@ -238,12 +246,15 @@ import { DONATION_FOLDER_KEY } from './backup/settings';
 import { keptOn, removeAllKept } from './backup/keptDatabases';
 import { NO_BACKUP, type BackupActions, type BackupView } from './backup/state';
 import { loadBackupFacts } from './backup/view';
-import { newestChanged } from './bodyComposition';
+import { parseActivityType } from './activityDerived';
+import { currentWeightKg, newestChanged } from './bodyComposition';
+import { caloriesForDay } from './energyDerived';
 import { demoHistoryDays } from './demoHistory';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { keptFiles, keptShelf, openAppStore, type AppStore } from './appStore';
 import { storageProblemOf, type StorageProblem } from './storageProblem';
 import { widgetFileOf } from './widgetFile';
+import { hiddenMetrics, isHidden } from './stealth';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
@@ -259,6 +270,7 @@ import {
   parseHealthConnectState,
   serializeHealthConnectState,
   withoutImports,
+  withoutToken,
   type HealthConnectState,
 } from './healthConnectState';
 import { runHealthConnectSync } from './healthConnectSync';
@@ -275,9 +287,13 @@ import {
   NOTIFICATION_STATE_KEY,
   emptyNotificationState,
   parseNotificationState,
+  parseSyncBattery,
   refreshesNotifications,
   serializeNotificationState,
+  serializeSyncBattery,
+  syncBatteryKey,
   type NotificationState,
+  type SyncBattery,
 } from './notificationState';
 import { expoNotifier, type Notifier, type PermissionState } from './notifier';
 import { otherSleepSpans, recomputeFrom, sleepRoleRequest, sleepRoleUndo, type EditableSleep, type SleepEditRequest, type SleepRoleAction, type SleepRoleUndo } from './sleepEditForm';
@@ -295,7 +311,7 @@ import { LoadBuzzRunner } from './loadBuzzRunner';
 import { loadTargetsHidden } from './pregnancyPrefs';
 import { changesAppData } from './liveData';
 import { IDLE_RAW_LIVE } from './rawLive';
-import { activeSession } from './strength';
+import { activeSession, selectsWrist, sensorOrientationFor } from './strength';
 import type { RawLiveState } from './rawLive';
 import { RawStreamManager, StreamBusyError } from './rawStreamManager';
 import type { StreamOwner } from './rawStreamPolicy';
@@ -518,6 +534,7 @@ export class AppController {
   private lockState: LockState = 'unknown';
   private connection: ConnectionState = 'disconnected';
   private battery: number | null = null;
+  private syncBattery: SyncBattery | null = null;
   private batteryPack: BatteryPackState | null = null;
   private bandStatus: BandStatus | null = null;
   private hrBroadcast: HrBroadcastState | null = null;
@@ -542,7 +559,7 @@ export class AppController {
     syncing: () => this.syncRun !== null,
     days: () => this.snapshot.days,
     logs: () => this.snapshot.userData,
-    prefs: () => (loadTargetsHidden(this.snapshot.userData.pregnancyPrefs, this.snapshot.cycle) ? { ...this.snapshot.userData.loadBuzz, atTarget: false, overTop: false } : this.snapshot.userData.loadBuzz),
+    prefs: () => (loadTargetsHidden(this.snapshot.userData.pregnancyPrefs, this.snapshot.cycle) || isHidden(this.snapshot.userData.stealthMode, 'load') ? { ...this.snapshot.userData.loadBuzz, atTarget: false, overTop: false } : this.snapshot.userData.loadBuzz),
     buzz: (kind) => this.bandActionSet.buzz(kind),
     save: (last) => this.updateUserData({ loadBuzz: { ...this.snapshot.userData.loadBuzz, ...last } }),
     nowMs: () => Date.now(),
@@ -646,6 +663,7 @@ export class AppController {
         firmware: row?.firmware ?? null,
         serial: row?.serial ?? null,
         batteryPercent: this.battery,
+        syncBatteryPercent: this.syncBattery !== null && this.syncBattery.syncAt === this.lastSyncAt ? this.syncBattery.percent : null,
         lastSyncAt: this.lastSyncAt,
         backlogPages: this.backlogPages,
         lastSyncCounts: this.lastSyncCounts,
@@ -896,6 +914,7 @@ export class AppController {
     this.deviceRow = rows.find((row) => row.bleId === bleId) ?? null;
     this.lockState = 'unknown';
     this.battery = null;
+    this.syncBattery = null;
     this.backlogPages = null;
     this.lastSyncAt = null;
     this.lastSyncCounts = null;
@@ -918,6 +937,7 @@ export class AppController {
       ecgRecordings = await listEcgRecordings(store.driver, this.deviceRow.id);
       const state = await store.getSyncState(this.deviceRow.id);
       this.lastSyncAt = state?.lastSyncAt ?? null;
+      this.syncBattery = parseSyncBattery(await store.getSetting(syncBatteryKey(this.deviceRow.id)));
       const savedLock = await store.getSetting(this.lockKey(this.deviceRow.id));
       if (savedLock === 'open' || savedLock === 'locked' || savedLock === 'no-data') this.lockState = savedLock;
       if (this.deviceRow.ownerSince !== null) {
@@ -1422,7 +1442,9 @@ export class AppController {
       this.lastSyncUnwatched = quiet !== null && AppState.currentState !== 'active';
       this.lastTimings = { transferMs, computeMs, samples: result.samples, chunks: result.chunks };
       if (__DEV__) console.log(`openhoop sync timings: ${JSON.stringify(this.lastTimings)}`);
-      if (conn.session.isConnected) this.battery = await conn.session.battery().catch(() => this.battery);
+      const syncBattery = conn.session.isConnected ? await conn.session.battery().catch(() => null) : null;
+      if (syncBattery !== null) this.battery = syncBattery;
+      await this.rememberSyncBattery(store, deviceId, syncBattery);
       if (result.stoppedBy === 'disconnect') throw new AppError('error.disconnected');
       if (result.stoppedBy === 'idle' && result.chunks === 0) throw new AppError('sync.stop.idle');
       const stopNotice = STOP_NOTICES[result.stoppedBy];
@@ -2285,7 +2307,7 @@ export class AppController {
         if (patch.backgroundSync !== undefined) this.applyBackgroundSchedule();
         if (refreshesNotifications(patch)) void this.refreshNotifications();
         if (updatesTurnedOn(network, next.network)) void this.checkForUpdate();
-        if (patch.widgetValues !== undefined || patch.pregnancyPrefs !== undefined || patch.feelingWellDay !== undefined) void this.refreshWidgets();
+        if (patch.widgetValues !== undefined || patch.stealthMode !== undefined || patch.pregnancyPrefs !== undefined || patch.feelingWellDay !== undefined) void this.refreshWidgets();
         if (patch.jetLagShiftAlarm !== undefined || (patch.jetLagPlan !== undefined && next.jetLagShiftAlarm)) void this.reapplyAlarm();
         return true;
       } catch (error) {
@@ -2310,11 +2332,11 @@ export class AppController {
     }
   }
 
-  private importBodyEntries(entries: ImportedBodyMeasurement[], withBodyFat: boolean): Promise<BodyImportResult> {
+  private importBodyEntries(entries: ImportedBodyMeasurement[], withBodyFat: boolean, withLeanMass: boolean): Promise<BodyImportResult> {
     const run = this.userDataChain.then(async () => {
       const { driver } = this.requireApp();
       const before = this.snapshot.bodyMeasurements;
-      const result = await importBodyMeasurements(driver, entries, nowSeconds(), { bodyFat: withBodyFat });
+      const result = await importBodyMeasurements(driver, entries, nowSeconds(), { bodyFat: withBodyFat, leanMass: withLeanMass });
       if (result.saved > 0) await this.applyBodyChange(before);
       return result;
     });
@@ -2324,6 +2346,80 @@ export class AppController {
     );
     return run;
   }
+
+  private importCyclePeriods(periods: PeriodInput[]): Promise<number> {
+    const run = this.userDataChain.then(async () => {
+      const { driver } = this.requireApp();
+      const current = await loadCycleData(driver);
+      const now = nowSeconds();
+      let saved = 0;
+      await driver.transaction(async (tx) => {
+        for (const period of periods) {
+          const end = period.endDay ?? period.startDay;
+          const clash = current.periods.some((p) => p.startDay <= end && (p.endDay ?? p.startDay) >= period.startDay);
+          if (clash) continue;
+          await insertPeriod(tx, period, now);
+          saved++;
+        }
+      });
+      if (saved > 0) this.patch({ cycle: await loadCycleData(driver) });
+      return saved;
+    });
+    this.userDataChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  // Called from inside the Health Connect chain, so it must not wait on the exclusive chain: a redecode there waits on Health Connect.
+  private refreshAfterImport(since: number): void {
+    void this.exclusive(async () => {
+      await this.loadActivities();
+      await this.afterActivityChange(since);
+    }).catch((error: unknown) => this.fail(error));
+  }
+
+  private importActivities = async (entries: HcImportedExercise[]): Promise<{ externalId: string; activityId: number }[]> => {
+    const device = this.deviceRow;
+    if (device === null) throw new AppError('activity.error.noBand');
+    const { driver } = this.requireApp().store;
+    const now = nowSeconds();
+    const prepared: { externalId: string; input: ActivityInput; metrics: ActivityMetricsRecord }[] = [];
+    for (const entry of entries) {
+      const input = checkActivityInput({
+        deviceId: device.id,
+        source: 'manual',
+        detectedStart: null,
+        type: parseActivityType(entry.type),
+        start: entry.start,
+        end: entry.end,
+        paused: [],
+        note: entry.origin === null ? 'Health Connect' : `Health Connect (${entry.origin})`,
+      });
+      prepared.push({ externalId: entry.externalId, input, metrics: await this.metricsFor(device.id, input, this.snapshot.days) });
+    }
+    const saved = await driver.transaction(async (tx) => {
+      const store = bindActivityStore(tx);
+      const out: { externalId: string; activityId: number }[] = [];
+      for (const item of prepared) out.push({ externalId: item.externalId, activityId: (await store.save(item.input, item.metrics, now)).id });
+      return out;
+    });
+    if (prepared.length > 0) this.refreshAfterImport(Math.min(...prepared.map((p) => p.input.start)));
+    return saved;
+  };
+
+  private removeImportedActivity = async (id: number): Promise<boolean> => {
+    const device = this.deviceRow;
+    if (device === null) return false;
+    const activities = this.activityStore();
+    const row = await activities.get(id);
+    if (row === null || row.deviceId !== device.id || row.deletedAt !== null || row.source !== 'manual' || row.updatedAt !== row.createdAt) return false;
+    const now = nowSeconds();
+    await activities.setDeleted(id, now, now);
+    this.refreshAfterImport(row.start);
+    return true;
+  };
 
   private runBodyChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
@@ -2627,7 +2723,7 @@ export class AppController {
     const session = this.snapshot.strength.sessions.find((s) => s.id === sessionId);
     if (deviceId === undefined || session === undefined) return;
     try {
-      await computeSessionMotion(this.requireApp().driver, deviceId, session, this.conn?.session.clockOffsetS() ?? 0);
+      await computeSessionMotion(this.requireApp().driver, deviceId, session, this.conn?.session.clockOffsetS() ?? 0, this.strengthOrientation());
     } catch (error) {
       this.fail(error);
       return;
@@ -2637,14 +2733,14 @@ export class AppController {
 
   private async afterSignalsFor(deviceId: number, range: { from: number; to: number }, offsetS: number): Promise<void> {
     const { driver } = this.requireApp();
-    const result = await afterSignals(driver, deviceId, range, offsetS);
+    const result = await afterSignals(driver, deviceId, range, offsetS, this.strengthOrientation());
     if (result.sessions > 0) await this.refreshSetMotion();
     if (result.ecg > 0 && this.deviceRow?.id === deviceId) this.patch({ ecgRecordings: await listEcgRecordings(driver, deviceId) });
   }
 
   private async reanalyseMotion(deviceId: number, offsetS: number): Promise<void> {
     try {
-      const redone = await reanalyseStaleMotion(this.requireApp().driver, deviceId, offsetS);
+      const redone = await reanalyseStaleMotion(this.requireApp().driver, deviceId, offsetS, this.strengthOrientation());
       if (redone > 0) await this.refreshSetMotion();
     } catch (error) {
       this.fail(error);
@@ -2674,14 +2770,33 @@ export class AppController {
     const after = lastDone + offsetS;
     try {
       const from = Math.max(after, nowBand - STRENGTH_MOTION.searchS - STRENGTH_MOTION.gravityWindowS);
-      const seconds = (await imuBetween(this.requireApp().driver, deviceId, Math.floor(from), Math.ceil(nowBand))).map(toMotionSecond);
+      const orientation = this.strengthOrientation();
+      const seconds = (await imuBetween(this.requireApp().driver, deviceId, Math.floor(from), Math.ceil(nowBand))).map((s) => orientedMotionSecond(s, orientation));
       const bout = lastBoutBefore(seconds, nowBand, after);
-      if (bout === null) return null;
+      if (bout === null || !liveBoutSettled(bout.end, nowBand * 1000)) return null;
       const motion = analyseBout(seconds, bout);
       return motion.status === 'readable' ? motion.reps : null;
     } catch {
       return null;
     }
+  }
+
+  private strengthOrientation(): SensorOrientation {
+    return sensorOrientationFor(this.snapshot.userData.wearLocation, this.snapshot.ecgWrist);
+  }
+
+  private selectStrengthWrist(): Promise<boolean> {
+    const orientation = this.strengthOrientation();
+    const conn = this.conn;
+    if (!selectsWrist(orientation)) return Promise.resolve(false);
+    return buzzIfConnected({
+      connected: () => conn !== null && this.conn === conn && conn.session.isConnected,
+      syncing: () => this.syncRun !== null,
+      exclusive: (task) => this.exclusive(task),
+      buzz: async () => {
+        if (conn !== null) await selectWrist(conn.session, orientation.wrist);
+      },
+    });
   }
 
   private strengthActions(): StrengthActions {
@@ -2695,14 +2810,17 @@ export class AppController {
       saveTemplate: (id: number | null, input: StrengthTemplateInput) =>
         this.runStrength((driver) => saveStrengthTemplate(driver, id, input, nowSeconds()), null),
       removeTemplate: (id: number) => this.runStrength((driver) => deleteStrengthTemplate(driver, id), false),
-      startSession: (templateId: number | null, name: string, exercises: PlannedExercise[]) =>
-        this.afterStrength(this.runStrength(async (driver) => {
+      startSession: async (templateId: number | null, name: string, exercises: PlannedExercise[]) => {
+        const id = await this.afterStrength(this.runStrength(async (driver) => {
           const open = this.snapshot.strength.sessions.find((session) => session.endedAt === null);
           if (open !== undefined) return open.id;
           const now = new Date(Date.now());
           const day = unixToIsoDate(Math.floor(now.getTime() / 1000), deviceTzOffsetS(now));
           return startStrengthSession(driver, { templateId, name, day, exercises }, nowSeconds());
-        }, null)),
+        }, null));
+        if (id !== null) void this.selectStrengthWrist();
+        return id;
+      },
       addSessionExercise: (sessionId: number, exercise: PlannedExercise) =>
         this.runStrength((driver) => addStrengthSessionExercise(driver, sessionId, exercise), false),
       removeSessionExercise: (id: number) => this.runStrength((driver) => removeStrengthSessionExercise(driver, id), false),
@@ -2712,6 +2830,7 @@ export class AppController {
         return logged;
       },
       removeSet: (id: number) => this.runStrength((driver) => deleteStrengthSet(driver, id), false),
+      setSetPhase: (id: number, phase: SetPhase) => this.runStrength((driver) => setStrengthSetPhase(driver, id, phase), false),
       finishSession: async (id: number) => {
         const done = await this.runStrength((driver) => finishStrengthSession(driver, id, nowSeconds()), false);
         if (done) void this.refreshNotifications();
@@ -2817,6 +2936,13 @@ export class AppController {
     return this.app.store.sleepStagesBetween(row.id, fromS, toS);
   };
 
+  private async rememberSyncBattery(store: AppStore['store'], deviceId: number, percent: number | null): Promise<void> {
+    if (percent === null || this.lastSyncAt === null) return;
+    const reading = { percent, syncAt: this.lastSyncAt };
+    this.syncBattery = reading;
+    await store.setSetting(syncBatteryKey(deviceId), serializeSyncBattery(reading)).catch(() => undefined);
+  }
+
   private async saveNotificationState(state: NotificationState): Promise<void> {
     this.notificationState = state;
     await this.requireApp().store.setSetting(NOTIFICATION_STATE_KEY, serializeNotificationState(state));
@@ -2852,10 +2978,18 @@ export class AppController {
             prefs,
             pending: settled.pending,
             sent: settled.sent,
-            factsFor: digestFacts(this.snapshot.days, now, settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null),
-            goals: goalFacts(
-              userData.weeklyPlan,
-              planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
+            factsFor: digestFacts(
+              this.snapshot.days,
+              now,
+              settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null,
+              hiddenMetrics(userData.stealthMode),
+            ),
+            goals: shownGoalFacts(
+              goalFacts(
+                userData.weeklyPlan,
+                planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
+              ),
+              hiddenMetrics(userData.stealthMode),
             ),
             lastSyncAt: this.lastSyncAt === null ? null : this.lastSyncAt * 1000,
             watchBand: settings.dataSource === 'band' && this.deviceRow !== null && !this.snapshot.backup.pairAgain,
@@ -2864,13 +2998,14 @@ export class AppController {
             steps: stepsGoalFacts(this.snapshot.days, userData.stepsGoal, now),
             coachReady: coachActive(userData.coach, userData.network),
             copy: { lastAt: this.snapshot.backup.lastCopy?.madeAt ?? null, reminder: this.snapshot.backup.reminder },
+            battery: this.syncBattery === null ? null : { percent: this.syncBattery.percent, syncAt: this.syncBattery.syncAt * 1000 },
           })
         : [];
       this.patch({ notificationPermission: permission });
       try {
         if (active) {
           const channel = translate(settings.language, 'notif.channel');
-          const texts = pending.map((alert) => ({ id: alert.id, kind: alert.kind, at: alert.at, ...alertText(settings.language, alert) }));
+          const texts = pending.map((alert) => ({ id: alert.id, kind: alert.kind, at: alert.at, ...alertText(settings.language, alert), ...alertActions(settings.language, alert) }));
           await this.notifier.replaceAll(texts, channel, now.getTime());
         } else {
           await this.notifier.cancelAll();
@@ -2911,7 +3046,7 @@ export class AppController {
         return;
       }
       const { days, userData, cycle, settings } = this.snapshot;
-      await this.widgets.publish(widgetFileOf({ days, userData, cycle, language: settings.language, syncedAt: this.lastSyncAt }));
+      await this.widgets.publish(widgetFileOf({ days, userData, cycle, language: settings.language, syncedAt: this.lastSyncAt, device: this.snapshot.device }));
     });
     this.widgetChain = run.catch(() => undefined);
     return this.widgetChain;
@@ -3137,6 +3272,7 @@ export class AppController {
         state.steps = [];
         state.lastStepsImportS = null;
       }
+      if (!enabled) state.changeTokens = withoutToken(state.changeTokens, type);
       await this.saveHealthConnectState(state);
       if (!enabled || this.snapshot.healthConnect.availability !== 'available') return true;
       const permission = permissionFor(type);
@@ -3155,6 +3291,11 @@ export class AppController {
       this.patchHealthConnect({ granted: result.granted });
       return result.on;
     }, []);
+
+  setHealthConnectSleepStages = (enabled: boolean): Promise<void> =>
+    this.healthConnectTask(async () => {
+      await this.saveHealthConnectState({ ...this.snapshot.healthConnect.state, sleepStages: enabled });
+    }, undefined);
 
   setHealthConnectAfterSync = (enabled: boolean): Promise<void> =>
     this.healthConnectTask(async () => {
@@ -3185,7 +3326,16 @@ export class AppController {
           exportAllowed: this.snapshot.settings.dataSource === 'band' && this.deviceRow !== null,
           heartRate: (fromS, toS) => this.exportedHeartRate(fromS, toS),
           firstSampleS: () => this.firstBandSample(),
-          importBody: (entries, withBodyFat) => this.importBodyEntries(entries, withBodyFat),
+          importBody: (entries, withBodyFat, withLeanMass) => this.importBodyEntries(entries, withBodyFat, withLeanMass),
+          sleepStages: (fromS, toS) => this.sleepStagesBetween(fromS, toS),
+          activeKcal: (day) => {
+            const { userData, bodyMeasurements, profile } = this.snapshot;
+            return caloriesForDay(day, userData, currentWeightKg(bodyMeasurements, userData.weightKg), profile).estimate?.activeKcal ?? null;
+          },
+          importExercises: (entries) => this.importActivities(entries),
+          removeImportedExercise: (id) => this.removeImportedActivity(id),
+          importPeriods: (periods) => this.importCyclePeriods(periods),
+          cyclePeriods: this.snapshot.cycle.periods,
           ownPackage: OPENHOOP_PACKAGE,
           nowS: nowSeconds(),
           version: Date.now(),
@@ -3198,6 +3348,9 @@ export class AppController {
           lastImportS: outcome.lastImportS,
           lastStepsImportS: outcome.lastStepsImportS,
           steps: outcome.steps,
+          changeTokens: outcome.changeTokens,
+          importedExercises: outcome.importedExercises,
+          menstruationDays: outcome.menstruationDays,
           lastSync: writeOnly ? keepImportResults(state.lastSync, outcome.report) : outcome.report,
         });
         await this.readGranted();
@@ -3688,6 +3841,7 @@ export class AppController {
       setHealthConnectType: this.setHealthConnectType,
       setHealthConnectTypes: this.setHealthConnectTypes,
       setHealthConnectAfterSync: this.setHealthConnectAfterSync,
+      setHealthConnectSleepStages: this.setHealthConnectSleepStages,
       requestHealthConnectAccess: this.requestHealthConnectAccess,
       syncHealthConnect: this.syncHealthConnect,
       openHealthConnectSettings: this.openHealthConnectSettings,

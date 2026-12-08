@@ -319,3 +319,17 @@ export function gpsSignal(recording: boolean, accuracyM: number | null): GpsSign
   if (accuracyM <= MAX_ACCURACY_M) return 1;
   return 0;
 }
+
+export type LiveComparison = { kind: 'same' } | { kind: 'faster' | 'slower'; amount: number };
+
+export function paceComparison(currentSecondsPerKm: number, averageSecondsPerKm: number, unitLengthMeters: number): LiveComparison {
+  const diff = Math.round(((averageSecondsPerKm - currentSecondsPerKm) * unitLengthMeters) / 1000);
+  if (!Number.isFinite(diff) || diff === 0) return { kind: 'same' };
+  return { kind: diff > 0 ? 'faster' : 'slower', amount: Math.abs(diff) };
+}
+
+export function speedComparison(currentKmh: number, averageKmh: number, unitLengthMeters: number): LiveComparison {
+  const diff = Math.round(((currentKmh - averageKmh) * 10_000) / unitLengthMeters) / 10;
+  if (!Number.isFinite(diff) || diff === 0) return { kind: 'same' };
+  return { kind: diff > 0 ? 'faster' : 'slower', amount: Math.abs(diff) };
+}

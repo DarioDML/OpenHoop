@@ -9,8 +9,9 @@ import {
   hapticPatternBody,
   hrProfileBody,
   stopHapticsBody,
+  wristBody,
 } from '@openhoop/protocol';
-import type { CommandGrant, ConfigWriteValue } from '@openhoop/protocol';
+import type { CommandGrant, ConfigWriteValue, Wrist } from '@openhoop/protocol';
 import { CLOCK_MAX_DRIFT_S } from './clockDrift';
 import type { KeyKind } from './config';
 import { valueFromReply } from './config';
@@ -42,6 +43,10 @@ export async function stopBuzz(session: Session): Promise<void> {
 
 export async function setHeartRateProfile(session: Session, on: boolean): Promise<void> {
   await session.send(Command.TOGGLE_GENERIC_HR_PROFILE, hrProfileBody(on), WRITE);
+}
+
+export async function selectWrist(session: Session, wrist: Wrist): Promise<void> {
+  await session.send(Command.SELECT_WRIST, wristBody(wrist), WRITE);
 }
 
 export function isWritableValue(value: string | null): value is ConfigWriteValue {

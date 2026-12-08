@@ -10,6 +10,7 @@ import { MAX_QUESTION_LENGTH, type CheckInDraft, type SendContext } from '@/coac
 import { withCheckInReply, withDismissed } from '@/coach/prefs';
 import { parseStoredChips, resolveChips } from '@/coach/reply';
 import { useAppData } from '@/data/context';
+import { hiddenMetrics } from '@/data/stealth';
 import { appendDictation } from '@/data/dictation';
 import { latestValue } from '@/data/healthDerived';
 import type { MetricKey } from '@/data/derived';
@@ -87,8 +88,8 @@ export default function CoachScreen() {
   const withValues = userData.coach.access.scores;
 
   const context = useCallback(
-    (): SendContext => ({ days, today, language, units: settings.units, prefs: userData.coach, network: userData.network, journal: userData.journal, journalNotes, feelingWellDay: userData.feelingWellDay, event: userData.event }),
-    [days, today, language, settings.units, userData.coach, userData.network, userData.journal, journalNotes, userData.feelingWellDay, userData.event],
+    (): SendContext => ({ days, today, language, units: settings.units, prefs: userData.coach, network: userData.network, journal: userData.journal, journalNotes, feelingWellDay: userData.feelingWellDay, event: userData.event, hidden: hiddenMetrics(userData.stealthMode) }),
+    [days, today, language, settings.units, userData.coach, userData.network, userData.journal, journalNotes, userData.feelingWellDay, userData.event, userData.stealthMode],
   );
 
   useEffect(() => {
@@ -284,7 +285,7 @@ export default function CoachScreen() {
                     <AppText variant="body" soft>
                       {message.text}
                     </AppText>
-                    <MetricChips chips={resolveChips(parseStoredChips(message.chips), days)} days={days} testID={`coach-reply-chips-${message.id}`} />
+                    <MetricChips chips={resolveChips(parseStoredChips(message.chips), days, hiddenMetrics(userData.stealthMode))} days={days} testID={`coach-reply-chips-${message.id}`} />
                   </View>
                 ),
               )}

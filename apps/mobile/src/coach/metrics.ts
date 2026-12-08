@@ -1,6 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 
 import { metricValue } from '@/data/derived';
+import type { StealthMetric } from '@/data/stealth';
 import type { TermId } from '@/data/terms';
 import type { ParityLevel } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
@@ -25,6 +26,11 @@ export const COACH_METRIC_SPECS: Readonly<Record<CoachMetric, CoachMetricSpec>> 
   hrv: { term: 'hrv', unitKey: 'unit.ms', decimals: 0, level: PARITY.hrv, range: 'ms' },
   restingHr: { term: 'restingHr', unitKey: 'unit.bpm', decimals: 0, level: PARITY.restingHr, range: 'bpm' },
 };
+
+/** The coach columns Stealth mode leaves in: hidden scores never reach the prompt or the reply chips. */
+export function shownCoachMetrics(hidden: readonly StealthMetric[]): CoachMetric[] {
+  return COACH_METRICS.filter((metric) => !(hidden as readonly string[]).includes(metric));
+}
 
 export function isCoachMetric(value: string): value is CoachMetric {
   return (COACH_METRICS as readonly string[]).includes(value);

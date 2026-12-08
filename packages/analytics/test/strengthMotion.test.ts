@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, repPeriodS, wristMovementG } from '../src/index';
-import type { MotionSecond } from '../src/index';
+import {
+  DEFAULT_ORIENTATION,
+  LIVE_SETTLE_MS,
+  MIN_BOUT_LOW_MOTION_S,
+  POST_REP_BUFFER_MS,
+  RECOMMENDED_MIN_REPS,
+  STRENGTH_MOTION,
+  analyseBout,
+  axisPreset,
+  findBouts,
+  isLowMotionHold,
+  lastBoutBefore,
+  liveBoutSettled,
+  longestQuietS,
+  lowConfidenceReps,
+  normalizeAxes,
+  normalizeMotionSecond,
+  repPeriodS,
+  wristMovementG,
+} from '../src/index';
+import type { MotionSecond, SensorOrientation } from '../src/index';
 
 const T0 = 1_000;
 const RATE = 100;
@@ -247,5 +266,78 @@ describe('rep period', () => {
     expect(STRENGTH_MOTION.periodMaxS).toBe(8);
     expect(STRENGTH_MOTION.periodMinAcf).toBe(0.3);
     expect(STRENGTH_MOTION.periodSpacing).toBe(0.6);
+  });
+});
+
+describe('sensor orientation', () => {
+  const accel: [number[], number[], number[]] = [[1], [2], [3]];
+  const gyro: [number[], number[], number[]] = [[10], [20], [30]];
+
+  it('leaves the left wrist, face up, as it is', () => {
+    expect(normalizeAxes(accel, gyro, DEFAULT_ORIENTATION)).toEqual({ accel: [[1], [2], [3]], gyro: [[10], [20], [30]] });
+  });
+
+  it('mirrors the right wrist across the limb', () => {
+    expect(normalizeAxes(accel, gyro, { wrist: 'right', face: 'top', placement: 'wrist' })).toEqual({ accel: [[1], [-2], [3]], gyro: [[-10], [20], [-30]] });
+  });
+
+  it('turns a face-down band half a turn about the limb', () => {
+    expect(normalizeAxes(accel, gyro, { wrist: 'left', face: 'bottom', placement: 'wrist' })).toEqual({ accel: [[1], [-2], [-3]], gyro: [[10], [-20], [-30]] });
+  });
+
+  it('combines both for the right wrist face down', () => {
+    expect(normalizeAxes(accel, gyro, { wrist: 'right', face: 'bottom', placement: 'wrist' })).toEqual({ accel: [[1], [2], [-3]], gyro: [[-10], [-20], [30]] });
+  });
+
+  it('treats the bicep like the wrist and does not mirror the torso or leg', () => {
+    expect(axisPreset({ wrist: 'right', face: 'top', placement: 'bicep' })).toEqual(axisPreset({ wrist: 'right', face: 'top', placement: 'wrist' }));
+    expect(axisPreset({ wrist: 'right', face: 'top', placement: 'torso' })).toEqual(axisPreset(DEFAULT_ORIENTATION));
+    expect(axisPreset({ wrist: 'right', face: 'bottom', placement: 'leg' })).toEqual(axisPreset({ wrist: 'left', face: 'bottom', placement: 'leg' }));
+  });
+
+  it('is its own inverse for every preset', () => {
+    const all: SensorOrientation[] = [];
+    for (const wrist of ['left', 'right'] as const) for (const face of ['top', 'bottom'] as const) for (const placement of ['wrist', 'bicep', 'torso', 'leg'] as const) all.push({ wrist, face, placement });
+    for (const o of all) {
+      const once = normalizeAxes(accel, gyro, o);
+      expect(normalizeAxes(once.accel, once.gyro, o)).toEqual({ accel, gyro });
+    }
+  });
+
+  it('does not change the reps found in a set', () => {
+    const seconds = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 10 }]);
+    const bout = lastBoutBefore(seconds, endOf(seconds), T0);
+    if (bout === null) throw new Error('expected a bout');
+    const turned = seconds.map((second) => normalizeMotionSecond(second, { wrist: 'right', face: 'bottom', placement: 'wrist' }));
+    expect(analyseBout(turned, bout).reps).toBe(analyseBout(seconds, bout).reps);
+  });
+});
+
+describe('live and confidence limits', () => {
+  it('has the owner-supplied values', () => {
+    expect([MIN_BOUT_LOW_MOTION_S, LIVE_SETTLE_MS, POST_REP_BUFFER_MS, RECOMMENDED_MIN_REPS]).toEqual([12, 1000, 500, 3]);
+  });
+
+  it('flags two reps as less certain but keeps three and more', () => {
+    expect(lowConfidenceReps(2)).toBe(true);
+    expect(lowConfidenceReps(3)).toBe(false);
+    expect(lowConfidenceReps(10)).toBe(false);
+    expect(lowConfidenceReps(1)).toBe(false);
+    expect(lowConfidenceReps(null)).toBe(false);
+  });
+
+  it('waits for the rep buffer and the settle time after a bout', () => {
+    expect(liveBoutSettled(100, 101_499)).toBe(false);
+    expect(liveBoutSettled(100, 101_500)).toBe(true);
+  });
+
+  it('measures the longest still stretch and calls 12 seconds a hold', () => {
+    const seconds = synthSession([{ kind: 'walk', s: 10 }, { kind: 'still', s: 20 }, { kind: 'walk', s: 10 }]);
+    const quiet = longestQuietS(seconds, T0, endOf(seconds));
+    expect(quiet).toBeGreaterThanOrEqual(MIN_BOUT_LOW_MOTION_S);
+    expect(quiet).toBeLessThanOrEqual(20);
+    expect(isLowMotionHold(seconds, T0, endOf(seconds))).toBe(true);
+    expect(isLowMotionHold(seconds, T0, T0 + 10)).toBe(false);
+    expect(longestQuietS([], T0, T0 + 10)).toBe(0);
   });
 });

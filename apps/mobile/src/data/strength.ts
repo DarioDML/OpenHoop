@@ -5,17 +5,21 @@ import type {
   MuscleGroup,
   PlannedExercise,
   SessionExercise,
+  SetPhase,
   StrengthSession,
   StrengthSet,
 } from '@openhoop/core';
+import { SET_PHASES, phaseOf } from '@openhoop/core/set-phases';
 
-import { activityMetrics, loadModelFor, type HrPoint, type LoadReference } from '@openhoop/analytics';
+import { activityMetrics, loadModelFor, type HrPoint, type LoadReference, type SensorOrientation, type StrapPlacement } from '@openhoop/analytics';
+import type { Wrist } from '@openhoop/protocol';
 
 import { formatNumber } from '@/lib/format';
 import { weightIn, weightToKg } from '@/lib/units';
 
 import { addDays, weekStart } from './derived';
 import type { HeartRatePoint, Language, Units } from './types';
+import type { WearLocation } from './userData';
 
 export const MUSCLE_GROUPS = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core'] as const satisfies readonly MuscleGroup[];
 
@@ -51,24 +55,26 @@ export const LIBRARY = [
   { id: 'bench_dip', muscle: 'triceps' },
   { id: 'back_squat', muscle: 'quads' },
   { id: 'front_squat', muscle: 'quads' },
-  { id: 'leg_press', muscle: 'quads' },
+  { id: 'leg_press', muscle: 'quads', wristQuiet: true },
   { id: 'walking_lunge', muscle: 'quads' },
-  { id: 'leg_extension', muscle: 'quads' },
+  { id: 'leg_extension', muscle: 'quads', wristQuiet: true },
   { id: 'romanian_deadlift', muscle: 'hamstrings' },
-  { id: 'leg_curl', muscle: 'hamstrings' },
+  { id: 'leg_curl', muscle: 'hamstrings', wristQuiet: true },
   { id: 'hip_thrust', muscle: 'glutes' },
   { id: 'glute_bridge', muscle: 'glutes' },
-  { id: 'standing_calf_raise', muscle: 'calves' },
-  { id: 'seated_calf_raise', muscle: 'calves' },
+  { id: 'hip_abduction', muscle: 'glutes', wristQuiet: true },
+  { id: 'standing_calf_raise', muscle: 'calves', wristQuiet: true },
+  { id: 'seated_calf_raise', muscle: 'calves', wristQuiet: true },
   { id: 'crunch', muscle: 'core' },
   { id: 'hanging_leg_raise', muscle: 'core' },
   { id: 'cable_crunch', muscle: 'core' },
+  { id: 'plank', muscle: 'core', wristQuiet: true },
   { id: 'kettlebell_swing', muscle: 'glutes' },
   { id: 'goblet_squat', muscle: 'quads' },
   { id: 'kettlebell_press', muscle: 'shoulders' },
   { id: 'kettlebell_row', muscle: 'back' },
   { id: 'turkish_get_up', muscle: 'core' },
-] as const satisfies ReadonlyArray<{ id: string; muscle: MuscleGroup }>;
+] as const satisfies ReadonlyArray<{ id: string; muscle: MuscleGroup; wristQuiet?: boolean }>;
 
 export type LibraryId = (typeof LIBRARY)[number]['id'];
 
@@ -90,6 +96,146 @@ export function libraryIdOf(key: string): LibraryId | null {
   if (!key.startsWith(LIBRARY_PREFIX)) return null;
   const id = key.slice(LIBRARY_PREFIX.length);
   return isLibraryId(id) ? id : null;
+}
+
+export function isWristQuiet(key: string): boolean {
+  const id = libraryIdOf(key);
+  if (id === null) return false;
+  const entry: { id: string; wristQuiet?: boolean } | undefined = LIBRARY.find((item) => item.id === id);
+  return entry?.wristQuiet === true;
+}
+
+export { SET_PHASES, phaseOf };
+export type { SetPhase };
+
+export function isWorkingSet(set: { phase?: SetPhase }): boolean {
+  return phaseOf(set.phase) !== 'warmup';
+}
+
+export function workingSets<T extends { phase?: SetPhase }>(sets: readonly T[]): T[] {
+  return sets.filter(isWorkingSet);
+}
+
+export interface PlanSet {
+  phase: SetPhase;
+  reps: number;
+  weightKg: number;
+}
+
+type PlanBlock = Pick<PlannedExercise, 'sets' | 'reps' | 'weightKg' | 'phase'>;
+
+export function expandPlan(items: readonly PlanBlock[]): PlanSet[] {
+  return items.flatMap((item) => Array.from({ length: Math.max(0, item.sets) }, (): PlanSet => ({ phase: phaseOf(item.phase), reps: item.reps, weightKg: item.weightKg })));
+}
+
+function samePlanSet(a: PlanSet, b: PlanSet): boolean {
+  return a.phase === b.phase && a.reps === b.reps && Math.abs(a.weightKg - b.weightKg) < 0.0005;
+}
+
+export function compressPlan(ref: Pick<PlannedExercise, 'exerciseKey' | 'exerciseName' | 'muscle'>, sets: readonly PlanSet[]): PlannedExercise[] {
+  const items: PlannedExercise[] = [];
+  for (const set of sets) {
+    const last = items[items.length - 1];
+    if (last !== undefined && last.sets < STRENGTH_LIMITS.sets.max && samePlanSet({ phase: phaseOf(last.phase), reps: last.reps, weightKg: last.weightKg }, set)) {
+      items[items.length - 1] = { ...last, sets: last.sets + 1 };
+      continue;
+    }
+    const base = { exerciseKey: ref.exerciseKey, exerciseName: ref.exerciseName, muscle: ref.muscle, sets: 1, reps: set.reps, weightKg: set.weightKg };
+    items.push(set.phase === 'main' ? base : { ...base, phase: set.phase });
+  }
+  return items;
+}
+
+export interface ExerciseGroup<T> {
+  exerciseKey: string;
+  items: T[];
+}
+
+export function groupExercises<T extends { exerciseKey: string }>(items: readonly T[]): Array<ExerciseGroup<T>> {
+  const groups: Array<ExerciseGroup<T>> = [];
+  const byKey = new Map<string, ExerciseGroup<T>>();
+  for (const item of items) {
+    const found = byKey.get(item.exerciseKey);
+    if (found !== undefined) {
+      found.items.push(item);
+      continue;
+    }
+    const group: ExerciseGroup<T> = { exerciseKey: item.exerciseKey, items: [item] };
+    byKey.set(item.exerciseKey, group);
+    groups.push(group);
+  }
+  return groups;
+}
+
+export interface SetMark {
+  phase: SetPhase;
+  n: number;
+}
+
+export function setMarks(phases: readonly SetPhase[]): SetMark[] {
+  const seen: Record<SetPhase, number> = { warmup: 0, main: 0, dropset: 0, cooldown: 0 };
+  return phases.map((phase) => {
+    seen[phase] += 1;
+    return { phase, n: seen[phase] };
+  });
+}
+
+export interface PlanSummary {
+  counts: Record<SetPhase, number>;
+  working: PlanSet | null;
+}
+
+// `working` is set only when every working set is identical and there are no drop or cool-down sets.
+export function planSummary(sets: readonly PlanSet[]): PlanSummary {
+  const counts: Record<SetPhase, number> = { warmup: 0, main: 0, dropset: 0, cooldown: 0 };
+  for (const set of sets) counts[set.phase] += 1;
+  const main = sets.filter((set) => set.phase === 'main');
+  const first = main[0];
+  const uniform = first !== undefined && main.every((set) => samePlanSet(set, first)) && counts.dropset === 0 && counts.cooldown === 0;
+  return { counts, working: uniform ? first : null };
+}
+
+export interface PlannedSetDraft extends SetDraft {
+  phase: SetPhase;
+  storedKg: number;
+}
+
+export function suggestPlannedSet(
+  exercise: Pick<SessionExercise, 'exerciseKey' | 'reps' | 'weightKg'>,
+  plan: readonly PlanSet[],
+  sets: readonly StrengthSet[],
+  units: Units = 'metric',
+): PlannedSetDraft {
+  const logged = sets.filter((set) => set.exerciseKey === exercise.exerciseKey);
+  const at = logged.length;
+  const target: PlanSet = plan[at] ?? plan[plan.length - 1] ?? { phase: 'main', reps: exercise.reps, weightKg: exercise.weightKg };
+  const previous = plan[at - 1];
+  const lastLogged = logged[at - 1];
+  const carry = lastLogged !== undefined && (previous === undefined || samePlanSet(previous, target));
+  const source = carry ? lastLogged : target;
+  return { reps: `${source.reps}`, weight: weightInputText(source.weightKg, units), rpe: '', phase: target.phase, storedKg: source.weightKg };
+}
+
+export function phaseChangeVolumeKg(set: { reps: number; weightKg: number; phase?: SetPhase }, to: SetPhase): number {
+  const before = isWorkingSet(set) ? setVolumeKg(set) : 0;
+  const after = isWorkingSet({ phase: to }) ? setVolumeKg(set) : 0;
+  return after - before;
+}
+
+const PLACEMENT: Readonly<Record<WearLocation, StrapPlacement>> = {
+  wrist: 'wrist',
+  bicep: 'bicep',
+  torso: 'torso',
+  waist: 'torso',
+  calf: 'leg',
+};
+
+export function sensorOrientationFor(location: WearLocation | null, wrist: Wrist, face: SensorOrientation['face'] = 'top'): SensorOrientation {
+  return { wrist, face, placement: location === null ? 'wrist' : PLACEMENT[location] };
+}
+
+export function selectsWrist(orientation: SensorOrientation): boolean {
+  return orientation.placement === 'wrist';
 }
 
 export function exerciseRefs(custom: readonly CustomExercise[], libraryName: (id: LibraryId) => string): ExerciseRef[] {
@@ -274,7 +420,7 @@ export interface SessionTotals {
 }
 
 export function sessionTotals(sets: readonly StrengthSet[]): SessionTotals {
-  return sets.reduce<SessionTotals>(
+  return workingSets(sets).reduce<SessionTotals>(
     (total, set) => ({ sets: total.sets + 1, reps: total.reps + set.reps, volumeKg: total.volumeKg + setVolumeKg(set) }),
     { sets: 0, reps: 0, volumeKg: 0 },
   );
@@ -328,7 +474,7 @@ export function exerciseVolumes(sets: readonly StrengthSet[]): ExerciseVolume[] 
       sets: totals.sets,
       reps: totals.reps,
       volumeKg: totals.volumeKg,
-      topSet: topSetOf(list),
+      topSet: topSetOf(workingSets(list)),
     };
   });
 }
@@ -344,9 +490,11 @@ export interface MuscleLoad {
 /**
  * Muscular load: volume load (reps × weight, in kg) summed per primary muscle group, with the
  * set count next to it. No secondary muscles; bodyweight sets (weight 0) add sets but no volume.
+ * Warm-up sets are left out; they stay logged.
  * motionSets counts the sets whose wrist motion was readable.
  */
-export function muscleLoad(sets: readonly StrengthSet[], motionSetIds: ReadonlySet<number> = new Set()): MuscleLoad[] {
+export function muscleLoad(all: readonly StrengthSet[], motionSetIds: ReadonlySet<number> = new Set()): MuscleLoad[] {
+  const sets = workingSets(all);
   const total = sets.reduce((sum, set) => sum + setVolumeKg(set), 0);
   const rows: MuscleLoad[] = [];
   for (const muscle of MUSCLE_GROUPS) {
@@ -431,8 +579,8 @@ export function exerciseHistory(sessions: readonly StrengthSession[], exerciseKe
       day: session.day,
       sets,
       volumeKg: sessionTotals(sets).volumeKg,
-      topSet: topSetOf(sets),
-      oneRepMaxKg: bestOneRepMax(sets),
+      topSet: topSetOf(workingSets(sets)),
+      oneRepMaxKg: bestOneRepMax(workingSets(sets)),
     });
   }
   entries.reverse();
@@ -442,11 +590,11 @@ export function exerciseHistory(sessions: readonly StrengthSession[], exerciseKe
     if (entry.oneRepMaxKg !== null && (bestOneRepMaxEntry === null || entry.oneRepMaxKg > bestOneRepMaxEntry.kg)) {
       bestOneRepMaxEntry = { kg: entry.oneRepMaxKg, day: entry.day };
     }
-    for (const set of entry.sets) {
+    for (const set of workingSets(entry.sets)) {
       if (heaviest === null || set.weightKg > heaviest.weightKg) heaviest = { weightKg: set.weightKg, reps: set.reps, day: entry.day };
     }
   }
-  return { entries, bestOneRepMax: bestOneRepMaxEntry, heaviest, totalSets: entries.reduce((sum, entry) => sum + entry.sets.length, 0) };
+  return { entries, bestOneRepMax: bestOneRepMaxEntry, heaviest, totalSets: entries.reduce((sum, entry) => sum + workingSets(entry.sets).length, 0) };
 }
 
 export function exercisesUsed(sessions: readonly StrengthSession[]): Array<{ key: string; name: string; muscle: MuscleGroup }> {
@@ -545,8 +693,9 @@ export interface BestSet extends DatedSet {
 export function bestSet(history: ExerciseHistory): BestSet | null {
   let best: BestSet | null = null;
   for (const entry of [...history.entries].reverse()) {
-    const estimated = oneRepMaxSet(entry.sets);
-    for (const set of entry.sets) {
+    const working = workingSets(entry.sets);
+    const estimated = oneRepMaxSet(working);
+    for (const set of working) {
       const oneRepMaxKg = set === estimated ? epleyOneRepMax(set.weightKg, set.reps) : null;
       const candidate: BestSet = { reps: set.reps, weightKg: set.weightKg, day: entry.day, oneRepMaxKg };
       if (best === null || betterSet(candidate, best)) best = candidate;
@@ -583,13 +732,13 @@ function usualWeight(sets: readonly StrengthSet[]): number | null {
 
 export function exerciseRecords(history: ExerciseHistory): ExerciseRecords {
   const chronological = [...history.entries].reverse();
-  const all = chronological.flatMap((entry) => entry.sets);
+  const all = chronological.flatMap((entry) => workingSets(entry.sets));
   const usual = usualWeight(all);
   let heaviest: DatedSet | null = null;
   let mostReps: DatedSet | null = null;
   let bestVolume: ExerciseRecords['bestVolume'] = null;
   for (const entry of chronological) {
-    for (const set of entry.sets) {
+    for (const set of workingSets(entry.sets)) {
       if (set.weightKg > 0 && (heaviest === null || set.weightKg > heaviest.weightKg + 0.004 || (sameWeight(set.weightKg, heaviest.weightKg) && set.reps > heaviest.reps))) {
         heaviest = { weightKg: set.weightKg, reps: set.reps, day: entry.day };
       }
@@ -623,9 +772,9 @@ export function sessionRecords(session: StrengthSession, all: readonly StrengthS
   const records: SessionRecord[] = [];
   for (const exercise of exerciseVolumes(session.sets)) {
     const key = exercise.exerciseKey;
-    const before = earlier.map((other) => other.sets.filter((set) => set.exerciseKey === key)).filter((sets) => sets.length > 0);
-    if (before.length === 0) continue;
-    const now = session.sets.filter((set) => set.exerciseKey === key);
+    const before = earlier.map((other) => workingSets(other.sets).filter((set) => set.exerciseKey === key)).filter((sets) => sets.length > 0);
+    const now = workingSets(session.sets).filter((set) => set.exerciseKey === key);
+    if (before.length === 0 || now.length === 0) continue;
     const base: RecordBase = { exerciseKey: key, exerciseName: exercise.exerciseName };
     const previous = before.flat();
     const heaviestNow = Math.max(...now.map((set) => set.weightKg));

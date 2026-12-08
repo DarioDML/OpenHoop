@@ -13,7 +13,7 @@ export function acceptOffer(data: Pick<UserData, 'network' | 'notifications'>): 
   const prefs = data.notifications;
   const notifications = prefs.enabled
     ? { ...prefs, appUpdates: true }
-    : { ...prefs, morningDigest: false, syncProblems: false, goals: false, coachCheckins: false, appUpdates: true };
+    : { ...prefs, morningDigest: false, syncProblems: false, goals: false, coachCheckins: false, lowBattery: false, appUpdates: true };
   return { network: withUpdates(data.network), notifications, updateOffer: 'yes' };
 }
 

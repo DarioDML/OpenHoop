@@ -42,6 +42,9 @@
         "android.permission.health.READ_WEIGHT",
         "android.permission.health.READ_BODY_FAT",
         "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_EXERCISE",
+        "android.permission.health.READ_LEAN_BODY_MASS",
+        "android.permission.health.READ_MENSTRUATION",
         "android.permission.health.WRITE_HEART_RATE",
         "android.permission.health.WRITE_RESTING_HEART_RATE",
         "android.permission.health.WRITE_HEART_RATE_VARIABILITY",
@@ -50,6 +53,8 @@
         "android.permission.health.WRITE_OXYGEN_SATURATION",
         "android.permission.health.WRITE_RESPIRATORY_RATE",
         "android.permission.health.WRITE_SKIN_TEMPERATURE",
+        "android.permission.health.WRITE_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.WRITE_STEPS",
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "blockedPermissions": [
@@ -215,6 +220,42 @@
               "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "OpenHoopBattery",
+              "label": "OpenHoop battery",
+              "description": "Band battery with charging and battery pack",
+              "minWidth": "57dp",
+              "minHeight": "57dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "OpenHoopStress",
+              "label": "OpenHoop stress",
+              "description": "Latest Stress with its level",
+              "minWidth": "57dp",
+              "minHeight": "57dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "OpenHoopSteps",
+              "label": "OpenHoop steps",
+              "description": "Today's steps and brisk minutes",
+              "minWidth": "57dp",
+              "minHeight": "57dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen",
               "updatePeriodMillis": 1800000

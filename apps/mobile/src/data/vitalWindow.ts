@@ -93,7 +93,7 @@ export function weeklyMeans(nights: readonly NightValue[]): PeriodMean[] {
 }
 
 export function chartSeries(nights: readonly NightValue[], range: RangeKey): Array<number | null> {
-  if (range === '6m' || range === 'year') return weeklyMeans(nights).map((w) => w.mean);
+  if (range === '6m' || range === 'year' || range === 'all') return weeklyMeans(nights).map((w) => w.mean);
   return nights.map((n) => n.value);
 }
 

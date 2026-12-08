@@ -80,7 +80,7 @@ export function ConnectionSettings({ show }: { show: SettingFilter }) {
     hcOpen && id === hcHost ? (
       <View style={{ gap: spacing.sm }} testID={`setting-row-${ios ? 'appleHealth' : 'healthConnect'}-group`}>
         <AppText variant="caption" muted>
-          {t('appSettings.integrations.healthConnectBody')}
+          {t(ios ? 'appSettings.integrations.appleHealthBody' : 'appSettings.integrations.healthConnectBody')}
         </AppText>
         <HealthConnectPanel />
       </View>

@@ -27,7 +27,60 @@ export const STRENGTH_MOTION = {
   minCoverage: 0.8,
 } as const;
 
+export const MIN_BOUT_LOW_MOTION_S = 12;
+export const LIVE_SETTLE_MS = 1000;
+export const POST_REP_BUFFER_MS = 500;
+export const RECOMMENDED_MIN_REPS = 3;
+
 type Axes = [number[], number[], number[]];
+type ReadonlyAxes = readonly [readonly number[], readonly number[], readonly number[]];
+type Signs = readonly [number, number, number];
+
+export type StrapPlacement = 'wrist' | 'bicep' | 'torso' | 'leg';
+
+export interface SensorOrientation {
+  wrist: 'left' | 'right';
+  face: 'top' | 'bottom';
+  placement: StrapPlacement;
+}
+
+export const DEFAULT_ORIENTATION: SensorOrientation = { wrist: 'left', face: 'top', placement: 'wrist' };
+
+export interface AxisPreset {
+  accel: Signs;
+  gyro: Signs;
+}
+
+// The reference frame is the left wrist with the face up: x along the limb, y across it, z out of the face.
+// The right side mirrors y; a mirror flips the gyro's x and z, since angular rate is an axial vector.
+// Face down is a half turn about x, which flips y and z for both sensors.
+export function axisPreset(orientation: SensorOrientation): AxisPreset {
+  const mirror = orientation.wrist === 'right' && (orientation.placement === 'wrist' || orientation.placement === 'bicep') ? -1 : 1;
+  const flip = orientation.face === 'bottom' ? -1 : 1;
+  return { accel: [1, mirror * flip, flip], gyro: [mirror, flip, mirror * flip] };
+}
+
+function signed(axes: ReadonlyAxes, signs: Signs): Axes {
+  const one = (values: readonly number[], sign: number): number[] => (sign === 1 ? [...values] : values.map((v) => -v));
+  return [one(axes[0], signs[0]), one(axes[1], signs[1]), one(axes[2], signs[2])];
+}
+
+export function normalizeAxes(accel: ReadonlyAxes, gyro: ReadonlyAxes, orientation: SensorOrientation): { accel: Axes; gyro: Axes } {
+  const preset = axisPreset(orientation);
+  return { accel: signed(accel, preset.accel), gyro: signed(gyro, preset.gyro) };
+}
+
+export function normalizeMotionSecond(second: MotionSecond, orientation: SensorOrientation): MotionSecond {
+  return { ...second, ...normalizeAxes(second.accel, second.gyro, orientation) };
+}
+
+export function lowConfidenceReps(reps: number | null): boolean {
+  return reps !== null && reps >= STRENGTH_MOTION.minReps && reps < RECOMMENDED_MIN_REPS;
+}
+
+export function liveBoutSettled(boutEndS: number, nowMs: number): boolean {
+  return boutEndS * 1000 + POST_REP_BUFFER_MS + LIVE_SETTLE_MS <= nowMs;
+}
 
 export interface MotionSecond {
   t: number;
@@ -337,4 +390,33 @@ export function wristMovementG(seconds: readonly MotionSecond[], from: number, t
   const rms = [...perSecond.values()].map((b) => Math.sqrt(b.sum / b.n)).sort((a, b) => a - b);
   if (rms.length === 0) return null;
   return rms[Math.ceil(rms.length * C.ecgMovementPercentile) - 1] ?? null;
+}
+
+export function longestQuietS(seconds: readonly MotionSecond[], from: number, to: number): number {
+  const s = seriesBetween(seconds, from - C.gravityWindowS, to + C.gravityWindowS);
+  if (s === null) return 0;
+  const perSecond = new Map<number, { sum: number; n: number }>();
+  s.time.forEach((t, i) => {
+    if (t < from || t >= to) return;
+    const key = Math.floor(t);
+    const bucket = perSecond.get(key) ?? { sum: 0, n: 0 };
+    bucket.sum += (s.dx[i] ?? 0) ** 2 + (s.dy[i] ?? 0) ** 2 + (s.dz[i] ?? 0) ** 2;
+    bucket.n += 1;
+    perSecond.set(key, bucket);
+  });
+  let best = 0;
+  let run = 0;
+  let last: number | null = null;
+  for (const t of [...perSecond.keys()].sort((a, b) => a - b)) {
+    const bucket = perSecond.get(t);
+    const quiet = bucket !== undefined && Math.sqrt(bucket.sum / bucket.n) < C.activityFloorG;
+    run = quiet ? (last !== null && t === last + 1 && run > 0 ? run + 1 : 1) : 0;
+    last = t;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+export function isLowMotionHold(seconds: readonly MotionSecond[], from: number, to: number): boolean {
+  return longestQuietS(seconds, from, to) >= MIN_BOUT_LOW_MOTION_S;
 }

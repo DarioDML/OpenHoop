@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 
 import { isIos } from '@/lib/platform';
-import type { WidgetLine, WidgetTone, WidgetView } from '@/lib/widgetSnapshot';
+import { iconSvg, type WidgetIcon, type WidgetLine, type WidgetTone, type WidgetView } from '@/lib/widgetSnapshot';
 
 import { AppText } from '../AppText';
 import { Num } from '../Num';
@@ -13,6 +14,8 @@ function toneColor(colors: ColorTokens, tone: WidgetTone): string {
   if (tone === 'text') return colors.text;
   if (tone === 'muted') return colors.textMuted;
   if (tone === 'warning') return colors.warning;
+  if (tone === 'positive') return colors.positive;
+  if (tone === 'negative') return colors.negative;
   if (tone === 'sleep') return colors.metric.sleep;
   if (tone === 'load') return colors.metric.load;
   if (tone === 'readinessHigh') return colors.metric.readinessHigh;
@@ -158,6 +161,66 @@ export function ReadinessPreview({ view, testID }: { view: WidgetView; testID: s
         </>
       )}
     </PreviewFrame>
+  );
+}
+
+function Glyph({ icon, color, size, stroke = 2 }: { icon: WidgetIcon; color: string; size: number; stroke?: number }) {
+  return <SvgXml xml={iconSvg(icon, color, size, stroke)} width={size} height={size} />;
+}
+
+export function SinglePreview({ view, metric, testID }: { view: WidgetView; metric: 'battery' | 'stress' | 'steps'; testID: string }) {
+  const { colors } = useTheme();
+  if (view.kind === 'message') {
+    return (
+      <PreviewFrame testID={testID} width={140}>
+        <Message view={view} />
+      </PreviewFrame>
+    );
+  }
+  const item = view[metric];
+  const { foot } = item;
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityLabel={item.a11y}
+      style={{ width: 140, minHeight: 140, padding: spacing.md, borderRadius: 26, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, justifyContent: 'space-between', gap: spacing.xs }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <Glyph icon={metric} color={colors.textMuted} size={14} />
+        <AppText variant="label" muted numberOfLines={1} style={{ flexShrink: 1, fontWeight: '600' }} maxFontSizeMultiplier={1.2}>
+          {item.label}
+        </AppText>
+      </View>
+      {item.hidden ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} testID={`${testID}-${metric}-hidden`}>
+          <Glyph icon="eyeOff" color={colors.textMuted} size={26} stroke={1.8} />
+          <AppText variant="bodyStrong" muted numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            {item.value}
+          </AppText>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Num size={metric === 'steps' ? 32 : 36} color={toneColor(colors, item.tone)} testID={`${testID}-${metric}`} maxFontSizeMultiplier={1}>
+            {item.value}
+          </Num>
+          {item.charging ? <Glyph icon="bolt" color={toneColor(colors, item.tone === 'muted' ? 'muted' : 'positive')} size={18} stroke={2.2} /> : null}
+          {item.level === null ? null : (
+            <AppText variant="label" color={toneColor(colors, item.level.tone)} numberOfLines={1} style={{ fontWeight: '700', flexShrink: 1 }} maxFontSizeMultiplier={1.2}>
+              {item.level.text}
+            </AppText>
+          )}
+        </View>
+      )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} testID={`${testID}-foot`}>
+        {foot.clock ? <Glyph icon="clock" color={colors.textMuted} size={13} /> : null}
+        <AppText variant="caption" muted numberOfLines={2} style={{ flexShrink: 1 }} maxFontSizeMultiplier={1.2}>
+          {foot.before}
+          {foot.before !== '' && foot.strong !== '' ? ' ' : ''}
+          {foot.strong === '' ? null : <AppText variant="caption" soft style={{ fontWeight: '700' }}>{foot.strong}</AppText>}
+          {foot.after === '' ? '' : ` ${foot.after}`}
+        </AppText>
+      </View>
+    </View>
   );
 }
 

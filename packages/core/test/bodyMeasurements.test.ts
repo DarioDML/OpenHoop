@@ -27,7 +27,7 @@ describe('body measurements', () => {
     await insertBodyMeasurement(driver, { day: '2026-11-10', weightKg: 82, bodyFatPct: 20.5 }, 11);
     const list = await listBodyMeasurements(driver);
     expect(list.map((m) => m.day)).toEqual(['2026-11-10', '2026-11-20']);
-    expect(list[0]).toEqual({ id: 2, day: '2026-11-10', weightKg: 82, bodyFatPct: 20.5, createdAt: 11, source: 'manual', origin: null });
+    expect(list[0]).toEqual({ id: 2, day: '2026-11-10', weightKg: 82, bodyFatPct: 20.5, createdAt: 11, source: 'manual', origin: null, leanMassKg: null });
     expect(list[1]?.bodyFatPct).toBeNull();
   });
 
@@ -35,7 +35,7 @@ describe('body measurements', () => {
     const created = await insertBodyMeasurement(driver, { day: '2026-11-20', weightKg: 80, bodyFatPct: null }, 10);
     expect(await updateBodyMeasurement(driver, created.id, { day: '2026-11-21', weightKg: 79.5, bodyFatPct: 18 })).toBe(true);
     expect(await listBodyMeasurements(driver)).toEqual([
-      { id: created.id, day: '2026-11-21', weightKg: 79.5, bodyFatPct: 18, createdAt: 10, source: 'manual', origin: null },
+      { id: created.id, day: '2026-11-21', weightKg: 79.5, bodyFatPct: 18, createdAt: 10, source: 'manual', origin: null, leanMassKg: null },
     ]);
     expect(await updateBodyMeasurement(driver, 999, { day: '2026-11-21', weightKg: 79.5, bodyFatPct: null })).toBe(false);
     expect(await deleteBodyMeasurement(driver, created.id, 20)).toBe(true);
@@ -54,13 +54,13 @@ describe('body measurements', () => {
 
   it('is part of the CSV export', async () => {
     const store = await openStore(driver);
-    const header = 'id,day,weight_kg,body_fat_pct,created_at,source,origin,external_id,deleted_at\r\n';
+    const header = 'id,day,weight_kg,body_fat_pct,created_at,source,origin,external_id,deleted_at,lean_mass_kg\r\n';
     expect(await exportCsv(store, 'body_measurements')).toBe(header);
     await insertBodyMeasurement(driver, { day: '2026-11-20', weightKg: 80.5, bodyFatPct: null }, 10);
     await insertBodyMeasurement(driver, { day: '2026-11-19', weightKg: 81, bodyFatPct: 19.2 }, 11);
-    expect(await exportCsv(store, 'body_measurements')).toBe(`${header}2,2026-11-19,81,19.2,11,manual,,,\r\n1,2026-11-20,80.5,,10,manual,,,\r\n`);
+    expect(await exportCsv(store, 'body_measurements')).toBe(`${header}2,2026-11-19,81,19.2,11,manual,,,,\r\n1,2026-11-20,80.5,,10,manual,,,,\r\n`);
     await importBodyMeasurements(driver, [{ day: '2026-11-21', weightKg: 79, bodyFatPct: null, externalId: 'hc-1', origin: 'com.scale' }], 12, FAT);
-    expect(await exportCsv(store, 'body_measurements')).toContain('3,2026-11-21,79,,12,health_connect,com.scale,hc-1,\r\n');
+    expect(await exportCsv(store, 'body_measurements')).toContain('3,2026-11-21,79,,12,health_connect,com.scale,hc-1,,\r\n');
   });
 });
 
@@ -98,7 +98,29 @@ describe('imported body measurements', () => {
       createdAt: 10,
       source: 'health_connect',
       origin: 'com.example.scale',
+      leanMassKg: null,
     });
+  });
+
+  it('stores lean body mass with an imported weight only when lean mass was read', async () => {
+    const lean = (day: string, weightKg: number, externalId: string, leanMassKg: number | null) => ({ ...scale(day, weightKg, externalId), leanMassKg });
+    const LEAN = { bodyFat: false, leanMass: true };
+    expect(await importBodyMeasurements(driver, [lean('2026-11-20', 80, 'a', 60), lean('2026-11-21', 80, 'b', 90), lean('2026-11-22', 80, 'c', 5)], 10, LEAN)).toEqual({
+      saved: 1,
+      skipped: 2,
+    });
+    expect((await listBodyMeasurements(driver)).map((m) => [m.day, m.leanMassKg])).toEqual([['2026-11-20', 60]]);
+    expect(await importBodyMeasurements(driver, [lean('2026-11-20', 80, 'a', null)], 11, FAT)).toEqual({ saved: 0, skipped: 1 });
+    expect((await listBodyMeasurements(driver))[0]?.leanMassKg).toBe(60);
+    expect((await importBodyMeasurements(driver, [lean('2026-11-20', 80, 'a', 61)], 12, LEAN)).saved).toBe(1);
+    expect((await listBodyMeasurements(driver))[0]?.leanMassKg).toBe(61);
+  });
+
+  it('never puts imported lean mass on a day with a manual entry', async () => {
+    await insertBodyMeasurement(driver, { day: '2026-11-20', weightKg: 81, bodyFatPct: null }, 5);
+    const entry = { ...scale('2026-11-20', 80, 'a'), leanMassKg: 60 };
+    expect(await importBodyMeasurements(driver, [entry], 10, { bodyFat: false, leanMass: true })).toEqual({ saved: 0, skipped: 1 });
+    expect((await listBodyMeasurements(driver)).map((m) => [m.source, m.weightKg, m.leanMassKg])).toEqual([['manual', 81, null]]);
   });
 
   it('never overwrites or competes with a manual entry', async () => {

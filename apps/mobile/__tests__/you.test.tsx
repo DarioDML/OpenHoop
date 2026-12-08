@@ -310,7 +310,7 @@ describe('You settings list', () => {
     await fireEvent.press(screen.getByTestId('setting-row-appleHealth'));
     const group = screen.getByTestId('setting-row-appleHealth-group');
     expect(within(group).getByTestId('hc-toggle-sleep')).toBeTruthy();
-    expect(within(group).getByText('Write to Apple Health')).toBeTruthy();
+    expect(within(group).getByText('Send from OpenHoop')).toBeTruthy();
     expect(within(screen.getByTestId('setting-row-healthConnect')).getByText('Android only')).toBeTruthy();
   });
 

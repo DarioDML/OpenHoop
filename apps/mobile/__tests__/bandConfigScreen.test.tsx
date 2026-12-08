@@ -251,49 +251,19 @@ describe('BandConfigScreen', () => {
 });
 
 describe('BandConfigScreen clock and name', () => {
-  it('shows the drift from the last sync and syncs the clock on request', async () => {
-    const syncClock = jest.fn(async () => true);
-    const bandActions = { ...fixtureBandActions(), syncClock };
+  it('opens the band clock and the band name from their own rows', async () => {
+    const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
     const syncDiagnostics = async () => ({ unknownFrames: null, clockOffsetS: 12, readPage: null, writePage: null, trimPage: null });
-    await render(withAppData(<BandConfigScreen />, 'en', appData(null, { bandActions, syncDiagnostics })));
-    await waitFor(() => expect(screen.getByTestId('band-clock-drift')).toHaveTextContent(/12 s/));
-    expect(screen.getByTestId('band-clock-last')).toHaveTextContent('Never');
-    await fireEvent.press(screen.getByTestId('band-clock-sync'));
-    expect(syncClock).toHaveBeenCalledTimes(1);
+    await render(withAppData(<BandConfigScreen />, 'en', appData(null, { syncDiagnostics }, { name: 'Band A', lastSyncAt: NOW_S - 600 })));
+    await waitFor(() => expect(screen.getByTestId('band-clock-row-value')).toHaveTextContent('+12 s ahead'));
+    expect(screen.getByTestId('band-rename-row-value')).toHaveTextContent('Band A');
+    await fireEvent.press(screen.getByTestId('band-clock-row'));
+    expect(router.push).toHaveBeenCalledWith('/band/clock');
+    await fireEvent.press(screen.getByTestId('band-rename-row'));
+    expect(router.push).toHaveBeenCalledWith('/band/rename');
   });
 
-  it('shows the last clock result and the drift it left', async () => {
-    const clockSync = { at: NOW_S - 120, outcome: 'set' as const, beforeS: 40, afterS: 0 };
-    await render(withAppData(<BandConfigScreen />, 'en', appData(null, {}, { clockSync, lastSyncAt: NOW_S - 600 })));
-    expect(screen.getByTestId('band-clock-last')).toHaveTextContent(/40 s off, now 0 s/);
-    expect(screen.getByTestId('band-clock-drift')).toHaveTextContent(/0 s/);
-  });
-
-  it('counts bytes live and blocks a name that is too long', async () => {
-    await render(withAppData(<BandConfigScreen />, 'en', appData(null)));
-    expect(screen.getByTestId('band-rename-button').props.accessibilityState.disabled).toBe(true);
-    await fireEvent.changeText(screen.getByTestId('band-rename-input'), 'Bänd');
-    expect(screen.getByText('5 / 15 bytes')).toBeTruthy();
-    expect(screen.getByTestId('band-rename-button').props.accessibilityState.disabled).toBe(false);
-    await fireEvent.changeText(screen.getByTestId('band-rename-input'), 'é'.repeat(8));
-    expect(screen.getByText(/Too long: 16 of 15 bytes/)).toBeTruthy();
-    expect(screen.getByTestId('band-rename-button').props.accessibilityState.disabled).toBe(true);
-  });
-
-  it('renames only after the confirmation word is typed', async () => {
-    const rename = jest.fn(async () => true);
-    const bandActions = { ...fixtureBandActions(), rename };
-    await render(withAppData(<BandConfigScreen />, 'en', appData(null, { bandActions })));
-    await fireEvent.changeText(screen.getByTestId('band-rename-input'), ' Band A ');
-    await fireEvent.press(screen.getByTestId('band-rename-button'));
-    expect(screen.getByText(/advertise itself as "Band A"/)).toBeTruthy();
-    expect(screen.getByTestId('danger-confirm').props.accessibilityState.disabled).toBe(true);
-    await fireEvent.changeText(screen.getByTestId('danger-input'), 'RENAME');
-    await fireEvent.press(screen.getByTestId('danger-confirm'));
-    expect(rename).toHaveBeenCalledWith('Band A');
-  });
-
-  it('renders the clock and name cards in Dutch', async () => {
+  it('renders the clock and name rows in Dutch', async () => {
     await render(withAppData(<BandConfigScreen />, 'nl', appData(null)));
     expect(screen.getByText('Klok van de band')).toBeTruthy();
     expect(screen.getByText('Naam van de band')).toBeTruthy();

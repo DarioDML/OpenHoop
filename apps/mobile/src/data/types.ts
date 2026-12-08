@@ -1,7 +1,7 @@
 import type { Interval, ZoneFloors } from '@openhoop/analytics';
 import type { Wrist } from '@openhoop/protocol';
 import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, MergeProblem, SetAsideItem, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
-import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
+import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SetPhase, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
 
 import type { BackgroundSyncActions, BackgroundSyncView } from '@/data/backgroundSync/view';
 import type { BackupActions, BackupView } from '@/data/backup/state';
@@ -72,6 +72,7 @@ export interface DeviceStatus {
   firmware: string | null;
   serial?: string | null;
   batteryPercent: number | null;
+  syncBatteryPercent?: number | null;
   lastSyncAt: number | null;
   backlogPages: number | null;
   lastSyncCounts: SyncCounts | null;
@@ -191,6 +192,7 @@ export interface StrengthActions {
   removeSessionExercise(id: number): Promise<boolean>;
   logSet(sessionId: number, input: StrengthSetInput): Promise<boolean>;
   removeSet(id: number): Promise<boolean>;
+  setSetPhase(id: number, phase: SetPhase): Promise<boolean>;
   finishSession(id: number): Promise<boolean>;
   setSessionRpe(id: number, rpe: number | null): Promise<boolean>;
   removeSession(id: number): Promise<boolean>;
@@ -422,6 +424,7 @@ export interface AppData {
   setHealthConnectType(type: HcDataType, enabled: boolean): Promise<boolean>;
   setHealthConnectTypes(types: readonly HcDataType[], enabled: boolean): Promise<HcDataType[]>;
   setHealthConnectAfterSync(enabled: boolean): Promise<void>;
+  setHealthConnectSleepStages(enabled: boolean): Promise<void>;
   requestHealthConnectAccess(): Promise<void>;
   syncHealthConnect(): Promise<void>;
   openHealthConnectSettings(): void;

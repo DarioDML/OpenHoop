@@ -166,6 +166,7 @@ export function useViewRange({ ranges = RANGE_KEYS, defaultRange = 'day' }: View
 
   const day = fresh ? resolve(requested) : store.day;
   const range = effectiveRange(ranges, store.chosenRange, defaultRange);
-  const window = useMemo(() => rangeWindow(day, range), [day, range]);
+  const { first } = store;
+  const window = useMemo(() => rangeWindow(day, range, first), [day, range, first]);
   return { day, range, isLatest: day === store.latest, window, setDay, setRange };
 }
