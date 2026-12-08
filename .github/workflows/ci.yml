@@ -14,10 +14,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  workspace:
-    name: Packages and CLI
+  workspace-checks:
+    name: Lint and typecheck
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,10 +29,43 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
 
-  mobile:
-    name: Mobile app
+  # Three shards keep donationBuild and pipeline, about 140 s each, on separate runners.
+  workspace-tests:
+    name: Package tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test -- --shard=${{ matrix.shard }}/3
+
+  workspace:
+    name: Packages and CLI
+    if: always()
+    needs: [workspace-checks, workspace-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check every package job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
+
+  mobile-checks:
+    name: Mobile typecheck and bundle
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -56,9 +89,50 @@ jobs:
       - name: Generate Expo Router's typed routes so tsc checks every href
         run: npx expo customize tsconfig.json
       - run: npx tsc --noEmit
-      - run: npx jest
       - name: Bundle the app with Metro and Hermes
         run: npx expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/export"
+
+  mobile-tests:
+    name: Mobile tests (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - name: Install workspace packages the app imports by path
+        run: npm ci --ignore-scripts
+        working-directory: .
+      - run: npm ci
+      - run: npx jest --shard=${{ matrix.shard }}/2
+
+  mobile:
+    name: Mobile app
+    if: always()
+    needs: [mobile-checks, mobile-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check every mobile job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
 
   dependency-review:
     name: Dependency review

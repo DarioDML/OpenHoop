@@ -7,10 +7,24 @@ on:
         description: Run the release path (CI, unsigned build, signing with a throwaway key) without publishing
         type: boolean
         default: false
+      full_ios:
+        description: Run every iOS suite (flows, both screen sizes, band) instead of the short launch check
+        type: boolean
+        default: true
+  schedule:
+    - cron: '17 2 * * *'
   push:
     branches: [master]
     tags: ['v*']
-    paths: &native-paths
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'package-lock.json'
+      - '.github/workflows/apps.yml'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
       - 'apps/mobile/app.json'
       - 'apps/mobile/app.config.ts'
       - 'apps/mobile/package.json'
@@ -24,20 +38,70 @@ on:
       - 'apps/mobile/src/ble/**'
       - '.github/workflows/apps.yml'
       - '.github/workflows/ios.yml'
-  pull_request:
-    paths: *native-paths
 
 permissions:
   contents: read
 
+# A label other than full-ios gets its own group, so it cannot cancel the PR's running check.
 concurrency:
-  group: apps-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: apps-${{ github.event_name }}-${{ github.ref }}${{ (github.event.action == 'labeled' && github.event.label.name != 'full-ios') && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master') }}
 
 env:
   RELEASE_BUILD: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.release_dry_run == true) }}
 
 jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      ios: ${{ steps.plan.outputs.ios }}
+      abis: ${{ steps.plan.outputs.abis }}
+      emulator: ${{ steps.plan.outputs.emulator }}
+    steps:
+      - name: Choose what this run builds and checks
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          HAS_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ios') }}
+          FULL_INPUT: ${{ inputs.full_ios }}
+        run: |
+          run=true ios=smoke abis=arm64-v8a,x86_64 emulator=true
+          if [ "$RELEASE_BUILD" = true ]; then
+            ios=full abis=arm64-v8a,armeabi-v7a emulator=false
+          elif [ "$EVENT" = push ]; then
+            ios=none abis=arm64-v8a emulator=false
+          elif [ "$EVENT" = schedule ]; then
+            ios=full
+            last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow apps.yml --event schedule --status success \
+              --limit 1 --json headSha --jq '.[0].headSha // ""')
+            if [ "$last" = "$GITHUB_SHA" ]; then
+              run=false
+              echo "::notice::master has not changed since the last nightly check passed."
+            fi
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            [ "$FULL_INPUT" = true ] && ios=full
+          elif [ "$EVENT" = pull_request ]; then
+            if [ "$ACTION" = labeled ] && [ "$LABEL" != full-ios ]; then
+              run=false
+            fi
+            [ "$HAS_FULL_LABEL" = true ] && ios=full
+          fi
+          echo "run=$run ios=$ios abis=$abis emulator=$emulator"
+          {
+            echo "run=$run"
+            echo "ios=$ios"
+            echo "abis=$abis"
+            echo "emulator=$emulator"
+          } >> "$GITHUB_OUTPUT"
+
   verify:
     name: CI
     if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.release_dry_run == true)
@@ -73,7 +137,9 @@ jobs:
           echo "Release version $version"
 
   android:
-    name: Android APK and emulator check
+    name: ${{ needs.plan.outputs.emulator == 'true' && 'Android APK and emulator check' || 'Android APK' }}
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -107,7 +173,7 @@ jobs:
         working-directory: apps/mobile/android
         env:
           OPENHOOP_UNSIGNED_RELEASE: ${{ env.RELEASE_BUILD == 'true' && '1' || '' }}
-          ABIS: ${{ env.RELEASE_BUILD == 'true' && 'arm64-v8a,armeabi-v7a' || 'arm64-v8a,armeabi-v7a,x86_64' }}
+          ABIS: ${{ needs.plan.outputs.abis }}
         run: ./gradlew assembleRelease --build-cache "-PreactNativeArchitectures=$ABIS"
       - name: Collect the APK
         run: |
@@ -155,14 +221,14 @@ jobs:
           path: ${{ runner.temp }}/OpenHoop-android.apk
           if-no-files-found: error
       - name: Let the emulator use KVM
-        if: env.RELEASE_BUILD != 'true'
+        if: needs.plan.outputs.emulator == 'true'
         working-directory: .
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Launch on an emulator and check the app stays up
-        if: env.RELEASE_BUILD != 'true'
+        if: needs.plan.outputs.emulator == 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -172,7 +238,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash apps/mobile/scripts/android-smoke.sh "$RUNNER_TEMP/OpenHoop-android.apk" "$RUNNER_TEMP/android-smoke"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && env.RELEASE_BUILD != 'true'
+        if: always() && needs.plan.outputs.emulator == 'true'
         with:
           name: android-emulator-check
           path: ${{ runner.temp }}/android-smoke
@@ -257,9 +323,12 @@ jobs:
 
   ios:
     name: iOS
+    needs: plan
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.ios != 'none'
     uses: ./.github/workflows/ios.yml
     with:
       build_ipa: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
+      suites: ${{ needs.plan.outputs.ios }}
 
   release:
     name: Publish to GitHub Releases

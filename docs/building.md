@@ -39,9 +39,28 @@ Dependencies point one way: `protocol` and `analytics` depend on nothing here, `
 
 ## Automatic builds
 
-The `App builds` workflow (`.github/workflows/apps.yml`) builds an Android APK and launches it on an emulator, and runs the iOS check (`.github/workflows/ios.yml`, see [How iOS is checked](#how-ios-is-checked)). It runs on pull requests and `master` pushes that change the native setup, on demand from the Actions tab, and on every `v*` tag. Tags and manual runs also build the unsigned iOS IPA. To install the files on a phone, see [Install](install.md).
+`CI` (`.github/workflows/ci.yml`) runs on every pull request and is the only check a merge waits for. Its tests are split over several runners; the `Packages and CLI` and `Mobile app` checks pass when all their parts pass.
 
-Pull request and on-demand builds sign the APK with the public debug key: fine for testing, but anyone could sign an update for it.
+The `App builds` workflow (`.github/workflows/apps.yml`) builds the Android APK and runs the iOS check (`.github/workflows/ios.yml`, see [How iOS is checked](#how-ios-is-checked)). How much it does depends on why it runs:
+
+| When | Android | iOS |
+| --- | --- | --- |
+| Pull request that changes the native setup | arm64 + x86_64 APK, launched on an emulator | short check: launch the demo and open every tab |
+| Such a pull request labelled `full-ios` (for any other branch, start a manual run on it) | same | every suite |
+| Merge to `master` that changes the app or `packages/` | arm64 dev APK, no emulator | none |
+| Every night at 02:17 UTC, if `master` changed since the last nightly run that passed | arm64 + x86_64 APK, launched on an emulator | every suite |
+| Manual run from the Actions tab | arm64 + x86_64 APK, launched on an emulator | every suite (untick **full_ios** for the short check), plus the unsigned IPA |
+| `v*` tag | arm64 + armeabi-v7a, signed with the release key | every suite, plus the unsigned IPA |
+
+To install the newest dev APK from `master` on a phone:
+
+```sh
+gh run download --repo DarioDML/OpenHoop --name openhoop-android \
+  "$(gh run list --repo DarioDML/OpenHoop --workflow apps.yml --branch master --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+adb install -r OpenHoop-android.apk
+```
+
+Every APK except a release's is signed with the public debug key: fine for testing, but anyone could sign an update for it. It cannot update an install of a release APK, and the other way round. For releases and installing on a phone, see [Releasing](releasing.md) and [Install](install.md).
 
 ## How iOS is checked
 
