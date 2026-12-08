@@ -1,13 +1,14 @@
 import { copySchemaVersion } from '@openhoop/core';
 import type { ExportTable, Store } from '@openhoop/core';
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
-import { strToU8, zipSync, type Zippable } from 'fflate';
+import { strToU8 } from 'fflate';
 
 import { exportFolderName, isExportFolder, isSafeSqlPath, uriToPath } from '@/lib/paths';
 
 import { AppError } from './errors';
 import type { AppStore } from './appStore';
+import { zipStream, type ZipStream } from './zipStream';
 
 export const EXPORT_TABLES: ReadonlyArray<ExportTable> = [
   'devices',
@@ -63,6 +64,15 @@ function removeFolder(folder: Directory): void {
   }
 }
 
+async function addFile(zip: ZipStream, name: string, file: File): Promise<void> {
+  const input = file.open(FileMode.ReadOnly);
+  try {
+    await zip.addStream(name, (length) => input.readBytes(length));
+  } finally {
+    input.close();
+  }
+}
+
 async function writePlaintextCopy(app: AppStore, target: File): Promise<boolean> {
   const path = uriToPath(target.uri);
   if (!isSafeSqlPath(path)) return false;
@@ -107,43 +117,41 @@ export async function exportAll(
   const folder = new Directory(Paths.cache, exportFolderName(new Date()));
   folder.create({ intermediates: true, overwrite: true });
   try {
-    const archive: Zippable = {};
-    if (content === 'all' || content === 'csv') {
-      for (const table of EXPORT_TABLES) {
-        archive[`${table}.csv`] = [strToU8(await csvFor(app.store, table)), { level: 1 }];
-      }
-    }
-    const jsonFor = options.jsonFor;
-    if (content === 'json' && jsonFor !== undefined) {
-      for (const table of EXPORT_TABLES) {
-        archive[`${table}.json`] = [strToU8(await jsonFor(app.store, table)), { level: 1 }];
-      }
-    }
-    if (content === 'kept') {
-      const kept = options.keptFiles ?? [];
-      if (kept.length === 0) throw new AppError('error.exportDatabase');
-      for (const file of kept) archive[`kept/${file.name}`] = [await file.bytes(), { level: 0 }];
-    }
-    if (content !== 'database' && content !== 'kept') {
-      for (const [name, text] of Object.entries(extraFiles)) {
-        archive[name] = [strToU8(text), { level: 1 }];
-      }
-    }
+    const kept = content === 'kept' ? (options.keptFiles ?? []) : [];
+    if (content === 'kept' && kept.length === 0) throw new AppError('error.exportDatabase');
 
+    const zipFile = new File(folder, ZIP_NAME);
+    zipFile.create({ overwrite: true });
+    const output = zipFile.open(FileMode.WriteOnly);
     let databaseIncluded = false;
-    if (content === 'all' || content === 'database') {
-      const plaintext = new File(folder, PLAINTEXT_NAME);
-      databaseIncluded = await writePlaintextCopy(app, plaintext);
-      if (databaseIncluded) {
-        archive[PLAINTEXT_NAME] = [await plaintext.bytes(), { level: 0 }];
-        plaintext.delete();
+    try {
+      const zip = zipStream((chunk) => output.writeBytes(chunk));
+      if (content === 'all' || content === 'csv') {
+        for (const table of EXPORT_TABLES) await zip.addBytes(`${table}.csv`, strToU8(await csvFor(app.store, table)), 1);
       }
+      const jsonFor = options.jsonFor;
+      if (content === 'json' && jsonFor !== undefined) {
+        for (const table of EXPORT_TABLES) await zip.addBytes(`${table}.json`, strToU8(await jsonFor(app.store, table)), 1);
+      }
+      for (const file of kept) await addFile(zip, `kept/${file.name}`, file);
+      if (content !== 'database' && content !== 'kept') {
+        for (const [name, text] of Object.entries(extraFiles)) await zip.addBytes(name, strToU8(text), 1);
+      }
+      if (content === 'all' || content === 'database') {
+        const plaintext = new File(folder, PLAINTEXT_NAME);
+        databaseIncluded = await writePlaintextCopy(app, plaintext);
+        if (databaseIncluded) {
+          await addFile(zip, PLAINTEXT_NAME, plaintext);
+          plaintext.delete();
+        }
+      }
+      if (content === 'database' && !databaseIncluded) throw new AppError('error.exportDatabase');
+      await zip.finish();
+    } finally {
+      output.close();
     }
-    if (content === 'database' && !databaseIncluded) throw new AppError('error.exportDatabase');
 
-    const zip = new File(folder, ZIP_NAME);
-    await zip.write(zipSync(archive));
-    await shareAsync(zip.uri, { mimeType: 'application/zip', dialogTitle: 'OpenHoop' });
+    await shareAsync(zipFile.uri, { mimeType: 'application/zip', dialogTitle: 'OpenHoop' });
     return { databaseIncluded, tables: EXPORT_TABLES.length };
   } finally {
     removeFolder(folder);
