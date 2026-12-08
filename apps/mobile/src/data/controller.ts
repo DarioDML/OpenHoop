@@ -1422,8 +1422,9 @@ export class AppController {
       this.lastSyncUnwatched = quiet !== null && AppState.currentState !== 'active';
       this.lastTimings = { transferMs, computeMs, samples: result.samples, chunks: result.chunks };
       if (__DEV__) console.log(`openhoop sync timings: ${JSON.stringify(this.lastTimings)}`);
-      if (conn.session.isConnected) this.battery = await conn.session.battery().catch(() => this.battery);
-      await this.rememberSyncBattery(store, deviceId);
+      const syncBattery = conn.session.isConnected ? await conn.session.battery().catch(() => null) : null;
+      if (syncBattery !== null) this.battery = syncBattery;
+      await this.rememberSyncBattery(store, deviceId, syncBattery);
       if (result.stoppedBy === 'disconnect') throw new AppError('error.disconnected');
       if (result.stoppedBy === 'idle' && result.chunks === 0) throw new AppError('sync.stop.idle');
       const stopNotice = STOP_NOTICES[result.stoppedBy];
@@ -2789,9 +2790,9 @@ export class AppController {
     return this.app.store.sleepStagesBetween(row.id, fromS, toS);
   };
 
-  private async rememberSyncBattery(store: AppStore['store'], deviceId: number): Promise<void> {
-    if (this.battery === null || this.lastSyncAt === null) return;
-    const reading = { percent: this.battery, syncAt: this.lastSyncAt };
+  private async rememberSyncBattery(store: AppStore['store'], deviceId: number, percent: number | null): Promise<void> {
+    if (percent === null || this.lastSyncAt === null) return;
+    const reading = { percent, syncAt: this.lastSyncAt };
     this.syncBattery = reading;
     await store.setSetting(syncBatteryKey(deviceId), serializeSyncBattery(reading)).catch(() => undefined);
   }
