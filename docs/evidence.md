@@ -236,3 +236,13 @@ OpenHoop sets the band's clock when it reads more than 5 seconds away from the p
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`bandActions.ts`](../packages/core/src/bandActions.ts) | `CLOCK_MAX_DRIFT_S` = 5 s before the band clock is set; the 15-byte name limit |
+
+## Trend cards, chart reading and the low-battery reminder
+
+Three trend cards reuse methods the app already has. Aerobic against high-intensity minutes splits the day's heart-rate zone time into zones 1 to 3 and zones 4 and 5 of the existing zones; the split itself is own design. Restorative sleep is deep plus REM sleep as a share of light, deep and REM sleep, the same value as the restorative tile. Daytime against sleep stress puts two existing shares side by side: the share of the day's scored stress windows at the high level (score 2 or more), and the night's high sleep stress share; both need an hour of windows, as the daytime score does. The 28 days of the stress card are own design. Charts start reading after a 200 ms hold and dim the other series to 25 %; both are owner-supplied constants, not validated. The low-battery reminder fires once per sync when that sync read the battery under 15 % and no sync followed for 12 hours; both thresholds are owner-supplied constants, not validated.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`extraTrends.ts`](../apps/mobile/src/data/extraTrends.ts) | Zones 1 to 3 as aerobic and zones 4 and 5 as high intensity; the 28 days of the daytime and sleep stress card; the daytime high-stress share with the hour of windows the sleep share needs |
+| OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`chartScrub.ts`](../apps/mobile/src/ui/chartScrub.ts) | `SCRUB_HOLD_MS` = 200 ms before a chart starts reading, `SCRUB_DIM_OPACITY` = 0.25 for the series not being read, 10 px of movement that hands the touch back to scrolling |
+| OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`notificationPlan.ts`](../apps/mobile/src/lib/notificationPlan.ts) | `BATTERY_SILENCE_PERCENT` = 15 % and `BATTERY_SILENCE_MS` = 12 hours for the low-battery reminder |

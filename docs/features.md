@@ -6,7 +6,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 
 - Sleep periods from the band's own sleep detection, naps, corrections by hand that can be undone
 - Sleep need, debt and bank, Sleep score, consistency, regularity, efficiency, heart-rate dip
-- Estimated stages (awake, light, deep, REM) with their measured accuracy next to them
+- Estimated stages (awake, light, deep, REM) with their measured accuracy next to them; restorative sleep (deep plus REM) per night
 - Planner for tonight, jet lag plan
 - Alarm that rings on the band itself; smart wake that rings earlier in a light moment or once you have slept enough
 
@@ -24,12 +24,13 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Load for the day with a target, heart rate zones, load trend, weekly plan; Load ignores heart-rate spikes above your maximum + 3 bpm and can use an optional smooth curve with a ceiling
 - Activities: live, added by hand, with a GPS route (current and average pace or speed while recording), detected from heart rate and motion
 - Strength training: builder, live sessions with rest timer, templates, muscular load, estimated 1RM, rep suggestion from wrist motion
-- Heart-rate recovery, highest steady heart rate, trends
+- Heart-rate recovery, highest steady heart rate, trends; aerobic against high-intensity minutes per day
+- Trend screens offer Day, Week, Month, 6M, Year and All; hold a chart for a moment, then drag, to read each day's value
 - Share card of an activity, drawn on the phone
 
 ## Health
 
-- Stress, calories, steps and brisk minutes
+- Stress, calories, steps and brisk minutes; daytime and sleep stress side by side over 28 days
 - A guided breathing timer
 - VO₂ max, four healthspan pillars, fitness age and Phenotypic Age
 - Body age trail: which way body age moved over 12 weeks, and how the blood-test age changed between two panels
@@ -47,7 +48,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 
 - MG: 30-second raw ECG trace, stored and drawn, never interpreted
 - Live heart rate, over the standard heart rate profile too
-- Heart rate broadcast, find my band, battery and battery pack, wear and charging history
+- Heart rate broadcast, find my band, battery and battery pack, wear and charging history; a reminder to charge when the band went quiet for 12 hours after a sync under 15 %
 - Raw optical and motion streams, console log, configuration with undo
 - Band clock check that sets a clock more than 5 seconds off and reads it back; rename the band (up to 15 bytes, typed confirmation)
 
