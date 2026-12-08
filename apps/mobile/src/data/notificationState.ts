@@ -60,7 +60,8 @@ function parseAlert(value: Json | undefined): Alert | null {
   }
   if (kind === 'lowBattery' && id.startsWith('battery:')) {
     const percent = typeof value.percent === 'number' && Number.isInteger(value.percent) && value.percent >= 0 && value.percent <= 100 ? value.percent : null;
-    return percent === null ? null : { kind, id, at, percent };
+    const hours = typeof value.hours === 'number' && Number.isInteger(value.hours) && value.hours >= 0 && value.hours <= 8760 ? value.hours : null;
+    return percent === null ? null : hours === null ? { kind, id, at, percent } : { kind, id, at, percent, hours };
   }
   if (kind === 'dataAtRisk' && id.startsWith('risk:')) {
     const days = typeof value.days === 'number' && Number.isInteger(value.days) && value.days > 0 && value.days <= 3650 ? value.days : null;

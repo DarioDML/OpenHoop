@@ -186,7 +186,7 @@ import { isExportType, permissionFor, permissionKey, wantedPermissions, type HcD
 import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { isIos } from '@/lib/platform';
 import { setThemePreference } from '@/lib/themePreference';
-import { alertText } from '@/lib/notificationText';
+import { alertActions, alertText } from '@/lib/notificationText';
 import { type WidgetBridge } from '@/widgets/bridge';
 import { phoneWidgetBridge } from '@/widgets/phoneBridge';
 import { netFetch, setNetworkPrefs } from '@/net';
@@ -2851,7 +2851,7 @@ export class AppController {
       try {
         if (active) {
           const channel = translate(settings.language, 'notif.channel');
-          const texts = pending.map((alert) => ({ id: alert.id, kind: alert.kind, at: alert.at, ...alertText(settings.language, alert) }));
+          const texts = pending.map((alert) => ({ id: alert.id, kind: alert.kind, at: alert.at, ...alertText(settings.language, alert), ...alertActions(settings.language, alert) }));
           await this.notifier.replaceAll(texts, channel, now.getTime());
         } else {
           await this.notifier.cancelAll();

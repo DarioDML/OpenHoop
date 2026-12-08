@@ -298,6 +298,38 @@ describe('Band page', () => {
     expect(updateUserData).toHaveBeenCalledWith({ wearLocation: 'bicep' });
   });
 
+  it('switches the low battery reminder, which starts on, and offers to turn notifications on', async () => {
+    const updateUserData = jest.fn(async () => true);
+    const setNotificationsEnabled = jest.fn(async () => 'granted' as const);
+    await render(withAppData(<BandScreen />, 'en', { updateUserData, setNotificationsEnabled }));
+    const row = within(screen.getByTestId('low-battery-row'));
+    expect(row.getByText('Low battery reminder')).toBeTruthy();
+    expect(row.getByText('A phone notification when the band was last below 15% and has not synced for 12 hours.')).toBeTruthy();
+    expect(screen.getByTestId('low-battery-foot')).toHaveTextContent('One reminder each time it happens. It stops once the band syncs again.');
+    expect(screen.getByTestId('low-battery-notifications-off')).toHaveTextContent(/Phone notifications are off/);
+    await fireEvent.press(screen.getByTestId('low-battery-notifications-on'));
+    expect(setNotificationsEnabled).toHaveBeenCalledWith(true);
+    await fireEvent(screen.getByTestId('low-battery-toggle'), 'valueChange', false);
+    expect(updateUserData).toHaveBeenCalledWith({ notifications: expect.objectContaining({ lowBattery: false }) });
+  });
+
+  it('shows the battery at the last sync once the band went quiet on a low battery', async () => {
+    const lastSyncAt = NOW_S - 14 * 3_600;
+    const quiet: DeviceStatus = { ...fullDevice(), batteryPercent: 10, lastSyncAt, connection: 'disconnected' };
+    const sent = { kind: 'lowBattery' as const, id: `battery:${lastSyncAt * 1000}`, at: (lastSyncAt + 12 * 3_600) * 1000, percent: 10, read: false };
+    await render(withAppData(<BandScreen />, 'en', { device: quiet, inbox: [sent] }));
+    const card = within(screen.getByTestId('band-low-battery'));
+    expect(card.getByText('10%')).toBeTruthy();
+    expect(card.getByText('Battery at the last sync')).toBeTruthy();
+    expect(card.getByText(/14 h ago|14 hours ago/)).toBeTruthy();
+    expect(card.getByText(/^No sync since then\. .* The reminder went to this phone at \d\d:\d\d\.$/)).toBeTruthy();
+  });
+
+  it('shows no low battery card while the band syncs', async () => {
+    await render(withAppData(<BandScreen />, 'en', { device: { ...fullDevice(), batteryPercent: 10 } }));
+    expect(screen.queryByTestId('band-low-battery')).toBeNull();
+  });
+
   it('holds at 360 dp with font scale 1.3 in Dutch, without a band paired', async () => {
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
     const empty: DeviceStatus = { ...fixtureAppData().device, name: null, model: null, firmware: null, batteryPercent: null, lastSyncAt: null, backlogPages: null, lockState: 'unknown', connection: 'disconnected' };

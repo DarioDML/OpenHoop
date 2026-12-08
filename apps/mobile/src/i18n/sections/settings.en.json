@@ -27,7 +27,7 @@
   "set.morningDigest": "Morning digest",
   "set.morningDigest.sub": "One message at wake-up",
   "set.syncProblems": "Sync problems",
-  "set.syncProblems.sub": "When a sync fails, the band has not synced for a while, or it went quiet on a low battery",
+  "set.syncProblems.sub": "When a sync fails, or the band has not synced for a week",
   "set.goalHits": "Goal hits",
   "set.goalHits.sub": "When you reach your steps goal or a Week review goal",
   "set.appUpdates": "New versions",

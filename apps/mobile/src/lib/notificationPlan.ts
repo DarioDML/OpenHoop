@@ -81,7 +81,7 @@ export type AlertPayload =
   | ({ kind: 'digest'; day: string } & DigestFacts)
   | { kind: 'syncFailed' }
   | { kind: 'dataAtRisk'; days: number }
-  | { kind: 'lowBattery'; percent: number }
+  | { kind: 'lowBattery'; percent: number; hours?: number }
   | ({ kind: 'goal' } & GoalFact)
   | { kind: 'windDown'; bed: number }
   | { kind: 'stepsGoal'; day: string; value: number; target: number }
@@ -229,8 +229,9 @@ export function kindEnabled(prefs: NotificationPrefs, kind: AlertKind): boolean 
       return true;
     case 'syncFailed':
     case 'dataAtRisk':
-    case 'lowBattery':
       return prefs.syncProblems;
+    case 'lowBattery':
+      return prefs.lowBattery !== false;
     case 'copyReminder':
       return true;
     case 'update':
@@ -275,14 +276,20 @@ export function batteryAlertId(lastSyncAt: number): string {
   return `battery:${lastSyncAt}`;
 }
 
+export function batteryWentQuiet(percent: number | null, lastSyncAtS: number | null, nowS: number): boolean {
+  if (percent === null || lastSyncAtS === null) return false;
+  return percent < BATTERY_SILENCE_PERCENT && (nowS - lastSyncAtS) * 1000 > BATTERY_SILENCE_MS;
+}
+
 export function planLowBattery(input: Pick<PlanInput, 'now' | 'prefs' | 'sent' | 'lastSyncAt' | 'watchBand' | 'battery'>): Alert | null {
   const { now, prefs, lastSyncAt, battery } = input;
-  if (!prefs.enabled || !prefs.syncProblems || !input.watchBand || lastSyncAt === null) return null;
+  if (!prefs.enabled || !kindEnabled(prefs, 'lowBattery') || !input.watchBand || lastSyncAt === null) return null;
   if (battery === null || battery === undefined || battery.syncAt !== lastSyncAt || battery.percent >= BATTERY_SILENCE_PERCENT) return null;
   const id = batteryAlertId(lastSyncAt);
   if (input.sent.includes(id)) return null;
   const due = Math.max(lastSyncAt + BATTERY_SILENCE_MS + 1, now.getTime());
-  return { kind: 'lowBattery', id, at: outOfQuiet(new Date(due), prefs).getTime(), percent: Math.round(battery.percent) };
+  const at = outOfQuiet(new Date(due), prefs).getTime();
+  return { kind: 'lowBattery', id, at, percent: Math.round(battery.percent), hours: Math.round((at - lastSyncAt) / 3_600_000) };
 }
 
 function syncAlertTime(id: string): number | null {
@@ -328,9 +335,9 @@ export function planAlerts(input: PlanInput): Alert[] {
     planned.push(...(input.fresh ?? []).filter((alert) => alert.kind === 'syncFailed'));
     const risk = planDataAtRisk(input);
     if (risk !== null) planned.push(risk);
-    const battery = planLowBattery(input);
-    if (battery !== null) planned.push(battery);
   }
+  const battery = planLowBattery(input);
+  if (battery !== null) planned.push(battery);
   if (prefs.appUpdates !== false) {
     for (const alert of input.pending) {
       if (alert.kind === 'update' && alert.at > now.getTime()) planned.push(alert);
