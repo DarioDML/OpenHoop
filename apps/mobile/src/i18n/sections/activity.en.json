@@ -252,6 +252,8 @@
   "calc.hrmax.observed60s@1.name": "Use my highest recorded heart rate",
   "calc.hrmax.observed60s@1.line": "Raises the maximum heart rate behind Load and zones to your highest steady minute in a recorded activity, when that is above the age formula.",
   "basis.hrmax.observed60s@1": "Tanaka 2001; Nes 2013",
+  "calc.load.sigmoid@1.name": "Smooth curve with a ceiling",
+  "calc.load.sigmoid@1.line": "Counts a minute only above 30% of your heart-rate reserve, lets the hardest minutes level off on an S-curve, and bends the day's total gently towards the top of the scale. Own design, not yet checked against measurements.",
   "loadScreen.steps.noGoal": "No goal set",
   "loadScreen.calories.caption": "kcal · active + resting",
   "loadScreen.levelNote": "Cardio load only. Load counts heart-rate minutes, so strength work reads low. It is our own method on a scale of 0 to 100, not comparable to other apps.",

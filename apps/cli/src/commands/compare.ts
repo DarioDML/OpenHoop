@@ -14,6 +14,7 @@ const NAMES: Readonly<Record<CandidateMetric, string>> = {
   readiness: 'Readiness',
   sleepScore: 'Sleep score',
   maxHr: 'Load (through max heart rate)',
+  load: 'Load (curve)',
 };
 
 function fixed(value: number | null | undefined, digits: number): string {

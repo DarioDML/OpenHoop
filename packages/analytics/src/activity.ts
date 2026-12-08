@@ -3,8 +3,9 @@ import type { Calibration, Profile } from './calibration';
 import { minuteCadence } from './cadence';
 import { activeMinutes } from './energy';
 import type { ActiveMinutes } from './energy';
-import { loadFromSum, loadSum, sumFromLoad } from './load';
-import { ALGO, fail, succeed } from './types';
+import { DSE_LOAD_MODEL, loadSum } from './load';
+import type { LoadModel } from './load';
+import { fail, succeed } from './types';
 import type { Outcome } from './types';
 import { isZoneFloors, zoneSeconds } from './zones';
 import type { ZoneFloors, ZoneSeconds } from './zones';
@@ -33,6 +34,7 @@ export interface LoadReference {
   rest: number;
   max: number;
   zoneFloors?: ZoneFloors | null;
+  loadAlgo?: string;
 }
 
 export interface RestingDay {
@@ -179,6 +181,7 @@ export function activityMetrics(
   max: number,
   c: Calibration = DEFAULT_CALIBRATION,
   floors: ZoneFloors | null = null,
+  model: LoadModel = DSE_LOAD_MODEL,
 ): ActivityMetrics {
   const segments = activeSegments(window, paused);
   const activeS = segments.reduce((sum, s) => sum + (s.end - s.start), 0);
@@ -204,7 +207,7 @@ export function activityMetrics(
   const minuteHr = segmentMinutes(points, segments);
   return {
     activeS,
-    load: activityLoad(minuteHr, activeS, rest, max, c),
+    load: activityLoad(minuteHr, activeS, rest, max, c, model),
     zoneSeconds: zones,
     avgHr: hrs.length === 0 ? null : total / hrs.length,
     maxHr: peak,
@@ -219,14 +222,15 @@ export function activityLoad(
   rest: number,
   max: number,
   c: Calibration = DEFAULT_CALIBRATION,
+  model: LoadModel = DSE_LOAD_MODEL,
 ): Outcome<number> {
-  if (!Number.isFinite(rest) || !Number.isFinite(max) || max <= rest) return fail('missing-signal', ALGO.load);
-  const { sum, valid } = loadSum(minuteHr, rest, max, c);
-  if (valid === 0) return fail('no-data', ALGO.load);
+  if (!Number.isFinite(rest) || !Number.isFinite(max) || max <= rest) return fail('missing-signal', model.algo);
+  const { sum, valid } = loadSum(minuteHr, rest, max, c, model);
+  if (valid === 0) return fail('no-data', model.algo);
   const expected = Math.max(1, Math.round(activeS / MINUTE_S));
   const coverage = valid / expected;
-  if (coverage < ACTIVITY_MIN_COVERAGE) return fail('low-coverage', ALGO.load);
-  return succeed(loadFromSum(sum, c), coverage, ALGO.load);
+  if (coverage < ACTIVITY_MIN_COVERAGE) return fail('low-coverage', model.algo);
+  return succeed(model.loadFromDose(sum, c), coverage, model.algo);
 }
 
 export function projectDayLoad(
@@ -237,11 +241,12 @@ export function projectDayLoad(
   rest: number,
   max: number,
   c: Calibration = DEFAULT_CALIBRATION,
+  model: LoadModel = DSE_LOAD_MODEL,
 ): number {
   if (!Number.isFinite(rest) || !Number.isFinite(max) || max <= rest) return dayLoadValue;
   const fresh = clipIntervals(segments, dayEnd);
-  const { sum } = loadSum(segmentMinutes(points, fresh), rest, max, c);
-  return loadFromSum(sumFromLoad(dayLoadValue, c) + sum, c);
+  const { sum } = loadSum(segmentMinutes(points, fresh), rest, max, c, model);
+  return model.loadFromDose(model.doseFromLoad(dayLoadValue, c) + sum, c);
 }
 
 export const SAME_SESSION_FRACTION = 0.5;

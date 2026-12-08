@@ -14,8 +14,10 @@ import {
 } from '@openhoop/core/calculations';
 import type { AlgoChoices, BandOf, CandidateMetric, PreviewPoint, PreviewSeries, PreviewSummary, SettingsStore, Slots } from '@openhoop/core/calculations';
 import type { VendorData } from '@openhoop/core';
+import { LOAD_MAX } from '@openhoop/analytics';
 
 import { isTranslationKey, type TranslationKey } from '@/i18n';
+import { LOAD_DISPLAY_MAX } from '@/lib/loadDisplay';
 
 import { BASELINE_DAYS, MIN_BASELINE_NIGHTS, mean, rangeStatus, stdev } from './derived';
 import { bandOf } from './readinessDerived';
@@ -29,7 +31,8 @@ export const CHOICE_NAME: Readonly<Record<CandidateMetric, TranslationKey>> = {
   skinTemp: TERMS.skinTemp.name,
   readiness: TERMS.readiness.name,
   sleepScore: TERMS.sleepScore.name,
-  maxHr: 'score.load',
+  maxHr: 'calc.metric.maxHr',
+  load: TERMS.load.name,
 };
 
 const TERM_CHOICE: Readonly<Partial<Record<TermId, CandidateMetric>>> = {
@@ -41,7 +44,9 @@ const TERM_CHOICE: Readonly<Partial<Record<TermId, CandidateMetric>>> = {
   skinTemp: 'skinTemp',
   skinTempChange: 'skinTemp',
   sleepScore: 'sleepScore',
-  load: 'maxHr',
+  load: 'load',
+  loadDose: 'load',
+  loadMaxHr: 'maxHr',
 };
 
 export const PREVIEW_RESOLUTION: Readonly<Record<CandidateMetric, number>> = {
@@ -51,7 +56,8 @@ export const PREVIEW_RESOLUTION: Readonly<Record<CandidateMetric, number>> = {
   skinTemp: 0.05,
   readiness: 1,
   sleepScore: 1,
-  maxHr: 0.1,
+  maxHr: LOAD_MAX / LOAD_DISPLAY_MAX,
+  load: LOAD_MAX / LOAD_DISPLAY_MAX,
 };
 
 export interface CalculationState {

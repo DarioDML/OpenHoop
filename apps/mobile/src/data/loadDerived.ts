@@ -1,4 +1,4 @@
-import { loadSum, sumFromLoad, type LoadReference } from '@openhoop/analytics';
+import { DEFAULT_CALIBRATION, loadModelFor, loadSum, type LoadReference } from '@openhoop/analytics';
 import type { ActivityRow, DayRecord, HourSteps, ObservedMaxHr } from '@openhoop/core';
 import type { AlgoChoices } from '@openhoop/core/calculations';
 
@@ -78,9 +78,10 @@ export function typicalTrainingHr(days: readonly DayRecord[], ref: LoadReference
 
 export function minutesToLoad(from: number, to: number, hr: number, ref: LoadReference): number | null {
   if (!Number.isFinite(from) || !Number.isFinite(to) || !(ref.max > ref.rest)) return null;
-  const need = sumFromLoad(to) - sumFromLoad(Math.max(0, from));
+  const model = loadModelFor(ref.loadAlgo);
+  const need = model.doseFromLoad(to, DEFAULT_CALIBRATION) - model.doseFromLoad(Math.max(0, from), DEFAULT_CALIBRATION);
   if (need <= 0) return 0;
-  const perMinute = loadSum([hr], ref.rest, ref.max).sum;
+  const perMinute = loadSum([hr], ref.rest, ref.max, DEFAULT_CALIBRATION, model).sum;
   if (!(perMinute > 0)) return null;
   return need / perMinute;
 }

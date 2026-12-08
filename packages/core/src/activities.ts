@@ -1,4 +1,4 @@
-import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, DEFAULT_CALIBRATION, activityMetrics, normalizeIntervals, parseActiveMinutes } from '@openhoop/analytics';
+import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, DEFAULT_CALIBRATION, activityMetrics, loadModelFor, normalizeIntervals, parseActiveMinutes } from '@openhoop/analytics';
 import type { ActiveMinutes, Calibration, HrPoint, Interval, LoadReference } from '@openhoop/analytics';
 import { SOURCE_RANK, validHr } from './pipeline';
 import type { SampleRow, SqlDriver, SqlValue, Store } from './store/types';
@@ -275,7 +275,7 @@ export function metricsFromPoints(
   ref: LoadReference,
   calibration: Calibration = DEFAULT_CALIBRATION,
 ): ActivityMetricsRecord {
-  const m = activityMetrics(points, window, paused, ref.rest, ref.max, calibration, ref.zoneFloors ?? null);
+  const m = activityMetrics(points, window, paused, ref.rest, ref.max, calibration, ref.zoneFloors ?? null, loadModelFor(ref.loadAlgo));
   return {
     activeS: m.activeS,
     load: m.load.ok ? m.load.value : null,

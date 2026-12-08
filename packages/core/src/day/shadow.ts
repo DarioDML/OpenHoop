@@ -24,6 +24,7 @@ export function activeAlgos(versions: ActiveVersions): ActiveAlgos {
     readiness: versions.readiness.algo,
     sleepScore: versions.sleepScore.algo,
     maxHr: versions.maxHr.algo,
+    load: versions.load.algo,
   };
 }
 

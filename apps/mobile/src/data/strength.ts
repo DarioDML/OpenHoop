@@ -9,7 +9,7 @@ import type {
   StrengthSet,
 } from '@openhoop/core';
 
-import { activityMetrics, type HrPoint, type LoadReference } from '@openhoop/analytics';
+import { activityMetrics, loadModelFor, type HrPoint, type LoadReference } from '@openhoop/analytics';
 
 import { formatNumber } from '@/lib/format';
 import { weightIn, weightToKg } from '@/lib/units';
@@ -658,7 +658,7 @@ export interface SessionLoad {
 export function sessionLoad(points: readonly HeartRatePoint[], window: { start: number; end: number }, ref: LoadReference): SessionLoad {
   if (!(window.end > window.start)) return { value: null, reason: 'no-data' };
   const hr: HrPoint[] = points.filter((point) => point.t >= window.start && point.t < window.end).map((point) => ({ t: point.t, hr: point.hr }));
-  const load = activityMetrics(hr, window, [], ref.rest, ref.max, undefined, ref.zoneFloors ?? null).load;
+  const load = activityMetrics(hr, window, [], ref.rest, ref.max, undefined, ref.zoneFloors ?? null, loadModelFor(ref.loadAlgo)).load;
   return load.ok ? { value: load.value, reason: null } : { value: null, reason: load.reason };
 }
 
