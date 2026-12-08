@@ -1,0 +1,130 @@
+name: SideStore source
+
+on:
+  workflow_run:
+    workflows: [App builds]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, e.g. v0.2.1. Empty takes the newest release.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sidestore-source
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Write source.json
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      skip: ${{ steps.release.outputs.skip }}
+    steps:
+      - name: Choose the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-$RUN_TAG}"
+          if [ -z "$tag" ]; then
+            tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 30 --json tagName,isDraft \
+              --jq '[.[] | select(.isDraft | not) | select(.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0].tagName // ""')
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$tag' is not a release tag like v1.2.3."
+            exit 1
+          fi
+          if [[ "$tag" == *-* ]] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            echo "::notice::$tag is a release candidate. The source keeps the last full release; publish it by hand if you want to."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          date=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json publishedAt --jq .publishedAt)
+          version="${tag#v}"
+          {
+            echo "skip=false"
+            echo "tag=$tag"
+            echo "version=${version%%-*}"
+            echo "date=$date"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.release.outputs.skip == 'false'
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            CHANGELOG.md
+            apps/mobile/app.json
+            apps/mobile/assets/images/icon.png
+            apps/mobile/scripts/changelog.js
+            apps/mobile/scripts/sidestore-source.py
+      - name: Download the IPA
+        if: steps.release.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern OpenHoop-ios-unsigned.ipa --dir "$RUNNER_TEMP"
+      - name: Write source.json
+        if: steps.release.outputs.skip == 'false'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+          DATE: ${{ steps.release.outputs.date }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/site"
+          mkdir -p "$site"
+          node apps/mobile/scripts/changelog.js section "$VERSION" > "$RUNNER_TEMP/notes.md"
+          python3 -I apps/mobile/scripts/sidestore-source.py \
+            --ipa "$RUNNER_TEMP/OpenHoop-ios-unsigned.ipa" \
+            --version "$VERSION" \
+            --date "$DATE" \
+            --notes "$RUNNER_TEMP/notes.md" \
+            --download-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/OpenHoop-ios-unsigned.ipa" \
+            --site-url "https://${OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}" \
+            --website "https://github.com/$GITHUB_REPOSITORY" \
+            --out "$site/source.json"
+          cp apps/mobile/assets/images/icon.png "$site/icon.png"
+          touch "$site/.nojekyll"
+          {
+            echo "### SideStore source for $TAG"
+            echo
+            echo '```json'
+            jq '.apps[0] | {bundleIdentifier, version, versions: [.versions[0] | {version, buildVersion, minOSVersion, size}], appPermissions}' "$site/source.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: steps.release.outputs.skip == 'false'
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    if: needs.build.outputs.skip == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}source.json
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deploy

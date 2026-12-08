@@ -44,6 +44,16 @@ AltStore can renew the app later without a cable, as long as your computer runs 
 3. Open AltStore, go to **My Apps**, tap **+** and choose the file.
 4. Switch on Developer Mode as in step 6 above.
 
+### With SideStore, including updates
+
+SideStore signs and renews apps on the iPhone itself; a computer is needed only once to set it up. Follow [docs.sidestore.io](https://docs.sidestore.io/docs/installation/install), then add the OpenHoop source so new versions appear in SideStore with an **Update** button:
+
+1. Switch on LocalDevVPN.
+2. In SideStore, go to **Sources**, tap **+**, enter `https://dariodml.github.io/OpenHoop/source.json` and tap **Add**.
+3. Go to **Browse**, open OpenHoop and install it. An OpenHoop already installed from the IPA is recognised and updated in place; your data is kept.
+
+The source always lists the newest release and the exact permissions its IPA asks for. AltStore reads the same source.
+
 ### What to know about a free Apple ID
 
 - The signature lasts **7 days**. After that the app does not start until you sign it again: in Sideloadly by repeating the steps, in AltStore with **Refresh All** or automatically. Your data is kept.

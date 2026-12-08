@@ -46,6 +46,16 @@ AltStore kan de app later zelf vernieuwen zonder kabel, zolang je computer met A
 3. Open AltStore, ga naar **My Apps**, tik op **+** en kies het bestand.
 4. Zet de Ontwikkelaarsmodus aan zoals hierboven in stap 6.
 
+### Met SideStore, met updates
+
+SideStore ondertekent en vernieuwt apps op de iPhone zelf; een computer heb je maar één keer nodig om het op te zetten. Volg [docs.sidestore.io](https://docs.sidestore.io/docs/installation/install) en voeg daarna de OpenHoop-bron toe, zodat nieuwe versies in SideStore verschijnen met een knop **Update**:
+
+1. Zet LocalDevVPN aan.
+2. Ga in SideStore naar **Sources**, tik op **+**, vul `https://dariodml.github.io/OpenHoop/source.json` in en tik op **Add**.
+3. Ga naar **Browse**, open OpenHoop en installeer het. Een OpenHoop die al via de IPA geïnstalleerd is, wordt herkend en ter plaatse bijgewerkt; je gegevens blijven bewaard.
+
+De bron vermeldt altijd de nieuwste release en precies de toestemmingen die de IPA vraagt. AltStore leest dezelfde bron.
+
 ### Wat je moet weten over een gratis Apple ID
 
 - De ondertekening is **7 dagen** geldig. Daarna start de app niet meer tot je ze opnieuw ondertekent: in Sideloadly door de stappen te herhalen, in AltStore met **Refresh All** of automatisch. Je gegevens blijven bewaard.
