@@ -103,6 +103,15 @@ describe('Integrations (M4) with Health Connect', () => {
     expect(setHealthConnectSleepStages).toHaveBeenCalledWith(true);
   });
 
+  it('lets lean body mass be turned off after weight was turned off', async () => {
+    const state = defaultHealthConnectState();
+    state.import.leanBodyMass = true;
+    Platform.OS = 'android';
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}, state) }));
+    expect(screen.getByTestId('hc-toggle-leanBodyMass').props.disabled).toBe(false);
+    expect(screen.getByTestId('hc-toggle-bodyFat').props.disabled).toBe(true);
+  });
+
   it('marks the six new switches New and explains a new type in detail once it is on', async () => {
     const state = defaultHealthConnectState();
     state.export.sleep = true;

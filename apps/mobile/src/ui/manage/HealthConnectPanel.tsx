@@ -196,7 +196,7 @@ export function HealthConnectPanel() {
           subtitle={t(subtitleKey(type))}
           value={enabled(type)}
           onChange={(value) => void setHealthConnectType(type, value)}
-          disabled={disabled || !available}
+          disabled={(disabled && !enabled(type)) || !available}
           badge={available && NEW_TYPES.includes(type) ? newBadge(`hc-new-${type}`) : undefined}
           testID={`hc-toggle-${type}`}
         />
