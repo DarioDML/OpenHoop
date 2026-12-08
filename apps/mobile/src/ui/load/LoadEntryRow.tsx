@@ -9,6 +9,7 @@ import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration } from '@/lib/format';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
+import { useHidden } from '@/ui/HiddenMark';
 import { entryTitle, kindLabel } from '@/ui/activity/entries';
 import { AppText } from '@/ui/AppText';
 import { Chip } from '@/ui/Chip';
@@ -37,14 +38,15 @@ export function LoadEntryRow({ entry, href, tzOffsetS, sameAs = null, testID }: 
   const { colors } = useTheme();
   const { t, language } = useT();
   const title = entryTitle(t, entry);
-  const load = entry.metrics.load;
+  const hidden = useHidden()('load');
+  const load = hidden ? null : entry.metrics.load;
   const icon = (entry.type === null ? undefined : TYPE_ICONS[entry.type]) ?? 'pulse';
   const time = `${formatClock(entry.start, tzOffsetS)} – ${formatClock(entry.end, tzOffsetS)} · ${kindLabel(t, entry.kind)}`;
   const hr =
     entry.metrics.avgHr !== null && entry.metrics.maxHr !== null
       ? t('load.workoutStats', { avg: Math.round(entry.metrics.avgHr), max: Math.round(entry.metrics.maxHr) })
       : t('activity.noHr');
-  const loadReason = entry.hasLoad && load === null ? t(reasonKey(entry.metrics.loadReason)) : null;
+  const loadReason = !hidden && entry.hasLoad && load === null ? t(reasonKey(entry.metrics.loadReason)) : null;
   const detail = [formatDuration(t, entry.metrics.activeS), hr, loadReason].filter((part): part is string => part !== null).join(' · ');
   const fraction = load === null ? 0 : Math.min(1, Math.max(0, toDisplayLoad(load) / LOAD_DISPLAY_MAX));
   const row = (
@@ -70,7 +72,7 @@ export function LoadEntryRow({ entry, href, tzOffsetS, sameAs = null, testID }: 
           </Num>
         ) : (
           <AppText variant="caption" muted testID={testID === undefined ? undefined : `${testID}-load`}>
-            {t('loadScreen.entry.noLoad')}
+            {t(hidden ? 'stealth.hiddenShort' : 'loadScreen.entry.noLoad')}
           </AppText>
         )}
       </View>

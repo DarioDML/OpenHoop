@@ -1,6 +1,7 @@
 import type { CoachConversation, CoachMemoryKind, CoachMemoryNote, CoachMessage, DayRecord } from '@openhoop/core';
 import { COACH_MEMORY_LIMITS } from '@openhoop/core/coach-memory-kinds';
 
+import type { StealthMetric } from '@/data/stealth';
 import type { Language, Units } from '@/data/types';
 import type { TrainingEvent } from '@/data/event';
 import type { JournalAnswer } from '@/data/userData';
@@ -80,6 +81,7 @@ export interface SendContext {
   event?: TrainingEvent | null;
   journalNotes?: readonly JournalNoteRef[];
   feelingWellDay?: string | null;
+  hidden?: readonly StealthMetric[];
 }
 
 export interface CheckInDraft {
@@ -109,6 +111,7 @@ export function promptFor(ctx: Omit<SendContext, 'network'>, memory: readonly Co
     feelingWellDay: ctx.feelingWellDay,
     tone: ctx.prefs.tone,
     proactivity: effectiveProactivity(ctx.prefs),
+    hidden: ctx.hidden,
   });
 }
 

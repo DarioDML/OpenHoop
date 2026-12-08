@@ -10,6 +10,7 @@ import { fonts, radius, spacing, typeScale, useTheme } from './theme';
 interface ButtonProps {
   label: string;
   onPress: () => void;
+  onLongPress?: () => void;
   variant?: 'primary' | 'secondary' | 'tertiary' | 'danger' | 'soft' | 'outlineDanger';
   disabled?: boolean;
   icon?: IconName;
@@ -19,7 +20,7 @@ interface ButtonProps {
   accessibilityLabel?: string;
 }
 
-export function Button({ label, onPress, variant = 'primary', disabled = false, icon, compact = false, style, testID, accessibilityLabel }: ButtonProps) {
+export function Button({ label, onPress, onLongPress, variant = 'primary', disabled = false, icon, compact = false, style, testID, accessibilityLabel }: ButtonProps) {
   const { colors } = useTheme();
   const background =
     variant === 'primary' ? colors.primary : variant === 'danger' ? colors.negativeSoft : variant === 'soft' ? colors.surfaceAlt : 'transparent';
@@ -41,6 +42,9 @@ export function Button({ label, onPress, variant = 'primary', disabled = false, 
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityActions={onLongPress === undefined ? undefined : [{ name: 'longpress' }]}
+      onAccessibilityAction={onLongPress === undefined ? undefined : (event) => (event.nativeEvent.actionName === 'longpress' ? onLongPress() : undefined)}
       style={({ pressed }) => [
         {
           backgroundColor: background,
@@ -255,6 +259,7 @@ export function CheckRow({ label, subtitle, badge, checked, onChange, testID }: 
 interface RadioRowProps {
   label: string;
   subtitle?: string;
+  value?: string;
   example?: { title: string; text: string };
   selected: boolean;
   onSelect: () => void;
@@ -263,7 +268,7 @@ interface RadioRowProps {
   testID?: string;
 }
 
-export function RadioRow({ label, subtitle, example, selected, onSelect, accent, disabled = false, testID }: RadioRowProps) {
+export function RadioRow({ label, subtitle, value, example, selected, onSelect, accent, disabled = false, testID }: RadioRowProps) {
   const { colors } = useTheme();
   const ring = accent ?? colors.purple;
   return (
@@ -271,7 +276,7 @@ export function RadioRow({ label, subtitle, example, selected, onSelect, accent,
       testID={testID}
       accessibilityRole="radio"
       accessibilityState={{ selected, disabled }}
-      accessibilityLabel={[label, subtitle, example === undefined ? undefined : `${example.title}: ${example.text}`].filter(Boolean).join(', ')}
+      accessibilityLabel={[label, subtitle, value, example === undefined ? undefined : `${example.title}: ${example.text}`].filter(Boolean).join(', ')}
       disabled={disabled}
       onPress={onSelect}
       style={({ pressed }) => ({
@@ -308,6 +313,11 @@ export function RadioRow({ label, subtitle, example, selected, onSelect, accent,
           </View>
         )}
       </View>
+      {value === undefined ? null : (
+        <AppText variant="title" color={colors.purple} maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.numeric, fontVariant: ['tabular-nums'] }} testID={testID === undefined ? undefined : `${testID}-value`}>
+          {value}
+        </AppText>
+      )}
     </Pressable>
   );
 }

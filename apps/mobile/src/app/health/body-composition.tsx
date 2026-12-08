@@ -367,6 +367,7 @@ export default function BodyCompositionScreen() {
                 <AppText variant="label" muted numeric>
                   {entry.day}
                   {entry.bodyFatPct === null ? '' : ` · ${t('health.bodyComposition.entries.fat', { value: fmt(entry.bodyFatPct) })}`}
+                  {entry.leanMassKg == null ? '' : ` · ${t('health.bodyComposition.entries.lean', { value: weight(entry.leanMassKg) })}`}
                 </AppText>
                 {entry.source === 'health_connect' ? (
                   <AppText variant="caption" muted testID={`body-source-${entry.id}`}>

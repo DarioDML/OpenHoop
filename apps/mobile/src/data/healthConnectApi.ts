@@ -3,6 +3,7 @@ import {
   SdkAvailabilityStatus,
   aggregateGroupByPeriod,
   deleteRecordsByTimeRange,
+  getChanges,
   getGrantedPermissions,
   getSdkStatus,
   initialize,
@@ -18,7 +19,15 @@ import {
 import { isoTime } from '@/lib/healthConnectMapping';
 
 export type HcAvailability = 'unsupported' | 'not-installed' | 'update-required' | 'not-entitled' | 'available';
-export type HcReadType = 'Weight' | 'BodyFat';
+export type HcReadType = 'Weight' | 'BodyFat' | 'LeanBodyMass' | 'ExerciseSession' | 'MenstruationFlow';
+
+export interface HcChangesPage {
+  upserts: unknown[];
+  deletions: string[];
+  nextToken: string;
+  expired: boolean;
+  hasMore: boolean;
+}
 
 export interface HealthConnectApi {
   availability(): Promise<HcAvailability>;
@@ -28,6 +37,8 @@ export interface HealthConnectApi {
   deleteOwn(recordType: RecordType, fromS: number, toS: number): Promise<void>;
   readAll(recordType: HcReadType, fromS: number, toS: number): Promise<unknown[]>;
   stepsByDay(fromS: number, toS: number): Promise<unknown[]>;
+  getChangeLogToken?(recordType: HcReadType): Promise<string>;
+  getChanges?(token: string): Promise<HcChangesPage>;
   openSettings(): void;
   openStore(): Promise<void>;
 }
@@ -54,6 +65,32 @@ export function toPermissionKeys(values: readonly unknown[]): Set<string> {
     if (isPermissionLike(value)) keys.add(`${value.accessType}:${value.recordType}`);
   }
   return keys;
+}
+
+function recordOf(change: unknown): unknown {
+  return typeof change === 'object' && change !== null ? Reflect.get(change, 'record') : undefined;
+}
+
+function recordIdOf(change: unknown): string | null {
+  if (typeof change !== 'object' || change === null) return null;
+  const id: unknown = Reflect.get(change, 'recordId');
+  return typeof id === 'string' && id !== '' ? id : null;
+}
+
+export function toChangesPage(result: unknown): HcChangesPage {
+  if (typeof result !== 'object' || result === null) throw new Error('Invalid Health Connect changes');
+  const nextToken: unknown = Reflect.get(result, 'nextChangesToken');
+  const upserts: unknown = Reflect.get(result, 'upsertionChanges');
+  const deletions: unknown = Reflect.get(result, 'deletionChanges');
+  const expired = Reflect.get(result, 'changesTokenExpired') === true;
+  if (typeof nextToken !== 'string' || (nextToken === '' && !expired)) throw new Error('Invalid Health Connect changes');
+  return {
+    upserts: Array.isArray(upserts) ? upserts.map(recordOf).filter((r) => r !== undefined) : [],
+    deletions: Array.isArray(deletions) ? deletions.map(recordIdOf).filter((id): id is string => id !== null) : [],
+    nextToken,
+    expired,
+    hasMore: Reflect.get(result, 'hasMore') === true,
+  };
 }
 
 export function statusToAvailability(status: number): HcAvailability {
@@ -114,6 +151,14 @@ export const nativeHealthConnect: HealthConnectApi = {
       timeRangeSlicer: { period: 'DAYS', length: 1 },
     });
     return Array.isArray(groups) ? groups : [];
+  },
+  async getChangeLogToken(recordType) {
+    const page = toChangesPage(await getChanges({ recordTypes: [recordType] }));
+    if (page.nextToken === '') throw new Error('No Health Connect changes token');
+    return page.nextToken;
+  },
+  async getChanges(token) {
+    return toChangesPage(await getChanges({ changesToken: token }));
   },
   openSettings() {
     openHealthConnectSettings();

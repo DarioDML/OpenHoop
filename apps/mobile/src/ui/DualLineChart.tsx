@@ -3,6 +3,7 @@ import { View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import { AppText } from './AppText';
+import { SCRUB_DASH, nearestSeries, scrubIndex, seriesOpacity, useChartScrub } from './chartScrub';
 import { radius, spacing, useTheme } from './theme';
 
 export interface DualSeries {
@@ -18,7 +19,15 @@ interface Props {
   labels: readonly string[];
   height?: number;
   accessibilityLabel: string;
+  scrubLabel?: (index: number, series: DualSeriesKey) => string;
   testID?: string;
+}
+
+export type DualSeriesKey = 'primary' | 'secondary';
+
+interface DualActive {
+  index: number;
+  series: DualSeriesKey;
 }
 
 const PAD = 5;
@@ -43,7 +52,7 @@ function paths(data: ReadonlyArray<number | null>, x: (i: number) => number, y: 
   return out;
 }
 
-export function DualLineChart({ primary, secondary, labels, height = 120, accessibilityLabel, testID }: Props): ReactElement {
+export function DualLineChart({ primary, secondary, labels, height = 120, accessibilityLabel, scrubLabel, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const count = Math.max(primary.data.length, secondary.data.length);
@@ -53,14 +62,32 @@ export function DualLineChart({ primary, secondary, labels, height = 120, access
     (v: number): number =>
       PAD + (height - PAD * 2) * (1 - Math.min(1, Math.max(0, v / (max || 1))));
   const series = [secondary, primary];
+  const keys: readonly DualSeriesKey[] = ['secondary', 'primary'];
+  const scrub = useChartScrub<DualActive>(scrubLabel !== undefined && count > 0, (px, py) => {
+    const index = scrubIndex(px, width, count, PAD);
+    if (index === null) return null;
+    const ys = series.map((s) => {
+      const v = s.data[index] ?? null;
+      return v === null ? null : yFor(s.max)(v);
+    });
+    const nearest = nearestSeries(py, ys);
+    return { index, series: nearest === null ? 'primary' : (keys[nearest] ?? 'primary') };
+  });
+  const active = scrub.active;
+  const activeSeries = active === null ? null : keys.indexOf(active.series);
   const onLayout = (event: LayoutChangeEvent): void => setWidth(event.nativeEvent.layout.width);
   const showAll = labels.length <= 7;
 
   return (
     <View testID={testID} style={{ gap: spacing.sm }}>
-      <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel} style={{ height }} onLayout={onLayout}>
+      {scrubLabel !== undefined ? (
+        <AppText variant="label" numeric muted={active === null} testID={testID ? `${testID}-scrub` : undefined} accessibilityLiveRegion="polite" style={{ minHeight: 18 }}>
+          {active === null ? ' ' : scrubLabel(active.index, active.series)}
+        </AppText>
+      ) : null}
+      <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel} style={{ height }} onLayout={onLayout} testID={testID ? `${testID}-plot` : undefined} {...scrub.handlers}>
         {width > 0 ? (
-          <Svg width={width} height={height}>
+          <Svg width={width} height={height} pointerEvents="none">
             {[0.5, height / 2, height - 0.5].map((gy) => (
               <Line key={gy} x1={0} y1={gy} x2={width} y2={gy} stroke={colors.grid} strokeWidth={1} />
             ))}
@@ -76,6 +103,7 @@ export function DualLineChart({ primary, secondary, labels, height = 120, access
                   fill="none"
                   strokeLinejoin="round"
                   strokeLinecap="round"
+                  opacity={seriesOpacity(activeSeries, si)}
                 />
               ));
             })}
@@ -106,10 +134,22 @@ export function DualLineChart({ primary, secondary, labels, height = 120, access
                     fill={colors.surface}
                     stroke={s.color}
                     strokeWidth={2}
+                    opacity={seriesOpacity(activeSeries, si)}
                   />
                 ),
               );
             })}
+            {active === null ? null : (
+              <Line testID={testID ? `${testID}-indicator` : undefined} x1={x(active.index)} x2={x(active.index)} y1={0} y2={height} stroke={colors.textMuted} strokeWidth={1} strokeDasharray={SCRUB_DASH} />
+            )}
+            {active === null
+              ? null
+              : series.map((s, si) => {
+                  const v = s.data[active.index] ?? null;
+                  return v === null ? null : (
+                    <Circle key={`active-${si}`} cx={x(active.index)} cy={yFor(s.max)(v)} r={5} fill={s.color} stroke={colors.background} strokeWidth={2} opacity={seriesOpacity(activeSeries, si)} />
+                  );
+                })}
           </Svg>
         ) : null}
       </View>

@@ -25,6 +25,10 @@ const file: WidgetFile = {
   restingHr: metric(52),
   hrv: metric(64),
   loadTarget: { low: 8, high: 12 },
+  battery: { percent: 60, charging: false, packPercent: 80 },
+  stress: { latestScore: 1.2, level: 'medium', highMinutes: 10 },
+  steps: { total: 8000, briskMinutes: 30 },
+  hidden: [],
 };
 
 describe('iosWidgetPayload', () => {
@@ -43,6 +47,7 @@ describe('iosWidgetPayload', () => {
     if (first === undefined || last === undefined || !('values' in first) || !('values' in last)) throw new Error('expected values');
     expect(first.values.stale).toBe(false);
     expect(first.values.scores.map((line) => line.key)).toEqual(['readiness', 'sleep', 'load']);
+    expect([first.values.battery.value, first.values.stress.value, first.values.steps.value]).toEqual(['60%', '1.2', '8000']);
     expect(last.values.stale).toBe(true);
     expect(last.values.age).toMatch(/^From /);
   });
@@ -70,10 +75,10 @@ describe('the widget extension', () => {
   const sources = path.join(__dirname, '../ios-widgets');
   const swift = fs.readdirSync(sources).map((name) => fs.readFileSync(path.join(sources, name), 'utf8')).join('\n');
 
-  it('offers the same five home-screen widgets as Android', () => {
+  it('offers the same eight home-screen widgets as Android', () => {
     const plugin = (appJson.expo.plugins as (string | [string, { widgets?: { name: string }[] }])[]).find((entry) => Array.isArray(entry) && entry[0] === 'react-native-android-widget');
     const names = Array.isArray(plugin) ? (plugin[1].widgets ?? []).map((widget) => widget.name) : [];
-    expect(names).toHaveLength(5);
+    expect(names).toHaveLength(8);
     for (const name of names) expect(swift).toContain(`kind: "${name}"`);
   });
 

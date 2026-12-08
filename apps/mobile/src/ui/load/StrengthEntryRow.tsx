@@ -8,6 +8,7 @@ import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration } from '@/lib/format';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad } from '@/lib/loadDisplay';
+import { useHidden } from '@/ui/HiddenMark';
 import { AppText } from '@/ui/AppText';
 import { Icon } from '@/ui/Icon';
 import { Num } from '@/ui/Num';
@@ -25,7 +26,8 @@ export function StrengthEntryRow({ item, load, tzOffsetS, testID }: Props): Reac
   const { colors } = useTheme();
   const { t, language } = useT();
   const labels = useStrengthLabels();
-  const value = load?.value ?? null;
+  const hidden = useHidden()('load');
+  const value = hidden ? null : (load?.value ?? null);
   const time = `${formatClock(item.start, tzOffsetS)} – ${formatClock(item.end, tzOffsetS)} · ${t('training.strength.kind')}`;
   const meta = t(countKey(item.sets, 'training.strength.entryMeta.one', 'training.strength.entryMeta.other'), { count: item.sets, volume: labels.volumeText(item.volumeKg) });
   const detail = `${formatDuration(t, item.end - item.start)} · ${meta}`;
@@ -45,7 +47,7 @@ export function StrengthEntryRow({ item, load, tzOffsetS, testID }: Props): Reac
           </Num>
         ) : (
           <AppText variant="caption" muted testID={testID === undefined ? undefined : `${testID}-load`}>
-            {t('loadScreen.entry.noLoad')}
+            {t(hidden ? 'stealth.hiddenShort' : 'loadScreen.entry.noLoad')}
           </AppText>
         )}
       </View>

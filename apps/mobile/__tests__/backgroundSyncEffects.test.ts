@@ -54,8 +54,12 @@ describe('the health export while the app is not on screen', () => {
   it('writes but does not read', () => {
     const state = defaultHealthConnectState();
     state.export.sleep = true;
-    state.import = { weight: true, bodyFat: true, steps: true };
-    expect(withoutImports(state)).toEqual({ ...state, import: { weight: false, bodyFat: false, steps: false } });
+    state.import = { weight: true, bodyFat: true, steps: true, exerciseImport: true, leanBodyMass: true, menstruation: true };
+    state.changeTokens = { exerciseImport: 'token-1' };
+    expect(withoutImports(state)).toEqual({
+      ...state,
+      import: { weight: false, bodyFat: false, steps: false, exerciseImport: false, leanBodyMass: false, menstruation: false },
+    });
     expect(state.import.weight).toBe(true);
   });
 

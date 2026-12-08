@@ -18,8 +18,17 @@ import { spacing } from '@/ui/theme';
 import { DayBody, DayHeader, loadExplainTarget } from '@/ui/training/DayView';
 import { TrendsView } from '@/ui/training/TrendsView';
 import { WeekView } from '@/ui/training/WeekView';
+import { StealthReveal } from '@/ui/stealth/StealthReveal';
 
 export default function TrainingScreen() {
+  return (
+    <StealthReveal>
+      <TrainingScreenContent />
+    </StealthReveal>
+  );
+}
+
+function TrainingScreenContent() {
   const { days } = useAppData();
   const { t, language } = useT();
   const explain = useExplain();
@@ -27,7 +36,7 @@ export default function TrainingScreen() {
   const range = useRangeParam(chosen, setRange);
   const index = indexOfDay(days, day);
   const today = useLoadToday(index === -1 ? days.length : index);
-  const span = rangeWindow(day, range);
+  const span = rangeWindow(day, range, days[0]?.day ?? null);
   const target = today === null ? null : loadExplainTarget(today, language);
 
   const header = (

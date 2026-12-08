@@ -57,18 +57,27 @@ describe('rangeLabel', () => {
 });
 
 describe('RangeBar', () => {
-  it('fits all five segments at 360 dp, font 1.3, in Dutch', async () => {
+  it('fits all six segments at 360 dp, font 1.3, in Dutch', async () => {
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
     await render(withAppData(<RangeBar />, 'nl', { days }));
     expect(screen.getByTestId('range-bar').props.accessibilityLabel).toBe('Periode');
-    for (const label of ['Dag', 'Week', 'Maand', '6M', 'Jaar']) {
+    for (const label of ['Dag', 'Week', 'Maand', '6M', 'Jaar', 'Alles']) {
       const text = screen.getByText(label);
       expect(text.props.numberOfLines).toBe(1);
       expect(text.props.adjustsFontSizeToFit).toBe(true);
       expect(text.props.minimumFontScale).toBe(0.7);
     }
     expect(screen.getByTestId('range-6m').props.accessibilityLabel).toBe('6 maanden');
+    expect(screen.getByTestId('range-all').props.accessibilityLabel).toBe('Hele geschiedenis');
     expect(screen.getByTestId('range-label')).toHaveTextContent('zo 29 nov');
+  });
+
+  it('shows all history from the first recorded day without stepping', async () => {
+    await render(withAppData(<RangeBar />, 'en', { days }));
+    await fireEvent.press(screen.getByTestId('range-all'));
+    expect(screen.getByTestId('range-label')).toHaveTextContent(rangeLabel(rangeWindow(latest, 'all', days[0]?.day ?? null), 'all', 'en'));
+    expect(screen.getByTestId('range-earlier').props.accessibilityState).toEqual({ disabled: true });
+    expect(screen.getByTestId('range-later').props.accessibilityState).toEqual({ disabled: true });
   });
 
   it('shows only the ranges a screen offers', async () => {

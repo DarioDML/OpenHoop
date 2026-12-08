@@ -13,7 +13,7 @@ import { beatIntervalsFileName, insidePeriods, joinCsv, nightlyCsv, nightSeriesF
 import { TERMS, termName } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
 import { useViewBounds, useViewRange } from '@/data/ViewRangeProvider';
-import { rangeLabel, rangeWindow, stepDay, type RangeKey, type RangeWindow } from '@/data/viewRange';
+import { hasPreviousRange, rangeLabel, rangeWindow, stepDay, type RangeKey, type RangeWindow } from '@/data/viewRange';
 import { chartSeries, monthlyMeans, nightsCounted, nightsIn, stretchesOutside, summarize, type NightValue } from '@/data/vitalWindow';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
@@ -159,7 +159,7 @@ function RangeBody({ nights, days, spec, window, range, display, total }: { nigh
   const { t, language } = useT();
   const { colors } = useTheme();
   const summary = summarize(nights, total);
-  const weekly = range === '6m' || range === 'year';
+  const weekly = range === '6m' || range === 'year' || range === 'all';
   const series = chartSeries(nights, range).map((v) => (v === null ? null : display.value(v)));
   const last = [...nights].reverse().find((n) => n.value !== null);
   const baseline = last === undefined ? null : baselineAt(days, last.index, spec.key);
@@ -294,7 +294,7 @@ export default function VitalScreen() {
   const total = nightsCounted(window, first, latest);
   const rangeMean = mean(nights.map((n) => n.value));
   const previous = rangeWindow(stepDay(viewDay, range, -1), range);
-  const previousMean = range === 'day' ? null : mean(nightsIn(days, previous, spec.key).map((n) => n.value));
+  const previousMean = range === 'day' || !hasPreviousRange(range) ? null : mean(nightsIn(days, previous, spec.key).map((n) => n.value));
   const dayLabel = formatShortDay(viewDay, language);
 
   const curveData = span === null ? [] : slottedWithin(curve.points, span.periods, span.from, span.to).map((v) => (v === null ? null : display.value(v)));

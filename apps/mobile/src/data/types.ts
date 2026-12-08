@@ -71,6 +71,7 @@ export interface DeviceStatus {
   firmware: string | null;
   serial?: string | null;
   batteryPercent: number | null;
+  syncBatteryPercent?: number | null;
   lastSyncAt: number | null;
   backlogPages: number | null;
   lastSyncCounts: SyncCounts | null;
@@ -214,6 +215,7 @@ export interface AlarmView {
   problem: Notice | null;
   smartAvailable: boolean;
   smartLog: readonly SmartRing[];
+  batteryOptimised?: boolean | null;
 }
 
 export type AlarmSaveOutcome = 'on-band' | 'pending';
@@ -221,6 +223,7 @@ export type AlarmSaveOutcome = 'on-band' | 'pending';
 export interface AlarmActions {
   save(plan: AlarmPlan): Promise<AlarmSaveOutcome>;
   ring(): Promise<boolean>;
+  openBatterySettings?(): boolean;
 }
 
 export interface HealthConnectView {
@@ -414,6 +417,7 @@ export interface AppData {
   setHealthConnectType(type: HcDataType, enabled: boolean): Promise<boolean>;
   setHealthConnectTypes(types: readonly HcDataType[], enabled: boolean): Promise<HcDataType[]>;
   setHealthConnectAfterSync(enabled: boolean): Promise<void>;
+  setHealthConnectSleepStages(enabled: boolean): Promise<void>;
   requestHealthConnectAccess(): Promise<void>;
   syncHealthConnect(): Promise<void>;
   openHealthConnectSettings(): void;

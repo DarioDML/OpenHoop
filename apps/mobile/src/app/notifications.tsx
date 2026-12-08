@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
+import { hiddenMetrics } from '@/data/stealth';
 import type { Language } from '@/data/types';
 import { useOpenAlert } from '@/data/useOpenAlert';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatClock } from '@/lib/format';
-import { localDay, type AlertKind, type InboxEntry } from '@/lib/notificationPlan';
+import { localDay, maskDigest, type AlertKind, type InboxEntry } from '@/lib/notificationPlan';
 import { alertText } from '@/lib/notificationText';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -28,6 +29,7 @@ const FILTER_OF: Record<AlertKind, Exclude<Filter, 'all'>> = {
   digest: 'insights',
   syncFailed: 'device',
   dataAtRisk: 'device',
+  lowBattery: 'device',
   goal: 'goals',
   windDown: 'insights',
   stepsGoal: 'goals',
@@ -40,6 +42,7 @@ function tileOf(colors: ColorTokens, kind: AlertKind): IconTileStyle {
   if (kind === 'digest') return tile(colors, 'sun', 'gold');
   if (kind === 'syncFailed') return tile(colors, 'sync', 'warning');
   if (kind === 'dataAtRisk') return tile(colors, 'alert', 'negative');
+  if (kind === 'lowBattery') return tile(colors, 'battery', 'warning');
   if (kind === 'windDown') return tile(colors, 'moon', 'purple');
   if (kind === 'coachCheckin') return tile(colors, 'coach', 'purple');
   if (kind === 'copyReminder') return tile(colors, 'lock', 'neutral');
@@ -56,7 +59,8 @@ function stamp(at: number, today: boolean, language: Language): string {
 function InboxRow({ entry, today, first, onOpen }: { entry: InboxEntry; today: boolean; first: boolean; onOpen: (entry: InboxEntry) => void }) {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const text = alertText(language, entry);
+  const { userData } = useAppData();
+  const text = alertText(language, maskDigest(entry, hiddenMetrics(userData.stealthMode)));
   return (
     <Pressable
       testID={`inbox-${entry.id}`}
