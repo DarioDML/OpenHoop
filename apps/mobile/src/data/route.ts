@@ -17,6 +17,10 @@ export const MIN_STEP_M = 1;
 export const HIDDEN_ZONE_M = 200;
 export const MIN_PACE_DISTANCE_M = 100;
 export const ELEVATION_THRESHOLD_M = 3;
+export const MAX_FIX_AGE_MS = 10_000;
+export const ROLLING_SPEED_WINDOW_MS = 10_000;
+export const MAX_SPEED_DT_S = 3;
+export const MIN_DISPLAY_SPEED_MPS = 0.3;
 const EARTH_RADIUS_M = 6_371_008.8;
 const FOOT_MAX_MPS = 12;
 const OTHER_MAX_MPS = 30;
@@ -64,9 +68,10 @@ function validFix(fix: Fix): boolean {
   );
 }
 
-export function checkFix(last: RoutePoint | null, fix: Fix, maxSpeedMps: number, segment: number): FixVerdict {
+export function checkFix(last: RoutePoint | null, fix: Fix, maxSpeedMps: number, segment: number, nowMs?: number): FixVerdict {
   if (!validFix(fix)) return 'invalid';
   if (fix.accuracyM === null || !Number.isFinite(fix.accuracyM) || fix.accuracyM < 0 || fix.accuracyM > MAX_ACCURACY_M) return 'inaccurate';
+  if (nowMs !== undefined && Number.isFinite(nowMs) && Math.abs(fix.tMs - nowMs) > MAX_FIX_AGE_MS) return 'stale';
   if (last === null) return 'ok';
   if (fix.tMs <= last.tMs) return 'stale';
   if (last.segment !== segment || fix.tMs - last.tMs > SEGMENT_GAP_MS) return 'ok';
@@ -173,6 +178,33 @@ export function paceSecondsPerKm(distanceM: number, activeS: number): number | n
 export function speedKmh(distanceM: number, activeS: number): number | null {
   if (distanceM < MIN_PACE_DISTANCE_M || activeS <= 0) return null;
   return distanceM / 1000 / (activeS / 3600);
+}
+
+export function rollingSpeedMps(points: readonly RoutePoint[], nowMs?: number): number | null {
+  const last = points[points.length - 1];
+  if (last === undefined) return null;
+  const ref = nowMs !== undefined && Number.isFinite(nowMs) ? Math.max(nowMs, last.tMs) : last.tMs;
+  const from = ref - ROLLING_SPEED_WINDOW_MS;
+  let dist = 0;
+  let dt = 0;
+  for (let i = points.length - 1; i > 0; i--) {
+    const curr = points[i];
+    const prev = points[i - 1];
+    if (curr === undefined || prev === undefined) break;
+    if (prev.segment !== last.segment || curr.segment !== last.segment || prev.tMs < from) break;
+    const stepS = (curr.tMs - prev.tMs) / 1000;
+    if (stepS <= 0) continue;
+    dist += haversineM(prev, curr);
+    dt += Math.min(MAX_SPEED_DT_S, stepS);
+  }
+  if (dt <= 0) return null;
+  const speed = dist / dt;
+  return speed < MIN_DISPLAY_SPEED_MPS ? null : speed;
+}
+
+export function rollingPaceSecondsPerKm(points: readonly RoutePoint[], nowMs?: number): number | null {
+  const speed = rollingSpeedMps(points, nowMs);
+  return speed === null ? null : 1000 / speed;
 }
 
 export function formatPace(secondsPerKm: number): string {
