@@ -1081,7 +1081,7 @@
   "standOut.distance.above": "{value}. That is {gap} above your normal range of {low} to {high}.",
   "standOut.distance.below": "{value}. That is {gap} below your normal range of {low} to {high}.",
   "standOut.distance.inside": "{value}. Your normal range of {low} to {high} also counts nights or days that are not compared here.",
-  "standOut.how": "Each value is compared with your usual nights or days of the last month: the ones recorded completely, with the same band and calculation, and without unusual nights. The normal range beside it is the one on the value’s own page and counts every night with a value. A value outside that range is common. It is listed only when it lies so far out that someone whose values stay steady would, over a year, see a finding on fewer than 1 day in 10. With few nights it has to lie further out.",
+  "standOut.how": "Each value is compared with your usual nights or days of the last month: the ones recorded completely, with the same band and calculation, and without unusual nights. The normal range beside it is the one on the value’s own page and counts every night with a value except unusual nights. A value outside that range is common. It is listed only when it lies so far out that someone whose values stay steady would, over a year, see a finding on fewer than 1 day in 10. With few nights it has to lie further out.",
   "standOut.howLimits": "A finding gives a direction and a distance. It does not say why, or whether it matters. A night counts only when the band recorded its start and its end, and the steps and Load of a day count once that day is over.",
   "standOut.sub.higherOne": "{names} was higher.",
   "standOut.sub.higher": "{names} were higher.",
