@@ -1,5 +1,6 @@
-import type { DayRecord, ImportedBodyMeasurement, SleepPeriodRecord } from '@openhoop/core';
+import type { DayRecord, FlowLevel, ImportedBodyMeasurement, PeriodInput, SleepPeriodRecord, StageEpochRow } from '@openhoop/core';
 import type {
+  ActiveCaloriesBurnedRecord,
   DeviceType,
   ExerciseSessionRecord,
   HealthConnectRecord,
@@ -14,14 +15,28 @@ import type {
   RestingHeartRateRecord,
   SkinTemperatureRecord,
   SleepSessionRecord,
+  StepsRecord,
 } from 'react-native-health-connect';
+
+import { STAGE_EPOCH_S } from '@openhoop/analytics';
 
 import { unixToIsoDate } from './dates';
 
-export const HC_EXPORT_TYPES = ['heartRate', 'restingHeartRate', 'hrv', 'sleep', 'exercise', 'spo2', 'respiratoryRate', 'skinTemperature'] as const;
+export const HC_EXPORT_TYPES = [
+  'heartRate',
+  'restingHeartRate',
+  'hrv',
+  'sleep',
+  'exercise',
+  'spo2',
+  'respiratoryRate',
+  'skinTemperature',
+  'activeCalories',
+  'stepsExport',
+] as const;
 export type HcExportType = (typeof HC_EXPORT_TYPES)[number];
 
-export const HC_IMPORT_TYPES = ['weight', 'bodyFat', 'steps'] as const;
+export const HC_IMPORT_TYPES = ['weight', 'bodyFat', 'steps', 'exerciseImport', 'leanBodyMass', 'menstruation'] as const;
 export type HcImportType = (typeof HC_IMPORT_TYPES)[number];
 
 export type HcDataType = HcExportType | HcImportType;
@@ -39,10 +54,18 @@ export const HC_RECORD_TYPES: Readonly<Record<HcDataType, RecordType>> = {
   spo2: 'OxygenSaturation',
   respiratoryRate: 'RespiratoryRate',
   skinTemperature: 'SkinTemperature',
+  activeCalories: 'ActiveCaloriesBurned',
+  stepsExport: 'Steps',
   weight: 'Weight',
   bodyFat: 'BodyFat',
   steps: 'Steps',
+  exerciseImport: 'ExerciseSession',
+  leanBodyMass: 'LeanBodyMass',
+  menstruation: 'MenstruationFlow',
 };
+
+export const HC_CHANGE_LOG_TYPES = ['exerciseImport', 'menstruation'] as const satisfies readonly HcImportType[];
+export type HcChangeLogType = (typeof HC_CHANGE_LOG_TYPES)[number];
 
 export interface HcPreferences {
   export: Record<HcExportType, boolean>;
@@ -206,22 +229,102 @@ export function skinTemperatureRecords(days: readonly DayRecord[], window: Expor
   return out;
 }
 
-export function sleepSessionRecords(days: readonly DayRecord[], window: ExportWindow): SleepSessionRecord[] {
+type SleepStage = NonNullable<SleepSessionRecord['stages']>[number];
+
+export const HC_SLEEP_STAGE = { wake: 1, light: 4, deep: 5, rem: 6 } as const satisfies Readonly<Record<StageEpochRow['stage'], number>>;
+
+export function sleepStagesFor(epochs: readonly StageEpochRow[], onset: number, offset: number): SleepStage[] {
+  const out: SleepStage[] = [];
+  let current: { start: number; end: number; stage: number } | null = null;
+  const sorted = epochs.filter((e) => e.t >= onset && e.t < offset).sort((a, b) => a.t - b.t);
+  for (const epoch of sorted) {
+    const stage = HC_SLEEP_STAGE[epoch.stage];
+    const end = Math.min(epoch.t + STAGE_EPOCH_S, offset);
+    if (current !== null && current.stage === stage && current.end === epoch.t) {
+      current.end = end;
+      continue;
+    }
+    if (current !== null && epoch.t < current.end) continue;
+    if (current !== null) out.push({ startTime: isoTime(current.start), endTime: isoTime(current.end), stage: current.stage });
+    current = { start: epoch.t, end, stage };
+  }
+  if (current !== null) out.push({ startTime: isoTime(current.start), endTime: isoTime(current.end), stage: current.stage });
+  return out;
+}
+
+function stagesShown(day: DayRecord, period: SleepPeriodRecord): boolean {
+  const stages = day.sleep.stages;
+  return stages !== undefined && stages.reason === null && stages.totals !== null && mainSleep(day)?.onset === period.onset;
+}
+
+export function sleepSessionRecords(days: readonly DayRecord[], window: ExportWindow, stageEpochs: readonly StageEpochRow[] | null = null): SleepSessionRecord[] {
   const out: SleepSessionRecord[] = [];
   const seen = new Set<number>();
   for (const day of days) {
     for (const period of day.sleep.periods) {
       if (period.offset <= window.fromS || period.offset > window.nowS || period.offset <= period.onset || seen.has(period.onset)) continue;
       seen.add(period.onset);
+      const stages = stageEpochs !== null && stagesShown(day, period) ? sleepStagesFor(stageEpochs, period.onset, period.offset) : [];
       out.push({
         recordType: 'SleepSession',
         startTime: isoTime(period.onset),
         endTime: isoTime(period.offset),
+        ...(stages.length > 0 ? { stages } : {}),
         metadata: metadata('sleep', period.onset, window.version, period.source === 'detected' ? RECORDED_AUTOMATICALLY : RECORDED_MANUALLY),
       });
     }
   }
   return out;
+}
+
+const MAX_DAY_ACTIVE_KCAL = 10_000;
+
+export function activeCaloriesRecords(days: readonly DayRecord[], activeKcal: (day: DayRecord) => number | null, window: ExportWindow): ActiveCaloriesBurnedRecord[] {
+  const out: ActiveCaloriesBurnedRecord[] = [];
+  const seen = new Set<number>();
+  for (const day of days) {
+    const end = Math.min(day.end, window.nowS);
+    if (day.start < window.fromS || end <= day.start || seen.has(day.start)) continue;
+    const kcal = activeKcal(day);
+    if (!inRange(kcal, 0, MAX_DAY_ACTIVE_KCAL)) continue;
+    seen.add(day.start);
+    out.push({
+      recordType: 'ActiveCaloriesBurned',
+      startTime: isoTime(day.start),
+      endTime: isoTime(end),
+      energy: { value: Math.round(kcal), unit: 'kilocalories' },
+      metadata: metadata('kcal', day.start, window.version),
+    });
+  }
+  return out;
+}
+
+const MAX_HOUR_STEPS = 50_000;
+
+export function stepsRecords(days: readonly DayRecord[], window: ExportWindow): StepsRecord[] {
+  const byHour = new Map<number, number>();
+  for (const day of days) {
+    const hours: unknown = day.stepsByHour;
+    if (!Array.isArray(hours)) continue;
+    for (const entry of hours as unknown[]) {
+      if (!isObject(entry)) continue;
+      const t = finite(entry.t);
+      const steps = finite(entry.steps);
+      if (t === null || !Number.isInteger(t) || steps === null) continue;
+      if (t < window.fromS || t >= window.nowS || byHour.has(t)) continue;
+      const count = Math.round(steps);
+      if (!inRange(count, 1, MAX_HOUR_STEPS)) continue;
+      byHour.set(t, count);
+    }
+  }
+  const sorted = [...byHour.entries()].sort((a, b) => a[0] - b[0]);
+  return sorted.map(([t, count], i) => ({
+    recordType: 'Steps',
+    startTime: isoTime(t),
+    endTime: isoTime(Math.min(t + HOUR_S, sorted[i + 1]?.[0] ?? t + HOUR_S, window.nowS)),
+    count,
+    metadata: metadata('steps', t, window.version),
+  }));
 }
 
 export type HcExerciseKind = 'detected' | 'edited' | 'manual' | 'live';
@@ -305,6 +408,8 @@ export interface ExportSource {
   days: readonly DayRecord[];
   exercises: readonly HcExercise[];
   minutes: readonly HeartRateMinute[];
+  stageEpochs?: readonly StageEpochRow[] | null;
+  activeKcal?: (day: DayRecord) => number | null;
 }
 
 export function exportRecords(type: HcExportType, source: ExportSource, window: ExportWindow): HealthConnectRecord[] {
@@ -317,7 +422,7 @@ export function exportRecords(type: HcExportType, source: ExportSource, window: 
     case 'hrv':
       return hrvRecords(days, window);
     case 'sleep':
-      return sleepSessionRecords(days, window);
+      return sleepSessionRecords(days, window, source.stageEpochs ?? null);
     case 'exercise':
       return exerciseSessionRecords(source.exercises, window);
     case 'spo2':
@@ -326,6 +431,10 @@ export function exportRecords(type: HcExportType, source: ExportSource, window: 
       return respiratoryRateRecords(days, window);
     case 'skinTemperature':
       return skinTemperatureRecords(days, window);
+    case 'activeCalories':
+      return source.activeKcal === undefined ? [] : activeCaloriesRecords(days, source.activeKcal, window);
+    case 'stepsExport':
+      return stepsRecords(days, window);
   }
 }
 
@@ -348,6 +457,10 @@ interface WeightReading extends Reading {
 
 interface FatReading extends Reading {
   pct: number;
+}
+
+interface LeanMassReading extends Reading {
+  kg: number;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -384,23 +497,54 @@ export function parseBodyFatReading(value: unknown): FatReading | null {
   return pct === null ? null : { ...base, pct };
 }
 
+export function parseLeanBodyMassReading(value: unknown): LeanMassReading | null {
+  const base = readingBase(value);
+  if (base === null || !isObject(value) || !isObject(value.mass)) return null;
+  const kg = finite(value.mass.inKilograms);
+  return kg === null ? null : { ...base, kg };
+}
+
 export interface BodyImportPlan {
   entries: ImportedBodyMeasurement[];
   weightsRead: number;
   bodyFatRead: number;
   bodyFatUnmatched: number;
+  leanMassRead: number;
+  leanMassUnmatched: number;
 }
 
 const ROUND_KG = 100;
 const ROUND_PCT = 10;
 const BODY_FAT_MIN_PCT = 2;
 const BODY_FAT_MAX_PCT = 70;
+const LEAN_MASS_MIN_KG = 10;
+
+function matchToWeights<R extends Reading>(readings: readonly R[], weights: readonly WeightReading[], dayOf: (reading: Reading) => string): { byWeight: Map<string, R>; unmatched: number } {
+  const byWeight = new Map<string, R>();
+  let unmatched = 0;
+  for (const reading of readings) {
+    const day = dayOf(reading);
+    let best: WeightReading | null = null;
+    for (const weight of weights) {
+      if (weight.origin !== reading.origin || dayOf(weight) !== day) continue;
+      if (best === null || Math.abs(weight.t - reading.t) < Math.abs(best.t - reading.t)) best = weight;
+    }
+    if (best === null) {
+      unmatched++;
+      continue;
+    }
+    const current = byWeight.get(best.id);
+    if (current === undefined || Math.abs(reading.t - best.t) < Math.abs(current.t - best.t)) byWeight.set(best.id, reading);
+  }
+  return { byWeight, unmatched };
+}
 
 export function planBodyImport(
   weights: readonly unknown[],
   fats: readonly unknown[],
   ownPackage: string,
   tzOffsetAt: (unixS: number) => number,
+  leanMasses: readonly unknown[] = [],
 ): BodyImportPlan {
   const isForeign = (reading: Reading): boolean => reading.origin !== ownPackage;
   const dayOf = (reading: Reading): string => unixToIsoDate(reading.t, reading.tzOffsetS ?? tzOffsetAt(reading.t));
@@ -408,35 +552,173 @@ export function planBodyImport(
   const parsedFats = fats
     .map(parseBodyFatReading)
     .filter((r): r is FatReading => r !== null && isForeign(r) && r.pct >= BODY_FAT_MIN_PCT && r.pct <= BODY_FAT_MAX_PCT);
-  const fatFor = new Map<string, FatReading>();
-  let unmatched = 0;
-  for (const fat of parsedFats) {
-    const day = dayOf(fat);
-    let best: WeightReading | null = null;
-    for (const weight of parsedWeights) {
-      if (weight.origin !== fat.origin || dayOf(weight) !== day) continue;
-      if (best === null || Math.abs(weight.t - fat.t) < Math.abs(best.t - fat.t)) best = weight;
-    }
-    if (best === null) {
-      unmatched++;
-      continue;
-    }
-    const current = fatFor.get(best.id);
-    if (current === undefined || Math.abs(fat.t - best.t) < Math.abs(current.t - best.t)) fatFor.set(best.id, fat);
-  }
+  const parsedLean = leanMasses.map(parseLeanBodyMassReading).filter((r): r is LeanMassReading => r !== null && isForeign(r) && r.kg >= LEAN_MASS_MIN_KG);
+  const fat = matchToWeights(parsedFats, parsedWeights, dayOf);
+  const lean = matchToWeights(parsedLean, parsedWeights, dayOf);
+  let leanUnmatched = lean.unmatched;
   const entries = parsedWeights
     .sort((a, b) => a.t - b.t)
     .map((weight) => {
-      const fat = fatFor.get(weight.id);
+      const fatReading = fat.byWeight.get(weight.id);
+      const leanReading = lean.byWeight.get(weight.id);
+      const leanFits = leanReading !== undefined && leanReading.kg < weight.kg;
+      if (leanReading !== undefined && !leanFits) leanUnmatched++;
       return {
         day: dayOf(weight),
         weightKg: Math.round(weight.kg * ROUND_KG) / ROUND_KG,
-        bodyFatPct: fat === undefined ? null : Math.round(fat.pct * ROUND_PCT) / ROUND_PCT,
+        bodyFatPct: fatReading === undefined ? null : Math.round(fatReading.pct * ROUND_PCT) / ROUND_PCT,
+        ...(leanFits ? { leanMassKg: Math.round(leanReading.kg * ROUND_KG) / ROUND_KG } : {}),
         externalId: weight.id,
         origin: weight.origin,
       };
     });
-  return { entries, weightsRead: parsedWeights.length, bodyFatRead: parsedFats.length, bodyFatUnmatched: unmatched };
+  return {
+    entries,
+    weightsRead: parsedWeights.length,
+    bodyFatRead: parsedFats.length,
+    bodyFatUnmatched: fat.unmatched,
+    leanMassRead: parsedLean.length,
+    leanMassUnmatched: leanUnmatched,
+  };
+}
+
+export interface HcImportedExercise {
+  externalId: string;
+  origin: string | null;
+  start: number;
+  end: number;
+  type: string;
+}
+
+export const MAX_IMPORTED_EXERCISE_S = 24 * HOUR_S;
+export const EXERCISE_OVERLAP_SHARE = 0.5;
+
+export function parseExerciseSession(value: unknown): HcImportedExercise | null {
+  if (!isObject(value) || !isObject(value.metadata)) return null;
+  const { id, dataOrigin } = value.metadata;
+  if (typeof id !== 'string' || id === '' || id.length > 200) return null;
+  if (typeof value.startTime !== 'string' || typeof value.endTime !== 'string') return null;
+  const startMs = Date.parse(value.startTime);
+  const endMs = Date.parse(value.endTime);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
+  const start = Math.floor(startMs / 1000);
+  const end = Math.floor(endMs / 1000);
+  if (end <= start || end - start > MAX_IMPORTED_EXERCISE_S) return null;
+  const kind = finite(value.exerciseType);
+  return {
+    externalId: id,
+    origin: typeof dataOrigin === 'string' && dataOrigin !== '' ? dataOrigin.slice(0, 200) : null,
+    start,
+    end,
+    type: kind === null ? 'other' : exerciseName(kind),
+  };
+}
+
+export function overlapShare(a: { start: number; end: number }, b: { start: number; end: number }): number {
+  const shorter = Math.min(a.end - a.start, b.end - b.start);
+  if (shorter <= 0) return 0;
+  return Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start)) / shorter;
+}
+
+export interface ExerciseImportPlan {
+  add: HcImportedExercise[];
+  duplicates: string[];
+}
+
+export function planExerciseImport(
+  records: readonly unknown[],
+  ownPackage: string,
+  local: readonly { start: number; end: number }[],
+  seen: ReadonlySet<string>,
+): ExerciseImportPlan {
+  const add: HcImportedExercise[] = [];
+  const duplicates: string[] = [];
+  const taken = new Set(seen);
+  for (const record of records) {
+    const parsed = parseExerciseSession(record);
+    if (parsed === null || parsed.origin === ownPackage || taken.has(parsed.externalId)) continue;
+    taken.add(parsed.externalId);
+    const overlaps = [...local, ...add].some((other) => overlapShare(parsed, other) >= EXERCISE_OVERLAP_SHARE);
+    if (overlaps) duplicates.push(parsed.externalId);
+    else add.push(parsed);
+  }
+  return { add: add.sort((a, b) => a.start - b.start), duplicates };
+}
+
+interface FlowReading extends Reading {
+  flow: number;
+}
+
+const HC_FLOW_UNKNOWN = 0;
+const HC_FLOW_MAX = 3;
+const UNKNOWN_FLOW_AS: FlowLevel = 2;
+export const MAX_IMPORTED_PERIOD_DAYS = 14;
+
+export function parseMenstruationFlow(value: unknown): FlowReading | null {
+  const base = readingBase(value);
+  if (base === null || !isObject(value)) return null;
+  const flow = value.flow === undefined ? HC_FLOW_UNKNOWN : finite(value.flow);
+  if (flow === null || !Number.isInteger(flow) || flow < HC_FLOW_UNKNOWN || flow > HC_FLOW_MAX) return null;
+  return { ...base, flow };
+}
+
+function nextIsoDay(day: string): string {
+  const ms = Date.parse(`${day}T00:00:00Z`) + 86_400_000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function flowLevel(flows: readonly number[]): FlowLevel {
+  const known = flows.filter((f): f is FlowLevel => f === 1 || f === 2 || f === 3);
+  if (known.length === 0) return UNKNOWN_FLOW_AS;
+  const counts = new Map<FlowLevel, number>();
+  for (const f of known) counts.set(f, (counts.get(f) ?? 0) + 1);
+  let best: FlowLevel = known[0] ?? UNKNOWN_FLOW_AS;
+  for (const [f, n] of counts) if (n > (counts.get(best) ?? 0) || (n === counts.get(best) && f > best)) best = f;
+  return best;
+}
+
+export interface PeriodImportPlan {
+  periods: PeriodInput[];
+  days: string[];
+}
+
+function touches(a: { startDay: string; endDay: string }, b: { startDay: string; endDay: string | null }): boolean {
+  const bEnd = b.endDay ?? b.startDay;
+  return a.startDay <= nextIsoDay(bEnd) && b.startDay <= nextIsoDay(a.endDay);
+}
+
+export function planPeriodImport(
+  records: readonly unknown[],
+  ownPackage: string,
+  tzOffsetAt: (unixS: number) => number,
+  existing: readonly { startDay: string; endDay: string | null }[],
+  seenDays: ReadonlySet<string>,
+): PeriodImportPlan {
+  const flows = new Map<string, number[]>();
+  for (const record of records) {
+    const parsed = parseMenstruationFlow(record);
+    if (parsed === null || parsed.origin === ownPackage) continue;
+    const day = unixToIsoDate(parsed.t, parsed.tzOffsetS ?? tzOffsetAt(parsed.t));
+    if (seenDays.has(day)) continue;
+    flows.set(day, [...(flows.get(day) ?? []), parsed.flow]);
+  }
+  const days = [...flows.keys()].sort();
+  const runs: { startDay: string; endDay: string; length: number; flows: number[] }[] = [];
+  for (const day of days) {
+    const last = runs[runs.length - 1];
+    const dayFlows = flows.get(day) ?? [];
+    if (last !== undefined && nextIsoDay(last.endDay) === day) {
+      last.endDay = day;
+      last.length++;
+      last.flows.push(...dayFlows);
+    } else {
+      runs.push({ startDay: day, endDay: day, length: 1, flows: [...dayFlows] });
+    }
+  }
+  const periods = runs
+    .filter((run) => run.length <= MAX_IMPORTED_PERIOD_DAYS && !existing.some((period) => touches(run, period)))
+    .map((run) => ({ startDay: run.startDay, endDay: run.endDay, flow: flowLevel(run.flows) }));
+  return { periods, days };
 }
 
 export interface HcStepsDay {

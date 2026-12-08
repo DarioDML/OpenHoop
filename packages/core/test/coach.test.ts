@@ -144,7 +144,7 @@ describe('coach storage', () => {
     await raw.exec("INSERT INTO coach_memory (text, source, created_at, updated_at) VALUES ('Trains on Tuesdays', 'coach', 100, 200)");
     const migrated = await openStore(raw);
     expect(await listCoachMemory(migrated.driver)).toEqual([{ id: 1, text: 'Trains on Tuesdays', source: 'coach', kind: 'note', createdAt: 100, updatedAt: 200 }]);
-    expect(await raw.all('PRAGMA user_version')).toEqual([{ user_version: 20 }]);
+    expect(await raw.all('PRAGMA user_version')).toEqual([{ user_version: MIGRATIONS.length }]);
     await raw.close();
   });
 

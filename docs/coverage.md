@@ -320,9 +320,9 @@ Every row becomes a row in the searchable list on You, or on the Band page where
 | 44 | Donate your data (days checklist, consent, Donate) | checklist + button | More → Accuracy → Donate your data (or Support → Donate your data) | Privacy & data › Import, export, donate: One entry instead of four. | ✓ #143 |
 | 45 | Strava auto-share: All / By type / Manual | segmented | More → Integrations | Connections | ✓ #143 |
 | 46 | Share these types (12 pills) | pills | More → Integrations (mode By type) | Connections | ✓ #143 |
-| 47 | Health Connect write toggles: Heart rate, Resting heart rate, HRV, Sleep sessions, Exercise sessions, SpO₂, Respiratory rate, Skin temperature | 8 toggles | More → Integrations | Connections | ✓ #143 |
-| 48 | Health Connect read toggles: Weight, Body fat, Steps | 3 toggles | More → Integrations | Connections | ✓ #143 |
-| 49 | Sync after each band sync; Allow access; Sync now; Manage access | toggle + buttons | More → Integrations | Connections | ✓ #143 |
+| 47 | Health Connect write toggles: Heart rate, Resting heart rate, HRV, Sleep sessions, Sleep stages (needs Sleep sessions), Exercise sessions, SpO₂, Respiratory rate, Skin temperature, Active calories, Steps | 11 toggles | More → Integrations | Connections | ✓ #143 |
+| 48 | Health Connect read toggles: Weight, Body fat, Steps, Exercise sessions, Lean body mass, Menstruation | 6 toggles | More → Integrations | Connections | ✓ #143 |
+| 49 | Sync after each band sync; Allow access; Sync now; Manage in Health Connect | toggle + buttons | More → Integrations | Connections | ✓ #143 |
 | 50 | Strava: Client ID, Client Secret, Save app details, Connect, Remove app details, Disconnect | fields/buttons | More → Integrations → Strava | Connections | ✓ #143 |
 | 51 | Support: amount ($3/$5/$10/Other), custom amount, One-off/Monthly, Donate | pills/field/segmented/button | More → Support | About | ✓ #143 |
 | 52 | Developer: Record raw session, Delete session, Export sessions | buttons | More → About → Developer → Packets | Band › Raw data | ✓ #142 |

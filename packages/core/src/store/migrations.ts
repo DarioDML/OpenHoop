@@ -547,7 +547,11 @@ ALTER TABLE coach_memory ADD COLUMN kind TEXT NOT NULL DEFAULT 'note' CHECK (kin
 CREATE INDEX coach_memory_kind ON coach_memory (kind, id);
 `;
 
-export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20];
+const V21 = `
+ALTER TABLE body_measurements ADD COLUMN lean_mass_kg REAL CHECK (lean_mass_kg IS NULL OR lean_mass_kg > 0);
+`;
+
+export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

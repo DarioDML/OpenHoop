@@ -1,4 +1,4 @@
-import type { BodyImportResult, DayRecord, ImportedBodyMeasurement } from '@openhoop/core';
+import type { BodyImportResult, DayRecord, ImportedBodyMeasurement, PeriodInput, StageEpochRow } from '@openhoop/core';
 
 import { unixToIsoDate } from '@/lib/dates';
 import {
@@ -11,21 +11,33 @@ import {
   permissionFor,
   permissionKey,
   planBodyImport,
+  planExerciseImport,
+  planPeriodImport,
   planStepsImport,
+  type HcChangeLogType,
   type HcDataType,
   type HcExercise,
   type HcExportType,
+  type HcImportedExercise,
   type HcStepsDay,
   type HeartRateMinute,
 } from '@/lib/healthConnectMapping';
 
-import type { HealthConnectApi } from './healthConnectApi';
-import type { HcSyncReport, HcTypeResult, HealthConnectState } from './healthConnectState';
+import type { HcReadType, HealthConnectApi } from './healthConnectApi';
+import {
+  MAX_IMPORTED_EXERCISES,
+  MAX_MENSTRUATION_DAYS,
+  type HcImportedExerciseLink,
+  type HcSyncReport,
+  type HcTypeResult,
+  type HealthConnectState,
+} from './healthConnectState';
 
 export const EXPORT_WINDOW_DAYS = 30;
 export const FIRST_IMPORT_DAYS = 365;
 export const IMPORT_OVERLAP_DAYS = 30;
 export const STEPS_CHUNK_DAYS = 31;
+export const MAX_CHANGE_PAGES = 50;
 const DAY_S = 86_400;
 const HOUR_S = 3_600;
 
@@ -37,7 +49,13 @@ export interface HcSyncContext {
   exportAllowed: boolean;
   heartRate(fromS: number, toS: number): Promise<HeartRateMinute[]>;
   firstSampleS(): Promise<number | null>;
-  importBody(entries: ImportedBodyMeasurement[], withBodyFat: boolean): Promise<BodyImportResult>;
+  importBody(entries: ImportedBodyMeasurement[], withBodyFat: boolean, withLeanMass: boolean): Promise<BodyImportResult>;
+  sleepStages(fromS: number, toS: number): Promise<StageEpochRow[]>;
+  activeKcal(day: DayRecord): number | null;
+  importExercises(entries: HcImportedExercise[]): Promise<{ externalId: string; activityId: number }[]>;
+  removeImportedExercise(activityId: number): Promise<boolean>;
+  importPeriods(periods: PeriodInput[]): Promise<number>;
+  cyclePeriods: readonly { startDay: string; endDay: string | null }[];
   ownPackage: string;
   nowS: number;
   version: number;
@@ -51,6 +69,9 @@ export interface HcSyncOutcome {
   lastImportS: number | null;
   lastStepsImportS: number | null;
   steps: HcStepsDay[];
+  changeTokens: Partial<Record<HcChangeLogType, string>>;
+  importedExercises: HcImportedExerciseLink[];
+  menstruationDays: string[];
 }
 
 export function isGranted(granted: ReadonlySet<string>, type: HcDataType): boolean {
@@ -89,8 +110,13 @@ async function exportHeartRate(ctx: HcSyncContext, fromS: number): Promise<Heart
 }
 
 async function exportType(ctx: HcSyncContext, type: Exclude<HcExportType, 'heartRate'>, fromS: number): Promise<HcTypeResult> {
-  const records = exportRecords(type, { days: ctx.days, exercises: ctx.exercises, minutes: [] }, { fromS, nowS: ctx.nowS, version: ctx.version });
   try {
+    const stageEpochs = type === 'sleep' && ctx.state.sleepStages ? await ctx.sleepStages(fromS - DAY_S, ctx.nowS) : null;
+    const records = exportRecords(
+      type,
+      { days: ctx.days, exercises: ctx.exercises, minutes: [], stageEpochs, activeKcal: (day) => ctx.activeKcal(day) },
+      { fromS, nowS: ctx.nowS, version: ctx.version },
+    );
     await ctx.api.deleteOwn(HC_RECORD_TYPES[type], fromS, ctx.nowS);
     const written = records.length === 0 ? 0 : await ctx.api.insert(records);
     return { status: 'ok', count: written };
@@ -102,25 +128,26 @@ async function exportType(ctx: HcSyncContext, type: Exclude<HcExportType, 'heart
 async function importBody(ctx: HcSyncContext, granted: ReadonlySet<string>): Promise<{ results: Partial<Record<HcDataType, HcTypeResult>>; done: boolean }> {
   const { state } = ctx;
   const results: Partial<Record<HcDataType, HcTypeResult>> = {};
-  if (!state.import.weight) {
+  if (!state.import.weight || !isGranted(granted, 'weight')) {
+    if (state.import.weight) results.weight = { status: 'denied' };
     if (state.import.bodyFat) results.bodyFat = { status: 'denied' };
-    return { results, done: false };
-  }
-  if (!isGranted(granted, 'weight')) {
-    results.weight = { status: 'denied' };
-    if (state.import.bodyFat) results.bodyFat = { status: 'denied' };
+    if (state.import.leanBodyMass) results.leanBodyMass = { status: 'denied' };
     return { results, done: false };
   }
   const readFat = state.import.bodyFat && isGranted(granted, 'bodyFat');
   if (state.import.bodyFat && !readFat) results.bodyFat = { status: 'denied' };
+  const readLean = state.import.leanBodyMass && isGranted(granted, 'leanBodyMass');
+  if (state.import.leanBodyMass && !readLean) results.leanBodyMass = { status: 'denied' };
   const fromS = state.lastImportS === null ? ctx.nowS - FIRST_IMPORT_DAYS * DAY_S : state.lastImportS - IMPORT_OVERLAP_DAYS * DAY_S;
   let weights: unknown[];
   let fats: unknown[] = [];
+  let leans: unknown[] = [];
   try {
     weights = await ctx.api.readAll('Weight', fromS, ctx.nowS);
   } catch {
     results.weight = { status: 'error', step: 'read' };
     if (readFat) results.bodyFat = { status: 'error', step: 'read' };
+    if (readLean) results.leanBodyMass = { status: 'error', step: 'read' };
     return { results, done: false };
   }
   let fatFailed = false;
@@ -132,17 +159,30 @@ async function importBody(ctx: HcSyncContext, granted: ReadonlySet<string>): Pro
       results.bodyFat = { status: 'error', step: 'read' };
     }
   }
-  const plan = planBodyImport(weights, fats, ctx.ownPackage, ctx.tzOffsetAt);
+  let leanFailed = false;
+  if (readLean) {
+    try {
+      leans = await ctx.api.readAll('LeanBodyMass', fromS, ctx.nowS);
+    } catch {
+      leanFailed = true;
+      results.leanBodyMass = { status: 'error', step: 'read' };
+    }
+  }
+  const plan = planBodyImport(weights, fats, ctx.ownPackage, ctx.tzOffsetAt, leans);
+  const withFat = readFat && !fatFailed;
+  const withLean = readLean && !leanFailed;
   try {
-    const stored = await ctx.importBody(plan.entries, readFat && !fatFailed);
+    const stored = await ctx.importBody(plan.entries, withFat, withLean);
     results.weight = { status: 'ok', count: stored.saved };
-    if (readFat && !fatFailed) results.bodyFat = { status: 'ok', count: plan.entries.filter((e) => e.bodyFatPct !== null).length };
+    if (withFat) results.bodyFat = { status: 'ok', count: plan.entries.filter((e) => e.bodyFatPct !== null).length };
+    if (withLean) results.leanBodyMass = { status: 'ok', count: plan.entries.filter((e) => e.leanMassKg !== null && e.leanMassKg !== undefined).length };
   } catch {
     results.weight = { status: 'error', step: 'store' };
-    if (readFat && !fatFailed) results.bodyFat = { status: 'error', step: 'store' };
+    if (withFat) results.bodyFat = { status: 'error', step: 'store' };
+    if (withLean) results.leanBodyMass = { status: 'error', step: 'store' };
     return { results, done: false };
   }
-  return { results, done: !fatFailed };
+  return { results, done: !fatFailed && !leanFailed };
 }
 
 function localMidnight(ctx: HcSyncContext, unixS: number): number {
@@ -180,6 +220,100 @@ async function importSteps(ctx: HcSyncContext, granted: ReadonlySet<string>): Pr
   return { result: { status: 'ok', count: merged.changed }, steps: merged.days, lastStepsImportS: ctx.nowS };
 }
 
+interface ChangeRead {
+  upserts: unknown[];
+  deletions: string[];
+  token: string | undefined;
+}
+
+async function readChanges(ctx: HcSyncContext, type: HcChangeLogType, recordType: HcReadType): Promise<ChangeRead> {
+  const { api } = ctx;
+  const getToken = api.getChangeLogToken?.bind(api);
+  const getChanges = api.getChanges?.bind(api);
+  const stored = ctx.state.changeTokens[type];
+  if (getToken === undefined || getChanges === undefined) {
+    return { upserts: await api.readAll(recordType, ctx.nowS - FIRST_IMPORT_DAYS * DAY_S, ctx.nowS), deletions: [], token: undefined };
+  }
+  if (stored === undefined) {
+    const token = await getToken(recordType);
+    return { upserts: await api.readAll(recordType, ctx.nowS - FIRST_IMPORT_DAYS * DAY_S, ctx.nowS), deletions: [], token };
+  }
+  const upserts: unknown[] = [];
+  const deletions: string[] = [];
+  let cursor = stored;
+  for (let page = 0; page < MAX_CHANGE_PAGES; page++) {
+    const result = await getChanges(cursor);
+    if (result.expired) {
+      const token = await getToken(recordType);
+      return { upserts: await api.readAll(recordType, ctx.nowS - IMPORT_OVERLAP_DAYS * DAY_S, ctx.nowS), deletions: [], token };
+    }
+    upserts.push(...result.upserts);
+    deletions.push(...result.deletions);
+    cursor = result.nextToken;
+    if (!result.hasMore) break;
+  }
+  return { upserts, deletions, token: cursor };
+}
+
+interface ChangeLogOutcome<T> {
+  result: HcTypeResult | null;
+  token: string | undefined;
+  kept: T;
+}
+
+async function changeLogImport<T>(
+  ctx: HcSyncContext,
+  granted: ReadonlySet<string>,
+  type: HcChangeLogType,
+  kept: T,
+  apply: (read: ChangeRead) => Promise<{ count: number; kept: T }>,
+): Promise<ChangeLogOutcome<T>> {
+  const token = ctx.state.changeTokens[type];
+  const unchanged = { token, kept };
+  if (!ctx.state.import[type]) return { result: null, ...unchanged };
+  if (!isGranted(granted, type)) return { result: { status: 'denied' }, ...unchanged };
+  if (type === 'exerciseImport' && !ctx.exportAllowed) return { result: { status: 'demo' }, ...unchanged };
+  const recordType = HC_RECORD_TYPES[type];
+  if (recordType !== 'ExerciseSession' && recordType !== 'MenstruationFlow') return { result: null, ...unchanged };
+  let read: ChangeRead;
+  try {
+    read = await readChanges(ctx, type, recordType);
+  } catch {
+    return { result: { status: 'error', step: 'read' }, ...unchanged };
+  }
+  try {
+    const applied = await apply(read);
+    return { result: { status: 'ok', count: applied.count }, token: read.token ?? token, kept: applied.kept };
+  } catch {
+    return { result: { status: 'error', step: 'store' }, ...unchanged };
+  }
+}
+
+async function applyExercises(ctx: HcSyncContext, read: ChangeRead): Promise<{ count: number; kept: HcImportedExerciseLink[] }> {
+  const links = new Map(ctx.state.importedExercises.map((link) => [link.id, link]));
+  let count = 0;
+  for (const id of read.deletions) {
+    const link = links.get(id);
+    if (link === undefined) continue;
+    if (link.activityId !== null && (await ctx.removeImportedExercise(link.activityId))) count++;
+    links.delete(id);
+  }
+  const plan = planExerciseImport(read.upserts, ctx.ownPackage, ctx.exercises, new Set(links.keys()));
+  for (const id of plan.duplicates) links.set(id, { id, activityId: null });
+  const saved = plan.add.length === 0 ? [] : await ctx.importExercises(plan.add);
+  for (const entry of saved) links.set(entry.externalId, { id: entry.externalId, activityId: entry.activityId });
+  count += saved.length;
+  return { count, kept: [...links.values()].slice(-MAX_IMPORTED_EXERCISES) };
+}
+
+async function applyPeriods(ctx: HcSyncContext, read: ChangeRead): Promise<{ count: number; kept: string[] }> {
+  const seen = new Set(ctx.state.menstruationDays);
+  const plan = planPeriodImport(read.upserts, ctx.ownPackage, ctx.tzOffsetAt, ctx.cyclePeriods, seen);
+  const count = plan.periods.length === 0 ? 0 : await ctx.importPeriods(plan.periods);
+  for (const day of plan.days) seen.add(day);
+  return { count, kept: [...seen].sort().slice(-MAX_MENSTRUATION_DAYS) };
+}
+
 export async function runHealthConnectSync(ctx: HcSyncContext): Promise<HcSyncOutcome> {
   const granted = await ctx.api.grantedPermissions();
   const results: Partial<Record<HcDataType, HcTypeResult>> = {};
@@ -208,6 +342,13 @@ export async function runHealthConnectSync(ctx: HcSyncContext): Promise<HcSyncOu
   Object.assign(results, imported.results);
   const steps = await importSteps(ctx, granted);
   if (steps.result !== null) results.steps = steps.result;
+  const exercises = await changeLogImport(ctx, granted, 'exerciseImport', ctx.state.importedExercises, (read) => applyExercises(ctx, read));
+  if (exercises.result !== null) results.exerciseImport = exercises.result;
+  const periods = await changeLogImport(ctx, granted, 'menstruation', ctx.state.menstruationDays, (read) => applyPeriods(ctx, read));
+  if (periods.result !== null) results.menstruation = periods.result;
+  const changeTokens: Partial<Record<HcChangeLogType, string>> = {};
+  if (exercises.token !== undefined) changeTokens.exerciseImport = exercises.token;
+  if (periods.token !== undefined) changeTokens.menstruation = periods.token;
   return {
     report: { at: ctx.nowS, results },
     heartRateCursorS,
@@ -215,5 +356,8 @@ export async function runHealthConnectSync(ctx: HcSyncContext): Promise<HcSyncOu
     lastImportS: imported.done ? ctx.nowS : ctx.state.lastImportS,
     lastStepsImportS: steps.lastStepsImportS,
     steps: steps.steps,
+    changeTokens,
+    importedExercises: exercises.kept,
+    menstruationDays: periods.kept,
   };
 }

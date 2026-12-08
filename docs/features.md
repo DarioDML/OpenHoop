@@ -64,7 +64,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Copy of your data: one file locked with a passphrase you choose; put it back on a new phone or after a loss. You can ask for a reminder when your last copy gets old
 - A database that cannot be opened is kept, not deleted, so it can be tried again later
 
-- Health Connect and Apple Health, per data type
+- Health Connect and Apple Health, per data type; on Android also sleep stages, active calories and steps out, and exercise sessions, lean body mass and menstruation in
 - Strava upload through your own API application
 - Export of the whole database and one CSV file per table; import of the official app's export for comparison
 - Your days as one JSON file on a computer, [for your own AI assistant](ai-assistant.md)

@@ -223,6 +223,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     setHealthConnectType: async () => true,
     setHealthConnectTypes: async () => [],
     setHealthConnectAfterSync: noop,
+    setHealthConnectSleepStages: noop,
     requestHealthConnectAccess: noop,
     syncHealthConnect: noop,
     openHealthConnectSettings: () => undefined,
