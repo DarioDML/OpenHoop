@@ -1,11 +1,12 @@
 import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, DEFAULT_CALIBRATION, activityMetrics, loadModelFor, normalizeIntervals, parseActiveMinutes } from '@openhoop/analytics';
 import type { ActiveMinutes, Calibration, HrPoint, Interval, LoadReference } from '@openhoop/analytics';
 import { SOURCE_RANK, validHr } from './pipeline';
-import { ROUTE_MAX_POINTS, ROUTE_MAX_SEGMENTS, listRoute, saveRoute } from './routes';
-import type { RoutePoint } from './routes';
+import { mergeGaps, mergeRoutes } from './activityMerge';
+import { listRoute, saveRoute } from './routes';
 import type { SampleRow, SqlDriver, SqlValue, Store } from './store/types';
 
 export { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, loadReference } from '@openhoop/analytics';
+export { mergeGaps, mergeRoutes } from './activityMerge';
 export type { LoadReference } from '@openhoop/analytics';
 
 export const ACTIVITY_SOURCES = ['manual', 'live', 'auto'] as const;
@@ -324,7 +325,7 @@ function localDay(unixS: number, tzOffsetS: number): number {
   return Math.floor((unixS + tzOffsetS) / DAY_S);
 }
 
-export function planMerge(sources: readonly MergeSource[], tzOffsetS: number): MergePlan {
+export function planMerge(sources: readonly MergeSource[], tzOffsetS: number, type?: string): MergePlan {
   const first = sources[0];
   if (first === undefined || sources.length < 2) return { ok: false, problem: 'too-few' };
   if (sources.some((s) => s.deletedAt !== null)) return { ok: false, problem: 'deleted' };
@@ -334,7 +335,7 @@ export function planMerge(sources: readonly MergeSource[], tzOffsetS: number): M
   const start = Math.min(...sources.map((s) => s.start));
   const end = Math.max(...sources.map((s) => s.end));
   if (end - start > ACTIVITY_MAX_S) return { ok: false, problem: 'too-long' };
-  const paused = normalizeIntervals(sources.flatMap((s) => s.paused));
+  const paused = normalizeIntervals([...sources.flatMap((s) => s.paused), ...mergeGaps(sources)]);
   if (paused.length > ACTIVITY_MAX_PAUSES) return { ok: false, problem: 'too-many-pauses' };
   const ordered = [...sources].sort((a, b) => a.start - b.start);
   const longest = ordered.reduce((best, s) => (s.end - s.start > best.end - best.start ? s : best));
@@ -346,32 +347,13 @@ export function planMerge(sources: readonly MergeSource[], tzOffsetS: number): M
       deviceId: first.deviceId,
       source: sources.every((s) => s.source === 'live') ? 'live' : 'manual',
       detectedStart: null,
-      type: longest.type,
+      type: type === undefined || type.trim() === '' ? longest.type : type,
       start,
       end,
       paused,
       note,
     },
   };
-}
-
-export function mergeRoutes(routes: readonly (readonly RoutePoint[])[]): RoutePoint[] | null {
-  const tagged = routes.flatMap((points, source) => points.map((point) => ({ point, source })));
-  if (tagged.length > ROUTE_MAX_POINTS) return null;
-  tagged.sort((a, b) => a.point.tMs - b.point.tMs || a.source - b.source);
-  const out: RoutePoint[] = [];
-  let segment = -1;
-  let key = '';
-  for (const { point, source } of tagged) {
-    const next = `${source}:${point.segment}`;
-    if (next !== key) {
-      segment++;
-      key = next;
-    }
-    if (segment > ROUTE_MAX_SEGMENTS) return null;
-    out.push({ ...point, segment });
-  }
-  return out;
 }
 
 export const EMPTY_ACTIVITY_METRICS: ActivityMetricsRecord = {
@@ -391,6 +373,7 @@ export interface MergeOptions {
   ref: LoadReference;
   calibration?: Calibration;
   detected?: readonly ActivityInput[];
+  type?: string;
 }
 
 export type MergeResult = { ok: true; merged: ActivityRow; superseded: number[] } | { ok: false; problem: MergeProblem };
@@ -410,7 +393,7 @@ export async function mergeActivities(store: Store, ids: readonly number[], opti
     rows.push(row);
   }
   const detected = (options.detected ?? []).map((raw) => checkActivityInput(raw));
-  const plan = planMerge([...rows, ...detected.map((d) => ({ ...d, deletedAt: null }))], options.tzOffsetS);
+  const plan = planMerge([...rows, ...detected.map((d) => ({ ...d, deletedAt: null }))], options.tzOffsetS, options.type);
   if (!plan.ok) return plan;
   const ordered = [...rows].sort((a, b) => a.start - b.start || a.id - b.id);
   const route = mergeRoutes(await Promise.all(ordered.map((row) => listRoute(store.driver, row.id))));

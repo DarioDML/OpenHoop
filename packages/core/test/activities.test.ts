@@ -15,6 +15,7 @@ import {
   metricsFromPoints,
   openStore,
   parsePaused,
+  mergeGaps,
   planMerge,
   saveRoute,
   unmergeActivity,
@@ -169,9 +170,29 @@ describe('activity merge', () => {
     const plan = planMerge([b, a], 0);
     expect(plan).toEqual({
       ok: true,
-      input: { deviceId: 1, source: 'manual', detectedStart: null, type: 'cycling', start: T0, end: T0 + 4800, paused: [{ start: T0 + 100, end: T0 + 200 }], note: 'first\nsecond' },
+      input: {
+        deviceId: 1,
+        source: 'manual',
+        detectedStart: null,
+        type: 'cycling',
+        start: T0,
+        end: T0 + 4800,
+        paused: [
+          { start: T0 + 100, end: T0 + 200 },
+          { start: T0 + 1200, end: T0 + 1800 },
+        ],
+        note: 'first\nsecond',
+      },
     });
+    expect(planMerge([b, a], 0, 'running')).toMatchObject({ ok: true, input: { type: 'running' } });
+    expect(planMerge([b, a], 0, ' ')).toMatchObject({ ok: true, input: { type: 'cycling' } });
     expect(planMerge([{ ...a, source: 'live' }, { ...b, source: 'live' }], 0)).toMatchObject({ ok: true, input: { source: 'live' } });
+  });
+
+  it('counts only the time no source covers as the gap between them', () => {
+    expect(mergeGaps([{ start: 50, end: 60 }, { start: 0, end: 10 }, { start: 5, end: 30 }])).toEqual([{ start: 30, end: 50 }]);
+    expect(mergeGaps([{ start: 0, end: 10 }, { start: 10, end: 20 }])).toEqual([]);
+    expect(mergeGaps([])).toEqual([]);
   });
 
   it('refuses fewer than two, deleted, other-device, far apart and too long sources', () => {
@@ -212,7 +233,8 @@ describe('activity merge', () => {
     const result = await mergeActivities(store, [b.id, a.id], { tzOffsetS: 0, now: 50, ref: REF });
     if (!result.ok) throw new Error(result.problem);
     expect(result.merged).toMatchObject({ start: T0, end: T0 + 3600, source: 'manual', deletedAt: null });
-    expect(result.merged.metrics.hrSeconds).toBe(3600);
+    expect(result.merged.paused).toEqual([{ start: T0 + 1200, end: T0 + 2400 }]);
+    expect(result.merged.metrics.hrSeconds).toBe(2400);
     expect(result.merged.metrics.load).toBeGreaterThan(0);
     expect(result.superseded.sort()).toEqual([a.id, b.id].sort());
     expect((await listRoute(store.driver, result.merged.id)).map((p) => p.segment)).toEqual([0, 0, 1]);

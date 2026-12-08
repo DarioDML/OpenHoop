@@ -3277,7 +3277,7 @@ export class AppController {
       }
     });
 
-  mergeEntries = (targets: readonly MergeTarget[]): Promise<MergeOutcome> =>
+  mergeEntries = (targets: readonly MergeTarget[], type?: string): Promise<MergeOutcome> =>
     this.exclusive(async (): Promise<MergeOutcome> => {
       try {
         await this.finishPendingDelete();
@@ -3299,6 +3299,7 @@ export class AppController {
             now: nowSeconds(),
             ref,
             detected: targets.flatMap((target) => (target.kind === 'detected' ? [detectedMergeInput(device.id, target.workout)] : [])),
+            ...(type === undefined ? {} : { type }),
           },
         );
         if (!result.ok) return { ok: false, problem: result.problem };

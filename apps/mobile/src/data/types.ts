@@ -404,7 +404,7 @@ export interface AppData {
   saveActivity(draft: ActivityDraft, id?: number): Promise<number | null>;
   deleteActivity(target: DeleteTarget): Promise<boolean>;
   undoDelete(): Promise<void>;
-  mergeEntries(targets: readonly MergeTarget[]): Promise<MergeOutcome>;
+  mergeEntries(targets: readonly MergeTarget[], type?: string): Promise<MergeOutcome>;
   splitMerged(id: number): Promise<boolean>;
   clearNotice(): void;
   refreshNotifications(): Promise<void>;

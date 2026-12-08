@@ -1,132 +1,151 @@
+import { mergeRoutes } from '@openhoop/core/activity-merge';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 
-import { mergeCandidates, mergedSources, mergeTarget, type MergeTarget } from '@/data/activities';
-import type { ActivityEntry } from '@/data/activities';
+import { madeFromParts, mergeCandidates, mergedSources, routeWithin, toActivityType, type ActivityEntry } from '@/data/activities';
 import { useAppData } from '@/data/context';
-import type { TranslationKey } from '@/i18n';
+import { HIDDEN_ZONE_M, markerStepM, routeStats, visibleRoute, type RoutePoint } from '@/data/route';
 import { useT } from '@/i18n/useT';
-import { formatClock, formatShortDay } from '@/lib/format';
-import { unixToIsoDate } from '@/lib/dates';
-import { entryTitle } from '@/ui/activity/entries';
+import { formatClock, formatDuration } from '@/lib/format';
+import { formatDistance, useUnits } from '@/lib/units';
+import { currentNetworkPrefs } from '@/net';
+import { featureEnabled, strictestPrefs } from '@/net/features';
+import { RouteMap } from '@/ui/activity/RouteMap';
 import { AppText } from '@/ui/AppText';
-import { Card, CardHeader } from '@/ui/Card';
+import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
-import { Icon } from '@/ui/Icon';
 import { Divider } from '@/ui/daily/bits';
-import { ListRow } from '@/ui/ListGroup';
 import { spacing, useTheme } from '@/ui/theme';
-import type { WorkoutRecord } from '@openhoop/core';
 
-interface Props {
-  entry: ActivityEntry;
-  workout: WorkoutRecord | null;
-  tzOffsetS: number;
+const PART_COLORS = 2;
+
+export function useDistanceText(): (meters: number) => string {
+  const { language } = useT();
+  const units = useUnits();
+  return (meters: number): string => {
+    const d = formatDistance(meters, units, language, 1);
+    return `${d.value} ${d.unit}`;
+  };
 }
 
-export function MergeCard({ entry, workout, tzOffsetS }: Props) {
-  const { days, activities, mergeEntries, splitMerged } = useAppData();
-  const { t, language } = useT();
-  const { colors } = useTheme();
-  const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<readonly string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<TranslationKey | null>(null);
-  const sources = mergedSources(activities, entry.id);
-  const candidates = mergeCandidates(days, activities, entry);
-  const self: MergeTarget | null = workout !== null && entry.id === null ? { kind: 'detected', workout } : mergeTarget(entry, []);
+/** Both routes on one small map, with the hidden ends and the map setting the activity screen uses. */
+export function MergedRouteMap({ routes, height, testID }: { routes: readonly (readonly RoutePoint[])[]; height: number; testID?: string }): ReactElement | null {
+  const { userData } = useAppData();
+  const { t } = useT();
+  const units = useUnits();
+  const shown = useMemo(() => {
+    const merged = mergeRoutes(routes.filter((r) => r.length > 0));
+    if (merged === null || merged.length < 2) return null;
+    const hide = userData.hideRouteEnds ? HIDDEN_ZONE_M : 0;
+    return visibleRoute(merged, hide, hide, markerStepM(routeStats(merged).distanceM, units));
+  }, [routes, userData.hideRouteEnds, units]);
+  if (shown === null) return null;
+  const network = strictestPrefs(userData.network, currentNetworkPrefs());
+  return (
+    <RouteMap
+      points={shown.points}
+      markers={[]}
+      markerLabel={() => ''}
+      network={featureEnabled(network, 'maps') ? network : null}
+      label={t('activity.merge.mapLabel')}
+      height={height}
+      testID={testID}
+    />
+  );
+}
 
-  const split = async (id: number): Promise<void> => {
+/** For an activity made by a merge: what it was made from, and the way back. */
+export function MadeFromCard({ entry, route, tzOffsetS }: { entry: ActivityEntry; route: readonly RoutePoint[] | null; tzOffsetS: number }): ReactElement | null {
+  const { activities, splitMerged } = useAppData();
+  const { t } = useT();
+  const { colors } = useTheme();
+  const distance = useDistanceText();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const sources = mergedSources(activities, entry.id);
+  if (sources.length === 0 || entry.id === null) return null;
+  const id = entry.id;
+  const parts = madeFromParts(sources);
+  const swatch = [colors.metric.load, colors.accent];
+
+  const split = async (): Promise<void> => {
     setBusy(true);
+    setFailed(false);
     const ok = await splitMerged(id);
     setBusy(false);
-    if (!ok) setProblem('activity.merge.problem.error');
+    if (!ok) setFailed(true);
   };
-
-  if (sources.length > 0 && entry.id !== null) {
-    const id = entry.id;
-    return (
-      <Card testID="detail-merged" style={{ gap: spacing.md }}>
-        <CardHeader title={t('activity.merge.mergedTitle')} />
-        <AppText variant="label" muted>
-          {t('activity.merge.mergedBody', { count: sources.length })}
-        </AppText>
-        {problem !== null ? (
-          <AppText variant="label" color={colors.negative} testID="detail-merge-problem">
-            {t(problem)}
-          </AppText>
-        ) : null}
-        <Button testID="detail-unmerge" label={t('activity.merge.split')} icon="undo" variant="secondary" disabled={busy} onPress={() => void split(id)} />
-      </Card>
-    );
-  }
-  if (self === null || candidates.length === 0) return null;
-
-  const toggle = (key: string): void => {
-    setProblem(null);
-    setPicked((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]));
-  };
-
-  const merge = async (): Promise<void> => {
-    const targets = [self, ...candidates.filter((c) => picked.includes(c.key)).map((c) => c.target)];
-    if (targets.length < 2) return;
-    setBusy(true);
-    const outcome = await mergeEntries(targets);
-    setBusy(false);
-    if (outcome.ok) {
-      setOpen(false);
-      setPicked([]);
-      router.replace({ pathname: '/activity/details', params: { id: String(outcome.id) } });
-    } else {
-      setProblem(`activity.merge.problem.${outcome.problem}`);
-    }
-  };
-
-  if (!open) {
-    return (
-      <Button testID="detail-merge-open" label={t('activity.merge.open')} icon="layers" variant="secondary" onPress={() => setOpen(true)} />
-    );
-  }
 
   return (
-    <Card testID="detail-merge" style={{ gap: spacing.md }}>
-      <CardHeader title={t('activity.merge.title')} />
-      <AppText variant="label" muted>
-        {t('activity.merge.body')}
+    <View style={{ gap: spacing.md }} testID="detail-merged">
+      <AppText variant="label" muted style={{ fontWeight: '600', marginTop: spacing.sm }}>
+        {t('activity.merge.madeFrom')}
       </AppText>
-      <View>
-        {candidates.map((candidate, i) => {
-          const on = picked.includes(candidate.key);
-          const day = unixToIsoDate(candidate.entry.start, tzOffsetS);
+      <Card style={{ gap: 0, paddingVertical: spacing.xs }}>
+        {parts.map((part, i) => {
+          const start = part.kind === 'part' ? part.row.start : part.start;
+          const end = part.kind === 'part' ? part.row.end : part.end;
+          const meters = part.kind === 'part' && route !== null ? routeStats(routeWithin(route, start, end)).distanceM : 0;
+          const detail =
+            part.kind === 'pause'
+              ? t('activity.merge.pause', { minutes: formatDuration(t, end - start) })
+              : [t('activity.merge.part', { n: part.index + 1, type: t(`activity.type.${toActivityType(part.row.type)}`) }), meters > 0 ? distance(meters) : null]
+                  .filter((s): s is string => s !== null)
+                  .join(' · ');
           return (
-            <View key={candidate.key}>
+            <View key={part.kind === 'part' ? `p${part.row.id}` : `g${start}`}>
               {i > 0 ? <Divider /> : null}
-              <ListRow
-                testID={`detail-merge-${candidate.key}`}
-                title={entryTitle(t, candidate.entry)}
-                subtitle={`${formatShortDay(day, language)} · ${formatClock(candidate.entry.start, tzOffsetS)}–${formatClock(candidate.entry.end, tzOffsetS)}`}
-                leading={<Icon name={on ? 'checkCircle' : 'circle'} color={on ? colors.accent : colors.textMuted} size={22} />}
-                chevron={false}
-                onPress={() => toggle(candidate.key)}
-              />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 68, paddingVertical: spacing.md }} testID={`detail-merged-${part.kind}-${i}`}>
+                {part.kind === 'part' ? (
+                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: swatch[part.index % PART_COLORS] }} />
+                ) : (
+                  <View style={{ width: 12, height: 0, borderTopWidth: 3, borderStyle: 'dashed', borderColor: colors.textMuted }} />
+                )}
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                  <AppText variant="body" style={{ fontWeight: '500' }}>
+                    {`${formatClock(start, tzOffsetS)} – ${formatClock(end, tzOffsetS)}`}
+                  </AppText>
+                  <AppText variant="label" muted>
+                    {detail}
+                  </AppText>
+                </View>
+              </View>
             </View>
           );
         })}
-      </View>
-      {problem !== null ? (
+      </Card>
+      {failed ? (
         <AppText variant="label" color={colors.negative} testID="detail-merge-problem" accessibilityLiveRegion="polite">
-          {t(problem)}
+          {t('activity.merge.problem.error')}
         </AppText>
       ) : null}
-      <Button
-        testID="detail-merge-confirm"
-        label={t('activity.merge.confirm', { count: picked.length + 1 })}
-        icon="layers"
-        disabled={busy || picked.length === 0}
-        onPress={() => void merge()}
-      />
-      <Button testID="detail-merge-cancel" label={t('common.cancel')} variant="tertiary" disabled={busy} onPress={() => setOpen(false)} />
-    </Card>
+      <Button testID="detail-unmerge" label={t('activity.merge.split', { count: sources.length })} icon="split" variant="tertiary" disabled={busy} onPress={() => void split()} />
+    </View>
   );
+}
+
+/** The way into merging, shown only when another activity close enough can be merged with this one. */
+export function MergeButton({ entry, query }: { entry: ActivityEntry; query: Record<string, string> }): ReactElement | null {
+  const { days, activities } = useAppData();
+  const { t } = useT();
+  if (mergedSources(activities, entry.id).length > 0 || mergeCandidates(days, activities, entry).length === 0) return null;
+  return <Button testID="detail-merge-open" label={t('activity.merge.open')} icon="merge" variant="secondary" onPress={() => router.push({ pathname: '/activity/merge', params: query })} />;
+}
+
+export function useRoutes(ids: readonly (number | null)[]): (readonly RoutePoint[])[] {
+  const { routeFor } = useAppData();
+  const key = ids.join(',');
+  const [routes, setRoutes] = useState<(readonly RoutePoint[])[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const wanted = key === '' ? [] : key.split(',');
+    Promise.all(wanted.map((id) => (id === '' || id === 'null' ? Promise.resolve([]) : routeFor(Number(id)).catch((): RoutePoint[] => [])))).then((loaded) => {
+      if (alive) setRoutes(loaded);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [key, routeFor]);
+  return routes;
 }
