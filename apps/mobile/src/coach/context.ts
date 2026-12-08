@@ -2,14 +2,15 @@ import type { CoachMemoryKind, DayRecord } from '@openhoop/core';
 
 import { addDays, metricValue, type MetricKey } from '@/data/derived';
 import { eventStatus, type TrainingEvent } from '@/data/event';
-import { TERM_NAMES } from '@/data/termNames';
+import type { StealthMetric } from '@/data/stealth';
+import { TERM_NAMES, type TermId } from '@/data/termNames';
 import type { Language, Units } from '@/data/types';
 import { feelingFirst, lastEasyDay, type FeelingLogs } from '@/data/feelingFirst';
 import type { JournalAnswer } from '@/data/userData';
 import { translate } from '@/i18n';
 import { todayIso } from '@/lib/format';
 
-import { COACH_METRICS, COACH_METRIC_SPECS, coachMetricValue, coachShownValue } from './metrics';
+import { COACH_METRICS, COACH_METRIC_SPECS, coachMetricValue, coachShownValue, shownCoachMetrics, type CoachMetric } from './metrics';
 import { defaultCoachAccess, type CoachAccess, type CoachProactivity, type CoachTone } from './prefs';
 
 export const CONTEXT_DAYS = 7;
@@ -89,17 +90,17 @@ function recentDays(days: readonly DayRecord[], today: string): DayRecord[] {
   return days.filter((day) => day.day <= today).slice(-CONTEXT_DAYS);
 }
 
-export function buildDataSummary(days: readonly DayRecord[], today: string): string {
+export function buildDataSummary(days: readonly DayRecord[], today: string, metrics: readonly CoachMetric[] = COACH_METRICS): string {
   const recent = recentDays(days, today);
-  const legend = COACH_METRICS.map((metric) => `${metric} (${COACH_METRIC_SPECS[metric].range}, level ${COACH_METRIC_SPECS[metric].level})`).join(', ');
+  const legend = metrics.map((metric) => `${metric} (${COACH_METRIC_SPECS[metric].range}, level ${COACH_METRIC_SPECS[metric].level})`).join(', ');
   const lines = [`Today is ${today}.`, `Metrics: ${legend}.`];
   if (recent.length === 0) {
     lines.push('No days are recorded yet.');
     return lines.join('\n');
   }
-  lines.push(`day | ${COACH_METRICS.join(' | ')}`);
+  lines.push(`day | ${metrics.join(' | ')}`);
   for (const day of recent) {
-    const values = COACH_METRICS.map((metric) => {
+    const values = metrics.map((metric) => {
       const value = coachMetricValue(day, metric);
       return cell(value === null ? null : coachShownValue(metric, value), COACH_METRIC_SPECS[metric].decimals);
     });
@@ -154,8 +155,8 @@ export function buildFeelingSummary(logs: FeelingLogs, today: string): string | 
   return `Feeling first: the wearer logged ${feeling.questionId} on ${feeling.day}. Until ${until}, advise no hard training, whatever the scores say, and ask how they feel now.`;
 }
 
-export function buildMetricNames(language: Language): string {
-  const names = COACH_METRICS.map((metric) => `${metric} = "${translate(language, TERM_NAMES[COACH_METRIC_SPECS[metric].term].name)}"`);
+export function buildMetricNames(language: Language, metrics: readonly CoachMetric[] = COACH_METRICS): string {
+  const names = metrics.map((metric) => `${metric} = "${translate(language, TERM_NAMES[COACH_METRIC_SPECS[metric].term].name)}"`);
   return `Names the app shows for these metrics: ${names.join(', ')}. Use these names when you mention a number.`;
 }
 
@@ -251,6 +252,15 @@ export interface SystemPromptInput {
   proactivity?: CoachProactivity;
   units?: Units;
   event?: TrainingEvent | null;
+  hidden?: readonly StealthMetric[];
+}
+
+const STEALTH_NAME: Readonly<Record<StealthMetric, TermId>> = { readiness: 'readiness', load: 'load', sleepScore: 'sleepScore', stress: 'stress' };
+
+export function buildStealthRule(hidden: readonly StealthMetric[], language: Language): string | null {
+  if (hidden.length === 0) return null;
+  const names = hidden.map((metric) => `"${translate(language, TERM_NAMES[STEALTH_NAME[metric]].name)}"`).join(', ');
+  return `- The wearer turned on Stealth mode to hide these scores: ${names}. They are left out of the tables on purpose. Never mention, estimate or hint at them, and never put them in "chips". If asked, say they are hidden in Stealth mode and can be shown again in Settings.`;
 }
 
 export function buildSystemPrompt({
@@ -266,10 +276,13 @@ export function buildSystemPrompt({
   proactivity = 'off',
   units = 'metric',
   event = null,
+  hidden = [],
 }: SystemPromptInput): string {
-  const rules = [...INSTRUCTIONS, TONE[tone], PROACTIVITY[proactivity], REPLY_LANGUAGE[language], UNITS[units]];
+  const stealth = buildStealthRule(hidden, language);
+  const rules = [...INSTRUCTIONS, TONE[tone], PROACTIVITY[proactivity], REPLY_LANGUAGE[language], UNITS[units], ...(stealth === null ? [] : [stealth])];
   const parts = [rules.join('\n')];
-  if (access.scores) parts.push(buildDataSummary(days, today), buildMetricNames(language));
+  const metrics = shownCoachMetrics(hidden);
+  if (access.scores) parts.push(buildDataSummary(days, today, metrics), buildMetricNames(language, metrics));
   else parts.push(`Today is ${today}.\nThe wearer chose not to share scores and vitals. Say so when asked about them, and use an empty "chips" list.`);
   if (access.sensors) parts.push(buildSensorSummary(days, today));
   if (access.journal && journal !== undefined) {

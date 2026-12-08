@@ -6,6 +6,7 @@ import { Platform, View } from 'react-native';
 import { CoachProvider } from '@/coach/CoachProvider';
 import { LiveProvider } from '@/data/LiveProvider';
 import { useNotificationOpen } from '@/data/useNotificationOpen';
+import { useStealthSync } from '@/data/useStealthSync';
 import { ViewRangeProvider } from '@/data/ViewRangeProvider';
 import { PageTracker, SHEET_ROUTES } from '@/lib/openTab';
 import { StravaProvider } from '@/strava/StravaProvider';
@@ -43,6 +44,7 @@ const PAGE_OPTIONS: Readonly<Record<string, ScreenOptions>> = {
 function RootStack() {
   const { colors, dark } = useTheme();
   useNotificationOpen();
+  useStealthSync();
   const base = dark ? DarkTheme : DefaultTheme;
   const navTheme: Theme = {
     ...base,

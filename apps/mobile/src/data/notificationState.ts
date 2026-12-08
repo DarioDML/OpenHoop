@@ -27,7 +27,8 @@ function parseAlert(value: Json | undefined): Alert | null {
   if (typeof at !== 'number' || !Number.isSafeInteger(at) || at <= 0) return null;
   if (kind === 'digest') {
     if (typeof value.day !== 'string' || !ISO_DAY.test(value.day) || id !== `digest:${value.day}`) return null;
-    return { kind, id, at, day: value.day, readiness: score(value.readiness, 100), sleepScore: score(value.sleepScore, 100), load: score(value.load, 21) };
+    const facts: Alert = { kind, id, at, day: value.day, readiness: score(value.readiness, 100), sleepScore: score(value.sleepScore, 100), load: score(value.load, 21) };
+    return value.hidden === true ? { ...facts, hidden: true } : facts;
   }
   if (kind === 'syncFailed' && id.startsWith('sync:')) return { kind, id, at };
   if (kind === 'goal') {
@@ -86,7 +87,8 @@ export function refreshesNotifications(patch: Partial<UserData>): boolean {
     patch.weeklyPlan !== undefined ||
     patch.windDown !== undefined ||
     patch.coach !== undefined ||
-    patch.network !== undefined
+    patch.network !== undefined ||
+    patch.stealthMode !== undefined
   );
 }
 

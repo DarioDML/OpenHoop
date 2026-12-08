@@ -13,17 +13,23 @@ interface Props {
   trackColor?: string;
   segments?: { count: number; filled: number } | null;
   target?: { from: number; to: number; testID?: string } | null;
+  dashed?: boolean;
   children?: ReactNode;
   testID?: string;
 }
 
 const TARGET_OPACITY = 0.22;
 
+/** The dashed track a score ring shows while Stealth mode hides its value. */
+export function hiddenDash(strokeWidth: number): string {
+  return `${Math.round(strokeWidth * 0.75)} ${strokeWidth}`;
+}
+
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-export function Ring({ fraction, color, size = 104, strokeWidth = 7, tickFraction = null, trackColor, segments = null, target = null, children, testID }: Props) {
+export function Ring({ fraction, color, size = 104, strokeWidth = 7, tickFraction = null, trackColor, segments = null, target = null, dashed = false, children, testID }: Props) {
   const { colors } = useTheme();
   const half = size / 2;
   const r = half - strokeWidth / 2 - 1;
@@ -60,7 +66,9 @@ export function Ring({ fraction, color, size = 104, strokeWidth = 7, tickFractio
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} testID={testID}>
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
-        {segments === null ? <Circle cx={half} cy={half} r={r} stroke={trackColor ?? colors.ringTrack} strokeWidth={strokeWidth} fill="none" /> : null}
+        {segments === null ? (
+          <Circle cx={half} cy={half} r={r} stroke={trackColor ?? colors.ringTrack} strokeWidth={strokeWidth} strokeDasharray={dashed ? hiddenDash(strokeWidth) : undefined} fill="none" />
+        ) : null}
         {segments === null && aim !== null && aim.to > aim.from ? (
           <Circle
             testID={target?.testID}

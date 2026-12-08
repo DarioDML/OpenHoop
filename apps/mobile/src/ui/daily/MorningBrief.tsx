@@ -6,6 +6,7 @@ import { visibleReadiness } from '@/data/derived';
 import { eventStatus } from '@/data/event';
 import { feelingFirst, type FeelingFirst } from '@/data/feelingFirst';
 import { readinessNightsLeft } from '@/data/progress';
+import { hiddenMetrics } from '@/data/stealth';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber, todayIso } from '@/lib/format';
@@ -52,6 +53,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
   const day = days[index];
   if (!day) return <NoDataPage title={t('home.brief')} body={t('empty.body')} testID="brief-none" />;
 
+  const hidden = hiddenMetrics(userData.stealthMode);
   const visible = visibleReadiness(day);
   const shownReadiness = visible.value;
   const band = readinessBand(shownReadiness);
@@ -65,6 +67,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
       unit: '%',
       tone: band === 'high' ? 'positive' : band === null ? 'neutral' : 'warning',
       explain: { term: 'readiness', index, shown: { value: null, unit: null, reason: visible.reason } },
+      hidden: hidden.includes('readiness'),
     },
     {
       id: 'sleep',
@@ -73,6 +76,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
       unit: '%',
       tone: 'purple',
       explain: { term: 'sleepScore', index, shown: { value: null, unit: null, reason: day.sleep.score.reason } },
+      hidden: hidden.includes('sleepScore'),
     },
     {
       id: 'hrv',
@@ -84,7 +88,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
   ];
   const heading = userData.name ? t('home.goodMorningName', { name: userData.name }) : t('home.goodMorning');
   const countdown = eventStatus(userData.event, todayIso(new Date()));
-  const plan = morningPlan(t, language, days, index, userData, userData.journalQuestions, loadTargetsHidden(userData.pregnancyPrefs, cycle), countdown);
+  const plan = morningPlan(t, language, days, index, userData, userData.journalQuestions, loadTargetsHidden(userData.pregnancyPrefs, cycle), countdown, hidden);
 
   return (
     <BriefShell switcher={switcher} testID="morning-brief" title={t('home.brief')} tint="community" icon="sun" iconColor={colors.gold} heading={heading} sub={<StatChips stats={stats} />}>
@@ -101,7 +105,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
         </Card>
       )}
       <StoodOutRow days={days} index={index} />
-      <CoachAsk question={morningQuestion(t, days, index)} testID="brief-ask" />
+      <CoachAsk question={morningQuestion(t, days, index, hidden)} testID="brief-ask" />
       <LevelNote level={PARITY.readiness} text={t('home.briefNote')} />
       {why === null ? null : <WhyEasySheet feeling={why} days={days} index={index} onClose={() => setWhy(null)} />}
     </BriefShell>

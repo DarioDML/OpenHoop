@@ -16,12 +16,22 @@ import { ReadinessRangeView } from '@/ui/readiness/ReadinessRangeView';
 import { StateCard } from '@/ui/StateCard';
 import { readinessBand, spacing, type Tint } from '@/ui/theme';
 import { IconButton } from '@/ui/TopBar';
+import { HiddenScoreCard, StealthReveal } from '@/ui/stealth/StealthReveal';
+import { useHidden } from '@/ui/HiddenMark';
 
 const READINESS_RANGES: ViewRangeOptions = { ranges: RANGE_KEYS, defaultRange: 'day' };
 
 const BAND_TINT: Readonly<Record<'high' | 'medium' | 'low', Tint>> = { high: 'recoveryHigh', medium: 'recovery', low: 'recoveryLow' };
 
 export default function ReadinessScreen() {
+  return (
+    <StealthReveal>
+      <ReadinessScreenContent />
+    </StealthReveal>
+  );
+}
+
+function ReadinessScreenContent() {
   const { days } = useAppData();
   const { t, language } = useT();
   const explain = useExplain();
@@ -30,7 +40,8 @@ export default function ReadinessScreen() {
   const index = indexOfDay(days, view.day);
   const day = days[index];
   const band = day === undefined ? null : readinessBand(visibleReadiness(day).value);
-  const tint: Tint = range !== 'day' || band === null ? 'recovery' : BAND_TINT[band];
+  const hidden = useHidden()('readiness');
+  const tint: Tint = range !== 'day' || band === null || hidden ? 'recovery' : BAND_TINT[band];
 
   const about =
     day === undefined ? null : (
@@ -49,7 +60,9 @@ export default function ReadinessScreen() {
           {range === 'day' && day !== undefined ? <ReadinessDayHero days={days} index={index} /> : null}
         </View>
       }>
-      {range !== 'day' ? (
+      {range !== 'day' && hidden ? (
+        <HiddenScoreCard metric="readiness" />
+      ) : range !== 'day' ? (
         <ReadinessRangeView days={days} window={rangeWindow(view.day, range, days[0]?.day ?? null)} range={range} />
       ) : day !== undefined ? (
         <ReadinessDayView days={days} index={index} onWeek={() => view.setRange('week')} />

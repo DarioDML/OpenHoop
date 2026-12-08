@@ -18,8 +18,17 @@ import { spacing } from '@/ui/theme';
 import { DayBody, DayHeader, loadExplainTarget } from '@/ui/training/DayView';
 import { TrendsView } from '@/ui/training/TrendsView';
 import { WeekView } from '@/ui/training/WeekView';
+import { StealthReveal } from '@/ui/stealth/StealthReveal';
 
 export default function TrainingScreen() {
+  return (
+    <StealthReveal>
+      <TrainingScreenContent />
+    </StealthReveal>
+  );
+}
+
+function TrainingScreenContent() {
   const { days } = useAppData();
   const { t, language } = useT();
   const explain = useExplain();

@@ -20,6 +20,7 @@ export interface BriefStat {
   unit?: string;
   tone?: PlanTone;
   explain?: ExplainTarget;
+  hidden?: boolean;
 }
 
 function toneColors(colors: ColorTokens, tone: PlanTone): { fg: string; bg: string } {
@@ -47,6 +48,13 @@ function StatChip({ stat }: { stat: BriefStat }) {
   const { colors } = useTheme();
   const { why } = useExplain();
   const tone = stat.tone ?? 'neutral';
+  if (stat.hidden === true) {
+    return (
+      <View accessible accessibilityLabel={t('stealth.hiddenA11y', { label: stat.label })}>
+        <TonePill label={`${stat.label} · ${t('stealth.hiddenShort')}`} tone="neutral" testID={`stat-${stat.id}`} />
+      </View>
+    );
+  }
   if (stat.value !== null) {
     return <TonePill label={`${stat.label} ${stat.value}${stat.unit ?? ''}`} tone={tone} testID={`stat-${stat.id}`} />;
   }

@@ -35,6 +35,8 @@ import { HrvTrendCard } from '@/ui/readiness/HrvTrendCard';
 import { LoadTargetCard } from '@/ui/readiness/LoadTargetCard';
 import { UnusualNightCard } from '@/ui/readiness/UnusualNightCard';
 import { RingTickLine, ScoreRing, type BuildingRing } from '@/ui/ScoreRing';
+import { useHidden } from '@/ui/HiddenMark';
+import { HiddenScoreCard } from '@/ui/stealth/StealthReveal';
 import { ReadinessScale } from '@/ui/readiness/ReadinessScale';
 import { Sheet } from '@/ui/Sheet';
 import { SignedBar } from '@/ui/SignedBar';
@@ -69,6 +71,7 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
   const { t, language } = useT();
   const { colors } = useTheme();
   const explain = useExplain();
+  const hidden = useHidden()('readiness');
   const day = days[index];
   if (day === undefined) return null;
   const visible = visibleReadiness(day);
@@ -76,7 +79,7 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
   const progress = buildingProgress('readiness', days, index);
   const building: BuildingRing | null = progress === null ? null : { left: remaining(progress), have: progress.have, need: progress.need };
   const band = readinessBand(value);
-  const verdict = building === null ? readinessVerdict(value, day.readinessContributions, isOwnRange(day)) : null;
+  const verdict = hidden ? null : building === null ? readinessVerdict(value, day.readinessContributions, isOwnRange(day)) : null;
   const previous = index > 0 ? days[index - 1] : undefined;
   const yesterday = previous === undefined ? null : visibleReadiness(previous).value;
   const target = readinessTarget(day, index, language);
@@ -104,8 +107,9 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
         tickValue={yesterday}
         numberSize={88}
         showLabel={false}
+        hidden={hidden}
       />
-      {band === null || day.readinessCalibrating ? null : (
+      {hidden || band === null || day.readinessCalibrating ? null : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('made.open', { name: `${termName('readiness', t)}, ${t(`readiness.${band}`)}` })}
@@ -118,13 +122,13 @@ export function ReadinessDayHero({ days, index }: { days: readonly DayRecord[]; 
           <Icon name="chevronRight" size={16} color={colors.textMuted} />
         </Pressable>
       )}
-      {value === null || !isOwnRange(day) ? null : (
+      {hidden || value === null || !isOwnRange(day) ? null : (
         <AppText variant="cardTitle" testID="readiness-usual">
           {t('ring.usualReadiness')}
         </AppText>
       )}
-      <RingTickLine value={yesterday} past={index !== days.length - 1} testID="readiness-tick" />
-      {value === null ? null : <ReadinessScale value={value} />}
+      <RingTickLine value={hidden ? null : yesterday} past={index !== days.length - 1} testID="readiness-tick" />
+      {hidden || value === null ? null : <ReadinessScale value={value} />}
       {verdictText === null ? null : (
         <AppText variant="body" soft style={{ textAlign: 'center', maxWidth: 340 }} testID="readiness-verdict">
           {verdictText}
@@ -148,6 +152,9 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
   const units = useUnits();
   const [methodOpen, setMethodOpen] = useState(false);
   const usual = useUsual();
+  const hides = useHidden();
+  const hidden = hides('readiness');
+  const sleepHidden = hides('sleepScore');
   const sleepUsual = (value: number | null, baseline: Baseline | null): UsualView | null =>
     value === null
       ? null
@@ -186,7 +193,7 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
     return t('readinessScreen.avgLine', { avg, change });
   };
 
-  const rows = CONTRIBUTORS.map((spec) => {
+  const rows = CONTRIBUTORS.filter((spec) => spec.id !== 'sleep' || !(hidden || sleepHidden)).map((spec) => {
     const derived = spec.pick(day);
     const baseline = baselineAt(days, index, spec.key);
     const unit = spec.unit === null ? undefined : t(spec.unit);
@@ -223,11 +230,21 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
     <>
       <FlagNotice flags={day.flags} />
 
+      {hidden ? <HiddenScoreCard metric="readiness" /> : null}
+
       <UnusualNightCard days={days} index={index} testID="card-unusual-night" />
 
       <LoadTargetCard aim={aim} hidden={targetsHidden} load={shownLoad(days, index).value} testID="card-load-target" />
 
-      <SectionTitle title={t('readinessScreen.contributors')} links={[{ label: t('readinessScreen.impactsLink'), onPress: () => router.push('/journal?tab=impacts'), testID: 'link-impacts' }]} />
+      <SectionTitle
+        title={t(hidden ? 'stealth.detail.readings' : 'readinessScreen.contributors')}
+        links={[{ label: t('readinessScreen.impactsLink'), onPress: () => router.push('/journal?tab=impacts'), testID: 'link-impacts' }]}
+      />
+      {hidden ? (
+        <AppText variant="label" muted testID="readings-note">
+          {t('stealth.detail.readingsNote')}
+        </AppText>
+      ) : null}
       <Card testID="card-vs-baseline" style={{ gap: 0, paddingVertical: spacing.xs }}>
         {rows.map((row, i) => (
           <MetricRow
@@ -247,6 +264,7 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
 
       <HrvTrendCard days={days} index={index} testID="card-hrv-trend" />
 
+      {hidden ? null : (
       <Card testID="card-contributions" style={{ gap: spacing.lg }}>
         <View style={{ gap: 2 }}>
           <AppText variant="cardTitle">{t('readiness.contributions')}</AppText>
@@ -272,7 +290,9 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
           <MissingValue target={target} testID="contributions" />
         )}
       </Card>
+      )}
 
+      {hidden ? null : (
       <Card testID="card-week" style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }}>
           <AppText variant="cardTitle" accessibilityRole="header" style={{ flex: 1, minWidth: 0 }}>
@@ -296,6 +316,7 @@ export function ReadinessDayView({ days, index, onWeek }: DayViewProps): ReactEl
           })}
         />
       </Card>
+      )}
 
       <ListGroup>
         <ListRow testID="row-method" title={t('readiness.howTitle')} subtitle={t('readiness.howSub')} onPress={() => setMethodOpen(true)} />

@@ -126,6 +126,73 @@ struct ReadinessView: View {
   }
 }
 
+struct SingleView: View {
+  let values: WidgetValues
+  let key: String
+  let palette: WidgetPalette
+
+  private var symbol: String {
+    switch key {
+    case "battery": return "battery.75"
+    case "stress": return "waveform.path.ecg"
+    default: return "figure.walk"
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if let item = values.single(key) {
+        HStack(spacing: 5) {
+          Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+          Text(item.label).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(palette.color("muted"))
+        Spacer(minLength: 2)
+        if item.hidden {
+          HStack(spacing: 6) {
+            Image(systemName: "eye.slash").font(.system(size: 22, weight: .medium))
+            Text(item.value).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+          }
+          .foregroundStyle(palette.color("muted"))
+        } else {
+          HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(item.value).font(NumberFont.size(key == "steps" ? 34 : 38)).foregroundStyle(palette.color(item.tone)).lineLimit(1).minimumScaleFactor(0.5)
+            if item.charging {
+              Image(systemName: "bolt.fill").font(.system(size: 15)).foregroundStyle(palette.color(item.tone == "muted" ? "muted" : "positive"))
+            }
+            if let level = item.level {
+              Text(level.text).font(.system(size: 13, weight: .bold)).foregroundStyle(palette.color(level.tone)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+          }
+        }
+        Spacer(minLength: 2)
+        HStack(spacing: 4) {
+          if item.foot.clock {
+            Image(systemName: "clock").font(.system(size: 11))
+          }
+          (Text(item.foot.before.isEmpty ? "" : item.foot.before + (item.foot.strong.isEmpty ? "" : " "))
+            + Text(item.foot.strong).fontWeight(.bold).foregroundColor(palette.color("soft"))
+            + Text(item.foot.after.isEmpty ? "" : " " + item.foot.after))
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(palette.color("muted"))
+      } else {
+        Text(speaksDutch ? "Open OpenHoop om bij te werken" : "Open OpenHoop to update")
+          .font(.system(size: 12))
+          .foregroundStyle(palette.color("muted"))
+          .lineLimit(3)
+        Spacer(minLength: 2)
+        AgeView(values: values, palette: palette)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(values.single(key)?.a11y ?? "")
+  }
+}
+
 struct RingView: View {
   let fraction: Double?
   let color: Color

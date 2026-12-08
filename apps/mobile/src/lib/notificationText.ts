@@ -60,6 +60,6 @@ export function alertText(language: Language, alert: AlertPayload): AlertText {
   if (alert.load !== null) parts.push(translate(language, 'notif.digest.load', { value: formatLoad(alert.load, language) }));
   return {
     title: translate(language, 'notif.digest.title'),
-    body: parts.length > 0 ? parts.join(' · ') : translate(language, 'notif.digest.noData'),
+    body: parts.length > 0 ? parts.join(' · ') : translate(language, alert.hidden === true ? 'notif.digest.hidden' : 'notif.digest.noData'),
   };
 }

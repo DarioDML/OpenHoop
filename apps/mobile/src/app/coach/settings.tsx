@@ -6,6 +6,7 @@ import { promptFor } from '@/coach/controller';
 import { cleanApiKey } from '@/coach/keyStore';
 import { COACH_MODELS, COACH_PROACTIVITY, COACH_TONES, effectiveProactivity, withProactivity, type CoachAccess, type CoachModel, type CoachPrefs, type CoachProactivity } from '@/coach/prefs';
 import { useAppData } from '@/data/context';
+import { hiddenMetrics } from '@/data/stealth';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
 import { featureEnabled } from '@/net/features';
@@ -39,7 +40,7 @@ export default function CoachSettingsScreen() {
   const prefs = userData.coach;
   const networkOn = featureEnabled(userData.network, 'coach');
   const proactivity = effectiveProactivity(prefs);
-  const sees = promptFor({ days, today: todayIso(new Date()), language, units: settings.units, prefs, journal: userData.journal, journalNotes, feelingWellDay: userData.feelingWellDay, event: userData.event }, state.memory);
+  const sees = promptFor({ days, today: todayIso(new Date()), language, units: settings.units, prefs, journal: userData.journal, journalNotes, feelingWellDay: userData.feelingWellDay, event: userData.event, hidden: hiddenMetrics(userData.stealthMode) }, state.memory);
 
   const savePrefs = (next: CoachPrefs): void => {
     void updateUserData({ coach: next });

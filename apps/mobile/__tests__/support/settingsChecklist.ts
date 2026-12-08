@@ -77,4 +77,5 @@ export const SETTINGS_CHECKLIST: ReadonlyArray<readonly [number, string]> = [
   [76, 'coachCheckIn'],
   [77, 'coachHistory'],
   [78, 'officialAppMode'],
+  [79, 'stealthMode'],
 ];

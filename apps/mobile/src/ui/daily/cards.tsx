@@ -13,6 +13,7 @@ import { buildingProgress } from '@/data/progress';
 import { termName, type TermId } from '@/data/terms';
 import { caloriesForDay } from '@/data/energyDerived';
 import { useWeightKg } from '@/data/useWeight';
+import { hiddenMetrics } from '@/data/stealth';
 import { stressForDay } from '@/data/stressDerived';
 import { formatHm, formatMinutes, mainPeriod, vitalsSummary, weekProgress } from '@/data/dailyDerived';
 import { planInputFor } from '@/data/planInput';
@@ -44,6 +45,7 @@ import { levelWord, spokenParts } from '@/ui/levelWord';
 import { PARITY } from '@/ui/parity';
 import { formatDayRange } from '@/ui/plan/goals';
 import { stressColor } from '@/ui/health/StressLevels';
+import { HiddenMark, useHidden } from '@/ui/HiddenMark';
 import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
 
 import { entryHref, entryTitle } from '@/ui/activity/entries';
@@ -167,9 +169,10 @@ export function StressCard({ days, index, big = false }: TileCardProps) {
   const { colors } = useTheme();
   const day = days[index];
   const view = stressForDay(day);
-  const latest = view.latest;
+  const hidden = useHidden()('stress');
+  const latest = hidden ? null : view.latest;
   const { why } = useExplain();
-  const building = latest === null && index === days.length - 1 && buildingProgress('stress', days, index) !== null;
+  const building = !hidden && latest === null && index === days.length - 1 && buildingProgress('stress', days, index) !== null;
   const target: ExplainTarget = {
     term: 'stress',
     index,
@@ -181,10 +184,19 @@ export function StressCard({ days, index, big = false }: TileCardProps) {
     <Card
       href={withDay('/health/stress', pastDayOf(days, index))}
       testID="card-stress"
-      accessibilityLabel={spokenParts([termName('stress', t), latest ? t(`stress.level.${latest.level}`) : null, detail, levelWord(t, PARITY.stress)])}
+      accessibilityLabel={hidden ? t('stealth.hiddenA11y', { label: termName('stress', t) }) : spokenParts([termName('stress', t), latest ? t(`stress.level.${latest.level}`) : null, detail, levelWord(t, PARITY.stress)])}
       style={[halfCard(compact), { gap: 12 }]}>
       <TileHead title={termName('stress', t)} />
-      {latest && day && score !== null && big ? (
+      {hidden ? (
+        <View style={{ gap: 4 }}>
+          <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center' }}>
+            <HiddenMark size="inline" testID="stress-tile-hidden" />
+          </View>
+          <AppText variant="label" muted numberOfLines={2}>
+            {t('set.stealthMode')}
+          </AppText>
+        </View>
+      ) : latest && day && score !== null && big ? (
         <>
           <Num size={40} testID="stress-tile-score">
             {score}
@@ -237,7 +249,7 @@ export function MorningBriefCard({ days, index }: DayProps) {
   const { colors } = useTheme();
   const { userData, cycle } = useAppData();
   const evening = briefSlot(new Date(), index === days.length - 1) === 'evening';
-  const summary = evening ? [] : briefSummary(t, language, days, index, userData, loadTargetsHidden(userData.pregnancyPrefs, cycle));
+  const summary = evening ? [] : briefSummary(t, language, days, index, userData, loadTargetsHidden(userData.pregnancyPrefs, cycle), hiddenMetrics(userData.stealthMode));
   return (
     <Card
       href="/brief"
