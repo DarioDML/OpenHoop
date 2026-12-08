@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sleepPeriods } from '@openhoop/analytics';
-import type { SleepPeriod } from '@openhoop/analytics';
-import { MANUAL_NAP_MAX_S, applySleepEdits, editsTouching, measuredNight, sleepEditSource, validateSleepEdit } from '../src/index';
+import type { Night, SleepPeriod } from '@openhoop/analytics';
+import { MANUAL_NAP_MAX_S, applySleepEdits, editsTouching, measuredNight, pickMainNight, sleepEditSource, validateSleepEdit } from '../src/index';
 import type { SleepEdit } from '../src/index';
 import { awakeSamples, nightSamples } from './sampleFactory';
 
@@ -141,5 +141,48 @@ describe('editsTouching', () => {
     ];
     expect(editsTouching(edits, 180, 300).map((e) => e.id)).toEqual([1, 2]);
     expect(editsTouching(edits, 200, 250).map((e) => e.id)).toEqual([2]);
+  });
+});
+
+describe('sleep roles', () => {
+  const DAY_S = 86_400;
+  const INDEX = 20_000;
+  const MIDNIGHT = INDEX * DAY_S;
+
+  function nightAt(onset: number, hours: number, role?: 'main' | 'nap'): Night<SleepPeriod & { role?: 'main' | 'nap' }> {
+    const period = { onset, offset: onset + hours * HOUR_S - 1, asleepS: hours * HOUR_S, inBedS: hours * HOUR_S, hrMin: null, hrMean: null, ...(role === undefined ? {} : { role }) };
+    return { onset: period.onset, offset: period.offset, asleepS: period.asleepS, inBedS: period.inBedS, periods: [period] };
+  }
+
+  it('an edit carries its role onto the period it makes', () => {
+    const demoted = only(applySleepEdits(detected, [edit({ id: 3, targetOnset: main.onset, targetOffset: main.offset, onset: main.onset, offset: main.offset + 1, role: 'nap' })], night));
+    expect(demoted).toMatchObject({ source: 'edited', editId: 3, role: 'nap' });
+    expect(only(applySleepEdits(detected, [], night))).not.toHaveProperty('role');
+  });
+
+  it('the longest night before the cut-off is the main sleep without roles', () => {
+    const short = nightAt(MIDNIGHT - HOUR_S, 3);
+    const long = nightAt(MIDNIGHT + 3 * HOUR_S, 5);
+    const afternoon = nightAt(MIDNIGHT + 15 * HOUR_S, 2);
+    expect(pickMainNight([short, long, afternoon], INDEX, 0)).toBe(long);
+  });
+
+  it('a promoted sleep wins even after the cut-off and when shorter', () => {
+    const regular = nightAt(MIDNIGHT - HOUR_S, 8);
+    const afternoon = nightAt(MIDNIGHT + 15 * HOUR_S, 1, 'main');
+    expect(pickMainNight([regular, afternoon], INDEX, 0)).toBe(afternoon);
+  });
+
+  it('a demoted night is never the main sleep', () => {
+    const demoted = nightAt(MIDNIGHT - HOUR_S, 8, 'nap');
+    const other = nightAt(MIDNIGHT + 9 * HOUR_S, 1);
+    expect(pickMainNight([demoted, other], INDEX, 0)).toBe(other);
+    expect(pickMainNight([demoted], INDEX, 0)).toBeNull();
+  });
+
+  it('a promoted sleep only counts for the day it ends on', () => {
+    const promoted = nightAt(MIDNIGHT - 3 * HOUR_S, 2, 'main');
+    expect(pickMainNight([promoted], INDEX, 0)).toBeNull();
+    expect(pickMainNight([promoted], INDEX - 1, 0)).toBe(promoted);
   });
 });

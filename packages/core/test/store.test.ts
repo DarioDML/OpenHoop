@@ -117,6 +117,19 @@ describe('store', () => {
     await raw.close();
   });
 
+  it('migration 21 keeps existing sleep edits without a role and activities unmerged', async () => {
+    const raw = openStrictDriver();
+    for (const script of MIGRATIONS.slice(0, 20)) await raw.exec(script);
+    await raw.exec('PRAGMA user_version = 20');
+    await raw.exec("INSERT INTO devices (id, ble_id) VALUES (1, 'AA:BB')");
+    await raw.exec('INSERT INTO sleep_edits (device_id, target_onset, target_offset, onset, offset, created_at) VALUES (1, 100, 200, 90, 210, 3)');
+    await raw.exec("INSERT INTO activities (device_id, source, type, start, end, created_at, updated_at) VALUES (1, 'manual', 'run', 1000, 4000, 1, 1)");
+    const migrated = await openStore(raw);
+    expect(await migrated.listSleepEdits(1)).toEqual([{ id: 1, deviceId: 1, targetOnset: 100, targetOffset: 200, onset: 90, offset: 210, createdAt: 3, removed: false }]);
+    expect(await raw.all('SELECT merged_into, merge_created FROM activities')).toEqual([{ merged_into: null, merge_created: 0 }]);
+    await raw.close();
+  });
+
   it('V19 keeps old sessions and refuses 11', async () => {
     const raw = openStrictDriver();
     for (const script of MIGRATIONS.slice(0, 18)) await raw.exec(script);
@@ -595,7 +608,7 @@ describe('store', () => {
     expect((await exportCsv(store, 'sleeps')).split('\r\n')).toHaveLength(4);
     expect(await exportCsv(store, 'sleeps')).toContain(',detected\r\n');
     expect(await exportCsv(store, 'sleep_edits')).toBe(
-      'id,device_id,target_onset,target_offset,onset,offset,created_at,removed\r\n1,1,100,28900,50,28000,9,0\r\n',
+      'id,device_id,target_onset,target_offset,onset,offset,created_at,removed,role\r\n1,1,100,28900,50,28000,9,0,\r\n',
     );
     expect(await exportCsv(store, 'console_log')).toContain('"a,b"');
     expect(await exportCsv(store, 'raw_chunks')).toContain(',AB,');
@@ -642,12 +655,23 @@ describe('store', () => {
       ...overrides,
     });
 
+    it('stores a main or nap role and clears it again', async () => {
+      const id = await store.saveSleepEdit(edit({ role: 'main' }));
+      expect((await store.listSleepEdits(device.id))[0]).toMatchObject({ id, role: 'main' });
+      expect(await exportCsv(store, 'sleep_edits')).toContain(',0,main\r\n');
+      await store.saveSleepEdit(edit({ id, role: 'nap' }));
+      expect((await store.listSleepEdits(device.id))[0]).toMatchObject({ id, role: 'nap' });
+      await store.saveSleepEdit(edit({ id }));
+      expect((await store.listSleepEdits(device.id))[0]).not.toHaveProperty('role');
+      await expect(store.driver.exec("UPDATE sleep_edits SET role = 'other'")).rejects.toThrow();
+    });
+
     it('stores a removed night and can turn it back into a plain edit', async () => {
       const id = await store.saveSleepEdit(edit({ removed: true }));
       expect((await store.listSleepEdits(device.id))[0]).toMatchObject({ id, removed: true });
       await store.saveSleepEdit(edit({ id, removed: false }));
       expect((await store.listSleepEdits(device.id))[0]).toMatchObject({ id, removed: false });
-      expect(await exportCsv(store, 'sleep_edits')).toContain(',0\r\n');
+      expect(await exportCsv(store, 'sleep_edits')).toContain(',0,\r\n');
     });
 
     it('saves, updates, lists per device and deletes', async () => {

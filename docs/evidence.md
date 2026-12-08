@@ -236,3 +236,11 @@ OpenHoop sets the band's clock when it reads more than 5 seconds away from the p
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`bandActions.ts`](../packages/core/src/bandActions.ts) | `CLOCK_MAX_DRIFT_S` = 5 s before the band clock is set; the 15-byte name limit |
+
+## Main sleep choice
+
+The main sleep of a day is the longest night that ends on that day before 15:00. A correction can mark one sleep as the main sleep or as a nap: a sleep marked main wins over every unmarked night that ends on the same day, also after 15:00 and when it is shorter, and a sleep marked as a nap is never the main sleep. A sleep can only be made the main sleep when it ends before 18:00, because the day boundary is searched up to 18 hours after midnight. These rules are own design.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design; no study sets these rules | 2026 | not applicable | own design | not applicable | [`pipeline.ts`](../packages/core/src/pipeline.ts) | Choosing the main sleep with a marked main sleep or nap, and the 18:00 limit for making a sleep the main sleep |

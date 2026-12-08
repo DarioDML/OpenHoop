@@ -5,6 +5,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 ## Sleep
 
 - Sleep periods from the band's own sleep detection, naps, corrections by hand that can be undone
+- Make a nap the day's main sleep, or count a night as a nap; the days are recomputed and the change can be undone
 - Sleep need, debt and bank, Sleep score, consistency, regularity, efficiency, heart-rate dip
 - Estimated stages (awake, light, deep, REM) with their measured accuracy next to them
 - Planner for tonight, jet lag plan

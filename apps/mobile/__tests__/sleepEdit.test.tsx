@@ -11,8 +11,12 @@ import {
   otherSleepSpans,
   parseClock,
   recomputeFrom,
+  sleepRoleAction,
+  sleepRoleRequest,
+  sleepRoleUndo,
   type EditableSleep,
   type SleepEditRequest,
+  type SleepRoleUndo,
 } from '@/data/sleepEditForm';
 import type { SleepEditOutcome } from '@/data/types';
 import { formatClock } from '@/lib/format';
@@ -82,8 +86,8 @@ describe('sleepEditForm', () => {
   it('lists the night as one item and each nap, with exclusive ends', () => {
     const items = editableSleeps(plainDay, []);
     expect(items).toEqual([
-      { key: `night-${nightPeriod.onset}`, kind: 'night', onset: nightPeriod.onset, offset: MIDNIGHT + 7 * HOUR_S, asleepS: 7 * HOUR_S, source: 'detected', editId: null, targetOnset: nightPeriod.onset, targetOffset: nightPeriod.offset, removed: false, aside: false },
-      { key: `nap-${napPeriod.onset}`, kind: 'nap', onset: napPeriod.onset, offset: MIDNIGHT + 14.5 * HOUR_S, asleepS: 1_500, source: 'detected', editId: null, targetOnset: napPeriod.onset, targetOffset: napPeriod.offset, removed: false, aside: false },
+      { key: `night-${nightPeriod.onset}`, kind: 'night', onset: nightPeriod.onset, offset: MIDNIGHT + 7 * HOUR_S, asleepS: 7 * HOUR_S, source: 'detected', editId: null, targetOnset: nightPeriod.onset, targetOffset: nightPeriod.offset, removed: false, aside: false, role: null },
+      { key: `nap-${napPeriod.onset}`, kind: 'nap', onset: napPeriod.onset, offset: MIDNIGHT + 14.5 * HOUR_S, asleepS: 1_500, source: 'detected', editId: null, targetOnset: napPeriod.onset, targetOffset: napPeriod.offset, removed: false, aside: false, role: null },
     ]);
   });
 
@@ -324,6 +328,62 @@ describe('Edit sleep timeline', () => {
     await fireEvent.press(screen.getByTestId('edit-restore-removed'));
     await waitFor(() => expect(screen.getByText('Sleep restored. Your days are recomputed.')).toBeTruthy());
     expect(deleteSleepEdit).toHaveBeenCalledWith(12);
+  });
+});
+
+describe('sleep roles', () => {
+  beforeEach(() => {
+    mockParams = {};
+  });
+
+  it('offers to demote the night and to promote a nap that ends before the evening', () => {
+    expect(sleepRoleAction(itemOf(plainDay, 'night'), TZ)).toBe('demote');
+    expect(sleepRoleAction(itemOf(plainDay, 'nap'), TZ)).toBe('promote');
+    const late = withPeriods(base, [period({ onset: MIDNIGHT + 17 * HOUR_S, offset: MIDNIGHT + 19 * HOUR_S - 1, nap: true })]);
+    expect(sleepRoleAction(itemOf(late, 'nap'), TZ)).toBeNull();
+    expect(sleepRoleAction({ ...itemOf(plainDay, 'nap'), removed: true }, TZ)).toBeNull();
+    expect(sleepRoleAction({ ...itemOf(plainDay, 'nap'), aside: true }, TZ)).toBeNull();
+  });
+
+  it('builds a new role edit over a detected sleep and changes only the role of an existing edit', () => {
+    const nap = itemOf(plainDay, 'nap');
+    expect(sleepRoleRequest(nap, 'promote', [])).toEqual({ id: null, targetOnset: napPeriod.onset, targetOffset: napPeriod.offset, onset: nap.onset, offset: nap.offset, role: 'main' });
+    const edit: SleepEditRow = { id: 6, deviceId: 1, targetOnset: 10, targetOffset: 20, onset: MIDNIGHT - 2 * HOUR_S, offset: MIDNIGHT + 6 * HOUR_S, createdAt: 1, removed: false };
+    const edited = withPeriods(base, [period({ onset: edit.onset, offset: edit.offset, source: 'edited', editId: 6 })]);
+    const night = itemOf(edited, 'night', [edit]);
+    expect(sleepRoleRequest(night, 'demote', [edit])).toEqual({ id: 6, targetOnset: 10, targetOffset: 20, onset: edit.onset, offset: edit.offset, role: 'nap' });
+    expect(itemOf(edited, 'night', [{ ...edit, role: 'main' }]).role).toBe('main');
+  });
+
+  it('undoes a new role edit by deleting it and an updated one by restoring it', () => {
+    const request = { id: null, targetOnset: 1, targetOffset: 2, onset: 1, offset: 3, role: 'main' as const };
+    expect(sleepRoleUndo(request, 9, null)).toEqual({ kind: 'delete', id: 9 });
+    const previous: SleepEditRow = { id: 4, deviceId: 1, targetOnset: 1, targetOffset: 2, onset: 1, offset: 3, createdAt: 1, removed: false };
+    expect(sleepRoleUndo({ ...request, id: 4 }, 4, previous)).toEqual({ kind: 'restore', edit: previous });
+  });
+
+  it('promotes a nap from the edit screen and undoes it', async () => {
+    const undo: SleepRoleUndo = { kind: 'delete', id: 30 };
+    const setSleepRole = jest.fn(async () => undo);
+    const undoSleepRole = jest.fn(async () => true);
+    await render(withAppData(<EditSleepScreen />, 'en', { days: [plainDay], setSleepRole, undoSleepRole }));
+    expect(screen.getByTestId('edit-role-change')).toHaveTextContent('Count this as a nap');
+    await fireEvent.press(screen.getByTestId(`edit-item-nap-${napPeriod.onset}`));
+    expect(screen.getByTestId('edit-role-change')).toHaveTextContent('Make this the main sleep');
+    await fireEvent.press(screen.getByTestId('edit-role-change'));
+    await waitFor(() => expect(screen.getByTestId('edit-status')).toHaveTextContent('This sleep is now your main sleep. Your days are recomputed.'));
+    expect(setSleepRole).toHaveBeenCalledWith(itemOf(plainDay, 'nap'), 'promote');
+    await fireEvent.press(screen.getByTestId('edit-role-undo'));
+    await waitFor(() => expect(screen.getByTestId('edit-status')).toHaveTextContent(/Change undone/));
+    expect(undoSleepRole).toHaveBeenCalledWith(undo);
+    expect(screen.queryByTestId('edit-role-undo')).toBeNull();
+  });
+
+  it('shows the role chip in Dutch', async () => {
+    const edit: SleepEditRow = { id: 6, deviceId: 1, targetOnset: napPeriod.onset, targetOffset: napPeriod.offset, onset: napPeriod.onset, offset: napPeriod.offset + 1, createdAt: 1, removed: false, role: 'nap' };
+    const demoted = withPeriods(base, [{ ...napPeriod, source: 'edited', editId: 6 }]);
+    await render(withAppData(<EditSleepScreen />, 'nl', { days: [demoted], sleepEdits: [edit] }));
+    expect(within(screen.getByTestId('edit-list')).getByText('Telt als dutje')).toBeTruthy();
   });
 });
 

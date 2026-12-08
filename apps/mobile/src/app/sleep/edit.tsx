@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { formatLongDay, formatMinutes, indexOfDay, isDayString, singleParam } from '@/data/dailyDerived';
-import { draftTimes, editableSleeps, parseClock, type EditableSleep } from '@/data/sleepEditForm';
+import { draftTimes, editableSleeps, parseClock, sleepRoleAction, type EditableSleep, type SleepRoleUndo } from '@/data/sleepEditForm';
 import type { SleepEditOutcome } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -44,7 +44,7 @@ function problemKey(problem: Problem, manual: boolean): TranslationKey {
 
 export default function EditSleepScreen() {
   const params = useLocalSearchParams<{ day?: string | string[] }>();
-  const { days, sleepEdits, sleepEditLimits, saveSleepEdit, deleteSleepEdit, removeDetectedSleep } = useAppData();
+  const { days, sleepEdits, sleepEditLimits, saveSleepEdit, deleteSleepEdit, removeDetectedSleep, setSleepRole, undoSleepRole } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const requested = singleParam(params.day);
@@ -56,6 +56,7 @@ export default function EditSleepScreen() {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [status, setStatus] = useState<TranslationKey | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [undo, setUndo] = useState<SleepRoleUndo | null>(null);
   const signal = useGuideSignal();
   useGuideDay('/sleep/edit', selected);
   const [busy, setBusy] = useState(false);
@@ -86,13 +87,18 @@ export default function EditSleepScreen() {
     setDraft({ key, start: patch.start ?? startText, end: patch.end ?? endText });
     signal('sleepEdit.changed');
     setProblem(null);
-    setStatus(null);
+    showStatus(null);
+  };
+
+  const showStatus = (next: TranslationKey | null, nextUndo: SleepRoleUndo | null = null): void => {
+    setStatus(next);
+    setUndo(nextUndo);
   };
 
   const switchMode = (next: Mode): void => {
     setMode(next);
     setPicked(null);
-    setStatus(null);
+    showStatus(null);
     reset();
   };
 
@@ -100,7 +106,7 @@ export default function EditSleepScreen() {
     if (item.kind === 'nap' && !item.removed) signal('sleepEdit.napPicked');
     setMode('edit');
     setPicked(item.key);
-    setStatus(null);
+    showStatus(null);
     reset();
   };
 
@@ -108,7 +114,7 @@ export default function EditSleepScreen() {
     const next = days[Math.min(days.length - 1, Math.max(0, index + delta))];
     if (next !== undefined) setSelected(next.day);
     setPicked(null);
-    setStatus(null);
+    showStatus(null);
     reset();
   };
 
@@ -133,7 +139,7 @@ export default function EditSleepScreen() {
       reset();
       setPicked(null);
       if (mode === 'nap') setMode('edit');
-      setStatus('sleepx.editSaved');
+      showStatus('sleepx.editSaved');
       signal('sleepEdit.saved');
     } else {
       setProblem(outcome);
@@ -150,11 +156,57 @@ export default function EditSleepScreen() {
       if (removal !== null) signal(removal);
       reset();
       setPicked(null);
-      setStatus(item.removed ? 'editSleep.restoredStatus' : item.editId === null ? 'editSleep.deletedStatus' : item.source === 'manual' ? 'sleepx.editDeleted' : 'sleepx.editRestored');
+      showStatus(item.removed ? 'editSleep.restoredStatus' : item.editId === null ? 'editSleep.deletedStatus' : item.source === 'manual' ? 'sleepx.editDeleted' : 'sleepx.editRestored');
     } else {
       setConfirming(false);
       setProblem('error');
     }
+  };
+
+  const changeRole = async (item: EditableSleep): Promise<void> => {
+    const action = sleepRoleAction(item, tz);
+    if (busy || action === null) return;
+    setBusy(true);
+    const done = await setSleepRole(item, action);
+    setBusy(false);
+    if (done === null) {
+      setProblem('error');
+      return;
+    }
+    reset();
+    setPicked(null);
+    showStatus(action === 'promote' ? 'editSleep.promotedStatus' : 'editSleep.demotedStatus', done);
+  };
+
+  const undoRole = async (): Promise<void> => {
+    if (busy || undo === null) return;
+    setBusy(true);
+    const done = await undoSleepRole(undo);
+    setBusy(false);
+    if (done) {
+      reset();
+      setPicked(null);
+      showStatus('editSleep.undoneStatus');
+    } else {
+      setProblem('error');
+    }
+  };
+
+  const roleChip = (item: EditableSleep) =>
+    item.role === null || item.removed ? null : (
+      <Chip label={t(item.role === 'main' ? 'editSleep.roleMainChip' : 'editSleep.roleNapChip')} tone="info" small testID={`edit-role-${item.key}`} />
+    );
+
+  const chips = (item: EditableSleep) => {
+    const role = roleChip(item);
+    const source = sourceChip(item);
+    if (role === null) return source;
+    return (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end', flexShrink: 1 }}>
+        {source}
+        {role}
+      </View>
+    );
   };
 
   const sourceChip = (item: EditableSleep) =>
@@ -193,6 +245,7 @@ export default function EditSleepScreen() {
   const endMin = parseClock(endText);
   const showEditor = mode === 'nap' || (current !== null && !current.removed);
   const removedNight = current !== null && current.removed ? current : null;
+  const roleAction = current === null ? null : sleepRoleAction(current, tz);
 
   return (
     <Page
@@ -220,9 +273,12 @@ export default function EditSleepScreen() {
         </View>
       }>
       {status !== null ? (
-        <AppText variant="label" color={colors.positive} testID="edit-status" accessibilityLiveRegion="polite">
-          {t(status)}
-        </AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm }}>
+          <AppText variant="label" color={colors.positive} testID="edit-status" accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>
+            {t(status)}
+          </AppText>
+          {undo !== null ? <Button testID="edit-role-undo" label={t('editSleep.undo')} variant="tertiary" icon="undo" disabled={busy} onPress={() => void undoRole()} /> : null}
+        </View>
       ) : null}
       {current !== null && current.aside ? <SleepAsideCard sleep={current} index={index} tzOffsetS={tz} /> : null}
 
@@ -232,7 +288,7 @@ export default function EditSleepScreen() {
             <AppText variant="label" muted>
               {label(current)}
             </AppText>
-            {current !== null ? sourceChip(current) : null}
+            {current !== null ? chips(current) : null}
           </View>
           <Timeline24
             testID="edit-timeline"
@@ -303,6 +359,21 @@ export default function EditSleepScreen() {
             <Button testID="edit-save" label={t('common.save')} disabled={busy} onPress={() => void save()} />
           </GuideTarget>
           {draft !== null && draft.key === key ? <Button testID="edit-cancel" label={t('common.cancel')} variant="tertiary" disabled={busy} onPress={reset} /> : null}
+          {current !== null && roleAction !== null && !confirming ? (
+            <View style={{ gap: spacing.sm }} testID="edit-role">
+              <Button
+                testID="edit-role-change"
+                label={t(roleAction === 'promote' ? 'editSleep.promote' : 'editSleep.demote')}
+                variant="secondary"
+                icon="sleep"
+                disabled={busy || (draft !== null && draft.key === key)}
+                onPress={() => void changeRole(current)}
+              />
+              <AppText variant="caption" muted>
+                {t(roleAction === 'promote' ? 'editSleep.promoteBody' : 'editSleep.demoteBody')}
+              </AppText>
+            </View>
+          ) : null}
           {current !== null && !confirming ? (
             <GuideTarget id="sleepEdit.delete">
             <Button
@@ -344,7 +415,7 @@ export default function EditSleepScreen() {
                 testID={`edit-item-${item.key}`}
                 title={label(item)}
                 subtitle={t('sleepx.editRange', { start: clock(item.onset), end: clock(item.offset), asleep: formatDuration(t, item.asleepS) })}
-                chip={sourceChip(item)}
+                chip={chips(item)}
                 onPress={() => pick(item)}
               />
             </View>

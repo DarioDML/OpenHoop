@@ -1,6 +1,6 @@
 import { PLAUSIBLE_HR_MAX_BPM, PLAUSIBLE_HR_MIN_BPM, isAsleepSample, lowerBound, sortedUnique } from '@openhoop/analytics';
 import type { Night, Sample, SleepPeriod } from '@openhoop/analytics';
-import type { SleepEdit, SleepSource } from './store/types';
+import type { SleepEdit, SleepRole, SleepSource } from './store/types';
 
 const HOUR_S = 3_600;
 
@@ -21,6 +21,7 @@ export interface MergedSleepPeriod extends SleepPeriod {
   source: SleepSource;
   editId: number | null;
   measured: SleepPeriod[];
+  role?: SleepRole;
 }
 
 function periodSource(edit: Pick<SleepEdit, 'targetOnset'>): SleepSource {
@@ -137,6 +138,7 @@ function editedPeriod(edit: SleepEdit, absorbed: readonly SleepPeriod[], rows: r
     source: periodSource(edit),
     editId: edit.id,
     measured: measured.sort((a, b) => a.onset - b.onset),
+    ...(edit.role === undefined ? {} : { role: edit.role }),
   };
 }
 

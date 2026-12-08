@@ -29,8 +29,8 @@ const EXPORTS: Record<ExportTable, ExportSpec> = {
     order: 'device_id, day, onset',
   },
   sleep_edits: {
-    columns: ['id', 'device_id', 'target_onset', 'target_offset', 'onset', 'offset', 'created_at', 'removed'],
-    select: 'id, device_id, target_onset, target_offset, onset, offset, created_at, removed',
+    columns: ['id', 'device_id', 'target_onset', 'target_offset', 'onset', 'offset', 'created_at', 'removed', 'role'],
+    select: 'id, device_id, target_onset, target_offset, onset, offset, created_at, removed, role',
     order: 'device_id, onset, id',
   },
   sleep_stages: {
@@ -46,10 +46,10 @@ const EXPORTS: Record<ExportTable, ExportSpec> = {
   activities: {
     columns: [
       'id', 'device_id', 'source', 'detected_start', 'type', 'start', 'end', 'paused', 'note', 'deleted_at', 'active_s',
-      'load', 'load_reason', 'zone_seconds', 'avg_hr', 'max_hr', 'hr_seconds', 'active_minutes', 'created_at', 'updated_at',
+      'load', 'load_reason', 'zone_seconds', 'avg_hr', 'max_hr', 'hr_seconds', 'active_minutes', 'created_at', 'updated_at', 'merged_into', 'merge_created',
     ],
     select:
-      'id, device_id, source, detected_start, type, start, "end", paused, note, deleted_at, active_s, load, load_reason, zone_seconds, avg_hr, max_hr, hr_seconds, active_minutes, created_at, updated_at',
+      'id, device_id, source, detected_start, type, start, "end", paused, note, deleted_at, active_s, load, load_reason, zone_seconds, avg_hr, max_hr, hr_seconds, active_minutes, created_at, updated_at, merged_into, merge_created',
     order: 'device_id, start, id',
   },
   events: {

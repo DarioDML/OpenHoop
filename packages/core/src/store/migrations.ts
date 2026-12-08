@@ -547,7 +547,14 @@ ALTER TABLE coach_memory ADD COLUMN kind TEXT NOT NULL DEFAULT 'note' CHECK (kin
 CREATE INDEX coach_memory_kind ON coach_memory (kind, id);
 `;
 
-export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20];
+const V21 = `
+ALTER TABLE sleep_edits ADD COLUMN role TEXT CHECK (role IS NULL OR role IN ('main', 'nap'));
+ALTER TABLE activities ADD COLUMN merged_into INTEGER CHECK (merged_into IS NULL OR merged_into > 0);
+ALTER TABLE activities ADD COLUMN merge_created INTEGER NOT NULL DEFAULT 0 CHECK (merge_created IN (0, 1));
+CREATE INDEX activities_merged_into ON activities (merged_into) WHERE merged_into IS NOT NULL;
+`;
+
+export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

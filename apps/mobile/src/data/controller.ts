@@ -275,7 +275,7 @@ import {
   type NotificationState,
 } from './notificationState';
 import { expoNotifier, type Notifier, type PermissionState } from './notifier';
-import { otherSleepSpans, recomputeFrom, type SleepEditRequest, type EditableSleep } from './sleepEditForm';
+import { otherSleepSpans, recomputeFrom, sleepRoleRequest, sleepRoleUndo, type EditableSleep, type SleepEditRequest, type SleepRoleAction, type SleepRoleUndo } from './sleepEditForm';
 import type { SampleFile, SampleFilesResult } from './sampleFiles';
 import { vendorFrom } from './vendorExport/preview';
 import { parseVendorSources } from './vendorExport/sources';
@@ -2947,6 +2947,7 @@ export class AppController {
           offset: request.offset,
           createdAt: nowSeconds(),
           removed: false,
+          ...(previous?.role === undefined ? {} : { role: previous.role }),
         });
         await this.recompute(row.id, recomputeFrom(request, previous));
         return 'saved';
@@ -2974,6 +2975,59 @@ export class AppController {
           removed: true,
         });
         await this.recompute(row.id, recomputeFrom({ onset: item.onset, targetOnset: item.targetOnset }, null));
+        return true;
+      } catch (error) {
+        this.fail(error);
+        return false;
+      } finally {
+        this.patch({ syncProgress: null });
+      }
+    });
+
+  setSleepRole = (item: EditableSleep, action: SleepRoleAction): Promise<SleepRoleUndo | null> =>
+    this.exclusive(async () => {
+      try {
+        const row = this.deviceRow;
+        if (row === null || item.removed) return null;
+        const request = sleepRoleRequest(item, action, this.snapshot.sleepEdits);
+        const previous = request.id === null ? null : (this.snapshot.sleepEdits.find((e) => e.id === request.id) ?? null);
+        const savedId = await this.requireApp().store.saveSleepEdit({
+          id: request.id,
+          deviceId: row.id,
+          targetOnset: request.targetOnset,
+          targetOffset: request.targetOffset,
+          onset: request.onset,
+          offset: request.offset,
+          createdAt: nowSeconds(),
+          removed: false,
+          role: request.role,
+        });
+        await this.recompute(row.id, recomputeFrom(request, previous));
+        return sleepRoleUndo(request, savedId, previous);
+      } catch (error) {
+        this.fail(error);
+        return null;
+      } finally {
+        this.patch({ syncProgress: null });
+      }
+    });
+
+  undoSleepRole = (undo: SleepRoleUndo): Promise<boolean> =>
+    this.exclusive(async () => {
+      try {
+        const row = this.deviceRow;
+        if (row === null) return false;
+        const { store } = this.requireApp();
+        const id = undo.kind === 'delete' ? undo.id : undo.edit.id;
+        const current = this.snapshot.sleepEdits.find((e) => e.id === id) ?? null;
+        if (current === null) return false;
+        if (undo.kind === 'delete') {
+          if (!(await store.deleteSleepEdit(row.id, undo.id))) return false;
+          await this.recompute(row.id, recomputeFrom(current, null));
+        } else {
+          await store.saveSleepEdit({ ...undo.edit, deviceId: row.id });
+          await this.recompute(row.id, recomputeFrom(undo.edit, current));
+        }
         return true;
       } catch (error) {
         this.fail(error);
@@ -3524,6 +3578,8 @@ export class AppController {
       saveSleepEdit: this.saveSleepEdit,
       deleteSleepEdit: this.deleteSleepEdit,
       removeDetectedSleep: this.removeDetectedSleep,
+      setSleepRole: this.setSleepRole,
+      undoSleepRole: this.undoSleepRole,
       saveActivity: this.saveActivity,
       deleteActivity: this.deleteActivity,
       undoDelete: this.undoDelete,

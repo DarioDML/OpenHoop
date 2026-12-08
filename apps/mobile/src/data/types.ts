@@ -25,7 +25,7 @@ import type { HrBroadcastState } from './hrBroadcast';
 import type { ClockSyncRecord } from './bandClock';
 import type { PermissionState } from './notifier';
 
-import type { EditableSleep, SleepEditRequest } from './sleepEditForm';
+import type { EditableSleep, SleepEditRequest, SleepRoleAction, SleepRoleUndo } from './sleepEditForm';
 import type { SmartRing } from './smartWakeLog';
 import type { UpdateState } from './updateCheck';
 import type { UserData } from './userData';
@@ -396,6 +396,8 @@ export interface AppData {
   saveSleepEdit(request: SleepEditRequest): Promise<SleepEditOutcome>;
   deleteSleepEdit(id: number): Promise<boolean>;
   removeDetectedSleep(item: EditableSleep): Promise<boolean>;
+  setSleepRole(item: EditableSleep, action: SleepRoleAction): Promise<SleepRoleUndo | null>;
+  undoSleepRole(undo: SleepRoleUndo): Promise<boolean>;
   saveActivity(draft: ActivityDraft, id?: number): Promise<number | null>;
   deleteActivity(target: DeleteTarget): Promise<boolean>;
   undoDelete(): Promise<void>;
