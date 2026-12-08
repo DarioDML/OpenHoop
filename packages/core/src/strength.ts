@@ -7,6 +7,18 @@ export function isMuscleGroup(value: unknown): value is MuscleGroup {
   return typeof value === 'string' && (MUSCLE_GROUPS as readonly string[]).includes(value);
 }
 
+export const SET_PHASES = ['warmup', 'main', 'dropset', 'cooldown'] as const;
+export type SetPhase = (typeof SET_PHASES)[number];
+export const DEFAULT_SET_PHASE: SetPhase = 'main';
+
+export function isSetPhase(value: unknown): value is SetPhase {
+  return typeof value === 'string' && (SET_PHASES as readonly string[]).includes(value);
+}
+
+export function phaseOf(value: unknown): SetPhase {
+  return isSetPhase(value) ? value : DEFAULT_SET_PHASE;
+}
+
 export const SESSION_RPE_RANGE = { min: 0, max: 10 } as const;
 
 export const STRENGTH_LIMITS = {
@@ -36,6 +48,7 @@ export interface PlannedExercise {
   sets: number;
   reps: number;
   weightKg: number;
+  phase?: SetPhase;
 }
 
 export interface StrengthTemplateInput {
@@ -62,12 +75,14 @@ export interface StrengthSetInput {
   reps: number;
   weightKg: number;
   rpe: number | null;
+  phase?: SetPhase;
 }
 
 export interface StrengthSet extends StrengthSetInput {
   id: number;
   sessionId: number;
   doneAt: number;
+  phase: SetPhase;
 }
 
 export interface StrengthSessionInput {
@@ -136,7 +151,12 @@ function plannedOf(row: Row): PlannedExercise {
     sets: num(row, 'sets'),
     reps: num(row, 'reps'),
     weightKg: num(row, 'weight_kg'),
+    ...plannedPhase(phaseOf(row.phase)),
   };
+}
+
+function plannedPhase(phase: SetPhase): { phase?: SetPhase } {
+  return phase === DEFAULT_SET_PHASE ? {} : { phase };
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => number): Map<number, T[]> {
@@ -157,7 +177,7 @@ export async function listStrengthData(driver: SqlDriver): Promise<StrengthData>
   );
 
   const itemRows = await driver.all<Row>(
-    'SELECT template_id, exercise_key, exercise_name, muscle, sets, reps, weight_kg FROM strength_template_items ORDER BY template_id, position, id',
+    'SELECT template_id, exercise_key, exercise_name, muscle, sets, reps, weight_kg, phase FROM strength_template_items ORDER BY template_id, position, id',
   );
   const items = groupBy(itemRows, (row) => num(row, 'template_id'));
   const templateRows = await driver.all<Row>('SELECT id, name, created_at, updated_at FROM strength_templates ORDER BY updated_at DESC, id DESC');
@@ -173,11 +193,11 @@ export async function listStrengthData(driver: SqlDriver): Promise<StrengthData>
   });
 
   const sessionExerciseRows = await driver.all<Row>(
-    'SELECT id, session_id, position, exercise_key, exercise_name, muscle, sets, reps, weight_kg FROM strength_session_exercises ORDER BY session_id, position, id',
+    'SELECT id, session_id, position, exercise_key, exercise_name, muscle, sets, reps, weight_kg, phase FROM strength_session_exercises ORDER BY session_id, position, id',
   );
   const exercises = groupBy(sessionExerciseRows, (row) => num(row, 'session_id'));
   const setRows = await driver.all<Row>(
-    'SELECT id, session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at FROM strength_sets ORDER BY session_id, id',
+    'SELECT id, session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at, phase FROM strength_sets ORDER BY session_id, id',
   );
   const sets = groupBy(setRows, (row) => num(row, 'session_id'));
   const sessionRows = await driver.all<Row>('SELECT id, template_id, name, day, started_at, ended_at, session_rpe FROM strength_sessions ORDER BY started_at, id');
@@ -207,6 +227,7 @@ export async function listStrengthData(driver: SqlDriver): Promise<StrengthData>
         weightKg: num(setRow, 'weight_kg'),
         rpe: nullableNum(setRow, 'rpe'),
         doneAt: num(setRow, 'done_at'),
+        phase: phaseOf(setRow.phase),
       })),
     };
   });
@@ -228,8 +249,8 @@ async function insertItems(tx: SqlDriver, table: 'strength_template_items' | 'st
   for (const [offset, item] of items.entries()) {
     const position = firstPosition + offset;
     await tx.run(
-      `INSERT INTO ${table} (${ownerColumn}, position, exercise_key, exercise_name, muscle, sets, reps, weight_kg) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [ownerId, position, item.exerciseKey, item.exerciseName, item.muscle, item.sets, item.reps, item.weightKg],
+      `INSERT INTO ${table} (${ownerColumn}, position, exercise_key, exercise_name, muscle, sets, reps, weight_kg, phase) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [ownerId, position, item.exerciseKey, item.exerciseName, item.muscle, item.sets, item.reps, item.weightKg, phaseOf(item.phase)],
     );
   }
 }
@@ -297,12 +318,19 @@ export async function addStrengthSet(driver: SqlDriver, sessionId: number, input
   return driver.transaction(async (tx) => {
     const session = await tx.all<Row>('SELECT id FROM strength_sessions WHERE id = ? AND ended_at IS NULL', [sessionId]);
     if (session.length === 0) return null;
+    const phase = phaseOf(input.phase);
     const result = await tx.run(
-      'INSERT INTO strength_sets (session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [sessionId, input.exerciseKey, input.exerciseName, input.muscle, input.reps, input.weightKg, input.rpe, nowS],
+      'INSERT INTO strength_sets (session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at, phase) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [sessionId, input.exerciseKey, input.exerciseName, input.muscle, input.reps, input.weightKg, input.rpe, nowS, phase],
     );
-    return { ...input, id: result.lastInsertRowid, sessionId, doneAt: nowS };
+    return { ...input, id: result.lastInsertRowid, sessionId, doneAt: nowS, phase };
   });
+}
+
+export async function setStrengthSetPhase(driver: SqlDriver, id: number, phase: SetPhase): Promise<boolean> {
+  if (!isSetPhase(phase)) throw new Error(INVALID);
+  const result = await driver.run('UPDATE strength_sets SET phase = ? WHERE id = ?', [phase, id]);
+  return result.changes > 0;
 }
 
 export async function deleteStrengthSet(driver: SqlDriver, id: number): Promise<boolean> {

@@ -1,5 +1,5 @@
-import { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, wristMovementG } from '@openhoop/analytics';
-import type { Bout, MotionSecond, SetMotion } from '@openhoop/analytics';
+import { STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, normalizeMotionSecond, wristMovementG } from '@openhoop/analytics';
+import type { Bout, MotionSecond, SensorOrientation, SetMotion } from '@openhoop/analytics';
 import { GYRO_INVALID } from '@openhoop/protocol';
 import type { ImuSecond } from './signals';
 import { imuBetween } from './signals';
@@ -26,6 +26,10 @@ export function toMotionSecond(s: ImuSecond): MotionSecond {
   const g = (axis: readonly number[]): number[] => axis.map((v) => v / ACCEL_LSB_PER_G);
   const dps = (axis: readonly number[]): number[] => axis.map((v) => (v === GYRO_INVALID ? Number.NaN : v / GYRO_LSB_PER_DPS));
   return { t: s.t, rateHz: s.rateHz, accel: [g(s.accel[0]), g(s.accel[1]), g(s.accel[2])], gyro: [dps(s.gyro[0]), dps(s.gyro[1]), dps(s.gyro[2])] };
+}
+
+export function orientedMotionSecond(s: ImuSecond, orientation: SensorOrientation): MotionSecond {
+  return normalizeMotionSecond(toMotionSecond(s), orientation);
 }
 
 function hasMotion(seconds: readonly MotionSecond[], from: number, to: number): boolean {
