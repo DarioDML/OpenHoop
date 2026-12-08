@@ -214,6 +214,7 @@ export interface AlarmView {
   problem: Notice | null;
   smartAvailable: boolean;
   smartLog: readonly SmartRing[];
+  batteryOptimised?: boolean | null;
 }
 
 export type AlarmSaveOutcome = 'on-band' | 'pending';
@@ -221,6 +222,7 @@ export type AlarmSaveOutcome = 'on-band' | 'pending';
 export interface AlarmActions {
   save(plan: AlarmPlan): Promise<AlarmSaveOutcome>;
   ring(): Promise<boolean>;
+  openBatterySettings?(): boolean;
 }
 
 export interface HealthConnectView {

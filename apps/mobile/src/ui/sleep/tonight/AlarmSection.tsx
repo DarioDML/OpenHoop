@@ -3,12 +3,13 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { MONDAY_FIRST, WINDOW_CHOICES_MIN, confirmedAlarm, nextWakeAt, rangEarly, sameDays, shiftMinutes, toggleDay, type AlarmMode, type AlarmPlan } from '@/data/alarm';
-import { GOAL_WINDOW_S } from '@/data/smartWake';
+import { SLEEP_GOAL_FRACTION } from '@/data/smartWake';
 import { smartWakeAudit } from '@/data/smartWakeLog';
 import { useAppData } from '@/data/context';
 import { formatHm, formatMinutes } from '@/data/dailyDerived';
 import { tonightNeedS } from '@/data/sleepDerived';
 import { jetLagWakeOverrides } from '@/data/jetLag';
+import type { SleepGoal } from '@/data/userData';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
@@ -16,11 +17,11 @@ import { formatClock, formatShortDay } from '@/lib/format';
 import { isIos } from '@/lib/platform';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
-import { Button, RadioRow, Segmented } from '@/ui/controls';
+import { Button, RadioRow, Segmented, Toggle } from '@/ui/controls';
 import { Callout } from '@/ui/daily/bits';
 import { fitsSideBySide, useLayout } from '@/ui/layout';
 import { GuideTarget, useGuideSignal } from '@/ui/guide/GuideProvider';
-import { ToggleRow } from '@/ui/manage/rows';
+import { NoteBox } from '@/ui/manage/NoteBox';
 import { Num } from '@/ui/Num';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
@@ -32,6 +33,8 @@ const DAY_DOT_DP = 44;
 const ACTION_MIN_DP = 184;
 
 type WindowChoice = 'off' | `${number}`;
+
+const GOAL_TIERS: readonly SleepGoal[] = ['peak', 'plan', 'getBy'];
 
 function clockAt(unixS: number): string {
   return formatClock(unixS, deviceTzOffsetS(new Date(unixS * 1000)));
@@ -75,7 +78,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const { t, language } = useT();
   const { colors } = useTheme();
   const actionsStacked = !fitsSideBySide(useLayout(), 0, ACTION_MIN_DP, 2, spacing.md);
-  const { alarm, alarmActions, device, days, userData } = useAppData();
+  const { alarm, alarmActions, device, days, userData, updateUserData } = useAppData();
   const [edit, setEdit] = useState<AlarmPlan | null>(() => (fromPlanner === null || (alarm.plan.enabled && alarm.plan.minutes === fromPlanner) ? null : { ...alarm.plan, enabled: true, minutes: fromPlanner }));
   const draft = edit ?? alarm.plan;
   const signal = useGuideSignal();
@@ -89,6 +92,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const [ringing, setRinging] = useState(false);
   const nowS = Math.floor(Date.now() / 1000);
   const need = tonightNeedS(days, days.length - 1);
+  const goalTier: SleepGoal = userData.sleepGoal ?? 'peak';
   const shiftPlan = userData.jetLagShiftAlarm ? userData.jetLagPlan : null;
   const overrides = useMemo(() => (shiftPlan === null ? [] : jetLagWakeOverrides(shiftPlan)), [shiftPlan]);
 
@@ -117,30 +121,31 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const smartOk = alarm.smartAvailable;
   const audit = smartWakeAudit(alarm.smartLog);
   const mode: AlarmMode = smartOk ? draft.mode : 'exact';
-  const startMin = mode === 'goal' ? GOAL_WINDOW_S / 60 : draft.windowMin;
   const time = formatMinutes(draft.minutes);
+  const windowFrom = formatMinutes(shiftMinutes(draft.minutes, -draft.windowMin));
   const modeBody =
     mode === 'exact'
       ? t('sleepx.alarmExact')
-      : t(mode === 'goal' ? 'alarm.smart.howGoal' : 'alarm.smart.howWindow', {
-          start: formatMinutes(shiftMinutes(draft.minutes, -startMin)),
-          time,
-        });
+      : t(mode === 'goal' ? 'alarm.smart.howGoal' : 'alarm.smart.howWindow', { start: windowFrom, time });
   const windowLine = !draft.enabled
     ? t('alarmx.offLine')
     : mode === 'exact'
       ? t('alarmx.exactLine', { time })
-      : t('alarmx.window', { start: formatMinutes(shiftMinutes(draft.minutes, -startMin)), end: time });
+      : t('alarmx.window', { start: windowFrom, end: time });
   const rang = lastRing(alarm.events);
   const busy = saving || device.connection === 'syncing' || device.connection === 'connecting';
-  const windowValue: WindowChoice = mode === 'window' ? `${draft.windowMin}` : 'off';
+  const windowValue: WindowChoice = mode === 'exact' ? 'off' : `${draft.windowMin}`;
   const nowDate = new Date(nowS * 1000);
   const plainWake = nextWakeAt(draft.minutes, nowDate, draft.days);
   const shiftedWake = overrides.length === 0 ? plainWake : nextWakeAt(draft.minutes, nowDate, draft.days, overrides);
 
   const setMode = (next: AlarmMode): void => setDraft((plan) => ({ ...plan, mode: next }));
   const setWindow = (value: WindowChoice): void =>
-    setDraft((plan) => (value === 'off' ? { ...plan, mode: 'exact' } : { ...plan, mode: 'window', windowMin: Number(value) }));
+    setDraft((plan) => (value === 'off' ? { ...plan, mode: 'exact' } : { ...plan, mode: plan.mode === 'exact' ? 'goal' : plan.mode, windowMin: Number(value) }));
+  const chooseTier = (tier: SleepGoal): void => {
+    if (tier !== userData.sleepGoal) void updateUserData({ sleepGoal: tier });
+  };
+  const batteryNotice = draft.enabled && mode !== 'exact' && alarm.batteryOptimised === true;
 
   const stepper = (delta: number, glyph: string, testID: string, label: string) => (
     <Pressable
@@ -155,20 +160,29 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
 
   return (
     <View testID="sleep-alarm" style={{ gap: spacing.md }}>
-        <GuideTarget id="alarm.time" style={{ alignItems: 'center', gap: spacing.sm, opacity: draft.enabled ? 1 : 0.6 }}>
-          <Num size={96} testID="alarm-time" adjustsFontSizeToFit>
-            {time}
-          </Num>
-          <AppText variant="body" color={colors.levelC} testID="alarm-window-line">
-            {windowLine}
+      <GuideTarget id="alarm.enabled">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 }}>
+          <AppText variant="title" accessibilityRole="header" style={{ flex: 1, minWidth: 0 }}>
+            {t('alarm.enabled')}
           </AppText>
-          <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs }}>
-            {stepper(-HOUR_MIN, '«', 'alarm-hour-earlier', t('alarm.hourEarlier'))}
-            {stepper(-STEP_MIN, '−', 'alarm-earlier', t('alarm.earlier'))}
-            {stepper(STEP_MIN, '+', 'alarm-later', t('alarm.later'))}
-            {stepper(HOUR_MIN, '»', 'alarm-hour-later', t('alarm.hourLater'))}
-          </View>
-        </GuideTarget>
+          <Toggle value={draft.enabled} onChange={(enabled) => setDraft((plan) => ({ ...plan, enabled }))} label={t('alarm.enabled')} testID="alarm-enabled" />
+        </View>
+      </GuideTarget>
+
+      <GuideTarget id="alarm.time" style={{ alignItems: 'center', gap: spacing.sm, opacity: draft.enabled ? 1 : 0.6 }}>
+        <Num size={88} testID="alarm-time" adjustsFontSizeToFit>
+          {time}
+        </Num>
+        <AppText variant="body" color={colors.levelC} testID="alarm-window-line" style={{ textAlign: 'center' }}>
+          {windowLine}
+        </AppText>
+        <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs }}>
+          {stepper(-HOUR_MIN, '«', 'alarm-hour-earlier', t('alarm.hourEarlier'))}
+          {stepper(-STEP_MIN, '−', 'alarm-earlier', t('alarm.earlier'))}
+          {stepper(STEP_MIN, '+', 'alarm-later', t('alarm.later'))}
+          {stepper(HOUR_MIN, '»', 'alarm-hour-later', t('alarm.hourLater'))}
+        </View>
+      </GuideTarget>
       {edit !== null && fromPlanner !== null && edit.minutes === fromPlanner ? (
         <AppText variant="label" muted testID="alarm-from-planner">
           {t('alarmx.fromPlanner')}
@@ -181,48 +195,72 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
         </AppText>
       ) : null}
 
-      <GuideTarget id="alarm.enabled">
-      <Card style={{ paddingVertical: spacing.xs }}>
-        <ToggleRow title={t('alarm.enabled')} subtitle={t('sleepx.alarmIntro')} value={draft.enabled} onChange={(enabled) => setDraft((plan) => ({ ...plan, enabled }))} testID="alarm-enabled" />
-      </Card>
-      </GuideTarget>
-
-      <AppText variant="section" accessibilityRole="header" style={{ marginTop: spacing.sm }}>
+      <AppText variant="label" muted accessibilityRole="header" style={{ marginTop: spacing.sm, fontWeight: '600' }}>
         {t('alarmx.type')}
       </AppText>
       <View style={{ gap: 10 }} accessibilityRole="radiogroup">
         <RadioRow label={t('alarmx.exact')} subtitle={t('alarmx.exactHint', { time })} selected={mode === 'exact'} onSelect={() => setMode('exact')} testID="alarm-type-exact" />
         {smartOk ? (
           <>
-            <RadioRow
-              label={t('alarmx.goal')}
-              subtitle={need === null ? t('alarmx.goalHintNoNeed') : t('alarmx.goalHint', { need: formatHm(need) })}
-              selected={mode === 'goal'}
-              onSelect={() => setMode('goal')}
-              testID="alarm-type-goal"
-            />
-            <RadioRow label={t('alarmx.green')} subtitle={t('alarmx.greenHint')} selected={mode === 'window'} onSelect={() => setMode('window')} testID="alarm-type-window" />
+            <RadioRow label={t('alarmx.goal')} subtitle={t('alarmx.goalHint', { time })} selected={mode === 'goal'} onSelect={() => setMode('goal')} testID="alarm-type-goal" />
+            <RadioRow label={t('alarmx.readiness')} subtitle={t('alarmx.readinessHint')} selected={mode === 'window'} onSelect={() => setMode('window')} testID="alarm-type-window" />
           </>
         ) : null}
       </View>
 
-      {smartOk ? (
-        <View style={{ gap: 10, marginTop: spacing.sm }}>
-          <AppText variant="section" accessibilityRole="header">
-            {t('alarmx.smartWindow')}
+      {mode === 'goal' ? (
+        <View style={{ gap: 10, marginTop: spacing.sm }} testID="alarm-goal">
+          <AppText variant="label" muted accessibilityRole="header" style={{ fontWeight: '600' }}>
+            {t('alarmx.goalTitle')}
           </AppText>
-          {mode === 'goal' ? (
-            <AppText variant="label" muted testID="alarm-goal-window">
-              {t('alarmx.goalWindow')}
-            </AppText>
-          ) : (
-            <Segmented<WindowChoice>
-              value={windowValue}
-              onChange={setWindow}
-              options={[{ value: 'off', label: t('alarmx.off') }, ...WINDOW_CHOICES_MIN.map((minutes) => ({ value: `${minutes}` as const, label: t('alarm.window.minutes', { minutes }) }))]}
-              testID="alarm-window"
+          <View style={{ gap: 10 }} accessibilityRole="radiogroup">
+            {GOAL_TIERS.map((tier) => (
+              <RadioRow
+                key={tier}
+                label={t(`alarmx.tier.${tier}`)}
+                subtitle={t(`alarmx.tier.${tier}Hint`)}
+                value={need === null ? undefined : formatHm(need * SLEEP_GOAL_FRACTION[tier])}
+                selected={goalTier === tier}
+                onSelect={() => chooseTier(tier)}
+                testID={`alarm-tier-${tier}`}
+              />
+            ))}
+          </View>
+          <AppText variant="label" muted testID="alarm-goal-note">
+            {need === null ? t('alarmx.goalNoteNoNeed', { time }) : t('alarmx.goalNote', { need: formatHm(need), start: windowFrom, time })}
+          </AppText>
+        </View>
+      ) : null}
+
+      {batteryNotice ? (
+        <NoteBox icon="alert" tone="warning" title={t('alarm.battery.title')} body={t('alarm.battery.body', { time })} testID="alarm-battery">
+          {alarmActions.openBatterySettings === undefined ? null : (
+            <Button
+              label={t('alarm.battery.open')}
+              icon="link"
+              compact
+              onPress={() => void alarmActions.openBatterySettings?.()}
+              testID="alarm-battery-open"
+              style={{ alignSelf: 'flex-start', marginTop: spacing.xs }}
             />
           )}
+          <AppText variant="label" color={colors.textSoft}>
+            {t('alarm.battery.after')}
+          </AppText>
+        </NoteBox>
+      ) : null}
+
+      {smartOk ? (
+        <View style={{ gap: 10, marginTop: spacing.sm }}>
+          <AppText variant="label" muted accessibilityRole="header" style={{ fontWeight: '600' }}>
+            {t('alarmx.smartWindow')}
+          </AppText>
+          <Segmented<WindowChoice>
+            value={windowValue}
+            onChange={setWindow}
+            options={[{ value: 'off', label: t('alarmx.off') }, ...WINDOW_CHOICES_MIN.map((minutes) => ({ value: `${minutes}` as const, label: t('alarm.window.minutes', { minutes }) }))]}
+            testID="alarm-window"
+          />
         </View>
       ) : null}
 
@@ -231,7 +269,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
       </AppText>
 
       <View style={{ gap: 10, marginTop: spacing.sm }}>
-        <AppText variant="section" accessibilityRole="header">
+        <AppText variant="label" muted accessibilityRole="header" style={{ fontWeight: '600' }}>
           {t('alarmx.repeat')}
         </AppText>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }} testID="alarm-days">
@@ -274,11 +312,11 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
         <Button
           label={ringing ? t('alarm.ringing') : t('alarmx.testVibration')}
           variant="soft"
-          icon="load"
+          icon="bolt"
           onPress={() => void ring()}
           disabled={busy || ringing}
           testID="alarm-test"
-          style={actionsStacked ? undefined : { flex: 1.6 }}
+          style={actionsStacked ? undefined : { flex: 1 }}
         />
         <GuideTarget id="alarm.save" style={actionsStacked ? undefined : { flex: 1 }}>
           <Button label={saving ? t('alarm.saving') : t('common.save')} onPress={() => void save()} disabled={busy || samePlan(draft, alarm.plan)} testID="alarm-save" />
@@ -323,6 +361,9 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
         ) : null}
       </View>
 
+      <AppText variant="label" muted testID="alarm-intro">
+        {t('sleepx.alarmIntro')}
+      </AppText>
       <Callout title={t('alarm.howTitle')} body={t('alarm.howBody')} />
     </View>
   );
