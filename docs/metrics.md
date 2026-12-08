@@ -15,7 +15,7 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | Breathing rate | B | Rhythm of the beat intervals in sleep | `respiratory.ts` | reference project |
 | SpO₂ | A | Mean of the valid windows; each window is the median of what the band reports | `spo2.ts` | the band |
 | Skin temperature | A | Night mean of the band's sensor; the change is against your usual | `temperature.ts` | the band |
-| Sleep need, debt, Sleep score | B | Formulas and constants of the reference project, fitted on one wearer | `sleepNeed.ts` | reference project; Watson 2015, Kitamura 2016 |
+| Sleep need, debt, Sleep score | B | Formulas and constants of the reference project, fitted on one wearer; above Load 15 the Load part of sleep need rises in a straight line, 6.2 min per point (own choice) | `sleepNeed.ts` | reference project; Watson 2015, Kitamura 2016 |
 | Sleep consistency | C | Spread of bed and wake times over the last nights | `sleepNeed.ts` | own design |
 | Sleep regularity | C | Sleep Regularity Index over 7 days | `regularity.ts` | Phillips 2017 |
 | Sleep bank | C | Running balance of sleep against need | `sleepNeed.ts` | own design; Kitamura 2016, Rajdev 2013 |

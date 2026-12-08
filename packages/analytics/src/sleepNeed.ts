@@ -68,9 +68,16 @@ export function heartRateDip(nightMeanHr: number | null, awakeMeanHr: number | n
   return succeed(((awakeMeanHr - nightMeanHr) / awakeMeanHr) * 100, 1, ALGO.hrDip);
 }
 
+function strainNeedCurveMs(load: number, c: Calibration): number {
+  return c.strainNeedScaleMs * load ** c.strainNeedExponent * Math.exp(c.strainNeedRate * load);
+}
+
+/** The curve steepens with Load; past `strainNeedLinearFromLoad` it goes on in a straight line, so a very hard day does not ask for hours of extra sleep. */
 export function strainNeedMs(load: number, c: Calibration = DEFAULT_CALIBRATION): number {
   const l = Math.max(0, load);
-  return c.strainNeedScaleMs * l ** c.strainNeedExponent * Math.exp(c.strainNeedRate * l);
+  const knee = c.strainNeedLinearFromLoad;
+  if (l <= knee) return strainNeedCurveMs(l, c);
+  return strainNeedCurveMs(knee, c) + c.strainNeedLinearMsPerLoad * (l - knee);
 }
 
 export function sleepNeedMs(i: { debtMs: number; load: number; napMs: number }, c: Calibration = DEFAULT_CALIBRATION): number {

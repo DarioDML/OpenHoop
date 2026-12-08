@@ -44,7 +44,7 @@ export const ALGO = {
   spo2: 'spo2.window-median@1',
   skinTemp: 'temp.night-mean@1',
   sleep: 'sleep.band-state@1',
-  sleepNeed: 'sleep.need@1',
+  sleepNeed: 'sleep.need@2',
   sleepConsistency: 'sleep.consistency@1',
   sleepScore: 'sleep.score@1',
   readiness: 'readiness.own-range@1',

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_CALIBRATION,
   dayLoad,
   debtMs,
   nightlySkinTemp,
@@ -190,7 +191,8 @@ describe('parity with wearable5.0 score_formulas.py', () => {
   });
 
   it('strainNeedMs matches strain_need_ms', () => {
-    for (const c of fx.scores.strainNeedMs) expect(Math.abs(strainNeedMs(c.load) - c.expected)).toBeLessThan(EPS);
+    // Above its linear start OpenHoop no longer follows the reference curve, so only loads up to there apply.
+    for (const c of fx.scores.strainNeedMs.filter((x) => x.load <= DEFAULT_CALIBRATION.strainNeedLinearFromLoad)) expect(Math.abs(strainNeedMs(c.load) - c.expected)).toBeLessThan(EPS);
   });
 
   it('sleepScore matches sleep_performance, clamped', () => {

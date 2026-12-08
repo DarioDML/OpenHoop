@@ -14,6 +14,8 @@ export interface Calibration {
   strainNeedScaleMs: number;
   strainNeedExponent: number;
   strainNeedRate: number;
+  strainNeedLinearFromLoad: number;
+  strainNeedLinearMsPerLoad: number;
   sleepBaselineMs: number;
   sleepScoreIntercept: number;
   sleepScoreRatioWeight: number;
@@ -42,6 +44,8 @@ export const DEFAULT_CALIBRATION: Readonly<Calibration> = Object.freeze({
   strainNeedScaleMs: 25995.162137,
   strainNeedExponent: 0.728090984,
   strainNeedRate: 0.167421361,
+  strainNeedLinearFromLoad: 15,
+  strainNeedLinearMsPerLoad: 372_000,
   sleepBaselineMs: 27_834_000,
   sleepScoreIntercept: 94.81929,
   sleepScoreRatioWeight: 4.67893,
