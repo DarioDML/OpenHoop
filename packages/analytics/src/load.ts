@@ -1,10 +1,18 @@
 import { DEFAULT_CALIBRATION } from './calibration';
 import type { Calibration } from './calibration';
-import { ALGO, fail, succeed } from './types';
+import { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 import type { Outcome } from './types';
 
 export const LOAD_MAX = 21;
 export const LOAD_MIN_VALID_MINUTES = 600;
+export const LOAD_HR_HEADROOM_BPM = 3;
+
+export const SIGMOID_LOAD_RESERVE_FLOOR = 0.3;
+export const SIGMOID_LOAD_PEAK_RATE = 16;
+export const SIGMOID_LOAD_WIDTH = 0.15;
+export const SIGMOID_LOAD_DOSE_DIVISOR = 691_200;
+export const SIGMOID_LOAD_K = 150;
+const MINUTE_S = 60;
 
 export function referenceHr(h: number, rest: number, max: number, c: Calibration = DEFAULT_CALIBRATION): number {
   const span = c.loadReferenceMaxBpm - c.loadReferenceRestBpm;
@@ -17,19 +25,8 @@ export interface LoadSum {
 }
 
 export function minuteLoadTerm(h: number, rest: number, max: number, c: Calibration = DEFAULT_CALIBRATION): number {
-  const ref = referenceHr(h, rest, max, c);
+  const ref = referenceHr(Math.min(h, max + LOAD_HR_HEADROOM_BPM), rest, max, c);
   return ref >= c.loadThresholdBpm ? Math.exp(c.loadRate * (ref - c.loadPivotBpm)) : 0;
-}
-
-export function loadSum(minuteHr: readonly (number | null)[], rest: number, max: number, c: Calibration = DEFAULT_CALIBRATION): LoadSum {
-  let valid = 0;
-  let sum = 0;
-  for (const h of minuteHr) {
-    if (h === null || !Number.isFinite(h)) continue;
-    valid++;
-    sum += minuteLoadTerm(h, rest, max, c);
-  }
-  return { sum, valid };
 }
 
 export function loadFromSum(sum: number, c: Calibration = DEFAULT_CALIBRATION): number {
@@ -41,16 +38,103 @@ export function sumFromLoad(load: number, c: Calibration = DEFAULT_CALIBRATION):
   return (Math.min(LOAD_MAX, load) / c.loadScale) ** (1 / c.loadExponent);
 }
 
-export function dayDose(minuteHr: (number | null)[], rest: number, max: number, c: Calibration = DEFAULT_CALIBRATION): Outcome<number> {
-  if (!Number.isFinite(rest) || !Number.isFinite(max) || max <= rest) return fail('missing-signal', ALGO.load);
-  if (minuteHr.length === 0) return fail('no-data', ALGO.load);
-  const { sum, valid } = loadSum(minuteHr, rest, max, c);
-  if (valid === 0) return fail('no-data', ALGO.load);
-  if (valid < LOAD_MIN_VALID_MINUTES) return fail('low-coverage', ALGO.load);
-  return succeed(sum, valid / minuteHr.length, ALGO.load);
+export function sigmoidReserve(h: number, rest: number, max: number): number {
+  const span = max + LOAD_HR_HEADROOM_BPM - rest;
+  if (!(span > 0)) return 0;
+  return Math.min(1, Math.max(0, (h - rest) / span));
 }
 
-export function dayLoad(minuteHr: (number | null)[], rest: number, max: number, c: Calibration = DEFAULT_CALIBRATION): Outcome<number> {
-  const dose = dayDose(minuteHr, rest, max, c);
-  return dose.ok ? succeed(loadFromSum(dose.value, c), dose.coverage, ALGO.load) : dose;
+export function sigmoidLoadRate(h: number, rest: number, max: number): number {
+  const reserve = sigmoidReserve(h, rest, max);
+  if (reserve <= SIGMOID_LOAD_RESERVE_FLOOR) return 0;
+  return SIGMOID_LOAD_PEAK_RATE / (Math.exp((1 - reserve) / SIGMOID_LOAD_WIDTH) + 1);
+}
+
+export function sigmoidMinuteDose(h: number, rest: number, max: number): number {
+  return (MINUTE_S * sigmoidLoadRate(h, rest, max)) / SIGMOID_LOAD_DOSE_DIVISOR;
+}
+
+export function sigmoidLoadFromDose(dose: number): number {
+  if (Number.isNaN(dose) || dose <= 0) return 0;
+  return Math.min(LOAD_MAX, LOAD_MAX * (1 - Math.exp(-SIGMOID_LOAD_K * dose)));
+}
+
+export function doseFromSigmoidLoad(load: number): number {
+  if (!Number.isFinite(load) || load <= 0) return 0;
+  if (load >= LOAD_MAX) return Number.POSITIVE_INFINITY;
+  return -Math.log(1 - load / LOAD_MAX) / SIGMOID_LOAD_K;
+}
+
+export interface LoadModel {
+  algo: string;
+  minuteTerm(h: number, rest: number, max: number, c: Calibration): number;
+  loadFromDose(dose: number, c: Calibration): number;
+  doseFromLoad(load: number, c: Calibration): number;
+}
+
+export const DSE_LOAD_MODEL: LoadModel = {
+  algo: ALGO.load,
+  minuteTerm: minuteLoadTerm,
+  loadFromDose: loadFromSum,
+  doseFromLoad: sumFromLoad,
+};
+
+export const SIGMOID_LOAD_MODEL: LoadModel = {
+  algo: CANDIDATE_ALGO.load,
+  minuteTerm: (h, rest, max) => sigmoidMinuteDose(h, rest, max),
+  loadFromDose: (dose) => sigmoidLoadFromDose(dose),
+  doseFromLoad: (load) => doseFromSigmoidLoad(load),
+};
+
+export const LOAD_MODELS: readonly LoadModel[] = [DSE_LOAD_MODEL, SIGMOID_LOAD_MODEL];
+
+export function loadModelFor(algo: string | null | undefined): LoadModel {
+  return LOAD_MODELS.find((m) => m.algo === algo) ?? DSE_LOAD_MODEL;
+}
+
+export function defaultScaleDose(model: LoadModel, dose: number, c: Calibration = DEFAULT_CALIBRATION): number {
+  return model === DSE_LOAD_MODEL ? dose : sumFromLoad(model.loadFromDose(dose, c), c);
+}
+
+export function loadSum(
+  minuteHr: readonly (number | null)[],
+  rest: number,
+  max: number,
+  c: Calibration = DEFAULT_CALIBRATION,
+  model: LoadModel = DSE_LOAD_MODEL,
+): LoadSum {
+  let valid = 0;
+  let sum = 0;
+  for (const h of minuteHr) {
+    if (h === null || !Number.isFinite(h)) continue;
+    valid++;
+    sum += model.minuteTerm(h, rest, max, c);
+  }
+  return { sum, valid };
+}
+
+export function dayDose(
+  minuteHr: readonly (number | null)[],
+  rest: number,
+  max: number,
+  c: Calibration = DEFAULT_CALIBRATION,
+  model: LoadModel = DSE_LOAD_MODEL,
+): Outcome<number> {
+  if (!Number.isFinite(rest) || !Number.isFinite(max) || max <= rest) return fail('missing-signal', model.algo);
+  if (minuteHr.length === 0) return fail('no-data', model.algo);
+  const { sum, valid } = loadSum(minuteHr, rest, max, c, model);
+  if (valid === 0) return fail('no-data', model.algo);
+  if (valid < LOAD_MIN_VALID_MINUTES) return fail('low-coverage', model.algo);
+  return succeed(sum, valid / minuteHr.length, model.algo);
+}
+
+export function dayLoad(
+  minuteHr: readonly (number | null)[],
+  rest: number,
+  max: number,
+  c: Calibration = DEFAULT_CALIBRATION,
+  model: LoadModel = DSE_LOAD_MODEL,
+): Outcome<number> {
+  const dose = dayDose(minuteHr, rest, max, c, model);
+  return dose.ok ? succeed(model.loadFromDose(dose.value, c), dose.coverage, model.algo) : dose;
 }

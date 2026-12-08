@@ -1,6 +1,6 @@
 import type { CandidateMetric } from '@openhoop/core/calculations';
 
-import { noDifferenceText, nightValueText, type TextContext } from '@/ui/calculation/previewText';
+import { amountText, averageText, noDifferenceText, nightValueText, type TextContext } from '@/ui/calculation/previewText';
 import { translate } from '@/i18n';
 
 function ctx(language: 'en' | 'nl'): TextContext {
@@ -34,9 +34,23 @@ describe('nightValueText', () => {
     ['respiratory', 14.26, '14.3 /min'],
     ['readiness', 61, '61'],
     ['sleepScore', 80, '80'],
-    ['maxHr', 8.2, '8.2'],
+    ['maxHr', 8.2, '39'],
+    ['load', 10.5, '50'],
   ];
   it.each(cases)('%s keeps its own unit and decimals', (metric, value, text) => {
     expect(nightValueText(metric, value, ctx('en'))).toBe(text);
+  });
+});
+
+describe('Load previews on the 0-100 scale', () => {
+  it('shows a difference in display points', () => {
+    expect(amountText('load', 2.1, ctx('en'))).toBe('10');
+    expect(amountText('maxHr', 2.1, ctx('en'))).toBe('10');
+  });
+
+  it('calls a change under one display point the same', () => {
+    const summary = { windowDays: 30, pairedDays: 30, state: 'ready' as const, settled: true, meanDifference: 0.1, bandChanges: 0, bandMoves: [], largest: null };
+    expect(averageText('load', summary, ctx('en')).title).toBe(ctx('en').t('calc.avg.same'));
+    expect(averageText('load', { ...summary, meanDifference: 4.2 }, ctx('en')).title).toBe(ctx('en').t('calc.avg.higher', { amount: '20' }));
   });
 });

@@ -22,7 +22,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 
 ## Training
 
-- Load for the day with a target, heart rate zones, load trend, weekly plan
+- Load for the day with a target, heart rate zones, load trend, weekly plan; Load ignores heart-rate spikes above your maximum + 3 bpm and can use an optional smooth curve with a ceiling
 - Activities: live, added by hand, with a GPS route (current and average pace or speed while recording), detected from heart rate and motion
 - Strength training: builder, live sessions with rest timer, templates, muscular load, estimated 1RM, rep suggestion from wrist motion
 - Heart-rate recovery, highest steady heart rate, trends

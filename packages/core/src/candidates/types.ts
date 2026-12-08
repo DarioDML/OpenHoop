@@ -1,6 +1,6 @@
 import type { Outcome } from '@openhoop/analytics';
 
-export const CANDIDATE_METRICS = ['hrv', 'restingHr', 'respiratory', 'skinTemp', 'readiness', 'sleepScore', 'maxHr'] as const;
+export const CANDIDATE_METRICS = ['hrv', 'restingHr', 'respiratory', 'skinTemp', 'readiness', 'sleepScore', 'maxHr', 'load'] as const;
 export type CandidateMetric = (typeof CANDIDATE_METRICS)[number];
 
 export function isCandidateMetric(value: string): value is CandidateMetric {

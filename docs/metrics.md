@@ -33,7 +33,8 @@ The last 28 nights means something a little different for each value. Readiness:
 | Value | Level | Method | Code | Based on |
 | --- | --- | --- | --- | --- |
 | [Readiness](metrics/scores.md) | C | Last night's HRV, resting heart rate and Sleep score against your own last 28 nights; 50 is a usual night | `readiness.ts` | own design; the 28 nights from Manresa-Rocamora 2021, Granero-Gallegos 2020 |
-| [Load](metrics/scores.md) | B | Minutes of heart rate, weighted by intensity; model 0 to 21, shown 0 to 100 | `load.ts` | reference project; Clemente 2025 for context |
+| [Load](metrics/scores.md) | B | Minutes of heart rate, weighted by intensity, each capped at maximum + 3 bpm; model 0 to 21, shown 0 to 100 | `load.ts` | reference project; Clemente 2025 for context |
+| [Load, smooth curve](metrics/scores.md) (alternative) | C | Minutes above 30 % of heart-rate reserve on an S-curve, the day's sum bent onto 0 to 21 by 21 · (1 − e^(−150 · dose)) | `load.ts` | own design, not validated |
 | Load trend | C | 7-day against 42-day average of the daily dose; a day without enough data counts as a rest day | `loadTrend.ts` | Kontro 2025; Calvert 1976 (not read) |
 
 ## Day and training

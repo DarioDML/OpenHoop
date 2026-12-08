@@ -6,6 +6,7 @@ import type { Language, Units } from '@/data/types';
 import { countKey, type TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
+import { scaleLoadDifference, toDisplayLoad } from '@/lib/loadDisplay';
 import { temperatureDeltaIn, temperatureIn, temperatureUnit } from '@/lib/units';
 
 export interface TextContext {
@@ -26,7 +27,8 @@ const DECIMALS: Readonly<Record<CandidateMetric, number>> = {
   skinTemp: 2,
   readiness: 0,
   sleepScore: 0,
-  maxHr: 1,
+  maxHr: 0,
+  load: 0,
 };
 
 const BAND_LABEL: Readonly<Record<string, TranslationKey>> = {
@@ -42,8 +44,20 @@ function locale(language: Language): string {
   return language === 'nl' ? 'nl-NL' : 'en-GB';
 }
 
+function shownValue(metric: CandidateMetric, value: number, units: Units): number {
+  switch (metric) {
+    case 'skinTemp':
+      return temperatureIn(value, units);
+    case 'maxHr':
+    case 'load':
+      return toDisplayLoad(value);
+    default:
+      return value;
+  }
+}
+
 export function valueText(metric: CandidateMetric, value: number, { language, units }: TextContext): string {
-  return formatNumber(metric === 'skinTemp' ? temperatureIn(value, units) : value, DECIMALS[metric], language);
+  return formatNumber(shownValue(metric, value, units), DECIMALS[metric], language);
 }
 
 export function amountText(metric: CandidateMetric, amount: number, { t, language, units }: TextContext): string {
@@ -63,7 +77,8 @@ export function amountText(metric: CandidateMetric, amount: number, { t, languag
     case 'skinTemp':
       return `${formatNumber(temperatureDeltaIn(amount, units), decimals, language)} ${temperatureUnit(units)}`;
     case 'maxHr':
-      return formatNumber(amount, decimals, language);
+    case 'load':
+      return formatNumber(scaleLoadDifference(amount), decimals, language);
   }
 }
 
@@ -81,6 +96,7 @@ export function nightValueText(metric: CandidateMetric, value: number, ctx: Text
     case 'readiness':
     case 'sleepScore':
     case 'maxHr':
+    case 'load':
       return number;
   }
 }

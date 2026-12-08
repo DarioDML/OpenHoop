@@ -1,6 +1,6 @@
 import { effectiveMaxHr, hrrZoneFloors, isZoneFloors, loadReference, type LoadReference, type Profile as AnalyticsProfile, type RestingDay, type ZoneFloors } from '@openhoop/analytics';
 import type { DayRecord, ObservedMaxHr } from '@openhoop/core';
-import { maxHrFor, type AlgoChoices } from '@openhoop/core/calculations';
+import { loadAlgoFor, maxHrFor, type AlgoChoices } from '@openhoop/core/calculations';
 
 import { parseWholeNumber } from './activityDerived';
 import type { Profile, ZoneMode } from './types';
@@ -105,7 +105,7 @@ export function activeLoadReference(
   year: number,
 ): LoadReference {
   const analytics: AnalyticsProfile = { ...analyticsProfileOf(profile), observedMaxHr: observed?.bpm ?? null };
-  return { ...loadReference(days, analytics, at, year), max: maxHrFor(analytics, year, choices) };
+  return { ...loadReference(days, analytics, at, year), max: maxHrFor(analytics, year, choices), loadAlgo: loadAlgoFor(choices) };
 }
 
 export function mergeProfile(before: Profile, patch: Partial<Profile>): Required<Profile> {

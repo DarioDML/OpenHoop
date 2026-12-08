@@ -984,9 +984,9 @@ export class AppController {
     };
   }
 
-  private async metricsFor(deviceId: number, input: ActivityInput, days: readonly DayRecord[]): Promise<ActivityMetricsRecord> {
+  private async metricsFor(deviceId: number, input: ActivityInput, days: readonly DayRecord[], choices: AlgoChoices = this.snapshot.algoChoices): Promise<ActivityMetricsRecord> {
     const year = new Date(input.start * 1000).getFullYear();
-    const ref = activeLoadReference(days, this.snapshot.profile, this.snapshot.observedMaxHr, this.snapshot.algoChoices, input.start, year);
+    const ref = activeLoadReference(days, this.snapshot.profile, this.snapshot.observedMaxHr, choices, input.start, year);
     return computeActivityMetrics(this.requireApp().store, deviceId, { start: input.start, end: input.end }, input.paused, ref);
   }
 
@@ -1019,12 +1019,12 @@ export class AppController {
     }
   }
 
-  private async refreshActivityMetrics(deviceId: number, from: number | null): Promise<void> {
+  private async refreshActivityMetrics(deviceId: number, from: number | null, choices?: AlgoChoices): Promise<void> {
     const activities = this.activityStore();
     const stale = (await activities.list(deviceId)).filter((row) => row.deletedAt === null && spanProblem(row.start, row.end) === null && (from === null || row.end >= from));
     if (stale.length === 0) return;
     const days = (await this.requireApp().store.listDays(deviceId, EARLIEST_DAY, LATEST_DAY)).map(plausibleDay);
-    for (const row of stale) await activities.setMetrics(row.id, await this.metricsFor(deviceId, row, days));
+    for (const row of stale) await activities.setMetrics(row.id, await this.metricsFor(deviceId, row, days, choices));
   }
 
   private analyticsProfile(): AnalyticsProfile {
@@ -1490,7 +1490,7 @@ export class AppController {
       },
       onProgress,
     );
-    await this.refreshActivityMetrics(deviceId, from);
+    await this.refreshActivityMetrics(deviceId, from, choices);
     await this.refreshDays();
   }
 

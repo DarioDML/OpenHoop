@@ -6,9 +6,10 @@ import {
   cadenceMinutes,
   dayDose,
   dayStress,
+  defaultScaleDose,
   detectWorkoutsV2,
   isZoneFloors,
-  loadFromSum,
+  loadModelFor,
   loadSum,
   loadTrend,
   minuteCadence,
@@ -81,19 +82,20 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
   const { samples, start, end, calibration } = d;
   const rest = restingHrFor(d, restingHrTonight);
   const minuteHr = minuteMeans(samples, start, end);
-  const doseWith = (max: number): Outcome<number> => dayDose(minuteHr, rest, max, calibration);
-  const loadOf = (dose: Outcome<number>): Derived => derive(dose.ok ? succeed(loadFromSum(dose.value, calibration), dose.coverage, dose.algo) : dose);
+  const model = loadModelFor(d.versions.load.algo);
+  const doseWith = (max: number): Outcome<number> => dayDose(minuteHr, rest, max, calibration, model);
+  const loadOf = (dose: Outcome<number>): Derived => derive(dose.ok ? succeed(model.loadFromDose(dose.value, calibration), dose.coverage, dose.algo) : dose);
   const maxHr = runSlot(d.slots.maxHr, d.versions.maxHr, { profile: d.profile, year: d.year }, 'maxHr', d.shadow, (max) => {
     const { value, reason } = loadOf(doseWith(max));
     return { value, reason, features: { maxHr: max } };
   });
+  const load = derive(runSlot(d.slots.load, d.versions.load, { minuteHr, rest, max: maxHr, calibration }, 'load', d.shadow));
   const dose = doseWith(maxHr);
-  const load = loadOf(dose);
-  const loadDose = derive(dose);
-  const counted = loadSum(minuteHr, rest, maxHr, calibration);
+  const loadDose = derive(dose.ok ? succeed(defaultScaleDose(model, dose.value, calibration), dose.coverage, dose.algo) : dose);
+  const counted = loadSum(minuteHr, rest, maxHr, calibration, model);
   const loadSoFar =
     load.value === null && counted.valid > 0 && counted.valid < LOAD_MIN_VALID_MINUTES && maxHr > rest
-      ? loadFromSum(counted.sum, calibration)
+      ? model.loadFromDose(counted.sum, calibration)
       : null;
 
   const floors = isZoneFloors(d.profile.zoneFloors) ? d.profile.zoneFloors : null;

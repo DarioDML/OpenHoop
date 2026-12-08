@@ -12,7 +12,7 @@ export function useLoadReference(): (atS: number) => LoadReference {
 }
 
 export function referenceKey(ref: LoadReference): string {
-  return `${ref.rest}:${ref.max}:${(ref.zoneFloors ?? []).join('/')}`;
+  return `${ref.rest}:${ref.max}:${(ref.zoneFloors ?? []).join('/')}:${ref.loadAlgo ?? ''}`;
 }
 
 interface Wanted {
