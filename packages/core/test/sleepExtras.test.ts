@@ -190,6 +190,7 @@ describe("sleep bank against each night's own need", () => {
       periods: [],
       stageEpochs: [],
       wear: [],
+      activities: [],
       history,
       existing: null,
       profile: PROFILE,
