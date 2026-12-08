@@ -43,6 +43,8 @@ export function fixtureBandActions(): BandActions {
     setHeartRateBroadcast: async () => true,
     writeConfig: async () => true,
     restoreConfig: async () => true,
+    syncClock: async () => true,
+    rename: async () => true,
   };
 }
 

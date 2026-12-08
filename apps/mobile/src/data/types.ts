@@ -22,6 +22,7 @@ import type { HealthConnectState } from './healthConnectState';
 import type { HistorySamplesView } from './historySamples';
 import type { HrvPoint, MotionPoint, RespiratoryPoint, SkinTempPoint } from './nightSeries';
 import type { HrBroadcastState } from './hrBroadcast';
+import type { ClockSyncRecord } from './bandClock';
 import type { PermissionState } from './notifier';
 
 import type { EditableSleep, SleepEditRequest } from './sleepEditForm';
@@ -79,6 +80,7 @@ export interface DeviceStatus {
   batteryPack: BatteryPackState | null;
   band: BandStatus | null;
   hrBroadcast: HrBroadcastState | null;
+  clockSync?: ClockSyncRecord | null;
 }
 
 export interface LiveState {
@@ -200,6 +202,8 @@ export interface BandActions {
   setHeartRateBroadcast(on: boolean): Promise<boolean>;
   writeConfig(kind: ConfigKind, key: string, value: WritableValue): Promise<boolean>;
   restoreConfig(kind: ConfigKind, key: string): Promise<boolean>;
+  syncClock?(): Promise<boolean>;
+  rename?(name: string): Promise<boolean>;
 }
 
 export interface AlarmView {

@@ -215,6 +215,25 @@ Stored values that cannot be right are set aside, not used: a workout or activit
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design; no study sets these limits | 2026 | not applicable | own design | not applicable | [`plausibility.ts`](../packages/analytics/src/plausibility.ts) | The limits for setting stored values aside: 24 h per workout or activity, 20 h per sleep period, 25 to 230 bpm per heart-rate summary value |
 
+## Live GPS pace and route smoothing
+
+The live route screen skips a GPS fix whose time is more than 10 seconds away from the phone clock, so a cached or delayed fix cannot add a jump. Current pace or speed is the distance over the last 10 seconds of the newest segment divided by the time between those fixes, with each step counted as at most 3 seconds so one late fix cannot hide movement; below 0.3 m/s it shows that there is no recent movement instead of a number. The average beside it is unchanged: distance over active time, from 100 m on.
+
+While recording, each accepted fix also passes through a two-dimensional constant-velocity Kalman filter in local metres. The measurement noise is the fix's reported accuracy squared, at least 3 m; the process noise is white acceleration with a spectral density of 0.5 m²/s³ for walking, running and hiking and 2 m²/s³ for every other activity. The filter starts over at every new segment: after a pause, or after more than 60 seconds without a fix. The live distance, pace, splits and map line use the filtered positions. The stored route keeps every accepted fix as the phone reported it, so the saved activity, its distance on the details screen and every export use the raw fixes exactly as before; the filtered line is only shown while recording. All limits and noise values are own design and not validated against a reference route.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| Kalman RE. A new approach to linear filtering and prediction problems. Journal of Basic Engineering 82(1):35-45 | 1960 | not applicable | method reference | not read | [doi:10.1115/1.3662552](https://doi.org/10.1115/1.3662552) | The predict and update steps of the live route filter in [`routeKalman.ts`](../apps/mobile/src/data/routeKalman.ts) |
+| OpenHoop, own design; no study sets these values | 2026 | not applicable | own design | not applicable | [`route.ts`](../apps/mobile/src/data/route.ts), [`routeKalman.ts`](../apps/mobile/src/data/routeKalman.ts) | Fix age limit 10 s, rolling window 10 s, step cap 3 s, lowest shown speed 0.3 m/s, measurement floor 3 m, process noise 0.5 (on foot) and 2 m²/s³ (other) |
+
+## Band clock and name
+
+OpenHoop sets the band's clock when it reads more than 5 seconds away from the phone's, then reads it back and reports a clock that is still off. The 5 seconds are an owner-supplied constant, not validated: wide enough that the rounding of whole seconds and the time a reply takes never trigger a write, narrow enough that samples stay in the right minute. A band name may hold 1 to 15 UTF-8 bytes, the limit the owner-supplied protocol layout gives; the name is read back after it is sent.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`bandActions.ts`](../packages/core/src/bandActions.ts) | `CLOCK_MAX_DRIFT_S` = 5 s before the band clock is set; the 15-byte name limit |
+
 ## Health Connect import and export rules
 
 Sleep stages written to Health Connect use its stage constants (awake 1, light 4, deep 5, REM 6) and merge neighbouring 30-second epochs of the same stage. Exercise sessions are read and written per the Health Connect record types, and exercise and menstruation imports follow its change-log tokens: changes are paged until there are no more, and an expired token is replaced by a fresh one with a 30-day read. The rules for what is skipped are OpenHoop's own: an imported session that overlaps a local activity by at least half of the shorter one is treated as the same session; a menstruation day with no flow level counts as medium; a run of more than 14 consecutive days is not imported (the cycle log's longest period); lean body mass is kept only below the weight it is attached to and from 10 kg up.

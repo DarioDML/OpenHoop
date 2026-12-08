@@ -39,7 +39,7 @@ Level C values:
 - VO2 max (estimate)
 - Healthspan pillars
 - Body age (an effective age from five habits; fitness age and Phenotypic Age beside it)
-- Route distance, pace, speed and elevation gain from the phone GPS (estimates)
+- Route distance, pace, speed and elevation gain from the phone GPS (estimates); while recording, also the current pace or speed over the last 10 seconds, from a smoothed line
 
 When the data does not support a number, the app shows the reason instead of a number.
 

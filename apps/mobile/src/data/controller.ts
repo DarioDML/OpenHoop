@@ -76,6 +76,11 @@ import {
   stopBuzz,
   setHeartRateProfile,
   writeConfigValue,
+  syncBandClock,
+  ClockSyncError,
+  renameBand,
+  RenameError,
+  CommandFailedError,
   configWriteCommand,
   ConfigWriteError,
   TEST_BUZZ_LOOPS,
@@ -163,7 +168,7 @@ import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, last
 import type { StreamKind } from '@openhoop/core';
 import { spanProblem, spo2Windows } from '@openhoop/analytics';
 import type { Profile as AnalyticsProfile } from '@openhoop/analytics';
-import { commandName, formatFirmware, type Wrist } from '@openhoop/protocol';
+import { Command, commandName, formatFirmware, type Wrist } from '@openhoop/protocol';
 import { SimBand } from '@openhoop/sim';
 import Constants from 'expo-constants';
 import { getRandomBytes } from 'expo-crypto';
@@ -198,6 +203,7 @@ import { strictestPrefs } from '@/net/features';
 import { applyConfigWrite, buildSnapshot, carryOver, changeFor, parseBandConfig, recordOriginal, serializeSnapshot, type ConfigKind, type WritableValue } from './bandConfig';
 import { nextLive } from './liveBeat';
 import { hrBroadcastKey, parseHrBroadcast, serializeHrBroadcast, type HrBroadcastState } from './hrBroadcast';
+import { clockSyncKey, parseClockSync, serializeClockSync, type ClockSyncRecord } from './bandClock';
 import {
   ALARM_PLAN_KEY,
   DEFAULT_ALARM_PLAN,
@@ -469,6 +475,7 @@ function emptyDevice(): DeviceStatus {
     batteryPack: null,
     band: null,
     hrBroadcast: null,
+    clockSync: null,
   };
 }
 
@@ -518,6 +525,7 @@ export class AppController {
   private batteryPack: BatteryPackState | null = null;
   private bandStatus: BandStatus | null = null;
   private hrBroadcast: HrBroadcastState | null = null;
+  private clockSync: ClockSyncRecord | null = null;
   private backlogPages: number | null = null;
   private lastSyncAt: number | null = null;
   private lastSyncCounts: SyncCounts | null = null;
@@ -651,6 +659,7 @@ export class AppController {
         batteryPack: this.batteryPack,
         band: this.bandStatus,
         hrBroadcast: this.hrBroadcast,
+        clockSync: this.clockSync,
       },
     });
   }
@@ -896,6 +905,7 @@ export class AppController {
     this.batteryPack = null;
     this.bandStatus = null;
     this.hrBroadcast = null;
+    this.clockSync = null;
     this.patchBackup(await loadBackupFacts(store));
     await this.signals.load(store, bleId);
     let armed: ArmedAlarm | null = null;
@@ -905,6 +915,7 @@ export class AppController {
     if (this.deviceRow !== null) {
       await this.loadBandReports(this.deviceRow.id);
       this.hrBroadcast = parseHrBroadcast(await store.getSetting(hrBroadcastKey(this.deviceRow.id)));
+      this.clockSync = parseClockSync(await store.getSetting(clockSyncKey(this.deviceRow.id)));
       armed = parseArmedAlarm(await store.getSetting(armedAlarmKey(this.deviceRow.id)));
       alarmEvents = await recentAlarmEvents(store, this.deviceRow.id);
       ecgRecordings = await listEcgRecordings(store.driver, this.deviceRow.id);
@@ -2008,6 +2019,8 @@ export class AppController {
         this.patchDevice();
       }, true),
     writeConfig: (kind: ConfigKind, key: string, value: WritableValue) => this.onBand((conn) => this.writeConfigOn(conn, kind, key, value), true),
+    syncClock: () => this.onBand((conn) => this.syncClockOn(conn), true),
+    rename: (name: string) => this.onBand((conn) => this.renameOn(conn, name), true),
     restoreConfig: (kind: ConfigKind, key: string) =>
       this.onBand(async (conn) => {
         const state = parseBandConfig(this.deviceRow?.configSnapshot ?? null);
@@ -2016,6 +2029,53 @@ export class AppController {
         await this.writeConfigOn(conn, kind, key, change.original);
       }, true),
   };
+
+  private async syncClockOn(conn: Connection): Promise<void> {
+    const { store } = this.requireApp();
+    let record: ClockSyncRecord;
+    let failure: AppError | null = null;
+    try {
+      const result = await syncBandClock(conn.session, Date.now());
+      record = { at: nowSeconds(), outcome: result.set ? 'set' : 'in-sync', beforeS: result.beforeS, afterS: result.afterS };
+    } catch (error) {
+      if (!(error instanceof ClockSyncError) && !(error instanceof CommandFailedError)) throw error;
+      record = {
+        at: nowSeconds(),
+        outcome: 'failed',
+        beforeS: error instanceof ClockSyncError ? error.beforeS : conn.session.clockOffsetS(),
+        afterS: error instanceof ClockSyncError ? error.afterS : null,
+      };
+      failure = new AppError('error.clockNotSet', undefined, { cause: error });
+    }
+    await store.setSetting(clockSyncKey(conn.deviceId), serializeClockSync(record));
+    this.clockSync = record;
+    this.patchDevice();
+    if (failure !== null) throw failure;
+  }
+
+  private async renameOn(conn: Connection, name: string): Promise<void> {
+    const wanted = name.trim();
+    let after: string;
+    try {
+      after = (await renameBand(conn.session, wanted, { confirmDangerous: commandName(Command.SET_ADVERTISING_NAME) })).after;
+    } catch (error) {
+      if (error instanceof RangeError) throw new AppError('error.renameInvalid', undefined, { cause: error });
+      if (error instanceof RenameError || error instanceof CommandFailedError) throw new AppError('error.renameNotApplied', undefined, { cause: error });
+      throw error;
+    }
+    const row = this.deviceRow;
+    if (row === null) return;
+    this.deviceRow = await this.requireApp().store.upsertDevice({
+      bleId: row.bleId,
+      name: after,
+      model: row.model,
+      firmware: row.firmware,
+      serial: row.serial,
+      ownerSince: row.ownerSince,
+      configSnapshot: row.configSnapshot,
+    });
+    this.patchDevice();
+  }
 
   private async writeConfigOn(conn: Connection, kind: ConfigKind, key: string, value: WritableValue): Promise<void> {
     const state = parseBandConfig(this.deviceRow?.configSnapshot ?? null);

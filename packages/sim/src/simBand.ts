@@ -17,6 +17,9 @@ import {
   MAX_HAPTIC_LOOPS,
   parseFirmware,
   toHex,
+  utf8Bytes,
+  utf8Text,
+  ADVERTISING_NAME_MAX_BYTES,
 } from '@openhoop/protocol';
 import type { FirmwareVersion } from '@openhoop/protocol';
 import { simulateSecond } from './physiology';
@@ -48,6 +51,7 @@ export interface SimOptions {
   rawUnsupported?: boolean;
   rawRefuse?: readonly number[];
   rawIntervalMs?: number;
+  highFreqUnsupported?: boolean;
 }
 
 export interface WireEntry {
@@ -73,6 +77,7 @@ const IMU_PER_SECOND = 100;
 const OPTICAL_PER_SECOND = 25;
 const DEFAULT_WIRE_CAP = 5000;
 const DEFAULT_FIRMWARE = '50.38.1.0';
+const DEFAULT_NAME = 'WHOOP SIM';
 
 const FEATURE_FLAGS: readonly (readonly [string, string])[] = [
   ['enable_r22_packets', '2'],
@@ -193,6 +198,12 @@ export class SimBand implements Transport {
   hapticsPlayed = 0;
   alarmsRun = 0;
   hrProfileOn = true;
+  advertisingName = DEFAULT_NAME;
+  readonly clockSets: number[] = [];
+  highFreqSync = false;
+  highFreqEnters = 0;
+  highFreqExits = 0;
+  realtimeStepsOn = false;
   readonly alarms = new Map<number, number>();
   ecgFramesSent = 0;
   ecgWrist: number | null = null;
@@ -209,7 +220,8 @@ export class SimBand implements Transport {
   private readonly now: () => number;
   private readonly locked: boolean;
   private readonly bondRefused: boolean;
-  private readonly clockOffsetS: number;
+  private clockOffsetS: number;
+  private readonly highFreqUnsupported: boolean;
   private readonly mtu: number;
   private readonly chunkPages: number;
   private readonly liveIntervalMs: number;
@@ -267,6 +279,7 @@ export class SimBand implements Transport {
     this.locked = opts.locked === true;
     this.bondRefused = opts.bondRefused === true;
     this.clockOffsetS = opts.clockOffsetS ?? 0;
+    this.highFreqUnsupported = opts.highFreqUnsupported === true;
     this.mtu = opts.mtu ?? DEFAULT_MTU;
     if (this.mtu - 3 < 1) throw new RangeError('mtu too small');
     this.chunkPages =
@@ -292,7 +305,7 @@ export class SimBand implements Transport {
   }
 
   async scan(_timeoutMs: number): Promise<DiscoveredDevice[]> {
-    return [{ id: this.deviceId, name: 'WHOOP SIM', rssi: -48 }];
+    return [{ id: this.deviceId, name: this.advertisingName, rssi: -48 }];
   }
 
   async connect(id: string): Promise<void> {
@@ -598,6 +611,22 @@ export class SimBand implements Transport {
       case Command.GET_CLOCK:
         this.reply(command, seq, SUCCESS, concat(Uint8Array.of(1), u32(this.bandNow()), new Uint8Array(2)));
         return;
+      case Command.GET_CLOCK_DEPRECATED:
+        this.reply(command, seq, SUCCESS, concat(u32(this.bandNow()), new Uint8Array(2)));
+        return;
+      case Command.GET_ADVERTISING_NAME: {
+        const name = utf8Bytes(this.advertisingName);
+        this.reply(command, seq, SUCCESS, concat(Uint8Array.of(1, name.length), name));
+        return;
+      }
+      case Command.ENTER_HIGH_FREQ_SYNC:
+      case Command.EXIT_HIGH_FREQ_SYNC:
+        this.highFreqSwitch(command, seq);
+        return;
+      case Command.TOGGLE_REALTIME_STEPS:
+        this.realtimeStepsOn = args[0] === 1;
+        this.reply(command, seq, SUCCESS);
+        return;
       case Command.SEND_HISTORICAL_DATA:
         this.reply(command, seq, SUCCESS);
         this.startHistory();
@@ -716,6 +745,18 @@ export class SimBand implements Transport {
       case Command.TOGGLE_LABRADOR_DATA_GENERATION:
         this.writesReceived += 1;
         this.ecgGeneration(command, seq, args[1] ?? 0);
+        return true;
+      case Command.SET_CLOCK_DEPRECATED:
+        this.writesReceived += 1;
+        this.setClock(command, seq, args.length >= 8 ? new DataView(args.buffer, args.byteOffset, args.byteLength).getInt32(0, true) : null);
+        return true;
+      case Command.SET_CLOCK:
+        this.writesReceived += 1;
+        this.setClock(command, seq, args.length >= 7 && args[0] === 1 ? new DataView(args.buffer, args.byteOffset, args.byteLength).getInt32(1, true) : null);
+        return true;
+      case Command.SET_ADVERTISING_NAME:
+        this.dangerousReceived += 1;
+        this.setName(command, seq, args);
         return true;
       case Command.SET_FF_VALUE:
         this.dangerousReceived += 1;
@@ -876,6 +917,39 @@ export class SimBand implements Transport {
       return;
     }
     entry[1] = value;
+    this.reply(command, seq, SUCCESS);
+  }
+
+  private setClock(command: number, seq: number, unixS: number | null): void {
+    if (unixS === null || unixS <= 0) {
+      this.reply(command, seq, FAILURE);
+      return;
+    }
+    this.clockSets.push(unixS);
+    this.clockOffsetS = unixS - Math.floor(this.now());
+    this.reply(command, seq, SUCCESS);
+  }
+
+  private setName(command: number, seq: number, args: Uint8Array): void {
+    const length = args[1] ?? 0;
+    const text = args[0] === 1 && length >= 1 && length <= ADVERTISING_NAME_MAX_BYTES && args.length >= 2 + length ? utf8Text(args.subarray(2, 2 + length)) : null;
+    if (text === null) {
+      this.reply(command, seq, FAILURE);
+      return;
+    }
+    this.advertisingName = text;
+    this.reply(command, seq, SUCCESS);
+  }
+
+  private highFreqSwitch(command: number, seq: number): void {
+    if (this.highFreqUnsupported) {
+      this.reply(command, seq, UNSUPPORTED);
+      return;
+    }
+    const on = command === Command.ENTER_HIGH_FREQ_SYNC;
+    if (on) this.highFreqEnters += 1;
+    else this.highFreqExits += 1;
+    this.highFreqSync = on;
     this.reply(command, seq, SUCCESS);
   }
 
