@@ -53,7 +53,7 @@ export default function SleepScreen() {
         </View>
       }>
       {!isDay ? (
-        <SleepRangeView days={days} window={rangeWindow(view.day, range)} range={range} />
+        <SleepRangeView days={days} window={rangeWindow(view.day, range, days[0]?.day ?? null)} range={range} />
       ) : day !== undefined ? (
         <SleepDayView days={days} index={index} day={day} />
       ) : (

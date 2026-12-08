@@ -10,11 +10,13 @@ jest.mock('expo-notifications', () => ({
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   cancelAllScheduledNotificationsAsync: jest.fn(async () => undefined),
   clearLastNotificationResponseAsync: jest.fn(async () => undefined),
+  dismissNotificationAsync: jest.fn(async () => undefined),
   getAllScheduledNotificationsAsync: jest.fn(async () => [{ identifier: 'digest:2026-11-26' }]),
   getLastNotificationResponseAsync: jest.fn(async () => null),
   getPermissionsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(async () => 'id'),
+  setNotificationCategoryAsync: jest.fn(async () => null),
   setNotificationChannelAsync: jest.fn(async () => null),
   setNotificationHandler: jest.fn(),
 }));
@@ -63,6 +65,46 @@ describe('expo notifier', () => {
     expect(second?.identifier).toBe('sync:1');
     expect(second?.trigger === null || (second?.trigger !== undefined && !('type' in second.trigger))).toBe(true);
     expect(mocked.setNotificationHandler).toHaveBeenCalled();
+  });
+
+  it('gives the low battery reminder its two buttons', async () => {
+    const now = Date.UTC(2026, 10, 25, 12);
+    await expoNotifier.replaceAll(
+      [
+        { id: 'battery:1', kind: 'lowBattery', at: now - 1, title: 'Low', body: 'Charge', actions: { open: 'Open Band', later: 'Not now' } },
+        { id: 'sync:1', kind: 'syncFailed', at: now - 1, title: 'Sync failed', body: 'Try again' },
+      ],
+      'Alerts',
+      now,
+    );
+    expect(mocked.setNotificationCategoryAsync).toHaveBeenCalledTimes(1);
+    const [category, actions] = mocked.setNotificationCategoryAsync.mock.calls[0] ?? [];
+    expect(actions?.map((action) => [action.identifier, action.buttonTitle, action.options?.opensAppToForeground])).toEqual([
+      ['open', 'Open Band', true],
+      ['later', 'Not now', false],
+    ]);
+    const [battery, sync] = mocked.scheduleNotificationAsync.mock.calls.map((call) => call[0]);
+    expect(battery?.content.categoryIdentifier).toBe(category);
+    expect(sync?.content.categoryIdentifier).toBeUndefined();
+  });
+
+  it('dismisses the reminder on Not now without opening the app', async () => {
+    mocked.getLastNotificationResponseAsync.mockResolvedValueOnce({ ...response({ kind: 'lowBattery' }), actionIdentifier: 'later' });
+    const listener = jest.fn();
+    const stop = expoNotifier.onOpened(listener);
+    await waitForCalls(() => mocked.dismissNotificationAsync.mock.calls.length > 0);
+    expect(mocked.dismissNotificationAsync).toHaveBeenCalledWith('sync:1');
+    expect(listener).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('opens the band page on Open Band', async () => {
+    mocked.getLastNotificationResponseAsync.mockResolvedValueOnce({ ...response({ kind: 'lowBattery' }), actionIdentifier: 'open' });
+    const listener = jest.fn();
+    const stop = expoNotifier.onOpened(listener);
+    await waitForCalls(() => listener.mock.calls.length > 0);
+    expect(listener).toHaveBeenCalledWith({ kind: 'lowBattery', id: 'sync:1' });
+    stop();
   });
 
   it('reports which alerts the phone still has scheduled', async () => {

@@ -3,11 +3,20 @@ import { translate } from '@/i18n';
 
 import { formatNumber } from './format';
 import { formatLoad } from './loadDisplay';
-import type { AlertPayload } from './notificationPlan';
+import { BATTERY_SILENCE_MS, type AlertPayload } from './notificationPlan';
 
 export interface AlertText {
   title: string;
   body: string;
+}
+
+export interface AlertActions {
+  actions?: { open: string; later: string };
+}
+
+export function alertActions(language: Language, alert: AlertPayload): AlertActions {
+  if (alert.kind !== 'lowBattery') return {};
+  return { actions: { open: translate(language, 'notif.lowBattery.open'), later: translate(language, 'notif.lowBattery.later') } };
 }
 
 export function alertText(language: Language, alert: AlertPayload): AlertText {
@@ -26,6 +35,9 @@ export function alertText(language: Language, alert: AlertPayload): AlertText {
   }
   if (alert.kind === 'dataAtRisk') {
     return { title: translate(language, 'notif.dataAtRisk.title'), body: translate(language, 'notif.dataAtRisk.body', { days: alert.days }) };
+  }
+  if (alert.kind === 'lowBattery') {
+    return { title: translate(language, 'notif.lowBattery.title'), body: translate(language, 'notif.lowBattery.body', { percent: alert.percent, hours: alert.hours ?? BATTERY_SILENCE_MS / 3_600_000 }) };
   }
   if (alert.kind === 'stepsGoal') {
     return {

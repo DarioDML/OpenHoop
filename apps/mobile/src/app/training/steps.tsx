@@ -245,6 +245,11 @@ export default function StepsScreen() {
             formatTick={(v) => fmt(v)}
             startLabel={formatShortDay(shown[0]?.day ?? '', language)}
             endLabel={formatShortDay(shown[shown.length - 1]?.day ?? '', language)}
+            scrubLabel={(i) => {
+              const date = formatShortDay(shown[i]?.day ?? '', language);
+              const steps = shown[i]?.steps ?? null;
+              return steps === null ? t('trends.scrubNone', { day: date }) : t('trends.scrubValue', { day: date, value: fmt(steps) });
+            }}
           />
         )}
         {fromHc > 0 ? (

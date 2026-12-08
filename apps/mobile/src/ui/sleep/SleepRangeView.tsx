@@ -5,10 +5,11 @@ import { View } from 'react-native';
 import { formatHm } from '@/data/dailyDerived';
 import { RESTORATIVE_TYPICAL, contributorStatus, rangeFlag, sleepTrendStats, type ContributorStatus } from '@/data/sleepDerived';
 import { termName } from '@/data/terms';
-import { rangeWindow, spanDays, stepDay, type RangeKey, type RangeWindow } from '@/data/viewRange';
+import { hasPreviousRange, rangeWindow, spanDays, stepDay, type RangeKey, type RangeWindow } from '@/data/viewRange';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
+import { HoldHint } from '@/ui/HoldHint';
 import type { ChipTone } from '@/ui/Chip';
 import { TrendCard } from '@/ui/daily/charts';
 import { MetricTile } from '@/ui/MetricTile';
@@ -19,12 +20,14 @@ import { spacing, useTheme } from '@/ui/theme';
 
 import { SleepAsideRows } from '../setAside/SetAsideRows';
 import { BedWakeChart } from './BedWakeChart';
+import { RestorativeTrend } from './RestorativeTrend';
 
 export function sliceWindow(days: readonly DayRecord[], window: RangeWindow): DayRecord[] {
   return days.filter((d) => d.day >= window.from && d.day <= window.to);
 }
 
 function previousCount(days: readonly DayRecord[], window: RangeWindow, range: RangeKey): number {
+  if (!hasPreviousRange(range)) return 0;
   const before = rangeWindow(stepDay(window.to, range, -1), range);
   return sliceWindow(days, before).length;
 }
@@ -125,8 +128,10 @@ export function SleepRangeView({ days, window, range }: { days: readonly DayReco
       <AppText variant="section" accessibilityRole="header">
         {t('sleepTrends.more')}
       </AppText>
+      <HoldHint testID="sleep-hold-hint" />
       <TrendCard testID="asleep" title={termName('asleep', t)} slice={slice} pick={(d) => (d.sleep.asleepS === null ? null : d.sleep.asleepS / 3600)} decimals={1} minSpan={2} color={colors.metric.sleep} unit="h" />
       <StageTrend slice={slice} />
+      <RestorativeTrend slice={slice} />
       <TrendCard testID="consistency" title={termName('consistency', t)} slice={slice} pick={(d) => d.sleep.consistency.value} decimals={0} minSpan={10} color={colors.metric.sleep} unit="%" />
       <TrendCard testID="debt" title={termName('sleepDebt', t)} slice={slice} pick={(d) => (d.sleep.debt.value === null ? null : d.sleep.debt.value / 3600)} decimals={1} minSpan={1} color={colors.metric.sleep} unit="h" />
     </View>
