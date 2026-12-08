@@ -83,6 +83,7 @@ function inputs(overrides: Partial<DayInputs>): DayInputs {
     periods: [],
     stageEpochs: [],
     wear: [],
+    activities: [],
     history: [],
     existing: null,
     profile: PROFILE,

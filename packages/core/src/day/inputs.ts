@@ -1,4 +1,4 @@
-import type { Calibration, Night, Profile, Sample } from '@openhoop/analytics';
+import type { Calibration, Interval, Night, Profile, Sample } from '@openhoop/analytics';
 import type { ActiveVersions, CandidateMetric, Features, Slots } from '../candidates/index';
 import type { MergedSleepPeriod } from '../sleepEdits';
 import type { DayRecord, SleepPeriodRecord, StageEpochRow } from '../store/types';
@@ -29,6 +29,7 @@ export interface DayInputs {
   periods: readonly SleepPeriodRecord[];
   stageEpochs: readonly StageEpochRow[];
   wear: readonly WearChange[];
+  activities: readonly Interval[];
   history: readonly DayRecord[];
   existing: DayRecord | null;
   profile: Profile;

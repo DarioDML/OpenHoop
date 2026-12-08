@@ -119,7 +119,8 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
     return stored !== null && stored.algo === ALGO.stress ? stored.windows : [];
   });
   const plausible = workouts.filter((w) => spanProblem(w.start, w.end) === null);
-  const stress = dayStress(samples, { start, end, workouts: plausible, sleep: sleepSpans, activeThresholdBpm: activeThresholdBpm(rest, maxHr) }, stressHistory);
+  const exercise = [...plausible, ...d.activities];
+  const stress = dayStress(samples, { start, end, workouts: exercise, sleep: sleepSpans, activeThresholdBpm: activeThresholdBpm(rest, maxHr) }, stressHistory);
 
   return {
     load,

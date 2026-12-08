@@ -4,16 +4,20 @@ import {
   DEFAULT_CALIBRATION,
   PLAUSIBLE_HR_MAX_BPM,
   PLAUSIBLE_HR_MIN_BPM,
+  STRESS_POST_WORKOUT_S,
   classifyStages,
   groupNights,
+  spanProblem,
   sleepPeriods,
   withBedTime,
   withStillLeadIn,
   withoutAwakeTails,
 } from '@openhoop/analytics';
-import type { Calibration, Night, Profile, Sample, SleepPeriod } from '@openhoop/analytics';
+import type { Calibration, Interval, Night, Profile, Sample, SleepPeriod } from '@openhoop/analytics';
 import { FrameError, decodeFrame } from '@openhoop/protocol';
 import type { Packet } from '@openhoop/protocol';
+import { bindActivityStore } from './activities';
+import { finishedSessionSpans } from './strength';
 import { loadAlgoChoices } from './algoChoices';
 import type { AlgoChoices } from './algoChoices';
 import { SLOTS, activeVersions } from './candidates/index';
@@ -91,6 +95,7 @@ interface Context {
   mains: Map<number, Night<MergedSleepPeriod> | null>;
   blocks: Map<number, Block>;
   wear: WearChange[];
+  activities: Interval[];
 }
 
 interface Block {
@@ -366,6 +371,7 @@ async function computeDay(
     periods: periodRecords,
     stageEpochs: stages.epochs,
     wear: ctx.wear,
+    activities: ctx.activities.filter((a) => a.end + STRESS_POST_WORKOUT_S >= start && a.start < end),
     history,
     existing: await ctx.store.getDay(ctx.deviceId, key),
     profile: ctx.profile,
@@ -414,6 +420,12 @@ async function computeDay(
   return { record, stages: stages.epochs };
 }
 
+async function loggedActivities(store: Store, deviceId: number): Promise<Interval[]> {
+  const activities = (await bindActivityStore(store.driver).list(deviceId)).filter((a) => a.deletedAt === null);
+  const sessions = await finishedSessionSpans(store.driver);
+  return [...activities, ...sessions].filter((a) => spanProblem(a.start, a.end) === null).map((a) => ({ start: a.start, end: a.end }));
+}
+
 async function firstAffectedDay(ctx: Context, from: number): Promise<number | null> {
   const lastIndex = localDayIndex(ctx.last, ctx.tz) + 1;
   for (let index = localDayIndex(from, ctx.tz) - 1; index <= lastIndex; index++) {
@@ -449,6 +461,7 @@ async function runDays(
     mains: new Map(),
     blocks: new Map(),
     wear: await loadWearChanges(store, deviceId),
+    activities: await loggedActivities(store, deviceId),
   };
   const slots = opts.slots ?? SLOTS;
   const versions = activeVersions(slots, opts.choices ?? (await loadAlgoChoices(store, slots)));
