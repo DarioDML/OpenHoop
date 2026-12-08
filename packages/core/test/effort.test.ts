@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ALGO, CANDIDATE_ALGO, DEFAULT_CALIBRATION, STRESS_POST_WORKOUT_S, STRESS_WINDOW_S, sumFromLoad } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, DEFAULT_CALIBRATION, STRESS_POST_WORKOUT_S, STRESS_WINDOW_S, loadFromSum, sigmoidLoadFromDose, sumFromLoad } from '@openhoop/analytics';
 import type { Interval, Profile, Sample, StressWindow } from '@openhoop/analytics';
 import { DAY_RECORD_VERSION, SLOTS, activeVersions, addStrengthSet, bindActivityStore, finishStrengthSession, openStore, recomputeDays, startStrengthSession } from '../src/index';
 import type { DayRecord, DeviceRow, Store } from '../src/index';
 import { effortValues } from '../src/day/effort';
+import { shadowCollector } from '../src/day/shadow';
 import type { DayInputs } from '../src/day/inputs';
 import { blankDay, dayKeyAt, dayStartAt } from './dayFactory';
 import { TZ_S, simulateDays } from './sampleFactory';
@@ -77,6 +78,36 @@ describe('effort stage', () => {
     expect(part.loadDose?.value).toBeCloseTo(sumFromLoad(part.load.value ?? 0), 6);
     expect(part.loadDose?.algo).toBe(ALGO.load);
     expect(part.loadMaxHr).toEqual({ value: 190, reason: null, coverage: null, algo: ALGO.maxHr });
+  });
+
+  it('works out Load with the sigmoid curve when it is chosen, keeping the dose on the default scale', () => {
+    const samples = day([calm(36_000), { seconds: 3_600, hr: 160, spm: 160, motion: 0.4 }, calm(3_600)]);
+    const current = effortValues(inputs({ samples }), null);
+    const versions = activeVersions(SLOTS, { load: CANDIDATE_ALGO.load });
+    const sigmoid = effortValues(inputs({ samples, versions }), null);
+    expect(current.load.algo).toBe(ALGO.load);
+    expect(sigmoid.load.algo).toBe(CANDIDATE_ALGO.load);
+    expect(sigmoid.load.value).not.toBeNull();
+    expect(sigmoid.load.value).not.toBeCloseTo(current.load.value ?? 0, 3);
+    expect(sigmoid.loadDose?.algo).toBe(CANDIDATE_ALGO.load);
+    expect(loadFromSum(sigmoid.loadDose?.value ?? 0)).toBeCloseTo(sigmoid.load.value ?? 0, 6);
+  });
+
+  it('gives a sigmoid Load so far on a short day', () => {
+    const versions = activeVersions(SLOTS, { load: CANDIDATE_ALGO.load });
+    const part = effortValues(inputs({ samples: day([calm(6_000), { seconds: 1_800, hr: 170, spm: 160, motion: 0.4 }]), versions }), null);
+    expect(part.load.value).toBeNull();
+    expect(part.loadSoFar).not.toBeNull();
+    expect(part.loadSoFar).toBeGreaterThan(0);
+    expect(part.loadSoFar).toBeLessThan(sigmoidLoadFromDose(1));
+  });
+
+  it('reports both Load curves to the preview', () => {
+    const shadow = shadowCollector();
+    effortValues(inputs({ samples: day([calm(36_000), { seconds: 3_600, hr: 160, spm: 160, motion: 0.4 }]), shadow: shadow.sink }), null);
+    const algos = (shadow.values().load ?? []).map((v) => v.algo);
+    expect(algos).toEqual([ALGO.load, CANDIDATE_ALGO.load]);
+    expect((shadow.values().load ?? []).every((v) => v.value !== null)).toBe(true);
   });
 
   it('labels the maximum heart rate with the chosen version', () => {

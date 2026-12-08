@@ -101,6 +101,7 @@ export function vendorValue(metric: CandidateMetric, day: DayRecord, vendor: Ven
     case 'sleepScore':
       return pairedSleep(day, vendor.sleeps)?.performancePct ?? null;
     case 'maxHr':
+    case 'load':
       return pairedCycle(day, vendor.cycles)?.dayStrain ?? null;
     case 'skinTemp':
       return null;

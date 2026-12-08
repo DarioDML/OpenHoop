@@ -79,6 +79,7 @@ export const CANDIDATE_ALGO = {
   readinessMapped: 'readiness.rec-rhr@3',
   sleepScore: 'sleep.score@2',
   maxHr: 'hrmax.observed60s@1',
+  load: 'load.sigmoid@1',
 } as const;
 
 export type AlgoId = (typeof ALGO)[keyof typeof ALGO];

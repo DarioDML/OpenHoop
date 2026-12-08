@@ -10,6 +10,7 @@ import {
   alternativesOf,
   clearRecompute,
   loadAlgoChoices,
+  loadAlgoFor,
   markRecompute,
   openStore,
   parseAlgoChoices,
@@ -105,6 +106,11 @@ describe('algo choices', () => {
       for (const algo of alternativesOf(SLOTS, metric)) expect(Object.values(CANDIDATE_ALGO)).toContain(algo);
     }
     expect(alternativesOf(SLOTS, 'maxHr')).toEqual([CANDIDATE_ALGO.maxHr]);
+    expect(SLOTS.load.current.algo).toBe(ALGO.load);
+    expect(alternativesOf(SLOTS, 'load')).toEqual([CANDIDATE_ALGO.load]);
+    expect(loadAlgoFor({})).toBe(ALGO.load);
+    expect(loadAlgoFor({ load: CANDIDATE_ALGO.load })).toBe(CANDIDATE_ALGO.load);
+    expect(loadAlgoFor({ load: 'load.gone@4' })).toBe(ALGO.load);
     expect(alternativesOf(FAKE, 'hrv')).toEqual(['hrv.fake@9']);
   });
 

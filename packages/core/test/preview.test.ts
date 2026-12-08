@@ -32,6 +32,7 @@ const ACTIVE: ActiveAlgos = {
   readiness: ALGO.readiness,
   sleepScore: ALGO.sleepScore,
   maxHr: ALGO.maxHr,
+  load: ALGO.load,
 };
 
 function value(algo: string, v: number | null): ShadowValue {

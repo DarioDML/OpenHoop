@@ -668,6 +668,8 @@
   "calc.temp.night-mean@1.line": "Compares last night's skin temperature with the average of your last 14 nights.",
   "calc.sleep.score@1.line": "Compares the sleep you got with the sleep you needed, and how regular your nights are.",
   "calc.hrmax.profile@1.line": "Works out Load with the maximum heart rate from your profile, or 208 − 0.7 × your age when that is empty.",
+  "calc.metric.maxHr": "Maximum heart rate for Load",
+  "calc.load.dse-hrr@1.line": "Gives each minute more weight the higher your heart rate climbs into its reserve, and adds the minutes up for the day.",
   "calc.screen.title": "Calculation",
   "calc.screen.heading": "Choose how {metric} is worked out",
   "calc.screen.nowUsing": "Now using: {name}",

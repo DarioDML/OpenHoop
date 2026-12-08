@@ -2,6 +2,8 @@ import type { Profile } from '@openhoop/analytics';
 import type { AlgoChoices } from '../algoChoices';
 import { HRV_SLOT } from './hrv';
 import type { HrvSlot } from './hrv';
+import { LOAD_SLOT } from './load';
+import type { LoadSlot } from './load';
 import { MAX_HR_SLOT } from './maxHr';
 import type { MaxHrSlot } from './maxHr';
 import { READINESS_SLOT } from './readiness';
@@ -24,6 +26,7 @@ export * from './skinTemp';
 export * from './readiness';
 export * from './sleepScore';
 export * from './maxHr';
+export * from './load';
 
 export interface Slots {
   hrv: HrvSlot;
@@ -33,6 +36,7 @@ export interface Slots {
   readiness: ReadinessSlot;
   sleepScore: SleepScoreSlot;
   maxHr: MaxHrSlot;
+  load: LoadSlot;
 }
 
 export const SLOTS: Slots = {
@@ -43,6 +47,7 @@ export const SLOTS: Slots = {
   readiness: READINESS_SLOT,
   sleepScore: SLEEP_SCORE_SLOT,
   maxHr: MAX_HR_SLOT,
+  load: LOAD_SLOT,
 };
 
 export type ActiveVersions = { [K in keyof Slots]: Slots[K]['current'] };
@@ -60,6 +65,7 @@ export function activeVersions(slots: Slots, choices: AlgoChoices): ActiveVersio
     readiness: choose(slots.readiness, choices.readiness),
     sleepScore: choose(slots.sleepScore, choices.sleepScore),
     maxHr: choose(slots.maxHr, choices.maxHr),
+    load: choose(slots.load, choices.load),
   };
 }
 
@@ -69,6 +75,10 @@ export function alternativesOf(slots: Slots, metric: CandidateMetric): readonly 
 
 export function maxHrFor(profile: Profile, year: number, choices: AlgoChoices, slots: Slots = SLOTS): number {
   return choose(slots.maxHr, choices.maxHr).run({ profile, year });
+}
+
+export function loadAlgoFor(choices: AlgoChoices, slots: Slots = SLOTS): string {
+  return choose(slots.load, choices.load).algo;
 }
 
 export function firstDiffers(slots: Slots, metric: CandidateMetric, algo: string): FirstDiffers {
