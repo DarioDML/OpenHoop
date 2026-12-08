@@ -49,6 +49,19 @@ export function digestFacts(days: readonly DayRecord[], now: Date, lastSyncAt: n
   };
 }
 
+export function maskDigest(alert: AlertPayload, hidden: readonly StealthMetric[]): AlertPayload {
+  if (alert.kind !== 'digest') return alert;
+  const masked = hidden.filter((metric) => metric === 'readiness' || metric === 'sleepScore' || metric === 'load');
+  if (masked.length === 0) return alert;
+  return {
+    ...alert,
+    readiness: masked.includes('readiness') ? null : alert.readiness,
+    sleepScore: masked.includes('sleepScore') ? null : alert.sleepScore,
+    load: masked.includes('load') ? null : alert.load,
+    hidden: true,
+  };
+}
+
 export const GOAL_KINDS = ['load', 'sleep', 'strength'] as const;
 export type GoalKind = (typeof GOAL_KINDS)[number];
 

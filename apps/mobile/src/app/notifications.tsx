@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
+import { hiddenMetrics } from '@/data/stealth';
 import type { Language } from '@/data/types';
 import { useOpenAlert } from '@/data/useOpenAlert';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatClock } from '@/lib/format';
-import { localDay, type AlertKind, type InboxEntry } from '@/lib/notificationPlan';
+import { localDay, maskDigest, type AlertKind, type InboxEntry } from '@/lib/notificationPlan';
 import { alertText } from '@/lib/notificationText';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -56,7 +57,8 @@ function stamp(at: number, today: boolean, language: Language): string {
 function InboxRow({ entry, today, first, onOpen }: { entry: InboxEntry; today: boolean; first: boolean; onOpen: (entry: InboxEntry) => void }) {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const text = alertText(language, entry);
+  const { userData } = useAppData();
+  const text = alertText(language, maskDigest(entry, hiddenMetrics(userData.stealthMode)));
   return (
     <Pressable
       testID={`inbox-${entry.id}`}

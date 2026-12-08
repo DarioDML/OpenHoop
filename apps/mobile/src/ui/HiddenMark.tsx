@@ -27,7 +27,7 @@ export function HiddenMark({ size = 'ring', testID }: Props): ReactElement {
   return (
     <View testID={testID} style={{ flexDirection: inline ? 'row' : 'column', alignItems: 'center', gap: inline ? 6 : 4 }}>
       <Icon name="eye" color={colors.textMuted} size={size === 'large' ? 28 : inline ? 16 : 20} />
-      <AppText variant={size === 'large' ? 'bodyStrong' : 'label'} muted numberOfLines={1} maxFontSizeMultiplier={1.2}>
+      <AppText variant={size === 'large' ? 'bodyStrong' : 'label'} muted numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
         {t('stealth.hiddenShort')}
       </AppText>
     </View>

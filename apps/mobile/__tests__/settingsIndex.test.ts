@@ -95,7 +95,7 @@ const tNl: TFunction = (key, params) => translate('nl', key, params);
 
 describe('settings index', () => {
   it('covers every setting and action of checklist section 4', () => {
-    expect(SETTINGS_CHECKLIST.map(([row]) => row)).toEqual(Array.from({ length: 78 }, (_, i) => i + 1));
+    expect(SETTINGS_CHECKLIST.map(([row]) => row)).toEqual(Array.from({ length: 79 }, (_, i) => i + 1));
     const ids = new Set(SETTINGS.map((setting) => setting.id));
     const missing = SETTINGS_CHECKLIST.filter(([, id]) => !ids.has(id));
     expect(missing).toEqual([]);

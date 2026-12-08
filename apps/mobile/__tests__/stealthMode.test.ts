@@ -4,7 +4,7 @@ import { parseNotificationState, serializeNotificationState } from '@/data/notif
 import { defaultStealthMode, hiddenMetrics, isHidden, parseStealthMode, withMetricHidden, withStealthEnabled } from '@/data/stealth';
 import { defaultUserData, parseUserData, serializeUserData } from '@/data/userData';
 import { translate } from '@/i18n';
-import { digestFacts } from '@/lib/notificationPlan';
+import { digestFacts, maskDigest } from '@/lib/notificationPlan';
 import { alertText } from '@/lib/notificationText';
 import { briefLines, briefSummary, morningPlan, morningQuestion } from '@/ui/daily/briefText';
 
@@ -76,6 +76,16 @@ describe('stealth mode in the morning digest', () => {
     if (shown === null || masked === null) throw new Error('expected digest facts');
     expect(masked).toEqual({ readiness: shown.readiness, sleepScore: shown.sleepScore, load: null, hidden: true });
     expect(digestFacts(days, now, null, ['stress'])(day)).toEqual(shown);
+  });
+
+  it('masks a digest that already reached the inbox before stealth was turned on', () => {
+    const past = { kind: 'digest' as const, day, readiness: 71, sleepScore: 82, load: 40 };
+    expect(maskDigest(past, [])).toEqual(past);
+    expect(maskDigest(past, ['stress'])).toEqual(past);
+    expect(maskDigest(past, ['readiness'])).toEqual({ ...past, readiness: null, hidden: true });
+    expect(alertText('en', maskDigest(past, ['readiness', 'sleepScore', 'load'])).body).toBe('Your scores are hidden. Open OpenHoop to see your day.');
+    const other = { kind: 'syncFailed' as const };
+    expect(maskDigest(other, ['readiness'])).toBe(other);
   });
 
   it('keeps the hidden mark on a planned digest after a restart', () => {
