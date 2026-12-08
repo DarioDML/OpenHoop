@@ -627,6 +627,8 @@
   "calc.temp.night-mean@1.line": "Vergelijkt de huidtemperatuur van afgelopen nacht met het gemiddelde van je laatste 14 nachten.",
   "calc.sleep.score@1.line": "Vergelijkt de slaap die je kreeg met de slaap die je nodig had, en hoe regelmatig je nachten zijn.",
   "calc.hrmax.profile@1.line": "Berekent Belasting met de maximale hartslag uit je profiel, of 208 − 0,7 × je leeftijd als die leeg is.",
+  "calc.metric.maxHr": "Maximale hartslag voor Belasting",
+  "calc.load.dse-hrr@1.line": "Geeft elke minuut meer gewicht naarmate je hartslag hoger in je reserve komt, en telt de minuten van de dag op.",
   "calc.screen.title": "Berekening",
   "calc.screen.heading": "Kies hoe {metric} wordt berekend",
   "calc.screen.nowUsing": "Nu in gebruik: {name}",

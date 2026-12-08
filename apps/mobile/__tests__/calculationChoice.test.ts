@@ -1,4 +1,4 @@
-import { ALGO, succeed } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, succeed } from '@openhoop/analytics';
 import { ALGO_CHOICES_KEY, ALGO_RECOMPUTE_KEY, CANDIDATE_METRICS, SLOTS, alternativesOf, recomputePending } from '@openhoop/core/calculations';
 import type { AlgoChoices, CandidateMetric, PreviewSeries, SettingsStore, Slots } from '@openhoop/core/calculations';
 import type { VendorData } from '@openhoop/core';
@@ -31,6 +31,7 @@ const NONE: Slots = {
   readiness: { ...SLOTS.readiness, candidates: [] },
   sleepScore: { ...SLOTS.sleepScore, candidates: [] },
   maxHr: { ...SLOTS.maxHr, candidates: [] },
+  load: { ...SLOTS.load, candidates: [] },
 };
 const FAKE: Slots = { ...NONE, hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed({ rmssd: 77, rejectedShare: null }, 1, 'hrv.fake@9') }] } };
 
@@ -140,6 +141,10 @@ describe('calculation choice', () => {
     expect(calculationOptions('readiness', {})[0]?.basis).toBe(`basis.${ALGO.readiness}`);
     expect(calculationOptions('maxHr', {})[0]?.basis).toBe(`basis.${ALGO.maxHr}`);
     expect(allTranslations.en[`basis.${ALGO.maxHr}`]).toBe('Tanaka 2001');
+    expect(calculationOptions('load', {}).map((o) => [o.algo, o.name, o.line, o.active])).toEqual([
+      [ALGO.load, 'calc.current.name', `calc.${ALGO.load}.line`, true],
+      [CANDIDATE_ALGO.load, `calc.${CANDIDATE_ALGO.load}.name`, `calc.${CANDIDATE_ALGO.load}.line`, false],
+    ]);
   });
 
   it('names each choice and finds it from an explain term only when it has an alternative', () => {
@@ -150,14 +155,18 @@ describe('calculation choice', () => {
       skinTemp: 'metric.skinTemp',
       readiness: 'score.readiness',
       sleepScore: 'metric.sleepScore',
-      maxHr: 'score.load',
+      maxHr: 'calc.metric.maxHr',
+      load: 'score.load',
     });
     expect(choiceForTerm('hrv', FAKE)).toBe('hrv');
     expect(choiceForTerm('beatQuality', FAKE)).toBe('hrv');
     expect(choiceForTerm('readiness', FAKE)).toBeNull();
     expect(choiceForTerm('spo2', FAKE)).toBeNull();
-    const load: Slots = { ...SLOTS, maxHr: { ...SLOTS.maxHr, candidates: [{ algo: 'hrmax.fake@9', run: () => 180 }] } };
-    expect(choiceForTerm('load', load)).toBe('maxHr');
+    const load: Slots = { ...NONE, maxHr: { ...SLOTS.maxHr, candidates: [{ algo: 'hrmax.fake@9', run: () => 180 }] } };
+    expect(choiceForTerm('loadMaxHr', load)).toBe('maxHr');
+    expect(choiceForTerm('load', load)).toBeNull();
+    expect(choiceForTerm('load')).toBe('load');
+    expect(choiceForTerm('loadDose')).toBe('load');
     expect(choiceForTerm('skinTempChange', { ...SLOTS, skinTemp: { ...SLOTS.skinTemp, candidates: [{ algo: 'temp.fake@9', run: () => 33 }] } })).toBe('skinTemp');
   });
 
@@ -200,7 +209,7 @@ describe('calculation choice', () => {
       [30, 30, 'ready'],
       [90, 40, 'ready'],
     ]);
-    expect(PREVIEW_RESOLUTION).toEqual({ hrv: 1, restingHr: 1, respiratory: 0.1, skinTemp: 0.05, readiness: 1, sleepScore: 1, maxHr: 0.1 });
+    expect(PREVIEW_RESOLUTION).toEqual({ hrv: 1, restingHr: 1, respiratory: 0.1, skinTemp: 0.05, readiness: 1, sleepScore: 1, maxHr: 0.21, load: 0.21 });
   });
 
   it('setAlgoChoice recomputes once and shows recalculating', async () => {

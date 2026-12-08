@@ -25,6 +25,7 @@ function choiceTile(colors: ColorTokens, metric: CandidateMetric): IconTileStyle
     case 'sleepScore':
       return tile(colors, 'moon', 'purple');
     case 'maxHr':
+    case 'load':
       return tile(colors, 'load', 'load');
   }
 }
