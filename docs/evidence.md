@@ -214,3 +214,11 @@ Stored values that cannot be right are set aside, not used: a workout or activit
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design; no study sets these limits | 2026 | not applicable | own design | not applicable | [`plausibility.ts`](../packages/analytics/src/plausibility.ts) | The limits for setting stored values aside: 24 h per workout or activity, 20 h per sleep period, 25 to 230 bpm per heart-rate summary value |
+
+## Band clock and name
+
+OpenHoop sets the band's clock when it reads more than 5 seconds away from the phone's, then reads it back and reports a clock that is still off. The 5 seconds are an owner-supplied constant, not validated: wide enough that the rounding of whole seconds and the time a reply takes never trigger a write, narrow enough that samples stay in the right minute. A band name may hold 1 to 15 UTF-8 bytes, the limit the owner-supplied protocol layout gives; the name is read back after it is sent.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`bandActions.ts`](../packages/core/src/bandActions.ts) | `CLOCK_MAX_DRIFT_S` = 5 s before the band clock is set; the 15-byte name limit |

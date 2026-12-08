@@ -168,6 +168,25 @@ export class Session {
     return this.offsetS;
   }
 
+  async readClockOffset(): Promise<number | null> {
+    const unixS = await this.readBandUnixS();
+    this.offsetS = unixS === null ? null : Math.round(unixS - this.clock.now() / 1000);
+    return this.offsetS;
+  }
+
+  private async readBandUnixS(): Promise<number | null> {
+    try {
+      const reply = await this.send(Command.GET_CLOCK_DEPRECATED);
+      if (reply.clockUnixS !== undefined) return SENTINEL_CLOCKS.includes(reply.clockUnixS) ? null : reply.clockUnixS;
+    } catch (error) {
+      if (!(error instanceof CommandFailedError)) throw error;
+    }
+    const reply = await this.send(Command.GET_HELLO, Uint8Array.of(1));
+    const unixS = reply.hello?.unixS;
+    if (unixS === undefined) throw new CommandFailedError(Command.GET_HELLO, reply.result, 'hello body not decodable');
+    return SENTINEL_CLOCKS.includes(unixS) ? null : unixS;
+  }
+
   get integrityErrors(): number {
     return this.discardedBytes + this.undecodableFrames;
   }
