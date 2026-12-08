@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { ActivityType } from '@/data/activityDerived';
 import { checkFix, haversineM, maxSpeedFor, MAX_ROUTE_POINTS, MAX_SEGMENTS, toPoint, type Fix, type RoutePoint } from '@/data/route';
+import { createRouteKalman, kalmanMotionFor, stepRouteKalman, type RouteKalmanState } from '@/data/routeKalman';
 
 export type GpsState = 'idle' | 'asking' | 'denied' | 'approximate' | 'unavailable' | 'recording' | 'stopped';
 
@@ -31,6 +32,8 @@ export function useRouteRecorder(type: ActivityType) {
   const [state, setState] = useState<GpsState>('idle');
   const [progress, setProgress] = useState<RouteProgress>(EMPTY);
   const points = useRef<RoutePoint[]>([]);
+  const smoothed = useRef<RoutePoint[]>([]);
+  const kalman = useRef<RouteKalmanState>(createRouteKalman(kalmanMotionFor(type)));
   const segment = useRef(0);
   const paused = useRef(false);
   const subscription = useRef<LocationSubscription | null>(null);
@@ -51,12 +54,17 @@ export function useRouteRecorder(type: ActivityType) {
     const fix = toFix(location);
     const list = points.current;
     const last = list[list.length - 1] ?? null;
-    const verdict = fix === null ? 'invalid' : checkFix(last, fix, maxSpeed, segment.current);
+    const verdict = fix === null ? 'invalid' : checkFix(last, fix, maxSpeed, segment.current, Date.now());
     if (fix !== null && verdict === 'ok' && list.length < MAX_ROUTE_POINTS) {
       const point = toPoint(last, fix, segment.current);
       segment.current = point.segment;
       list.push(point);
-      const step = last !== null && last.segment === point.segment ? haversineM(last, point) : 0;
+      const filtered = stepRouteKalman(kalman.current, point);
+      kalman.current = filtered.state;
+      const shown = smoothed.current;
+      const previous = shown[shown.length - 1];
+      shown.push(filtered.point);
+      const step = previous !== undefined && previous.segment === filtered.point.segment ? haversineM(previous, filtered.point) : 0;
       setProgress((p) => ({ count: list.length, distanceM: p.distanceM + step, rejected: p.rejected, accuracyM: fix.accuracyM, version: p.version + 1 }));
     } else if (verdict !== 'still' && verdict !== 'ok') {
       setProgress((p) => ({ ...p, rejected: p.rejected + 1, accuracyM: fix?.accuracyM ?? p.accuracyM }));
@@ -109,5 +117,5 @@ export function useRouteRecorder(type: ActivityType) {
     return [...points.current];
   };
 
-  return { state, progress, points: points.current, start, pause, resume, stop };
+  return { state, progress, smoothedPoints: smoothed.current, start, pause, resume, stop };
 }
