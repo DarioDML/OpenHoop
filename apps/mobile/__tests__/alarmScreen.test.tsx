@@ -167,3 +167,32 @@ describe('Haptic alarm', () => {
     expect(screen.getByTestId('planner-alarm-state').props.children).toBe('Not on the band yet');
   });
 });
+
+describe('Haptic alarm battery notice', () => {
+  const SMART: AlarmPlan = { ...PLAN, mode: 'window', windowMin: 30 };
+
+  it('asks to lift battery optimisation while smart wake is on', async () => {
+    const openBatterySettings = jest.fn(() => true);
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: SMART, batteryOptimised: true }), alarmActions: { ...fixtureAlarmActions(), openBatterySettings } }));
+    expect(screen.getByTestId('alarm-battery')).toBeTruthy();
+    expect(screen.getByText('Battery saving may delay smart wake')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('alarm-battery-open'));
+    expect(openBatterySettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows nothing when the phone leaves the app alone, cannot tell, or the alarm is exact', async () => {
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: SMART, batteryOptimised: false }) }));
+    expect(screen.queryByTestId('alarm-battery')).toBeNull();
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: SMART, batteryOptimised: null }) }));
+    expect(screen.queryByTestId('alarm-battery')).toBeNull();
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: PLAN, batteryOptimised: true }) }));
+    expect(screen.queryByTestId('alarm-battery')).toBeNull();
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: { ...SMART, enabled: false }, batteryOptimised: true }) }));
+    expect(screen.queryByTestId('alarm-battery')).toBeNull();
+  });
+
+  it('reads in Dutch', async () => {
+    await render(withAppData(<HapticAlarmScreen />, 'nl', { alarm: alarm({ plan: SMART, batteryOptimised: true }) }));
+    expect(screen.getByText('Batterijbesparing kan slim wekken vertragen')).toBeTruthy();
+  });
+});

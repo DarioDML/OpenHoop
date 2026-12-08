@@ -65,4 +65,9 @@ describe('smart wake on iOS', () => {
     mockWake.canScheduleExact.mockReturnValueOnce(false);
     expect(smartWakeScheduler.available()).toBe(false);
   });
+
+  it('never reports battery optimisation and opens no setting', () => {
+    expect(smartWakeScheduler.batteryOptimised()).toBeNull();
+    expect(smartWakeScheduler.openBatterySettings()).toBe(false);
+  });
 });

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { MONDAY_FIRST, WINDOW_CHOICES_MIN, confirmedAlarm, nextWakeAt, rangEarly, sameDays, shiftMinutes, toggleDay, type AlarmMode, type AlarmPlan } from '@/data/alarm';
-import { GOAL_WINDOW_S } from '@/data/smartWake';
+import { GOAL_WINDOW_S, goalNeedS } from '@/data/smartWake';
 import { smartWakeAudit } from '@/data/smartWakeLog';
 import { useAppData } from '@/data/context';
 import { formatHm, formatMinutes } from '@/data/dailyDerived';
@@ -88,7 +88,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const [saving, setSaving] = useState(false);
   const [ringing, setRinging] = useState(false);
   const nowS = Math.floor(Date.now() / 1000);
-  const need = tonightNeedS(days, days.length - 1);
+  const need = goalNeedS(tonightNeedS(days, days.length - 1), userData.sleepGoal);
   const shiftPlan = userData.jetLagShiftAlarm ? userData.jetLagPlan : null;
   const overrides = useMemo(() => (shiftPlan === null ? [] : jetLagWakeOverrides(shiftPlan)), [shiftPlan]);
 
@@ -322,6 +322,25 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
           </AppText>
         ) : null}
       </View>
+
+      {draft.enabled && mode !== 'exact' && alarm.batteryOptimised === true ? (
+        <Card tone="warning" testID="alarm-battery" style={{ gap: spacing.sm }}>
+          <AppText variant="bodyStrong">{t('alarm.battery.title')}</AppText>
+          <AppText variant="label" muted>
+            {t('alarm.battery.body')}
+          </AppText>
+          {alarmActions.openBatterySettings === undefined ? null : (
+            <Button
+              label={t('alarm.battery.open')}
+              variant="secondary"
+              compact
+              onPress={() => void alarmActions.openBatterySettings?.()}
+              testID="alarm-battery-open"
+              style={{ alignSelf: 'flex-start' }}
+            />
+          )}
+        </Card>
+      ) : null}
 
       <Callout title={t('alarm.howTitle')} body={t('alarm.howBody')} />
     </View>
