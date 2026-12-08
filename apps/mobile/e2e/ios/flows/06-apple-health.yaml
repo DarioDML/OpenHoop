@@ -17,13 +17,14 @@ appId: app.openhoop.mobile
       - runFlow:
           when:
             notVisible:
-              id: hc-toggle-heartRate
+              id: hc-status-card
           commands:
             - tapOn:
                 id: setting-row-appleHealth
-      - extendedWaitUntil:
-          visible:
-            id: hc-toggle-heartRate
+      - scrollUntilVisible:
+          element:
+            id: hc-status-card
+          direction: DOWN
           timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: 060-apple-health
