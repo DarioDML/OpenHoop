@@ -2264,51 +2264,54 @@ export class AppController {
     return run;
   }
 
-  private importActivities = (entries: HcImportedExercise[]): Promise<{ externalId: string; activityId: number }[]> =>
-    this.exclusive(async () => {
-      const device = this.deviceRow;
-      if (device === null) throw new AppError('activity.error.noBand');
-      const { driver } = this.requireApp().store;
-      const now = nowSeconds();
-      const prepared: { externalId: string; input: ActivityInput; metrics: ActivityMetricsRecord }[] = [];
-      for (const entry of entries) {
-        const input = checkActivityInput({
-          deviceId: device.id,
-          source: 'manual',
-          detectedStart: null,
-          type: parseActivityType(entry.type),
-          start: entry.start,
-          end: entry.end,
-          paused: [],
-          note: entry.origin === null ? 'Health Connect' : `Health Connect (${entry.origin})`,
-        });
-        prepared.push({ externalId: entry.externalId, input, metrics: await this.metricsFor(device.id, input, this.snapshot.days) });
-      }
-      const saved = await driver.transaction(async (tx) => {
-        const store = bindActivityStore(tx);
-        const out: { externalId: string; activityId: number }[] = [];
-        for (const item of prepared) out.push({ externalId: item.externalId, activityId: (await store.save(item.input, item.metrics, now)).id });
-        return out;
-      });
-      if (prepared.length > 0) {
-        await this.loadActivities();
-        await this.afterActivityChange(Math.min(...prepared.map((p) => p.input.start)));
-      }
-      return saved;
-    });
-
-  private removeImportedActivity = (id: number): Promise<boolean> =>
-    this.exclusive(async () => {
-      const device = this.deviceRow;
-      if (device === null) return false;
-      const activities = this.activityStore();
-      const row = await activities.get(id);
-      if (row === null || row.deviceId !== device.id || row.deletedAt !== null || row.source !== 'manual' || row.updatedAt !== row.createdAt) return false;
-      await activities.setDeleted(id, nowSeconds(), nowSeconds());
+  // Called from inside the Health Connect chain, so it must not wait on the exclusive chain: a redecode there waits on Health Connect.
+  private refreshAfterImport(since: number): void {
+    void this.exclusive(async () => {
       await this.loadActivities();
-      await this.afterActivityChange(row.start);
-      return true;
+      await this.afterActivityChange(since);
+    }).catch((error: unknown) => this.fail(error));
+  }
+
+  private importActivities = async (entries: HcImportedExercise[]): Promise<{ externalId: string; activityId: number }[]> => {
+    const device = this.deviceRow;
+    if (device === null) throw new AppError('activity.error.noBand');
+    const { driver } = this.requireApp().store;
+    const now = nowSeconds();
+    const prepared: { externalId: string; input: ActivityInput; metrics: ActivityMetricsRecord }[] = [];
+    for (const entry of entries) {
+      const input = checkActivityInput({
+        deviceId: device.id,
+        source: 'manual',
+        detectedStart: null,
+        type: parseActivityType(entry.type),
+        start: entry.start,
+        end: entry.end,
+        paused: [],
+        note: entry.origin === null ? 'Health Connect' : `Health Connect (${entry.origin})`,
+      });
+      prepared.push({ externalId: entry.externalId, input, metrics: await this.metricsFor(device.id, input, this.snapshot.days) });
+    }
+    const saved = await driver.transaction(async (tx) => {
+      const store = bindActivityStore(tx);
+      const out: { externalId: string; activityId: number }[] = [];
+      for (const item of prepared) out.push({ externalId: item.externalId, activityId: (await store.save(item.input, item.metrics, now)).id });
+      return out;
     });
+    if (prepared.length > 0) this.refreshAfterImport(Math.min(...prepared.map((p) => p.input.start)));
+    return saved;
+  };
+
+  private removeImportedActivity = async (id: number): Promise<boolean> => {
+    const device = this.deviceRow;
+    if (device === null) return false;
+    const activities = this.activityStore();
+    const row = await activities.get(id);
+    if (row === null || row.deviceId !== device.id || row.deletedAt !== null || row.source !== 'manual' || row.updatedAt !== row.createdAt) return false;
+    const now = nowSeconds();
+    await activities.setDeleted(id, now, now);
+    this.refreshAfterImport(row.start);
+    return true;
+  };
 
   private runBodyChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
