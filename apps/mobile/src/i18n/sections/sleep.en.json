@@ -19,7 +19,7 @@
   "basis.sleep.regularity-sri@1": "Phillips 2017; Windred 2024",
   "basis.sleep.bank@1": "Kitamura 2016; Rajdev 2013",
   "basis.sleep.hr-dip@1": "Baka 2021",
-  "basis.sleep.need@1": "Watson 2015; Kitamura 2016",
+  "basis.sleep.need@2": "Watson 2015; Kitamura 2016",
   "sleepReg.about": "What sleep regularity shows",
   "sleepReg.outOf": "/ 100",
   "sleepReg.summary": "How alike your last 7 days were in sleep and wake timing, naps included.",

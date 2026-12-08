@@ -50,6 +50,18 @@ describe('sleep need', () => {
     expect(sleepNeedMs({ debtMs: 1_000_000, load: 0, napMs: 600_000 })).toBe(27_834_000 + 400_000);
     expect(sleepNeedMs({ debtMs: 0, load: 10, napMs: 0 })).toBeCloseTo(27_834_000 + strainNeedMs(10), 6);
   });
+
+  it('strain need follows its curve up to Load 15, then rises 6.2 minutes per point', () => {
+    const at15 = strainNeedMs(15);
+    expect(at15 / 60_000).toBeCloseTo(38.3, 1);
+    expect(Math.abs(strainNeedMs(15 - 1e-6) - at15)).toBeLessThan(1);
+    expect(strainNeedMs(16) - at15).toBeCloseTo(372_000, 6);
+    expect(strainNeedMs(21) / 60_000).toBeCloseTo(at15 / 60_000 + 37.2, 6);
+    expect(strainNeedMs(21) / 60_000).toBeLessThan(80);
+    expect(strainNeedMs(-3)).toBe(0);
+    const steeper = { ...DEFAULT_CALIBRATION, strainNeedLinearMsPerLoad: 600_000 };
+    expect(strainNeedMs(18, steeper) - strainNeedMs(15, steeper)).toBeCloseTo(1_800_000, 6);
+  });
 });
 
 describe('sleep score', () => {
