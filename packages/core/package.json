@@ -19,7 +19,8 @@
     "./raw-streams": "./src/rawStreams.ts",
     "./session": "./src/session.ts",
     "./sample-csv": "./src/sampleCsv.ts",
-    "./clock-drift": "./src/clockDrift.ts"
+    "./clock-drift": "./src/clockDrift.ts",
+    "./set-phases": "./src/setPhases.ts"
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",

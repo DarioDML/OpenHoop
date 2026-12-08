@@ -1,4 +1,7 @@
+import { DEFAULT_SET_PHASE, isSetPhase, phaseOf, type SetPhase } from './setPhases';
 import type { SqlDriver, SqlValue } from './store/types';
+
+export { DEFAULT_SET_PHASE, SET_PHASES, isSetPhase, phaseOf, type SetPhase } from './setPhases';
 
 export const MUSCLE_GROUPS = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core'] as const;
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
@@ -7,17 +10,6 @@ export function isMuscleGroup(value: unknown): value is MuscleGroup {
   return typeof value === 'string' && (MUSCLE_GROUPS as readonly string[]).includes(value);
 }
 
-export const SET_PHASES = ['warmup', 'main', 'dropset', 'cooldown'] as const;
-export type SetPhase = (typeof SET_PHASES)[number];
-export const DEFAULT_SET_PHASE: SetPhase = 'main';
-
-export function isSetPhase(value: unknown): value is SetPhase {
-  return typeof value === 'string' && (SET_PHASES as readonly string[]).includes(value);
-}
-
-export function phaseOf(value: unknown): SetPhase {
-  return isSetPhase(value) ? value : DEFAULT_SET_PHASE;
-}
 
 export const SESSION_RPE_RANGE = { min: 0, max: 10 } as const;
 
@@ -82,7 +74,6 @@ export interface StrengthSet extends StrengthSetInput {
   id: number;
   sessionId: number;
   doneAt: number;
-  phase: SetPhase;
 }
 
 export interface StrengthSessionInput {
