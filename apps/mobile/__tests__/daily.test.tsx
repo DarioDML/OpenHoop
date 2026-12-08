@@ -299,7 +299,7 @@ describe('Home', () => {
     await render(withAppData(<HomeScreen />, 'en', { alarm }));
     expect(screen.getByTestId('tonight-alarm-time')).toHaveTextContent('06:50');
     expect(screen.getByTestId('tonight-alarm-state')).toHaveTextContent('Not on the band yet');
-    expect(screen.getByTestId('tonight-note')).toHaveTextContent(/Alarm mode: Sleep goal/);
+    expect(screen.getByTestId('tonight-note')).toHaveTextContent(/Alarm mode: Smart wake/);
     await fireEvent.press(screen.getByTestId('tonight-alarm'));
     expect(mockPush).toHaveBeenCalledWith('/sleep/tonight?section=alarm');
     await fireEvent.press(screen.getByTestId('tonight-planner'));

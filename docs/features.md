@@ -9,6 +9,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Estimated stages (awake, light, deep, REM) with their measured accuracy next to them
 - Planner for tonight, jet lag plan
 - Alarm that rings on the band itself; smart wake that rings earlier in a light moment or once you have slept enough
+- Smart wake follows your sleep goal (full need, about 85 % or about 70 %) inside the window you pick; a second smart mode, When Readiness looks high, wakes you early only when last night's Readiness is high; asks the band for faster syncing in the last two hours, and warns on Android when battery optimisation may delay it
 
 ## Readiness and night values
 

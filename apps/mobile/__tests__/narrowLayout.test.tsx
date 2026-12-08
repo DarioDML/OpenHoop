@@ -196,7 +196,7 @@ describe('Training at S24 size in Dutch', () => {
 });
 
 describe('alarm actions at S24 size', () => {
-  it('stacks Test vibration above Save on a 360dp phone', async () => {
+  it('stacks Test buzz above Save on a 360dp phone', async () => {
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1 });
     await render(withAppData(<AlarmSection fromPlanner={null} />));
     expect(screen.getByTestId('alarm-actions')).toHaveStyle({ flexDirection: 'column' });
