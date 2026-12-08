@@ -152,7 +152,7 @@ describe('live GPS activity', () => {
 
     expect(screen.getByTestId('gps-distance')).toHaveTextContent(/0\.39\s*km/);
     await fireEvent.press(screen.getByTestId('gps-pause'));
-    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/\d:\d\d\s*\/km/);
+    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/Average\s*\d:\d\d\s*min\/km, since start/);
     await fireEvent.press(screen.getByTestId('gps-resume'));
     expect(screen.getByTestId('gps-skipped')).toHaveTextContent('2 unreliable GPS fixes skipped');
     expect(screen.getByTestId('gps-accuracy')).toHaveTextContent(/±\d+ m/);
@@ -160,6 +160,10 @@ describe('live GPS activity', () => {
     expect(screen.queryByTestId('route-tile')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('gps-stop'));
+    expect(screen.getByTestId('gps-hold-hint')).toHaveTextContent('Press and hold to end the recording.');
+    expect(saveActivity).not.toHaveBeenCalled();
+    expect(screen.getByTestId('gps-stop').props.accessibilityLabel).toBe('End, press and hold');
+    await fireEvent(screen.getByTestId('gps-stop'), 'longPress');
     await waitFor(() => expect(saveActivity).toHaveBeenCalled());
     expect(mockRemove).toHaveBeenCalled();
     expect(stopLive).toHaveBeenCalled();
@@ -190,7 +194,7 @@ describe('live GPS activity', () => {
     expect(screen.getByTestId('gps-signal').props.accessibilityLabel).toMatch(/^Good GPS signal · GPS accuracy ±5 m$/);
     expect(screen.getByTestId('gps-distance')).toHaveTextContent(/1\.05\s*mi/);
     await fireEvent.press(screen.getByTestId('gps-pause'));
-    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/\d:\d\d\s*\/mi/);
+    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/\d:\d\d\s*min\/mi, since start/);
     expect(screen.getByTestId('gps-splits')).toHaveTextContent(/mi 1/);
     expect(screen.queryByText(/mi 2/)).toBeNull();
   });
@@ -234,13 +238,16 @@ describe('live GPS activity', () => {
     mockParams = { type: 'running', start: '1' };
     await render(withAppData(<GpsActivityScreen />));
     await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
-    expect(screen.getByTestId('gps-current')).toHaveTextContent(/Current pace.*No recent movement/);
-    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/Average pace/);
+    expect(screen.getByTestId('gps-current')).toHaveTextContent(/Pace now\s*–\s*Not moving/);
+    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/Average/);
+    expect(screen.getByTestId('gps-status')).toHaveTextContent('Running · recording');
     for (let i = 0; i < 30; i++) {
       nowMs += 2000;
       await act(async () => mockOnLocation?.(location(nowMs, i * 8)));
     }
-    expect(screen.getByTestId('gps-current')).toHaveTextContent(/Current pace\s*4:\d\d\s*\/km/);
+    expect(screen.getByTestId('gps-current')).toHaveTextContent(/Pace now\s*4:\d\d\s*min\/km, last 10 s/);
+    await waitFor(() => expect(screen.getByTestId('gps-compare')).toBeTruthy(), { timeout: 3000 });
+    expect(screen.getByTestId('gps-compare')).toHaveTextContent(/(seconds per km (faster|slower) than your average so far|Right on your average so far)\.$/);
     nowMs += 30_000;
     await act(async () => mockOnLocation?.(location(nowMs - 20_000, 400)));
     expect(screen.getByTestId('gps-skipped')).toHaveTextContent('1 unreliable GPS fixes skipped');
@@ -256,8 +263,28 @@ describe('live GPS activity', () => {
       nowMs += 2000;
       await act(async () => mockOnLocation?.(location(nowMs, i * 12)));
     }
-    expect(screen.getByTestId('gps-current')).toHaveTextContent(/Huidige snelheid\s*2\d,\d\s*km\/u?h/);
-    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/Gemiddelde snelheid/);
+    expect(screen.getByTestId('gps-current')).toHaveTextContent(/Snelheid nu\s*2\d,\d\s*km\/u?h/);
+    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/Gemiddeld/);
+  });
+
+  it('says a ride has no recent movement and suggests a pause while the clock runs', async () => {
+    let nowMs = FIXTURE_NOW.getTime();
+    jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    mockParams = { type: 'cycling', start: '1' };
+    await render(withAppData(<GpsActivityScreen />));
+    await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
+    for (let i = 0; i < 20; i++) {
+      nowMs += 2000;
+      await act(async () => mockOnLocation?.(location(nowMs, i * 12)));
+    }
+    expect(screen.queryByTestId('gps-still')).toBeNull();
+    nowMs += 30_000;
+    await waitFor(() => expect(screen.getByTestId('gps-still')).toHaveTextContent(/The clock is still running/), { timeout: 3000 });
+    expect(screen.getByTestId('gps-current')).toHaveTextContent(/Speed now\s*–\s*Not moving/);
+    expect(screen.getByTestId('gps-pace')).toHaveTextContent(/Average\s*\d+\.\d\s*km\/h, since start/);
+    expect(screen.getByTestId('gps-still-text')).toHaveTextContent(/^No movement in the last 10 seconds, so there is no speed to show\./);
+    await fireEvent.press(screen.getByTestId('gps-pause'));
+    expect(screen.queryByTestId('gps-still')).toBeNull();
   });
 
   it('starts a new segment after a pause and ignores fixes while paused', async () => {
@@ -280,7 +307,7 @@ describe('live GPS activity', () => {
       await act(async () => mockOnLocation?.(location(nowMs, 2000 + i * 10)));
     }
     nowMs += 60_000;
-    await fireEvent.press(screen.getByTestId('gps-stop'));
+    await fireEvent(screen.getByTestId('gps-stop'), 'longPress');
     await waitFor(() => expect(saveActivity).toHaveBeenCalled());
     expect((saveActivity.mock.calls[0]?.[0].route ?? []).map((p) => p.segment)).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1, 1]);
   });
@@ -293,7 +320,7 @@ describe('live GPS activity', () => {
     await fireEvent.press(screen.getByTestId('gps-begin'));
     await waitFor(() => expect(screen.getByTestId('gps-stop')).toBeTruthy());
     nowMs += 90_000;
-    await fireEvent.press(screen.getByTestId('gps-stop'));
+    await fireEvent(screen.getByTestId('gps-stop'), 'longPress');
     await waitFor(() => expect(saveActivity).toHaveBeenCalled());
     expect(saveActivity.mock.calls[0]?.[0]).not.toHaveProperty('route');
   });

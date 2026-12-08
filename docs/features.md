@@ -23,7 +23,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 ## Training
 
 - Load for the day with a target, heart rate zones, load trend, weekly plan; Load ignores heart-rate spikes above your maximum + 3 bpm and can use an optional smooth curve with a ceiling
-- Activities: live, added by hand, with a GPS route (current and average pace or speed while recording), detected from heart rate and motion
+- Activities: live, added by hand, with a GPS route (pace or speed now next to the average while recording, a note to pause when you stop moving, hold to end), detected from heart rate and motion
 - Strength training: builder, live sessions with rest timer, templates, muscular load, estimated 1RM, rep suggestion from wrist motion
 - Heart-rate recovery, highest steady heart rate, trends
 - Share card of an activity, drawn on the phone
@@ -50,7 +50,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Live heart rate, over the standard heart rate profile too
 - Heart rate broadcast, find my band, battery and battery pack, wear and charging history
 - Raw optical and motion streams, console log, configuration with undo
-- Band clock check that sets a clock more than 5 seconds off and reads it back; rename the band (up to 15 bytes, typed confirmation)
+- Band clock page that compares the band clock with the phone, says how far off it is, and sets a clock more than 5 seconds off and reads it back; band name page that renames the band (up to 15 bytes, counted live) after a from-and-to confirmation, and reads the name back
 
 ## Help
 
