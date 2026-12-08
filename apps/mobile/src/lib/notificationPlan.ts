@@ -75,6 +75,16 @@ export interface GoalFact {
 
 const ALERT_GOAL: Readonly<Partial<Record<PlanGoal, GoalKind>>> = { loadDays: 'load', sleepScore: 'sleep', strength: 'strength' };
 
+const GOAL_SCORE: Readonly<Partial<Record<GoalKind, StealthMetric>>> = { load: 'load', sleep: 'sleepScore' };
+
+/** Goal alerts about a score Stealth mode hides wait until it is shown again. */
+export function shownGoalFacts(facts: readonly GoalFact[], hidden: readonly StealthMetric[]): GoalFact[] {
+  return facts.filter((fact) => {
+    const score = GOAL_SCORE[fact.goal];
+    return score === undefined || !hidden.includes(score);
+  });
+}
+
 export function goalFacts(plan: WeeklyPlan | null, input: WeekInput): GoalFact[] {
   if (plan === null) return [];
   const week = planWeek(plan, input);

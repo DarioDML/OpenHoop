@@ -183,7 +183,7 @@ import { BleError } from '@/ble/errors';
 import { detectLanguage, translate, type TranslationKey } from '@/i18n';
 import { deviceTzOffsetS, isoDaysAgo, ownerSinceToUnix, todayIsoDate, unixToIsoDate } from '@/lib/dates';
 import { isExportType, permissionFor, permissionKey, wantedPermissions, type HcDataType } from '@/lib/healthConnectMapping';
-import { digestFacts, goalFacts, localDay, planAlerts, reconcile, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
+import { digestFacts, goalFacts, localDay, planAlerts, reconcile, shownGoalFacts, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { isIos } from '@/lib/platform';
 import { setThemePreference } from '@/lib/themePreference';
 import { alertText } from '@/lib/notificationText';
@@ -239,7 +239,7 @@ import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { keptFiles, keptShelf, openAppStore, type AppStore } from './appStore';
 import { storageProblemOf, type StorageProblem } from './storageProblem';
 import { widgetFileOf } from './widgetFile';
-import { hiddenMetrics } from './stealth';
+import { hiddenMetrics, isHidden } from './stealth';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
@@ -537,7 +537,7 @@ export class AppController {
     syncing: () => this.syncRun !== null,
     days: () => this.snapshot.days,
     logs: () => this.snapshot.userData,
-    prefs: () => (loadTargetsHidden(this.snapshot.userData.pregnancyPrefs, this.snapshot.cycle) ? { ...this.snapshot.userData.loadBuzz, atTarget: false, overTop: false } : this.snapshot.userData.loadBuzz),
+    prefs: () => (loadTargetsHidden(this.snapshot.userData.pregnancyPrefs, this.snapshot.cycle) || isHidden(this.snapshot.userData.stealthMode, 'load') ? { ...this.snapshot.userData.loadBuzz, atTarget: false, overTop: false } : this.snapshot.userData.loadBuzz),
     buzz: (kind) => this.bandActionSet.buzz(kind),
     save: (last) => this.updateUserData({ loadBuzz: { ...this.snapshot.userData.loadBuzz, ...last } }),
     nowMs: () => Date.now(),
@@ -2823,9 +2823,12 @@ export class AppController {
               settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null,
               hiddenMetrics(userData.stealthMode),
             ),
-            goals: goalFacts(
-              userData.weeklyPlan,
-              planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
+            goals: shownGoalFacts(
+              goalFacts(
+                userData.weeklyPlan,
+                planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
+              ),
+              hiddenMetrics(userData.stealthMode),
             ),
             lastSyncAt: this.lastSyncAt === null ? null : this.lastSyncAt * 1000,
             watchBand: settings.dataSource === 'band' && this.deviceRow !== null && !this.snapshot.backup.pairAgain,
