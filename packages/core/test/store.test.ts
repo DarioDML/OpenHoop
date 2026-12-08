@@ -117,10 +117,12 @@ describe('store', () => {
     await raw.close();
   });
 
-  it('migration 21 keeps existing sleep edits without a role and activities unmerged', async () => {
+  it('the sleep role and merge migration keeps existing sleep edits without a role and activities unmerged', async () => {
     const raw = openStrictDriver();
-    for (const script of MIGRATIONS.slice(0, 20)) await raw.exec(script);
-    await raw.exec('PRAGMA user_version = 20');
+    const before = MIGRATIONS.findIndex((script) => script.includes('merged_into'));
+    expect(before).toBeGreaterThan(0);
+    for (const script of MIGRATIONS.slice(0, before)) await raw.exec(script);
+    await raw.exec(`PRAGMA user_version = ${before}`);
     await raw.exec("INSERT INTO devices (id, ble_id) VALUES (1, 'AA:BB')");
     await raw.exec('INSERT INTO sleep_edits (device_id, target_onset, target_offset, onset, offset, created_at) VALUES (1, 100, 200, 90, 210, 3)');
     await raw.exec("INSERT INTO activities (device_id, source, type, start, end, created_at, updated_at) VALUES (1, 'manual', 'run', 1000, 4000, 1, 1)");
