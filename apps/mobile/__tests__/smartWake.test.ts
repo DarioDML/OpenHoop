@@ -1,27 +1,37 @@
 import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
 import { mainNightSpan } from '@/data/dailyDerived';
-import { CHECK_EVERY_S, GOAL_WINDOW_S, REARM_AFTER_S, rearmDue, smartWakeDecision, smartWakeNeedS, wakeJob, windowStart, type RecentEpoch, type SmartWakeInput } from '@/data/smartWake';
+import { CHECK_EVERY_S, REARM_AFTER_S, readinessLooksHigh, rearmDue, smartWakeDecision, smartWakeNeedS, smartWakeReadiness, wakeJob, windowStart, type RecentEpoch, type SmartWakeInput } from '@/data/smartWake';
 
 import { LAST_NIGHT_NEED_S, TONIGHT_NEED_S, tonightDays } from './support/tonightDays';
 
 const WAKE = 1_800_000_000;
-const base: SmartWakeInput = { mode: 'window', wakeAt: WAKE, windowMin: 30, nowS: WAKE - 20 * 60, recent: null, awake: false, asleepS: null, needS: null };
+const base: SmartWakeInput = { mode: 'window', wakeAt: WAKE, windowMin: 30, nowS: WAKE - 20 * 60, recent: null, awake: false, asleepS: null, needS: null, readiness: 80 };
 const epoch = (t: number, wake: number, light: number): RecentEpoch => ({ t, wake, light });
+const settled = (now: number): RecentEpoch[] => [epoch(now - 60, 0.2, 0.5), epoch(now - 30, 0.1, 0.6)];
+const deep = (now: number): RecentEpoch[] => [epoch(now - 60, 0.05, 0.2), epoch(now - 30, 0.05, 0.25)];
 
 describe('smartWakeDecision', () => {
   it('waits for the start of the window', () => {
     expect(smartWakeDecision({ ...base, nowS: WAKE - 3600 })).toEqual({ kind: 'check', at: WAKE - 1800 });
-    expect(windowStart('goal', WAKE, 30)).toBe(WAKE - GOAL_WINDOW_S);
+    expect(windowStart(WAKE, 45)).toBe(WAKE - 2700);
+    expect(smartWakeDecision({ ...base, mode: 'goal', windowMin: 15, nowS: WAKE - 1200, needS: 3600, asleepS: 7200, recent: settled(WAKE - 1200) })).toEqual({ kind: 'check', at: WAKE - 900 });
   });
 
-  it('rings at a light moment in the window', () => {
-    const now = base.nowS;
-    expect(smartWakeDecision({ ...base, recent: [epoch(now - 60, 0.2, 0.5), epoch(now - 30, 0.1, 0.6)] })).toEqual({ kind: 'ring', reason: 'light' });
+  it('rings in the window when Readiness looks high and the sleep does not look deep', () => {
+    expect(smartWakeDecision({ ...base, recent: settled(base.nowS) })).toEqual({ kind: 'ring', reason: 'light' });
+  });
+
+  it('leaves the ring to the band while Readiness is not high or not known yet', () => {
+    expect(smartWakeDecision({ ...base, recent: settled(base.nowS), readiness: 60 }).kind).toBe('check');
+    expect(smartWakeDecision({ ...base, recent: settled(base.nowS), readiness: null }).kind).toBe('check');
+    expect(smartWakeDecision({ ...base, recent: settled(base.nowS), readiness: undefined }).kind).toBe('check');
+    expect(readinessLooksHigh(67)).toBe(true);
+    expect(readinessLooksHigh(66)).toBe(false);
   });
 
   it('keeps checking during deep or REM sleep and leaves the last minutes to the band', () => {
     const now = base.nowS;
-    expect(smartWakeDecision({ ...base, recent: [epoch(now - 60, 0.05, 0.2), epoch(now - 30, 0.05, 0.25)] })).toEqual({ kind: 'check', at: now + CHECK_EVERY_S });
+    expect(smartWakeDecision({ ...base, recent: deep(now) })).toEqual({ kind: 'check', at: now + CHECK_EVERY_S });
     expect(smartWakeDecision({ ...base, nowS: WAKE - 200 })).toEqual({ kind: 'check', at: WAKE - 120 });
     expect(smartWakeDecision({ ...base, nowS: WAKE - 100 })).toEqual({ kind: 'band' });
   });
@@ -37,10 +47,12 @@ describe('smartWakeDecision', () => {
     expect(smartWakeDecision({ ...base, awake: true, nowS: WAKE - 3600 }).kind).toBe('check');
   });
 
-  it('rings once the sleep need is met in goal mode', () => {
-    const goal: SmartWakeInput = { ...base, mode: 'goal', nowS: WAKE - 3600, needS: 8 * 3600 };
+  it('rings once the sleep need is met in goal mode and the sleep does not look deep', () => {
+    const goal: SmartWakeInput = { ...base, mode: 'goal', readiness: null, needS: 8 * 3600, recent: settled(base.nowS) };
     expect(smartWakeDecision({ ...goal, asleepS: 7.5 * 3600 }).kind).toBe('check');
     expect(smartWakeDecision({ ...goal, asleepS: 8 * 3600 })).toEqual({ kind: 'ring', reason: 'goal' });
+    expect(smartWakeDecision({ ...goal, asleepS: 8 * 3600, recent: deep(base.nowS) }).kind).toBe('check');
+    expect(smartWakeDecision({ ...goal, asleepS: 8 * 3600, recent: null }).kind).toBe('check');
     expect(smartWakeDecision({ ...goal, asleepS: 9 * 3600, needS: null }).kind).toBe('check');
   });
 });
@@ -54,7 +66,7 @@ describe('the need goal mode wakes for', () => {
   it('is tonight’s need while the newest day still ends with last night', () => {
     const onset = today.end - 3600;
     expect(smartWakeNeedS(days, onset)).toBe(TONIGHT_NEED_S);
-    const goal: SmartWakeInput = { ...base, mode: 'goal', nowS: WAKE - 3600, asleepS: (LAST_NIGHT_NEED_S + TONIGHT_NEED_S) / 2 };
+    const goal: SmartWakeInput = { ...base, mode: 'goal', recent: settled(base.nowS), asleepS: (LAST_NIGHT_NEED_S + TONIGHT_NEED_S) / 2 };
     expect(smartWakeDecision({ ...goal, needS: LAST_NIGHT_NEED_S })).toEqual({ kind: 'ring', reason: 'goal' });
     expect(smartWakeDecision({ ...goal, needS: smartWakeNeedS(days, onset) }).kind).toBe('check');
   });
@@ -65,13 +77,21 @@ describe('the need goal mode wakes for', () => {
     const missing = { value: null, reason: 'no-sleep', coverage: null, algo: 'test@1' };
     const sliver = { ...today, start: midnight, end: midnight + 2 * 3600, loadSoFar: null, sleep: { ...today.sleep, need: missing, debt: missing, asleepS: null, periods: [] } };
     expect(smartWakeNeedS([...days, sliver], midnight + 1800)).toBe(TONIGHT_NEED_S);
-    const goal: SmartWakeInput = { ...base, mode: 'goal', nowS: WAKE - 3600, needS: smartWakeNeedS([...days, sliver], midnight + 1800), asleepS: TONIGHT_NEED_S };
+    const goal: SmartWakeInput = { ...base, mode: 'goal', recent: settled(base.nowS), needS: smartWakeNeedS([...days, sliver], midnight + 1800), asleepS: TONIGHT_NEED_S };
     expect(smartWakeDecision(goal)).toEqual({ kind: 'ring', reason: 'goal' });
   });
 
   it('is the stored need once the night in progress is the newest day’s own night', () => {
     expect(smartWakeNeedS(days, lastNight.onset + 600)).toBe(LAST_NIGHT_NEED_S);
     expect(smartWakeNeedS([], null)).toBeNull();
+  });
+
+  it('reads Readiness only from the newest day once it holds the night in progress', () => {
+    const scored = { ...today, readiness: { ...today.readiness, value: 80 }, readinessCalibrating: false };
+    expect(smartWakeReadiness([...days.slice(0, -1), scored], lastNight.onset + 600)).toBe(80);
+    expect(smartWakeReadiness([...days.slice(0, -1), scored], today.end + 3600)).toBeNull();
+    expect(smartWakeReadiness([...days.slice(0, -1), { ...scored, readinessCalibrating: true }], lastNight.onset + 600)).toBeNull();
+    expect(smartWakeReadiness([], null)).toBeNull();
   });
 });
 

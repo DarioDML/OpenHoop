@@ -6,6 +6,8 @@ declare class AndroidSmartWake extends NativeModule {
   canScheduleExact(): boolean;
   schedule(atMs: number, title: string, text: string): boolean;
   cancel(): void;
+  ignoresBatteryOptimisation(): boolean;
+  openBatterySettings(): boolean;
 }
 
 type IosSmartWakeEvents = { onWake: () => void };
@@ -31,6 +33,17 @@ export interface SmartWakeScheduler {
   /** The app has let go of the band, so the phone can wait for it again. */
   rearm(): void;
   cancel(): void;
+  /** True when Android may hold back the night checks to save battery; null where the phone cannot tell. */
+  batteryOptimised(): boolean | null;
+  openBatterySettings(): boolean;
+}
+
+function failOpen<T>(task: () => T, fallback: T): T {
+  try {
+    return task();
+  } catch {
+    return fallback;
+  }
 }
 
 const android = isIos() ? null : requireOptionalNativeModule<AndroidSmartWake>('SmartWake');
@@ -41,6 +54,8 @@ const androidScheduler: SmartWakeScheduler = {
   schedule: ({ atS, title, text }) => android !== null && android.schedule(atS * 1000, title, text),
   rearm: () => undefined,
   cancel: () => android?.cancel(),
+  batteryOptimised: () => (android === null ? null : failOpen<boolean | null>(() => !android.ignoresBatteryOptimisation(), null)),
+  openBatterySettings: () => android !== null && failOpen(() => android.openBatterySettings(), false),
 };
 
 const iosScheduler: SmartWakeScheduler = {
@@ -48,6 +63,8 @@ const iosScheduler: SmartWakeScheduler = {
   schedule: ({ atS, bandId }) => ios !== null && bandId !== null && ios.schedule(atS * 1000, bandId),
   rearm: () => ios?.rearm(),
   cancel: () => ios?.cancel(),
+  batteryOptimised: () => null,
+  openBatterySettings: () => false,
 };
 
 export const smartWakeScheduler: SmartWakeScheduler = isIos() ? iosScheduler : androidScheduler;

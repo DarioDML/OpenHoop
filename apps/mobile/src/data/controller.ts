@@ -80,6 +80,8 @@ import {
   ClockSyncError,
   renameBand,
   RenameError,
+  enterHighFreqSync,
+  exitHighFreqSync,
   CommandFailedError,
   configWriteCommand,
   ConfigWriteError,
@@ -220,7 +222,8 @@ import {
   type ArmedAlarm,
   type WakeOverride,
 } from './alarm';
-import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, rearmDue, smartWakeDecision, smartWakeNeedS, wakeJob, windowStart } from './smartWake';
+import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, phoneMayRing, rearmDue, smartWakeDecision, smartWakeNeedS, smartWakeReadiness, wakeJob, windowStart } from './smartWake';
+import { applyHighFreq, leaveHighFreq, type HighFreqHost } from './smartWakeHighFreq';
 import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, serializeSmartWakeLog, type SmartRingReason } from './smartWakeLog';
 import { jetLagWakeOverrides } from './jetLag';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
@@ -607,7 +610,7 @@ export class AppController {
       asideActivities: [],
       setAside: [],
       pendingDelete: null,
-      alarm: { plan: DEFAULT_ALARM_PLAN, armed: null, events: [], problem: null, smartAvailable: false, smartLog: [] },
+      alarm: { plan: DEFAULT_ALARM_PLAN, armed: null, events: [], problem: null, smartAvailable: false, smartLog: [], batteryOptimised: null },
       ecgRecordings: [],
       ecgWrist: 'left',
       ecgLive: IDLE_ECG,
@@ -795,6 +798,7 @@ export class AppController {
         ...this.snapshot.alarm,
         plan: parseAlarmPlan(await store.getSetting(ALARM_PLAN_KEY)),
         smartAvailable: this.smartWake.available(),
+        batteryOptimised: this.smartWake.batteryOptimised(),
         smartLog: parseSmartWakeLog(await store.getSetting(SMART_WAKE_LOG_KEY)),
       },
       ecgWrist: (await store.getSetting(ECG_WRIST_KEY)) === 'right' ? 'right' : 'left',
@@ -1765,7 +1769,24 @@ export class AppController {
   /** On iOS this changes while the app runs: the first pairing asks for Bluetooth. */
   private refreshSmartAvailable(): void {
     const smartAvailable = this.smartWake.available();
-    if (smartAvailable !== this.snapshot.alarm.smartAvailable) this.patchAlarm({ smartAvailable });
+    const batteryOptimised = this.smartWake.batteryOptimised();
+    if (smartAvailable !== this.snapshot.alarm.smartAvailable || batteryOptimised !== (this.snapshot.alarm.batteryOptimised ?? null)) {
+      this.patchAlarm({ smartAvailable, batteryOptimised });
+    }
+  }
+
+  private highFreqHost(conn: Connection | null = null): HighFreqHost {
+    const { store } = this.requireApp();
+    const onBand = async (task: (session: Connection['session']) => Promise<void>): Promise<void> => {
+      if (conn !== null) await task(conn.session);
+      else await this.exclusive(async () => task((await this.ensureConnection()).session));
+    };
+    return {
+      getSetting: (key) => store.getSetting(key),
+      setSetting: (key, value) => store.setSetting(key, value),
+      enter: () => onBand(enterHighFreqSync),
+      exit: () => onBand(exitHighFreqSync),
+    };
   }
 
   private scheduleSmartWake(): void {
@@ -1801,6 +1822,7 @@ export class AppController {
     if (rearmDue(this.snapshot.alarm.plan, this.snapshot.alarm.armed, nowSeconds())) {
       this.quietSync = true;
       try {
+        await applyHighFreq(this.highFreqHost(), null, nowSeconds());
         await this.sync();
       } catch (error) {
         this.patchAlarm({ problem: alarmProblem(error) });
@@ -1812,14 +1834,16 @@ export class AppController {
     const before = this.smartAlarm();
     if (before === null || rangForThisAlarm(before.live)) {
       this.smartWake.cancel();
+      await leaveHighFreq(this.highFreqHost(), nowSeconds());
       return;
     }
     const lastChance = before.live.wakeAt - LEAVE_TO_BAND_S;
-    const safetyNet = Math.max(nowSeconds() + CHECK_EVERY_S, windowStart(before.plan.mode, before.live.wakeAt, before.plan.windowMin));
+    const safetyNet = Math.max(nowSeconds() + CHECK_EVERY_S, windowStart(before.live.wakeAt, before.plan.windowMin));
     if (safetyNet < lastChance) this.queueSmartCheck(safetyNet);
     try {
       this.quietSync = true;
       try {
+        await applyHighFreq(this.highFreqHost(), before.live.wakeAt, nowSeconds());
         await this.sync();
       } finally {
         this.quietSync = false;
@@ -1827,6 +1851,7 @@ export class AppController {
       const smart = this.smartAlarm();
       if (smart === null || rangForThisAlarm(smart.live)) {
         this.smartWake.cancel();
+        await leaveHighFreq(this.highFreqHost(), nowSeconds());
         return;
       }
       const deviceId = this.deviceRow?.id;
@@ -1842,6 +1867,8 @@ export class AppController {
         awake: night.awake,
         asleepS: night.asleepS,
         needS: smartWakeNeedS(this.snapshot.days, night.onset),
+        sleepGoal: this.snapshot.userData.sleepGoal,
+        readiness: smartWakeReadiness(this.snapshot.days, night.onset),
       });
       if (decision.kind === 'check') this.queueSmartCheck(decision.at);
       else if (decision.kind === 'band') this.queueRearm(smart.live.wakeAt + REARM_AFTER_S);
@@ -1855,8 +1882,13 @@ export class AppController {
     await this.exclusive(async () => {
       const conn = await this.ensureConnection();
       const { store } = this.requireApp();
+      if (!phoneMayRing(live.wakeAt, nowSeconds())) {
+        this.queueRearm(live.wakeAt + REARM_AFTER_S);
+        return;
+      }
       const result = await ringAlarmUntilDone(conn.session, RING_WAIT_MS);
       if (!result.played) throw new AppError('alarm.problem.notRung');
+      await leaveHighFreq(this.highFreqHost(conn), nowSeconds());
       const rangAt = nowSeconds();
       const rang: ArmedAlarm = { ...live, rangEarlyAt: rangAt };
       await store.setSetting(armedAlarmKey(conn.deviceId), serializeArmedAlarm(rang));
@@ -1895,6 +1927,7 @@ export class AppController {
       }
     },
     ring: () => this.onBand(async (conn) => void (await ringAlarm(conn.session)), false),
+    openBatterySettings: () => this.smartWake.openBatterySettings(),
   };
 
   private ecgAbort: AbortController | null = null;
