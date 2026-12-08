@@ -213,3 +213,137 @@ export function rawSessionBody(durationMs: number): Uint8Array {
 export function rawStopBody(): Uint8Array {
   return Uint8Array.of(REVISION_1);
 }
+
+export function realtimeHrBody(on: boolean): Uint8Array {
+  return Uint8Array.of(on ? 1 : 0);
+}
+
+export function realtimeStepsBody(on: boolean): Uint8Array {
+  return Uint8Array.of(on ? 1 : 0);
+}
+
+export function imuHistoricalBody(on: boolean): Uint8Array {
+  return streamSwitchBody(on);
+}
+
+export function opticalDataBody(on: boolean): Uint8Array {
+  return streamSwitchBody(on);
+}
+
+export function persistentRawBody(on: boolean): Uint8Array {
+  return streamSwitchBody(on);
+}
+
+const FORCE_TRIM_ALL = 0xfe;
+const FORCE_TRIM_LENGTH = 8;
+
+export function forceTrimAllBody(): Uint8Array {
+  return new Uint8Array(FORCE_TRIM_LENGTH).fill(FORCE_TRIM_ALL);
+}
+
+const MS_PER_S = 1000;
+const I32_MAX = 2 ** 31 - 1;
+
+export interface ClockParts {
+  wholeSeconds: number;
+  subseconds: number;
+}
+
+export function clockParts(unixMs: number): ClockParts {
+  if (!Number.isFinite(unixMs) || unixMs < 0) throw new RangeError('clock time must be a finite, non-negative unix time in ms');
+  const wholeSeconds = Math.floor(unixMs / MS_PER_S);
+  if (wholeSeconds > I32_MAX) throw new RangeError('clock time must fit a signed 32-bit count of seconds');
+  return { wholeSeconds, subseconds: Math.floor(((unixMs % MS_PER_S) * RTC_TICKS_PER_S) / MS_PER_S) };
+}
+
+export function clockSetDeprecatedBody(unixMs: number): Uint8Array {
+  const { wholeSeconds, subseconds } = clockParts(unixMs);
+  const out = new Uint8Array(8);
+  const view = new DataView(out.buffer);
+  view.setInt32(0, wholeSeconds, true);
+  view.setInt32(4, subseconds, true);
+  return out;
+}
+
+export function clockSetRev2Body(unixMs: number): Uint8Array {
+  const { wholeSeconds, subseconds } = clockParts(unixMs);
+  const out = new Uint8Array(7);
+  const view = new DataView(out.buffer);
+  out[0] = REVISION_1;
+  view.setInt32(1, wholeSeconds, true);
+  view.setUint16(5, subseconds, true);
+  return out;
+}
+
+export const ADVERTISING_NAME_MAX_BYTES = 15;
+
+export function utf8Bytes(text: string): Uint8Array {
+  const out: number[] = [];
+  for (const char of text) {
+    const cp = char.codePointAt(0) ?? 0;
+    if (cp >= 0xd800 && cp <= 0xdfff) throw new RangeError('text holds an unpaired surrogate');
+    if (cp < 0x80) out.push(cp);
+    else if (cp < 0x800) out.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+    else if (cp < 0x10000) out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+    else out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+  }
+  return Uint8Array.from(out);
+}
+
+function continuation(bytes: Uint8Array, at: number): number | null {
+  const b = bytes[at];
+  return b !== undefined && (b & 0xc0) === 0x80 ? b & 0x3f : null;
+}
+
+export function utf8Text(bytes: Uint8Array): string | null {
+  let out = '';
+  let i = 0;
+  while (i < bytes.length) {
+    const b = bytes[i] ?? 0;
+    let cp: number;
+    let size: number;
+    let min: number;
+    if (b < 0x80) [cp, size, min] = [b, 1, 0];
+    else if ((b & 0xe0) === 0xc0) [cp, size, min] = [b & 0x1f, 2, 0x80];
+    else if ((b & 0xf0) === 0xe0) [cp, size, min] = [b & 0x0f, 3, 0x800];
+    else if ((b & 0xf8) === 0xf0) [cp, size, min] = [b & 0x07, 4, 0x10000];
+    else return null;
+    for (let k = 1; k < size; k++) {
+      const part = continuation(bytes, i + k);
+      if (part === null) return null;
+      cp = (cp << 6) | part;
+    }
+    if (cp < min || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return null;
+    out += String.fromCodePoint(cp);
+    i += size;
+  }
+  return out;
+}
+
+export function advertisingNameBytes(name: string): Uint8Array {
+  const bytes = utf8Bytes(name);
+  if (bytes.length < 1 || bytes.length > ADVERTISING_NAME_MAX_BYTES) {
+    throw new RangeError(`band name must be 1 to ${ADVERTISING_NAME_MAX_BYTES} UTF-8 bytes`);
+  }
+  return bytes;
+}
+
+export function advertisingNameBody(name: string): Uint8Array {
+  const bytes = advertisingNameBytes(name);
+  const out = new Uint8Array(2 + bytes.length);
+  out[0] = REVISION_1;
+  out[1] = bytes.length;
+  out.set(bytes, 2);
+  return out;
+}
+
+export function advertisingNameReadBody(): Uint8Array {
+  return Uint8Array.of(REVISION_1);
+}
+
+export function decodeAdvertisingName(body: Uint8Array): string | null {
+  if (body.length < 2 || body[0] !== REVISION_1) return null;
+  const length = body[1] ?? 0;
+  if (length < 1 || length > ADVERTISING_NAME_MAX_BYTES || body.length < 2 + length) return null;
+  return utf8Text(body.subarray(2, 2 + length));
+}

@@ -49,6 +49,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Live heart rate, over the standard heart rate profile too
 - Heart rate broadcast, find my band, battery and battery pack, wear and charging history
 - Raw optical and motion streams, console log, configuration with undo
+- Band clock check that sets a clock more than 5 seconds off and reads it back; rename the band (up to 15 bytes, typed confirmation)
 
 ## Help
 
