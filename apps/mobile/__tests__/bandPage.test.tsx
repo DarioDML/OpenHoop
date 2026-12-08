@@ -315,7 +315,7 @@ describe('Band page', () => {
 
   it('shows the battery at the last sync once the band went quiet on a low battery', async () => {
     const lastSyncAt = NOW_S - 14 * 3_600;
-    const quiet: DeviceStatus = { ...fullDevice(), batteryPercent: 10, lastSyncAt, connection: 'disconnected' };
+    const quiet: DeviceStatus = { ...fullDevice(), batteryPercent: null, syncBatteryPercent: 10, lastSyncAt, connection: 'disconnected' };
     const sent = { kind: 'lowBattery' as const, id: `battery:${lastSyncAt * 1000}`, at: (lastSyncAt + 12 * 3_600) * 1000, percent: 10, read: false };
     await render(withAppData(<BandScreen />, 'en', { device: quiet, inbox: [sent] }));
     const card = within(screen.getByTestId('band-low-battery'));
@@ -326,7 +326,7 @@ describe('Band page', () => {
   });
 
   it('shows no low battery card while the band syncs', async () => {
-    await render(withAppData(<BandScreen />, 'en', { device: { ...fullDevice(), batteryPercent: 10 } }));
+    await render(withAppData(<BandScreen />, 'en', { device: { ...fullDevice(), syncBatteryPercent: 10 } }));
     expect(screen.queryByTestId('band-low-battery')).toBeNull();
   });
 

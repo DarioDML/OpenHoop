@@ -645,6 +645,7 @@ export class AppController {
         firmware: row?.firmware ?? null,
         serial: row?.serial ?? null,
         batteryPercent: this.battery,
+        syncBatteryPercent: this.syncBattery !== null && this.syncBattery.syncAt === this.lastSyncAt ? this.syncBattery.percent : null,
         lastSyncAt: this.lastSyncAt,
         backlogPages: this.backlogPages,
         lastSyncCounts: this.lastSyncCounts,

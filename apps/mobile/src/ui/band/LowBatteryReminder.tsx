@@ -19,7 +19,7 @@ export function LowBatteryCard({ nowS }: { nowS: number }) {
   const { device, inbox } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
-  const percent = device.batteryPercent;
+  const percent = device.syncBatteryPercent ?? null;
   const lastSyncAt = device.lastSyncAt;
   if (percent === null || lastSyncAt === null || !batteryWentQuiet(percent, lastSyncAt, nowS)) return null;
   const day = formatWeekdayDate(unixToIsoDate(lastSyncAt, deviceTzOffsetS(new Date(lastSyncAt * 1000))), language);
