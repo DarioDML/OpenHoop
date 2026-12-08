@@ -1,4 +1,4 @@
-import { loadFromSum, loadSum, sumFromLoad } from '@openhoop/analytics';
+import { CANDIDATE_ALGO, DEFAULT_CALIBRATION, SIGMOID_LOAD_MODEL, doseFromSigmoidLoad, loadFromSum, loadSum, sigmoidLoadFromDose, sumFromLoad } from '@openhoop/analytics';
 import type { DayRecord, WorkoutRecord } from '@openhoop/core';
 
 import { NO_FEELING_LOGS } from '@/data/feelingFirst';
@@ -69,6 +69,16 @@ describe('time to target', () => {
     expect(minutesToLoad(9, 4, 150, REF)).toBe(0);
     expect(minutesToLoad(4, 9, 70, REF)).toBeNull();
     expect(minutesToLoad(4, 9, 150, { rest: 60, max: 60 })).toBeNull();
+  });
+
+  it('uses the chosen Load curve and its inverse', () => {
+    const ref = { ...REF, loadAlgo: CANDIDATE_ALGO.load };
+    const perMinute = loadSum([150], ref.rest, ref.max, DEFAULT_CALIBRATION, SIGMOID_LOAD_MODEL).sum;
+    const minutes = minutesToLoad(4, 9, 150, ref);
+    expect(minutes).not.toBeNull();
+    expect(minutes).not.toBeCloseTo(minutesToLoad(4, 9, 150, REF) ?? 0, 3);
+    expect(sigmoidLoadFromDose(doseFromSigmoidLoad(4) + perMinute * (minutes ?? 0))).toBeCloseTo(9, 6);
+    expect(minutesToLoad(4, 21, 150, ref)).toBe(Number.POSITIVE_INFINITY);
   });
 
   it('takes the typical heart rate from recent zone 2 to 3 workouts', () => {
