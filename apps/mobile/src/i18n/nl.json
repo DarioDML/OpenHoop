@@ -191,7 +191,7 @@
   "selftest.duration": "{ms} ms",
   "today.liveWaiting": "Wacht op R-R-interval",
   "error.ownerSinceMissing": "OpenHoop weet niet sinds wanneer je deze band draagt en synchroniseert daarom niet. Zo komt er geen data van een vorige eigenaar in je archief. Koppel de band opnieuw via Band › Een band koppelen en vul daar de datum in.",
-  "sync.stop.clock": "De klok van de band staat niet goed: hij is niet ingesteld of loopt meer dan twee minuten voor of achter. OpenHoop heeft daarom niets opgevraagd en niets van de band verwijderd. Op de laptop-werkbank zit een optie om dit bewust te omzeilen.",
+  "sync.stop.clock": "De klok van de band is niet ingesteld of loopt meer dan twee minuten voor of achter, en de band nam de tijd van deze telefoon niet over. OpenHoop heeft daarom niets opgevraagd en niets van de band verwijderd. Houd de band dicht bij de telefoon en synchroniseer opnieuw. Klok van de band, onder Configuratie en vlaggen op de Band-pagina, toont hoeveel hij afwijkt.",
   "sync.stop.idle": "De band stuurde geen geschiedenis, dus er is niets bewaard en niets van de band verwijderd. Synchroniseer zo opnieuw, met de band dicht bij je telefoon.",
   "sync.stop.pending": "De band stuurde steeds alleen het einde van een blok geschiedenis dat hij nog vasthoudt. Dat blok is dus niet bewaard en staat nog op de band. Wacht een minuut en synchroniseer opnieuw: dan stuurt de band het hele blok.",
   "sync.stop.corrupt": "Een blok data kwam steeds beschadigd binnen. OpenHoop heeft dat blok niet bevestigd, dus het staat nog op de band. Wat daarvoor binnenkwam is bewaard. Probeer het straks opnieuw, met de band dicht bij je telefoon.",
