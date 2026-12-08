@@ -27,6 +27,9 @@ export function alertText(language: Language, alert: AlertPayload): AlertText {
   if (alert.kind === 'dataAtRisk') {
     return { title: translate(language, 'notif.dataAtRisk.title'), body: translate(language, 'notif.dataAtRisk.body', { days: alert.days }) };
   }
+  if (alert.kind === 'lowBattery') {
+    return { title: translate(language, 'notif.lowBattery.title'), body: translate(language, 'notif.lowBattery.body', { percent: alert.percent }) };
+  }
   if (alert.kind === 'stepsGoal') {
     return {
       title: translate(language, 'notif.goalHit.title'),

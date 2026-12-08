@@ -33,7 +33,7 @@
   "device.pack.empty.body": "De band meldt een pack alleen zolang die vastzit en de band oplaadt. Klik hem vast en synchroniseer. Tot dan wordt niets getoond of geschat.",
   "device.safety.title": "Veiligheidsslot",
   "device.safety.howBody": "De knop gaat pas aan als de code getypt is, zodat een gevaarlijk commando nooit met één tik vertrekt.",
-  "appSettings.syncProblemsBody": "Als een sync mislukt, of de band {days} dagen niet gesynct is",
+  "appSettings.syncProblemsBody": "Als een sync mislukt, de band {days} dagen niet gesynct is, of stil viel met een bijna lege batterij",
   "appSettings.quietFrom": "Stil vanaf",
   "appSettings.quietUntil": "Stil tot",
   "appSettings.integrations.healthConnectBody": "Schrijft hartslag, slaap en SpO₂. Leest gewicht en stappen. Nooit scores.",

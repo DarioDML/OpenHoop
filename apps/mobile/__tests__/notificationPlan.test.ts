@@ -1,7 +1,9 @@
 import { NO_FEELING_LOGS } from '@/data/feelingFirst';
-import { parseNotificationState, serializeNotificationState } from '@/data/notificationState';
+import { parseNotificationState, parseSyncBattery, serializeNotificationState, serializeSyncBattery } from '@/data/notificationState';
 import { defaultUserData, parseUserData, type NotificationPrefs } from '@/data/userData';
 import {
+  BATTERY_SILENCE_MS,
+  BATTERY_SILENCE_PERCENT,
   DATA_AT_RISK_DAYS,
   DIGEST_HORIZON_DAYS,
   INBOX_LIMIT,
@@ -14,6 +16,7 @@ import {
   planAlerts,
   planCoachCheckin,
   planDataAtRisk,
+  planLowBattery,
   planStepsGoal,
   planDigests,
   reconcile,
@@ -133,6 +136,55 @@ describe('morning digest', () => {
       expectLoadOnDisplayScale(body);
     }
     expect(alertText('en', today).body).toBe("Readiness 72% · Sleep score 81 · Yesterday's Load 100");
+  });
+});
+
+describe('low battery silence', () => {
+  const lastSyncAt = at(25, 9).getTime();
+  const low = { percent: 10, syncAt: lastSyncAt };
+  const band = { watchBand: true, lastSyncAt, battery: low };
+
+  it('plans one reminder for just after 12 hours of silence when the last reading was low', () => {
+    const alert = planLowBattery(input({ ...band, now: at(25, 10) }));
+    expect(alert).toEqual({ kind: 'lowBattery', id: `battery:${lastSyncAt}`, at: lastSyncAt + BATTERY_SILENCE_MS + 1, percent: 10 });
+    expect(alertText('en', { kind: 'lowBattery', percent: 10 })).toEqual({
+      title: 'Charge your band',
+      body: 'Your band had 10% battery at its last sync and has not synced for 12 hours. Charge it and open OpenHoop to sync, so no data is lost.',
+    });
+    expect(alertText('nl', { kind: 'lowBattery', percent: 10 }).title).toBe('Laad je band op');
+  });
+
+  it('fires right away when the silence already passed and waits out quiet hours', () => {
+    expect(planLowBattery(input({ ...band, now: at(26, 12) }))?.at).toBe(at(26, 12).getTime());
+    expect(planLowBattery(input({ ...band, now: at(25, 23) }))?.at).toBe(at(26, 7).getTime());
+  });
+
+  it(`needs a reading under ${BATTERY_SILENCE_PERCENT}% from the latest sync`, () => {
+    expect(planLowBattery(input({ ...band, battery: { percent: BATTERY_SILENCE_PERCENT, syncAt: lastSyncAt } }))).toBeNull();
+    expect(planLowBattery(input({ ...band, battery: { percent: 10, syncAt: lastSyncAt - 1_000 } }))).toBeNull();
+    expect(planLowBattery(input({ ...band, battery: null }))).toBeNull();
+  });
+
+  it('starts a new episode with every sync and fires once per episode', () => {
+    expect(planLowBattery(input({ ...band, sent: [`battery:${lastSyncAt}`] }))).toBeNull();
+    const next = lastSyncAt + 3_600_000;
+    expect(planLowBattery(input({ ...band, sent: [`battery:${lastSyncAt}`], lastSyncAt: next, battery: { percent: 10, syncAt: next } }))?.id).toBe(`battery:${next}`);
+  });
+
+  it('stays off with notifications or sync alerts off, or without a band', () => {
+    expect(planLowBattery(input({ ...band, prefs: { ...PREFS, enabled: false } }))).toBeNull();
+    expect(planLowBattery(input({ ...band, prefs: { ...PREFS, syncProblems: false } }))).toBeNull();
+    expect(planLowBattery(input({ ...band, watchBand: false }))).toBeNull();
+    expect(planAlerts(input({ ...band, prefs: { ...PREFS, enabled: false } })).some((alert) => alert.kind === 'lowBattery')).toBe(false);
+    expect(planAlerts(input({ ...band, now: at(25, 10) })).filter((alert) => alert.kind === 'lowBattery')).toHaveLength(1);
+  });
+
+  it('keeps the reading and the alert across a restart', () => {
+    expect(parseSyncBattery(serializeSyncBattery({ percent: 10, syncAt: 1_000 }))).toEqual({ percent: 10, syncAt: 1_000 });
+    expect(parseSyncBattery('{"percent":120,"syncAt":1000}')).toBeNull();
+    expect(parseSyncBattery('nope')).toBeNull();
+    const alert: Alert = { kind: 'lowBattery', id: 'battery:1000', at: 2_000, percent: 10 };
+    expect(parseNotificationState(serializeNotificationState({ pending: [alert], inbox: [], sent: [] })).pending).toEqual([alert]);
   });
 });
 

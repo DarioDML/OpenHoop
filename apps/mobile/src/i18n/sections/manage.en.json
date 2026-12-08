@@ -33,7 +33,7 @@
   "device.pack.empty.body": "The band reports a pack only while one is attached and charging it. Attach it, then sync. Until then nothing is shown or estimated.",
   "device.safety.title": "Safety lock",
   "device.safety.howBody": "The button turns on once the code is typed, so a dangerous command can never go out with one tap.",
-  "appSettings.syncProblemsBody": "When a sync fails, or the band has not synced for {days} days",
+  "appSettings.syncProblemsBody": "When a sync fails, the band has not synced for {days} days, or it went quiet on a low battery",
   "appSettings.quietFrom": "Quiet from",
   "appSettings.quietUntil": "Quiet until",
   "appSettings.integrations.healthConnectBody": "Writes heart rate, sleep and SpO₂. Reads weight and steps. Never scores.",

@@ -27,7 +27,7 @@
   "set.morningDigest": "Ochtendoverzicht",
   "set.morningDigest.sub": "Eén bericht bij het opstaan",
   "set.syncProblems": "Synchronisatieproblemen",
-  "set.syncProblems.sub": "Als een synchronisatie mislukt, of de band een week niet synchroniseerde",
+  "set.syncProblems.sub": "Als een synchronisatie mislukt, de band een tijd niet synchroniseerde, of stil viel met een bijna lege batterij",
   "set.goalHits": "Doelen gehaald",
   "set.goalHits.sub": "Als je je stappendoel of een doel uit je weekterugblik haalt",
   "set.appUpdates": "Nieuwe versies",
