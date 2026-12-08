@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { FlexWidget, OverlapWidget, SvgWidget, TextWidget, type HexColor, type WidgetRepresentation } from 'react-native-android-widget';
 
-import { ringSvg, type WidgetLine, type WidgetName, type WidgetTone, type WidgetView } from '@/lib/widgetSnapshot';
+import { iconSvg, ringSvg, type WidgetFoot, type WidgetIcon, type WidgetLine, type WidgetName, type WidgetTone, type WidgetView } from '@/lib/widgetSnapshot';
 import { darkColors, lightColors, type ColorTokens } from '@/ui/theme';
 
 type Mode = 'light' | 'dark';
@@ -21,6 +21,7 @@ interface Palette {
   background: HexColor;
   text: HexColor;
   muted: HexColor;
+  soft: HexColor;
   track: HexColor;
   tile: HexColor;
   tone: (tone: WidgetTone) => HexColor;
@@ -44,6 +45,7 @@ function palette(mode: Mode): Palette {
     background: hex(colors.surface),
     text: hex(colors.text),
     muted: hex(colors.textMuted),
+    soft: hex(colors.textSoft),
     track: hex(colors.ringTrack),
     tile: hex(colors.surfaceAlt),
     tone: (tone) => hex(tones[tone]),
@@ -250,6 +252,21 @@ export function DayWidget({ view, mode }: { view: WidgetView; mode: Mode }) {
 
 type SingleKey = 'battery' | 'stress' | 'steps';
 
+function Glyph({ icon, color, size, stroke = 2 }: { icon: WidgetIcon; color: HexColor; size: number; stroke?: number }) {
+  return <SvgWidget svg={iconSvg(icon, color, size, stroke)} style={{ width: size, height: size }} />;
+}
+
+function Foot({ foot, colors }: { foot: WidgetFoot; colors: Palette }) {
+  return (
+    <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 3 }}>
+      {foot.clock ? <Glyph icon="clock" color={colors.muted} size={10} /> : null}
+      {foot.before === '' ? null : <TextWidget text={foot.before} style={{ fontSize: 10, color: colors.muted }} maxLines={1} truncate="END" />}
+      {foot.strong === '' ? null : <TextWidget text={foot.strong} style={{ fontSize: 10, fontWeight: '700', color: colors.soft }} maxLines={1} />}
+      {foot.after === '' ? null : <TextWidget text={foot.after} style={{ fontSize: 10, color: colors.muted }} maxLines={1} truncate="END" />}
+    </FlexWidget>
+  );
+}
+
 export function SingleWidget({ view, mode, metric }: { view: WidgetView; mode: Mode; metric: SingleKey }) {
   const colors = palette(mode);
   if (view.kind === 'message') {
@@ -259,26 +276,37 @@ export function SingleWidget({ view, mode, metric }: { view: WidgetView; mode: M
       </Shell>
     );
   }
-  const line = view[metric];
+  const item = view[metric];
   return (
     <FlexWidget
       clickAction="OPEN_APP"
-      accessibilityLabel={`${line.label} ${line.note ?? line.value}`}
+      accessibilityLabel={item.a11y}
       style={{
         height: 'match_parent',
         width: 'match_parent',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: 6,
-        borderRadius: 16,
+        padding: 8,
+        borderRadius: 20,
         backgroundColor: colors.background,
       }}>
-      <TextWidget text={line.label.toUpperCase()} style={{ fontSize: 10, letterSpacing: 0.1, fontWeight: '600', color: colors.muted }} maxLines={1} truncate="END" />
-      <FlexWidget style={{ flexDirection: 'column' }}>
-        <TextWidget text={line.value} style={{ fontSize: 22, fontFamily: NUMBER_FONT, color: colors.tone(line.tone) }} maxLines={1} />
-        {line.note === null ? null : <TextWidget text={line.note} style={{ fontSize: 10, color: colors.muted }} maxLines={1} truncate="END" />}
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 4 }}>
+        <Glyph icon={metric} color={colors.muted} size={11} />
+        <TextWidget text={item.label} style={{ fontSize: 11, fontWeight: '600', color: colors.muted }} maxLines={1} truncate="END" />
       </FlexWidget>
-      <TextWidget text={view.age} style={{ fontSize: 9, color: view.stale ? colors.tone('warning') : colors.muted }} maxLines={1} truncate="END" />
+      {item.hidden ? (
+        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 4 }}>
+          <Glyph icon="eyeOff" color={colors.muted} size={20} stroke={1.8} />
+          <TextWidget text={item.value} style={{ fontSize: 14, fontWeight: '700', color: colors.muted }} maxLines={1} truncate="END" />
+        </FlexWidget>
+      ) : (
+        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 4 }}>
+          <TextWidget text={item.value} style={{ fontSize: metric === 'steps' ? 22 : 24, fontFamily: NUMBER_FONT, color: colors.tone(item.tone) }} maxLines={1} />
+          {item.charging ? <Glyph icon="bolt" color={colors.tone(item.tone === 'muted' ? 'muted' : 'positive')} size={14} stroke={2.2} /> : null}
+          {item.level === null ? null : <TextWidget text={item.level.text} style={{ fontSize: 11, fontWeight: '700', color: colors.tone(item.level.tone) }} maxLines={1} truncate="END" />}
+        </FlexWidget>
+      )}
+      <Foot foot={item.foot} colors={colors} />
     </FlexWidget>
   );
 }

@@ -8,7 +8,7 @@ import { termName, type TermId } from '@/data/termNames';
 import type { Language } from '@/data/types';
 import { KNOWN_REASONS, reasonKey, translate, type TranslationKey, type TranslationParams } from '@/i18n';
 
-import { formatAgo, formatNumber, formatShortDay } from './format';
+import { formatAgo, formatClock, formatNumber, formatShortDay } from './format';
 import { displayLoadRange, formatLoad } from './loadDisplay';
 
 export const WIDGET_NAMES = ['OpenHoopScores', 'OpenHoopOverview', 'OpenHoopReadiness', 'OpenHoopRings', 'OpenHoopDay', 'OpenHoopBattery', 'OpenHoopStress', 'OpenHoopSteps'] as const;
@@ -22,6 +22,8 @@ export const LOW_BATTERY_PERCENT = 15;
 const MAX_STRESS = 3;
 const MAX_STEPS = 1_000_000;
 const DAY_MINUTES = 1_440;
+const MAX_TZ_OFFSET_S = 14 * 3_600;
+export const SINGLE_OLD_AFTER_S = 2 * 3_600;
 
 export interface WidgetMetric {
   value: number | null;
@@ -43,6 +45,8 @@ export interface WidgetStress {
   latestScore: number | null;
   level: StressLevel | null;
   highMinutes: number;
+  latestAt?: number;
+  tzOffsetS?: number;
 }
 
 export interface WidgetSteps {
@@ -125,6 +129,8 @@ function stressOf(day: DayRecord, hidden: boolean): WidgetStress {
     latestScore: Math.round(Math.max(0, Math.min(MAX_STRESS, view.latest.score)) * 10) / 10,
     level: view.latest.level,
     highMinutes: wholeOrNull(view.seconds.high / 60, DAY_MINUTES) ?? 0,
+    latestAt: Math.round(view.latest.t),
+    tzOffsetS: day.tzOffsetS,
   };
 }
 
@@ -191,6 +197,22 @@ function parseRange(value: Json | undefined): WidgetRange | null | undefined {
   return { low, high };
 }
 
+/** Masks a stored file again when Stealth mode was switched on outside the app, before the app rewrote it. */
+export function withStealthMask(file: WidgetFile | null, hidden: readonly StealthMetric[]): WidgetFile | null {
+  if (file === null || file.kind !== 'values' || hidden.length === 0) return file;
+  const hides = (metric: StealthMetric): boolean => hidden.includes(metric);
+  const next: WidgetValues = {
+    ...file,
+    readiness: masked(file.readiness, hides('readiness')),
+    sleep: masked(file.sleep, hides('sleepScore')),
+    load: masked(file.load, hides('load')),
+    loadTarget: hides('load') ? null : file.loadTarget,
+    hidden: STEALTH_METRICS.filter((metric) => hides(metric) || (file.hidden ?? []).includes(metric)),
+  };
+  if (file.stress !== undefined && hides('stress')) next.stress = { latestScore: null, level: null, highMinutes: 0 };
+  return next;
+}
+
 function parsePercent(value: Json | undefined): number | null | undefined {
   if (value === null) return null;
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100 ? value : undefined;
@@ -217,7 +239,13 @@ function parseStress(value: Json | undefined): WidgetStress | undefined {
   const minutes = parseWhole(highMinutes, DAY_MINUTES);
   if (score === undefined || parsedLevel === undefined || minutes === undefined || minutes === null) return undefined;
   if ((score === null) !== (parsedLevel === null)) return undefined;
-  return { latestScore: score, level: parsedLevel, highMinutes: minutes };
+  const stress: WidgetStress = { latestScore: score, level: parsedLevel, highMinutes: minutes };
+  const { latestAt, tzOffsetS } = value;
+  if (typeof latestAt === 'number' && Number.isInteger(latestAt) && latestAt > 0 && typeof tzOffsetS === 'number' && Number.isInteger(tzOffsetS) && Math.abs(tzOffsetS) <= MAX_TZ_OFFSET_S) {
+    stress.latestAt = latestAt;
+    stress.tzOffsetS = tzOffsetS;
+  }
+  return stress;
 }
 
 function parseSteps(value: Json | undefined): WidgetSteps | undefined {
@@ -287,15 +315,34 @@ export interface WidgetLine {
   fraction: number | null;
 }
 
+export interface WidgetFoot {
+  before: string;
+  strong: string;
+  after: string;
+  clock: boolean;
+}
+
+export interface WidgetSingle {
+  key: 'battery' | 'stress' | 'steps';
+  label: string;
+  value: string;
+  tone: WidgetTone;
+  level: { text: string; tone: WidgetTone } | null;
+  charging: boolean;
+  hidden: boolean;
+  foot: WidgetFoot;
+  a11y: string;
+}
+
 export type WidgetView =
   | { kind: 'message'; title: string; body: string; label: string }
   | {
       kind: 'values';
       scores: [WidgetLine, WidgetLine, WidgetLine];
       vitals: [WidgetLine, WidgetLine];
-      battery: WidgetLine;
-      stress: WidgetLine;
-      steps: WidgetLine;
+      battery: WidgetSingle;
+      stress: WidgetSingle;
+      steps: WidgetSingle;
       age: string;
       stale: boolean;
       label: string;
@@ -387,9 +434,9 @@ export function widgetView(file: WidgetFile | null, { nowS, today, fallbackLangu
     kind: 'values',
     scores: [readinessLine, sleep, load],
     vitals: [restingHr, hrv],
-    battery: batteryLine(file.battery, t, language),
-    stress: stressLine(file.stress, hidden.includes('stress'), t, language),
-    steps: stepsLine(file.steps, t, language),
+    battery: batterySingle(file.battery, singleAge(file.syncedAt, nowS, t), t, language),
+    stress: stressSingle(file.stress, hidden.includes('stress'), nowS, oldDay ? formatShortDay(file.day, language) : null, t, language),
+    steps: stepsSingle(file.steps, oldDay ? synced : singleAge(file.syncedAt, nowS, t), t, language),
     age,
     stale,
     label,
@@ -400,38 +447,80 @@ export function widgetView(file: WidgetFile | null, { nowS, today, fallbackLangu
 
 type Translate = (key: TranslationKey, params?: TranslationParams) => string;
 
-function missingLine(key: WidgetLine['key'], label: string, note: string): WidgetLine {
-  return { key, label, value: '–', note, tone: 'muted', fraction: null };
+function textFoot(text: string, clock = false): WidgetFoot {
+  return { before: text, strong: '', after: '', clock };
 }
 
-function batteryLine(battery: WidgetBattery | undefined, t: Translate, language: Language): WidgetLine {
-  const label = t('widget.battery.label');
-  if (battery === undefined || battery.percent === null) return missingLine('battery', label, t(battery?.charging === true ? 'widget.battery.charging' : 'reason.no-data'));
+function footText(foot: WidgetFoot): string {
+  return [foot.before, foot.strong, foot.after].filter((part) => part !== '').join(' ');
+}
+
+/** The "Synced 5 h ago" line, or null while the last sync is recent enough to leave out. */
+function singleAge(syncedAt: number | null, nowS: number, t: Translate): string | null {
+  if (syncedAt === null) return t('widget.notSynced');
+  return nowS - syncedAt > SINGLE_OLD_AFTER_S ? t('home.syncedShort', { ago: formatAgo(t, nowS, syncedAt) }) : null;
+}
+
+function single(key: WidgetSingle['key'], label: string, value: string, tone: WidgetTone, foot: WidgetFoot, extra: Partial<Pick<WidgetSingle, 'level' | 'charging' | 'hidden'>> = {}): WidgetSingle {
+  const level = extra.level ?? null;
+  const spoken = [label, value === '–' ? null : value, level?.text ?? null].filter((part): part is string => part !== null).join(' ');
+  return { key, label, value, tone, level, charging: extra.charging ?? false, hidden: extra.hidden ?? false, foot, a11y: `${spoken}. ${footText(foot)}` };
+}
+
+function batterySingle(battery: WidgetBattery | undefined, old: string | null, t: Translate, language: Language): WidgetSingle {
+  const label = t('widget.single.band');
+  if (battery === undefined || battery.percent === null) return single('battery', label, '–', 'muted', textFoot(t(battery?.charging === true ? 'widget.battery.charging' : 'reason.no-data')));
+  const value = `${formatNumber(battery.percent, 0, language)}%`;
   const low = battery.percent < LOW_BATTERY_PERCENT && !battery.charging;
-  const note = battery.charging
-    ? t('widget.battery.charging')
-    : battery.packPercent === null
-      ? null
-      : t('widget.battery.pack', { value: `${formatNumber(battery.packPercent, 0, language)}%` });
-  return { key: 'battery', label, value: `${formatNumber(battery.percent, 0, language)}%`, note, tone: low ? 'warning' : 'text', fraction: battery.percent / 100 };
+  if (old !== null) return single('battery', label, value, 'muted', textFoot(old, true));
+  const foot =
+    battery.packPercent !== null
+      ? { before: t('widget.single.pack'), strong: `${formatNumber(battery.packPercent, 0, language)}%`, after: '', clock: false }
+      : textFoot(t(battery.charging ? 'widget.battery.charging' : 'widget.single.notCharging'));
+  return single('battery', label, value, low ? 'warning' : 'text', foot, { charging: battery.charging });
 }
 
 const STRESS_TONE: Readonly<Record<StressLevel, WidgetTone>> = { low: 'positive', medium: 'warning', high: 'negative' };
 
-function stressLine(stress: WidgetStress | undefined, hidden: boolean, t: Translate, language: Language): WidgetLine {
+function stressSingle(stress: WidgetStress | undefined, hidden: boolean, nowS: number, oldDay: string | null, t: Translate, language: Language): WidgetSingle {
   const label = termName('stress', t, true);
-  if (hidden) return missingLine('stress', label, t('stealth.hiddenShort'));
-  if (stress === undefined || stress.latestScore === null || stress.level === null) return missingLine('stress', label, t('reason.no-data'));
-  const levelWord = t(`stress.level.${stress.level}`);
-  const note = stress.highMinutes > 0 ? `${levelWord} · ${t('widget.stress.high', { minutes: stress.highMinutes })}` : levelWord;
-  return { key: 'stress', label, value: formatNumber(stress.latestScore, 1, language), note, tone: STRESS_TONE[stress.level], fraction: stress.latestScore / MAX_STRESS };
+  if (hidden) {
+    const foot = textFoot(t('set.stealthMode'));
+    return { ...single('stress', label, t('stealth.hiddenShort'), 'muted', foot, { hidden: true }), a11y: t('stealth.hiddenA11y', { label }) };
+  }
+  if (stress === undefined || stress.latestScore === null || stress.level === null) return single('stress', label, '–', 'muted', textFoot(t('reason.no-data')));
+  const value = formatNumber(stress.latestScore, 1, language);
+  const levelText = t(`stress.level.${stress.level}`);
+  const from = oldDay ?? (stress.latestAt !== undefined && stress.tzOffsetS !== undefined && nowS - stress.latestAt > SINGLE_OLD_AFTER_S ? formatClock(stress.latestAt, stress.tzOffsetS) : null);
+  if (from !== null) return single('stress', label, value, 'muted', textFoot(t('widget.fromDay', { day: from }), true), { level: { text: levelText, tone: 'muted' } });
+  const foot = { before: '', strong: t('widget.single.minutes', { minutes: stress.highMinutes }), after: t('widget.single.highToday'), clock: false };
+  return single('stress', label, value, 'text', foot, { level: { text: levelText, tone: STRESS_TONE[stress.level] } });
 }
 
-function stepsLine(steps: WidgetSteps | undefined, t: Translate, language: Language): WidgetLine {
+function stepsSingle(steps: WidgetSteps | undefined, old: string | null, t: Translate, language: Language): WidgetSingle {
   const label = termName('steps', t, true);
-  if (steps === undefined || steps.total === null) return missingLine('steps', label, t('reason.no-data'));
-  const note = steps.briskMinutes === null ? null : t('widget.steps.brisk', { minutes: steps.briskMinutes });
-  return { key: 'steps', label, value: formatNumber(steps.total, 0, language), note, tone: 'text', fraction: null };
+  if (steps === undefined || steps.total === null) return single('steps', label, '–', 'muted', textFoot(t('reason.no-data')));
+  const value = formatNumber(steps.total, 0, language);
+  if (old !== null) return single('steps', label, value, 'muted', textFoot(old, true));
+  const foot =
+    steps.briskMinutes === null
+      ? textFoot(t('widget.single.noBrisk'))
+      : { before: '', strong: t('widget.single.minutes', { minutes: steps.briskMinutes }), after: t('widget.single.brisk'), clock: false };
+  return single('steps', label, value, 'text', foot);
+}
+
+export const WIDGET_ICONS = {
+  battery: 'M8 7V3h8v4M8 17v4h8v-4M6 7h12v10H6z',
+  stress: 'M3 12h4l2-5 4 10 2-5h6',
+  steps: 'M8 3c2 0 3 2 3 5s-1 5-3 5-3-2-3-5 1-5 3-5zM6 16h4M16 8c2 0 3 2 3 5s-1 5-3 5-3-2-3-5 1-5 3-5zM14 21h4',
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7l1-8z',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  eyeOff: 'M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-2.9 3.5M6.6 7.6C4.3 9.2 3 12 3 12s4 6 9 6c1.4 0 2.7-.4 3.9-1M9.9 9.9a3 3 0 0 0 4.2 4.2',
+} as const;
+export type WidgetIcon = keyof typeof WIDGET_ICONS;
+
+export function iconSvg(icon: WidgetIcon, color: string, size: number, stroke = 2): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${WIDGET_ICONS[icon]}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
 export function ringSvg(fraction: number | null, color: string, track: string, size = 64, stroke = 6): string {

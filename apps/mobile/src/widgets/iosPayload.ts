@@ -1,4 +1,4 @@
-import type { WidgetFile, WidgetLine, WidgetTone, WidgetView } from '@/lib/widgetSnapshot';
+import type { WidgetFile, WidgetLine, WidgetSingle, WidgetTone, WidgetView } from '@/lib/widgetSnapshot';
 import { darkColors, lightColors, type ColorTokens } from '@/ui/theme';
 
 import { currentView } from './currentView';
@@ -8,14 +8,14 @@ const LATER_HOURS = [30, 36, 42, 48, 60, 72] as const;
 const HOURLY = 24;
 const MIDNIGHTS = 3;
 
-export type IosWidgetPalette = Record<'background' | 'tile' | 'track' | WidgetTone, string>;
+export type IosWidgetPalette = Record<'background' | 'tile' | 'track' | 'soft' | WidgetTone, string>;
 
 export interface IosWidgetValues {
   scores: WidgetLine[];
   vitals: WidgetLine[];
-  battery: WidgetLine;
-  stress: WidgetLine;
-  steps: WidgetLine;
+  battery: WidgetSingle;
+  stress: WidgetSingle;
+  steps: WidgetSingle;
   age: string;
   stale: boolean;
   headline: string;
@@ -38,6 +38,7 @@ function palette(colors: ColorTokens): IosWidgetPalette {
     track: colors.ringTrack,
     text: colors.text,
     muted: colors.textMuted,
+    soft: colors.textSoft,
     warning: colors.warning,
     positive: colors.positive,
     negative: colors.negative,

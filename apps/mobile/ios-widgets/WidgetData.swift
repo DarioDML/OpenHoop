@@ -10,12 +10,36 @@ struct WidgetLine: Decodable {
   let fraction: Double?
 }
 
+struct WidgetLevel: Decodable {
+  let text: String
+  let tone: String
+}
+
+struct WidgetFoot: Decodable {
+  let before: String
+  let strong: String
+  let after: String
+  let clock: Bool
+}
+
+struct WidgetSingle: Decodable {
+  let key: String
+  let label: String
+  let value: String
+  let tone: String
+  let level: WidgetLevel?
+  let charging: Bool
+  let hidden: Bool
+  let foot: WidgetFoot
+  let a11y: String
+}
+
 struct WidgetValues: Decodable {
   let scores: [WidgetLine]
   let vitals: [WidgetLine]
-  let battery: WidgetLine?
-  let stress: WidgetLine?
-  let steps: WidgetLine?
+  let battery: WidgetSingle?
+  let stress: WidgetSingle?
+  let steps: WidgetSingle?
   let age: String
   let stale: Bool
   let headline: String
@@ -24,7 +48,7 @@ struct WidgetValues: Decodable {
   func score(_ key: String) -> WidgetLine? { scores.first { $0.key == key } }
   func vital(_ key: String) -> WidgetLine? { vitals.first { $0.key == key } }
 
-  func single(_ key: String) -> WidgetLine? {
+  func single(_ key: String) -> WidgetSingle? {
     switch key {
     case "battery": return battery
     case "stress": return stress

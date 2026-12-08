@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'fs';
 import { dirname, join, relative, resolve, sep } from 'path';
 
 import { createFixtureDays } from '@/data/fixtureSource';
-import { buildWidgetFile, parseWidgetFile, ringSvg, serializeWidgetFile, widgetView, type WidgetFile, type WidgetValues } from '@/lib/widgetSnapshot';
+import { buildWidgetFile, iconSvg, parseWidgetFile, ringSvg, serializeWidgetFile, widgetView, withStealthMask, type WidgetFile, type WidgetValues } from '@/lib/widgetSnapshot';
 
 import { FIXTURE_NOW } from './support/appData';
 
@@ -183,7 +183,7 @@ describe('battery, stress and steps widgets', () => {
     expect(broken.steps?.total).toBeNull();
   });
 
-  it('shows each value with its note and tone', () => {
+  it('shows each value with its foot line and tone, as the design draws them', () => {
     const view = widgetView(
       values({
         battery: { percent: 10, charging: false, packPercent: 70 },
@@ -193,20 +193,38 @@ describe('battery, stress and steps widgets', () => {
       context,
     );
     if (view.kind !== 'values') throw new Error('expected values');
-    expect(view.battery).toMatchObject({ label: 'Band battery', value: '10%', note: 'Pack 70%', tone: 'warning', fraction: 0.1 });
-    expect(view.stress).toMatchObject({ label: 'Stress', value: '2.4', note: 'High · 25 min high', tone: 'negative' });
-    expect(view.steps).toMatchObject({ value: '12000', note: '40 brisk min.', tone: 'text' });
+    expect(view.battery).toMatchObject({ label: 'Band', value: '10%', tone: 'warning', charging: false, foot: { before: 'Pack', strong: '70%', after: '', clock: false } });
+    expect(view.stress).toMatchObject({ label: 'Stress', value: '2.4', tone: 'text', level: { text: 'High', tone: 'negative' }, foot: { strong: '25 min', after: 'high today' } });
+    expect(view.steps).toMatchObject({ label: 'Steps', value: '12000', tone: 'text', foot: { strong: '40 min', after: 'brisk' } });
+    expect(view.battery.a11y).toBe('Band 10%. Pack 70%');
     const charging = widgetView(values({ battery: { percent: 10, charging: true, packPercent: null }, stress: { latestScore: 0.4, level: 'low', highMinutes: 0 } }), context);
     if (charging.kind !== 'values') throw new Error('expected values');
-    expect(charging.battery).toMatchObject({ note: 'Charging', tone: 'text' });
-    expect(charging.stress).toMatchObject({ note: 'Low', tone: 'positive' });
+    expect(charging.battery).toMatchObject({ charging: true, tone: 'text', foot: { before: 'Charging' } });
+    expect(charging.stress).toMatchObject({ level: { text: 'Low', tone: 'positive' }, foot: { strong: '0 min' } });
+  });
+
+  it('greys the number and says how old it is once the last sync is more than two hours back', () => {
+    const old = values({
+      syncedAt: NOW_S - 5 * 3_600,
+      battery: { percent: 64, charging: true, packPercent: 80 },
+      stress: { latestScore: 1.6, level: 'medium', highMinutes: 38, latestAt: NOW_S - 5 * 3_600, tzOffsetS: 0 },
+      steps: { total: 8_000, briskMinutes: 24 },
+    });
+    const view = widgetView(old, context);
+    if (view.kind !== 'values') throw new Error('expected values');
+    expect(view.battery).toMatchObject({ value: '64%', tone: 'muted', foot: { before: 'Synced 5 h ago', clock: true } });
+    expect(view.steps).toMatchObject({ value: '8000', tone: 'muted', foot: { before: 'Synced 5 h ago', clock: true } });
+    expect(view.stress.tone).toBe('muted');
+    expect(view.stress.level).toEqual({ text: 'Medium', tone: 'muted' });
+    expect(view.stress.foot.before).toMatch(/^From \d\d:\d\d$/);
+    expect(view.stress.foot.clock).toBe(true);
   });
 
   it('writes Dutch numbers and words', () => {
     const view = widgetView(values({ language: 'nl', stress: { latestScore: 1.5, level: 'medium', highMinutes: 5 }, steps: { total: 12_000, briskMinutes: null } }), context);
     if (view.kind !== 'values') throw new Error('expected values');
-    expect(view.stress).toMatchObject({ label: 'Stress', value: '1,5', note: 'Gemiddeld · 5 min hoog' });
-    expect(view.steps).toMatchObject({ label: 'Stappen', value: '12000', note: null });
+    expect(view.stress).toMatchObject({ label: 'Stress', value: '1,5', level: { text: 'Gemiddeld' }, foot: { strong: '5 min', after: 'hoog vandaag' } });
+    expect(view.steps).toMatchObject({ label: 'Stappen', value: '12000', foot: { before: 'Nog geen stevige minuten' } });
   });
 
   it('still reads and draws a snapshot written before these widgets existed', () => {
@@ -215,8 +233,22 @@ describe('battery, stress and steps widgets', () => {
     expect(parsed).toEqual(older);
     const view = widgetView(parsed, context);
     if (view.kind !== 'values') throw new Error('expected values');
-    for (const line of [view.battery, view.stress, view.steps]) expect(line).toMatchObject({ value: '–', note: 'No data', tone: 'muted', fraction: null });
+    for (const item of [view.battery, view.stress, view.steps]) expect(item).toMatchObject({ value: '–', tone: 'muted', foot: { before: 'No data' } });
     expect(view.scores[0].value).toBe('72%');
+  });
+
+  it('keeps the stress time only when it is whole and plausible', () => {
+    const good = parseWidgetFile(JSON.stringify(values({ stress: { latestScore: 1, level: 'medium', highMinutes: 0, latestAt: NOW_S, tzOffsetS: 3_600 } })));
+    expect(good?.kind === 'values' && good.stress).toEqual({ latestScore: 1, level: 'medium', highMinutes: 0, latestAt: NOW_S, tzOffsetS: 3_600 });
+    const bad = parseWidgetFile(JSON.stringify(values({ stress: { latestScore: 1, level: 'medium', highMinutes: 0, latestAt: NOW_S, tzOffsetS: 99 * 3_600 } })));
+    expect(bad?.kind === 'values' && bad.stress).toEqual({ latestScore: 1, level: 'medium', highMinutes: 0 });
+  });
+
+  it('draws the band, stress and steps icons as plain stroke pictures', () => {
+    const svg = iconSvg('bolt', '#BDF3E3', 18, 2.2);
+    expect(svg).toContain('stroke="#BDF3E3"');
+    expect(svg).toContain('width="18"');
+    expect(svg).toContain('stroke-width="2.2"');
   });
 
   it('ignores a broken new field instead of dropping the whole snapshot', () => {
@@ -267,11 +299,28 @@ describe('stealth mode on widgets', () => {
     expect(view.scores[0]).toMatchObject({ value: '–', note: 'Hidden', tone: 'muted', fraction: null });
     expect(view.scores[1]).toMatchObject({ value: '81%' });
     expect(view.scores[2]).toMatchObject({ value: '–', note: 'Hidden' });
-    expect(view.stress).toMatchObject({ value: '–', note: 'Hidden' });
+    expect(view.stress).toMatchObject({ value: 'Hidden', hidden: true, foot: { before: 'Stealth mode' }, a11y: 'Stress: hidden in stealth mode' });
     expect(view.headline).toBe('Scores hidden');
     expect(view.loadLine).toBe('Load Hidden');
     const nl = widgetView(values({ language: 'nl', readiness: { value: null, reason: 'hidden' }, hidden: ['readiness'] }), context);
     expect(nl.kind === 'values' && nl.scores[0].note).toBe('Verborgen');
+  });
+
+  it('masks a stored file again when stealth mode was switched on outside the app', () => {
+    const file = values({ stress: { latestScore: 1.2, level: 'medium', highMinutes: 4 }, loadTarget: { low: 8, high: 12 } });
+    expect(withStealthMask(file, [])).toBe(file);
+    expect(withStealthMask(null, ['readiness'])).toBeNull();
+    const masked = withStealthMask(file, ['readiness', 'load', 'stress']);
+    if (masked === null || masked.kind !== 'values') throw new Error('expected values');
+    expect(masked.readiness).toEqual({ value: null, reason: 'hidden' });
+    expect(masked.load).toEqual({ value: null, reason: 'hidden' });
+    expect(masked.sleep).toEqual(file.sleep);
+    expect(masked.loadTarget).toBeNull();
+    expect(masked.stress).toEqual({ latestScore: null, level: null, highMinutes: 0 });
+    expect(masked.hidden).toEqual(['readiness', 'load', 'stress']);
+    expect(masked.restingHr).toEqual(file.restingHr);
+    const off = { v: 1 as const, kind: 'off' as const, language: 'en' as const };
+    expect(withStealthMask(off, ['readiness'])).toBe(off);
   });
 
   it('keeps the values-off switch above stealth mode', () => {

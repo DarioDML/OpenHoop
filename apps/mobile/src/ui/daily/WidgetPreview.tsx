@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 
 import { isIos } from '@/lib/platform';
-import type { WidgetLine, WidgetTone, WidgetView } from '@/lib/widgetSnapshot';
+import { iconSvg, type WidgetIcon, type WidgetLine, type WidgetTone, type WidgetView } from '@/lib/widgetSnapshot';
 
 import { AppText } from '../AppText';
 import { Num } from '../Num';
@@ -163,33 +164,63 @@ export function ReadinessPreview({ view, testID }: { view: WidgetView; testID: s
   );
 }
 
+function Glyph({ icon, color, size, stroke = 2 }: { icon: WidgetIcon; color: string; size: number; stroke?: number }) {
+  return <SvgXml xml={iconSvg(icon, color, size, stroke)} width={size} height={size} />;
+}
+
 export function SinglePreview({ view, metric, testID }: { view: WidgetView; metric: 'battery' | 'stress' | 'steps'; testID: string }) {
   const { colors } = useTheme();
-  return (
-    <PreviewFrame testID={testID} width={140}>
-      {view.kind === 'message' ? (
+  if (view.kind === 'message') {
+    return (
+      <PreviewFrame testID={testID} width={140}>
         <Message view={view} />
+      </PreviewFrame>
+    );
+  }
+  const item = view[metric];
+  const { foot } = item;
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityLabel={item.a11y}
+      style={{ width: 140, minHeight: 140, padding: spacing.md, borderRadius: 26, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, justifyContent: 'space-between', gap: spacing.xs }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <Glyph icon={metric} color={colors.textMuted} size={14} />
+        <AppText variant="label" muted numberOfLines={1} style={{ flexShrink: 1, fontWeight: '600' }} maxFontSizeMultiplier={1.2}>
+          {item.label}
+        </AppText>
+      </View>
+      {item.hidden ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} testID={`${testID}-${metric}-hidden`}>
+          <Glyph icon="eyeOff" color={colors.textMuted} size={26} stroke={1.8} />
+          <AppText variant="bodyStrong" muted numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            {item.value}
+          </AppText>
+        </View>
       ) : (
-        <>
-          <AppText variant="ringCaption" muted numberOfLines={1}>
-            {view[metric].label}
-          </AppText>
-          <View>
-            <Num size={36} color={toneColor(colors, view[metric].tone)} testID={`${testID}-${metric}`} maxFontSizeMultiplier={1}>
-              {view[metric].value}
-            </Num>
-            {view[metric].note === null ? null : (
-              <AppText variant="caption" muted numberOfLines={2}>
-                {view[metric].note}
-              </AppText>
-            )}
-          </View>
-          <AppText variant="caption" color={view.stale ? colors.warning : colors.textMuted} numberOfLines={1}>
-            {view.age}
-          </AppText>
-        </>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Num size={metric === 'steps' ? 32 : 36} color={toneColor(colors, item.tone)} testID={`${testID}-${metric}`} maxFontSizeMultiplier={1}>
+            {item.value}
+          </Num>
+          {item.charging ? <Glyph icon="bolt" color={toneColor(colors, item.tone === 'muted' ? 'muted' : 'positive')} size={18} stroke={2.2} /> : null}
+          {item.level === null ? null : (
+            <AppText variant="label" color={toneColor(colors, item.level.tone)} numberOfLines={1} style={{ fontWeight: '700', flexShrink: 1 }} maxFontSizeMultiplier={1.2}>
+              {item.level.text}
+            </AppText>
+          )}
+        </View>
       )}
-    </PreviewFrame>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} testID={`${testID}-foot`}>
+        {foot.clock ? <Glyph icon="clock" color={colors.textMuted} size={13} /> : null}
+        <AppText variant="caption" muted numberOfLines={2} style={{ flexShrink: 1 }} maxFontSizeMultiplier={1.2}>
+          {foot.before}
+          {foot.before !== '' && foot.strong !== '' ? ' ' : ''}
+          {foot.strong === '' ? null : <AppText variant="caption" soft style={{ fontWeight: '700' }}>{foot.strong}</AppText>}
+          {foot.after === '' ? '' : ` ${foot.after}`}
+        </AppText>
+      </View>
+    </View>
   );
 }
 
