@@ -1,6 +1,7 @@
 import { isHighFreqSyncWindow } from './smartWake';
 
 export const HIGH_FREQ_KEY = 'smartWake.highFreq';
+export const HIGH_FREQ_GIVE_UP_S = 12 * 3600;
 
 export type HighFreqStep = 'enter' | 'exit' | null;
 
@@ -31,22 +32,27 @@ async function attempt(task: () => Promise<void>): Promise<boolean> {
   }
 }
 
+async function readActive(host: HighFreqHost): Promise<number | null> {
+  return parseHighFreqFor(await host.getSetting(HIGH_FREQ_KEY).catch(() => null));
+}
+
+/** Keeps the entry until the band confirms the exit, so a later check retries; gives up half a day after the alarm. */
+async function exit(host: HighFreqHost, activeFor: number, nowS: number): Promise<boolean> {
+  const left = await attempt(host.exit);
+  if (left || nowS >= activeFor + HIGH_FREQ_GIVE_UP_S) await attempt(() => host.setSetting(HIGH_FREQ_KEY, ''));
+  return left;
+}
+
 /** Never throws: a band without high-frequency sync, or one out of reach, leaves the check as it was. */
 export async function applyHighFreq(host: HighFreqHost, wakeAt: number | null, nowS: number): Promise<HighFreqStep> {
-  const activeFor = parseHighFreqFor(await host.getSetting(HIGH_FREQ_KEY).catch(() => null));
+  const activeFor = await readActive(host);
   const step = highFreqStep(activeFor, wakeAt, nowS);
   if (step === 'enter' && wakeAt !== null && (await attempt(host.enter))) await attempt(() => host.setSetting(HIGH_FREQ_KEY, String(wakeAt)));
-  if (step === 'exit') {
-    await attempt(host.exit);
-    await attempt(() => host.setSetting(HIGH_FREQ_KEY, ''));
-  }
+  if (step === 'exit' && activeFor !== null) await exit(host, activeFor, nowS);
   return step;
 }
 
-export async function leaveHighFreq(host: HighFreqHost): Promise<boolean> {
-  const activeFor = parseHighFreqFor(await host.getSetting(HIGH_FREQ_KEY).catch(() => null));
-  if (activeFor === null) return false;
-  await attempt(host.exit);
-  await attempt(() => host.setSetting(HIGH_FREQ_KEY, ''));
-  return true;
+export async function leaveHighFreq(host: HighFreqHost, nowS: number): Promise<boolean> {
+  const activeFor = await readActive(host);
+  return activeFor !== null && (await exit(host, activeFor, nowS));
 }

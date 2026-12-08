@@ -1,4 +1,4 @@
-import { HIGH_FREQ_KEY, applyHighFreq, highFreqStep, leaveHighFreq, parseHighFreqFor, type HighFreqHost } from '@/data/smartWakeHighFreq';
+import { HIGH_FREQ_GIVE_UP_S, HIGH_FREQ_KEY, applyHighFreq, highFreqStep, leaveHighFreq, parseHighFreqFor, type HighFreqHost } from '@/data/smartWakeHighFreq';
 
 const WAKE = 1_800_000_000;
 
@@ -81,7 +81,7 @@ describe('applyHighFreq', () => {
     const gone = host({ exitFails: true });
     gone.settings.set(HIGH_FREQ_KEY, String(WAKE));
     await expect(applyHighFreq(gone, null, WAKE + 180)).resolves.toBe('exit');
-    expect(gone.settings.get(HIGH_FREQ_KEY)).toBe('');
+    expect(gone.settings.get(HIGH_FREQ_KEY)).toBe(String(WAKE));
     await expect(applyHighFreq(host({ readFails: true }), WAKE, WAKE - 3600)).resolves.toBe('enter');
   });
 
@@ -92,15 +92,37 @@ describe('applyHighFreq', () => {
   });
 });
 
+describe('a failed exit', () => {
+  it('is retried by the next check and given up half a day after the alarm', async () => {
+    const gone = host({ exitFails: true });
+    gone.settings.set(HIGH_FREQ_KEY, String(WAKE));
+    await applyHighFreq(gone, null, WAKE + 180);
+    await applyHighFreq(gone, null, WAKE + 480);
+    expect(gone.calls).toEqual(['exit', 'exit']);
+    expect(gone.settings.get(HIGH_FREQ_KEY)).toBe(String(WAKE));
+    await applyHighFreq(gone, null, WAKE + HIGH_FREQ_GIVE_UP_S);
+    expect(gone.settings.get(HIGH_FREQ_KEY)).toBe('');
+    await applyHighFreq(gone, null, WAKE + HIGH_FREQ_GIVE_UP_S + 300);
+    expect(gone.calls).toHaveLength(3);
+  });
+});
+
 describe('leaveHighFreq', () => {
   it('exits only when it entered', async () => {
     const idle = host();
-    expect(await leaveHighFreq(idle)).toBe(false);
+    expect(await leaveHighFreq(idle, WAKE - 600)).toBe(false);
     expect(idle.calls).toEqual([]);
-    const active = host({ exitFails: true });
+    const active = host();
     active.settings.set(HIGH_FREQ_KEY, String(WAKE));
-    expect(await leaveHighFreq(active)).toBe(true);
+    expect(await leaveHighFreq(active, WAKE - 600)).toBe(true);
     expect(active.calls).toEqual(['exit']);
     expect(active.settings.get(HIGH_FREQ_KEY)).toBe('');
+  });
+
+  it('keeps the entry when the band does not confirm the exit', async () => {
+    const gone = host({ exitFails: true });
+    gone.settings.set(HIGH_FREQ_KEY, String(WAKE));
+    expect(await leaveHighFreq(gone, WAKE - 600)).toBe(false);
+    expect(gone.settings.get(HIGH_FREQ_KEY)).toBe(String(WAKE));
   });
 });

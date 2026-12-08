@@ -1824,7 +1824,7 @@ export class AppController {
     const before = this.smartAlarm();
     if (before === null || rangForThisAlarm(before.live)) {
       this.smartWake.cancel();
-      await leaveHighFreq(this.highFreqHost());
+      await leaveHighFreq(this.highFreqHost(), nowSeconds());
       return;
     }
     const lastChance = before.live.wakeAt - LEAVE_TO_BAND_S;
@@ -1841,7 +1841,7 @@ export class AppController {
       const smart = this.smartAlarm();
       if (smart === null || rangForThisAlarm(smart.live)) {
         this.smartWake.cancel();
-        await leaveHighFreq(this.highFreqHost());
+        await leaveHighFreq(this.highFreqHost(), nowSeconds());
         return;
       }
       const deviceId = this.deviceRow?.id;
@@ -1877,7 +1877,7 @@ export class AppController {
       }
       const result = await ringAlarmUntilDone(conn.session, RING_WAIT_MS);
       if (!result.played) throw new AppError('alarm.problem.notRung');
-      await leaveHighFreq(this.highFreqHost(conn));
+      await leaveHighFreq(this.highFreqHost(conn), nowSeconds());
       const rangAt = nowSeconds();
       const rang: ArmedAlarm = { ...live, rangEarlyAt: rangAt };
       await store.setSetting(armedAlarmKey(conn.deviceId), serializeArmedAlarm(rang));
