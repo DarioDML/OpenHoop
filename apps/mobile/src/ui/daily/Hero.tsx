@@ -105,6 +105,7 @@ export function HeroRing({
           size={size}
           strokeWidth={stroke}
           fraction={hidden || value === null ? null : value / max}
+          dashed={hidden}
           color={building === null ? color : colors.pink}
           segments={hidden || building === null ? null : { count: building.need, filled: building.have }}
           target={hidden || target === null ? null : { from: target.low / max, to: target.high / max, testID: `${testID}-target` }}

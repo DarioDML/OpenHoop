@@ -25,6 +25,7 @@ import { PARITY } from '@/ui/parity';
 import { StateCard } from '@/ui/StateCard';
 import { radius, spacing, useTheme } from '@/ui/theme';
 import { IconButton } from '@/ui/TopBar';
+import { HiddenScoreCard, StealthReveal } from '@/ui/stealth/StealthReveal';
 
 const SCALE_MAX = 3;
 const BAR_AREA = 150;
@@ -81,6 +82,14 @@ function HourBars({ hours }: { hours: readonly StressHour[] }): ReactElement {
 }
 
 export default function StressScreen() {
+  return (
+    <StealthReveal>
+      <StressScreenContent />
+    </StealthReveal>
+  );
+}
+
+function StressScreenContent() {
   const { t, language, reason } = useT();
   const { colors } = useTheme();
   const { width, gutter } = useLayout();
@@ -168,7 +177,8 @@ export default function StressScreen() {
       {view.calibrating ? (
         <StateCard icon="pulse" tone="warning" title={t('stress.calibratingTitle')} body={t('stress.calibratingBody', { needed: view.neededDays })} testID="stress-calibrating" />
       ) : null}
-      {view.latest && day ? (
+      {hidden ? <HiddenScoreCard metric="stress" /> : null}
+      {!hidden && view.latest && day ? (
         <>
           <Card testID="stress-hours-card">
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

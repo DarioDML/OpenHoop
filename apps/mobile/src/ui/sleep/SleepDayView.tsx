@@ -47,6 +47,7 @@ import { Num } from '@/ui/Num';
 import { PARITY } from '@/ui/parity';
 import { RingTickLine, ScoreRing } from '@/ui/ScoreRing';
 import { useHidden } from '@/ui/HiddenMark';
+import { HiddenScoreCard } from '@/ui/stealth/StealthReveal';
 import { SleepTimeline } from '@/ui/SleepTimeline';
 import { SleepAsideRows } from '@/ui/setAside/SetAsideRows';
 import { StageCard } from '@/ui/StageCard';
@@ -543,6 +544,7 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
   const night = mainNightSpan(day);
   const heart = useNightHeartRate(night, SLEEP_STRESS_BUCKET_S);
   const stages = useNightStages(day);
+  const sleepHidden = useHidden()('sleepScore');
   const stress = night === null ? null : sleepStress(heart.points);
   const contributors = sleepContributors(day, stress?.pct ?? null, night === null ? 'no-sleep' : 'low-coverage');
   const weakest = weakestContributor(contributors);
@@ -560,6 +562,7 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
   return (
     <>
       <FlagNotice flags={day.flags} />
+      {sleepHidden ? <HiddenScoreCard metric="sleepScore" /> : null}
       <SleepAsideRows days={[day]} />
 
       <AppText variant="section" accessibilityRole="header">

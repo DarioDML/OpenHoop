@@ -75,6 +75,7 @@ export function ScoreRing({
       size={size}
       strokeWidth={strokeWidth}
       fraction={hidden || value === null ? null : value / max}
+      dashed={hidden}
       color={building === null ? arcColor : colors.pink}
       segments={hidden || building === null ? null : { count: building.need, filled: building.have }}
       tickFraction={hidden || tickValue === null ? null : tickValue / max}>

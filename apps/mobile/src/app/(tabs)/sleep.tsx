@@ -14,10 +14,19 @@ import { SleepDayHero, SleepDayView, SleepEditRow, SleepTonightCard, sleepScoreT
 import { SleepRangeView } from '@/ui/sleep/SleepRangeView';
 import { StateCard } from '@/ui/StateCard';
 import { spacing } from '@/ui/theme';
+import { StealthReveal } from '@/ui/stealth/StealthReveal';
 
 const SLEEP_RANGES: ViewRangeOptions = { ranges: RANGE_KEYS, defaultRange: 'day' };
 
 export default function SleepScreen() {
+  return (
+    <StealthReveal>
+      <SleepScreenContent />
+    </StealthReveal>
+  );
+}
+
+function SleepScreenContent() {
   const { days } = useAppData();
   const { t, language } = useT();
   const explain = useExplain();

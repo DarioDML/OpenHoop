@@ -188,8 +188,13 @@ export function StressCard({ days, index, big = false }: TileCardProps) {
       style={[halfCard(compact), { gap: 12 }]}>
       <TileHead title={termName('stress', t)} />
       {hidden ? (
-        <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center' }}>
-          <HiddenMark size="inline" testID="stress-tile-hidden" />
+        <View style={{ gap: 4 }}>
+          <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center' }}>
+            <HiddenMark size="inline" testID="stress-tile-hidden" />
+          </View>
+          <AppText variant="label" muted numberOfLines={2}>
+            {t('set.stealthMode')}
+          </AppText>
         </View>
       ) : latest && day && score !== null && big ? (
         <>

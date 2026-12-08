@@ -32,6 +32,7 @@ import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { LoadEntryRow } from '@/ui/load/LoadEntryRow';
 import { LoadRing } from '@/ui/load/LoadRing';
 import { useHidden } from '@/ui/HiddenMark';
+import { HiddenScoreCard } from '@/ui/stealth/StealthReveal';
 import { LoadTrendCard } from '@/ui/load/LoadTrendCard';
 import { ReadyCard } from '@/ui/load/ReadyCard';
 import { RingTickLine } from '@/ui/ScoreRing';
@@ -111,6 +112,8 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
   const { t, language } = useT();
   const { colors } = useTheme();
   const { day, index } = today;
+  const hides = useHidden();
+  const loadHidden = hides('load');
   const pastDay = isLatest ? null : day.day;
   const recent = sliceEndingAt(days, 14, index);
   const zoneTotal = displayedZones(day.zoneSeconds).reduce((a, b) => a + b, 0);
@@ -138,7 +141,8 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
 
   return (
     <>
-      <ReadyCard today={today} />
+      {loadHidden ? <HiddenScoreCard metric="load" /> : null}
+      {loadHidden || hides('readiness') ? null : <ReadyCard today={today} />}
 
       <UndoBar />
       <View style={{ gap: spacing.sm }}>
@@ -239,8 +243,9 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
       </ListGroup>
 
       <RecoverySummaryCard days={days} index={index} activities={activities} />
-      <LoadTrendCard days={days} index={index} today={isLatest} />
+      {loadHidden ? null : <LoadTrendCard days={days} index={index} today={isLatest} />}
 
+      {loadHidden ? null : (
       <Card testID="load-history" style={{ gap: spacing.md }}>
         <AppText variant="cardTitle">
           {t('load.history')}
@@ -253,6 +258,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
           endLabel={formatShortDay(recent[recent.length - 1]?.day ?? '', language)}
         />
       </Card>
+      )}
 
       <ListGroup>
         <ListRow

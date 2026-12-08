@@ -9,6 +9,7 @@ import { termName } from '@/data/termNames';
 import { AppText } from '@/ui/AppText';
 import { HiddenMark } from '@/ui/HiddenMark';
 import { Num } from '@/ui/Num';
+import { hiddenDash } from '@/ui/Ring';
 import { useTheme } from '@/ui/theme';
 
 interface Props {
@@ -80,7 +81,7 @@ export function LoadRing({ value: rawValue, aim: rawAim, caption, reason = null,
             fill="none"
           />
         ) : null}
-        <Circle cx={half} cy={half} r={ringR} stroke={colors.ringTrack} strokeWidth={RING_STROKE} fill="none" />
+        <Circle cx={half} cy={half} r={ringR} stroke={colors.ringTrack} strokeWidth={RING_STROKE} strokeDasharray={hidden ? hiddenDash(RING_STROKE) : undefined} fill="none" />
         {fraction > 0 ? (
           <Circle
             cx={half}
