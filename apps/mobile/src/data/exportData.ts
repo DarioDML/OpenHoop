@@ -1,13 +1,14 @@
 import { copySchemaVersion } from '@openhoop/core';
 import type { ExportTable, Store } from '@openhoop/core';
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
-import { strToU8, zipSync, type Zippable } from 'fflate';
+import { strToU8 } from 'fflate';
 
 import { exportFolderName, isExportFolder, isSafeSqlPath, uriToPath } from '@/lib/paths';
 
 import { AppError } from './errors';
 import type { AppStore } from './appStore';
+import { zipStream, type ByteReader, type ZipStream } from './zipStream';
 
 export const EXPORT_TABLES: ReadonlyArray<ExportTable> = [
   'devices',
@@ -63,6 +64,15 @@ function removeFolder(folder: Directory): void {
   }
 }
 
+function openReader(file: File): ByteReader {
+  const handle = file.open(FileMode.ReadOnly);
+  return { read: (length) => handle.readBytes(length), close: () => handle.close() };
+}
+
+async function addText(zip: ZipStream, name: string, parts: (onPart: TextSink) => Promise<void>): Promise<void> {
+  await zip.addDeflated(name, (onPart) => parts((text) => onPart(strToU8(text))));
+}
+
 async function writePlaintextCopy(app: AppStore, target: File): Promise<boolean> {
   const path = uriToPath(target.uri);
   if (!isSafeSqlPath(path)) return false;
@@ -84,9 +94,13 @@ async function writePlaintextCopy(app: AppStore, target: File): Promise<boolean>
 /** 'kept' is a database this phone set aside, as it is: still locked with this phone's key. */
 export type ExportContent = 'all' | 'csv' | 'json' | 'database' | 'sessions' | 'kept';
 
+export type TextSink = (text: string) => Promise<void>;
+/** Hands a table over in parts, so no single read or write has to hold the whole of a large table. */
+export type TableParts = (store: Store, table: ExportTable, onPart: TextSink) => Promise<void>;
+
 export interface ExportOptions {
   content?: ExportContent;
-  jsonFor?: (store: Store, table: ExportTable) => Promise<string>;
+  jsonFor?: TableParts;
   keptFiles?: readonly File[];
 }
 
@@ -97,7 +111,7 @@ export interface ExportSummary {
 
 export async function exportAll(
   app: AppStore,
-  csvFor: (store: Store, table: ExportTable) => Promise<string>,
+  csvFor: TableParts,
   extraFiles: Readonly<Record<string, string>> = {},
   options: ExportOptions = {},
 ): Promise<ExportSummary> {
@@ -107,43 +121,47 @@ export async function exportAll(
   const folder = new Directory(Paths.cache, exportFolderName(new Date()));
   folder.create({ intermediates: true, overwrite: true });
   try {
-    const archive: Zippable = {};
-    if (content === 'all' || content === 'csv') {
-      for (const table of EXPORT_TABLES) {
-        archive[`${table}.csv`] = [strToU8(await csvFor(app.store, table)), { level: 1 }];
-      }
-    }
-    const jsonFor = options.jsonFor;
-    if (content === 'json' && jsonFor !== undefined) {
-      for (const table of EXPORT_TABLES) {
-        archive[`${table}.json`] = [strToU8(await jsonFor(app.store, table)), { level: 1 }];
-      }
-    }
-    if (content === 'kept') {
-      const kept = options.keptFiles ?? [];
-      if (kept.length === 0) throw new AppError('error.exportDatabase');
-      for (const file of kept) archive[`kept/${file.name}`] = [await file.bytes(), { level: 0 }];
-    }
-    if (content !== 'database' && content !== 'kept') {
-      for (const [name, text] of Object.entries(extraFiles)) {
-        archive[name] = [strToU8(text), { level: 1 }];
-      }
-    }
+    const kept = content === 'kept' ? (options.keptFiles ?? []) : [];
+    if (content === 'kept' && kept.length === 0) throw new AppError('error.exportDatabase');
 
+    const zipFile = new File(folder, ZIP_NAME);
+    zipFile.create({ overwrite: true });
+    const output = zipFile.open(FileMode.WriteOnly);
     let databaseIncluded = false;
-    if (content === 'all' || content === 'database') {
-      const plaintext = new File(folder, PLAINTEXT_NAME);
-      databaseIncluded = await writePlaintextCopy(app, plaintext);
-      if (databaseIncluded) {
-        archive[PLAINTEXT_NAME] = [await plaintext.bytes(), { level: 0 }];
-        plaintext.delete();
+    try {
+      const zip = zipStream((chunk) => output.writeBytes(chunk));
+      if (content === 'all' || content === 'csv') {
+        for (const table of EXPORT_TABLES) await addText(zip, `${table}.csv`, (onPart) => csvFor(app.store, table, onPart));
       }
+      const jsonFor = options.jsonFor;
+      if (content === 'json' && jsonFor !== undefined) {
+        for (const table of EXPORT_TABLES) await addText(zip, `${table}.json`, (onPart) => jsonFor(app.store, table, onPart));
+      }
+      for (const file of kept) await zip.addStored(`kept/${file.name}`, () => openReader(file));
+      if (content !== 'database' && content !== 'kept') {
+        for (const [name, text] of Object.entries(extraFiles)) await addText(zip, name, (onPart) => onPart(text));
+      }
+      if (content === 'all' || content === 'database') {
+        const plaintext = new File(folder, PLAINTEXT_NAME);
+        databaseIncluded = await writePlaintextCopy(app, plaintext);
+        if (databaseIncluded) {
+          await zip.addStored(PLAINTEXT_NAME, () => openReader(plaintext));
+          plaintext.delete();
+        }
+      }
+      if (content === 'database' && !databaseIncluded) throw new AppError('error.exportDatabase');
+      await zip.finish();
+    } catch (error) {
+      try {
+        output.close();
+      } catch {
+        // the error that stopped the zip is the one worth reporting
+      }
+      throw error;
     }
-    if (content === 'database' && !databaseIncluded) throw new AppError('error.exportDatabase');
+    output.close();
 
-    const zip = new File(folder, ZIP_NAME);
-    await zip.write(zipSync(archive));
-    await shareAsync(zip.uri, { mimeType: 'application/zip', dialogTitle: 'OpenHoop' });
+    await shareAsync(zipFile.uri, { mimeType: 'application/zip', dialogTitle: 'OpenHoop' });
     return { databaseIncluded, tables: EXPORT_TABLES.length };
   } finally {
     removeFolder(folder);
