@@ -58,3 +58,49 @@ export function checkBandName(name: string): NameCheck {
   }
   return { bytes, max: ADVERTISING_NAME_MAX_BYTES, valid: bytes >= 1 && bytes <= ADVERTISING_NAME_MAX_BYTES };
 }
+
+export const CLOCK_FAR_OFF_S = 60;
+
+export type ClockStanding =
+  | { kind: 'unknown' }
+  | { kind: 'inStep' }
+  | { kind: 'small' | 'far'; direction: 'ahead' | 'behind'; seconds: number };
+
+export function clockStanding(offsetS: number | null): ClockStanding {
+  if (offsetS === null || !Number.isFinite(offsetS)) return { kind: 'unknown' };
+  const seconds = Math.round(Math.abs(offsetS));
+  if (seconds === 0) return { kind: 'inStep' };
+  return { kind: seconds >= CLOCK_FAR_OFF_S ? 'far' : 'small', direction: offsetS > 0 ? 'ahead' : 'behind', seconds };
+}
+
+export interface OffsetParts {
+  sign: '+' | '−' | '';
+  minutes: number;
+  seconds: number;
+}
+
+export function offsetParts(offsetS: number): OffsetParts {
+  const total = Math.round(Math.abs(offsetS));
+  return { sign: total === 0 ? '' : offsetS > 0 ? '+' : '−', minutes: Math.floor(total / 60), seconds: total % 60 };
+}
+
+export function clockWithSeconds(unixS: number, tzOffsetS: number): string {
+  const day = (((Math.floor(unixS) + tzOffsetS) % 86_400) + 86_400) % 86_400;
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${pad(Math.floor(day / 3600))}:${pad(Math.floor((day % 3600) / 60))}:${pad(day % 60)}`;
+}
+
+export type RenameCheck =
+  | { kind: 'empty'; bytes: number; max: number }
+  | { kind: 'same'; bytes: number; max: number }
+  | { kind: 'over'; bytes: number; max: number }
+  | { kind: 'ok'; bytes: number; max: number };
+
+export function renameCheck(name: string, current: string | null): RenameCheck {
+  const { bytes, max } = checkBandName(name);
+  const trimmed = name.trim();
+  if (trimmed.length === 0) return { kind: 'empty', bytes, max };
+  if (bytes > max) return { kind: 'over', bytes, max };
+  if (current !== null && trimmed === current.trim()) return { kind: 'same', bytes, max };
+  return { kind: 'ok', bytes, max };
+}
