@@ -174,7 +174,8 @@
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-previews/OpenHoopScores.png"
             },
             {
               "name": "OpenHoopOverview",
@@ -186,7 +187,8 @@
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-previews/OpenHoopOverview.png"
             },
             {
               "name": "OpenHoopReadiness",
@@ -198,7 +200,8 @@
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-previews/OpenHoopReadiness.png"
             },
             {
               "name": "OpenHoopRings",
@@ -210,7 +213,8 @@
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-previews/OpenHoopRings.png"
             },
             {
               "name": "OpenHoopDay",
@@ -222,7 +226,8 @@
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-previews/OpenHoopDay.png"
             },
             {
               "name": "OpenHoopBattery",
@@ -234,7 +239,8 @@
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-previews/OpenHoopBattery.png"
             },
             {
               "name": "OpenHoopStress",
@@ -246,7 +252,8 @@
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-previews/OpenHoopStress.png"
             },
             {
               "name": "OpenHoopSteps",
@@ -258,11 +265,13 @@
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-previews/OpenHoopSteps.png"
             }
           ]
         }
-      ]
+      ],
+      "./plugins/withWidgetNightPreviews"
     ],
     "experiments": {
       "typedRoutes": true
