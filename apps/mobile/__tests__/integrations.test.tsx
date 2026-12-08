@@ -108,8 +108,8 @@ describe('Integrations (M4) with Health Connect', () => {
     state.import.leanBodyMass = true;
     Platform.OS = 'android';
     await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}, state) }));
-    expect(screen.getByTestId('hc-toggle-leanBodyMass').props.disabled).toBe(false);
-    expect(screen.getByTestId('hc-toggle-bodyFat').props.disabled).toBe(true);
+    expect(screen.getByTestId('hc-toggle-leanBodyMass').props.enabled).toBe(true);
+    expect(screen.getByTestId('hc-toggle-bodyFat').props.enabled).toBe(false);
   });
 
   it('marks the six new switches New and explains a new type in detail once it is on', async () => {
