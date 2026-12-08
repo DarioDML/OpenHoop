@@ -80,6 +80,8 @@
   "trends.fewDaysOne": "Er is 1 dag aan data. De rest volgt zodra je langer meedraagt.",
   "trends.average": "Gemiddeld {value}",
   "trends.noValues": "Geen waarden in deze periode",
+  "trends.scrubValue": "{day}: {value}",
+  "trends.scrubNone": "{day}: geen waarde",
   "band.model": "Model",
   "band.firmware": "Firmware",
   "band.battery": "Batterij",

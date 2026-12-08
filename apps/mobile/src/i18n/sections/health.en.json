@@ -563,7 +563,7 @@
   "health.hr.restingDetail": "Resting heart rate trend and range",
   "health.hr.restingNone": "No resting heart rate for this night",
   "health.hr.scrub": "{time} · {bpm} bpm",
-  "health.hr.scrubNote": "Every raw series lives here: touch and drag along a chart to read the exact value at that moment.",
+  "health.hr.scrubNote": "Every raw series lives here: touch and hold a chart, then drag along it to read the exact value at that moment.",
   "health.hr.spo2NoRange": "Your usual range shows after a few nights.",
   "health.hr.spo2NoSleep": "No sleep recorded for this day, so there is no night to show.",
   "health.hr.spo2None": "No blood-oxygen readings stored for this night",

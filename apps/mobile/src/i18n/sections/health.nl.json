@@ -563,7 +563,7 @@
   "health.hr.restingDetail": "Verloop en bereik van je rusthartslag",
   "health.hr.restingNone": "Geen rusthartslag voor deze nacht",
   "health.hr.scrub": "{time} · {bpm} bpm",
-  "health.hr.scrubNote": "Elke ruwe reeks staat hier: raak een grafiek aan en sleep erlangs om de exacte waarde op dat moment te lezen.",
+  "health.hr.scrubNote": "Elke ruwe reeks staat hier: houd een grafiek even vast en sleep erlangs om de exacte waarde op dat moment te lezen.",
   "health.hr.spo2NoRange": "Je gewone bereik verschijnt na een paar nachten.",
   "health.hr.spo2NoSleep": "Geen slaap geregistreerd op deze dag, dus er is geen nacht om te tonen.",
   "health.hr.spo2None": "Geen bloedzuurstofmetingen opgeslagen voor deze nacht",

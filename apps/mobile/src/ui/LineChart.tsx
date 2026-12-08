@@ -4,6 +4,7 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
 import { AppText } from './AppText';
 import { flatDomain, type Clamp } from './chartScale';
+import { SCRUB_DASH, scrubIndex, useChartScrub } from './chartScrub';
 import { useTheme } from './theme';
 
 interface Props {
@@ -19,6 +20,7 @@ interface Props {
   domain?: { min: number; max: number } | null;
   guide?: number | null;
   clamp?: Clamp;
+  scrubLabel?: (index: number) => string;
   testID?: string;
 }
 
@@ -26,10 +28,11 @@ const AXIS_WIDTH = 40;
 const PAD_Y = 8;
 const PAD_X = 6;
 
-export function LineChart({ data, height = 120, formatTick, emptyLabel, startLabel, endLabel, minSpan = 1, color, band = null, domain = null, guide = null, clamp = {}, testID }: Props) {
+export function LineChart({ data, height = 120, formatTick, emptyLabel, startLabel, endLabel, minSpan = 1, color, band = null, domain = null, guide = null, clamp = {}, scrubLabel, testID }: Props) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const values = data.filter((v): v is number => v !== null);
+  const scrub = useChartScrub(scrubLabel !== undefined && values.length > 0, (px) => scrubIndex(px, width, data.length, PAD_X));
 
   const onLayout = (event: LayoutChangeEvent): void => setWidth(event.nativeEvent.layout.width);
 
@@ -76,8 +79,16 @@ export function LineChart({ data, height = 120, formatTick, emptyLabel, startLab
   const lastValue = data[lastIndex] ?? null;
   const singleX = data.length <= 1 || (startLabel !== undefined && startLabel === endLabel);
 
+  const active = scrub.active;
+  const activeValue = active === null ? null : (data[active] ?? null);
+
   return (
     <View testID={testID} style={{ gap: 4 }}>
+      {scrubLabel !== undefined ? (
+        <AppText variant="label" numeric muted={active === null} testID={testID ? `${testID}-scrub` : undefined} accessibilityLiveRegion="polite" style={{ minHeight: 18, paddingLeft: AXIS_WIDTH }}>
+          {active === null ? ' ' : scrubLabel(active)}
+        </AppText>
+      ) : null}
       <View style={{ flexDirection: 'row', height }}>
         <View style={{ width: AXIS_WIDTH, justifyContent: 'space-between', paddingVertical: 2 }}>
           <AppText variant="caption" muted numeric>
@@ -87,9 +98,9 @@ export function LineChart({ data, height = 120, formatTick, emptyLabel, startLab
             {formatTick(min)}
           </AppText>
         </View>
-        <View style={{ flex: 1 }} onLayout={onLayout} testID={testID ? `${testID}-plot` : undefined}>
+        <View style={{ flex: 1 }} onLayout={onLayout} testID={testID ? `${testID}-plot` : undefined} {...scrub.handlers}>
           {width > 0 ? (
-            <Svg width={width} height={height}>
+            <Svg width={width} height={height} pointerEvents="none">
               {[0, 0.5, 1].map((f) => (
                 <Line key={f} x1={0} x2={width} y1={PAD_Y + plotH * f} y2={PAD_Y + plotH * f} stroke={colors.grid} strokeWidth={1} />
               ))}
@@ -119,6 +130,12 @@ export function LineChart({ data, height = 120, formatTick, emptyLabel, startLab
                 const v = data[i];
                 return v === null || v === undefined ? null : <Circle key={`lone-${i}`} testID={testID ? `${testID}-point` : undefined} cx={x(i)} cy={y(v)} r={2.5} fill={lineColor} />;
               })}
+              {active === null ? null : (
+                <>
+                  <Line testID={testID ? `${testID}-indicator` : undefined} x1={x(active)} x2={x(active)} y1={0} y2={height} stroke={colors.textMuted} strokeWidth={1} strokeDasharray={SCRUB_DASH} />
+                  {activeValue === null ? null : <Circle cx={x(active)} cy={y(activeValue)} r={5} fill={lineColor} stroke={colors.background} strokeWidth={2} />}
+                </>
+              )}
             </Svg>
           ) : null}
         </View>

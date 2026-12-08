@@ -80,6 +80,8 @@
   "trends.fewDaysOne": "There is 1 day of data. The rest follows as you keep wearing the band.",
   "trends.average": "Average {value}",
   "trends.noValues": "No values in this period",
+  "trends.scrubValue": "{day}: {value}",
+  "trends.scrubNone": "{day}: no value",
   "band.model": "Model",
   "band.firmware": "Firmware",
   "band.battery": "Battery",

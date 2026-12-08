@@ -25,6 +25,13 @@ interface TrendCardProps {
 export function TrendCard({ title, slice, pick, decimals, minSpan, color, band = null, unit, testID, height }: TrendCardProps) {
   const { t, language } = useT();
   const values = slice.map(pick);
+  const withUnit = (v: number): string => `${formatNumber(v, decimals, language)}${unit ? (unit === '%' ? '%' : ` ${unit}`) : ''}`;
+  const scrubLabel = (i: number): string => {
+    const day = slice[i];
+    const value = values[i] ?? null;
+    const date = day ? formatShortDay(day.day, language) : '';
+    return value === null ? t('trends.scrubNone', { day: date }) : t('trends.scrubValue', { day: date, value: withUnit(value) });
+  };
   const average = mean(values);
   const first = slice[0];
   const last = slice[slice.length - 1];
@@ -38,7 +45,7 @@ export function TrendCard({ title, slice, pick, decimals, minSpan, color, band =
         </View>
         {average !== null ? (
           <AppText variant="label" muted numeric testID={`avg-${testID}`}>
-            {t('trends.average', { value: `${formatNumber(average, decimals, language)}${unit ? (unit === '%' ? '%' : ` ${unit}`) : ''}` })}
+            {t('trends.average', { value: withUnit(average) })}
           </AppText>
         ) : null}
       </View>
@@ -53,6 +60,7 @@ export function TrendCard({ title, slice, pick, decimals, minSpan, color, band =
         emptyLabel={t('trends.noValues')}
         startLabel={first ? formatShortDay(first.day, language) : undefined}
         endLabel={last ? formatShortDay(last.day, language) : undefined}
+        scrubLabel={scrubLabel}
       />
     </Card>
   );
