@@ -616,7 +616,7 @@ export class SimBand implements Transport {
         return;
       case Command.GET_ADVERTISING_NAME: {
         const name = utf8Bytes(this.advertisingName);
-        this.reply(command, seq, SUCCESS, concat(Uint8Array.of(1, name.length), name));
+        this.reply(command, seq, SUCCESS, concat(Uint8Array.of(1, 1, name.length + 1), name, new Uint8Array(3)));
         return;
       }
       case Command.ENTER_HIGH_FREQ_SYNC:

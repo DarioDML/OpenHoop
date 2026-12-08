@@ -22,7 +22,7 @@ import BandRenameScreen from '@/app/band/rename';
 const NOW_S = Math.floor(Date.now() / 1000);
 
 function appData(overrides: Partial<AppData> = {}, device: Partial<DeviceStatus> = {}): Partial<AppData> {
-  return { device: { ...createFixtureDevice(new Date()), name: 'Band A', ...device }, ...overrides };
+  return { device: { ...createFixtureDevice(new Date()), name: 'MG', bandName: { name: 'Band A', at: NOW_S }, ...device }, ...overrides };
 }
 
 const diagnostics = (clockOffsetS: number | null) => async () => ({ unknownFrames: null, clockOffsetS, readPage: null, writePage: null, trimPage: null });
@@ -73,6 +73,26 @@ describe('Band clock screen', () => {
 });
 
 describe('Band name screen', () => {
+  it('reads the name from the band when it opens, and never shows the model as the name', async () => {
+    const readName = jest.fn(async () => true);
+    await render(withAppData(<BandRenameScreen />, 'en', appData({ bandActions: { ...fixtureBandActions(), readName } }, { bandName: null })));
+    expect(readName).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('band-rename-current')).toHaveTextContent('Unknown');
+  });
+
+  it('waits for a running sync before reading the name', async () => {
+    const readName = jest.fn(async () => true);
+    await render(withAppData(<BandRenameScreen />, 'en', appData({ bandActions: { ...fixtureBandActions(), readName } }, { connection: 'syncing' })));
+    expect(readName).not.toHaveBeenCalled();
+  });
+
+  it('keeps the stored name when the band cannot be read', async () => {
+    const readName = jest.fn(async () => false);
+    await render(withAppData(<BandRenameScreen />, 'en', appData({ bandActions: { ...fixtureBandActions(), readName } }, { connection: 'disconnected' })));
+    expect(readName).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('band-rename-current')).toHaveTextContent('Band A');
+  });
+
   it('counts bytes live and only continues with a new name that fits', async () => {
     await render(withAppData(<BandRenameScreen />, 'en', appData()));
     expect(screen.getByTestId('band-rename-current')).toHaveTextContent('Band A');

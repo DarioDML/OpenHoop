@@ -80,6 +80,7 @@ import {
   writeConfigValue,
   syncBandClock,
   ClockSyncError,
+  readAdvertisingName,
   renameBand,
   RenameError,
   enterHighFreqSync,
@@ -208,7 +209,7 @@ import { strictestPrefs } from '@/net/features';
 import { applyConfigWrite, buildSnapshot, carryOver, changeFor, parseBandConfig, recordOriginal, serializeSnapshot, type ConfigKind, type WritableValue } from './bandConfig';
 import { nextLive } from './liveBeat';
 import { hrBroadcastKey, parseHrBroadcast, serializeHrBroadcast, type HrBroadcastState } from './hrBroadcast';
-import { clockSyncKey, parseClockSync, serializeClockSync, type ClockSyncRecord } from './bandClock';
+import { bandNameKey, clockSyncKey, parseBandName, parseClockSync, serializeBandName, serializeClockSync, type BandNameRecord, type ClockSyncRecord } from './bandClock';
 import {
   ALARM_PLAN_KEY,
   DEFAULT_ALARM_PLAN,
@@ -539,6 +540,7 @@ export class AppController {
   private bandStatus: BandStatus | null = null;
   private hrBroadcast: HrBroadcastState | null = null;
   private clockSync: ClockSyncRecord | null = null;
+  private bandName: BandNameRecord | null = null;
   private backlogPages: number | null = null;
   private lastSyncAt: number | null = null;
   private lastSyncCounts: SyncCounts | null = null;
@@ -674,6 +676,7 @@ export class AppController {
         band: this.bandStatus,
         hrBroadcast: this.hrBroadcast,
         clockSync: this.clockSync,
+        bandName: this.bandName,
       },
     });
   }
@@ -922,6 +925,7 @@ export class AppController {
     this.bandStatus = null;
     this.hrBroadcast = null;
     this.clockSync = null;
+    this.bandName = null;
     this.patchBackup(await loadBackupFacts(store));
     await this.signals.load(store, bleId);
     let armed: ArmedAlarm | null = null;
@@ -932,6 +936,7 @@ export class AppController {
       await this.loadBandReports(this.deviceRow.id);
       this.hrBroadcast = parseHrBroadcast(await store.getSetting(hrBroadcastKey(this.deviceRow.id)));
       this.clockSync = parseClockSync(await store.getSetting(clockSyncKey(this.deviceRow.id)));
+      this.bandName = parseBandName(await store.getSetting(bandNameKey(this.deviceRow.id)));
       armed = parseArmedAlarm(await store.getSetting(armedAlarmKey(this.deviceRow.id)));
       alarmEvents = await recentAlarmEvents(store, this.deviceRow.id);
       ecgRecordings = await listEcgRecordings(store.driver, this.deviceRow.id);
@@ -2069,6 +2074,18 @@ export class AppController {
     writeConfig: (kind: ConfigKind, key: string, value: WritableValue) => this.onBand((conn) => this.writeConfigOn(conn, kind, key, value), true),
     syncClock: () => this.onBand((conn) => this.syncClockOn(conn), true),
     rename: (name: string) => this.onBand((conn) => this.renameOn(conn, name), true),
+    readName: async () => {
+      if (this.syncRun !== null) return false;
+      try {
+        await this.exclusive(async () => {
+          const conn = await this.ensureConnection();
+          await this.storeBandName(conn, await readAdvertisingName(conn.session));
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
     restoreConfig: (kind: ConfigKind, key: string) =>
       this.onBand(async (conn) => {
         const state = parseBandConfig(this.deviceRow?.configSnapshot ?? null);
@@ -2111,17 +2128,14 @@ export class AppController {
       if (error instanceof RenameError || error instanceof CommandFailedError) throw new AppError('error.renameNotApplied', undefined, { cause: error });
       throw error;
     }
-    const row = this.deviceRow;
-    if (row === null) return;
-    this.deviceRow = await this.requireApp().store.upsertDevice({
-      bleId: row.bleId,
-      name: after,
-      model: row.model,
-      firmware: row.firmware,
-      serial: row.serial,
-      ownerSince: row.ownerSince,
-      configSnapshot: row.configSnapshot,
-    });
+    await this.storeBandName(conn, after);
+  }
+
+  private async storeBandName(conn: Connection, name: string | null): Promise<void> {
+    if (name === null) return;
+    const record: BandNameRecord = { name, at: nowSeconds() };
+    await this.requireApp().store.setSetting(bandNameKey(conn.deviceId), serializeBandName(record));
+    this.bandName = record;
     this.patchDevice();
   }
 

@@ -55,15 +55,22 @@ export function standingWord(t: TFunction, standing: ClockStanding): string | nu
 export function BandClockRows() {
   const { t } = useT();
   const { colors } = useTheme();
-  const { device } = useAppData();
+  const { device, bandActions } = useAppData();
   const reading = useClockReading(device.lastSyncAt, device.clockSync);
+  const readName = bandActions.readName;
+  const nameKnown = device.bandName != null;
+  const busy = device.connection === 'syncing' || device.connection === 'connecting';
+
+  useEffect(() => {
+    if (!nameKnown && !busy && readName !== undefined) void readName();
+  }, [nameKnown, busy, readName]);
   const standing = clockStanding(reading.offsetS);
   const word = standingWord(t, standing);
   const clockValue = reading.offsetS === null || word === null ? t('bandClock.rowNotRead') : standing.kind === 'inStep' ? word : `${offsetLabel(t, reading.offsetS)} ${word}`;
   return (
     <ListGroup>
       <ListRow title={t('bandClock.title')} icon={tile(colors, 'clock')} value={clockValue} onPress={() => router.push('/band/clock')} testID="band-clock-row" />
-      <ListRow title={t('bandRename.title')} icon={tile(colors, 'edit')} value={device.name ?? t('band.unknown')} onPress={() => router.push('/band/rename')} testID="band-rename-row" />
+      <ListRow title={t('bandRename.title')} icon={tile(colors, 'edit')} value={device.bandName?.name ?? t('band.unknown')} onPress={() => router.push('/band/rename')} testID="band-rename-row" />
     </ListGroup>
   );
 }

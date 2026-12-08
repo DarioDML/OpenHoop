@@ -13,6 +13,8 @@ import {
   commandClass,
   commandName,
   decodeAdvertisingName,
+  decodeFrame,
+  fromHex,
   forceTrimAllBody,
   imuHistoricalBody,
   opticalDataBody,
@@ -123,19 +125,32 @@ describe('advertising name', () => {
     expect(() => utf8Bytes('\ud800')).toThrow(RangeError);
   });
 
-  it('round-trips through the decoder', () => {
-    for (const name of ['Band', 'Bänd 2', '😀 A', 'x'.repeat(15)]) {
-      expect(decodeAdvertisingName(advertisingNameBody(name))).toBe(name);
+  it('reads the reply the band sends: two leading bytes, a length that counts the closing zero, then padding', () => {
+    const packet = decodeFrame(fromHex('aa011c00010023d124968d1a0101010e4f70656e486f6f70205465737400000003cc6eab'));
+    if (packet.kind !== 'commandResponse') throw new Error(`expected a command response, got ${packet.kind}`);
+    expect(packet.commandName).toBe('GET_ADVERTISING_NAME');
+    expect(decodeAdvertisingName(packet.body)).toBe('OpenHoop Test');
+  });
+
+  it('decodes names of every length and script', () => {
+    for (const name of ['B', 'Bänd 2', '😀 A', 'x'.repeat(15)]) {
+      const bytes = utf8Bytes(name);
+      expect(decodeAdvertisingName(Uint8Array.of(1, 1, bytes.length + 1, ...bytes, 0, 0, 0))).toBe(name);
     }
+  });
+
+  it('accepts a length without the closing zero', () => {
+    expect(decodeAdvertisingName(Uint8Array.of(1, 1, 4, 0x42, 0x61, 0x6e, 0x64))).toBe('Band');
   });
 
   it('returns null for bodies it does not understand', () => {
     expect(decodeAdvertisingName(new Uint8Array(0))).toBeNull();
-    expect(decodeAdvertisingName(Uint8Array.of(2, 1, 0x41))).toBeNull();
-    expect(decodeAdvertisingName(Uint8Array.of(1, 0))).toBeNull();
-    expect(decodeAdvertisingName(Uint8Array.of(1, 4, 0x41))).toBeNull();
-    expect(decodeAdvertisingName(Uint8Array.of(1, 16, ...new Uint8Array(16)))).toBeNull();
-    expect(decodeAdvertisingName(Uint8Array.of(1, 1, 0xff))).toBeNull();
+    expect(decodeAdvertisingName(Uint8Array.of(1, 1))).toBeNull();
+    expect(decodeAdvertisingName(Uint8Array.of(1, 1, 0))).toBeNull();
+    expect(decodeAdvertisingName(Uint8Array.of(1, 1, 1, 0))).toBeNull();
+    expect(decodeAdvertisingName(Uint8Array.of(1, 1, 5, 0x41))).toBeNull();
+    expect(decodeAdvertisingName(Uint8Array.of(1, 1, 17, ...new Uint8Array(17).fill(0x41)))).toBeNull();
+    expect(decodeAdvertisingName(Uint8Array.of(1, 1, 2, 0xff, 0))).toBeNull();
   });
 
   it('rejects malformed UTF-8', () => {

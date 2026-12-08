@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { renameCheck, type RenameCheck } from '@/data/bandClock';
@@ -41,13 +41,18 @@ export default function BandRenameScreen() {
   const { device, bandActions } = useAppData();
   const [name, setName] = useState('');
   const [step, setStep] = useState<Step>({ kind: 'closed' });
-  const current = device.name;
+  const current = device.bandName?.name ?? null;
   const shownCurrent = current ?? t('band.unknown');
   const check = renameCheck(name, current);
   const over = check.kind === 'over';
   const wanted = name.trim();
   const rename = bandActions.rename;
   const busy = device.connection === 'syncing' || device.connection === 'connecting';
+  const readName = bandActions.readName;
+
+  useEffect(() => {
+    if (!busy && readName !== undefined) void readName();
+  }, [busy, readName]);
   const ready = check.kind === 'ok' && rename !== undefined && !busy;
 
   const send = async (): Promise<void> => {
