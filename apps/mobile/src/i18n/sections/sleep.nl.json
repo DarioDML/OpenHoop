@@ -211,7 +211,6 @@
   "alarmx.audit": "De volgende ochtend nagekeken: {judged} slimme wekmomenten, waarvan {deep} toen in diepe slaap",
   "alarmx.auditOne": "De volgende ochtend nagekeken: 1 slim wekmoment, waarvan {deep} toen in diepe slaap",
 
-  "editSleep.modeNight": "Afgelopen nacht",
   "editSleep.modeNap": "Dutje toevoegen",
   "editSleep.timelineLabel": "Slaap van {start} tot {end} op een tijdlijn van 24 uur",
   "editSleep.dragStart": "Begintijd verslepen",

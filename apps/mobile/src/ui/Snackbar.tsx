@@ -32,7 +32,7 @@ export function Snackbar({ message, actionLabel, onAction, disabled = false, tes
         paddingRight: spacing.sm,
         borderRadius: radius.md,
         backgroundColor: inverse.surfaceAlt,
-        shadowColor: '#000000',
+        shadowColor: darkColors.background,
         shadowOpacity: 0.5,
         shadowRadius: 16,
         shadowOffset: { width: 0, height: 12 },

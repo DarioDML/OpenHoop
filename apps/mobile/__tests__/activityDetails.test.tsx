@@ -326,8 +326,10 @@ describe('activity merge', () => {
   });
 
   it('builds the merge preview and the made-from list from the spans alone', () => {
-    expect(mergePreview([first])).toBeNull();
-    expect(mergePreview([first, second])).toEqual({ start: first.start, end: second.end, gaps: [{ start: first.end, end: second.start }], type: 'running' });
+    const a = { start: first.start, end: first.end, type: 'running' as const };
+    const b = { start: second.start, end: second.end, type: 'cycling' as const };
+    expect(mergePreview([a])).toBeNull();
+    expect(mergePreview([a, b])).toEqual({ start: first.start, end: second.end, gaps: [{ start: first.end, end: second.start }], type: 'running' });
     const parts = madeFromParts([second, first]);
     expect(parts.map((p) => p.kind)).toEqual(['part', 'pause', 'part']);
     expect(routeWithin(routeLine(5, 10), 1_000, 1_040).map((p) => p.tMs)).toEqual([1_000_000, 1_020_000, 1_040_000]);

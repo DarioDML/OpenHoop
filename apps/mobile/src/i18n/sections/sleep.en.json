@@ -211,7 +211,6 @@
   "alarmx.audit": "Checked the next morning: {judged} smart rings, {deep} in deep sleep by then",
   "alarmx.auditOne": "Checked the next morning: 1 smart ring, {deep} in deep sleep by then",
 
-  "editSleep.modeNight": "Edit last night",
   "editSleep.modeNap": "Add nap",
   "editSleep.timelineLabel": "Sleep from {start} to {end} on a 24-hour timeline",
   "editSleep.dragStart": "Drag start time",

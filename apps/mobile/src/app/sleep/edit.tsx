@@ -23,7 +23,7 @@ import { Sheet } from '@/ui/Sheet';
 import { Snackbar } from '@/ui/Snackbar';
 import { DaySleepLine } from '@/ui/sleep/DaySleepLine';
 import { Timeline24, timelineWindow } from '@/ui/sleep/Timeline24';
-import { radius, spacing, useTheme } from '@/ui/theme';
+import { darkColors, radius, spacing, useTheme } from '@/ui/theme';
 
 const HOUR_S = 3_600;
 const NEW_NAP = 'new';
@@ -553,7 +553,7 @@ function RoleChip({ main, testID }: { main: boolean; testID?: string }): ReactEl
         borderStyle: 'dashed',
         borderColor: colors.textSoft,
       }}>
-      <AppText variant="caption" color={main ? '#0E1016' : colors.textSoft} style={{ fontWeight: '600' }}>
+      <AppText variant="caption" color={main ? darkColors.background : colors.textSoft} style={{ fontWeight: '600' }}>
         {t(main ? 'editSleep.roleMainChip' : 'editSleep.roleNapChip')}
       </AppText>
     </View>
