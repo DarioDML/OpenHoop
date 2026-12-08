@@ -225,3 +225,11 @@ While recording, each accepted fix also passes through a two-dimensional constan
 | --- | --- | --- | --- | --- | --- | --- |
 | Kalman RE. A new approach to linear filtering and prediction problems. Journal of Basic Engineering 82(1):35-45 | 1960 | not applicable | method reference | not read | [doi:10.1115/1.3662552](https://doi.org/10.1115/1.3662552) | The predict and update steps of the live route filter in [`routeKalman.ts`](../apps/mobile/src/data/routeKalman.ts) |
 | OpenHoop, own design; no study sets these values | 2026 | not applicable | own design | not applicable | [`route.ts`](../apps/mobile/src/data/route.ts), [`routeKalman.ts`](../apps/mobile/src/data/routeKalman.ts) | Fix age limit 10 s, rolling window 10 s, step cap 3 s, lowest shown speed 0.3 m/s, measurement floor 3 m, process noise 0.5 (on foot) and 2 m²/s³ (other) |
+
+## Band clock and name
+
+OpenHoop sets the band's clock when it reads more than 5 seconds away from the phone's, then reads it back and reports a clock that is still off. The 5 seconds are an owner-supplied constant, not validated: wide enough that the rounding of whole seconds and the time a reply takes never trigger a write, narrow enough that samples stay in the right minute. A band name may hold 1 to 15 UTF-8 bytes, the limit the owner-supplied protocol layout gives; the name is read back after it is sent.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`bandActions.ts`](../packages/core/src/bandActions.ts) | `CLOCK_MAX_DRIFT_S` = 5 s before the band clock is set; the 15-byte name limit |
