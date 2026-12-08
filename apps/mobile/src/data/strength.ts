@@ -5,17 +5,21 @@ import type {
   MuscleGroup,
   PlannedExercise,
   SessionExercise,
+  SetPhase,
   StrengthSession,
   StrengthSet,
 } from '@openhoop/core';
+import { SET_PHASES, phaseOf } from '@openhoop/core/set-phases';
 
-import { activityMetrics, loadModelFor, type HrPoint, type LoadReference } from '@openhoop/analytics';
+import { activityMetrics, loadModelFor, type HrPoint, type LoadReference, type SensorOrientation, type StrapPlacement } from '@openhoop/analytics';
+import type { Wrist } from '@openhoop/protocol';
 
 import { formatNumber } from '@/lib/format';
 import { weightIn, weightToKg } from '@/lib/units';
 
 import { addDays, weekStart } from './derived';
 import type { HeartRatePoint, Language, Units } from './types';
+import type { WearLocation } from './userData';
 
 export const MUSCLE_GROUPS = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core'] as const satisfies readonly MuscleGroup[];
 
@@ -51,24 +55,26 @@ export const LIBRARY = [
   { id: 'bench_dip', muscle: 'triceps' },
   { id: 'back_squat', muscle: 'quads' },
   { id: 'front_squat', muscle: 'quads' },
-  { id: 'leg_press', muscle: 'quads' },
+  { id: 'leg_press', muscle: 'quads', wristQuiet: true },
   { id: 'walking_lunge', muscle: 'quads' },
-  { id: 'leg_extension', muscle: 'quads' },
+  { id: 'leg_extension', muscle: 'quads', wristQuiet: true },
   { id: 'romanian_deadlift', muscle: 'hamstrings' },
-  { id: 'leg_curl', muscle: 'hamstrings' },
+  { id: 'leg_curl', muscle: 'hamstrings', wristQuiet: true },
   { id: 'hip_thrust', muscle: 'glutes' },
   { id: 'glute_bridge', muscle: 'glutes' },
-  { id: 'standing_calf_raise', muscle: 'calves' },
-  { id: 'seated_calf_raise', muscle: 'calves' },
+  { id: 'hip_abduction', muscle: 'glutes', wristQuiet: true },
+  { id: 'standing_calf_raise', muscle: 'calves', wristQuiet: true },
+  { id: 'seated_calf_raise', muscle: 'calves', wristQuiet: true },
   { id: 'crunch', muscle: 'core' },
   { id: 'hanging_leg_raise', muscle: 'core' },
   { id: 'cable_crunch', muscle: 'core' },
+  { id: 'plank', muscle: 'core', wristQuiet: true },
   { id: 'kettlebell_swing', muscle: 'glutes' },
   { id: 'goblet_squat', muscle: 'quads' },
   { id: 'kettlebell_press', muscle: 'shoulders' },
   { id: 'kettlebell_row', muscle: 'back' },
   { id: 'turkish_get_up', muscle: 'core' },
-] as const satisfies ReadonlyArray<{ id: string; muscle: MuscleGroup }>;
+] as const satisfies ReadonlyArray<{ id: string; muscle: MuscleGroup; wristQuiet?: boolean }>;
 
 export type LibraryId = (typeof LIBRARY)[number]['id'];
 
@@ -90,6 +96,45 @@ export function libraryIdOf(key: string): LibraryId | null {
   if (!key.startsWith(LIBRARY_PREFIX)) return null;
   const id = key.slice(LIBRARY_PREFIX.length);
   return isLibraryId(id) ? id : null;
+}
+
+export function isWristQuiet(key: string): boolean {
+  const id = libraryIdOf(key);
+  if (id === null) return false;
+  const entry: { id: string; wristQuiet?: boolean } | undefined = LIBRARY.find((item) => item.id === id);
+  return entry?.wristQuiet === true;
+}
+
+export { SET_PHASES, phaseOf };
+export type { SetPhase };
+
+export function isWorkingSet(set: { phase?: SetPhase }): boolean {
+  return phaseOf(set.phase) !== 'warmup';
+}
+
+export function workingSets<T extends { phase?: SetPhase }>(sets: readonly T[]): T[] {
+  return sets.filter(isWorkingSet);
+}
+
+export function nextPhase(phase: SetPhase | undefined): SetPhase {
+  const index = SET_PHASES.indexOf(phaseOf(phase));
+  return SET_PHASES[(index + 1) % SET_PHASES.length] ?? 'main';
+}
+
+const PLACEMENT: Readonly<Record<WearLocation, StrapPlacement>> = {
+  wrist: 'wrist',
+  bicep: 'bicep',
+  torso: 'torso',
+  waist: 'torso',
+  calf: 'leg',
+};
+
+export function sensorOrientationFor(location: WearLocation | null, wrist: Wrist, face: SensorOrientation['face'] = 'top'): SensorOrientation {
+  return { wrist, face, placement: location === null ? 'wrist' : PLACEMENT[location] };
+}
+
+export function selectsWrist(orientation: SensorOrientation): boolean {
+  return orientation.placement === 'wrist';
 }
 
 export function exerciseRefs(custom: readonly CustomExercise[], libraryName: (id: LibraryId) => string): ExerciseRef[] {
@@ -274,7 +319,7 @@ export interface SessionTotals {
 }
 
 export function sessionTotals(sets: readonly StrengthSet[]): SessionTotals {
-  return sets.reduce<SessionTotals>(
+  return workingSets(sets).reduce<SessionTotals>(
     (total, set) => ({ sets: total.sets + 1, reps: total.reps + set.reps, volumeKg: total.volumeKg + setVolumeKg(set) }),
     { sets: 0, reps: 0, volumeKg: 0 },
   );
@@ -344,9 +389,11 @@ export interface MuscleLoad {
 /**
  * Muscular load: volume load (reps × weight, in kg) summed per primary muscle group, with the
  * set count next to it. No secondary muscles; bodyweight sets (weight 0) add sets but no volume.
+ * Warm-up sets are left out; they stay logged.
  * motionSets counts the sets whose wrist motion was readable.
  */
-export function muscleLoad(sets: readonly StrengthSet[], motionSetIds: ReadonlySet<number> = new Set()): MuscleLoad[] {
+export function muscleLoad(all: readonly StrengthSet[], motionSetIds: ReadonlySet<number> = new Set()): MuscleLoad[] {
+  const sets = workingSets(all);
   const total = sets.reduce((sum, set) => sum + setVolumeKg(set), 0);
   const rows: MuscleLoad[] = [];
   for (const muscle of MUSCLE_GROUPS) {

@@ -11,12 +11,17 @@ import {
   exerciseVolumes,
   formatClockTimer,
   heartRateStats,
+  isWorkingSet,
+  isWristQuiet,
   libraryIdOf,
   lowerConfidenceOneRm,
   muscleLoad,
+  nextPhase,
   newRecords,
   oneRepMaxSet,
   restRemainingS,
+  selectsWrist,
+  sensorOrientationFor,
   sessionRpeLoad,
   sessionTotals,
   sessionsThisWeek,
@@ -27,6 +32,7 @@ import {
   validateSetDraft,
   validateTargetDraft,
   weeklyStats,
+  workingSets,
 } from '@/data/strength';
 
 let nextSetId = 1;
@@ -200,6 +206,51 @@ describe('muscular load', () => {
   it('has no share when nothing carries weight, and is empty without sets', () => {
     expect(muscleLoad([set({ exerciseKey: 'lib:crunch', muscle: 'core', reps: 15, weightKg: 0 })])[0]?.share).toBeNull();
     expect(muscleLoad([])).toEqual([]);
+  });
+});
+
+describe('set phases', () => {
+  const warmup = set({ exerciseKey: 'lib:back_squat', muscle: 'quads', reps: 8, weightKg: 40, phase: 'warmup' });
+  const working = set({ exerciseKey: 'lib:back_squat', muscle: 'quads', reps: 5, weightKg: 100, phase: 'main' });
+  const legacy = set({ exerciseKey: 'lib:back_squat', muscle: 'quads', reps: 5, weightKg: 100 });
+  const drop = set({ exerciseKey: 'lib:back_squat', muscle: 'quads', reps: 8, weightKg: 70, phase: 'dropset' });
+
+  it('treats sets without a phase as working sets and leaves warm-ups out', () => {
+    expect(isWorkingSet(legacy)).toBe(true);
+    expect(isWorkingSet(warmup)).toBe(false);
+    expect(workingSets([warmup, working, legacy, drop])).toEqual([working, legacy, drop]);
+  });
+
+  it('leaves warm-ups out of the totals and the muscular load', () => {
+    expect(sessionTotals([warmup, working])).toEqual({ sets: 1, reps: 5, volumeKg: 500 });
+    expect(muscleLoad([warmup, working]).map((row) => [row.muscle, row.sets, row.volumeKg])).toEqual([['quads', 1, 500]]);
+  });
+
+  it('cycles through the phases, starting from working for an unset phase', () => {
+    expect(nextPhase(undefined)).toBe('dropset');
+    expect(nextPhase('warmup')).toBe('main');
+    expect(nextPhase('main')).toBe('dropset');
+    expect(nextPhase('dropset')).toBe('cooldown');
+    expect(nextPhase('cooldown')).toBe('warmup');
+  });
+});
+
+describe('wrist-quiet exercises and strap orientation', () => {
+  it('marks exercises where the wrist barely moves', () => {
+    for (const id of ['leg_press', 'leg_extension', 'leg_curl', 'standing_calf_raise', 'seated_calf_raise', 'hip_abduction', 'plank']) {
+      expect(isWristQuiet(`lib:${id}`)).toBe(true);
+    }
+    expect(isWristQuiet('lib:bench_press')).toBe(false);
+    expect(isWristQuiet('custom:1')).toBe(false);
+  });
+
+  it('maps the wear location to a strap placement and selects the wrist only on the wrist', () => {
+    expect(sensorOrientationFor(null, 'left')).toEqual({ wrist: 'left', face: 'top', placement: 'wrist' });
+    expect(sensorOrientationFor('bicep', 'right')).toEqual({ wrist: 'right', face: 'top', placement: 'bicep' });
+    expect(sensorOrientationFor('waist', 'left').placement).toBe('torso');
+    expect(sensorOrientationFor('calf', 'left').placement).toBe('leg');
+    expect(selectsWrist(sensorOrientationFor('wrist', 'right'))).toBe(true);
+    expect(selectsWrist(sensorOrientationFor('bicep', 'right'))).toBe(false);
   });
 });
 

@@ -160,14 +160,15 @@ import {
   type DonationDay,
   type DonationProgress,
 } from '@openhoop/core';
-import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, reanalyseStaleMotion, toMotionSecond } from '@openhoop/core';
+import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, orientedMotionSecond, reanalyseStaleMotion, selectWrist, setStrengthSetPhase } from '@openhoop/core';
+import type { SetPhase } from '@openhoop/core';
 import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausibleActivities, plausibleDay, unhandledSetAside } from '@openhoop/core';
 import type { SetAsideItem, StrengthSession } from '@openhoop/core';
 import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
-import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore, liveBoutSettled } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
 import { spanProblem, spo2Windows } from '@openhoop/analytics';
-import type { Profile as AnalyticsProfile } from '@openhoop/analytics';
+import type { Profile as AnalyticsProfile, SensorOrientation } from '@openhoop/analytics';
 import { Command, commandName, formatFirmware, type Wrist } from '@openhoop/protocol';
 import { SimBand } from '@openhoop/sim';
 import Constants from 'expo-constants';
@@ -290,7 +291,7 @@ import { LoadBuzzRunner } from './loadBuzzRunner';
 import { loadTargetsHidden } from './pregnancyPrefs';
 import { changesAppData } from './liveData';
 import { IDLE_RAW_LIVE } from './rawLive';
-import { activeSession } from './strength';
+import { activeSession, selectsWrist, sensorOrientationFor } from './strength';
 import type { RawLiveState } from './rawLive';
 import { RawStreamManager, StreamBusyError } from './rawStreamManager';
 import type { StreamOwner } from './rawStreamPolicy';
@@ -2638,14 +2639,33 @@ export class AppController {
     const after = lastDone + offsetS;
     try {
       const from = Math.max(after, nowBand - STRENGTH_MOTION.searchS - STRENGTH_MOTION.gravityWindowS);
-      const seconds = (await imuBetween(this.requireApp().driver, deviceId, Math.floor(from), Math.ceil(nowBand))).map(toMotionSecond);
+      const orientation = this.strengthOrientation();
+      const seconds = (await imuBetween(this.requireApp().driver, deviceId, Math.floor(from), Math.ceil(nowBand))).map((s) => orientedMotionSecond(s, orientation));
       const bout = lastBoutBefore(seconds, nowBand, after);
-      if (bout === null) return null;
+      if (bout === null || !liveBoutSettled(bout.end, nowBand * 1000)) return null;
       const motion = analyseBout(seconds, bout);
       return motion.status === 'readable' ? motion.reps : null;
     } catch {
       return null;
     }
+  }
+
+  private strengthOrientation(): SensorOrientation {
+    return sensorOrientationFor(this.snapshot.userData.wearLocation, this.snapshot.ecgWrist);
+  }
+
+  private selectStrengthWrist(): Promise<boolean> {
+    const orientation = this.strengthOrientation();
+    const conn = this.conn;
+    if (!selectsWrist(orientation)) return Promise.resolve(false);
+    return buzzIfConnected({
+      connected: () => conn !== null && this.conn === conn && conn.session.isConnected,
+      syncing: () => this.syncRun !== null,
+      exclusive: (task) => this.exclusive(task),
+      buzz: async () => {
+        if (conn !== null) await selectWrist(conn.session, orientation.wrist);
+      },
+    });
   }
 
   private strengthActions(): StrengthActions {
@@ -2659,14 +2679,17 @@ export class AppController {
       saveTemplate: (id: number | null, input: StrengthTemplateInput) =>
         this.runStrength((driver) => saveStrengthTemplate(driver, id, input, nowSeconds()), null),
       removeTemplate: (id: number) => this.runStrength((driver) => deleteStrengthTemplate(driver, id), false),
-      startSession: (templateId: number | null, name: string, exercises: PlannedExercise[]) =>
-        this.afterStrength(this.runStrength(async (driver) => {
+      startSession: async (templateId: number | null, name: string, exercises: PlannedExercise[]) => {
+        const id = await this.afterStrength(this.runStrength(async (driver) => {
           const open = this.snapshot.strength.sessions.find((session) => session.endedAt === null);
           if (open !== undefined) return open.id;
           const now = new Date(Date.now());
           const day = unixToIsoDate(Math.floor(now.getTime() / 1000), deviceTzOffsetS(now));
           return startStrengthSession(driver, { templateId, name, day, exercises }, nowSeconds());
-        }, null)),
+        }, null));
+        if (id !== null) void this.selectStrengthWrist();
+        return id;
+      },
       addSessionExercise: (sessionId: number, exercise: PlannedExercise) =>
         this.runStrength((driver) => addStrengthSessionExercise(driver, sessionId, exercise), false),
       removeSessionExercise: (id: number) => this.runStrength((driver) => removeStrengthSessionExercise(driver, id), false),
@@ -2676,6 +2699,7 @@ export class AppController {
         return logged;
       },
       removeSet: (id: number) => this.runStrength((driver) => deleteStrengthSet(driver, id), false),
+      setSetPhase: (id: number, phase: SetPhase) => this.runStrength((driver) => setStrengthSetPhase(driver, id, phase), false),
       finishSession: async (id: number) => {
         const done = await this.runStrength((driver) => finishStrengthSession(driver, id, nowSeconds()), false);
         if (done) void this.refreshNotifications();
