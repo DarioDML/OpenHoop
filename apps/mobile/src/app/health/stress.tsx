@@ -12,6 +12,7 @@ import { useDayIndexOr } from '@/ui/daily/useDayParam';
 import { useExplain } from '@/ui/explain/ExplainProvider';
 import { SemiGauge } from '@/ui/Gauge';
 import { HealthPage } from '@/ui/health/HealthPage';
+import { StressCompare } from '@/ui/health/StressCompare';
 import { StressLevels, stressColor } from '@/ui/health/StressLevels';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
@@ -197,6 +198,7 @@ export default function StressScreen() {
           </Card>
         </>
       ) : null}
+      <StressCompare days={days} index={index} />
       <ListGroup>
         <ListRow
           testID="stress-breathing"

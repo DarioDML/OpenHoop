@@ -14,6 +14,7 @@ import { ChartLegend, DualLineChart } from '@/ui/DualLineChart';
 import { weekdayShort } from '@/ui/readiness/format';
 import { spacing, useTheme } from '@/ui/theme';
 
+import { IntensityTrend } from './IntensityTrend';
 import { LoadStats } from './LoadStats';
 
 function elapsedDays(span: RangeWindow, latest: string): number {
@@ -52,6 +53,16 @@ export function TrendsView({ span }: Props): ReactElement {
   const labels = shown.map((d) => (shown.length <= 7 ? weekdayShort(d.day, language) : formatShortDay(d.day, language)));
   const loadSeries = series(shown, 'load').map(toDisplayLoadOrNull);
   const readinessSeries = series(shown, 'readiness');
+  const scrubLabel = (index: number): string => {
+    const day = shown[index];
+    const load = loadSeries[index] ?? null;
+    const readiness = readinessSeries[index] ?? null;
+    return t('loadTrends.scrub', {
+      day: day ? formatShortDay(day.day, language) : '',
+      load: load === null ? '–' : fmt(load, 0),
+      readiness: readiness === null ? '–' : fmt(readiness, 0),
+    });
+  };
 
   return (
     <>
@@ -78,6 +89,7 @@ export function TrendsView({ span }: Props): ReactElement {
           primary={{ data: loadSeries, max: LOAD_DISPLAY_MAX, color: colors.metric.loadBright, dots: true }}
           secondary={{ data: readinessSeries, max: 100, color: colors.metric.readinessMid }}
           labels={labels}
+          scrubLabel={scrubLabel}
         />
       </Card>
       <ChartLegend
@@ -91,6 +103,7 @@ export function TrendsView({ span }: Props): ReactElement {
           },
         ]}
       />
+      <IntensityTrend shown={shown} labels={labels} />
       <LoadStats days={days} startIndex={startIndex} shown={shown} />
     </>
   );
