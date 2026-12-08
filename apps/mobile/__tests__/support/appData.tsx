@@ -235,6 +235,8 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     saveActivity: async () => 1,
     deleteActivity: async () => true,
     undoDelete: noop,
+    mergeEntries: async () => ({ ok: false, problem: 'error' }),
+    splitMerged: async () => true,
     ...appOverrides,
   };
 }

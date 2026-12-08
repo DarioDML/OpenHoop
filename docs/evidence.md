@@ -244,3 +244,11 @@ The main sleep of a day is the longest night that ends on that day before 15:00.
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design; no study sets these rules | 2026 | not applicable | own design | not applicable | [`pipeline.ts`](../packages/core/src/pipeline.ts) | Choosing the main sleep with a marked main sleep or nap, and the 18:00 limit for making a sleep the main sleep |
+
+## Merged activities
+
+Two or more activities can be merged when they come from the same band and start on the same or neighbouring local days, and the merged span is at most 24 hours, the limit for any activity. The merged activity runs from the earliest start to the latest end and keeps every pause of the originals; the time between them counts as activity. It takes the type of the longest original and the notes of all of them, and its heart-rate values and Load are computed again over the span with the same formula as any activity. The routes are joined in time order and each original route part starts a new segment, so no straight line is drawn across the gap. These rules are own design.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design; no study sets these rules | 2026 | not applicable | own design | not applicable | [`activities.ts`](../packages/core/src/activities.ts) | Which activities can be merged, the merged span, type, notes and route segments |

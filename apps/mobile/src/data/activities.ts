@@ -1,5 +1,5 @@
 import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, sameSession, spanProblem, totalSeconds, type ActiveMinutes } from '@openhoop/analytics';
-import type { ActivityRow, DayRecord, StrengthSession, WorkoutRecord } from '@openhoop/core';
+import type { ActivityInput, ActivityRow, DayRecord, StrengthSession, WorkoutRecord } from '@openhoop/core';
 
 import { parseIsoDate, unixToIsoDate } from '@/lib/dates';
 
@@ -224,6 +224,49 @@ export function detectedWorkoutFor(days: readonly DayRecord[], rows: readonly Ac
   const workouts = [...(found?.workouts ?? []), ...(found?.asideWorkouts ?? [])];
   const overrides = matchOverrides(workouts, rows);
   return workouts.find((w) => overrides.get(w)?.id === entry.id) ?? null;
+}
+
+export type MergeTarget = { kind: 'activity'; id: number } | { kind: 'detected'; workout: WorkoutRecord };
+
+export interface MergeCandidate {
+  key: string;
+  entry: ActivityEntry;
+  target: MergeTarget;
+}
+
+export function mergeTarget(entry: Pick<ActivityEntry, 'id' | 'detectedStart'>, workouts: readonly WorkoutRecord[]): MergeTarget | null {
+  if (entry.id !== null) return { kind: 'activity', id: entry.id };
+  const workout = workouts.find((w) => w.start === entry.detectedStart);
+  return workout === undefined ? null : { kind: 'detected', workout };
+}
+
+export function mergeTargetStart(target: MergeTarget, rows: readonly ActivityRow[]): number | null {
+  if (target.kind === 'detected') return target.workout.start;
+  return rows.find((r) => r.id === target.id)?.start ?? null;
+}
+
+export function detectedMergeInput(deviceId: number, workout: WorkoutRecord): ActivityInput {
+  return { deviceId, source: 'auto', detectedStart: workout.start, type: workout.kind ?? 'other', start: workout.start, end: workout.end, paused: [], note: null };
+}
+
+export function mergeCandidates(days: readonly DayRecord[], rows: readonly ActivityRow[], entry: Pick<ActivityEntry, 'key' | 'start' | 'end'>): MergeCandidate[] {
+  const home = dayOfActivity(days, entry.start);
+  if (home === null) return [];
+  const index = days.indexOf(home);
+  const out: MergeCandidate[] = [];
+  for (const day of days.slice(Math.max(0, index - 1), index + 2)) {
+    for (const other of dayEntries(days, day, rows)) {
+      if (other.key === entry.key || spanProblem(other.start, other.end) !== null) continue;
+      if (Math.max(entry.end, other.end) - Math.min(entry.start, other.start) > ACTIVITY_MAX_S) continue;
+      const target = mergeTarget(other, day.workouts);
+      if (target !== null) out.push({ key: other.key, entry: other, target });
+    }
+  }
+  return out.sort((a, b) => a.entry.start - b.entry.start);
+}
+
+export function mergedSources(rows: readonly ActivityRow[], id: number | null): ActivityRow[] {
+  return id === null ? [] : rows.filter((r) => r.mergedInto === id);
 }
 
 export function parseIdParam(value: string | string[] | undefined): number | null {

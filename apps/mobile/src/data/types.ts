@@ -1,6 +1,6 @@
 import type { Interval, ZoneFloors } from '@openhoop/analytics';
 import type { Wrist } from '@openhoop/protocol';
-import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, SetAsideItem, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
+import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, MergeProblem, SetAsideItem, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
 import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
 
 import type { BackgroundSyncActions, BackgroundSyncView } from '@/data/backgroundSync/view';
@@ -10,6 +10,7 @@ import type { TranslationKey, TranslationParams } from '@/i18n';
 import type { HcDataType } from '@/lib/healthConnectMapping';
 import type { InboxEntry } from '@/lib/notificationPlan';
 
+import type { MergeTarget } from './activities';
 import type { AlarmPlan, ArmedAlarm } from './alarm';
 import type { CalculationFailure, CalculationState } from './calculationChoice';
 import type { ConfigKind, WritableValue } from './bandConfig';
@@ -165,6 +166,8 @@ export interface ActivityDraft {
 }
 
 export type DeleteTarget = { kind: 'activity'; id: number } | { kind: 'detected'; workout: WorkoutRecord };
+
+export type MergeOutcome = { ok: true; id: number } | { ok: false; problem: MergeProblem | 'error' };
 
 export interface PendingDelete {
   id: number;
@@ -401,6 +404,8 @@ export interface AppData {
   saveActivity(draft: ActivityDraft, id?: number): Promise<number | null>;
   deleteActivity(target: DeleteTarget): Promise<boolean>;
   undoDelete(): Promise<void>;
+  mergeEntries(targets: readonly MergeTarget[]): Promise<MergeOutcome>;
+  splitMerged(id: number): Promise<boolean>;
   clearNotice(): void;
   refreshNotifications(): Promise<void>;
   checkForUpdate(): Promise<void>;

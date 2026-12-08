@@ -2,7 +2,7 @@ import type { ActivityRow } from '@openhoop/core';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
-import { chartBucketS } from '@/data/activities';
+import { chartBucketS, detectedMergeInput, mergeCandidates, mergedSources, mergeTarget, mergeTargetStart } from '@/data/activities';
 import { createFixtureDays } from '@/data/fixtureSource';
 import type { RoutePoint } from '@/data/route';
 import { zoneRangeLabels } from '@/ui/activity/ZoneRows';
@@ -230,5 +230,67 @@ describe('activity details', () => {
   it('shows Dutch zone headings', async () => {
     await render(withAppData(<ActivityDetailsScreen />, 'nl', { activities: [activity()] }));
     expect(screen.getByTestId('detail-zones')).toHaveTextContent(/% hartslagreserve/);
+  });
+});
+
+describe('activity merge', () => {
+  const last = days[days.length - 1];
+  if (last === undefined) throw new Error('fixture');
+  const plainDays = [...days.slice(0, -1), { ...last, workouts: [] }];
+  const first = activity({ id: 7, source: 'manual' });
+  const second = activity({ id: 8, source: 'manual', type: 'cycling', start: first.end + 600, end: first.end + 1800 });
+
+  it('finds the activities of the same and the next day that fit within 24 hours', () => {
+    const far = activity({ id: 9, source: 'manual', start: first.start - 2 * 86_400, end: first.start - 2 * 86_400 + 1200 });
+    const keys = mergeCandidates(plainDays, [first, second, far], { key: 'a:7', start: first.start, end: first.end }).map((c) => c.key);
+    expect(keys).toEqual(['a:8']);
+    expect(mergedSources([{ ...first, deletedAt: 5, mergedInto: 20 }, second], 20).map((r) => r.id)).toEqual([7]);
+    expect(mergedSources([first], null)).toEqual([]);
+  });
+
+  it('turns a detected workout into a merge target and an input stored for the merge', () => {
+    const workout = { start: 1_000, end: 2_800, zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: 120, maxHr: 140, source: 'auto' as const, label: null, kind: 'running' as const };
+    expect(mergeTarget({ id: null, detectedStart: 1_000 }, [workout])).toEqual({ kind: 'detected', workout });
+    expect(mergeTarget({ id: null, detectedStart: 5 }, [workout])).toBeNull();
+    expect(mergeTarget({ id: 3, detectedStart: null }, [])).toEqual({ kind: 'activity', id: 3 });
+    expect(detectedMergeInput(1, workout)).toEqual({ deviceId: 1, source: 'auto', detectedStart: 1_000, type: 'running', start: 1_000, end: 2_800, paused: [], note: null });
+    expect(mergeTargetStart({ kind: 'detected', workout }, [])).toBe(1_000);
+    expect(mergeTargetStart({ kind: 'activity', id: 8 }, [second])).toBe(second.start);
+    expect(mergeTargetStart({ kind: 'activity', id: 99 }, [second])).toBeNull();
+  });
+
+  it('merges the picked activity and opens the merged one', async () => {
+    const mergeEntries = jest.fn(async () => ({ ok: true as const, id: 30 }));
+    await render(withAppData(<ActivityDetailsScreen />, 'en', { days: plainDays, activities: [first, second], mergeEntries }));
+    await fireEvent.press(screen.getByTestId('detail-merge-open'));
+    expect(screen.getByTestId('detail-merge-confirm').props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByTestId('detail-merge-a:8'));
+    expect(screen.getByTestId('detail-merge-confirm')).toHaveTextContent('Merge 2 activities');
+    await fireEvent.press(screen.getByTestId('detail-merge-confirm'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: '/activity/details', params: { id: '30' } }));
+    expect(mergeEntries).toHaveBeenCalledWith([
+      { kind: 'activity', id: 7 },
+      { kind: 'activity', id: 8 },
+    ]);
+  });
+
+  it('says why a merge was refused', async () => {
+    const mergeEntries = jest.fn(async () => ({ ok: false as const, problem: 'too-long' as const }));
+    await render(withAppData(<ActivityDetailsScreen />, 'nl', { days: plainDays, activities: [first, second], mergeEntries }));
+    await fireEvent.press(screen.getByTestId('detail-merge-open'));
+    await fireEvent.press(screen.getByTestId('detail-merge-a:8'));
+    await fireEvent.press(screen.getByTestId('detail-merge-confirm'));
+    expect(await screen.findByTestId('detail-merge-problem')).toHaveTextContent('Samen zouden deze langer dan 24 uur duren.');
+  });
+
+  it('offers to split a merged activity', async () => {
+    const merged = activity({ id: 30, source: 'manual', end: second.end });
+    const splitMerged = jest.fn(async () => true);
+    mockParams = { id: '30' };
+    await render(withAppData(<ActivityDetailsScreen />, 'en', { days: plainDays, activities: [merged, { ...first, deletedAt: 5, mergedInto: 30 }, { ...second, deletedAt: 5, mergedInto: 30 }], splitMerged }));
+    expect(screen.getByTestId('detail-merged')).toHaveTextContent(/Made from 2 activities/);
+    expect(screen.queryByTestId('detail-merge-open')).toBeNull();
+    await fireEvent.press(screen.getByTestId('detail-unmerge'));
+    await waitFor(() => expect(splitMerged).toHaveBeenCalledWith(30));
   });
 });

@@ -20,6 +20,7 @@ import { LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { formatDistance, useUnits } from '@/lib/units';
 import { entryTitle, kindLabel, UndoBar, useResolvedEntry, type ResolvedEntry } from '@/ui/activity/entries';
 import { ActivityRecoveryCard } from '@/ui/activity/ActivityRecoveryCard';
+import { MergeCard } from '@/ui/activity/MergeCard';
 import { NoDataScreen } from '@/ui/activity/parts';
 import { RouteSection } from '@/ui/activity/RouteSection';
 import { useActivityRoute } from '@/ui/activity/useActivityRoute';
@@ -259,6 +260,7 @@ function DetailsBody({ resolved }: { resolved: ResolvedEntry }) {
         </GuideTarget>
         <Button label={t('activity.share.title')} icon="share" onPress={share} style={{ flex: 1 }} testID="detail-share" />
       </View>
+      {aside ? null : <MergeCard entry={entry} workout={workout} tzOffsetS={tzOffsetS} />}
       <Button label={t('activity.delete')} icon="trash" variant="danger" disabled={deleting} onPress={() => void remove()} testID="detail-delete" />
     </Screen>
   );

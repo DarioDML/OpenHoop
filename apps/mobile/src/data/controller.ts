@@ -6,6 +6,8 @@ import {
   bindStore,
   checkActivityInput,
   computeActivityMetrics,
+  mergeActivities as mergeStoredActivities,
+  unmergeActivity,
   addStrengthSessionExercise,
   addStrengthSet,
   deleteCustomExercise,
@@ -176,7 +178,7 @@ import { Directory } from 'expo-file-system';
 import { getLocales } from 'expo-localization';
 import { AppState, Platform } from 'react-native';
 
-import { dayEntries, DELETE_UNDO_MS } from './activities';
+import { dayEntries, DELETE_UNDO_MS, detectedMergeInput, mergeTargetStart, type MergeTarget } from './activities';
 import { BleManagerTransport } from '@/ble/bleManagerTransport';
 import { describePacket, loggedTransport, packetLog } from '@/ble/packetLog';
 import { BleError } from '@/ble/errors';
@@ -330,6 +332,7 @@ import type {
   Profile,
   Settings,
   SleepEditOutcome,
+  MergeOutcome,
   StrengthActions,
   SyncCounts,
   SyncProgressView,
@@ -3274,6 +3277,57 @@ export class AppController {
       }
     });
 
+  mergeEntries = (targets: readonly MergeTarget[]): Promise<MergeOutcome> =>
+    this.exclusive(async (): Promise<MergeOutcome> => {
+      try {
+        await this.finishPendingDelete();
+        const device = this.deviceRow;
+        if (device === null) throw new AppError('activity.error.noBand');
+        const rows = this.snapshot.activities;
+        const starts = targets.map((target) => mergeTargetStart(target, rows));
+        const known = starts.filter((s): s is number => s !== null);
+        if (known.length !== starts.length) return { ok: false, problem: 'missing' };
+        if (known.length < 2) return { ok: false, problem: 'too-few' };
+        const start = Math.min(...known);
+        const { days, profile, observedMaxHr, algoChoices } = this.snapshot;
+        const ref = activeLoadReference(days, profile, observedMaxHr, algoChoices, start, new Date(start * 1000).getFullYear());
+        const result = await mergeStoredActivities(
+          this.requireApp().store,
+          targets.flatMap((target) => (target.kind === 'activity' ? [target.id] : [])),
+          {
+            tzOffsetS: deviceTzOffsetS(new Date(start * 1000)),
+            now: nowSeconds(),
+            ref,
+            detected: targets.flatMap((target) => (target.kind === 'detected' ? [detectedMergeInput(device.id, target.workout)] : [])),
+          },
+        );
+        if (!result.ok) return { ok: false, problem: result.problem };
+        await this.loadActivities();
+        await this.afterActivityChange(start);
+        return { ok: true, id: result.merged.id };
+      } catch (error) {
+        this.fail(error instanceof ActivityInputError || error instanceof RouteInputError ? new AppError('activity.error.invalid') : error);
+        return { ok: false, problem: 'error' };
+      }
+    });
+
+  splitMerged = (id: number): Promise<boolean> =>
+    this.exclusive(async () => {
+      try {
+        const device = this.deviceRow;
+        if (device === null) throw new AppError('activity.error.noBand');
+        const row = this.snapshot.activities.find((a) => a.id === id) ?? null;
+        const restored = await unmergeActivity(this.requireApp().store, id, nowSeconds());
+        if (restored === null) return false;
+        await this.loadActivities();
+        await this.afterActivityChange(row?.start ?? null);
+        return true;
+      } catch (error) {
+        this.fail(error);
+        return false;
+      }
+    });
+
   undoDelete = (): Promise<void> =>
     this.exclusive(async () => {
       const pending = this.snapshot.pendingDelete;
@@ -3583,6 +3637,8 @@ export class AppController {
       saveActivity: this.saveActivity,
       deleteActivity: this.deleteActivity,
       undoDelete: this.undoDelete,
+      mergeEntries: this.mergeEntries,
+      splitMerged: this.splitMerged,
       clearNotice: this.clearNotice,
       refreshNotifications: this.refreshNotifications,
       checkForUpdate: this.checkForUpdate,
