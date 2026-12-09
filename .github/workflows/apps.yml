@@ -382,6 +382,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          channel=(--latest)
+          case "$GITHUB_REF_NAME" in *-*) channel=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" dist/OpenHoop-android.apk dist/OpenHoop-ios-unsigned.ipa dist/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "OpenHoop $GITHUB_REF_NAME" --prerelease \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "OpenHoop $GITHUB_REF_NAME" "${channel[@]}" \
             --notes-file "$RUNNER_TEMP/notes.md"
