@@ -21,7 +21,7 @@ Screens from the demo band, with invented data.
 </div>
 
 > [!NOTE]
-> **Status: early.** Used with one MG band (firmware 50.43.2.0) on one Android phone. WHOOP 5.0 is untested. The iPhone app is walked through on simulated iPhones but was never tried on a real one. [Which protocol facts were verified on the band, row by row.](docs/provenance.md)
+> **Status: early.** Used with one MG band (firmware 50.43.2.0) and one WHOOP 5.0 on one Android phone. The iPhone app is walked through on simulated iPhones but was never tried on a real one. [Which protocol facts were verified on the band, row by row.](docs/provenance.md)
 
 > [!WARNING]
 > **Keep the official WHOOP app away from the band.** It can update the firmware without asking. From firmware 50.43 the band is reported to give its history only while it holds a certificate signed by the vendor, and OpenHoop does not bypass that. Live heart rate is reported to keep working. [More about the data lock.](docs/band.md#the-data-lock)
