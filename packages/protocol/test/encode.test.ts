@@ -203,6 +203,21 @@ describe('encoder round trips', () => {
     });
   });
 
+  it('hello rev-3 certificate counter is the u32 at body offset 107', () => {
+    const body = new Uint8Array(111);
+    body[0] = 3;
+    body[91] = 50;
+    body[92] = 43;
+    body[93] = 2;
+    body[103] = 0x00;
+    body.set([0x87, 0xd6, 0x12, 0x00], 107);
+    const pkt = response(decodeFrame(encodeCommandResponse({ sequence: 7, command: Command.GET_HELLO, originSequence: 6, result: 1, body })));
+    expect(pkt.hello).toMatchObject({ revision: 3, locked: false, certRemainingS: 1_234_567 });
+
+    const encoded = encodeHelloBody({ revision: 3, batteryPercent: 50, unixS: 0, firmware: { major: 50, minor: 43, patch: 2, build: 0 }, locked: true, certRemainingS: 1_234_567 });
+    expect(Array.from(encoded.slice(103, 111))).toEqual([0x40, 0, 0, 0, 0x87, 0xd6, 0x12, 0x00]);
+  });
+
   it('data range response, including sentinel clocks and wrap', () => {
     const input = { readPage: 3, writePage: 120, trimPage: 100, writeWrap: 0, totalPages: 131072, newestUnix: 1_790_000_123 };
     const p = response(decodeFrame(encodeCommandResponse({ sequence: 1, command: Command.GET_DATA_RANGE, originSequence: 1, result: 1, body: encodeDataRangeBody(input) })));
