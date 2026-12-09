@@ -1322,7 +1322,19 @@ export class AppController {
     const firmwareBefore = this.deviceRow?.bleId === bleId ? this.deviceRow.firmware : null;
     const conn = await this.openConnection(bleId, ownerSince);
     if (needsLockProbe(this.lockState, firmwareBefore, this.deviceRow?.firmware ?? null)) await this.probe(conn);
+    else await this.readLockDetail(conn);
     return conn;
+  }
+
+  private async readLockDetail(conn: Connection): Promise<void> {
+    try {
+      const hello = await conn.session.helloStatus();
+      if (hello === null) return;
+      this.lockDetail = { helloLocked: hello.locked ?? null, certRemainingS: hello.certRemainingS ?? null };
+      this.patchDevice();
+    } catch {
+      // the next connection tries again
+    }
   }
 
   private async probe(conn: Connection): Promise<void> {
