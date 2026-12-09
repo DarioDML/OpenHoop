@@ -2,6 +2,48 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
+## 0.3.0 (2026-12-09)
+
+Everything merged since 0.2.1.
+
+### New
+
+- **Updates:** switch on Updates (off by default) and OpenHoop checks at most once a day whether a new version is out. On Android it updates in one tap. After an update a sheet shows what is new.
+- **iPhone updates through SideStore:** add `https://dariodml.github.io/OpenHoop/source.json` as a source in SideStore, and each new version shows up as an update instead of a file to download by hand.
+- **Band clock:** a page under Band → Configuration & flags shows how far the band's clock runs ahead of or behind the phone, and sets it on request. Before each sync OpenHoop now sets a clock that is not set or more than two minutes off by itself, instead of stopping the sync.
+- **Band name:** give the band its own name, on its own page next to the band clock.
+- **Battery health:** the Band page shows the battery's state of health, full capacity and charge cycles as the band reports them.
+- **Low battery reminder:** its own switch on the Band page, on by default. It says how low the battery was at the last sync, and the Band page shows that reading once the band has gone quiet.
+- **Widgets:** Battery, Stress and Steps widgets on Android and iPhone. A value older than two hours turns grey and says when it was synced.
+- **Stealth mode:** hide Readiness, Sleep score, Load and Stress, all four or a few, while the band keeps recording. Switch it in Settings, with an Android quick settings tile or app shortcut, or with an iPhone quick action. Measurements such as HRV and resting heart rate stay visible.
+- **Smart wake:** choose how much of your sleep need it waits for (all of it, about 85 % or about 70 %) and how wide the wake window is. "When Readiness looks high" replaces "In the green". On Android the alarm page warns when battery optimisation can stop the alarm.
+- **Easy days when you are ill:** logging feeling ill, fever, a cold or flu, or an injury makes that day and the three after it easy. A sheet says why, and **I feel well again** ends them early.
+- **An event to train for:** add one event with a date, and the morning brief and the week review count down to it.
+- **Coach memory:** the coach keeps a short profile, things to avoid, corrections and dated notes. It names the day of every number it uses and calls a missing value missing.
+- **Your history:** You → Privacy and data → Your history shows for each value how many days have it and why the rest are missing.
+- **Set-aside values:** a stored value that cannot be right (a workout over 24 hours, a sleep over 20 hours, a heart rate outside 25 to 230 bpm) is left out of the scores, shown with the reason, and can be fixed or deleted.
+- **Nap or main sleep:** choose which sleep of a day is the main one, with Undo, and see what was worked out again.
+- **Merge and split activities:** pick the activities to merge on their own screen, and split them again later.
+- **Strength set types:** mark a set as warm-up, working set, drop set or cool-down. Warm-ups stay out of volume and records.
+- **Trends:** press and hold a chart to read its values, use the new All range, and see new cards for easy and hard training minutes, restorative sleep per week, and stress by day and by night.
+- **Live GPS:** while recording, the route on screen is smoothed, the current pace is shown and a stale GPS fix is ignored. The saved route stays as measured.
+- **Health Connect (Android):** send sleep stages, active calories and steps, and read exercise sessions, lean body mass and periods. Each one is off until you switch it on, and later syncs read only what changed.
+- **Your days as JSON:** `openhoop export --json` on the laptop writes your days to one file you can give your own assistant. [docs/ai-assistant.md](docs/ai-assistant.md) explains how.
+
+### Better numbers
+
+- **Sleep need after very hard days** grows in a straight line above Load 15 instead of on an ever steeper curve. At Load 21 the extra need is about 76 minutes instead of 134, which was more than a hard training day calls for.
+- **Load** counts a heart-rate spike as at most 3 bpm above your maximum, so one optical spike can no longer blow up a day's Load. A smoother Load curve is available as a choice.
+- **Stress** leaves out activities you recorded live or added by hand, strength sessions and the 30 minutes after each one, as it already did for detected workouts. The awake resting heart rate behind VO₂ max and body age comes from the same windows, so those follow.
+
+### Fixes
+
+- **Unpair band** now really unpairs the band. On iPhone the app tells you to choose Forget in the Bluetooth settings, because apps cannot do that there. Your history stays.
+- **Export all** no longer fails on a phone with a few months of data.
+- Renaming an MG band no longer ends on "It did not confirm the new name".
+- Android widgets show a preview in the widget picker, and **Add to home screen** works.
+- The metric explanations describe what the app actually computes.
+
 ## 0.2.1 (2026-12-04)
 
 The first published release. It contains everything in [docs/features.md](docs/features.md). Versions 0.1.0 and 0.2.0 were tagged but never published; their changes are part of this one.
