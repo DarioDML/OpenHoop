@@ -79,6 +79,7 @@ import {
   setHeartRateProfile,
   writeConfigValue,
   syncBandClock,
+  clockTrusted,
   ClockSyncError,
   readAdvertisingName,
   renameBand,
@@ -1394,6 +1395,7 @@ export class AppController {
       await this.requireOwnerSince();
       const conn = await this.ensureConnection();
       const deviceId = conn.deviceId;
+      await this.setClockBeforeSync(conn);
       const before = await store.getSyncState(deviceId);
       const previousNewest = before?.newestSampleT ?? null;
       let backlogRecords: number | null = null;
@@ -2116,6 +2118,15 @@ export class AppController {
     this.clockSync = record;
     this.patchDevice();
     if (failure !== null) throw failure;
+  }
+
+  private async setClockBeforeSync(conn: Connection): Promise<void> {
+    if (clockTrusted(conn.session.clockOffsetS())) return;
+    try {
+      await this.syncClockOn(conn);
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+    }
   }
 
   private async renameOn(conn: Connection, name: string): Promise<void> {

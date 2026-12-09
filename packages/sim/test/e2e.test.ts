@@ -4,11 +4,13 @@ import { decodeFrame } from '@openhoop/protocol';
 import {
   MAX_DAMAGED_ATTEMPTS,
   Session,
+  clockTrusted,
   openStore,
   probeLock,
   rebuildFromRaw,
   recomputeDays,
   recordHeartRate,
+  syncBandClock,
   syncHistory,
 } from '@openhoop/core';
 import type { Clock, DayRecord, SampleRow, Store, SyncResult } from '@openhoop/core';
@@ -349,6 +351,24 @@ describe('band clock', () => {
     expectNoRestrictedCommands(band);
     await store.driver.close();
   });
+
+  for (const c of [
+    { name: '3 hours off', clockOffsetS: OFFSET_S, beforeS: OFFSET_S },
+    { name: 'never set', clockOffsetS: -NOW_S, beforeS: null },
+  ]) {
+    it(`gets past the clock check in strict mode once the phone has set a clock that was ${c.name}`, async () => {
+      const { store, deviceId } = await newStore(NOW_S - 1_800);
+      const band = new SimBand(simOptions({ clockOffsetS: c.clockOffsetS }));
+      const session = await openSession(band, scaledClock(20));
+      expect(clockTrusted(session.clockOffsetS())).toBe(false);
+      expect(await syncBandClock(session, NOW_S * 1000)).toEqual({ set: true, beforeS: c.beforeS, afterS: 0 });
+      const result = await syncHistory(session, store, { deviceId });
+      await session.close();
+      expect(result.stoppedBy).toBe('complete');
+      expect(band.clockSets).toEqual([NOW_S]);
+      await store.driver.close();
+    });
+  }
 
   it('stores every record and discards none with store-all, however the band dates them', async () => {
     const { store, deviceId } = await newStore(NOW_S + OFFSET_S - 600);
