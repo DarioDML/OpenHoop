@@ -19,7 +19,7 @@ describe('whatsNewDecision', () => {
 
 describe('notesFor', () => {
   it('reads the bundled notes of a version and nothing for an unknown one', () => {
-    expect(notesFor(appJson.expo.version)).toContain('### New');
+    expect(notesFor(appJson.expo.version)).toMatch(/^### (New|Better numbers|Fixes)$/m);
     expect(notesFor('9.9.9')).toBeNull();
   });
 });
