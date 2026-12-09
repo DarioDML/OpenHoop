@@ -1,10 +1,10 @@
 import Constants from 'expo-constants';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Image, Linking, Pressable, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, G, Polyline, Text as SvgText } from 'react-native-svg';
 
 import type { RouteMarker, RoutePoint } from '@/data/route';
-import { fitView, project, TILE_SIZE, visibleTiles, type MapView } from '@/lib/mercator';
+import { fitView, followView, project, TILE_SIZE, visibleTiles, type MapView } from '@/lib/mercator';
 import type { NetworkPrefs } from '@/net/features';
 import { TILE_ATTRIBUTION, TILE_COPYRIGHT_URL, tileSources, type TileImageSource } from '@/net/tiles';
 
@@ -21,6 +21,7 @@ interface Props {
   rounded?: boolean;
   palette?: ColorTokens;
   bare?: boolean;
+  follow?: boolean;
   testID?: string;
 }
 
@@ -43,12 +44,18 @@ function segments(points: readonly RoutePoint[], view: MapView): string[] {
   return out;
 }
 
-export function RouteMap({ points, markers, markerLabel, network, label, height = 220, rounded = true, palette, bare = false, testID }: Props) {
+export function RouteMap({ points, markers, markerLabel, network, label, height = 220, rounded = true, palette, bare = false, follow = false, testID }: Props) {
   const theme = useTheme();
   const colors = palette ?? theme.colors;
   const [width, setWidth] = useState(0);
   const onLayout = (event: LayoutChangeEvent): void => setWidth(Math.round(event.nativeEvent.layout.width));
-  const view = useMemo(() => (width > 0 ? fitView(points, width, height, PAD) : null), [points, width, height]);
+  const followed = useRef<MapView | null>(null);
+  const view = useMemo(() => {
+    if (width <= 0) return null;
+    if (!follow) return fitView(points, width, height, PAD);
+    followed.current = followView(followed.current, points, width, height, PAD);
+    return followed.current;
+  }, [points, width, height, follow]);
   const lines = useMemo(() => (view === null ? [] : segments(points, view)), [points, view]);
   const tiles = useMemo(() => {
     if (view === null || network === null || bare) return [];

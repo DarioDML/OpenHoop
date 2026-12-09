@@ -59,6 +59,21 @@ export function fitView(points: readonly LatLon[], width: number, height: number
   return null;
 }
 
+export function followView(prev: MapView | null, points: readonly LatLon[], width: number, height: number, pad: number): MapView | null {
+  if (prev !== null && points.length > 0 && prev.width === width && prev.height === height) {
+    const inside = points.every((p) => {
+      const px = project(prev, p);
+      return px.x >= pad && px.x <= width - pad && px.y >= pad && px.y <= height - pad;
+    });
+    if (inside) return prev;
+  }
+  const fit = fitView(points, width, height, pad);
+  if (fit === null || fit.z <= MIN_ZOOM) return fit;
+  const centreX = (fit.left + width / 2) / 2;
+  const centreY = (fit.top + height / 2) / 2;
+  return { z: fit.z - 1, left: centreX - width / 2, top: centreY - height / 2, width, height };
+}
+
 export function project(view: MapView, p: LatLon): Pixel {
   const w = worldPx(p, view.z);
   return { x: w.x - view.left, y: w.y - view.top };
