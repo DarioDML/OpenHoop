@@ -185,6 +185,7 @@ describe('live GPS activity', () => {
     expect(screen.getByTestId('gps-accuracy')).toHaveTextContent(/±\d+ m/);
     await layout('gps-map');
     expect(screen.queryByTestId('route-tile')).toBeNull();
+    expect(screen.getByTestId('gps-map-off')).toHaveTextContent(/No map background/);
 
     await fireEvent.press(screen.getByTestId('gps-stop'));
     expect(screen.getByTestId('gps-hold-hint')).toHaveTextContent('Press and hold to end the recording.');
@@ -445,6 +446,30 @@ describe('live GPS activity', () => {
     await waitFor(() => expect(mockRemove).toHaveBeenCalled());
   });
 
+  it('loads map tiles behind the live route when Maps is on, and keeps the same tiles while the route stays in view', async () => {
+    let nowMs = FIXTURE_NOW.getTime();
+    jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    mockParams = { type: 'running', start: '1' };
+    setNetworkPrefs(MAPS_ON);
+    const userData = { ...defaultUserData(), onboardingDone: true, network: MAPS_ON, hideRouteEnds: false };
+    await render(withAppData(<GpsActivityScreen />, 'en', { userData }));
+    await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
+    for (let i = 0; i < 30; i++) {
+      nowMs += 2000;
+      await act(async () => mockOnLocation?.(location(nowMs, i * 10)));
+    }
+    await layout('gps-map');
+    const uris = (): string[] => screen.getAllByTestId('route-tile').map((tile) => (tile.props.source as { uri: string }).uri);
+    const before = uris();
+    expect(before.length).toBeGreaterThan(0);
+    expect(before.length).toBeLessThanOrEqual(12);
+    expect(screen.getByTestId('route-attribution')).toHaveTextContent('© OpenStreetMap contributors');
+    expect(screen.queryByTestId('gps-map-off')).toBeNull();
+    nowMs += 2000;
+    await act(async () => mockOnLocation?.(location(nowMs, 295)));
+    expect(uris()).toEqual(before);
+  });
+
   it('shows Dutch text', async () => {
     await render(withAppData(<GpsActivityScreen />, 'nl'));
     expect(screen.getByTestId('gps-rationale')).toHaveTextContent(/alleen terwijl deze activiteit loopt/);
@@ -516,7 +541,7 @@ describe('privacy settings', () => {
     await render(withAppData(<PrivacyScreen />));
     expect(screen.getByTestId('network-feature-maps').props.value).toBe(false);
     expect(screen.getByTestId('network-feature-maps').props.disabled).toBe(true);
-    expect(screen.getByText(/map tiles around a saved route/)).toBeTruthy();
+    expect(screen.getByText(/map tiles around a route, while you record it/)).toBeTruthy();
     expect(screen.getByText(/tile\.openstreetmap\.org/)).toBeTruthy();
   });
 });

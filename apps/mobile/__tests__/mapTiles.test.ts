@@ -1,4 +1,4 @@
-import { fitView, project, TILE_SIZE, visibleTiles, worldPx, type TileRef } from '@/lib/mercator';
+import { fitView, followView, project, TILE_SIZE, visibleTiles, worldPx, type TileRef } from '@/lib/mercator';
 import { defaultNetworkPrefs, type NetworkPrefs } from '@/net/features';
 import { checkRequest } from '@/net/gate';
 import { MAX_TILES_PER_MAP, TILE_HOST, tileSources, tileUrl, tileUserAgent } from '@/net/tiles';
@@ -33,6 +33,33 @@ describe('web mercator', () => {
     expect(tighter?.z ?? 0).toBeGreaterThan(view.z);
     expect(fitView([], 320, 220, 24)).toBeNull();
     expect(fitView(points, 40, 220, 24)).toBeNull();
+  });
+
+  it('keeps a followed view while the route stays inside it and zooms out one step with room to spare when it leaves', () => {
+    const start = [
+      { lat: 51.05, lon: 3.72 },
+      { lat: 51.051, lon: 3.721 },
+    ];
+    const first = followView(null, start, 320, 220, 24);
+    expect(first).not.toBeNull();
+    if (first === null) return;
+    expect(first.z).toBe((fitView(start, 320, 220, 24)?.z ?? 0) - 1);
+    const inside = [...start, { lat: 51.0505, lon: 3.7205 }];
+    expect(followView(first, inside, 320, 220, 24)).toBe(first);
+    expect(followView(first, inside, 360, 220, 24)).not.toBe(first);
+
+    const grown = [...start, { lat: 51.06, lon: 3.74 }];
+    const next = followView(first, grown, 320, 220, 24);
+    expect(next).not.toBe(first);
+    if (next === null) return;
+    for (const p of grown) {
+      const px = project(next, p);
+      expect(px.x).toBeGreaterThanOrEqual(24);
+      expect(px.x).toBeLessThanOrEqual(296);
+      expect(px.y).toBeGreaterThanOrEqual(24);
+      expect(px.y).toBeLessThanOrEqual(196);
+    }
+    expect(followView(next, [], 320, 220, 24)).toBeNull();
   });
 
   it('lists only the tiles in view, wrapping at the date line', () => {

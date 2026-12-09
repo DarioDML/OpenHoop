@@ -32,6 +32,8 @@ import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatNumber } from '@/lib/format';
 import { formatLoad } from '@/lib/loadDisplay';
+import { currentNetworkPrefs } from '@/net';
+import { featureEnabled, strictestPrefs } from '@/net/features';
 import { distanceIn, distanceUnit, formatDistance, formatPace, formatShortDistance, formatSpeed, unitLengthM, useUnits, type Measure } from '@/lib/units';
 import { BuzzChip, LiveStatus, ZoneStrip } from '@/ui/activity/LiveParts';
 import { RouteMap } from '@/ui/activity/RouteMap';
@@ -151,6 +153,8 @@ export default function GpsActivityScreen() {
   const unitWord = distanceUnit(units);
   const markerText = (m: number): string => fmt(distanceIn(m, units), m % unitLengthM(units) === 0 ? 0 : 1);
   const mapHeight = Math.max(240, Math.round(windowHeight * 0.42));
+  const network = strictestPrefs(userData.network, currentNetworkPrefs());
+  const mapsOn = featureEnabled(network, 'maps');
 
   const footer =
     session.phase === 'ready' ? (
@@ -216,10 +220,11 @@ export default function GpsActivityScreen() {
         points={shown.points}
         markers={shown.markers}
         markerLabel={(m) => markerText(m.distanceM)}
-        network={null}
+        network={mapsOn ? network : null}
         label={t('route.mapLabelUnit', { distance: distance.value, unit: distance.unit })}
         height={height}
         rounded={rounded}
+        follow
         testID="gps-map"
       />
     ) : (
@@ -445,6 +450,11 @@ export default function GpsActivityScreen() {
           {mapBlock(MAP_HEIGHT_DP, true)}
           <View style={{ position: 'absolute', top: spacing.sm, left: spacing.sm }}>{signalChip}</View>
         </View>
+        {mapsOn ? null : (
+          <AppText variant="caption" muted testID="gps-map-off">
+            {t('route.live.mapOff')}
+          </AppText>
+        )}
 
         {lastSplits.length > 0 ? (
           <View testID="gps-splits">
