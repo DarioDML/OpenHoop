@@ -64,4 +64,4 @@ The source always lists the newest release and the exact permissions its IPA ask
 
 ## Reporting problems
 
-The iPhone version is built automatically and walked through on simulated iPhones with a simulated band, but it was never tested on a real iPhone. If something does not work, [open an issue](https://github.com/DarioDML/OpenHoop/issues/new/choose) with your phone model, the OS version and what you saw. A screenshot helps; check that it shows nothing you want to keep private.
+The iPhone version is built automatically and walked through on simulated iPhones with a simulated band. Tests on a real iPhone have only just started, so expect rough edges. If something does not work, [open an issue](https://github.com/DarioDML/OpenHoop/issues/new/choose) with your phone model, the OS version and what you saw. A screenshot helps; check that it shows nothing you want to keep private.

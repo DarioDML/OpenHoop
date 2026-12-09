@@ -66,4 +66,4 @@ De bron vermeldt altijd de nieuwste release en precies de toestemmingen die de I
 
 ## Problemen melden
 
-De iPhone-versie wordt automatisch gebouwd en op gesimuleerde iPhones helemaal doorlopen, met een nagebootste band, maar is nooit op een echte iPhone getest. Werkt er iets niet, open dan een [issue](https://github.com/DarioDML/OpenHoop/issues) met je iPhone-model, de iOS-versie en wat je zag. Een schermafbeelding helpt.
+De iPhone-versie wordt automatisch gebouwd en op gesimuleerde iPhones helemaal doorlopen, met een nagebootste band. De tests op een echte iPhone zijn net begonnen, dus verwacht nog wat ruwe kantjes. Werkt er iets niet, open dan een [issue](https://github.com/DarioDML/OpenHoop/issues) met je iPhone-model, de iOS-versie en wat je zag. Een schermafbeelding helpt.
