@@ -134,7 +134,7 @@ describe('Band diagnostics', () => {
 
   it('shows the band lock flag, certificate time left and backlog from the last probe', async () => {
     const base = fixtureAppData();
-    const device = { ...base.device, lockState: 'locked' as const, lockDetail: { helloLocked: true, certRemainingS: 0 }, backlogPages: 24_729 };
+    const device = { ...base.device, lockState: 'locked' as const, lockDetail: { helloSupported: true, helloLocked: true, certRemainingS: 0 }, backlogPages: 24_729 };
     await render(withAppData(<BandDiagnosticsScreen />, 'en', { device }));
     expect(within(screen.getByTestId('lock-hello')).getByText('Locked')).toBeTruthy();
     expect(within(screen.getByTestId('lock-cert')).getByText('Expired (0 s)')).toBeTruthy();
@@ -143,10 +143,19 @@ describe('Band diagnostics', () => {
 
   it('shows an unlocked band with its certificate time left in days', async () => {
     const base = fixtureAppData();
-    const device = { ...base.device, lockState: 'open' as const, lockDetail: { helloLocked: false, certRemainingS: 3_888_000 } };
+    const device = { ...base.device, lockState: 'open' as const, lockDetail: { helloSupported: true, helloLocked: false, certRemainingS: 3_888_000 } };
     await render(withAppData(<BandDiagnosticsScreen />, 'en', { device }));
     expect(within(screen.getByTestId('lock-hello')).getByText('Unlocked')).toBeTruthy();
     expect(within(screen.getByTestId('lock-cert')).getByText('45 d (3888000 s)')).toBeTruthy();
+  });
+
+  it('says the firmware does not report the lock flag or certificate when it rejects GET_HELLO rev 3', async () => {
+    const base = fixtureAppData();
+    const device = { ...base.device, lockState: 'open' as const, lockDetail: { helloSupported: false, helloLocked: null, certRemainingS: null } };
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { device }));
+    expect(within(screen.getByTestId('lock-hello')).getByText('This firmware does not report it')).toBeTruthy();
+    expect(within(screen.getByTestId('lock-cert')).getByText('This firmware does not report it')).toBeTruthy();
+    expect(within(screen.getByTestId('lock-hello')).queryByText('The band has not sent this yet')).toBeNull();
   });
 
   it('explains the lock rows instead of Unknown before a probe', async () => {

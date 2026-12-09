@@ -67,6 +67,7 @@ export interface SignalSeen {
 }
 
 export interface BandLockDetail {
+  helloSupported: boolean | null;
   helloLocked: boolean | null;
   certRemainingS: number | null;
 }

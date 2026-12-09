@@ -4,9 +4,37 @@
 
 The band can withhold its history unless it holds a certificate signed by the vendor. OpenHoop does not and will not bypass this: it never tries to capture, replay or forge that certificate, and the commands involved cannot be built in the code. Live heart rate over the standard Bluetooth heart rate profile keeps working on a locked band. The last row of the table in [provenance.md](provenance.md) has the source.
 
-OpenHoop reads the lock two ways. The band states its own lock in a revision-3 `GET_HELLO` reply: a status byte at body offset 103 whose `0x40` bit is set means locked, and the little-endian `u32` at body offset 107 is the seconds left on the certificate (`0` once it has expired). On an MG that timer counted down between two connections and ends on the date the certificate was known to run out; bytes 104–106 read `0`. OpenHoop reads this without writing anything and treats a set bit as locked whatever the firmware version — so a band that reports locked on firmware 50.42 is caught, not only firmware 50.43 and later. When a band does not answer a revision-3 hello, OpenHoop falls back to inferring the lock from silence: a band on data-lock firmware that answers a history request with nothing counts as locked, unless it sent history earlier on the same connection. A band that has just sent history can refuse one request while its previous transfer is still open, so OpenHoop then asks once more. A sync that brings history clears the label.
+OpenHoop reads the lock two ways. The band states its own lock in a revision-3 `GET_HELLO` reply: a status byte at body offset 103 whose `0x40` bit is set means locked, and the little-endian `u32` at body offset 107 is the seconds left on the certificate (`0` once it has expired). On an MG that timer counted down between two connections and ends on the date the certificate was known to run out; bytes 104–106 read `0`. OpenHoop reads this without writing anything and treats a set bit as locked whatever the firmware version — so a band that reports locked on firmware 50.42 is caught, not only firmware 50.43 and later. Firmware before 50.42 rejects a revision-3 hello, so it reports neither the flag nor the timer; Diagnostics and `triage` say the firmware does not report them. When a band does not answer a revision-3 hello, OpenHoop falls back to inferring the lock from silence: a band on data-lock firmware that answers a history request with nothing counts as locked, unless it sent history earlier on the same connection. A band that has just sent history can refuse one request while its previous transfer is still open, so OpenHoop then asks once more. A sync that brings history clears the label.
 
 The first command to run on a new band is `triage`, which is read-only and reports the firmware version, the hello lock flag, the certificate time left, and whether the band releases data. Band → Diagnostics shows the same under Data lock: the lock flag, the certificate time left (or Expired), and the backlog still on the band. The app reads the flag and the timer again on every connection, so the timer stays current. A certificate that has reached `0` seconds is the usual reason a band that still records and answers every command hands over no history.
+
+### What we saw on our own bands
+
+These notes are for anyone writing a client for these bands. Each one was seen on our own MG or 5.0 band, on the firmware named.
+
+Reading the flag:
+
+- `GET_HELLO` answers twice. First comes a frame with result byte `2` (PENDING) and a body of zeros, then the real reply with result byte `1` (SUCCESS). A reader that keeps the first frame reads the flag as `0` and the timer as `0`, so it calls a locked band unlocked. Wait for the SUCCESS frame.
+- Body offsets count from the first byte after the frame header (frame byte 13). The flag is bit `0x40` of body byte 103, and the timer is the little-endian `u32` at body byte 107. Reading the timer at 104 gives values of tens of thousands of days, because bytes 104–106 are `0`.
+- The timer counts down in real time, also while no phone is connected. The band prints the same counter in its console log at boot (`Flash: certificate counter at boot: <n> sec`), which gives a second way to read it, through Band → Diagnostics.
+- Revisions 2 and 4 of `GET_HELLO` are refused on firmware 50.42.1.0. Firmware 50.41.1.0 also refuses revision 3, and its console says `Invalid revision for hello command 3`. On that firmware there is no flag to read.
+- The flag can be set on firmware 50.42, so the firmware version alone does not tell you whether a band is locked.
+- Tests that encode a reply and decode it again use the same schema in both steps, so a wrong offset still passes them. Pin offsets with a test on raw bytes from a real capture.
+
+What a locked band does:
+
+- It answers every command and keeps recording: the write page in `GET_DATA_RANGE` keeps climbing and the backlog grows.
+- It accepts `SEND_HISTORICAL_DATA` with SUCCESS and a reply byte of `0x0b`, then sends nothing at all on the data characteristic. A raw Bluetooth log shows the command reply and no data, so this is not a decoding fault in the client.
+- The proprietary live heart rate stream (`TOGGLE_REALTIME_HR`, 3) is accepted but sends no packets. The standard Bluetooth heart rate service does work: switch it on with `TOGGLE_GENERIC_HR_PROFILE` (14) and the band sends heart rate and beat intervals on `0x2A37` about once a second, also after a restart. That is what OpenHoop uses for live heart rate on a locked band.
+- Restarting the band, a full power cycle, the charger and repeated requests do not change any of this. Trimming all stored data does not either: it deletes every page on the band for good and the band stays locked, so do not try it.
+
+### When a band sends no history but is not locked
+
+- A request that collides with a transfer that is still open looks like a lock but is not. The band's console then shows `hist transfer start response ack while transfer already active` followed by `Historical Dump Exit`. The console counter is in milliseconds. Ask again after the first transfer has ended.
+- A second band app on the same phone reads history and acknowledges it, and the band then trims those pages. That stretch is gone for every other app, which shows as a permanent gap. In one case this took effect within a minute of installing the other app. Only one app per band.
+- On Android, `adb shell dumpsys bluetooth_manager` keeps a `stack::gatt` history with the package that held each band connection and when, for at least a day. That tells you which app took the data.
+- `adb logcat` shows one `onWriteCharacteristic ... length=N` per write (16 bytes is a command, 24 a chunk acknowledgement, 48 a named key read) and one `BTA_GATTC_NOTIF_EVT` per notification. A served chunk is a burst of 55–90 notifications after a 16-byte write. The buffer holds about 11 minutes, so read it right after the sync.
+- On Windows, the Node Bluetooth library cannot do a first pairing. Pair the band in Windows Settings first. An old pairing lets it connect but makes service discovery fail: remove the band in Windows Settings and pair again.
 
 ## Filling a gap from a file
 

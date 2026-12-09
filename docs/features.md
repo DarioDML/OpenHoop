@@ -79,12 +79,12 @@ English and Dutch.
 
 ## Known limits
 
-- **One band, one wearer.** Used with one MG on firmware 50.43.2.0 and one Android phone. WHOOP 5.0 is untested. WHOOP 4.0 and other devices are not supported.
+- **Two bands so far.** Used with one MG on firmware 50.43.2.0 and one WHOOP 5.0, on one Android phone. WHOOP 4.0 and other devices are not supported.
 - **The data lock.** A band on firmware 50.43 or later is reported to give its history only while its vendor certificate lasts. OpenHoop cannot change that. See [The band](band.md#the-data-lock).
 - **Background sync is Android only.** On Android the band syncs about every two hours when Android allows it, and when you open the app; Samsung and other phones can delay it. An iPhone syncs only while the app is open.
 - **A forgotten passphrase cannot be recovered.** A restore replaces what is on the phone, and days synced after the copy was made are lost.
 - **Android never backs OpenHoop up by itself**, and leaves it out of a transfer to a new phone. Move phones with a copy.
-- **iPhone** is checked only on simulated iPhones with a simulated band.
+- **iPhone** is checked on simulated iPhones with a simulated band. First tests on a real iPhone are under way.
 - **No store.** You install the app yourself; with a free Apple ID the iPhone app has to be signed again every 7 days.
 - Scores with constants fitted on one wearer, and sleep stages validated on another watch: see [Metrics](metrics.md).
 - Not a medical device.

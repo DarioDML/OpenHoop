@@ -135,6 +135,7 @@
   "bandPage.diag.helloLockBody": "Of het GET_HELLO rev 3-antwoord van de band bij de laatste controle zijn datavergrendelingsbit zette",
   "bandPage.diag.lockYes": "Vergrendeld",
   "bandPage.diag.lockNo": "Ontgrendeld",
+  "bandPage.diag.helloUnsupported": "Deze firmware meldt dit niet",
   "bandPage.diag.certRemaining": "Resterende certificaattijd",
   "bandPage.diag.certRemainingBody": "Resterende tijd op het door de fabrikant ondertekende certificaat van de band bij de laatste controle; 0 betekent verlopen",
   "bandPage.diag.certExpired": "Verlopen (0 s)",
