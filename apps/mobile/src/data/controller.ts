@@ -335,6 +335,7 @@ import type {
   BandActions,
   BandBuzz,
   BandEventView,
+  BandLockDetail,
   ConsoleLineView,
   SignalSeen,
   BuiltDonation,
@@ -484,6 +485,7 @@ function emptyDevice(): DeviceStatus {
     backlogPages: null,
     lastSyncCounts: null,
     lockState: 'unknown',
+    lockDetail: null,
     connection: 'disconnected',
     configSnapshot: null,
     batteryPack: null,
@@ -534,6 +536,7 @@ export class AppController {
   private demoBand: SimBand | null = null;
   private bleTransport: BleManagerTransport | null = null;
   private lockState: LockState = 'unknown';
+  private lockDetail: BandLockDetail | null = null;
   private connection: ConnectionState = 'disconnected';
   private battery: number | null = null;
   private syncBattery: SyncBattery | null = null;
@@ -671,6 +674,7 @@ export class AppController {
         backlogPages: this.backlogPages,
         lastSyncCounts: this.lastSyncCounts,
         lockState: this.lockState,
+        lockDetail: this.lockDetail,
         connection: this.connection,
         configSnapshot: row?.configSnapshot ?? null,
         batteryPack: this.batteryPack,
@@ -917,6 +921,7 @@ export class AppController {
     const rows = await store.listDevices();
     this.deviceRow = rows.find((row) => row.bleId === bleId) ?? null;
     this.lockState = 'unknown';
+    this.lockDetail = null;
     this.battery = null;
     this.syncBattery = null;
     this.backlogPages = null;
@@ -1327,6 +1332,7 @@ export class AppController {
       conn.heldChunk = result.heldChunk;
       conn.released = result.sawHistory;
       this.lockState = result.state;
+      this.lockDetail = { helloLocked: result.helloLocked, certRemainingS: result.certRemainingS };
       await this.requireApp().store.setSetting(this.lockKey(conn.deviceId), result.state);
       this.backlogPages = result.pagesBehind;
     } finally {

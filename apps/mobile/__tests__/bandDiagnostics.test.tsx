@@ -132,6 +132,31 @@ describe('Band diagnostics', () => {
     expect(screen.queryByText('Unknown')).toBeNull();
   });
 
+  it('shows the band lock flag, certificate time left and backlog from the last probe', async () => {
+    const base = fixtureAppData();
+    const device = { ...base.device, lockState: 'locked' as const, lockDetail: { helloLocked: true, certRemainingS: 0 }, backlogPages: 24_729 };
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { device }));
+    expect(within(screen.getByTestId('lock-hello')).getByText('Locked')).toBeTruthy();
+    expect(within(screen.getByTestId('lock-cert')).getByText('Expired (0 s)')).toBeTruthy();
+    expect(within(screen.getByTestId('lock-backlog')).getByText('24729 pages')).toBeTruthy();
+  });
+
+  it('shows an unlocked band with its certificate time left in days', async () => {
+    const base = fixtureAppData();
+    const device = { ...base.device, lockState: 'open' as const, lockDetail: { helloLocked: false, certRemainingS: 3_888_000 } };
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { device }));
+    expect(within(screen.getByTestId('lock-hello')).getByText('Unlocked')).toBeTruthy();
+    expect(within(screen.getByTestId('lock-cert')).getByText('45 d (3888000 s)')).toBeTruthy();
+  });
+
+  it('explains the lock rows instead of Unknown before a probe', async () => {
+    const base = fixtureAppData();
+    const device = { ...base.device, lockDetail: null };
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { device }));
+    expect(within(screen.getByTestId('lock-hello')).getByText('The band has not sent this yet')).toBeTruthy();
+    expect(screen.queryByText('Unknown')).toBeNull();
+  });
+
   it('runs the phone self-test and shows every system state example', async () => {
     await render(withAppData(<BandDiagnosticsScreen />));
     expect(screen.getByText('Phone self-test')).toBeTruthy();

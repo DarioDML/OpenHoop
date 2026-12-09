@@ -66,6 +66,11 @@ export interface SignalSeen {
   source: 'pairing' | 'connection';
 }
 
+export interface BandLockDetail {
+  helloLocked: boolean | null;
+  certRemainingS: number | null;
+}
+
 export interface DeviceStatus {
   name: string | null;
   model: BandModel | null;
@@ -77,6 +82,7 @@ export interface DeviceStatus {
   backlogPages: number | null;
   lastSyncCounts: SyncCounts | null;
   lockState: LockState;
+  lockDetail?: BandLockDetail | null;
   connection: ConnectionState;
   configSnapshot: string | null;
   batteryPack: BatteryPackState | null;
