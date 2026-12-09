@@ -54,6 +54,7 @@ export function useRouteRecorder(type: ActivityType) {
 
   const onLocation = (location: LocationObject): void => {
     if (paused.current || !mounted.current) return;
+    setState((current) => (current === 'unavailable' ? 'recording' : current));
     const fix = toFix(location);
     const list = points.current;
     const last = list[list.length - 1] ?? null;

@@ -301,6 +301,23 @@ describe('live GPS activity', () => {
     expect(saveActivity.mock.calls[0]?.[0].route).toHaveLength(31);
   });
 
+  it('shows GPS lost on a task error and clears it when fixes come back', async () => {
+    let nowMs = FIXTURE_NOW.getTime();
+    jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    mockParams = { type: 'running', start: '1' };
+    await render(withAppData(<GpsActivityScreen />));
+    await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
+    const { tasks } = jest.requireMock<{ tasks: Map<string, MockTaskExecutor> }>('expo-task-manager');
+    await act(async () => {
+      for (const task of tasks.values()) await task({ data: null, error: { code: 0, message: 'location unknown' } });
+    });
+    expect(screen.getByTestId('gps-lost')).toBeTruthy();
+    nowMs += 2000;
+    await act(async () => mockOnLocation?.(location(nowMs, 0)));
+    expect(screen.queryByTestId('gps-lost')).toBeNull();
+    expect(screen.getByTestId('gps-signal').props.accessibilityLabel).toMatch(/^Good GPS signal/);
+  });
+
   it('skips a stale first fix from before the recording', async () => {
     const nowMs = FIXTURE_NOW.getTime();
     jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
