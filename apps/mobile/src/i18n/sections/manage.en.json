@@ -193,7 +193,7 @@
   "bandClock.sync": "Set band clock now",
   "bandClock.syncing": "Setting the clock…",
   "bandClock.syncNote": "Sends this phone’s time to the band. The band has to be in range. Readings already stored keep the time they got.",
-  "bandClock.auto": "OpenHoop only changes the band clock when it is more than {max} seconds off, and reads it back afterwards.",
+  "bandClock.auto": "Before each sync, OpenHoop sets the band clock itself if it is not set or more than two minutes off. It only changes the clock when it is more than {max} seconds off, and reads it back afterwards.",
   "bandClock.rowNotRead": "No reading yet",
   "bandRename.title": "Band name",
   "bandRename.intro": "The name phones show when they look for Bluetooth devices nearby.",

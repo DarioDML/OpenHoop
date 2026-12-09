@@ -193,7 +193,7 @@
   "bandClock.sync": "Klok van de band nu gelijkzetten",
   "bandClock.syncing": "Klok gelijkzetten…",
   "bandClock.syncNote": "Stuurt de tijd van deze telefoon naar de band. De band moet binnen bereik zijn. Metingen die al bewaard zijn, houden hun tijd.",
-  "bandClock.auto": "OpenHoop past de klok van de band alleen aan als die meer dan {max} seconden afwijkt, en leest hem daarna terug.",
+  "bandClock.auto": "Voor elke synchronisatie zet OpenHoop de klok van de band zelf gelijk als die niet is ingesteld of meer dan twee minuten afwijkt. Hij past de klok alleen aan als die meer dan {max} seconden afwijkt, en leest hem daarna terug.",
   "bandClock.rowNotRead": "Nog geen meting",
   "bandRename.title": "Naam van de band",
   "bandRename.intro": "De naam die telefoons tonen als ze naar Bluetooth-apparaten in de buurt zoeken.",
