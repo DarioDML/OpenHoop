@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import type { ConsoleLineView, DataSource } from '@/data/types';
+import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatAgo, formatClock } from '@/lib/format';
@@ -66,7 +67,10 @@ export default function BandDiagnosticsScreen() {
   const certRemainingS = device.lockDetail?.certRemainingS ?? null;
   const certText =
     certRemainingS === null ? missing : certRemainingS === 0 ? t('bandPage.diag.certExpired') : t('bandPage.diag.certValue', { days: Math.floor(certRemainingS / 86400), seconds: certRemainingS });
-  const backlogText = device.backlogPages == null ? t(missingBacklog(device)) : t('bandPage.diag.backlogValue', { pages: device.backlogPages });
+  const backlogText =
+    device.backlogPages == null
+      ? t(missingBacklog(device))
+      : t(countKey(device.backlogPages, 'bandPage.diag.backlogValueOne', 'bandPage.diag.backlogValue'), { pages: device.backlogPages });
 
   useEffect(() => {
     let alive = true;

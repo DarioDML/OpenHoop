@@ -142,6 +142,7 @@
   "bandPage.diag.backlog": "Backlog on band",
   "bandPage.diag.backlogBody": "Pages the band still holds that OpenHoop has not read yet",
   "bandPage.diag.backlogValue": "{pages} pages",
+  "bandPage.diag.backlogValueOne": "{pages} page",
   "bandPage.diag.syncEmpty": "These are known after the first sync with a band.",
   "bandPage.diag.loading": "Reading the diagnostics…",
   "bandPage.diag.readFailed": "Couldn't read the diagnostics",

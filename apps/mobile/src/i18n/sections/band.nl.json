@@ -142,6 +142,7 @@
   "bandPage.diag.backlog": "Achterstand op de band",
   "bandPage.diag.backlogBody": "Pagina's die de band nog bewaart en die OpenHoop nog niet heeft gelezen",
   "bandPage.diag.backlogValue": "{pages} pagina's",
+  "bandPage.diag.backlogValueOne": "{pages} pagina",
   "bandPage.diag.syncEmpty": "Deze zijn bekend na de eerste synchronisatie met een band.",
   "bandPage.diag.loading": "De diagnose wordt gelezen…",
   "bandPage.diag.readFailed": "De diagnose kon niet worden gelezen",
