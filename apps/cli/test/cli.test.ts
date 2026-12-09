@@ -137,6 +137,27 @@ describe.concurrent('triage', () => {
     expect(asRecord(snapshot.verdict).line).toEqual(expect.stringMatching(/^LOCKED/));
   }, 60_000);
 
+  it('says GET_HELLO rev 3 is not supported on firmware 50.41.1.0', async () => {
+    const run = await cli(
+      'triage',
+      '--sim=7',
+      '--sim-firmware',
+      '50.41.1.0',
+      '--json',
+      '--db',
+      join(dir, 'triage-5041.db'),
+      '--out',
+      join(dir, 'triage-5041.json'),
+      '--hr-seconds',
+      '0',
+      '--scan-seconds',
+      '1',
+    );
+    expect(run.code).toBe(0);
+    const snapshot = parseJson(run);
+    expect(asRecord(asRecord(snapshot.steps).lockProbe)).toMatchObject({ helloSupported: false, helloLocked: null, certRemainingS: null });
+  }, 60_000);
+
   it('warns about data-lock firmware even when the state is open', async () => {
     const run = await cli(
       'triage',

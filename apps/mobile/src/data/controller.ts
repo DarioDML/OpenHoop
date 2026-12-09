@@ -1328,9 +1328,12 @@ export class AppController {
 
   private async readLockDetail(conn: Connection): Promise<void> {
     try {
-      const hello = await conn.session.helloStatus();
-      if (hello === null) return;
-      this.lockDetail = { helloLocked: hello.locked ?? null, certRemainingS: hello.certRemainingS ?? null };
+      const status = await conn.session.helloStatus();
+      if (status.kind === 'noReply') return;
+      this.lockDetail =
+        status.kind === 'reply'
+          ? { helloSupported: true, helloLocked: status.hello.locked ?? null, certRemainingS: status.hello.certRemainingS ?? null }
+          : { helloSupported: false, helloLocked: null, certRemainingS: null };
       this.patchDevice();
     } catch {
       // the next connection tries again
@@ -1344,7 +1347,7 @@ export class AppController {
       conn.heldChunk = result.heldChunk;
       conn.released = result.sawHistory;
       this.lockState = result.state;
-      this.lockDetail = { helloLocked: result.helloLocked, certRemainingS: result.certRemainingS };
+      this.lockDetail = { helloSupported: result.helloSupported, helloLocked: result.helloLocked, certRemainingS: result.certRemainingS };
       await this.requireApp().store.setSetting(this.lockKey(conn.deviceId), result.state);
       this.backlogPages = result.pagesBehind;
     } finally {

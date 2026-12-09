@@ -11,6 +11,7 @@ export interface LockProbeResult {
   sawRealtime: boolean;
   waitedMs: number;
   heldChunk: HeldChunk | null;
+  helloSupported: boolean | null;
   helloLocked: boolean | null;
   certRemainingS: number | null;
 }
@@ -138,8 +139,9 @@ export async function probeLock(session: Session): Promise<LockProbeResult> {
   if (firmware === undefined) throw new Error('open the session before probing the lock');
   const started = session.clock.now();
   const rev3 = await session.helloStatus();
-  const helloLocked = rev3?.locked ?? null;
-  const certRemainingS = rev3?.certRemainingS ?? null;
+  const helloLocked = rev3.kind === 'reply' ? (rev3.hello.locked ?? null) : null;
+  const certRemainingS = rev3.kind === 'reply' ? (rev3.hello.certRemainingS ?? null) : null;
+  const helloSupported = rev3.kind === 'noReply' ? null : rev3.kind === 'reply';
   const range = await session.dataRange();
   const pagesBehind = range.pagesBehind;
   const askedHistory = pagesBehind === null || pagesBehind > 0;
@@ -180,5 +182,5 @@ export async function probeLock(session: Session): Promise<LockProbeResult> {
   // Without a backlog, silence from realtime heart rate only means the band is not worn, unless GET_HELLO rev 3 reports locked.
   const locked = helloLocked === true || (askedHistory && isDataLockFirmware(firmware));
   const state = sawHistory || sawRealtime ? 'open' : locked ? 'locked' : 'no-data';
-  return { state, firmware, pagesBehind, sawHistory, sawRealtime, waitedMs, heldChunk, helloLocked, certRemainingS };
+  return { state, firmware, pagesBehind, sawHistory, sawRealtime, waitedMs, heldChunk, helloSupported, helloLocked, certRemainingS };
 }

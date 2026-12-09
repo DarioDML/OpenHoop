@@ -62,11 +62,16 @@ export default function BandDiagnosticsScreen() {
   const notKnown = t('bandPage.diag.notKnown');
   const nowS = Math.floor(Date.now() / 1000);
   const boot = device.band?.boot ?? null;
+  const helloMissing = device.lockDetail?.helloSupported === false ? t('bandPage.diag.helloUnsupported') : missing;
   const helloLocked = device.lockDetail?.helloLocked ?? null;
-  const helloLockText = helloLocked === null ? missing : helloLocked ? t('bandPage.diag.lockYes') : t('bandPage.diag.lockNo');
+  const helloLockText = helloLocked === null ? helloMissing : helloLocked ? t('bandPage.diag.lockYes') : t('bandPage.diag.lockNo');
   const certRemainingS = device.lockDetail?.certRemainingS ?? null;
   const certText =
-    certRemainingS === null ? missing : certRemainingS === 0 ? t('bandPage.diag.certExpired') : t('bandPage.diag.certValue', { days: Math.floor(certRemainingS / 86400), seconds: certRemainingS });
+    certRemainingS === null
+      ? helloMissing
+      : certRemainingS === 0
+        ? t('bandPage.diag.certExpired')
+        : t('bandPage.diag.certValue', { days: Math.floor(certRemainingS / 86400), seconds: certRemainingS });
   const backlogText =
     device.backlogPages == null
       ? t(missingBacklog(device))
