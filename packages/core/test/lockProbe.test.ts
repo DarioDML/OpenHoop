@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATT, encodeBiometric, encodeMetadata, encodeRealtimeHr } from '@openhoop/protocol';
+import { GATT, encodeBiometric, encodeHelloBody, encodeMetadata, encodeRealtimeHr, parseFirmware } from '@openhoop/protocol';
 import { CHUNK_END_WAIT_MS, HISTORY_WAIT_MS, LINK_QUIET_MAX_MS, LINK_QUIET_MS, Session, needsLockProbe, probeLock } from '../src/index';
 import type { BandScript, Emit, Outgoing } from './fakeTransport';
 import { FakeTransport, VirtualClock, reply, scriptBand } from './fakeTransport';
@@ -49,6 +49,33 @@ describe('probeLock', () => {
     const { transport, session } = await band({ firmware: '50.38.1.0', pagesBehind: 120 });
     const result = await probeLock(session);
     expect(result.state).toBe('no-data');
+    expectSafeWire(transport);
+  });
+
+  it('reports locked on 50.42.1.0 when GET_HELLO rev 3 sets the lock bit (0x40)', async () => {
+    const fw = parseFirmware('50.42.1.0');
+    if (fw === null) throw new Error('bad fw');
+    const { transport, session } = await band({
+      firmware: '50.42.1.0',
+      pagesBehind: 120,
+      onCommand: (out, emit) => {
+        if (out.command !== 145 || out.args[0] !== 3) return false;
+        emit(GATT.cmdFromStrap, reply(out, 2));
+        emit(
+          GATT.cmdFromStrap,
+          reply(out, 1, encodeHelloBody({ revision: 3, batteryPercent: 100, unixS: 1_800_000_000, firmware: fw, locked: true, certRemainingS: 0 })),
+        );
+        return true;
+      },
+    });
+    const result = await probeLock(session);
+    expect(result).toMatchObject({
+      state: 'locked',
+      helloLocked: true,
+      certRemainingS: 0,
+      sawHistory: false,
+      sawRealtime: false,
+    });
     expectSafeWire(transport);
   });
 

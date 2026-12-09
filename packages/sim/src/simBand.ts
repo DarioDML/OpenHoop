@@ -589,7 +589,13 @@ export class SimBand implements Transport {
       return;
     }
     switch (command) {
-      case Command.GET_HELLO:
+      case Command.GET_HELLO: {
+        const rev = args[0] === undefined || args[0] === 0 ? 1 : args[0];
+        const supportsRev3 = this.firmware.major > 50 || (this.firmware.major === 50 && this.firmware.minor >= 42);
+        if ((rev === 3 && !supportsRev3) || (rev !== 1 && rev !== 3)) {
+          this.reply(command, seq, FAILURE);
+          return;
+        }
         this.reply(
           command,
           seq,
@@ -598,9 +604,11 @@ export class SimBand implements Transport {
             batteryPercent: batteryPercentAt(this.bandNow()),
             unixS: this.bandNow(),
             firmware: this.firmware,
+            ...(rev === 3 ? { revision: 3, locked: this.locked, certRemainingS: this.locked ? 0 : 3_888_000 } : {}),
           }),
         );
         return;
+      }
       case Command.GET_DATA_RANGE:
         this.reply(command, seq, PENDING);
         this.reply(command, seq, SUCCESS, this.dataRangeBody());

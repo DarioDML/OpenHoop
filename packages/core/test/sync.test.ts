@@ -5,10 +5,12 @@ import {
   encodeCompactOptical,
   encodeConsole,
   encodeEvent,
+  encodeHelloBody,
   encodeImu,
   encodeMetadata,
   encodePackSocPayload,
   encodeUnknownRecord,
+  parseFirmware,
   toHex,
 } from '@openhoop/protocol';
 import {
@@ -729,6 +731,22 @@ describe('syncHistory', () => {
     const silentResult = await syncHistory(silent.session, store, { deviceId, idleTimeoutMs: 15_000 });
     expect(silentResult.stoppedBy).toBe('idle');
     expect(silent.clock.now() - start).toBeGreaterThanOrEqual(15_000);
+
+    const fw5042 = parseFirmware('50.42.1.0');
+    if (fw5042 === null) throw new Error('bad fw');
+    const locked5042 = await band({
+      firmware: '50.42.1.0',
+      onCommand: (out, emit) => {
+        if (out.command !== 145 || out.args[0] !== 3) return false;
+        emit(
+          GATT.cmdFromStrap,
+          reply(out, 1, encodeHelloBody({ revision: 3, batteryPercent: 100, unixS: 1_800_000_000, firmware: fw5042, locked: true, certRemainingS: 0 })),
+        );
+        return true;
+      },
+    });
+    const locked5042Result = await syncHistory(locked5042.session, store, { deviceId });
+    expect(locked5042Result.stoppedBy).toBe('locked');
   });
 
   it('skips the request when the band reports nothing behind', async () => {

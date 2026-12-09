@@ -92,16 +92,28 @@ function bodyWriter(length: number): { bytes: Uint8Array; put: (index: FieldInde
   return { bytes, put: (index, name, value) => writeValue(view, 0, spec(index, name), value) };
 }
 
-export function encodeHelloBody(i: { batteryPercent: number; unixS: number; firmware: FirmwareVersion }): Uint8Array {
-  const w = bodyWriter(107);
+export function encodeHelloBody(i: {
+  batteryPercent: number;
+  unixS: number;
+  firmware: FirmwareVersion;
+  revision?: number;
+  locked?: boolean;
+  certRemainingS?: number;
+}): Uint8Array {
+  const revision = i.revision ?? (i.locked !== undefined || i.certRemainingS !== undefined ? 3 : 1);
+  const w = bodyWriter(revision >= 3 ? 111 : 107);
   const f = schema.hello;
-  w.put(f, 'revision', 1);
+  w.put(f, 'revision', revision);
   w.put(f, 'battery_tenths', Math.round(i.batteryPercent * 10));
   w.put(f, 'unix_s', i.unixS);
   w.put(f, 'fw_major', i.firmware.major);
   w.put(f, 'fw_minor', i.firmware.minor);
   w.put(f, 'fw_patch', i.firmware.patch);
   w.put(f, 'fw_build', i.firmware.build);
+  if (revision >= 3) {
+    w.put(f, 'lock_flags', i.locked === true ? 0x40 : 0);
+    w.put(f, 'cert_counter_s', i.certRemainingS ?? 0);
+  }
   return w.bytes;
 }
 

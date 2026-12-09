@@ -77,6 +77,8 @@ interface Snapshot {
       sawHistory: boolean;
       sawRealtime: boolean;
       waitedMs: number;
+      helloLocked: boolean | null;
+      certRemainingS: number | null;
     }>;
   };
   simulator?: { forbiddenReceived: number; writesReceived: number; dangerousReceived: number };
@@ -173,7 +175,11 @@ export function clockVerdict(offsetS: number | null): string | null {
   return `${state}, so \`sync\` will refuse to read history until it is within ${MAX_CLOCK_OFFSET_S} s, or until you run \`sync --ignore-clock\`, which stores every record including any from before you owned the band.`;
 }
 
-export function buildVerdict(state: 'open' | 'locked' | 'no-data', clock: string | null = null): Verdict {
+export function buildVerdict(
+  state: 'open' | 'locked' | 'no-data',
+  clock: string | null = null,
+  lockDetail: { helloLocked?: boolean | null; certRemainingS?: number | null } = {},
+): Verdict {
   const withClock = (line: string): string => (clock === null ? line : `${line} ${clock}`);
   if (state === 'open') {
     const explanation = 'The band sent history or live data when asked, so its data is readable.';
@@ -181,9 +187,23 @@ export function buildVerdict(state: 'open' | 'locked' | 'no-data', clock: string
     return { label: 'OPEN', line: withClock(`OPEN: ${explanation} Next: ${nextCommand}`), explanation, nextCommand, clock };
   }
   if (state === 'locked') {
+    const nextCommand = 'npm run openhoop -- live --record';
+    if (lockDetail.helloLocked === true) {
+      const cert =
+        lockDetail.certRemainingS === null || lockDetail.certRemainingS === undefined
+          ? ''
+          : `, certificate remaining ${lockDetail.certRemainingS} s`;
+      const explanation = `The band explicitly reported its data-lock flag in GET_HELLO rev 3 (lock bit 0x40 set${cert}) and sent no history; OpenHoop does not try to get around that.`;
+      return {
+        label: 'LOCKED',
+        line: withClock(`LOCKED (data lock active, data withheld): ${explanation} Next: ${nextCommand}`),
+        explanation,
+        nextCommand,
+        clock,
+      };
+    }
     const explanation =
       'The band was asked for its backlog and sent nothing, which is how firmware 50.43 and later behaves without a vendor-signed certificate; OpenHoop does not try to get around that.';
-    const nextCommand = 'npm run openhoop -- live --record';
     return {
       label: 'LOCKED',
       line: withClock(`LOCKED (firmware 50.43+, data withheld): ${explanation} Next: ${nextCommand}`),
@@ -327,8 +347,22 @@ async function run(ctx: Context): Promise<CommandResult> {
     });
     steps.lockProbe = await attempt(ctx, '[7/7] Lock probe (asks for history, waits, aborts, never acknowledges)', async () => {
       const probe = await probeLock(open);
-      ctx.log(`  state ${probe.state}: history seen ${probe.sawHistory}, live heart rate seen ${probe.sawRealtime}, waited ${(probe.waitedMs / 1000).toFixed(1)} s`);
-      return { state: probe.state, pagesBehind: probe.pagesBehind, sawHistory: probe.sawHistory, sawRealtime: probe.sawRealtime, waitedMs: probe.waitedMs };
+      const lockDetail =
+        probe.helloLocked === null
+          ? ''
+          : `, hello lock ${probe.helloLocked ? 'LOCKED' : 'unlocked'}${probe.certRemainingS === null ? '' : ` (cert ${formatDuration(probe.certRemainingS)} / ${probe.certRemainingS} s)`}`;
+      ctx.log(
+        `  state ${probe.state}: history seen ${probe.sawHistory}, live heart rate seen ${probe.sawRealtime}, waited ${(probe.waitedMs / 1000).toFixed(1)} s${lockDetail}`,
+      );
+      return {
+        state: probe.state,
+        pagesBehind: probe.pagesBehind,
+        sawHistory: probe.sawHistory,
+        sawRealtime: probe.sawRealtime,
+        waitedMs: probe.waitedMs,
+        helloLocked: probe.helloLocked,
+        certRemainingS: probe.certRemainingS,
+      };
     });
   }
 
@@ -344,7 +378,10 @@ async function run(ctx: Context): Promise<CommandResult> {
   const clock = sessionStep.status === 'ok' ? clockVerdict(sessionStep.summary.clockOffsetS) : null;
   if (steps.lockProbe.status === 'ok') {
     snapshot.state = steps.lockProbe.state;
-    snapshot.verdict = buildVerdict(steps.lockProbe.state, clock);
+    snapshot.verdict = buildVerdict(steps.lockProbe.state, clock, {
+      helloLocked: steps.lockProbe.helloLocked,
+      certRemainingS: steps.lockProbe.certRemainingS,
+    });
   }
   if (lockFirmware && snapshot.state !== 'locked') {
     snapshot.warnings.push(

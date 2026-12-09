@@ -159,6 +159,50 @@ describe('encoder round trips', () => {
     expect(toHex(p.body.subarray(0, body.length))).toBe(toHex(body));
   });
 
+  it('hello rev-3 response decodes lock bit and certificate counter', () => {
+    const lockedBody = encodeHelloBody({
+      revision: 3,
+      batteryPercent: 100,
+      unixS: 1_796_812_132,
+      firmware: { major: 50, minor: 42, patch: 1, build: 0 },
+      locked: true,
+      certRemainingS: 0,
+    });
+    expect(lockedBody.length).toBe(111);
+    expect(lockedBody[103]).toBe(0x40);
+    const lockedPkt = response(
+      decodeFrame(encodeCommandResponse({ sequence: 5, command: Command.GET_HELLO, originSequence: 4, result: 1, body: lockedBody })),
+    );
+    expect(lockedPkt.hello).toEqual({
+      revision: 3,
+      batteryPercent: 100,
+      unixS: 1_796_812_132,
+      firmware: { major: 50, minor: 42, patch: 1, build: 0 },
+      locked: true,
+      certRemainingS: 0,
+    });
+
+    const openBody = encodeHelloBody({
+      revision: 3,
+      batteryPercent: 85,
+      unixS: 1_796_812_132,
+      firmware: { major: 50, minor: 42, patch: 1, build: 0 },
+      locked: false,
+      certRemainingS: 3_888_000,
+    });
+    const openPkt = response(
+      decodeFrame(encodeCommandResponse({ sequence: 6, command: Command.GET_HELLO, originSequence: 5, result: 1, body: openBody })),
+    );
+    expect(openPkt.hello).toEqual({
+      revision: 3,
+      batteryPercent: 85,
+      unixS: 1_796_812_132,
+      firmware: { major: 50, minor: 42, patch: 1, build: 0 },
+      locked: false,
+      certRemainingS: 3_888_000,
+    });
+  });
+
   it('data range response, including sentinel clocks and wrap', () => {
     const input = { readPage: 3, writePage: 120, trimPage: 100, writeWrap: 0, totalPages: 131072, newestUnix: 1_790_000_123 };
     const p = response(decodeFrame(encodeCommandResponse({ sequence: 1, command: Command.GET_DATA_RANGE, originSequence: 1, result: 1, body: encodeDataRangeBody(input) })));

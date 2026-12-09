@@ -106,6 +106,37 @@ describe.concurrent('triage', () => {
     expect(saved.simulator).toEqual({ forbiddenReceived: 0, writesReceived: 0, dangerousReceived: 0 });
   }, 60_000);
 
+  it('reports locked for firmware 50.42.1.0 via GET_HELLO rev 3 lock bit and cert counter', async () => {
+    const db = join(dir, 'triage-locked-5042.db');
+    const out = join(dir, 'triage-locked-5042.json');
+    const run = await cli(
+      'triage',
+      '--sim=7',
+      '--sim-locked',
+      '--sim-firmware',
+      '50.42.1.0',
+      '--json',
+      '--db',
+      db,
+      '--out',
+      out,
+      '--hr-seconds',
+      '0',
+      '--scan-seconds',
+      '1',
+    );
+    expect(run.code).toBe(0);
+    const snapshot = parseJson(run);
+    expect(snapshot.state).toBe('locked');
+    expect(snapshot.firmware).toBe('50.42.1.0');
+    expect(asRecord(asRecord(snapshot.steps).lockProbe)).toMatchObject({
+      state: 'locked',
+      helloLocked: true,
+      certRemainingS: 0,
+    });
+    expect(asRecord(snapshot.verdict).line).toEqual(expect.stringMatching(/^LOCKED/));
+  }, 60_000);
+
   it('warns about data-lock firmware even when the state is open', async () => {
     const run = await cli(
       'triage',

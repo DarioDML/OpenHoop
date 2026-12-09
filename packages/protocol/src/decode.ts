@@ -11,11 +11,15 @@ import { decodeRecord, rrList } from './records';
 import type { FieldIndex } from './schema';
 import { readValue, schema, spec } from './schema';
 
+export const HELLO_LOCK_BIT = 0x40;
+
 export interface HelloInfo {
   revision: number;
   batteryPercent: number;
   unixS: number;
   firmware: FirmwareVersion;
+  locked?: boolean;
+  certRemainingS?: number;
 }
 
 export interface DataRange {
@@ -144,7 +148,16 @@ function decodeHello(body: Uint8Array): HelloInfo | undefined {
   ) {
     return undefined;
   }
-  return { revision, batteryPercent: tenths / 10, unixS, firmware: { major, minor, patch, build } };
+  const info: HelloInfo = { revision, batteryPercent: tenths / 10, unixS, firmware: { major, minor, patch, build } };
+  if (revision >= 3) {
+    const lockFlags = read('lock_flags');
+    const certCounter = read('cert_counter_s');
+    if (lockFlags !== null && certCounter !== null) {
+      info.locked = (lockFlags & HELLO_LOCK_BIT) !== 0;
+      info.certRemainingS = certCounter;
+    }
+  }
+  return info;
 }
 
 function decodeCommandResponse(r: ByteReader): Packet {
