@@ -29,7 +29,7 @@ describe('background sync on Android', () => {
   it('adds no package and uses the WorkManager the widgets already bring', () => {
     const names = Object.keys(packageJson.dependencies);
     expect(names).not.toContain('expo-background-task');
-    expect(names).not.toContain('expo-task-manager');
+    expect(text(ROOT, 'src', 'lib', 'backgroundSyncNative.ts')).not.toContain('expo-task-manager');
     const version = /androidx\.work:work-runtime:([\d.]+)/;
     const ours = version.exec(text(MODULE, 'android', 'build.gradle'))?.[1];
     const widgets = version.exec(text(ROOT, 'node_modules', 'react-native-android-widget', 'android', 'build.gradle'))?.[1];
@@ -96,7 +96,7 @@ describe('the WorkManager parts the app keeps', () => {
 
 describe('background sync on iOS', () => {
   it('changes nothing about the app bundle', () => {
-    expect(appJson.expo.ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central']);
+    expect(appJson.expo.ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central', 'location']);
     expect(Object.keys(appJson.expo.ios.infoPlist)).not.toContain('BGTaskSchedulerPermittedIdentifiers');
     expect(text(MODULE, 'ios', 'SmartWakeModule.swift')).not.toContain('scheduleBackgroundSync');
     expect(existsSync(join(ROOT, 'node_modules', 'expo-background-task'))).toBe(false);

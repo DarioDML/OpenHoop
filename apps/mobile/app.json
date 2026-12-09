@@ -20,7 +20,8 @@
         "NSHealthShareUsageDescription": "OpenHoop reads the weight, body fat and steps you turn on, to show them with your band data. They stay on your phone.",
         "NSHealthUpdateUsageDescription": "OpenHoop writes the band data you turn on, so other health apps you allow can read it.",
         "UIBackgroundModes": [
-          "bluetooth-central"
+          "bluetooth-central",
+          "location"
         ]
       }
     },
@@ -64,8 +65,7 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "com.google.android.c2dm.permission.RECEIVE",
         "android.permission.ACCESS_NETWORK_STATE",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.FOREGROUND_SERVICE_LOCATION"
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
       ]
     },
     "plugins": [
@@ -116,9 +116,9 @@
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,
           "locationFullAccuracyPermission": false,
-          "isIosBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": false,
-          "isAndroidForegroundServiceEnabled": false,
+          "isAndroidForegroundServiceEnabled": true,
           "isAndroidMotionActivityEnabled": false
         }
       ],
@@ -271,7 +271,8 @@
           ]
         }
       ],
-      "./plugins/withWidgetNightPreviews"
+      "./plugins/withWidgetNightPreviews",
+      "./plugins/withoutFetchBackgroundMode"
     ],
     "experiments": {
       "typedRoutes": true

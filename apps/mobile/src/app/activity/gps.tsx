@@ -99,7 +99,7 @@ export default function GpsActivityScreen() {
     if (starting) return;
     setStarting(true);
     try {
-      if (await gps.start()) await recording.begin();
+      if (await gps.start({ title: t('route.live.notice.title'), body: t('route.live.notice.body') })) await recording.begin();
     } finally {
       setStarting(false);
     }

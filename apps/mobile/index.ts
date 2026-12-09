@@ -5,6 +5,7 @@ import { registerWidgetTaskHandler } from 'react-native-android-widget';
 import { appController } from './src/data/controller';
 import { BACKGROUND_SYNC_TASK } from './src/lib/backgroundSyncNative';
 import { SMART_WAKE_TASK, onIosWake } from './src/lib/smartWakeNative';
+import { stopOrphanedRouteUpdates } from './src/ui/activity/routeLocationTask';
 import { widgetTaskHandler } from './src/widgets/taskHandler';
 
 async function smartWakeTask(): Promise<void> {
@@ -34,3 +35,5 @@ if (Platform.OS === 'android') {
 } else {
   onIosWake(smartWakeTask);
 }
+
+void stopOrphanedRouteUpdates();
