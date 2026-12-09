@@ -2,6 +2,12 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
+## 0.3.2 (2026-12-09)
+
+### Fixes
+
+- **Routes keep recording with the screen off:** an activity with route now keeps recording its route when the phone is locked or OpenHoop is in the background, so distance and pace stay right with the phone in a pocket. Before, the route stopped when the screen went off while the clock kept running. Location is still used only while the activity records and stops when you end it; the app never asks for "always" location. On Android a "Recording your route" notification shows while it records, on iPhone the blue location indicator does.
+
 ## 0.3.1 (2026-12-09)
 
 ### New
