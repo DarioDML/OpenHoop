@@ -77,6 +77,7 @@ interface Snapshot {
       sawHistory: boolean;
       sawRealtime: boolean;
       waitedMs: number;
+      helloSupported: boolean | null;
       helloLocked: boolean | null;
       certRemainingS: number | null;
     }>;
@@ -347,10 +348,11 @@ async function run(ctx: Context): Promise<CommandResult> {
     });
     steps.lockProbe = await attempt(ctx, '[7/7] Lock probe (asks for history, waits, aborts, never acknowledges)', async () => {
       const probe = await probeLock(open);
-      const lockDetail =
+      const helloLock =
         probe.helloLocked === null
           ? ''
           : `, hello lock ${probe.helloLocked ? 'LOCKED' : 'unlocked'}${probe.certRemainingS === null ? '' : ` (cert ${formatDuration(probe.certRemainingS)} / ${probe.certRemainingS} s)`}`;
+      const lockDetail = probe.helloSupported === false ? ', hello rev 3 not supported by this firmware' : helloLock;
       ctx.log(
         `  state ${probe.state}: history seen ${probe.sawHistory}, live heart rate seen ${probe.sawRealtime}, waited ${(probe.waitedMs / 1000).toFixed(1)} s${lockDetail}`,
       );
@@ -360,6 +362,7 @@ async function run(ctx: Context): Promise<CommandResult> {
         sawHistory: probe.sawHistory,
         sawRealtime: probe.sawRealtime,
         waitedMs: probe.waitedMs,
+        helloSupported: probe.helloSupported,
         helloLocked: probe.helloLocked,
         certRemainingS: probe.certRemainingS,
       };

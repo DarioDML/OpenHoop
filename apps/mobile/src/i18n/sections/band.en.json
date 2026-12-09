@@ -135,6 +135,7 @@
   "bandPage.diag.helloLockBody": "Whether the band's GET_HELLO rev 3 reply set its data-lock bit at the last check",
   "bandPage.diag.lockYes": "Locked",
   "bandPage.diag.lockNo": "Unlocked",
+  "bandPage.diag.helloUnsupported": "This firmware does not report it",
   "bandPage.diag.certRemaining": "Certificate time left",
   "bandPage.diag.certRemainingBody": "Time left on the band's maker-signed certificate at the last check; 0 means expired",
   "bandPage.diag.certExpired": "Expired (0 s)",

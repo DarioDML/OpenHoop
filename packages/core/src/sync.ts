@@ -424,7 +424,8 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         let helloLocked = session.hello?.locked;
         if (!sawFrame && !released && helloLocked === undefined && session.isConnected) {
           try {
-            helloLocked = (await session.helloStatus())?.locked;
+            const status = await session.helloStatus();
+            helloLocked = status.kind === 'reply' ? status.hello.locked : undefined;
           } catch (error) {
             if (error instanceof DisconnectedError) return finish('disconnect');
             throw error;

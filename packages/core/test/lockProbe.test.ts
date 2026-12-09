@@ -79,6 +79,48 @@ describe('probeLock', () => {
     expectSafeWire(transport);
   });
 
+  it('marks GET_HELLO rev 3 unsupported when firmware before 50.42 rejects it', async () => {
+    const { session } = await band({
+      firmware: '50.41.1.0',
+      pagesBehind: 120,
+      onCommand: (out, emit) => {
+        if (out.command !== 145 || out.args[0] !== 3) return false;
+        emit(GATT.cmdFromStrap, reply(out, 0));
+        return true;
+      },
+    });
+    const result = await probeLock(session);
+    expect(result).toMatchObject({ helloSupported: false, helloLocked: null, certRemainingS: null });
+  });
+
+  it('leaves GET_HELLO rev 3 support unknown when the band does not answer', async () => {
+    const { session } = await band({
+      firmware: '50.41.1.0',
+      pagesBehind: 120,
+      onCommand: (out) => out.command === 145 && out.args[0] === 3,
+    });
+    const result = await probeLock(session);
+    expect(result).toMatchObject({ helloSupported: null, helloLocked: null, certRemainingS: null });
+  });
+
+  it('marks GET_HELLO rev 3 supported when the band answers it', async () => {
+    const fw = parseFirmware('50.43.2.0');
+    if (fw === null) throw new Error('bad firmware');
+    const { session } = await band({
+      firmware: '50.43.2.0',
+      onCommand: (out, emit) => {
+        if (out.command !== 145 || out.args[0] !== 3) return false;
+        emit(
+          GATT.cmdFromStrap,
+          reply(out, 1, encodeHelloBody({ revision: 3, batteryPercent: 100, unixS: 1_800_000_000, firmware: fw, locked: false, certRemainingS: 3_888_000 })),
+        );
+        return true;
+      },
+    });
+    const result = await probeLock(session);
+    expect(result).toMatchObject({ helloSupported: true, helloLocked: false, certRemainingS: 3_888_000 });
+  });
+
   it('reports open once a chunk arrives and never acknowledges it', async () => {
     const { transport, session } = await band({
       firmware: '50.43.2.0',

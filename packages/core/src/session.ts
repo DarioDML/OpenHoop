@@ -17,6 +17,8 @@ export const systemClock: Clock = {
 
 export type CommandResponse = Extract<Packet, { kind: 'commandResponse' }>;
 
+export type HelloStatus = { kind: 'reply'; hello: HelloInfo } | { kind: 'unsupported' } | { kind: 'noReply' };
+
 export const LINK_QUIET_MS = 2_000;
 export const LINK_QUIET_MAX_MS = 10_000;
 
@@ -148,11 +150,12 @@ export class Session {
     await this.writeFrame(frame);
   }
 
-  async helloStatus(): Promise<HelloInfo | null> {
+  async helloStatus(): Promise<HelloStatus> {
     try {
       const response = await this.send(Command.GET_HELLO, Uint8Array.of(3));
       const hello = response.hello;
-      if (hello === undefined || hello.revision < 3 || hello.locked === undefined) return null;
+      if (hello === undefined) return { kind: 'noReply' };
+      if (hello.revision < 3 || hello.locked === undefined) return { kind: 'unsupported' };
       if (this.helloInfo !== null) {
         this.helloInfo = {
           ...this.helloInfo,
@@ -160,9 +163,11 @@ export class Session {
           ...(hello.certRemainingS === undefined ? {} : { certRemainingS: hello.certRemainingS }),
         };
       }
-      return hello;
+      return { kind: 'reply', hello };
     } catch (error) {
-      if (error instanceof CommandFailedError || error instanceof CommandTimeoutError) return null;
+      // Firmware before 50.42 rejects revision 3 outright; a timeout says nothing about support.
+      if (error instanceof CommandFailedError) return { kind: 'unsupported' };
+      if (error instanceof CommandTimeoutError) return { kind: 'noReply' };
       throw error;
     }
   }
