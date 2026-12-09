@@ -61,7 +61,7 @@ def main(ipa):
         check(info["CFBundleShortVersionString"] == expo["version"], f"version is {expo['version']}")
         check(info["CFBundleSupportedPlatforms"] == ["iPhoneOS"], "it is a device build")
         check(float(info["MinimumOSVersion"]) <= 16.4, f"it installs from iOS {info['MinimumOSVersion']}")
-        check(info.get("UIBackgroundModes") == ["bluetooth-central"], "the only background mode is Bluetooth")
+        check(info.get("UIBackgroundModes") == ["bluetooth-central", "location"], "the only background modes are Bluetooth and route recording")
         texts = {key for key in info if key.endswith("UsageDescription")}
         check(texts == NEEDED_TEXTS, f"permission texts: {sorted(texts ^ NEEDED_TEXTS) or 'exactly the ones needed'}")
         check(all(info[key].strip() for key in texts), "no permission text is empty")

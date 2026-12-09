@@ -22,6 +22,9 @@ let mockParams: Record<string, string> = {};
 let mockPermission: Permission = { granted: true, status: 'granted', android: { accuracy: 'fine' } };
 let mockWatchFails = false;
 let mockOnLocation: ((location: LocationObject) => void) | null = null;
+let mockOnBatch: ((locations: LocationObject[]) => void) | null = null;
+let mockStarted = false;
+type MockTaskExecutor = (body: { data: unknown; error: unknown }) => Promise<void>;
 const mockRemove = jest.fn();
 const mockWatch = jest.fn();
 const mockRequest = jest.fn();
@@ -43,13 +46,32 @@ jest.mock('expo-location', () => ({
     mockRequest();
     return mockPermission;
   },
-  watchPositionAsync: async (options: object, callback: (location: LocationObject) => void) => {
-    mockWatch(options);
+  ActivityType: { Fitness: 3 },
+  startLocationUpdatesAsync: async (name: string, options: object) => {
+    mockWatch(options, name);
     if (mockWatchFails) throw new Error('location services off');
-    mockOnLocation = callback;
-    return { remove: mockRemove };
+    mockStarted = true;
+    const { tasks } = jest.requireMock<{ tasks: Map<string, MockTaskExecutor> }>('expo-task-manager');
+    mockOnBatch = (locations) => void tasks.get(name)?.({ data: { locations }, error: null });
+    mockOnLocation = (location) => mockOnBatch?.([location]);
+  },
+  hasStartedLocationUpdatesAsync: async () => mockStarted,
+  stopLocationUpdatesAsync: async () => {
+    mockStarted = false;
+    mockRemove();
   },
 }));
+
+jest.mock('expo-task-manager', () => {
+  const tasks = new Map<string, MockTaskExecutor>();
+  return {
+    tasks,
+    isTaskDefined: (name: string) => tasks.has(name),
+    defineTask: (name: string, executor: MockTaskExecutor) => {
+      tasks.set(name, executor);
+    },
+  };
+});
 
 import ActivityDetailsScreen from '@/app/activity/details';
 import GpsActivityScreen from '@/app/activity/gps';
@@ -103,6 +125,8 @@ beforeEach(() => {
   mockPermission = { granted: true, status: 'granted', android: { accuracy: 'fine' } };
   mockWatchFails = false;
   mockOnLocation = null;
+  mockOnBatch = null;
+  mockStarted = false;
   setNetworkPrefs(defaultNetworkPrefs());
   jest.clearAllMocks();
 });
@@ -137,7 +161,10 @@ describe('live GPS activity', () => {
     await fireEvent.press(screen.getByTestId('gps-begin'));
     await waitFor(() => expect(startLive).toHaveBeenCalled());
     expect(mockRequest).toHaveBeenCalledTimes(1);
-    expect(mockWatch).toHaveBeenCalledWith(expect.objectContaining({ accuracy: 4 }));
+    expect(mockWatch).toHaveBeenCalledWith(
+      expect.objectContaining({ accuracy: 4, showsBackgroundLocationIndicator: true, foregroundService: expect.objectContaining({ notificationTitle: 'Recording your route', killServiceOnDestroy: true }) }),
+      expect.any(String),
+    );
     const start = Math.floor(nowMs / 1000);
     expect(screen.getByTestId('gps-waiting')).toHaveTextContent('Waiting for a GPS fix…');
 
@@ -165,7 +192,7 @@ describe('live GPS activity', () => {
     expect(screen.getByTestId('gps-stop').props.accessibilityLabel).toBe('End, press and hold');
     await fireEvent(screen.getByTestId('gps-stop'), 'longPress');
     await waitFor(() => expect(saveActivity).toHaveBeenCalled());
-    expect(mockRemove).toHaveBeenCalled();
+    await waitFor(() => expect(mockRemove).toHaveBeenCalled());
     expect(stopLive).toHaveBeenCalled();
     const draft = saveActivity.mock.calls[0]?.[0];
     expect(draft).toMatchObject({ source: 'live', type: 'running', start });
@@ -251,6 +278,65 @@ describe('live GPS activity', () => {
     nowMs += 30_000;
     await act(async () => mockOnLocation?.(location(nowMs - 20_000, 400)));
     expect(screen.getByTestId('gps-skipped')).toHaveTextContent('1 unreliable GPS fixes skipped');
+  });
+
+  it('keeps late fixes that arrive in one batch after the screen was off', async () => {
+    let nowMs = FIXTURE_NOW.getTime();
+    jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    const saveActivity = jest.fn(async (_draft: ActivityDraft): Promise<number | null> => 45);
+    mockParams = { type: 'running' };
+    await render(withAppData(<GpsActivityScreen />, 'en', { saveActivity }));
+    await fireEvent.press(screen.getByTestId('gps-begin'));
+    await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
+    nowMs += 2000;
+    await act(async () => mockOnLocation?.(location(nowMs, 0)));
+    const lockedAt = nowMs;
+    const pocket = Array.from({ length: 30 }, (_, i) => location(lockedAt + (i + 1) * 2000, (i + 1) * 8));
+    nowMs = lockedAt + 5 * 60_000;
+    await act(async () => mockOnBatch?.([...pocket].reverse()));
+    expect(screen.getByTestId('gps-distance')).toHaveTextContent(/0\.24\s*km/);
+    expect(screen.queryByTestId('gps-skipped')).toBeNull();
+    await fireEvent(screen.getByTestId('gps-stop'), 'longPress');
+    await waitFor(() => expect(saveActivity).toHaveBeenCalled());
+    expect(saveActivity.mock.calls[0]?.[0].route).toHaveLength(31);
+  });
+
+  it('shows GPS lost on a task error and clears it when fixes come back', async () => {
+    let nowMs = FIXTURE_NOW.getTime();
+    jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    mockParams = { type: 'running', start: '1' };
+    await render(withAppData(<GpsActivityScreen />));
+    await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
+    const { tasks } = jest.requireMock<{ tasks: Map<string, MockTaskExecutor> }>('expo-task-manager');
+    await act(async () => {
+      for (const task of tasks.values()) await task({ data: null, error: { code: 0, message: 'location unknown' } });
+    });
+    expect(screen.getByTestId('gps-lost')).toBeTruthy();
+    nowMs += 2000;
+    await act(async () => mockOnLocation?.(location(nowMs, 0)));
+    expect(screen.queryByTestId('gps-lost')).toBeNull();
+    expect(screen.getByTestId('gps-signal').props.accessibilityLabel).toMatch(/^Good GPS signal/);
+  });
+
+  it('skips a stale first fix from before the recording', async () => {
+    const nowMs = FIXTURE_NOW.getTime();
+    jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    mockParams = { type: 'running', start: '1' };
+    await render(withAppData(<GpsActivityScreen />));
+    await waitFor(() => expect(screen.getByTestId('gps-pause')).toBeTruthy());
+    await act(async () => mockOnLocation?.(location(nowMs - 60_000, 0)));
+    expect(screen.getByTestId('gps-skipped')).toHaveTextContent('1 unreliable GPS fixes skipped');
+  });
+
+  it('stops a location task that reports after the recording screen is gone', async () => {
+    const view = await render(withAppData(<GpsActivityScreen />));
+    await fireEvent.press(screen.getByTestId('gps-begin'));
+    await waitFor(() => expect(screen.getByTestId('gps-stop')).toBeTruthy());
+    await view.unmount();
+    await waitFor(() => expect(mockRemove).toHaveBeenCalledTimes(1));
+    mockStarted = true;
+    await act(async () => mockOnLocation?.(location(Date.now(), 0)));
+    await waitFor(() => expect(mockRemove).toHaveBeenCalledTimes(2));
   });
 
   it('shows current speed for a ride', async () => {
@@ -356,7 +442,7 @@ describe('live GPS activity', () => {
     await waitFor(() => expect(mockWatch).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByTestId('gps-stop')).toBeTruthy());
     await view.unmount();
-    expect(mockRemove).toHaveBeenCalled();
+    await waitFor(() => expect(mockRemove).toHaveBeenCalled());
   });
 
   it('shows Dutch text', async () => {

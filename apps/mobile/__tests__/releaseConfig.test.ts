@@ -4,6 +4,7 @@ import localeEn from '../locales/en.json';
 import localeNl from '../locales/nl.json';
 import packageJson from '../package.json';
 import { applyReleaseSigning } from '../plugins/withReleaseSigning';
+import { removeFetchMode } from '../plugins/withoutFetchBackgroundMode';
 
 const GENERATED_GRADLE = `
 android {
@@ -69,8 +70,20 @@ describe('iOS configuration', () => {
     expect(ios.entitlements['com.apple.security.application-groups']).toEqual([`group.${ios.bundleIdentifier}`]);
   });
 
-  it('runs in the background for Bluetooth and nothing else', () => {
-    expect(ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central']);
+  it('runs in the background only for Bluetooth and a route being recorded', () => {
+    expect(ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central', 'location']);
+  });
+
+  it('drops the background fetch mode the task manager would add', () => {
+    expect(appJson.expo.plugins).toContain('./plugins/withoutFetchBackgroundMode');
+    expect(removeFetchMode({ UIBackgroundModes: ['bluetooth-central', 'location', 'fetch'] }).UIBackgroundModes).toEqual(['bluetooth-central', 'location']);
+    expect(removeFetchMode({}).UIBackgroundModes).toEqual([]);
+  });
+
+  it('keeps the background location permission blocked: a route records through a visible foreground service', () => {
+    expect(appJson.expo.android.blockedPermissions).toContain('android.permission.ACCESS_BACKGROUND_LOCATION');
+    const location = appJson.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-location');
+    expect(location?.[1]).toMatchObject({ isAndroidBackgroundLocationEnabled: false, isAndroidForegroundServiceEnabled: true, locationAlwaysPermission: false });
   });
 
   it('explains every permission in both languages', () => {

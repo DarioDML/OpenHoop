@@ -1,9 +1,11 @@
-import { Accuracy, requestForegroundPermissionsAsync, watchPositionAsync, type LocationObject, type LocationSubscription } from 'expo-location';
+import { requestForegroundPermissionsAsync, type LocationObject } from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 
 import type { ActivityType } from '@/data/activityDerived';
 import { checkFix, haversineM, maxSpeedFor, MAX_ROUTE_POINTS, MAX_SEGMENTS, toPoint, type Fix, type RoutePoint } from '@/data/route';
 import { createRouteKalman, kalmanMotionFor, stepRouteKalman, type RouteKalmanState } from '@/data/routeKalman';
+
+import { startRouteUpdates, stopRouteUpdates, type RouteNotice } from './routeLocationTask';
 
 export type GpsState = 'idle' | 'asking' | 'denied' | 'approximate' | 'unavailable' | 'recording' | 'stopped';
 
@@ -16,7 +18,6 @@ export interface RouteProgress {
 }
 
 const EMPTY: RouteProgress = { count: 0, distanceM: 0, rejected: 0, accuracyM: null, version: 0 };
-const WATCH_OPTIONS = { accuracy: Accuracy.High, timeInterval: 2_000, distanceInterval: 2 };
 
 function finiteOrNull(value: number | null | undefined): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -36,7 +37,7 @@ export function useRouteRecorder(type: ActivityType) {
   const kalman = useRef<RouteKalmanState>(createRouteKalman(kalmanMotionFor(type)));
   const segment = useRef(0);
   const paused = useRef(false);
-  const subscription = useRef<LocationSubscription | null>(null);
+  const active = useRef(false);
   const mounted = useRef(true);
   const maxSpeed = maxSpeedFor(type);
 
@@ -44,17 +45,20 @@ export function useRouteRecorder(type: ActivityType) {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      subscription.current?.remove();
-      subscription.current = null;
+      if (active.current) {
+        active.current = false;
+        void stopRouteUpdates();
+      }
     };
   }, []);
 
   const onLocation = (location: LocationObject): void => {
     if (paused.current || !mounted.current) return;
+    setState((current) => (current === 'unavailable' ? 'recording' : current));
     const fix = toFix(location);
     const list = points.current;
     const last = list[list.length - 1] ?? null;
-    const verdict = fix === null ? 'invalid' : checkFix(last, fix, maxSpeed, segment.current, Date.now());
+    const verdict = fix === null ? 'invalid' : checkFix(last, fix, maxSpeed, segment.current, last === null ? Date.now() : undefined);
     if (fix !== null && verdict === 'ok' && list.length < MAX_ROUTE_POINTS) {
       const point = toPoint(last, fix, segment.current);
       segment.current = point.segment;
@@ -71,8 +75,16 @@ export function useRouteRecorder(type: ActivityType) {
     }
   };
 
-  const start = async (): Promise<boolean> => {
-    if (subscription.current !== null) return false;
+  const onLocations = (locations: readonly LocationObject[]): void => {
+    for (const location of locations) onLocation(location);
+  };
+
+  const onError = (): void => {
+    if (mounted.current) setState('unavailable');
+  };
+
+  const start = async (notice: RouteNotice): Promise<boolean> => {
+    if (active.current) return false;
     setState('asking');
     try {
       const permission = await requestForegroundPermissionsAsync();
@@ -85,14 +97,12 @@ export function useRouteRecorder(type: ActivityType) {
         setState('approximate');
         return false;
       }
-      subscription.current = await watchPositionAsync(WATCH_OPTIONS, onLocation, () => {
-        if (mounted.current) setState('unavailable');
-      });
+      await startRouteUpdates({ onLocations, onError }, notice);
       if (!mounted.current) {
-        subscription.current.remove();
-        subscription.current = null;
+        void stopRouteUpdates();
         return false;
       }
+      active.current = true;
       setState('recording');
       return true;
     } catch {
@@ -111,8 +121,10 @@ export function useRouteRecorder(type: ActivityType) {
   };
 
   const stop = (): RoutePoint[] => {
-    subscription.current?.remove();
-    subscription.current = null;
+    if (active.current) {
+      active.current = false;
+      void stopRouteUpdates();
+    }
     if (mounted.current) setState('stopped');
     return [...points.current];
   };
