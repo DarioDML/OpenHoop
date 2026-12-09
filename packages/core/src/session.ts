@@ -148,6 +148,25 @@ export class Session {
     await this.writeFrame(frame);
   }
 
+  async helloStatus(): Promise<HelloInfo | null> {
+    try {
+      const response = await this.send(Command.GET_HELLO, Uint8Array.of(3));
+      const hello = response.hello;
+      if (hello === undefined || hello.revision < 3 || hello.locked === undefined) return null;
+      if (this.helloInfo !== null) {
+        this.helloInfo = {
+          ...this.helloInfo,
+          locked: hello.locked,
+          ...(hello.certRemainingS === undefined ? {} : { certRemainingS: hello.certRemainingS }),
+        };
+      }
+      return hello;
+    } catch (error) {
+      if (error instanceof CommandFailedError || error instanceof CommandTimeoutError) return null;
+      throw error;
+    }
+  }
+
   async dataRange(): Promise<DataRange> {
     const response = await this.send(Command.GET_DATA_RANGE, Uint8Array.of(0));
     if (response.dataRange === undefined) {

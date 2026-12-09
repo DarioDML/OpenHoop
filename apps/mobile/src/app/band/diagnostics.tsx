@@ -4,11 +4,12 @@ import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import type { ConsoleLineView, DataSource } from '@/data/types';
+import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatAgo, formatClock } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
-import { missingBandValue } from '@/ui/band/missing';
+import { missingBacklog, missingBandValue } from '@/ui/band/missing';
 import { SelfTestSection } from '@/ui/band/SelfTestSection';
 import { StatesBoard } from '@/ui/band/StatesBoard';
 import { VersionsList } from '@/ui/band/VersionsList';
@@ -61,6 +62,15 @@ export default function BandDiagnosticsScreen() {
   const notKnown = t('bandPage.diag.notKnown');
   const nowS = Math.floor(Date.now() / 1000);
   const boot = device.band?.boot ?? null;
+  const helloLocked = device.lockDetail?.helloLocked ?? null;
+  const helloLockText = helloLocked === null ? missing : helloLocked ? t('bandPage.diag.lockYes') : t('bandPage.diag.lockNo');
+  const certRemainingS = device.lockDetail?.certRemainingS ?? null;
+  const certText =
+    certRemainingS === null ? missing : certRemainingS === 0 ? t('bandPage.diag.certExpired') : t('bandPage.diag.certValue', { days: Math.floor(certRemainingS / 86400), seconds: certRemainingS });
+  const backlogText =
+    device.backlogPages == null
+      ? t(missingBacklog(device))
+      : t(countKey(device.backlogPages, 'bandPage.diag.backlogValueOne', 'bandPage.diag.backlogValue'), { pages: device.backlogPages });
 
   useEffect(() => {
     let alive = true;
@@ -106,6 +116,16 @@ export default function BandDiagnosticsScreen() {
         <KeyValueRow label={t('band.connection')} value={t(`connection.${device.connection}`)} testID="state-connection" />
         <KeyValueRow label={t('band.lock')} value={device.lockState === 'unknown' ? missing : t(`lock.${device.lockState}`)} testID="state-lock" />
         <KeyValueRow label={t('dev.days')} value={String(days.length)} testID="state-days" />
+      </ListGroup>
+
+      <CapHeader title={t('bandPage.diag.lockSection')} />
+      <AppText variant="caption" muted>
+        {t('bandPage.diag.lockSectionBody')}
+      </AppText>
+      <ListGroup>
+        <ListRow title={t('bandPage.diag.helloLock')} subtitle={t('bandPage.diag.helloLockBody')} value={helloLockText} chevron={false} testID="lock-hello" />
+        <ListRow title={t('bandPage.diag.certRemaining')} subtitle={t('bandPage.diag.certRemainingBody')} value={certText} chevron={false} testID="lock-cert" />
+        <ListRow title={t('bandPage.diag.backlog')} subtitle={t('bandPage.diag.backlogBody')} value={backlogText} chevron={false} testID="lock-backlog" />
       </ListGroup>
 
       <CapHeader title={t('bandPage.diag.restartsSection')} />

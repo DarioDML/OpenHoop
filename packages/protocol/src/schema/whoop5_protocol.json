@@ -232,9 +232,11 @@
         {"name": "fw_minor", "offset": 92, "type": "u8"},
         {"name": "fw_patch", "offset": 93, "type": "u8"},
         {"name": "fw_build", "offset": 94, "type": "u32"},
-        {"name": "prep_status", "offset": 103, "type": "u32"}
+        {"name": "prep_status", "offset": 103, "type": "u32"},
+        {"name": "lock_flags", "offset": 103, "type": "u8", "note": "Revision 3+ (111-byte body): bit 6 (0x40) is set when data-locked. Verified on WHOOP 5.0 firmware 50.42.1.0."},
+        {"name": "cert_counter_s", "offset": 104, "type": "u32", "note": "Revision 3+: seconds remaining on the vendor-signed certificate (0 when expired)."}
       ],
-      "evidence": ["noop"]
+      "evidence": ["noop", "own"]
     }
   },
   "data_record_header": {

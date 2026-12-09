@@ -421,7 +421,16 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           continue;
         }
         const firmware = session.hello?.firmware;
-        const locked = !sawFrame && !released && firmware !== undefined && isDataLockFirmware(firmware);
+        let helloLocked = session.hello?.locked;
+        if (!sawFrame && !released && helloLocked === undefined && session.isConnected) {
+          try {
+            helloLocked = (await session.helloStatus())?.locked;
+          } catch (error) {
+            if (error instanceof DisconnectedError) return finish('disconnect');
+            throw error;
+          }
+        }
+        const locked = !sawFrame && !released && (helloLocked === true || (firmware !== undefined && isDataLockFirmware(firmware)));
         return finish(locked ? 'locked' : 'idle');
       }
       sawFrame = true;
