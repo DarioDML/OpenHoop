@@ -2,6 +2,17 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
+## 0.3.1 (2026-12-09)
+
+### New
+
+- **Data lock on Diagnostics:** Band → Diagnostics shows whether the band says its history is locked, how long its certificate has left and how many pages it still holds that OpenHoop has not read. The app reads this from the band on every connection. A band that says it is locked is shown as locked, whatever its firmware version. `openhoop triage` reports the same.
+
+### Fixes
+
+- The certificate time left no longer shows thousands of days that change between connections.
+- Firmware before 50.42 does not report the lock flag or the certificate time. Diagnostics and `triage` now say so instead of "The band has not sent this yet".
+
 ## 0.3.0 (2026-12-09)
 
 Everything merged since 0.2.1.
