@@ -18,6 +18,15 @@ The app needs no account and sends nothing unless you switch on a network featur
 3. Tap **Install**.
 4. For a newer version, do the same. Your data is kept.
 
+If Android says **App not installed** or that the app conflicts with an existing one, the OpenHoop on your phone was built by you or taken from a test build. Those are signed with a different key than the releases, and Android only updates an app with the same key. To move to the releases once:
+
+1. In OpenHoop, go to **You → Copy of your data → Make a copy**, choose a passphrase and save the copy.
+2. Uninstall OpenHoop and install `OpenHoop-android.apk`.
+3. On the pairing screen, or later under **Copy of your data**, choose **Put a copy back** and pick the `.ohbackup` file. The import screen is only for the official app's export.
+4. Pair the band again and fill in keys such as the coach key or Strava again; a copy does not hold them.
+
+From then on, every release installs over the top again.
+
 If Play Protect says the app is unknown, choose **Install anyway**. It says so because the app does not come from the Play Store.
 
 To check that a file is the real one, compare it with `SHA256SUMS.txt` of the release, or run `gh attestation verify <file> --repo DarioDML/OpenHoop`.

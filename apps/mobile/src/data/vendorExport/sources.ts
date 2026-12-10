@@ -26,6 +26,14 @@ function baseName(path: string): string {
   return parts[parts.length - 1] ?? path;
 }
 
+const OPENHOOP_DATABASE = 'openhoop.db';
+
+/** A copy or export that OpenHoop made itself belongs on the restore screen, whatever its size. */
+export function isOpenHoopCopy(name: string): boolean {
+  const base = baseName(name).toLowerCase();
+  return base.endsWith('.ohbackup') || (base.startsWith('openhoop-export') && base.endsWith('.zip')) || (base.startsWith('openhoop') && base.endsWith('.db'));
+}
+
 function isZip(file: SourceFile): boolean {
   const b = file.bytes;
   return b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 0x03 || b[2] === 0x05 || b[2] === 0x07) && (b[3] === 0x04 || b[3] === 0x06 || b[3] === 0x08);
@@ -57,6 +65,9 @@ function expandZip(file: SourceFile, limits: SourceLimits, inflatedSoFar: number
     });
   } catch {
     return { texts: [], problems: [problemReport(file.name, 'unreadable')], inflated: 0 };
+  }
+  if (listed.some((info) => baseName(info.name) === OPENHOOP_DATABASE)) {
+    return { texts: [], problems: [problemReport(file.name, 'openhoop-copy')], inflated: 0 };
   }
   const candidates = listed.filter((info) => !isIgnorable(info.name) && /\.csv$/i.test(info.name));
   const declared = candidates.reduce((sum, info) => sum + info.originalSize, 0);
@@ -90,7 +101,9 @@ export function expandSources(files: readonly SourceFile[], limits: SourceLimits
   let inflated = 0;
   for (const file of files) {
     total += file.bytes.length;
-    if (file.bytes.length > limits.maxPickedBytes || total > limits.maxTotalBytes) {
+    if (isOpenHoopCopy(file.name)) {
+      problems.push(problemReport(file.name, 'openhoop-copy'));
+    } else if (file.bytes.length > limits.maxPickedBytes || total > limits.maxTotalBytes) {
       problems.push(problemReport(file.name, 'too-large'));
     } else if (isZip(file)) {
       const expanded = expandZip(file, limits, inflated);

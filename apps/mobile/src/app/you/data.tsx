@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
@@ -85,8 +86,9 @@ function PickedFileCard({ picked, usable }: { picked: Picked; usable: boolean })
   const { t, language } = useT();
   const { colors } = useTheme();
   const size = sizeParts(totalBytes(picked.files), language);
-  const first = picked.files[0];
-  const name = picked.files.length === 1 && first !== undefined ? first.name : t('import.pickedMany', { count: picked.files.length });
+  const names = (picked.files.length > 0 ? picked.files : picked.rejected).map((file) => file.name);
+  const first = names[0];
+  const name = names.length === 1 && first !== undefined ? first : t('import.pickedMany', { count: names.length });
   return (
     <Card testID="import-file" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
       <View style={{ width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
@@ -119,6 +121,7 @@ export default function DataScreen() {
   const preview = parsed === null ? null : previewCounts(vendorFrom(parsed.data, fromDay));
   const found = parsed === null ? null : previewCounts(parsed.data);
   const problems = parsed === null || picked === null ? [] : [...picked.rejected, ...parsed.files.filter((file) => file.problem !== null)];
+  const ownCopy = problems.some((file) => file.problem === 'openhoop-copy');
 
   const choose = async (): Promise<void> => {
     setBusy(true);
@@ -197,7 +200,15 @@ export default function DataScreen() {
               ))}
             </View>
           ) : null}
-          {found.days === 0 ? (
+          {ownCopy ? (
+            <Card style={{ gap: spacing.sm }} testID="import-own-copy">
+              <AppText variant="bodyStrong">{t('import.ownCopy.title')}</AppText>
+              <AppText variant="label" muted>
+                {t('import.ownCopy.body')}
+              </AppText>
+              <Button label={t('copy.restore')} icon="download" onPress={() => router.push('/you/copy/restore')} testID="import-own-copy-restore" />
+            </Card>
+          ) : found.days === 0 ? (
             <AppText variant="label" color={colors.warning} testID="import-nothing">
               {t('import.nothingFound')}
             </AppText>
