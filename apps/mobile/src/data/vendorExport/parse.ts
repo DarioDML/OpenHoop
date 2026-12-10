@@ -3,7 +3,7 @@ import type { VendorCycle, VendorData, VendorJournalEntry, VendorKind, VendorSle
 import { parseCsv } from './csv';
 import { VENDOR_LIMITS, cleanText, normalizeHeader, parseBoolean, parseNumber, parseTime, type Parsed, type ParsedTime } from './fields';
 
-export type FileProblem = 'unrecognised' | 'empty' | 'csv-limits' | 'too-large' | 'unsupported' | 'unreadable' | 'zip-limits';
+export type FileProblem = 'unrecognised' | 'empty' | 'csv-limits' | 'too-large' | 'unsupported' | 'unreadable' | 'zip-limits' | 'openhoop-copy';
 
 export interface FileReport {
   name: string;

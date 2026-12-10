@@ -3,7 +3,7 @@ import { strToU8, zipSync } from 'fflate';
 import { CSV_LIMITS, parseCsv } from '@/data/vendorExport/csv';
 import { cleanText, normalizeHeader, parseBoolean, parseNumber, parseTime, parseZone } from '@/data/vendorExport/fields';
 import { parseVendorTexts } from '@/data/vendorExport/parse';
-import { parseVendorSources, SOURCE_LIMITS, type SourceFile } from '@/data/vendorExport/sources';
+import { isOpenHoopCopy, parseVendorSources, SOURCE_LIMITS, type SourceFile } from '@/data/vendorExport/sources';
 import { summariseImport } from '@/data/vendorExport/summary';
 import { dayRange, newestFirst, recoverySeries, storedTotal } from '@/data/vendorExport/view';
 
@@ -396,6 +396,22 @@ describe('parseVendorSources', () => {
     expect(parseVendorSources([tooBig], { ...SOURCE_LIMITS, maxPickedBytes: 50 }).files[0]?.problem).toBe('too-large');
     const corrupt = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect(parseVendorSources([{ name: 'broken.zip', bytes: corrupt }]).files[0]?.problem).toBe('unreadable');
+  });
+
+  it('recognises an OpenHoop copy or export by name, before its size', () => {
+    expect(isOpenHoopCopy('openhoop-backup-2026-12-10.ohbackup')).toBe(true);
+    expect(isOpenHoopCopy('openhoop-export.zip')).toBe(true);
+    expect(isOpenHoopCopy('openhoop-export (1).zip')).toBe(true);
+    expect(isOpenHoopCopy('openhoop.db')).toBe(true);
+    expect(isOpenHoopCopy('my_export.zip')).toBe(false);
+    expect(isOpenHoopCopy('sleeps.csv')).toBe(false);
+    const tooBig = { name: 'openhoop-backup-copy.ohbackup', bytes: new Uint8Array(100) };
+    expect(parseVendorSources([tooBig], { ...SOURCE_LIMITS, maxPickedBytes: 50 }).files[0]?.problem).toBe('openhoop-copy');
+  });
+
+  it('recognises a renamed OpenHoop export by the database inside', () => {
+    const zip = zipSync({ 'devices.csv': strToU8('id\n1'), 'openhoop.db': strToU8('SQLite format 3') });
+    expect(parseVendorSources([{ name: 'renamed.zip', bytes: zip }]).files[0]?.problem).toBe('openhoop-copy');
   });
 
   it('reports a ZIP with no CSV files', () => {

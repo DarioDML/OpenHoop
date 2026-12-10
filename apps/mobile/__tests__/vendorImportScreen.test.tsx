@@ -169,6 +169,18 @@ describe('import screen', () => {
     expect(screen.getByTestId('import-choose').props.accessibilityState.disabled).toBeFalsy();
   });
 
+  it('sends an OpenHoop copy to the restore screen instead of calling it too large', async () => {
+    const rejected = [{ name: 'openhoop-backup-2026-01-01.ohbackup', kind: null, rows: 0, invalid: 0, problem: 'openhoop-copy' as const }];
+    pick.mockResolvedValue({ picked: true, files: [], rejected });
+    await render(withAppData(<ImportExportScreen />));
+    await fireEvent.press(screen.getByTestId('import-choose'));
+    await waitFor(() => expect(screen.getByTestId('import-own-copy')).toBeTruthy());
+    expect(within(screen.getByTestId('import-file')).getByText('openhoop-backup-2026-01-01.ohbackup')).toBeTruthy();
+    expect(screen.queryByTestId('import-nothing')).toBeNull();
+    await fireEvent.press(screen.getByTestId('import-own-copy-restore'));
+    expect(router.push).toHaveBeenCalledWith('/you/copy/restore');
+  });
+
   it('says plainly when nothing in the file can be imported and keeps the button off', async () => {
     pick.mockResolvedValue({ picked: true, files: [{ name: 'a.csv', bytes: strToU8(['hello,world', '1,2'].join('\n')) }], rejected: [] });
     const importVendorFiles = jest.fn(async () => outcome);

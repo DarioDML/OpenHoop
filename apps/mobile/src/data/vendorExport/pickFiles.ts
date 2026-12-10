@@ -2,7 +2,7 @@ import { getDocumentAsync } from 'expo-document-picker';
 import { File } from 'expo-file-system';
 
 import type { FileReport } from './parse';
-import { SOURCE_LIMITS, type SourceFile } from './sources';
+import { SOURCE_LIMITS, isOpenHoopCopy, type SourceFile } from './sources';
 
 export type PickOutcome = { picked: false } | { picked: true; files: SourceFile[]; rejected: FileReport[] };
 
@@ -26,6 +26,10 @@ export async function pickVendorFiles(): Promise<PickOutcome> {
   for (const asset of result.assets) {
     const file = new File(asset.uri);
     try {
+      if (isOpenHoopCopy(asset.name)) {
+        rejected.push(rejection(asset.name, 'openhoop-copy'));
+        continue;
+      }
       const size = asset.size ?? file.size;
       if (size !== null && size !== undefined && size > SOURCE_LIMITS.maxPickedBytes) {
         rejected.push(rejection(asset.name, 'too-large'));
