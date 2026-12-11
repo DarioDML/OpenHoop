@@ -1,6 +1,6 @@
 import { act, render, renderHook, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 
 import { MonthDials, RUN_DIAL_PALETTE } from '@/ui/lookBack/MonthDials';
 import { StoryBars, StoryLine, chartPalette } from '@/ui/lookBack/StoryCharts';
@@ -8,6 +8,9 @@ import { DIAL_RINGS_MS, REDUCED_FADE_MS, STORY_TOTAL_MS, StoryDrawContext, span,
 import { darkColors } from '@/ui/theme';
 
 import { withAppData } from './support/appData';
+import { buildYearStory } from '@/data/lookBack/buildYearStory';
+
+import { FULL_GAPS, bandDays, inputOf } from './support/lookBackData';
 import { fullStory } from './support/lookBackStories';
 
 function track(node: Animated.Value | Animated.AnimatedInterpolation<number>): { current: number } {
@@ -74,7 +77,7 @@ describe('story motion', () => {
     await act(async () => draw.setValue(300 / STORY_TOTAL_MS));
     expect(screen.getByTestId('rise')).toHaveStyle({ opacity: 1 });
     await act(async () => draw.setValue(600 / STORY_TOTAL_MS));
-    expect(screen.getByTestId('rise')).toHaveStyle({ opacity: 0.5 });
+    expect(StyleSheet.flatten(screen.getByTestId('rise').props.style).opacity).toBeCloseTo(0.5, 5);
     await act(async () => draw.setValue(1));
     expect(screen.getByTestId('rise')).toHaveStyle({ opacity: 0 });
   });
@@ -146,10 +149,33 @@ describe('story motion', () => {
       const offset = (id: string): number => Number(screen.getAllByTestId(id)[0]?.props.strokeDashoffset);
       const length = (id: string): number => Number(screen.getAllByTestId(id)[0]?.props.strokeDasharray[0]);
       await setDraw(draw, DIAL_RINGS_MS);
-      expect(offset('dial-7-base')).toBeCloseTo(0);
+      expect(offset('dial-7-day')).toBeCloseTo(0);
       expect(offset('dial-7-run')).toBeCloseTo(length('dial-7-run'));
       await setDraw(draw, DIAL_RINGS_MS + 500);
       expect(offset('dial-7-run')).toBeCloseTo(0);
+    });
+
+    it('animates fewer than 80 paths on the opening slide of a full year with 24 missing days', async () => {
+      const input = inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
+      const story = buildYearStory(input, 2026, '2027-01-02');
+      if (story === null) throw new Error('no story');
+      await renderAt(new Animated.Value(0), <MonthDials dials={story.dials} palette={RUN_DIAL_PALETTE} variant="plain" size={48} testID="dial" />);
+      const animated = screen.getAllByTestId(/^dial-\d+-(day|run)$/).filter((node) => node.props.strokeDasharray !== undefined);
+      expect(animated.length).toBeLessThan(80);
+      expect(animated.length).toBeGreaterThan(12);
+    });
+
+    it('animates fewer than 120 paths on the run slide', async () => {
+      const input = inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
+      const story = buildYearStory(input, 2026, '2027-01-02');
+      if (story === null) throw new Error('no story');
+      await renderAt(new Animated.Value(0), <MonthDials dials={story.dials} palette={RUN_DIAL_PALETTE} variant="run" size={48} testID="dial" />);
+      const animated = screen.getAllByTestId(/^dial-\d+-(day|run)$/).filter((node) => node.props.strokeDasharray !== undefined);
+      expect(animated.length).toBeLessThan(120);
+    });
+
+    it('ends the clock when the last arc and the count fade have finished', () => {
+      expect(STORY_TOTAL_MS).toBe(DIAL_RINGS_MS + 500 + 150);
     });
   });
 });

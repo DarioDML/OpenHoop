@@ -3,7 +3,6 @@ import { Animated, type ViewStyle } from 'react-native';
 
 import { useReduceMotion } from '@/ui/useReduceMotion';
 
-export const STORY_TOTAL_MS = 1_600;
 export const REDUCED_FADE_MS = 200;
 export const NUMBER_RISE = 12;
 export const NUMBER_MS = 250;
@@ -18,6 +17,7 @@ export const DIAL_STAGGER_MS = 40;
 export const DIAL_RINGS_MS = 11 * DIAL_STAGGER_MS + DIAL_MS;
 export const RUN_ARC_MS = 500;
 export const COUNTS_MS = 150;
+export const STORY_TOTAL_MS = DIAL_RINGS_MS + RUN_ARC_MS + COUNTS_MS;
 
 export type MotionStyle = Animated.WithAnimatedValue<Pick<ViewStyle, 'opacity' | 'transform'>>;
 
@@ -34,10 +34,14 @@ export function span(draw: Animated.Value, startMs: number, durationMs: number, 
 
 const FINISHED = new Animated.Value(1);
 
-export const StoryDrawContext = createContext<Animated.Value>(FINISHED);
+export const StoryDrawContext = createContext<Animated.Value | null>(null);
 
-export function useStoryDraw(): Animated.Value {
+export function useStoryDraw(): Animated.Value | null {
   return useContext(StoryDrawContext);
+}
+
+export function useStoryDrawValue(): Animated.Value {
+  return useContext(StoryDrawContext) ?? FINISHED;
 }
 
 export function useStoryMotion(index: number, paused: boolean): StoryMotion {

@@ -11,7 +11,7 @@ import { sparkPath } from '@/ui/Sparkline';
 import { darkColors } from '@/ui/theme';
 
 import { KIND_BAR } from './storyFit';
-import { BAR_MS, BAR_STAGGER_MS, LINE_MS, span, useStoryDraw } from './useStoryMotion';
+import { BAR_MS, BAR_STAGGER_MS, LINE_MS, span, useStoryDrawValue } from './useStoryMotion';
 
 export interface ChartPalette {
   bar: string;
@@ -81,7 +81,7 @@ interface BarsProps {
 
 export function StoryBars({ values, labels, highlight, highlightLabel, palette, label }: BarsProps): ReactElement {
   const top = Math.max(0, ...values.map((value) => value ?? 0));
-  const draw = useStoryDraw();
+  const draw = useStoryDrawValue();
   return (
     <View style={styles.fill} accessible accessibilityLabel={label}>
       <View style={[styles.barsRow, { paddingTop: LABEL_ROOM }]}>
@@ -158,7 +158,7 @@ function pinStyle(at: XY, width: number): { left: number; top: number } {
 
 export function StoryLine({ values, endLabels, peak, palette, label, axis, width, height }: LineProps): ReactElement {
   const box = useBox(width, height);
-  const draw = useStoryDraw();
+  const draw = useStoryDrawValue();
   const ready = box.width > 0 && box.height > LABEL_ROOM;
   const segments = ready ? sparkPath(values, box.width, box.height - LABEL_ROOM) : [];
   const points = pathPoints(segments);

@@ -34,14 +34,39 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 
 async function renderDials(story = fullStory(), variant: 'plain' | 'run' = 'plain', language: Language = 'en') {
   const palette = variant === 'run' ? RUN_DIAL_PALETTE : DIAL_PALETTE;
-  await render(withAppData(<MonthDials dials={story.dials} palette={palette} variant={variant} size={48} testID="dial" />, language));
+  await render(withAppData(<MonthDials dials={story.dials} palette={palette} variant={variant} size={DIAL_SIZE} testID="dial" />, language));
+}
+
+const DIAL_SIZE = 48;
+
+interface Arc {
+  from: number;
+  to: number;
+}
+
+function arcsOf(id: string): Arc[] {
+  const centre = DIAL_SIZE / 2;
+  const degrees = (x: number, y: number): number => (((Math.atan2(x - centre, centre - y) * 180) / Math.PI) + 360) % 360;
+  return screen
+    .getAllByTestId(id)
+    .map((node) => (String(node.props.d).match(/-?\d+(\.\d+)?/g) ?? []).map(Number))
+    .map((n) => {
+      const from = degrees(n[0] ?? 0, n[1] ?? 0);
+      const to = degrees(n[7] ?? 0, n[8] ?? 0);
+      return { from, to: to <= from ? to + 360 : to };
+    })
+    .sort((a, b) => a.from - b.from);
+}
+
+function covered(arcs: readonly Arc[]): number {
+  return arcs.reduce((sum, arc) => sum + (arc.to - arc.from), 0);
 }
 
 describe('month dials', () => {
-  it('draws one gap mark per missing day and no number for an empty month', async () => {
+  it('leaves a missing day as bare track and gives an empty month no number', async () => {
     await renderDials();
-    expect(screen.getAllByTestId('dial-9-gap')).toHaveLength(1);
-    expect(screen.getAllByTestId('dial-5-gap')).toHaveLength(7);
+    expect(screen.queryByTestId('dial-9-gap')).toBeNull();
+    expect(screen.queryByTestId('dial-5-gap')).toBeNull();
     expect(screen.getByTestId('dial-9-number')).toHaveTextContent('29');
   });
 
@@ -50,37 +75,63 @@ describe('month dials', () => {
     expect(screen.queryByTestId('dial-1-number')).toBeNull();
     expect(screen.queryByTestId('dial-1-day')).toBeNull();
     expect(screen.getByTestId('dial-12-number')).toHaveTextContent('25');
-    expect(screen.getAllByTestId('dial-12-day')).toHaveLength(25);
-    expect(screen.getAllByTestId('dial-12-gap')).toHaveLength(1);
+    const step = 360 / 31;
+    const arcs = arcsOf('dial-12-day');
+    expect(covered(arcs)).toBeGreaterThan(25 * step - 4.1);
+    expect(covered(arcs)).toBeLessThanOrEqual(25 * step);
   });
 
   it('places a part month from its first counted day', async () => {
     const dial = { month: 12, days: 31, counted: 15, from: 6, measured: 15, gaps: [], run: [] };
-    await render(withAppData(<MonthDials dials={[dial]} palette={DIAL_PALETTE} variant="plain" size={48} testID="dial" />));
-    const marks = screen.getAllByTestId('dial-12-day');
-    expect(marks).toHaveLength(15);
-    const centre = 24;
-    const degrees = (x: number, y: number): number => (((Math.atan2(x - centre, centre - y) * 180) / Math.PI) + 360) % 360;
-    const coordinates = (path: unknown): number[] => (String(path).match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
-    const first = coordinates(marks[0]?.props.d);
-    const last = coordinates(marks[14]?.props.d);
-    expect(degrees(first[0] ?? 0, first[1] ?? 0)).toBeCloseTo((5 * 360) / 31, 0);
-    expect(degrees(last[last.length - 2] ?? 0, last[last.length - 1] ?? 0)).toBeCloseTo((20 * 360) / 31, 0);
+    await render(withAppData(<MonthDials dials={[dial]} palette={DIAL_PALETTE} variant="plain" size={DIAL_SIZE} testID="dial" />));
+    const arcs = arcsOf('dial-12-day');
+    expect(arcs[0]?.from).toBeCloseTo((5 * 360) / 31, 0);
+    expect(arcs[arcs.length - 1]?.to).toBeCloseTo((20 * 360) / 31, 0);
+    expect(covered(arcs)).toBeCloseTo((15 * 360) / 31, 0);
   });
 
-  it('draws one arc for each measured day', async () => {
+  it('draws an unbroken month as one ring cut at 180 degrees', async () => {
     await renderDials();
-    expect(screen.getAllByTestId('dial-1-day')).toHaveLength(29);
-    expect(screen.getAllByTestId('dial-7-day')).toHaveLength(31);
+    const arcs = arcsOf('dial-7-day');
+    expect(arcs).toHaveLength(2);
+    expect(covered(arcs)).toBeCloseTo(360, 0);
+    expect(arcs[0]?.from).toBeCloseTo(0, 0);
+  });
+
+  it('splits a month into two segments at a missing day, with a small gap each side', async () => {
+    const dial = { month: 5, days: 31, counted: 31, from: 1, measured: 30, gaps: [16], run: [] };
+    await render(withAppData(<MonthDials dials={[dial]} palette={DIAL_PALETTE} variant="plain" size={DIAL_SIZE} testID="dial" />));
+    const step = 360 / 31;
+    const arcs = arcsOf('dial-5-day');
+    expect(arcs).toHaveLength(2);
+    expect(arcs[0]?.from).toBeCloseTo(0, 0);
+    expect(arcs[0]?.to).toBeCloseTo(15 * step - 2, 0);
+    expect(arcs[1]?.from).toBeCloseTo(16 * step + 2, 0);
+    expect(arcs[1]?.to).toBeCloseTo(360, 0);
+  });
+
+  it('draws the run arcs over exactly the days of the run', async () => {
+    const dial = { month: 9, days: 30, counted: 30, from: 1, measured: 30, gaps: [], run: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] };
+    await render(withAppData(<MonthDials dials={[dial]} palette={RUN_DIAL_PALETTE} variant="run" size={DIAL_SIZE} testID="dial" />));
+    const step = 12;
+    const arcs = arcsOf('dial-9-run');
+    expect(arcs[0]?.from).toBeCloseTo(9 * step, 0);
+    expect(arcs[arcs.length - 1]?.to).toBeCloseTo(20 * step, 0);
+    expect(covered(arcs)).toBeCloseTo(11 * step, 0);
+    expect(covered(arcsOf('dial-9-day'))).toBeCloseTo(360, 0);
   });
 
   it('marks the run days in the run version', async () => {
     await renderDials(fullStory(), 'run');
-    expect(screen.getAllByTestId('dial-7-run')).toHaveLength(31);
-    expect(screen.getAllByTestId('dial-6-run')).toHaveLength(29);
-    expect(screen.getAllByTestId('dial-9-run')).toHaveLength(5);
+    expect(covered(arcsOf('dial-7-run'))).toBeCloseTo(360, 0);
     expect(screen.queryByTestId('dial-3-run')).toBeNull();
-    expect(screen.getAllByTestId('dial-9-day')).toHaveLength(24);
+    expect(covered(arcsOf('dial-9-run'))).toBeLessThan(5 * 12.1);
+    expect(covered(arcsOf('dial-9-run'))).toBeGreaterThan(5 * 12 - 4.1);
+  });
+
+  it('draws plain paths when the dials are shown finished', async () => {
+    await renderDials();
+    for (const node of screen.getAllByTestId(/^dial-\d+-day$/)) expect(node.props.strokeDasharray).toBeUndefined();
   });
 
   it('leaves out the run marks in the plain version', async () => {
@@ -303,7 +354,8 @@ describe('story slide', () => {
 
   it('draws the run slide with the run dials', async () => {
     await renderSlide('run');
-    expect(screen.getAllByTestId('story-dials-7-run')).toHaveLength(31);
+    expect(screen.getAllByTestId('story-dials-7-run').length).toBeLessThanOrEqual(2);
+    expect(screen.getAllByTestId('story-dials-7-run').length).toBeGreaterThan(0);
   });
 
 });
@@ -556,7 +608,7 @@ describe('looking back page', () => {
     atDate('2026-12-28');
     await renderPage();
     expect(screen.getByText('Days measured each month')).toBeOnTheScreen();
-    expect(screen.getAllByTestId('looking-back-dials-7-day')).toHaveLength(31);
+    expect(screen.getAllByTestId('looking-back-dials-7-day').length).toBeGreaterThan(0);
   });
 
   it('says an earlier year comes from imported history', async () => {

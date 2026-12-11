@@ -36,8 +36,6 @@ import {
 } from './storyText';
 import { StoryDrawContext, type StoryMotion } from './useStoryMotion';
 
-const STILL = new Animated.Value(1);
-
 export const TINT: Readonly<Record<Slide['kind'], Tint>> = {
   opening: 'load',
   shortOpening: 'load',
@@ -430,7 +428,7 @@ function SlideBody({ slide, story, index, count, onClose, onRestart, onNext, onP
 
 export function StorySlide(props: Props): ReactElement {
   return (
-    <StoryDrawContext.Provider value={props.motion?.draw ?? STILL}>
+    <StoryDrawContext.Provider value={props.motion === undefined || props.motion.reduce ? null : props.motion.draw}>
       <SlideBody {...props} />
     </StoryDrawContext.Provider>
   );

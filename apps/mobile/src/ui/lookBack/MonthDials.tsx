@@ -30,15 +30,6 @@ interface Props {
   testID: string;
 }
 
-type MarkKind = 'day' | 'run' | 'gap';
-
-interface Mark {
-  day: number;
-  kind: MarkKind;
-  trimStart: boolean;
-  trimEnd: boolean;
-}
-
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const STROKE_RATIO = 0.11;
@@ -57,15 +48,42 @@ function arcPath(centre: number, radius: number, from: number, to: number): stri
   return `M${point(centre, radius, from)}A${radius} ${radius} 0 ${to - from > 180 ? 1 : 0} 1 ${point(centre, radius, to)}`;
 }
 
-function marksOf(dial: MonthDial, showRun: boolean): Mark[] {
+export interface Segment {
+  kind: 'day' | 'run';
+  from: number;
+  to: number;
+}
+
+const MAX_ARC = 180;
+
+function stretchesOf(days: readonly number[]): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (const day of days) {
+    const last = out[out.length - 1];
+    if (last !== undefined && last[1] === day - 1) last[1] = day;
+    else out.push([day, day]);
+  }
+  return out;
+}
+
+function segmentsOfDays(kind: Segment['kind'], days: readonly number[], gaps: ReadonlySet<number>, step: number): Segment[] {
+  return stretchesOf(days).flatMap(([first, last]) => {
+    const from = (first - 1) * step + (gaps.has(first - 1) ? GAP_DEG : 0);
+    const to = last * step - (gaps.has(last + 1) ? GAP_DEG : 0);
+    const pieces = Math.max(1, Math.ceil((to - from) / MAX_ARC - 1e-9));
+    const size = (to - from) / pieces;
+    return Array.from({ length: pieces }, (_, index): Segment => ({ kind, from: from + index * size, to: from + (index + 1) * size }));
+  });
+}
+
+export function dialSegments(dial: MonthDial, variant: 'plain' | 'run'): Segment[] {
   if (dial.counted === 0) return [];
   const gaps = new Set(dial.gaps);
-  const run = new Set(showRun ? dial.run : []);
-  return Array.from({ length: dial.counted }, (_, index) => {
-    const day = dial.from + index;
-    const kind: MarkKind = gaps.has(day) ? 'gap' : run.has(day) ? 'run' : 'day';
-    return { day, kind, trimStart: gaps.has(day - 1), trimEnd: gaps.has(day + 1) };
-  });
+  const step = 360 / dial.days;
+  const measured = Array.from({ length: dial.counted }, (_, index) => dial.from + index).filter((day) => !gaps.has(day));
+  const counted = new Set(measured);
+  const run = variant === 'run' ? dial.run.filter((day) => counted.has(day)) : [];
+  return [...segmentsOfDays('day', measured, gaps, step), ...segmentsOfDays('run', run, gaps, step)];
 }
 
 interface DialProps {
@@ -83,41 +101,36 @@ function Dial({ dial, palette, variant, size, testID, label, order }: DialProps)
   const stroke = Math.max(2, Math.round(size * STROKE_RATIO));
   const radius = (size - stroke) / 2;
   const centre = size / 2;
-  const step = 360 / dial.days;
   const dimmed = variant === 'run';
   const outsideRun = dimmed && dial.run.length === 0;
-  const ring = span(draw, order * DIAL_STAGGER_MS, DIAL_MS);
-  const runArc = span(draw, DIAL_RINGS_MS, RUN_ARC_MS);
   const countsAt = DIAL_RINGS_MS + (dimmed ? RUN_ARC_MS : 0);
-  const counts = span(draw, countsAt, COUNTS_MS);
-  const arc = (mark: Mark, progress: Animated.AnimatedInterpolation<number>, kind: string, colour: string, opacity: number, key: string): ReactElement => {
-    const from = (mark.day - 1) * step + (mark.trimStart ? GAP_DEG : 0);
-    const to = mark.day * step - (mark.trimEnd ? GAP_DEG : 0);
-    const length = (radius * Math.PI * (to - from)) / 180;
-    return (
-      <AnimatedPath
-        key={key}
-        d={arcPath(centre, radius, from, to)}
-        stroke={colour}
-        strokeWidth={stroke}
-        strokeLinecap="butt"
-        fill="none"
-        opacity={opacity}
-        strokeDasharray={[length, length]}
-        strokeDashoffset={progress.interpolate({ inputRange: [from / 360, to / 360], outputRange: [length, 0], extrapolate: 'clamp' })}
-        testID={`${testID}-${dial.month}-${kind}`}
-      />
-    );
-  };
+  const counts = draw === null ? 1 : span(draw, countsAt, COUNTS_MS);
   return (
     <View style={styles.cell}>
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size}>
           <Circle cx={centre} cy={centre} r={radius} stroke={palette.track} strokeWidth={stroke} fill="none" />
-          {marksOf(dial, dimmed).map((mark) => {
-            if (mark.kind === 'gap') return arc(mark, ring, 'gap', palette.track, 1, `${mark.day}`);
-            if (mark.kind === 'day') return arc(mark, ring, 'day', palette.ring, dimmed ? DIM : 1, `${mark.day}`);
-            return [arc(mark, ring, 'base', palette.ring, DIM, `${mark.day}-base`), arc(mark, runArc, 'run', palette.run, 1, `${mark.day}`)];
+          {dialSegments(dial, variant).map((segment, index) => {
+            const common = {
+              d: arcPath(centre, radius, segment.from, segment.to),
+              stroke: segment.kind === 'run' ? palette.run : palette.ring,
+              strokeWidth: stroke,
+              strokeLinecap: 'butt' as const,
+              fill: 'none',
+              opacity: segment.kind === 'day' && dimmed ? DIM : 1,
+              testID: `${testID}-${dial.month}-${segment.kind}`,
+            };
+            if (draw === null) return <Path key={index} {...common} />;
+            const length = (radius * Math.PI * (segment.to - segment.from)) / 180;
+            const progress = segment.kind === 'run' ? span(draw, DIAL_RINGS_MS, RUN_ARC_MS) : span(draw, order * DIAL_STAGGER_MS, DIAL_MS);
+            return (
+              <AnimatedPath
+                key={index}
+                {...common}
+                strokeDasharray={[length, length]}
+                strokeDashoffset={progress.interpolate({ inputRange: [segment.from / 360, segment.to / 360], outputRange: [length, 0], extrapolate: 'clamp' })}
+              />
+            );
           })}
         </Svg>
         {dial.measured > 0 ? (
