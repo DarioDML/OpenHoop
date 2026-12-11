@@ -52,7 +52,7 @@ export function monthDials(days: readonly StoryDay[], year: number, firstDay: st
       if (measured.has(day)) measuredCount++;
       else gaps.push(dayOfMonth);
     }
-    return { month, days: length, counted, measured: measuredCount, gaps, run: inRun };
+    return { month, days: length, counted, from: counted === 0 ? 1 : Number(from.slice(8, 10)), measured: measuredCount, gaps, run: inRun };
   });
 }
 

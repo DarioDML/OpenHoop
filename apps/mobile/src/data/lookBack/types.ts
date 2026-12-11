@@ -48,6 +48,7 @@ export interface MonthDial {
   month: number;
   days: number;
   counted: number;
+  from: number;
   measured: number;
   gaps: readonly number[];
   run: readonly number[];

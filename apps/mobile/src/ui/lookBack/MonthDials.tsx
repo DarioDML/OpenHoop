@@ -54,19 +54,12 @@ function arcPath(centre: number, radius: number, from: number, to: number): stri
   return `M${point(centre, radius, from)}A${radius} ${radius} 0 ${to - from > 180 ? 1 : 0} 1 ${point(centre, radius, to)}`;
 }
 
-function startsAtEnd(dial: MonthDial, first: boolean): boolean {
-  if (!first || dial.counted >= dial.days) return false;
-  const firstCounted = dial.days - dial.counted + 1;
-  return dial.gaps.every((day) => day >= firstCounted);
-}
-
-function marksOf(dial: MonthDial, alignEnd: boolean, showRun: boolean): Mark[] {
+function marksOf(dial: MonthDial, showRun: boolean): Mark[] {
   if (dial.counted === 0) return [];
-  const from = alignEnd ? dial.days - dial.counted + 1 : 1;
   const gaps = new Set(dial.gaps);
   const run = new Set(showRun ? dial.run : []);
   return Array.from({ length: dial.counted }, (_, index) => {
-    const day = from + index;
+    const day = dial.from + index;
     const kind: MarkKind = gaps.has(day) ? 'gap' : run.has(day) ? 'run' : 'day';
     return { day, kind, trimStart: gaps.has(day - 1), trimEnd: gaps.has(day + 1) };
   });
@@ -74,7 +67,6 @@ function marksOf(dial: MonthDial, alignEnd: boolean, showRun: boolean): Mark[] {
 
 interface DialProps {
   dial: MonthDial;
-  alignEnd: boolean;
   palette: DialPalette;
   variant: 'plain' | 'run';
   size: number;
@@ -82,7 +74,7 @@ interface DialProps {
   label: string;
 }
 
-function Dial({ dial, alignEnd, palette, variant, size, testID, label }: DialProps): ReactElement {
+function Dial({ dial, palette, variant, size, testID, label }: DialProps): ReactElement {
   const stroke = Math.max(2, Math.round(size * STROKE_RATIO));
   const radius = (size - stroke) / 2;
   const centre = size / 2;
@@ -94,7 +86,7 @@ function Dial({ dial, alignEnd, palette, variant, size, testID, label }: DialPro
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size}>
           <Circle cx={centre} cy={centre} r={radius} stroke={palette.track} strokeWidth={stroke} fill="none" />
-          {marksOf(dial, alignEnd, dimmed).map((mark) => {
+          {marksOf(dial, dimmed).map((mark) => {
             const from = (mark.day - 1) * step + (mark.trimStart ? GAP_DEG : 0);
             const to = mark.day * step - (mark.trimEnd ? GAP_DEG : 0);
             const colour = mark.kind === 'run' ? palette.run : mark.kind === 'gap' ? palette.track : palette.ring;
@@ -129,7 +121,6 @@ function Dial({ dial, alignEnd, palette, variant, size, testID, label }: DialPro
 
 export function MonthDials({ dials, palette, variant, size, testID }: Props): ReactElement {
   const { t, language } = useT();
-  const first = dials.findIndex((dial) => dial.counted > 0);
   const runDays = dials.reduce((sum, dial) => sum + dial.run.length, 0);
   const counted = dials.filter((dial) => dial.counted > 0).map((dial) => t('lookBack.dials.month', { month: monthName(`2000-${dial.month.toString().padStart(2, '0')}-01`, language), count: dial.measured }));
   const list = counted.length === 0 ? t('lookBack.dials.none') : counted.join(', ');
@@ -143,11 +134,10 @@ export function MonthDials({ dials, palette, variant, size, testID }: Props): Re
       </AppText>
       {rows.map((row, rowIndex) => (
         <View key={rowIndex} style={[styles.row, rowIndex > 0 ? { marginTop: DIAL_ROW_GAP } : null]}>
-          {row.map((dial, index) => (
+          {row.map((dial) => (
             <Dial
               key={dial.month}
               dial={dial}
-              alignEnd={startsAtEnd(dial, rowIndex * PER_ROW + index === first)}
               palette={palette}
               variant={variant}
               size={size}

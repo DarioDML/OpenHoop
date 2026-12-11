@@ -38,6 +38,20 @@ describe('month dials', () => {
     expect(screen.getAllByTestId('dial-12-gap')).toHaveLength(1);
   });
 
+  it('places a part month from its first counted day', async () => {
+    const dial = { month: 12, days: 31, counted: 15, from: 6, measured: 15, gaps: [], run: [] };
+    await render(withAppData(<MonthDials dials={[dial]} palette={DIAL_PALETTE} variant="plain" size={48} testID="dial" />));
+    const marks = screen.getAllByTestId('dial-12-day');
+    expect(marks).toHaveLength(15);
+    const centre = 24;
+    const degrees = (x: number, y: number): number => (((Math.atan2(x - centre, centre - y) * 180) / Math.PI) + 360) % 360;
+    const coordinates = (path: unknown): number[] => (String(path).match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+    const first = coordinates(marks[0]?.props.d);
+    const last = coordinates(marks[14]?.props.d);
+    expect(degrees(first[0] ?? 0, first[1] ?? 0)).toBeCloseTo((5 * 360) / 31, 0);
+    expect(degrees(last[last.length - 2] ?? 0, last[last.length - 1] ?? 0)).toBeCloseTo((20 * 360) / 31, 0);
+  });
+
   it('draws one arc for each measured day', async () => {
     await renderDials();
     expect(screen.getAllByTestId('dial-1-day')).toHaveLength(29);
