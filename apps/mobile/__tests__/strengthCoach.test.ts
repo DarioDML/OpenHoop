@@ -126,16 +126,16 @@ describe('asking the coach', () => {
 
   it('takes the latest heaviest set per exercise from finished sessions', () => {
     const sessions: StrengthSession[] = [
-      { id: 1, templateId: null, name: 'A', day: '2026-11-01', startedAt: 1, endedAt: 2, sessionRpe: null, exercises: [], sets: [
-        { id: 1, sessionId: 1, exerciseKey: 'lib:bench_press', exerciseName: 'B', muscle: 'chest', reps: 5, weightKg: 70, rpe: null, doneAt: 1 },
-        { id: 2, sessionId: 1, exerciseKey: 'lib:crunch', exerciseName: 'C', muscle: 'core', reps: 20, weightKg: 0, rpe: null, doneAt: 1 },
+      { id: 1, templateId: null, name: 'A', day: '2026-11-01', startedAt: 1, endedAt: 2, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets: [
+        { id: 1, sessionId: 1, exerciseKey: 'lib:bench_press', exerciseName: 'B', muscle: 'chest', reps: 5, weightKg: 70, rpe: null, doneAt: 1, source: 'manual', detected: null },
+        { id: 2, sessionId: 1, exerciseKey: 'lib:crunch', exerciseName: 'C', muscle: 'core', reps: 20, weightKg: 0, rpe: null, doneAt: 1, source: 'manual', detected: null },
       ] },
-      { id: 2, templateId: null, name: 'B', day: '2026-11-08', startedAt: 3, endedAt: 4, sessionRpe: null, exercises: [], sets: [
-        { id: 3, sessionId: 2, exerciseKey: 'lib:bench_press', exerciseName: 'B', muscle: 'chest', reps: 8, weightKg: 72.5, rpe: null, doneAt: 3 },
-        { id: 4, sessionId: 2, exerciseKey: 'lib:bench_press', exerciseName: 'B', muscle: 'chest', reps: 6, weightKg: 72.5, rpe: null, doneAt: 3 },
+      { id: 2, templateId: null, name: 'B', day: '2026-11-08', startedAt: 3, endedAt: 4, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets: [
+        { id: 3, sessionId: 2, exerciseKey: 'lib:bench_press', exerciseName: 'B', muscle: 'chest', reps: 8, weightKg: 72.5, rpe: null, doneAt: 3, source: 'manual', detected: null },
+        { id: 4, sessionId: 2, exerciseKey: 'lib:bench_press', exerciseName: 'B', muscle: 'chest', reps: 6, weightKg: 72.5, rpe: null, doneAt: 3, source: 'manual', detected: null },
       ] },
-      { id: 3, templateId: null, name: 'open', day: '2026-11-09', startedAt: 5, endedAt: null, sessionRpe: null, exercises: [], sets: [
-        { id: 5, sessionId: 3, exerciseKey: 'lib:bench_press', exerciseName: 'B', muscle: 'chest', reps: 1, weightKg: 150, rpe: null, doneAt: 5 },
+      { id: 3, templateId: null, name: 'open', day: '2026-11-09', startedAt: 5, endedAt: null, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets: [
+        { id: 5, sessionId: 3, exerciseKey: 'lib:bench_press', exerciseName: 'B', muscle: 'chest', reps: 1, weightKg: 150, rpe: null, doneAt: 5, source: 'manual', detected: null },
       ] },
     ];
     expect(recentWeights(sessions)).toEqual([{ exerciseKey: 'lib:bench_press', weightKg: 72.5, reps: 8, day: '2026-11-08' }]);

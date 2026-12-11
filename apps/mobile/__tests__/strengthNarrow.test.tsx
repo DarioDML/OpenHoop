@@ -28,10 +28,10 @@ import StrengthSummaryScreen from '@/app/strength/summary';
 
 const START = Math.floor(FIXTURE_NOW.getTime() / 1000) - 86_400;
 
-const BENCH: StrengthSet = { id: 1, sessionId: 2, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null, doneAt: START + 600 };
+const BENCH: StrengthSet = { id: 1, sessionId: 2, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null, doneAt: START + 600, source: 'manual', detected: null };
 
 function rated(sessionRpe: number | null): StrengthSession {
-  return { id: 2, templateId: null, name: 'Push', day: '2026-11-24', startedAt: START, endedAt: START + 3_120, sessionRpe, exercises: [], sets: [BENCH] };
+  return { id: 2, templateId: null, name: 'Push', day: '2026-11-24', startedAt: START, endedAt: START + 3_120, sessionRpe, motionCursor: null, tombstones: [], exercises: [], sets: [BENCH] };
 }
 
 function style(id: string): ViewStyle & TextStyle {
@@ -55,7 +55,7 @@ describe('Strength live set types at 360 dp and 1.3x text', () => {
       day: '2026-11-25',
       startedAt: START,
       endedAt: null,
-      sessionRpe: null,
+      sessionRpe: null, motionCursor: null, tombstones: [],
       exercises: [{ id: 11, sessionId: 3, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
       sets: [{ ...BENCH, sessionId: 3, phase: 'warmup' }],
     };

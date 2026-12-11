@@ -52,11 +52,11 @@ function strengthSession(day: DayRecord): StrengthSession {
     day: day.day,
     startedAt,
     endedAt: startedAt + 40 * 60,
-    sessionRpe: null,
+    sessionRpe: null, motionCursor: null, tombstones: [],
     exercises: [],
     sets: [
-      { id: 51, sessionId: 5, doneAt: startedAt + 300, exerciseKey: 'lib:bench', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null },
-      { id: 52, sessionId: 5, doneAt: startedAt + 600, exerciseKey: 'lib:bench', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null },
+      { id: 51, sessionId: 5, doneAt: startedAt + 300, exerciseKey: 'lib:bench', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null, source: 'manual', detected: null },
+      { id: 52, sessionId: 5, doneAt: startedAt + 600, exerciseKey: 'lib:bench', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null, source: 'manual', detected: null },
     ],
   };
 }

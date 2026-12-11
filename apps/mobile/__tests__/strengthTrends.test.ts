@@ -29,9 +29,9 @@ function session(id: number, day: string, minutes: number, volume = 1000): Stren
     name: `S${id}`,
     day,
     startedAt,
-    endedAt: startedAt + minutes * 60, sessionRpe: null,
+    endedAt: startedAt + minutes * 60, sessionRpe: null, motionCursor: null, tombstones: [],
     exercises: [],
-    sets: [{ id, sessionId: id, exerciseKey: 'lib:bench_press', exerciseName: 'Bench', muscle: 'chest', reps: 10, weightKg: volume / 10, rpe: null, doneAt: startedAt }],
+    sets: [{ id, sessionId: id, exerciseKey: 'lib:bench_press', exerciseName: 'Bench', muscle: 'chest', reps: 10, weightKg: volume / 10, rpe: null, doneAt: startedAt, source: 'manual', detected: null }],
   };
 }
 

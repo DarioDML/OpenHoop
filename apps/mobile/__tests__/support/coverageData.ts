@@ -76,11 +76,11 @@ function latestDay(): DayRecord {
 export const coverageLatest: DayRecord = latestDay();
 
 function liftSet(id: number, sessionId: number, reps: number, weightKg: number): StrengthSet {
-  return { id, sessionId, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps, weightKg, rpe: 8, doneAt: coverageLatest.start + 15 * 3600 + id * 120 };
+  return { id, sessionId, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps, weightKg, rpe: 8, doneAt: coverageLatest.start + 15 * 3600 + id * 120, source: 'manual', detected: null };
 }
 
 function lift(id: number, startedAt: number, day: string): StrengthSession {
-  return { id, templateId: null, name: 'Demo lift', day, startedAt, endedAt: startedAt + 2400, sessionRpe: 7, exercises: [], sets: [liftSet(id * 10, id, 5, 80), liftSet(id * 10 + 1, id, 5, 80)] };
+  return { id, templateId: null, name: 'Demo lift', day, startedAt, endedAt: startedAt + 2400, sessionRpe: 7, motionCursor: null, tombstones: [], exercises: [], sets: [liftSet(id * 10, id, 5, 80), liftSet(id * 10 + 1, id, 5, 80)] };
 }
 
 const activity: ActivityRow = {

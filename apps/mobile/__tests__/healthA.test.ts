@@ -169,7 +169,7 @@ describe('body age contributors', () => {
   const tz = days[days.length - 1]?.tzOffsetS ?? 0;
   const session = (id: number, day: string): StrengthSession => {
     const startedAt = dayStartUnix(day, tz) + 10 * 3600;
-    return { id, templateId: null, name: 'Push', day, startedAt, endedAt: startedAt + 45 * 60, sessionRpe: null, exercises: [], sets: [] };
+    return { id, templateId: null, name: 'Push', day, startedAt, endedAt: startedAt + 45 * 60, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets: [] };
   };
   const workout = (id: number, day: string, over: Partial<ActivityRow> = {}): ActivityRow => {
     const start = dayStartUnix(day, tz) + 18 * 3600;

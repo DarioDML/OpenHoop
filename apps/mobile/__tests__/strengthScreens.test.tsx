@@ -85,11 +85,11 @@ const NOW_S = Math.floor(FIXTURE_NOW.getTime() / 1000);
 let nextId = 1;
 
 function set(session: number, key: string, name: string, muscle: StrengthSet['muscle'], reps: number, weightKg: number, rpe: number | null = null): StrengthSet {
-  return { id: nextId++, sessionId: session, exerciseKey: key, exerciseName: name, muscle, reps, weightKg, rpe, doneAt: NOW_S };
+  return { id: nextId++, sessionId: session, exerciseKey: key, exerciseName: name, muscle, reps, weightKg, rpe, doneAt: NOW_S, source: 'manual', detected: null };
 }
 
 function finished(id: number, day: string, startedAt: number, sets: StrengthSet[], name = `Push ${id}`): StrengthSession {
-  return { id, templateId: null, name, day, startedAt, endedAt: startedAt + 3_000, sessionRpe: null, exercises: [], sets };
+  return { id, templateId: null, name, day, startedAt, endedAt: startedAt + 3_000, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets };
 }
 
 const DAY_1 = finished(1, '2026-11-18', NOW_S - 7 * 86_400, [
@@ -534,14 +534,14 @@ describe('workout builder with the coach', () => {
 });
 
 describe('motion during a session', () => {
-  const benchSet: StrengthSet = { id: 901, sessionId: 4, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null, doneAt: NOW_S - 60 };
+  const benchSet: StrengthSet = { id: 901, sessionId: 4, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null, doneAt: NOW_S - 60, source: 'manual', detected: null };
   const running: StrengthSession = {
     id: 4,
     templateId: 7,
     name: 'Push day',
     day: '2026-11-25',
     startedAt: NOW_S - 300,
-    endedAt: null, sessionRpe: null,
+    endedAt: null, sessionRpe: null, motionCursor: null, tombstones: [],
     exercises: [{ id: 12, sessionId: 4, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
     sets: [benchSet],
   };
@@ -656,7 +656,7 @@ describe('live session', () => {
     name: 'Push day',
     day: '2026-11-25',
     startedAt: NOW_S - 125,
-    endedAt: null, sessionRpe: null,
+    endedAt: null, sessionRpe: null, motionCursor: null, tombstones: [],
     exercises: [{ id: 11, sessionId: 3, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
     sets: [],
   };
