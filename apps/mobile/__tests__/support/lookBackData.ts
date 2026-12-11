@@ -1,0 +1,180 @@
+import type { DayRecord, VendorCycle, VendorData, VendorSleep } from '@openhoop/core';
+
+import { addDays } from '@/data/derived';
+import { createFixtureDays } from '@/data/fixtureSource';
+import type { LookBackSources } from '@/data/lookBack/types';
+
+import { FIXTURE_NOW } from './appData';
+
+const DAY_S = 86_400;
+const TZ_OFFSET_S = 3_600;
+
+export const FULL_GAPS: Readonly<Record<number, readonly number[]>> = {
+  1: [10, 20],
+  2: [9, 19],
+  3: [5, 15, 25],
+  4: [8, 18],
+  5: [3, 7, 11, 15, 19, 23, 27],
+  6: [1],
+  9: [6],
+  10: [12],
+  12: [3, 9, 15, 21, 27],
+};
+
+export type GapSpec = readonly string[] | Readonly<Record<number, readonly number[]>>;
+
+export interface BandValues {
+  avgHr: number | null;
+  asleepS: number | null;
+  bed: number;
+  hrv: number | null;
+  restingHr: number | null;
+  load: number | null;
+  steps: number | null;
+}
+
+export interface ImportedValues {
+  asleepMin: number;
+  bed: number;
+  hrv: number | null;
+  restingHr: number | null;
+  dayStrain: number | null;
+}
+
+export const BAND_DEFAULTS: BandValues = { avgHr: 70, asleepS: 25_800, bed: 1410, hrv: 55, restingHr: 56, load: 9, steps: 8_000 };
+export const IMPORTED_DEFAULTS: ImportedValues = { asleepMin: 430, bed: 1410, hrv: 55, restingHr: 56, dayStrain: null };
+
+export function daysBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) out.push(day);
+  return out;
+}
+
+function isList(gaps: GapSpec): gaps is readonly string[] {
+  return Array.isArray(gaps);
+}
+
+export function isGap(day: string, gaps: GapSpec | undefined): boolean {
+  if (gaps === undefined) return false;
+  if (isList(gaps)) return gaps.includes(day);
+  return (gaps[Number(day.slice(5, 7))] ?? []).includes(Number(day.slice(8, 10)));
+}
+
+export function localEpoch(day: string, clockMin: number, tzOffsetS: number = TZ_OFFSET_S): number {
+  return Date.parse(`${day}T00:00:00Z`) / 1000 + clockMin * 60 - tzOffsetS;
+}
+
+function onsetOf(day: string, bed: number): number {
+  return localEpoch(day, bed >= 720 ? bed - 1440 : bed);
+}
+
+export interface BandOptions {
+  gaps?: GapSpec;
+  noSleep?: readonly string[];
+  values?: (day: string) => Partial<BandValues>;
+}
+
+export function bandDays(from: string, to: string, opts: BandOptions = {}): DayRecord[] {
+  const template = createFixtureDays(FIXTURE_NOW)[20];
+  if (template === undefined) throw new Error('no fixture day');
+  return daysBetween(from, to)
+    .filter((day) => !isGap(day, opts.gaps))
+    .map((day) => {
+      const given = opts.values?.(day) ?? {};
+      const merged: BandValues = { ...BAND_DEFAULTS, ...given };
+      const asleepS = opts.noSleep?.includes(day) === true ? null : merged.asleepS;
+      const start = localEpoch(day, 0);
+      const onset = onsetOf(day, merged.bed);
+      return {
+        ...template,
+        day,
+        start,
+        end: start + DAY_S,
+        tzOffsetS: TZ_OFFSET_S,
+        workouts: [],
+        asideWorkouts: [],
+        steps: merged.steps,
+        heartRate: { ...template.heartRate, avg: merged.avgHr },
+        hrv: { ...template.hrv, value: merged.hrv },
+        restingHr: { ...template.restingHr, value: merged.restingHr },
+        load: { ...template.load, value: merged.load },
+        sleep: {
+          ...template.sleep,
+          asleepS,
+          inBedS: asleepS === null ? null : asleepS + 1_800,
+          periods:
+            asleepS === null
+              ? []
+              : [{ onset, offset: onset + asleepS + 1_800, asleepS, inBedS: asleepS + 1_800, nap: false, source: 'detected', editId: null }],
+        },
+      };
+    });
+}
+
+export interface ImportedOptions {
+  gaps?: GapSpec;
+  naps?: readonly string[];
+  values?: (day: string) => Partial<ImportedValues>;
+}
+
+export function importedCycle(startT: number, hrvMs: number | null, over: Partial<VendorCycle> = {}): VendorCycle {
+  return {
+    startT,
+    endT: null,
+    tzOffsetS: TZ_OFFSET_S,
+    day: '',
+    recoveryPct: null,
+    restingHr: 56,
+    hrvMs,
+    skinTempC: null,
+    spo2Pct: null,
+    respiratoryRate: null,
+    dayStrain: null,
+    ...over,
+  };
+}
+
+export function importedSleep(onset: number, asleepMin: number | null, nap: boolean, over: Partial<VendorSleep> = {}): VendorSleep {
+  return {
+    onset,
+    wake: onset + (asleepMin ?? 0) * 60 + 1_800,
+    tzOffsetS: TZ_OFFSET_S,
+    day: '',
+    nap,
+    performancePct: null,
+    asleepMin,
+    inBedMin: asleepMin === null ? null : asleepMin + 30,
+    lightMin: null,
+    deepMin: null,
+    remMin: null,
+    awakeMin: null,
+    efficiencyPct: null,
+    consistencyPct: null,
+    respiratoryRate: null,
+    ...over,
+  };
+}
+
+export function emptyVendor(): VendorData {
+  return { cycles: [], sleeps: [], workouts: [], journal: [] };
+}
+
+export function importedDays(from: string, to: string, opts: ImportedOptions = {}): VendorData {
+  const vendor = emptyVendor();
+  for (const day of daysBetween(from, to)) {
+    if (isGap(day, opts.gaps)) continue;
+    const merged: ImportedValues = { ...IMPORTED_DEFAULTS, ...(opts.values?.(day) ?? {}) };
+    if (opts.naps?.includes(day) === true) {
+      vendor.sleeps.push(importedSleep(localEpoch(day, 14 * 60), 40, true, { day }));
+      continue;
+    }
+    const onset = onsetOf(day, merged.bed);
+    vendor.cycles.push(importedCycle(onset, merged.hrv, { day, restingHr: merged.restingHr, dayStrain: merged.dayStrain }));
+    vendor.sleeps.push(importedSleep(onset, merged.asleepMin, false, { day }));
+  }
+  return vendor;
+}
+
+export function sourcesOf(p: Partial<LookBackSources> = {}): LookBackSources {
+  return { days: [], activities: [], strength: [], vendor: emptyVendor(), hcSteps: [], ...p };
+}
