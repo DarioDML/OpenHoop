@@ -1,9 +1,9 @@
 import { buildYearStory, storyYears } from '@/data/lookBack/buildYearStory';
 import { yearPeriod } from '@/data/lookBack/periods';
-import { bedtimeSlide, loadSlide, sleepSlide, strengthSlide, trainingSlide } from '@/data/lookBack/slides';
+import { bedtimeSlide, hrvSlide, loadSlide, otherWaySlide, sleepSlide, strengthSlide, trainingSlide } from '@/data/lookBack/slides';
 import { mergeStoryDays } from '@/data/lookBack/storyDays';
 
-import { FULL_GAPS, activityRow, bandDays, importedDays, importedWorkout, inputOf, localEpoch, sourcesOf, strengthSession, strengthSet } from './support/lookBackData';
+import { FULL_GAPS, type BandValues, activityRow, bandDays, importedDays, importedWorkout, inputOf, localEpoch, sourcesOf, strengthSession, strengthSet } from './support/lookBackData';
 
 const fullYear = () => inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
 
@@ -123,7 +123,7 @@ describe('sleep and bedtime slides', () => {
 
   it('puts both sources into one story', () => {
     const story = buildYearStory(inputOf({ days: bandDays('2026-03-01', '2026-06-30'), vendor: importedDays('2026-01-01', '2026-02-28') }), 2026, '2026-12-31');
-    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'load', 'close']);
+    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'load', 'hrv', 'close']);
   });
 });
 
@@ -212,7 +212,7 @@ describe('training and strength slides', () => {
       strength: sessionsOf(10),
     });
     const story = buildYearStory(input, 2026, '2027-01-02');
-    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'training', 'strength', 'load', 'close']);
+    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'training', 'strength', 'load', 'hrv', 'close']);
   });
 });
 
@@ -237,5 +237,85 @@ describe('biggest Load week', () => {
 
   it('leaves the slide out when no week has band Load', () => {
     expect(loadSlide(mergeStoryDays(sourcesOf({ vendor: importedDays('2026-08-03', '2026-08-14', { values: () => ({ dayStrain: 20 }) }) })))).toBeNull();
+  });
+});
+
+describe('first month against last', () => {
+  const swing = (day: string): number => (day.endsWith('-31') ? 0 : Number(day.slice(8, 10)) % 2 === 0 ? 1 : -1);
+  const monthly =
+    (first: Partial<BandValues>, last: Partial<BandValues>, wobble: (sign: number) => Partial<BandValues> = () => ({})) =>
+    (day: string): Partial<BandValues> => {
+      const month = day.slice(5, 7);
+      if (month === '01') return { ...first, ...wobble(swing(day)) };
+      if (month === '12') return { ...last, ...wobble(swing(day)) };
+      return {};
+    };
+  const bandYear = (values: (day: string) => Partial<BandValues>) => mergeStoryDays(sourcesOf({ days: bandDays('2026-01-01', '2026-12-31', { values }) }));
+
+  it('compares HRV between the first and last month of one source', () => {
+    const slide = hrvSlide(bandYear(monthly({ hrv: 54 }, { hrv: 61 })));
+    if (slide?.kind !== 'hrv') throw new Error('no hrv slide');
+    expect(slide.first).toMatchObject({ month: 1, value: 54, count: 31, source: 'band' });
+    expect(slide.last).toMatchObject({ month: 12, value: 61, count: 31, source: 'band' });
+    expect(slide.months).toHaveLength(12);
+    expect(slide.months[0]).toBe(54);
+    expect(slide.months[5]).toBe(55);
+  });
+
+  it('shows HRV that went down just the same', () => {
+    const slide = hrvSlide(bandYear(monthly({ hrv: 61 }, { hrv: 54 })));
+    if (slide?.kind !== 'hrv') throw new Error('no hrv slide');
+    expect(slide.last.value - slide.first.value).toBe(-7);
+  });
+
+  it('never compares an imported first month with a band last month', () => {
+    const mixed = mergeStoryDays(sourcesOf({ vendor: importedDays('2026-01-01', '2026-01-31', { values: () => ({ hrv: 40 }) }), days: bandDays('2026-02-01', '2026-12-31') }));
+    const slide = hrvSlide(mixed);
+    if (slide?.kind !== 'hrv') throw new Error('no hrv slide');
+    expect(slide.first).toMatchObject({ month: 2, source: 'band' });
+    expect(slide.last).toMatchObject({ month: 12, source: 'band' });
+    const split = mergeStoryDays(sourcesOf({ vendor: importedDays('2026-01-01', '2026-01-31'), days: bandDays('2026-12-01', '2026-12-31') }));
+    expect(hrvSlide(split)).toBeNull();
+  });
+
+  it('needs 14 nights in each month', () => {
+    const thin = mergeStoryDays(sourcesOf({ days: [...bandDays('2026-01-01', '2026-01-13'), ...bandDays('2026-12-01', '2026-12-31')] }));
+    expect(hrvSlide(thin)).toBeNull();
+  });
+
+  it('lists a value that went the other way by more than its own spread', () => {
+    const spread = bandYear((day) => {
+      const sign = swing(day);
+      const base = monthly({ restingHr: 55, asleepS: 25_800, steps: 9_000 }, { restingHr: 58, asleepS: 25_500, steps: 7_800 })(day);
+      if (base.restingHr === undefined || base.restingHr === null) return {};
+      return { restingHr: base.restingHr + sign, asleepS: (base.asleepS ?? 0) + sign * 1_200, steps: (base.steps ?? 0) + sign * 500 };
+    });
+    const slide = otherWaySlide(spread, []);
+    if (slide?.kind !== 'otherWay') throw new Error('no other way slide');
+    expect(slide.items.map((i) => i.value)).toEqual(['restingHr', 'steps']);
+    expect(slide.items[0]).toMatchObject({ first: { month: 1, value: 55 }, last: { month: 12, value: 58 } });
+    expect(slide.items[1]).toMatchObject({ first: { month: 1, value: 9_000 }, last: { month: 12, value: 7_800 } });
+    expect(slide.months).toHaveLength(12);
+    expect(slide.months[0]).toBe(55);
+  });
+
+  it('lists training that went down, in the fixed order after steps', () => {
+    const days = bandYear(monthly({ steps: 9_000 }, { steps: 7_000 }));
+    const sessions = days.flatMap((d) => {
+      const month = d.day.slice(5, 7);
+      const minutes = month === '01' ? 60 : month === '12' ? 30 : 0;
+      if (minutes === 0) return [];
+      const start = localEpoch(d.day, 600);
+      return [{ key: `t:${d.day}`, day: d.day, start, end: start + minutes * 60, kind: 'running' as const, countedS: minutes * 60, source: 'training' as const, distanceM: null }];
+    });
+    const slide = otherWaySlide(days, sessions);
+    if (slide?.kind !== 'otherWay') throw new Error('no other way slide');
+    expect(slide.items.map((i) => i.value)).toEqual(['steps', 'training']);
+    expect(slide.items[1]).toMatchObject({ first: { month: 1, value: 3_600 }, last: { month: 12, value: 1_800 } });
+  });
+
+  it('leaves the slide out when nothing went the other way', () => {
+    expect(otherWaySlide(bandYear(monthly({ restingHr: 58, steps: 7_800 }, { restingHr: 55, steps: 9_000 })), [])).toBeNull();
+    expect(otherWaySlide([], [])).toBeNull();
   });
 });

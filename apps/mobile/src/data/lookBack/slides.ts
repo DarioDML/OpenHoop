@@ -1,11 +1,11 @@
 import type { MuscleGroup, StrengthSession } from '@openhoop/core';
 
 import { ACTIVITY_TYPES, type ActivityType } from '../activityDerived';
-import { weekStart } from '../derived';
+import { stdev, weekStart } from '../derived';
 import { clockFromNoon } from '../periodReport';
 import { MUSCLE_GROUPS, sessionTotals, workingSets } from '../strength';
 import { firstLastMonths, meanOf, medianOf, monthOfDay, monthlyMeans } from './periods';
-import { LOOK_BACK, type KindTime, type Slide, type SourceMix, type StoryDay, type StorySession } from './types';
+import { LOOK_BACK, type KindTime, type MonthValue, type OtherWayValue, type Slide, type SourceMix, type StoryDay, type StorySession } from './types';
 
 export function sourceMix(days: readonly StoryDay[]): SourceMix {
   const band = days.some((d) => d.source === 'band');
@@ -127,4 +127,48 @@ export function loadSlide(days: readonly StoryDay[]): Slide | null {
   if (best === null) return null;
   const yearLoads = days.flatMap((d) => (d.load === null ? [] : [d.load]));
   return { kind: 'load', weekStart: best.start, weekMean: best.mean, yearMean: meanOf(yearLoads), weeks };
+}
+
+export function hrvSlide(days: readonly StoryDay[]): Slide | null {
+  const moved = firstLastMonths(days, (d) => d.hrvMs, LOOK_BACK.minMonthNights);
+  if (moved === null) return null;
+  return { kind: 'hrv', first: moved.first, last: moved.last, months: moved.perMonth };
+}
+
+interface OtherWayCheck {
+  value: OtherWayValue;
+  worse: 'up' | 'down';
+  pick: (d: StoryDay) => number | null;
+}
+
+function trainingByDay(sessions: readonly StorySession[]): Map<string, number> {
+  const seconds = new Map<string, number>();
+  for (const session of sessions) seconds.set(session.day, (seconds.get(session.day) ?? 0) + session.countedS);
+  return seconds;
+}
+
+export function otherWaySlide(days: readonly StoryDay[], sessions: readonly StorySession[]): Slide | null {
+  const trained = trainingByDay(sessions);
+  const checks: OtherWayCheck[] = [
+    { value: 'restingHr', worse: 'up', pick: (d) => d.restingHr },
+    { value: 'sleep', worse: 'down', pick: (d) => d.asleepS },
+    { value: 'steps', worse: 'down', pick: (d) => d.steps },
+    { value: 'training', worse: 'down', pick: (d) => (d.measured ? (trained.get(d.day) ?? 0) : null) },
+  ];
+  const items: Array<{ value: OtherWayValue; first: MonthValue; last: MonthValue }> = [];
+  let months: Array<number | null> = [];
+  for (const check of checks) {
+    const moved = firstLastMonths(days, check.pick, LOOK_BACK.minMonthNights);
+    if (moved === null) continue;
+    const change = moved.last.value - moved.first.value;
+    const wentWorse = check.worse === 'up' ? change > 0 : change < 0;
+    const spread = stdev(
+      days.filter((d) => d.source === moved.first.source && (monthOfDay(d.day) === moved.first.month || monthOfDay(d.day) === moved.last.month)).map(check.pick),
+    );
+    if (!wentWorse || spread === null || Math.abs(change) <= spread) continue;
+    if (items.length === 0) months = moved.perMonth;
+    items.push({ value: check.value, first: moved.first, last: moved.last });
+  }
+  if (items.length === 0) return null;
+  return { kind: 'otherWay', items, months };
 }
