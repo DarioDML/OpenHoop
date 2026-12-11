@@ -84,14 +84,33 @@ describe('story motion', () => {
 
   it('only fades when reduce motion is on', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-    const { result } = await renderHook(() => useStoryMotion(0, false));
+
+    function Probe() {
+      const motion = useStoryMotion(0, false);
+      return (
+        <>
+          <Animated.View testID="number" style={motion.number} />
+          <Animated.View testID="text" style={motion.text} />
+          <Animated.View testID="draw" style={{ opacity: motion.draw }} />
+        </>
+      );
+    }
+
+    await render(<Probe />);
     await advance(10);
-    expect(result.current.reduce).toBe(true);
-    expect(await new Promise<number>((resolve) => result.current.draw.stopAnimation(resolve))).toBe(1);
-    expect(result.current.number.transform).toBeUndefined();
-    expect(result.current.text.transform).toBeUndefined();
-    await advance(REDUCED_FADE_MS + 50);
-    expect(result.current.reduce).toBe(true);
+    const opacity = (id: string): unknown => StyleSheet.flatten(screen.getByTestId(id).props.style).opacity;
+    const transform = (id: string): unknown => StyleSheet.flatten(screen.getByTestId(id).props.style).transform;
+    expect(Number(opacity('number'))).toBeLessThan(0.5);
+    expect(Number(opacity('text'))).toBeLessThan(0.5);
+    expect(opacity('draw')).toBe(1);
+    await advance(REDUCED_FADE_MS / 2);
+    expect(Number(opacity('number'))).toBeGreaterThan(0.2);
+    expect(Number(opacity('number'))).toBeLessThan(1);
+    await advance(REDUCED_FADE_MS);
+    expect(opacity('number')).toBe(1);
+    expect(opacity('text')).toBe(1);
+    expect(opacity('draw')).toBe(1);
+    for (const id of ['number', 'text']) expect(transform(id)).toBeUndefined();
   });
 
   describe('pictures', () => {

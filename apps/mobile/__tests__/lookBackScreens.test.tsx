@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps, ComponentType, ReactElement, ReactNode } from 'react';
+import { Animated } from 'react-native';
 
 import type { LookBackInput } from '@/data/lookBack/types';
 import type { Language } from '@/data/types';
@@ -18,13 +19,14 @@ import { StorySlide } from '@/ui/lookBack/StorySlide';
 
 import { FULL_SLIDES, SHORT_SLIDES, fullStory, shortStory } from './support/lookBackStories';
 import { withAppData } from './support/appData';
-import { FULL_GAPS, bandDays, importedDays, inputOf } from './support/lookBackData';
+import { FULL_GAPS, bandDays, importedDays, inputOf, richInput, shortInput } from './support/lookBackData';
 
 const mockPush = jest.fn();
 const mockDialRender = jest.fn();
 const mockBack = jest.fn();
 let mockParams: { year?: string } = {};
 let mockInput: LookBackInput | null = null;
+let mockReduce = true;
 
 jest.mock('expo-router', () => ({
   router: { push: (href: string) => mockPush(href), back: () => mockBack(), canGoBack: () => true },
@@ -42,7 +44,7 @@ jest.mock('@/ui/lookBack/MonthDials', () => {
     },
   };
 });
-jest.mock('@/ui/useReduceMotion', () => ({ useReduceMotion: () => true }));
+jest.mock('@/ui/useReduceMotion', () => ({ useReduceMotion: () => mockReduce }));
 jest.mock('@/data/lookBack/useLookBack', () => ({ useLookBack: () => mockInput }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 24, left: 0, right: 0 }) }));
 
@@ -718,5 +720,129 @@ describe('story dials on the pager', () => {
     await fireEvent(screen.getByTestId('story-tap'), 'longPress');
     await fireEvent(screen.getByTestId('story-tap'), 'pressOut');
     expect(mockDialRender).toHaveBeenCalledTimes(built);
+  });
+});
+
+type Rendered = ReturnType<typeof screen.toJSON>;
+
+function textsOf(node: Rendered): string[] {
+  if (node === null) return [];
+  if (Array.isArray(node)) return node.flatMap((child) => textsOf(child));
+  const label = typeof node.props.accessibilityLabel === 'string' ? [node.props.accessibilityLabel] : [];
+  return [...label, ...(node.children ?? []).flatMap((child) => (typeof child === 'string' ? [child] : textsOf(child)))];
+}
+
+describe('real stories through the slides', () => {
+  const FULL_KINDS = ['opening', 'sleep', 'bedtime', 'training', 'strength', 'load', 'hrv', 'otherWay', 'run', 'records', 'compare', 'close'];
+  const SHORT_KINDS = ['shortOpening', 'nights', 'weeks', 'sessions', 'close'];
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const cases = [
+    { name: 'full', input: richInput(), today: '2027-01-02', kinds: FULL_KINDS },
+    { name: 'short', input: shortInput(), today: '2026-12-26', kinds: SHORT_KINDS },
+  ];
+
+  it.each(cases)('builds every slide of the $name story the data can make', ({ input, today, kinds }) => {
+    const story = buildYearStory(input, 2026, today);
+    expect(story?.slides.map((slide) => slide.kind)).toEqual(kinds);
+  });
+
+  it.each(cases.flatMap((c) => (['en', 'nl'] as const).map((language) => ({ ...c, language }))))('draws every slide of the $name story in $language with no missing value or placeholder', async ({ input, today, kinds, language }) => {
+    atDate(today);
+    const story = buildYearStory(input, 2026, today);
+    if (story === null) throw new Error('no story');
+    for (const [index, slide] of story.slides.entries()) {
+      const view = await render(withAppData(<StorySlide slide={slide} story={story} today={today} index={index} count={story.slides.length} onClose={jest.fn()} onRestart={jest.fn()} />, language));
+      await layoutPicture();
+      expect(screen.getByTestId(`story-slide-${slide.kind}`)).toBeOnTheScreen();
+      const texts = textsOf(screen.toJSON());
+      expect(texts.length).toBeGreaterThan(5);
+      for (const text of texts) expect(text).not.toMatch(/undefined|NaN|[{}]/);
+      await view.unmount();
+    }
+    expect(story.slides.map((slide) => slide.kind)).toEqual(kinds);
+  });
+});
+
+describe('story pager with motion on', () => {
+  const timings: Array<{ start: jest.SpyInstance; stop: jest.SpyInstance }> = [];
+
+  beforeEach(() => {
+    mockReduce = false;
+    timings.length = 0;
+    mockParams = { year: '2026' };
+    mockInput = richInput();
+    atDate('2027-01-02');
+    const real = Animated.timing;
+    jest.spyOn(Animated, 'timing').mockImplementation((value, config) => {
+      const animation = real(value, config);
+      timings.push({ start: jest.spyOn(animation, 'start'), stop: jest.spyOn(animation, 'stop') });
+      return animation;
+    });
+  });
+
+  afterEach(() => {
+    mockReduce = true;
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  const right = { nativeEvent: { pageX: 600 } };
+
+  function started(): number {
+    return timings.filter((timing) => timing.start.mock.calls.length > 0).length;
+  }
+
+  it('starts the first slide moving and starts it again on the next slide', async () => {
+    await render(withAppData(<StoryScreen />));
+    expect(started()).toBe(1);
+    await fireEvent.press(screen.getByTestId('story-tap'), right);
+    expect(started()).toBe(2);
+    expect(timings[0]?.stop).toHaveBeenCalled();
+  });
+
+  it('stops the motion while the story is held and starts it again on release', async () => {
+    await render(withAppData(<StoryScreen />));
+    const before = started();
+    await fireEvent(screen.getByTestId('story-tap'), 'longPress');
+    expect(started()).toBe(before);
+    expect(timings[before - 1]?.stop).toHaveBeenCalled();
+    await fireEvent(screen.getByTestId('story-tap'), 'pressOut');
+    expect(started()).toBe(before + 1);
+  });
+});
+
+describe('story route edges', () => {
+  beforeEach(() => {
+    mockReduce = true;
+    mockInput = richInput();
+    atDate('2027-01-02');
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each([{ year: undefined }, { year: 'abc' }, { year: '20x6' }, { year: '' }])('shows the current year as not ready when the year is $year', async (params) => {
+    mockParams = params;
+    await render(withAppData(<StoryScreen />));
+    expect(screen.getByText('Not ready yet')).toBeOnTheScreen();
+    expect(screen.getByText('Your 2027 story is ready on 27 December')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Close')).toBeOnTheScreen();
+  });
+
+  it('says a year with no story has too few days', async () => {
+    mockParams = { year: '2024' };
+    await render(withAppData(<StoryScreen />));
+    expect(screen.getByText('2024 has too few days measured for a story')).toBeOnTheScreen();
+  });
+
+  it('says a year that has not started is not ready', async () => {
+    mockParams = { year: '2030' };
+    await render(withAppData(<StoryScreen />));
+    expect(screen.getByText('Not ready yet')).toBeOnTheScreen();
   });
 });
