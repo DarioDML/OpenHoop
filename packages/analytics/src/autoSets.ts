@@ -21,6 +21,7 @@ export const AUTO_SETS = {
   activityFloorG: 0.02,
   activityCeilingG: 0.1,
   minRepPeriodS: 1.4,
+  swingSpanS: 3,
   stepGuardS: 3,
   liftingScore: 0.5,
 } as const;
@@ -34,7 +35,9 @@ export interface MotionWindow {
   movementG: number;
   tilt: [number, number, number];
   periodS: number | null;
+  swingS: number | null;
   stepped: boolean;
+  walking: boolean;
   score: number;
 }
 
@@ -217,40 +220,47 @@ export function motionWindows(seconds: readonly MotionSecond[], from: number, to
       present: true,
       movementG,
       tilt: [tx / norm, ty / norm, tz / norm],
-      periodS: periodAround(low, start + C.windowS / 2),
+      periodS: periodAround(low, start + C.windowS / 2, C.periodSpanS, C.periodMaxLagS),
+      swingS: periodAround(low, start + C.windowS / 2, C.swingSpanS, C.minRepPeriodS),
       stepped: steppedNear(stepTimes, start, end),
+      walking: false,
       score: 0,
     };
   });
 
   const present = windows.filter((w) => w.present).map((w) => w.movementG);
   const quiet = Math.min(C.activityCeilingG, Math.max(C.activityFloorG, C.activityRatio * percentile(present, C.quietPercentile)));
-  return windows.map((w) => ({ ...w, score: scoreOf(w, quiet) }));
+  return windows.map((w) => ({ ...w, walking: walkingOf(w, quiet), score: scoreOf(w, quiet) }));
 }
 
 function emptyWindow(start: number, stepTimes: readonly number[]): MotionWindow {
   const end = start + C.windowS;
-  return { start, end, present: false, movementG: 0, tilt: [0, 0, 1], periodS: null, stepped: steppedNear(stepTimes, start, end), score: 0 };
+  return { start, end, present: false, movementG: 0, tilt: [0, 0, 1], periodS: null, swingS: null, stepped: steppedNear(stepTimes, start, end), walking: false, score: 0 };
 }
 
 function steppedNear(stepTimes: readonly number[], start: number, end: number): boolean {
   return stepTimes.some((t) => t >= start - C.stepGuardS && t <= end + C.stepGuardS);
 }
 
-function periodAround(low: { time: number[]; ax: number[]; ay: number[]; az: number[] }, centre: number): number | null {
-  const lo = lowerIndex(low.time, centre - C.periodSpanS / 2);
-  const hi = lowerIndex(low.time, centre + C.periodSpanS / 2);
+function periodAround(low: { time: number[]; ax: number[]; ay: number[]; az: number[] }, centre: number, spanS: number, maxLagS: number): number | null {
+  const lo = lowerIndex(low.time, centre - spanS / 2);
+  const hi = lowerIndex(low.time, centre + spanS / 2);
   if (hi - lo < C.periodRateHz * 2) return null;
   const cols = [low.ax.slice(lo, hi), low.ay.slice(lo, hi), low.az.slice(lo, hi)];
   const axis = principalAxis(cols);
   const signal = (cols[0] ?? []).map((x, i) => x * (axis[0] ?? 0) + (cols[1]?.[i] ?? 0) * (axis[1] ?? 0) + (cols[2]?.[i] ?? 0) * (axis[2] ?? 0));
-  const lag = periodSamples(signal, Math.round(C.periodMinLagS * C.periodRateHz), Math.round(C.periodMaxLagS * C.periodRateHz), C.periodMinAcf);
+  const lag = periodSamples(signal, Math.round(C.periodMinLagS * C.periodRateHz), Math.round(maxLagS * C.periodRateHz), C.periodMinAcf);
   return lag === null ? null : lag / C.periodRateHz;
+}
+
+function walkingOf(w: MotionWindow, quiet: number): boolean {
+  if (!w.present) return false;
+  return w.stepped || (w.movementG > quiet && ((w.swingS !== null && w.swingS < C.minRepPeriodS) || (w.periodS !== null && w.periodS < C.minRepPeriodS)));
 }
 
 function scoreOf(w: MotionWindow, quiet: number): number {
   if (!w.present || w.stepped || w.movementG <= quiet) return 0;
-  if (w.periodS !== null && w.periodS < C.minRepPeriodS) return 0;
+  if ((w.swingS !== null && w.swingS < C.minRepPeriodS) || (w.periodS !== null && w.periodS < C.minRepPeriodS)) return 0;
   return Math.min(1, w.movementG / (2 * quiet));
 }
 
@@ -356,4 +366,65 @@ export function countReps(seconds: readonly MotionSecond[], start: number, end: 
     intensityDrop: reps >= 2 && firstH > 0 ? 1 - lastH / firstH : null,
     lastRepAt: Math.min(end, lastPeak + (periodS ?? 0) / 2),
   };
+}
+
+export interface FoundSet {
+  start: number;
+  end: number;
+  count: RepCount;
+}
+
+export interface SetScan {
+  sets: FoundSet[];
+  cursor: number;
+}
+
+interface Candidate {
+  start: number;
+  lastLift: number;
+}
+
+export function findSets(seconds: readonly MotionSecond[], from: number, to: number, stepTimes: readonly number[], closeAt?: number): SetScan {
+  const windows = motionWindows(seconds, from, to, stepTimes);
+  const sets: FoundSet[] = [];
+  let open: Candidate | null = null;
+  let missingSince: number | null = null;
+
+  const close = (c: Candidate, at: number): void => {
+    const end = Math.min(c.lastLift, at);
+    if (end - c.start < C.minSetS) return;
+    const count = countReps(seconds, c.start, end);
+    if (count.reps < C.minReps) return;
+    sets.push({ start: c.start, end: count.lastRepAt + C.endTrimS, count });
+  };
+
+  for (const w of windows) {
+    if (!w.present) {
+      missingSince ??= w.start;
+      if (open !== null && w.end - missingSince >= C.bridgeGapS) {
+        close(open, missingSince);
+        open = null;
+      }
+      continue;
+    }
+    missingSince = null;
+    if (w.walking) {
+      if (open !== null) close(open, open.lastLift);
+      open = null;
+      continue;
+    }
+    if (w.score >= C.liftingScore) {
+      if (open === null) open = { start: w.start, lastLift: w.end };
+      else open.lastLift = w.end;
+    } else if (open !== null && w.end - open.lastLift >= C.closeSilenceS) {
+      close(open, open.lastLift);
+      open = null;
+    }
+  }
+
+  if (open !== null && closeAt !== undefined) {
+    close(open, closeAt);
+    open = null;
+  }
+  return { sets, cursor: open?.start ?? to };
 }

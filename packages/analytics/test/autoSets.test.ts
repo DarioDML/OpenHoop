@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countReps, motionWindows } from '../src/autoSets';
+import { countReps, findSets, motionWindows } from '../src/autoSets';
 import { concat, lift, still, walk } from './support/motionSignal';
 
 describe('motionWindows', () => {
@@ -51,5 +51,61 @@ describe('countReps', () => {
 
   it('reports the time of the last rep', () => {
     expect(countReps(lift({ start: 100, reps: 5, periodS: 3, tiltDeg: 40 }), 100, 115).lastRepAt).toBeGreaterThan(111);
+  });
+});
+
+describe('findSets', () => {
+  const press = (start: number) => lift({ start, reps: 5, periodS: 3, tiltDeg: 40 });
+
+  it('finds three sets separated by rest and walking', () => {
+    const s = concat(
+      press(0),
+      still({ start: 15, seconds: 60 }),
+      walk({ start: 75, seconds: 20 }),
+      press(95),
+      still({ start: 110, seconds: 60 }),
+      press(170),
+      still({ start: 185, seconds: 30 }),
+    );
+    const r = findSets(s, 0, 215, []);
+    expect(r.sets.map((x) => x.count.reps)).toEqual([5, 5, 5]);
+  });
+
+  it('keeps a set open until 15 s of silence', () => {
+    const r = findSets(concat(press(0), still({ start: 15, seconds: 10 })), 0, 25, []);
+    expect(r.sets).toEqual([]);
+    expect(r.cursor).toBeLessThanOrEqual(1);
+  });
+
+  it('bridges a 10 s gap and closes at a 20 s gap', () => {
+    const bridged = findSets(
+      concat(lift({ start: 0, reps: 3, periodS: 3, tiltDeg: 40 }), lift({ start: 19, reps: 3, periodS: 3, tiltDeg: 40 }), still({ start: 28, seconds: 20 })),
+      0,
+      48,
+      [],
+    );
+    expect(bridged.sets.map((x) => x.count.reps)).toEqual([6]);
+    const split = findSets(concat(press(0), press(35), still({ start: 50, seconds: 20 })), 0, 70, []);
+    expect(split.sets).toHaveLength(2);
+  });
+
+  it('drops a short or two-rep effort', () => {
+    expect(findSets(concat(lift({ start: 0, reps: 2, periodS: 1.5, tiltDeg: 40 }), still({ start: 3, seconds: 20 })), 0, 23, []).sets).toEqual([]);
+  });
+
+  it('gives the same sets when scanned in two halves', () => {
+    const s = concat(press(0), still({ start: 15, seconds: 30 }), press(45), still({ start: 60, seconds: 30 }));
+    const first = findSets(s, 0, 52, []);
+    const second = findSets(s, first.cursor, 90, []);
+    expect([...first.sets, ...second.sets].map((x) => Math.round(x.start))).toEqual(findSets(s, 0, 90, []).sets.map((x) => Math.round(x.start)));
+  });
+
+  it('trims the end to the last rep plus 0.5 s', () => {
+    const [set] = findSets(concat(press(0), still({ start: 15, seconds: 20 })), 0, 35, []).sets;
+    expect(set?.end).toBeCloseTo((set?.count.lastRepAt ?? 0) + 0.5, 1);
+  });
+
+  it('closes an open set at closeAt', () => {
+    expect(findSets(press(0), 0, 15, [], 15).sets).toHaveLength(1);
   });
 });
