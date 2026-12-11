@@ -3,6 +3,7 @@ import { addDays, baselineAt, daysInWeek, percentFromBaseline, rangeStatus, wear
 import type { DayRecord } from '@openhoop/core';
 import { defaultUserData, initialOf, parseUserData, serializeUserData } from '@/data/userData';
 import type * as JournalQuestions from '@/data/journalQuestions';
+import { refreshesNotifications } from '@/data/notificationState';
 
 const days = createFixtureDays(new Date('2026-11-25T12:00:00Z'));
 
@@ -74,6 +75,23 @@ describe('user data codec', () => {
     expect(parseUserData('{}').widgetValues).toBe(true);
     expect(parseUserData(JSON.stringify({ widgetValues: false })).widgetValues).toBe(false);
     expect(parseUserData(JSON.stringify({ widgetValues: 'no' })).widgetValues).toBe(true);
+  });
+
+  it('keeps the year story and its notification on unless switched off', () => {
+    expect(defaultUserData().yearStory).toBe(true);
+    expect(defaultUserData().notifications.yearStoryReady).not.toBe(false);
+    expect(parseUserData('{}').yearStory).toBe(true);
+    expect(parseUserData(JSON.stringify({ notifications: { enabled: true } })).notifications.yearStoryReady).not.toBe(false);
+    expect(parseUserData(JSON.stringify({ yearStory: false })).yearStory).toBe(false);
+    expect(parseUserData(JSON.stringify({ yearStory: 'no' })).yearStory).toBe(true);
+    expect(parseUserData(JSON.stringify({ notifications: { yearStoryReady: false } })).notifications.yearStoryReady).toBe(false);
+    expect(parseUserData(JSON.stringify({ notifications: { yearStoryReady: 0 } })).notifications.yearStoryReady).not.toBe(false);
+    expect(parseUserData(serializeUserData({ ...defaultUserData(), yearStory: false })).yearStory).toBe(false);
+  });
+
+  it('refreshes notifications when the year story changes', () => {
+    expect(refreshesNotifications({ yearStory: false })).toBe(true);
+    expect(refreshesNotifications({ name: 'Sam' })).toBe(false);
   });
 
   it('makes an initial without hardcoding a name', () => {

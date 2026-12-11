@@ -197,7 +197,7 @@
   "lookBack.page.earlier": "Eerdere jaren",
   "lookBack.page.earlier.imported": "{slides} dia's · uit je geïmporteerde geschiedenis",
   "lookBack.page.earlier.band": "{slides} dia's · {days} dagen gemeten",
-  "lookBack.page.note": "Verhalen worden op deze telefoon gemaakt uit je eigen gegevens, telkens als je er een opent. Er worden geen gegevens verwijderd.",
+  "lookBack.page.note": "Verhalen worden op deze telefoon gemaakt uit je eigen gegevens, telkens als je er een opent. Als je verhalen uitzet, stoppen de verhalen en hun melding. Er worden geen gegevens verwijderd.",
   "lookBack.page.laterOne": "1 dag gemeten tot nu toe. Klaar op {date}.",
   "lookBack.page.tooFewOne": "1 dag gemeten. Voor een verhaal zijn er minstens {min} nodig.",
   "lookBack.page.final": "{days} dagen gemeten. Definitief sinds {final}.",
@@ -238,5 +238,17 @@
   "lookBack.image.caption.hrvChange": "HRV, eerste maand tegen laatste",
   "lookBack.image.dialsTitle.band": "Dagen met de band om, per maand",
   "lookBack.image.footer.open": "Gratis en open source.",
-  "lookBack.image.footer.phone": "Uitgerekend op mijn telefoon."
+  "lookBack.image.footer.phone": "Uitgerekend op mijn telefoon.",
+  "notif.yearStory.title": "Jouw {year}, terugblik",
+  "notif.yearStory.body": "{slides} dia's uit je eigen gegevens. Ongeveer {minutes} minuten.",
+  "notif.yearStory.bodyOne": "{slides} dia's uit je eigen gegevens. Ongeveer 1 minuut.",
+  "notif.yearStory.shortTitle": "Je eerste {days} dagen, terugblik",
+  "notif.yearStory.shortBody": "{slides} dia's. Een langere komt als je geschiedenis groeit.",
+  "lookBack.row.off": "Jaarverhalen staan uit",
+  "lookBack.page.settings": "Instellingen",
+  "lookBack.settings.story": "Jaarverhaal",
+  "lookBack.settings.storySub": "Klaar op {date}",
+  "lookBack.settings.notify": "Laat het me weten als er een klaar is",
+  "lookBack.settings.notifySub": "Eén melding, nooit in de stille uren",
+  "lookBack.settings.notifyOff": "Meldingen staan uit. Zet ze aan bij Jij, Meldingen."
 }

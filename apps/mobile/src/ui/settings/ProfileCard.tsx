@@ -59,7 +59,7 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
   const lastIndex = Math.max(0, days.length - 1);
   const hcSteps = healthConnect.state.steps;
   const storyDays = useMemo(() => mergeStoryDays({ days, activities, strength: strength.sessions, vendor: vendorData, hcSteps }), [days, activities, strength.sessions, vendorData, hcSteps]);
-  const lookBack = lookBackRow(storyDays, todayIso(new Date(Date.now())));
+  const lookBack = lookBackRow(storyDays, todayIso(new Date(Date.now())), userData.yearStory);
   const lookBackSubtitle = rowSubtitle(t, language, lookBack);
 
   const streakRow = (icon: IconName, color: string, label: string, value: number, testID: string) => (

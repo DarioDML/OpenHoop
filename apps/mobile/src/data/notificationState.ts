@@ -1,4 +1,4 @@
-import { GOAL_KINDS, INBOX_LIMIT, SENT_LIMIT, goalAlertId, type Alert, type NotificationLedger } from '@/lib/notificationPlan';
+import { GOAL_KINDS, INBOX_LIMIT, goalAlertId, trimSent, yearStoryAlertId, type Alert, type NotificationLedger } from '@/lib/notificationPlan';
 
 import type { UserData } from './userData';
 
@@ -14,7 +14,7 @@ function isRecord(value: Json | undefined): value is { [key: string]: Json } {
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const ALERT_ID = /^(digest:\d{4}-\d{2}-\d{2}|risk:\d{1,15}|battery:\d{1,15}|sync:\d{1,15}|goal:(load|sleep|strength):\d{4}-\d{2}-\d{2}|wind:\d{1,15}|steps:\d{4}-\d{2}-\d{2}|coach:\d{4}-\d{2}-\d{2}|copy:\d{1,15}:\d{1,4})$/;
+const ALERT_ID = /^(digest:\d{4}-\d{2}-\d{2}|risk:\d{1,15}|battery:\d{1,15}|sync:\d{1,15}|goal:(load|sleep|strength):\d{4}-\d{2}-\d{2}|wind:\d{1,15}|steps:\d{4}-\d{2}-\d{2}|coach:\d{4}-\d{2}-\d{2}|copy:\d{1,15}:\d{1,4}|year-story:\d{4})$/;
 
 function score(value: Json | undefined, max: number): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max ? value : null;
@@ -59,6 +59,14 @@ function parseAlert(value: Json | undefined): Alert | null {
     const days = typeof value.days === 'number' && Number.isInteger(value.days) && value.days > 0 && value.days <= 36500 ? value.days : null;
     return days === null ? null : { kind, id, at, days };
   }
+  if (kind === 'yearStory' && id.startsWith('year-story:')) {
+    const { year, slides, days, short } = value;
+    if (typeof year !== 'number' || !Number.isInteger(year) || year < 2000 || year > 2100 || id !== yearStoryAlertId(year)) return null;
+    if (typeof slides !== 'number' || !Number.isInteger(slides) || slides < 1 || slides > 20) return null;
+    if (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > 366) return null;
+    if (typeof short !== 'boolean') return null;
+    return { kind, id, at, year, slides, days, short };
+  }
   if (kind === 'lowBattery' && id.startsWith('battery:')) {
     const percent = typeof value.percent === 'number' && Number.isInteger(value.percent) && value.percent >= 0 && value.percent <= 100 ? value.percent : null;
     const hours = typeof value.hours === 'number' && Number.isInteger(value.hours) && value.hours >= 0 && value.hours <= 8760 ? value.hours : null;
@@ -88,7 +96,8 @@ export function refreshesNotifications(patch: Partial<UserData>): boolean {
     patch.windDown !== undefined ||
     patch.coach !== undefined ||
     patch.network !== undefined ||
-    patch.stealthMode !== undefined
+    patch.stealthMode !== undefined ||
+    patch.yearStory !== undefined
   );
 }
 
@@ -112,9 +121,7 @@ export function parseNotificationState(raw: string | null): NotificationState {
       if (alert === null || !isRecord(item)) return null;
       return { ...alert, read: item.read === true };
     }),
-    sent: Array.isArray(parsed.sent)
-      ? parsed.sent.slice(-SENT_LIMIT).filter((id): id is string => typeof id === 'string' && ALERT_ID.test(id))
-      : [],
+    sent: Array.isArray(parsed.sent) ? trimSent(parsed.sent.filter((id): id is string => typeof id === 'string' && ALERT_ID.test(id))) : [],
   };
 }
 

@@ -36,6 +36,7 @@ const FILTER_OF: Record<AlertKind, Exclude<Filter, 'all'>> = {
   coachCheckin: 'insights',
   copyReminder: 'device',
   update: 'device',
+  yearStory: 'insights',
 };
 
 function tileOf(colors: ColorTokens, kind: AlertKind): IconTileStyle {
@@ -47,6 +48,7 @@ function tileOf(colors: ColorTokens, kind: AlertKind): IconTileStyle {
   if (kind === 'coachCheckin') return tile(colors, 'coach', 'purple');
   if (kind === 'copyReminder') return tile(colors, 'lock', 'neutral');
   if (kind === 'update') return tile(colors, 'download', 'neutral');
+  if (kind === 'yearStory') return tile(colors, 'report', 'info');
   return tile(colors, 'check', 'positive');
 }
 

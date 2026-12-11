@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { buildYearStory, storyYears } from '@/data/lookBack/buildYearStory';
 import type { Story } from '@/data/lookBack/types';
+import { useAppData } from '@/data/context';
 import { useLookBack } from '@/data/lookBack/useLookBack';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
@@ -14,7 +15,8 @@ import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { MonthDials, type DialPalette } from '@/ui/lookBack/MonthDials';
-import { lookBackRow, measuredInYear, yearStatus } from '@/ui/lookBack/rowState';
+import { lookBackRow, measuredInYear, readyDay, yearStatus } from '@/ui/lookBack/rowState';
+import { ToggleRow } from '@/ui/manage/rows';
 import { Num } from '@/ui/Num';
 import { Screen } from '@/ui/Screen';
 import { spacing, useTheme } from '@/ui/theme';
@@ -34,9 +36,12 @@ export default function LookingBackScreen(): ReactElement {
   const { t, language } = useT();
   const { colors } = useTheme();
   const { width, gutter } = useLayout();
+  const { userData, updateUserData } = useAppData();
   const input = useLookBack();
+  const on = userData.yearStory;
+  const notify = userData.notifications.yearStoryReady !== false;
   const today = useMemo(() => todayIso(new Date()), []);
-  const row = useMemo(() => (input === null ? null : lookBackRow(input.days, today)), [input, today]);
+  const row = useMemo(() => (input === null || !on ? null : lookBackRow(input.days, today, true)), [input, on, today]);
   const story = useMemo(() => (input === null || row === null ? null : buildYearStory(input, row.year, today)), [input, row, today]);
   const earlier = useMemo(() => {
     if (input === null || row === null) return [];
@@ -83,6 +88,29 @@ export default function LookingBackScreen(): ReactElement {
             ))}
           </ListGroup>
         </>
+      )}
+      <CapHeader title={t('lookBack.page.settings')} />
+      <ListGroup>
+        <ToggleRow
+          title={t('lookBack.settings.story')}
+          subtitle={t('lookBack.settings.storySub', { date: readyDay(language) })}
+          value={on}
+          onChange={(value) => void updateUserData({ yearStory: value })}
+          testID="looking-back-story-switch"
+        />
+        <ToggleRow
+          title={t('lookBack.settings.notify')}
+          subtitle={t('lookBack.settings.notifySub')}
+          value={notify}
+          onChange={(value) => void updateUserData({ notifications: { ...userData.notifications, yearStoryReady: value } })}
+          disabled={!on}
+          testID="looking-back-notify-switch"
+        />
+      </ListGroup>
+      {userData.notifications.enabled ? null : (
+        <AppText variant="caption" muted testID="looking-back-notify-off">
+          {t('lookBack.settings.notifyOff')}
+        </AppText>
       )}
       <Card tone="outline" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
         <Icon name="shield" size={20} color={colors.textMuted} />

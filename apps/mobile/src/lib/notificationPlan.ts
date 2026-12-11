@@ -115,11 +115,21 @@ export type AlertPayload =
   | { kind: 'stepsGoal'; day: string; value: number; target: number }
   | { kind: 'coachCheckin'; day: string }
   | { kind: 'copyReminder'; days: number }
-  | { kind: 'update'; version: string };
+  | { kind: 'update'; version: string }
+  | { kind: 'yearStory'; year: number; slides: number; days: number; short: boolean };
 
 export type AlertKind = AlertPayload['kind'];
 export type Alert = AlertPayload & { id: string; at: number };
 export type InboxEntry = Alert & { read: boolean };
+
+export interface YearStoryFact {
+  year: number;
+  slides: number;
+  days: number;
+  short: boolean;
+}
+
+export type YearStoryAnswer = { state: 'fact'; fact: YearStoryFact } | { state: 'none' } | { state: 'unknown' };
 
 export interface PlanInput {
   now: Date;
@@ -137,6 +147,7 @@ export interface PlanInput {
   /** The newest copy that was saved or shared, and the wearer's choice; the reminder is on once there is a copy. */
   copy?: { lastAt: number | null; reminder: boolean | null } | null;
   battery?: BatteryReading | null;
+  yearStory?: YearStoryAnswer;
 }
 
 export interface BatteryReading {
@@ -264,7 +275,13 @@ export function kindEnabled(prefs: NotificationPrefs, kind: AlertKind): boolean 
       return true;
     case 'update':
       return prefs.appUpdates !== false;
+    case 'yearStory':
+      return prefs.yearStoryReady !== false;
   }
+}
+
+export function yearStoryAlertId(year: number): string {
+  return `year-story:${year}`;
 }
 
 export function copyReminderId(lastAt: number, month: number): string {
@@ -285,6 +302,33 @@ export function planCopyReminder(input: Pick<PlanInput, 'now' | 'prefs' | 'sent'
     const slot = atMinutes(new Date(lastMs + month * COPY_REMINDER_DAYS * DAY_MS), minutes);
     const at = outOfQuiet(new Date(Math.max(slot.getTime(), now.getTime())), prefs);
     return { kind: 'copyReminder', id, at: at.getTime(), days: Math.max(month * COPY_REMINDER_DAYS, Math.floor((at.getTime() - lastMs) / DAY_MS)) };
+  }
+  return null;
+}
+
+const YEAR_STORY_READY_DAY = 27;
+const DECEMBER = 11;
+
+/** Once per year from 27 December at the digest time, outside quiet hours, until 31 January; the previous year's story is the one in January. */
+export function planYearStory(input: Pick<PlanInput, 'now' | 'prefs' | 'sent' | 'yearStory'>): Alert | null {
+  const { now, prefs } = input;
+  if (!prefs.enabled || !kindEnabled(prefs, 'yearStory') || input.yearStory?.state !== 'fact') return null;
+  const yearStory = input.yearStory.fact;
+  const month = now.getMonth();
+  if (month !== DECEMBER && month !== 0) return null;
+  const year = month === DECEMBER ? now.getFullYear() : now.getFullYear() - 1;
+  const id = yearStoryAlertId(year);
+  if (yearStory.year !== year || input.sent.includes(id)) return null;
+  const ready = new Date(year, DECEMBER, YEAR_STORY_READY_DAY);
+  if (now.getTime() < atMinutes(ready, 0, -DIGEST_HORIZON_DAYS).getTime()) return null;
+  const end = new Date(year + 1, 1, 1);
+  const minutes = clockMinutes(DIGEST_CLOCK) ?? 7 * 60;
+  const from = now.getTime() > ready.getTime() ? now : ready;
+  for (let offset = 0; offset <= 2; offset += 1) {
+    const at = outOfQuiet(atMinutes(from, minutes, offset), prefs);
+    if (at.getTime() >= end.getTime()) return null;
+    if (at.getTime() <= now.getTime()) continue;
+    return { kind: 'yearStory', id, at: at.getTime(), year, slides: yearStory.slides, days: yearStory.days, short: yearStory.short };
   }
   return null;
 }
@@ -354,7 +398,12 @@ export function planAlerts(input: PlanInput): Alert[] {
   const wind = windDownAlert(input.windDown, now);
   const dueWind = input.pending.filter((alert) => alert.kind === 'windDown' && alert.at <= now.getTime());
   if (!prefs.enabled) return [...dueWind, ...(wind === null ? [] : [wind])];
-  const planned: Alert[] = input.pending.filter((alert) => (alert.at <= now.getTime() || alert.kind === 'goal') && kindEnabled(prefs, alert.kind));
+  const storyState = input.yearStory?.state ?? 'none';
+  const keepsPending = (alert: Alert): boolean => {
+    if (alert.kind === 'yearStory') return storyState !== 'none' && (alert.at <= now.getTime() || storyState === 'unknown');
+    return alert.at <= now.getTime() || alert.kind === 'goal';
+  };
+  const planned: Alert[] = input.pending.filter((alert) => keepsPending(alert) && kindEnabled(prefs, alert.kind));
   if (wind !== null) planned.push(wind);
   if (prefs.syncProblems) {
     for (const alert of input.pending) {
@@ -381,6 +430,8 @@ export function planAlerts(input: PlanInput): Alert[] {
     const checkin = planCoachCheckin(input);
     if (checkin !== null) planned.push(checkin);
   }
+  const story = planYearStory(input);
+  if (story !== null) planned.push(story);
   const seen = new Set<string>();
   return planned
     .filter((alert) => {
@@ -411,13 +462,26 @@ export interface NotificationLedger {
   sent: string[];
 }
 
+const YEAR_STORY_ID = /^year-story:/;
+
+/** Keeps the last SENT_LIMIT ids, and every year story id, so a notice sent once is never sent again. */
+export function trimSent(ids: readonly string[]): string[] {
+  const others = ids.filter((id) => !YEAR_STORY_ID.test(id)).length;
+  let seen = 0;
+  return ids.filter((id) => {
+    if (YEAR_STORY_ID.test(id)) return true;
+    seen += 1;
+    return seen > others - SENT_LIMIT;
+  });
+}
+
 export function reconcile(ledger: NotificationLedger, now: Date, delivered: boolean, stillScheduled: ReadonlySet<string>): NotificationLedger {
   const isDone = (alert: Alert): boolean => alert.at <= now.getTime() && !stillScheduled.has(alert.id);
   const done = ledger.pending.filter(isDone);
   const pending = ledger.pending.filter((alert) => !isDone(alert));
   const arrived = delivered ? done.filter((alert) => !ledger.sent.includes(alert.id)) : [];
   const inbox = trimInbox([...arrived.map((alert) => ({ ...alert, read: false })), ...ledger.inbox], now);
-  const sent = [...ledger.sent, ...arrived.map((alert) => alert.id)].slice(-SENT_LIMIT);
+  const sent = trimSent([...ledger.sent, ...arrived.map((alert) => alert.id)]);
   return { pending, inbox, sent };
 }
 
