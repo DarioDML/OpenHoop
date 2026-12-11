@@ -1677,6 +1677,7 @@ export class AppController {
         deviceId: conn.deviceId,
         signal: abort.signal,
         broadcast: this.hrBroadcast?.on === true ? undefined : this.liveBroadcast(conn),
+        bandStream: this.lockState === 'locked' ? undefined : conn.session,
         onBeat: (heartRate, rrMs) =>
           this.patch({ live: nextLive(this.snapshot.live, heartRate, rrMs, Date.now()) }),
       }).then(

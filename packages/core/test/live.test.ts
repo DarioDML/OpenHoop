@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GATT } from '@openhoop/protocol';
-import { BROADCAST_SILENCE_MS, openStore, recordHeartRate } from '../src/index';
+import { GATT, encodeRealtimeHr } from '@openhoop/protocol';
+import { BAND_STREAM_WAIT_MS, BROADCAST_SILENCE_MS, Session, openStore, recordHeartRate } from '../src/index';
 import type { SampleRow, Store } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
-import { FakeTransport, VirtualClock } from './fakeTransport';
+import type { Emit } from './fakeTransport';
+import { FakeTransport, VirtualClock, reply, scriptBand } from './fakeTransport';
 
 function hrm(heartRate: number, rrRaw: number[]): Uint8Array {
   const out = new Uint8Array(2 + rrRaw.length * 2);
@@ -181,6 +182,142 @@ describe('recordHeartRate', () => {
       controller.abort();
       expect(await running).toEqual({ seconds: 0 });
       expect(calls).toEqual(['on', 'off']);
+    });
+  });
+
+  describe('band stream', () => {
+    const REALTIME = 3;
+
+    const openBand = async (streams: boolean) => {
+      const clock = new VirtualClock(1_800_000_000_000, true);
+      const transport = new FakeTransport();
+      let emitData: Emit | null = null;
+      scriptBand(transport, {
+        clock,
+        onCommand: (out, emit) => {
+          if (out.command !== REALTIME) return false;
+          emit(GATT.cmdFromStrap, reply(out));
+          emitData = out.args[0] === 1 && streams ? emit : null;
+          return true;
+        },
+      });
+      const session = new Session(transport, { clock });
+      const opening = session.open();
+      await flush();
+      await opening;
+      const send = (heartRate: number, rrMs: number[]): void => {
+        emitData?.(GATT.dataFromStrap, encodeRealtimeHr({ unixS: 1_800_000_000, heartRate, rrMs }));
+      };
+      return { clock, transport, session, send };
+    };
+
+    const record = (band: Awaited<ReturnType<typeof openBand>>, controller: AbortController, calls: string[], beats: [number, number[]][]) =>
+      recordHeartRate(band.transport, store, {
+        deviceId,
+        signal: controller.signal,
+        clock: band.clock,
+        bandStream: band.session,
+        onBeat: (hr, rr) => beats.push([hr, rr]),
+        broadcast: {
+          switchOn: async () => {
+            calls.push('on');
+          },
+          switchOff: async () => {
+            calls.push('off');
+          },
+        },
+      });
+
+    it('records the band stream and leaves broadcast alone', async () => {
+      const band = await openBand(true);
+      const controller = new AbortController();
+      const calls: string[] = [];
+      const beats: [number, number[]][] = [];
+      const running = record(band, controller, calls, beats);
+      await flush();
+      band.send(57, [1050]);
+      band.clock.advance(1_000);
+      band.send(58, []);
+      band.clock.advance(BAND_STREAM_WAIT_MS * 2);
+      await flush();
+      controller.abort();
+      expect(await running).toEqual({ seconds: 2 });
+      expect(beats).toEqual([
+        [57, [1050]],
+        [58, []],
+      ]);
+      expect(calls).toEqual([]);
+      expect(band.transport.writes.filter((w) => w.command === REALTIME).map((w) => w.args[0])).toEqual([1, 0]);
+      const rows = await store.samplesBetween(deviceId, 0, 2_000_000_000);
+      expect(rows.map((r) => [r.hr, r.rr])).toEqual([
+        [57, [1050]],
+        [58, []],
+      ]);
+    });
+
+    it('falls back to broadcast when the band stream stays silent', async () => {
+      const band = await openBand(false);
+      const controller = new AbortController();
+      const calls: string[] = [];
+      const beats: [number, number[]][] = [];
+      const running = record(band, controller, calls, beats);
+      await flush();
+      band.clock.advance(BAND_STREAM_WAIT_MS - 1);
+      await flush();
+      expect(calls).toEqual([]);
+      band.clock.advance(1);
+      await flush();
+      expect(calls).toEqual(['on']);
+      band.transport.notify(GATT.heartRateMeasurement, hrm(62, [970]));
+      band.clock.advance(1_000);
+      controller.abort();
+      expect(await running).toEqual({ seconds: 1 });
+      expect(beats).toEqual([[62, [970]]]);
+      expect(calls).toEqual(['on', 'off']);
+      expect(band.transport.writes.filter((w) => w.command === REALTIME).map((w) => w.args[0])).toEqual([1, 0]);
+    });
+
+    it('stops at once when the band never answers the stream command', async () => {
+      const clock = new VirtualClock(1_800_000_000_000, true);
+      const transport = new FakeTransport();
+      scriptBand(transport, { clock, onCommand: (out) => out.command === REALTIME });
+      const session = new Session(transport, { clock });
+      const opening = session.open();
+      await flush();
+      await opening;
+      const controller = new AbortController();
+      let done = false;
+      const running = recordHeartRate(transport, store, { deviceId, signal: controller.signal, clock, bandStream: session }).then(() => {
+        done = true;
+      });
+      await flush();
+      controller.abort();
+      await flush();
+      expect(done).toBe(true);
+      await running;
+      expect(transport.writes.filter((w) => w.command === REALTIME).map((w) => w.args[0])).toEqual([1, 0]);
+    });
+
+    it('keeps one source when both send, so beat intervals are not doubled', async () => {
+      const band = await openBand(true);
+      const controller = new AbortController();
+      const beats: [number, number[]][] = [];
+      const running = record(band, controller, [], beats);
+      await flush();
+      band.send(60, [1000]);
+      band.transport.notify(GATT.heartRateMeasurement, hrm(60, [1000]));
+      band.clock.advance(1_000);
+      band.transport.notify(GATT.heartRateMeasurement, hrm(61, [990]));
+      band.send(61, [990]);
+      band.clock.advance(1_000);
+      controller.abort();
+      await running;
+      expect(beats).toEqual([
+        [60, [1000]],
+        [61, [990]],
+      ]);
+      const rows = await store.samplesBetween(deviceId, 0, 2_000_000_000);
+      expect(rows.flatMap((r) => r.rr)).toEqual([1000, 990]);
     });
   });
 
