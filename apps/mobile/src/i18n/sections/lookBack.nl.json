@@ -214,7 +214,7 @@
   "lookBack.image.share": "Delen",
   "lookBack.image.save": "Afbeelding opslaan",
   "lookBack.image.saved": "Afbeelding opgeslagen.",
-  "lookBack.image.preview": "Voorvertoning van de afbeelding",
+  "lookBack.image.preview": "Voorvertoning van de afbeelding ({format}) voor {year}. {content}",
   "lookBack.image.switch.trainingTime": "{hours} uur training",
   "lookBack.image.switch.trainingTimeOne": "1 uur training",
   "lookBack.image.switch.strengthSets": "{sets} krachtsets",

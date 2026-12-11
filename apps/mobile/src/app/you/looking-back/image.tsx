@@ -15,6 +15,8 @@ import { Button, Segmented } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { ListGroup } from '@/ui/ListGroup';
 import { factText } from '@/ui/lookBack/imageText';
+import { dialsSpoken } from '@/ui/lookBack/MonthDials';
+import { longDate } from '@/ui/lookBack/storyText';
 import { YearImage } from '@/ui/lookBack/YearImage';
 import { ToggleRow } from '@/ui/manage/rows';
 import { Screen } from '@/ui/Screen';
@@ -40,6 +42,17 @@ function ImageBody({ story }: { story: Story }): ReactElement {
   const [saved, setSaved] = useState(false);
   const band = story.source === 'band';
   const size = IMAGE_PIXELS[format];
+  const spoken = useMemo(() => {
+    const parts = [t(band ? 'lookBack.image.days.band' : 'lookBack.image.days.measured', { days: story.measured })];
+    if (dates) parts.push(t('lookBack.image.dates.range', { first: longDate(story.firstDay, language), last: longDate(story.lastDay, language) }));
+    for (const fact of story.facts) {
+      if (!on.includes(fact.kind)) continue;
+      const copy = factText(fact, t, language, band);
+      parts.push(`${copy.number}${copy.unit === null ? '' : ` ${copy.unit}`} ${copy.caption}`);
+    }
+    if (dials) parts.push(dialsSpoken(t, language, story.dials, 'plain'));
+    return t('lookBack.image.preview', { format: t(format === 'story' ? 'lookBack.image.format.story' : 'lookBack.image.format.square'), year: story.year, content: parts.join('. ') });
+  }, [t, language, story, band, on, dials, dates, format]);
 
   const share = async (): Promise<void> => {
     setBusy('share');
@@ -86,7 +99,7 @@ function ImageBody({ story }: { story: Story }): ReactElement {
           />
         </>
       }>
-      <View style={{ alignItems: 'center' }} accessible accessibilityLabel={t('lookBack.image.preview')}>
+      <View style={{ alignItems: 'center' }} accessible accessibilityLabel={spoken} testID="image-preview">
         <YearImage ref={cardRef} story={story} format={format} facts={on} dials={dials} dates={dates} />
       </View>
       <AppText variant="label" muted accessibilityRole="header">

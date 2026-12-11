@@ -4,7 +4,8 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { monthStart } from '@/data/lookBack/periods';
 import type { MonthDial } from '@/data/lookBack/types';
-import { useT } from '@/i18n/useT';
+import type { Language } from '@/data/types';
+import { useT, type TFunction } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { LINE_RATIO } from './imageLayout';
 import { DIAL_LABEL_GAP, DIAL_LEGEND_GAP, DIAL_ROW_GAP } from './storyFit';
@@ -176,12 +177,17 @@ function Dial({ dial, palette, variant, size, testID, label, order, fixed }: Dia
   );
 }
 
-function MonthDialsBody({ dials, palette, variant, size, testID, perRow = PER_ROW, legend: legendText, fixed }: Props): ReactElement {
-  const { t, language } = useT();
+export function dialsSpoken(t: TFunction, language: Language, dials: readonly MonthDial[], variant: 'plain' | 'run'): string {
   const runDays = dials.reduce((sum, dial) => sum + dial.run.length, 0);
   const counted = dials.filter((dial) => dial.counted > 0).map((dial) => t('lookBack.dials.month', { month: monthName(monthStart(2000, dial.month), language), count: dial.measured }));
   const list = counted.length === 0 ? t('lookBack.dials.none') : counted.join(', ');
-  const label = variant === 'run' && runDays > 0 ? t('lookBack.dials.labelRun', { days: runDays, list }) : t('lookBack.dials.label', { list });
+  return variant === 'run' && runDays > 0 ? t('lookBack.dials.labelRun', { days: runDays, list }) : t('lookBack.dials.label', { list });
+}
+
+function MonthDialsBody({ dials, palette, variant, size, testID, perRow = PER_ROW, legend: legendText, fixed }: Props): ReactElement {
+  const { t, language } = useT();
+  const runDays = dials.reduce((sum, dial) => sum + dial.run.length, 0);
+  const label = dialsSpoken(t, language, dials, variant);
   const legend = legendText ?? (variant === 'run' && runDays > 0 ? t('lookBack.run.legend', { days: runDays }) : t('lookBack.dials.legend'));
   const rows = [dials.slice(0, perRow), dials.slice(perRow)].filter((row) => row.length > 0);
   return (

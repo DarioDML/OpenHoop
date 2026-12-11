@@ -240,6 +240,40 @@ describe('image screen', () => {
     expect(image).not.toHaveTextContent(/Sam|Example/);
   });
 
+  const spoken = (): string => String(screen.getByTestId('image-preview').props.accessibilityLabel);
+
+  it('describes what is on the image to screen readers, and follows the choices', async () => {
+    await open();
+    const first = spoken();
+    expect(first).toMatch(/^Preview of the Story image for 2026\./);
+    expect(first).toMatch(/\d+ days with the band on/);
+    expect(first).toMatch(/[\d,]+ hours of training/);
+    expect(first).toMatch(/[\d,]+ strength sets, every one logged/);
+    expect(first).toMatch(/96 days in a row with the band on|\d+ days in a row with the band on/);
+    expect(first).toContain('Days measured each month: Jan');
+    expect(first).not.toContain('asleep a night');
+    expect(first).not.toContain('1 January');
+
+    await flip('image-dates');
+    await flip('image-dials');
+    await flip('image-fact-trainingTime');
+    await flip('image-fact-sleepPerNight');
+    await fireEvent.press(screen.getByText('Square'));
+    const second = spoken();
+    expect(second).toMatch(/^Preview of the Square image for 2026\./);
+    expect(second).not.toContain('hours of training');
+    expect(second).toContain('asleep a night');
+    expect(second).not.toContain('Days measured each month');
+    expect(second).toContain('1 January – 31 December');
+  });
+
+  it('describes the image in Dutch', async () => {
+    await open('nl');
+    expect(spoken()).toMatch(/^Voorvertoning van de afbeelding \(Story\) voor 2026\./);
+    expect(spoken()).toContain('uur training');
+    expect(spoken()).toContain('Dagen gemeten per maand');
+  });
+
   it('writes the image in Dutch', async () => {
     await open('nl');
     expect(screen.getByText('Afbeelding opslaan')).toBeOnTheScreen();
