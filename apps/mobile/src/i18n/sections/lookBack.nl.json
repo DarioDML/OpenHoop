@@ -185,5 +185,17 @@
   "lookBack.notReady.title": "Nog niet klaar",
   "lookBack.row.later": "Je verhaal van {year} is klaar op 27 december",
   "lookBack.row.tooFew": "{year} heeft te weinig gemeten dagen voor een verhaal",
-  "lookBack.story.loading": "Je verhaal wordt gemaakt"
+  "lookBack.story.loading": "Je verhaal wordt gemaakt",
+  "lookBack.row.title": "Terugkijken",
+  "lookBack.row.ready": "Je verhaal van {year} is klaar",
+  "lookBack.page.slides": "{count} dia's",
+  "lookBack.page.ready": "{days} dagen gemeten. Klaar sinds 27 december, definitief op 1 januari.",
+  "lookBack.page.later": "{days} dagen gemeten tot nu toe. Klaar op 27 december.",
+  "lookBack.page.tooFew": "{days} dagen gemeten. Voor een verhaal zijn er minstens 14 nodig.",
+  "lookBack.page.watch": "Bekijk",
+  "lookBack.page.watchLabel": "Bekijk je verhaal van {year}",
+  "lookBack.page.earlier": "Eerdere jaren",
+  "lookBack.page.earlier.imported": "{slides} dia's · uit je geïmporteerde geschiedenis",
+  "lookBack.page.earlier.band": "{slides} dia's · {days} dagen gemeten",
+  "lookBack.page.note": "Verhalen worden op deze telefoon gemaakt uit je eigen gegevens, telkens als je er een opent. Er worden geen gegevens verwijderd."
 }

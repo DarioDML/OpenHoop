@@ -1,9 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import type { LookBackInput } from '@/data/lookBack/types';
 import type { Language } from '@/data/types';
+import LookingBackScreen from '@/app/you/looking-back/index';
 import StoryScreen from '@/app/you/looking-back/story';
+import ProfileScreen from '@/app/you/index';
+import { lookBackRow } from '@/ui/lookBack/rowState';
 import { DIAL_PALETTE, MonthDials, RUN_DIAL_PALETTE } from '@/ui/lookBack/MonthDials';
 import { KindBar, StoryBars, StoryDots, StoryLine, chartPalette } from '@/ui/lookBack/StoryCharts';
 import { darkColors } from '@/ui/theme';
@@ -12,7 +15,7 @@ import { StorySlide } from '@/ui/lookBack/StorySlide';
 
 import { FULL_SLIDES, SHORT_SLIDES, fullStory, shortStory } from './support/lookBackStories';
 import { withAppData } from './support/appData';
-import { FULL_GAPS, bandDays, inputOf } from './support/lookBackData';
+import { FULL_GAPS, bandDays, importedDays, inputOf } from './support/lookBackData';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -22,6 +25,8 @@ let mockInput: LookBackInput | null = null;
 jest.mock('expo-router', () => ({
   router: { push: (href: string) => mockPush(href), back: () => mockBack(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
+  Stack: { Screen: () => null },
+  Link: ({ children }: { children: ReactNode }) => children,
 }));
 jest.mock('@/ui/useReduceMotion', () => ({ useReduceMotion: () => true }));
 jest.mock('@/data/lookBack/useLookBack', () => ({ useLookBack: () => mockInput }));
@@ -441,5 +446,160 @@ describe('story pager', () => {
     atDate('2026-12-20');
     await renderStory('nl');
     expect(screen.getByText('Nog niet klaar')).toBeOnTheScreen();
+  });
+});
+
+describe('looking back row state', () => {
+  const full = inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) }).days;
+
+  it('says when the story will be ready, and that it is ready from 27 December', () => {
+    expect(lookBackRow(full, '2026-12-20')).toEqual({ kind: 'later', year: 2026 });
+    expect(lookBackRow(full, '2026-12-26')).toEqual({ kind: 'later', year: 2026 });
+    expect(lookBackRow(full, '2026-12-27')).toEqual({ kind: 'ready', year: 2026 });
+    expect(lookBackRow(full, '2027-01-15')).toEqual({ kind: 'ready', year: 2026 });
+  });
+
+  it('says a year has too few days from 27 December on', () => {
+    const few = inputOf({ days: bandDays('2026-12-01', '2026-12-13') }).days;
+    expect(lookBackRow(few, '2026-12-27')).toEqual({ kind: 'tooFew', year: 2026 });
+    expect(lookBackRow(inputOf({ days: bandDays('2026-12-01', '2026-12-14') }).days, '2026-12-27')).toEqual({ kind: 'ready', year: 2026 });
+  });
+
+  it('waits for the new year when the old one has too few days in January', () => {
+    const few = inputOf({ days: bandDays('2026-12-01', '2026-12-13') }).days;
+    expect(lookBackRow(few, '2027-01-15')).toEqual({ kind: 'later', year: 2027 });
+    expect(lookBackRow(full, '2027-02-01')).toEqual({ kind: 'later', year: 2027 });
+    expect(lookBackRow([], '2026-05-01')).toEqual({ kind: 'later', year: 2026 });
+  });
+});
+
+describe('row under You', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  type Rendered = ReturnType<typeof screen.toJSON>;
+
+  function idsInOrder(node: Rendered): string[] {
+    if (node === null) return [];
+    if (Array.isArray(node)) return node.flatMap((child) => idsInOrder(child));
+    const own = typeof node.props.testID === 'string' ? [node.props.testID] : [];
+    return [...own, ...(node.children ?? []).flatMap((child) => (typeof child === 'string' ? [] : idsInOrder(child)))];
+  }
+
+  it('shows the row below Achievements', async () => {
+    atDate('2026-12-20');
+    await render(withAppData(<ProfileScreen />));
+    const ids = idsInOrder(screen.toJSON());
+    expect(ids.indexOf('profile-looking-back')).toBeGreaterThan(ids.indexOf('profile-achievements'));
+    expect(ids.indexOf('profile-looking-back')).toBeLessThan(ids.indexOf('profile-streak'));
+    expect(screen.getByText('Looking back')).toBeOnTheScreen();
+  });
+
+  it('says when the story will be ready and opens the page', async () => {
+    atDate('2026-12-20');
+    await render(withAppData(<ProfileScreen />));
+    expect(screen.getByTestId('profile-looking-back')).toHaveTextContent('Your 2026 story is ready on 27 December', { exact: false });
+    mockPush.mockClear();
+    await fireEvent.press(screen.getByTestId('profile-looking-back'));
+    expect(mockPush).toHaveBeenCalledWith('/you/looking-back');
+  });
+
+  it('says the story is ready from 27 December', async () => {
+    atDate('2026-12-28');
+    await render(withAppData(<ProfileScreen />));
+    expect(screen.getByTestId('profile-looking-back')).toHaveTextContent('Your 2026 story is ready', { exact: false });
+    expect(screen.getByTestId('profile-looking-back')).not.toHaveTextContent('27 December');
+  });
+});
+
+describe('looking back page', () => {
+  const bandYear = bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS });
+
+  beforeEach(() => {
+    mockPush.mockClear();
+    mockInput = inputOf({ days: [...bandDays('2025-03-01', '2025-12-31'), ...bandYear] });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  async function renderPage(language: Language = 'en') {
+    await render(withAppData(<LookingBackScreen />, language));
+  }
+
+  it('shows Watch from 27 December and lists earlier years', async () => {
+    atDate('2026-12-28');
+    await renderPage();
+    expect(screen.getByText('Looking back')).toBeOnTheScreen();
+    expect(screen.getByTestId('looking-back-year')).toHaveTextContent('2026', { exact: false });
+    expect(screen.getByTestId('looking-back-year')).toHaveTextContent(/\d+ slides/);
+    expect(screen.getByText('338 days measured. Ready since 27 December, final on 1 January.')).toBeOnTheScreen();
+    expect(screen.getByText('Earlier years')).toBeOnTheScreen();
+    expect(screen.getByTestId('looking-back-earlier-2025')).toHaveTextContent(/slides · 306 days measured/);
+    await fireEvent.press(screen.getByText('Watch'));
+    expect(mockPush).toHaveBeenCalledWith('/you/looking-back/story?year=2026');
+    await fireEvent.press(screen.getByTestId('looking-back-earlier-2025'));
+    expect(mockPush).toHaveBeenCalledWith('/you/looking-back/story?year=2025');
+  });
+
+  it('shows no Watch before 27 December', async () => {
+    atDate('2026-12-20');
+    await renderPage();
+    expect(screen.queryByText('Watch')).toBeNull();
+    expect(screen.getByText(/days measured so far\. Ready on 27 December\./)).toBeOnTheScreen();
+    expect(screen.getByText('Earlier years')).toBeOnTheScreen();
+  });
+
+  it('draws twelve month dials in the year card', async () => {
+    atDate('2026-12-28');
+    await renderPage();
+    expect(screen.getByText('Days measured each month')).toBeOnTheScreen();
+    expect(screen.getAllByTestId('looking-back-dials-7-day')).toHaveLength(31);
+  });
+
+  it('says an earlier year comes from imported history', async () => {
+    mockInput = inputOf({ days: bandYear, vendor: importedDays('2025-01-01', '2025-12-31') });
+    atDate('2026-12-28');
+    await renderPage();
+    expect(screen.getByTestId('looking-back-earlier-2025')).toHaveTextContent(/slides · from your imported history/);
+  });
+
+  it('says a year has too few days and offers no Watch', async () => {
+    mockInput = inputOf({ days: bandDays('2026-12-01', '2026-12-10') });
+    atDate('2026-12-28');
+    await renderPage();
+    expect(screen.getByText('10 days measured. A story needs at least 14.')).toBeOnTheScreen();
+    expect(screen.queryByText('Watch')).toBeNull();
+    expect(screen.queryByText('Earlier years')).toBeNull();
+  });
+
+  it('has no Months section and no month switch', async () => {
+    atDate('2026-12-28');
+    await renderPage();
+    expect(screen.queryByText(/Month/)).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('says the stories are made on this phone', async () => {
+    atDate('2026-12-28');
+    await renderPage();
+    expect(screen.getByText('Stories are made on this phone from your own data, each time you open one. No data is deleted.')).toBeOnTheScreen();
+  });
+
+  it('shows the note while the data is made', async () => {
+    mockInput = null;
+    atDate('2026-12-28');
+    await renderPage();
+    expect(screen.queryByText('Watch')).toBeNull();
+    expect(screen.getByText(/Stories are made on this phone/)).toBeOnTheScreen();
+  });
+
+  it('writes the page in Dutch', async () => {
+    atDate('2026-12-28');
+    await renderPage('nl');
+    expect(screen.getByText('Eerdere jaren')).toBeOnTheScreen();
+    expect(screen.getByText('Bekijk')).toBeOnTheScreen();
   });
 });
