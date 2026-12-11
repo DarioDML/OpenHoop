@@ -4,12 +4,21 @@ import { systemClock } from './session';
 import type { SampleRow, Store } from './store/types';
 import type { Transport } from './transport';
 
+export const BROADCAST_SILENCE_MS = 3_000;
+
+/** The band only sends on 0x2A37 while its generic heart rate profile is on; a silent band gets it switched on for this run only. */
+export interface HeartRateBroadcast {
+  switchOn: () => Promise<void>;
+  switchOff: () => Promise<void>;
+}
+
 export interface RecordHeartRateOptions {
   deviceId: number;
   signal: AbortSignal;
   onBeat?: (hr: number, rrMs: number[]) => void;
   clock?: Clock;
   flushIntervalMs?: number;
+  broadcast?: HeartRateBroadcast;
 }
 
 interface Bucket {
@@ -70,7 +79,11 @@ export async function recordHeartRate(
     return writing;
   };
 
+  let heard = false;
+  let switchedOn: Promise<boolean> | null = null;
+
   const onData = (data: Uint8Array): void => {
+    heard = true;
     const { heartRate, rrMs } = parseHeartRateMeasurement(data);
     if (heartRate <= 0 && rrMs.length === 0) return;
     const second = Math.floor(clock.now() / 1000);
@@ -83,6 +96,17 @@ export async function recordHeartRate(
   };
 
   const unsubscribe = await transport.subscribe(GATT.heartRateService, GATT.heartRateMeasurement, onData);
+  const broadcast = opts.broadcast;
+  const cancelSilence =
+    broadcast === undefined
+      ? () => undefined
+      : clock.schedule(BROADCAST_SILENCE_MS, () => {
+          if (heard || opts.signal.aborted) return;
+          switchedOn = broadcast.switchOn().then(
+            () => true,
+            () => false,
+          );
+        });
 
   await new Promise<void>((resolve) => {
     let cancelTimer: () => void = () => undefined;
@@ -94,6 +118,7 @@ export async function recordHeartRate(
     cancelTimer = clock.schedule(flushIntervalMs, tick);
     const stop = (): void => {
       cancelTimer();
+      cancelSilence();
       opts.signal.removeEventListener('abort', stop);
       removeDisconnect();
       resolve();
@@ -107,6 +132,13 @@ export async function recordHeartRate(
     await unsubscribe();
   } catch {
     // the link may already be gone
+  }
+  if (broadcast !== undefined && switchedOn !== null && (await switchedOn)) {
+    try {
+      await broadcast.switchOff();
+    } catch {
+      // the caller records that the band still broadcasts
+    }
   }
   closeBucketBefore(Number.POSITIVE_INFINITY);
   await flush();

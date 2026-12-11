@@ -167,7 +167,7 @@ import {
   type DonationProgress,
 } from '@openhoop/core';
 import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, orientedMotionSecond, reanalyseStaleMotion, selectWrist, setStrengthSetPhase } from '@openhoop/core';
-import type { SetPhase } from '@openhoop/core';
+import type { HeartRateBroadcast, SetPhase } from '@openhoop/core';
 import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausibleActivities, plausibleDay, unhandledSetAside } from '@openhoop/core';
 import type { SetAsideItem, StrengthSession } from '@openhoop/core';
 import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
@@ -1676,6 +1676,7 @@ export class AppController {
       this.liveRun = recordHeartRate(conn.transport, store, {
         deviceId: conn.deviceId,
         signal: abort.signal,
+        broadcast: this.hrBroadcast?.on === true ? undefined : this.liveBroadcast(conn),
         onBeat: (heartRate, rrMs) =>
           this.patch({ live: nextLive(this.snapshot.live, heartRate, rrMs, Date.now()) }),
       }).then(
@@ -1694,6 +1695,27 @@ export class AppController {
       this.fail(error);
     }
   };
+
+  private liveBroadcast(conn: Connection): HeartRateBroadcast {
+    return {
+      switchOn: () => setHeartRateProfile(conn.session, true),
+      switchOff: async () => {
+        try {
+          await setHeartRateProfile(conn.session, false);
+        } catch (error) {
+          await this.saveHrBroadcast(conn.deviceId, true);
+          throw error;
+        }
+      },
+    };
+  }
+
+  private async saveHrBroadcast(deviceId: number, on: boolean): Promise<void> {
+    const state: HrBroadcastState = { on, at: nowSeconds() };
+    await this.requireApp().store.setSetting(hrBroadcastKey(deviceId), serializeHrBroadcast(state));
+    this.hrBroadcast = state;
+    this.patchDevice();
+  }
 
   reportLiveLoad = (dayLoad: number | null): void => {
     if (this.liveAbort === null) return;
@@ -2089,10 +2111,7 @@ export class AppController {
     setHeartRateBroadcast: (on: boolean) =>
       this.onBand(async (conn) => {
         await setHeartRateProfile(conn.session, on);
-        const state: HrBroadcastState = { on, at: nowSeconds() };
-        await this.requireApp().store.setSetting(hrBroadcastKey(conn.deviceId), serializeHrBroadcast(state));
-        this.hrBroadcast = state;
-        this.patchDevice();
+        await this.saveHrBroadcast(conn.deviceId, on);
       }, true),
     writeConfig: (kind: ConfigKind, key: string, value: WritableValue) => this.onBand((conn) => this.writeConfigOn(conn, kind, key, value), true),
     syncClock: () => this.onBand((conn) => this.syncClockOn(conn), true),

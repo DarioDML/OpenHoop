@@ -2,6 +2,12 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
+## Unreleased
+
+### Fixes
+
+- **Live heart rate no longer needs Broadcast heart rate:** with Broadcast heart rate off, the Live heart rate card stayed on "Waiting for R-R interval" and never showed a number. When no heart rate arrives within three seconds, OpenHoop now switches the band's standard heart rate service on for as long as live runs and off again when you stop.
+
 ## 0.3.2 (2026-12-09)
 
 ### Fixes

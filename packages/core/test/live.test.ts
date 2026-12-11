@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GATT } from '@openhoop/protocol';
-import { openStore, recordHeartRate } from '../src/index';
+import { BROADCAST_SILENCE_MS, openStore, recordHeartRate } from '../src/index';
 import type { SampleRow, Store } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
 import { FakeTransport, VirtualClock } from './fakeTransport';
@@ -88,6 +88,85 @@ describe('recordHeartRate', () => {
     expect(rows[1]?.hr).toBe(64);
     expect(rows.at(-1)?.hr).toBe(81);
     expect(beats).toHaveLength(15);
+  });
+
+  describe('broadcast', () => {
+    const start = (clock: VirtualClock, transport: FakeTransport, controller: AbortController, calls: string[], failOff = false) =>
+      recordHeartRate(transport, store, {
+        deviceId,
+        signal: controller.signal,
+        clock,
+        broadcast: {
+          switchOn: async () => {
+            calls.push('on');
+          },
+          switchOff: async () => {
+            calls.push('off');
+            if (failOff) throw new Error('gone');
+          },
+        },
+      });
+
+    it('switches broadcast on when the band stays silent and off again when live stops', async () => {
+      const clock = new VirtualClock(1_800_000_000_000, true);
+      const transport = new FakeTransport();
+      const controller = new AbortController();
+      const calls: string[] = [];
+      const running = start(clock, transport, controller, calls);
+      await flush();
+      clock.advance(BROADCAST_SILENCE_MS - 1);
+      expect(calls).toEqual([]);
+      clock.advance(1);
+      await flush();
+      expect(calls).toEqual(['on']);
+      transport.notify(GATT.heartRateMeasurement, hrm(61, [990]));
+      clock.advance(1_000);
+      controller.abort();
+      expect(await running).toEqual({ seconds: 1 });
+      expect(calls).toEqual(['on', 'off']);
+    });
+
+    it('leaves broadcast alone when heart rate already arrives', async () => {
+      const clock = new VirtualClock(1_800_000_000_000, true);
+      const transport = new FakeTransport();
+      const controller = new AbortController();
+      const calls: string[] = [];
+      const running = start(clock, transport, controller, calls);
+      await flush();
+      transport.notify(GATT.heartRateMeasurement, hrm(58, []));
+      clock.advance(BROADCAST_SILENCE_MS * 3);
+      controller.abort();
+      await running;
+      expect(calls).toEqual([]);
+    });
+
+    it('does not touch broadcast when live stops before the band had time to answer', async () => {
+      const clock = new VirtualClock(1_800_000_000_000, true);
+      const transport = new FakeTransport();
+      const controller = new AbortController();
+      const calls: string[] = [];
+      const running = start(clock, transport, controller, calls);
+      await flush();
+      clock.advance(BROADCAST_SILENCE_MS - 1);
+      controller.abort();
+      await running;
+      clock.advance(BROADCAST_SILENCE_MS);
+      expect(calls).toEqual([]);
+    });
+
+    it('still ends cleanly when switching broadcast off fails', async () => {
+      const clock = new VirtualClock(1_800_000_000_000, true);
+      const transport = new FakeTransport();
+      const controller = new AbortController();
+      const calls: string[] = [];
+      const running = start(clock, transport, controller, calls, true);
+      await flush();
+      clock.advance(BROADCAST_SILENCE_MS);
+      await flush();
+      controller.abort();
+      expect(await running).toEqual({ seconds: 0 });
+      expect(calls).toEqual(['on', 'off']);
+    });
   });
 
   it('returns at once when the signal is already aborted', async () => {
