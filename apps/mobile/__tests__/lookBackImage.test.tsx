@@ -280,11 +280,25 @@ describe('image screen', () => {
     expect(screen.getByTestId('year-image-kicker')).toHaveTextContent('Mijn 2026, gemeten');
   });
 
-  it('has nothing to make before the story exists', async () => {
-    mockParams = { year: '2031' };
+  it.each([
+    ['a year without a story', { year: '1900' }, 'There is no story for 1900 yet.'],
+    ['no year, falling back to a year without a story', {}, 'There is no story for 2027 yet.'],
+    ['a year that is not a number', { year: 'abc' }, 'There is no story for 2027 yet.'],
+  ])('says so, with no controls, for %s', async (_name, params, line) => {
+    mockParams = params;
     await open();
+    expect(screen.getByTestId('image-none')).toHaveTextContent(line);
     expect(screen.queryByTestId('year-image')).toBeNull();
     expect(screen.queryByTestId('image-share')).toBeNull();
+    expect(screen.queryByTestId('image-save')).toBeNull();
+    expect(screen.queryByTestId('image-dials')).toBeNull();
+    expect(screen.queryByTestId('image-format')).toBeNull();
+  });
+
+  it('says so in Dutch', async () => {
+    mockParams = { year: '1900' };
+    await open('nl');
+    expect(screen.getByTestId('image-none')).toHaveTextContent('Er is nog geen verhaal voor 1900.');
   });
 });
 

@@ -201,6 +201,7 @@
   "lookBack.page.laterOne": "1 day measured so far. Ready on {date}.",
   "lookBack.page.tooFewOne": "1 day measured. A story needs at least {min}.",
   "lookBack.page.final": "{days} days measured. Final since {final}.",
+  "lookBack.image.none": "There is no story for {year} yet.",
   "lookBack.image.title": "Make an image",
   "lookBack.image.format.story": "Story",
   "lookBack.image.format.square": "Square",

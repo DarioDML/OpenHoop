@@ -158,6 +158,16 @@ export default function LookBackImageScreen(): ReactElement | null {
   const today = useMemo(() => todayIso(new Date()), []);
   const year = yearOf(params.year, today);
   const story = useMemo(() => (input === null ? null : buildYearStory(input, year, today)), [input, year, today]);
-  if (story === null) return <Screen tint="load" testID="looking-back-image" header={<TopBar title={t('lookBack.image.title')} />}>{null}</Screen>;
+  if (story === null) {
+    return (
+      <Screen tint="load" testID="looking-back-image" header={<TopBar title={t('lookBack.image.title')} />}>
+        {input === null ? null : (
+          <AppText variant="body" muted testID="image-none">
+            {t('lookBack.image.none', { year })}
+          </AppText>
+        )}
+      </Screen>
+    );
+  }
   return <ImageBody story={story} key={story.year} />;
 }
