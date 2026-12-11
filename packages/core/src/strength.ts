@@ -70,11 +70,22 @@ export interface StrengthSetInput {
   phase?: SetPhase;
 }
 
+export type SetSource = 'manual' | 'band';
+
+export interface DetectedSpan {
+  start: number;
+  end: number;
+}
+
 export interface StrengthSet extends StrengthSetInput {
   id: number;
   sessionId: number;
   doneAt: number;
+  source: SetSource;
+  detected: DetectedSpan | null;
 }
+
+export type SetPatch = Partial<Pick<StrengthSetInput, 'exerciseKey' | 'exerciseName' | 'muscle' | 'reps' | 'weightKg' | 'rpe'>>;
 
 export interface StrengthSessionInput {
   templateId: number | null;
@@ -91,8 +102,10 @@ export interface StrengthSession {
   startedAt: number;
   endedAt: number | null;
   sessionRpe: number | null;
+  motionCursor: number | null;
   exercises: SessionExercise[];
   sets: StrengthSet[];
+  tombstones: DetectedSpan[];
 }
 
 export interface StrengthData {
@@ -161,6 +174,10 @@ function groupBy<T>(items: readonly T[], key: (item: T) => number): Map<number, 
   return groups;
 }
 
+function spanOf(start: number | null, end: number | null): DetectedSpan | null {
+  return start === null || end === null ? null : { start, end };
+}
+
 export async function listStrengthData(driver: SqlDriver): Promise<StrengthData> {
   const exerciseRows = await driver.all<Row>('SELECT id, name, muscle, created_at FROM strength_exercises ORDER BY name COLLATE NOCASE, id');
   const customExercises = exerciseRows.map(
@@ -188,10 +205,12 @@ export async function listStrengthData(driver: SqlDriver): Promise<StrengthData>
   );
   const exercises = groupBy(sessionExerciseRows, (row) => num(row, 'session_id'));
   const setRows = await driver.all<Row>(
-    'SELECT id, session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at, phase FROM strength_sets ORDER BY session_id, id',
+    'SELECT id, session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at, phase, source, detected_start, detected_end FROM strength_sets ORDER BY session_id, id',
   );
   const sets = groupBy(setRows, (row) => num(row, 'session_id'));
-  const sessionRows = await driver.all<Row>('SELECT id, template_id, name, day, started_at, ended_at, session_rpe FROM strength_sessions ORDER BY started_at, id');
+  const tombstoneRows = await driver.all<Row>('SELECT session_id, start_band, end_band FROM strength_set_tombstones ORDER BY session_id, id');
+  const tombstones = groupBy(tombstoneRows, (row) => num(row, 'session_id'));
+  const sessionRows = await driver.all<Row>('SELECT id, template_id, name, day, started_at, ended_at, session_rpe, motion_cursor FROM strength_sessions ORDER BY started_at, id');
   const sessions = sessionRows.map((row): StrengthSession => {
     const id = num(row, 'id');
     return {
@@ -202,6 +221,7 @@ export async function listStrengthData(driver: SqlDriver): Promise<StrengthData>
       startedAt: num(row, 'started_at'),
       endedAt: nullableNum(row, 'ended_at'),
       sessionRpe: nullableNum(row, 'session_rpe'),
+      motionCursor: nullableNum(row, 'motion_cursor'),
       exercises: (exercises.get(id) ?? []).map((exerciseRow) => ({
         ...plannedOf(exerciseRow),
         id: num(exerciseRow, 'id'),
@@ -219,7 +239,10 @@ export async function listStrengthData(driver: SqlDriver): Promise<StrengthData>
         rpe: nullableNum(setRow, 'rpe'),
         doneAt: num(setRow, 'done_at'),
         phase: phaseOf(setRow.phase),
+        source: setRow.source === 'band' ? 'band' : 'manual',
+        detected: spanOf(nullableNum(setRow, 'detected_start'), nullableNum(setRow, 'detected_end')),
       })),
+      tombstones: (tombstones.get(id) ?? []).map((t) => ({ start: num(t, 'start_band'), end: num(t, 'end_band') })),
     };
   });
 
@@ -314,8 +337,44 @@ export async function addStrengthSet(driver: SqlDriver, sessionId: number, input
       'INSERT INTO strength_sets (session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at, phase) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [sessionId, input.exerciseKey, input.exerciseName, input.muscle, input.reps, input.weightKg, input.rpe, nowS, phase],
     );
-    return { ...input, id: result.lastInsertRowid, sessionId, doneAt: nowS, phase };
+    return { ...input, id: result.lastInsertRowid, sessionId, doneAt: nowS, phase, source: 'manual', detected: null };
   });
+}
+
+export async function addBandSet(driver: SqlDriver, sessionId: number, input: StrengthSetInput, detected: DetectedSpan, doneAt: number): Promise<StrengthSet | null> {
+  return driver.transaction(async (tx) => {
+    const session = await tx.all<Row>('SELECT id FROM strength_sessions WHERE id = ? AND ended_at IS NULL', [sessionId]);
+    if (session.length === 0) return null;
+    const phase = phaseOf(input.phase);
+    const result = await tx.run(
+      `INSERT INTO strength_sets (session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at, phase, source, detected_start, detected_end)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'band', ?, ?)`,
+      [sessionId, input.exerciseKey, input.exerciseName, input.muscle, input.reps, input.weightKg, input.rpe, doneAt, phase, detected.start, detected.end],
+    );
+    return { ...input, id: result.lastInsertRowid, sessionId, doneAt, phase, source: 'band', detected };
+  });
+}
+
+const PATCH_COLUMNS: Readonly<Record<keyof SetPatch, string>> = {
+  exerciseKey: 'exercise_key',
+  exerciseName: 'exercise_name',
+  muscle: 'muscle',
+  reps: 'reps',
+  weightKg: 'weight_kg',
+  rpe: 'rpe',
+};
+
+export async function updateStrengthSet(driver: SqlDriver, id: number, patch: SetPatch): Promise<boolean> {
+  if (patch.muscle !== undefined && !isMuscleGroup(patch.muscle)) throw new Error(INVALID);
+  const keys = (Object.keys(PATCH_COLUMNS) as (keyof SetPatch)[]).filter((k) => patch[k] !== undefined);
+  const columns = keys.map((k) => `${PATCH_COLUMNS[k]} = ?`);
+  const values = keys.map((k) => patch[k] ?? null);
+  const result = await driver.run(`UPDATE strength_sets SET ${[...columns, "source = 'manual'"].join(', ')} WHERE id = ?`, [...values, id]);
+  return result.changes > 0;
+}
+
+export async function setMotionCursor(driver: SqlDriver, sessionId: number, cursor: number): Promise<void> {
+  await driver.run('UPDATE strength_sessions SET motion_cursor = ? WHERE id = ?', [cursor, sessionId]);
 }
 
 export async function setStrengthSetPhase(driver: SqlDriver, id: number, phase: SetPhase): Promise<boolean> {
@@ -325,8 +384,15 @@ export async function setStrengthSetPhase(driver: SqlDriver, id: number, phase: 
 }
 
 export async function deleteStrengthSet(driver: SqlDriver, id: number): Promise<boolean> {
-  const result = await driver.run('DELETE FROM strength_sets WHERE id = ?', [id]);
-  return result.changes > 0;
+  return driver.transaction(async (tx) => {
+    await tx.run(
+      `INSERT INTO strength_set_tombstones (session_id, start_band, end_band)
+       SELECT session_id, detected_start, detected_end FROM strength_sets WHERE id = ? AND detected_start IS NOT NULL AND detected_end IS NOT NULL`,
+      [id],
+    );
+    const result = await tx.run('DELETE FROM strength_sets WHERE id = ?', [id]);
+    return result.changes > 0;
+  });
 }
 
 export async function finishStrengthSession(driver: SqlDriver, id: number, nowS: number): Promise<boolean> {

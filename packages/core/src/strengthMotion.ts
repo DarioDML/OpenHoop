@@ -1,4 +1,4 @@
-import { DEFAULT_ORIENTATION, STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, normalizeMotionSecond, wristMovementG } from '@openhoop/analytics';
+import { ALGO, DEFAULT_ORIENTATION, STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, normalizeMotionSecond, wristMovementG } from '@openhoop/analytics';
 import type { Bout, MotionSecond, SensorOrientation, SetMotion } from '@openhoop/analytics';
 import { GYRO_INVALID } from '@openhoop/protocol';
 import type { ImuSecond } from './signals';
@@ -14,8 +14,11 @@ const ECG_MIN_COVERAGE = 0.5;
 
 export type SetMotionStatus = SetMotion['status'] | 'unmatched';
 
+export type MotionConfidence = 'high' | 'low';
+
 export type SetMotionRow = Omit<SetMotion, 'status' | 'reps'> & {
   setId: number;
+  confidence: MotionConfidence | null;
   status: SetMotionStatus;
   repsDetected: number | null;
   factor: number;
@@ -39,6 +42,7 @@ function hasMotion(seconds: readonly MotionSecond[], from: number, to: number): 
 function rowOf(set: StrengthSet, status: SetMotionStatus, motion: SetMotion | null): SetMotionRow {
   return {
     setId: set.id,
+    confidence: null,
     status,
     repsDetected: motion?.reps ?? null,
     tutS: motion?.tutS ?? null,
@@ -67,7 +71,7 @@ export async function computeSessionMotion(
   offsetS: number,
   orientation: SensorOrientation = DEFAULT_ORIENTATION,
 ): Promise<SetMotionRow[]> {
-  const sets = [...session.sets].sort((a, b) => a.doneAt - b.doneAt || a.id - b.id);
+  const sets = session.sets.filter((s) => s.detected === null).sort((a, b) => a.doneAt - b.doneAt || a.id - b.id);
   const lastSet = sets[sets.length - 1];
   if (lastSet === undefined) return [];
   const startBand = session.startedAt + offsetS;
@@ -111,11 +115,11 @@ export async function computeSessionMotion(
 }
 
 function rowFromDb(row: Record<string, SqlValue>): SetMotionRow | null {
-  const { set_id: setId, status, reps_detected: reps, tut_s: tut, tempo_s: tempo, velocity_loss: loss, coverage, factor, algo } = row;
+  const { set_id: setId, status, reps_detected: reps, tut_s: tut, tempo_s: tempo, velocity_loss: loss, coverage, factor, algo, confidence } = row;
   if (typeof setId !== 'number' || typeof coverage !== 'number' || typeof factor !== 'number' || typeof algo !== 'string') return null;
   if (status !== 'readable' && status !== 'unreadable' && status !== 'none' && status !== 'unmatched') return null;
   const n = (v: SqlValue | undefined): number | null => (typeof v === 'number' ? v : null);
-  return { setId, status, repsDetected: n(reps), tutS: n(tut), tempoS: n(tempo), intensityDrop: n(loss), coverage, factor, algo };
+  return { setId, confidence: confidence === 'high' || confidence === 'low' ? confidence : null, status, repsDetected: n(reps), tutS: n(tut), tempoS: n(tempo), intensityDrop: n(loss), coverage, factor, algo };
 }
 
 export async function listSetMotion(driver: SqlDriver, sessionIds: readonly number[]): Promise<Map<number, SetMotionRow>> {
@@ -139,7 +143,7 @@ export async function sessionsNeedingMotion(driver: SqlDriver, fromBand: number,
        AND COALESCE((SELECT MAX(done_at) FROM strength_sets WHERE session_id = s.id), s.started_at) + ? + ? >= ?
        AND EXISTS (
          SELECT 1 FROM strength_sets st LEFT JOIN strength_set_motion m ON m.set_id = st.id
-         WHERE st.session_id = s.id AND (m.status IS NULL OR m.status != 'readable')
+         WHERE st.session_id = s.id AND st.detected_start IS NULL AND (m.status IS NULL OR m.status != 'readable')
        )
      ORDER BY s.started_at`,
     [offsetS, STRENGTH_MOTION.searchS, toBand, offsetS, DONE_PAD_S, fromBand],
@@ -149,8 +153,8 @@ export async function sessionsNeedingMotion(driver: SqlDriver, fromBand: number,
 
 export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, offsetS: number, orientation: SensorOrientation = DEFAULT_ORIENTATION): Promise<number> {
   const rows = await driver.all<{ id: number }>(
-    `SELECT DISTINCT st.session_id AS id FROM strength_set_motion m JOIN strength_sets st ON st.id = m.set_id WHERE m.algo != ? ORDER BY st.session_id`,
-    [STRENGTH_MOTION.algo],
+    `SELECT DISTINCT st.session_id AS id FROM strength_set_motion m JOIN strength_sets st ON st.id = m.set_id WHERE m.algo NOT IN (?, ?) AND st.detected_start IS NULL ORDER BY st.session_id`,
+    [STRENGTH_MOTION.algo, ALGO.autoSets],
   );
   if (rows.length === 0) return 0;
   const ids = new Set(rows.map((r) => r.id));

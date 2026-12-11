@@ -340,11 +340,11 @@ describe('strength sessions in the day list', () => {
     day,
     startedAt,
     endedAt,
-    sessionRpe: null,
+    sessionRpe: null, motionCursor: null, tombstones: [],
     exercises: [],
     sets: [
-      { id: id * 10, sessionId: id, doneAt: startedAt + 60, exerciseKey: 'lib:bench', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null },
-      { id: id * 10 + 1, sessionId: id, doneAt: startedAt + 120, exerciseKey: 'lib:bench', exerciseName: 'Bench press', muscle: 'chest', reps: 6, weightKg: 70, rpe: null },
+      { id: id * 10, sessionId: id, doneAt: startedAt + 60, exerciseKey: 'lib:bench', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null, source: 'manual', detected: null },
+      { id: id * 10 + 1, sessionId: id, doneAt: startedAt + 120, exerciseKey: 'lib:bench', exerciseName: 'Bench press', muscle: 'chest', reps: 6, weightKg: 70, rpe: null, source: 'manual', detected: null },
     ],
   });
 
@@ -367,7 +367,7 @@ describe('strength sessions in the day list', () => {
 });
 
 describe('a band workout during a strength session', () => {
-  const lifting = (start: number, end: number): StrengthSession => ({ id: 8, templateId: null, name: 'Legs', day: lastDay().day, startedAt: start, endedAt: end, sessionRpe: null, exercises: [], sets: [] });
+  const lifting = (start: number, end: number): StrengthSession => ({ id: 8, templateId: null, name: 'Legs', day: lastDay().day, startedAt: start, endedAt: end, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets: [] });
 
   it('is tagged as the same session when it overlaps by half or more, and counted once', () => {
     const day = dayWithWorkout();

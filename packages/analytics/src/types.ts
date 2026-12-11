@@ -55,6 +55,7 @@ export const ALGO = {
   stress: 'stress.hr-hrv-z5m@2',
   stages: 'stages.nn-hmm30s@2',
   strengthMotion: 'strength.motion@2',
+  autoSets: 'strength.motion@3',
   ecgMovement: 'ecg.movement-p75@1',
   hrvTrend: 'hrv.trend7d@1',
   offNight: 'flags.off-night@1',

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { View } from 'react-native';
+import type { StrengthSet } from '@openhoop/core';
+import { Pressable, View } from 'react-native';
 
 import { singleParam } from '@/data/dailyDerived';
 import { useAppData } from '@/data/context';
@@ -12,6 +13,7 @@ import {
   exerciseVolumes,
   finishedSessions,
   formatClockTimer,
+  groupExercises,
   heartRateStats,
   muscleIntensity,
   muscleLoad,
@@ -40,6 +42,7 @@ import { ReportShareSheet } from '@/ui/plan/ReportShareSheet';
 import { Section } from '@/ui/Section';
 import { MuscleFigure } from '@/ui/strength/MuscleFigure';
 import { MuscleLoadRows, StrengthPage, loadReasonKey, useStrengthLabels } from '@/ui/strength/parts';
+import { BandMark, SetEditSheet } from '@/ui/strength/SetEditSheet';
 import { referenceKey, useLoadReference } from '@/ui/strength/useSessionLoads';
 import { IconButton, goBack } from '@/ui/TopBar';
 import { spacing, useTheme } from '@/ui/theme';
@@ -63,6 +66,7 @@ export default function StrengthSummaryScreen() {
   const [load, setLoad] = useState<SessionLoad | undefined>(undefined);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [editing, setEditing] = useState<{ set: StrengthSet; n: number } | null>(null);
 
   const sessionId = session?.id ?? null;
   const startedAt = session?.startedAt ?? 0;
@@ -318,6 +322,60 @@ export default function StrengthSummaryScreen() {
           );
         })}
       </Section>
+
+      {session.sets.some((set) => set.detected !== null) ? (
+        <Section title={t('strength.summary.sets')}>
+          <Card testID="summary-set-list" style={{ gap: 0 }}>
+            {session.sets.map((set, i) => {
+              const n = session.sets.slice(0, i + 1).filter((other) => other.exerciseKey === set.exerciseKey).length;
+              const name = labels.nameOf(set.exerciseKey, set.exerciseName);
+              const line = t('strength.live.setLine', { n, reps: set.reps, weight: labels.weightText(set.weightKg) });
+              return (
+                <Pressable
+                  key={set.id}
+                  testID={`summary-set-edit-${set.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${name}, ${line}`}
+                  accessibilityHint={t('strength.set.edit', { n })}
+                  onPress={() => setEditing({ set, n })}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <AppText variant="body" numberOfLines={2}>
+                      {name}
+                    </AppText>
+                    <AppText variant="label" muted numeric>
+                      {line}
+                    </AppText>
+                  </View>
+                  {set.source === 'band' ? <BandMark id={set.id} low={motion.sets[set.id]?.confidence === 'low'} /> : null}
+                  <Icon name="edit" color={colors.textMuted} size={16} />
+                </Pressable>
+              );
+            })}
+          </Card>
+        </Section>
+      ) : null}
+      {editing === null ? null : (
+        <SetEditSheet
+          set={editing.set}
+          n={editing.n}
+          exercises={groupExercises(session.exercises).flatMap((group) => {
+            const first = group.items[0];
+            return first === undefined ? [] : [{ key: group.exerciseKey, name: labels.nameOf(first.exerciseKey, first.exerciseName), muscle: first.muscle, custom: false }];
+          })}
+          onSave={(patch) => {
+            const id = editing.set.id;
+            setEditing(null);
+            void strengthActions.updateSet(id, patch);
+          }}
+          onDelete={() => {
+            const id = editing.set.id;
+            setEditing(null);
+            void strengthActions.removeSet(id);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
 
       <Button label={t('strength.summary.trends')} variant="secondary" icon="trends" onPress={() => router.push('/strength/trends')} testID="summary-trends" />
       {confirmDelete ? (

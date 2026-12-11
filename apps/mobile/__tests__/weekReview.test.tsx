@@ -139,7 +139,7 @@ describe('Week review, Week range', () => {
 
   it('counts the same goals in the plan tile as in the header for a past week without its Sunday', async () => {
     const start = Date.UTC(2026, 10, 22, 10) / 1000;
-    const session: StrengthSession = { id: 1, templateId: null, name: 'Legs', day: LAST_SUNDAY, startedAt: start, endedAt: start + 95 * 60, sessionRpe: null, exercises: [], sets: [] };
+    const session: StrengthSession = { id: 1, templateId: null, name: 'Legs', day: LAST_SUNDAY, startedAt: start, endedAt: start + 95 * 60, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets: [] };
     const noSunday = days.filter((d) => d.day !== LAST_SUNDAY);
     const strength = { customExercises: [], templates: [], sessions: [session] };
     const met = pastWeek({ days: noSunday, sessions: [session] }).met;

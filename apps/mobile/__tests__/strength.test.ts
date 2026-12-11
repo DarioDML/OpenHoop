@@ -51,12 +51,14 @@ function set(overrides: Partial<StrengthSet> & Pick<StrengthSet, 'exerciseKey' |
     muscle: 'chest',
     rpe: null,
     doneAt: 0,
+    source: 'manual',
+    detected: null,
     ...overrides,
   };
 }
 
 function session(id: number, day: string, sets: StrengthSet[], endedAt: number | null = id * 100 + 60): StrengthSession {
-  return { id, templateId: null, name: `S${id}`, day, startedAt: id * 100, endedAt, sessionRpe: null, exercises: [], sets: sets.map((entry) => ({ ...entry, sessionId: id })) };
+  return { id, templateId: null, name: `S${id}`, day, startedAt: id * 100, endedAt, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets: sets.map((entry) => ({ ...entry, sessionId: id })) };
 }
 
 describe('library', () => {

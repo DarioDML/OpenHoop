@@ -1,7 +1,7 @@
 import type { Interval, ZoneFloors } from '@openhoop/analytics';
 import type { Wrist } from '@openhoop/protocol';
 import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, MergeProblem, SetAsideItem, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
-import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SetPhase, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
+import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SetPatch, SetPhase, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, VendorData, WorkoutRecord } from '@openhoop/core';
 
 import type { BackgroundSyncActions, BackgroundSyncView } from '@/data/backgroundSync/view';
 import type { BackupActions, BackupView } from '@/data/backup/state';
@@ -199,6 +199,7 @@ export interface StrengthActions {
   addSessionExercise(sessionId: number, exercise: PlannedExercise): Promise<boolean>;
   removeSessionExercise(id: number): Promise<boolean>;
   logSet(sessionId: number, input: StrengthSetInput): Promise<boolean>;
+  updateSet(id: number, patch: SetPatch): Promise<boolean>;
   removeSet(id: number): Promise<boolean>;
   setSetPhase(id: number, phase: SetPhase): Promise<boolean>;
   finishSession(id: number): Promise<boolean>;
@@ -276,16 +277,20 @@ export interface SetMotionView {
   tempoS: number | null;
   intensityDrop: number | null;
   factor: number;
+  confidence: 'high' | 'low' | null;
 }
 
 export interface MotionState {
   highRate: boolean;
+  autoSets: boolean;
   bandRecording: boolean;
   sets: Readonly<Record<number, SetMotionView>>;
 }
 
 export interface MotionActions {
   setHighRate(on: boolean): Promise<boolean>;
+  setAutoSets(on: boolean): Promise<boolean>;
+  detectSets(): Promise<number>;
   setBandRecording(on: boolean): Promise<boolean>;
   liveReps(): Promise<number | null>;
   resumeStream(): Promise<void>;

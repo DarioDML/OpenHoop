@@ -53,7 +53,7 @@ function at(ago: number, hour: number): number {
 
 function session(id: number, ago: number, minutes: number, hour = 10): StrengthSession {
   const startedAt = at(ago, hour);
-  return { id, templateId: null, name: 'Push', day: addDays(today, -ago), startedAt, endedAt: startedAt + minutes * 60, sessionRpe: null, exercises: [], sets: [] };
+  return { id, templateId: null, name: 'Push', day: addDays(today, -ago), startedAt, endedAt: startedAt + minutes * 60, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets: [] };
 }
 
 function workout(id: number, ago: number, minutes: number, over: Partial<ActivityRow> = {}): ActivityRow {

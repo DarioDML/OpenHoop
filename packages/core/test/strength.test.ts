@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  addBandSet,
   addStrengthSessionExercise,
   addStrengthSet,
   deleteCustomExercise,
@@ -16,8 +17,10 @@ import {
   isSetPhase,
   phaseOf,
   setSessionRpe,
+  setMotionCursor,
   setStrengthSetPhase,
   startStrengthSession,
+  updateStrengthSet,
 } from '../src/index';
 import type { MuscleGroup, PlannedExercise, SqlDriver, StrengthSetInput } from '../src/index';
 import { migrate } from '../src/store/migrations';
@@ -204,5 +207,71 @@ describe('strength storage', () => {
     expect(await rating()).toBe(10);
     await setSessionRpe(driver, id, null);
     expect(await rating()).toBeNull();
+  });
+});
+
+describe('band-found sets', () => {
+  let driver: SqlDriver;
+  let sessionId: number;
+
+  beforeEach(async () => {
+    driver = openStrictDriver();
+    await openStore(driver);
+    sessionId = await startStrengthSession(driver, { templateId: null, name: 'Test', day: '2000-01-03', exercises: [SQUAT] }, 1000);
+  });
+
+  async function onlySession() {
+    const [session] = (await listStrengthData(driver)).sessions;
+    if (session === undefined) throw new Error('no session');
+    return session;
+  }
+
+  it('reads old sets as manual without a detected span', async () => {
+    await addStrengthSet(driver, sessionId, SET, 1100);
+    const [set] = (await onlySession()).sets;
+    expect(set).toMatchObject({ source: 'manual', detected: null });
+  });
+
+  it('stores a band set with its span', async () => {
+    const added = await addBandSet(driver, sessionId, SET, { start: 1050, end: 1070.5 }, 1071);
+    expect(added).not.toBeNull();
+    const [set] = (await onlySession()).sets;
+    expect(set).toMatchObject({ source: 'band', detected: { start: 1050, end: 1070.5 }, doneAt: 1071, reps: 5 });
+  });
+
+  it('turns an edited band set into a manual one and keeps its span', async () => {
+    const added = await addBandSet(driver, sessionId, SET, { start: 1050, end: 1070 }, 1070);
+    expect(await updateStrengthSet(driver, added?.id ?? 0, { reps: 6 })).toBe(true);
+    const [set] = (await onlySession()).sets;
+    expect(set).toMatchObject({ reps: 6, source: 'manual', detected: { start: 1050, end: 1070 } });
+  });
+
+  it('rejects an edit with zero reps', async () => {
+    const added = await addBandSet(driver, sessionId, SET, { start: 1050, end: 1070 }, 1070);
+    await expect(updateStrengthSet(driver, added?.id ?? 0, { reps: 0 })).rejects.toThrow();
+  });
+
+  it('leaves a tombstone when a band set is deleted', async () => {
+    const added = await addBandSet(driver, sessionId, SET, { start: 1050, end: 1070 }, 1070);
+    await deleteStrengthSet(driver, added?.id ?? 0);
+    expect((await onlySession()).tombstones).toEqual([{ start: 1050, end: 1070 }]);
+  });
+
+  it('leaves no tombstone for a manual set', async () => {
+    const added = await addStrengthSet(driver, sessionId, SET, 1100);
+    await deleteStrengthSet(driver, added?.id ?? 0);
+    expect((await onlySession()).tombstones).toEqual([]);
+  });
+
+  it('stores the motion cursor', async () => {
+    expect((await onlySession()).motionCursor).toBeNull();
+    await setMotionCursor(driver, sessionId, 1234.5);
+    expect((await onlySession()).motionCursor).toBe(1234.5);
+  });
+
+  it('adds no band set to a finished session', async () => {
+    await addStrengthSet(driver, sessionId, SET, 1100);
+    await finishStrengthSession(driver, sessionId, 1200);
+    expect(await addBandSet(driver, sessionId, SET, { start: 1150, end: 1170 }, 1170)).toBeNull();
   });
 });

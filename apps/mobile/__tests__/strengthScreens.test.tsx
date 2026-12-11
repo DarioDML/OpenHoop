@@ -2,7 +2,7 @@ import type { StrengthData, StrengthSession, StrengthSet, StrengthTemplate } fro
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import type { ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { defaultCoachPrefs } from '@/coach/prefs';
@@ -85,11 +85,11 @@ const NOW_S = Math.floor(FIXTURE_NOW.getTime() / 1000);
 let nextId = 1;
 
 function set(session: number, key: string, name: string, muscle: StrengthSet['muscle'], reps: number, weightKg: number, rpe: number | null = null): StrengthSet {
-  return { id: nextId++, sessionId: session, exerciseKey: key, exerciseName: name, muscle, reps, weightKg, rpe, doneAt: NOW_S };
+  return { id: nextId++, sessionId: session, exerciseKey: key, exerciseName: name, muscle, reps, weightKg, rpe, doneAt: NOW_S, source: 'manual', detected: null };
 }
 
 function finished(id: number, day: string, startedAt: number, sets: StrengthSet[], name = `Push ${id}`): StrengthSession {
-  return { id, templateId: null, name, day, startedAt, endedAt: startedAt + 3_000, sessionRpe: null, exercises: [], sets };
+  return { id, templateId: null, name, day, startedAt, endedAt: startedAt + 3_000, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets };
 }
 
 const DAY_1 = finished(1, '2026-11-18', NOW_S - 7 * 86_400, [
@@ -534,20 +534,21 @@ describe('workout builder with the coach', () => {
 });
 
 describe('motion during a session', () => {
-  const benchSet: StrengthSet = { id: 901, sessionId: 4, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null, doneAt: NOW_S - 60 };
+  const benchSet: StrengthSet = { id: 901, sessionId: 4, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 8, weightKg: 60, rpe: null, doneAt: NOW_S - 60, source: 'manual', detected: null };
   const running: StrengthSession = {
     id: 4,
     templateId: 7,
     name: 'Push day',
     day: '2026-11-25',
     startedAt: NOW_S - 300,
-    endedAt: null, sessionRpe: null,
+    endedAt: null, sessionRpe: null, motionCursor: null, tombstones: [],
     exercises: [{ id: 12, sessionId: 4, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
     sets: [benchSet],
   };
-  const readable = { status: 'readable' as const, repsDetected: 8, tutS: 21, tempoS: 2.6, intensityDrop: 0.1, factor: 1.08 };
-  const motionOn = (sets: Record<number, typeof readable | { status: 'unreadable' | 'unmatched' | 'none'; repsDetected: null; tutS: null; tempoS: null; intensityDrop: null; factor: number }>) => ({
+  const readable = { status: 'readable' as const, repsDetected: 8, tutS: 21, tempoS: 2.6, intensityDrop: 0.1, factor: 1.08, confidence: null };
+  const motionOn = (sets: Record<number, typeof readable | { status: 'unreadable' | 'unmatched' | 'none'; repsDetected: null; tutS: null; tempoS: null; intensityDrop: null; factor: number; confidence: null }>) => ({
     highRate: true,
+    autoSets: false,
     bandRecording: false,
     sets,
   });
@@ -567,7 +568,7 @@ describe('motion during a session', () => {
   });
 
   it('says when motion could not be read or matched', async () => {
-    const unreadable = { status: 'unreadable' as const, repsDetected: null, tutS: null, tempoS: null, intensityDrop: null, factor: 1 };
+    const unreadable = { status: 'unreadable' as const, repsDetected: null, tutS: null, tempoS: null, intensityDrop: null, factor: 1, confidence: null };
     const view = await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: motionOn({ 901: unreadable }) })));
     expect(screen.getByText('Motion not readable for this exercise')).toBeTruthy();
     await view.unmount();
@@ -619,7 +620,7 @@ describe('motion during a session', () => {
       exercises: [{ id: 13, sessionId: 4, position: 0, exerciseKey: 'lib:leg_press', exerciseName: 'Leg press', muscle: 'quads', sets: 3, reps: 10, weightKg: 120 }],
       sets: [{ ...benchSet, id: 902, exerciseKey: 'lib:leg_press', exerciseName: 'Leg press', muscle: 'quads' }],
     };
-    const unreadable = { status: 'unreadable' as const, repsDetected: null, tutS: null, tempoS: null, intensityDrop: null, factor: 1 };
+    const unreadable = { status: 'unreadable' as const, repsDetected: null, tutS: null, tempoS: null, intensityDrop: null, factor: 1, confidence: null };
     await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [press] }), actions(), { motion: motionOn({ 902: unreadable }) })));
     expect(screen.queryByText('Motion not readable for this exercise')).toBeNull();
     expect(screen.queryByTestId('live-set-motion-902')).toBeNull();
@@ -649,6 +650,85 @@ describe('motion during a session', () => {
   });
 });
 
+describe('automatic sets on the live screen', () => {
+  const bandSet: StrengthSet = { id: 902, sessionId: 4, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 5, weightKg: 60, rpe: null, doneAt: NOW_S - 30, source: 'band', detected: { start: 100, end: 115 } };
+  const running: StrengthSession = {
+    id: 4,
+    templateId: null,
+    name: 'Push day',
+    day: '2026-11-25',
+    startedAt: NOW_S - 300,
+    endedAt: null,
+    sessionRpe: null,
+    motionCursor: null,
+    tombstones: [],
+    exercises: [{ id: 12, sessionId: 4, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 5, weightKg: 60 }],
+    sets: [bandSet],
+  };
+  const autoOn = (confidence: 'high' | 'low') => ({
+    highRate: true,
+    autoSets: true,
+    bandRecording: false,
+    sets: { 902: { status: 'readable' as const, repsDetected: 5, tutS: 15, tempoS: 3, intensityDrop: 0.1, factor: 1, confidence } },
+  });
+
+  it('marks a set the band found', async () => {
+    const view = await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: autoOn('high') })));
+    expect(screen.getByLabelText('Found by the band')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId('set-band-902').props.style).borderStyle).toBe('solid');
+    await view.unmount();
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: autoOn('low') })));
+    expect(screen.getByLabelText('Found by the band, count uncertain')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId('set-band-902').props.style).borderStyle).toBe('dashed');
+  });
+
+  it('edits a set in the sheet', async () => {
+    const updateSet = jest.fn(async () => true);
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions({ updateSet }), { motion: autoOn('high') })));
+    await fireEvent.press(screen.getByTestId('live-set-edit-902'));
+    expect(screen.getByText('Edit set 1')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('set-edit-reps-more'));
+    await fireEvent.press(screen.getByTestId('set-edit-save'));
+    await waitFor(() => expect(updateSet).toHaveBeenCalledWith(902, expect.objectContaining({ reps: 6, weightKg: 60 })));
+  });
+
+  it('deletes a set from the sheet', async () => {
+    const removeSet = jest.fn(async () => true);
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions({ removeSet }), { motion: autoOn('high') })));
+    await fireEvent.press(screen.getByTestId('live-set-edit-902'));
+    await fireEvent.press(screen.getByTestId('set-edit-delete'));
+    await waitFor(() => expect(removeSet).toHaveBeenCalledWith(902));
+  });
+
+  it('lets a finished workout fix its band sets', async () => {
+    const updateSet = jest.fn(async () => true);
+    const done: StrengthSession = { ...running, endedAt: NOW_S };
+    await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [done] }), actions({ updateSet }), { motion: autoOn('high') })));
+    expect(screen.getByLabelText('Found by the band')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('summary-set-edit-902'));
+    await fireEvent.press(screen.getByTestId('set-edit-reps-less'));
+    await fireEvent.press(screen.getByTestId('set-edit-save'));
+    await waitFor(() => expect(updateSet).toHaveBeenCalledWith(902, expect.objectContaining({ reps: 4 })));
+  });
+
+  it('keeps the summary of a hand-logged workout as it was', async () => {
+    const done: StrengthSession = { ...running, endedAt: NOW_S, sets: [{ ...bandSet, source: 'manual', detected: null }] };
+    await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [done] }), actions())));
+    expect(screen.queryByTestId('summary-set-list')).toBeNull();
+    expect(screen.queryByTestId('summary-set-edit-902')).toBeNull();
+  });
+
+  it('looks for sets instead of offering a rep count', async () => {
+    const liveReps = jest.fn(async () => 7);
+    const detectSets = jest.fn(async () => 0);
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: autoOn('high'), motionActions: { ...fixtureMotionActions(), liveReps, detectSets } })));
+    await waitFor(() => expect(detectSets).toHaveBeenCalled());
+    expect(liveReps).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Band counted/)).toBeNull();
+  });
+});
+
+
 describe('live session', () => {
   const running: StrengthSession = {
     id: 3,
@@ -656,7 +736,7 @@ describe('live session', () => {
     name: 'Push day',
     day: '2026-11-25',
     startedAt: NOW_S - 125,
-    endedAt: null, sessionRpe: null,
+    endedAt: null, sessionRpe: null, motionCursor: null, tombstones: [],
     exercises: [{ id: 11, sessionId: 3, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }],
     sets: [],
   };

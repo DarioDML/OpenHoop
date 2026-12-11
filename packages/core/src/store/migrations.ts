@@ -564,7 +564,22 @@ ALTER TABLE activities ADD COLUMN merge_created INTEGER NOT NULL DEFAULT 0 CHECK
 CREATE INDEX activities_merged_into ON activities (merged_into) WHERE merged_into IS NOT NULL;
 `;
 
-export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23];
+const V24 = `
+ALTER TABLE strength_sets ADD COLUMN source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'band'));
+ALTER TABLE strength_sets ADD COLUMN detected_start REAL;
+ALTER TABLE strength_sets ADD COLUMN detected_end REAL;
+ALTER TABLE strength_sessions ADD COLUMN motion_cursor REAL;
+ALTER TABLE strength_set_motion ADD COLUMN confidence TEXT CHECK (confidence IS NULL OR confidence IN ('high', 'low'));
+CREATE TABLE strength_set_tombstones (
+  id INTEGER PRIMARY KEY,
+  session_id INTEGER NOT NULL REFERENCES strength_sessions(id) ON DELETE CASCADE,
+  start_band REAL NOT NULL,
+  end_band REAL NOT NULL CHECK (end_band >= start_band)
+);
+CREATE INDEX strength_set_tombstones_session ON strength_set_tombstones (session_id);
+`;
+
+export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

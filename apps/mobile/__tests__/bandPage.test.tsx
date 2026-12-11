@@ -290,6 +290,14 @@ describe('Band page', () => {
     expect(setHighRate).toHaveBeenCalledWith(true);
   });
 
+  it('switches automatic sets', async () => {
+    const setAutoSets = jest.fn(async () => true);
+    await render(withAppData(<BandScreen />, 'en', { motionActions: { ...fixtureMotionActions(), setAutoSets } }));
+    expect(screen.getByText('The band finds your sets and counts reps during a workout. Still being tested.')).toBeTruthy();
+    await fireEvent(screen.getByTestId('auto-sets-toggle'), 'valueChange', true);
+    expect(setAutoSets).toHaveBeenCalledWith(true);
+  });
+
   it('stores the wear location picked in the sheet', async () => {
     const updateUserData = jest.fn(async () => true);
     await render(withAppData(<BandScreen />, 'en', { updateUserData }));

@@ -442,6 +442,17 @@ export default function BandScreen() {
           <AppText variant="caption" muted>
             {t('device.motionCaption')}
           </AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }} testID="auto-sets-row">
+            <View style={{ flex: 1, gap: 3 }}>
+              <AppText variant="body" style={{ fontWeight: '500' }}>
+                {t('strength.autoSets')}
+              </AppText>
+              <AppText variant="label" muted>
+                {t('strength.autoSetsSub')}
+              </AppText>
+            </View>
+            <Toggle label={t('strength.autoSets')} value={motion.autoSets} onChange={(on) => void motionActions.setAutoSets(on)} testID="auto-sets-toggle" />
+          </View>
         </View>
         <ListRow
           title={t('device.wear.title')}

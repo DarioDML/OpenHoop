@@ -28,6 +28,7 @@ export function fixtureStrengthActions(): StrengthActions {
     addSessionExercise: async () => true,
     removeSessionExercise: async () => true,
     logSet: async () => true,
+    updateSet: async () => true,
     removeSet: async () => true,
     setSetPhase: async () => true,
     finishSession: async () => true,
@@ -58,7 +59,7 @@ export function fixtureEcgActions(): EcgActions {
 }
 
 export function fixtureMotionActions(): MotionActions {
-  return { setHighRate: async () => true, setBandRecording: async () => true, liveReps: async () => null, resumeStream: async () => undefined };
+  return { setHighRate: async () => true, setAutoSets: async () => true, detectSets: async () => 0, setBandRecording: async () => true, liveReps: async () => null, resumeStream: async () => undefined };
 }
 
 export function fixtureRawStreams(): RawStreamActions {
@@ -142,7 +143,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     ecgWrist: 'left',
     ecgActions: fixtureEcgActions(),
     rawStreams: fixtureRawStreams(),
-    motion: { highRate: false, bandRecording: false, sets: {} },
+    motion: { highRate: false, autoSets: false, bandRecording: false, sets: {} },
     motionActions: fixtureMotionActions(),
     stopLive: noop,
     exportData: noop,

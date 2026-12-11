@@ -23,12 +23,12 @@ import { PRESETS, PRESET_IDS, presetItems, presetTemplates } from '@/data/streng
 let nextSetId = 1;
 
 function set(exerciseKey: string, reps: number, weightKg: number, muscle: StrengthSet['muscle'] = 'chest'): StrengthSet {
-  return { id: nextSetId++, sessionId: 0, exerciseKey, exerciseName: exerciseKey, muscle, reps, weightKg, rpe: null, doneAt: 0 };
+  return { id: nextSetId++, sessionId: 0, exerciseKey, exerciseName: exerciseKey, muscle, reps, weightKg, rpe: null, doneAt: 0, source: 'manual', detected: null };
 }
 
 function session(id: number, day: string, sets: StrengthSet[], minutes = 50, templateId: number | null = null): StrengthSession {
   const startedAt = id * 10_000;
-  return { id, templateId, name: `S${id}`, day, startedAt, endedAt: startedAt + minutes * 60, sessionRpe: null, exercises: [], sets: sets.map((entry) => ({ ...entry, sessionId: id })) };
+  return { id, templateId, name: `S${id}`, day, startedAt, endedAt: startedAt + minutes * 60, sessionRpe: null, motionCursor: null, tombstones: [], exercises: [], sets: sets.map((entry) => ({ ...entry, sessionId: id })) };
 }
 
 const BENCH = 'lib:bench_press';

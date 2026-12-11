@@ -4,6 +4,10 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 
 ## Unreleased
 
+### New
+
+- **Automatic sets (test setting):** with Automatic sets on (Band page, under High-rate motion), the band finds your sets during a workout, counts the reps and logs each set under your plan. Tap a logged set to change its reps, weight or exercise, or to delete it. It is still being tested, so it is off by default.
+
 ### Fixes
 
 - **Bedtime follows the alarm:** when the band alarm rings the coming morning, the sleep planner counts bedtime back from the alarm instead of your usual wake time, so moving the alarm moves the bedtime. With smart wake it counts from the end of the window, the latest the band wakes you. A wind-down reminder you set moves with the alarm too, or goes away when its new time has already passed. The bedtime on Today, in the morning brief and in the evening review follows it as well. The planner says when the bedtime follows the alarm; the earlier and later buttons still shift it. Without an alarm for the coming morning it keeps using your usual wake time.
