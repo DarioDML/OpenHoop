@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import { formatHm, formatMinutes, typicalWake } from '@/data/dailyDerived';
+import { shiftMinutes } from '@/data/alarm';
+import { formatHm, formatMinutes } from '@/data/dailyDerived';
 import { GET_BY_FRACTION, WIND_DOWN_LEAD_MIN, effectiveGoal, planScoreOf, tonightNeedS, tonightPlan, windDownAt } from '@/data/sleepDerived';
+import { usePlannerWake } from '@/data/usePlannerWake';
 import { SLEEP_GOALS, type SleepGoal } from '@/data/userData';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -32,10 +34,11 @@ export function PlannerSection({ onAlarm }: { onAlarm: (minutes: number | null) 
   const { colors } = useTheme();
   const planScore = planScoreOf(userData.weeklyPlan);
   const [goal, setGoal] = useState<SleepGoal>(() => effectiveGoal(userData.sleepGoal, planScore));
-  const [wakeShift, setWakeShift] = useState(0);
+  const [shift, setShift] = useState<{ from: number; by: number } | null>(null);
   const [wind, setWind] = useState<WindState>(null);
   const [busy, setBusy] = useState(false);
   const index = days.length - 1;
+  const base = usePlannerWake(days, index);
   const day = days[index];
   if (!day) {
     return (
@@ -49,8 +52,8 @@ export function PlannerSection({ onAlarm }: { onAlarm: (minutes: number | null) 
   }
 
   const need = tonightNeedS(days, index);
-  const typical = typicalWake(days, index);
-  const wakeOverride = typical === null ? null : (((typical.minutes + wakeShift) % 1440) + 1440) % 1440;
+  const wakeShift = shift !== null && base !== null && shift.from === base.minutes ? shift.by : 0;
+  const wakeOverride = base === null ? null : shiftMinutes(base.minutes, wakeShift);
   const tonight = tonightPlan(days, index, goal, planScore, wakeOverride);
   const plan = tonight?.bed ?? null;
   const planned = tonightPlan(days, index, 'plan', planScore);
@@ -107,9 +110,11 @@ export function PlannerSection({ onAlarm }: { onAlarm: (minutes: number | null) 
       testID={delta < 0 ? 'wake-earlier' : 'wake-later'}
       accessibilityRole="button"
       accessibilityLabel={label}
-      disabled={typical === null}
-      onPress={() => setWakeShift((v) => v + delta)}
-      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: typical === null ? 0.4 : 1 }}>
+      disabled={base === null}
+      onPress={() => {
+        if (base !== null) setShift({ from: base.minutes, by: wakeShift + delta });
+      }}
+      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: base === null ? 0.4 : 1 }}>
       <AppText variant="title">{glyph}</AppText>
     </Pressable>
   );
@@ -167,10 +172,15 @@ export function PlannerSection({ onAlarm }: { onAlarm: (minutes: number | null) 
               {stepper(t('sleepx.wakeEarlier'), -WAKE_STEP_MIN, '−')}
               {stepper(t('sleepx.wakeLater'), WAKE_STEP_MIN, '+')}
             </View>
+            {base?.fromAlarm ? (
+              <AppText variant="label" muted testID="plan-follows-alarm">
+                {t('planner.followsAlarm', { time: formatMinutes(base.minutes) })}
+              </AppText>
+            ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
               <Icon name="info" color={colors.textMuted} size={16} />
               <AppText variant="label" muted style={{ flex: 1 }} testID="plan-basis">
-                {t(countKey(plan.nights, 'sleepx.plannerBasisOne', 'sleepx.plannerBasis'), {
+                {t(base?.fromAlarm ? 'sleepx.plannerBasisAlarm' : countKey(plan.nights, 'sleepx.plannerBasisOne', 'sleepx.plannerBasis'), {
                   target: tonight === null ? '' : formatDuration(t, tonight.targetS),
                   awake: formatDuration(t, plan.awakeInBedS),
                   nights: plan.nights,

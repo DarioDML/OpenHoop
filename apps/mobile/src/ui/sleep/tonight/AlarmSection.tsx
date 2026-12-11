@@ -8,7 +8,7 @@ import { smartWakeAudit } from '@/data/smartWakeLog';
 import { useAppData } from '@/data/context';
 import { formatHm, formatMinutes } from '@/data/dailyDerived';
 import { tonightNeedS } from '@/data/sleepDerived';
-import { jetLagWakeOverrides } from '@/data/jetLag';
+import { alarmWakeOverrides } from '@/data/jetLag';
 import type { SleepGoal } from '@/data/userData';
 import { countKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
@@ -93,8 +93,8 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const nowS = Math.floor(Date.now() / 1000);
   const need = tonightNeedS(days, days.length - 1);
   const goalTier: SleepGoal = userData.sleepGoal ?? 'peak';
-  const shiftPlan = userData.jetLagShiftAlarm ? userData.jetLagPlan : null;
-  const overrides = useMemo(() => (shiftPlan === null ? [] : jetLagWakeOverrides(shiftPlan)), [shiftPlan]);
+  const { jetLagPlan, jetLagShiftAlarm } = userData;
+  const overrides = useMemo(() => alarmWakeOverrides({ jetLagPlan, jetLagShiftAlarm }), [jetLagPlan, jetLagShiftAlarm]);
 
   const save = async (): Promise<void> => {
     setSaving(true);

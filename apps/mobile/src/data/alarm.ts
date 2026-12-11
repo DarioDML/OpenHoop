@@ -156,6 +156,21 @@ export function scheduledAt(wakeAt: number, minutes: number, days: readonly numb
   return minutesOn(date, minutes, days.length === 0 ? EVERY_DAY : days, overrides) === localMinutes(wakeAt);
 }
 
+export const COMING_MORNING_S = 24 * 3600;
+
+export interface AlarmWake {
+  wakeAt: number;
+  minutes: number;
+}
+
+/** The latest the band wakes you on its next ring (the end of a smart-wake window), or null when the alarm is off or does not ring within a day. */
+export function comingAlarmWake(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): AlarmWake | null {
+  if (!plan.enabled) return null;
+  const wakeAt = nextWakeAt(plan.minutes, now, plan.days, overrides);
+  if (wakeAt - now.getTime() / 1000 > COMING_MORNING_S) return null;
+  return { wakeAt, minutes: localMinutes(wakeAt) };
+}
+
 export type AlarmTask = { kind: 'arm'; wakeAt: number } | { kind: 'cancel' } | { kind: 'none' };
 
 export function alarmTask(plan: AlarmPlan, armed: ArmedAlarm | null, now: Date, overrides: readonly WakeOverride[] = []): AlarmTask {

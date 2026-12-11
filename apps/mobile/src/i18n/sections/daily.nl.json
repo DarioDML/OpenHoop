@@ -179,6 +179,7 @@
   "sleepx.wakeEarlier": "15 minuten eerder wakker",
   "sleepx.wakeLater": "15 minuten later wakker",
   "sleepx.plannerBasis": "Gebaseerd op {target} slaap, de mediane wektijd van je laatste {nights} nachten en de {awake} die je gewoonlijk wakker in bed ligt.",
+  "sleepx.plannerBasisAlarm": "Gebaseerd op {target} slaap en de {awake} die je gewoonlijk wakker in bed ligt.",
   "sleepx.plannerBasisOne": "Gebaseerd op {target} slaap, de wektijd van je laatste nacht en de {awake} die je gewoonlijk wakker in bed ligt.",
   "sleepx.plannerNoNeed": "Je slaapbehoefte is nog niet bekend, dus er is niets om vanuit te plannen.",
   "sleepx.plannerNoWake": "Er zijn nog geen vastgelegde nachten om je gewoonlijke wektijd uit te leren.",

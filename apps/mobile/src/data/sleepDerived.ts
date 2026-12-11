@@ -3,10 +3,11 @@ import type { DayRecord, SleepPeriodRecord, StageEpochRow } from '@openhoop/core
 import { nextNightNeedInputs } from '@openhoop/core/night-need';
 import { MAIN_NIGHT_LATEST_TOD_S, ONGOING_GAP_S } from '@openhoop/core/thresholds';
 
+import { comingAlarmWake, shiftMinutes, type AlarmPlan, type WakeOverride } from './alarm';
 import { localMinutes, mainNightSpan, planBedtime, sleepEfficiency, type BedtimePlan } from './dailyDerived';
 import { mean } from './derived';
 import type { HeartRatePoint } from './types';
-import type { SleepGoal } from './userData';
+import type { SleepGoal, UserData } from './userData';
 import type { WeeklyPlan } from './weeklyPlan';
 
 export type ContributorStatus = 'optimal' | 'sufficient' | 'poor';
@@ -448,4 +449,30 @@ export function windDownAt(bedMinutes: number, now: Date, leadMin = WIND_DOWN_LE
     return at > now.getTime() ? at : null;
   }
   return null;
+}
+
+export interface PlannerWake {
+  minutes: number;
+  fromAlarm: boolean;
+}
+
+/** The wake time tonight's plan counts back from: the band alarm when it rings the coming morning, else the usual wake time. */
+export function plannerWake(usual: number | null, plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): PlannerWake | null {
+  const alarm = comingAlarmWake(plan, now, overrides);
+  if (alarm !== null) return { minutes: alarm.minutes, fromAlarm: true };
+  return usual === null ? null : { minutes: usual, fromAlarm: false };
+}
+
+type WindDown = NonNullable<UserData['windDown']>;
+
+/**
+ * Moves a reminder still to come by the change in the coming wake time, so it keeps its place before the new bedtime.
+ * Null when the moved reminder is already past; the same object when nothing moves.
+ */
+export function followWakeChange(windDown: WindDown | null, before: number | null, after: number | null, now: Date): WindDown | null {
+  if (windDown === null || before === null || after === null || windDown.at <= now.getTime()) return windDown;
+  const delta = ((((after - before) % 1440) + 2160) % 1440) - 720;
+  if (delta === 0) return windDown;
+  const at = windDown.at + delta * 60_000;
+  return at > now.getTime() ? { at, bed: shiftMinutes(windDown.bed, delta) } : null;
 }

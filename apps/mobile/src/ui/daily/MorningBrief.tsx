@@ -2,6 +2,7 @@ import type { DayRecord } from '@openhoop/core';
 import { useState, type ReactNode } from 'react';
 
 import { useAppData } from '@/data/context';
+import { usePlannerWake } from '@/data/usePlannerWake';
 import { visibleReadiness } from '@/data/derived';
 import { eventStatus } from '@/data/event';
 import { feelingFirst, type FeelingFirst } from '@/data/feelingFirst';
@@ -50,6 +51,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
   const { colors } = useTheme();
   const [why, setWhy] = useState<FeelingFirst | null>(null);
   const index = days.length - 1;
+  const wake = usePlannerWake(days, index);
   const day = days[index];
   if (!day) return <NoDataPage title={t('home.brief')} body={t('empty.body')} testID="brief-none" />;
 
@@ -88,7 +90,7 @@ export function MorningBrief({ switcher }: { switcher?: ReactNode }) {
   ];
   const heading = userData.name ? t('home.goodMorningName', { name: userData.name }) : t('home.goodMorning');
   const countdown = eventStatus(userData.event, todayIso(new Date()));
-  const plan = morningPlan(t, language, days, index, userData, userData.journalQuestions, loadTargetsHidden(userData.pregnancyPrefs, cycle), countdown, hidden);
+  const plan = morningPlan(t, language, days, index, userData, userData.journalQuestions, loadTargetsHidden(userData.pregnancyPrefs, cycle), countdown, hidden, wake?.minutes ?? null);
 
   return (
     <BriefShell switcher={switcher} testID="morning-brief" title={t('home.brief')} tint="community" icon="sun" iconColor={colors.gold} heading={heading} sub={<StatChips stats={stats} />}>

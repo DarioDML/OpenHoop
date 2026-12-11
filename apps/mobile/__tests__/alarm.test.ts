@@ -4,6 +4,7 @@ import {
   scheduledAt,
   toggleDay,
   alarmTask,
+  comingAlarmWake,
   confirmedAlarm,
   nextWakeAt,
   followingWakeAt,
@@ -157,5 +158,33 @@ describe('repeat days and overrides', () => {
     expect(toggleDay([1, 2], 2)).toEqual([1]);
     expect(toggleDay([1], 1)).toEqual([1]);
     expect(toggleDay([5, 1], 0)).toEqual([0, 1, 5]);
+  });
+});
+
+describe('comingAlarmWake', () => {
+  const thursdayEvening = local(26, 22, 0);
+
+  it('is null while the alarm is off', () => {
+    expect(comingAlarmWake({ ...PLAN, enabled: false }, thursdayEvening)).toBeNull();
+  });
+
+  it('gives the next ring when it falls in the coming day', () => {
+    expect(comingAlarmWake(PLAN, thursdayEvening)).toEqual({ wakeAt: unix(local(27, 7, 0)), minutes: 420 });
+  });
+
+  it('uses the end of a smart-wake window, the latest the band wakes you', () => {
+    for (const mode of ['window', 'goal'] as const) {
+      expect(comingAlarmWake({ ...PLAN, mode, windowMin: 30, minutes: 6 * 60 + 45 }, thursdayEvening)?.minutes).toBe(405);
+    }
+  });
+
+  it('is null when the alarm skips the coming day', () => {
+    const weekdays = { ...PLAN, days: [1, 2, 3, 4, 5] };
+    expect(comingAlarmWake(weekdays, local(27, 22, 0))).toBeNull();
+    expect(comingAlarmWake(weekdays, local(29, 22, 0))?.minutes).toBe(420);
+  });
+
+  it('follows a wake-day override', () => {
+    expect(comingAlarmWake(PLAN, thursdayEvening, [{ date: '2026-11-27', minutes: 330 }])?.minutes).toBe(330);
   });
 });
