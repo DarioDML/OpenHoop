@@ -123,7 +123,7 @@ describe('sleep and bedtime slides', () => {
 
   it('puts both sources into one story', () => {
     const story = buildYearStory(inputOf({ days: bandDays('2026-03-01', '2026-06-30'), vendor: importedDays('2026-01-01', '2026-02-28') }), 2026, '2026-12-31');
-    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'load', 'hrv', 'close']);
+    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'load', 'hrv', 'run', 'close']);
   });
 });
 
@@ -212,7 +212,7 @@ describe('training and strength slides', () => {
       strength: sessionsOf(10),
     });
     const story = buildYearStory(input, 2026, '2027-01-02');
-    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'training', 'strength', 'load', 'hrv', 'close']);
+    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'training', 'strength', 'load', 'hrv', 'run', 'close']);
   });
 });
 
