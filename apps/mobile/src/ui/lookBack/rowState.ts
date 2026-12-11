@@ -40,6 +40,10 @@ export function readyDate(year: number, language: Language): string {
   return longDate(`${year}-${pad(LOOK_BACK.ready.month)}-${pad(LOOK_BACK.ready.day)}`, language);
 }
 
+export function readyDay(language: Language): string {
+  return longDate(`2000-${pad(LOOK_BACK.ready.month)}-${pad(LOOK_BACK.ready.day)}`, language);
+}
+
 export function finalDate(year: number, language: Language): string {
   return longDate(`${year + 1}-01-01`, language);
 }

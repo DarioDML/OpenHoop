@@ -15,7 +15,7 @@ import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { MonthDials, type DialPalette } from '@/ui/lookBack/MonthDials';
-import { lookBackRow, measuredInYear, readyDate, yearStatus } from '@/ui/lookBack/rowState';
+import { lookBackRow, measuredInYear, readyDay, yearStatus } from '@/ui/lookBack/rowState';
 import { ToggleRow } from '@/ui/manage/rows';
 import { Num } from '@/ui/Num';
 import { Screen } from '@/ui/Screen';
@@ -93,7 +93,7 @@ export default function LookingBackScreen(): ReactElement {
       <ListGroup>
         <ToggleRow
           title={t('lookBack.settings.story')}
-          subtitle={t('lookBack.settings.storySub', { date: readyDate(Number(today.slice(0, 4)), language) })}
+          subtitle={t('lookBack.settings.storySub', { date: readyDay(language) })}
           value={on}
           onChange={(value) => void updateUserData({ yearStory: value })}
           testID="looking-back-story-switch"

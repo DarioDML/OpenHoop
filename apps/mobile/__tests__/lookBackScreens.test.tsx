@@ -918,6 +918,16 @@ describe('the switches and the off state', () => {
     expect(lookBackRow(days, '2026-12-28', true)).toEqual({ kind: 'ready', year: 2026 });
   });
 
+  it.each([
+    ['2026-12-28', 'en', 'Ready on 27 December'],
+    ['2027-01-15', 'en', 'Ready on 27 December'],
+    ['2027-01-15', 'nl', 'Klaar op 27 december'],
+  ] as const)('gives the year story switch the sub line without a year on %s (%s)', async (date, language, line) => {
+    atDate(date);
+    await render(withAppData(<LookingBackScreen />, language, { userData: ON_NOTIFIED }));
+    expect(screen.getByText(line)).toBeOnTheScreen();
+  });
+
   it('shows a Settings group with both switches and the new note', async () => {
     await render(withAppData(<LookingBackScreen />, 'en', { userData: ON_NOTIFIED }));
     expect(screen.getByText('Settings')).toBeOnTheScreen();
