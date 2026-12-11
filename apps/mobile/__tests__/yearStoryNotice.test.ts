@@ -26,13 +26,13 @@ describe('the year story notification', () => {
   it('names the year and the number of slides, with minutes rounded from six slides a minute', () => {
     expect(alertText('en', payload(12, false))).toEqual({ title: 'Your 2026, looking back', body: '12 slides from your own data. About 2 minutes.' });
     expect(alertText('en', payload(3, false)).body).toBe('3 slides from your own data. About 1 minute.');
-    expect(alertText('nl', payload(12, false))).toEqual({ title: 'Jouw 2026, terugblik', body: '12 slides uit je eigen gegevens. Ongeveer 2 minuten.' });
-    expect(alertText('nl', payload(3, false)).body).toBe('3 slides uit je eigen gegevens. Ongeveer 1 minuut.');
+    expect(alertText('nl', payload(12, false))).toEqual({ title: 'Jouw 2026, terugblik', body: "12 dia's uit je eigen gegevens. Ongeveer 2 minuten." });
+    expect(alertText('nl', payload(3, false)).body).toBe("3 dia's uit je eigen gegevens. Ongeveer 1 minuut.");
   });
 
   it('promises no months for a short story', () => {
     expect(alertText('en', payload(5, true, 26))).toEqual({ title: 'Your first 26 days, looking back', body: '5 slides. A longer one comes as your history grows.' });
-    expect(alertText('nl', payload(5, true, 26))).toEqual({ title: 'Je eerste 26 dagen, terugblik', body: '5 slides. Een langere komt als je geschiedenis groeit.' });
+    expect(alertText('nl', payload(5, true, 26))).toEqual({ title: 'Je eerste 26 dagen, terugblik', body: "5 dia's. Een langere komt als je geschiedenis groeit." });
   });
 
   it('opens the Looking back page', () => {
