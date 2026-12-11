@@ -2,6 +2,7 @@ import { memo, useMemo, type ReactElement } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { monthStart } from '@/data/lookBack/periods';
 import type { MonthDial } from '@/data/lookBack/types';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
@@ -156,7 +157,7 @@ function Dial({ dial, palette, variant, size, testID, label, order }: DialProps)
 function MonthDialsBody({ dials, palette, variant, size, testID }: Props): ReactElement {
   const { t, language } = useT();
   const runDays = dials.reduce((sum, dial) => sum + dial.run.length, 0);
-  const counted = dials.filter((dial) => dial.counted > 0).map((dial) => t('lookBack.dials.month', { month: monthName(`2000-${dial.month.toString().padStart(2, '0')}-01`, language), count: dial.measured }));
+  const counted = dials.filter((dial) => dial.counted > 0).map((dial) => t('lookBack.dials.month', { month: monthName(monthStart(2000, dial.month), language), count: dial.measured }));
   const list = counted.length === 0 ? t('lookBack.dials.none') : counted.join(', ');
   const label = variant === 'run' && runDays > 0 ? t('lookBack.dials.labelRun', { days: runDays, list }) : t('lookBack.dials.label', { list });
   const legend = variant === 'run' && runDays > 0 ? t('lookBack.run.legend', { days: runDays }) : t('lookBack.dials.legend');

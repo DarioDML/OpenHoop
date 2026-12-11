@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps, ComponentType, ReactElement, ReactNode } from 'react';
-import { Animated } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 
 import { LOOK_BACK, type LookBackInput } from '@/data/lookBack/types';
 import type { Language } from '@/data/types';
@@ -332,6 +332,12 @@ describe('story slide', () => {
     expect(onRestart).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('story-number')).toHaveTextContent('2026');
+  });
+
+  it('gives the cross a 48 dp touch target', async () => {
+    await renderSlide('sleep');
+    const style = StyleSheet.flatten(screen.getByTestId('story-close').props.style);
+    expect(style).toMatchObject({ width: 48, height: 48 });
   });
 
   it('offers no buttons below an ordinary slide', async () => {

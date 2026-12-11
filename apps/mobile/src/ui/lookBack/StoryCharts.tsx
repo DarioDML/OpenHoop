@@ -3,6 +3,7 @@ import { Animated, StyleSheet, View, type LayoutChangeEvent } from 'react-native
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 
 import { formatMinutes } from '@/data/dailyDerived';
+import { dayOfYear, daysInYear } from '@/data/lookBack/periods';
 import type { KindTime } from '@/data/lookBack/types';
 import { clockFromNoon } from '@/data/periodReport';
 import { AppText } from '@/ui/AppText';
@@ -240,18 +241,6 @@ interface DotsProps {
   height?: number;
 }
 
-const DAY_MS = 86_400_000;
-
-function dayOfYear(day: string): number {
-  const date = Date.parse(`${day}T00:00:00Z`);
-  return Math.round((date - Date.parse(`${day.slice(0, 4)}-01-01T00:00:00Z`)) / DAY_MS);
-}
-
-function yearLength(day: string): number {
-  const year = Number(day.slice(0, 4));
-  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365;
-}
-
 export function StoryDots({ points, palette, label, axis, width, height }: DotsProps): ReactElement {
   const box = useBox(width, height);
   const ready = box.width > Y_GUTTER && box.height > 0 && points.length > 0;
@@ -273,7 +262,7 @@ export function StoryDots({ points, palette, label, axis, width, height }: DotsP
                 <Line key={tick} x1={Y_GUTTER} x2={box.width} y1={yAt(tick)} y2={yAt(tick)} stroke={palette.grid} strokeWidth={1} />
               ))}
               {points.map((p) => (
-                <Circle key={p.day} testID="story-dot" cx={Y_GUTTER + (dayOfYear(p.day) / yearLength(firstDay)) * plotWidth} cy={yAt(p.fromNoonMin)} r={3} fill={palette.highlight} />
+                <Circle key={p.day} testID="story-dot" cx={Y_GUTTER + (dayOfYear(p.day) / daysInYear(Number(firstDay.slice(0, 4)))) * plotWidth} cy={yAt(p.fromNoonMin)} r={3} fill={palette.highlight} />
               ))}
             </Svg>
             {ticks.map((tick) => (

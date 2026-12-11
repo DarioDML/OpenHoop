@@ -1,13 +1,10 @@
+import { pad } from '@/data/lookBack/periods';
 import { LOOK_BACK, type StoryDay } from '@/data/lookBack/types';
 import { countKey } from '@/i18n';
 import type { Language } from '@/data/types';
 import type { TFunction } from '@/i18n/useT';
 
 import { longDate } from './storyText';
-
-function pad(value: number): string {
-  return value.toString().padStart(2, '0');
-}
 
 export function storyReady(year: number, today: string): boolean {
   const current = Number(today.slice(0, 4));

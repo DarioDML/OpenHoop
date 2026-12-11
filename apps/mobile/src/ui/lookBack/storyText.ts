@@ -1,6 +1,6 @@
 import { formatHm, formatMinutes } from '@/data/dailyDerived';
 import { addDays } from '@/data/derived';
-import { dayCount } from '@/data/lookBack/periods';
+import { dayCount, monthStart } from '@/data/lookBack/periods';
 import { LOOK_BACK, type OtherWayValue, type Slide, type StoryRecord, type Story, type KindTime } from '@/data/lookBack/types';
 import type { ActivityType } from '@/data/activityDerived';
 import type { Language, Units } from '@/data/types';
@@ -121,7 +121,7 @@ function weekdayDate(day: string, language: Language): string {
 }
 
 export function monthOf(month: number, year: number, language: Language): string {
-  return monthName(`${year}-${month.toString().padStart(2, '0')}-01`, language);
+  return monthName(monthStart(year, month), language);
 }
 
 export function grouped(value: number, language: Language): string {
@@ -335,12 +335,12 @@ export function recordRows(slide: Slides<'records'>, ctx: StoryTextContext): Rec
 }
 
 export function monthShortLabel(month: number, language: Language): string {
-  const text = monthShort(`2000-${month.toString().padStart(2, '0')}-01`, language);
+  const text = monthShort(monthStart(2000, month), language);
   return capitalise(text);
 }
 
 export function monthInitial(month: number, language: Language): string {
-  return capitalise(utcDate(`2000-${month.toString().padStart(2, '0')}-01`).toLocaleDateString(locale(language), { month: 'narrow', timeZone: 'UTC' }));
+  return capitalise(utcDate(monthStart(2000, month)).toLocaleDateString(locale(language), { month: 'narrow', timeZone: 'UTC' }));
 }
 
 export function pinValue(value: OtherWayValue, amount: number, language: Language): string {

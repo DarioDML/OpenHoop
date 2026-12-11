@@ -68,6 +68,7 @@ interface Props {
   motion?: StoryMotion;
 }
 
+const CLOSE_SIZE = 48;
 const PILL = 22;
 const DOT = 8;
 const DIM = 0.3;
@@ -382,7 +383,7 @@ function SlideBody({ slide, story, today, index, count, onClose, onRestart, onNe
       <GradientFill from={darkColors.tint[TINT[slide.kind]]} to={darkColors.background} stop={0.6} id={`story-tint-${slide.kind}`} />
       <View style={[styles.topBar, { marginTop: insets.top, paddingHorizontal: gutter }]}>
         <Progress index={index} count={count} onNext={onNext} onPrevious={onPrevious} />
-        <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} hitSlop={8} style={styles.close} testID="story-close">
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} style={styles.close} testID="story-close">
           <Icon name="close" size={24} color={darkColors.text} />
         </Pressable>
       </View>
@@ -443,7 +444,7 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: DOT, height: DOT, borderRadius: radius.pill, backgroundColor: darkColors.text },
   pill: { width: PILL },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  close: { width: CLOSE_SIZE, height: CLOSE_SIZE, alignItems: 'center', justifyContent: 'center', marginRight: -(CLOSE_SIZE - 24) / 2 },
   head: { alignItems: 'flex-start' },
   pictureFill: { flex: 1, justifyContent: 'center' },
   visual: { flex: 1, minHeight: VISUAL_MIN, paddingTop: STACK_GAP / 2, paddingBottom: STACK_GAP / 2, justifyContent: 'center' },
