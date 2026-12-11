@@ -5,7 +5,8 @@ import type { ExportTable } from '@openhoop/core';
 import { CliError, UsageError } from '../args';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
-import { APP_VERSION, buildDaysExport } from '../daysJson';
+import { buildDaysExport } from '@openhoop/core/days-json';
+import { APP_VERSION } from '../appVersion';
 import { chooseStored } from '../devices';
 
 const TABLES: readonly ExportTable[] = [
