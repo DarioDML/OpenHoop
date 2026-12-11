@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countReps, findSets, motionWindows } from '../src/autoSets';
+import { AUTO_SETS, countReps, findSets, motionWindows } from '../src/autoSets';
 import { concat, lift, still, walk } from './support/motionSignal';
 
 describe('motionWindows', () => {
@@ -103,6 +103,13 @@ describe('findSets', () => {
   it('trims the end to the last rep plus 0.5 s', () => {
     const [set] = findSets(concat(press(0), still({ start: 15, seconds: 20 })), 0, 35, []).sets;
     expect(set?.end).toBeCloseTo((set?.count.lastRepAt ?? 0) + 0.5, 1);
+  });
+
+  it('closes a set that runs past two minutes', () => {
+    const r = findSets(lift({ start: 0, reps: 50, periodS: 3, tiltDeg: 40 }), 0, 150, []);
+    expect(r.sets.length).toBeGreaterThan(0);
+    for (const set of r.sets) expect(set.end - set.start).toBeLessThanOrEqual(AUTO_SETS.maxSetS + AUTO_SETS.endTrimS);
+    expect(r.cursor).toBeGreaterThan(100);
   });
 
   it('closes an open set at closeAt', () => {

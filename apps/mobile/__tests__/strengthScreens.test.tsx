@@ -700,6 +700,24 @@ describe('automatic sets on the live screen', () => {
     await waitFor(() => expect(removeSet).toHaveBeenCalledWith(902));
   });
 
+  it('lets a finished workout fix its band sets', async () => {
+    const updateSet = jest.fn(async () => true);
+    const done: StrengthSession = { ...running, endedAt: NOW_S };
+    await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [done] }), actions({ updateSet }), { motion: autoOn('high') })));
+    expect(screen.getByLabelText('Found by the band')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('summary-set-edit-902'));
+    await fireEvent.press(screen.getByTestId('set-edit-reps-less'));
+    await fireEvent.press(screen.getByTestId('set-edit-save'));
+    await waitFor(() => expect(updateSet).toHaveBeenCalledWith(902, expect.objectContaining({ reps: 4 })));
+  });
+
+  it('keeps the summary of a hand-logged workout as it was', async () => {
+    const done: StrengthSession = { ...running, endedAt: NOW_S, sets: [{ ...bandSet, source: 'manual', detected: null }] };
+    await render(withAppData(<StrengthSummaryScreen />, 'en', app(data({ sessions: [done] }), actions())));
+    expect(screen.queryByTestId('summary-set-list')).toBeNull();
+    expect(screen.queryByTestId('summary-set-edit-902')).toBeNull();
+  });
+
   it('looks for sets instead of offering a rep count', async () => {
     const liveReps = jest.fn(async () => 7);
     const detectSets = jest.fn(async () => 0);

@@ -8,10 +8,11 @@ import { weightIn } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Pill } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
+import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/Sheet';
 import { NumberStepper } from '@/ui/strength/NumberStepper';
 import { ExercisePicker, useStrengthLabels } from '@/ui/strength/parts';
-import { spacing } from '@/ui/theme';
+import { radius, spacing, useTheme } from '@/ui/theme';
 
 interface Props {
   set: StrengthSet;
@@ -101,5 +102,20 @@ export function SetEditSheet({ set, n, exercises, onSave, onDelete, onClose }: P
         />
       </View>
     </Sheet>
+  );
+}
+
+export function BandMark({ id, low }: { id: number; low: boolean }): ReactElement {
+  const { colors } = useTheme();
+  const { t } = useT();
+  const tint = low ? colors.textMuted : colors.accent;
+  return (
+    <View
+      testID={`set-band-${id}`}
+      accessible
+      accessibilityLabel={t(low ? 'strength.set.bandLow' : 'strength.set.band')}
+      style={{ width: 28, height: 28, borderRadius: radius.pill, borderWidth: 1.5, borderStyle: low ? 'dashed' : 'solid', borderColor: tint, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="band" color={tint} size={14} />
+    </View>
   );
 }

@@ -24,6 +24,8 @@ export const AUTO_SETS = {
   swingSpanS: 3,
   stepGuardS: 3,
   liftingScore: 0.5,
+  quietLookbackS: 60,
+  maxSetS: 120,
 } as const;
 
 const C = AUTO_SETS;
@@ -175,12 +177,15 @@ function lowerIndex(time: readonly number[], t: number): number {
   return lo;
 }
 
-export function motionWindows(seconds: readonly MotionSecond[], from: number, to: number, stepTimes: readonly number[]): MotionWindow[] {
+export function motionWindows(seconds: readonly MotionSecond[], from: number, to: number, stepTimes: readonly number[], quietFrom = from): MotionWindow[] {
+  const lead = Math.max(0, Math.ceil((from - quietFrom) / C.windowS - 1e-9)) * C.windowS;
+  const first = from - lead;
   const margin = Math.max(C.gravityWindowS, C.periodSpanS / 2);
-  const s = seriesOf(seconds, from - margin, to + margin);
+  const s = seriesOf(seconds, first - margin, to + margin);
   const starts: number[] = [];
-  for (let t = from; t + C.windowS <= to + 1e-9; t += C.windowS) starts.push(Math.round(t * 1000) / 1000);
-  if (s === null) return starts.map((start) => emptyWindow(start, stepTimes));
+  for (let t = first; t + C.windowS <= to + 1e-9; t += C.windowS) starts.push(Math.round(t * 1000) / 1000);
+  const scanned = (w: MotionWindow): boolean => w.start >= from - 1e-9;
+  if (s === null) return starts.map((start) => emptyWindow(start, stepTimes)).filter(scanned);
 
   const gWin = Math.round(C.gravityWindowS * s.rate);
   const gx = movingAverage(s.ax, gWin);
@@ -230,7 +235,7 @@ export function motionWindows(seconds: readonly MotionSecond[], from: number, to
 
   const present = windows.filter((w) => w.present).map((w) => w.movementG);
   const quiet = Math.min(C.activityCeilingG, Math.max(C.activityFloorG, C.activityRatio * percentile(present, C.quietPercentile)));
-  return windows.map((w) => ({ ...w, walking: walkingOf(w, quiet), score: scoreOf(w, quiet) }));
+  return windows.filter(scanned).map((w) => ({ ...w, walking: walkingOf(w, quiet), score: scoreOf(w, quiet) }));
 }
 
 function emptyWindow(start: number, stepTimes: readonly number[]): MotionWindow {
@@ -385,7 +390,7 @@ interface Candidate {
 }
 
 export function findSets(seconds: readonly MotionSecond[], from: number, to: number, stepTimes: readonly number[], closeAt?: number): SetScan {
-  const windows = motionWindows(seconds, from, to, stepTimes);
+  const windows = motionWindows(seconds, from, to, stepTimes, from - C.quietLookbackS);
   const sets: FoundSet[] = [];
   let open: Candidate | null = null;
   let missingSince: number | null = null;
@@ -412,6 +417,10 @@ export function findSets(seconds: readonly MotionSecond[], from: number, to: num
       if (open !== null) close(open, open.lastLift);
       open = null;
       continue;
+    }
+    if (open !== null && w.end - open.start > C.maxSetS) {
+      close(open, open.lastLift);
+      open = null;
     }
     if (w.score >= C.liftingScore) {
       if (open === null) open = { start: w.start, lastLift: w.end };

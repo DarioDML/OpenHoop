@@ -121,6 +121,24 @@ describe('automatic sets', () => {
     expect((await listSetMotion(store.driver, [id])).get(first?.id ?? -1)?.confidence).toMatch(/^(high|low)$/);
   });
 
+  it('finds quieter sets the same when polled every 3 s', async () => {
+    const quiet = (t: number): MotionSecond[] => lift({ start: t, reps: 5, periodS: 4, tiltDeg: 12 });
+    await storeMotion(concat(still({ start: T0, seconds: 20 }), quiet(T0 + 20), still({ start: T0 + 40, seconds: 60 }), quiet(T0 + 100), still({ start: T0 + 120, seconds: 30 })));
+    const once = await start([PRESS]);
+    expect(await run(once, T0 + 150)).toBe(2);
+    const polled = await start([PRESS]);
+    for (let now = T0 + 3; now <= T0 + 150; now += 3) await run(polled, now);
+    expect((await load(polled)).sets.map((s) => s.reps)).toEqual((await load(once)).sets.map((s) => s.reps));
+  });
+
+  it('does not find a set again that was logged by hand before the setting was on', async () => {
+    await storeMotion(threePresses(T0));
+    const id = await start([PRESS]);
+    await addStrengthSet(store.driver, id, { exerciseKey: 'press', exerciseName: 'Press', muscle: 'shoulders', reps: 5, weightKg: 20, rpe: null }, T0 + 20);
+    expect(await run(id, T0 + 195)).toBe(2);
+    expect((await load(id)).sets).toHaveLength(3);
+  });
+
   it('keeps a deleted band set away', async () => {
     await storeMotion(threePresses(T0));
     const id = await start([PRESS]);
@@ -223,6 +241,12 @@ describe('automatic sets', () => {
     const id = await start([PRESS]);
     await addStrengthSet(store.driver, id, { exerciseKey: 'press', exerciseName: 'Press', muscle: 'shoulders', reps: 5, weightKg: 25, rpe: null }, T0 + 10);
     expect(nextAssignment(await load(id))).toEqual({ exerciseKey: 'press', exerciseName: 'Press', muscle: 'shoulders', weightKg: 25, phase: 'main' });
+  });
+
+  it('does not carry a warm-up weight into the main sets', async () => {
+    const id = await start([{ ...PRESS, sets: 1, weightKg: 10, phase: 'warmup' }, PRESS]);
+    await addStrengthSet(store.driver, id, { exerciseKey: 'press', exerciseName: 'Press', muscle: 'shoulders', reps: 8, weightKg: 10, rpe: null, phase: 'warmup' }, T0 + 10);
+    expect(nextAssignment(await load(id))).toMatchObject({ weightKg: 20, phase: 'main' });
   });
 
   it('has nothing to assign without exercises', async () => {

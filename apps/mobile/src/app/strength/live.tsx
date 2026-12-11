@@ -54,7 +54,7 @@ import { Section } from '@/ui/Section';
 import { StatGrid, GridTile } from '@/ui/StatGrid';
 import { NumberStepper } from '@/ui/strength/NumberStepper';
 import { ExercisePicker, StrengthPage, planSummaryText, useStrengthLabels } from '@/ui/strength/parts';
-import { SetEditSheet } from '@/ui/strength/SetEditSheet';
+import { BandMark, SetEditSheet } from '@/ui/strength/SetEditSheet';
 import { SetTypeLegend, SetTypeMark, SetTypeSheet } from '@/ui/strength/SetType';
 import { useSessionHeartRate } from '@/ui/strength/useSessionHeartRate';
 import { referenceKey, useLoadReference } from '@/ui/strength/useSessionLoads';
@@ -846,20 +846,5 @@ export default function StrengthLiveScreen() {
         onClose={() => setTypeTarget(null)}
       />
     </StrengthPage>
-  );
-}
-
-function BandMark({ id, low }: { id: number; low: boolean }): ReactElement {
-  const { colors } = useTheme();
-  const { t } = useT();
-  const tint = low ? colors.textMuted : colors.accent;
-  return (
-    <View
-      testID={`set-band-${id}`}
-      accessible
-      accessibilityLabel={t(low ? 'strength.set.bandLow' : 'strength.set.band')}
-      style={{ width: 28, height: 28, borderRadius: radius.pill, borderWidth: 1.5, borderStyle: low ? 'dashed' : 'solid', borderColor: tint, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name="band" color={tint} size={14} />
-    </View>
   );
 }

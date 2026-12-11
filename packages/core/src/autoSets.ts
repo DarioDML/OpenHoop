@@ -23,7 +23,8 @@ export function nextAssignment(session: StrengthSession): Assignment | null {
   const last = rows[rows.length - 1];
   if (last === undefined) return null;
   const sets = [...session.sets].sort(byTime);
-  const weightOf = (key: string, planned: number): number => [...sets].reverse().find((s) => s.exerciseKey === key)?.weightKg ?? planned;
+  const weightOf = (key: string, phase: SetPhase, planned: number): number =>
+    [...sets].reverse().find((s) => s.exerciseKey === key && phaseOf(s.phase) === phase)?.weightKg ?? planned;
 
   const taken = new Map<string, number>();
   for (const row of rows) {
@@ -33,12 +34,13 @@ export function nextAssignment(session: StrengthSession): Assignment | null {
     const before = taken.get(key) ?? 0;
     const mine = Math.min(row.sets, Math.max(0, logged - before));
     taken.set(key, before + mine);
-    if (mine < row.sets) return { exerciseKey: row.exerciseKey, exerciseName: row.exerciseName, muscle: row.muscle, weightKg: weightOf(row.exerciseKey, row.weightKg), phase };
+    if (mine < row.sets) return { exerciseKey: row.exerciseKey, exerciseName: row.exerciseName, muscle: row.muscle, weightKg: weightOf(row.exerciseKey, phase, row.weightKg), phase };
   }
 
   const recent = sets[sets.length - 1];
-  if (recent !== undefined) return { exerciseKey: recent.exerciseKey, exerciseName: recent.exerciseName, muscle: recent.muscle, weightKg: recent.weightKg, phase: 'main' };
-  return { exerciseKey: last.exerciseKey, exerciseName: last.exerciseName, muscle: last.muscle, weightKg: weightOf(last.exerciseKey, last.weightKg), phase: 'main' };
+  const extra = recent ?? last;
+  const planned = rows.filter((r) => r.exerciseKey === extra.exerciseKey && phaseOf(r.phase) === 'main').at(-1)?.weightKg ?? extra.weightKg;
+  return { exerciseKey: extra.exerciseKey, exerciseName: extra.exerciseName, muscle: extra.muscle, weightKg: weightOf(extra.exerciseKey, 'main', planned), phase: 'main' };
 }
 
 async function stepTimesBetween(driver: SqlDriver, deviceId: number, from: number, to: number): Promise<number[]> {
@@ -84,10 +86,10 @@ export async function runAutoSets(
   orientation: SensorOrientation,
   closeAt?: number,
 ): Promise<number> {
-  if (session.endedAt !== null) return 0;
+  if (session.endedAt !== null || nextAssignment(session) === null) return 0;
   const stored = await driver.all<{ motion_cursor: number | null }>('SELECT motion_cursor FROM strength_sessions WHERE id = ?', [session.id]);
   const from = stored[0]?.motion_cursor ?? session.motionCursor ?? session.startedAt + offsetS;
-  const context = AUTO_SETS.gravityWindowS + AUTO_SETS.periodSpanS;
+  const context = AUTO_SETS.quietLookbackS + AUTO_SETS.gravityWindowS + AUTO_SETS.periodSpanS;
   const seconds = (await imuBetween(driver, deviceId, Math.floor(from - context), Math.ceil(nowBand))).map((s) => orientedMotionSecond(s, orientation));
   const lastT = seconds[seconds.length - 1]?.t;
   if (lastT === undefined) return 0;
@@ -96,7 +98,10 @@ export async function runAutoSets(
 
   const stepTimes = await stepTimesBetween(driver, deviceId, from - AUTO_SETS.stepGuardS, to + AUTO_SETS.stepGuardS);
   const scan = findSets(seconds, from, to, stepTimes, closeAt);
-  const blocked = [...session.sets.flatMap((s) => (s.detected === null ? [] : [s.detected])), ...session.tombstones];
+  const blocked = [
+    ...session.sets.map((s) => s.detected ?? { start: s.doneAt + offsetS - AUTO_SETS.doneMatchS, end: s.doneAt + offsetS }),
+    ...session.tombstones,
+  ];
 
   let current = session;
   let logged = 0;
