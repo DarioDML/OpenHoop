@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useMemo, type ReactElement } from 'react';
 import { View } from 'react-native';
 
@@ -26,7 +26,7 @@ const DIAL_MIN = 28;
 const DIAL_GUTTER = 8;
 const WATCH_HEIGHT = 52;
 
-function storyHref(year: number): string {
+function storyHref(year: number): Href {
   return `/you/looking-back/story?year=${year}`;
 }
 
