@@ -5,7 +5,7 @@ import type { HcStepsDay } from '@/lib/healthConnectMapping';
 
 import type { Language, Profile } from './types';
 import { countedWorkouts } from './countedWorkouts';
-import { addDays, baselineAt, mean, wearStreak, visibleReadiness, type Baseline } from './derived';
+import { addDays, baselineAt, mean, wearStreak, visibleReadiness, wornDay, type Baseline } from './derived';
 
 export const LOAD_DAY_MIN = 7;
 export const MIN_REPORT_DAYS = 3;
@@ -194,7 +194,7 @@ export function currentRun(days: readonly DayRecord[], test: (day: DayRecord) =>
 }
 
 export function longestStreak(days: readonly DayRecord[]): number {
-  return longestRun(days, (d) => d.heartRate.avg !== null || d.sleep.asleepS !== null);
+  return longestRun(days, wornDay);
 }
 
 export interface Lifetime {
