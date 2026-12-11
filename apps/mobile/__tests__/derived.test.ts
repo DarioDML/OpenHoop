@@ -1,5 +1,6 @@
 import { createFixtureDays } from '@/data/fixtureSource';
-import { addDays, baselineAt, daysInWeek, percentFromBaseline, rangeStatus, wearStreak, weekStart } from '@/data/derived';
+import { addDays, baselineAt, daysInWeek, percentFromBaseline, rangeStatus, wearStreak, weekStart, wornDay } from '@/data/derived';
+import type { DayRecord } from '@openhoop/core';
 import { defaultUserData, initialOf, parseUserData, serializeUserData } from '@/data/userData';
 import type * as JournalQuestions from '@/data/journalQuestions';
 
@@ -45,6 +46,14 @@ describe('calendar helpers', () => {
   it('counts the wear streak up to the newest day', () => {
     expect(wearStreak(days)).toBeGreaterThan(0);
     expect(wearStreak([])).toBe(0);
+  });
+
+  it('counts a day as worn with heart rate or a night', () => {
+    const base = days[5] as DayRecord;
+    const at = (avg: number | null, asleepS: number | null): DayRecord => ({ ...base, heartRate: { ...base.heartRate, avg }, sleep: { ...base.sleep, asleepS } });
+    expect(wornDay(at(null, null))).toBe(false);
+    expect(wornDay(at(61, null))).toBe(true);
+    expect(wornDay(at(null, 25_800))).toBe(true);
   });
 });
 

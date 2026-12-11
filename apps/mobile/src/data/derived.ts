@@ -152,6 +152,10 @@ export function weekdayIndex(day: string): number {
   return (parseDay(day).getUTCDay() + 6) % 7;
 }
 
+export function wornDay(day: DayRecord): boolean {
+  return day.heartRate.avg !== null || day.sleep.asleepS !== null;
+}
+
 /** Consecutive days with data ending at the newest day. */
 export function wearStreak(days: readonly DayRecord[]): number {
   let streak = 0;
@@ -160,8 +164,7 @@ export function wearStreak(days: readonly DayRecord[]): number {
     const next = days[i + 1];
     if (!day) break;
     if (next && addDays(day.day, 1) !== next.day) break;
-    const worn = day.heartRate.avg !== null || day.sleep.asleepS !== null;
-    if (!worn) break;
+    if (!wornDay(day)) break;
     streak++;
   }
   return streak;
