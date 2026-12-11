@@ -164,3 +164,44 @@ describe('planning the year story notice', () => {
     });
   });
 });
+
+describe('the dates of the year story notice', () => {
+  const at = (now: Date, patch: Partial<PlanInput> = {}): { at: number | null; id: string | null } => {
+    const alert = planYearStory(plan(now, patch));
+    return { at: alert?.at ?? null, id: alert?.id ?? null };
+  };
+  const slot = (year: number, month: number, day: number, hour: number, minute = 0): number => new Date(year, month, day, hour, minute).getTime();
+
+  it('is due at 07:00 on 27 December from the evening before', () => {
+    expect(at(new Date(2026, 11, 26, 23, 59))).toEqual({ at: slot(2026, 11, 27, 7), id: 'year-story:2026' });
+    expect(at(new Date(2026, 11, 27, 6, 59))).toEqual({ at: slot(2026, 11, 27, 7), id: 'year-story:2026' });
+  });
+
+  it('moves to the next digest time once 07:00 on 27 December has come', () => {
+    expect(at(new Date(2026, 11, 27, 7, 0))).toEqual({ at: slot(2026, 11, 28, 7), id: 'year-story:2026' });
+  });
+
+  it('waits for the end of quiet hours that span 07:00', () => {
+    const prefs = { ...PREFS, quietStart: '23:00', quietEnd: '08:00' };
+    expect(at(new Date(2026, 11, 26, 12, 0), { prefs })).toEqual({ at: slot(2026, 11, 27, 8), id: 'year-story:2026' });
+  });
+
+  it('keeps the same id on 31 December, 1 January and 31 January, and stays quiet once it is sent', () => {
+    expect(at(new Date(2026, 11, 31, 12, 0))).toEqual({ at: slot(2027, 0, 1, 7), id: 'year-story:2026' });
+    expect(at(new Date(2027, 0, 1, 12, 0))).toEqual({ at: slot(2027, 0, 2, 7), id: 'year-story:2026' });
+    expect(at(new Date(2027, 0, 31, 5, 0))).toEqual({ at: slot(2027, 0, 31, 7), id: 'year-story:2026' });
+    for (const now of [new Date(2026, 11, 31, 12, 0), new Date(2027, 0, 1, 12, 0), new Date(2027, 0, 31, 5, 0)]) {
+      expect(at(now, { sent: ['year-story:2026'] })).toEqual({ at: null, id: null });
+    }
+  });
+
+  it('is dropped after the digest time on 31 January and on 1 February', () => {
+    expect(at(new Date(2027, 0, 31, 7, 30))).toEqual({ at: null, id: null });
+    expect(at(new Date(2027, 1, 1, 6, 0))).toEqual({ at: null, id: null });
+  });
+
+  it('comes the next morning for someone who first opens the app on 15 January', () => {
+    expect(at(new Date(2027, 0, 15, 10, 0))).toEqual({ at: slot(2027, 0, 16, 7), id: 'year-story:2026' });
+  });
+});
+

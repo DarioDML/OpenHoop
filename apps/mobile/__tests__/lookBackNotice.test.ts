@@ -3,7 +3,7 @@ import type { LookBackInput } from '@/data/lookBack/types';
 import type { NotificationPrefs } from '@/data/userData';
 import type { Alert, PlanInput } from '@/lib/notificationPlan';
 
-import { bandDays, inputOf, richInput } from './support/lookBackData';
+import { FULL_GAPS, bandDays, inputOf, richInput } from './support/lookBackData';
 
 const DECEMBER_27 = new Date(2026, 11, 27, 8, 0);
 
@@ -29,6 +29,18 @@ describe('the year story fact for the planner', () => {
 
   it('uses the previous year in January', () => {
     expect(yearStoryFact(richInput(), new Date(2027, 0, 5, 8, 0))).toMatchObject({ year: 2026, short: false });
+  });
+
+  it('is built for the previous year in January, not the new one', () => {
+    const input = inputOf({ days: [...bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }), ...bandDays('2027-01-01', '2027-01-20')] });
+    const fact = yearStoryFact(input, new Date(2027, 0, 25, 8, 0));
+    expect(fact).toMatchObject({ year: 2026, short: false, slides: 7 });
+    expect(fact?.days).toBeGreaterThan(330);
+  });
+
+  it('gives nothing in January when the previous year has 13 measured days', () => {
+    const input = inputOf({ days: [...bandDays('2026-12-19', '2026-12-31'), ...bandDays('2027-01-01', '2027-01-20')] });
+    expect(yearStoryFact(input, new Date(2027, 0, 25, 8, 0))).toBeNull();
   });
 
   it('gives nothing below 14 measured days', () => {
