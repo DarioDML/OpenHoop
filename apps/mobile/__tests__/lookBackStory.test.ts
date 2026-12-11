@@ -372,6 +372,11 @@ describe('year against the year before', () => {
     ]);
   });
 
+  it('says when the year before comes partly from imported history', () => {
+    const input = inputOf({ days: [...bandDays('2025-06-11', '2025-12-31'), ...bandDays('2026-01-01', '2026-12-31')], vendor: importedDays('2025-01-01', '2025-06-10'), activities: hours('2026-01-01', 5, 100) });
+    expect(compareOf(input)).toMatchObject({ kind: 'compare', earlier: 2025, earlierSource: 'both' });
+  });
+
   it('leaves a row out when the year before has under 60 days of that value', () => {
     const noSleep = (lastBlank: string) => daysBetween('2025-09-01', lastBlank);
     const build = (lastBlank: string) =>

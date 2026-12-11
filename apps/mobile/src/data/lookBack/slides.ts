@@ -215,6 +215,5 @@ export function compareSlide(input: LookBackInput, year: number, today: string):
   if (strengthSlide(input.strength, year) !== null && strengthSlide(input.strength, before) === null) left.push('strengthSets');
   if (enough(current.steps) && !enough(earlier.steps)) left.push('steps');
   if (rows.length === 0) return null;
-  const imported = earlier.measured.filter((d) => d.source === 'imported').length;
-  return { kind: 'compare', earlier: before, earlierSource: imported * 2 > earlier.measured.length ? 'imported' : 'band', rows, left };
+  return { kind: 'compare', earlier: before, earlierSource: sourceMix(earlier.measured), rows, left };
 }
