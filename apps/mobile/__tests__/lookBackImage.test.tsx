@@ -4,7 +4,8 @@ import { PixelRatio, Platform, StyleSheet } from 'react-native';
 
 import ImageScreen from '@/app/you/looking-back/image';
 import { buildYearStory } from '@/data/lookBack/buildYearStory';
-import { IMAGE_PIXELS, IMAGE_VIEW, defaultFacts, lookBackImageName, toggleFact } from '@/data/lookBack/imageFacts';
+import { YearImage } from '@/ui/lookBack/YearImage';
+import { IMAGE_PIXELS, IMAGE_VIEW, defaultFacts, lookBackImageName, toggleFact, type FactKind } from '@/data/lookBack/imageFacts';
 import type { LookBackInput, ShareFact } from '@/data/lookBack/types';
 import { saveSnapshotImage, shareSnapshotImage } from '@/data/shareImage';
 import { defaultUserData } from '@/data/userData';
@@ -237,9 +238,6 @@ describe('image screen', () => {
     await flip('image-dates');
     const image = screen.getByTestId('year-image');
     expect(image).not.toHaveTextContent(/Sam|Example/);
-    for (const id of ['year-image-kicker', 'year-image-days', 'year-image-dates', 'year-image-fact-trainingTime-number', 'year-image-fact-trainingTime-caption', 'year-image-dials-legend']) {
-      expect([id, screen.getByTestId(id).props.allowFontScaling]).toEqual([id, false]);
-    }
   });
 
   it('writes the image in Dutch', async () => {
@@ -253,6 +251,32 @@ describe('image screen', () => {
     await open();
     expect(screen.queryByTestId('year-image')).toBeNull();
     expect(screen.queryByTestId('image-share')).toBeNull();
+  });
+});
+
+type Rendered = ReturnType<typeof screen.toJSON> | string;
+type JsonNode = Exclude<NonNullable<ReturnType<typeof screen.toJSON>>, unknown[]>;
+
+function textNodes(node: Rendered): JsonNode[] {
+  if (typeof node === 'string' || node === null) return [];
+  if (Array.isArray(node)) return node.flatMap((child) => textNodes(child));
+  const below = (node.children ?? []).flatMap((child) => textNodes(child));
+  return node.type === 'Text' ? [node, ...below] : below;
+}
+
+describe('every text on the image has a fixed size', () => {
+  it.each(['story', 'square'] as const)('in the %s format with every fact, the dials and the dates on', async (format) => {
+    const built = buildYearStory(richInput(), 2026, '2027-01-02');
+    if (built === null) throw new Error('no story');
+    const all: FactKind[] = ['trainingTime', 'strengthSets', 'longestRun', 'sleepPerNight', 'hrvChange'];
+    await render(withAppData(<YearImage story={built} format={format} facts={all} dials dates />));
+    const found = textNodes(screen.toJSON());
+    expect(found.length).toBeGreaterThan(30);
+    const scaling = found.filter((node) => {
+      const props = node.props as { allowFontScaling?: boolean; maxFontSizeMultiplier?: number };
+      return props.allowFontScaling !== false && (props.maxFontSizeMultiplier === undefined || props.maxFontSizeMultiplier > 1);
+    });
+    expect(scaling.map((node) => node.children)).toEqual([]);
   });
 });
 
