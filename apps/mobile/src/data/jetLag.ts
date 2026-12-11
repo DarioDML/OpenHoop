@@ -7,7 +7,7 @@ import { localDate, type WakeOverride } from './alarm';
 import { planBedtime } from './dailyDerived';
 import { parseClock } from './sleepEditForm';
 import { tonightNeedS } from './sleepDerived';
-import { MAX_PRE_ADJUST_DAYS, type JetLagAnchorSource, type SavedJetLagPlan } from './userData';
+import { MAX_PRE_ADJUST_DAYS, type JetLagAnchorSource, type SavedJetLagPlan, type UserData } from './userData';
 
 export const EAST_RATE_H = 1;
 export const WEST_RATE_H = 1.5;
@@ -278,6 +278,10 @@ export function jetLagWakeOverrides(saved: SavedJetLagPlan, clock: (epochS: numb
   if (!result.ok) return [];
   const wakes = result.plan.days.map((day) => clock(day.wake.epochS));
   return wakes.filter((wake) => wakes.filter((other) => other.date === wake.date).length === 1);
+}
+
+export function alarmWakeOverrides(userData: Pick<UserData, 'jetLagPlan' | 'jetLagShiftAlarm'>): WakeOverride[] {
+  return userData.jetLagShiftAlarm && userData.jetLagPlan !== null ? jetLagWakeOverrides(userData.jetLagPlan) : [];
 }
 
 export function zoneCity(zone: string): string {

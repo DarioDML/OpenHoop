@@ -12,7 +12,7 @@ import type { HeartRatePoint } from '@/data/types';
 import { defaultUserData, type SavedJetLagPlan, type UserData } from '@/data/userData';
 import { defaultPlan } from '@/data/weeklyPlan';
 
-import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
+import { DEFAULT_ALARM_PLAN, type AlarmPlan } from '@/data/alarm';
 import type { AlarmView } from '@/data/types';
 
 import { FIXTURE_NOW, fixtureAlarmActions, withAppData } from './support/appData';
@@ -554,6 +554,36 @@ describe('Sleep planner', () => {
   it('ignores a reminder that has passed', async () => {
     await render(withAppData(<SleepPlannerScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, windDown: { at: FIXTURE_NOW.getTime() - 60_000, bed: 60 } } }));
     expect(screen.queryByTestId('planner-wind-active')).toBeNull();
+  });
+
+  const alarmView = (plan: Partial<AlarmPlan>): AlarmView => ({ plan: { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 6 * 60, ...plan }, armed: null, events: [], problem: null, smartAvailable: true, smartLog: [] });
+
+  it('plans bedtime back from the alarm and says so', async () => {
+    await render(withAppData(<SleepPlannerScreen />, 'en', { alarm: alarmView({}) }));
+    expect(screen.getByTestId('plan-wake')).toHaveTextContent('06:00');
+    expect(screen.getByTestId('plan-follows-alarm')).toHaveTextContent('Bedtime follows your alarm at 06:00.');
+    expect(screen.getByTestId('plan-basis')).not.toHaveTextContent(/median wake time/);
+    await fireEvent.press(screen.getByTestId('wake-later'));
+    expect(screen.getByTestId('plan-wake')).toHaveTextContent('06:15');
+  });
+
+  it('uses the end of a smart-wake window', async () => {
+    await render(withAppData(<SleepPlannerScreen />, 'en', { alarm: alarmView({ mode: 'window', windowMin: 30, minutes: 6 * 60 + 30 }) }));
+    expect(screen.getByTestId('plan-wake')).toHaveTextContent('06:30');
+  });
+
+  it('keeps the usual wake time without an alarm for the coming morning', async () => {
+    await render(withAppData(<SleepPlannerScreen />));
+    const usual = screen.getByTestId('plan-wake').props.children;
+    expect(screen.queryByTestId('plan-follows-alarm')).toBeNull();
+    await render(withAppData(<SleepPlannerScreen />, 'en', { alarm: alarmView({ days: [(FIXTURE_NOW.getDay() + 3) % 7] }) }));
+    expect(screen.queryByTestId('plan-follows-alarm')).toBeNull();
+    expect(screen.getByTestId('plan-wake').props.children).toEqual(usual);
+  });
+
+  it('says it in Dutch', async () => {
+    await render(withAppData(<SleepPlannerScreen />, 'nl', { alarm: alarmView({}) }));
+    expect(screen.getByTestId('plan-follows-alarm')).toHaveTextContent('Bedtijd volgt je alarm van 06:00.');
   });
 
   it('sends the planned wake time to the alarm', async () => {

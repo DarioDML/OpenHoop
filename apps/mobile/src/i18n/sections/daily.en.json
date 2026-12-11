@@ -179,6 +179,7 @@
   "sleepx.wakeEarlier": "Wake 15 minutes earlier",
   "sleepx.wakeLater": "Wake 15 minutes later",
   "sleepx.plannerBasis": "Based on {target} of sleep, the median wake time of your last {nights} nights, and the {awake} you usually spend awake in bed.",
+  "sleepx.plannerBasisAlarm": "Based on {target} of sleep and the {awake} you usually spend awake in bed.",
   "sleepx.plannerBasisOne": "Based on {target} of sleep, the wake time of your last night, and the {awake} you usually spend awake in bed.",
   "sleepx.plannerNoNeed": "Your sleep need is not known yet, so there is nothing to plan from.",
   "sleepx.plannerNoWake": "There are no recorded nights yet to learn your usual wake time from.",

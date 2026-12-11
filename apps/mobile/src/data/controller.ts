@@ -230,7 +230,9 @@ import {
 import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, phoneMayRing, rearmDue, smartWakeDecision, smartWakeNeedS, smartWakeReadiness, wakeJob, windowStart } from './smartWake';
 import { applyHighFreq, leaveHighFreq, type HighFreqHost } from './smartWakeHighFreq';
 import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, serializeSmartWakeLog, type SmartRingReason } from './smartWakeLog';
-import { jetLagWakeOverrides } from './jetLag';
+import { alarmWakeOverrides } from './jetLag';
+import { typicalWake } from './dailyDerived';
+import { followWakeChange, plannerWake } from './sleepDerived';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
 import { backgroundScheduler, type BackgroundScheduler } from '@/lib/backgroundSyncNative';
 import { BACKGROUND_INTERVAL_MIN, BACKGROUND_SYNC_KEY, NO_BACKGROUND_SYNC, backgroundSyncOn, foregroundSyncDue, parseBackgroundSync, serializeBackgroundSync, unwatchedSyncAt, wantsBackgroundSync, type BackgroundSyncState, type ReachProblem, type RunResult, type SyncFacts } from './backgroundSync/policy';
@@ -1811,8 +1813,18 @@ export class AppController {
   }
 
   private alarmOverrides(): WakeOverride[] {
-    const { jetLagPlan, jetLagShiftAlarm } = this.snapshot.userData;
-    return jetLagShiftAlarm && jetLagPlan !== null ? jetLagWakeOverrides(jetLagPlan) : [];
+    return alarmWakeOverrides(this.snapshot.userData);
+  }
+
+  private plannerWakeMinutes(plan: AlarmPlan, now: Date): number | null {
+    const { days } = this.snapshot;
+    return plannerWake(typicalWake(days, days.length - 1)?.minutes ?? null, plan, now, this.alarmOverrides())?.minutes ?? null;
+  }
+
+  private async followAlarmWindDown(before: number | null, after: number | null, now: Date): Promise<void> {
+    const current = this.snapshot.userData.windDown;
+    const moved = followWakeChange(current, before, after, now);
+    if (moved !== current) await this.updateUserData({ windDown: moved });
   }
 
   private reapplyAlarm = async (): Promise<void> => {
@@ -1980,8 +1992,11 @@ export class AppController {
 
   private readonly alarmActionSet: AlarmActions = {
     save: async (plan: AlarmPlan): Promise<AlarmSaveOutcome> => {
+      const now = new Date();
+      const before = this.plannerWakeMinutes(this.snapshot.alarm.plan, now);
       await this.requireApp().store.setSetting(ALARM_PLAN_KEY, serializeAlarmPlan(plan));
       this.patchAlarm({ plan });
+      await this.followAlarmWindDown(before, this.plannerWakeMinutes(plan, now), now);
       await this.yieldQuietSync();
       if (this.syncRun !== null) return 'pending';
       try {

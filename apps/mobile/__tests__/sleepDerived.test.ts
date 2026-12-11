@@ -2,6 +2,7 @@ import { DEFAULT_CALIBRATION, debtMs, sleepNeedMs, sleepScore, strainNeedMs } fr
 import type { DayRecord, StageEpochRow } from '@openhoop/core';
 import { ONGOING_GAP_S } from '@openhoop/core/thresholds';
 
+import { DEFAULT_ALARM_PLAN, EVERY_DAY, type AlarmPlan } from '@/data/alarm';
 import { addDays } from '@/data/derived';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultPlan } from '@/data/weeklyPlan';
@@ -13,10 +14,12 @@ import {
   clockFromNoon,
   contributorStatus,
   effectiveGoal,
+  followWakeChange,
   needBreakdown,
   needSegments,
   nightEvents,
   planScoreOf,
+  plannerWake,
   ratioForScore,
   tonightPlan,
   rangeFlag,
@@ -349,5 +352,64 @@ describe('wind-down time', () => {
 
   it('gives nothing when bedtime is closer than the lead', () => {
     expect(windDownAt(20 * 60 + 20, now)).toBeNull();
+  });
+});
+
+describe('plannerWake', () => {
+  const evening = new Date(2026, 10, 26, 21, 0);
+  const alarm: AlarmPlan = { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 6 * 60, days: EVERY_DAY };
+
+  it('counts back from the alarm when it rings the coming morning', () => {
+    expect(plannerWake(7 * 60, alarm, evening)).toEqual({ minutes: 360, fromAlarm: true });
+    expect(plannerWake(null, alarm, evening)).toEqual({ minutes: 360, fromAlarm: true });
+  });
+
+  it('keeps the usual wake time without an alarm', () => {
+    expect(plannerWake(7 * 60, DEFAULT_ALARM_PLAN, evening)).toEqual({ minutes: 420, fromAlarm: false });
+    expect(plannerWake(null, DEFAULT_ALARM_PLAN, evening)).toBeNull();
+  });
+
+  it('keeps the usual wake time when the alarm skips the coming morning', () => {
+    expect(plannerWake(7 * 60, { ...alarm, days: [1] }, evening)).toEqual({ minutes: 420, fromAlarm: false });
+  });
+
+  it('uses the end of a smart-wake window', () => {
+    expect(plannerWake(7 * 60, { ...alarm, mode: 'window', windowMin: 45 }, evening)).toEqual({ minutes: 360, fromAlarm: true });
+  });
+
+  it('moves the bedtime with the alarm', () => {
+    const days = createFixtureDays(new Date(2026, 10, 26, 12));
+    const index = days.length - 1;
+    const early = tonightPlan(days, index, 'peak', null, plannerWake(7 * 60, alarm, evening)?.minutes ?? null)?.bed;
+    const late = tonightPlan(days, index, 'peak', null, plannerWake(7 * 60, { ...alarm, minutes: 7 * 60 }, evening)?.minutes ?? null)?.bed;
+    expect(early?.wakeMinutes).toBe(360);
+    expect(late?.wakeMinutes).toBe(420);
+    expect(((late?.bedMinutes ?? 0) - (early?.bedMinutes ?? 0) + 1440) % 1440).toBe(60);
+  });
+});
+
+describe('followWakeChange', () => {
+  const now = new Date(2026, 10, 26, 18, 0);
+  const reminder = { at: new Date(2026, 10, 26, 22, 0).getTime(), bed: 22 * 60 + 30 };
+
+  it('moves a reminder set before the alarm changed', () => {
+    expect(followWakeChange(reminder, 7 * 60, 6 * 60, now)).toEqual({ at: new Date(2026, 10, 26, 21, 0).getTime(), bed: 21 * 60 + 30 });
+    expect(followWakeChange(reminder, 7 * 60, 8 * 60, now)).toEqual({ at: new Date(2026, 10, 26, 23, 0).getTime(), bed: 23 * 60 + 30 });
+  });
+
+  it('wraps a bedtime past midnight', () => {
+    expect(followWakeChange(reminder, 6 * 60, 8 * 60 + 30, now)?.bed).toBe(60);
+  });
+
+  it('drops a reminder whose new time has passed', () => {
+    expect(followWakeChange(reminder, 7 * 60, 2 * 60, now)).toBeNull();
+  });
+
+  it('leaves the reminder alone when nothing moves or it cannot tell', () => {
+    expect(followWakeChange(reminder, 420, 420, now)).toBe(reminder);
+    expect(followWakeChange(reminder, null, 420, now)).toBe(reminder);
+    expect(followWakeChange(reminder, 420, null, now)).toBe(reminder);
+    expect(followWakeChange(null, 420, 360, now)).toBeNull();
+    expect(followWakeChange(reminder, 420, 360, new Date(2026, 10, 26, 23, 0))).toBe(reminder);
   });
 });
