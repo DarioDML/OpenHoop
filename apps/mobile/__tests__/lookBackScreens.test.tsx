@@ -231,8 +231,19 @@ describe('story slide', () => {
   it('closes from the cross', async () => {
     const onClose = jest.fn();
     await renderSlide('sleep', false, 'en', onClose);
-    fireEvent.press(screen.getByLabelText('Close'));
+    await fireEvent.press(screen.getByLabelText('Close'));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers watch again and done on the close slide', async () => {
+    const onClose = jest.fn();
+    const onRestart = jest.fn();
+    await renderSlide('close', false, 'en', onClose, onRestart);
+    await fireEvent.press(screen.getByText('Watch again'));
+    await fireEvent.press(screen.getByText('Done'));
+    expect(onRestart).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('story-number')).toHaveTextContent('2026');
   });
 
   it('offers no buttons below an ordinary slide', async () => {
@@ -245,7 +256,7 @@ describe('story slide', () => {
     mockPush.mockClear();
     await renderSlide('records');
     expect(screen.getByText('Longest ride')).toBeOnTheScreen();
-    fireEvent.press(screen.getByTestId('story-record-0'));
+    await fireEvent.press(screen.getByTestId('story-record-0'));
     expect(mockPush).toHaveBeenCalledWith('/day/2026-08-14');
   });
 
@@ -279,14 +290,4 @@ describe('story slide', () => {
     expect(screen.getAllByTestId('story-dials-7-run')).toHaveLength(31);
   });
 
-  it('offers watch again and done on the close slide', async () => {
-    const onClose = jest.fn();
-    const onRestart = jest.fn();
-    await renderSlide('close', false, 'en', onClose, onRestart);
-    fireEvent.press(screen.getByText('Watch again'));
-    fireEvent.press(screen.getByText('Done'));
-    expect(onRestart).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('story-number')).toHaveTextContent('2026');
-  });
 });
