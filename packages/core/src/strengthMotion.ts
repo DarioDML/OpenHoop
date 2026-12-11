@@ -1,4 +1,4 @@
-import { DEFAULT_ORIENTATION, STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, normalizeMotionSecond, wristMovementG } from '@openhoop/analytics';
+import { ALGO, DEFAULT_ORIENTATION, STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, normalizeMotionSecond, wristMovementG } from '@openhoop/analytics';
 import type { Bout, MotionSecond, SensorOrientation, SetMotion } from '@openhoop/analytics';
 import { GYRO_INVALID } from '@openhoop/protocol';
 import type { ImuSecond } from './signals';
@@ -67,7 +67,7 @@ export async function computeSessionMotion(
   offsetS: number,
   orientation: SensorOrientation = DEFAULT_ORIENTATION,
 ): Promise<SetMotionRow[]> {
-  const sets = [...session.sets].sort((a, b) => a.doneAt - b.doneAt || a.id - b.id);
+  const sets = session.sets.filter((s) => s.detected === null).sort((a, b) => a.doneAt - b.doneAt || a.id - b.id);
   const lastSet = sets[sets.length - 1];
   if (lastSet === undefined) return [];
   const startBand = session.startedAt + offsetS;
@@ -139,7 +139,7 @@ export async function sessionsNeedingMotion(driver: SqlDriver, fromBand: number,
        AND COALESCE((SELECT MAX(done_at) FROM strength_sets WHERE session_id = s.id), s.started_at) + ? + ? >= ?
        AND EXISTS (
          SELECT 1 FROM strength_sets st LEFT JOIN strength_set_motion m ON m.set_id = st.id
-         WHERE st.session_id = s.id AND (m.status IS NULL OR m.status != 'readable')
+         WHERE st.session_id = s.id AND st.detected_start IS NULL AND (m.status IS NULL OR m.status != 'readable')
        )
      ORDER BY s.started_at`,
     [offsetS, STRENGTH_MOTION.searchS, toBand, offsetS, DONE_PAD_S, fromBand],
@@ -149,8 +149,8 @@ export async function sessionsNeedingMotion(driver: SqlDriver, fromBand: number,
 
 export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, offsetS: number, orientation: SensorOrientation = DEFAULT_ORIENTATION): Promise<number> {
   const rows = await driver.all<{ id: number }>(
-    `SELECT DISTINCT st.session_id AS id FROM strength_set_motion m JOIN strength_sets st ON st.id = m.set_id WHERE m.algo != ? ORDER BY st.session_id`,
-    [STRENGTH_MOTION.algo],
+    `SELECT DISTINCT st.session_id AS id FROM strength_set_motion m JOIN strength_sets st ON st.id = m.set_id WHERE m.algo NOT IN (?, ?) AND st.detected_start IS NULL ORDER BY st.session_id`,
+    [STRENGTH_MOTION.algo, ALGO.autoSets],
   );
   if (rows.length === 0) return 0;
   const ids = new Set(rows.map((r) => r.id));
