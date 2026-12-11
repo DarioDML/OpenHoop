@@ -216,6 +216,53 @@ export function suggestPlannedSet(
   return { reps: `${source.reps}`, weight: weightInputText(source.weightKg, units), rpe: '', phase: target.phase, storedKg: source.weightKg };
 }
 
+export interface NextSet {
+  key: string;
+  exerciseName: string;
+  muscle: SessionExercise['muscle'];
+  draft: SetDraft;
+  storedKg: number;
+  phase: SetPhase;
+  slot: string;
+  marks: SetMark[];
+  done: number;
+  target: number;
+  valid: boolean;
+}
+
+/** The set the live screen's done button would log next for this exercise, with the draft and set type as they stand. */
+export function nextSetOf(
+  group: ExerciseGroup<SessionExercise>,
+  sets: readonly StrengthSet[],
+  drafts: Readonly<Record<string, SetDraft>>,
+  phases: Readonly<Record<string, SetPhase>>,
+  units: Units = 'metric',
+): NextSet | null {
+  const item = group.items[0];
+  if (item === undefined) return null;
+  const key = group.exerciseKey;
+  const done = sets.filter((set) => set.exerciseKey === key).map((set) => phaseOf(set.phase));
+  const plan = expandPlan(group.items);
+  const suggestion = suggestPlannedSet(item, plan, sets, units);
+  const draft = drafts[key] ?? { reps: suggestion.reps, weight: suggestion.weight, rpe: suggestion.rpe };
+  const slot = `${key}:${done.length}`;
+  const phase = phases[slot] ?? suggestion.phase;
+  const marks = setMarks([...done, phase, ...plan.slice(done.length + 1).map((set) => set.phase)]);
+  return {
+    key,
+    exerciseName: item.exerciseName,
+    muscle: item.muscle,
+    draft,
+    storedKg: suggestion.storedKg,
+    phase,
+    slot,
+    marks,
+    done: done.length,
+    target: Math.max(plan.length, done.length + 1),
+    valid: validateSetDraft(draft, units, suggestion.storedKg).ok,
+  };
+}
+
 export function phaseChangeVolumeKg(set: { reps: number; weightKg: number; phase?: SetPhase }, to: SetPhase): number {
   const before = isWorkingSet(set) ? setVolumeKg(set) : 0;
   const after = isWorkingSet({ phase: to }) ? setVolumeKg(set) : 0;

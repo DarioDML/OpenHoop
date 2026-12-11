@@ -15,15 +15,14 @@ import {
   formatClockTimer,
   groupExercises,
   isWristQuiet,
+  nextSetOf,
   phaseChangeVolumeKg,
   phaseOf,
   planned,
   sessionLoad,
   sessionTotals,
-  setMarks,
   type SessionLoad,
   stepDraftValue,
-  suggestPlannedSet,
   suggestReps,
   validateSetDraft,
   weightInputText,
@@ -385,23 +384,17 @@ export default function StrengthLiveScreen() {
 
   const setTable = (group: ExerciseGroup<SessionExercise>): ReactElement | null => {
     const item = firstOf(group);
-    if (item === undefined) return null;
-    const key = group.exerciseKey;
+    const next = nextSetOf(group, session.sets, drafts, phases, labels.units);
+    if (item === undefined || next === null) return null;
+    const { key, draft, slot, phase, marks, target } = next;
     const name = groupName(group);
     const logged = loggedOf(key);
     const plan = expandPlan(group.items);
-    const suggestion = suggestPlannedSet(item, plan, session.sets, labels.units);
-    const base: SetDraft = { reps: suggestion.reps, weight: suggestion.weight, rpe: suggestion.rpe };
-    const draft = drafts[key] ?? base;
     const bad = invalid[key] ?? [];
     const upcoming = plan.slice(logged.length + 1);
     const counted = suggestReps(bandReps, draft.reps);
-    const slot = `${key}:${logged.length}`;
-    const phase = phases[slot] ?? suggestion.phase;
     const wristQuiet = isWristQuiet(key);
-    const marks = setMarks([...logged.map((set) => phaseOf(set.phase)), phase, ...upcoming.map((set) => set.phase)]);
     const markAt = (at: number): { phase: SetPhase; n: number } => marks[at] ?? { phase: 'main', n: at + 1 };
-    const target = Math.max(plan.length, logged.length + 1);
     const steppers = (value: SetDraft, active: boolean, row: number): ReactElement => (
       <View style={{ flexDirection: stackSteppers ? 'column' : 'row', gap: spacing.sm, alignItems: stackSteppers ? 'flex-start' : 'center' }}>
         <NumberStepper
@@ -515,7 +508,7 @@ export default function StrengthLiveScreen() {
             accessibilityLabel={t('strength.live.markDone', { n: logged.length + 1, name })}
             accessibilityState={{ disabled: busy }}
             disabled={busy}
-            onPress={() => void log(key, item.exerciseName, item.muscle, draft, suggestion.storedKg, phase)}
+            onPress={() => void log(key, next.exerciseName, next.muscle, draft, next.storedKg, phase)}
             style={({ pressed }) => ({
               width: 44,
               height: 44,
