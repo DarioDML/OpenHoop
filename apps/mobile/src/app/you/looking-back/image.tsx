@@ -16,6 +16,7 @@ import { Icon } from '@/ui/Icon';
 import { ListGroup } from '@/ui/ListGroup';
 import { factText } from '@/ui/lookBack/imageText';
 import { dialsSpoken } from '@/ui/lookBack/MonthDials';
+import { yearOf } from '@/ui/lookBack/rowState';
 import { longDate } from '@/ui/lookBack/storyText';
 import { YearImage } from '@/ui/lookBack/YearImage';
 import { ToggleRow } from '@/ui/manage/rows';
@@ -24,10 +25,6 @@ import { spacing, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
 
 import type { Story } from '@/data/lookBack/types';
-
-function yearOf(param: string | undefined, today: string): number {
-  return param !== undefined && /^\d{4}$/.test(param) ? Number(param) : Number(today.slice(0, 4));
-}
 
 function ImageBody({ story }: { story: Story }): ReactElement {
   const { t, language } = useT();

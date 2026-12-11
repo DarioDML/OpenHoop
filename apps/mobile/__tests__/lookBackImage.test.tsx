@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ComponentType, memo, ReactNode } from 'react';
 import { PixelRatio, Platform, StyleSheet } from 'react-native';
 
 import ImageScreen from '@/app/you/looking-back/image';
 import { buildYearStory } from '@/data/lookBack/buildYearStory';
+import type { MonthDials as MonthDialsComponent } from '@/ui/lookBack/MonthDials';
 import { YearImage } from '@/ui/lookBack/YearImage';
 import { IMAGE_PIXELS, IMAGE_VIEW, defaultFacts, lookBackImageName, toggleFact, type FactKind } from '@/data/lookBack/imageFacts';
 import type { LookBackInput, ShareFact } from '@/data/lookBack/types';
@@ -17,6 +18,7 @@ import { fullStory } from './support/lookBackStories';
 import { richInput } from './support/lookBackData';
 
 const mockPush = jest.fn();
+const mockDialRender = jest.fn();
 let mockParams: { year?: string } = {};
 let mockInput: LookBackInput | null = null;
 
@@ -27,12 +29,24 @@ jest.mock('expo-router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('@/ui/lookBack/MonthDials', () => {
+  const actual: { MonthDials: ComponentType<MonthDialsProps> } = jest.requireActual('@/ui/lookBack/MonthDials');
+  return {
+    ...actual,
+    MonthDials: jest.requireActual<{ memo: typeof memo }>('react').memo((props: MonthDialsProps) => {
+      mockDialRender();
+      return <actual.MonthDials {...props} />;
+    }),
+  };
+});
 jest.mock('@/data/lookBack/useLookBack', () => ({ useLookBack: () => mockInput }));
 jest.mock('@/data/shareImage', () => ({
   ...jest.requireActual<object>('@/data/shareImage'),
   shareSnapshotImage: jest.fn(),
   saveSnapshotImage: jest.fn(),
 }));
+
+type MonthDialsProps = ComponentProps<typeof MonthDialsComponent>;
 
 const mockShare = jest.mocked(shareSnapshotImage);
 const mockSave = jest.mocked(saveSnapshotImage);
@@ -296,11 +310,21 @@ describe('image screen', () => {
     await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
   });
 
-  it('puts no name on the image and gives its text fixed sizes', async () => {
+  it('puts no name on the image, in its text or in what screen readers hear', async () => {
     await open('en', 'Sam Example');
     await flip('image-dates');
-    const image = screen.getByTestId('year-image');
-    expect(image).not.toHaveTextContent(/Sam|Example/);
+    expect(screen.getByTestId('year-image')).not.toHaveTextContent(/Sam|Example/);
+    expect(spoken()).not.toMatch(/Sam|Example/);
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/Sam|Example/);
+  });
+
+  it('does not draw the dials again when only an unrelated render happens', async () => {
+    const built = story();
+    const props = { story: built, format: 'story' as const, facts: ['trainingTime' as const], dials: true, dates: false };
+    const view = await render(withAppData(<YearImage {...props} />));
+    const before = mockDialRender.mock.calls.length;
+    await view.rerender(withAppData(<YearImage {...props} />));
+    expect(mockDialRender.mock.calls.length).toBe(before);
   });
 
   const spoken = (): string => String(screen.getByTestId('image-preview').props.accessibilityLabel);

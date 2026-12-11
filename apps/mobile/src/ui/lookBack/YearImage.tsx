@@ -1,4 +1,4 @@
-import { forwardRef, type ReactElement } from 'react';
+import { forwardRef, useMemo, type ReactElement } from 'react';
 import { PixelRatio, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -31,7 +31,10 @@ export const YearImage = forwardRef<CardHandle, Props>(function YearImage({ stor
   const band = story.source === 'band';
   const shown = story.facts.filter((fact) => facts.includes(fact.kind));
   const px = (value: number): number => value * u;
-  const fixed: FixedDialText = { count: px(DIAL_TEXT.count), month: px(DIAL_TEXT.month), legend: px(DIAL_TEXT.legend), legendGap: px(DIAL_GAPS.legend), rowGap: px(DIAL_GAPS.row), labelGap: px(DIAL_GAPS.label) };
+  const fixed = useMemo<FixedDialText>(
+    () => ({ count: u * DIAL_TEXT.count, month: u * DIAL_TEXT.month, legend: u * DIAL_TEXT.legend, legendGap: u * DIAL_GAPS.legend, rowGap: u * DIAL_GAPS.row, labelGap: u * DIAL_GAPS.label }),
+    [u],
+  );
   const text = (size: number, extra: object = {}) => ({ fontFamily: fonts.regular, fontSize: px(size), lineHeight: px(size * LINE_RATIO), color: darkColors.textSoft, ...extra });
   const row = format === 'square';
   return (

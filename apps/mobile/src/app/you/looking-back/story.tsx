@@ -12,7 +12,7 @@ import { todayIso } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
-import { rowSubtitle, storyReady } from '@/ui/lookBack/rowState';
+import { rowSubtitle, storyReady, yearOf } from '@/ui/lookBack/rowState';
 import { StorySlide } from '@/ui/lookBack/StorySlide';
 import { useStoryMotion } from '@/ui/lookBack/useStoryMotion';
 import { darkColors } from '@/ui/theme';
@@ -30,10 +30,6 @@ function isDownward(gesture: PanResponderGestureState, distance: number): boolea
 
 function imageHref(year: number): Href {
   return `/you/looking-back/image?year=${year}`;
-}
-
-function yearOf(param: string | undefined, today: string): number {
-  return param !== undefined && /^\d{4}$/.test(param) ? Number(param) : Number(today.slice(0, 4));
 }
 
 function Frame({ children, handlers }: { children: ReactNode; handlers?: object }): ReactElement {
