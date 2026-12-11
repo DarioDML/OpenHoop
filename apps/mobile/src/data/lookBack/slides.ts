@@ -4,7 +4,7 @@ import { ACTIVITY_TYPES, type ActivityType } from '../activityDerived';
 import { stdev, weekStart } from '../derived';
 import { clockFromNoon } from '../periodReport';
 import { MUSCLE_GROUPS, sessionTotals, workingSets } from '../strength';
-import { firstLastMonths, meanOf, medianOf, monthOfDay, monthlyMeans, yearPeriod } from './periods';
+import { dayCount, firstLastMonths, meanOf, medianOf, monthOfDay, monthlyMeans, yearPeriod } from './periods';
 import { LOOK_BACK, type CompareValue, type KindTime, type LookBackInput, type MonthValue, type OtherWayValue, type Slide, type SourceMix, type StoryDay, type StorySession } from './types';
 
 export function sourceMix(days: readonly StoryDay[]): SourceMix {
@@ -18,8 +18,8 @@ export function openingSlide(measured: readonly StoryDay[], periodDays: number):
   return { kind: 'opening', measured: measured.length, periodDays, source: sourceMix(measured) };
 }
 
-export function shortOpeningSlide(measured: readonly StoryDay[], since: string, spanDays: number, slides: number): Slide {
-  return { kind: 'shortOpening', spanDays, since, measured: measured.length, slides };
+export function shortOpeningSlide(measured: readonly StoryDay[], since: string, until: string, slides: number): Slide {
+  return { kind: 'shortOpening', spanDays: dayCount(since, until), since, until, measured: measured.length, slides };
 }
 
 export function closeSlide(measured: number, slides: number, short: boolean): Slide {

@@ -19,7 +19,7 @@ describe('which story and its month dials', () => {
     const input = inputOf({ days: bandDays('2026-12-06', '2026-12-31', { gaps: ['2026-12-18'] }) });
     const story = buildYearStory(input, 2026, '2026-12-31');
     expect(story?.short).toBe(true);
-    expect(story?.slides[0]).toMatchObject({ kind: 'shortOpening', spanDays: 26, since: '2026-12-06', measured: 25 });
+    expect(story?.slides[0]).toMatchObject({ kind: 'shortOpening', spanDays: 26, since: '2026-12-06', until: '2026-12-31', measured: 25 });
   });
 
   it('fills the dials from the first measured day on', () => {
@@ -488,6 +488,19 @@ describe('short story slides', () => {
     const story = buildYearStory(input, 2026, '2026-12-27');
     expect(story?.short).toBe(true);
     expect(story?.slides.find((s) => s.kind === 'sessions')).toMatchObject({ imported: true });
+  });
+
+  it('ends the short story at the last measured day', () => {
+    const story = buildYearStory(inputOf({ days: bandDays('2026-01-05', '2026-02-20') }), 2026, '2026-12-27');
+    expect(story?.short).toBe(true);
+    expect(story?.slides[0]).toMatchObject({ kind: 'shortOpening', spanDays: 47, since: '2026-01-05', until: '2026-02-20' });
+    const nights = story?.slides.find((s) => s.kind === 'nights');
+    if (nights?.kind !== 'nights') throw new Error('no nights slide');
+    expect(nights.nights).toHaveLength(47);
+    expect(nights.nights[46]?.day).toBe('2026-02-20');
+    expect(nights.missing).toEqual([]);
+    expect(story?.lastDay).toBe('2026-12-27');
+    expect(story?.dials[11]).toMatchObject({ counted: 27, measured: 0 });
   });
 
   it('tells the short story in its own order', () => {

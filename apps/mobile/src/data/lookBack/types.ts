@@ -83,7 +83,7 @@ export type StoryRecord =
 
 export type Slide =
   | { kind: 'opening'; measured: number; periodDays: number; source: SourceMix }
-  | { kind: 'shortOpening'; spanDays: number; since: string; measured: number; slides: number }
+  | { kind: 'shortOpening'; spanDays: number; since: string; until: string; measured: number; slides: number }
   | { kind: 'sleep'; totalS: number; nights: number; meanS: number; months: readonly (number | null)[]; longestMonth: number }
   | { kind: 'bedtime'; medianMin: number; points: readonly { day: string; fromNoonMin: number }[]; shift: { first: number; last: number; minutes: number } | null }
   | { kind: 'training'; totalS: number; sessions: number; kinds: readonly KindTime[]; imported: boolean; source: SourceMix }

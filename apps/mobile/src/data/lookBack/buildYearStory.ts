@@ -1,6 +1,6 @@
 import type { StrengthSession } from '@openhoop/core';
 
-import { dayCount, monthDials, yearPeriod } from './periods';
+import { monthDials, yearPeriod } from './periods';
 import { longestMeasuredRun, recordsSlide, runSlide, type MeasuredRun } from './records';
 import { nightsSlide, sessionsSlide, weeksSlide } from './shortSlides';
 import { bedtimeSlide, closeSlide, compareSlide, hrvSlide, loadSlide, openingSlide, otherWaySlide, shortOpeningSlide, sleepSlide, sourceMix, strengthSlide, trainingSlide } from './slides';
@@ -10,7 +10,7 @@ interface StoryContext {
   input: LookBackInput;
   today: string;
   firstDay: string;
-  lastDay: string;
+  until: string;
   run: MeasuredRun | null;
   year: number;
   days: readonly StoryDay[];
@@ -24,7 +24,7 @@ function fullSlides(context: StoryContext): Array<Slide | null> {
 }
 
 function shortSlides(context: StoryContext): Array<Slide | null> {
-  return [nightsSlide(context.days, context.firstDay, context.lastDay), weeksSlide(context.measured, context.firstDay, context.lastDay), sessionsSlide(context.sessions, context.strength, context.year)];
+  return [nightsSlide(context.days, context.firstDay, context.until), weeksSlide(context.measured, context.firstDay, context.until), sessionsSlide(context.sessions, context.strength, context.year)];
 }
 
 function monthOf(day: string): string {
@@ -68,13 +68,14 @@ export function buildYearStory(input: LookBackInput, year: number, today: string
   if (firstMeasured === undefined || measured.length < LOOK_BACK.minStoryDays) return null;
   const firstDay = firstMeasured.day;
   const lastDay = period.last;
+  const until = measured[measured.length - 1]?.day ?? lastDay;
   const short = new Set(measured.map((d) => monthOf(d.day))).size < LOOK_BACK.minFullMonths;
   const run = longestMeasuredRun(inYear, year);
   const context: StoryContext = {
     input,
     today,
     firstDay,
-    lastDay,
+    until,
     run,
     year,
     days: inYear,
@@ -84,7 +85,7 @@ export function buildYearStory(input: LookBackInput, year: number, today: string
   };
   const body = (short ? shortSlides(context) : fullSlides(context)).filter((slide): slide is Slide => slide !== null);
   const total = body.length + 2;
-  const opening = short ? shortOpeningSlide(measured, firstDay, dayCount(firstDay, lastDay), total) : openingSlide(measured, period.days);
+  const opening = short ? shortOpeningSlide(measured, firstDay, until, total) : openingSlide(measured, period.days);
   const slides = [opening, ...body, closeSlide(measured.length, total, short)];
   return {
     year,
