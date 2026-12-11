@@ -13,6 +13,7 @@ const TARGETS: Readonly<Record<AlertKind, Href>> = {
   lowBattery: '/band',
   copyReminder: '/you/data',
   update: '/update',
+  yearStory: '/you/looking-back',
 };
 
 export function isAlertKind(value: unknown): value is AlertKind {

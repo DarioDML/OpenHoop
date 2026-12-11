@@ -238,5 +238,10 @@
   "lookBack.image.caption.hrvChange": "HRV, first month against last",
   "lookBack.image.dialsTitle.band": "Days with the band on, each month",
   "lookBack.image.footer.open": "Free and open source.",
-  "lookBack.image.footer.phone": "Worked out on my phone."
+  "lookBack.image.footer.phone": "Worked out on my phone.",
+  "notif.yearStory.title": "Your {year}, looking back",
+  "notif.yearStory.body": "{slides} slides from your own data. About {minutes} minutes.",
+  "notif.yearStory.bodyOne": "{slides} slides from your own data. About 1 minute.",
+  "notif.yearStory.shortTitle": "Your first {days} days, looking back",
+  "notif.yearStory.shortBody": "{slides} slides. A longer one comes as your history grows."
 }

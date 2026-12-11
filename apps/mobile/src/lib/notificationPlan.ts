@@ -115,7 +115,8 @@ export type AlertPayload =
   | { kind: 'stepsGoal'; day: string; value: number; target: number }
   | { kind: 'coachCheckin'; day: string }
   | { kind: 'copyReminder'; days: number }
-  | { kind: 'update'; version: string };
+  | { kind: 'update'; version: string }
+  | { kind: 'yearStory'; year: number; slides: number; days: number; short: boolean };
 
 export type AlertKind = AlertPayload['kind'];
 export type Alert = AlertPayload & { id: string; at: number };
@@ -264,7 +265,13 @@ export function kindEnabled(prefs: NotificationPrefs, kind: AlertKind): boolean 
       return true;
     case 'update':
       return prefs.appUpdates !== false;
+    case 'yearStory':
+      return prefs.yearStoryReady !== false;
   }
+}
+
+export function yearStoryAlertId(year: number): string {
+  return `year-story:${year}`;
 }
 
 export function copyReminderId(lastAt: number, month: number): string {

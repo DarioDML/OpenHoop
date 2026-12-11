@@ -13,6 +13,7 @@ describe('notification targets', () => {
     ['lowBattery', '/band'],
     ['copyReminder', '/you/data'],
     ['update', '/update'],
+    ['yearStory', '/you/looking-back'],
   ];
 
   it.each(cases)('opens %s on %s', (kind, route) => {

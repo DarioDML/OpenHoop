@@ -1,9 +1,11 @@
 import type { Language } from '@/data/types';
-import { translate } from '@/i18n';
+import { countKey, translate } from '@/i18n';
 
 import { formatNumber } from './format';
 import { formatLoad } from './loadDisplay';
 import { BATTERY_SILENCE_MS, type AlertPayload } from './notificationPlan';
+
+const SLIDES_PER_MINUTE = 6;
 
 export interface AlertText {
   title: string;
@@ -50,6 +52,16 @@ export function alertText(language: Language, alert: AlertPayload): AlertText {
   }
   if (alert.kind === 'update') {
     return { title: translate(language, 'notif.update.title', { version: alert.version }), body: translate(language, 'notif.update.body') };
+  }
+  if (alert.kind === 'yearStory') {
+    if (alert.short) {
+      return { title: translate(language, 'notif.yearStory.shortTitle', { days: alert.days }), body: translate(language, 'notif.yearStory.shortBody', { slides: alert.slides }) };
+    }
+    const minutes = Math.max(1, Math.round(alert.slides / SLIDES_PER_MINUTE));
+    return {
+      title: translate(language, 'notif.yearStory.title', { year: alert.year }),
+      body: translate(language, countKey(minutes, 'notif.yearStory.bodyOne', 'notif.yearStory.body'), { slides: alert.slides, minutes }),
+    };
   }
   if (alert.kind === 'coachCheckin') {
     return { title: translate(language, 'notif.coach.title'), body: translate(language, 'notif.coach.body') };
