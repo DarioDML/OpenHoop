@@ -1,0 +1,164 @@
+{
+  "generated_at": "<now>",
+  "app_version": "<app version>",
+  "metrics": {
+    "readiness": {
+      "name": "Readiness",
+      "unit": "0 to 100",
+      "level": "C",
+      "meaning": "Last night's HRV, resting heart rate and sleep against your own earlier nights; 50 is a usual night."
+    },
+    "sleep_score": {
+      "name": "Sleep score",
+      "unit": "0 to 100",
+      "level": "B",
+      "meaning": "How well last night covered what you needed."
+    },
+    "load": {
+      "name": "Load",
+      "unit": "0 to 100",
+      "level": "B",
+      "meaning": "How hard your heart worked over the day."
+    },
+    "time_asleep": {
+      "name": "Time asleep",
+      "unit": "minutes",
+      "level": "B",
+      "meaning": "Time asleep in the main night, naps not counted."
+    },
+    "time_in_bed": {
+      "name": "Time in bed",
+      "unit": "minutes",
+      "level": "B",
+      "meaning": "Length of the main night, awake time included."
+    },
+    "sleep_need": {
+      "name": "Sleep need",
+      "unit": "minutes",
+      "level": "B",
+      "meaning": "How long you needed to sleep that night, with extra after short nights and hard days."
+    },
+    "sleep_debt": {
+      "name": "Sleep debt",
+      "unit": "minutes",
+      "level": "B",
+      "meaning": "Sleep you were still short after that night."
+    },
+    "hrv": {
+      "name": "HRV",
+      "unit": "ms",
+      "level": "B",
+      "meaning": "Variation between heartbeats during sleep (RMSSD); compare it with your own nights only."
+    },
+    "resting_heart_rate": {
+      "name": "Resting heart rate",
+      "unit": "bpm",
+      "level": "B",
+      "meaning": "Lowest 5-minute average heart rate during sleep."
+    },
+    "respiratory_rate": {
+      "name": "Respiratory rate",
+      "unit": "breaths per minute",
+      "level": "B",
+      "meaning": "Breathing rate during sleep."
+    },
+    "blood_oxygen": {
+      "name": "Blood oxygen",
+      "unit": "%",
+      "level": "A",
+      "meaning": "Average oxygen saturation during sleep, as the band reports it."
+    },
+    "skin_temperature": {
+      "name": "Skin temperature",
+      "unit": "°C",
+      "level": "A",
+      "meaning": "Average skin temperature during sleep."
+    },
+    "skin_temperature_change": {
+      "name": "Skin temperature change",
+      "unit": "°C",
+      "level": "A",
+      "meaning": "How much warmer or cooler your skin was than on your usual nights."
+    },
+    "steps": {
+      "name": "Steps",
+      "unit": "steps",
+      "level": "A",
+      "meaning": "Steps the band counted that day."
+    }
+  },
+  "days": [
+    {
+      "day": "2030-01-01",
+      "readiness": 67,
+      "sleep_score": 85,
+      "load": 60,
+      "time_asleep": 450,
+      "time_in_bed": 500,
+      "sleep_need": 475,
+      "sleep_debt": 25,
+      "hrv": 55,
+      "resting_heart_rate": 53,
+      "respiratory_rate": 14.3,
+      "blood_oxygen": 97,
+      "skin_temperature": 33.9,
+      "skin_temperature_change": 0.1,
+      "steps": 10000,
+      "reasons": {},
+      "flags": []
+    },
+    {
+      "day": "2030-01-02",
+      "readiness": 67,
+      "sleep_score": null,
+      "load": null,
+      "time_asleep": null,
+      "time_in_bed": null,
+      "sleep_need": null,
+      "sleep_debt": null,
+      "hrv": null,
+      "resting_heart_rate": 53,
+      "respiratory_rate": 14.3,
+      "blood_oxygen": null,
+      "skin_temperature": 33.9,
+      "skin_temperature_change": 0.1,
+      "steps": null,
+      "reasons": {
+        "sleep_score": "no-sleep",
+        "load": "insufficient-data",
+        "time_asleep": "no-sleep",
+        "time_in_bed": "no-sleep",
+        "sleep_need": "no-sleep",
+        "sleep_debt": "no-sleep",
+        "blood_oxygen": "no-data",
+        "steps": "no-data"
+      },
+      "flags": [
+        "partial-day"
+      ]
+    },
+    {
+      "day": "2030-01-03",
+      "readiness": null,
+      "sleep_score": 85,
+      "load": 60,
+      "time_asleep": 450,
+      "time_in_bed": 500,
+      "sleep_need": 475,
+      "sleep_debt": 25,
+      "hrv": 55,
+      "resting_heart_rate": 53,
+      "respiratory_rate": 14.3,
+      "blood_oxygen": 97,
+      "skin_temperature": 33.9,
+      "skin_temperature_change": 0.1,
+      "steps": 10000,
+      "reasons": {
+        "readiness": "needs-history"
+      },
+      "flags": [
+        "clock-wrong"
+      ]
+    }
+  ]
+}
