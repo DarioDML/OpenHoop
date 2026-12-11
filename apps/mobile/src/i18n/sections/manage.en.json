@@ -4,7 +4,7 @@
   "more.reports": "Week review",
   "device.config": "Configuration & flags",
   "device.actions.stop": "Stop",
-  "device.actions.hrBody": "The standard Bluetooth heart rate service lets gym equipment and other apps read your heart rate. The band keeps this setting after a restart. Turning it off also stops live heart rate in OpenHoop.",
+  "device.actions.hrBody": "The standard Bluetooth heart rate service lets gym equipment and other apps read your heart rate. The band keeps this setting after a restart. Live heart rate in OpenHoop works with it on or off.",
   "device.actions.hrUnknown": "Not changed from OpenHoop. The band does not report the current setting.",
   "device.actions.hrLastSet": "Last set here: {state}, {ago}",
   "device.batteryPack": "Battery pack",
