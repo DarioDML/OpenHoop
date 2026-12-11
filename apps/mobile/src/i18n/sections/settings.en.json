@@ -30,6 +30,8 @@
   "set.syncProblems.sub": "When a sync fails, or the band has not synced for a week",
   "set.goalHits": "Goal hits",
   "set.goalHits.sub": "When you reach your steps goal or a Week review goal",
+  "set.strengthLockScreen": "Workout on the lock screen",
+  "set.strengthLockScreen.sub": "During a strength workout: the exercise, the next set and the rest countdown, with Set done and Skip rest",
   "set.appUpdates": "New versions",
   "set.appUpdates.sub": "Once per version, when Updates is on under Privacy",
   "set.weekReview": "Week review",

@@ -408,6 +408,7 @@ describe('inbox', () => {
       coachCheckins: false,
       appUpdates: true,
       lowBattery: false,
+      strengthLockScreen: true,
       quietStart: '22:00',
       quietEnd: '07:00',
     });

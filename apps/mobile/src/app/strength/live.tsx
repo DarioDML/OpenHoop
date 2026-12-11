@@ -15,15 +15,14 @@ import {
   formatClockTimer,
   groupExercises,
   isWristQuiet,
+  nextSetOf,
   phaseChangeVolumeKg,
   phaseOf,
   planned,
   sessionLoad,
   sessionTotals,
-  setMarks,
   type SessionLoad,
   stepDraftValue,
-  suggestPlannedSet,
   suggestReps,
   validateSetDraft,
   weightInputText,
@@ -35,7 +34,9 @@ import {
   type SetPhase,
 } from '@/data/strength';
 import type { HeartRatePoint, SetMotionView } from '@/data/types';
+import { lockScreenContent } from '@/data/lockScreenSet';
 import type { TranslationKey } from '@/i18n';
+import { lockScreen } from '@/lib/lockScreenNative';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatClock } from '@/lib/format';
@@ -56,6 +57,7 @@ import { NumberStepper } from '@/ui/strength/NumberStepper';
 import { ExercisePicker, StrengthPage, planSummaryText, useStrengthLabels } from '@/ui/strength/parts';
 import { BandMark, SetEditSheet } from '@/ui/strength/SetEditSheet';
 import { SetTypeLegend, SetTypeMark, SetTypeSheet } from '@/ui/strength/SetType';
+import { StrengthLockScreenSync, type LockScreenHandlers } from '@/ui/strength/StrengthLockScreenSync';
 import { useSessionHeartRate } from '@/ui/strength/useSessionHeartRate';
 import { referenceKey, useLoadReference } from '@/ui/strength/useSessionLoads';
 import { goBack } from '@/ui/TopBar';
@@ -72,29 +74,29 @@ function useNowMs(): number {
   return now;
 }
 
-function useRestTimer(onEnd: () => void): { timer: RestTimer; dispatch: (event: RestEvent) => void } {
+function useRestTimer(onEnd: () => void): { timer: RestTimer; dispatch: (event: RestEvent) => void; tick: (atMs: number) => void } {
   const [timer, setTimer] = useState<RestTimer>(REST_IDLE);
   const latest = useRef(timer);
   const ended = useRef(onEnd);
   ended.current = onEnd;
+  const tick = useRef((atMs: number): void => {
+    const before = latest.current;
+    const after = restReducer(before, { kind: 'tick', atMs });
+    if (after === before) return;
+    latest.current = after;
+    setTimer(after);
+    if (restBuzzDue(before, after, atMs)) ended.current();
+  }).current;
   useEffect(() => {
-    const id = setInterval(() => {
-      const atMs = Date.now();
-      const before = latest.current;
-      const after = restReducer(before, { kind: 'tick', atMs });
-      if (after === before) return;
-      latest.current = after;
-      setTimer(after);
-      if (restBuzzDue(before, after, atMs)) ended.current();
-    }, 500);
+    const id = setInterval(() => tick(Date.now()), 500);
     return () => clearInterval(id);
-  }, []);
+  }, [tick]);
   const dispatch = (event: RestEvent): void => {
     const next = restReducer(latest.current, event);
     latest.current = next;
     setTimer(next);
   };
-  return { timer, dispatch };
+  return { timer, dispatch, tick };
 }
 
 const LOAD_STEP_S = 15;
@@ -147,7 +149,7 @@ export default function StrengthLiveScreen() {
   const { colors } = useTheme();
   const { narrow, width } = useLayout();
   const stackSteppers = narrow || width < STACK_BELOW_DP;
-  const { strength, strengthActions, startLive, stopLive, device, bandActions, motion, motionActions } = useAppData();
+  const { strength, strengthActions, startLive, stopLive, device, bandActions, motion, motionActions, userData } = useAppData();
   const live = useLive();
   const raw = useRawLive();
   const motionText = useMotionText();
@@ -168,9 +170,15 @@ export default function StrengthLiveScreen() {
   const [current, setCurrent] = useState(0);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
+  const logging = useRef(false);
+  const lockLogged = useRef<string | null>(null);
+  const setCount = session?.sets.length ?? 0;
+  useEffect(() => {
+    lockLogged.current = null;
+  }, [setCount]);
   const buzzWanted = useRef(false);
   buzzWanted.current = buzzOnRest && connected;
-  const { timer, dispatch } = useRestTimer(() => {
+  const { timer, dispatch, tick } = useRestTimer(() => {
     if (buzzWanted.current) void bandActions.buzzIfConnected?.('target');
   });
   const heartRate = useSessionHeartRate(session, live.active ? live.heartRate : null, live.active ? live.updatedAt : null);
@@ -273,20 +281,25 @@ export default function StrengthLiveScreen() {
     await strengthActions.removeSet(id);
   };
 
-  const log = async (key: string, name: string, muscle: ExerciseRef['muscle'], draft: SetDraft, storedKg: number, phase: SetPhase): Promise<void> => {
+  const log = async (key: string, name: string, muscle: ExerciseRef['muscle'], draft: SetDraft, storedKg: number, phase: SetPhase): Promise<boolean> => {
+    if (logging.current) return false;
     const result = validateSetDraft(draft, labels.units, storedKg);
     if (!result.ok) {
       setInvalid((existing) => ({ ...existing, [key]: result.invalid }));
-      return;
+      return false;
     }
+    logging.current = true;
     setBusy(true);
-    const saved = await strengthActions.logSet(session.id, { exerciseKey: key, exerciseName: name, muscle, ...result.value, phase });
-    setBusy(false);
-    if (!saved) return;
+    const saved = await strengthActions.logSet(session.id, { exerciseKey: key, exerciseName: name, muscle, ...result.value, phase }).finally(() => {
+      logging.current = false;
+      setBusy(false);
+    });
+    if (!saved) return false;
     clearPhases(key);
     setDrafts((existing) => Object.fromEntries(Object.entries(existing).filter(([other]) => other !== key)));
     setInvalid((existing) => ({ ...existing, [key]: [] }));
     dispatch({ kind: 'start', atMs: Date.now(), seconds: restS });
+    return true;
   };
 
   const stopLiveIfStartedHere = async (): Promise<void> => {
@@ -385,23 +398,17 @@ export default function StrengthLiveScreen() {
 
   const setTable = (group: ExerciseGroup<SessionExercise>): ReactElement | null => {
     const item = firstOf(group);
-    if (item === undefined) return null;
-    const key = group.exerciseKey;
+    const next = nextSetOf(group, session.sets, drafts, phases, labels.units);
+    if (item === undefined || next === null) return null;
+    const { key, draft, slot, phase, marks, target } = next;
     const name = groupName(group);
     const logged = loggedOf(key);
     const plan = expandPlan(group.items);
-    const suggestion = suggestPlannedSet(item, plan, session.sets, labels.units);
-    const base: SetDraft = { reps: suggestion.reps, weight: suggestion.weight, rpe: suggestion.rpe };
-    const draft = drafts[key] ?? base;
     const bad = invalid[key] ?? [];
     const upcoming = plan.slice(logged.length + 1);
     const counted = suggestReps(bandReps, draft.reps);
-    const slot = `${key}:${logged.length}`;
-    const phase = phases[slot] ?? suggestion.phase;
     const wristQuiet = isWristQuiet(key);
-    const marks = setMarks([...logged.map((set) => phaseOf(set.phase)), phase, ...upcoming.map((set) => set.phase)]);
     const markAt = (at: number): { phase: SetPhase; n: number } => marks[at] ?? { phase: 'main', n: at + 1 };
-    const target = Math.max(plan.length, logged.length + 1);
     const steppers = (value: SetDraft, active: boolean, row: number): ReactElement => (
       <View style={{ flexDirection: stackSteppers ? 'column' : 'row', gap: spacing.sm, alignItems: stackSteppers ? 'flex-start' : 'center' }}>
         <NumberStepper
@@ -515,7 +522,7 @@ export default function StrengthLiveScreen() {
             accessibilityLabel={t('strength.live.markDone', { n: logged.length + 1, name })}
             accessibilityState={{ disabled: busy }}
             disabled={busy}
-            onPress={() => void log(key, item.exerciseName, item.muscle, draft, suggestion.storedKg, phase)}
+            onPress={() => void log(key, next.exerciseName, next.muscle, draft, next.storedKg, phase)}
             style={({ pressed }) => ({
               width: 44,
               height: 44,
@@ -623,6 +630,43 @@ export default function StrengthLiveScreen() {
     </Card>
   );
 
+  const lockNext = exercise === undefined ? null : nextSetOf(exercise, session.sets, drafts, phases, labels.units);
+  const lockMark = lockNext === null ? undefined : lockNext.marks[lockNext.done];
+  const lockContent =
+    userData.notifications.strengthLockScreen === false || !lockScreen.available()
+      ? null
+      : lockScreenContent(
+          {
+            sessionName: session.name,
+            exerciseName: exercise === undefined ? null : groupName(exercise),
+            unit: labels.unit,
+            next:
+              lockNext === null
+                ? null
+                : {
+                    phase: lockMark?.phase ?? lockNext.phase,
+                    n: lockMark?.n ?? lockNext.done + 1,
+                    done: lockNext.done,
+                    target: lockNext.target,
+                    valid: lockNext.valid,
+                    reps: lockNext.draft.reps,
+                    weight: lockNext.draft.weight,
+                  },
+            rest: timer,
+          },
+          t,
+        );
+  const lockHandlers: LockScreenHandlers = {
+    setDone: async () => {
+      if (lockNext === null || !lockNext.valid) return;
+      const slot = `${lockNext.key}:${lockNext.done}`;
+      if (lockLogged.current === slot) return;
+      if (await log(lockNext.key, lockNext.exerciseName, lockNext.muscle, lockNext.draft, lockNext.storedKg, lockNext.phase)) lockLogged.current = slot;
+    },
+    skipRest: () => dispatch({ kind: 'skip' }),
+    restEnd: () => tick(Date.now()),
+  };
+
   return (
     <StrengthPage
       title={session.name}
@@ -641,6 +685,7 @@ export default function StrengthLiveScreen() {
         </View>
       }
       hero={hero}>
+      <StrengthLockScreenSync content={lockContent} handlers={lockHandlers} />
       {live.active && live.heartRate === null ? (
         <AppText variant="caption" muted testID="live-hr-waiting">
           {t('strength.live.hrWaiting')}
