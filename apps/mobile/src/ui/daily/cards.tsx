@@ -7,6 +7,7 @@ import { Pressable, View, type ViewStyle } from 'react-native';
 import { dayEntries, type ActivityEntry } from '@/data/activities';
 import { coachCheckIns } from '@/coach/checkIns';
 import { useAppData } from '@/data/context';
+import { usePlannerWake } from '@/data/usePlannerWake';
 import { LOAD_DAY_MIN, stepsForDay } from '@/data/activityDerived';
 import { MIN_BASELINE_NIGHTS, addDays, weekStart } from '@/data/derived';
 import { buildingProgress } from '@/data/progress';
@@ -248,8 +249,9 @@ export function MorningBriefCard({ days, index }: DayProps) {
   const { t, language } = useT();
   const { colors } = useTheme();
   const { userData, cycle } = useAppData();
+  const wake = usePlannerWake(days, index);
   const evening = briefSlot(new Date(), index === days.length - 1) === 'evening';
-  const summary = evening ? [] : briefSummary(t, language, days, index, userData, loadTargetsHidden(userData.pregnancyPrefs, cycle), hiddenMetrics(userData.stealthMode));
+  const summary = evening ? [] : briefSummary(t, language, days, index, userData, loadTargetsHidden(userData.pregnancyPrefs, cycle), hiddenMetrics(userData.stealthMode), wake?.minutes ?? null);
   return (
     <Card
       href="/brief"
@@ -691,9 +693,10 @@ export function TonightCard({ days, index }: DayProps) {
   const { t } = useT();
   const { colors } = useTheme();
   const { alarm } = useAppData();
+  const wake = usePlannerWake(days, index);
   const day = days[index];
   if (!day) return null;
-  const bedtime = tonightBedtime(days, index);
+  const bedtime = tonightBedtime(days, index, wake?.minutes ?? null);
   const need = tonightNeedS(days, index);
   const value = alarmValue(alarm, Math.floor(Date.now() / 1000));
   const parts = [need === null ? t('home.tonightNoNeed') : t('home.tonightNeed', { need: formatHm(need) })];

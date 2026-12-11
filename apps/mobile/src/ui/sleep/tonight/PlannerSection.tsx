@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { shiftMinutes } from '@/data/alarm';
-import { formatHm, formatMinutes, typicalWake } from '@/data/dailyDerived';
-import { alarmWakeOverrides } from '@/data/jetLag';
-import { GET_BY_FRACTION, WIND_DOWN_LEAD_MIN, effectiveGoal, planScoreOf, plannerWake, tonightNeedS, tonightPlan, windDownAt } from '@/data/sleepDerived';
+import { formatHm, formatMinutes } from '@/data/dailyDerived';
+import { GET_BY_FRACTION, WIND_DOWN_LEAD_MIN, effectiveGoal, planScoreOf, tonightNeedS, tonightPlan, windDownAt } from '@/data/sleepDerived';
+import { usePlannerWake } from '@/data/usePlannerWake';
 import { SLEEP_GOALS, type SleepGoal } from '@/data/userData';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -29,7 +29,7 @@ function clockOf(ms: number): string {
 }
 
 export function PlannerSection({ onAlarm }: { onAlarm: (minutes: number | null) => void }) {
-  const { days, userData, alarm, updateUserData, notificationPermission, requestNotificationPermission } = useAppData();
+  const { days, userData, updateUserData, notificationPermission, requestNotificationPermission } = useAppData();
   const { t } = useT();
   const { colors } = useTheme();
   const planScore = planScoreOf(userData.weeklyPlan);
@@ -37,9 +37,8 @@ export function PlannerSection({ onAlarm }: { onAlarm: (minutes: number | null) 
   const [shift, setShift] = useState<{ from: number; by: number } | null>(null);
   const [wind, setWind] = useState<WindState>(null);
   const [busy, setBusy] = useState(false);
-  const { jetLagPlan, jetLagShiftAlarm } = userData;
-  const overrides = useMemo(() => alarmWakeOverrides({ jetLagPlan, jetLagShiftAlarm }), [jetLagPlan, jetLagShiftAlarm]);
   const index = days.length - 1;
+  const base = usePlannerWake(days, index);
   const day = days[index];
   if (!day) {
     return (
@@ -53,8 +52,6 @@ export function PlannerSection({ onAlarm }: { onAlarm: (minutes: number | null) 
   }
 
   const need = tonightNeedS(days, index);
-  const typical = typicalWake(days, index);
-  const base = plannerWake(typical?.minutes ?? null, alarm.plan, new Date(), overrides);
   const wakeShift = shift !== null && base !== null && shift.from === base.minutes ? shift.by : 0;
   const wakeOverride = base === null ? null : shiftMinutes(base.minutes, wakeShift);
   const tonight = tonightPlan(days, index, goal, planScore, wakeOverride);

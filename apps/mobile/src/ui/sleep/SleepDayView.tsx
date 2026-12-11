@@ -4,8 +4,8 @@ import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import { formatHm, formatLongDay, formatMinutes, mainNightSpan, mainPeriod, sliceEndingAt, typicalWake } from '@/data/dailyDerived';
-import { alarmWakeOverrides } from '@/data/jetLag';
+import { formatHm, formatLongDay, formatMinutes, mainNightSpan, mainPeriod, sliceEndingAt } from '@/data/dailyDerived';
+import { usePlannerWake } from '@/data/usePlannerWake';
 import {
   SLEEP_STRESS_BUCKET_S,
   effectiveGoal,
@@ -16,7 +16,6 @@ import {
   restorativePct,
   sleepContributors,
   sleepStress,
-  plannerWake,
   tonightPlan,
   weakestContributor,
   type Contributor,
@@ -488,7 +487,7 @@ export function SleepTonightCard({ days, index }: Omit<DayProps, 'day'>): ReactE
   const { userData, alarm } = useAppData();
   const planScore = planScoreOf(userData.weeklyPlan);
   const goal = effectiveGoal(userData.sleepGoal, planScore);
-  const wake = plannerWake(typicalWake(days, index)?.minutes ?? null, alarm.plan, new Date(), alarmWakeOverrides(userData));
+  const wake = usePlannerWake(days, index);
   const bed = tonightPlan(days, index, goal, planScore, wake?.minutes ?? null)?.bed ?? null;
   const shown = alarmValue(alarm, Math.floor(Date.now() / 1000));
   return (

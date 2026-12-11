@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { stepsForDay } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
+import { usePlannerWake } from '@/data/usePlannerWake';
 import { countedWorkouts } from '@/data/countedWorkouts';
 import { formatHm, formatLongDay, formatMinutes, planBedtime } from '@/data/dailyDerived';
 import { tonightNeedS } from '@/data/sleepDerived';
@@ -133,6 +134,7 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
   const { colors } = useTheme();
   const units = useUnits();
   const index = days.length - 1;
+  const wake = usePlannerWake(days, index);
   const day = days[index];
   if (!day) return <NoDataPage title={t('home.evening')} body={t('empty.body')} testID="brief-none" />;
 
@@ -171,7 +173,7 @@ export function EveningReview({ switcher }: { switcher?: ReactNode }) {
   ];
 
   const need = tonightNeedS(days, index);
-  const plan = need === null ? null : planBedtime(days, index, need);
+  const plan = need === null ? null : planBedtime(days, index, need, wake?.minutes ?? null);
   const bed = plan === null ? null : formatMinutes(plan.bedMinutes);
   const room = formatTemperature(ROOM_TEMPERATURE_C, units, language, 0);
   const tips: string[] = [

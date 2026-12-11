@@ -39,6 +39,8 @@ import TonightScreen from '@/app/sleep/tonight';
 import { AlarmSection } from '@/ui/sleep/tonight/AlarmSection';
 import { JetLagSection as JetLagScreen } from '@/ui/sleep/tonight/JetLagSection';
 import { PlannerSection } from '@/ui/sleep/tonight/PlannerSection';
+import { TonightCard } from '@/ui/daily/cards';
+import { SleepTonightCard } from '@/ui/sleep/SleepDayView';
 
 const onAlarm = jest.fn();
 const HapticAlarmScreen = () => <AlarmSection fromPlanner={null} />;
@@ -579,6 +581,20 @@ describe('Sleep planner', () => {
     await render(withAppData(<SleepPlannerScreen />, 'en', { alarm: alarmView({ days: [(FIXTURE_NOW.getDay() + 3) % 7] }) }));
     expect(screen.queryByTestId('plan-follows-alarm')).toBeNull();
     expect(screen.getByTestId('plan-wake').props.children).toEqual(usual);
+  });
+
+  it('moves the bedtime on Today and the Sleep tab with the alarm', async () => {
+    const index = days.length - 1;
+    await render(withAppData(<SleepTonightCard days={days} index={index} />, 'en', { alarm: alarmView({}) }));
+    expect(screen.getByTestId('planner-wake')).toHaveTextContent('06:00');
+    const sixBed = String(screen.getByTestId('planner-bed').props.children);
+    await render(withAppData(<SleepTonightCard days={days} index={index} />, 'en', { alarm: alarmView({ minutes: 7 * 60 }) }));
+    expect(screen.getByTestId('planner-wake')).toHaveTextContent('07:00');
+    expect(String(screen.getByTestId('planner-bed').props.children)).not.toEqual(sixBed);
+    await render(withAppData(<TonightCard days={days} index={index} />, 'en', { alarm: alarmView({}) }));
+    const todayBed = String(screen.getByTestId('tonight-bed').props.children);
+    await render(withAppData(<TonightCard days={days} index={index} />, 'en', { alarm: alarmView({ minutes: 7 * 60 }) }));
+    expect(String(screen.getByTestId('tonight-bed').props.children)).not.toEqual(todayBed);
   });
 
   it('says it in Dutch', async () => {

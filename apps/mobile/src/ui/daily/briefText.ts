@@ -44,11 +44,11 @@ export function briefSlot(now: Date, isToday: boolean): BriefSlot {
   return isToday && now.getHours() >= EVENING_HOUR ? 'evening' : 'morning';
 }
 
-export function tonightBedtime(days: readonly DayRecord[], index: number): Bedtime | null {
+export function tonightBedtime(days: readonly DayRecord[], index: number, wake: number | null = null): Bedtime | null {
   const day = days[index];
   const need = tonightNeedS(days, index);
   if (!day || need === null) return null;
-  const plan = planBedtime(days, index, need);
+  const plan = planBedtime(days, index, need, wake);
   if (!plan) return null;
   return { bed: formatMinutes(plan.bedMinutes), wake: formatMinutes(plan.wakeMinutes), need: formatHm(need) };
 }
@@ -67,6 +67,7 @@ export function briefLines(
   index: number,
   event: EventStatus = { kind: 'none' },
   hidden: readonly StealthMetric[] = [],
+  wake: number | null = null,
 ): BriefLine[] {
   const day = days[index];
   if (!day) return [];
@@ -116,7 +117,7 @@ export function briefLines(
   const debt = day.sleep.debt.value;
   if (debt !== null && debt >= 15 * 60) lines.push({ id: 'debt', text: t('brief.debt', { debt: formatDuration(t, debt) }) });
 
-  const bedtime = tonightBedtime(days, index);
+  const bedtime = tonightBedtime(days, index, wake);
   if (bedtime) lines.push({ id: 'bedtime', text: t('brief.bedtime', { bed: bedtime.bed, wake: bedtime.wake, need: bedtime.need }) });
 
   const countdown = eventLine(t, event);
@@ -146,6 +147,7 @@ export function briefSummary(
   logs: FeelingLogs,
   targetsHidden = false,
   hidden: readonly StealthMetric[] = [],
+  wake: number | null = null,
 ): string[] {
   const day = days[index];
   if (!day) return [];
@@ -161,7 +163,7 @@ export function briefSummary(
   const need = day.sleep.need.value;
   if (asleep !== null) sentences.push(need === null ? t('brief.sleepOnly', { asleep: formatDuration(t, asleep) }) : t('brief.sum.sleep', { asleep: formatHm(asleep), need: formatHm(need) }));
   const aim = targetsHidden ? null : aimAt(days, index, logs);
-  const bed = tonightBedtime(days, index)?.bed ?? null;
+  const bed = tonightBedtime(days, index, wake)?.bed ?? null;
   const low = aim === null ? null : formatLoad(aim.low, language);
   const high = aim === null ? null : formatLoad(aim.high, language);
   if (low !== null && high !== null && bed !== null) sentences.push(t('brief.sum.aimBed', { low, high, bed }));
@@ -236,10 +238,11 @@ export function morningPlan(
   targetsHidden = false,
   event: EventStatus = { kind: 'none' },
   hidden: readonly StealthMetric[] = [],
+  wake: number | null = null,
 ): PlanItem[] {
   const day = days[index];
   if (!day) return [];
-  const lines = briefLines(t, language, days, index, event, hidden);
+  const lines = briefLines(t, language, days, index, event, hidden, wake);
   const readinessHidden = hidden.includes('readiness');
   const text = (id: string): string | null => lines.find((line) => line.id === id)?.text ?? null;
   const items: PlanItem[] = [];
@@ -284,7 +287,7 @@ export function morningPlan(
     });
   }
 
-  const bedtime = tonightBedtime(days, index);
+  const bedtime = tonightBedtime(days, index, wake);
   const bedtimeText = text('bedtime');
   if (bedtime !== null && bedtimeText !== null) {
     items.push({
