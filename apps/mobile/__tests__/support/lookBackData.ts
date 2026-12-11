@@ -2,7 +2,9 @@ import type { ActivityRow, DayRecord, MuscleGroup, StrengthSession, StrengthSet,
 
 import { addDays } from '@/data/derived';
 import { createFixtureDays } from '@/data/fixtureSource';
-import type { LookBackSources } from '@/data/lookBack/types';
+import { storySessions } from '@/data/lookBack/sessions';
+import { mergeStoryDays } from '@/data/lookBack/storyDays';
+import type { LookBackInput, LookBackSources } from '@/data/lookBack/types';
 
 import { FIXTURE_NOW } from './appData';
 
@@ -239,4 +241,10 @@ export function strengthSession(id: number, day: string, startClockMin: number, 
 
 export function importedWorkout(startT: number, minutes: number, activity: string | null, over: Partial<VendorWorkout> = {}): VendorWorkout {
   return { startT, endT: startT + minutes * 60, tzOffsetS: TZ_OFFSET_S, day: '', activity, strain: null, avgHr: null, maxHr: null, ...over };
+}
+
+export function inputOf(p: Partial<LookBackSources> = {}, distances: ReadonlyMap<number, number> = new Map()): LookBackInput {
+  const sources = sourcesOf(p);
+  const days = mergeStoryDays(sources);
+  return { days, sessions: storySessions(sources, days, distances), strength: sources.strength };
 }
