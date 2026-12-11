@@ -112,7 +112,7 @@ export async function recordHeartRate(
     bandStream?.onPacket((packet) => {
       if (packet.kind === 'realtimeHr') onBeat('band', packet.heartRate, packet.rrMs);
     }) ?? (() => undefined);
-  const streamStarted = bandStream?.send(Command.TOGGLE_REALTIME_HR, realtimeHrBody(true)).catch(() => undefined);
+  bandStream?.send(Command.TOGGLE_REALTIME_HR, realtimeHrBody(true)).catch(() => undefined);
   const broadcast = opts.broadcast;
   const cancelSilence =
     broadcast === undefined
@@ -148,10 +148,7 @@ export async function recordHeartRate(
     // the link may already be gone
   }
   stopListening();
-  if (bandStream !== undefined) {
-    await streamStarted;
-    await bandStream.send(Command.TOGGLE_REALTIME_HR, realtimeHrBody(false)).catch(() => undefined);
-  }
+  bandStream?.send(Command.TOGGLE_REALTIME_HR, realtimeHrBody(false)).catch(() => undefined);
   if (broadcast !== undefined && switching.run !== null) {
     await switching.run;
     try {

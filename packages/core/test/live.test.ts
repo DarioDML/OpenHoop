@@ -277,6 +277,27 @@ describe('recordHeartRate', () => {
       expect(band.transport.writes.filter((w) => w.command === REALTIME).map((w) => w.args[0])).toEqual([1, 0]);
     });
 
+    it('stops at once when the band never answers the stream command', async () => {
+      const clock = new VirtualClock(1_800_000_000_000, true);
+      const transport = new FakeTransport();
+      scriptBand(transport, { clock, onCommand: (out) => out.command === REALTIME });
+      const session = new Session(transport, { clock });
+      const opening = session.open();
+      await flush();
+      await opening;
+      const controller = new AbortController();
+      let done = false;
+      const running = recordHeartRate(transport, store, { deviceId, signal: controller.signal, clock, bandStream: session }).then(() => {
+        done = true;
+      });
+      await flush();
+      controller.abort();
+      await flush();
+      expect(done).toBe(true);
+      await running;
+      expect(transport.writes.filter((w) => w.command === REALTIME).map((w) => w.args[0])).toEqual([1, 0]);
+    });
+
     it('keeps one source when both send, so beat intervals are not doubled', async () => {
       const band = await openBand(true);
       const controller = new AbortController();
