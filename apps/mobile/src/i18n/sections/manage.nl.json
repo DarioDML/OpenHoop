@@ -4,7 +4,7 @@
   "more.reports": "Weekterugblik",
   "device.config": "Configuratie en vlaggen",
   "device.actions.stop": "Stoppen",
-  "device.actions.hrBody": "Via de standaard Bluetooth-hartslagdienst kunnen fitnesstoestellen en andere apps je hartslag lezen. De band onthoudt deze instelling na een herstart. Uitzetten stopt ook de live hartslag in OpenHoop.",
+  "device.actions.hrBody": "Via de standaard Bluetooth-hartslagdienst kunnen fitnesstoestellen en andere apps je hartslag lezen. De band onthoudt deze instelling na een herstart. Live hartslag in OpenHoop werkt met deze instelling aan of uit.",
   "device.actions.hrUnknown": "Niet gewijzigd vanuit OpenHoop. De band meldt de huidige instelling niet.",
   "device.actions.hrLastSet": "Laatst hier ingesteld: {state}, {ago}",
   "device.batteryPack": "Batterijpack",
