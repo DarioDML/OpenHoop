@@ -48,7 +48,8 @@ export function rowSubtitle(t: TFunction, language: Language, row: RowState): st
   return t('lookBack.row.tooFew', { year: row.year });
 }
 
-export function yearStatus(t: TFunction, language: Language, row: RowState, days: number): string {
+export function yearStatus(t: TFunction, language: Language, row: RowState, days: number, today: string): string {
+  if (row.kind === 'ready' && row.year < Number(today.slice(0, 4))) return t('lookBack.page.final', { days, final: finalDate(row.year, language) });
   if (row.kind === 'ready') return t('lookBack.page.ready', { days, date: readyDate(row.year, language), final: finalDate(row.year, language) });
   if (row.kind === 'later') return t(countKey(days, 'lookBack.page.laterOne', 'lookBack.page.later'), { days, date: readyDate(row.year, language) });
   return t(countKey(days, 'lookBack.page.tooFewOne', 'lookBack.page.tooFew'), { days, min: LOOK_BACK.minStoryDays });

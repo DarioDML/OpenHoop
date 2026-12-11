@@ -199,5 +199,6 @@
   "lookBack.page.earlier.band": "{slides} dia's · {days} dagen gemeten",
   "lookBack.page.note": "Verhalen worden op deze telefoon gemaakt uit je eigen gegevens, telkens als je er een opent. Er worden geen gegevens verwijderd.",
   "lookBack.page.laterOne": "1 dag gemeten tot nu toe. Klaar op {date}.",
-  "lookBack.page.tooFewOne": "1 dag gemeten. Voor een verhaal zijn er minstens {min} nodig."
+  "lookBack.page.tooFewOne": "1 dag gemeten. Voor een verhaal zijn er minstens {min} nodig.",
+  "lookBack.page.final": "{days} dagen gemeten. Definitief sinds {final}."
 }

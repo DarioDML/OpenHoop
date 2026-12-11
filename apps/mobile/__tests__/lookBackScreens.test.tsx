@@ -617,6 +617,25 @@ describe('looking back page', () => {
     expect(mockPush).toHaveBeenCalledWith('/you/looking-back/story?year=2025');
   });
 
+  it('says the story is still counting until the year ends', async () => {
+    atDate('2026-12-31');
+    await renderPage();
+    expect(screen.getByText(/^\d+ days measured\. Ready since 27 December, final on 1 January\.$/)).toBeOnTheScreen();
+  });
+
+  it('says the story is final once the year is over', async () => {
+    atDate('2027-01-02');
+    await renderPage();
+    expect(screen.getByText(/^\d+ days measured\. Final since 1 January\.$/)).toBeOnTheScreen();
+    expect(screen.getByText('Watch')).toBeOnTheScreen();
+  });
+
+  it('says it in Dutch', async () => {
+    atDate('2027-01-02');
+    await renderPage('nl');
+    expect(screen.getByText(/^\d+ dagen gemeten\. Definitief sinds 1 januari\.$/)).toBeOnTheScreen();
+  });
+
   it('shows no Watch before 27 December', async () => {
     atDate('2026-12-20');
     await renderPage();

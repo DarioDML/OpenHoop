@@ -51,7 +51,7 @@ export default function LookingBackScreen(): ReactElement {
   const dialSize = Math.max(DIAL_MIN, Math.min(DIAL_MAX, Math.floor((width - 2 * gutter - 2 * spacing.lg - DIAL_GUTTER * (DIALS_PER_ROW - 1)) / DIALS_PER_ROW)));
 
   const days = input === null || row === null ? 0 : measuredInYear(input.days, row.year, today);
-  const status = row === null ? null : yearStatus(t, language, row, days);
+  const status = row === null ? null : yearStatus(t, language, row, days, today);
 
   return (
     <Screen tint="load" testID="looking-back-screen" header={<TopBar title={t('lookBack.row.title')} />}>
