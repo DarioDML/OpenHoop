@@ -300,7 +300,7 @@ The year story is worked out from data already on the phone; nothing is stored. 
 
 **Longest run.** The longest unbroken row of measured days inside the year. It may cross from imported history to band data, and a tie goes to the earliest run. It is shown from 7 days.
 
-**Own records.** The longest session of each activity kind (by distance when any session of that kind ever had a route, otherwise by time), the most steps in a day, the longest sleep and the heaviest working set. A record counts when it is strictly above the best before it, was set in the year, is not the first value ever, and had at least 60 measured days before its day. The slide shows the standing best of each kind set in the year, newest first, at most three.
+**Own records.** The longest session of each activity kind (by distance when any session of that kind ever had a route, otherwise by the session's own length), the most steps in a day, the longest sleep and the heaviest working set. A record counts when it is strictly above the best before it, was set in the year, is not the first value ever, and had at least 60 measured days before its day. The slide shows the standing best of each kind set in the year, newest first, at most three.
 
 **Year against the year before.** Training time per week (the year's counted training time divided by its measured days, times 7, so a part-year is not set against a full year), sleep per night and resting heart rate, each only when the earlier year has 60 or more days with that value. The earlier year may come from imported history, and the slide then says so. Values the earlier year lacks are named in the footnote.
 

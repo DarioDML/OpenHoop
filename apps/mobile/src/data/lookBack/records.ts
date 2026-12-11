@@ -58,7 +58,8 @@ function recordEvents(input: LookBackInput, lastDay: string): RecordEvent[] {
       if (session.distanceM === null) continue;
       events.push({ day: session.day, order: session.start, type: `session:${session.kind}`, value: session.distanceM, record: { type: 'session', kind: session.kind, measure: 'distance', value: session.distanceM, day: session.day } });
     } else {
-      events.push({ day: session.day, order: session.start, type: `session:${session.kind}`, value: session.countedS, record: { type: 'session', kind: session.kind, measure: 'time', value: session.countedS, day: session.day } });
+      const length = session.end - session.start;
+      events.push({ day: session.day, order: session.start, type: `session:${session.kind}`, value: length, record: { type: 'session', kind: session.kind, measure: 'time', value: length, day: session.day } });
     }
   }
   for (const session of input.strength) {

@@ -1,7 +1,7 @@
 import { buildYearStory } from '@/data/lookBack/buildYearStory';
 import { longestMeasuredRun, recordsSlide } from '@/data/lookBack/records';
 
-import { FULL_GAPS, activityRow, bandDays, importedDays, inputOf, localEpoch, strengthSession, strengthSet } from './support/lookBackData';
+import { FULL_GAPS, activityRow, bandDays, foundWorkout, importedDays, inputOf, localEpoch, strengthSession, strengthSet } from './support/lookBackData';
 
 describe('longest measured run', () => {
   it('finds the 96-day run from 2 June to 5 September', () => {
@@ -115,5 +115,12 @@ describe('own records', () => {
     const input = inputOf({ days: bandDays('2025-01-01', '2026-12-31'), activities: rides }, distances);
     expect(recordsSlide(input, 2025)).toMatchObject({ beats: 1, rows: [{ value: 74_000, day: '2025-08-14' }] });
     expect(recordsSlide(input, 2026)).toMatchObject({ beats: 1, rows: [{ value: 80_000, day: '2026-08-14' }] });
+  });
+
+  it('ranks a time record by the session own length, not the time it was left with', () => {
+    const days = bandDays('2026-01-01', '2026-12-31').map((d) => (d.day === '2026-05-10' ? { ...d, workouts: [foundWorkout(localEpoch('2026-05-10', 18 * 60), localEpoch('2026-05-10', 19 * 60))] } : d));
+    const strength = [strengthSession(1, '2026-04-10', 18 * 60, 40), strengthSession(2, '2026-05-10', 18 * 60 + 5, 50)];
+    const slide = recordsSlide(inputOf({ days, strength }), 2026);
+    expect(slide).toMatchObject({ beats: 1, rows: [{ type: 'session', kind: 'strength', measure: 'time', value: 3_000, day: '2026-05-10' }] });
   });
 });
