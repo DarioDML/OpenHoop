@@ -86,4 +86,24 @@ describe('story sessions', () => {
     expect(sessions[0]).toMatchObject({ key: 's:1', kind: 'strength', countedS: 2_700 });
     expect(dayStrength(strength, DAY)).toHaveLength(1);
   });
+
+  it('counts an own activity on a day with no record under the record the Training list shows it on', () => {
+    const records = [...bandDays('2026-03-09', '2026-03-09'), ...bandDays('2026-03-11', '2026-03-11')];
+    const activities = [activityRow(5, localEpoch('2026-03-10', 7 * 60), localEpoch('2026-03-10', 8 * 60), { type: 'running' })];
+    const listed = records.flatMap((record) => dayEntries(records, record, activities).map((entry) => ({ day: record.day, key: entry.key })));
+    const sessions = sessionsOf(sourcesOf({ days: records, activities }));
+    expect(listed).toHaveLength(1);
+    expect(sessions.map((s) => ({ day: s.day, key: s.key }))).toEqual(listed);
+    expect(sessions[0]).toMatchObject({ day: '2026-03-09', countedS: 3_600 });
+  });
+
+  it('does not count an own activity outside every day record, as the Training list does not show it', () => {
+    const records = bandDays('2026-03-09', '2026-03-10');
+    const activities = [
+      activityRow(5, localEpoch('2026-03-12', 7 * 60), localEpoch('2026-03-12', 8 * 60), { type: 'running' }),
+      activityRow(6, localEpoch('2026-03-05', 7 * 60), localEpoch('2026-03-05', 8 * 60), { type: 'running' }),
+    ];
+    expect(records.flatMap((record) => dayEntries(records, record, activities))).toHaveLength(0);
+    expect(sessionsOf(sourcesOf({ days: records, activities }))).toHaveLength(0);
+  });
 });
