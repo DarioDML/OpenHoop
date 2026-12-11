@@ -98,8 +98,8 @@ export function Segmented<T extends string>({ options, value, onChange, wrap = f
             testID={option.testID}
             accessibilityRole="tab"
             accessibilityLabel={option.accessibilityLabel}
-            accessibilityState={{ selected, disabled }}
-            disabled={disabled}
+            accessibilityState={disabled ? { selected, disabled } : { selected }}
+            disabled={disabled ? true : undefined}
             onPress={() => onChange(option.value)}
             hitSlop={{ top: 4, bottom: 4 }}
             style={{
@@ -279,7 +279,7 @@ export function RadioRow({ label, subtitle, value, example, selected, onSelect, 
     <Pressable
       testID={testID}
       accessibilityRole="radio"
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={disabled ? { selected, disabled } : { selected }}
       accessibilityLabel={[label, subtitle, value, example === undefined ? undefined : `${example.title}: ${example.text}`].filter(Boolean).join(', ')}
       disabled={disabled}
       onPress={onSelect}
