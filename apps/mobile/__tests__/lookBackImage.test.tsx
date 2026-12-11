@@ -202,6 +202,69 @@ describe('image screen', () => {
     expect(screen.queryByText('Image saved.')).toBeNull();
   });
 
+  it('says the save failed when saving fails', async () => {
+    mockSave.mockRejectedValue(new Error('no folder'));
+    await open();
+    await fireEvent.press(screen.getByTestId('image-save'));
+    expect(await screen.findByTestId('image-error')).toHaveTextContent('The image could not be saved there. Pick another folder and try again.');
+  });
+
+  it('locks every control while the image is being made, and starts nothing twice', async () => {
+    let finish: () => void = () => undefined;
+    mockShare.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await open();
+    await fireEvent.press(screen.getByTestId('image-share'));
+    await fireEvent.press(screen.getByTestId('image-share'));
+    await fireEvent.press(screen.getByTestId('image-save'));
+    expect(mockShare).toHaveBeenCalledTimes(1);
+    expect(mockSave).not.toHaveBeenCalled();
+    for (const id of ['image-share', 'image-save']) expect(screen.getByTestId(id).props.accessibilityState).toMatchObject({ disabled: true });
+    for (const id of ['image-dials', 'image-dates', ...facts().map((kind) => `image-fact-${kind}`)]) expect([id, screen.getByTestId(id).props.disabled]).toEqual([id, true]);
+    await fireEvent.press(screen.getByText('Square'));
+    expect(screen.getByTestId('year-image-preview')).toHaveStyle(IMAGE_VIEW.story);
+    expect(mockShare.mock.calls[0]?.[2]).toEqual({ width: 1080, height: 1920 });
+    await act(async () => finish());
+    expect(screen.getByTestId('image-share').props.accessibilityState).toMatchObject({ disabled: false });
+    await fireEvent.press(screen.getByText('Square'));
+    expect(screen.getByTestId('year-image-preview')).toHaveStyle(IMAGE_VIEW.square);
+  });
+
+  it('clears "Image saved." when an option changes', async () => {
+    await open();
+    await fireEvent.press(screen.getByTestId('image-save'));
+    expect(await screen.findByText('Image saved.')).toBeOnTheScreen();
+    await flip('image-dates');
+    expect(screen.queryByText('Image saved.')).toBeNull();
+    await fireEvent.press(screen.getByTestId('image-save'));
+    expect(await screen.findByText('Image saved.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Square'));
+    expect(screen.queryByText('Image saved.')).toBeNull();
+  });
+
+  it('says three is the most on a row that is disabled for it', async () => {
+    await open();
+    const [, , , d] = facts();
+    expect(screen.getByTestId(`image-fact-${d}`).props.accessibilityHint).toBe('Three is the most on the image. Switch one off first.');
+    expect(screen.getByTestId(`image-fact-${facts()[0]}`).props.accessibilityHint).toBeUndefined();
+  });
+
+  it('drops a fact that is no longer in the story so it does not count towards three', async () => {
+    const view = await render(withAppData(<ImageScreen />, 'en'));
+    expect(isOn('strengthSets')).toBe(true);
+    mockInput = { ...richInput(), strength: [] };
+    await view.rerender(withAppData(<ImageScreen />, 'en'));
+    expect(screen.queryByTestId('image-fact-strengthSets')).toBeNull();
+    expect(screen.queryByTestId('year-image-fact-strengthSets')).toBeNull();
+    expect(screen.getByTestId('image-fact-sleepPerNight').props.disabled).toBe(false);
+    await flip('image-fact-sleepPerNight');
+    expect(isOn('sleepPerNight')).toBe(true);
+  });
+
   it('draws only what is switched on, with exact wording', async () => {
     await open();
     const first = story().facts.slice(0, 3);

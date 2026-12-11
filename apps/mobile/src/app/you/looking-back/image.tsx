@@ -2,10 +2,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { Platform, View } from 'react-native';
 
-import { defaultFacts, IMAGE_PIXELS, lookBackImageName, toggleFact, MAX_FACTS, type FactKind, type ImageFormat } from '@/data/lookBack/imageFacts';
+import { defaultFacts, IMAGE_PIXELS, keepAvailable, lookBackImageName, toggleFact, MAX_FACTS, type FactKind, type ImageFormat } from '@/data/lookBack/imageFacts';
 import { buildYearStory } from '@/data/lookBack/buildYearStory';
 import { useLookBack } from '@/data/lookBack/useLookBack';
-import { SaveImageError, saveSnapshotImage, ShareUnavailableError, shareSnapshotImage, type CardHandle } from '@/data/shareImage';
+import { saveSnapshotImage, ShareUnavailableError, shareSnapshotImage, type CardHandle } from '@/data/shareImage';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
@@ -34,14 +34,16 @@ function ImageBody({ story }: { story: Story }): ReactElement {
   const { colors } = useTheme();
   const cardRef = useRef<CardHandle>(null);
   const [format, setFormat] = useState<ImageFormat>('story');
-  const [on, setOn] = useState<FactKind[]>(() => defaultFacts(story.facts));
+  const [chosen, setChosen] = useState<FactKind[]>(() => defaultFacts(story.facts));
   const [dials, setDials] = useState(true);
   const [dates, setDates] = useState(false);
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [saved, setSaved] = useState(false);
+  const busyRef = useRef(false);
+  const on = useMemo(() => keepAvailable(chosen, story.facts), [chosen, story.facts]);
+  const locked = busy !== null;
   const band = story.source === 'band';
-  const size = IMAGE_PIXELS[format];
   const spoken = useMemo(() => {
     const parts = [t(band ? 'lookBack.image.days.band' : 'lookBack.image.days.measured', { days: story.measured })];
     if (dates) parts.push(t('lookBack.image.dates.range', { first: longDate(story.firstDay, language), last: longDate(story.lastDay, language) }));
@@ -54,29 +56,27 @@ function ImageBody({ story }: { story: Story }): ReactElement {
     return t('lookBack.image.preview', { format: t(format === 'story' ? 'lookBack.image.format.story' : 'lookBack.image.format.square'), year: story.year, content: parts.join('. ') });
   }, [t, language, story, band, on, dials, dates, format]);
 
-  const share = async (): Promise<void> => {
-    setBusy('share');
-    setError(null);
+  const change = <V,>(set: (value: V) => void): ((value: V) => void) => (value) => {
     setSaved(false);
-    try {
-      await shareSnapshotImage(cardRef, lookBackImageName(story.year, format, Date.now()), size);
-    } catch (failure) {
-      setError(failure instanceof ShareUnavailableError ? 'error.shareUnavailable' : 'activity.share.error');
-    } finally {
-      setBusy(null);
-    }
+    set(value);
   };
 
-  const save = async (): Promise<void> => {
-    setBusy('save');
+  const run = async (kind: 'share' | 'save'): Promise<void> => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    const size = IMAGE_PIXELS[format];
+    const name = lookBackImageName(story.year, format, Date.now());
+    setBusy(kind);
     setError(null);
     setSaved(false);
     try {
-      const outcome = await saveSnapshotImage(cardRef, lookBackImageName(story.year, format, Date.now()), Platform.OS === 'ios' ? 'ios' : 'android', size);
-      if (outcome.kind === 'saved') setSaved(true);
+      if (kind === 'share') await shareSnapshotImage(cardRef, name, size);
+      else if ((await saveSnapshotImage(cardRef, name, Platform.OS === 'ios' ? 'ios' : 'android', size)).kind === 'saved') setSaved(true);
     } catch (failure) {
-      setError(failure instanceof SaveImageError ? 'activity.share.saveError' : 'activity.share.error');
+      if (kind === 'save') setError('activity.share.saveError');
+      else setError(failure instanceof ShareUnavailableError ? 'error.shareUnavailable' : 'activity.share.error');
     } finally {
+      busyRef.current = false;
       setBusy(null);
     }
   };
@@ -91,7 +91,8 @@ function ImageBody({ story }: { story: Story }): ReactElement {
           <Segmented
             testID="image-format"
             value={format}
-            onChange={setFormat}
+            onChange={change(setFormat)}
+            disabled={locked}
             options={[
               { value: 'story', label: t('lookBack.image.format.story') },
               { value: 'square', label: t('lookBack.image.format.square') },
@@ -113,16 +114,17 @@ function ImageBody({ story }: { story: Story }): ReactElement {
               key={fact.kind}
               title={factText(fact, t, language, band).label}
               value={checked}
-              disabled={!checked && on.length >= MAX_FACTS}
-              onChange={(value) => setOn((current) => toggleFact(current, fact.kind, value))}
+              disabled={locked || (!checked && on.length >= MAX_FACTS)}
+              hint={!checked && on.length >= MAX_FACTS ? t('lookBack.image.limit') : undefined}
+              onChange={change((value: boolean) => setChosen(toggleFact(on, fact.kind, value)))}
               testID={`image-fact-${fact.kind}`}
             />
           );
         })}
       </ListGroup>
       <ListGroup>
-        <ToggleRow title={t('lookBack.image.dials')} subtitle={t('lookBack.image.dialsSub')} value={dials} onChange={setDials} testID="image-dials" />
-        <ToggleRow title={t('lookBack.image.dates')} subtitle={t('lookBack.image.datesSub')} value={dates} onChange={setDates} testID="image-dates" />
+        <ToggleRow title={t('lookBack.image.dials')} subtitle={t('lookBack.image.dialsSub')} value={dials} onChange={change(setDials)} disabled={locked} testID="image-dials" />
+        <ToggleRow title={t('lookBack.image.dates')} subtitle={t('lookBack.image.datesSub')} value={dates} onChange={change(setDates)} disabled={locked} testID="image-dates" />
       </ListGroup>
       <Card tone="outline" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
         <Icon name="shield" size={20} color={colors.textMuted} />
@@ -145,8 +147,8 @@ function ImageBody({ story }: { story: Story }): ReactElement {
           {t('lookBack.image.saved')}
         </AppText>
       ) : null}
-      <Button label={t('lookBack.image.share')} onPress={() => void share()} disabled={busy !== null} testID="image-share" />
-      <Button label={t('lookBack.image.save')} variant="soft" onPress={() => void save()} disabled={busy !== null} testID="image-save" />
+      <Button label={t('lookBack.image.share')} onPress={() => void run('share')} disabled={locked} testID="image-share" />
+      <Button label={t('lookBack.image.save')} variant="soft" onPress={() => void run('save')} disabled={locked} testID="image-save" />
     </Screen>
   );
 }

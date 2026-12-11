@@ -202,6 +202,7 @@
   "lookBack.page.tooFewOne": "1 dag gemeten. Voor een verhaal zijn er minstens {min} nodig.",
   "lookBack.page.final": "{days} dagen gemeten. Definitief sinds {final}.",
   "lookBack.image.none": "Er is nog geen verhaal voor {year}.",
+  "lookBack.image.limit": "Drie is het maximum op de afbeelding. Zet eerst een andere uit.",
   "lookBack.image.title": "Maak een afbeelding",
   "lookBack.image.format.story": "Story",
   "lookBack.image.format.square": "Vierkant",

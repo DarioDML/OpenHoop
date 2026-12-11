@@ -202,6 +202,7 @@
   "lookBack.page.tooFewOne": "1 day measured. A story needs at least {min}.",
   "lookBack.page.final": "{days} days measured. Final since {final}.",
   "lookBack.image.none": "There is no story for {year} yet.",
+  "lookBack.image.limit": "Three is the most on the image. Switch one off first.",
   "lookBack.image.title": "Make an image",
   "lookBack.image.format.story": "Story",
   "lookBack.image.format.square": "Square",

@@ -25,6 +25,10 @@ export function defaultFacts(facts: readonly ShareFact[]): FactKind[] {
   return inOrder(facts.slice(0, MAX_FACTS).map((fact) => fact.kind));
 }
 
+export function keepAvailable(on: readonly FactKind[], facts: readonly ShareFact[]): FactKind[] {
+  return inOrder(on.filter((kind) => facts.some((fact) => fact.kind === kind)));
+}
+
 export function toggleFact(on: readonly FactKind[], kind: FactKind, value: boolean): FactKind[] {
   if (!value) return inOrder(on.filter((item) => item !== kind));
   if (on.includes(kind) || on.length >= MAX_FACTS) return inOrder(on);

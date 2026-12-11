@@ -78,9 +78,10 @@ interface SegmentedProps<T extends string> {
   columns?: number;
   track?: string;
   testID?: string;
+  disabled?: boolean;
 }
 
-export function Segmented<T extends string>({ options, value, onChange, wrap = false, columns, track, testID }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ options, value, onChange, wrap = false, columns, track, testID, disabled = false }: SegmentedProps<T>) {
   const { colors } = useTheme();
   const grid = columns !== undefined && columns > 0 && columns < options.length;
   const cell = grid ? { flexBasis: `${Math.floor(100 / columns) - 4}%` as const, flexGrow: 1 } : { flex: 1 };
@@ -97,7 +98,8 @@ export function Segmented<T extends string>({ options, value, onChange, wrap = f
             testID={option.testID}
             accessibilityRole="tab"
             accessibilityLabel={option.accessibilityLabel}
-            accessibilityState={{ selected }}
+            accessibilityState={{ selected, disabled }}
+            disabled={disabled}
             onPress={() => onChange(option.value)}
             hitSlop={{ top: 4, bottom: 4 }}
             style={{
@@ -190,15 +192,17 @@ interface ToggleProps {
   onChange: (value: boolean) => void;
   label: string;
   disabled?: boolean;
+  hint?: string;
   testID?: string;
 }
 
-export function Toggle({ value, onChange, label, disabled = false, testID }: ToggleProps) {
+export function Toggle({ value, onChange, label, disabled = false, hint, testID }: ToggleProps) {
   const { colors } = useTheme();
   return (
     <Switch
       testID={testID}
       accessibilityLabel={label}
+      accessibilityHint={hint}
       value={value}
       disabled={disabled}
       onValueChange={onChange}

@@ -53,10 +53,11 @@ interface ToggleRowProps {
   onChange: (value: boolean) => void;
   disabled?: boolean;
   badge?: ReactNode;
+  hint?: string;
   testID?: string;
 }
 
-export function ToggleRow({ title, subtitle, value, onChange, disabled = false, badge, testID }: ToggleRowProps) {
+export function ToggleRow({ title, subtitle, value, onChange, disabled = false, badge, hint, testID }: ToggleRowProps) {
   const titleText = (
     <AppText variant="body" style={{ fontWeight: '500', flexShrink: 1 }}>
       {title}
@@ -79,7 +80,7 @@ export function ToggleRow({ title, subtitle, value, onChange, disabled = false, 
           </AppText>
         ) : null}
       </View>
-      <Toggle value={value} onChange={onChange} label={title} disabled={disabled} testID={testID} />
+      <Toggle value={value} onChange={onChange} label={title} disabled={disabled} hint={hint} testID={testID} />
     </View>
   );
 }
