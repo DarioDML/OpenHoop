@@ -162,5 +162,11 @@
   "lookBack.close.headline.full": "That was {year}.",
   "lookBack.close.headline.running": "{days} days so far.",
   "lookBack.close.headline.stopped": "{days} days in {year}.",
-  "lookBack.close.body": "Kept under You, Looking back. It stays on this phone."
+  "lookBack.close.body": "Kept under You, Looking back. It stays on this phone.",
+  "lookBack.run.legend": "Orange: your {days} days in a row",
+  "lookBack.dials.legend": "Days measured each month",
+  "lookBack.dials.label": "Days measured each month: {list}.",
+  "lookBack.dials.labelRun": "Days measured each month, with your longest run of {days} days in a row marked: {list}.",
+  "lookBack.dials.month": "{month} {count}",
+  "lookBack.dials.none": "No days measured yet"
 }

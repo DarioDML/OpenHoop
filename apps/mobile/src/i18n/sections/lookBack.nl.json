@@ -162,5 +162,11 @@
   "lookBack.close.headline.full": "Dat was {year}.",
   "lookBack.close.headline.running": "{days} dagen tot nu toe.",
   "lookBack.close.headline.stopped": "{days} dagen in {year}.",
-  "lookBack.close.body": "Te vinden onder Jij, Terugkijken. Het blijft op deze telefoon."
+  "lookBack.close.body": "Te vinden onder Jij, Terugkijken. Het blijft op deze telefoon.",
+  "lookBack.run.legend": "Oranje: je {days} dagen op rij",
+  "lookBack.dials.legend": "Dagen gemeten per maand",
+  "lookBack.dials.label": "Dagen gemeten per maand: {list}.",
+  "lookBack.dials.labelRun": "Dagen gemeten per maand, met je langste reeks van {days} dagen op rij gemarkeerd: {list}.",
+  "lookBack.dials.month": "{month} {count}",
+  "lookBack.dials.none": "Nog geen dagen gemeten"
 }
