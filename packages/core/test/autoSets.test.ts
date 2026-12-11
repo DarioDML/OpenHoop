@@ -103,6 +103,24 @@ describe('automatic sets', () => {
     expect((await load(id)).sets).toHaveLength(3);
   });
 
+  it('scans on from the stored cursor when handed an old copy of the session', async () => {
+    await storeMotion(threePresses(T0));
+    const id = await start([PRESS]);
+    const old = await load(id);
+    await runAutoSets(store.driver, deviceId, old, 0, T0 + 195, DEFAULT_ORIENTATION);
+    await store.driver.run('DELETE FROM strength_sets');
+    await store.driver.run('DELETE FROM strength_set_tombstones');
+    expect(await runAutoSets(store.driver, deviceId, old, 0, T0 + 195, DEFAULT_ORIENTATION)).toBe(0);
+  });
+
+  it('reads the motion confidence back', async () => {
+    await storeMotion(threePresses(T0));
+    const id = await start([PRESS]);
+    await run(id, T0 + 195);
+    const [first] = (await load(id)).sets;
+    expect((await listSetMotion(store.driver, [id])).get(first?.id ?? -1)?.confidence).toMatch(/^(high|low)$/);
+  });
+
   it('keeps a deleted band set away', async () => {
     await storeMotion(threePresses(T0));
     const id = await start([PRESS]);

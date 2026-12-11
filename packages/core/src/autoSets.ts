@@ -85,7 +85,8 @@ export async function runAutoSets(
   closeAt?: number,
 ): Promise<number> {
   if (session.endedAt !== null) return 0;
-  const from = session.motionCursor ?? session.startedAt + offsetS;
+  const stored = await driver.all<{ motion_cursor: number | null }>('SELECT motion_cursor FROM strength_sessions WHERE id = ?', [session.id]);
+  const from = stored[0]?.motion_cursor ?? session.motionCursor ?? session.startedAt + offsetS;
   const context = AUTO_SETS.gravityWindowS + AUTO_SETS.periodSpanS;
   const seconds = (await imuBetween(driver, deviceId, Math.floor(from - context), Math.ceil(nowBand))).map((s) => orientedMotionSecond(s, orientation));
   const lastT = seconds[seconds.length - 1]?.t;

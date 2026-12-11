@@ -9,7 +9,6 @@ import {
   mergeActivities as mergeStoredActivities,
   unmergeActivity,
   addStrengthSessionExercise,
-  addStrengthSet,
   deleteCustomExercise,
   deleteStrengthSession,
   deleteStrengthSet,
@@ -166,7 +165,9 @@ import {
   type DonationDay,
   type DonationProgress,
 } from '@openhoop/core';
-import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, orientedMotionSecond, reanalyseStaleMotion, selectWrist, setStrengthSetPhase } from '@openhoop/core';
+import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, orientedMotionSecond, reanalyseStaleMotion, selectWrist, setStrengthSetPhase, updateStrengthSet } from '@openhoop/core';
+import type { SetPatch } from '@openhoop/core';
+import { AUTO_SETS_KEY, HIGH_RATE_MOTION_KEY, detectSetsFor, logSetFor, saveAutoSets, type AutoSetsContext } from './autoSetsFlow';
 import type { HeartRateBroadcast, SetPhase } from '@openhoop/core';
 import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausibleActivities, plausibleDay, unhandledSetAside } from '@openhoop/core';
 import type { SetAsideItem, StrengthSession } from '@openhoop/core';
@@ -460,7 +461,6 @@ const RING_WAIT_MS = 40_000;
 const ECG_WRIST_KEY = 'ecg.wrist';
 
 const STREAM_CAP_CHECK_MS = 1_000;
-const HIGH_RATE_MOTION_KEY = 'strength.highRateMotion';
 const ECG_MOVEMENT_BACKFILL_KEY = 'ecg.movementBackfill';
 const WORKOUT_STREAM_MAX_S = 4 * 3600;
 const SET_MOTION_DELAY_MS = 1_500;
@@ -631,7 +631,7 @@ export class AppController {
       ecgWrist: 'left',
       ecgLive: IDLE_ECG,
       rawLive: IDLE_RAW_LIVE,
-      motion: { highRate: false, bandRecording: false, sets: {} },
+      motion: { highRate: false, autoSets: false, bandRecording: false, sets: {} },
       backup: NO_BACKUP,
       backgroundSync: NO_BACKGROUND_VIEW,
     };
@@ -727,6 +727,7 @@ export class AppController {
       this.refreshSmartAvailable();
       this.refreshBackgroundView();
       void this.foregroundSync();
+      void this.motionActionSet.detectSets();
     });
     setInterval(() => {
       if (this.streams.active().length > 0) void this.streams.checkCaps();
@@ -821,7 +822,7 @@ export class AppController {
         smartLog: parseSmartWakeLog(await store.getSetting(SMART_WAKE_LOG_KEY)),
       },
       ecgWrist: (await store.getSetting(ECG_WRIST_KEY)) === 'right' ? 'right' : 'left',
-      motion: { ...this.snapshot.motion, highRate: (await store.getSetting(HIGH_RATE_MOTION_KEY)) === '1' },
+      motion: { ...this.snapshot.motion, highRate: (await store.getSetting(HIGH_RATE_MOTION_KEY)) === '1', autoSets: (await store.getSetting(AUTO_SETS_KEY)) === '1' },
     });
     if (dataSource === 'band') await this.purgeDemoRecordings();
     await this.loadActiveDevice();
@@ -2595,12 +2596,12 @@ export class AppController {
     return run;
   };
 
-  private runStrength<T>(task: (driver: AppStore['driver']) => Promise<T>, failed: T): Promise<T> {
+  private runStrength<T>(task: (driver: AppStore['driver']) => Promise<T>, failed: T, changed: (result: T) => boolean = () => true): Promise<T> {
     const run = this.userDataChain.then(async () => {
       try {
         const { driver } = this.requireApp();
         const result = await task(driver);
-        this.patch({ strength: await listStrengthData(driver) });
+        if (changed(result)) this.patch({ strength: await listStrengthData(driver) });
         return result;
       } catch (error) {
         this.fail(error);
@@ -2741,7 +2742,25 @@ export class AppController {
       this.patch({ motion: { ...this.snapshot.motion, bandRecording: on ? done : false } });
       return done;
     },
-    liveReps: () => this.liveRepCount(),
+    setAutoSets: async (on: boolean) => {
+      let saved: { autoSets: boolean; highRate: boolean };
+      try {
+        saved = await saveAutoSets(this.requireApp().store, on);
+      } catch (error) {
+        this.fail(error);
+        return false;
+      }
+      this.patch({ motion: { ...this.snapshot.motion, ...saved } });
+      await this.syncWorkoutStream();
+      return true;
+    },
+    detectSets: () => {
+      this.detecting ??= this.detectSetsOnce().finally(() => {
+        this.detecting = null;
+      });
+      return this.detecting;
+    },
+    liveReps: () => (this.autoSetsContext().on ? Promise.resolve(null) : this.liveRepCount()),
     resumeStream: async () => {
       if (this.resumingStream || this.workoutSession() === null) return;
       this.resumingStream = true;
@@ -2753,6 +2772,20 @@ export class AppController {
       }
     },
   };
+
+  private detecting: Promise<number> | null = null;
+
+  private autoSetsContext(): AutoSetsContext {
+    const { autoSets, highRate } = this.snapshot.motion;
+    return { on: autoSets && highRate, deviceId: this.deviceRow?.id ?? null, offsetS: this.conn?.session.clockOffsetS() ?? 0, orientation: this.strengthOrientation() };
+  }
+
+  private async detectSetsOnce(): Promise<number> {
+    if (!this.autoSetsContext().on || this.app === null) return 0;
+    const added = await this.runStrength((driver) => detectSetsFor(driver, this.autoSetsContext(), this.workoutSession(), nowSeconds()), 0, (n) => n > 0);
+    if (added > 0) await this.refreshSetMotion();
+    return added;
+  }
 
   private workoutSession(): StrengthSession | null {
     if (!this.snapshot.motion.highRate) return null;
@@ -2776,7 +2809,7 @@ export class AppController {
       const rows = await listSetMotion(driver, this.snapshot.strength.sessions.map((session) => session.id));
       const sets: Record<number, SetMotionView> = {};
       for (const [id, row] of rows) {
-        sets[id] = { status: row.status, repsDetected: row.repsDetected, tutS: row.tutS, tempoS: row.tempoS, intensityDrop: row.intensityDrop, factor: row.factor };
+        sets[id] = { status: row.status, repsDetected: row.repsDetected, tutS: row.tutS, tempoS: row.tempoS, intensityDrop: row.intensityDrop, factor: row.factor, confidence: row.confidence };
       }
       this.patch({ motion: { ...this.snapshot.motion, sets } });
     } catch (error) {
@@ -2891,14 +2924,22 @@ export class AppController {
         this.runStrength((driver) => addStrengthSessionExercise(driver, sessionId, exercise), false),
       removeSessionExercise: (id: number) => this.runStrength((driver) => removeStrengthSessionExercise(driver, id), false),
       logSet: async (sessionId: number, input: StrengthSetInput) => {
-        const logged = await this.runStrength(async (driver) => (await addStrengthSet(driver, sessionId, input, nowSeconds())) !== null, false);
+        const logged = await this.runStrength(
+          (driver) => logSetFor(driver, this.autoSetsContext(), this.snapshot.strength.sessions.find((s) => s.id === sessionId) ?? null, sessionId, input, nowSeconds()),
+          false,
+        );
         if (logged) setTimeout(() => void this.computeMotionFor(sessionId), SET_MOTION_DELAY_MS);
         return logged;
       },
+      updateSet: (id: number, patch: SetPatch) => this.runStrength((driver) => updateStrengthSet(driver, id, patch), false),
       removeSet: (id: number) => this.runStrength((driver) => deleteStrengthSet(driver, id), false),
       setSetPhase: (id: number, phase: SetPhase) => this.runStrength((driver) => setStrengthSetPhase(driver, id, phase), false),
       finishSession: async (id: number) => {
-        const done = await this.runStrength((driver) => finishStrengthSession(driver, id, nowSeconds()), false);
+        const done = await this.runStrength(async (driver) => {
+          const open = this.snapshot.strength.sessions.find((s) => s.id === id) ?? null;
+          await detectSetsFor(driver, this.autoSetsContext(), open, nowSeconds(), true).catch((error: unknown) => this.fail(error));
+          return finishStrengthSession(driver, id, nowSeconds());
+        }, false);
         if (done) void this.refreshNotifications();
         if (done) void this.computeMotionFor(id);
         if (done) this.recomputeAfterSession(id);

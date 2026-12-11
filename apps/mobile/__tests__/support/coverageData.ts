@@ -164,7 +164,7 @@ export function coverageData(): AppDataOverrides {
       templates: [{ id: 7, name: 'Demo template', createdAt: 1, updatedAt: 2, items: [{ exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 60 }] }],
       sessions: [lift(1, coverageLatest.start - 6 * DAY_S, coverageDays[coverageDays.length - 7]?.day ?? coverageLatest.day), lift(2, coverageLatest.start + 15 * 3600, coverageLatest.day)],
     },
-    motion: { highRate: true, bandRecording: false, sets: { 20: { status: 'readable', repsDetected: 5, tutS: 20, tempoS: 2.5, intensityDrop: 0.1, factor: 1 }, 21: { status: 'readable', repsDetected: 5, tutS: 20, tempoS: 2.5, intensityDrop: 0.1, factor: 1 } } },
+    motion: { highRate: true, autoSets: false, bandRecording: false, sets: { 20: { status: 'readable', repsDetected: 5, tutS: 20, tempoS: 2.5, intensityDrop: 0.1, factor: 1, confidence: 'high' }, 21: { status: 'readable', repsDetected: 5, tutS: 20, tempoS: 2.5, intensityDrop: 0.1, factor: 1, confidence: 'high' } } },
     activities: [activity],
     asideActivities: [{ ...activity, id: 99, start: coverageLatest.start, end: coverageLatest.start + 41 * 3600 }],
     setAside: [

@@ -14,8 +14,11 @@ const ECG_MIN_COVERAGE = 0.5;
 
 export type SetMotionStatus = SetMotion['status'] | 'unmatched';
 
+export type MotionConfidence = 'high' | 'low';
+
 export type SetMotionRow = Omit<SetMotion, 'status' | 'reps'> & {
   setId: number;
+  confidence: MotionConfidence | null;
   status: SetMotionStatus;
   repsDetected: number | null;
   factor: number;
@@ -39,6 +42,7 @@ function hasMotion(seconds: readonly MotionSecond[], from: number, to: number): 
 function rowOf(set: StrengthSet, status: SetMotionStatus, motion: SetMotion | null): SetMotionRow {
   return {
     setId: set.id,
+    confidence: null,
     status,
     repsDetected: motion?.reps ?? null,
     tutS: motion?.tutS ?? null,
@@ -111,11 +115,11 @@ export async function computeSessionMotion(
 }
 
 function rowFromDb(row: Record<string, SqlValue>): SetMotionRow | null {
-  const { set_id: setId, status, reps_detected: reps, tut_s: tut, tempo_s: tempo, velocity_loss: loss, coverage, factor, algo } = row;
+  const { set_id: setId, status, reps_detected: reps, tut_s: tut, tempo_s: tempo, velocity_loss: loss, coverage, factor, algo, confidence } = row;
   if (typeof setId !== 'number' || typeof coverage !== 'number' || typeof factor !== 'number' || typeof algo !== 'string') return null;
   if (status !== 'readable' && status !== 'unreadable' && status !== 'none' && status !== 'unmatched') return null;
   const n = (v: SqlValue | undefined): number | null => (typeof v === 'number' ? v : null);
-  return { setId, status, repsDetected: n(reps), tutS: n(tut), tempoS: n(tempo), intensityDrop: n(loss), coverage, factor, algo };
+  return { setId, confidence: confidence === 'high' || confidence === 'low' ? confidence : null, status, repsDetected: n(reps), tutS: n(tut), tempoS: n(tempo), intensityDrop: n(loss), coverage, factor, algo };
 }
 
 export async function listSetMotion(driver: SqlDriver, sessionIds: readonly number[]): Promise<Map<number, SetMotionRow>> {
