@@ -84,14 +84,22 @@ function ExportRows() {
           testID="export-days"
         />
       </ListGroup>
-      <Sheet visible={daysPrivacy} onClose={() => setDaysPrivacy(false)} title={t('privacy.export.daysTitle')} testID="export-days-privacy">
+      <Sheet
+        visible={daysPrivacy}
+        onClose={() => setDaysPrivacy(false)}
+        title={t('privacy.export.daysTitle')}
+        testID="export-days-privacy"
+        footer={
+          <View style={{ gap: spacing.sm }}>
+            <Button label={t('privacy.export.daysWrite')} onPress={writeDays} testID="export-days-write" />
+            <Button label={t('common.cancel')} variant="tertiary" onPress={() => setDaysPrivacy(false)} testID="export-days-cancel" />
+          </View>
+        }>
         <AppText variant="body">{t('privacy.export.daysLocal')}</AppText>
         <AppText variant="body">{t('privacy.export.daysShared')}</AppText>
         <AppText variant="body" muted>
           {t('privacy.export.daysHolds')}
         </AppText>
-        <Button label={t('privacy.export.daysWrite')} onPress={writeDays} testID="export-days-write" />
-        <Button label={t('common.cancel')} variant="tertiary" onPress={() => setDaysPrivacy(false)} testID="export-days-cancel" />
       </Sheet>
       <AppText variant="caption" muted>
         {t('settings.exportWarning')}

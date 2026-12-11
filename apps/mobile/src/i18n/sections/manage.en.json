@@ -152,6 +152,7 @@
   "error.ecgStreamsOn": "Raw optical or motion data is streaming. Switch it off under Band, Raw data, or finish the workout, and try again.",
   "error.syncStreamsOn": "Raw optical or motion data is streaming. Switch it off under Band, Raw data, and sync again.",
   "error.streamRefused": "The band refused the raw data stream.",
+  "error.noDaysToExport": "No days to write yet. Sync the band first; days appear after its first night.",
   "error.bandBusy": "A sync or live heart rate is running. Wait until it finishes and try again.",
   "error.configNotWritable": "This value could not be put back once changed, so OpenHoop does not change it.",
   "error.configNotApplied": "The band did not keep the new value. Nothing else was changed.",

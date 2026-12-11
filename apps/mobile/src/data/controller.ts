@@ -3700,6 +3700,7 @@ export class AppController {
       await this.exclusive(async () => {
         const row = this.deviceRow;
         const records = row === null ? [] : await app.store.listDays(row.id, EARLIEST_DAY, LATEST_DAY);
+        if (records.length === 0) throw new AppError('error.noDaysToExport');
         const data = buildDaysExport(records, { generatedAt: new Date(), appVersion: Constants.expoConfig?.version ?? '0' });
         await shareTextFile(DAYS_FILE_NAME, serializeDaysExport(data), 'application/json');
       });
