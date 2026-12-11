@@ -88,7 +88,8 @@ export function refreshesNotifications(patch: Partial<UserData>): boolean {
     patch.windDown !== undefined ||
     patch.coach !== undefined ||
     patch.network !== undefined ||
-    patch.stealthMode !== undefined
+    patch.stealthMode !== undefined ||
+    patch.yearStory !== undefined
   );
 }
 
