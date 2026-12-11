@@ -1,4 +1,4 @@
-import type { MonthDial, StoryDay } from './types';
+import type { MonthDial, MonthValue, StoryDay, StorySource } from './types';
 
 const DAY_MS = 86_400_000;
 
@@ -53,4 +53,60 @@ export function monthDials(days: readonly StoryDay[], year: number, firstDay: st
     }
     return { month, days: length, counted, measured: measuredCount, gaps, run: inRun };
   });
+}
+
+export function meanOf(values: readonly number[]): number {
+  return values.reduce((sum, v) => sum + v, 0) / values.length;
+}
+
+export function medianOf(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const high = sorted[middle] ?? 0;
+  if (sorted.length % 2 === 1) return high;
+  return ((sorted[middle - 1] ?? high) + high) / 2;
+}
+
+export function monthOfDay(day: string): number {
+  return Number(day.slice(5, 7));
+}
+
+export function monthlyValues(days: readonly StoryDay[], pick: (d: StoryDay) => number | null): number[][] {
+  const months: number[][] = Array.from({ length: 12 }, () => []);
+  for (const day of days) {
+    const value = pick(day);
+    if (value !== null) months[monthOfDay(day.day) - 1]?.push(value);
+  }
+  return months;
+}
+
+export function monthlyMeans(days: readonly StoryDay[], pick: (d: StoryDay) => number | null): Array<number | null> {
+  return monthlyValues(days, pick).map((values) => (values.length === 0 ? null : meanOf(values)));
+}
+
+export interface FirstLast {
+  first: MonthValue;
+  last: MonthValue;
+  perMonth: Array<number | null>;
+}
+
+export function firstLastMonths(
+  days: readonly StoryDay[],
+  pick: (d: StoryDay) => number | null,
+  minCount: number,
+  aggregate: (values: readonly number[]) => number = meanOf,
+): FirstLast | null {
+  const sources: StorySource[] = ['band', 'imported'];
+  for (const source of sources) {
+    const months = monthlyValues(
+      days.filter((d) => d.source === source),
+      pick,
+    );
+    const perMonth = months.map((values) => (values.length >= minCount ? aggregate(values) : null));
+    const qualifying = perMonth.flatMap((value, index) => (value === null ? [] : [{ month: index + 1, value, count: months[index]?.length ?? 0, source }]));
+    const first = qualifying[0];
+    const last = qualifying[qualifying.length - 1];
+    if (first !== undefined && last !== undefined && first.month !== last.month) return { first, last, perMonth };
+  }
+  return null;
 }

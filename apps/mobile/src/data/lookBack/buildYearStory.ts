@@ -1,7 +1,7 @@
 import type { StrengthSession } from '@openhoop/core';
 
 import { dayCount, monthDials, yearPeriod } from './periods';
-import { closeSlide, openingSlide, shortOpeningSlide, sourceMix } from './slides';
+import { bedtimeSlide, closeSlide, openingSlide, shortOpeningSlide, sleepSlide, sourceMix } from './slides';
 import { LOOK_BACK, type LookBackInput, type Slide, type Story, type StorySession, type StoryDay } from './types';
 
 interface StoryContext {
@@ -12,8 +12,8 @@ interface StoryContext {
   strength: readonly StrengthSession[];
 }
 
-function fullSlides(_context: StoryContext): Array<Slide | null> {
-  return [];
+function fullSlides(context: StoryContext): Array<Slide | null> {
+  return [sleepSlide(context.measured), bedtimeSlide(context.measured)];
 }
 
 function shortSlides(_context: StoryContext): Array<Slide | null> {

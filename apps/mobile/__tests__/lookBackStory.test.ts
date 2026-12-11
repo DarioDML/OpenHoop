@@ -1,7 +1,9 @@
 import { buildYearStory, storyYears } from '@/data/lookBack/buildYearStory';
 import { yearPeriod } from '@/data/lookBack/periods';
+import { bedtimeSlide, sleepSlide } from '@/data/lookBack/slides';
+import { mergeStoryDays } from '@/data/lookBack/storyDays';
 
-import { FULL_GAPS, bandDays, importedDays, inputOf } from './support/lookBackData';
+import { FULL_GAPS, bandDays, importedDays, inputOf, sourcesOf } from './support/lookBackData';
 
 const fullYear = () => inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
 
@@ -64,5 +66,63 @@ describe('which story and its month dials', () => {
   it('bounds the year at today or 31 December', () => {
     expect(yearPeriod(2026, '2026-12-27')).toEqual({ first: '2026-01-01', last: '2026-12-27', days: 361 });
     expect(yearPeriod(2026, '2027-01-02')).toEqual({ first: '2026-01-01', last: '2026-12-31', days: 365 });
+  });
+});
+
+describe('sleep and bedtime slides', () => {
+  const noSleep = ['2026-02-02', '2026-02-03', '2026-02-04', '2026-02-05', '2026-02-06', '2026-02-07', '2026-02-08'];
+  const sleepDays = () =>
+    mergeStoryDays(
+      sourcesOf({
+        days: bandDays('2026-01-01', '2026-12-31', {
+          gaps: FULL_GAPS,
+          noSleep,
+          values: (day) => (day.startsWith('2026-04') ? { asleepS: 27_240 } : {}),
+        }),
+      }),
+    );
+
+  it('adds up hours asleep from nights only', () => {
+    const slide = sleepSlide(sleepDays());
+    if (slide?.kind !== 'sleep') throw new Error('no sleep slide');
+    expect(slide.nights).toBe(334);
+    expect(slide.months[3]).toBe(27_240);
+    expect(slide.longestMonth).toBe(4);
+    expect(slide.months[1]).toBe(25_800);
+    const april = 28;
+    expect(slide.totalS).toBe(27_240 * april + 25_800 * (334 - april));
+    expect(slide.meanS).toBeCloseTo(slide.totalS / 334, 6);
+  });
+
+  it('leaves the sleep slide out without a night', () => {
+    expect(sleepSlide([])).toBeNull();
+    expect(sleepSlide(mergeStoryDays(sourcesOf({ days: bandDays('2026-01-01', '2026-01-05', { noSleep: ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05'] }) })))).toBeNull();
+  });
+
+  it('gives the middle bedtime and how it moved', () => {
+    const days = mergeStoryDays(sourcesOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS, values: (day) => (day.startsWith('2026-12') ? { bed: 1385 } : {}) }) }));
+    const slide = bedtimeSlide(days);
+    if (slide?.kind !== 'bedtime') throw new Error('no bedtime slide');
+    expect(slide.medianMin).toBe(1410);
+    expect(slide.shift).toEqual({ first: 1, last: 12, minutes: -25 });
+    expect(slide.points).toHaveLength(341);
+    expect(slide.points[0]).toEqual({ day: '2026-01-01', fromNoonMin: 690 });
+  });
+
+  it('leaves bedtime out under 14 nights', () => {
+    expect(bedtimeSlide(mergeStoryDays(sourcesOf({ days: bandDays('2026-01-01', '2026-01-13') })))).toBeNull();
+    expect(bedtimeSlide(mergeStoryDays(sourcesOf({ days: bandDays('2026-01-01', '2026-01-14') })))).not.toBeNull();
+  });
+
+  it('does not set a first month from imported history against a last month from the band', () => {
+    const days = mergeStoryDays(sourcesOf({ vendor: importedDays('2026-01-01', '2026-01-20', { values: () => ({ bed: 1350 }) }), days: bandDays('2026-06-01', '2026-06-20') }));
+    const slide = bedtimeSlide(days);
+    if (slide?.kind !== 'bedtime') throw new Error('no bedtime slide');
+    expect(slide.shift).toBeNull();
+  });
+
+  it('puts both sources into one story', () => {
+    const story = buildYearStory(inputOf({ days: bandDays('2026-03-01', '2026-06-30'), vendor: importedDays('2026-01-01', '2026-02-28') }), 2026, '2026-12-31');
+    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'close']);
   });
 });
