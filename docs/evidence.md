@@ -300,7 +300,7 @@ The year story is worked out from data already on the phone; nothing is stored. 
 
 **Own records.** The longest session of each activity kind (by distance when any session of that kind ever had a route, otherwise by time), the most steps in a day, the longest sleep and the heaviest working set. A record counts when it is strictly above the best before it, was set in the year, is not the first value ever, and had at least 60 measured days before its day. The slide shows the standing best of each kind set in the year, newest first, at most three.
 
-**Year against the year before.** Training time, sleep per night and resting heart rate, each only when the earlier year has 60 or more days with that value. The earlier year may come from imported history, and the slide then says so. Values the earlier year lacks are named in the footnote.
+**Year against the year before.** Training time per week (the year's counted training time divided by its measured days, times 7, so a part-year is not set against a full year), sleep per night and resting heart rate, each only when the earlier year has 60 or more days with that value. The earlier year may come from imported history, and the slide then says so. Values the earlier year lacks are named in the footnote.
 
 **Facts for an image.** Training time, strength sets, longest run, sleep per night and heart rate variability change, in that order, taken from the slides the story has.
 

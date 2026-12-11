@@ -74,7 +74,7 @@ export interface WeekValues {
 }
 
 export type OtherWayValue = 'restingHr' | 'sleep' | 'steps' | 'training';
-export type CompareValue = 'training' | 'sleep' | 'restingHr' | 'strengthSets' | 'steps';
+export type CompareValue = 'trainingWeek' | 'sleep' | 'restingHr' | 'strengthSets' | 'steps';
 
 export type StoryRecord =
   | { type: 'session'; kind: ActivityType; measure: 'distance' | 'time'; value: number; day: string }
@@ -93,7 +93,7 @@ export type Slide =
   | { kind: 'otherWay'; items: readonly { value: OtherWayValue; first: MonthValue; last: MonthValue }[]; months: readonly (number | null)[] }
   | { kind: 'run'; days: number; first: string; last: string; source: SourceMix }
   | { kind: 'records'; beats: number; rows: readonly StoryRecord[]; earlierYear: number | null }
-  | { kind: 'compare'; earlier: number; earlierSource: StorySource; rows: readonly { value: 'training' | 'sleep' | 'restingHr'; earlier: number; current: number }[]; left: readonly CompareValue[] }
+  | { kind: 'compare'; earlier: number; earlierSource: StorySource; rows: readonly { value: 'trainingWeek' | 'sleep' | 'restingHr'; earlier: number; current: number }[]; left: readonly CompareValue[] }
   | { kind: 'nights'; meanS: number; nights: readonly { day: string; asleepS: number | null }[]; longest: { day: string; asleepS: number }; shortest: { day: string; asleepS: number }; missing: readonly string[] }
   | { kind: 'weeks'; first: WeekValues; latest: WeekValues }
   | { kind: 'sessions'; count: number; kinds: readonly KindTime[]; strengthSets: number; strengthSessions: number }

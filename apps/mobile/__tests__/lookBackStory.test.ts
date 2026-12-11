@@ -338,12 +338,23 @@ describe('year against the year before', () => {
       earlier: 2025,
       earlierSource: 'band',
       rows: [
-        { value: 'training', earlier: 36_000, current: 72_000 },
+        { value: 'trainingWeek', earlier: (36_000 / 365) * 7, current: (72_000 / 365) * 7 },
         { value: 'sleep', earlier: 25_800, current: 26_400 },
         { value: 'restingHr', earlier: 56, current: 54 },
       ],
       left: [],
     });
+  });
+
+  it('compares training per week so a part-year is not set against a full year', () => {
+    const weekly = (first: string, count: number, firstId: number) => Array.from({ length: count }, (_, index) => hourAt(firstId + index, addDays(first, index * 7)));
+    const input = inputOf({ days: bandDays('2025-09-01', '2026-12-31'), activities: [...weekly('2025-09-01', 17, 1), ...weekly('2026-01-05', 52, 100)] });
+    const slide = compareOf(input);
+    if (slide?.kind !== 'compare') throw new Error('no compare slide');
+    const row = slide.rows.find((r) => r.value === 'trainingWeek');
+    if (row === undefined) throw new Error('no training row');
+    expect(Math.abs(row.earlier / row.current - 1)).toBeLessThan(0.05);
+    expect(row.current).toBeCloseTo((52 * 3_600 * 7) / 365, 6);
   });
 
   it('compares with an imported year before and says where it comes from', () => {
@@ -355,7 +366,7 @@ describe('year against the year before', () => {
     expect(slide.earlier).toBe(2025);
     expect(slide.earlierSource).toBe('imported');
     expect(slide.rows).toEqual([
-      { value: 'training', earlier: 554_400, current: 72_000 },
+      { value: 'trainingWeek', earlier: (554_400 / 365) * 7, current: (72_000 / 365) * 7 },
       { value: 'sleep', earlier: 25_560, current: 25_800 },
       { value: 'restingHr', earlier: 57, current: 56 },
     ]);
@@ -367,11 +378,11 @@ describe('year against the year before', () => {
       inputOf({ days: bandDays('2025-09-01', '2026-12-31', { noSleep: noSleep(lastBlank) }), activities: [...hours('2025-09-05', 5, 1), ...hours('2026-01-01', 5, 100)] });
     const short = compareOf(build('2025-11-02'));
     if (short?.kind !== 'compare') throw new Error('no compare slide');
-    expect(short.rows.map((r) => r.value)).toEqual(['training', 'restingHr']);
+    expect(short.rows.map((r) => r.value)).toEqual(['trainingWeek', 'restingHr']);
     expect(short.left).toEqual(['sleep']);
     const enough = compareOf(build('2025-11-01'));
     if (enough?.kind !== 'compare') throw new Error('no compare slide');
-    expect(enough.rows.map((r) => r.value)).toEqual(['training', 'sleep', 'restingHr']);
+    expect(enough.rows.map((r) => r.value)).toEqual(['trainingWeek', 'sleep', 'restingHr']);
     expect(enough.left).toEqual([]);
   });
 
@@ -380,7 +391,7 @@ describe('year against the year before', () => {
     const input = inputOf({ days: bandDays('2026-01-01', '2026-12-31'), vendor: importedDays('2025-01-01', '2025-12-31'), activities: hours('2026-01-01', 5, 100), strength });
     const slide = compareOf(input);
     if (slide?.kind !== 'compare') throw new Error('no compare slide');
-    expect(slide.left).toEqual(['training', 'strengthSets', 'steps']);
+    expect(slide.left).toEqual(['trainingWeek', 'strengthSets', 'steps']);
     expect(slide.rows.map((r) => r.value)).toEqual(['sleep', 'restingHr']);
   });
 

@@ -199,16 +199,17 @@ export function compareSlide(input: LookBackInput, year: number, today: string):
   const earlier = yearValues(input, `${before}-01-01`, `${before}-12-31`);
   if (earlier.measured.length === 0) return null;
   const enough = (count: number): boolean => count >= LOOK_BACK.minCompareDays;
-  const rows: Array<{ value: 'training' | 'sleep' | 'restingHr'; earlier: number; current: number }> = [];
+  const rows: Array<{ value: 'trainingWeek' | 'sleep' | 'restingHr'; earlier: number; current: number }> = [];
   const left: CompareValue[] = [];
-  const consider = (value: 'training' | 'sleep' | 'restingHr', shown: number | null, base: number | null, earlierDays: number): void => {
+  const consider = (value: 'trainingWeek' | 'sleep' | 'restingHr', shown: number | null, base: number | null, earlierDays: number): void => {
     if (shown === null) return;
     if (base === null || !enough(earlierDays)) left.push(value);
     else rows.push({ value, earlier: base, current: shown });
   };
-  const trained = (values: YearValues): number | null => (values.trainingS > 0 ? values.trainingS : null);
+  const DAYS_PER_WEEK = 7;
+  const trained = (values: YearValues): number | null => (values.trainingS > 0 && values.measured.length > 0 ? (values.trainingS / values.measured.length) * DAYS_PER_WEEK : null);
   const average = (values: readonly number[]): number | null => (values.length === 0 ? null : meanOf(values));
-  consider('training', trained(current), trained(earlier), earlier.measured.length);
+  consider('trainingWeek', trained(current), trained(earlier), earlier.measured.length);
   consider('sleep', average(current.sleep), average(earlier.sleep), earlier.sleep.length);
   consider('restingHr', average(current.restingHr), average(earlier.restingHr), earlier.restingHr.length);
   if (strengthSlide(input.strength, year) !== null && strengthSlide(input.strength, before) === null) left.push('strengthSets');
