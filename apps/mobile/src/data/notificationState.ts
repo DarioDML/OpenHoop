@@ -1,4 +1,4 @@
-import { GOAL_KINDS, INBOX_LIMIT, SENT_LIMIT, goalAlertId, yearStoryAlertId, type Alert, type NotificationLedger } from '@/lib/notificationPlan';
+import { GOAL_KINDS, INBOX_LIMIT, goalAlertId, trimSent, yearStoryAlertId, type Alert, type NotificationLedger } from '@/lib/notificationPlan';
 
 import type { UserData } from './userData';
 
@@ -121,9 +121,7 @@ export function parseNotificationState(raw: string | null): NotificationState {
       if (alert === null || !isRecord(item)) return null;
       return { ...alert, read: item.read === true };
     }),
-    sent: Array.isArray(parsed.sent)
-      ? parsed.sent.slice(-SENT_LIMIT).filter((id): id is string => typeof id === 'string' && ALERT_ID.test(id))
-      : [],
+    sent: Array.isArray(parsed.sent) ? trimSent(parsed.sent.filter((id): id is string => typeof id === 'string' && ALERT_ID.test(id))) : [],
   };
 }
 

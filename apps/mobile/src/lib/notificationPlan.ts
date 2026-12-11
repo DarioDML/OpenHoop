@@ -122,6 +122,13 @@ export type AlertKind = AlertPayload['kind'];
 export type Alert = AlertPayload & { id: string; at: number };
 export type InboxEntry = Alert & { read: boolean };
 
+export interface YearStoryFact {
+  year: number;
+  slides: number;
+  days: number;
+  short: boolean;
+}
+
 export interface PlanInput {
   now: Date;
   prefs: NotificationPrefs;
@@ -138,6 +145,7 @@ export interface PlanInput {
   /** The newest copy that was saved or shared, and the wearer's choice; the reminder is on once there is a copy. */
   copy?: { lastAt: number | null; reminder: boolean | null } | null;
   battery?: BatteryReading | null;
+  yearStory?: YearStoryFact | null;
 }
 
 export interface BatteryReading {
@@ -296,6 +304,32 @@ export function planCopyReminder(input: Pick<PlanInput, 'now' | 'prefs' | 'sent'
   return null;
 }
 
+const YEAR_STORY_READY_DAY = 27;
+const DECEMBER = 11;
+
+/** Once per year from 27 December at the digest time, outside quiet hours, until 31 January; the previous year's story is the one in January. */
+export function planYearStory(input: Pick<PlanInput, 'now' | 'prefs' | 'sent' | 'yearStory'>): Alert | null {
+  const { now, prefs, yearStory } = input;
+  if (!prefs.enabled || !kindEnabled(prefs, 'yearStory') || yearStory === null || yearStory === undefined) return null;
+  const month = now.getMonth();
+  if (month !== DECEMBER && month !== 0) return null;
+  const year = month === DECEMBER ? now.getFullYear() : now.getFullYear() - 1;
+  const id = yearStoryAlertId(year);
+  if (yearStory.year !== year || input.sent.includes(id)) return null;
+  const ready = new Date(year, DECEMBER, YEAR_STORY_READY_DAY);
+  if (now.getTime() < atMinutes(ready, 0, -DIGEST_HORIZON_DAYS).getTime()) return null;
+  const end = new Date(year + 1, 1, 1);
+  const minutes = clockMinutes(DIGEST_CLOCK) ?? 7 * 60;
+  const from = now.getTime() > ready.getTime() ? now : ready;
+  for (let offset = 0; offset <= 2; offset += 1) {
+    const at = outOfQuiet(atMinutes(from, minutes, offset), prefs);
+    if (at.getTime() >= end.getTime()) return null;
+    if (at.getTime() <= now.getTime()) continue;
+    return { kind: 'yearStory', id, at: at.getTime(), year, slides: yearStory.slides, days: yearStory.days, short: yearStory.short };
+  }
+  return null;
+}
+
 export function planDataAtRisk(input: Pick<PlanInput, 'now' | 'prefs' | 'sent' | 'lastSyncAt' | 'watchBand'>): Alert | null {
   const { now, prefs, lastSyncAt } = input;
   if (!input.watchBand || lastSyncAt === null) return null;
@@ -388,6 +422,8 @@ export function planAlerts(input: PlanInput): Alert[] {
     const checkin = planCoachCheckin(input);
     if (checkin !== null) planned.push(checkin);
   }
+  const story = planYearStory(input);
+  if (story !== null) planned.push(story);
   const seen = new Set<string>();
   return planned
     .filter((alert) => {
@@ -418,13 +454,26 @@ export interface NotificationLedger {
   sent: string[];
 }
 
+const YEAR_STORY_ID = /^year-story:/;
+
+/** Keeps the last SENT_LIMIT ids, and every year story id, so a notice sent once is never sent again. */
+export function trimSent(ids: readonly string[]): string[] {
+  const others = ids.filter((id) => !YEAR_STORY_ID.test(id)).length;
+  let seen = 0;
+  return ids.filter((id) => {
+    if (YEAR_STORY_ID.test(id)) return true;
+    seen += 1;
+    return seen > others - SENT_LIMIT;
+  });
+}
+
 export function reconcile(ledger: NotificationLedger, now: Date, delivered: boolean, stillScheduled: ReadonlySet<string>): NotificationLedger {
   const isDone = (alert: Alert): boolean => alert.at <= now.getTime() && !stillScheduled.has(alert.id);
   const done = ledger.pending.filter(isDone);
   const pending = ledger.pending.filter((alert) => !isDone(alert));
   const arrived = delivered ? done.filter((alert) => !ledger.sent.includes(alert.id)) : [];
   const inbox = trimInbox([...arrived.map((alert) => ({ ...alert, read: false })), ...ledger.inbox], now);
-  const sent = [...ledger.sent, ...arrived.map((alert) => alert.id)].slice(-SENT_LIMIT);
+  const sent = trimSent([...ledger.sent, ...arrived.map((alert) => alert.id)]);
   return { pending, inbox, sent };
 }
 

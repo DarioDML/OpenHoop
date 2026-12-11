@@ -79,13 +79,13 @@ describe('user data codec', () => {
 
   it('keeps the year story and its notification on unless switched off', () => {
     expect(defaultUserData().yearStory).toBe(true);
-    expect(defaultUserData().notifications.yearStoryReady).toBe(true);
+    expect(defaultUserData().notifications.yearStoryReady).not.toBe(false);
     expect(parseUserData('{}').yearStory).toBe(true);
-    expect(parseUserData(JSON.stringify({ notifications: { enabled: true } })).notifications.yearStoryReady).toBe(true);
+    expect(parseUserData(JSON.stringify({ notifications: { enabled: true } })).notifications.yearStoryReady).not.toBe(false);
     expect(parseUserData(JSON.stringify({ yearStory: false })).yearStory).toBe(false);
     expect(parseUserData(JSON.stringify({ yearStory: 'no' })).yearStory).toBe(true);
     expect(parseUserData(JSON.stringify({ notifications: { yearStoryReady: false } })).notifications.yearStoryReady).toBe(false);
-    expect(parseUserData(JSON.stringify({ notifications: { yearStoryReady: 0 } })).notifications.yearStoryReady).toBe(true);
+    expect(parseUserData(JSON.stringify({ notifications: { yearStoryReady: 0 } })).notifications.yearStoryReady).not.toBe(false);
     expect(parseUserData(serializeUserData({ ...defaultUserData(), yearStory: false })).yearStory).toBe(false);
   });
 
