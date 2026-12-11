@@ -76,7 +76,7 @@ function Waiting({ message, title }: { message: string | null; title: string | n
   );
 }
 
-function Pager({ story }: { story: Story }): ReactElement {
+function Pager({ story, today }: { story: Story; today: string }): ReactElement {
   const { width } = useWindowDimensions();
   const count = story.slides.length;
   const [index, setIndex] = useState(0);
@@ -103,7 +103,7 @@ function Pager({ story }: { story: Story }): ReactElement {
   return (
     <Frame handlers={pan.panHandlers}>
       <Pressable accessible={false} style={styles.fill} onPress={onTap} onLongPress={() => setPaused(true)} onPressOut={() => setPaused(false)} delayLongPress={HOLD_MS} testID="story-tap">
-        {slide === undefined ? null : <StorySlide slide={slide} story={story} index={index} count={count} onClose={goBack} onRestart={restart} onNext={next} onPrevious={previous} motion={motion} />}
+        {slide === undefined ? null : <StorySlide slide={slide} story={story} today={today} index={index} count={count} onClose={goBack} onRestart={restart} onNext={next} onPrevious={previous} motion={motion} />}
       </Pressable>
     </Frame>
   );
@@ -120,7 +120,7 @@ export default function StoryScreen(): ReactElement {
   if (!ready) return <Waiting title={t('lookBack.notReady.title')} message={t('lookBack.row.later', { year })} />;
   if (input === null) return <Waiting title={null} message={null} />;
   if (story === null) return <Waiting title={t('lookBack.notReady.title')} message={t('lookBack.row.tooFew', { year })} />;
-  return <Pager story={story} />;
+  return <Pager story={story} today={today} />;
 }
 
 const styles = StyleSheet.create({

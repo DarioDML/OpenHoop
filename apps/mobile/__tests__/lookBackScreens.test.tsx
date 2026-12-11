@@ -3,6 +3,7 @@ import type { ComponentProps, ComponentType, ReactElement, ReactNode } from 'rea
 
 import type { LookBackInput } from '@/data/lookBack/types';
 import type { Language } from '@/data/types';
+import { buildYearStory } from '@/data/lookBack/buildYearStory';
 import LookingBackScreen from '@/app/you/looking-back/index';
 import StoryScreen from '@/app/you/looking-back/story';
 import ProfileScreen from '@/app/you/index';
@@ -268,7 +269,7 @@ describe('story slide', () => {
     const story = short ? shortStory() : fullStory();
     const slide = story.slides.find((s) => s.kind === kind);
     if (slide === undefined) throw new Error(`no ${kind}`);
-    await render(withAppData(<StorySlide slide={slide} story={story} index={2} count={story.slides.length} onClose={onClose} onRestart={onRestart} />, language));
+    await render(withAppData(<StorySlide slide={slide} story={story} today="2026-12-31" index={2} count={story.slides.length} onClose={onClose} onRestart={onRestart} />, language));
     await layoutPicture();
   }
 
@@ -671,6 +672,21 @@ describe('looking back page', () => {
     await renderPage('nl');
     expect(screen.getByText('Eerdere jaren')).toBeOnTheScreen();
     expect(screen.getByText('Bekijk')).toBeOnTheScreen();
+  });
+});
+
+describe('one today for the story screen', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('writes a short story as running from the today it is given, whatever the device clock says', async () => {
+    atDate('2026-12-23');
+    const story = buildYearStory(inputOf({ days: bandDays('2026-12-06', '2026-12-20') }), 2026, '2026-12-20');
+    const close = story?.slides.find((slide) => slide.kind === 'close');
+    if (story === null || close === undefined) throw new Error('no short story');
+    await render(withAppData(<StorySlide slide={close} story={story} today="2026-12-20" index={4} count={story.slides.length} onClose={jest.fn()} onRestart={jest.fn()} />));
+    expect(screen.getByTestId('story-headline')).toHaveTextContent('15 days so far.');
   });
 });
 

@@ -58,6 +58,7 @@ export const TINT: Readonly<Record<Slide['kind'], Tint>> = {
 interface Props {
   slide: Slide;
   story: Story;
+  today: string;
   index: number;
   count: number;
   onClose: () => void;
@@ -367,13 +368,13 @@ function Button({ label, onPress, solid, testID }: { label: string; onPress: () 
   );
 }
 
-function SlideBody({ slide, story, index, count, onClose, onRestart, onNext, onPrevious, motion }: Props): ReactElement {
+function SlideBody({ slide, story, today, index, count, onClose, onRestart, onNext, onPrevious, motion }: Props): ReactElement {
   const { t, language } = useT();
   const units = useUnits();
   const insets = useSafeAreaInsets();
   const { gutter, fontScale } = useLayout();
   const [visualHeight, setVisualHeight] = useState(0);
-  const ctx = useMemo<StoryTextContext>(() => ({ t, language, units }), [t, language, units]);
+  const ctx = useMemo<StoryTextContext>(() => ({ t, language, units, today }), [t, language, units, today]);
   const text = useMemo(() => slideText(slide, story, ctx), [slide, story, ctx]);
   const onVisualLayout = (event: LayoutChangeEvent): void => setVisualHeight(event.nativeEvent.layout.height);
   return (

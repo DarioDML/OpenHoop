@@ -5,7 +5,7 @@ import type { OtherWayValue, Slide, StoryRecord, Story, KindTime } from '@/data/
 import type { ActivityType } from '@/data/activityDerived';
 import type { Language, Units } from '@/data/types';
 import type { TFunction } from '@/i18n/useT';
-import { formatNumber, formatSigned, todayIso } from '@/lib/format';
+import { formatNumber, formatSigned } from '@/lib/format';
 import { toDisplayLoad } from '@/lib/loadDisplay';
 import { distanceIn, distanceUnit, weightIn, weightUnit } from '@/lib/units';
 import { monthName } from '@/ui/load/trendText';
@@ -25,7 +25,7 @@ export interface StoryTextContext {
   t: TFunction;
   language: Language;
   units: Units;
-  today?: string;
+  today: string;
 }
 
 export interface RecordRow {
@@ -381,7 +381,7 @@ export function slideText(slide: Slide, story: Story, ctx: StoryTextContext): Sl
         footnote: t('lookBack.opening.footnote'),
       });
     case 'shortOpening': {
-      const running = isRunning(story, ctx.today ?? todayIso(new Date()));
+      const running = isRunning(story, ctx.today);
       return text({
         kicker: yearKicker,
         number: String(slide.spanDays),
@@ -558,7 +558,7 @@ export function slideText(slide: Slide, story: Story, ctx: StoryTextContext): Sl
       });
     }
     case 'sessions': {
-      const running = isRunning(story, ctx.today ?? todayIso(new Date()));
+      const running = isRunning(story, ctx.today);
       const count = capitalise(numberWord(slide.count, language));
       const when = running ? 'running' : 'stopped';
       const headline =
@@ -575,7 +575,7 @@ export function slideText(slide: Slide, story: Story, ctx: StoryTextContext): Sl
       });
     }
     case 'close': {
-      const running = isRunning(story, ctx.today ?? todayIso(new Date()));
+      const running = isRunning(story, ctx.today);
       const headline = !slide.short ? t('lookBack.close.headline.full', { year }) : t(running ? 'lookBack.close.headline.running' : 'lookBack.close.headline.stopped', { days: slide.measured, year });
       return text({
         kicker: yearKicker,
