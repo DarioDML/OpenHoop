@@ -1,10 +1,12 @@
-import { GATT, parseHeartRateMeasurement } from '@openhoop/protocol';
-import type { Clock } from './session';
+import { Command, GATT, parseHeartRateMeasurement, realtimeHrBody } from '@openhoop/protocol';
+import { REALTIME_WAIT_MS } from './lockProbe';
+import type { Clock, Session } from './session';
 import { systemClock } from './session';
 import type { SampleRow, Store } from './store/types';
 import type { Transport } from './transport';
 
 export const BROADCAST_SILENCE_MS = 3_000;
+export const BAND_STREAM_WAIT_MS = REALTIME_WAIT_MS;
 
 /** The band only sends on 0x2A37 while its generic heart rate profile is on; a silent band gets it switched on for this run only. */
 export interface HeartRateBroadcast {
@@ -19,6 +21,8 @@ export interface RecordHeartRateOptions {
   clock?: Clock;
   flushIntervalMs?: number;
   broadcast?: HeartRateBroadcast;
+  /** The band's own live stream, tried first; a locked band accepts it and sends nothing. */
+  bandStream?: Session;
 }
 
 interface Bucket {
@@ -80,12 +84,14 @@ export async function recordHeartRate(
   };
 
   let heard = false;
+  let source: 'band' | 'hrm' | null = null;
   const switching: { run: Promise<void> | null } = { run: null };
 
-  const onData = (data: Uint8Array): void => {
+  const onBeat = (from: 'band' | 'hrm', heartRate: number, rrMs: number[]): void => {
     heard = true;
-    const { heartRate, rrMs } = parseHeartRateMeasurement(data);
     if (heartRate <= 0 && rrMs.length === 0) return;
+    source ??= from;
+    if (source !== from) return;
     const second = Math.floor(clock.now() / 1000);
     closeBucketBefore(second);
     const bucket: Bucket = current ?? { t: second, hr: null, rr: [] };
@@ -95,12 +101,23 @@ export async function recordHeartRate(
     opts.onBeat?.(heartRate, rrMs);
   };
 
+  const onData = (data: Uint8Array): void => {
+    const { heartRate, rrMs } = parseHeartRateMeasurement(data);
+    onBeat('hrm', heartRate, rrMs);
+  };
+
   const unsubscribe = await transport.subscribe(GATT.heartRateService, GATT.heartRateMeasurement, onData);
+  const bandStream = opts.bandStream;
+  const stopListening =
+    bandStream?.onPacket((packet) => {
+      if (packet.kind === 'realtimeHr') onBeat('band', packet.heartRate, packet.rrMs);
+    }) ?? (() => undefined);
+  const streamStarted = bandStream?.send(Command.TOGGLE_REALTIME_HR, realtimeHrBody(true)).catch(() => undefined);
   const broadcast = opts.broadcast;
   const cancelSilence =
     broadcast === undefined
       ? () => undefined
-      : clock.schedule(BROADCAST_SILENCE_MS, () => {
+      : clock.schedule(bandStream === undefined ? BROADCAST_SILENCE_MS : BAND_STREAM_WAIT_MS, () => {
           if (heard || opts.signal.aborted) return;
           switching.run = broadcast.switchOn().catch(() => undefined);
         });
@@ -129,6 +146,11 @@ export async function recordHeartRate(
     await unsubscribe();
   } catch {
     // the link may already be gone
+  }
+  stopListening();
+  if (bandStream !== undefined) {
+    await streamStarted;
+    await bandStream.send(Command.TOGGLE_REALTIME_HR, realtimeHrBody(false)).catch(() => undefined);
   }
   if (broadcast !== undefined && switching.run !== null) {
     await switching.run;
