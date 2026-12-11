@@ -1,8 +1,6 @@
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { DayRecord, Derived } from '@openhoop/core';
+import type { DayRecord, Derived } from '../src/index';
 import { buildDaysExport, METRICS } from '../src/daysJson';
-import { resolveExportDir } from '../src/commands/export';
 
 const given = (value: number): Derived => ({ value, reason: null, coverage: 1, algo: 'test@1' });
 const gone = (reason: string | null): Derived => ({ value: null, reason, coverage: null, algo: 'test@1' });
@@ -134,17 +132,5 @@ describe('buildDaysExport', () => {
   it('lists days oldest first', () => {
     const out = buildDaysExport([fullDay('2027-01-03'), fullDay('2027-01-01'), fullDay('2027-01-02')], META);
     expect(out.days.map((d) => d.day)).toEqual(['2027-01-01', '2027-01-02', '2027-01-03']);
-  });
-});
-
-describe('resolveExportDir', () => {
-  it('refuses a missing, empty or NUL path', () => {
-    expect(() => resolveExportDir(undefined)).toThrow('--dir');
-    expect(() => resolveExportDir('')).toThrow('--dir');
-    expect(() => resolveExportDir('out\0')).toThrow('--dir');
-  });
-
-  it('returns the absolute folder', () => {
-    expect(resolveExportDir('out')).toBe(resolve('out'));
   });
 });

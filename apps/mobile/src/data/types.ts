@@ -363,6 +363,7 @@ export interface AppData {
   motionActions: MotionActions;
   stopLive(): Promise<void>;
   exportData(content?: ExportContent): Promise<void>;
+  exportDays(): Promise<void>;
   storageStats(): Promise<StorageStats | null>;
   chargeHistory(sinceS: number): Promise<number[]>;
   bandEvents(limit: number): Promise<BandEventView[]>;

@@ -1,8 +1,5 @@
 import { LOAD_MAX } from '@openhoop/analytics';
-import type { DayRecord, Derived } from '@openhoop/core';
-import appConfig from '../../mobile/app.json' with { type: 'json' };
-
-export const APP_VERSION: string = appConfig.expo.version;
+import type { DayRecord, Derived } from './store/types';
 
 export interface MetricDefinition {
   name: string;
@@ -198,4 +195,8 @@ export function buildDaysExport(records: readonly DayRecord[], meta: { generated
     metrics: METRICS,
     days: [...records].sort((a, b) => a.day.localeCompare(b.day)).map(exportDay),
   };
+}
+
+export function serializeDaysExport(data: DaysExport): string {
+  return `${JSON.stringify(data, null, 2)}\n`;
 }

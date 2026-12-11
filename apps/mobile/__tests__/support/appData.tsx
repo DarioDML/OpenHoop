@@ -147,6 +147,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     motionActions: fixtureMotionActions(),
     stopLive: noop,
     exportData: noop,
+    exportDays: noop,
     storageStats: async () => null,
     chargeHistory: async () => [],
     bandEvents: async () => [],

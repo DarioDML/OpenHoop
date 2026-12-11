@@ -459,6 +459,30 @@ describe('Data and privacy', () => {
     await waitFor(() => expect(exportData).toHaveBeenLastCalledWith('database'));
   });
 
+  it('shows the privacy text before it writes the days file for an AI assistant', async () => {
+    const exportDays = jest.fn(async () => undefined);
+    await render(withAppData(<DataScreen />, 'en', { exportDays }));
+    expect(screen.getByTestId('export-days')).toHaveTextContent(/Days for your AI assistant \(JSON\)/);
+    await fireEvent.press(screen.getByTestId('export-days'));
+    const sheet = screen.getByTestId('export-days-privacy');
+    expect(sheet).toHaveTextContent(/OpenHoop itself sends nothing for this/);
+    expect(sheet).toHaveTextContent(/your health data goes to that service/);
+    expect(sheet).toHaveTextContent(/no GPS route, no workouts, no journal and no cycle entries/);
+    expect(exportDays).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('export-days-cancel'));
+    expect(exportDays).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('export-days'));
+    await fireEvent.press(screen.getByTestId('export-days-write'));
+    await waitFor(() => expect(exportDays).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows the days export privacy text in Dutch', async () => {
+    await render(withAppData(<DataScreen />, 'nl'));
+    expect(screen.getByTestId('export-days')).toHaveTextContent(/Dagen voor je AI-assistent \(JSON\)/);
+    await fireEvent.press(screen.getByTestId('export-days'));
+    expect(screen.getByTestId('export-days-privacy')).toHaveTextContent(/OpenHoop zelf verstuurt hiervoor niets/);
+  });
+
   it('shows the database size and raw record count, and says when they are not read', async () => {
     const storageStats = jest.fn(async () => ({ databaseBytes: 1_400_000_000, rawChunks: 30, rawFrames: 412_345, oldestRawAt: 1 }));
     await render(withAppData(<YouScreen />, 'en', { storageStats }));

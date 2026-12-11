@@ -4,7 +4,7 @@ You can let an AI assistant that you already use, for example Claude Code, read 
 
 ## Privacy first
 
-OpenHoop itself sends nothing for this. It writes a file on your computer.
+OpenHoop itself sends nothing for this. It writes one file, on your phone or on your computer.
 
 What you do with that file is different. When you paste it into an AI service, upload it, or let an assistant read it, your health data goes to that service. So does everything you write next to it, such as your goal, your injuries and your notes. That service's own terms apply: check what it keeps and whether it trains on it. If you do not want that, stop here.
 
@@ -12,9 +12,17 @@ The file holds one row per day: scores, sleep, heart rate and variability, breat
 
 ## Get the file
 
-You need a computer with the project on it: see [Building](building.md).
+### On the phone
 
-**From your phone.** In the app, open **You → Import, export and donate** and choose **Full database**. Move the zip to your computer and unzip it. The `openhoop.db` inside is not encrypted and holds far more than the day values, so keep it out of your assistant's folder.
+In the app, open **You → Import, export and donate** and choose **Days for your AI assistant (JSON)**. The app first shows the privacy text above. Tap **Write the file** and the share menu opens with `openhoop_days.json`: save it to your files, or send it to the app or computer where your assistant runs.
+
+The file holds the days as they are on the phone at that moment. For newer days, sync the band and write it again.
+
+### On a computer
+
+This way needs a computer with the project on it: see [Building](building.md). It suits an assistant that runs the export itself before each answer.
+
+**Get the database.** In the app, open **You → Import, export and donate** and choose **Full database**. Move the zip to your computer and unzip it. The `openhoop.db` inside is not encrypted and holds far more than the day values, so keep it out of your assistant's folder.
 
 **Then write the days.** Make a folder for your assistant, apart from the database, and run this in the OpenHoop folder:
 
@@ -22,7 +30,7 @@ You need a computer with the project on it: see [Building](building.md).
 npm run openhoop -- export --days --dir <assistant folder> --db <path to openhoop.db>
 ```
 
-It writes one file, `openhoop_days.json`. Without `--days` the same command writes the whole database and CSV files, which is not what you want here.
+It writes the same `openhoop_days.json` the phone writes. Without `--days` the same command writes the whole database and CSV files, which is not what you want here.
 
 To try it without a band:
 
@@ -80,9 +88,9 @@ My data is in `openhoop_days.json` in this folder. It comes from OpenHoop.
 
 ## How you coach me
 
-- Before any advice, run the export again and read the JSON:
+- Before any advice, read the newest `openhoop_days.json`. If you can run commands and I use the computer way, run the export again first:
   `npm --prefix <path to OpenHoop> run openhoop -- export --days --dir <full path to this folder> --db <full path to openhoop.db>`
-  If you cannot run it, ask me for a new file.
+  Otherwise ask me for a new file from the phone.
 - Look at the newest day. If it is older than yesterday, say so first.
 - Every number comes with its date and its name from `metrics`.
 - If a value is null, say "I don't have that". Never estimate one and present it as measured.
@@ -110,4 +118,4 @@ Check what the data covers:
 
 Morning check-in:
 
-> Morning. I slept badly and my legs feel heavy. Re-run the export and tell me what to do today.
+> Morning. I slept badly and my legs feel heavy. Here is today's file. Tell me what to do today.

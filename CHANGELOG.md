@@ -7,6 +7,7 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 ### New
 
 - **Automatic sets (test setting):** with Automatic sets on (Band page, under High-rate motion), the band finds your sets during a workout, counts the reps and logs each set under your plan. Tap a logged set to change its reps, weight or exercise, or to delete it. It is still being tested, so it is off by default.
+- **Days for your AI assistant, straight from the phone:** You → Import, export and donate has a new row, "Days for your AI assistant (JSON)". It first says what leaves the phone once you hand the file to an AI service and what the file does not hold, then writes `openhoop_days.json` and opens the share menu. It is the same file the `openhoop export --days` command writes, so you no longer need a computer for it.
 
 ### Fixes
 
