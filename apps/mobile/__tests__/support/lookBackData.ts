@@ -1,4 +1,4 @@
-import type { DayRecord, VendorCycle, VendorData, VendorSleep } from '@openhoop/core';
+import type { ActivityRow, DayRecord, MuscleGroup, StrengthSession, StrengthSet, VendorCycle, VendorData, VendorSleep, VendorWorkout, WorkoutRecord } from '@openhoop/core';
 
 import { addDays } from '@/data/derived';
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -177,4 +177,66 @@ export function importedDays(from: string, to: string, opts: ImportedOptions = {
 
 export function sourcesOf(p: Partial<LookBackSources> = {}): LookBackSources {
   return { days: [], activities: [], strength: [], vendor: emptyVendor(), hcSteps: [], ...p };
+}
+
+export function activityRow(id: number, start: number, end: number, over: Partial<ActivityRow> = {}): ActivityRow {
+  return {
+    id,
+    deviceId: 1,
+    source: 'manual',
+    detectedStart: null,
+    type: 'running',
+    start,
+    end,
+    paused: [],
+    note: null,
+    deletedAt: null,
+    metrics: { activeS: end - start, load: null, loadReason: null, zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: null, maxHr: null, hrSeconds: 0, activeMinutes: null },
+    createdAt: 1,
+    updatedAt: 1,
+    ...over,
+  };
+}
+
+export function foundWorkout(start: number, end: number, over: Partial<WorkoutRecord> = {}): WorkoutRecord {
+  return { start, end, zoneSeconds: [0, 0, 0, 0, 0], avgHr: 130, maxHr: 160, source: 'auto', label: null, ...over };
+}
+
+export function strengthSet(exerciseName: string, muscle: MuscleGroup, weightKg: number, reps: number, over: Partial<StrengthSet> = {}): StrengthSet {
+  return {
+    id: 0,
+    sessionId: 0,
+    exerciseKey: `custom:${exerciseName}`,
+    exerciseName,
+    muscle,
+    reps,
+    weightKg,
+    rpe: null,
+    doneAt: 0,
+    source: 'manual',
+    detected: null,
+    ...over,
+  };
+}
+
+export function strengthSession(id: number, day: string, startClockMin: number, minutes: number, sets: readonly StrengthSet[] = [], over: Partial<StrengthSession> = {}): StrengthSession {
+  const startedAt = localEpoch(day, startClockMin);
+  return {
+    id,
+    templateId: null,
+    name: 'Session',
+    day,
+    startedAt,
+    endedAt: startedAt + minutes * 60,
+    sessionRpe: null,
+    motionCursor: null,
+    exercises: [],
+    sets: sets.map((set, index) => ({ ...set, id: id * 100 + index, sessionId: id, doneAt: startedAt + index * 60 })),
+    tombstones: [],
+    ...over,
+  };
+}
+
+export function importedWorkout(startT: number, minutes: number, activity: string | null, over: Partial<VendorWorkout> = {}): VendorWorkout {
+  return { startT, endT: startT + minutes * 60, tzOffsetS: TZ_OFFSET_S, day: '', activity, strain: null, avgHr: null, maxHr: null, ...over };
 }
