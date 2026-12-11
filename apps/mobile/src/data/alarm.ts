@@ -14,11 +14,12 @@ export interface AlarmPlan {
   mode: AlarmMode;
   windowMin: number;
   days: readonly number[];
+  skip: string | null;
 }
 
 export interface WakeOverride {
   date: string;
-  minutes: number;
+  minutes: number | null;
 }
 
 export interface ArmedAlarm {
@@ -29,8 +30,9 @@ export interface ArmedAlarm {
 }
 
 export const ALARM_PLAN_KEY = 'alarm.plan';
-export const DEFAULT_ALARM_PLAN: AlarmPlan = { enabled: false, minutes: 7 * 60, mode: 'exact', windowMin: 30, days: EVERY_DAY };
+export const DEFAULT_ALARM_PLAN: AlarmPlan = { enabled: false, minutes: 7 * 60, mode: 'exact', windowMin: 30, days: EVERY_DAY, skip: null };
 const DAY_MIN = 1440;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const ARMED_ALARM_PREFIX = 'alarm.armed.';
 
@@ -64,14 +66,14 @@ function parseDays(value: unknown): readonly number[] {
 export function parseAlarmPlan(raw: string | null): AlarmPlan {
   const value = parseJson(raw);
   if (!isRecord(value)) return DEFAULT_ALARM_PLAN;
-  const { enabled, minutes, mode, windowMin, days } = value;
+  const { enabled, minutes, mode, windowMin, days, skip } = value;
   if (typeof enabled !== 'boolean' || typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes >= DAY_MIN) return DEFAULT_ALARM_PLAN;
   if (!isMode(mode) || typeof windowMin !== 'number' || !WINDOW_CHOICES_MIN.includes(windowMin)) return DEFAULT_ALARM_PLAN;
-  return { enabled, minutes, mode, windowMin, days: parseDays(days) };
+  return { enabled, minutes, mode, windowMin, days: parseDays(days), skip: typeof skip === 'string' && ISO_DATE.test(skip) ? skip : null };
 }
 
 export function serializeAlarmPlan(plan: AlarmPlan): string {
-  return JSON.stringify({ enabled: plan.enabled, minutes: plan.minutes, mode: plan.mode, windowMin: plan.windowMin, days: plan.days });
+  return JSON.stringify({ enabled: plan.enabled, minutes: plan.minutes, mode: plan.mode, windowMin: plan.windowMin, days: plan.days, skip: plan.skip });
 }
 
 export function toggleDay(days: readonly number[], day: number): readonly number[] {
@@ -164,24 +166,56 @@ export interface AlarmWake {
 }
 
 /** The latest the band wakes you on its next ring (the end of a smart-wake window), or null when the alarm is off or does not ring within a day. */
+/** The wake overrides with the one ring the plan skips added; a skip wins over any other override for that date. */
+export function planOverrides(plan: AlarmPlan, overrides: readonly WakeOverride[] = []): readonly WakeOverride[] {
+  if (plan.skip === null) return overrides;
+  return [...overrides.filter((o) => o.date !== plan.skip), { date: plan.skip, minutes: null }];
+}
+
+/** The next ring still to come; a ring the band already gave early this morning counts as done. */
+function dueWake(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[], armed: ArmedAlarm | null): number {
+  const wakeAt = nextWakeAt(plan.minutes, now, plan.days, overrides);
+  const rang = armed !== null && armed.wakeAt > now.getTime() / 1000 ? armed.rangEarlyAt : null;
+  return rang !== null && rang <= wakeAt && wakeAt - rang < SAME_MORNING_S ? followingWakeAt(plan.minutes, wakeAt, plan.days, overrides) : wakeAt;
+}
+
+/** The next ring, with the plan's skip applied. */
+export function nextRing(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = [], armed: ArmedAlarm | null = null): AlarmWake {
+  const wakeAt = dueWake(plan, now, planOverrides(plan, overrides), armed);
+  return { wakeAt, minutes: localMinutes(wakeAt) };
+}
+
+/** When the skipped ring would have rung, while that is still to come; null when nothing is skipped any more. */
+export function activeSkip(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): number | null {
+  if (plan.skip === null) return null;
+  const [year, month, day] = plan.skip.split('-').map(Number);
+  if (year === undefined || month === undefined || day === undefined) return null;
+  const minutes = overrides.find((o) => o.date === plan.skip)?.minutes ?? plan.minutes;
+  const at = Math.floor(new Date(year, month - 1, day, Math.floor(minutes / 60), minutes % 60, 0, 0).getTime() / 1000);
+  return at > now.getTime() / 1000 ? at : null;
+}
+
+/** The plan with its next ring skipped; the weekly days stay as they are. */
+export function skipNext(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = [], armed: ArmedAlarm | null = null): AlarmPlan {
+  return { ...plan, skip: localDate(new Date(nextRing({ ...plan, skip: null }, now, overrides, armed).wakeAt * 1000)) };
+}
+
 export function comingAlarmWake(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): AlarmWake | null {
   if (!plan.enabled) return null;
-  const wakeAt = nextWakeAt(plan.minutes, now, plan.days, overrides);
+  const wakeAt = nextWakeAt(plan.minutes, now, plan.days, planOverrides(plan, overrides));
   if (wakeAt - now.getTime() / 1000 > COMING_MORNING_S) return null;
   return { wakeAt, minutes: localMinutes(wakeAt) };
 }
 
 export type AlarmTask = { kind: 'arm'; wakeAt: number } | { kind: 'cancel' } | { kind: 'none' };
 
-export function alarmTask(plan: AlarmPlan, armed: ArmedAlarm | null, now: Date, overrides: readonly WakeOverride[] = []): AlarmTask {
+export function alarmTask(plan: AlarmPlan, armed: ArmedAlarm | null, now: Date, given: readonly WakeOverride[] = []): AlarmTask {
+  const overrides = planOverrides(plan, given);
   const nowS = now.getTime() / 1000;
   const live = armed !== null && armed.wakeAt > nowS ? armed : null;
   if (!plan.enabled) return live === null ? { kind: 'none' } : { kind: 'cancel' };
-  const wakeAt = nextWakeAt(plan.minutes, now, plan.days, overrides);
-  if (live !== null && live.confirmed && scheduledAt(live.wakeAt, plan.minutes, plan.days, overrides)) {
-    if (live.wakeAt <= wakeAt) return { kind: 'none' };
-    if (live.rangEarlyAt !== null && live.wakeAt === followingWakeAt(plan.minutes, wakeAt, plan.days, overrides)) return { kind: 'none' };
-  }
+  const wakeAt = dueWake(plan, now, overrides, live);
+  if (live !== null && live.confirmed && live.wakeAt <= wakeAt && scheduledAt(live.wakeAt, plan.minutes, plan.days, overrides)) return { kind: 'none' };
   return { kind: 'arm', wakeAt };
 }
 

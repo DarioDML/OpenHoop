@@ -221,6 +221,7 @@ import {
   confirmedAlarm,
   followingWakeAt,
   parseArmedAlarm,
+  planOverrides,
   rangForThisAlarm,
   serializeAlarmPlan,
   serializeArmedAlarm,
@@ -1814,8 +1815,8 @@ export class AppController {
     this.scheduleSmartWake();
   }
 
-  private alarmOverrides(): WakeOverride[] {
-    return alarmWakeOverrides(this.snapshot.userData);
+  private alarmOverrides(): readonly WakeOverride[] {
+    return planOverrides(this.snapshot.alarm.plan, alarmWakeOverrides(this.snapshot.userData));
   }
 
   private plannerWakeMinutes(plan: AlarmPlan, now: Date): number | null {

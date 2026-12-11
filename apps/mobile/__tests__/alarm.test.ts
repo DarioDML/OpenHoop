@@ -4,7 +4,10 @@ import {
   scheduledAt,
   toggleDay,
   alarmTask,
+  activeSkip,
   comingAlarmWake,
+  nextRing,
+  skipNext,
   confirmedAlarm,
   nextWakeAt,
   followingWakeAt,
@@ -20,7 +23,7 @@ import {
 
 const local = (day: number, hour: number, minute: number, second = 0): Date => new Date(2026, 10, day, hour, minute, second);
 const unix = (date: Date): number => Math.floor(date.getTime() / 1000);
-const PLAN: AlarmPlan = { enabled: true, minutes: 7 * 60, mode: 'exact', windowMin: 30, days: EVERY_DAY };
+const PLAN: AlarmPlan = { enabled: true, minutes: 7 * 60, mode: 'exact', windowMin: 30, days: EVERY_DAY, skip: null };
 
 describe('nextWakeAt', () => {
   it('takes the next occurrence of the time of day', () => {
@@ -186,5 +189,62 @@ describe('comingAlarmWake', () => {
 
   it('follows a wake-day override', () => {
     expect(comingAlarmWake(PLAN, thursdayEvening, [{ date: '2026-11-27', minutes: 330 }])?.minutes).toBe(330);
+  });
+});
+
+describe('skipping one ring', () => {
+  const thursdayEvening = local(26, 22, 0);
+
+  it('skips only the next ring and keeps the weekly days', () => {
+    const skipped = skipNext(PLAN, thursdayEvening);
+    expect(skipped.skip).toBe('2026-11-27');
+    expect(skipped.days).toEqual(PLAN.days);
+    expect(nextRing(skipped, thursdayEvening)).toEqual({ wakeAt: unix(local(28, 7, 0)), minutes: 420 });
+    expect(activeSkip(skipped, thursdayEvening)).toBe(unix(local(27, 7, 0)));
+  });
+
+  it('moves the band alarm past the skipped ring and back on undo', () => {
+    const armed = { wakeAt: unix(local(27, 7, 0)), armedAt: unix(local(26, 20, 0)), confirmed: true, rangEarlyAt: null };
+    const skipped = skipNext(PLAN, thursdayEvening);
+    expect(alarmTask(skipped, armed, thursdayEvening)).toEqual({ kind: 'arm', wakeAt: unix(local(28, 7, 0)) });
+    const moved = { ...armed, wakeAt: unix(local(28, 7, 0)) };
+    expect(alarmTask(skipped, moved, thursdayEvening)).toEqual({ kind: 'none' });
+    expect(alarmTask({ ...skipped, skip: null }, moved, thursdayEvening)).toEqual({ kind: 'arm', wakeAt: unix(local(27, 7, 0)) });
+  });
+
+  it('wins over a wake-day override for the same date', () => {
+    const overrides = [{ date: '2026-11-27', minutes: 330 }];
+    const skipped = skipNext(PLAN, thursdayEvening, overrides);
+    expect(skipped.skip).toBe('2026-11-27');
+    expect(nextRing(skipped, thursdayEvening, overrides).wakeAt).toBe(unix(local(28, 7, 0)));
+    expect(activeSkip(skipped, thursdayEvening, overrides)).toBe(unix(local(27, 5, 30)));
+  });
+
+  it('skips the ring the band now holds after an early smart ring', () => {
+    const smart: AlarmPlan = { ...PLAN, mode: 'goal' };
+    const rangAt = local(27, 6, 40);
+    const armed = { wakeAt: unix(local(28, 7, 0)), armedAt: unix(rangAt), confirmed: true, rangEarlyAt: unix(rangAt) };
+    const now = local(27, 6, 45);
+    expect(nextRing(smart, now, [], armed).wakeAt).toBe(unix(local(28, 7, 0)));
+    const skipped = skipNext(smart, now, [], armed);
+    expect(skipped.skip).toBe('2026-11-28');
+    expect(alarmTask(skipped, armed, now)).toEqual({ kind: 'arm', wakeAt: unix(local(29, 7, 0)) });
+  });
+
+  it('lets the planner fall back to the usual wake time for the skipped morning', () => {
+    expect(comingAlarmWake(skipNext(PLAN, thursdayEvening), thursdayEvening)).toBeNull();
+  });
+
+  it('forgets a skip once its ring has passed', () => {
+    const skipped = skipNext(PLAN, thursdayEvening);
+    expect(activeSkip(skipped, local(27, 7, 1))).toBeNull();
+    expect(nextRing(skipped, local(27, 8, 0)).wakeAt).toBe(unix(local(28, 7, 0)));
+  });
+
+  it('stores the skip and drops a malformed one', () => {
+    const skipped = skipNext(PLAN, thursdayEvening);
+    expect(parseAlarmPlan(serializeAlarmPlan(skipped))).toEqual(skipped);
+    expect(parseAlarmPlan(JSON.stringify({ ...PLAN, skip: 'tomorrow' })).skip).toBeNull();
+    expect(parseAlarmPlan(JSON.stringify({ enabled: true, minutes: 420, mode: 'exact', windowMin: 30 })).skip).toBeNull();
   });
 });
