@@ -259,7 +259,7 @@
     ],
     "rr_offset": 18,
     "rr_unit": "milliseconds (u16 = ms)",
-    "rr_unit_evidence": "corpus, moderate: per-sample HR*RR/60000 = 0.997 (234 live samples) vs 0.973 if read as 1/1024 s",
+    "rr_unit_evidence": "corpus and device, strong: per-sample HR*RR/60000 = 0.997 (234 live samples) vs 0.973 if read as 1/1024 s; on an open band with both streams on, the values equal the 0x2A37 R-R of the same second",
     "evidence": ["noop"]
   },
   "event_48": {
