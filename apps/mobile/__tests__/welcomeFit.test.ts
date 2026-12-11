@@ -1,5 +1,5 @@
 import { allTranslations } from '@/i18n';
-import { darkColors, lightColors, typeScale, maxFontScale, type TypeVariant } from '@/ui/theme';
+import { darkColors, lightColors, typeScale, maxFontScale } from '@/ui/theme';
 import { COMPACT_GUTTER, GUTTER, layoutFor } from '@/ui/layout';
 import { pillScale } from '@/ui/welcome/ExamplePills';
 import { ringLabel } from '@/ui/welcome/ExampleRing';
@@ -7,6 +7,8 @@ import { HERO_TEXT, LAST_PAGE, sheetBottomPad, welcomeFit, WELCOME_PAGES, type S
 import { hoopPath } from '@/ui/welcome/hoop';
 import { heartRateLine, joinHeights, linePath } from '@/ui/welcome/line';
 import { lineStops } from '@/ui/welcome/WelcomeBackdrop';
+
+import { textHeight } from './support/textHeight';
 
 const DESIGN_FRAME: WelcomeFrame = { width: 390, height: 844, top: 44, bottom: 34, fontScale: 1 };
 const DESIGN_NEEDS: readonly SheetNeed[] = [
@@ -22,24 +24,6 @@ const PAGE_KEYS = ['', 'night', 'morning', 'day', 'turn'] as const;
 
 function copy(language: Language, key: string): string {
   return allTranslations[language][`onboarding.welcome.${key}`] ?? '';
-}
-
-function textHeight(text: string, variant: TypeVariant, width: number, fontScale: number, letter: number): number {
-  const scale = Math.min(fontScale, maxFontScale[variant]);
-  const size = typeScale[variant].fontSize * scale;
-  const perLine = Math.max(1, Math.floor(width / (size * letter)));
-  const lines = text.split('\n').reduce((sum, part) => {
-    let used = 0;
-    let count = 1;
-    for (const word of part.split(' ')) {
-      if (used > 0 && used + 1 + word.length > perLine) {
-        count += 1;
-        used = word.length;
-      } else used += (used > 0 ? 1 : 0) + word.length;
-    }
-    return sum + count;
-  }, 0);
-  return Math.ceil(lines * typeScale[variant].lineHeight * scale);
 }
 
 function needsFor(language: Language, width: number, fontScale: number): SheetNeed[] {

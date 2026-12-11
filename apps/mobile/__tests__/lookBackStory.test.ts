@@ -30,6 +30,13 @@ describe('which story and its month dials', () => {
     expect(story?.dials[0]).toMatchObject({ counted: 0, measured: 0, gaps: [] });
   });
 
+  it('says on which day of the month the counted block starts', () => {
+    const story = buildYearStory(inputOf({ days: bandDays('2026-12-06', '2026-12-20') }), 2026, '2026-12-20');
+    expect(story?.dials[11]).toMatchObject({ from: 6, counted: 15, measured: 15 });
+    expect(story?.dials[0]).toMatchObject({ from: 1, counted: 0 });
+    expect(story?.dials[10]).toMatchObject({ from: 1, counted: 0 });
+  });
+
   it('opens a full year with 341 of 365 days', () => {
     const story = buildYearStory(fullYear(), 2026, '2027-01-02');
     expect(story?.short).toBe(false);

@@ -1,8 +1,10 @@
+import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { formatMonthYear, LOAD_DAY_MIN } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
 import { wearStreak } from '@/data/derived';
+import { mergeStoryDays } from '@/data/lookBack/storyDays';
 import { bodyAgeSummary, SLEEP_STREAK_MIN, type BodyAgeSummary } from '@/data/profileSummary';
 import { termName } from '@/data/terms';
 import type { Language } from '@/data/types';
@@ -18,6 +20,7 @@ import { MetricName } from '@/ui/explain/MetricName';
 import { HexBadge } from '@/ui/HexBadge';
 import { Icon, type IconName } from '@/ui/Icon';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
+import { lookBackRow, rowSubtitle } from '@/ui/lookBack/rowState';
 import { Num } from '@/ui/Num';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
@@ -44,7 +47,7 @@ function bodyAgeValue(summary: BodyAgeSummary, language: Language): string | nul
 }
 
 export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileStats }) {
-  const { days, userData, profile, device, labResults, strength, activities } = useAppData();
+  const { days, userData, profile, device, labResults, strength, activities, vendorData, healthConnect } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const initial = initialOf(userData.name);
@@ -54,6 +57,10 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
   const band = device.model ? t('profile.band', { model: device.model }) : null;
   const subtitle = [since, band].filter((part): part is string => part !== null).join(' · ');
   const lastIndex = Math.max(0, days.length - 1);
+  const hcSteps = healthConnect.state.steps;
+  const storyDays = useMemo(() => mergeStoryDays({ days, activities, strength: strength.sessions, vendor: vendorData, hcSteps }), [days, activities, strength.sessions, vendorData, hcSteps]);
+  const lookBack = lookBackRow(storyDays, todayIso(new Date(Date.now())));
+  const lookBackSubtitle = rowSubtitle(t, language, lookBack);
 
   const streakRow = (icon: IconName, color: string, label: string, value: number, testID: string) => (
     <ListRow
@@ -132,6 +139,13 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
           href="/you/achievements"
           icon={{ icon: 'trophy', color: colors.gold, background: colors.goldSoft }}
           testID="profile-achievements"
+        />
+        <ListRow
+          title={t('lookBack.row.title')}
+          subtitle={lookBackSubtitle}
+          href="/you/looking-back"
+          icon={{ icon: 'report', color: colors.info, background: colors.infoSoft }}
+          testID="profile-looking-back"
         />
       </ListGroup>
 

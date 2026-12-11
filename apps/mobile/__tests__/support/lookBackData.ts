@@ -248,3 +248,39 @@ export function inputOf(p: Partial<LookBackSources> = {}, distances: ReadonlyMap
   const days = mergeStoryDays(sources);
   return { days, sessions: storySessions(sources, days, distances), strength: sources.strength };
 }
+
+function monthIndex(day: string): number {
+  return Number(day.slice(5, 7));
+}
+
+export function richInput(): LookBackInput {
+  const trend = (day: string): Partial<BandValues> => {
+    const month = monthIndex(day);
+    return { hrv: 50 + month, restingHr: 54 + Math.floor(month / 2), steps: 7_000 + month * 150, asleepS: 25_000 + month * 120, load: 6 + (month % 5) };
+  };
+  const earlier = bandDays('2025-02-01', '2025-12-31', { gaps: FULL_GAPS, values: (day) => ({ hrv: 48, restingHr: 62, steps: 6_800, asleepS: 24_600, load: 7, bed: 1_400 + (monthIndex(day) % 3) }) });
+  const current = bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS, values: trend });
+  const months = Array.from({ length: 12 }, (_, index) => index + 1);
+  const activities = months.flatMap((month) =>
+    [3, 10, 17, 24].map((dayOfMonth, index) => {
+      const day = `2026-${String(month).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
+      return activityRow(month * 10 + index, localEpoch(day, 600), localEpoch(day, 600 + 45 + month), { type: index % 2 === 0 ? 'running' : 'cycling' });
+    }),
+  );
+  const earlierActivities = [3, 10, 17, 24].map((dayOfMonth, index) => {
+    const day = `2025-06-${String(dayOfMonth).padStart(2, '0')}`;
+    return activityRow(900 + index, localEpoch(day, 600), localEpoch(day, 630), { type: 'running' });
+  });
+  const strength = months.flatMap((month) =>
+    [5, 19].map((dayOfMonth, index) => strengthSession(month * 10 + index, `2026-${String(month).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`, 1_080, 50, [strengthSet('Squat', 'quads', 100 + month, 5), strengthSet('Bench press', 'chest', 60 + month, 8), strengthSet('Row', 'back', 55, 10)])),
+  );
+  const distances = new Map<number, number>(activities.map((row) => [row.id, 8_000 + row.id * 10]));
+  return inputOf({ days: [...earlier, ...current], activities: [...activities, ...earlierActivities], strength }, distances);
+}
+
+export function shortInput(): LookBackInput {
+  const days = bandDays('2026-12-06', '2026-12-26', { gaps: ['2026-12-18'], values: (day) => ({ asleepS: 25_000 + (Number(day.slice(8, 10)) % 4) * 900 }) });
+  const activities = ['2026-12-08', '2026-12-12', '2026-12-20'].map((day, index) => activityRow(index + 1, localEpoch(day, 600), localEpoch(day, 650), { type: 'running' }));
+  const strength = ['2026-12-09', '2026-12-16'].map((day, index) => strengthSession(index + 1, day, 1_080, 45, [strengthSet('Squat', 'quads', 100, 5), strengthSet('Row', 'back', 55, 10)]));
+  return inputOf({ days, activities, strength });
+}

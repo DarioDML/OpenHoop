@@ -9,12 +9,24 @@ export interface YearPeriod {
   days: number;
 }
 
-function pad(n: number): string {
+export function pad(n: number): string {
   return n.toString().padStart(2, '0');
 }
 
 function epochDay(day: string): number {
   return Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
+}
+
+export function monthStart(year: number, month: number): string {
+  return `${year}-${pad(month)}-01`;
+}
+
+export function dayOfYear(day: string): number {
+  return dayCount(`${day.slice(0, 4)}-01-01`, day) - 1;
+}
+
+export function daysInYear(year: number): number {
+  return dayCount(`${year}-01-01`, `${year}-12-31`);
 }
 
 export function daysInMonth(year: number, month: number): number {
@@ -52,7 +64,7 @@ export function monthDials(days: readonly StoryDay[], year: number, firstDay: st
       if (measured.has(day)) measuredCount++;
       else gaps.push(dayOfMonth);
     }
-    return { month, days: length, counted, measured: measuredCount, gaps, run: inRun };
+    return { month, days: length, counted, from: counted === 0 ? 1 : Number(from.slice(8, 10)), measured: measuredCount, gaps, run: inRun };
   });
 }
 

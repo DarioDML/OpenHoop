@@ -31,8 +31,13 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => mockInsets,
 }));
 
+let mockLookBack: LookBackInput | null = null;
+
+jest.mock('@/data/lookBack/useLookBack', () => ({ useLookBack: () => mockLookBack }));
+
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '1.2.3' } } }));
 
+import LookingBackScreen from '@/app/you/looking-back/index';
 import ActionCenterScreen from '@/app/action-center';
 import DatePickerScreen from '@/app/home/date-picker';
 import AccuracyScreen from '@/app/you/accuracy';
@@ -47,6 +52,9 @@ import { ALGO } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultUserData } from '@/data/userData';
+import type { LookBackInput } from '@/data/lookBack/types';
+
+import { FULL_GAPS, bandDays, inputOf } from './support/lookBackData';
 
 type Rendered = ReturnType<typeof screen.toJSON>;
 
@@ -115,6 +123,29 @@ describe('screens at S24 size', () => {
     await render(withAppData(<HealthScreen />));
     expect(screen.getByTestId('health-vital-respiratory-rate-unit')).toHaveTextContent('/min');
     expect(screen.getByTestId('health-vital-respiratory-rate-name')).toHaveTextContent('Respiratory rate');
+  });
+});
+
+describe('Looking back at S24 size', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    mockLookBack = null;
+  });
+
+  it('keeps the year card, twelve dials and a 48 dp Watch button on a 360dp phone at 1.3 text size', async () => {
+    s24();
+    jest.useFakeTimers({
+      now: new Date('2026-12-28T12:00:00'),
+      advanceTimers: true,
+      doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'performance', 'hrtime'],
+    });
+    mockLookBack = inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
+    await render(withAppData(<LookingBackScreen />));
+    expect(within(screen.getByTestId('looking-back-year')).getByTestId('looking-back-dials')).toBeTruthy();
+    expect(screen.getAllByTestId(/^looking-back-dials-\d+-number$/)).toHaveLength(12);
+    expect(StyleSheet.flatten(screen.getByTestId('looking-back-watch').props.style)).toMatchObject({ minHeight: expect.any(Number) });
+    expect(Number(StyleSheet.flatten(screen.getByTestId('looking-back-watch').props.style).minHeight)).toBeGreaterThanOrEqual(48);
+    expect(screen.getByLabelText('Watch your 2026 story')).toBeTruthy();
   });
 });
 

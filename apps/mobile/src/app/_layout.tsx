@@ -14,7 +14,7 @@ import { ExplainProvider } from '@/ui/explain/ExplainProvider';
 import { useAppFonts } from '@/ui/fonts';
 import { GuideOverlay } from '@/ui/guide/GuideOverlay';
 import { GuideProvider } from '@/ui/guide/GuideProvider';
-import { useTheme } from '@/ui/theme';
+import { darkColors, useTheme } from '@/ui/theme';
 
 type ScreenOptions = NonNullable<ComponentProps<typeof Stack.Screen>['options']>;
 
@@ -40,6 +40,7 @@ const PAGE_OPTIONS: Readonly<Record<string, ScreenOptions>> = {
   'onboarding/connected': NO_SWIPE,
   'onboarding/setup': NO_SWIPE,
   'strength/live': NO_SWIPE,
+  'you/looking-back/story': { gestureEnabled: false, animation: 'fade', contentStyle: { backgroundColor: darkColors.background } },
 };
 
 function RootStack() {
