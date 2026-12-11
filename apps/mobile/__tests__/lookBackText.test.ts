@@ -1,6 +1,6 @@
 import type { Slide, Story } from '@/data/lookBack/types';
 import type { Language, Units } from '@/data/types';
-import { translate, type TranslationKey, type TranslationParams } from '@/i18n';
+import { allTranslations, translate, type TranslationKey, type TranslationParams } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import { clockWords, compareRows, numberWord, recordRows, slideText, weekPhase, weekRows, type SlideText } from '@/ui/lookBack/storyText';
 
@@ -370,5 +370,18 @@ describe('every slide text', () => {
       expect([slide.kind, fields.match(FORBIDDEN)]).toEqual([slide.kind, null]);
       expect([slide.kind, fields.match(/\{\w+\}|undefined|NaN/)]).toEqual([slide.kind, null]);
     }
+  });
+});
+
+describe('numbers in the copy', () => {
+  const ALLOWED = new Set(['lookBack.load.footnote']);
+  const singular = (key: string): boolean => /(One|\.one)$/.test(key);
+
+  it.each(LANGUAGES)('types no number into a Looking back string (%s): thresholds come in through placeholders', (language) => {
+    const typed = Object.entries(allTranslations[language])
+      .filter(([key]) => key.startsWith('lookBack.') && !ALLOWED.has(key) && !singular(key))
+      .filter(([, value]) => /\d/.test(value.replace(/\{[^}]*\}/g, '')))
+      .map(([key]) => key);
+    expect(typed).toEqual([]);
   });
 });

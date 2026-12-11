@@ -12,7 +12,7 @@ import { todayIso } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
-import { storyReady } from '@/ui/lookBack/rowState';
+import { rowSubtitle, storyReady } from '@/ui/lookBack/rowState';
 import { StorySlide } from '@/ui/lookBack/StorySlide';
 import { useStoryMotion } from '@/ui/lookBack/useStoryMotion';
 import { darkColors } from '@/ui/theme';
@@ -111,15 +111,15 @@ function Pager({ story, today }: { story: Story; today: string }): ReactElement 
 
 export default function StoryScreen(): ReactElement {
   const params = useLocalSearchParams<{ year?: string }>();
-  const { t } = useT();
+  const { t, language } = useT();
   const input = useLookBack();
   const today = useMemo(() => todayIso(new Date()), []);
   const year = yearOf(params.year, today);
   const ready = storyReady(year, today);
   const story = useMemo(() => (input === null || !ready ? null : buildYearStory(input, year, today)), [input, ready, year, today]);
-  if (!ready) return <Waiting title={t('lookBack.notReady.title')} message={t('lookBack.row.later', { year })} />;
+  if (!ready) return <Waiting title={t('lookBack.notReady.title')} message={rowSubtitle(t, language, { kind: 'later', year })} />;
   if (input === null) return <Waiting title={null} message={null} />;
-  if (story === null) return <Waiting title={t('lookBack.notReady.title')} message={t('lookBack.row.tooFew', { year })} />;
+  if (story === null) return <Waiting title={t('lookBack.notReady.title')} message={rowSubtitle(t, language, { kind: 'tooFew', year })} />;
   return <Pager story={story} today={today} />;
 }
 

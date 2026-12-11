@@ -20,7 +20,7 @@ import { MetricName } from '@/ui/explain/MetricName';
 import { HexBadge } from '@/ui/HexBadge';
 import { Icon, type IconName } from '@/ui/Icon';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
-import { lookBackRow } from '@/ui/lookBack/rowState';
+import { lookBackRow, rowSubtitle } from '@/ui/lookBack/rowState';
 import { Num } from '@/ui/Num';
 import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
@@ -60,7 +60,7 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
   const hcSteps = healthConnect.state.steps;
   const storyDays = useMemo(() => mergeStoryDays({ days, activities, strength: strength.sessions, vendor: vendorData, hcSteps }), [days, activities, strength.sessions, vendorData, hcSteps]);
   const lookBack = lookBackRow(storyDays, todayIso(new Date(Date.now())));
-  const lookBackSubtitle = t(lookBack.kind === 'ready' ? 'lookBack.row.ready' : lookBack.kind === 'later' ? 'lookBack.row.later' : 'lookBack.row.tooFew', { year: lookBack.year });
+  const lookBackSubtitle = rowSubtitle(t, language, lookBack);
 
   const streakRow = (icon: IconName, color: string, label: string, value: number, testID: string) => (
     <ListRow

@@ -1,7 +1,7 @@
 import { formatHm, formatMinutes } from '@/data/dailyDerived';
 import { addDays } from '@/data/derived';
 import { dayCount } from '@/data/lookBack/periods';
-import type { OtherWayValue, Slide, StoryRecord, Story, KindTime } from '@/data/lookBack/types';
+import { LOOK_BACK, type OtherWayValue, type Slide, type StoryRecord, type Story, type KindTime } from '@/data/lookBack/types';
 import type { ActivityType } from '@/data/activityDerived';
 import type { Language, Units } from '@/data/types';
 import type { TFunction } from '@/i18n/useT';
@@ -63,6 +63,7 @@ const WORDS: Readonly<Record<Language, readonly string[]>> = {
 };
 
 const QUARTER_MIN = 15;
+export const STEADY_BEDTIME_MIN = 5;
 const DAY_MIN = 1440;
 const HALF_HOUR_S = 1800;
 const SUBTLE_DAYS = 2;
@@ -413,8 +414,8 @@ export function slideText(slide: Slide, story: Story, ctx: StoryTextContext): Sl
       if (shift !== null) {
         const months = monthsOf(shift.first, shift.last, story, ctx);
         const minutes = Math.abs(shift.minutes);
-        const kind = minutes <= 5 ? 'steady' : shift.minutes < 0 ? 'earlier' : 'later';
-        body = t(`lookBack.bedtime.body.${kind}`, { minutes, ...months });
+        const kind = minutes <= STEADY_BEDTIME_MIN ? 'steady' : shift.minutes < 0 ? 'earlier' : 'later';
+        body = t(`lookBack.bedtime.body.${kind}`, { minutes, limit: STEADY_BEDTIME_MIN, ...months });
       }
       return text({
         kicker: kicker('bedtime'),
@@ -554,7 +555,7 @@ export function slideText(slide: Slide, story: Story, ctx: StoryTextContext): Sl
         sub: lead === undefined || diff === null ? '' : t(`lookBack.weeks.sub.${lead.pick}.${direction(diff)}`),
         headline: t('lookBack.weeks.headline'),
         body: phrases.length === 0 ? '' : `${capitalise(phrases.join(', '))}.`,
-        footnote: t('lookBack.weeks.footnote'),
+        footnote: t('lookBack.weeks.footnote', { days: LOOK_BACK.minWeekDays }),
       });
     }
     case 'sessions': {

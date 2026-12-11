@@ -14,7 +14,7 @@ import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { MonthDials, type DialPalette } from '@/ui/lookBack/MonthDials';
-import { lookBackRow, measuredInYear } from '@/ui/lookBack/rowState';
+import { lookBackRow, measuredInYear, yearStatus } from '@/ui/lookBack/rowState';
 import { Num } from '@/ui/Num';
 import { Screen } from '@/ui/Screen';
 import { spacing, useTheme } from '@/ui/theme';
@@ -31,7 +31,7 @@ function storyHref(year: number): string {
 }
 
 export default function LookingBackScreen(): ReactElement {
-  const { t } = useT();
+  const { t, language } = useT();
   const { colors } = useTheme();
   const { width, gutter } = useLayout();
   const input = useLookBack();
@@ -51,7 +51,7 @@ export default function LookingBackScreen(): ReactElement {
   const dialSize = Math.max(DIAL_MIN, Math.min(DIAL_MAX, Math.floor((width - 2 * gutter - 2 * spacing.lg - DIAL_GUTTER * (DIALS_PER_ROW - 1)) / DIALS_PER_ROW)));
 
   const days = input === null || row === null ? 0 : measuredInYear(input.days, row.year, today);
-  const status = row === null ? null : t(row.kind === 'ready' ? 'lookBack.page.ready' : row.kind === 'later' ? 'lookBack.page.later' : 'lookBack.page.tooFew', { days });
+  const status = row === null ? null : yearStatus(t, language, row, days);
 
   return (
     <Screen tint="load" testID="looking-back-screen" header={<TopBar title={t('lookBack.row.title')} />}>

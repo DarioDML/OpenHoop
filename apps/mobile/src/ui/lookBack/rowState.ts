@@ -1,4 +1,9 @@
 import { LOOK_BACK, type StoryDay } from '@/data/lookBack/types';
+import { countKey } from '@/i18n';
+import type { Language } from '@/data/types';
+import type { TFunction } from '@/i18n/useT';
+
+import { longDate } from './storyText';
 
 function pad(value: number): string {
   return value.toString().padStart(2, '0');
@@ -27,4 +32,24 @@ export function lookBackRow(days: readonly StoryDay[], today: string): RowState 
   const inJanuary = today <= `${year}-${pad(LOOK_BACK.until.month)}-${pad(LOOK_BACK.until.day)}`;
   if (inJanuary && measuredInYear(days, year - 1, today) >= LOOK_BACK.minStoryDays) return { kind: 'ready', year: year - 1 };
   return { kind: 'later', year };
+}
+
+export function readyDate(year: number, language: Language): string {
+  return longDate(`${year}-${pad(LOOK_BACK.ready.month)}-${pad(LOOK_BACK.ready.day)}`, language);
+}
+
+export function finalDate(year: number, language: Language): string {
+  return longDate(`${year + 1}-01-01`, language);
+}
+
+export function rowSubtitle(t: TFunction, language: Language, row: RowState): string {
+  if (row.kind === 'ready') return t('lookBack.row.ready', { year: row.year });
+  if (row.kind === 'later') return t('lookBack.row.later', { year: row.year, date: readyDate(row.year, language) });
+  return t('lookBack.row.tooFew', { year: row.year });
+}
+
+export function yearStatus(t: TFunction, language: Language, row: RowState, days: number): string {
+  if (row.kind === 'ready') return t('lookBack.page.ready', { days, date: readyDate(row.year, language), final: finalDate(row.year, language) });
+  if (row.kind === 'later') return t(countKey(days, 'lookBack.page.laterOne', 'lookBack.page.later'), { days, date: readyDate(row.year, language) });
+  return t(countKey(days, 'lookBack.page.tooFewOne', 'lookBack.page.tooFew'), { days, min: LOOK_BACK.minStoryDays });
 }

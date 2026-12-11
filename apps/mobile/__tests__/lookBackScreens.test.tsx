@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps, ComponentType, ReactElement, ReactNode } from 'react';
 import { Animated } from 'react-native';
 
-import type { LookBackInput } from '@/data/lookBack/types';
+import { LOOK_BACK, type LookBackInput } from '@/data/lookBack/types';
 import type { Language } from '@/data/types';
 import { buildYearStory } from '@/data/lookBack/buildYearStory';
 import LookingBackScreen from '@/app/you/looking-back/index';
@@ -646,6 +646,27 @@ describe('looking back page', () => {
     expect(screen.getByText('10 days measured. A story needs at least 14.')).toBeOnTheScreen();
     expect(screen.queryByText('Watch')).toBeNull();
     expect(screen.queryByText('Earlier years')).toBeNull();
+  });
+
+  it('says "1 day" for a single measured day', async () => {
+    mockInput = inputOf({ days: bandDays('2026-12-20', '2026-12-20') });
+    atDate('2026-12-20');
+    await renderPage();
+    expect(screen.getByText('1 day measured so far. Ready on 27 December.')).toBeOnTheScreen();
+  });
+
+  it('says "1 dag" for a single measured day in Dutch', async () => {
+    mockInput = inputOf({ days: bandDays('2026-12-20', '2026-12-20') });
+    atDate('2026-12-20');
+    await renderPage('nl');
+    expect(screen.getByText('1 dag gemeten tot nu toe. Klaar op 27 december.')).toBeOnTheScreen();
+  });
+
+  it('takes the number of days a story needs from the threshold', async () => {
+    mockInput = inputOf({ days: bandDays('2026-12-20', '2026-12-20') });
+    atDate('2026-12-28');
+    await renderPage();
+    expect(screen.getByText(`1 day measured. A story needs at least ${LOOK_BACK.minStoryDays}.`)).toBeOnTheScreen();
   });
 
   it('has no Months section and no month switch', async () => {
