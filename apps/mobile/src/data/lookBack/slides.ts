@@ -55,7 +55,7 @@ export function bedtimeSlide(days: readonly StoryDay[]): Slide | null {
 
 const TOP_KINDS = 3;
 
-function kindTimes(sessions: readonly StorySession[]): KindTime[] {
+export function kindTimes(sessions: readonly StorySession[]): KindTime[] {
   const seconds = new Map<ActivityType, number>();
   for (const session of sessions) seconds.set(session.kind, (seconds.get(session.kind) ?? 0) + session.countedS);
   const ranked = [...seconds.entries()].sort((a, b) => b[1] - a[1] || ACTIVITY_TYPES.indexOf(a[0]) - ACTIVITY_TYPES.indexOf(b[0]));

@@ -1,6 +1,7 @@
 import { addDays } from '@/data/derived';
 import { buildYearStory, storyYears } from '@/data/lookBack/buildYearStory';
 import { yearPeriod } from '@/data/lookBack/periods';
+import { nightsSlide, sessionsSlide, weeksSlide } from '@/data/lookBack/shortSlides';
 import { bedtimeSlide, compareSlide, hrvSlide, loadSlide, otherWaySlide, sleepSlide, strengthSlide, trainingSlide } from '@/data/lookBack/slides';
 import { mergeStoryDays } from '@/data/lookBack/storyDays';
 
@@ -385,5 +386,86 @@ describe('year against the year before', () => {
 
   it('is left out without an earlier year', () => {
     expect(compareOf(inputOf({ days: bandDays('2026-01-01', '2026-12-31'), activities: hours('2026-01-01', 5, 100) }))).toBeNull();
+  });
+});
+
+describe('short story slides', () => {
+  const FIRST = '2026-12-06';
+  const LAST = '2026-12-31';
+  const startValues = (day: string) => (day === '2026-12-19' ? { asleepS: 31_200 } : day === '2026-12-11' ? { asleepS: 18_900 } : {});
+  const startDays = (extra: Parameters<typeof bandDays>[2] = {}) => bandDays(FIRST, LAST, { gaps: ['2026-12-18'], values: startValues, ...extra });
+
+  it('lists the nights one by one with the missing one', () => {
+    const slide = nightsSlide(mergeStoryDays(sourcesOf({ days: startDays() })), FIRST, LAST);
+    if (slide?.kind !== 'nights') throw new Error('no nights slide');
+    expect(slide.nights).toHaveLength(26);
+    expect(slide.nights[0]).toEqual({ day: '2026-12-06', asleepS: 25_800 });
+    expect(slide.nights[12]).toEqual({ day: '2026-12-18', asleepS: null });
+    expect(slide.missing).toEqual(['2026-12-18']);
+    expect(slide.longest).toEqual({ day: '2026-12-19', asleepS: 31_200 });
+    expect(slide.shortest).toEqual({ day: '2026-12-11', asleepS: 18_900 });
+    expect(slide.meanS).toBeCloseTo((25_800 * 23 + 31_200 + 18_900) / 25, 6);
+  });
+
+  it('counts a measured day without a night as missing and leaves the slide out with no night', () => {
+    const slide = nightsSlide(mergeStoryDays(sourcesOf({ days: startDays({ noSleep: ['2026-12-07'] }) })), FIRST, LAST);
+    if (slide?.kind !== 'nights') throw new Error('no nights slide');
+    expect(slide.missing).toEqual(['2026-12-07', '2026-12-18']);
+    expect(nightsSlide([], FIRST, LAST)).toBeNull();
+  });
+
+  it('compares the first and latest week of 5 measured days', () => {
+    const days = mergeStoryDays(
+      sourcesOf({
+        days: startDays({
+          values: (day) => (day >= '2026-12-21' ? { asleepS: 27_000, restingHr: 52, steps: 9_500 } : { asleepS: 25_800, restingHr: 56, steps: 8_000 }),
+        }),
+      }),
+    );
+    const slide = weeksSlide(days, FIRST, LAST);
+    if (slide?.kind !== 'weeks') throw new Error('no weeks slide');
+    expect(slide.first).toEqual({ start: '2026-12-07', index: 1, sleepS: 25_800, restingHr: 56, steps: 8_000 });
+    expect(slide.latest).toEqual({ start: '2026-12-21', index: 3, sleepS: 27_000, restingHr: 52, steps: 9_500 });
+  });
+
+  it('needs 5 measured days in a week and two weeks to compare', () => {
+    const days = mergeStoryDays(sourcesOf({ days: bandDays('2026-12-07', '2026-12-13') }));
+    expect(weeksSlide(days, '2026-12-07', LAST)).toBeNull();
+    const fourDays = mergeStoryDays(sourcesOf({ days: [...bandDays('2026-12-07', '2026-12-13'), ...bandDays('2026-12-14', '2026-12-17')] }));
+    expect(weeksSlide(fourDays, '2026-12-07', LAST)).toBeNull();
+  });
+
+  it('takes both weeks from the band when both have it, else from the imported history', () => {
+    const vendor = importedDays('2026-12-07', '2026-12-13', { values: () => ({ asleepMin: 400, restingHr: 60 }) });
+    const mixed = mergeStoryDays(sourcesOf({ vendor, days: bandDays('2026-12-14', '2026-12-20', { values: () => ({ asleepS: 27_000, restingHr: 50, steps: 9_000 }) }) }));
+    const slide = weeksSlide(mixed, '2026-12-07', LAST);
+    if (slide?.kind !== 'weeks') throw new Error('no weeks slide');
+    expect(slide.first).toMatchObject({ start: '2026-12-07', sleepS: null, restingHr: null, steps: null });
+    expect(slide.latest).toMatchObject({ start: '2026-12-14', sleepS: null, restingHr: null, steps: 9_000 });
+    const both = mergeStoryDays(sourcesOf({ vendor: importedDays('2026-12-07', '2026-12-20', { values: () => ({ asleepMin: 400, restingHr: 60 }) }) }));
+    expect(weeksSlide(both, '2026-12-07', LAST)).toMatchObject({ first: { sleepS: 24_000, restingHr: 60 }, latest: { sleepS: 24_000, restingHr: 60 } });
+  });
+
+  it('counts sessions so far with strength sets', () => {
+    const squats = Array.from({ length: 32 }, () => strengthSet('Squat', 'quads', 100, 5));
+    const strength = ['2026-12-08', '2026-12-10', '2026-12-12'].map((day, index) => strengthSession(index + 1, day, 1080, 45, squats));
+    const at = (day: string, id: number) => activityRow(id, localEpoch(day, 600), localEpoch(day, 660), { type: id < 14 ? 'running' : 'walking' });
+    const activities = ['2026-12-07', '2026-12-09', '2026-12-11', '2026-12-13', '2026-12-14', '2026-12-15'].map((day, index) => at(day, index + 10));
+    const input = inputOf({ days: startDays(), activities, strength });
+    const slide = sessionsSlide(input.sessions, input.strength, 2026);
+    if (slide?.kind !== 'sessions') throw new Error('no sessions slide');
+    expect(slide.count).toBe(9);
+    expect(slide.strengthSets).toBe(96);
+    expect(slide.strengthSessions).toBe(3);
+    expect(slide.kinds.reduce((sum, k) => sum + k.seconds, 0)).toBe(input.sessions.reduce((sum, s) => sum + s.countedS, 0));
+    expect(sessionsSlide([], [], 2026)).toBeNull();
+  });
+
+  it('tells the short story in its own order', () => {
+    const story = buildYearStory(inputOf({ days: startDays(), activities: [activityRow(1, localEpoch('2026-12-08', 600), localEpoch('2026-12-08', 660))] }), 2026, LAST);
+    expect(story?.short).toBe(true);
+    expect(story?.slides.map((s) => s.kind)).toEqual(['shortOpening', 'nights', 'weeks', 'sessions', 'close']);
+    expect(story?.slides[0]).toMatchObject({ kind: 'shortOpening', slides: 5 });
+    expect(story?.slides[4]).toEqual({ kind: 'close', measured: 25, slides: 5, short: true });
   });
 });
