@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
@@ -12,7 +12,7 @@ import { todayIso } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
-import { rowSubtitle, storyReady } from '@/ui/lookBack/rowState';
+import { rowSubtitle, storyReady, yearOf } from '@/ui/lookBack/rowState';
 import { StorySlide } from '@/ui/lookBack/StorySlide';
 import { useStoryMotion } from '@/ui/lookBack/useStoryMotion';
 import { darkColors } from '@/ui/theme';
@@ -28,8 +28,8 @@ function isDownward(gesture: PanResponderGestureState, distance: number): boolea
   return gesture.dy > distance && gesture.dy > Math.abs(gesture.dx);
 }
 
-function yearOf(param: string | undefined, today: string): number {
-  return param !== undefined && /^\d{4}$/.test(param) ? Number(param) : Number(today.slice(0, 4));
+function imageHref(year: number): Href {
+  return `/you/looking-back/image?year=${year}`;
 }
 
 function Frame({ children, handlers }: { children: ReactNode; handlers?: object }): ReactElement {
@@ -103,7 +103,7 @@ function Pager({ story, today }: { story: Story; today: string }): ReactElement 
   return (
     <Frame handlers={pan.panHandlers}>
       <Pressable accessible={false} style={styles.fill} onPress={onTap} onLongPress={() => setPaused(true)} onPressOut={() => setPaused(false)} delayLongPress={HOLD_MS} testID="story-tap">
-        {slide === undefined ? null : <StorySlide slide={slide} story={story} today={today} index={index} count={count} onClose={goBack} onRestart={restart} onNext={next} onPrevious={previous} motion={motion} />}
+        {slide === undefined ? null : <StorySlide slide={slide} story={story} today={today} index={index} count={count} onClose={goBack} onRestart={restart} onImage={() => router.push(imageHref(story.year))} onNext={next} onPrevious={previous} motion={motion} />}
       </Pressable>
     </Frame>
   );

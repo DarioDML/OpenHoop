@@ -171,6 +171,7 @@ const OWN_STYLES = new Set([
   'widgets/OpenHoopWidget.tsx',
   'ui/daily/WidgetPreview.tsx',
   'ui/activity/ShareCard.tsx',
+  'ui/lookBack/YearImage.tsx',
   'data/ecgReport.ts',
   'data/healthReportHtml.ts',
   'ui/TabBar.tsx',

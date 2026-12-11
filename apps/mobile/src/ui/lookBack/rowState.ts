@@ -6,6 +6,10 @@ import type { TFunction } from '@/i18n/useT';
 
 import { longDate } from './storyText';
 
+export function yearOf(param: string | undefined, today: string): number {
+  return param !== undefined && /^\d{4}$/.test(param) ? Number(param) : Number(today.slice(0, 4));
+}
+
 export function storyReady(year: number, today: string): boolean {
   const current = Number(today.slice(0, 4));
   if (year !== current) return year < current;
