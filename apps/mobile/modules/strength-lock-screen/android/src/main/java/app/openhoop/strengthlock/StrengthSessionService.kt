@@ -11,7 +11,7 @@ import androidx.core.app.ServiceCompat
 class StrengthSessionService : Service() {
   companion object {
     @Volatile var running = false
-      private set
+      internal set
   }
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -30,6 +30,8 @@ class StrengthSessionService : Service() {
       ServiceCompat.startForeground(this, StrengthNotice.NOTIFICATION_ID, notification, type)
       running = notice != null
     } catch (error: RuntimeException) {
+      running = false
+      notice?.let { StrengthNotice.post(this, it) }
       stopSelf()
       return START_NOT_STICKY
     }

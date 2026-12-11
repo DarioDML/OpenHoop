@@ -170,6 +170,12 @@ export default function StrengthLiveScreen() {
   const [current, setCurrent] = useState(0);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
+  const logging = useRef(false);
+  const lockLogged = useRef<string | null>(null);
+  const setCount = session?.sets.length ?? 0;
+  useEffect(() => {
+    lockLogged.current = null;
+  }, [setCount]);
   const buzzWanted = useRef(false);
   buzzWanted.current = buzzOnRest && connected;
   const { timer, dispatch, tick } = useRestTimer(() => {
@@ -275,20 +281,25 @@ export default function StrengthLiveScreen() {
     await strengthActions.removeSet(id);
   };
 
-  const log = async (key: string, name: string, muscle: ExerciseRef['muscle'], draft: SetDraft, storedKg: number, phase: SetPhase): Promise<void> => {
+  const log = async (key: string, name: string, muscle: ExerciseRef['muscle'], draft: SetDraft, storedKg: number, phase: SetPhase): Promise<boolean> => {
+    if (logging.current) return false;
     const result = validateSetDraft(draft, labels.units, storedKg);
     if (!result.ok) {
       setInvalid((existing) => ({ ...existing, [key]: result.invalid }));
-      return;
+      return false;
     }
+    logging.current = true;
     setBusy(true);
-    const saved = await strengthActions.logSet(session.id, { exerciseKey: key, exerciseName: name, muscle, ...result.value, phase });
-    setBusy(false);
-    if (!saved) return;
+    const saved = await strengthActions.logSet(session.id, { exerciseKey: key, exerciseName: name, muscle, ...result.value, phase }).finally(() => {
+      logging.current = false;
+      setBusy(false);
+    });
+    if (!saved) return false;
     clearPhases(key);
     setDrafts((existing) => Object.fromEntries(Object.entries(existing).filter(([other]) => other !== key)));
     setInvalid((existing) => ({ ...existing, [key]: [] }));
     dispatch({ kind: 'start', atMs: Date.now(), seconds: restS });
+    return true;
   };
 
   const stopLiveIfStartedHere = async (): Promise<void> => {
@@ -647,8 +658,10 @@ export default function StrengthLiveScreen() {
         );
   const lockHandlers: LockScreenHandlers = {
     setDone: async () => {
-      if (busy || lockNext === null || !lockNext.valid) return;
-      await log(lockNext.key, lockNext.exerciseName, lockNext.muscle, lockNext.draft, lockNext.storedKg, lockNext.phase);
+      if (lockNext === null || !lockNext.valid) return;
+      const slot = `${lockNext.key}:${lockNext.done}`;
+      if (lockLogged.current === slot) return;
+      if (await log(lockNext.key, lockNext.exerciseName, lockNext.muscle, lockNext.draft, lockNext.storedKg, lockNext.phase)) lockLogged.current = slot;
     },
     skipRest: () => dispatch({ kind: 'skip' }),
     restEnd: () => tick(Date.now()),

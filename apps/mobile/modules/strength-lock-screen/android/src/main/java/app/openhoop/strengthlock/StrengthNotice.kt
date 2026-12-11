@@ -79,7 +79,10 @@ internal object StrengthNotice {
   fun end(context: Context) {
     last = null
     cancelRestEnd(context)
-    if (!serviceStarting) context.stopService(Intent(context, StrengthSessionService::class.java))
+    if (!serviceStarting) {
+      context.stopService(Intent(context, StrengthSessionService::class.java))
+      StrengthSessionService.running = false
+    }
     NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     releaseWake()
   }
@@ -117,7 +120,7 @@ internal object StrengthNotice {
   }
 
   @SuppressLint("MissingPermission")
-  private fun post(context: Context, notice: Notice) {
+  internal fun post(context: Context, notice: Notice) {
     if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
     try {
       NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, build(context, notice))

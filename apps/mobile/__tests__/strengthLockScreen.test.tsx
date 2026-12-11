@@ -196,6 +196,24 @@ describe('live workout on the lock screen', () => {
     expect(lastShown().skipRestLabel).toBe('Skip rest');
   });
 
+  it('logs one set when Set done is tapped twice quickly', async () => {
+    const logSet = jest.fn(async () => true);
+    await render(withAppData(<StrengthLiveScreen />, 'en', { strength: { customExercises: [], templates: [], sessions: [RUNNING] }, strengthActions: { ...fixtureStrengthActions(), logSet }, ...withLockScreen() }));
+    const listener = mockListener;
+    if (listener === null) throw new Error('no lock screen listener');
+    await act(async () => {
+      listener('setDone', mockDone);
+      listener('setDone', mockDone);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockDone).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      listener('setDone', mockDone);
+      await Promise.resolve();
+    });
+    expect(logSet).toHaveBeenCalledTimes(1);
+  });
+
   it('does not log a set the app cannot read', async () => {
     const logSet = jest.fn(async () => true);
     await render(withAppData(<StrengthLiveScreen />, 'en', { strength: { customExercises: [], templates: [], sessions: [RUNNING] }, strengthActions: { ...fixtureStrengthActions(), logSet }, ...withLockScreen() }));
