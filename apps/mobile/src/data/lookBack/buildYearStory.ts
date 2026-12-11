@@ -2,11 +2,12 @@ import type { StrengthSession } from '@openhoop/core';
 
 import { dayCount, monthDials, yearPeriod } from './periods';
 import { longestMeasuredRun, recordsSlide, runSlide, type MeasuredRun } from './records';
-import { bedtimeSlide, closeSlide, hrvSlide, loadSlide, openingSlide, otherWaySlide, shortOpeningSlide, sleepSlide, sourceMix, strengthSlide, trainingSlide } from './slides';
+import { bedtimeSlide, closeSlide, compareSlide, hrvSlide, loadSlide, openingSlide, otherWaySlide, shortOpeningSlide, sleepSlide, sourceMix, strengthSlide, trainingSlide } from './slides';
 import { LOOK_BACK, type LookBackInput, type Slide, type Story, type StorySession, type StoryDay } from './types';
 
 interface StoryContext {
   input: LookBackInput;
+  today: string;
   run: MeasuredRun | null;
   year: number;
   days: readonly StoryDay[];
@@ -16,7 +17,7 @@ interface StoryContext {
 }
 
 function fullSlides(context: StoryContext): Array<Slide | null> {
-  return [sleepSlide(context.measured), bedtimeSlide(context.measured), trainingSlide(context.sessions, context.measured, context.year), strengthSlide(context.strength, context.year), loadSlide(context.measured), hrvSlide(context.measured), otherWaySlide(context.measured, context.sessions), runSlide(context.run), recordsSlide(context.input, context.year)];
+  return [sleepSlide(context.measured), bedtimeSlide(context.measured), trainingSlide(context.sessions, context.measured, context.year), strengthSlide(context.strength, context.year), loadSlide(context.measured), hrvSlide(context.measured), otherWaySlide(context.measured, context.sessions), runSlide(context.run), recordsSlide(context.input, context.year), compareSlide(context.input, context.year, context.today)];
 }
 
 function shortSlides(_context: StoryContext): Array<Slide | null> {
@@ -47,6 +48,7 @@ export function buildYearStory(input: LookBackInput, year: number, today: string
   const run = longestMeasuredRun(inYear, year);
   const context: StoryContext = {
     input,
+    today,
     run,
     year,
     days: inYear,

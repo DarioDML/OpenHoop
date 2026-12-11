@@ -4,8 +4,8 @@ import { ACTIVITY_TYPES, type ActivityType } from '../activityDerived';
 import { stdev, weekStart } from '../derived';
 import { clockFromNoon } from '../periodReport';
 import { MUSCLE_GROUPS, sessionTotals, workingSets } from '../strength';
-import { firstLastMonths, meanOf, medianOf, monthOfDay, monthlyMeans } from './periods';
-import { LOOK_BACK, type KindTime, type MonthValue, type OtherWayValue, type Slide, type SourceMix, type StoryDay, type StorySession } from './types';
+import { firstLastMonths, meanOf, medianOf, monthOfDay, monthlyMeans, yearPeriod } from './periods';
+import { LOOK_BACK, type CompareValue, type KindTime, type LookBackInput, type MonthValue, type OtherWayValue, type Slide, type SourceMix, type StoryDay, type StorySession } from './types';
 
 export function sourceMix(days: readonly StoryDay[]): SourceMix {
   const band = days.some((d) => d.source === 'band');
@@ -171,4 +171,49 @@ export function otherWaySlide(days: readonly StoryDay[], sessions: readonly Stor
   }
   if (items.length === 0) return null;
   return { kind: 'otherWay', items, months };
+}
+
+interface YearValues {
+  trainingS: number;
+  sleep: number[];
+  restingHr: number[];
+  steps: number;
+  measured: readonly StoryDay[];
+}
+
+function yearValues(input: LookBackInput, first: string, last: string): YearValues {
+  const days = input.days.filter((d) => d.day >= first && d.day <= last);
+  return {
+    trainingS: input.sessions.filter((s) => s.day >= first && s.day <= last).reduce((sum, s) => sum + s.countedS, 0),
+    sleep: days.flatMap((d) => (d.asleepS === null ? [] : [d.asleepS])),
+    restingHr: days.flatMap((d) => (d.restingHr === null ? [] : [d.restingHr])),
+    steps: days.filter((d) => d.steps !== null).length,
+    measured: days.filter((d) => d.measured),
+  };
+}
+
+export function compareSlide(input: LookBackInput, year: number, today: string): Slide | null {
+  const period = yearPeriod(year, today);
+  const before = year - 1;
+  const current = yearValues(input, period.first, period.last);
+  const earlier = yearValues(input, `${before}-01-01`, `${before}-12-31`);
+  if (earlier.measured.length === 0) return null;
+  const enough = (count: number): boolean => count >= LOOK_BACK.minCompareDays;
+  const rows: Array<{ value: 'training' | 'sleep' | 'restingHr'; earlier: number; current: number }> = [];
+  const left: CompareValue[] = [];
+  const consider = (value: 'training' | 'sleep' | 'restingHr', shown: number | null, base: number | null, earlierDays: number): void => {
+    if (shown === null) return;
+    if (base === null || !enough(earlierDays)) left.push(value);
+    else rows.push({ value, earlier: base, current: shown });
+  };
+  const trained = (values: YearValues): number | null => (values.trainingS > 0 ? values.trainingS : null);
+  const average = (values: readonly number[]): number | null => (values.length === 0 ? null : meanOf(values));
+  consider('training', trained(current), trained(earlier), earlier.measured.length);
+  consider('sleep', average(current.sleep), average(earlier.sleep), earlier.sleep.length);
+  consider('restingHr', average(current.restingHr), average(earlier.restingHr), earlier.restingHr.length);
+  if (strengthSlide(input.strength, year) !== null && strengthSlide(input.strength, before) === null) left.push('strengthSets');
+  if (enough(current.steps) && !enough(earlier.steps)) left.push('steps');
+  if (rows.length === 0) return null;
+  const imported = earlier.measured.filter((d) => d.source === 'imported').length;
+  return { kind: 'compare', earlier: before, earlierSource: imported * 2 > earlier.measured.length ? 'imported' : 'band', rows, left };
 }

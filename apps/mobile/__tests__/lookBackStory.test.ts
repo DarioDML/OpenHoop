@@ -1,9 +1,10 @@
+import { addDays } from '@/data/derived';
 import { buildYearStory, storyYears } from '@/data/lookBack/buildYearStory';
 import { yearPeriod } from '@/data/lookBack/periods';
-import { bedtimeSlide, hrvSlide, loadSlide, otherWaySlide, sleepSlide, strengthSlide, trainingSlide } from '@/data/lookBack/slides';
+import { bedtimeSlide, compareSlide, hrvSlide, loadSlide, otherWaySlide, sleepSlide, strengthSlide, trainingSlide } from '@/data/lookBack/slides';
 import { mergeStoryDays } from '@/data/lookBack/storyDays';
 
-import { FULL_GAPS, type BandValues, activityRow, bandDays, importedDays, importedWorkout, inputOf, localEpoch, sourcesOf, strengthSession, strengthSet } from './support/lookBackData';
+import { FULL_GAPS, type BandValues, activityRow, bandDays, daysBetween, importedDays, importedWorkout, inputOf, localEpoch, sourcesOf, strengthSession, strengthSet } from './support/lookBackData';
 
 const fullYear = () => inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
 
@@ -317,5 +318,72 @@ describe('first month against last', () => {
   it('leaves the slide out when nothing went the other way', () => {
     expect(otherWaySlide(bandYear(monthly({ restingHr: 58, steps: 7_800 }, { restingHr: 55, steps: 9_000 })), [])).toBeNull();
     expect(otherWaySlide([], [])).toBeNull();
+  });
+});
+
+describe('year against the year before', () => {
+  const hourAt = (id: number, day: string) => activityRow(id, localEpoch(day, 600), localEpoch(day, 660), { type: 'running' });
+  const hours = (first: string, count: number, firstId: number) => Array.from({ length: count }, (_, index) => hourAt(firstId + index, addDays(first, index * 3)));
+  const yearValues = (sleep: number, resting: number) => (day: string) => (day.startsWith('2026-') ? { asleepS: sleep, restingHr: resting } : { asleepS: 25_800, restingHr: 56 });
+  const compareOf = (input: ReturnType<typeof inputOf>) => compareSlide(input, 2026, '2026-12-31');
+
+  it('compares training, sleep and resting heart rate with a band year before', () => {
+    const input = inputOf({
+      days: bandDays('2025-01-01', '2026-12-31', { values: yearValues(26_400, 54) }),
+      activities: [...hours('2025-01-01', 10, 1), ...hours('2026-01-01', 20, 100)],
+    });
+    expect(compareOf(input)).toEqual({
+      kind: 'compare',
+      earlier: 2025,
+      earlierSource: 'band',
+      rows: [
+        { value: 'training', earlier: 36_000, current: 72_000 },
+        { value: 'sleep', earlier: 25_800, current: 26_400 },
+        { value: 'restingHr', earlier: 56, current: 54 },
+      ],
+      left: [],
+    });
+  });
+
+  it('compares with an imported year before and says where it comes from', () => {
+    const workouts = Array.from({ length: 154 }, (_, index) => importedWorkout(localEpoch(addDays('2025-01-01', index * 2), 600), 60, 'Running'));
+    const vendor = { ...importedDays('2025-01-01', '2025-12-31', { values: () => ({ asleepMin: 426, restingHr: 57 }) }), workouts };
+    const input = inputOf({ days: bandDays('2026-01-01', '2026-12-31'), activities: hours('2026-01-01', 20, 100), vendor });
+    const slide = compareOf(input);
+    if (slide?.kind !== 'compare') throw new Error('no compare slide');
+    expect(slide.earlier).toBe(2025);
+    expect(slide.earlierSource).toBe('imported');
+    expect(slide.rows).toEqual([
+      { value: 'training', earlier: 554_400, current: 72_000 },
+      { value: 'sleep', earlier: 25_560, current: 25_800 },
+      { value: 'restingHr', earlier: 57, current: 56 },
+    ]);
+  });
+
+  it('leaves a row out when the year before has under 60 days of that value', () => {
+    const noSleep = (lastBlank: string) => daysBetween('2025-09-01', lastBlank);
+    const build = (lastBlank: string) =>
+      inputOf({ days: bandDays('2025-09-01', '2026-12-31', { noSleep: noSleep(lastBlank) }), activities: [...hours('2025-09-05', 5, 1), ...hours('2026-01-01', 5, 100)] });
+    const short = compareOf(build('2025-11-02'));
+    if (short?.kind !== 'compare') throw new Error('no compare slide');
+    expect(short.rows.map((r) => r.value)).toEqual(['training', 'restingHr']);
+    expect(short.left).toEqual(['sleep']);
+    const enough = compareOf(build('2025-11-01'));
+    if (enough?.kind !== 'compare') throw new Error('no compare slide');
+    expect(enough.rows.map((r) => r.value)).toEqual(['training', 'sleep', 'restingHr']);
+    expect(enough.left).toEqual([]);
+  });
+
+  it('names strength sets and steps when the year before lacks them', () => {
+    const strength = Array.from({ length: 10 }, (_, index) => strengthSession(index + 1, `2026-${String(index + 1).padStart(2, '0')}-05`, 1080, 45, [strengthSet('Squat', 'quads', 100, 5)]));
+    const input = inputOf({ days: bandDays('2026-01-01', '2026-12-31'), vendor: importedDays('2025-01-01', '2025-12-31'), activities: hours('2026-01-01', 5, 100), strength });
+    const slide = compareOf(input);
+    if (slide?.kind !== 'compare') throw new Error('no compare slide');
+    expect(slide.left).toEqual(['training', 'strengthSets', 'steps']);
+    expect(slide.rows.map((r) => r.value)).toEqual(['sleep', 'restingHr']);
+  });
+
+  it('is left out without an earlier year', () => {
+    expect(compareOf(inputOf({ days: bandDays('2026-01-01', '2026-12-31'), activities: hours('2026-01-01', 5, 100) }))).toBeNull();
   });
 });
