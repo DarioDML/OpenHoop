@@ -299,8 +299,8 @@ export {
   wristMovementG,
 } from './strengthMotion';
 export type { AxisPreset, Bout, MotionSecond, SensorOrientation, SetMotion, StrapPlacement } from './strengthMotion';
-export { AUTO_SETS, motionWindows } from './autoSets';
-export type { MotionWindow } from './autoSets';
+export { AUTO_SETS, REP_COUNT, countReps, motionWindows } from './autoSets';
+export type { MotionWindow, RepCount } from './autoSets';
 export {
   PLAUSIBLE_HR_MAX_BPM,
   PLAUSIBLE_HR_MIN_BPM,

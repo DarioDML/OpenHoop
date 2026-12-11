@@ -253,3 +253,107 @@ function scoreOf(w: MotionWindow, quiet: number): number {
   if (w.periodS !== null && w.periodS < C.minRepPeriodS) return 0;
   return Math.min(1, w.movementG / (2 * quiet));
 }
+
+export const REP_COUNT = {
+  minRepGapS: 0.6,
+  periodMaxS: 8,
+  gravityPeriods: 2.5,
+  smoothS: 0.25,
+  peakSpacing: 0.6,
+  prominence: 0.35,
+  irregularCv: 0.35,
+} as const;
+
+export interface RepCount {
+  reps: number;
+  confidence: 'high' | 'low';
+  tutS: number;
+  tempoS: number;
+  intensityDrop: number | null;
+  lastRepAt: number;
+}
+
+function findPeaks(x: readonly number[], minDistance: number, minProminence: number): number[] {
+  const candidates: { i: number; h: number }[] = [];
+  for (let i = 1; i < x.length - 1; i++) {
+    const h = x[i] ?? 0;
+    if (h <= (x[i - 1] ?? 0) || h < (x[i + 1] ?? 0)) continue;
+    let leftMin = h;
+    for (let j = i - 1; j >= 0 && (x[j] ?? 0) <= h; j--) leftMin = Math.min(leftMin, x[j] ?? 0);
+    let rightMin = h;
+    for (let j = i + 1; j < x.length && (x[j] ?? 0) <= h; j++) rightMin = Math.min(rightMin, x[j] ?? 0);
+    if (h - Math.max(leftMin, rightMin) >= minProminence) candidates.push({ i, h });
+  }
+  const accepted: number[] = [];
+  for (const c of [...candidates].sort((a, b) => b.h - a.h)) {
+    if (accepted.every((i) => Math.abs(i - c.i) >= minDistance)) accepted.push(c.i);
+  }
+  return accepted.sort((a, b) => a - b);
+}
+
+function coefficientOfVariation(values: readonly number[]): number {
+  if (values.length < 2) return 0;
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  if (mean <= 0) return 0;
+  const variance = values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length;
+  return Math.sqrt(variance) / mean;
+}
+
+function projected(s: Series, lo: number, hi: number, smooth: number, baseline: number): number[] {
+  const sx = movingAverage(s.ax, smooth);
+  const sy = movingAverage(s.ay, smooth);
+  const sz = movingAverage(s.az, smooth);
+  const bx = movingAverage(s.ax, baseline);
+  const by = movingAverage(s.ay, baseline);
+  const bz = movingAverage(s.az, baseline);
+  const cols = [sx.slice(lo, hi).map((v, i) => v - (bx[lo + i] ?? 0)), sy.slice(lo, hi).map((v, i) => v - (by[lo + i] ?? 0)), sz.slice(lo, hi).map((v, i) => v - (bz[lo + i] ?? 0))];
+  const axis = principalAxis(cols);
+  const raw = (cols[0] ?? []).map((x, i) => x * (axis[0] ?? 0) + (cols[1]?.[i] ?? 0) * (axis[1] ?? 0) + (cols[2]?.[i] ?? 0) * (axis[2] ?? 0));
+  const sign = percentile(raw, 0.9) >= percentile(raw.map((v) => -v), 0.9) ? 1 : -1;
+  return raw.map((v) => sign * v);
+}
+
+export function countReps(seconds: readonly MotionSecond[], start: number, end: number): RepCount {
+  const R = REP_COUNT;
+  const tutS = Math.max(0, end - start);
+  const none: RepCount = { reps: 0, confidence: 'low', tutS, tempoS: 0, intensityDrop: null, lastRepAt: start };
+  const margin = R.gravityPeriods * R.periodMaxS;
+  const s = seriesOf(seconds, start - margin, end + margin);
+  if (s === null) return none;
+  const lo = lowerIndex(s.time, start);
+  const hi = lowerIndex(s.time, end);
+  if (hi - lo < 2) return none;
+
+  const smooth = Math.max(1, Math.round(R.smoothS * s.rate));
+  const first = projected(s, lo, hi, smooth, Math.round(C.gravityWindowS * s.rate));
+  const lag = periodSamples(first, Math.round(R.minRepGapS * s.rate), Math.round(R.periodMaxS * s.rate), C.periodMinAcf);
+  const periodS = lag === null ? null : lag / s.rate;
+  const baselineS = Math.max(C.gravityWindowS, R.gravityPeriods * (periodS ?? 0));
+  const signal = periodS === null ? first : projected(s, lo, hi, smooth, Math.round(baselineS * s.rate));
+
+  const scale = percentile(signal.map(Math.abs), 0.9);
+  const spacing = Math.round(Math.max(R.minRepGapS, R.peakSpacing * (periodS ?? 0)) * s.rate);
+  const up = findPeaks(signal, spacing, R.prominence * scale);
+  const flipped = signal.map((v) => -v);
+  const down = findPeaks(flipped, spacing, R.prominence * scale);
+  const useDown = down.length > up.length;
+  const peaks = useDown ? down : up;
+  const oriented = useDown ? flipped : signal;
+  const reps = peaks.length;
+  if (reps === 0) return none;
+
+  const times = peaks.map((k) => s.time[lo + k] ?? start);
+  const gaps = times.slice(1).map((t, i) => t - (times[i] ?? t));
+  const heights = peaks.map((k) => oriented[k] ?? 0);
+  const firstH = ((heights[0] ?? 0) + (heights[1] ?? heights[0] ?? 0)) / 2;
+  const lastH = ((heights[reps - 2] ?? heights[reps - 1] ?? 0) + (heights[reps - 1] ?? 0)) / 2;
+  const lastPeak = times[reps - 1] ?? start;
+  return {
+    reps,
+    confidence: periodS === null || coefficientOfVariation(gaps) > R.irregularCv ? 'low' : 'high',
+    tutS,
+    tempoS: tutS / reps,
+    intensityDrop: reps >= 2 && firstH > 0 ? 1 - lastH / firstH : null,
+    lastRepAt: Math.min(end, lastPeak + (periodS ?? 0) / 2),
+  };
+}
