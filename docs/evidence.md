@@ -284,6 +284,30 @@ Two or more activities can be merged when they come from the same band and start
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design; no study sets these rules | 2026 | not applicable | own design | not applicable | [`activities.ts`](../packages/core/src/activities.ts), [`activityMerge.ts`](../packages/core/src/activityMerge.ts) | Which activities can be merged, the merged span, type, notes and route segments |
 
+## Looking back
+
+The year story is worked out from data already on the phone; nothing is stored. These are the rules it follows, and they are own design.
+
+**Measured day.** A band day counts when it has a heart-rate average or recorded sleep, the same rule as the wear streak. A day from imported history counts when that history has a cycle or a sleep that is not a nap for it. A day both cover counts once, with the band's values. An imported nap is never a night. An imported cycle that starts late in the evening belongs to the next day's night, so its heart rate variability and resting heart rate land on that day.
+
+**Year and weeks.** The year is the calendar year of the day key. For the current year the story runs from 1 January to today. A week runs Monday to Sunday. No story is made under 14 measured days. When the measured days fall in fewer than three calendar months, a short story is told instead: the nights one by one, the first week against the latest, and the sessions so far.
+
+**Training time.** Each session counts once. A band-found workout that overlaps a logged strength session or an own activity is counted as that session, and time covered by two sessions is counted once. The per-kind hours add up to the total. A session that is on the Training list is in the story. An imported workout counts only on a day the band did not measure. Strength sets are the working sets of finished sessions; warm-ups are left out.
+
+**First month against last.** For heart rate variability and resting heart rate, the story sets the mean of the first calendar month with 14 or more nights against the mean of the last such month, using one source only. A first month from imported history is never set against a last month from the band. Heart rate variability is always shown with its change. A value is listed under "Went the other way" when resting heart rate went up, or sleep per night, steps per day or training time per measured day went down, and only when the change is larger than the standard deviation of that value's daily numbers in the two months together. Steps and training need 14 days with the value in each month.
+
+**Longest run.** The longest unbroken row of measured days inside the year. It may cross from imported history to band data, and a tie goes to the earliest run. It is shown from 7 days.
+
+**Own records.** The longest session of each activity kind (by distance when any session of that kind ever had a route, otherwise by time), the most steps in a day, the longest sleep and the heaviest working set. A record counts when it is strictly above the best before it, was set in the year, is not the first value ever, and had at least 60 measured days before its day. The slide shows the standing best of each kind set in the year, newest first, at most three.
+
+**Year against the year before.** Training time, sleep per night and resting heart rate, each only when the earlier year has 60 or more days with that value. The earlier year may come from imported history, and the slide then says so. Values the earlier year lacks are named in the footnote.
+
+**Facts for an image.** Training time, strength sets, longest run, sleep per night and heart rate variability change, in that order, taken from the slides the story has.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| OpenHoop, own design; no study sets these rules | 2026 | not applicable | own design | not applicable | [`lookBack/`](../apps/mobile/src/data/lookBack) | Measured days, training counted once, first against last month, records, year comparison |
+
 ## Smart wake goal tiers and high-frequency sync
 
 In goal mode (Smart wake), smart wake now rings once you have slept the share of your sleep need that your sleep goal asks for: all of it for Peak (1.0), 0.85 for Plan and 0.7 for Get by, and only while the last epochs do not look deep. With no goal set it keeps the full need, as before. Both smart modes now watch the window you pick (15, 30 or 45 minutes) instead of a fixed 90 minutes for the goal. The window mode is called When Readiness looks high: it rings only once the newest day already holds the night in progress with a Readiness of at least 67, the existing high cut-off, and the last epochs do not look deep; otherwise the band rings at the set time. From two hours before the wake time, each night check first asks the band for high-frequency sync and asks it to stop once the phone has rung the band or the wake time has passed. A band that refuses is checked as before. If the band cannot be reached to stop it, later checks try again for up to 12 hours after the wake time. The phone never rings the band within 120 seconds of the wake time, the same two minutes it already leaves to the band, so a slow check cannot make the band ring twice. On Android the alarm screen warns when battery optimisation is on for OpenHoop, because the system may then defer the checks.
