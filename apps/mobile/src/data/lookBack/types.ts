@@ -96,7 +96,7 @@ export type Slide =
   | { kind: 'compare'; earlier: number; earlierSource: SourceMix; rows: readonly { value: 'trainingWeek' | 'sleep' | 'restingHr'; earlier: number; current: number }[]; left: readonly CompareValue[] }
   | { kind: 'nights'; meanS: number; nights: readonly { day: string; asleepS: number | null }[]; longest: { day: string; asleepS: number }; shortest: { day: string; asleepS: number }; missing: readonly string[] }
   | { kind: 'weeks'; first: WeekValues; latest: WeekValues }
-  | { kind: 'sessions'; count: number; kinds: readonly KindTime[]; strengthSets: number; strengthSessions: number }
+  | { kind: 'sessions'; count: number; kinds: readonly KindTime[]; imported: boolean; strengthSets: number; strengthSessions: number }
   | { kind: 'close'; measured: number; slides: number; short: boolean };
 
 export type ShareFact =

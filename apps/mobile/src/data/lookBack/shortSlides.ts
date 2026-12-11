@@ -77,6 +77,7 @@ export function sessionsSlide(sessions: readonly StorySession[], strength: reado
     kind: 'sessions',
     count: inYear.length,
     kinds: kindTimes(inYear),
+    imported: inYear.some((x) => x.source === 'imported'),
     strengthSets: finished.reduce((sum, s) => sum + sessionTotals(s.sets).sets, 0),
     strengthSessions: finished.length,
   };

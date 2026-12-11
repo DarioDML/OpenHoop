@@ -473,8 +473,21 @@ describe('short story slides', () => {
     expect(slide.count).toBe(9);
     expect(slide.strengthSets).toBe(96);
     expect(slide.strengthSessions).toBe(3);
+    expect(slide.imported).toBe(false);
     expect(slide.kinds.reduce((sum, k) => sum + k.seconds, 0)).toBe(input.sessions.reduce((sum, s) => sum + s.countedS, 0));
     expect(sessionsSlide([], [], 2026)).toBeNull();
+  });
+
+  it('flags imported workouts on the sessions slide', () => {
+    const vendor = { ...importedDays('2026-01-15', '2026-02-28'), workouts: [importedWorkout(localEpoch('2026-02-02', 9 * 60), 40, 'Running'), importedWorkout(localEpoch('2026-02-04', 9 * 60), 40, 'Running')] };
+    const input = inputOf({ vendor });
+    const slide = sessionsSlide(input.sessions, input.strength, 2026);
+    if (slide?.kind !== 'sessions') throw new Error('no sessions slide');
+    expect(slide.count).toBe(2);
+    expect(slide.imported).toBe(true);
+    const story = buildYearStory(input, 2026, '2026-12-27');
+    expect(story?.short).toBe(true);
+    expect(story?.slides.find((s) => s.kind === 'sessions')).toMatchObject({ imported: true });
   });
 
   it('tells the short story in its own order', () => {
