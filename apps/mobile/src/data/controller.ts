@@ -1,3 +1,5 @@
+import { lookBackInput } from './lookBack/loader';
+import { loadYearStoryFact } from './lookBack/notice';
 import {
   ActivityInputError,
   RouteInputError,
@@ -3096,6 +3098,14 @@ export class AppController {
       const failure = options.syncFailed === true ? syncFailedAlert(now, prefs, recentIds) : null;
       const announced = options.update === undefined ? null : updateAlert(now, prefs, options.update);
       const fresh: Alert[] = [failure, announced].filter((alert): alert is Alert => alert !== null);
+      const yearStory = active && prefs.enabled && prefs.yearStoryReady !== false
+        ? await loadYearStoryFact(now, userData.yearStory, () =>
+            lookBackInput(
+              { days: this.snapshot.days, activities: this.snapshot.activities, strength: this.snapshot.strength.sessions, vendor: this.snapshot.vendorData, hcSteps: this.snapshot.healthConnect.state.steps },
+              this.routeFor,
+            ),
+          )
+        : null;
       let pending = active
         ? planAlerts({
             now,
@@ -3123,6 +3133,7 @@ export class AppController {
             coachReady: coachActive(userData.coach, userData.network),
             copy: { lastAt: this.snapshot.backup.lastCopy?.madeAt ?? null, reminder: this.snapshot.backup.reminder },
             battery: this.syncBattery === null ? null : { percent: this.syncBattery.percent, syncAt: this.syncBattery.syncAt * 1000 },
+            yearStory,
           })
         : [];
       this.patch({ notificationPermission: permission });
