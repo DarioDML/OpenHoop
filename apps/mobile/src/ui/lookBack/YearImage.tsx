@@ -9,6 +9,7 @@ import { useT } from '@/i18n/useT';
 import { darkColors, fonts } from '@/ui/theme';
 
 import { factText } from './imageText';
+import { DESIGN_WIDTH, DIAL_GAPS, DIAL_TEXT, IMAGE_METRICS, LINE_RATIO, NUMBER_LINE_RATIO, RULE } from './imageLayout';
 import { DIAL_PALETTE, MonthDials, type FixedDialText } from './MonthDials';
 import { longDate } from './storyText';
 
@@ -20,38 +21,18 @@ interface Props {
   dates: boolean;
 }
 
-const BASE_WIDTH = 360;
-
-interface Metrics {
-  pad: number;
-  top: number;
-  kicker: number;
-  line: number;
-  number: number;
-  caption: number;
-  factGap: number;
-  dial: number;
-  perRow: number;
-  fixed: FixedDialText;
-  footer: number;
-  footnote: number;
-}
-
-const STORY: Metrics = { pad: 28, top: 36, kicker: 12, line: 14, number: 64, caption: 16, factGap: 14, dial: 47, perRow: 6, fixed: { count: 18, month: 14, legend: 13 }, footer: 14, footnote: 11 };
-const SQUARE: Metrics = { pad: 20, top: 20, kicker: 11, line: 12, number: 44, caption: 11, factGap: 12, dial: 23, perRow: 12, fixed: { count: 9.5, month: 9, legend: 11 }, footer: 12, footnote: 9 };
-
 export const YearImage = forwardRef<CardHandle, Props>(function YearImage({ story, format, facts, dials, dates }, ref): ReactElement {
   const { t, language } = useT();
   const preview = IMAGE_VIEW[format];
   const ratio = PixelRatio.get();
   const view = { width: IMAGE_PIXELS[format].width / ratio, height: IMAGE_PIXELS[format].height / ratio };
-  const u = view.width / BASE_WIDTH;
-  const m = format === 'story' ? STORY : SQUARE;
+  const u = view.width / DESIGN_WIDTH;
+  const m = IMAGE_METRICS[format];
   const band = story.source === 'band';
   const shown = story.facts.filter((fact) => facts.includes(fact.kind));
   const px = (value: number): number => value * u;
-  const fixed: FixedDialText = { count: px(m.fixed.count), month: px(m.fixed.month), legend: px(m.fixed.legend) };
-  const text = (size: number, extra: object = {}) => ({ fontFamily: fonts.regular, fontSize: px(size), lineHeight: px(size * 1.3), color: darkColors.textSoft, ...extra });
+  const fixed: FixedDialText = { count: px(DIAL_TEXT.count), month: px(DIAL_TEXT.month), legend: px(DIAL_TEXT.legend), legendGap: px(DIAL_GAPS.legend), rowGap: px(DIAL_GAPS.row), labelGap: px(DIAL_GAPS.label) };
+  const text = (size: number, extra: object = {}) => ({ fontFamily: fonts.regular, fontSize: px(size), lineHeight: px(size * LINE_RATIO), color: darkColors.textSoft, ...extra });
   const row = format === 'square';
   return (
     <View testID="year-image-preview" style={{ width: preview.width, height: preview.height, overflow: 'hidden' }}>
@@ -75,7 +56,7 @@ export const YearImage = forwardRef<CardHandle, Props>(function YearImage({ stor
             </Defs>
             <Rect x="0" y="0" width={view.width} height={view.height} fill="url(#year-image-bg)" />
           </Svg>
-          <View style={{ flex: 1, paddingHorizontal: px(m.pad), paddingTop: px(m.top), paddingBottom: px(m.pad) }}>
+          <View style={{ flex: 1, paddingHorizontal: px(m.pad), paddingTop: px(m.top), paddingBottom: px(m.bottom) }}>
             <Text allowFontScaling={false} testID="year-image-kicker" style={text(m.kicker, { fontFamily: fonts.semibold, letterSpacing: px(1.7), textTransform: 'uppercase', color: darkColors.textSoft })}>
               {t('lookBack.image.kicker', { year: story.year })}
             </Text>
@@ -87,12 +68,12 @@ export const YearImage = forwardRef<CardHandle, Props>(function YearImage({ stor
                 {t('lookBack.image.dates.range', { first: longDate(story.firstDay, language), last: longDate(story.lastDay, language) })}
               </Text>
             ) : null}
-            <View style={{ flexDirection: row ? 'row' : 'column', gap: px(m.factGap), marginTop: px(m.factGap) }}>
+            <View style={{ flexDirection: row ? 'row' : 'column', gap: px(m.factGap), marginTop: shown.length === 0 ? 0 : px(m.factGap) }}>
               {shown.map((fact) => {
                 const copy = factText(fact, t, language, band);
                 return (
                   <View key={fact.kind} testID={`year-image-fact-${fact.kind}`} style={{ flex: row ? 1 : undefined }}>
-                    <Text allowFontScaling={false} testID={`year-image-fact-${fact.kind}-number`} style={{ fontFamily: fonts.numeric, fontSize: px(m.number), lineHeight: px(m.number * 1.05), color: darkColors.text, includeFontPadding: false }}>
+                    <Text allowFontScaling={false} testID={`year-image-fact-${fact.kind}-number`} style={{ fontFamily: fonts.numeric, fontSize: px(m.number), lineHeight: px(m.number * NUMBER_LINE_RATIO), color: darkColors.text, includeFontPadding: false }}>
                       {copy.number}
                       {copy.unit === null ? null : <Text style={{ fontFamily: fonts.numericMedium, fontSize: px(m.number * 0.42) }}>{` ${copy.unit}`}</Text>}
                     </Text>
@@ -107,7 +88,7 @@ export const YearImage = forwardRef<CardHandle, Props>(function YearImage({ stor
             {dials ? (
               <MonthDials dials={story.dials} palette={DIAL_PALETTE} variant="plain" size={px(m.dial)} testID="year-image-dials" perRow={m.perRow} fixed={fixed} legend={t(band ? 'lookBack.image.dialsTitle.band' : 'lookBack.dials.legend')} />
             ) : null}
-            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: darkColors.border, marginTop: px(m.factGap), marginBottom: px(m.factGap * 0.7) }} />
+            <View style={{ height: px(RULE), backgroundColor: darkColors.border, marginTop: px(m.rule.before), marginBottom: px(m.rule.after) }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text allowFontScaling={false} style={text(m.footer, { fontFamily: fonts.bold, color: darkColors.text })}>
                 OpenHoop

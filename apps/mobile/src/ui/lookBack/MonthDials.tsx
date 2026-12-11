@@ -6,6 +6,7 @@ import { monthStart } from '@/data/lookBack/periods';
 import type { MonthDial } from '@/data/lookBack/types';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
+import { LINE_RATIO } from './imageLayout';
 import { DIAL_LABEL_GAP, DIAL_LEGEND_GAP, DIAL_ROW_GAP } from './storyFit';
 import { monthShortLabel } from './storyText';
 import { Num } from '@/ui/Num';
@@ -27,6 +28,9 @@ export interface FixedDialText {
   count: number;
   month: number;
   legend: number;
+  legendGap: number;
+  rowGap: number;
+  labelGap: number;
 }
 
 interface Props {
@@ -48,7 +52,6 @@ const GAP_DEG = 2;
 const DIM = 0.55;
 const MUTED = 0.6;
 const PER_ROW = 6;
-const LINE_RATIO = 1.3;
 
 function point(centre: number, radius: number, degrees: number): string {
   const rad = (degrees * Math.PI) / 180;
@@ -163,8 +166,9 @@ function Dial({ dial, palette, variant, size, testID, label, order, fixed }: Dia
         color={palette.text}
         numberOfLines={1}
         adjustsFontSizeToFit
-        style={fixed === undefined ? styles.month : [styles.month, { fontSize: fixed.month, lineHeight: Math.round(fixed.month * LINE_RATIO) }]}
+        style={fixed === undefined ? styles.month : [styles.month, { fontSize: fixed.month, lineHeight: fixed.month * LINE_RATIO, marginTop: fixed.labelGap }]}
         allowFontScaling={fixed === undefined}
+        testID={`${testID}-${dial.month}-month`}
         maxFontSizeMultiplier={1.3}>
         {label}
       </AppText>
@@ -185,13 +189,13 @@ function MonthDialsBody({ dials, palette, variant, size, testID, perRow = PER_RO
       <AppText
         variant="label"
         color={palette.text}
-        style={fixed === undefined ? styles.legend : [styles.legend, { fontSize: fixed.legend, lineHeight: Math.round(fixed.legend * LINE_RATIO) }]}
+        style={fixed === undefined ? styles.legend : [styles.legend, { fontSize: fixed.legend, lineHeight: fixed.legend * LINE_RATIO, marginBottom: fixed.legendGap }]}
         allowFontScaling={fixed === undefined}
         testID={`${testID}-legend`}>
         {legend}
       </AppText>
       {rows.map((row, rowIndex) => (
-        <View key={rowIndex} style={[styles.row, rowIndex > 0 ? { marginTop: DIAL_ROW_GAP } : null]}>
+        <View key={rowIndex} style={[styles.row, rowIndex > 0 ? { marginTop: fixed?.rowGap ?? DIAL_ROW_GAP } : null]}>
           {row.map((dial) => (
             <Dial
               key={dial.month}

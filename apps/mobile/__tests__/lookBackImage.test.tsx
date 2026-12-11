@@ -136,6 +136,18 @@ describe('image screen', () => {
     expect(StyleSheet.flatten(screen.getByTestId('year-image-preview').props.style)).toMatchObject({ width: 280, height: 280 });
   });
 
+  it.each(['story', 'square'] as const)('draws two rows of six dials with counts of 18 and month names of 14 units on the %s image', async (format) => {
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(3);
+    await open();
+    if (format === 'square') await fireEvent.press(screen.getByText('Square'));
+    const dials = screen.getByTestId('year-image-dials');
+    expect(screen.getAllByTestId(/^year-image-dials-\d+-number$/)).toHaveLength(12);
+    const rows = dials.children.filter((child) => typeof child !== 'string' && child.props.style !== undefined && StyleSheet.flatten(child.props.style).flexDirection === 'row');
+    expect(rows).toHaveLength(2);
+    expect(StyleSheet.flatten(screen.getByTestId('year-image-dials-1-number').props.style).fontSize).toBe(18);
+    expect(StyleSheet.flatten(screen.getByTestId('year-image-dials-1-month').props.style).fontSize).toBe(14);
+  });
+
   it('follows the pixel ratio of the phone', async () => {
     jest.spyOn(PixelRatio, 'get').mockReturnValue(2.625);
     await open();
