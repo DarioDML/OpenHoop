@@ -76,7 +76,7 @@ export const YearImage = forwardRef<CardHandle, Props>(function YearImage({ stor
                 const copy = factText(fact, t, language, band);
                 return (
                   <View key={fact.kind} testID={`year-image-fact-${fact.kind}`} style={{ flex: row ? 1 : undefined }}>
-                    <Text allowFontScaling={false} testID={`year-image-fact-${fact.kind}-number`} style={{ fontFamily: fonts.numeric, fontSize: px(m.number), lineHeight: px(m.number * NUMBER_LINE_RATIO), color: darkColors.text, includeFontPadding: false }}>
+                    <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} testID={`year-image-fact-${fact.kind}-number`} style={{ fontFamily: fonts.numeric, fontSize: px(m.number), lineHeight: px(m.number * NUMBER_LINE_RATIO), color: darkColors.text, includeFontPadding: false }}>
                       {copy.number}
                       {copy.unit === null ? null : <Text allowFontScaling={false} style={{ fontFamily: fonts.numericMedium, fontSize: px(m.number * 0.42) }}>{` ${copy.unit}`}</Text>}
                     </Text>

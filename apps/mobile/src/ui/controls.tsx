@@ -279,7 +279,7 @@ export function RadioRow({ label, subtitle, value, example, selected, onSelect, 
     <Pressable
       testID={testID}
       accessibilityRole="radio"
-      accessibilityState={disabled ? { selected, disabled } : { selected }}
+      accessibilityState={{ selected, disabled }}
       accessibilityLabel={[label, subtitle, value, example === undefined ? undefined : `${example.title}: ${example.text}`].filter(Boolean).join(', ')}
       disabled={disabled}
       onPress={onSelect}

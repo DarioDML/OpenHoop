@@ -413,6 +413,17 @@ describe('every text on the image has a fixed size', () => {
     });
     expect(scaling.map((node) => node.children)).toEqual([]);
   });
+
+  it.each(['story', 'square'] as const)('keeps each fact number on one line in the %s format', async (format) => {
+    const built = buildYearStory(richInput(), 2026, '2027-01-02');
+    if (built === null) throw new Error('no story');
+    await render(withAppData(<YearImage story={built} format={format} facts={['trainingTime', 'sleepPerNight', 'hrvChange']} dials dates />));
+    for (const kind of ['trainingTime', 'sleepPerNight', 'hrvChange']) {
+      const number = screen.getByTestId(`year-image-fact-${kind}-number`);
+      expect(number.props.numberOfLines).toBe(1);
+      expect(number.props.adjustsFontSizeToFit).toBe(true);
+    }
+  });
 });
 
 describe('Make an image on the close slide', () => {
