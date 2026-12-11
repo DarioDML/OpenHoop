@@ -5,8 +5,10 @@ import { COACH_PROACTIVITY, coachActive, effectiveProactivity, withProactivity, 
 import { useAppData } from '@/data/context';
 import type { NotificationPrefs } from '@/data/userData';
 import { useT } from '@/i18n/useT';
+import { isIos } from '@/lib/platform';
 import { DATA_AT_RISK_DAYS, clockMinutes } from '@/lib/notificationPlan';
 import { AppText } from '@/ui/AppText';
+import { Chip } from '@/ui/Chip';
 import { Button, Field, Toggle } from '@/ui/controls';
 import { NOTIFICATION_PRESETS, presetChoice, presetOf, type NotificationPreset } from '@/ui/manage/notificationPresets';
 import { useNotificationSwitch } from '@/ui/manage/notificationSwitch';
@@ -108,6 +110,20 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
     morningDigest: toggle(prefs.morningDigest, (morningDigest) => savePrefs({ morningDigest }), 'toggle-morning-digest'),
     syncProblems: { ...toggle(prefs.syncProblems, (syncProblems) => savePrefs({ syncProblems }), 'toggle-sync-problems'), sub: t('appSettings.syncProblemsBody', { days: DATA_AT_RISK_DAYS }) },
     goalHits: toggle(prefs.goals, (goals) => savePrefs({ goals }), 'toggle-goals'),
+    strengthLockScreen: isIos()
+      ? { kind: 'info', status: <Chip label={t('appSettings.integrations.androidOnly')} small testID="strength-lock-android-only" />, statusRight: true }
+      : {
+          kind: 'toggle',
+          on: prefs.strengthLockScreen !== false,
+          onChange: (strengthLockScreen) => savePrefs({ strengthLockScreen }),
+          controlTestID: 'toggle-strength-lock',
+          extra:
+            notifications.blocked && prefs.strengthLockScreen !== false ? (
+              <AppText variant="label" color={colors.warning} testID="strength-lock-blocked">
+                {t('appSettings.notificationsBlocked')}
+              </AppText>
+            ) : undefined,
+        },
     appUpdates: toggle(prefs.appUpdates !== false, (appUpdates) => savePrefs({ appUpdates }), 'toggle-app-updates'),
     coachCheckins: choice<CoachProactivity>(
       proactivity,

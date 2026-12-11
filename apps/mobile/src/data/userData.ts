@@ -53,6 +53,7 @@ export interface NotificationPrefs {
   coachCheckins?: boolean;
   appUpdates?: boolean;
   lowBattery?: boolean;
+  strengthLockScreen?: boolean;
   quietStart: string;
   quietEnd: string;
 }
@@ -138,7 +139,7 @@ export function defaultUserData(): UserData {
     homeSections: [...HOME_SECTIONS],
     homeLayoutVersion: HOME_LAYOUT_VERSION,
     previousHomeSections: null,
-    notifications: { enabled: false, morningDigest: true, syncProblems: true, goals: true, coachCheckins: false, appUpdates: true, lowBattery: true, quietStart: '22:00', quietEnd: '07:00' },
+    notifications: { enabled: false, morningDigest: true, syncProblems: true, goals: true, coachCheckins: false, appUpdates: true, lowBattery: true, strengthLockScreen: true, quietStart: '22:00', quietEnd: '07:00' },
     journalQuestions: null,
     journal: {},
     feelingWellDay: null,
@@ -305,6 +306,7 @@ export function parseUserData(raw: string | null): UserData {
       goals: notifications.goals === true,
       coachCheckins: notifications.coachCheckins === true,
       appUpdates: notifications.appUpdates !== false,
+      strengthLockScreen: notifications.strengthLockScreen !== false,
       lowBattery: typeof notifications.lowBattery === 'boolean' ? notifications.lowBattery : isRecord(parsed.notifications) ? notifications.enabled === true : true,
       quietStart: clockOr(notifications.quietStart, base.notifications.quietStart),
       quietEnd: clockOr(notifications.quietEnd, base.notifications.quietEnd),
