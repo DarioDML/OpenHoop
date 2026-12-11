@@ -1,5 +1,5 @@
 import { lookBackInput } from './lookBack/loader';
-import { loadYearStoryFact } from './lookBack/notice';
+import { planAlertsWithYearStory } from './lookBack/notice';
 import {
   ActivityInputError,
   RouteInputError,
@@ -200,7 +200,7 @@ import {
   type HcDataType,
   type HcImportedExercise,
 } from '@/lib/healthConnectMapping';
-import { digestFacts, goalFacts, localDay, planAlerts, reconcile, shownGoalFacts, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
+import { digestFacts, goalFacts, localDay, reconcile, shownGoalFacts, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { isIos } from '@/lib/platform';
 import { setThemePreference } from '@/lib/themePreference';
 import { alertActions, alertText } from '@/lib/notificationText';
@@ -3098,43 +3098,42 @@ export class AppController {
       const failure = options.syncFailed === true ? syncFailedAlert(now, prefs, recentIds) : null;
       const announced = options.update === undefined ? null : updateAlert(now, prefs, options.update);
       const fresh: Alert[] = [failure, announced].filter((alert): alert is Alert => alert !== null);
-      const yearStory = active && prefs.enabled && prefs.yearStoryReady !== false
-        ? await loadYearStoryFact(now, userData.yearStory, () =>
-            lookBackInput(
-              { days: this.snapshot.days, activities: this.snapshot.activities, strength: this.snapshot.strength.sessions, vendor: this.snapshot.vendorData, hcSteps: this.snapshot.healthConnect.state.steps },
-              this.routeFor,
-            ),
-          )
-        : null;
       let pending = active
-        ? planAlerts({
-            now,
-            prefs,
-            pending: settled.pending,
-            sent: settled.sent,
-            factsFor: digestFacts(
-              this.snapshot.days,
+        ? await planAlertsWithYearStory(
+            {
               now,
-              settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null,
-              hiddenMetrics(userData.stealthMode),
-            ),
-            goals: shownGoalFacts(
-              goalFacts(
-                userData.weeklyPlan,
-                planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
+              prefs,
+              pending: settled.pending,
+              sent: settled.sent,
+              factsFor: digestFacts(
+                this.snapshot.days,
+                now,
+                settings.dataSource === 'band' ? unwatchedSyncAt(this.lastSyncAt, this.lastSyncUnwatched, this.backgroundState) : null,
+                hiddenMetrics(userData.stealthMode),
               ),
-              hiddenMetrics(userData.stealthMode),
-            ),
-            lastSyncAt: this.lastSyncAt === null ? null : this.lastSyncAt * 1000,
-            watchBand: settings.dataSource === 'band' && this.deviceRow !== null && !this.snapshot.backup.pairAgain,
-            fresh,
-            windDown: wind,
-            steps: stepsGoalFacts(this.snapshot.days, userData.stepsGoal, now),
-            coachReady: coachActive(userData.coach, userData.network),
-            copy: { lastAt: this.snapshot.backup.lastCopy?.madeAt ?? null, reminder: this.snapshot.backup.reminder },
-            battery: this.syncBattery === null ? null : { percent: this.syncBattery.percent, syncAt: this.syncBattery.syncAt * 1000 },
-            yearStory,
-          })
+              goals: shownGoalFacts(
+                goalFacts(
+                  userData.weeklyPlan,
+                  planInputFor(this.snapshot.days, this.snapshot.strength.sessions, this.snapshot.activities, this.snapshot.healthConnect.state.steps, this.snapshot.userData, localDay(now), now),
+                ),
+                hiddenMetrics(userData.stealthMode),
+              ),
+              lastSyncAt: this.lastSyncAt === null ? null : this.lastSyncAt * 1000,
+              watchBand: settings.dataSource === 'band' && this.deviceRow !== null && !this.snapshot.backup.pairAgain,
+              fresh,
+              windDown: wind,
+              steps: stepsGoalFacts(this.snapshot.days, userData.stepsGoal, now),
+              coachReady: coachActive(userData.coach, userData.network),
+              copy: { lastAt: this.snapshot.backup.lastCopy?.madeAt ?? null, reminder: this.snapshot.backup.reminder },
+              battery: this.syncBattery === null ? null : { percent: this.syncBattery.percent, syncAt: this.syncBattery.syncAt * 1000 },
+            },
+            userData.yearStory,
+            () =>
+              lookBackInput(
+                { days: this.snapshot.days, activities: this.snapshot.activities, strength: this.snapshot.strength.sessions, vendor: this.snapshot.vendorData, hcSteps: this.snapshot.healthConnect.state.steps },
+                this.routeFor,
+              ),
+          )
         : [];
       this.patch({ notificationPermission: permission });
       try {

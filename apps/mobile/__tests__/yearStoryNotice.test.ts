@@ -2,13 +2,20 @@ import { parseNotificationState, serializeNotificationState, type NotificationSt
 import { alertText } from '@/lib/notificationText';
 import { isAlertKind, targetOf } from '@/lib/notificationTargets';
 import type { NotificationPrefs } from '@/data/userData';
-import { SENT_LIMIT, planAlerts, planYearStory, reconcile, trimSent, yearStoryAlertId, type Alert, type AlertPayload, type PlanInput, type YearStoryFact } from '@/lib/notificationPlan';
+import { SENT_LIMIT, planAlerts, planYearStory, reconcile, trimSent, yearStoryAlertId, type Alert, type AlertPayload, type PlanInput, type YearStoryAnswer, type YearStoryFact } from '@/lib/notificationPlan';
 
 const PREFS: NotificationPrefs = { enabled: true, morningDigest: false, syncProblems: false, goals: false, quietStart: '22:00', quietEnd: '07:00' };
 const FACT: YearStoryFact = { year: 2026, slides: 12, days: 341, short: false };
 
+const NONE: YearStoryAnswer = { state: 'none' };
+const UNKNOWN: YearStoryAnswer = { state: 'unknown' };
+
+function told(fact: YearStoryFact): YearStoryAnswer {
+  return { state: 'fact', fact };
+}
+
 function plan(now: Date, patch: Partial<PlanInput> = {}): Pick<PlanInput, 'now' | 'prefs' | 'sent' | 'yearStory'> {
-  return { now, prefs: PREFS, sent: [], yearStory: FACT, ...patch };
+  return { now, prefs: PREFS, sent: [], yearStory: told(FACT), ...patch };
 }
 
 function payload(slides: number, short: boolean, days = 341): AlertPayload {
@@ -60,7 +67,7 @@ describe('planning the year story notice', () => {
   it('is not planned before the three days ahead of 27 December, nor in other months', () => {
     expect(planYearStory(plan(new Date(2026, 11, 20, 12, 0)))).toBeNull();
     expect(planYearStory(plan(new Date(2026, 5, 20, 12, 0)))).toBeNull();
-    expect(planYearStory(plan(new Date(2027, 1, 1, 8, 0), { yearStory: { ...FACT, year: 2027 } }))).toBeNull();
+    expect(planYearStory(plan(new Date(2027, 1, 1, 8, 0), { yearStory: told({ ...FACT, year: 2027 }) }))).toBeNull();
   });
 
   it('waits for quiet hours to end', () => {
@@ -83,7 +90,7 @@ describe('planning the year story notice', () => {
   });
 
   it('is not planned for another year, nor when it was sent', () => {
-    expect(planYearStory(plan(new Date(2027, 0, 10, 9, 0), { yearStory: { ...FACT, year: 2027 } }))).toBeNull();
+    expect(planYearStory(plan(new Date(2027, 0, 10, 9, 0), { yearStory: told({ ...FACT, year: 2027 }) }))).toBeNull();
     expect(planYearStory(plan(new Date(2026, 11, 28, 9, 0), { sent: ['year-story:2026'] }))).toBeNull();
   });
 
@@ -110,7 +117,8 @@ describe('planning the year story notice', () => {
     const now = new Date(2026, 11, 24, 12, 0);
     expect(planYearStory(plan(now, { prefs: { ...PREFS, yearStoryReady: false } }))).toBeNull();
     expect(planYearStory(plan(now, { prefs: { ...PREFS, enabled: false } }))).toBeNull();
-    expect(planYearStory(plan(now, { yearStory: null }))).toBeNull();
+    expect(planYearStory(plan(now, { yearStory: NONE }))).toBeNull();
+    expect(planYearStory(plan(now, { yearStory: UNKNOWN }))).toBeNull();
     expect(planYearStory(plan(now, { yearStory: undefined }))).toBeNull();
   });
 
@@ -119,14 +127,40 @@ describe('planning the year story notice', () => {
     const base: PlanInput = { ...plan(now), pending: [], factsFor: () => null, lastSyncAt: null, watchBand: false };
     expect(planAlerts(base).map((alert) => alert.id)).toEqual(['year-story:2026']);
     expect(planAlerts({ ...base, prefs: { ...PREFS, yearStoryReady: false } })).toEqual([]);
-    expect(planAlerts({ ...base, yearStory: null })).toEqual([]);
+    expect(planAlerts({ ...base, yearStory: NONE })).toEqual([]);
   });
 
-  it('plans the same one again at every refresh, and keeps a due one only while its switch is on', () => {
+  describe('when the story could not be read', () => {
     const due: Alert = { kind: 'yearStory', id: 'year-story:2026', at: new Date(2026, 11, 27, 7, 0).getTime(), ...FACT };
-    const now = new Date(2026, 11, 27, 7, 5);
-    const base: PlanInput = { ...plan(now), yearStory: null, pending: [due], factsFor: () => null, lastSyncAt: null, watchBand: false };
-    expect(planAlerts(base)).toEqual([due]);
-    expect(planAlerts({ ...base, prefs: { ...PREFS, yearStoryReady: false } })).toEqual([]);
+    const later: Alert = { ...due, at: new Date(2026, 11, 28, 7, 0).getTime() };
+    const base = (now: Date, pending: Alert[], yearStory: YearStoryAnswer): PlanInput => ({ ...plan(now), yearStory, pending, factsFor: () => null, lastSyncAt: null, watchBand: false });
+
+    it('leaves a pending notice exactly as it is and adds none', () => {
+      const now = new Date(2026, 11, 26, 12, 0);
+      expect(planAlerts(base(now, [due], UNKNOWN))).toEqual([due]);
+      expect(planAlerts(base(new Date(2026, 11, 27, 7, 5), [due], UNKNOWN))).toEqual([due]);
+      expect(planAlerts(base(now, [], UNKNOWN))).toEqual([]);
+      expect(planAlerts(base(now, [later], UNKNOWN))).toEqual([later]);
+    });
+
+    it('drops a pending or due notice when there is nothing to tell', () => {
+      expect(planAlerts(base(new Date(2026, 11, 26, 12, 0), [due], NONE))).toEqual([]);
+      expect(planAlerts(base(new Date(2026, 11, 27, 7, 5), [due], NONE))).toEqual([]);
+    });
+
+    it('drops it when its switch is off, even if the story could not be read', () => {
+      expect(planAlerts({ ...base(new Date(2026, 11, 26, 12, 0), [due], UNKNOWN), prefs: { ...PREFS, yearStoryReady: false } })).toEqual([]);
+      expect(planAlerts({ ...base(new Date(2026, 11, 26, 12, 0), [due], UNKNOWN), prefs: { ...PREFS, enabled: false } })).toEqual([]);
+    });
+
+    it('plans it when there is a fact, keeping one that is already due', () => {
+      expect(planAlerts(base(new Date(2026, 11, 26, 12, 0), [], told(FACT)))).toEqual([due]);
+      expect(planAlerts(base(new Date(2026, 11, 27, 7, 5), [due], told(FACT)))).toEqual([due]);
+    });
+
+    it('does not touch the other kinds', () => {
+      const digest = { ...base(new Date(2026, 11, 26, 12, 0), [], UNKNOWN), prefs: { ...PREFS, morningDigest: true } };
+      expect(planAlerts(digest).map((alert) => alert.kind)).toEqual(['digest', 'digest', 'digest']);
+    });
   });
 });

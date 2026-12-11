@@ -129,6 +129,8 @@ export interface YearStoryFact {
   short: boolean;
 }
 
+export type YearStoryAnswer = { state: 'fact'; fact: YearStoryFact } | { state: 'none' } | { state: 'unknown' };
+
 export interface PlanInput {
   now: Date;
   prefs: NotificationPrefs;
@@ -145,7 +147,7 @@ export interface PlanInput {
   /** The newest copy that was saved or shared, and the wearer's choice; the reminder is on once there is a copy. */
   copy?: { lastAt: number | null; reminder: boolean | null } | null;
   battery?: BatteryReading | null;
-  yearStory?: YearStoryFact | null;
+  yearStory?: YearStoryAnswer;
 }
 
 export interface BatteryReading {
@@ -309,8 +311,9 @@ const DECEMBER = 11;
 
 /** Once per year from 27 December at the digest time, outside quiet hours, until 31 January; the previous year's story is the one in January. */
 export function planYearStory(input: Pick<PlanInput, 'now' | 'prefs' | 'sent' | 'yearStory'>): Alert | null {
-  const { now, prefs, yearStory } = input;
-  if (!prefs.enabled || !kindEnabled(prefs, 'yearStory') || yearStory === null || yearStory === undefined) return null;
+  const { now, prefs } = input;
+  if (!prefs.enabled || !kindEnabled(prefs, 'yearStory') || input.yearStory?.state !== 'fact') return null;
+  const yearStory = input.yearStory.fact;
   const month = now.getMonth();
   if (month !== DECEMBER && month !== 0) return null;
   const year = month === DECEMBER ? now.getFullYear() : now.getFullYear() - 1;
@@ -395,7 +398,12 @@ export function planAlerts(input: PlanInput): Alert[] {
   const wind = windDownAlert(input.windDown, now);
   const dueWind = input.pending.filter((alert) => alert.kind === 'windDown' && alert.at <= now.getTime());
   if (!prefs.enabled) return [...dueWind, ...(wind === null ? [] : [wind])];
-  const planned: Alert[] = input.pending.filter((alert) => (alert.at <= now.getTime() || alert.kind === 'goal') && kindEnabled(prefs, alert.kind));
+  const storyState = input.yearStory?.state ?? 'none';
+  const keepsPending = (alert: Alert): boolean => {
+    if (alert.kind === 'yearStory') return storyState !== 'none' && (alert.at <= now.getTime() || storyState === 'unknown');
+    return alert.at <= now.getTime() || alert.kind === 'goal';
+  };
+  const planned: Alert[] = input.pending.filter((alert) => keepsPending(alert) && kindEnabled(prefs, alert.kind));
   if (wind !== null) planned.push(wind);
   if (prefs.syncProblems) {
     for (const alert of input.pending) {
