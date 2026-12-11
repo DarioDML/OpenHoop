@@ -5,7 +5,7 @@ import { nightsSlide, sessionsSlide, weeksSlide } from '@/data/lookBack/shortSli
 import { bedtimeSlide, compareSlide, hrvSlide, loadSlide, otherWaySlide, sleepSlide, strengthSlide, trainingSlide } from '@/data/lookBack/slides';
 import { mergeStoryDays } from '@/data/lookBack/storyDays';
 
-import { FULL_GAPS, type BandValues, type ImportedValues, activityRow, bandDays, daysBetween, importedDays, importedWorkout, inputOf, localEpoch, sourcesOf, strengthSession, strengthSet } from './support/lookBackData';
+import { FULL_GAPS, type BandValues, type ImportedValues, activityRow, importedSleep, bandDays, daysBetween, importedDays, importedWorkout, inputOf, localEpoch, sourcesOf, strengthSession, strengthSet } from './support/lookBackData';
 
 const fullYear = () => inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
 
@@ -615,5 +615,29 @@ describe('whole stories and their facts', () => {
     ]);
     const noStrength = buildYearStory(inputOf({ days: bandDays('2026-12-06', '2026-12-31'), activities }), 2026, '2026-12-31');
     expect(noStrength?.facts.map((f) => f.kind)).toEqual(['trainingTime', 'sleepPerNight']);
+  });
+});
+
+describe('rules pinned without a change', () => {
+  it('counts a leap year as 366 days with a 29-day February', () => {
+    expect(yearPeriod(2028, '2029-01-02').days).toBe(366);
+    const story = buildYearStory(inputOf({ days: bandDays('2028-01-01', '2028-12-31') }), 2028, '2029-01-02');
+    expect(story?.slides[0]).toMatchObject({ kind: 'opening', measured: 366, periodDays: 366 });
+    expect(story?.dials[1]).toMatchObject({ month: 2, days: 29, counted: 29, measured: 29 });
+  });
+
+  it('never sets an imported first month against a band last month for a value that went the other way', () => {
+    const imported = importedDays('2026-01-01', '2026-01-31', { values: () => ({ restingHr: 50 }) });
+    const split = mergeStoryDays(sourcesOf({ vendor: imported, days: bandDays('2026-12-01', '2026-12-31', { values: () => ({ restingHr: 60 }) }) }));
+    expect(otherWaySlide(split, [])).toBeNull();
+    const longer = mergeStoryDays(sourcesOf({ vendor: imported, days: bandDays('2026-02-01', '2026-12-31', { values: () => ({ restingHr: 56 }) }) }));
+    expect(otherWaySlide(longer, [])).toBeNull();
+  });
+
+  it('keeps the longest of two imported sleeps that are not naps on one day', () => {
+    const vendor = importedDays('2026-03-01', '2026-03-01');
+    vendor.sleeps = [importedSleep(localEpoch('2026-03-09', 13 * 60), 90, false), importedSleep(localEpoch('2026-03-08', 1410), 400, false)];
+    const day = mergeStoryDays(sourcesOf({ vendor })).find((d) => d.day === '2026-03-09');
+    expect(day).toMatchObject({ source: 'imported', measured: true, asleepS: 24_000 });
   });
 });
