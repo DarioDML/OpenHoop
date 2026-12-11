@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState, type ReactElement, type ReactNode } fro
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAppData } from '@/data/context';
 import { buildYearStory } from '@/data/lookBack/buildYearStory';
 import type { Story } from '@/data/lookBack/types';
 import { useLookBack } from '@/data/lookBack/useLookBack';
@@ -113,10 +114,12 @@ export default function StoryScreen(): ReactElement {
   const params = useLocalSearchParams<{ year?: string }>();
   const { t, language } = useT();
   const input = useLookBack();
+  const { userData } = useAppData();
   const today = useMemo(() => todayIso(new Date()), []);
   const year = yearOf(params.year, today);
   const ready = storyReady(year, today);
   const story = useMemo(() => (input === null || !ready ? null : buildYearStory(input, year, today)), [input, ready, year, today]);
+  if (!userData.yearStory) return <Waiting title={t('lookBack.row.title')} message={rowSubtitle(t, language, { kind: 'off', year })} />;
   if (!ready) return <Waiting title={t('lookBack.notReady.title')} message={rowSubtitle(t, language, { kind: 'later', year })} />;
   if (input === null) return <Waiting title={null} message={null} />;
   if (story === null) return <Waiting title={t('lookBack.notReady.title')} message={rowSubtitle(t, language, { kind: 'tooFew', year })} />;

@@ -197,7 +197,7 @@
   "lookBack.page.earlier": "Earlier years",
   "lookBack.page.earlier.imported": "{slides} slides · from your imported history",
   "lookBack.page.earlier.band": "{slides} slides · {days} days measured",
-  "lookBack.page.note": "Stories are made on this phone from your own data, each time you open one. No data is deleted.",
+  "lookBack.page.note": "Stories are made on this phone from your own data, each time you open one. Switching stories off stops the stories and their notification. No data is deleted.",
   "lookBack.page.laterOne": "1 day measured so far. Ready on {date}.",
   "lookBack.page.tooFewOne": "1 day measured. A story needs at least {min}.",
   "lookBack.page.final": "{days} days measured. Final since {final}.",
@@ -243,5 +243,12 @@
   "notif.yearStory.body": "{slides} slides from your own data. About {minutes} minutes.",
   "notif.yearStory.bodyOne": "{slides} slides from your own data. About 1 minute.",
   "notif.yearStory.shortTitle": "Your first {days} days, looking back",
-  "notif.yearStory.shortBody": "{slides} slides. A longer one comes as your history grows."
+  "notif.yearStory.shortBody": "{slides} slides. A longer one comes as your history grows.",
+  "lookBack.row.off": "Year stories are off",
+  "lookBack.page.settings": "Settings",
+  "lookBack.settings.story": "Year story",
+  "lookBack.settings.storySub": "Ready on {date}",
+  "lookBack.settings.notify": "Tell me when one is ready",
+  "lookBack.settings.notifySub": "One notification, never in quiet hours",
+  "lookBack.settings.notifyOff": "Notifications are off. Switch them on under You, Notifications."
 }

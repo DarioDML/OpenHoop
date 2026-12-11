@@ -19,6 +19,8 @@ import { StorySlide } from '@/ui/lookBack/StorySlide';
 
 import { FULL_SLIDES, SHORT_SLIDES, fullStory, shortStory } from './support/lookBackStories';
 import { withAppData } from './support/appData';
+import ImageScreen from '@/app/you/looking-back/image';
+import { defaultUserData } from '@/data/userData';
 import { FULL_GAPS, bandDays, importedDays, inputOf, richInput, shortInput } from './support/lookBackData';
 
 const mockPush = jest.fn();
@@ -532,23 +534,23 @@ describe('looking back row state', () => {
   const full = inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) }).days;
 
   it('says when the story will be ready, and that it is ready from 27 December', () => {
-    expect(lookBackRow(full, '2026-12-20')).toEqual({ kind: 'later', year: 2026 });
-    expect(lookBackRow(full, '2026-12-26')).toEqual({ kind: 'later', year: 2026 });
-    expect(lookBackRow(full, '2026-12-27')).toEqual({ kind: 'ready', year: 2026 });
-    expect(lookBackRow(full, '2027-01-15')).toEqual({ kind: 'ready', year: 2026 });
+    expect(lookBackRow(full, '2026-12-20', true)).toEqual({ kind: 'later', year: 2026 });
+    expect(lookBackRow(full, '2026-12-26', true)).toEqual({ kind: 'later', year: 2026 });
+    expect(lookBackRow(full, '2026-12-27', true)).toEqual({ kind: 'ready', year: 2026 });
+    expect(lookBackRow(full, '2027-01-15', true)).toEqual({ kind: 'ready', year: 2026 });
   });
 
   it('says a year has too few days from 27 December on', () => {
     const few = inputOf({ days: bandDays('2026-12-01', '2026-12-13') }).days;
-    expect(lookBackRow(few, '2026-12-27')).toEqual({ kind: 'tooFew', year: 2026 });
-    expect(lookBackRow(inputOf({ days: bandDays('2026-12-01', '2026-12-14') }).days, '2026-12-27')).toEqual({ kind: 'ready', year: 2026 });
+    expect(lookBackRow(few, '2026-12-27', true)).toEqual({ kind: 'tooFew', year: 2026 });
+    expect(lookBackRow(inputOf({ days: bandDays('2026-12-01', '2026-12-14') }).days, '2026-12-27', true)).toEqual({ kind: 'ready', year: 2026 });
   });
 
   it('waits for the new year when the old one has too few days in January', () => {
     const few = inputOf({ days: bandDays('2026-12-01', '2026-12-13') }).days;
-    expect(lookBackRow(few, '2027-01-15')).toEqual({ kind: 'later', year: 2027 });
-    expect(lookBackRow(full, '2027-02-01')).toEqual({ kind: 'later', year: 2027 });
-    expect(lookBackRow([], '2026-05-01')).toEqual({ kind: 'later', year: 2026 });
+    expect(lookBackRow(few, '2027-01-15', true)).toEqual({ kind: 'later', year: 2027 });
+    expect(lookBackRow(full, '2027-02-01', true)).toEqual({ kind: 'later', year: 2027 });
+    expect(lookBackRow([], '2026-05-01', true)).toEqual({ kind: 'later', year: 2026 });
   });
 });
 
@@ -698,13 +700,13 @@ describe('looking back page', () => {
     atDate('2026-12-28');
     await renderPage();
     expect(screen.queryByText(/Month/)).toBeNull();
-    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
   });
 
   it('says the stories are made on this phone', async () => {
     atDate('2026-12-28');
     await renderPage();
-    expect(screen.getByText('Stories are made on this phone from your own data, each time you open one. No data is deleted.')).toBeOnTheScreen();
+    expect(screen.getByText('Stories are made on this phone from your own data, each time you open one. Switching stories off stops the stories and their notification. No data is deleted.')).toBeOnTheScreen();
   });
 
   it('shows the note while the data is made', async () => {
@@ -890,5 +892,105 @@ describe('story route edges', () => {
     mockParams = { year: '2030' };
     await render(withAppData(<StoryScreen />));
     expect(screen.getByText('Not ready yet')).toBeOnTheScreen();
+  });
+});
+
+describe('the switches and the off state', () => {
+  const bandYear = bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS });
+  const OFF = { ...defaultUserData(), yearStory: false };
+  const ON_NOTIFIED = { ...defaultUserData(), notifications: { ...defaultUserData().notifications, enabled: true } };
+
+  beforeEach(() => {
+    mockPush.mockClear();
+    mockBack.mockClear();
+    mockParams = {};
+    mockInput = inputOf({ days: [...bandDays('2025-03-01', '2025-12-31'), ...bandYear] });
+    atDate('2026-12-28');
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('gives an off row when the year story is off', () => {
+    const days = inputOf({ days: bandYear }).days;
+    expect(lookBackRow(days, '2026-12-28', false)).toEqual({ kind: 'off', year: 2026 });
+    expect(lookBackRow(days, '2026-12-28', true)).toEqual({ kind: 'ready', year: 2026 });
+  });
+
+  it('shows a Settings group with both switches and the new note', async () => {
+    await render(withAppData(<LookingBackScreen />, 'en', { userData: ON_NOTIFIED }));
+    expect(screen.getByText('Settings')).toBeOnTheScreen();
+    expect(screen.getByText('Year story')).toBeOnTheScreen();
+    expect(screen.getByText('Ready on 27 December')).toBeOnTheScreen();
+    expect(screen.getByText('Tell me when one is ready')).toBeOnTheScreen();
+    expect(screen.getByText('One notification, never in quiet hours')).toBeOnTheScreen();
+    expect(screen.queryByText('Month stories')).toBeNull();
+    expect(screen.getByText('Stories are made on this phone from your own data, each time you open one. Switching stories off stops the stories and their notification. No data is deleted.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Year story')).toHaveProp('value', true);
+    expect(screen.getByLabelText('Tell me when one is ready')).toHaveProp('value', true);
+    expect(screen.getByLabelText('Year story')).toBeEnabled();
+  });
+
+  it('switches the year story off through the saved preferences', async () => {
+    const updateUserData = jest.fn(async () => true);
+    await render(withAppData(<LookingBackScreen />, 'en', { updateUserData, userData: ON_NOTIFIED }));
+    await fireEvent(screen.getByLabelText('Year story'), 'valueChange', false);
+    expect(updateUserData).toHaveBeenCalledWith({ yearStory: false });
+  });
+
+  it('switches the notification off and on', async () => {
+    const updateUserData = jest.fn(async () => true);
+    await render(withAppData(<LookingBackScreen />, 'en', { updateUserData, userData: ON_NOTIFIED }));
+    await fireEvent(screen.getByLabelText('Tell me when one is ready'), 'valueChange', false);
+    expect(updateUserData).toHaveBeenCalledWith({ notifications: { ...ON_NOTIFIED.notifications, yearStoryReady: false } });
+  });
+
+  it('says notifications are off only when they are', async () => {
+    await render(withAppData(<LookingBackScreen />, 'en', { userData: defaultUserData() }));
+    expect(screen.getByText('Notifications are off. Switch them on under You, Notifications.')).toBeOnTheScreen();
+    await screen.rerender(withAppData(<LookingBackScreen />, 'en', { userData: ON_NOTIFIED }));
+    expect(screen.queryByText('Notifications are off. Switch them on under You, Notifications.')).toBeNull();
+  });
+
+  it('hides the year cards, keeps the switches and disables the notification switch while off', async () => {
+    await render(withAppData(<LookingBackScreen />, 'en', { userData: OFF }));
+    expect(screen.queryByTestId('looking-back-year')).toBeNull();
+    expect(screen.queryByText('Watch')).toBeNull();
+    expect(screen.queryByText('Earlier years')).toBeNull();
+    expect(screen.getByText('Settings')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Year story')).toHaveProp('value', false);
+    expect(screen.getByLabelText('Tell me when one is ready')).toHaveProp('disabled', true);
+    expect(screen.getByText(/Switching stories off stops the stories/)).toBeOnTheScreen();
+  });
+
+  it('writes the settings in Dutch', async () => {
+    await render(withAppData(<LookingBackScreen />, 'nl', { userData: OFF }));
+    expect(screen.getByText('Instellingen')).toBeOnTheScreen();
+    expect(screen.getByText('Jaarverhaal')).toBeOnTheScreen();
+    expect(screen.getByText('Laat het me weten als er een klaar is')).toBeOnTheScreen();
+  });
+
+  it('keeps the row under You, says the stories are off and still opens the page', async () => {
+    await render(withAppData(<ProfileScreen />, 'en', { userData: OFF }));
+    expect(screen.getByTestId('profile-looking-back')).toHaveTextContent('Year stories are off', { exact: false });
+    await fireEvent.press(screen.getByTestId('profile-looking-back'));
+    expect(mockPush).toHaveBeenCalledWith('/you/looking-back');
+  });
+
+  it('shows no story when the story route is opened with the year story off', async () => {
+    mockParams = { year: '2026' };
+    await render(withAppData(<StoryScreen />, 'en', { userData: OFF }));
+    expect(screen.getByText('Year stories are off')).toBeOnTheScreen();
+    expect(screen.queryByTestId('story-progress')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no image screen when the year story is off', async () => {
+    mockParams = { year: '2026' };
+    await render(withAppData(<ImageScreen />, 'en', { userData: OFF }));
+    expect(screen.getByText('Year stories are off')).toBeOnTheScreen();
+    expect(screen.queryByTestId('image-fact-trainingTime')).toBeNull();
   });
 });

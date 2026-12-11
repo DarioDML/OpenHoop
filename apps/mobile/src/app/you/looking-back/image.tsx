@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { Platform, View } from 'react-native';
 
 import { defaultFacts, IMAGE_PIXELS, keepAvailable, lookBackImageName, toggleFact, MAX_FACTS, type FactKind, type ImageFormat } from '@/data/lookBack/imageFacts';
+import { useAppData } from '@/data/context';
 import { buildYearStory } from '@/data/lookBack/buildYearStory';
 import { useLookBack } from '@/data/lookBack/useLookBack';
 import { saveSnapshotImage, ShareUnavailableError, shareSnapshotImage, type CardHandle } from '@/data/shareImage';
@@ -153,16 +154,17 @@ function ImageBody({ story }: { story: Story }): ReactElement {
 export default function LookBackImageScreen(): ReactElement | null {
   const params = useLocalSearchParams<{ year?: string }>();
   const { t } = useT();
+  const { userData } = useAppData();
   const input = useLookBack();
   const today = useMemo(() => todayIso(new Date()), []);
   const year = yearOf(params.year, today);
-  const story = useMemo(() => (input === null ? null : buildYearStory(input, year, today)), [input, year, today]);
+  const story = useMemo(() => (input === null || !userData.yearStory ? null : buildYearStory(input, year, today)), [input, userData.yearStory, year, today]);
   if (story === null) {
     return (
       <Screen tint="load" testID="looking-back-image" header={<TopBar title={t('lookBack.image.title')} />}>
         {input === null ? null : (
           <AppText variant="body" muted testID="image-none">
-            {t('lookBack.image.none', { year })}
+            {userData.yearStory ? t('lookBack.image.none', { year }) : t('lookBack.row.off')}
           </AppText>
         )}
       </Screen>

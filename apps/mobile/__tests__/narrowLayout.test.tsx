@@ -148,6 +148,22 @@ describe('Looking back at S24 size', () => {
     expect(Number(StyleSheet.flatten(screen.getByTestId('looking-back-watch').props.style).minHeight)).toBeGreaterThanOrEqual(48);
     expect(screen.getByLabelText('Watch your 2026 story')).toBeTruthy();
   });
+
+  it('keeps both switches labelled, with their lines of text, on a 360dp phone at 1.3 text size', async () => {
+    s24();
+    jest.useFakeTimers({
+      now: new Date('2026-12-28T12:00:00'),
+      advanceTimers: true,
+      doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'performance', 'hrtime'],
+    });
+    mockLookBack = inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
+    await render(withAppData(<LookingBackScreen />));
+    expect(screen.getByLabelText('Year story')).toBeTruthy();
+    expect(screen.getByLabelText('Tell me when one is ready')).toBeTruthy();
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    expect(screen.getByText('One notification, never in quiet hours')).toBeTruthy();
+    expect(screen.getByText('Notifications are off. Switch them on under You, Notifications.')).toBeTruthy();
+  });
 });
 
 describe('Looking back image at S24 size', () => {
