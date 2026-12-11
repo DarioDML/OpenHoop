@@ -55,6 +55,14 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Raw optical and motion streams, console log, configuration with undo
 - Band clock page that compares the band clock with the phone, says how far off it is, and sets a clock more than 5 seconds off and reads it back; band name page that renames the band (up to 15 bytes, counted live) after a from-and-to confirmation, and reads the name back
 
+## Looking back
+
+- A tap-through story of your year, made on the phone from your own data each time you open it: sleep, bedtimes, training time and kinds, strength sets, load, HRV, the longest run of measured days, records and your year against the year before. Nothing is stored and nothing is compared with other people
+- Opens from Looking back under You, from 27 December until 1 January while the year is still counting, and for any earlier year with at least 14 measured days; a year with fewer measured days in fewer than 3 calendar months gets a short story of nights, weeks and sessions
+- Tap the right side for the next slide and the left side for the previous one, hold to pause, swipe down or use the cross to close; there is no timer, and screen readers step through the slides with increment and decrement
+- Twelve month dials show the days measured each month; motion is limited to fades, moves, bars growing and lines drawing, and with the system reduce motion setting on it is a plain fade
+- Imported history counts toward a year only where the band did not measure; the story says when its numbers come from imported history
+
 ## Help
 
 - Common questions with answers checked against the app
