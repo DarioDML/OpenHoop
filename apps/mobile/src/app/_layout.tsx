@@ -40,7 +40,7 @@ const PAGE_OPTIONS: Readonly<Record<string, ScreenOptions>> = {
   'onboarding/connected': NO_SWIPE,
   'onboarding/setup': NO_SWIPE,
   'strength/live': NO_SWIPE,
-  'you/looking-back/story': { gestureEnabled: false, animation: 'fade', contentStyle: { backgroundColor: darkColors.background } },
+  'you/looking-back/story': { gestureEnabled: false, animation: 'fade', statusBarStyle: 'light', contentStyle: { backgroundColor: darkColors.background } },
 };
 
 function RootStack() {
