@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Animated, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 
 import { formatMinutes } from '@/data/dailyDerived';
@@ -11,6 +11,7 @@ import { sparkPath } from '@/ui/Sparkline';
 import { darkColors } from '@/ui/theme';
 
 import { KIND_BAR } from './storyFit';
+import { BAR_MS, BAR_STAGGER_MS, LINE_MS, span, useStoryDraw } from './useStoryMotion';
 
 export interface ChartPalette {
   bar: string;
@@ -39,6 +40,9 @@ export function chartPalette(accent: string): ChartPalette {
 export function seriesColour(palette: ChartPalette, index: number): string {
   return palette.series[index % palette.series.length] ?? palette.bar;
 }
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const DIM = 0.45;
 const LABEL_ROOM = 28;
@@ -77,6 +81,7 @@ interface BarsProps {
 
 export function StoryBars({ values, labels, highlight, highlightLabel, palette, label }: BarsProps): ReactElement {
   const top = Math.max(0, ...values.map((value) => value ?? 0));
+  const draw = useStoryDraw();
   return (
     <View style={styles.fill} accessible accessibilityLabel={label}>
       <View style={[styles.barsRow, { paddingTop: LABEL_ROOM }]}>
@@ -90,9 +95,13 @@ export function StoryBars({ values, labels, highlight, highlightLabel, palette, 
               </View>
             ) : null}
             {value === null || top === 0 ? null : (
-              <View
+              <Animated.View
                 testID={`story-bar-${index}`}
-                style={[styles.bar, { height: `${Math.max(MIN_BAR_PCT, (value / top) * 100)}%`, backgroundColor: index === highlight ? palette.highlight : palette.bar, opacity: index === highlight ? 1 : DIM }]}
+                style={[
+                  styles.bar,
+                  { height: `${Math.max(MIN_BAR_PCT, (value / top) * 100)}%`, backgroundColor: index === highlight ? palette.highlight : palette.bar, opacity: index === highlight ? 1 : DIM },
+                  { transform: [{ scaleY: span(draw, index * BAR_STAGGER_MS, BAR_MS) }], transformOrigin: 'bottom' },
+                ]}
               />
             )}
           </View>
@@ -136,12 +145,20 @@ function pathPoints(segments: readonly string[]): XY[] {
   return segments.flatMap((segment) => [...segment.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((match) => ({ x: Number(match[1]), y: Number(match[2]) })));
 }
 
+function polylineLength(points: readonly XY[]): number {
+  return points.reduce((sum, point, index) => {
+    const before = points[index - 1];
+    return before === undefined ? sum : sum + Math.hypot(point.x - before.x, point.y - before.y);
+  }, 0);
+}
+
 function pinStyle(at: XY, width: number): { left: number; top: number } {
   return { left: Math.min(Math.max(0, at.x - LABEL_WIDTH / 2), Math.max(0, width - LABEL_WIDTH)), top: at.y + LABEL_ROOM - DOT_RADIUS - LABEL_SIZE - 12 };
 }
 
 export function StoryLine({ values, endLabels, peak, palette, label, axis, width, height }: LineProps): ReactElement {
   const box = useBox(width, height);
+  const draw = useStoryDraw();
   const ready = box.width > 0 && box.height > LABEL_ROOM;
   const segments = ready ? sparkPath(values, box.width, box.height - LABEL_ROOM) : [];
   const points = pathPoints(segments);
@@ -150,6 +167,7 @@ export function StoryLine({ values, endLabels, peak, palette, label, axis, width
   const first = points[0];
   const last = points[points.length - 1];
   const peakAt = peak === null ? undefined : at(peak.index);
+  const arrival = span(draw, LINE_MS * 0.75, LINE_MS * 0.25);
   return (
     <View style={width === undefined ? styles.fill : undefined} accessible accessibilityLabel={label}>
       <View style={height === undefined ? styles.fill : { height }} onLayout={width === undefined || height === undefined ? box.onLayout : undefined}>
@@ -158,12 +176,26 @@ export function StoryLine({ values, endLabels, peak, palette, label, axis, width
             <Svg width={box.width} height={box.height}>
               <G y={LABEL_ROOM}>
                 <Line x1={0} x2={box.width} y1={box.height - LABEL_ROOM - 1} y2={box.height - LABEL_ROOM - 1} stroke={palette.grid} strokeWidth={1} />
-                {segments.map((d) => (
-                  <Path key={d} d={d} testID="story-line-path" stroke={palette.line} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-                ))}
-                {endLabels !== null && first !== undefined ? <Circle testID="story-line-first" cx={first.x} cy={first.y} r={DOT_RADIUS} fill={palette.hollow} stroke={palette.line} strokeWidth={2} /> : null}
-                {endLabels !== null && last !== undefined ? <Circle testID="story-line-last" cx={last.x} cy={last.y} r={DOT_RADIUS} fill={palette.line} /> : null}
-                {peakAt === undefined ? null : <Circle testID="story-line-peak" cx={peakAt.x} cy={peakAt.y} r={DOT_RADIUS} fill={palette.line} />}
+                {segments.map((d) => {
+                  const length = Math.max(1, polylineLength(pathPoints([d])));
+                  return (
+                    <AnimatedPath
+                      key={d}
+                      d={d}
+                      testID="story-line-path"
+                      stroke={palette.line}
+                      strokeWidth={2.5}
+                      fill="none"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      strokeDasharray={[length, length]}
+                      strokeDashoffset={span(draw, 0, LINE_MS, length, 0)}
+                    />
+                  );
+                })}
+                {endLabels !== null && first !== undefined ? <AnimatedCircle testID="story-line-first" cx={first.x} cy={first.y} r={DOT_RADIUS} fill={palette.hollow} stroke={palette.line} strokeWidth={2} opacity={arrival} /> : null}
+                {endLabels !== null && last !== undefined ? <AnimatedCircle testID="story-line-last" cx={last.x} cy={last.y} r={DOT_RADIUS} fill={palette.line} opacity={arrival} /> : null}
+                {peakAt === undefined ? null : <AnimatedCircle testID="story-line-peak" cx={peakAt.x} cy={peakAt.y} r={DOT_RADIUS} fill={palette.line} opacity={arrival} />}
               </G>
             </Svg>
             {endLabels !== null && first !== undefined ? <PinLabel text={endLabels.first} at={pinStyle(first, box.width)} palette={palette} /> : null}

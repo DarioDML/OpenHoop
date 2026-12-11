@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { MonthDial } from '@/data/lookBack/types';
@@ -10,6 +10,7 @@ import { monthShortLabel } from './storyText';
 import { Num } from '@/ui/Num';
 import { monthName } from '@/ui/load/trendText';
 import { darkColors } from '@/ui/theme';
+import { COUNTS_MS, DIAL_MS, DIAL_RINGS_MS, DIAL_STAGGER_MS, RUN_ARC_MS, span, useStoryDraw } from './useStoryMotion';
 
 export interface DialPalette {
   ring: string;
@@ -37,6 +38,8 @@ interface Mark {
   trimStart: boolean;
   trimEnd: boolean;
 }
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const STROKE_RATIO = 0.11;
 const NUMBER_RATIO = 0.38;
@@ -72,44 +75,57 @@ interface DialProps {
   size: number;
   testID: string;
   label: string;
+  order: number;
 }
 
-function Dial({ dial, palette, variant, size, testID, label }: DialProps): ReactElement {
+function Dial({ dial, palette, variant, size, testID, label, order }: DialProps): ReactElement {
+  const draw = useStoryDraw();
   const stroke = Math.max(2, Math.round(size * STROKE_RATIO));
   const radius = (size - stroke) / 2;
   const centre = size / 2;
   const step = 360 / dial.days;
   const dimmed = variant === 'run';
   const outsideRun = dimmed && dial.run.length === 0;
+  const ring = span(draw, order * DIAL_STAGGER_MS, DIAL_MS);
+  const runArc = span(draw, DIAL_RINGS_MS, RUN_ARC_MS);
+  const countsAt = DIAL_RINGS_MS + (dimmed ? RUN_ARC_MS : 0);
+  const counts = span(draw, countsAt, COUNTS_MS);
+  const arc = (mark: Mark, progress: Animated.AnimatedInterpolation<number>, kind: string, colour: string, opacity: number, key: string): ReactElement => {
+    const from = (mark.day - 1) * step + (mark.trimStart ? GAP_DEG : 0);
+    const to = mark.day * step - (mark.trimEnd ? GAP_DEG : 0);
+    const length = (radius * Math.PI * (to - from)) / 180;
+    return (
+      <AnimatedPath
+        key={key}
+        d={arcPath(centre, radius, from, to)}
+        stroke={colour}
+        strokeWidth={stroke}
+        strokeLinecap="butt"
+        fill="none"
+        opacity={opacity}
+        strokeDasharray={[length, length]}
+        strokeDashoffset={progress.interpolate({ inputRange: [from / 360, to / 360], outputRange: [length, 0], extrapolate: 'clamp' })}
+        testID={`${testID}-${dial.month}-${kind}`}
+      />
+    );
+  };
   return (
     <View style={styles.cell}>
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size}>
           <Circle cx={centre} cy={centre} r={radius} stroke={palette.track} strokeWidth={stroke} fill="none" />
           {marksOf(dial, dimmed).map((mark) => {
-            const from = (mark.day - 1) * step + (mark.trimStart ? GAP_DEG : 0);
-            const to = mark.day * step - (mark.trimEnd ? GAP_DEG : 0);
-            const colour = mark.kind === 'run' ? palette.run : mark.kind === 'gap' ? palette.track : palette.ring;
-            return (
-              <Path
-                key={mark.day}
-                d={arcPath(centre, radius, from, to)}
-                stroke={colour}
-                strokeWidth={stroke}
-                strokeLinecap="butt"
-                fill="none"
-                opacity={mark.kind === 'day' && dimmed ? DIM : 1}
-                testID={`${testID}-${dial.month}-${mark.kind}`}
-              />
-            );
+            if (mark.kind === 'gap') return arc(mark, ring, 'gap', palette.track, 1, `${mark.day}`);
+            if (mark.kind === 'day') return arc(mark, ring, 'day', palette.ring, dimmed ? DIM : 1, `${mark.day}`);
+            return [arc(mark, ring, 'base', palette.ring, DIM, `${mark.day}-base`), arc(mark, runArc, 'run', palette.run, 1, `${mark.day}`)];
           })}
         </Svg>
         {dial.measured > 0 ? (
-          <View style={styles.centre} pointerEvents="none">
+          <Animated.View style={[styles.centre, { opacity: counts }]} pointerEvents="none">
             <Num size={Math.round(size * NUMBER_RATIO)} color={palette.text} maxFontSizeMultiplier={1} testID={`${testID}-${dial.month}-number`} style={outsideRun ? { opacity: MUTED } : undefined}>
               {dial.measured}
             </Num>
-          </View>
+          </Animated.View>
         ) : null}
       </View>
       <AppText variant="label" color={palette.text} numberOfLines={1} adjustsFontSizeToFit style={styles.month} maxFontSizeMultiplier={1.3}>
@@ -143,6 +159,7 @@ export function MonthDials({ dials, palette, variant, size, testID }: Props): Re
               size={size}
               testID={testID}
               label={monthShortLabel(dial.month, language)}
+              order={dial.month - 1}
             />
           ))}
         </View>

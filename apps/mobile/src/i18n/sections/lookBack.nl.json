@@ -181,5 +181,9 @@
   "lookBack.visual.otherWay": "{sub}: van {a} naar {b}.",
   "lookBack.visual.nights": "Uur geslapen op elke nacht. De langste was {longest}, op {date}.",
   "lookBack.visual.row": "{label}, {detail}: {value}. Opent die dag.",
-  "lookBack.visual.table": "{label}: {a} in {first}, {b} in {second}."
+  "lookBack.visual.table": "{label}: {a} in {first}, {b} in {second}.",
+  "lookBack.notReady.title": "Nog niet klaar",
+  "lookBack.row.later": "Je verhaal van {year} is klaar op 27 december",
+  "lookBack.row.tooFew": "{year} heeft te weinig gemeten dagen voor een verhaal",
+  "lookBack.story.loading": "Je verhaal wordt gemaakt"
 }

@@ -1,7 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
+import type { LookBackInput } from '@/data/lookBack/types';
 import type { Language } from '@/data/types';
+import StoryScreen from '@/app/you/looking-back/story';
 import { DIAL_PALETTE, MonthDials, RUN_DIAL_PALETTE } from '@/ui/lookBack/MonthDials';
 import { KindBar, StoryBars, StoryDots, StoryLine, chartPalette } from '@/ui/lookBack/StoryCharts';
 import { darkColors } from '@/ui/theme';
@@ -10,10 +12,19 @@ import { StorySlide } from '@/ui/lookBack/StorySlide';
 
 import { FULL_SLIDES, SHORT_SLIDES, fullStory, shortStory } from './support/lookBackStories';
 import { withAppData } from './support/appData';
+import { FULL_GAPS, bandDays, inputOf } from './support/lookBackData';
 
 const mockPush = jest.fn();
+const mockBack = jest.fn();
+let mockParams: { year?: string } = {};
+let mockInput: LookBackInput | null = null;
 
-jest.mock('expo-router', () => ({ router: { push: (href: string) => mockPush(href) } }));
+jest.mock('expo-router', () => ({
+  router: { push: (href: string) => mockPush(href), back: () => mockBack(), canGoBack: () => true },
+  useLocalSearchParams: () => mockParams,
+}));
+jest.mock('@/ui/useReduceMotion', () => ({ useReduceMotion: () => true }));
+jest.mock('@/data/lookBack/useLookBack', () => ({ useLookBack: () => mockInput }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 24, left: 0, right: 0 }) }));
 
 async function renderDials(story = fullStory(), variant: 'plain' | 'run' = 'plain', language: Language = 'en') {
@@ -290,4 +301,145 @@ describe('story slide', () => {
     expect(screen.getAllByTestId('story-dials-7-run')).toHaveLength(31);
   });
 
+});
+
+function atDate(iso: string): void {
+  jest.useFakeTimers({
+    now: new Date(`${iso}T12:00:00`),
+    advanceTimers: true,
+    doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'performance', 'hrtime'],
+  });
+}
+
+function touchEvent(startY: number, currentY: number, currentX: number = 100, time: number = 2) {
+  const touch = { touchActive: true, startPageX: 100, startPageY: startY, startTimeStamp: 1, currentPageX: currentX, currentPageY: currentY, currentTimeStamp: time, previousPageX: 100, previousPageY: startY, previousTimeStamp: 1 };
+  return { nativeEvent: { identifier: 0, pageX: currentX, pageY: currentY, touches: [], changedTouches: [], timestamp: time }, touchHistory: { indexOfSingleActiveTouch: 0, mostRecentTimeStamp: time, numberActiveTouches: 1, touchBank: [touch] } };
+}
+
+describe('story pager', () => {
+  beforeEach(() => {
+    mockBack.mockClear();
+    mockParams = { year: '2026' };
+    mockInput = inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
+    atDate('2027-01-02');
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  async function renderStory(language: Language = 'en') {
+    await render(withAppData(<StoryScreen />, language));
+  }
+
+  function slideLabel(): string {
+    return String(screen.getByTestId('story-progress').props.accessibilityLabel);
+  }
+
+  const right = { nativeEvent: { pageX: 600 } };
+  const left = { nativeEvent: { pageX: 20 } };
+
+  it('goes on with a tap on the right and back with a tap on the left', async () => {
+    await renderStory();
+    expect(slideLabel()).toMatch(/^Slide 1 of /);
+    await fireEvent.press(screen.getByTestId('story-tap'), right);
+    expect(slideLabel()).toMatch(/^Slide 2 of /);
+    await fireEvent.press(screen.getByTestId('story-tap'), left);
+    expect(slideLabel()).toMatch(/^Slide 1 of /);
+  });
+
+  it('goes neither before the first slide nor past the last', async () => {
+    await renderStory();
+    await fireEvent.press(screen.getByTestId('story-tap'), left);
+    expect(slideLabel()).toMatch(/^Slide 1 of /);
+    const count = Number(/of (\d+)$/.exec(slideLabel())?.[1]);
+    for (let i = 0; i < count + 3; i++) await fireEvent.press(screen.getByTestId('story-tap'), right);
+    expect(slideLabel()).toBe(`Slide ${count} of ${count}`);
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('closes with the cross', async () => {
+    await renderStory();
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  async function drag(dy: number, dx = 0): Promise<void> {
+    const root = screen.getByTestId('story-root');
+    const start = touchEvent(100, 100);
+    const end = touchEvent(100, 100 + dy, 100 + dx, 3);
+    await act(async () => {
+      root.props.onMoveShouldSetResponderCapture(start);
+      root.props.onResponderGrant(start);
+      root.props.onResponderMove(end);
+      root.props.onResponderRelease(end);
+    });
+  }
+
+  it('closes with a swipe down', async () => {
+    await renderStory();
+    await drag(120);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps going after a short or sideways drag', async () => {
+    await renderStory();
+    await drag(40);
+    await drag(120, 200);
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('restarts from the close slide with Watch again', async () => {
+    await renderStory();
+    for (let i = 0; i < 30; i++) await fireEvent.press(screen.getByTestId('story-tap'), right);
+    await fireEvent.press(screen.getByText('Watch again'));
+    expect(slideLabel()).toMatch(/^Slide 1 of /);
+  });
+
+  it('moves with the screen reader gestures', async () => {
+    await renderStory();
+    const progress = screen.getByTestId('story-progress');
+    expect(progress).toHaveProp('accessibilityRole', 'adjustable');
+    await fireEvent(progress, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    expect(slideLabel()).toMatch(/^Slide 2 of /);
+    await fireEvent(progress, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    expect(slideLabel()).toMatch(/^Slide 1 of /);
+  });
+
+  it('shows no story for the current year before 27 December', async () => {
+    atDate('2026-12-20');
+    await renderStory();
+    expect(screen.getByText('Not ready yet')).toBeOnTheScreen();
+    expect(screen.getByText('Your 2026 story is ready on 27 December')).toBeOnTheScreen();
+    expect(screen.queryByTestId('story-progress')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the story of the current year from 27 December', async () => {
+    atDate('2026-12-27');
+    await renderStory();
+    expect(screen.getByTestId('story-progress')).toBeOnTheScreen();
+  });
+
+  it('says so when a year has too few days for a story', async () => {
+    mockInput = inputOf({ days: bandDays('2026-03-01', '2026-03-10') });
+    await renderStory();
+    expect(screen.getByText('Not ready yet')).toBeOnTheScreen();
+    expect(screen.getByText('2026 has too few days measured for a story')).toBeOnTheScreen();
+  });
+
+  it('shows a dark waiting screen while the data is made', async () => {
+    mockInput = null;
+    await renderStory();
+    expect(screen.getByTestId('story-root')).toHaveStyle({ backgroundColor: darkColors.background });
+    expect(screen.queryByTestId('story-progress')).toBeNull();
+    expect(screen.getByLabelText('Close')).toBeOnTheScreen();
+  });
+
+  it('writes the not-ready message in Dutch', async () => {
+    atDate('2026-12-20');
+    await renderStory('nl');
+    expect(screen.getByText('Nog niet klaar')).toBeOnTheScreen();
+  });
 });

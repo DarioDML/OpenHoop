@@ -1,0 +1,155 @@
+import { act, render, renderHook, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { AccessibilityInfo, Animated } from 'react-native';
+
+import { MonthDials, RUN_DIAL_PALETTE } from '@/ui/lookBack/MonthDials';
+import { StoryBars, StoryLine, chartPalette } from '@/ui/lookBack/StoryCharts';
+import { DIAL_RINGS_MS, REDUCED_FADE_MS, STORY_TOTAL_MS, StoryDrawContext, span, useStoryMotion } from '@/ui/lookBack/useStoryMotion';
+import { darkColors } from '@/ui/theme';
+
+import { withAppData } from './support/appData';
+import { fullStory } from './support/lookBackStories';
+
+function track(node: Animated.Value | Animated.AnimatedInterpolation<number>): { current: number } {
+  const seen = { current: NaN };
+  node.addListener(({ value }) => {
+    seen.current = value;
+  });
+  return seen;
+}
+
+async function advance(ms: number): Promise<void> {
+  await act(async () => {
+    jest.advanceTimersByTime(ms);
+  });
+}
+
+describe('story motion', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('draws from nothing to everything over the whole story time', async () => {
+    const { result } = await renderHook(() => useStoryMotion(0, false));
+    const draw = track(result.current.draw);
+    await advance(STORY_TOTAL_MS / 2);
+    expect(draw.current).toBeGreaterThan(0.3);
+    expect(draw.current).toBeLessThan(0.7);
+    await advance(STORY_TOTAL_MS);
+    expect(draw.current).toBe(1);
+  });
+
+  it('stops while held and goes on from the same place when released', async () => {
+    const { result, rerender } = await renderHook((props: { paused: boolean }) => useStoryMotion(0, props.paused), { initialProps: { paused: false } });
+    const draw = track(result.current.draw);
+    await advance(400);
+    await rerender({ paused: true });
+    const held = draw.current;
+    expect(held).toBeGreaterThan(0);
+    await advance(2_000);
+    expect(draw.current).toBe(held);
+    await rerender({ paused: false });
+    await advance(STORY_TOTAL_MS);
+    expect(draw.current).toBe(1);
+  });
+
+  it('starts again from nothing on the next slide', async () => {
+    const { result, rerender } = await renderHook((props: { index: number }) => useStoryMotion(props.index, false), { initialProps: { index: 0 } });
+    const draw = track(result.current.draw);
+    await advance(STORY_TOTAL_MS + 100);
+    expect(draw.current).toBe(1);
+    await rerender({ index: 1 });
+    expect(draw.current).toBeLessThan(0.1);
+  });
+
+  it('turns a span of the draw into a value between its ends', async () => {
+    const draw = new Animated.Value(0);
+    await render(<Animated.View testID="rise" style={{ opacity: span(draw, 400, 400, 1, 0) }} />);
+    await act(async () => draw.setValue(300 / STORY_TOTAL_MS));
+    expect(screen.getByTestId('rise')).toHaveStyle({ opacity: 1 });
+    await act(async () => draw.setValue(600 / STORY_TOTAL_MS));
+    expect(screen.getByTestId('rise')).toHaveStyle({ opacity: 0.5 });
+    await act(async () => draw.setValue(1));
+    expect(screen.getByTestId('rise')).toHaveStyle({ opacity: 0 });
+  });
+
+  it('only fades when reduce motion is on', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const { result } = await renderHook(() => useStoryMotion(0, false));
+    await advance(10);
+    expect(result.current.reduce).toBe(true);
+    expect(await new Promise<number>((resolve) => result.current.draw.stopAnimation(resolve))).toBe(1);
+    expect(result.current.number.transform).toBeUndefined();
+    expect(result.current.text.transform).toBeUndefined();
+    await advance(REDUCED_FADE_MS + 50);
+    expect(result.current.reduce).toBe(true);
+  });
+
+  describe('pictures', () => {
+    const palette = chartPalette(darkColors.metric.sleep);
+
+    async function renderAt(draw: Animated.Value, child: ReactElement): Promise<void> {
+      await render(withAppData(<StoryDrawContext.Provider value={draw}>{child}</StoryDrawContext.Provider>));
+    }
+
+    async function setDraw(draw: Animated.Value, ms: number): Promise<void> {
+      await act(async () => draw.setValue(ms / STORY_TOTAL_MS));
+    }
+
+    it('grows each bar from the baseline, one after another', async () => {
+      const draw = new Animated.Value(0);
+      await renderAt(draw, <StoryBars values={[10, 20, 30]} labels={['a', 'b', 'c']} highlight={null} highlightLabel="" palette={palette} label="Bars" />);
+      expect(screen.getByTestId('story-bar-0')).toHaveStyle({ transform: [{ scaleY: 0 }], transformOrigin: 'bottom' });
+      await setDraw(draw, 200);
+      expect(screen.getByTestId('story-bar-0')).toHaveStyle({ transform: [{ scaleY: 0.5 }] });
+      expect(screen.getByTestId('story-bar-2')).toHaveStyle({ transform: [{ scaleY: 150 / 400 }] });
+      await setDraw(draw, 600);
+      expect(screen.getByTestId('story-bar-2')).toHaveStyle({ transform: [{ scaleY: 1 }] });
+    });
+
+    it('draws a line along its path with the dash offset', async () => {
+      const draw = new Animated.Value(0);
+      await renderAt(draw, <StoryLine values={[1, 3, 2, 5]} endLabels={null} peak={null} palette={palette} label="Line" width={300} height={100} />);
+      const length = Number(screen.getByTestId('story-line-path').props.strokeDasharray[0]);
+      expect(Number(screen.getByTestId('story-line-path').props.strokeDashoffset)).toBeCloseTo(length);
+      await setDraw(draw, 300);
+      expect(Number(screen.getByTestId('story-line-path').props.strokeDashoffset)).toBeCloseTo(length / 2);
+      await setDraw(draw, 600);
+      expect(Number(screen.getByTestId('story-line-path').props.strokeDashoffset)).toBeCloseTo(0);
+    });
+
+    it('draws the month rings one month after another, then fades in the counts', async () => {
+      const draw = new Animated.Value(0);
+      const story = fullStory();
+      await renderAt(draw, <MonthDials dials={story.dials} palette={RUN_DIAL_PALETTE} variant="plain" size={48} testID="dial" />);
+      const length = (id: string): number => Number(screen.getAllByTestId(id)[0]?.props.strokeDasharray[0]);
+      const offset = (id: string): number => Number(screen.getAllByTestId(id)[0]?.props.strokeDashoffset);
+      expect(offset('dial-1-day')).toBeCloseTo(length('dial-1-day'));
+      await setDraw(draw, 200);
+      expect(offset('dial-12-day')).toBeCloseTo(length('dial-12-day'));
+      expect(offset('dial-1-day')).toBeLessThan(length('dial-1-day'));
+      await setDraw(draw, DIAL_RINGS_MS);
+      expect(offset('dial-12-day')).toBeCloseTo(0);
+      expect(offset('dial-1-day')).toBeCloseTo(0);
+    });
+
+    it('draws the dimmed rings first and the run arcs over them on the run slide', async () => {
+      const draw = new Animated.Value(0);
+      const story = fullStory();
+      await renderAt(draw, <MonthDials dials={story.dials} palette={RUN_DIAL_PALETTE} variant="run" size={48} testID="dial" />);
+      const offset = (id: string): number => Number(screen.getAllByTestId(id)[0]?.props.strokeDashoffset);
+      const length = (id: string): number => Number(screen.getAllByTestId(id)[0]?.props.strokeDasharray[0]);
+      await setDraw(draw, DIAL_RINGS_MS);
+      expect(offset('dial-7-base')).toBeCloseTo(0);
+      expect(offset('dial-7-run')).toBeCloseTo(length('dial-7-run'));
+      await setDraw(draw, DIAL_RINGS_MS + 500);
+      expect(offset('dial-7-run')).toBeCloseTo(0);
+    });
+  });
+});

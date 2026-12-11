@@ -181,5 +181,9 @@
   "lookBack.visual.otherWay": "{sub}: from {a} to {b}.",
   "lookBack.visual.nights": "Hours asleep on each night. The longest was {longest}, on {date}.",
   "lookBack.visual.row": "{label}, {detail}: {value}. Opens that day.",
-  "lookBack.visual.table": "{label}: {a} in {first}, {b} in {second}."
+  "lookBack.visual.table": "{label}: {a} in {first}, {b} in {second}.",
+  "lookBack.notReady.title": "Not ready yet",
+  "lookBack.row.later": "Your {year} story is ready on 27 December",
+  "lookBack.row.tooFew": "{year} has too few days measured for a story",
+  "lookBack.story.loading": "Making your story"
 }

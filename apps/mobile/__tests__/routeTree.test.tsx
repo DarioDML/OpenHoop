@@ -54,6 +54,7 @@ describe('route tree', () => {
     ['/journal/customize', 'journal/customize'],
     ['/health', '(tabs)/health'],
     ['/you', 'you/index'],
+    ['/you/looking-back/story', 'you/looking-back/story'],
     ['/band', 'band/index'],
     ['/more', 'more'],
     ['/community', 'community'],

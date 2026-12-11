@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Animated, Pressable, StyleSheet, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatHm } from '@/data/dailyDerived';
@@ -34,6 +34,9 @@ import {
   type SlideText,
   type StoryTextContext,
 } from './storyText';
+import { StoryDrawContext, type StoryMotion } from './useStoryMotion';
+
+const STILL = new Animated.Value(1);
 
 export const TINT: Readonly<Record<Slide['kind'], Tint>> = {
   opening: 'load',
@@ -61,6 +64,9 @@ interface Props {
   count: number;
   onClose: () => void;
   onRestart: () => void;
+  onNext?: () => void;
+  onPrevious?: () => void;
+  motion?: StoryMotion;
 }
 
 const PILL = 22;
@@ -71,10 +77,31 @@ const VALUE_SIZE = 22;
 const KIND_DOT = 10;
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
-function Progress({ index, count }: { index: number; count: number }): ReactElement {
+interface ProgressProps {
+  index: number;
+  count: number;
+  onNext?: () => void;
+  onPrevious?: () => void;
+}
+
+const STEP_ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
+
+function Progress({ index, count, onNext, onPrevious }: ProgressProps): ReactElement {
   const { t } = useT();
+  const adjustable = onNext !== undefined && onPrevious !== undefined;
+  const onAction = (event: AccessibilityActionEvent): void => {
+    if (event.nativeEvent.actionName === 'increment') onNext?.();
+    else if (event.nativeEvent.actionName === 'decrement') onPrevious?.();
+  };
   return (
-    <View accessible accessibilityLabel={t('lookBack.slide.progress', { index: index + 1, count })} style={styles.progress} testID="story-progress">
+    <View
+      accessible
+      accessibilityRole={adjustable ? 'adjustable' : undefined}
+      accessibilityActions={adjustable ? STEP_ACTIONS : undefined}
+      onAccessibilityAction={adjustable ? onAction : undefined}
+      accessibilityLabel={t('lookBack.slide.progress', { index: index + 1, count })}
+      style={styles.progress}
+      testID="story-progress">
       {Array.from({ length: count }, (_, i) => (
         <View key={i} style={[styles.dot, i === index ? styles.pill : { opacity: DIM }]} />
       ))}
@@ -340,7 +367,7 @@ function Button({ label, onPress, solid, testID }: { label: string; onPress: () 
   );
 }
 
-export function StorySlide({ slide, story, index, count, onClose, onRestart }: Props): ReactElement {
+function SlideBody({ slide, story, index, count, onClose, onRestart, onNext, onPrevious, motion }: Props): ReactElement {
   const { t, language } = useT();
   const units = useUnits();
   const insets = useSafeAreaInsets();
@@ -353,7 +380,7 @@ export function StorySlide({ slide, story, index, count, onClose, onRestart }: P
     <View style={styles.root} testID={`story-slide-${slide.kind}`}>
       <GradientFill from={darkColors.tint[TINT[slide.kind]]} to={darkColors.background} stop={0.6} id={`story-tint-${slide.kind}`} />
       <View style={[styles.topBar, { marginTop: insets.top, paddingHorizontal: gutter }]}>
-        <Progress index={index} count={count} />
+        <Progress index={index} count={count} onNext={onNext} onPrevious={onPrevious} />
         <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} hitSlop={8} style={styles.close} testID="story-close">
           <Icon name="close" size={24} color={darkColors.text} />
         </Pressable>
@@ -362,17 +389,21 @@ export function StorySlide({ slide, story, index, count, onClose, onRestart }: P
         <AppText variant="ringLabel" color={darkColors.textSoft} testID="story-kicker">
           {text.kicker}
         </AppText>
-        <Num size={112} maxFontSizeMultiplier={1} color={darkColors.text} unit={text.unit ?? undefined} adjustsFontSizeToFit minimumFontScale={0.5} testID="story-number">
-          {text.number}
-        </Num>
+        <Animated.View style={motion?.number}>
+          <Num size={112} maxFontSizeMultiplier={1} color={darkColors.text} unit={text.unit ?? undefined} adjustsFontSizeToFit minimumFontScale={0.5} testID="story-number">
+            {text.number}
+          </Num>
+        </Animated.View>
         <AppText variant="lead" color={darkColors.textSoft} testID="story-sub">
           {text.sub}
         </AppText>
       </View>
       <View style={[styles.visual, { paddingHorizontal: gutter }]} onLayout={onVisualLayout} testID="story-visual">
-        <Visual slide={slide} story={story} ctx={ctx} text={text} height={visualHeight} fontScale={fontScale} />
+        <Animated.View style={[styles.pictureFill, motion?.reduce === true ? motion.number : undefined]}>
+          <Visual slide={slide} story={story} ctx={ctx} text={text} height={visualHeight} fontScale={fontScale} />
+        </Animated.View>
       </View>
-      <View style={[styles.sheet, { paddingHorizontal: gutter, paddingBottom: Math.max(SHEET_PAD, insets.bottom) }]}>
+      <Animated.View style={[styles.sheet, { paddingHorizontal: gutter, paddingBottom: Math.max(SHEET_PAD, insets.bottom) }, motion?.text]}>
         <AppText variant="h1" color={darkColors.text} accessibilityRole="header" textBreakStrategy="simple" testID="story-headline">
           {text.headline}
         </AppText>
@@ -392,8 +423,16 @@ export function StorySlide({ slide, story, index, count, onClose, onRestart }: P
             <Button label={t('common.done')} onPress={onClose} solid={false} testID="story-done" />
           </View>
         ) : null}
-      </View>
+      </Animated.View>
     </View>
+  );
+}
+
+export function StorySlide(props: Props): ReactElement {
+  return (
+    <StoryDrawContext.Provider value={props.motion?.draw ?? STILL}>
+      <SlideBody {...props} />
+    </StoryDrawContext.Provider>
   );
 }
 
@@ -405,6 +444,7 @@ const styles = StyleSheet.create({
   pill: { width: PILL },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   head: { alignItems: 'flex-start' },
+  pictureFill: { flex: 1, justifyContent: 'center' },
   visual: { flex: 1, minHeight: VISUAL_MIN, paddingTop: STACK_GAP / 2, paddingBottom: STACK_GAP / 2, justifyContent: 'center' },
   sheet: { paddingTop: SHEET_PAD, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: darkColors.sheet },
   body: { marginTop: HEADLINE_GAP },
