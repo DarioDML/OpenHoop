@@ -4,6 +4,10 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 
 ## Unreleased
 
+### New
+
+- **Automatic sets (test setting):** with Automatic sets on (Band page, under High-rate motion), the band finds your sets during a workout, counts the reps and logs each set under your plan. Tap a logged set to change its reps, weight or exercise, or to delete it. It is still being tested, so it is off by default.
+
 ### Fixes
 
 - **Live heart rate no longer needs Broadcast heart rate:** with Broadcast heart rate off, the Live heart rate card stayed on "Waiting for R-R interval" and never showed a number. Live now uses the band's own live stream first. When that stays silent, as it does on a locked band, OpenHoop switches the band's standard heart rate service on for as long as live runs and off again when you stop.
