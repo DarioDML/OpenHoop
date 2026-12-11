@@ -47,7 +47,7 @@ export default function LookingBackScreen(): ReactElement {
         return found === null ? [] : [found];
       });
   }, [input, row, today]);
-  const palette: DialPalette = { ring: colors.accent, track: colors.ringTrack, run: colors.metric.streak, text: colors.text };
+  const palette = useMemo<DialPalette>(() => ({ ring: colors.accent, track: colors.ringTrack, run: colors.metric.streak, text: colors.text }), [colors]);
   const dialSize = Math.max(DIAL_MIN, Math.min(DIAL_MAX, Math.floor((width - 2 * gutter - 2 * spacing.lg - DIAL_GUTTER * (DIALS_PER_ROW - 1)) / DIALS_PER_ROW)));
 
   const days = input === null || row === null ? 0 : measuredInYear(input.days, row.year, today);

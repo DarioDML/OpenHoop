@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentProps, ComponentType, ReactElement, ReactNode } from 'react';
 
 import type { LookBackInput } from '@/data/lookBack/types';
 import type { Language } from '@/data/types';
@@ -8,6 +8,8 @@ import StoryScreen from '@/app/you/looking-back/story';
 import ProfileScreen from '@/app/you/index';
 import { lookBackRow } from '@/ui/lookBack/rowState';
 import { DIAL_PALETTE, MonthDials, RUN_DIAL_PALETTE } from '@/ui/lookBack/MonthDials';
+
+type MonthDialsProps = ComponentProps<typeof MonthDials>;
 import { KindBar, StoryBars, StoryDots, StoryLine, chartPalette } from '@/ui/lookBack/StoryCharts';
 import { darkColors } from '@/ui/theme';
 
@@ -18,6 +20,7 @@ import { withAppData } from './support/appData';
 import { FULL_GAPS, bandDays, importedDays, inputOf } from './support/lookBackData';
 
 const mockPush = jest.fn();
+const mockDialRender = jest.fn();
 const mockBack = jest.fn();
 let mockParams: { year?: string } = {};
 let mockInput: LookBackInput | null = null;
@@ -28,6 +31,16 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
+jest.mock('@/ui/lookBack/MonthDials', () => {
+  const actual: { MonthDials: ComponentType<MonthDialsProps> } = jest.requireActual('@/ui/lookBack/MonthDials');
+  return {
+    ...actual,
+    MonthDials: (props: MonthDialsProps) => {
+      mockDialRender();
+      return <actual.MonthDials {...props} />;
+    },
+  };
+});
 jest.mock('@/ui/useReduceMotion', () => ({ useReduceMotion: () => true }));
 jest.mock('@/data/lookBack/useLookBack', () => ({ useLookBack: () => mockInput }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 24, left: 0, right: 0 }) }));
@@ -244,6 +257,10 @@ describe('story charts', () => {
   });
 });
 
+async function layoutPicture(height = 220): Promise<void> {
+  await fireEvent(screen.getByTestId('story-visual'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 328, height } } });
+}
+
 describe('story slide', () => {
   const noop = (): void => undefined;
 
@@ -252,6 +269,7 @@ describe('story slide', () => {
     const slide = story.slides.find((s) => s.kind === kind);
     if (slide === undefined) throw new Error(`no ${kind}`);
     await render(withAppData(<StorySlide slide={slide} story={story} index={2} count={story.slides.length} onClose={onClose} onRestart={onRestart} />, language));
+    await layoutPicture();
   }
 
   it.each([...FULL_SLIDES.map((s) => [s.kind, false] as const), ...SHORT_SLIDES.filter((s) => !FULL_SLIDES.some((f) => f.kind === s.kind)).map((s) => [s.kind, true] as const)])('draws the %s slide', async (kind, short) => {
@@ -653,5 +671,36 @@ describe('looking back page', () => {
     await renderPage('nl');
     expect(screen.getByText('Eerdere jaren')).toBeOnTheScreen();
     expect(screen.getByText('Bekijk')).toBeOnTheScreen();
+  });
+});
+
+describe('story dials on the pager', () => {
+  beforeEach(() => {
+    mockDialRender.mockClear();
+    mockParams = { year: '2026' };
+    mockInput = inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
+    atDate('2027-01-02');
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('does not build the dials before the picture has a height', async () => {
+    await render(withAppData(<StoryScreen />));
+    expect(mockDialRender).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('story-dials')).toBeNull();
+    await layoutPicture();
+    expect(screen.getByTestId('story-dials')).toBeOnTheScreen();
+  });
+
+  it('keeps the dials as they are while the story is held and released', async () => {
+    await render(withAppData(<StoryScreen />));
+    await layoutPicture();
+    const built = mockDialRender.mock.calls.length;
+    expect(built).toBeGreaterThan(0);
+    await fireEvent(screen.getByTestId('story-tap'), 'longPress');
+    await fireEvent(screen.getByTestId('story-tap'), 'pressOut');
+    expect(mockDialRender).toHaveBeenCalledTimes(built);
   });
 });

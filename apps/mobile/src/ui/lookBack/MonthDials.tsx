@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { memo, useMemo, type ReactElement } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -104,34 +104,39 @@ function Dial({ dial, palette, variant, size, testID, label, order }: DialProps)
   const dimmed = variant === 'run';
   const outsideRun = dimmed && dial.run.length === 0;
   const countsAt = DIAL_RINGS_MS + (dimmed ? RUN_ARC_MS : 0);
-  const counts = draw === null ? 1 : span(draw, countsAt, COUNTS_MS);
+  const counts = useMemo(() => (draw === null ? 1 : span(draw, countsAt, COUNTS_MS)), [draw, countsAt]);
+  const paths = useMemo(
+    () =>
+      dialSegments(dial, variant).map((segment, index) => {
+        const common = {
+          d: arcPath(centre, radius, segment.from, segment.to),
+          stroke: segment.kind === 'run' ? palette.run : palette.ring,
+          strokeWidth: stroke,
+          strokeLinecap: 'butt' as const,
+          fill: 'none',
+          opacity: segment.kind === 'day' && dimmed ? DIM : 1,
+          testID: `${testID}-${dial.month}-${segment.kind}`,
+        };
+        if (draw === null) return <Path key={index} {...common} />;
+        const length = (radius * Math.PI * (segment.to - segment.from)) / 180;
+        const progress = segment.kind === 'run' ? span(draw, DIAL_RINGS_MS, RUN_ARC_MS) : span(draw, order * DIAL_STAGGER_MS, DIAL_MS);
+        return (
+          <AnimatedPath
+            key={index}
+            {...common}
+            strokeDasharray={[length, length]}
+            strokeDashoffset={progress.interpolate({ inputRange: [segment.from / 360, segment.to / 360], outputRange: [length, 0], extrapolate: 'clamp' })}
+          />
+        );
+      }),
+    [dial, variant, centre, radius, stroke, palette, dimmed, testID, draw, order],
+  );
   return (
     <View style={styles.cell}>
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size}>
           <Circle cx={centre} cy={centre} r={radius} stroke={palette.track} strokeWidth={stroke} fill="none" />
-          {dialSegments(dial, variant).map((segment, index) => {
-            const common = {
-              d: arcPath(centre, radius, segment.from, segment.to),
-              stroke: segment.kind === 'run' ? palette.run : palette.ring,
-              strokeWidth: stroke,
-              strokeLinecap: 'butt' as const,
-              fill: 'none',
-              opacity: segment.kind === 'day' && dimmed ? DIM : 1,
-              testID: `${testID}-${dial.month}-${segment.kind}`,
-            };
-            if (draw === null) return <Path key={index} {...common} />;
-            const length = (radius * Math.PI * (segment.to - segment.from)) / 180;
-            const progress = segment.kind === 'run' ? span(draw, DIAL_RINGS_MS, RUN_ARC_MS) : span(draw, order * DIAL_STAGGER_MS, DIAL_MS);
-            return (
-              <AnimatedPath
-                key={index}
-                {...common}
-                strokeDasharray={[length, length]}
-                strokeDashoffset={progress.interpolate({ inputRange: [segment.from / 360, segment.to / 360], outputRange: [length, 0], extrapolate: 'clamp' })}
-              />
-            );
-          })}
+          {paths}
         </Svg>
         {dial.measured > 0 ? (
           <Animated.View style={[styles.centre, { opacity: counts }]} pointerEvents="none">
@@ -148,7 +153,7 @@ function Dial({ dial, palette, variant, size, testID, label, order }: DialProps)
   );
 }
 
-export function MonthDials({ dials, palette, variant, size, testID }: Props): ReactElement {
+function MonthDialsBody({ dials, palette, variant, size, testID }: Props): ReactElement {
   const { t, language } = useT();
   const runDays = dials.reduce((sum, dial) => sum + dial.run.length, 0);
   const counted = dials.filter((dial) => dial.counted > 0).map((dial) => t('lookBack.dials.month', { month: monthName(`2000-${dial.month.toString().padStart(2, '0')}-01`, language), count: dial.measured }));
@@ -180,6 +185,8 @@ export function MonthDials({ dials, palette, variant, size, testID }: Props): Re
     </View>
   );
 }
+
+export const MonthDials = memo(MonthDialsBody);
 
 const styles = StyleSheet.create({
   legend: { marginBottom: DIAL_LEGEND_GAP },

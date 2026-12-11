@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState, type ReactElement } from 'react';
+import { memo, useMemo, useState, type ReactElement } from 'react';
 import { Animated, Pressable, StyleSheet, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -196,7 +196,7 @@ function Table({ head, rows, ctx }: { head: readonly [string, string]; rows: rea
   );
 }
 
-function Visual({ slide, story, ctx, text, height, fontScale }: VisualProps): ReactElement | null {
+function VisualBody({ slide, story, ctx, text, height, fontScale }: VisualProps): ReactElement | null {
   const { t, language } = ctx;
   const palette = (accent: string): ChartPalette => chartPalette(accent);
   const initials = MONTHS.map((month) => monthInitial(month, language));
@@ -204,9 +204,9 @@ function Visual({ slide, story, ctx, text, height, fontScale }: VisualProps): Re
     case 'opening':
     case 'shortOpening':
     case 'close':
-      return <MonthDials dials={story.dials} palette={DIAL_PALETTE} variant="plain" size={dialSize(height, fontScale)} testID="story-dials" />;
+      return height > 0 ? <MonthDials dials={story.dials} palette={DIAL_PALETTE} variant="plain" size={dialSize(height, fontScale)} testID="story-dials" /> : null;
     case 'run':
-      return <MonthDials dials={story.dials} palette={RUN_DIAL_PALETTE} variant="run" size={dialSize(height, fontScale)} testID="story-dials" />;
+      return height > 0 ? <MonthDials dials={story.dials} palette={RUN_DIAL_PALETTE} variant="run" size={dialSize(height, fontScale)} testID="story-dials" /> : null;
     case 'sleep': {
       const top = slide.longestMonth - 1;
       const value = formatHm(slide.months[top] ?? slide.meanS);
@@ -328,6 +328,8 @@ function Visual({ slide, story, ctx, text, height, fontScale }: VisualProps): Re
   }
 }
 
+const Visual = memo(VisualBody);
+
 function Kinds({ kinds, ctx }: { kinds: Extract<Slide, { kind: 'training' }>['kinds']; ctx: StoryTextContext }): ReactElement {
   const palette = chartPalette(darkColors.metric.load);
   const rows = kindRows(kinds, ctx);
@@ -371,8 +373,8 @@ function SlideBody({ slide, story, index, count, onClose, onRestart, onNext, onP
   const insets = useSafeAreaInsets();
   const { gutter, fontScale } = useLayout();
   const [visualHeight, setVisualHeight] = useState(0);
-  const ctx: StoryTextContext = { t, language, units };
-  const text = slideText(slide, story, ctx);
+  const ctx = useMemo<StoryTextContext>(() => ({ t, language, units }), [t, language, units]);
+  const text = useMemo(() => slideText(slide, story, ctx), [slide, story, ctx]);
   const onVisualLayout = (event: LayoutChangeEvent): void => setVisualHeight(event.nativeEvent.layout.height);
   return (
     <View style={styles.root} testID={`story-slide-${slide.kind}`}>
