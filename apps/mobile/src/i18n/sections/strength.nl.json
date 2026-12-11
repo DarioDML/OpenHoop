@@ -413,5 +413,14 @@
   "strength.trends.volumePer.day": "Volume per dag ({unit})",
   "strength.trends.volumePer.week": "Volume per week ({unit})",
   "strength.trends.volumePer.month": "Volume per maand ({unit})",
-  "basis.strength.session-rpe@1": "Haddad 2017; Day 2004"
+  "basis.strength.session-rpe@1": "Haddad 2017; Day 2004",
+  "strength.autoSets": "Automatische sets",
+  "strength.autoSetsSub": "De band vindt je sets en telt je herhalingen tijdens een training. Nog in de testfase.",
+  "strength.set.band": "Gevonden door de band",
+  "strength.set.bandLow": "Gevonden door de band, telling onzeker",
+  "strength.set.edit": "Set {n} aanpassen",
+  "strength.set.exercise": "Oefening",
+  "strength.set.otherExercise": "Andere oefening",
+  "strength.set.delete": "Set verwijderen",
+  "strength.set.save": "Opslaan"
 }

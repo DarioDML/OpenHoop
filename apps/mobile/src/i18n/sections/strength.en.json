@@ -413,5 +413,14 @@
   "strength.trends.volumePer.day": "Volume per day ({unit})",
   "strength.trends.volumePer.week": "Volume per week ({unit})",
   "strength.trends.volumePer.month": "Volume per month ({unit})",
-  "basis.strength.session-rpe@1": "Haddad 2017; Day 2004"
+  "basis.strength.session-rpe@1": "Haddad 2017; Day 2004",
+  "strength.autoSets": "Automatic sets",
+  "strength.autoSetsSub": "The band finds your sets and counts reps during a workout. Still being tested.",
+  "strength.set.band": "Found by the band",
+  "strength.set.bandLow": "Found by the band, count uncertain",
+  "strength.set.edit": "Edit set {n}",
+  "strength.set.exercise": "Exercise",
+  "strength.set.otherExercise": "Other exercise",
+  "strength.set.delete": "Delete set",
+  "strength.set.save": "Save"
 }

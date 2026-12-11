@@ -2,7 +2,7 @@ import type { StrengthData, StrengthSession, StrengthSet, StrengthTemplate } fro
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import type { ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { defaultCoachPrefs } from '@/coach/prefs';
@@ -649,6 +649,67 @@ describe('motion during a session', () => {
     expect(screen.getByText(/does not change it/)).toBeTruthy();
   });
 });
+
+describe('automatic sets on the live screen', () => {
+  const bandSet: StrengthSet = { id: 902, sessionId: 4, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', reps: 5, weightKg: 60, rpe: null, doneAt: NOW_S - 30, source: 'band', detected: { start: 100, end: 115 } };
+  const running: StrengthSession = {
+    id: 4,
+    templateId: null,
+    name: 'Push day',
+    day: '2026-11-25',
+    startedAt: NOW_S - 300,
+    endedAt: null,
+    sessionRpe: null,
+    motionCursor: null,
+    tombstones: [],
+    exercises: [{ id: 12, sessionId: 4, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 5, weightKg: 60 }],
+    sets: [bandSet],
+  };
+  const autoOn = (confidence: 'high' | 'low') => ({
+    highRate: true,
+    autoSets: true,
+    bandRecording: false,
+    sets: { 902: { status: 'readable' as const, repsDetected: 5, tutS: 15, tempoS: 3, intensityDrop: 0.1, factor: 1, confidence } },
+  });
+
+  it('marks a set the band found', async () => {
+    const view = await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: autoOn('high') })));
+    expect(screen.getByLabelText('Found by the band')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId('set-band-902').props.style).borderStyle).toBe('solid');
+    await view.unmount();
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: autoOn('low') })));
+    expect(screen.getByLabelText('Found by the band, count uncertain')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId('set-band-902').props.style).borderStyle).toBe('dashed');
+  });
+
+  it('edits a set in the sheet', async () => {
+    const updateSet = jest.fn(async () => true);
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions({ updateSet }), { motion: autoOn('high') })));
+    await fireEvent.press(screen.getByTestId('live-set-edit-902'));
+    expect(screen.getByText('Edit set 1')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('set-edit-reps-more'));
+    await fireEvent.press(screen.getByTestId('set-edit-save'));
+    await waitFor(() => expect(updateSet).toHaveBeenCalledWith(902, expect.objectContaining({ reps: 6, weightKg: 60 })));
+  });
+
+  it('deletes a set from the sheet', async () => {
+    const removeSet = jest.fn(async () => true);
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions({ removeSet }), { motion: autoOn('high') })));
+    await fireEvent.press(screen.getByTestId('live-set-edit-902'));
+    await fireEvent.press(screen.getByTestId('set-edit-delete'));
+    await waitFor(() => expect(removeSet).toHaveBeenCalledWith(902));
+  });
+
+  it('looks for sets instead of offering a rep count', async () => {
+    const liveReps = jest.fn(async () => 7);
+    const detectSets = jest.fn(async () => 0);
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: autoOn('high'), motionActions: { ...fixtureMotionActions(), liveReps, detectSets } })));
+    await waitFor(() => expect(detectSets).toHaveBeenCalled());
+    expect(liveReps).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Band counted/)).toBeNull();
+  });
+});
+
 
 describe('live session', () => {
   const running: StrengthSession = {

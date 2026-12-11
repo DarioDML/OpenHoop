@@ -54,6 +54,7 @@ import { Section } from '@/ui/Section';
 import { StatGrid, GridTile } from '@/ui/StatGrid';
 import { NumberStepper } from '@/ui/strength/NumberStepper';
 import { ExercisePicker, StrengthPage, planSummaryText, useStrengthLabels } from '@/ui/strength/parts';
+import { SetEditSheet } from '@/ui/strength/SetEditSheet';
 import { SetTypeLegend, SetTypeMark, SetTypeSheet } from '@/ui/strength/SetType';
 import { useSessionHeartRate } from '@/ui/strength/useSessionHeartRate';
 import { referenceKey, useLoadReference } from '@/ui/strength/useSessionLoads';
@@ -160,6 +161,7 @@ export default function StrengthLiveScreen() {
   const [invalid, setInvalid] = useState<Record<string, SetField[]>>({});
   const [phases, setPhases] = useState<Record<string, SetPhase>>({});
   const [typeTarget, setTypeTarget] = useState<TypeTarget | null>(null);
+  const [editing, setEditing] = useState<{ set: StrengthSet; n: number } | null>(null);
   const [picking, setPicking] = useState(false);
   const [restS, setRestS] = useState<RestSeconds>(90);
   const [buzzOnRest, setBuzzOnRest] = useState(false);
@@ -175,6 +177,7 @@ export default function StrengthLiveScreen() {
   const load = useLiveLoad(session, heartRate, nowMs, referenceAt);
   const [bandReps, setBandReps] = useState<number | null>(null);
   const motionOn = motion.highRate && session !== null;
+  const autoSetsOn = motionOn && motion.autoSets;
   const loggedCount = session?.sets.length ?? 0;
   useEffect(() => {
     if (!motionOn) {
@@ -184,6 +187,11 @@ export default function StrengthLiveScreen() {
     let cancelled = false;
     const poll = (): void => {
       if (AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
+      if (autoSetsOn) {
+        setBandReps(null);
+        void motionActions.detectSets();
+        return;
+      }
       void motionActions.liveReps().then((reps) => {
         if (!cancelled) setBandReps(reps);
       });
@@ -194,7 +202,7 @@ export default function StrengthLiveScreen() {
       cancelled = true;
       clearInterval(id);
     };
-  }, [motionOn, loggedCount, motionActions]);
+  }, [motionOn, autoSetsOn, loggedCount, motionActions]);
   const streamSeconds = useRef<number | null>(null);
   streamSeconds.current = raw.imu?.seconds ?? null;
   useEffect(() => {
@@ -457,13 +465,20 @@ export default function StrengthLiveScreen() {
                   onPress={() => setTypeTarget({ kind: 'logged', set, n: mark.n, name })}
                   testID={`live-set-phase-${set.id}`}
                 />
-                <View accessible accessibilityLabel={line} style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, opacity: 0.7 }}>
+                <Pressable
+                  testID={`live-set-edit-${set.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={line}
+                  accessibilityHint={t('strength.set.edit', { n: at + 1 })}
+                  onPress={() => setEditing({ set, n: at + 1 })}
+                  style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, opacity: 0.7, minHeight: 44 }}>
                   <Num size={20}>{`${set.reps} ×`}</Num>
                   <Num size={20} unit={labels.unit} unitSize={12} unitColor={colors.textMuted}>
                     {labels.weight(set.weightKg)}
                   </Num>
                   {set.rpe === null ? null : <Chip label={t('strength.live.setRpe', { rpe: labels.num(set.rpe, Number.isInteger(set.rpe) ? 0 : 1) })} small />}
-                </View>
+                </Pressable>
+                {set.source === 'band' ? <BandMark id={set.id} low={motion.sets[set.id]?.confidence === 'low'} /> : null}
                 <Icon name="checkCircle" color={colors.positive} size={26} strokeWidth={2.2} />
                 <Pressable
                   testID={`live-delete-set-${set.id}`}
@@ -797,6 +812,27 @@ export default function StrengthLiveScreen() {
       ) : (
         <Button label={t('strength.live.discard')} variant="tertiary" onPress={() => setConfirmDiscard(true)} testID="live-discard" />
       )}
+      {editing === null ? null : (
+        <SetEditSheet
+          set={editing.set}
+          n={editing.n}
+          exercises={groupExercises(session.exercises).flatMap((group) => {
+            const first = group.items[0];
+            return first === undefined ? [] : [{ key: group.exerciseKey, name: labels.nameOf(first.exerciseKey, first.exerciseName), muscle: first.muscle, custom: false }];
+          })}
+          onSave={(patch) => {
+            const id = editing.set.id;
+            setEditing(null);
+            void strengthActions.updateSet(id, patch);
+          }}
+          onDelete={() => {
+            const { exerciseKey, id } = editing.set;
+            setEditing(null);
+            void removeLogged(exerciseKey, id);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
       <SetTypeSheet
         visible={typeTarget !== null}
         context={typeTarget === null ? '' : typeContext(typeTarget)}
@@ -810,5 +846,20 @@ export default function StrengthLiveScreen() {
         onClose={() => setTypeTarget(null)}
       />
     </StrengthPage>
+  );
+}
+
+function BandMark({ id, low }: { id: number; low: boolean }): ReactElement {
+  const { colors } = useTheme();
+  const { t } = useT();
+  const tint = low ? colors.textMuted : colors.accent;
+  return (
+    <View
+      testID={`set-band-${id}`}
+      accessible
+      accessibilityLabel={t(low ? 'strength.set.bandLow' : 'strength.set.band')}
+      style={{ width: 28, height: 28, borderRadius: radius.pill, borderWidth: 1.5, borderStyle: low ? 'dashed' : 'solid', borderColor: tint, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="band" color={tint} size={14} />
+    </View>
   );
 }
