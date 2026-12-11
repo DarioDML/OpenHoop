@@ -1,5 +1,7 @@
 import type { ActivityRow } from '@openhoop/core';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { createRef } from 'react';
+import { View } from 'react-native';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 
@@ -67,6 +69,7 @@ jest.mock('expo-file-system', () => {
 });
 
 import ShareActivityScreen from '@/app/activity/share';
+import { saveSnapshotImage, shareSnapshotImage, type CardHandle } from '@/data/shareImage';
 
 const mockCapture = jest.mocked(captureRef);
 const mockAvailable = jest.mocked(isAvailableAsync);
@@ -313,5 +316,28 @@ describe('share activity screen', () => {
   it('shows the not-found state for an unknown activity', async () => {
     await open([], {});
     expect(screen.queryByTestId('share-card')).toBeNull();
+  });
+});
+
+describe('capture size', () => {
+  const target = createRef<CardHandle>();
+
+  beforeEach(async () => {
+    await render(<View ref={target} />);
+  });
+
+  it('captures at the asked size when sharing and when saving', async () => {
+    const { Directory: PickedDirectory } = jest.requireMock<{ Directory: new (...parts: string[]) => object }>('expo-file-system');
+    mockPick.mockResolvedValue(new PickedDirectory('content://downloads'));
+    await shareSnapshotImage(target, 'a.png', { width: 1080, height: 1920 });
+    expect(mockCapture).toHaveBeenLastCalledWith(target.current, expect.objectContaining({ format: 'png', result: 'base64', width: 1080, height: 1920 }));
+    await saveSnapshotImage(target, 'b.png', 'android', { width: 1080, height: 1080 });
+    expect(mockCapture).toHaveBeenLastCalledWith(target.current, expect.objectContaining({ width: 1080, height: 1080 }));
+  });
+
+  it('adds no size when none is asked', async () => {
+    await shareSnapshotImage(target);
+    const options = mockCapture.mock.calls[mockCapture.mock.calls.length - 1]?.[1];
+    expect(options).toEqual({ format: 'png', result: 'base64' });
   });
 });

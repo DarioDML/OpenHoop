@@ -29,6 +29,11 @@ export class SaveImageError extends Error {
   }
 }
 
+export interface ImageSize {
+  width: number;
+  height: number;
+}
+
 export type CardHandle = ComponentRef<typeof View>;
 
 export type SaveImageOutcome = { kind: 'saved'; folderUri: string } | { kind: 'cancelled' };
@@ -37,6 +42,10 @@ const PICKER_CANCEL_CODES: ReadonlySet<string> = new Set(['ERR_PICKER_CANCELLED'
 
 function isPickerCancel(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' && PICKER_CANCEL_CODES.has(error.code);
+}
+
+function captureOptions(size: ImageSize | undefined): { format: 'png'; result: 'base64'; width?: number; height?: number } {
+  return size === undefined ? { format: 'png', result: 'base64' } : { format: 'png', result: 'base64', width: size.width, height: size.height };
 }
 
 const IMAGE_NAME = 'openhoop-activity.png';
@@ -56,13 +65,13 @@ function removeFolder(folder: Directory): void {
   }
 }
 
-export async function shareSnapshotImage(target: RefObject<CardHandle | null>, fileName: string = IMAGE_NAME): Promise<void> {
+export async function shareSnapshotImage(target: RefObject<CardHandle | null>, fileName: string = IMAGE_NAME, size?: ImageSize): Promise<void> {
   if (!(await isAvailableAsync())) throw new ShareUnavailableError();
   const view = target.current;
   if (view === null) throw new ShareCaptureError();
   const folder = new Directory(Paths.cache, exportFolderName(new Date()));
   try {
-    const base64 = await captureRef(view, { format: 'png', result: 'base64' });
+    const base64 = await captureRef(view, captureOptions(size));
     folder.create({ intermediates: true, overwrite: true });
     const file = new File(folder, fileName);
     await file.write(decodeBase64(base64));
@@ -72,10 +81,10 @@ export async function shareSnapshotImage(target: RefObject<CardHandle | null>, f
   }
 }
 
-export async function saveSnapshotImage(target: RefObject<CardHandle | null>, fileName: string, platform: 'android' | 'ios'): Promise<SaveImageOutcome> {
+export async function saveSnapshotImage(target: RefObject<CardHandle | null>, fileName: string, platform: 'android' | 'ios', size?: ImageSize): Promise<SaveImageOutcome> {
   const view = target.current;
   if (view === null) throw new ShareCaptureError();
-  const base64 = await captureRef(view, { format: 'png', result: 'base64' });
+  const base64 = await captureRef(view, captureOptions(size));
   let folder: Directory;
   try {
     folder = await Directory.pickDirectoryAsync(platform === 'android' ? ANDROID_DOWNLOADS_URI : undefined);
