@@ -80,7 +80,7 @@ export async function recordHeartRate(
   };
 
   let heard = false;
-  let switchedOn: Promise<boolean> | null = null;
+  const switching: { run: Promise<void> | null } = { run: null };
 
   const onData = (data: Uint8Array): void => {
     heard = true;
@@ -102,10 +102,7 @@ export async function recordHeartRate(
       ? () => undefined
       : clock.schedule(BROADCAST_SILENCE_MS, () => {
           if (heard || opts.signal.aborted) return;
-          switchedOn = broadcast.switchOn().then(
-            () => true,
-            () => false,
-          );
+          switching.run = broadcast.switchOn().catch(() => undefined);
         });
 
   await new Promise<void>((resolve) => {
@@ -133,7 +130,8 @@ export async function recordHeartRate(
   } catch {
     // the link may already be gone
   }
-  if (broadcast !== undefined && switchedOn !== null && (await switchedOn)) {
+  if (broadcast !== undefined && switching.run !== null) {
+    await switching.run;
     try {
       await broadcast.switchOff();
     } catch {

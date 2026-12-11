@@ -91,7 +91,7 @@ describe('recordHeartRate', () => {
   });
 
   describe('broadcast', () => {
-    const start = (clock: VirtualClock, transport: FakeTransport, controller: AbortController, calls: string[], failOff = false) =>
+    const start = (clock: VirtualClock, transport: FakeTransport, controller: AbortController, calls: string[], failOff = false, failOn = false) =>
       recordHeartRate(transport, store, {
         deviceId,
         signal: controller.signal,
@@ -99,6 +99,7 @@ describe('recordHeartRate', () => {
         broadcast: {
           switchOn: async () => {
             calls.push('on');
+            if (failOn) throw new Error('timed out');
           },
           switchOff: async () => {
             calls.push('off');
@@ -152,6 +153,20 @@ describe('recordHeartRate', () => {
       await running;
       clock.advance(BROADCAST_SILENCE_MS);
       expect(calls).toEqual([]);
+    });
+
+    it('switches broadcast off even when switching it on gave no answer', async () => {
+      const clock = new VirtualClock(1_800_000_000_000, true);
+      const transport = new FakeTransport();
+      const controller = new AbortController();
+      const calls: string[] = [];
+      const running = start(clock, transport, controller, calls, false, true);
+      await flush();
+      clock.advance(BROADCAST_SILENCE_MS);
+      await flush();
+      controller.abort();
+      await running;
+      expect(calls).toEqual(['on', 'off']);
     });
 
     it('still ends cleanly when switching broadcast off fails', async () => {
