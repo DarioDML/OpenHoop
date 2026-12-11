@@ -1,6 +1,6 @@
 import { buildYearStory, storyYears } from '@/data/lookBack/buildYearStory';
 import { yearPeriod } from '@/data/lookBack/periods';
-import { bedtimeSlide, sleepSlide, strengthSlide, trainingSlide } from '@/data/lookBack/slides';
+import { bedtimeSlide, loadSlide, sleepSlide, strengthSlide, trainingSlide } from '@/data/lookBack/slides';
 import { mergeStoryDays } from '@/data/lookBack/storyDays';
 
 import { FULL_GAPS, activityRow, bandDays, importedDays, importedWorkout, inputOf, localEpoch, sourcesOf, strengthSession, strengthSet } from './support/lookBackData';
@@ -123,7 +123,7 @@ describe('sleep and bedtime slides', () => {
 
   it('puts both sources into one story', () => {
     const story = buildYearStory(inputOf({ days: bandDays('2026-03-01', '2026-06-30'), vendor: importedDays('2026-01-01', '2026-02-28') }), 2026, '2026-12-31');
-    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'close']);
+    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'load', 'close']);
   });
 });
 
@@ -212,6 +212,30 @@ describe('training and strength slides', () => {
       strength: sessionsOf(10),
     });
     const story = buildYearStory(input, 2026, '2027-01-02');
-    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'training', 'strength', 'close']);
+    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'training', 'strength', 'load', 'close']);
+  });
+});
+
+describe('biggest Load week', () => {
+  it('picks the week with the highest mean Load among weeks of 5 measured days', () => {
+    const band = bandDays('2026-09-07', '2026-09-27', {
+      gaps: ['2026-09-19', '2026-09-20', '2026-09-25', '2026-09-26', '2026-09-27'],
+      values: (day) => (day >= '2026-09-14' && day <= '2026-09-18' ? { load: 17 } : day >= '2026-09-21' ? { load: 20 } : {}),
+    });
+    const vendor = importedDays('2026-08-03', '2026-08-14', { values: () => ({ dayStrain: 20 }) });
+    const days = mergeStoryDays(sourcesOf({ days: band, vendor }));
+    const slide = loadSlide(days);
+    if (slide?.kind !== 'load') throw new Error('no load slide');
+    expect(slide.weekStart).toBe('2026-09-14');
+    expect(slide.weekMean).toBe(17);
+    expect(slide.yearMean).toBeCloseTo(14.25, 6);
+    expect(slide.weeks).toEqual([
+      { start: '2026-09-07', mean: 9 },
+      { start: '2026-09-14', mean: 17 },
+    ]);
+  });
+
+  it('leaves the slide out when no week has band Load', () => {
+    expect(loadSlide(mergeStoryDays(sourcesOf({ vendor: importedDays('2026-08-03', '2026-08-14', { values: () => ({ dayStrain: 20 }) }) })))).toBeNull();
   });
 });

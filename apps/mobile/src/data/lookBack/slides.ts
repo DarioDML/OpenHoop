@@ -1,9 +1,10 @@
 import type { MuscleGroup, StrengthSession } from '@openhoop/core';
 
 import { ACTIVITY_TYPES, type ActivityType } from '../activityDerived';
+import { weekStart } from '../derived';
 import { clockFromNoon } from '../periodReport';
 import { MUSCLE_GROUPS, sessionTotals, workingSets } from '../strength';
-import { firstLastMonths, medianOf, monthOfDay, monthlyMeans } from './periods';
+import { firstLastMonths, meanOf, medianOf, monthOfDay, monthlyMeans } from './periods';
 import { LOOK_BACK, type KindTime, type Slide, type SourceMix, type StoryDay, type StorySession } from './types';
 
 export function sourceMix(days: readonly StoryDay[]): SourceMix {
@@ -107,4 +108,23 @@ export function strengthSlide(strength: readonly StrengthSession[], year: number
     }
   }
   return { kind: 'strength', sets, months, topMuscle, heaviest };
+}
+
+export function loadSlide(days: readonly StoryDay[]): Slide | null {
+  const byWeek = new Map<string, StoryDay[]>();
+  for (const day of days) {
+    if (!day.measured) continue;
+    const start = weekStart(day.day);
+    byWeek.set(start, [...(byWeek.get(start) ?? []), day]);
+  }
+  const weeks: Array<{ start: string; mean: number }> = [];
+  for (const [start, members] of [...byWeek.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (members.length < LOOK_BACK.minWeekDays) continue;
+    const loads = members.flatMap((d) => (d.load === null ? [] : [d.load]));
+    if (loads.length > 0) weeks.push({ start, mean: meanOf(loads) });
+  }
+  const best = weeks.reduce<{ start: string; mean: number } | null>((top, week) => (top === null || week.mean > top.mean ? week : top), null);
+  if (best === null) return null;
+  const yearLoads = days.flatMap((d) => (d.load === null ? [] : [d.load]));
+  return { kind: 'load', weekStart: best.start, weekMean: best.mean, yearMean: meanOf(yearLoads), weeks };
 }
