@@ -111,17 +111,15 @@ export function strengthSlide(strength: readonly StrengthSession[], year: number
 }
 
 export function loadSlide(days: readonly StoryDay[]): Slide | null {
-  const byWeek = new Map<string, StoryDay[]>();
+  const byWeek = new Map<string, number[]>();
   for (const day of days) {
-    if (!day.measured) continue;
+    if (!day.measured || day.source !== 'band' || day.load === null) continue;
     const start = weekStart(day.day);
-    byWeek.set(start, [...(byWeek.get(start) ?? []), day]);
+    byWeek.set(start, [...(byWeek.get(start) ?? []), day.load]);
   }
   const weeks: Array<{ start: string; mean: number }> = [];
-  for (const [start, members] of [...byWeek.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    if (members.length < LOOK_BACK.minWeekDays) continue;
-    const loads = members.flatMap((d) => (d.load === null ? [] : [d.load]));
-    if (loads.length > 0) weeks.push({ start, mean: meanOf(loads) });
+  for (const [start, loads] of [...byWeek.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (loads.length >= LOOK_BACK.minWeekDays) weeks.push({ start, mean: meanOf(loads) });
   }
   const best = weeks.reduce<{ start: string; mean: number } | null>((top, week) => (top === null || week.mean > top.mean ? week : top), null);
   if (best === null) return null;

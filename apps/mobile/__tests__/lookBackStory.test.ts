@@ -237,6 +237,20 @@ describe('biggest Load week', () => {
     ]);
   });
 
+  it('does not let imported days make up the five a week needs', () => {
+    const band = [...bandDays('2026-03-06', '2026-03-06', { values: () => ({ load: 20 }) }), ...bandDays('2026-03-09', '2026-03-22')];
+    const days = mergeStoryDays(sourcesOf({ days: band, vendor: importedDays('2026-03-02', '2026-03-05') }));
+    const slide = loadSlide(days);
+    if (slide?.kind !== 'load') throw new Error('no load slide');
+    expect(slide.weeks.map((w) => w.start)).toEqual(['2026-03-09', '2026-03-16']);
+    expect(slide.weekMean).toBe(9);
+  });
+
+  it('counts only band days that have a Load value towards the five', () => {
+    const band = bandDays('2026-03-02', '2026-03-06', { values: (day) => (day < '2026-03-05' ? { load: 18 } : { load: null }) });
+    expect(loadSlide(mergeStoryDays(sourcesOf({ days: band })))).toBeNull();
+  });
+
   it('leaves the slide out when no week has band Load', () => {
     expect(loadSlide(mergeStoryDays(sourcesOf({ vendor: importedDays('2026-08-03', '2026-08-14', { values: () => ({ dayStrain: 20 }) }) })))).toBeNull();
   });

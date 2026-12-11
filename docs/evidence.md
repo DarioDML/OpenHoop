@@ -294,6 +294,8 @@ The year story is worked out from data already on the phone; nothing is stored. 
 
 **Training time.** Each session counts once. A band-found workout that overlaps a logged strength session or an own activity is counted as that session, and time covered by two sessions is counted once. The per-kind hours add up to the total. A session that is on the Training list is in the story. An imported workout counts only on a day the band did not measure. Strength sets are the working sets of finished sessions; warm-ups are left out.
 
+**Biggest Load week.** The week with the highest mean Load, counting only weeks with at least 5 band days that have a Load value. Imported days never count towards the five.
+
 **First month against last.** For heart rate variability and resting heart rate, the story sets the mean of the first calendar month with 14 or more nights against the mean of the last such month, using one source only. A first month from imported history is never set against a last month from the band. Heart rate variability is always shown with its change. A value is listed under "Went the other way" when resting heart rate went up, or sleep per night, steps per day or training time per measured day went down, and only when the change is larger than the standard deviation of that value's daily numbers in the two months together. Steps and training need 14 days with the value in each month.
 
 **Longest run.** The longest unbroken row of measured days inside the year. It may cross from imported history to band data, and a tie goes to the earliest run. It is shown from 7 days.
