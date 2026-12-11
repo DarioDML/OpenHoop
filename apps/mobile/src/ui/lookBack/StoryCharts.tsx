@@ -10,6 +10,8 @@ import { Num } from '@/ui/Num';
 import { sparkPath } from '@/ui/Sparkline';
 import { darkColors } from '@/ui/theme';
 
+import { KIND_BAR } from './storyFit';
+
 export interface ChartPalette {
   bar: string;
   highlight: string;
@@ -47,7 +49,6 @@ const DOT_RADIUS = 5;
 const Y_GUTTER = 48;
 const PLOT_PAD = 8;
 const TICK_STEP = 30;
-const KIND_HEIGHT = 28;
 const KIND_GAP = 4;
 
 interface Box {
@@ -292,6 +293,6 @@ const styles = StyleSheet.create({
   floating: { position: 'absolute' },
   axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
   dotsAxis: { paddingLeft: Y_GUTTER },
-  kinds: { flexDirection: 'row', height: KIND_HEIGHT, gap: KIND_GAP },
+  kinds: { flexDirection: 'row', height: KIND_BAR, gap: KIND_GAP },
   kind: { flexBasis: 0, borderRadius: 6 },
 });

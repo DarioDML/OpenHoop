@@ -9,6 +9,7 @@ import { formatNumber, formatSigned, todayIso } from '@/lib/format';
 import { toDisplayLoad } from '@/lib/loadDisplay';
 import { distanceIn, distanceUnit, weightIn, weightUnit } from '@/lib/units';
 import { monthName } from '@/ui/load/trendText';
+import { monthShort } from '@/ui/readiness/format';
 
 export interface SlideText {
   kicker: string;
@@ -110,7 +111,7 @@ function utcDate(day: string): Date {
   return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1));
 }
 
-function longDate(day: string, language: Language): string {
+export function longDate(day: string, language: Language): string {
   return utcDate(day).toLocaleDateString(locale(language), { day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
@@ -118,11 +119,11 @@ function weekdayDate(day: string, language: Language): string {
   return utcDate(day).toLocaleDateString(locale(language), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
-function monthOf(month: number, year: number, language: Language): string {
+export function monthOf(month: number, year: number, language: Language): string {
   return monthName(`${year}-${month.toString().padStart(2, '0')}-01`, language);
 }
 
-function grouped(value: number, language: Language): string {
+export function grouped(value: number, language: Language): string {
   const digits = Math.round(Math.abs(value)).toString();
   const text = digits.replace(/\B(?=(\d{3})+(?!\d))/g, language === 'nl' ? '.' : ',');
   return value < 0 ? `−${text}` : text;
@@ -138,12 +139,12 @@ function trimmed(value: number, language: Language): string {
   return formatNumber(rounded, Number.isInteger(rounded) ? 0 : 1, language);
 }
 
-function hoursMinutes(t: TFunction, seconds: number): string {
+export function hoursMinutes(t: TFunction, seconds: number): string {
   const total = Math.round(seconds / 60);
   return t('lookBack.hm', { h: Math.floor(total / 60), m: (total % 60).toString().padStart(2, '0') });
 }
 
-function shortDuration(t: TFunction, seconds: number): string {
+export function shortDuration(t: TFunction, seconds: number): string {
   const minutes = Math.round(seconds / 60);
   return minutes < 60 ? t('format.min', { m: minutes }) : hoursMinutes(t, seconds);
 }
@@ -332,6 +333,28 @@ export function recordRows(slide: Slides<'records'>, ctx: StoryTextContext): Rec
   });
 }
 
+export function monthShortLabel(month: number, language: Language): string {
+  const text = monthShort(`2000-${month.toString().padStart(2, '0')}-01`, language);
+  return capitalise(text);
+}
+
+export function monthInitial(month: number, language: Language): string {
+  return capitalise(utcDate(`2000-${month.toString().padStart(2, '0')}-01`).toLocaleDateString(locale(language), { month: 'narrow', timeZone: 'UTC' }));
+}
+
+export function pinValue(value: OtherWayValue, amount: number, language: Language): string {
+  switch (value) {
+    case 'restingHr':
+      return String(Math.round(amount));
+    case 'steps':
+      return grouped(Math.round(amount / STEP_CHANGE_ROUND) * STEP_CHANGE_ROUND, language);
+    case 'sleep':
+      return formatHm(amount);
+    case 'training':
+      return String(Math.round(amount / 60));
+  }
+}
+
 export function kindRows(kinds: readonly KindTime[], ctx: StoryTextContext): KindRow[] {
   return kinds.map((entry) => ({ kind: entry.kind, label: ctx.t(`activity.type.${entry.kind}`), hours: flooredHours(ctx.t, entry.seconds) }));
 }
@@ -463,7 +486,7 @@ export function slideText(slide: Slide, story: Story, ctx: StoryTextContext): Sl
         sub: lead === undefined ? '' : t(`lookBack.otherWay.sub.${value}`, monthsOf(lead.first.month, lead.last.month, story, ctx)),
         headline: t('lookBack.otherWay.headline'),
         body: slide.items.map((item) => otherWayItem(item, story, ctx)).join(' '),
-        footnote: t('lookBack.otherWay.footnote'),
+        footnote: slide.items.length > 2 ? null : t('lookBack.otherWay.footnote'),
       });
     }
     case 'run': {

@@ -152,10 +152,17 @@ describe('slide text in English', () => {
     expect(slideText(slide, full, contextOf('en'))).toMatchObject({ number: '−30', unit: 'min', sub: 'sleep a night, February to November', body: 'Sleep fell by 30 min a night. Training fell by 30 min a day.' });
   });
 
+  it('drops the other-way footnote when three or more values went the other way', () => {
+    const month = (n: number, value: number) => ({ month: n, value, count: 28, source: 'band' as const });
+    const items = ['restingHr', 'sleep', 'steps'] as const;
+    const slide: Slide = { kind: 'otherWay', items: items.map((value) => ({ value, first: month(1, 100), last: month(12, 90) })), months: [] };
+    expect(slideText(slide, full, contextOf('en')).footnote).toBeNull();
+  });
+
   it('counts the longest run of measured days', () => {
-    expect(textOf(full, 'run')).toMatchObject({ kicker: 'Wear', number: '96', sub: 'days in a row, your longest run', headline: '96 days without a gap.', body: 'From 2 June to 5 September the band recorded on every one of those days.', footnote: 'A day counts when the band recorded heart rate or sleep that day.' });
+    expect(textOf(full, 'run')).toMatchObject({ kicker: 'Wear', number: '96', sub: 'days in a row, longest run', headline: '96 days without a gap.', body: 'From 2 June to 5 September the band recorded on every one of those days.', footnote: 'A day counts when the band recorded heart rate or sleep that day.' });
     const run = (source: 'both' | 'imported'): Slide => ({ kind: 'run', days: 20, first: '2026-06-02', last: '2026-06-21', source });
-    expect(slideText(run('both'), full, contextOf('en'))).toMatchObject({ body: 'From 2 June to 21 June every one of those days was measured.', footnote: 'A day counts when the band recorded heart rate or sleep that day, or your imported history has a day or a night for it.' });
+    expect(slideText(run('both'), full, contextOf('en'))).toMatchObject({ body: 'From 2 June to 21 June every one of those days was measured.', footnote: 'A day counts when the band recorded heart rate or sleep, or your imported history has it.' });
   });
 
   it('spells the number of records and ends the list on the earlier year', () => {
@@ -202,7 +209,7 @@ describe('slide text in English', () => {
     const sleep: Slide = { kind: 'compare', earlier: 2025, earlierSource: 'band', rows: [{ value: 'sleep', earlier: 25_200, current: 26_100 }], left: [] };
     expect(slideText(sleep, full, contextOf('en'))).toMatchObject({ number: '+15', unit: 'min', sub: 'more sleep a night than 2025', headline: 'More sleep than 2025.' });
     const heart: Slide = { kind: 'compare', earlier: 2025, earlierSource: 'band', rows: [{ value: 'restingHr', earlier: 57, current: 55 }], left: [] };
-    expect(slideText(heart, full, contextOf('en'))).toMatchObject({ number: '−2', unit: 'bpm', sub: 'lower resting heart rate than 2025', headline: 'A lower resting heart rate than 2025.' });
+    expect(slideText(heart, full, contextOf('en'))).toMatchObject({ number: '−2', unit: 'bpm', sub: 'lower resting heart rate than 2025', headline: 'Lower resting heart rate.' });
   });
 
   it('shows the three compare rows with the years as columns', () => {

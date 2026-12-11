@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
 import type { Language } from '@/data/types';
@@ -6,8 +6,15 @@ import { DIAL_PALETTE, MonthDials, RUN_DIAL_PALETTE } from '@/ui/lookBack/MonthD
 import { KindBar, StoryBars, StoryDots, StoryLine, chartPalette } from '@/ui/lookBack/StoryCharts';
 import { darkColors } from '@/ui/theme';
 
-import { fullStory, shortStory } from './support/lookBackStories';
+import { StorySlide } from '@/ui/lookBack/StorySlide';
+
+import { FULL_SLIDES, SHORT_SLIDES, fullStory, shortStory } from './support/lookBackStories';
 import { withAppData } from './support/appData';
+
+const mockPush = jest.fn();
+
+jest.mock('expo-router', () => ({ router: { push: (href: string) => mockPush(href) } }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 24, left: 0, right: 0 }) }));
 
 async function renderDials(story = fullStory(), variant: 'plain' | 'run' = 'plain', language: Language = 'en') {
   const palette = variant === 'run' ? RUN_DIAL_PALETTE : DIAL_PALETTE;
@@ -153,5 +160,119 @@ describe('story charts', () => {
     expect(screen.getByTestId('story-kind-0')).toHaveStyle({ flexGrow: 7_200 });
     expect(screen.getByTestId('story-kind-1')).toHaveStyle({ flexGrow: 3_600 });
     expect(screen.getByLabelText('Time per kind')).toBeOnTheScreen();
+  });
+});
+
+describe('story slide', () => {
+  const noop = (): void => undefined;
+
+  async function renderSlide(kind: string, short = false, language: Language = 'en', onClose = noop, onRestart = noop) {
+    const story = short ? shortStory() : fullStory();
+    const slide = story.slides.find((s) => s.kind === kind);
+    if (slide === undefined) throw new Error(`no ${kind}`);
+    await render(withAppData(<StorySlide slide={slide} story={story} index={2} count={story.slides.length} onClose={onClose} onRestart={onRestart} />, language));
+  }
+
+  it.each([...FULL_SLIDES.map((s) => [s.kind, false] as const), ...SHORT_SLIDES.filter((s) => !FULL_SLIDES.some((f) => f.kind === s.kind)).map((s) => [s.kind, true] as const)])('draws the %s slide', async (kind, short) => {
+    await renderSlide(kind, short);
+    expect(screen.getByTestId('story-headline')).toBeOnTheScreen();
+    expect(screen.getByTestId('story-number')).toBeOnTheScreen();
+    expect(screen.getByTestId('story-visual')).toBeOnTheScreen();
+  });
+
+  it('shows the kicker, number, sub and sheet text of the sleep slide', async () => {
+    await renderSlide('sleep');
+    expect(screen.getByTestId('story-kicker')).toHaveTextContent('Sleep');
+    expect(screen.getByTestId('story-number')).toHaveTextContent('2,390');
+    expect(screen.getByTestId('story-sub')).toHaveTextContent('hours asleep');
+    expect(screen.getByTestId('story-headline')).toHaveTextContent('About seven hours a night.');
+    expect(screen.getByTestId('story-body')).toHaveTextContent('Your average night was 7 h 10. April was your longest month.');
+    expect(screen.getByTestId('story-footnote')).toHaveTextContent('From 334 nights. Naps are not counted here.');
+  });
+
+  it('keeps the big number at 112 and off the system text size', async () => {
+    await renderSlide('sleep');
+    const number = screen.getByTestId('story-number');
+    expect(number).toHaveStyle({ fontSize: 112 });
+    expect(number).toHaveProp('maxFontSizeMultiplier', 1);
+  });
+
+  it('is always dark', async () => {
+    await renderSlide('sleep');
+    expect(screen.getByTestId('story-number')).toHaveStyle({ color: darkColors.text });
+    expect(screen.getByTestId('story-body')).toHaveStyle({ color: darkColors.textSoft });
+    expect(screen.getByTestId('story-slide-sleep')).toHaveStyle({ backgroundColor: darkColors.background });
+  });
+
+  it('says where it is in the story', async () => {
+    await renderSlide('sleep');
+    expect(screen.getByLabelText('Slide 3 of 12')).toBeOnTheScreen();
+  });
+
+  it('describes its picture in words', async () => {
+    await renderSlide('sleep');
+    expect(screen.getByLabelText('Average sleep for each month. The longest was April, at 7:34.')).toBeOnTheScreen();
+  });
+
+  it('closes from the cross', async () => {
+    const onClose = jest.fn();
+    await renderSlide('sleep', false, 'en', onClose);
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no buttons below an ordinary slide', async () => {
+    await renderSlide('sleep');
+    expect(screen.queryByTestId('story-again')).toBeNull();
+    expect(screen.queryByTestId('story-done')).toBeNull();
+  });
+
+  it('opens the day of a record from its row', async () => {
+    mockPush.mockClear();
+    await renderSlide('records');
+    expect(screen.getByText('Longest ride')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('story-record-0'));
+    expect(mockPush).toHaveBeenCalledWith('/day/2026-08-14');
+  });
+
+  it('lists the training kinds with floored hours', async () => {
+    await renderSlide('training');
+    expect(screen.getByText('71 h')).toBeOnTheScreen();
+    expect(screen.getByText('Padel')).toBeOnTheScreen();
+  });
+
+  it('shows the compare table with both years', async () => {
+    await renderSlide('compare');
+    expect(screen.getByText('2025')).toBeOnTheScreen();
+    expect(screen.getByTestId('story-table-0-earlier')).toHaveTextContent('2:57');
+    expect(screen.getByTestId('story-table-0-current')).toHaveTextContent('4:04');
+  });
+
+  it('shows the weekly table of a short story', async () => {
+    await renderSlide('weeks', true);
+    expect(screen.getByText('Week 1')).toBeOnTheScreen();
+    expect(screen.getByTestId('story-table-2-current')).toHaveTextContent('6,400');
+  });
+
+  it('writes the slide in Dutch', async () => {
+    await renderSlide('opening', false, 'nl');
+    expect(screen.getByTestId('story-headline')).toHaveTextContent('Jouw jaar, gemeten.');
+    expect(screen.getByLabelText('Dia 3 van 12')).toBeOnTheScreen();
+  });
+
+  it('draws the run slide with the run dials', async () => {
+    await renderSlide('run');
+    expect(screen.getAllByTestId('story-dials-7-run')).toHaveLength(31);
+  });
+
+  it('offers watch again and done on the close slide', async () => {
+    const onClose = jest.fn();
+    const onRestart = jest.fn();
+    await renderSlide('close', false, 'en', onClose, onRestart);
+    fireEvent.press(screen.getByText('Watch again'));
+    fireEvent.press(screen.getByText('Done'));
+    expect(onRestart).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('story-number')).toHaveTextContent('2026');
   });
 });

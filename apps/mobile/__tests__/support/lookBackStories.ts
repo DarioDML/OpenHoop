@@ -16,7 +16,7 @@ function ramp(from: number, to: number, count: number): number[] {
 
 export const FULL_SLIDES: readonly Slide[] = [
   { kind: 'opening', measured: 341, periodDays: 365, source: 'band' },
-  { kind: 'sleep', totalS: 2_390 * HOUR + 1_800, nights: 334, meanS: 25_800, months: ramp(25_000, 26_500, 12), longestMonth: 4 },
+  { kind: 'sleep', totalS: 2_390 * HOUR + 1_800, nights: 334, meanS: 25_800, months: [25_800, 25_800, 25_800, 27_240, 25_800, 25_800, 25_800, 25_800, 25_800, 25_800, 25_800, 25_800], longestMonth: 4 },
   {
     kind: 'bedtime',
     medianMin: 1_410,

@@ -3,10 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { MonthDial } from '@/data/lookBack/types';
-import type { Language } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
-import { monthShort } from '@/ui/readiness/format';
+import { DIAL_LABEL_GAP, DIAL_LEGEND_GAP, DIAL_ROW_GAP } from './storyFit';
+import { monthShortLabel } from './storyText';
 import { Num } from '@/ui/Num';
 import { monthName } from '@/ui/load/trendText';
 import { darkColors } from '@/ui/theme';
@@ -44,7 +44,6 @@ const GAP_DEG = 2;
 const DIM = 0.55;
 const MUTED = 0.6;
 const PER_ROW = 6;
-const ROW_GAP = 8;
 
 function point(centre: number, radius: number, degrees: number): string {
   const rad = (degrees * Math.PI) / 180;
@@ -71,11 +70,6 @@ function marksOf(dial: MonthDial, alignEnd: boolean, showRun: boolean): Mark[] {
     const kind: MarkKind = gaps.has(day) ? 'gap' : run.has(day) ? 'run' : 'day';
     return { day, kind, trimStart: gaps.has(day - 1), trimEnd: gaps.has(day + 1) };
   });
-}
-
-function monthLabel(month: number, language: Language): string {
-  const text = monthShort(`2000-${month.toString().padStart(2, '0')}-01`, language);
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 interface DialProps {
@@ -148,7 +142,7 @@ export function MonthDials({ dials, palette, variant, size, testID }: Props): Re
         {legend}
       </AppText>
       {rows.map((row, rowIndex) => (
-        <View key={rowIndex} style={[styles.row, rowIndex > 0 ? { marginTop: ROW_GAP } : null]}>
+        <View key={rowIndex} style={[styles.row, rowIndex > 0 ? { marginTop: DIAL_ROW_GAP } : null]}>
           {row.map((dial, index) => (
             <Dial
               key={dial.month}
@@ -158,7 +152,7 @@ export function MonthDials({ dials, palette, variant, size, testID }: Props): Re
               variant={variant}
               size={size}
               testID={testID}
-              label={monthLabel(dial.month, language)}
+              label={monthShortLabel(dial.month, language)}
             />
           ))}
         </View>
@@ -168,9 +162,9 @@ export function MonthDials({ dials, palette, variant, size, testID }: Props): Re
 }
 
 const styles = StyleSheet.create({
-  legend: { marginBottom: 8 },
+  legend: { marginBottom: DIAL_LEGEND_GAP },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   cell: { alignItems: 'center' },
   centre: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
-  month: { marginTop: 2, textAlign: 'center' },
+  month: { marginTop: DIAL_LABEL_GAP, textAlign: 'center' },
 });
