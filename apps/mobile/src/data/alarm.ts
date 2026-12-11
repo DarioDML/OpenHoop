@@ -172,9 +172,16 @@ export function planOverrides(plan: AlarmPlan, overrides: readonly WakeOverride[
   return [...overrides.filter((o) => o.date !== plan.skip), { date: plan.skip, minutes: null }];
 }
 
+/** The next ring still to come; a ring the band already gave early this morning counts as done. */
+function dueWake(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[], armed: ArmedAlarm | null): number {
+  const wakeAt = nextWakeAt(plan.minutes, now, plan.days, overrides);
+  const rang = armed !== null && armed.wakeAt > now.getTime() / 1000 ? armed.rangEarlyAt : null;
+  return rang !== null && rang <= wakeAt && wakeAt - rang < SAME_MORNING_S ? followingWakeAt(plan.minutes, wakeAt, plan.days, overrides) : wakeAt;
+}
+
 /** The next ring, with the plan's skip applied. */
-export function nextRing(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): AlarmWake {
-  const wakeAt = nextWakeAt(plan.minutes, now, plan.days, planOverrides(plan, overrides));
+export function nextRing(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = [], armed: ArmedAlarm | null = null): AlarmWake {
+  const wakeAt = dueWake(plan, now, planOverrides(plan, overrides), armed);
   return { wakeAt, minutes: localMinutes(wakeAt) };
 }
 
@@ -189,8 +196,8 @@ export function activeSkip(plan: AlarmPlan, now: Date, overrides: readonly WakeO
 }
 
 /** The plan with its next ring skipped; the weekly days stay as they are. */
-export function skipNext(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): AlarmPlan {
-  return { ...plan, skip: localDate(new Date(nextRing({ ...plan, skip: null }, now, overrides).wakeAt * 1000)) };
+export function skipNext(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = [], armed: ArmedAlarm | null = null): AlarmPlan {
+  return { ...plan, skip: localDate(new Date(nextRing({ ...plan, skip: null }, now, overrides, armed).wakeAt * 1000)) };
 }
 
 export function comingAlarmWake(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): AlarmWake | null {
@@ -207,11 +214,8 @@ export function alarmTask(plan: AlarmPlan, armed: ArmedAlarm | null, now: Date, 
   const nowS = now.getTime() / 1000;
   const live = armed !== null && armed.wakeAt > nowS ? armed : null;
   if (!plan.enabled) return live === null ? { kind: 'none' } : { kind: 'cancel' };
-  const wakeAt = nextWakeAt(plan.minutes, now, plan.days, overrides);
-  if (live !== null && live.confirmed && scheduledAt(live.wakeAt, plan.minutes, plan.days, overrides)) {
-    if (live.wakeAt <= wakeAt) return { kind: 'none' };
-    if (live.rangEarlyAt !== null && live.wakeAt === followingWakeAt(plan.minutes, wakeAt, plan.days, overrides)) return { kind: 'none' };
-  }
+  const wakeAt = dueWake(plan, now, overrides, live);
+  if (live !== null && live.confirmed && live.wakeAt <= wakeAt && scheduledAt(live.wakeAt, plan.minutes, plan.days, overrides)) return { kind: 'none' };
   return { kind: 'arm', wakeAt };
 }
 

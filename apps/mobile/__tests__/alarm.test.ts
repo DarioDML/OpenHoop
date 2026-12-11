@@ -220,6 +220,17 @@ describe('skipping one ring', () => {
     expect(activeSkip(skipped, thursdayEvening, overrides)).toBe(unix(local(27, 5, 30)));
   });
 
+  it('skips the ring the band now holds after an early smart ring', () => {
+    const smart: AlarmPlan = { ...PLAN, mode: 'goal' };
+    const rangAt = local(27, 6, 40);
+    const armed = { wakeAt: unix(local(28, 7, 0)), armedAt: unix(rangAt), confirmed: true, rangEarlyAt: unix(rangAt) };
+    const now = local(27, 6, 45);
+    expect(nextRing(smart, now, [], armed).wakeAt).toBe(unix(local(28, 7, 0)));
+    const skipped = skipNext(smart, now, [], armed);
+    expect(skipped.skip).toBe('2026-11-28');
+    expect(alarmTask(skipped, armed, now)).toEqual({ kind: 'arm', wakeAt: unix(local(29, 7, 0)) });
+  });
+
   it('lets the planner fall back to the usual wake time for the skipped morning', () => {
     expect(comingAlarmWake(skipNext(PLAN, thursdayEvening), thursdayEvening)).toBeNull();
   });

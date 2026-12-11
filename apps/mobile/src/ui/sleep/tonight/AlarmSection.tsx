@@ -147,7 +147,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const plainWake = nextWakeAt(draft.minutes, nowDate, draft.days);
   const shiftedWake = overrides.length === 0 ? plainWake : nextWakeAt(draft.minutes, nowDate, draft.days, overrides);
   const skipped = alarm.plan.enabled ? activeSkip(alarm.plan, nowDate, overrides) : null;
-  const upcoming = alarm.plan.enabled && skipped === null ? nextRing(alarm.plan, nowDate, overrides).wakeAt : null;
+  const upcoming = alarm.plan.enabled && skipped === null ? nextRing(alarm.plan, nowDate, overrides, alarm.armed).wakeAt : null;
 
   const setMode = (next: AlarmMode): void => setDraft((plan) => ({ ...plan, mode: next }));
   const setWindow = (value: WindowChoice): void =>
@@ -359,7 +359,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
               variant="tertiary"
               compact
               disabled={busy}
-              onPress={() => void saveSkip(skipNext(alarm.plan, nowDate, overrides))}
+              onPress={() => void saveSkip(skipNext(alarm.plan, nowDate, overrides, alarm.armed))}
               testID="alarm-skip-next"
               style={{ alignSelf: 'flex-start' }}
             />
