@@ -1,8 +1,8 @@
 import type { StrengthSession } from '@openhoop/core';
 
-import { addDays, weekStart } from '../derived';
+import { addDays, mean, weekStart } from '../derived';
 import { sessionTotals } from '../strength';
-import { dayCount, meanOf } from './periods';
+import { dayCount } from './periods';
 import { kindTimes } from './slides';
 import { LOOK_BACK, type Slide, type StorySession, type StoryDay, type StorySource, type WeekValues } from './types';
 
@@ -21,18 +21,16 @@ export function nightsSlide(days: readonly StoryDay[], firstDay: string, lastDay
     if (night.asleepS > longest.asleepS) longest = night;
     if (night.asleepS < shortest.asleepS) shortest = night;
   }
+  const meanS = mean(slept.map((n) => n.asleepS));
+  if (meanS === null) return null;
   return {
     kind: 'nights',
-    meanS: meanOf(slept.map((n) => n.asleepS)),
+    meanS,
     nights,
     longest,
     shortest,
     missing: nights.filter((n) => n.asleepS === null).map((n) => n.day),
   };
-}
-
-function averageOf(values: readonly number[]): number | null {
-  return values.length === 0 ? null : meanOf(values);
 }
 
 export function weeksSlide(days: readonly StoryDay[], firstDay: string, lastDay: string): Slide | null {
@@ -46,13 +44,13 @@ export function weeksSlide(days: readonly StoryDay[], firstDay: string, lastDay:
   const first = weeks[0];
   const latest = weeks[weeks.length - 1];
   if (first === undefined || latest === undefined || first[0] === latest[0]) return null;
-  const mean = (members: readonly StoryDay[], pick: (d: StoryDay) => number | null, source: StorySource | null): number | null =>
-    averageOf(members.filter((d) => source === null || d.source === source).flatMap((d) => pick(d) ?? []));
+  const weekMean = (members: readonly StoryDay[], pick: (d: StoryDay) => number | null, source: StorySource | null): number | null =>
+    mean(members.filter((d) => source === null || d.source === source).flatMap((d) => pick(d) ?? []));
   const sources: StorySource[] = ['band', 'imported'];
   const pair = (pick: (d: StoryDay) => number | null): [number | null, number | null] => {
     for (const source of sources) {
-      const one = mean(first[1], pick, source);
-      const two = mean(latest[1], pick, source);
+      const one = weekMean(first[1], pick, source);
+      const two = weekMean(latest[1], pick, source);
       if (one !== null && two !== null) return [one, two];
     }
     return [null, null];
@@ -64,7 +62,7 @@ export function weeksSlide(days: readonly StoryDay[], firstDay: string, lastDay:
     index: (dayCount(first[0], start) - 1) / 7 + 1,
     sleepS,
     restingHr,
-    steps: mean(members, (d) => d.steps, null),
+    steps: weekMean(members, (d) => d.steps, null),
   });
   return { kind: 'weeks', first: row(first[0], first[1], sleepFirst, hrFirst), latest: row(latest[0], latest[1], sleepLatest, hrLatest) };
 }

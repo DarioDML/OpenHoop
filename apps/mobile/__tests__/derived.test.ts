@@ -49,7 +49,8 @@ describe('calendar helpers', () => {
   });
 
   it('counts a day as worn with heart rate or a night', () => {
-    const base = days[5] as DayRecord;
+    const base = days[5];
+    if (base === undefined) throw new Error('no fixture day');
     const at = (avg: number | null, asleepS: number | null): DayRecord => ({ ...base, heartRate: { ...base.heartRate, avg }, sleep: { ...base.sleep, asleepS } });
     expect(wornDay(at(null, null))).toBe(false);
     expect(wornDay(at(61, null))).toBe(true);

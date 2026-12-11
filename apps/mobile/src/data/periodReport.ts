@@ -82,14 +82,18 @@ export interface BedPoint {
   minutesFromNoon: number;
 }
 
+export function minutesFromNoon(onset: number, tzOffsetS: number): number {
+  const localSeconds = (((onset + tzOffsetS) % 86_400) + 86_400) % 86_400;
+  const localMinutes = Math.floor(localSeconds / 60);
+  return (localMinutes - 720 + 1440) % 1440;
+}
+
 export function bedtimePoints(days: readonly DayRecord[]): BedPoint[] {
   const out: BedPoint[] = [];
   for (const d of days) {
     const period = mainPeriod(d);
     if (period === null) continue;
-    const localSeconds = (((period.onset + d.tzOffsetS) % 86_400) + 86_400) % 86_400;
-    const localMinutes = Math.floor(localSeconds / 60);
-    out.push({ day: d.day, minutesFromNoon: (localMinutes - 720 + 1440) % 1440 });
+    out.push({ day: d.day, minutesFromNoon: minutesFromNoon(period.onset, d.tzOffsetS) });
   }
   return out;
 }

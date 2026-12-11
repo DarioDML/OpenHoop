@@ -1,3 +1,4 @@
+import { mean } from '../derived';
 import type { MonthDial, MonthValue, StoryDay, StorySource } from './types';
 
 const DAY_MS = 86_400_000;
@@ -55,10 +56,6 @@ export function monthDials(days: readonly StoryDay[], year: number, firstDay: st
   });
 }
 
-export function meanOf(values: readonly number[]): number {
-  return values.reduce((sum, v) => sum + v, 0) / values.length;
-}
-
 export function medianOf(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
@@ -81,7 +78,7 @@ export function monthlyValues(days: readonly StoryDay[], pick: (d: StoryDay) => 
 }
 
 export function monthlyMeans(days: readonly StoryDay[], pick: (d: StoryDay) => number | null): Array<number | null> {
-  return monthlyValues(days, pick).map((values) => (values.length === 0 ? null : meanOf(values)));
+  return monthlyValues(days, pick).map((values) => mean(values));
 }
 
 export interface FirstLast {
@@ -94,7 +91,7 @@ export function firstLastMonths(
   days: readonly StoryDay[],
   pick: (d: StoryDay) => number | null,
   minCount: number,
-  aggregate: (values: readonly number[]) => number = meanOf,
+  aggregate: (values: readonly number[]) => number | null = mean,
 ): FirstLast | null {
   const sources: StorySource[] = ['band', 'imported'];
   for (const source of sources) {

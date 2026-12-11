@@ -1,10 +1,10 @@
 import type { MuscleGroup, StrengthSession } from '@openhoop/core';
 
 import { ACTIVITY_TYPES, type ActivityType } from '../activityDerived';
-import { stdev, weekStart } from '../derived';
+import { mean, stdev, weekStart } from '../derived';
 import { clockFromNoon } from '../periodReport';
 import { MUSCLE_GROUPS, sessionTotals, workingSets } from '../strength';
-import { dayCount, firstLastMonths, meanOf, medianOf, monthOfDay, monthlyMeans, yearPeriod } from './periods';
+import { dayCount, firstLastMonths, medianOf, monthOfDay, monthlyMeans, yearPeriod } from './periods';
 import { LOOK_BACK, type CompareValue, type KindTime, type LookBackInput, type MonthValue, type OtherWayValue, type Slide, type SourceMix, type StoryDay, type StorySession } from './types';
 
 export function sourceMix(days: readonly StoryDay[]): SourceMix {
@@ -119,12 +119,13 @@ export function loadSlide(days: readonly StoryDay[]): Slide | null {
   }
   const weeks: Array<{ start: string; mean: number }> = [];
   for (const [start, loads] of [...byWeek.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    if (loads.length >= LOOK_BACK.minWeekDays) weeks.push({ start, mean: meanOf(loads) });
+    const average = mean(loads);
+    if (average !== null && loads.length >= LOOK_BACK.minWeekDays) weeks.push({ start, mean: average });
   }
   const best = weeks.reduce<{ start: string; mean: number } | null>((top, week) => (top === null || week.mean > top.mean ? week : top), null);
-  if (best === null) return null;
-  const yearLoads = days.flatMap((d) => (d.load === null ? [] : [d.load]));
-  return { kind: 'load', weekStart: best.start, weekMean: best.mean, yearMean: meanOf(yearLoads), weeks };
+  const yearMean = mean(days.map((d) => d.load));
+  if (best === null || yearMean === null) return null;
+  return { kind: 'load', weekStart: best.start, weekMean: best.mean, yearMean, weeks };
 }
 
 export function hrvSlide(days: readonly StoryDay[]): Slide | null {
@@ -206,10 +207,9 @@ export function compareSlide(input: LookBackInput, year: number, today: string):
   };
   const DAYS_PER_WEEK = 7;
   const trained = (values: YearValues): number | null => (values.trainingS > 0 && values.measured.length > 0 ? (values.trainingS / values.measured.length) * DAYS_PER_WEEK : null);
-  const average = (values: readonly number[]): number | null => (values.length === 0 ? null : meanOf(values));
   consider('trainingWeek', trained(current), trained(earlier), earlier.measured.length);
-  consider('sleep', average(current.sleep), average(earlier.sleep), earlier.sleep.length);
-  consider('restingHr', average(current.restingHr), average(earlier.restingHr), earlier.restingHr.length);
+  consider('sleep', mean(current.sleep), mean(earlier.sleep), earlier.sleep.length);
+  consider('restingHr', mean(current.restingHr), mean(earlier.restingHr), earlier.restingHr.length);
   if (strengthSlide(input.strength, year) !== null && strengthSlide(input.strength, before) === null) left.push('strengthSets');
   if (enough(current.steps) && !enough(earlier.steps)) left.push('steps');
   if (rows.length === 0) return null;

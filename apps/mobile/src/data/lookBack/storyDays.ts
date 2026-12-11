@@ -4,22 +4,12 @@ import { unixToIsoDate } from '@/lib/dates';
 
 import { mergeSteps } from '../activityDerived';
 import { wornDay } from '../derived';
-import { bedtimePoints } from '../periodReport';
+import { bedtimePoints, minutesFromNoon } from '../periodReport';
 import { CYCLE_DAY_SHIFT_S, type LookBackSources, type StoryDay } from './types';
 
 interface ImportedDay {
   sleep: VendorSleep | null;
   cycle: VendorCycle | null;
-  nap: boolean;
-}
-
-const MINUTES_PER_DAY = 1440;
-const NOON_MIN = 720;
-
-function bedFromNoon(onset: number, tzOffsetS: number): number {
-  const localSeconds = (((onset + tzOffsetS) % 86_400) + 86_400) % 86_400;
-  const localMinutes = Math.floor(localSeconds / 60);
-  return (localMinutes - NOON_MIN + MINUTES_PER_DAY) % MINUTES_PER_DAY;
 }
 
 function importedByDay(sources: LookBackSources): Map<string, ImportedDay> {
@@ -27,16 +17,13 @@ function importedByDay(sources: LookBackSources): Map<string, ImportedDay> {
   const entry = (day: string): ImportedDay => {
     const found = byDay.get(day);
     if (found !== undefined) return found;
-    const created: ImportedDay = { sleep: null, cycle: null, nap: false };
+    const created: ImportedDay = { sleep: null, cycle: null };
     byDay.set(day, created);
     return created;
   };
   for (const sleep of sources.vendor.sleeps) {
     const target = entry(unixToIsoDate(sleep.wake, sleep.tzOffsetS));
-    if (sleep.nap) {
-      target.nap = true;
-      continue;
-    }
+    if (sleep.nap) continue;
     if (target.sleep === null || (sleep.asleepMin ?? 0) > (target.sleep.asleepMin ?? 0)) target.sleep = sleep;
   }
   const cycles = [...sources.vendor.cycles].sort((a, b) => a.startT - b.startT);
@@ -81,7 +68,7 @@ export function mergeStoryDays(sources: LookBackSources): StoryDay[] {
         source: 'imported',
         measured: sleep !== null || cycle !== null,
         asleepS: asleepMin === null ? null : asleepMin * 60,
-        bedFromNoonMin: sleep === null ? null : bedFromNoon(sleep.onset, sleep.tzOffsetS),
+        bedFromNoonMin: sleep === null ? null : minutesFromNoon(sleep.onset, sleep.tzOffsetS),
         hrvMs: cycle?.hrvMs ?? null,
         restingHr: cycle?.restingHr ?? null,
         load,

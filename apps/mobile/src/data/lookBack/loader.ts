@@ -5,20 +5,20 @@ import type { LookBackInput, LookBackSources } from './types';
 
 type RouteReader = (id: number) => Promise<RoutePoint[]>;
 
-const routeDistances = new Map<string, number | null>();
+const routeDistances = new Map<number, { updatedAt: number; distance: number | null }>();
 let cached: { sources: LookBackSources; promise: Promise<LookBackInput> } | null = null;
 
 async function distancesOf(sources: LookBackSources, routeFor: RouteReader): Promise<Map<number, number>> {
   const distances = new Map<number, number>();
   for (const row of sources.activities) {
     if (row.deletedAt !== null) continue;
-    const key = `${row.id}:${row.updatedAt}`;
-    let distance = routeDistances.get(key);
+    const known = routeDistances.get(row.id);
+    let distance = known !== undefined && known.updatedAt === row.updatedAt ? known.distance : undefined;
     if (distance === undefined) {
       try {
         const points = await routeFor(row.id);
         distance = points.length === 0 ? null : routeStats(points).distanceM;
-        routeDistances.set(key, distance);
+        routeDistances.set(row.id, { updatedAt: row.updatedAt, distance });
       } catch {
         distance = null;
       }

@@ -14,17 +14,22 @@ export interface MeasuredRun {
 
 export function longestMeasuredRun(days: readonly StoryDay[], year: number): MeasuredRun | null {
   const measured = days.filter((d) => d.measured && d.day.startsWith(`${year}-`)).sort((a, b) => a.day.localeCompare(b.day));
-  let best: StoryDay[] = [];
-  let current: StoryDay[] = [];
-  for (const day of measured) {
-    const previous = current[current.length - 1];
-    current = previous !== undefined && addDays(previous.day, 1) === day.day ? [...current, day] : [day];
-    if (current.length > best.length) best = current;
-  }
-  const first = best[0];
-  const last = best[best.length - 1];
-  if (first === undefined || last === undefined || best.length < LOOK_BACK.minRunDays) return null;
-  return { days: best.length, first: first.day, last: last.day, source: sourceMix(best) };
+  let bestStart = 0;
+  let bestLength = 0;
+  let start = 0;
+  measured.forEach((day, index) => {
+    const previous = measured[index - 1];
+    if (previous === undefined || addDays(previous.day, 1) !== day.day) start = index;
+    if (index - start + 1 > bestLength) {
+      bestStart = start;
+      bestLength = index - start + 1;
+    }
+  });
+  const run = measured.slice(bestStart, bestStart + bestLength);
+  const first = run[0];
+  const last = run[run.length - 1];
+  if (first === undefined || last === undefined || run.length < LOOK_BACK.minRunDays) return null;
+  return { days: run.length, first: first.day, last: last.day, source: sourceMix(run) };
 }
 
 export function runSlide(run: MeasuredRun | null): Slide | null {
