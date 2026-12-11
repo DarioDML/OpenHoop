@@ -58,11 +58,18 @@ describe('which story and its month dials', () => {
     expect(story?.slides[0]).toMatchObject({ kind: 'opening', source: 'both' });
   });
 
-  it('lists the years with a measured day, newest first, up to today', () => {
-    const input = inputOf({ days: bandDays('2025-12-20', '2026-03-05') });
+  it('lists the years with a story, newest first, up to today', () => {
+    const input = inputOf({ days: bandDays('2025-12-01', '2026-03-05') });
     expect(storyYears(input, '2026-12-31')).toEqual([2026, 2025]);
-    expect(storyYears(input, '2026-01-05')).toEqual([2026, 2025]);
+    expect(storyYears(input, '2026-01-05')).toEqual([2025]);
     expect(storyYears(input, '2025-12-25')).toEqual([2025]);
+  });
+
+  it('lists only years with enough measured days for a story', () => {
+    const thin = inputOf({ days: [...bandDays('2025-06-01', '2025-06-13'), ...bandDays('2026-06-01', '2026-06-14')] });
+    expect(storyYears(thin, '2026-12-31')).toEqual([2026]);
+    const enough = inputOf({ days: [...bandDays('2025-06-01', '2025-06-14'), ...bandDays('2026-06-01', '2026-06-14')] });
+    expect(storyYears(enough, '2026-12-31')).toEqual([2026, 2025]);
   });
 
   it('bounds the year at today or 31 December', () => {

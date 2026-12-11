@@ -53,11 +53,16 @@ export function storyFacts(slides: readonly Slide[]): ShareFact[] {
 }
 
 export function storyYears(input: LookBackInput, today: string): number[] {
-  const years = new Set<number>();
+  const counts = new Map<number, number>();
   for (const day of input.days) {
-    if (day.measured && day.day <= today) years.add(Number(day.day.slice(0, 4)));
+    if (!day.measured || day.day > today) continue;
+    const year = Number(day.day.slice(0, 4));
+    counts.set(year, (counts.get(year) ?? 0) + 1);
   }
-  return [...years].sort((a, b) => b - a);
+  return [...counts.entries()]
+    .filter(([, count]) => count >= LOOK_BACK.minStoryDays)
+    .map(([year]) => year)
+    .sort((a, b) => b - a);
 }
 
 export function buildYearStory(input: LookBackInput, year: number, today: string): Story | null {
