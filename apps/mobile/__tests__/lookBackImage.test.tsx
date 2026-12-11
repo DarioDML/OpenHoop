@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { PixelRatio, Platform, StyleSheet } from 'react-native';
 
 import ImageScreen from '@/app/you/looking-back/image';
 import { buildYearStory } from '@/data/lookBack/buildYearStory';
@@ -88,6 +88,7 @@ describe('image screen', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
   async function open(language: Language = 'en', name: string | null = null): Promise<void> {
@@ -115,9 +116,31 @@ describe('image screen', () => {
     kinds.forEach((kind, index) => expect([kind, isOn(kind)]).toEqual([kind, index < 3]));
     expect(screen.getByTestId('image-dials').props.value).toBe(true);
     expect(screen.getByTestId('image-dates').props.value).toBe(false);
-    expect(StyleSheet.flatten(screen.getByTestId('year-image').props.style)).toMatchObject(IMAGE_VIEW.story);
+    expect(StyleSheet.flatten(screen.getByTestId('year-image-preview').props.style)).toMatchObject(IMAGE_VIEW.story);
     expect(screen.getByTestId('year-image-dials')).toBeTruthy();
     expect(screen.queryByTestId('year-image-dates')).toBeNull();
+  });
+
+  it('lays the captured view out at its true pixels and shows it scaled down in a clipped wrapper', async () => {
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(3);
+    await open();
+    expect(StyleSheet.flatten(screen.getByTestId('year-image').props.style)).toMatchObject({ width: 360, height: 640 });
+    const wrapper = StyleSheet.flatten(screen.getByTestId('year-image-preview').props.style);
+    expect(wrapper).toMatchObject({ width: 252, height: 448, overflow: 'hidden' });
+    const scaler = StyleSheet.flatten(screen.getByTestId('year-image-scaler').props.style);
+    expect(scaler.transform).toEqual([{ scale: 252 / 360 }]);
+    expect(scaler).toMatchObject({ width: 360, height: 640, left: -(360 - 252) / 2, top: -(640 - 448) / 2 });
+    expect(StyleSheet.flatten(screen.getByTestId('year-image').props.style).transform).toBeUndefined();
+    await fireEvent.press(screen.getByText('Square'));
+    expect(StyleSheet.flatten(screen.getByTestId('year-image').props.style)).toMatchObject({ width: 360, height: 360 });
+    expect(StyleSheet.flatten(screen.getByTestId('year-image-preview').props.style)).toMatchObject({ width: 280, height: 280 });
+  });
+
+  it('follows the pixel ratio of the phone', async () => {
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(2.625);
+    await open();
+    expect(StyleSheet.flatten(screen.getByTestId('year-image').props.style)).toMatchObject({ width: 1080 / 2.625, height: 1920 / 2.625 });
+    expect(StyleSheet.flatten(screen.getByTestId('year-image-scaler').props.style).transform).toEqual([{ scale: 252 / (1080 / 2.625) }]);
   });
 
   it('refuses a fourth fact and keeps the order when one is switched off and another on', async () => {
@@ -145,7 +168,7 @@ describe('image screen', () => {
     expect(mockSave).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByText('Square'));
-    expect(StyleSheet.flatten(screen.getByTestId('year-image').props.style)).toMatchObject(IMAGE_VIEW.square);
+    expect(StyleSheet.flatten(screen.getByTestId('year-image-preview').props.style)).toMatchObject(IMAGE_VIEW.square);
     await fireEvent.press(screen.getByTestId('image-save'));
     expect(await screen.findByText('Image saved.')).toBeOnTheScreen();
     const saved = mockSave.mock.calls[0];

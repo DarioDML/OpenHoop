@@ -1,7 +1,7 @@
 import type { ActivityRow } from '@openhoop/core';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createRef } from 'react';
-import { View } from 'react-native';
+import { PixelRatio, Platform, View } from 'react-native';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 
@@ -326,13 +326,30 @@ describe('capture size', () => {
     await render(<View ref={target} />);
   });
 
-  it('captures at the asked size when sharing and when saving', async () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('passes the pixels on Android, when sharing and when saving', async () => {
     const { Directory: PickedDirectory } = jest.requireMock<{ Directory: new (...parts: string[]) => object }>('expo-file-system');
     mockPick.mockResolvedValue(new PickedDirectory('content://downloads'));
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(3);
     await shareSnapshotImage(target, 'a.png', { width: 1080, height: 1920 });
     expect(mockCapture).toHaveBeenLastCalledWith(target.current, expect.objectContaining({ format: 'png', result: 'base64', width: 1080, height: 1920 }));
     await saveSnapshotImage(target, 'b.png', 'android', { width: 1080, height: 1080 });
     expect(mockCapture).toHaveBeenLastCalledWith(target.current, expect.objectContaining({ width: 1080, height: 1080 }));
+  });
+
+  it('passes points on iOS so the file has the asked pixels', async () => {
+    const { Directory: PickedDirectory } = jest.requireMock<{ Directory: new (...parts: string[]) => object }>('expo-file-system');
+    mockPick.mockResolvedValue(new PickedDirectory('content://downloads'));
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(3);
+    await shareSnapshotImage(target, 'a.png', { width: 1080, height: 1920 });
+    expect(mockCapture).toHaveBeenLastCalledWith(target.current, expect.objectContaining({ width: 360, height: 640 }));
+    await saveSnapshotImage(target, 'b.png', 'ios', { width: 1080, height: 1080 });
+    expect(mockCapture).toHaveBeenLastCalledWith(target.current, expect.objectContaining({ width: 360, height: 360 }));
   });
 
   it('adds no size when none is asked', async () => {

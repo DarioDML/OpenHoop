@@ -2,7 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import type { ComponentRef, RefObject } from 'react';
-import type { View } from 'react-native';
+import { PixelRatio, Platform, type View } from 'react-native';
 
 import { exportFolderName } from '@/lib/paths';
 
@@ -44,8 +44,11 @@ function isPickerCancel(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' && PICKER_CANCEL_CODES.has(error.code);
 }
 
-function captureOptions(size: ImageSize | undefined): { format: 'png'; result: 'base64'; width?: number; height?: number } {
-  return size === undefined ? { format: 'png', result: 'base64' } : { format: 'png', result: 'base64', width: size.width, height: size.height };
+function captureOptions(size: ImageSize | undefined, platform: 'android' | 'ios'): { format: 'png'; result: 'base64'; width?: number; height?: number } {
+  if (size === undefined) return { format: 'png', result: 'base64' };
+  // Android takes pixels; iOS takes points and multiplies by the screen scale
+  const scale = platform === 'ios' ? PixelRatio.get() : 1;
+  return { format: 'png', result: 'base64', width: size.width / scale, height: size.height / scale };
 }
 
 const IMAGE_NAME = 'openhoop-activity.png';
@@ -71,7 +74,7 @@ export async function shareSnapshotImage(target: RefObject<CardHandle | null>, f
   if (view === null) throw new ShareCaptureError();
   const folder = new Directory(Paths.cache, exportFolderName(new Date()));
   try {
-    const base64 = await captureRef(view, captureOptions(size));
+    const base64 = await captureRef(view, captureOptions(size, Platform.OS === 'ios' ? 'ios' : 'android'));
     folder.create({ intermediates: true, overwrite: true });
     const file = new File(folder, fileName);
     await file.write(decodeBase64(base64));
@@ -84,7 +87,7 @@ export async function shareSnapshotImage(target: RefObject<CardHandle | null>, f
 export async function saveSnapshotImage(target: RefObject<CardHandle | null>, fileName: string, platform: 'android' | 'ios', size?: ImageSize): Promise<SaveImageOutcome> {
   const view = target.current;
   if (view === null) throw new ShareCaptureError();
-  const base64 = await captureRef(view, captureOptions(size));
+  const base64 = await captureRef(view, captureOptions(size, platform));
   let folder: Directory;
   try {
     folder = await Directory.pickDirectoryAsync(platform === 'android' ? ANDROID_DOWNLOADS_URI : undefined);
