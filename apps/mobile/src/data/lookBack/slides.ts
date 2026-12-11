@@ -1,6 +1,10 @@
+import type { MuscleGroup, StrengthSession } from '@openhoop/core';
+
+import { ACTIVITY_TYPES, type ActivityType } from '../activityDerived';
 import { clockFromNoon } from '../periodReport';
-import { firstLastMonths, medianOf, monthlyMeans } from './periods';
-import { LOOK_BACK, type Slide, type SourceMix, type StoryDay } from './types';
+import { MUSCLE_GROUPS, sessionTotals, workingSets } from '../strength';
+import { firstLastMonths, medianOf, monthOfDay, monthlyMeans } from './periods';
+import { LOOK_BACK, type KindTime, type Slide, type SourceMix, type StoryDay, type StorySession } from './types';
 
 export function sourceMix(days: readonly StoryDay[]): SourceMix {
   const band = days.some((d) => d.source === 'band');
@@ -46,4 +50,61 @@ export function bedtimeSlide(days: readonly StoryDay[]): Slide | null {
   const moved = firstLastMonths(days, (d) => d.bedFromNoonMin, LOOK_BACK.minMonthNights, medianOf);
   const shift = moved === null ? null : { first: moved.first.month, last: moved.last.month, minutes: Math.round((moved.last.value - moved.first.value) / BED_ROUND_MIN) * BED_ROUND_MIN };
   return { kind: 'bedtime', medianMin, points, shift };
+}
+
+const TOP_KINDS = 3;
+
+function kindTimes(sessions: readonly StorySession[]): KindTime[] {
+  const seconds = new Map<ActivityType, number>();
+  for (const session of sessions) seconds.set(session.kind, (seconds.get(session.kind) ?? 0) + session.countedS);
+  const ranked = [...seconds.entries()].sort((a, b) => b[1] - a[1] || ACTIVITY_TYPES.indexOf(a[0]) - ACTIVITY_TYPES.indexOf(b[0]));
+  const top = ranked.slice(0, TOP_KINDS).map(([kind, s]): KindTime => ({ kind, seconds: s }));
+  const rest = ranked.slice(TOP_KINDS).reduce((sum, [, s]) => sum + s, 0);
+  if (ranked.length <= TOP_KINDS) return top;
+  const other = top.find((k) => k.kind === 'other');
+  if (other !== undefined) return top.map((k) => (k === other ? { kind: 'other', seconds: k.seconds + rest } : k));
+  return [...top, { kind: 'other', seconds: rest }];
+}
+
+export function trainingSlide(sessions: readonly StorySession[], days: readonly StoryDay[], year: number): Slide | null {
+  const inYear = sessions.filter((s) => s.day.startsWith(`${year}-`));
+  if (inYear.length === 0) return null;
+  return {
+    kind: 'training',
+    totalS: inYear.reduce((sum, s) => sum + s.countedS, 0),
+    sessions: inYear.length,
+    kinds: kindTimes(inYear),
+    imported: inYear.some((s) => s.source === 'imported'),
+    source: sourceMix(days.filter((d) => d.measured)),
+  };
+}
+
+export function strengthSlide(strength: readonly StrengthSession[], year: number): Slide | null {
+  const finished = strength.filter((s) => s.endedAt !== null && s.day.startsWith(`${year}-`)).sort((a, b) => a.startedAt - b.startedAt);
+  if (finished.length < LOOK_BACK.minStrengthSessions) return null;
+  const months = Array.from({ length: 12 }, () => 0);
+  const muscles = new Map<MuscleGroup, number>();
+  let sets = 0;
+  let heaviest: { exerciseName: string; weightKg: number; reps: number; day: string } | null = null;
+  for (const session of finished) {
+    const working = workingSets(session.sets);
+    sets += sessionTotals(session.sets).sets;
+    months[monthOfDay(session.day) - 1] = (months[monthOfDay(session.day) - 1] ?? 0) + working.length;
+    for (const set of working) {
+      muscles.set(set.muscle, (muscles.get(set.muscle) ?? 0) + 1);
+      const beats = heaviest === null || set.weightKg > heaviest.weightKg || (set.weightKg === heaviest.weightKg && set.reps > heaviest.reps);
+      if (beats) heaviest = { exerciseName: set.exerciseName, weightKg: set.weightKg, reps: set.reps, day: session.day };
+    }
+  }
+  if (heaviest === null) return null;
+  let topMuscle: MuscleGroup = MUSCLE_GROUPS[0];
+  let topCount = -1;
+  for (const muscle of MUSCLE_GROUPS) {
+    const count = muscles.get(muscle) ?? 0;
+    if (count > topCount) {
+      topCount = count;
+      topMuscle = muscle;
+    }
+  }
+  return { kind: 'strength', sets, months, topMuscle, heaviest };
 }

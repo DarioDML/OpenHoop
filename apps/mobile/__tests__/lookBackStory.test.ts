@@ -1,9 +1,9 @@
 import { buildYearStory, storyYears } from '@/data/lookBack/buildYearStory';
 import { yearPeriod } from '@/data/lookBack/periods';
-import { bedtimeSlide, sleepSlide } from '@/data/lookBack/slides';
+import { bedtimeSlide, sleepSlide, strengthSlide, trainingSlide } from '@/data/lookBack/slides';
 import { mergeStoryDays } from '@/data/lookBack/storyDays';
 
-import { FULL_GAPS, bandDays, importedDays, inputOf, sourcesOf } from './support/lookBackData';
+import { FULL_GAPS, activityRow, bandDays, importedDays, importedWorkout, inputOf, localEpoch, sourcesOf, strengthSession, strengthSet } from './support/lookBackData';
 
 const fullYear = () => inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
 
@@ -124,5 +124,94 @@ describe('sleep and bedtime slides', () => {
   it('puts both sources into one story', () => {
     const story = buildYearStory(inputOf({ days: bandDays('2026-03-01', '2026-06-30'), vendor: importedDays('2026-01-01', '2026-02-28') }), 2026, '2026-12-31');
     expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'close']);
+  });
+});
+
+describe('training and strength slides', () => {
+  const at = (day: string, startMin: number, minutes: number, type: string, id: number) => activityRow(id, localEpoch(day, startMin), localEpoch(day, startMin + minutes), { type });
+
+  it('totals training time with each session once and flags imported sessions', () => {
+    const vendor = {
+      ...importedDays('2026-02-20', '2026-02-25'),
+      workouts: [importedWorkout(localEpoch('2026-02-21', 9 * 60), 30, 'Running'), importedWorkout(localEpoch('2026-02-22', 9 * 60), 30, 'Running')],
+    };
+    const activities = [
+      at('2026-03-02', 600, 60, 'running', 1),
+      at('2026-03-03', 600, 60, 'running', 2),
+      at('2026-03-04', 600, 30, 'walking', 3),
+      at('2026-03-05', 600, 45, 'cycling', 4),
+      at('2026-03-06', 600, 20, 'yoga', 5),
+    ];
+    const input = inputOf({ days: bandDays('2026-03-01', '2026-03-10'), activities, vendor });
+    const slide = trainingSlide(input.sessions, input.days, 2026);
+    if (slide?.kind !== 'training') throw new Error('no training slide');
+    expect(slide.sessions).toBe(7);
+    expect(slide.totalS).toBe(16_500);
+    expect(slide.imported).toBe(true);
+    expect(slide.source).toBe('both');
+    expect(slide.kinds).toEqual([
+      { kind: 'running', seconds: 10_800 },
+      { kind: 'cycling', seconds: 2_700 },
+      { kind: 'walking', seconds: 1_800 },
+      { kind: 'other', seconds: 1_200 },
+    ]);
+    expect(slide.kinds.reduce((sum, k) => sum + k.seconds, 0)).toBe(slide.totalS);
+    const bandOnly = inputOf({ days: bandDays('2026-03-01', '2026-03-10'), activities: activities.slice(0, 1) });
+    expect(trainingSlide(bandOnly.sessions, bandOnly.days, 2026)).toMatchObject({ imported: false, source: 'band', kinds: [{ kind: 'running', seconds: 3_600 }] });
+    expect(trainingSlide([], bandOnly.days, 2026)).toBeNull();
+  });
+
+  const sessionsOf = (count: number, tweak?: (index: number) => ReturnType<typeof strengthSet>[] | undefined) =>
+    Array.from({ length: count }, (_, index) => {
+      const day = `2026-${String(index + 1).padStart(2, '0')}-${index === 9 ? '09' : '05'}`;
+      const sets = tweak?.(index) ?? [
+        strengthSet('Squat', 'quads', 100, 5),
+        strengthSet('Squat', 'quads', 100, 5),
+        strengthSet('Bench', 'chest', 60, 8),
+        strengthSet('Warm-up', 'chest', 200, 1, { phase: 'warmup' }),
+      ];
+      return strengthSession(index + 1, day, 18 * 60, 45, sets);
+    });
+
+  it('needs 10 logged strength sessions', () => {
+    expect(strengthSlide(sessionsOf(9), 2026)).toBeNull();
+    expect(strengthSlide(sessionsOf(10), 2026)).not.toBeNull();
+    const unfinished = sessionsOf(10).map((s, index) => (index === 0 ? { ...s, endedAt: null } : s));
+    expect(strengthSlide(unfinished, 2026)).toBeNull();
+    expect(strengthSlide(sessionsOf(10), 2025)).toBeNull();
+  });
+
+  it('names the heaviest set and the busiest muscle', () => {
+    const heavy = (index: number) =>
+      index === 9
+        ? [strengthSet('Squat', 'quads', 110, 5), strengthSet('Squat', 'quads', 100, 5), strengthSet('Bench', 'chest', 60, 8), strengthSet('Warm-up', 'chest', 200, 1, { phase: 'warmup' })]
+        : undefined;
+    const slide = strengthSlide(sessionsOf(10, heavy), 2026);
+    if (slide?.kind !== 'strength') throw new Error('no strength slide');
+    expect(slide.heaviest).toEqual({ exerciseName: 'Squat', weightKg: 110, reps: 5, day: '2026-10-09' });
+    expect(slide.topMuscle).toBe('quads');
+    expect(slide.sets).toBe(30);
+    expect(slide.months).toEqual([3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0]);
+  });
+
+  it('breaks a muscle tie toward the earlier group and a weight tie toward more reps, then the earlier set', () => {
+    const tied = (index: number) => [strengthSet('Bench', 'chest', 80, index === 5 ? 6 : 5), strengthSet('Squat', 'quads', 80, 5)];
+    const slide = strengthSlide(sessionsOf(10, tied), 2026);
+    if (slide?.kind !== 'strength') throw new Error('no strength slide');
+    expect(slide.topMuscle).toBe('chest');
+    expect(slide.heaviest).toEqual({ exerciseName: 'Bench', weightKg: 80, reps: 6, day: '2026-06-05' });
+    const same = strengthSlide(sessionsOf(10, () => [strengthSet('Bench', 'chest', 80, 5)]), 2026);
+    if (same?.kind !== 'strength') throw new Error('no strength slide');
+    expect(same.heaviest.day).toBe('2026-01-05');
+  });
+
+  it('puts training and strength into the full story', () => {
+    const input = inputOf({
+      days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }),
+      activities: [at('2026-03-02', 600, 60, 'running', 1)],
+      strength: sessionsOf(10),
+    });
+    const story = buildYearStory(input, 2026, '2027-01-02');
+    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'training', 'strength', 'close']);
   });
 });
