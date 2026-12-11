@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { Animated, type ViewStyle } from 'react-native';
 
-import { useReduceMotion } from '@/ui/useReduceMotion';
+import { useReduceMotionSetting } from '@/ui/useReduceMotion';
 
 export const REDUCED_FADE_MS = 200;
 export const NUMBER_RISE = 12;
@@ -45,7 +45,9 @@ export function useStoryDrawValue(): Animated.Value {
 }
 
 export function useStoryMotion(index: number, paused: boolean): StoryMotion {
-  const reduce = useReduceMotion();
+  const setting = useReduceMotionSetting();
+  const known = setting !== null;
+  const reduce = setting === true;
   const clock = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(0)).current;
   const still = useRef(new Animated.Value(1)).current;
@@ -55,6 +57,7 @@ export function useStoryMotion(index: number, paused: boolean): StoryMotion {
   const total = reduce ? REDUCED_FADE_MS : STORY_TOTAL_MS;
 
   useEffect(() => {
+    if (!known) return undefined;
     const id = running.addListener(({ value }) => {
       at.current = value;
     });
@@ -68,7 +71,7 @@ export function useStoryMotion(index: number, paused: boolean): StoryMotion {
       animation.stop();
       running.removeListener(id);
     };
-  }, [index, paused, reduce, running, total]);
+  }, [index, paused, known, reduce, running, total]);
 
   return useMemo<StoryMotion>(() => {
     if (reduce) return { number: { opacity: fade }, text: { opacity: fade }, draw: still, reduce };

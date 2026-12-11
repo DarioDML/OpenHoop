@@ -26,7 +26,7 @@ const mockDialRender = jest.fn();
 const mockBack = jest.fn();
 let mockParams: { year?: string } = {};
 let mockInput: LookBackInput | null = null;
-let mockReduce = true;
+let mockReduce: boolean | null = true;
 
 jest.mock('expo-router', () => ({
   router: { push: (href: string) => mockPush(href), back: () => mockBack(), canGoBack: () => true },
@@ -44,7 +44,7 @@ jest.mock('@/ui/lookBack/MonthDials', () => {
     },
   };
 });
-jest.mock('@/ui/useReduceMotion', () => ({ useReduceMotion: () => mockReduce }));
+jest.mock('@/ui/useReduceMotion', () => ({ useReduceMotionSetting: () => mockReduce }));
 jest.mock('@/data/lookBack/useLookBack', () => ({ useLookBack: () => mockInput }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 24, left: 0, right: 0 }) }));
 

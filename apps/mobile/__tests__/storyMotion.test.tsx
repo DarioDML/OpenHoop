@@ -113,6 +113,57 @@ describe('story motion', () => {
     for (const id of ['number', 'text']) expect(transform(id)).toBeUndefined();
   });
 
+  describe('before the reduce motion setting is known', () => {
+    function Probe() {
+      const motion = useStoryMotion(0, false);
+      return <Animated.View testID="probe" style={motion.number} />;
+    }
+
+    function recordTimings(): unknown[] {
+      const targets: unknown[] = [];
+      const real = Animated.timing;
+      jest.spyOn(Animated, 'timing').mockImplementation((value, config) => {
+        targets.push(value);
+        return real(value, config);
+      });
+      return targets;
+    }
+
+    it('starts no animation until the setting is known, then moves the slide when it is off', async () => {
+      let answer: (value: boolean) => void = () => undefined;
+      jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const targets = recordTimings();
+      const { result } = await renderHook(() => useStoryMotion(0, false));
+      await advance(50);
+      expect(targets).toHaveLength(0);
+      await act(async () => answer(false));
+      expect(targets).toHaveLength(1);
+      expect(targets[0]).toBe(result.current.draw);
+    });
+
+    it('never starts a move or draw animation when the setting is on', async () => {
+      let answer: (value: boolean) => void = () => undefined;
+      jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const targets = recordTimings();
+      await render(<Probe />);
+      await advance(50);
+      expect(targets).toHaveLength(0);
+      await act(async () => answer(true));
+      await advance(REDUCED_FADE_MS + 50);
+      expect(targets).toHaveLength(1);
+      expect(StyleSheet.flatten(screen.getByTestId('probe').props.style).transform).toBeUndefined();
+      expect(StyleSheet.flatten(screen.getByTestId('probe').props.style).opacity).toBe(1);
+    });
+  });
+
   describe('pictures', () => {
     const palette = chartPalette(darkColors.metric.sleep);
 
