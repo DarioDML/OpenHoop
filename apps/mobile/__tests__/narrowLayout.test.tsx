@@ -38,6 +38,7 @@ jest.mock('@/data/lookBack/useLookBack', () => ({ useLookBack: () => mockLookBac
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '1.2.3' } } }));
 
 import LookingBackScreen from '@/app/you/looking-back/index';
+import LookBackImageScreen from '@/app/you/looking-back/image';
 import ActionCenterScreen from '@/app/action-center';
 import DatePickerScreen from '@/app/home/date-picker';
 import AccuracyScreen from '@/app/you/accuracy';
@@ -54,7 +55,7 @@ import { createFixtureDays } from '@/data/fixtureSource';
 import { defaultUserData } from '@/data/userData';
 import type { LookBackInput } from '@/data/lookBack/types';
 
-import { FULL_GAPS, bandDays, inputOf } from './support/lookBackData';
+import { FULL_GAPS, bandDays, inputOf, richInput } from './support/lookBackData';
 
 type Rendered = ReturnType<typeof screen.toJSON>;
 
@@ -146,6 +147,32 @@ describe('Looking back at S24 size', () => {
     expect(StyleSheet.flatten(screen.getByTestId('looking-back-watch').props.style)).toMatchObject({ minHeight: expect.any(Number) });
     expect(Number(StyleSheet.flatten(screen.getByTestId('looking-back-watch').props.style).minHeight)).toBeGreaterThanOrEqual(48);
     expect(screen.getByLabelText('Watch your 2026 story')).toBeTruthy();
+  });
+});
+
+describe('Looking back image at S24 size', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    mockLookBack = null;
+  });
+
+  it('keeps the choices, the privacy note and two 48 dp buttons on a 360dp phone at 1.3 text size', async () => {
+    s24();
+    jest.useFakeTimers({
+      now: new Date('2026-12-28T12:00:00'),
+      advanceTimers: true,
+      doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'performance', 'hrtime'],
+    });
+    mockLookBack = richInput();
+    await render(withAppData(<LookBackImageScreen />));
+    expect(screen.getByTestId('year-image')).toBeTruthy();
+    expect(screen.getByLabelText('Month dials')).toBeTruthy();
+    expect(screen.getByLabelText('Dates')).toBeTruthy();
+    expect(screen.getByText('Only this picture leaves the phone')).toBeTruthy();
+    for (const id of ['image-share', 'image-save']) {
+      expect(Number(StyleSheet.flatten(screen.getByTestId(id).props.style).minHeight)).toBeGreaterThanOrEqual(48);
+    }
+    expect(screen.getByTestId('year-image-kicker').props.allowFontScaling).toBe(false);
   });
 });
 

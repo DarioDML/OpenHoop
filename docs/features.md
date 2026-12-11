@@ -62,6 +62,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Tap the right side for the next slide and the left side for the previous one, hold to pause, swipe down or use the cross to close; there is no timer, and screen readers step through the slides with increment and decrement
 - Twelve month dials show the days measured each month; motion is limited to fades, moves, bars growing and lines drawing, and with the system reduce motion setting on it is a plain fade
 - Imported history counts toward a year only where the band did not measure; the story says when its numbers come from imported history
+- The close slide offers Make an image: a 1080 × 1920 Story or 1080 × 1080 Square picture of your year, made on the phone. You choose up to three facts (training time, strength sets, longest run, sleep per night, HRV change), the month dials and the first and last day measured; the first three facts and the dials are on and the dates are off. It holds no name and no data file. Share opens the phone's share sheet and Save image opens the folder picker; no photo-library permission is asked for
 
 ## Help
 
