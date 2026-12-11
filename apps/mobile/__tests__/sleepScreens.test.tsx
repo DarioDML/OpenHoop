@@ -457,6 +457,39 @@ describe('Haptic alarm', () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ days: [0, 1] })));
   });
 
+  it('skips only the next ring and undoes it, without touching the repeat days', async () => {
+    const save = jest.fn(async (_plan: AlarmPlan) => 'on-band' as const);
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 6 * 60 + 50, days: [1, 2, 3, 4, 5] } }), alarmActions: { ...fixtureAlarmActions(), save } }));
+    expect(screen.getByTestId('alarm-skip-next')).toHaveTextContent(/^Skip only .*06:50$/);
+    await fireEvent.press(screen.getByTestId('alarm-skip-next'));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ enabled: true, days: [1, 2, 3, 4, 5], skip: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })));
+    const skippedPlan = save.mock.calls[0]?.[0];
+    expect(skippedPlan).toBeDefined();
+    if (skippedPlan === undefined) return;
+    save.mockClear();
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: skippedPlan }), alarmActions: { ...fixtureAlarmActions(), save } }));
+    expect(screen.getByTestId('alarm-skipped')).toHaveTextContent(/^Skipped: .*06:50\. The other days ring as usual\.$/);
+    expect(screen.queryByTestId('alarm-skip-next')).toBeNull();
+    await fireEvent.press(screen.getByTestId('alarm-skip-undo'));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ skip: null, days: [1, 2, 3, 4, 5] })));
+  });
+
+  it('keeps a skip when other alarm settings are saved', async () => {
+    const save = jest.fn(async () => 'on-band' as const);
+    const skip = '2099-01-01';
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: { ...DEFAULT_ALARM_PLAN, enabled: true, skip } }), alarmActions: { ...fixtureAlarmActions(), save } }));
+    await fireEvent.press(screen.getByTestId('alarm-later'));
+    await fireEvent.press(screen.getByTestId('alarm-save'));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ skip })));
+  });
+
+  it('offers no skip while the alarm is off', async () => {
+    await render(withAppData(<HapticAlarmScreen />, 'nl', { alarm: alarm({ plan: DEFAULT_ALARM_PLAN }) }));
+    expect(screen.queryByTestId('alarm-skip-next')).toBeNull();
+    await render(withAppData(<HapticAlarmScreen />, 'nl', { alarm: alarm() }));
+    expect(screen.getByTestId('alarm-skip-next')).toHaveTextContent(/^Alleen .*06:50 overslaan$/);
+  });
+
   it('takes the planned wake time from the sleep planner', async () => {
     mockParams = { minutes: '405' };
     const save = jest.fn(async () => 'on-band' as const);

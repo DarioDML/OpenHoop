@@ -2,7 +2,7 @@ import type { AlarmEvent } from '@openhoop/core';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { MONDAY_FIRST, WINDOW_CHOICES_MIN, confirmedAlarm, nextWakeAt, rangEarly, sameDays, shiftMinutes, toggleDay, type AlarmMode, type AlarmPlan } from '@/data/alarm';
+import { MONDAY_FIRST, WINDOW_CHOICES_MIN, activeSkip, confirmedAlarm, nextRing, nextWakeAt, rangEarly, sameDays, shiftMinutes, skipNext, toggleDay, type AlarmMode, type AlarmPlan } from '@/data/alarm';
 import { SLEEP_GOAL_FRACTION } from '@/data/smartWake';
 import { smartWakeAudit } from '@/data/smartWakeLog';
 import { useAppData } from '@/data/context';
@@ -99,9 +99,17 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const save = async (): Promise<void> => {
     setSaving(true);
     try {
-      await alarmActions.save(draft);
+      await alarmActions.save({ ...draft, skip: alarm.plan.skip });
       setEdit(null);
       signal('alarm.saved');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const saveSkip = async (plan: AlarmPlan): Promise<void> => {
+    setSaving(true);
+    try {
+      await alarmActions.save(plan);
     } finally {
       setSaving(false);
     }
@@ -138,6 +146,8 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const nowDate = new Date(nowS * 1000);
   const plainWake = nextWakeAt(draft.minutes, nowDate, draft.days);
   const shiftedWake = overrides.length === 0 ? plainWake : nextWakeAt(draft.minutes, nowDate, draft.days, overrides);
+  const skipped = alarm.plan.enabled ? activeSkip(alarm.plan, nowDate, overrides) : null;
+  const upcoming = alarm.plan.enabled && skipped === null ? nextRing(alarm.plan, nowDate, overrides).wakeAt : null;
 
   const setMode = (next: AlarmMode): void => setDraft((plan) => ({ ...plan, mode: next }));
   const setWindow = (value: WindowChoice): void =>
@@ -330,6 +340,34 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
         <AppText variant="bodyStrong" testID="alarm-status-text">
           {status}
         </AppText>
+        {skipped !== null ? (
+          <>
+            <AppText variant="label" muted testID="alarm-skipped">
+              {t('alarmx.skipped', { when: wakeLabel(t, language, skipped, nowS) })}
+            </AppText>
+            {armed !== null && armed.wakeAt === skipped ? (
+              <AppText variant="label" color={colors.warning} testID="alarm-skip-pending">
+                {t('alarmx.skipPending')}
+              </AppText>
+            ) : null}
+            <Button label={t('alarmx.skipUndo')} variant="tertiary" compact disabled={busy} onPress={() => void saveSkip({ ...alarm.plan, skip: null })} testID="alarm-skip-undo" style={{ alignSelf: 'flex-start' }} />
+          </>
+        ) : upcoming !== null ? (
+          <>
+            <Button
+              label={t('alarmx.skipNext', { when: wakeLabel(t, language, upcoming, nowS) })}
+              variant="tertiary"
+              compact
+              disabled={busy}
+              onPress={() => void saveSkip(skipNext(alarm.plan, nowDate, overrides))}
+              testID="alarm-skip-next"
+              style={{ alignSelf: 'flex-start' }}
+            />
+            <AppText variant="caption" muted>
+              {t('alarmx.skipHint')}
+            </AppText>
+          </>
+        ) : null}
         {early !== null ? (
           <AppText variant="label" muted testID="alarm-rang-early">
             {t('alarm.status.rangEarly', { time: clockAt(early) })}
