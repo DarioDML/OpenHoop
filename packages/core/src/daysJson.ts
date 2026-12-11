@@ -196,3 +196,7 @@ export function buildDaysExport(records: readonly DayRecord[], meta: { generated
     days: [...records].sort((a, b) => a.day.localeCompare(b.day)).map(exportDay),
   };
 }
+
+export function serializeDaysExport(data: DaysExport): string {
+  return `${JSON.stringify(data, null, 2)}\n`;
+}

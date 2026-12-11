@@ -263,7 +263,8 @@ import { hiddenMetrics, isHidden } from './stealth';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
-import { exportAll, type ExportContent } from './exportData';
+import { DAYS_FILE_NAME, exportAll, shareTextFile, type ExportContent } from './exportData';
+import { buildDaysExport, serializeDaysExport } from '@openhoop/core/days-json';
 import { applyRawRetention, retentionChanged } from './rawRetention';
 import { deleteAllRawSessions, rawSessionExports } from './rawSessions';
 import { OPENHOOP_PACKAGE, type HealthConnectApi } from './healthConnectApi';
@@ -3693,6 +3694,20 @@ export class AppController {
     }
   };
 
+  exportDays = async (): Promise<void> => {
+    const app = this.requireApp();
+    try {
+      await this.exclusive(async () => {
+        const row = this.deviceRow;
+        const records = row === null ? [] : await app.store.listDays(row.id, EARLIEST_DAY, LATEST_DAY);
+        const data = buildDaysExport(records, { generatedAt: new Date(), appVersion: Constants.expoConfig?.version ?? '0' });
+        await shareTextFile(DAYS_FILE_NAME, serializeDaysExport(data), 'application/json');
+      });
+    } catch (error) {
+      this.fail(error);
+    }
+  };
+
   storageStats = async (): Promise<StorageStats | null> => {
     if (this.app === null) return null;
     try {
@@ -3889,6 +3904,7 @@ export class AppController {
       motionActions: this.motionActionSet,
       stopLive: this.stopLive,
       exportData: this.exportData,
+      exportDays: this.exportDays,
       storageStats: this.storageStats,
       chargeHistory: this.chargeHistory,
       bandEvents: this.bandEvents,

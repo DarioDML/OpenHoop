@@ -22,6 +22,7 @@ import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { RowStatus, ToggleRow } from '@/ui/manage/rows';
+import { Sheet } from '@/ui/Sheet';
 import { Chip } from '@/ui/Chip';
 import { SettingsPage } from '@/ui/manage/SettingsPage';
 import { sizeParts } from '@/ui/manage/storageFormat';
@@ -43,17 +44,22 @@ const KEPT_EXPORT = { content: 'kept', title: 'privacy.export.kept', body: 'priv
 function ExportRows() {
   const { t } = useT();
   const { colors } = useTheme();
-  const { exportData, backup } = useAppData();
+  const { exportData, exportDays, backup } = useAppData();
   const rows = backup.kept.length > 0 ? [...EXPORTS, KEPT_EXPORT] : EXPORTS;
-  const [exporting, setExporting] = useState<ExportContent | null>(null);
-  const run = async (content: ExportContent): Promise<void> => {
+  const [exporting, setExporting] = useState<ExportContent | 'days' | null>(null);
+  const [daysPrivacy, setDaysPrivacy] = useState(false);
+  const run = async (content: ExportContent | 'days'): Promise<void> => {
     if (exporting !== null) return;
     setExporting(content);
     try {
-      await exportData(content);
+      await (content === 'days' ? exportDays() : exportData(content));
     } finally {
       setExporting(null);
     }
+  };
+  const writeDays = (): void => {
+    setDaysPrivacy(false);
+    void run('days');
   };
   return (
     <>
@@ -69,7 +75,24 @@ function ExportRows() {
             testID={item.content === 'all' ? 'export-button' : `export-${item.content}`}
           />
         ))}
+        <ListRow
+          icon={tile(colors, 'import', 'plain')}
+          title={t('privacy.export.days')}
+          subtitle={exporting === 'days' ? t('privacy.export.busy') : t('privacy.export.daysBody')}
+          onPress={() => setDaysPrivacy(true)}
+          disabled={exporting !== null}
+          testID="export-days"
+        />
       </ListGroup>
+      <Sheet visible={daysPrivacy} onClose={() => setDaysPrivacy(false)} title={t('privacy.export.daysTitle')} testID="export-days-privacy">
+        <AppText variant="body">{t('privacy.export.daysLocal')}</AppText>
+        <AppText variant="body">{t('privacy.export.daysShared')}</AppText>
+        <AppText variant="body" muted>
+          {t('privacy.export.daysHolds')}
+        </AppText>
+        <Button label={t('privacy.export.daysWrite')} onPress={writeDays} testID="export-days-write" />
+        <Button label={t('common.cancel')} variant="tertiary" onPress={() => setDaysPrivacy(false)} testID="export-days-cancel" />
+      </Sheet>
       <AppText variant="caption" muted>
         {t('settings.exportWarning')}
       </AppText>

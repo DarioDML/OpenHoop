@@ -5,7 +5,7 @@ import type { ExportTable } from '@openhoop/core';
 import { CliError, UsageError } from '../args';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
-import { buildDaysExport } from '@openhoop/core/days-json';
+import { buildDaysExport, serializeDaysExport } from '@openhoop/core/days-json';
 import { APP_VERSION } from '../appVersion';
 import { chooseStored } from '../devices';
 
@@ -37,7 +37,7 @@ async function exportDays(ctx: Context, dir: string): Promise<CommandResult> {
   const device = chooseStored(await store.listDevices(), ctx.deviceSelector);
   const records = await store.listDays(device.id, '0000-01-01', '9999-12-31');
   const data = buildDaysExport(records, { generatedAt: new Date(ctx.nowMs()), appVersion: APP_VERSION });
-  const text = `${JSON.stringify(data, null, 2)}\n`;
+  const text = serializeDaysExport(data);
   const file = join(dir, DAYS_NAME);
   await mkdir(dir, { recursive: true });
   await writeFile(file, text, 'utf8');

@@ -91,6 +91,23 @@ async function writePlaintextCopy(app: AppStore, target: File): Promise<boolean>
   }
 }
 
+export const DAYS_FILE_NAME = 'openhoop_days.json';
+
+export async function shareTextFile(name: string, text: string, mimeType: string): Promise<void> {
+  if (!(await isAvailableAsync())) throw new AppError('error.shareUnavailable');
+  removeLeftoverExports();
+  const folder = new Directory(Paths.cache, exportFolderName(new Date()));
+  folder.create({ intermediates: true, overwrite: true });
+  try {
+    const file = new File(folder, name);
+    file.create({ overwrite: true });
+    file.write(text);
+    await shareAsync(file.uri, { mimeType, dialogTitle: 'OpenHoop' });
+  } finally {
+    removeFolder(folder);
+  }
+}
+
 /** 'kept' is a database this phone set aside, as it is: still locked with this phone's key. */
 export type ExportContent = 'all' | 'csv' | 'json' | 'database' | 'sessions' | 'kept';
 

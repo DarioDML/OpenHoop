@@ -69,7 +69,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Health Connect and Apple Health, per data type; on Android also sleep stages, active calories and steps out, and exercise sessions, lean body mass and menstruation in
 - Strava upload through your own API application
 - Export of the whole database and one CSV file per table; import of the official app's export for comparison
-- Your days as one JSON file on a computer, [for your own AI assistant](ai-assistant.md)
+- Your days as one JSON file, straight from the phone or from a computer, [for your own AI assistant](ai-assistant.md)
 - Home-screen widgets on Android and iPhone: the scores, and small single widgets for band battery, Stress and steps
 - Stealth mode: hide the scores you pick (Readiness, Sleep score, Load, Stress) on Today, in briefs, on score pages, on widgets, in the coach and in the morning digest; recording and storage carry on. Measurements (HRV, resting heart rate) and the Band and Steps widgets stay visible. Its own settings page; one tap from an Android quick settings tile, an app-icon long-press shortcut, or an iPhone home-screen quick action. Score pages offer "Show it this once"
 
