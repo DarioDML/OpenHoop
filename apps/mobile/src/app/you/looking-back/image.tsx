@@ -1,0 +1,150 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useMemo, useRef, useState, type ReactElement } from 'react';
+import { Platform, View } from 'react-native';
+
+import { defaultFacts, IMAGE_PIXELS, lookBackImageName, toggleFact, MAX_FACTS, type FactKind, type ImageFormat } from '@/data/lookBack/imageFacts';
+import { buildYearStory } from '@/data/lookBack/buildYearStory';
+import { useLookBack } from '@/data/lookBack/useLookBack';
+import { SaveImageError, saveSnapshotImage, ShareUnavailableError, shareSnapshotImage, type CardHandle } from '@/data/shareImage';
+import type { TranslationKey } from '@/i18n';
+import { useT } from '@/i18n/useT';
+import { todayIso } from '@/lib/format';
+import { AppText } from '@/ui/AppText';
+import { Card } from '@/ui/Card';
+import { Button, Segmented } from '@/ui/controls';
+import { Icon } from '@/ui/Icon';
+import { ListGroup } from '@/ui/ListGroup';
+import { factText } from '@/ui/lookBack/imageText';
+import { YearImage } from '@/ui/lookBack/YearImage';
+import { ToggleRow } from '@/ui/manage/rows';
+import { Screen } from '@/ui/Screen';
+import { spacing, useTheme } from '@/ui/theme';
+import { TopBar } from '@/ui/TopBar';
+
+import type { Story } from '@/data/lookBack/types';
+
+function yearOf(param: string | undefined, today: string): number {
+  return param !== undefined && /^\d{4}$/.test(param) ? Number(param) : Number(today.slice(0, 4));
+}
+
+function ImageBody({ story }: { story: Story }): ReactElement {
+  const { t, language } = useT();
+  const { colors } = useTheme();
+  const cardRef = useRef<CardHandle>(null);
+  const [format, setFormat] = useState<ImageFormat>('story');
+  const [on, setOn] = useState<FactKind[]>(() => defaultFacts(story.facts));
+  const [dials, setDials] = useState(true);
+  const [dates, setDates] = useState(false);
+  const [busy, setBusy] = useState<'share' | 'save' | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [saved, setSaved] = useState(false);
+  const band = story.source === 'band';
+  const size = IMAGE_PIXELS[format];
+
+  const share = async (): Promise<void> => {
+    setBusy('share');
+    setError(null);
+    setSaved(false);
+    try {
+      await shareSnapshotImage(cardRef, lookBackImageName(story.year, format, Date.now()), size);
+    } catch (failure) {
+      setError(failure instanceof ShareUnavailableError ? 'error.shareUnavailable' : 'activity.share.error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const save = async (): Promise<void> => {
+    setBusy('save');
+    setError(null);
+    setSaved(false);
+    try {
+      const outcome = await saveSnapshotImage(cardRef, lookBackImageName(story.year, format, Date.now()), Platform.OS === 'ios' ? 'ios' : 'android', size);
+      if (outcome.kind === 'saved') setSaved(true);
+    } catch (failure) {
+      setError(failure instanceof SaveImageError ? 'activity.share.saveError' : 'activity.share.error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Screen
+      tint="load"
+      testID="looking-back-image"
+      header={
+        <>
+          <TopBar title={t('lookBack.image.title')} />
+          <Segmented
+            testID="image-format"
+            value={format}
+            onChange={setFormat}
+            options={[
+              { value: 'story', label: t('lookBack.image.format.story') },
+              { value: 'square', label: t('lookBack.image.format.square') },
+            ]}
+          />
+        </>
+      }>
+      <View style={{ alignItems: 'center' }} accessible accessibilityLabel={t('lookBack.image.preview')}>
+        <YearImage ref={cardRef} story={story} format={format} facts={on} dials={dials} dates={dates} />
+      </View>
+      <AppText variant="label" muted accessibilityRole="header">
+        {t('lookBack.image.facts')}
+      </AppText>
+      <ListGroup>
+        {story.facts.map((fact) => {
+          const checked = on.includes(fact.kind);
+          return (
+            <ToggleRow
+              key={fact.kind}
+              title={factText(fact, t, language, band).label}
+              value={checked}
+              disabled={!checked && on.length >= MAX_FACTS}
+              onChange={(value) => setOn((current) => toggleFact(current, fact.kind, value))}
+              testID={`image-fact-${fact.kind}`}
+            />
+          );
+        })}
+      </ListGroup>
+      <ListGroup>
+        <ToggleRow title={t('lookBack.image.dials')} subtitle={t('lookBack.image.dialsSub')} value={dials} onChange={setDials} testID="image-dials" />
+        <ToggleRow title={t('lookBack.image.dates')} subtitle={t('lookBack.image.datesSub')} value={dates} onChange={setDates} testID="image-dates" />
+      </ListGroup>
+      <Card tone="outline" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
+        <Icon name="shield" size={20} color={colors.textMuted} />
+        <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
+          <AppText variant="body" style={{ fontWeight: '600' }}>
+            {t('lookBack.image.privacy.title')}
+          </AppText>
+          <AppText variant="body" muted>
+            {t('lookBack.image.privacy.body')}
+          </AppText>
+        </View>
+      </Card>
+      {error !== null ? (
+        <AppText variant="body" color={colors.negative} testID="image-error" accessibilityLiveRegion="polite">
+          {t(error)}
+        </AppText>
+      ) : null}
+      {saved ? (
+        <AppText variant="body" color={colors.positive} testID="image-saved" accessibilityLiveRegion="polite">
+          {t('lookBack.image.saved')}
+        </AppText>
+      ) : null}
+      <Button label={t('lookBack.image.share')} onPress={() => void share()} disabled={busy !== null} testID="image-share" />
+      <Button label={t('lookBack.image.save')} variant="soft" onPress={() => void save()} disabled={busy !== null} testID="image-save" />
+    </Screen>
+  );
+}
+
+export default function LookBackImageScreen(): ReactElement | null {
+  const params = useLocalSearchParams<{ year?: string }>();
+  const { t } = useT();
+  const input = useLookBack();
+  const today = useMemo(() => todayIso(new Date()), []);
+  const year = yearOf(params.year, today);
+  const story = useMemo(() => (input === null ? null : buildYearStory(input, year, today)), [input, year, today]);
+  if (story === null) return <Screen tint="load" testID="looking-back-image" header={<TopBar title={t('lookBack.image.title')} />}>{null}</Screen>;
+  return <ImageBody story={story} key={story.year} />;
+}

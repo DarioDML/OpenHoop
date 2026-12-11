@@ -16,7 +16,7 @@ import { GradientFill } from '@/ui/Screen';
 import { darkColors, radius, type Tint } from '@/ui/theme';
 
 import { DIAL_PALETTE, MonthDials, RUN_DIAL_PALETTE } from './MonthDials';
-import { ACTION_ROW, ACTION_TOP, FOOTNOTE_GAP, HEADLINE_GAP, KIND_GAP, KIND_ROW_PAD, RECORD_ROW_PAD, SHEET_PAD, TABLE_HEAD_GAP, TABLE_ROW_PAD, TOP_BAR, VISUAL_MIN, STACK_GAP, dialSize } from './storyFit';
+import { ACTION_GAP, ACTION_ROW, ACTION_TOP, FOOTNOTE_GAP, HEADLINE_GAP, KIND_GAP, KIND_ROW_PAD, RECORD_ROW_PAD, SHEET_PAD, TABLE_HEAD_GAP, TABLE_ROW_PAD, TOP_BAR, VISUAL_MIN, STACK_GAP, dialSize } from './storyFit';
 import { KindBar, StoryBars, StoryDots, StoryLine, chartPalette, seriesColour, type ChartPalette } from './StoryCharts';
 import {
   compareRows,
@@ -63,6 +63,7 @@ interface Props {
   count: number;
   onClose: () => void;
   onRestart: () => void;
+  onImage?: () => void;
   onNext?: () => void;
   onPrevious?: () => void;
   motion?: StoryMotion;
@@ -355,21 +356,21 @@ function Kinds({ kinds, ctx }: { kinds: Extract<Slide, { kind: 'training' }>['ki
   );
 }
 
-function Button({ label, onPress, solid, testID }: { label: string; onPress: () => void; solid: boolean; testID: string }): ReactElement {
+function Button({ label, onPress, solid, filled = false, testID }: { label: string; onPress: () => void; solid: boolean; filled?: boolean; testID: string }): ReactElement {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       testID={testID}
-      style={[styles.button, solid ? { backgroundColor: darkColors.surfaceAlt } : { borderColor: darkColors.borderStrong, borderWidth: 1 }]}>
-      <AppText variant="action" color={darkColors.text} numberOfLines={1} adjustsFontSizeToFit>
+      style={[styles.button, filled ? { backgroundColor: darkColors.text } : solid ? { backgroundColor: darkColors.surfaceAlt } : { borderColor: darkColors.borderStrong, borderWidth: 1 }]}>
+      <AppText variant="action" color={filled ? darkColors.background : darkColors.text} numberOfLines={1} adjustsFontSizeToFit>
         {label}
       </AppText>
     </Pressable>
   );
 }
 
-function SlideBody({ slide, story, today, index, count, onClose, onRestart, onNext, onPrevious, motion }: Props): ReactElement {
+function SlideBody({ slide, story, today, index, count, onClose, onRestart, onImage, onNext, onPrevious, motion }: Props): ReactElement {
   const { t, language } = useT();
   const units = useUnits();
   const insets = useSafeAreaInsets();
@@ -421,8 +422,11 @@ function SlideBody({ slide, story, today, index, count, onClose, onRestart, onNe
         )}
         {slide.kind === 'close' ? (
           <View style={styles.actions}>
-            <Button label={t('lookBack.close.again')} onPress={onRestart} solid testID="story-again" />
-            <Button label={t('common.done')} onPress={onClose} solid={false} testID="story-done" />
+            {onImage === undefined ? null : <Button label={t('lookBack.image.title')} onPress={onImage} solid={false} filled testID="story-image" />}
+            <View style={styles.actionRow}>
+              <Button label={t('lookBack.close.again')} onPress={onRestart} solid testID="story-again" />
+              <Button label={t('common.done')} onPress={onClose} solid={false} testID="story-done" />
+            </View>
           </View>
         ) : null}
       </Animated.View>
@@ -451,7 +455,8 @@ const styles = StyleSheet.create({
   sheet: { paddingTop: SHEET_PAD, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: darkColors.sheet },
   body: { marginTop: HEADLINE_GAP },
   footnote: { marginTop: FOOTNOTE_GAP },
-  actions: { flexDirection: 'row', gap: 12, marginTop: ACTION_TOP },
+  actions: { gap: ACTION_GAP, marginTop: ACTION_TOP },
+  actionRow: { flexDirection: 'row', gap: 12 },
   button: { flex: 1, minHeight: ACTION_ROW, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   recordRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: RECORD_ROW_PAD / 2, gap: 12 },
   recordText: { flex: 1, minWidth: 0 },

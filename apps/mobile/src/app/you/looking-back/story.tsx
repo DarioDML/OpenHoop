@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
@@ -26,6 +26,10 @@ const CLOSE_SIZE = 48;
 
 function isDownward(gesture: PanResponderGestureState, distance: number): boolean {
   return gesture.dy > distance && gesture.dy > Math.abs(gesture.dx);
+}
+
+function imageHref(year: number): Href {
+  return `/you/looking-back/image?year=${year}`;
 }
 
 function yearOf(param: string | undefined, today: string): number {
@@ -103,7 +107,7 @@ function Pager({ story, today }: { story: Story; today: string }): ReactElement 
   return (
     <Frame handlers={pan.panHandlers}>
       <Pressable accessible={false} style={styles.fill} onPress={onTap} onLongPress={() => setPaused(true)} onPressOut={() => setPaused(false)} delayLongPress={HOLD_MS} testID="story-tap">
-        {slide === undefined ? null : <StorySlide slide={slide} story={story} today={today} index={index} count={count} onClose={goBack} onRestart={restart} onNext={next} onPrevious={previous} motion={motion} />}
+        {slide === undefined ? null : <StorySlide slide={slide} story={story} today={today} index={index} count={count} onClose={goBack} onRestart={restart} onImage={() => router.push(imageHref(story.year))} onNext={next} onPrevious={previous} motion={motion} />}
       </Pressable>
     </Frame>
   );

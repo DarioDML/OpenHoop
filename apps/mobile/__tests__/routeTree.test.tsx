@@ -56,6 +56,7 @@ describe('route tree', () => {
     ['/you', 'you/index'],
     ['/you/looking-back', 'you/looking-back/index'],
     ['/you/looking-back/story', 'you/looking-back/story'],
+    ['/you/looking-back/image', 'you/looking-back/image'],
     ['/band', 'band/index'],
     ['/more', 'more'],
     ['/community', 'community'],

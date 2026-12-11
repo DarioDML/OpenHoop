@@ -23,12 +23,21 @@ export interface DialPalette {
 export const DIAL_PALETTE: DialPalette = { ring: darkColors.accent, track: darkColors.ringTrack, run: darkColors.metric.streak, text: darkColors.text };
 export const RUN_DIAL_PALETTE: DialPalette = { ring: darkColors.info, track: darkColors.ringTrack, run: darkColors.metric.streak, text: darkColors.textSoft };
 
+export interface FixedDialText {
+  count: number;
+  month: number;
+  legend: number;
+}
+
 interface Props {
   dials: readonly MonthDial[];
   palette: DialPalette;
   variant: 'plain' | 'run';
   size: number;
   testID: string;
+  perRow?: number;
+  legend?: string;
+  fixed?: FixedDialText;
 }
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -39,6 +48,7 @@ const GAP_DEG = 2;
 const DIM = 0.55;
 const MUTED = 0.6;
 const PER_ROW = 6;
+const LINE_RATIO = 1.3;
 
 function point(centre: number, radius: number, degrees: number): string {
   const rad = (degrees * Math.PI) / 180;
@@ -95,9 +105,10 @@ interface DialProps {
   testID: string;
   label: string;
   order: number;
+  fixed?: FixedDialText;
 }
 
-function Dial({ dial, palette, variant, size, testID, label, order }: DialProps): ReactElement {
+function Dial({ dial, palette, variant, size, testID, label, order, fixed }: DialProps): ReactElement {
   const draw = useStoryDraw();
   const stroke = Math.max(2, Math.round(size * STROKE_RATIO));
   const radius = (size - stroke) / 2;
@@ -141,30 +152,42 @@ function Dial({ dial, palette, variant, size, testID, label, order }: DialProps)
         </Svg>
         {dial.measured > 0 ? (
           <Animated.View style={[styles.centre, { opacity: counts }]} pointerEvents="none">
-            <Num size={Math.round(size * NUMBER_RATIO)} color={palette.text} maxFontSizeMultiplier={1} testID={`${testID}-${dial.month}-number`} style={outsideRun ? { opacity: MUTED } : undefined}>
+            <Num size={fixed?.count ?? Math.round(size * NUMBER_RATIO)} color={palette.text} maxFontSizeMultiplier={1} testID={`${testID}-${dial.month}-number`} style={outsideRun ? { opacity: MUTED } : undefined}>
               {dial.measured}
             </Num>
           </Animated.View>
         ) : null}
       </View>
-      <AppText variant="label" color={palette.text} numberOfLines={1} adjustsFontSizeToFit style={styles.month} maxFontSizeMultiplier={1.3}>
+      <AppText
+        variant="label"
+        color={palette.text}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={fixed === undefined ? styles.month : [styles.month, { fontSize: fixed.month, lineHeight: Math.round(fixed.month * LINE_RATIO) }]}
+        allowFontScaling={fixed === undefined}
+        maxFontSizeMultiplier={1.3}>
         {label}
       </AppText>
     </View>
   );
 }
 
-function MonthDialsBody({ dials, palette, variant, size, testID }: Props): ReactElement {
+function MonthDialsBody({ dials, palette, variant, size, testID, perRow = PER_ROW, legend: legendText, fixed }: Props): ReactElement {
   const { t, language } = useT();
   const runDays = dials.reduce((sum, dial) => sum + dial.run.length, 0);
   const counted = dials.filter((dial) => dial.counted > 0).map((dial) => t('lookBack.dials.month', { month: monthName(monthStart(2000, dial.month), language), count: dial.measured }));
   const list = counted.length === 0 ? t('lookBack.dials.none') : counted.join(', ');
   const label = variant === 'run' && runDays > 0 ? t('lookBack.dials.labelRun', { days: runDays, list }) : t('lookBack.dials.label', { list });
-  const legend = variant === 'run' && runDays > 0 ? t('lookBack.run.legend', { days: runDays }) : t('lookBack.dials.legend');
-  const rows = [dials.slice(0, PER_ROW), dials.slice(PER_ROW)];
+  const legend = legendText ?? (variant === 'run' && runDays > 0 ? t('lookBack.run.legend', { days: runDays }) : t('lookBack.dials.legend'));
+  const rows = [dials.slice(0, perRow), dials.slice(perRow)].filter((row) => row.length > 0);
   return (
     <View accessible accessibilityLabel={label} testID={testID}>
-      <AppText variant="label" color={palette.text} style={styles.legend}>
+      <AppText
+        variant="label"
+        color={palette.text}
+        style={fixed === undefined ? styles.legend : [styles.legend, { fontSize: fixed.legend, lineHeight: Math.round(fixed.legend * LINE_RATIO) }]}
+        allowFontScaling={fixed === undefined}
+        testID={`${testID}-legend`}>
         {legend}
       </AppText>
       {rows.map((row, rowIndex) => (
@@ -179,6 +202,7 @@ function MonthDialsBody({ dials, palette, variant, size, testID }: Props): React
               testID={testID}
               label={monthShortLabel(dial.month, language)}
               order={dial.month - 1}
+              fixed={fixed}
             />
           ))}
         </View>
