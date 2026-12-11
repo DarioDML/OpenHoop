@@ -25,6 +25,8 @@ import journalEn from './sections/journal.en.json';
 import journalNl from './sections/journal.nl.json';
 import strengthEn from './sections/strength.en.json';
 import strengthNl from './sections/strength.nl.json';
+import lookBackEn from './sections/lookBack.en.json';
+import lookBackNl from './sections/lookBack.nl.json';
 import manageEn from './sections/manage.en.json';
 import manageNl from './sections/manage.nl.json';
 import onboardingEn from './sections/onboarding.en.json';
@@ -48,8 +50,8 @@ import vitalNl from './sections/vital.nl.json';
 import trainingEn from './sections/training.en.json';
 import trainingNl from './sections/training.nl.json';
 
-const nl = { ...coreNl, ...manageNl, ...dailyNl, ...activityNl, ...healthNl, ...coachNl, ...strengthNl, ...routeNl, ...stravaNl, ...explainNl, ...readinessNl, ...planNl, ...sleepNl, ...onboardingNl, ...journalNl, ...bandNl, ...settingsNl, ...trainingNl, ...vitalNl, ...findNl, ...helpNl, ...backupNl, ...updatesNl };
-const en = { ...coreEn, ...manageEn, ...dailyEn, ...activityEn, ...healthEn, ...coachEn, ...strengthEn, ...routeEn, ...stravaEn, ...explainEn, ...readinessEn, ...planEn, ...sleepEn, ...onboardingEn, ...journalEn, ...bandEn, ...settingsEn, ...trainingEn, ...vitalEn, ...findEn, ...helpEn, ...backupEn, ...updatesEn };
+const nl = { ...coreNl, ...manageNl, ...dailyNl, ...activityNl, ...healthNl, ...coachNl, ...strengthNl, ...routeNl, ...stravaNl, ...explainNl, ...readinessNl, ...planNl, ...sleepNl, ...onboardingNl, ...journalNl, ...bandNl, ...settingsNl, ...trainingNl, ...vitalNl, ...findNl, ...helpNl, ...backupNl, ...updatesNl, ...lookBackNl };
+const en = { ...coreEn, ...manageEn, ...dailyEn, ...activityEn, ...healthEn, ...coachEn, ...strengthEn, ...routeEn, ...stravaEn, ...explainEn, ...readinessEn, ...planEn, ...sleepEn, ...onboardingEn, ...journalEn, ...bandEn, ...settingsEn, ...trainingEn, ...vitalEn, ...findEn, ...helpEn, ...backupEn, ...updatesEn, ...lookBackEn };
 
 export type TranslationKey = keyof typeof nl;
 export type TranslationParams = Record<string, string | number>;
