@@ -1,11 +1,11 @@
 import { addDays } from '@/data/derived';
-import { buildYearStory, storyYears } from '@/data/lookBack/buildYearStory';
+import { buildYearStory, storyFacts, storyYears } from '@/data/lookBack/buildYearStory';
 import { yearPeriod } from '@/data/lookBack/periods';
 import { nightsSlide, sessionsSlide, weeksSlide } from '@/data/lookBack/shortSlides';
 import { bedtimeSlide, compareSlide, hrvSlide, loadSlide, otherWaySlide, sleepSlide, strengthSlide, trainingSlide } from '@/data/lookBack/slides';
 import { mergeStoryDays } from '@/data/lookBack/storyDays';
 
-import { FULL_GAPS, type BandValues, activityRow, bandDays, daysBetween, importedDays, importedWorkout, inputOf, localEpoch, sourcesOf, strengthSession, strengthSet } from './support/lookBackData';
+import { FULL_GAPS, type BandValues, type ImportedValues, activityRow, bandDays, daysBetween, importedDays, importedWorkout, inputOf, localEpoch, sourcesOf, strengthSession, strengthSet } from './support/lookBackData';
 
 const fullYear = () => inputOf({ days: bandDays('2026-01-01', '2026-12-31', { gaps: FULL_GAPS }) });
 
@@ -467,5 +467,90 @@ describe('short story slides', () => {
     expect(story?.slides.map((s) => s.kind)).toEqual(['shortOpening', 'nights', 'weeks', 'sessions', 'close']);
     expect(story?.slides[0]).toMatchObject({ kind: 'shortOpening', slides: 5 });
     expect(story?.slides[4]).toEqual({ kind: 'close', measured: 25, slides: 5, short: true });
+  });
+});
+
+describe('whole stories and their facts', () => {
+  const signOf = (day: string): number => (day.endsWith('-31') ? 0 : Number(day.slice(8, 10)) % 2 === 0 ? 1 : -1);
+  const restingFor = (day: string): number => (day.startsWith('2026-01') ? 55 : day.startsWith('2026-12') ? 58 : 56) + signOf(day);
+  const hourRuns = (first: string, count: number, firstId: number) =>
+    Array.from({ length: count }, (_, index) => {
+      const day = addDays(first, index * 3);
+      return activityRow(firstId + index, localEpoch(day, 600), localEpoch(day, 660), { type: 'running' });
+    });
+  const squats = [strengthSet('Squat', 'quads', 100, 5), strengthSet('Squat', 'quads', 100, 5), strengthSet('Bench', 'chest', 60, 8)];
+  const tenSessions = Array.from({ length: 10 }, (_, index) => strengthSession(index + 1, `2026-${String(index + 1).padStart(2, '0')}-05`, 1080, 45, squats));
+  it('tells the full year in the designed order', () => {
+    const band = bandDays('2025-10-01', '2026-12-31', {
+      gaps: FULL_GAPS,
+      values: (day) => ({
+        hrv: day.startsWith('2026-12') ? 61 : day.startsWith('2026-01') ? 54 : 55,
+        restingHr: restingFor(day),
+        steps: day === '2026-09-01' ? 28_000 : 8_000,
+      }),
+    });
+    const input = inputOf({ days: band, activities: [...hourRuns('2025-10-02', 10, 1), ...hourRuns('2026-01-02', 12, 100)], strength: tenSessions });
+    const story = buildYearStory(input, 2026, '2027-01-02');
+    expect(story?.slides.map((s) => s.kind)).toEqual(['opening', 'sleep', 'bedtime', 'training', 'strength', 'load', 'hrv', 'otherWay', 'run', 'records', 'compare', 'close']);
+    expect(story?.facts).toEqual([
+      { kind: 'trainingTime', seconds: 12 * 3_600 + 10 * 2_700 },
+      { kind: 'strengthSets', sets: 30 },
+      { kind: 'longestRun', days: 96, first: '2026-06-02', last: '2026-09-05' },
+      { kind: 'sleepPerNight', seconds: 25_800 },
+      { kind: 'hrvChange', deltaMs: 7 },
+    ]);
+  });
+
+  it('mixes a part-imported year without crossing sources', () => {
+    const input = inputOf({ vendor: importedDays('2026-01-01', '2026-03-31'), days: bandDays('2026-04-01', '2026-12-31', { values: (day) => (day.startsWith('2026-12') ? { hrv: 61 } : {}) }) });
+    const story = buildYearStory(input, 2026, '2027-01-02');
+    expect(story?.slides[0]).toMatchObject({ kind: 'opening', source: 'both' });
+    const hrv = story?.slides.find((s) => s.kind === 'hrv');
+    expect(hrv).toMatchObject({ first: { month: 4, source: 'band' }, last: { month: 12, source: 'band' } });
+  });
+
+  it('gives an imported-only year only the slides its values allow', () => {
+    const values = (day: string): Partial<ImportedValues> => ({ restingHr: restingFor(day) });
+    const story = buildYearStory(inputOf({ vendor: importedDays('2026-01-01', '2026-12-31', { values }) }), 2026, '2027-01-02');
+    const kinds = story?.slides.map((s) => s.kind);
+    expect(kinds).toEqual(['opening', 'sleep', 'bedtime', 'hrv', 'otherWay', 'run', 'close']);
+    const other = story?.slides.find((s) => s.kind === 'otherWay');
+    if (other?.kind !== 'otherWay') throw new Error('no other way slide');
+    expect(other.items.map((i) => i.value)).toEqual(['restingHr']);
+    expect(story?.source).toBe('imported');
+    expect(story?.facts.map((f) => f.kind)).toEqual(['longestRun', 'sleepPerNight', 'hrvChange']);
+  });
+
+  it('lists facts in the fixed order and only from slides that exist', () => {
+    const slides = [
+      { kind: 'hrv', first: { month: 1, value: 61, count: 31, source: 'band' }, last: { month: 12, value: 54, count: 31, source: 'band' }, months: [] },
+      { kind: 'run', days: 20, first: '2026-02-01', last: '2026-02-20', source: 'band' },
+      { kind: 'sleep', totalS: 0, nights: 1, meanS: 26_000, months: [], longestMonth: 1 },
+      { kind: 'strength', sets: 40, months: [], topMuscle: 'quads', heaviest: { exerciseName: 'Squat', weightKg: 100, reps: 5, day: '2026-01-05' } },
+      { kind: 'training', totalS: 7_200, sessions: 2, kinds: [], imported: false, source: 'band' },
+    ] as const;
+    expect(storyFacts(slides)).toEqual([
+      { kind: 'trainingTime', seconds: 7_200 },
+      { kind: 'strengthSets', sets: 40 },
+      { kind: 'longestRun', days: 20, first: '2026-02-01', last: '2026-02-20' },
+      { kind: 'sleepPerNight', seconds: 26_000 },
+      { kind: 'hrvChange', deltaMs: -7 },
+    ]);
+    expect(storyFacts([])).toEqual([]);
+  });
+
+  it('takes the facts of a short story from its nights and sessions', () => {
+    const squatsOf = Array.from({ length: 32 }, () => strengthSet('Squat', 'quads', 100, 5));
+    const strength = ['2026-12-08', '2026-12-10', '2026-12-12'].map((day, index) => strengthSession(index + 1, day, 1080, 45, squatsOf));
+    const activities = [activityRow(10, localEpoch('2026-12-07', 600), localEpoch('2026-12-07', 660), { type: 'running' })];
+    const story = buildYearStory(inputOf({ days: bandDays('2026-12-06', '2026-12-31', { gaps: ['2026-12-18'] }), activities, strength }), 2026, '2026-12-31');
+    expect(story?.slides.map((s) => s.kind)).toEqual(['shortOpening', 'nights', 'weeks', 'sessions', 'close']);
+    expect(story?.facts).toEqual([
+      { kind: 'trainingTime', seconds: 3_600 + 3 * 2_700 },
+      { kind: 'strengthSets', sets: 96 },
+      { kind: 'sleepPerNight', seconds: 25_800 },
+    ]);
+    const noStrength = buildYearStory(inputOf({ days: bandDays('2026-12-06', '2026-12-31'), activities }), 2026, '2026-12-31');
+    expect(noStrength?.facts.map((f) => f.kind)).toEqual(['trainingTime', 'sleepPerNight']);
   });
 });

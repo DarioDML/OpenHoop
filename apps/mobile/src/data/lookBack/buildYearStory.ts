@@ -4,7 +4,7 @@ import { dayCount, monthDials, yearPeriod } from './periods';
 import { longestMeasuredRun, recordsSlide, runSlide, type MeasuredRun } from './records';
 import { nightsSlide, sessionsSlide, weeksSlide } from './shortSlides';
 import { bedtimeSlide, closeSlide, compareSlide, hrvSlide, loadSlide, openingSlide, otherWaySlide, shortOpeningSlide, sleepSlide, sourceMix, strengthSlide, trainingSlide } from './slides';
-import { LOOK_BACK, type LookBackInput, type Slide, type Story, type StorySession, type StoryDay } from './types';
+import { LOOK_BACK, type LookBackInput, type ShareFact, type Slide, type Story, type StorySession, type StoryDay } from './types';
 
 interface StoryContext {
   input: LookBackInput;
@@ -29,6 +29,27 @@ function shortSlides(context: StoryContext): Array<Slide | null> {
 
 function monthOf(day: string): string {
   return day.slice(0, 7);
+}
+
+export function storyFacts(slides: readonly Slide[]): ShareFact[] {
+  const find = <K extends Slide['kind']>(kind: K): Extract<Slide, { kind: K }> | undefined => slides.find((slide): slide is Extract<Slide, { kind: K }> => slide.kind === kind);
+  const training = find('training');
+  const sessions = find('sessions');
+  const strength = find('strength');
+  const run = find('run');
+  const sleep = find('sleep');
+  const nights = find('nights');
+  const hrv = find('hrv');
+  const facts: ShareFact[] = [];
+  if (training !== undefined) facts.push({ kind: 'trainingTime', seconds: training.totalS });
+  else if (sessions !== undefined) facts.push({ kind: 'trainingTime', seconds: sessions.kinds.reduce((sum, k) => sum + k.seconds, 0) });
+  if (strength !== undefined) facts.push({ kind: 'strengthSets', sets: strength.sets });
+  else if (sessions !== undefined && sessions.strengthSets > 0) facts.push({ kind: 'strengthSets', sets: sessions.strengthSets });
+  if (run !== undefined) facts.push({ kind: 'longestRun', days: run.days, first: run.first, last: run.last });
+  if (sleep !== undefined) facts.push({ kind: 'sleepPerNight', seconds: sleep.meanS });
+  else if (nights !== undefined) facts.push({ kind: 'sleepPerNight', seconds: nights.meanS });
+  if (hrv !== undefined) facts.push({ kind: 'hrvChange', deltaMs: hrv.last.value - hrv.first.value });
+  return facts;
 }
 
 export function storyYears(input: LookBackInput, today: string): number[] {
@@ -64,12 +85,13 @@ export function buildYearStory(input: LookBackInput, year: number, today: string
   const body = (short ? shortSlides(context) : fullSlides(context)).filter((slide): slide is Slide => slide !== null);
   const total = body.length + 2;
   const opening = short ? shortOpeningSlide(measured, firstDay, dayCount(firstDay, lastDay), total) : openingSlide(measured, period.days);
+  const slides = [opening, ...body, closeSlide(measured.length, total, short)];
   return {
     year,
     short,
-    slides: [opening, ...body, closeSlide(measured.length, total, short)],
+    slides,
     dials: monthDials(inYear, year, firstDay, lastDay, short ? null : run),
-    facts: [],
+    facts: storyFacts(slides),
     measured: measured.length,
     firstDay,
     lastDay,
