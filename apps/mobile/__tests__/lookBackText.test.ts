@@ -160,7 +160,7 @@ describe('slide text in English', () => {
   });
 
   it('counts the longest run of measured days', () => {
-    expect(textOf(full, 'run')).toMatchObject({ kicker: 'Wear', number: '96', sub: 'days in a row, longest run', headline: '96 days without a gap.', body: 'From 2 June to 5 September the band recorded on every one of those days.', footnote: 'A day counts when the band recorded heart rate or sleep that day.' });
+    expect(textOf(full, 'run')).toMatchObject({ kicker: 'Wear', number: '96', sub: 'days in a row, your longest run', headline: '96 days without a gap.', body: 'From 2 June to 5 September the band recorded on every one of those days.', footnote: 'A day counts when the band recorded heart rate or sleep that day.' });
     const run = (source: 'both' | 'imported'): Slide => ({ kind: 'run', days: 20, first: '2026-06-02', last: '2026-06-21', source });
     expect(slideText(run('both'), full, contextOf('en'))).toMatchObject({ body: 'From 2 June to 21 June every one of those days was measured.', footnote: 'A day counts when the band recorded heart rate or sleep, or your imported history has it.' });
   });

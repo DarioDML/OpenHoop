@@ -8,14 +8,14 @@ export const SUB_LINES = 2;
 export const VISUAL_MIN = 96;
 export const SHEET_PAD = 24;
 
-export const STACK_GAP = 20;
+export const STACK_GAP = 12;
 export const HEADLINE_GAP = 8;
 export const FOOTNOTE_GAP = 16;
 export const ACTION_ROW = 56;
 export const ACTION_GAP = 12;
 export const ACTION_TOP = 16;
 export const DIAL_SIZE = 42;
-export const DIAL_MIN = 30;
+export const DIAL_MIN = 26;
 export const DIAL_ROW_GAP = 8;
 export const DIAL_LEGEND_GAP = 8;
 export const DIAL_LABEL_GAP = 0;

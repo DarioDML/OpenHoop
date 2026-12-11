@@ -73,7 +73,7 @@
   "lookBack.otherWay.item.steps": "Steps fell by {value} a day.",
   "lookBack.otherWay.item.training": "Training fell by {value} a day.",
   "lookBack.otherWay.footnote": "Shown as measured, night by night.",
-  "lookBack.run.sub": "days in a row, longest run",
+  "lookBack.run.sub": "days in a row, your longest run",
   "lookBack.run.headline": "{days} days without a gap.",
   "lookBack.run.body.band": "From {first} to {last} the band recorded on every one of those days.",
   "lookBack.run.body.mixed": "From {first} to {last} every one of those days was measured.",

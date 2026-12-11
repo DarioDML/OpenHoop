@@ -73,7 +73,7 @@
   "lookBack.otherWay.item.steps": "Stappen: {value} minder per dag.",
   "lookBack.otherWay.item.training": "Training: {value} minder per dag.",
   "lookBack.otherWay.footnote": "Getoond zoals gemeten.",
-  "lookBack.run.sub": "dagen op rij, langste reeks",
+  "lookBack.run.sub": "dagen op rij, je langste reeks",
   "lookBack.run.headline": "{days} dagen zonder gat.",
   "lookBack.run.body.band": "Van {first} tot {last} registreerde de band op elk van die dagen.",
   "lookBack.run.body.mixed": "Van {first} tot {last} was elk van die dagen gemeten.",
