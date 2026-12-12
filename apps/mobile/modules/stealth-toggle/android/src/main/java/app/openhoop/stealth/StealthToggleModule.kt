@@ -19,7 +19,14 @@ class StealthToggleModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
+  private var watched: SharedPreferences? = null
   private var listener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+  private fun stopWatching() {
+    listener?.let { watched?.unregisterOnSharedPreferenceChangeListener(it) }
+    listener = null
+    watched = null
+  }
 
   @RequiresApi(Build.VERSION_CODES.TIRAMISU)
   private fun requestTile(promise: Promise) {
@@ -55,13 +62,20 @@ class StealthToggleModule : Module() {
       val next = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == KEY_CHANGED_AT) sendEvent(CHANGE, emptyMap<String, Any>())
       }
+      stopWatching()
+      val prefs = StealthStore.prefs(context)
+      prefs.registerOnSharedPreferenceChangeListener(next)
       listener = next
-      StealthStore.prefs(context).registerOnSharedPreferenceChangeListener(next)
+      watched = prefs
     }
 
     OnStopObserving {
-      listener?.let { StealthStore.prefs(context).unregisterOnSharedPreferenceChangeListener(it) }
-      listener = null
+      stopWatching()
+    }
+
+    // Without this the preferences outlive the app context, and the quick settings tile crashes the app after it was closed.
+    OnDestroy {
+      stopWatching()
     }
 
     Function("state") {
