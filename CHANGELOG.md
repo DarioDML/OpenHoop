@@ -2,6 +2,16 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
+## Unreleased
+
+### New
+
+- **Check for a new version when you want:** the Updates page has a Check now button. Before, OpenHoop asked at most once a day, so the page could say "You have the newest version" for hours after a new one came out.
+
+### Fixes
+
+- **Updating inside the app works for your own builds too (Android):** a build you made yourself and signed with the release key was treated as a test build, so Updates only offered the release page. OpenHoop now looks at the key the installed app is signed with, which is what Android checks as well.
+
 ## 0.4.0 (2026-12-12)
 
 ### New

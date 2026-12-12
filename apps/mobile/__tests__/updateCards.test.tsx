@@ -27,7 +27,7 @@ describe('UpdateOfferCard', () => {
   it('turns on Updates, asks for notifications and checks at once on Yes', async () => {
     const updateUserData = jest.fn(async () => true);
     const setNotificationsEnabled = jest.fn(async () => 'granted' as const);
-    const checkForUpdate = jest.fn(async () => undefined);
+    const checkForUpdate = jest.fn(async () => true);
     await render(withAppData(<UpdateOfferCard />, 'en', { userData: USER, updateUserData, setNotificationsEnabled, checkForUpdate }));
     expect(screen.getByText('Tell me when a new version is out?')).toBeTruthy();
     fireEvent.press(screen.getByTestId('update-offer-yes'));

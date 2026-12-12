@@ -208,7 +208,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     inbox: [],
     update: emptyUpdateState(),
     whatsNew: null,
-    checkForUpdate: noop,
+    checkForUpdate: async () => true,
     dismissWhatsNew: () => undefined,
     notificationPermission: 'undetermined',
     refreshNotifications: noop,

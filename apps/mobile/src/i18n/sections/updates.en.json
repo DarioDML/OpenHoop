@@ -1,5 +1,5 @@
 {
-  "network.updates.sends": "Sends: once a day, a request for the list of OpenHoop versions, with your IP address and the app name and version. When you tap Update, the download of the new version and its checksums. Nothing about you.",
+  "network.updates.sends": "Sends: once a day and when you tap Check now, a request for the list of OpenHoop versions, with your IP address and the app name and version. When you tap Update, the download of the new version and its checksums. Nothing about you.",
   "network.updates.to": "To: GitHub (api.github.com, github.com), where OpenHoop is published, under GitHub's privacy policy.",
   "notif.update.title": "OpenHoop {version} is out",
   "notif.update.body": "See what's new and update.",
@@ -14,6 +14,9 @@
   "update.howTo": "How to install on iPhone",
   "update.testBuild": "This test build can't be updated in place. Download the new version from the release page.",
   "update.none": "You have the newest version",
+  "update.check": "Check now",
+  "update.checking": "Checking…",
+  "update.checkFailed": "GitHub gave no answer. Try again later.",
   "update.installed": "Installed: OpenHoop {version}",
   "update.offNote": "Switch on Updates under Privacy to hear about new versions.",
   "update.openPrivacy": "Open Privacy",

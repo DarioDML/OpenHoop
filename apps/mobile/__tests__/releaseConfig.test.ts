@@ -157,19 +157,3 @@ describe('dictation permissions', () => {
     expect(packageJson.dependencies['expo-speech-recognition']).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });
-
-describe('release build flag', () => {
-  const base = { name: appJson.expo.name, slug: appJson.expo.slug, version: appJson.expo.version, extra: { kept: 'yes' } };
-  const saved = process.env.OPENHOOP_UNSIGNED_RELEASE;
-  afterEach(() => {
-    if (saved === undefined) delete process.env.OPENHOOP_UNSIGNED_RELEASE;
-    else process.env.OPENHOOP_UNSIGNED_RELEASE = saved;
-  });
-
-  it('marks only the CI release build', () => {
-    process.env.OPENHOOP_UNSIGNED_RELEASE = '1';
-    expect(appConfig({ config: base, projectRoot: '.', staticConfigPath: null, packageJsonPath: null }).extra).toEqual({ kept: 'yes', releaseBuild: true });
-    delete process.env.OPENHOOP_UNSIGNED_RELEASE;
-    expect(appConfig({ config: base, projectRoot: '.', staticConfigPath: null, packageJsonPath: null }).extra).toEqual({ kept: 'yes', releaseBuild: false });
-  });
-});

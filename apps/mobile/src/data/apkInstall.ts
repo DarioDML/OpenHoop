@@ -20,9 +20,9 @@ function assetUrl(release: Release, name: string): string | null {
   return release.assets.find((asset) => asset.name === name)?.url ?? null;
 }
 
-export function updateRoute(release: Release, platform: 'android' | 'ios', releaseBuild: boolean): UpdateRoute {
+export function updateRoute(release: Release, platform: 'android' | 'ios', releaseKey: boolean): UpdateRoute {
   const complete = assetUrl(release, APK_NAME) !== null && assetUrl(release, SUMS_NAME) !== null;
-  return platform === 'android' && releaseBuild && complete ? 'install' : 'releasePage';
+  return platform === 'android' && releaseKey && complete ? 'install' : 'releasePage';
 }
 
 const fail = (reason: InstallFailure): InstallResult => ({ ok: false, reason });

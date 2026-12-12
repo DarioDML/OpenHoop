@@ -20,11 +20,13 @@ export interface UpdateCheckDeps {
   installed: string;
   now: number;
   state: UpdateState;
+  force?: boolean;
 }
 
 export interface UpdateCheckResult {
   state: UpdateState;
   announce: Release | null;
+  answered: boolean;
 }
 
 export function emptyUpdateState(): UpdateState {
@@ -86,16 +88,16 @@ async function fetchReleases(request: GatedFetch, installed: string): Promise<Js
   }
 }
 
-export async function runUpdateCheck({ request, installed, now, state }: UpdateCheckDeps): Promise<UpdateCheckResult> {
-  const unchanged: UpdateCheckResult = { state, announce: null };
-  if (state.lastCheckAt !== null && now - state.lastCheckAt < CHECK_INTERVAL_MS) return unchanged;
+export async function runUpdateCheck({ request, installed, now, state, force = false }: UpdateCheckDeps): Promise<UpdateCheckResult> {
+  const unchanged: UpdateCheckResult = { state, announce: null, answered: false };
+  if (!force && state.lastCheckAt !== null && now - state.lastCheckAt < CHECK_INTERVAL_MS) return unchanged;
   const body = await fetchReleases(request, installed);
   if (body === 'refused' || body === 'unreachable') return unchanged;
-  if (!Array.isArray(body)) return { state: { ...state, lastCheckAt: now }, announce: null };
+  if (!Array.isArray(body)) return { state: { ...state, lastCheckAt: now }, announce: null, answered: false };
   const available = pickUpdate(parseReleases(body), installed);
   const fresh = available !== null && !state.announced.includes(available.version);
   const announced = fresh ? [...state.announced, available.version].slice(-ANNOUNCED_KEPT) : state.announced;
-  return { state: { lastCheckAt: now, available, announced }, announce: fresh ? available : null };
+  return { state: { lastCheckAt: now, available, announced }, announce: fresh ? available : null, answered: true };
 }
 
 export function updatesTurnedOn(before: NetworkPrefs, after: NetworkPrefs): boolean {

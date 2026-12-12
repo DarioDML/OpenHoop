@@ -1,5 +1,5 @@
 {
-  "network.updates.sends": "Verstuurt: één keer per dag een vraag naar de lijst met OpenHoop-versies, met je IP-adres en de naam en versie van de app. Als je op Bijwerken tikt, de download van de nieuwe versie en de controlesommen. Niets over jou.",
+  "network.updates.sends": "Verstuurt: één keer per dag, en als je op Nu controleren tikt, een vraag naar de lijst met OpenHoop-versies, met je IP-adres en de naam en versie van de app. Als je op Bijwerken tikt, de download van de nieuwe versie en de controlesommen. Niets over jou.",
   "network.updates.to": "Naar: GitHub (api.github.com, github.com), waar OpenHoop gepubliceerd wordt, onder het privacybeleid van GitHub.",
   "notif.update.title": "OpenHoop {version} is uit",
   "notif.update.body": "Bekijk wat er nieuw is en werk bij.",
@@ -14,6 +14,9 @@
   "update.howTo": "Zo installeer je op iPhone",
   "update.testBuild": "Deze testversie kan niet ter plaatse bijgewerkt worden. Download de nieuwe versie via de releasepagina.",
   "update.none": "Je hebt de nieuwste versie",
+  "update.check": "Nu controleren",
+  "update.checking": "Controleren…",
+  "update.checkFailed": "GitHub gaf geen antwoord. Probeer het later opnieuw.",
   "update.installed": "Geïnstalleerd: OpenHoop {version}",
   "update.offNote": "Zet Updates aan onder Privacy om te horen wanneer er een nieuwe versie is.",
   "update.openPrivacy": "Open Privacy",
