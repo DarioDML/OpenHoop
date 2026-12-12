@@ -383,7 +383,7 @@ export async function setMotionCursor(driver: SqlDriver, sessionId: number, curs
 
 export async function setStrengthSetPhase(driver: SqlDriver, id: number, phase: SetPhase): Promise<boolean> {
   if (!isSetPhase(phase)) throw new Error(INVALID);
-  const result = await driver.run('UPDATE strength_sets SET phase = ? WHERE id = ?', [phase, id]);
+  const result = await driver.run("UPDATE strength_sets SET phase = ?, source = 'manual' WHERE id = ?", [phase, id]);
   return result.changes > 0;
 }
 

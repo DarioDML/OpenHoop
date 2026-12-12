@@ -173,11 +173,12 @@ async function redoSession(driver: SqlDriver, deviceId: number, session: Strengt
   });
 }
 
-/** Whose exercise and weight a newly found set takes: the set the wearer logged right before it, else the band set it replaces. */
+/** Whose exercise and weight a newly found set takes: the band set it replaces, else the set the wearer logged right before it. */
 function modelFor(found: FoundSet, byHand: readonly StrengthSet[], matched: readonly (FoundSet | null)[], byBand: readonly StrengthSet[]): StrengthSet | null {
+  const shared = (s: StrengthSet): number => (s.detected === null ? 0 : Math.min(s.detected.end, found.end) - Math.max(s.detected.start, found.start));
+  const replaced = byBand.filter((s) => shared(s) > 0).sort((a, b) => shared(b) - shared(a))[0];
   const before = byHand.findLast((_, i) => (matched[i]?.end ?? Number.POSITIVE_INFINITY) <= found.start);
-  const replaced = byBand.findLast((s) => s.detected !== null && s.detected.start < found.end);
-  return before ?? byHand[0] ?? replaced ?? byBand[0] ?? null;
+  return replaced ?? before ?? byHand[0] ?? byBand[0] ?? null;
 }
 
 /** The stream can take a moment to start, so a workout's first minute may have no motion, as long as no set was done in it. */

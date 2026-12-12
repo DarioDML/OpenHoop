@@ -19,7 +19,9 @@ import {
   reanalyseStaleMotion,
   runAutoSets,
   setMotionCursor,
+  setStrengthSetPhase,
   startStrengthSession,
+  updateStrengthSet,
 } from '../src/index';
 import type { DeviceRow, ImuSecond, PlannedExercise, StrengthSession, StrengthSetInput, Store, UpNext } from '../src/index';
 import { openStrictDriver } from './strictDriver';
@@ -333,6 +335,24 @@ describe('automatic sets', () => {
       const motion = await listSetMotion(store.driver, [id]);
       expect(sets.map((s) => motion.get(s.id)?.repsDetected)).toEqual([5, 5, 5]);
       expect(await reanalyseStaleMotion(store.driver, deviceId, 0)).toBe(0);
+    });
+
+    it('keeps the exercise of the band set it replaces, and a set type the wearer chose', async () => {
+      await storeMotion(threePresses(T0));
+      const id = await start([{ ...PRESS, sets: 1 }, { ...CURL, sets: 2 }]);
+      await run(id, T0 + 195);
+      const [first, second] = (await load(id)).sets;
+      if (first === undefined || second === undefined) throw new Error('no sets');
+      await updateStrengthSet(store.driver, first.id, { reps: 6 });
+      await setStrengthSetPhase(store.driver, second.id, 'warmup');
+      await outdate();
+      await finishStrengthSession(store.driver, id, T0 + 195);
+      expect(await reanalyseStaleMotion(store.driver, deviceId, 0)).toBe(1);
+      expect((await load(id)).sets.map((s) => [s.exerciseKey, s.reps, s.weightKg, s.phase, s.source])).toEqual([
+        ['press', 6, 20, 'main', 'manual'],
+        ['curl', 5, 10, 'warmup', 'manual'],
+        ['curl', 5, 10, 'main', 'band'],
+      ]);
     });
 
     it('does not bring back a set the wearer deleted', async () => {
