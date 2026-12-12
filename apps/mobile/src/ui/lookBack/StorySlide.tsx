@@ -13,10 +13,10 @@ import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { Num } from '@/ui/Num';
 import { GradientFill } from '@/ui/Screen';
-import { darkColors, radius, type Tint } from '@/ui/theme';
+import { darkColors, maxFontScale, radius, typeScale, type Tint } from '@/ui/theme';
 
 import { DIAL_PALETTE, MonthDials, RUN_DIAL_PALETTE } from './MonthDials';
-import { ACTION_GAP, ACTION_ROW, ACTION_TOP, FOOTNOTE_GAP, HEADLINE_GAP, KIND_GAP, KIND_ROW_PAD, RECORD_ROW_PAD, SHEET_PAD, TABLE_HEAD_GAP, TABLE_ROW_PAD, TOP_BAR, VISUAL_MIN, STACK_GAP, dialSize } from './storyFit';
+import { ACTION_GAP, ACTION_ROW, ACTION_TOP, FOOTNOTE_GAP, HEADLINE_GAP, KIND_GAP, KIND_ROW_PAD, RECORD_ROW_PAD, SHEET_PAD, TABLE_HEAD_GAP, TABLE_ROW_PAD, TOP_BAR, STACK_GAP, NUMBER_SIZE, dialSize, storyLayout, visualMin } from './storyFit';
 import { KindBar, StoryBars, StoryDots, StoryLine, chartPalette, seriesColour, type ChartPalette } from './StoryCharts';
 import {
   compareRows,
@@ -84,6 +84,15 @@ interface ProgressProps {
   onNext?: () => void;
   onPrevious?: () => void;
 }
+
+interface TextSizes {
+  sub: number;
+  headline: number;
+  body: number;
+  footnote: number;
+}
+
+const NO_SIZES: TextSizes = { sub: 0, headline: 0, body: 0, footnote: 0 };
 
 const STEP_ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
 
@@ -374,13 +383,46 @@ function SlideBody({ slide, story, today, index, count, onClose, onRestart, onIm
   const { t, language } = useT();
   const units = useUnits();
   const insets = useSafeAreaInsets();
-  const { gutter, fontScale } = useLayout();
+  const { gutter, fontScale, width } = useLayout();
   const [visualHeight, setVisualHeight] = useState(0);
+  const [frameHeight, setFrameHeight] = useState(0);
+  const [held, setHeld] = useState<{ key: string; sizes: TextSizes }>({ key: '', sizes: NO_SIZES });
+  const sizeKey = `${slide.kind}-${index}-${width}-${fontScale}`;
+  const sizes = held.key === sizeKey ? held.sizes : NO_SIZES;
   const ctx = useMemo<StoryTextContext>(() => ({ t, language, units, today }), [t, language, units, today]);
   const text = useMemo(() => slideText(slide, story, ctx), [slide, story, ctx]);
   const onVisualLayout = (event: LayoutChangeEvent): void => setVisualHeight(event.nativeEvent.layout.height);
+  const onFrameLayout = (event: LayoutChangeEvent): void => setFrameHeight(event.nativeEvent.layout.height);
+  const measure = (part: keyof TextSizes) => (event: LayoutChangeEvent): void => {
+    const height = event.nativeEvent.layout.height;
+    setHeld((was) => {
+      const base = was.key === sizeKey ? was.sizes : NO_SIZES;
+      return base[part] === height && was.key === sizeKey ? was : { key: sizeKey, sizes: { ...base, [part]: height } };
+    });
+  };
+  const hasBody = text.body !== '';
+  const hasFootnote = text.footnote !== null;
+  const known = frameHeight > 0 && sizes.sub > 0 && sizes.headline > 0 && (!hasBody || sizes.body > 0) && (!hasFootnote || sizes.footnote > 0);
+  const lead = Math.ceil(typeScale.lead.lineHeight * Math.min(fontScale, maxFontScale.lead));
+  const layout = known
+    ? storyLayout(
+        { width, height: frameHeight, top: insets.top, bottom: insets.bottom, fontScale },
+        {
+          headline: sizes.headline,
+          body: hasBody ? HEADLINE_GAP + sizes.body : 0,
+          footnote: hasFootnote ? FOOTNOTE_GAP + sizes.footnote : 0,
+          actions: slide.kind === 'close' ? 2 * ACTION_ROW + ACTION_GAP : 0,
+          subLines: Math.max(1, Math.round(sizes.sub / lead)),
+          minimum: visualMin(slide, fontScale),
+        },
+      )
+    : null;
+  const numberSize = layout?.numberSize ?? NUMBER_SIZE;
+  const showBody = hasBody && (layout?.showBody ?? true);
+  const showFootnote = hasFootnote && (layout?.showFootnote ?? true);
+  const clipped = layout !== null && layout.visual < visualMin(slide, fontScale);
   return (
-    <View style={styles.root} testID={`story-slide-${slide.kind}`}>
+    <View style={styles.root} onLayout={onFrameLayout} testID={`story-slide-${slide.kind}`}>
       <GradientFill from={darkColors.tint[TINT[slide.kind]]} to={darkColors.background} stop={0.6} id={`story-tint-${slide.kind}`} />
       <View style={[styles.topBar, { marginTop: insets.top, paddingHorizontal: gutter }]}>
         <Progress index={index} count={count} onNext={onNext} onPrevious={onPrevious} />
@@ -393,33 +435,33 @@ function SlideBody({ slide, story, today, index, count, onClose, onRestart, onIm
           {text.kicker}
         </AppText>
         <Animated.View style={motion?.number}>
-          <Num size={112} maxFontSizeMultiplier={1} color={darkColors.text} unit={text.unit ?? undefined} adjustsFontSizeToFit minimumFontScale={0.5} testID="story-number">
+          <Num size={numberSize} maxFontSizeMultiplier={1} color={darkColors.text} unit={text.unit ?? undefined} adjustsFontSizeToFit minimumFontScale={0.5} testID="story-number">
             {text.number}
           </Num>
         </Animated.View>
-        <AppText variant="lead" color={darkColors.textSoft} testID="story-sub">
+        <AppText variant="lead" color={darkColors.textSoft} onLayout={measure('sub')} testID="story-sub">
           {text.sub}
         </AppText>
       </View>
       <View style={[styles.visual, { paddingHorizontal: gutter }]} onLayout={onVisualLayout} testID="story-visual">
-        <Animated.View style={[styles.pictureFill, motion?.reduce === true ? motion.number : undefined]}>
+        <Animated.View style={[styles.pictureFill, clipped ? styles.pictureTop : null, motion?.reduce === true ? motion.number : undefined]}>
           <Visual slide={slide} story={story} ctx={ctx} text={text} height={visualHeight} fontScale={fontScale} />
         </Animated.View>
       </View>
       <Animated.View style={[styles.sheet, { paddingHorizontal: gutter, paddingBottom: Math.max(SHEET_PAD, insets.bottom) }, motion?.text]}>
-        <AppText variant="h1" color={darkColors.text} accessibilityRole="header" textBreakStrategy="simple" testID="story-headline">
+        <AppText variant="h1" color={darkColors.text} accessibilityRole="header" textBreakStrategy="simple" onLayout={measure('headline')} testID="story-headline">
           {text.headline}
         </AppText>
-        {text.body === '' ? null : (
-          <AppText variant="lead" color={darkColors.textSoft} style={styles.body} testID="story-body">
+        {showBody ? (
+          <AppText variant="lead" color={darkColors.textSoft} style={styles.body} onLayout={measure('body')} testID="story-body">
             {text.body}
           </AppText>
-        )}
-        {text.footnote === null ? null : (
-          <AppText variant="label" color={darkColors.textMuted} style={styles.footnote} testID="story-footnote">
+        ) : null}
+        {showFootnote ? (
+          <AppText variant="label" color={darkColors.textMuted} style={styles.footnote} onLayout={measure('footnote')} testID="story-footnote">
             {text.footnote}
           </AppText>
-        )}
+        ) : null}
         {slide.kind === 'close' ? (
           <View style={styles.actions}>
             {onImage === undefined ? null : <Button label={t('lookBack.image.title')} onPress={onImage} solid={false} filled testID="story-image" />}
@@ -451,7 +493,8 @@ const styles = StyleSheet.create({
   close: { width: CLOSE_SIZE, height: CLOSE_SIZE, alignItems: 'center', justifyContent: 'center', marginRight: -(CLOSE_SIZE - 24) / 2 },
   head: { alignItems: 'flex-start' },
   pictureFill: { flex: 1, justifyContent: 'center' },
-  visual: { flex: 1, minHeight: VISUAL_MIN, paddingTop: STACK_GAP / 2, paddingBottom: STACK_GAP / 2, justifyContent: 'center' },
+  pictureTop: { justifyContent: 'flex-start' },
+  visual: { flex: 1, minHeight: 0, overflow: 'hidden', paddingTop: STACK_GAP / 2, paddingBottom: STACK_GAP / 2, justifyContent: 'center' },
   sheet: { paddingTop: SHEET_PAD, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: darkColors.sheet },
   body: { marginTop: HEADLINE_GAP },
   footnote: { marginTop: FOOTNOTE_GAP },

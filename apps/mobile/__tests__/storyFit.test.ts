@@ -1,40 +1,15 @@
 import type { Slide, Story } from '@/data/lookBack/types';
 import type { Language } from '@/data/types';
-import { translate, type TranslationKey, type TranslationParams } from '@/i18n';
-import type { TFunction } from '@/i18n/useT';
-import { layoutFor } from '@/ui/layout';
-import { ACTION_GAP, ACTION_ROW, FOOTNOTE_GAP, HEADLINE_GAP, KICKER, NUMBER, SHEET_PAD, SUB_LINES, TOP_BAR, VISUAL_MIN, storyFit, visualMin, type StoryFrame } from '@/ui/lookBack/storyFit';
-import { slideText } from '@/ui/lookBack/storyText';
-import { maxFontScale, typeScale } from '@/ui/theme';
+import { KICKER, NUMBER, NUMBER_FLOOR, NUMBER_SIZE, SHEET_PAD, SUB_LINES, TOP_BAR, VISUAL_MIN, storyFit, storyLayout, visualMin, type StoryFrame, type StoryNeedParts } from '@/ui/lookBack/storyFit';
 
 import { FULL_SLIDES, SHORT_SLIDES, fullStory, shortStory } from './support/lookBackStories';
-import { textHeight } from './support/textHeight';
+import { needOf } from './support/storyNeed';
 
 const FRAME: StoryFrame = { width: 360, height: 780, top: 24, bottom: 48, fontScale: 1.3 };
 
-const H1_LETTER = 0.55;
-const TEXT_LETTER = 0.52;
-
-function contextOf(language: Language) {
-  const t: TFunction = (key: TranslationKey, params?: TranslationParams) => translate(language, key, params);
-  return { t, language, units: 'metric' as const, today: '2026-12-31' };
-}
-
-function lineCount(text: string, width: number, fontScale: number): number {
-  const scaled = Math.ceil(typeScale.lead.lineHeight * Math.min(fontScale, maxFontScale.lead));
-  return text === '' ? 0 : Math.round(textHeight(text, 'lead', width, fontScale, TEXT_LETTER) / scaled);
-}
-
 function fitOf(slide: Slide, story: Story, language: Language, frame: StoryFrame): { visual: number; kind: Slide['kind'] } {
-  const text = slideText(slide, story, contextOf(language));
-  const gutter = layoutFor(frame.width, frame.height, frame.fontScale).gutter;
-  const width = frame.width - 2 * gutter;
-  const headline = textHeight(text.headline, 'h1', width, frame.fontScale, H1_LETTER);
-  const body = text.body === '' ? 0 : HEADLINE_GAP + textHeight(text.body, 'lead', width, frame.fontScale, TEXT_LETTER);
-  const footnote = text.footnote === null ? 0 : FOOTNOTE_GAP + textHeight(text.footnote, 'label', width, frame.fontScale, TEXT_LETTER);
-  const actions = slide.kind === 'close' ? 2 * ACTION_ROW + ACTION_GAP : 0;
-  const subLines = Math.max(1, lineCount(text.sub, width, frame.fontScale));
-  return { visual: storyFit(frame, { text: headline + body + footnote, actions, subLines }).visual, kind: slide.kind };
+  const need = needOf(slide, story, language, frame);
+  return { visual: storyFit(frame, { text: need.headline + need.body + need.footnote, actions: need.actions, subLines: need.subLines }).visual, kind: slide.kind };
 }
 
 const EXTRA_FULL: readonly Slide[] = [
@@ -111,5 +86,60 @@ describe('story slide layout', () => {
     { width: 412, height: 915, top: 32, bottom: 34, fontScale: 1 },
   ])('fits at %j', (frame) => {
     for (const c of CASES) expect(fitOf(c.slide, c.story, c.language, frame).visual).toBeGreaterThanOrEqual(visualMin(c.slide, frame.fontScale));
+  });
+
+  const SHORT_FRAMES: readonly StoryFrame[] = [
+    { width: 375, height: 667, top: 20, bottom: 0, fontScale: 1.235 },
+    { width: 360, height: 640, top: 24, bottom: 0, fontScale: 1 },
+    { width: 360, height: 640, top: 24, bottom: 0, fontScale: 1.3 },
+    { width: 320, height: 568, top: 20, bottom: 0, fontScale: 1 },
+  ];
+
+  it.each(SHORT_FRAMES.map((frame) => [`${frame.width}x${frame.height} at ${frame.fontScale}`, frame] as const))('keeps the picture at its minimum and everything inside the frame on a short screen (%s)', (_name, frame) => {
+    for (const c of CASES) {
+      const need = needOf(c.slide, c.story, c.language, frame);
+      const layout = storyLayout(frame, need);
+      const drawn = need.headline + (layout.showBody ? need.body : 0) + (layout.showFootnote ? need.footnote : 0);
+      expect(layout.visual).toBeGreaterThanOrEqual(need.minimum);
+      expect(layout.numberSize).toBeGreaterThanOrEqual(NUMBER_FLOOR);
+      expect(layout.numberSize).toBeLessThanOrEqual(NUMBER_SIZE);
+      const used = storyFit({ ...frame, height: 0 }, { text: drawn, actions: need.actions, subLines: need.subLines }).visual;
+      expect(frame.height - used - (NUMBER - Math.round(layout.numberSize * 1.05)) - layout.visual).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('changes nothing at 360 dp wide and font scale 1.3', () => {
+    for (const c of CASES) {
+      const layout = storyLayout(FRAME, needOf(c.slide, c.story, c.language, FRAME));
+      expect(layout.numberSize).toBe(NUMBER_SIZE);
+      expect(layout.showBody).toBe(true);
+      expect(layout.showFootnote).toBe(true);
+    }
+  });
+
+  it('gives way in order: number, then footnote, then body', () => {
+    const need: StoryNeedParts = { headline: 90, body: 80, footnote: 40, actions: 0, subLines: 2, minimum: 200 };
+    const roomy = storyFit(FRAME, { text: 210, actions: 0 }).visual;
+    const frameFor = (spare: number): StoryFrame => ({ ...FRAME, height: FRAME.height - (roomy - need.minimum) + spare });
+    const fits = storyLayout(frameFor(0), need);
+    expect(fits).toMatchObject({ numberSize: NUMBER_SIZE, showBody: true, showFootnote: true });
+    const smaller = storyLayout(frameFor(-20), need);
+    expect(smaller.numberSize).toBeLessThan(NUMBER_SIZE);
+    expect(smaller.numberSize).toBeGreaterThan(NUMBER_FLOOR);
+    expect(smaller).toMatchObject({ showBody: true, showFootnote: true });
+    expect(smaller.visual).toBeGreaterThanOrEqual(need.minimum);
+    const noFootnote = storyLayout(frameFor(-(NUMBER - Math.round(NUMBER_FLOOR * 1.05)) - 10), need);
+    expect(noFootnote).toMatchObject({ numberSize: NUMBER_FLOOR, showBody: true, showFootnote: false });
+    expect(noFootnote.visual).toBeGreaterThanOrEqual(need.minimum);
+    const noBody = storyLayout(frameFor(-(NUMBER - Math.round(NUMBER_FLOOR * 1.05)) - need.footnote - 10), need);
+    expect(noBody).toMatchObject({ numberSize: NUMBER_FLOOR, showBody: false, showFootnote: false });
+    expect(noBody.visual).toBeGreaterThanOrEqual(need.minimum);
+  });
+
+  it('keeps the floor and reports a short picture when even that is not enough', () => {
+    const need: StoryNeedParts = { headline: 90, body: 80, footnote: 40, actions: 0, subLines: 2, minimum: 400 };
+    const layout = storyLayout(FRAME, need);
+    expect(layout).toMatchObject({ numberSize: NUMBER_FLOOR, showBody: false, showFootnote: false });
+    expect(layout.visual).toBeLessThan(need.minimum);
   });
 });
