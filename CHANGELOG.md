@@ -2,7 +2,7 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
-## Unreleased
+## 0.4.0 (2026-12-12)
 
 ### New
 
@@ -21,6 +21,7 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 - **Bedtime follows the alarm:** when the band alarm rings the coming morning, the sleep planner counts bedtime back from the alarm instead of your usual wake time, so moving the alarm moves the bedtime. With smart wake it counts from the end of the window, the latest the band wakes you. A wind-down reminder you set moves with the alarm too, or goes away when its new time has already passed. The bedtime on Today, in the morning brief and in the evening review follows it as well. The planner says when the bedtime follows the alarm; the earlier and later buttons still shift it. Without an alarm for the coming morning it keeps using your usual wake time.
 - **Live heart rate no longer needs Broadcast heart rate:** with Broadcast heart rate off, the Live heart rate card stayed on "Waiting for R-R interval" and never showed a number. Live now uses the band's own live stream first. When that stays silent, as it does on a locked band, OpenHoop switches the band's standard heart rate service on for as long as live runs and off again when you stop.
 - **Stealth tile no longer crashes a closed app (Android):** using the stealth tile in the quick settings after the app was closed could show "OpenHoop keeps stopping". The tile now works without the app open.
+- **Your own copy on the import screen:** picking an OpenHoop copy or export under Import, export and donate now says it is your own copy and has a "Put a copy back" button. Before, it said the file was over 25 MB and held nothing to import.
 
 ## 0.3.2 (2026-12-09)
 
