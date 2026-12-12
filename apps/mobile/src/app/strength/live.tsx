@@ -139,7 +139,7 @@ function useMotionText(): (view: SetMotionView | undefined, highRate: boolean, w
   };
 }
 
-const LIVE_REPS_MS = 3_000;
+const LIVE_REPS_MS = 5_000;
 
 function upNextOf(group: ExerciseGroup<SessionExercise>, sets: readonly StrengthSet[], drafts: Readonly<Record<string, SetDraft>>, phases: Readonly<Record<string, SetPhase>>, units: Units): UpNext | null {
   const next = nextSetOf(group, sets, drafts, phases, units);

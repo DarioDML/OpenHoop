@@ -3,10 +3,10 @@ import type { FoundSet, Span } from '@openhoop/analytics';
 import { accelBetween, firstMotionAt } from './signals';
 import type { SqlDriver } from './store/types';
 
-const CHUNK_S = 240;
+const CHUNK_S = 150;
 const LEAD_S = 10;
-/** A set needs a few reps before it shows, so the scan never moves past the last minute. */
-const UNSETTLED_S = 60;
+/** A set needs a few reps before it shows, so the next scan looks this far back again. */
+const UNSETTLED_S = 45;
 
 export interface MotionScan {
   sets: FoundSet[];

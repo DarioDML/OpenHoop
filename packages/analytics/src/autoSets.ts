@@ -25,6 +25,7 @@ export const AUTO_SETS = {
   minReps: 3,
   minRepS: 1.6,
   setSimilarity: 0.82,
+  shortSetReps: 4,
   shortSetSimilarity: 0.87,
   setSwingG: 0.12,
   halfRepSimilarity: 0.5,
@@ -81,6 +82,9 @@ interface Posture {
   start: number;
   n: number;
   xyz: Float64Array;
+  /** Running sums of each axis and of the squares, so the mean and spread of any stretch cost nothing. */
+  sum: Float64Array;
+  power: Float64Array;
 }
 
 interface Rep {
@@ -156,7 +160,18 @@ function postureOf(run: readonly AccelSecond[]): Posture {
     const low = smooth(smooth(sums, window), window);
     for (let i = 0; i < n; i++) xyz[3 * i + axis] = low[5 * i] ?? 0;
   }
-  return { start, n, xyz };
+  const sum = new Float64Array(3 * (n + 1));
+  const power = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    let square = 0;
+    for (let k = 0; k < 3; k++) {
+      const v = xyz[3 * i + k] ?? 0;
+      sum[3 * (i + 1) + k] = (sum[3 * i + k] ?? 0) + v;
+      square += v * v;
+    }
+    power[i + 1] = (power[i] ?? 0) + square;
+  }
+  return { start, n, xyz, sum, power };
 }
 
 interface Repetition {
@@ -171,20 +186,9 @@ interface Repetition {
  * 1 is an exact repeat in the same posture, 0 is what two unrelated stretches give.
  */
 function repetitionOf(p: Posture): Repetition {
-  const { n, xyz } = p;
+  const { n, xyz, sum, power } = p;
   const minLag = Math.round(C.scanMinRepS * C.postureHz);
   const maxLag = Math.round(C.scanMaxRepS * C.postureHz);
-  const sum = new Float64Array(3 * (n + 1));
-  const power = new Float64Array(n + 1);
-  for (let i = 0; i < n; i++) {
-    let square = 0;
-    for (let k = 0; k < 3; k++) {
-      const v = xyz[3 * i + k] ?? 0;
-      sum[3 * (i + 1) + k] = (sum[3 * i + k] ?? 0) + v;
-      square += v * v;
-    }
-    power[i + 1] = (power[i] ?? 0) + square;
-  }
   const lags = maxLag - minLag + 1;
   const table = new Float32Array(n * lags).fill(-1);
   const bestLag = new Int32Array(n);
@@ -192,23 +196,26 @@ function repetitionOf(p: Posture): Repetition {
   const difference = new Float64Array(n + 1);
   for (let lag = minLag; lag <= maxLag; lag++) {
     if (2 * lag > n) break;
+    const leastSpread = 2 * lag * C.scanMinSwingG * C.scanMinSwingG;
+    let apart = 0;
     for (let i = 0; i + lag < n; i++) {
-      let d = 0;
-      for (let k = 0; k < 3; k++) {
-        const v = (xyz[3 * (i + lag) + k] ?? 0) - (xyz[3 * i + k] ?? 0);
-        d += v * v;
-      }
-      difference[i + 1] = (difference[i] ?? 0) + d;
+      const here = 3 * i;
+      const there = here + 3 * lag;
+      const x = (xyz[there] ?? 0) - (xyz[here] ?? 0);
+      const y = (xyz[there + 1] ?? 0) - (xyz[here + 1] ?? 0);
+      const z = (xyz[there + 2] ?? 0) - (xyz[here + 2] ?? 0);
+      apart += x * x + y * y + z * z;
+      difference[i + 1] = apart;
     }
     for (let t = lag; t + lag <= n; t++) {
-      let spread = (power[t + lag] ?? 0) - (power[t - lag] ?? 0);
-      for (let k = 0; k < 3; k++) {
-        const s = (sum[3 * (t + lag) + k] ?? 0) - (sum[3 * (t - lag) + k] ?? 0);
-        spread -= (s * s) / (2 * lag);
-      }
-      if (spread <= 2 * lag * C.scanMinSwingG * C.scanMinSwingG) continue;
+      const until = 3 * (t + lag);
+      const since = 3 * (t - lag);
+      const x = (sum[until] ?? 0) - (sum[since] ?? 0);
+      const y = (sum[until + 1] ?? 0) - (sum[since + 1] ?? 0);
+      const z = (sum[until + 2] ?? 0) - (sum[since + 2] ?? 0);
+      const spread = (power[t + lag] ?? 0) - (power[t - lag] ?? 0) - (x * x + y * y + z * z) / (2 * lag);
+      if (spread <= leastSpread) continue;
       const similarity = 1 - ((difference[t] ?? 0) - (difference[t - lag] ?? 0)) / spread;
-      if (t >= n) continue;
       table[t * lags + lag - minLag] = similarity;
       if (similarity > (best[t] ?? -1)) {
         best[t] = similarity;
@@ -250,15 +257,6 @@ function swingG(shape: Shape): number {
   return Math.sqrt(shape.spread / POINTS);
 }
 
-function similarityOf(a: Shape, b: Shape): number {
-  let distance = 0;
-  for (let i = 0; i < a.points.length; i++) distance += ((a.points[i] ?? 0) - (b.points[i] ?? 0)) ** 2;
-  let offset = 0;
-  for (const k of [0, 1, 2] as const) offset += (a.mean[k] - b.mean[k]) ** 2;
-  const total = a.spread + b.spread + (POINTS / 2) * offset;
-  return total <= 0 ? 0 : 1 - distance / total;
-}
-
 function averageRep(p: Posture, spans: readonly { from: number; to: number }[]): Shape {
   const total = new Float64Array(3 * POINTS);
   const one = new Float64Array(3 * POINTS);
@@ -269,8 +267,16 @@ function averageRep(p: Posture, spans: readonly { from: number; to: number }[]):
   return shapeOf(total);
 }
 
+/** Where in a rep of `length` samples the points of a shape lie, as offsets into the three axes. */
+function pointOffsets(length: number): Int32Array {
+  const offsets = new Int32Array(POINTS);
+  for (let m = 0; m < POINTS; m++) offsets[m] = 3 * Math.min(length - 1, Math.max(0, Math.round(((m + 0.5) * length) / POINTS - 0.5)));
+  return offsets;
+}
+
 /** The chain of reps between `from` and `to` that fits `model` best. Reps may differ in tempo, and a pause costs a little. */
 function bestChain(p: Posture, model: Shape, from: number, to: number, lag: number): Rep[] {
+  const { xyz, sum, power } = p;
   const step = C.chainStep;
   const n = Math.floor((to - from) / step);
   const shortest = Math.max(2, Math.round((C.minTempoS * C.postureHz) / step), Math.round((lag * C.tempoLow) / step));
@@ -278,24 +284,49 @@ function bestChain(p: Posture, model: Shape, from: number, to: number, lag: numb
   const score = new Float64Array(n + 1);
   const previous = new Int32Array(n + 1).fill(-1);
   const similarity = new Float64Array(n + 1);
-  const scratch = new Float64Array(3 * POINTS);
+  const offsets: Int32Array[] = [];
+  for (let length = 0; length <= longest; length++) offsets.push(pointOffsets(step * length));
+  const [mx, my, mz] = model.mean;
+  const centred = model.points.map((v, i) => v - (model.mean[(i % 3) as 0 | 1 | 2] ?? 0));
+  const modelSwing = Math.sqrt(model.spread);
+  const leastSpread = model.spread / C.swingRatio ** 2;
+  const mostSpread = model.spread * C.swingRatio ** 2;
   const pause = (C.pauseCostPerS * step) / C.postureHz;
-  const swing = swingG(model);
   let best = 0;
   let bestAt = 0;
   for (let j = 1; j <= n; j++) {
     let value = Math.max(0, (score[j - 1] ?? 0) - pause);
     let came = value > 0 ? j - 1 : -1;
+    const end = from + step * j;
+    const sx = sum[3 * end] ?? 0;
+    const sy = sum[3 * end + 1] ?? 0;
+    const sz = sum[3 * end + 2] ?? 0;
+    const sp = power[end] ?? 0;
     for (let i = Math.max(0, j - longest); i <= j - shortest; i++) {
-      const before = score[i] ?? 0;
-      if (before + 1 - C.repSimilarity <= value) continue;
-      writeRep(p, from + step * i, from + step * j, scratch);
-      const shape = shapeOf(scratch);
-      const ratio = swingG(shape) / swing;
-      if (ratio < 1 / C.swingRatio || ratio > C.swingRatio) continue;
-      const fit = similarityOf(shape, model);
-      if (fit <= C.repSimilarityFloor || before + fit - C.repSimilarity <= value) continue;
-      value = before + fit - C.repSimilarity;
+      const before = (score[i] ?? 0) - C.repSimilarity;
+      if (before + 1 <= value) continue;
+      const begin = from + step * i;
+      const length = end - begin;
+      const x = (sx - (sum[3 * begin] ?? 0)) / length;
+      const y = (sy - (sum[3 * begin + 1] ?? 0)) / length;
+      const z = (sz - (sum[3 * begin + 2] ?? 0)) / length;
+      const spread = POINTS * ((sp - (power[begin] ?? 0)) / length - x * x - y * y - z * z);
+      if (spread < leastSpread || spread > mostSpread) continue;
+      const apart = POINTS * ((x - mx) * (x - mx) + (y - my) * (y - my) + (z - mz) * (z - mz));
+      const total = spread + model.spread + apart / 2;
+      const swings = Math.sqrt(spread) * modelSwing;
+      const atMost = 1 - (spread + model.spread + apart - 2 * swings) / total;
+      if (atMost <= C.repSimilarityFloor || before + atMost <= value) continue;
+      const points = offsets[j - i];
+      if (points === undefined) continue;
+      let shared = 0;
+      for (let m = 0; m < POINTS; m++) {
+        const at = 3 * begin + (points[m] ?? 0);
+        shared += (xyz[at] ?? 0) * (centred[3 * m] ?? 0) + (xyz[at + 1] ?? 0) * (centred[3 * m + 1] ?? 0) + (xyz[at + 2] ?? 0) * (centred[3 * m + 2] ?? 0);
+      }
+      const fit = 1 - (spread + model.spread + apart - 2 * Math.min(shared, swings)) / total;
+      if (fit <= C.repSimilarityFloor || before + fit <= value) continue;
+      value = before + fit;
       came = i;
       similarity[j] = fit;
     }
@@ -446,7 +477,7 @@ function setsIn(p: Posture, minReps: number, taken: readonly Span[]): FoundSet[]
     if (first === undefined || last === undefined || reps.length < 2) continue;
     used.fill(1, first.from, last.to);
     const similarity = mean(reps.map((r) => r.similarity));
-    if (reps.length < minReps || similarity < (reps.length < C.highReps ? C.shortSetSimilarity : C.setSimilarity) || swingG(model) < C.setSwingG) continue;
+    if (reps.length < minReps || similarity < (reps.length <= C.shortSetReps ? C.shortSetSimilarity : C.setSimilarity) || swingG(model) < C.setSwingG) continue;
     if (lag < C.minRepS * C.postureHz || repeatsWithinRep(repetition, first.from, last.to, lag)) continue;
     const tutS = (last.to - first.from) / C.postureHz;
     found.push({
