@@ -1,5 +1,5 @@
 import appJson from '../app.json';
-import appConfig, { buildNumberFor } from '../app.config';
+import { buildNumberFor } from '../app.config';
 import localeEn from '../locales/en.json';
 import localeNl from '../locales/nl.json';
 import packageJson from '../package.json';
