@@ -428,7 +428,7 @@ export interface AppData {
   splitMerged(id: number): Promise<boolean>;
   clearNotice(): void;
   refreshNotifications(): Promise<void>;
-  checkForUpdate(): Promise<void>;
+  checkForUpdate(options?: { now: boolean }): Promise<boolean>;
   dismissWhatsNew(): void;
   setNotificationsEnabled(enabled: boolean): Promise<PermissionState>;
   requestNotificationPermission(): Promise<PermissionState>;

@@ -585,7 +585,7 @@ export class AppController {
   private notificationState: NotificationState = emptyNotificationState();
   private notificationChain: Promise<void> = Promise.resolve();
   private widgetChain: Promise<void> = Promise.resolve();
-  private updateChain: Promise<void> = Promise.resolve();
+  private updateChain: Promise<boolean> = Promise.resolve(false);
   private healthConnectChain: Promise<void> = Promise.resolve();
   private healthConnectRun: Promise<void> | null = null;
   lastTimings: SyncTimings | null = null;
@@ -3141,18 +3141,19 @@ export class AppController {
       await this.saveNotificationState({ ...settled, pending });
     });
 
-  checkForUpdate = (): Promise<void> => {
+  checkForUpdate = ({ now }: { now: boolean } = { now: false }): Promise<boolean> => {
     const run = this.updateChain
       .then(async () => {
-        if (this.app === null) return;
+        if (this.app === null) return false;
         const current = this.snapshot.update;
-        const { state, announce } = await runUpdateCheck({ request: netFetch, installed: Constants.expoConfig?.version ?? '0', now: Date.now(), state: current });
-        if (state === current) return;
+        const { state, announce, answered } = await runUpdateCheck({ request: netFetch, installed: Constants.expoConfig?.version ?? '0', now: Date.now(), state: current, force: now });
+        if (state === current) return answered;
         this.patch({ update: state });
         await this.requireApp().store.setSetting(UPDATE_STATE_KEY, serializeUpdateState(state));
-        if (announce !== null) await this.refreshNotifications({ update: announce.version });
+        if (announce !== null && !now) await this.refreshNotifications({ update: announce.version });
+        return answered;
       })
-      .catch(() => undefined);
+      .catch(() => false);
     this.updateChain = run;
     return run;
   };

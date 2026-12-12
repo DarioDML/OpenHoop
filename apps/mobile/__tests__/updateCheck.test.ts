@@ -30,7 +30,16 @@ describe('runUpdateCheck', () => {
     const state: UpdateState = { ...emptyUpdateState(), lastCheckAt: NOW - CHECK_INTERVAL_MS + 60_000 };
     const result = await runUpdateCheck({ request: fetch, installed: '0.2.0', now: NOW, state });
     expect(fetch).not.toHaveBeenCalled();
-    expect(result).toEqual({ state, announce: null });
+    expect(result).toEqual({ state, announce: null, answered: false });
+  });
+
+  it('asks again within a day when the user asks for it', async () => {
+    const fetch = fetchOf([release('v0.3.0')]);
+    const state: UpdateState = { ...emptyUpdateState(), lastCheckAt: NOW - 60_000 };
+    const result = await runUpdateCheck({ request: fetch, installed: '0.2.0', now: NOW, state, force: true });
+    expect(result.state.available?.version).toBe('0.3.0');
+    expect(result.state.lastCheckAt).toBe(NOW);
+    expect(result.answered).toBe(true);
   });
 
   it('asks the release list through the updates feature', async () => {
@@ -58,7 +67,7 @@ describe('runUpdateCheck', () => {
       throw new NetworkRefusedError('feature-off');
     });
     const state: UpdateState = { lastCheckAt: NOW - 2 * CHECK_INTERVAL_MS, available: null, announced: ['0.1.5'] };
-    expect(await runUpdateCheck({ request: fetch, installed: '0.2.0', now: NOW, state })).toEqual({ state, announce: null });
+    expect(await runUpdateCheck({ request: fetch, installed: '0.2.0', now: NOW, state })).toEqual({ state, announce: null, answered: false });
   });
 
   it('keeps the stored update when the gate refuses', async () => {
@@ -76,7 +85,7 @@ describe('runUpdateCheck', () => {
       throw new TypeError('Network request failed');
     });
     const state = emptyUpdateState();
-    expect(await runUpdateCheck({ request: fetch, installed: '0.2.0', now: NOW, state })).toEqual({ state, announce: null });
+    expect(await runUpdateCheck({ request: fetch, installed: '0.2.0', now: NOW, state })).toEqual({ state, announce: null, answered: false });
   });
 
   it('gives up on a stalled connection after the timeout, so later checks are not stuck', async () => {
@@ -91,7 +100,7 @@ describe('runUpdateCheck', () => {
       const state = emptyUpdateState();
       const pending = runUpdateCheck({ request, installed: '0.2.0', now: NOW, state });
       await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
-      await expect(pending).resolves.toEqual({ state, announce: null });
+      await expect(pending).resolves.toEqual({ state, announce: null, answered: false });
       expect(REQUEST_TIMEOUT_MS).toBe(15_000);
     } finally {
       jest.useRealTimers();

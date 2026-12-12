@@ -60,7 +60,7 @@ gh run download --repo DarioDML/OpenHoop --name openhoop-android \
 adb install -r OpenHoop-android.apk
 ```
 
-Every APK except a release's is signed with the public debug key: fine for testing, but anyone could sign an update for it. It cannot update an install of a release APK, and the other way round. For releases and installing on a phone, see [Releasing](releasing.md) and [Install](install.md).
+Every APK except a release's is signed with the public debug key: fine for testing, but anyone could sign an update for it. It cannot update an install of a release APK, and the other way round. The app reads its own signing key: only an app signed with the release key offers to update itself, any other links to the release page. For releases and installing on a phone, see [Releasing](releasing.md) and [Install](install.md).
 
 ## How iOS is checked
 

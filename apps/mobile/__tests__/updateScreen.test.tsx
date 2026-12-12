@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { UpdateState } from '@/data/updateCheck';
 
@@ -6,7 +6,7 @@ import { withAppData } from './support/appData';
 
 const mockPlatform = { ios: false, release: true };
 jest.mock('@/lib/platform', () => ({ isIos: () => mockPlatform.ios }));
-jest.mock('@/lib/updates/buildKind', () => ({ isReleaseBuild: () => mockPlatform.release }));
+jest.mock('@/lib/updates/buildKind', () => ({ signedWithReleaseKey: () => mockPlatform.release }));
 jest.mock('@/data/apkInstallNative', () => ({ nativeInstallDeps: () => ({}) }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
@@ -19,6 +19,7 @@ jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { 
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(async () => ({ type: 'dismiss' })), WebBrowserPresentationStyle: { PAGE_SHEET: 'pageSheet' } }));
 
 import UpdateScreen from '@/app/update';
+import { defaultUserData } from '@/data/userData';
 
 const BASE = 'https://github.com/DarioDML/OpenHoop/releases/download/v0.3.0';
 const FOUND: UpdateState = {
@@ -36,6 +37,9 @@ const FOUND: UpdateState = {
     ],
   },
 };
+
+const UPDATES_ON = { ...defaultUserData(), network: { enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: true } } };
+const NOTHING: UpdateState = { lastCheckAt: 1, available: null, announced: [] };
 
 describe('update screen', () => {
   beforeEach(() => {
@@ -77,6 +81,30 @@ describe('update screen', () => {
   it('says so when there is nothing newer', async () => {
     await render(withAppData(<UpdateScreen />, 'en', { update: { lastCheckAt: 1, available: null, announced: [] } }));
     expect(screen.getByText('You have the newest version')).toBeTruthy();
+  });
+
+  it('asks GitHub again on request, and waits for the answer', async () => {
+    let answer: (answered: boolean) => void = () => undefined;
+    const checkForUpdate = jest.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    await render(withAppData(<UpdateScreen />, 'en', { update: NOTHING, userData: UPDATES_ON, checkForUpdate }));
+    await fireEvent.press(screen.getByTestId('update-check'));
+    expect(checkForUpdate).toHaveBeenCalledWith({ now: true });
+    expect(screen.getByText('Checking…')).toBeTruthy();
+    await act(async () => answer(true));
+    expect(screen.getByText('Check now')).toBeTruthy();
+    expect(screen.queryByTestId('update-check-failed')).toBeNull();
+  });
+
+  it('says so when GitHub gives no answer', async () => {
+    await render(withAppData(<UpdateScreen />, 'en', { update: NOTHING, userData: UPDATES_ON, checkForUpdate: async () => false }));
+    await fireEvent.press(screen.getByTestId('update-check'));
+    expect(await screen.findByTestId('update-check-failed')).toBeTruthy();
+  });
+
+  it('offers no check while Updates is off under Privacy', async () => {
+    await render(withAppData(<UpdateScreen />, 'en', { update: NOTHING }));
+    expect(screen.queryByTestId('update-check')).toBeNull();
+    expect(screen.getByTestId('update-off')).toBeTruthy();
   });
 
   it('hides a stored update the installed version already caught up with', async () => {

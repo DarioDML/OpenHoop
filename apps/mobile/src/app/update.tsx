@@ -10,7 +10,7 @@ import type { Language } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { isIos } from '@/lib/platform';
-import { isReleaseBuild } from '@/lib/updates/buildKind';
+import { signedWithReleaseKey } from '@/lib/updates/buildKind';
 import { parseNotes } from '@/lib/updates/notesBlocks';
 import { pickUpdate } from '@/lib/updates/releases';
 import { featureEnabled } from '@/net/features';
@@ -39,12 +39,19 @@ function publishedDate(iso: string, language: Language): string | null {
 export default function UpdateScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { update, userData } = useAppData();
+  const { update, userData, checkForUpdate } = useAppData();
   const [progress, setProgress] = useState<number | null>(null);
   const [failure, setFailure] = useState<InstallFailure | null>(null);
+  const [check, setCheck] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [releaseKey] = useState(signedWithReleaseKey);
   const installed = Constants.expoConfig?.version ?? '0';
   const release = update.available === null ? null : pickUpdate([update.available], installed);
   const openPrivacy = () => router.push({ pathname: '/you', params: { section: 'privacy' } });
+
+  const checkNow = async (): Promise<void> => {
+    setCheck('busy');
+    setCheck((await checkForUpdate({ now: true })) ? 'idle' : 'failed');
+  };
 
   if (release === null) {
     return (
@@ -54,8 +61,21 @@ export default function UpdateScreen() {
           <AppText variant="label" muted>
             {t('update.installed', { version: installed })}
           </AppText>
+          {check === 'failed' ? (
+            <AppText variant="label" color={colors.negative} testID="update-check-failed">
+              {t('update.checkFailed')}
+            </AppText>
+          ) : null}
         </Card>
-        {featureEnabled(userData.network, 'updates') ? null : (
+        {featureEnabled(userData.network, 'updates') ? (
+          <Button
+            label={check === 'busy' ? t('update.checking') : t('update.check')}
+            variant="secondary"
+            disabled={check === 'busy'}
+            onPress={() => void checkNow()}
+            testID="update-check"
+          />
+        ) : (
           <Card style={{ gap: spacing.sm }} testID="update-off">
             <AppText variant="body">{t('update.offNote')}</AppText>
             <Button label={t('update.openPrivacy')} variant="secondary" onPress={openPrivacy} testID="update-open-privacy" />
@@ -65,7 +85,7 @@ export default function UpdateScreen() {
     );
   }
 
-  const route = updateRoute(release, isIos() ? 'ios' : 'android', isReleaseBuild());
+  const route = updateRoute(release, isIos() ? 'ios' : 'android', releaseKey);
   const date = publishedDate(release.publishedAt, language);
   const howTo = `${REPO_URL}/blob/master/docs/${language === 'nl' ? 'install.nl.md' : 'install.md'}#iphone`;
   const busy = progress !== null;
@@ -123,7 +143,7 @@ export default function UpdateScreen() {
           </>
         ) : (
           <>
-            {!isIos() && !isReleaseBuild() ? (
+            {!isIos() && !releaseKey ? (
               <AppText variant="label" muted testID="update-test-build">
                 {t('update.testBuild')}
               </AppText>
