@@ -385,3 +385,10 @@ describe('numbers in the copy', () => {
     expect(typed).toEqual([]);
   });
 });
+
+describe('Dutch image switches', () => {
+  it('calls the dates switch Datums', () => {
+    expect(translate('nl', 'lookBack.image.dates')).toBe('Datums');
+    expect(Object.entries(allTranslations.nl).filter(([key, value]) => key.startsWith('lookBack.image.') && /\bData\b/.test(value))).toEqual([]);
+  });
+});
