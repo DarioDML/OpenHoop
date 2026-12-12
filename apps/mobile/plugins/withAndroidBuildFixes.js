@@ -4,6 +4,9 @@ const { withDangerousMod, withGradleProperties } = require('expo/config-plugins'
 
 const INTERNET = '<uses-permission android:name="android.permission.INTERNET"/>';
 const MIN_CMAKE = [3, 31];
+// Gradle 9.7 and later bundle Kotlin 2.4, which the Kotlin 2.2 compiler of the React Native and Expo build plugins cannot read.
+const GRADLE_VERSION = '9.6.1';
+const GRADLE_SHA256 = '9c0f7faeeb306cb14e4279a3e084ca6b596894089a0638e68a07c945a32c9e14';
 
 function addDebugOnlyInternet(platformRoot) {
   const manifestPath = path.join(platformRoot, 'app', 'src', 'debug', 'AndroidManifest.xml');
@@ -44,6 +47,21 @@ function useLongPathAwareCmake(platformRoot) {
   fs.writeFileSync(propertiesPath, `${existing}${existing && !existing.endsWith('\n') ? '\n' : ''}cmake.dir=${dir}\n`);
 }
 
+/** @param {string} properties @returns {string} */
+function useGradleVersion(properties) {
+  const current = /^distributionUrl=.*\/gradle-([\d.]+)-(?:bin|all)\.zip$/m.exec(properties);
+  if (!current) throw new Error('withAndroidBuildFixes: gradle-wrapper.properties no longer has the expected distributionUrl');
+  if (atLeast(parseVersion(current[1]), parseVersion(GRADLE_VERSION))) return properties;
+  return properties
+    .replace(/^distributionSha256Sum=.*\n?/m, '')
+    .replace(current[0], `distributionSha256Sum=${GRADLE_SHA256}\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip`);
+}
+
+function updateGradleWrapper(platformRoot) {
+  const wrapperPath = path.join(platformRoot, 'gradle', 'wrapper', 'gradle-wrapper.properties');
+  fs.writeFileSync(wrapperPath, useGradleVersion(fs.readFileSync(wrapperPath, 'utf8')));
+}
+
 const UNUSED_IMAGE_CODECS = ['expo.gif.enabled', 'expo.webp.enabled'];
 
 function withoutUnusedImageCodecs(config) {
@@ -64,7 +82,9 @@ module.exports = function withAndroidBuildFixes(config) {
       const root = modConfig.modRequest.platformProjectRoot;
       addDebugOnlyInternet(root);
       useLongPathAwareCmake(root);
+      updateGradleWrapper(root);
       return modConfig;
     },
   ]);
 };
+module.exports.useGradleVersion = useGradleVersion;

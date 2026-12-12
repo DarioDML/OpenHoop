@@ -25,9 +25,9 @@
     "./days-json": "./src/daysJson.ts"
   },
   "dependencies": {
-    "@noble/hashes": "^2.4.0",
+    "@noble/hashes": "^2.5.0",
     "@openhoop/analytics": "*",
     "@openhoop/protocol": "*",
-    "fflate": "^0.8.3"
+    "fflate": "^0.8.4"
   }
 }
