@@ -4,6 +4,9 @@ import { maxFontScale, typeScale, type TypeVariant } from '@/ui/theme';
 export const TOP_BAR = 56;
 export const KICKER = 20;
 export const NUMBER = 118;
+export const NUMBER_SIZE = 112;
+export const NUMBER_FLOOR = 72;
+const NUMBER_LINE = 1.05;
 export const SUB_LINES = 2;
 export const VISUAL_MIN = 96;
 export const SHEET_PAD = 24;
@@ -41,6 +44,26 @@ export interface StoryNeed {
   subLines?: number;
 }
 
+export interface StoryNeedParts {
+  headline: number;
+  body: number;
+  footnote: number;
+  actions: number;
+  subLines?: number;
+  minimum: number;
+}
+
+export interface StoryLayout {
+  numberSize: number;
+  showBody: boolean;
+  showFootnote: boolean;
+  visual: number;
+}
+
+export function numberHeight(size: number): number {
+  return Math.round(size * NUMBER_LINE);
+}
+
 function line(variant: TypeVariant, fontScale: number): number {
   return Math.ceil(typeScale[variant].lineHeight * Math.min(fontScale, maxFontScale[variant]));
 }
@@ -52,6 +75,20 @@ export function storyFit(frame: StoryFrame, need: StoryNeed): { visual: number }
   const actions = need.actions > 0 ? ACTION_TOP + need.actions : 0;
   const sheet = SHEET_PAD + need.text + actions + Math.max(SHEET_PAD, frame.bottom);
   return { visual: frame.height - header - sheet };
+}
+
+export function storyLayout(frame: StoryFrame, need: StoryNeedParts): StoryLayout {
+  const visualOf = (size: number, body: boolean, footnote: boolean): number => {
+    const text = need.headline + (body ? need.body : 0) + (footnote ? need.footnote : 0);
+    return storyFit(frame, { text, actions: need.actions, subLines: need.subLines }).visual + NUMBER - numberHeight(size);
+  };
+  let numberSize = NUMBER_SIZE;
+  while (numberSize > NUMBER_FLOOR && visualOf(numberSize, true, true) < need.minimum) numberSize -= 1;
+  let showFootnote = true;
+  let showBody = true;
+  if (visualOf(numberSize, true, true) < need.minimum && need.footnote > 0) showFootnote = false;
+  if (visualOf(numberSize, true, showFootnote) < need.minimum && need.body > 0) showBody = false;
+  return { numberSize, showBody, showFootnote, visual: visualOf(numberSize, showBody, showFootnote) };
 }
 
 export function dialsHeight(fontScale: number, size: number = DIAL_SIZE): number {
