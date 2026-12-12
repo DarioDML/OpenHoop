@@ -22,6 +22,7 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 - **Live heart rate no longer needs Broadcast heart rate:** with Broadcast heart rate off, the Live heart rate card stayed on "Waiting for R-R interval" and never showed a number. Live now uses the band's own live stream first. When that stays silent, as it does on a locked band, OpenHoop switches the band's standard heart rate service on for as long as live runs and off again when you stop.
 - **Stealth tile no longer crashes a closed app (Android):** using the stealth tile in the quick settings after the app was closed could show "OpenHoop keeps stopping". The tile now works without the app open.
 - **Your own copy on the import screen:** picking an OpenHoop copy or export under Import, export and donate now says it is your own copy and has a "Put a copy back" button. Before, it said the file was over 25 MB and held nothing to import.
+- **Dictated notes stay out of the Android system log:** the speech library also wrote the text it recognised to the phone's own log. Other apps normally cannot read that log, but a bug report can hold it. The updated library no longer does this.
 
 ## 0.3.2 (2026-12-09)
 
