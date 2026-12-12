@@ -1,5 +1,5 @@
 import { lowConfidenceReps, type LoadReference } from '@openhoop/analytics';
-import type { SessionExercise, StrengthSession, StrengthSet } from '@openhoop/core';
+import type { SessionExercise, StrengthSession, StrengthSet, UpNext } from '@openhoop/core';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { AppState, Pressable, View } from 'react-native';
@@ -33,7 +33,7 @@ import {
   type SetField,
   type SetPhase,
 } from '@/data/strength';
-import type { HeartRatePoint, SetMotionView } from '@/data/types';
+import type { HeartRatePoint, SetMotionView, Units } from '@/data/types';
 import { lockScreenContent } from '@/data/lockScreenSet';
 import type { TranslationKey } from '@/i18n';
 import { lockScreen } from '@/lib/lockScreenNative';
@@ -139,7 +139,14 @@ function useMotionText(): (view: SetMotionView | undefined, highRate: boolean, w
   };
 }
 
-const LIVE_REPS_MS = 3_000;
+const LIVE_REPS_MS = 5_000;
+
+function upNextOf(group: ExerciseGroup<SessionExercise>, sets: readonly StrengthSet[], drafts: Readonly<Record<string, SetDraft>>, phases: Readonly<Record<string, SetPhase>>, units: Units): UpNext | null {
+  const next = nextSetOf(group, sets, drafts, phases, units);
+  if (next === null) return null;
+  const checked = validateSetDraft(next.draft, units, next.storedKg);
+  return { exerciseKey: next.key, weightKg: checked.ok ? checked.value.weightKg : null, phase: next.phase };
+}
 
 type TypeTarget = { kind: 'logged'; set: StrengthSet; n: number; name: string } | { kind: 'next'; slot: string; phase: SetPhase; n: number; name: string; draft: SetDraft };
 const STREAM_RESUME_MS = 15_000;
@@ -187,6 +194,17 @@ export default function StrengthLiveScreen() {
   const motionOn = motion.highRate && session !== null;
   const autoSetsOn = motionOn && motion.autoSets;
   const loggedCount = session?.sets.length ?? 0;
+  const shownSet = useRef<UpNext | null>(null);
+  const newest = session?.sets.reduce<StrengthSet | null>((latest, set) => (latest === null || set.id > latest.id ? set : latest), null) ?? null;
+  const seenSet = useRef(newest?.id ?? 0);
+  const newestKey = newest?.source === 'band' ? newest.exerciseKey : null;
+  const newestAt = session === null || newestKey === null ? -1 : groupExercises(session.exercises).findIndex((group) => group.exerciseKey === newestKey);
+  const newestId = newest?.id ?? 0;
+  useEffect(() => {
+    if (newestId <= seenSet.current) return;
+    seenSet.current = newestId;
+    if (newestAt >= 0) setCurrent(newestAt);
+  }, [newestId, newestAt]);
   useEffect(() => {
     if (!motionOn) {
       setBandReps(null);
@@ -197,7 +215,7 @@ export default function StrengthLiveScreen() {
       if (AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
       if (autoSetsOn) {
         setBandReps(null);
-        void motionActions.detectSets();
+        void motionActions.detectSets(shownSet.current);
         return;
       }
       void motionActions.liveReps().then((reps) => {
@@ -256,6 +274,7 @@ export default function StrengthLiveScreen() {
   const index = Math.min(current, Math.max(0, exercises.length - 1));
   const exercise: ExerciseGroup<SessionExercise> | undefined = exercises[index];
   const upNext: ExerciseGroup<SessionExercise> | undefined = exercises[index + 1];
+  shownSet.current = exercise === undefined ? null : upNextOf(exercise, session.sets, drafts, phases, labels.units);
   const firstOf = (group: ExerciseGroup<SessionExercise>): SessionExercise | undefined => group.items[0];
   const groupName = (group: ExerciseGroup<SessionExercise>): string => {
     const first = firstOf(group);

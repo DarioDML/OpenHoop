@@ -1,4 +1,4 @@
-import { DEFAULT_ORIENTATION, type MotionSecond } from '@openhoop/analytics';
+import type { MotionSecond } from '@openhoop/analytics';
 import { insertSignals, listStrengthData, openStore, startStrengthSession, type ImuSecond, type PlannedExercise, type SqlDriver, type StrengthSession, type StrengthSetInput, type Store } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 
@@ -33,7 +33,7 @@ describe('automatic sets in the app', () => {
     await driver.close();
   });
 
-  const ctx = (on: boolean): AutoSetsContext => ({ on, deviceId, offsetS: 0, orientation: DEFAULT_ORIENTATION });
+  const ctx = (on: boolean): AutoSetsContext => ({ on, deviceId, offsetS: 0 });
 
   async function session(): Promise<StrengthSession> {
     const id = await startStrengthSession(driver, { templateId: null, name: 'Push', day: '2026-11-28', exercises: [PRESS] }, T0);
@@ -53,21 +53,21 @@ describe('automatic sets in the app', () => {
   it('logs a plain set when automatic sets are off', async () => {
     await storeMotion(concat(press(T0), still({ start: T0 + 15, seconds: 30 })));
     const s = await session();
-    expect(await detectSetsFor(driver, ctx(false), s, T0 + 45)).toBe(0);
+    expect(await detectSetsFor(driver, ctx(false), s, { nowS: T0 + 45 })).toBe(0);
     expect(await logSetFor(driver, ctx(false), s, s.id, TAPPED, T0 + 20)).toBe(true);
     expect((await sets()).map((x) => [x.source, x.detected])).toEqual([['manual', null]]);
   });
 
   it('adds the sets the band found', async () => {
     await storeMotion(concat(press(T0), still({ start: T0 + 15, seconds: 60 }), press(T0 + 75), still({ start: T0 + 90, seconds: 30 })));
-    expect(await detectSetsFor(driver, ctx(true), await session(), T0 + 120)).toBe(2);
+    expect(await detectSetsFor(driver, ctx(true), await session(), { nowS: T0 + 120 })).toBe(2);
     expect((await sets()).map((x) => x.source)).toEqual(['band', 'band']);
   });
 
   it('turns a done tap after a band set into an edit', async () => {
     await storeMotion(concat(press(T0), still({ start: T0 + 15, seconds: 30 })));
     const s = await session();
-    await detectSetsFor(driver, ctx(true), s, T0 + 45);
+    await detectSetsFor(driver, ctx(true), s, { nowS: T0 + 45 });
     const fresh = (await listStrengthData(driver)).sessions.find((x) => x.id === s.id) ?? s;
     expect(await logSetFor(driver, ctx(true), fresh, s.id, TAPPED, T0 + 25)).toBe(true);
     expect((await sets()).map((x) => [x.reps, x.source])).toEqual([[6, 'manual']]);

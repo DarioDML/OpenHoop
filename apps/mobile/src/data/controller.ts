@@ -167,14 +167,14 @@ import {
   type DonationDay,
   type DonationProgress,
 } from '@openhoop/core';
-import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, imuBetween, insertSignals, listSetMotion, orientedMotionSecond, reanalyseStaleMotion, selectWrist, setStrengthSetPhase, updateStrengthSet } from '@openhoop/core';
-import type { SetPatch } from '@openhoop/core';
+import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, insertSignals, listSetMotion, liveRepCount, reanalyseStaleMotion, selectWrist, setStrengthSetPhase, updateStrengthSet } from '@openhoop/core';
+import type { SetPatch, UpNext } from '@openhoop/core';
 import { AUTO_SETS_KEY, HIGH_RATE_MOTION_KEY, detectSetsFor, logSetFor, saveAutoSets, type AutoSetsContext } from './autoSetsFlow';
 import type { HeartRateBroadcast, SetPhase } from '@openhoop/core';
 import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausibleActivities, plausibleDay, unhandledSetAside } from '@openhoop/core';
 import type { SetAsideItem, StrengthSession } from '@openhoop/core';
 import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
-import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STRENGTH_MOTION, analyseBout, lastBoutBefore, liveBoutSettled } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
 import { spanProblem, spo2Windows } from '@openhoop/analytics';
 import type { Profile as AnalyticsProfile, SensorOrientation } from '@openhoop/analytics';
@@ -2773,8 +2773,8 @@ export class AppController {
       await this.syncWorkoutStream();
       return true;
     },
-    detectSets: () => {
-      this.detecting ??= this.detectSetsOnce().finally(() => {
+    detectSets: (upNext = null) => {
+      this.detecting ??= this.detectSetsOnce(upNext).finally(() => {
         this.detecting = null;
       });
       return this.detecting;
@@ -2796,12 +2796,12 @@ export class AppController {
 
   private autoSetsContext(): AutoSetsContext {
     const { autoSets, highRate } = this.snapshot.motion;
-    return { on: autoSets && highRate, deviceId: this.deviceRow?.id ?? null, offsetS: this.conn?.session.clockOffsetS() ?? 0, orientation: this.strengthOrientation() };
+    return { on: autoSets && highRate, deviceId: this.deviceRow?.id ?? null, offsetS: this.conn?.session.clockOffsetS() ?? 0 };
   }
 
-  private async detectSetsOnce(): Promise<number> {
+  private async detectSetsOnce(upNext: UpNext | null): Promise<number> {
     if (!this.autoSetsContext().on || this.app === null) return 0;
-    const added = await this.runStrength((driver) => detectSetsFor(driver, this.autoSetsContext(), this.workoutSession(), nowSeconds()), 0, (n) => n > 0);
+    const added = await this.runStrength((driver) => detectSetsFor(driver, this.autoSetsContext(), this.workoutSession(), { nowS: nowSeconds(), upNext }), 0, (n) => n > 0);
     if (added > 0) await this.refreshSetMotion();
     return added;
   }
@@ -2836,12 +2836,12 @@ export class AppController {
     }
   }
 
-  private async computeMotionFor(sessionId: number): Promise<void> {
+  private async computeMotionFor(sessionId: number, recentOnly = false): Promise<void> {
     const deviceId = this.deviceRow?.id;
     const session = this.snapshot.strength.sessions.find((s) => s.id === sessionId);
     if (deviceId === undefined || session === undefined) return;
     try {
-      await computeSessionMotion(this.requireApp().driver, deviceId, session, this.conn?.session.clockOffsetS() ?? 0, this.strengthOrientation());
+      await computeSessionMotion(this.requireApp().driver, deviceId, session, this.conn?.session.clockOffsetS() ?? 0, { recentOnly });
     } catch (error) {
       this.fail(error);
       return;
@@ -2851,18 +2851,14 @@ export class AppController {
 
   private async afterSignalsFor(deviceId: number, range: { from: number; to: number }, offsetS: number): Promise<void> {
     const { driver } = this.requireApp();
-    const result = await afterSignals(driver, deviceId, range, offsetS, this.strengthOrientation());
+    const result = await afterSignals(driver, deviceId, range, offsetS);
     if (result.sessions > 0) await this.refreshSetMotion();
     if (result.ecg > 0 && this.deviceRow?.id === deviceId) this.patch({ ecgRecordings: await listEcgRecordings(driver, deviceId) });
   }
 
   private async reanalyseMotion(deviceId: number, offsetS: number): Promise<void> {
-    try {
-      const redone = await reanalyseStaleMotion(this.requireApp().driver, deviceId, offsetS, this.strengthOrientation());
-      if (redone > 0) await this.refreshSetMotion();
-    } catch (error) {
-      this.fail(error);
-    }
+    const redone = await this.runStrength((driver) => reanalyseStaleMotion(driver, deviceId, offsetS), 0, (n) => n > 0);
+    if (redone > 0) await this.refreshSetMotion();
   }
 
   private async backfillEcgMovement(deviceId: number, offsetS: number): Promise<void> {
@@ -2887,13 +2883,7 @@ export class AppController {
     const nowBand = nowSeconds() + offsetS;
     const after = lastDone + offsetS;
     try {
-      const from = Math.max(after, nowBand - STRENGTH_MOTION.searchS - STRENGTH_MOTION.gravityWindowS);
-      const orientation = this.strengthOrientation();
-      const seconds = (await imuBetween(this.requireApp().driver, deviceId, Math.floor(from), Math.ceil(nowBand))).map((s) => orientedMotionSecond(s, orientation));
-      const bout = lastBoutBefore(seconds, nowBand, after);
-      if (bout === null || !liveBoutSettled(bout.end, nowBand * 1000)) return null;
-      const motion = analyseBout(seconds, bout);
-      return motion.status === 'readable' ? motion.reps : null;
+      return await liveRepCount(this.requireApp().driver, deviceId, after, nowBand);
     } catch {
       return null;
     }
@@ -2947,7 +2937,7 @@ export class AppController {
           (driver) => logSetFor(driver, this.autoSetsContext(), this.snapshot.strength.sessions.find((s) => s.id === sessionId) ?? null, sessionId, input, nowSeconds()),
           false,
         );
-        if (logged) setTimeout(() => void this.computeMotionFor(sessionId), SET_MOTION_DELAY_MS);
+        if (logged) setTimeout(() => void this.computeMotionFor(sessionId, true), SET_MOTION_DELAY_MS);
         return logged;
       },
       updateSet: (id: number, patch: SetPatch) => this.runStrength((driver) => updateStrengthSet(driver, id, patch), false),
@@ -2956,7 +2946,7 @@ export class AppController {
       finishSession: async (id: number) => {
         const done = await this.runStrength(async (driver) => {
           const open = this.snapshot.strength.sessions.find((s) => s.id === id) ?? null;
-          await detectSetsFor(driver, this.autoSetsContext(), open, nowSeconds(), true).catch((error: unknown) => this.fail(error));
+          await detectSetsFor(driver, this.autoSetsContext(), open, { nowS: nowSeconds(), closeNow: true }).catch((error: unknown) => this.fail(error));
           return finishStrengthSession(driver, id, nowSeconds());
         }, false);
         if (done) void this.refreshNotifications();

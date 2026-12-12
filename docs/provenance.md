@@ -80,7 +80,7 @@ A tier column below lists the tags as the schema or findings give them. A fact w
 | TOGGLE_REALTIME_HR (3) and TOGGLE_REALTIME_STEPS (160) take the bare state byte `[on]` | `packages/protocol/src/requests.ts` | owner-supplied specification (2026-12-08) | owner | no |
 | TOGGLE_IMU_MODE_HISTORICAL (105), ENABLE_OPTICAL_DATA (107) and TOGGLE_PERSISTENT_R20/R21 (153, 154) take `[01][on]` | `packages/protocol/src/requests.ts` | owner-supplied specification (2026-12-08); for 107 also schema `commands.request_bodies` | owner (107 also apk) | no |
 | FORCE_TRIM (25) trims everything with eight `fe` bytes; the command stays dangerous and no action sends it | `packages/protocol/src/requests.ts` (`forceTrimAllBody`) | owner-supplied specification (2026-12-08) | owner | no |
-| Automatic set timings: a set lasts at least 4 s, closes after 15 s without lifting, counts only with at least 3 reps, and ends 0.5 s after its last rep | `packages/analytics/src/autoSets.ts` (`AUTO_SETS`) | owner-supplied specification (2026-12-11) | owner | no |
+| Automatic sets: a set is the same wrist movement from the same posture at least 3 times in a row, at 1.6 s or more a rep; it closes after 10 s of something else | `packages/analytics/src/autoSets.ts` (`AUTO_SETS`) | OpenHoop's own design, tuned on synthetic motion and own strength workouts on the MG (2026-12) | own | yes (one wearer) |
 
 ## Guesses awaiting a band
 

@@ -279,28 +279,20 @@ export type { ActivityBasis, EffectiveAgeResult, ExposureId, ExposureInputs, Exp
 export { SLEEP_STAGES, STAGE_EPOCH_S, STAGE_MIN_COVERAGE, STAGE_VALIDATION, classifyRecentStages, classifyStages, stageTrace } from './stages';
 export type { RecentStageEpoch, SleepStage, StageEpoch, StageProbabilities, StageSpan, StageTotals, StageTrace, StagedNight } from './stages';
 export {
-  DEFAULT_ORIENTATION,
   LIVE_SETTLE_MS,
   MIN_BOUT_LOW_MOTION_S,
   POST_REP_BUFFER_MS,
   RECOMMENDED_MIN_REPS,
   STRENGTH_MOTION,
-  analyseBout,
-  axisPreset,
-  findBouts,
   isLowMotionHold,
-  lastBoutBefore,
   liveBoutSettled,
   longestQuietS,
   lowConfidenceReps,
-  normalizeAxes,
-  normalizeMotionSecond,
-  repPeriodS,
   wristMovementG,
 } from './strengthMotion';
-export type { AxisPreset, Bout, MotionSecond, SensorOrientation, SetMotion, StrapPlacement } from './strengthMotion';
-export { AUTO_SETS, REP_COUNT, countReps, findSets, motionWindows } from './autoSets';
-export type { FoundSet, MotionWindow, RepCount, SetScan } from './autoSets';
+export type { MotionSecond, SensorOrientation, StrapPlacement } from './strengthMotion';
+export { AUTO_SETS, findSets, matchSets } from './autoSets';
+export type { AccelSecond, FoundSet, LoggedSet, RepCount, SetScan, SetScanOptions, Span } from './autoSets';
 export {
   PLAUSIBLE_HR_MAX_BPM,
   PLAUSIBLE_HR_MIN_BPM,
