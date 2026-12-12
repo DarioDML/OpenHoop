@@ -337,6 +337,21 @@ describe('automatic sets', () => {
       expect(await reanalyseStaleMotion(store.driver, deviceId, 0)).toBe(0);
     });
 
+    it.each([-10, -3, 0, 3, 10])('reads a workout again when the band clock has moved %i s since', async (drift) => {
+      await storeMotion(threePresses(T0));
+      const id = await start([PRESS]);
+      await addStrengthSet(store.driver, id, PRESSED, T0 + 16);
+      await addBandSet(store.driver, id, { ...PRESSED, reps: 40 }, { start: T0 + 30, end: T0 + 60 }, T0 + 60);
+      await addStrengthSet(store.driver, id, PRESSED, T0 + 190);
+      await computeSessionMotion(store.driver, deviceId, await load(id), 0);
+      await outdate();
+      await finishStrengthSession(store.driver, id, T0 + 195);
+      expect(await reanalyseStaleMotion(store.driver, deviceId, drift)).toBe(1);
+      const { sets } = await load(id);
+      expect(sets.map((s) => s.reps)).toEqual([5, 5, 5]);
+      for (const set of sets.filter((s) => s.source === 'band')) expect(Math.abs(set.doneAt - (set.detected?.end ?? 0))).toBeLessThanOrEqual(1);
+    });
+
     it('keeps the exercise of the band set it replaces, and a set type the wearer chose', async () => {
       await storeMotion(threePresses(T0));
       const id = await start([{ ...PRESS, sets: 1 }, { ...CURL, sets: 2 }]);

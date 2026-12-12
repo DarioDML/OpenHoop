@@ -184,8 +184,16 @@ function modelFor(found: FoundSet, byHand: readonly StrengthSet[], matched: read
 /** The stream can take a moment to start, so a workout's first minute may have no motion, as long as no set was done in it. */
 const LATE_START_S = 60;
 const FIRST_SET_S = 30;
+/** The band clock drifts and gets set, so its offset is never exact. Too short to hide a set. */
+const CLOCK_SLACK_S = 15;
 
-export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, offsetS: number): Promise<number> {
+/** The band clock's offset during the workout: a band set has its end in both clocks. Without one, the offset of now has to do. */
+function offsetDuring(session: StrengthSession, offsetNowS: number): number {
+  const seen = session.sets.flatMap((s) => (s.source === 'band' && s.detected !== null ? [s.detected.end - s.doneAt] : [])).sort((a, b) => a - b);
+  return Math.round(seen[Math.floor(seen.length / 2)] ?? offsetNowS);
+}
+
+export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, offsetNowS: number): Promise<number> {
   const rows = await driver.all<{ id: number }>(
     'SELECT DISTINCT st.session_id AS id FROM strength_set_motion m JOIN strength_sets st ON st.id = m.set_id WHERE m.algo != ? ORDER BY st.session_id',
     [ALGO.strengthMotion],
@@ -194,13 +202,14 @@ export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, 
   const ids = new Set(rows.map((r) => r.id));
   let redone = 0;
   for (const session of (await listStrengthData(driver)).sessions.filter((s) => ids.has(s.id))) {
+    const offsetS = offsetDuring(session, offsetNowS);
     const done = session.sets.map((s) => s.doneAt + offsetS);
     const start = session.startedAt + offsetS;
     const lastDone = Math.max(start, ...done);
-    const latestStart = Math.max(start + 1, Math.min(start + LATE_START_S, ...done.map((t) => t - FIRST_SET_S)));
+    const latestStart = Math.max(start + CLOCK_SLACK_S, Math.min(start + LATE_START_S, ...done.map((t) => t - FIRST_SET_S)));
     const firstKept = await firstMotionAt(driver, deviceId, Math.floor(start - STRENGTH_MOTION.searchS), Math.ceil(lastDone));
     const lastKept = await lastMotionAt(driver, deviceId, Math.floor(start - STRENGTH_MOTION.searchS), Math.ceil(lastDone));
-    if (firstKept === null || lastKept === null || firstKept > latestStart || lastKept + 1 < lastDone) continue;
+    if (firstKept === null || lastKept === null || firstKept > latestStart || lastKept + CLOCK_SLACK_S < lastDone) continue;
     const automatic = session.sets.some((s) => s.detected !== null);
     if (automatic && session.endedAt === null) continue;
     if (automatic) await redoSession(driver, deviceId, session, offsetS);
