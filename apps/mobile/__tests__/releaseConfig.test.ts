@@ -3,6 +3,7 @@ import appConfig, { buildNumberFor } from '../app.config';
 import localeEn from '../locales/en.json';
 import localeNl from '../locales/nl.json';
 import packageJson from '../package.json';
+import { useGradleVersion as withPinnedGradle } from '../plugins/withAndroidBuildFixes';
 import { applyReleaseSigning } from '../plugins/withReleaseSigning';
 import { removeFetchMode } from '../plugins/withoutFetchBackgroundMode';
 
@@ -42,6 +43,26 @@ describe('buildNumberFor', () => {
     expect(() => buildNumberFor('1.0.0-beta.1')).toThrow();
     expect(() => buildNumberFor('1.1000.0')).toThrow();
     expect(() => buildNumberFor('2101.0.0')).toThrow();
+  });
+});
+
+describe('pinned Gradle version', () => {
+  const wrapper = (version: string) => `distributionBase=GRADLE_USER_HOME\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-${version}-bin.zip\nvalidateDistributionUrl=true\n`;
+
+  it('moves the generated wrapper to the pinned version and checks its download', () => {
+    const pinned = withPinnedGradle(wrapper('9.4.1'));
+    expect(pinned).not.toContain('gradle-9.4.1');
+    expect(pinned).toMatch(/^distributionUrl=https\\:\/\/services\.gradle\.org\/distributions\/gradle-9\.6\.1-bin\.zip$/m);
+    expect(pinned).toMatch(/^distributionSha256Sum=[0-9a-f]{64}$/m);
+    expect(withPinnedGradle(pinned)).toBe(pinned);
+  });
+
+  it('keeps a newer version that Expo brings itself', () => {
+    expect(withPinnedGradle(wrapper('9.10.0'))).toBe(wrapper('9.10.0'));
+  });
+
+  it('fails the build when the wrapper file changes shape', () => {
+    expect(() => withPinnedGradle('distributionBase=GRADLE_USER_HOME\n')).toThrow('distributionUrl');
   });
 });
 
