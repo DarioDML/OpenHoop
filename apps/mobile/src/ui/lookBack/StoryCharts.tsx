@@ -49,6 +49,7 @@ const DIM = 0.45;
 const LABEL_ROOM = 28;
 const LABEL_SIZE = 18;
 const LABEL_WIDTH = 56;
+const LABEL_BOX = 40;
 const MIN_BAR_PCT = 3;
 const DOT_RADIUS = 5;
 const Y_GUTTER = 48;
@@ -61,6 +62,18 @@ interface Box {
   height: number;
   onLayout: (event: LayoutChangeEvent) => void;
 }
+
+const SLOT_ALIGN = StyleSheet.create({
+  first: { alignItems: 'flex-start' },
+  middle: { alignItems: 'center' },
+  last: { alignItems: 'flex-end' },
+});
+
+const TEXT_ALIGN = StyleSheet.create({
+  first: { textAlign: 'left' },
+  middle: { textAlign: 'center' },
+  last: { textAlign: 'right' },
+});
 
 function useBox(width: number | undefined, height: number | undefined): Box {
   const [measured, setMeasured] = useState({ width: 0, height: 0 });
@@ -109,13 +122,24 @@ export function StoryBars({ values, labels, highlight, highlightLabel, palette, 
         ))}
       </View>
       <View style={styles.labelRow}>
-        {values.map((_, index) => (
-          <View key={index} style={styles.labelSlot}>
-            <AppText variant="caption" color={palette.muted} maxFontSizeMultiplier={1.3} style={styles.centred}>
-              {labels[index] ?? ''}
-            </AppText>
-          </View>
-        ))}
+        {values.map((_, index) => {
+          const text = labels[index] ?? '';
+          const edge = index === 0 ? 'first' : index === values.length - 1 ? 'last' : 'middle';
+          return (
+            <View key={index} style={[styles.labelSlot, SLOT_ALIGN[edge]]}>
+              <AppText
+                variant="caption"
+                color={palette.muted}
+                maxFontSizeMultiplier={1.3}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={1}
+                style={text === '' ? styles.centred : [styles.fixedLabel, TEXT_ALIGN[edge]]}>
+                {text}
+              </AppText>
+            </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -224,7 +248,7 @@ function AxisRow({ labels, palette }: { labels: readonly string[]; palette: Char
   return (
     <View style={styles.axis}>
       {labels.map((text, index) => (
-        <AppText key={index} variant="caption" color={palette.muted} maxFontSizeMultiplier={1.3}>
+        <AppText key={index} variant="caption" color={palette.muted} maxFontSizeMultiplier={1.3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={1} style={styles.noShrink}>
           {text}
         </AppText>
       ))}
@@ -311,6 +335,8 @@ const styles = StyleSheet.create({
   labelSlot: { flex: 1, alignItems: 'center' },
   labelRow: { flexDirection: 'row', marginTop: 6 },
   centred: { textAlign: 'center' },
+  noShrink: { flexShrink: 0 },
+  fixedLabel: { flexShrink: 0, width: LABEL_BOX },
   floating: { position: 'absolute' },
   axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
   dotsAxis: { paddingLeft: Y_GUTTER },

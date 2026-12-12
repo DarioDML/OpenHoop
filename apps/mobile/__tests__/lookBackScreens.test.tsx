@@ -202,6 +202,24 @@ describe('story charts', () => {
     expect(screen.getByLabelText('Hours asleep each month')).toBeOnTheScreen();
   });
 
+  it.each([['Jan'], ['Dec']])('keeps the axis label %s on one line at its own width', async (name) => {
+    await renderChart(<StoryLine values={[54, 55, 58, 61]} endLabels={null} peak={null} palette={PALETTE} label="Line" axis={['Jan', 'Dec']} width={300} height={100} />);
+    const label = screen.getByText(name);
+    expect(label.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(label.props.style).flexShrink).toBe(0);
+  });
+
+  it('keeps the first and last day labels under the bars on one line, at the edges', async () => {
+    await renderChart(<StoryBars values={[25_000, 26_000, 27_000, 24_000, 23_000]} labels={['22', '', '', '', '28']} highlight={null} highlightLabel="" palette={PALETTE} label="Nights" />);
+    const first = StyleSheet.flatten(screen.getByText('22').props.style);
+    const last = StyleSheet.flatten(screen.getByText('28').props.style);
+    expect(screen.getByText('22').props.numberOfLines).toBe(1);
+    expect(first.flexShrink).toBe(0);
+    expect(first.textAlign).toBe('left');
+    expect(last.textAlign).toBe('right');
+    expect(first.width).toBeGreaterThanOrEqual(32);
+  });
+
   it('draws bar heights in proportion', async () => {
     await renderChart(<StoryBars values={[50, 100]} labels={['J', 'F']} highlight={null} highlightLabel="" palette={PALETTE} label="Bars" />);
     expect(screen.getByTestId('story-bar-0')).toHaveStyle({ height: '50%' });
