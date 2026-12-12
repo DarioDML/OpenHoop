@@ -1,283 +1,52 @@
-import type { MotionSecond } from './strengthMotion';
-
 export const AUTO_SETS = {
-  minSetS: 4,
-  closeSilenceS: 15,
+  postureHz: 10,
+  smoothS: 0.25,
+  bridgeGapS: 3,
+  scanMinRepS: 0.8,
+  scanMaxRepS: 7,
+  scanMinSwingG: 0.08,
+  seedSimilarity: 0.6,
+  seedSpacingS: 1,
+  reachS: 60,
+  brokenSimilarity: 0.2,
+  brokenS: 8,
+  tempoLow: 0.65,
+  tempoHigh: 1.5,
+  minTempoS: 0.6,
+  repPoints: 16,
+  chainStep: 2,
+  repSimilarity: 0.5,
+  repSimilarityFloor: 0.3,
+  swingRatio: 2,
+  pauseCostPerS: 0.15,
+  refinements: 3,
+  edgeSimilarity: 0.7,
+  otherHoldGain: 0.3,
   minReps: 3,
-  endTrimS: 0.5,
-  doneMatchS: 20,
-  bridgeGapS: 15,
-  windowS: 0.5,
-  movementSpanS: 1,
-  gravityWindowS: 3,
-  periodSpanS: 6,
-  periodRateHz: 20,
-  periodMinLagS: 0.5,
-  periodMaxLagS: 4.5,
-  periodMinAcf: 0.3,
-  gyroWeightGPerDps: 0.001,
-  quietPercentile: 0.1,
-  activityRatio: 3,
-  activityFloorG: 0.02,
-  activityCeilingG: 0.1,
-  minRepPeriodS: 1.4,
-  swingSpanS: 3,
-  stepGuardS: 3,
-  liftingScore: 0.5,
-  quietLookbackS: 60,
-  maxSetS: 120,
+  minRepS: 1.6,
+  setSimilarity: 0.82,
+  shortSetSimilarity: 0.87,
+  setSwingG: 0.12,
+  halfRepSimilarity: 0.5,
+  highSimilarity: 0.85,
+  highReps: 4,
+  closeSilenceS: 10,
+  maxSetS: 180,
+  doneMatchS: 30,
+  doneAheadS: 10,
 } as const;
 
 const C = AUTO_SETS;
 
-export interface MotionWindow {
+export interface AccelSecond {
+  t: number;
+  accel: readonly [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>];
+}
+
+export interface Span {
   start: number;
   end: number;
-  present: boolean;
-  movementG: number;
-  tilt: [number, number, number];
-  periodS: number | null;
-  swingS: number | null;
-  stepped: boolean;
-  walking: boolean;
-  score: number;
 }
-
-export interface Series {
-  rate: number;
-  time: number[];
-  ax: number[];
-  ay: number[];
-  az: number[];
-  gyro: number[];
-}
-
-function finite(v: number | undefined): number {
-  return v !== undefined && Number.isFinite(v) ? v : 0;
-}
-
-export function seriesOf(seconds: readonly MotionSecond[], from: number, to: number): Series | null {
-  const inRange = seconds.filter((s) => s.t + 1 > from && s.t < to).sort((a, b) => a.t - b.t);
-  const first = inRange[0];
-  if (first === undefined) return null;
-  const rate = Math.max(1, first.rateHz);
-  const out: Series = { rate, time: [], ax: [], ay: [], az: [], gyro: [] };
-  for (const s of inRange) {
-    const n = s.accel[0].length;
-    for (let i = 0; i < n; i++) {
-      out.time.push(s.t + i / rate);
-      out.ax.push(finite(s.accel[0][i]));
-      out.ay.push(finite(s.accel[1][i]));
-      out.az.push(finite(s.accel[2][i]));
-      out.gyro.push(Math.hypot(finite(s.gyro[0][i]), finite(s.gyro[1][i]), finite(s.gyro[2][i])));
-    }
-  }
-  return out;
-}
-
-export function movingAverage(x: readonly number[], window: number): number[] {
-  const n = x.length;
-  const half = Math.max(0, Math.floor(window / 2));
-  const prefix = new Array<number>(n + 1).fill(0);
-  for (let i = 0; i < n; i++) prefix[i + 1] = (prefix[i] ?? 0) + (x[i] ?? 0);
-  const out: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const lo = Math.max(0, i - half);
-    const hi = Math.min(n, i + half + 1);
-    out.push(((prefix[hi] ?? 0) - (prefix[lo] ?? 0)) / (hi - lo));
-  }
-  return out;
-}
-
-export function percentile(values: readonly number[], q: number): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))] ?? 0;
-}
-
-export function principalAxis(cols: readonly (readonly number[])[]): number[] {
-  const d = cols.length;
-  const n = cols[0]?.length ?? 0;
-  const mean = cols.map((c) => c.reduce((a, b) => a + b, 0) / Math.max(1, n));
-  const cov = Array.from({ length: d }, () => new Array<number>(d).fill(0));
-  for (let i = 0; i < n; i++) {
-    for (let a = 0; a < d; a++) {
-      const da = (cols[a]?.[i] ?? 0) - (mean[a] ?? 0);
-      const row = cov[a];
-      if (row === undefined) continue;
-      for (let b = 0; b < d; b++) row[b] = (row[b] ?? 0) + da * ((cols[b]?.[i] ?? 0) - (mean[b] ?? 0));
-    }
-  }
-  let v = new Array<number>(d).fill(1);
-  for (let k = 0; k < 50; k++) {
-    const next = cov.map((row) => row.reduce((sum, c, j) => sum + c * (v[j] ?? 0), 0));
-    const norm = Math.hypot(...next);
-    if (norm === 0) return v.map((_, j) => (j === d - 1 ? 1 : 0));
-    v = next.map((x) => x / norm);
-  }
-  return v;
-}
-
-/** Autocorrelation period of a signal, in samples, or null when no lag correlates well enough. */
-export function periodSamples(signal: readonly number[], minLag: number, maxLag: number, minAcf: number): number | null {
-  const n = signal.length;
-  const top = Math.min(maxLag, n - 1);
-  if (top <= minLag) return null;
-  const mean = signal.reduce((a, b) => a + b, 0) / n;
-  const x = signal.map((v) => v - mean);
-  const energy = x.reduce((a, v) => a + v * v, 0);
-  if (energy <= 0) return null;
-  const acf = (lag: number): number => {
-    let sum = 0;
-    for (let i = 0; i + lag < n; i++) sum += (x[i] ?? 0) * (x[i + lag] ?? 0);
-    return sum / energy;
-  };
-  let lag = 1;
-  while (lag <= top && acf(lag) > 0) lag++;
-  let best = Number.NEGATIVE_INFINITY;
-  let bestLag = 0;
-  for (let k = Math.max(lag, minLag); k <= top; k++) {
-    const r = acf(k);
-    if (r > best) {
-      best = r;
-      bestLag = k;
-    }
-  }
-  return best >= minAcf ? bestLag : null;
-}
-
-function binned(s: Series, rateHz: number): { time: number[]; ax: number[]; ay: number[]; az: number[] } {
-  const step = Math.max(1, Math.round(s.rate / rateHz));
-  const out = { time: [] as number[], ax: [] as number[], ay: [] as number[], az: [] as number[] };
-  for (let i = 0; i + step <= s.time.length; i += step) {
-    let x = 0;
-    let y = 0;
-    let z = 0;
-    for (let j = i; j < i + step; j++) {
-      x += s.ax[j] ?? 0;
-      y += s.ay[j] ?? 0;
-      z += s.az[j] ?? 0;
-    }
-    out.time.push(s.time[i] ?? 0);
-    out.ax.push(x / step);
-    out.ay.push(y / step);
-    out.az.push(z / step);
-  }
-  return out;
-}
-
-function lowerIndex(time: readonly number[], t: number): number {
-  let lo = 0;
-  let hi = time.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if ((time[mid] ?? 0) < t) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
-export function motionWindows(seconds: readonly MotionSecond[], from: number, to: number, stepTimes: readonly number[], quietFrom = from): MotionWindow[] {
-  const lead = Math.max(0, Math.ceil((from - quietFrom) / C.windowS - 1e-9)) * C.windowS;
-  const first = from - lead;
-  const margin = Math.max(C.gravityWindowS, C.periodSpanS / 2);
-  const s = seriesOf(seconds, first - margin, to + margin);
-  const starts: number[] = [];
-  for (let t = first; t + C.windowS <= to + 1e-9; t += C.windowS) starts.push(Math.round(t * 1000) / 1000);
-  const scanned = (w: MotionWindow): boolean => w.start >= from - 1e-9;
-  if (s === null) return starts.map((start) => emptyWindow(start, stepTimes)).filter(scanned);
-
-  const gWin = Math.round(C.gravityWindowS * s.rate);
-  const gx = movingAverage(s.ax, gWin);
-  const gy = movingAverage(s.ay, gWin);
-  const gz = movingAverage(s.az, gWin);
-  const dyn = s.ax.map((x, i) => Math.hypot(x - (gx[i] ?? 0), (s.ay[i] ?? 0) - (gy[i] ?? 0), (s.az[i] ?? 0) - (gz[i] ?? 0)));
-  const low = binned(s, C.periodRateHz);
-
-  const windows = starts.map((start): MotionWindow => {
-    const end = start + C.windowS;
-    const lo = lowerIndex(s.time, start);
-    const hi = lowerIndex(s.time, end);
-    if (hi <= lo) return emptyWindow(start, stepTimes);
-    const pad = (C.movementSpanS - C.windowS) / 2;
-    const mlo = lowerIndex(s.time, start - pad);
-    const mhi = lowerIndex(s.time, end + pad);
-    let power = 0;
-    let rot = 0;
-    for (let i = mlo; i < mhi; i++) {
-      power += (dyn[i] ?? 0) ** 2;
-      rot += s.gyro[i] ?? 0;
-    }
-    const count = Math.max(1, mhi - mlo);
-    const movementG = Math.sqrt(power / count) + C.gyroWeightGPerDps * (rot / count);
-    let tx = 0;
-    let ty = 0;
-    let tz = 0;
-    for (let i = lo; i < hi; i++) {
-      tx += gx[i] ?? 0;
-      ty += gy[i] ?? 0;
-      tz += gz[i] ?? 0;
-    }
-    const norm = Math.hypot(tx, ty, tz) || 1;
-    return {
-      start,
-      end,
-      present: true,
-      movementG,
-      tilt: [tx / norm, ty / norm, tz / norm],
-      periodS: periodAround(low, start + C.windowS / 2, C.periodSpanS, C.periodMaxLagS),
-      swingS: periodAround(low, start + C.windowS / 2, C.swingSpanS, C.minRepPeriodS),
-      stepped: steppedNear(stepTimes, start, end),
-      walking: false,
-      score: 0,
-    };
-  });
-
-  const present = windows.filter((w) => w.present).map((w) => w.movementG);
-  const quiet = Math.min(C.activityCeilingG, Math.max(C.activityFloorG, C.activityRatio * percentile(present, C.quietPercentile)));
-  return windows.filter(scanned).map((w) => ({ ...w, walking: walkingOf(w, quiet), score: scoreOf(w, quiet) }));
-}
-
-function emptyWindow(start: number, stepTimes: readonly number[]): MotionWindow {
-  const end = start + C.windowS;
-  return { start, end, present: false, movementG: 0, tilt: [0, 0, 1], periodS: null, swingS: null, stepped: steppedNear(stepTimes, start, end), walking: false, score: 0 };
-}
-
-function steppedNear(stepTimes: readonly number[], start: number, end: number): boolean {
-  return stepTimes.some((t) => t >= start - C.stepGuardS && t <= end + C.stepGuardS);
-}
-
-function periodAround(low: { time: number[]; ax: number[]; ay: number[]; az: number[] }, centre: number, spanS: number, maxLagS: number): number | null {
-  const lo = lowerIndex(low.time, centre - spanS / 2);
-  const hi = lowerIndex(low.time, centre + spanS / 2);
-  if (hi - lo < C.periodRateHz * 2) return null;
-  const cols = [low.ax.slice(lo, hi), low.ay.slice(lo, hi), low.az.slice(lo, hi)];
-  const axis = principalAxis(cols);
-  const signal = (cols[0] ?? []).map((x, i) => x * (axis[0] ?? 0) + (cols[1]?.[i] ?? 0) * (axis[1] ?? 0) + (cols[2]?.[i] ?? 0) * (axis[2] ?? 0));
-  const lag = periodSamples(signal, Math.round(C.periodMinLagS * C.periodRateHz), Math.round(maxLagS * C.periodRateHz), C.periodMinAcf);
-  return lag === null ? null : lag / C.periodRateHz;
-}
-
-function walkingOf(w: MotionWindow, quiet: number): boolean {
-  if (!w.present) return false;
-  return w.stepped || (w.movementG > quiet && ((w.swingS !== null && w.swingS < C.minRepPeriodS) || (w.periodS !== null && w.periodS < C.minRepPeriodS)));
-}
-
-function scoreOf(w: MotionWindow, quiet: number): number {
-  if (!w.present || w.stepped || w.movementG <= quiet) return 0;
-  if ((w.swingS !== null && w.swingS < C.minRepPeriodS) || (w.periodS !== null && w.periodS < C.minRepPeriodS)) return 0;
-  return Math.min(1, w.movementG / (2 * quiet));
-}
-
-export const REP_COUNT = {
-  minRepGapS: 0.6,
-  periodMaxS: 8,
-  gravityPeriods: 2.5,
-  smoothS: 0.25,
-  peakSpacing: 0.6,
-  prominence: 0.35,
-  irregularCv: 0.35,
-} as const;
 
 export interface RepCount {
   reps: number;
@@ -285,155 +54,485 @@ export interface RepCount {
   tutS: number;
   tempoS: number;
   intensityDrop: number | null;
-  lastRepAt: number;
 }
 
-function findPeaks(x: readonly number[], minDistance: number, minProminence: number): number[] {
-  const candidates: { i: number; h: number }[] = [];
-  for (let i = 1; i < x.length - 1; i++) {
-    const h = x[i] ?? 0;
-    if (h <= (x[i - 1] ?? 0) || h < (x[i + 1] ?? 0)) continue;
-    let leftMin = h;
-    for (let j = i - 1; j >= 0 && (x[j] ?? 0) <= h; j--) leftMin = Math.min(leftMin, x[j] ?? 0);
-    let rightMin = h;
-    for (let j = i + 1; j < x.length && (x[j] ?? 0) <= h; j++) rightMin = Math.min(rightMin, x[j] ?? 0);
-    if (h - Math.max(leftMin, rightMin) >= minProminence) candidates.push({ i, h });
-  }
-  const accepted: number[] = [];
-  for (const c of [...candidates].sort((a, b) => b.h - a.h)) {
-    if (accepted.every((i) => Math.abs(i - c.i) >= minDistance)) accepted.push(c.i);
-  }
-  return accepted.sort((a, b) => a - b);
-}
-
-function coefficientOfVariation(values: readonly number[]): number {
-  if (values.length < 2) return 0;
-  const mean = values.reduce((a, b) => a + b, 0) / values.length;
-  if (mean <= 0) return 0;
-  const variance = values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length;
-  return Math.sqrt(variance) / mean;
-}
-
-function projected(s: Series, lo: number, hi: number, smooth: number, baseline: number): number[] {
-  const sx = movingAverage(s.ax, smooth);
-  const sy = movingAverage(s.ay, smooth);
-  const sz = movingAverage(s.az, smooth);
-  const bx = movingAverage(s.ax, baseline);
-  const by = movingAverage(s.ay, baseline);
-  const bz = movingAverage(s.az, baseline);
-  const cols = [sx.slice(lo, hi).map((v, i) => v - (bx[lo + i] ?? 0)), sy.slice(lo, hi).map((v, i) => v - (by[lo + i] ?? 0)), sz.slice(lo, hi).map((v, i) => v - (bz[lo + i] ?? 0))];
-  const axis = principalAxis(cols);
-  const raw = (cols[0] ?? []).map((x, i) => x * (axis[0] ?? 0) + (cols[1]?.[i] ?? 0) * (axis[1] ?? 0) + (cols[2]?.[i] ?? 0) * (axis[2] ?? 0));
-  const sign = percentile(raw, 0.9) >= percentile(raw.map((v) => -v), 0.9) ? 1 : -1;
-  return raw.map((v) => sign * v);
-}
-
-export function countReps(seconds: readonly MotionSecond[], start: number, end: number): RepCount {
-  const R = REP_COUNT;
-  const tutS = Math.max(0, end - start);
-  const none: RepCount = { reps: 0, confidence: 'low', tutS, tempoS: 0, intensityDrop: null, lastRepAt: start };
-  const margin = R.gravityPeriods * R.periodMaxS;
-  const s = seriesOf(seconds, start - margin, end + margin);
-  if (s === null) return none;
-  const lo = lowerIndex(s.time, start);
-  const hi = lowerIndex(s.time, end);
-  if (hi - lo < 2) return none;
-
-  const smooth = Math.max(1, Math.round(R.smoothS * s.rate));
-  const first = projected(s, lo, hi, smooth, Math.round(C.gravityWindowS * s.rate));
-  const lag = periodSamples(first, Math.round(R.minRepGapS * s.rate), Math.round(R.periodMaxS * s.rate), C.periodMinAcf);
-  const periodS = lag === null ? null : lag / s.rate;
-  const baselineS = Math.max(C.gravityWindowS, R.gravityPeriods * (periodS ?? 0));
-  const signal = periodS === null ? first : projected(s, lo, hi, smooth, Math.round(baselineS * s.rate));
-
-  const scale = percentile(signal.map(Math.abs), 0.9);
-  const spacing = Math.round(Math.max(R.minRepGapS, R.peakSpacing * (periodS ?? 0)) * s.rate);
-  const up = findPeaks(signal, spacing, R.prominence * scale);
-  const flipped = signal.map((v) => -v);
-  const down = findPeaks(flipped, spacing, R.prominence * scale);
-  const useDown = down.length > up.length;
-  const peaks = useDown ? down : up;
-  const oriented = useDown ? flipped : signal;
-  const reps = peaks.length;
-  if (reps === 0) return none;
-
-  const times = peaks.map((k) => s.time[lo + k] ?? start);
-  const gaps = times.slice(1).map((t, i) => t - (times[i] ?? t));
-  const heights = peaks.map((k) => oriented[k] ?? 0);
-  const firstH = ((heights[0] ?? 0) + (heights[1] ?? heights[0] ?? 0)) / 2;
-  const lastH = ((heights[reps - 2] ?? heights[reps - 1] ?? 0) + (heights[reps - 1] ?? 0)) / 2;
-  const lastPeak = times[reps - 1] ?? start;
-  return {
-    reps,
-    confidence: periodS === null || coefficientOfVariation(gaps) > R.irregularCv ? 'low' : 'high',
-    tutS,
-    tempoS: tutS / reps,
-    intensityDrop: reps >= 2 && firstH > 0 ? 1 - lastH / firstH : null,
-    lastRepAt: Math.min(end, lastPeak + (periodS ?? 0) / 2),
-  };
-}
-
-export interface FoundSet {
-  start: number;
-  end: number;
+export interface FoundSet extends Span {
   count: RepCount;
 }
 
 export interface SetScan {
   sets: FoundSet[];
-  cursor: number;
+  /** A set still going on at the end of the motion. */
+  open: FoundSet | null;
 }
 
-interface Candidate {
+export interface SetScanOptions {
+  minReps?: number;
+  /** Spans that already belong to a set: nothing is found in them. */
+  taken?: readonly Span[];
+  /** Closes a set that is still going on, as when the wearer says the set is done. */
+  closeAt?: number;
+  /** The time now, when the motion may have stopped before it. */
+  now?: number;
+}
+
+/** Where gravity pulls on the band, smoothed over about half a second: the wrist's posture, without the jolts. */
+interface Posture {
   start: number;
-  lastLift: number;
+  n: number;
+  xyz: Float64Array;
 }
 
-export function findSets(seconds: readonly MotionSecond[], from: number, to: number, stepTimes: readonly number[], closeAt?: number): SetScan {
-  const windows = motionWindows(seconds, from, to, stepTimes, from - C.quietLookbackS);
-  const sets: FoundSet[] = [];
-  let open: Candidate | null = null;
-  let missingSince: number | null = null;
+interface Rep {
+  from: number;
+  to: number;
+  similarity: number;
+}
 
-  const close = (c: Candidate, at: number): void => {
-    const end = Math.min(c.lastLift, at);
-    if (end - c.start < C.minSetS) return;
-    const count = countReps(seconds, c.start, end);
-    if (count.reps < C.minReps) return;
-    sets.push({ start: c.start, end: count.lastRepAt + C.endTrimS, count });
-  };
+function smooth(x: Float64Array, window: number): Float64Array {
+  const half = Math.floor(window / 2);
+  const out = new Float64Array(x.length);
+  let sum = 0;
+  let lo = 0;
+  let hi = 0;
+  for (let i = 0; i < x.length; i++) {
+    const top = Math.min(x.length, i + half + 1);
+    const bottom = Math.max(0, i - half);
+    while (hi < top) sum += x[hi++] ?? 0;
+    while (lo < bottom) sum -= x[lo++] ?? 0;
+    out[i] = sum / (hi - lo);
+  }
+  return out;
+}
 
-  for (const w of windows) {
-    if (!w.present) {
-      missingSince ??= w.start;
-      if (open !== null && w.end - missingSince >= C.bridgeGapS) {
-        close(open, missingSince);
-        open = null;
+function runsOf(seconds: readonly AccelSecond[]): AccelSecond[][] {
+  const runs: AccelSecond[][] = [];
+  for (const s of [...seconds].sort((a, b) => a.t - b.t)) {
+    if (s.accel[0].length === 0) continue;
+    const run = runs[runs.length - 1];
+    const last = run?.[run.length - 1];
+    if (run !== undefined && last !== undefined && s.t - last.t <= 1 + C.bridgeGapS) {
+      if (s.t > last.t) run.push(s);
+    } else {
+      runs.push([s]);
+    }
+  }
+  return runs;
+}
+
+function postureOf(run: readonly AccelSecond[]): Posture {
+  const start = run[0]?.t ?? 0;
+  const end = (run[run.length - 1]?.t ?? start) + 1;
+  const fine = C.postureHz * 5;
+  const nFine = Math.round((end - start) * fine);
+  const n = Math.floor(nFine / 5);
+  const xyz = new Float64Array(3 * n);
+  for (const axis of [0, 1, 2] as const) {
+    const sums = new Float64Array(nFine);
+    const counts = new Float64Array(nFine);
+    for (const s of run) {
+      const values = s.accel[axis];
+      const offset = (s.t - start) * fine;
+      for (let i = 0; i < values.length; i++) {
+        const v = values[i] ?? Number.NaN;
+        const at = Math.min(nFine - 1, Math.floor(offset + (i * fine) / values.length));
+        if (!Number.isFinite(v)) continue;
+        sums[at] = (sums[at] ?? 0) + v;
+        counts[at] = (counts[at] ?? 0) + 1;
       }
-      continue;
     }
-    missingSince = null;
-    if (w.walking) {
-      if (open !== null) close(open, open.lastLift);
-      open = null;
-      continue;
+    let known = -1;
+    for (let i = 0; i < nFine; i++) {
+      const count = counts[i] ?? 0;
+      if (count === 0) continue;
+      const value = (sums[i] ?? 0) / count;
+      sums[i] = value;
+      const before = known < 0 ? value : (sums[known] ?? value);
+      for (let k = known + 1; k < i; k++) sums[k] = known < 0 ? value : before + ((value - before) * (k - known)) / (i - known);
+      known = i;
     }
-    if (open !== null && w.end - open.start > C.maxSetS) {
-      close(open, open.lastLift);
-      open = null;
-    }
-    if (w.score >= C.liftingScore) {
-      if (open === null) open = { start: w.start, lastLift: w.end };
-      else open.lastLift = w.end;
-    } else if (open !== null && w.end - open.lastLift >= C.closeSilenceS) {
-      close(open, open.lastLift);
-      open = null;
-    }
+    for (let k = known + 1; k < nFine; k++) sums[k] = known < 0 ? 0 : (sums[known] ?? 0);
+    const window = Math.round(C.smoothS * fine);
+    const low = smooth(smooth(sums, window), window);
+    for (let i = 0; i < n; i++) xyz[3 * i + axis] = low[5 * i] ?? 0;
   }
+  return { start, n, xyz };
+}
 
-  if (open !== null && closeAt !== undefined) {
-    close(open, closeAt);
-    open = null;
+interface Repetition {
+  /** The best repeat length at each moment, in samples. */
+  lag: Int32Array;
+  similarity: Float64Array;
+  at(index: number, lag: number): number;
+}
+
+/**
+ * How well the stretch before each moment repeats right after it, for every repeat length a rep can have.
+ * 1 is an exact repeat in the same posture, 0 is what two unrelated stretches give.
+ */
+function repetitionOf(p: Posture): Repetition {
+  const { n, xyz } = p;
+  const minLag = Math.round(C.scanMinRepS * C.postureHz);
+  const maxLag = Math.round(C.scanMaxRepS * C.postureHz);
+  const sum = new Float64Array(3 * (n + 1));
+  const power = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    let square = 0;
+    for (let k = 0; k < 3; k++) {
+      const v = xyz[3 * i + k] ?? 0;
+      sum[3 * (i + 1) + k] = (sum[3 * i + k] ?? 0) + v;
+      square += v * v;
+    }
+    power[i + 1] = (power[i] ?? 0) + square;
   }
-  return { sets, cursor: open?.start ?? to };
+  const lags = maxLag - minLag + 1;
+  const table = new Float32Array(n * lags).fill(-1);
+  const bestLag = new Int32Array(n);
+  const best = new Float64Array(n).fill(-1);
+  const difference = new Float64Array(n + 1);
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    if (2 * lag > n) break;
+    for (let i = 0; i + lag < n; i++) {
+      let d = 0;
+      for (let k = 0; k < 3; k++) {
+        const v = (xyz[3 * (i + lag) + k] ?? 0) - (xyz[3 * i + k] ?? 0);
+        d += v * v;
+      }
+      difference[i + 1] = (difference[i] ?? 0) + d;
+    }
+    for (let t = lag; t + lag <= n; t++) {
+      let spread = (power[t + lag] ?? 0) - (power[t - lag] ?? 0);
+      for (let k = 0; k < 3; k++) {
+        const s = (sum[3 * (t + lag) + k] ?? 0) - (sum[3 * (t - lag) + k] ?? 0);
+        spread -= (s * s) / (2 * lag);
+      }
+      if (spread <= 2 * lag * C.scanMinSwingG * C.scanMinSwingG) continue;
+      const similarity = 1 - ((difference[t] ?? 0) - (difference[t - lag] ?? 0)) / spread;
+      if (t >= n) continue;
+      table[t * lags + lag - minLag] = similarity;
+      if (similarity > (best[t] ?? -1)) {
+        best[t] = similarity;
+        bestLag[t] = lag;
+      }
+    }
+  }
+  const at = (index: number, lag: number): number => (lag < minLag || lag > maxLag || index < 0 || index >= n ? -1 : (table[index * lags + lag - minLag] ?? -1));
+  return { lag: bestLag, similarity: best, at };
+}
+
+const POINTS = C.repPoints;
+
+function writeRep(p: Posture, from: number, to: number, out: Float64Array): void {
+  const step = (to - from) / POINTS;
+  for (let m = 0; m < POINTS; m++) {
+    const u = Math.min(p.n - 1, Math.max(0, from + (m + 0.5) * step - 0.5));
+    const i = Math.min(p.n - 2, Math.floor(u));
+    const f = u - i;
+    for (let k = 0; k < 3; k++) out[3 * m + k] = (p.xyz[3 * i + k] ?? 0) * (1 - f) + (p.xyz[3 * i + 3 + k] ?? 0) * f;
+  }
+}
+
+interface Shape {
+  points: Float64Array;
+  mean: [number, number, number];
+  spread: number;
+}
+
+function shapeOf(points: Float64Array): Shape {
+  const mean: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < points.length; i++) mean[(i % 3) as 0 | 1 | 2] += (points[i] ?? 0) / POINTS;
+  let spread = 0;
+  for (let i = 0; i < points.length; i++) spread += ((points[i] ?? 0) - mean[(i % 3) as 0 | 1 | 2]) ** 2;
+  return { points, mean, spread };
+}
+
+function swingG(shape: Shape): number {
+  return Math.sqrt(shape.spread / POINTS);
+}
+
+function similarityOf(a: Shape, b: Shape): number {
+  let distance = 0;
+  for (let i = 0; i < a.points.length; i++) distance += ((a.points[i] ?? 0) - (b.points[i] ?? 0)) ** 2;
+  let offset = 0;
+  for (const k of [0, 1, 2] as const) offset += (a.mean[k] - b.mean[k]) ** 2;
+  const total = a.spread + b.spread + (POINTS / 2) * offset;
+  return total <= 0 ? 0 : 1 - distance / total;
+}
+
+function averageRep(p: Posture, spans: readonly { from: number; to: number }[]): Shape {
+  const total = new Float64Array(3 * POINTS);
+  const one = new Float64Array(3 * POINTS);
+  for (const span of spans) {
+    writeRep(p, span.from, span.to, one);
+    for (let i = 0; i < total.length; i++) total[i] = (total[i] ?? 0) + (one[i] ?? 0) / spans.length;
+  }
+  return shapeOf(total);
+}
+
+/** The chain of reps between `from` and `to` that fits `model` best. Reps may differ in tempo, and a pause costs a little. */
+function bestChain(p: Posture, model: Shape, from: number, to: number, lag: number): Rep[] {
+  const step = C.chainStep;
+  const n = Math.floor((to - from) / step);
+  const shortest = Math.max(2, Math.round((C.minTempoS * C.postureHz) / step), Math.round((lag * C.tempoLow) / step));
+  const longest = Math.round((lag * C.tempoHigh) / step);
+  const score = new Float64Array(n + 1);
+  const previous = new Int32Array(n + 1).fill(-1);
+  const similarity = new Float64Array(n + 1);
+  const scratch = new Float64Array(3 * POINTS);
+  const pause = (C.pauseCostPerS * step) / C.postureHz;
+  const swing = swingG(model);
+  let best = 0;
+  let bestAt = 0;
+  for (let j = 1; j <= n; j++) {
+    let value = Math.max(0, (score[j - 1] ?? 0) - pause);
+    let came = value > 0 ? j - 1 : -1;
+    for (let i = Math.max(0, j - longest); i <= j - shortest; i++) {
+      const before = score[i] ?? 0;
+      if (before + 1 - C.repSimilarity <= value) continue;
+      writeRep(p, from + step * i, from + step * j, scratch);
+      const shape = shapeOf(scratch);
+      const ratio = swingG(shape) / swing;
+      if (ratio < 1 / C.swingRatio || ratio > C.swingRatio) continue;
+      const fit = similarityOf(shape, model);
+      if (fit <= C.repSimilarityFloor || before + fit - C.repSimilarity <= value) continue;
+      value = before + fit - C.repSimilarity;
+      came = i;
+      similarity[j] = fit;
+    }
+    score[j] = value;
+    previous[j] = came;
+    if (value > best) {
+      best = value;
+      bestAt = j;
+    }
+  }
+  const reps: Rep[] = [];
+  for (let j = bestAt; j > 0 && (score[j] ?? 0) > 0; ) {
+    const i = previous[j] ?? -1;
+    if (i < 0) break;
+    if (j - i > 1) reps.push({ from: from + step * i, to: from + step * j, similarity: similarity[j] ?? 0 });
+    j = i;
+  }
+  return reps.reverse();
+}
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) / 2)] ?? 0;
+}
+
+function mean(values: readonly number[]): number {
+  return values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
+}
+
+/** Moves the rep boundary to where the wrist is stillest: a rep starts and ends at a hold. */
+function holdNear(speed: Float64Array, at: number, lag: number, n: number): number {
+  let best = at;
+  let least = Number.POSITIVE_INFINITY;
+  for (let k = Math.max(lag, at - Math.floor(lag / 2)); k < Math.min(n - lag, at - Math.floor(lag / 2) + lag); k++) {
+    const movement = (speed[k] ?? 0) + (speed[k + lag] ?? 0) + (speed[k - lag] ?? 0);
+    if (movement < least) {
+      least = movement;
+      best = k;
+    }
+  }
+  return best;
+}
+
+function speedOf(p: Posture): Float64Array {
+  const speed = new Float64Array(p.n);
+  for (let i = 1; i < p.n; i++) {
+    let d = 0;
+    for (let k = 0; k < 3; k++) d += ((p.xyz[3 * i + k] ?? 0) - (p.xyz[3 * i - 3 + k] ?? 0)) ** 2;
+    speed[i] = Math.sqrt(d);
+  }
+  return smooth(speed, 5);
+}
+
+/** Walking read as slow reps: each "rep" holds two or three strides, so it already repeats at a fraction of its length. */
+function repeatsWithinRep(repetition: Repetition, from: number, to: number, lag: number): boolean {
+  const shortest = C.scanMinRepS * C.postureHz;
+  for (let part = 2; lag / part >= shortest; part++) {
+    for (const inner of new Set([Math.floor(lag / part), Math.ceil(lag / part)])) {
+      const values: number[] = [];
+      const margin = Math.min(Math.floor(lag / 2), Math.floor((to - from) / 2));
+      for (let i = from + margin; i <= to - margin; i++) values.push(repetition.at(i, inner));
+      if (values.length > 0 && mean(values) >= C.halfRepSimilarity) return true;
+    }
+  }
+  return false;
+}
+
+function withoutLooseEnds(reps: readonly Rep[]): Rep[] {
+  const kept = [...reps];
+  while (kept.length > C.minReps && (kept[0]?.similarity ?? 1) < C.edgeSimilarity) kept.shift();
+  while (kept.length > C.minReps && (kept[kept.length - 1]?.similarity ?? 1) < C.edgeSimilarity) kept.pop();
+  return kept;
+}
+
+/** Learns the rep shape from the two reps around `at`, then from every rep it finds with it. */
+function chainAround(p: Posture, at: number, from: number, to: number, seedLag: number): { reps: Rep[]; model: Shape } {
+  let lag = seedLag;
+  let model = averageRep(p, [{ from: at - lag, to: at }, { from: at, to: at + lag }]);
+  let reps: Rep[] = [];
+  for (let pass = 0; pass < C.refinements; pass++) {
+    reps = bestChain(p, model, from, to, lag);
+    if (reps.length < 2) break;
+    model = averageRep(p, reps);
+    lag = median(reps.map((r) => r.to - r.from));
+  }
+  return { reps: withoutLooseEnds(reps), model };
+}
+
+function worthOf(reps: readonly Rep[]): number {
+  return reps.reduce((sum, rep) => sum + rep.similarity - C.repSimilarity, 0);
+}
+
+function intensityDropOf(speed: Float64Array, reps: readonly Rep[]): number | null {
+  const effort = reps.map((r) => mean([...speed.subarray(r.from, r.to)]));
+  if (effort.length < 4) return null;
+  const first = mean(effort.slice(0, 2));
+  return first > 0 ? 1 - mean(effort.slice(-2)) / first : null;
+}
+
+/** How far from `seed` a set could still go on: up to the next set, or to a stretch where nothing repeats. */
+function edgeOf(repetition: Repetition, used: Uint8Array, seed: number, direction: 1 | -1, n: number): number {
+  let broken = 0;
+  let at = seed;
+  for (let k = 0; k < C.reachS * C.postureHz; k++) {
+    const next = at + direction;
+    if (next < 0 || next >= n || used[next] === 1) break;
+    at = next;
+    broken = (repetition.similarity[at] ?? -1) < C.brokenSimilarity ? broken + 1 : 0;
+    if (broken >= C.brokenS * C.postureHz) break;
+  }
+  return at;
+}
+
+function setsIn(p: Posture, minReps: number, taken: readonly Span[]): FoundSet[] {
+  if (p.n < 2 * C.scanMinRepS * C.postureHz) return [];
+  const timeOf = (i: number): number => p.start + i / C.postureHz;
+  const indexOf = (t: number): number => Math.min(p.n, Math.max(0, Math.round((t - p.start) * C.postureHz)));
+  const used = new Uint8Array(p.n + 1);
+  for (const span of taken) used.fill(1, indexOf(span.start), indexOf(span.end));
+  const repetition = repetitionOf(p);
+  const speed = speedOf(p);
+  const spacing = Math.round(C.seedSpacingS * C.postureHz);
+  const seeds: number[] = [];
+  for (let i = 1; i < p.n - 1; i++) {
+    const here = repetition.similarity[i] ?? -1;
+    if (here < C.seedSimilarity) continue;
+    let top = true;
+    for (let k = Math.max(0, i - spacing); k <= Math.min(p.n - 1, i + spacing) && top; k++) top = (repetition.similarity[k] ?? -1) <= here;
+    if (top) seeds.push(i);
+  }
+  seeds.sort((a, b) => (repetition.similarity[b] ?? 0) - (repetition.similarity[a] ?? 0));
+
+  const found: FoundSet[] = [];
+  for (const seed of seeds) {
+    if (used[seed] === 1) continue;
+    let lag = repetition.lag[seed] ?? 0;
+    if (lag < C.minRepS * C.postureHz * C.tempoLow || repeatsWithinRep(repetition, seed, seed, lag)) continue;
+    const hold = holdNear(speed, seed, lag, p.n);
+    if (hold - lag < 0 || hold + lag > p.n) continue;
+    const from = edgeOf(repetition, used, seed, -1, p.n);
+    const to = edgeOf(repetition, used, seed, 1, p.n);
+    // A wrist holds still at both ends of a rep. Counted from the wrong end, a set loses its first or last rep.
+    const chains = [hold, hold + Math.round(lag / 2), hold - Math.round(lag / 2)].map((at) => chainAround(p, at, from, to, lag));
+    const { reps, model } = chains.reduce((a, b) => (worthOf(b.reps) > worthOf(a.reps) + C.otherHoldGain ? b : a));
+    lag = median(reps.map((r) => r.to - r.from));
+    const first = reps[0];
+    const last = reps[reps.length - 1];
+    if (first === undefined || last === undefined || reps.length < 2) continue;
+    used.fill(1, first.from, last.to);
+    const similarity = mean(reps.map((r) => r.similarity));
+    if (reps.length < minReps || similarity < (reps.length < C.highReps ? C.shortSetSimilarity : C.setSimilarity) || swingG(model) < C.setSwingG) continue;
+    if (lag < C.minRepS * C.postureHz || repeatsWithinRep(repetition, first.from, last.to, lag)) continue;
+    const tutS = (last.to - first.from) / C.postureHz;
+    found.push({
+      start: timeOf(first.from),
+      end: timeOf(last.to),
+      count: {
+        reps: reps.length,
+        confidence: similarity >= C.highSimilarity && reps.length >= C.highReps ? 'high' : 'low',
+        tutS,
+        tempoS: tutS / reps.length,
+        intensityDrop: intensityDropOf(speed, reps),
+      },
+    });
+  }
+  return found.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * Finds sets by what makes them sets: the same movement, from the same posture, several times in a row.
+ * Movement alone says nothing, as resting, walking and changing plates move the wrist as much as lifting does.
+ */
+export function findSets(seconds: readonly AccelSecond[], options: SetScanOptions = {}): SetScan {
+  const { minReps = C.minReps, taken = [], closeAt, now } = options;
+  const runs = runsOf(closeAt === undefined ? seconds : seconds.filter((s) => s.t < closeAt));
+  const sets = runs.flatMap((run) => setsIn(postureOf(run), minReps, taken));
+  const lastRun = runs[runs.length - 1];
+  const reached = now ?? (lastRun?.[lastRun.length - 1]?.t ?? 0) + 1;
+  const last = sets[sets.length - 1];
+  if (last === undefined || closeAt !== undefined || reached - last.end >= C.closeSilenceS || last.end - last.start >= C.maxSetS) return { sets, open: null };
+  return { sets: sets.slice(0, -1), open: last };
+}
+
+const MATCH_BEFORE_DONE_S = 240;
+const TWO_REP_REACH_S = 60;
+
+export interface LoggedSet {
+  doneAt: number;
+  reps: number;
+}
+
+function pairByTime(logged: readonly LoggedSet[], found: readonly FoundSet[]): (FoundSet | null)[] {
+  const worth = (set: LoggedSet, candidate: FoundSet): number => {
+    const late = set.doneAt - candidate.end;
+    const reps = candidate.count.reps;
+    if (candidate.start > set.doneAt + C.doneAheadS || late > MATCH_BEFORE_DONE_S) return 0;
+    if (reps < C.minReps && (set.reps > C.minReps || late > TWO_REP_REACH_S)) return 0;
+    const delay = late >= 0 ? (0.5 * late) / MATCH_BEFORE_DONE_S : 0.5;
+    return 2 - Math.abs(reps - set.reps) / Math.max(reps, set.reps) - delay;
+  };
+  const rows = logged.length;
+  const columns = found.length;
+  const best = Array.from({ length: rows + 1 }, () => new Float64Array(columns + 1));
+  const value = (i: number, j: number): number => best[i]?.[j] ?? 0;
+  const paired = (i: number, j: number): number => {
+    const set = logged[i];
+    const candidate = found[j];
+    return set === undefined || candidate === undefined ? 0 : worth(set, candidate);
+  };
+  for (let i = rows - 1; i >= 0; i--) {
+    for (let j = columns - 1; j >= 0; j--) {
+      const pair = paired(i, j);
+      const row = best[i];
+      if (row !== undefined) row[j] = Math.max(value(i + 1, j), value(i, j + 1), pair > 0 ? pair + value(i + 1, j + 1) : 0);
+    }
+  }
+  const out = new Array<FoundSet | null>(rows).fill(null);
+  for (let i = 0, j = 0; i < rows && j < columns; ) {
+    const pair = paired(i, j);
+    if (pair > 0 && value(i, j) === pair + value(i + 1, j + 1)) {
+      out[i++] = found[j++] ?? null;
+    } else if (value(i, j) === value(i, j + 1)) {
+      j++;
+    } else {
+      i++;
+    }
+  }
+  return out;
+}
+
+/**
+ * Pairs sets the wearer logged with sets in the motion, in order. A set can be logged late, several at once, or just
+ * before it starts. When most of them fit no set in time but the numbers agree, they were typed in after the workout.
+ */
+export function matchSets(logged: readonly LoggedSet[], found: readonly FoundSet[]): (FoundSet | null)[] {
+  const pairs = pairByTime(logged, found);
+  const missing = pairs.filter((p) => p === null).length;
+  const full = found.filter((f) => f.count.reps >= C.minReps);
+  return missing * 2 > logged.length && full.length === logged.length ? full : pairs;
 }

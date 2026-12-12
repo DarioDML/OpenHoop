@@ -1,29 +1,35 @@
-import { ALGO, DEFAULT_ORIENTATION, STRENGTH_MOTION, analyseBout, findBouts, lastBoutBefore, normalizeMotionSecond, wristMovementG } from '@openhoop/analytics';
-import type { Bout, MotionSecond, SensorOrientation, SetMotion } from '@openhoop/analytics';
+import { ALGO, STRENGTH_MOTION, liveBoutSettled, matchSets, wristMovementG } from '@openhoop/analytics';
+import type { FoundSet, MotionSecond } from '@openhoop/analytics';
 import { GYRO_INVALID } from '@openhoop/protocol';
+import { scanMotion } from './motionScan';
 import type { ImuSecond } from './signals';
-import { imuBetween } from './signals';
-import type { StrengthSession, StrengthSet } from './strength';
+import { ACCEL_LSB_PER_G, imuBetween } from './signals';
+import type { StrengthSession } from './strength';
 import { listStrengthData } from './strength';
 import type { SqlDriver, SqlValue } from './store/types';
 
-const ACCEL_LSB_PER_G = 4096;
 const GYRO_LSB_PER_DPS = 16.384;
 const DONE_PAD_S = 5;
+/** A set logged just before its first rep still has to be done. */
+const LAST_SET_S = 60;
 const ECG_MIN_COVERAGE = 0.5;
 
-export type SetMotionStatus = SetMotion['status'] | 'unmatched';
+export type SetMotionStatus = 'readable' | 'unreadable' | 'none' | 'unmatched';
 
 export type MotionConfidence = 'high' | 'low';
 
-export type SetMotionRow = Omit<SetMotion, 'status' | 'reps'> & {
+export interface SetMotionRow {
   setId: number;
   confidence: MotionConfidence | null;
   status: SetMotionStatus;
   repsDetected: number | null;
+  tutS: number | null;
+  tempoS: number | null;
+  intensityDrop: number | null;
+  coverage: number;
   factor: number;
   algo: string;
-};
+}
 
 export function toMotionSecond(s: ImuSecond): MotionSecond {
   const g = (axis: readonly number[]): number[] => axis.map((v) => v / ACCEL_LSB_PER_G);
@@ -31,87 +37,60 @@ export function toMotionSecond(s: ImuSecond): MotionSecond {
   return { t: s.t, rateHz: s.rateHz, accel: [g(s.accel[0]), g(s.accel[1]), g(s.accel[2])], gyro: [dps(s.gyro[0]), dps(s.gyro[1]), dps(s.gyro[2])] };
 }
 
-export function orientedMotionSecond(s: ImuSecond, orientation: SensorOrientation): MotionSecond {
-  return normalizeMotionSecond(toMotionSecond(s), orientation);
+export function motionRow(setId: number, found: FoundSet, coverage: number): SetMotionRow {
+  const { reps, confidence, tutS, tempoS, intensityDrop } = found.count;
+  return { setId, confidence, status: 'readable', repsDetected: reps, tutS, tempoS, intensityDrop, coverage, factor: 1, algo: ALGO.strengthMotion };
 }
 
-function hasMotion(seconds: readonly MotionSecond[], from: number, to: number): boolean {
-  return seconds.some((s) => s.t >= Math.floor(from) && s.t < to);
+export function noMotionRow(setId: number, status: 'unreadable' | 'none' | 'unmatched'): SetMotionRow {
+  return { setId, confidence: null, status, repsDetected: null, tutS: null, tempoS: null, intensityDrop: null, coverage: 0, factor: 1, algo: ALGO.strengthMotion };
 }
 
-function rowOf(set: StrengthSet, status: SetMotionStatus, motion: SetMotion | null): SetMotionRow {
-  return {
-    setId: set.id,
-    confidence: null,
-    status,
-    repsDetected: motion?.reps ?? null,
-    tutS: motion?.tutS ?? null,
-    tempoS: motion?.tempoS ?? null,
-    intensityDrop: motion?.intensityDrop ?? null,
-    coverage: Math.min(1, Math.max(0, motion?.coverage ?? 0)),
-    factor: 1,
-    algo: STRENGTH_MOTION.algo,
-  };
-}
-
-async function writeRows(driver: SqlDriver, rows: readonly SetMotionRow[]): Promise<void> {
+export async function writeMotionRows(driver: SqlDriver, rows: readonly SetMotionRow[]): Promise<void> {
   for (const r of rows) {
     await driver.run(
-      `INSERT OR REPLACE INTO strength_set_motion (set_id, status, reps_detected, tut_s, tempo_s, velocity_loss, coverage, factor, algo)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [r.setId, r.status, r.repsDetected, r.tutS, r.tempoS !== null && r.tempoS > 0 ? r.tempoS : null, r.intensityDrop, r.coverage, r.factor, r.algo],
+      `INSERT OR REPLACE INTO strength_set_motion (set_id, status, reps_detected, tut_s, tempo_s, velocity_loss, coverage, factor, algo, confidence)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [r.setId, r.status, r.repsDetected, r.tutS, r.tempoS !== null && r.tempoS > 0 ? r.tempoS : null, r.intensityDrop, r.coverage, r.factor, r.algo, r.confidence],
     );
   }
 }
 
-export async function computeSessionMotion(
-  driver: SqlDriver,
-  deviceId: number,
-  session: StrengthSession,
-  offsetS: number,
-  orientation: SensorOrientation = DEFAULT_ORIENTATION,
-): Promise<SetMotionRow[]> {
-  const sets = session.sets.filter((s) => s.detected === null).sort((a, b) => a.doneAt - b.doneAt || a.id - b.id);
-  const lastSet = sets[sets.length - 1];
-  if (lastSet === undefined) return [];
-  const startBand = session.startedAt + offsetS;
-  const endBand = lastSet.doneAt + offsetS + DONE_PAD_S;
-  const seconds = (await imuBetween(driver, deviceId, startBand - STRENGTH_MOTION.searchS, endBand)).map((s) => orientedMotionSecond(s, orientation));
+const RECENT_S = 300;
 
-  const bouts: (Bout | null)[] = [];
-  let after = startBand - 1;
-  for (const set of sets) {
+export interface SessionMotionOptions {
+  /** Only the sets of the last minutes, as while a workout runs: earlier ones are done. */
+  recentOnly?: boolean;
+}
+
+export async function computeSessionMotion(driver: SqlDriver, deviceId: number, session: StrengthSession, offsetS: number, options: SessionMotionOptions = {}): Promise<SetMotionRow[]> {
+  const byHand = session.sets.filter((s) => s.detected === null).sort((a, b) => a.doneAt - b.doneAt || a.id - b.id);
+  const newest = byHand[byHand.length - 1];
+  if (newest === undefined) return [];
+  const sets = options.recentOnly === true ? byHand.filter((s) => s.doneAt >= newest.doneAt - RECENT_S) : byHand;
+  const oldest = sets[0] ?? newest;
+  const from = Math.max(session.startedAt, options.recentOnly === true ? oldest.doneAt - RECENT_S : session.startedAt) + offsetS - STRENGTH_MOTION.searchS;
+  const to = newest.doneAt + offsetS + LAST_SET_S;
+  const taken = session.sets.flatMap((s) => (s.detected === null ? [] : [s.detected]));
+  const scan = await scanMotion(driver, deviceId, from, to, { minReps: STRENGTH_MOTION.minReps, taken, closeAt: to });
+  const matched = matchSets(sets.map((s) => ({ doneAt: s.doneAt + offsetS, reps: s.reps })), scan.sets);
+  const nothingFits = scan.sets.length > 0 && matched.every((m) => m === null);
+  const rows = sets.map((set, i) => {
+    const found = matched[i] ?? null;
+    if (found !== null) return motionRow(set.id, found, scan.coverage(found));
+    if (nothingFits) return noMotionRow(set.id, 'unmatched');
     const doneBand = set.doneAt + offsetS;
-    const bout = lastBoutBefore(seconds, doneBand, after);
-    bouts.push(bout);
-    after = Math.max(doneBand, bout?.end ?? after);
-  }
-
-  const missing = bouts.filter((b) => b === null).length;
-  let fallback: Bout[] | null = null;
-  if (missing * 2 > sets.length) fallback = findBouts(seconds, startBand, endBand);
-  if (fallback !== null && fallback.length === sets.length) fallback.forEach((b, i) => (bouts[i] = b));
-
-  const rows: SetMotionRow[] = [];
-  sets.forEach((set, i) => {
-    const bout = bouts[i] ?? null;
-    const doneBand = set.doneAt + offsetS;
-    if (bout === null) {
-      const windowHasMotion = hasMotion(seconds, doneBand - STRENGTH_MOTION.searchS, doneBand + 1);
-      let status: SetMotionStatus = windowHasMotion ? 'unreadable' : 'none';
-      if (fallback !== null && fallback.length > 0 && fallback.length !== sets.length) status = 'unmatched';
-      rows.push(rowOf(set, status, null));
-      return;
-    }
-    const motion = analyseBout(seconds, bout);
-    if (motion.status !== 'readable') {
-      rows.push(rowOf(set, motion.status, motion));
-      return;
-    }
-    rows.push(rowOf(set, 'readable', motion));
+    return noMotionRow(set.id, scan.coverage({ start: doneBand - STRENGTH_MOTION.searchS, end: doneBand + 1 }) > 0 ? 'unreadable' : 'none');
   });
-  await driver.transaction((tx) => writeRows(tx, rows));
+  await driver.transaction((tx) => writeMotionRows(tx, rows));
   return rows;
+}
+
+export async function liveRepCount(driver: SqlDriver, deviceId: number, after: number, nowBand: number): Promise<number | null> {
+  const from = Math.max(after, nowBand - STRENGTH_MOTION.searchS);
+  const { sets } = await scanMotion(driver, deviceId, from, nowBand, { minReps: STRENGTH_MOTION.minReps, closeAt: nowBand });
+  const last = sets[sets.length - 1];
+  return last === undefined || !liveBoutSettled(last.end, nowBand * 1000) ? null : last.count.reps;
 }
 
 function rowFromDb(row: Record<string, SqlValue>): SetMotionRow | null {
@@ -151,27 +130,6 @@ export async function sessionsNeedingMotion(driver: SqlDriver, fromBand: number,
   return rows.map((r) => r.id);
 }
 
-export async function reanalyseStaleMotion(driver: SqlDriver, deviceId: number, offsetS: number, orientation: SensorOrientation = DEFAULT_ORIENTATION): Promise<number> {
-  const rows = await driver.all<{ id: number }>(
-    `SELECT DISTINCT st.session_id AS id FROM strength_set_motion m JOIN strength_sets st ON st.id = m.set_id WHERE m.algo NOT IN (?, ?) AND st.detected_start IS NULL ORDER BY st.session_id`,
-    [STRENGTH_MOTION.algo, ALGO.autoSets],
-  );
-  if (rows.length === 0) return 0;
-  const ids = new Set(rows.map((r) => r.id));
-  let redone = 0;
-  for (const session of (await listStrengthData(driver)).sessions.filter((s) => ids.has(s.id))) {
-    const last = session.sets.reduce((latest, set) => Math.max(latest, set.doneAt), session.startedAt);
-    const kept = await imuBetween(driver, deviceId, session.startedAt + offsetS - STRENGTH_MOTION.searchS, last + offsetS + DONE_PAD_S);
-    const firstKept = kept[0]?.t;
-    const lastKept = kept[kept.length - 1]?.t;
-    if (firstKept === undefined || lastKept === undefined) continue;
-    if (firstKept > session.startedAt + offsetS + 1 || lastKept + 1 < last + offsetS) continue;
-    await computeSessionMotion(driver, deviceId, session, offsetS, orientation);
-    redone += 1;
-  }
-  return redone;
-}
-
 export async function computeEcgMovement(
   driver: SqlDriver,
   deviceId: number,
@@ -205,12 +163,11 @@ export async function afterSignals(
   deviceId: number,
   range: { from: number; to: number },
   offsetS: number,
-  orientation: SensorOrientation = DEFAULT_ORIENTATION,
 ): Promise<{ sessions: number; ecg: number }> {
   const ids = await sessionsNeedingMotion(driver, range.from, range.to, offsetS);
   if (ids.length > 0) {
     const sessions = (await listStrengthData(driver)).sessions.filter((s) => ids.includes(s.id));
-    for (const session of sessions) await computeSessionMotion(driver, deviceId, session, offsetS, orientation);
+    for (const session of sessions) await computeSessionMotion(driver, deviceId, session, offsetS);
   }
   const ecg = await computeEcgMovement(driver, deviceId, range.from, range.to, offsetS);
   return { sessions: ids.length, ecg };

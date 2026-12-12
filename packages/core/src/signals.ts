@@ -41,6 +41,7 @@ export function emptySignals(): SignalRows {
 }
 
 const PACK_VERSION = 1;
+export const ACCEL_LSB_PER_G = 4096;
 const IMU_HEADER = 6;
 const OPTICAL_HEADER = 4;
 const BLOCK_HEADER = 12;
@@ -230,6 +231,40 @@ function numberOf(value: SqlValue | undefined): number {
 export async function imuBetween(driver: SqlDriver, deviceId: number, from: number, to: number): Promise<ImuSecond[]> {
   const rows = await driver.all('SELECT t, data FROM imu_blocks WHERE device_id = ? AND t BETWEEN ? AND ? ORDER BY t', [deviceId, from, to]);
   return rows.map((row) => unpackImu(deviceId, numberOf(row.t), blobOf(row.data)));
+}
+
+export interface StoredAccelSecond {
+  t: number;
+  accel: [Float64Array, Float64Array, Float64Array];
+}
+
+function unpackAccel(t: number, data: Uint8Array): StoredAccelSecond {
+  if (data.length < IMU_HEADER || data[0] !== PACK_VERSION) throw new SignalFormatError('unknown motion format');
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const n = view.getUint16(2, true);
+  if (data.length !== IMU_HEADER + 6 * n + 6 * view.getUint16(4, true)) throw new SignalFormatError('motion length mismatch');
+  const axis = (a: number): Float64Array => {
+    const out = new Float64Array(n);
+    for (let k = 0; k < n; k++) out[k] = view.getInt16(IMU_HEADER + 2 * (a * n + k), true) / ACCEL_LSB_PER_G;
+    return out;
+  };
+  return { t, accel: [axis(0), axis(1), axis(2)] };
+}
+
+/** The accelerometer alone, in g, for scans over long stretches. */
+export async function accelBetween(driver: SqlDriver, deviceId: number, from: number, to: number): Promise<StoredAccelSecond[]> {
+  const rows = await driver.all('SELECT t, data FROM imu_blocks WHERE device_id = ? AND t BETWEEN ? AND ? ORDER BY t', [deviceId, from, to]);
+  return rows.map((row) => unpackAccel(numberOf(row.t), blobOf(row.data)));
+}
+
+export async function firstMotionAt(driver: SqlDriver, deviceId: number, from: number, to: number): Promise<number | null> {
+  const rows = await driver.all<{ t: number | null }>('SELECT MIN(t) AS t FROM imu_blocks WHERE device_id = ? AND t BETWEEN ? AND ?', [deviceId, from, to]);
+  return rows[0]?.t ?? null;
+}
+
+export async function lastMotionAt(driver: SqlDriver, deviceId: number, from: number, to: number): Promise<number | null> {
+  const rows = await driver.all<{ t: number | null }>('SELECT MAX(t) AS t FROM imu_blocks WHERE device_id = ? AND t BETWEEN ? AND ?', [deviceId, from, to]);
+  return rows[0]?.t ?? null;
 }
 
 export async function opticalBetween(driver: SqlDriver, deviceId: number, from: number, to: number): Promise<OpticalSecond[]> {

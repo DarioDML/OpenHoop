@@ -1,3 +1,4 @@
+import { ALGO } from '@openhoop/analytics';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   addStrengthSet,
@@ -62,7 +63,7 @@ describe('per-set motion', () => {
     expect(rows.every((r) => r.factor === 1)).toBe(true);
     const stored = await listSetMotion(store.driver, [session.id]);
     expect(stored.size).toBe(3);
-    expect(stored.get(session.sets[1]?.id ?? -1)?.algo).toBe('strength.motion@2');
+    expect(stored.get(session.sets[1]?.id ?? -1)?.algo).toBe(ALGO.strengthMotion);
     expect(stored.get(session.sets[1]?.id ?? -1)?.intensityDrop).toBe(rows[1]?.intensityDrop);
     expect(typeof rows[1]?.intensityDrop).toBe('number');
   });
@@ -106,10 +107,10 @@ describe('per-set motion', () => {
 
   it('clock offset shifts set windows', async () => {
     const per = segmentSeconds(oneSet);
-    await storeMotion(T0 + 30, oneSet);
+    await storeMotion(T0 + 400, oneSet);
     const session = await sessionWithSets(T0, [T0 + per]);
     expect((await computeSessionMotion(store.driver, deviceId, session, 0)).map((r) => r.status)).not.toEqual(['readable']);
-    expect((await computeSessionMotion(store.driver, deviceId, session, 30)).map((r) => r.status)).toEqual(['readable']);
+    expect((await computeSessionMotion(store.driver, deviceId, session, 400)).map((r) => r.status)).toEqual(['readable']);
   });
 
   it('every stored set-motion row has factor 1', async () => {
@@ -137,7 +138,7 @@ describe('per-set motion', () => {
     await store.driver.run("UPDATE strength_set_motion SET algo = 'strength.motion@1', reps_detected = 11");
     expect(await reanalyseStaleMotion(store.driver, deviceId, 0)).toBe(1);
     const [row] = [...(await listSetMotion(store.driver, [session.id])).values()];
-    expect(row?.algo).toBe('strength.motion@2');
+    expect(row?.algo).toBe(ALGO.strengthMotion);
     expect(row?.repsDetected).toBe(8);
     expect(await reanalyseStaleMotion(store.driver, deviceId, 0)).toBe(0);
   });

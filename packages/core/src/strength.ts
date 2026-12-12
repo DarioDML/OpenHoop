@@ -341,17 +341,21 @@ export async function addStrengthSet(driver: SqlDriver, sessionId: number, input
   });
 }
 
+export async function insertBandSet(tx: SqlDriver, sessionId: number, input: StrengthSetInput, detected: DetectedSpan, doneAt: number): Promise<number> {
+  const result = await tx.run(
+    `INSERT INTO strength_sets (session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at, phase, source, detected_start, detected_end)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'band', ?, ?)`,
+    [sessionId, input.exerciseKey, input.exerciseName, input.muscle, input.reps, input.weightKg, input.rpe, doneAt, phaseOf(input.phase), detected.start, detected.end],
+  );
+  return result.lastInsertRowid;
+}
+
 export async function addBandSet(driver: SqlDriver, sessionId: number, input: StrengthSetInput, detected: DetectedSpan, doneAt: number): Promise<StrengthSet | null> {
   return driver.transaction(async (tx) => {
     const session = await tx.all<Row>('SELECT id FROM strength_sessions WHERE id = ? AND ended_at IS NULL', [sessionId]);
     if (session.length === 0) return null;
-    const phase = phaseOf(input.phase);
-    const result = await tx.run(
-      `INSERT INTO strength_sets (session_id, exercise_key, exercise_name, muscle, reps, weight_kg, rpe, done_at, phase, source, detected_start, detected_end)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'band', ?, ?)`,
-      [sessionId, input.exerciseKey, input.exerciseName, input.muscle, input.reps, input.weightKg, input.rpe, doneAt, phase, detected.start, detected.end],
-    );
-    return { ...input, id: result.lastInsertRowid, sessionId, doneAt, phase, source: 'band', detected };
+    const id = await insertBandSet(tx, sessionId, input, detected, doneAt);
+    return { ...input, id, sessionId, doneAt, phase: phaseOf(input.phase), source: 'band', detected };
   });
 }
 

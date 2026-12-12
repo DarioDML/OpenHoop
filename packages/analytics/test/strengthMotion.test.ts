@@ -1,25 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_ORIENTATION,
   LIVE_SETTLE_MS,
   MIN_BOUT_LOW_MOTION_S,
   POST_REP_BUFFER_MS,
   RECOMMENDED_MIN_REPS,
-  STRENGTH_MOTION,
-  analyseBout,
-  axisPreset,
-  findBouts,
   isLowMotionHold,
-  lastBoutBefore,
   liveBoutSettled,
   longestQuietS,
   lowConfidenceReps,
-  normalizeAxes,
-  normalizeMotionSecond,
-  repPeriodS,
   wristMovementG,
 } from '../src/index';
-import type { MotionSecond, SensorOrientation } from '../src/index';
+import type { MotionSecond } from '../src/index';
 
 const T0 = 1_000;
 const RATE = 100;
@@ -92,136 +83,9 @@ function jolt(seconds: readonly MotionSecond[], from: number, count: number, amp
   }
 }
 
-function bump(seconds: readonly MotionSecond[], atS: number, ampG: number): void {
-  const axis = LIFT_AXIS.map((v) => v / Math.hypot(...LIFT_AXIS));
-  for (const second of seconds) {
-    if (second.t < Math.floor(atS) - 1 || second.t > Math.ceil(atS) + 1) continue;
-    for (let i = 0; i < RATE; i++) {
-      const pulse = ampG * Math.exp(-0.5 * ((second.t + i / RATE - atS) / 0.1) ** 2);
-      for (let k = 0; k < 3; k++) {
-        const channel = second.accel[k];
-        if (channel !== undefined) channel[i] = (channel[i] ?? 0) + pulse * (axis[k] ?? 0);
-      }
-    }
-  }
-}
-
-function sinusoid(periodS: number, reps: number): number[] {
-  return Array.from({ length: Math.round(periodS * reps * RATE) }, (_, i) => Math.sin((2 * Math.PI * i) / (periodS * RATE)));
-}
-
 function endOf(seconds: readonly MotionSecond[]): number {
   return (seconds[seconds.length - 1]?.t ?? T0) + 1;
 }
-
-describe('strength motion constants', () => {
-  it('uses the values of the second version', () => {
-    expect(STRENGTH_MOTION).toMatchObject({
-      algo: 'strength.motion@2',
-      gravityWindowS: 3,
-      envelopeWindowS: 0.5,
-      searchS: 120,
-      mergeGapS: 2,
-      activityRatio: 3,
-      bandLowHz: 0.15,
-      bandHighHz: 2.5,
-      minRepGapS: 0.6,
-      prominence: 0.35,
-      minReps: 2,
-      minAmplitudeG: 0.03,
-      minCoverage: 0.8,
-    });
-  });
-});
-
-describe('bouts and reps', () => {
-  it('counts 8 reps after a walk and setup', () => {
-    const seconds = synthSession([{ kind: 'walk', s: 60 }, { kind: 'still', s: 10 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 5 }]);
-    const bout = lastBoutBefore(seconds, endOf(seconds), T0);
-    expect(bout).not.toBeNull();
-    if (bout === null) return;
-    expect(bout.start).toBeGreaterThan(T0 + 65);
-    expect(bout.end).toBeLessThanOrEqual(T0 + 92);
-    const result = analyseBout(seconds, bout);
-    expect(result.status).toBe('readable');
-    expect(result.reps).toBe(8);
-    expect(result.tempoS).toBeGreaterThan(2);
-    expect(result.tempoS).toBeLessThan(3);
-    expect(result.coverage).toBe(1);
-  });
-
-  it('slow reps are counted', () => {
-    const seconds = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 6, periodS: 4, ampG: 0.2 }, { kind: 'still', s: 5 }]);
-    const bout = lastBoutBefore(seconds, endOf(seconds), T0);
-    expect(bout).not.toBeNull();
-    if (bout === null) return;
-    expect(analyseBout(seconds, bout).reps).toBe(6);
-    expect(STRENGTH_MOTION.gravityWindowS).toBe(3);
-  });
-
-  it('a two-rep set counts two', () => {
-    const seconds = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 2, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 5 }]);
-    expect(analyseBout(seconds, { start: T0 + 10, end: T0 + 15 }).reps).toBe(2);
-  });
-
-  it('a spurious bump inside one rep is not counted', () => {
-    const seconds = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 10, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 5 }]);
-    const bout = { start: T0 + 10, end: T0 + 35 };
-    expect(analyseBout(seconds, bout).reps).toBe(10);
-    bump(seconds, T0 + 10 + 2.5 * 4 + 1.9, 1);
-    expect(analyseBout(seconds, bout).reps).toBe(10);
-  });
-
-  it('an irregular set without a clear period keeps every peak', () => {
-    const periods = [1.0, 3.5, 1.7, 2.9, 1.3, 3.9, 1.1, 2.2];
-    const seconds = synthSession([{ kind: 'still', s: 10 }, ...periods.map((p): Segment => ({ kind: 'lift', reps: 1, periodS: p, ampG: 0.3 })), { kind: 'still', s: 5 }]);
-    const total = periods.reduce((a, b) => a + b, 0);
-    expect(analyseBout(seconds, { start: T0 + 10, end: T0 + 10 + total }).reps).toBe(8);
-  });
-
-  it('still wrist is unreadable', () => {
-    const seconds = synthSession([{ kind: 'still', s: 30 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.01 }, { kind: 'still', s: 5 }]);
-    const result = analyseBout(seconds, { start: T0 + 30, end: T0 + 50 });
-    expect(result.status).toBe('unreadable');
-    expect(result.reps).toBeNull();
-    expect(lastBoutBefore(seconds, endOf(seconds), T0)).toBeNull();
-  });
-
-  it('missing seconds lower coverage', () => {
-    const full = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 5 }]);
-    const bout = { start: T0 + 10, end: T0 + 30 };
-    const dropThree = full.filter((s) => ![T0 + 12, T0 + 18, T0 + 24].includes(s.t));
-    const partial = analyseBout(dropThree, bout);
-    expect(partial.coverage).toBeLessThan(0.9);
-    expect(partial.coverage).toBeGreaterThanOrEqual(0.8);
-    const dropSix = full.filter((s) => ![T0 + 11, T0 + 13, T0 + 15, T0 + 17, T0 + 19, T0 + 21].includes(s.t));
-    const sparse = analyseBout(dropSix, bout);
-    expect(sparse.status).toBe('none');
-    expect(sparse.reps).toBeNull();
-  });
-
-  it('movement-intensity drop rises with fatigue', () => {
-    const tiring = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.4, decay: 0.9 }, { kind: 'still', s: 5 }]);
-    const steady = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.4 }, { kind: 'still', s: 5 }]);
-    const bout = { start: T0 + 10, end: T0 + 30 };
-    expect(analyseBout(tiring, bout).intensityDrop).toBeGreaterThan(0.3);
-    expect(Math.abs(analyseBout(steady, bout).intensityDrop ?? 1)).toBeLessThan(0.05);
-  });
-
-  it('findBouts finds 3 bouts in 3 sets separated by walks', () => {
-    const set: Segment[] = [{ kind: 'walk', s: 30 }, { kind: 'still', s: 5 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 5 }];
-    const seconds = synthSession([...set, ...set, ...set]);
-    const bouts = findBouts(seconds, T0, endOf(seconds));
-    expect(bouts).toHaveLength(3);
-    expect(bouts.map((b) => analyseBout(seconds, b).reps)).toEqual([8, 8, 8]);
-  });
-
-  it('a quick set cannot take the previous set bout', () => {
-    const seconds = synthSession([{ kind: 'still', s: 20 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 25 }]);
-    expect(lastBoutBefore(seconds, T0 + 60, T0 + 40)).toBeNull();
-    expect(lastBoutBefore(seconds, T0 + 60, T0)).not.toBeNull();
-  });
-});
 
 describe('wrist movement', () => {
   it('is near zero for a still wrist and grows with motion', () => {
@@ -242,74 +106,6 @@ describe('wrist movement', () => {
     const seconds = synthSession([{ kind: 'still', s: 40 }]);
     jolt(seconds, T0 + 5, 10, 0.3);
     expect(wristMovementG(seconds, T0 + 5, T0 + 35)).toBeGreaterThan(0.08);
-  });
-});
-
-describe('rep period', () => {
-  it('repPeriodS finds a 2.5-s rep', () => {
-    const period = repPeriodS(sinusoid(2.5, 10), RATE);
-    expect(period).not.toBeNull();
-    expect(Math.abs((period ?? 0) - 2.5)).toBeLessThan(0.1);
-  });
-
-  it('repPeriodS finds a 4-s rep', () => {
-    expect(Math.abs((repPeriodS(sinusoid(4, 6), RATE) ?? 0) - 4)).toBeLessThan(0.1);
-  });
-
-  it('repPeriodS gives nothing for a signal without rhythm', () => {
-    const noise = seeded(3);
-    expect(repPeriodS(Array.from({ length: 2500 }, () => noise()), RATE)).toBeNull();
-    expect(repPeriodS([], RATE)).toBeNull();
-  });
-
-  it('declares its constants', () => {
-    expect(STRENGTH_MOTION.periodMaxS).toBe(8);
-    expect(STRENGTH_MOTION.periodMinAcf).toBe(0.3);
-    expect(STRENGTH_MOTION.periodSpacing).toBe(0.6);
-  });
-});
-
-describe('sensor orientation', () => {
-  const accel: [number[], number[], number[]] = [[1], [2], [3]];
-  const gyro: [number[], number[], number[]] = [[10], [20], [30]];
-
-  it('leaves the left wrist, face up, as it is', () => {
-    expect(normalizeAxes(accel, gyro, DEFAULT_ORIENTATION)).toEqual({ accel: [[1], [2], [3]], gyro: [[10], [20], [30]] });
-  });
-
-  it('mirrors the right wrist across the limb', () => {
-    expect(normalizeAxes(accel, gyro, { wrist: 'right', face: 'top', placement: 'wrist' })).toEqual({ accel: [[1], [-2], [3]], gyro: [[-10], [20], [-30]] });
-  });
-
-  it('turns a face-down band half a turn about the limb', () => {
-    expect(normalizeAxes(accel, gyro, { wrist: 'left', face: 'bottom', placement: 'wrist' })).toEqual({ accel: [[1], [-2], [-3]], gyro: [[10], [-20], [-30]] });
-  });
-
-  it('combines both for the right wrist face down', () => {
-    expect(normalizeAxes(accel, gyro, { wrist: 'right', face: 'bottom', placement: 'wrist' })).toEqual({ accel: [[1], [2], [-3]], gyro: [[-10], [-20], [30]] });
-  });
-
-  it('treats the bicep like the wrist and does not mirror the torso or leg', () => {
-    expect(axisPreset({ wrist: 'right', face: 'top', placement: 'bicep' })).toEqual(axisPreset({ wrist: 'right', face: 'top', placement: 'wrist' }));
-    expect(axisPreset({ wrist: 'right', face: 'top', placement: 'torso' })).toEqual(axisPreset(DEFAULT_ORIENTATION));
-    expect(axisPreset({ wrist: 'right', face: 'bottom', placement: 'leg' })).toEqual(axisPreset({ wrist: 'left', face: 'bottom', placement: 'leg' }));
-  });
-
-  it('is its own inverse for every preset', () => {
-    const all: SensorOrientation[] = [];
-    for (const wrist of ['left', 'right'] as const) for (const face of ['top', 'bottom'] as const) for (const placement of ['wrist', 'bicep', 'torso', 'leg'] as const) all.push({ wrist, face, placement });
-    for (const o of all) {
-      const once = normalizeAxes(accel, gyro, o);
-      expect(normalizeAxes(once.accel, once.gyro, o)).toEqual({ accel, gyro });
-    }
-  });
-
-  it('does not change the reps found in a set', () => {
-    const seconds = synthSession([{ kind: 'still', s: 10 }, { kind: 'lift', reps: 8, periodS: 2.5, ampG: 0.3 }, { kind: 'still', s: 10 }]);
-    const bout = lastBoutBefore(seconds, endOf(seconds), T0);
-    if (bout === null) throw new Error('expected a bout');
-    const turned = seconds.map((second) => normalizeMotionSecond(second, { wrist: 'right', face: 'bottom', placement: 'wrist' }));
-    expect(analyseBout(turned, bout).reps).toBe(analyseBout(seconds, bout).reps);
   });
 });
 

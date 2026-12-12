@@ -1,4 +1,4 @@
-import type { StrengthData, StrengthSession, StrengthSet, StrengthTemplate } from '@openhoop/core';
+import type { StrengthData, SessionExercise, StrengthSession, StrengthSet, StrengthTemplate } from '@openhoop/core';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import type { ReactNode } from 'react';
@@ -725,6 +725,22 @@ describe('automatic sets on the live screen', () => {
     await waitFor(() => expect(detectSets).toHaveBeenCalled());
     expect(liveReps).not.toHaveBeenCalled();
     expect(screen.queryByText(/Band counted/)).toBeNull();
+  });
+
+  it('tells the search which set is ready on the screen', async () => {
+    const detectSets = jest.fn(async () => 0);
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { motion: autoOn('high'), motionActions: { ...fixtureMotionActions(), detectSets } })));
+    await waitFor(() => expect(detectSets).toHaveBeenLastCalledWith({ exerciseKey: 'lib:bench_press', weightKg: 60, phase: 'main' }));
+  });
+
+  it('moves to the exercise a new band set was logged under', async () => {
+    const row: SessionExercise = { id: 72, sessionId: 4, position: 1, exerciseKey: 'lib:hammer_curl', exerciseName: 'Hammer curl', muscle: 'biceps', sets: 3, reps: 8, weightKg: 10 };
+    const two: StrengthSession = { ...running, exercises: [...running.exercises, row] };
+    const screenFor = (session: StrengthSession) => withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [session] }), actions(), { motion: autoOn('high') }));
+    const view = await render(screenFor(two));
+    expect(screen.getByTestId('live-exercise-name')).toHaveTextContent('Bench press');
+    await view.rerender(screenFor({ ...two, sets: [bandSet, { ...bandSet, id: 903, exerciseKey: row.exerciseKey, exerciseName: row.exerciseName, muscle: row.muscle }] }));
+    expect(screen.getByTestId('live-exercise-name')).toHaveTextContent('Hammer curl');
   });
 });
 
