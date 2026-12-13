@@ -33,7 +33,9 @@ internal object StrengthNotice {
   const val ACTION_SET_DONE = "app.openhoop.strengthlock.SET_DONE"
   const val ACTION_SKIP_REST = "app.openhoop.strengthlock.SKIP_REST"
   const val ACTION_REST_END = "app.openhoop.strengthlock.REST_END"
-  const val CHANNEL_ID = "strength_session"
+  /** Android hides low-importance notifications on the lock screen, and an app cannot raise a channel it already made. */
+  const val CHANNEL_ID = "strength_session_2"
+  private const val OLD_CHANNEL_ID = "strength_session"
   private const val REST_END_SLACK_MS = 250L
   private const val WAKE_MS = 10_000L
 
@@ -103,7 +105,6 @@ internal object StrengthNotice {
       .setStyle(NotificationCompat.BigTextStyle().bigText(text))
       .setSubText(notice.sessionName)
       .setOngoing(true)
-      .setSilent(true)
       .setOnlyAlertOnce(true)
       .setCategory(NotificationCompat.CATEGORY_WORKOUT)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -139,7 +140,14 @@ internal object StrengthNotice {
     val label = name.ifEmpty { "OpenHoop" }
     val existing = manager.getNotificationChannel(CHANNEL_ID)
     if (existing == null) {
-      manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, label, NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+      manager.createNotificationChannel(
+        NotificationChannel(CHANNEL_ID, label, NotificationManager.IMPORTANCE_DEFAULT).apply {
+          setShowBadge(false)
+          setSound(null, null)
+          enableVibration(false)
+        },
+      )
+      manager.deleteNotificationChannel(OLD_CHANNEL_ID)
     } else if (name.isNotEmpty() && existing.name != label) {
       existing.name = label
       manager.createNotificationChannel(existing)
