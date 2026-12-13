@@ -48,6 +48,24 @@ describe('story sessions', () => {
     expect(sessionsOf(sourcesOf({ days: bandDays(DAY, next), vendor }))).toHaveLength(0);
   });
 
+  it.each([
+    ['Weightlifting', 'strength'],
+    ['Strength Trainer', 'strength'],
+    ['Powerlifting', 'strength'],
+    ['Spin', 'cycling'],
+    ['Assault Bike', 'cycling'],
+    ['Hiking/Rucking', 'hiking'],
+    ['Soccer', 'football'],
+    ['HIIT', 'hiit'],
+    ['American Football', 'other'],
+    ['Rowing', 'other'],
+    ['constructor', 'other'],
+    [null, 'other'],
+  ])('reads the imported activity %s as %s', (name, kind) => {
+    const vendor = { ...importedDays(DAY, DAY), workouts: [importedWorkout(localEpoch(DAY, 9 * 60), 30, name)] };
+    expect(sessionsOf(sourcesOf({ vendor }))).toMatchObject([{ kind, source: 'imported' }]);
+  });
+
   it('drops a band workout whose edit was deleted', () => {
     const found = foundWorkout(localEpoch(DAY, 17 * 60), localEpoch(DAY, 18 * 60));
     const days = withWorkouts(DAY, [found]);
