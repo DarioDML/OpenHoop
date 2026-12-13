@@ -148,6 +148,8 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     stopLive: noop,
     exportData: noop,
     exportDays: noop,
+    exportSettings: noop,
+    applySettingsFile: () => Promise.resolve(true),
     storageStats: async () => null,
     chargeHistory: async () => [],
     bandEvents: async () => [],

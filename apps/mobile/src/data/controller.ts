@@ -325,6 +325,9 @@ import type { RawLiveState } from './rawLive';
 import { RawStreamManager, StreamBusyError } from './rawStreamManager';
 import type { StreamOwner } from './rawStreamPolicy';
 import { SETTING_KEYS, parseDataSource, parseLanguage, parseProfile, parseProfileDetails, parseUnits, storeProfile } from './settingsCodec';
+import { START_FROM_FILE_KEY, applySettingsPlan, settingsNowOf } from './settingsFile/apply';
+import { SETTINGS_FILE_NAME, bandFactsOf, buildSettingsFile, planSettings, type SettingsFile } from './settingsFile/file';
+import { SETTINGS_ENTRY } from './settingsFile/read';
 import { activeLoadReference, analyticsProfileOf, emptyProfile, mergeProfile } from './profile';
 import { createDonationWorkspace, filePartSink, saveDonationParts, sharePartFile, type SaveOutcome } from './donation/files';
 import type {
@@ -945,6 +948,7 @@ export class AppController {
     let alarmEvents: AlarmView['events'] = [];
     let ecgRecordings: EcgSummary[] = [];
     let ownerSince: string | null = null;
+    const suggestedStart = this.deviceRow === null && this.snapshot.settings.dataSource === 'band' ? (await store.getSetting(START_FROM_FILE_KEY)) || null : null;
     if (this.deviceRow !== null) {
       await this.loadBandReports(this.deviceRow.id);
       this.hrBroadcast = parseHrBroadcast(await store.getSetting(hrBroadcastKey(this.deviceRow.id)));
@@ -962,7 +966,7 @@ export class AppController {
         ownerSince = unixToIsoDate(this.deviceRow.ownerSince, deviceTzOffsetS(new Date()));
       }
     }
-    this.patch({ settings: { ...this.snapshot.settings, ownerSince }, alarm: { ...this.snapshot.alarm, armed, events: alarmEvents, problem: null }, ecgRecordings });
+    this.patch({ settings: { ...this.snapshot.settings, ownerSince, suggestedStart }, alarm: { ...this.snapshot.alarm, armed, events: alarmEvents, problem: null }, ecgRecordings });
     this.patchDevice();
     this.backgroundState = parseBackgroundSync(await store.getSetting(BACKGROUND_SYNC_KEY));
     this.syncLog = parseSyncLog(await store.getSetting(SYNC_LOG_KEY));
@@ -1580,6 +1584,7 @@ export class AppController {
         if (this.snapshot.settings.dataSource === 'band') {
           await store.setSetting(SETTING_KEYS.bandBleId, bandId);
           await store.setSetting(PAIR_AGAIN_KEY, '');
+          await store.setSetting(START_FROM_FILE_KEY, '');
         }
         await this.loadActiveDevice();
         await this.probe(conn);
@@ -1995,13 +2000,17 @@ export class AppController {
     this.patch({ alarm: { ...this.snapshot.alarm, ...patch } });
   }
 
+  private async storeAlarmPlan(plan: AlarmPlan): Promise<void> {
+    const now = new Date();
+    const before = this.plannerWakeMinutes(this.snapshot.alarm.plan, now);
+    await this.requireApp().store.setSetting(ALARM_PLAN_KEY, serializeAlarmPlan(plan));
+    this.patchAlarm({ plan });
+    await this.followAlarmWindDown(before, this.plannerWakeMinutes(plan, now), now);
+  }
+
   private readonly alarmActionSet: AlarmActions = {
     save: async (plan: AlarmPlan): Promise<AlarmSaveOutcome> => {
-      const now = new Date();
-      const before = this.plannerWakeMinutes(this.snapshot.alarm.plan, now);
-      await this.requireApp().store.setSetting(ALARM_PLAN_KEY, serializeAlarmPlan(plan));
-      this.patchAlarm({ plan });
-      await this.followAlarmWindDown(before, this.plannerWakeMinutes(plan, now), now);
+      await this.storeAlarmPlan(plan);
       await this.yieldQuietSync();
       if (this.syncRun !== null) return 'pending';
       try {
@@ -3675,10 +3684,63 @@ export class AppController {
     await this.loadActivities();
   }
 
-  exportData = async (content: ExportContent = 'all'): Promise<void> => {
+  private settingsFileText(): string {
+    const { device, settings } = this.snapshot;
+    const band =
+      this.deviceRow === null || settings.dataSource !== 'band'
+        ? null
+        : bandFactsOf({ name: device.name, model: device.model, ownerSince: settings.ownerSince, configSnapshot: device.configSnapshot });
+    return buildSettingsFile(settingsNowOf(this.snapshot), band, { at: new Date(), appVersion: Constants.expoConfig?.version ?? '0' });
+  }
+
+  exportSettings = async (): Promise<void> => {
+    try {
+      this.requireApp();
+      await this.exclusive(() => shareTextFile(SETTINGS_FILE_NAME, this.settingsFileText(), 'application/json'));
+    } catch (error) {
+      this.fail(error);
+    }
+  };
+
+  applySettingsFile = async (file: SettingsFile): Promise<boolean> => {
+    try {
+      const { store } = this.requireApp();
+      const done = await applySettingsPlan(
+        {
+          updateSettings: this.updateSettings,
+          updateProfile: this.updateProfile,
+          updateUserData: this.updateUserData,
+          saveAlarm: async (plan) => {
+            await this.storeAlarmPlan(plan);
+            if (this.deviceRow !== null) void this.reapplyAlarm();
+          },
+          saveEcgWrist: async (wrist) => {
+            await store.setSetting(ECG_WRIST_KEY, wrist);
+            this.patch({ ecgWrist: wrist });
+          },
+          setHighRate: this.motionActionSet.setHighRate,
+          setAutoSets: this.motionActionSet.setAutoSets,
+          setAlgoChoice: this.setAlgoChoice,
+        },
+        planSettings(file, settingsNowOf(this.snapshot)),
+      );
+      const start = file.band?.ownerSince ?? null;
+      if (start !== null && !(await store.getSetting(SETTING_KEYS.bandBleId))) {
+        await store.setSetting(START_FROM_FILE_KEY, start);
+        if (this.snapshot.settings.dataSource === 'band') this.patch({ settings: { ...this.snapshot.settings, suggestedStart: start } });
+      }
+      return done;
+    } catch (error) {
+      this.fail(error);
+      return false;
+    }
+  };
+
+  exportData = async (content: ExportContent = 'all', options: { withSettings?: boolean } = {}): Promise<void> => {
     const app = this.requireApp();
     try {
       await this.exclusive(async () => {
+        const firstFiles: Record<string, string> = options.withSettings === true && (content === 'all' || content === 'csv' || content === 'json') ? { [SETTINGS_ENTRY]: this.settingsFileText() } : {};
         const sessions = content === 'kept' ? {} : await rawSessionExports().catch((): Record<string, string> => ({}));
         const extras =
           content === 'sessions' || content === 'kept'
@@ -3686,10 +3748,11 @@ export class AppController {
             : {
                 'console_lines.csv': await consoleLinesCsv(app.store),
                 'notifications.json': this.notificationsExport(),
+                'journal.json': JSON.stringify(this.snapshot.userData.journal, null, 2),
                 'health-connect.json': JSON.stringify(this.snapshot.healthConnect.state, null, 2),
                 ...sessions,
               };
-        return exportAll(app, exportCsvParts, extras, { content, jsonFor: exportJsonParts, keptFiles: content === 'kept' ? keptFiles() : [] });
+        return exportAll(app, exportCsvParts, extras, { content, jsonFor: exportJsonParts, keptFiles: content === 'kept' ? keptFiles() : [], firstFiles });
       });
     } catch (error) {
       this.fail(error);
@@ -3908,6 +3971,8 @@ export class AppController {
       stopLive: this.stopLive,
       exportData: this.exportData,
       exportDays: this.exportDays,
+      exportSettings: this.exportSettings,
+      applySettingsFile: this.applySettingsFile,
       storageStats: this.storageStats,
       chargeHistory: this.chargeHistory,
       bandEvents: this.bandEvents,

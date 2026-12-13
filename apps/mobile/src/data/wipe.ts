@@ -34,7 +34,7 @@ export interface WipeBase {
 export function wipedState(current: WipeBase): WipedState {
   return {
     userData: defaultUserData(),
-    settings: { ...current.settings, dataSource: 'demo', ownerSince: null, units: 'metric' },
+    settings: { ...current.settings, dataSource: 'demo', ownerSince: null, suggestedStart: null, units: 'metric' },
     profile: { birthYear: null, maxHeartRate: null },
     bodyMeasurements: [],
     journalNotes: [],

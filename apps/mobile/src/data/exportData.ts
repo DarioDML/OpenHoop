@@ -119,6 +119,8 @@ export interface ExportOptions {
   content?: ExportContent;
   jsonFor?: TableParts;
   keptFiles?: readonly File[];
+  /** Written before everything else, so a reader finds them without going through the whole zip. */
+  firstFiles?: Readonly<Record<string, string>>;
 }
 
 export interface ExportSummary {
@@ -147,6 +149,7 @@ export async function exportAll(
     let databaseIncluded = false;
     try {
       const zip = zipStream((chunk) => output.writeBytes(chunk));
+      for (const [name, text] of Object.entries(options.firstFiles ?? {})) await addText(zip, name, (onPart) => onPart(text));
       if (content === 'all' || content === 'csv') {
         for (const table of EXPORT_TABLES) await addText(zip, `${table}.csv`, (onPart) => csvFor(app.store, table, onPart));
       }
