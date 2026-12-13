@@ -2,7 +2,8 @@ import { subtractIntervals, totalSeconds } from '@openhoop/analytics';
 
 import { unixToIsoDate } from '@/lib/dates';
 
-import { dayEntries, dayStrength, sameStrengthSession, toActivityType, type ActivityEntry, type StrengthItem } from '../activities';
+import { dayEntries, dayStrength, sameStrengthSession, type ActivityEntry, type StrengthItem } from '../activities';
+import { vendorActivityType } from '../vendorExport/activityType';
 import type { LookBackSources, StoryDay, StorySession } from './types';
 
 interface Window {
@@ -64,7 +65,7 @@ function importedSessions(sources: LookBackSources, storyDays: readonly StoryDay
       day,
       start: workout.startT,
       end: workout.endT,
-      kind: toActivityType((workout.activity ?? '').toLowerCase()),
+      kind: vendorActivityType(workout.activity),
       countedS: 0,
       source: 'imported',
       distanceM: null,

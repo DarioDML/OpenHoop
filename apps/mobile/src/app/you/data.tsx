@@ -10,10 +10,12 @@ import { pickVendorFiles } from '@/data/vendorExport/pickFiles';
 import { previewCounts, totalBytes, vendorFrom } from '@/data/vendorExport/preview';
 import { parseVendorSources, type SourceFile } from '@/data/vendorExport/sources';
 import type { VendorImportResult } from '@/data/vendorExport/summary';
+import { storedTotal } from '@/data/vendorExport/view';
 import type { ExportContent } from '@/data/exportData';
 import type { TranslationKey } from '@/i18n';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { openTab } from '@/lib/openTab';
 import { isIos } from '@/lib/platform';
 import { AppText } from '@/ui/AppText';
 import { BigStatRow, BigStatTile } from '@/ui/BigStat';
@@ -141,7 +143,7 @@ function PickedFileCard({ picked, usable }: { picked: Picked; usable: boolean })
 export default function DataScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { importVendorFiles, importSampleFiles, userData, updateUserData, settings, backup } = useAppData();
+  const { importVendorFiles, importSampleFiles, userData, updateUserData, settings, backup, vendorData } = useAppData();
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<VendorImportResult | null>(null);
@@ -181,6 +183,10 @@ export default function DataScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const openApp = async (): Promise<void> => {
+    if (await updateUserData({ onboardingDone: true })) openTab('/');
   };
 
   return (
@@ -302,6 +308,15 @@ export default function DataScreen() {
           <AppText variant="label" muted>
             {t('import.samples.done', { added: sampleResult.added, present: sampleResult.present, skipped: sampleResult.skipped })}
           </AppText>
+        </Card>
+      )}
+      {userData.onboardingDone || storedTotal(vendorData) === 0 ? null : (
+        <Card style={{ gap: spacing.sm }} testID="import-without-band">
+          <AppText variant="bodyStrong">{t('import.withoutBand.title')}</AppText>
+          <AppText variant="label" muted>
+            {t('import.withoutBand.body', { you: t('you.title'), lookBack: t('lookBack.row.title') })}
+          </AppText>
+          <Button label={t('import.withoutBand.open')} onPress={() => void openApp()} testID="import-open-app" />
         </Card>
       )}
       {result === null ? null : <ImportResultCard result={result} />}
