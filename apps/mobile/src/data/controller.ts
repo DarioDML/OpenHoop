@@ -3725,7 +3725,7 @@ export class AppController {
         planSettings(file, settingsNowOf(this.snapshot)),
       );
       const start = file.band?.ownerSince ?? null;
-      if (start !== null && !(await store.getSetting(SETTING_KEYS.bandBleId))) {
+      if (start !== null && (await this.bandDevices()).length === 0) {
         await store.setSetting(START_FROM_FILE_KEY, start);
         if (this.snapshot.settings.dataSource === 'band') this.patch({ settings: { ...this.snapshot.settings, suggestedStart: start } });
       }

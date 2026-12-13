@@ -6,9 +6,9 @@ import { isRecord, parseJson, type Json } from '@/lib/json';
 
 import { DEFAULT_ALARM_PLAN, parseAlarmPlan, serializeAlarmPlan, type AlarmPlan } from '../alarm';
 import { isConfigKey, isFlagKey, parseBandConfig, type ConfigEntry } from '../bandConfig';
-import { mergeProfile, serializeZoneFloors } from '../profile';
+import { mergeProfile, serializeZoneFloors, ZONE_MODES } from '../profile';
 import { parseLanguage, parseProfile, parseProfileDetails } from '../settingsCodec';
-import type { Language, Profile, Units } from '../types';
+import type { Language, Profile, Units, ZoneMode } from '../types';
 import { defaultUserData, parseUserData, type UserData } from '../userData';
 
 export const SETTINGS_FILE_NAME = 'openhoop-settings.json';
@@ -22,7 +22,7 @@ export const PREFERENCE_GROUPS = {
   goals: ['goals', 'stepsGoal', 'sleepGoal', 'weightGoalKg', 'weeklyPlan', 'event'],
   look: ['theme', 'homeHero', 'dashboardTiles', 'homeSections', 'widgetValues', 'stealthMode', 'hideRouteEnds', 'yearStory'],
   alerts: ['notifications', 'loadBuzz'],
-  logging: ['journalQuestions', 'cuffLog', 'pregnancyPrefs', 'vendorUse', 'officialAppMode'],
+  logging: ['journalQuestions', 'cuffLog', 'vendorUse', 'officialAppMode'],
   alarm: ['jetLagShiftAlarm'],
 } as const satisfies Record<string, readonly (keyof UserData)[]>;
 
@@ -31,6 +31,7 @@ export const STAYS_ON_PHONE = [
   'journal',
   'feelingWellDay',
   'weightKg',
+  'pregnancyPrefs',
   'onboardingDone',
   'updateOffer',
   'previousDashboardTiles',
@@ -73,12 +74,14 @@ export interface SettingsNow {
   ecgWrist: Wrist;
 }
 
+type ProfileInFile = Omit<Required<Profile>, 'zoneMode'> & { zoneMode: ZoneMode | null };
+
 export interface SettingsFile {
   madeDay: string | null;
   appVersion: string | null;
   language: Language | null;
   units: Units | null;
-  profile: Required<Profile> | null;
+  profile: ProfileInFile | null;
   preferences: { readonly [key: string]: Json };
   alarm: AlarmPlan | null;
   algoChoices: AlgoChoices | null;
@@ -94,7 +97,7 @@ export interface SettingsPlan {
   profile: Required<Profile> | null;
   userData: Partial<UserData>;
   alarm: AlarmPlan | null;
-  calculations: readonly { metric: CandidateMetric; algo: string | null }[];
+  calculations: readonly { metric: CandidateMetric; algo: string }[];
   highRate: boolean | null;
   autoSets: boolean | null;
   ecgWrist: Wrist | null;
@@ -171,10 +174,11 @@ function digits(value: Json | undefined): string | null {
   return typeof value === 'number' ? String(value) : null;
 }
 
-function profileFrom(value: Json | undefined, today: string): Required<Profile> | null {
+function profileFrom(value: Json | undefined, today: string): ProfileInFile | null {
   if (!isRecord(value)) return null;
   const details = { birthDate: text(value.birthDate, 10), restingHeartRate: digits(value.restingHeartRate), zoneMode: text(value.zoneMode, 10), zoneFloors: text(value.zoneFloors, 24) };
-  return mergeProfile(parseProfile(digits(value.birthYear), digits(value.maxHeartRate), Number(today.slice(0, 4))), parseProfileDetails(details, today));
+  const profile = mergeProfile(parseProfile(digits(value.birthYear), digits(value.maxHeartRate), Number(today.slice(0, 4))), parseProfileDetails(details, today));
+  return { ...profile, zoneMode: ZONE_MODES.find((mode) => mode === value.zoneMode) ?? null };
 }
 
 function alarmFrom(value: Json | undefined): AlarmPlan | null {
@@ -249,7 +253,7 @@ function rawPreference(key: PreferenceKey, value: Json, current: UserData): Json
 /** Undefined when the file has nothing usable for this preference: empty or unreadable never overwrites what is here. */
 function preferenceFrom<K extends PreferenceKey>(key: K, preferences: SettingsFile['preferences'], current: UserData): UserData[K] | undefined {
   const value = preferences[key];
-  if (value === undefined || value === null) return undefined;
+  if (value === undefined || value === null || (key === 'goals' && same(value, []))) return undefined;
   const raw = rawPreference(key, value, current);
   if (raw === undefined) return undefined;
   const version = key === 'homeSections' ? { homeLayoutVersion: preferences.homeLayoutVersion ?? null } : {};
@@ -257,14 +261,14 @@ function preferenceFrom<K extends PreferenceKey>(key: K, preferences: SettingsFi
   return same(parsed, defaultUserData()[key]) && !same(parsed, raw) ? undefined : parsed;
 }
 
-function profileOver(before: Required<Profile>, file: Required<Profile>): Required<Profile> {
+function profileOver(before: Required<Profile>, file: ProfileInFile): Required<Profile> {
   const born = file.birthDate !== null ? { birthDate: file.birthDate, birthYear: file.birthYear } : file.birthYear !== null && file.birthYear !== before.birthYear ? { birthDate: null, birthYear: file.birthYear } : {};
   return {
     ...before,
     ...born,
     maxHeartRate: file.maxHeartRate ?? before.maxHeartRate,
     restingHeartRate: file.restingHeartRate ?? before.restingHeartRate,
-    zoneMode: file.zoneMode,
+    zoneMode: file.zoneMode ?? before.zoneMode,
     zoneFloors: file.zoneFloors ?? before.zoneFloors,
   };
 }
@@ -297,8 +301,8 @@ export function planSettings(file: SettingsFile, now: SettingsNow): SettingsPlan
   if (alarm !== null) count('alarm');
 
   const calculations = CANDIDATE_METRICS.flatMap((metric) => {
-    const next = file.algoChoices?.[metric] ?? null;
-    return file.algoChoices === null || next === (now.algoChoices[metric] ?? null) ? [] : [{ metric, algo: next }];
+    const algo = file.algoChoices?.[metric];
+    return algo === undefined || algo === now.algoChoices[metric] ? [] : [{ metric, algo }];
   });
   if (calculations.length > 0) count('calculations', calculations.length);
 

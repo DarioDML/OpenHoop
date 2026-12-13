@@ -1,3 +1,4 @@
+import { alternativesOf, CANDIDATE_METRICS, SLOTS, type AlgoChoices } from '@openhoop/core/calculations';
 import { strToU8, zipSync } from 'fflate';
 
 import { DEFAULT_ALARM_PLAN } from '@/data/alarm';
@@ -64,6 +65,10 @@ const OLD = phone({
   autoSets: true,
   ecgWrist: 'right',
 });
+
+const CHOICE: AlgoChoices = Object.fromEntries(
+  CANDIDATE_METRICS.flatMap((metric) => alternativesOf(SLOTS, metric).slice(0, 1).map((algo) => [metric, algo])).slice(0, 1),
+);
 
 function written(now: SettingsNow, band: Parameters<typeof buildSettingsFile>[1] = null): SettingsFile {
   const file = parseSettingsFile(buildSettingsFile(now, band, MADE), NOW);
@@ -134,13 +139,18 @@ describe('reading a settings file back', () => {
     const plan = planSettings(written(phone()), OLD);
     expect(plan.userData).not.toHaveProperty('name');
     expect(plan.userData).not.toHaveProperty('stepsGoal');
+    expect(plan.userData).not.toHaveProperty('goals');
     expect(plan.profile).toBeNull();
+    expect(planSettings(written(phone()), { ...OLD, algoChoices: CHOICE }).calculations).toEqual([]);
+    expect(planSettings(written({ ...OLD, algoChoices: CHOICE }), OLD).calculations).toHaveLength(1);
   });
 
   it('ignores a value it does not know instead of falling back to the default', () => {
     expect(planSettings(withValue('preferences.theme', 'plaid'), OLD).userData).not.toHaveProperty('theme');
     expect(planSettings(withValue('preferences.stepsGoal', -4), OLD).userData).not.toHaveProperty('stepsGoal');
     expect(planSettings(withValue('alarm', { enabled: 'yes' }), OLD).alarm).toBeNull();
+    const custom = { ...OLD, profile: { ...OLD.profile, zoneMode: 'custom' as const } };
+    expect(planSettings(withValue('profile.zoneMode', 'plaid'), custom).profile).toBeNull();
     expect(planSettings(withValue('language', 'xx'), OLD).language).toBeNull();
   });
 

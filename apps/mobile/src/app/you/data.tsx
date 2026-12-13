@@ -174,7 +174,7 @@ export default function DataScreen() {
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<VendorImportResult | null>(null);
   const [sampleResult, setSampleResult] = useState<SampleFilesResult | null>(null);
-  const [settingsFile, setSettingsFile] = useState<SettingsFile | null>(null);
+  const [settingsFile, setSettingsFile] = useState<{ file: SettingsFile; pick: number } | null>(null);
   const use = userData.vendorUse;
   const fromDay = use.history ? null : settings.ownerSince;
   const parsed = useMemo(() => (picked === null ? null : parseVendorSources(picked.files)), [picked]);
@@ -190,7 +190,7 @@ export default function DataScreen() {
       if (!next.picked) return;
       const found = splitSettingsFile(next.files, new Date());
       const split = splitSampleFiles(found.rest);
-      setSettingsFile(found.settings);
+      setSettingsFile((before) => (found.settings === null ? null : { file: found.settings, pick: (before?.pick ?? 0) + 1 }));
       setResult(null);
       setSampleResult(split.samples.length > 0 ? await importSampleFiles(split.samples) : null);
       if (split.rest.length === 0 && next.rejected.length === 0) {
@@ -230,7 +230,7 @@ export default function DataScreen() {
 
   return (
     <SettingsPage title={t('set.importExport')} tint="neutral" notice testID="import-export">
-      {settingsFile === null ? null : <SettingsFileCard key={settingsFile.madeDay} file={settingsFile} onClose={() => setSettingsFile(null)} />}
+      {settingsFile === null ? null : <SettingsFileCard key={settingsFile.pick} file={settingsFile.file} onClose={() => setSettingsFile(null)} />}
       {picked === null || found === null || preview === null ? (
         <>
           <Card style={{ gap: spacing.sm }} testID="import-how">
