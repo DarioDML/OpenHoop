@@ -54,11 +54,13 @@ export default function PairScanScreen() {
   const [scanned, setScanned] = useState(false);
   const [bands, setBands] = useState<DiscoveredBand[]>([]);
   const [selected, setSelected] = useState<DiscoveredBand | null>(null);
-  const [since, setSince] = useState(() => todayIso(new Date()));
+  const [entered, setEntered] = useState<string | null>(null);
   const [bonding, setBonding] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
 
   const today = todayIso(new Date());
+  const suggested = settings.suggestedStart ?? null;
+  const since = entered ?? suggested ?? today;
   const sinceValid = isValidIsoDate(since, new Date());
 
   const runScan = async (): Promise<void> => {
@@ -204,7 +206,7 @@ export default function PairScanScreen() {
         <Field
           label={t('pairing.sinceLabel')}
           value={since}
-          onChangeText={setSince}
+          onChangeText={setEntered}
           keyboardType="numbers-and-punctuation"
           autoCorrect={false}
           maxLength={10}
@@ -212,6 +214,11 @@ export default function PairScanScreen() {
           hint={sinceValid ? undefined : t('pairing.sinceInvalid')}
           testID="since-input"
         />
+        {suggested !== null && since === suggested ? (
+          <AppText variant="label" muted testID="since-from-file">
+            {t('onboarding.pair.sinceFromFile')}
+          </AppText>
+        ) : null}
         <NoteBox icon="alert" tone="warning" title={since === today ? t('onboarding.pair.sinceToday') : undefined} body={t('pairing.sinceWarning')} testID="since-warning" />
         <AppText variant="caption" muted>
           {t(isIos() ? 'pairing.bondBodyIos' : 'pairing.bondBody')}

@@ -4,6 +4,8 @@ import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { termName } from '@/data/terms';
+import type { SettingsFile } from '@/data/settingsFile/file';
+import { splitSettingsFile } from '@/data/settingsFile/read';
 import { splitSampleFiles, type SampleFilesResult } from '@/data/sampleFiles';
 import type { FileReport } from '@/data/vendorExport/parse';
 import { pickVendorFiles } from '@/data/vendorExport/pickFiles';
@@ -26,6 +28,7 @@ import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { RowStatus, ToggleRow } from '@/ui/manage/rows';
 import { Sheet } from '@/ui/Sheet';
 import { Chip } from '@/ui/Chip';
+import { SettingsFileCard } from '@/ui/manage/SettingsFileCard';
 import { SettingsPage } from '@/ui/manage/SettingsPage';
 import { sizeParts } from '@/ui/manage/storageFormat';
 import { tile } from '@/ui/manage/tiles';
@@ -46,15 +49,19 @@ const KEPT_EXPORT = { content: 'kept', title: 'privacy.export.kept', body: 'priv
 function ExportRows() {
   const { t } = useT();
   const { colors } = useTheme();
-  const { exportData, exportDays, backup } = useAppData();
+  const { exportData, exportDays, exportSettings, backup } = useAppData();
   const rows = backup.kept.length > 0 ? [...EXPORTS, KEPT_EXPORT] : EXPORTS;
-  const [exporting, setExporting] = useState<ExportContent | 'days' | null>(null);
+  const [exporting, setExporting] = useState<ExportContent | 'days' | 'settings' | null>(null);
+  const [withSettings, setWithSettings] = useState(false);
   const [daysPrivacy, setDaysPrivacy] = useState(false);
-  const run = async (content: ExportContent | 'days'): Promise<void> => {
+  const run = async (content: ExportContent | 'days' | 'settings'): Promise<void> => {
     if (exporting !== null) return;
     setExporting(content);
     try {
-      await (content === 'days' ? exportDays() : exportData(content));
+      if (content === 'days') await exportDays();
+      else if (content === 'settings') await exportSettings();
+      else if (withSettings) await exportData(content, { withSettings });
+      else await exportData(content);
     } finally {
       setExporting(null);
     }
@@ -66,6 +73,14 @@ function ExportRows() {
   return (
     <>
       <ListGroup>
+        <ToggleRow
+          title={t('privacy.export.withSettings')}
+          subtitle={t('privacy.export.withSettingsBody')}
+          value={withSettings}
+          onChange={setWithSettings}
+          disabled={exporting !== null}
+          testID="export-with-settings"
+        />
         {rows.map((item) => (
           <ListRow
             key={item.content}
@@ -77,6 +92,14 @@ function ExportRows() {
             testID={item.content === 'all' ? 'export-button' : `export-${item.content}`}
           />
         ))}
+        <ListRow
+          icon={tile(colors, 'import', 'plain')}
+          title={t('privacy.export.settings')}
+          subtitle={exporting === 'settings' ? t('privacy.export.busy') : t('privacy.export.settingsBody')}
+          onPress={() => void run('settings')}
+          disabled={exporting !== null}
+          testID="export-settings"
+        />
         <ListRow
           icon={tile(colors, 'import', 'plain')}
           title={t('privacy.export.days')}
@@ -105,6 +128,9 @@ function ExportRows() {
       </Sheet>
       <AppText variant="caption" muted>
         {t('settings.exportWarning')}
+      </AppText>
+      <AppText variant="caption" muted>
+        {t('privacy.export.settingsHolds')}
       </AppText>
     </>
   );
@@ -148,6 +174,7 @@ export default function DataScreen() {
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<VendorImportResult | null>(null);
   const [sampleResult, setSampleResult] = useState<SampleFilesResult | null>(null);
+  const [settingsFile, setSettingsFile] = useState<{ file: SettingsFile; pick: number } | null>(null);
   const use = userData.vendorUse;
   const fromDay = use.history ? null : settings.ownerSince;
   const parsed = useMemo(() => (picked === null ? null : parseVendorSources(picked.files)), [picked]);
@@ -161,10 +188,15 @@ export default function DataScreen() {
     try {
       const next = await pickVendorFiles();
       if (!next.picked) return;
-      const split = splitSampleFiles(next.files);
+      const found = splitSettingsFile(next.files, new Date());
+      const split = splitSampleFiles(found.rest);
+      setSettingsFile((before) => (found.settings === null ? null : { file: found.settings, pick: (before?.pick ?? 0) + 1 }));
       setResult(null);
       setSampleResult(split.samples.length > 0 ? await importSampleFiles(split.samples) : null);
-      if (split.rest.length === 0 && next.rejected.length === 0) return;
+      if (split.rest.length === 0 && next.rejected.length === 0) {
+        setPicked(null);
+        return;
+      }
       setPicked({ files: split.rest, rejected: next.rejected });
     } catch {
       setPicked(null);
@@ -198,6 +230,7 @@ export default function DataScreen() {
 
   return (
     <SettingsPage title={t('set.importExport')} tint="neutral" notice testID="import-export">
+      {settingsFile === null ? null : <SettingsFileCard key={settingsFile.pick} file={settingsFile.file} onClose={() => setSettingsFile(null)} />}
       {picked === null || found === null || preview === null ? (
         <>
           <Card style={{ gap: spacing.sm }} testID="import-how">
@@ -210,6 +243,9 @@ export default function DataScreen() {
             </AppText>
             <AppText variant="label" muted>
               {t('import.samples.formats')}
+            </AppText>
+            <AppText variant="label" muted>
+              {t('import.settings.formats')}
             </AppText>
             <Button label={busy ? t('import.choosing') : t('import.choose')} onPress={() => void choose()} disabled={busy} testID="import-choose" />
           </Card>

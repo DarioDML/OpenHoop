@@ -190,5 +190,6 @@
   "onboarding.permissions.healthConnectWhen": "Er wordt niets geschreven tot de volgende synchronisatie met de band. Andere gegevens voeg je toe bij Jij, Koppelingen.",
   "onboarding.permissions.healthConnectManual": "Er wordt niets geschreven tot je synchroniseert bij Jij, Koppelingen, waar je ook andere gegevens toevoegt.",
   "onboarding.permissions.healthConnectDenied": "{store} gaf geen toestemming, dus er wordt niets gedeeld.",
-  "onboarding.pair.sinceToday": "Alles wat vóór vandaag op de band staat, wordt gewist."
+  "onboarding.pair.sinceToday": "Alles wat vóór vandaag op de band staat, wordt gewist.",
+  "onboarding.pair.sinceFromFile": "Ingevuld uit je instellingenbestand. Koppel je een andere band dan die in dat bestand? Pas de datum dan aan."
 }

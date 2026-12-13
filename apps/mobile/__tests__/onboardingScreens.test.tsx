@@ -325,6 +325,20 @@ describe('Pair scan (A6)', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/onboarding/connected', params: { id: '5B:01:3C:44:91:A7', rssi: '-48' } });
   });
 
+  it('fills in the start date of a settings file, which can still be changed', async () => {
+    const pair = jest.fn(async () => undefined);
+    const settings = { ...fixtureAppData().settings, dataSource: 'band' as const, ownerSince: null, suggestedStart: '2026-03-04' };
+    await render(withAppData(<PairScanScreen />, 'en', { scan: async () => BANDS, pair, settings }));
+    await fireEvent.press(screen.getByTestId('scan-button'));
+    await fireEvent.press(await screen.findByTestId('pair-5B:01:3C:44:91:A7'));
+    expect(screen.getByTestId('since-input').props.value).toBe('2026-03-04');
+    expect(screen.getByTestId('since-from-file')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('since-input'), '2026-05-01');
+    expect(screen.queryByTestId('since-from-file')).toBeNull();
+    await fireEvent.press(screen.getByTestId('bond-button'));
+    await waitFor(() => expect(pair).toHaveBeenCalledWith(expect.any(String), '2026-05-01'));
+  });
+
   it('warns under the date, says what goes when it is today, and blocks pairing for a bad or future date', async () => {
     await render(withAppData(<PairScanScreen />, 'en', { scan: async () => BANDS }));
     await fireEvent.press(screen.getByTestId('scan-button'));

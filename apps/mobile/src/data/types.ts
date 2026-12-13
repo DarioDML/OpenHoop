@@ -31,6 +31,7 @@ import type { SmartRing } from './smartWakeLog';
 import type { UpdateState } from './updateCheck';
 import type { UserData } from './userData';
 import type { SampleFile, SampleFilesResult } from './sampleFiles';
+import type { SettingsFile } from './settingsFile/file';
 import type { FileReport } from './vendorExport/parse';
 import type { SourceFile } from './vendorExport/sources';
 import type { VendorImportResult } from './vendorExport/summary';
@@ -118,6 +119,8 @@ export interface Settings {
   dataSource: DataSource;
   ownerSince: string | null;
   units: Units;
+  /** From a settings file, for the first band paired on this phone. */
+  suggestedStart?: string | null;
 }
 
 /** forgotten: this phone dropped the pairing; settings: the wearer still has to choose Forget in the Bluetooth settings. */
@@ -363,8 +366,10 @@ export interface AppData {
   motion: MotionState;
   motionActions: MotionActions;
   stopLive(): Promise<void>;
-  exportData(content?: ExportContent): Promise<void>;
+  exportData(content?: ExportContent, options?: { withSettings?: boolean }): Promise<void>;
   exportDays(): Promise<void>;
+  exportSettings(): Promise<void>;
+  applySettingsFile(file: SettingsFile): Promise<boolean>;
   storageStats(): Promise<StorageStats | null>;
   chargeHistory(sinceS: number): Promise<number[]>;
   bandEvents(limit: number): Promise<BandEventView[]>;
