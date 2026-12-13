@@ -17,6 +17,7 @@ import {
 } from '@/data/settingsFile/file';
 import { SETTINGS_ENTRY, settingsTextFrom, splitSettingsFile } from '@/data/settingsFile/read';
 import { defaultUserData, type UserData } from '@/data/userData';
+import { zipStream } from '@/data/zipStream';
 
 const NOW = new Date('2026-06-15T10:00:00Z');
 const MADE = { at: NOW, appVersion: '9.9.9' };
@@ -211,6 +212,18 @@ describe('finding the settings among picked files', () => {
     const zip = source(zipSync({ [SETTINGS_ENTRY]: strToU8(text), 'days.csv': [rest, { level: 0 }] }));
     expect(await settingsTextFrom(zip)).toBe(text);
     expect(zip.taken()).toBeLessThan(100_000);
+  });
+
+  it('reads what the app itself writes as the first file of an export', async () => {
+    const text = buildSettingsFile(OLD, null, MADE);
+    const chunks: Uint8Array[] = [];
+    const zip = zipStream(async (chunk) => {
+      chunks.push(chunk.slice());
+    });
+    await zip.addDeflated(SETTINGS_ENTRY, (onPart) => onPart(strToU8(text)));
+    await zip.addDeflated('days.csv', (onPart) => onPart(strToU8('a,b')));
+    await zip.finish();
+    expect(await settingsTextFrom(source(new Uint8Array(Buffer.concat(chunks))))).toBe(text);
   });
 
   it('answers none for an export without settings, a broken zip and one that inflates too far', async () => {

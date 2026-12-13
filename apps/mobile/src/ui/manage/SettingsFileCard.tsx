@@ -5,7 +5,6 @@ import { useAppData } from '@/data/context';
 import { settingsNowOf } from '@/data/settingsFile/apply';
 import { bandDifferences, planSettings, type SettingsFile } from '@/data/settingsFile/file';
 import type { Settings } from '@/data/types';
-import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatShortDayIn, todayIso } from '@/lib/format';
 import { AppText } from '@/ui/AppText';
@@ -102,7 +101,7 @@ export function SettingsFileCard({ file, onClose }: Props) {
             <KeyValueRow
               key={group}
               label={t(`import.settings.group.${group}`)}
-              value={t(countKey(count, 'import.settings.countOne', 'import.settings.count'), { count })}
+              value={String(count)}
               testID={`settings-file-${group}`}
             />
           ))}

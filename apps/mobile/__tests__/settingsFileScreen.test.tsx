@@ -70,8 +70,8 @@ describe('settings on the import part of the page', () => {
     const applySettingsFile = jest.fn(async () => true);
     await render(withAppData(<ImportExportScreen />, 'en', { applySettingsFile }));
     await choose();
-    expect(screen.getByTestId('settings-file-goals')).toHaveTextContent(/1 change/);
-    expect(screen.getByTestId('settings-file-training')).toHaveTextContent(/2 changes/);
+    expect(screen.getByTestId('settings-file-goals')).toHaveTextContent(/1$/);
+    expect(screen.getByTestId('settings-file-training')).toHaveTextContent(/2$/);
     expect(screen.queryByTestId('settings-file-profile')).toBeNull();
     expect(applySettingsFile).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('settings-file-use'));
