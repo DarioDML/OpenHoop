@@ -1,5 +1,7 @@
 # Sleep stages
 
+> **New here?** OpenHoop is a free, open-source app for Android and iPhone that reads a WHOOP 5.0 or MG band and works out sleep, HRV, readiness and load on the phone itself, without an account or a server. [Install it](../install.md), or try it [without a band](../install.md#install). This page shows how well its sleep stages match a sleep lab.
+
 Sleep stages are an estimate, OpenHoop's own method (level C). They are not the vendor's stages and not a sleep lab result. The classes are awake, light (N1 and N2), deep (N3) and REM, per 30-second epoch.
 
 The model uses three signals the band delivers: heart rate, wrist motion and beat intervals. The design follows Walch O, Huang Y, Forger D, Goldstein C, "Sleep stage prediction with raw acceleration and photoplethysmography heart rate data derived from a consumer wearable device", Sleep 2019;42(12):zsz180: heart rate and motion from the wrist plus time in the night, with beat intervals added. It is fitted on three open datasets with a sleep lab recording (polysomnography) of every night. None of them has wrist motion and beat intervals at once, so each teaches part of the model:
