@@ -143,7 +143,7 @@ function PickedFileCard({ picked, usable }: { picked: Picked; usable: boolean })
 export default function DataScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { importVendorFiles, importSampleFiles, userData, updateUserData, settings, backup, vendorData } = useAppData();
+  const { importVendorFiles, importSampleFiles, userData, updateUserData, updateSettings, clearNotice, settings, backup, vendorData } = useAppData();
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<VendorImportResult | null>(null);
@@ -186,7 +186,14 @@ export default function DataScreen() {
   };
 
   const openApp = async (): Promise<void> => {
-    if (await updateUserData({ onboardingDone: true })) openTab('/');
+    try {
+      await updateSettings({ dataSource: 'band' });
+      clearNotice();
+      if (!(await updateUserData({ onboardingDone: true }))) return;
+    } catch {
+      return;
+    }
+    openTab('/');
   };
 
   return (
