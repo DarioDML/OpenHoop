@@ -15,6 +15,7 @@ import { fixtureAppData, withAppData } from './support/appData';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
+  useSegments: () => [],
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -92,6 +93,7 @@ const outcome: VendorImportResult = {
 describe('import screen', () => {
   beforeEach(() => {
     pick.mockReset();
+    jest.mocked(router.push).mockClear();
   });
 
   it('is no longer a not-built placeholder and says the file is read locally', async () => {
@@ -276,6 +278,49 @@ describe('import screen', () => {
     await fireEvent.press(screen.getByTestId('import-remove'));
     await fireEvent.press(screen.getByTestId('import-remove-confirm'));
     await waitFor(() => expect(removeVendorData).toHaveBeenCalledTimes(1));
+  });
+
+  it('finishes onboarding after an import, so nobody without a band is sent back to the welcome screen', async () => {
+    const calls: string[] = [];
+    const updateSettings = jest.fn(async () => void calls.push('settings'));
+    const updateUserData = jest.fn(async () => calls.push('userData') > 0);
+    const userData = { ...fixtureAppData().userData, onboardingDone: false };
+    await render(withAppData(<ImportExportScreen />, 'en', { vendorData: stored(), userData, updateSettings, updateUserData }));
+    await fireEvent.press(screen.getByTestId('import-open-app'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/'));
+    expect(updateUserData).toHaveBeenCalledWith({ onboardingDone: true });
+    // The app starts on the demo band, which would add made-up days beside the import at the next start.
+    expect(updateSettings).toHaveBeenCalledWith({ dataSource: 'band' });
+    expect(calls).toEqual(['settings', 'userData']);
+  });
+
+  it('stays put when the choice could not be saved', async () => {
+    const userData = { ...fixtureAppData().userData, onboardingDone: false };
+    const updateUserData = jest.fn(async () => false);
+    await render(withAppData(<ImportExportScreen />, 'en', { vendorData: stored(), userData, updateUserData }));
+    await fireEvent.press(screen.getByTestId('import-open-app'));
+    await waitFor(() => expect(updateUserData).toHaveBeenCalled());
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('does not enter the app on the demo band when the switch to the band failed', async () => {
+    const userData = { ...fixtureAppData().userData, onboardingDone: false };
+    const updateUserData = jest.fn(async () => true);
+    const updateSettings = jest.fn(async () => Promise.reject(new Error('storage')));
+    await render(withAppData(<ImportExportScreen />, 'en', { vendorData: stored(), userData, updateSettings, updateUserData }));
+    await fireEvent.press(screen.getByTestId('import-open-app'));
+    await waitFor(() => expect(updateSettings).toHaveBeenCalled());
+    expect(updateUserData).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('offers no way past the welcome screen before anything is imported, nor after onboarding', async () => {
+    const userData = { ...fixtureAppData().userData, onboardingDone: false };
+    const { unmount } = await render(withAppData(<ImportExportScreen />, 'en', { userData }));
+    expect(screen.queryByTestId('import-open-app')).toBeNull();
+    await unmount();
+    await render(withAppData(<ImportExportScreen />, 'en', { vendorData: stored() }));
+    expect(screen.queryByTestId('import-open-app')).toBeNull();
   });
 
   it('renders in Dutch', async () => {

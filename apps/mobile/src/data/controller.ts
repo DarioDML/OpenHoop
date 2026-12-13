@@ -2370,9 +2370,9 @@ export class AppController {
       return;
     }
     try {
+      if ((await this.activeBleId()) === null) throw new AppError('error.noBandPaired');
       const transport = await this.transportFor('band');
       if (transport instanceof BleManagerTransport) await transport.prepare();
-      if ((await this.activeBleId()) === null) this.fail(new AppError('error.noBandPaired'));
     } catch (error) {
       this.fail(error);
     }
