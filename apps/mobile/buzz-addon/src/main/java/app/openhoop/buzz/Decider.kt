@@ -4,9 +4,14 @@ private const val INCOMING = 1
 private const val DEFAULT_IMPORTANCE = 3
 private const val APP_PAUSE_MS = 60_000L
 private const val RING_FORGOTTEN_MS = 60_000L
+private const val SCREEN_LIT_BY_RING_MS = 3_000L
 private val OWN = setOf("app.openhoop.mobile", "app.openhoop.buzz")
 
 internal enum class Kind(val id: String) { CALL("call"), ALARM("alarm"), APP("app") }
+
+/** A ringing phone lights its own screen, so without a lock screen only a screen that was on before counts as in use. */
+internal fun inUse(screenOn: Boolean, locked: Boolean, screenOnAt: Long, nowMs: Long): Boolean =
+  screenOn && !locked && nowMs - screenOnAt >= SCREEN_LIT_BY_RING_MS
 
 /** What the add-on looks at in a notification. Title and text are not in here on purpose. */
 internal data class Note(

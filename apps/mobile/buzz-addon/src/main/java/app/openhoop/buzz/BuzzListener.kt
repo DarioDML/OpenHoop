@@ -2,6 +2,10 @@ package app.openhoop.buzz
 
 import android.app.KeyguardManager
 import android.app.Notification
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -20,6 +24,7 @@ import java.util.concurrent.TimeUnit
 private val OPENHOOP = Uri.parse("content://app.openhoop.mobile.buzz")
 private const val CALL_TYPE = "android.callType"
 private const val FULL_SCREEN_REFUSED = 0x4000
+private const val JUST_LIT = Long.MAX_VALUE
 
 class BuzzListener : NotificationListenerService() {
   private val decider = Decider()
@@ -30,11 +35,23 @@ class BuzzListener : NotificationListenerService() {
   private lateinit var messages: ExecutorService
   private var modeListener: AudioManager.OnModeChangedListener? = null
 
+  /** After the screen goes off this says "just lit", because a call can arrive before Android reports that its screen is on. */
+  private var screenOnAt = 0L
+
+  private val screenReceiver =
+    object : BroadcastReceiver() {
+      override fun onReceive(context: Context, intent: Intent) {
+        screenOnAt = if (intent.action == Intent.ACTION_SCREEN_ON) SystemClock.elapsedRealtime() else JUST_LIT
+      }
+    }
+
   override fun onCreate() {
     super.onCreate()
     rings = Executors.newSingleThreadExecutor()
     stops = Executors.newSingleThreadExecutor()
     messages = ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, SynchronousQueue(), ThreadPoolExecutor.DiscardPolicy())
+    val screen = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
+    registerReceiver(screenReceiver, screen)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       val listener = AudioManager.OnModeChangedListener { mode ->
         val talking = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
@@ -47,6 +64,7 @@ class BuzzListener : NotificationListenerService() {
 
   override fun onDestroy() {
     stopRing()
+    unregisterReceiver(screenReceiver)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       modeListener?.let(getSystemService(AudioManager::class.java)::removeOnModeChangedListener)
     }
@@ -95,7 +113,12 @@ class BuzzListener : NotificationListenerService() {
   }
 
   private fun phoneInUse(): Boolean =
-    getSystemService(PowerManager::class.java).isInteractive && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    inUse(
+      screenOn = getSystemService(PowerManager::class.java).isInteractive,
+      locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked,
+      screenOnAt = screenOnAt,
+      nowMs = SystemClock.elapsedRealtime(),
+    )
 
   private fun noteOf(posted: StatusBarNotification, rankings: RankingMap): Note {
     val notification = posted.notification

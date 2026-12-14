@@ -28,6 +28,15 @@ class DeciderTest {
     decider.posted(note, rules, inUse, minute, at)
 
   @Test
+  fun aPhoneWithoutALockIsNotInUseWhenTheCallItselfLitTheScreen() {
+    assertFalse(inUse(screenOn = true, locked = false, screenOnAt = 10_000, nowMs = 10_400))
+    assertFalse(inUse(screenOn = true, locked = false, screenOnAt = 10_400, nowMs = 10_000))
+    assertTrue(inUse(screenOn = true, locked = false, screenOnAt = 10_000, nowMs = 14_000))
+    assertFalse(inUse(screenOn = true, locked = true, screenOnAt = 10_000, nowMs = 14_000))
+    assertFalse(inUse(screenOn = false, locked = false, screenOnAt = 10_000, nowMs = 14_000))
+  }
+
+  @Test
   fun anIncomingCallRings() {
     assertEquals(Kind.CALL, post(call()))
   }
