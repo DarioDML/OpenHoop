@@ -1,0 +1,34 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="app.openhoop.permission.BUZZ" />
+  <queries>
+    <package android:name="app.openhoop.mobile" />
+  </queries>
+  <application
+    android:allowBackup="false"
+    android:dataExtractionRules="@xml/no_backup"
+    android:fullBackupContent="false"
+    android:icon="@mipmap/ic_launcher"
+    android:label="@string/app_name"
+    android:description="@string/app_description">
+    <service
+      android:name=".BuzzListener"
+      android:exported="true"
+      android:label="@string/app_name"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+      <meta-data
+        android:name="android.service.notification.default_filter_types"
+        android:value="conversations|alerting|ongoing" />
+    </service>
+    <receiver
+      android:name=".RulesReceiver"
+      android:exported="true"
+      android:permission="app.openhoop.permission.BUZZ">
+      <intent-filter>
+        <action android:name="app.openhoop.buzz.RULES" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

@@ -1,0 +1,88 @@
+package app.openhoop.buzz
+
+private const val INCOMING = 1
+private const val DEFAULT_IMPORTANCE = 3
+private const val APP_PAUSE_MS = 60_000L
+private const val RING_FORGOTTEN_MS = 60_000L
+private val OWN = setOf("app.openhoop.mobile", "app.openhoop.buzz")
+
+internal enum class Kind(val id: String) { CALL("call"), ALARM("alarm"), APP("app") }
+
+/** What the add-on looks at in a notification. Title and text are not in here on purpose. */
+internal data class Note(
+  val key: String,
+  val pkg: String,
+  val category: String?,
+  val callType: Int?,
+  val fullScreen: Boolean,
+  val ongoing: Boolean,
+  val groupSummary: Boolean,
+  val onlyAlertOnce: Boolean,
+  val importance: Int,
+  val passesDnd: Boolean,
+)
+
+internal class Decider {
+  private class Ring(val note: Note, val sinceMs: Long)
+
+  private var ring: Ring? = null
+  private val seen = mutableSetOf<String>()
+  private val lastAppBuzz = mutableMapOf<String, Long>()
+
+  /** The buzz this notification deserves, or null for none. */
+  fun posted(note: Note, rules: Rules, phoneInUse: Boolean, minuteOfDay: Int, nowMs: Long): Kind? {
+    if (note.pkg in OWN) return null
+    val repeated = !seen.add(note.key)
+    if (!rules.on || phoneInUse || !note.passesDnd) return null
+    val kind =
+      when {
+        rings(note, "call") -> Kind.CALL.takeIf { rules.calls && (rules.callsInQuiet || !rules.isQuiet(minuteOfDay)) }
+        rings(note, "alarm") -> Kind.ALARM.takeIf { rules.alarms }
+        else -> Kind.APP.takeIf { buzzesAsApp(note, rules, repeated, minuteOfDay, nowMs) }
+      } ?: return null
+    if (kind == Kind.APP) {
+      lastAppBuzz[note.pkg] = nowMs
+      return kind
+    }
+    val current = ring
+    if (current != null && (current.note.key == note.key || nowMs - current.sinceMs < RING_FORGOTTEN_MS)) return null
+    ring = Ring(note, nowMs)
+    return kind
+  }
+
+  /** True when this notification shows that the phone stopped ringing: a call was answered or an alarm was put off. */
+  fun endsRing(note: Note): Boolean {
+    val ringing = ring?.note ?: return false
+    val answered = note.category == "call" && ringing.category == "call" && note.pkg == ringing.pkg
+    if (!answered && note.key != ringing.key) return false
+    if (rings(note, ringing.category)) return false
+    ring = null
+    return true
+  }
+
+  fun removed(key: String): Boolean {
+    seen.remove(key)
+    if (ring?.note?.key != key) return false
+    ring = null
+    return true
+  }
+
+  fun reset() {
+    ring = null
+    seen.clear()
+  }
+
+  private fun rings(note: Note, category: String?): Boolean =
+    note.category == category && if (category == "call" && note.callType != null) note.callType == INCOMING else note.fullScreen
+
+  private fun buzzesAsApp(note: Note, rules: Rules, repeated: Boolean, minuteOfDay: Int, nowMs: Long): Boolean {
+    val last = lastAppBuzz[note.pkg]
+    return note.pkg in rules.apps &&
+      !note.ongoing &&
+      !note.groupSummary &&
+      note.importance >= DEFAULT_IMPORTANCE &&
+      !(repeated && note.onlyAlertOnce) &&
+      !rules.isQuiet(minuteOfDay) &&
+      (last == null || nowMs - last >= APP_PAUSE_MS)
+  }
+}

@@ -1,0 +1,4 @@
+<resources>
+  <string name="app_name">OpenHoop Buzz</string>
+  <string name="app_description">Lets OpenHoop buzz your band for the calls, alarms and apps you choose. It sees which app a notification is from and whether it is a call or an alarm. It does not use what a message says.</string>
+</resources>

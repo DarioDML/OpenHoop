@@ -141,6 +141,7 @@
       "./plugins/withNoAndroidBackup",
       "./plugins/withAndroidBuildFixes",
       "./plugins/withReleaseSigning",
+      "./plugins/withBuzzAddon",
       "./plugins/withIosWidgets",
       "react-native-health-connect",
       [
