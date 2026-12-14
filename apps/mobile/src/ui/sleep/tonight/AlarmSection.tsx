@@ -2,7 +2,7 @@ import type { AlarmEvent } from '@openhoop/core';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { MONDAY_FIRST, WINDOW_CHOICES_MIN, activeSkip, confirmedAlarm, nextRing, nextWakeAt, rangEarly, sameDays, shiftMinutes, skipNext, toggleDay, type AlarmMode, type AlarmPlan } from '@/data/alarm';
+import { MONDAY_FIRST, WINDOW_CHOICES_MIN, activeOneDay, activeSkip, canStillRing, confirmedAlarm, nextRing, nextWakeAt, oneDayHolds, rangEarly, sameDays, shiftMinutes, skipNext, toggleDay, wakeAtOn, withOneDayTime, type AlarmMode, type AlarmPlan, type OneDayTime } from '@/data/alarm';
 import { SLEEP_GOAL_FRACTION } from '@/data/smartWake';
 import { smartWakeAudit } from '@/data/smartWakeLog';
 import { useAppData } from '@/data/context';
@@ -88,6 +88,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
     if (next.minutes !== draft.minutes) signal('alarm.changed');
     setEdit(next);
   };
+  const [oneDay, setOneDay] = useState<OneDayTime | null>(null);
   const [saving, setSaving] = useState(false);
   const [ringing, setRinging] = useState(false);
   const nowS = Math.floor(Date.now() / 1000);
@@ -99,17 +100,18 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const save = async (): Promise<void> => {
     setSaving(true);
     try {
-      await alarmActions.save({ ...draft, skip: alarm.plan.skip });
+      await alarmActions.save({ ...draft, skip: alarm.plan.skip, oneDay: alarm.plan.oneDay });
       setEdit(null);
       signal('alarm.saved');
     } finally {
       setSaving(false);
     }
   };
-  const saveSkip = async (plan: AlarmPlan): Promise<void> => {
+  const savePlan = async (plan: AlarmPlan): Promise<void> => {
     setSaving(true);
     try {
       await alarmActions.save(plan);
+      setOneDay(null);
     } finally {
       setSaving(false);
     }
@@ -148,6 +150,8 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const shiftedWake = overrides.length === 0 ? plainWake : nextWakeAt(draft.minutes, nowDate, draft.days, overrides);
   const skipped = alarm.plan.enabled ? activeSkip(alarm.plan, nowDate, overrides) : null;
   const upcoming = alarm.plan.enabled && skipped === null ? nextRing(alarm.plan, nowDate, overrides, alarm.armed).wakeAt : null;
+  const changed = alarm.plan.enabled ? activeOneDay(alarm.plan, nowDate, overrides) : null;
+  const oneDayOk = oneDay !== null && canStillRing(wakeAtOn(oneDay.date, oneDay.minutes), nowDate);
 
   const setMode = (next: AlarmMode): void => setDraft((plan) => ({ ...plan, mode: next }));
   const setWindow = (value: WindowChoice): void =>
@@ -157,12 +161,14 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   };
   const batteryNotice = draft.enabled && mode !== 'exact' && alarm.batteryOptimised === true;
 
-  const stepper = (delta: number, glyph: string, testID: string, label: string) => (
+  const stepTime = (delta: number): void => setDraft((plan) => ({ ...plan, minutes: shiftMinutes(plan.minutes, delta) }));
+  const stepOneDay = (delta: number): void => setOneDay((day) => (day === null ? null : { ...day, minutes: Math.min(DAY_MIN - STEP_MIN, Math.max(0, day.minutes + delta)) }));
+  const stepper = (delta: number, glyph: string, testID: string, label: string, step: (delta: number) => void) => (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={() => setDraft((plan) => ({ ...plan, minutes: shiftMinutes(plan.minutes, delta) }))}
+      onPress={() => step(delta)}
       style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
       <AppText variant="title">{glyph}</AppText>
     </Pressable>
@@ -187,10 +193,10 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
           {windowLine}
         </AppText>
         <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs }}>
-          {stepper(-HOUR_MIN, '«', 'alarm-hour-earlier', t('alarm.hourEarlier'))}
-          {stepper(-STEP_MIN, '−', 'alarm-earlier', t('alarm.earlier'))}
-          {stepper(STEP_MIN, '+', 'alarm-later', t('alarm.later'))}
-          {stepper(HOUR_MIN, '»', 'alarm-hour-later', t('alarm.hourLater'))}
+          {stepper(-HOUR_MIN, '«', 'alarm-hour-earlier', t('alarm.hourEarlier'), stepTime)}
+          {stepper(-STEP_MIN, '−', 'alarm-earlier', t('alarm.earlier'), stepTime)}
+          {stepper(STEP_MIN, '+', 'alarm-later', t('alarm.later'), stepTime)}
+          {stepper(HOUR_MIN, '»', 'alarm-hour-later', t('alarm.hourLater'), stepTime)}
         </View>
       </GuideTarget>
       {edit !== null && fromPlanner !== null && edit.minutes === fromPlanner ? (
@@ -340,6 +346,27 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
         <AppText variant="bodyStrong" testID="alarm-status-text">
           {status}
         </AppText>
+        {changed !== null ? (
+          <>
+            <AppText variant="label" muted testID="alarm-one-day">
+              {t('alarmx.oneDayActive', { when: wakeLabel(t, language, changed.wakeAt, nowS), usual: formatMinutes(changed.usual) })}
+            </AppText>
+            {armed !== null && armed.wakeAt !== changed.wakeAt && localDay(armed.wakeAt) === localDay(changed.wakeAt) ? (
+              <AppText variant="label" color={colors.warning} testID="alarm-one-day-pending">
+                {t('alarmx.oneDayPending', { when: wakeLabel(t, language, armed.wakeAt, nowS) })}
+              </AppText>
+            ) : null}
+            <Button
+              label={t('alarmx.oneDayUndo', { usual: formatMinutes(changed.usual) })}
+              variant="tertiary"
+              compact
+              disabled={busy}
+              onPress={() => void savePlan({ ...alarm.plan, oneDay: null })}
+              testID="alarm-one-day-undo"
+              style={{ alignSelf: 'flex-start' }}
+            />
+          </>
+        ) : null}
         {skipped !== null ? (
           <>
             <AppText variant="label" muted testID="alarm-skipped">
@@ -350,16 +377,53 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
                 {t('alarmx.skipPending')}
               </AppText>
             ) : null}
-            <Button label={t('alarmx.skipUndo')} variant="tertiary" compact disabled={busy} onPress={() => void saveSkip({ ...alarm.plan, skip: null })} testID="alarm-skip-undo" style={{ alignSelf: 'flex-start' }} />
+            <Button label={t('alarmx.skipUndo')} variant="tertiary" compact disabled={busy} onPress={() => void savePlan({ ...alarm.plan, skip: null })} testID="alarm-skip-undo" style={{ alignSelf: 'flex-start' }} />
           </>
+        ) : oneDay !== null ? (
+          <View style={{ gap: spacing.sm }} testID="alarm-one-day-edit">
+            <AppText variant="label" muted>
+              {t('alarmx.oneDayHint', { day: formatShortDay(oneDay.date, language) })}
+            </AppText>
+            <Num size={44} testID="alarm-one-day-time" adjustsFontSizeToFit style={{ textAlign: 'center' }}>
+              {formatMinutes(oneDay.minutes)}
+            </Num>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.md }}>
+              {stepper(-HOUR_MIN, '«', 'alarm-one-day-hour-earlier', t('alarm.hourEarlier'), stepOneDay)}
+              {stepper(-STEP_MIN, '−', 'alarm-one-day-earlier', t('alarm.earlier'), stepOneDay)}
+              {stepper(STEP_MIN, '+', 'alarm-one-day-later', t('alarm.later'), stepOneDay)}
+              {stepper(HOUR_MIN, '»', 'alarm-one-day-hour-later', t('alarm.hourLater'), stepOneDay)}
+            </View>
+            {oneDayOk ? null : (
+              <AppText variant="label" color={colors.warning} testID="alarm-one-day-past">
+                {t('alarmx.oneDayPast')}
+              </AppText>
+            )}
+            <Button
+              label={t('alarmx.oneDaySave', { time: formatMinutes(oneDay.minutes) })}
+              compact
+              disabled={busy || !oneDayOk}
+              onPress={() => void savePlan(withOneDayTime(alarm.plan, oneDay.date, oneDay.minutes, overrides))}
+              testID="alarm-one-day-save"
+            />
+            <Button label={t('common.cancel')} variant="tertiary" compact onPress={() => setOneDay(null)} testID="alarm-one-day-cancel" />
+          </View>
         ) : upcoming !== null ? (
           <>
+            <Button
+              label={t('alarmx.oneDayChange', { when: wakeLabel(t, language, upcoming, nowS) })}
+              variant="tertiary"
+              compact
+              disabled={busy || oneDayHolds(alarm.plan, nowDate, overrides)}
+              onPress={() => setOneDay({ date: localDay(upcoming), minutes: nextRing(alarm.plan, nowDate, overrides, alarm.armed).minutes })}
+              testID="alarm-one-day-change"
+              style={{ alignSelf: 'flex-start' }}
+            />
             <Button
               label={t('alarmx.skipNext', { when: wakeLabel(t, language, upcoming, nowS) })}
               variant="tertiary"
               compact
               disabled={busy}
-              onPress={() => void saveSkip(skipNext(alarm.plan, nowDate, overrides, alarm.armed))}
+              onPress={() => void savePlan(skipNext(alarm.plan, nowDate, overrides, alarm.armed))}
               testID="alarm-skip-next"
               style={{ alignSelf: 'flex-start' }}
             />

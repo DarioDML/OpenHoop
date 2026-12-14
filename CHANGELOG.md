@@ -8,6 +8,8 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 
 - **Check for a new version when you want:** the Updates page has a Check now button. Before, OpenHoop asked at most once a day, so the page could say "You have the newest version" for hours after a new one came out.
 
+- **Another alarm time for one day:** the alarm screen has "Change only tomorrow at 07:00" (with the real day and time) under the alarm status. Pick another time for that one ring; the weekly time and days stay as they are, and "Back to 07:00" takes it away again. Tonight's bedtime and a wind-down reminder follow the new time. Before, you could only skip that ring or change the time for every day.
+
 ### Fixes
 
 - **Updating inside the app works for your own builds too (Android):** a build you made yourself and signed with the release key was treated as a test build, so Updates only offered the release page. OpenHoop now looks at the key the installed app is signed with, which is what Android checks as well.

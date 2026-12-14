@@ -22,7 +22,7 @@ import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { tonightNeedS } from '@/data/sleepDerived';
 import { defaultPlan, planWeek, type GoalProgress, type PlanGoal, type WeeklyPlan } from '@/data/weeklyPlan';
 import { deviceTzOffsetS } from '@/lib/dates';
-import { confirmedAlarm } from '@/data/alarm';
+import { confirmedAlarm, nextRing } from '@/data/alarm';
 import type { AlarmView } from '@/data/types';
 import { strengthWeek } from '@/data/strength';
 import { countKey } from '@/i18n';
@@ -658,7 +658,7 @@ export function WeekCard({ days, index }: DayProps) {
 export function alarmValue(alarm: AlarmView, nowS: number): { time: string | null; armed: boolean } {
   const armed = confirmedAlarm(alarm.armed, nowS);
   if (armed !== null) return { time: formatClock(armed.wakeAt, deviceTzOffsetS(new Date(armed.wakeAt * 1000))), armed: true };
-  return { time: alarm.plan.enabled ? formatMinutes(alarm.plan.minutes) : null, armed: false };
+  return { time: alarm.plan.enabled ? formatMinutes(nextRing(alarm.plan, new Date(nowS * 1000)).minutes) : null, armed: false };
 }
 
 export function AlarmSummary({ testID }: { testID: string }) {

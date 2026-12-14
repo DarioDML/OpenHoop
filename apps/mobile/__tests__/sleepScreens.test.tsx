@@ -474,6 +474,29 @@ describe('Haptic alarm', () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ skip: null, days: [1, 2, 3, 4, 5] })));
   });
 
+  it('gives only the next ring another time and puts the usual time back', async () => {
+    const save = jest.fn(async (_plan: AlarmPlan) => 'on-band' as const);
+    const tomorrow = (new Date().getDay() + 1) % 7;
+    const plan: AlarmPlan = { ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 12 * 60, days: [tomorrow] };
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan }), alarmActions: { ...fixtureAlarmActions(), save } }));
+    expect(screen.getByTestId('alarm-one-day-change')).toHaveTextContent(/^Change only .*12:00$/);
+    await fireEvent.press(screen.getByTestId('alarm-one-day-change'));
+    await fireEvent.press(screen.getByTestId('alarm-one-day-hour-earlier'));
+    await fireEvent.press(screen.getByTestId('alarm-one-day-earlier'));
+    expect(screen.getByTestId('alarm-one-day-time')).toHaveTextContent('10:55');
+    expect(screen.getByTestId('alarm-time')).toHaveTextContent('12:00');
+    await fireEvent.press(screen.getByTestId('alarm-one-day-save'));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ ...plan, oneDay: { date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), minutes: 655 } }));
+    const changedPlan = save.mock.calls[0]?.[0];
+    expect(changedPlan).toBeDefined();
+    if (changedPlan === undefined) return;
+    save.mockClear();
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: changedPlan }), alarmActions: { ...fixtureAlarmActions(), save } }));
+    expect(screen.getByTestId('alarm-one-day')).toHaveTextContent(/10:55 instead of 12:00/);
+    await fireEvent.press(screen.getByTestId('alarm-one-day-undo'));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(plan));
+  });
+
   it('keeps a skip when other alarm settings are saved', async () => {
     const save = jest.fn(async () => 'on-band' as const);
     const skip = '2099-01-01';

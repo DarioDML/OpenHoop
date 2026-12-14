@@ -4,10 +4,14 @@ import {
   scheduledAt,
   toggleDay,
   alarmTask,
+  activeOneDay,
   activeSkip,
+  canStillRing,
   comingAlarmWake,
   nextRing,
+  oneDayHolds,
   skipNext,
+  withOneDayTime,
   confirmedAlarm,
   nextWakeAt,
   followingWakeAt,
@@ -23,7 +27,7 @@ import {
 
 const local = (day: number, hour: number, minute: number, second = 0): Date => new Date(2026, 10, day, hour, minute, second);
 const unix = (date: Date): number => Math.floor(date.getTime() / 1000);
-const PLAN: AlarmPlan = { enabled: true, minutes: 7 * 60, mode: 'exact', windowMin: 30, days: EVERY_DAY, skip: null };
+const PLAN: AlarmPlan = { enabled: true, minutes: 7 * 60, mode: 'exact', windowMin: 30, days: EVERY_DAY, skip: null, oneDay: null };
 
 describe('nextWakeAt', () => {
   it('takes the next occurrence of the time of day', () => {
@@ -246,5 +250,65 @@ describe('skipping one ring', () => {
     expect(parseAlarmPlan(serializeAlarmPlan(skipped))).toEqual(skipped);
     expect(parseAlarmPlan(JSON.stringify({ ...PLAN, skip: 'tomorrow' })).skip).toBeNull();
     expect(parseAlarmPlan(JSON.stringify({ enabled: true, minutes: 420, mode: 'exact', windowMin: 30 })).skip).toBeNull();
+  });
+});
+
+describe('another time for one day', () => {
+  const thursdayEvening = local(26, 22, 0);
+  const friday = '2026-11-27';
+  const early = withOneDayTime(PLAN, friday, 330);
+
+  it('moves only that ring and keeps the weekly time and days', () => {
+    expect(early).toEqual({ ...PLAN, oneDay: { date: friday, minutes: 330 } });
+    expect(nextRing(early, thursdayEvening)).toEqual({ wakeAt: unix(local(27, 5, 30)), minutes: 330 });
+    expect(nextRing(early, local(27, 5, 31)).wakeAt).toBe(unix(local(28, 7, 0)));
+    expect(activeOneDay(early, thursdayEvening)).toEqual({ wakeAt: unix(local(27, 5, 30)), usual: 420 });
+    expect(comingAlarmWake(early, thursdayEvening)?.minutes).toBe(330);
+  });
+
+  it.each([
+    ['earlier', 330, local(27, 5, 30)],
+    ['later', 540, local(27, 9, 0)],
+  ])('sets an %s time on the band and puts the usual one back on undo', (_name, minutes, ring) => {
+    const plan = withOneDayTime(PLAN, friday, minutes);
+    const armed = { wakeAt: unix(local(27, 7, 0)), armedAt: unix(local(26, 20, 0)), confirmed: true, rangEarlyAt: null };
+    expect(alarmTask(plan, armed, thursdayEvening)).toEqual({ kind: 'arm', wakeAt: unix(ring) });
+    const moved = { ...armed, wakeAt: unix(ring) };
+    expect(alarmTask(plan, moved, thursdayEvening)).toEqual({ kind: 'none' });
+    expect(alarmTask({ ...plan, oneDay: null }, moved, thursdayEvening)).toEqual({ kind: 'arm', wakeAt: unix(local(27, 7, 0)) });
+  });
+
+  it('wins over a wake-day override and gives way to a skip', () => {
+    const overrides = [{ date: friday, minutes: 300 }];
+    expect(nextRing(early, thursdayEvening, overrides).minutes).toBe(330);
+    expect(activeOneDay(early, thursdayEvening, overrides)?.usual).toBe(300);
+    const skipped = skipNext(early, thursdayEvening);
+    expect(nextRing(skipped, thursdayEvening).wakeAt).toBe(unix(local(28, 7, 0)));
+    expect(activeSkip(skipped, thursdayEvening)).toBe(unix(local(27, 5, 30)));
+    expect(activeOneDay(skipped, thursdayEvening)).toBeNull();
+    expect(nextRing({ ...skipped, skip: null }, thursdayEvening).minutes).toBe(330);
+  });
+
+  it('takes the one-day time away when the usual time is chosen', () => {
+    expect(withOneDayTime(early, friday, 420).oneDay).toBeNull();
+  });
+
+  it('holds an early ring until that date’s usual time has passed', () => {
+    expect(oneDayHolds(early, thursdayEvening)).toBe(false);
+    expect(oneDayHolds(early, local(27, 5, 35))).toBe(true);
+    expect(oneDayHolds(early, local(27, 7, 1))).toBe(false);
+  });
+
+  it('refuses a time that has passed', () => {
+    expect(canStillRing(unix(local(26, 21, 0)), thursdayEvening)).toBe(false);
+    expect(canStillRing(unix(local(27, 5, 30)), thursdayEvening)).toBe(true);
+  });
+
+  it('stores the one-day time and drops a malformed one', () => {
+    expect(parseAlarmPlan(serializeAlarmPlan(early))).toEqual(early);
+    for (const oneDay of ['x', { date: friday }, { date: 'tomorrow', minutes: 330 }, { date: friday, minutes: 1440 }, { date: friday, minutes: 5.5 }]) {
+      expect(parseAlarmPlan(JSON.stringify({ ...PLAN, oneDay })).oneDay).toBeNull();
+    }
+    expect(parseAlarmPlan(JSON.stringify({ enabled: true, minutes: 420, mode: 'exact', windowMin: 30 })).oneDay).toBeNull();
   });
 });

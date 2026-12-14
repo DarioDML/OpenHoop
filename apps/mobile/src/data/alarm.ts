@@ -15,6 +15,13 @@ export interface AlarmPlan {
   windowMin: number;
   days: readonly number[];
   skip: string | null;
+  oneDay: OneDayTime | null;
+}
+
+/** Another time for the ring of one date; the weekly time and days stay as they are. */
+export interface OneDayTime {
+  date: string;
+  minutes: number;
 }
 
 export interface WakeOverride {
@@ -30,7 +37,7 @@ export interface ArmedAlarm {
 }
 
 export const ALARM_PLAN_KEY = 'alarm.plan';
-export const DEFAULT_ALARM_PLAN: AlarmPlan = { enabled: false, minutes: 7 * 60, mode: 'exact', windowMin: 30, days: EVERY_DAY, skip: null };
+export const DEFAULT_ALARM_PLAN: AlarmPlan = { enabled: false, minutes: 7 * 60, mode: 'exact', windowMin: 30, days: EVERY_DAY, skip: null, oneDay: null };
 const DAY_MIN = 1440;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -63,17 +70,26 @@ function parseDays(value: unknown): readonly number[] {
   return days.length === 0 || value.some((day) => !EVERY_DAY.includes(day)) ? EVERY_DAY : days;
 }
 
+function isDayMinutes(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < DAY_MIN;
+}
+
+function parseOneDay(value: unknown): OneDayTime | null {
+  if (!isRecord(value) || typeof value.date !== 'string' || !ISO_DATE.test(value.date) || !isDayMinutes(value.minutes)) return null;
+  return { date: value.date, minutes: value.minutes };
+}
+
 export function parseAlarmPlan(raw: string | null): AlarmPlan {
   const value = parseJson(raw);
   if (!isRecord(value)) return DEFAULT_ALARM_PLAN;
-  const { enabled, minutes, mode, windowMin, days, skip } = value;
-  if (typeof enabled !== 'boolean' || typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes >= DAY_MIN) return DEFAULT_ALARM_PLAN;
+  const { enabled, minutes, mode, windowMin, days, skip, oneDay } = value;
+  if (typeof enabled !== 'boolean' || !isDayMinutes(minutes)) return DEFAULT_ALARM_PLAN;
   if (!isMode(mode) || typeof windowMin !== 'number' || !WINDOW_CHOICES_MIN.includes(windowMin)) return DEFAULT_ALARM_PLAN;
-  return { enabled, minutes, mode, windowMin, days: parseDays(days), skip: typeof skip === 'string' && ISO_DATE.test(skip) ? skip : null };
+  return { enabled, minutes, mode, windowMin, days: parseDays(days), skip: typeof skip === 'string' && ISO_DATE.test(skip) ? skip : null, oneDay: parseOneDay(oneDay) };
 }
 
 export function serializeAlarmPlan(plan: AlarmPlan): string {
-  return JSON.stringify({ enabled: plan.enabled, minutes: plan.minutes, mode: plan.mode, windowMin: plan.windowMin, days: plan.days, skip: plan.skip });
+  return JSON.stringify({ enabled: plan.enabled, minutes: plan.minutes, mode: plan.mode, windowMin: plan.windowMin, days: plan.days, skip: plan.skip, oneDay: plan.oneDay });
 }
 
 export function toggleDay(days: readonly number[], day: number): readonly number[] {
@@ -166,10 +182,10 @@ export interface AlarmWake {
 }
 
 /** The latest the band wakes you on its next ring (the end of a smart-wake window), or null when the alarm is off or does not ring within a day. */
-/** The wake overrides with the one ring the plan skips added; a skip wins over any other override for that date. */
+/** The wake overrides with the plan's one-day time and skipped ring added: a skip wins over a one-day time, and both win over any other override for that date. */
 export function planOverrides(plan: AlarmPlan, overrides: readonly WakeOverride[] = []): readonly WakeOverride[] {
-  if (plan.skip === null) return overrides;
-  return [...overrides.filter((o) => o.date !== plan.skip), { date: plan.skip, minutes: null }];
+  const own: readonly WakeOverride[] = [...(plan.skip === null ? [] : [{ date: plan.skip, minutes: null }]), ...(plan.oneDay === null || plan.oneDay.date === plan.skip ? [] : [plan.oneDay])];
+  return own.length === 0 ? overrides : [...overrides.filter((o) => own.every((mine) => mine.date !== o.date)), ...own];
 }
 
 /** The next ring still to come; a ring the band already gave early this morning counts as done. */
@@ -188,11 +204,46 @@ export function nextRing(plan: AlarmPlan, now: Date, overrides: readonly WakeOve
 /** When the skipped ring would have rung, while that is still to come; null when nothing is skipped any more. */
 export function activeSkip(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): number | null {
   if (plan.skip === null) return null;
-  const [year, month, day] = plan.skip.split('-').map(Number);
+  const at = wakeAtOn(plan.skip, plan.oneDay?.date === plan.skip ? plan.oneDay.minutes : usualMinutes(plan, plan.skip, overrides));
+  return at !== null && at > now.getTime() / 1000 ? at : null;
+}
+
+/** When the band would ring at these minutes on this date, in the phone's time zone. */
+export function wakeAtOn(date: string, minutes: number): number | null {
+  const [year, month, day] = date.split('-').map(Number);
   if (year === undefined || month === undefined || day === undefined) return null;
-  const minutes = overrides.find((o) => o.date === plan.skip)?.minutes ?? plan.minutes;
-  const at = Math.floor(new Date(year, month - 1, day, Math.floor(minutes / 60), minutes % 60, 0, 0).getTime() / 1000);
-  return at > now.getTime() / 1000 ? at : null;
+  return Math.floor(new Date(year, month - 1, day, Math.floor(minutes / 60), minutes % 60, 0, 0).getTime() / 1000);
+}
+
+/** The time that date has without the plan's one-day time. */
+export function usualMinutes(plan: AlarmPlan, date: string, overrides: readonly WakeOverride[] = []): number {
+  return overrides.find((o) => o.date === date)?.minutes ?? plan.minutes;
+}
+
+/** The plan with another time for one date; the date's usual time takes the one-day time away again. */
+export function withOneDayTime(plan: AlarmPlan, date: string, minutes: number, overrides: readonly WakeOverride[] = []): AlarmPlan {
+  return { ...plan, oneDay: minutes === usualMinutes(plan, date, overrides) ? null : { date, minutes } };
+}
+
+/** The ring with a one-day time, while it is still to come and not skipped. */
+export function activeOneDay(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): { wakeAt: number; usual: number } | null {
+  if (plan.oneDay === null || plan.oneDay.date === plan.skip) return null;
+  const wakeAt = wakeAtOn(plan.oneDay.date, plan.oneDay.minutes);
+  return wakeAt !== null && wakeAt > now.getTime() / 1000 ? { wakeAt, usual: usualMinutes(plan, plan.oneDay.date, overrides) } : null;
+}
+
+/** An early one-day ring already went off and that date's usual time is still to come: replacing the one-day time now would ring the same morning twice. */
+export function oneDayHolds(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): boolean {
+  if (plan.oneDay === null || plan.oneDay.date === plan.skip) return false;
+  const nowS = now.getTime() / 1000;
+  const changed = wakeAtOn(plan.oneDay.date, plan.oneDay.minutes);
+  const usual = wakeAtOn(plan.oneDay.date, usualMinutes(plan, plan.oneDay.date, overrides));
+  return changed !== null && usual !== null && changed <= nowS && usual > nowS;
+}
+
+/** Whether the band can still be set to ring at that moment. */
+export function canStillRing(wakeAt: number | null, now: Date): boolean {
+  return wakeAt !== null && wakeAt >= now.getTime() / 1000 + MIN_ALARM_LEAD_S;
 }
 
 /** The plan with its next ring skipped; the weekly days stay as they are. */
