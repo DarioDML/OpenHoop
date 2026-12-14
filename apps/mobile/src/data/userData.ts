@@ -8,6 +8,7 @@ import { defaultAutoSharePrefs, parseAutoSharePrefs, type AutoSharePrefs } from 
 
 import { parseEvent, type TrainingEvent } from './event';
 import { defaultLoadBuzzPrefs, type LoadBuzzPrefs, parseLoadBuzzPrefs } from './loadBuzz';
+import { defaultPhoneBuzzPrefs, parsePhoneBuzz, type PhoneBuzzPrefs } from './phoneBuzz';
 import { defaultPregnancyPrefs, parsePregnancyPrefs, type PregnancyPrefs } from './pregnancyPrefs';
 import { defaultStealthMode, parseStealthMode, type StealthMode } from './stealth';
 import { parseWeeklyPlan, type WeeklyPlan } from './weeklyPlan';
@@ -109,6 +110,7 @@ export interface UserData {
   stealthMode: StealthMode;
   hideRouteEnds: boolean;
   loadBuzz: LoadBuzzPrefs;
+  phoneBuzz: PhoneBuzzPrefs;
   wearLocation: WearLocation | null;
   theme: ThemePreference;
   stravaAutoShare: AutoSharePrefs;
@@ -157,6 +159,7 @@ export function defaultUserData(): UserData {
     stealthMode: defaultStealthMode(),
     hideRouteEnds: true,
     loadBuzz: defaultLoadBuzzPrefs(),
+    phoneBuzz: defaultPhoneBuzzPrefs(),
     wearLocation: null,
     theme: 'system',
     stravaAutoShare: defaultAutoSharePrefs(),
@@ -330,6 +333,7 @@ export function parseUserData(raw: string | null): UserData {
     stealthMode: parseStealthMode(parsed.stealthMode),
     hideRouteEnds: typeof parsed.hideRouteEnds === 'boolean' ? parsed.hideRouteEnds : base.hideRouteEnds,
     loadBuzz: parseLoadBuzzPrefs(parsed.loadBuzz),
+    phoneBuzz: parsePhoneBuzz(parsed.phoneBuzz),
     wearLocation: oneOf(parsed.wearLocation, WEAR_LOCATIONS),
     theme: oneOf(parsed.theme, THEME_PREFERENCES) ?? base.theme,
     stravaAutoShare: parseAutoSharePrefs(parsed.stravaAutoShare),
