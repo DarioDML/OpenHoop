@@ -72,6 +72,9 @@ async function run(ctx: Context): Promise<CommandResult> {
     if (report.sync.stoppedBy === 'locked') {
       ctx.log('The band is locked: it sent no history. Run `triage` for details, or `live --record` to record the standard heart rate.');
     }
+    if (report.sync.lockUninitialized) {
+      ctx.log('The band sent no history and says its lock state is not set up yet or timed out, so it is neither locked nor unlocked. Nothing was removed from it. Run `sync` again in a few minutes.');
+    }
     const firmware = `${hello.firmware.major}.${hello.firmware.minor}.${hello.firmware.patch}.${hello.firmware.build}`;
     await registerDevice(store, chosen, { firmware });
     return {
