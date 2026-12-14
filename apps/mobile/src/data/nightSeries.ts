@@ -1,4 +1,4 @@
-import { HRV_WINDOW_S, median, respiratoryWindows, rmssdSeries } from '@openhoop/analytics';
+import { CANDIDATE_ALGO, HRV_WINDOW_S, median, respiratoryWindows, rmssdSeries, rmssdSeriesV2 } from '@openhoop/analytics';
 import type { SampleRow } from '@openhoop/core';
 
 import { localTime } from './historySamples';
@@ -68,8 +68,9 @@ function bucketMeans(rows: readonly SampleRow[], fromS: number, toS: number, ste
   return out;
 }
 
-export function hrvSeriesOf(rows: readonly SampleRow[], fromS: number, toS: number): HrvPoint[] {
-  return rmssdSeries(historyBetween(rows, fromS, toS), HRV_WINDOW_S).map((p) => ({ t: p.t, ms: round(p.rmssd, 1) }));
+export function hrvSeriesOf(rows: readonly SampleRow[], fromS: number, toS: number, chosenAlgo?: string): HrvPoint[] {
+  const series = chosenAlgo === CANDIDATE_ALGO.hrvV1 ? rmssdSeries : rmssdSeriesV2;
+  return series(historyBetween(rows, fromS, toS), HRV_WINDOW_S).map((p) => ({ t: p.t, ms: round(p.rmssd, 1) }));
 }
 
 export function skinTempSeriesOf(rows: readonly SampleRow[], fromS: number, toS: number, stepS: number = NIGHT_STEP_S): SkinTempPoint[] {

@@ -177,8 +177,8 @@ describe('choose a calculation', () => {
     const hrvOption = actual.SLOTS.hrv.candidates[0]?.algo ?? '';
     const points = [{ inUse: 34, option: 36, reference: null }];
     await render(view({ calculation: { status: 'ready', metric: 'hrv', preview: { metric: 'hrv', inUseAlgo: ALGO.hrv, optionAlgo: hrvOption, points: points.map((p) => ({ ...p, day: day(39) })) } } }));
-    expect(within(screen.getByTestId(`calc-option-${hrvOption}`)).getByText('Stricter beat cleaning')).toBeTruthy();
-    expect(within(screen.getByTestId('calc-nights')).getByText('Standard 34 ms · Stricter beat cleaning 36 ms')).toBeTruthy();
+    expect(within(screen.getByTestId(`calc-option-${hrvOption}`)).getByText('Earlier beat cleaning')).toBeTruthy();
+    expect(within(screen.getByTestId('calc-nights')).getByText('Standard 34 ms · Earlier beat cleaning 36 ms')).toBeTruthy();
     SLOTS.hrv = saved;
   });
 

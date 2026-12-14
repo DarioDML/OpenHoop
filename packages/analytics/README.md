@@ -3,14 +3,14 @@
 Pure functions from samples to night values and scores. No storage, no clock, no randomness: the same input gives the same output.
 
 ```ts
-import { groupNights, nightlyHrv, sleepPeriods } from '@openhoop/analytics';
+import { groupNights, nightlyHrvV2, sleepPeriods } from '@openhoop/analytics';
 import type { Sample } from '@openhoop/analytics';
 
 export function lastHrv(samples: Sample[]): number | string {
   const night = groupNights(sleepPeriods(samples)).at(-1);
   if (night === undefined) return 'no sleep';
-  const hrv = nightlyHrv(samples, night);
-  return hrv.ok ? Math.round(hrv.value) : hrv.reason;
+  const hrv = nightlyHrvV2(samples, night);
+  return hrv.ok ? Math.round(hrv.value.rmssd) : hrv.reason;
 }
 ```
 

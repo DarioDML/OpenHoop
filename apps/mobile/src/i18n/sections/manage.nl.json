@@ -765,7 +765,7 @@
   "calc.current.line": "De berekening die OpenHoop gebruikt, tenzij je een andere kiest.",
   "calc.unnamed.name": "Andere berekening",
   "calc.unnamed.line": "Een andere manier om deze waarde te berekenen.",
-  "calc.hrv.rmssd5m@1.line": "Berekent HRV uit de tijd tussen je hartslagen, in stukken van 5 minuten slaap.",
+  "calc.hrv.rmssd5m@2.line": "Berekent HRV uit de tijd tussen je hartslagen, in stukken van 5 minuten slaap. Stukken waarin je bewoog of te weinig slagen duidelijk waren, tellen niet mee.",
   "calc.rhr.min5m@1.line": "Neemt het laagste gemiddelde over 5 minuten van je hartslag terwijl je slaapt.",
   "calc.resp.rsa@1.line": "Leest je ademhaling af uit het kleine ritme dat die in je hartslag achterlaat.",
   "calc.temp.night-mean@1.line": "Vergelijkt de huidtemperatuur van afgelopen nacht met het gemiddelde van je laatste 14 nachten.",

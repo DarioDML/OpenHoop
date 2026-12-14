@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { HRV_WINDOW_S, median, nightlyHrv, rmssdSeries, type Sample } from '../src';
+import { HRV_WINDOW_S, median, nightlyHrv, nightlyHrvV2, rmssdSeries, rmssdSeriesV2, type Sample } from '../src';
 import { beatSamples, lcg, nightOf, sample } from './helpers';
 
 const T0 = 1_700_000_000;
@@ -89,5 +89,35 @@ describe('rmssdSeries', () => {
     const samples = fixtureNight();
     const shuffled = [...samples.slice(3600), ...samples.slice(0, 3600), ...samples.slice(0, 600)];
     expect(rmssdSeries(shuffled, HRV_WINDOW_S)).toEqual(rmssdSeries(samples, HRV_WINDOW_S));
+  });
+});
+
+describe('rmssdSeriesV2', () => {
+  it('gives windows whose median equals the version 2 night within 1 ms, also with dropped and ectopic beats', () => {
+    for (const samples of [fixtureNight(), noisyNight()]) {
+      const night = nightlyHrvV2(samples, nightOf([[T0, (samples[samples.length - 1]?.t ?? T0)]]));
+      expect(night.ok).toBe(true);
+      if (!night.ok) return;
+      const series = rmssdSeriesV2(samples, HRV_WINDOW_S);
+      expect(series.length).toBeGreaterThan(20);
+      expect(Math.abs((median(series.map((p) => p.rmssd)) ?? 0) - night.value.rmssd)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('leaves out a window with three restless seconds and one with too few clean beats', () => {
+    const rr = (_t: number, i: number): number => (i % 2 === 0 ? 1020 : 980);
+    let beat = 0;
+    const still = beatSamples({ start: T0, seconds: 900, rr }).map((s) => ({ ...s, motionG: s.t >= T0 + 300 && s.t < T0 + 303 ? 0.1 : 0.002 }));
+    const sparse = beatSamples({ start: T0 + 900, seconds: 300, rr, keep: () => beat++ % 2 === 0 });
+    const series = rmssdSeriesV2([...still, ...sparse], HRV_WINDOW_S);
+    expect(series.map((p) => p.t)).toEqual([T0, T0 + 600]);
+    expect(series[0]?.rmssd).toBeCloseTo(40, 6);
+  });
+
+  it('returns nothing without beats, without samples, or for a window that is not positive', () => {
+    const quiet = Array.from({ length: 3600 }, (_, i) => sample(T0 + i, { hr: 55, state: 'SLEEP' }));
+    expect(rmssdSeriesV2(quiet, HRV_WINDOW_S)).toEqual([]);
+    expect(rmssdSeriesV2([], HRV_WINDOW_S)).toEqual([]);
+    expect(rmssdSeriesV2(fixtureNight(), 0)).toEqual([]);
   });
 });

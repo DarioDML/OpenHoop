@@ -90,10 +90,10 @@ export function rmssdSeries(samples: readonly Sample[], windowS: number): RmssdP
 
 export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
   const guard = nightGuard(samples, night);
-  if (guard !== null) return fail(guard, ALGO.hrv);
+  if (guard !== null) return fail(guard, CANDIDATE_ALGO.hrvV1);
   const slices = periodSlices(sortedUnique(samples), night);
-  if (slices.every((s) => s.length === 0)) return fail('no-data', ALGO.hrv);
-  if (!slices.some((s) => s.some((x) => x.rr.length > 0))) return fail('missing-signal', ALGO.hrv);
+  if (slices.every((s) => s.length === 0)) return fail('no-data', CANDIDATE_ALGO.hrvV1);
+  if (!slices.some((s) => s.some((x) => x.rr.length > 0))) return fail('missing-signal', CANDIDATE_ALGO.hrvV1);
 
   const values: number[] = [];
   const tiles: Sample[][] = [];
@@ -130,8 +130,8 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
   });
 
   const value = median(values);
-  if (values.length < HRV_MIN_WINDOWS || value === null || noisyBeatTiming(tiles)) return fail('low-coverage', ALGO.hrv);
-  return succeed(value, covered.seconds() / nightSeconds(night), ALGO.hrv);
+  if (values.length < HRV_MIN_WINDOWS || value === null || noisyBeatTiming(tiles)) return fail('low-coverage', CANDIDATE_ALGO.hrvV1);
+  return succeed(value, covered.seconds() / nightSeconds(night), CANDIDATE_ALGO.hrvV1);
 }
 
 export function nightlyHrvV1WithShare(samples: Sample[], night: Night): Outcome<HrvNight> {
@@ -142,8 +142,66 @@ export function nightlyHrvV1WithShare(samples: Sample[], night: Night): Outcome<
   return succeed({ rmssd: v1.value, rejectedShare: stepRejectedShare(rr) }, v1.coverage, v1.algo);
 }
 
+interface CleanedBeats {
+  rr: number[];
+  firstBeat: Int32Array;
+  restless: Int32Array;
+  accepted: boolean[];
+  acceptedMs: Float64Array;
+  kept: number;
+  total: number;
+}
+
+function cleanedBeats(slice: readonly Sample[]): CleanedBeats {
+  const n = slice.length;
+  const rr: number[] = [];
+  const firstBeat = new Int32Array(n + 1);
+  const restless = new Int32Array(n + 1);
+  const restlessG = restlessThreshold(slice, 0, n);
+  for (let i = 0; i < n; i++) {
+    const s = slice[i];
+    firstBeat[i] = rr.length;
+    for (const x of s?.rr ?? []) rr.push(x);
+    const motion = s?.motionG ?? null;
+    restless[i + 1] = (restless[i] ?? 0) + (motion !== null && motion > restlessG ? 1 : 0);
+  }
+  firstBeat[n] = rr.length;
+  const { accepted, kept, total } = cleanRrRelative(rr);
+  const acceptedMs = new Float64Array(rr.length + 1);
+  for (let b = 0; b < rr.length; b++) acceptedMs[b + 1] = (acceptedMs[b] ?? 0) + (accepted[b] === true ? (rr[b] ?? 0) : 0);
+  return { rr, firstBeat, restless, accepted, acceptedMs, kept, total };
+}
+
+function cleanedWindowRmssd(beats: CleanedBeats, lo: number, hi: number, minAcceptedMs: number): number | null {
+  if ((beats.restless[hi] ?? 0) - (beats.restless[lo] ?? 0) >= RESTLESS_MIN_S) return null;
+  const from = beats.firstBeat[lo] ?? 0;
+  const to = beats.firstBeat[hi] ?? 0;
+  if ((beats.acceptedMs[to] ?? 0) - (beats.acceptedMs[from] ?? 0) < minAcceptedMs) return null;
+  return rmssdAccepted(beats.rr, beats.accepted, from, to);
+}
+
+export function rmssdSeriesV2(samples: readonly Sample[], windowS: number): RmssdPoint[] {
+  if (!(windowS > 0)) return [];
+  const sorted = sortedUnique(samples);
+  const origin = sorted[0]?.t;
+  if (origin === undefined) return [];
+  const beats = cleanedBeats(sorted);
+  const minAcceptedMs = HRV_V2_MIN_BEAT_FRACTION * windowS * 1000;
+  const out: RmssdPoint[] = [];
+  let lo = 0;
+  while (lo < sorted.length) {
+    const start = origin + Math.floor(((sorted[lo]?.t ?? origin) - origin) / windowS) * windowS;
+    let hi = lo;
+    while (hi < sorted.length && (sorted[hi]?.t ?? Infinity) < start + windowS) hi++;
+    const value = cleanedWindowRmssd(beats, lo, hi, minAcceptedMs);
+    if (value !== null) out.push({ t: start, rmssd: value });
+    lo = hi;
+  }
+  return out;
+}
+
 export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: number = HRV_V2_MIN_BEAT_FRACTION): Outcome<HrvNight> {
-  const algo = CANDIDATE_ALGO.hrv;
+  const algo = ALGO.hrv;
   const guard = nightGuard(samples, night);
   if (guard !== null) return fail(guard, algo);
   const slices = periodSlices(sortedUnique(samples), night);
@@ -159,23 +217,9 @@ export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: n
   night.periods.forEach((period, p) => {
     const slice = slices[p] ?? [];
     const n = slice.length;
-    const rr: number[] = [];
-    const firstBeat = new Int32Array(n + 1);
-    const restless = new Int32Array(n + 1);
-    const restlessG = restlessThreshold(slice, 0, n);
-    for (let i = 0; i < n; i++) {
-      const s = slice[i];
-      firstBeat[i] = rr.length;
-      for (const x of s?.rr ?? []) rr.push(x);
-      const motion = s?.motionG ?? null;
-      restless[i + 1] = (restless[i] ?? 0) + (motion !== null && motion > restlessG ? 1 : 0);
-    }
-    firstBeat[n] = rr.length;
-    const { accepted, kept: periodKept, total: periodTotal } = cleanRrRelative(rr);
-    kept += periodKept;
-    total += periodTotal;
-    const acceptedMs = new Float64Array(rr.length + 1);
-    for (let b = 0; b < rr.length; b++) acceptedMs[b + 1] = (acceptedMs[b] ?? 0) + (accepted[b] === true ? (rr[b] ?? 0) : 0);
+    const beats = cleanedBeats(slice);
+    kept += beats.kept;
+    total += beats.total;
 
     let lo = 0;
     let hi = 0;
@@ -184,11 +228,7 @@ export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: n
       while (lo < n && (slice[lo]?.t ?? Infinity) < start) lo++;
       if (hi < lo) hi = lo;
       while (hi < n && (slice[hi]?.t ?? Infinity) < end) hi++;
-      if ((restless[hi] ?? 0) - (restless[lo] ?? 0) >= RESTLESS_MIN_S) continue;
-      const from = firstBeat[lo] ?? 0;
-      const to = firstBeat[hi] ?? 0;
-      if ((acceptedMs[to] ?? 0) - (acceptedMs[from] ?? 0) < minAcceptedMs) continue;
-      const v = rmssdAccepted(rr, accepted, from, to);
+      const v = cleanedWindowRmssd(beats, lo, hi, minAcceptedMs);
       if (v === null) continue;
       values.push(v);
       if ((start - period.onset) % BEAT_TIMING_TILE_S === 0) tiles.push(slice.slice(lo, hi));

@@ -136,7 +136,7 @@ describe('Method and raw data', () => {
     mockParams = { vital: 'hrv' };
     await render(withAppData(<VitalScreen />, 'en', series));
     await openMade();
-    expect(screen.getByTestId('method-calculation')).toHaveTextContent(translate('en', 'calc.hrv.rmssd5m@1.line'), { exact: false });
+    expect(screen.getByTestId('method-calculation')).toHaveTextContent(translate('en', 'calc.hrv.rmssd5m@2.line'), { exact: false });
     expect(screen.getByTestId('made-left')).toBeTruthy();
     await act(async () => fireEvent.press(screen.getByTestId('about-calculation-change')));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/settings/calculation', params: { metric: 'hrv' } });
@@ -284,15 +284,19 @@ describe('Dutch at 360 dp', () => {
 });
 
 describe('review fixes', () => {
-  it('labels the curve when the nightly value uses the stricter HRV calculation', async () => {
+  it('draws the HRV curve again when another HRV calculation is chosen, without a note', async () => {
     mockParams = { vital: 'hrv' };
-    await render(withAppData(<VitalScreen />, 'en', { ...series, algoChoices: { hrv: CANDIDATE_ALGO.hrv } }));
-    await waitFor(() => expect(screen.getByTestId('night-curve-note')).toHaveTextContent(translate('en', 'vital.curve.otherCalc')));
+    const hrvSeries = jest.fn(async () => curve(50).map((p) => ({ t: p.t, ms: p.value })));
+    const view = await render(withAppData(<VitalScreen />, 'en', { ...series, hrvSeries }));
+    await waitFor(() => expect(measured(chart('night-curve-chart'))).toBeGreaterThan(0));
+    const before = hrvSeries.mock.calls.length;
+    await view.rerender(withAppData(<VitalScreen />, 'en', { ...series, hrvSeries, algoChoices: { hrv: CANDIDATE_ALGO.hrvV1 } }));
+    await waitFor(() => expect(hrvSeries.mock.calls.length).toBe(before + 1));
     await openMade();
-    expect(within(screen.getByTestId('about-made')).getByText(translate('en', 'vital.curve.otherCalc'))).toBeTruthy();
+    expect(within(screen.getByTestId('about-made')).queryByText(translate('en', 'vital.curve.otherCalc'))).toBeNull();
   });
 
-  it('labels the respiratory curve the same way, and says nothing with the standard calculation', async () => {
+  it('labels the respiratory curve when the nightly value uses another calculation, and says nothing with the standard calculation', async () => {
     mockParams = { vital: 'respiratory-rate' };
     const view = await render(withAppData(<VitalScreen />, 'nl', { ...series, algoChoices: { respiratory: CANDIDATE_ALGO.respiratory } }));
     await waitFor(() => expect(screen.getByTestId('night-curve-note')).toHaveTextContent(translate('nl', 'vital.curve.otherCalc')));
@@ -424,8 +428,8 @@ describe('review fixes', () => {
 
 describe('round 2 polish', () => {
   it('shows the calculation note only on Day with a curve drawn', async () => {
-    mockParams = { vital: 'hrv' };
-    const view = await render(withAppData(<VitalScreen />, 'en', { ...series, algoChoices: { hrv: CANDIDATE_ALGO.hrv } }));
+    mockParams = { vital: 'respiratory-rate' };
+    const view = await render(withAppData(<VitalScreen />, 'en', { ...series, algoChoices: { respiratory: CANDIDATE_ALGO.respiratory } }));
     await waitFor(() => expect(screen.getByTestId('night-curve-note')).toBeTruthy());
     await openMade();
     expect(within(screen.getByTestId('about-made')).getByText(translate('en', 'vital.curve.otherCalc'))).toBeTruthy();
@@ -434,7 +438,7 @@ describe('round 2 polish', () => {
     await openMade();
     expect(within(screen.getByTestId('about-made')).queryByText(translate('en', 'vital.curve.otherCalc'))).toBeNull();
     await view.unmount();
-    await render(withAppData(<VitalScreen />, 'en', { ...series, days: [], algoChoices: { hrv: CANDIDATE_ALGO.hrv } }));
+    await render(withAppData(<VitalScreen />, 'en', { ...series, days: [], algoChoices: { respiratory: CANDIDATE_ALGO.respiratory } }));
     expect(screen.queryByTestId('night-curve-note')).toBeNull();
     await openMade();
     expect(within(screen.getByTestId('about-made')).queryByText(translate('en', 'vital.curve.otherCalc'))).toBeNull();

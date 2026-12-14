@@ -14,6 +14,10 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 - **A lock state that is not set up yet:** when the band says its lock state is not initialised, OpenHoop says exactly that, instead of calling the band locked or unlocked.
 - **Battery temperature:** Band → Diagnostics shows the ambient temperature and the battery cell temperature, from the last battery report. Which sensor is which has not been checked on a real band yet.
 
+### Better numbers
+
+- **HRV from cleaner beats:** OpenHoop now leaves out heartbeats that do not fit the ones around them, and stretches of the night where you moved. Against a chest ECG, in 23 people with two wrist devices, this was clearly closer when the wrist signal was poor and about the same when it was good. Your HRV can shift a little, and Readiness with it, also for past nights, which are worked out again once after the update. A night with too few clean beats now shows no HRV instead of a number that could be too high. The HRV curve of a night uses the same cleaning. Want the old way back? Choose "Earlier beat cleaning" under You → Accuracy and methods → Calculation per metric.
+
 ### Fixes
 
 - **Smart wake asks the band for frequent syncs in the right way:** before, the request lacked the period and the duration, which the band needs to accept it. Smart wake now asks for a sync every 5 minutes for at most 2 hours. Checked on an MG band; if a band refuses, smart wake works as before.
