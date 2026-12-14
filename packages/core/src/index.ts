@@ -13,6 +13,7 @@ export * from './live';
 export * from './deviceInfo';
 export * from './config';
 export * from './bandActions';
+export * from './phoneBuzz';
 export * from './alarm';
 export * from './ecg';
 export * from './signals';

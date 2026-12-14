@@ -9,4 +9,5 @@ export * from './batteryPack';
 export * from './bandEvents';
 export * from './decode';
 export * from './encode';
+export * from './positions';
 export * from './requests';
