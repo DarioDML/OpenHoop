@@ -82,6 +82,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Your settings and what the app knows about your band as one small file, on its own or inside a CSV, JSON or full export; choose it on another phone, see what would change and apply it. Settings on the band itself are only compared, never written
 - Export of the whole database and one CSV file per table; import of the official app's export for comparison
 - Your days as one JSON file, straight from the phone or from a computer, [for your own AI assistant](ai-assistant.md)
+- Phone buzzes on the band (Android, off by default): calls, phone alarms and timers, and the apps you pick buzz the band; a double tap stops it. Needs a small add-on that OpenHoop installs for you. See [Phone buzzes](phone-buzz.md)
 - Home-screen widgets on Android and iPhone: the scores, and small single widgets for band battery, Stress and steps
 - Stealth mode: hide the scores you pick (Readiness, Sleep score, Load, Stress) on Today, in briefs, on score pages, on widgets, in the coach and in the morning digest; recording and storage carry on. Measurements (HRV, resting heart rate) and the Band and Steps widgets stay visible. Its own settings page; one tap from an Android quick settings tile, an app-icon long-press shortcut, or an iPhone home-screen quick action. Score pages offer "Show it this once"
 
@@ -97,6 +98,7 @@ English and Dutch.
 - **A forgotten passphrase cannot be recovered.** A restore replaces what is on the phone, and days synced after the copy was made are lost.
 - **Android never backs OpenHoop up by itself**, and leaves it out of a transfer to a new phone. Move phones with a copy.
 - **iPhone** is checked on simulated iPhones with a simulated band. First tests on a real iPhone are under way.
+- **Phone buzzes are Android only**, and Google Play Protect can block the add-on in some countries. OpenHoop itself keeps working without it.
 - **No store.** You install the app yourself; with a free Apple ID the iPhone app has to be signed again every 7 days.
 - Scores with constants fitted on one wearer, and sleep stages validated on another watch: see [Metrics](metrics.md).
 - Not a medical device.

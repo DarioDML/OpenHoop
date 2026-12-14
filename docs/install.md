@@ -1,10 +1,11 @@
 # Install
 
-OpenHoop is not in the Play Store or the App Store. You install it yourself from the [releases page](https://github.com/DarioDML/OpenHoop/releases). Each version has two files:
+OpenHoop is not in the Play Store or the App Store. You install it yourself from the [releases page](https://github.com/DarioDML/OpenHoop/releases). Each version has these files:
 
 | File | For |
 | --- | --- |
 | `OpenHoop-android.apk` | Android 8.0 or later |
+| `OpenHoop-Buzz-android.apk` | Optional add-on for [phone buzzes](phone-buzz.md) on Android. OpenHoop installs it for you when you switch that on |
 | `OpenHoop-ios-unsigned.ipa` | iPhone with iOS 16.4 or later |
 
 The app needs no account and sends nothing unless you switch on a network feature; everything stays on your phone. No band yet, or just looking around? Choose the **demo band** in the app: it acts as if a band were connected.
