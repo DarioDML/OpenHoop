@@ -13,7 +13,9 @@ private const val TYPE_AT = 8
 private const val SEQUENCE_AT = 9
 private const val COMMAND_AT = 10
 private const val ORIGIN_AT = 11
+private const val RESULT_AT = 12
 private const val COMMAND_REPLY = 36
+private const val SUCCESS = 1
 private const val EVENT = 48
 
 internal interface BandLink {
@@ -141,10 +143,12 @@ internal class Buzzer(private val newLink: () -> BandLink, private val now: () -
     return true
   }
 
+  /** The band first sends a "pending" reply full of zeros, which would read as off the wrist. */
   private fun isHelloReply(message: ByteArray, settings: BuzzSettings): Boolean =
     message.byteAt(TYPE_AT) == COMMAND_REPLY &&
       message.byteAt(COMMAND_AT) == settings.hello.byteAt(COMMAND_AT) &&
-      message.byteAt(ORIGIN_AT) == settings.hello.byteAt(SEQUENCE_AT)
+      message.byteAt(ORIGIN_AT) == settings.hello.byteAt(SEQUENCE_AT) &&
+      message.byteAt(RESULT_AT) == SUCCESS
 
   private fun isDoubleTap(message: ByteArray?, settings: BuzzSettings): Boolean =
     message != null && message.byteAt(TYPE_AT) == EVENT && message.byteAt(settings.eventAt) == settings.doubleTap

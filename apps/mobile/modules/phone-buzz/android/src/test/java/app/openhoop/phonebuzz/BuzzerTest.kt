@@ -30,10 +30,14 @@ private val SETTINGS = BuzzSettings(
   doubleTap = 14,
 )
 
-private fun helloReply(wrist: Int) = ByteArray(24).also {
+private const val SUCCESS = 1
+private const val PENDING = 2
+
+private fun helloReply(wrist: Int, result: Int = SUCCESS) = ByteArray(24).also {
   it[8] = 36
   it[10] = HELLO_COMMAND.toByte()
   it[11] = 0xf0.toByte()
+  it[12] = result.toByte()
   it[WRIST_AT] = wrist.toByte()
 }
 
@@ -52,7 +56,7 @@ private class FakeLink(private val wrist: Int? = 1, private val opens: Boolean =
   var accepts = true
   var comesBack = true
   var onReopen: () -> Unit = {}
-  private var reply: ByteArray? = null
+  private val replies = ArrayDeque<ByteArray>()
 
   override fun open(timeoutMs: Long): Boolean {
     opened += 1
@@ -72,13 +76,14 @@ private class FakeLink(private val wrist: Int? = 1, private val opens: Boolean =
       SETTINGS.stop -> "stop"
       else -> "?"
     }
-    if (name == "hello" && !silentAboutWrist) reply = wrist?.let(::helloReply)
+    // The band first says it is working on it, with nothing but zeros where the answer comes.
+    if (name == "hello" && !silentAboutWrist && wrist != null) replies += listOf(helloReply(0, PENDING), helloReply(wrist))
     written += now to name
     return true
   }
 
   override fun next(timeoutMs: Long): ByteArray? {
-    reply?.let { reply = null; return it }
+    replies.removeFirstOrNull()?.let { return it }
     val due = events.keys.filter { it <= now + timeoutMs }.minOrNull()
     if (due != null) {
       now = maxOf(now, due)
