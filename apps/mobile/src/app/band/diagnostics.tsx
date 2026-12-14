@@ -88,6 +88,7 @@ export default function BandDiagnosticsScreen() {
         : t('bandPage.diag.certValue', { days: Math.floor(certRemainingS / 86400), seconds: certRemainingS });
   const hello = device.hello ?? null;
   const helloAbsent = hello === null ? t(missingBacklog(device)) : t('bandPage.diag.helloUnsupported');
+  const pcbaText = hello?.pcbaId == null ? helloAbsent : hello.pcbaId === 0 ? t('bandPage.diag.pcbaEmpty') : String(hello.pcbaId);
   const reported = (value: boolean | null | undefined, yes: TranslationKey, no: TranslationKey): string => (value == null ? helloAbsent : t(value ? yes : no));
   const backlogText =
     device.backlogPages == null
@@ -159,7 +160,7 @@ export default function BandDiagnosticsScreen() {
         <KeyValueRow testID="hello-charging" label={t('device.status.charging')} value={reported(hello?.charging, 'device.status.chargingYes', 'device.status.chargingNo')} />
         <KeyValueRow testID="hello-broadcast" label={t('device.broadcast')} value={reported(hello?.hrBroadcast, 'bandConfig.on', 'bandConfig.off')} />
         <KeyValueRow testID="hello-sigproc" label={t('dev.version.signal')} value={hello?.sigprocVersion ?? helloAbsent} />
-        <KeyValueRow testID="hello-pcba" label={t('bandPage.diag.pcbaId')} value={hello?.pcbaId == null ? helloAbsent : String(hello.pcbaId)} />
+        <KeyValueRow testID="hello-pcba" label={t('bandPage.diag.pcbaId')} value={pcbaText} />
       </ListGroup>
       {hello === null ? null : (
         <AppText variant="caption" muted testID="hello-read">

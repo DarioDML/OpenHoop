@@ -198,6 +198,14 @@ describe('Band diagnostics', () => {
     expect(screen.getByTestId('hello-read')).toHaveTextContent('Read 2 min ago');
   });
 
+  it('says that the band left its circuit board number empty instead of showing 0', async () => {
+    const base = fixtureAppData();
+    const hello = { at: NOW_S, onWrist: true, charging: false, hrBroadcast: true, sigprocVersion: '12.0.6', pcbaId: 0 };
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: { ...base.device, hello } }));
+    expect(within(screen.getByTestId('hello-pcba')).getByText('Not filled in')).toBeTruthy();
+    expect(within(screen.getByTestId('hello-pcba')).queryByText('0')).toBeNull();
+  });
+
   it('gives the reason when the band reported nothing about itself', async () => {
     const base = fixtureAppData();
     const hello = { at: NOW_S, onWrist: null, charging: null, hrBroadcast: null, sigprocVersion: null, pcbaId: null };

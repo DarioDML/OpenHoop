@@ -10,7 +10,7 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 
 - **Another alarm time for one day:** the alarm screen has "Change only tomorrow at 07:00" (with the real day and time) under the alarm status. Pick another time for that one ring; the weekly time and days stay as they are, and "Back to 07:00" takes it away again. Tonight's bedtime and a wind-down reminder follow the new time. Before, you could only skip that ring or change the time for every day.
 
-- **More of what the band says about itself:** Band → Diagnostics has a new section with whether the band is on your wrist and charging, whether it broadcasts your heart rate, its signal processing version and its circuit board number. The Broadcast heart rate switch on the Band page now follows what the band reports when it connects. Checked on an MG band; what the circuit board number means is not known.
+- **More of what the band says about itself:** Band → Diagnostics has a new section with whether the band is on your wrist and charging, whether it broadcasts your heart rate, its signal processing version and its circuit board number. The Broadcast heart rate switch on the Band page now follows what the band reports when it connects. Checked on an MG band, which left its circuit board number empty.
 - **A lock state that is not set up yet:** when the band says its lock state is not initialised, OpenHoop says exactly that, instead of calling the band locked or unlocked.
 - **Battery temperature:** Band → Diagnostics shows the ambient temperature and the battery cell temperature, from the last battery report. Which sensor is which has not been checked on a real band yet.
 
