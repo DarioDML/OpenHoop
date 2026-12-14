@@ -188,6 +188,30 @@ describe('raw stream manager', () => {
     expect(parseFlags(h.settings.get(FLAGS_KEY) ?? null).band).toBe(false);
   });
 
+  it('a recording the band still runs is replaced by a new one of full length', async () => {
+    const first = setup();
+    expect(await first.manager.setBandRecording(true)).toBe(true);
+    await first.drop();
+    const h = setup({}, new Map(), first.band);
+    expect(await h.manager.setBandRecording(true)).toBe(true);
+    expect(h.reports).toEqual([]);
+    expect(h.band.rawSessionBodies.map((b) => b[0])).toEqual([2, 2, 1, 2]);
+    expect(parseFlags(h.settings.get(FLAGS_KEY) ?? null).band).toBe(true);
+    await h.manager.setBandRecording(false);
+    expect(h.band.rawSessionBodies.at(-1)).toEqual(Uint8Array.of(1));
+    expect(parseFlags(h.settings.get(FLAGS_KEY) ?? null).band).toBe(false);
+  });
+
+  it('a recording the band will not stop counts as refused', async () => {
+    const first = setup({ rawRefuse: [82] });
+    expect(await first.manager.setBandRecording(true)).toBe(true);
+    await first.drop();
+    const h = setup({}, new Map(), first.band);
+    expect(await h.manager.setBandRecording(true)).toBe(false);
+    expect(h.reports.some((e) => e instanceof RawStreamError)).toBe(true);
+    expect(h.manager.bandRequested()).toBe(false);
+  });
+
   it('stopping one kind keeps the other stream of the same owner', async () => {
     const h = setup();
     await h.manager.start('developer', ['imu', 'optical']);

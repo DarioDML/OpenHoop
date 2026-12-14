@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { RawStreamError, Session, StreamCollector, isLiveSignal, startBandRecording, stopBandRecording, switchStreams } from '@openhoop/core';
+import { CommandFailedError, RawStreamError, Session, StreamCollector, isLiveSignal, startBandRecording, stopBandRecording, switchStreams } from '@openhoop/core';
 import type { LiveImuSecond, LiveOpticalSecond } from '@openhoop/core';
-import { Command, encodeImu } from '@openhoop/protocol';
+import { Command, encodeImu, fromHex } from '@openhoop/protocol';
 import { SimBand } from '../src/index';
 import type { SimOptions } from '../src/index';
 
@@ -76,12 +76,45 @@ describe('raw streams on the simulated band', () => {
 
   it('startBandRecording sends [02][u32] and stopBandRecording [01]', async () => {
     const { band, session } = await openBand();
-    await startBandRecording(session, 10_800_000);
+    expect(await startBandRecording(session, 10_800_000)).toEqual({ alreadyRunning: false, durationMs: 10_800_000 });
     await stopBandRecording(session);
     expect(band.rawSessionBodies.map((b) => [...b])).toEqual([
       [2, 0x80, 0xcb, 0xa4, 0],
       [1],
     ]);
+    await session.close();
+  });
+
+  it('reports the time left when the band is already recording', async () => {
+    let nowS = NOW_S;
+    const { session } = await openBand({ now: () => nowS });
+    await startBandRecording(session, 10_800_000);
+    nowS += 600;
+    expect(await startBandRecording(session, 10_800_000)).toEqual({ alreadyRunning: true, durationMs: 10_200_000 });
+    await stopBandRecording(session);
+    expect(await startBandRecording(session, 60_000)).toEqual({ alreadyRunning: false, durationMs: 60_000 });
+    nowS += 61;
+    expect(await startBandRecording(session, 60_000)).toEqual({ alreadyRunning: false, durationMs: 60_000 });
+    await session.close();
+  });
+
+  it('answers a start with [revision][duration u32], a day for revision 1', async () => {
+    const { session } = await openBand();
+    const reply = await session.send(Command.START_RAW_DATA, Uint8Array.of(1), { confirmWrite: true });
+    expect([...reply.body.subarray(0, 5)]).toEqual([1, 0x00, 0x5c, 0x26, 0x05]);
+    await session.close();
+  });
+
+  it.each(['', '0209000000', '02015c2605', '03005c2605'])('refuses the start body "%s"', async (hex) => {
+    const { session } = await openBand();
+    await expect(session.send(Command.START_RAW_DATA, fromHex(hex), { confirmWrite: true })).rejects.toBeInstanceOf(CommandFailedError);
+    expect((await startBandRecording(session, 60_000)).alreadyRunning).toBe(false);
+    await session.close();
+  });
+
+  it('still throws when the band refuses to record', async () => {
+    const { session } = await openBand({ rawRefuse: [Command.START_RAW_DATA] });
+    await expect(startBandRecording(session, 60_000)).rejects.toBeInstanceOf(RawStreamError);
     await session.close();
   });
 

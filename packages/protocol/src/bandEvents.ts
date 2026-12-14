@@ -44,8 +44,8 @@ export interface FuelGauge {
   kind: 'fuelGauge';
   currentMa: number;
   averageCurrentMa: number;
-  tempC: number;
-  secondTempC: number;
+  ambientTempC: number;
+  cellTempC: number;
   remainingMah: number;
 }
 
@@ -133,8 +133,8 @@ export function decodeEventDetail(event: number, payload: Uint8Array): EventDeta
         kind: 'fuelGauge',
         currentMa: hundredths(read('current_ma')),
         averageCurrentMa: hundredths(read('average_current_ma')),
-        tempC: hundredths(read('temp_c')),
-        secondTempC: hundredths(read('second_temp_c')),
+        ambientTempC: hundredths(read('ambient_temp_c')),
+        cellTempC: hundredths(read('cell_temp_c')),
         remainingMah: hundredths(read('remaining_mah')),
       };
     }

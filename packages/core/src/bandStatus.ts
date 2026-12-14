@@ -16,6 +16,7 @@ export interface BandStatus {
     signalProcessingVersion: string | null;
   };
   battery: BatteryHealth | null;
+  batteryTemps: { ambientC: number; cellC: number; at: number } | null;
 }
 
 const CHARGING_ON = 7;
@@ -24,6 +25,7 @@ const BOOT = 15;
 const BOOT_DEVICE_INFO = 61;
 const BOOT_COUNTER = 62;
 const CHARGER_REPORT = 110;
+const FUEL_GAUGE = 63;
 const REBOOT_REASON = 112;
 const CHARGER_STATUS = 117;
 const RECENT = 20;
@@ -44,6 +46,14 @@ async function newestDetail(store: Store, deviceId: number, event: number): Prom
   for (const row of await store.latestEventsOf(deviceId, [event], RECENT)) {
     const detail = detailOf(row);
     if (detail !== null) return detail;
+  }
+  return null;
+}
+
+async function newestBatteryTemps(store: Store, deviceId: number): Promise<BandStatus['batteryTemps']> {
+  for (const row of await store.latestEventsOf(deviceId, [FUEL_GAUGE], RECENT)) {
+    const detail = detailOf(row);
+    if (detail?.kind === 'fuelGauge') return { ambientC: detail.ambientTempC, cellC: detail.cellTempC, at: row.t };
   }
   return null;
 }
@@ -76,6 +86,7 @@ export async function latestBandStatus(store: Store, deviceId: number): Promise<
       signalProcessingVersion: version === null ? null : `${version.major}.${version.minor}.${version.patch}`,
     },
     battery: await latestBatteryHealth(store, deviceId),
+    batteryTemps: await newestBatteryTemps(store, deviceId),
   };
 }
 

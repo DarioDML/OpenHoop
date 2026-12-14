@@ -8,6 +8,7 @@ import { countKey, type TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatAgo, formatClock } from '@/lib/format';
+import { formatTemperature } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { missingBacklog, missingBandValue } from '@/ui/band/missing';
 import { SelfTestSection } from '@/ui/band/SelfTestSection';
@@ -53,7 +54,7 @@ function ConsoleLog({ lines }: { lines: readonly ConsoleLineView[] | null }) {
 type SyncRead = { state: 'loading' } | { state: 'ready'; sync: SyncDiagnostics } | { state: 'failed' };
 
 export default function BandDiagnosticsScreen() {
-  const { t } = useT();
+  const { t, language } = useT();
   const { colors } = useTheme();
   const { device, days, settings, updateSettings, consoleLines, syncDiagnostics } = useAppData();
   const [lines, setLines] = useState<ConsoleLineView[] | null>(null);
@@ -62,6 +63,12 @@ export default function BandDiagnosticsScreen() {
   const notKnown = t('bandPage.diag.notKnown');
   const nowS = Math.floor(Date.now() / 1000);
   const boot = device.band?.boot ?? null;
+  const temps = device.band?.batteryTemps ?? null;
+  const temperature = (celsius: number | undefined): string => {
+    if (celsius === undefined) return missing;
+    const { value, unit } = formatTemperature(celsius, settings.units, language);
+    return `${value} ${unit}`;
+  };
   const helloMissing = device.lockDetail?.helloSupported === false ? t('bandPage.diag.helloUnsupported') : missing;
   const helloLocked = device.lockDetail?.helloLocked ?? null;
   const lockUninitialized = device.lockDetail?.lockUninitialized === true;
@@ -157,6 +164,20 @@ export default function BandDiagnosticsScreen() {
       {hello === null ? null : (
         <AppText variant="caption" muted testID="hello-read">
           {t('bandPage.diag.helloRead', { ago: formatAgo(t, nowS, hello.at) })}
+        </AppText>
+      )}
+
+      <CapHeader title={t('bandPage.diag.tempSection')} />
+      <AppText variant="caption" muted>
+        {t('bandPage.diag.tempSectionBody')}
+      </AppText>
+      <ListGroup>
+        <KeyValueRow testID="battery-temp-ambient" label={t('bandPage.diag.tempAmbient')} value={temperature(temps?.ambientC)} />
+        <KeyValueRow testID="battery-temp-cell" label={t('bandPage.diag.tempCell')} value={temperature(temps?.cellC)} />
+      </ListGroup>
+      {temps === null ? null : (
+        <AppText variant="caption" muted testID="battery-temp-read">
+          {t('bandPage.diag.tempRead', { ago: formatAgo(t, nowS, temps.at) })}
         </AppText>
       )}
 

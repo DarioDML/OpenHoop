@@ -56,6 +56,21 @@ describe('Band diagnostics', () => {
     expect(consoleLines).toHaveBeenCalledWith(expect.any(Number));
   });
 
+  it.each([
+    ['en', 'Ambient temperature', 'Battery cell temperature', '25.0 °C', '33.4 °C'],
+    ['nl', 'Omgevingstemperatuur', 'Temperatuur batterijcel', '25,0 °C', '33,4 °C'],
+  ] as const)('tells the two battery temperatures apart (%s)', async (language, ambient, cell, ambientValue, cellValue) => {
+    const base = fixtureAppData().device;
+    const boot = { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null };
+    const device = { ...base, band: { wear: null, charging: null, boot, battery: null, batteryTemps: { ambientC: 25, cellC: 33.4, at: NOW_S - 600 } } };
+    await render(withAppData(<BandDiagnosticsScreen />, language, { device }));
+    expect(within(screen.getByTestId('battery-temp-ambient')).getByText(ambient)).toBeTruthy();
+    expect(within(screen.getByTestId('battery-temp-ambient')).getByText(ambientValue)).toBeTruthy();
+    expect(within(screen.getByTestId('battery-temp-cell')).getByText(cell)).toBeTruthy();
+    expect(within(screen.getByTestId('battery-temp-cell')).getByText(cellValue)).toBeTruthy();
+    expect(screen.getByTestId('battery-temp-read')).toBeTruthy();
+  });
+
   it('says the console log and sync diagnostics are empty before a sync', async () => {
     await render(withAppData(<BandDiagnosticsScreen />));
     expect(await screen.findByTestId('console-empty')).toBeTruthy();
@@ -66,7 +81,7 @@ describe('Band diagnostics', () => {
 
   it('keeps the versions, current state, restarts and developer tools from the Developer screen', async () => {
     const base = fixtureAppData();
-    const band = { wear: null, charging: null, boot: { lastBootAt: NOW_S - 18_000, bootCount: 31, rebootReason: 0x1001, signalProcessingVersion: '12.0.6' }, battery: null };
+    const band = { wear: null, charging: null, boot: { lastBootAt: NOW_S - 18_000, bootCount: 31, rebootReason: 0x1001, signalProcessingVersion: '12.0.6' }, battery: null, batteryTemps: null };
     const updateSettings = jest.fn(async () => undefined);
     await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: { ...base.device, band }, updateSettings }));
     expect(within(screen.getByTestId('algo-readiness')).getByText('readiness.own-range@1')).toBeTruthy();
@@ -93,7 +108,7 @@ describe('Band diagnostics', () => {
     expect(screen.queryByText('Unknown')).toBeNull();
     await view.unmount();
 
-    const band = { wear: null, charging: null, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null };
+    const band = { wear: null, charging: null, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null, batteryTemps: null };
     await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: { ...base.device, band } }));
     for (const id of ['band-info-restarts', 'band-info-last', 'band-info-reason', 'version-signal']) {
       expect(within(screen.getByTestId(id)).getByText('The band has not sent this yet')).toBeTruthy();

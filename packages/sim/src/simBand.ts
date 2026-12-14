@@ -14,7 +14,11 @@ import {
   encodeHelloBody,
   encodeMetadata,
   encodeRealtimeHr,
+  HIGH_FREQ_SYNC_MAX_DURATION_S,
+  HIGH_FREQ_SYNC_MIN_PERIOD_S,
   MAX_HAPTIC_LOOPS,
+  RAW_SESSION_MAX_MS,
+  RAW_SESSION_MIN_MS,
   parseFirmware,
   toHex,
   utf8Bytes,
@@ -164,6 +168,24 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
+function viewOf(bytes: Uint8Array): DataView {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+function highFreqRequest(args: Uint8Array): { periodS: number; durationS: number } | null {
+  if (args.length < 5 || args[0] !== 2) return null;
+  const periodS = viewOf(args).getUint16(1, true);
+  const durationS = viewOf(args).getUint16(3, true);
+  return periodS >= HIGH_FREQ_SYNC_MIN_PERIOD_S && durationS >= 1 && durationS <= HIGH_FREQ_SYNC_MAX_DURATION_S ? { periodS, durationS } : null;
+}
+
+function rawSessionRequest(args: Uint8Array): number | null {
+  if (args[0] === 1) return RAW_SESSION_MAX_MS;
+  if (args.length < 5 || args[0] !== 2) return null;
+  const durationMs = viewOf(args).getUint32(1, true);
+  return durationMs >= RAW_SESSION_MIN_MS && durationMs <= RAW_SESSION_MAX_MS ? durationMs : null;
+}
+
 function u32(value: number): Uint8Array {
   const out = new Uint8Array(4);
   new DataView(out.buffer).setUint32(0, value >>> 0, true);
@@ -206,7 +228,7 @@ export class SimBand implements Transport {
   onWrist = true;
   advertisingName = DEFAULT_NAME;
   readonly clockSets: number[] = [];
-  highFreqSync = false;
+  highFreqSync: { periodS: number; durationS: number } | null = null;
   highFreqEnters = 0;
   highFreqExits = 0;
   realtimeStepsOn = false;
@@ -229,6 +251,7 @@ export class SimBand implements Transport {
   private readonly bondRefused: boolean;
   private clockOffsetS: number;
   private readonly highFreqUnsupported: boolean;
+  private rawSessionEndS: number | null = null;
   private readonly mtu: number;
   private readonly chunkPages: number;
   private readonly liveIntervalMs: number;
@@ -636,7 +659,7 @@ export class SimBand implements Transport {
         this.reply(command, seq, SUCCESS, concat(Uint8Array.of(1), u32(this.bandNow()), new Uint8Array(2)));
         return;
       case Command.GET_CLOCK_DEPRECATED:
-        this.reply(command, seq, SUCCESS, concat(u32(this.bandNow()), new Uint8Array(2)));
+        this.reply(command, seq, SUCCESS, concat(u32(this.bandNow()), new Uint8Array(4)));
         return;
       case Command.GET_ADVERTISING_NAME: {
         const name = utf8Bytes(this.advertisingName);
@@ -645,7 +668,7 @@ export class SimBand implements Transport {
       }
       case Command.ENTER_HIGH_FREQ_SYNC:
       case Command.EXIT_HIGH_FREQ_SYNC:
-        this.highFreqSwitch(command, seq);
+        this.highFreqSwitch(command, seq, args);
         return;
       case Command.TOGGLE_REALTIME_STEPS:
         this.realtimeStepsOn = args[0] === 1;
@@ -761,11 +784,18 @@ export class SimBand implements Transport {
         this.rawSwitch(command, seq, args);
         return true;
       case Command.START_RAW_DATA:
-      case Command.STOP_RAW_DATA:
         this.writesReceived += 1;
         this.rawSessionBodies.push(args.slice());
-        this.reply(command, seq, this.rawUnsupported || this.rawRefuse.includes(command) ? FAILURE : SUCCESS, Uint8Array.of(1, 0, 0));
+        this.startRawSession(command, seq, args);
         return true;
+      case Command.STOP_RAW_DATA: {
+        this.writesReceived += 1;
+        this.rawSessionBodies.push(args.slice());
+        const refused = this.rawUnsupported || this.rawRefuse.includes(command);
+        if (!refused) this.rawSessionEndS = null;
+        this.reply(command, seq, refused ? FAILURE : SUCCESS, Uint8Array.of(1, 0, 0));
+        return true;
+      }
       case Command.TOGGLE_LABRADOR_DATA_GENERATION:
         this.writesReceived += 1;
         this.ecgGeneration(command, seq, args[1] ?? 0);
@@ -965,15 +995,39 @@ export class SimBand implements Transport {
     this.reply(command, seq, SUCCESS);
   }
 
-  private highFreqSwitch(command: number, seq: number): void {
+  private startRawSession(command: number, seq: number, args: Uint8Array): void {
+    const durationMs = rawSessionRequest(args);
+    if (durationMs === null || this.rawUnsupported || this.rawRefuse.includes(command)) {
+      this.reply(command, seq, FAILURE);
+      return;
+    }
+    const nowS = this.now();
+    const leftMs = this.rawSessionEndS === null ? 0 : Math.round((this.rawSessionEndS - nowS) * 1000);
+    if (leftMs > 0) {
+      this.reply(command, seq, FAILURE, concat(args.subarray(0, 1), u32(leftMs)));
+      return;
+    }
+    this.rawSessionEndS = nowS + durationMs / 1000;
+    this.reply(command, seq, SUCCESS, concat(args.subarray(0, 1), u32(durationMs)));
+  }
+
+  private highFreqSwitch(command: number, seq: number, args: Uint8Array): void {
     if (this.highFreqUnsupported) {
       this.reply(command, seq, UNSUPPORTED);
       return;
     }
-    const on = command === Command.ENTER_HIGH_FREQ_SYNC;
-    if (on) this.highFreqEnters += 1;
-    else this.highFreqExits += 1;
-    this.highFreqSync = on;
+    if (command === Command.ENTER_HIGH_FREQ_SYNC) {
+      const wanted = highFreqRequest(args);
+      if (wanted === null) {
+        this.reply(command, seq, FAILURE);
+        return;
+      }
+      this.highFreqEnters += 1;
+      this.highFreqSync = wanted;
+    } else {
+      this.highFreqExits += 1;
+      this.highFreqSync = null;
+    }
     this.reply(command, seq, SUCCESS);
   }
 

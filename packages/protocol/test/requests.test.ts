@@ -171,7 +171,7 @@ describe('raw stream requests', () => {
     expect([...rawSessionBody(10_800_000)]).toEqual([2, 0x80, 0xcb, 0xa4, 0x00]);
   });
 
-  it('refuses a duration outside 1 ms to one day', () => {
+  it('refuses a duration outside 10 ms to one day', () => {
     expect(() => rawSessionBody(0)).toThrow(RangeError);
     expect(() => rawSessionBody(86_400_001)).toThrow(RangeError);
     expect(() => rawSessionBody(1.5)).toThrow(RangeError);

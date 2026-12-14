@@ -193,7 +193,28 @@ export function labradorGenerationBody(operation: LabradorOperation): Uint8Array
   return Uint8Array.of(REVISION_1, LABRADOR_OPERATION[operation]);
 }
 
+const HIGH_FREQ_SYNC_REVISION = 2;
+export const HIGH_FREQ_SYNC_MIN_PERIOD_S = 61;
+export const HIGH_FREQ_SYNC_MAX_PERIOD_S = 0xffff;
+export const HIGH_FREQ_SYNC_MAX_DURATION_S = 28_799;
+
+export function enterHighFreqSyncBody(periodS: number, durationS: number): Uint8Array {
+  if (!Number.isInteger(periodS) || periodS < HIGH_FREQ_SYNC_MIN_PERIOD_S || periodS > HIGH_FREQ_SYNC_MAX_PERIOD_S) {
+    throw new RangeError(`high-frequency sync period must be ${HIGH_FREQ_SYNC_MIN_PERIOD_S} to ${HIGH_FREQ_SYNC_MAX_PERIOD_S} s`);
+  }
+  if (!Number.isInteger(durationS) || durationS < 1 || durationS > HIGH_FREQ_SYNC_MAX_DURATION_S) {
+    throw new RangeError(`high-frequency sync duration must be 1 to ${HIGH_FREQ_SYNC_MAX_DURATION_S} s`);
+  }
+  const out = new Uint8Array(5);
+  const view = new DataView(out.buffer);
+  out[0] = HIGH_FREQ_SYNC_REVISION;
+  view.setUint16(1, periodS, true);
+  view.setUint16(3, durationS, true);
+  return out;
+}
+
 const RAW_SESSION_REVISION = 2;
+export const RAW_SESSION_MIN_MS = 10;
 export const RAW_SESSION_MAX_MS = 86_400_000;
 
 export function streamSwitchBody(on: boolean): Uint8Array {
@@ -201,13 +222,25 @@ export function streamSwitchBody(on: boolean): Uint8Array {
 }
 
 export function rawSessionBody(durationMs: number): Uint8Array {
-  if (!Number.isInteger(durationMs) || durationMs < 1 || durationMs > RAW_SESSION_MAX_MS) {
-    throw new RangeError(`raw session duration must be 1 to ${RAW_SESSION_MAX_MS} ms`);
+  if (!Number.isInteger(durationMs) || durationMs < RAW_SESSION_MIN_MS || durationMs > RAW_SESSION_MAX_MS) {
+    throw new RangeError(`raw session duration must be ${RAW_SESSION_MIN_MS} to ${RAW_SESSION_MAX_MS} ms`);
   }
   const out = new Uint8Array(5);
   out[0] = RAW_SESSION_REVISION;
   new DataView(out.buffer).setUint32(1, durationMs, true);
   return out;
+}
+
+export interface RawDataStartReply {
+  revision: number;
+  durationMs: number;
+}
+
+/** The duration is the one set on SUCCESS, and what is left of the running session on FAILURE. */
+export function decodeRawDataStartReply(body: Uint8Array): RawDataStartReply | null {
+  const revision = body[0];
+  if (body.length < 5 || (revision !== REVISION_1 && revision !== RAW_SESSION_REVISION)) return null;
+  return { revision, durationMs: new DataView(body.buffer, body.byteOffset, body.byteLength).getUint32(1, true) };
 }
 
 export function rawStopBody(): Uint8Array {

@@ -1,5 +1,6 @@
 import type { LiveImuSecond, LiveOpticalSecond, Session, StreamKind } from '@openhoop/core';
 import { RawStreamError, StreamCollector, isLiveSignal, startBandRecording, stopBandRecording, switchStreams } from '@openhoop/core/raw-streams';
+import { Command } from '@openhoop/protocol';
 import type { Packet } from '@openhoop/protocol';
 
 import { EMPTY_IMU_TAIL, IDLE_RAW_LIVE, appendImuTail, opticalChannels } from './rawLive';
@@ -44,6 +45,13 @@ export function streamFlagsKey(deviceId: number): string {
 function keepLast<T>(list: readonly T[], item: T, limit: number): T[] {
   const next = [...list, item];
   return next.length > limit ? next.slice(next.length - limit) : next;
+}
+
+/** A session the band already runs can be seconds from its end, so it is stopped and started again. */
+async function startFreshRecording(session: Session): Promise<void> {
+  if (!(await startBandRecording(session, BAND_RECORDING_MS)).alreadyRunning) return;
+  await stopBandRecording(session);
+  if ((await startBandRecording(session, BAND_RECORDING_MS)).alreadyRunning) throw new RawStreamError(Command.START_RAW_DATA);
 }
 
 export class RawStreamManager {
@@ -256,7 +264,7 @@ export class RawStreamManager {
       this.bandMayBeOn = true;
       await this.saveFlags(conn.deviceId);
       try {
-        await startBandRecording(session, BAND_RECORDING_MS);
+        await startFreshRecording(session);
         this.bandConfirmed = true;
       } catch (error) {
         if (error instanceof RawStreamError) {

@@ -11,7 +11,7 @@ import {
   renameBand,
   syncBandClock,
 } from '@openhoop/core';
-import { Command, ConfirmationRequiredError, realtimeStepsBody } from '@openhoop/protocol';
+import { Command, ConfirmationRequiredError, fromHex, realtimeStepsBody } from '@openhoop/protocol';
 import { SimBand } from '../src/index';
 import type { SimOptions } from '../src/index';
 
@@ -140,9 +140,9 @@ describe('high-frequency sync on the simulated band', () => {
   it('enters and leaves high-frequency sync', async () => {
     const { band, session } = await openBand();
     await enterHighFreqSync(session);
-    expect(band.highFreqSync).toBe(true);
+    expect(band.highFreqSync).toEqual({ periodS: 300, durationS: 7200 });
     await exitHighFreqSync(session);
-    expect(band.highFreqSync).toBe(false);
+    expect(band.highFreqSync).toBeNull();
     expect([band.highFreqEnters, band.highFreqExits]).toEqual([1, 1]);
     expect(band.writesReceived + band.dangerousReceived).toBe(0);
     await session.close();
@@ -152,7 +152,38 @@ describe('high-frequency sync on the simulated band', () => {
     const { band, session } = await openBand({ highFreqUnsupported: true });
     await expect(enterHighFreqSync(session)).rejects.toBeInstanceOf(CommandFailedError);
     await expect(exitHighFreqSync(session)).rejects.toBeInstanceOf(CommandFailedError);
-    expect(band.highFreqSync).toBe(false);
+    expect(band.highFreqSync).toBeNull();
+    await session.close();
+  });
+
+  it('takes another period and duration', async () => {
+    const { band, session } = await openBand();
+    await enterHighFreqSync(session, 61, 28_799);
+    expect(band.highFreqSync).toEqual({ periodS: 61, durationS: 28_799 });
+    await session.close();
+  });
+
+  it('sends nothing when the period or duration is out of range', async () => {
+    const { band, session } = await openBand();
+    await expect(enterHighFreqSync(session, 60)).rejects.toBeInstanceOf(RangeError);
+    await expect(enterHighFreqSync(session, 300, 28_800)).rejects.toBeInstanceOf(RangeError);
+    expect(band.highFreqEnters).toBe(0);
+    await session.close();
+  });
+
+  it.each([
+    ['no body, as OpenHoop sent before', ''],
+    ['a body with only the revision', '02'],
+    ['revision 1', '012c01201c'],
+    ['a period of 60 s', '023c00201c'],
+    ['no duration', '022c010000'],
+    ['a duration of 8 hours', '022c018070'],
+  ])('refuses %s', async (_, hex) => {
+    const { band, session } = await openBand();
+    await enterHighFreqSync(session);
+    await expect(session.send(Command.ENTER_HIGH_FREQ_SYNC, fromHex(hex))).rejects.toBeInstanceOf(CommandFailedError);
+    expect(band.highFreqSync).toEqual({ periodS: 300, durationS: 7200 });
+    expect(band.highFreqEnters).toBe(1);
     await session.close();
   });
 
