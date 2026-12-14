@@ -8,8 +8,9 @@ import {
   activeSkip,
   canStillRing,
   comingAlarmWake,
+  heldUntil,
   nextRing,
-  oneDayHolds,
+  oneDayFor,
   skipNext,
   withOneDayTime,
   confirmedAlarm,
@@ -294,9 +295,22 @@ describe('another time for one day', () => {
   });
 
   it('holds an early ring until that date’s usual time has passed', () => {
-    expect(oneDayHolds(early, thursdayEvening)).toBe(false);
-    expect(oneDayHolds(early, local(27, 5, 35))).toBe(true);
-    expect(oneDayHolds(early, local(27, 7, 1))).toBe(false);
+    expect(heldUntil(early, thursdayEvening)).toBeNull();
+    expect(heldUntil(early, local(27, 5, 35))).toBe(unix(local(27, 7, 0)));
+    expect(heldUntil(early, local(27, 7, 1))).toBeNull();
+  });
+
+  it('holds the next ring after an early smart ring until this morning’s time has passed', () => {
+    const rangAt = local(27, 6, 40);
+    const armed = { wakeAt: unix(local(28, 7, 0)), armedAt: unix(rangAt), confirmed: true, rangEarlyAt: unix(rangAt) };
+    expect(heldUntil({ ...PLAN, mode: 'goal' }, local(27, 6, 45), [], armed)).toBe(unix(local(27, 7, 0)));
+    expect(heldUntil({ ...PLAN, mode: 'goal' }, local(27, 7, 1), [], armed)).toBeNull();
+  });
+
+  it('drops the one-day time when its weekday is taken out of the repeat days', () => {
+    expect(oneDayFor(early.oneDay, [1, 2, 3, 4, 5])).toEqual(early.oneDay);
+    expect(oneDayFor(early.oneDay, [1, 2, 3, 4])).toBeNull();
+    expect(oneDayFor(null, EVERY_DAY)).toBeNull();
   });
 
   it('refuses a time that has passed', () => {

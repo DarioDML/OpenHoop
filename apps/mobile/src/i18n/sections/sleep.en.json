@@ -231,6 +231,7 @@
   "alarmx.oneDayActive": "Only this once: {when} instead of {usual}. The other days ring as usual.",
   "alarmx.oneDayPending": "The band still holds {when}. OpenHoop sets the new time the next time it reaches the band, so keep the band near the phone.",
   "alarmx.oneDayUndo": "Back to {usual}",
+  "alarmx.held": "This morning's alarm already rang. You can change or skip the next one after {time}.",
   "alarmx.repeatHint": "The alarm rings on the days you choose. Keep at least one day on; to have no alarm at all, switch it off at the top.",
   "alarmx.testVibration": "Test buzz",
   "alarmx.fromPlanner": "From your sleep planner. Save to set it.",

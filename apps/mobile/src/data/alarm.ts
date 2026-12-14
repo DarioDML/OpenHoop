@@ -232,13 +232,22 @@ export function activeOneDay(plan: AlarmPlan, now: Date, overrides: readonly Wak
   return wakeAt !== null && wakeAt > now.getTime() / 1000 ? { wakeAt, usual: usualMinutes(plan, plan.oneDay.date, overrides) } : null;
 }
 
-/** An early one-day ring already went off and that date's usual time is still to come: replacing the one-day time now would ring the same morning twice. */
-export function oneDayHolds(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = []): boolean {
-  if (plan.oneDay === null || plan.oneDay.date === plan.skip) return false;
+/** Until when a skip or one-day time must stay as it is, because this morning already rang and changing it could ring the same morning again; null when it is free to change. */
+export function heldUntil(plan: AlarmPlan, now: Date, overrides: readonly WakeOverride[] = [], armed: ArmedAlarm | null = null): number | null {
   const nowS = now.getTime() / 1000;
-  const changed = wakeAtOn(plan.oneDay.date, plan.oneDay.minutes);
-  const usual = wakeAtOn(plan.oneDay.date, usualMinutes(plan, plan.oneDay.date, overrides));
-  return changed !== null && usual !== null && changed <= nowS && usual > nowS;
+  if (plan.oneDay !== null && plan.oneDay.date !== plan.skip) {
+    const changed = wakeAtOn(plan.oneDay.date, plan.oneDay.minutes);
+    const usual = wakeAtOn(plan.oneDay.date, usualMinutes(plan, plan.oneDay.date, overrides));
+    if (changed !== null && usual !== null && changed <= nowS && usual > nowS) return usual;
+  }
+  const scheduled = nextWakeAt(plan.minutes, now, plan.days, planOverrides(plan, overrides));
+  return scheduled < nextRing(plan, now, overrides, armed).wakeAt ? scheduled : null;
+}
+
+/** The one-day time as long as its weekday is still a ring day. */
+export function oneDayFor(oneDay: OneDayTime | null, days: readonly number[]): OneDayTime | null {
+  const noon = oneDay === null ? null : wakeAtOn(oneDay.date, DAY_MIN / 2);
+  return noon !== null && days.includes(new Date(noon * 1000).getDay()) ? oneDay : null;
 }
 
 /** Whether the band can still be set to ring at that moment. */

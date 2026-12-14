@@ -2,7 +2,7 @@ import type { AlarmEvent } from '@openhoop/core';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { MONDAY_FIRST, WINDOW_CHOICES_MIN, activeOneDay, activeSkip, canStillRing, confirmedAlarm, nextRing, nextWakeAt, oneDayHolds, rangEarly, sameDays, shiftMinutes, skipNext, toggleDay, wakeAtOn, withOneDayTime, type AlarmMode, type AlarmPlan, type OneDayTime } from '@/data/alarm';
+import { MONDAY_FIRST, WINDOW_CHOICES_MIN, activeOneDay, activeSkip, canStillRing, confirmedAlarm, heldUntil, nextRing, nextWakeAt, oneDayFor, rangEarly, sameDays, shiftMinutes, skipNext, toggleDay, wakeAtOn, withOneDayTime, type AlarmMode, type AlarmPlan, type OneDayTime } from '@/data/alarm';
 import { SLEEP_GOAL_FRACTION } from '@/data/smartWake';
 import { smartWakeAudit } from '@/data/smartWakeLog';
 import { useAppData } from '@/data/context';
@@ -100,7 +100,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const save = async (): Promise<void> => {
     setSaving(true);
     try {
-      await alarmActions.save({ ...draft, skip: alarm.plan.skip, oneDay: alarm.plan.oneDay });
+      await alarmActions.save({ ...draft, skip: alarm.plan.skip, oneDay: oneDayFor(alarm.plan.oneDay, draft.days) });
       setEdit(null);
       signal('alarm.saved');
     } finally {
@@ -151,6 +151,8 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const skipped = alarm.plan.enabled ? activeSkip(alarm.plan, nowDate, overrides) : null;
   const upcoming = alarm.plan.enabled && skipped === null ? nextRing(alarm.plan, nowDate, overrides, alarm.armed).wakeAt : null;
   const changed = alarm.plan.enabled ? activeOneDay(alarm.plan, nowDate, overrides) : null;
+  const held = alarm.plan.enabled ? heldUntil(alarm.plan, nowDate, overrides, alarm.armed) : null;
+  const fixed = busy || held !== null;
   const oneDayOk = oneDay !== null && canStillRing(wakeAtOn(oneDay.date, oneDay.minutes), nowDate);
 
   const setMode = (next: AlarmMode): void => setDraft((plan) => ({ ...plan, mode: next }));
@@ -360,7 +362,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
               label={t('alarmx.oneDayUndo', { usual: formatMinutes(changed.usual) })}
               variant="tertiary"
               compact
-              disabled={busy}
+              disabled={fixed}
               onPress={() => void savePlan({ ...alarm.plan, oneDay: null })}
               testID="alarm-one-day-undo"
               style={{ alignSelf: 'flex-start' }}
@@ -377,7 +379,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
                 {t('alarmx.skipPending')}
               </AppText>
             ) : null}
-            <Button label={t('alarmx.skipUndo')} variant="tertiary" compact disabled={busy} onPress={() => void savePlan({ ...alarm.plan, skip: null })} testID="alarm-skip-undo" style={{ alignSelf: 'flex-start' }} />
+            <Button label={t('alarmx.skipUndo')} variant="tertiary" compact disabled={fixed} onPress={() => void savePlan({ ...alarm.plan, skip: null })} testID="alarm-skip-undo" style={{ alignSelf: 'flex-start' }} />
           </>
         ) : oneDay !== null ? (
           <View style={{ gap: spacing.sm }} testID="alarm-one-day-edit">
@@ -401,7 +403,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
             <Button
               label={t('alarmx.oneDaySave', { time: formatMinutes(oneDay.minutes) })}
               compact
-              disabled={busy || !oneDayOk}
+              disabled={fixed || !oneDayOk}
               onPress={() => void savePlan(withOneDayTime(alarm.plan, oneDay.date, oneDay.minutes, overrides))}
               testID="alarm-one-day-save"
             />
@@ -413,7 +415,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
               label={t('alarmx.oneDayChange', { when: wakeLabel(t, language, upcoming, nowS) })}
               variant="tertiary"
               compact
-              disabled={busy || oneDayHolds(alarm.plan, nowDate, overrides)}
+              disabled={fixed}
               onPress={() => setOneDay({ date: localDay(upcoming), minutes: nextRing(alarm.plan, nowDate, overrides, alarm.armed).minutes })}
               testID="alarm-one-day-change"
               style={{ alignSelf: 'flex-start' }}
@@ -422,7 +424,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
               label={t('alarmx.skipNext', { when: wakeLabel(t, language, upcoming, nowS) })}
               variant="tertiary"
               compact
-              disabled={busy}
+              disabled={fixed}
               onPress={() => void savePlan(skipNext(alarm.plan, nowDate, overrides, alarm.armed))}
               testID="alarm-skip-next"
               style={{ alignSelf: 'flex-start' }}
@@ -431,6 +433,11 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
               {t('alarmx.skipHint')}
             </AppText>
           </>
+        ) : null}
+        {held !== null ? (
+          <AppText variant="label" muted testID="alarm-held">
+            {t('alarmx.held', { time: clockAt(held) })}
+          </AppText>
         ) : null}
         {early !== null ? (
           <AppText variant="label" muted testID="alarm-rang-early">

@@ -221,6 +221,7 @@ import {
   armedAlarmKey,
   parseAlarmPlan,
   confirmedAlarm,
+  oneDayFor,
   followingWakeAt,
   parseArmedAlarm,
   planOverrides,
@@ -3711,7 +3712,8 @@ export class AppController {
           updateProfile: this.updateProfile,
           updateUserData: this.updateUserData,
           saveAlarm: async (plan) => {
-            await this.storeAlarmPlan(plan);
+            const { skip, oneDay } = this.snapshot.alarm.plan;
+            await this.storeAlarmPlan({ ...plan, skip, oneDay: oneDayFor(oneDay, plan.days) });
             if (this.deviceRow !== null) void this.reapplyAlarm();
           },
           saveEcgWrist: async (wrist) => {

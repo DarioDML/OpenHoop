@@ -497,6 +497,19 @@ describe('Haptic alarm', () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith(plan));
   });
 
+  it('keeps the next ring as it is while this morning’s alarm rang early', async () => {
+    const now = new Date();
+    const soon = new Date(now.getTime() + 20 * 60_000);
+    if (soon.getDate() !== now.getDate()) return;
+    const ring = Math.floor(new Date(soon.getFullYear(), soon.getMonth(), soon.getDate(), soon.getHours(), soon.getMinutes()).getTime() / 1000);
+    const nowS = Math.floor(now.getTime() / 1000);
+    const plan: AlarmPlan = { ...DEFAULT_ALARM_PLAN, enabled: true, mode: 'goal', minutes: soon.getHours() * 60 + soon.getMinutes() };
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan, armed: { wakeAt: ring + 86_400, armedAt: nowS, confirmed: true, rangEarlyAt: nowS - 60 } }) }));
+    expect(screen.getByTestId('alarm-held')).toBeTruthy();
+    expect(screen.getByTestId('alarm-one-day-change').props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId('alarm-skip-next').props.accessibilityState.disabled).toBe(true);
+  });
+
   it('keeps a skip when other alarm settings are saved', async () => {
     const save = jest.fn(async () => 'on-band' as const);
     const skip = '2099-01-01';

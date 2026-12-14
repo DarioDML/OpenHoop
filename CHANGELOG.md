@@ -12,6 +12,7 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 
 ### Fixes
 
+- **No second ring after an early smart wake:** skipping the next alarm just after smart wake had already rung could make the band ring again at the set time that morning. Skip and change now wait until that time has passed, and the screen says so.
 - **Updating inside the app works for your own builds too (Android):** a build you made yourself and signed with the release key was treated as a test build, so Updates only offered the release page. OpenHoop now looks at the key the installed app is signed with, which is what Android checks as well.
 
 ## 0.4.0 (2026-12-12)
