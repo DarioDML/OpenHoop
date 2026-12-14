@@ -170,7 +170,7 @@ import {
 import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, insertSignals, listSetMotion, liveRepCount, reanalyseStaleMotion, selectWrist, setStrengthSetPhase, updateStrengthSet } from '@openhoop/core';
 import type { SetPatch, UpNext } from '@openhoop/core';
 import { AUTO_SETS_KEY, HIGH_RATE_MOTION_KEY, detectSetsFor, logSetFor, saveAutoSets, type AutoSetsContext } from './autoSetsFlow';
-import type { HeartRateBroadcast, SetPhase } from '@openhoop/core';
+import { trackHeartRateBroadcast, type HeartRateBroadcast, type SetPhase } from '@openhoop/core';
 import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausibleActivities, plausibleDay, unhandledSetAside } from '@openhoop/core';
 import type { SetAsideItem, StrengthSession } from '@openhoop/core';
 import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
@@ -212,7 +212,8 @@ import { strictestPrefs } from '@/net/features';
 
 import { applyConfigWrite, buildSnapshot, carryOver, changeFor, parseBandConfig, recordOriginal, serializeSnapshot, type ConfigKind, type WritableValue } from './bandConfig';
 import { nextLive } from './liveBeat';
-import { hrBroadcastKey, parseHrBroadcast, serializeHrBroadcast, type HrBroadcastState } from './hrBroadcast';
+import { bandHelloOf, lockDetailOf } from './bandHello';
+import { hrBroadcastKey, liveBroadcastPlan, parseHrBroadcast, serializeHrBroadcast, type HrBroadcastState } from './hrBroadcast';
 import { bandNameKey, clockSyncKey, parseBandName, parseClockSync, serializeBandName, serializeClockSync, type BandNameRecord, type ClockSyncRecord } from './bandClock';
 import {
   ALARM_PLAN_KEY,
@@ -346,6 +347,7 @@ import type {
   BandActions,
   BandBuzz,
   BandEventView,
+  BandHello,
   BandLockDetail,
   ConsoleLineView,
   SignalSeen,
@@ -547,6 +549,7 @@ export class AppController {
   private bleTransport: BleManagerTransport | null = null;
   private lockState: LockState = 'unknown';
   private lockDetail: BandLockDetail | null = null;
+  private bandHello: BandHello | null = null;
   private connection: ConnectionState = 'disconnected';
   private battery: number | null = null;
   private syncBattery: SyncBattery | null = null;
@@ -685,6 +688,7 @@ export class AppController {
         lastSyncCounts: this.lastSyncCounts,
         lockState: this.lockState,
         lockDetail: this.lockDetail,
+        hello: this.bandHello,
         connection: this.connection,
         configSnapshot: row?.configSnapshot ?? null,
         batteryPack: this.batteryPack,
@@ -933,6 +937,7 @@ export class AppController {
     this.deviceRow = rows.find((row) => row.bleId === bleId) ?? null;
     this.lockState = 'unknown';
     this.lockDetail = null;
+    this.bandHello = null;
     this.battery = null;
     this.syncBattery = null;
     this.backlogPages = null;
@@ -1335,7 +1340,18 @@ export class AppController {
     const conn = await this.openConnection(bleId, ownerSince);
     if (needsLockProbe(this.lockState, firmwareBefore, this.deviceRow?.firmware ?? null)) await this.probe(conn);
     else await this.readLockDetail(conn);
+    await this.takeHello(conn);
     return conn;
+  }
+
+  private async takeHello(conn: Connection): Promise<void> {
+    const hello = conn.session.hello;
+    if (hello === null) return;
+    const at = nowSeconds();
+    this.bandHello = bandHelloOf(hello, at);
+    const tracked = trackHeartRateBroadcast(this.hrBroadcast, hello, at);
+    if (tracked === null || tracked === this.hrBroadcast) this.patchDevice();
+    else await this.storeHrBroadcast(conn.deviceId, tracked);
   }
 
   private async readLockDetail(conn: Connection): Promise<void> {
@@ -1344,7 +1360,7 @@ export class AppController {
       if (status.kind === 'noReply') return;
       this.lockDetail =
         status.kind === 'reply'
-          ? { helloSupported: true, helloLocked: status.hello.locked ?? null, certRemainingS: status.hello.certRemainingS ?? null }
+          ? lockDetailOf(status.hello)
           : { helloSupported: false, helloLocked: null, certRemainingS: null };
       this.patchDevice();
     } catch {
@@ -1359,7 +1375,7 @@ export class AppController {
       conn.heldChunk = result.heldChunk;
       conn.released = result.sawHistory;
       this.lockState = result.state;
-      this.lockDetail = { helloSupported: result.helloSupported, helloLocked: result.helloLocked, certRemainingS: result.certRemainingS };
+      this.lockDetail = { helloSupported: result.helloSupported, helloLocked: result.helloLocked, lockUninitialized: result.lockUninitialized, certRemainingS: result.certRemainingS };
       await this.requireApp().store.setSetting(this.lockKey(conn.deviceId), result.state);
       this.backlogPages = result.pagesBehind;
     } finally {
@@ -1458,6 +1474,7 @@ export class AppController {
       saved = result.samples;
       this.lastSyncCounts = { saved, discarded: result.discardedBeforeOwner };
       conn.released = conn.released || result.chunks > 0;
+      this.lockDetail = (conn.session.hello === null ? null : lockDetailOf(conn.session.hello)) ?? this.lockDetail;
       const lockState = lockAfterSync(this.lockState, result);
       if (lockState !== this.lockState) {
         this.lockState = lockState;
@@ -1486,7 +1503,7 @@ export class AppController {
       if (syncBattery !== null) this.battery = syncBattery;
       await this.rememberSyncBattery(store, deviceId, syncBattery);
       if (result.stoppedBy === 'disconnect') throw new AppError('error.disconnected');
-      if (result.stoppedBy === 'idle' && result.chunks === 0) throw new AppError('sync.stop.idle');
+      if (result.stoppedBy === 'idle' && result.chunks === 0) throw new AppError(result.lockUninitialized ? 'sync.stop.lockNotReady' : 'sync.stop.idle');
       const stopNotice = STOP_NOTICES[result.stoppedBy];
       if (stopNotice !== undefined) throw new AppError(stopNotice);
       runResult = resultOfStop(result.stoppedBy);
@@ -1589,6 +1606,7 @@ export class AppController {
         }
         await this.loadActiveDevice();
         await this.probe(conn);
+        await this.takeHello(conn);
       } catch (error) {
         throw toAppError(error);
       }
@@ -1689,7 +1707,7 @@ export class AppController {
       this.liveRun = recordHeartRate(conn.transport, store, {
         deviceId: conn.deviceId,
         signal: abort.signal,
-        broadcast: this.hrBroadcast?.on === true ? undefined : this.liveBroadcast(conn),
+        broadcast: this.liveBroadcast(conn),
         bandStream: this.lockState === 'locked' ? undefined : conn.session,
         onBeat: (heartRate, rrMs) =>
           this.patch({ live: nextLive(this.snapshot.live, heartRate, rrMs, Date.now()) }),
@@ -1710,10 +1728,13 @@ export class AppController {
     }
   };
 
-  private liveBroadcast(conn: Connection): HeartRateBroadcast {
+  private liveBroadcast(conn: Connection): HeartRateBroadcast | undefined {
+    const plan = liveBroadcastPlan(this.hrBroadcast);
+    if (plan === 'leave') return undefined;
     return {
       switchOn: () => setHeartRateProfile(conn.session, true),
       switchOff: async () => {
+        if (plan === 'keep-on') return;
         try {
           await setHeartRateProfile(conn.session, false);
         } catch (error) {
@@ -1725,7 +1746,10 @@ export class AppController {
   }
 
   private async saveHrBroadcast(deviceId: number, on: boolean): Promise<void> {
-    const state: HrBroadcastState = { on, at: nowSeconds() };
+    await this.storeHrBroadcast(deviceId, { on, at: nowSeconds() });
+  }
+
+  private async storeHrBroadcast(deviceId: number, state: HrBroadcastState): Promise<void> {
     await this.requireApp().store.setSetting(hrBroadcastKey(deviceId), serializeHrBroadcast(state));
     this.hrBroadcast = state;
     this.patchDevice();

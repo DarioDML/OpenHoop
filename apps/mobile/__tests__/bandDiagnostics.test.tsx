@@ -158,6 +158,42 @@ describe('Band diagnostics', () => {
     expect(within(screen.getByTestId('lock-hello')).queryByText('The band has not sent this yet')).toBeNull();
   });
 
+  it.each([
+    ['en', 'Not initialised', /neither locked nor unlocked/],
+    ['nl', 'Niet geïnitialiseerd', /niet vergrendeld en niet ontgrendeld/],
+  ] as const)('says the lock state is not initialised, never locked, unlocked or expired (%s)', async (language, label, body) => {
+    const base = fixtureAppData();
+    const device = { ...base.device, lockState: 'no-data' as const, lockDetail: { helloSupported: true, helloLocked: null, lockUninitialized: true, certRemainingS: 0 } };
+    await render(withAppData(<BandDiagnosticsScreen />, language, { device }));
+    expect(within(screen.getByTestId('lock-hello')).getByText(label)).toBeTruthy();
+    expect(within(screen.getByTestId('lock-hello')).getByText(body)).toBeTruthy();
+    expect(within(screen.getByTestId('lock-cert')).getByText(label)).toBeTruthy();
+  });
+
+  it('shows what the band reported about itself at the last connection', async () => {
+    const base = fixtureAppData();
+    const hello = { at: NOW_S - 120, onWrist: true, charging: false, hrBroadcast: true, sigprocVersion: '12.0.6', pcbaId: 7 };
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: { ...base.device, hello } }));
+    const value = (id: string) => within(screen.getByTestId(id));
+    expect(value('hello-wrist').getByText('On your wrist')).toBeTruthy();
+    expect(value('hello-charging').getByText('Not charging')).toBeTruthy();
+    expect(value('hello-broadcast').getByText('On')).toBeTruthy();
+    expect(value('hello-sigproc').getByText('12.0.6')).toBeTruthy();
+    expect(value('hello-pcba').getByText('7')).toBeTruthy();
+    expect(screen.getByTestId('hello-read')).toHaveTextContent('Read 2 min ago');
+  });
+
+  it('gives the reason when the band reported nothing about itself', async () => {
+    const base = fixtureAppData();
+    const hello = { at: NOW_S, onWrist: null, charging: null, hrBroadcast: null, sigprocVersion: null, pcbaId: null };
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: { ...base.device, hello } }));
+    expect(within(screen.getByTestId('hello-wrist')).getByText('This firmware does not report it')).toBeTruthy();
+    await screen.unmount();
+    await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: base.device }));
+    expect(within(screen.getByTestId('hello-wrist')).getByText('Known at the next connection')).toBeTruthy();
+    expect(screen.queryByTestId('hello-read')).toBeNull();
+  });
+
   it('explains the lock rows instead of Unknown before a probe', async () => {
     const base = fixtureAppData();
     const device = { ...base.device, lockDetail: null };

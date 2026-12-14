@@ -345,6 +345,7 @@ const NEVER_SHOWN: Readonly<Record<number, Places>> = {
   12: { '/band': ['band-status-signal'] },
   13: { '/training/calories': ['calories-resting', 'calories-active', 'calories-active-time'] },
   14: { '/stood-out': ['stood-out-headline', 'stood-out-decided'], '/': ['card-stood-out'], '/brief': ['brief-stood-out'] },
+  15: { '/band/diagnostics': ['hello-wrist', 'hello-charging', 'hello-broadcast', 'hello-sigproc', 'hello-pcba', 'hello-read'] },
 };
 
 /** Section 4: a setting is its row on You, unless its control lives on another page. */
@@ -617,7 +618,7 @@ describe('section 1: every data point is on its new page and its summaries', () 
 describe('section 2: data that was never shown has a place', () => {
   const rows = section(2);
 
-  it('covers all 14 rows', () => {
+  it('covers all 15 rows', () => {
     expect(Object.keys(NEVER_SHOWN).map(Number)).toEqual(rows.map((row) => Number(row[0])));
   });
 

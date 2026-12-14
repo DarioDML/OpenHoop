@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import type { ConsoleLineView, DataSource } from '@/data/types';
-import { countKey } from '@/i18n';
+import { countKey, type TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatAgo, formatClock } from '@/lib/format';
@@ -64,14 +64,24 @@ export default function BandDiagnosticsScreen() {
   const boot = device.band?.boot ?? null;
   const helloMissing = device.lockDetail?.helloSupported === false ? t('bandPage.diag.helloUnsupported') : missing;
   const helloLocked = device.lockDetail?.helloLocked ?? null;
-  const helloLockText = helloLocked === null ? helloMissing : helloLocked ? t('bandPage.diag.lockYes') : t('bandPage.diag.lockNo');
+  const lockUninitialized = device.lockDetail?.lockUninitialized === true;
+  const helloLockText = lockUninitialized
+    ? t('bandPage.diag.lockUninitialized')
+    : helloLocked === null
+      ? helloMissing
+      : helloLocked
+        ? t('bandPage.diag.lockYes')
+        : t('bandPage.diag.lockNo');
   const certRemainingS = device.lockDetail?.certRemainingS ?? null;
   const certText =
     certRemainingS === null
       ? helloMissing
       : certRemainingS === 0
-        ? t('bandPage.diag.certExpired')
+        ? t(lockUninitialized ? 'bandPage.diag.lockUninitialized' : 'bandPage.diag.certExpired')
         : t('bandPage.diag.certValue', { days: Math.floor(certRemainingS / 86400), seconds: certRemainingS });
+  const hello = device.hello ?? null;
+  const helloAbsent = hello === null ? t(missingBacklog(device)) : t('bandPage.diag.helloUnsupported');
+  const reported = (value: boolean | null | undefined, yes: TranslationKey, no: TranslationKey): string => (value == null ? helloAbsent : t(value ? yes : no));
   const backlogText =
     device.backlogPages == null
       ? t(missingBacklog(device))
@@ -128,10 +138,27 @@ export default function BandDiagnosticsScreen() {
         {t('bandPage.diag.lockSectionBody')}
       </AppText>
       <ListGroup>
-        <ListRow title={t('bandPage.diag.helloLock')} subtitle={t('bandPage.diag.helloLockBody')} value={helloLockText} chevron={false} testID="lock-hello" />
+        <ListRow title={t('bandPage.diag.helloLock')} subtitle={t(lockUninitialized ? 'bandPage.diag.lockUninitializedBody' : 'bandPage.diag.helloLockBody')} value={helloLockText} chevron={false} testID="lock-hello" />
         <ListRow title={t('bandPage.diag.certRemaining')} subtitle={t('bandPage.diag.certRemainingBody')} value={certText} chevron={false} testID="lock-cert" />
         <ListRow title={t('bandPage.diag.backlog')} subtitle={t('bandPage.diag.backlogBody')} value={backlogText} chevron={false} testID="lock-backlog" />
       </ListGroup>
+
+      <CapHeader title={t('bandPage.diag.helloSection')} />
+      <AppText variant="caption" muted>
+        {t('bandPage.diag.helloSectionBody')}
+      </AppText>
+      <ListGroup>
+        <KeyValueRow testID="hello-wrist" label={t('device.status.wear')} value={reported(hello?.onWrist, 'device.status.onWrist', 'device.status.offWrist')} />
+        <KeyValueRow testID="hello-charging" label={t('device.status.charging')} value={reported(hello?.charging, 'device.status.chargingYes', 'device.status.chargingNo')} />
+        <KeyValueRow testID="hello-broadcast" label={t('device.broadcast')} value={reported(hello?.hrBroadcast, 'bandConfig.on', 'bandConfig.off')} />
+        <KeyValueRow testID="hello-sigproc" label={t('dev.version.signal')} value={hello?.sigprocVersion ?? helloAbsent} />
+        <KeyValueRow testID="hello-pcba" label={t('bandPage.diag.pcbaId')} value={hello?.pcbaId == null ? helloAbsent : String(hello.pcbaId)} />
+      </ListGroup>
+      {hello === null ? null : (
+        <AppText variant="caption" muted testID="hello-read">
+          {t('bandPage.diag.helloRead', { ago: formatAgo(t, nowS, hello.at) })}
+        </AppText>
+      )}
 
       <CapHeader title={t('bandPage.diag.restartsSection')} />
       <ListGroup>

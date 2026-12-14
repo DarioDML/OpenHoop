@@ -173,10 +173,18 @@ describe('Device settings', () => {
     expect(screen.getByText('1 of 2 unchanged by OpenHoop')).toBeTruthy();
   });
 
-  it('says the band does not report the broadcast setting before OpenHoop changed it', async () => {
+  it('takes the heart rate broadcast toggle from the band when it reports the setting', async () => {
+    const base = fixtureAppData();
+    const device = { ...base.device, hrBroadcast: { on: true, at: Math.floor(Date.now() / 1000) - 120, reported: true } };
+    await render(withAppData(<DeviceSettingsScreen />, 'en', { device }));
+    expect(screen.getByTestId('hr-broadcast-status').props.children).toBe('Reported by the band: On, 2 min ago');
+    expect(screen.getByTestId('hr-toggle').props.value).toBe(true);
+  });
+
+  it('says the band has not reported the broadcast setting before it or OpenHoop did', async () => {
     const setHeartRateBroadcast = jest.fn(async () => true);
     await render(withAppData(<DeviceSettingsScreen />, 'en', { bandActions: { ...fixtureBandActions(), setHeartRateBroadcast } }));
-    expect(screen.getByTestId('hr-broadcast-status').props.children).toMatch(/does not report/);
+    expect(screen.getByTestId('hr-broadcast-status').props.children).toMatch(/has not reported/);
     expect(screen.queryByTestId('hr-toggle')).toBeNull();
     await fireEvent.press(screen.getByTestId('hr-off'));
     expect(setHeartRateBroadcast).toHaveBeenCalledWith(false);

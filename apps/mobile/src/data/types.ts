@@ -70,7 +70,19 @@ export interface SignalSeen {
 export interface BandLockDetail {
   helloSupported: boolean | null;
   helloLocked: boolean | null;
+  /** The band said its lock state is not set up or timed out: neither locked nor unlocked. */
+  lockUninitialized?: boolean;
   certRemainingS: number | null;
+}
+
+/** What the band said about itself in its hello reply; null for what its firmware leaves out. */
+export interface BandHello {
+  at: number;
+  onWrist: boolean | null;
+  charging: boolean | null;
+  hrBroadcast: boolean | null;
+  sigprocVersion: string | null;
+  pcbaId: number | null;
 }
 
 export interface DeviceStatus {
@@ -85,6 +97,7 @@ export interface DeviceStatus {
   lastSyncCounts: SyncCounts | null;
   lockState: LockState;
   lockDetail?: BandLockDetail | null;
+  hello?: BandHello | null;
   connection: ConnectionState;
   configSnapshot: string | null;
   batteryPack: BatteryPackState | null;

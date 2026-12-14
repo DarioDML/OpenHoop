@@ -138,6 +138,7 @@ export function coverageData(): AppDataOverrides {
       serial: 'DEMO-1',
       lastSyncCounts: { saved: 1000, discarded: 0 },
       configSnapshot: snapshot,
+      hello: { at: COVERAGE_NOW_S - 600, onWrist: true, charging: false, hrBroadcast: true, sigprocVersion: '1.0.0', pcbaId: 1 },
       band: {
         wear: { phase: 'on', since: COVERAGE_NOW_S - 7200 },
         charging: { charging: false, at: COVERAGE_NOW_S - 600 },
