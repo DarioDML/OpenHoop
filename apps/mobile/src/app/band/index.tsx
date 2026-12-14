@@ -209,7 +209,9 @@ export default function BandScreen() {
   const summary = config.status === 'ok' ? changeSummary(config.snapshot) : null;
   const hr = device.hrBroadcast;
   const hrStatus =
-    hr === null ? t('device.actions.hrUnknown') : t('device.actions.hrLastSet', { state: t(hr.on ? 'bandConfig.on' : 'bandConfig.off'), ago: formatAgo(t, nowS, hr.at) });
+    hr === null
+      ? t('device.actions.hrUnknown')
+      : t(hr.reported === true ? 'device.actions.hrReported' : 'device.actions.hrLastSet', { state: t(hr.on ? 'bandConfig.on' : 'bandConfig.off'), ago: formatAgo(t, nowS, hr.at) });
   const demo = settings.dataSource === 'demo';
   const unpairable = paired && !demo;
   const signal = demo ? null : lastSignal();

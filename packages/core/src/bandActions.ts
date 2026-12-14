@@ -11,7 +11,7 @@ import {
   stopHapticsBody,
   wristBody,
 } from '@openhoop/protocol';
-import type { CommandGrant, ConfigWriteValue, Wrist } from '@openhoop/protocol';
+import type { CommandGrant, ConfigWriteValue, HelloInfo, Wrist } from '@openhoop/protocol';
 import { CLOCK_MAX_DRIFT_S } from './clockDrift';
 import type { KeyKind } from './config';
 import { valueFromReply } from './config';
@@ -43,6 +43,18 @@ export async function stopBuzz(session: Session): Promise<void> {
 
 export async function setHeartRateProfile(session: Session, on: boolean): Promise<void> {
   await session.send(Command.TOGGLE_GENERIC_HR_PROFILE, hrProfileBody(on), WRITE);
+}
+
+export interface HeartRateBroadcastState {
+  on: boolean;
+  at: number;
+  /** The band said so itself in its hello reply; without it, this is what OpenHoop last set. */
+  reported?: boolean;
+}
+
+/** Firmware whose hello reply lacks the byte keeps what OpenHoop last set. */
+export function trackHeartRateBroadcast(tracked: HeartRateBroadcastState | null, hello: Pick<HelloInfo, 'hrBroadcast'>, nowS: number): HeartRateBroadcastState | null {
+  return hello.hrBroadcast === undefined ? tracked : { on: hello.hrBroadcast, at: nowS, reported: true };
 }
 
 export async function selectWrist(session: Session, wrist: Wrist): Promise<void> {

@@ -334,6 +334,7 @@ describe('syncHistory', () => {
       discardedBeforeOwner: 0,
       unknownFrames: 0,
       stoppedBy: 'complete',
+      lockUninitialized: false,
       signalRange: null,
     });
     expect(log).toEqual([

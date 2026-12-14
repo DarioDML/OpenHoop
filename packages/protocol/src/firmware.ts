@@ -5,6 +5,12 @@ export interface FirmwareVersion {
   build: number;
 }
 
+export interface SigprocVersion {
+  major: number;
+  minor: number;
+  patch: number;
+}
+
 const VERSION = /^(\d{1,9})\.(\d{1,9})\.(\d{1,9})\.(\d{1,10})$/;
 
 export function parseFirmware(text: string): FirmwareVersion | null {
@@ -15,6 +21,10 @@ export function parseFirmware(text: string): FirmwareVersion | null {
 
 export function formatFirmware(v: FirmwareVersion): string {
   return `${v.major}.${v.minor}.${v.patch}.${v.build}`;
+}
+
+export function formatSigprocVersion(v: SigprocVersion): string {
+  return `${v.major}.${v.minor}.${v.patch}`;
 }
 
 export function isDataLockFirmware(v: FirmwareVersion): boolean {

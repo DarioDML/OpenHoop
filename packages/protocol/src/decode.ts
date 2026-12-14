@@ -1,6 +1,6 @@
 import { ByteReader, attempt } from './bytes';
 import { commandName } from './commands';
-import type { FirmwareVersion } from './firmware';
+import type { FirmwareVersion, SigprocVersion } from './firmware';
 import { validateFrame } from './framing';
 import type { EventDetail } from './bandEvents';
 import { decodeEventDetail } from './bandEvents';
@@ -12,13 +12,24 @@ import type { FieldIndex } from './schema';
 import { readValue, schema, spec } from './schema';
 
 export const HELLO_LOCK_BIT = 0x40;
+export const HELLO_LOCK_UNINIT_BIT = 0x80;
 
 export interface HelloInfo {
   revision: number;
   batteryPercent: number;
   unixS: number;
   firmware: FirmwareVersion;
+  charging?: boolean;
+  hrBroadcast?: boolean;
+  onWrist?: boolean;
+  pcbaId?: number;
+  /** Four bytes in wire order; what each one means is not known. */
+  hwVersion?: readonly number[];
+  sigprocVersion?: SigprocVersion;
+  /** Absent when the band did not say, and when lockUninitialized is true. */
   locked?: boolean;
+  /** The band has not set up its lock state or it timed out: neither locked nor unlocked. */
+  lockUninitialized?: boolean;
   certRemainingS?: number;
 }
 
@@ -149,11 +160,29 @@ function decodeHello(body: Uint8Array): HelloInfo | undefined {
     return undefined;
   }
   const info: HelloInfo = { revision, batteryPercent: tenths / 10, unixS, firmware: { major, minor, patch, build } };
+  const charging = read('charging');
+  if (charging !== null) info.charging = charging !== 0;
+  const { offset: hwOffset = 0, length: hwLength = 0 } = spec(f, 'hw_version');
+  const hwVersion = attempt(() => r.bytes(hwOffset, hwLength));
+  if (hwVersion !== null) info.hwVersion = Array.from(hwVersion);
+  const pcbaId = read('pcba_id');
+  if (pcbaId !== null) info.pcbaId = pcbaId;
+  const sigprocMajor = read('sigproc_major');
+  const sigprocMinor = read('sigproc_minor');
+  const sigprocPatch = read('sigproc_patch');
+  if (sigprocMajor !== null && sigprocMinor !== null && sigprocPatch !== null) {
+    info.sigprocVersion = { major: sigprocMajor, minor: sigprocMinor, patch: sigprocPatch };
+  }
+  const hrBroadcast = read('hr_broadcast');
+  if (hrBroadcast !== null) info.hrBroadcast = hrBroadcast !== 0;
+  const onWrist = read('on_wrist');
+  if (onWrist === 0 || onWrist === 1) info.onWrist = onWrist === 1;
   if (revision >= 3) {
     const lockFlags = read('lock_flags');
     const certCounter = read('cert_counter_s');
     if (lockFlags !== null && certCounter !== null) {
-      info.locked = (lockFlags & HELLO_LOCK_BIT) !== 0;
+      info.lockUninitialized = (lockFlags & HELLO_LOCK_UNINIT_BIT) !== 0;
+      if (!info.lockUninitialized) info.locked = (lockFlags & HELLO_LOCK_BIT) !== 0;
       info.certRemainingS = certCounter;
     }
   }

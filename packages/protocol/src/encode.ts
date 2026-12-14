@@ -1,5 +1,6 @@
 import { concat } from './bytes';
-import type { FirmwareVersion } from './firmware';
+import type { HelloInfo } from './decode';
+import { HELLO_LOCK_BIT, HELLO_LOCK_UNINIT_BIT } from './decode';
 import { wrapFrame } from './framing';
 import type { PackInfo } from './batteryPack';
 import type { Biometric, OpticalBlock } from './records';
@@ -92,15 +93,9 @@ function bodyWriter(length: number): { bytes: Uint8Array; put: (index: FieldInde
   return { bytes, put: (index, name, value) => writeValue(view, 0, spec(index, name), value) };
 }
 
-export function encodeHelloBody(i: {
-  batteryPercent: number;
-  unixS: number;
-  firmware: FirmwareVersion;
-  revision?: number;
-  locked?: boolean;
-  certRemainingS?: number;
-}): Uint8Array {
-  const revision = i.revision ?? (i.locked !== undefined || i.certRemainingS !== undefined ? 3 : 1);
+export function encodeHelloBody(i: Omit<HelloInfo, 'revision'> & { revision?: number }): Uint8Array {
+  const statesLock = i.locked !== undefined || i.lockUninitialized !== undefined || i.certRemainingS !== undefined;
+  const revision = i.revision ?? (statesLock ? 3 : 1);
   const w = bodyWriter(revision >= 3 ? 111 : 107);
   const f = schema.hello;
   w.put(f, 'revision', revision);
@@ -110,8 +105,17 @@ export function encodeHelloBody(i: {
   w.put(f, 'fw_minor', i.firmware.minor);
   w.put(f, 'fw_patch', i.firmware.patch);
   w.put(f, 'fw_build', i.firmware.build);
+  w.put(f, 'charging', i.charging === true ? 1 : 0);
+  const hw = spec(f, 'hw_version');
+  w.bytes.set((i.hwVersion ?? []).slice(0, hw.length), hw.offset);
+  w.put(f, 'pcba_id', i.pcbaId ?? 0);
+  w.put(f, 'sigproc_major', i.sigprocVersion?.major ?? 0);
+  w.put(f, 'sigproc_minor', i.sigprocVersion?.minor ?? 0);
+  w.put(f, 'sigproc_patch', i.sigprocVersion?.patch ?? 0);
+  w.put(f, 'hr_broadcast', i.hrBroadcast === true ? 1 : 0);
+  w.put(f, 'on_wrist', i.onWrist === true ? 1 : 0);
   if (revision >= 3) {
-    w.put(f, 'lock_flags', i.locked === true ? 0x40 : 0);
+    w.put(f, 'lock_flags', (i.locked === true ? HELLO_LOCK_BIT : 0) | (i.lockUninitialized === true ? HELLO_LOCK_UNINIT_BIT : 0));
     w.put(f, 'cert_counter_s', i.certRemainingS ?? 0);
   }
   return w.bytes;

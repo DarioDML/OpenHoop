@@ -5,6 +5,7 @@ export interface FieldSpec {
   readonly name: string;
   readonly offset?: number;
   readonly rel?: number;
+  readonly length?: number;
   readonly type: string;
   readonly scale?: number | string;
   readonly valid?: readonly number[];

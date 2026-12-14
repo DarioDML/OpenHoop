@@ -39,6 +39,8 @@ export interface SyncResult {
   discardedBeforeOwner: number;
   unknownFrames: number;
   stoppedBy: SyncStop;
+  /** The band sent nothing and said its lock state is not set up or timed out. */
+  lockUninitialized: boolean;
   signalRange: { from: number; to: number } | null;
 }
 
@@ -52,8 +54,9 @@ export interface SyncOptions {
   released?: boolean;
 }
 
-export function lockAfterSync<T extends string>(current: T, result: Pick<SyncResult, 'stoppedBy' | 'chunks'>): T | 'open' | 'locked' {
+export function lockAfterSync<T extends string>(current: T, result: Pick<SyncResult, 'stoppedBy' | 'chunks'> & Partial<Pick<SyncResult, 'lockUninitialized'>>): T | 'open' | 'locked' | 'no-data' {
   if (result.stoppedBy === 'locked') return 'locked';
+  if (result.lockUninitialized === true) return 'no-data';
   return result.chunks > 0 ? 'open' : current;
 }
 
@@ -265,6 +268,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     discardedBeforeOwner: 0,
     unknownFrames: 0,
     stoppedBy: 'complete',
+    lockUninitialized: false,
     signalRange: null,
   };
   const finish = (stoppedBy: SyncStop): SyncResult => ({ ...totals, stoppedBy });
@@ -420,19 +424,19 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           request();
           continue;
         }
-        const firmware = session.hello?.firmware;
-        let helloLocked = session.hello?.locked;
-        if (!sawFrame && !released && helloLocked === undefined && session.isConnected) {
+        const silent = !sawFrame && !released;
+        if (silent && session.hello?.locked === undefined && session.isConnected) {
           try {
-            const status = await session.helloStatus();
-            helloLocked = status.kind === 'reply' ? status.hello.locked : undefined;
+            await session.helloStatus();
           } catch (error) {
             if (error instanceof DisconnectedError) return finish('disconnect');
             throw error;
           }
         }
-        const locked = !sawFrame && !released && (helloLocked === true || (firmware !== undefined && isDataLockFirmware(firmware)));
-        return finish(locked ? 'locked' : 'idle');
+        const hello = session.hello;
+        if (!silent || hello === null) return finish('idle');
+        if (hello.lockUninitialized === true) return { ...finish('idle'), lockUninitialized: true };
+        return finish(hello.locked === true || isDataLockFirmware(hello.firmware) ? 'locked' : 'idle');
       }
       sawFrame = true;
       const { packet, raw, integrity } = event;

@@ -21,6 +21,7 @@ export interface SimSettings {
   locked: boolean;
   firmware: string | undefined;
   days: number;
+  lockUninitialized: boolean;
   bondRefused: boolean;
   clockOffsetS: number;
 }
@@ -54,7 +55,7 @@ export interface Sink {
 
 function readSimSettings(args: ParsedArgs): SimSettings | null {
   const simulated = args.has('sim');
-  const extras = ['sim-locked', 'sim-firmware', 'sim-days', 'sim-bond-refused', 'sim-clock-offset'].filter((name) =>
+  const extras = ['sim-locked', 'sim-lock-uninitialized', 'sim-firmware', 'sim-days', 'sim-bond-refused', 'sim-clock-offset'].filter((name) =>
     args.has(name),
   );
   if (!simulated) {
@@ -69,6 +70,7 @@ function readSimSettings(args: ParsedArgs): SimSettings | null {
   return {
     seed,
     locked: args.flag('sim-locked'),
+    lockUninitialized: args.flag('sim-lock-uninitialized'),
     firmware,
     days: args.int('sim-days', 0, 30) ?? 1,
     bondRefused: args.flag('sim-bond-refused'),
@@ -137,6 +139,7 @@ export function createContext(args: ParsedArgs, sink: Sink): Context {
         historyDays: overrides.historyDays ?? sim.days,
         firmware: sim.firmware,
         locked: sim.locked,
+        lockUninitialized: sim.lockUninitialized,
         bondRefused: sim.bondRefused,
         clockOffsetS: sim.clockOffsetS,
       });

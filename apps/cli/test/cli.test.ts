@@ -137,6 +137,36 @@ describe.concurrent('triage', () => {
     expect(asRecord(snapshot.verdict).line).toEqual(expect.stringMatching(/^LOCKED/));
   }, 60_000);
 
+  it('says the lock state is not set up instead of locked or unlocked, and shows what the hello reply reports', async () => {
+    const args = ['--sim=7', '--sim-locked', '--sim-lock-uninitialized', '--sim-firmware', '50.43.2.0', '--hr-seconds', '0', '--scan-seconds', '1'];
+    const run = await cli('triage', ...args, '--db', join(dir, 'triage-uninit.db'), '--out', join(dir, 'triage-uninit.json'));
+    expect(run.code).toBe(0);
+    expect(run.stdout).toContain('hello lock NOT INITIALISED (0x80 set)');
+    expect(run.stdout).not.toMatch(/hello lock (LOCKED|unlocked)/);
+    expect(run.stdout).toMatch(/^LOCK NOT INITIALISED: /m);
+    expect(run.stdout).toContain('on wrist yes, charging no, heart rate broadcast on');
+    expect(run.stdout).toContain('signal processing 12.0.6, hardware 1.0.0.0, board (PCBA) 7');
+    const snapshot: unknown = JSON.parse(readFileSync(join(dir, 'triage-uninit.json'), 'utf8'));
+    const steps = asRecord(asRecord(snapshot).steps);
+    expect(asRecord(snapshot).state).toBe('no-data');
+    expect(asRecord(steps.lockProbe)).toMatchObject({ state: 'no-data', helloSupported: true, helloLocked: null, lockUninitialized: true });
+    expect(asRecord(asRecord(steps.session).summary)).toMatchObject({
+      onWrist: true,
+      charging: false,
+      hrBroadcast: true,
+      sigprocVersion: '12.0.6',
+      hwVersion: '1.0.0.0',
+      pcbaId: 7,
+    });
+  }, 60_000);
+
+  it('says why a sync brought nothing when the lock state is not set up', async () => {
+    const run = await cli('sync', '--sim=7', '--sim-locked', '--sim-lock-uninitialized', '--sim-firmware', '50.43.2.0', '--owner-since', '2020-01-01', '--db', join(dir, 'sync-uninit.db'));
+    expect(run.code).toBe(1);
+    expect(run.stdout).toContain('its lock state is not set up yet or timed out');
+    expect(run.stdout).not.toContain('The band is locked');
+  }, 60_000);
+
   it('says GET_HELLO rev 3 is not supported on firmware 50.41.1.0', async () => {
     const run = await cli(
       'triage',

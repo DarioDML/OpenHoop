@@ -32,6 +32,8 @@ export interface SimOptions {
   firmware?: string;
   model?: '5.0' | 'MG';
   locked?: boolean;
+  /** The hello reply says the lock state is not set up (0x80). `locked` still decides whether data is withheld. */
+  lockUninitialized?: boolean;
   bondRefused?: boolean;
   clockOffsetS?: number;
   mtu?: number;
@@ -78,6 +80,8 @@ const OPTICAL_PER_SECOND = 25;
 const DEFAULT_WIRE_CAP = 5000;
 const DEFAULT_FIRMWARE = '50.38.1.0';
 const DEFAULT_NAME = 'WHOOP SIM';
+const HW_VERSION = [1, 0, 0, 0] as const;
+const SIGPROC_VERSION = { major: 12, minor: 0, patch: 6 } as const;
 
 const FEATURE_FLAGS: readonly (readonly [string, string])[] = [
   ['enable_r22_packets', '2'],
@@ -198,6 +202,8 @@ export class SimBand implements Transport {
   hapticsPlayed = 0;
   alarmsRun = 0;
   hrProfileOn = true;
+  charging = false;
+  onWrist = true;
   advertisingName = DEFAULT_NAME;
   readonly clockSets: number[] = [];
   highFreqSync = false;
@@ -219,6 +225,7 @@ export class SimBand implements Transport {
   private readonly seed: number;
   private readonly now: () => number;
   private readonly locked: boolean;
+  private readonly lockUninitialized: boolean;
   private readonly bondRefused: boolean;
   private clockOffsetS: number;
   private readonly highFreqUnsupported: boolean;
@@ -277,6 +284,7 @@ export class SimBand implements Transport {
     this.seed = opts.seed;
     this.now = opts.now;
     this.locked = opts.locked === true;
+    this.lockUninitialized = opts.lockUninitialized === true;
     this.bondRefused = opts.bondRefused === true;
     this.clockOffsetS = opts.clockOffsetS ?? 0;
     this.highFreqUnsupported = opts.highFreqUnsupported === true;
@@ -604,7 +612,15 @@ export class SimBand implements Transport {
             batteryPercent: batteryPercentAt(this.bandNow()),
             unixS: this.bandNow(),
             firmware: this.firmware,
-            ...(rev === 3 ? { revision: 3, locked: this.locked, certRemainingS: this.locked ? 0 : 3_888_000 } : {}),
+            charging: this.charging,
+            onWrist: this.onWrist,
+            hrBroadcast: this.hrProfileOn,
+            pcbaId: this.seed,
+            hwVersion: HW_VERSION,
+            sigprocVersion: SIGPROC_VERSION,
+            ...(rev === 3
+              ? { revision: 3, locked: this.locked, lockUninitialized: this.lockUninitialized, certRemainingS: this.locked || this.lockUninitialized ? 0 : 3_888_000 }
+              : {}),
           }),
         );
         return;

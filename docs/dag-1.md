@@ -54,6 +54,7 @@ De stappen die je ziet voorbijkomen:
 | `OPEN` | De band geeft zijn data vrij | Stap 4 |
 | `OPEN`, met een waarschuwing over firmware 50.43 of hoger | De band heeft nog een geldig certificaat van een eerder lidmaatschap. Dat verloopt, uiterlijk 45 dagen na de laatste vernieuwing | Stap 4, en synchroniseer dagelijks zolang het kan |
 | `LOCKED` | De firmware houdt de geschiedenis achter. OpenHoop omzeilt dat niet | Stap 6 |
+| `LOCK NOT INITIALISED` | De band stuurde niets en zegt dat zijn vergrendelingsstatus nog niet is ingesteld of niet op tijd klaar was. Of hij vergrendeld is, is dus niet te zeggen | Wacht enkele minuten en draai triage opnieuw |
 | `NO DATA` | Er kwam niets, maar de firmware is ouder dan 50.43. Meestal is de band te kort gedragen | Draag de band een uur en draai triage opnieuw |
 
 Meldt triage dat de klok van de band niet ingesteld is of meer dan 2 minuten afwijkt, lees dan eerst "Als de klok niet klopt" hieronder.

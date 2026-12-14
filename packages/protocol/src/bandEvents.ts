@@ -1,5 +1,5 @@
 import { ByteReader } from './bytes';
-import type { FirmwareVersion } from './firmware';
+import type { FirmwareVersion, SigprocVersion } from './firmware';
 import type { FieldIndex } from './schema';
 import { readRaw, schema, spec } from './schema';
 
@@ -36,7 +36,7 @@ export type EventDetail =
   | { kind: 'chargerStatus'; chargerStatus: number; charging: boolean }
   | { kind: 'chargerReport'; chargerStatus: number; charging: boolean }
   | { kind: 'reboot'; preRebootReason: number }
-  | { kind: 'bootInfo'; firmware: FirmwareVersion; signalProcessingVersion: { major: number; minor: number; patch: number } }
+  | { kind: 'bootInfo'; firmware: FirmwareVersion; signalProcessingVersion: SigprocVersion }
   | { kind: 'bootCounter'; bootCount: number }
   | FuelGauge;
 

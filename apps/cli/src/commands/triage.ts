@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import type { ConfigKey, DiscoveredDevice, GattService, Transport } from '@openhoop/core';
+import type { ConfigKey, DiscoveredDevice, GattService, LockProbeResult, Transport } from '@openhoop/core';
 import { MAX_CLOCK_OFFSET_S, clockTrusted, probeLock, readDeviceInformation, readKeys } from '@openhoop/core';
 import type { Session } from '@openhoop/core';
-import { GATT, formatFirmware, isDataLockFirmware, parseFirmware, parseHeartRateMeasurement } from '@openhoop/protocol';
+import { GATT, formatFirmware, formatSigprocVersion, isDataLockFirmware, parseFirmware, parseHeartRateMeasurement } from '@openhoop/protocol';
 import { UsageError } from '../args';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
@@ -29,6 +29,12 @@ interface HeartRateSummary {
 interface SessionSummary {
   firmware: string;
   battery: number;
+  onWrist: boolean | null;
+  charging: boolean | null;
+  hrBroadcast: boolean | null;
+  sigprocVersion: string | null;
+  hwVersion: string | null;
+  pcbaId: number | null;
   bandClockUnixS: number;
   laptopClockUnixS: number;
   clockOffsetS: number | null;
@@ -44,7 +50,7 @@ interface SessionSummary {
 }
 
 type Verdict = {
-  label: 'OPEN' | 'LOCKED' | 'NO DATA';
+  label: 'OPEN' | 'LOCKED' | 'LOCK NOT INITIALISED' | 'NO DATA';
   line: string;
   explanation: string;
   nextCommand: string;
@@ -79,6 +85,7 @@ interface Snapshot {
       waitedMs: number;
       helloSupported: boolean | null;
       helloLocked: boolean | null;
+      lockUninitialized: boolean;
       certRemainingS: number | null;
     }>;
   };
@@ -149,6 +156,12 @@ async function describeSession(session: Session, laptopNowS: number): Promise<{ 
     summary: {
       firmware: formatFirmware(hello.firmware),
       battery: hello.batteryPercent,
+      onWrist: hello.onWrist ?? null,
+      charging: hello.charging ?? null,
+      hrBroadcast: hello.hrBroadcast ?? null,
+      sigprocVersion: hello.sigprocVersion === undefined ? null : formatSigprocVersion(hello.sigprocVersion),
+      hwVersion: hello.hwVersion?.join('.') ?? null,
+      pcbaId: hello.pcbaId ?? null,
       bandClockUnixS: hello.unixS,
       laptopClockUnixS: Math.floor(laptopNowS),
       clockOffsetS: session.clockOffsetS(),
@@ -165,6 +178,21 @@ async function describeSession(session: Session, laptopNowS: number): Promise<{ 
   };
 }
 
+function helloLines(s: SessionSummary): string[] {
+  const state = (value: boolean | null, yes: string, no: string): string => (value === null ? 'not reported' : value ? yes : no);
+  return [
+    `  reported by the band: on wrist ${state(s.onWrist, 'yes', 'no')}, charging ${state(s.charging, 'yes', 'no')}, heart rate broadcast ${state(s.hrBroadcast, 'on', 'off')}`,
+    `  signal processing ${s.sigprocVersion ?? 'not reported'}, hardware ${s.hwVersion ?? 'not reported'}, board (PCBA) ${s.pcbaId ?? 'not reported'}`,
+  ];
+}
+
+function helloLockText(probe: LockProbeResult): string {
+  if (probe.helloSupported === false) return ', hello rev 3 not supported by this firmware';
+  const cert = probe.certRemainingS === null ? '' : ` (cert ${formatDuration(probe.certRemainingS)} / ${probe.certRemainingS} s)`;
+  if (probe.lockUninitialized) return `, hello lock NOT INITIALISED (0x80 set)${cert}`;
+  return probe.helloLocked === null ? '' : `, hello lock ${probe.helloLocked ? 'LOCKED' : 'unlocked'}${cert}`;
+}
+
 function keyLine(key: ConfigKey): string {
   const value = key.valueText ?? (key.valueHex === null ? '(unreadable)' : `0x${key.valueHex}`);
   return `  ${key.key} = ${value}`;
@@ -179,7 +207,7 @@ export function clockVerdict(offsetS: number | null): string | null {
 export function buildVerdict(
   state: 'open' | 'locked' | 'no-data',
   clock: string | null = null,
-  lockDetail: { helloLocked?: boolean | null; certRemainingS?: number | null } = {},
+  lockDetail: { helloLocked?: boolean | null; lockUninitialized?: boolean; certRemainingS?: number | null } = {},
 ): Verdict {
   const withClock = (line: string): string => (clock === null ? line : `${line} ${clock}`);
   if (state === 'open') {
@@ -212,6 +240,12 @@ export function buildVerdict(
       nextCommand,
       clock,
     };
+  }
+  if (lockDetail.lockUninitialized === true) {
+    const explanation =
+      'The band sent no data and said in GET_HELLO rev 3 that its lock state is not set up yet or timed out (bit 0x80 set), so OpenHoop cannot tell whether it is locked.';
+    const nextCommand = 'wait a few minutes, then run: npm run openhoop -- triage';
+    return { label: 'LOCK NOT INITIALISED', line: withClock(`LOCK NOT INITIALISED: ${explanation} Next: ${nextCommand}`), explanation, nextCommand, clock };
   }
   const explanation =
     'The band answered but sent no data within the wait: it may have no backlog and not be worn, or its firmware is older than 50.43 and it is probably not locked.';
@@ -323,6 +357,7 @@ async function run(ctx: Context): Promise<CommandResult> {
           ? '  backlog: unknown'
           : `  backlog: ${behind} pages, about ${formatDuration(behind * SECONDS_PER_PAGE)} of data (1 page is about ${SECONDS_PER_PAGE} s)`,
       );
+      for (const line of helloLines(s)) ctx.log(line);
       ctx.log(`  band clock ${formatIso(s.bandClockUnixS)}, laptop clock ${formatIso(s.laptopClockUnixS)}`);
       return described;
     });
@@ -348,13 +383,8 @@ async function run(ctx: Context): Promise<CommandResult> {
     });
     steps.lockProbe = await attempt(ctx, '[7/7] Lock probe (asks for history, waits, aborts, never acknowledges)', async () => {
       const probe = await probeLock(open);
-      const helloLock =
-        probe.helloLocked === null
-          ? ''
-          : `, hello lock ${probe.helloLocked ? 'LOCKED' : 'unlocked'}${probe.certRemainingS === null ? '' : ` (cert ${formatDuration(probe.certRemainingS)} / ${probe.certRemainingS} s)`}`;
-      const lockDetail = probe.helloSupported === false ? ', hello rev 3 not supported by this firmware' : helloLock;
       ctx.log(
-        `  state ${probe.state}: history seen ${probe.sawHistory}, live heart rate seen ${probe.sawRealtime}, waited ${(probe.waitedMs / 1000).toFixed(1)} s${lockDetail}`,
+        `  state ${probe.state}: history seen ${probe.sawHistory}, live heart rate seen ${probe.sawRealtime}, waited ${(probe.waitedMs / 1000).toFixed(1)} s${helloLockText(probe)}`,
       );
       return {
         state: probe.state,
@@ -364,6 +394,7 @@ async function run(ctx: Context): Promise<CommandResult> {
         waitedMs: probe.waitedMs,
         helloSupported: probe.helloSupported,
         helloLocked: probe.helloLocked,
+        lockUninitialized: probe.lockUninitialized,
         certRemainingS: probe.certRemainingS,
       };
     });
@@ -383,6 +414,7 @@ async function run(ctx: Context): Promise<CommandResult> {
     snapshot.state = steps.lockProbe.state;
     snapshot.verdict = buildVerdict(steps.lockProbe.state, clock, {
       helloLocked: steps.lockProbe.helloLocked,
+      lockUninitialized: steps.lockProbe.lockUninitialized,
       certRemainingS: steps.lockProbe.certRemainingS,
     });
   }

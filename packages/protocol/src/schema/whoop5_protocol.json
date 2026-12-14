@@ -9,7 +9,7 @@
     "johga": "Johga/Gadgetbridgefork branch whoop; author-reported on own strap.",
     "constructed": "Arithmetic/structural rule only; no physical validation.",
     "own": "OpenHoop, on the author's own MG band (firmware 50.43.2.0): every decoded value matched the band's own console log line printed at the same timestamp.",
-    "owner": "Owner-supplied specification (2026-12-08); not verified on hardware."
+    "owner": "Owner-supplied specifications (2026-12-08 and 2026-12-14); not verified on hardware."
   },
   "gatt": {
     "service": "fd4b0001-cce1-4033-93ce-002d5875f58a",
@@ -226,14 +226,23 @@
       "fields": [
         {"name": "revision", "offset": 0, "type": "u8"},
         {"name": "battery_tenths", "offset": 1, "type": "u32"},
+        {"name": "charging", "offset": 5, "type": "u8", "note": "Non-zero: charging.", "evidence": ["owner"]},
         {"name": "unix_s", "offset": 6, "type": "u32"},
         {"name": "frac_ticks", "offset": 10, "type": "u32"},
+        {"name": "serial", "offset": 14, "length": 11, "type": "ascii", "note": "Padded with zero bytes. Identity: not decoded, and never part of a data donation or a public report.", "evidence": ["owner"]},
+        {"name": "hw_version", "offset": 79, "length": 4, "type": "bytes", "note": "The meaning of each byte is not stated; shown in wire order.", "evidence": ["owner"]},
+        {"name": "pcba_id", "offset": 87, "type": "u32", "evidence": ["owner"]},
         {"name": "fw_major", "offset": 91, "type": "u8"},
         {"name": "fw_minor", "offset": 92, "type": "u8"},
         {"name": "fw_patch", "offset": 93, "type": "u8"},
         {"name": "fw_build", "offset": 94, "type": "u32"},
+        {"name": "sigproc_major", "offset": 98, "type": "u8", "evidence": ["owner"]},
+        {"name": "sigproc_minor", "offset": 99, "type": "u8", "evidence": ["owner"]},
+        {"name": "sigproc_patch", "offset": 100, "type": "u8", "evidence": ["owner"]},
+        {"name": "hr_broadcast", "offset": 101, "type": "u8", "note": "Non-zero: the standard Bluetooth heart rate service is switched on.", "evidence": ["owner"]},
+        {"name": "on_wrist", "offset": 102, "type": "u8", "note": "1 on the wrist, 0 off the wrist.", "evidence": ["owner"]},
         {"name": "prep_status", "offset": 103, "type": "u32"},
-        {"name": "lock_flags", "offset": 103, "type": "u8", "note": "Revision 3+ (111-byte body): bit 6 (0x40) is set when data-locked. Verified on WHOOP 5.0 firmware 50.42.1.0."},
+        {"name": "lock_flags", "offset": 103, "type": "u8", "note": "Revision 3+ (111-byte body): bit 6 (0x40) is set when data-locked. Verified on WHOOP 5.0 firmware 50.42.1.0. Bit 7 (0x80) is set when the lock state is not initialised or timed out; bit 6 then says nothing. Bit 7 comes from the owner-supplied specification of 2026-12-14 and is not verified on hardware."},
         {"name": "cert_counter_s", "offset": 107, "type": "u32", "note": "Revision 3+: seconds remaining on the vendor-signed certificate (0 when expired). Verified on a WHOOP MG (50.43.2.0): counts down between connections and reaches 0 at the known certificate end; bytes 104-106 read 0."}
       ],
       "evidence": ["noop", "own"]

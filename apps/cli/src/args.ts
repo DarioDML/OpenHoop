@@ -23,6 +23,7 @@ export class CliError extends Error {
 export const GLOBAL_OPTIONS = {
   sim: { type: 'string' },
   'sim-locked': { type: 'boolean' },
+  'sim-lock-uninitialized': { type: 'boolean' },
   'sim-firmware': { type: 'string' },
   'sim-days': { type: 'string' },
   'sim-bond-refused': { type: 'boolean' },
