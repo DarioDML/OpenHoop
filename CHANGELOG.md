@@ -10,14 +10,14 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 
 - **Another alarm time for one day:** the alarm screen has "Change only tomorrow at 07:00" (with the real day and time) under the alarm status. Pick another time for that one ring; the weekly time and days stay as they are, and "Back to 07:00" takes it away again. Tonight's bedtime and a wind-down reminder follow the new time. Before, you could only skip that ring or change the time for every day.
 
-- **More of what the band says about itself:** Band → Diagnostics has a new section with whether the band is on your wrist and charging, whether it broadcasts your heart rate, its signal processing version and its circuit board number. The Broadcast heart rate switch on the Band page now follows what the band reports when it connects. Where these values sit in the band's reply has not been checked on a real band yet.
+- **More of what the band says about itself:** Band → Diagnostics has a new section with whether the band is on your wrist and charging, whether it broadcasts your heart rate, its signal processing version and its circuit board number. The Broadcast heart rate switch on the Band page now follows what the band reports when it connects. Checked on an MG band; what the circuit board number means is not known.
 - **A lock state that is not set up yet:** when the band says its lock state is not initialised, OpenHoop says exactly that, instead of calling the band locked or unlocked.
 - **Battery temperature:** Band → Diagnostics shows the ambient temperature and the battery cell temperature, from the last battery report. Which sensor is which has not been checked on a real band yet.
 
 ### Fixes
 
-- **Smart wake asks the band for frequent syncs in the right way:** before, the request lacked the period and the duration, which the band needs to accept it. Smart wake now asks for a sync every 5 minutes for at most 2 hours. This has not been checked on a real band yet; if the band refuses, smart wake works as before.
-- **Starting a raw recording while the band is still recording:** that counted as a refusal, and the app no longer tried to stop the old recording. OpenHoop now stops it and starts a new one of full length. This has not been checked on a real band yet.
+- **Smart wake asks the band for frequent syncs in the right way:** before, the request lacked the period and the duration, which the band needs to accept it. Smart wake now asks for a sync every 5 minutes for at most 2 hours. Checked on an MG band; if a band refuses, smart wake works as before.
+- **Starting a raw recording while the band is still recording:** that counted as a refusal, and the app no longer tried to stop the old recording. OpenHoop now stops it and starts a new one of full length.
 - **No second ring after an early smart wake:** skipping the next alarm just after smart wake had already rung could make the band ring again at the set time that morning. Skip and change now wait until that time has passed, and the screen says so.
 - **Updating inside the app works for your own builds too (Android):** a build you made yourself and signed with the release key was treated as a test build, so Updates only offered the release page. OpenHoop now looks at the key the installed app is signed with, which is what Android checks as well.
 

@@ -138,7 +138,7 @@
   "bandPage.diag.lockUninitialized": "Niet geïnitialiseerd",
   "bandPage.diag.lockUninitializedBody": "De band zegt dat zijn vergrendelingsstatus nog niet is ingesteld of niet op tijd klaar was. OpenHoop weet dus niet of hij vergrendeld is. OpenHoop vraagt het opnieuw bij de volgende verbinding.",
   "bandPage.diag.helloSection": "Wat de band over zichzelf zegt",
-  "bandPage.diag.helloSectionBody": "Gelezen uit het antwoord van de band wanneer OpenHoop verbinding maakt. De plaats van deze waarden in dat antwoord is nog niet op een echte band gecontroleerd.",
+  "bandPage.diag.helloSectionBody": "Gelezen uit het antwoord van de band wanneer OpenHoop verbinding maakt. Gecontroleerd op een MG-band; wat het printplaatnummer betekent, is niet bekend.",
   "bandPage.diag.helloRead": "Gelezen {ago}",
   "bandPage.diag.pcbaId": "Printplaatnummer (PCBA)",
   "bandPage.diag.helloUnsupported": "Deze firmware meldt dit niet",

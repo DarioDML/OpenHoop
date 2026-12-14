@@ -138,7 +138,7 @@
   "bandPage.diag.lockUninitialized": "Not initialised",
   "bandPage.diag.lockUninitializedBody": "The band says its lock state is not set up yet or timed out, so OpenHoop cannot tell whether it is locked. OpenHoop asks again at the next connection.",
   "bandPage.diag.helloSection": "What the band says about itself",
-  "bandPage.diag.helloSectionBody": "Read from the band's reply when OpenHoop connects. The place of these values in the reply has not been checked on a real band yet.",
+  "bandPage.diag.helloSectionBody": "Read from the band's reply when OpenHoop connects. Checked on an MG band; what the circuit board number means is not known.",
   "bandPage.diag.helloRead": "Read {ago}",
   "bandPage.diag.pcbaId": "Circuit board number (PCBA)",
   "bandPage.diag.helloUnsupported": "This firmware does not report it",
