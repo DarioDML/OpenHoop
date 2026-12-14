@@ -42,6 +42,9 @@ BIDSLEEP_CONNECTIONS = 4
 BIDSLEEP_UTC_OFFSETS_H = (4, 5)
 BIDSLEEP_MAX_START_GAP_S = 1500
 BIDSLEEP_MIN_ASLEEP = 360
+# Movement comes this long before the matching wake label: 85 s pooled over 44 nights (bootstrap 95 % interval 75 to 95 s),
+# the same in both halves of a night; sleep-accel shows 0 s. Taken from movement against wake labels, not from a stage model.
+BIDSLEEP_LABEL_LAG_S = 85
 BIDSLEEP_MIN_COVERAGE = 0.8
 WALCH_CLASS = {0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3}
 AASM_CLASS = {0: 0, 1: 1, 2: 1, 3: 2, 4: 3}
@@ -257,12 +260,13 @@ def load_bidsleep(root):
         z = np.load(os.path.join(folder, name))
         coded = np.array([AASM_CLASS.get(int(s), -1) for s in z["stage"]])
         asleep = np.flatnonzero(coded >= 1)
-        order = np.argsort(z["hr_at"], kind="stable")
+        at = z["hr_at"] + BIDSLEEP_LABEL_LAG_S
+        order = np.argsort(at, kind="stable")
         if len(asleep) < BIDSLEEP_MIN_ASLEEP or len(order) < 2:
             continue
         first, last = asleep[0], asleep[-1] + 1
-        hr = hr_each_second(z["hr_at"][order], z["hr"][order], len(coded) * EPOCH_S)[first * EPOCH_S:last * EPOCH_S]
-        motion = z["mot"].astype(float)[first * EPOCH_S:last * EPOCH_S]
+        hr = hr_each_second(at[order], z["hr"][order], len(coded) * EPOCH_S)[first * EPOCH_S:last * EPOCH_S]
+        motion = np.concatenate([np.full(BIDSLEEP_LABEL_LAG_S, np.nan), z["mot"].astype(float)])[first * EPOCH_S:last * EPOCH_S]
         if np.mean(np.isfinite(hr) & np.isfinite(motion)) < BIDSLEEP_MIN_COVERAGE:
             continue
         nights.append({"id": f"bid-{name[7:-4]}", "person": f"bid-{name[7:].split('-')[0]}", "source": "bid", "hr": hr, "motion": motion,
