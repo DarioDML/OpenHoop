@@ -53,7 +53,17 @@ describe('latestBandStatus', () => {
       charging: null,
       boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null },
       battery: null,
+      batteryTemps: null,
     });
+  });
+
+  it('reports the temperatures of the newest fuel gauge report it can read', async () => {
+    await events([
+      { t: T0, event: 63, payloadHex: '0300000000c8001801000000' },
+      { t: T0 + 600, event: 63, payloadHex: '0300000000fa004a01000000' },
+      { t: T0 + 1_200, event: 63, payloadHex: '0200000000fa004a01000000' },
+    ]);
+    expect((await latestBandStatus(store, deviceId)).batteryTemps).toEqual({ ambientC: 25, cellC: 33, at: T0 + 600 });
   });
 
   it('reports the newest wear change and when the phase began, not the latest repeat', async () => {

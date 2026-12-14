@@ -98,8 +98,8 @@ describe('decodeEventDetail', () => {
       kind: 'fuelGauge',
       currentMa: -1.52,
       averageCurrentMa: -0.48,
-      tempC: 31.4,
-      secondTempC: 30.2,
+      ambientTempC: 31.4,
+      cellTempC: 30.2,
       remainingMah: 152.6,
     });
     expect(decodeEventDetail(63, fromHex('03762f1c2ea501a001e60300'))).toMatchObject({ currentMa: 121.5, averageCurrentMa: 118.04, remainingMah: 99.8 });

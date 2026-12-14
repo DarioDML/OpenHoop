@@ -1,4 +1,4 @@
-import { Command, rawSessionBody, rawStopBody, streamSwitchBody } from '@openhoop/protocol';
+import { Command, decodeRawDataStartReply, rawSessionBody, rawStopBody, streamSwitchBody } from '@openhoop/protocol';
 import type { OpticalBlock, Packet } from '@openhoop/protocol';
 import type { Axes } from './signals';
 import type { Session } from './session';
@@ -49,8 +49,23 @@ export async function switchStreams(session: Session, kinds: readonly StreamKind
   for (const kind of kinds) await sendRefusable(session, SWITCH[kind], streamSwitchBody(on));
 }
 
-export async function startBandRecording(session: Session, durationMs: number): Promise<void> {
-  await sendRefusable(session, Command.START_RAW_DATA, rawSessionBody(durationMs));
+export interface BandRecordingStart {
+  alreadyRunning: boolean;
+  /** Set for a new recording, left for one that was already running; null when the reply does not say. */
+  durationMs: number | null;
+}
+
+export async function startBandRecording(session: Session, durationMs: number): Promise<BandRecordingStart> {
+  const body = rawSessionBody(durationMs);
+  try {
+    const reply = await session.send(Command.START_RAW_DATA, body, WRITE);
+    return { alreadyRunning: false, durationMs: decodeRawDataStartReply(reply.body)?.durationMs ?? null };
+  } catch (error) {
+    if (!(error instanceof CommandFailedError)) throw error;
+    const leftMs = decodeRawDataStartReply(error.body)?.durationMs ?? 0;
+    if (leftMs === 0) throw new RawStreamError(Command.START_RAW_DATA);
+    return { alreadyRunning: true, durationMs: leftMs };
+  }
 }
 
 export async function stopBandRecording(session: Session): Promise<void> {

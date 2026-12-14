@@ -6,6 +6,7 @@ import {
   configReadBody,
   configWriteBody,
   decodeAdvertisingName,
+  enterHighFreqSyncBody,
   hapticPatternBody,
   hrProfileBody,
   stopHapticsBody,
@@ -182,8 +183,11 @@ export async function renameBand(session: Session, name: string, grant: CommandG
   return { before, after };
 }
 
-export async function enterHighFreqSync(session: Session): Promise<void> {
-  await session.send(Command.ENTER_HIGH_FREQ_SYNC);
+export const HIGH_FREQ_SYNC_PERIOD_S = 300;
+export const HIGH_FREQ_SYNC_DURATION_S = 2 * 3600;
+
+export async function enterHighFreqSync(session: Session, periodS = HIGH_FREQ_SYNC_PERIOD_S, durationS = HIGH_FREQ_SYNC_DURATION_S): Promise<void> {
+  await session.send(Command.ENTER_HIGH_FREQ_SYNC, enterHighFreqSyncBody(periodS, durationS));
 }
 
 export async function exitHighFreqSync(session: Session): Promise<void> {
