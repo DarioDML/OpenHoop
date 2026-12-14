@@ -15,10 +15,10 @@ export function hrvNumber(outcome: Outcome<HrvNight>): ShadowNumber {
 
 export const HRV_SLOT: HrvSlot = {
   metric: 'hrv',
-  current: { algo: ALGO.hrv, run: ({ samples, night }) => nightlyHrvV1WithShare(samples, night) },
-  candidates: [{ algo: CANDIDATE_ALGO.hrv, run: ({ samples, night }) => nightlyHrvV2(samples, night) }],
+  current: { algo: ALGO.hrv, run: ({ samples, night }) => nightlyHrvV2(samples, night) },
+  candidates: [{ algo: CANDIDATE_ALGO.hrvV1, run: ({ samples, night }) => nightlyHrvV1WithShare(samples, night) }],
   probes: HRV_BEAT_SHARE_PROBES.map((share) => ({
-    algo: CANDIDATE_ALGO.hrv,
+    algo: ALGO.hrv,
     probe: `beatShare=${share.toFixed(2)}`,
     run: ({ samples, night }: NightSignalInput) => nightlyHrvV2(samples, night, share),
   })),

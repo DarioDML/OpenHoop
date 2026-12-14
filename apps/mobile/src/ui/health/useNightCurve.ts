@@ -22,11 +22,11 @@ interface Loaded {
 const IDLE: NightCurve = { loading: false, failed: false, points: [], stages: [] };
 
 export function useNightCurve(metric: MetricSlug, span: { from: number; to: number } | null): NightCurve {
-  const { hrvSeries, heartRateBetween, respiratorySeries, spo2Between, skinTempSeries, sleepStagesBetween } = useAppData();
+  const { algoChoices, hrvSeries, heartRateBetween, respiratorySeries, spo2Between, skinTempSeries, sleepStagesBetween } = useAppData();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const from = span?.from ?? null;
   const to = span?.to ?? null;
-  const key = from === null || to === null ? null : `${metric}:${from}:${to}`;
+  const key = from === null || to === null ? null : `${metric}:${from}:${to}:${metric === 'hrv' ? (algoChoices.hrv ?? '') : ''}`;
 
   useEffect(() => {
     if (key === null || from === null || to === null) return;

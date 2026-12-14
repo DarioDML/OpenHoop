@@ -1,4 +1,5 @@
 import type { SampleRow } from '@openhoop/core';
+import { CANDIDATE_ALGO } from '@openhoop/analytics';
 
 import { beatIntervalsCsvOf, beatIntervalsFileName, hrvSeriesOf, motionPointsOf, respiratorySeriesOf, seriesCsv, skinTempSeriesOf, slotted } from '@/data/nightSeries';
 
@@ -27,6 +28,12 @@ describe('night series from stored samples', () => {
     expect(series).toHaveLength(12);
     expect(series[0]).toEqual({ t: T0, ms: 40 });
     expect(series[11]?.t).toBe(T0 + 11 * 300);
+  });
+
+  it('the HRV curve follows the calculation in use: the earlier one keeps a window with movement', () => {
+    const rows = beats(900, (i) => (i % 2 === 0 ? 1020 : 980), (t) => ({ motionG: t >= T0 + 300 && t < T0 + 310 ? 0.1 : 0.002 }));
+    expect(hrvSeriesOf(rows, T0, T0 + 900).map((p) => p.t)).toEqual([T0, T0 + 600]);
+    expect(hrvSeriesOf(rows, T0, T0 + 900, CANDIDATE_ALGO.hrvV1)).toHaveLength(3);
   });
 
   it('ignores live samples and samples outside the night', () => {

@@ -189,7 +189,7 @@ describe('calculation preview', () => {
     const slot = (metric: CandidateMetric, algo: string) => firstDiffers(SLOTS, metric, algo);
     expect(slot('readiness', CANDIDATE_ALGO.readiness)).toEqual({ kind: 'any-night' });
     expect(slot('maxHr', CANDIDATE_ALGO.maxHr)).toEqual({ kind: 'observed-max' });
-    expect(slot('hrv', CANDIDATE_ALGO.hrv)).toEqual({ kind: 'any-night' });
+    expect(slot('hrv', CANDIDATE_ALGO.hrvV1)).toEqual({ kind: 'any-night' });
     expect(slot('restingHr', CANDIDATE_ALGO.restingHr)).toEqual({ kind: 'any-night' });
     expect(slot('respiratory', CANDIDATE_ALGO.respiratory)).toEqual({ kind: 'any-night' });
     expect(slot('skinTemp', CANDIDATE_ALGO.skinTemp)).toEqual({ kind: 'any-night' });

@@ -88,9 +88,9 @@ it('beatQuality follows the HRV version and is an own method', () => {
   expect(PARITY.beatQuality).toBe('C');
   expect(TERM_IDS.indexOf('beatQuality')).toBe(TERM_IDS.indexOf('respiratoryRate') + 1);
   expect(spec.algo?.(undefined)).toBe(ALGO.hrv);
-  const stricter: DayRecord = { ...day, hrvBeatsRejected: { value: 0.02, reason: null, coverage: 1, algo: CANDIDATE_ALGO.hrv } };
-  expect(basisKey(spec, stricter)).toBe('basis.hrv.rmssd5m@2');
-  expect(basisKey(TERMS.hrv, { ...day, hrv: { ...day.hrv, algo: ALGO.hrv } })).toBe('basis.hrv.rmssd5m@1');
+  const earlier: DayRecord = { ...day, hrvBeatsRejected: { value: 0.02, reason: null, coverage: 1, algo: CANDIDATE_ALGO.hrvV1 } };
+  expect(basisKey(spec, earlier)).toBe('basis.hrv.rmssd5m@1');
+  expect(basisKey(TERMS.hrv, { ...day, hrv: { ...day.hrv, algo: ALGO.hrv } })).toBe('basis.hrv.rmssd5m@2');
   expect(translate('en', 'basis.hrv.rmssd5m@1')).toBe('Task Force 1996; Liang 2024');
   expect(translate('en', 'basis.hrv.rmssd5m@2')).toBe('Natarajan 2020; Altini 2021; Liang 2024');
   expect(translate('en', 'basis.rhr.low3x5m@1')).toBe('Dial 2025');

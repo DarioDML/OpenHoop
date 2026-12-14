@@ -38,7 +38,7 @@ export interface Night<P extends SleepPeriod = SleepPeriod> {
 }
 
 export const ALGO = {
-  hrv: 'hrv.rmssd5m@1',
+  hrv: 'hrv.rmssd5m@2',
   restingHr: 'rhr.min5m@1',
   respiratory: 'resp.rsa@1',
   spo2: 'spo2.window-median@1',
@@ -70,7 +70,7 @@ export const ALGO = {
 } as const;
 
 export const CANDIDATE_ALGO = {
-  hrv: 'hrv.rmssd5m@2',
+  hrvV1: 'hrv.rmssd5m@1',
   restingHr: 'rhr.low3x5m@1',
   respiratory: 'resp.rsa@2',
   skinTemp: 'temp.night-mean@2',
