@@ -295,6 +295,7 @@ describe('Band status on the device screen', () => {
     charging: { charging: false, at: NOW_S - 600 },
     boot: { lastBootAt: NOW_S - 18_000, bootCount: 31, rebootReason: 0x1001, signalProcessingVersion: '12.0.6' },
     battery: null,
+    batteryTemps: null,
   };
 
   it('shows the wear state, charging and band info with their times', async () => {
@@ -768,7 +769,7 @@ describe('System states', () => {
   it('shows Charging when the band was charging at a sync under 15 minutes ago, before low battery', () => {
     const device = createFixtureDevice(FIXTURE_NOW);
     const days = fixtureAppData().days;
-    const band = { wear: null, charging: { charging: true, at: NOW_S - 650 }, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null };
+    const band = { wear: null, charging: { charging: true, at: NOW_S - 650 }, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null, batteryTemps: null };
     const charging = { ...device, connection: 'connected' as const, batteryPercent: 10, lastSyncAt: NOW_S - 600, band };
     expect(pickDeviceState({ device: charging, days, syncProgress: null, nowS: NOW_S })).toBe('charging');
     expect(pickDeviceState({ device: { ...charging, lastSyncAt: NOW_S - 901 }, days, syncProgress: null, nowS: NOW_S })).toBe('lowBattery');
@@ -778,7 +779,7 @@ describe('System states', () => {
   it('does not show Charging from an old charging report after a fresh but partial sync', () => {
     const device = createFixtureDevice(FIXTURE_NOW);
     const days = fixtureAppData().days;
-    const band = { wear: null, charging: { charging: true, at: NOW_S - 86_400 }, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null };
+    const band = { wear: null, charging: { charging: true, at: NOW_S - 86_400 }, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null, batteryTemps: null };
     const stale = { ...device, connection: 'connected' as const, batteryPercent: 10, lastSyncAt: NOW_S - 60, band };
     expect(pickDeviceState({ device: stale, days, syncProgress: null, nowS: NOW_S })).toBe('lowBattery');
   });

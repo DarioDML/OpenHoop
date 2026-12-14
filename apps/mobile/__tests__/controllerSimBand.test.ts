@@ -4,6 +4,7 @@ import type { SimBand as SimBandType, SimOptions } from '@openhoop/sim';
 
 import { AppController } from '@/data/controller';
 import { hrBroadcastKey, parseHrBroadcast } from '@/data/hrBroadcast';
+import type { SmartWakeScheduler } from '@/lib/smartWakeNative';
 
 jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
 
@@ -32,11 +33,20 @@ jest.mock('@/data/appStore', () => ({
   keptShelf: () => ({ names: () => [], bytes: () => 0, remove: () => undefined, take: async () => undefined }),
 }));
 
+const PHONE_WITH_ALARMS: SmartWakeScheduler = {
+  available: () => true,
+  schedule: () => true,
+  rearm: () => undefined,
+  cancel: () => undefined,
+  batteryOptimised: () => false,
+  openBatterySettings: () => true,
+};
+
 async function connected(): Promise<{ controller: AppController; band: SimBandType; store: Awaited<ReturnType<typeof openStore>> }> {
   const driver = openNodeDriver(':memory:');
   const store = await openStore(driver);
   mockOpenAppStore.mockResolvedValue({ store, driver, databaseName: 'test.db', key: new Uint8Array(32), restoreUndone: false });
-  const controller = new AppController();
+  const controller = new AppController(undefined, undefined, undefined, PHONE_WITH_ALARMS);
   await controller.start();
   expect(await controller.getAppData().bandActions.readName?.()).toBe(true);
   const band = mockBands.at(-1);
@@ -89,5 +99,18 @@ describe('what the app takes from the hello reply at a connection', () => {
     Object.assign(mockOptions, { locked: true, lockUninitialized: true, firmware: '50.43.2.0' });
     const { controller } = await connected();
     expect(controller.getSnapshot().device).toMatchObject({ lockState: 'no-data', lockDetail: { helloSupported: true, helloLocked: null, lockUninitialized: true } });
+  }, 60_000);
+});
+
+describe('smart wake on the band', () => {
+  it('asks for a sync every 5 minutes for 2 hours, in a body the band accepts', async () => {
+    const { controller, band } = await connected();
+    const wake = new Date(Date.now() + 10 * 60_000);
+    const plan = { enabled: true, minutes: wake.getHours() * 60 + wake.getMinutes(), mode: 'window', windowMin: 30, days: [], skip: null, oneDay: null } as const;
+    expect(await controller.getAppData().alarmActions.save(plan)).toBe('on-band');
+    expect(band.highFreqSync).toBeNull();
+    await controller.smartWakeCheck();
+    expect(band.highFreqEnters).toBe(1);
+    expect(band.highFreqSync).toEqual({ periodS: 300, durationS: 7200 });
   }, 60_000);
 });

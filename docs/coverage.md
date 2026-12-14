@@ -150,6 +150,7 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 13 | Resting, active and active-time calorie split | Computed with the calorie estimate | The tiles exist in the card component but the only caller uses the compact form. | Training › Calories | ✓ #146 |
 | 14 | Which values stood out from the wearer's own days | Computed from the nightly and daily values against the wearer's usual nights and days | Not shown. | Today: "What stood out" card (second section, can be hidden) and its page `/stood-out`; a row in the morning brief; search | ✓ |
 | 15 | What the band reports about itself at a connection (on the wrist, charging, heart rate broadcast, signal processing version, circuit board number) | Read from the hello reply when connecting; kept until the app closes | Not decoded. | Band › Diagnostics, section "What the band says about itself" | ✓ |
+| 16 | Ambient temperature and battery cell temperature | Stored with every battery level in event 63 | Decoded, never shown. | Band › Diagnostics, section "Battery temperature" | ✓ |
 
 ## 3. Screens: old route to new place
 

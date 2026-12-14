@@ -144,6 +144,7 @@ export function coverageData(): AppDataOverrides {
         charging: { charging: false, at: COVERAGE_NOW_S - 600 },
         boot: { lastBootAt: COVERAGE_NOW_S - DAY_S, bootCount: 3, rebootReason: 0x1001, signalProcessingVersion: '1.0.0' },
         battery: { percent: 94, estimated: false, fullChargeMah: 190, fullChargeAt: COVERAGE_NOW_S - 600, cycleCount: 21, reportedAt: COVERAGE_NOW_S - DAY_S },
+        batteryTemps: { ambientC: 25, cellC: 30, at: COVERAGE_NOW_S - 600 },
       },
     },
     profile: { birthYear: 1990, maxHeartRate: 190 },

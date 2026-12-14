@@ -233,7 +233,7 @@ import {
   type ArmedAlarm,
   type WakeOverride,
 } from './alarm';
-import { CHECK_EVERY_S, LEAVE_TO_BAND_S, REARM_AFTER_S, phoneMayRing, rearmDue, smartWakeDecision, smartWakeNeedS, smartWakeReadiness, wakeJob, windowStart } from './smartWake';
+import { CHECK_EVERY_S, HIGH_FREQ_SYNC_LEAD_S, LEAVE_TO_BAND_S, REARM_AFTER_S, phoneMayRing, rearmDue, smartWakeDecision, smartWakeNeedS, smartWakeReadiness, wakeJob, windowStart } from './smartWake';
 import { applyHighFreq, leaveHighFreq, type HighFreqHost } from './smartWakeHighFreq';
 import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, serializeSmartWakeLog, type SmartRingReason } from './smartWakeLog';
 import { alarmWakeOverrides } from './jetLag';
@@ -1897,7 +1897,7 @@ export class AppController {
     return {
       getSetting: (key) => store.getSetting(key),
       setSetting: (key, value) => store.setSetting(key, value),
-      enter: () => onBand(enterHighFreqSync),
+      enter: () => onBand((session) => enterHighFreqSync(session, CHECK_EVERY_S, HIGH_FREQ_SYNC_LEAD_S)),
       exit: () => onBand(exitHighFreqSync),
     };
   }

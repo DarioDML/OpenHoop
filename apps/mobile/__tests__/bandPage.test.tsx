@@ -37,6 +37,7 @@ function fullDevice(): DeviceStatus {
       charging: { charging: false, at: NOW_S - 600 },
       boot: { lastBootAt: NOW_S - 18_000, bootCount: 31, rebootReason: 0x1001, signalProcessingVersion: '12.0.6' },
       battery: { percent: 91, estimated: false, fullChargeMah: 185.2, fullChargeAt: NOW_S - 600, cycleCount: 57, reportedAt: NOW_S - 18_000 },
+      batteryTemps: null,
     },
     lastSyncAt: NOW_S - 600,
     lastSyncCounts: { saved: 1_284, discarded: 0 },
@@ -195,7 +196,7 @@ describe('Band page', () => {
     expect(screen.queryByText('Unknown')).toBeNull();
     await view.unmount();
 
-    const notSent: DeviceStatus = { ...base, backlogPages: null, band: { wear: null, charging: null, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null } };
+    const notSent: DeviceStatus = { ...base, backlogPages: null, band: { wear: null, charging: null, boot: { lastBootAt: null, bootCount: null, rebootReason: null, signalProcessingVersion: null }, battery: null, batteryTemps: null } };
     await render(withAppData(<BandScreen />, 'en', { device: notSent }));
     for (const id of ['band-status-wear', 'band-status-charging', 'band-status-restarts']) {
       expect(within(screen.getByTestId(`${id}-text`)).getByText('The band has not sent this yet')).toBeTruthy();
