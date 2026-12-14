@@ -159,8 +159,8 @@ describe('Band diagnostics', () => {
   });
 
   it.each([
-    ['en', 'Not initialised', /neither locked nor unlocked/],
-    ['nl', 'Niet geïnitialiseerd', /niet vergrendeld en niet ontgrendeld/],
+    ['en', 'Not initialised', /cannot tell whether it is locked/],
+    ['nl', 'Niet geïnitialiseerd', /weet dus niet of hij vergrendeld is/],
   ] as const)('says the lock state is not initialised, never locked, unlocked or expired (%s)', async (language, label, body) => {
     const base = fixtureAppData();
     const device = { ...base.device, lockState: 'no-data' as const, lockDetail: { helloSupported: true, helloLocked: null, lockUninitialized: true, certRemainingS: 0 } };

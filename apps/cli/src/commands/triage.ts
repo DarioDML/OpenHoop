@@ -243,7 +243,7 @@ export function buildVerdict(
   }
   if (lockDetail.lockUninitialized === true) {
     const explanation =
-      'The band sent no data and said in GET_HELLO rev 3 that its lock state is not set up yet or timed out (bit 0x80 set), so it is neither locked nor unlocked.';
+      'The band sent no data and said in GET_HELLO rev 3 that its lock state is not set up yet or timed out (bit 0x80 set), so OpenHoop cannot tell whether it is locked.';
     const nextCommand = 'wait a few minutes, then run: npm run openhoop -- triage';
     return { label: 'LOCK NOT INITIALISED', line: withClock(`LOCK NOT INITIALISED: ${explanation} Next: ${nextCommand}`), explanation, nextCommand, clock };
   }

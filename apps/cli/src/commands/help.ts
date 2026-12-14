@@ -7,6 +7,7 @@ const GLOBAL_HELP = [
   '  --sim[=seed]       use the simulated band instead of Bluetooth (default seed 1)',
   '  --sim-locked       simulated band behaves like firmware 50.43+ (answers, sends no data)',
   '  --sim-lock-uninitialized simulated band says its lock state is not set up',
+  '                     (add --sim-locked to withhold history too)',
   '  --sim-firmware <v> simulated firmware version, e.g. 50.38.1.0',
   '  --sim-days <n>     days of history on the simulated band (0-30, default 1)',
   '  --sim-bond-refused simulated band refuses to bond',
