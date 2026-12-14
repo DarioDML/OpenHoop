@@ -59,7 +59,7 @@ SideStore signs and renews apps on the iPhone itself. You need a computer once, 
 2. **Settings → General → VPN & Device Management**: tap the Apple ID under **Developer App**, then **Trust**.
 3. **Settings → Privacy & Security → Developer Mode**: switch it on. The iPhone restarts; then tap **Turn On** and enter the passcode.
 4. Open LocalDevVPN, tap **Connect** and allow the VPN configuration. The **VPN** icon appears at the top. This VPN stays on the phone: it does not connect to your computer or send your traffic to an outside server. It only lets SideStore reach the iPhone's own install service, as if a computer were plugged in.
-5. Open SideStore and sign in with the same Apple ID.
+5. Open SideStore and sign in with the same Apple ID. If it answers **503 Service Temporarily Unavailable**, follow [the steps for a 503](#sidestore-sign-in-gives-a-503).
 6. Go to **My Apps** and tap the **7 DAYS** counter next to SideStore. If it asks to revoke or create a signing certificate, tap **Yes** or **Refresh Now**. The phone briefly jumps to the home screen; that is normal.
 7. Unplug the cable.
 
@@ -91,6 +91,19 @@ When a new version is out, connect LocalDevVPN, open SideStore → **My Apps** a
 - **The app expired anyway:** connect LocalDevVPN and tap the days counter in SideStore by hand. If that fails, place the pairing file again as above.
 
 The source always lists the newest release and the exact permissions its IPA asks for. AltStore reads the same source.
+
+#### SideStore sign-in gives a 503
+
+Since 20 November 2026 Apple answers **503 Service Temporarily Unavailable** when SideStore introduces itself as `macOS`. Your Apple ID is fine. You can also run into this later: renewing stops with **Your session has expired**, and signing in again gives the 503. Do not delete SideStore or OpenHoop, because deleting OpenHoop also deletes its data.
+
+These steps come from [SideStore issue 1745](https://github.com/SideStore/SideStore/issues/1745), where several people on SideStore 0.7.0 report that they work. We have not followed them on an iPhone ourselves.
+
+1. In SideStore, go to **Settings → User Customizations** and switch off **On-Device Anisette**. Close SideStore from the app switcher and open it again.
+2. Go to **Settings → Anisette Servers**, pick `https://mac-ani.jkcoxson.com` and switch off **Enable Auto Rotation**.
+3. Go to **Settings → User Customizations → Anisette Client Configuration**. In **Client Info**, change `macOS;` to `Mac OS X;`, leave the rest as it is and tap **Save Overrides**. Do not tap **Reset to Defaults**: that brings the 503 back.
+4. Close SideStore from the app switcher, open it, connect LocalDevVPN and sign in.
+
+If you now get **-22410**, Apple finds the Mac version in **Client Info** too old. Set the whole field to `<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>`, save, and repeat step 4. For any other error, look in the issue above. Do not keep retrying: every attempt is another request to Apple.
 
 ### With Sideloadly
 
