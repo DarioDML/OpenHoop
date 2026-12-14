@@ -6,17 +6,26 @@ Datasets, none of them part of this repository:
 - BOAS (López-Larraz et al., OpenNeuro ds005555, https://doi.org/10.18112/openneuro.ds005555.v1.1.3, CC0): finger pulse wave
   and head acceleration.
 - HMC Sleep Staging v1.1 (Alvarez-Estevez and Rijsman, PhysioNet, https://doi.org/10.13026/t79q-fr32, CC-BY 4.0): ECG, no motion.
+- BIDSleep v1.0.1 (PhysioNet 2026, https://doi.org/10.13026/rees-1092, ODC-BY 1.0): watch heart rate and wrist acceleration at
+  home, several nights per person, stages from an EEG headband checked by one expert; no beat intervals.
 
-`python -I packages/analytics/test/stage_data.py boas <folder>` (or `hmc <folder> [count]`) downloads one recording at a time,
-keeps the extracted signals under <folder>/extracted and deletes the recording. Needs numpy, scipy and curl. Not run in CI.
+`python -I packages/analytics/test/stage_data.py boas <folder>` (or `hmc <folder> [count]`, or `bidsleep <folder>`) downloads
+one recording at a time, keeps the extracted signals under <folder>/extracted and deletes the recording. Needs numpy, scipy and
+curl. Not run in CI.
 """
 import csv
+import datetime
+import io
 import os
 import subprocess
 import sys
 import time
+import urllib.request
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+from scipy.io import loadmat
 from scipy.ndimage import uniform_filter1d
 from scipy.signal import butter, resample_poly, sosfiltfilt
 
@@ -28,6 +37,12 @@ RR_MAX_MS = 2000
 RR_ARTEFACT_BPM = 16
 BOAS_URL = "https://s3.amazonaws.com/openneuro.org/ds005555/"
 HMC_URL = "https://physionet-open.s3.amazonaws.com/hmc-sleep-staging/1.1/"
+BIDSLEEP_URL = "https://physionet.org/content/bidsleep-dataset/get-zip/1.0.1/"
+BIDSLEEP_CONNECTIONS = 4
+BIDSLEEP_UTC_OFFSETS_H = (4, 5)
+BIDSLEEP_MAX_START_GAP_S = 1500
+BIDSLEEP_MIN_ASLEEP = 360
+BIDSLEEP_MIN_COVERAGE = 0.8
 WALCH_CLASS = {0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3}
 AASM_CLASS = {0: 0, 1: 1, 2: 1, 3: 2, 4: 3}
 HMC_STAGE = {"W": 0, "N1": 1, "N2": 2, "N3": 3, "R": 4}
@@ -177,6 +192,15 @@ def second_motion(xyz):
     return float(np.mean(np.linalg.norm(xyz - xyz.mean(axis=0), axis=1)))
 
 
+def hr_each_second(at, bpm, seconds):
+    grid = np.arange(seconds) + 0.5
+    hr = np.interp(grid, at, bpm)
+    idx = np.searchsorted(at, grid)
+    before, after = at[np.clip(idx - 1, 0, len(at) - 1)], at[np.clip(idx, 0, len(at) - 1)]
+    hr[(after - before > HR_INTERP_GAP_S) | (grid < at[0]) | (grid > at[-1])] = np.nan
+    return hr
+
+
 def load_walch(folder):
     cache = os.path.join(folder, ".openhoop-cache")
     with open(os.path.join(folder, "SHA256SUMS.txt"), "r", encoding="ascii") as f:
@@ -205,11 +229,7 @@ def walch_signals(folder, cache, sid, first, last):
     seconds = last - first
     rows = np.loadtxt(os.path.join(folder, "heart_rate", f"{sid}_heartrate.txt"), delimiter=",")
     rows = rows[(rows[:, 0] >= first - 600) & (rows[:, 0] <= last + 600)]
-    grid = first + np.arange(seconds) + 0.5
-    hr = np.interp(grid, rows[:, 0], rows[:, 1])
-    idx = np.searchsorted(rows[:, 0], grid)
-    before, after = rows[np.clip(idx - 1, 0, len(rows) - 1), 0], rows[np.clip(idx, 0, len(rows) - 1), 0]
-    hr[(after - before > HR_INTERP_GAP_S) | (grid < rows[0, 0]) | (grid > rows[-1, 0])] = np.nan
+    hr = hr_each_second(rows[:, 0] - first, rows[:, 1], seconds)
     samples = []
     with open(os.path.join(folder, "motion", f"{sid}_acceleration.txt"), "r", encoding="ascii") as f:
         for line in f:
@@ -228,6 +248,26 @@ def walch_signals(folder, cache, sid, first, last):
     os.makedirs(cache, exist_ok=True)
     np.savez(path, hr=hr, mot=mot)
     return hr, mot
+
+
+def load_bidsleep(root):
+    nights = []
+    folder = os.path.join(root, "extracted")
+    for name in sorted(n for n in os.listdir(folder) if n.endswith(".npz") and ".part." not in n):
+        z = np.load(os.path.join(folder, name))
+        coded = np.array([AASM_CLASS.get(int(s), -1) for s in z["stage"]])
+        asleep = np.flatnonzero(coded >= 1)
+        order = np.argsort(z["hr_at"], kind="stable")
+        if len(asleep) < BIDSLEEP_MIN_ASLEEP or len(order) < 2:
+            continue
+        first, last = asleep[0], asleep[-1] + 1
+        hr = hr_each_second(z["hr_at"][order], z["hr"][order], len(coded) * EPOCH_S)[first * EPOCH_S:last * EPOCH_S]
+        motion = z["mot"].astype(float)[first * EPOCH_S:last * EPOCH_S]
+        if np.mean(np.isfinite(hr) & np.isfinite(motion)) < BIDSLEEP_MIN_COVERAGE:
+            continue
+        nights.append({"id": f"bid-{name[7:-4]}", "person": f"bid-{name[7:].split('-')[0]}", "source": "bid", "hr": hr, "motion": motion,
+                       "has_motion": True, "beat_s": np.zeros(0, int), "rr": np.zeros(0), "stage": coded[first:last]})
+    return nights
 
 
 def usable(night):
@@ -342,8 +382,129 @@ def fetch_hmc(root, count):
             print(rec, flush=True)
 
 
+class RemoteFile(io.RawIOBase):
+    """A seekable file over HTTP range requests, so one night can be read out of the archive."""
+
+    def __init__(self, url):
+        super().__init__()
+        self.url, self.at, self.body = url, 0, None
+        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60) as head:
+            self.size = int(head.headers["Content-Length"])
+
+    def seekable(self):
+        return True
+
+    def readable(self):
+        return True
+
+    def tell(self):
+        return self.at
+
+    def seek(self, offset, whence=0):
+        to = offset + (0, self.at, self.size)[whence]
+        if to != self.at:
+            self.drop()
+        self.at = to
+        return to
+
+    def drop(self):
+        if self.body is not None:
+            self.body.close()
+            self.body = None
+
+    def readinto(self, buffer):
+        if self.at >= self.size:
+            return 0
+        for attempt in range(8):
+            try:
+                if self.body is None:
+                    ask = urllib.request.Request(self.url, headers={"Range": f"bytes={self.at}-"})
+                    self.body = urllib.request.urlopen(ask, timeout=60)
+                    if self.body.status != 206:
+                        raise OSError(f"no range support, status {self.body.status}")
+                piece = self.body.read(len(buffer))
+                if not piece:
+                    raise OSError("connection closed early")
+                buffer[:len(piece)] = piece
+                self.at += len(piece)
+                return len(piece)
+            except OSError:
+                self.drop()
+                if attempt == 7:
+                    raise
+                time.sleep(5 * (attempt + 1))
+        return 0
+
+
+def per_second_motion(lines, start, seconds):
+    """Motion per whole second since start, from lines of time, x, y, z."""
+    out = np.full(seconds, np.nan, dtype=np.float32)
+    current, held = None, []
+    for line in lines:
+        parts = line.split(b",")
+        try:
+            t, xyz = float(parts[0]) - start, [float(p) for p in parts[1:4]]
+        except ValueError:
+            continue
+        second = int(t // 1)
+        if second != current:
+            if current is not None and len(held) >= 5 and 0 <= current < seconds and np.isnan(out[current]):
+                out[current] = second_motion(np.array(held))
+            current, held = second, []
+        if len(xyz) == 3:
+            held.append(xyz)
+    if current is not None and len(held) >= 5 and 0 <= current < seconds:
+        out[current] = second_motion(np.array(held))
+    return out
+
+
+def extract_bidsleep(archive, base, target):
+    labels = loadmat(io.BytesIO(archive.read(base + "labels.mat")))
+    hr = np.loadtxt(io.BytesIO(archive.read(base + "hr.csv")), delimiter=",", ndmin=2)
+    local = datetime.datetime.strptime(str(labels["recStart"][0]).strip(), "%Y-%m-%d %H:%M:%S")
+    utc = local.replace(tzinfo=datetime.timezone.utc).timestamp()
+    start = min((utc + 3600 * h for h in BIDSLEEP_UTC_OFFSETS_H), key=lambda s: abs(s - hr[0, 0]))
+    if abs(start - hr[0, 0]) > BIDSLEEP_MAX_START_GAP_S:
+        raise ValueError(f"heart rate starts {hr[0, 0] - start:.0f} s from the labels")
+    expert, automatic = labels["expert_label"].ravel(), labels["dreem_label"].ravel()
+    with archive.open(base + "motion.csv") as f:
+        motion = per_second_motion(f, start, len(expert) * EPOCH_S)
+    np.savez_compressed(target + ".part.npz", start=start, hr_at=hr[:, 0] - start, hr=hr[:, 1], mot=motion, stage=expert, automatic=automatic)
+    os.replace(target + ".part.npz", target)
+
+
+def fetch_bidsleep(root):
+    """First night of everyone, then the second, and so on, so that a partial download still covers everyone."""
+    out = os.path.join(root, "extracted")
+    os.makedirs(out, exist_ok=True)
+
+    def opened():
+        return zipfile.ZipFile(io.BufferedReader(RemoteFile(BIDSLEEP_URL), 1 << 16))
+
+    with opened() as archive:
+        bases = [n[:-len("labels.mat")] for n in archive.namelist() if n.endswith("labels.mat")]
+    bases.sort(key=lambda b: (int(b.split("/")[-2]), b.split("/")[-3]))
+
+    def one(base):
+        person, night = base.split("/")[-3:-1]
+        target = os.path.join(out, f"{person}-{night}.npz")
+        if os.path.exists(target):
+            return
+        try:
+            with opened() as archive:
+                extract_bidsleep(archive, base, target)
+            print(person, night, flush=True)
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
+            print(person, night, "failed:", error, flush=True)
+
+    with ThreadPoolExecutor(BIDSLEEP_CONNECTIONS) as pool:
+        list(pool.map(one, bases))
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "boas":
         fetch_boas(sys.argv[2])
     elif sys.argv[1] == "hmc":
         fetch_hmc(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1000)
+    elif sys.argv[1] == "bidsleep":
+        fetch_bidsleep(sys.argv[2])
