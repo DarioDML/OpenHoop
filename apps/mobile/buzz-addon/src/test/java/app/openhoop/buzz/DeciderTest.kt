@@ -9,6 +9,7 @@ import org.junit.Test
 private const val CHAT = "com.example.chat"
 private const val DIALER = "com.example.dialer"
 private const val CLOCK = "com.example.clock"
+private const val SAMSUNG_CLOCK = "com.sec.android.app.clockpackage"
 private const val NOON = 12 * 60
 private const val NIGHT = 23 * 60 + 30
 
@@ -16,7 +17,7 @@ class DeciderTest {
   private val decider = Decider()
   private val rules = Rules(on = true, calls = true, callsInQuiet = false, alarms = true, apps = setOf(CHAT), quietStart = 22 * 60, quietEnd = 7 * 60)
 
-  private fun chat(key: String = "chat-1") = Note(key, CHAT, category = "msg", callType = null, fullScreen = false, ongoing = false, groupSummary = false, onlyAlertOnce = false, importance = 4, silent = false, passesDnd = true)
+  private fun chat(key: String = "chat-1") = Note(key, CHAT, category = "msg", callType = null, fullScreen = false, foregroundService = false, ongoing = false, groupSummary = false, onlyAlertOnce = false, importance = 4, silent = false, passesDnd = true)
 
   private fun call(key: String = "call-1", type: Int? = 1, fullScreen: Boolean = true) =
     chat(key).copy(pkg = DIALER, category = "call", callType = type, fullScreen = fullScreen, ongoing = true)
@@ -24,8 +25,24 @@ class DeciderTest {
   private fun alarm(key: String = "alarm-1", fullScreen: Boolean = true) =
     chat(key).copy(pkg = CLOCK, category = "alarm", fullScreen = fullScreen, ongoing = true)
 
+  /** As seen on a Galaxy S24 with Android 17, for an alarm as well as a timer: it never asks for the whole screen. */
+  private fun samsungAlarm(ringing: Boolean = true) = alarm("samsung", fullScreen = false).copy(pkg = SAMSUNG_CLOCK, foregroundService = ringing)
+
   private fun post(note: Note, rules: Rules = this.rules, inUse: Boolean = false, minute: Int = NOON, at: Long = 1_000_000) =
     decider.posted(note, rules, inUse, minute, at)
+
+  @Test
+  fun aSamsungAlarmRingsWithoutAskingForTheWholeScreen() {
+    assertNull(post(samsungAlarm(ringing = false)))
+    assertEquals(Kind.ALARM, post(samsungAlarm(), minute = NIGHT))
+    assertFalse(decider.endsRing(samsungAlarm()))
+    assertTrue(decider.endsRing(samsungAlarm(ringing = false)))
+  }
+
+  @Test
+  fun aRunningTimerInAnotherClockAppDoesNotRing() {
+    assertNull(post(alarm(fullScreen = false).copy(foregroundService = true)))
+  }
 
   @Test
   fun aPhoneWithoutALockIsNotInUseWhenTheCallItselfLitTheScreen() {

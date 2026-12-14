@@ -140,6 +140,7 @@ class BuzzListener : NotificationListenerService() {
       category = notification.category,
       callType = callTypeOf(notification),
       fullScreen = notification.fullScreenIntent != null || notification.flags and FULL_SCREEN_REFUSED != 0,
+      foregroundService = notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0,
       ongoing = posted.isOngoing,
       groupSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
       onlyAlertOnce = notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0,

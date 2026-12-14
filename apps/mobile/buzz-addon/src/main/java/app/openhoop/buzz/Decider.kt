@@ -7,6 +7,7 @@ private const val RING_FORGOTTEN_MS = 30_000L
 private const val FLAG_SILENT = 0x20000
 private const val SILENT_GROUP = "silent"
 private const val SCREEN_LIT_BY_RING_MS = 3_000L
+private const val SAMSUNG_CLOCK = "com.sec.android.app.clockpackage"
 private val OWN = setOf("app.openhoop.mobile", "app.openhoop.buzz")
 
 internal enum class Kind(val id: String) { CALL("call"), ALARM("alarm"), APP("app") }
@@ -26,6 +27,7 @@ internal data class Note(
   val category: String?,
   val callType: Int?,
   val fullScreen: Boolean,
+  val foregroundService: Boolean,
   val ongoing: Boolean,
   val groupSummary: Boolean,
   val onlyAlertOnce: Boolean,
@@ -85,7 +87,12 @@ internal class Decider {
   }
 
   private fun rings(note: Note, category: String?): Boolean =
-    note.category == category && if (category == "call" && note.callType != null) note.callType == INCOMING else note.fullScreen
+    note.category == category &&
+      when {
+        category == "call" && note.callType != null -> note.callType == INCOMING
+        category == "alarm" && note.pkg == SAMSUNG_CLOCK -> note.fullScreen || note.foregroundService
+        else -> note.fullScreen
+      }
 
   private fun buzzesAsApp(note: Note, rules: Rules, repeated: Boolean, minuteOfDay: Int, nowMs: Long): Boolean {
     val last = lastAppBuzz[note.pkg]
