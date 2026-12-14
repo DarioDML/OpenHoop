@@ -16,7 +16,7 @@ class DeciderTest {
   private val decider = Decider()
   private val rules = Rules(on = true, calls = true, callsInQuiet = false, alarms = true, apps = setOf(CHAT), quietStart = 22 * 60, quietEnd = 7 * 60)
 
-  private fun chat(key: String = "chat-1") = Note(key, CHAT, category = "msg", callType = null, fullScreen = false, ongoing = false, groupSummary = false, onlyAlertOnce = false, importance = 4, passesDnd = true)
+  private fun chat(key: String = "chat-1") = Note(key, CHAT, category = "msg", callType = null, fullScreen = false, ongoing = false, groupSummary = false, onlyAlertOnce = false, importance = 4, silent = false, passesDnd = true)
 
   private fun call(key: String = "call-1", type: Int? = 1, fullScreen: Boolean = true) =
     chat(key).copy(pkg = DIALER, category = "call", callType = type, fullScreen = fullScreen, ongoing = true)
@@ -89,8 +89,8 @@ class DeciderTest {
   @Test
   fun aNewCallRingsAfterTheLastOneWasForgotten() {
     post(call("call-1"))
-    assertNull(post(call("call-2"), at = 1_059_999))
-    assertEquals(Kind.CALL, post(call("call-3"), at = 1_060_000))
+    assertNull(post(call("call-2"), at = 1_029_999))
+    assertEquals(Kind.CALL, post(call("call-3"), at = 1_030_000))
   }
 
   @Test
@@ -117,7 +117,21 @@ class DeciderTest {
     assertNull(post(chat("b").copy(groupSummary = true)))
     assertNull(post(chat("c").copy(importance = 2)))
     assertNull(post(chat("d").copy(passesDnd = false)))
+    assertNull(post(chat("f").copy(silent = true)))
     assertNull(post(call("e").copy(passesDnd = false)))
+  }
+
+  @Test
+  fun aCallAnAppRingsForItselfStillBuzzes() {
+    assertEquals(Kind.CALL, post(call().copy(silent = true)))
+  }
+
+  @Test
+  fun anAppCanMarkOneNotificationAsSilent() {
+    assertFalse(isSilent(flags = 0, group = null, onlySummaryAlerts = false))
+    assertTrue(isSilent(flags = 0x20000, group = null, onlySummaryAlerts = false))
+    assertTrue(isSilent(flags = 0, group = "silent", onlySummaryAlerts = true))
+    assertFalse(isSilent(flags = 0, group = "chats", onlySummaryAlerts = true))
   }
 
   @Test

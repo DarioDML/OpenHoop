@@ -24,7 +24,9 @@ function PhoneBuzzPage() {
   const save = (patch: Partial<PhoneBuzzPrefs>): void => {
     void updateUserData({ phoneBuzz: { ...prefs, ...patch } });
   };
-  const { state, refresh } = useAddOn(() => save({}));
+  const { state, refresh } = useAddOn(() => {
+    if (prefs.on) save({});
+  });
 
   return (
     <SettingsPage title={t('set.phoneBuzz')} testID="phone-buzz-screen">

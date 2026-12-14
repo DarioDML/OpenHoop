@@ -63,7 +63,7 @@
   "buzz.what": "Oproepen, wekkers en de apps die je kiest laten de band trillen, voor als je je telefoon niet voelt in je broekzak.",
   "buzz.install.title": "Installeer de add-on",
   "buzz.install.why": "Hiervoor is OpenHoop Buzz nodig, een kleine extra app, omdat Android alleen een app met meldingentoegang laat zien dat er een oproep of bericht binnenkomt.",
-  "buzz.install.sees": "Die ziet van welke app een melding komt en of het een oproep of wekker is, nooit wat erin staat. De add-on heeft geen internettoegang en houdt geen lijst van meldingen bij.",
+  "buzz.install.sees": "Die gebruikt van welke app een melding komt en of het een oproep of wekker is, nooit wat erin staat. De add-on heeft geen internettoegang en houdt geen lijst van meldingen bij.",
   "buzz.install.action": "Installeer OpenHoop Buzz",
   "buzz.install.hint": "OpenHoop haalt die op van GitHub. Daarna vraagt Android je om te bevestigen.",
   "buzz.install.testBuild": "Dit is een testversie van OpenHoop, die niet kan samenwerken met de uitgebrachte add-on.",

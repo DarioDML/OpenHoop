@@ -7,6 +7,8 @@ private const val GIVE_UP_MS = 20_000L
 private const val RING_MS = 30_000L
 private const val WRIST_WAIT_MS = 1_000L
 private const val LISTEN_MS = 250L
+private const val LINK_PAUSE_MS = 500L
+private const val MAX_LINKS = 10
 private const val TYPE_AT = 8
 private const val SEQUENCE_AT = 9
 private const val COMMAND_AT = 10
@@ -68,38 +70,52 @@ internal class Buzzer(private val newLink: () -> BandLink, private val now: () -
     val deadline = now() + GIVE_UP_MS
     if (!turn.tryLock(waitMs, TimeUnit.MILLISECONDS)) return BuzzResult.BUSY
     try {
-      val link = newLink()
-      try {
-        return run(link, settings, kind, ticket, deadline)
-      } finally {
-        link.close()
+      val ring = kind.everyMs?.let { Ring(if (kind == BuzzKind.ALARM) settings.alarm else settings.call, it) }
+      repeat(MAX_LINKS) {
+        val link = newLink()
+        try {
+          overOneLink(link, settings, ring, ticket, ring?.endsAt ?: deadline)?.let { result -> return result }
+          link.next(LINK_PAUSE_MS)
+        } finally {
+          link.close()
+        }
       }
+      return BuzzResult.NO_BAND
     } finally {
       turn.unlock()
     }
   }
 
-  private fun run(link: BandLink, settings: BuzzSettings, kind: BuzzKind, ticket: Long, deadline: Long): BuzzResult {
-    val timeoutMs = deadline - now()
-    if (timeoutMs <= 0 || !link.open(timeoutMs)) return BuzzResult.NO_BAND
-    if (!onWrist(link, settings)) return BuzzResult.OFF_WRIST
-    interruption(ticket)?.let { return it }
-    if (now() > deadline) return BuzzResult.NO_BAND
-    val everyMs = kind.everyMs ?: return if (link.write(settings.app)) BuzzResult.PLAYED else BuzzResult.NO_BAND
-    return ring(link, settings, if (kind == BuzzKind.ALARM) settings.alarm else settings.call, everyMs, ticket)
+  /** What is left of a ring when the link drops, so the next link goes on where this one stopped. */
+  private class Ring(val frame: ByteArray, val everyMs: Long) {
+    var endsAt: Long? = null
+    var nextBuzz = 0L
   }
 
-  private fun ring(link: BandLink, settings: BuzzSettings, frame: ByteArray, everyMs: Long, ticket: Long): BuzzResult {
-    val start = now()
-    var nextBuzz = start
+  /** Null when the link was lost with time left to try another. */
+  private fun overOneLink(link: BandLink, settings: BuzzSettings, ring: Ring?, ticket: Long, until: Long): BuzzResult? {
+    interruption(ticket)?.let { return it }
+    val timeoutMs = until - now()
+    if (timeoutMs <= 0) return BuzzResult.NO_BAND
+    if (!link.open(timeoutMs)) return if (now() < until) null else BuzzResult.NO_BAND
+    if (ring?.endsAt == null && !onWrist(link, settings)) return BuzzResult.OFF_WRIST
+    interruption(ticket)?.let { return it }
+    if (now() > until) return BuzzResult.NO_BAND
+    if (ring == null) return if (link.write(settings.app)) BuzzResult.PLAYED else BuzzResult.NO_BAND
+    return ring(link, settings, ring, ticket)
+  }
+
+  private fun ring(link: BandLink, settings: BuzzSettings, ring: Ring, ticket: Long): BuzzResult? {
     while (true) {
       val time = now()
-      if (time - start >= RING_MS) return BuzzResult.PLAYED
-      if (time >= nextBuzz) {
-        if (!link.write(frame)) return BuzzResult.NO_BAND
-        nextBuzz += everyMs
+      val endsAt = ring.endsAt ?: time + RING_MS
+      if (time >= endsAt) return BuzzResult.PLAYED
+      if (time >= ring.nextBuzz) {
+        if (!link.write(ring.frame)) return null
+        ring.endsAt = endsAt
+        ring.nextBuzz = time + ring.everyMs
       }
-      val message = link.next(minOf(LISTEN_MS, nextBuzz - now(), start + RING_MS - now()).coerceAtLeast(1))
+      val message = link.next(minOf(LISTEN_MS, ring.nextBuzz - now(), endsAt - now()).coerceAtLeast(1))
       val over = if (isDoubleTap(message, settings)) BuzzResult.SILENCED else interruption(ticket)
       if (over != null) {
         link.write(settings.stop)

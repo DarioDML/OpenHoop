@@ -175,6 +175,12 @@ describe('phone buzz page', () => {
     expect(screen.getByTestId('phone-buzz-calls')).toBeTruthy();
   });
 
+  it('hands the settings over when the add-on was set up outside this page', async () => {
+    mockNative.addOn.mockReturnValue(READY);
+    await show(<PhoneBuzzScreen />, { on: true });
+    expect(patches).toEqual([{ phoneBuzz: saved.phoneBuzz }]);
+  });
+
   it('asks again when notification access was taken away', async () => {
     mockNative.addOn.mockReturnValue(READY);
     await show(<PhoneBuzzScreen />, { on: true });

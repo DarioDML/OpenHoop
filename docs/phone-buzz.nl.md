@@ -21,7 +21,7 @@ Dubbel tikken op de band stopt het trillen. De telefoon blijft overgaan: de band
 
 De band blijft stil terwijl je de telefoon gebruikt, als Niet storen de melding tegenhoudt, bij stille meldingen, als de band niet om je pols zit en terwijl er een ECG wordt opgenomen. Je stille uren houden apps en oproepen tegen; met een schakelaar laat je oproepen toch door, en wekkers trillen altijd. Een trilling die de band niet binnen 20 seconden bereikt, vervalt.
 
-Vertrouw er niet op voor iets wat je echt niet mag missen. De band kan buiten bereik of leeg zijn.
+Vertrouw er niet op voor iets wat je echt niet mag missen. De band kan buiten bereik of leeg zijn. Valt de verbinding weg terwijl de telefoon overgaat, dan verbindt OpenHoop opnieuw en gaat het trillen verder.
 
 ## Waarom een aparte add-on
 
@@ -29,7 +29,7 @@ Android laat binnenkomende meldingen alleen zien aan een app met **meldingentoeg
 
 ## Wat de add-on wel en niet ziet
 
-- De add-on gebruikt van welke app een melding komt, of het een oproep of een wekker is, en of de melding stil of doorlopend is.
+- De add-on gebruikt van welke app een melding komt, of het een oproep of een wekker is, en hoe de app de melding markeerde: stil, doorlopend, op het hele scherm, samenvatting van een groep of maar één keer waarschuwen.
 - De titel en de tekst worden nooit gebruikt, doorgegeven of bewaard. Android geeft wel de hele melding aan elke app met deze toegang, dus dit is een belofte die je in de code kunt nakijken: [`BuzzListener.kt`](../apps/mobile/buzz-addon/src/main/java/app/openhoop/buzz/BuzzListener.kt) en [`Decider.kt`](../apps/mobile/buzz-addon/src/main/java/app/openhoop/buzz/Decider.kt).
 - De add-on heeft geen toestemming voor internet en kan dus niets versturen, en ook geen toestemming voor bluetooth. Hij kan alleen OpenHoop op dezelfde telefoon om een trilling vragen, en OpenHoop luistert alleen naar een app die met dezelfde sleutel is ondertekend.
 - Je schakelaars, je stille uren en de lijst van gekozen apps staan in de eigen privéopslag van de add-on, zonder extra versleuteling. Er wordt geen lijst van meldingen bijgehouden.

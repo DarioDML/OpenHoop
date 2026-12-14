@@ -21,7 +21,7 @@ A double tap on the band stops the buzzing. The phone keeps ringing: the band ne
 
 The band stays still while you are using the phone, when Do Not Disturb holds the notification back, for silent notifications, when the band is off your wrist, and while an ECG is being recorded. Your quiet hours hold back apps and calls; a switch lets calls through, and alarms always buzz. A buzz that can't reach the band within 20 seconds is dropped.
 
-Don't rely on it for anything you must not miss. The band can be out of range or empty.
+Don't rely on it for anything you must not miss. The band can be out of range or empty. If the connection drops while the phone rings, OpenHoop connects again and goes on.
 
 ## Why a separate add-on
 
@@ -29,7 +29,7 @@ Android shows incoming notifications only to an app with **notification access**
 
 ## What the add-on can and cannot see
 
-- It uses which app a notification is from, whether it is a call or an alarm, and whether the notification is silent or ongoing.
+- It uses which app a notification is from, whether it is a call or an alarm, and how the app marked it: silent, ongoing, full screen, the summary of a group, or alert only once.
 - It never uses, passes on or stores the title or the text. Android does hand the whole notification to any app with this access, so this is a promise you can check in the code: [`BuzzListener.kt`](../apps/mobile/buzz-addon/src/main/java/app/openhoop/buzz/BuzzListener.kt) and [`Decider.kt`](../apps/mobile/buzz-addon/src/main/java/app/openhoop/buzz/Decider.kt).
 - It has no internet permission, so it can't send anything, and no Bluetooth permission. It can only ask OpenHoop on the same phone for a buzz, and OpenHoop only listens to an app signed with the same key.
 - It keeps your switches, your quiet hours and the list of apps you picked in its own private storage, without extra encryption. It keeps no list of notifications.

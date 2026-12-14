@@ -3,6 +3,7 @@ import type { PhoneBuzzMessages } from '@openhoop/core';
 import { clockMinutes } from '@/lib/notificationPlan';
 
 import type { PhoneBuzzPrefs } from './phoneBuzz';
+import type { DataSource } from './types';
 
 /** What the add-on gets; quiet hours are minutes after midnight. */
 export interface BuzzRules extends PhoneBuzzPrefs {
@@ -31,6 +32,11 @@ export function buzzRules(prefs: PhoneBuzzPrefs, quiet: QuietHours): BuzzRules {
   const end = clockMinutes(quiet.quietEnd);
   const known = start !== null && end !== null;
   return { ...prefs, quietStart: known ? start : 0, quietEnd: known ? end : 0 };
+}
+
+/** An unpaired band keeps its row, so its address alone does not mean it may be buzzed. */
+export function bandToBuzz(source: DataSource, bleId: string | null, pairAgain: boolean): string | null {
+  return source === 'band' && !pairAgain ? bleId : null;
 }
 
 /** Android keeps its own copy, because it buzzes the band while the app is not running. */

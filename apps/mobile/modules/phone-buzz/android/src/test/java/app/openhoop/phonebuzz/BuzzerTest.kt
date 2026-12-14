@@ -46,13 +46,18 @@ private class FakeLink(private val wrist: Int? = 1, private val opens: Boolean =
   var now = 1_000L
   val written = mutableListOf<Pair<Long, String>>()
   val events = mutableMapOf<Long, () -> ByteArray?>()
+  var silentAboutWrist = false
   var opened = 0
   var closed = 0
   var accepts = true
+  var comesBack = true
+  var onReopen: () -> Unit = {}
   private var reply: ByteArray? = null
 
   override fun open(timeoutMs: Long): Boolean {
     opened += 1
+    if (opened > 1) onReopen()
+    if (comesBack) accepts = true
     now += if (opens) openMs else timeoutMs
     return opens && openMs <= timeoutMs
   }
@@ -67,7 +72,7 @@ private class FakeLink(private val wrist: Int? = 1, private val opens: Boolean =
       SETTINGS.stop -> "stop"
       else -> "?"
     }
-    if (name == "hello") reply = wrist?.let(::helloReply)
+    if (name == "hello" && !silentAboutWrist) reply = wrist?.let(::helloReply)
     written += now to name
     return true
   }
@@ -201,11 +206,45 @@ class BuzzerTest {
   }
 
   @Test
-  fun aLostLinkEndsTheRing() {
+  fun aLostLinkIsOpenedAgainAndTheRingGoesOn() {
     val link = FakeLink()
     link.events[5_000L] = { link.accepts = false; null }
+    assertEquals(BuzzResult.PLAYED, buzzer(link).play(SETTINGS, BuzzKind.CALL, 1))
+    val times = link.times("call")
+    assertEquals(2, link.opened)
+    assertEquals(2, link.closed)
+    assertEquals(listOf("hello"), link.names().filter { it != "call" })
+    assertTrue(times.zipWithNext { a, b -> b - a }.all { it in 3_000L..5_000L })
+    assertEquals(30_000L, link.now - times.first())
+  }
+
+  @Test
+  fun aLinkThatIsLostBeforeTheFirstBuzzIsOpenedAgain() {
+    val link = FakeLink()
+    link.events[1_400L] = { link.accepts = false; helloReply(1) }
+    link.silentAboutWrist = true
+    assertEquals(BuzzResult.PLAYED, buzzer(link).play(SETTINGS, BuzzKind.ALARM, 1))
+    assertEquals(2, link.opened)
+  }
+
+  @Test
+  fun aLinkThatKeepsFailingIsGivenUp() {
+    val link = FakeLink()
+    link.comesBack = false
+    link.events[5_000L] = { link.accepts = false; null }
     assertEquals(BuzzResult.NO_BAND, buzzer(link).play(SETTINGS, BuzzKind.CALL, 1))
-    assertEquals(1, link.closed)
+    assertTrue(link.opened in 2..12)
+    assertEquals(link.opened, link.closed)
+  }
+
+  @Test
+  fun aCallThatEndsWhileTheLinkIsLostStaysStill() {
+    val link = FakeLink()
+    val buzzer = buzzer(link)
+    link.events[5_000L] = { link.accepts = false; null }
+    link.onReopen = { buzzer.stop(7) }
+    assertEquals(BuzzResult.STOPPED, buzzer.play(SETTINGS, BuzzKind.CALL, 7))
+    assertEquals(2, link.times("call").size)
   }
 
   @Test

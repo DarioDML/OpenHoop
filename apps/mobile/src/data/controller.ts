@@ -332,7 +332,7 @@ import { SETTING_KEYS, parseDataSource, parseLanguage, parseProfile, parseProfil
 import { START_FROM_FILE_KEY, applySettingsPlan, settingsNowOf } from './settingsFile/apply';
 import { SETTINGS_FILE_NAME, bandFactsOf, buildSettingsFile, planSettings, type SettingsFile } from './settingsFile/file';
 import { SETTINGS_ENTRY } from './settingsFile/read';
-import { pushPhoneBuzz } from './phoneBuzzRules';
+import { bandToBuzz, pushPhoneBuzz } from './phoneBuzzRules';
 import { activeLoadReference, analyticsProfileOf, emptyProfile, mergeProfile } from './profile';
 import { createDonationWorkspace, filePartSink, saveDonationParts, sharePartFile, type SaveOutcome } from './donation/files';
 import type {
@@ -1239,9 +1239,9 @@ export class AppController {
 
   private applyPhoneBuzz(): void {
     if (!this.phoneBuzz.available()) return;
-    const { userData, settings } = this.snapshot;
-    const address = settings.dataSource === 'band' ? this.deviceRow?.bleId : undefined;
-    pushPhoneBuzz(this.phoneBuzz, userData.phoneBuzz, userData.notifications, address === undefined ? null : { address, messages: phoneBuzzMessages() });
+    const { userData, settings, backup } = this.snapshot;
+    const address = bandToBuzz(settings.dataSource, this.deviceRow?.bleId ?? null, backup.pairAgain);
+    pushPhoneBuzz(this.phoneBuzz, userData.phoneBuzz, userData.notifications, address === null ? null : { address, messages: phoneBuzzMessages() });
   }
 
   private applyBackgroundSchedule(): void {
@@ -1307,7 +1307,6 @@ export class AppController {
         configSnapshot: known?.configSnapshot ?? null,
       });
       this.deviceRow = row;
-      if (existing === null) this.applyPhoneBuzz();
       if (row.ownerSince !== null) {
         const ownerSinceIso = unixToIsoDate(row.ownerSince, deviceTzOffsetS(new Date()));
         this.patch({ settings: { ...this.snapshot.settings, ownerSince: ownerSinceIso } });
@@ -1651,6 +1650,7 @@ export class AppController {
       if (alarmCleared) this.patchAlarm({ armed: null, problem: null });
       this.patchBackup({ pairAgain: true });
       this.applyBackgroundSchedule();
+      this.applyPhoneBuzz();
       void this.refreshNotifications();
       return { bond: outcome, alarmStillSet: !alarmCleared };
     } catch (error) {

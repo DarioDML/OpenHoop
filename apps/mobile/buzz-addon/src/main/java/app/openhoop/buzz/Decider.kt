@@ -3,7 +3,9 @@ package app.openhoop.buzz
 private const val INCOMING = 1
 private const val DEFAULT_IMPORTANCE = 3
 private const val APP_PAUSE_MS = 60_000L
-private const val RING_FORGOTTEN_MS = 60_000L
+private const val RING_FORGOTTEN_MS = 30_000L
+private const val FLAG_SILENT = 0x20000
+private const val SILENT_GROUP = "silent"
 private const val SCREEN_LIT_BY_RING_MS = 3_000L
 private val OWN = setOf("app.openhoop.mobile", "app.openhoop.buzz")
 
@@ -12,6 +14,10 @@ internal enum class Kind(val id: String) { CALL("call"), ALARM("alarm"), APP("ap
 /** A ringing phone lights its own screen, so without a lock screen only a screen that was on before counts as in use. */
 internal fun inUse(screenOn: Boolean, locked: Boolean, screenOnAt: Long, nowMs: Long): Boolean =
   screenOn && !locked && nowMs - screenOnAt >= SCREEN_LIT_BY_RING_MS
+
+/** Android 16 marks a silent notification with a flag; before that, apps put it in a group called "silent" where only the summary may alert. */
+internal fun isSilent(flags: Int, group: String?, onlySummaryAlerts: Boolean): Boolean =
+  flags and FLAG_SILENT != 0 || (onlySummaryAlerts && group == SILENT_GROUP)
 
 /** What the add-on looks at in a notification. Title and text are not in here on purpose. */
 internal data class Note(
@@ -24,6 +30,7 @@ internal data class Note(
   val groupSummary: Boolean,
   val onlyAlertOnce: Boolean,
   val importance: Int,
+  val silent: Boolean,
   val passesDnd: Boolean,
 )
 
@@ -86,6 +93,7 @@ internal class Decider {
       !note.ongoing &&
       !note.groupSummary &&
       note.importance >= DEFAULT_IMPORTANCE &&
+      !note.silent &&
       !(repeated && note.onlyAlertOnce) &&
       !rules.isQuiet(minuteOfDay) &&
       (last == null || nowMs - last >= APP_PAUSE_MS)

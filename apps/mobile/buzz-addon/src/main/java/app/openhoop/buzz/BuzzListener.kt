@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.Uri
+import android.os.BadParcelableException
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -52,6 +53,7 @@ class BuzzListener : NotificationListenerService() {
     messages = ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, SynchronousQueue(), ThreadPoolExecutor.DiscardPolicy())
     val screen = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
     registerReceiver(screenReceiver, screen)
+    if (!getSystemService(PowerManager::class.java).isInteractive) screenOnAt = JUST_LIT
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       val listener = AudioManager.OnModeChangedListener { mode ->
         val talking = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
@@ -120,6 +122,14 @@ class BuzzListener : NotificationListenerService() {
       nowMs = SystemClock.elapsedRealtime(),
     )
 
+  private fun callTypeOf(notification: Notification): Int? =
+    try {
+      notification.extras.getInt(CALL_TYPE, 0).takeIf { it != 0 }
+    } catch (error: BadParcelableException) {
+      // Before Android 13 one value of a class only the sending app knows makes all extras unreadable.
+      null
+    }
+
   private fun noteOf(posted: StatusBarNotification, rankings: RankingMap): Note {
     val notification = posted.notification
     val ranking = Ranking()
@@ -128,12 +138,13 @@ class BuzzListener : NotificationListenerService() {
       key = posted.key,
       pkg = posted.packageName,
       category = notification.category,
-      callType = notification.extras.getInt(CALL_TYPE, 0).takeIf { it != 0 },
+      callType = callTypeOf(notification),
       fullScreen = notification.fullScreenIntent != null || notification.flags and FULL_SCREEN_REFUSED != 0,
       ongoing = posted.isOngoing,
       groupSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
       onlyAlertOnce = notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0,
       importance = if (ranked) ranking.importance else 0,
+      silent = isSilent(notification.flags, notification.group, notification.groupAlertBehavior == Notification.GROUP_ALERT_SUMMARY),
       passesDnd = ranked && ranking.matchesInterruptionFilter(),
     )
   }

@@ -1,5 +1,5 @@
 import { defaultPhoneBuzzPrefs, parsePhoneBuzz, type PhoneBuzzPrefs } from '@/data/phoneBuzz';
-import { buzzRules, pushPhoneBuzz } from '@/data/phoneBuzzRules';
+import { bandToBuzz, buzzRules, pushPhoneBuzz } from '@/data/phoneBuzzRules';
 import { defaultUserData, parseUserData, serializeUserData } from '@/data/userData';
 
 const QUIET = { quietStart: '22:00', quietEnd: '07:00' };
@@ -49,6 +49,15 @@ describe('buzzRules', () => {
 
   it('means no quiet hours when a clock cannot be read', () => {
     expect(buzzRules(ON, { quietStart: 'late', quietEnd: '07:00' })).toMatchObject({ quietStart: 0, quietEnd: 0 });
+  });
+});
+
+describe('bandToBuzz', () => {
+  it('is the paired band, never the demo or one that was unpaired', () => {
+    expect(bandToBuzz('band', '02:00:00:00:00:01', false)).toBe('02:00:00:00:00:01');
+    expect(bandToBuzz('band', '02:00:00:00:00:01', true)).toBeNull();
+    expect(bandToBuzz('demo', '02:00:00:00:00:01', false)).toBeNull();
+    expect(bandToBuzz('band', null, false)).toBeNull();
   });
 });
 

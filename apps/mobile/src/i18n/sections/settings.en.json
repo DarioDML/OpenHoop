@@ -63,7 +63,7 @@
   "buzz.what": "Calls, alarms and the apps you pick buzz the band, for when you don’t feel your phone in your pocket.",
   "buzz.install.title": "Install the add-on",
   "buzz.install.why": "This needs OpenHoop Buzz, a small add-on app, because Android only lets an app with notification access see that a call or message comes in.",
-  "buzz.install.sees": "It sees which app a notification is from and whether it is a call or an alarm, never what it says. It has no internet access and keeps no list of notifications.",
+  "buzz.install.sees": "It uses which app a notification is from and whether it is a call or an alarm, never what it says. It has no internet access and keeps no list of notifications.",
   "buzz.install.action": "Install OpenHoop Buzz",
   "buzz.install.hint": "OpenHoop downloads it from GitHub. Android then asks you to confirm.",
   "buzz.install.testBuild": "This is a test build of OpenHoop, which can’t work with the released add-on.",

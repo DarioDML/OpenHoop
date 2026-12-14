@@ -29,6 +29,7 @@ export function useAddOn(onReached: () => void): AddOn {
   }, []);
 
   useEffect(() => {
+    if (REACHABLE.has(last.current)) reached.current();
     const subscription = AppState.addEventListener('change', (app) => {
       if (app === 'active') refresh();
     });
