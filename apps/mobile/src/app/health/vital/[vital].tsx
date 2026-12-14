@@ -299,7 +299,7 @@ export default function VitalScreen() {
 
   const curveData = span === null ? [] : slottedWithin(curve.points, span.periods, span.from, span.to).map((v) => (v === null ? null : display.value(v)));
   const curveReason = span === null ? t('vital.curve.noNight') : curve.failed ? t('vital.curve.failed') : !curve.loading && curveData.every((v) => v === null) ? t('vital.curve.none') : null;
-  const calcNote = range === 'day' && curveReason === null && (metric === 'hrv' || metric === 'resp') && usesChosenCalculation(spec.term, app.algoChoices) ? t('vital.curve.otherCalc') : null;
+  const calcNote = range === 'day' && curveReason === null && metric === 'resp' && usesChosenCalculation(spec.term, app.algoChoices) ? t('vital.curve.otherCalc') : null;
   const hint = TERMS[spec.term].hint;
   const curveBand = metric === 'rhr' || baseline === null ? null : display.band(baseline);
 

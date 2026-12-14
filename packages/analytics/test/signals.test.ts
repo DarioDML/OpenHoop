@@ -383,7 +383,7 @@ describe('HRV and resting heart rate', () => {
   it('recovers a known RMSSD of 40 ms', () => {
     const samples = beatSamples({ start: T0, seconds: 7200, rr: alternating() });
     const r = nightlyHrv(samples, wholeNight(samples));
-    expect(r).toMatchObject({ ok: true, algo: ALGO.hrv });
+    expect(r).toMatchObject({ ok: true, algo: CANDIDATE_ALGO.hrvV1 });
     if (r.ok) {
       expect(r.value).toBeCloseTo(40, 6);
       expect(r.coverage).toBeGreaterThan(0.95);
@@ -399,7 +399,7 @@ describe('HRV and resting heart rate', () => {
       keep: () => rand() < 0.05,
     });
     const night = wholeNight(samples);
-    expect(nightlyHrv(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: ALGO.hrv });
+    expect(nightlyHrv(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: CANDIDATE_ALGO.hrvV1 });
     expect(respiratoryRate(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: ALGO.respiratory });
   });
 
@@ -450,7 +450,7 @@ describe('HRV version 2', () => {
   it('recovers a known RMSSD of 40 ms', () => {
     const samples = beatSamples({ start: T0, seconds: 7200, rr: alternating() });
     const r = nightlyHrvV2(samples, wholeNight(samples));
-    expect(r).toMatchObject({ ok: true, algo: CANDIDATE_ALGO.hrv });
+    expect(r).toMatchObject({ ok: true, algo: ALGO.hrv });
     if (r.ok) {
       expect(r.algo).toBe('hrv.rmssd5m@2');
       expect(r.value.rmssd).toBeCloseTo(40, 6);
@@ -465,7 +465,7 @@ describe('HRV version 2', () => {
     const night = wholeNight(samples);
     expect(nightlyHrv(samples, night).ok).toBe(true);
     expect(nightlyHrvV2(samples, night, 0.7).ok).toBe(true);
-    expect(nightlyHrvV2(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: CANDIDATE_ALGO.hrv });
+    expect(nightlyHrvV2(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: ALGO.hrv });
   });
 
   const restlessNight = (motion: boolean): Sample[] =>
@@ -477,7 +477,7 @@ describe('HRV version 2', () => {
   it('restless seconds throughout the night leave too few windows', () => {
     const samples = restlessNight(true);
     const night = wholeNight(samples);
-    expect(nightlyHrvV2(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: CANDIDATE_ALGO.hrv });
+    expect(nightlyHrvV2(samples, night)).toEqual({ ok: false, reason: 'low-coverage', algo: ALGO.hrv });
     expect(nightlyHrv(samples, night).ok).toBe(true);
   });
 
@@ -514,12 +514,12 @@ describe('HRV version 2', () => {
     const r = nightlyHrvV1WithShare(samples, night);
     expect(v1.ok && r.ok).toBe(true);
     if (v1.ok && r.ok) {
-      expect(r).toMatchObject({ algo: ALGO.hrv, coverage: v1.coverage });
+      expect(r).toMatchObject({ algo: CANDIDATE_ALGO.hrvV1, coverage: v1.coverage });
       expect(r.value.rmssd).toBe(v1.value);
       expect(r.value.rejectedShare).toBe(stepRejectedShare(samples.flatMap((s) => s.rr)));
       expect(r.value.rejectedShare).toBeGreaterThan(0.01);
     }
-    expect(nightlyHrvV1WithShare([], night)).toEqual({ ok: false, reason: 'no-data', algo: ALGO.hrv });
+    expect(nightlyHrvV1WithShare([], night)).toEqual({ ok: false, reason: 'no-data', algo: CANDIDATE_ALGO.hrvV1 });
   });
 });
 

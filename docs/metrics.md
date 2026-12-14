@@ -10,7 +10,7 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | --- | --- | --- | --- | --- |
 | Sleep periods | B | The band's own sleep state, smoothed and merged into nights | `sleep.ts` | reference project |
 | [Sleep stages](metrics/sleep-stages.md) | C | Small neural network on heart rate, beat intervals and motion, smoothed over the night | `stages.ts` | Walch 2019, López-Larraz 2024, Alvarez-Estevez 2021 (open data) |
-| HRV | B | Median RMSSD of 5-minute windows that slide by 30 seconds, with enough beats in each; at least 20 windows, about 15 minutes of data | `hrv.ts` | Task Force 1996, Liang 2024 |
+| HRV | B | Median RMSSD of 5-minute windows that slide by 30 seconds, little movement and clean beats over at least 75 % of each; at least 20 windows, about 15 minutes of data | `hrv.ts` | Task Force 1996, Natarajan 2020, Altini 2021, Liang 2024 |
 | Resting heart rate | B | Lowest 5-minute mean in sleep | `hrv.ts` | own choice; Dial 2025 for context |
 | Breathing rate | B | Rhythm of the beat intervals in sleep | `respiratory.ts` | reference project |
 | SpO₂ | A | Mean of the valid windows; each window is the median of what the band reports | `spo2.ts` | the band |

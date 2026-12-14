@@ -3065,7 +3065,7 @@ export class AppController {
     return this.app.store.samplesBetween(row.id, fromS, toS);
   }
 
-  hrvSeries = async (fromS: number, toS: number): Promise<HrvPoint[]> => hrvSeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
+  hrvSeries = async (fromS: number, toS: number): Promise<HrvPoint[]> => hrvSeriesOf(await this.samplesFor(fromS, toS), fromS, toS, this.snapshot.algoChoices.hrv);
 
   skinTempSeries = async (fromS: number, toS: number): Promise<SkinTempPoint[]> => skinTempSeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
 
