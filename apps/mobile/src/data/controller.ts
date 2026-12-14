@@ -70,6 +70,7 @@ import {
   lockAfterSync,
   needsLockProbe,
   parseSampleCsv,
+  phoneBuzzMessages,
   probeLock,
   readDeviceInformation,
   latestBandStatus,
@@ -239,6 +240,7 @@ import { SMART_WAKE_LOG_KEY, appendRing, fillMorning, parseSmartWakeLog, seriali
 import { alarmWakeOverrides } from './jetLag';
 import { typicalWake } from './dailyDerived';
 import { followWakeChange, plannerWake } from './sleepDerived';
+import { phoneBuzzNative, type PhoneBuzzNative } from '@/lib/phoneBuzzNative';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
 import { backgroundScheduler, type BackgroundScheduler } from '@/lib/backgroundSyncNative';
 import { BACKGROUND_INTERVAL_MIN, BACKGROUND_SYNC_KEY, NO_BACKGROUND_SYNC, backgroundSyncOn, foregroundSyncDue, parseBackgroundSync, serializeBackgroundSync, unwatchedSyncAt, wantsBackgroundSync, type BackgroundSyncState, type ReachProblem, type RunResult, type SyncFacts } from './backgroundSync/policy';
@@ -330,6 +332,7 @@ import { SETTING_KEYS, parseDataSource, parseLanguage, parseProfile, parseProfil
 import { START_FROM_FILE_KEY, applySettingsPlan, settingsNowOf } from './settingsFile/apply';
 import { SETTINGS_FILE_NAME, bandFactsOf, buildSettingsFile, planSettings, type SettingsFile } from './settingsFile/file';
 import { SETTINGS_ENTRY } from './settingsFile/read';
+import { bandToBuzz, pushPhoneBuzz } from './phoneBuzzRules';
 import { activeLoadReference, analyticsProfileOf, emptyProfile, mergeProfile } from './profile';
 import { createDonationWorkspace, filePartSink, saveDonationParts, sharePartFile, type SaveOutcome } from './donation/files';
 import type {
@@ -604,6 +607,7 @@ export class AppController {
     private readonly widgets: WidgetBridge = phoneWidgetBridge,
     private readonly smartWake: SmartWakeScheduler = smartWakeScheduler,
     private readonly backgroundJobs: BackgroundScheduler = backgroundScheduler,
+    private readonly phoneBuzz: PhoneBuzzNative = phoneBuzzNative,
   ) {
     const language = detectLanguage(getLocales()[0]?.languageCode);
     this.snapshot = {
@@ -977,6 +981,7 @@ export class AppController {
     this.backgroundState = parseBackgroundSync(await store.getSetting(BACKGROUND_SYNC_KEY));
     this.syncLog = parseSyncLog(await store.getSetting(SYNC_LOG_KEY));
     this.applyBackgroundSchedule();
+    this.applyPhoneBuzz();
     await this.refreshDays();
   }
 
@@ -1230,6 +1235,13 @@ export class AppController {
         log: this.syncLog,
       }),
     });
+  }
+
+  private applyPhoneBuzz(): void {
+    if (!this.phoneBuzz.available()) return;
+    const { userData, settings, backup } = this.snapshot;
+    const address = bandToBuzz(settings.dataSource, this.deviceRow?.bleId ?? null, backup.pairAgain);
+    pushPhoneBuzz(this.phoneBuzz, userData.phoneBuzz, userData.notifications, address === null ? null : { address, messages: phoneBuzzMessages() });
   }
 
   private applyBackgroundSchedule(): void {
@@ -1638,6 +1650,7 @@ export class AppController {
       if (alarmCleared) this.patchAlarm({ armed: null, problem: null });
       this.patchBackup({ pairAgain: true });
       this.applyBackgroundSchedule();
+      this.applyPhoneBuzz();
       void this.refreshNotifications();
       return { bond: outcome, alarmStillSet: !alarmCleared };
     } catch (error) {
@@ -2115,6 +2128,7 @@ export class AppController {
     }
     const abort = new AbortController();
     this.ecgAbort = abort;
+    this.phoneBuzz.setHeld(true);
     this.patch({ ecgLive: { ...IDLE_ECG, active: true } });
     let lastProgress = 0;
     try {
@@ -2145,6 +2159,7 @@ export class AppController {
       return null;
     } finally {
       this.ecgAbort = null;
+      this.phoneBuzz.setHeld(false);
       this.patch({ ecgLive: IDLE_ECG });
     }
   }
@@ -2425,6 +2440,7 @@ export class AppController {
         if (patch.theme !== undefined) setThemePreference(next.theme);
         if (retentionChanged(patch)) void this.exclusive(() => this.pruneRaw());
         if (patch.backgroundSync !== undefined) this.applyBackgroundSchedule();
+        if (patch.phoneBuzz !== undefined || patch.notifications !== undefined) this.applyPhoneBuzz();
         if (refreshesNotifications(patch)) void this.refreshNotifications();
         if (updatesTurnedOn(network, next.network)) void this.checkForUpdate();
         if (patch.widgetValues !== undefined || patch.stealthMode !== undefined || patch.pregnancyPrefs !== undefined || patch.feelingWellDay !== undefined) void this.refreshWidgets();

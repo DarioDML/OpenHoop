@@ -16,6 +16,14 @@ On Android, OpenHoop can write heart rate (minute averages), resting heart rate,
 - Sync runs when you tap "Sync now", and after each band sync if you turn that on. To withdraw a permission or delete what OpenHoop wrote, use Health Connect itself.
 - Android home-screen widgets cannot open the encrypted database. While at least one OpenHoop widget is on the home screen, the app keeps a small unencrypted file in its private cache with only the numbers the widget shows (Readiness, Sleep score, Load, resting heart rate, HRV, or the reason a value is missing), the day, the sync time and the app language. There is no name and no raw data in it. Android also keeps the drawn widget images in the app's private storage. Turning "Show values on widgets" off replaces the file with one that holds no values; removing the last widget deletes the file and the images. Neither is included in Android backups.
 
+## Phone buzzes
+
+On Android, calls, phone alarms and timers and the apps you pick can buzz the band. [Phone buzzes](phone-buzz.md) explains how to set it up, what the add-on can see and what to do when Google Play Protect blocks it.
+
+- OpenHoop Buzz (`app.openhoop.buzz`) is a notification listener and nothing else: no launcher icon, no internet and no Bluetooth permission. Its one permission, `app.openhoop.permission.BUZZ`, is declared by OpenHoop and only given to an app signed with the same key.
+- The add-on decides whether a notification deserves a buzz and asks OpenHoop for it on the phone. OpenHoop then opens a short connection to the band, asks whether it is on your wrist, sends one message and closes the connection. The app itself does not have to be open.
+- The title and text of a notification are never used, passed on or stored.
+
 ## Apple Health
 
 On iPhone, OpenHoop does the same with Apple Health: it writes heart rate (minute averages), resting heart rate, sleep sessions, workouts, SpO2 and respiratory rate, and reads weight, body fat and steps. The rules above for Health Connect hold: band data only, the last 30 days, only its own records replaced, and a day with band steps keeps the band value. Two types stay off, and the app says why. Apple Health stores heart rate variability as SDNN, which is not the RMSSD OpenHoop measures. And it lets no other app store a wrist temperature.

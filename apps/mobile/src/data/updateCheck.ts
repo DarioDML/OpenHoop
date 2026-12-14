@@ -70,7 +70,7 @@ export function serializeUpdateState(state: UpdateState): string {
   return JSON.stringify(state);
 }
 
-async function fetchReleases(request: GatedFetch, installed: string): Promise<Json | undefined | 'refused' | 'unreachable'> {
+export async function fetchReleases(request: GatedFetch, installed: string): Promise<Json | undefined | 'refused' | 'unreachable'> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
   try {

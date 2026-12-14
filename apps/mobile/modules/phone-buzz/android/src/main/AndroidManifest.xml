@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <permission android:name="app.openhoop.permission.BUZZ" android:protectionLevel="signature" />
+  <uses-permission android:name="app.openhoop.permission.BUZZ" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+  <queries>
+    <package android:name="app.openhoop.buzz" />
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+  </queries>
+  <application>
+    <provider
+      android:name="app.openhoop.phonebuzz.BuzzProvider"
+      android:authorities="app.openhoop.mobile.buzz"
+      android:exported="true"
+      android:permission="app.openhoop.permission.BUZZ" />
+  </application>
+</manifest>

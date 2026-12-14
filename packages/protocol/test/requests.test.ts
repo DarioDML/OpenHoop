@@ -36,6 +36,14 @@ describe('hapticPatternBody', () => {
   it.each([0, 7, 12, 256, 1.5, -1])('refuses %s loops', (loops) => {
     expect(() => hapticPatternBody(loops)).toThrow(RangeError);
   });
+
+  it('plays other effects when asked', () => {
+    expect(toHex(hapticPatternBody(3, [16, 158]))).toBe('01109e0000000000000000' + '03');
+  });
+
+  it('refuses more effects than the band has room for', () => {
+    expect(() => hapticPatternBody(1, [1, 2, 3, 4, 5, 6, 7, 8, 9])).toThrow(RangeError);
+  });
 });
 
 describe('stopHapticsBody', () => {

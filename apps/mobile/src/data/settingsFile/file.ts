@@ -44,6 +44,7 @@ export const STAYS_ON_PHONE = [
   'windDown',
   'rawRetentionDays',
   'backgroundSync',
+  'phoneBuzz',
 ] as const satisfies readonly (keyof UserData)[];
 
 export type PreferenceGroup = keyof typeof PREFERENCE_GROUPS;

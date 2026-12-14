@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -162,6 +163,9 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
         ),
       },
     ),
+    phoneBuzz: isIos()
+      ? { kind: 'info', status: <Chip label={t('appSettings.integrations.androidOnly')} small testID="phone-buzz-android-only" />, statusRight: true }
+      : { kind: 'press', value: t(userData.phoneBuzz.on ? 'buzz.status.on' : 'buzz.status.off'), onPress: () => router.push('/settings/phone-buzz') },
     quietHours: {
       kind: 'press',
       value: t('set.quietHours.value', { from: prefs.quietStart, until: prefs.quietEnd }),

@@ -29,11 +29,11 @@ function effectSlots(effects: readonly number[]): Uint8Array {
   return out;
 }
 
-export function hapticPatternBody(loops: number): Uint8Array {
+export function hapticPatternBody(loops: number, effects: readonly number[] = ALERT_EFFECTS): Uint8Array {
   if (!Number.isInteger(loops) || loops < 1 || loops > MAX_HAPTIC_LOOPS) throw new RangeError(`loops must be 1 to ${MAX_HAPTIC_LOOPS}`);
   const out = new Uint8Array(12);
   out[0] = REVISION_1;
-  out.set(effectSlots(ALERT_EFFECTS), 1);
+  out.set(effectSlots(effects), 1);
   out[11] = loops;
   return out;
 }

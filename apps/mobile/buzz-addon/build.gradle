@@ -1,0 +1,50 @@
+plugins {
+  id 'com.android.application'
+  id 'org.jetbrains.kotlin.android'
+}
+
+android {
+  namespace "app.openhoop.buzz"
+  compileSdk rootProject.ext.compileSdkVersion
+  buildToolsVersion rootProject.ext.buildToolsVersion
+
+  defaultConfig {
+    applicationId "app.openhoop.buzz"
+    minSdk rootProject.ext.minSdkVersion
+    targetSdk rootProject.ext.targetSdkVersion
+    versionCode 1
+    versionName "1.0"
+  }
+
+  signingConfigs {
+    debug {
+      storeFile file("$rootDir/app/debug.keystore")
+      storePassword 'android'
+      keyAlias 'androiddebugkey'
+      keyPassword 'android'
+    }
+    release {
+      def keystorePath = System.getenv('OPENHOOP_KEYSTORE_PATH')
+      if (keystorePath) {
+        storeFile file(keystorePath)
+        storePassword System.getenv('OPENHOOP_KEYSTORE_PASSWORD')
+        keyAlias System.getenv('OPENHOOP_KEY_ALIAS')
+        keyPassword System.getenv('OPENHOOP_KEY_PASSWORD')
+      }
+    }
+  }
+
+  buildTypes {
+    release {
+      signingConfig System.getenv('OPENHOOP_KEYSTORE_PATH') ? signingConfigs.release : (System.getenv('OPENHOOP_UNSIGNED_RELEASE') ? null : signingConfigs.debug)
+      minifyEnabled true
+      shrinkResources true
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+    }
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.json:json:20240303'
+}

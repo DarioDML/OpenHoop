@@ -45,3 +45,4 @@ example
 # local native module build output
 /modules/*/android/build
 /modules/*/android/.cxx
+/buzz-addon/build

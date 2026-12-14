@@ -1,10 +1,11 @@
 # OpenHoop installeren
 
-OpenHoop staat niet in de Play Store of de App Store. Je installeert de app zelf vanaf de [releasepagina](https://github.com/DarioDML/OpenHoop/releases). Bij elke versie horen twee bestanden:
+OpenHoop staat niet in de Play Store of de App Store. Je installeert de app zelf vanaf de [releasepagina](https://github.com/DarioDML/OpenHoop/releases). Bij elke versie horen deze bestanden:
 
 | Bestand | Voor |
 | --- | --- |
 | `OpenHoop-android.apk` | Android-telefoons |
+| `OpenHoop-Buzz-android.apk` | Optionele add-on om [je telefoon te voelen op de band](phone-buzz.nl.md), voor Android. OpenHoop installeert die voor je als je dat aanzet |
 | `OpenHoop-ios-unsigned.ipa` | iPhones |
 
 De app heeft geen account nodig en verstuurt niets. Alles blijft op je telefoon.

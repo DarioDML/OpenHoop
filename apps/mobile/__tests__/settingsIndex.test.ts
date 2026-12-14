@@ -136,6 +136,12 @@ describe('settings index', () => {
     expect(searchSettings('krachttraining', tNl).map((setting) => setting.id)).toContain('strength');
   });
 
+  it('finds phone buzzes by what they are for, in both languages', () => {
+    for (const query of ['phone buzz', 'calls', 'vibrate', 'whatsapp']) expect(searchSettings(query, tEn).map((setting) => setting.id)).toContain('phoneBuzz');
+    for (const query of ['oproepen', 'trillen', 'whatsapp']) expect(searchSettings(query, tNl).map((setting) => setting.id)).toContain('phoneBuzz');
+    expect(SETTINGS.find((setting) => setting.id === 'phoneBuzz')).toMatchObject({ section: 'notifications', control: 'button' });
+  });
+
   it('gives every link row a target', () => {
     expect(SETTINGS.filter((setting) => setting.control === 'link' && setting.href === undefined).map((setting) => setting.id)).toEqual([]);
   });

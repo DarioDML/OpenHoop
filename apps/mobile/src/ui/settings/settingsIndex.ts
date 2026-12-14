@@ -45,6 +45,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'strengthLockScreen', section: 'notifications', label: 'set.strengthLockScreen', sub: 'set.strengthLockScreen.sub', keywords: ['set.kw.strength', 'set.kw.notifications'], control: 'toggle' },
   { id: 'appUpdates', section: 'notifications', label: 'set.appUpdates', sub: 'set.appUpdates.sub', keywords: ['set.kw.notifications'], control: 'toggle' },
   { id: 'coachCheckins', section: 'notifications', label: 'set.coachCheckins', sub: 'set.coachCheckins.sub', keywords: ['set.kw.coachCheckins'], control: 'segmented' },
+  { id: 'phoneBuzz', section: 'notifications', label: 'set.phoneBuzz', sub: 'set.phoneBuzz.sub', keywords: ['set.kw.phoneBuzz'], control: 'button' },
   { id: 'quietHours', section: 'notifications', label: 'set.quietHours', sub: 'set.quietHours.sub', keywords: ['set.kw.quietHours'], control: 'button' },
 
   { id: 'todayLayout', section: 'today', label: 'set.todayLayout', sub: 'set.todayLayout.sub', keywords: ['set.kw.todayLayout'], control: 'link', href: '/home/customize' },

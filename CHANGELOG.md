@@ -6,6 +6,8 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 
 ### New
 
+- **Feel your phone on the band (Android):** calls, the phone's alarms and timers, and the apps you pick can buzz the band, for when you don't feel the phone in your pocket. Switch it on under You → Notifications → Phone buzzes on the band. OpenHoop then installs a small add-on, OpenHoop Buzz, and you give that add-on notification access; OpenHoop itself never gets it. The add-on uses which app a notification is from and whether it is a call or an alarm, never what it says, and it has no internet permission. A call buzzes every 3 seconds and an alarm every 6 seconds, up to 30 seconds; an app gives two short buzzes, at most once a minute. A double tap on the band stops the buzzing. Nothing buzzes while you use the phone, when Do Not Disturb holds the notification back or when the band is off your wrist, and your quiet hours count. In some countries Google Play Protect can block the add-on; the page then links to what you can do. Off by default.
+
 - **Check for a new version when you want:** the Updates page has a Check now button. Before, OpenHoop asked at most once a day, so the page could say "You have the newest version" for hours after a new one came out.
 
 - **Another alarm time for one day:** the alarm screen has "Change only tomorrow at 07:00" (with the real day and time) under the alarm status. Pick another time for that one ring; the weekly time and days stay as they are, and "Back to 07:00" takes it away again. Tonight's bedtime and a wind-down reminder follow the new time. Before, you could only skip that ring or change the time for every day.
