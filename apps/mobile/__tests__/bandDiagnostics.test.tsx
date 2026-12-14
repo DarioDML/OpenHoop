@@ -202,7 +202,7 @@ describe('Band diagnostics', () => {
     const base = fixtureAppData();
     const hello = { at: NOW_S, onWrist: true, charging: false, hrBroadcast: true, sigprocVersion: '12.0.6', pcbaId: 0 };
     await render(withAppData(<BandDiagnosticsScreen />, 'en', { device: { ...base.device, hello } }));
-    expect(within(screen.getByTestId('hello-pcba')).getByText('Not filled in')).toBeTruthy();
+    expect(within(screen.getByTestId('hello-pcba')).getByText('Empty')).toBeTruthy();
     expect(within(screen.getByTestId('hello-pcba')).queryByText('0')).toBeNull();
   });
 

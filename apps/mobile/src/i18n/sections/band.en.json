@@ -141,7 +141,7 @@
   "bandPage.diag.helloSectionBody": "Read from the band's reply when OpenHoop connects. Checked on an MG band, which left the circuit board number empty.",
   "bandPage.diag.helloRead": "Read {ago}",
   "bandPage.diag.pcbaId": "Circuit board number (PCBA)",
-  "bandPage.diag.pcbaEmpty": "Not filled in",
+  "bandPage.diag.pcbaEmpty": "Empty",
   "bandPage.diag.helloUnsupported": "This firmware does not report it",
   "bandPage.diag.tempSection": "Battery temperature",
   "bandPage.diag.tempSectionBody": "From the battery report the band stores with every battery level. Which sensor is which has not been checked on a real band yet.",

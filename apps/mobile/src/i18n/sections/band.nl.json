@@ -141,7 +141,7 @@
   "bandPage.diag.helloSectionBody": "Gelezen uit het antwoord van de band wanneer OpenHoop verbinding maakt. Gecontroleerd op een MG-band, die het printplaatnummer leeg liet.",
   "bandPage.diag.helloRead": "Gelezen {ago}",
   "bandPage.diag.pcbaId": "Printplaatnummer (PCBA)",
-  "bandPage.diag.pcbaEmpty": "Niet ingevuld",
+  "bandPage.diag.pcbaEmpty": "Leeg",
   "bandPage.diag.helloUnsupported": "Deze firmware meldt dit niet",
   "bandPage.diag.tempSection": "Batterijtemperatuur",
   "bandPage.diag.tempSectionBody": "Uit het batterijrapport dat de band bij elk batterijniveau bewaart. Welke sensor welke is, is nog niet op een echte band gecontroleerd.",
