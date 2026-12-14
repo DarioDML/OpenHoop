@@ -155,13 +155,10 @@ export class Session {
       const response = await this.send(Command.GET_HELLO, Uint8Array.of(3));
       const hello = response.hello;
       if (hello === undefined) return { kind: 'noReply' };
-      if (hello.revision < 3 || hello.locked === undefined) return { kind: 'unsupported' };
+      if (hello.revision < 3 || (hello.locked === undefined && hello.lockUninitialized !== true)) return { kind: 'unsupported' };
       if (this.helloInfo !== null) {
-        this.helloInfo = {
-          ...this.helloInfo,
-          locked: hello.locked,
-          ...(hello.certRemainingS === undefined ? {} : { certRemainingS: hello.certRemainingS }),
-        };
+        const { revision, batteryPercent, unixS, firmware } = this.helloInfo;
+        this.helloInfo = { ...hello, revision, batteryPercent, unixS, firmware };
       }
       return { kind: 'reply', hello };
     } catch (error) {

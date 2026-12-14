@@ -12,7 +12,10 @@ export interface LockProbeResult {
   waitedMs: number;
   heldChunk: HeldChunk | null;
   helloSupported: boolean | null;
+  /** Null when the band did not say, and when lockUninitialized is true. */
   helloLocked: boolean | null;
+  /** The band answered that its lock state is not set up or timed out: neither locked nor unlocked. */
+  lockUninitialized: boolean;
   certRemainingS: number | null;
 }
 
@@ -140,6 +143,7 @@ export async function probeLock(session: Session): Promise<LockProbeResult> {
   const started = session.clock.now();
   const rev3 = await session.helloStatus();
   const helloLocked = rev3.kind === 'reply' ? (rev3.hello.locked ?? null) : null;
+  const lockUninitialized = rev3.kind === 'reply' && rev3.hello.lockUninitialized === true;
   const certRemainingS = rev3.kind === 'reply' ? (rev3.hello.certRemainingS ?? null) : null;
   const helloSupported = rev3.kind === 'noReply' ? null : rev3.kind === 'reply';
   const range = await session.dataRange();
@@ -180,7 +184,8 @@ export async function probeLock(session: Session): Promise<LockProbeResult> {
   }
   const waitedMs = session.clock.now() - started;
   // Without a backlog, silence from realtime heart rate only means the band is not worn, unless GET_HELLO rev 3 reports locked.
-  const locked = helloLocked === true || (askedHistory && isDataLockFirmware(firmware));
+  // A band that says its lock state is not set up has not said it withholds data, so silence is not read as locked either.
+  const locked = helloLocked === true || (!lockUninitialized && askedHistory && isDataLockFirmware(firmware));
   const state = sawHistory || sawRealtime ? 'open' : locked ? 'locked' : 'no-data';
-  return { state, firmware, pagesBehind, sawHistory, sawRealtime, waitedMs, heldChunk, helloSupported, helloLocked, certRemainingS };
+  return { state, firmware, pagesBehind, sawHistory, sawRealtime, waitedMs, heldChunk, helloSupported, helloLocked, lockUninitialized, certRemainingS };
 }

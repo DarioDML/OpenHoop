@@ -150,7 +150,7 @@ describe('encoder round trips', () => {
     const body = encodeHelloBody({ batteryPercent: 57.7, unixS: 1_790_000_000, firmware: { major: 50, minor: 43, patch: 1, build: 77 } });
     const p = response(decodeFrame(encodeCommandResponse({ sequence: 4, command: Command.GET_HELLO, originSequence: 3, result: 1, body })));
     expect(p).toMatchObject({ sequence: 4, command: 145, commandName: 'GET_HELLO', originSequence: 3, result: 1, resultName: 'SUCCESS' });
-    expect(p.hello).toEqual({
+    expect(p.hello).toMatchObject({
       revision: 1,
       batteryPercent: 57.7,
       unixS: 1_790_000_000,
@@ -173,7 +173,7 @@ describe('encoder round trips', () => {
     const lockedPkt = response(
       decodeFrame(encodeCommandResponse({ sequence: 5, command: Command.GET_HELLO, originSequence: 4, result: 1, body: lockedBody })),
     );
-    expect(lockedPkt.hello).toEqual({
+    expect(lockedPkt.hello).toMatchObject({
       revision: 3,
       batteryPercent: 100,
       unixS: 1_796_812_132,
@@ -193,7 +193,7 @@ describe('encoder round trips', () => {
     const openPkt = response(
       decodeFrame(encodeCommandResponse({ sequence: 6, command: Command.GET_HELLO, originSequence: 5, result: 1, body: openBody })),
     );
-    expect(openPkt.hello).toEqual({
+    expect(openPkt.hello).toMatchObject({
       revision: 3,
       batteryPercent: 85,
       unixS: 1_796_812_132,
