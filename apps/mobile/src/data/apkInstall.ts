@@ -27,19 +27,20 @@ export function updateRoute(release: Release, platform: 'android' | 'ios', relea
 
 const fail = (reason: InstallFailure): InstallResult => ({ ok: false, reason });
 
-let running: Promise<InstallResult> | null = null;
+const running = new Map<string, Promise<InstallResult>>();
 
-export function installUpdate(release: Release, deps: InstallDeps, onProgress: (fraction: number) => void): Promise<InstallResult> {
-  if (running !== null) return running;
-  const run = runInstall(release, deps, onProgress).finally(() => {
-    running = null;
+export function installUpdate(release: Release, deps: InstallDeps, onProgress: (fraction: number) => void, apkName: string = APK_NAME): Promise<InstallResult> {
+  const current = running.get(apkName);
+  if (current !== undefined) return current;
+  const run = runInstall(release, deps, onProgress, apkName).finally(() => {
+    running.delete(apkName);
   });
-  running = run;
+  running.set(apkName, run);
   return run;
 }
 
-async function runInstall(release: Release, deps: InstallDeps, onProgress: (fraction: number) => void): Promise<InstallResult> {
-  const apkUrl = assetUrl(release, APK_NAME);
+async function runInstall(release: Release, deps: InstallDeps, onProgress: (fraction: number) => void, apkName: string): Promise<InstallResult> {
+  const apkUrl = assetUrl(release, apkName);
   const sumsUrl = assetUrl(release, SUMS_NAME);
   if (apkUrl === null || sumsUrl === null) return fail('download-failed');
   if (!deps.allowed(apkUrl) || !deps.allowed(sumsUrl)) return fail('network-off');
@@ -47,7 +48,7 @@ async function runInstall(release: Release, deps: InstallDeps, onProgress: (frac
   let expected: string | null;
   try {
     const sums = await deps.download(sumsUrl, () => undefined);
-    expected = parseSha256Sums(await deps.readText(sums), APK_NAME);
+    expected = parseSha256Sums(await deps.readText(sums), apkName);
     await deps.remove(sums).catch(() => undefined);
   } catch {
     return fail('download-failed');
