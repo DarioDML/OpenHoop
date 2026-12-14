@@ -61,7 +61,7 @@ const OLD = phone({
   units: 'imperial',
   profile: { ...emptyProfile(), birthDate: '1991-02-03', birthYear: 1991, maxHeartRate: 190, restingHeartRate: 52 },
   userData: CHANGED,
-  alarm: { enabled: true, minutes: 400, mode: 'window', windowMin: 15, days: [1, 2, 3], skip: '2026-06-16' },
+  alarm: { enabled: true, minutes: 400, mode: 'window', windowMin: 15, days: [1, 2, 3], skip: '2026-06-16', oneDay: { date: '2026-06-17', minutes: 330 } },
   highRate: true,
   autoSets: true,
   ecgWrist: 'right',
@@ -99,6 +99,7 @@ describe('what a settings file holds', () => {
     expect(loose.filter((key) => key in raw.preferences)).toEqual([]);
     expect(raw.preferences.notifications).not.toHaveProperty('enabled');
     expect(raw.alarm.skip).toBeNull();
+    expect(raw.alarm.oneDay).toBeNull();
   });
 
   it('never carries the serial number of a band', () => {
@@ -115,7 +116,7 @@ describe('reading a settings file back', () => {
     expect(plan.units).toBe('imperial');
     expect(plan.profile).toMatchObject({ birthDate: '1991-02-03', maxHeartRate: 190, restingHeartRate: 52 });
     expect(plan.userData).toMatchObject({ name: 'Sam', goals: ['sleep', 'strength'], theme: 'dark', homeSections: ['summary', 'brief'], journalQuestions: ['caffeine'], cuffLog: true });
-    expect(plan.alarm).toMatchObject({ enabled: true, minutes: 400, skip: null });
+    expect(plan.alarm).toMatchObject({ enabled: true, minutes: 400, skip: null, oneDay: null });
     expect([plan.highRate, plan.autoSets, plan.ecgWrist]).toEqual([true, true, 'right']);
     expect(planSettings(written(OLD), OLD).changes).toEqual([]);
   });

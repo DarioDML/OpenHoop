@@ -152,7 +152,7 @@ export function buildSettingsFile(now: SettingsNow, band: BandFacts | null, made
       units: now.units,
       profile: { ...profile, zoneFloors: serializeZoneFloors(profile.zoneFloors) },
       preferences: preferencesOf(now.userData),
-      alarm: parseJson(serializeAlarmPlan({ ...now.alarm, skip: null })),
+      alarm: parseJson(serializeAlarmPlan({ ...now.alarm, skip: null, oneDay: null })),
       calculations: parseJson(serializeAlgoChoices(now.algoChoices)),
       training: { highRateMotion: now.highRate, autoSets: now.autoSets, ecgWrist: now.ecgWrist },
       band,
@@ -183,7 +183,7 @@ function profileFrom(value: Json | undefined, today: string): ProfileInFile | nu
 
 function alarmFrom(value: Json | undefined): AlarmPlan | null {
   if (!isRecord(value)) return null;
-  const plan = parseAlarmPlan(JSON.stringify({ ...value, skip: null }));
+  const plan = parseAlarmPlan(JSON.stringify({ ...value, skip: null, oneDay: null }));
   return plan === DEFAULT_ALARM_PLAN ? null : plan;
 }
 
@@ -297,7 +297,7 @@ export function planSettings(file: SettingsFile, now: SettingsNow): SettingsPlan
     for (const key of PREFERENCE_GROUPS[group]) if (take(key)) count(group);
   }
 
-  const alarm = changed(file.alarm, { ...now.alarm, skip: null });
+  const alarm = changed(file.alarm, { ...now.alarm, skip: null, oneDay: null });
   if (alarm !== null) count('alarm');
 
   const calculations = CANDIDATE_METRICS.flatMap((metric) => {
