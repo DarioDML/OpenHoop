@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.BadParcelableException
 import android.os.Build
 import android.os.Bundle
+import android.os.DeadObjectException
 import android.os.PowerManager
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
@@ -29,7 +30,11 @@ private const val JUST_LIT = Long.MAX_VALUE
 
 class BuzzListener : NotificationListenerService() {
   private val decider = Decider()
+
+  @Volatile
   private var ringTicket = 0L
+
+  @Volatile
   private var ringKind: Kind? = null
   private lateinit var rings: ExecutorService
   private lateinit var stops: ExecutorService
@@ -84,11 +89,13 @@ class BuzzListener : NotificationListenerService() {
     val ticket = SystemClock.elapsedRealtime()
     when (val kind = decider.posted(note, RulesStore.read(this), phoneInUse(), minuteOfDay, ticket)) {
       null -> return
-      Kind.APP -> messages.execute { ask("buzz", kind, ticket) }
+      Kind.APP -> messages.execute { askUntilAnswered(ticket, SystemClock::elapsedRealtime, { true }) { ask("buzz", kind, ticket) } }
       else -> {
         ringTicket = ticket
         ringKind = kind
-        rings.execute { ask("buzz", kind, ticket) }
+        rings.execute {
+          askUntilAnswered(ticket, SystemClock::elapsedRealtime, { ringKind != null && ringTicket == ticket }) { ask("buzz", kind, ticket) }
+        }
       }
     }
   }
@@ -104,15 +111,19 @@ class BuzzListener : NotificationListenerService() {
     stops.execute { ask("stop", null, ticket) }
   }
 
-  private fun ask(method: String, kind: Kind?, ticket: Long) {
+  /** False when OpenHoop was stopped before it answered. The unstable client keeps Android from stopping this app along with it. */
+  private fun ask(method: String, kind: Kind?, ticket: Long): Boolean =
     try {
-      contentResolver.call(OPENHOOP, method, kind?.id, Bundle().apply { putLong("ticket", ticket) })
-    } catch (error: IllegalArgumentException) {
-      // OpenHoop is not installed.
+      contentResolver.acquireUnstableContentProviderClient(OPENHOOP)?.use { openHoop ->
+        openHoop.call(method, kind?.id, Bundle().apply { putLong("ticket", ticket) })
+      }
+      true
+    } catch (error: DeadObjectException) {
+      false
     } catch (error: SecurityException) {
       // OpenHoop is signed with another key.
+      true
     }
-  }
 
   private fun phoneInUse(): Boolean =
     inUse(
