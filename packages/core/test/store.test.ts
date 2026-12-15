@@ -398,8 +398,10 @@ describe('store', () => {
 
   it('sampleRange and deleteSamples', async () => {
     expect(await store.sampleRange(device.id)).toBeNull();
+    expect(await store.sampleBounds(device.id)).toBeNull();
     await store.insertSamples([sample(device.id, 10), sample(device.id, 20), sample(device.id, 30, { source: 'live' })]);
     expect(await store.sampleRange(device.id)).toEqual({ first: 10, last: 30, count: 3 });
+    expect(await store.sampleBounds(device.id)).toEqual({ first: 10, last: 30 });
     await store.deleteSamples(device.id, 'live');
     expect(await store.sampleRange(device.id)).toEqual({ first: 10, last: 20, count: 2 });
     await store.deleteSamples(device.id);
