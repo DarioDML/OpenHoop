@@ -13,7 +13,7 @@ import { AppText } from '@/ui/AppText';
 import { ConfirmDangerDialog } from '@/ui/ConfirmDangerDialog';
 import { Button, Field } from '@/ui/controls';
 import { useLocationSwitch } from '@/ui/manage/locationSwitch';
-import { FEATURE_TEXT } from '@/ui/privacy/allowOnline';
+import { FEATURE_TEXT, localOnlyPrefs } from '@/ui/privacy/allowOnline';
 import { Sheet } from '@/ui/Sheet';
 
 import { StorageTiles } from '../StorageTiles';
@@ -105,7 +105,7 @@ export function usePrivacySettings(): SectionKit {
     localOnly: {
       kind: 'toggle',
       on: localOnly,
-      onChange: (on) => void updateUserData({ network: { ...network, enabled: !on } }),
+      onChange: (on) => void updateUserData({ network: localOnlyPrefs(on) }),
       sub: localOnly ? t('youPrivacy.keepLocal.on') : t('youPrivacy.keepLocal.off'),
       controlTestID: 'local-only-toggle',
     },

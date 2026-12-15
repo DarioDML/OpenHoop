@@ -8,7 +8,7 @@ import { Toggle } from '@/ui/controls';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { SettingsPage } from '@/ui/manage/SettingsPage';
 import { privacyHref } from '@/ui/privacy/AllowOnlineCard';
-import { FEATURE_TEXT } from '@/ui/privacy/allowOnline';
+import { FEATURE_TEXT, localOnlyPrefs } from '@/ui/privacy/allowOnline';
 import { usePrivacySettings } from '@/ui/settings/sections/PrivacySettings';
 import { SettingsGroup } from '@/ui/settings/SettingRowView';
 import { spacing } from '@/ui/theme';
@@ -31,7 +31,7 @@ export default function PrivacyScreen() {
             title={title}
             subtitle={localOnly ? t('youPrivacy.keepLocal.on') : t('youPrivacy.keepLocal.off')}
             chevron={false}
-            right={<Toggle label={title} value={localOnly} onChange={(on) => void updateUserData({ network: { ...network, enabled: !on } })} testID="local-only-toggle" />}
+            right={<Toggle label={title} value={localOnly} onChange={(on) => void updateUserData({ network: localOnlyPrefs(on) })} testID="local-only-toggle" />}
             testID="setting-row-localOnly"
           />
         </ListGroup>

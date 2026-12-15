@@ -1,5 +1,5 @@
 import { defaultNetworkPrefs, featureEnabled, NETWORK_FEATURES, type NetworkPrefs } from '@/net/features';
-import { allowOnline, featureFromParam, othersStayOff, stopOnline } from '@/ui/privacy/allowOnline';
+import { allowOnline, featureFromParam, localOnlyPrefs, othersStayOff, stopOnline } from '@/ui/privacy/allowOnline';
 
 function prefs(enabled: boolean, on: readonly string[]): NetworkPrefs {
   const base = defaultNetworkPrefs();
@@ -27,6 +27,20 @@ describe('allowOnline', () => {
     const before = prefs(true, ['coach']);
     allowOnline(before, 'maps');
     expect(before).toEqual(prefs(true, ['coach']));
+  });
+});
+
+describe('localOnlyPrefs', () => {
+  it('brings no earlier feature back when the network is switched on again', () => {
+    const before: NetworkPrefs = { enabled: false, features: { coach: true, maps: false, labs: false, strava: true, updates: false } };
+    const after = localOnlyPrefs(false);
+    expect(after.enabled).toBe(true);
+    expect(NETWORK_FEATURES.filter((feature) => featureEnabled(after, feature))).toEqual([]);
+    expect(allowOnline(after, 'maps').features).toEqual({ ...before.features, coach: false, strava: false, maps: true });
+  });
+
+  it('switches everything off when local-only goes on', () => {
+    expect(localOnlyPrefs(true)).toEqual({ enabled: false, features: { coach: false, maps: false, labs: false, strava: false, updates: false } });
   });
 });
 

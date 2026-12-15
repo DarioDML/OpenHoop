@@ -1,12 +1,15 @@
 import type { TranslationKey } from '@/i18n';
 import { NETWORK_FEATURES, featureEnabled, type NetworkFeature, type NetworkPrefs } from '@/net/features';
 
+const NOTHING_ALLOWED = { coach: false, maps: false, labs: false, strava: false, updates: false };
+
 export function allowOnline(prefs: NetworkPrefs, feature: NetworkFeature): NetworkPrefs {
-  if (!prefs.enabled) {
-    const features = { coach: false, maps: false, labs: false, strava: false, updates: false };
-    return { enabled: true, features: { ...features, [feature]: true } };
-  }
+  if (!prefs.enabled) return { enabled: true, features: { ...NOTHING_ALLOWED, [feature]: true } };
   return { enabled: true, features: { ...prefs.features, [feature]: true } };
+}
+
+export function localOnlyPrefs(on: boolean): NetworkPrefs {
+  return { enabled: !on, features: { ...NOTHING_ALLOWED } };
 }
 
 export function stopOnline(prefs: NetworkPrefs, feature: NetworkFeature): NetworkPrefs {
