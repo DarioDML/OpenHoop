@@ -1,6 +1,7 @@
 export { bindStore, openStore } from './store';
 export { DatabaseTooNewError, SCHEMA_VERSION, copySchemaVersion } from './migrations';
-export { ChunkBuilder, encodeChunk, decodeChunk, ChunkIntegrityError } from './chunkCodec';
+export { ChunkBuilder, compressChunk, encodeChunk, decodeChunk, ChunkIntegrityError } from './chunkCodec';
+export type { ChunkCompressor, CompressedChunk } from './chunkCodec';
 export type { EncodedChunk } from './chunkCodec';
 export { driverContract } from './contract';
 export type { ContractCheck } from './contract';

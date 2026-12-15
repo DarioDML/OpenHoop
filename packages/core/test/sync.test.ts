@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { deflateSync } from 'fflate';
+import { sha256 } from '@noble/hashes/sha2.js';
 import {
   GATT,
   encodeBiometric,
@@ -356,6 +358,25 @@ describe('syncHistory', () => {
     expect(transport.commandsSent()).not.toContain(20);
     const acks = transport.writes.filter((w) => w.command === 23);
     expect(acks.map((a) => a.args.subarray(0, 9))).toEqual([0, 1, 2].map((n) => Uint8Array.of(1, ...token(n))));
+  });
+
+  it('stores the same chunks and samples when a compressor encodes them', async () => {
+    const chunks = [0, 1].map((n) => biometricChunk(n, { firstT: T0 + n * 100, count: 10 }));
+    const { session } = await band({ chunks, complete: historyComplete(T0 + 500) });
+    let calls = 0;
+    const result = await syncHistory(session, store, {
+      deviceId,
+      compressChunk: async (raw) => {
+        calls += 1;
+        return { blob: deflateSync(raw, { level: 1 }), sha256: sha256(raw) };
+      },
+    });
+    expect(result.stoppedBy).toBe('complete');
+    expect(calls).toBe(2);
+    const ids = await store.listChunkIds(deviceId);
+    expect(ids).toHaveLength(2);
+    for (const [i, id] of ids.entries()) expect(await store.readChunkFrames(id)).toEqual(chunks[i]);
+    expect(await sampleCount()).toBe(20);
   });
 
   it('a drop after commit and before the acknowledgement re-serves the chunk without duplicating samples', async () => {
