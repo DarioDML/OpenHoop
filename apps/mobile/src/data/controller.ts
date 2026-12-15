@@ -41,6 +41,7 @@ import {
   type CuffReadingInput,
   type EcgSymptom,
   consoleLinesCsv,
+  exportRowEstimate,
   latestConsoleLines,
   recentBandEvents,
   syncDiagnostics as readSyncDiagnostics,
@@ -272,7 +273,7 @@ import { hiddenMetrics, isHidden } from './stealth';
 import { planInputFor } from './planInput';
 import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
-import { DAYS_FILE_NAME, exportAll, shareTextFile, type ExportContent } from './exportData';
+import { DAYS_FILE_NAME, ExportCancelledError, exportAll, shareTextFile, type ExportContent, type ExportStepProgress } from './exportData';
 import { buildDaysExport, serializeDaysExport } from '@openhoop/core/days-json';
 import { applyRawRetention, retentionChanged } from './rawRetention';
 import { deleteAllRawSessions, rawSessionExports } from './rawSessions';
@@ -376,6 +377,7 @@ import type {
   StrengthActions,
   SyncCounts,
   SyncProgressView,
+  ExportProgressView,
   UnpairResult,
 } from './types';
 
@@ -442,6 +444,7 @@ export interface Snapshot {
   ecgWrist: Wrist;
   ecgLive: EcgLiveState;
   rawLive: RawLiveState;
+  exportProgress: ExportProgressView | null;
   motion: MotionState;
   backup: BackupView;
   backgroundSync: BackgroundSyncView;
@@ -578,6 +581,7 @@ export class AppController {
   private backgroundState: BackgroundSyncState = NO_BACKGROUND_SYNC;
   private backgroundTrigger: BackgroundTrigger = 'background';
   private liveAbort: AbortController | null = null;
+  private exportAbort: AbortController | null = null;
   private wakeRuns = 0;
   private liveRun: Promise<void> | null = null;
   private readonly loadBuzz = new LoadBuzzRunner({
@@ -652,6 +656,7 @@ export class AppController {
       ecgWrist: 'left',
       ecgLive: IDLE_ECG,
       rawLive: IDLE_RAW_LIVE,
+      exportProgress: null,
       motion: { highRate: false, autoSets: false, bandRecording: false, sets: {} },
       backup: NO_BACKUP,
       backgroundSync: NO_BACKGROUND_VIEW,
@@ -3834,8 +3839,20 @@ export class AppController {
 
   exportData = async (content: ExportContent = 'all', options: { withSettings?: boolean } = {}): Promise<void> => {
     const app = this.requireApp();
+    if (this.exportAbort !== null) return;
+    const abort = new AbortController();
+    this.exportAbort = abort;
+    const show = (progress: ExportStepProgress | null): void => {
+      if (abort.signal.aborted) return;
+      this.patch({ exportProgress: progress === null ? null : { content, ...progress } });
+    };
+    const stopIfCancelled = (): void => {
+      if (abort.signal.aborted) throw new ExportCancelledError();
+    };
+    this.patch({ exportProgress: { content, step: 'waiting', fraction: null } });
     try {
       await this.exclusive(async () => {
+        stopIfCancelled();
         const firstFiles: Record<string, string> = options.withSettings === true && (content === 'all' || content === 'csv' || content === 'json') ? { [SETTINGS_ENTRY]: this.settingsFileText() } : {};
         const sessions = content === 'kept' ? {} : await rawSessionExports().catch((): Record<string, string> => ({}));
         const extras =
@@ -3848,11 +3865,32 @@ export class AppController {
                 'health-connect.json': JSON.stringify(this.snapshot.healthConnect.state, null, 2),
                 ...sessions,
               };
-        return exportAll(app, exportCsvParts, extras, { content, jsonFor: exportJsonParts, keptFiles: content === 'kept' ? keptFiles() : [], firstFiles });
+        stopIfCancelled();
+        return exportAll(app, exportCsvParts, extras, {
+          content,
+          jsonFor: exportJsonParts,
+          keptFiles: content === 'kept' ? keptFiles() : [],
+          firstFiles,
+          estimate: exportRowEstimate,
+          onProgress: show,
+          signal: abort.signal,
+        });
       });
     } catch (error) {
-      this.fail(error);
+      if (!abort.signal.aborted) this.fail(error);
+    } finally {
+      if (this.exportAbort === abort) {
+        this.exportAbort = null;
+        this.patch({ exportProgress: null });
+      }
     }
+  };
+
+  cancelExport = (): void => {
+    const progress = this.snapshot.exportProgress;
+    if (this.exportAbort === null || progress === null) return;
+    this.exportAbort.abort();
+    this.patch({ exportProgress: { ...progress, step: 'stopping', fraction: null } });
   };
 
   exportDays = async (): Promise<void> => {
@@ -4048,7 +4086,7 @@ export class AppController {
   };
 
   private appData(): AppData {
-    const { live: _live, syncProgress: _syncProgress, pendingDelete: _pendingDelete, ecgLive: _ecgLive, rawLive: _rawLive, ...snapshot } = this.snapshot;
+    const { live: _live, syncProgress: _syncProgress, pendingDelete: _pendingDelete, ecgLive: _ecgLive, rawLive: _rawLive, exportProgress: _exportProgress, ...snapshot } = this.snapshot;
     return {
       ...snapshot,
       sleepEditLimits: { napMaxS: MANUAL_NAP_MAX_S, sleepMaxS: EDITED_SLEEP_MAX_S },
@@ -4066,6 +4104,7 @@ export class AppController {
       motionActions: this.motionActionSet,
       stopLive: this.stopLive,
       exportData: this.exportData,
+      cancelExport: this.cancelExport,
       exportDays: this.exportDays,
       exportSettings: this.exportSettings,
       applySettingsFile: this.applySettingsFile,

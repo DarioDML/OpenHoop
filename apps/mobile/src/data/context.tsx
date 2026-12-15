@@ -1,7 +1,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
 import type { RawLiveState } from './rawLive';
-import type { AppData, EcgLiveState, LiveData, LiveDataStore, LiveState, PendingDelete, SyncProgressView } from './types';
+import type { AppData, EcgLiveState, ExportProgressView, LiveData, LiveDataStore, LiveState, PendingDelete, SyncProgressView } from './types';
 
 export const AppDataContext = createContext<AppData | null>(null);
 export const LiveDataContext = createContext<LiveDataStore | null>(null);
@@ -39,4 +39,8 @@ export function useEcgLive(): EcgLiveState {
 
 export function useRawLive(): RawLiveState {
   return useLiveField('rawLive');
+}
+
+export function useExportProgress(): ExportProgressView | null {
+  return useLiveField('exportProgress');
 }

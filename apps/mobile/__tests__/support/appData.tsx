@@ -94,6 +94,7 @@ export function fixtureLiveData(overrides: AppDataOverrides = {}): LiveData {
     pendingDelete: overrides.pendingDelete ?? null,
     ecgLive: overrides.ecgLive ?? { active: false, elapsedMs: 0, samples: 0, tail: [], quality: null },
     rawLive: overrides.rawLive ?? { owners: { developer: [], workout: [] }, imu: null, optical: null },
+    exportProgress: overrides.exportProgress ?? null,
   };
 }
 
@@ -102,7 +103,7 @@ export function staticLiveStore(data: LiveData): LiveDataStore {
 }
 
 export function fixtureAppData(language: Language = 'en', overrides: AppDataOverrides = {}): AppData {
-  const { live: _live, syncProgress: _syncProgress, pendingDelete: _pendingDelete, ecgLive: _ecgLive, rawLive: _rawLive, ...appOverrides } = overrides;
+  const { live: _live, syncProgress: _syncProgress, pendingDelete: _pendingDelete, ecgLive: _ecgLive, rawLive: _rawLive, exportProgress: _exportProgress, ...appOverrides } = overrides;
   const noop = async (): Promise<void> => undefined;
   return {
     ready: true,
@@ -147,6 +148,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     motionActions: fixtureMotionActions(),
     stopLive: noop,
     exportData: noop,
+    cancelExport: () => undefined,
     exportDays: noop,
     exportSettings: noop,
     applySettingsFile: () => Promise.resolve(true),

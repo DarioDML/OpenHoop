@@ -17,7 +17,7 @@ import type { ConfigKind, WritableValue } from './bandConfig';
 import type { RawLiveState } from './rawLive';
 import type { StreamOwner } from './rawStreamPolicy';
 import type { SaveOutcome } from './donation/files';
-import type { ExportContent } from './exportData';
+import type { ExportContent, ExportStep } from './exportData';
 import type { HcAvailability } from './healthConnectApi';
 import type { HealthConnectState } from './healthConnectState';
 import type { HistorySamplesView } from './historySamples';
@@ -162,6 +162,13 @@ export interface SyncProgressView {
   pagesRead?: number | null;
   pagesTotal?: number | null;
   historyDays?: number | null;
+}
+
+/** 'waiting' covers the work before the zip starts: an earlier task finishing and the small files being gathered. */
+export interface ExportProgressView {
+  content: ExportContent;
+  step: ExportStep | 'waiting' | 'stopping';
+  fraction: number | null;
 }
 
 export interface Notice {
@@ -319,6 +326,7 @@ export interface LiveData {
   pendingDelete: PendingDelete | null;
   ecgLive: EcgLiveState;
   rawLive: RawLiveState;
+  exportProgress: ExportProgressView | null;
 }
 
 export interface LiveDataStore {
@@ -380,6 +388,7 @@ export interface AppData {
   motionActions: MotionActions;
   stopLive(): Promise<void>;
   exportData(content?: ExportContent, options?: { withSettings?: boolean }): Promise<void>;
+  cancelExport(): void;
   exportDays(): Promise<void>;
   exportSettings(): Promise<void>;
   applySettingsFile(file: SettingsFile): Promise<boolean>;
