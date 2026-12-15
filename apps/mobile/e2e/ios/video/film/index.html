@@ -39,9 +39,9 @@
       .chapter-title { position: absolute; left: 0; top: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 168px; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; }
       .chapter-title .small { color: var(--soft); }
 
-      #meter { position: absolute; left: 150px; top: 446px; display: grid; grid-template-columns: repeat(25, 14px); gap: 11px; }
-      #meter i { display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--dot); }
-      #meter-label { position: absolute; left: 150px; top: 536px; font-size: 28px; font-weight: 500; color: var(--faint); letter-spacing: 0.01em; }
+      #meter { position: absolute; left: 150px; top: 446px; display: grid; grid-template-rows: repeat(7, 9px); grid-auto-flow: column; grid-auto-columns: 9px; gap: 3px; }
+      #meter i { display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+      #meter-label { position: absolute; left: 150px; top: 548px; font-size: 28px; font-weight: 500; color: var(--faint); letter-spacing: 0.01em; }
 
       .caption { position: absolute; left: 148px; top: 646px; width: 700px; font-size: 54px; font-weight: 600; line-height: 1.16; letter-spacing: -0.02em; }
       .caption span { display: block; }
@@ -116,7 +116,7 @@
 
     <script>
       const SCREENS = window.SCREENS;
-      const NIGHTS = 75;
+      const NIGHTS = 365;
       const tl = gsap.timeline({ paused: true });
 
       const meter = document.getElementById('meter');
@@ -241,7 +241,7 @@
         } else if (nights > filled) {
           const fresh = dots.slice(filled, nights);
           const each = Math.min(0.05, 0.9 / fresh.length);
-          tl.to(fresh, { backgroundColor: '#a9c4ff', boxShadow: '0 0 14px rgba(169,196,255,0.55)', duration: 0.25, ease: 'power1.out', stagger: each }, at + 0.15);
+          tl.to(fresh, { backgroundColor: '#a9c4ff', boxShadow: '0 0 8px rgba(169,196,255,0.6)', duration: 0.25, ease: 'power1.out', stagger: each }, at + 0.15);
           tl.to(fresh, { boxShadow: '0 0 0 rgba(169,196,255,0)', duration: 0.6, stagger: each }, at + 0.55);
           filled = nights;
         }
@@ -272,23 +272,23 @@
       caption(['Five weeks in:', 'a seven-day trend', 'against your normal.'], 14.05);
       scroll('d36-hrv', 3, 14.9, 3.6);
 
-      chapter('<span class="small">Week </span>11', 75, 19.6);
-      show('d75-today', 19.6, 'fade');
+      chapter('<span class="small">Year </span>1', 365, 19.6);
+      show('d365-today', 19.6, 'fade');
       caption(['Ten weeks in, every', 'score has its history.'], 19.75);
-      scroll('d75-today', 1, 20.5, 1.4);
-      show('d75-stood-out', 22.5, 'push');
+      scroll('d365-today', 1, 20.5, 1.4);
+      show('d365-stood-out', 22.5, 'push');
       caption(['Each day held up', 'against your own days.'], 22.65);
-      scroll('d75-stood-out', 1, 23.4, 1.4);
-      show('d75-sleep', 25.3, 'tab');
+      scroll('d365-stood-out', 1, 23.4, 1.4);
+      show('d365-sleep', 25.3, 'tab');
       caption(['Sleep, scored against', 'what you needed.'], 25.4);
-      scroll('d75-sleep', 1, 26.1, 1.4);
-      show('d75-strength', 28.1, 'push');
+      scroll('d365-sleep', 1, 26.1, 1.4);
+      show('d365-strength', 28.1, 'push');
       caption(['Strength, set by set,', 'with the rest timed.'], 28.25);
       tap(1031, 1031, 29.35);
-      show('d75-strength-live', 29.65, 'push');
+      show('d365-strength-live', 29.65, 'push');
       tap(1026, 1529, 30.55);
-      show('d75-strength-logged', 30.8, 'cut');
-      scroll('d75-strength-logged', 1, 31.3, 1.2);
+      show('d365-strength-logged', 30.8, 'cut');
+      scroll('d365-strength-logged', 1, 31.3, 1.2);
 
       const features = [
         ['workout', ['Workouts found', 'on their own.']],
@@ -303,13 +303,13 @@
         caption(lines, at + 0.15);
       });
 
-      show('d75-you', 42.5, 'push');
+      show('d365-you', 42.5, 'push');
       caption(['Settings in one menu.', 'By default, nothing', 'leaves the phone.'], 42.65);
       tap(362, 2381, 43.85);
-      show('d75-privacy', 44.15, 'push');
+      show('d365-privacy', 44.15, 'push');
 
-      chapter('December', 75, 46.4);
-      tl.to(dots, { backgroundColor: '#c9b8ff', duration: 0.5, stagger: { each: 0.008, from: 'start' }, ease: 'power1.out' }, 46.6);
+      chapter('December', 365, 46.4);
+      tl.to(dots, { backgroundColor: '#c9b8ff', duration: 0.5, stagger: { each: 0.003, from: 'start' }, ease: 'power1.out' }, 46.6);
       tl.set('#meter-label', { opacity: 1 }, 46.4);
       tl.to('#meter-label', { opacity: 0, duration: 0.3 }, 46.4);
       show('story-1', 46.4, 'fade');
