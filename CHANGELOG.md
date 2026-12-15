@@ -2,11 +2,19 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
-## Unreleased
+## 0.5.2 (2026-12-16)
 
 ### New
 
+- **See how far an export is, and stop it:** a data export now shows a bar with the step it is on and how far it is, like "Writing your data · 43%", on the export page, under the strength export button and on the sessions card. "Stop export" ends it without sharing anything and removes what it had written so far. While one export runs, the other export buttons wait.
 - **A second way to read your sleep stages:** under You & settings → Help & about → Calculation per metric → Sleep stages you can now choose "Wider look at the night". It weighs the 15 minutes before and after each moment, rereads its first guess against the 20 minutes around it, and also learned from nights people slept at home. Checked on nights it never saw, it matched an EEG headband at home clearly better than the standard stages (kappa 0.52 against 0.39) and a sleep lab about as well (0.57 against 0.53, not a clear enough win to make it the default), but in the lab it found more deep sleep than the lab scored. The awake time it finds also counts in sleep efficiency, time to fall asleep and times awake; the Sleep score itself does not change. Past nights are worked out again when you switch. The night in progress, and the alarm that waits for light sleep, keep the standard stages. It has not been checked against a sleep lab on this band yet. The standard stages stay the default.
+
+### Fixes
+
+- **A live workout survives Android closing the app:** a workout without a route was lost when the phone closed OpenHoop in the background during a long session. The running workout is now kept on the phone, and the next time you open the app it carries on with its first start time and pauses; Stop saves it as usual. A workout with a route comes back with its time and pauses, but without the route recorded before the app was closed. While a workout without a route runs, Android shows a notification with its clock. A workout started more than 24 hours ago is not brought back.
+- **Exports are much faster:** the phone's own compression now packs the export zip. On a test phone with 20 days of demo data, the full export went from about 64 to 11 seconds and the CSV export from about 49 to 19 seconds. The files inside are the same as before.
+- **Shared files are complete:** the days file for your AI assistant and the vital and sample CSV files could reach the share menu before they were fully written. The share menu now opens when the file is done.
+- **History reads in faster:** the phone now packs and checks each piece of band history with its own built-in tools instead of in the app's script, and works out days about a fifth faster with the same results. The demo band's first start went from almost 9 minutes to under a minute and a half for 20 days on a test phone. A real band still sends its history at its own pace, so there the gain is smaller.
 
 ## 0.5.1 (2026-12-15)
 
