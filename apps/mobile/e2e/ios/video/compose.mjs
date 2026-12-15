@@ -21,7 +21,6 @@ const STAGE = '#0E1016';
 const GLOW = '#282B3D';
 const BEZEL = '#2B3040';
 const TEXT = '#FFFFFF';
-const MUTED = '#A9B3BA';
 const EYEBROW = '#C9D3DC';
 /** @type {Record<Join, { transition: string, seconds: number }>} */
 const JOINS = { cut: { transition: 'fade', seconds: 0.08 }, fade: { transition: 'fade', seconds: 0.35 }, dip: { transition: 'fadeblack', seconds: 0.6 } };
