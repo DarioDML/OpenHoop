@@ -42,9 +42,9 @@ BIDSLEEP_CONNECTIONS = 4
 BIDSLEEP_UTC_OFFSETS_H = (4, 5)
 BIDSLEEP_MAX_START_GAP_S = 1500
 BIDSLEEP_MIN_ASLEEP = 360
-# Movement comes this long before the matching wake label: 85 s pooled over 44 nights (bootstrap 95 % interval 75 to 95 s),
+# Movement comes this long before the matching wake label: 80 s pooled over 240 nights (bootstrap 95 % interval 75 to 85 s),
 # the same in both halves of a night; sleep-accel shows 0 s. Taken from movement against wake labels, not from a stage model.
-BIDSLEEP_LABEL_LAG_S = 85
+BIDSLEEP_LABEL_LAG_S = 80
 BIDSLEEP_MIN_COVERAGE = 0.8
 WALCH_CLASS = {0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3}
 AASM_CLASS = {0: 0, 1: 1, 2: 1, 3: 2, 4: 3}
