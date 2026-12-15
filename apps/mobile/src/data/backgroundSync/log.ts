@@ -3,8 +3,10 @@ import { isRecord, parseJson, type Json } from '@/lib/json';
 import { RUN_RESULTS, parseSkipReason, type BackgroundOutcome, type RunResult, type SkipReason } from './policy';
 
 export const SYNC_LOG_KEY = 'sync.log';
-export const SYNC_TRIGGERS = ['manual', 'opened', 'background', 'smart-wake'] as const;
+export const SYNC_TRIGGERS = ['manual', 'opened', 'background', 'smart-wake', 'refresh'] as const;
 export type SyncTrigger = (typeof SYNC_TRIGGERS)[number];
+/** What woke the app for a sync nobody asked for: Android's job or the iPhone's band connection, or the iPhone safety net. */
+export type BackgroundTrigger = 'background' | 'refresh';
 
 const KEEP_S = 48 * 3600;
 const MAX_ENTRIES = 120;
@@ -23,9 +25,9 @@ export interface SyncAttempt {
 /** Reasons that are not worth a line: nothing was wrong. */
 const QUIET_REASONS: ReadonlySet<SkipReason> = new Set<SkipReason>(['off', 'recent']);
 
-export function attemptOf(outcome: BackgroundOutcome, at: number, samples: number): SyncAttempt | null {
-  if (outcome.kind === 'skipped') return QUIET_REASONS.has(outcome.reason) ? null : { at, trigger: 'background', result: 'skipped', reason: outcome.reason, samples: 0 };
-  return { at, trigger: 'background', result: outcome.result, reason: null, samples };
+export function attemptOf(outcome: BackgroundOutcome, at: number, samples: number, trigger: BackgroundTrigger = 'background'): SyncAttempt | null {
+  if (outcome.kind === 'skipped') return QUIET_REASONS.has(outcome.reason) ? null : { at, trigger, result: 'skipped', reason: outcome.reason, samples: 0 };
+  return { at, trigger, result: outcome.result, reason: null, samples };
 }
 
 export function appendAttempt(log: readonly SyncAttempt[], attempt: SyncAttempt, nowS: number): SyncAttempt[] {

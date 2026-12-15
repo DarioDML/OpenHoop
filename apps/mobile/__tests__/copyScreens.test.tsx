@@ -535,4 +535,9 @@ describe('sync by itself', () => {
     ]);
     expect(withOwnSyncs(null, [], 8)).toBeNull();
   });
+
+  it('adds syncs the iPhone safety net started', () => {
+    const merged = withOwnSyncs([], [{ ...attempt(NOW_S - HOUR_S, 'done', 1), trigger: 'refresh' }], 8);
+    expect(merged?.map((event) => event.kind)).toEqual(['sync']);
+  });
 });

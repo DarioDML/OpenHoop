@@ -93,7 +93,7 @@ function SyncLeadLines({ lead, next }: { lead: SyncLead; next: number | null }) 
 export function withOwnSyncs(events: readonly BandEventView[] | null, log: readonly SyncAttempt[], limit: number): BandEventView[] | null {
   if (events === null) return null;
   const own = log
-    .filter((entry) => (entry.trigger === 'background' || entry.trigger === 'opened') && brought(entry) && entry.samples > 0)
+    .filter((entry) => (entry.trigger === 'background' || entry.trigger === 'refresh' || entry.trigger === 'opened') && brought(entry) && entry.samples > 0)
     .map((entry): BandEventView => ({ t: entry.at, kind: 'sync', text: countKey(entry.samples, 'bandPage.event.syncedSelfOne', 'bandPage.event.syncedSelf'), params: { count: entry.samples } }));
   return [...events, ...own].sort((a, b) => b.t - a.t).slice(0, limit);
 }

@@ -379,6 +379,14 @@ describe('the log of syncs', () => {
     expect(attemptOf({ kind: 'ran', result: 'done' }, NOW, 312)).toEqual({ at: NOW, trigger: 'background', result: 'done', reason: null, samples: 312 });
   });
 
+  it('says when the iPhone safety net started a run', () => {
+    expect(attemptOf({ kind: 'skipped', reason: 'busy' }, NOW, 0, 'refresh')?.trigger).toBe('refresh');
+    expect(attemptOf({ kind: 'ran', result: 'done' }, NOW, 4, 'refresh')?.trigger).toBe('refresh');
+    const entry: SyncAttempt = { at: NOW, trigger: 'refresh', result: 'done', reason: null, samples: 3 };
+    expect(parseSyncLog(serializeSyncLog([entry]))).toEqual([entry]);
+    expect(new QuietRun('refresh').trigger).toBe('refresh');
+  });
+
   it('keeps two days and drops what lies in the future', () => {
     const log = appendAttempt([ran(49), ran(47), { ...ran(0), at: NOW + 3 * HOUR }], ran(0), NOW);
     expect(log.map((entry) => entry.at)).toEqual([at(47), NOW]);
