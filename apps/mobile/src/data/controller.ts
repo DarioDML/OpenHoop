@@ -180,7 +180,7 @@ import type { StreamKind } from '@openhoop/core';
 import { spanProblem, spo2Windows } from '@openhoop/analytics';
 import type { Profile as AnalyticsProfile, SensorOrientation } from '@openhoop/analytics';
 import { Command, commandName, formatFirmware, type Wrist } from '@openhoop/protocol';
-import { SimBand } from '@openhoop/sim';
+import { SimBand, seedHistory } from '@openhoop/sim';
 import Constants from 'expo-constants';
 import { getRandomBytes } from 'expo-crypto';
 import { Directory } from 'expo-file-system';
@@ -389,6 +389,7 @@ const EARLIEST_DAY = '0000-01-01';
 const LATEST_DAY = '9999-12-31';
 const INCREMENTAL_RECOMPUTE_BACK_S = 2 * DAY_S;
 const MAX_DEMO_BACKLOG_DAYS = 20;
+const DEMO_WIRED_RECORDS = 3_600;
 export const UNDO_MS = DELETE_UNDO_MS;
 const PIN_WAIT_ATTEMPTS = 60;
 const PIN_WAIT_MS = 1_000;
@@ -1097,7 +1098,7 @@ export class AppController {
     const wanted =
       newestSampleT === null ? nowS - DEMO_HISTORY_DAYS * DAY_S + 1 : Math.max(newestSampleT + 1, earliest);
     const historyDays = (nowS - wanted + 1.5) / DAY_S;
-    return new SimBand({ seed: DEMO_SEED, now: () => Date.now() / 1000, historyDays });
+    return new SimBand({ seed: DEMO_SEED, now: () => Date.now() / 1000, historyDays, wireLogCap: 0 });
   }
 
   private async transportFor(source: DataSource): Promise<Transport> {
@@ -1496,6 +1497,7 @@ export class AppController {
       this.setConnection('syncing');
       const startedAt = Date.now();
       this.patch({ syncProgress: this.progressView('transfer', 0, 0, 0, 0) });
+      const seeded = await this.seedDemoBacklog(deviceId, conn, backlogRecords, pages);
       const heldChunk = conn.heldChunk;
       conn.heldChunk = null;
       const result = await syncHistory(conn.session, store, {
@@ -1503,10 +1505,10 @@ export class AppController {
         heldChunk,
         signal: quiet?.signal,
         released: conn.released,
-        onProgress: (progress) => this.onTransferProgress(progress, backlogRecords, pages),
+        onProgress: (progress) => this.onTransferProgress(progress, backlogRecords, pages, seeded),
       });
       const transferMs = Date.now() - startedAt;
-      saved = result.samples;
+      saved = result.samples + seeded;
       this.lastSyncCounts = { saved, discarded: result.discardedBeforeOwner };
       conn.released = conn.released || result.chunks > 0;
       this.lockDetail = (conn.session.hello === null ? null : lockDetailOf(conn.session.hello)) ?? this.lockDetail;
@@ -1565,6 +1567,23 @@ export class AppController {
     }
   }
 
+  /** The demo band hands its backlog over directly; only its newest hour goes through a normal sync. */
+  private async seedDemoBacklog(deviceId: number, conn: Connection, backlogRecords: number | null, pages: TransferPages): Promise<number> {
+    const band = this.demoBand;
+    if (band === null || this.snapshot.settings.dataSource !== 'demo' || !clockTrusted(conn.session.clockOffsetS())) return 0;
+    const { samples, firstSampleT } = await seedHistory(band, this.requireApp().store, {
+      deviceId,
+      keepRecords: DEMO_WIRED_RECORDS,
+      nowS: nowSeconds(),
+      onProgress: (done) => {
+        const progress: SyncProgress = { chunks: 0, frames: done, samples: done, discardedBeforeOwner: 0, unknownFrames: 0, newestSampleT: null };
+        this.onTransferProgress(progress, backlogRecords, pages, 0);
+      },
+    });
+    pages.firstSampleS ??= firstSampleT;
+    return samples;
+  }
+
   private async requireOwnerSince(): Promise<void> {
     if (this.snapshot.settings.dataSource !== 'band') return;
     const bleId = await this.activeBleId();
@@ -1573,12 +1592,12 @@ export class AppController {
     if (row !== null && row.ownerSince === null) throw new AppError('error.ownerSinceMissing');
   }
 
-  private onTransferProgress(progress: SyncProgress, backlogRecords: number | null, pages: TransferPages): void {
+  private onTransferProgress(progress: SyncProgress, backlogRecords: number | null, pages: TransferPages, seeded: number): void {
     if (pages.firstSampleS === null && progress.newestSampleT !== null) pages.firstSampleS = progress.newestSampleT;
     const now = Date.now();
     if (now - this.lastProgressAt < PROGRESS_INTERVAL_MS) return;
     this.lastProgressAt = now;
-    const processed = progress.frames + progress.discardedBeforeOwner;
+    const processed = seeded + progress.frames + progress.discardedBeforeOwner;
     const percent =
       backlogRecords === null || backlogRecords === 0 ? null : Math.min(99, Math.floor((processed / backlogRecords) * 100));
     this.patch({

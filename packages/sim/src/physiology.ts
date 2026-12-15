@@ -153,11 +153,59 @@ function daySteps(seed: number, d: number): DaySteps {
   return steps;
 }
 
+interface DayFacts {
+  seed: number;
+  day: number;
+  nights: readonly [NightWindow, NightWindow];
+  workout: Workout | null;
+  stepsFrom: number;
+  stepsTo: number;
+}
+
+let dayFacts: DayFacts | null = null;
+
+function factsOf(seed: number, d: number): DayFacts {
+  if (dayFacts !== null && dayFacts.seed === seed && dayFacts.day === d) return dayFacts;
+  dayFacts = {
+    seed,
+    day: d,
+    nights: [nightWindow(seed, d - 1), nightWindow(seed, d)],
+    workout: workoutFor(seed, d),
+    stepsFrom: midnightSteps(seed, d),
+    stepsTo: midnightSteps(seed, d + 1),
+  };
+  return dayFacts;
+}
+
+interface NightFacts {
+  seed: number;
+  key: number;
+  hrOffset: number;
+  breathHz: number;
+  amplitude: number;
+  phase: number;
+}
+
+let nightFacts: NightFacts | null = null;
+
+function nightFactsOf(seed: number, key: number): NightFacts {
+  if (nightFacts !== null && nightFacts.seed === seed && nightFacts.key === key) return nightFacts;
+  nightFacts = {
+    seed,
+    key,
+    hrOffset: unit(seed, key, SALT.nightHr) * 2 - 1,
+    breathHz: (14 + (unit(seed, key, SALT.breath) - 0.5)) / 60,
+    amplitude: 38 + 20 * unit(seed, key, SALT.rsaAmp),
+    phase: unit(seed, key, SALT.phase) * 2 * Math.PI,
+  };
+  return nightFacts;
+}
+
 function midnightSteps(seed: number, d: number): number {
   return d * STEPS_PER_DAY + unit(seed, d, SALT.stepBase) * STEPS_SPREAD;
 }
 
-function stepCounterAt(seed: number, d: number, localSec: number): number {
+function stepCounterAt(seed: number, d: number, localSec: number, from: number, to: number): number {
   const { prefix } = daySteps(seed, d);
   const total = prefix[BLOCKS_PER_DAY] ?? 0;
   const block = Math.min(BLOCKS_PER_DAY - 1, Math.floor(localSec / BLOCK_S));
@@ -165,8 +213,6 @@ function stepCounterAt(seed: number, d: number, localSec: number): number {
   const next = prefix[block + 1] ?? base;
   const within = base + ((next - base) * (localSec - block * BLOCK_S)) / BLOCK_S;
   const fraction = total > 0 ? within / total : 0;
-  const from = midnightSteps(seed, d);
-  const to = midnightSteps(seed, d + 1);
   return Math.floor(from + (to - from) * fraction) & 0xffff;
 }
 
@@ -211,15 +257,15 @@ export function simulateSecond(seed: number, unixS: number): SimSecond {
   const localSec = t + TZ_S - d * DAY_S;
   const block = Math.floor(localSec / BLOCK_S);
 
+  const facts = factsOf(seed, d);
   let night: NightWindow | null = null;
   let sinceWake = Number.POSITIVE_INFINITY;
-  for (const k of [d - 1, d]) {
-    const w = nightWindow(seed, k);
+  for (const w of facts.nights) {
     if (t >= w.onset && t < w.wake) night = w;
     else if (t >= w.wake) sinceWake = Math.min(sinceWake, t - w.wake);
   }
 
-  const workout = workoutFor(seed, d);
+  const workout = facts.workout;
   const exercising = night === null && workout !== null && t >= workout.start && t < workout.end;
   const walking = night === null && !exercising && isWalkingBlock(seed, d, block);
 
@@ -243,7 +289,7 @@ export function simulateSecond(seed: number, unixS: number): SimSecond {
     hr =
       57 -
       7 * Math.sin(Math.PI * p) +
-      (unit(seed, night.key, SALT.nightHr) * 2 - 1) +
+      nightFactsOf(seed, night.key).hrOffset +
       1.2 * smooth(seed, SALT.hrNoise, t, 45) +
       0.7 * (unit(seed, t, SALT.hrJitter) * 2 - 1);
     hr = clamp(hr, 46, 60);
@@ -269,13 +315,8 @@ export function simulateSecond(seed: number, unixS: number): SimSecond {
   let rrMs: number[] = [];
   if (night !== null) {
     if (!inDropout(seed, t)) {
-      const breathHz = (14 + (unit(seed, night.key, SALT.breath) - 0.5)) / 60;
-      rrMs = beatIntervals(seed, t, heartRate, {
-        amplitude: 38 + 20 * unit(seed, night.key, SALT.rsaAmp),
-        breathHz,
-        phase: unit(seed, night.key, SALT.phase) * 2 * Math.PI,
-        noiseMs: 18,
-      });
+      const n = nightFactsOf(seed, night.key);
+      rrMs = beatIntervals(seed, t, heartRate, { amplitude: n.amplitude, breathHz: n.breathHz, phase: n.phase, noiseMs: 18 });
     }
   } else if (!exercising && unit(seed, Math.floor(t / 30), SALT.dayRr) < 0.1) {
     rrMs = beatIntervals(seed, t, heartRate, { amplitude: 8, breathHz: 0.25, phase: 0, noiseMs: 25 });
@@ -324,7 +365,7 @@ export function simulateSecond(seed: number, unixS: number): SimSecond {
   return {
     heartRate,
     rrMs,
-    stepCounter: stepCounterAt(seed, d, localSec),
+    stepCounter: stepCounterAt(seed, d, localSec, facts.stepsFrom, facts.stepsTo),
     skinTempC,
     spo2Byte82,
     bandState,

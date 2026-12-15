@@ -1,0 +1,133 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { Session, openStore, recomputeDays, syncHistory } from '@openhoop/core';
+import type { Clock, DeviceRow, Store, SyncResult } from '@openhoop/core';
+import { openNodeDriver } from '@openhoop/core/node';
+import { SimBand, seedHistory } from '../src/index';
+
+const NOW_S = Date.UTC(2027, 2, 10, 9, 30, 0) / 1000;
+const DAY_S = 86_400;
+const HISTORY_DAYS = 2.4;
+const PROFILE = { maxHr: 190, birthYear: null, restingHr: null };
+
+const DEVICE: Omit<DeviceRow, 'id'> = {
+  bleId: 'sim:11',
+  name: 'WHOOP SIM',
+  model: '5.0',
+  firmware: '50.38.1.0',
+  serial: 'SIM-11',
+  ownerSince: NOW_S - 2 * DAY_S,
+  configSnapshot: null,
+};
+
+const clock: Clock = {
+  now: () => NOW_S * 1000,
+  schedule: (ms, fn) => {
+    const handle = setTimeout(fn, Math.max(1, ms));
+    return () => clearTimeout(handle);
+  },
+};
+
+const opened: Store[] = [];
+
+afterEach(async () => {
+  for (const store of opened.splice(0)) await store.driver.close();
+});
+
+async function freshStore(): Promise<{ store: Store; deviceId: number }> {
+  const store = await openStore(openNodeDriver(':memory:'));
+  opened.push(store);
+  const device = await store.upsertDevice(DEVICE);
+  return { store, deviceId: device.id };
+}
+
+async function connectedBand(): Promise<{ band: SimBand; session: Session }> {
+  const band = new SimBand({ seed: 11, now: () => NOW_S, historyDays: HISTORY_DAYS, liveIntervalMs: 50, wireLogCap: 0 });
+  const [found] = await band.scan(1000);
+  if (found === undefined) throw new Error('simulated band not found');
+  await band.connect(found.id);
+  await band.bond();
+  const session = new Session(band, { clock });
+  await session.open();
+  return { band, session };
+}
+
+async function sync(session: Session, store: Store, deviceId: number): Promise<SyncResult> {
+  const result = await syncHistory(session, store, { deviceId });
+  expect(result.stoppedBy).toBe('complete');
+  return result;
+}
+
+interface Snapshot {
+  samples: unknown[];
+  events: unknown[];
+  console: unknown[];
+  days: unknown[];
+  newestSampleT: number | null;
+}
+
+async function snapshot(store: Store, deviceId: number): Promise<Snapshot> {
+  const samples = await store.driver.all(
+    'SELECT device_id, t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g FROM samples_1hz ORDER BY t, source',
+  );
+  const events = await store.driver.all('SELECT device_id, t, event, name, payload_hex FROM events ORDER BY t, event');
+  const console = await store.driver.all('SELECT device_id, t, sequence, text FROM console_log ORDER BY t, sequence');
+  const days = await recomputeDays(store, { deviceId, from: 0, to: NOW_S + DAY_S, profile: PROFILE, tzOffsetS: 3_600 });
+  return { samples, events, console, days, newestSampleT: (await store.getSyncState(deviceId))?.newestSampleT ?? null };
+}
+
+describe('seedHistory', () => {
+  it('stores the same samples, events, console lines and days as a history sync', async () => {
+    const wired = await freshStore();
+    const wiredBand = await connectedBand();
+    await sync(wiredBand.session, wired.store, wired.deviceId);
+    await wiredBand.session.close();
+    const expected = await snapshot(wired.store, wired.deviceId);
+
+    const seeded = await freshStore();
+    const { band, session } = await connectedBand();
+    const progress: number[] = [];
+    const result = await seedHistory(band, seeded.store, {
+      deviceId: seeded.deviceId,
+      keepRecords: 3_600,
+      nowS: NOW_S,
+      onProgress: (done) => progress.push(done),
+    });
+    expect(result.samples).toBeGreaterThan(2 * DAY_S - 3_700);
+    expect(progress.length).toBeGreaterThan(1);
+    const rest = await sync(session, seeded.store, seeded.deviceId);
+    await session.close();
+    expect(rest.samples).toBeGreaterThan(3_000);
+    expect(rest.samples).toBeLessThan(3_700);
+
+    const actual = await snapshot(seeded.store, seeded.deviceId);
+    expect(actual.samples.length).toBe(expected.samples.length);
+    expect(actual.samples).toEqual(expected.samples);
+    expect(actual.events).toEqual(expected.events);
+    expect(actual.console).toEqual(expected.console);
+    expect(actual.newestSampleT).toBe(expected.newestSampleT);
+    expect(JSON.stringify(actual.days)).toBe(JSON.stringify(expected.days));
+  }, 240_000);
+
+  it('leaves nothing for a later sync when it keeps no records, and stores nothing twice', async () => {
+    const { store, deviceId } = await freshStore();
+    const { band, session } = await connectedBand();
+    const first = await seedHistory(band, store, { deviceId, keepRecords: 0, nowS: NOW_S });
+    const again = await seedHistory(band, store, { deviceId, keepRecords: 0, nowS: NOW_S });
+    expect(again.samples).toBe(0);
+    const rest = await syncHistory(session, store, { deviceId });
+    await session.close();
+    expect(rest.samples).toBeLessThan(14);
+    const count = await store.driver.all<{ n: number }>('SELECT COUNT(*) AS n FROM samples_1hz');
+    expect(count[0]?.n).toBe(first.samples + rest.samples);
+  }, 120_000);
+
+  it('stores nothing for a device without an owner date', async () => {
+    const store = await openStore(openNodeDriver(':memory:'));
+    opened.push(store);
+    const device = await store.upsertDevice({ ...DEVICE, ownerSince: null });
+    const { band, session } = await connectedBand();
+    await session.close();
+    expect(await seedHistory(band, store, { deviceId: device.id, keepRecords: 0, nowS: NOW_S })).toEqual({ samples: 0, firstSampleT: null, newestSampleT: null });
+    expect(await store.getSyncState(device.id)).toBeNull();
+  });
+});

@@ -297,23 +297,22 @@ export type ExportTable =
   | 'ecg_recordings'
   | 'cuff_readings';
 
+export interface HistoryExtras {
+  events: EventRow[];
+  packEvents?: PackEventRow[];
+  console: ConsoleRow[];
+  signals?: SignalRows;
+  syncState: SyncStateRow;
+}
+
 export interface Store {
   driver: SqlDriver;
   upsertDevice(device: Omit<DeviceRow, 'id'>): Promise<DeviceRow>;
   getDevice(id: number): Promise<DeviceRow | null>;
   listDevices(): Promise<DeviceRow[]>;
-  commitChunk(
-    chunk: ChunkInput,
-    samples: SampleRow[],
-    extras: {
-      events: EventRow[];
-      packEvents?: PackEventRow[];
-      console: ConsoleRow[];
-      signals?: SignalRows;
-      unknownFrames: number;
-      syncState: SyncStateRow;
-    },
-  ): Promise<number>;
+  commitChunk(chunk: ChunkInput, samples: SampleRow[], extras: HistoryExtras & { unknownFrames: number }): Promise<number>;
+  /** Stores history rows that have no raw chunk behind them, such as history the simulated band hands over directly. */
+  commitHistory(samples: SampleRow[], extras: HistoryExtras): Promise<void>;
   insertPackEvents(rows: PackEventRow[], chunkId: number | null): Promise<number>;
   eventsOf(deviceId: number, events: readonly number[]): Promise<EventRow[]>;
   latestEventsOf(deviceId: number, events: readonly number[], limit: number): Promise<EventRow[]>;

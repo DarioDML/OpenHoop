@@ -1,6 +1,6 @@
 import { toHex } from '@openhoop/protocol';
 import type { Biometric, Packet } from '@openhoop/protocol';
-import type { PackEventRow, SampleRow } from './store/types';
+import type { ConsoleRow, EventRow, PackEventRow, SampleRow } from './store/types';
 
 export const WORN_MIN_SKIN_C = 15;
 
@@ -9,6 +9,14 @@ export const WORN_MIN_SKIN_C = 15;
 export function offSkin(record: Pick<Biometric, 'skinSensorC'>): boolean {
   const c = record.skinSensorC ?? 0;
   return c > 0 && c < WORN_MIN_SKIN_C;
+}
+
+export function eventRowFromPacket(deviceId: number, packet: Extract<Packet, { kind: 'event' }>): EventRow {
+  return { deviceId, t: packet.unixS, event: packet.event, name: packet.eventName, payloadHex: toHex(packet.payload) };
+}
+
+export function consoleRowFromPacket(deviceId: number, packet: Extract<Packet, { kind: 'console' }>): ConsoleRow {
+  return { deviceId, t: packet.unixS, sequence: packet.consoleSequence, text: packet.text };
 }
 
 export function packEventFromPacket(deviceId: number, packet: Packet): PackEventRow | null {
