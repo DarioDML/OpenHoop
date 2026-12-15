@@ -182,7 +182,7 @@ function main() {
         text(`cap${index}.txt`, 'semibold.ttf', 46, TEXT, String(board.captionX), String(captionTop), 0.25, seconds - 0.05),
       ].filter((part) => part !== null).join(',');
       const graph = [
-        `[1:v]trim=start=${shot.from}:end=${shot.to},setpts=(PTS-STARTPTS)/${speed},fps=${fps},${phone},tpad=stop_mode=clone:stop_duration=${(shot.hold ?? 0) + 1},trim=duration=${seconds},format=rgba[p]`,
+        `[1:v]fps=${fps},trim=start=${shot.from}:end=${shot.to},setpts=(PTS-STARTPTS)/${speed},fps=${fps},tpad=stop_mode=clone:stop_duration=${(shot.hold ?? 0) + 1},${phone},trim=duration=${seconds},format=rgba[p]`,
         `[2:v]format=gray,loop=-1:size=1,trim=duration=${seconds}[m]`,
         `[p][m]alphamerge[pm]`,
         `[0:v][3:v]overlay=${PX - B}:${PY - B}[s]`,
