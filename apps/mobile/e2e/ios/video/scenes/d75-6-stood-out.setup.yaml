@@ -1,0 +1,18 @@
+appId: app.openhoop.mobile
+---
+- runFlow:
+    when:
+      visible:
+        id: live-discard
+    commands:
+      - tapOn:
+          id: live-discard
+      - tapOn:
+          id: live-confirm-discard
+- openLink: "openhoop:///stood-out?day=${MAESTRO_DAY}"
+- extendedWaitUntil:
+    visible:
+      id: stood-out-headline
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 4000

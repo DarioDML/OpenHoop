@@ -1,0 +1,15 @@
+appId: app.openhoop.mobile
+---
+- openLink: "openhoop:///strength"
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn:
+    id: preset-fullBody
+- extendedWaitUntil:
+    visible:
+      id: "template-start-.*"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "template-start-.*"
+    direction: DOWN

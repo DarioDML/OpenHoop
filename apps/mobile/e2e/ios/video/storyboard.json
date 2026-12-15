@@ -1,0 +1,22 @@
+{
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "phoneHeight": 680,
+  "phoneX": 180,
+  "captionX": 610,
+  "shots": [
+    { "clip": "d01-1-today", "from": 82.8, "to": 83.2, "hold": 2.6, "zoom": { "from": 1, "to": 1.1, "seconds": 3, "focusY": 0.22 }, "eyebrow": "DAY 1", "caption": "First morning.\nReadiness counts the\nnights it still needs." },
+    { "join": "cut", "clip": "d01-2-hrv", "from": 81.8, "to": 82.2, "hold": 2.2, "zoom": { "from": 1, "to": 1.1, "seconds": 2.6, "focusY": 0.2 }, "eyebrow": "DAY 1", "caption": "HRV has no usual\nrange yet." },
+    { "join": "dip", "clip": "d09-1-today", "from": 58.2, "to": 61.2, "hold": 0.3, "taps": [{ "at": 59.0, "x": 0.5, "y": 0.27 }], "eyebrow": "DAY 9", "caption": "Nine nights in:\nthe first Readiness score." },
+    { "join": "cut", "clip": "d09-2-hrv", "from": 55.6, "to": 58.6, "hold": 0.3, "eyebrow": "DAY 9", "caption": "Each night is now\ncompared with your\nusual range." },
+    { "join": "dip", "clip": "d36-1-hrv", "from": 65.2, "to": 68.4, "hold": 0.5, "eyebrow": "WEEK 5", "caption": "Five weeks in:\na seven-day trend\nagainst your normal." },
+    { "join": "dip", "clip": "d75-1-today", "from": 67.0, "to": 71.0, "speed": 1.2, "hold": 0.3, "eyebrow": "WEEK 11", "caption": "Ten weeks in, every\nscore has its history." },
+    { "join": "cut", "clip": "d75-3-sleep", "from": 97.6, "to": 101.4, "speed": 1.2, "hold": 0.3, "eyebrow": "WEEK 11", "caption": "Sleep, scored against\nwhat you needed." },
+    { "join": "cut", "clip": "d75-5-strength", "from": 46.4, "to": 51.4, "speed": 1.3, "hold": 0.3, "eyebrow": "WEEK 11", "caption": "Strength,\nset by set." },
+    { "join": "cut", "clip": "d75-6-stood-out", "from": 45.2, "to": 49.2, "speed": 1.2, "hold": 0.3, "eyebrow": "WEEK 11", "caption": "Each day held up\nagainst your own days." },
+    { "join": "cut", "clip": "d75-8-you", "from": 56.0, "to": 60.0, "hold": 0.8, "taps": [{ "at": 56.9, "x": 0.3, "y": 0.91 }], "eyebrow": "WEEK 11", "caption": "Settings in one menu.\nBy default, nothing\nleaves the phone." },
+    { "join": "dip", "clip": "d75-7-looking-back", "from": 55.6, "to": 67.8, "speed": 1.4, "hold": 0.5, "taps": [{ "at": 58.8, "x": 0.8, "y": 0.5 }, { "at": 62.4, "x": 0.8, "y": 0.5 }, { "at": 65.7, "x": 0.8, "y": 0.5 }], "eyebrow": "DECEMBER", "caption": "At the end of the year,\nits story, told from\nyour own nights." },
+    { "join": "fade", "end": "OpenHoop", "sub": "Open source  ·  worked out on your phone", "seconds": 2.6 }
+  ]
+}

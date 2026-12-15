@@ -1,0 +1,24 @@
+appId: app.openhoop.mobile
+---
+- waitForAnimationToEnd:
+    timeout: 3000
+- swipe:
+    start: "50%,72%"
+    end: "50%,32%"
+    duration: 1800
+- waitForAnimationToEnd:
+    timeout: 1500
+- swipe:
+    start: "50%,72%"
+    end: "50%,32%"
+    duration: 1800
+- waitForAnimationToEnd:
+    timeout: 1500
+- swipe:
+    start: "50%,72%"
+    end: "50%,32%"
+    duration: 1800
+- waitForAnimationToEnd:
+    timeout: 1500
+- assertVisible:
+    id: card-hrv-trend

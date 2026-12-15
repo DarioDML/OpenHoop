@@ -14,9 +14,9 @@ Sleep, HRV, readiness and load, worked out on the device. No account, no server,
 
 [Install](#install) · [What it does](#what-it-does) · [How each number is made](docs/metrics.md) · [Try it without a band](#try-it-without-a-band) · [Ask a question](https://github.com/DarioDML/OpenHoop/discussions)
 
-<img src="assets/demo.gif" width="300" alt="A walk through the app in dark mode: Today, sleep, HRV against your usual, training load, health, what stood out and the copy of your data">
+<img src="assets/openhoop.webp" width="800" alt="The app on an iPhone in dark mode as its history grows. Day 1: Readiness counts the nights it still needs and HRV has no usual range yet. Day 9: the first Readiness score, and each night compared with your usual range. Week 5: a seven-day HRV trend against your normal. Week 11: Today, sleep, a strength session set by set, what stood out, and the You and settings menu, where by default nothing leaves the phone. December: the year story, told from your own nights.">
 
-Screens from the demo band, with invented data.
+The app from its first day to its year story. Screens from the demo band, with invented data.
 
 </div>
 
@@ -29,6 +29,8 @@ Screens from the demo band, with invented data.
 | <img src="assets/screenshots/today.png" width="180" alt="Today"> | <img src="assets/screenshots/hrv.png" width="180" alt="HRV"> | <img src="assets/screenshots/stood-out.png" width="180" alt="What stood out"> | <img src="assets/screenshots/copy.png" width="180" alt="Copy of your data"> |
 | :---: | :---: | :---: | :---: |
 | Today | A number and your usual | What stood out | Copy of your data |
+| <img src="assets/screenshots/sleep.png" width="180" alt="Sleep score"> | <img src="assets/screenshots/load.png" width="180" alt="Load"> | <img src="assets/screenshots/looking-back.png" width="180" alt="Looking back"> | <img src="assets/screenshots/you.png" width="180" alt="You and settings"> |
+| Sleep against what you needed | Load, 0 to 100 | Your year, looking back | You & settings |
 
 ## What it does
 

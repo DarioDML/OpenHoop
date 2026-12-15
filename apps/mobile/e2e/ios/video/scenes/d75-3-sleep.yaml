@@ -1,0 +1,12 @@
+appId: app.openhoop.mobile
+---
+- tapOn:
+    id: tab-sleep
+- waitForAnimationToEnd:
+    timeout: 3000
+- swipe:
+    start: "50%,70%"
+    end: "50%,48%"
+    duration: 2600
+- waitForAnimationToEnd:
+    timeout: 3000

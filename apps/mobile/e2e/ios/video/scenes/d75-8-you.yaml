@@ -1,0 +1,12 @@
+appId: app.openhoop.mobile
+---
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: you-row-privacy
+- waitForAnimationToEnd:
+    timeout: 4000
+- extendedWaitUntil:
+    visible:
+      id: you-privacy
+    timeout: 15000

@@ -1,0 +1,5 @@
+appId: app.openhoop.mobile
+---
+- openLink: "openhoop:///health/vital/hrv"
+- waitForAnimationToEnd:
+    timeout: 6000

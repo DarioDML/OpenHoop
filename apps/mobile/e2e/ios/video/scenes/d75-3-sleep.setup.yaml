@@ -1,0 +1,5 @@
+appId: app.openhoop.mobile
+---
+- openLink: "openhoop:///"
+- waitForAnimationToEnd:
+    timeout: 6000

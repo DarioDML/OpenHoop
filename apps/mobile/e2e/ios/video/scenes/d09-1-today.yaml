@@ -1,0 +1,8 @@
+appId: app.openhoop.mobile
+---
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: ring-readiness
+- waitForAnimationToEnd:
+    timeout: 4000
