@@ -1264,8 +1264,6 @@
   "loadTarget.hidden.body": "Load targets are hidden while pregnancy mode is on. Your Load is still shown, without a target. Turn targets back on in Pregnancy.",
   "loadTarget.hidden.buzz": "Paused: Load targets are hidden in pregnancy mode.",
   "loadTarget.hidden.pill": "Load targets hidden in pregnancy mode",
-  "network.labs.sends": "Sends: only the PDF or photo of a lab report that you choose to read with Claude, at the moment you start it, with your own API key. None of your other data is sent.",
-  "network.labs.to": "To: Anthropic (api.anthropic.com), under Anthropic's privacy policy and the data retention of your own API account. Reading a report on your phone never uses the network.",
   "stressCompare.title": "Stress, day and night",
   "stressCompare.subtitle": "Share of time at high stress each week, awake next to asleep, over the last {count} days.",
   "stressCompare.a11y": "Daytime and sleep stress over {count} days: on average {daytime} of daytime and {sleep} of sleep at high stress",

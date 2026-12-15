@@ -32,7 +32,6 @@ import { BarChart } from '@/ui/BarChart';
 import { Card, CardHeader } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { CoachAsk } from '@/ui/CoachAsk';
-import { Button } from '@/ui/controls';
 import { alarmValue } from '@/ui/daily/cards';
 import { Divider, SectionTitle, StatRow } from '@/ui/daily/bits';
 import { pastDayOf, withDay } from '@/ui/daily/useDayParam';
@@ -490,44 +489,44 @@ export function SleepTonightCard({ days, index }: Omit<DayProps, 'day'>): ReactE
   const wake = usePlannerWake(days, index);
   const bed = tonightPlan(days, index, goal, planScore, wake?.minutes ?? null)?.bed ?? null;
   const shown = alarmValue(alarm, Math.floor(Date.now() / 1000));
+  const alarmHref = { pathname: '/sleep/tonight', params: bed === null ? { section: 'alarm' } : { section: 'alarm', minutes: String(Math.round(bed.wakeMinutes) % 1440) } } as const;
+  const half = { flex: 1, minWidth: 0, gap: 4, padding: spacing.md } as const;
   return (
-    <Card testID="card-planner" style={{ gap: 14 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('tonight.title')} onPress={() => router.push('/sleep/tonight')} testID="planner-open" style={{ gap: 14 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="cardTitle">{`${t('tonight.title')} ›`}</AppText>
-          <AppText variant="label" color={colors.purple} testID="planner-goal" style={{ flexShrink: 1, textAlign: 'right' }}>
-            {t(`planner.goal.${goal}`)}
-          </AppText>
-        </View>
+    <Card testID="card-planner" style={{ flexDirection: 'row', padding: 0, gap: 0 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('tonight.title')} onPress={() => router.push('/sleep/tonight')} testID="planner-open" style={half}>
+        <AppText variant="label" muted numberOfLines={2}>
+          {t('sleepx.tonightBedBy')}
+        </AppText>
         {bed ? (
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-            <View style={{ gap: 6 }}>
-              <AppText variant="label" muted>
-                {t('sleepx.bedBy')}
-              </AppText>
-              <Num size={40} testID="planner-bed">
-                {formatMinutes(bed.bedMinutes)}
-              </Num>
-            </View>
-            <View style={{ gap: 6, alignItems: 'flex-end' }}>
-              <AppText variant="label" muted>
-                {t('sleepx.wake')}
-              </AppText>
-              <Num size={40} testID="planner-wake">
-                {formatMinutes(bed.wakeMinutes)}
-              </Num>
-            </View>
-          </View>
+          <>
+            <Num size={28} testID="planner-bed">
+              {formatMinutes(bed.bedMinutes)}
+            </Num>
+            <AppText variant="label" muted testID="planner-wake">
+              {t('sleepx.wakeAt', { time: formatMinutes(bed.wakeMinutes) })}
+            </AppText>
+          </>
         ) : (
-          <AppText variant="body" muted testID="planner-none">
+          <AppText variant="label" muted testID="planner-none">
             {t('sleepx.plannerNone')}
           </AppText>
         )}
-        <AppText variant="label" muted testID="planner-alarm-line">
-          {shown.time === null ? t('sleepDay.alarmOff') : t('sleepDay.alarmLine', { time: shown.time, mode: t(`alarm.mode.${alarm.plan.mode}`) })}
+        <AppText variant="label" color={colors.purple} testID="planner-goal" numberOfLines={2}>
+          {t(`planner.goal.${goal}`)}
         </AppText>
       </Pressable>
-      {bed ? <Button label={t('alarm.save')} testID="planner-set-alarm" onPress={() => router.push(`/sleep/tonight?section=alarm&minutes=${Math.round(bed.wakeMinutes) % 1440}`)} /> : null}
+      <View style={{ width: 1, backgroundColor: colors.border, marginVertical: spacing.md }} />
+      <Pressable accessibilityRole="button" accessibilityLabel={bed === null ? t('sleepDay.alarm') : t('alarm.save')} onPress={() => router.push(alarmHref)} testID="planner-set-alarm" style={half}>
+        <AppText variant="label" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+          {t('sleepDay.alarm')}
+        </AppText>
+        <Num size={28} testID="planner-alarm-time">
+          {shown.time ?? t('sleepDay.alarmOffShort')}
+        </Num>
+        <AppText variant="label" muted testID="planner-alarm-line" numberOfLines={2}>
+          {shown.time === null ? t('sleepDay.alarmSet') : t(`alarm.mode.${alarm.plan.mode}`)}
+        </AppText>
+      </Pressable>
     </Card>
   );
 }
@@ -604,9 +603,6 @@ export function SleepDayView({ days, index, day }: DayProps): ReactElement {
       <WeekAsleep days={days} index={index} day={day} />
       <RegularityCard days={days} index={index} />
       <NightVitals days={days} index={index} day={day} />
-      <GuideTarget id="night.tonight">
-        <SleepTonightCard days={days} index={index} />
-      </GuideTarget>
       <GuideTarget id={['night.edit', 'sleep.editRow']}>
         <SleepEditRow day={day.day} />
       </GuideTarget>

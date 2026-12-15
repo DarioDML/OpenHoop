@@ -143,7 +143,7 @@ describe('phone buzz page', () => {
     expect(screen.getByTestId('phone-buzz-failed-network-off')).toBeTruthy();
     expect(screen.queryByTestId('phone-buzz-not-installed')).toBeNull();
     await fireEvent.press(screen.getByTestId('phone-buzz-open-privacy'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'privacy' } });
+    expect(router.push).toHaveBeenCalledWith('/you/privacy/updates');
   });
 
   it('explains a test build instead of offering an add-on with another key', async () => {

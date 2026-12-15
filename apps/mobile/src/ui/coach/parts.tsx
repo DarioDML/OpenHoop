@@ -21,6 +21,7 @@ import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
+import { AllowOnlineCard } from '@/ui/privacy/AllowOnlineCard';
 import { StateCard } from '@/ui/StateCard';
 import { radius, spacing, useTheme, type ColorTokens } from '@/ui/theme';
 
@@ -58,15 +59,12 @@ export function GateState({ gate }: { gate: CoachGate }) {
   }
   if (gate === 'network-off') {
     return (
-      <StateCard
-        icon="offline"
-        tone="neutral"
-        title={t('coach.offTitle')}
-        body={t('coach.offBody')}
-        actionLabel={t('coach.offAction')}
-        onAction={() => router.push({ pathname: '/you', params: { section: 'privacy' } })}
-        testID="coach-state-network-off"
-      />
+      <View style={{ gap: spacing.md }}>
+        <AllowOnlineCard feature="coach" testID="coach-state-network-off" />
+        <AppText variant="label" muted>
+          {t('youPrivacy.coach.afterAllow')}
+        </AppText>
+      </View>
     );
   }
   if (gate === 'no-key') {

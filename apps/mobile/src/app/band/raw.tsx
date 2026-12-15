@@ -1,4 +1,5 @@
 import type { WearDetection } from '@openhoop/core';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -10,6 +11,7 @@ import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
 import { formatTemperature } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { HistorySamplesCard } from '@/ui/band/HistorySamplesCard';
+import { RAW_PARTS, rawPart, type RawPart } from '@/ui/band/parts';
 import { PacketsSection, StreamsSection } from '@/ui/band/rawSections';
 import { Card } from '@/ui/Card';
 import { LevelNote } from '@/ui/LevelNote';
@@ -88,13 +90,10 @@ function WearDetectionSection() {
   );
 }
 
-export default function BandRawScreen() {
+function DataPart() {
   const { t } = useT();
   return (
-    <Screen header={<TopBar title={t('bandPage.raw.title')} />} tint="neutral" testID="band-raw">
-      <LevelNote level="D" text={t('bandPage.raw.level')} testID="raw-level" />
-      <StreamsSection />
-
+    <>
       <CapHeader title={t('bandPage.raw.historySection')} />
       <HistorySamplesCard />
 
@@ -115,6 +114,31 @@ export default function BandRawScreen() {
           {t('bandPage.raw.decodedNote')}
         </AppText>
       </View>
+    </>
+  );
+}
+
+const PART_TITLE: Readonly<Record<RawPart, TranslationKey>> = { live: 'set.rawStreams', data: 'bandPage.raw.title' };
+const PART_BODY: Readonly<Record<RawPart, TranslationKey>> = { live: 'youBand.dev.liveBody', data: 'youBand.dev.rawBody' };
+
+export default function BandRawScreen() {
+  const { t } = useT();
+  const params = useLocalSearchParams<{ part?: string }>();
+  const part = rawPart(params.part);
+  return (
+    <Screen header={<TopBar title={t(part === null ? 'bandPage.raw.title' : PART_TITLE[part])} />} tint="neutral" testID="band-raw">
+      <LevelNote level="D" text={t('bandPage.raw.level')} testID="raw-level" />
+      {part === 'live' ? (
+        <StreamsSection />
+      ) : part === 'data' ? (
+        <DataPart />
+      ) : (
+        <ListGroup>
+          {RAW_PARTS.map((option) => (
+            <ListRow key={option} title={t(PART_TITLE[option])} subtitle={t(PART_BODY[option])} href={{ pathname: '/band/raw', params: { part: option } }} testID={`raw-part-${option}`} />
+          ))}
+        </ListGroup>
+      )}
     </Screen>
   );
 }

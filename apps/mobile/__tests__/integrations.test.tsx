@@ -10,7 +10,10 @@ import type { StravaState } from '@/strava/controller';
 
 import BodyCompositionScreen from '@/app/health/body-composition';
 import WelcomeScreen from '@/app/onboarding/index';
-import IntegrationsScreen from '@/app/you/index';
+import StravaSettingsScreen from '@/app/settings/strava';
+import ConnectionsScreen from '@/app/you/connections';
+import HealthStoreScreen from '@/app/you/health-store';
+import NotYetScreen from '@/app/you/not-yet';
 import { defaultHealthConnectState, type HealthConnectState } from '@/data/healthConnectState';
 import type { HealthConnectView } from '@/data/types';
 
@@ -37,10 +40,20 @@ function view(patch: Partial<HealthConnectView> = {}, state: Partial<HealthConne
   return { availability: 'available', granted: [], syncing: false, ...patch, state: { ...defaultHealthConnectState(), ...state } };
 }
 
+function IntegrationsScreen() {
+  return (
+    <>
+      <ConnectionsScreen />
+      <HealthStoreScreen />
+      <NotYetScreen />
+    </>
+  );
+}
+
 async function openConnections(ui: ReactElement): Promise<void> {
   await render(ui);
-  const row = screen.queryByTestId(isIos() ? 'setting-row-appleHealth' : 'setting-row-healthConnect');
-  if (row !== null && row.props.accessibilityRole === 'button') await fireEvent.press(row);
+  await fireEvent.press(screen.getByTestId(isIos() ? 'setting-row-appleHealth' : 'setting-row-healthConnect'));
+  expect(router.push).toHaveBeenLastCalledWith('/you/health-store');
 }
 
 function bandSettings() {
@@ -89,9 +102,7 @@ describe('Integrations (M4) with Health Connect', () => {
   it('offers the new types off, a sleep stage switch only with sleep on, and lean mass only with weight', async () => {
     const setHealthConnectSleepStages = jest.fn(async () => undefined);
     const off = view();
-    const first = await render(withAppData(<IntegrationsScreen />, 'en', { healthConnect: off, setHealthConnectSleepStages }));
-    const row = screen.queryByTestId('setting-row-healthConnect');
-    if (row !== null && row.props.accessibilityRole === 'button') await fireEvent.press(row);
+    const first = await render(withAppData(<HealthStoreScreen />, 'en', { healthConnect: off, setHealthConnectSleepStages }));
     for (const type of ['activeCalories', 'stepsExport', 'exerciseImport', 'leanBodyMass', 'menstruation']) expect(screen.getByTestId(`hc-toggle-${type}`).props.value).toBe(false);
     expect(screen.getByTestId('hc-toggle-sleepStages').props.disabled).toBe(true);
     expect(screen.getByTestId('hc-toggle-leanBodyMass').props.disabled).toBe(true);
@@ -282,12 +293,14 @@ describe('Integrations (M4) layout', () => {
   it('switches Strava auto-share and picks the types to share', async () => {
     const updateUserData = jest.fn(async () => true);
     const base = fixtureAppData();
-    await openConnections(withAppData(<IntegrationsScreen />, 'en', { updateUserData }));
+    const first = await render(withAppData(<StravaSettingsScreen />, 'en', { updateUserData }));
+    expect(screen.getByText('Share by itself')).toBeTruthy();
     expect(screen.getByText('You share each activity yourself')).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'By type' }));
     expect(updateUserData).toHaveBeenCalledWith({ stravaAutoShare: { mode: 'byType', types: ['running', 'cycling'], since: NOW_S } });
     const userData = { ...base.userData, stravaAutoShare: { mode: 'byType' as const, types: ['running' as const, 'cycling' as const], since: NOW_S } };
-    await openConnections(withAppData(<IntegrationsScreen />, 'en', { updateUserData, userData }));
+    await first.unmount();
+    await render(withAppData(<StravaSettingsScreen />, 'en', { updateUserData, userData }));
     expect(screen.getByText('Auto-share: Running, Cycling')).toBeTruthy();
     expect(screen.getByTestId('auto-share-needs-connection')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('auto-share-type-swimming'));

@@ -21,7 +21,9 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import ProfileScreen from '@/app/you/index';
+import EditProfileScreen from '@/app/you/edit';
+import YouMenu from '@/app/you/index';
+import ProfileScreen from '@/app/you/progress';
 
 const days = createFixtureDays(FIXTURE_NOW);
 
@@ -70,12 +72,16 @@ describe('body age summary', () => {
 describe('profile screen', () => {
   it('shows the dashboard tiles, streaks and lifetime numbers', async () => {
     await render(withAppData(<ProfileScreen />, 'en', { userData: { ...defaultUserData(), name: 'Sam' } }));
-    expect(screen.getByTestId('profile-name').props.children).toBe('Sam');
     expect(screen.getByTestId('profile-body-age')).toBeTruthy();
     expect(screen.getByTestId('profile-level-value')).toHaveTextContent(String(levelOf(achievements(days)).level));
     for (const id of ['streak-load', 'streak-readiness', 'streak-sleep', 'profile-streak', 'life-nights', 'life-workouts', 'life-steps', 'life-worn']) expect(screen.getByTestId(id)).toBeTruthy();
     expect(screen.getByText('Load 33+ days')).toBeTruthy();
     expect(screen.getByText('Sleep score 70%+')).toBeTruthy();
+  });
+
+  it('shows the name on the menu row', async () => {
+    await render(withAppData(<YouMenu />, 'en', { userData: { ...defaultUserData(), name: 'Sam' } }));
+    expect(within(screen.getByTestId('profile-edit')).getByText('Sam')).toBeTruthy();
   });
 
   it('names the band model in the subtitle', async () => {
@@ -113,20 +119,27 @@ describe('profile screen', () => {
     expect(router.push).toHaveBeenCalledWith('/health/body-age');
   });
 
-  it('keeps the body details in the chosen units and opens edit from the header', async () => {
+  it('keeps the body details in the chosen units on the edit page', async () => {
     const settings = { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' as const };
     await render(
-      withAppData(<ProfileScreen />, 'en', {
+      withAppData(<EditProfileScreen />, 'en', {
         settings,
         userData: { ...defaultUserData(), heightCm: 180, weightKg: 72.5 },
         profile: { birthYear: 1990, maxHeartRate: null, birthDate: '1990-06-15', restingHeartRate: 52, zoneMode: 'custom', zoneFloors: [100, 120, 140, 160, 180] },
       }),
     );
-    expect(screen.getByTestId('setting-row-height')).toHaveTextContent(/5′ 11″/);
-    expect(screen.getByTestId('setting-row-weight')).toHaveTextContent(/159\.8 lb/);
-    expect(screen.getByTestId('setting-row-birthDate')).toHaveTextContent(/15 June 1990/);
-    expect(screen.getByTestId('setting-row-restingHeartRate')).toHaveTextContent(/52 bpm/);
-    expect(screen.getByTestId('setting-row-heartRateZones')).toHaveTextContent(/Custom/);
+    expect(screen.getByTestId('profile-height-input').props.value).toBe('71');
+    expect(screen.getByTestId('profile-weight-input').props.value).toBe('159.8');
+    expect(screen.getByTestId('profile-birth-day').props.value).toBe('15');
+    expect(screen.getByTestId('profile-birth-month').props.value).toBe('6');
+    expect(screen.getByTestId('profile-birth-input').props.value).toBe('1990');
+    expect(screen.getByTestId('profile-resthr-input').props.value).toBe('52');
+    expect(within(screen.getByTestId('zone-mode')).getByText('Custom')).toBeTruthy();
+    expect(screen.getByTestId('zone-table')).toBeTruthy();
+  });
+
+  it('opens edit from the menu row', async () => {
+    await render(withAppData(<YouMenu />));
     await fireEvent.press(screen.getByTestId('profile-edit'));
     expect(router.push).toHaveBeenCalledWith('/you/edit');
   });

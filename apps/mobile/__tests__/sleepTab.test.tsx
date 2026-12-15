@@ -111,7 +111,7 @@ describe('Sleep tab, Day view', () => {
 
   it('keeps the cards in the order of the approved board', async () => {
     await show({ days, heartRateBetween: async () => nightPoints(day) });
-    const order = ['card-contributors', 'card-timeline', 'card-stages', 'card-time-in-stage', 'night-kpis', 'card-hr', 'link-need', 'card-regularity', 'card-night-vitals', 'card-planner', 'card-edit-sleep', 'sleep-coach', 'sleep-level'];
+    const order = ['card-planner', 'card-contributors', 'card-timeline', 'card-stages', 'card-time-in-stage', 'night-kpis', 'card-hr', 'link-need', 'card-regularity', 'card-night-vitals', 'card-edit-sleep', 'sleep-coach', 'sleep-level'];
     const ids: string[] = [];
     const walk = (node: ReturnType<typeof screen.getByTestId>): void => {
       const id = node.props.testID;
@@ -151,7 +151,7 @@ describe('Sleep tab, Day view', () => {
     await fireEvent.press(screen.getByTestId('planner-open'));
     expect(mockPush).toHaveBeenCalledWith('/sleep/tonight');
     await fireEvent.press(screen.getByTestId('planner-set-alarm'));
-    expect(String(mockPush.mock.calls[1]?.[0])).toMatch(/^\/sleep\/tonight\?section=alarm&minutes=\d+$/);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/sleep/tonight', params: { section: 'alarm', minutes: expect.stringMatching(/^\d+$/) } });
   });
 
   it('renders in Dutch at 360 dp and font scale 1.3', async () => {

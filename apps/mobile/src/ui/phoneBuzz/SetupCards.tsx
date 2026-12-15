@@ -88,7 +88,7 @@ export function InstallCard({ state, onReturn }: InstallProps) {
         </AppText>
       )}
       {failure === 'network-off' ? (
-        <Button label={t('update.openPrivacy')} variant="secondary" onPress={() => router.push({ pathname: '/you', params: { section: 'privacy' } })} testID="phone-buzz-open-privacy" />
+        <Button label={t('update.openPrivacy')} variant="secondary" onPress={() => router.push('/you/privacy/updates')} testID="phone-buzz-open-privacy" />
       ) : null}
       {tried ? (
         <AppText variant="label" accessibilityLiveRegion="polite" testID="phone-buzz-not-installed">

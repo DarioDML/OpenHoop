@@ -22,7 +22,7 @@ export default function TabsLayout() {
       router.push('/you/copy/restore');
     } else if (backup.restoreUndone && !shown.current.undone) {
       shown.current.undone = true;
-      router.push('/you/copy');
+      router.push('/you/backup');
     }
   }, [settled, backup.restored, backup.restoreUndone]);
 

@@ -30,7 +30,6 @@ import BodyCompositionScreen from '@/app/health/body-composition';
 import MetricsScreen from '@/app/find';
 import BodyScreen from '@/app/onboarding/body';
 import EditProfileScreen from '@/app/you/edit';
-import ProfileScreen from '@/app/you/index';
 
 function entry(id: number, day: string, weightKg: number, source: BodyMeasurement['source'] = 'manual', bodyFatPct: number | null = null): BodyMeasurement {
   return { id, day, weightKg, bodyFatPct, createdAt: id, source, origin: null };
@@ -165,16 +164,16 @@ describe('one weight everywhere', () => {
     expect(missingProfileFields(userData, null, profile)).toContain('weight');
   });
 
-  it('shows that weight on the Profile row with the entry date as caption', async () => {
-    await render(withAppData(createElement(ProfileScreen), 'en', { userData, bodyMeasurements, profile }));
-    expect(screen.getByTestId('setting-row-weight-value')).toHaveTextContent('78.0 kg');
-    expect(screen.getByTestId('setting-row-weight-text')).toHaveTextContent(/Last entry 11\/20$/);
+  it('shows that weight in the edit page weight field with the entry date', async () => {
+    await render(withAppData(createElement(EditProfileScreen), 'en', { userData, bodyMeasurements, profile }));
+    expect(screen.getByTestId('profile-weight-input').props.value).toBe('78');
+    expect(screen.getByText(/^Last entry 11\/20\. /)).toBeTruthy();
   });
 
-  it('shows the profile value without a caption while the log is empty', async () => {
-    await render(withAppData(createElement(ProfileScreen), 'nl', { userData, bodyMeasurements: [], profile }));
-    expect(screen.getByTestId('setting-row-weight-value')).toHaveTextContent('82,0 kg');
-    expect(screen.getByTestId('setting-row-weight-text')).not.toHaveTextContent(/Laatste meting/);
+  it('shows the profile value in the edit page weight field while the log is empty', async () => {
+    await render(withAppData(createElement(EditProfileScreen), 'nl', { userData, bodyMeasurements: [], profile }));
+    expect(screen.getByTestId('profile-weight-input').props.value).toBe('82');
+    expect(screen.queryByText(/Laatste meting/)).toBeNull();
   });
 
   it('shows the same weight on the Body screen', async () => {
@@ -187,9 +186,9 @@ describe('one weight everywhere', () => {
     expect(screen.getByTestId('metric-weight')).toHaveTextContent(/78\.0 kg/);
   });
 
-  it('follows the units setting on the Profile row', async () => {
-    await render(withAppData(createElement(ProfileScreen), 'en', { userData, bodyMeasurements, profile, settings: imperial }));
-    expect(screen.getByTestId('setting-row-weight-value')).toHaveTextContent('172.0 lb');
+  it('follows the units setting in the edit page weight field', async () => {
+    await render(withAppData(createElement(EditProfileScreen), 'en', { userData, bodyMeasurements, profile, settings: imperial }));
+    expect(screen.getByTestId('profile-weight-input').props.value).toBe('172');
   });
 
   it('follows the units setting in the metric list', async () => {

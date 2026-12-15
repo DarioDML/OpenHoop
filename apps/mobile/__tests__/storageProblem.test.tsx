@@ -85,7 +85,7 @@ describe('after putting a copy back', () => {
   it('opens the copy page when a restored database would not open', async () => {
     const base = fixtureAppData();
     await render(withAppData(<TabsLayout />, 'en', { backup: { ...base.backup, restoreUndone: true } }));
-    expect(router.push).toHaveBeenCalledWith('/you/copy');
+    expect(router.push).toHaveBeenCalledWith('/you/backup');
   });
 
   it('offers to put a copy back when the database cannot be read', async () => {

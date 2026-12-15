@@ -325,8 +325,6 @@
   "sleepDay.woke": "Woke",
   "sleepDay.outOfBed": "Out of bed",
   "sleepDay.nightVitals": "Night vitals",
-  "sleepDay.alarmLine": "Alarm {time} · {mode}",
-  "sleepDay.alarmOff": "Alarm off",
   "sleepDay.editHint": "Times, naps, removed sleeps",
   "sleepDay.noNight": "No night recorded for {day}. Wear the band to bed, or add the night by hand under Edit sleep.",
 

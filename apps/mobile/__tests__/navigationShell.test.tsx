@@ -1,6 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Linking } from 'react-native';
 
 import { translate } from '@/i18n';
 import { briefSlot } from '@/ui/daily/briefText';
@@ -35,7 +34,9 @@ import HealthScreen from '@/app/(tabs)/health';
 import SleepScreen from '@/app/(tabs)/sleep';
 import TrainingScreen from '@/app/(tabs)/training';
 import BandScreen from '@/app/band/index';
+import DisplayScreen from '@/app/you/display';
 import YouScreen from '@/app/you/index';
+import ProgressScreen from '@/app/you/progress';
 
 type Rendered = ReturnType<typeof screen.toJSON>;
 
@@ -214,49 +215,45 @@ describe('orphan links', () => {
   });
 });
 
-describe('You', () => {
+describe('You & settings', () => {
   it('keeps a way to everything the More tab opened', async () => {
     await render(withAppData(<YouScreen />));
     const rows: [string, string][] = [
       ['profile-edit', '/you/edit'],
-      ['profile-achievements', '/you/achievements'],
-      ['you-sleep-planner', '/sleep/tonight'],
-      ['you-reports', '/week'],
-      ['setting-row-widgets', '/home/widgets'],
-      ['setting-row-todayLayout', '/home/customize'],
-      ['setting-row-wearLocation', '/band'],
-      ['setting-row-strava', '/settings/strava'],
-      ['setting-row-importExport', '/you/data'],
-      ['setting-row-accuracyReport', '/you/accuracy'],
-      ['setting-row-glossary', '/settings/terms'],
-      ['setting-row-coachSettings', '/coach/settings'],
+      ['you-row-progress', '/you/progress'],
+      ['you-row-band', '/band'],
+      ['you-row-display', '/you/display'],
+      ['you-row-notifications', '/you/notifications'],
+      ['you-row-connections', '/you/connections'],
+      ['you-row-coach', '/coach/settings'],
+      ['you-row-privacy', '/you/privacy'],
+      ['you-row-backup', '/you/backup'],
+      ['you-help', '/help'],
+      ['you-row-developer', '/you/developer'],
     ];
     for (const [id, route] of rows) {
       await fireEvent.press(screen.getByTestId(id));
       expect(mockPush).toHaveBeenLastCalledWith(route);
     }
-    await fireEvent.press(screen.getByTestId('setting-row-about'));
-    expect(screen.getByTestId('about-hero')).toBeTruthy();
-    expect(screen.getByText('v1.2.3 · open source')).toBeTruthy();
   });
 
-  it('finds Strength from the You search now that Training is its home', async () => {
-    await render(withAppData(<YouScreen />));
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'strength');
-    await fireEvent.press(screen.getByTestId('setting-row-strength'));
-    expect(mockPush).toHaveBeenLastCalledWith('/strength');
-  });
-
-  it('keeps the Community rows, with Teams marked not built', async () => {
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    await render(withAppData(<YouScreen />));
+  it('keeps achievements, reports and sharing on Your progress', async () => {
+    await render(withAppData(<ProgressScreen />));
+    await fireEvent.press(screen.getByTestId('profile-achievements'));
+    expect(mockPush).toHaveBeenLastCalledWith('/you/achievements');
+    await fireEvent.press(screen.getByTestId('you-reports'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/week', params: { range: 'week' } });
     expect(screen.getByTestId('community-share')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('community-report'));
     expect(mockPush).toHaveBeenLastCalledWith('/week');
-    await fireEvent.press(screen.getByTestId('setting-row-selfHost'));
-    expect(open).toHaveBeenCalledWith(expect.stringContaining('/issues/'));
-    expect(within(screen.getByTestId('setting-row-teams')).getByText('Not built')).toBeTruthy();
-    open.mockRestore();
+  });
+
+  it('keeps the Today layout and widget pages on App & display', async () => {
+    await render(withAppData(<DisplayScreen />));
+    await fireEvent.press(screen.getByTestId('setting-row-widgets'));
+    expect(mockPush).toHaveBeenLastCalledWith('/home/widgets');
+    await fireEvent.press(screen.getByTestId('setting-row-todayLayout'));
+    expect(mockPush).toHaveBeenLastCalledWith('/home/customize');
   });
 
   it('greets by the stored name', async () => {

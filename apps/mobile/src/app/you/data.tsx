@@ -13,8 +13,6 @@ import { previewCounts, totalBytes, vendorFrom } from '@/data/vendorExport/previ
 import { parseVendorSources, type SourceFile } from '@/data/vendorExport/sources';
 import type { VendorImportResult } from '@/data/vendorExport/summary';
 import { storedTotal } from '@/data/vendorExport/view';
-import type { ExportContent } from '@/data/exportData';
-import type { TranslationKey } from '@/i18n';
 import { countKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { openTab } from '@/lib/openTab';
@@ -26,115 +24,13 @@ import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { RowStatus, ToggleRow } from '@/ui/manage/rows';
-import { Sheet } from '@/ui/Sheet';
 import { Chip } from '@/ui/Chip';
 import { SettingsFileCard } from '@/ui/manage/SettingsFileCard';
 import { SettingsPage } from '@/ui/manage/SettingsPage';
 import { sizeParts } from '@/ui/manage/storageFormat';
 import { tile } from '@/ui/manage/tiles';
 import { ImportResultCard, VendorHistory } from '@/ui/manage/VendorImport';
-import { lastCopyText } from '@/ui/backup/format';
-import { StorageTiles } from '@/ui/settings/StorageTiles';
 import { radius, spacing, useTheme } from '@/ui/theme';
-
-const EXPORTS: ReadonlyArray<{ content: ExportContent; title: TranslationKey; body: TranslationKey }> = [
-  { content: 'csv', title: 'privacy.export.csv', body: 'privacy.export.csvBody' },
-  { content: 'json', title: 'privacy.export.json', body: 'privacy.export.jsonBody' },
-  { content: 'database', title: 'privacy.export.database', body: 'privacy.export.databaseBody' },
-  { content: 'all', title: 'privacy.export.all', body: 'settings.exportBody' },
-];
-
-const KEPT_EXPORT = { content: 'kept', title: 'privacy.export.kept', body: 'privacy.export.keptBody' } as const;
-
-function ExportRows() {
-  const { t } = useT();
-  const { colors } = useTheme();
-  const { exportData, exportDays, exportSettings, backup } = useAppData();
-  const rows = backup.kept.length > 0 ? [...EXPORTS, KEPT_EXPORT] : EXPORTS;
-  const [exporting, setExporting] = useState<ExportContent | 'days' | 'settings' | null>(null);
-  const [withSettings, setWithSettings] = useState(false);
-  const [daysPrivacy, setDaysPrivacy] = useState(false);
-  const run = async (content: ExportContent | 'days' | 'settings'): Promise<void> => {
-    if (exporting !== null) return;
-    setExporting(content);
-    try {
-      if (content === 'days') await exportDays();
-      else if (content === 'settings') await exportSettings();
-      else if (withSettings) await exportData(content, { withSettings });
-      else await exportData(content);
-    } finally {
-      setExporting(null);
-    }
-  };
-  const writeDays = (): void => {
-    setDaysPrivacy(false);
-    void run('days');
-  };
-  return (
-    <>
-      <ListGroup>
-        <ToggleRow
-          title={t('privacy.export.withSettings')}
-          subtitle={t('privacy.export.withSettingsBody')}
-          value={withSettings}
-          onChange={setWithSettings}
-          disabled={exporting !== null}
-          testID="export-with-settings"
-        />
-        {rows.map((item) => (
-          <ListRow
-            key={item.content}
-            icon={tile(colors, 'import', 'plain')}
-            title={t(item.title)}
-            subtitle={exporting === item.content ? t('privacy.export.busy') : t(item.body)}
-            onPress={() => void run(item.content)}
-            disabled={exporting !== null}
-            testID={item.content === 'all' ? 'export-button' : `export-${item.content}`}
-          />
-        ))}
-        <ListRow
-          icon={tile(colors, 'import', 'plain')}
-          title={t('privacy.export.settings')}
-          subtitle={exporting === 'settings' ? t('privacy.export.busy') : t('privacy.export.settingsBody')}
-          onPress={() => void run('settings')}
-          disabled={exporting !== null}
-          testID="export-settings"
-        />
-        <ListRow
-          icon={tile(colors, 'import', 'plain')}
-          title={t('privacy.export.days')}
-          subtitle={exporting === 'days' ? t('privacy.export.busy') : t('privacy.export.daysBody')}
-          onPress={() => setDaysPrivacy(true)}
-          disabled={exporting !== null}
-          testID="export-days"
-        />
-      </ListGroup>
-      <Sheet
-        visible={daysPrivacy}
-        onClose={() => setDaysPrivacy(false)}
-        title={t('privacy.export.daysTitle')}
-        testID="export-days-privacy"
-        footer={
-          <View style={{ gap: spacing.sm }}>
-            <Button label={t('privacy.export.daysWrite')} onPress={writeDays} testID="export-days-write" />
-            <Button label={t('common.cancel')} variant="tertiary" onPress={() => setDaysPrivacy(false)} testID="export-days-cancel" />
-          </View>
-        }>
-        <AppText variant="body">{t('privacy.export.daysLocal')}</AppText>
-        <AppText variant="body">{t('privacy.export.daysShared')}</AppText>
-        <AppText variant="body" muted>
-          {t('privacy.export.daysHolds')}
-        </AppText>
-      </Sheet>
-      <AppText variant="caption" muted>
-        {t('settings.exportWarning')}
-      </AppText>
-      <AppText variant="caption" muted>
-        {t('privacy.export.settingsHolds')}
-      </AppText>
-    </>
-  );
-}
 
 interface Picked {
   files: SourceFile[];
@@ -167,9 +63,9 @@ function PickedFileCard({ picked, usable }: { picked: Picked; usable: boolean })
 }
 
 export default function DataScreen() {
-  const { t, language } = useT();
+  const { t } = useT();
   const { colors } = useTheme();
-  const { importVendorFiles, importSampleFiles, userData, updateUserData, updateSettings, clearNotice, settings, backup, vendorData } = useAppData();
+  const { importVendorFiles, importSampleFiles, userData, updateUserData, updateSettings, clearNotice, settings, vendorData } = useAppData();
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<VendorImportResult | null>(null);
@@ -229,7 +125,7 @@ export default function DataScreen() {
   };
 
   return (
-    <SettingsPage title={t('set.importExport')} tint="neutral" notice testID="import-export">
+    <SettingsPage title={t('youBackup.in.title')} tint="neutral" notice testID="import-export">
       {settingsFile === null ? null : <SettingsFileCard key={settingsFile.pick} file={settingsFile.file} onClose={() => setSettingsFile(null)} />}
       {picked === null || found === null || preview === null ? (
         <>
@@ -381,26 +277,6 @@ export default function DataScreen() {
           />
         </ListGroup>
       ) : null}
-
-      <CapHeader title={t('data.storage')} />
-      <StorageTiles />
-
-      <CapHeader title={t('settings.export')} />
-      <ListGroup>
-        <ListRow icon={tile(colors, 'lock', 'plain')} title={t('copy.title')} subtitle={lastCopyText(backup.lastCopy, t, language)} href="/you/copy" testID="data-copy" />
-      </ListGroup>
-      <ExportRows />
-
-      <CapHeader title={t('set.donateData')} />
-      <ListGroup>
-        <ListRow
-          icon={tile(colors, 'export', 'gold')}
-          title={t('aboutx.donateData.row')}
-          subtitle={t('aboutx.donateData.rowBody')}
-          href="/settings/donate-data"
-          testID="data-donate"
-        />
-      </ListGroup>
     </SettingsPage>
   );
 }

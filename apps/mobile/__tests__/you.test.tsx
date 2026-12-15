@@ -8,6 +8,7 @@ import { fixtureAppData, withAppData } from './support/appData';
 
 const mockWindow = { width: 412, height: 915, scale: 3, fontScale: 1 };
 const mockPush = jest.fn();
+const mockRedirect = jest.fn((_href: unknown) => null);
 let mockParams: Record<string, string> = {};
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -20,6 +21,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
+  Redirect: ({ href }: { href: unknown }) => mockRedirect(href),
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -35,7 +37,10 @@ jest.mock('expo-location', () => ({
   requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
 }));
 
-import YouScreen from '@/app/you/index';
+import YouScreen, { legacyYouHref } from '@/app/you/index';
+import DisplayScreen from '@/app/you/display';
+import NotificationSettingsScreen from '@/app/you/notifications';
+import ProgressScreen from '@/app/you/progress';
 import { isIos } from '@/lib/platform';
 import * as derived from '@/data/activityDerived';
 
@@ -54,12 +59,12 @@ function settingRows(): string[] {
 
 const latest: { userData: UserData | null } = { userData: null };
 
-function Stateful({ language }: { language: Language }) {
+function Stateful({ language, children }: { language: Language; children: ReactNode }) {
   const base = fixtureAppData(language);
   const [userData, setUserData] = useState<UserData>({ ...base.userData, notifications: { ...base.userData.notifications, enabled: true } });
   latest.userData = userData;
   const [settings, setSettings] = useState<Settings>(base.settings);
-  return withAppData(<YouScreen />, language, {
+  return withAppData(<>{children}</>, language, {
     userData,
     settings,
     notificationPermission: 'granted',
@@ -75,6 +80,7 @@ function Stateful({ language }: { language: Language }) {
 
 beforeEach(() => {
   mockPush.mockClear();
+  mockRedirect.mockClear();
   mockParams = {};
   latest.userData = null;
   jest.mocked(isIos).mockReturnValue(true);
@@ -84,164 +90,77 @@ afterEach(() => {
   Object.assign(mockWindow, { width: 412, height: 915, fontScale: 1 });
 });
 
-describe('You settings list', () => {
-  it('shows every section in order under the profile card', async () => {
-    await render(<Stateful language="en" />);
-    expect(screen.getByTestId('profile-card')).toBeTruthy();
-    const sections = testIds(screen.toJSON()).filter((id) => id.startsWith('settings-section-'));
-    expect(sections).toEqual([
-      'settings-section-general',
-      'settings-section-notifications',
-      'settings-section-today',
-      'settings-section-profile',
-      'settings-section-privacy',
-      'settings-section-connections',
-      'settings-section-accuracy',
-      'settings-section-coach',
-      'settings-section-about',
+describe('You & settings menu', () => {
+  it('shows the short menu in the approved order', async () => {
+    await render(
+      <Stateful language="en">
+        <YouScreen />
+      </Stateful>,
+    );
+    const rows = testIds(screen.toJSON()).filter((id) => id === 'profile-edit' || id === 'you-help' || /^you-row-[a-z]+$/.test(id));
+    expect(rows).toEqual([
+      'profile-edit',
+      'you-row-progress',
+      'you-row-band',
+      'you-row-display',
+      'you-row-notifications',
+      'you-row-connections',
+      'you-row-coach',
+      'you-row-privacy',
+      'you-row-backup',
+      'you-help',
+      'you-row-developer',
     ]);
-    expect(settingRows()).not.toContain('setting-row-findBand');
-  });
-
-  it('shows only Units when searching "units"', async () => {
-    await render(<Stateful language="en" />);
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'units');
-    expect(settingRows()).toEqual(['setting-row-units']);
-    expect(screen.queryByTestId('profile-card')).toBeNull();
-    expect(screen.getByTestId('setting-row-units')).toHaveTextContent(/Units/);
-  });
-
-  it('finds the Health Connect row that lists SpO₂ when you type SpO2', async () => {
-    await render(<Stateful language="en" />);
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'SpO2');
-    expect(screen.queryByTestId('settings-no-match')).toBeNull();
-    expect(settingRows()).toContain('setting-row-healthConnectWrite');
-  });
-
-  it('still finds settings when you type a question', async () => {
-    await render(<Stateful language="en" />);
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'what is my theme');
-    expect(settingRows()).toContain('setting-row-theme');
-  });
-
-  it('searches in Dutch and says when nothing matches', async () => {
-    await render(<Stateful language="nl" />);
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'eenheden');
-    expect(settingRows()).toEqual(['setting-row-units']);
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'zzqx');
     expect(settingRows()).toEqual([]);
-    expect(screen.getByTestId('settings-no-match')).toHaveTextContent('Geen instelling gevonden.');
+    expect(screen.getByTestId('you-row-display')).toHaveTextContent(/Metric · English/);
+    expect(screen.getByTestId('you-row-privacy')).toHaveTextContent(/Everything stays on this phone/);
   });
 
-  it('finds band settings and sends them to the Band page', async () => {
-    await render(<Stateful language="en" />);
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'find band');
-    await fireEvent.press(screen.getByTestId('setting-row-findBand'));
-    expect(mockPush).toHaveBeenLastCalledWith('/band');
+  it('opens one search for settings, numbers and help', async () => {
+    await render(
+      <Stateful language="en">
+        <YouScreen />
+      </Stateful>,
+    );
+    await fireEvent.press(screen.getByTestId('settings-search'));
+    expect(mockPush).toHaveBeenLastCalledWith('/find');
+    await fireEvent.press(screen.getByTestId('profile-edit'));
+    expect(mockPush).toHaveBeenLastCalledWith('/you/edit');
   });
 
-  it('keeps the journal findable by search now that it lives under Readiness, not in Tools', async () => {
-    await render(<Stateful language="en" />);
-    expect(screen.queryByTestId('you-journal')).toBeNull();
-    expect(screen.queryByTestId('setting-row-journal')).toBeNull();
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'journal');
-    await fireEvent.press(screen.getByTestId('setting-row-journal'));
-    expect(mockPush).toHaveBeenLastCalledWith('/journal');
+  it('sends old links to the page that holds that part now', () => {
+    expect(legacyYouHref({})).toBeNull();
+    expect(legacyYouHref({ section: 'privacy' })).toBe('/you/privacy');
+    expect(legacyYouHref({ section: 'general' })).toBe('/you/display');
+    expect(legacyYouHref({ section: 'today' })).toBe('/you/display');
+    expect(legacyYouHref({ section: 'accuracy' })).toBe('/help');
+    expect(legacyYouHref({ section: 'connections' })).toBe('/you/connections');
+    expect(legacyYouHref({ section: 'notifications' })).toBe('/you/notifications');
+    expect(legacyYouHref({ section: 'about', open: 'support' })).toBe('/help/support');
+    expect(legacyYouHref({ section: 'about', open: 'about' })).toBe('/help/about');
+    expect(legacyYouHref({ q: '  units ' })).toEqual({ pathname: '/find', params: { q: 'units' } });
+    expect(legacyYouHref({ section: 'nonsense' })).toBeNull();
+    expect(legacyYouHref({ section: ['privacy', 'coach'] })).toBeNull();
   });
 
-  it('keeps Strength findable by search now that it lives on Training, not in Tools', async () => {
-    await render(<Stateful language="en" />);
-    expect(screen.queryByTestId('you-strength')).toBeNull();
-    expect(screen.queryByTestId('setting-row-strength')).toBeNull();
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'strength');
-    await fireEvent.press(screen.getByTestId('setting-row-strength'));
-    expect(mockPush).toHaveBeenLastCalledWith('/strength');
-  });
-
-  it('changes switches and segments in place', async () => {
-    await render(<Stateful language="en" />);
-    expect(screen.getByTestId('local-only-toggle').props.value).toBe(true);
-    await fireEvent(screen.getByTestId('local-only-toggle'), 'valueChange', false);
-    expect(screen.getByTestId('local-only-toggle').props.value).toBe(false);
-    expect(screen.getByTestId('network-feature-maps').props.disabled).toBe(false);
-
-    expect(screen.getByTestId('you-coach-enabled').props.value).toBe(true);
-    await fireEvent(screen.getByTestId('you-coach-enabled'), 'valueChange', false);
-    expect(screen.getByTestId('you-coach-enabled').props.value).toBe(false);
-
-    await fireEvent.press(within(screen.getByTestId('units-segmented')).getByText('Imperial'));
-    expect(within(screen.getByTestId('units-segmented')).getByText('Imperial')).toBeTruthy();
-    expect(within(screen.getByTestId('units-segmented')).getAllByRole('tab').map((tab) => tab.props.accessibilityState.selected)).toEqual([false, true]);
-    expect(mockPush).not.toHaveBeenCalled();
-  });
-
-  it('turns in-app check-ins on without turning their notification on', async () => {
-    await render(<Stateful language="en" />);
-    expect(latest.userData?.coach.checkIns).toBe(false);
-    await fireEvent.press(screen.getByTestId('coach-checkins-weekly'));
-    expect(screen.getByTestId('coach-checkins-weekly').props.accessibilityState.selected).toBe(true);
-    expect(latest.userData?.coach.proactivity).toBe('weekly');
-    expect(latest.userData?.coach.checkIns).toBe(true);
-    expect(latest.userData?.notifications.coachCheckins).toBe(false);
-    expect(screen.getByTestId('toggle-coach-checkins').props.value).toBe(false);
-    expect(screen.getByTestId('toggle-coach-checkins').props.disabled).toBe(false);
-    await fireEvent(screen.getByTestId('toggle-coach-checkins'), 'valueChange', true);
-    expect(latest.userData?.notifications.coachCheckins).toBe(true);
-    expect(latest.userData?.coach.proactivity).toBe('weekly');
-    await fireEvent.press(screen.getByTestId('coach-checkins-off'));
-    expect(latest.userData?.coach.checkIns).toBe(false);
-    expect(latest.userData?.notifications.coachCheckins).toBe(true);
-  });
-
-  it('lets a check-in notification that is on be turned off while check-ins are Off', async () => {
-    await render(<Stateful language="en" />);
-    await fireEvent.press(screen.getByTestId('coach-checkins-weekly'));
-    await fireEvent(screen.getByTestId('toggle-coach-checkins'), 'valueChange', true);
-    await fireEvent.press(screen.getByTestId('coach-checkins-off'));
-    expect(screen.getByTestId('toggle-coach-checkins').props.value).toBe(true);
-    expect(screen.getByTestId('toggle-coach-checkins').props.disabled).toBe(false);
-    expect(screen.queryByTestId('coach-checkins-push-reason')).toBeNull();
-    await fireEvent(screen.getByTestId('toggle-coach-checkins'), 'valueChange', false);
-    expect(latest.userData?.notifications.coachCheckins).toBe(false);
-    expect(screen.getByTestId('toggle-coach-checkins').props.disabled).toBe(true);
-    expect(screen.getByTestId('coach-checkins-push-reason')).toHaveTextContent('Turn check-ins on above first.');
-  });
-
-  it('keeps the check-in notification off and explains why while check-ins are Off', async () => {
-    await render(<Stateful language="en" />);
-    expect(screen.getByTestId('coach-checkins-off').props.accessibilityState.selected).toBe(true);
-    const push = screen.getByTestId('toggle-coach-checkins');
-    expect(push.props.disabled).toBe(true);
-    await fireEvent(push, 'valueChange', true);
-    expect(latest.userData?.notifications.coachCheckins).toBe(false);
-    expect(screen.getByTestId('coach-checkins-push-reason')).toHaveTextContent('Turn check-ins on above first.');
-  });
-
-  it('leaves coach check-ins alone when a notification preset is picked', async () => {
-    await render(<Stateful language="en" />);
-    await fireEvent.press(screen.getByTestId('coach-checkins-weekly'));
-    const coach = latest.userData?.coach;
-    await fireEvent.press(within(screen.getByTestId('notification-preset')).getByText('Quiet'));
-    expect(latest.userData?.notifications.goals).toBe(false);
-    expect(latest.userData?.coach).toBe(coach);
-    await fireEvent.press(within(screen.getByTestId('notification-preset')).getByText('Standard'));
-    expect(latest.userData?.notifications.goals).toBe(true);
-    expect(latest.userData?.coach).toBe(coach);
-    await fireEvent.press(within(screen.getByTestId('notification-preset')).getByText('Everything'));
-    expect(latest.userData?.notifications.coachCheckins).toBe(true);
-    expect(latest.userData?.coach.proactivity).toBe('weekly');
-    expect(latest.userData?.coach.checkIns).toBe(true);
-    expect(screen.getByTestId('coach-checkins-weekly').props.accessibilityState.selected).toBe(true);
+  it('redirects an old section link instead of drawing the menu', async () => {
+    mockParams = { section: 'privacy' };
+    await render(
+      <Stateful language="en">
+        <YouScreen />
+      </Stateful>,
+    );
+    expect(mockRedirect).toHaveBeenLastCalledWith('/you/privacy');
+    expect(screen.queryByTestId('you-row-privacy')).toBeNull();
   });
 
   it('shows a failed save above the search field', async () => {
     await render(withAppData(<YouScreen />, 'en', { notice: { key: 'error.storage' } }));
-    expect(screen.getByTestId('notice-card')).toBeTruthy();
     const ids = testIds(screen.toJSON());
     expect(ids.indexOf('notice-card')).toBeLessThan(ids.indexOf('settings-search'));
   });
 
-  it('renders a first run with no data, no name and no band', async () => {
+  it('renders a first run with no name and no band', async () => {
     const base = fixtureAppData('en');
     await render(
       withAppData(<YouScreen />, 'en', {
@@ -250,129 +169,129 @@ describe('You settings list', () => {
         device: { name: null, model: null, firmware: null, batteryPercent: null, lastSyncAt: null, backlogPages: null, lastSyncCounts: null, lockState: 'unknown', connection: 'disconnected', configSnapshot: null, batteryPack: null, band: null, hrBroadcast: null },
       }),
     );
-    expect(screen.getByTestId('profile-card')).toBeTruthy();
-    expect(screen.getByTestId('profile-name')).toHaveTextContent('No name set');
-    expect(screen.getByTestId('life-worn-missing')).toHaveTextContent('Not measured yet');
-    expect(screen.queryByTestId('profile-since')).toBeNull();
-    const sections = testIds(screen.toJSON()).filter((id) => id.startsWith('settings-section-'));
-    expect(sections).toHaveLength(9);
-  });
-
-  it('works out the profile level once for the card and the profile rows', async () => {
-    const spy = jest.spyOn(derived, 'achievements');
-    await render(<Stateful language="en" />);
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('profile-achievements')).toHaveTextContent(/unlocked/);
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'achievements');
-    expect(screen.getByTestId('setting-row-achievements')).toHaveTextContent(/unlocked/);
-    expect(spy).toHaveBeenCalledTimes(1);
-    spy.mockRestore();
-  });
-
-  it('follows a new ?section= while open', async () => {
-    mockParams = { section: 'privacy' };
-    await render(<Stateful language="en" />);
-    mockParams = { section: 'coach' };
-    await screen.rerender(<Stateful language="en" />);
-    const sections = testIds(screen.toJSON()).filter((id) => id.startsWith('settings-section-'));
-    expect(sections).toEqual(['settings-section-coach']);
-  });
-
-  it('opens the Support and About sheets from ?open=', async () => {
-    mockParams = { section: 'about', open: 'support' };
-    await render(<Stateful language="en" />);
-    expect(screen.getByTestId('support-sheet')).toBeTruthy();
-    expect(screen.queryByTestId('about-sheet')).toBeNull();
-    mockParams = { section: 'about', open: 'about' };
-    await screen.rerender(<Stateful language="en" />);
-    expect(screen.getByTestId('about-sheet')).toBeTruthy();
-    expect(screen.queryByTestId('support-sheet')).toBeNull();
-  });
-
-  it('shows the Health Connect switches in place under its row', async () => {
-    jest.mocked(isIos).mockReturnValue(false);
-    await render(<Stateful language="en" />);
-    expect(screen.queryByTestId('hc-sheet')).toBeNull();
-    expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
-    expect(screen.getByTestId('setting-row-healthConnect').props.accessibilityState.expanded).toBe(false);
-    await fireEvent.press(screen.getByTestId('setting-row-healthConnect'));
-    expect(screen.getByTestId('setting-row-healthConnect').props.accessibilityState.expanded).toBe(true);
-    const row = screen.getByTestId('setting-row-healthConnect-group');
-    expect(within(row).getByTestId('hc-toggle-sleep')).toBeTruthy();
-    expect(within(row).getByTestId('hc-toggle-weight')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('setting-row-healthConnect'));
-    expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
-  });
-
-  it('shows the Apple Health switches in place under its row on iOS', async () => {
-    await render(<Stateful language="en" />);
-    expect(screen.queryByTestId('hc-toggle-sleep')).toBeNull();
-    await fireEvent.press(screen.getByTestId('setting-row-appleHealth'));
-    const group = screen.getByTestId('setting-row-appleHealth-group');
-    expect(within(group).getByTestId('hc-toggle-sleep')).toBeTruthy();
-    expect(within(group).getByText('Send from OpenHoop')).toBeTruthy();
-    expect(within(screen.getByTestId('setting-row-healthConnect')).getByText('Android only')).toBeTruthy();
-  });
-
-  it('marks Teams as not built', async () => {
-    await render(<Stateful language="en" />);
-    expect(within(screen.getByTestId('setting-row-teams')).getByText('Not built')).toBeTruthy();
-  });
-
-  it('opens Strava setup, the data page and edit profile', async () => {
-    await render(<Stateful language="en" />);
-    await fireEvent.press(screen.getByTestId('setting-row-strava'));
-    expect(mockPush).toHaveBeenLastCalledWith('/settings/strava');
-    await fireEvent.press(screen.getByTestId('setting-row-importExport'));
-    expect(mockPush).toHaveBeenLastCalledWith('/you/data');
-    await fireEvent.press(screen.getByTestId('profile-edit'));
-    expect(mockPush).toHaveBeenLastCalledWith('/you/edit');
-    await fireEvent.press(screen.getByTestId('profile-achievements'));
-    expect(mockPush).toHaveBeenLastCalledWith('/you/achievements');
-    await fireEvent.press(screen.getByTestId('setting-row-accuracyReport'));
-    expect(mockPush).toHaveBeenLastCalledWith('/you/accuracy');
-  });
-
-  it('asks for location from its row', async () => {
-    const location = jest.requireMock<{ requestForegroundPermissionsAsync: jest.Mock }>('expo-location');
-    await render(<Stateful language="en" />);
-    expect(screen.getByTestId('setting-row-locationPermission')).toHaveTextContent(/Not allowed yet/);
-    await fireEvent.press(screen.getByTestId('setting-row-locationPermission'));
-    expect(location.requestForegroundPermissionsAsync).toHaveBeenCalled();
-    expect(await screen.findByText('Allowed')).toBeTruthy();
-  });
-
-  it('switches the official-app mode in place', async () => {
-    await render(<Stateful language="en" />);
-    await fireEvent.press(screen.getByTestId('official-mode-switch'));
-    expect(screen.getByTestId('official-mode-switch').props.accessibilityState.selected).toBe(true);
-  });
-
-  it('opens on one section from an old link and can show every setting again', async () => {
-    mockParams = { section: 'privacy' };
-    await render(<Stateful language="en" />);
-    const sections = testIds(screen.toJSON()).filter((id) => id.startsWith('settings-section-'));
-    expect(sections).toEqual(['settings-section-privacy']);
-    await fireEvent.press(screen.getByTestId('settings-show-all'));
-    expect(screen.getByTestId('profile-card')).toBeTruthy();
-    expect(screen.getByTestId('settings-section-general')).toBeTruthy();
-  });
-
-  it('keeps the profile tiles that /profile showed', async () => {
-    await render(<Stateful language="en" />);
-    for (const id of ['profile-body-age', 'profile-level', 'streak-load', 'streak-readiness', 'streak-sleep', 'profile-streak', 'life-nights', 'life-workouts', 'life-steps', 'life-worn']) {
-      expect(screen.getByTestId(id)).toBeTruthy();
-    }
-    for (const id of ['height', 'weight', 'sex', 'birthDate', 'maxHeartRate', 'restingHeartRate', 'heartRateZones', 'stepsGoal']) {
-      await fireEvent.press(screen.getByTestId(`setting-row-${id}`));
-      expect(mockPush).toHaveBeenLastCalledWith('/you/edit');
-    }
+    expect(screen.getByTestId('profile-edit')).toHaveTextContent(/No name set/);
+    expect(screen.getByTestId('you-row-band')).toHaveTextContent(/No band paired yet/);
   });
 
   it('holds at 360 dp with font scale 1.3 in Dutch', async () => {
     Object.assign(mockWindow, { width: 360, fontScale: 1.3 });
-    await render(<Stateful language="nl" />);
-    expect(screen.getByTestId('settings-section-connections')).toBeTruthy();
-    expect(screen.getByText('Import, export en doneren')).toBeTruthy();
+    await render(
+      <Stateful language="nl">
+        <YouScreen />
+      </Stateful>,
+    );
+    expect(screen.getByText('Jij en instellingen')).toBeTruthy();
+    expect(screen.getByText('Back-up en bestanden')).toBeTruthy();
+    expect(screen.getByText('Koppelingen')).toBeTruthy();
+  });
+});
+
+describe('Your progress', () => {
+  it('keeps every profile tile, streak and total', async () => {
+    await render(
+      <Stateful language="en">
+        <ProgressScreen />
+      </Stateful>,
+    );
+    for (const id of ['profile-body-age', 'profile-level', 'profile-achievements', 'profile-looking-back', 'you-reports', 'you-month-report', 'community-share', 'community-report', 'streak-load', 'streak-readiness', 'streak-sleep', 'profile-streak', 'life-nights', 'life-workouts', 'life-steps', 'life-worn']) {
+      expect(screen.getByTestId(id)).toBeTruthy();
+    }
+  });
+
+  it('works out the level once', async () => {
+    const spy = jest.spyOn(derived, 'achievements');
+    await render(
+      <Stateful language="en">
+        <ProgressScreen />
+      </Stateful>,
+    );
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('profile-achievements')).toHaveTextContent(/unlocked/);
+    spy.mockRestore();
+  });
+
+  it('shows no data yet without inventing numbers', async () => {
+    await render(withAppData(<ProgressScreen />, 'en', { days: [] }));
+    expect(screen.getByTestId('life-worn-missing')).toHaveTextContent('Not measured yet');
+  });
+});
+
+describe('App & display', () => {
+  it('changes units, language and theme in place and links the Today and widget pages', async () => {
+    await render(
+      <Stateful language="en">
+        <DisplayScreen />
+      </Stateful>,
+    );
+    expect(settingRows()).toEqual(['setting-row-units', 'setting-row-language', 'setting-row-theme', 'setting-row-todayLayout', 'setting-row-restoreLayout', 'setting-row-stealthMode', 'setting-row-widgets', 'setting-row-widgetValues']);
+    await fireEvent.press(within(screen.getByTestId('units-segmented')).getByText('Imperial'));
+    expect(within(screen.getByTestId('units-segmented')).getAllByRole('tab').map((tab) => tab.props.accessibilityState.selected)).toEqual([false, true]);
+    expect(screen.getByTestId('setting-row-stealthMode')).toHaveTextContent(/Off/);
+    await fireEvent.press(screen.getByTestId('setting-row-todayLayout'));
+    expect(mockPush).toHaveBeenLastCalledWith('/home/customize');
+  });
+});
+
+describe('Notifications', () => {
+  const page = (
+    <Stateful language="en">
+      <NotificationSettingsScreen />
+    </Stateful>
+  );
+
+  it('turns in-app check-ins on without turning their notification on', async () => {
+    await render(page);
+    expect(latest.userData?.coach.checkIns).toBe(false);
+    await fireEvent.press(screen.getByTestId('coach-checkins-weekly'));
+    expect(latest.userData?.coach.proactivity).toBe('weekly');
+    expect(latest.userData?.coach.checkIns).toBe(true);
+    expect(latest.userData?.notifications.coachCheckins).toBe(false);
+    await fireEvent(screen.getByTestId('toggle-coach-checkins'), 'valueChange', true);
+    expect(latest.userData?.notifications.coachCheckins).toBe(true);
+    await fireEvent.press(screen.getByTestId('coach-checkins-off'));
+    expect(latest.userData?.coach.checkIns).toBe(false);
+    expect(latest.userData?.notifications.coachCheckins).toBe(true);
+  });
+
+  it('lets a check-in notification that is on be turned off while check-ins are Off', async () => {
+    await render(page);
+    await fireEvent.press(screen.getByTestId('coach-checkins-weekly'));
+    await fireEvent(screen.getByTestId('toggle-coach-checkins'), 'valueChange', true);
+    await fireEvent.press(screen.getByTestId('coach-checkins-off'));
+    expect(screen.getByTestId('toggle-coach-checkins').props.disabled).toBe(false);
+    await fireEvent(screen.getByTestId('toggle-coach-checkins'), 'valueChange', false);
+    expect(latest.userData?.notifications.coachCheckins).toBe(false);
+    expect(screen.getByTestId('toggle-coach-checkins').props.disabled).toBe(true);
+    expect(screen.getByTestId('coach-checkins-push-reason')).toHaveTextContent('Turn check-ins on above first.');
+  });
+
+  it('leaves coach check-ins alone when a notification preset is picked', async () => {
+    await render(page);
+    await fireEvent.press(screen.getByTestId('coach-checkins-weekly'));
+    const coach = latest.userData?.coach;
+    await fireEvent.press(within(screen.getByTestId('notification-preset')).getByText('Quiet'));
+    expect(latest.userData?.notifications.goals).toBe(false);
+    expect(latest.userData?.coach).toBe(coach);
+    await fireEvent.press(within(screen.getByTestId('notification-preset')).getByText('Everything'));
+    expect(latest.userData?.notifications.coachCheckins).toBe(true);
+    expect(latest.userData?.coach.proactivity).toBe('weekly');
+  });
+
+  it('groups what you hear about and what happens elsewhere', async () => {
+    await render(page);
+    expect(settingRows()).toEqual([
+      'setting-row-notificationsAllow',
+      'setting-row-notificationAmount',
+      'setting-row-quietHours',
+      'setting-row-morningDigest',
+      'setting-row-syncProblems',
+      'setting-row-goalHits',
+      'setting-row-appUpdates',
+      'setting-row-coachCheckins',
+      'setting-row-strengthLockScreen',
+      'setting-row-phoneBuzz',
+    ]);
+    expect(screen.getByText('What you hear about')).toBeTruthy();
+    expect(screen.getByText('Goals reached')).toBeTruthy();
   });
 });

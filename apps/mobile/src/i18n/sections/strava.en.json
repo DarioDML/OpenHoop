@@ -1,10 +1,6 @@
 {
-  "network.strava.sends": "Sends: only an activity you choose to upload, when you tap Upload: its start and end, its type and name, the band's heart rate during it and its GPS route without the parts within 200 m of its start and end (unless you turn that off for that upload). Connecting also sends your own Strava app's client ID and secret and the sign-in tokens.",
-  "network.strava.to": "To: Strava (www.strava.com), under Strava's privacy policy, into your own Strava account. Nothing is sent in the background.",
   "strava.title": "Strava",
   "strava.intro": "Upload the activities you choose to your own Strava account. OpenHoop never reads anything from Strava and sends nothing until you tap Upload on an activity.",
-  "strava.networkOff": "Turn on Network features and Strava under Privacy first. Until then OpenHoop cannot reach Strava.",
-  "strava.openPrivacy": "Open Privacy",
   "strava.setupTitle": "Your own Strava app",
   "strava.setupBody": "Strava has no secure sign-in for apps without a server, so every OpenHoop user registers a free Strava app of their own. It takes a minute:",
   "strava.setupStep1": "1. Open strava.com/settings/api and create an app. Any name, category and website work.",

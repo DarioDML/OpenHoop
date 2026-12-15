@@ -5,9 +5,9 @@ import { useT } from '@/i18n/useT';
 import type { ThemePreference } from '@/lib/themePreference';
 import { AppText } from '@/ui/AppText';
 
-import { choice, SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
+import { choice, type SettingBindings, type SectionKit } from '../SettingRowView';
 
-export function GeneralSettings({ show }: { show: SettingFilter }) {
+export function useGeneralSettings(): SectionKit {
   const { t } = useT();
   const { settings, userData, updateSettings, updateUserData } = useAppData();
   const officialMode = userData.officialAppMode ?? 'only';
@@ -81,5 +81,5 @@ export function GeneralSettings({ show }: { show: SettingFilter }) {
     ),
   };
 
-  return <SettingsGroup section="general" show={show} bindings={bindings} />;
+  return { bindings };
 }

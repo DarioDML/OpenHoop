@@ -4,7 +4,7 @@ import { translate, type TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 import type { VitalRoute } from '@/ui/daily/metrics';
 import { withDay } from '@/ui/daily/useDayParam';
-import { SECTION_TITLE, SETTINGS, foldText, meaningfulWords, type SettingDescriptor } from '@/ui/settings/settingsIndex';
+import { SECTION_TITLE, SETTINGS, foldText, meaningfulWords, settingHref, type SettingDescriptor } from '@/ui/settings/settingsIndex';
 
 import { CATALOGUE, type MetricCategory } from './healthDerived';
 import { TERM_IDS, TERMS, termLine, termName, type TermId } from './terms';
@@ -29,6 +29,11 @@ type PlainPath =
   | '/brief'
   | '/stood-out'
   | '/help'
+  | '/help/answers'
+  | '/help/tours'
+  | '/help/levels'
+  | '/help/about'
+  | '/help/support'
   | '/notifications'
   | '/home/customize'
   | '/home/widgets'
@@ -52,6 +57,7 @@ type PlainPath =
   | '/band/configuration'
   | '/band/raw'
   | '/band/diagnostics'
+  | '/band/readings'
   | '/you'
   | '/you/edit'
   | '/you/achievements'
@@ -60,6 +66,10 @@ type PlainPath =
   | '/you/history'
   | '/you/set-aside'
   | '/you/copy'
+  | '/you/backup'
+  | '/you/export'
+  | '/you/privacy'
+  | '/you/connections'
   | '/coach'
   | '/settings/terms'
   | '/settings/donate-data'
@@ -89,9 +99,11 @@ export interface SearchEntry {
   sub?: string;
   href: Href;
   keywords: string[];
-  path: FindPath;
+  path: string;
   params?: Readonly<Record<string, string>>;
   takesDay: boolean;
+  /** The page to put a viewed day on, when the entry takes one. */
+  dayPath: FindPath | null;
   term?: TermId;
   catalogueId?: string;
   category?: MetricCategory;
@@ -106,7 +118,7 @@ interface Target {
   day: boolean;
 }
 
-type Area = 'today' | 'sleep' | 'training' | 'readiness' | 'health' | 'band' | 'you' | 'coach';
+type Area = 'today' | 'sleep' | 'training' | 'readiness' | 'health' | 'band' | 'you' | 'help' | 'coach';
 
 const AREA_LABEL: Readonly<Record<Area, TranslationKey>> = {
   today: 'tabs.today',
@@ -116,6 +128,7 @@ const AREA_LABEL: Readonly<Record<Area, TranslationKey>> = {
   health: 'tabs.health',
   band: 'bandPage.title',
   you: 'you.title',
+  help: 'set.section.help',
   coach: 'coach.title',
 };
 
@@ -143,6 +156,7 @@ function areaOf(path: FindPath): Area {
   if (path.startsWith('/training') || path.startsWith('/strength') || path.startsWith('/activity')) return 'training';
   if (path.startsWith('/health')) return 'health';
   if (path.startsWith('/band')) return 'band';
+  if (path.startsWith('/help')) return 'help';
   return 'you';
 }
 
@@ -197,7 +211,7 @@ const TERM_TARGET: Readonly<Record<TermId, Target>> = {
   awakeHr: on('/health/heart-rate'),
   vo2max: at('/health/vo2max'),
   bodyAge: at('/health/body-age'),
-  wearTime: on('/band'),
+  wearTime: on('/band/readings'),
   level: at('/you'),
   loadMaxHr: on('/training/target'),
   maxHrObserved: at('/you/edit'),
@@ -265,7 +279,12 @@ const PAGES: readonly PageSpec[] = [
   { id: 'month', label: 'plan.monthly.title', target: on('/week', { range: 'month' }), keywords: 'find.kw.month' },
   { id: 'brief', label: 'home.brief', target: at('/brief', { slot: 'morning' }), keywords: 'find.kw.brief' },
   { id: 'stoodOut', label: 'standOut.title', target: on('/stood-out'), keywords: 'find.kw.stoodOut' },
-  { id: 'help', label: 'help.title', target: at('/help'), keywords: 'find.kw.help' },
+  { id: 'help', label: 'set.section.help', target: at('/help'), keywords: 'find.kw.help' },
+  { id: 'helpAnswers', label: 'youHelp.answers', target: at('/help/answers'), keywords: 'find.kw.help' },
+  { id: 'helpTours', label: 'help.tours', target: at('/help/tours'), keywords: 'find.kw.help' },
+  { id: 'helpLevels', label: 'youHelp.levels', target: at('/help/levels'), keywords: 'youHelp.kw.levels' },
+  { id: 'about', label: 'set.about', target: at('/help/about'), keywords: 'set.kw.about' },
+  { id: 'support', label: 'set.support', target: at('/help/support'), keywords: 'set.kw.support' },
   { id: 'evening', label: 'home.evening', target: at('/brief', { slot: 'evening' }), keywords: 'find.kw.evening' },
   { id: 'notifications', label: 'home.notifications', target: at('/notifications'), keywords: 'find.kw.notifications' },
   { id: 'health', label: 'tabs.health', target: on('/health'), keywords: 'find.kw.health' },
@@ -288,11 +307,16 @@ const PAGES: readonly PageSpec[] = [
   { id: 'bandConfiguration', label: 'bandConfig.configTitle', target: at('/band/configuration'), keywords: 'find.kw.bandConfiguration' },
   { id: 'bandRaw', label: 'bandPage.raw.title', target: at('/band/raw'), keywords: 'find.kw.bandRaw' },
   { id: 'bandDiagnostics', label: 'bandPage.diag.title', target: at('/band/diagnostics'), keywords: 'find.kw.bandDiagnostics' },
+  { id: 'bandReadings', label: 'youHelp.page.bandReadings', target: at('/band/readings'), keywords: 'youHelp.kw.bandReadings' },
   { id: 'you', label: 'you.title', target: at('/you'), keywords: 'find.kw.you' },
   { id: 'youEdit', label: 'profile.edit', target: at('/you/edit'), keywords: 'find.kw.youEdit' },
   { id: 'achievements', label: 'profile.achievements', target: at('/you/achievements'), keywords: 'find.kw.achievements' },
   { id: 'accuracy', label: 'aboutx.accuracy.title', target: at('/you/accuracy'), keywords: 'find.kw.accuracy' },
   { id: 'data', label: 'set.importExport', target: at('/you/data'), keywords: 'find.kw.data' },
+  { id: 'backup', label: 'set.section.backup', target: at('/you/backup'), keywords: 'set.kw.backup' },
+  { id: 'export', label: 'set.exportData', target: at('/you/export'), keywords: 'set.kw.importExport' },
+  { id: 'privacy', label: 'set.section.privacy', target: at('/you/privacy'), keywords: 'set.kw.network' },
+  { id: 'connections', label: 'set.section.connections', target: at('/you/connections'), keywords: 'set.kw.healthConnect' },
   { id: 'history', label: 'history.title', target: at('/you/history'), keywords: 'find.kw.history' },
   { id: 'coach', label: 'coach.title', target: at('/coach'), keywords: 'find.kw.coach' },
   { id: 'glossary', label: 'terms.title', target: at('/settings/terms'), keywords: 'find.kw.glossary' },
@@ -321,9 +345,9 @@ export function termHref(term: TermId, day: string | null): Href {
 }
 
 export function entryHref(entry: SearchEntry, day: string | null): Href {
-  if (!entry.takesDay || day === null) return entry.href;
-  if (isVitalRoute(entry.path)) return withDay(entry.path, day);
-  return { pathname: entry.path, params: { ...entry.params, day } };
+  if (entry.dayPath === null || day === null) return entry.href;
+  if (isVitalRoute(entry.dayPath)) return withDay(entry.dayPath, day);
+  return { pathname: entry.dayPath, params: { ...entry.params, day } };
 }
 
 function otherLanguage(language: Language): Language {
@@ -353,6 +377,7 @@ function metricEntry(term: TermId, t: TFunction, other: Language): EntryFields {
     path: target.path,
     params: target.params,
     takesDay: target.day,
+    dayPath: target.day ? target.path : null,
     term,
     catalogueId: catalogue?.id,
     category: catalogue?.category,
@@ -376,40 +401,24 @@ function pageEntry(page: PageSpec, t: TFunction, other: Language): EntryFields {
     path: target.path,
     params: target.params,
     takesDay: target.day,
+    dayPath: target.day ? target.path : null,
     catalogueId: page.catalogueId,
     category,
   };
 }
 
-const SETTING_PATHS: ReadonlySet<string> = new Set<FindPath>([
-  '/home/customize',
-  '/home/widgets',
-  '/week',
-  '/you/edit',
-  '/you/achievements',
-  '/you/accuracy',
-  '/you/data',
-  '/you/history',
-  '/you/set-aside',
-  '/you/copy',
-  '/strength',
-  '/journal',
-  '/band',
-  '/band/configuration',
-  '/band/raw',
-  '/band/diagnostics',
-  '/settings/terms',
-  '/settings/donate-data',
-  '/settings/strava',
-  '/settings/stealth',
-  '/coach/settings',
-  '/coach/memory',
-  '/coach/check-in',
-  '/coach/history',
-]);
+/** Settings shown under another name on their page; the old name stays a keyword in both languages. */
+const SETTING_RENAMED: Readonly<Partial<Record<string, { label: TranslationKey; keywords: readonly TranslationKey[] }>>> = {
+  glossary: { label: 'youHelp.words', keywords: ['youHelp.kw.words'] },
+  calculation: { label: 'youHelp.calc', keywords: ['youHelp.kw.calc'] },
+};
 
-function isFindPath(path: string): path is FindPath {
-  return SETTING_PATHS.has(path);
+const DAY_SETTING_PATHS: readonly FindPath[] = ['/week', '/band'];
+
+function stringParams(params: object | undefined): Record<string, string> | undefined {
+  if (params === undefined) return undefined;
+  const kept = Object.entries(params).filter((pair): pair is [string, string] => typeof pair[1] === 'string');
+  return kept.length === 0 ? undefined : Object.fromEntries(kept);
 }
 
 function queryParams(query: string): Record<string, string> {
@@ -421,36 +430,32 @@ function queryParams(query: string): Record<string, string> {
   );
 }
 
-function settingTarget(setting: SettingDescriptor, label: string): { href: Href; path: FindPath; params?: Readonly<Record<string, string>>; takesDay: boolean } {
-  const href = setting.href;
+function hrefParts(href: Href): { path: string; params?: Readonly<Record<string, string>> } {
   if (typeof href === 'string') {
-    const [path, query] = href.split('?');
-    if (path !== undefined && isFindPath(path)) {
-      const params = query === undefined ? undefined : queryParams(query);
-      return { href, path, params, takesDay: path === '/week' || path === '/band' };
-    }
+    const [path = href, query] = href.split('?');
+    return { path, params: query === undefined ? undefined : queryParams(query) };
   }
-  const params = { q: label };
-  return { href: { pathname: '/you', params }, path: '/you', params, takesDay: false };
+  return { path: href.pathname, params: stringParams(href.params) };
 }
 
 function settingEntry(setting: SettingDescriptor, t: TFunction, other: Language): EntryFields {
-  const label = t(setting.label);
-  const target = settingTarget(setting, label);
+  const renamed = SETTING_RENAMED[setting.id];
+  const label = t(renamed?.label ?? setting.label);
+  const href = settingHref(setting);
+  const { path, params } = hrefParts(href);
+  const dayPath = DAY_SETTING_PATHS.find((day) => day === path) ?? null;
+  const names = renamed === undefined ? [translate(other, setting.label)] : [translate(other, renamed.label), ...bothLanguages(setting.label, t, other), ...renamed.keywords.flatMap((key) => bothLanguages(key, t, other))];
   return {
     id: `setting-${setting.id}`,
     kind: 'setting',
     label,
-    sub: `${t('you.title')} › ${t(SECTION_TITLE[setting.section])}`,
-    href: target.href,
-    keywords: [
-      translate(other, setting.label),
-      ...(setting.sub === undefined ? [] : bothLanguages(setting.sub, t, other)),
-      ...setting.keywords.flatMap((key) => bothLanguages(key, t, other)),
-    ],
-    path: target.path,
-    params: target.params,
-    takesDay: target.takesDay,
+    sub: subUnlessLabel(t(SECTION_TITLE[setting.section]), label),
+    href,
+    keywords: [...names, ...(setting.sub === undefined ? [] : bothLanguages(setting.sub, t, other)), ...setting.keywords.flatMap((key) => bothLanguages(key, t, other))],
+    path,
+    params,
+    takesDay: dayPath !== null,
+    dayPath,
   };
 }
 
@@ -467,6 +472,7 @@ function termEntry(term: TermId, t: TFunction, other: Language): EntryFields {
     path: '/settings/terms',
     params,
     takesDay: false,
+    dayPath: null,
     term,
   };
 }

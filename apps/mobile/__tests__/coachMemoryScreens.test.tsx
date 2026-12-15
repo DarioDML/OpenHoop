@@ -268,6 +268,7 @@ describe('coach settings', () => {
 
   it('offers just the numbers with a sample answer', async () => {
     const { updateUserData } = await settings();
+    await fireEvent.press(screen.getByTestId('coach-settings-tone'));
     expect(screen.getByText('Values and targets only. No advice in words, no encouragement.')).toBeTruthy();
     expect(screen.getByTestId('coach-tone-numbers-example')).toHaveTextContent('Readiness 70%. HRV 60 ms, usual 50–65. Easy day 1 of 3: Load 10–20. Bed 22:30.');
     expect(screen.getByTestId('coach-tone-numbers').props.accessibilityLabel).toContain('Example: Readiness 70%');
@@ -277,13 +278,17 @@ describe('coach settings', () => {
 
   it('keeps naming the service and the models, and greys out the on-device model', async () => {
     await settings();
+    await fireEvent.press(screen.getByTestId('coach-settings-key'));
     expect(screen.getByText('Anthropic, billed to you. Only the data you allow below is sent.')).toBeTruthy();
-    for (const name of ['Sonnet 5.5', 'Opus 5.5', 'Haiku 5.5']) expect(screen.getByText(name)).toBeTruthy();
     expect(screen.getByTestId('coach-source-device').props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByTestId('coach-settings-model'));
+    for (const name of ['Sonnet 5.5', 'Opus 5.5', 'Haiku 5.5']) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('coach-model-claude-haiku-5-5')).toBeTruthy();
   });
 
   it('hides the key field behind Replace once a key is saved', async () => {
     const { keys } = await settings();
+    await fireEvent.press(screen.getByTestId('coach-settings-key'));
     expect(screen.queryByTestId('coach-key-input')).toBeNull();
     await fireEvent.press(screen.getByTestId('coach-key-replace'));
     await fireEvent.press(screen.getByTestId('coach-key-cancel'));

@@ -325,8 +325,6 @@
   "sleepDay.woke": "Wakker",
   "sleepDay.outOfBed": "Uit bed",
   "sleepDay.nightVitals": "Nachtwaarden",
-  "sleepDay.alarmLine": "Wekker {time} · {mode}",
-  "sleepDay.alarmOff": "Wekker uit",
   "sleepDay.editHint": "Tijden, dutjes, verwijderde slaap",
   "sleepDay.noNight": "Geen nacht opgenomen voor {day}. Draag de band in bed, of voeg de nacht zelf toe onder Slaap bewerken.",
 

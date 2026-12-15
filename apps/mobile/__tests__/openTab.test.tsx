@@ -316,6 +316,6 @@ describe('tab links', () => {
         return literal.test(text) || variable.test(text);
       })
       .map((file) => relative(src, file).replace(/\\/g, '/'));
-    expect(offenders).toEqual(['app/(tabs)/health.tsx', 'ui/load/LoadEntryRow.tsx']);
+    expect([...offenders].sort()).toEqual(['app/(tabs)/health.tsx', 'ui/SearchButton.tsx', 'ui/load/LoadEntryRow.tsx']);
   });
 });

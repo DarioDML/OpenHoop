@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import { initialOf } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 
 import { AppText } from './AppText';
@@ -11,19 +10,6 @@ import { Icon, type IconName } from './Icon';
 import { useLayout } from './layout';
 import { radius, useTheme } from './theme';
 import { goBack } from './TopBar';
-
-function BatteryGlyph({ percent }: { percent: number }) {
-  const { colors } = useTheme();
-  const fill = Math.max(0, Math.min(100, percent)) / 100;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <View style={{ width: 19, height: 11, borderRadius: 3, borderWidth: 1.5, borderColor: colors.textMuted, padding: 1.5 }}>
-        <View style={{ width: `${fill * 100}%`, height: '100%', borderRadius: 1, backgroundColor: percent <= 15 ? colors.negative : colors.text }} />
-      </View>
-      <View style={{ width: 2, height: 4, marginLeft: 1, borderRadius: 1, backgroundColor: colors.textMuted }} />
-    </View>
-  );
-}
 
 export function BatteryChip() {
   const { colors } = useTheme();
@@ -40,17 +26,13 @@ export function BatteryChip() {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => router.push('/band')}
-      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-      style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: narrow ? 4 : 6, minHeight: 44 }}>
-      {percent === null ? (
-        <Icon name="band" color={colors.textMuted} size={18} />
-      ) : (
-        <>
-          <AppText variant="label" numeric muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="battery-percent" style={{ fontWeight: '600' }}>
-            {percent}%
-          </AppText>
-          <BatteryGlyph percent={percent} />
-        </>
+      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+      style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: narrow ? 4 : 6, minHeight: 36, paddingHorizontal: narrow ? 8 : 10, borderRadius: radius.pill, backgroundColor: colors.surface3 }}>
+      <Icon name="band" color={percent !== null && percent <= 15 ? colors.negative : colors.textMuted} size={16} />
+      {percent === null ? null : (
+        <AppText variant="label" numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="battery-percent" style={{ fontWeight: '600' }}>
+          {percent}%
+        </AppText>
       )}
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: connectionColor }} />
     </Pressable>
@@ -60,8 +42,6 @@ export function BatteryChip() {
 export function HeaderAvatar() {
   const { colors } = useTheme();
   const { t } = useT();
-  const { userData } = useAppData();
-  const initial = initialOf(userData.name);
   return (
     <Pressable
       testID="avatar"
@@ -70,13 +50,7 @@ export function HeaderAvatar() {
       onPress={() => router.push('/you')}
       hitSlop={4}
       style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
-      {initial !== null ? (
-        <AppText variant="bodyStrong" testID="avatar-initial">
-          {initial}
-        </AppText>
-      ) : (
-        <Icon name="user" color={colors.textMuted} size={20} />
-      )}
+      <Icon name="gear" color={colors.text} size={20} />
     </Pressable>
   );
 }

@@ -1,132 +1,122 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
+import { isIos } from '@/lib/platform';
+import { featureEnabled, NETWORK_FEATURES } from '@/net/features';
+import { useStrava } from '@/strava/context';
 import { AppHeader } from '@/ui/AppHeader';
-import { AppText } from '@/ui/AppText';
-import { Button } from '@/ui/controls';
-import { latestShareHref } from '@/ui/daily/shareTarget';
-import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
+import { dayMonth, localDayOf } from '@/ui/backup/format';
+import { bandPaired } from '@/ui/band/missing';
+import { ListGroup, ListRow } from '@/ui/ListGroup';
+import { presetOf } from '@/ui/manage/notificationPresets';
+import { useNotificationSwitch } from '@/ui/manage/notificationSwitch';
 import { tile } from '@/ui/manage/tiles';
 import { NoticeCard } from '@/ui/NoticeCard';
 import { Screen } from '@/ui/Screen';
-import { SearchField } from '@/ui/SearchField';
-import { ProfileCard } from '@/ui/settings/ProfileCard';
-import { useProfileStats } from '@/ui/settings/profileStats';
-import { AboutSettings, type AboutSheet } from '@/ui/settings/sections/AboutSettings';
-import { AccuracySettings } from '@/ui/settings/sections/AccuracySettings';
-import { CoachSettings } from '@/ui/settings/sections/CoachSettings';
-import { ConnectionSettings } from '@/ui/settings/sections/ConnectionSettings';
-import { GeneralSettings } from '@/ui/settings/sections/GeneralSettings';
-import { NotificationSettings } from '@/ui/settings/sections/NotificationSettings';
-import { PrivacySettings } from '@/ui/settings/sections/PrivacySettings';
-import { ProfileSettings } from '@/ui/settings/sections/ProfileSettings';
-import { TodaySettings } from '@/ui/settings/sections/TodaySettings';
-import type { SettingFilter } from '@/ui/settings/SettingRowView';
-import { SEARCH_ONLY, SECTION_TITLE, SETTING_SECTIONS, searchSettings, type SettingSection } from '@/ui/settings/settingsIndex';
+import { SearchButton } from '@/ui/SearchButton';
+import { ProfileMenuRow } from '@/ui/settings/ProfileCard';
+import { SECTION_PAGE, sectionFromParam } from '@/ui/settings/settingsIndex';
+import { stravaStatus } from '@/ui/strava/status';
 import { useTheme } from '@/ui/theme';
 
 const MAX_QUERY = 80;
 
-function sectionOf(value: string | string[] | undefined): SettingSection | null {
-  if (typeof value !== 'string') return null;
-  return SETTING_SECTIONS.find((section) => section === value) ?? null;
+function one(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined;
 }
 
-function sheetOf(value: string | string[] | undefined): AboutSheet | null {
-  return value === 'about' || value === 'support' ? value : null;
+export function legacyYouHref(params: { section?: string | string[]; q?: string | string[]; open?: string | string[] }): Href | null {
+  const query = one(params.q)?.trim().slice(0, MAX_QUERY);
+  if (query !== undefined && query !== '') return { pathname: '/find', params: { q: query } };
+  const open = one(params.open);
+  if (open === 'about') return '/help/about';
+  if (open === 'support') return '/help/support';
+  const section = sectionFromParam(params.section);
+  return section === null ? null : SECTION_PAGE[section];
 }
 
-function HelpEntry() {
+function useMenuLines() {
+  const { t, language } = useT();
+  const { device, settings, userData, healthConnect, backup } = useAppData();
+  const strava = useStrava();
+  const notifications = useNotificationSwitch();
+  const live = device.connection === 'connected' || device.connection === 'syncing';
+  const percent = device.batteryPercent;
+  const band = !bandPaired(device)
+    ? t('you.menu.band.none')
+    : live
+      ? percent === null
+        ? t('you.menu.band.connectedNoBattery')
+        : t('you.menu.band.connected', { percent })
+      : percent === null
+        ? t('you.menu.band.awayNoBattery')
+        : t('you.menu.band.away', { percent });
+  const display = t('you.menu.displaySub', {
+    units: t(`appSettings.units.${settings.units}`),
+    language: t(`settings.lang.${settings.language}`),
+    theme: t(`appSettings.theme.${userData.theme}`),
+  });
+  const prefs = userData.notifications;
+  const preset = presetOf(prefs);
+  const notify = notifications.enabled
+    ? t('you.menu.notifications.on', { amount: t(`appSettings.preset.${preset ?? 'custom'}`), from: prefs.quietStart, until: prefs.quietEnd })
+    : t('you.menu.notifications.off');
+  const { state, availability } = healthConnect;
+  const storeMissing = availability === 'unsupported' || availability === 'not-entitled';
+  const storeOn = Object.values(state.export).some(Boolean) || Object.values(state.import).some(Boolean);
+  const stravaOn = stravaStatus(strava.state, featureEnabled(userData.network, 'strava')) === 'connected';
+  const connections = t('you.menu.connectionsSub', {
+    store: t(isIos() ? 'set.appleHealth' : 'set.healthConnect'),
+    storeState: t(storeMissing ? 'you.menu.state.notHere' : storeOn ? 'you.menu.state.on' : 'you.menu.state.off'),
+    stravaState: t(stravaOn ? 'you.menu.state.connected' : 'you.menu.state.off'),
+  });
+  const coach = !userData.coach.enabled ? t('you.menu.coach.off') : featureEnabled(userData.network, 'coach') ? t('you.menu.coach.ready') : t('you.menu.coach.offline');
+  const allowed = NETWORK_FEATURES.filter((feature) => featureEnabled(userData.network, feature)).length;
+  const privacy = !userData.network.enabled
+    ? t('you.menu.privacy.local')
+    : allowed === 0
+      ? t('you.menu.privacy.none')
+      : allowed === 1
+        ? t('you.menu.privacy.one')
+        : t('you.menu.privacy.many', { count: allowed });
+  const copy = backup.lastCopy === null ? t('you.menu.backup.none') : t('you.menu.backup.copy', { date: dayMonth(localDayOf(backup.lastCopy.madeAt), language) });
+  return { band, display, notify, connections, coach, privacy, copy };
+}
+
+function YouMenu() {
   const { t } = useT();
   const { colors } = useTheme();
+  const lines = useMenuLines();
   return (
-    <ListGroup>
-      <ListRow icon={tile(colors, 'help')} title={t('help.row')} subtitle={t('help.rowSub')} href="/help" testID="you-help" />
-    </ListGroup>
-  );
-}
-
-function Shortcuts() {
-  const { t } = useT();
-  const { colors } = useTheme();
-  const { days, activities } = useAppData();
-  const shareHref = latestShareHref(days, activities);
-  return (
-    <>
-      <CapHeader title={t('more.tools')} />
+    <Screen header={<AppHeader title={t('you.menu.title')} back />} tint="neutral" testID="you">
+      <NoticeCard />
+      <SearchButton label={t('you.menu.search')} testID="settings-search" />
       <ListGroup>
-        <ListRow icon={tile(colors, 'alarm', 'purple')} title={t('more.sleepPlanner')} href="/sleep/tonight" testID="you-sleep-planner" />
-        <ListRow icon={tile(colors, 'report', 'plain')} title={t('more.reports')} href="/week" testID="you-reports" />
-        <ListRow
-          testID="community-share"
-          icon={tile(colors, 'share')}
-          title={t('community.shareActivity')}
-          subtitle={shareHref === null ? t('community.noActivity') : t('community.shareActivityBody')}
-          href={shareHref ?? undefined}
-        />
-        <ListRow testID="community-report" icon={tile(colors, 'file')} title={t('community.shareReport')} subtitle={t('community.reportBody')} href="/week" />
+        <ProfileMenuRow />
+        <ListRow icon={tile(colors, 'trophy', 'gold')} title={t('set.section.progress')} subtitle={t('you.menu.progressSub')} href="/you/progress" testID="you-row-progress" />
       </ListGroup>
-    </>
+      <ListGroup>
+        <ListRow icon={tile(colors, 'band', 'info')} title={t('set.section.band')} subtitle={lines.band} href="/band" testID="you-row-band" />
+        <ListRow icon={tile(colors, 'sun', 'plain')} title={t('set.section.display')} subtitle={lines.display} href="/you/display" testID="you-row-display" />
+        <ListRow icon={tile(colors, 'bell', 'warning')} title={t('set.section.notifications')} subtitle={lines.notify} href="/you/notifications" testID="you-row-notifications" />
+        <ListRow icon={tile(colors, 'link', 'positive')} title={t('set.section.connections')} subtitle={lines.connections} href="/you/connections" testID="you-row-connections" />
+        <ListRow icon={tile(colors, 'coach', 'purple')} title={t('set.section.coach')} subtitle={lines.coach} href="/coach/settings" testID="you-row-coach" />
+      </ListGroup>
+      <ListGroup>
+        <ListRow icon={tile(colors, 'shield', 'positive')} title={t('set.section.privacy')} subtitle={lines.privacy} href="/you/privacy" testID="you-row-privacy" />
+        <ListRow icon={tile(colors, 'layers', 'info')} title={t('set.section.backup')} subtitle={lines.copy} href="/you/backup" testID="you-row-backup" />
+        <ListRow icon={tile(colors, 'help')} title={t('set.section.help')} subtitle={t('you.menu.helpSub')} href="/help" testID="you-help" />
+      </ListGroup>
+      <ListGroup>
+        <ListRow icon={tile(colors, 'code')} title={t('set.section.developer')} subtitle={t('you.menu.developerSub')} href="/you/developer" testID="you-row-developer" />
+      </ListGroup>
+    </Screen>
   );
 }
 
 export default function YouScreen() {
-  const { t } = useT();
   const params = useLocalSearchParams<{ section?: string; q?: string; open?: string }>();
-  const [query, setQuery] = useState(typeof params.q === 'string' ? params.q.slice(0, MAX_QUERY) : '');
-  const [focus, setFocus] = useState<SettingSection | null>(sectionOf(params.section));
-  const [linkedSection, setLinkedSection] = useState(params.section);
-  if (params.section !== linkedSection) {
-    setLinkedSection(params.section);
-    setFocus(sectionOf(params.section));
-  }
-  const profileStats = useProfileStats();
-  const trimmed = query.trim();
-  const matches = useMemo(() => (trimmed === '' ? null : new Set(searchSettings(trimmed, t).map((setting) => setting.id))), [trimmed, t]);
-  const show: SettingFilter =
-    matches !== null
-      ? (setting) => matches.has(setting.id)
-      : focus !== null
-        ? (setting) => setting.section === focus && !SEARCH_ONLY.has(setting.id)
-        : (setting) => !SEARCH_ONLY.has(setting.id);
-  const browsing = matches === null && focus === null;
-
-  return (
-    <Screen header={<AppHeader title={focus === null ? t('you.title') : t(SECTION_TITLE[focus])} back />} tint="neutral" testID="you">
-      <NoticeCard />
-      <SearchField value={query} onChangeText={(text) => setQuery(text.slice(0, MAX_QUERY))} label={t('set.search')} testID="settings-search" />
-      {browsing ? <ProfileCard stats={profileStats} /> : null}
-      {browsing ? <HelpEntry /> : null}
-      {focus !== null && matches === null ? (
-        <Button label={t('set.showAll')} variant="soft" compact onPress={() => setFocus(null)} testID="settings-show-all" />
-      ) : null}
-      {matches !== null && matches.size === 0 ? (
-        <AppText variant="body" muted testID="settings-no-match">
-          {t('set.noMatch')}
-        </AppText>
-      ) : null}
-      <GeneralSettings show={show} />
-      <NotificationSettings show={show} />
-      <TodaySettings show={show} />
-      <ProfileSettings show={show} level={profileStats.level} />
-      <PrivacySettings show={show} />
-      <ConnectionSettings show={show} />
-      <AccuracySettings show={show} />
-      <CoachSettings show={show} />
-      <AboutSettings show={show} opened={sheetOf(params.open)} />
-      {matches !== null ? (
-        <ListGroup>
-          <ListRow
-            title={t('set.searchTerms', { query: trimmed })}
-            subtitle={t('set.searchTerms.sub')}
-            href={{ pathname: '/settings/terms', params: { q: trimmed } }}
-            testID="settings-search-terms"
-          />
-        </ListGroup>
-      ) : null}
-      {browsing ? <Shortcuts /> : null}
-    </Screen>
-  );
+  const moved = legacyYouHref(params);
+  return moved === null ? <YouMenu /> : <Redirect href={moved} />;
 }

@@ -263,7 +263,7 @@ export default function BodyCompositionScreen() {
           icon={{ icon: 'scale', color: colors.textSoft, background: colors.surfaceAlt }}
           title={t('health.bodyComposition.source.title')}
           subtitle={sourceText}
-          href={storeUsable ? { pathname: '/you', params: { section: 'connections' } } : undefined}
+          href={storeUsable ? '/you/health-store' : undefined}
         />
         <ListRow
           testID="body-goal"

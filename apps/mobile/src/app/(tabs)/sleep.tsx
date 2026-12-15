@@ -8,6 +8,7 @@ import { useT } from '@/i18n/useT';
 import { HeaderButton } from '@/ui/AppHeader';
 import { Page } from '@/ui/daily/bits';
 import { useExplain } from '@/ui/explain/ExplainProvider';
+import { GuideTarget } from '@/ui/guide/GuideProvider';
 import { RangeBar } from '@/ui/range/RangeBar';
 import { useRangeParam } from '@/ui/range/useRangeParam';
 import { SleepDayHero, SleepDayView, SleepEditRow, SleepTonightCard, sleepScoreTarget } from '@/ui/sleep/SleepDayView';
@@ -57,6 +58,9 @@ function SleepScreenContent() {
       right={about}
       hero={
         <View style={{ gap: spacing.lg }}>
+          <GuideTarget id="night.tonight">
+            <SleepTonightCard days={days} index={days.length - 1} />
+          </GuideTarget>
           <RangeBar {...SLEEP_RANGES} />
           {isDay && day !== undefined ? <SleepDayHero day={day} index={index} /> : null}
         </View>
@@ -74,7 +78,6 @@ function SleepScreenContent() {
             body={days.length === 0 ? t('empty.body') : t('sleepDay.noNight', { day: formatLongDay(view.day, language) })}
             testID="sleep-day-none"
           />
-          <SleepTonightCard days={days} index={days.length - 1} />
           <SleepEditRow day={view.day} />
         </>
       )}

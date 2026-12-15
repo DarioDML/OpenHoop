@@ -15,14 +15,14 @@ import { useT } from '@/i18n/useT';
 import { formatNumber, todayIso } from '@/lib/format';
 import { displayLoadThreshold } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
-import { Chip, type ChipTone } from '@/ui/Chip';
+import type { ChipTone } from '@/ui/Chip';
+import { latestShareHref } from '@/ui/daily/shareTarget';
 import { MetricName } from '@/ui/explain/MetricName';
-import { HexBadge } from '@/ui/HexBadge';
 import { Icon, type IconName } from '@/ui/Icon';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { lookBackRow, rowSubtitle } from '@/ui/lookBack/rowState';
+import { tile } from '@/ui/manage/tiles';
 import { Num } from '@/ui/Num';
-import { Section } from '@/ui/Section';
 import { GridTile, StatGrid } from '@/ui/StatGrid';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
@@ -46,11 +46,36 @@ function bodyAgeValue(summary: BodyAgeSummary, language: Language): string | nul
   return summary.kind === 'value' ? formatNumber(summary.value, 1, language) : null;
 }
 
-export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileStats }) {
+export function ProfileMenuRow() {
+  const { userData } = useAppData();
+  const { t } = useT();
+  const { colors } = useTheme();
+  const initial = initialOf(userData.name);
+  return (
+    <ListRow
+      title={userData.name ?? t('profile.noName')}
+      subtitle={t('you.menu.profileSub')}
+      href="/you/edit"
+      leading={
+        <View style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
+          {initial ? (
+            <AppText variant="bodyStrong" testID="profile-initial">
+              {initial}
+            </AppText>
+          ) : (
+            <Icon name="user" color={colors.textSoft} size={22} />
+          )}
+        </View>
+      }
+      testID="profile-edit"
+    />
+  );
+}
+
+export function ProgressContent({ stats: { stats, level, runs } }: { stats: ProfileStats }) {
   const { days, userData, profile, device, labResults, strength, activities, vendorData, healthConnect } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
-  const initial = initialOf(userData.name);
   const bodyAge = bodyAgeSummary(days, labResults, profile, strength.sessions, activities, todayIso(new Date(Date.now())));
   const fmt = (v: number): string => formatNumber(v, 0, language);
   const since = stats.memberSince ? t('profile.since', { month: formatMonthYear(stats.memberSince, language) }) : null;
@@ -61,6 +86,7 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
   const storyDays = useMemo(() => mergeStoryDays({ days, activities, strength: strength.sessions, vendor: vendorData, hcSteps }), [days, activities, strength.sessions, vendorData, hcSteps]);
   const lookBack = lookBackRow(storyDays, todayIso(new Date(Date.now())), userData.yearStory);
   const lookBackSubtitle = rowSubtitle(t, language, lookBack);
+  const shareHref = latestShareHref(days, activities);
 
   const streakRow = (icon: IconName, color: string, label: string, value: number, testID: string) => (
     <ListRow
@@ -78,33 +104,6 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
 
   return (
     <View style={{ gap: spacing.md }} testID="profile-card">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
-        <View style={{ width: 72, height: 72, borderRadius: radius.pill, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
-          {initial ? (
-            <AppText variant="h2" testID="profile-initial">
-              {initial}
-            </AppText>
-          ) : (
-            <Icon name="user" color={colors.textSoft} size={32} />
-          )}
-        </View>
-        <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
-          <AppText variant="title" testID="profile-name">
-            {userData.name ?? t('profile.noName')}
-          </AppText>
-          {subtitle !== '' ? (
-            <AppText variant="label" soft testID="profile-since">
-              {subtitle}
-            </AppText>
-          ) : null}
-        </View>
-        <HexBadge earned accessibilityLabel={t('profile.level.label', { level: level.level })} testID="profile-level-badge">
-          <Num size={22} color={colors.gold}>
-            {String(level.level)}
-          </Num>
-        </HexBadge>
-      </View>
-
       <StatGrid>
         <GridTile
           label={t('profile.bodyAge.title')}
@@ -127,13 +126,6 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
 
       <ListGroup>
         <ListRow
-          title={t('profile.edit')}
-          subtitle={t('set.editProfile.sub')}
-          href="/you/edit"
-          icon={{ icon: 'edit', color: colors.text, background: colors.surfaceAlt }}
-          testID="profile-edit"
-        />
-        <ListRow
           title={t('profile.achievements')}
           subtitle={t('profile.achievementsUnlocked', { unlocked: level.unlocked, total: level.total })}
           href="/you/achievements"
@@ -146,6 +138,30 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
           href="/you/looking-back"
           icon={{ icon: 'report', color: colors.info, background: colors.infoSoft }}
           testID="profile-looking-back"
+        />
+      </ListGroup>
+
+      <CapHeader title={t('you.progress.reports')} />
+      <ListGroup>
+        <ListRow icon={tile(colors, 'report', 'plain')} title={t('more.reports')} subtitle={t('you.progress.weekSub')} href={{ pathname: '/week', params: { range: 'week' } }} testID="you-reports" />
+        <ListRow icon={tile(colors, 'calendar', 'plain')} title={t('plan.monthly.title')} subtitle={t('you.progress.monthSub')} href={{ pathname: '/week', params: { range: 'month' } }} testID="you-month-report" />
+        <ListRow
+          testID="community-share"
+          icon={tile(colors, 'share')}
+          title={t('community.shareActivity')}
+          subtitle={shareHref === null ? t('community.noActivity') : t('community.shareActivityBody')}
+          href={shareHref ?? undefined}
+        />
+        <ListRow testID="community-report" icon={tile(colors, 'file')} title={t('community.shareReport')} subtitle={t('community.reportBody')} href="/week" />
+      </ListGroup>
+
+      <CapHeader title={t('profile.goals')} />
+      <ListGroup>
+        <ListRow
+          title={userData.goals.length === 0 ? t('profile.noGoals') : userData.goals.map((goal) => t(`profile.goal.${goal}`)).join(', ')}
+          subtitle={t('you.progress.goalsHint')}
+          href="/you/edit"
+          testID={userData.goals.length === 0 ? 'profile-no-goals' : 'profile-goals'}
         />
       </ListGroup>
 
@@ -176,20 +192,11 @@ export function ProfileCard({ stats: { stats, level, runs } }: { stats: ProfileS
       <AppText variant="caption" muted>
         {t(countKey(stats.daysTracked, 'profile.lifetimeNoteOne', 'profile.lifetimeNote'), { days: stats.daysTracked })}
       </AppText>
-
-      <Section title={t('profile.goals')}>
-        {userData.goals.length === 0 ? (
-          <AppText variant="body" muted testID="profile-no-goals">
-            {t('profile.noGoals')}
-          </AppText>
-        ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {userData.goals.map((goal) => (
-              <Chip key={goal} tone="info" label={t(`profile.goal.${goal}`)} />
-            ))}
-          </View>
-        )}
-      </Section>
+      {subtitle !== '' ? (
+        <AppText variant="caption" muted testID="profile-since">
+          {subtitle}
+        </AppText>
+      ) : null}
     </View>
   );
 }

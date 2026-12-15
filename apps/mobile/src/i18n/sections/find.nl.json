@@ -1,9 +1,7 @@
 {
   "find.title": "Zoeken",
   "find.hint": "Waarde of instelling…",
-  "find.group.metrics": "Waarden en pagina’s",
   "find.group.settings": "Instellingen",
-  "find.group.terms": "Begrippen",
   "find.noMatch": "Niets gevonden voor “{query}”.",
   "find.more": "Meer",
   "find.allSettings": "Alle instellingen",

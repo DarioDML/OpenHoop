@@ -29,6 +29,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import CoachCheckInScreen from '@/app/coach/check-in';
+import CoachAccessScreen from '@/app/coach/access';
 import CoachScreen from '@/app/coach/index';
 import CoachSettingsScreen from '@/app/coach/settings';
 
@@ -56,6 +57,7 @@ describe('coach settings', () => {
     const { controller } = makeController();
     await controller.load();
     await render(withCoach(<CoachSettingsScreen />, controller, { userData: userData(), updateUserData }));
+    await fireEvent.press(screen.getByTestId('coach-settings-key'));
     expect(screen.getByTestId('coach-source-device').props.accessibilityState).toMatchObject({ selected: false, disabled: true });
     expect(screen.getByText(/no language model runs well enough on a phone/)).toBeTruthy();
     expect(screen.getByTestId('coach-source-key').props.accessibilityState.selected).toBe(true);
@@ -67,8 +69,10 @@ describe('coach settings', () => {
     const updateUserData = jest.fn(async () => true);
     const { controller } = makeController();
     await render(withCoach(<CoachSettingsScreen />, controller, { userData: userData(), updateUserData }));
+    await fireEvent.press(screen.getByTestId('coach-settings-tone'));
     await fireEvent.press(screen.getByTestId('coach-tone-direct'));
     expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...defaultCoachPrefs(), tone: 'direct' } });
+    await fireEvent.press(screen.getByTestId('coach-settings-checkins'));
     await fireEvent.press(screen.getByTestId('coach-proactivity-weekly'));
     expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...defaultCoachPrefs(), proactivity: 'weekly', checkIns: true } });
     expect(screen.getByTestId('coach-proactivity-body')).toHaveTextContent(/only answers when you ask/);
@@ -83,7 +87,7 @@ describe('coach settings', () => {
     await controller.load();
     const journal = { [today]: { alcohol: 2 } };
     const coach = { ...defaultCoachPrefs(), memory: false, access: { scores: false, journal: true, sensors: true, event: false } };
-    await render(withCoach(<CoachSettingsScreen />, controller, { userData: userData(coach, { journal }), updateUserData }));
+    await render(withCoach(<CoachAccessScreen />, controller, { userData: userData(coach, { journal }), updateUserData }));
     const text = String(screen.getByTestId('coach-sees').props.children);
     expect(text).toContain(`${today}: alcohol 2`);
     expect(text).toContain('respiratoryRate');
@@ -93,7 +97,21 @@ describe('coach settings', () => {
     expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...coach, access: { scores: true, journal: true, sensors: true, event: false } } });
     await fireEvent(screen.getByTestId('coach-access-memory'), 'valueChange', true);
     expect(updateUserData).toHaveBeenLastCalledWith({ coach: { ...coach, memory: true } });
+  });
+
+  it('opens a sheet from a link and sums up what the coach may see', async () => {
+    mockParams.value = { open: 'model' };
+    const { controller } = makeController();
+    await controller.load();
+    const coach = { ...defaultCoachPrefs(), memory: false, access: { scores: true, journal: false, sensors: true, event: false } };
+    await render(withCoach(<CoachSettingsScreen />, controller, { userData: userData(coach) }));
+    expect(screen.getByTestId('coach-model-claude-opus-5-5')).toBeTruthy();
+    expect(screen.queryByTestId('coach-tone-direct')).toBeNull();
+    expect(screen.getByTestId('coach-settings-access')).toHaveTextContent(/Scores and vitals, sensor details/);
     expect(screen.getByTestId('coach-settings-memory-value')).toHaveTextContent('Off');
+    expect(screen.getByTestId('coach-settings-network-value')).toHaveTextContent('Yes');
+    await fireEvent.press(screen.getByTestId('coach-settings-network'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/you/privacy/[feature]', params: { feature: 'coach' } });
   });
 
   it('links to memory with its count and to the check-ins', async () => {
@@ -106,6 +124,7 @@ describe('coach settings', () => {
     expect(screen.getByTestId('coach-settings-memory')).toHaveTextContent(/2 entries/);
     await fireEvent.press(screen.getByTestId('coach-settings-memory'));
     expect(router.push).toHaveBeenCalledWith('/coach/memory');
+    await fireEvent.press(screen.getByTestId('coach-settings-checkins'));
     await fireEvent.press(screen.getByTestId('coach-settings-check-in'));
     expect(router.push).toHaveBeenCalledWith('/coach/check-in');
   });

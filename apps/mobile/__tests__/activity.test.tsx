@@ -52,6 +52,7 @@ import PlanSetupScreen from '@/app/week/setup';
 import AchievementsScreen from '@/app/you/achievements';
 import EditProfileScreen from '@/app/you/edit';
 import ProfileScreen from '@/app/you/index';
+import ProgressScreen from '@/app/you/progress';
 import StepsScreen from '@/app/training/steps';
 
 const days = createFixtureDays(FIXTURE_NOW);
@@ -328,8 +329,9 @@ describe('plan', () => {
 describe('profile', () => {
   it('shows the name and initial from user data', async () => {
     await render(withAppData(<ProfileScreen />, 'en', { userData: { ...defaultUserData(), name: 'Sam' } }));
-    expect(screen.getByTestId('profile-name').props.children).toBe('Sam');
+    expect(screen.getByTestId('profile-edit')).toHaveTextContent(/Sam/);
     expect(screen.getByTestId('profile-initial').props.children).toBe('S');
+    await render(withAppData(<ProgressScreen />, 'en', { userData: { ...defaultUserData(), name: 'Sam' } }));
     expect(screen.getByTestId('life-nights')).toBeTruthy();
   });
 

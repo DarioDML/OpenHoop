@@ -30,7 +30,9 @@ import CoachHistoryScreen from '@/app/coach/history';
 import CoachScreen from '@/app/coach/index';
 import CoachMemoryScreen from '@/app/coach/memory';
 import CoachSettingsScreen from '@/app/coach/settings';
-import PrivacyScreen from '@/app/you/index';
+import CoachAccessScreen from '@/app/coach/access';
+import PrivacyFeatureScreen from '@/app/you/privacy/[feature]';
+import PrivacyScreen from '@/app/you/privacy/index';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const latest = days[days.length - 1];
@@ -77,13 +79,19 @@ describe('coach chat', () => {
   it('shows an honest off state and never calls the API when the network is off', async () => {
     const { controller, send } = makeController();
     await controller.load();
-    await render(withCoach(<CoachScreen />, controller));
-    expect(screen.getByTestId('coach-state-network-off')).toBeTruthy();
+    const updateUserData = jest.fn(async () => true);
+    const network = { enabled: false, features: { coach: false, maps: true, labs: false, strava: true, updates: false } };
+    await render(withCoach(<CoachScreen />, controller, { updateUserData, userData: userData(network) }));
+    expect(screen.getByTestId('coach-state-network-off')).toHaveTextContent(/The coach is not allowed online yet/);
+    expect(screen.getByTestId('coach-state-network-off')).toHaveTextContent(/Only the coach goes online/);
     expect(screen.getByTestId('coach-chips')).toBeTruthy();
     expect(screen.queryByTestId('coach-send')).toBeNull();
     expect(screen.getByTestId('coach-input').props.editable).toBe(false);
-    await fireEvent.press(screen.getByText('Open privacy settings'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'privacy' } });
+    await fireEvent.press(screen.getByTestId('coach-state-network-off-details'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/you/privacy/[feature]', params: { feature: 'coach' } });
+    expect(send).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('coach-state-network-off-allow'));
+    expect(updateUserData).toHaveBeenCalledWith({ network: { enabled: true, features: { coach: true, maps: false, labs: false, strava: false, updates: false } } });
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -260,6 +268,8 @@ describe('coach settings', () => {
     const { controller, keys } = makeController({ key: null });
     await controller.load();
     await render(withCoach(<CoachSettingsScreen />, controller));
+    expect(screen.getByTestId('coach-settings-key-value')).toHaveTextContent('None saved');
+    await fireEvent.press(screen.getByTestId('coach-settings-key'));
     expect(screen.getByText('No key saved.')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('coach-key-input'), 'not-a-key');
     await fireEvent.press(screen.getByTestId('coach-key-save'));
@@ -281,7 +291,7 @@ describe('coach settings', () => {
     const { controller } = makeController({ repo });
     await controller.load();
     const base = fixtureAppData();
-    await render(withCoach(<CoachSettingsScreen />, controller, { userData: { ...base.userData, name: 'Alexandra' } }));
+    await render(withCoach(<CoachAccessScreen />, controller, { userData: { ...base.userData, name: 'Alexandra' } }));
     const sees = screen.getByTestId('coach-sees');
     const text = String(sees.props.children);
     expect(text).toContain('day | readiness | sleepScore | load | hrv | restingHr');
@@ -294,6 +304,7 @@ describe('coach settings', () => {
     const { controller, keys } = makeController();
     await controller.load();
     await render(withCoach(<CoachSettingsScreen />, controller, { updateUserData }));
+    await fireEvent.press(screen.getByTestId('coach-settings-model'));
     await fireEvent.press(screen.getByTestId('coach-model-claude-haiku-5-5'));
     expect(updateUserData).toHaveBeenCalledWith({ coach: { ...defaultCoachPrefs(), model: 'claude-haiku-5-5' } });
     await fireEvent.press(screen.getByTestId('coach-delete-all'));
@@ -303,25 +314,60 @@ describe('coach settings', () => {
 });
 
 describe('privacy network settings', () => {
-  it('shows everything off by default with what the coach would send', async () => {
+  const allOff = { coach: false, maps: false, labs: false, strava: false, updates: false };
+
+  it('shows everything off by default and opens each feature with what it would send', async () => {
     const updateUserData = jest.fn(async () => true);
     const { controller } = makeController();
     await render(withCoach(<PrivacyScreen />, controller, { updateUserData }));
     expect(screen.getByTestId('local-only-toggle').props.value).toBe(true);
-    expect(screen.getByTestId('network-feature-coach').props.value).toBe(false);
-    expect(screen.getByTestId('network-feature-coach').props.disabled).toBe(true);
-    expect(screen.getAllByText(/api\.anthropic\.com/)).toHaveLength(2);
-    expect(screen.getByTestId('network-feature-labs').props.value).toBe(false);
-    expect(screen.getByTestId('setting-row-networkLabs')).toHaveTextContent(/Read lab reports with Claude/);
+    expect(screen.getByTestId('setting-row-networkCoach-value')).toHaveTextContent('Off');
+    expect(screen.getByTestId('setting-row-networkLabs')).toHaveTextContent(/Reads the report you pick, with Claude/);
+    for (const id of ['locationPermission', 'history', 'setAside', 'deleteAll']) expect(screen.getByTestId(`setting-row-${id}`)).toBeTruthy();
+    expect(screen.getByTestId('network-global-body')).toHaveTextContent(/no network requests at all/);
+    await fireEvent.press(screen.getByTestId('setting-row-networkCoach'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/you/privacy/[feature]', params: { feature: 'coach' } });
     fireEvent(screen.getByTestId('local-only-toggle'), 'valueChange', false);
-    expect(updateUserData).toHaveBeenCalledWith({ network: { enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: false } } });
+    expect(updateUserData).toHaveBeenCalledWith({ network: { enabled: true, features: allOff } });
   });
 
-  it('switches the coach feature on once network features are on', async () => {
+  it('allows only the one feature when the network was off', async () => {
+    mockParams.value = { feature: 'coach' };
     const updateUserData = jest.fn(async () => true);
     const { controller } = makeController();
-    await render(withCoach(<PrivacyScreen />, controller, { updateUserData, userData: userData({ enabled: true, features: { coach: false, maps: false, labs: false, strava: false, updates: false } }) }));
-    fireEvent(screen.getByTestId('network-feature-coach'), 'valueChange', true);
-    expect(updateUserData).toHaveBeenCalledWith({ network: { enabled: true, features: { coach: true, maps: false, labs: false, strava: false, updates: false } } });
+    await render(withCoach(<PrivacyFeatureScreen />, controller, { updateUserData, userData: userData({ enabled: false, features: { ...allOff, maps: true, updates: true } }) }));
+    expect(screen.getByTestId('privacy-feature-status')).toHaveTextContent('Off. Nothing goes out.');
+    expect(screen.getAllByText(/api\.anthropic\.com/)).toHaveLength(1);
+    expect(screen.getByTestId('privacy-feature-changes')).toHaveTextContent(/Only the coach goes online/);
+    await fireEvent.press(screen.getByTestId('network-feature-coach'));
+    expect(updateUserData).toHaveBeenCalledWith({ network: { enabled: true, features: { ...allOff, coach: true } } });
+  });
+
+  it('adds the coach to what is already allowed and stops it again', async () => {
+    mockParams.value = { feature: 'coach' };
+    const updateUserData = jest.fn(async () => true);
+    const { controller } = makeController();
+    const first = await render(withCoach(<PrivacyFeatureScreen />, controller, { updateUserData, userData: userData({ enabled: true, features: { ...allOff, maps: true } }) }));
+    expect(screen.getByTestId('privacy-feature-changes')).toHaveTextContent(/Only this one is added/);
+    await fireEvent.press(screen.getByTestId('network-feature-coach'));
+    expect(updateUserData).toHaveBeenLastCalledWith({ network: { enabled: true, features: { ...allOff, maps: true, coach: true } } });
+    await first.unmount();
+    await render(withCoach(<PrivacyFeatureScreen />, controller, { updateUserData, userData: userData({ enabled: true, features: { ...allOff, maps: true, coach: true } }) }));
+    expect(screen.getByTestId('privacy-feature-status')).toHaveTextContent(/^On\./);
+    expect(screen.getByTestId('network-feature-coach')).toHaveTextContent('Keep the coach offline');
+    await fireEvent.press(screen.getByTestId('network-feature-coach'));
+    expect(updateUserData).toHaveBeenLastCalledWith({ network: { enabled: true, features: { ...allOff, maps: true } } });
+  });
+
+  it('shows a calm page for an unknown feature', async () => {
+    mockParams.value = { feature: 'camera' };
+    const updateUserData = jest.fn(async () => true);
+    const { controller } = makeController();
+    await render(withCoach(<PrivacyFeatureScreen />, controller, { updateUserData }));
+    expect(screen.getByTestId('privacy-feature-unknown')).toHaveTextContent(/This page does not exist/);
+    await fireEvent.press(screen.getByText('Open Privacy'));
+    expect(router.replace).toHaveBeenCalledWith('/you/privacy');
+    expect(updateUserData).not.toHaveBeenCalled();
   });
 });
+

@@ -28,6 +28,6 @@ appId: app.openhoop.mobile
 - retry:
     maxRetries: 2
     commands:
-      - openLink: openhoop:///you/data
+      - openLink: openhoop:///you/backup
 - waitForAnimationToEnd
-- takeScreenshot: 071-data
+- takeScreenshot: 071-backup

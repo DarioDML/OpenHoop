@@ -63,11 +63,10 @@ function YouStub() {
 }
 
 describe('saved settings links', () => {
-  it('open the privacy section of You', async () => {
-    await renderRouter({ 'settings/privacy': PrivacyRedirect, 'you/index': YouStub }, { initialUrl: '/settings/privacy' });
+  it('open the Privacy page of You & settings', async () => {
+    await renderRouter({ 'settings/privacy': PrivacyRedirect, 'you/privacy/index': YouStub }, { initialUrl: '/settings/privacy' });
     expect(await screen.findByTestId('you-stub')).toBeTruthy();
-    expect(screen).toHavePathname('/you');
-    expect(screen).toHaveSearchParams({ section: 'privacy' });
+    expect(screen).toHavePathname('/you/privacy');
   });
 
   it('open Edit profile under You', async () => {
@@ -86,10 +85,10 @@ function DiagnosticsStub() {
 }
 
 describe('a saved developer link', () => {
-  it('ends on Band raw data with its query kept', async () => {
-    await renderRouter({ 'settings/developer': DeveloperRedirect, 'band/raw': RawStub }, { initialUrl: '/settings/developer?day=2026-11-28' });
+  it('ends on Developer options with its query kept', async () => {
+    await renderRouter({ 'settings/developer': DeveloperRedirect, 'you/developer': RawStub }, { initialUrl: '/settings/developer?day=2026-11-28' });
     expect(await screen.findByTestId('raw-stub')).toBeTruthy();
-    expect(screen).toHavePathname('/band/raw');
+    expect(screen).toHavePathname('/you/developer');
     expect(screen).toHaveSearchParams({ day: '2026-11-28' });
   });
 
@@ -97,6 +96,7 @@ describe('a saved developer link', () => {
     await renderRouter({ 'settings/selftest': SelfTestRedirect, 'band/diagnostics': DiagnosticsStub }, { initialUrl: '/settings/selftest' });
     expect(await screen.findByTestId('diagnostics-stub')).toBeTruthy();
     expect(screen).toHavePathname('/band/diagnostics');
+    expect(screen).toHaveSearchParams({ part: 'selftest' });
   });
 });
 

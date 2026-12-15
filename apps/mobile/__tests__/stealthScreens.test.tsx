@@ -34,7 +34,7 @@ import TrainingScreen from '@/app/(tabs)/training';
 import StressScreen from '@/app/health/stress';
 import ReadinessScreen from '@/app/readiness/index';
 import StealthSettingsScreen from '@/app/settings/stealth';
-import YouScreen from '@/app/you/index';
+import YouScreen from '@/app/you/display';
 import { MorningBrief } from '@/ui/daily/MorningBrief';
 
 const days = createFixtureDays(FIXTURE_NOW);
@@ -190,11 +190,10 @@ function Stateful() {
 }
 
 describe('stealth mode in Settings', () => {
-  it('opens its own page from Settings and is found by searching', async () => {
+  it('has its own row on App & display that says whether it is on', async () => {
     await render(<Stateful />);
     expect(screen.getByTestId('setting-row-stealthMode')).toHaveTextContent(/Stealth mode/);
-    await fireEvent.changeText(screen.getByTestId('settings-search'), 'stealth');
-    expect(screen.getByTestId('setting-row-stealthMode')).toBeTruthy();
+    expect(screen.getByTestId('setting-row-stealthMode')).toHaveTextContent(/Off/);
   });
 
   it('turns on with one tap, hides every score, and lets each one be picked', async () => {

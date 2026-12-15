@@ -93,7 +93,7 @@ export const TOURS: Readonly<Record<TourId, TourSpec>> = {
     stops: [
       stop('band.status', 'bandPage.statusSection', 'tour.band.status'),
       stop('band.sync', 'band.sync', 'tour.band.sync'),
-      stop('band.diagnostics', 'bandPage.diag.title', 'tour.band.diagnostics'),
+      stop('band.diagnostics', 'youBand.diagRow.title', 'tour.band.diagnostics'),
     ],
   },
 };

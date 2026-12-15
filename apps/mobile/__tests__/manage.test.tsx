@@ -32,6 +32,8 @@ jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { 
 
 jest.mock('@/selftest/runSelfTest', () => ({ runSelfTest: async () => [] }));
 
+jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
+
 jest.mock('@/data/vendorExport/pickFiles', () => ({ pickVendorFiles: jest.fn() }));
 
 jest.mock('expo-web-browser', () => ({
@@ -42,16 +44,26 @@ jest.mock('expo-web-browser', () => ({
 const openSheet = jest.mocked(WebBrowser.openBrowserAsync);
 
 import YouScreen from '@/app/you/index';
+import ProgressScreen from '@/app/you/progress';
+import DisplayScreen from '@/app/you/display';
+import NotificationSettingsScreen from '@/app/you/notifications';
+import BackupScreen from '@/app/you/backup';
+import ExportScreen from '@/app/you/export';
+import DeveloperScreen from '@/app/you/developer';
+import BandReadingsScreen from '@/app/band/readings';
+import HelpScreen from '@/app/help/index';
+import ConnectionsScreen from '@/app/you/connections';
+import NotYetScreen from '@/app/you/not-yet';
+import PrivacyScreen from '@/app/you/privacy/index';
 import CalibrationScreen from '@/app/onboarding/calibration';
 import SetupScreen from '@/app/onboarding/setup';
 import WelcomeScreen from '@/app/onboarding/index';
-import { AboutPanel as AboutScreen } from '@/ui/settings/AboutPanel';
+import AboutScreen from '@/app/help/about';
 import AccuracyScreen from '@/app/you/accuracy';
 import BatteryPackScreen from '@/app/band/battery-pack';
 import DeviceSettingsScreen from '@/app/band/index';
-import DataScreen from '@/app/you/data';
 import SafetyLockScreen from '@/app/settings/safety-lock';
-import { SupportPanel as SupportScreen } from '@/ui/settings/SupportPanel';
+import SupportScreen from '@/app/help/support';
 
 const NOW_S = Math.floor(FIXTURE_NOW.getTime() / 1000);
 
@@ -62,9 +74,10 @@ beforeEach(() => {
 describe('You', () => {
   it('names the real band model on the profile card and invents no name', async () => {
     const device = createFixtureDevice(FIXTURE_NOW);
-    await render(withAppData(<YouScreen />));
+    await render(withAppData(<ProgressScreen />));
     if (device.model !== null) expect(screen.getByTestId('profile-since')).toHaveTextContent(new RegExp(device.model));
-    expect(screen.getByTestId('profile-name')).toHaveTextContent('No name set');
+    await render(withAppData(<YouScreen />));
+    expect(within(screen.getByTestId('profile-edit')).getByText('No name set')).toBeTruthy();
     expect(screen.queryByText('Dario')).toBeNull();
   });
 
@@ -76,16 +89,18 @@ describe('You', () => {
   });
 
   it('opens Help on the terms page and shows the version under About', async () => {
-    await render(withAppData(<YouScreen />));
-    expect(screen.getByText('v1.2.3 · open source')).toBeTruthy();
+    await render(withAppData(<HelpScreen />));
+    expect(within(screen.getByTestId('setting-row-version')).getByText('1.2.3')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('setting-row-glossary'));
     expect(router.push).toHaveBeenCalledWith('/settings/terms');
   });
 
   it('shows no device value when nothing is known', async () => {
     const base = fixtureAppData();
-    await render(withAppData(<YouScreen />, 'en', { device: { ...base.device, model: null, batteryPercent: null } }));
+    const device = { ...base.device, model: null, batteryPercent: null };
+    await render(withAppData(<YouScreen />, 'en', { device }));
     expect(screen.queryByText(/^\d+ ?%$/)).toBeNull();
+    await render(withAppData(<ProgressScreen />, 'en', { device }));
     expect(screen.getByTestId('profile-since')).toHaveTextContent(/^Data since [A-Za-z]+ \d{4}$/);
   });
 });
@@ -139,12 +154,15 @@ describe('Device settings', () => {
 
   it('shows the serial in the hero, battery and firmware once in the status list, and battery health honestly', async () => {
     const base = fixtureAppData();
-    await render(withAppData(<DeviceSettingsScreen />, 'en', { device: { ...base.device, serial: '4A01-77A7' } }));
+    const device = { ...base.device, serial: '4A01-77A7' };
+    await render(withAppData(<DeviceSettingsScreen />, 'en', { device }));
     expect(screen.getByText('SN 4A01-77A7')).toBeTruthy();
+    await render(withAppData(<BandReadingsScreen />, 'en', { device }));
     expect(within(screen.getByTestId('band-status-battery-text')).getByText(new RegExp(`^${base.device.batteryPercent ?? ''}% · read `))).toBeTruthy();
     expect(within(screen.getByTestId('band-status-firmware-text')).getByText(base.device.firmware ?? '')).toBeTruthy();
     expect(within(screen.getByTestId('band-status-battery-health')).getByText('The band has not sent this yet')).toBeTruthy();
-    expect(screen.getByText('Not read from the band yet')).toBeTruthy();
+    await render(withAppData(<DeveloperScreen />, 'en', { device }));
+    expect(screen.getByText(/Not read from the band yet/)).toBeTruthy();
   });
 
   it('stores the wear location picked in the sheet', async () => {
@@ -169,8 +187,8 @@ describe('Device settings', () => {
       config: [],
       changes: [{ kind: 'flag', key: 'make_hrfm_visible', original: '1', at: NOW_S - 300 }],
     });
-    await render(withAppData(<DeviceSettingsScreen />, 'en', { device: { ...base.device, configSnapshot: snapshot } }));
-    expect(screen.getByText('1 of 2 unchanged by OpenHoop')).toBeTruthy();
+    await render(withAppData(<DeveloperScreen />, 'en', { device: { ...base.device, configSnapshot: snapshot } }));
+    expect(within(screen.getByTestId('config-row')).getByText(/1 of 2 unchanged by OpenHoop/)).toBeTruthy();
   });
 
   it('takes the heart rate broadcast toggle from the band when it reports the setting', async () => {
@@ -257,35 +275,41 @@ describe('Safety lock', () => {
   });
 });
 
-describe('Not built rows on You', () => {
-  it('explains Teams with the not built notice', async () => {
-    await render(withAppData(<YouScreen />));
+describe('Not available yet', () => {
+  it('explains Teams with the not built notice and the server it needs', async () => {
+    await render(withAppData(<NotYetScreen />));
+    expect(screen.getByTestId('setting-row-teams-chip')).toHaveTextContent('Not built');
     await fireEvent.press(screen.getByTestId('setting-row-teams'));
     expect(screen.getByTestId('provider-teams-not-built')).toBeTruthy();
   });
 
-  it('links Strava setup instead of a not built notice', async () => {
-    await render(withAppData(<YouScreen />));
+  it('links Strava setup and the ideas page from Connections instead of a not built notice', async () => {
+    await render(withAppData(<ConnectionsScreen />));
     expect(screen.queryByTestId('not-built-integrations')).toBeNull();
+    expect(screen.queryByTestId('setting-row-teams')).toBeNull();
     await fireEvent.press(screen.getByTestId('setting-row-strava'));
     expect(router.push).toHaveBeenCalledWith('/settings/strava');
+    await fireEvent.press(screen.getByTestId('connections-not-yet'));
+    expect(router.push).toHaveBeenCalledWith('/you/not-yet');
   });
-});
 
-describe('Connect a provider', () => {
   it('lists the partner providers honestly and explains that plug-ins are not built', async () => {
-    await render(withAppData(<YouScreen />));
+    await render(withAppData(<NotYetScreen />));
     const order = JSON.stringify(screen.toJSON()).match(/"testID":"setting-row-(teams|providerLabs|providerPlugin)"/g) ?? [];
     expect(order).toEqual(['"testID":"setting-row-teams"', '"testID":"setting-row-providerLabs"', '"testID":"setting-row-providerPlugin"']);
     expect(screen.getAllByText('No provider yet')).toHaveLength(3);
+    expect(screen.getByTestId('community-plugin-badge')).toBeTruthy();
+    expect(screen.getByTestId('not-yet-partner')).toHaveTextContent(/revoke it at any time/);
     await fireEvent.press(screen.getByTestId('setting-row-providerPlugin'));
     expect(screen.getByTestId('provider-plugin-not-built')).toBeTruthy();
   });
 
-  it('says teams need a server that is not built', async () => {
-    await render(withAppData(<YouScreen />));
-    await fireEvent.press(screen.getByTestId('setting-row-teams'));
-    expect(screen.getByTestId('provider-teams-not-built')).toBeTruthy();
+  it('opens the self-hosted server idea on GitHub', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await render(withAppData(<NotYetScreen />));
+    await fireEvent.press(screen.getByTestId('setting-row-selfHost'));
+    expect(open).toHaveBeenCalledWith(expect.stringContaining('github.com'));
+    open.mockRestore();
   });
 });
 
@@ -300,7 +324,7 @@ describe('Band status on the device screen', () => {
 
   it('shows the wear state, charging and band info with their times', async () => {
     const base = fixtureAppData();
-    await render(withAppData(<DeviceSettingsScreen />, 'en', { device: { ...base.device, band } }));
+    await render(withAppData(<BandReadingsScreen />, 'en', { device: { ...base.device, band } }));
     expect(within(screen.getByTestId('band-status-wear')).getByText(/^On your wrist · since .*ago$/)).toBeTruthy();
     expect(within(screen.getByTestId('band-status-charging')).getByText(/^Not charging · reported .*ago$/)).toBeTruthy();
     expect(within(screen.getByTestId('band-status-firmware')).getByText(/signal processing 12\.0\.6$/)).toBeTruthy();
@@ -310,7 +334,7 @@ describe('Band status on the device screen', () => {
 
   it('says why the band status is missing for a band without these reports', async () => {
     const base = fixtureAppData();
-    await render(withAppData(<DeviceSettingsScreen />, 'en', { device: { ...base.device, band: null } }));
+    await render(withAppData(<BandReadingsScreen />, 'en', { device: { ...base.device, band: null } }));
     expect(within(screen.getByTestId('band-status-wear')).getByText('The band has not sent this yet')).toBeTruthy();
     expect(within(screen.getByTestId('band-status-charging')).getByText('The band has not sent this yet')).toBeTruthy();
     expect(within(screen.getByTestId('band-status-restarts')).getByText('The band has not sent this yet')).toBeTruthy();
@@ -319,7 +343,7 @@ describe('Band status on the device screen', () => {
 
   it('shows the band status in Dutch', async () => {
     const base = fixtureAppData();
-    await render(withAppData(<DeviceSettingsScreen />, 'nl', { device: { ...base.device, band } }));
+    await render(withAppData(<BandReadingsScreen />, 'nl', { device: { ...base.device, band } }));
     expect(within(screen.getByTestId('band-status-wear')).getByText(/^Om je pols · sinds /)).toBeTruthy();
     expect(within(screen.getByTestId('band-status-charging')).getByText(/^Laadt niet op · gemeld /)).toBeTruthy();
   });
@@ -393,8 +417,9 @@ describe('Battery pack', () => {
 
 describe('App settings', () => {
   it('labels the notification level and explains both data sources without calling the band untested', async () => {
-    await render(withAppData(<YouScreen />));
+    await render(withAppData(<NotificationSettingsScreen />));
     expect(screen.getByTestId('setting-row-notificationAmount')).toHaveTextContent(/How many/);
+    await render(withAppData(<DeveloperScreen />));
     expect(screen.getByTestId('source-hint-band')).toHaveTextContent(/Bluetooth/);
     expect(screen.getByTestId('source-hint-demo')).toHaveTextContent(/simulation/);
     expect(screen.queryByText(/untested|not arrived/i)).toBeNull();
@@ -402,7 +427,7 @@ describe('App settings', () => {
 
   it('switches language', async () => {
     const updateSettings = jest.fn(async () => undefined);
-    await render(withAppData(<YouScreen />, 'en', { updateSettings }));
+    await render(withAppData(<DisplayScreen />, 'en', { updateSettings }));
     await fireEvent.press(screen.getByText('Nederlands'));
     expect(updateSettings).toHaveBeenCalledWith({ language: 'nl' });
   });
@@ -410,7 +435,7 @@ describe('App settings', () => {
   it('switches units and theme', async () => {
     const updateSettings = jest.fn(async () => undefined);
     const updateUserData = jest.fn(async () => true);
-    await render(withAppData(<YouScreen />, 'en', { updateSettings, updateUserData }));
+    await render(withAppData(<DisplayScreen />, 'en', { updateSettings, updateUserData }));
     await fireEvent.press(screen.getByRole('tab', { name: 'Imperial' }));
     expect(updateSettings).toHaveBeenCalledWith({ units: 'imperial' });
     expect(screen.getByRole('tab', { name: 'System', selected: true })).toBeTruthy();
@@ -423,7 +448,7 @@ describe('App settings', () => {
     const base = fixtureAppData();
     const notifications = { ...base.userData.notifications, enabled: true };
     await render(
-      withAppData(<YouScreen />, 'en', { updateUserData, notificationPermission: 'granted', userData: { ...base.userData, notifications } }),
+      withAppData(<NotificationSettingsScreen />, 'en', { updateUserData, notificationPermission: 'granted', userData: { ...base.userData, notifications } }),
     );
     expect(screen.getByRole('tab', { name: 'Standard', selected: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'Everything' }));
@@ -435,7 +460,7 @@ describe('App settings', () => {
 
   it('says when there is no earlier home layout', async () => {
     const updateUserData = jest.fn(async () => true);
-    await render(withAppData(<YouScreen />, 'en', { updateUserData }));
+    await render(withAppData(<DisplayScreen />, 'en', { updateUserData }));
     expect(screen.getByText('There is no earlier layout to go back to')).toBeTruthy();
     expect(screen.getByText('Classic · default')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('setting-row-restoreLayout'));
@@ -446,7 +471,7 @@ describe('App settings', () => {
     const updateUserData = jest.fn(async () => true);
     const base = fixtureAppData();
     const userData = { ...base.userData, dashboardTiles: ['steps' as const], previousDashboardTiles: base.userData.dashboardTiles };
-    await render(withAppData(<YouScreen />, 'en', { updateUserData, userData }));
+    await render(withAppData(<DisplayScreen />, 'en', { updateUserData, userData }));
     expect(screen.getByText('Classic · customised')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('setting-row-restoreLayout'));
     await waitFor(() => expect(updateUserData).toHaveBeenCalledWith({ dashboardTiles: base.userData.dashboardTiles, previousDashboardTiles: ['steps'] }));
@@ -457,7 +482,7 @@ describe('App settings', () => {
 describe('Data and privacy', () => {
   it('exports on request, as everything or one format', async () => {
     const exportData = jest.fn(async () => undefined);
-    await render(withAppData(<DataScreen />, 'en', { exportData }));
+    await render(withAppData(<ExportScreen />, 'en', { exportData }));
     await fireEvent.press(screen.getByTestId('export-button'));
     await waitFor(() => expect(exportData).toHaveBeenCalledWith('all'));
     await waitFor(() => expect(screen.getByTestId('export-csv').props.accessibilityState.disabled).toBe(false));
@@ -470,7 +495,7 @@ describe('Data and privacy', () => {
 
   it('shows the privacy text before it writes the days file for an AI assistant', async () => {
     const exportDays = jest.fn(async () => undefined);
-    await render(withAppData(<DataScreen />, 'en', { exportDays }));
+    await render(withAppData(<ExportScreen />, 'en', { exportDays }));
     expect(screen.getByTestId('export-days')).toHaveTextContent(/Days for your AI assistant \(JSON\)/);
     await fireEvent.press(screen.getByTestId('export-days'));
     const sheet = screen.getByTestId('export-days-privacy');
@@ -486,7 +511,7 @@ describe('Data and privacy', () => {
   });
 
   it('shows the days export privacy text in Dutch', async () => {
-    await render(withAppData(<DataScreen />, 'nl'));
+    await render(withAppData(<ExportScreen />, 'nl'));
     expect(screen.getByTestId('export-days')).toHaveTextContent(/Dagen voor je AI-assistent \(JSON\)/);
     await fireEvent.press(screen.getByTestId('export-days'));
     expect(screen.getByTestId('export-days-privacy')).toHaveTextContent(/OpenHoop zelf verstuurt hiervoor niets/);
@@ -494,7 +519,7 @@ describe('Data and privacy', () => {
 
   it('shows the database size and raw record count, and says when they are not read', async () => {
     const storageStats = jest.fn(async () => ({ databaseBytes: 1_400_000_000, rawChunks: 30, rawFrames: 412_345, oldestRawAt: 1 }));
-    await render(withAppData(<YouScreen />, 'en', { storageStats }));
+    await render(withAppData(<BackupScreen />, 'en', { storageStats }));
     expect(await screen.findByTestId('privacy-database-value')).toHaveTextContent('1.4 GB');
     expect(screen.getByTestId('privacy-raw-value')).toHaveTextContent('412k');
     expect(screen.getByText('All raw kept')).toBeTruthy();
@@ -503,26 +528,24 @@ describe('Data and privacy', () => {
   it('asks before keeping less raw data and saves the retention', async () => {
     const updateUserData = jest.fn(async () => true);
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _body, buttons) => buttons?.[1]?.onPress?.());
-    await render(withAppData(<YouScreen />, 'en', { updateUserData }));
+    await render(withAppData(<BackupScreen />, 'en', { updateUserData }));
     await fireEvent.press(screen.getByRole('tab', { name: 'Raw 30 d' }));
     expect(alert).toHaveBeenCalledWith('Remove older raw records?', expect.stringContaining('30 days'), expect.anything());
     expect(updateUserData).toHaveBeenCalledWith({ rawRetentionDays: 30 });
     alert.mockRestore();
   });
 
-  it('links the copy of your data and switches local-only mode', async () => {
+  it('switches local-only mode on the privacy page', async () => {
     const updateUserData = jest.fn(async () => true);
-    await render(withAppData(<YouScreen />, 'en', { updateUserData }));
-    expect(within(screen.getByTestId('setting-row-encryptedBackup')).getByText('No copy yet')).toBeTruthy();
-    expect(within(screen.getByTestId('setting-row-encryptedBackup')).queryByText('Not built')).toBeNull();
-    expect(screen.getByTestId('setting-row-localOnly')).toHaveTextContent(/No network traffic/);
+    await render(withAppData(<PrivacyScreen />, 'en', { updateUserData }));
+    expect(screen.getByTestId('setting-row-localOnly')).toHaveTextContent(/does not use the internet at all/);
     await fireEvent(screen.getByTestId('local-only-toggle'), 'valueChange', false);
     expect(updateUserData).toHaveBeenCalledWith({ network: expect.objectContaining({ enabled: true }) });
   });
 
   it('deletes all data only after the word is typed, then starts onboarding', async () => {
     const deleteAllData = jest.fn(async () => true);
-    await render(withAppData(<YouScreen />, 'en', { deleteAllData }));
+    await render(withAppData(<PrivacyScreen />, 'en', { deleteAllData }));
     await fireEvent.press(screen.getByTestId('setting-row-deleteAll'));
     expect(screen.getByTestId('danger-confirm').props.accessibilityState.disabled).toBe(true);
     await fireEvent.changeText(screen.getByTestId('danger-input'), 'DELETE');
@@ -534,7 +557,7 @@ describe('Data and privacy', () => {
   it('rejects an invalid owner-since date and saves an earlier one without a prompt', async () => {
     const updateSettings = jest.fn(async () => undefined);
     const base = fixtureAppData();
-    await render(withAppData(<YouScreen />, 'en', { updateSettings, settings: { ...base.settings, ownerSince: '2026-05-01' } }));
+    await render(withAppData(<DeviceSettingsScreen />, 'en', { updateSettings, settings: { ...base.settings, ownerSince: '2026-05-01' } }));
     expect(screen.getByTestId('setting-row-wornSince-value')).toHaveTextContent('2026-05-01');
     await fireEvent.press(screen.getByTestId('setting-row-wornSince'));
     await fireEvent.changeText(screen.getByTestId('owner-since-input'), '2026-13-40');
@@ -585,7 +608,7 @@ describe('About, accuracy and support', () => {
     expect(screen.getByTestId('about-contributors')).toBeTruthy();
     expect(screen.getByText('Not affiliated with WHOOP')).toBeTruthy();
     expect(screen.getByTestId('about-terms')).toBeTruthy();
-    expect(within(screen.getByTestId('about-developer')).getByText('Raw data')).toBeTruthy();
+    expect(within(screen.getByTestId('about-developer')).getByText('Developer options')).toBeTruthy();
     expect(within(screen.getByTestId('about-developer')).queryByText('Developer')).toBeNull();
     expect(screen.getByTestId('about-diagnostics')).toBeTruthy();
     expect(screen.getAllByText(/not a medical device/i).length).toBeGreaterThan(0);

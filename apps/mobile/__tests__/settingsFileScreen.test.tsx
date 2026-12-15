@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { strToU8 } from 'fflate';
 import type { ReactNode } from 'react';
 
+import ExportScreen from '@/app/you/export';
 import ImportExportScreen from '@/app/you/data';
 import { applySettingsPlan, settingsNowOf, type ApplyHost } from '@/data/settingsFile/apply';
 import { buildSettingsFile, parseSettingsFile, planSettings, type BandFacts, type SettingsNow } from '@/data/settingsFile/file';
@@ -44,10 +45,10 @@ async function choose(): Promise<void> {
   await waitFor(() => expect(screen.getByTestId('settings-file')).toBeTruthy());
 }
 
-describe('settings on the export part of the page', () => {
+describe('settings on the export page', () => {
   it('adds them to an export only when asked', async () => {
     const exportData = jest.fn(async () => undefined);
-    await render(withAppData(<ImportExportScreen />, 'en', { exportData }));
+    await render(withAppData(<ExportScreen />, 'en', { exportData }));
     await fireEvent.press(screen.getByTestId('export-csv'));
     await waitFor(() => expect(exportData).toHaveBeenLastCalledWith('csv'));
     await waitFor(() => expect(screen.getByTestId('export-csv').props.accessibilityState.disabled).toBe(false));
@@ -58,13 +59,13 @@ describe('settings on the export part of the page', () => {
 
   it('shares them on their own', async () => {
     const exportSettings = jest.fn(async () => undefined);
-    await render(withAppData(<ImportExportScreen />, 'en', { exportSettings }));
+    await render(withAppData(<ExportScreen />, 'en', { exportSettings }));
     await fireEvent.press(screen.getByTestId('export-settings'));
     await waitFor(() => expect(exportSettings).toHaveBeenCalledTimes(1));
   });
 });
 
-describe('settings on the import part of the page', () => {
+describe('settings on the import page', () => {
   it('shows what changes and applies nothing until asked', async () => {
     picked(changed());
     const applySettingsFile = jest.fn(async () => true);

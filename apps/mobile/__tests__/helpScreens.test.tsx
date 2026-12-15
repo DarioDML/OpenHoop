@@ -30,8 +30,13 @@ import HomeScreen from '@/app/(tabs)/index';
 import SleepScreen from '@/app/(tabs)/sleep';
 import TrainingScreen from '@/app/(tabs)/training';
 import BandScreen from '@/app/band/index';
+import AboutScreen from '@/app/help/about';
+import AnswersScreen from '@/app/help/answers';
 import HelpScreen from '@/app/help/index';
+import LevelsScreen from '@/app/help/levels';
 import ReportScreen from '@/app/help/report';
+import SupportScreen from '@/app/help/support';
+import ToursScreen from '@/app/help/tours';
 
 const NOW_S = Math.floor(FIXTURE_NOW.getTime() / 1000);
 const days = createFixtureDays(FIXTURE_NOW);
@@ -54,42 +59,114 @@ beforeEach(() => {
   mockPush.mockClear();
 });
 
-describe('Help', () => {
-  it('opens with the often asked questions, the first one open, then tours, problems and look-up rows', async () => {
+describe('Help & about', () => {
+  it('lists answers, tours, words, the report, how numbers are made and about, each opening its page', async () => {
     await render(guided(<HelpScreen />));
+    await fireEvent.press(screen.getByTestId('help-search'));
+    expect(mockPush).toHaveBeenLastCalledWith('/find');
+    expect(screen.getByTestId('help-row-tours')).toHaveTextContent(/4 tours/);
+    const made = screen.getByTestId('settings-section-accuracy');
+    for (const id of ['setting-row-accuracyReport', 'setting-row-calculation', 'help-row-levels']) expect(within(made).getByTestId(id)).toBeTruthy();
+    const about = screen.getByTestId('settings-section-about');
+    for (const id of ['setting-row-about', 'setting-row-support', 'setting-row-version']) expect(within(about).getByTestId(id)).toBeTruthy();
+    expect(screen.getByTestId('setting-row-version-value')).toHaveTextContent(/\d/);
+    expect(screen.getByTestId('setting-row-version')).toHaveTextContent(translate('en', 'youHelp.versionOff'), { exact: false });
+    const opens: readonly [string, string][] = [
+      ['help-row-answers', '/help/answers'],
+      ['help-row-tours', '/help/tours'],
+      ['setting-row-glossary', '/settings/terms'],
+      ['help-row-report', '/help/report'],
+      ['setting-row-accuracyReport', '/you/accuracy'],
+      ['setting-row-calculation', '/you/accuracy'],
+      ['help-row-levels', '/help/levels'],
+      ['setting-row-about', '/help/about'],
+      ['setting-row-support', '/help/support'],
+      ['setting-row-version', '/update'],
+    ];
+    for (const [id, href] of opens) {
+      await fireEvent.press(screen.getByTestId(id));
+      expect([id, mockPush.mock.lastCall?.[0]]).toEqual([id, href]);
+    }
+  });
+
+  it('speaks Dutch', async () => {
+    await render(guided(<HelpScreen />, 'nl'));
+    expect(screen.getByText(translate('nl', 'youHelp.words'))).toBeTruthy();
+    expect(screen.getByText(translate('nl', 'help.row.made'))).toBeTruthy();
+  });
+});
+
+describe('Answers', () => {
+  it('opens with the often asked questions, the first one open, then the topics and more help', async () => {
+    await render(guided(<AnswersScreen />));
     const often = screen.getByTestId('help-often');
     expect(within(often).getByTestId('help-rings-answer')).toHaveTextContent(/Each goes from 0 to 100\./);
     expect(within(often).queryByTestId('help-noNumber-answer')).toBeNull();
     await fireEvent.press(screen.getByTestId('help-noNumber-question'));
     expect(screen.getByTestId('help-noNumber-answer')).toBeTruthy();
     expect(screen.queryByTestId('help-rings-answer')).toBeNull();
-    for (const id of ['today', 'night', 'training', 'band']) expect(screen.getByTestId(`help-tour-${id}`)).toBeTruthy();
-    expect(screen.getByTestId('help-tour-today')).toHaveTextContent(/5 stops/);
-    expect(screen.getByTestId('help-row-report')).toBeTruthy();
-    expect(screen.getByTestId('help-row-terms')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('help-row-report'));
-    expect(mockPush).toHaveBeenLastCalledWith('/help/report');
+    for (const id of ['find', 'sync', 'missing', 'alarms', 'accuracy', 'privacy', 'band']) expect(screen.getByTestId(`help-group-${id}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('help-group-sync'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/help/answers', params: { group: 'sync' } });
+    const more = screen.getByTestId('help-problems');
+    for (const id of ['band', 'selfTest', 'coach']) expect(within(more).getByTestId(`help-row-${id}`)).toBeTruthy();
   });
 
-  it('searches the answers and the app in either language', async () => {
-    await render(guided(<HelpScreen />));
-    await fireEvent.changeText(screen.getByTestId('help-search'), 'sync');
+  it('shows one group, with the linked question open', async () => {
+    mockParams = { group: 'sync', open: 'syncOften' };
+    await render(guided(<AnswersScreen />));
     expect(screen.queryByTestId('help-often')).toBeNull();
-    expect(screen.getByTestId('help-found-sync')).toBeTruthy();
-    await fireEvent.changeText(screen.getByTestId('help-search'), 'xyzzy qwerty');
-    expect(screen.getByTestId('help-no-match')).toBeTruthy();
+    expect(within(screen.getByTestId('help-found-sync')).getByTestId('help-syncOften-answer')).toBeTruthy();
+    expect(screen.queryByTestId('help-pair-answer')).toBeNull();
+  });
+
+  it('ignores a group it does not know', async () => {
+    mockParams = { group: 'nothing' };
+    await render(guided(<AnswersScreen />));
+    expect(screen.getByTestId('help-often')).toBeTruthy();
   });
 
   it('speaks Dutch', async () => {
-    await render(guided(<HelpScreen />, 'nl'));
+    await render(guided(<AnswersScreen />, 'nl'));
     expect(screen.getByText(translate('nl', 'help.often'))).toBeTruthy();
     expect(screen.getByText(translate('nl', 'help.q.rings'))).toBeTruthy();
   });
 });
 
+describe('the pages under Help & about', () => {
+  it('lists the four tours with their stops', async () => {
+    await render(guided(<ToursScreen />));
+    for (const id of ['today', 'night', 'training', 'band']) expect(within(screen.getByTestId('help-tours')).getByTestId(`help-tour-${id}`)).toBeTruthy();
+    expect(screen.getByTestId('help-tour-today')).toHaveTextContent(/5 stops/);
+  });
+
+  it('explains the levels and links to the accuracy report', async () => {
+    await render(guided(<LevelsScreen />));
+    for (const level of ['A', 'B', 'C', 'D']) expect(screen.getByTestId(`help-levels-list-${level}`)).toHaveTextContent(translate('en', `level.${level}` as 'level.A'), { exact: false });
+    await fireEvent.press(screen.getByTestId('help-levels-accuracy'));
+    expect(mockPush).toHaveBeenLastCalledWith('/you/accuracy');
+  });
+
+  it('shows About as a page with everything the sheet had', async () => {
+    await render(guided(<AboutScreen />));
+    for (const id of ['about', 'about-hero', 'about-version', 'about-update', 'about-whats-new', 'about-licence', 'about-source', 'about-contributors', 'about-third-party', 'about-levels', 'about-terms', 'about-developer', 'about-diagnostics']) {
+      expect([id, screen.queryByTestId(id) !== null]).toEqual([id, true]);
+    }
+    await fireEvent.press(screen.getByTestId('about-levels'));
+    expect(mockPush).toHaveBeenLastCalledWith('/help/levels');
+  });
+
+  it('shows Support as a page with everything the sheet had', async () => {
+    await render(guided(<SupportScreen />));
+    for (const id of ['support', 'support-hero', 'donate-amount-3', 'donate-amount-5', 'donate-amount-10', 'donate-amount-other', 'donate-frequency', 'support-donate', 'support-donate-data', 'support-issues', 'support-repo']) {
+      expect([id, screen.queryByTestId(id) !== null]).toEqual([id, true]);
+    }
+  });
+});
+
 describe('Show me around', () => {
   it('starts the Today tour from the rings answer and steps through it on the real screen', async () => {
-    await render(guided(<HelpScreen />));
+    await render(guided(<AnswersScreen />));
     await fireEvent.press(screen.getByTestId('help-rings-show-me'));
     expect(mockPush).toHaveBeenLastCalledWith('/');
     mockPath = '/';
@@ -108,7 +185,7 @@ describe('Show me around', () => {
   });
 
   it('ends a tour quietly when another screen opens', async () => {
-    await render(guided(<HelpScreen />));
+    await render(guided(<ToursScreen />));
     await fireEvent.press(screen.getByTestId('help-tour-band'));
     mockPath = '/band';
     await screen.rerender(guided(<BandScreen />));
@@ -119,10 +196,10 @@ describe('Show me around', () => {
   });
 
   it('runs a live guide on the real controls and says why a control may be missing', async () => {
-    await render(guided(<HelpScreen />));
-    await fireEvent.changeText(screen.getByTestId('help-search'), 'times');
-    if (screen.queryByTestId('help-fixSleep-answer') === null) await fireEvent.press(screen.getByTestId('help-fixSleep-question'));
+    mockParams = { group: 'find', open: 'fixSleep' };
+    await render(guided(<AnswersScreen />));
     await fireEvent.press(screen.getByTestId('help-fixSleep-show-me'));
+    mockParams = {};
     expect(mockPush).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: '/sleep' }));
     mockPath = '/sleep';
     await screen.rerender(guided(<SleepScreen />));
@@ -200,10 +277,10 @@ describe('a report opened from a link', () => {
 
 describe('the overlay never traps the user', () => {
   async function liveGuide(withTarget: boolean): Promise<void> {
-    await render(guided(<HelpScreen />));
-    await fireEvent.changeText(screen.getByTestId('help-search'), 'times');
-    if (screen.queryByTestId('help-fixSleep-answer') === null) await fireEvent.press(screen.getByTestId('help-fixSleep-question'));
+    mockParams = { group: 'find', open: 'fixSleep' };
+    await render(guided(<AnswersScreen />));
     await fireEvent.press(screen.getByTestId('help-fixSleep-show-me'));
+    mockParams = {};
     mockPath = '/sleep';
     await screen.rerender(
       guided(
@@ -234,7 +311,7 @@ describe('the overlay never traps the user', () => {
       listeners.push(handler as () => boolean);
       return { remove: () => undefined };
     });
-    await render(guided(<HelpScreen />));
+    await render(guided(<ToursScreen />));
     await fireEvent.press(screen.getByTestId('help-tour-today'));
     mockPath = '/';
     await screen.rerender(guided(<HomeScreen />));

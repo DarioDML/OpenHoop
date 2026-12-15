@@ -60,8 +60,6 @@
   "route.splits": "Tussentijden",
   "route.gaps": "De gps was {count} keer gepauzeerd of kwijt. De afstand telt alleen de opgenomen stukken.",
   "route.estimate": "Via de gps van je telefoon. Afstand, tempo en hoogtewinst zijn schattingen.",
-  "network.maps.sends": "Verstuurt: de nummers van de kaarttegels rond een route, terwijl je die opneemt en wanneer je een bewaarde route opent, die ongeveer tonen waar je bent of was, plus je IP-adres en de naam en versie van de app. De route zelf wordt nooit verstuurd.",
-  "network.maps.to": "Naar: de OpenStreetMap Foundation (tile.openstreetmap.org), onder haar privacybeleid. Tegels laden alleen terwijl een routekaart op het scherm staat; er wordt niets vooraf gedownload.",
   "route.accuracyLabel": "Afstand, tempo en hoogtewinst van een route",
   "route.splitLabelUnit": "{unit} {index}",
   "route.mapLabelUnit": "Routekaart, {distance} {unit}",

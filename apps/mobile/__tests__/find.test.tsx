@@ -67,11 +67,40 @@ describe('Find', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/health/vital/blood-oxygen');
   });
 
-  it('finds the units setting and opens it on You', async () => {
+  it('finds the units setting, says where it lives and opens that page', async () => {
     await render(withAppData(<FindScreen />));
     await fireEvent.changeText(screen.getByTestId('find-search'), 'units');
-    await fireEvent.press(within(screen.getByTestId('find-group-settings')).getByTestId('find-setting-units'));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/you', params: { q: translate('en', 'set.units') } });
+    const row = within(screen.getByTestId('find-group-settings')).getByTestId('find-setting-units');
+    expect(row).toHaveTextContent(translate('en', 'set.section.display'), { exact: false });
+    await fireEvent.press(row);
+    expect(mockPush).toHaveBeenLastCalledWith('/you/display');
+  });
+
+  it('groups numbers, settings, help and words, the first three of each with a way to the rest', async () => {
+    await render(withAppData(<FindScreen />));
+    await fireEvent.changeText(screen.getByTestId('find-search'), 'sleep');
+    const numbers = screen.getByTestId('find-group-metrics');
+    expect(numbers).toHaveTextContent(translate('en', 'youHelp.find.numbers'), { exact: false });
+    expect(within(numbers).getAllByTestId(/^(metric-\w+|find-(page|metric)-\w+)$/)).toHaveLength(3);
+    await fireEvent.press(within(numbers).getByTestId('find-more-metrics'));
+    expect(within(screen.getByTestId('find-group-metrics')).queryByTestId('find-more-metrics')).toBeNull();
+    const help = screen.getByTestId('find-group-help');
+    expect(help).toHaveTextContent(translate('en', 'youHelp.find.help'), { exact: false });
+    await fireEvent.press(within(help).getByTestId('find-help-fixSleep'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/help/answers', params: { group: 'find', open: 'fixSleep' } });
+    const words = screen.getByTestId('find-group-terms');
+    expect(words).toHaveTextContent(translate('en', 'youHelp.find.words'), { exact: false });
+    await fireEvent.press(within(words).getByTestId('find-search-terms'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/settings/terms', params: { q: 'sleep' } });
+  });
+
+  it('shows a value on the right of a number it found, next to its info button', async () => {
+    const days = createFixtureDays(FIXTURE_NOW).map((d) => ({ ...d, spo2: { ...d.spo2, value: 96.4, reason: null } }));
+    await render(withAppData(<FindScreen />, 'en', { days }));
+    await fireEvent.changeText(screen.getByTestId('find-search'), 'blood oxygen');
+    const row = screen.getByTestId('metric-spo2');
+    expect(within(row).getByText(/96\.4/)).toBeTruthy();
+    expect(within(row).getByTestId('metric-spo2-about')).toBeTruthy();
   });
 
   it('takes a query from the link that opened it', async () => {

@@ -1,10 +1,11 @@
 import { useLocalSearchParams, type Href } from 'expo-router';
 import { useMemo, useState, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { singleParam } from '@/data/dailyDerived';
 import { CATALOGUE, METRIC_CATEGORIES, latestReason, type CatalogueExtra, type CatalogueItem, type MetricCategory, type MetricReading } from '@/data/healthDerived';
+import { helpAnswerHref, searchHelp, type HelpContext } from '@/data/help';
 import { buildSearchIndex, entryHref, hasSearchWords, search, type SearchEntry } from '@/data/searchIndex';
 import type { TermId } from '@/data/terms';
 import type { Language, Units } from '@/data/types';
@@ -13,6 +14,7 @@ import { useWeightKg } from '@/data/useWeight';
 import type { TranslationKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
 import { formatDuration, formatNumber, todayIso } from '@/lib/format';
+import { openTab } from '@/lib/openTab';
 import { formatTemperature, formatTemperatureDelta, formatWeight, useUnits } from '@/lib/units';
 import { AppHeader } from '@/ui/AppHeader';
 import { AppText } from '@/ui/AppText';
@@ -22,10 +24,13 @@ import { missingStatus } from '@/ui/explain/whyText';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { Screen } from '@/ui/Screen';
 import { SearchField } from '@/ui/SearchField';
-import { spacing } from '@/ui/theme';
+import { spacing, useTheme } from '@/ui/theme';
 import { IconButton } from '@/ui/TopBar';
 
 const MAX_QUERY = 80;
+const FIRST = 3;
+
+type Layout = 'browse' | 'found';
 
 const CATEGORY_LABEL: Record<MetricCategory, TranslationKey> = {
   readiness: 'health.metrics.cat.readiness',
@@ -73,6 +78,34 @@ function Group({ id, title, children }: { id: string; title?: string; children: 
   );
 }
 
+function MoreRow({ label, onPress, href, testID }: { label: string; onPress?: () => void; href?: Href; testID: string }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole={href === undefined ? 'button' : 'link'}
+      onPress={onPress ?? (href === undefined ? undefined : () => openTab(href))}
+      testID={testID}
+      style={({ pressed }) => ({ minHeight: 52, justifyContent: 'center', paddingVertical: spacing.sm, opacity: pressed ? 0.7 : 1 })}>
+      <AppText variant="bodyStrong" color={colors.link}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+function FoundValue({ value, info }: { value: string | null; info?: ReactElement }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1, maxWidth: '45%' }}>
+      {value === null ? null : (
+        <AppText variant="bodyStrong" numeric style={{ flexShrink: 1, textAlign: 'right' }}>
+          {value}
+        </AppText>
+      )}
+      {info ?? null}
+    </View>
+  );
+}
+
 function PlainRow({ entry, href }: { entry: SearchEntry; href: Href }) {
   const { t } = useT();
   const { days } = useAppData();
@@ -95,16 +128,21 @@ interface MetricRowProps {
   item: CatalogueItem;
   reading: MetricReading;
   href: Href;
+  layout: Layout;
 }
 
-function MetricRow({ entry, item, reading, href }: MetricRowProps) {
+function MetricRow({ entry, item, reading, href, layout }: MetricRowProps) {
   const { t, language } = useT();
   const units = useUnits();
-  if (item.term !== null) return <TermMetricRow entry={entry} item={item} term={item.term} reading={reading} href={href} />;
-  return <ListRow testID={`metric-${item.id}`} title={entry.label} subtitle={readingText(reading, t, language, units) ?? entry.sub} href={href} />;
+  if (item.term !== null) return <TermMetricRow entry={entry} item={item} term={item.term} reading={reading} href={href} layout={layout} />;
+  const value = readingText(reading, t, language, units);
+  if (layout === 'found' && value !== null) {
+    return <ListRow testID={`metric-${item.id}`} title={entry.label} subtitle={entry.sub} right={<FoundValue value={value} />} href={href} />;
+  }
+  return <ListRow testID={`metric-${item.id}`} title={entry.label} subtitle={value ?? entry.sub} href={href} />;
 }
 
-function TermMetricRow({ entry, item, term, reading, href }: MetricRowProps & { term: TermId }) {
+function TermMetricRow({ entry, item, term, reading, href, layout }: MetricRowProps & { term: TermId }) {
   const { t, language } = useT();
   const { days } = useAppData();
   const units = useUnits();
@@ -117,24 +155,16 @@ function TermMetricRow({ entry, item, term, reading, href }: MetricRowProps & { 
     if (reading.kind === 'none' && reading.reasonKey !== undefined) return t(reading.reasonKey);
     return missing === null || (missing.kind === 'other' && missing.reason === null) ? t('why.noNumber') : missingStatus(t, language, missing, 'row');
   };
-  return (
-    <ListRow
-      testID={`metric-${item.id}`}
-      title={entry.label}
-      subtitle={value ?? reason()}
-      right={
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <IconButton icon="info" label={t('explain.whatIs', { name: entry.label })} onPress={() => (why ? explain.why(target) : explain.about(target))} testID={`metric-${item.id}-about`} />
-        </View>
-      }
-      href={href}
-    />
-  );
+  const info = <IconButton icon="info" label={t('explain.whatIs', { name: entry.label })} onPress={() => (why ? explain.why(target) : explain.about(target))} testID={`metric-${item.id}-about`} />;
+  if (layout === 'found') {
+    return <ListRow testID={`metric-${item.id}`} title={entry.label} subtitle={value === null ? reason() : entry.sub} right={<FoundValue value={value} info={info} />} href={href} />;
+  }
+  return <ListRow testID={`metric-${item.id}`} title={entry.label} subtitle={value ?? reason()} right={<View style={{ flexDirection: 'row', alignItems: 'center' }}>{info}</View>} href={href} />;
 }
 
 export default function FindScreen() {
   const { t, language } = useT();
-  const { days, userData, profile, labResults, strength, activities, observedMaxHr } = useAppData();
+  const { days, userData, profile, labResults, strength, activities, observedMaxHr, alarm } = useAppData();
   const weightKg = useWeightKg();
   const { day, isLatest } = useViewRange();
   const params = useLocalSearchParams<{ q?: string | string[] }>();
@@ -149,15 +179,29 @@ export default function FindScreen() {
   const index = useMemo(() => buildSearchIndex({ t, language }), [t, language]);
   const trimmed = query.trim();
   const results = useMemo(() => search(index, trimmed), [index, trimmed]);
+  const smartWakeAvailable = alarm.smartAvailable;
+  const helpContext: HelpContext = useMemo(() => ({ smartWakeAvailable }), [smartWakeAvailable]);
+  const answers = useMemo(
+    () => (hasSearchWords(trimmed) ? searchHelp(trimmed, helpContext, t).flatMap((group) => group.entries) : []),
+    [trimmed, helpContext, t],
+  );
+  const [moreFor, setMoreFor] = useState<{ query: string; groups: readonly string[] }>({ query: '', groups: [] });
+  const isOpen = (group: string): boolean => moreFor.query === trimmed && moreFor.groups.includes(group);
+  const openMore = (group: string): void => setMoreFor((current) => ({ query: trimmed, groups: current.query === trimmed ? [...current.groups, group] : [group] }));
   const viewedDay = isLatest ? null : day;
   const extra: CatalogueExtra = { sex: userData.sex, labResults, sessions: strength.sessions, activities, today: todayIso(new Date(Date.now())), observedMaxHr: observedMaxHr?.bpm ?? null };
 
-  const row = (entry: SearchEntry): ReactElement => {
-    const href = entryHref(entry, viewedDay);
-    const item = entry.catalogueId === undefined ? undefined : CATALOGUE_BY_ID.get(entry.catalogueId);
-    if (item === undefined) return <PlainRow key={entry.id} entry={entry} href={href} />;
-    return <MetricRow key={entry.id} entry={entry} item={item} reading={item.read(days, weightKg, profile, extra)} href={href} />;
-  };
+  const rowAs =
+    (layout: Layout) =>
+    (entry: SearchEntry): ReactElement => {
+      const href = entryHref(entry, viewedDay);
+      const item = entry.catalogueId === undefined ? undefined : CATALOGUE_BY_ID.get(entry.catalogueId);
+      if (item === undefined) return <PlainRow key={entry.id} entry={entry} href={href} />;
+      return <MetricRow key={entry.id} entry={entry} item={item} reading={item.read(days, weightKg, profile, extra)} href={href} layout={layout} />;
+    };
+  const row = rowAs('browse');
+  const foundRow = rowAs('found');
+  const firstOf = <T,>(group: string, list: readonly T[]): readonly T[] => (isOpen(group) ? list : list.slice(0, FIRST));
 
   const browse = (): ReactElement => {
     const listed = CATALOGUE.flatMap((item) => index.filter((entry) => entry.catalogueId === item.id));
@@ -196,16 +240,21 @@ export default function FindScreen() {
     const metrics = results.filter((entry) => entry.kind === 'metric' || entry.kind === 'page');
     const settings = results.filter((entry) => entry.kind === 'setting');
     const terms = results.filter((entry) => entry.kind === 'term');
+    const shownMetrics = firstOf('metrics', metrics);
+    const shownAnswers = firstOf('help', answers);
     return (
       <>
-        {results.length === 0 ? (
+        {results.length === 0 && answers.length === 0 ? (
           <AppText variant="body" muted testID="find-no-match">
             {t('find.noMatch', { query: trimmed })}
           </AppText>
         ) : null}
         {metrics.length > 0 ? (
-          <Group id="metrics" title={t('find.group.metrics')}>
-            {metrics.map(row)}
+          <Group id="metrics" title={t('youHelp.find.numbers')}>
+            {[
+              ...shownMetrics.map(foundRow),
+              ...(shownMetrics.length < metrics.length ? [<MoreRow key="more" label={t('youHelp.find.moreNumbers')} onPress={() => openMore('metrics')} testID="find-more-metrics" />] : []),
+            ]}
           </Group>
         ) : null}
         {settings.length > 0 ? (
@@ -213,19 +262,31 @@ export default function FindScreen() {
             {settings.map(row)}
           </Group>
         ) : null}
-        {terms.length > 0 ? (
-          <Group id="terms" title={t('find.group.terms')}>
-            {terms.map(row)}
+        {answers.length > 0 ? (
+          <Group id="help" title={t('youHelp.find.help')}>
+            {[
+              ...shownAnswers.map((entry) => <ListRow key={entry.id} testID={`find-help-${entry.id}`} title={entry.question} href={helpAnswerHref(entry.id)} />),
+              ...(shownAnswers.length < answers.length ? [<MoreRow key="more" label={t('youHelp.find.moreAnswers')} onPress={() => openMore('help')} testID="find-more-help" />] : []),
+            ]}
           </Group>
         ) : null}
-        <ListGroup>
-          <ListRow
-            title={t('set.searchTerms', { query: trimmed })}
-            subtitle={t('set.searchTerms.sub')}
-            href={{ pathname: '/settings/terms', params: { q: trimmed } }}
-            testID="find-search-terms"
-          />
-        </ListGroup>
+        {terms.length > 0 ? (
+          <Group id="terms" title={t('youHelp.find.words')}>
+            {[
+              ...firstOf('terms', terms).map(row),
+              <MoreRow key="more" label={t('youHelp.find.moreWords')} href={{ pathname: '/settings/terms', params: { q: trimmed } }} testID="find-search-terms" />,
+            ]}
+          </Group>
+        ) : (
+          <ListGroup>
+            <ListRow
+              title={t('set.searchTerms', { query: trimmed })}
+              subtitle={t('set.searchTerms.sub')}
+              href={{ pathname: '/settings/terms', params: { q: trimmed } }}
+              testID="find-search-terms"
+            />
+          </ListGroup>
+        )}
       </>
     );
   };

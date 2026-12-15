@@ -2,7 +2,7 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { Platform } from 'react-native';
 
-import { HELP_ENTRIES, HELP_GROUPS, helpEntry, helpEntryView, helpForBand, helpGroups, helpPage, searchHelp, type HelpContext, type HelpEntryView, type HelpGroupView } from '@/data/help';
+import { HELP_ENTRIES, HELP_GROUPS, helpAnswerHref, helpEntry, helpEntryView, helpForBand, helpGroupFromParam, helpGroups, helpPage, searchHelp, type HelpContext, type HelpEntryView, type HelpGroupView } from '@/data/help';
 import { REPORT_NOTICE } from '@/data/problemReport';
 import { allTranslations, translate } from '@/i18n';
 import { copyText } from '@/i18n/copy';
@@ -214,10 +214,9 @@ describe('help search', () => {
   });
 });
 
-describe('the Help page', () => {
+describe('the Answers page', () => {
   it('opens with the questions people ask most, in order', () => {
     const page = helpPage(ANDROID, en);
-    expect(page.searchHint).toBe('Finds answers, numbers, settings and words.');
     expect(page.often.map((entry) => entry.question)).toEqual([
       'What do the three rings mean?',
       'Why is there no number?',
@@ -239,18 +238,22 @@ describe('the Help page', () => {
     expect(helpPage(ANDROID, nl).tours.map((tour) => `${tour.title}, ${tour.stops}`)).toEqual(['Vandaag, 5 stops', 'Je nacht, 6 stops', 'Training en Belasting, 5 stops', 'Je band, 3 stops']);
   });
 
-  it('has the rows for when something is not right and for looking things up, on screens that exist', () => {
+  it('has the rows for when an answer is not enough, on screens that exist', () => {
     const page = helpPage(ANDROID, en);
-    expect(page.problems.map((row) => [row.title, row.sub])).toEqual([
-      ['Report a problem', 'You see everything before it goes anywhere'],
+    expect(page.more.map((row) => [row.title, row.sub])).toEqual([
       ['Band page', 'Syncs, and why one did not happen'],
       ['Phone self-test', 'Checks storage, time and Bluetooth'],
+      ['Ask the coach', 'Answers with your own numbers, if you use it'],
     ]);
-    expect(page.problems[0]?.href).toBeNull();
-    expect(page.lookUp.map((row) => row.title)).toEqual(['All terms', 'How numbers are made', 'Ask the coach', 'About OpenHoop', 'Support the project']);
-    for (const row of [...page.problems, ...page.lookUp]) {
-      if (row.href !== null) expect(routeExists(typeof row.href === 'string' ? row.href : row.href.pathname)).toBe(true);
-    }
+    for (const row of page.more) expect(routeExists(typeof row.href === 'string' ? row.href : row.href.pathname)).toBe(true);
+  });
+
+  it('opens a question in its own group from a link, and takes only a known group', () => {
+    expect(helpAnswerHref('fixSleep')).toEqual({ pathname: '/help/answers', params: { group: 'find', open: 'fixSleep' } });
+    expect(helpAnswerHref('nothing')).toBe('/help/answers');
+    expect(helpGroupFromParam('sync')).toBe('sync');
+    expect(helpGroupFromParam('<b>sync</b>')).toBeNull();
+    expect(helpGroupFromParam(['sync'])).toBeNull();
   });
 
   it('still keeps every question for search', () => {

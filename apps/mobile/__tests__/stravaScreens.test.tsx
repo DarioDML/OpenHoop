@@ -56,8 +56,9 @@ describe('Strava settings', () => {
     await render(withStrava(<StravaSettingsScreen />, strava));
     expect(screen.getByTestId('strava-network-off')).toBeTruthy();
     expect(screen.getByText('2. Set Authorization Callback Domain to: localhost')).toBeTruthy();
+    expect(screen.getByTestId('strava-network-off')).toHaveTextContent(/Strava is not allowed online yet/);
     await fireEvent.press(screen.getByTestId('strava-open-privacy'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'privacy' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/you/privacy/[feature]', params: { feature: 'strava' } });
     await fireEvent.changeText(screen.getByTestId('strava-client-id'), CLIENT.clientId);
     await fireEvent.changeText(screen.getByTestId('strava-client-secret'), CLIENT.clientSecret);
     expect(screen.getByTestId('strava-client-secret').props.secureTextEntry).toBe(true);
@@ -95,6 +96,25 @@ describe('Strava settings', () => {
     expect(screen.getByText('Connected')).toBeTruthy();
     expect(screen.getByTestId('strava-uploaded')).toBeTruthy();
     expect(screen.getByTestId('strava-disconnect')).toBeTruthy();
+    expect(screen.queryByTestId('strava-network-off')).toBeNull();
+    expect(screen.getByTestId('strava-allowed-toggle').props.value).toBe(true);
+    await fireEvent.press(screen.getByTestId('strava-what-sent'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/you/privacy/[feature]', params: { feature: 'strava' } });
+  });
+
+  it('allows only Strava from its page and can take it back there', async () => {
+    const strava = makeStrava({ vault: memoryVault(CLIENT, tokens()) });
+    await strava.controller.load();
+    const updateUserData = jest.fn(async () => true);
+    const off = { enabled: false, features: { coach: true, maps: true, labs: true, strava: false, updates: true } };
+    const first = await render(withStrava(<StravaSettingsScreen />, strava, { updateUserData, userData: { ...defaultUserData(), network: off } }));
+    expect(screen.queryByTestId('strava-allowed')).toBeNull();
+    await fireEvent.press(screen.getByTestId('strava-network-off-allow'));
+    expect(updateUserData).toHaveBeenLastCalledWith({ network: { enabled: true, features: { coach: false, maps: false, labs: false, strava: true, updates: false } } });
+    await first.unmount();
+    await render(withStrava(<StravaSettingsScreen />, strava, { updateUserData, ...stravaOn() }));
+    await fireEvent(screen.getByTestId('strava-allowed-toggle'), 'valueChange', false);
+    expect(updateUserData).toHaveBeenLastCalledWith({ network: { ...STRAVA_ON, features: { ...STRAVA_ON.features, strava: false } } });
   });
 });
 

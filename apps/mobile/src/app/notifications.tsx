@@ -170,7 +170,7 @@ export default function NotificationsScreen() {
     <Page
       title={t('home.notifications')}
       testID="notifications"
-      right={<IconButton icon="gear" label={t('home.notif.settingsA11y')} color={colors.text} onPress={() => router.push({ pathname: '/you', params: { section: 'notifications' } })} testID="notifications-settings" />}>
+      right={<IconButton icon="gear" label={t('home.notif.settingsA11y')} color={colors.text} onPress={() => router.push('/you/notifications')} testID="notifications-settings" />}>
       <Segmented<Filter>
         testID="notification-filter"
         value={filter}
@@ -186,7 +186,7 @@ export default function NotificationsScreen() {
           title={t('home.notif.offTitle')}
           body={t('home.notif.offBody')}
           actionLabel={t('home.notif.turnOn')}
-          onAction={() => router.push({ pathname: '/you', params: { section: 'notifications' } })}
+          onAction={() => router.push('/you/notifications')}
         />
       ) : null}
 

@@ -10,8 +10,11 @@ import { useStrava } from '@/strava/context';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
-import { Button, Field } from '@/ui/controls';
+import { Button, Field, Segmented, Toggle } from '@/ui/controls';
+import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { SettingsPage } from '@/ui/manage/SettingsPage';
+import { AllowOnlineCard, privacyHref, useAllowOnline } from '@/ui/privacy/AllowOnlineCard';
+import { useStravaAutoShare } from '@/ui/settings/sections/ConnectionSettings';
 import { stravaErrorKey } from '@/ui/strava/status';
 import { spacing, useTheme } from '@/ui/theme';
 
@@ -26,6 +29,8 @@ export default function StravaSettingsScreen() {
   const [clientSecret, setClientSecret] = useState('');
   const [invalid, setInvalid] = useState(false);
   const networkOn = featureEnabled(userData.network, 'strava');
+  const online = useAllowOnline('strava');
+  const autoShare = useStravaAutoShare();
   const connected = state.connection === 'connected';
   const uploaded = Object.values(state.ledger).filter((entry) => entry.status === 'done' || entry.status === 'duplicate').length;
 
@@ -54,14 +59,7 @@ export default function StravaSettingsScreen() {
         {t('strava.intro')}
       </AppText>
 
-      {networkOn ? null : (
-        <Card style={{ gap: spacing.sm }} testID="strava-network-off">
-          <AppText variant="body" color={colors.warning}>
-            {t('strava.networkOff')}
-          </AppText>
-          <Button label={t('strava.openPrivacy')} variant="secondary" onPress={() => router.push({ pathname: '/you', params: { section: 'privacy' } })} testID="strava-open-privacy" />
-        </Card>
-      )}
+      {networkOn ? null : <AllowOnlineCard feature="strava" testID="strava-network-off" linkTestID="strava-open-privacy" />}
 
       {state.error !== null ? (
         <Card tone="outline" testID="strava-error">
@@ -141,18 +139,9 @@ export default function StravaSettingsScreen() {
             />
           </View>
           {connected ? (
-            <>
-              <AppText variant="label" muted testID="strava-uploaded">
-                {t('strava.uploaded', { count: uploaded })}
-              </AppText>
-              <Button
-                label={state.busy === 'disconnect' ? t('strava.disconnecting') : t('strava.disconnect')}
-                variant="danger"
-                disabled={state.busy !== null}
-                onPress={confirmDisconnect}
-                testID="strava-disconnect"
-              />
-            </>
+            <AppText variant="label" muted testID="strava-uploaded">
+              {t('strava.uploaded', { count: uploaded })}
+            </AppText>
           ) : (
             <>
               <AppText variant="label" muted>
@@ -175,6 +164,46 @@ export default function StravaSettingsScreen() {
           )}
         </Card>
       )}
+
+      {autoShare.kind === 'segmented' ? (
+        <Card style={{ gap: spacing.sm }} testID="setting-row-stravaAutoShare">
+          <View style={{ gap: 3 }}>
+            <AppText variant="body" style={{ fontWeight: '500' }}>
+              {t('youPrivacy.strava.shareTitle')}
+            </AppText>
+            <AppText variant="label" muted>
+              {autoShare.sub}
+            </AppText>
+          </View>
+          <Segmented<string> value={autoShare.selected} onChange={autoShare.onSelect} options={autoShare.options} track={colors.surfaceAlt} testID={autoShare.controlTestID} />
+          {autoShare.extra}
+        </Card>
+      ) : null}
+
+      {networkOn || connected ? (
+        <ListGroup>
+          {networkOn ? (
+            <ListRow
+              title={t('youPrivacy.allowed')}
+              subtitle={t('youPrivacy.strava.allowedSub')}
+              chevron={false}
+              right={<Toggle label={t('youPrivacy.allowed')} value={online.allowed} onChange={(on) => void (on ? online.allow() : online.stop())} testID="strava-allowed-toggle" />}
+              testID="strava-allowed"
+            />
+          ) : null}
+          {networkOn ? <ListRow title={t('youPrivacy.whatSent')} onPress={() => router.push(privacyHref('strava'))} testID="strava-what-sent" /> : null}
+          {connected ? (
+            <ListRow
+              title={state.busy === 'disconnect' ? t('strava.disconnecting') : t('strava.disconnect')}
+              subtitle={t('youPrivacy.strava.disconnectSub')}
+              destructive
+              disabled={state.busy !== null}
+              onPress={confirmDisconnect}
+              testID="strava-disconnect"
+            />
+          ) : null}
+        </ListGroup>
+      ) : null}
     </SettingsPage>
   );
 }

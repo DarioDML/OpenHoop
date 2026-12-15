@@ -1264,8 +1264,6 @@
   "loadTarget.hidden.body": "Load-doelen zijn verborgen zolang de zwangerschapsmodus aanstaat. Je Load staat er nog, zonder doel. Zet de doelen weer aan bij Zwangerschap.",
   "loadTarget.hidden.buzz": "Gepauzeerd: Load-doelen zijn verborgen in zwangerschapsmodus.",
   "loadTarget.hidden.pill": "Load-doelen verborgen in zwangerschapsmodus",
-  "network.labs.sends": "Verstuurt: alleen de pdf of foto van een labrapport die jij met Claude laat lezen, op het moment dat je dat start, met je eigen API-sleutel. Je andere data wordt niet verstuurd.",
-  "network.labs.to": "Naar: Anthropic (api.anthropic.com), onder het privacybeleid van Anthropic en de bewaartermijn van je eigen API-account. Een rapport lezen op je telefoon gebruikt nooit het netwerk.",
   "stressCompare.title": "Stress, dag en nacht",
   "stressCompare.subtitle": "Deel van de tijd met hoge stress per week, wakker naast slapend, over de laatste {count} dagen.",
   "stressCompare.a11y": "Stress overdag en in je slaap over {count} dagen: gemiddeld {daytime} van overdag en {sleep} van je slaap met hoge stress",

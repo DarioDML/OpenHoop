@@ -16,7 +16,7 @@ import { useNotificationSwitch } from '@/ui/manage/notificationSwitch';
 import { Sheet } from '@/ui/Sheet';
 import { spacing, useTheme } from '@/ui/theme';
 
-import { choice, SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
+import { choice, type SettingBindings, type SectionKit } from '../SettingRowView';
 
 interface QuietFieldProps {
   label: string;
@@ -56,7 +56,7 @@ function QuietField({ label, value, onSave, disabled, testID }: QuietFieldProps)
   );
 }
 
-export function NotificationSettings({ show }: { show: SettingFilter }) {
+export function useNotificationSettings(): SectionKit {
   const { t } = useT();
   const { colors } = useTheme();
   const { userData, updateUserData } = useAppData();
@@ -173,16 +173,15 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
     },
   };
 
-  return (
-    <SettingsGroup
-      section="notifications"
-      show={show}
-      bindings={bindings}
-      footer={
+  return {
+    bindings,
+    footer: (
         <AppText variant="caption" muted>
           {t('appSettings.notificationsLocal')}
         </AppText>
-      }>
+    ),
+    sheets: (
+      <>
       <Sheet visible={quietOpen} onClose={() => setQuietOpen(false)} title={t('set.quietHours')} subtitle={t('appSettings.quietHint')} testID="quiet-sheet">
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           <View style={{ flex: 1 }}>
@@ -207,6 +206,7 @@ export function NotificationSettings({ show }: { show: SettingFilter }) {
           </View>
         </View>
       </Sheet>
-    </SettingsGroup>
-  );
+      </>
+    ),
+  };
 }

@@ -1,31 +1,28 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import type { RawRetentionDays } from '@/data/userData';
-import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { isValidIsoDate } from '@/lib/format';
-import { NETWORK_FEATURES, type NetworkFeature } from '@/net/features';
+import { NETWORK_FEATURES, featureEnabled, type NetworkFeature } from '@/net/features';
 import { lastCopyText } from '@/ui/backup/format';
 import { useStrava } from '@/strava/context';
 import { AppText } from '@/ui/AppText';
 import { ConfirmDangerDialog } from '@/ui/ConfirmDangerDialog';
 import { Button, Field } from '@/ui/controls';
 import { useLocationSwitch } from '@/ui/manage/locationSwitch';
+import { FEATURE_TEXT, localOnlyPrefs } from '@/ui/privacy/allowOnline';
 import { Sheet } from '@/ui/Sheet';
-import { spacing } from '@/ui/theme';
 
 import { StorageTiles } from '../StorageTiles';
-import { choice, SettingsGroup, type SettingBinding, type SettingBindings, type SettingFilter } from '../SettingRowView';
+import { choice, type SettingBinding, type SettingBindings, type SectionKit } from '../SettingRowView';
 
 type SaveState = 'idle' | 'saved' | 'invalid';
 type RetentionChoice = '7' | '30' | 'all';
 
 const FEATURE_ROW: Record<NetworkFeature, string> = { coach: 'networkCoach', maps: 'networkMaps', labs: 'networkLabs', strava: 'networkStrava', updates: 'networkUpdates' };
-const FEATURE_TO: Record<NetworkFeature, TranslationKey> = { coach: 'network.coach.to', maps: 'network.maps.to', labs: 'network.labs.to', strava: 'network.strava.to', updates: 'network.updates.to' };
-const FEATURE_SENDS: Record<NetworkFeature, TranslationKey> = { coach: 'network.coach.sends', maps: 'network.maps.sends', labs: 'network.labs.sends', strava: 'network.strava.sends', updates: 'network.updates.sends' };
 
 function retentionChoice(days: RawRetentionDays | null): RetentionChoice {
   return days === null ? 'all' : days === 7 ? '7' : '30';
@@ -35,7 +32,7 @@ function retentionDays(next: RetentionChoice): RawRetentionDays | null {
   return next === 'all' ? null : next === '7' ? 7 : 30;
 }
 
-export function PrivacySettings({ show }: { show: SettingFilter }) {
+export function usePrivacySettings(): SectionKit {
   const { t, language } = useT();
   const { settings, updateSettings, userData, updateUserData, deleteAllData, backup, setAside } = useAppData();
   const network = userData.network;
@@ -98,26 +95,9 @@ export function PrivacySettings({ show }: { show: SettingFilter }) {
   };
 
   const featureBinding = (feature: NetworkFeature): SettingBinding => ({
-    kind: 'toggle',
-    on: network.enabled && network.features[feature],
-    onChange: (on) => void updateUserData({ network: { ...network, features: { ...network.features, [feature]: on } } }),
-    disabled: localOnly,
-    controlTestID: `network-feature-${feature}`,
-    extra: (
-      <View style={{ gap: spacing.xs }}>
-        <AppText variant="caption" muted>
-          {t(FEATURE_SENDS[feature])}
-        </AppText>
-        <AppText variant="caption" muted>
-          {t(FEATURE_TO[feature])}
-        </AppText>
-        {localOnly ? (
-          <AppText variant="caption" muted>
-            {t('set.networkOff')}
-          </AppText>
-        ) : null}
-      </View>
-    ),
+    kind: 'info',
+    sub: t(FEATURE_TEXT[feature].row),
+    value: featureEnabled(network, feature) ? t('appSettings.integrations.on') : t('appSettings.integrations.off'),
   });
 
   const locationStatus = location.granted ? t('set.location.granted') : location.blocked ? t('set.location.blocked') : t('set.location.askable');
@@ -125,8 +105,8 @@ export function PrivacySettings({ show }: { show: SettingFilter }) {
     localOnly: {
       kind: 'toggle',
       on: localOnly,
-      onChange: (on) => void updateUserData({ network: { ...network, enabled: !on } }),
-      sub: localOnly ? t('set.localOnly.on') : t('set.localOnly.off'),
+      onChange: (on) => void updateUserData({ network: localOnlyPrefs(on) }),
+      sub: localOnly ? t('youPrivacy.keepLocal.on') : t('youPrivacy.keepLocal.off'),
       controlTestID: 'local-only-toggle',
     },
     ...Object.fromEntries(NETWORK_FEATURES.map((feature) => [FEATURE_ROW[feature], featureBinding(feature)])),
@@ -180,16 +160,15 @@ export function PrivacySettings({ show }: { show: SettingFilter }) {
     },
   };
 
-  return (
-    <SettingsGroup
-      section="privacy"
-      show={show}
-      bindings={bindings}
-      footer={
+  return {
+    bindings,
+    footer: (
         <AppText variant="caption" muted>
           {t('network.globalBody')}
         </AppText>
-      }>
+    ),
+    sheets: (
+      <>
       <Sheet visible={ownerOpen} onClose={() => setOwnerOpen(false)} title={t('settings.ownerSince')} subtitle={t('pairing.sinceBody')} testID="owner-since-sheet">
         <Field
           label={t('pairing.sinceLabel')}
@@ -218,6 +197,7 @@ export function PrivacySettings({ show }: { show: SettingFilter }) {
         onCancel={() => setConfirmWipe(false)}
         onConfirm={() => void wipe()}
       />
-    </SettingsGroup>
-  );
+      </>
+    ),
+  };
 }

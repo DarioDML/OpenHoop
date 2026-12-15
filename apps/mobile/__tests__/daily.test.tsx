@@ -56,7 +56,7 @@ import CustomizeScreen from '@/app/home/customize';
 import DatePickerScreen from '@/app/home/date-picker';
 import { EveningReview } from '@/ui/daily/EveningReview';
 import { MorningBrief } from '@/ui/daily/MorningBrief';
-import YouScreen from '@/app/you/index';
+import YouScreen from '@/app/you/progress';
 import { latestShareHref } from '@/ui/daily/shareTarget';
 import NotificationsScreen from '@/app/notifications';
 import WidgetsScreen from '@/app/home/widgets';
@@ -235,9 +235,9 @@ describe('Home', () => {
     expectLoadOnDisplayScale(textOf(screen.getByTestId('stat-load')));
   });
 
-  it('shows the profile initial from user data and no invented name', async () => {
+  it('opens You & settings from a gear button and shows no invented name', async () => {
     await render(withAppData(<HomeScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, name: 'robin' } }));
-    expect(screen.getByTestId('avatar-initial').props.children).toBe('R');
+    expect(screen.getByTestId('avatar').props.accessibilityLabel).toBe('Open You & settings');
     expect(screen.queryByText('Dario')).toBeNull();
   });
 
@@ -660,14 +660,10 @@ describe('Home sub-screens', () => {
   });
 });
 
-describe('Community rows on You', () => {
-  it('links sharing to the latest activity, the report to the weekly report and keeps teams not built', async () => {
+describe('Sharing rows on Your progress', () => {
+  it('links sharing to the latest activity and the report to the weekly report', async () => {
     const href = latestShareHref(days, []);
     await render(withAppData(<YouScreen />));
-    expect(within(screen.getByTestId('setting-row-teams')).getByText('Not built')).toBeTruthy();
-    expect(within(screen.getByTestId('setting-row-selfHost')).getByText('Plug-in')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('setting-row-teams'));
-    expect(screen.getByTestId('provider-teams-not-built')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('community-report'));
     expect(mockPush).toHaveBeenCalledWith('/week');
     if (href !== null) {
