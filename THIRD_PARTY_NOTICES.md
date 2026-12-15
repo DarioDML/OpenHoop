@@ -71,6 +71,17 @@ The dataset itself is not in this repository. Derived from it:
 - The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`, which reads its ECG and stages.
 - The validation numbers in `docs/metrics/sleep-stages.md`.
 
+## A Multi-Night Instantaneous Heart Rate and Accelerometry Dataset with EEG Sleep Stage Labels (BIDSleep)
+
+Source: Song T, Zhang Y, Zhou Z, Dutta J. "A Multi-Night Instantaneous Heart Rate and Accelerometry Dataset with EEG Sleep Stage Labels" (version 1.0.1). PhysioNet, 2026. https://doi.org/10.13026/rees-1092
+Standard PhysioNet citation: Goldberger A, Amaral L, Glass L, Hausdorff J, Ivanov PC, Mark R, Mietus JE, Moody GB, Peng CK, Stanley HE. "PhysioBank, PhysioToolkit, and PhysioNet: Components of a new research resource for complex physiologic signals". Circulation 2000;101(23):e215-e220.
+Related paper: Song T-A, Zhang Y, Zhou Z, Hou L, Malekzadeh M, Behzad A, Dutta J. "AI-driven sleep staging using instantaneous heart rate and accelerometry: Insights from an Apple Watch study". IEEE Transactions on Biomedical Engineering, 2025. https://doi.org/10.1109/TBME.2025.3612158
+Licence: Open Data Commons Attribution License v1.0 (ODC-By), https://opendatacommons.org/licenses/by/1-0/
+
+The dataset itself is not in this repository, and nothing shipped is fitted on it. Derived from it:
+
+- The home-night check of the sleep stage model in `docs/metrics/sleep-stages.md`, printed by `packages/analytics/test/train_stages.py --home`.
+
 ## Runtime npm dependencies of the packages and the CLI
 
 The licences below are as stated in each package's own `package.json` in `node_modules`.

@@ -1,4 +1,5 @@
-"""Loaders for the sleep stage datasets. Each gives nights of 1 Hz heart rate and motion, beat intervals and PSG stages.
+"""Loaders for the sleep stage datasets. Each gives nights of 1 Hz heart rate and motion, beat intervals where the dataset has them,
+and sleep stages.
 
 Datasets, none of them part of this repository:
 - sleep-accel v1.0.0 (Walch, PhysioNet 2019, https://doi.org/10.13026/hmhs-py35, ODC-BY 1.0): watch heart rate and wrist
@@ -9,14 +10,15 @@ Datasets, none of them part of this repository:
 - BIDSleep v1.0.1 (Song, Zhang, Zhou and Dutta, PhysioNet 2026, https://doi.org/10.13026/rees-1092, ODC-BY 1.0): watch heart rate and wrist acceleration at
   home, several nights per person, stages from an EEG headband checked by one expert; no beat intervals.
 
-`python -I packages/analytics/test/stage_data.py boas <folder>` (or `hmc <folder> [count]`, or `bidsleep <folder>`) downloads
-one recording at a time, keeps the extracted signals under <folder>/extracted and deletes the recording. Needs numpy, scipy and
-curl. Not run in CI.
+`python -I packages/analytics/test/stage_data.py boas <folder>` (or `hmc <folder> [count]`) downloads one recording at a time with
+curl, keeps the extracted signals under <folder>/extracted and deletes the recording. `bidsleep <folder>` reads each night out of
+the remote zip over HTTP range requests, four at a time, and can be stopped and started again. Needs numpy and scipy. Not run in CI.
 """
 import csv
 import datetime
 import io
 import os
+import re
 import subprocess
 import sys
 import time
@@ -39,7 +41,7 @@ BOAS_URL = "https://s3.amazonaws.com/openneuro.org/ds005555/"
 HMC_URL = "https://physionet-open.s3.amazonaws.com/hmc-sleep-staging/1.1/"
 BIDSLEEP_URL = "https://physionet.org/content/bidsleep-dataset/get-zip/1.0.1/"
 BIDSLEEP_CONNECTIONS = 4
-BIDSLEEP_UTC_OFFSETS_H = (4, 5)
+BIDSLEEP_MAX_FILE_BYTES = 64 << 20
 BIDSLEEP_MAX_START_GAP_S = 1500
 BIDSLEEP_MIN_ASLEEP = 360
 # Movement comes this long before the matching wake label: 80 s pooled over 240 nights (bootstrap 95 % interval 75 to 85 s),
@@ -416,6 +418,10 @@ class RemoteFile(io.RawIOBase):
             self.body.close()
             self.body = None
 
+    def close(self):
+        self.drop()
+        super().close()
+
     def readinto(self, buffer):
         if self.at >= self.size:
             return 0
@@ -462,12 +468,28 @@ def per_second_motion(lines, start, seconds):
     return out
 
 
+def us_eastern_offset_h(local):
+    """Hours behind UTC in US Eastern time, by the rule in force since 2007; no time zone database needed."""
+    march, november = datetime.datetime(local.year, 3, 8, 2), datetime.datetime(local.year, 11, 1, 2)
+    summer_from = march + datetime.timedelta(days=(6 - march.weekday()) % 7)
+    summer_to = november + datetime.timedelta(days=(6 - november.weekday()) % 7)
+    return 4 if summer_from <= local < summer_to else 5
+
+
+def read_small(archive, name):
+    if archive.getinfo(name).file_size > BIDSLEEP_MAX_FILE_BYTES:
+        raise ValueError(f"{name} is larger than expected")
+    return archive.read(name)
+
+
 def extract_bidsleep(archive, base, target):
-    labels = loadmat(io.BytesIO(archive.read(base + "labels.mat")))
-    hr = np.loadtxt(io.BytesIO(archive.read(base + "hr.csv")), delimiter=",", ndmin=2)
+    labels = loadmat(io.BytesIO(read_small(archive, base + "labels.mat")))
+    hr = np.loadtxt(io.BytesIO(read_small(archive, base + "hr.csv")), delimiter=",", ndmin=2)
+    if hr.shape[0] == 0 or hr.shape[1] < 2:
+        raise ValueError("no heart rate")
     local = datetime.datetime.strptime(str(labels["recStart"][0]).strip(), "%Y-%m-%d %H:%M:%S")
     utc = local.replace(tzinfo=datetime.timezone.utc).timestamp()
-    start = min((utc + 3600 * h for h in BIDSLEEP_UTC_OFFSETS_H), key=lambda s: abs(s - hr[0, 0]))
+    start = utc + 3600 * us_eastern_offset_h(local)
     if abs(start - hr[0, 0]) > BIDSLEEP_MAX_START_GAP_S:
         raise ValueError(f"heart rate starts {hr[0, 0] - start:.0f} s from the labels")
     expert, automatic = labels["expert_label"].ravel(), labels["dreem_label"].ravel()
@@ -486,7 +508,7 @@ def fetch_bidsleep(root):
         return zipfile.ZipFile(io.BufferedReader(RemoteFile(BIDSLEEP_URL), 1 << 16))
 
     with opened() as archive:
-        bases = [n[:-len("labels.mat")] for n in archive.namelist() if n.endswith("labels.mat")]
+        bases = [n[:-len("labels.mat")] for n in archive.namelist() if re.fullmatch(r".*/Bidslab\d+/\d+/labels\.mat", n)]
     bases.sort(key=lambda b: (int(b.split("/")[-2]), b.split("/")[-3]))
 
     def one(base):
@@ -498,7 +520,7 @@ def fetch_bidsleep(root):
             with opened() as archive:
                 extract_bidsleep(archive, base, target)
             print(person, night, flush=True)
-        except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
+        except Exception as error:
             print(person, night, "failed:", error, flush=True)
 
     with ThreadPoolExecutor(BIDSLEEP_CONNECTIONS) as pool:
