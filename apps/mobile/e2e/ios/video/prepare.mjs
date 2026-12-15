@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * @typedef {{ name: string, clip: string, at: number }} Still
  * @typedef {{ name: string, clip: string, at: number[], tabBar: boolean }} Scroll
+ * @typedef {{ name: string, file: string }} Shot
  * @typedef {{ src: string, width: number, height: number, stops: number[], tabBar: boolean }} Screen
  */
 
@@ -14,6 +15,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FILM = join(HERE, 'film');
 const STATUS_BAR = 190;
 const TAB_BAR = 352;
+const PHONE_WIDTH = 1206;
 
 /** @type {Still[]} */
 const STILLS = [
@@ -29,6 +31,15 @@ const STILLS = [
   { name: 'story-2', clip: 'd75-7-looking-back', at: 62.2 },
   { name: 'story-3', clip: 'd75-7-looking-back', at: 65.6 },
   { name: 'story-4', clip: 'd75-7-looking-back', at: 72 },
+];
+
+/** @type {Shot[]} */
+const SHOTS = [
+  { name: 'workout', file: '102-activity-details' },
+  { name: 'alarm', file: '210-sleep-alarm' },
+  { name: 'widgets', file: '166-home-widgets' },
+  { name: 'report', file: '145-health-report' },
+  { name: 'coach', file: '119-coach' },
 ];
 
 /** @type {Scroll[]} */
@@ -157,12 +168,13 @@ function copyFonts(fonts) {
   for (const [from, to] of faces) copyFileSync(join(fonts, from), join(FILM, 'assets', 'fonts', to));
 }
 
-const [clipsArg, fontsArg] = process.argv.slice(2);
-if (clipsArg === undefined) {
-  console.error('Usage: node prepare.mjs <clips dir> [apps/mobile/node_modules]');
+const [clipsArg, shotsArg, fontsArg] = process.argv.slice(2);
+if (clipsArg === undefined || shotsArg === undefined) {
+  console.error('Usage: node prepare.mjs <clips dir> <screens dir> [apps/mobile/node_modules]');
   process.exit(1);
 }
 const clips = resolve(clipsArg);
+const shots = resolve(shotsArg);
 for (const dir of ['work', 'assets/screens', 'assets/fonts']) mkdirSync(join(FILM, dir), { recursive: true });
 copyFonts(resolve(fontsArg ?? join(HERE, '..', '..', '..', 'node_modules')));
 copyFileSync(join(HERE, '..', '..', '..', '..', '..', 'assets', 'icon.svg'), join(FILM, 'assets', 'icon.svg'));
@@ -174,6 +186,12 @@ for (const still of STILLS) {
   frameAt(clips, still.clip, still.at, src);
   const { width, height } = sizeOf(join(FILM, src));
   screens[still.name] = { src, width, height, stops: [0], tabBar: false };
+}
+for (const shot of SHOTS) {
+  const src = `assets/screens/${shot.name}.png`;
+  ffmpeg(['-i', join(shots, `${shot.file}.png`), '-vf', `scale=${PHONE_WIDTH}:-2:flags=lanczos`, src], FILM);
+  const { width, height } = sizeOf(join(FILM, src));
+  screens[shot.name] = { src, width, height, stops: [0], tabBar: false };
 }
 for (const scroll of SCROLLS) screens[scroll.name] = stitch(clips, scroll);
 writeFileSync(join(FILM, 'assets', 'screens.js'), `window.SCREENS = ${JSON.stringify(screens, null, 2)};\n`);
