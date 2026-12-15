@@ -1,0 +1,12 @@
+appId: app.openhoop.mobile
+---
+- tapOn:
+    id: tab-training
+- waitForAnimationToEnd:
+    timeout: 3000
+- swipe:
+    start: "50%,72%"
+    end: "50%,38%"
+    duration: 2400
+- waitForAnimationToEnd:
+    timeout: 3000

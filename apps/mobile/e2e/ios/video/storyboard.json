@@ -1,0 +1,23 @@
+{
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "fade": 0.35,
+  "phoneHeight": 680,
+  "phoneX": 150,
+  "captionX": 580,
+  "shots": [
+    { "clip": "fresh-1-today", "from": 2.0, "to": 5.0, "hold": 0.6, "zoom": { "from": 1.35, "seconds": 2.2, "focusY": 0.15 }, "eyebrow": "DAY 1", "caption": "On day one, it starts\nlearning your normal." },
+    { "clip": "fresh-2-hrv", "from": 2.0, "to": 4.5, "hold": 0.5, "eyebrow": "DAY 1", "caption": "A few nights before\nit compares anything." },
+    { "card": "Ten weeks later", "seconds": 1.4 },
+    { "clip": "01-today", "from": 2.0, "to": 5.0, "hold": 0.5, "eyebrow": "WEEK 10", "caption": "Readiness, sleep and load,\nevery morning." },
+    { "clip": "02-hrv", "from": 2.0, "to": 6.0, "hold": 0.6, "eyebrow": "HRV", "caption": "Against your own usual.\nEach number shows how\nit was made." },
+    { "clip": "03-sleep", "from": 2.0, "to": 5.0, "hold": 0.4, "eyebrow": "SLEEP", "caption": "Last night,\nstage by stage." },
+    { "clip": "04-training", "from": 2.0, "to": 5.0, "hold": 0.4, "eyebrow": "TRAINING", "caption": "What today's effort\nasked of you." },
+    { "clip": "05-strength", "from": 2.0, "to": 5.0, "hold": 0.4, "eyebrow": "STRENGTH", "caption": "Your sessions,\nset by set." },
+    { "clip": "06-stood-out", "from": 2.0, "to": 5.0, "hold": 0.4, "eyebrow": "HEALTH", "caption": "What stood out,\nand why." },
+    { "clip": "07-looking-back", "from": 2.0, "to": 7.0, "hold": 0.4, "eyebrow": "LOOKING BACK", "caption": "Then your year\ntells its story." },
+    { "clip": "08-you", "from": 2.0, "to": 4.5, "hold": 0.6, "eyebrow": "YOU", "caption": "Stays on your phone,\nunless you share it." },
+    { "end": "OpenHoop", "sub": "Open source  ·  Android and iPhone", "seconds": 2.6 }
+  ]
+}

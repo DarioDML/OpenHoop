@@ -1,0 +1,10 @@
+appId: app.openhoop.mobile
+---
+- waitForAnimationToEnd:
+    timeout: 3000
+- swipe:
+    start: "50%,72%"
+    end: "50%,38%"
+    duration: 2400
+- waitForAnimationToEnd:
+    timeout: 3000

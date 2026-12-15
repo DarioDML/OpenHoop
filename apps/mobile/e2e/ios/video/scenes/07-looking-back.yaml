@@ -1,0 +1,16 @@
+appId: app.openhoop.mobile
+---
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    point: "80%,50%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    point: "80%,50%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    point: "80%,50%"
+- waitForAnimationToEnd:
+    timeout: 3000

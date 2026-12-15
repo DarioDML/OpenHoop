@@ -1,0 +1,9 @@
+appId: app.openhoop.mobile
+---
+- openLink: "openhoop:///you/looking-back/story"
+- waitForAnimationToEnd:
+    timeout: 6000
+- extendedWaitUntil:
+    visible:
+      id: story-number
+    timeout: 60000
