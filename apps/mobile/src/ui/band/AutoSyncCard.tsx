@@ -16,6 +16,7 @@ import { Card } from '@/ui/Card';
 import { Button, Toggle } from '@/ui/controls';
 import { bandPaired } from '@/ui/band/missing';
 import { Icon } from '@/ui/Icon';
+import { ListRow } from '@/ui/ListGroup';
 import { radius, spacing, useTheme } from '@/ui/theme';
 
 const DAY_S = 24 * 3600;
@@ -59,17 +60,20 @@ function syncedText(entry: { at: number; samples: number }, t: (key: Translation
   return t(countKey(entry.samples, 'autoSync.lastOne', 'autoSync.last'), { time: clock(entry.at), count: entry.samples });
 }
 
+function leadHeadline(lead: SyncLead, t: (key: TranslationKey, params?: Record<string, string | number>) => string): string {
+  return lead.kind === 'none'
+    ? t('autoSync.never')
+    : lead.kind === 'failed'
+      ? t('autoSync.failedAt', { time: clock(lead.at) })
+      : lead.justNow
+        ? t(countKey(lead.samples, 'autoSync.justNowOne', 'autoSync.justNow'), { count: lead.samples })
+        : syncedText(lead, t);
+}
+
 function SyncLeadLines({ lead, next }: { lead: SyncLead; next: number | null }) {
   const { t } = useT();
   const { colors } = useTheme();
-  const headline =
-    lead.kind === 'none'
-      ? t('autoSync.never')
-      : lead.kind === 'failed'
-        ? t('autoSync.failedAt', { time: clock(lead.at) })
-        : lead.justNow
-          ? t(countKey(lead.samples, 'autoSync.justNowOne', 'autoSync.justNow'), { count: lead.samples })
-          : syncedText(lead, t);
+  const headline = leadHeadline(lead, t);
   return (
     <View style={{ gap: 2 }} testID="auto-sync-lead">
       <AppText variant="bodyStrong" color={lead.kind === 'failed' ? colors.warning : undefined} testID="auto-sync-last">
@@ -181,6 +185,29 @@ function lastLine(view: BackgroundSyncView, waiting: SkipReason | null, t: (key:
   const last = view.last;
   if (last === null || last.outcome.kind !== 'skipped' || last.outcome.reason === 'recent' || last.outcome.reason === 'off' || last.outcome.reason === waiting) return null;
   return t('autoSync.lastSkip', { time: clock(last.at), reason: t(reasonKey(last.outcome.reason)) });
+}
+
+/** The short form for the band page: the switch, the newest outcome and the next try. */
+export function AutoSyncRow() {
+  const { t } = useT();
+  const { backgroundSync, backgroundSyncActions, settings, device, backup } = useAppData();
+  if (settings.dataSource !== 'band') return null;
+  const nowS = Math.floor(Date.now() / 1000);
+  const android = backgroundSync.available;
+  const on = android && backgroundSync.on;
+  const running = on && bandPaired(device) && !backup.pairAgain;
+  const next = running && backgroundSync.nextTryAt !== null && backgroundSync.nextTryAt > nowS ? backgroundSync.nextTryAt : null;
+  const lines = [`${leadHeadline(syncLead(backgroundSync.log, nowS), t)}.`, ...(next === null ? [] : [t('autoSync.next', { time: clock(next) })])];
+  if (!android) lines.push(t(isIos() ? 'autoSync.body.ios' : 'autoSync.body.off'));
+  return (
+    <ListRow
+      title={t('youBand.autoSync')}
+      subtitle={lines.join(' ')}
+      chevron={false}
+      right={android ? <Toggle label={t('autoSync.switch')} value={on} onChange={(choice) => void backgroundSyncActions.set(choice)} testID="auto-sync-row-toggle" /> : undefined}
+      testID="auto-sync-row"
+    />
+  );
 }
 
 /** Whether and how the band syncs without being asked, with the last day of tries and what may stop them. */

@@ -7,7 +7,6 @@ import { openTab } from '@/lib/openTab';
 import { AppText } from '@/ui/AppText';
 import { Chip } from '@/ui/Chip';
 import type { IconName } from '@/ui/Icon';
-import { CapHeader } from '@/ui/ListGroup';
 import { useLayout } from '@/ui/layout';
 import { StateCard, type StateTone } from '@/ui/StateCard';
 import { spacing } from '@/ui/theme';
@@ -44,7 +43,6 @@ export function StatesBoard() {
 
   return (
     <View style={{ gap: spacing.md }} testID="states-gallery">
-      <CapHeader title={t('bandPage.diag.statesSection')} />
       <View style={{ gap: spacing.sm }} testID="states-hero">
         <AppText variant="label" soft>
           {t('states.gallery.eyebrow')}

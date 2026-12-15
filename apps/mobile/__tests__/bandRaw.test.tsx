@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 
 import BandRawScreen from '@/app/band/raw';
@@ -16,9 +17,11 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => mockWindow,
 }));
 
+const mockParams: { part?: string } = {};
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -40,7 +43,30 @@ beforeEach(() => {
 });
 
 describe('Band raw data', () => {
+  it('offers live streams and recorded data without a part, and shows only the chosen part', async () => {
+    delete mockParams.part;
+    const view = await render(withAppData(<BandRawScreen />));
+    expect(screen.getByTestId('raw-level')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('raw-part-live'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/band/raw', params: { part: 'live' } });
+    await fireEvent.press(screen.getByTestId('raw-part-data'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/band/raw', params: { part: 'data' } });
+    expect(screen.queryByTestId('stream-hr')).toBeNull();
+    expect(screen.queryByTestId('packet-log')).toBeNull();
+    await view.unmount();
+    mockParams.part = 'live';
+    const live = await render(withAppData(<BandRawScreen />));
+    expect(screen.getByTestId('stream-hr')).toBeTruthy();
+    expect(screen.queryByTestId('packet-log')).toBeNull();
+    await live.unmount();
+    mockParams.part = 'data';
+    await render(withAppData(<BandRawScreen />));
+    expect(screen.getByTestId('packet-log')).toBeTruthy();
+    expect(screen.queryByTestId('stream-hr')).toBeNull();
+  });
+
   it('switching the optical and motion streams calls rawStreams.start and rawStreams.stop', async () => {
+    mockParams.part = 'live';
     const rawStreams = { ...fixtureRawStreams(), start: jest.fn(async () => true), stop: jest.fn(async () => undefined) };
     const view = await render(withAppData(<BandRawScreen />, 'en', { rawStreams }));
     await fireEvent(screen.getByTestId('stream-ppg-toggle'), 'valueChange', true);
@@ -57,6 +83,7 @@ describe('Band raw data', () => {
   });
 
   it('lists the decoded fields that are not used yet, each with what it is', async () => {
+    mockParams.part = 'data';
     await render(withAppData(<BandRawScreen />));
     const list = screen.getByTestId('decoded-unused');
     expect(within(list).getByText('Decoded, not used yet')).toBeTruthy();
@@ -74,6 +101,7 @@ describe('Band raw data', () => {
   });
 
   it('shows the four wear-detection fields of the latest check with its time', async () => {
+    mockParams.part = 'data';
     const t = Math.floor(Date.UTC(2026, 10, 25, 12, 0) / 1000);
     const wearDetection = jest.fn(async () => ({ t, opticalNear: 800, opticalRatio: 100, ambient: 10, skinTempC: 33 }));
     await render(withAppData(<BandRawScreen />, 'en', { wearDetection }));
@@ -88,6 +116,7 @@ describe('Band raw data', () => {
   });
 
   it('shows the wear-detection skin temperature in Fahrenheit and says when the band did not send it', async () => {
+    mockParams.part = 'data';
     const settings = { language: 'en' as const, dataSource: 'demo' as const, ownerSince: null, units: 'imperial' as const };
     const view = await render(withAppData(<BandRawScreen />, 'en', { settings, wearDetection: async () => ({ t: 1_000, opticalNear: 1, opticalRatio: 2, ambient: 3, skinTempC: 33 }) }));
     expect(within(await screen.findByTestId('wear-detect-skin-temp')).getByText('91.4 °F')).toBeTruthy();
@@ -100,17 +129,20 @@ describe('Band raw data', () => {
   });
 
   it('says why there is no wear-detection check yet', async () => {
+    mockParams.part = 'data';
     await render(withAppData(<BandRawScreen />));
     expect(await screen.findByTestId('wear-detect-empty')).toBeTruthy();
     expect(screen.queryByTestId('wear-detect-optical-near')).toBeNull();
   });
 
   it('says the data is raw, in a word and without the letter', async () => {
+    mockParams.part = 'data';
     await render(withAppData(<BandRawScreen />));
     expect(screen.getByTestId('raw-level').props.accessibilityLabel).toMatch(/^Raw\. /);
   });
 
   it('shows last night as movement, skin temperature and beat-interval traces and exports them', async () => {
+    mockParams.part = 'data';
     const view: HistorySamplesView = { from: 1_000, to: 30_000, samples: 28_000, motionG: [0.01, 0.2, NaN], skinTempC: [33.1, 34.2, 33.5], rrMs: [970, 1_200, 1_010], skinRange: { low: 33.1, high: 34.2 }, rrRange: { low: 970, high: 1_200 } };
     const exportHistorySamples = jest.fn(async () => true);
     await render(withAppData(<BandRawScreen />, 'en', { historySamples: async () => view, exportHistorySamples }));
@@ -122,6 +154,7 @@ describe('Band raw data', () => {
   });
 
   it('dates the night in the caption and reads the samples again only when a new night arrives', async () => {
+    mockParams.part = 'data';
     const view: HistorySamplesView = { from: 1_000, to: 30_000, samples: 28_000, motionG: [0.01], skinTempC: [33], rrMs: [1_000], skinRange: null, rrRange: null };
     const historySamples = jest.fn(async () => view);
     const days = fixtureAppData().days;
@@ -143,6 +176,7 @@ describe('Band raw data', () => {
   });
 
   it('shows the skin temperature range in Fahrenheit for imperial units, and a failed export', async () => {
+    mockParams.part = 'data';
     const view: HistorySamplesView = { from: 1_000, to: 30_000, samples: 2, motionG: [0.01], skinTempC: [33], rrMs: [1_000], skinRange: { low: 33, high: 34 }, rrRange: { low: 1_000, high: 1_000 } };
     const settings = { language: 'en' as const, dataSource: 'demo' as const, ownerSince: null, units: 'imperial' as const };
     await render(withAppData(<BandRawScreen />, 'en', { historySamples: async () => view, exportHistorySamples: async () => false, settings }));
@@ -152,6 +186,7 @@ describe('Band raw data', () => {
   });
 
   it('says why there are no history samples yet, at 360 dp and font 1.3 in Dutch', async () => {
+    mockParams.part = 'data';
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
     await render(withAppData(<BandRawScreen />, 'nl', { days: [] }));
     expect(await screen.findByTestId('history-empty')).toBeTruthy();
@@ -162,6 +197,7 @@ describe('Band raw data', () => {
 
 describe('Band raw data: packets and live streams', () => {
   it('shows packets live while open and records a raw session to app storage', async () => {
+    mockParams.part = 'data';
     await render(withAppData(<BandRawScreen />));
     expect(screen.getByTestId('packet-log-empty')).toBeTruthy();
     await act(async () => packetLog.record('rx', 'HR hr=66 rr=[904]', Uint8Array.of(1, 2)));
@@ -174,6 +210,7 @@ describe('Band raw data: packets and live streams', () => {
   });
 
   it('stops and saves a running recording when the screen closes', async () => {
+    mockParams.part = 'data';
     jest.mocked(saveRawSession).mockClear();
     await render(withAppData(<BandRawScreen />));
     await fireEvent.press(screen.getByTestId('record-raw'));
@@ -185,6 +222,7 @@ describe('Band raw data: packets and live streams', () => {
   });
 
   it('exports only the saved sessions, without the database', async () => {
+    mockParams.part = 'data';
     jest.mocked(listRawSessions).mockReturnValueOnce([{ name: 'raw-session-20261125-120000.csv', bytes: 10 }]);
     const exportData = jest.fn(async () => undefined);
     await render(withAppData(<BandRawScreen />, 'en', { exportData }));
@@ -193,6 +231,7 @@ describe('Band raw data: packets and live streams', () => {
   });
 
   it('switches live heart rate in Streams and offers optical and motion streams', async () => {
+    mockParams.part = 'live';
     const startLive = jest.fn(async () => undefined);
     await render(withAppData(<BandRawScreen />, 'en', { startLive }));
     await fireEvent(screen.getByTestId('stream-hr-toggle'), 'valueChange', true);
@@ -203,6 +242,7 @@ describe('Band raw data: packets and live streams', () => {
   });
 
   it('switching the motion row on starts a developer motion stream, and off stops it', async () => {
+    mockParams.part = 'live';
     const rawStreams = { ...fixtureRawStreams(), start: jest.fn(async () => true), stop: jest.fn(async () => undefined) };
     await render(withAppData(<BandRawScreen />, 'en', { rawStreams }));
     await fireEvent(screen.getByTestId('stream-imu-toggle'), 'valueChange', true);
@@ -210,6 +250,7 @@ describe('Band raw data: packets and live streams', () => {
   });
 
   it('leaving Raw data stops the developer streams, even before the screen saw them start', async () => {
+    mockParams.part = 'live';
     const rawStreams = { ...fixtureRawStreams(), stop: jest.fn(async () => undefined) };
     const rawLive = { owners: { developer: ['imu' as const], workout: [] }, imu: null, optical: null };
     const view = await render(withAppData(<BandRawScreen />, 'en', { rawStreams, rawLive }));
@@ -222,6 +263,7 @@ describe('Band raw data: packets and live streams', () => {
   });
 
   it('keeps a recording whole when a stream restarts while recording', async () => {
+    mockParams.part = 'live';
     const second = (t: number) => ({ t, recordIndex: t, rateHz: 100, accel: [[0], [0], [4096]] as [number[], number[], number[]], gyro: [[0], [0], [0]] as [number[], number[], number[]] });
     let seconds = [second(1_000), second(1_001), second(1_002)];
     const rawStreams = { ...fixtureRawStreams(), imuSeconds: () => seconds };
@@ -237,6 +279,7 @@ describe('Band raw data: packets and live streams', () => {
   });
 
   it('saves a running recording when Raw data is left', async () => {
+    mockParams.part = 'live';
     const second = (t: number) => ({ t, recordIndex: t, rateHz: 100, accel: [[0], [0], [4096]] as [number[], number[], number[]], gyro: [[0], [0], [0]] as [number[], number[], number[]] });
     let seconds = [second(2_000)];
     const rawStreams = { ...fixtureRawStreams(), imuSeconds: () => seconds };
@@ -250,6 +293,7 @@ describe('Band raw data: packets and live streams', () => {
   });
 
   it('marks a channel explanation as expanded', async () => {
+    mockParams.part = 'live';
     const rawLive = {
       owners: { developer: ['optical' as const], workout: [] },
       imu: null,
@@ -264,6 +308,7 @@ describe('Band raw data: packets and live streams', () => {
   });
 
   it('a running stream shows its measured rate, traces and likely channel names', async () => {
+    mockParams.part = 'live';
     const fill = (v: number): number[] => new Array<number>(500).fill(v);
     const rawLive = {
       owners: { developer: ['imu' as const, 'optical' as const], workout: [] },
@@ -289,6 +334,7 @@ describe('Band raw data: packets and live streams', () => {
   });
 
   it('records the developer streams to CSV files', async () => {
+    mockParams.part = 'live';
     (saveRawStream as jest.Mock).mockClear();
     const second = { t: 1_000, recordIndex: 1, rateHz: 100, accel: [[0], [0], [4096]] as [number[], number[], number[]], gyro: [[0], [0], [0]] as [number[], number[], number[]] };
     let seconds = [second];
