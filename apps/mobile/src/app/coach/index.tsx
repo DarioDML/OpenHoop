@@ -25,6 +25,7 @@ import { micNoticeKey } from '@/ui/health/VoiceMic';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
+import { privacyHref } from '@/ui/privacy/AllowOnlineCard';
 import { GradientFill } from '@/ui/Screen';
 import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 import { IconButton, TopBar } from '@/ui/TopBar';
@@ -156,7 +157,7 @@ export default function CoachScreen() {
       : KEY_ERRORS.has(state.error)
         ? { label: t('coach.errorKeyAction'), onPress: () => router.push('/coach/settings') }
         : state.error === 'network-off'
-          ? { label: t('coach.offAction'), onPress: () => router.push({ pathname: '/you', params: { section: 'privacy' } }) }
+          ? { label: t('coach.offAction'), onPress: () => router.push(privacyHref('coach')) }
           : undefined;
 
   const micStatus = listening ? t('coach.micListening') : mic.notice !== null ? t(micNoticeKey(mic.notice)) : null;

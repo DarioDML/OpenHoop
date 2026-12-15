@@ -42,6 +42,9 @@ jest.mock('expo-web-browser', () => ({
 const openSheet = jest.mocked(WebBrowser.openBrowserAsync);
 
 import YouScreen from '@/app/you/index';
+import ConnectionsScreen from '@/app/you/connections';
+import NotYetScreen from '@/app/you/not-yet';
+import PrivacyScreen from '@/app/you/privacy/index';
 import CalibrationScreen from '@/app/onboarding/calibration';
 import SetupScreen from '@/app/onboarding/setup';
 import WelcomeScreen from '@/app/onboarding/index';
@@ -257,35 +260,41 @@ describe('Safety lock', () => {
   });
 });
 
-describe('Not built rows on You', () => {
-  it('explains Teams with the not built notice', async () => {
-    await render(withAppData(<YouScreen />));
+describe('Not available yet', () => {
+  it('explains Teams with the not built notice and the server it needs', async () => {
+    await render(withAppData(<NotYetScreen />));
+    expect(screen.getByTestId('setting-row-teams-chip')).toHaveTextContent('Not built');
     await fireEvent.press(screen.getByTestId('setting-row-teams'));
     expect(screen.getByTestId('provider-teams-not-built')).toBeTruthy();
   });
 
-  it('links Strava setup instead of a not built notice', async () => {
-    await render(withAppData(<YouScreen />));
+  it('links Strava setup and the ideas page from Connections instead of a not built notice', async () => {
+    await render(withAppData(<ConnectionsScreen />));
     expect(screen.queryByTestId('not-built-integrations')).toBeNull();
+    expect(screen.queryByTestId('setting-row-teams')).toBeNull();
     await fireEvent.press(screen.getByTestId('setting-row-strava'));
     expect(router.push).toHaveBeenCalledWith('/settings/strava');
+    await fireEvent.press(screen.getByTestId('connections-not-yet'));
+    expect(router.push).toHaveBeenCalledWith('/you/not-yet');
   });
-});
 
-describe('Connect a provider', () => {
   it('lists the partner providers honestly and explains that plug-ins are not built', async () => {
-    await render(withAppData(<YouScreen />));
+    await render(withAppData(<NotYetScreen />));
     const order = JSON.stringify(screen.toJSON()).match(/"testID":"setting-row-(teams|providerLabs|providerPlugin)"/g) ?? [];
     expect(order).toEqual(['"testID":"setting-row-teams"', '"testID":"setting-row-providerLabs"', '"testID":"setting-row-providerPlugin"']);
     expect(screen.getAllByText('No provider yet')).toHaveLength(3);
+    expect(screen.getByTestId('community-plugin-badge')).toBeTruthy();
+    expect(screen.getByTestId('not-yet-partner')).toHaveTextContent(/revoke it at any time/);
     await fireEvent.press(screen.getByTestId('setting-row-providerPlugin'));
     expect(screen.getByTestId('provider-plugin-not-built')).toBeTruthy();
   });
 
-  it('says teams need a server that is not built', async () => {
-    await render(withAppData(<YouScreen />));
-    await fireEvent.press(screen.getByTestId('setting-row-teams'));
-    expect(screen.getByTestId('provider-teams-not-built')).toBeTruthy();
+  it('opens the self-hosted server idea on GitHub', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await render(withAppData(<NotYetScreen />));
+    await fireEvent.press(screen.getByTestId('setting-row-selfHost'));
+    expect(open).toHaveBeenCalledWith(expect.stringContaining('github.com'));
+    open.mockRestore();
   });
 });
 
@@ -510,19 +519,17 @@ describe('Data and privacy', () => {
     alert.mockRestore();
   });
 
-  it('links the copy of your data and switches local-only mode', async () => {
+  it('switches local-only mode on the privacy page', async () => {
     const updateUserData = jest.fn(async () => true);
-    await render(withAppData(<YouScreen />, 'en', { updateUserData }));
-    expect(within(screen.getByTestId('setting-row-encryptedBackup')).getByText('No copy yet')).toBeTruthy();
-    expect(within(screen.getByTestId('setting-row-encryptedBackup')).queryByText('Not built')).toBeNull();
-    expect(screen.getByTestId('setting-row-localOnly')).toHaveTextContent(/No network traffic/);
+    await render(withAppData(<PrivacyScreen />, 'en', { updateUserData }));
+    expect(screen.getByTestId('setting-row-localOnly')).toHaveTextContent(/does not use the internet at all/);
     await fireEvent(screen.getByTestId('local-only-toggle'), 'valueChange', false);
     expect(updateUserData).toHaveBeenCalledWith({ network: expect.objectContaining({ enabled: true }) });
   });
 
   it('deletes all data only after the word is typed, then starts onboarding', async () => {
     const deleteAllData = jest.fn(async () => true);
-    await render(withAppData(<YouScreen />, 'en', { deleteAllData }));
+    await render(withAppData(<PrivacyScreen />, 'en', { deleteAllData }));
     await fireEvent.press(screen.getByTestId('setting-row-deleteAll'));
     expect(screen.getByTestId('danger-confirm').props.accessibilityState.disabled).toBe(true);
     await fireEvent.changeText(screen.getByTestId('danger-input'), 'DELETE');

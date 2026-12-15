@@ -1,9 +1,9 @@
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 
-import { SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
+import type { SettingBindings, SectionKit } from '../SettingRowView';
 
-export function CoachSettings({ show }: { show: SettingFilter }) {
+export function useCoachSettings(): SectionKit {
   const { t } = useT();
   const { userData, updateUserData } = useAppData();
   const prefs = userData.coach;
@@ -19,5 +19,5 @@ export function CoachSettings({ show }: { show: SettingFilter }) {
     coachMemory: { kind: 'info', value: prefs.memory ? t('appSettings.integrations.on') : t('appSettings.integrations.off') },
   };
 
-  return <SettingsGroup section="coach" show={show} bindings={bindings} />;
+  return { bindings };
 }
