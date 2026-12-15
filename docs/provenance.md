@@ -21,6 +21,7 @@ A tier column below lists the tags as the schema or findings give them. A fact w
 | Envelope: start marker, format byte, length, CRC16-Modbus over the header, CRC32 over the body, padding to a multiple of 4, fragmentation over notifications | `packages/protocol/src/framing.ts`, `encode.ts` | Schema `envelope_format1`; FINDINGS section 2 | apk, noop, corpus | no |
 | Hello frame (command 145 with one argument byte) and its reply body | `packages/protocol/src/commands.ts`, `encode.ts` (`encodeHelloBody`), `packages/core/src/session.ts`; golden vector in `packages/protocol/test/commands.test.ts` | Schema `responses/GET_HELLO`; golden vectors | noop | no |
 | Command numbers and names | `packages/protocol/src/commands.ts` | Schema `commands`; FINDINGS section 19 for request bodies | apk, noop | no |
+| Laptop Bluetooth through the Node library: scan, connect, `triage`, `live` and `sync` | `packages/ble-node/src/nobleTransport.ts`, `apps/cli` | OpenHoop run from Windows against a WHOOP 5.0 (2026-12) | own | yes (Windows only; macOS and Linux not tested) |
 | Command classes, including the dangerous set and the never-buildable set | `packages/protocol/src/commands.ts` | OpenHoop's own design decision, applied to the command table above | not applicable (not a protocol fact) | no |
 | Command response layout: type 36, sequence, command, origin sequence, result, body from frame offset 13; result codes 0 to 3 | `packages/protocol/src/decode.ts` | Schema `command_response`, `result_codes`; FINDINGS section 2 | apk, noop | no |
 | GET_DATA_RANGE body: read, write and trim pages, ring capacity, clock of the newest page at offset 57, clock sentinels 0 and 0xFFFFFFFF, backlog is write minus trim | `packages/protocol/src/decode.ts`, `packages/core/src/session.ts` | Schema `responses/GET_DATA_RANGE`; FINDINGS section 3 | apk, noop (field 57: noop; confirmed on 589 captured replies per FINDINGS section 3) | no |
@@ -107,7 +108,6 @@ These are built into the code or the design, but nothing is known about them fro
 
 | Guess | Why it is a guess |
 | --- | --- |
-| Bonding from Windows through the Node Bluetooth library, and on Android | Never run against a band. |
 | Pairing behaviour on Windows and on Android | Not documented in any source used. |
 | Whether the firmware version can be read through the standard service without a bond | Not documented. |
 | The bodies of commands 3, 10, 146 and 160 | The owner-supplied specifications give the layouts; a check on a real band is pending. Commands 11, 26, 96, 97 and 147 were checked on an MG only. If a band refuses `GET_CLOCK_DEPRECATED`, the code falls back to the clock in the hello reply; callers treat a refused `ENTER_HIGH_FREQ_SYNC` as "not supported". |

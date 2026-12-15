@@ -61,7 +61,7 @@ interface Snapshot {
   version: 1;
   generatedAt: string;
   simulated: boolean;
-  bluetoothPath: 'untested-until-day-1' | 'simulated';
+  bluetoothPath: 'real' | 'simulated';
   firmware: string | null;
   state: 'open' | 'locked' | 'no-data' | 'unknown';
   verdict: Verdict | null;
@@ -274,7 +274,7 @@ async function run(ctx: Context): Promise<CommandResult> {
     version: 1,
     generatedAt: now.toISOString(),
     simulated: handle.sim !== null,
-    bluetoothPath: handle.sim !== null ? 'simulated' : 'untested-until-day-1',
+    bluetoothPath: handle.sim !== null ? 'simulated' : 'real',
     firmware: null,
     state: 'unknown',
     verdict: null,

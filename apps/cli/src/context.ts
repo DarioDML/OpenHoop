@@ -11,7 +11,7 @@ import { UsageError } from './args';
 import type { ParsedArgs } from './args';
 
 export const DEFAULT_DB_PATH = './openhoop-data/openhoop.db';
-export const BLUETOOTH_NOTICE = 'Bluetooth from a laptop: not tested with a real band yet';
+export const BLUETOOTH_NOTICE = 'Bluetooth from a laptop: run against a real band on Windows only';
 const PROFILE_KEY = 'profile';
 const MAX_SEED = 2_147_483_647;
 const MAX_SIM_CLOCK_OFFSET_S = 10 * 365 * 86_400;
