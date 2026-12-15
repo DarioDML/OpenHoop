@@ -36,10 +36,11 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('@/lib/platform', () => ({ isIos: jest.fn(() => false) }));
 jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
 
-import CopyScreen from '@/app/you/copy/index';
+import BackupScreen from '@/app/you/backup';
+import CopyContentsScreen from '@/app/you/copy/contents';
 import MakeCopyScreen from '@/app/you/copy/new';
 import RestoreScreen from '@/app/you/copy/restore';
-import DataScreen from '@/app/you/data';
+import ExportScreen from '@/app/you/export';
 import { AutoSyncCard, syncLead, withOwnSyncs } from '@/ui/band/AutoSyncCard';
 import { StorageProblemScreen } from '@/ui/StorageProblemScreen';
 
@@ -85,17 +86,28 @@ beforeEach(() => {
 
 describe('copy page', () => {
   it('says there is no copy yet and opens the make page', async () => {
-    await render(withAppData(<CopyScreen />));
+    await render(withAppData(<BackupScreen />));
     expect(screen.getByTestId('copy-age')).toHaveTextContent('You have no copy yet');
-    expect(screen.getByTestId('copy-strip')).toBeTruthy();
+    expect(screen.getByTestId('backup-lead')).toHaveTextContent('Everything is on this phone only.', { exact: false });
     await fireEvent.press(screen.getByTestId('copy-make'));
     expect(router.push).toHaveBeenCalledWith('/you/copy/new');
+  });
+
+  it('shows the strip of days and what a copy holds on its own page', async () => {
+    await render(withAppData(<BackupScreen />));
+    expect(screen.getByTestId('copy-contents')).toHaveTextContent(/What is in a copy/);
+    expect(screen.queryByTestId('copy-strip')).toBeNull();
+    await screen.rerender(withAppData(<CopyContentsScreen />));
+    expect(screen.getByTestId('copy-strip')).toBeTruthy();
+    expect(screen.getByTestId('copy-in')).toBeTruthy();
+    expect(screen.getByTestId('copy-out')).toBeTruthy();
+    expect(screen.getByTestId('copy-lock')).toBeTruthy();
   });
 
   it('gives the age of the last copy and keeps the reminder switch', async () => {
     const setReminder = jest.fn(async () => true);
     const backup = view({}, { lastCopy: { madeAt: NOW_S - 3 * DAY_S, bytes: 1_000_000, days: 10, firstDay: '2026-01-01', lastDay: '2026-01-10' }, reminder: true });
-    await render(withAppData(<CopyScreen />, 'en', { backup, backupActions: { ...fixtureBackupActions(), setReminder } }));
+    await render(withAppData(<BackupScreen />, 'en', { backup, backupActions: { ...fixtureBackupActions(), setReminder } }));
     expect(screen.getByTestId('copy-age')).toHaveTextContent('Your last copy is 3 days old');
     expect(screen.getByTestId('copy-make')).toHaveTextContent('Make a new copy');
     await fireEvent(screen.getByTestId('copy-remind'), 'valueChange', false);
@@ -104,14 +116,14 @@ describe('copy page', () => {
 
   it('explains a restore that was undone and lets it go', async () => {
     const acceptRestoreUndone = jest.fn(async () => undefined);
-    await render(withAppData(<CopyScreen />, 'en', { backup: view({}, { restoreUndone: true }), backupActions: { ...fixtureBackupActions(), acceptRestoreUndone } }));
+    await render(withAppData(<BackupScreen />, 'en', { backup: view({}, { restoreUndone: true }), backupActions: { ...fixtureBackupActions(), acceptRestoreUndone } }));
     expect(screen.getByTestId('copy-undone')).toHaveTextContent(/could not be opened/);
     await fireEvent.press(screen.getByTestId('copy-undone-accept'));
     expect(acceptRestoreUndone).toHaveBeenCalled();
   });
 
   it('offers no new copy while the database cannot be read', async () => {
-    await render(withAppData(<CopyScreen />, 'en', { storageProblem: { kind: 'unavailable' } }));
+    await render(withAppData(<BackupScreen />, 'en', { storageProblem: { kind: 'unavailable' } }));
     expect(screen.queryByTestId('copy-make')).toBeNull();
     expect(screen.queryByTestId('copy-remind')).toBeNull();
     expect(screen.getByTestId('copy-restore')).toBeTruthy();
@@ -119,22 +131,24 @@ describe('copy page', () => {
 
   it('says one day in the singular on the strip', async () => {
     const backup = view({}, { lastCopy: { madeAt: NOW_S - DAY_S, bytes: 1_000_000, days: 1, firstDay: '2026-02-01', lastDay: '2026-02-01' } });
-    await render(withAppData(<CopyScreen />, 'en', { backup, days: daysFrom(1, 2) }));
+    await render(withAppData(<CopyContentsScreen />, 'en', { backup, days: daysFrom(1, 2) }));
     expect(screen.getByLabelText(/holds 1 day\. 1 day is only on this phone\.$/)).toBeTruthy();
-    await screen.rerender(withAppData(<CopyScreen />, 'nl', { backup, days: daysFrom(1, 2) }));
+    await screen.rerender(withAppData(<CopyContentsScreen />, 'nl', { backup, days: daysFrom(1, 2) }));
     expect(screen.getByLabelText(/bevat 1 dag\. 1 dag staat alleen op deze telefoon\.$/)).toBeTruthy();
   });
 
   it('says what a copy leaves out and that an unsaved copy goes at the next start', async () => {
-    await render(withAppData(<CopyScreen />));
+    await render(withAppData(<CopyContentsScreen />));
     expect(screen.getByTestId('copy-out')).toHaveTextContent(/If needed, you pair it again\./);
     expect(screen.getByTestId('copy-lock')).toHaveTextContent(/A copy you do not save is deleted the next time OpenHoop starts\./);
   });
 
   it('holds at 360 dp with font scale 1.3 in Dutch', async () => {
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
-    await render(withAppData(<CopyScreen />, 'nl'));
+    await render(withAppData(<BackupScreen />, 'nl'));
     expect(screen.getByTestId('copy-age')).toHaveTextContent('Je hebt nog geen kopie');
+    expect(screen.getByTestId('retention-segmented')).toBeTruthy();
+    await screen.rerender(withAppData(<CopyContentsScreen />, 'nl'));
     expect(screen.getByTestId('copy-in')).toBeTruthy();
   });
 });
@@ -362,7 +376,7 @@ describe('a kept database', () => {
 
   it('shows its date and size, and tries to open it on the restore page', async () => {
     const tryKept = jest.fn(async () => undefined);
-    await render(withAppData(<CopyScreen />, 'en', { backup: view({}, { kept: [KEPT] }), backupActions: { ...fixtureBackupActions(), tryKept } }));
+    await render(withAppData(<BackupScreen />, 'en', { backup: view({}, { kept: [KEPT] }), backupActions: { ...fixtureBackupActions(), tryKept } }));
     const card = screen.getByTestId(`copy-kept-${KEPT.name}`);
     expect(card).toHaveTextContent(/An earlier database could not be opened and is kept/);
     expect(card).toHaveTextContent(/Kept 1 Dec, 3(\.0)? MB/);
@@ -374,7 +388,7 @@ describe('a kept database', () => {
   it('is deleted only after the wearer confirms', async () => {
     const deleteKept = jest.fn(async () => true);
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    await render(withAppData(<CopyScreen />, 'en', { backup: view({}, { kept: [KEPT] }), backupActions: { ...fixtureBackupActions(), deleteKept } }));
+    await render(withAppData(<BackupScreen />, 'en', { backup: view({}, { kept: [KEPT] }), backupActions: { ...fixtureBackupActions(), deleteKept } }));
     await fireEvent.press(screen.getByTestId(`copy-kept-delete-${KEPT.name}`));
     expect(deleteKept).not.toHaveBeenCalled();
     const buttons: AlertButton[] = alert.mock.calls[0]?.[2] ?? [];
@@ -385,27 +399,73 @@ describe('a kept database', () => {
   });
 
   it('shows nothing when none is kept, and holds in Dutch at 360 dp', async () => {
-    await render(withAppData(<CopyScreen />));
+    await render(withAppData(<BackupScreen />));
     expect(screen.queryByText('An earlier database could not be opened and is kept')).toBeNull();
     Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
-    await screen.rerender(withAppData(<CopyScreen />, 'nl', { backup: view({}, { kept: [KEPT] }) }));
+    await screen.rerender(withAppData(<BackupScreen />, 'nl', { backup: view({}, { kept: [KEPT] }) }));
     expect(screen.getByTestId(`copy-kept-${KEPT.name}`)).toHaveTextContent(/Een eerdere database ging niet open en is bewaard/);
   });
 
-  it('can be exported as it is from the data page, only while one is kept', async () => {
+  it('can be exported as it is from the export page, only while one is kept', async () => {
     const exportData = jest.fn(async () => undefined);
-    await render(withAppData(<DataScreen />, 'en', { exportData }));
+    await render(withAppData(<ExportScreen />, 'en', { exportData }));
     expect(screen.queryByTestId('export-kept')).toBeNull();
-    await screen.rerender(withAppData(<DataScreen />, 'en', { exportData, backup: view({}, { kept: [KEPT] }) }));
+    await screen.rerender(withAppData(<ExportScreen />, 'en', { exportData, backup: view({}, { kept: [KEPT] }) }));
     expect(screen.getByTestId('export-kept')).toHaveTextContent(/Kept database, as it is/);
     await fireEvent.press(screen.getByTestId('export-kept'));
     expect(exportData).toHaveBeenCalledWith('kept');
   });
 });
 
+describe('backup and files', () => {
+  it('brings data in from the import page and sets what the import is used for', async () => {
+    const updateUserData = jest.fn(async () => true);
+    await render(withAppData(<BackupScreen />, 'en', { updateUserData }));
+    expect(screen.getByTestId('backup-import')).toHaveTextContent(/Import the official export/);
+    await fireEvent(screen.getByTestId('backup-use-accuracy'), 'valueChange', true);
+    expect(updateUserData).toHaveBeenCalledWith({ vendorUse: expect.objectContaining({ accuracy: true }) });
+    await fireEvent(screen.getByTestId('backup-use-history'), 'valueChange', false);
+    expect(updateUserData).toHaveBeenCalledWith({ vendorUse: expect.objectContaining({ history: false }) });
+  });
+
+  it('takes data out: settings at once, days only after the privacy sheet', async () => {
+    const exportSettings = jest.fn(async () => undefined);
+    const exportDays = jest.fn(async () => undefined);
+    await render(withAppData(<BackupScreen />, 'en', { exportSettings, exportDays }));
+    expect(screen.getByTestId('backup-export')).toHaveTextContent(/CSV, JSON, the full database, or all in one zip/);
+    expect(screen.getByTestId('data-donate')).toHaveTextContent(/Donate your data/);
+    await fireEvent.press(screen.getByTestId('backup-export-settings'));
+    await waitFor(() => expect(exportSettings).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId('backup-export-days').props.accessibilityState.disabled).toBe(false));
+    await fireEvent.press(screen.getByTestId('backup-export-days'));
+    expect(exportDays).not.toHaveBeenCalled();
+    expect(screen.getByTestId('export-days-privacy')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('export-days-write'));
+    await waitFor(() => expect(exportDays).toHaveBeenCalled());
+  });
+
+  it('keeps the raw data choice and the storage tiles', async () => {
+    await render(withAppData(<BackupScreen />));
+    expect(screen.getByTestId('setting-row-retention')).toHaveTextContent(/Keep raw data/);
+    expect(screen.getByTestId('setting-row-retention')).toHaveTextContent(/Per-second readings, scores and everything you entered stay\./);
+    expect(screen.getByTestId('retention-segmented')).toBeTruthy();
+    expect(screen.getByTestId('privacy-database')).toBeTruthy();
+    expect(screen.getByTestId('privacy-raw')).toBeTruthy();
+  });
+
+  it('holds at 360 dp with font scale 1.3 in Dutch on every page', async () => {
+    Object.assign(mockWindow, { width: 360, height: 780, fontScale: 1.3 });
+    await render(withAppData(<BackupScreen />, 'nl'));
+    expect(screen.getByTestId('backup-import')).toHaveTextContent(/Je nachten en trainingen van voor OpenHoop/);
+    await screen.rerender(withAppData(<ExportScreen />, 'nl'));
+    expect(screen.getByTestId('export-button')).toBeTruthy();
+    expect(screen.getByTestId('export-days')).toBeTruthy();
+  });
+});
+
 describe('ways in', () => {
-  it('links the copy from the data page with the last copy date', async () => {
-    await render(withAppData(<DataScreen />));
+  it('links the copy from the export page with the last copy date', async () => {
+    await render(withAppData(<ExportScreen />));
     expect(screen.getByTestId('data-copy')).toHaveTextContent(/No copy yet/);
   });
 
