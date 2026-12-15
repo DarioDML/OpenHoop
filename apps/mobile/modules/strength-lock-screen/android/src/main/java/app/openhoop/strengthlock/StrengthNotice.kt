@@ -26,6 +26,7 @@ data class Notice(
   val setDoneLabel: String?,
   val skipRestLabel: String?,
   val channelName: String,
+  val elapsedFromMs: Long = 0L,
 )
 
 internal object StrengthNotice {
@@ -112,6 +113,8 @@ internal object StrengthNotice {
     openApp(context)?.let { builder.setContentIntent(it) }
     if (resting) {
       builder.setUsesChronometer(true).setChronometerCountDown(true).setWhen(notice.restEndsAtMs).setShowWhen(true)
+    } else if (notice.elapsedFromMs > 0L) {
+      builder.setUsesChronometer(true).setWhen(notice.elapsedFromMs).setShowWhen(true)
     } else {
       builder.setShowWhen(false)
     }

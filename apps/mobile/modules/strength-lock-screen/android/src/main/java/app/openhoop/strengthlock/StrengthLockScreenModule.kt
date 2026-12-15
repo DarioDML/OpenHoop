@@ -21,8 +21,9 @@ class StrengthContent : Record {
   @Field var setDoneLabel: String? = null
   @Field var skipRestLabel: String? = null
   @Field var channelName: String = ""
+  @Field var elapsedFromMs: Double = 0.0
 
-  fun toNotice(): Notice = Notice(sessionName, title, line, restState, restEndsAtMs.toLong(), restOverLabel, setDoneLabel, skipRestLabel, channelName)
+  fun toNotice(): Notice = Notice(sessionName, title, line, restState, restEndsAtMs.toLong(), restOverLabel, setDoneLabel, skipRestLabel, channelName, elapsedFromMs.toLong())
 }
 
 class StrengthLockScreenModule : Module() {

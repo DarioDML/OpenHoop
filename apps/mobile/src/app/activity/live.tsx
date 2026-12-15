@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { formatElapsed, parseActivityType } from '@/data/activityDerived';
+import type { LockScreenContent } from '@/data/lockScreenSet';
+import { closedPauseSeconds } from '@/data/liveSession';
 import { loadTargetsHidden } from '@/data/pregnancyPrefs';
 import { useAppData } from '@/data/context';
 import { caloriesForActivity } from '@/data/energyDerived';
@@ -10,7 +12,9 @@ import { useWeightKg } from '@/data/useWeight';
 import { aimAt, loadTargetView } from '@/data/loadDerived';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
-import { formatNumber } from '@/lib/format';
+import { formatClock, formatNumber } from '@/lib/format';
+import { readLiveDraft } from '@/lib/liveDraftStore';
+import { lockScreen } from '@/lib/lockScreenNative';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { BuzzChip, LiveControls, LiveStatus, ZoneStrip } from '@/ui/activity/LiveParts';
 import { ProgressBar } from '@/ui/activity/parts';
@@ -25,20 +29,23 @@ import { PARITY } from '@/ui/parity';
 import { Ring } from '@/ui/Ring';
 import { Screen } from '@/ui/Screen';
 import { ScoreRing } from '@/ui/ScoreRing';
+import { StrengthLockScreenSync, type LockScreenHandlers } from '@/ui/strength/StrengthLockScreenSync';
 import { spacing, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
 
 const ZONE_KEYS = ['zone.1', 'zone.2', 'zone.3', 'zone.4', 'zone.5'] as const;
 const HR_RING = 236;
+const NO_ACTIONS: LockScreenHandlers = { setDone: () => undefined, skipRest: () => undefined, restEnd: () => undefined };
 
 export default function LiveActivityScreen() {
   const { days, notice, userData, profile, cycle } = useAppData();
   const weightKg = useWeightKg();
   const { t, language, reason } = useT();
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ type?: string; start?: string; live?: string }>();
-  const type = parseActivityType(params.type);
-  const { session, save, running, send, begin, finish, ref, heartRate, hud, now } = useLiveRecording(type, { adoptLive: params.live === '1' });
+  const params = useLocalSearchParams<{ type?: string; start?: string; live?: string; restore?: string }>();
+  const [restore] = useState(() => (params.restore === '1' ? readLiveDraft(nowSeconds()) : null));
+  const type = restore?.type ?? parseActivityType(params.type);
+  const { session, save, running, send, begin, finish, ref, heartRate, hud, now, restored } = useLiveRecording(type, { adoptLive: params.live === '1', restore });
   const beginRef = useRef(begin);
   beginRef.current = begin;
   const autoStarted = useRef(false);
@@ -48,6 +55,27 @@ export default function LiveActivityScreen() {
     autoStarted.current = true;
     void beginRef.current();
   }, [params.start]);
+
+  const typeLabel = t(`activity.type.${type}`);
+  const clockFrom = session.startedAt === null ? 0 : (session.startedAt + closedPauseSeconds(session)) * 1000;
+  const lockContent = useMemo<LockScreenContent | null>(
+    () =>
+      !running || !lockScreen.available()
+        ? null
+        : {
+            sessionName: '',
+            title: typeLabel,
+            line: t(session.phase === 'paused' ? 'activity.live.notice.paused' : 'activity.live.notice.running'),
+            restState: 'idle',
+            restEndsAtMs: 0,
+            restOverLabel: '',
+            setDoneLabel: null,
+            skipRestLabel: null,
+            channelName: t('strength.lock.channel'),
+            elapsedFromMs: session.phase === 'running' ? clockFrom : 0,
+          },
+    [running, typeLabel, session.phase, clockFrom, t],
+  );
 
   const zone = hud.zone;
   const zoneColor = zone !== null && zone > 0 ? colors.zones[zone - 1] : undefined;
@@ -84,7 +112,7 @@ export default function LiveActivityScreen() {
         center={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <AppText variant="label" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1 }}>
-              {t(`activity.type.${type}`)}
+              {typeLabel}
             </AppText>
             <LiveStatus phase={session.phase} testID="live-status" />
           </View>
@@ -95,6 +123,12 @@ export default function LiveActivityScreen() {
           </Num>
         }
       />
+
+      {restored && running && session.startedAt !== null ? (
+        <AppText variant="label" muted testID="live-restored">
+          {t('activity.live.restored', { time: formatClock(session.startedAt, deviceTzOffsetS(new Date(session.startedAt * 1000))) })}
+        </AppText>
+      ) : null}
 
       <View style={{ alignItems: 'center', gap: spacing.sm }}>
         <Ring fraction={heartRate === null || ref.max <= 0 ? null : heartRate / ref.max} color={zoneColor ?? colors.textMuted} size={HR_RING} strokeWidth={12} testID="live-hr-ring">
@@ -202,6 +236,7 @@ export default function LiveActivityScreen() {
           {notice === null ? t('activity.form.failed') : t(notice.key, notice.params)}
         </AppText>
       ) : null}
+      <StrengthLockScreenSync content={lockContent} handlers={NO_ACTIONS} />
     </Screen>
   );
 }

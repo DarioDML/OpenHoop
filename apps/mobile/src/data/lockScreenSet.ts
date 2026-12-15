@@ -14,6 +14,8 @@ export interface LockScreenContent {
   setDoneLabel: string | null;
   skipRestLabel: string | null;
   channelName: string;
+  /** Start of a count-up clock in the notification; 0 shows none. */
+  elapsedFromMs: number;
 }
 
 export interface LockScreenNext {
@@ -58,6 +60,7 @@ export function lockScreenContent(state: LockScreenState, t: TFunction): LockScr
     setDoneLabel: next !== null && next.valid ? t('strength.lock.setDone') : null,
     skipRestLabel: rest.status === 'running' ? t('strength.live.restSkip') : null,
     channelName: t('strength.lock.channel'),
+    elapsedFromMs: 0,
   };
 }
 

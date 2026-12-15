@@ -56,6 +56,10 @@ function closePause(paused: readonly Interval[], from: number, to: number): Inte
   return to > from ? [...paused, { start: from, end: to }] : [...paused];
 }
 
+export function closedPauseSeconds(state: LiveSession): number {
+  return state.paused.reduce((sum, p) => sum + (p.end - p.start), 0);
+}
+
 export function sessionWindow(state: LiveSession, nowS: number): { window: Interval; paused: Interval[] } | null {
   if (state.startedAt === null) return null;
   const end = state.endedAt ?? Math.max(state.startedAt, Math.floor(nowS));
