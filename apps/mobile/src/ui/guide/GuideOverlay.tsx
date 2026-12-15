@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { AccessibilityInfo, BackHandler, Pressable, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Pressable, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n/useT';
@@ -8,21 +8,29 @@ import { radius, spacing, useTheme } from '@/ui/theme';
 
 import { useGuide } from './GuideProvider';
 import { guideStepView } from './machine';
-import { scrollNeeded, type TargetId, type TargetRect } from './targets';
+import { cardTop, scrollNeeded, type TargetId, type TargetRect, type Viewport } from './targets';
 import { tourStopView } from './tours';
 
 const RING = 6;
 const CARD_ROOM = 300;
 const SETTLE_MS = 150;
+const CARD_GAP = RING + spacing.lg;
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Where the control is, after the page has scrolled it into the part of the window the card leaves free. */
-function useTargetRect(target: TargetId | null): TargetRect | null {
-  const api = useGuide();
+/** The part of the window between the status bar and the gesture or button bar. */
+function useSafeRoom(): Viewport {
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  return { top: insets.top + spacing.md, bottom: height - insets.bottom - spacing.md };
+}
+
+/** Where the control is, after the page has scrolled it into the part of the window the card leaves free. */
+function useTargetRect(target: TargetId | null, card: number): TargetRect | null {
+  const api = useGuide();
+  const room = useSafeRoom();
   const insets = useSafeAreaInsets();
   const [rect, setRect] = useState<TargetRect | null>(null);
   const [version, setVersion] = useState(0);
@@ -40,7 +48,7 @@ function useTargetRect(target: TargetId | null): TargetRect | null {
       let found = await registry.measure(target);
       const page = scroller?.() ?? null;
       if (found !== null && page !== null) {
-        const needed = scrollNeeded(found, { top: insets.top + spacing.xl, bottom: height - CARD_ROOM });
+        const needed = scrollNeeded(found, { top: insets.top + spacing.xl, bottom: room.bottom - (card > 0 ? card + CARD_GAP : CARD_ROOM) });
         if (needed !== 0) {
           page.scrollBy(needed);
           await wait(SETTLE_MS);
@@ -53,7 +61,7 @@ function useTargetRect(target: TargetId | null): TargetRect | null {
     return () => {
       live = false;
     };
-  }, [registry, scroller, target, version, height, insets.top]);
+  }, [registry, scroller, target, version, room.bottom, card, insets.top]);
   return target === null ? null : rect;
 }
 
@@ -83,22 +91,18 @@ function Dim({ rect, blocking }: { rect: TargetRect | null; blocking: boolean })
   );
 }
 
-function cardPlace(rect: TargetRect | null, height: number): { top?: number; bottom?: number } {
-  if (rect === null) return { top: height / 3 };
-  return rect.y + rect.height / 2 < height / 2 ? { top: rect.y + rect.height + RING + spacing.lg } : { bottom: height - rect.y + RING + spacing.lg };
-}
-
 /** "Show me around" and the live guides: the app points at a real control and says what it is or what to do with it. */
 export function GuideOverlay(): ReactElement | null {
   const api = useGuide();
   const { t } = useT();
   const { colors } = useTheme();
-  const { height } = useWindowDimensions();
+  const room = useSafeRoom();
+  const [card, setCard] = useState(0);
   const [missingOpen, setMissingOpen] = useState(false);
   const stop = api === null ? null : tourStopView(api.tour, t);
   const step = api === null || api.guide.kind !== 'running' || api.context === null ? null : guideStepView(api.guide.run, api.context, t);
   const target = stop?.target ?? step?.target ?? null;
-  const rect = useTargetRect(target);
+  const rect = useTargetRect(target, card);
   const announcement = stop?.announcement ?? step?.announcement ?? null;
   useEffect(() => {
     setMissingOpen(false);
@@ -116,7 +120,10 @@ export function GuideOverlay(): ReactElement | null {
   }, [touring, stopRun]);
   if (api === null || (stop === null && step === null)) return null;
   const ink = colors.primaryOn;
-  const place = cardPlace(rect, height);
+  const onCardLayout = (event: LayoutChangeEvent): void => {
+    const next = Math.round(event.nativeEvent.layout.height);
+    setCard((current) => (current === next ? current : next));
+  };
 
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} testID="guide-overlay">
@@ -126,7 +133,8 @@ export function GuideOverlay(): ReactElement | null {
         accessibilityRole="none"
         accessibilityLabel={announcement ?? undefined}
         testID={stop !== null ? 'tour-card' : 'guide-card'}
-        style={{ position: 'absolute', left: spacing.md, right: spacing.md, ...place, borderRadius: radius.lg, backgroundColor: colors.primary, padding: 20, gap: 10 }}>
+        onLayout={onCardLayout}
+        style={{ position: 'absolute', left: spacing.md, right: spacing.md, top: cardTop(rect, card, room, CARD_GAP), opacity: card > 0 ? 1 : 0, borderRadius: radius.lg, backgroundColor: colors.primary, padding: 20, gap: 10 }}>
         {stop !== null ? (
           <>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>

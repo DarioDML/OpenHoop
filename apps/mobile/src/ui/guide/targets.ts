@@ -93,6 +93,23 @@ export interface Viewport {
 }
 
 /** How far the page has to scroll for a control to lie inside the part of the window that is free. 0 when it already does. */
+/**
+ * The top edge of the tour card: beside the control when the card fits there, otherwise pinned to the bottom of the
+ * room so its buttons never slide under the status bar or the gesture bar.
+ */
+export function cardTop(rect: TargetRect | null, card: number, room: Viewport, gap: number): number {
+  const lowest = Math.max(room.top, room.bottom - card);
+  if (rect === null) return Math.round(Math.min(lowest, room.top + (room.bottom - room.top - card) / 3));
+  const below = rect.y + rect.height + gap;
+  const above = rect.y - gap - card;
+  const fitsBelow = below >= room.top && below + card <= room.bottom;
+  const fitsAbove = above >= room.top && above + card <= room.bottom;
+  const preferBelow = rect.y + rect.height / 2 < (room.top + room.bottom) / 2;
+  if (fitsBelow && (preferBelow || !fitsAbove)) return below;
+  if (fitsAbove) return above;
+  return lowest;
+}
+
 export function scrollNeeded(rect: TargetRect, { top, bottom }: Viewport): number {
   const room = bottom - top;
   if (rect.y >= top && rect.y + rect.height <= bottom) return 0;
