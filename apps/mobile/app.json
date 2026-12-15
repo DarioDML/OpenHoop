@@ -21,7 +21,11 @@
         "NSHealthUpdateUsageDescription": "OpenHoop writes the band data you turn on, so other health apps you allow can read it.",
         "UIBackgroundModes": [
           "bluetooth-central",
-          "location"
+          "location",
+          "fetch"
+        ],
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "app.openhoop.mobile.sync-refresh"
         ]
       }
     },
@@ -272,8 +276,7 @@
           ]
         }
       ],
-      "./plugins/withWidgetNightPreviews",
-      "./plugins/withoutFetchBackgroundMode"
+      "./plugins/withWidgetNightPreviews"
     ],
     "experiments": {
       "typedRoutes": true

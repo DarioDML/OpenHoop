@@ -95,9 +95,9 @@ describe('the WorkManager parts the app keeps', () => {
 });
 
 describe('background sync on iOS', () => {
-  it('changes nothing about the app bundle', () => {
-    expect(appJson.expo.ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central', 'location']);
-    expect(Object.keys(appJson.expo.ios.infoPlist)).not.toContain('BGTaskSchedulerPermittedIdentifiers');
+  it('adds only the safety net to the app bundle, without a package of its own', () => {
+    expect(appJson.expo.ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central', 'location', 'fetch']);
+    expect(appJson.expo.ios.infoPlist.BGTaskSchedulerPermittedIdentifiers).toEqual(['app.openhoop.mobile.sync-refresh']);
     expect(text(MODULE, 'ios', 'SmartWakeModule.swift')).not.toContain('scheduleBackgroundSync');
     expect(existsSync(join(ROOT, 'node_modules', 'expo-background-task'))).toBe(false);
   });
@@ -138,5 +138,22 @@ describe('the controller', () => {
     const run = body('backgroundSync = async', 'private refreshBackgroundView');
     expect(run).toContain('this.dropConnection()');
     expect(run).toContain('if (held');
+  });
+});
+
+describe('background sync on iOS, natively', () => {
+  const IOS = join(MODULE, 'ios');
+
+  it('registers the safety net before the app has finished launching, under the name the app asks iOS for', () => {
+    expect(text(IOS, 'SyncRefresh.swift')).toContain('"app.openhoop.mobile.sync-refresh"');
+    expect(appJson.expo.ios.infoPlist.BGTaskSchedulerPermittedIdentifiers).toContain('app.openhoop.mobile.sync-refresh');
+    const delegate = text(IOS, 'SmartWakeAppDelegate.swift');
+    expect(delegate.indexOf('SyncRefresh.shared.register()')).toBeGreaterThan(-1);
+    expect(delegate.indexOf('SyncRefresh.shared.register()')).toBeLessThan(delegate.indexOf('resumeAfterLaunch()'));
+  });
+
+  it('offers the app what it calls', () => {
+    const module = text(IOS, 'SmartWakeModule.swift');
+    for (const name of ['onSyncWake', 'onSyncStop', 'scheduleSync', 'cancelSync', 'finishSync']) expect(module).toContain(`"${name}"`);
   });
 });
