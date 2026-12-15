@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "apple"],
+  "apple": {
+    "modules": ["ChunkCodecModule"]
+  },
+  "android": {
+    "modules": ["app.openhoop.chunkcodec.ChunkCodecModule"]
+  }
+}

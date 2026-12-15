@@ -2,6 +2,7 @@ import { Command, isDataLockFirmware } from '@openhoop/protocol';
 import type { DataRange, Packet } from '@openhoop/protocol';
 import type { HeldChunk } from './lockProbe';
 import { ChunkBuilder } from './store/chunkCodec';
+import type { ChunkCompressor } from './store/chunkCodec';
 import { consoleRowFromPacket, eventRowFromPacket, packEventFromPacket, sampleFromPacket } from './mapping';
 import type { Session } from './session';
 import { isLiveSignal } from './rawStreams';
@@ -52,6 +53,8 @@ export interface SyncOptions {
   clockPolicy?: 'strict' | 'store-all';
   heldChunk?: HeldChunk | null;
   released?: boolean;
+  /** Compresses and hashes each chunk off the JavaScript thread; without it the chunk is encoded in JavaScript. */
+  compressChunk?: ChunkCompressor;
 }
 
 export function lockAfterSync<T extends string>(current: T, result: Pick<SyncResult, 'stoppedBy' | 'chunks'> & Partial<Pick<SyncResult, 'lockUninitialized'>>): T | 'open' | 'locked' | 'no-data' {
@@ -308,7 +311,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         deviceId,
         endToken,
         frames: tally.chunk.frames,
-        encoded: tally.chunk.encode(),
+        encoded: await tally.chunk.encodeWith(opts.compressChunk),
         clockOffsetS: session.clockOffsetS(),
         receivedAt: Math.floor(session.clock.now() / 1000),
       },

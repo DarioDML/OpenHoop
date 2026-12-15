@@ -1,5 +1,6 @@
 import { cleanRrRelative } from './rr';
 import { lowerBound } from './series';
+import { dftPowers } from './spectrum';
 import { nanSeries, seriesMedian, subtract, windowMean, windowMedian, windowSd, windowSum } from './stageWindows';
 import type { Sample } from './types';
 
@@ -177,17 +178,7 @@ function spectra(series: Float64Array, epochs: number, live: boolean): Spectra {
     }
     slope /= tab.centredSquares;
     for (let n = 0; n < SPECTRUM_N; n++) piece[n] = ((piece[n] ?? 0) - slope * (n - centre)) * (tab.hann[n] ?? 0);
-    for (let f = 0; f < FREQ_COUNT; f++) {
-      const base = f * SPECTRUM_N;
-      let re = 0;
-      let im = 0;
-      for (let n = 0; n < SPECTRUM_N; n++) {
-        const s = piece[n] ?? 0;
-        re += s * (tab.cos[base + n] ?? 0);
-        im += s * (tab.sin[base + n] ?? 0);
-      }
-      power[f] = re * re + im * im;
-    }
+    dftPowers(piece, tab.cos, tab.sin, FREQ_COUNT, power);
     summarise(power, out, k);
   }
   return out;

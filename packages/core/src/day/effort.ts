@@ -72,8 +72,8 @@ function trendRecord(outcome: ReturnType<typeof loadTrend>): LoadTrendRecord {
   return { algo: outcome.algo, reason: null, fatigue: outcome.value.fatigue, fitness: outcome.value.fitness, state: outcome.value.state };
 }
 
-function cadenceRecord(d: DayInputs): CadenceRecord | null {
-  const counted = cadenceMinutes(minuteCadence(d.samples, d.start, d.end));
+function cadenceRecord(cadence: readonly (number | null)[]): CadenceRecord | null {
+  const counted = cadenceMinutes(cadence);
   if (counted.measured === 0) return null;
   return { algo: ALGO.cadence, briskMin: counted.brisk, vigorousMin: counted.vigorous, measuredMin: counted.measured };
 }
@@ -82,6 +82,7 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
   const { samples, start, end, calibration } = d;
   const rest = restingHrFor(d, restingHrTonight);
   const minuteHr = minuteMeans(samples, start, end);
+  const cadence = minuteCadence(samples, start, end);
   const model = loadModelFor(d.versions.load.algo);
   const doseWith = (max: number): Outcome<number> => dayDose(minuteHr, rest, max, calibration, model);
   const loadOf = (dose: Outcome<number>): Derived => derive(dose.ok ? succeed(model.loadFromDose(dose.value, calibration), dose.coverage, dose.algo) : dose);
@@ -130,12 +131,12 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
     loadValidMinutes: counted.valid,
     zoneSeconds: zones,
     workouts,
-    activeMinutes: activeMinutes(minuteHr, rest, maxHr, minuteCadence(samples, start, end)),
+    activeMinutes: activeMinutes(minuteHr, rest, maxHr, cadence),
     stress,
     loadDose,
     loadMaxHr: { value: maxHr, reason: null, coverage: null, algo: d.versions.maxHr.algo },
     loadTrend: trendRecord(loadTrend(dailyDoses(d.history, d.key, loadDose.value), d.running)),
     hrRecovery: { algo: ALGO.hrRecovery, events: recoveryEvents(samples, rest, maxHr, floors) },
-    cadence: cadenceRecord(d),
+    cadence: cadenceRecord(cadence),
   };
 }

@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { deflateSync } from 'fflate';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { ChunkBuilder, ChunkIntegrityError, DriverClosedError, bindStore, decodeChunk, driverContract, encodeChunk, openStore } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
 import type { SqlDriver, SqlValue } from '../src/index';
@@ -159,6 +161,28 @@ describe('chunk codec', () => {
       expect(builder.frames).toEqual(frames);
       expect(builder.encode()).toEqual(encodeChunk(frames));
     }
+  });
+
+  it('hands the length-prefixed frames to a compressor and stores what it returns', async () => {
+    const frames = [new Uint8Array([1, 2, 3]), new Uint8Array(200).fill(7)];
+    const builder = new ChunkBuilder();
+    for (const frame of frames) builder.add(frame);
+    const seen: Uint8Array[] = [];
+    const encoded = await builder.encodeWith(async (raw) => {
+      seen.push(raw);
+      return { blob: deflateSync(raw, { level: 1 }), sha256: sha256(raw) };
+    });
+    expect(seen).toHaveLength(1);
+    expect(encoded.sha256).toEqual(encodeChunk(frames).sha256);
+    expect(encoded.frameCount).toBe(2);
+    expect(decodeChunk(encoded.blob, encoded.sha256)).toEqual(frames);
+    expect(await builder.encodeWith(undefined)).toBe(encoded);
+  });
+
+  it('encodes in JavaScript when no compressor is given', async () => {
+    const builder = new ChunkBuilder();
+    builder.add(new Uint8Array([4, 5, 6]));
+    expect(await builder.encodeWith(undefined)).toEqual(encodeChunk([new Uint8Array([4, 5, 6])]));
   });
 
   it('keeps a frame as it was when added, even if the caller reuses its buffer', () => {

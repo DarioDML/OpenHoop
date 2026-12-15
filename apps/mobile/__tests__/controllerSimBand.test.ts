@@ -105,7 +105,7 @@ describe('what the app takes from the hello reply at a connection', () => {
 describe('smart wake on the band', () => {
   it('asks for a sync every 5 minutes for 2 hours, in a body the band accepts', async () => {
     const { controller, band } = await connected();
-    const wake = new Date(Date.now() + 10 * 60_000);
+    const wake = new Date(Date.now() + 60 * 60_000);
     const plan = { enabled: true, minutes: wake.getHours() * 60 + wake.getMinutes(), mode: 'window', windowMin: 30, days: [], skip: null, oneDay: null } as const;
     expect(await controller.getAppData().alarmActions.save(plan)).toBe('on-band');
     expect(band.highFreqSync).toBeNull();

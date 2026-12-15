@@ -27,14 +27,10 @@ export function isZoneFloors(value: readonly number[] | null | undefined): value
 }
 
 export function zoneIndex(h: number, rest: number, max: number, floors: ZoneFloors | null = null): number {
-  if (floors !== null) {
-    let z = 0;
-    for (const f of floors) if (h >= f) z++;
-    return z;
-  }
-  const pct = ((h - rest) / (max - rest)) * 100;
+  const edges: readonly number[] = floors ?? ZONE_EDGES_PERCENT;
+  const x = floors !== null ? h : ((h - rest) / (max - rest)) * 100;
   let z = 0;
-  for (const e of ZONE_EDGES_PERCENT) if (pct >= e) z++;
+  for (let i = 0; i < edges.length; i++) if (x >= (edges[i] ?? Number.NaN)) z++;
   return z;
 }
 
