@@ -3,7 +3,6 @@ import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { useT } from '@/i18n/useT';
-import { AppText } from '@/ui/AppText';
 import { TOUR_IDS } from '@/ui/guide/tours';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { SettingsPage } from '@/ui/manage/SettingsPage';

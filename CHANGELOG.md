@@ -7,7 +7,7 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 ### New
 
 - **Settings you can find:** the long You page is now a short menu, You & settings, with one small page per part: your profile, Your progress, Band, App & display, Notifications, Connections, Coach, Privacy, Backup & files, Help & about and Developer options. Each row says how things stand, like "Connected, battery 62%" or "Everything stays on this phone". The gear at the top of Today opens it; the band pill next to it opens the Band page. Nothing was taken away: every setting, number and page from before has a place, and old links still work. One search finds settings (with where they live), numbers, help answers and words.
-- **Allow one thing online at a time:** Privacy lists each part that can use the network with what it sends and to whom. "Allow Strava" switches on the network for Strava only; nothing else goes online with it. The Coach and Strava pages have the same button, so you no longer go looking for the switch.
+- **Allow one thing online at a time:** Privacy lists each part that can use the network with what it sends and to whom. "Allow Strava" switches on the network for Strava only; nothing else goes online with it. The Coach and Strava pages have the same button, so you no longer go looking for the switch. Turning "Keep everything on this phone" off again no longer brings back what you had allowed before; allow each part again from its own page.
 - **Tonight and the alarm at the top of Sleep:** when to be in bed and the alarm now sit above the day picker, and the alarm in the + menu opens the alarm straight away.
 - **Developer options:** band configuration, raw data, diagnostics, the self test and the states gallery moved out of the everyday pages into Developer options.
 
@@ -17,9 +17,9 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 
 - **Another alarm time for one day:** the alarm screen has "Change only tomorrow at 07:00" (with the real day and time) under the alarm status. Pick another time for that one ring; the weekly time and days stay as they are, and "Back to 07:00" takes it away again. Tonight's bedtime and a wind-down reminder follow the new time. Before, you could only skip that ring or change the time for every day.
 
-- **More of what the band says about itself:** Band → Diagnostics has a new section with whether the band is on your wrist and charging, whether it broadcasts your heart rate, its signal processing version and its circuit board number. The Broadcast heart rate switch on the Band page now follows what the band reports when it connects. Checked on an MG band, which left its circuit board number empty.
+- **More of what the band says about itself:** Band → All band readings has a new section with whether the band is on your wrist and charging, whether it broadcasts your heart rate, its signal processing version and its circuit board number. The Broadcast heart rate switch on the Band page now follows what the band reports when it connects. Checked on an MG band, which left its circuit board number empty.
 - **A lock state that is not set up yet:** when the band says its lock state is not initialised, OpenHoop says exactly that, instead of calling the band locked or unlocked.
-- **Battery temperature:** Band → Diagnostics shows the ambient temperature and the battery cell temperature, from the last battery report. Which sensor is which has not been checked on a real band yet.
+- **Battery temperature:** Band → All band readings shows the ambient temperature and the battery cell temperature, from the last battery report. Which sensor is which has not been checked on a real band yet.
 
 ### Better numbers
 
