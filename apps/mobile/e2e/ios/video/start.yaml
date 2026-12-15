@@ -24,3 +24,12 @@ appId: app.openhoop.mobile
     notVisible:
       id: sync-banner
     timeout: 7200000
+- runFlow:
+    when:
+      visible:
+        id: update-offer-no
+    commands:
+      - tapOn:
+          id: update-offer-no
+      - waitForAnimationToEnd:
+          timeout: 3000

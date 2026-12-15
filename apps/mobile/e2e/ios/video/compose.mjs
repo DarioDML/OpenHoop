@@ -111,9 +111,9 @@ function text(/** @type {string} */ file, /** @type {string} */ font, /** @type 
 }
 
 function main() {
-  const [clipsArg, outArg, modulesArg] = process.argv.slice(2);
+  const [clipsArg, outArg, modulesArg, boardArg] = process.argv.slice(2);
   if (clipsArg === undefined || outArg === undefined) {
-    console.error('Usage: node compose.mjs <folder with scene .mov files> <output folder> [apps/mobile/node_modules]');
+    console.error('Usage: node compose.mjs <folder with scene .mov files> <output folder> [apps/mobile/node_modules] [storyboard.json]');
     process.exit(2);
   }
   const clips = resolve(clipsArg);
@@ -121,8 +121,8 @@ function main() {
   const work = join(out, 'work');
   mkdirSync(work, { recursive: true });
 
-  const board = parseStoryboard(JSON.parse(readFileSync(join(HERE, 'storyboard.json'), 'utf8')));
-  const fontRoot = modulesArg === undefined ? dirname(dirname(createRequire(join(HERE, '../../../package.json')).resolve('@expo-google-fonts/inter/package.json'))) : join(resolve(modulesArg), '@expo-google-fonts');
+  const board = parseStoryboard(JSON.parse(readFileSync(boardArg === undefined ? join(HERE, 'storyboard.json') : resolve(boardArg), 'utf8')));
+  const fontRoot = modulesArg === undefined || modulesArg === '' ? dirname(dirname(createRequire(join(HERE, '../../../package.json')).resolve('@expo-google-fonts/inter/package.json'))) : join(resolve(modulesArg), '@expo-google-fonts');
   copyFileSync(join(fontRoot, 'inter/600SemiBold/Inter_600SemiBold.ttf'), join(work, 'semibold.ttf'));
   copyFileSync(join(fontRoot, 'inter/500Medium/Inter_500Medium.ttf'), join(work, 'medium.ttf'));
   copyFileSync(join(fontRoot, 'inter/700Bold/Inter_700Bold.ttf'), join(work, 'bold.ttf'));

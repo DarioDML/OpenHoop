@@ -7,17 +7,23 @@ export MAESTRO_DAY
 MAESTRO_DAY="$(date -v-1d +%Y-%m-%d)"
 failed=0
 
+# A background job of a script ignores SIGINT, which is how recordVideo is told to finish the file.
+record() {
+  python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' \
+    xcrun simctl io "$udid" recordVideo --codec=h264 --force "$1" >/dev/null 2>&1 &
+  recorder=$!
+}
+
 maestro_run start "$here/video/start.yaml"
 for scene in "$scenes/$stage"-*.yaml; do
-  name="$(basename "$scene" .yaml)"
-  case "$name" in *.setup) continue ;; esac
-  if [ -f "$scenes/$name.setup.yaml" ]; then
-    maestro_run "$name-setup" "$scenes/$name.setup.yaml" || { failed=1; continue; }
+  clip="$(basename "$scene" .yaml)"
+  case "$clip" in *.setup) continue ;; esac
+  if [ -f "$scenes/$clip.setup.yaml" ]; then
+    maestro_run "$clip-setup" "$scenes/$clip.setup.yaml" || { failed=1; continue; }
   fi
-  xcrun simctl io "$udid" recordVideo --codec=h264 --force "$out/video/$name.mov" >/dev/null 2>&1 &
-  recorder=$!
+  record "$out/video/$clip.mov"
   sleep 2
-  maestro_once "$name" "$scene" || failed=1
+  maestro_once "$clip" "$scene" || failed=1
   sleep 1
   kill -INT "$recorder" 2>/dev/null || true
   wait "$recorder" || true
