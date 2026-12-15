@@ -1,4 +1,5 @@
 import { cleanRr, cleanRrRelative } from './rr';
+import { dftPowers } from './spectrum';
 import { median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
 import { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 import type { Night, Outcome, Sample } from './types';
@@ -31,6 +32,7 @@ interface SpectralTables {
   hann: Float64Array;
   cos: Float64Array;
   sin: Float64Array;
+  power: Float64Array;
 }
 
 let tables: { key: string; value: SpectralTables } | null = null;
@@ -56,7 +58,7 @@ function spectralTables(windowS: number, fs: number, loHz: number, hiHz: number,
   }
   const hann = new Float64Array(n);
   for (let m = 0; m < n; m++) hann[m] = 0.5 - 0.5 * Math.cos((2 * Math.PI * m) / (n - 1));
-  const value = { n, count, freqs, hann, cos, sin };
+  const value = { n, count, freqs, hann, cos, sin, power: new Float64Array(count) };
   tables = { key, value };
   return value;
 }
@@ -101,18 +103,12 @@ function spectralPeak(
   let bestF: number | null = null;
   let bestP = -1;
   let total = 0;
-  const { cos, sin } = tab;
-  for (let s = 0; s < tab.count; s++) {
+  let bins = 0;
+  while (bins < tab.count && (tab.freqs[bins] ?? 0) <= top + 1e-9) bins++;
+  dftPowers(ys, tab.cos, tab.sin, bins, tab.power);
+  for (let s = 0; s < bins; s++) {
     const f = tab.freqs[s] ?? 0;
-    if (f > top + 1e-9) break;
-    let re = 0;
-    let im = 0;
-    for (let m = 0, j = s * n; m < n; m++, j++) {
-      const y = ys[m] ?? 0;
-      re += y * (cos[j] ?? 0);
-      im += y * (sin[j] ?? 0);
-    }
-    const p = (re * re + im * im) * f * f;
+    const p = (tab.power[s] ?? 0) * f * f;
     total += p;
     if (p > bestP) {
       bestF = f;
