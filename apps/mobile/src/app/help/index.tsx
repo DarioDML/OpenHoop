@@ -1,46 +1,16 @@
 import { router } from 'expo-router';
 import type { ReactElement, ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { TOUR_IDS } from '@/ui/guide/tours';
-import { Icon } from '@/ui/Icon';
 import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { SettingsPage } from '@/ui/manage/SettingsPage';
+import { SearchButton } from '@/ui/SearchButton';
 import { useUpdateStatus } from '@/ui/settings/AboutPanel';
 import { appVersionText } from '@/ui/settings/sections/AboutSettings';
-import { radius, spacing, useTheme } from '@/ui/theme';
-
-function SearchEntry(): ReactElement {
-  const { t } = useT();
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="search"
-      accessibilityLabel={t('help.search')}
-      onPress={() => router.push('/find')}
-      testID="help-search"
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.sm,
-        minHeight: 52,
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.sm,
-        borderRadius: radius.pill,
-        borderWidth: 1,
-        borderColor: colors.borderStrong,
-        backgroundColor: colors.surfaceAlt,
-        opacity: pressed ? 0.8 : 1,
-      })}>
-      <Icon name="search" color={colors.textMuted} size={20} />
-      <AppText variant="lead" color={colors.textFaint} style={{ flex: 1 }}>
-        {t('help.search')}
-      </AppText>
-    </Pressable>
-  );
-}
+import { spacing } from '@/ui/theme';
 
 function Section({ title, testID, children }: { title: string; testID: string; children: ReactNode }): ReactElement {
   return (
@@ -56,7 +26,7 @@ export default function HelpScreen(): ReactElement {
   const update = useUpdateStatus('youHelp.versionOff');
   return (
     <SettingsPage title={t('set.section.help')} testID="help">
-      <SearchEntry />
+      <SearchButton label={t('help.search')} testID="help-search" />
       <ListGroup>
         <ListRow title={t('youHelp.answers')} subtitle={t('youHelp.answersSub')} href="/help/answers" testID="help-row-answers" />
         <ListRow title={t('help.tours')} subtitle={t('youHelp.toursSub', { count: TOUR_IDS.length })} href="/help/tours" testID="help-row-tours" />

@@ -17,11 +17,12 @@ import {
   type ZoneReference,
 } from '@/data/profile';
 import type { Profile, Units, ZoneMode } from '@/data/types';
-import { useWeightKg } from '@/data/useWeight';
+import { useCurrentWeight } from '@/data/useWeight';
 import { GOALS, type Goal, type Sex } from '@/data/userData';
 import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { todayIsoDate } from '@/lib/dates';
+import { formatShortDayIn } from '@/lib/format';
 import { heightIn, heightToCm, heightUnit, useUnits, weightIn, weightToKg, weightUnit } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -79,8 +80,10 @@ function sourceText(t: TFunction, reference: ZoneReference): { rest: string; max
 
 export default function EditProfileScreen() {
   const { userData, profile, days, bodyMeasurements, updateUserData, updateProfile, saveBodyMeasurement, observedMaxHr, algoChoices } = useAppData();
-  const currentKg = useWeightKg();
-  const { t } = useT();
+  const currentWeight = useCurrentWeight();
+  const currentKg = currentWeight?.kg ?? null;
+  const loggedDay = currentWeight?.entry?.day;
+  const { t, language } = useT();
   const { colors } = useTheme();
   const units = useUnits();
   const born = birthDateParts(profile.birthDate);
@@ -258,7 +261,7 @@ export default function EditProfileScreen() {
       <CapHeader title={t('profile.body')} />
       {pair(
         <Field label={t('profile.height')} suffix={heightUnit(units)} value={height} onChangeText={touch(setHeight)} keyboardType={units === 'metric' ? 'number-pad' : 'decimal-pad'} maxLength={5} testID="profile-height-input" />,
-        <Field label={t('profile.weight')} suffix={weightUnit(units)} value={weight} onChangeText={touch(setWeight)} keyboardType="decimal-pad" maxLength={6} hint={t('set.weightHint')} testID="profile-weight-input" />,
+        <Field label={t('profile.weight')} suffix={weightUnit(units)} value={weight} onChangeText={touch(setWeight)} keyboardType="decimal-pad" maxLength={6} hint={loggedDay === undefined ? t('set.weightHint') : `${t('profile.weightLogged', { day: formatShortDayIn(loggedDay, language, todayIsoDate()) })}. ${t('set.weightHint')}`} testID="profile-weight-input" />,
       )}
       <Field label={t('profile.stepsGoal')} value={stepsGoal} onChangeText={touch(setStepsGoal)} keyboardType="number-pad" maxLength={5} hint={t('profile.stepsGoalHint')} testID="profile-steps-input" />
 

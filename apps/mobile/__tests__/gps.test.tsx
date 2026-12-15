@@ -76,7 +76,7 @@ jest.mock('expo-task-manager', () => {
 import ActivityDetailsScreen from '@/app/activity/details';
 import GpsActivityScreen from '@/app/activity/gps';
 import StartActivityScreen from '@/app/activity/start';
-import PrivacyScreen from '@/app/you/index';
+import PrivacyFeatureScreen from '@/app/you/privacy/[feature]';
 
 const LAT = 51.05;
 const LON = 3.72;
@@ -538,9 +538,9 @@ describe('route on the activity details', () => {
 
 describe('privacy settings', () => {
   it('lists what the maps feature sends and to whom, off by default', async () => {
-    await render(withAppData(<PrivacyScreen />));
-    expect(screen.getByTestId('network-feature-maps').props.value).toBe(false);
-    expect(screen.getByTestId('network-feature-maps').props.disabled).toBe(true);
+    mockParams = { feature: 'maps' };
+    await render(withAppData(<PrivacyFeatureScreen />));
+    expect(screen.getByTestId('privacy-feature-status')).toHaveTextContent('Off. Nothing goes out.');
     expect(screen.getByText(/map tiles around a route, while you record it/)).toBeTruthy();
     expect(screen.getByText(/tile\.openstreetmap\.org/)).toBeTruthy();
   });

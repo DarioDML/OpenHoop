@@ -204,8 +204,6 @@
   "profile.hoursWorn": "Uren gedragen",
   "profile.hoursWornMissing": "Nog niet gemeten",
   "profile.achievementsUnlocked": "{unlocked} van {total} behaald",
-  "profile.maxHrFromAge": "{value} bpm, op basis van je leeftijd",
-  "profile.restingHrMeasured": "'s Nachts gemeten",
   "term.level.full": "Punten uit je badges",
   "term.level.line": "Je niveau uit behaalde badges: elke 3 badgepunten is een nieuw niveau.",
   "term.level.body": "Elke badge die je behaalt levert punten op: 1 voor de eerste trede, 2 voor de tweede, 3 voor de derde en 4 voor de vierde. Elke 3 punten is een nieuw niveau, en iedereen begint op niveau 1. Badges komen alleen uit de dagen op deze telefoon.",

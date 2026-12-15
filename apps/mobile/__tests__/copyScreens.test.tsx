@@ -286,7 +286,7 @@ describe('put a copy back', () => {
     await render(withAppData(<RestoreScreen />, 'en', { backup, storageProblem: { kind: 'unavailable' } }));
     expect(screen.getByTestId('restore-problem-kept-full')).toHaveTextContent(/Two databases are already kept/);
     await fireEvent.press(screen.getByTestId('restore-kept-full-open'));
-    expect(router.push).toHaveBeenCalledWith('/you/copy');
+    expect(router.push).toHaveBeenCalledWith('/you/backup');
   });
 
   it('tries a kept database without a passphrase, and says when it still does not open', async () => {

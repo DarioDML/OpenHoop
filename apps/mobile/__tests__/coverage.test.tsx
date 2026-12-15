@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { join, relative } from 'path';
+import type { Href } from 'expo-router';
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 
 import { defaultUserData } from '@/data/userData';
-import { SETTINGS } from '@/ui/settings/settingsIndex';
+import { SETTINGS, settingHref } from '@/ui/settings/settingsIndex';
 
 import { fixtureAppData, withAppData, type AppDataOverrides } from './support/appData';
 import { CoachHost, makeController } from './support/coach';
@@ -32,6 +33,7 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('expo-speech-recognition', () => jest.requireActual<{ speechRecognitionMock: object }>('./support/speech').speechRecognitionMock);
 jest.mock('@/lib/platform', () => ({ isIos: () => false }));
+jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '1.2.3' } } }));
 jest.mock('@/selftest/runSelfTest', () => ({ runSelfTest: jest.fn(async () => []) }));
 jest.mock('expo-location', () => ({
@@ -77,7 +79,19 @@ import Vo2MaxScreen from '@/app/health/vo2max';
 import JournalScreen from '@/app/journal/index';
 import NotificationsScreen from '@/app/notifications';
 import ReadinessScreen from '@/app/readiness/index';
+import BandReadingsScreen from '@/app/band/readings';
+import BandStatesScreen from '@/app/band/states';
+import CoachAccessScreen from '@/app/coach/access';
+import HelpAboutScreen from '@/app/help/about';
+import HelpAnswersScreen from '@/app/help/answers';
+import HelpLevelsScreen from '@/app/help/levels';
+import HelpSupportScreen from '@/app/help/support';
+import HelpToursScreen from '@/app/help/tours';
+import CustomizeScreen from '@/app/home/customize';
+import WidgetsScreen from '@/app/home/widgets';
 import DonateDataScreen from '@/app/settings/donate-data';
+import StealthScreen from '@/app/settings/stealth';
+import StravaScreen from '@/app/settings/strava';
 import TermsScreen from '@/app/settings/terms';
 import SleepEditScreen from '@/app/sleep/edit';
 import SleepNeedScreen from '@/app/sleep/need';
@@ -96,7 +110,18 @@ import AchievementsScreen from '@/app/you/achievements';
 import DataScreen from '@/app/you/data';
 import HistoryScreen from '@/app/you/history';
 import EditProfileScreen from '@/app/you/edit';
+import YouBackupScreen from '@/app/you/backup';
+import YouConnectionsScreen from '@/app/you/connections';
+import YouDeveloperScreen from '@/app/you/developer';
+import YouDisplayScreen from '@/app/you/display';
+import YouExportScreen from '@/app/you/export';
+import YouHealthStoreScreen from '@/app/you/health-store';
 import YouScreen from '@/app/you/index';
+import YouNotYetScreen from '@/app/you/not-yet';
+import YouNotificationsScreen from '@/app/you/notifications';
+import YouPrivacyFeatureScreen from '@/app/you/privacy/[feature]';
+import YouPrivacyScreen from '@/app/you/privacy/index';
+import YouProgressScreen from '@/app/you/progress';
 import SetAsideScreen from '@/app/you/set-aside';
 
 interface View {
@@ -171,12 +196,38 @@ const VIEWS: Readonly<Record<string, View>> = {
   '/band@paired': { route: '/band', Screen: BandScreen, data: { settings: { ...fixtureAppData().settings, dataSource: 'band' } } },
   '/band/battery-pack': { route: '/band/battery-pack', Screen: BatteryPackScreen },
   '/band/configuration': { route: '/band/configuration', Screen: BandConfigurationScreen },
+  '/band/readings': { route: '/band/readings', Screen: BandReadingsScreen },
+  '/band/states': { route: '/band/states', Screen: BandStatesScreen },
   '/band/raw': { route: '/band/raw', Screen: BandRawScreen },
+  '/band/raw@live': { route: '/band/raw', Screen: BandRawScreen, params: { part: 'live' } },
+  '/band/raw@data': { route: '/band/raw', Screen: BandRawScreen, params: { part: 'data' } },
   '/band/diagnostics': { route: '/band/diagnostics', Screen: BandDiagnosticsScreen },
+  '/band/diagnostics@connection': { route: '/band/diagnostics', Screen: BandDiagnosticsScreen, params: { part: 'connection' } },
+  '/band/diagnostics@sync': { route: '/band/diagnostics', Screen: BandDiagnosticsScreen, params: { part: 'sync' } },
+  '/band/diagnostics@console': { route: '/band/diagnostics', Screen: BandDiagnosticsScreen, params: { part: 'console' } },
+  '/band/diagnostics@restarts': { route: '/band/diagnostics', Screen: BandDiagnosticsScreen, params: { part: 'restarts' } },
+  '/band/diagnostics@selftest': { route: '/band/diagnostics', Screen: BandDiagnosticsScreen, params: { part: 'selftest' } },
   '/you': { route: '/you', Screen: YouScreen },
-  '/you@healthConnect': { route: '/you', Screen: YouScreen, press: ['setting-row-healthConnect'] },
-  '/you@support': { route: '/you', Screen: YouScreen, params: { section: 'about', open: 'support' } },
-  '/you@about': { route: '/you', Screen: YouScreen, params: { section: 'about', open: 'about' } },
+  '/you/progress': { route: '/you/progress', Screen: YouProgressScreen },
+  '/you/display': { route: '/you/display', Screen: YouDisplayScreen },
+  '/you/notifications': { route: '/you/notifications', Screen: YouNotificationsScreen },
+  '/you/connections': { route: '/you/connections', Screen: YouConnectionsScreen },
+  '/you/health-store': { route: '/you/health-store', Screen: YouHealthStoreScreen },
+  '/you/not-yet': { route: '/you/not-yet', Screen: YouNotYetScreen },
+  '/you/privacy': { route: '/you/privacy', Screen: YouPrivacyScreen },
+  '/you/privacy/coach': { route: '/you/privacy/coach', Screen: YouPrivacyFeatureScreen, params: { feature: 'coach' } },
+  '/you/privacy/maps': { route: '/you/privacy/maps', Screen: YouPrivacyFeatureScreen, params: { feature: 'maps' } },
+  '/you/privacy/labs': { route: '/you/privacy/labs', Screen: YouPrivacyFeatureScreen, params: { feature: 'labs' } },
+  '/you/privacy/strava': { route: '/you/privacy/strava', Screen: YouPrivacyFeatureScreen, params: { feature: 'strava' } },
+  '/you/backup': { route: '/you/backup', Screen: YouBackupScreen },
+  '/you/export': { route: '/you/export', Screen: YouExportScreen },
+  '/you/developer': { route: '/you/developer', Screen: YouDeveloperScreen },
+  '/help/about': { route: '/help/about', Screen: HelpAboutScreen },
+  '/help/support': { route: '/help/support', Screen: HelpSupportScreen },
+  '/help/answers': { route: '/help/answers', Screen: HelpAnswersScreen },
+  '/help/tours': { route: '/help/tours', Screen: HelpToursScreen },
+  '/help/levels': { route: '/help/levels', Screen: HelpLevelsScreen },
+  '/coach/access': { route: '/coach/access', Screen: CoachAccessScreen },
   '/you/edit': { route: '/you/edit', Screen: EditProfileScreen },
   '/you/achievements': { route: '/you/achievements', Screen: AchievementsScreen },
   '/you/accuracy': { route: '/you/accuracy', Screen: AccuracyScreen },
@@ -185,8 +236,15 @@ const VIEWS: Readonly<Record<string, View>> = {
   '/you/set-aside': { route: '/you/set-aside', Screen: SetAsideScreen },
   '/settings/donate-data': { route: '/settings/donate-data', Screen: DonateDataScreen },
   '/settings/terms': { route: '/settings/terms', Screen: TermsScreen },
+  '/settings/stealth': { route: '/settings/stealth', Screen: StealthScreen },
+  '/settings/strava': { route: '/settings/strava', Screen: StravaScreen },
+  '/home/customize': { route: '/home/customize', Screen: CustomizeScreen },
+  '/home/widgets': { route: '/home/widgets', Screen: WidgetsScreen },
   '/coach': { route: '/coach', Screen: CoachScreen },
   '/coach/settings': { route: '/coach/settings', Screen: CoachSettingsScreen },
+  '/coach/settings@key': { route: '/coach/settings', Screen: CoachSettingsScreen, params: { open: 'key' } },
+  '/coach/settings@model': { route: '/coach/settings', Screen: CoachSettingsScreen, params: { open: 'model' } },
+  '/coach/settings@tone': { route: '/coach/settings', Screen: CoachSettingsScreen, params: { open: 'tone' } },
   '/coach/memory': { route: '/coach/memory', Screen: CoachMemoryScreen },
   '/coach/check-in': { route: '/coach/check-in', Screen: CoachCheckInScreen },
   '/coach/history': { route: '/coach/history', Screen: CoachHistoryScreen },
@@ -242,7 +300,7 @@ const DATA: Readonly<Record<number, Places>> = {
   40: { '/health/vital/skin-temperature': ['metric-value'], '/readiness': ['row-temp-value'], '/health/cycle': ['cycle-tile-temp'], '/health/report': ['report-average-tempDeviation'] },
   41: { '/health': ['health-vitals-title'], '/': ['vitals-count'] },
   42: { '/health/heart-rate': ['hr-min', 'hr-avg', 'hr-max', 'hr-chart'], '/training': ['training-hr-link', 'hr-min', 'hr-avg', 'hr-max'], '/health': ['health-row-heart-rate'] },
-  43: { '/health/heart-rate': ['hr-live'], '/': ['card-live', 'live-open'], '/activity/start': ['start-band-status'], '/band/raw': ['stream-hr'] },
+  43: { '/health/heart-rate': ['hr-live'], '/': ['card-live', 'live-open'], '/activity/start': ['start-band-status'], '/band/raw': ['/band/raw@live>stream-hr'] },
   44: { '/health/ecg': ['ecg-history', 'ecg-start'], '/health': ['health-row-ecg', 'health-row-ecg-chip'], '/health/report': ['/health/report@all>report-section-ecg'] },
   45: { '/health/blood-pressure': ['cuff-log-card', 'cuff-no-estimate'], '/health': ['health-row-blood-pressure'] },
   46: { '/health/ecg': ['ecg-rhythm', 'ecg-rhythm-chip'] },
@@ -259,8 +317,8 @@ const DATA: Readonly<Record<number, Places>> = {
   57: { '/training/steps': ['steps-cadence-brisk', 'steps-cadence-vigorous'] },
   58: { '/training/calories': ['calories-total'], '/training': ['calories-tile'], '/activity/details': ['detail-calories'], '/health/report': ['report-average-calories'] },
   59: { '/training': ['training-active-minutes'], '/health/body-age': ['body-age-contrib-moderateVigorous'] },
-  60: { '/band': ['band-status-worn'], '/': ['/@tiles>tile-wearTime-value'] },
-  61: { '/you': ['profile-streak'], '/': ['streak-chip'] },
+  60: { '/band/readings': ['band-status-worn'], '/': ['/@tiles>tile-wearTime-value'] },
+  61: { '/you/progress': ['profile-streak'], '/': ['streak-chip'] },
   62: { '/week': ['plan-goals', 'plan-goal-loadDays'], '/': ['card-week', 'week-load'] },
   63: { '/week': ['weekly-report', 'report-verdict', 'report-balance-chart', 'report-row-readiness'] },
   64: { '/week': ['/week@month>monthly-report', '/week@month>report-page-5', '/week@month>report-best-day', '/week@month>report-focus'] },
@@ -273,12 +331,12 @@ const DATA: Readonly<Record<number, Places>> = {
   71: { '/strength': ['/strength/summary>summary-hr-avg', '/strength/summary>summary-hr-max'] },
   72: { '/strength': ['template-edit-7', 'template-start-7'] },
   73: { '/health/vo2max': ['vo2-card', 'vo2-scale'], '/health': ['health-row-vo2max'], '/health/body-age': ['body-age-contrib-vo2max'] },
-  74: { '/health/body-age': ['body-age-cloud', 'body-age-trail', 'body-age-fitness', 'body-age-pheno'], '/health': ['health-row-body-age'], '/you': ['profile-body-age'] },
+  74: { '/health/body-age': ['body-age-cloud', 'body-age-trail', 'body-age-fitness', 'body-age-pheno'], '/health': ['health-row-body-age'], '/you/progress': ['profile-body-age'] },
   75: { '/health/body-age': CONTRIBUTORS },
   76: { '/health/body-age': PILLARS },
-  77: { '/health/body-composition': ['body-latest', 'body-chart'], '/health': ['health-row-body'], '/you': ['setting-row-weight'], '/health/report': ['report-average-weight'] },
+  77: { '/health/body-composition': ['body-latest', 'body-chart'], '/health': ['health-row-body'], '/you/edit': ['profile-weight-input'], '/health/report': ['report-average-weight'] },
   78: { '/health/body-composition': ['body-fat', 'body-lean', 'body-bmi', 'body-goal'], '/health/body-age': ['body-age-contrib-leanMass'], '/health/report': ['report-average-bodyFat'] },
-  79: { '/you/edit': ['profile-height-input', 'profile-sex', 'profile-birth-input', 'profile-maxhr-input', 'profile-resthr-input', 'zone-table', 'profile-observed-max'], '/you': ['setting-row-height', 'setting-row-sex', 'setting-row-birthDate', 'setting-row-maxHeartRate', 'setting-row-restingHeartRate', 'setting-row-heartRateZones'] },
+  79: { '/you/edit': ['profile-height-input', 'profile-sex', 'profile-birth-input', 'profile-maxhr-input', 'profile-resthr-input', 'zone-table', 'profile-observed-max'] },
   80: { '/health/labs': ['labs-row-glucose', 'labs-status-glucose'], '/health': ['health-row-labs'], '/health/body-age': ['body-age-pheno-glucose'], '/health/report': ['report-lab-glucose'] },
   81: { '/health/biomarker': ['biomarker-chart', 'biomarker-range-card', 'biomarker-linked'], '/health/labs': ['labs-row-glucose'] },
   82: { '/health/labs': ['labs-add'] },
@@ -287,38 +345,38 @@ const DATA: Readonly<Record<number, Places>> = {
   85: { '/health/cycle': ['cycle-link-pregnancy'] },
   86: { '/journal': ['journal-questions', '/journal@history>trend-calendar'], '/': ['/@quick-add>action-journal'] },
   87: { '/journal': ['journal-add-note', 'journal-voice', '/journal@impacts>journal-note-1'] },
-  88: { '/band': ['band-status-battery'], '/': ['battery-percent'] },
-  89: { '/band': ['band-status-charging'] },
-  90: { '/band': ['band-status-battery-health'] },
-  91: { '/band': ['band-status-connection'], '/': ['battery-chip'] },
-  92: { '/band': ['band-status-last-sync', 'band-status-waiting'], '/': ['synced-line'] },
-  93: { '/band': ['band-hero', 'band-status-firmware', '/band/diagnostics>version-signal'] },
-  94: { '/band': ['band-status-wear'] },
-  95: { '/band/diagnostics': ['band-info-restarts', 'band-info-last', 'band-info-reason'], '/band': ['band-status-restarts'] },
-  96: { '/band': ['band-status-history'] },
-  97: { '/band': ['band-status-signal'] },
+  88: { '/band/readings': ['band-status-battery'], '/': ['battery-percent'] },
+  89: { '/band/readings': ['band-status-charging'] },
+  90: { '/band/readings': ['band-status-battery-health'] },
+  91: { '/band/readings': ['band-status-connection'], '/': ['battery-chip'] },
+  92: { '/band/readings': ['band-status-last-sync', 'band-status-waiting'], '/': ['synced-line'] },
+  93: { '/band': ['band-hero', '/band/readings>band-status-firmware', '/band/diagnostics@restarts>version-signal'] },
+  94: { '/band/readings': ['band-status-wear'] },
+  95: { '/band/diagnostics': ['/band/diagnostics@restarts>band-info-restarts', '/band/diagnostics@restarts>band-info-last', '/band/diagnostics@restarts>band-info-reason'], '/band/readings': ['band-status-restarts'] },
+  96: { '/band/readings': ['band-status-history'] },
+  97: { '/band/readings': ['band-status-signal'] },
   98: { '/band/battery-pack': ['pack-hero', 'pack-charges'], '/band': ['pack-row'] },
-  99: { '/band/configuration': ['config-flags', 'config-device', 'snapshot-read'], '/band': ['config-row'] },
+  99: { '/band/configuration': ['config-flags', 'config-device', 'snapshot-read'], '/you/developer': ['config-row'] },
   100: { '/band': ['hr-broadcast-status', 'wear-row', 'motion-row'] },
   101: { '/band': ['buzz-find', 'buzz-test'] },
-  102: { '/band/raw': ['stream-ppg'] },
-  103: { '/band/raw': ['stream-imu'] },
-  104: { '/band/raw': ['packet-log', 'record-raw'] },
-  105: { '/band/diagnostics': ['algo-hrv', 'version-decoder', 'version-schema'] },
-  106: { '/band/diagnostics': ['selftest-run'] },
-  107: { '/band/diagnostics': ['states-gallery'] },
-  108: { '/you/data': ['privacy-database', 'privacy-raw'], '/you': ['privacy-database', 'privacy-raw'] },
+  102: { '/band/raw': ['/band/raw@live>stream-ppg'] },
+  103: { '/band/raw': ['/band/raw@live>stream-imu'] },
+  104: { '/band/raw': ['/band/raw@data>packet-log', '/band/raw@data>record-raw'] },
+  105: { '/band/diagnostics': ['/band/diagnostics@restarts>algo-hrv', '/band/diagnostics@restarts>version-decoder', '/band/diagnostics@restarts>version-schema'] },
+  106: { '/band/diagnostics': ['/band/diagnostics@selftest>selftest-run'] },
+  107: { '/band/states': ['states-gallery'] },
+  108: { '/you/backup': ['privacy-database', 'privacy-raw'] },
   109: { '/you/accuracy': ['accuracy-hero', 'accuracy-result-readiness'] },
   110: { '/you/accuracy': ['accuracy-calculations', 'accuracy-calculation-hrv'] },
   111: { '/you/data': ['import-how', 'import-stored', 'import-stored-counts'] },
   112: { '/you/accuracy': ['accuracy-glossary', 'accuracy-hrv'] },
-  113: { '/you/data': ['data-donate'] },
-  114: { '/you': ['profile-level', 'profile-level-badge', 'profile-achievements'] },
-  115: { '/you': ['life-nights', 'life-workouts', 'life-steps', 'life-worn'] },
+  113: { '/you/backup': ['data-donate'] },
+  114: { '/you/progress': ['profile-level', 'profile-level-chip', 'profile-achievements'] },
+  115: { '/you/progress': ['life-nights', 'life-workouts', 'life-steps', 'life-worn'] },
   116: { '/notifications': ['inbox-list', 'inbox-sync:1'], '/': ['bell'] },
-  117: { '/you': ['setting-row-widgets', 'setting-row-widgetValues'] },
-  118: { '/you': ['setting-row-healthConnect', 'setting-row-strava'], '/activity/details': ['strava-upload-card'] },
-  119: { '/you': ['setting-row-localOnly', 'network-feature-coach', 'network-feature-maps', 'network-feature-labs', 'network-feature-strava'] },
+  117: { '/you/display': ['setting-row-widgets', 'setting-row-widgetValues'] },
+  118: { '/you/connections': ['setting-row-healthConnect', 'setting-row-strava'], '/activity/details': ['strava-upload-card'] },
+  119: { '/you/privacy': ['setting-row-localOnly', '/you/privacy/coach>network-feature-coach', '/you/privacy/maps>network-feature-maps', '/you/privacy/labs>network-feature-labs', '/you/privacy/strava>network-feature-strava'] },
   120: { '/coach': ['coach-composer', 'coach-link-history', 'coach-link-memory', 'coach-link-check-in', 'coach-link-settings'], '/': ['coach-pill'] },
   121: {
     '/you/set-aside': ['set-aside-count', 'set-aside-activity-99', 'set-aside-checks'],
@@ -331,26 +389,28 @@ const DATA: Readonly<Record<number, Places>> = {
 
 /** Section 2: data that had no place before. */
 const NEVER_SHOWN: Readonly<Record<number, Places>> = {
-  1: { '/health/heart-rate': ['hr-motion-trace'], '/band/raw': ['history-movement'] },
+  1: { '/health/heart-rate': ['hr-motion-trace'], '/band/raw': ['/band/raw@data>history-movement'] },
   2: { '/health/vital/skin-temperature': ['night-curve-chart'] },
-  3: { '/health/vital/hrv': ['night-curve-chart', '/health/vital/hrv@made>method-export'], '/band/raw': ['history-rr'] },
-  4: { '/band': ['band-events', 'band-event-0'] },
-  5: { '/band/raw': ['wear-detect-optical-near', 'wear-detect-optical-ratio', 'wear-detect-ambient', 'wear-detect-skin-temp'] },
-  6: { '/band/diagnostics': ['console-log', 'console-line-0'] },
+  3: { '/health/vital/hrv': ['night-curve-chart', '/health/vital/hrv@made>method-export'], '/band/raw': ['/band/raw@data>history-rr'] },
+  4: { '/band/readings': ['band-events', 'band-event-0'] },
+  5: { '/band/raw': ['/band/raw@data>wear-detect-optical-near', '/band/raw@data>wear-detect-optical-ratio', '/band/raw@data>wear-detect-ambient', '/band/raw@data>wear-detect-skin-temp'] },
+  6: { '/band/diagnostics': ['/band/diagnostics@console>console-log', '/band/diagnostics@console>console-line-0'] },
   7: { '/health/heart-rate': ['hr-awake'] },
   8: { '/training/target': ['counted-max-hr-value', 'counted-dose-value', 'counted-valid-value'] },
   9: { '/activity/details': ['/activity/details@detected>detail-trigger'] },
-  10: { '/band/diagnostics': ['sync-unknown-frames', 'sync-clock-offset', 'sync-read-page', 'sync-write-page', 'sync-trim-page'] },
-  11: { '/band/raw': ['decoded-unused'] },
-  12: { '/band': ['band-status-signal'] },
+  10: { '/band/diagnostics': ['/band/diagnostics@sync>sync-unknown-frames', '/band/diagnostics@sync>sync-clock-offset', '/band/diagnostics@sync>sync-read-page', '/band/diagnostics@sync>sync-write-page', '/band/diagnostics@sync>sync-trim-page'] },
+  11: { '/band/raw': ['/band/raw@data>decoded-unused'] },
+  12: { '/band/readings': ['band-status-signal'] },
   13: { '/training/calories': ['calories-resting', 'calories-active', 'calories-active-time'] },
   14: { '/stood-out': ['stood-out-headline', 'stood-out-decided'], '/': ['card-stood-out'], '/brief': ['brief-stood-out'] },
-  15: { '/band/diagnostics': ['hello-wrist', 'hello-charging', 'hello-broadcast', 'hello-sigproc', 'hello-pcba', 'hello-read'] },
-  16: { '/band/diagnostics': ['battery-temp-ambient', 'battery-temp-cell', 'battery-temp-read'] },
+  15: { '/band/readings': ['hello-wrist', 'hello-charging', 'hello-broadcast', 'hello-sigproc', 'hello-pcba', 'hello-read'] },
+  16: { '/band/readings': ['battery-temp-ambient', 'battery-temp-cell', 'battery-temp-read'] },
 };
 
-/** Section 4: a setting is its row on You, unless its control lives on another page. */
+/** Section 4: a setting is its row on the page `settingHref` names, unless its control lives on another page. */
 const SETTING_PLACES: Readonly<Record<string, string>> = {
+  todayLayout: '/you/display>setting-row-todayLayout',
+  stealthMode: '/you/display>setting-row-stealthMode',
   testHaptics: '/band>buzz-test',
   findBand: '/band>buzz-find',
   broadcastHeartRate: '/band>hr-on',
@@ -363,26 +423,48 @@ const SETTING_PLACES: Readonly<Record<string, string>> = {
   bandDeviceSettings: '/band/configuration>config-device',
   restoreConfiguration: '/band/configuration>snapshot-read',
   shareConfiguration: '/band/configuration>config-share',
-  rawSessions: '/band/raw>record-raw',
-  rawStreams: '/band/raw>record-streams',
-  selfTest: '/band/diagnostics>selftest-run',
+  rawSessions: '/band/raw@data>record-raw',
+  rawStreams: '/band/raw@live>record-streams',
+  selfTest: '/band/diagnostics@selftest>selftest-run',
+  importExport: '/you/backup>backup-import',
   importForAccuracy: '/you/data>use-accuracy',
   importForHistory: '/you/data>use-history',
   importFiles: '/you/data>import-choose',
-  exportData: '/you/data>export-button',
-  donateData: '/you/data>data-donate',
-  healthConnectWrite: '/you@healthConnect>hc-toggle-heartRate',
-  healthConnectRead: '/you@healthConnect>hc-toggle-weight',
+  exportData: '/you/export>export-button',
+  donateData: '/you/backup>data-donate',
+  networkCoach: '/you/privacy/coach>network-feature-coach',
+  networkMaps: '/you/privacy/maps>network-feature-maps',
+  networkLabs: '/you/privacy/labs>network-feature-labs',
+  networkStrava: '/you/privacy/strava>network-feature-strava',
+  healthConnect: '/you/connections>setting-row-healthConnect',
+  healthConnectWrite: '/you/health-store>hc-toggle-heartRate',
+  healthConnectRead: '/you/health-store>hc-toggle-weight',
+  strava: '/you/connections>setting-row-strava',
+  calculation: '/help>setting-row-calculation',
   calculationPreview: '/you/accuracy>accuracy-calculation-hrv',
+  accuracyReport: '/help>setting-row-accuracyReport',
+  glossary: '/help>setting-row-glossary',
+  support: '/help>setting-row-support',
+  wearLocation: '/band>wear-row',
   name: '/you/edit>profile-name-input',
+  sex: '/you/edit>profile-sex',
+  height: '/you/edit>profile-height-input',
+  weight: '/you/edit>profile-weight-input',
+  stepsGoal: '/you/edit>profile-steps-input',
+  birthDate: '/you/edit>profile-birth-input',
+  maxHeartRate: '/you/edit>profile-maxhr-input',
+  restingHeartRate: '/you/edit>profile-resthr-input',
+  heartRateZones: '/you/edit>zone-table',
   goals: '/you/edit>profile-goal-health',
   achievements: '/you/achievements>achievements-screen',
-  coachSource: '/coach/settings>coach-source-key',
-  coachApiKey: '/coach/settings>coach-key-status',
-  coachModel: '/coach/settings>coach-model-claude-sonnet-5-5',
-  coachTone: '/coach/settings>coach-tone-neutral',
-  coachAccess: '/coach/settings>coach-access-scores',
+  coachEnabled: '/coach/settings>coach-enabled',
+  coachSource: '/coach/settings@key>coach-source-key',
+  coachApiKey: '/coach/settings@key>coach-key-status',
+  coachModel: '/coach/settings@model>coach-model-claude-sonnet-5-5',
+  coachTone: '/coach/settings@tone>coach-tone-neutral',
+  coachAccess: '/coach/access>coach-access-scores',
   coachDeleteAll: '/coach/settings>coach-delete-all',
+  coachMemory: '/coach/memory>coach-memory-toggle',
   coachCheckIn: '/coach/check-in>coach-check-in-toggle',
   coachHistory: '/coach/history>coach-history',
 };
@@ -390,8 +472,8 @@ const SETTING_PLACES: Readonly<Record<string, string>> = {
 /** Old routes that are still the page itself: a sheet, a flow or a record. Each opens from the page the checklist names for it. */
 const KEPT: Readonly<Record<string, readonly [from: string, ...press: string[]]>> = {
   '/home/date-picker': ['/', 'day-label'],
-  '/home/widgets': ['/you', 'setting-row-widgets'],
-  '/home/customize': ['/you', 'setting-row-todayLayout'],
+  '/home/widgets': ['/you/display', 'setting-row-widgets'],
+  '/home/customize': ['/you/display', 'setting-row-todayLayout'],
   '/action-center': ['/', 'btn-add-activity'],
   '/activity/gps': ['/activity/start', 'start-gps=on', 'start-begin'],
   '/activity/live': ['/activity/start', 'start-gps=off', 'start-begin'],
@@ -412,9 +494,9 @@ const KEPT: Readonly<Record<string, readonly [from: string, ...press: string[]]>
   '/journal/log': ['/journal', 'journal-add-note'],
   '/journal/customize': ['/journal', 'journal-customize'],
   '/settings/safety-lock': ['/band@paired', 'danger-entry'],
-  '/settings/strava': ['/you', 'setting-row-strava'],
+  '/settings/strava': ['/you/connections', 'setting-row-strava'],
   '/settings/calculation': ['/you/accuracy', 'accuracy-calculation-hrv'],
-  '/settings/donate-data': ['/you/data', 'data-donate'],
+  '/settings/donate-data': ['/you/backup', 'data-donate'],
   '/coach/check-in': ['/coach', 'coach-link-check-in'],
   '/coach/history': ['/coach', 'coach-link-history'],
   '/coach/memory': ['/coach', 'coach-link-memory'],
@@ -472,18 +554,49 @@ const REACH: Readonly<Record<string, readonly [from: string, ...press: string[]]
   '/health/biomarker': ['/health/labs', 'labs-row-glucose'],
   '/health/ecg-result': ['/health/ecg', 'ecg-history'],
   '/band/battery-pack': ['/band', 'pack-row'],
-  '/band/configuration': ['/band', 'config-row'],
-  '/band/raw': ['/band', 'raw-row'],
+  '/band/readings': ['/band', 'readings-row'],
   '/band/diagnostics': ['/band', 'diagnostics-row'],
+  '/band/configuration': ['/you/developer', 'config-row'],
+  '/band/raw': ['/you/developer', 'raw-row'],
+  '/band/states': ['/you/developer', 'states-row'],
   '/you/edit': ['/you', 'profile-edit'],
-  '/you/achievements': ['/you', 'profile-achievements'],
-  '/you/accuracy': ['/you', 'setting-row-accuracyReport'],
-  '/you/data': ['/you', 'setting-row-importExport'],
-  '/you/history': ['/you', 'setting-row-history'],
-  '/you/set-aside': ['/you', 'setting-row-setAside'],
-  '/settings/terms': ['/you', 'setting-row-glossary'],
+  '/you/progress': ['/you', 'you-row-progress'],
+  '/you/display': ['/you', 'you-row-display'],
+  '/you/notifications': ['/you', 'you-row-notifications'],
+  '/you/connections': ['/you', 'you-row-connections'],
+  '/you/privacy': ['/you', 'you-row-privacy'],
+  '/you/backup': ['/you', 'you-row-backup'],
+  '/you/developer': ['/you', 'you-row-developer'],
+  '/coach/settings': ['/you', 'you-row-coach'],
+  '/coach/access': ['/coach/settings', 'coach-settings-access'],
+  '/you/achievements': ['/you/progress', 'profile-achievements'],
+  '/you/accuracy': ['/help', 'setting-row-accuracyReport'],
+  '/you/data': ['/you/backup', 'backup-import'],
+  '/you/export': ['/you/backup', 'backup-export'],
+  '/you/history': ['/you/privacy', 'setting-row-history'],
+  '/you/set-aside': ['/you/privacy', 'setting-row-setAside'],
+  '/you/health-store': ['/you/connections', 'setting-row-healthConnect'],
+  '/settings/terms': ['/help', 'setting-row-glossary'],
 };
-const THIRD_TAP = ['/health/biomarker', '/health/ecg-result', '/strength/exercise', '/strength/summary', '/strength/trends'];
+const THIRD_TAP = [
+  '/health/biomarker',
+  '/health/ecg-result',
+  '/strength/exercise',
+  '/strength/summary',
+  '/strength/trends',
+  '/band/configuration',
+  '/band/raw',
+  '/band/states',
+  '/coach/access',
+  '/you/achievements',
+  '/you/accuracy',
+  '/you/data',
+  '/you/export',
+  '/you/history',
+  '/you/set-aside',
+  '/you/health-store',
+  '/settings/terms',
+];
 
 const DOC = readFileSync(join(__dirname, '..', '..', '..', 'docs', 'coverage.md'), 'utf8').replace(/\r\n/g, '\n');
 const APP_DIR = join(__dirname, '..', 'src', 'app');
@@ -642,6 +755,10 @@ function routeFiles(dir: string): string[] {
 
 const isRedirectFile = (file: string): boolean => /RedirectWithParams|<Redirect\b/.test(readFileSync(file, 'utf8')) && !file.includes(`(tabs)`);
 
+function pathOf(href: Href): string {
+  return typeof href === 'string' ? (href.split('?')[0] ?? '') : href.pathname;
+}
+
 function targetOf(href: unknown): { pathname: string; params: Record<string, unknown> } {
   if (typeof href === 'object' && href !== null && 'pathname' in href && typeof href.pathname === 'string') {
     const params = 'params' in href && typeof href.params === 'object' && href.params !== null ? { ...href.params } : {};
@@ -713,8 +830,10 @@ describe('section 4: every setting is reachable', () => {
 
   it.each(SETTINGS_CHECKLIST)('%i %s', async (_row, id) => {
     expect(SETTINGS.some((setting) => setting.id === id)).toBe(true);
-    const entry = SETTING_PLACES[id] ?? `/you>setting-row-${id}`;
-    const place = placeOf('/you', entry);
+    const setting = SETTINGS.find((candidate) => candidate.id === id);
+    if (setting === undefined) throw new Error(`no setting ${id}`);
+    const page = pathOf(settingHref(setting));
+    const place = placeOf(page, SETTING_PLACES[id] ?? `${page}>setting-row-${id}`);
     expect([place.id, (await idsOn(place.view)).has(place.id)]).toEqual([place.id, true]);
   }, 20_000);
 });

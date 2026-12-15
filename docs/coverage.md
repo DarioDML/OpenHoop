@@ -2,7 +2,7 @@
 
 Every data point, screen and setting of the app, where it was before the navigation was rebuilt in November 2026 and where it is now. Every row must stay reachable. The "Done" column names the pull request that moved the row. `apps/mobile/__tests__/coverage.test.tsx` renders every page in this list with demo data, checks each row and each "also shown" summary, each old route and each setting, and walks the taps. A change that moves or adds a value changes this list too.
 
-Taps are counted from Today with the default Home layout. "Old places" lists every place the data point is shown before the redesign.
+Taps are counted from Today with the default Home layout. "Old places" lists every place the data point is shown before the redesign. Pages of the You menu are two taps away (avatar, row); pages opened from them are three.
 
 ## 1. Data points
 
@@ -67,8 +67,8 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 57 | Training | Brisk minutes (cadence 100+ and 130+ steps a minute) | `/steps`: Two stat tiles (today) | Training › Steps `/training/steps` |  |  | ✓ #146 |
 | 58 | Training | Calories (estimate) | `/`: Dashboard tile (optional), opens Load (selected day)<br>`/load`: Tile and compact card (selected day)<br>`/activity/details`: Tile (one activity)<br>`/activity/live`: Number (this session)<br>`/health/report`: Energy section (30 / 90 days / custom) | Training › Calories `/training/calories` | Training `/training`, Training › Activity `/activity/details`, Health › Report `/health/report` | Resting, active and active-time tiles exist in code but are never rendered. | ✓ #146 |
 | 59 | Training | Active minutes (moderate or harder) | `/health/pillar`: Stat tile against 150 to 300 minutes (last 7 days)<br>`/health/body-age`: Contributor chip "Moderate or harder" (last 28 days) | Training `/training` | Health › Body age & healthspan `/health/body-age` |  | ✓ #146 |
-| 60 | Training | Time worn | `/`: Dashboard tile (optional), no destination (selected day)<br>`/profile`: Lifetime tile "Hours worn" (all stored days) | Band `/band` | Today `/` | Dead end. | ✓ #142 |
-| 61 | Training | Wear streak | `/`: Header chip, not tappable (consecutive worn days)<br>`/profile`: Streak "Days with data" (up to today) | You `/you` | Today `/` |  | ✓ #143 |
+| 60 | Training | Time worn | `/`: Dashboard tile (optional), no destination (selected day)<br>`/profile`: Lifetime tile "Hours worn" (all stored days) | Band › Readings `/band/readings` | Today `/` | Dead end. | ✓ #142 |
+| 61 | Training | Wear streak | `/`: Header chip, not tappable (consecutive worn days)<br>`/profile`: Streak "Days with data" (up to today) | You › Progress `/you/progress` | Today `/` |  | ✓ #143 |
 | 62 | Training | Weekly plan (goals and progress) | `/`: Card "This week" (current week)<br>`/plan`: Header, goal rows, "What's left" (current week)<br>`/plan/setup`: Target steppers<br>`/plan/weekly-report`: Tile "Plan N/M goals hit" (current week)<br>`/strength/trends`: Weekly goal number and bar (current week)<br>`notification`: "Goal reached", opens the plan (current week) | Today › Week review `/week` | Today `/` | Five names: This week, Weekly plan, Weekly overview, Weekly report, Week N. | ✓ #149 |
 | 63 | Training | Weekly report (verdict, scatter charts, changes) | `/plan/weekly-report`: Headline, two scatter charts, tiles, change rows, share image (7 days vs the 7 before) | Today › Week review `/week` |  |  | ✓ #149 |
 | 64 | Training | Monthly report (five pages, best day, next focus) | `/plan/monthly-report`: Five pages with tiles and charts, share image (30 days vs the 30 before) | Today › Week review `/week` |  | Reachable from the Weekly plan screen only. | ✓ #149 |
@@ -81,12 +81,12 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 71 | Strength | Heart rate in a strength session | `/strength/summary`: Tiles average and highest (10 s average) (one session)<br>`/strength/live`: Number (live) | Training › Strength `/strength` |  |  | ✓ #146 |
 | 72 | Strength | Saved workouts (templates) | `/strength`: List, 3 then all (all saved)<br>`/strength/builder`: Editor with exercises and sets | Training › Strength `/strength` |  |  | ✓ #146 |
 | 73 | Fitness & longevity | VO₂ max (estimate) | `/health`: Tile with level (latest)<br>`/health/vo2max`: Number, class, level scale, line chart, inputs (latest; 90 days)<br>`/health/body-age`: Contributor chip; fitness-age inputs (latest)<br>`/health/pillar`: Fitness row and card (latest)<br>`/health/metrics`: List row (latest) | Health › VO₂ max `/health/vo2max` | Health `/health`, Health › Body age & healthspan `/health/body-age` |  | ✓ #148 |
-| 74 | Fitness & longevity | Body age (fitness age, phenotypic age, trail, change between blood tests) | `/health`: Tile with source and gap (latest)<br>`/health/body-age`: Headline number, direction pill, trail of weekly body age, change between blood tests, two ages, method cards (12 weeks; latest; 90 days for blood markers)<br>`/profile`: Tile (current)<br>`/health/metrics`: List row (latest) | Health › Body age & healthspan `/health/body-age` | Health `/health`, You `/you` |  | ✓ #148 |
+| 74 | Fitness & longevity | Body age (fitness age, phenotypic age, trail, change between blood tests) | `/health`: Tile with source and gap (latest)<br>`/health/body-age`: Headline number, direction pill, trail of weekly body age, change between blood tests, two ages, method cards (12 weeks; latest; 90 days for blood markers)<br>`/profile`: Tile (current)<br>`/health/metrics`: List row (latest) | Health › Body age & healthspan `/health/body-age` | Health `/health`, You › Progress `/you/progress` |  | ✓ #148 |
 | 75 | Fitness & longevity | Body-age contributors (9) | `/health/body-age`: Chips with value and tone (last 28 days)<br>`/health/pillar`: Gauge, compare card, advice (last 4 weeks) | Health › Body age & healthspan `/health/body-age` |  | Detail hides in a mode of the Pillars route. | ✓ #148 |
 | 76 | Fitness & longevity | Healthspan pillars (Sleep, Recovery, Activity, Fitness) | `/health/pillar`: Four rows; tiles and cards per pillar after one more tap (last 7 days) | Health › Body age & healthspan `/health/body-age` |  | Three pillar details link nowhere. "Recovery" pillar is not Readiness. | ✓ #148 |
-| 77 | Body | Weight | `/health`: Tile "Body" (latest entry)<br>`/health/body-composition`: Tile, line chart, change, entries list (30 / 90 / 180 / 365 days)<br>`/profile`: Body row, a separate single value<br>`/health/report`: Body section (30 / 90 days / custom)<br>`/health/metrics`: List row, always kg (profile value) | Health › Body `/health/body-composition` | Health `/health`, You `/you`, Health › Report `/health/report` | Two stores: profile weight and the body log. | ✓ #148, #138 |
+| 77 | Body | Weight | `/health`: Tile "Body" (latest entry)<br>`/health/body-composition`: Tile, line chart, change, entries list (30 / 90 / 180 / 365 days)<br>`/profile`: Body row, a separate single value<br>`/health/report`: Body section (30 / 90 days / custom)<br>`/health/metrics`: List row, always kg (profile value) | Health › Body `/health/body-composition` | Health `/health`, You › Edit profile `/you/edit`, Health › Report `/health/report` | Two stores: profile weight and the body log. | ✓ #148, #138 |
 | 78 | Body | Body fat, lean mass, BMI, weight goal | `/health/body-composition`: Stat tiles, change text, goal row (latest; selected range)<br>`/health/body-age`: Contributor chip "Lean body mass" (latest measurement)<br>`/health/report`: Body section "Body fat" (30 / 90 days / custom) | Health › Body `/health/body-composition` | Health › Body age & healthspan `/health/body-age`, Health › Report `/health/report` |  | ✓ #148 |
-| 79 | Body | Profile body data (height, sex, birth date, max and resting heart rate, zones) | `/profile`: Eight rows that open the edit form<br>`/profile/edit`: Form; observed max heart rate; zone table | You › Edit profile `/you/edit` | You `/you` | Also asked during onboarding. | ✓ #143 |
+| 79 | Body | Profile body data (height, sex, birth date, max and resting heart rate, zones) | `/profile`: Eight rows that open the edit form<br>`/profile/edit`: Form; observed max heart rate; zone table | You › Edit profile `/you/edit` |  | Also asked during onboarding. The You page holds one profile row that opens this form. | ✓ #143 |
 | 80 | Labs | Lab markers (latest value, range status) | `/health`: Tile "N/M in range" (latest per marker)<br>`/health/labs`: Three-segment gauge, marker rows (latest per marker)<br>`/health/body-age`: Nine phenotypic input rows (last 90 days)<br>`/health/report`: Lab values section (latest in or near the period)<br>`/health/metrics`: Row that always reads "No data" | Health › Labs `/health/labs` | Health `/health`, Health › Body age & healthspan `/health/body-age`, Health › Report `/health/report` | Four names: Labs, Lab results, Lab values, Biomarker. | ✓ #148 |
 | 81 | Labs | One marker (history, range, linked behaviours) | `/health/biomarker`: Number with chip, range bar, line chart, linked behaviours, results (all results) | Health › Labs › marker `/health/biomarker` | Health › Labs `/health/labs` |  | ✓ #148 |
 | 82 | Labs | Add lab results (manual, PDF or photo, CSV) | `/health/labs-upload`: Chooser and form<br>`/health/labs-import`: Review list before saving | Health › Labs `/health/labs` |  | Import sits 4 taps deep through the Health tab. | ✓ #148 |
@@ -95,18 +95,18 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 85 | Cycle | Pregnancy (week, nightly trends) | `/health/pregnancy`: Hero, two tiles, three line charts, switches (today; 30 / 90 days) | Health › Cycle `/health/cycle` |  | One button on Cycle is the only way in. | ✓ #148 |
 | 86 | Journal | Journal answers (daily behaviours) | `/journal`: Question rows with No / Yes and amounts (today, yesterday or a chosen day)<br>`/journal/trends`: Streak, this month, best; calendar; bars per week; strips per behaviour (all history; 4 weeks; 30 days)<br>`/home/evening-review`: Rows "From your journal" (today)<br>`/plan/monthly-report`: "Best day" answers (30 days)<br>`/health/biomarker`: Linked behaviours before each result (30 days before each result) | Readiness › Journal & impacts `/journal` | Today `/` | Linked from Health, More and the + sheet. | ✓ #147 |
 | 87 | Journal | Journal notes (typed or by voice) | `/journal`: Cards for the day (selected day)<br>`/journal/log`: Voice input, detected behaviours, all notes with search (all notes)<br>`/journal/insights`: Recent notes (latest) | Readiness › Journal & impacts `/journal` |  |  | ✓ #147 |
-| 88 | Band | Battery level | `/`: Header chip with % and glyph, not tappable (now)<br>`/action-center`: Status strip (now)<br>`/more`: Device row subtitle (now)<br>`/settings/device`: Hero tile and Status row, twice on one screen (last read)<br>`/settings/battery-pack`: Row "Band battery" (current) | Band `/band` | Today `/` | Named Battery, Band battery, Charge. | ✓ #142 |
-| 89 | Band | Charging state | `/settings/device`: Row under "Band status" (last sync)<br>`/settings/battery-pack`: Text "charging the band" (last report)<br>`/`: Device-state card when charging (now) | Band `/band` |  |  | ✓ #142 |
-| 90 | Band | Battery health | `/settings/device`: Tile that always reads "Not reported" | Band `/band` |  | Was permanently empty; now the band's own health figure, full charge and charge cycles. | ✓ #142 |
-| 91 | Band | Connection state | `/`: Dot in the header chip; device-state card when not connected (live)<br>`/action-center`: Dot in the status strip (live)<br>`/settings/device`: Chip and row (live)<br>`/health/vitals`: Band status card (now)<br>`/activity/start`: Chip (live)<br>`/settings/developer`: Row under "Current state" (live) | Band `/band` | Today `/` |  | ✓ #142 |
-| 92 | Band | Last sync and unsynced backlog | `/`: Line under the hero; sync banner while syncing (now)<br>`/action-center`: Status strip (now)<br>`/load`: Note "So far today · synced HH:MM" (today)<br>`widget`: Line "Synced … ago" (now)<br>`/settings/device`: Rows "Last sync" and "Backlog"<br>`/settings/safety-lock`: Text with unsynced pages (current) | Band `/band` | Today `/` |  | ✓ #142 |
-| 93 | Band | Model, serial, firmware, signal-processing version | `/more`: Device row subtitle (model)<br>`/settings/device`: Hero text and rows; firmware twice (current)<br>`/settings/band-config`: Header text (current)<br>`/settings/developer`: Versions list<br>`/profile`: Text "Band {model}" | Band `/band` |  |  | ✓ #142 |
-| 94 | Band | Wear state (on wrist, since) | `/settings/device`: Row under "Band status" (last sync) | Band `/band` |  |  | ✓ #142 |
-| 95 | Band | Restarts (count, last, reason) | `/settings/device`: Rows under "Band info" | Band › Diagnostics `/band/diagnostics` | Band `/band` |  | ✓ #142 |
-| 96 | Band | Lock state (history released or not) | `/settings/device`: Row and warning card (current)<br>`/settings/band-config`: Row (current)<br>`/settings/developer`: Row under "Current state" | Band `/band` |  |  | ✓ #142 |
-| 97 | Band | Signal strength (RSSI) | `/onboarding/pair`: Strong / medium / weak with dBm, during pairing only (while scanning) | Band `/band` |  | Not shown after pairing. | ✓ #142 |
+| 88 | Band | Battery level | `/`: Header chip with % and glyph, not tappable (now)<br>`/action-center`: Status strip (now)<br>`/more`: Device row subtitle (now)<br>`/settings/device`: Hero tile and Status row, twice on one screen (last read)<br>`/settings/battery-pack`: Row "Band battery" (current) | Band › Readings `/band/readings` | Today `/` | Named Battery, Band battery, Charge. | ✓ #142 |
+| 89 | Band | Charging state | `/settings/device`: Row under "Band status" (last sync)<br>`/settings/battery-pack`: Text "charging the band" (last report)<br>`/`: Device-state card when charging (now) | Band › Readings `/band/readings` |  |  | ✓ #142 |
+| 90 | Band | Battery health | `/settings/device`: Tile that always reads "Not reported" | Band › Readings `/band/readings` |  | Was permanently empty; now the band's own health figure, full charge and charge cycles. | ✓ #142 |
+| 91 | Band | Connection state | `/`: Dot in the header chip; device-state card when not connected (live)<br>`/action-center`: Dot in the status strip (live)<br>`/settings/device`: Chip and row (live)<br>`/health/vitals`: Band status card (now)<br>`/activity/start`: Chip (live)<br>`/settings/developer`: Row under "Current state" (live) | Band › Readings `/band/readings` | Today `/` |  | ✓ #142 |
+| 92 | Band | Last sync and unsynced backlog | `/`: Line under the hero; sync banner while syncing (now)<br>`/action-center`: Status strip (now)<br>`/load`: Note "So far today · synced HH:MM" (today)<br>`widget`: Line "Synced … ago" (now)<br>`/settings/device`: Rows "Last sync" and "Backlog"<br>`/settings/safety-lock`: Text with unsynced pages (current) | Band › Readings `/band/readings` | Today `/` |  | ✓ #142 |
+| 93 | Band | Model, serial, firmware, signal-processing version | `/more`: Device row subtitle (model)<br>`/settings/device`: Hero text and rows; firmware twice (current)<br>`/settings/band-config`: Header text (current)<br>`/settings/developer`: Versions list<br>`/profile`: Text "Band {model}" | Band `/band` |  | Firmware shows again on Band › Readings. | ✓ #142 |
+| 94 | Band | Wear state (on wrist, since) | `/settings/device`: Row under "Band status" (last sync) | Band › Readings `/band/readings` |  |  | ✓ #142 |
+| 95 | Band | Restarts (count, last, reason) | `/settings/device`: Rows under "Band info" | Band › Diagnostics `/band/diagnostics` | Band › Readings `/band/readings` |  | ✓ #142 |
+| 96 | Band | Lock state (history released or not) | `/settings/device`: Row and warning card (current)<br>`/settings/band-config`: Row (current)<br>`/settings/developer`: Row under "Current state" | Band › Readings `/band/readings` |  |  | ✓ #142 |
+| 97 | Band | Signal strength (RSSI) | `/onboarding/pair`: Strong / medium / weak with dBm, during pairing only (while scanning) | Band › Readings `/band/readings` |  | Not shown after pairing. | ✓ #142 |
 | 98 | Band | Battery pack (charge, serial, firmware, charges per week) | `/settings/battery-pack`: Ring, rows, bar chart; "Pack cycles" always empty (last report; 30 days per week) | Band › Battery pack `/band/battery-pack` | Band `/band` |  | ✓ #142 |
-| 99 | Band | Band configuration (16 flags, 7 settings, snapshots) | `/settings/band-config`: List rows with chips, snapshots list (last read) | Band › Configuration `/band/configuration` | Band `/band` |  | ✓ #142 |
+| 99 | Band | Band configuration (16 flags, 7 settings, snapshots) | `/settings/band-config`: List rows with chips, snapshots list (last read) | Band › Configuration `/band/configuration` | You › Developer `/you/developer` | The row to open it is on Developer; Band keeps the calmer page. | ✓ #142 |
 | 100 | Band | Heart-rate broadcast, wear location, high-rate motion | `/settings/device`: Toggle rows and a sheet (current) | Band `/band` |  |  | ✓ #142 |
 | 101 | Band | Find band and test haptics | `/settings/device`: Buttons | Band `/band` |  |  | ✓ #142 |
 | 102 | Raw data | Raw optical (PPG) channels | `/settings/developer`: Line traces after switching the stream on, 10-minute cap (live) | Band › Raw data `/band/raw` |  | 3 taps, a tab and a toggle from Home. | ✓ #142 |
@@ -114,19 +114,19 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 104 | Raw data | Bluetooth packet log and saved raw sessions | `/settings/developer`: Last 40 packets, recording count, session list with export (live; stored) | Band › Raw data `/band/raw` |  |  | ✓ #142 |
 | 105 | Raw data | Algorithm and data-format versions | `/settings/developer`: Lists | Band › Diagnostics `/band/diagnostics` |  |  | ✓ #142 |
 | 106 | Raw data | Self-test (phone database and pipeline) | `/settings/selftest`: Check list with results (on demand) | Band › Diagnostics `/band/diagnostics` |  | Tests the phone, not the band. | ✓ #142 |
-| 107 | Raw data | System states gallery (11 example cards) | `/settings/states`: Example cards with placeholder numbers | Band › Diagnostics `/band/diagnostics` |  |  | ✓ #142 |
-| 108 | Raw data | Phone storage (database size, raw record count) | `/settings/privacy`: Two number tiles (current) | You › Import, export, donate `/you/data` | You › Settings list `/you` |  | ✓ #143, #153 |
+| 107 | Raw data | System states gallery (11 example cards) | `/settings/states`: Example cards with placeholder numbers | Band › System states `/band/states` |  |  | ✓ #142 |
+| 108 | Raw data | Phone storage (database size, raw record count) | `/settings/privacy`: Two number tiles (current) | You › Backup `/you/backup` |  |  | ✓ #143, #153 |
 | 109 | Accuracy & methods | Accuracy against the imported official export | `/settings/accuracy`: Error per metric with level chips, nights compared (all paired nights) | You › Accuracy & methods `/you/accuracy` |  |  | ✓ #143 |
 | 110 | Accuracy & methods | Calculation method per metric | `/settings/calculation`: Option cards, preview chart, mean difference, recent nights (30 / 90 days)<br>`/settings/accuracy`: List "Calculation in use" | You › Accuracy & methods `/you/accuracy` |  | Reached from Accuracy rows and the About sheet, never from Settings. | ✓ #143 |
 | 111 | Accuracy & methods | Imported official data (cycles, sleeps, workouts, journal) | `/settings/import`: Count tiles, recovery line chart, row lists (all imported; latest 60 cycles) | You › Import, export, donate `/you/data` |  | Linked from Privacy, Integrations, Accuracy and Donate. | ✓ #143 |
 | 112 | Accuracy & methods | Glossary (42 terms) and data levels A to D | `/settings/terms`: Searchable list; "How a number is made"<br>`/settings/about`: List "Levels per value" | You › Accuracy & methods `/you/accuracy` |  | The More row is named "Help". | ✓ #143, #153 |
-| 113 | Accuracy & methods | Donatable days | `/settings/donate-data`: Checklist with summary (all days with raw data) | You › Import, export, donate `/you/data` |  |  | ✓ #143 |
-| 114 | You & app | Level, badges and achievements | `/profile`: Badge and tile with points (lifetime)<br>`/profile/achievements`: Badge list with filter (lifetime) | You `/you` |  |  | ✓ #143 |
-| 115 | You & app | Lifetime totals (nights, workouts, steps, hours worn) | `/profile`: Four tiles (all stored days) | You `/you` |  |  | ✓ #143 |
+| 113 | Accuracy & methods | Donatable days | `/settings/donate-data`: Checklist with summary (all days with raw data) | You › Backup `/you/backup` |  |  | ✓ #143 |
+| 114 | You & app | Level, badges and achievements | `/profile`: Badge and tile with points (lifetime)<br>`/profile/achievements`: Badge list with filter (lifetime) | You › Progress `/you/progress` |  |  | ✓ #143 |
+| 115 | You & app | Lifetime totals (nights, workouts, steps, hours worn) | `/profile`: Four tiles (all stored days) | You › Progress `/you/progress` |  |  | ✓ #143 |
 | 116 | You & app | Notification inbox | `/`: Unread badge on the bell (last 30 days)<br>`/home/notifications`: List with filter All / Insights / Device / Goals (last 30 days) | Today › Notifications `/notifications` | Today `/` | Three notification kinds open Device settings. | ✓ #153 |
-| 117 | You & app | Widget previews and "Show values on widgets" | `/home/widgets`: Five previews with pin buttons, switch (latest day); three single widgets for band battery, Stress and steps added later | You › Settings list `/you` |  | No link leads to this screen today. | ✓ #143 |
-| 118 | You & app | Health Connect and Strava status | `/settings/integrations`: Chips, last sync and result per type<br>`/health/body-composition`: Row "Source"<br>`/activity/details`: Strava card and sheet (one activity) | You › Settings list `/you` | Training › Activity `/activity/details` |  | ✓ #143 |
-| 119 | You & app | Network state (local-only, per feature) | `/settings/privacy`: Hero and per-feature disclosure text (current)<br>`/coach/settings`: Row (current) | You › Settings list `/you` |  |  | ✓ #143 |
+| 117 | You & app | Widget previews and "Show values on widgets" | `/home/widgets`: Five previews with pin buttons, switch (latest day); three single widgets for band battery, Stress and steps added later | You › Display `/you/display` |  | No link leads to this screen today. | ✓ #143 |
+| 118 | You & app | Health Connect and Strava status | `/settings/integrations`: Chips, last sync and result per type<br>`/health/body-composition`: Row "Source"<br>`/activity/details`: Strava card and sheet (one activity) | You › Connections `/you/connections` | Training › Activity `/activity/details` |  | ✓ #143 |
+| 119 | You & app | Network state (local-only, per feature) | `/settings/privacy`: Hero and per-feature disclosure text (current)<br>`/coach/settings`: Row (current) | You › Privacy `/you/privacy` |  |  | ✓ #143 |
 | 120 | Coach | Coach conversation, check-ins, memory, history | `/`: Pill "Ask your coach…" with a Check-in chip<br>`/coach`: Metric chips, check-in cards, messages (latest day)<br>`/coach/check-in`: Banner, message, data chips (latest day; last week)<br>`/coach/memory`: Notes in 5 groups<br>`/coach/history`: Conversation list with search<br>`/coach/settings`: Key status, memory count, "What the coach sees" (last 7 days) | Coach `/coach` | Today `/` | Its settings are not in More. | ✓ #139 |
 | 121 | You & app | Set-aside values (stored values that cannot be right) | none: new with the checks | You › Set-aside values `/you/set-aside` | Training `/training`, Sleep `/sleep`, Today › Week review `/week` | Rows only show where a value is set aside. Each opens the screen that fixes it. Nothing on Today. | ✓ #192 |
 | 122 | You & app | How many nights or days have each value, week by week, and why some do not | New with the history page | You › Your history `/you/history` |  | Counts only, no values. | ✓ #195 |
@@ -135,22 +135,22 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 
 | # | Data | Source | Today | New place | Done |
 |---|---|---|---|---|---|
-| 1 | Movement per second (motion, in g) | Stored with every history sample | Feeds sleep, stress and workout detection. No chart or number anywhere. | Health › Heart rate, Day view: movement trace under the curve; Band › Raw data | ✓ #148, #142 |
+| 1 | Movement per second (motion, in g) | Stored with every history sample | Feeds sleep, stress and workout detection. No chart or number anywhere. | Health › Heart rate, Day view: movement trace under the curve; Band › Raw data, part Data | ✓ #148, #142 |
 | 2 | Skin temperature through the night | Stored with every history sample | Only the night mean and its change are shown. The Developer row says "inside every history record" without a number. | Health › Skin temperature, Day view: night curve | ✓ #148 |
-| 3 | Beat-to-beat intervals (R-R) | Stored with every history sample | Reduced to one nightly HRV number; live "Latest R-R" on Home only. | Health › HRV, Day view: through-the-night HRV, export in the number sheet (How it was made); raw intervals under "Raw data" | ✓ #148, #142 |
-| 4 | Band events with time (on / off wrist, charger, restarts) | Stored in the events table | Only the latest state is shown on Device. | Band: "Recent events" list | ✓ #142 |
-| 5 | Wear-detection details (optical near and ratio, ambient light, wear skin temperature) | Decoded by the protocol package | Referenced by no screen and no core module. | Band › Raw data | ✓ #142 |
-| 6 | Band console log lines | Stored and included in the export | Never shown in the app. | Band › Diagnostics | ✓ #142 |
+| 3 | Beat-to-beat intervals (R-R) | Stored with every history sample | Reduced to one nightly HRV number; live "Latest R-R" on Home only. | Health › HRV, Day view: through-the-night HRV, export in the number sheet (How it was made); raw intervals under Band › Raw data, part Data | ✓ #148, #142 |
+| 4 | Band events with time (on / off wrist, charger, restarts) | Stored in the events table | Only the latest state is shown on Device. | Band › Readings: "Recent events" list | ✓ #142 |
+| 5 | Wear-detection details (optical near and ratio, ambient light, wear skin temperature) | Decoded by the protocol package | Referenced by no screen and no core module. | Band › Raw data, part Data | ✓ #142 |
+| 6 | Band console log lines | Stored and included in the export | Never shown in the app. | Band › Diagnostics, part Console | ✓ #142 |
 | 7 | Average awake heart rate | Computed for each day | Used only as the reference for the heart-rate dip during sleep. | Health › Heart rate | ✓ #148 |
 | 8 | Max heart rate used for the day's Load, load dose, valid minutes | Computed for each day | Valid minutes appear in one "why" sheet; the other two nowhere. | Training › Load target, section "How today was counted" | ✓ #146 |
 | 9 | Why a workout was detected (trigger) | Stored with each detected workout | Not shown. | Training › Activity | ✓ #146 |
-| 10 | Undecodable frames per sync, band clock offset, sync page pointers | Computed during sync | Clock offset shows only as a warning flag; saved and discarded counts only during onboarding. | Band › Diagnostics | ✓ #142 |
-| 11 | Activity class, gravity vector, second temperature sensor, ECG lead channels | Decoded by the protocol package | Not stored as fields and not shown; they stay in the raw chunks. | Band › Raw data (labelled "decoded, not used yet") | ✓ #142 |
-| 12 | Signal strength after pairing | Read while scanning | Shown during onboarding only. | Band | ✓ #142 |
+| 10 | Undecodable frames per sync, band clock offset, sync page pointers | Computed during sync | Clock offset shows only as a warning flag; saved and discarded counts only during onboarding. | Band › Diagnostics, part Sync | ✓ #142 |
+| 11 | Activity class, gravity vector, second temperature sensor, ECG lead channels | Decoded by the protocol package | Not stored as fields and not shown; they stay in the raw chunks. | Band › Raw data, part Data (labelled "decoded, not used yet") | ✓ #142 |
+| 12 | Signal strength after pairing | Read while scanning | Shown during onboarding only. | Band › Readings | ✓ #142 |
 | 13 | Resting, active and active-time calorie split | Computed with the calorie estimate | The tiles exist in the card component but the only caller uses the compact form. | Training › Calories | ✓ #146 |
 | 14 | Which values stood out from the wearer's own days | Computed from the nightly and daily values against the wearer's usual nights and days | Not shown. | Today: "What stood out" card (second section, can be hidden) and its page `/stood-out`; a row in the morning brief; search | ✓ |
-| 15 | What the band reports about itself at a connection (on the wrist, charging, heart rate broadcast, signal processing version, circuit board number) | Read from the hello reply when connecting; kept until the app closes | Not decoded. | Band › Diagnostics, section "What the band says about itself" | ✓ |
-| 16 | Ambient temperature and battery cell temperature | Stored with every battery level in event 63 | Decoded, never shown. | Band › Diagnostics, section "Battery temperature" | ✓ |
+| 15 | What the band reports about itself at a connection (on the wrist, charging, heart rate broadcast, signal processing version, circuit board number) | Read from the hello reply when connecting; kept until the app closes | Not decoded. | Band › Readings, section "What the band says about itself" | ✓ |
+| 16 | Ambient temperature and battery cell temperature | Stored with every battery level in event 63 | Decoded, never shown. | Band › Readings, section "Battery temperature" | ✓ |
 
 ## 3. Screens: old route to new place
 
@@ -164,8 +164,8 @@ Old routes stay as redirects so deep links, notifications, widgets and saved lin
 | `/home/notifications` | Notifications | 1 | Today › Notifications | `/notifications` | Each notification opens the screen it is about. | ✓ #153 |
 | `/home/morning-brief` | Morning brief | 1 | Today › Brief | `/brief` | Plan items link to Sleep, Training and Journal. | ✓ #153 |
 | `/home/evening-review` | Evening review | no path | Today › Brief | `/brief` | Takes the brief slot on Today after 18:00. Gets its first inbound link. | ✓ #153 |
-| `/home/widgets` | Widgets | no path | You › Settings list | `/you` | Row "Widgets" under Home & widgets. Gets its first inbound link. | ✓ #143 |
-| `/home/customize` | Customize | 1 | You › Settings list | `/you` | Row "Home layout"; the Customize button on Today stays. | ✓ #143 |
+| `/home/widgets` | Widgets | no path | You › Display | `/you/display` | Row "Widgets" in the Widgets section. Gets its first inbound link. | ✓ #143 |
+| `/home/customize` | Customize | 1 | You › Display | `/you/display` | Row "Home layout"; the Customize button on Today stays. | ✓ #143 |
 | `/action-center` | Quick actions (sheet) | 1 | Today | `/` | Same sheet from the + in the bar. Every action also has a button in its own tab. | ✓ #139 |
 | `/sleep` | Sleep score | 1 | Sleep | `/sleep` | Day range of the Sleep tab. | ✓ #145 |
 | `/sleep/last-night` | Last night | 1 | Sleep | `/sleep` | Merged into the Day range. One timeline, one stage card. | ✓ #145 |
@@ -232,27 +232,29 @@ Old routes stay as redirects so deep links, notifications, widgets and saved lin
 | `/community` | Community tab | 1 | You | `/you` | Tab goes. "Share" rows point to the activity and the Week review; "Teams · Not built" stays as a labelled row. | ✓ #139 |
 | `/more` | More tab | 1 | You | `/you` | Replaced by You (avatar) and Band (battery chip), both in the header of every tab. | ✓ #139 |
 | `/profile` | Profile | 1 | You | `/you` | Top of the You page. | ✓ #143 |
+| `/you` | You (long page; links with `?section=`) | 1 | You | `/you` | Short menu of rows. Old section links redirect to the page that holds the section. | ✓ |
 | `/profile/edit` | Edit profile | 2 | You › Edit profile | `/you/edit` |  | ✓ #143 |
 | `/profile/achievements` | Achievements | 2 | You › Achievements | `/you/achievements` |  | ✓ #143 |
 | `/settings/device` | Device | 2 | Band | `/band` | One status list; battery, firmware and connection each appear once. | ✓ #142 |
 | `/settings/band-config` | Configuration | 3 | Band › Configuration | `/band/configuration` |  | ✓ #142 |
 | `/settings/battery-pack` | Battery pack | 3 | Band › Battery pack | `/band/battery-pack` |  | ✓ #142 |
 | `/settings/safety-lock` | Safety lock (sheet) | 3 | Band | `/band` | Sheet on Band, labelled "Not built: sends nothing". | ✓ #142 |
-| `/settings/app` | App settings | 2 | You › Settings list | `/you` | Sections General, Notifications, Home & widgets. | ✓ #143 |
-| `/settings/integrations` | Integrations | 2 | You › Settings list | `/you` | Section Connections; Health Connect switches in place. | ✓ #143 |
-| `/settings/connect-provider` | Providers | 3 | You › Settings list | `/you` | Rows with "Not built" chips in the Connections section. The extra screen goes. | ✓ #143 |
-| `/settings/strava` | Strava | 3 | You › Settings list | `/you` | Setup flow from the Strava row. | ✓ #143 |
-| `/settings/privacy` | Data & privacy | 2 | You › Settings list | `/you` | Section Privacy & data. | ✓ #143 |
-| `/settings/import` | Import | 3 | You › Import, export, donate | `/you/data` | One entry instead of four. | ✓ #143 |
+| `/settings/app` | App settings | 2 | You › Display | `/you/display` | Sections General, Today and Widgets. Notifications moved to You › Notifications `/you/notifications`. | ✓ #143 |
+| `/settings/integrations` | Integrations | 2 | You › Connections | `/you/connections` | Health Connect switches on its own page `/you/health-store`. | ✓ #143 |
+| `/settings/connect-provider` | Providers | 3 | You › Connections | `/you/connections` | Rows with "Not built" chips; the list sits on `/you/not-yet`. The extra screen goes. | ✓ #143 |
+| `/settings/strava` | Strava | 3 | You › Connections | `/you/connections` | Setup flow from the Strava row. | ✓ #143 |
+| `/settings/privacy` | Data & privacy | 2 | You › Privacy | `/you/privacy` | Local-only, network features (each on `/you/privacy/[feature]`), location, history, set-aside, delete all. | ✓ #143 |
+| `/settings/import` | Import | 3 | You › Backup › Import | `/you/data` | Import only; export has its own page `/you/export`. One entry instead of four. | ✓ #143 |
 | `/settings/accuracy` | Accuracy | 2 | You › Accuracy & methods | `/you/accuracy` |  | ✓ #143 |
 | `/settings/calculation` | Calculation | 3 | You › Accuracy & methods | `/you/accuracy` | Opens from the "Method" section of each metric and from Accuracy & methods. | ✓ #143 |
-| `/settings/donate-data` | Donate your data | 3 | You › Import, export, donate | `/you/data` |  | ✓ #143 |
-| `/settings/terms` | All terms | 2 | You › Help & glossary | `/settings/terms` | Row is named after what it opens. Search also finds terms. | ✓ #143 |
-| `/settings/about` | About OpenHoop | 2 | You › Settings list | `/you` | Section About. | ✓ #143 |
-| `/settings/support` | Support the project | 2 | You › Settings list | `/you` | Row in About; donation flow unchanged. | ✓ #143 |
-| `/settings/developer` | Developer | 3 | Band › Raw data | `/band/raw` | Streams, packets and recordings go to Band › Raw data; versions to Band › Diagnostics. | ✓ #142 |
-| `/settings/selftest` | Self-test | 4 | Band › Diagnostics | `/band/diagnostics` | Labelled "Phone self-test". | ✓ #142 |
-| `/settings/states` | System states | 4 | Band › Diagnostics | `/band/diagnostics` |  | ✓ #142 |
+| `/settings/donate-data` | Donate your data | 3 | You › Backup | `/you/backup` | Opens from the Donate row of Backup. | ✓ #143 |
+| `/you/copy` | Copy (backup hub) | 2 | You › Backup | `/you/backup` | Backup hub; make, restore and contents are its sub-pages. | ✓ |
+| `/settings/terms` | All terms | 2 | Help › Glossary | `/settings/terms` | Row is named after what it opens. Search also finds terms. | ✓ #143 |
+| `/settings/about` | About OpenHoop | 2 | Help › About | `/help/about` | Root of the About page. | ✓ #143 |
+| `/settings/support` | Support the project | 2 | Help › Support | `/help/support` | Donation flow unchanged. | ✓ #143 |
+| `/settings/developer` | Developer | 3 | You › Developer | `/you/developer` | Data source, configuration, live streams, raw data, diagnostics and system states each open from Developer. | ✓ #142 |
+| `/settings/selftest` | Self-test | 4 | Band › Diagnostics | `/band/diagnostics` | Part "selftest" (`?part=selftest`). Labelled "Phone self-test". | ✓ #142 |
+| `/settings/states` | System states | 4 | Band › System states | `/band/states` |  | ✓ #142 |
 | `/coach` | Coach | 1 | Coach | `/coach` | Round button stays beside the bar. | ✓ #139 |
 | `/coach/check-in` | Check-in | 2 | Coach | `/coach` | Unchanged. | ✓ #139 |
 | `/coach/history` | Conversations | 2 | Coach | `/coach` | Unchanged. | ✓ #139 |
@@ -276,20 +278,20 @@ Every row becomes a row in the searchable list on You, or on the Band page where
 
 | # | Setting or action | Control | Old path | New section | Done |
 |---|---|---|---|---|---|
-| 1 | Units: Metric / Imperial | segmented | More → App settings | General | ✓ #143 |
-| 2 | Theme: Dark / Light / System | segmented | More → App settings | General | ✓ #143 |
-| 3 | Language: English / Nederlands | segmented | More → App settings | General | ✓ #143 |
-| 4 | Allow notifications | toggle (OS permission) | More → App settings | Notifications | ✓ #143 |
-| 5 | How many notifications: Quiet / Standard / Everything | segmented | More → App settings | Notifications | ✓ #143 |
-| 6 | Morning digest | toggle | More → App settings | Notifications | ✓ #143 |
-| 7 | Sync problems | toggle | More → App settings | Notifications | ✓ #143 |
-| 8 | Goal hits | toggle | More → App settings | Notifications | ✓ #143 |
-| 9 | Coach check-ins | toggle | More → App settings | Notifications | ✓ #143 |
-| 10 | Quiet from | text HH:MM | More → App settings | Notifications | ✓ #143 |
-| 11 | Quiet until | text HH:MM | More → App settings | Notifications | ✓ #143 |
-| 12 | Home layout | link row | More → App settings → Home layout | Home & widgets: Widgets and "Show values on widgets" join this section. | ✓ #143 |
-| 13 | Restore previous layout | button row | More → App settings | Home & widgets: Widgets and "Show values on widgets" join this section. | ✓ #143 |
-| 14 | Data source: Demo band / Real band | segmented | More → App settings (also More → About → Developer) | General | ✓ #143 |
+| 1 | Units: Metric / Imperial | segmented | More → App settings | Display `/you/display` | ✓ #143 |
+| 2 | Theme: Dark / Light / System | segmented | More → App settings | Display `/you/display` | ✓ #143 |
+| 3 | Language: English / Nederlands | segmented | More → App settings | Display `/you/display` | ✓ #143 |
+| 4 | Allow notifications | toggle (OS permission) | More → App settings | Notifications `/you/notifications` | ✓ #143 |
+| 5 | How many notifications: Quiet / Standard / Everything | segmented | More → App settings | Notifications `/you/notifications` | ✓ #143 |
+| 6 | Morning digest | toggle | More → App settings | Notifications `/you/notifications` | ✓ #143 |
+| 7 | Sync problems | toggle | More → App settings | Notifications `/you/notifications` | ✓ #143 |
+| 8 | Goal hits | toggle | More → App settings | Notifications `/you/notifications` | ✓ #143 |
+| 9 | Coach check-ins | toggle | More → App settings | Notifications `/you/notifications` | ✓ #143 |
+| 10 | Quiet from | text HH:MM | More → App settings | Notifications `/you/notifications` | ✓ #143 |
+| 11 | Quiet until | text HH:MM | More → App settings | Notifications `/you/notifications` | ✓ #143 |
+| 12 | Home layout | link row | More → App settings → Home layout | Display `/you/display`: Widgets and "Show values on widgets" are on the same page. | ✓ #143 |
+| 13 | Restore previous layout | button row | More → App settings | Display `/you/display`: Widgets and "Show values on widgets" are on the same page. | ✓ #143 |
+| 14 | Data source: Demo band / Real band | segmented | More → App settings (also More → About → Developer) | Developer `/you/developer` | ✓ #143 |
 | 15 | Wear location | row → sheet radio (Wrist/Upper arm/Chest/Waist/Calf) | More → Device → Wear location (sheet) | Band (page): Lives on the Band page; settings search finds it and jumps there. | ✓ #142 |
 | 16 | Test haptics (Buzz) | button | More → Device | Band (page): Lives on the Band page; settings search finds it and jumps there. | ✓ #142 |
 | 17 | Find band (Find / Stop) | button | More → Device | Band (page): Lives on the Band page; settings search finds it and jumps there. | ✓ #142 |
@@ -298,39 +300,39 @@ Every row becomes a row in the searchable list on You, or on the Band page where
 | 20 | Sync now | button | More → Device | Band (page): Lives on the Band page; settings search finds it and jumps there. | ✓ #142 |
 | 21 | Pair a band | button | More → Device → Pair a band | Band (page): Lives on the Band page; settings search finds it and jumps there. | ✓ #142 |
 | 22 | Unpair band (Safety lock) | button + typed code | More → Device → Unpair band | Band (page): Lives on the Band page; settings search finds it and jumps there. | ✓ #142 |
-| 23 | Read configuration | button | More → Device → Configuration & flags | Band › Configuration | ✓ #142 |
-| 24 | 16 band feature flags (Disable PIP R26 packets; Dorset: inhibit WPT; Passive strap fit (gen 5); R22 packets, v2, v3, v4, v5, v6, v8 (7 flags); Signal 11 during sleep; Signal 12; Heart rate channel switching; IR hardware switching; HRFM visible; Wear detection bias) | per-row "Change" button + typed word CHANGE (only values 1/2) | More → Device → Configuration & flags | Band › Configuration | ✓ #142 |
-| 25 | 7 band device settings (Continuous collection mode; Raw data with ECG; RFID; Maximum collection backlog; Signal-processing wear detection; Live heart rate to 2 monitors; Live heart rate in advertising packet) | same | same | Band › Configuration | ✓ #142 |
-| 26 | Put back every changed value / Put back {value} / snapshot rows | buttons | same | Band › Configuration | ✓ #142 |
-| 27 | Share the configuration as JSON | icon button | same | Band › Configuration | ✓ #142 |
-| 28 | Local-only mode | toggle | More → Privacy | Privacy & data | ✓ #143 |
-| 29 | Retention: Raw 7 d / Raw 30 d / Keep all | segmented | More → Privacy | Privacy & data | ✓ #143 |
-| 30 | Export CSV / JSON / Full database / Everything in one zip | 4 rows | More → Privacy (zip also in Import) | Privacy & data | ✓ #143 |
-| 31 | Network feature: Coach | toggle | More → Privacy | Privacy & data | ✓ #143 |
-| 32 | Network feature: Maps | toggle | More → Privacy | Privacy & data | ✓ #143 |
-| 33 | Network feature: Read lab reports with Claude | toggle | More → Privacy | Privacy & data | ✓ #143 |
-| 34 | Network feature: Strava | toggle | More → Privacy | Privacy & data | ✓ #143 |
-| 35 | You have worn the band since (Date YYYY-MM-DD + Save) | text + button | More → Privacy | Privacy & data | ✓ #143 |
-| 36 | Delete all data | danger button + typed DELETE | More → Privacy | Privacy & data | ✓ #143 |
-| 37 | Use for: Accuracy report | toggle | More → Privacy → Import and export (or Integrations → Official app export, Accuracy → Import reference data) | Privacy & data › Import, export, donate: One entry instead of four. | ✓ #143 |
-| 38 | Use for: History before OpenHoop | toggle | same | Privacy & data › Import, export, donate: One entry instead of four. | ✓ #143 |
-| 39 | Choose export files / Import {n} days / Remove all imported data | buttons | same | Privacy & data › Import, export, donate: One entry instead of four. | ✓ #143 |
-| 40 | Export data | button | same | Privacy & data › Import, export, donate: One entry instead of four. | ✓ #143 |
-| 41 | Calculation per metric (HRV, Resting heart rate, Respiratory rate, Skin temperature, Readiness, Load): "Use this calculation" | option cards + button + confirm sheet | More → Accuracy → Calculations row | Accuracy & methods: Calculation also opens from each metric's Method section. | ✓ #143 |
-| 42 | Calculation preview range 30/90 days; Show band maker's export | segmented / toggle | same | Accuracy & methods: Calculation also opens from each metric's Method section. | ✓ #143 |
-| 43 | Share the accuracy report | icon button | More → Accuracy | Accuracy & methods: Calculation also opens from each metric's Method section. | ✓ #143 |
-| 44 | Donate your data (days checklist, consent, Donate) | checklist + button | More → Accuracy → Donate your data (or Support → Donate your data) | Privacy & data › Import, export, donate: One entry instead of four. | ✓ #143 |
-| 45 | Strava auto-share: All / By type / Manual | segmented | More → Integrations | Connections | ✓ #143 |
-| 46 | Share these types (12 pills) | pills | More → Integrations (mode By type) | Connections | ✓ #143 |
-| 47 | Health Connect write toggles: Heart rate, Resting heart rate, HRV, Sleep sessions, Sleep stages (needs Sleep sessions), Exercise sessions, SpO₂, Respiratory rate, Skin temperature, Active calories, Steps | 11 toggles | More → Integrations | Connections | ✓ #143 |
-| 48 | Health Connect read toggles: Weight, Body fat, Steps, Exercise sessions, Lean body mass, Menstruation | 6 toggles | More → Integrations | Connections | ✓ #143 |
-| 49 | Sync after each band sync; Allow access; Sync now; Manage in Health Connect | toggle + buttons | More → Integrations | Connections | ✓ #143 |
-| 50 | Strava: Client ID, Client Secret, Save app details, Connect, Remove app details, Disconnect | fields/buttons | More → Integrations → Strava | Connections | ✓ #143 |
-| 51 | Support: amount ($3/$5/$10/Other), custom amount, One-off/Monthly, Donate | pills/field/segmented/button | More → Support | About | ✓ #143 |
-| 52 | Developer: Record raw session, Delete session, Export sessions | buttons | More → About → Developer → Packets | Band › Raw data | ✓ #142 |
-| 53 | Developer: Live heart rate; PPG (green, red, IR); Accelerometer + gyro; Record streams | toggles/button | More → About → Developer → Streams | Band › Raw data | ✓ #142 |
-| 54 | Self-test: Start self-test | button | More → About → Developer → Open self-test | Band › Diagnostics | ✓ #142 |
-| 55 | Terms search | text | More → Help | Search: The settings search covers glossary terms too. | ✓ #143 |
+| 23 | Read configuration | button | More → Device → Configuration & flags | Band › Configuration `/band/configuration`, opened from Developer | ✓ #142 |
+| 24 | 16 band feature flags (Disable PIP R26 packets; Dorset: inhibit WPT; Passive strap fit (gen 5); R22 packets, v2, v3, v4, v5, v6, v8 (7 flags); Signal 11 during sleep; Signal 12; Heart rate channel switching; IR hardware switching; HRFM visible; Wear detection bias) | per-row "Change" button + typed word CHANGE (only values 1/2) | More → Device → Configuration & flags | Band › Configuration `/band/configuration`, opened from Developer | ✓ #142 |
+| 25 | 7 band device settings (Continuous collection mode; Raw data with ECG; RFID; Maximum collection backlog; Signal-processing wear detection; Live heart rate to 2 monitors; Live heart rate in advertising packet) | same | same | Band › Configuration `/band/configuration`, opened from Developer | ✓ #142 |
+| 26 | Put back every changed value / Put back {value} / snapshot rows | buttons | same | Band › Configuration `/band/configuration`, opened from Developer | ✓ #142 |
+| 27 | Share the configuration as JSON | icon button | same | Band › Configuration `/band/configuration`, opened from Developer | ✓ #142 |
+| 28 | Local-only mode | toggle | More → Privacy | Privacy `/you/privacy` | ✓ #143 |
+| 29 | Retention: Raw 7 d / Raw 30 d / Keep all | segmented | More → Privacy | Backup `/you/backup` | ✓ #143 |
+| 30 | Export CSV / JSON / Full database / Everything in one zip | 4 rows | More → Privacy (zip also in Import) | Backup `/you/backup`: rows Import and Export open `/you/data` and `/you/export` | ✓ #143 |
+| 31 | Network feature: Coach | toggle | More → Privacy | Privacy › feature `/you/privacy/[feature]` | ✓ #143 |
+| 32 | Network feature: Maps | toggle | More → Privacy | Privacy › feature `/you/privacy/[feature]` | ✓ #143 |
+| 33 | Network feature: Read lab reports with Claude | toggle | More → Privacy | Privacy › feature `/you/privacy/[feature]` | ✓ #143 |
+| 34 | Network feature: Strava | toggle | More → Privacy | Privacy › feature `/you/privacy/[feature]` | ✓ #143 |
+| 35 | You have worn the band since (Date YYYY-MM-DD + Save) | text + button | More → Privacy | Band (page): Lives on the Band page; settings search finds it and jumps there. | ✓ #143 |
+| 36 | Delete all data | danger button + typed DELETE | More → Privacy | Privacy `/you/privacy` | ✓ #143 |
+| 37 | Use for: Accuracy report | toggle | More → Privacy → Import and export (or Integrations → Official app export, Accuracy → Import reference data) | Backup › Import `/you/data` | ✓ #143 |
+| 38 | Use for: History before OpenHoop | toggle | same | Backup › Import `/you/data` | ✓ #143 |
+| 39 | Choose export files / Import {n} days / Remove all imported data | buttons | same | Backup › Import `/you/data` | ✓ #143 |
+| 40 | Export data | button | same | Backup › Export `/you/export` | ✓ #143 |
+| 41 | Calculation per metric (HRV, Resting heart rate, Respiratory rate, Skin temperature, Readiness, Load): "Use this calculation" | option cards + button + confirm sheet | More → Accuracy → Calculations row | Help › Accuracy & methods `/you/accuracy`: Calculation also opens from each metric's Method section. | ✓ #143 |
+| 42 | Calculation preview range 30/90 days; Show band maker's export | segmented / toggle | same | Help › Accuracy & methods `/you/accuracy`: Calculation also opens from each metric's Method section. | ✓ #143 |
+| 43 | Share the accuracy report | icon button | More → Accuracy | Help › Accuracy & methods `/you/accuracy`: Calculation also opens from each metric's Method section. | ✓ #143 |
+| 44 | Donate your data (days checklist, consent, Donate) | checklist + button | More → Accuracy → Donate your data (or Support → Donate your data) | Backup `/you/backup`: Donate row opens `/settings/donate-data`. | ✓ #143 |
+| 45 | Strava auto-share: All / By type / Manual | segmented | More → Integrations | Connections › Strava `/settings/strava` | ✓ #143 |
+| 46 | Share these types (12 pills) | pills | More → Integrations (mode By type) | Connections › Strava `/settings/strava` | ✓ #143 |
+| 47 | Health Connect write toggles: Heart rate, Resting heart rate, HRV, Sleep sessions, Sleep stages (needs Sleep sessions), Exercise sessions, SpO₂, Respiratory rate, Skin temperature, Active calories, Steps | 11 toggles | More → Integrations | Connections › Health Connect `/you/health-store` | ✓ #143 |
+| 48 | Health Connect read toggles: Weight, Body fat, Steps, Exercise sessions, Lean body mass, Menstruation | 6 toggles | More → Integrations | Connections › Health Connect `/you/health-store` | ✓ #143 |
+| 49 | Sync after each band sync; Allow access; Sync now; Manage in Health Connect | toggle + buttons | More → Integrations | Connections › Health Connect `/you/health-store` | ✓ #143 |
+| 50 | Strava: Client ID, Client Secret, Save app details, Connect, Remove app details, Disconnect | fields/buttons | More → Integrations → Strava | Connections › Strava `/settings/strava` | ✓ #143 |
+| 51 | Support: amount ($3/$5/$10/Other), custom amount, One-off/Monthly, Donate | pills/field/segmented/button | More → Support | Help › Support `/help/support` | ✓ #143 |
+| 52 | Developer: Record raw session, Delete session, Export sessions | buttons | More → About → Developer → Packets | Band › Raw data `/band/raw`, opened from Developer | ✓ #142 |
+| 53 | Developer: Live heart rate; PPG (green, red, IR); Accelerometer + gyro; Record streams | toggles/button | More → About → Developer → Streams | Band › Raw data `/band/raw`, opened from Developer | ✓ #142 |
+| 54 | Self-test: Start self-test | button | More → About → Developer → Open self-test | Band › Diagnostics `/band/diagnostics`, part Self-test | ✓ #142 |
+| 55 | Terms search | text | More → Help | Help › Glossary `/settings/terms`: The settings search covers glossary terms too. | ✓ #143 |
 | 56 | Name | text | More → Profile → Edit profile | Profile: Edit profile flow. | ✓ #143 |
 | 57 | Sex: Female / Male / Other | segmented | More → Profile → Edit profile | Profile: Edit profile flow. | ✓ #143 |
 | 58 | Goals (9 pills) | multi pills | More → Profile → Edit profile | Profile: Edit profile flow. | ✓ #143 |
@@ -341,7 +343,7 @@ Every row becomes a row in the searchable list on You, or on the Band page where
 | 63 | Max HR | number | same | Profile: Edit profile flow. | ✓ #143 |
 | 64 | Resting HR | number | same | Profile: Edit profile flow. | ✓ #143 |
 | 65 | Heart-rate zones: Auto from data / Custom + 5 zone floors | segmented + numbers | same | Profile: Edit profile flow. | ✓ #143 |
-| 66 | Achievements filter All/Unlocked/Locked | segmented | More → Profile → Achievements | You › Achievements | ✓ #143 |
+| 66 | Achievements filter All/Unlocked/Locked | segmented | More → Profile → Achievements | You › Progress › Achievements `/you/achievements` | ✓ #143 |
 | 67 | Coach (enable) | toggle | Coach FAB → settings icon (More-independent) | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 68 | Coach source: On-device model (disabled) / Your own API key | radio | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 69 | API key: Paste your key / Save key / Remove key | secure field/buttons | Coach settings | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
@@ -354,4 +356,4 @@ Every row becomes a row in the searchable list on You, or on the Band page where
 | 76 | Show check-ins; Reply (sick/tired/travelling/not now); Dismiss | toggle/buttons | Coach → Check-in | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 77 | Conversations: search, delete, new | search/icon | Coach → History | Coach: Also reachable from the Coach screen. Duplicate memory and check-in switches merge. | ✓ #143 |
 | 78 | Onboarding-only: Name, Units, Height, Weight, Birth date, Sex, Max HR, Goals, Notifications, Health Connect, Location permission, Official-app mode (Use OpenHoop only / Switch now and then), worn-since date at pairing, Wear location (Wrist/Upper arm/Garment) | various | /onboarding/* (Device → Pair a band reaches pair → official-app only) | Profile, Privacy & data, Band: Location permission and official-app mode become rows; the rest already exist. | ✓ #143 |
-| 79 | Stealth mode: hide Readiness / Sleep score / Load / Stress | settings page, quick settings tile, app shortcut, iPhone quick action | new | Settings → Stealth mode | new |
+| 79 | Stealth mode: hide Readiness / Sleep score / Load / Stress | settings page, quick settings tile, app shortcut, iPhone quick action | new | Display › Stealth mode `/settings/stealth` | new |

@@ -517,7 +517,7 @@ export function SleepTonightCard({ days, index }: Omit<DayProps, 'day'>): ReactE
       </Pressable>
       <View style={{ width: 1, backgroundColor: colors.border, marginVertical: spacing.md }} />
       <Pressable accessibilityRole="button" accessibilityLabel={bed === null ? t('sleepDay.alarm') : t('alarm.save')} onPress={() => router.push(alarmHref)} testID="planner-set-alarm" style={half}>
-        <AppText variant="label" muted numberOfLines={1}>
+        <AppText variant="label" muted numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {t('sleepDay.alarm')}
         </AppText>
         <Num size={28} testID="planner-alarm-time">

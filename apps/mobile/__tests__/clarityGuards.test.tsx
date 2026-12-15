@@ -24,6 +24,7 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
+jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 import HomeScreen from '@/app/(tabs)/index';
@@ -32,7 +33,14 @@ import SleepScreen from '@/app/(tabs)/sleep';
 import TrainingScreen from '@/app/(tabs)/training';
 import VitalScreen from '@/app/health/vital/[vital]';
 import ReadinessScreen from '@/app/readiness';
+import YouBackupScreen from '@/app/you/backup';
+import YouConnectionsScreen from '@/app/you/connections';
+import YouDisplayScreen from '@/app/you/display';
+import YouEditScreen from '@/app/you/edit';
 import YouScreen from '@/app/you/index';
+import YouNotificationsScreen from '@/app/you/notifications';
+import YouPrivacyScreen from '@/app/you/privacy';
+import YouProgressScreen from '@/app/you/progress';
 import HelpScreen from '@/app/help/index';
 import ReportScreen from '@/app/help/report';
 import StoodOutScreen from '@/app/stood-out';
@@ -265,7 +273,7 @@ const JARGON: readonly RegExp[] = [
 ];
 
 /** Keys where method words belong: how a number is made, the number sheet, accuracy, developer tools, exports, reports and search words that keep old names findable. */
-const METHOD_KEYS = /^(metricDetail\.method|calc\.|made\.|detail\.|term\.|accuracy|dev\.|bandPage\.(raw|diag)|device\.flags|export|vital\.export|report|healthReport|health\.report|settings\.calculation|calculation|level\.|find\.kw|set\.kw|stage\.note|hc\.type|explain\.method|health\.bodyAge\.pheno|stress\.method|coach\.prompt)/;
+const METHOD_KEYS = /^(metricDetail\.method|calc\.|made\.|detail\.|term\.|accuracy|dev\.|bandPage\.(raw|diag)|device\.flags|export|vital\.export|report|healthReport|health\.report|settings\.calculation|calculation|level\.|find\.kw|set\.kw|youHelp\.kw|stage\.note|hc\.type|explain\.method|health\.bodyAge\.pheno|stress\.method|coach\.prompt)/;
 
 describe('everyday words', () => {
   it.each(['en', 'nl'] as const)('keeps method words out of everyday %s texts', (language) => {
@@ -339,6 +347,13 @@ const SCREENS: readonly (readonly [string, ComponentType, Record<string, string>
   ['Readiness', ReadinessScreen, {}],
   ['HRV', VitalScreen, { vital: 'hrv' }],
   ['You', YouScreen, {}],
+  ['Your progress', YouProgressScreen, {}],
+  ['Edit profile', YouEditScreen, {}],
+  ['Display', YouDisplayScreen, {}],
+  ['Notifications', YouNotificationsScreen, {}],
+  ['Connections', YouConnectionsScreen, {}],
+  ['Privacy', YouPrivacyScreen, {}],
+  ['Backup', YouBackupScreen, {}],
   ['What stood out', StoodOutScreen, {}],
   ['Help', HelpScreen, {}],
   ['Report a problem', ReportScreen, {}],
