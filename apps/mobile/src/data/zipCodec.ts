@@ -11,8 +11,9 @@ export interface ZipCodecModule {
 const CRC_BYTES = 4;
 /** An empty final block with fixed codes: closes a stream of sync-flushed segments, as it ends an empty one. */
 const FINAL_BLOCK = new Uint8Array([0x03, 0x00]);
-const PROBE_BYTES = 200_000;
-const PROBE_CUT = 70_001;
+/** Half noise, so each push deflates to more than the 64 KB native output buffer and its refill loop runs. */
+const PROBE_BYTES = 400_000;
+const PROBE_CUT = 150_001;
 
 function asBytes(value: unknown): Uint8Array | null {
   if (value instanceof Uint8Array) return value;
@@ -60,7 +61,7 @@ function probe(): Uint8Array {
   let state = 0x2545f491;
   for (let i = 0; i < raw.length; i++) {
     state = (Math.imul(state, 1103515245) + 12345) >>> 0;
-    raw[i] = i % 5 === 0 ? state >>> 24 : 0x30 + (i % 10);
+    raw[i] = i % 2 === 0 ? state >>> 24 : 0x30 + (i % 10);
   }
   return raw;
 }

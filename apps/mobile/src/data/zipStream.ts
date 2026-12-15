@@ -186,7 +186,8 @@ export function zipStream(write: WriteBytes, modified: Date = new Date(), deflat
       await localHeader(newEntry(name, STORED, first.crc, first.size, first.size));
       const second = await readAll(open, emit, outside === null);
       const after = outside === null ? second : await checksum?.();
-      if (after?.crc !== first.crc || second.size !== first.size) throw new Error(`${name} changed while it was being zipped`);
+      if (after === null || after === undefined) throw new Error(`${name} could not be checked after it was zipped`);
+      if (after.crc !== first.crc || second.size !== first.size) throw new Error(`${name} changed while it was being zipped`);
     },
 
     async finish() {
