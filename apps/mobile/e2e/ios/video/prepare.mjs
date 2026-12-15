@@ -25,12 +25,12 @@ const STILLS = [
   { name: 'd09-readiness', clip: 'd09-1-today', at: 62 },
   { name: 'd365-strength', clip: 'd365-5-strength', at: 72.8 },
   { name: 'd365-strength-live', clip: 'd365-5-strength', at: 100 },
-  { name: 'd365-you', clip: 'd365-8-you', at: 61.8 },
-  { name: 'd365-privacy', clip: 'd365-8-you', at: 64.5 },
-  { name: 'story-1', clip: 'd365-7-looking-back', at: 61.5 },
-  { name: 'story-2', clip: 'd365-7-looking-back', at: 64.5 },
-  { name: 'story-3', clip: 'd365-7-looking-back', at: 68 },
-  { name: 'story-4', clip: 'd365-7-looking-back', at: 71.5 },
+  { name: 'd365-you', clip: 'd365-8-you', at: 81.8 },
+  { name: 'd365-privacy', clip: 'd365-8-you', at: 84 },
+  { name: 'story-1', clip: 'd365-7-looking-back', at: 45 },
+  { name: 'story-2', clip: 'd365-7-looking-back', at: 48 },
+  { name: 'story-3', clip: 'd365-7-looking-back', at: 51 },
+  { name: 'story-4', clip: 'd365-7-looking-back', at: 54 },
 ];
 
 /** @type {Shot[]} */
@@ -46,10 +46,10 @@ const SHOTS = [
 const SCROLLS = [
   { name: 'd09-hrv', clip: 'd09-2-hrv', at: [55.2, 60.5], tabBar: false },
   { name: 'd36-hrv', clip: 'd36-1-hrv', at: [54.6, 60, 64.6, 72], tabBar: false },
-  { name: 'd365-today', clip: 'd365-1-today', at: [31.5, 36], tabBar: true },
-  { name: 'd365-sleep', clip: 'd365-3-sleep', at: [56.5, 60.5], tabBar: true },
+  { name: 'd365-today', clip: 'd365-1-today', at: [95.5, 100], tabBar: true },
+  { name: 'd365-sleep', clip: 'd365-3-sleep', at: [116.5, 120.5], tabBar: true },
   { name: 'd365-strength-logged', clip: 'd365-5-strength', at: [124, 130], tabBar: false },
-  { name: 'd365-stood-out', clip: 'd365-6-stood-out', at: [72, 76.5], tabBar: false },
+  { name: 'd365-stood-out', clip: 'd365-6-stood-out', at: [47, 51], tabBar: false },
 ];
 
 /** @param {string[]} args @param {string} cwd @returns {Buffer} */
