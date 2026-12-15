@@ -26,14 +26,14 @@ import { heightIn, heightToCm, heightUnit, useUnits, weightIn, weightToKg, weigh
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Pill } from '@/ui/Chip';
-import { Field, Segmented } from '@/ui/controls';
+import { Button, Field, Segmented } from '@/ui/controls';
 import { CapHeader } from '@/ui/ListGroup';
 import { measureLimits } from '@/ui/manage/validation';
 import { MetricName } from '@/ui/explain/MetricName';
 import { Num } from '@/ui/Num';
 import { Screen } from '@/ui/Screen';
 import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
-import { IconButton, TopBar } from '@/ui/TopBar';
+import { TopBar } from '@/ui/TopBar';
 
 type SaveState = 'idle' | 'saved' | 'invalid' | 'zonesInvalid';
 type SexChoice = Sex | 'unset';
@@ -205,10 +205,29 @@ export default function EditProfileScreen() {
     <Screen
       tint="community"
       testID="edit-profile"
-      header={<TopBar title={t('profile.edit')} right={<IconButton icon="check" label={t('common.save')} onPress={() => void save()} testID="profile-save" />} />}>
+      header={<TopBar title={t('profile.edit')} right={<Button label={t('common.save')} variant="soft" compact onPress={() => void save()} testID="profile-save" />} />}>
       <CapHeader title={t('profile.about')} />
       <Card style={{ gap: spacing.lg }}>
         <Field label={t('profile.name')} value={name} onChangeText={touch(setName)} maxLength={40} testID="profile-name-input" />
+        <View style={{ gap: spacing.sm }}>
+          <AppText variant="label" muted>
+            {t('profile.birthDate')}
+          </AppText>
+          <View style={{ flexDirection: 'row', gap: spacing.md }}>
+            <View style={{ flex: 1 }}>
+              <Field label={t('profile.birth.day')} value={birthDay} onChangeText={touch(setBirthDay)} keyboardType="number-pad" maxLength={2} testID="profile-birth-day" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Field label={t('profile.birth.month')} value={birthMonth} onChangeText={touch(setBirthMonth)} keyboardType="number-pad" maxLength={2} testID="profile-birth-month" />
+            </View>
+            <View style={{ flex: 1.4 }}>
+              <Field label={t('profile.birth.year')} value={birthYear} onChangeText={touch(setBirthYear)} keyboardType="number-pad" maxLength={4} testID="profile-birth-input" />
+            </View>
+          </View>
+          <AppText variant="caption" muted>
+            {t('profile.birth.hint')}
+          </AppText>
+        </View>
         <View style={{ gap: spacing.sm }}>
           <AppText variant="label" muted>
             {t('profile.sex')}
@@ -242,22 +261,6 @@ export default function EditProfileScreen() {
         <Field label={t('profile.weight')} suffix={weightUnit(units)} value={weight} onChangeText={touch(setWeight)} keyboardType="decimal-pad" maxLength={6} hint={t('set.weightHint')} testID="profile-weight-input" />,
       )}
       <Field label={t('profile.stepsGoal')} value={stepsGoal} onChangeText={touch(setStepsGoal)} keyboardType="number-pad" maxLength={5} hint={t('profile.stepsGoalHint')} testID="profile-steps-input" />
-
-      <CapHeader title={t('profile.birthDate')} />
-      <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <View style={{ flex: 1 }}>
-          <Field label={t('profile.birth.day')} value={birthDay} onChangeText={touch(setBirthDay)} keyboardType="number-pad" maxLength={2} testID="profile-birth-day" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Field label={t('profile.birth.month')} value={birthMonth} onChangeText={touch(setBirthMonth)} keyboardType="number-pad" maxLength={2} testID="profile-birth-month" />
-        </View>
-        <View style={{ flex: 1.4 }}>
-          <Field label={t('profile.birth.year')} value={birthYear} onChangeText={touch(setBirthYear)} keyboardType="number-pad" maxLength={4} testID="profile-birth-input" />
-        </View>
-      </View>
-      <AppText variant="caption" muted>
-        {t('profile.birth.hint')}
-      </AppText>
 
       <CapHeader title={t('profile.zones.title')} />
       {pair(

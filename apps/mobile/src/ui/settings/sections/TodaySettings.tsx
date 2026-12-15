@@ -4,9 +4,9 @@ import { useAppData } from '@/data/context';
 import { isCustomLayout, previousLayoutPatch } from '@/data/layoutRestore';
 import { useT } from '@/i18n/useT';
 
-import { SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
+import type { SettingBindings, SectionKit } from '../SettingRowView';
 
-export function TodaySettings({ show }: { show: SettingFilter }) {
+export function useTodaySettings(): SectionKit {
   const { t } = useT();
   const { userData, updateUserData } = useAppData();
   const [restored, setRestored] = useState(false);
@@ -34,5 +34,5 @@ export function TodaySettings({ show }: { show: SettingFilter }) {
     },
   };
 
-  return <SettingsGroup section="today" show={show} bindings={bindings} />;
+  return { bindings };
 }

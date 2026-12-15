@@ -46,7 +46,7 @@ export default function UpdateScreen() {
   const [releaseKey] = useState(signedWithReleaseKey);
   const installed = Constants.expoConfig?.version ?? '0';
   const release = update.available === null ? null : pickUpdate([update.available], installed);
-  const openPrivacy = () => router.push({ pathname: '/you', params: { section: 'privacy' } });
+  const openPrivacy = () => router.push('/you/privacy/updates');
 
   const checkNow = async (): Promise<void> => {
     setCheck('busy');

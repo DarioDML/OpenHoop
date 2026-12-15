@@ -1,5 +1,5 @@
 import { RedirectWithParams } from '@/ui/RedirectWithParams';
 
 export default function DeveloperRedirect() {
-  return <RedirectWithParams to="/band/raw" />;
+  return <RedirectWithParams to="/you/developer" />;
 }

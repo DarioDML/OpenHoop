@@ -105,7 +105,7 @@ describe('Sleep deep dive', () => {
     await fireEvent.press(screen.getByTestId('planner-set-alarm'));
     const href = String(mockPush.mock.calls[0]?.[0]);
     expect(href).toMatch(/^\/sleep\/tonight\?section=alarm&minutes=\d+$/);
-    expect(screen.getByTestId('planner-wake')).toHaveTextContent(formatMinutes(Number(href.split('minutes=')[1])));
+    expect(screen.getByTestId('planner-wake')).toHaveTextContent(`Wake ${formatMinutes(Number(href.split('minutes=')[1]))}`);
   });
 
   it('follows the weekly plan by default once there is one', async () => {
@@ -655,10 +655,10 @@ describe('Sleep planner', () => {
   it('moves the bedtime on Today and the Sleep tab with the alarm', async () => {
     const index = days.length - 1;
     await render(withAppData(<SleepTonightCard days={days} index={index} />, 'en', { alarm: alarmView({}) }));
-    expect(screen.getByTestId('planner-wake')).toHaveTextContent('06:00');
+    expect(screen.getByTestId('planner-wake')).toHaveTextContent('Wake 06:00');
     const sixBed = String(screen.getByTestId('planner-bed').props.children);
     await render(withAppData(<SleepTonightCard days={days} index={index} />, 'en', { alarm: alarmView({ minutes: 7 * 60 }) }));
-    expect(screen.getByTestId('planner-wake')).toHaveTextContent('07:00');
+    expect(screen.getByTestId('planner-wake')).toHaveTextContent('Wake 07:00');
     expect(String(screen.getByTestId('planner-bed').props.children)).not.toEqual(sixBed);
     await render(withAppData(<TonightCard days={days} index={index} />, 'en', { alarm: alarmView({}) }));
     const todayBed = String(screen.getByTestId('tonight-bed').props.children);

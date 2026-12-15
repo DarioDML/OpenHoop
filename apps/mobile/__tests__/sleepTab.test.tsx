@@ -111,7 +111,7 @@ describe('Sleep tab, Day view', () => {
 
   it('keeps the cards in the order of the approved board', async () => {
     await show({ days, heartRateBetween: async () => nightPoints(day) });
-    const order = ['card-contributors', 'card-timeline', 'card-stages', 'card-time-in-stage', 'night-kpis', 'card-hr', 'link-need', 'card-regularity', 'card-night-vitals', 'card-planner', 'card-edit-sleep', 'sleep-coach', 'sleep-level'];
+    const order = ['card-planner', 'card-contributors', 'card-timeline', 'card-stages', 'card-time-in-stage', 'night-kpis', 'card-hr', 'link-need', 'card-regularity', 'card-night-vitals', 'card-edit-sleep', 'sleep-coach', 'sleep-level'];
     const ids: string[] = [];
     const walk = (node: ReturnType<typeof screen.getByTestId>): void => {
       const id = node.props.testID;

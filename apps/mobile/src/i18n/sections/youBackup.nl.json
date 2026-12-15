@@ -1,0 +1,23 @@
+{
+  "youBackup.lead": "Alles staat alleen op deze telefoon. Met een kopie stap je over naar een nieuwe telefoon, of begin je opnieuw na een verlies.",
+  "youBackup.restoreBody": "Vervangt wat op deze telefoon staat",
+  "youBackup.checkBody": "Kijk of je wachtwoordzin hem opent",
+  "youBackup.contents": "Wat zit er in een kopie",
+  "youBackup.contentsBody": "En wat niet, zoals sleutels en wachtwoorden",
+  "youBackup.in.title": "Data binnenhalen",
+  "youBackup.in.importBody": "Je nachten en trainingen van voor OpenHoop",
+  "youBackup.in.history": "Gebruik voor je geschiedenis",
+  "youBackup.in.historyBody": "Vult de dagen van voor OpenHoop",
+  "youBackup.in.accuracy": "Gebruik voor het nauwkeurigheidsrapport",
+  "youBackup.in.accuracyBody": "Vergelijkt onze waarden met die van hen",
+  "youBackup.out.title": "Data eruit halen",
+  "youBackup.out.exportBody": "CSV, JSON, de volledige database, of alles in één zip",
+  "youBackup.out.settings": "Alleen instellingen en band",
+  "youBackup.out.settingsBody": "Eén klein bestand voor een andere telefoon",
+  "youBackup.out.days": "Dagen voor je AI-assistent",
+  "youBackup.out.daysBody": "Een JSON-bestand dat je zelf deelt",
+  "youBackup.out.donateBody": "Ruwe banddata, om de nauwkeurigheid te verbeteren",
+  "youBackup.space.title": "Ruimte op deze telefoon",
+  "youBackup.space.body": "Wat de band stuurde, byte voor byte. Oudere records worden na een synchronisatie verwijderd. Waarden per seconde, scores en alles wat je invoerde blijven.",
+  "youBackup.export.settingsHolds": "Het instellingenbestand bevat je profiel (ook naam, geboortedatum, lengte en geslacht), doelen, indeling, wekker en bandinstellingen, en iedereen die het heeft kan het lezen. Wachtwoorden, sleutels en het serienummer van de band staan er nooit in. Wil je er een gebruiken, kies het dan op de pagina Data binnenhalen."
+}

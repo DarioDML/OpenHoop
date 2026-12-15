@@ -7,14 +7,14 @@ import { todayIsoDate } from '@/lib/dates';
 import { formatNumber, formatShortDayIn } from '@/lib/format';
 import { formatHeight, formatWeight, useUnits } from '@/lib/units';
 
-import { SettingsGroup, type SettingBindings, type SettingFilter } from '../SettingRowView';
+import type { SettingBindings, SectionKit } from '../SettingRowView';
 
 export function birthDateText(date: string, language: Language): string {
   const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1)).toLocaleDateString(language === 'nl' ? 'nl-NL' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
-export function ProfileSettings({ show, level }: { show: SettingFilter; level: LevelInfo }) {
+export function useProfileSettings(level: LevelInfo): SectionKit {
   const { t, language } = useT();
   const { userData, profile } = useAppData();
   const units = useUnits();
@@ -52,5 +52,5 @@ export function ProfileSettings({ show, level }: { show: SettingFilter; level: L
     wearLocation: { kind: 'info', value: userData.wearLocation === null ? t('device.wear.notSet') : t(`device.wear.${userData.wearLocation}`) },
   };
 
-  return <SettingsGroup section="profile" show={show} bindings={bindings} />;
+  return { bindings };
 }

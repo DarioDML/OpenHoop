@@ -1,0 +1,23 @@
+{
+  "youBackup.lead": "Everything is on this phone only. A copy lets you move to a new phone, or start again after a loss.",
+  "youBackup.restoreBody": "Replaces what is on this phone",
+  "youBackup.checkBody": "See if your passphrase opens it",
+  "youBackup.contents": "What is in a copy",
+  "youBackup.contentsBody": "And what is not, like keys and passwords",
+  "youBackup.in.title": "Bring data in",
+  "youBackup.in.importBody": "Your nights and workouts from before OpenHoop",
+  "youBackup.in.history": "Use it for your history",
+  "youBackup.in.historyBody": "Fills the days before OpenHoop",
+  "youBackup.in.accuracy": "Use it for the accuracy report",
+  "youBackup.in.accuracyBody": "Compares our values with theirs",
+  "youBackup.out.title": "Take data out",
+  "youBackup.out.exportBody": "CSV, JSON, the full database, or all in one zip",
+  "youBackup.out.settings": "Settings and band only",
+  "youBackup.out.settingsBody": "One small file for another phone",
+  "youBackup.out.days": "Days for your AI assistant",
+  "youBackup.out.daysBody": "A JSON file you share yourself",
+  "youBackup.out.donateBody": "Raw band data, to improve accuracy",
+  "youBackup.space.title": "Space on this phone",
+  "youBackup.space.body": "What the band sent, byte for byte. Older records are removed after a sync. Per-second readings, scores and everything you entered stay.",
+  "youBackup.export.settingsHolds": "The settings file holds your profile (name, date of birth, height and sex included), goals, layout, alarm and band settings, and can be read by anyone who has it. Passwords, keys and the band's serial number are never in it. To use one, choose it on the Bring data in page."
+}

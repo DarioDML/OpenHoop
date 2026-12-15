@@ -7,7 +7,7 @@ import type { Language } from '@/data/types';
 import { buildYearStory } from '@/data/lookBack/buildYearStory';
 import LookingBackScreen from '@/app/you/looking-back/index';
 import StoryScreen from '@/app/you/looking-back/story';
-import ProfileScreen from '@/app/you/index';
+import ProfileScreen from '@/app/you/progress';
 import { lookBackRow } from '@/ui/lookBack/rowState';
 import { DIAL_PALETTE, MonthDials, RUN_DIAL_PALETTE } from '@/ui/lookBack/MonthDials';
 

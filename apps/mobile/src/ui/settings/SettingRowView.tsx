@@ -9,7 +9,7 @@ import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
 import { RowStatus } from '@/ui/manage/rows';
 import { spacing, useTheme } from '@/ui/theme';
 
-import { SECTION_TITLE, SETTINGS, type SettingDescriptor, type SettingSection } from './settingsIndex';
+import { settingById, type SettingDescriptor } from './settingsIndex';
 
 export interface SegmentOption {
   value: string;
@@ -35,8 +35,6 @@ export type SettingBinding =
   | (BindingBase & { kind: 'info' });
 
 export type SettingBindings = Readonly<Partial<Record<string, SettingBinding>>>;
-
-export type SettingFilter = (setting: SettingDescriptor) => boolean;
 
 export function choice<T extends string>(
   selected: T,
@@ -171,21 +169,27 @@ export function SettingRowView({ setting, binding }: RowViewProps) {
   );
 }
 
-interface GroupProps {
-  section: SettingSection;
-  show: SettingFilter;
+export interface SectionKit {
   bindings: SettingBindings;
+  sheets?: ReactNode;
   footer?: ReactNode;
-  children?: ReactNode;
 }
 
-export function SettingsGroup({ section, show, bindings, footer, children }: GroupProps) {
-  const { t } = useT();
-  const rows = SETTINGS.filter((setting) => setting.section === section && show(setting));
+interface GroupProps {
+  ids: readonly string[];
+  bindings: SettingBindings;
+  title?: string;
+  footer?: ReactNode;
+  children?: ReactNode;
+  testID?: string;
+}
+
+export function SettingsGroup({ ids, bindings, title, footer, children, testID }: GroupProps) {
+  const rows = ids.map((id) => settingById(id)).filter((setting): setting is SettingDescriptor => setting !== undefined);
   if (rows.length === 0) return <>{children}</>;
   return (
-    <View style={{ gap: spacing.sm }} testID={`settings-section-${section}`}>
-      <CapHeader title={t(SECTION_TITLE[section])} />
+    <View style={{ gap: spacing.sm }} testID={testID}>
+      {title === undefined ? null : <CapHeader title={title} />}
       <ListGroup>
         {rows.map((setting) => (
           <SettingRowView key={setting.id} setting={setting} binding={bindings[setting.id]} />
