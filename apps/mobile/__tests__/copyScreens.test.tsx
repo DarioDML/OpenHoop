@@ -444,9 +444,20 @@ describe('sync by itself', () => {
   it('explains on iPhone that it syncs when opened, without a switch', async () => {
     jest.mocked(isIos).mockReturnValue(true);
     await render(withAppData(<AutoSyncCard />, 'en', { settings: bandSettings(), device: bandDevice(), backgroundSync: sync({ available: false, on: true }) }));
-    expect(screen.getByTestId('auto-sync-body')).toHaveTextContent(/iOS does not let it start by itself/);
+    expect(screen.getByTestId('auto-sync-body')).toHaveTextContent(/allow OpenHoop to use Bluetooth in the iPhone settings/);
     expect(screen.queryByTestId('auto-sync-toggle')).toBeNull();
     expect(screen.queryByTestId('auto-sync-battery')).toBeNull();
+  });
+
+  it('syncs by itself on an iPhone too, with a switch, no battery advice and a word about swiping the app away', async () => {
+    jest.mocked(isIos).mockReturnValue(true);
+    await render(withAppData(<AutoSyncCard />, 'en', { settings: bandSettings(), device: bandDevice(), backgroundSync: sync({ available: true, on: true }) }));
+    expect(screen.getByText('Syncs by itself')).toBeTruthy();
+    expect(screen.getByTestId('auto-sync-body')).toHaveTextContent(/about every two hours and soon after the band comes back into reach/);
+    expect(screen.getByTestId('auto-sync-body')).toHaveTextContent(/still being tested on iPhone/);
+    expect(screen.getByTestId('auto-sync-toggle')).toBeTruthy();
+    expect(screen.queryByTestId('auto-sync-battery')).toBeNull();
+    expect(screen.getByTestId('auto-sync-swipe')).toHaveTextContent('Swiping OpenHoop away in the app switcher stops this until you open the app again.');
   });
 
   function clock(unixS: number): string {

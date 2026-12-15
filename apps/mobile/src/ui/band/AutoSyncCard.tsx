@@ -189,14 +189,15 @@ export function AutoSyncCard() {
   const { backgroundSync, backgroundSyncActions, settings, device, backup } = useAppData();
   const [checks, setChecks] = useState<BandChecks | null>(null);
   const nowS = Math.floor(Date.now() / 1000);
-  const android = backgroundSync.available;
+  const available = backgroundSync.available;
+  const ios = isIos();
   const realBand = settings.dataSource === 'band' && bandPaired(device);
-  const on = android && backgroundSync.on;
+  const on = available && backgroundSync.on;
   const waiting: SkipReason | null = !on ? null : !realBand ? 'no-band' : backup.pairAgain ? 'pair-again' : null;
   const running = on && waiting === null;
 
   useEffect(() => {
-    if (!android || !realBand) return undefined;
+    if (!available || !realBand) return undefined;
     let alive = true;
     const look = (): void => {
       void backgroundSyncActions.checkBand().then(
@@ -214,25 +215,30 @@ export function AutoSyncCard() {
       alive = false;
       subscription.remove();
     };
-  }, [android, realBand, backgroundSyncActions]);
+  }, [available, realBand, backgroundSyncActions]);
 
   if (settings.dataSource !== 'band') return null;
   const lead = syncLead(backgroundSync.log, nowS);
   const next = running && backgroundSync.nextTryAt !== null && backgroundSync.nextTryAt > nowS ? backgroundSync.nextTryAt : null;
   const skip = lastLine(backgroundSync, waiting, t);
-  const body = android ? (running ? 'autoSync.body.on' : 'autoSync.body.off') : isIos() ? 'autoSync.body.ios' : 'autoSync.body.off';
+  const body = available ? (running ? (ios ? 'autoSync.body.onIos' : 'autoSync.body.on') : 'autoSync.body.off') : ios ? 'autoSync.body.ios' : 'autoSync.body.off';
   return (
     <Card style={{ gap: spacing.md }} testID="auto-sync">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
         <AppText variant="cardTitle" style={{ flex: 1, minWidth: 0 }}>
           {t(running ? 'autoSync.title.on' : 'autoSync.title.off')}
         </AppText>
-        {android ? <Toggle label={t('autoSync.switch')} value={on} onChange={(choice) => void backgroundSyncActions.set(choice)} testID="auto-sync-toggle" /> : null}
+        {available ? <Toggle label={t('autoSync.switch')} value={on} onChange={(choice) => void backgroundSyncActions.set(choice)} testID="auto-sync-toggle" /> : null}
       </View>
       <SyncLeadLines lead={lead} next={next} />
       <AppText variant="body" soft testID="auto-sync-body">
         {t(body)}
       </AppText>
+      {running && ios ? (
+        <AppText variant="label" soft testID="auto-sync-swipe">
+          {t('autoSync.swipe')}
+        </AppText>
+      ) : null}
       {waiting === null ? null : (
         <AppText variant="label" soft testID="auto-sync-waiting">
           {t(reasonKey(waiting))}
@@ -244,7 +250,7 @@ export function AutoSyncCard() {
           {skip}
         </AppText>
       )}
-      {android && checks !== null ? (
+      {available && checks !== null ? (
         <View style={{ gap: spacing.xs }} testID="auto-sync-checks">
           <Check ok={checks.bluetoothOn !== false} text={t(checks.bluetoothOn === false ? 'autoSync.check.bluetoothOff' : 'autoSync.check.bluetoothOn')} testID="check-bluetooth" />
           <Check ok={checks.permission} text={t(checks.permission ? 'autoSync.check.permissionYes' : 'autoSync.check.permissionNo')} testID="check-permission" />
@@ -254,7 +260,7 @@ export function AutoSyncCard() {
           )}
         </View>
       ) : null}
-      {running && checks?.unrestrictedBattery !== true ? (
+      {running && !ios && checks?.unrestrictedBattery !== true ? (
         <View style={{ gap: spacing.sm }} testID="auto-sync-battery">
           <AppText variant="label" soft>
             {t('autoSync.battery.note')}
