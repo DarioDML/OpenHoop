@@ -7,6 +7,8 @@ import type { SimOptions } from '@openhoop/sim';
 import { RawStreamManager, StreamBusyError, type StreamConnection } from '@/data/rawStreamManager';
 import { parseFlags } from '@/data/rawStreamPolicy';
 
+jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
+
 const FLAGS_KEY = 'raw.cleanup.1';
 
 interface Harness {
