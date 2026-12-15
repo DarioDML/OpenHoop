@@ -1,4 +1,4 @@
-import { existsSync } from 'fs';
+import { existsSync, readdirSync } from 'fs';
 import { join } from 'path';
 
 import { buildSearchIndex, entryHref, hasSearchWords, search, type SearchEntry } from '@/data/searchIndex';
@@ -30,7 +30,9 @@ function routeExists(path: string): boolean {
   if (tabs.includes(path)) return existsSync(join(APP_DIR, '(tabs)', `${path.slice(1)}.tsx`));
   if (path === '/') return existsSync(join(APP_DIR, '(tabs)', 'index.tsx'));
   const rel = path.slice(1);
-  return existsSync(join(APP_DIR, `${rel}.tsx`)) || existsSync(join(APP_DIR, rel, 'index.tsx'));
+  if (existsSync(join(APP_DIR, `${rel}.tsx`)) || existsSync(join(APP_DIR, rel, 'index.tsx'))) return true;
+  const parent = join(APP_DIR, rel, '..');
+  return existsSync(parent) && readdirSync(parent).some((name) => /^\[\w+\]\.tsx$/.test(name));
 }
 
 describe('search index', () => {
@@ -177,9 +179,12 @@ describe('search index', () => {
     }
   });
 
-  it('opens a setting without its own page on You, filtered to that row', () => {
+  it('opens a setting without its own page on the page of its section, and says where that is', () => {
     const units = en.find((entry) => entry.id === 'setting-units');
-    expect(units?.href).toEqual({ pathname: '/you', params: { q: translate('en', 'set.units') } });
+    expect(units?.href).toBe('/you/display');
+    expect(units?.sub).toBe(translate('en', 'set.section.display'));
+    expect(en.find((entry) => entry.id === 'setting-localOnly')?.sub).toBe('Privacy');
+    expect(en.find((entry) => entry.id === 'setting-syncNow')?.sub).toBe('Band');
     const glossary = en.find((entry) => entry.id === 'setting-glossary');
     expect(glossary?.href).toBe('/settings/terms');
   });
@@ -302,8 +307,8 @@ describe('search index', () => {
     [115, 'lifetime totals', '/you'],
     [116, 'notifications inbox', '/notifications'],
     [117, 'widgets', '/home/widgets'],
-    [118, 'health connect', '/you'],
-    [119, 'local-only', '/you'],
+    [118, 'health connect', '/you/connections'],
+    [119, 'local-only', '/you/privacy'],
     [120, 'coach', '/coach'],
   ];
 
@@ -371,7 +376,7 @@ describe('search index', () => {
     [114, 'prestaties', '/you/achievements'],
     [116, 'meldingen', '/notifications'],
     [117, 'widgets', '/home/widgets'],
-    [119, 'lokaal', '/you'],
+    [119, 'lokaal', '/you/privacy'],
     [120, 'coach', '/coach'],
   ] as const)('Dutch, checklist row %i: "%s" opens %s', (_row, query, path) => {
     expect(paths(search(nl, query))).toContain(path);
@@ -554,5 +559,24 @@ describe('search index', () => {
     const calls = spy.mock.calls.length;
     spy.mockRestore();
     expect(calls).toBeLessThanOrEqual(3);
+  });
+
+  it('opens About, Support and the other new pages, and finds a renamed setting by its old name', () => {
+    expect(search(en, 'about openhoop')[0]?.href).toBe('/help/about');
+    expect(paths(search(en, 'support the project'))).toContain('/help/support');
+    expect(paths(search(nl, 'steun het project'))).toContain('/help/support');
+    expect(paths(search(en, 'backup'))).toContain('/you/backup');
+    expect(paths(search(en, 'band readings'))).toContain('/band/readings');
+    for (const [language, index] of [['en', en], ['nl', nl]] as const) {
+      const old = translate(language, 'set.glossary');
+      const found = search(index, old).find((entry) => entry.id === 'setting-glossary');
+      expect(found?.label).toBe(translate(language, 'youHelp.words'));
+      expect(search(index, translate(language, 'set.calculation')).some((entry) => entry.id === 'setting-calculation')).toBe(true);
+    }
+  });
+
+  it('keeps the viewed day on a setting that lives on a page that takes one', () => {
+    const sync = en.find((entry) => entry.id === 'setting-syncNow');
+    expect(sync === undefined ? null : entryHref(sync, '2026-11-20')).toEqual({ pathname: '/band', params: { day: '2026-11-20' } });
   });
 });

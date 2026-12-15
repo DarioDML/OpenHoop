@@ -2,23 +2,18 @@ import Constants from 'expo-constants';
 import { Linking, Platform, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
-import type { ParityLevel } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { pickUpdate } from '@/lib/updates/releases';
 import { featureEnabled } from '@/net/features';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
-import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
-import { CapHeader, ListGroup, ListRow } from '@/ui/ListGroup';
+import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { REPO_SLUG, REPO_URL } from '@/ui/manage/links';
 import { MonoLine } from '@/ui/manage/PageHero';
 import { tile } from '@/ui/manage/tiles';
-import { ParityBadge } from '@/ui/ParityBadge';
 import { Ring } from '@/ui/Ring';
 import { radius, spacing, useTheme } from '@/ui/theme';
-
-const LEVELS: ReadonlyArray<ParityLevel> = ['A', 'B', 'C', 'D'];
 
 function AppMark() {
   const { colors } = useTheme();
@@ -30,13 +25,27 @@ function AppMark() {
   );
 }
 
-export function AboutPanel() {
+export interface UpdateStatus {
+  newer: boolean;
+  text: string;
+}
+
+/** Whether a newer version is known, and the line that says so, or that checking is off. */
+export function useUpdateStatus(offKey: 'update.offAbout' | 'youHelp.versionOff' = 'update.offAbout'): UpdateStatus {
   const { t } = useT();
-  const { colors } = useTheme();
   const version = Constants.expoConfig?.version ?? '0';
   const { update, userData } = useAppData();
   const checking = featureEnabled(userData.network, 'updates');
   const newer = update.available === null ? null : pickUpdate([update.available], version);
+  if (newer !== null) return { newer: true, text: t('update.available', { version: newer.version }) };
+  return { newer: false, text: checking ? t('update.none') : t(offKey) };
+}
+
+export function AboutPanel() {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const version = Constants.expoConfig?.version ?? '0';
+  const status = useUpdateStatus();
   const build = (Platform.OS === 'ios' ? Constants.expoConfig?.ios?.buildNumber : Constants.expoConfig?.android?.versionCode) ?? null;
 
   return (
@@ -54,9 +63,9 @@ export function AboutPanel() {
 
       <ListGroup>
         <ListRow
-          icon={tile(colors, 'download', newer === null ? 'plain' : 'positive')}
+          icon={tile(colors, 'download', status.newer ? 'positive' : 'plain')}
           title={t('update.aboutTitle')}
-          subtitle={newer !== null ? t('update.available', { version: newer.version }) : checking ? t('update.none') : t('update.offAbout')}
+          subtitle={status.text}
           href="/update"
           testID="about-update"
         />
@@ -99,20 +108,8 @@ export function AboutPanel() {
         <AppText variant="body">{t('about.disclaimer')}</AppText>
       </Card>
 
-      <CapHeader title={t('about.levels')} />
-      <Card style={{ gap: spacing.md }}>
-        {LEVELS.map((level) => (
-          <View key={level} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <ParityBadge level={level} />
-            <AppText variant="body" style={{ flex: 1 }}>
-              {t(`level.${level}`)}
-            </AppText>
-          </View>
-        ))}
-        <Button label={t('aboutx.accuracyLink')} variant="tertiary" onPress={() => void Linking.openURL(`${REPO_URL}#readme`)} />
-      </Card>
-
       <ListGroup>
+        <ListRow icon={tile(colors, 'target', 'info')} title={t('about.levels')} subtitle={t('youHelp.levelsSub')} href="/help/levels" testID="about-levels" />
         <ListRow icon={tile(colors, 'help', 'info')} title={t('terms.title')} subtitle={t('terms.aboutBody')} href="/settings/terms" testID="about-terms" />
         <ListRow icon={tile(colors, 'code', 'purple')} title={t('bandPage.raw.title')} subtitle={t('bandPage.raw.rowBody')} href="/band/raw" testID="about-developer" />
         <ListRow icon={tile(colors, 'layers', 'positive')} title={t('bandPage.diag.title')} subtitle={t('bandPage.diag.rowBody')} href="/band/diagnostics" testID="about-diagnostics" />
