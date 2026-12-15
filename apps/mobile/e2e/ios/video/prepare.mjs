@@ -1,6 +1,6 @@
 // @ts-check
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -55,7 +55,9 @@ function sizeOf(file) {
 
 /** @param {string} clips @param {string} clip @param {number} at @param {string} out */
 function frameAt(clips, clip, at, out) {
+  rmSync(join(FILM, out), { force: true });
   ffmpeg(['-i', join(clips, `${clip}.mov`), '-vf', 'fps=30', '-ss', String(at), '-frames:v', '1', out], FILM);
+  if (!existsSync(join(FILM, out))) throw new Error(`${clip}.mov has no frame at ${at} s`);
 }
 
 /** Rows of a grey frame, each squeezed to a short vector, for comparing scroll positions. @param {string} file @param {number} width @param {number} height @returns {Float32Array[]} */

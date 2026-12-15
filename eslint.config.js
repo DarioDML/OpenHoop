@@ -47,6 +47,7 @@ export default tseslint.config(
       'apps/mobile/ios/**',
       'apps/mobile/.expo/**',
       'apps/mobile/expo-env.d.ts',
+      'apps/mobile/e2e/ios/video/film/**',
     ],
   },
   js.configs.recommended,
