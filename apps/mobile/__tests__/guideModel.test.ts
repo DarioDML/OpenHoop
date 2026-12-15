@@ -25,7 +25,7 @@ import {
   type GuideSource,
 } from '@/ui/guide/guides';
 import { GUIDE_IDLE, GUIDE_OPEN_LIMIT_MS, guideDeadline, guideReducer, guideStepView, normalPath, type GuideEvent, type GuideRun, type GuideState } from '@/ui/guide/machine';
-import { createTargetRegistry, scrollNeeded, type TargetRect } from '@/ui/guide/targets';
+import { cardTop, createTargetRegistry, scrollNeeded, type TargetRect } from '@/ui/guide/targets';
 
 import { FIXTURE_NOW } from './support/appData';
 
@@ -489,5 +489,47 @@ describe('target registry', () => {
     ['taller than the room', { ...rect(250), height: 900 }, 150],
   ])('scrolls a control that is %s into the free part of the window', (_, target, by) => {
     expect(scrollNeeded(target, { top: 100, bottom: 600 })).toBe(by);
+  });
+});
+
+describe('where the tour card goes', () => {
+  const room = { top: 40, bottom: 756 };
+  const card = 350;
+  const control = (y: number, height = 100): TargetRect => ({ x: 12, y, width: 336, height });
+
+  it.each([
+    ['high on the screen, below it', control(100), 100 + 100 + 16],
+    ['low on the screen, above it', control(600), 600 - 16 - card],
+  ])('puts the card next to a control %s', (_, target, top) => {
+    expect(cardTop(target, card, room, 16)).toBe(top);
+  });
+
+  it.each([
+    ['between the bars', control(250, 300)],
+    ['taller than the screen', control(-200, 1400)],
+    ['partly under the gesture bar', control(700, 200)],
+  ])('keeps the whole card, buttons included, inside the safe area for a control %s', (_, target) => {
+    const top = cardTop(target, card, room, 16);
+    expect(top).toBeGreaterThanOrEqual(room.top);
+    expect(top + card).toBeLessThanOrEqual(room.bottom);
+  });
+
+  it('pins the card to the bottom edge when nothing fits beside the control, so Next stays in reach', () => {
+    expect(cardTop(control(-200, 1400), card, room, 16)).toBe(room.bottom - card);
+  });
+
+  it.each([
+    ['beside a control', control(100)],
+    ['with no control', null],
+  ])('starts below the status bar when the card is taller than the room, %s', (_, target) => {
+    expect(cardTop(target, 900, room, 16)).toBe(room.top);
+  });
+
+  it('puts the card above a control in the lower half when it fits on both sides', () => {
+    expect(cardTop(control(420, 20), 200, room, 16)).toBe(420 - 16 - 200);
+  });
+
+  it('puts a card with no control a third of the way down the room', () => {
+    expect(cardTop(null, card, room, 16)).toBe(Math.round(room.top + (room.bottom - room.top - card) / 3));
   });
 });
