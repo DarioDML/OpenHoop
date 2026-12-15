@@ -73,5 +73,10 @@
         "react-native-gesture-handler"
       ]
     }
+  },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "glob": "^14.0.9",
+    "minimatch@>=7 <11.0.8": "^11.0.13"
   }
 }
