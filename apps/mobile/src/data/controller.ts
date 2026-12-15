@@ -1537,7 +1537,7 @@ export class AppController {
       const after = await store.getSyncState(deviceId);
       this.lastSyncAt = after?.lastSyncAt ?? this.lastSyncAt;
       this.lastSyncUnwatched = quiet !== null && AppState.currentState !== 'active';
-      this.lastTimings = { transferMs, computeMs, samples: result.samples, chunks: result.chunks };
+      this.lastTimings = { transferMs, computeMs, samples: saved, chunks: result.chunks };
       if (__DEV__) console.log(`openhoop sync timings: ${JSON.stringify(this.lastTimings)}`);
       const syncBattery = conn.session.isConnected ? await conn.session.battery().catch(() => null) : null;
       if (syncBattery !== null) this.battery = syncBattery;
