@@ -25,7 +25,7 @@ export interface HrrEvent {
 }
 
 class Prefix {
-  private readonly sums: Float64Array;
+  readonly sums: Float64Array;
   constructor(values: ArrayLike<number>) {
     this.sums = new Float64Array(values.length + 1);
     for (let i = 0; i < values.length; i++) this.sums[i + 1] = (this.sums[i] ?? 0) + (values[i] ?? 0);
@@ -99,13 +99,21 @@ function meanHr(g: Grid, from: number, to: number): number | null {
   return n > 0 ? g.hr.over(from, to) / n : null;
 }
 
-function still(g: Grid, i: number): boolean {
-  const end = i + HRR_STILL_S + 1;
-  if (end > g.length) return false;
-  const need = HRR_MIN_COVERAGE * (HRR_STILL_S + 1);
-  if (g.stepCount.over(i, end) < need || g.motionCount.over(i, end) < need) return false;
-  if (g.stepChange.over(i, end) > 0) return false;
-  return g.motion.over(i, end) / g.motionCount.over(i, end) <= HRR_STILL_MOTION_G;
+const STILL_NEED = HRR_MIN_COVERAGE * (HRR_STILL_S + 1);
+
+function stillFlags(g: Grid): Uint8Array {
+  const flags = new Uint8Array(g.length);
+  const steps = g.stepCount.sums;
+  const moved = g.motionCount.sums;
+  const changes = g.stepChange.sums;
+  const motion = g.motion.sums;
+  for (let i = 0, end = HRR_STILL_S + 1; end <= g.length; i++, end++) {
+    if ((steps[end] ?? 0) - (steps[i] ?? 0) < STILL_NEED) continue;
+    const motionCount = (moved[end] ?? 0) - (moved[i] ?? 0);
+    if (motionCount < STILL_NEED || (changes[end] ?? 0) - (changes[i] ?? 0) > 0) continue;
+    if (((motion[end] ?? 0) - (motion[i] ?? 0)) / motionCount <= HRR_STILL_MOTION_G) flags[i] = 1;
+  }
+  return flags;
 }
 
 function eventAt(g: Grid, i: number, threshold: number): HrrEvent | null {
@@ -132,8 +140,9 @@ export function recoveryEvents(samples: readonly Sample[], rest: number, max: nu
   const out: HrrEvent[] = [];
   let next = 0;
   let wasStill = false;
+  const flags = stillFlags(g);
   for (let i = 0; i < g.length; i++) {
-    const isStill = still(g, i);
+    const isStill = flags[i] === 1;
     if (isStill && !wasStill && i >= next) {
       const event = eventAt(g, i, threshold);
       if (event !== null) {
