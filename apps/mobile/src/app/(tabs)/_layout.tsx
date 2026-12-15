@@ -24,7 +24,8 @@ export default function TabsLayout() {
     } else if (backup.restoreUndone && !shown.current.undone) {
       shown.current.undone = true;
       router.push('/you/backup');
-    } else if (!shown.current.workout) {
+    }
+    if (!shown.current.workout) {
       shown.current.workout = true;
       const draft = readLiveDraft(Math.floor(Date.now() / 1000));
       if (draft !== null) router.push({ pathname: '/activity/live', params: { type: draft.type, restore: '1' } });
