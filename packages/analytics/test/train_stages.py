@@ -3,8 +3,9 @@
 Data and licences: see stage_data.py. Features: see stage_features.py.
 
 Usage: python -I packages/analytics/test/train_stages.py <sleep-accel folder> <boas folder> <hmc folder> [--report <markdown file>]
-       [--predictions <pickle file>] [--quick]
+       [--predictions <pickle file>] [--quick] [--home <bidsleep folder>]
 Needs numpy and scipy. Not run in CI. --quick skips the nested evaluation and keeps the validation numbers of the current model file.
+--home scores the fitted night model on the BIDSleep home nights, which it never sees in training.
 """
 import json
 import math
@@ -19,7 +20,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from stage_data import EPOCH_S, load_boas, load_hmc, load_walch  # noqa: E402
+from stage_data import EPOCH_S, load_bidsleep, load_boas, load_hmc, load_walch  # noqa: E402
 from stage_features import epoch_series, feature_names, features, raw_features  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
@@ -511,8 +512,27 @@ def fixture(models, powers):
             "partialCutEpochs": cut, "partialFeatures": rows_json(live_x[-8:]), "partialLast": [round(float(v), 8) for v in last]}
 
 
+def home_check(folder, model, choice):
+    pairs, people = [], {}
+    for night in load_bidsleep(folder):
+        series = epoch_series(night["hr"], night["motion"])
+        scored = np.isfinite(series["hr"]) & np.isfinite(series["motion"])
+        x = features(raw_features(series, np.zeros(0), np.zeros(0), False), len(night["stage"]), False).astype(np.float32)
+        pair = paired(night["stage"], decode(model.log_probabilities(x), scored, model, choice))
+        pairs.append(pair)
+        people.setdefault(night["person"], []).append(pair)
+    truth, pred = np.concatenate([t for t, _ in pairs]), np.concatenate([p for _, p in pairs])
+    conf = confusion(truth, pred)
+    per_person = [kappa(confusion(np.concatenate([t for t, _ in v]), np.concatenate([p for _, p in v]))) for v in people.values()]
+    print(f"BIDSleep at home: {len(pairs)} nights of {len(people)} people, {conf.sum()} epochs, agree {np.trace(conf) / conf.sum():.1%}, "
+          f"kappa {kappa(conf):.2f}, per person median {np.median(per_person):.2f} ({min(per_person):.2f} to {max(per_person):.2f})")
+    for c in (2, 3, 0):
+        minutes = np.array([[np.sum(t == c), np.sum(p == c)] for t, p in pairs]) / 2
+        print(f"  {CLASSES[c]}: {minutes[:, 1].mean():.0f} minutes a night, headband {minutes[:, 0].mean():.0f}")
+
+
 def main():
-    option = {name: sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None for name in ("--report", "--predictions")}
+    option = {name: sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None for name in ("--report", "--predictions", "--home")}
     walch, boas, hmc = load_walch(sys.argv[1]), load_boas(sys.argv[2]), load_hmc(sys.argv[3])
     rng = np.random.default_rng(20261201)
     for night in walch + boas + hmc:
@@ -540,6 +560,8 @@ def main():
     with open(os.path.join(HERE, "fixtures", "stages-parity.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(fixture(models, powers), f, separators=(",", ":"))
         f.write("\n")
+    if option["--home"]:
+        home_check(option["--home"], models[False], powers[False])
 
 
 if __name__ == "__main__":
