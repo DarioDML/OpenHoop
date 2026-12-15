@@ -80,6 +80,7 @@ export const CANDIDATE_ALGO = {
   sleepScore: 'sleep.score@2',
   maxHr: 'hrmax.observed60s@1',
   load: 'load.sigmoid@1',
+  stages: 'stages.nn-ctx-hmm30s@3',
 } as const;
 
 export type AlgoId = (typeof ALGO)[keyof typeof ALGO];
