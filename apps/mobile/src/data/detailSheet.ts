@@ -257,7 +257,7 @@ const SPECS: Readonly<Record<TermId, Spec>> = {
   calories: { of: (d, ctx) => ctx.calories?.(d) ?? null, shape: 'int', unit: 'calories.unit', path: '/training/calories' },
   steps: { of: (d, ctx) => (ctx.steps === undefined ? d.steps : ctx.steps(d)), shape: 'int', unit: null, path: '/training/steps' },
   cadence: NO_HISTORY('/training'),
-  wearTime: { of: (d) => hours(d.worn?.value), shape: 'hm', unit: null, path: '/band' },
+  wearTime: { of: (d) => hours(d.worn?.value), shape: 'hm', unit: null, path: '/band/readings' },
   level: NO_HISTORY(null),
   setAside: NO_HISTORY(null),
   coachProfile: NO_HISTORY(null),

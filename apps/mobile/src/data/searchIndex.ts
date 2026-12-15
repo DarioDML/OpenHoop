@@ -211,7 +211,7 @@ const TERM_TARGET: Readonly<Record<TermId, Target>> = {
   awakeHr: on('/health/heart-rate'),
   vo2max: at('/health/vo2max'),
   bodyAge: at('/health/body-age'),
-  wearTime: on('/band'),
+  wearTime: on('/band/readings'),
   level: at('/you'),
   loadMaxHr: on('/training/target'),
   maxHrObserved: at('/you/edit'),
