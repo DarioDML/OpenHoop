@@ -461,7 +461,7 @@ async function runDays(
   onProgress?: (done: number, total: number) => void,
 ): Promise<ShadowDay[]> {
   const { deviceId } = opts;
-  const range = await store.sampleRange(deviceId);
+  const range = await store.sampleBounds(deviceId);
   if (range === null) return [];
   const edits = await store.listSleepEdits(deviceId);
   const last = edits.reduce((latest, e) => Math.max(latest, e.offset - 1), range.last);

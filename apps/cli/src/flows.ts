@@ -128,7 +128,7 @@ export async function syncAndRecompute(
   if (sync.stoppedBy === 'clock') for (const line of clockRefusalLines(session.clockOffsetS())) ctx.log(line);
   if (sync.stoppedBy === 'corrupt') for (const line of CORRUPT_LINES) ctx.log(line);
   if (sync.stoppedBy === 'pending') for (const line of PENDING_LINES) ctx.log(line);
-  const range = await store.sampleRange(deviceId);
+  const range = await store.sampleBounds(deviceId);
   if (range === null || sync.samples === 0) return { sync, recomputedDays: 0, firstDay: null, lastDay: null };
   ctx.log('Recomputing days...');
   const previousNewest = before?.newestSampleT ?? null;

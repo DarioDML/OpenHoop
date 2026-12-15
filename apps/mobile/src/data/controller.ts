@@ -921,7 +921,7 @@ export class AppController {
     const { store } = this.requireApp();
     let first: number | null = null;
     for (const row of await this.bandDevices()) {
-      const range = await store.sampleRange(row.id);
+      const range = await store.sampleBounds(row.id);
       if (range !== null && (first === null || range.first < first)) first = range.first;
     }
     return first;
@@ -1009,7 +1009,7 @@ export class AppController {
   private async judgeSmartRings(deviceId: number): Promise<void> {
     const { store } = this.requireApp();
     const log = parseSmartWakeLog(await store.getSetting(SMART_WAKE_LOG_KEY));
-    const range = await store.sampleRange(deviceId);
+    const range = await store.sampleBounds(deviceId);
     const open = log.filter((ring) => ring.morning === null && range !== null && range.last > ring.rangAt);
     if (open.length === 0) return;
     const epochs = (await Promise.all(open.map((ring) => store.sleepStagesBetween(deviceId, ring.epochT - STAGE_EPOCH_S, ring.epochT + STAGE_EPOCH_S)))).flat();

@@ -17,7 +17,7 @@ async function run(ctx: Context): Promise<CommandResult> {
     rebuilt = await rebuildFromRaw(store, device.id);
     ctx.log(`Re-decoded ${rebuilt.chunks} chunks into ${rebuilt.samples} samples`);
   }
-  const range = await store.sampleRange(device.id);
+  const range = await store.sampleBounds(device.id);
   if (range === null) {
     ctx.log('No samples in the database, nothing to recompute.');
     return { json: { deviceId: device.id, rebuilt, days: 0, from: null, to: null } };
