@@ -243,8 +243,8 @@ import { followWakeChange, plannerWake } from './sleepDerived';
 import { phoneBuzzNative, type PhoneBuzzNative } from '@/lib/phoneBuzzNative';
 import { smartWakeScheduler, type SmartWakeScheduler } from '@/lib/smartWakeNative';
 import { backgroundScheduler, type BackgroundScheduler } from '@/lib/backgroundSyncNative';
-import { BACKGROUND_INTERVAL_MIN, BACKGROUND_SYNC_KEY, NO_BACKGROUND_SYNC, backgroundSyncOn, foregroundSyncDue, parseBackgroundSync, serializeBackgroundSync, unwatchedSyncAt, wantsBackgroundSync, type BackgroundSyncState, type ReachProblem, type RunResult, type SyncFacts } from './backgroundSync/policy';
-import { SYNC_LOG_KEY, appendAttempt, attemptOf, parseSyncLog, serializeSyncLog, type SyncAttempt, type SyncTrigger } from './backgroundSync/log';
+import { BACKGROUND_INTERVAL_MIN, BACKGROUND_SYNC_KEY, NO_BACKGROUND_SYNC, backgroundSyncOn, foregroundSyncDue, nextSyncAt, parseBackgroundSync, serializeBackgroundSync, unwatchedSyncAt, wantsBackgroundSync, type BackgroundSyncState, type ReachProblem, type RunResult, type SyncFacts } from './backgroundSync/policy';
+import { SYNC_LOG_KEY, appendAttempt, attemptOf, parseSyncLog, serializeSyncLog, type BackgroundTrigger, type SyncAttempt, type SyncTrigger } from './backgroundSync/log';
 import { QuietRun, resultOfFailure, resultOfStop } from './backgroundSync/quiet';
 import { BackgroundSyncRunner } from './backgroundSync/runner';
 import { NO_BACKGROUND_VIEW, backgroundView, type BackgroundSyncActions, type BackgroundSyncView } from './backgroundSync/view';
@@ -573,6 +573,7 @@ export class AppController {
   private lastSyncUnwatched = false;
   private syncLog: SyncAttempt[] = [];
   private backgroundState: BackgroundSyncState = NO_BACKGROUND_SYNC;
+  private backgroundTrigger: BackgroundTrigger = 'background';
   private liveAbort: AbortController | null = null;
   private wakeRuns = 0;
   private liveRun: Promise<void> | null = null;
@@ -740,7 +741,10 @@ export class AppController {
     this.started = true;
     AppState.addEventListener('change', (state) => {
       if (state !== 'active') void this.streams.background();
-      if (state === 'background') void this.releaseIdleLink();
+      if (state === 'background') {
+        void this.releaseIdleLink();
+        this.planNextBackground();
+      }
       if (state !== 'active') return;
       this.refreshSmartAvailable();
       this.refreshBackgroundView();
@@ -1186,7 +1190,7 @@ export class AppController {
     reach: (bleId) => this.reachProblem(bleId),
     sync: async (signal) => {
       if (this.linkInUse()) return { result: 'busy', samples: 0 };
-      const quiet = new QuietRun('background', signal);
+      const quiet = new QuietRun(this.backgroundTrigger, signal);
       await this.startSync(quiet);
       return { result: quiet.result, samples: quiet.samples };
     },
@@ -1200,6 +1204,7 @@ export class AppController {
     save: async (state) => {
       this.backgroundState = state;
       this.refreshBackgroundView();
+      this.planNextBackground();
       await this.requireApp().store.setSetting(BACKGROUND_SYNC_KEY, serializeBackgroundSync(state));
     },
     notBefore: (atS) => this.backgroundJobs.notBefore(atS),
@@ -1212,10 +1217,11 @@ export class AppController {
     nowS: nowSeconds,
   });
 
-  backgroundSync = async (): Promise<void> => {
+  backgroundSync = async (trigger: BackgroundTrigger = 'background'): Promise<void> => {
     const held = this.conn?.session.isConnected === true;
+    this.backgroundTrigger = trigger;
     const outcome = await this.background.run();
-    if (outcome.kind === 'skipped') await this.noteAttempt(attemptOf(outcome, nowSeconds(), 0));
+    if (outcome.kind === 'skipped') await this.noteAttempt(attemptOf(outcome, nowSeconds(), 0, trigger));
     if (held || this.conn === null) return;
     await this.exclusive(async () => {
       if (this.conn === null || this.linkInUse() || AppState.currentState === 'active') return;
@@ -1245,12 +1251,25 @@ export class AppController {
   }
 
   private applyBackgroundSchedule(): void {
-    const { userData, settings, backup } = this.snapshot;
     if (this.backgroundJobs.available()) {
-      if (wantsBackgroundSync(backgroundSyncOn(userData.backgroundSync), settings.dataSource, this.deviceRow?.bleId ?? null, backup.pairAgain)) this.backgroundJobs.schedule(BACKGROUND_INTERVAL_MIN);
-      else this.backgroundJobs.cancel();
+      if (this.wantsBackground()) {
+        this.backgroundJobs.schedule(BACKGROUND_INTERVAL_MIN);
+        this.planNextBackground();
+      } else this.backgroundJobs.cancel();
     }
     this.refreshBackgroundView();
+  }
+
+  private wantsBackground(): boolean {
+    const { userData, settings, backup } = this.snapshot;
+    return wantsBackgroundSync(backgroundSyncOn(userData.backgroundSync), settings.dataSource, this.deviceRow?.bleId ?? null, backup.pairAgain);
+  }
+
+  /** An iPhone is asked per run when to wake the app next; Android plans its own runs. */
+  private planNextBackground(): void {
+    const bleId = this.deviceRow?.bleId ?? null;
+    if (bleId === null || !this.backgroundJobs.available() || !this.wantsBackground()) return;
+    this.backgroundJobs.planNext(nextSyncAt(this.backgroundState, this.lastSyncAt, nowSeconds()), bleId);
   }
 
   /** A band that can be reached again, or a wearer who turns this on, ends the wait after failures. */
@@ -1533,6 +1552,7 @@ export class AppController {
       }
       const trigger: SyncTrigger = quiet?.trigger ?? (this.quietSync ? 'smart-wake' : 'manual');
       void this.noteAttempt({ at: nowSeconds(), trigger, result: runResult, reason: null, samples: saved });
+      this.planNextBackground();
       void this.refreshNotifications({ syncFailed: failed });
       void this.refreshWidgets();
       if (this.connection === 'syncing') this.connection = this.conn?.session.isConnected === true ? 'connected' : 'disconnected';
