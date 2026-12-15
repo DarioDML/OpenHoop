@@ -7,7 +7,7 @@ Nederlands: [phone-buzz.nl.md](phone-buzz.nl.md)
 ## Set it up
 
 1. In OpenHoop, go to **You → Notifications → Phone buzzes on the band** and switch it on.
-2. Tap **Install OpenHoop Buzz** and confirm in Android. OpenHoop downloads the add-on from the same release as the app, so **Updates** must be on under You → Privacy and data.
+2. Tap **Install OpenHoop Buzz** and confirm in Android. OpenHoop downloads the add-on from the same release as the app, so **New versions** must be allowed under You & settings → Privacy.
 3. Tap **Open notification access** and switch on **OpenHoop Buzz**.
 4. Choose what buzzes, and tap **Test buzz**.
 

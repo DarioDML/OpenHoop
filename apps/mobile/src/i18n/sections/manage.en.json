@@ -754,7 +754,7 @@
   "bandConfig.putBackTitle": "Put back what OpenHoop changed",
   "bandConfig.putBackBody": "This writes the earlier value back to {keys}, one key at a time. If one write fails, the ones after it are not sent. Type {word} to continue.",
   "bandConfig.putBackPartial": "Put back {restored} of {total}. The rest still have the value OpenHoop wrote.",
-  "import.use.historyNoStart": "No worn-since date is set yet, so everything in the file is imported. Set the date under You, Privacy and data to import only days from then on.",
+  "import.use.historyNoStart": "No worn-since date is set yet, so everything in the file is imported. Set the date on the Band page, under Worn since, to import only days from then on.",
   "dev.exportSessionsNote": "Shares only the saved session files, without the database. The files hold the raw bytes the band sent.",
   "dev.recordFull": "The recording is full at {limit} packets. Stop it to save what it holds.",
   "dev.recordLeave": "Leaving this screen stops the recording and saves it.",

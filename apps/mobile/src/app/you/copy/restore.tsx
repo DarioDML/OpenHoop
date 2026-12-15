@@ -237,7 +237,7 @@ export default function RestoreScreen() {
         </View>
         {problemCard}
         {restoreProblem === 'kept-full' ? (
-          <Button label={t('copyRestore.keptFull.open')} variant="secondary" onPress={() => router.push('/you/copy')} testID="restore-kept-full-open" />
+          <Button label={t('copyRestore.keptFull.open')} variant="secondary" onPress={() => router.push('/you/backup')} testID="restore-kept-full-open" />
         ) : null}
         <AppText variant="cardTitle">{t('copyRestore.changes')}</AppText>
         <CompareTable now={current} after={contents} />
