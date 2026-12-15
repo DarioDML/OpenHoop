@@ -24,7 +24,7 @@ for scene in "$scenes/$stage"-*.yaml; do
   record "$out/video/$clip.mov"
   sleep 2
   maestro_once "$clip" "$scene" || failed=1
-  sleep 1
+  sleep 5
   kill -INT "$recorder" 2>/dev/null || true
   wait "$recorder" || true
 done

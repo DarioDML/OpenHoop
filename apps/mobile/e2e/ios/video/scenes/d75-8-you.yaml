@@ -6,3 +6,7 @@ appId: app.openhoop.mobile
     id: you-row-privacy
 - waitForAnimationToEnd:
     timeout: 4000
+- extendedWaitUntil:
+    visible:
+      id: you-privacy
+    timeout: 15000
