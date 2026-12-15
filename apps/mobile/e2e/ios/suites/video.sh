@@ -10,7 +10,7 @@ failed=0
 # A background job of a script ignores SIGINT, which is how recordVideo is told to finish the file.
 record() {
   python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' \
-    xcrun simctl io "$udid" recordVideo --codec=h264 --force "$1" >/dev/null 2>&1 &
+    xcrun simctl io "$udid" recordVideo --codec=h264 --force "$1.mov" >"$1.log" 2>&1 &
   recorder=$!
 }
 
@@ -21,11 +21,12 @@ for scene in "$scenes/$stage"-*.yaml; do
   if [ -f "$scenes/$clip.setup.yaml" ]; then
     maestro_run "$clip-setup" "$scenes/$clip.setup.yaml" || { failed=1; continue; }
   fi
-  record "$out/video/$clip.mov"
+  record "$out/video/$clip"
   sleep 2
   maestro_once "$clip" "$scene" || failed=1
   sleep 5
   kill -INT "$recorder" 2>/dev/null || true
   wait "$recorder" || true
+  [ -s "$out/video/$clip.mov" ] || { echo "No footage for $clip, see $clip.log" >&2; failed=1; }
 done
 [ "$failed" = 0 ]

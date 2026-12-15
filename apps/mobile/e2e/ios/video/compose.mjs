@@ -32,6 +32,19 @@ function num(value, where) {
   return value;
 }
 
+/** @param {unknown} value @param {string} where @returns {number} */
+function positive(value, where) {
+  const n = num(value, where);
+  if (n === 0) throw new Error(`${where} must be more than zero`);
+  return n;
+}
+
+/** @param {unknown} value @param {string} where @returns {Record<string, unknown>} */
+function record(value, where) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(`${where} must be an object`);
+  return /** @type {Record<string, unknown>} */ (value);
+}
+
 /** @param {unknown} value @param {string} where @returns {string} */
 function str(value, where) {
   if (typeof value !== 'string' || value.length === 0) throw new Error(`${where} must be text`);
@@ -40,22 +53,23 @@ function str(value, where) {
 
 /** @param {unknown} raw @returns {Storyboard} */
 function parseStoryboard(raw) {
-  if (typeof raw !== 'object' || raw === null) throw new Error('storyboard.json must hold an object');
-  const board = /** @type {Record<string, unknown>} */ (raw);
+  const board = record(raw, 'storyboard.json');
   if (!Array.isArray(board.shots) || board.shots.length === 0) throw new Error('storyboard.json needs shots');
   /** @type {Shot[]} */
   const shots = board.shots.map((entry, index) => {
     const at = `shot ${index + 1}`;
-    if (typeof entry !== 'object' || entry === null) throw new Error(`${at} must be an object`);
-    const shot = /** @type {Record<string, unknown>} */ (entry);
-    const join = shot.join === undefined ? {} : { join: parseJoin(shot.join, `${at}.join`) };
-    return { ...parseBody(shot, at), ...join };
+    const shot = record(entry, at);
+    const body = parseBody(shot, at);
+    if (shot.join === undefined) return body;
+    const join = parseJoin(shot.join, `${at}.join`);
+    if (lengthOf(body) <= JOINS[join].seconds) throw new Error(`${at} is shorter than its ${join}`);
+    return { ...body, join };
   });
   return {
-    width: num(board.width, 'width'),
-    height: num(board.height, 'height'),
-    fps: num(board.fps, 'fps'),
-    phoneHeight: num(board.phoneHeight, 'phoneHeight'),
+    width: positive(board.width, 'width'),
+    height: positive(board.height, 'height'),
+    fps: positive(board.fps, 'fps'),
+    phoneHeight: positive(board.phoneHeight, 'phoneHeight'),
     phoneX: num(board.phoneX, 'phoneX'),
     captionX: num(board.captionX, 'captionX'),
     shots,
@@ -70,27 +84,27 @@ function parseJoin(value, where) {
 
 /** @param {Record<string, unknown>} shot @param {string} at @returns {Body} */
 function parseBody(shot, at) {
-  if (typeof shot.card === 'string') return { card: str(shot.card, at), seconds: num(shot.seconds, `${at}.seconds`) };
-  if (typeof shot.end === 'string') return { end: str(shot.end, at), sub: str(shot.sub, `${at}.sub`), seconds: num(shot.seconds, `${at}.seconds`) };
+  if (typeof shot.card === 'string') return { card: str(shot.card, at), seconds: positive(shot.seconds, `${at}.seconds`) };
+  if (typeof shot.end === 'string') return { end: str(shot.end, at), sub: str(shot.sub, `${at}.sub`), seconds: positive(shot.seconds, `${at}.seconds`) };
   const clip = str(shot.clip, `${at}.clip`);
   if (!/^[a-z0-9-]+$/.test(clip)) throw new Error(`${at}.clip must be a scene name`);
   /** @type {ClipShot} */
   const parsed = { clip, from: num(shot.from, `${at}.from`), to: num(shot.to, `${at}.to`), caption: str(shot.caption, `${at}.caption`) };
   if (parsed.to <= parsed.from) throw new Error(`${at}.to must come after from`);
-  if (shot.speed !== undefined) parsed.speed = num(shot.speed, `${at}.speed`);
+  if (shot.speed !== undefined) parsed.speed = positive(shot.speed, `${at}.speed`);
   if (shot.hold !== undefined) parsed.hold = num(shot.hold, `${at}.hold`);
   if (shot.eyebrow !== undefined) parsed.eyebrow = str(shot.eyebrow, `${at}.eyebrow`);
   if (shot.zoom !== undefined) {
-    const zoom = /** @type {Record<string, unknown>} */ (shot.zoom);
-    parsed.zoom = { from: num(zoom.from, `${at}.zoom.from`), to: zoom.to === undefined ? 1 : num(zoom.to, `${at}.zoom.to`), seconds: num(zoom.seconds, `${at}.zoom.seconds`), focusY: num(zoom.focusY, `${at}.zoom.focusY`) };
+    const zoom = record(shot.zoom, `${at}.zoom`);
+    parsed.zoom = { from: num(zoom.from, `${at}.zoom.from`), to: zoom.to === undefined ? 1 : num(zoom.to, `${at}.zoom.to`), seconds: positive(zoom.seconds, `${at}.zoom.seconds`), focusY: num(zoom.focusY, `${at}.zoom.focusY`) };
+    if (parsed.zoom.from < 1 || parsed.zoom.to < 1 || parsed.zoom.focusY > 1) throw new Error(`${at}.zoom must not zoom out, and focusY is a fraction of the screen`);
   }
   if (shot.taps !== undefined) {
     if (!Array.isArray(shot.taps)) throw new Error(`${at}.taps must be a list`);
     if (parsed.zoom !== undefined) throw new Error(`${at} cannot both zoom and show taps`);
     parsed.taps = shot.taps.map((tap, n) => {
       const where = `${at}.taps[${n}]`;
-      if (typeof tap !== 'object' || tap === null) throw new Error(`${where} must be an object`);
-      const raw = /** @type {Record<string, unknown>} */ (tap);
+      const raw = record(tap, where);
       const x = num(raw.x, `${where}.x`);
       const y = num(raw.y, `${where}.y`);
       if (x > 1 || y > 1) throw new Error(`${where} x and y are fractions of the screen`);
@@ -100,7 +114,7 @@ function parseBody(shot, at) {
   return parsed;
 }
 
-/** @param {Shot} shot @returns {number} */
+/** @param {Body} shot @returns {number} */
 function lengthOf(shot) {
   if ('clip' in shot) return (shot.to - shot.from) / (shot.speed ?? 1) + (shot.hold ?? 0);
   return shot.seconds;
@@ -182,7 +196,7 @@ function main() {
         text(`cap${index}.txt`, 'semibold.ttf', 46, TEXT, String(board.captionX), String(captionTop), 0.25, seconds - 0.05),
       ].filter((part) => part !== null).join(',');
       const graph = [
-        `[1:v]fps=${fps},trim=start=${shot.from}:end=${shot.to},setpts=(PTS-STARTPTS)/${speed},fps=${fps},tpad=stop_mode=clone:stop_duration=${(shot.hold ?? 0) + 1},${phone},trim=duration=${seconds},format=rgba[p]`,
+        `[1:v]fps=${fps},trim=start=${shot.from}:end=${shot.to},setpts=(PTS-STARTPTS)/${speed},fps=${fps},tpad=stop_mode=clone:stop_duration=${seconds},${phone},trim=duration=${seconds},format=rgba[p]`,
         `[2:v]format=gray,loop=-1:size=1,trim=duration=${seconds}[m]`,
         `[p][m]alphamerge[pm]`,
         `[0:v][3:v]overlay=${PX - B}:${PY - B}[s]`,
