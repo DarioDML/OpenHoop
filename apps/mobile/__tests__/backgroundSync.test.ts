@@ -1,6 +1,9 @@
 import { BackgroundSyncRunner, type BackgroundHost } from '@/data/backgroundSync/runner';
 import {
+  BACKGROUND_INTERVAL_MIN,
   BACKGROUND_RECENT_S,
+  CUT_SHORT_RETRY_S,
+  MIN_WAKE_GAP_S,
   FOREGROUND_RETRY_S,
   FOREGROUND_STALE_S,
   NO_BACKGROUND_SYNC,
@@ -11,6 +14,7 @@ import {
   backgroundSkip,
   backgroundSyncOn,
   foregroundSyncDue,
+  nextSyncAt,
   nextTryAt,
   parseBackgroundSync,
   serializeBackgroundSync,
@@ -375,6 +379,14 @@ describe('the log of syncs', () => {
     expect(attemptOf({ kind: 'ran', result: 'done' }, NOW, 312)).toEqual({ at: NOW, trigger: 'background', result: 'done', reason: null, samples: 312 });
   });
 
+  it('says when the iPhone safety net started a run', () => {
+    expect(attemptOf({ kind: 'skipped', reason: 'busy' }, NOW, 0, 'refresh')?.trigger).toBe('refresh');
+    expect(attemptOf({ kind: 'ran', result: 'done' }, NOW, 4, 'refresh')?.trigger).toBe('refresh');
+    const entry: SyncAttempt = { at: NOW, trigger: 'refresh', result: 'done', reason: null, samples: 3 };
+    expect(parseSyncLog(serializeSyncLog([entry]))).toEqual([entry]);
+    expect(new QuietRun('refresh').trigger).toBe('refresh');
+  });
+
   it('keeps two days and drops what lies in the future', () => {
     const log = appendAttempt([ran(49), ran(47), { ...ran(0), at: NOW + 3 * HOUR }], ran(0), NOW);
     expect(log.map((entry) => entry.at)).toEqual([at(47), NOW]);
@@ -392,5 +404,41 @@ describe('the log of syncs', () => {
     expect(syncDay(log, NOW)).toEqual({ syncs: 5, failed: 1, longestGap: { from: at(20), to: at(12), reasons: ['bluetooth-off'] } });
     expect(syncDay([], NOW)).toEqual({ syncs: 0, failed: 0, longestGap: { from: at(24), to: NOW, reasons: [] } });
     expect(syncDay([ran(23), ran(21), ran(19), ran(17), ran(15), ran(13), ran(11), ran(9), ran(7), ran(5), ran(3), ran(1)], NOW).longestGap).toBeNull();
+  });
+});
+
+describe('the next sync on an iPhone', () => {
+  const INTERVAL_S = BACKGROUND_INTERVAL_MIN * 60;
+
+  it('comes one interval after the last sync', () => {
+    expect(nextSyncAt(NO_BACKGROUND_SYNC, NOW - 600, NOW)).toBe(NOW - 600 + INTERVAL_S);
+    expect(nextSyncAt(NO_BACKGROUND_SYNC, null, NOW)).toBe(NOW + INTERVAL_S);
+  });
+
+  it('comes back soon after a run that was cut short', () => {
+    const state: BackgroundSyncState = { ...NO_BACKGROUND_SYNC, lastSyncAt: NOW, lastTryAt: NOW, last: { kind: 'ran', result: 'cut-short' }, lastAt: NOW };
+    expect(CUT_SHORT_RETRY_S).toBe(15 * 60);
+    expect(nextSyncAt(state, NOW, NOW)).toBe(NOW + CUT_SHORT_RETRY_S);
+  });
+
+  it('never asks for a wake right away, also when a sync is long overdue', () => {
+    expect(MIN_WAKE_GAP_S).toBe(15 * 60);
+    expect(nextSyncAt(NO_BACKGROUND_SYNC, NOW - 5 * HOUR, NOW)).toBe(NOW + MIN_WAKE_GAP_S);
+    const cut: BackgroundSyncState = { ...NO_BACKGROUND_SYNC, lastTryAt: NOW - 3 * HOUR, last: { kind: 'ran', result: 'cut-short' }, lastAt: NOW - 3 * HOUR };
+    expect(nextSyncAt(cut, NOW - 3 * HOUR, NOW)).toBe(NOW + MIN_WAKE_GAP_S);
+  });
+
+  it('waits as long as the back-off after failures asks', () => {
+    const failing: BackgroundSyncState = { ...NO_BACKGROUND_SYNC, lastTryAt: NOW, failures: 5, last: { kind: 'ran', result: 'out-of-reach' }, lastAt: NOW };
+    const backOff = nextTryAt(failing);
+    expect(backOff).not.toBeNull();
+    expect(nextSyncAt(failing, NOW - HOUR, NOW)).toBe(Math.max(backOff ?? 0, NOW - HOUR + INTERVAL_S));
+  });
+
+  it('lets a run that was cut short go on before the recent-sync pause ends', () => {
+    const facts: SyncFacts = { ...READY, lastSyncAt: NOW - 60 };
+    const cut: BackgroundSyncState = { ...NO_BACKGROUND_SYNC, lastSyncAt: NOW - 60, lastTryAt: NOW - 60, last: { kind: 'ran', result: 'cut-short' }, lastAt: NOW - 60 };
+    expect(backgroundSkip(true, facts, cut)).toBeNull();
+    expect(backgroundSkip(true, facts, { ...cut, last: { kind: 'ran', result: 'done' } })).toBe('recent');
   });
 });

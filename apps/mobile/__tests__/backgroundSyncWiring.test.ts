@@ -95,9 +95,9 @@ describe('the WorkManager parts the app keeps', () => {
 });
 
 describe('background sync on iOS', () => {
-  it('changes nothing about the app bundle', () => {
-    expect(appJson.expo.ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central', 'location']);
-    expect(Object.keys(appJson.expo.ios.infoPlist)).not.toContain('BGTaskSchedulerPermittedIdentifiers');
+  it('adds only the safety net to the app bundle, without a package of its own', () => {
+    expect(appJson.expo.ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central', 'location', 'fetch']);
+    expect(appJson.expo.ios.infoPlist.BGTaskSchedulerPermittedIdentifiers).toEqual(['app.openhoop.mobile.sync-refresh']);
     expect(text(MODULE, 'ios', 'SmartWakeModule.swift')).not.toContain('scheduleBackgroundSync');
     expect(existsSync(join(ROOT, 'node_modules', 'expo-background-task'))).toBe(false);
   });
@@ -107,6 +107,7 @@ describe('background sync on iOS', () => {
     backgroundScheduler.schedule(120);
     backgroundScheduler.cancel();
     backgroundScheduler.notBefore(5);
+    expect(() => backgroundScheduler.planNext(1_900_000_000, 'AA:00:00:00:00:01')).not.toThrow();
     expect(backgroundScheduler.lastSkip()).toBeNull();
     expect(backgroundScheduler.unrestrictedBattery()).toBeNull();
     expect(backgroundScheduler.openBatterySettings()).toBe(false);
@@ -137,5 +138,48 @@ describe('the controller', () => {
     const run = body('backgroundSync = async', 'private refreshBackgroundView');
     expect(run).toContain('this.dropConnection()');
     expect(run).toContain('if (held');
+  });
+});
+
+describe('background sync on iOS, natively', () => {
+  const IOS = join(MODULE, 'ios');
+
+  it('registers the safety net before the app has finished launching, under the name the app asks iOS for', () => {
+    expect(text(IOS, 'SyncRefresh.swift')).toContain('"app.openhoop.mobile.sync-refresh"');
+    expect(appJson.expo.ios.infoPlist.BGTaskSchedulerPermittedIdentifiers).toContain('app.openhoop.mobile.sync-refresh');
+    const delegate = text(IOS, 'SmartWakeAppDelegate.swift');
+    expect(delegate.indexOf('SyncRefresh.shared.register()')).toBeGreaterThan(-1);
+    expect(delegate.indexOf('SyncRefresh.shared.register()')).toBeLessThan(delegate.indexOf('resumeAfterLaunch()'));
+  });
+
+  it('never re-arms the timer for a reason that is running, and waits for the band rather than a timer to sync', () => {
+    const swift = text(IOS, 'WakeConnection.swift');
+    expect(swift).toMatch(/private var timerAt: Date\? \{\s*running \? nil : at\s*\}/);
+    expect(swift).toContain('guard let next = timerAt else { return }');
+  });
+
+  it('pushes a sync time that passed while the app was open past the moment the app leaves', () => {
+    const swift = text(IOS, 'WakeConnection.swift');
+    expect(swift.indexOf('self?.postponeOverdueSync()')).toBeGreaterThan(-1);
+    expect(swift.indexOf('self?.postponeOverdueSync()')).toBeLessThan(swift.indexOf('self?.rearm()'));
+  });
+
+  it('ends a frozen smart wake as well as a frozen sync when iOS takes the time back', () => {
+    const swift = text(IOS, 'WakeConnection.swift');
+    const handler = swift.slice(swift.indexOf('beginBackgroundTask(withName:'), swift.indexOf('private func releaseBackgroundIfIdle'));
+    expect(handler).toContain('self?.wakeExpired()');
+    expect(handler).toContain('self?.syncExpired()');
+  });
+
+  it('lets go of the band after an iPhone background run, also when the app held it before', () => {
+    const controller = text(ROOT, 'src', 'data', 'controller.ts');
+    const run = controller.slice(controller.indexOf('  backgroundSync = async'), controller.indexOf('  private refreshBackgroundView'));
+    expect(run).toMatch(/if \(isIos\(\)\) \{\s*await this\.releaseIdleLink\(\);\s*return;\s*\}/);
+    expect(run.indexOf('isIos()')).toBeLessThan(run.indexOf('if (held'));
+  });
+
+  it('offers the app what it calls', () => {
+    const module = text(IOS, 'SmartWakeModule.swift');
+    for (const name of ['onSyncWake', 'onSyncStop', 'scheduleSync', 'cancelSync', 'finishSync']) expect(module).toContain(`"${name}"`);
   });
 });

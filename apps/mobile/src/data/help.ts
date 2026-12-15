@@ -70,7 +70,7 @@ const ACCURACY_LINK: HelpLink = { label: 'aboutx.accuracy.title', href: '/you/ac
  * Two answers that describe what OpenHoop cannot do yet: sync in the background, and read an export back. When it can,
  * only these two change.
  */
-const SYNC_SELF: HelpEntry['answer'] = ({ smartWakeAvailable }) => [say(smartWakeAvailable ? 'help.a.syncSelfAlarm' : 'help.a.syncSelf')];
+const SYNC_SELF: HelpEntry['answer'] = ({ smartWakeAvailable }) => [say(smartWakeAvailable ? (isIos() ? 'help.a.syncSelfIos' : 'help.a.syncSelfAlarm') : 'help.a.syncSelf')];
 const BACKUP: HelpEntry['answer'] = () => [say('help.a.backup', DATA_PLACE)];
 
 export const HELP_ENTRIES: readonly HelpEntry[] = [

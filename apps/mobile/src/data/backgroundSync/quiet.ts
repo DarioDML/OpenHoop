@@ -2,7 +2,10 @@ import type { SyncStop } from '@openhoop/core';
 
 import type { TranslationKey } from '@/i18n';
 
+import type { BackgroundTrigger } from './log';
 import type { RunResult } from './policy';
+
+export type QuietTrigger = 'opened' | BackgroundTrigger;
 
 /** A sync nobody asked for: it shows no progress and no error, and gives way to whatever the wearer starts. */
 export class QuietRun {
@@ -13,7 +16,7 @@ export class QuietRun {
   samples = 0;
 
   constructor(
-    readonly trigger: 'opened' | 'background',
+    readonly trigger: QuietTrigger,
     parent: AbortSignal | null = null,
   ) {
     if (parent === null) return;

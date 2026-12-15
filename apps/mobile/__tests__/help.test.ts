@@ -94,12 +94,23 @@ describe('answers that must stay true', () => {
     expect(answer('lock')).not.toContain(en('lock.locked.body'));
   });
 
-  it('syncing by itself says what Android does in the background and what an iPhone does not', () => {
-    expect(answer('syncSelf')).toMatch(/^Yes, with a paired band near your phone\. About every two hours Android/);
-    expect(answer('syncSelf')).toContain('“Sync in the background”');
-    expect(answer('syncSelf', en, { smartWakeAvailable: false })).toMatch(/^Partly\. .*iPhone does not let it start by itself/);
-    expect(answer('syncSelf', nl)).toMatch(/^Ja, met een gekoppelde band/);
-    expect(answer('syncSelf', nl, { smartWakeAvailable: false })).toMatch(/^Deels\./);
+  it('syncing by itself says what Android and an iPhone do in the background, and what it needs', () => {
+    const real = Platform.OS;
+    try {
+      Platform.OS = 'android';
+      expect(answer('syncSelf')).toMatch(/^Yes, with a paired band near your phone\. About every two hours Android/);
+      expect(answer('syncSelf')).toContain('“Sync in the background”');
+      expect(answer('syncSelf', nl)).toMatch(/^Ja, met een gekoppelde band/);
+      Platform.OS = 'ios';
+      expect(answer('syncSelf')).toMatch(/^Yes, with a paired band near your phone\. About every two hours/);
+      expect(answer('syncSelf')).toContain('still being tested on iPhone');
+      expect(answer('syncSelf')).toContain('app switcher');
+      expect(answer('syncSelf', nl)).toMatch(/^Ja, met een gekoppelde band/);
+      expect(answer('syncSelf', en, { smartWakeAvailable: false })).toMatch(/^Partly\. .*allow OpenHoop to use Bluetooth/);
+      expect(answer('syncSelf', nl, { smartWakeAvailable: false })).toMatch(/^Deels\./);
+    } finally {
+      Platform.OS = real;
+    }
   });
 
   it.each(LANGUAGES)('a backup answer names the place its link opens (%s)', (_, t) => {

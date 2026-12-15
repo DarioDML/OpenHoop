@@ -5,7 +5,6 @@ import localeNl from '../locales/nl.json';
 import packageJson from '../package.json';
 import { useGradleVersion as withPinnedGradle } from '../plugins/withAndroidBuildFixes';
 import { applyReleaseSigning } from '../plugins/withReleaseSigning';
-import { removeFetchMode } from '../plugins/withoutFetchBackgroundMode';
 
 const GENERATED_GRADLE = `
 android {
@@ -91,14 +90,10 @@ describe('iOS configuration', () => {
     expect(ios.entitlements['com.apple.security.application-groups']).toEqual([`group.${ios.bundleIdentifier}`]);
   });
 
-  it('runs in the background only for Bluetooth and a route being recorded', () => {
-    expect(ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central', 'location']);
-  });
-
-  it('drops the background fetch mode the task manager would add', () => {
-    expect(appJson.expo.plugins).toContain('./plugins/withoutFetchBackgroundMode');
-    expect(removeFetchMode({ UIBackgroundModes: ['bluetooth-central', 'location', 'fetch'] }).UIBackgroundModes).toEqual(['bluetooth-central', 'location']);
-    expect(removeFetchMode({}).UIBackgroundModes).toEqual([]);
+  it('runs in the background only for Bluetooth, a route being recorded and the background sync safety net', () => {
+    expect(ios.infoPlist.UIBackgroundModes).toEqual(['bluetooth-central', 'location', 'fetch']);
+    expect(ios.infoPlist.BGTaskSchedulerPermittedIdentifiers).toEqual(['app.openhoop.mobile.sync-refresh']);
+    expect(appJson.expo.plugins).not.toContain('./plugins/withoutFetchBackgroundMode');
   });
 
   it('keeps the background location permission blocked: a route records through a visible foreground service', () => {

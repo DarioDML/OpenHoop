@@ -8,6 +8,10 @@ export const BACKGROUND_INTERVAL_MIN = 120;
 export const FOREGROUND_STALE_S = 15 * 60;
 export const FOREGROUND_RETRY_S = 5 * 60;
 export const BACKGROUND_RECENT_S = 30 * 60;
+/** An iPhone run that iOS cut off goes on this much later, so a large backlog arrives in steps. */
+export const CUT_SHORT_RETRY_S = 15 * 60;
+/** An iPhone is never asked to wake the app sooner than this after now, so a run that could not sync cannot loop. */
+export const MIN_WAKE_GAP_S = 15 * 60;
 /** Android ends a job after ten minutes; what comes after the transfer needs the rest. */
 export const TRANSFER_LIMIT_MS = 5 * 60_000;
 /** The whole run, what follows the sync included, ends before the 520 s Android gives the headless task. */
@@ -95,9 +99,19 @@ export function backgroundSkip(enabled: boolean, facts: SyncFacts, state: Backgr
   if (!enabled) return 'off';
   const band = bandProblem(facts);
   if (band !== null) return band;
-  if (within(facts.lastSyncAt, facts.nowS, BACKGROUND_RECENT_S)) return 'recent';
+  if (!cutShort(state) && within(facts.lastSyncAt, facts.nowS, BACKGROUND_RECENT_S)) return 'recent';
   const next = nextTryAt(state);
   return next !== null && within(state.lastTryAt, facts.nowS, next - (state.lastTryAt ?? 0)) ? 'backing-off' : null;
+}
+
+function cutShort(state: BackgroundSyncState): boolean {
+  return state.last?.kind === 'ran' && state.last.result === 'cut-short';
+}
+
+/** When an iPhone should next wake the app to sync. */
+export function nextSyncAt(state: BackgroundSyncState, lastSyncAt: number | null, nowS: number): number {
+  const base = cutShort(state) ? (state.lastTryAt ?? nowS) + CUT_SHORT_RETRY_S : (lastSyncAt ?? nowS) + BACKGROUND_INTERVAL_MIN * 60;
+  return Math.max(base, nextTryAt(state) ?? base, nowS + MIN_WAKE_GAP_S);
 }
 
 /** Whether Android should be asked for runs at all. */
