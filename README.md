@@ -38,7 +38,7 @@ Screens from the demo band, with invented data.
 - **Training:** live and manual activities, GPS routes, strength sessions, detected workouts, heart rate zones
 - **Health:** what stood out about a day, stress, VO₂ max, body age, cycle, symptoms, lab results, a PDF report
 - **Band:** alarm and smart wake, live heart rate, raw ECG trace (MG), raw motion and optical data, settings
-- **Around it:** journal, help with guided tours, coach with your own API key, widgets, Health Connect, Apple Health, Strava upload, background sync on Android
+- **Around it:** journal, help with guided tours, coach with your own API key, widgets, Health Connect, Apple Health, Strava upload, background sync (on iPhone still being tested)
 - **Your data:** in an encrypted database on the phone; a copy locked with your own passphrase that you can put back on a new phone; export whenever you like
 
 The [full list, with the known limits](docs/features.md).
