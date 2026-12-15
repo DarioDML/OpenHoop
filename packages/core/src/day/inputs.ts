@@ -13,6 +13,7 @@ export interface ShadowValue {
 }
 
 export interface ShadowSink {
+  wants(metric: CandidateMetric): boolean;
   add(metric: CandidateMetric, value: ShadowValue): void;
 }
 

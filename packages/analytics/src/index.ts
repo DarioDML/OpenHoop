@@ -278,6 +278,8 @@ export {
 export type { ActivityBasis, EffectiveAgeResult, ExposureId, ExposureInputs, ExposureYears, HazardPoint } from './effectiveAge';
 export { SLEEP_STAGES, STAGE_EPOCH_S, STAGE_MIN_COVERAGE, STAGE_VALIDATION, classifyRecentStages, classifyStages, stageTrace } from './stages';
 export type { RecentStageEpoch, SleepStage, StageEpoch, StageProbabilities, StageSpan, StageTotals, StageTrace, StagedNight } from './stages';
+export { STAGE_V3_VALIDATION, classifyStagesV3, stageTraceV3, stageValidationOf } from './stagesV3';
+export type { StageTraceV3, StageValidation } from './stagesV3';
 export {
   LIVE_SETTLE_MS,
   MIN_BOUT_LOW_MOTION_S,

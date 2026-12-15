@@ -1,6 +1,6 @@
 import { sortedUnique } from './series';
 import { STAGE_EPOCH_S, epochSeries, hasSignal, stageFeatures } from './stageFeatures';
-import type { StageFeatures } from './stageFeatures';
+import type { EpochSeries, StageFeatures } from './stageFeatures';
 import { STAGE_MODEL } from './stagesModel';
 import { ALGO, fail, succeed } from './types';
 import type { Outcome, Sample } from './types';
@@ -53,6 +53,11 @@ export interface StagedNight {
 export interface StageSpan {
   onset: number;
   offset: number;
+}
+
+export interface StageHmm {
+  readonly prior: readonly number[];
+  readonly transition: readonly (readonly number[])[];
 }
 
 interface StageNet {
@@ -124,27 +129,27 @@ function emissions(model: StageNetwork, features: StageFeatures): number[][] {
   return features.rows.map((row, k) => emission(model, row, features.scored[k] === true));
 }
 
-function forward(emissions: readonly number[][]): number[][] {
+export function forward(emissions: readonly number[][], hmm: StageHmm = STAGE_MODEL): number[][] {
   const alpha: number[][] = [];
   emissions.forEach((em, k) => {
     const prev = alpha[k - 1];
     const pred =
       prev === undefined
-        ? [...STAGE_MODEL.prior]
-        : STAGE_MODEL.transition.map((_, j) => prev.reduce((acc, a, i) => acc + a * (STAGE_MODEL.transition[i]?.[j] ?? 0), 0));
+        ? [...hmm.prior]
+        : hmm.transition.map((_, j) => prev.reduce((acc, a, i) => acc + a * (hmm.transition[i]?.[j] ?? 0), 0));
     alpha.push(normalize(pred.map((v, c) => v * (em[c] ?? 1))));
   });
   return alpha;
 }
 
-function forwardBackward(emissions: readonly number[][]): number[][] {
-  const alpha = forward(emissions);
+export function forwardBackward(emissions: readonly number[][], hmm: StageHmm = STAGE_MODEL): number[][] {
+  const alpha = forward(emissions, hmm);
   const beta: number[][] = emissions.map(() => new Array<number>(CLASS_COUNT).fill(1));
   for (let k = emissions.length - 2; k >= 0; k--) {
     const next = emissions[k + 1] ?? [];
     const after = beta[k + 1] ?? [];
     beta[k] = normalize(
-      STAGE_MODEL.transition.map((row) => row.reduce((acc, p, j) => acc + p * (next[j] ?? 1) * (after[j] ?? 1), 0)),
+      hmm.transition.map((row) => row.reduce((acc, p, j) => acc + p * (next[j] ?? 1) * (after[j] ?? 1), 0)),
     );
   }
   return alpha.map((a, k) => normalize(a.map((v, c) => v * (beta[k]?.[c] ?? 1))));
@@ -160,11 +165,11 @@ function stageAt(index: number): SleepStage {
   return SLEEP_STAGES[index] ?? 'light';
 }
 
-function nightLabels(posterior: readonly number[][], picked: readonly number[]): SleepStage[] {
+function nightLabels(posterior: readonly number[][], picked: readonly number[], wakeShare: number): SleepStage[] {
   const wakeOf = (k: number): number => posterior[k]?.[0] ?? 0;
   let expected = 0;
   for (const k of picked) expected += wakeOf(k);
-  const count = Math.floor(STAGE_MODEL.wakeShare * expected + 0.5);
+  const count = Math.floor(wakeShare * expected + 0.5);
   const awake = new Set(
     picked
       .slice()
@@ -191,38 +196,64 @@ export function stageTrace(samples: readonly Sample[], onset: number, epochs: nu
   return { features: features.rows.map((row) => [...row]), scored: features.scored, posterior: live ? forward(em) : forwardBackward(em) };
 }
 
-export function classifyStages(samples: readonly Sample[], spans: readonly StageSpan[]): Outcome<StagedNight> {
+export interface NightPosterior {
+  scored: readonly boolean[];
+  posterior: readonly number[][];
+}
+
+/** How a finished-night model turns the night's samples into smoothed probabilities, and its awake rule. */
+export interface NightStager {
+  algo: string;
+  wakeShare: number;
+  posterior: (rows: readonly Sample[], series: EpochSeries, onset: number) => NightPosterior;
+}
+
+/** The period, coverage and awake rules shared by the finished-night models. */
+export function stageNight(samples: readonly Sample[], spans: readonly StageSpan[], stager: NightStager): Outcome<StagedNight> {
+  const { algo } = stager;
   const sorted = spans.slice().sort((a, b) => a.onset - b.onset);
   const first = sorted[0];
   const last = sorted[sorted.length - 1];
-  if (first === undefined || last === undefined) return fail('no-sleep', ALGO.stages);
+  if (first === undefined || last === undefined) return fail('no-sleep', algo);
   const onset = first.onset;
   const count = Math.floor((last.offset + 1 - onset) / STAGE_EPOCH_S);
-  if (count <= 0) return fail('no-sleep', ALGO.stages);
+  if (count <= 0) return fail('no-sleep', algo);
   const rows = sortedUnique(samples);
   const series = epochSeries(rows, onset, count);
-  if (!hasSignal(series)) return fail('missing-signal', ALGO.stages);
-  const features = stageFeatures(rows, series, onset, STAGE_MODEL.night.features, false);
-  const posterior = forwardBackward(emissions(STAGE_MODEL.night, features));
+  if (!hasSignal(series)) return fail('missing-signal', algo);
+  const { scored, posterior } = stager.posterior(rows, series, onset);
   const inside = (t: number): boolean => sorted.some((s) => t >= s.onset && t + STAGE_EPOCH_S <= s.offset + 1);
   const picked: number[] = [];
   let expected = 0;
   for (let k = 0; k < count; k++) {
     if (!inside(onset + k * STAGE_EPOCH_S)) continue;
     expected++;
-    if (features.scored[k] === true && posterior[k] !== undefined) picked.push(k);
+    if (scored[k] === true && posterior[k] !== undefined) picked.push(k);
   }
-  if (expected === 0) return fail('no-sleep', ALGO.stages);
+  if (expected === 0) return fail('no-sleep', algo);
   const coverage = picked.length / expected;
-  if (coverage < STAGE_MIN_COVERAGE) return fail('low-coverage', ALGO.stages);
+  if (coverage < STAGE_MIN_COVERAGE) return fail('low-coverage', algo);
   const totals: StageTotals = { wake: 0, light: 0, deep: 0, rem: 0 };
-  const labels = nightLabels(posterior, picked);
+  const labels = nightLabels(posterior, picked, stager.wakeShare);
   const epochs: StageEpoch[] = picked.map((k, i) => {
     const stage = labels[i] ?? 'light';
     totals[stage] += STAGE_EPOCH_S;
     return { t: onset + k * STAGE_EPOCH_S, stage };
   });
-  return succeed({ epochs, totals }, coverage, ALGO.stages);
+  return succeed({ epochs, totals }, coverage, algo);
+}
+
+const STANDARD_NIGHT: NightStager = {
+  algo: ALGO.stages,
+  wakeShare: STAGE_MODEL.wakeShare,
+  posterior: (rows, series, onset) => {
+    const features = stageFeatures(rows, series, onset, STAGE_MODEL.night.features, false);
+    return { scored: features.scored, posterior: forwardBackward(emissions(STAGE_MODEL.night, features)) };
+  },
+};
+
+export function classifyStages(samples: readonly Sample[], spans: readonly StageSpan[]): Outcome<StagedNight> {
+  return stageNight(samples, spans, STANDARD_NIGHT);
 }
 
 /**

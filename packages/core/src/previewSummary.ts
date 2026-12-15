@@ -103,9 +103,17 @@ export function vendorValue(metric: CandidateMetric, day: DayRecord, vendor: Ven
     case 'maxHr':
     case 'load':
       return pairedCycle(day, vendor.cycles)?.dayStrain ?? null;
+    case 'stages':
+      return restorativeOf(pairedSleep(day, vendor.sleeps));
     case 'skinTemp':
       return null;
   }
+}
+
+function restorativeOf(sleep: VendorSleep | null): number | null {
+  if (sleep === null || sleep.lightMin === null || sleep.deepMin === null || sleep.remMin === null) return null;
+  const asleep = sleep.lightMin + sleep.deepMin + sleep.remMin;
+  return asleep > 0 ? ((sleep.deepMin + sleep.remMin) / asleep) * 100 : null;
 }
 
 export function dayNumber(day: string): number {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { STAGE_VALIDATION } from '@openhoop/analytics';
+import { stageValidationOf } from '@openhoop/analytics';
 import type { SleepStagesSummary, StageEpochRow } from '@openhoop/core';
 
 import { formatNumber } from '@/lib/format';
@@ -26,6 +26,7 @@ interface Props {
 export function StageCard({ stages, hypnogram, edited = false, split = true, legend, laneLabels = true, testID = 'card-stages' }: Props) {
   const { t, language, reason } = useT();
   const totals = stages?.totals ?? null;
+  const validation = stageValidationOf(stages?.algo);
 
   return (
     <Card style={{ gap: spacing.md }} testID={testID}>
@@ -57,9 +58,9 @@ export function StageCard({ stages, hypnogram, edited = false, split = true, leg
       )}
       <AppText variant="label" muted>
         {t('stage.note', {
-          accuracy: Math.round(STAGE_VALIDATION.accuracy * 100),
-          kappa: formatNumber(STAGE_VALIDATION.kappa, 2, language),
-          subjects: STAGE_VALIDATION.subjects,
+          accuracy: Math.round(validation.accuracy * 100),
+          kappa: formatNumber(validation.kappa, 2, language),
+          subjects: validation.subjects,
         })}
       </AppText>
     </Card>

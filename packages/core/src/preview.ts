@@ -20,6 +20,6 @@ export interface PreviewOptions extends Omit<RecomputeOptions, 'from' | 'to'> {
 
 export async function calculationPreview(store: Store, opts: PreviewOptions): Promise<PreviewSeries> {
   const { metric, optionAlgo, nowS, reference, onProgress, ...recompute } = opts;
-  const days = await shadowDays(store, { ...recompute, from: nowS - PREVIEW_DAYS * DAY_S, to: nowS }, onProgress);
+  const days = await shadowDays(store, { ...recompute, metric, from: nowS - PREVIEW_DAYS * DAY_S, to: nowS }, onProgress);
   return previewSeries(days, metric, optionAlgo, reference);
 }

@@ -72,3 +72,27 @@ Limits that matter for this band:
 Where stages are computed: only for the main night, inside its sleep periods, and only from band readings. For a corrected night the stages follow your corrected times, still using only what the band measured. Naps and sleep you add by hand get no stages, because the model was fitted on whole nights and uses the hours since the start of the night. When fewer than 80 % of the night's epochs have enough heart rate and motion, the app shows the reason instead of stages. Stage totals do not replace "asleep", which stays the band's own sleep detection (level B), so the two can differ. The epochs are stored in the `sleep_stages` table and are part of the export (`sleep_stages.csv`); Health Connect gets no stages. After an update that adds or changes a derived value, the app recomputes every stored day once at the next start, so older nights get the new stages as well.
 
 For a night that is still going on (for example an alarm that waits for light sleep), a separate network uses windows that end at the epoch and references over the epochs so far, the smoothing runs forward only, and each epoch takes its most likely stage, so a stage never depends on later data. For the last epoch at 5-minute cut points it agreed on 70.1 %, kappa 0.49 (previous model 63.1 %, kappa 0.34).
+
+## Wider look at the night (a choice)
+
+Version 3 (`stages.nn-ctx-hmm30s@3`, `stagesV3.ts`, model in `stagesModelV3.ts`) can be chosen under You & settings → Help & about → Calculation per metric → Sleep stages. The standard model above stays the default. It differs in four ways:
+
+- **Context.** Next to the inputs of version 2, each epoch also sees the means of its heart rate, heart rate spread, rank in the night and motion over bands of epochs before and after it (up to 15 minutes each way), four short-movement features and twenty features that set the epoch against the rest of the night. Its beat features get the same treatment over bands of up to 4 minutes each way.
+- **A second look.** A second small network reads the first network's stage probabilities over bands of up to 20 minutes each way, plus the hours since the start and the hours left, and gives the probabilities the smoothing uses. It was trained on first-network outputs for people the first network had not seen (four folds per dataset), so it learns from honest mistakes.
+- **Home nights in training.** BIDSleep is added to sleep-accel, BOAS and HMC. The headband scores more deep sleep than a sleep lab, so BIDSleep gets its own output offset in training, which is left out when the app runs the model. Its labels are softened (15 % of each label spread evenly over the four stages) because a headband is a weaker reference.
+- **Missing signals.** Nights with motion and no beats are trained on as well, so a night with too few beats is staged from heart rate and motion.
+
+The class shares and the transitions come from sleep-accel, as in version 2. The smoothing settings were chosen on BOAS and HMC people, never on the lab nights.
+
+Checked the same way as version 2, nested leave one person out on the 31 sleep-accel nights, and at home on BIDSleep with whole people held out (six folds); `train_stages_v3.py <sleep-accel> <boas> <hmc> <bidsleep> --evaluate` prints these numbers and rewrites the model file and the test fixture.
+
+| | Version 2 (standard) | Version 3 |
+| --- | --- | --- |
+| Lab, kappa four classes | 0.53 | 0.57 |
+| Lab, deep sleep a night (the lab scored 57 min) | 56 min | 70 min |
+| Home, kappa four classes | 0.39 | 0.52 |
+| Home, deep sleep a night (the headband scored 78 min) | 40 min | 58 min |
+
+In the lab the change per person was +0.046 kappa (bootstrap 95 % interval +0.004 to +0.087), better for 18 of 31 people, Wilcoxon p = 0.066. At home it was better on 219 of 232 nights, +0.13 kappa per night. The rule set before that test was to make version 3 the default only if the lab gain was clear (p below 0.025 with the interval above zero); it was not quite, so version 3 is a choice and version 2 stays the default. At home it agreed clearly better, and it reads deep sleep and REM closer to the headband, but in the lab it calls more deep sleep than the lab scored. The lab nights had also been used for final tests of earlier candidates, so the lab result of version 3 may be a little optimistic.
+
+What the choice changes: the stages of finished nights, and through their awake epochs sleep efficiency, time to fall asleep and disturbances; the Sleep score in use does not read them. The stage card and the accuracy page show the lab result of the model that staged the night. A night in progress, and the alarm that waits for light sleep, keep using version 2's separate live network. Version 3 takes about twice as long per night as version 2. Like version 2 it has not been checked against a sleep lab on a WHOOP band.

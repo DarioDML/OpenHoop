@@ -16,6 +16,8 @@ import { SKIN_TEMP_SLOT } from './skinTemp';
 import type { SkinTempSlot } from './skinTemp';
 import { SLEEP_SCORE_SLOT } from './sleepScore';
 import type { SleepScoreSlot } from './sleepScore';
+import { STAGES_SLOT } from './stages';
+import type { StagesSlot } from './stages';
 import type { AlgoSlot, AlgoVersion, CandidateMetric, FirstDiffers } from './types';
 
 export * from './types';
@@ -27,6 +29,7 @@ export * from './readiness';
 export * from './sleepScore';
 export * from './maxHr';
 export * from './load';
+export * from './stages';
 
 export interface Slots {
   hrv: HrvSlot;
@@ -37,6 +40,7 @@ export interface Slots {
   sleepScore: SleepScoreSlot;
   maxHr: MaxHrSlot;
   load: LoadSlot;
+  stages: StagesSlot;
 }
 
 export const SLOTS: Slots = {
@@ -48,6 +52,7 @@ export const SLOTS: Slots = {
   sleepScore: SLEEP_SCORE_SLOT,
   maxHr: MAX_HR_SLOT,
   load: LOAD_SLOT,
+  stages: STAGES_SLOT,
 };
 
 export type ActiveVersions = { [K in keyof Slots]: Slots[K]['current'] };
@@ -66,6 +71,7 @@ export function activeVersions(slots: Slots, choices: AlgoChoices): ActiveVersio
     sleepScore: choose(slots.sleepScore, choices.sleepScore),
     maxHr: choose(slots.maxHr, choices.maxHr),
     load: choose(slots.load, choices.load),
+    stages: choose(slots.stages, choices.stages),
   };
 }
 

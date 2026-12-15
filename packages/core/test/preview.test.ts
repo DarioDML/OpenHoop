@@ -33,6 +33,7 @@ const ACTIVE: ActiveAlgos = {
   sleepScore: ALGO.sleepScore,
   maxHr: ALGO.maxHr,
   load: ALGO.load,
+  stages: ALGO.stages,
 };
 
 function value(algo: string, v: number | null): ShadowValue {
@@ -194,6 +195,7 @@ describe('calculation preview', () => {
     expect(slot('respiratory', CANDIDATE_ALGO.respiratory)).toEqual({ kind: 'any-night' });
     expect(slot('skinTemp', CANDIDATE_ALGO.skinTemp)).toEqual({ kind: 'any-night' });
     expect(slot('sleepScore', CANDIDATE_ALGO.sleepScore)).toEqual({ kind: 'any-night' });
+    expect(slot('stages', CANDIDATE_ALGO.stages)).toEqual({ kind: 'any-night' });
     expect(slot('hrv', 'unknown@1')).toEqual({ kind: 'any-night' });
   });
 
@@ -254,6 +256,21 @@ describe('calculation preview', () => {
     expect(pairedCycle(day, [cycle(start + 4 * 3_600)])).toBeNull();
     expect(pairedSleep(day, [sleep(start + 12 * 3_600, { performancePct: 50 })])).toBeNull();
     expect(pairedSleep(day, [sleep(start + 12 * 3_600, { performancePct: 50 }), sleep(start - 1_800, { performancePct: 70 })])?.performancePct).toBe(70);
+  });
+
+  it('the stages reference is the deep and REM share of the paired vendor sleep', () => {
+    const start = dayStartAt(3);
+    const record = blankDay(3, {
+      sleep: {
+        ...blankDay(3).sleep,
+        periods: [{ onset: start, offset: start + 8 * 3_600, asleepS: 7 * 3_600, inBedS: 8 * 3_600, nap: false, source: 'detected', editId: null }],
+      },
+    });
+    const day: ShadowDay = { ...shadowDay(3, 'stages', 40, 45), record };
+    const staged = vendor([], [sleep(start - 600, { lightMin: 240, deepMin: 90, remMin: 90 })]);
+    expect(previewSeries([day], 'stages', 'stages.fake@2', staged).points[0]?.reference).toBeCloseTo(42.857, 3);
+    const unstaged = vendor([], [sleep(start - 600, { lightMin: 240, deepMin: null, remMin: 90 })]);
+    expect(previewSeries([day], 'stages', 'stages.fake@2', unstaged).points[0]?.reference).toBeNull();
   });
 
   describe('on a store', () => {

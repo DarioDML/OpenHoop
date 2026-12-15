@@ -2,6 +2,12 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
+## Unreleased
+
+### New
+
+- **A second way to read your sleep stages:** under You & settings → Help & about → Calculation per metric → Sleep stages you can now choose "Wider look at the night". It weighs the 15 minutes before and after each moment, rereads its first guess against the 20 minutes around it, and also learned from nights people slept at home. Checked on nights it never saw, it matched an EEG headband at home clearly better than the standard stages (kappa 0.52 against 0.39) and a sleep lab about as well (0.57 against 0.53, not a clear enough win to make it the default), but in the lab it found more deep sleep than the lab scored. The awake time it finds also counts in sleep efficiency, time to fall asleep and times awake; the Sleep score itself does not change. Past nights are worked out again when you switch. The night in progress, and the alarm that waits for light sleep, keep the standard stages. It has not been checked against a sleep lab on this band yet. The standard stages stay the default.
+
 ## 0.5.1 (2026-12-15)
 
 ### New

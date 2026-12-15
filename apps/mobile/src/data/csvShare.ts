@@ -22,7 +22,7 @@ export async function shareCsvFile(folderName: string, fileName: string, csv: st
   const dir = folder(folderName);
   dir.create({ intermediates: true, idempotent: true });
   const file = new File(dir, fileName);
-  file.write(csv);
+  await file.write(csv);
   try {
     await shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: 'OpenHoop' });
   } finally {

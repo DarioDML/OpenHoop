@@ -16,6 +16,7 @@ const ACTIVE: ActiveAlgos = {
   sleepScore: ALGO.sleepScore,
   maxHr: ALGO.maxHr,
   load: ALGO.load,
+  stages: ALGO.stages,
 };
 
 const CANDIDATE = 'hrv.fake@9';
