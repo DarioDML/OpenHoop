@@ -6,7 +6,7 @@ Datasets, none of them part of this repository:
 - BOAS (López-Larraz et al., OpenNeuro ds005555, https://doi.org/10.18112/openneuro.ds005555.v1.1.3, CC0): finger pulse wave
   and head acceleration.
 - HMC Sleep Staging v1.1 (Alvarez-Estevez and Rijsman, PhysioNet, https://doi.org/10.13026/t79q-fr32, CC-BY 4.0): ECG, no motion.
-- BIDSleep v1.0.1 (PhysioNet 2026, https://doi.org/10.13026/rees-1092, ODC-BY 1.0): watch heart rate and wrist acceleration at
+- BIDSleep v1.0.1 (Song, Zhang, Zhou and Dutta, PhysioNet 2026, https://doi.org/10.13026/rees-1092, ODC-BY 1.0): watch heart rate and wrist acceleration at
   home, several nights per person, stages from an EEG headband checked by one expert; no beat intervals.
 
 `python -I packages/analytics/test/stage_data.py boas <folder>` (or `hmc <folder> [count]`, or `bidsleep <folder>`) downloads
