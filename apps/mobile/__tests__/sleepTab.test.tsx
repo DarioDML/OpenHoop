@@ -151,7 +151,7 @@ describe('Sleep tab, Day view', () => {
     await fireEvent.press(screen.getByTestId('planner-open'));
     expect(mockPush).toHaveBeenCalledWith('/sleep/tonight');
     await fireEvent.press(screen.getByTestId('planner-set-alarm'));
-    expect(String(mockPush.mock.calls[1]?.[0])).toMatch(/^\/sleep\/tonight\?section=alarm&minutes=\d+$/);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/sleep/tonight', params: { section: 'alarm', minutes: expect.stringMatching(/^\d+$/) } });
   });
 
   it('renders in Dutch at 360 dp and font scale 1.3', async () => {

@@ -183,7 +183,6 @@
   "profile.badge.points.other": "Goed voor {points} punten voor je niveau.",
   "profile.ach.noteLevel": "Prestaties worden geteld uit de dagen op deze telefoon. Elke badge levert punten op voor je niveau: 1 voor de eerste trede, tot 4 voor de vierde.",
   "profile.band": "Band {model}",
-  "profile.level.label": "Niveau {level}",
   "profile.level.title": "Niveau",
   "profile.level.toNext.one": "Nog 1 punt tot niveau {next}",
   "profile.level.toNext.other": "Nog {points} punten tot niveau {next}",

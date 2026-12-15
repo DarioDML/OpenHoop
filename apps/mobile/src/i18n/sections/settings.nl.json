@@ -1,13 +1,9 @@
 {
-  "set.section.general": "Algemeen",
   "set.section.notifications": "Meldingen",
-  "set.section.today": "Vandaag en widgets",
   "set.section.profile": "Profiel",
   "set.section.privacy": "Privacy",
   "set.section.connections": "Koppelingen",
-  "set.section.accuracy": "Nauwkeurigheid en methodes",
   "set.section.coach": "Coach",
-  "set.section.about": "Over",
 
   "set.units": "Eenheden",
   "set.theme": "Thema",
@@ -180,8 +176,6 @@
 
   "set.localOnly": "Alleen lokaal",
   "set.localOnly.sub": "Blokkeert elke netwerkverbinding",
-  "set.localOnly.on": "Aan. Geen netwerkverkeer, alles blijft versleuteld op deze telefoon.",
-  "set.localOnly.off": "Uit. De netwerkfuncties die je hieronder aanzet, kunnen online gaan.",
   "set.networkCoach": "Netwerk: Coach",
   "set.networkCoach.sub": "Vragen aan de coach met je eigen API-sleutel",
   "set.networkMaps": "Netwerk: Kaarten",
@@ -192,7 +186,6 @@
   "set.networkStrava.sub": "Uploadt naar je eigen Strava-account",
   "set.networkUpdates": "Netwerk: Updates",
   "set.networkUpdates.sub": "Laat weten als er een nieuwe versie is",
-  "set.networkOff": "Zet eerst Alleen lokaal uit.",
   "set.locationPermission": "Locatie",
   "set.locationPermission.sub": "GPS-routes voor trainingen die je opneemt",
   "set.location.granted": "Toegestaan",
@@ -234,7 +227,6 @@
   "set.strava.sub": "Je eigen Strava-app instellen en koppelen",
   "set.stravaAutoShare": "Automatisch delen met Strava",
   "set.stravaAutoShare.sub": "Welke activiteiten vanzelf naar Strava gaan",
-  "data.storage": "Opslag op de telefoon",
   "set.teams": "Teams",
   "set.teams.sub": "Gedeelde uitdagingen met vrienden",
   "set.selfHost": "Eigen server",
@@ -333,9 +325,6 @@
   "set.kw.stravaSetup": "client id geheim app gegevens koppelen ontkoppelen",
   "set.kw.coachCheckIn": "tonen check-ins antwoorden ziek moe reizen wegklikken",
 
-  "set.search": "Instellingen zoeken",
-  "set.noMatch": "Geen instelling gevonden.",
-  "set.showAll": "Alle instellingen tonen",
   "set.searchTerms": "Zoek “{query}” op in de begrippen",
   "set.searchTerms.sub": "Begrippen, metingen en gegevensniveaus",
   "set.weightHint": "De gewichtsgeschiedenis staat in Gezondheid › Lichaam. Dit veld leegmaken laat ze ongemoeid.",

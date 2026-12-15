@@ -129,7 +129,6 @@
   "settings.saved": "Saved",
   "settings.lang.nl": "Nederlands",
   "settings.lang.en": "English",
-  "settings.dataSource": "Data source",
   "settings.source.demo": "Demo band",
   "settings.source.band": "Real band",
   "settings.sourceHint": "The demo band is a simulation inside the app. Nothing goes over the network.",

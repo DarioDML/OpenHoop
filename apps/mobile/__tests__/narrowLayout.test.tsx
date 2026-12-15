@@ -45,7 +45,7 @@ import AccuracyScreen from '@/app/you/accuracy';
 import SafetyLockScreen from '@/app/settings/safety-lock';
 import LoadScreen from '@/app/(tabs)/training';
 import WelcomeScreen from '@/app/onboarding/index';
-import { ConnectionSettings } from '@/ui/settings/sections/ConnectionSettings';
+import NotYetScreen from '@/app/you/not-yet';
 import HealthScreen from '@/app/(tabs)/health';
 import { AlarmSection } from '@/ui/sleep/tonight/AlarmSection';
 import ReadinessScreen from '@/app/readiness/index';
@@ -97,7 +97,7 @@ describe('ListRow chip', () => {
 describe('screens at S24 size', () => {
   it('puts the provider status under each provider name', async () => {
     s24();
-    await render(withAppData(<ConnectionSettings show={() => true} />));
+    await render(withAppData(<NotYetScreen />));
     expect(within(screen.getByTestId('setting-row-providerLabs-text')).getByText('No provider yet')).toBeTruthy();
   });
 

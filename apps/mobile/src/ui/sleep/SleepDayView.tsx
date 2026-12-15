@@ -489,7 +489,7 @@ export function SleepTonightCard({ days, index }: Omit<DayProps, 'day'>): ReactE
   const wake = usePlannerWake(days, index);
   const bed = tonightPlan(days, index, goal, planScore, wake?.minutes ?? null)?.bed ?? null;
   const shown = alarmValue(alarm, Math.floor(Date.now() / 1000));
-  const alarmHref = bed === null ? '/sleep/tonight?section=alarm' : `/sleep/tonight?section=alarm&minutes=${Math.round(bed.wakeMinutes) % 1440}`;
+  const alarmHref = { pathname: '/sleep/tonight', params: bed === null ? { section: 'alarm' } : { section: 'alarm', minutes: String(Math.round(bed.wakeMinutes) % 1440) } } as const;
   const half = { flex: 1, minWidth: 0, gap: 4, padding: spacing.md } as const;
   return (
     <Card testID="card-planner" style={{ flexDirection: 'row', padding: 0, gap: 0 }}>

@@ -1,9 +1,7 @@
 {
   "find.title": "Find",
   "find.hint": "Metric or setting…",
-  "find.group.metrics": "Metrics and pages",
   "find.group.settings": "Settings",
-  "find.group.terms": "Glossary",
   "find.noMatch": "Nothing matches “{query}”.",
   "find.more": "More",
   "find.allSettings": "All settings",

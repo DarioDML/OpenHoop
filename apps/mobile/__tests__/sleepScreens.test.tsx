@@ -103,9 +103,9 @@ describe('Sleep deep dive', () => {
     await render(withAppData(<SleepScreen />, 'en', { userData: { ...defaultUserData(), onboardingDone: true, sleepGoal: 'getBy' } }));
     expect(screen.getByTestId('planner-goal')).toHaveTextContent('Just get by');
     await fireEvent.press(screen.getByTestId('planner-set-alarm'));
-    const href = String(mockPush.mock.calls[0]?.[0]);
-    expect(href).toMatch(/^\/sleep\/tonight\?section=alarm&minutes=\d+$/);
-    expect(screen.getByTestId('planner-wake')).toHaveTextContent(`Wake ${formatMinutes(Number(href.split('minutes=')[1]))}`);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/sleep/tonight', params: { section: 'alarm', minutes: expect.stringMatching(/^\d+$/) } });
+    const [href] = mockPush.mock.calls[0] as [{ params: { minutes: string } }];
+    expect(screen.getByTestId('planner-wake')).toHaveTextContent(`Wake ${formatMinutes(Number(href.params.minutes))}`);
   });
 
   it('follows the weekly plan by default once there is one', async () => {

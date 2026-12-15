@@ -3,7 +3,7 @@ appId: app.openhoop.mobile
 - retry:
     maxRetries: 2
     commands:
-      - openLink: openhoop:///band/diagnostics
+      - openLink: openhoop:///band/diagnostics?part=selftest
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element:

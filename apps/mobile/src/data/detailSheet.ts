@@ -92,10 +92,10 @@ type Shape = 'int' | 'dec1' | 'signed1' | 'hm';
 type TabPath = '/sleep' | '/training' | '/readiness';
 type VitalPath = '/health/vital/hrv' | '/health/vital/resting-heart-rate' | '/health/vital/respiratory-rate' | '/health/vital/blood-oxygen' | '/health/vital/skin-temperature';
 type DayPath = VitalPath | '/sleep/need' | '/training/target' | '/training/steps' | '/training/calories' | '/health/heart-rate' | '/health/stress';
-type PlainPath = '/band' | '/health/body-age' | '/health/vo2max' | '/strength';
+type PlainPath = '/band' | '/band/readings' | '/health/body-age' | '/health/vo2max' | '/strength';
 type Path = TabPath | DayPath | PlainPath;
 
-const PLAIN_PATHS = ['/band', '/health/body-age', '/health/vo2max', '/strength'] as const;
+const PLAIN_PATHS = ['/band', '/band/readings', '/health/body-age', '/health/vo2max', '/strength'] as const;
 const WEEK_PAGES = { '/sleep': 'sleep', '/training': 'training', '/readiness': 'readiness' } as const;
 
 export type WeekPage = (typeof WEEK_PAGES)[TabPath];

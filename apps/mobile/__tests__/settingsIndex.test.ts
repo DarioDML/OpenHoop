@@ -1,6 +1,6 @@
 import { translate } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
-import { SEARCH_ONLY, SETTINGS, searchSettings, type SettingSection } from '@/ui/settings/settingsIndex';
+import { SETTINGS, SETTING_SECTIONS, searchSettings, settingHref } from '@/ui/settings/settingsIndex';
 
 import { SETTINGS_CHECKLIST } from './support/settingsChecklist';
 
@@ -113,10 +113,7 @@ describe('settings index', () => {
   it('keeps ids unique and every section filled', () => {
     const ids = SETTINGS.map((setting) => setting.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const sections: SettingSection[] = ['general', 'notifications', 'today', 'profile', 'privacy', 'connections', 'accuracy', 'coach', 'about'];
-    for (const section of sections) {
-      expect(SETTINGS.filter((setting) => setting.section === section && !SEARCH_ONLY.has(setting.id)).length).toBeGreaterThan(0);
-    }
+    for (const section of SETTING_SECTIONS) expect(SETTINGS.filter((setting) => setting.section === section).length).toBeGreaterThan(0);
   });
 
   it('finds the journal by search and sends it to Journal & impacts', () => {
@@ -124,7 +121,7 @@ describe('settings index', () => {
     expect(searchSettings('habits', tEn).map((setting) => setting.id)).toContain('journal');
     expect(searchSettings('dagboek', tNl).map((setting) => setting.id)).toContain('journal');
     expect(SETTINGS.find((setting) => setting.id === 'journal')).toMatchObject({ control: 'link', href: '/journal', sub: 'set.journal.sub' });
-    expect(SEARCH_ONLY.has('journal')).toBe(true);
+    expect(SETTINGS.find((setting) => setting.id === 'journal')?.section).toBe('progress');
   });
 
   it('finds Strength by search and sends it to its home under Training', () => {
@@ -132,7 +129,7 @@ describe('settings index', () => {
     expect(found).toContain('strength');
     const strength = SETTINGS.find((setting) => setting.id === 'strength');
     expect(strength).toMatchObject({ control: 'link', href: '/strength', sub: 'set.strength.sub' });
-    expect(SEARCH_ONLY.has('strength')).toBe(true);
+    expect(strength?.section).toBe('progress');
     expect(searchSettings('krachttraining', tNl).map((setting) => setting.id)).toContain('strength');
   });
 
@@ -142,26 +139,28 @@ describe('settings index', () => {
     expect(SETTINGS.find((setting) => setting.id === 'phoneBuzz')).toMatchObject({ section: 'notifications', control: 'button' });
   });
 
-  it('gives every link row a target', () => {
-    expect(SETTINGS.filter((setting) => setting.control === 'link' && setting.href === undefined).map((setting) => setting.id)).toEqual([]);
+  it('gives every link row a target, the Band page for band controls', () => {
+    expect(SETTINGS.filter((setting) => setting.control === 'link' && setting.href === undefined && setting.section !== 'band').map((setting) => setting.id)).toEqual([]);
   });
 
   it('sends band settings to the Band page instead of copying their controls', () => {
     for (const id of ['wearLocation', 'testHaptics', 'findBand', 'broadcastHeartRate', 'highRateMotion', 'syncNow', 'pairBand', 'unpairBand']) {
-      expect(SETTINGS.find((setting) => setting.id === id)?.href).toBe('/band');
+      const setting = SETTINGS.find((candidate) => candidate.id === id);
+      expect(setting === undefined ? null : settingHref(setting)).toBe('/band');
     }
   });
 
-  it('sends configuration, raw data and self-test results straight to their Band pages', () => {
+  it('sends configuration, raw data and self-test results straight to their Developer pages', () => {
     const hrefOf = (id: string) => SETTINGS.find((setting) => setting.id === id)?.href;
     for (const id of ['readConfiguration', 'bandFlags', 'bandDeviceSettings', 'restoreConfiguration', 'shareConfiguration']) expect(hrefOf(id)).toBe('/band/configuration');
-    for (const id of ['rawSessions', 'rawStreams']) expect(hrefOf(id)).toBe('/band/raw');
-    expect(hrefOf('selfTest')).toBe('/band/diagnostics');
+    expect(hrefOf('rawStreams')).toEqual({ pathname: '/band/raw', params: { part: 'live' } });
+    expect(hrefOf('rawSessions')).toEqual({ pathname: '/band/raw', params: { part: 'data' } });
+    expect(hrefOf('selfTest')).toEqual({ pathname: '/band/diagnostics', params: { part: 'selftest' } });
   });
 
   it('finds the Week review, home of the reports, in both languages', () => {
     expect(SETTINGS.find((setting) => setting.id === 'weekReview')?.href).toBe('/week?range=week');
-    expect(SEARCH_ONLY.has('weekReview')).toBe(true);
+    expect(SETTINGS.find((setting) => setting.id === 'weekReview')?.section).toBe('progress');
     for (const query of ['reports', 'weekly report', 'monthly report', 'week review', 'plan']) expect(searchSettings(query, tEn).map((setting) => setting.id)).toContain('weekReview');
     for (const query of ['rapporten', 'weekrapport', 'maandrapport', 'weekterugblik', 'weekplan']) expect(searchSettings(query, tNl).map((setting) => setting.id)).toContain('weekReview');
   });

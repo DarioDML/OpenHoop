@@ -3,7 +3,7 @@ appId: app.openhoop.mobile
 - retry:
     maxRetries: 2
     commands:
-      - openLink: openhoop:///you?section=notifications
+      - openLink: openhoop:///you/notifications
 - waitForAnimationToEnd
 - takeScreenshot: 050-notifications-before
 - retry:

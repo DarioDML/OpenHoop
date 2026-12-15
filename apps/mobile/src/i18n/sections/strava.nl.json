@@ -1,10 +1,6 @@
 {
-  "network.strava.sends": "Verstuurt: alleen een activiteit die je zelf uploadt, op het moment dat je op Uploaden tikt: begin en einde, soort en naam, de hartslag van de band tijdens de activiteit en de GPS-route zonder de stukken binnen 200 m van begin en einde (tenzij je dat voor die upload uitzet). Bij het verbinden gaan ook de client-ID en het geheim van je eigen Strava-app en de aanmeldtokens mee.",
-  "network.strava.to": "Naar: Strava (www.strava.com), onder het privacybeleid van Strava, in je eigen Strava-account. Er gaat niets op de achtergrond weg.",
   "strava.title": "Strava",
   "strava.intro": "Upload de activiteiten die jij kiest naar je eigen Strava-account. OpenHoop leest nooit iets uit Strava en verstuurt niets tot je bij een activiteit op Uploaden tikt.",
-  "strava.networkOff": "Zet eerst Netwerkfuncties en Strava aan onder Privacy. Tot dan kan OpenHoop Strava niet bereiken.",
-  "strava.openPrivacy": "Privacy openen",
   "strava.setupTitle": "Je eigen Strava-app",
   "strava.setupBody": "Strava heeft geen veilige aanmelding voor apps zonder server, dus elke OpenHoop-gebruiker registreert een eigen gratis Strava-app. Dat duurt een minuut:",
   "strava.setupStep1": "1. Open strava.com/settings/api en maak een app aan. Elke naam, categorie en website is goed.",

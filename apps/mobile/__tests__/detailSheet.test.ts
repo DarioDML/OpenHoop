@@ -209,6 +209,6 @@ describe('detailFor', () => {
   it('links a term of a tab to that tab at Week', () => {
     expect(detailFor('latency', days, last).href).toBe('/sleep?range=week');
     expect(detailFor('latency', days, last - 1).href).toBe(`/sleep?range=week&day=${days[last - 1]?.day}`);
-    expect(detailFor('wearTime', days, last - 1).href).toBe('/band');
+    expect(detailFor('wearTime', days, last - 1).href).toBe('/band/readings');
   });
 });

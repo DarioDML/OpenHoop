@@ -60,8 +60,6 @@
   "route.splits": "Splits",
   "route.gaps": "GPS was paused or lost {count} times. Distance counts only the recorded parts.",
   "route.estimate": "From the phone GPS. Distance, pace and elevation gain are estimates.",
-  "network.maps.sends": "Sends: the numbers of the map tiles around a route, while you record it and when you open a saved one, which show roughly where you are or were, plus your IP address and the app name and version. The route itself is never sent.",
-  "network.maps.to": "To: the OpenStreetMap Foundation (tile.openstreetmap.org), under its privacy policy. Tiles load only while a route map is on screen; nothing is downloaded in advance.",
   "route.accuracyLabel": "Route distance, pace and elevation gain",
   "route.splitLabelUnit": "{unit} {index}",
   "route.mapLabelUnit": "Route map, {distance} {unit}",

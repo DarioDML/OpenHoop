@@ -183,7 +183,6 @@
   "profile.badge.points.other": "Worth {points} points toward your level.",
   "profile.ach.noteLevel": "Achievements are counted from the days stored on this phone. Each badge adds points to your level: 1 for the first tier, up to 4 for the fourth.",
   "profile.band": "Band {model}",
-  "profile.level.label": "Level {level}",
   "profile.level.title": "Level",
   "profile.level.toNext.one": "1 point to level {next}",
   "profile.level.toNext.other": "{points} points to level {next}",
