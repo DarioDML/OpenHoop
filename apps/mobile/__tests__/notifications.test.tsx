@@ -24,7 +24,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import NotificationsScreen from '@/app/notifications';
 import PermissionsScreen from '@/app/onboarding/permissions';
-import AppSettingsScreen from '@/app/you/index';
+import AppSettingsScreen from '@/app/you/notifications';
 import { HomeHeader } from '@/ui/daily/HomeHeader';
 
 const NOW_MS = Date.now();
@@ -115,7 +115,7 @@ describe('Notification inbox', () => {
     expect(screen.getByText('Tussen 22:00 en 07:00 wordt niets verstuurd. Meldingen die in die tijd vallen, wachten tot het voorbij is.')).toBeTruthy();
     expect(screen.queryByTestId('inbox-clear')).toBeNull();
     await fireEvent.press(screen.getByText('Aanzetten'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'notifications' } });
+    expect(mockPush).toHaveBeenCalledWith('/you/notifications');
   });
 });
 
@@ -133,7 +133,7 @@ describe('Notification groups and goals', () => {
     expect(screen.queryByText('Sync failed')).toBeNull();
     expect(screen.getByText('Week review: 4 of 4 nights at 80%+.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('notifications-settings'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'notifications' } });
+    expect(mockPush).toHaveBeenCalledWith('/you/notifications');
   });
 
   it('keeps mark all read reachable when the chosen filter is empty', async () => {

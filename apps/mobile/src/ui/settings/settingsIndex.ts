@@ -172,7 +172,7 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'glossary', section: 'help', label: 'set.glossary', sub: 'set.glossary.sub', keywords: ['set.kw.glossary'], control: 'link', href: '/settings/terms' },
   { id: 'about', section: 'help', label: 'set.about', sub: 'set.about.sub', keywords: ['set.kw.about'], control: 'button', href: '/help/about' },
   { id: 'support', section: 'help', label: 'set.support', sub: 'set.support.sub', keywords: ['set.kw.support'], control: 'button', href: '/help/support' },
-  { id: 'version', section: 'help', label: 'set.version', keywords: ['set.kw.about'], control: 'value', href: '/help/about' },
+  { id: 'version', section: 'help', label: 'set.version', keywords: ['set.kw.about'], control: 'value', href: '/update' },
 
   { id: 'dataSource', section: 'developer', label: 'set.dataSource', sub: 'set.dataSource.sub', keywords: ['set.kw.dataSource'], control: 'segmented' },
   { id: 'readConfiguration', section: 'developer', label: 'set.readConfiguration', sub: 'set.onBandConfig', keywords: ['set.kw.bandConfig'], control: 'link', href: '/band/configuration' },

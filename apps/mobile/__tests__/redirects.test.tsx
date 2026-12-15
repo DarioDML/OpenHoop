@@ -79,9 +79,14 @@ describe('retired routes', () => {
     ['/settings/device', DeviceRedirect, '/band'],
     ['/settings/band-config', BandConfigRedirect, '/band/configuration'],
     ['/settings/battery-pack', BatteryPackRedirect, '/band/battery-pack'],
-    ['/settings/developer', DeveloperRedirect, '/band/raw'],
-    ['/settings/selftest', SelfTestRedirect, '/band/diagnostics'],
-    ['/settings/states', StatesRedirect, '/band/diagnostics'],
+    ['/settings/developer', DeveloperRedirect, '/you/developer'],
+    ['/settings/states', StatesRedirect, '/band/states'],
+    ['/settings/app', AppSettingsRedirect, '/you/display'],
+    ['/settings/privacy', PrivacyRedirect, '/you/privacy'],
+    ['/settings/integrations', IntegrationsRedirect, '/you/connections'],
+    ['/settings/connect-provider', ConnectProviderRedirect, '/you/connections'],
+    ['/settings/about', AboutRedirect, '/help/about'],
+    ['/settings/support', SupportRedirect, '/help/support'],
     ['/health/metrics', MetricsRedirect, '/find'],
     ['/profile', ProfileRedirect, '/you'],
     ['/profile/edit', EditProfileRedirect, '/you/edit'],
@@ -138,25 +143,11 @@ describe('retired Readiness and Journal routes that open one range or segment', 
   });
 });
 
-describe('retired settings routes that open one section of You', () => {
-  const cases: [string, ComponentType, Readonly<Record<string, string>>][] = [
-    ['/settings/app', AppSettingsRedirect, { section: 'general' }],
-    ['/settings/privacy', PrivacyRedirect, { section: 'privacy' }],
-    ['/settings/integrations', IntegrationsRedirect, { section: 'connections' }],
-    ['/settings/connect-provider', ConnectProviderRedirect, { section: 'connections' }],
-    ['/settings/about', AboutRedirect, { section: 'about', open: 'about' }],
-    ['/settings/support', SupportRedirect, { section: 'about', open: 'support' }],
-  ];
-
-  it.each(cases)('%s lands on that section and keeps the query', async (_old, Route, extra) => {
+describe('the retired self test route', () => {
+  it('opens the self test part of Diagnostics and keeps the day', async () => {
     mockParams = { day: '2026-11-28' };
-    await render(<Route />);
-    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { day: '2026-11-28', ...extra } });
-  });
-
-  it.each(cases)('%s lands on that section without a query', async (_old, Route, extra) => {
-    await render(<Route />);
-    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/you', params: { ...extra } });
+    await render(<SelfTestRedirect />);
+    expect(mockRedirect).toHaveBeenCalledWith({ pathname: '/band/diagnostics', params: { day: '2026-11-28', part: 'selftest' } });
   });
 });
 

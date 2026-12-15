@@ -32,7 +32,6 @@ import { BarChart } from '@/ui/BarChart';
 import { Card, CardHeader } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { CoachAsk } from '@/ui/CoachAsk';
-import { Button } from '@/ui/controls';
 import { alarmValue } from '@/ui/daily/cards';
 import { Divider, SectionTitle, StatRow } from '@/ui/daily/bits';
 import { pastDayOf, withDay } from '@/ui/daily/useDayParam';

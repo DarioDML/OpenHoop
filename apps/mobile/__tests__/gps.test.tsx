@@ -496,7 +496,7 @@ describe('route on the activity details', () => {
     await fireEvent(screen.getByTestId('route-hide-toggle'), 'valueChange', false);
     expect(updateUserData).toHaveBeenCalledWith({ hideRouteEnds: false });
     await fireEvent.press(screen.getByTestId('route-privacy'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/you', params: { section: 'privacy' } });
+    expect(router.push).toHaveBeenCalledWith('/you/privacy/maps');
   });
 
   it('loads OpenStreetMap tiles with attribution only when Maps is on in both the settings and the gate', async () => {

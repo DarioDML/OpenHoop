@@ -55,7 +55,7 @@ jest.mock('@/lib/lockScreenNative', () => ({
 }));
 
 import StrengthLiveScreen from '@/app/strength/live';
-import AppSettingsScreen from '@/app/you/index';
+import AppSettingsScreen from '@/app/you/notifications';
 
 const NOW_S = Math.floor(FIXTURE_NOW.getTime() / 1000);
 const t: TFunction = (key, params) => translate('en', key, params);
