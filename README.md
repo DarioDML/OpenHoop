@@ -14,7 +14,7 @@ Sleep, HRV, readiness and load, worked out on the device. No account, no server,
 
 [Install](#install) · [What it does](#what-it-does) · [How each number is made](docs/metrics.md) · [Try it without a band](#try-it-without-a-band) · [Ask a question](https://github.com/DarioDML/OpenHoop/discussions)
 
-<img src="assets/openhoop.webp" width="800" alt="The app on an iPhone in dark mode as its history grows, one dot for each night. Day 1: Readiness counts the nights it still needs and HRV has no usual range yet. Day 9: the first Readiness score, and each night compared with your usual range. Week 5: a seven-day HRV trend against your normal. Week 11: Today, sleep, a strength session set by set, what stood out, and the You and settings menu, where by default nothing leaves the phone. December: the year story, told from your own nights.">
+<img src="assets/openhoop.webp" width="800" alt="The app on an iPhone in dark mode as its history grows, one dot for each night. Day 1: Readiness counts the nights it still needs and HRV has no usual range yet. Day 9: the first Readiness score, and each night compared with your usual range. Week 5: a seven-day HRV trend against your normal. Year 1: after two nights with faster breathing and warmer skin, Readiness is low and What stood out says why; then sleep, a strength set with its rest timer, workouts found on their own, the alarm, widgets, the PDF report, the coach that stays off until you allow it, and the You and settings menu, where by default nothing leaves the phone. December: the year story, told from your own nights.">
 
 The app from its first day to its year story. Screens from the demo band, with invented data.
 

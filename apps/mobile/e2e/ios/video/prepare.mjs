@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * @typedef {{ name: string, clip: string, at: number }} Still
  * @typedef {{ name: string, clip: string, at: number[], tabBar: boolean }} Scroll
+ * @typedef {{ name: string, file: string }} Shot
  * @typedef {{ src: string, width: number, height: number, stops: number[], tabBar: boolean }} Screen
  */
 
@@ -14,6 +15,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FILM = join(HERE, 'film');
 const STATUS_BAR = 190;
 const TAB_BAR = 352;
+const PHONE_WIDTH = 1206;
 
 /** @type {Still[]} */
 const STILLS = [
@@ -21,23 +23,33 @@ const STILLS = [
   { name: 'd01-hrv', clip: 'd01-2-hrv', at: 83 },
   { name: 'd09-today', clip: 'd09-1-today', at: 58 },
   { name: 'd09-readiness', clip: 'd09-1-today', at: 62 },
-  { name: 'd75-strength', clip: 'd75-5-strength', at: 44.8 },
-  { name: 'd75-strength-live', clip: 'd75-5-strength', at: 47.8 },
-  { name: 'd75-you', clip: 'd75-8-you', at: 56.6 },
-  { name: 'd75-privacy', clip: 'd75-8-you', at: 60.5 },
-  { name: 'story-1', clip: 'd75-7-looking-back', at: 57.5 },
-  { name: 'story-2', clip: 'd75-7-looking-back', at: 62.2 },
-  { name: 'story-3', clip: 'd75-7-looking-back', at: 65.6 },
-  { name: 'story-4', clip: 'd75-7-looking-back', at: 72 },
+  { name: 'd365-strength', clip: 'd365-5-strength', at: 72.8 },
+  { name: 'd365-strength-live', clip: 'd365-5-strength', at: 100 },
+  { name: 'd365-you', clip: 'd365-8-you', at: 81.8 },
+  { name: 'd365-privacy', clip: 'd365-8-you', at: 84 },
+  { name: 'story-1', clip: 'd365-7-looking-back', at: 45 },
+  { name: 'story-2', clip: 'd365-7-looking-back', at: 48 },
+  { name: 'story-3', clip: 'd365-7-looking-back', at: 51 },
+  { name: 'story-4', clip: 'd365-7-looking-back', at: 54 },
+];
+
+/** @type {Shot[]} */
+const SHOTS = [
+  { name: 'workout', file: '102-activity-details' },
+  { name: 'alarm', file: '210-sleep-alarm' },
+  { name: 'widgets', file: '166-home-widgets' },
+  { name: 'report', file: '145-health-report' },
+  { name: 'coach', file: '119-coach' },
 ];
 
 /** @type {Scroll[]} */
 const SCROLLS = [
   { name: 'd09-hrv', clip: 'd09-2-hrv', at: [55.2, 60.5], tabBar: false },
   { name: 'd36-hrv', clip: 'd36-1-hrv', at: [54.6, 60, 64.6, 72], tabBar: false },
-  { name: 'd75-today', clip: 'd75-1-today', at: [66.6, 76], tabBar: true },
-  { name: 'd75-sleep', clip: 'd75-3-sleep', at: [92, 106], tabBar: true },
-  { name: 'd75-stood-out', clip: 'd75-6-stood-out', at: [44.4, 51], tabBar: false },
+  { name: 'd365-today', clip: 'd365-1-today', at: [95.5, 100], tabBar: true },
+  { name: 'd365-sleep', clip: 'd365-3-sleep', at: [116.5, 120.5], tabBar: true },
+  { name: 'd365-strength-logged', clip: 'd365-5-strength', at: [124, 130], tabBar: false },
+  { name: 'd365-stood-out', clip: 'd365-6-stood-out', at: [47, 51], tabBar: false },
 ];
 
 /** @param {string[]} args @param {string} cwd @returns {Buffer} */
@@ -157,12 +169,13 @@ function copyFonts(fonts) {
   for (const [from, to] of faces) copyFileSync(join(fonts, from), join(FILM, 'assets', 'fonts', to));
 }
 
-const [clipsArg, fontsArg] = process.argv.slice(2);
-if (clipsArg === undefined) {
-  console.error('Usage: node prepare.mjs <clips dir> [apps/mobile/node_modules]');
+const [clipsArg, shotsArg, fontsArg] = process.argv.slice(2);
+if (clipsArg === undefined || shotsArg === undefined) {
+  console.error('Usage: node prepare.mjs <clips dir> <screens dir> [apps/mobile/node_modules]');
   process.exit(1);
 }
 const clips = resolve(clipsArg);
+const shots = resolve(shotsArg);
 for (const dir of ['work', 'assets/screens', 'assets/fonts']) mkdirSync(join(FILM, dir), { recursive: true });
 copyFonts(resolve(fontsArg ?? join(HERE, '..', '..', '..', 'node_modules')));
 copyFileSync(join(HERE, '..', '..', '..', '..', '..', 'assets', 'icon.svg'), join(FILM, 'assets', 'icon.svg'));
@@ -174,6 +187,12 @@ for (const still of STILLS) {
   frameAt(clips, still.clip, still.at, src);
   const { width, height } = sizeOf(join(FILM, src));
   screens[still.name] = { src, width, height, stops: [0], tabBar: false };
+}
+for (const shot of SHOTS) {
+  const src = `assets/screens/${shot.name}.png`;
+  ffmpeg(['-i', join(shots, `${shot.file}.png`), '-vf', `scale=${PHONE_WIDTH}:-2:flags=lanczos`, src], FILM);
+  const { width, height } = sizeOf(join(FILM, src));
+  screens[shot.name] = { src, width, height, stops: [0], tabBar: false };
 }
 for (const scroll of SCROLLS) screens[scroll.name] = stitch(clips, scroll);
 writeFileSync(join(FILM, 'assets', 'screens.js'), `window.SCREENS = ${JSON.stringify(screens, null, 2)};\n`);
