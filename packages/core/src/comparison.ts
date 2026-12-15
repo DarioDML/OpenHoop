@@ -90,6 +90,7 @@ function specsBy(slots: Slots): Record<CandidateMetric, Spec[]> {
     sleepScore: specsOf(slots.sleepScore),
     maxHr: specsOf(slots.maxHr),
     load: specsOf(slots.load),
+    stages: specsOf(slots.stages),
   };
 }
 

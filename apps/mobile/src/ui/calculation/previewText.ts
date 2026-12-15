@@ -29,6 +29,7 @@ const DECIMALS: Readonly<Record<CandidateMetric, number>> = {
   sleepScore: 0,
   maxHr: 0,
   load: 0,
+  stages: 0,
 };
 
 const BAND_LABEL: Readonly<Record<string, TranslationKey>> = {
@@ -79,6 +80,8 @@ export function amountText(metric: CandidateMetric, amount: number, { t, languag
     case 'maxHr':
     case 'load':
       return formatNumber(scaleLoadDifference(amount), decimals, language);
+    case 'stages':
+      return `${formatNumber(amount, decimals, language)} ${t('unit.percent')}`;
   }
 }
 
@@ -93,6 +96,8 @@ export function nightValueText(metric: CandidateMetric, value: number, ctx: Text
       return `${number} ${ctx.t('unit.perMin')}`;
     case 'skinTemp':
       return `${number} ${temperatureUnit(ctx.units)}`;
+    case 'stages':
+      return `${number} ${ctx.t('unit.percent')}`;
     case 'readiness':
     case 'sleepScore':
     case 'maxHr':

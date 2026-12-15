@@ -25,6 +25,7 @@ export function activeAlgos(versions: ActiveVersions): ActiveAlgos {
     sleepScore: versions.sleepScore.algo,
     maxHr: versions.maxHr.algo,
     load: versions.load.algo,
+    stages: versions.stages.algo,
   };
 }
 
@@ -37,7 +38,7 @@ export function runSlot<I, O>(
   valueOf: (output: O) => ShadowNumber = (output) => slot.valueOf(output),
 ): O {
   const output = active.run(input);
-  if (sink === null) return output;
+  if (sink === null || !sink.wants(metric)) return output;
   const report = (algo: string, probe: string | null, result: O): void => {
     const { value, reason, features } = valueOf(result);
     sink.add(metric, { algo, probe, value, reason, features });
@@ -52,10 +53,11 @@ export function runSlot<I, O>(
   return output;
 }
 
-export function shadowCollector(): { sink: ShadowSink; values: () => ShadowValues } {
+export function shadowCollector(only: CandidateMetric | null = null): { sink: ShadowSink; values: () => ShadowValues } {
   const collected: Partial<Record<CandidateMetric, ShadowValue[]>> = {};
   return {
     sink: {
+      wants: (metric) => only === null || metric === only,
       add(metric, value) {
         const list = collected[metric];
         if (list === undefined) collected[metric] = [value];

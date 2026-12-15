@@ -1,4 +1,4 @@
-import { STAGE_VALIDATION } from '@openhoop/analytics';
+import { stageValidationOf } from '@openhoop/analytics';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Share, View } from 'react-native';
@@ -162,7 +162,8 @@ export default function AccuracyScreen() {
   const { colors } = useTheme();
   const { compact } = useLayout();
   const units = useUnits();
-  const { days, vendorData, userData } = useAppData();
+  const { days, vendorData, userData, algoChoices } = useAppData();
+  const stageValidation = stageValidationOf(algoChoices.stages);
   const useImport = userData.vendorUse.accuracy;
   const comparisons = useMemo<MetricComparison[]>(
     () => (useImport ? compareWithOfficial(days, vendorData) : compareWithOfficial(days, { cycles: [], sleeps: [], workouts: [], journal: [] })),
@@ -170,8 +171,8 @@ export default function AccuracyScreen() {
   );
   const summary = summarise(comparisons);
   const measured = new Set<string>([...comparisons.filter((comparison) => comparison.meanAbsError !== null).map((comparison) => comparison.metric), 'stages']);
-  const stagesKappa = formatNumber(STAGE_VALIDATION.kappa, 2, language);
-  const stagesPass = STAGE_VALIDATION.kappa >= STAGES_KAPPA_TARGET;
+  const stagesKappa = formatNumber(stageValidation.kappa, 2, language);
+  const stagesPass = stageValidation.kappa >= STAGES_KAPPA_TARGET;
   const vsOfficial = (pairs: number): string => t(countKey(pairs, 'aboutx.accuracy.vsOfficialOne', 'aboutx.accuracy.vsOfficial'), { count: pairs });
   const title =
     summary.withTarget > 0
@@ -190,7 +191,7 @@ export default function AccuracyScreen() {
           : `${errorText(t, language, comparison.metric, comparison.meanAbsError, units)} (${vsOfficial(comparison.pairs)})`;
       return `${t(METRIC_LABEL[comparison.metric])}: ${result}`;
     });
-    lines.push(`${t('stage.title')}: κ ${stagesKappa} (${t('aboutx.accuracy.vsLab', { people: STAGE_VALIDATION.subjects })})`);
+    lines.push(`${t('stage.title')}: κ ${stagesKappa} (${t('aboutx.accuracy.vsLab', { people: stageValidation.subjects })})`);
     void Share.share({ title: t('aboutx.accuracy.reportTitle'), message: [t('aboutx.accuracy.reportTitle'), title, '', ...lines].join('\n') });
   };
 
@@ -234,7 +235,7 @@ export default function AccuracyScreen() {
         <ResultRow
           testID="accuracy-result-stages"
           title={t('stage.title')}
-          subtitle={t('aboutx.accuracy.vsLab', { people: STAGE_VALIDATION.subjects })}
+          subtitle={t('aboutx.accuracy.vsLab', { people: stageValidation.subjects })}
           value={`${t('aboutx.accuracy.kappa')} ${stagesKappa}`}
           pass={stagesPass}
           target={formatNumber(STAGES_KAPPA_TARGET, 1, language)}

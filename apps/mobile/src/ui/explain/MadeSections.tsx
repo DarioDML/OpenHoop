@@ -1,4 +1,4 @@
-import { ALGO, CANDIDATE_ALGO, READINESS_NIGHTS, READINESS_V2_NIGHTS, SKIN_V2_NIGHTS, STAGE_VALIDATION } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, READINESS_NIGHTS, READINESS_V2_NIGHTS, SKIN_V2_NIGHTS, stageValidationOf } from '@openhoop/analytics';
 import type { DayRecord, Derived } from '@openhoop/core';
 import { SKIN_BASELINE_NIGHTS } from '@openhoop/core/calculations';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
@@ -368,8 +368,9 @@ export function CertainCard({ term, level, index, notes, night }: CertainProps):
             count: comparison.pairs,
             error: `${formatNumber(comparison.meanAbsError, comparison.meanAbsError < 10 ? 1 : 0, language)}${unit === null ? '' : ` ${t(unit)}`}`,
           });
+  const validation = stageValidationOf(day?.sleep.stages?.algo);
   const stageNote = STAGE_TERMS.includes(term)
-    ? t('stage.note', { accuracy: Math.round(STAGE_VALIDATION.accuracy * 100), kappa: formatNumber(STAGE_VALIDATION.kappa, 2, language), subjects: STAGE_VALIDATION.subjects })
+    ? t('stage.note', { accuracy: Math.round(validation.accuracy * 100), kappa: formatNumber(validation.kappa, 2, language), subjects: validation.subjects })
     : null;
   const rows = [
     { id: 'night', title: t(night ? 'made.certain.night' : 'made.certain.day'), body: thisOne },
