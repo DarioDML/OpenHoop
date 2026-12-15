@@ -24,25 +24,51 @@ const CRC16_TABLE: Uint16Array = (() => {
 })();
 
 export function crc16Modbus(data: Uint8Array): number {
+  const table = CRC16_TABLE;
   let crc = 0xffff;
-  for (let n = 0; n < data.length; n++) crc = (CRC16_TABLE[(crc ^ (data[n] ?? 0)) & 0xff] ?? 0) ^ (crc >>> 8);
+  for (let n = 0; n < data.length; n++) crc = (table[(crc ^ (data[n] as number)) & 0xff] as number) ^ (crc >>> 8);
   return crc;
 }
 
-const CRC32_TABLE: Uint32Array = (() => {
-  const table = new Uint32Array(256);
+const CRC32_TABLES: Uint32Array = (() => {
+  const tables = new Uint32Array(8 * 256);
   for (let n = 0; n < 256; n++) {
     let c = n;
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    table[n] = c >>> 0;
+    tables[n] = c >>> 0;
   }
-  return table;
+  for (let n = 0; n < 256; n++) {
+    let c = tables[n] as number;
+    for (let k = 1; k < 8; k++) {
+      c = (tables[c & 0xff] as number) ^ (c >>> 8);
+      tables[k * 256 + n] = c >>> 0;
+    }
+  }
+  return tables;
 })();
 
+// Slicing-by-8 with two 32-bit reads per step: far fewer bytecodes per byte on an engine without a JIT. Indices are in range by construction, so the casts stand in for the bounds check.
 export function crc32(data: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (let n = 0; n < data.length; n++) crc = (CRC32_TABLE[(crc ^ (data[n] ?? 0)) & 0xff] ?? 0) ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
+  const t = CRC32_TABLES;
+  const length = data.length;
+  const words = new DataView(data.buffer, data.byteOffset, length);
+  let crc = -1;
+  let n = 0;
+  for (; n + 8 <= length; n += 8) {
+    const lo = crc ^ words.getInt32(n, true);
+    const hi = words.getInt32(n + 4, true);
+    crc =
+      (t[1792 + (lo & 0xff)] as number) ^
+      (t[1536 + ((lo >>> 8) & 0xff)] as number) ^
+      (t[1280 + ((lo >>> 16) & 0xff)] as number) ^
+      (t[1024 + (lo >>> 24)] as number) ^
+      (t[768 + (hi & 0xff)] as number) ^
+      (t[512 + ((hi >>> 8) & 0xff)] as number) ^
+      (t[256 + ((hi >>> 16) & 0xff)] as number) ^
+      (t[hi >>> 24] as number);
+  }
+  for (; n < length; n++) crc = (t[(crc ^ (data[n] as number)) & 0xff] as number) ^ (crc >>> 8);
+  return (crc ^ -1) >>> 0;
 }
 
 function view(raw: Uint8Array): DataView {
