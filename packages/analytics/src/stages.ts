@@ -91,7 +91,8 @@ function networkInput(model: StageNetwork, row: Float64Array): Float64Array {
 
 function weighted(weights: readonly number[], input: Float64Array, bias: number): number {
   let sum = bias;
-  for (let i = 0; i < weights.length; i++) sum += (weights[i] ?? 0) * (input[i] ?? 0);
+  const count = weights.length;
+  for (let i = 0; i < count; i++) sum += (weights[i] ?? 0) * (input[i] ?? 0);
   return sum * STAGE_MODEL.weightUnit;
 }
 

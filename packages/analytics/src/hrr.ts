@@ -27,8 +27,13 @@ export interface HrrEvent {
 class Prefix {
   readonly sums: Float64Array;
   constructor(values: ArrayLike<number>) {
-    this.sums = new Float64Array(values.length + 1);
-    for (let i = 0; i < values.length; i++) this.sums[i + 1] = (this.sums[i] ?? 0) + (values[i] ?? 0);
+    const sums = new Float64Array(values.length + 1);
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) {
+      sum += values[i] ?? 0;
+      sums[i + 1] = sum;
+    }
+    this.sums = sums;
   }
   over(from: number, to: number): number {
     const a = Math.max(0, Math.min(from, this.sums.length - 1));
