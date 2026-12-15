@@ -25,6 +25,12 @@ describe('checksums', () => {
     expect(crc32(Uint8Array.from('123456789', (c) => c.charCodeAt(0)))).toBe(0xcbf43926);
     expect(crc32(new Uint8Array(0))).toBe(0);
   });
+
+  it('continues a CRC32 from an earlier part', () => {
+    const whole = Uint8Array.from('123456789', (c) => c.charCodeAt(0));
+    for (let cut = 0; cut <= whole.length; cut++) expect(crc32(whole.subarray(cut), crc32(whole.subarray(0, cut)))).toBe(0xcbf43926);
+    expect(crc32(new Uint8Array(0), 0xcbf43926)).toBe(0xcbf43926);
+  });
 });
 
 function referenceCrc32(data: Uint8Array): number {
