@@ -77,8 +77,8 @@ What this cannot show: Apple's Bluetooth radio, the pairing dialog, how long iOS
 
 The video at the top of the README is filmed on the same simulated iPhone, in dark mode, with the demo band. It shows the app at four lengths of history: day 1, day 9, week 5 and week 11.
 
-1. On a throwaway branch, build one simulator app per stage with `EXPO_PUBLIC_DEMO_HISTORY_DAYS` set to 1, 9, 36 and 75. Raise the demo's history limit (`demoHistory.ts`, `MAX_DEMO_BACKLOG_DAYS`) for the long ones. Open the year story early in `lookBack/types.ts` when filming before 27 December.
-2. Run one check job per stage with `suite: video` and `VIDEO_STAGE` set to `d01`, `d09`, `d36` or `d75`. `e2e/ios/suites/video.sh` films each scene in `e2e/ios/video/scenes` whose name starts with the stage. The clips come with the run's artifact, under `video/`.
+1. On a throwaway branch, build one simulator app per stage with `EXPO_PUBLIC_DEMO_HISTORY_DAYS` set to 1, 9, 36 and 75. Raise the demo's history limit (`demoHistory.ts`, `MAX_DEMO_BACKLOG_DAYS`) for the long ones, and the simulated band's memory (`RING_PAGES` in `packages/sim/src/ring.ts`, about 21 days) so it can hold them. Open the year story early in `lookBack/types.ts` when filming before 27 December.
+2. The simulated band lives on UTC+1 and wakes around 07:00. Set the runner's clock to that zone (`Europe/Brussels`) and start the run after about 06:45 UTC, so every stage opens on a finished night. Run one check job per stage with `suite: video` and `VIDEO_STAGE` set to `d01`, `d09`, `d36` or `d75`. `e2e/ios/suites/video.sh` films each scene in `e2e/ios/video/scenes` whose name starts with the stage. The clips come with the run's artifact, under `video/`.
 3. Put the clips in one folder and run `node apps/mobile/e2e/ios/video/compose.mjs <clips> <out>` with ffmpeg 7 or newer on the path. `storyboard.json` holds the cuts, captions and tap markers. It writes `openhoop.mp4`, `openhoop.webp`, `openhoop.gif` and a poster frame.
 
 Delete the throwaway branch afterwards. The shipped app keeps its one-day demo.
