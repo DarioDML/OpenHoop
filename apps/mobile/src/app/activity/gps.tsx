@@ -80,7 +80,7 @@ export default function GpsActivityScreen() {
   const units = useUnits();
   const params = useLocalSearchParams<{ type?: string; start?: string; live?: string }>();
   const type = parseActivityType(params.type);
-  const recording = useLiveRecording(type, { adoptLive: params.live === '1' });
+  const recording = useLiveRecording(type, { adoptLive: params.live === '1', gps: true });
   const gps = useRouteRecorder(type);
   const [starting, setStarting] = useState(false);
   const [holdHint, setHoldHint] = useState(false);

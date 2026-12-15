@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router/js-tabs';
 
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
+import { readLiveDraft } from '@/lib/liveDraftStore';
 import { StorageProblemScreen } from '@/ui/StorageProblemScreen';
 import { TABS, TabBar } from '@/ui/TabBar';
 import { useTheme } from '@/ui/theme';
@@ -12,7 +13,7 @@ export default function TabsLayout() {
   const { colors } = useTheme();
   const { t } = useT();
   const { userData, storageProblem, backup } = useAppData();
-  const shown = useRef({ restored: false, undone: false });
+  const shown = useRef({ restored: false, undone: false, workout: false });
   const settled = storageProblem === null && userData.onboardingDone;
 
   useEffect(() => {
@@ -23,6 +24,10 @@ export default function TabsLayout() {
     } else if (backup.restoreUndone && !shown.current.undone) {
       shown.current.undone = true;
       router.push('/you/backup');
+    } else if (!shown.current.workout) {
+      shown.current.workout = true;
+      const draft = readLiveDraft(Math.floor(Date.now() / 1000));
+      if (draft !== null) router.push({ pathname: '/activity/live', params: { type: draft.type, restore: '1' } });
     }
   }, [settled, backup.restored, backup.restoreUndone]);
 

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import type { ActivityType } from '@/data/activityDerived';
 import { useAppData, useLive } from '@/data/context';
+import { draftFromSession, sessionFromDraft, type LiveDraft } from '@/data/liveDraft';
 import { activeSeconds, hudFor, IDLE_SESSION, liveReducer, type LiveEvent, type LiveSession } from '@/data/liveSession';
 import { activeLoadReference } from '@/data/profile';
 import type { RoutePoint } from '@/data/route';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
+import { clearLiveDraft, writeLiveDraft } from '@/lib/liveDraftStore';
 
 export const MIN_SAVE_S = 60;
 
@@ -17,15 +19,23 @@ export function nowSeconds(): number {
 
 export interface LiveRecordingOptions {
   adoptLive?: boolean;
+  gps?: boolean;
+  /** A workout the app was closed during, picked up where it stood. */
+  restore?: LiveDraft | null;
 }
 
 export function useLiveRecording(type: ActivityType, options: LiveRecordingOptions = {}) {
   const { profile, days, startLive, stopLive, saveActivity, reportLiveLoad, observedMaxHr, algoChoices } = useAppData();
   const live = useLive();
-  const [session, dispatch] = useReducer(liveReducer, IDLE_SESSION);
+  const restore = options.restore ?? null;
+  const gps = options.gps === true;
+  const [session, dispatch] = useReducer(liveReducer, restore, (draft) => (draft === null ? IDLE_SESSION : sessionFromDraft(draft)));
   const [now, setNow] = useState(nowSeconds);
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
-  const startedLive = useRef(options.adoptLive === true);
+  const startedLive = useRef(options.adoptLive === true || restore !== null);
+  const startRef = useRef(startLive);
+  startRef.current = startLive;
+  const restoreRef = useRef(restore);
   const stopRef = useRef(stopLive);
   stopRef.current = stopLive;
   const sessionRef = useRef<LiveSession>(session);
@@ -44,8 +54,22 @@ export function useLiveRecording(type: ActivityType, options: LiveRecordingOptio
     setNow(nowSeconds());
   }, [live.heartRate, live.updatedAt]);
 
+  useEffect(() => {
+    if (restoreRef.current !== null) void startRef.current();
+  }, []);
+
+  const pausedKey = JSON.stringify(session.paused);
+  useEffect(() => {
+    const current = sessionRef.current;
+    const draft = draftFromSession(current, type, gps);
+    if (draft !== null) writeLiveDraft(draft);
+    else if (current.phase === 'stopped') clearLiveDraft();
+  }, [session.phase, session.startedAt, session.pausedAt, pausedKey, type, gps]);
+
   useEffect(
     () => () => {
+      const phase = sessionRef.current.phase;
+      if (phase === 'running' || phase === 'paused') clearLiveDraft();
       if (startedLive.current) void stopRef.current();
     },
     [],
@@ -95,5 +119,5 @@ export function useLiveRecording(type: ActivityType, options: LiveRecordingOptio
     if (session.phase === 'running') reportLiveLoad(projectedTenths === null ? null : projectedTenths / 10);
   }, [session.phase, projectedTenths, reportLiveLoad]);
 
-  return { session, now, save, running, send, begin, finish, ref, today, heartRate, hud };
+  return { session, now, save, running, send, begin, finish, ref, today, heartRate, hud, restored: restore !== null };
 }
