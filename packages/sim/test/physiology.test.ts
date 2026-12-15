@@ -1,5 +1,6 @@
 import { groupNights, nightlyHrv, nightlySpo2, respiratoryRate, sleepPeriods } from '@openhoop/analytics';
 import type { Sample } from '@openhoop/analytics';
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { simulateSecond } from '../src/index';
 
@@ -25,6 +26,18 @@ function samples(seed: number, from: number, to: number): Sample[] {
 }
 
 describe('simulateSecond', () => {
+  it('gives the same seconds as before, so stored demo history does not change', () => {
+    const fingerprints: Record<number, string> = {
+      7: 'f6b071c6e232f4a34396b967ca7e00a46f1231a25c218122073c0f8d5baf3835',
+      20261125: 'df5563296e9d8a4f12845755911b9735ac89529dee49a52b1da1dc2726e26796',
+    };
+    for (const [seed, expected] of Object.entries(fingerprints)) {
+      const hash = createHash('sha256');
+      for (let t = BASE - 5000; t < BASE + 3 * DAY; t++) hash.update(JSON.stringify(simulateSecond(Number(seed), t)));
+      expect(hash.digest('hex')).toBe(expected);
+    }
+  }, 60_000);
+
   it('is a pure function of seed and time', () => {
     for (const t of [BASE, BASE + 3 * 3600 + 17, BASE + 20 * 3600, BASE + 5 * DAY + 123]) {
       expect(simulateSecond(7, t)).toEqual(simulateSecond(7, t));

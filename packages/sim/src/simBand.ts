@@ -60,6 +60,13 @@ export interface SimOptions {
   highFreqUnsupported?: boolean;
 }
 
+export interface HistoryBacklog {
+  seed: number;
+  fromAbs: number;
+  toAbs: number;
+  startS: number;
+}
+
 export interface WireEntry {
   dir: 'in' | 'out';
   hex: string;
@@ -1118,6 +1125,23 @@ export class SimBand implements Transport {
     this.pending = null;
     this.reply(Command.HISTORICAL_DATA_RESULT, seq, SUCCESS);
     if (this.serving) this.serveChunk();
+  }
+
+  /** The unread history older than the newest `keepRecords` seconds, as whole pages, without serving it. */
+  historyBacklog(keepRecords: number): HistoryBacklog | null {
+    if (this.locked || this.serving) return null;
+    const now = this.bandNow();
+    const fromAbs = this.ring.clampTrim(now);
+    const toAbs = this.ring.writeAbs(now) - Math.ceil(Math.max(0, keepRecords) / PAGE_RECORDS);
+    if (toAbs <= fromAbs) return null;
+    return { seed: this.seed, fromAbs, toAbs, startS: this.ring.startS };
+  }
+
+  /** Drops history up to page `abs`, as an acknowledgement would, once the caller has stored it. */
+  trimHistory(abs: number): Uint8Array {
+    const now = this.bandNow();
+    this.ring.trimAbs = Math.min(Math.max(this.ring.clampTrim(now), Math.floor(abs)), this.ring.writeAbs(now));
+    return this.ring.token(this.ring.trimAbs);
   }
 
   private startKeys(command: number, seq: number, table: KeyTable): void {

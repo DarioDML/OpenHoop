@@ -9,6 +9,7 @@ import type {
   DayRecord,
   DeviceRow,
   EventRow,
+  HistoryExtras,
   PackEventRow,
   SampleRow,
   SampleSource,
@@ -198,6 +199,25 @@ async function insertSamplesRaw(driver: SqlDriver, samples: SampleRow[], chunkId
   return bulkInsert(driver, `INSERT OR IGNORE INTO samples_1hz (${SAMPLE_COLUMNS})`, 11, rows);
 }
 
+async function insertHistoryRows(driver: SqlDriver, samples: SampleRow[], extras: HistoryExtras, chunkId: number | null): Promise<void> {
+  await insertSamplesRaw(driver, samples, chunkId);
+  await bulkInsert(
+    driver,
+    'INSERT OR IGNORE INTO events (device_id, t, event, name, payload_hex, chunk_id)',
+    6,
+    extras.events.map((e: EventRow) => [e.deviceId, e.t, e.event, e.name, e.payloadHex, chunkId]),
+  );
+  await insertPackEventsRaw(driver, extras.packEvents ?? [], chunkId);
+  if (extras.signals !== undefined) await insertSignals(driver, extras.signals, chunkId);
+  await bulkInsert(
+    driver,
+    'INSERT OR IGNORE INTO console_log (device_id, t, sequence, text, chunk_id)',
+    5,
+    extras.console.map((c: ConsoleRow) => [c.deviceId, c.t, c.sequence, c.text, chunkId]),
+  );
+  await writeSyncState(driver, extras.syncState);
+}
+
 async function insertPackEventsRaw(driver: SqlDriver, rows: PackEventRow[], chunkId: number | null): Promise<number> {
   return bulkInsert(
     driver,
@@ -331,24 +351,13 @@ export function bindStore(driver: SqlDriver): Store {
               ],
             )
           ).lastInsertRowid;
-        await insertSamplesRaw(tx, samples, chunkId);
-        await bulkInsert(
-          tx,
-          'INSERT OR IGNORE INTO events (device_id, t, event, name, payload_hex, chunk_id)',
-          6,
-          extras.events.map((e: EventRow) => [e.deviceId, e.t, e.event, e.name, e.payloadHex, chunkId]),
-        );
-        await insertPackEventsRaw(tx, extras.packEvents ?? [], chunkId);
-        if (extras.signals !== undefined) await insertSignals(tx, extras.signals, chunkId);
-        await bulkInsert(
-          tx,
-          'INSERT OR IGNORE INTO console_log (device_id, t, sequence, text, chunk_id)',
-          5,
-          extras.console.map((c: ConsoleRow) => [c.deviceId, c.t, c.sequence, c.text, chunkId]),
-        );
-        await writeSyncState(tx, extras.syncState);
+        await insertHistoryRows(tx, samples, extras, chunkId);
         return chunkId;
       });
+    },
+
+    async commitHistory(samples, extras) {
+      await driver.transaction((tx) => insertHistoryRows(tx, samples, extras, null));
     },
 
     async readChunkFrames(chunkId) {

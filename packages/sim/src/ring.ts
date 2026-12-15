@@ -11,6 +11,18 @@ export function batteryPercentAt(bandS: number): number {
   return Math.round(25 + 70 * (1 - phase / 72));
 }
 
+export function hasEventsAt(unixS: number): boolean {
+  return unixS % EVENT_PERIOD_S === 0;
+}
+
+export function eventFrames(unixS: number): Uint8Array[] {
+  const soc = batteryPercentAt(unixS);
+  return [
+    encodeBatteryEvent({ unixS, socPercent: soc, millivolts: Math.round(3300 + soc * 9) }),
+    encodeConsole({ consoleSequence: (unixS / EVENT_PERIOD_S) & 0xff, unixS, text: `sync ok batt=${soc}` }),
+  ];
+}
+
 export class HistoryRing {
   trimAbs = 0;
 
@@ -66,13 +78,7 @@ export class HistoryRing {
           bandState: s.bandState,
         }),
       );
-      if (unixS % EVENT_PERIOD_S === 0) {
-        const soc = batteryPercentAt(unixS);
-        frames.push(encodeBatteryEvent({ unixS, socPercent: soc, millivolts: Math.round(3300 + soc * 9) }));
-        frames.push(
-          encodeConsole({ consoleSequence: (unixS / EVENT_PERIOD_S) & 0xff, unixS, text: `sync ok batt=${soc}` }),
-        );
-      }
+      if (hasEventsAt(unixS)) frames.push(...eventFrames(unixS));
     }
     frames.push(
       encodeMetadata({ meta: 'HISTORY_END', unixS: this.startS + last, endToken: this.token(toAbs) }),

@@ -1,9 +1,9 @@
-import { Command, isDataLockFirmware, toHex } from '@openhoop/protocol';
+import { Command, isDataLockFirmware } from '@openhoop/protocol';
 import type { DataRange, Packet } from '@openhoop/protocol';
 import type { HeldChunk } from './lockProbe';
 import { ChunkBuilder } from './store/chunkCodec';
 import type { ChunkCompressor } from './store/chunkCodec';
-import { packEventFromPacket, sampleFromPacket } from './mapping';
+import { consoleRowFromPacket, eventRowFromPacket, packEventFromPacket, sampleFromPacket } from './mapping';
 import type { Session } from './session';
 import { isLiveSignal } from './rawStreams';
 import { emptySignals, mergeSignals, signalRangeOf, signalsFromPacket } from './signals';
@@ -216,13 +216,7 @@ function addFrameKind(tally: ChunkTally, deviceId: number, ownerFloor: number | 
     case 'event':
       if (ownerFloor !== null && packet.unixS < ownerFloor) return;
       tally.chunk.add(raw);
-      tally.events.push({
-        deviceId,
-        t: packet.unixS,
-        event: packet.event,
-        name: packet.eventName,
-        payloadHex: toHex(packet.payload),
-      });
+      tally.events.push(eventRowFromPacket(deviceId, packet));
       return;
     case 'packEvent': {
       if (ownerFloor !== null && packet.unixS < ownerFloor) return;
@@ -234,7 +228,7 @@ function addFrameKind(tally: ChunkTally, deviceId: number, ownerFloor: number | 
     case 'console':
       if (ownerFloor !== null && packet.unixS < ownerFloor) return;
       tally.chunk.add(raw);
-      tally.console.push({ deviceId, t: packet.unixS, sequence: packet.consoleSequence, text: packet.text });
+      tally.console.push(consoleRowFromPacket(deviceId, packet));
       return;
     case 'unknown':
       tally.chunk.add(raw);
