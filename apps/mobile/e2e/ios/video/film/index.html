@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="assets/screens.js"></script>
+    <style>
+      @font-face { font-family: 'Inter'; font-weight: 500; src: url('assets/fonts/inter-500.ttf'); }
+      @font-face { font-family: 'Inter'; font-weight: 600; src: url('assets/fonts/inter-600.ttf'); }
+      @font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url('assets/fonts/barlow-condensed-600.ttf'); }
+      @font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url('assets/fonts/barlow-condensed-700.ttf'); }
+      :root {
+        --ground: #0a0c11;
+        --ink: #ffffff;
+        --soft: #aab4c8;
+        --faint: #8d97ab;
+        --accent: #a9c4ff;
+        --violet: #a897ff;
+        --blue: #3fb0ff;
+        --dot: #232838;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: 'Inter', sans-serif; color: var(--ink); }
+
+      .glow { position: absolute; border-radius: 50%; filter: blur(90px); will-change: transform; }
+      #glow-a { width: 900px; height: 900px; left: 900px; top: 60px; background: radial-gradient(circle, rgba(124, 140, 255, 0.42), rgba(124, 140, 255, 0) 68%); }
+      #glow-b { width: 760px; height: 760px; left: -260px; top: 520px; background: radial-gradient(circle, rgba(63, 176, 255, 0.2), rgba(63, 176, 255, 0) 70%); }
+      #glow-c { width: 620px; height: 620px; left: 1380px; top: -280px; background: radial-gradient(circle, rgba(168, 151, 255, 0.26), rgba(168, 151, 255, 0) 70%); }
+      #grid { position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1.2px, transparent 1.6px); background-size: 34px 34px;
+        -webkit-mask-image: radial-gradient(ellipse 70% 80% at 32% 50%, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse 70% 80% at 32% 50%, #000 20%, transparent 75%); }
+      #vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 85% 75% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55)); }
+
+      #brand { position: absolute; left: 150px; top: 92px; display: flex; align-items: center; gap: 16px; font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+      #brand img { width: 46px; height: 46px; }
+
+      #chapter { position: absolute; left: 146px; top: 236px; height: 170px; width: 760px; }
+      .chapter-title { position: absolute; left: 0; top: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 168px; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; }
+      .chapter-title .small { color: var(--soft); }
+
+      #meter { position: absolute; left: 150px; top: 446px; display: grid; grid-template-columns: repeat(25, 14px); gap: 11px; }
+      #meter i { display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--dot); }
+      #meter-label { position: absolute; left: 150px; top: 536px; font-size: 28px; font-weight: 500; color: var(--faint); letter-spacing: 0.01em; }
+
+      .caption { position: absolute; left: 148px; top: 646px; width: 700px; font-size: 54px; font-weight: 600; line-height: 1.16; letter-spacing: -0.02em; }
+      .caption span { display: block; }
+
+      #phone { position: absolute; left: 1103px; top: 42px; width: 470px; height: 996px; border-radius: 74px; padding: 12px;
+        background: linear-gradient(160deg, #3a4156, #171a24 40%, #11131a 70%, #2c3244);
+        box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.08) inset, 0 50px 120px rgba(0, 0, 0, 0.6), 0 0 120px rgba(124, 140, 255, 0.18); }
+      #viewport { position: relative; width: 446px; height: 972px; border-radius: 62px; overflow: hidden; background: #0e1016; }
+      #native { position: absolute; left: 0; top: 0; width: 1206px; height: 2622px; transform-origin: 0 0; transform: scale(0.36982); }
+      .screen { position: absolute; left: 0; top: 0; width: 1206px; height: 2622px; overflow: hidden; opacity: 0; background: #0e1016; }
+      .screen img.page { position: absolute; left: 0; top: 0; width: 1206px; display: block; }
+      .tabbar { position: absolute; left: 0; top: 2270px; width: 1206px; height: 352px; background-repeat: no-repeat;
+        clip-path: path('M154 12 H824 A94 94 0 0 1 824 200 H154 A94 94 0 0 1 154 12 Z M1146.5 105.5 A97 97 0 1 1 952.5 105.5 A97 97 0 1 1 1146.5 105.5 Z'); }
+      .statusbar { position: absolute; left: 0; top: 0; width: 1206px; height: 186px; backdrop-filter: blur(24px) brightness(0.55); -webkit-backdrop-filter: blur(24px) brightness(0.55); }
+      #chrome { position: absolute; left: 0; top: 0; width: 1206px; height: 190px; pointer-events: none; z-index: 1000; }
+      #taps { position: absolute; inset: 0; z-index: 999; }
+      #island { position: absolute; left: 416px; top: 42px; width: 374px; height: 110px; border-radius: 55px; background: #000; }
+      #clock { position: absolute; left: 166px; top: 62px; font-size: 54px; font-weight: 600; letter-spacing: -0.01em; }
+      #icons { position: absolute; left: 862px; top: 76px; }
+      .dim { position: absolute; inset: 0; background: #000; opacity: 0; }
+      .tap { position: absolute; width: 190px; height: 190px; margin: -95px 0 0 -95px; border-radius: 50%; border: 10px solid rgba(255, 255, 255, 0.9);
+        background: rgba(255, 255, 255, 0.16); opacity: 0; }
+
+      #end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; opacity: 0; }
+      #end img { width: 132px; height: 132px; }
+      #end h2 { font-size: 92px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
+      #end p { font-size: 32px; font-weight: 500; color: var(--soft); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="46.5" data-width="1920" data-height="1080">
+      <div id="glow-a" class="glow"></div>
+      <div id="glow-b" class="glow"></div>
+      <div id="glow-c" class="glow"></div>
+      <div id="grid"></div>
+      <div id="vignette"></div>
+
+      <div id="left">
+        <div id="brand"><img src="assets/icon.svg" alt="" />OpenHoop</div>
+        <div id="chapter"></div>
+        <div id="meter"></div>
+        <div id="meter-label">Each dot is one night of history</div>
+        <div id="captions"></div>
+      </div>
+
+      <div id="phone">
+        <div id="viewport">
+          <div id="native">
+            <div id="screens"></div>
+            <div id="taps"></div>
+            <div id="chrome">
+              <div id="island"></div>
+              <div id="clock" data-layout-ignore>9:41</div>
+              <svg id="icons" width="240" height="44" viewBox="0 0 240 44" fill="#fff">
+                <rect x="2" y="26" width="10" height="14" rx="3" /><rect x="18" y="19" width="10" height="21" rx="3" />
+                <rect x="34" y="11" width="10" height="29" rx="3" /><rect x="50" y="3" width="10" height="37" rx="3" />
+                <path d="M104 40 l-9-10 a13 13 0 0 1 18 0 Z M88 23 a23 23 0 0 1 32 0 l-5 5 a16 16 0 0 0 -22 0 Z M80 15 a34 34 0 0 1 48 0 l-5 5 a27 27 0 0 0 -38 0 Z" />
+                <rect x="150" y="5" width="74" height="34" rx="10" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="3" />
+                <rect x="156" y="11" width="62" height="22" rx="5" fill="#34c759" /><rect x="228" y="16" width="6" height="12" rx="3" fill="rgba(255,255,255,0.55)" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="end">
+        <img src="assets/icon.svg" alt="" />
+        <h2>OpenHoop</h2>
+        <p>Open source&nbsp;&nbsp;·&nbsp;&nbsp;worked out on your phone</p>
+      </div>
+    </div>
+
+    <script>
+      const SCREENS = window.SCREENS;
+      const NIGHTS = 75;
+      const tl = gsap.timeline({ paused: true });
+
+      const meter = document.getElementById('meter');
+      const dots = [];
+      for (let n = 0; n < NIGHTS; n++) {
+        const dot = document.createElement('i');
+        meter.appendChild(dot);
+        dots.push(dot);
+      }
+
+      const screens = {};
+      const screenHost = document.getElementById('screens');
+      for (const [name, info] of Object.entries(SCREENS)) {
+        const el = document.createElement('div');
+        el.className = 'screen';
+        const page = document.createElement('img');
+        page.className = 'page';
+        page.setAttribute('data-layout-allow-overflow', '');
+        page.src = info.src;
+        page.style.height = info.height + 'px';
+        el.appendChild(page);
+        const bar = document.createElement('div');
+        bar.className = 'statusbar';
+        el.appendChild(bar);
+        if (info.tabBar) {
+          const tab = document.createElement('div');
+          tab.className = 'tabbar';
+          tab.style.backgroundImage = `url(${info.src})`;
+          tab.style.backgroundSize = `1206px ${info.height}px`;
+          tab.style.backgroundPosition = `0 ${-(info.height - 352)}px`;
+          el.appendChild(tab);
+        }
+        const dim = document.createElement('div');
+        dim.className = 'dim';
+        el.appendChild(dim);
+        screenHost.appendChild(el);
+        screens[name] = { el, page, dim, info };
+        tl.set(el, { opacity: 0, x: 0, zIndex: 0 }, 0);
+      }
+
+      let current = null;
+      let layer = 1;
+      function show(name, at, how) {
+        const next = screens[name];
+        layer += 1;
+        if (how === 'push') {
+          tl.set(next.el, { opacity: 1, x: 1206, zIndex: layer }, at);
+          tl.to(next.el, { x: 0, duration: 0.62, ease: 'power3.inOut' }, at);
+          if (current) {
+            tl.to(current.el, { x: -380, duration: 0.62, ease: 'power3.inOut' }, at);
+            tl.to(current.dim, { opacity: 0.45, duration: 0.62, ease: 'power3.inOut' }, at);
+            tl.set(current.el, { opacity: 0, x: 0 }, at + 0.63);
+            tl.set(current.dim, { opacity: 0 }, at + 0.63);
+          }
+        } else if (how === 'fade') {
+          if (current) {
+            tl.to(current.el, { scale: 0.9, opacity: 0, transformOrigin: '50% 45%', duration: 0.45, ease: 'power2.in' }, at);
+            tl.set(current.el, { scale: 1 }, at + 0.46);
+          }
+          tl.set(next.el, { x: 0, y: 420, zIndex: layer, scale: 1, opacity: 0 }, at);
+          tl.to(next.el, { y: 0, opacity: 1, duration: 0.75, ease: 'power3.out' }, at + 0.3);
+        } else {
+          tl.set(next.el, { x: 0, zIndex: layer }, at);
+          if (how === 'tab') tl.to(next.el, { opacity: 1, duration: 0.28, ease: 'none' }, at);
+          else tl.set(next.el, { opacity: 1 }, at);
+          if (current) tl.set(current.el, { opacity: 0 }, at + 0.3);
+        }
+        current = next;
+      }
+
+      function scroll(name, stop, at, duration) {
+        const screen = screens[name];
+        tl.to(screen.page, { y: -screen.info.stops[stop], duration, ease: 'power2.inOut' }, at);
+      }
+
+      const tapHost = document.getElementById('taps');
+      function tap(x, y, at) {
+        const ring = document.createElement('div');
+        ring.className = 'tap';
+        ring.style.left = x + 'px';
+        ring.style.top = y + 'px';
+        tapHost.appendChild(ring);
+        tl.fromTo(ring, { opacity: 0, scale: 0.55 }, { opacity: 1, scale: 0.8, duration: 0.14, ease: 'power2.out' }, at);
+        tl.to(ring, { opacity: 0, scale: 1.25, duration: 0.42, ease: 'power2.out' }, at + 0.14);
+      }
+
+      const captionHost = document.getElementById('captions');
+      let shownCaption = null;
+      function caption(lines, at) {
+        const el = document.createElement('div');
+        el.className = 'caption';
+        for (const line of lines) {
+          const span = document.createElement('span');
+          span.textContent = line;
+          el.appendChild(span);
+        }
+        captionHost.appendChild(el);
+        tl.set(el, { opacity: 0 }, 0);
+        if (shownCaption) {
+          tl.to(shownCaption.querySelectorAll('span'), { opacity: 0, y: -22, duration: 0.3, ease: 'power2.in', stagger: 0.04 }, at - 0.32);
+        }
+        tl.set(el, { opacity: 1 }, at);
+        if (at > 0) tl.fromTo(el.querySelectorAll('span'), { opacity: 0, y: 34 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out', stagger: 0.07 }, at);
+        shownCaption = el;
+      }
+
+      const chapterHost = document.getElementById('chapter');
+      let shownChapter = null;
+      let filled = 0;
+      function chapter(html, nights, at) {
+        const el = document.createElement('div');
+        el.className = 'chapter-title';
+        el.innerHTML = html;
+        chapterHost.appendChild(el);
+        tl.set(el, { opacity: 0 }, 0);
+        if (shownChapter) tl.to(shownChapter, { opacity: 0, y: -40, duration: 0.35, ease: 'power2.in' }, at - 0.36);
+        if (at > 0) tl.fromTo(el, { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, at);
+        else tl.set(el, { opacity: 1 }, 0);
+        if (nights > filled && at === 0) {
+          tl.set(dots.slice(filled, nights), { backgroundColor: '#a9c4ff' }, 0);
+          filled = nights;
+        } else if (nights > filled) {
+          const fresh = dots.slice(filled, nights);
+          const each = Math.min(0.05, 0.9 / fresh.length);
+          tl.to(fresh, { backgroundColor: '#a9c4ff', boxShadow: '0 0 14px rgba(169,196,255,0.55)', duration: 0.25, ease: 'power1.out', stagger: each }, at + 0.15);
+          tl.to(fresh, { boxShadow: '0 0 0 rgba(169,196,255,0)', duration: 0.6, stagger: each }, at + 0.55);
+          filled = nights;
+        }
+        shownChapter = el;
+      }
+
+      tl.to('#glow-a', { x: -90, y: 60, scale: 1.12, duration: 22, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 0);
+      tl.to('#glow-b', { x: 140, y: -80, duration: 20, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 0);
+      tl.to('#glow-c', { x: -120, y: 90, duration: 18, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 0);
+
+      chapter('<span class="small">Day </span>1', 1, 0);
+      show('d01-today', 0, 'cut');
+      caption(['First morning.', 'Readiness counts the', 'nights it still needs.'], 0);
+      show('d01-hrv', 3.6, 'push');
+      caption(['HRV has no usual', 'range yet.'], 3.75);
+
+      chapter('<span class="small">Day </span>9', 9, 6.8);
+      show('d09-today', 6.8, 'fade');
+      caption(['Nine nights in:', 'the first Readiness', 'score.'], 6.95);
+      tap(603, 711, 8.25);
+      show('d09-readiness', 8.55, 'push');
+      show('d09-hrv', 10.6, 'push');
+      caption(['Each night is now', 'compared with your', 'usual range.'], 10.75);
+      scroll('d09-hrv', 1, 11.5, 1.5);
+
+      chapter('<span class="small">Week </span>5', 36, 13.9);
+      show('d36-hrv', 13.9, 'fade');
+      caption(['Five weeks in:', 'a seven-day trend', 'against your normal.'], 14.05);
+      scroll('d36-hrv', 3, 14.9, 3.6);
+
+      chapter('<span class="small">Week </span>11', 75, 19.6);
+      show('d75-today', 19.6, 'fade');
+      caption(['Ten weeks in, every', 'score has its history.'], 19.75);
+      scroll('d75-today', 1, 20.5, 1.4);
+      show('d75-sleep', 22.5, 'tab');
+      caption(['Sleep, scored against', 'what you needed.'], 22.6);
+      scroll('d75-sleep', 1, 23.3, 1.4);
+      show('d75-strength', 25.3, 'push');
+      caption(['Strength,', 'set by set.'], 25.45);
+      tap(1031, 1031, 26.55);
+      show('d75-strength-live', 26.85, 'push');
+      show('d75-stood-out', 28.6, 'push');
+      caption(['Each day held up', 'against your own days.'], 28.75);
+      scroll('d75-stood-out', 1, 29.5, 1.4);
+      show('d75-you', 31.5, 'push');
+      caption(['Settings in one menu.', 'By default, nothing', 'leaves the phone.'], 31.65);
+      tap(362, 2381, 32.85);
+      show('d75-privacy', 33.15, 'push');
+
+      chapter('December', 75, 35.4);
+      tl.to(dots, { backgroundColor: '#c9b8ff', duration: 0.5, stagger: { each: 0.008, from: 'start' }, ease: 'power1.out' }, 35.6);
+      tl.set('#meter-label', { opacity: 1 }, 35.4);
+      tl.to('#meter-label', { opacity: 0, duration: 0.3 }, 35.4);
+      show('story-1', 35.4, 'fade');
+      caption(['At the end of the year,', 'its story, told from', 'your own nights.'], 35.55);
+      tap(1000, 1000, 37.05);
+      show('story-2', 37.3, 'tab');
+      tap(1000, 1000, 38.85);
+      show('story-3', 39.1, 'tab');
+      tap(1000, 1000, 40.65);
+      show('story-4', 40.9, 'tab');
+
+      tl.to('#phone', { x: 80, y: 40, opacity: 0, scale: 0.94, duration: 0.8, ease: 'power2.in' }, 42.4);
+      tl.to('#left', { opacity: 0, x: -30, duration: 0.6, ease: 'power2.in' }, 42.4);
+      tl.fromTo('#end', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' }, 43.0);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines['main'] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
