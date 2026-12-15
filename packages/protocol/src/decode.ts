@@ -368,6 +368,11 @@ function decodeDataRecord(raw: Uint8Array, r: ByteReader, packetType: 43 | 47): 
 
 export function decodeFrame(raw: Uint8Array): Packet {
   validateFrame(raw);
+  return decodeValidatedFrame(raw);
+}
+
+// Only for frames that already passed validateFrame, such as the ones Reassembler hands out; anything else must go through decodeFrame.
+export function decodeValidatedFrame(raw: Uint8Array): Packet {
   const r = new ByteReader(raw, raw.length - 4);
   const packetType = r.u8(8);
   switch (packetType) {

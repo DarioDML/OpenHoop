@@ -1,4 +1,4 @@
-import { Command, GATT, Reassembler, buildCommand, decodeFrame, historyAck } from '@openhoop/protocol';
+import { Command, GATT, Reassembler, buildCommand, decodeValidatedFrame, historyAck } from '@openhoop/protocol';
 import type { CommandGrant, DataRange, HelloInfo, Packet } from '@openhoop/protocol';
 import type { Transport } from './transport';
 
@@ -279,7 +279,7 @@ export class Session {
   private handleFrame(raw: Uint8Array): void {
     let packet: Packet;
     try {
-      packet = decodeFrame(raw);
+      packet = decodeValidatedFrame(raw);
     } catch {
       this.undecodableFrames += 1;
       packet = { kind: 'unknown', packetType: raw[PACKET_TYPE_OFFSET] ?? 0 };

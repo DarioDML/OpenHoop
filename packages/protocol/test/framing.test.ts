@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { concat, crc16Modbus, crc32, fromHex, FrameError, Reassembler, toHex, validateFrame, wrapFrame } from '../src/index';
+import { concat, crc16Modbus, crc32, decodeFrame, decodeValidatedFrame, fromHex, FrameError, Reassembler, toHex, validateFrame, wrapFrame } from '../src/index';
+import golden from './golden.json';
 
 function frame(n: number): Uint8Array {
   return wrapFrame(Uint8Array.of(47, n, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14));
@@ -23,6 +24,74 @@ describe('checksums', () => {
   it('computes CRC32 like zlib', () => {
     expect(crc32(Uint8Array.from('123456789', (c) => c.charCodeAt(0)))).toBe(0xcbf43926);
     expect(crc32(new Uint8Array(0))).toBe(0);
+  });
+});
+
+function referenceCrc32(data: Uint8Array): number {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  let crc = 0xffffffff;
+  for (const byte of data) crc = (table[(crc ^ byte) & 0xff] ?? 0) ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function referenceCrc16(data: Uint8Array): number {
+  let crc = 0xffff;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let k = 0; k < 8; k++) crc = crc & 1 ? (crc >>> 1) ^ 0xa001 : crc >>> 1;
+  }
+  return crc;
+}
+
+function seededBytes(length: number, seed: number): Uint8Array {
+  let state = seed >>> 0 || 1;
+  const out = new Uint8Array(length);
+  for (let i = 0; i < length; i++) {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    out[i] = state & 0xff;
+  }
+  return out;
+}
+
+describe('checksum reference parity', () => {
+  it('matches the bitwise reference for every length from 0 to 300 on random contents', () => {
+    for (let length = 0; length <= 300; length++) {
+      for (let round = 0; round < 4; round++) {
+        const data = seededBytes(length, length * 7 + round * 100_003 + 1);
+        expect(crc32(data), `crc32 length ${length} round ${round}`).toBe(referenceCrc32(data));
+        expect(crc16Modbus(data), `crc16 length ${length} round ${round}`).toBe(referenceCrc16(data));
+      }
+    }
+  });
+
+  it('matches on all-zero and all-ones input and on views at odd offsets', () => {
+    for (const fill of [0x00, 0xff]) {
+      for (const length of [1, 7, 8, 9, 15, 16, 17, 124, 255]) {
+        const data = new Uint8Array(length).fill(fill);
+        expect(crc32(data)).toBe(referenceCrc32(data));
+      }
+    }
+    const backing = seededBytes(400, 99);
+    for (let offset = 0; offset < 9; offset++) {
+      const view = backing.subarray(offset, offset + 123);
+      expect(crc32(view)).toBe(referenceCrc32(view.slice()));
+    }
+  });
+});
+
+describe('decodeValidatedFrame', () => {
+  it('decodes every golden frame exactly like decodeFrame', () => {
+    for (const vector of golden) {
+      const raw = fromHex(vector.hex);
+      expect(decodeValidatedFrame(raw), vector.name).toEqual(decodeFrame(raw));
+    }
   });
 });
 

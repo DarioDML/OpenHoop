@@ -11,9 +11,9 @@ vi.mock('@openhoop/protocol', async (importOriginal) => {
   const actual = await importOriginal<typeof Protocol>();
   return {
     ...actual,
-    decodeFrame: (raw: Uint8Array): Packet => {
+    decodeValidatedFrame: (raw: Uint8Array): Packet => {
       if (raw[8] === UNDECODABLE_TYPE) throw new RangeError('read past the end of the body');
-      return actual.decodeFrame(raw);
+      return actual.decodeValidatedFrame(raw);
     },
   };
 });
