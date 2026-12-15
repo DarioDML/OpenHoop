@@ -1,3 +1,4 @@
+import { crc32 as continueCrc32 } from '@openhoop/protocol';
 import { Deflate } from 'fflate';
 
 /** Android caps an app's Java heap at about 256 MB, so no single write or read may come near that. */
@@ -19,6 +20,22 @@ export interface ByteReader {
   close(): void;
 }
 
+export interface Checksum {
+  crc: number;
+  size: number;
+}
+
+/** Deflates one zip entry from pieces of at most ZIP_CHUNK_BYTES; `end` returns the whole deflate stream. */
+export interface EntryDeflate {
+  push(piece: Uint8Array): Promise<void>;
+  end(): Promise<{ crc: number; chunks: Uint8Array[] }>;
+}
+
+export type EntryDeflater = () => EntryDeflate;
+
+/** Reads a whole file for its checksum without handing its bytes to JavaScript; null when it cannot. */
+export type FileChecksum = () => Promise<Checksum | null>;
+
 /**
  * Every entry carries its size and checksum in its own header, without a trailing data descriptor: a reader that
  * streams the zip (the app's restore does) then never has to search the data for the end of an entry.
@@ -26,7 +43,7 @@ export interface ByteReader {
 export interface ZipStream {
   addDeflated(name: string, parts: Parts): Promise<void>;
   /** Reads the file twice: once for its checksum, once to copy it. */
-  addStored(name: string, open: () => ByteReader): Promise<void>;
+  addStored(name: string, open: () => ByteReader, checksum?: FileChecksum): Promise<void>;
   finish(): Promise<void>;
 }
 
@@ -39,21 +56,27 @@ interface Entry {
   offset: number;
 }
 
-const CRC_TABLE = ((): Uint32Array => {
-  const table = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb8_8320 ^ (c >>> 1) : c >>> 1;
-    table[n] = c >>> 0;
-  }
-  return table;
-})();
-
 export function crc32(crc: number, bytes: Uint8Array): number {
-  let c = (crc ^ MAX_UINT32) >>> 0;
-  for (const byte of bytes) c = (CRC_TABLE[(c ^ byte) & 0xff] ?? 0) ^ (c >>> 8);
-  return (c ^ MAX_UINT32) >>> 0;
+  return continueCrc32(bytes, crc);
 }
+
+export const jsEntryDeflater: EntryDeflater = () => {
+  const chunks: Uint8Array[] = [];
+  const deflate = new Deflate({ level: 1 }, (chunk) => {
+    chunks.push(chunk);
+  });
+  let crc = 0;
+  return {
+    push: async (piece) => {
+      crc = crc32(crc, piece);
+      deflate.push(piece);
+    },
+    end: async () => {
+      deflate.push(new Uint8Array(0), true);
+      return { crc, chunks };
+    },
+  };
+};
 
 function dosDateTime(date: Date): { time: number; day: number } {
   const year = Math.min(Math.max(date.getFullYear(), 1980), 2107) - 1980;
@@ -67,13 +90,13 @@ function checkSize(bytes: number): void {
   if (bytes > MAX_UINT32) throw new Error('The export is too large for a zip file');
 }
 
-async function readAll(open: () => ByteReader, onChunk: (chunk: Uint8Array) => Promise<void>): Promise<{ crc: number; size: number }> {
+async function readAll(open: () => ByteReader, onChunk: (chunk: Uint8Array) => Promise<void>, withCrc = true): Promise<Checksum> {
   const reader = open();
   try {
     let crc = 0;
     let size = 0;
     for (let chunk = await reader.read(ZIP_CHUNK_BYTES); chunk.length > 0; chunk = await reader.read(ZIP_CHUNK_BYTES)) {
-      crc = crc32(crc, chunk);
+      if (withCrc) crc = crc32(crc, chunk);
       size += chunk.length;
       checkSize(size);
       await onChunk(chunk);
@@ -84,7 +107,7 @@ async function readAll(open: () => ByteReader, onChunk: (chunk: Uint8Array) => P
   }
 }
 
-export function zipStream(write: WriteBytes, modified: Date = new Date()): ZipStream {
+export function zipStream(write: WriteBytes, modified: Date = new Date(), deflater: EntryDeflater = jsEntryDeflater): ZipStream {
   const encoder = new TextEncoder();
   const stamp = dosDateTime(modified);
   const entries: Entry[] = [];
@@ -144,32 +167,26 @@ export function zipStream(write: WriteBytes, modified: Date = new Date()): ZipSt
 
   return {
     async addDeflated(name, parts) {
-      const compressed: Uint8Array[] = [];
-      const deflate = new Deflate({ level: 1 }, (chunk) => {
-        compressed.push(chunk);
-      });
-      let crc = 0;
+      const deflate = deflater();
       let size = 0;
       await parts(async (bytes) => {
-        for (let offset = 0; offset < bytes.length; offset += ZIP_CHUNK_BYTES) {
-          const piece = bytes.subarray(offset, offset + ZIP_CHUNK_BYTES);
-          crc = crc32(crc, piece);
-          deflate.push(piece);
-        }
+        for (let offset = 0; offset < bytes.length; offset += ZIP_CHUNK_BYTES) await deflate.push(bytes.subarray(offset, offset + ZIP_CHUNK_BYTES));
         size += bytes.length;
         checkSize(size);
       });
-      deflate.push(new Uint8Array(0), true);
+      const { crc, chunks: compressed } = await deflate.end();
       const compressedSize = compressed.reduce((total, chunk) => total + chunk.length, 0);
       await localHeader(newEntry(name, DEFLATED, crc, compressedSize, size));
       for (const chunk of compressed.splice(0)) await emit(chunk);
     },
 
-    async addStored(name, open) {
-      const first = await readAll(open, async () => undefined);
+    async addStored(name, open, checksum) {
+      const outside = checksum === undefined ? null : await checksum();
+      const first = outside ?? (await readAll(open, async () => undefined));
       await localHeader(newEntry(name, STORED, first.crc, first.size, first.size));
-      const second = await readAll(open, emit);
-      if (second.crc !== first.crc || second.size !== first.size) throw new Error(`${name} changed while it was being zipped`);
+      const second = await readAll(open, emit, outside === null);
+      const after = outside === null ? second : await checksum?.();
+      if (after?.crc !== first.crc || second.size !== first.size) throw new Error(`${name} changed while it was being zipped`);
     },
 
     async finish() {
