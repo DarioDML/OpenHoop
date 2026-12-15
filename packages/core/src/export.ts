@@ -229,6 +229,10 @@ export function csvText(columns: readonly string[], rows: readonly Record<string
 export const EXPORT_PAGE_ROWS = 50_000;
 
 export type ExportPartSink = (text: string) => Promise<void>;
+/** Told how many rows each page held, after its text went to the part sink. */
+export type ExportRowCounter = (rows: number) => void;
+
+const ignoreRows: ExportRowCounter = () => undefined;
 
 function exportSpec(table: ExportTable): ExportSpec {
   if (!Object.prototype.hasOwnProperty.call(EXPORTS, table)) throw new Error(`Table cannot be exported: ${String(table)}`);
@@ -262,10 +266,13 @@ async function eachPage(store: Store, table: ExportTable, spec: ExportSpec, page
   }
 }
 
-export async function exportCsvParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS): Promise<void> {
+export async function exportCsvParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS, onRows = ignoreRows): Promise<void> {
   const spec = exportSpec(table);
   await onPart(`${spec.columns.join(',')}\r\n`);
-  await eachPage(store, table, spec, pageRows, (rows) => onPart(`${rows.map((row) => spec.columns.map((c) => cell(row[c])).join(',')).join('\r\n')}\r\n`));
+  await eachPage(store, table, spec, pageRows, async (rows) => {
+    await onPart(`${rows.map((row) => spec.columns.map((c) => cell(row[c])).join(',')).join('\r\n')}\r\n`);
+    onRows(rows.length);
+  });
 }
 
 async function collect(write: (onPart: ExportPartSink) => Promise<void>): Promise<string> {
@@ -285,7 +292,7 @@ function jsonValue(value: SqlValue | undefined): string | number | null {
   return value;
 }
 
-export async function exportJsonParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS): Promise<void> {
+export async function exportJsonParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS, onRows = ignoreRows): Promise<void> {
   const spec = exportSpec(table);
   let first = true;
   await onPart('[');
@@ -293,12 +300,34 @@ export async function exportJsonParts(store: Store, table: ExportTable, onPart: 
     const objects = rows.map((row) => JSON.stringify(Object.fromEntries(spec.columns.map((column) => [column, jsonValue(row[column])]))));
     await onPart(`${first ? '' : ','}${objects.join(',')}`);
     first = false;
+    onRows(rows.length);
   });
   await onPart(']\n');
 }
 
 export async function exportJson(store: Store, table: ExportTable): Promise<string> {
   return collect((onPart) => exportJsonParts(store, table, onPart));
+}
+
+/**
+ * About how many rows a table will export, for a progress bar. Counting the per-second samples would read every page
+ * of the largest table, so they are estimated as one row per second between each band's first and last sample.
+ */
+export async function exportRowEstimate(store: Store, table: ExportTable): Promise<number> {
+  exportSpec(table);
+  if (table !== 'samples_1hz') {
+    const [row] = await store.driver.all<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`);
+    return row?.n ?? 0;
+  }
+  let rows = 0;
+  for (const { id } of await store.driver.all<{ id: number }>('SELECT id FROM devices')) {
+    const [span] = await store.driver.all<{ first: number | null; last: number | null }>(
+      'SELECT MIN(t) AS first, MAX(t) AS last FROM samples_1hz WHERE device_id = ?',
+      [id],
+    );
+    if (span?.first !== null && span?.first !== undefined && span.last !== null) rows += span.last - span.first + 1;
+  }
+  return rows;
 }
 
 export async function consoleLinesCsv(store: Store): Promise<string> {

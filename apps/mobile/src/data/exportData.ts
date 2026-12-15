@@ -87,8 +87,13 @@ function checksumOf(file: File, folder: Directory): FileChecksum {
   return () => nativeFileChecksum(file.uri, probeFileIn(folder));
 }
 
-async function addText(zip: ZipStream, name: string, parts: (onPart: TextSink) => Promise<void>): Promise<void> {
-  await zip.addDeflated(name, (onPart) => parts((text) => onPart(strToU8(text))));
+async function addText(zip: ZipStream, name: string, parts: (onPart: TextSink) => Promise<void>, beforePart: () => void = () => undefined): Promise<void> {
+  await zip.addDeflated(name, (onPart) =>
+    parts((text) => {
+      beforePart();
+      return onPart(strToU8(text));
+    }),
+  );
 }
 
 async function writePlaintextCopy(app: AppStore, target: File): Promise<boolean> {
@@ -130,8 +135,25 @@ export async function shareTextFile(name: string, text: string, mimeType: string
 export type ExportContent = 'all' | 'csv' | 'json' | 'database' | 'sessions' | 'kept';
 
 export type TextSink = (text: string) => Promise<void>;
+export type RowCounter = (rows: number) => void;
 /** Hands a table over in parts, so no single read or write has to hold the whole of a large table. */
-export type TableParts = (store: Store, table: ExportTable, onPart: TextSink) => Promise<void>;
+export type TableParts = (store: Store, table: ExportTable, onPart: TextSink, pageRows?: number, onRows?: RowCounter) => Promise<void>;
+export type RowEstimate = (store: Store, table: ExportTable) => Promise<number>;
+
+/** 'tables' moves with the rows written; the database copy is one step that cannot tell how far it is. */
+export type ExportStep = 'tables' | 'database';
+
+export interface ExportStepProgress {
+  step: ExportStep;
+  fraction: number | null;
+}
+
+export class ExportCancelledError extends Error {
+  constructor() {
+    super('The export was cancelled');
+    this.name = 'ExportCancelledError';
+  }
+}
 
 export interface ExportOptions {
   content?: ExportContent;
@@ -139,6 +161,34 @@ export interface ExportOptions {
   keptFiles?: readonly File[];
   /** Written before everything else, so a reader finds them without going through the whole zip. */
   firstFiles?: Readonly<Record<string, string>>;
+  estimate?: RowEstimate;
+  /** Called when the step or the whole percentage changes, and with null once the zip is ready to share. */
+  onProgress?: (progress: ExportStepProgress | null) => void;
+  signal?: AbortSignal;
+}
+
+/** Passes progress on only when it would show differently, so a large table does not redraw the screen per page. */
+export function progressReporter(onProgress: (progress: ExportStepProgress) => void): (progress: ExportStepProgress) => void {
+  let last: { step: ExportStep; percent: number | null } | null = null;
+  return (progress) => {
+    const percent = progress.fraction === null ? null : Math.floor(Math.min(Math.max(progress.fraction, 0), 1) * 100);
+    if (last?.step === progress.step && last.percent === percent) return;
+    last = { step: progress.step, percent };
+    onProgress({ step: progress.step, fraction: percent === null ? null : percent / 100 });
+  };
+}
+
+function tablePartsFor(content: ExportContent, csvFor: TableParts, jsonFor: TableParts | undefined): { parts: TableParts; extension: string } | null {
+  if (content === 'all' || content === 'csv') return { parts: csvFor, extension: 'csv' };
+  if (content === 'json' && jsonFor !== undefined) return { parts: jsonFor, extension: 'json' };
+  return null;
+}
+
+async function totalRows(app: AppStore, estimate: RowEstimate | undefined): Promise<number> {
+  if (estimate === undefined) return 0;
+  let total = 0;
+  for (const table of EXPORT_TABLES) total += await estimate(app.store, table);
+  return total;
 }
 
 export interface ExportSummary {
@@ -153,6 +203,10 @@ export async function exportAll(
   options: ExportOptions = {},
 ): Promise<ExportSummary> {
   const content = options.content ?? 'all';
+  const stopIfCancelled = (): void => {
+    if (options.signal?.aborted === true) throw new ExportCancelledError();
+  };
+  const report = progressReporter((progress) => options.onProgress?.(progress));
   if (!(await isAvailableAsync())) throw new AppError('error.shareUnavailable');
   removeLeftoverExports();
   const folder = new Directory(Paths.cache, exportFolderName(new Date()));
@@ -168,20 +222,35 @@ export async function exportAll(
     try {
       const zip = zipStream((chunk) => output.writeBytes(chunk), new Date(), nativeEntryDeflater);
       for (const [name, text] of Object.entries(options.firstFiles ?? {})) await addText(zip, name, (onPart) => onPart(text));
-      if (content === 'all' || content === 'csv') {
-        for (const table of EXPORT_TABLES) await addText(zip, `${table}.csv`, (onPart) => csvFor(app.store, table, onPart));
+      const tables = tablePartsFor(content, csvFor, options.jsonFor);
+      if (tables !== null) {
+        stopIfCancelled();
+        const total = await totalRows(app, options.estimate);
+        let done = 0;
+        const fraction = (): number | null => (total > 0 ? Math.min(done / total, 1) : null);
+        report({ step: 'tables', fraction: fraction() });
+        for (const table of EXPORT_TABLES) {
+          const onRows: RowCounter = (rows) => {
+            done += rows;
+            report({ step: 'tables', fraction: fraction() });
+          };
+          await addText(zip, `${table}.${tables.extension}`, (onPart) => tables.parts(app.store, table, onPart, undefined, onRows), stopIfCancelled);
+        }
       }
-      const jsonFor = options.jsonFor;
-      if (content === 'json' && jsonFor !== undefined) {
-        for (const table of EXPORT_TABLES) await addText(zip, `${table}.json`, (onPart) => jsonFor(app.store, table, onPart));
+      if (kept.length > 0) report({ step: 'database', fraction: null });
+      for (const file of kept) {
+        stopIfCancelled();
+        await zip.addStored(`kept/${file.name}`, () => openReader(file), checksumOf(file, folder));
       }
-      for (const file of kept) await zip.addStored(`kept/${file.name}`, () => openReader(file), checksumOf(file, folder));
       if (content !== 'database' && content !== 'kept') {
         for (const [name, text] of Object.entries(extraFiles)) await addText(zip, name, (onPart) => onPart(text));
       }
       if (content === 'all' || content === 'database') {
+        stopIfCancelled();
+        report({ step: 'database', fraction: null });
         const plaintext = new File(folder, PLAINTEXT_NAME);
         databaseIncluded = await writePlaintextCopy(app, plaintext);
+        stopIfCancelled();
         if (databaseIncluded) {
           await zip.addStored(PLAINTEXT_NAME, () => openReader(plaintext), checksumOf(plaintext, folder));
           plaintext.delete();
@@ -199,6 +268,8 @@ export async function exportAll(
     }
     output.close();
 
+    stopIfCancelled();
+    options.onProgress?.(null);
     await shareAsync(zipFile.uri, { mimeType: 'application/zip', dialogTitle: 'OpenHoop' });
     return { databaseIncluded, tables: EXPORT_TABLES.length };
   } finally {

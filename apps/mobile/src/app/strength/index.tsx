@@ -3,12 +3,13 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { useAppData } from '@/data/context';
+import { useAppData, useExportProgress } from '@/data/context';
 import { activeSession, exercisesUsed, finishedSessions, sessionTotals, sessionsThisWeek, templateMinutes, type SessionLoad } from '@/data/strength';
 import { PRESET_IDS, presetTemplates, type PresetId } from '@/data/strengthPresets';
 import { useT } from '@/i18n/useT';
 import { StatRow, StatTile } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
+import { ExportProgress } from '@/ui/backup/ExportProgress';
 import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
@@ -27,6 +28,7 @@ export default function StrengthHomeScreen() {
   const { t } = useT();
   const { colors } = useTheme();
   const { strength, strengthActions, exportData } = useAppData();
+  const exportRunning = useExportProgress() !== null;
   const labels = useStrengthLabels();
   const [showAll, setShowAll] = useState(false);
   const [showAllSaved, setShowAllSaved] = useState(false);
@@ -240,7 +242,8 @@ export default function StrengthHomeScreen() {
       )}
 
       <Button label={t('strength.home.trends')} variant="secondary" icon="trends" onPress={() => router.push('/strength/trends')} testID="strength-trends-link" />
-      <Button label={t('strength.home.export')} variant="tertiary" icon="share" onPress={() => void exportData()} testID="strength-export" />
+      <Button label={t('strength.home.export')} variant="tertiary" icon="share" onPress={() => void exportData()} disabled={exportRunning} testID="strength-export" />
+      <ExportProgress />
       <AppText variant="caption" muted>
         {t('strength.home.exportHint')}
       </AppText>

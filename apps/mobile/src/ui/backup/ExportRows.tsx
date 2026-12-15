@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { useAppData } from '@/data/context';
+import { useAppData, useExportProgress } from '@/data/context';
 import type { ExportContent } from '@/data/exportData';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
 import { Button } from '@/ui/controls';
+import { ExportProgress } from '@/ui/backup/ExportProgress';
 import { ListGroup, ListRow } from '@/ui/ListGroup';
 import { ToggleRow } from '@/ui/manage/rows';
 import { tile } from '@/ui/manage/tiles';
@@ -82,10 +83,12 @@ export function ExportRows() {
   const { colors } = useTheme();
   const { backup } = useAppData();
   const actions = useExportActions();
-  const { exporting } = actions;
+  const running = useExportProgress();
+  const exporting = actions.exporting ?? running?.content ?? null;
   const rows = backup.kept.length > 0 ? [...EXPORTS, KEPT_EXPORT] : EXPORTS;
   return (
     <>
+      <ExportProgress />
       <ListGroup>
         <ToggleRow
           title={t('privacy.export.withSettings')}
