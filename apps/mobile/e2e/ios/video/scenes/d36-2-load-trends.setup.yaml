@@ -1,0 +1,5 @@
+appId: app.openhoop.mobile
+---
+- openLink: "openhoop:///load/trends"
+- waitForAnimationToEnd:
+    timeout: 6000

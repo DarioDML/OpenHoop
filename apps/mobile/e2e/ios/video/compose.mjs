@@ -6,7 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * @typedef {{ clip: string, from: number, to: number, speed?: number, hold?: number, zoom?: { from: number, to: number, seconds: number, focusY: number }, eyebrow?: string, caption: string }} ClipShot
+ * @typedef {{ clip: string, from: number, to: number, speed?: number, hold?: number, zoom?: { from: number, to: number, seconds: number, focusY: number }, taps?: Tap[], eyebrow?: string, caption: string }} ClipShot
+ * @typedef {{ at: number, x: number, y: number }} Tap
  * @typedef {{ card: string, seconds: number }} CardShot
  * @typedef {{ end: string, sub: string, seconds: number }} EndShot
  * @typedef {ClipShot | CardShot | EndShot} Shot
@@ -55,6 +56,19 @@ function parseStoryboard(raw) {
     if (shot.zoom !== undefined) {
       const zoom = /** @type {Record<string, unknown>} */ (shot.zoom);
       parsed.zoom = { from: num(zoom.from, `${at}.zoom.from`), to: zoom.to === undefined ? 1 : num(zoom.to, `${at}.zoom.to`), seconds: num(zoom.seconds, `${at}.zoom.seconds`), focusY: num(zoom.focusY, `${at}.zoom.focusY`) };
+    }
+    if (shot.taps !== undefined) {
+      if (!Array.isArray(shot.taps)) throw new Error(`${at}.taps must be a list`);
+      if (parsed.zoom !== undefined) throw new Error(`${at} cannot both zoom and show taps`);
+      parsed.taps = shot.taps.map((tap, n) => {
+        const where = `${at}.taps[${n}]`;
+        if (typeof tap !== 'object' || tap === null) throw new Error(`${where} must be an object`);
+        const raw = /** @type {Record<string, unknown>} */ (tap);
+        const x = num(raw.x, `${where}.x`);
+        const y = num(raw.y, `${where}.y`);
+        if (x > 1 || y > 1) throw new Error(`${where} x and y are fractions of the screen`);
+        return { at: num(raw.at, `${where}.at`), x, y };
+      });
     }
     return parsed;
   });
@@ -127,6 +141,8 @@ function main() {
     `if(gt(abs(X-${w / 2})-${w / 2 - r},0)*gt(abs(Y-${h / 2})-${h / 2 - r},0),if(lte(pow(abs(X-${w / 2})-${w / 2 - r},2)+pow(abs(Y-${h / 2})-${h / 2 - r},2),${r * r}),255,0),255)`;
   ffmpeg(['-f', 'lavfi', '-i', `color=black:s=${PW}x${PH}`, '-frames:v', '1', '-vf', `format=gray,geq=lum='${rounded(PW, PH, R)}'`, 'mask.png'], work);
   ffmpeg(['-f', 'lavfi', '-i', `color=${BEZEL}:s=${PW + 2 * B}x${PH + 2 * B}`, '-frames:v', '1', '-vf', `format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='${rounded(PW + 2 * B, PH + 2 * B, R + B)}'`, 'bezel.png'], work);
+  const T = 44;
+  ffmpeg(['-f', 'lavfi', '-i', `color=white:s=${T}x${T}`, '-frames:v', '1', '-vf', `format=rgba,geq=r=255:g=255:b=255:a='if(lte(hypot(X-${T / 2},Y-${T / 2}),${T / 2 - 1}),if(gte(hypot(X-${T / 2},Y-${T / 2}),${T / 2 - 5}),230,70),0)'`, 'tap.png'], work);
   ffmpeg(['-f', 'lavfi', '-i', `color=${STAGE}:s=${W}x${H}`, '-f', 'lavfi', '-i', `color=${GLOW}:s=${W}x${H}`, '-frames:v', '1', '-filter_complex', `[1:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*max(0,1-hypot((X-${PX + PW / 2})/${W * 0.55},(Y+${H * 0.1})/${H * 0.95}))'[g];[0:v][g]overlay=format=auto`, 'stage.png'], work);
 
   /** @type {string[]} */
@@ -143,20 +159,26 @@ function main() {
       const phone = zoom === undefined
         ? `scale=${PW}:${PH}:flags=lanczos`
         : `scale=${PW * 2}:${PH * 2}:flags=lanczos,zoompan=z='${zoom.from}+(${zoom.to - zoom.from})*pow(min(1,on/${fps * zoom.seconds}),2)*(3-2*min(1,on/${fps * zoom.seconds}))':x='iw/2-iw/zoom/2':y='(ih-ih/zoom)*${zoom.focusY}':d=1:s=${PW}x${PH}:fps=${fps}`;
-      const captionY = `(h-text_h)/2+${shot.eyebrow === undefined ? 0 : 22}`;
+      const lines = shot.caption.split('\n').length;
+      const captionTop = Math.round((H - (lines * 46 + (lines - 1) * 13)) / 2 + (shot.eyebrow === undefined ? 0 : 20));
       const draw = [
-        shot.eyebrow === undefined ? null : text(`eye${index}.txt`, 'bold.ttf', 20, MUTED, String(board.captionX), `(h/2)-text_h-${44}`, 0.15, seconds - 0.05),
-        text(`cap${index}.txt`, 'semibold.ttf', 46, TEXT, String(board.captionX), captionY, 0.25, seconds - 0.05),
+        shot.eyebrow === undefined ? null : text(`eye${index}.txt`, 'bold.ttf', 20, MUTED, String(board.captionX), String(captionTop - 48), 0.15, seconds - 0.05),
+        text(`cap${index}.txt`, 'semibold.ttf', 46, TEXT, String(board.captionX), String(captionTop), 0.25, seconds - 0.05),
       ].filter((part) => part !== null).join(',');
       const graph = [
         `[1:v]trim=start=${shot.from}:end=${shot.to},setpts=(PTS-STARTPTS)/${speed},fps=${fps},${phone},tpad=stop_mode=clone:stop_duration=${(shot.hold ?? 0) + 1},trim=duration=${seconds},format=rgba[p]`,
         `[2:v]format=gray,loop=-1:size=1,trim=duration=${seconds}[m]`,
         `[p][m]alphamerge[pm]`,
         `[0:v][3:v]overlay=${PX - B}:${PY - B}[s]`,
-        `[s][pm]overlay=${PX}:${PY}:shortest=1,${draw},format=yuv420p[v]`,
+        `[s][pm]overlay=${PX}:${PY}:shortest=1[t0]`,
+        ...(shot.taps ?? []).map((tap, n) => {
+          const start = (tap.at - shot.from) / speed;
+          return `[t${n}][4:v]overlay=${Math.round(PX + tap.x * PW - T / 2)}:${Math.round(PY + tap.y * PH - T / 2)}:enable='between(t,${start.toFixed(3)},${(start + 0.45).toFixed(3)})'[t${n + 1}]`;
+        }),
+        `[t${shot.taps?.length ?? 0}]${draw},format=yuv420p[v]`,
       ].join(';');
       writeFileSync(join(work, `graph${index}.txt`), graph);
-      ffmpeg([...stage, '-i', join(clips, `${shot.clip}.mov`), '-i', 'mask.png', '-i', 'bezel.png', '-/filter_complex', `graph${index}.txt`, '-map', '[v]', '-t', String(seconds), '-r', String(fps), '-c:v', 'libx264', '-crf', '14', '-preset', 'medium', name], work);
+      ffmpeg([...stage, '-i', join(clips, `${shot.clip}.mov`), '-i', 'mask.png', '-i', 'bezel.png', '-loop', '1', '-i', 'tap.png', '-/filter_complex', `graph${index}.txt`, '-map', '[v]', '-t', String(seconds), '-r', String(fps), '-c:v', 'libx264', '-crf', '14', '-preset', 'medium', name], work);
     } else if ('card' in shot) {
       writeFileSync(join(work, `card${index}.txt`), shot.card);
       ffmpeg([...stage, '-vf', `${text(`card${index}.txt`, 'semibold.ttf', 52, TEXT, '(w-text_w)/2', '(h-text_h)/2', 0.15, seconds - 0.05)},format=yuv420p`, '-t', String(seconds), '-r', String(fps), '-c:v', 'libx264', '-crf', '14', name], work);

@@ -7,17 +7,19 @@
   "phoneX": 150,
   "captionX": 580,
   "shots": [
-    { "clip": "fresh-1-today", "from": 2.0, "to": 5.0, "hold": 0.6, "zoom": { "from": 1.35, "seconds": 2.2, "focusY": 0.15 }, "eyebrow": "DAY 1", "caption": "On day one, it starts\nlearning your normal." },
-    { "clip": "fresh-2-hrv", "from": 2.0, "to": 4.5, "hold": 0.5, "eyebrow": "DAY 1", "caption": "A few nights before\nit compares anything." },
-    { "card": "Ten weeks later", "seconds": 1.4 },
-    { "clip": "01-today", "from": 2.0, "to": 5.0, "hold": 0.5, "eyebrow": "WEEK 10", "caption": "Readiness, sleep and load,\nevery morning." },
-    { "clip": "02-hrv", "from": 2.0, "to": 6.0, "hold": 0.6, "eyebrow": "HRV", "caption": "Against your own usual.\nEach number shows how\nit was made." },
-    { "clip": "03-sleep", "from": 2.0, "to": 5.0, "hold": 0.4, "eyebrow": "SLEEP", "caption": "Last night,\nstage by stage." },
-    { "clip": "04-training", "from": 2.0, "to": 5.0, "hold": 0.4, "eyebrow": "TRAINING", "caption": "What today's effort\nasked of you." },
-    { "clip": "05-strength", "from": 2.0, "to": 5.0, "hold": 0.4, "eyebrow": "STRENGTH", "caption": "Your sessions,\nset by set." },
-    { "clip": "06-stood-out", "from": 2.0, "to": 5.0, "hold": 0.4, "eyebrow": "HEALTH", "caption": "What stood out,\nand why." },
-    { "clip": "07-looking-back", "from": 2.0, "to": 7.0, "hold": 0.4, "eyebrow": "LOOKING BACK", "caption": "Then your year\ntells its story." },
-    { "clip": "08-you", "from": 2.0, "to": 4.5, "hold": 0.6, "eyebrow": "YOU", "caption": "Stays on your phone,\nunless you share it." },
-    { "end": "OpenHoop", "sub": "Open source  ·  Android and iPhone", "seconds": 2.6 }
+    { "clip": "d01-1-today", "from": 2.0, "to": 5.5, "hold": 0.5, "eyebrow": "DAY 1", "caption": "The first morning.\nReadiness counts the\nnights it still needs." },
+    { "clip": "d01-2-hrv", "from": 2.0, "to": 4.5, "hold": 0.5, "eyebrow": "DAY 1", "caption": "HRV has no usual\nrange yet." },
+    { "clip": "d09-1-today", "from": 2.0, "to": 5.0, "hold": 0.5, "eyebrow": "DAY 9", "caption": "After a week,\nthe first Readiness score." },
+    { "clip": "d09-2-hrv", "from": 2.0, "to": 4.5, "hold": 0.5, "eyebrow": "DAY 9", "caption": "Each night is now\ncompared with your\nown usual." },
+    { "clip": "d36-1-hrv", "from": 2.0, "to": 5.0, "hold": 0.5, "eyebrow": "WEEK 5", "caption": "With five weeks,\nthe HRV trend and\nunusual nights." },
+    { "clip": "d36-2-load-trends", "from": 2.0, "to": 4.5, "hold": 0.4, "eyebrow": "WEEK 5", "caption": "Load trends need\nfour weeks of wear." },
+    { "clip": "d75-1-today", "from": 2.0, "to": 4.5, "hold": 0.3, "eyebrow": "WEEK 11", "caption": "Ten weeks in, every\npage has its history." },
+    { "clip": "d75-3-sleep", "from": 2.0, "to": 4.5, "hold": 0.3, "eyebrow": "SLEEP", "caption": "Last night,\nstage by stage." },
+    { "clip": "d75-4-training", "from": 2.0, "to": 4.5, "hold": 0.3, "eyebrow": "TRAINING", "caption": "Load for the day\nand the week." },
+    { "clip": "d75-5-strength", "from": 2.0, "to": 4.5, "hold": 0.3, "eyebrow": "STRENGTH", "caption": "Strength sessions,\nset by set." },
+    { "clip": "d75-6-stood-out", "from": 2.0, "to": 4.5, "hold": 0.3, "eyebrow": "HEALTH", "caption": "What stood out\nabout the day." },
+    { "clip": "d75-7-looking-back", "from": 2.0, "to": 7.0, "hold": 0.4, "eyebrow": "YEAR END", "caption": "Then the year,\ntold as a story." },
+    { "clip": "d75-8-you", "from": 2.0, "to": 4.5, "hold": 0.5, "eyebrow": "YOU", "caption": "Settings, data and\nprivacy in one menu." },
+    { "end": "OpenHoop", "sub": "Open source  ·  worked out on your phone", "seconds": 2.6 }
   ]
 }
