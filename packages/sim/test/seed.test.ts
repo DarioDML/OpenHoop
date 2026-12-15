@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Session, openStore, recomputeDays, syncHistory } from '@openhoop/core';
 import type { Clock, DeviceRow, Store, SyncResult } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
-import { SimBand, seedHistory } from '../src/index';
+import { NOTHING_SEEDED, SimBand, seedHistory } from '../src/index';
 
 const NOW_S = Date.UTC(2027, 2, 10, 9, 30, 0) / 1000;
 const DAY_S = 86_400;
@@ -79,7 +79,7 @@ describe('seedHistory', () => {
   it('stores the same samples, events, console lines and days as a history sync', async () => {
     const wired = await freshStore();
     const wiredBand = await connectedBand();
-    await sync(wiredBand.session, wired.store, wired.deviceId);
+    const whole = await sync(wiredBand.session, wired.store, wired.deviceId);
     await wiredBand.session.close();
     const expected = await snapshot(wired.store, wired.deviceId);
 
@@ -90,14 +90,18 @@ describe('seedHistory', () => {
       deviceId: seeded.deviceId,
       keepRecords: 3_600,
       nowS: NOW_S,
-      onProgress: (done) => progress.push(done),
+      onProgress: ({ records }) => progress.push(records),
     });
     expect(result.samples).toBeGreaterThan(2 * DAY_S - 3_700);
     expect(progress.length).toBeGreaterThan(1);
+    expect(progress.at(-1)).toBe(result.records);
+    expect(result.records).toBe(result.samples + result.discardedBeforeOwner);
     const rest = await sync(session, seeded.store, seeded.deviceId);
     await session.close();
     expect(rest.samples).toBeGreaterThan(3_000);
     expect(rest.samples).toBeLessThan(3_700);
+    expect(result.discardedBeforeOwner).toBeGreaterThan(0);
+    expect(result.discardedBeforeOwner + rest.discardedBeforeOwner).toBe(whole.discardedBeforeOwner);
 
     const actual = await snapshot(seeded.store, seeded.deviceId);
     expect(actual.samples.length).toBe(expected.samples.length);
@@ -121,13 +125,35 @@ describe('seedHistory', () => {
     expect(count[0]?.n).toBe(first.samples + rest.samples);
   }, 120_000);
 
+  it('stops between batches once the sync is cancelled', async () => {
+    const { store, deviceId } = await freshStore();
+    const { band, session } = await connectedBand();
+    const cancel = new AbortController();
+    const totals: number[] = [];
+    const result = await seedHistory(band, store, {
+      deviceId,
+      keepRecords: 0,
+      nowS: NOW_S,
+      signal: cancel.signal,
+      onProgress: ({ total }) => {
+        totals.push(total);
+        cancel.abort();
+      },
+    });
+    const rest = await syncHistory(session, store, { deviceId });
+    await session.close();
+    expect(totals).toHaveLength(1);
+    expect(result.records).toBeLessThan(totals[0] ?? 0);
+    expect(rest.samples).toBeGreaterThan(DAY_S);
+  }, 240_000);
+
   it('stores nothing for a device without an owner date', async () => {
     const store = await openStore(openNodeDriver(':memory:'));
     opened.push(store);
     const device = await store.upsertDevice({ ...DEVICE, ownerSince: null });
     const { band, session } = await connectedBand();
     await session.close();
-    expect(await seedHistory(band, store, { deviceId: device.id, keepRecords: 0, nowS: NOW_S })).toEqual({ samples: 0, firstSampleT: null, newestSampleT: null });
+    expect(await seedHistory(band, store, { deviceId: device.id, keepRecords: 0, nowS: NOW_S })).toEqual(NOTHING_SEEDED);
     expect(await store.getSyncState(device.id)).toBeNull();
   });
 });

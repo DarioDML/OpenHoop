@@ -180,7 +180,8 @@ import type { StreamKind } from '@openhoop/core';
 import { spanProblem, spo2Windows } from '@openhoop/analytics';
 import type { Profile as AnalyticsProfile, SensorOrientation } from '@openhoop/analytics';
 import { Command, commandName, formatFirmware, type Wrist } from '@openhoop/protocol';
-import { SimBand, seedHistory } from '@openhoop/sim';
+import { NOTHING_SEEDED, SimBand, seedHistory } from '@openhoop/sim';
+import type { SeedResult } from '@openhoop/sim';
 import Constants from 'expo-constants';
 import { getRandomBytes } from 'expo-crypto';
 import { Directory } from 'expo-file-system';
@@ -1497,7 +1498,7 @@ export class AppController {
       this.setConnection('syncing');
       const startedAt = Date.now();
       this.patch({ syncProgress: this.progressView('transfer', 0, 0, 0, 0) });
-      const seeded = await this.seedDemoBacklog(deviceId, conn, backlogRecords, pages);
+      const seeded = await this.seedDemoBacklog(deviceId, conn, backlogRecords, pages, quiet?.signal);
       const heldChunk = conn.heldChunk;
       conn.heldChunk = null;
       const result = await syncHistory(conn.session, store, {
@@ -1505,11 +1506,11 @@ export class AppController {
         heldChunk,
         signal: quiet?.signal,
         released: conn.released,
-        onProgress: (progress) => this.onTransferProgress(progress, backlogRecords, pages, seeded),
+        onProgress: (progress) => this.onTransferProgress(progress, backlogRecords, pages, seeded.records),
       });
       const transferMs = Date.now() - startedAt;
-      saved = result.samples + seeded;
-      this.lastSyncCounts = { saved, discarded: result.discardedBeforeOwner };
+      saved = result.samples + seeded.samples;
+      this.lastSyncCounts = { saved, discarded: result.discardedBeforeOwner + seeded.discardedBeforeOwner };
       conn.released = conn.released || result.chunks > 0;
       this.lockDetail = (conn.session.hello === null ? null : lockDetailOf(conn.session.hello)) ?? this.lockDetail;
       const lockState = lockAfterSync(this.lockState, result);
@@ -1568,20 +1569,28 @@ export class AppController {
   }
 
   /** The demo band hands its backlog over directly; only its newest hour goes through a normal sync. */
-  private async seedDemoBacklog(deviceId: number, conn: Connection, backlogRecords: number | null, pages: TransferPages): Promise<number> {
+  private async seedDemoBacklog(
+    deviceId: number,
+    conn: Connection,
+    backlogRecords: number | null,
+    pages: TransferPages,
+    signal: AbortSignal | undefined,
+  ): Promise<SeedResult> {
     const band = this.demoBand;
-    if (band === null || this.snapshot.settings.dataSource !== 'demo' || !clockTrusted(conn.session.clockOffsetS())) return 0;
-    const { samples, firstSampleT } = await seedHistory(band, this.requireApp().store, {
+    if (band === null || this.snapshot.settings.dataSource !== 'demo' || !clockTrusted(conn.session.clockOffsetS())) return NOTHING_SEEDED;
+    const seeded = await seedHistory(band, this.requireApp().store, {
       deviceId,
       keepRecords: DEMO_WIRED_RECORDS,
       nowS: nowSeconds(),
-      onProgress: (done) => {
-        const progress: SyncProgress = { chunks: 0, frames: done, samples: done, discardedBeforeOwner: 0, unknownFrames: 0, newestSampleT: null };
+      signal,
+      onProgress: ({ records, firstSampleT }) => {
+        pages.firstSampleS ??= firstSampleT;
+        const progress: SyncProgress = { chunks: 0, frames: records, samples: records, discardedBeforeOwner: 0, unknownFrames: 0, newestSampleT: null };
         this.onTransferProgress(progress, backlogRecords, pages, 0);
       },
     });
-    pages.firstSampleS ??= firstSampleT;
-    return samples;
+    pages.firstSampleS ??= seeded.firstSampleT;
+    return seeded;
   }
 
   private async requireOwnerSince(): Promise<void> {

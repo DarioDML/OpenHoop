@@ -40,6 +40,7 @@ export function historySample(deviceId: number, unixS: number, s: SimSecond): Sa
 
 interface Batch {
   samples: SampleRow[];
+  discardedBeforeOwner: number;
   events: EventRow[];
   packEvents: PackEventRow[];
   console: ConsoleRow[];
@@ -47,11 +48,14 @@ interface Batch {
 }
 
 function batchRows(deviceId: number, ownerSince: number, backlog: HistoryBacklog, fromAbs: number, toAbs: number): Batch {
-  const out: Batch = { samples: [], events: [], packEvents: [], console: [], newestSampleT: null };
+  const out: Batch = { samples: [], discardedBeforeOwner: 0, events: [], packEvents: [], console: [], newestSampleT: null };
   const last = toAbs * PAGE_RECORDS;
   for (let rec = fromAbs * PAGE_RECORDS; rec < last; rec++) {
     const unixS = backlog.startS + rec;
-    if (unixS < ownerSince) continue;
+    if (unixS < ownerSince) {
+      out.discardedBeforeOwner += 1;
+      continue;
+    }
     out.samples.push(historySample(deviceId, unixS, simulateSecond(backlog.seed, unixS)));
     out.newestSampleT = unixS;
     if (!hasEventsAt(unixS)) continue;
@@ -72,11 +76,21 @@ export interface SeedOptions {
   /** Seconds of the newest history to leave on the band for a normal sync. */
   keepRecords: number;
   nowS: number;
-  onProgress?: (seconds: number, total: number) => void;
+  signal?: AbortSignal;
+  onProgress?: (progress: SeedProgress) => void;
+}
+
+export interface SeedProgress {
+  /** Seconds of the backlog handled so far, stored or set aside as from before the owner. */
+  records: number;
+  total: number;
+  firstSampleT: number | null;
 }
 
 export interface SeedResult {
   samples: number;
+  records: number;
+  discardedBeforeOwner: number;
   firstSampleT: number | null;
   newestSampleT: number | null;
 }
@@ -85,17 +99,22 @@ export interface SeedResult {
  * Stores the simulated band's backlog the way a history sync would, without encoding, sending and decoding every
  * second. The rows match a sync's except that they have no raw chunk behind them.
  */
+export const NOTHING_SEEDED: SeedResult = { samples: 0, records: 0, discardedBeforeOwner: 0, firstSampleT: null, newestSampleT: null };
+
 export async function seedHistory(band: SimBand, store: Store, opts: SeedOptions): Promise<SeedResult> {
   const device = await store.getDevice(opts.deviceId);
-  if (device?.ownerSince === null || device?.ownerSince === undefined) return { samples: 0, firstSampleT: null, newestSampleT: null };
+  if (device?.ownerSince === null || device?.ownerSince === undefined) return NOTHING_SEEDED;
   const backlog = band.historyBacklog(opts.keepRecords);
-  if (backlog === null) return { samples: 0, firstSampleT: null, newestSampleT: null };
+  if (backlog === null) return NOTHING_SEEDED;
   const previous = await store.getSyncState(opts.deviceId);
   let newestSampleT = previous?.newestSampleT ?? null;
   let samples = 0;
+  let records = 0;
+  let discardedBeforeOwner = 0;
   let firstSampleT: number | null = null;
   const total = (backlog.toAbs - backlog.fromAbs) * PAGE_RECORDS;
   for (let from = backlog.fromAbs; from < backlog.toAbs; from += BATCH_PAGES) {
+    if (opts.signal?.aborted === true) break;
     const to = Math.min(from + BATCH_PAGES, backlog.toAbs);
     const batch = batchRows(opts.deviceId, device.ownerSince, backlog, from, to);
     if (batch.newestSampleT !== null && (newestSampleT === null || batch.newestSampleT > newestSampleT)) newestSampleT = batch.newestSampleT;
@@ -113,7 +132,9 @@ export async function seedHistory(band: SimBand, store: Store, opts: SeedOptions
     band.trimHistory(to);
     firstSampleT ??= batch.samples[0]?.t ?? null;
     samples += batch.samples.length;
-    opts.onProgress?.((to - backlog.fromAbs) * PAGE_RECORDS, total);
+    discardedBeforeOwner += batch.discardedBeforeOwner;
+    records = (to - backlog.fromAbs) * PAGE_RECORDS;
+    opts.onProgress?.({ records, total, firstSampleT });
   }
-  return { samples, firstSampleT, newestSampleT };
+  return { samples, records, discardedBeforeOwner, firstSampleT, newestSampleT };
 }
