@@ -261,6 +261,7 @@ import { loadBackupFacts } from './backup/view';
 import { parseActivityType } from './activityDerived';
 import { currentWeightKg, newestChanged } from './bodyComposition';
 import { caloriesForDay } from './energyDerived';
+import { nativeChunkCompressor } from './chunkCodec';
 import { demoHistoryDays } from './demoHistory';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { keptFiles, keptShelf, openAppStore, type AppStore } from './appStore';
@@ -1503,6 +1504,7 @@ export class AppController {
         heldChunk,
         signal: quiet?.signal,
         released: conn.released,
+        compressChunk: nativeChunkCompressor,
         onProgress: (progress) => this.onTransferProgress(progress, backlogRecords, pages),
       });
       const transferMs = Date.now() - startedAt;
