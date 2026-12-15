@@ -23,14 +23,14 @@ const STILLS = [
   { name: 'd01-hrv', clip: 'd01-2-hrv', at: 83 },
   { name: 'd09-today', clip: 'd09-1-today', at: 58 },
   { name: 'd09-readiness', clip: 'd09-1-today', at: 62 },
-  { name: 'd75-strength', clip: 'd75-5-strength', at: 44.8 },
-  { name: 'd75-strength-live', clip: 'd75-5-strength', at: 47.8 },
-  { name: 'd75-you', clip: 'd75-8-you', at: 56.6 },
-  { name: 'd75-privacy', clip: 'd75-8-you', at: 60.5 },
-  { name: 'story-1', clip: 'd75-7-looking-back', at: 57.5 },
-  { name: 'story-2', clip: 'd75-7-looking-back', at: 62.2 },
-  { name: 'story-3', clip: 'd75-7-looking-back', at: 65.6 },
-  { name: 'story-4', clip: 'd75-7-looking-back', at: 72 },
+  { name: 'd75-strength', clip: 'd75-5-strength', at: 72.8 },
+  { name: 'd75-strength-live', clip: 'd75-5-strength', at: 100 },
+  { name: 'd75-you', clip: 'd75-8-you', at: 61.8 },
+  { name: 'd75-privacy', clip: 'd75-8-you', at: 64.5 },
+  { name: 'story-1', clip: 'd75-7-looking-back', at: 61.5 },
+  { name: 'story-2', clip: 'd75-7-looking-back', at: 64.5 },
+  { name: 'story-3', clip: 'd75-7-looking-back', at: 68 },
+  { name: 'story-4', clip: 'd75-7-looking-back', at: 71.5 },
 ];
 
 /** @type {Shot[]} */
@@ -46,9 +46,10 @@ const SHOTS = [
 const SCROLLS = [
   { name: 'd09-hrv', clip: 'd09-2-hrv', at: [55.2, 60.5], tabBar: false },
   { name: 'd36-hrv', clip: 'd36-1-hrv', at: [54.6, 60, 64.6, 72], tabBar: false },
-  { name: 'd75-today', clip: 'd75-1-today', at: [66.6, 76], tabBar: true },
-  { name: 'd75-sleep', clip: 'd75-3-sleep', at: [92, 106], tabBar: true },
-  { name: 'd75-stood-out', clip: 'd75-6-stood-out', at: [44.4, 51], tabBar: false },
+  { name: 'd75-today', clip: 'd75-1-today', at: [31.5, 36], tabBar: true },
+  { name: 'd75-sleep', clip: 'd75-3-sleep', at: [56.5, 60.5], tabBar: true },
+  { name: 'd75-strength-logged', clip: 'd75-5-strength', at: [124, 130], tabBar: false },
+  { name: 'd75-stood-out', clip: 'd75-6-stood-out', at: [72, 76.5], tabBar: false },
 ];
 
 /** @param {string[]} args @param {string} cwd @returns {Buffer} */

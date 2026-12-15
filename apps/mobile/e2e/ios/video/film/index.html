@@ -72,7 +72,7 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="56.1" data-width="1920" data-height="1080">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="57.5" data-width="1920" data-height="1080">
       <div id="glow-a" class="glow"></div>
       <div id="glow-b" class="glow"></div>
       <div id="glow-c" class="glow"></div>
@@ -283,9 +283,12 @@
       caption(['Sleep, scored against', 'what you needed.'], 25.4);
       scroll('d75-sleep', 1, 26.1, 1.4);
       show('d75-strength', 28.1, 'push');
-      caption(['Strength,', 'set by set.'], 28.25);
+      caption(['Strength, set by set,', 'with the rest timed.'], 28.25);
       tap(1031, 1031, 29.35);
       show('d75-strength-live', 29.65, 'push');
+      tap(1026, 1529, 30.55);
+      show('d75-strength-logged', 30.8, 'cut');
+      scroll('d75-strength-logged', 1, 31.3, 1.2);
 
       const features = [
         ['workout', ['Workouts found', 'on their own.']],
@@ -295,32 +298,32 @@
         ['coach', ['An optional coach,', 'off until you allow it.']],
       ];
       features.forEach(([name, lines], n) => {
-        const at = 31.6 + n * 1.9;
+        const at = 33 + n * 1.9;
         show(name, at, 'push');
         caption(lines, at + 0.15);
       });
 
-      show('d75-you', 41.1, 'push');
-      caption(['Settings in one menu.', 'By default, nothing', 'leaves the phone.'], 41.25);
-      tap(362, 2381, 42.45);
-      show('d75-privacy', 42.75, 'push');
+      show('d75-you', 42.5, 'push');
+      caption(['Settings in one menu.', 'By default, nothing', 'leaves the phone.'], 42.65);
+      tap(362, 2381, 43.85);
+      show('d75-privacy', 44.15, 'push');
 
-      chapter('December', 75, 45.0);
-      tl.to(dots, { backgroundColor: '#c9b8ff', duration: 0.5, stagger: { each: 0.008, from: 'start' }, ease: 'power1.out' }, 45.2);
-      tl.set('#meter-label', { opacity: 1 }, 45.0);
-      tl.to('#meter-label', { opacity: 0, duration: 0.3 }, 45.0);
-      show('story-1', 45.0, 'fade');
-      caption(['At the end of the year,', 'its story, told from', 'your own nights.'], 45.15);
-      tap(1000, 1000, 46.65);
-      show('story-2', 46.9, 'tab');
-      tap(1000, 1000, 48.45);
-      show('story-3', 48.7, 'tab');
-      tap(1000, 1000, 50.25);
-      show('story-4', 50.5, 'tab');
+      chapter('December', 75, 46.4);
+      tl.to(dots, { backgroundColor: '#c9b8ff', duration: 0.5, stagger: { each: 0.008, from: 'start' }, ease: 'power1.out' }, 46.6);
+      tl.set('#meter-label', { opacity: 1 }, 46.4);
+      tl.to('#meter-label', { opacity: 0, duration: 0.3 }, 46.4);
+      show('story-1', 46.4, 'fade');
+      caption(['At the end of the year,', 'its story, told from', 'your own nights.'], 46.55);
+      tap(1000, 1000, 48.05);
+      show('story-2', 48.3, 'tab');
+      tap(1000, 1000, 49.85);
+      show('story-3', 50.1, 'tab');
+      tap(1000, 1000, 51.65);
+      show('story-4', 51.9, 'tab');
 
-      tl.to('#phone', { x: 80, y: 40, opacity: 0, scale: 0.94, duration: 0.8, ease: 'power2.in' }, 52.0);
-      tl.to('#left', { opacity: 0, x: -30, duration: 0.6, ease: 'power2.in' }, 52.0);
-      tl.fromTo('#end', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' }, 52.6);
+      tl.to('#phone', { x: 80, y: 40, opacity: 0, scale: 0.94, duration: 0.8, ease: 'power2.in' }, 53.4);
+      tl.to('#left', { opacity: 0, x: -30, duration: 0.6, ease: 'power2.in' }, 53.4);
+      tl.fromTo('#end', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' }, 54);
 
       window.__timelines = window.__timelines || {};
       window.__timelines['main'] = tl;
