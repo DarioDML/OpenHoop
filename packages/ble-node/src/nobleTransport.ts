@@ -1,12 +1,8 @@
 /*
- * Not tested with a real band yet.
- *
- * This is the only code in the repository that talks to a real Bluetooth adapter. It has never run
- * against a WHOOP band: the simulator replaces this class in every test,
- * and the native @stoprocent/noble module is never loaded by the test suite. What is checked offline
- * is only the pure part in matching.ts. Everything below (scan filtering, GATT discovery, notification
- * subscription, Windows pairing) is written against the library's documented API and must be
- * confirmed on the first real connection, for example with `openhoop triage`.
+ * This is the only code in the repository that talks to a real Bluetooth adapter. It was run against
+ * a WHOOP 5.0 on Windows (triage, live, sync); macOS and Linux are untested. The simulator replaces
+ * this class in every test and the native @stoprocent/noble module is never loaded by the test suite,
+ * so offline only the pure part in matching.ts is checked.
  */
 import type { BondResult, DiscoveredDevice, GattService, Transport } from '@openhoop/core';
 import { GATT } from '@openhoop/protocol';
