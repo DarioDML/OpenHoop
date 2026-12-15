@@ -10,6 +10,7 @@ import { deleteRawSession, listRawSessions, saveRawSession, saveRawStream, type 
 import { imuCsv, opticalCsv } from '@/data/signalCsv';
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
+import { ExportProgress } from '@/ui/backup/ExportProgress';
 import { Chip } from '@/ui/Chip';
 import { Button, Toggle } from '@/ui/controls';
 import { SignalTrace, type TraceSeries } from '@/ui/dev/SignalTrace';
@@ -133,6 +134,7 @@ export function PacketsSection() {
           <AppText variant="caption" muted>
             {t('dev.exportSessionsNote')}
           </AppText>
+          <ExportProgress />
           <ListGroup>
             {sessions.map((session) => {
               const size = sizeParts(session.bytes, language);

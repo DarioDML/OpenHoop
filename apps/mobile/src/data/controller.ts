@@ -3839,6 +3839,7 @@ export class AppController {
 
   exportData = async (content: ExportContent = 'all', options: { withSettings?: boolean } = {}): Promise<void> => {
     const app = this.requireApp();
+    if (this.exportAbort !== null) return;
     const abort = new AbortController();
     this.exportAbort = abort;
     const show = (progress: ExportStepProgress | null): void => {
