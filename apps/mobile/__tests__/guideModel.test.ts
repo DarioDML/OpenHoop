@@ -518,8 +518,15 @@ describe('where the tour card goes', () => {
     expect(cardTop(control(-200, 1400), card, room, 16)).toBe(room.bottom - card);
   });
 
-  it('starts below the status bar when the card is taller than the room', () => {
-    expect(cardTop(control(100), 900, room, 16)).toBe(room.top);
+  it.each([
+    ['beside a control', control(100)],
+    ['with no control', null],
+  ])('starts below the status bar when the card is taller than the room, %s', (_, target) => {
+    expect(cardTop(target, 900, room, 16)).toBe(room.top);
+  });
+
+  it('puts the card above a control in the lower half when it fits on both sides', () => {
+    expect(cardTop(control(420, 20), 200, room, 16)).toBe(420 - 16 - 200);
   });
 
   it('puts a card with no control a third of the way down the room', () => {
