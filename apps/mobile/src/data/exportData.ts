@@ -8,7 +8,8 @@ import { exportFolderName, isExportFolder, isSafeSqlPath, uriToPath } from '@/li
 
 import { AppError } from './errors';
 import type { AppStore } from './appStore';
-import { zipStream, type ByteReader, type ZipStream } from './zipStream';
+import { nativeEntryDeflater, nativeFileChecksum, type ProbeFile } from './zipCodec';
+import { zipStream, type ByteReader, type FileChecksum, type ZipStream } from './zipStream';
 
 export const EXPORT_TABLES: ReadonlyArray<ExportTable> = [
   'devices',
@@ -67,6 +68,23 @@ function removeFolder(folder: Directory): void {
 function openReader(file: File): ByteReader {
   const handle = file.open(FileMode.ReadOnly);
   return { read: (length) => handle.readBytes(length), close: () => handle.close() };
+}
+
+const PROBE_FILE_BYTES = 4_099;
+
+function probeFileIn(folder: Directory): () => ProbeFile {
+  return () => {
+    const bytes = new Uint8Array(PROBE_FILE_BYTES);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 31 + (i >>> 7)) & 0xff;
+    const file = new File(folder, 'checksum-probe.bin');
+    file.create({ overwrite: true });
+    file.writeSync(bytes);
+    return { uri: file.uri, bytes };
+  };
+}
+
+function checksumOf(file: File, folder: Directory): FileChecksum {
+  return () => nativeFileChecksum(file.uri, probeFileIn(folder));
 }
 
 async function addText(zip: ZipStream, name: string, parts: (onPart: TextSink) => Promise<void>): Promise<void> {
@@ -148,7 +166,7 @@ export async function exportAll(
     const output = zipFile.open(FileMode.WriteOnly);
     let databaseIncluded = false;
     try {
-      const zip = zipStream((chunk) => output.writeBytes(chunk));
+      const zip = zipStream((chunk) => output.writeBytes(chunk), new Date(), nativeEntryDeflater);
       for (const [name, text] of Object.entries(options.firstFiles ?? {})) await addText(zip, name, (onPart) => onPart(text));
       if (content === 'all' || content === 'csv') {
         for (const table of EXPORT_TABLES) await addText(zip, `${table}.csv`, (onPart) => csvFor(app.store, table, onPart));
@@ -157,7 +175,7 @@ export async function exportAll(
       if (content === 'json' && jsonFor !== undefined) {
         for (const table of EXPORT_TABLES) await addText(zip, `${table}.json`, (onPart) => jsonFor(app.store, table, onPart));
       }
-      for (const file of kept) await zip.addStored(`kept/${file.name}`, () => openReader(file));
+      for (const file of kept) await zip.addStored(`kept/${file.name}`, () => openReader(file), checksumOf(file, folder));
       if (content !== 'database' && content !== 'kept') {
         for (const [name, text] of Object.entries(extraFiles)) await addText(zip, name, (onPart) => onPart(text));
       }
@@ -165,7 +183,7 @@ export async function exportAll(
         const plaintext = new File(folder, PLAINTEXT_NAME);
         databaseIncluded = await writePlaintextCopy(app, plaintext);
         if (databaseIncluded) {
-          await zip.addStored(PLAINTEXT_NAME, () => openReader(plaintext));
+          await zip.addStored(PLAINTEXT_NAME, () => openReader(plaintext), checksumOf(plaintext, folder));
           plaintext.delete();
         }
       }

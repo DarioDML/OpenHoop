@@ -1,6 +1,7 @@
 import Compression
 import CryptoKit
 import ExpoModulesCore
+import zlib
 
 internal final class ChunkCompressionException: Exception, @unchecked Sendable {
   override var code: String { "ERR_CHUNK_COMPRESSION" }
@@ -24,6 +25,72 @@ private func deflateRaw(_ raw: Data) throws -> Data {
   return out
 }
 
+internal final class ZipSegmentException: Exception, @unchecked Sendable {
+  override var code: String { "ERR_ZIP_SEGMENT" }
+  override var reason: String { "The zip segment could not be compressed" }
+}
+
+internal final class FileChecksumException: Exception, @unchecked Sendable {
+  override var code: String { "ERR_FILE_CHECKSUM" }
+  override var reason: String { "The file could not be read for its checksum" }
+}
+
+private let segmentBufferBytes = 64 * 1024
+private let fileReadBytes = 1 << 20
+
+private func continueCrc(_ previous: UInt, _ bytes: Data) -> UInt {
+  bytes.withUnsafeBytes { (src: UnsafeRawBufferPointer) -> UInt in
+    guard let base = src.bindMemory(to: Bytef.self).baseAddress else { return previous }
+    return UInt(crc32(uLong(previous), base, uInt(src.count)))
+  }
+}
+
+// Level 1 raw DEFLATE ended by a sync flush, not a final block: segments join into one stream, closed by the caller.
+private func deflateSegment(_ raw: Data) throws -> Data {
+  if raw.isEmpty { throw ZipSegmentException() }
+  var stream = z_stream()
+  guard deflateInit2_(&stream, 1, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else {
+    throw ZipSegmentException()
+  }
+  defer { deflateEnd(&stream) }
+  var out = Data()
+  var buffer = [UInt8](repeating: 0, count: segmentBufferBytes)
+  try raw.withUnsafeBytes { (src: UnsafeRawBufferPointer) in
+    guard let input = src.bindMemory(to: Bytef.self).baseAddress else { throw ZipSegmentException() }
+    stream.next_in = UnsafeMutablePointer(mutating: input)
+    stream.avail_in = uInt(src.count)
+    repeat {
+      let status = buffer.withUnsafeMutableBufferPointer { (dst: inout UnsafeMutableBufferPointer<UInt8>) -> Int32 in
+        stream.next_out = dst.baseAddress
+        stream.avail_out = uInt(dst.count)
+        return deflate(&stream, Z_SYNC_FLUSH)
+      }
+      if status != Z_OK && status != Z_BUF_ERROR { throw ZipSegmentException() }
+      out.append(contentsOf: buffer[0..<(segmentBufferBytes - Int(stream.avail_out))])
+    } while stream.avail_out == 0
+    if stream.avail_in != 0 { throw ZipSegmentException() }
+  }
+  return out
+}
+
+private func littleEndian(_ value: UInt) -> Data {
+  let v = UInt32(truncatingIfNeeded: value)
+  return Data([UInt8(v & 0xff), UInt8((v >> 8) & 0xff), UInt8((v >> 16) & 0xff), UInt8(v >> 24)])
+}
+
+private func fileChecksum(_ uri: String) throws -> [Double] {
+  guard let url = URL(string: uri), url.isFileURL, let handle = try? FileHandle(forReadingFrom: url) else { throw FileChecksumException() }
+  defer { try? handle.close() }
+  var crc: UInt = 0
+  var size: Double = 0
+  while true {
+    guard let chunk = try handle.read(upToCount: fileReadBytes), !chunk.isEmpty else { break }
+    crc = continueCrc(crc, chunk)
+    size += Double(chunk.count)
+  }
+  return [Double(crc), size]
+}
+
 public final class ChunkCodecModule: Module {
   public func definition() -> ModuleDefinition {
     Name("OpenHoopChunkCodec")
@@ -33,6 +100,18 @@ public final class ChunkCodecModule: Module {
       var out = Data(SHA256.hash(data: raw))
       out.append(try deflateRaw(raw))
       return out
+    }
+
+    // The CRC-32 of the input continued from `crc`, as 4 little-endian bytes, then the deflated segment.
+    AsyncFunction("deflateSegment") { (raw: Data, crc: Double) throws -> Data in
+      var out = littleEndian(continueCrc(UInt(crc), raw))
+      out.append(try deflateSegment(raw))
+      return out
+    }
+
+    // [crc, size] of a file:// file, read off the JavaScript thread.
+    AsyncFunction("fileChecksum") { (uri: String) throws -> [Double] in
+      try fileChecksum(uri)
     }
   }
 }

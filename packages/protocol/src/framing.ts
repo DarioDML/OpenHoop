@@ -48,11 +48,11 @@ const CRC32_TABLES: Uint32Array = (() => {
 })();
 
 // Slicing-by-8 with two 32-bit reads per step: far fewer bytecodes per byte on an engine without a JIT. Indices are in range by construction, so the casts stand in for the bounds check.
-export function crc32(data: Uint8Array): number {
+export function crc32(data: Uint8Array, previous = 0): number {
   const t = CRC32_TABLES;
   const length = data.length;
   const words = new DataView(data.buffer, data.byteOffset, length);
-  let crc = -1;
+  let crc = ~previous;
   let n = 0;
   for (; n + 8 <= length; n += 8) {
     const lo = crc ^ words.getInt32(n, true);

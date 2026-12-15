@@ -646,6 +646,31 @@ describe('store', () => {
     expect(Array.isArray(rows) && rows.length).toBe(5);
     expect(await exportJson(store, 'events')).toBe('[]\n');
   });
+
+  it('pages samples after the last key when seconds repeat across sources and bands', async () => {
+    const other = await store.upsertDevice({ ...DEVICE, bleId: 'sim:other', serial: 'SIM-OTHER' });
+    for (const id of [other.id, device.id]) {
+      for (const t of [2_000, 2_001, 2_002]) {
+        for (const source of ['live', 'history', 'hrm']) {
+          await store.driver.run('INSERT INTO samples_1hz (device_id, t, source, hr, rr, motion_g) VALUES (?, ?, ?, ?, ?, ?)', [id, t, source, 60 + (t % 7), '', -0.25]);
+        }
+      }
+    }
+    const whole = await exportCsv(store, 'samples_1hz');
+    expect(whole.split('\r\n')).toHaveLength(20);
+    for (const pageRows of [1, 2, 3, 4, 17, 18, 19]) {
+      const parts: string[] = [];
+      await exportCsvParts(store, 'samples_1hz', async (text) => {
+        parts.push(text);
+      }, pageRows);
+      expect(parts.join('')).toBe(whole);
+    }
+    const plan = await store.driver.all<{ detail: string }>(
+      'EXPLAIN QUERY PLAN SELECT t FROM samples_1hz WHERE (device_id, t, source) > (?, ?, ?) ORDER BY device_id, t, source LIMIT ?',
+      [1, 2_000, 'live', 5],
+    );
+    expect(plan.map((row) => row.detail).join(' ')).toMatch(/SEARCH samples_1hz USING PRIMARY KEY/);
+  });
   describe('sleep edits', () => {
     const edit = (overrides: Partial<SleepEditInput> = {}): SleepEditInput => ({
       id: null,

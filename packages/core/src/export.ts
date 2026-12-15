@@ -5,6 +5,8 @@ interface ExportSpec {
   columns: readonly string[];
   select: string;
   order: string;
+  /** The order as a primary key of NOT NULL columns: pages then continue after the last row instead of counting past an offset. */
+  key?: readonly string[];
 }
 
 const EXPORTS: Record<ExportTable, ExportSpec> = {
@@ -17,6 +19,7 @@ const EXPORTS: Record<ExportTable, ExportSpec> = {
     columns: ['device_id', 't', 'source', 'hr', 'rr', 'steps', 'skin_temp_c', 'spo2_raw', 'state', 'motion_g', 'chunk_id'],
     select: 'device_id, t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, chunk_id',
     order: 'device_id, t, source',
+    key: ['device_id', 't', 'source'],
   },
   daily_metrics: {
     columns: ['device_id', 'day', 'readiness', 'load', 'sleep_score', 'record'],
@@ -209,6 +212,7 @@ const PLAIN_NUMBER = /^[+-]?\d+(\.\d+)?$/;
 
 function cell(value: SqlValue | undefined): string {
   if (value === null || value === undefined) return '';
+  if (typeof value === 'number') return String(value);
   if (value instanceof Uint8Array) return '';
   const raw = String(value);
   const text = typeof value === 'string' && FORMULA_START.test(raw) && !PLAIN_NUMBER.test(raw) ? `'${raw}` : raw;
@@ -231,8 +235,26 @@ function exportSpec(table: ExportTable): ExportSpec {
   return EXPORTS[table];
 }
 
+type RowsSink = (rows: Record<string, SqlValue>[]) => Promise<void>;
+
+async function eachPageAfterKey(store: Store, table: ExportTable, spec: ExportSpec, key: readonly string[], pageRows: number, onRows: RowsSink): Promise<void> {
+  const after = ` WHERE (${key.join(', ')}) > (${key.map(() => '?').join(', ')})`;
+  let last: SqlValue[] | null = null;
+  for (;;) {
+    const rows: Record<string, SqlValue>[] = await store.driver.all<Record<string, SqlValue>>(
+      `SELECT ${spec.select} FROM ${table}${last === null ? '' : after} ORDER BY ${spec.order} LIMIT ?`,
+      [...(last ?? []), pageRows],
+    );
+    if (rows.length > 0) await onRows(rows);
+    const final = rows[rows.length - 1];
+    if (rows.length < pageRows || final === undefined) return;
+    last = key.map((column) => final[column] ?? null);
+  }
+}
+
 /** Every order ends in a unique key, so consecutive pages neither repeat nor skip a row. */
-async function eachPage(store: Store, table: ExportTable, spec: ExportSpec, pageRows: number, onRows: (rows: Record<string, SqlValue>[]) => Promise<void>): Promise<void> {
+async function eachPage(store: Store, table: ExportTable, spec: ExportSpec, pageRows: number, onRows: RowsSink): Promise<void> {
+  if (spec.key !== undefined) return eachPageAfterKey(store, table, spec, spec.key, pageRows, onRows);
   for (let offset = 0; ; offset += pageRows) {
     const rows = await store.driver.all<Record<string, SqlValue>>(`SELECT ${spec.select} FROM ${table} ORDER BY ${spec.order} LIMIT ? OFFSET ?`, [pageRows, offset]);
     if (rows.length > 0) await onRows(rows);
