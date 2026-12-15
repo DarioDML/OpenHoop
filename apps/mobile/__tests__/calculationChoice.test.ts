@@ -32,6 +32,7 @@ const NONE: Slots = {
   sleepScore: { ...SLOTS.sleepScore, candidates: [] },
   maxHr: { ...SLOTS.maxHr, candidates: [] },
   load: { ...SLOTS.load, candidates: [] },
+  stages: { ...SLOTS.stages, candidates: [] },
 };
 const FAKE: Slots = { ...NONE, hrv: { ...SLOTS.hrv, candidates: [{ algo: 'hrv.fake@9', run: () => succeed({ rmssd: 77, rejectedShare: null }, 1, 'hrv.fake@9') }] } };
 
@@ -157,6 +158,7 @@ describe('calculation choice', () => {
       sleepScore: 'metric.sleepScore',
       maxHr: 'calc.metric.maxHr',
       load: 'score.load',
+      stages: 'term.stages.name',
     });
     expect(choiceForTerm('hrv', FAKE)).toBe('hrv');
     expect(choiceForTerm('beatQuality', FAKE)).toBe('hrv');
@@ -167,6 +169,9 @@ describe('calculation choice', () => {
     expect(choiceForTerm('load', load)).toBeNull();
     expect(choiceForTerm('load')).toBe('load');
     expect(choiceForTerm('loadDose')).toBe('load');
+    expect(choiceForTerm('restorative')).toBe('stages');
+    expect(choiceForTerm('stages')).toBe('stages');
+    expect(choiceForTerm('restorative', NONE)).toBeNull();
     expect(choiceForTerm('skinTempChange', { ...SLOTS, skinTemp: { ...SLOTS.skinTemp, candidates: [{ algo: 'temp.fake@9', run: () => 33 }] } })).toBe('skinTemp');
   });
 
@@ -209,7 +214,7 @@ describe('calculation choice', () => {
       [30, 30, 'ready'],
       [90, 40, 'ready'],
     ]);
-    expect(PREVIEW_RESOLUTION).toEqual({ hrv: 1, restingHr: 1, respiratory: 0.1, skinTemp: 0.05, readiness: 1, sleepScore: 1, maxHr: 0.21, load: 0.21 });
+    expect(PREVIEW_RESOLUTION).toEqual({ hrv: 1, restingHr: 1, respiratory: 0.1, skinTemp: 0.05, readiness: 1, sleepScore: 1, maxHr: 0.21, load: 0.21, stages: 1 });
   });
 
   it('setAlgoChoice recomputes once and shows recalculating', async () => {

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ALGO, succeed } from '@openhoop/analytics';
 import type { Profile } from '@openhoop/analytics';
 import { ALGO_CHOICES_KEY, SLOTS, openStore, recomputeDays, shadowDays } from '../src/index';
-import type { DayRecord, DeviceRow, RecomputeOptions, SampleRow, Slots, Store } from '../src/index';
+import type { DayRecord, DeviceRow, SampleRow, ShadowOptions, Slots, Store } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 import { TZ_S, simulateDays } from './sampleFactory';
 
@@ -38,7 +38,7 @@ describe('recompute with choices and the shadow pass', () => {
   let deviceId: number;
   let rows: SampleRow[];
 
-  const opts = (extra: Partial<RecomputeOptions> = {}): RecomputeOptions => ({
+  const opts = (extra: Partial<ShadowOptions> = {}): ShadowOptions => ({
     deviceId,
     ...span(rows),
     profile: PROFILE,
@@ -124,6 +124,14 @@ describe('recompute with choices and the shadow pass', () => {
     }
   });
 
+  it('a shadow pass for one metric runs only the alternatives of that metric and keeps the record', async () => {
+    const all = await shadowDays(store, opts());
+    const one = await shadowDays(store, opts({ metric: 'hrv' }));
+    expect(one.map((d) => JSON.stringify(d.record))).toEqual(all.map((d) => JSON.stringify(d.record)));
+    for (const day of one) expect(Object.keys(day.values)).toEqual(['hrv']);
+    for (const day of all) expect(Object.keys(day.values)).toContain('stages');
+  });
+
   it('the shadow record equals the stored record', async () => {
     await recomputeDays(store, opts());
     const days = await shadowDays(store, opts());
@@ -145,6 +153,9 @@ describe('recompute with choices and the shadow pass', () => {
       expect(only('sleepScore')).toBe(record.sleep.score.value);
       expect(only('readiness')).toBe(record.readiness.value);
       expect(only('maxHr')).toBe(record.load.value);
+      const totals = record.sleep.stages?.totals ?? null;
+      const asleep = totals === null ? 0 : totals.light + totals.deep + totals.rem;
+      expect(only('stages')).toBe(totals === null || asleep === 0 ? null : ((totals.deep + totals.rem) / asleep) * 100);
       expect(values.maxHr?.[0]?.features).toEqual({ maxHr: 190 });
       expect(values.readiness?.[0]).toMatchObject({ reason: 'needs-history', features: null });
       expect(values.readiness?.[1]?.features?.['z']).toEqual(expect.any(Number));
@@ -159,16 +170,18 @@ describe('recompute with choices and the shadow pass', () => {
       respiratory: { ...SLOTS.respiratory, candidates: [{ algo: 'resp.relabel@9', run: (i) => SLOTS.respiratory.current.run(i) }] },
       readiness: { ...SLOTS.readiness, candidates: [{ algo: 'readiness.relabel@9', run: (i) => SLOTS.readiness.current.run(i) }] },
       sleepScore: { ...SLOTS.sleepScore, candidates: [{ algo: 'sleep.relabel@9', run: (i) => SLOTS.sleepScore.current.run(i) }] },
+      stages: { ...SLOTS.stages, candidates: [{ algo: 'stages.relabel@9', run: (i) => SLOTS.stages.current.run(i) }] },
     };
-    const choices = { hrv: 'hrv.relabel@9', restingHr: 'rhr.relabel@9', respiratory: 'resp.relabel@9', readiness: 'readiness.relabel@9', sleepScore: 'sleep.relabel@9' };
+    const choices = { hrv: 'hrv.relabel@9', restingHr: 'rhr.relabel@9', respiratory: 'resp.relabel@9', readiness: 'readiness.relabel@9', sleepScore: 'sleep.relabel@9', stages: 'stages.relabel@9' };
     await recomputeDays(store, opts({ slots: relabel, choices }));
     for (const day of await stored()) {
-      expect([day.hrv.algo, day.restingHr.algo, day.respiratoryRate.algo, day.readiness.algo, day.sleep.score.algo]).toEqual([
+      expect([day.hrv.algo, day.restingHr.algo, day.respiratoryRate.algo, day.readiness.algo, day.sleep.score.algo, day.sleep.stages?.algo]).toEqual([
         'hrv.relabel@9',
         'rhr.relabel@9',
         'resp.relabel@9',
         'readiness.relabel@9',
         'sleep.relabel@9',
+        'stages.relabel@9',
       ]);
     }
     await recomputeDays(store, opts());

@@ -33,6 +33,7 @@ export const CHOICE_NAME: Readonly<Record<CandidateMetric, TranslationKey>> = {
   sleepScore: TERMS.sleepScore.name,
   maxHr: 'calc.metric.maxHr',
   load: TERMS.load.name,
+  stages: TERMS.stages.name,
 };
 
 const TERM_CHOICE: Readonly<Partial<Record<TermId, CandidateMetric>>> = {
@@ -47,6 +48,10 @@ const TERM_CHOICE: Readonly<Partial<Record<TermId, CandidateMetric>>> = {
   load: 'load',
   loadDose: 'load',
   loadMaxHr: 'maxHr',
+  stages: 'stages',
+  restorative: 'stages',
+  latency: 'stages',
+  disturbances: 'stages',
 };
 
 export const PREVIEW_RESOLUTION: Readonly<Record<CandidateMetric, number>> = {
@@ -58,6 +63,7 @@ export const PREVIEW_RESOLUTION: Readonly<Record<CandidateMetric, number>> = {
   sleepScore: 1,
   maxHr: LOAD_MAX / LOAD_DISPLAY_MAX,
   load: LOAD_MAX / LOAD_DISPLAY_MAX,
+  stages: 1,
 };
 
 export interface CalculationState {

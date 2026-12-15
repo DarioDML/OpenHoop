@@ -23,6 +23,7 @@ function choiceTile(colors: ColorTokens, metric: CandidateMetric): IconTileStyle
     case 'skinTemp':
       return tile(colors, 'thermometer', 'plain');
     case 'sleepScore':
+    case 'stages':
       return tile(colors, 'moon', 'purple');
     case 'maxHr':
     case 'load':

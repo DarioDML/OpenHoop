@@ -34,6 +34,7 @@ const TINT: Readonly<Record<CandidateMetric, Tint>> = {
   sleepScore: 'sleep',
   maxHr: 'load',
   load: 'load',
+  stages: 'sleep',
 };
 
 const RECENT_NIGHTS = 7;
@@ -280,6 +281,11 @@ export function CalculationScreen({ metric }: Props): ReactElement {
           legend={{ now: t('calc.chart.now', { name: t(active?.name ?? 'calc.current.name') }), option: t(chosen?.name ?? 'calc.current.name'), reference: t('calc.chart.reference') }}
           accessibilityLabel={t('calc.chart.label', { metric: metricName })}
         />
+        {metric === 'stages' ? (
+          <AppText variant="caption" muted>
+            {t('calc.stages.previewValue')}
+          </AppText>
+        ) : null}
         {hasReference ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 48, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm }}>
             <View style={{ flex: 1, gap: 2 }}>

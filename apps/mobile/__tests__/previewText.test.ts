@@ -36,6 +36,7 @@ describe('nightValueText', () => {
     ['sleepScore', 80, '80'],
     ['maxHr', 8.2, '39'],
     ['load', 10.5, '50'],
+    ['stages', 21.4, '21 %'],
   ];
   it.each(cases)('%s keeps its own unit and decimals', (metric, value, text) => {
     expect(nightValueText(metric, value, ctx('en'))).toBe(text);
@@ -46,6 +47,7 @@ describe('Load previews on the 0-100 scale', () => {
   it('shows a difference in display points', () => {
     expect(amountText('load', 2.1, ctx('en'))).toBe('10');
     expect(amountText('maxHr', 2.1, ctx('en'))).toBe('10');
+    expect(amountText('stages', 2.1, ctx('en'))).toBe('2 %');
   });
 
   it('calls a change under one display point the same', () => {

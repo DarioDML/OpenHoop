@@ -1,11 +1,9 @@
 import {
-  ALGO,
   BED_LEAD_IN_MAX_S,
   DEFAULT_CALIBRATION,
   PLAUSIBLE_HR_MAX_BPM,
   PLAUSIBLE_HR_MIN_BPM,
   STRESS_POST_WORKOUT_S,
-  classifyStages,
   groupNights,
   spanProblem,
   sleepPeriods,
@@ -21,11 +19,11 @@ import { finishedSessionSpans } from './strength';
 import { loadAlgoChoices } from './algoChoices';
 import type { AlgoChoices } from './algoChoices';
 import { SLOTS, activeVersions } from './candidates/index';
-import type { ActiveVersions, Slots } from './candidates/index';
+import type { ActiveVersions, CandidateMetric, Slots } from './candidates/index';
 import { missing } from './day/derive';
 import { effortValues } from './day/effort';
 import type { DayInputs, ShadowSink } from './day/inputs';
-import { activeAlgos, shadowCollector } from './day/shadow';
+import { activeAlgos, runSlot, shadowCollector } from './day/shadow';
 import type { ShadowDay } from './day/shadow';
 import { nightValues } from './day/night';
 import { readinessValues } from './day/readiness';
@@ -82,6 +80,10 @@ export interface RecomputeOptions {
   calibration?: Calibration;
   choices?: AlgoChoices;
   slots?: Slots;
+}
+
+export interface ShadowOptions extends RecomputeOptions {
+  metric?: CandidateMetric;
 }
 
 interface Context {
@@ -332,12 +334,19 @@ interface ComputedDay {
   stages: StageEpochRow[];
 }
 
-function nightStages(samples: Sample[], main: Night<MergedSleepPeriod> | null): { summary: SleepStagesSummary; epochs: StageEpochRow[] } {
-  if (main === null) return { summary: { algo: ALGO.stages, reason: 'no-sleep', coverage: null, totals: null }, epochs: [] };
-  const outcome = classifyStages(samples, main.periods);
-  if (!outcome.ok) return { summary: { algo: outcome.algo, reason: outcome.reason, coverage: null, totals: null }, epochs: [] };
+function nightStages(
+  samples: Sample[],
+  main: Night<MergedSleepPeriod> | null,
+  slots: Slots,
+  versions: ActiveVersions,
+  shadow: ShadowSink | null,
+): { summary: SleepStagesSummary; epochs: StageEpochRow[] } {
+  if (main === null) return { summary: { algo: versions.stages.algo, reason: 'no-sleep', coverage: null, totals: null }, epochs: [] };
+  const outcome = runSlot(slots.stages, versions.stages, { samples, spans: main.periods }, 'stages', shadow);
+  const { algo } = versions.stages;
+  if (!outcome.ok) return { summary: { algo, reason: outcome.reason, coverage: null, totals: null }, epochs: [] };
   return {
-    summary: { algo: outcome.algo, reason: null, coverage: outcome.coverage, totals: outcome.value.totals },
+    summary: { algo, reason: null, coverage: outcome.coverage, totals: outcome.value.totals },
     epochs: outcome.value.epochs,
   };
 }
@@ -372,7 +381,7 @@ async function computeDay(
     ...(p.bedOnset === undefined || p.bedOffset === undefined ? {} : { bedOnset: p.bedOnset, bedOffset: p.bedOffset }),
     ...(p.sleepOnset === undefined ? {} : { sleepOnset: p.sleepOnset }),
   }));
-  const stages = nightStages(samples, main);
+  const stages = nightStages(samples, main, slots, versions, shadow);
 
   const d: DayInputs = {
     key,
@@ -456,7 +465,7 @@ type DayMode = 'store' | 'shadow';
 
 async function runDays(
   store: Store,
-  opts: RecomputeOptions,
+  opts: ShadowOptions,
   mode: DayMode,
   onProgress?: (done: number, total: number) => void,
 ): Promise<ShadowDay[]> {
@@ -505,7 +514,7 @@ async function runDays(
       if (start >= to || start > last) break;
       onProgress?.(Math.min(index - firstIndex, total), total);
       if (end <= start) continue;
-      const collector = mode === 'shadow' ? shadowCollector() : null;
+      const collector = mode === 'shadow' ? shadowCollector(opts.metric ?? null) : null;
       const computed = await computeDay(ctx, index, start, end, history, slots, versions, collector?.sink ?? null);
       if (computed === null) continue;
       const { record } = computed;
@@ -528,7 +537,7 @@ export async function recomputeDays(store: Store, opts: RecomputeOptions, onProg
 
 export async function shadowDays(
   store: Store,
-  opts: RecomputeOptions,
+  opts: ShadowOptions,
   onProgress?: (done: number, total: number) => void,
 ): Promise<ShadowDay[]> {
   return runDays(store, opts, 'shadow', onProgress);
