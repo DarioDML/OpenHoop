@@ -10,8 +10,10 @@ import { fileURLToPath } from 'node:url';
  * @typedef {{ at: number, x: number, y: number }} Tap
  * @typedef {{ card: string, seconds: number }} CardShot
  * @typedef {{ end: string, sub: string, seconds: number }} EndShot
- * @typedef {ClipShot | CardShot | EndShot} Shot
- * @typedef {{ width: number, height: number, fps: number, fade: number, phoneHeight: number, phoneX: number, captionX: number, shots: Shot[] }} Storyboard
+ * @typedef {ClipShot | CardShot | EndShot} Body
+ * @typedef {'cut' | 'fade' | 'dip'} Join
+ * @typedef {Body & { join?: Join }} Shot
+ * @typedef {{ width: number, height: number, fps: number, phoneHeight: number, phoneX: number, captionX: number, shots: Shot[] }} Storyboard
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -20,6 +22,9 @@ const GLOW = '#282B3D';
 const BEZEL = '#2B3040';
 const TEXT = '#FFFFFF';
 const MUTED = '#A9B3BA';
+const EYEBROW = '#C9D3DC';
+/** @type {Record<Join, { transition: string, seconds: number }>} */
+const JOINS = { cut: { transition: 'fade', seconds: 0.08 }, fade: { transition: 'fade', seconds: 0.35 }, dip: { transition: 'fadeblack', seconds: 0.6 } };
 
 /** @param {unknown} value @param {string} where @returns {number} */
 function num(value, where) {
@@ -43,45 +48,56 @@ function parseStoryboard(raw) {
     const at = `shot ${index + 1}`;
     if (typeof entry !== 'object' || entry === null) throw new Error(`${at} must be an object`);
     const shot = /** @type {Record<string, unknown>} */ (entry);
-    if (typeof shot.card === 'string') return { card: str(shot.card, at), seconds: num(shot.seconds, `${at}.seconds`) };
-    if (typeof shot.end === 'string') return { end: str(shot.end, at), sub: str(shot.sub, `${at}.sub`), seconds: num(shot.seconds, `${at}.seconds`) };
-    const clip = str(shot.clip, `${at}.clip`);
-    if (!/^[a-z0-9-]+$/.test(clip)) throw new Error(`${at}.clip must be a scene name`);
-    /** @type {ClipShot} */
-    const parsed = { clip, from: num(shot.from, `${at}.from`), to: num(shot.to, `${at}.to`), caption: str(shot.caption, `${at}.caption`) };
-    if (parsed.to <= parsed.from) throw new Error(`${at}.to must come after from`);
-    if (shot.speed !== undefined) parsed.speed = num(shot.speed, `${at}.speed`);
-    if (shot.hold !== undefined) parsed.hold = num(shot.hold, `${at}.hold`);
-    if (shot.eyebrow !== undefined) parsed.eyebrow = str(shot.eyebrow, `${at}.eyebrow`);
-    if (shot.zoom !== undefined) {
-      const zoom = /** @type {Record<string, unknown>} */ (shot.zoom);
-      parsed.zoom = { from: num(zoom.from, `${at}.zoom.from`), to: zoom.to === undefined ? 1 : num(zoom.to, `${at}.zoom.to`), seconds: num(zoom.seconds, `${at}.zoom.seconds`), focusY: num(zoom.focusY, `${at}.zoom.focusY`) };
-    }
-    if (shot.taps !== undefined) {
-      if (!Array.isArray(shot.taps)) throw new Error(`${at}.taps must be a list`);
-      if (parsed.zoom !== undefined) throw new Error(`${at} cannot both zoom and show taps`);
-      parsed.taps = shot.taps.map((tap, n) => {
-        const where = `${at}.taps[${n}]`;
-        if (typeof tap !== 'object' || tap === null) throw new Error(`${where} must be an object`);
-        const raw = /** @type {Record<string, unknown>} */ (tap);
-        const x = num(raw.x, `${where}.x`);
-        const y = num(raw.y, `${where}.y`);
-        if (x > 1 || y > 1) throw new Error(`${where} x and y are fractions of the screen`);
-        return { at: num(raw.at, `${where}.at`), x, y };
-      });
-    }
-    return parsed;
+    const join = shot.join === undefined ? {} : { join: parseJoin(shot.join, `${at}.join`) };
+    return { ...parseBody(shot, at), ...join };
   });
   return {
     width: num(board.width, 'width'),
     height: num(board.height, 'height'),
     fps: num(board.fps, 'fps'),
-    fade: num(board.fade, 'fade'),
     phoneHeight: num(board.phoneHeight, 'phoneHeight'),
     phoneX: num(board.phoneX, 'phoneX'),
     captionX: num(board.captionX, 'captionX'),
     shots,
   };
+}
+
+/** @param {unknown} value @param {string} where @returns {Join} */
+function parseJoin(value, where) {
+  if (value === 'cut' || value === 'fade' || value === 'dip') return value;
+  throw new Error(`${where} must be cut, fade or dip`);
+}
+
+/** @param {Record<string, unknown>} shot @param {string} at @returns {Body} */
+function parseBody(shot, at) {
+  if (typeof shot.card === 'string') return { card: str(shot.card, at), seconds: num(shot.seconds, `${at}.seconds`) };
+  if (typeof shot.end === 'string') return { end: str(shot.end, at), sub: str(shot.sub, `${at}.sub`), seconds: num(shot.seconds, `${at}.seconds`) };
+  const clip = str(shot.clip, `${at}.clip`);
+  if (!/^[a-z0-9-]+$/.test(clip)) throw new Error(`${at}.clip must be a scene name`);
+  /** @type {ClipShot} */
+  const parsed = { clip, from: num(shot.from, `${at}.from`), to: num(shot.to, `${at}.to`), caption: str(shot.caption, `${at}.caption`) };
+  if (parsed.to <= parsed.from) throw new Error(`${at}.to must come after from`);
+  if (shot.speed !== undefined) parsed.speed = num(shot.speed, `${at}.speed`);
+  if (shot.hold !== undefined) parsed.hold = num(shot.hold, `${at}.hold`);
+  if (shot.eyebrow !== undefined) parsed.eyebrow = str(shot.eyebrow, `${at}.eyebrow`);
+  if (shot.zoom !== undefined) {
+    const zoom = /** @type {Record<string, unknown>} */ (shot.zoom);
+    parsed.zoom = { from: num(zoom.from, `${at}.zoom.from`), to: zoom.to === undefined ? 1 : num(zoom.to, `${at}.zoom.to`), seconds: num(zoom.seconds, `${at}.zoom.seconds`), focusY: num(zoom.focusY, `${at}.zoom.focusY`) };
+  }
+  if (shot.taps !== undefined) {
+    if (!Array.isArray(shot.taps)) throw new Error(`${at}.taps must be a list`);
+    if (parsed.zoom !== undefined) throw new Error(`${at} cannot both zoom and show taps`);
+    parsed.taps = shot.taps.map((tap, n) => {
+      const where = `${at}.taps[${n}]`;
+      if (typeof tap !== 'object' || tap === null) throw new Error(`${where} must be an object`);
+      const raw = /** @type {Record<string, unknown>} */ (tap);
+      const x = num(raw.x, `${where}.x`);
+      const y = num(raw.y, `${where}.y`);
+      if (x > 1 || y > 1) throw new Error(`${where} x and y are fractions of the screen`);
+      return { at: num(raw.at, `${where}.at`), x, y };
+    });
+  }
+  return parsed;
 }
 
 /** @param {Shot} shot @returns {number} */
@@ -162,7 +178,7 @@ function main() {
       const lines = shot.caption.split('\n').length;
       const captionTop = Math.round((H - (lines * 46 + (lines - 1) * 13)) / 2 + (shot.eyebrow === undefined ? 0 : 20));
       const draw = [
-        shot.eyebrow === undefined ? null : text(`eye${index}.txt`, 'bold.ttf', 20, MUTED, String(board.captionX), String(captionTop - 48), 0.15, seconds - 0.05),
+        shot.eyebrow === undefined ? null : text(`eye${index}.txt`, 'bold.ttf', 25, EYEBROW, String(board.captionX), String(captionTop - 54), 0.15, seconds - 0.05),
         text(`cap${index}.txt`, 'semibold.ttf', 46, TEXT, String(board.captionX), String(captionTop), 0.25, seconds - 0.05),
       ].filter((part) => part !== null).join(',');
       const graph = [
@@ -185,28 +201,26 @@ function main() {
     } else {
       writeFileSync(join(work, `end${index}.txt`), shot.end);
       writeFileSync(join(work, `sub${index}.txt`), shot.sub);
-      const draw = [text(`end${index}.txt`, 'bold.ttf', 72, TEXT, '(w-text_w)/2', '(h/2)-text_h+6', 0.2, seconds - 0.1), text(`sub${index}.txt`, 'medium.ttf', 28, MUTED, '(w-text_w)/2', '(h/2)+34', 0.5, seconds - 0.1)].join(',');
+      const draw = [text(`end${index}.txt`, 'bold.ttf', 72, TEXT, '(w-text_w)/2', '(h/2)-text_h+6', 0.2, seconds - 0.1), text(`sub${index}.txt`, 'medium.ttf', 28, EYEBROW, '(w-text_w)/2', '(h/2)+34', 0.5, seconds - 0.1)].join(',');
       ffmpeg([...stage, '-vf', `${draw},format=yuv420p`, '-t', String(seconds), '-r', String(fps), '-c:v', 'libx264', '-crf', '14', name], work);
     }
     segments.push(name);
   });
 
-  const fade = board.fade;
   let offset = 0;
   /** @type {string[]} */
   const joins = [];
   let last = '[0:v]';
   board.shots.forEach((shot, index) => {
-    if (index === 0) {
-      offset = lengthOf(shot) - fade;
-      return;
-    }
+    offset += lengthOf(shot);
+    if (index === 0) return;
+    const join = JOINS[shot.join ?? 'fade'];
+    offset -= join.seconds;
     const label = `[x${index}]`;
-    joins.push(`${last}[${index}:v]xfade=transition=fade:duration=${fade}:offset=${offset.toFixed(3)}${label}`);
+    joins.push(`${last}[${index}:v]xfade=transition=${join.transition}:duration=${join.seconds}:offset=${(offset - lengthOf(shot)).toFixed(3)}${label}`);
     last = label;
-    offset += lengthOf(shot) - fade;
   });
-  const total = offset + fade;
+  const total = offset;
   writeFileSync(join(work, 'join.txt'), joins.length === 0 ? '[0:v]null[out]' : `${joins.join(';')};${last}null[out]`);
   const master = join(out, 'openhoop.mp4');
   ffmpeg([...segments.flatMap((segment) => ['-i', segment]), '-/filter_complex', 'join.txt', '-map', '[out]', '-c:v', 'libx264', '-crf', '18', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', master], work);
