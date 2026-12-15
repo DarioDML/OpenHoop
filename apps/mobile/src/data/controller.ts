@@ -1222,6 +1222,10 @@ export class AppController {
     this.backgroundTrigger = trigger;
     const outcome = await this.background.run();
     if (outcome.kind === 'skipped') await this.noteAttempt(attemptOf(outcome, nowSeconds(), 0, trigger));
+    if (isIos()) {
+      await this.releaseIdleLink();
+      return;
+    }
     if (held || this.conn === null) return;
     await this.exclusive(async () => {
       if (this.conn === null || this.linkInUse() || AppState.currentState === 'active') return;

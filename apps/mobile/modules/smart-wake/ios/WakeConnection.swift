@@ -75,6 +75,12 @@ internal final class WakeConnection: NSObject, CBCentralManagerDelegate {
     [at, inBackground ? syncAt : nil].compactMap { $0 }.min()
   }
 
+  /// The timer only stands in for a smart wake that is not running yet; a sync waits for the band to answer, and a
+  /// running reason must never re-arm a timer that has already passed.
+  private var timerAt: Date? {
+    running ? nil : at
+  }
+
   func resumeAfterLaunch() {
     guard Self.authorized, at != nil || syncAt != nil else { return }
     observeAppState()
@@ -152,6 +158,14 @@ internal final class WakeConnection: NSObject, CBCentralManagerDelegate {
     settle()
   }
 
+  /// A smart wake check that iOS froze would otherwise keep every later request, sync included, from being made.
+  private func wakeExpired() {
+    guard running else { return }
+    running = false
+    undelivered = false
+    settle()
+  }
+
   private func restart() {
     _ = startedCentral()
     armTimer()
@@ -174,6 +188,7 @@ internal final class WakeConnection: NSObject, CBCentralManagerDelegate {
     observing = true
     let center = NotificationCenter.default
     center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.postponeOverdueSync()
       self?.rearm()
     }
     center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
@@ -212,12 +227,20 @@ internal final class WakeConnection: NSObject, CBCentralManagerDelegate {
   private func armTimer() {
     timer?.cancel()
     timer = nil
-    guard let next = nextAt else { return }
+    guard let next = timerAt else { return }
     let timer = DispatchSource.makeTimerSource(queue: .main)
     timer.schedule(wallDeadline: .now() + max(next.timeIntervalSinceNow, 0))
     timer.setEventHandler { [weak self] in _ = self?.due() }
     timer.resume()
     self.timer = timer
+  }
+
+  /// A sync time that passed while the app was open is not a reason to wake it the moment it leaves: the app plans
+  /// the next one itself as it goes, and until then the band is asked for no sooner than this.
+  private func postponeOverdueSync() {
+    guard !syncRunning, let syncAt else { return }
+    let earliest = Date(timeIntervalSinceNow: Self.provisionalSyncS)
+    if syncAt < earliest { self.syncAt = earliest }
   }
 
   private func startSync(_ reason: SyncReason) {
@@ -260,6 +283,7 @@ internal final class WakeConnection: NSObject, CBCentralManagerDelegate {
   private func holdBackground() {
     guard background == .invalid else { return }
     background = UIApplication.shared.beginBackgroundTask(withName: "OpenHoop band wake") { [weak self] in
+      self?.wakeExpired()
       self?.syncExpired()
       self?.endBackground()
     }

@@ -152,6 +152,32 @@ describe('background sync on iOS, natively', () => {
     expect(delegate.indexOf('SyncRefresh.shared.register()')).toBeLessThan(delegate.indexOf('resumeAfterLaunch()'));
   });
 
+  it('never re-arms the timer for a reason that is running, and waits for the band rather than a timer to sync', () => {
+    const swift = text(IOS, 'WakeConnection.swift');
+    expect(swift).toMatch(/private var timerAt: Date\? \{\s*running \? nil : at\s*\}/);
+    expect(swift).toContain('guard let next = timerAt else { return }');
+  });
+
+  it('pushes a sync time that passed while the app was open past the moment the app leaves', () => {
+    const swift = text(IOS, 'WakeConnection.swift');
+    expect(swift.indexOf('self?.postponeOverdueSync()')).toBeGreaterThan(-1);
+    expect(swift.indexOf('self?.postponeOverdueSync()')).toBeLessThan(swift.indexOf('self?.rearm()'));
+  });
+
+  it('ends a frozen smart wake as well as a frozen sync when iOS takes the time back', () => {
+    const swift = text(IOS, 'WakeConnection.swift');
+    const handler = swift.slice(swift.indexOf('beginBackgroundTask(withName:'), swift.indexOf('private func releaseBackgroundIfIdle'));
+    expect(handler).toContain('self?.wakeExpired()');
+    expect(handler).toContain('self?.syncExpired()');
+  });
+
+  it('lets go of the band after an iPhone background run, also when the app held it before', () => {
+    const controller = text(ROOT, 'src', 'data', 'controller.ts');
+    const run = controller.slice(controller.indexOf('  backgroundSync = async'), controller.indexOf('  private refreshBackgroundView'));
+    expect(run).toMatch(/if \(isIos\(\)\) \{\s*await this\.releaseIdleLink\(\);\s*return;\s*\}/);
+    expect(run.indexOf('isIos()')).toBeLessThan(run.indexOf('if (held'));
+  });
+
   it('offers the app what it calls', () => {
     const module = text(IOS, 'SmartWakeModule.swift');
     for (const name of ['onSyncWake', 'onSyncStop', 'scheduleSync', 'cancelSync', 'finishSync']) expect(module).toContain(`"${name}"`);
