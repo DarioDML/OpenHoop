@@ -89,14 +89,17 @@ function networkInput(model: StageNetwork, row: Float64Array): Float64Array {
   return input;
 }
 
-function weighted(weights: readonly number[], input: Float64Array | readonly number[], bias: number): number {
+function weighted(weights: readonly number[], input: Float64Array, bias: number): number {
   let sum = bias;
   for (let i = 0; i < weights.length; i++) sum += (weights[i] ?? 0) * (input[i] ?? 0);
   return sum * STAGE_MODEL.weightUnit;
 }
 
 function addLogProbabilities(net: StageNet, input: Float64Array, total: number[]): void {
-  const hidden = net.hidden.map((row, h) => Math.max(weighted(row, input, net.hiddenBias[h] ?? 0), 0));
+  const hidden = new Float64Array(net.hidden.length);
+  net.hidden.forEach((row, h) => {
+    hidden[h] = Math.max(weighted(row, input, net.hiddenBias[h] ?? 0), 0);
+  });
   const logits = net.output.map((row, c) => weighted(row, hidden, net.outputBias[c] ?? 0));
   const top = Math.max(...logits);
   let sum = 0;

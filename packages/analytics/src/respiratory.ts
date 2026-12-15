@@ -101,14 +101,17 @@ function spectralPeak(
   let bestF: number | null = null;
   let bestP = -1;
   let total = 0;
+  const { cos, sin } = tab;
   for (let s = 0; s < tab.count; s++) {
     const f = tab.freqs[s] ?? 0;
     if (f > top + 1e-9) break;
-    const base = s * n;
     let re = 0;
     let im = 0;
-    for (let m = 0; m < n; m++) re += (ys[m] ?? 0) * (tab.cos[base + m] ?? 0);
-    for (let m = 0; m < n; m++) im += (ys[m] ?? 0) * (tab.sin[base + m] ?? 0);
+    for (let m = 0, j = s * n; m < n; m++, j++) {
+      const y = ys[m] ?? 0;
+      re += y * (cos[j] ?? 0);
+      im += y * (sin[j] ?? 0);
+    }
     const p = (re * re + im * im) * f * f;
     total += p;
     if (p > bestP) {

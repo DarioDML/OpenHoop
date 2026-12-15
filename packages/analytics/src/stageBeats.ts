@@ -152,6 +152,7 @@ function spectra(series: Float64Array, epochs: number, live: boolean): Spectra {
     breath: nanSeries(epochs),
   };
   const tab = spectrumTables();
+  const { cos, sin } = tab;
   const centre = (SPECTRUM_N - 1) / 2;
   const piece = new Float64Array(SPECTRUM_N);
   const power = new Float64Array(FREQ_COUNT);
@@ -178,13 +179,12 @@ function spectra(series: Float64Array, epochs: number, live: boolean): Spectra {
     slope /= tab.centredSquares;
     for (let n = 0; n < SPECTRUM_N; n++) piece[n] = ((piece[n] ?? 0) - slope * (n - centre)) * (tab.hann[n] ?? 0);
     for (let f = 0; f < FREQ_COUNT; f++) {
-      const base = f * SPECTRUM_N;
       let re = 0;
       let im = 0;
-      for (let n = 0; n < SPECTRUM_N; n++) {
+      for (let n = 0, j = f * SPECTRUM_N; n < SPECTRUM_N; n++, j++) {
         const s = piece[n] ?? 0;
-        re += s * (tab.cos[base + n] ?? 0);
-        im += s * (tab.sin[base + n] ?? 0);
+        re += s * (cos[j] ?? 0);
+        im += s * (sin[j] ?? 0);
       }
       power[f] = re * re + im * im;
     }
