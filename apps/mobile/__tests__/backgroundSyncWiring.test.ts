@@ -107,6 +107,7 @@ describe('background sync on iOS', () => {
     backgroundScheduler.schedule(120);
     backgroundScheduler.cancel();
     backgroundScheduler.notBefore(5);
+    expect(() => backgroundScheduler.planNext(1_900_000_000, 'AA:00:00:00:00:01')).not.toThrow();
     expect(backgroundScheduler.lastSkip()).toBeNull();
     expect(backgroundScheduler.unrestrictedBattery()).toBeNull();
     expect(backgroundScheduler.openBatterySettings()).toBe(false);
