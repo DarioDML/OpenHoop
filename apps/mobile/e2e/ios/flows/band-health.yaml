@@ -80,9 +80,10 @@ appId: app.openhoop.mobile
     commands:
       - tapOn:
           id: hc-sync
-      - extendedWaitUntil:
-          visible:
+      - scrollUntilVisible:
+          element:
             id: hc-result-sleep
+          direction: DOWN
           timeout: 60000
 - takeScreenshot: 220-written-to-apple-health
 - assertVisible: ".* written"

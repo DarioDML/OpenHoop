@@ -20,7 +20,7 @@ const QUERY = {
   'help/report': `?metric=HRV&day=${yesterday}`,
 };
 const SKIP = new Set(['+native-intent', 'strava-callback']);
-const SHEETS = ['health/pillar', 'settings/about', 'settings/support', 'action-center', 'home/date-picker', 'settings/safety-lock'];
+const SHEETS = ['health/pillar', 'action-center', 'home/date-picker', 'settings/safety-lock'];
 const LAST = [...SHEETS, 'onboarding'];
 
 function files(dir) {
