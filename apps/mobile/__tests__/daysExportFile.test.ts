@@ -1,6 +1,9 @@
 const mockDirs = new Set<string>();
 const mockTexts = new Map<string, string>();
-const mockShare = jest.fn(async (_uri: string, _options: { mimeType: string }) => undefined);
+const mockSharedText = new Map<string, string | undefined>();
+const mockShare = jest.fn(async (uri: string, _options: { mimeType: string }) => {
+  mockSharedText.set(uri, mockTexts.get(uri));
+});
 let mockShareable = true;
 
 jest.mock('expo-file-system', () => {
@@ -26,7 +29,8 @@ jest.mock('expo-file-system', () => {
     }
   }
   class File extends Directory {
-    write(text: string): void {
+    async write(text: string): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve, 5));
       mockTexts.set(this.uri, text);
     }
   }
@@ -45,6 +49,7 @@ beforeEach(() => {
   mockDirs.clear();
   mockTexts.clear();
   mockShare.mockClear();
+  mockSharedText.clear();
   mockShareable = true;
   mockDirs.add('file:///cache');
 });
@@ -57,7 +62,7 @@ describe('shareTextFile', () => {
     const [uri, options] = mockShare.mock.calls[0] ?? ['', { mimeType: '' }];
     expect(uri).toMatch(/\/openhoop_days\.json$/);
     expect(options.mimeType).toBe('application/json');
-    expect(mockTexts.get(uri)).toBe(text);
+    expect(mockSharedText.get(uri)).toBe(text);
     expect(text.endsWith('}\n')).toBe(true);
     expect([...mockDirs]).toEqual(['file:///cache']);
   });

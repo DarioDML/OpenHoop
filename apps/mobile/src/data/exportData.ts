@@ -119,7 +119,7 @@ export async function shareTextFile(name: string, text: string, mimeType: string
   try {
     const file = new File(folder, name);
     file.create({ overwrite: true });
-    file.write(text);
+    await file.write(text);
     await shareAsync(file.uri, { mimeType, dialogTitle: 'OpenHoop' });
   } finally {
     removeFolder(folder);
