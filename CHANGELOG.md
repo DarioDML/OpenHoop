@@ -2,7 +2,7 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
-## 0.5.0 (2026-12-15)
+## 0.5.1 (2026-12-15)
 
 ### New
 
