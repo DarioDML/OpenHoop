@@ -13,7 +13,7 @@ npm run openhoop -- days --db ./openhoop-data/demo.db
 
 The `sim` command fills a database from the simulated band. The `days` command prints the day records: readiness, load, sleep, HRV and resting heart rate.
 
-Run `npm run openhoop -- help` for the other commands: `triage`, `live`, `sync`, `recompute`, `compare`, `export`, `decode`, `profile`. Commands that use Bluetooth from a laptop were never run against a real band; they say so unless `--sim` is given.
+Run `npm run openhoop -- help` for the other commands: `triage`, `live`, `sync`, `recompute`, `compare`, `export`, `decode`, `profile`. Commands that use Bluetooth from a laptop were run against a WHOOP 5.0 on Windows; on macOS and Linux they are not tested yet. Add `--sim` to use the simulated band instead.
 
 The phone app is an Expo app for Android and iOS. To run it from source on Android (it needs the Android SDK and an emulator or a device, and it is a development build, not Expo Go):
 

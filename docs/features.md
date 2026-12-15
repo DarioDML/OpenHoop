@@ -97,7 +97,7 @@ English and Dutch.
 - **Background sync is Android only.** On Android the band syncs about every two hours when Android allows it, and when you open the app; Samsung and other phones can delay it. An iPhone syncs only while the app is open.
 - **A forgotten passphrase cannot be recovered.** A restore replaces what is on the phone, and days synced after the copy was made are lost.
 - **Android never backs OpenHoop up by itself**, and leaves it out of a transfer to a new phone. Move phones with a copy.
-- **iPhone** is checked on simulated iPhones with a simulated band. First tests on a real iPhone are under way.
+- **iPhone** is checked on simulated iPhones with a simulated band and used on one real iPhone, installed with SideStore and a free Apple ID: pairing and syncing while the app is open work. Apple Health needs a paid developer account (see [Install](install.md#iphone)), and an iPhone does not sync in the background.
 - **Phone buzzes are Android only**, and Google Play Protect can block the add-on in some countries. OpenHoop itself keeps working without it.
 - **No store.** You install the app yourself; with a free Apple ID the iPhone app has to be signed again every 7 days.
 - Scores with constants fitted on one wearer, and sleep stages validated on another watch: see [Metrics](metrics.md).
