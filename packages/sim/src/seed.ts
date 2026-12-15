@@ -28,7 +28,7 @@ export function historySample(deviceId: number, unixS: number, s: SimSecond): Sa
     t: unixS,
     source: 'history',
     hr: heartRate > 0 ? heartRate : null,
-    rr: s.rrMs.slice(0, RR_MAX).map((ms) => ms & 0xffff),
+    rr: s.rrMs.slice(0, RR_MAX).map((ms) => ms & 0xffff).filter((ms) => ms !== 0),
     steps: s.stepCounter & 0xffff,
     skinTempC: skinSensorC >= SKIN_VALID_MIN_C && skinSensorC <= SKIN_VALID_MAX_C ? skinSensorC : null,
     spo2Raw: s.spo2Byte82 & 0xff,
@@ -128,7 +128,8 @@ export async function seedHistory(band: SimBand, store: Store, opts: SeedOptions
       trimPage: previous?.trimPage ?? null,
       totalPages: previous?.totalPages ?? null,
     };
-    await store.commitHistory(batch.samples, { events: batch.events, packEvents: batch.packEvents, console: batch.console, syncState });
+    const stored = batch.samples.length + batch.events.length + batch.packEvents.length + batch.console.length;
+    if (stored > 0) await store.commitHistory(batch.samples, { events: batch.events, packEvents: batch.packEvents, console: batch.console, syncState });
     band.trimHistory(to);
     firstSampleT ??= batch.samples[0]?.t ?? null;
     samples += batch.samples.length;

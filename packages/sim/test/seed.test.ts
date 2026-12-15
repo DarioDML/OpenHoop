@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Session, openStore, recomputeDays, syncHistory } from '@openhoop/core';
 import type { Clock, DeviceRow, Store, SyncResult } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
-import { NOTHING_SEEDED, SimBand, seedHistory } from '../src/index';
+import { NOTHING_SEEDED, SimBand, historySample, seedHistory, simulateSecond } from '../src/index';
 
 const NOW_S = Date.UTC(2027, 2, 10, 9, 30, 0) / 1000;
 const DAY_S = 86_400;
@@ -146,6 +146,23 @@ describe('seedHistory', () => {
     expect(result.records).toBeLessThan(totals[0] ?? 0);
     expect(rest.samples).toBeGreaterThan(DAY_S);
   }, 240_000);
+
+  it('drops empty R-R slots the way the band record decoder does', () => {
+    const second = { ...simulateSecond(11, NOW_S), rrMs: [800, 0, 65_536, 900] };
+    expect(historySample(1, NOW_S, second).rr).toEqual([800, 900]);
+  });
+
+  it('writes no sync state when every second is from before the owner', async () => {
+    const store = await openStore(openNodeDriver(':memory:'));
+    opened.push(store);
+    const device = await store.upsertDevice({ ...DEVICE, ownerSince: NOW_S + DAY_S });
+    const { band, session } = await connectedBand();
+    await session.close();
+    const result = await seedHistory(band, store, { deviceId: device.id, keepRecords: 0, nowS: NOW_S });
+    expect(result.samples).toBe(0);
+    expect(result.discardedBeforeOwner).toBe(result.records);
+    expect(await store.getSyncState(device.id)).toBeNull();
+  });
 
   it('stores nothing for a device without an owner date', async () => {
     const store = await openStore(openNodeDriver(':memory:'));
