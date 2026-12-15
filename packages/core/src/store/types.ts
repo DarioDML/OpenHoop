@@ -327,6 +327,8 @@ export interface Store {
   /** Mean movement of the history samples per bucket, counted from `from`. */
   motionBuckets(deviceId: number, from: number, to: number, bucketS: number): Promise<MotionBucket[]>;
   sampleRange(deviceId: number): Promise<{ first: number; last: number; count: number } | null>;
+  /** First and last sample time from the index, without counting every row as sampleRange does. */
+  sampleBounds(deviceId: number): Promise<{ first: number; last: number } | null>;
   deleteSamples(deviceId: number, source?: SampleSource): Promise<void>;
   getSyncState(deviceId: number): Promise<SyncStateRow | null>;
   setSyncState(state: SyncStateRow): Promise<void>;

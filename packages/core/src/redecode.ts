@@ -36,7 +36,7 @@ export async function recomputeStaleDays(store: Store, recompute: (deviceId: num
   const done: number[] = [];
   let failure: unknown = null;
   for (const device of await store.listDevices()) {
-    if ((await store.sampleRange(device.id)) === null) continue;
+    if ((await store.sampleBounds(device.id)) === null) continue;
     try {
       await recompute(device.id);
       done.push(device.id);

@@ -458,6 +458,16 @@ export function bindStore(driver: SqlDriver): Store {
       return { first: row.first, last: row.last, count: row.count };
     },
 
+    async sampleBounds(deviceId) {
+      const rows = await driver.all<{ first: number | null; last: number | null }>(
+        'SELECT (SELECT MIN(t) FROM samples_1hz WHERE device_id = ?1) AS first, (SELECT MAX(t) FROM samples_1hz WHERE device_id = ?1) AS last',
+        [deviceId],
+      );
+      const row = rows[0];
+      if (row === undefined || row.first === null || row.last === null) return null;
+      return { first: row.first, last: row.last };
+    },
+
     async deleteSamples(deviceId, source) {
       if (source === undefined) {
         await driver.run('DELETE FROM samples_1hz WHERE device_id = ?', [deviceId]);
