@@ -106,6 +106,9 @@ jobs:
   verify:
     name: CI
     if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.release_dry_run == true)
+    permissions:
+      contents: read
+      pull-requests: write
     uses: ./.github/workflows/ci.yml
 
   guard:
@@ -183,34 +186,66 @@ jobs:
         run: ./gradlew :phone-buzz:testDebugUnitTest :buzz-addon:testDebugUnitTest --build-cache "-PreactNativeArchitectures=$ABIS"
       - name: Collect the APKs
         run: |
+          mkdir -p "$RUNNER_TEMP/pr-android"
           suffix=
           [ "$RELEASE_BUILD" = true ] && suffix=-unsigned
           cp "android/app/build/outputs/apk/release/app-release$suffix.apk" "$RUNNER_TEMP/OpenHoop-android$suffix.apk"
           cp "buzz-addon/build/outputs/apk/release/buzz-addon-release$suffix.apk" "$RUNNER_TEMP/OpenHoop-Buzz-android$suffix.apk"
-          bash scripts/check-apk-permissions.sh "$RUNNER_TEMP/OpenHoop-android$suffix.apk" "$RUNNER_TEMP/OpenHoop-Buzz-android$suffix.apk"
+          set -o pipefail
+          bash scripts/check-apk-permissions.sh "$RUNNER_TEMP/OpenHoop-android$suffix.apk" "$RUNNER_TEMP/OpenHoop-Buzz-android$suffix.apk" | tee "$RUNNER_TEMP/pr-android/permissions.txt"
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
+          python3 - "$aapt2" "$RUNNER_TEMP/OpenHoop-android$suffix.apk" "$RUNNER_TEMP/OpenHoop-Buzz-android$suffix.apk" "$RUNNER_TEMP/pr-android/manifest-permissions.json" <<'PY' || true
+          import json, re, subprocess, sys
+          aapt2, main_apk, buzz_apk, out_path = sys.argv[1:5]
+          def dump_perms(apk):
+              out = subprocess.run([aapt2, 'dump', 'permissions', apk], capture_output=True, text=True, check=False).stdout
+              found = []
+              for line in out.splitlines():
+                  m = re.match(r"^(?:uses-)?permission.*:\s*(?:name=')?([^' ]+)", line.strip())
+                  if m:
+                      found.append(m.group(1))
+              return sorted(set(found))
+          with open(out_path, 'w', encoding='utf-8') as f:
+              json.dump({'openhoop': dump_perms(main_apk), 'buzz': dump_perms(buzz_apk)}, f, indent=2)
+          PY
       - name: Report the APK size
         env:
           APK_WARN_MB: 70
         run: |
           apk=$(ls "$RUNNER_TEMP"/OpenHoop-android*.apk)
-          python3 - "$apk" <<'PY'
-          import collections, os, sys, zipfile
-          path = sys.argv[1]
-          size = os.path.getsize(path) / 1e6
+          buzz=$(ls "$RUNNER_TEMP"/OpenHoop-Buzz-android*.apk)
+          python3 - "$apk" "$buzz" "$RUNNER_TEMP/pr-android/apk-size.json" <<'PY'
+          import collections, json, os, sys, zipfile
+          path, buzz_path, json_out = sys.argv[1], sys.argv[2], sys.argv[3]
+          size_bytes = os.path.getsize(path)
+          buzz_bytes = os.path.getsize(buzz_path) if os.path.exists(buzz_path) else 0
+          size = size_bytes / 1e6
           entries = zipfile.ZipFile(path).infolist()
           abis = collections.Counter()
           for e in entries:
               parts = e.filename.split('/')
               if parts[0] == 'lib' and len(parts) > 2:
                   abis[parts[1]] += e.compress_size
+          largest = sorted(entries, key=lambda e: e.compress_size, reverse=True)[:12]
           lines = [f'### APK size: {size:.1f} MB', '', '| Part | MB |', '| --- | ---: |']
           lines += [f'| native libs {abi} | {b / 1e6:.1f} |' for abi, b in sorted(abis.items())]
           lines += ['', '| Largest entries | MB |', '| --- | ---: |']
-          for e in sorted(entries, key=lambda e: e.compress_size, reverse=True)[:12]:
+          for e in largest:
               lines.append(f'| `{e.filename}` | {e.compress_size / 1e6:.2f} |')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write('\n'.join(lines) + '\n')
           limit = float(os.environ['APK_WARN_MB'])
+          os.makedirs(os.path.dirname(json_out), exist_ok=True)
+          with open(json_out, 'w', encoding='utf-8') as f:
+              json.dump({
+                  'mainBytes': size_bytes,
+                  'mainSizeMb': round(size, 2),
+                  'buzzBytes': buzz_bytes,
+                  'buzzSizeMb': round(buzz_bytes / 1e6, 2),
+                  'warnMb': limit,
+                  'abis': dict(sorted(abis.items())),
+                  'largestEntries': [{'name': e.filename, 'bytes': e.compress_size} for e in largest],
+              }, f, indent=2)
           if size > limit:
               print(f'::warning::The APK is {size:.1f} MB, above {limit:.0f} MB. See the job summary for what grew.')
           PY
@@ -238,6 +273,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Launch on an emulator and check the app stays up
+        id: emulator
         if: needs.plan.outputs.emulator == 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -253,6 +289,31 @@ jobs:
           name: android-emulator-check
           path: ${{ runner.temp }}/android-smoke
           if-no-files-found: ignore
+      - name: Bundle Android diagnostics for PR artifact
+        if: always() && github.event_name == 'pull_request'
+        env:
+          EMULATOR_OUTCOME: ${{ steps.emulator.outcome }}
+        run: |
+          out="$RUNNER_TEMP/pr-android"
+          mkdir -p "$out/junit"
+          cp android/phone-buzz/build/test-results/testDebugUnitTest/*.xml "$out/junit/" 2>/dev/null || true
+          cp buzz-addon/build/test-results/testDebugUnitTest/*.xml "$out/junit/" 2>/dev/null || true
+          [ -f "$RUNNER_TEMP/android-smoke/android-emulator.png" ] && cp "$RUNNER_TEMP/android-smoke/android-emulator.png" "$out/"
+          [ -f "$RUNNER_TEMP/android-smoke/logcat.txt" ] && cp "$RUNNER_TEMP/android-smoke/logcat.txt" "$out/"
+          [ -f "$RUNNER_TEMP/android-smoke/logcat-crash.txt" ] && cp "$RUNNER_TEMP/android-smoke/logcat-crash.txt" "$out/"
+          if [ -n "$EMULATOR_OUTCOME" ] && [ "$EMULATOR_OUTCOME" != skipped ]; then
+            passed=false
+            [ "$EMULATOR_OUTCOME" = success ] && passed=true
+            printf '{"passed":%s,"outcome":"%s"}\n' "$passed" "$EMULATOR_OUTCOME" > "$out/emulator-status.json"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: pr-report-android
+          path: ${{ runner.temp }}/pr-android
+          if-no-files-found: ignore
+          retention-days: 2
 
   sign-android:
     name: Sign Android APKs
@@ -401,3 +462,65 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/OpenHoop-android.apk dist/OpenHoop-Buzz-android.apk dist/OpenHoop-ios-unsigned.ipa dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "OpenHoop $GITHUB_REF_NAME" "${channel[@]}" \
             --notes-file "$RUNNER_TEMP/notes.md"
+
+  pr-artifacts:
+    name: Publish Android & iOS PR artifacts
+    if: always() && github.event_name == 'pull_request' && needs.plan.outputs.run == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [plan, android, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/pr-artifacts/
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install gh-pr-artifact extension and Pillow for contact sheets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-pr-artifact --pin v0.5.1
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet pillow || true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: pr-report-android
+          path: ${{ runner.temp }}/artifacts/android
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: ios-*
+          path: ${{ runner.temp }}/artifacts/ios
+      - name: Publish Android, iOS widget, and iOS simulator PR artifacts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' > "$RUNNER_TEMP/changed-files.txt" || true
+          if [ -d "$RUNNER_TEMP/artifacts/android" ] && [ -n "$(ls -A "$RUNNER_TEMP/artifacts/android")" ]; then
+            node scripts/pr-artifacts/cli.mjs android \
+              --report-dir "$RUNNER_TEMP/artifacts/android" \
+              --out "$RUNNER_TEMP/out-android" || true
+          fi
+          if [ -d "$RUNNER_TEMP/artifacts/ios/ios-widgets" ]; then
+            node scripts/pr-artifacts/cli.mjs ios-widgets \
+              --widgets-dir "$RUNNER_TEMP/artifacts/ios/ios-widgets" \
+              --out "$RUNNER_TEMP/out-ios-widgets" || true
+          fi
+          if [ -d "$RUNNER_TEMP/artifacts/ios" ]; then
+            node scripts/pr-artifacts/cli.mjs ios-simulator \
+              --suites-dir "$RUNNER_TEMP/artifacts/ios" \
+              --changed-files "$RUNNER_TEMP/changed-files.txt" \
+              --out "$RUNNER_TEMP/out-ios-sim" || true
+          fi

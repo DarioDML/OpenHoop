@@ -16,7 +16,8 @@
     "bench": "vitest bench --run --reporter=verbose",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
-    "openhoop": "tsx apps/cli/src/main.ts"
+    "openhoop": "tsx apps/cli/src/main.ts",
+    "pr-artifact": "node scripts/pr-artifacts/cli.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

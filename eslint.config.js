@@ -33,8 +33,8 @@ const mobileCommonJs = {
 };
 
 const nodeScripts = {
-  files: ['apps/mobile/e2e/**/*.mjs'],
-  languageOptions: { globals: { process: 'readonly', console: 'readonly', Buffer: 'readonly' } },
+  files: ['apps/mobile/e2e/**/*.mjs', 'scripts/**/*.mjs'],
+  languageOptions: { globals: { process: 'readonly', console: 'readonly', Buffer: 'readonly', fetch: 'readonly', Response: 'readonly', URL: 'readonly' } },
 };
 
 export default tseslint.config(
