@@ -1,0 +1,260 @@
+name: Perf Audit Harness
+
+on:
+  push:
+    branches: ['perf/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 1. Full CI verification (lint, typecheck, package tests, mobile typecheck, mobile tests, bundle size)
+  ci-verify:
+    name: CI verify + bundle size
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Mobile install, typecheck, tests and bundle size
+        working-directory: apps/mobile
+        run: |
+          npm ci
+          npx expo customize tsconfig.json
+          npx tsc --noEmit
+          npx jest
+          npx expo export --platform android --output-dir "$RUNNER_TEMP/export-android"
+          node -e '
+            const fs = require("node:fs"), path = require("node:path");
+            const dir = process.env.RUNNER_TEMP + "/export-android";
+            let total = 0, hbc = 0;
+            const files = [];
+            function walk(d) {
+              for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+                const p = path.join(d, e.name);
+                if (e.isDirectory()) walk(p);
+                else {
+                  const s = fs.statSync(p).size;
+                  total += s;
+                  if (e.name.endsWith(".hbc") || e.name.endsWith(".js")) hbc += s;
+                  files.push({ file: path.relative(dir, p), bytes: s });
+                }
+              }
+            }
+            walk(dir);
+            fs.mkdirSync(process.env.RUNNER_TEMP + "/perf-out", { recursive: true });
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/perf-out/bundle-size.json", JSON.stringify({ totalBytes: total, jsBundleBytes: hbc, topFiles: files.sort((a,b)=>b.bytes-a.bytes).slice(0,15) }, null, 2));
+            console.log("Android bundle bytes:", hbc, "total export bytes:", total);
+          '
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-bundle-size
+          path: ${{ runner.temp }}/perf-out/bundle-size.json
+
+  # 2. Packages benchmark (JIT + --jitless + CPU profile + BEFORE-vs-BEFORE noise + Golden Master identity)
+  packages-bench:
+    name: Packages bench (JIT + jitless + identity)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Generate fixed seeded SQLite fixtures (1d, 20d, 365d) and BLE streams
+        run: npx tsx scripts/perf/seed-fixtures.ts --out-dir "$RUNNER_TEMP/fixtures" --days 1,20,365
+      - name: Run Golden Master bit-exact identity suite
+        run: |
+          mkdir -p "$RUNNER_TEMP/perf-out"
+          if [ -f perf/golden-identity-before.json ]; then
+            npx tsx scripts/perf/identity-check.ts --verify perf/golden-identity-before.json --write "$RUNNER_TEMP/perf-out/golden-identity-after.json"
+          else
+            npx tsx scripts/perf/identity-check.ts --write "$RUNNER_TEMP/perf-out/golden-identity-before.json" --write-backup "$RUNNER_TEMP/perf-out/backup-before.sqlite"
+          fi
+      - name: Run existing vitest bench
+        run: npm run bench | tee "$RUNNER_TEMP/perf-out/vitest-bench.txt"
+      - name: Run full package benchmark suite (Node 24 JIT + CPU profile)
+        run: |
+          npx tsx scripts/perf/bench-suite.ts \
+            --fixtures "$RUNNER_TEMP/fixtures" \
+            --mode baseline \
+            --label run-a \
+            --profile true \
+            --out "$RUNNER_TEMP/perf-out/bench-jit-a.json" \
+            --profile-out "$RUNNER_TEMP/perf-out/cpu-profiles.json"
+      - name: Run second identical JIT pass for BEFORE-vs-BEFORE noise band
+        run: |
+          npx tsx scripts/perf/bench-suite.ts \
+            --fixtures "$RUNNER_TEMP/fixtures" \
+            --mode noise \
+            --label run-b \
+            --out "$RUNNER_TEMP/perf-out/bench-jit-b.json"
+          node scripts/perf/bootstrap-stats.mjs compare-suite \
+            --before "$RUNNER_TEMP/perf-out/bench-jit-a.json" \
+            --after "$RUNNER_TEMP/perf-out/bench-jit-b.json" \
+            --out "$RUNNER_TEMP/perf-out/noise-jit.json"
+      - name: Run heavy package benchmarks under node --jitless (Hermes proxy)
+        run: |
+          node --jitless --import tsx scripts/perf/bench-suite.ts \
+            --fixtures "$RUNNER_TEMP/fixtures" \
+            --jitless true \
+            --label jitless \
+            --out "$RUNNER_TEMP/perf-out/bench-jitless.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-packages-results
+          path: ${{ runner.temp }}/perf-out
+
+  # 3. Mobile Jest deterministic render-count & SQL query-count benchmark
+  mobile-jest-bench:
+    name: Mobile render & SQL query bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: Run mobile perf Jest suite
+        working-directory: apps/mobile
+        env:
+          MOBILE_BENCH_OUT: ${{ runner.temp }}/perf-out/mobile-jest-bench.json
+        run: |
+          npm ci
+          npx jest --config scripts/perf/jest.perf.config.js --runInBand
+          cat "$MOBILE_BENCH_OUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-mobile-jest-results
+          path: ${{ runner.temp }}/perf-out
+
+  # 4. Android release APK (side-by-side app.openhoop.mobile.perf) + KVM emulator flows
+  android-emulator-bench:
+    name: Android release APK + KVM emulator perf
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: npm ci --ignore-scripts
+      - name: Prebuild Android and configure side-by-side app.openhoop.mobile.perf
+        working-directory: apps/mobile
+        run: |
+          npm ci
+          npx expo prebuild --platform android --clean --no-install
+          node -e '
+            const fs = require("node:fs");
+            const gradle = "android/app/build.gradle";
+            let g = fs.readFileSync(gradle, "utf8");
+            g = g.replace(/applicationId\s+[\x27"]app\.openhoop\.mobile[\x27"]/, "applicationId \"app.openhoop.mobile\"\n        applicationIdSuffix \".perf\"");
+            fs.writeFileSync(gradle, g);
+            const manifest = "android/app/src/main/AndroidManifest.xml";
+            let m = fs.readFileSync(manifest, "utf8");
+            m = m.replace(/android:scheme="openhoop"/g, "android:scheme=\"openhoop-perf\"");
+            fs.writeFileSync(manifest, m);
+          '
+      - name: Build release x86_64 APK (20-day demo history)
+        working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_DEMO_HISTORY_DAYS: '20'
+        run: ./gradlew assembleRelease --build-cache "-PreactNativeArchitectures=x86_64"
+      - name: Collect APK and size breakdown
+        working-directory: apps/mobile
+        run: |
+          mkdir -p "$RUNNER_TEMP/perf-apk" "$RUNNER_TEMP/perf-android"
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk"
+          python3 - "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk" "$RUNNER_TEMP/perf-android/apk-size.json" <<'PY'
+          import collections, json, os, sys, zipfile
+          path, out = sys.argv[1], sys.argv[2]
+          size = os.path.getsize(path)
+          entries = zipfile.ZipFile(path).infolist()
+          abis = collections.Counter()
+          for e in entries:
+              parts = e.filename.split('/')
+              if parts[0] == 'lib' and len(parts) > 2:
+                  abis[parts[1]] += e.compress_size
+          top = [{"file": e.filename, "compressedBytes": e.compress_size, "uncompressedBytes": e.file_size} for e in sorted(entries, key=lambda e: e.compress_size, reverse=True)[:15]]
+          with open(out, 'w') as f:
+              json.dump({"apkBytes": size, "nativeLibs": dict(abis), "topEntries": top}, f, indent=2)
+          print(f"APK size: {size / 1e6:.2f} MB")
+          PY
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run BEFORE-vs-BEFORE Android emulator flows on KVM
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+            adb shell getprop ro.product.model > "$RUNNER_TEMP/perf-android/device-info.txt"
+            adb shell getprop ro.build.version.release >> "$RUNNER_TEMP/perf-android/device-info.txt"
+            node apps/mobile/scripts/perf/abba-bench.mjs \
+              --apk-a "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk" \
+              --apk-b "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk" \
+              --label-a BEFORE-A --label-b BEFORE-B \
+              --runs 6 --warmup 1 \
+              --flows cold,resume,tab-switches,scroll-today,open-heart-rate,open-sleep-ranges,open-training-trends,open-looking-back,live-workout-20s,idle-today-20s \
+              --out-dir "$RUNNER_TEMP/perf-android/abba"
+            adb exec-out screencap -p > "$RUNNER_TEMP/perf-android/today-after.png" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-android-apk
+          path: ${{ runner.temp }}/perf-apk/OpenHoop-perf-x86_64.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-android-results
+          path: ${{ runner.temp }}/perf-android
