@@ -326,7 +326,8 @@ export function auditArchitecture(repoRoot, changedFiles = []) {
   }
   if (appVersion && existsSync(changelogPath)) {
     const cl = readFileSync(changelogPath, 'utf8');
-    changelogHasVersion = new RegExp(`^##\\s+\\[?v?${appVersion.replace(/\./g, '\\.')}\\]?\\b`, 'm').test(cl);
+    const escapedVersion = appVersion.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    changelogHasVersion = new RegExp(`^##\\s+\\[?v?${escapedVersion}\\]?\\b`, 'm').test(cl);
   }
 
   const migrationTouched = changedFiles.some((f) => f === 'packages/core/src/store/migrations.ts');

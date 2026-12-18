@@ -251,7 +251,7 @@ jobs:
           out="$RUNNER_TEMP/pr-scope"
           mkdir -p "$out"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
-            --jq '[.[][] | {filename, status, additions, deletions}]' > "$out/changed-files.json"
+            | jq '[.[][] | {filename, status, additions, deletions}]' > "$out/changed-files.json"
           jq -r '.[].filename' "$out/changed-files.json" > "$out/changed-files.txt"
           node scripts/pr-artifacts/project-audit.mjs \
             --files-json "$out/changed-files.json" \

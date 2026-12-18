@@ -30,8 +30,8 @@ jobs:
           HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
         run: |
           set -euo pipefail
-          pr=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
-            --jq "[.[] | select(.head.sha == \"$HEAD_SHA\" and .head.repo.full_name == \"$HEAD_REPO\")][0]" || echo "")
+          pr=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            | jq --arg sha "$HEAD_SHA" --arg repo "$HEAD_REPO" '[.[][] | select(.head.sha == $sha and .head.repo.full_name == $repo)][0]' || echo "")
           num=$(printf '%s' "$pr" | jq -r '.number // empty')
           base_sha=$(printf '%s' "$pr" | jq -r '.base.sha // empty')
           if [ -z "$num" ]; then
