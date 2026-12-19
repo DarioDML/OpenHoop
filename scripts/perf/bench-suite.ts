@@ -756,7 +756,7 @@ async function benchExportsAndBackup(meta: FixtureMeta, workDir: string, jitless
 
         const dstD = openNodeDriver(dst);
         await attachBackup(dstD, 'bkp', info.path, '');
-        await copyBackup(dstD, 'bkp', contents.schemaVersion);
+        await copyBackup(dstD, 'bkp', contents.version);
         await dstD.close();
       },
       async ({ dst }) => {

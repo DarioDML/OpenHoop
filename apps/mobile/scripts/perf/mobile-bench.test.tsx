@@ -74,12 +74,12 @@ function wrapCountingDriver(inner: SqlDriver): { driver: SqlDriver; stats: Query
       stats.total += 1;
       return ex.exec(sql);
     },
-    run: async (sql: string, params?: readonly SqlValue[]) => {
+    run: async (sql: string, params?: SqlValue[]) => {
       stats.run += 1;
       stats.total += 1;
       return ex.run(sql, params);
     },
-    all: async <T = Record<string, SqlValue>>(sql: string, params?: readonly SqlValue[]) => {
+    all: async <T extends Record<string, SqlValue> = Record<string, SqlValue>>(sql: string, params?: SqlValue[]) => {
       stats.all += 1;
       stats.total += 1;
       return ex.all<T>(sql, params);

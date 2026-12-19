@@ -293,7 +293,7 @@ async function runBackupRestoreCheck(backupFixturePath?: string): Promise<Record
 
     const dstDriver = openNodeDriver(dstPath);
     await attachBackup(dstDriver, 'bkp', srcPath, '');
-    await copyBackup(dstDriver, 'bkp', inspected.schemaVersion);
+    await copyBackup(dstDriver, 'bkp', inspected.version);
     const dstStore = await openStore(dstDriver);
     const dstHashes = await dumpTableHashes(dstStore);
     await dstDriver.close();
@@ -304,7 +304,7 @@ async function runBackupRestoreCheck(backupFixturePath?: string): Promise<Record
       }
     }
     return {
-      schemaVersion: inspected.schemaVersion,
+      schemaVersion: inspected.version,
       tables: srcHashes,
       daysExportSha256: sha256Text(daysExport),
       dailyMetricsJsonSha256: sha256Text(jsonExportSamples),
@@ -513,11 +513,11 @@ export async function collectIdentityReport(opts: { writeBackupFixture?: string;
 
       const dstDriver = openNodeDriver(join(tmpDir, 'restored.sqlite'));
       await attachBackup(dstDriver, 'oldbkp', opts.verifyBackupFixture, '');
-      await copyBackup(dstDriver, 'oldbkp', inspected.schemaVersion);
+      await copyBackup(dstDriver, 'oldbkp', inspected.version);
       const dstStore = await openStore(dstDriver);
       const restoredHashes = await dumpTableHashes(dstStore);
       await dstDriver.close();
-      report.oldBackupRestore = { schemaVersion: inspected.schemaVersion, tables: restoredHashes };
+      report.oldBackupRestore = { schemaVersion: inspected.version, tables: restoredHashes };
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
