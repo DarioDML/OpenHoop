@@ -287,12 +287,12 @@ async function runBackupRestoreCheck(backupFixturePath?: string): Promise<Record
     }
 
     const inspectDriver = openNodeDriver(':memory:');
-    await attachBackup(inspectDriver, srcPath, 'bkp', null);
+    await attachBackup(inspectDriver, 'bkp', srcPath, '');
     const inspected = await inspectBackup(inspectDriver, 'bkp');
     await inspectDriver.close();
 
     const dstDriver = openNodeDriver(dstPath);
-    await attachBackup(dstDriver, srcPath, 'bkp', null);
+    await attachBackup(dstDriver, 'bkp', srcPath, '');
     await copyBackup(dstDriver, 'bkp', inspected.schemaVersion);
     const dstStore = await openStore(dstDriver);
     const dstHashes = await dumpTableHashes(dstStore);
@@ -507,12 +507,12 @@ export async function collectIdentityReport(opts: { writeBackupFixture?: string;
     mkdirSync(tmpDir, { recursive: true });
     try {
       const inspectDriver = openNodeDriver(':memory:');
-      await attachBackup(inspectDriver, opts.verifyBackupFixture, 'oldbkp', null);
+      await attachBackup(inspectDriver, 'oldbkp', opts.verifyBackupFixture, '');
       const inspected = await inspectBackup(inspectDriver, 'oldbkp');
       await inspectDriver.close();
 
       const dstDriver = openNodeDriver(join(tmpDir, 'restored.sqlite'));
-      await attachBackup(dstDriver, opts.verifyBackupFixture, 'oldbkp', null);
+      await attachBackup(dstDriver, 'oldbkp', opts.verifyBackupFixture, '');
       await copyBackup(dstDriver, 'oldbkp', inspected.schemaVersion);
       const dstStore = await openStore(dstDriver);
       const restoredHashes = await dumpTableHashes(dstStore);

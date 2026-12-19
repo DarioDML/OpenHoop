@@ -1,16 +1,17 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { SqlDriver, SqlExecutor, SqlValue } from '@openhoop/core';
+import type { SqlDriver, SqlValue } from '@openhoop/core';
 import { bindActivityStore, openStore, recomputeDays, saveRoute } from '@openhoop/core';
+import { DAY_RECORD_VERSION, SAMPLE_DECODER_VERSION } from '@openhoop/core/versions';
 import { openNodeDriver } from '@openhoop/core/node';
 import { historySample, simulateSecond } from '@openhoop/sim';
-import { DAY_RECORD_VERSION, SAMPLE_DECODER_VERSION } from '@openhoop/core/versions';
 import { act, render } from '@testing-library/react-native';
 import React, { useSyncExternalStore } from 'react';
 
 import { AppController } from '@/data/controller';
 import { AppDataContext, LiveDataContext, useAppData, useLive } from '@/data/context';
 import { loadLookBackInput } from '@/data/lookBack/loader';
+import { SETTING_KEYS } from '@/data/settingsCodec';
 import type { SmartWakeScheduler } from '@/lib/smartWakeNative';
 import StrengthLiveScreen from '@/app/strength/live';
 import { fixtureStrengthActions, withAppData } from '../../__tests__/support/appData';
@@ -67,7 +68,7 @@ function wrapCountingDriver(inner: SqlDriver): { driver: SqlDriver; stats: Query
       this.total = 0;
     },
   };
-  const wrapExec = (ex: SqlExecutor): SqlExecutor => ({
+  const wrapExec = (ex: Pick<SqlDriver, 'exec' | 'run' | 'all'>): Pick<SqlDriver, 'exec' | 'run' | 'all'> => ({
     exec: async (sql: string) => {
       stats.exec += 1;
       stats.total += 1;
@@ -86,9 +87,9 @@ function wrapCountingDriver(inner: SqlDriver): { driver: SqlDriver; stats: Query
   });
   const driver: SqlDriver = {
     ...wrapExec(inner),
-    transaction: async <T,>(fn: (tx: SqlExecutor) => Promise<T>) => {
+    transaction: async <T,>(fn: (tx: SqlDriver) => Promise<T>) => {
       stats.transactions += 1;
-      return inner.transaction((tx) => fn(wrapExec(tx)));
+      return inner.transaction((tx) => fn({ ...wrapExec(tx), transaction: tx.transaction, close: tx.close }));
     },
     close: () => inner.close(),
   };
@@ -178,7 +179,7 @@ async function buildMemoryDbWithDays(days: number): Promise<{ driver: SqlDriver;
       );
     }
   }
-  await store.setSetting('settings.dataSource', 'band');
+  await store.setSetting(SETTING_KEYS.dataSource, 'band');
   await store.setSetting('samples.decoderVersion', String(SAMPLE_DECODER_VERSION));
   await store.setSetting('days.recordVersion', String(DAY_RECORD_VERSION));
   stats.reset();
@@ -246,8 +247,8 @@ describe('OpenHoop mobile deterministic perf measurements', () => {
           {
             days: snap.days,
             activities: activities.map((a, idx) => ({ ...a, updatedAt: a.updatedAt + days * 1000 + idx })),
-            strength: snap.strength,
-            vendor: snap.vendor,
+            strength: snap.strength.sessions,
+            vendor: { cycles: [], sleeps: [], workouts: [], journal: [] },
             hcSteps: [],
           },
           async (id) => {
@@ -332,22 +333,23 @@ describe('OpenHoop mobile deterministic perf measurements', () => {
         {
           strengthActions: fixtureStrengthActions(),
           strength: {
-            exercises: [],
+            customExercises: [],
             templates: [],
-            sessions: [],
-            active: {
-              id: 1,
-              templateId: null,
-              name: 'Push',
-              day: '2026-12-18',
-              startedAt: Math.floor(Date.now() / 1000) - 120,
-              endedAt: null,
-              sessionRpe: null,
-              motionCursor: null,
-              tombstones: [],
-              exercises: [{ id: 1, sessionId: 1, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 80 }],
-              sets: [],
-            },
+            sessions: [
+              {
+                id: 1,
+                templateId: null,
+                name: 'Push',
+                day: '2026-12-18',
+                startedAt: Math.floor(Date.now() / 1000) - 120,
+                endedAt: null,
+                sessionRpe: null,
+                motionCursor: null,
+                tombstones: [],
+                exercises: [{ id: 1, sessionId: 1, position: 0, exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest', sets: 3, reps: 8, weightKg: 80 }],
+                sets: [],
+              },
+            ],
           },
         },
       );

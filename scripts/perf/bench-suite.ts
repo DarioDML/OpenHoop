@@ -750,12 +750,12 @@ async function benchExportsAndBackup(meta: FixtureMeta, workDir: string, jitless
       async () => ({ dst: join(workDir, `restore-${label}-${Date.now()}-${Math.random().toString(36).slice(2)}.sqlite`) }),
       async ({ dst }) => {
         const inspectD = openNodeDriver(':memory:');
-        await attachBackup(inspectD, info.path, 'bkp', null);
+        await attachBackup(inspectD, 'bkp', info.path, '');
         const contents = await inspectBackup(inspectD, 'bkp');
         await inspectD.close();
 
         const dstD = openNodeDriver(dst);
-        await attachBackup(dstD, info.path, 'bkp', null);
+        await attachBackup(dstD, 'bkp', info.path, '');
         await copyBackup(dstD, 'bkp', contents.schemaVersion);
         await dstD.close();
       },
