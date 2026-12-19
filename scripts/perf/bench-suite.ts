@@ -48,7 +48,7 @@ import {
   fromHex,
   wrapFrame,
 } from '@openhoop/protocol';
-import { SimBand, seedHistory } from '@openhoop/sim';
+import { SimBand, seedHistory, simulateSecond } from '@openhoop/sim';
 import { deflateSync, zipSync } from 'fflate';
 import { PERF_DEVICE, PERF_END_S, PERF_PROFILE, PERF_SEED, PERF_TZ_OFFSET_S } from './seed-fixtures';
 import type { FixtureMeta } from './seed-fixtures';
@@ -135,6 +135,36 @@ async function timeRuns(
     const t0 = performance.now();
     await fn();
     samples.push(performance.now() - t0);
+  }
+  const heapAfter = process.memoryUsage().heapUsed;
+  return { samples, heapDeltaKb: (heapAfter - heapBefore) / 1024 };
+}
+
+async function timeRunsWithSetup<T>(
+  setup: () => Promise<T>,
+  fn: (ctx: T) => Promise<void> | void,
+  teardown: (ctx: T) => Promise<void>,
+  { runs, warmup }: { runs: number; warmup: number },
+): Promise<{ samples: number[]; heapDeltaKb: number }> {
+  for (let w = 0; w < warmup; w++) {
+    const ctx = await setup();
+    try {
+      await fn(ctx);
+    } finally {
+      await teardown(ctx);
+    }
+  }
+  const heapBefore = process.memoryUsage().heapUsed;
+  const samples: number[] = [];
+  for (let i = 0; i < runs; i++) {
+    const ctx = await setup();
+    try {
+      const t0 = performance.now();
+      await fn(ctx);
+      samples.push(performance.now() - t0);
+    } finally {
+      await teardown(ctx);
+    }
   }
   const heapAfter = process.memoryUsage().heapUsed;
   return { samples, heapDeltaKb: (heapAfter - heapBefore) / 1024 };
@@ -406,14 +436,19 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
     const sample24h = await sRead.samplesBetween(db1d.deviceId, db1d.firstT, db1d.firstT + DAY_S);
     await dRead.close();
 
-    const rIns = await timeRuns(
+    const rIns = await timeRunsWithSetup(
       async () => {
         const tmpDb = join(workDir, `bulk-${Date.now()}-${Math.random().toString(36).slice(2)}.sqlite`);
         const d = openNodeDriver(tmpDb);
         const s = await openStore(d);
         const dev = await s.upsertDevice(PERF_DEVICE);
         const rows = sample24h.map((r) => ({ ...r, deviceId: dev.id }));
+        return { tmpDb, d, s, rows };
+      },
+      async ({ s, rows }) => {
         await s.insertSamples(rows);
+      },
+      async ({ tmpDb, d }) => {
         await d.close();
         removeDb(tmpDb);
       },
@@ -422,9 +457,20 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
     out['ingest.bulk_insert_24h'] = makeEntry(rIns.samples, { historyDays: 1, floor: fsyncFloor, opsPerRun: DAY_S });
   }
 
-  // 5. Sync 1h and 8h via SimBand + syncHistory (file-backed DB with PRAGMA synchronous = FULL)
+  // 5a. Pure simulator physiology generation time (strictly separated from local ingest/compute)
+  const rSim1h = await timeRuns(() => {
+    for (let s = 0; s < 3_600; s++) simulateSecond(PERF_SEED, PERF_END_S - 3_600 + s);
+  }, { runs: 20, warmup: 2 });
+  out['sim.physiology_only_1h'] = makeEntry(rSim1h.samples, { historyDays: 1, opsPerRun: 3_600 });
+
+  const rSim8h = await timeRuns(() => {
+    for (let s = 0; s < 28_800; s++) simulateSecond(PERF_SEED, PERF_END_S - 28_800 + s);
+  }, { runs: jitless ? 5 : 10, warmup: 1 });
+  out['sim.physiology_only_8h'] = makeEntry(rSim8h.samples, { historyDays: 1, opsPerRun: 28_800 });
+
+  // 5b. Sync 1h and 8h via SimBand + syncHistory (file-backed DB with PRAGMA synchronous = FULL)
   const syncRuns = jitless ? 5 : 10;
-  const rSync1h = await timeRuns(
+  const rSync1h = await timeRunsWithSetup(
     async () => {
       const tmpDb = join(workDir, `sync1h-${Date.now()}-${Math.random().toString(36).slice(2)}.sqlite`);
       const d = openNodeDriver(tmpDb);
@@ -435,7 +481,12 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
       await band.bond();
       const session = new Session(band);
       await session.open();
+      return { tmpDb, d, s, dev, band, session };
+    },
+    async ({ s, dev, session }) => {
       await syncHistory(session, s, { deviceId: dev.id });
+    },
+    async ({ tmpDb, d, band, session }) => {
       await session.close();
       await band.disconnect();
       await d.close();
@@ -443,10 +494,14 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
     },
     { runs: syncRuns, warmup: 1 },
   );
-  out['sync.1h_transfer_and_commit'] = makeEntry(rSync1h.samples, { historyDays: 1, opsPerRun: 3_600 });
+  out['sync.1h_transfer_and_commit'] = makeEntry(rSync1h.samples, {
+    historyDays: 1,
+    opsPerRun: 3_600,
+    extra: { simPhysiologyOnlyP50Ms: out['sim.physiology_only_1h']?.p50 ?? 0 },
+  });
 
   if (!jitless) {
-    const rSync8h = await timeRuns(
+    const rSync8h = await timeRunsWithSetup(
       async () => {
         const tmpDb = join(workDir, `sync8h-${Date.now()}-${Math.random().toString(36).slice(2)}.sqlite`);
         const d = openNodeDriver(tmpDb);
@@ -457,7 +512,12 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
         await band.bond();
         const session = new Session(band);
         await session.open();
+        return { tmpDb, d, s, dev, band, session };
+      },
+      async ({ s, dev, session }) => {
         await syncHistory(session, s, { deviceId: dev.id });
+      },
+      async ({ tmpDb, d, band, session }) => {
         await session.close();
         await band.disconnect();
         await d.close();
@@ -465,7 +525,11 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
       },
       { runs: 5, warmup: 1 },
     );
-    out['sync.8h_transfer_and_commit'] = makeEntry(rSync8h.samples, { historyDays: 1, opsPerRun: 28_800 });
+    out['sync.8h_transfer_and_commit'] = makeEntry(rSync8h.samples, {
+      historyDays: 1,
+      opsPerRun: 28_800,
+      extra: { simPhysiologyOnlyP50Ms: out['sim.physiology_only_8h']?.p50 ?? 0 },
+    });
 
     // 6. First load of 20 days (seedHistory backlog + 1h sync + recomputeDays)
     const firstLoadSeedMs: number[] = [];
@@ -517,28 +581,31 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
 async function benchRecompute(meta: FixtureMeta, workDir: string, jitless: boolean): Promise<Record<string, MetricEntry>> {
   const out: Record<string, MetricEntry> = {};
 
-  // Recompute 1 newest day on 1d, 20d, and 365d DBs (each run on a fresh copy of the fixed DB)
+  // Recompute 1 newest day on 1d, 20d, and 365d DBs (DB copied & opened OUTSIDE timer)
   for (const [label, info] of Object.entries(meta.databases)) {
     const runs = jitless ? (info.days >= 365 ? 5 : 8) : info.days >= 365 ? 10 : 20;
     const warmup = info.days >= 365 ? 1 : 2;
-    const res = await timeRuns(
-      async () => {
-        const tmp = copyDbToTmp(info.path, workDir, `rec1-${label}`);
-        const d = openNodeDriver(tmp);
-        const s = await openStore(d);
-        await recomputeDays(s, {
-          deviceId: info.deviceId,
-          from: info.lastT - DAY_S + 1,
-          to: info.lastT + 1,
-          profile: PERF_PROFILE,
-          tzOffsetS: PERF_TZ_OFFSET_S,
-        });
-        await d.close();
-        removeDb(tmp);
-      },
-      { runs, warmup },
-    );
-    out[`recompute.1d_on_${label}_db`] = makeEntry(res.samples, { historyDays: info.days, heapDeltaKb: res.heapDeltaKb });
+    const tmp = copyDbToTmp(info.path, workDir, `rec1-${label}`);
+    const d = openNodeDriver(tmp);
+    const s = await openStore(d);
+    try {
+      const res = await timeRuns(
+        async () => {
+          await recomputeDays(s, {
+            deviceId: info.deviceId,
+            from: info.lastT - DAY_S + 1,
+            to: info.lastT + 1,
+            profile: PERF_PROFILE,
+            tzOffsetS: PERF_TZ_OFFSET_S,
+          });
+        },
+        { runs, warmup },
+      );
+      out[`recompute.1d_on_${label}_db`] = makeEntry(res.samples, { historyDays: info.days, heapDeltaKb: res.heapDeltaKb });
+    } finally {
+      await d.close();
+      removeDb(tmp);
+    }
   }
 
   // Incremental 3d window (matches mobile INCREMENTAL_RECOMPUTE_BACK_S = 2d) on 20d and 365d
@@ -547,24 +614,27 @@ async function benchRecompute(meta: FixtureMeta, workDir: string, jitless: boole
     if (!info) continue;
     if (jitless && info.days >= 365) continue;
     const runs = jitless ? 5 : 10;
-    const res = await timeRuns(
-      async () => {
-        const tmp = copyDbToTmp(info.path, workDir, `rec3-${label}`);
-        const d = openNodeDriver(tmp);
-        const s = await openStore(d);
-        await recomputeDays(s, {
-          deviceId: info.deviceId,
-          from: info.lastT - 2 * DAY_S,
-          to: info.lastT + 1,
-          profile: PERF_PROFILE,
-          tzOffsetS: PERF_TZ_OFFSET_S,
-        });
-        await d.close();
-        removeDb(tmp);
-      },
-      { runs, warmup: 1 },
-    );
-    out[`recompute.incremental_3d_on_${label}_db`] = makeEntry(res.samples, { historyDays: info.days, heapDeltaKb: res.heapDeltaKb });
+    const tmp = copyDbToTmp(info.path, workDir, `rec3-${label}`);
+    const d = openNodeDriver(tmp);
+    const s = await openStore(d);
+    try {
+      const res = await timeRuns(
+        async () => {
+          await recomputeDays(s, {
+            deviceId: info.deviceId,
+            from: info.lastT - 2 * DAY_S,
+            to: info.lastT + 1,
+            profile: PERF_PROFILE,
+            tzOffsetS: PERF_TZ_OFFSET_S,
+          });
+        },
+        { runs, warmup: 1 },
+      );
+      out[`recompute.incremental_3d_on_${label}_db`] = makeEntry(res.samples, { historyDays: info.days, heapDeltaKb: res.heapDeltaKb });
+    } finally {
+      await d.close();
+      removeDb(tmp);
+    }
   }
 
   // Recompute ALL days: 1d, 20d (JIT + jitless), 365d (JIT, 5 runs)
@@ -573,25 +643,28 @@ async function benchRecompute(meta: FixtureMeta, workDir: string, jitless: boole
     if (!info) continue;
     if (jitless && info.days >= 365) continue;
     const runs = info.days >= 365 ? 5 : info.days >= 20 ? (jitless ? 5 : 8) : jitless ? 10 : 20;
-    const warmup = info.days >= 20 ? 1 : 2;
-    const res = await timeRuns(
-      async () => {
-        const tmp = copyDbToTmp(info.path, workDir, `recall-${label}`);
-        const d = openNodeDriver(tmp);
-        const s = await openStore(d);
-        await recomputeDays(s, {
-          deviceId: info.deviceId,
-          from: info.firstT,
-          to: info.lastT + 1,
-          profile: PERF_PROFILE,
-          tzOffsetS: PERF_TZ_OFFSET_S,
-        });
-        await d.close();
-        removeDb(tmp);
-      },
-      { runs, warmup },
-    );
-    out[`recompute.all_${label}`] = makeEntry(res.samples, { historyDays: info.days, heapDeltaKb: res.heapDeltaKb });
+    const warmup = info.days >= 365 ? 0 : info.days >= 20 ? 1 : 2;
+    const tmp = copyDbToTmp(info.path, workDir, `recall-${label}`);
+    const d = openNodeDriver(tmp);
+    const s = await openStore(d);
+    try {
+      const res = await timeRuns(
+        async () => {
+          await recomputeDays(s, {
+            deviceId: info.deviceId,
+            from: info.firstT,
+            to: info.lastT + 1,
+            profile: PERF_PROFILE,
+            tzOffsetS: PERF_TZ_OFFSET_S,
+          });
+        },
+        { runs, warmup },
+      );
+      out[`recompute.all_${label}`] = makeEntry(res.samples, { historyDays: info.days, heapDeltaKb: res.heapDeltaKb });
+    } finally {
+      await d.close();
+      removeDb(tmp);
+    }
   }
 
   return out;
@@ -672,10 +745,10 @@ async function benchExportsAndBackup(meta: FixtureMeta, workDir: string, jitless
     await driver.close();
 
     // Backup inspect + copyBackup (restore)
-    const bkpRuns = info.days >= 365 ? 5 : info.days >= 20 ? (jitless ? 5 : 8) : 10;
-    const rBkp = await timeRuns(
-      async () => {
-        const dst = join(workDir, `restore-${label}-${Date.now()}-${Math.random().toString(36).slice(2)}.sqlite`);
+    const bkpRuns = info.days >= 365 ? 3 : info.days >= 20 ? (jitless ? 5 : 8) : 10;
+    const rBkp = await timeRunsWithSetup(
+      async () => ({ dst: join(workDir, `restore-${label}-${Date.now()}-${Math.random().toString(36).slice(2)}.sqlite`) }),
+      async ({ dst }) => {
         const inspectD = openNodeDriver(':memory:');
         await attachBackup(inspectD, info.path, 'bkp', null);
         const contents = await inspectBackup(inspectD, 'bkp');
@@ -685,9 +758,11 @@ async function benchExportsAndBackup(meta: FixtureMeta, workDir: string, jitless
         await attachBackup(dstD, info.path, 'bkp', null);
         await copyBackup(dstD, 'bkp', contents.schemaVersion);
         await dstD.close();
+      },
+      async ({ dst }) => {
         removeDb(dst);
       },
-      { runs: bkpRuns, warmup: 1 },
+      { runs: bkpRuns, warmup: info.days >= 365 ? 0 : 1 },
     );
     out[`backup.inspect_and_restore_${label}`] = makeEntry(rBkp.samples, { historyDays: info.days });
   }

@@ -71,7 +71,7 @@ jobs:
   packages-bench:
     name: Packages bench (JIT + jitless + identity)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -235,18 +235,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
-            set -euo pipefail
-            adb wait-for-device
-            adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+            adb wait-for-device && adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
             adb shell getprop ro.product.model > "$RUNNER_TEMP/perf-android/device-info.txt"
             adb shell getprop ro.build.version.release >> "$RUNNER_TEMP/perf-android/device-info.txt"
-            node apps/mobile/scripts/perf/abba-bench.mjs \
-              --apk-a "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk" \
-              --apk-b "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk" \
-              --label-a BEFORE-A --label-b BEFORE-B \
-              --runs 6 --warmup 1 \
-              --flows cold,resume,tab-switches,scroll-today,open-heart-rate,open-sleep-ranges,open-training-trends,open-looking-back,live-workout-20s,idle-today-20s \
-              --out-dir "$RUNNER_TEMP/perf-android/abba"
+            node apps/mobile/scripts/perf/abba-bench.mjs --apk-a "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk" --apk-b "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk" --label-a BEFORE-A --label-b BEFORE-B --runs 6 --warmup 1 --flows cold,resume,tab-switches,scroll-today,open-heart-rate,open-sleep-ranges,open-training-trends,open-looking-back,live-workout-20s,idle-today-20s --out-dir "$RUNNER_TEMP/perf-android/abba"
             adb exec-out screencap -p > "$RUNNER_TEMP/perf-android/today-after.png" || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

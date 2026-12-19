@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console, Atomics, SharedArrayBuffer, Int32Array */
+/* global process, console */
 // apps/mobile/scripts/perf/abba-bench.mjs
 //
 // Alternating A-B-B-A Android emulator runner for OpenHoop (`app.openhoop.mobile.perf`).

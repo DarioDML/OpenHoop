@@ -226,7 +226,9 @@ async function verifyIncrementalEqualsFull(
     const dInc = openNodeDriver(incPath);
     const sInc = await openStore(dInc);
     await recomputeDays(sInc, { deviceId, ...incOpts });
-    const incHashes = await dumpTableHashes(sInc);
+    const incMetrics = await dumpTableHashes(sInc, ['daily_metrics', 'sleep_stages']);
+    const incSleeps = sha256Text(JSON.stringify(await dInc.all('SELECT device_id, day, onset, offset, asleep_s, in_bed_s, nap, source FROM sleeps ORDER BY device_id, day, onset')));
+    const incWorkouts = sha256Text(JSON.stringify(await dInc.all('SELECT device_id, day, start, "end", zone_seconds, avg_hr, max_hr, source, label FROM workouts ORDER BY device_id, day, start')));
     await dInc.close();
 
     const dFull = openNodeDriver(fullPath);
@@ -234,17 +236,25 @@ async function verifyIncrementalEqualsFull(
     // Clear computed outputs before full recompute from scratch
     await dFull.exec('DELETE FROM daily_metrics; DELETE FROM sleeps; DELETE FROM sleep_stages; DELETE FROM workouts;');
     await recomputeDays(sFull, { deviceId, ...fullOpts });
-    const fullHashes = await dumpTableHashes(sFull);
+    const fullMetrics = await dumpTableHashes(sFull, ['daily_metrics', 'sleep_stages']);
+    const fullSleeps = sha256Text(JSON.stringify(await dFull.all('SELECT device_id, day, onset, offset, asleep_s, in_bed_s, nap, source FROM sleeps ORDER BY device_id, day, onset')));
+    const fullWorkouts = sha256Text(JSON.stringify(await dFull.all('SELECT device_id, day, start, "end", zone_seconds, avg_hr, max_hr, source, label FROM workouts ORDER BY device_id, day, start')));
     await dFull.close();
 
-    for (const table of ['daily_metrics', 'sleeps', 'sleep_stages', 'workouts'] as const) {
-      const ih = incHashes[table];
-      const fh = fullHashes[table];
+    for (const table of ['daily_metrics', 'sleep_stages'] as const) {
+      const ih = incMetrics[table];
+      const fh = fullMetrics[table];
       if (!ih || !fh || ih.sha256 !== fh.sha256) {
         throw new Error(`Incremental != full recompute in "${label}" for table ${table}: inc=${ih?.sha256} full=${fh?.sha256}`);
       }
     }
-    return { ok: true, sha256: sha256Text(JSON.stringify(incHashes)) };
+    if (incSleeps !== fullSleeps) {
+      throw new Error(`Incremental != full recompute in "${label}" for table sleeps (excluding autoincrement id): inc=${incSleeps} full=${fullSleeps}`);
+    }
+    if (incWorkouts !== fullWorkouts) {
+      throw new Error(`Incremental != full recompute in "${label}" for table workouts (excluding autoincrement id): inc=${incWorkouts} full=${fullWorkouts}`);
+    }
+    return { ok: true, sha256: sha256Text(JSON.stringify({ ...incMetrics, sleeps: incSleeps, workouts: incWorkouts })) };
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -4,6 +4,7 @@ import type { SqlDriver, SqlExecutor, SqlValue } from '@openhoop/core';
 import { bindActivityStore, openStore, recomputeDays, saveRoute } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import { historySample, simulateSecond } from '@openhoop/sim';
+import { DAY_RECORD_VERSION, SAMPLE_DECODER_VERSION } from '@openhoop/core/versions';
 import { act, render } from '@testing-library/react-native';
 import React, { useSyncExternalStore } from 'react';
 
@@ -177,6 +178,9 @@ async function buildMemoryDbWithDays(days: number): Promise<{ driver: SqlDriver;
       );
     }
   }
+  await store.setSetting('settings.dataSource', 'band');
+  await store.setSetting('samples.decoderVersion', String(SAMPLE_DECODER_VERSION));
+  await store.setSetting('days.recordVersion', String(DAY_RECORD_VERSION));
   stats.reset();
   return { driver, stats, deviceId: device.id };
 }
@@ -235,7 +239,7 @@ describe('OpenHoop mobile deterministic perf measurements', () => {
       if (lastController) {
         const snap = lastController.getSnapshot();
         const actStore = bindActivityStore(driver);
-        const activities = await actStore.listAll(snap.days[0]?.deviceId ?? 1);
+        const activities = await actStore.list(snap.days[0]?.deviceId ?? 1);
         let routeReads = 0;
         const tLb0 = performance.now();
         await loadLookBackInput(
