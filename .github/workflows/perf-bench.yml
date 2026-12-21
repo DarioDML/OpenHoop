@@ -16,6 +16,7 @@ jobs:
   # 1. Full CI verification (lint, typecheck, package tests, mobile typecheck, mobile tests, bundle size)
   ci-verify:
     name: CI verify + bundle size
+    if: "!contains(github.event.head_commit.message, '[build-arm64]')"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -71,6 +72,7 @@ jobs:
   # 2a. Packages 1d + 20d JIT A-B-B-A on SAME VM (origin/master vs HEAD) + Golden Master identity
   packages-bench-1d-20d:
     name: Packages bench 1d/20d JIT (same-VM BEFORE vs AFTER + identity)
+    if: "!contains(github.event.head_commit.message, '[build-arm64]')"
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -119,6 +121,7 @@ jobs:
   # 2b. Packages 1d + 20d --jitless (Hermes proxy) on SAME VM (origin/master vs HEAD)
   packages-bench-jitless:
     name: Packages bench 1d/20d --jitless (same-VM BEFORE vs AFTER)
+    if: "!contains(github.event.head_commit.message, '[build-arm64]')"
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -155,6 +158,7 @@ jobs:
   # 2c. Packages 365d benchmark on SAME VM (origin/master vs HEAD + CPU profile)
   packages-bench-365d:
     name: Packages bench 365d (same-VM BEFORE vs AFTER + profile)
+    if: "!contains(github.event.head_commit.message, '[build-arm64]')"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -191,6 +195,7 @@ jobs:
   # 3. Mobile Jest deterministic render-count & SQL query-count benchmark
   mobile-jest-bench:
     name: Mobile render & SQL query bench
+    if: "!contains(github.event.head_commit.message, '[build-arm64]')"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -319,3 +324,67 @@ jobs:
         with:
           name: perf-android-results
           path: ${{ runner.temp }}/perf-android
+
+  # 5. Side-by-side arm64-v8a release APKs (BEFORE 177515d8 vs AFTER merged master 5c625835) for physical Galaxy S24
+  build-arm64-apks:
+    name: Build arm64-v8a release APK (${{ matrix.label }})
+    if: contains(github.event.head_commit.message, '[build-arm64]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: BEFORE
+            ref: '177515d8'
+          - label: AFTER
+            ref: '5c625835'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: npm ci --ignore-scripts
+      - name: Prebuild Android and configure side-by-side app.openhoop.mobile.perf
+        working-directory: apps/mobile
+        run: |
+          npm ci
+          npx expo prebuild --platform android --clean --no-install
+          node -e '
+            const fs = require("node:fs");
+            const gradle = "android/app/build.gradle";
+            let g = fs.readFileSync(gradle, "utf8");
+            g = g.replace(/applicationId\s+[\x27"]app\.openhoop\.mobile[\x27"]/, "applicationId \"app.openhoop.mobile\"\n        applicationIdSuffix \".perf\"");
+            fs.writeFileSync(gradle, g);
+            const manifest = "android/app/src/main/AndroidManifest.xml";
+            let m = fs.readFileSync(manifest, "utf8");
+            m = m.replace(/android:scheme="openhoop"/g, "android:scheme=\"openhoop-perf\"");
+            fs.writeFileSync(manifest, m);
+          '
+      - name: Build release arm64-v8a APK (20-day demo history)
+        working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_DEMO_HISTORY_DAYS: '20'
+        run: ./gradlew assembleRelease --build-cache "-PreactNativeArchitectures=arm64-v8a"
+      - name: Stage arm64 APK
+        working-directory: apps/mobile
+        run: |
+          mkdir -p "$RUNNER_TEMP/perf-arm64"
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/perf-arm64/OpenHoop-perf-${{ matrix.label }}-arm64.apk"
+          ls -lh "$RUNNER_TEMP/perf-arm64/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-arm64-apk-${{ matrix.label }}
+          path: ${{ runner.temp }}/perf-arm64/OpenHoop-perf-${{ matrix.label }}-arm64.apk
