@@ -117,6 +117,23 @@ function restorativeOf(sleep: VendorSleep | null): number | null {
 }
 
 export function dayNumber(day: string): number {
+  if (day.length === 10 && day.charCodeAt(4) === 45 && day.charCodeAt(7) === 45) {
+    const y =
+      (day.charCodeAt(0) - 48) * 1000 +
+      (day.charCodeAt(1) - 48) * 100 +
+      (day.charCodeAt(2) - 48) * 10 +
+      (day.charCodeAt(3) - 48);
+    const m = (day.charCodeAt(5) - 48) * 10 + (day.charCodeAt(6) - 48);
+    const d = (day.charCodeAt(8) - 48) * 10 + (day.charCodeAt(9) - 48);
+    if (y >= 0 && y <= 9999 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      const yr = m <= 2 ? y - 1 : y;
+      const era = Math.floor(yr / 400);
+      const yoe = yr - era * 400;
+      const doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1;
+      const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+      return era * 146_097 + doe - 719_468;
+    }
+  }
   return Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / DAY_MS;
 }
 

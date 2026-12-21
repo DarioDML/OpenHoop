@@ -79,3 +79,30 @@ export async function listRoute(driver: SqlDriver, activityId: number): Promise<
   );
   return rows.map(toPoint);
 }
+
+const LIST_ROUTES_CHUNK = 900;
+
+export async function listRoutes(driver: SqlDriver, activityIds: readonly number[]): Promise<Map<number, RoutePoint[]>> {
+  const out = new Map<number, RoutePoint[]>();
+  if (activityIds.length === 0) return out;
+  for (let start = 0; start < activityIds.length; start += LIST_ROUTES_CHUNK) {
+    const batch = activityIds.slice(start, start + LIST_ROUTES_CHUNK);
+    const placeholders = new Array<string>(batch.length).fill('?').join(', ');
+    const rows = await driver.all<Record<string, SqlValue>>(
+      `SELECT activity_id, segment, t_ms, lat, lon, alt_m, accuracy_m FROM route_points WHERE activity_id IN (${placeholders}) ORDER BY activity_id, seq`,
+      batch,
+    );
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i] as Record<string, SqlValue>;
+      const activityId = row.activity_id;
+      if (typeof activityId !== 'number') throw new Error('Invalid route point in database');
+      let list = out.get(activityId);
+      if (list === undefined) {
+        list = [];
+        out.set(activityId, list);
+      }
+      list.push(toPoint(row));
+    }
+  }
+  return out;
+}

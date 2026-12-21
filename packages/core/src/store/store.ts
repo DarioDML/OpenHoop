@@ -74,18 +74,41 @@ function toDevice(row: DeviceDb): DeviceRow {
   };
 }
 
-function toSampleSource(value: string): SampleSource {
+export function toSampleSource(value: string): SampleSource {
   if (value === 'history' || value === 'live' || value === 'hrm') return value;
   throw new Error(`Unknown sample source in database: ${value}`);
 }
 
-function toSampleState(value: string | null): SampleRow['state'] {
+export function toSampleState(value: string | null): SampleRow['state'] {
   if (value === null || value === 'WAKE' || value === 'STILL' || value === 'SLEEP' || value === 'UP') return value;
   throw new Error(`Unknown sample state in database: ${value}`);
 }
 
-function parseRr(text: string): number[] {
-  return text === '' ? [] : text.split(',').map(Number);
+export function parseRr(text: string): number[] {
+  const len = text.length;
+  if (len === 0) return [];
+  let out: number[] | null = null;
+  let val = 0;
+  let digits = 0;
+  for (let i = 0; i < len; i++) {
+    const c = text.charCodeAt(i);
+    if (c >= 48 && c <= 57) {
+      val = val * 10 + (c - 48);
+      digits++;
+      if (digits > 15) return text.split(',').map(Number);
+    } else if (c === 44 && digits > 0) {
+      if (out === null) out = [val];
+      else out.push(val);
+      val = 0;
+      digits = 0;
+    } else {
+      return text.split(',').map(Number);
+    }
+  }
+  if (digits === 0) return text.split(',').map(Number);
+  if (out === null) return [val];
+  out.push(val);
+  return out;
 }
 
 function toSample(row: SampleDb): SampleRow {
@@ -147,21 +170,25 @@ function isSleepSource(value: unknown): value is SleepSource {
   return value === 'detected' || value === 'edited' || value === 'manual';
 }
 
-function withSleepSources(record: DayRecord): DayRecord {
+function withSleepSourcesInPlace(record: DayRecord): DayRecord {
   const sleep: unknown = record.sleep;
   if (typeof sleep !== 'object' || sleep === null || !Array.isArray(record.sleep.periods)) return record;
-  const periods = record.sleep.periods.map((p) => {
+  const periods = record.sleep.periods;
+  for (let i = 0; i < periods.length; i++) {
+    const p = periods[i];
+    if (p === undefined) continue;
     const source: unknown = p.source;
+    if (!isSleepSource(source)) p.source = 'detected';
     const editId: unknown = p.editId;
-    return { ...p, source: isSleepSource(source) ? source : 'detected', editId: typeof editId === 'number' ? editId : null };
-  });
-  return { ...record, sleep: { ...record.sleep, periods } };
+    if (typeof editId !== 'number') p.editId = null;
+  }
+  return record;
 }
 
 function parseDayRecord(text: string): DayRecord {
   const parsed: unknown = JSON.parse(text);
   if (!isDayRecord(parsed)) throw new Error('Stored daily record is malformed');
-  return withSleepSources(parsed);
+  return withSleepSourcesInPlace(parsed);
 }
 
 type SleepEditDb = {
@@ -271,6 +298,65 @@ const RECORDING_TABLES = [
   'sleep_edits',
   'sync_state',
 ] as const;
+
+export async function writeDayInTx(tx: SqlDriver, day: DayRecord): Promise<void> {
+  await tx.run(
+    `INSERT INTO daily_metrics (device_id, day, record, readiness, load, sleep_score)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(device_id, day) DO UPDATE SET
+       record = excluded.record,
+       readiness = excluded.readiness,
+       load = excluded.load,
+       sleep_score = excluded.sleep_score`,
+    [day.deviceId, day.day, JSON.stringify(day), day.readiness.value, day.load.value, day.sleep.score.value],
+  );
+  await tx.run('DELETE FROM sleeps WHERE device_id = ? AND day = ?', [day.deviceId, day.day]);
+  await tx.run('DELETE FROM workouts WHERE device_id = ? AND day = ?', [day.deviceId, day.day]);
+  if (day.sleep.periods.length > 0) {
+    await bulkInsert(
+      tx,
+      'INSERT INTO sleeps (device_id, day, onset, offset, asleep_s, in_bed_s, nap, source)',
+      8,
+      day.sleep.periods.map((p) => [day.deviceId, day.day, p.onset, p.offset, p.asleepS, p.inBedS, p.nap ? 1 : 0, p.source]),
+    );
+  }
+  if (day.workouts.length > 0) {
+    await bulkInsert(
+      tx,
+      'INSERT INTO workouts (device_id, day, start, end, zone_seconds, avg_hr, max_hr, source, label)',
+      9,
+      day.workouts.map((w) => [
+        day.deviceId,
+        day.day,
+        w.start,
+        w.end,
+        JSON.stringify(w.zoneSeconds),
+        w.avgHr,
+        w.maxHr,
+        w.source,
+        w.label,
+      ]),
+    );
+  }
+}
+
+export async function writeSleepStagesInTx(
+  tx: SqlDriver,
+  deviceId: number,
+  from: number,
+  to: number,
+  epochs: readonly { t: number; stage: SleepStage }[],
+): Promise<void> {
+  await tx.run('DELETE FROM sleep_stages WHERE device_id = ? AND t >= ? AND t < ?', [deviceId, from, to]);
+  const rows: SqlValue[][] = [];
+  for (let i = 0; i < epochs.length; i++) {
+    const e = epochs[i];
+    if (e !== undefined && e.t >= from && e.t < to) rows.push([deviceId, e.t, e.stage]);
+  }
+  if (rows.length > 0) {
+    await bulkInsert(tx, 'INSERT OR REPLACE INTO sleep_stages (device_id, t, stage)', 3, rows);
+  }
+}
 
 async function clearDerivedRaw(tx: SqlDriver, deviceId: number): Promise<void> {
   await tx.run('DELETE FROM daily_metrics WHERE device_id = ?', [deviceId]);
@@ -423,7 +509,9 @@ export function bindStore(driver: SqlDriver): Store {
         `SELECT ${SAMPLE_COLUMNS} FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? ORDER BY t, source`,
         [deviceId, from, to],
       );
-      return rows.map(toSample);
+      const out = new Array<SampleRow>(rows.length);
+      for (let i = 0; i < rows.length; i++) out[i] = toSample(rows[i] as SampleDb);
+      return out;
     },
 
     async heartRateBuckets(deviceId, from, to, bucketS) {
@@ -487,42 +575,7 @@ export function bindStore(driver: SqlDriver): Store {
     },
 
     async replaceDay(day) {
-      await driver.transaction(async (tx) => {
-        await tx.run(
-          `INSERT INTO daily_metrics (device_id, day, record, readiness, load, sleep_score)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(device_id, day) DO UPDATE SET
-             record = excluded.record,
-             readiness = excluded.readiness,
-             load = excluded.load,
-             sleep_score = excluded.sleep_score`,
-          [day.deviceId, day.day, JSON.stringify(day), day.readiness.value, day.load.value, day.sleep.score.value],
-        );
-        await tx.run('DELETE FROM sleeps WHERE device_id = ? AND day = ?', [day.deviceId, day.day]);
-        await tx.run('DELETE FROM workouts WHERE device_id = ? AND day = ?', [day.deviceId, day.day]);
-        await bulkInsert(
-          tx,
-          'INSERT INTO sleeps (device_id, day, onset, offset, asleep_s, in_bed_s, nap, source)',
-          8,
-          day.sleep.periods.map((p) => [day.deviceId, day.day, p.onset, p.offset, p.asleepS, p.inBedS, p.nap ? 1 : 0, p.source]),
-        );
-        await bulkInsert(
-          tx,
-          'INSERT INTO workouts (device_id, day, start, end, zone_seconds, avg_hr, max_hr, source, label)',
-          9,
-          day.workouts.map((w) => [
-            day.deviceId,
-            day.day,
-            w.start,
-            w.end,
-            JSON.stringify(w.zoneSeconds),
-            w.avgHr,
-            w.maxHr,
-            w.source,
-            w.label,
-          ]),
-        );
-      });
+      await driver.transaction((tx) => writeDayInTx(tx, day));
     },
 
     async getDay(deviceId, day) {
@@ -539,12 +592,34 @@ export function bindStore(driver: SqlDriver): Store {
         'SELECT record FROM daily_metrics WHERE device_id = ? AND day >= ? AND day <= ? ORDER BY day',
         [deviceId, fromDay, toDay],
       );
-      return rows.map((r) => parseDayRecord(r.record));
+      const out = new Array<DayRecord>(rows.length);
+      for (let i = 0; i < rows.length; i++) out[i] = parseDayRecord((rows[i] as { record: string }).record);
+      return out;
     },
 
     async getSetting(key) {
       const rows = await driver.all<{ value: string }>('SELECT value FROM settings WHERE key = ?', [key]);
       return rows[0]?.value ?? null;
+    },
+
+    async getSettings(keys) {
+      const out: Record<string, string | null> = {};
+      if (keys.length === 0) return out;
+      for (let i = 0; i < keys.length; i++) out[keys[i] as string] = null;
+      const CHUNK = 900;
+      for (let start = 0; start < keys.length; start += CHUNK) {
+        const batch = keys.slice(start, start + CHUNK);
+        const placeholders = new Array<string>(batch.length).fill('?').join(', ');
+        const rows = await driver.all<{ key: string; value: string }>(
+          `SELECT key, value FROM settings WHERE key IN (${placeholders})`,
+          batch,
+        );
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i];
+          if (r !== undefined) out[r.key] = r.value;
+        }
+      }
+      return out;
     },
 
     async setSetting(key, value) {
@@ -559,15 +634,7 @@ export function bindStore(driver: SqlDriver): Store {
     },
 
     async replaceSleepStages(deviceId, from, to, epochs) {
-      await driver.transaction(async (tx) => {
-        await tx.run('DELETE FROM sleep_stages WHERE device_id = ? AND t >= ? AND t < ?', [deviceId, from, to]);
-        await bulkInsert(
-          tx,
-          'INSERT OR REPLACE INTO sleep_stages (device_id, t, stage)',
-          3,
-          epochs.filter((e) => e.t >= from && e.t < to).map((e) => [deviceId, e.t, e.stage]),
-        );
-      });
+      await driver.transaction((tx) => writeSleepStagesInTx(tx, deviceId, from, to, epochs));
     },
 
     async sleepStagesBetween(deviceId, from, to) {

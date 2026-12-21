@@ -1,4 +1,14 @@
-import { ALGO, HRV_TREND_MIN_NIGHTS, hrvTrend, hrvTrendBand, hrvTrendInputs, offNight } from '@openhoop/analytics';
+import {
+  ALGO,
+  HRV_TREND_LOOKBACK,
+  HRV_TREND_MIN_NIGHTS,
+  HRV_TREND_WINDOW,
+  OFF_NIGHT_BASELINE_NIGHTS,
+  hrvTrend,
+  hrvTrendBand,
+  hrvTrendInputs,
+  offNight,
+} from '@openhoop/analytics';
 import type { HrvTrendNight, OffNightHistory } from '@openhoop/analytics';
 import { dayNumber } from '../previewSummary';
 import type { DayRecord, HrvTrendRecord, OffNightRecord } from '../store/types';
@@ -8,47 +18,85 @@ import type { NightValues } from './night';
 type RecoveryPart = Required<Pick<DayRecord, 'offNight' | 'hrvTrend'>>;
 
 const NIGHTS_PER_RATE = 30;
+const HRV_TREND_HISTORY_MAX = HRV_TREND_WINDOW + HRV_TREND_LOOKBACK - 1;
 
 function flaggedOf(day: DayRecord): boolean {
   return day.offNight?.flagged === true;
 }
 
-function calendarNights<T>(history: readonly DayRecord[], key: string, of: (day: DayRecord) => T, empty: T): T[] {
+function calendarNightsWindow<T>(
+  history: readonly DayRecord[],
+  todayNum: number,
+  maxTailDays: number,
+  of: (day: DayRecord) => T,
+  empty: T,
+): T[] {
+  const len = history.length;
+  if (len === 0) return [];
+  const firstNum = dayNumber((history[0] as DayRecord).day);
+  const startNum = Math.max(firstNum, todayNum - maxTailDays);
+  // Find first history index with dayNumber >= startNum by scanning backwards (history is sorted ascending).
+  let startIdx = len;
+  while (startIdx > 0 && dayNumber((history[startIdx - 1] as DayRecord).day) >= startNum) {
+    startIdx--;
+  }
   const out: T[] = [];
-  let previous: number | null = null;
-  for (const day of history) {
+  let previous = startNum - 1;
+  for (let i = startIdx; i < len; i++) {
+    const day = history[i] as DayRecord;
     const n = dayNumber(day.day);
-    if (previous !== null) for (let k = previous + 1; k < n; k++) out.push(empty);
+    for (let k = previous + 1; k < n; k++) out.push(empty);
     out.push(of(day));
     previous = n;
   }
-  if (previous !== null) for (let k = previous + 1; k < dayNumber(key); k++) out.push(empty);
+  for (let k = previous + 1; k < todayNum; k++) out.push(empty);
   return out;
 }
 
-function offNightHistory(d: DayInputs): OffNightHistory[] {
-  const empty: OffNightHistory = { restingHr: null, respiratory: null, skinTempC: null, hrvMs: null, flagged: false };
-  return calendarNights(
-    d.history,
-    d.key,
-    (h) => ({ restingHr: h.restingHr.value, respiratory: h.respiratoryRate.value, skinTempC: h.skinTempC.value, hrvMs: h.hrv.value, flagged: flaggedOf(h) }),
-    empty,
-  );
+const EMPTY_OFF_NIGHT: OffNightHistory = { restingHr: null, respiratory: null, skinTempC: null, hrvMs: null, flagged: false };
+const EMPTY_HRV_TREND: HrvTrendNight = { hrvMs: null, flagged: false };
+
+function offNightTailDays(history: readonly DayRecord[], todayNum: number): number {
+  let expected = todayNum - 1;
+  let runDays = 0;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const day = history[i] as DayRecord;
+    const n = dayNumber(day.day);
+    if (n !== expected || !flaggedOf(day)) break;
+    runDays++;
+    expected--;
+  }
+  return Math.max(OFF_NIGHT_BASELINE_NIGHTS, runDays + 1);
 }
 
-function offNightRecord(d: DayInputs, night: NightValues['part'], skin: Pick<DayRecord, 'skinTempC'>): OffNightRecord {
+function offNightRecord(d: DayInputs, todayNum: number, night: NightValues['part'], skin: Pick<DayRecord, 'skinTempC'>): OffNightRecord {
   const none = (reason: string): OffNightRecord => ({ algo: ALGO.offNight, reason, flagged: false, level: 'none', run: 0, signals: [], checks: [] });
   if (d.measured === null) return none('no-sleep');
+  const first = d.history[0];
+  if (first === undefined || todayNum - dayNumber(first.day) < OFF_NIGHT_BASELINE_NIGHTS) return none('needs-history');
   const tonight = { restingHr: night.restingHr.value, respiratory: night.respiratoryRate.value, skinTempC: skin.skinTempC.value, hrvMs: night.hrv.value };
-  const result = offNight(tonight, offNightHistory(d));
+  const tail = calendarNightsWindow(
+    d.history,
+    todayNum,
+    offNightTailDays(d.history, todayNum),
+    (h) => ({ restingHr: h.restingHr.value, respiratory: h.respiratoryRate.value, skinTempC: h.skinTempC.value, hrvMs: h.hrv.value, flagged: flaggedOf(h) }),
+    EMPTY_OFF_NIGHT,
+  );
+  const result = offNight(tonight, tail);
   if (!result.ok) return none(result.reason);
   const { flagged, level, run, signals, checks } = result.value;
   return { algo: result.algo, reason: null, flagged, level, run, signals: signals.map((s) => ({ ...s })), checks: checks.map((c) => ({ ...c })) };
 }
 
-function hrvTrendRecord(d: DayInputs, night: NightValues['part'], flaggedTonight: boolean): HrvTrendRecord {
-  const history = calendarNights<HrvTrendNight>(d.history, d.key, (h) => ({ hrvMs: h.hrv.value, flagged: flaggedOf(h) }), { hrvMs: null, flagged: false });
-  const nights: HrvTrendNight[] = [...history, { hrvMs: night.hrv.value, flagged: flaggedTonight }];
+function hrvTrendRecord(d: DayInputs, todayNum: number, night: NightValues['part'], flaggedTonight: boolean): HrvTrendRecord {
+  const nights = calendarNightsWindow<HrvTrendNight>(
+    d.history,
+    todayNum,
+    HRV_TREND_HISTORY_MAX,
+    (h) => ({ hrvMs: h.hrv.value, flagged: flaggedOf(h) }),
+    EMPTY_HRV_TREND,
+  );
+  nights.push({ hrvMs: night.hrv.value, flagged: flaggedTonight });
   const { week, reference } = hrvTrendInputs(nights);
   const result = hrvTrend(nights);
   if (result.ok) return { algo: result.algo, reason: null, ...result.value, referenceNights: reference.length };
@@ -58,8 +106,9 @@ function hrvTrendRecord(d: DayInputs, night: NightValues['part'], flaggedTonight
 }
 
 export function recoveryValues(d: DayInputs, night: NightValues['part'], skin: Pick<DayRecord, 'skinTempC' | 'skinTempDeviationC'>): RecoveryPart {
-  const flag = offNightRecord(d, night, skin);
-  return { offNight: flag, hrvTrend: hrvTrendRecord(d, night, flag.flagged) };
+  const todayNum = dayNumber(d.key);
+  const flag = offNightRecord(d, todayNum, night, skin);
+  return { offNight: flag, hrvTrend: hrvTrendRecord(d, todayNum, night, flag.flagged) };
 }
 
 export function offNightRate(days: readonly DayRecord[]): { nights: number; perThirty: number } {

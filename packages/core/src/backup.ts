@@ -122,9 +122,14 @@ async function matchVersion(scratch: SqlDriver, schema: string): Promise<number>
   if (!CORE_TABLES.every((name) => tables.has(name))) throw new BackupError('not-openhoop');
   if (claimed > SCHEMA_VERSION) throw new BackupError('too-new');
   const found = await schemaShape(scratch, schema);
+  if (claimed >= 1) {
+    await migrate(scratch, claimed);
+    if ((await schemaShape(scratch, 'main')) === found) return claimed;
+    throw new BackupError('not-openhoop');
+  }
   for (let version = 1; version <= SCHEMA_VERSION; version++) {
     await migrate(scratch, version);
-    if ((claimed === 0 || claimed === version) && (await schemaShape(scratch, 'main')) === found) return version;
+    if ((await schemaShape(scratch, 'main')) === found) return version;
   }
   throw new BackupError('not-openhoop');
 }
