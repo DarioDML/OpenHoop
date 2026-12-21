@@ -28,32 +28,48 @@ export function isAsleepSample(sample: Sample | undefined): boolean {
 export function sleepPeriods(samples: Sample[]): SleepPeriod[] {
   const rows = sortedUnique(samples);
   const n = rows.length;
+  if (n === 0) return [];
   // The same pre-setup afternoon read 5-13 C while its wear detector (event 120) said worn, so its skin temperature was
   // rejected; a SLEEP stretch without skin temperature, from a band that reports it elsewhere, is not trusted as sleep.
-  const reportsSkinTemp = rows.some((r) => r.skinTempC !== null);
-  const half = SLEEP_SMOOTH_S / 2;
+  let reportsSkinTemp = false;
   const prefix = new Int32Array(n + 1);
-  for (let i = 0; i < n; i++) prefix[i + 1] = (prefix[i] ?? 0) + (isAsleepSample(rows[i]) ? 1 : 0);
+  let asleepTotal = 0;
+  for (let i = 0; i < n; i++) {
+    const r = rows[i] as Sample;
+    if (!reportsSkinTemp && r.skinTempC !== null) reportsSkinTemp = true;
+    if (r.state === 'SLEEP' && !(isValidHr(r.hr) && (r.hr as number) > SLEEP_MAX_HR)) asleepTotal++;
+    prefix[i + 1] = asleepTotal;
+  }
+  if (asleepTotal === 0) return [];
 
+  const half = SLEEP_SMOOTH_S / 2;
   const spans: [number, number][] = [];
   let lo = 0;
   let hi = 0;
+  let lastSpan: [number, number] | null = null;
   for (let i = 0; i < n; i++) {
-    const t = rows[i]?.t ?? 0;
-    while ((rows[lo]?.t ?? Infinity) < t - half) lo++;
-    while (hi < n && (rows[hi]?.t ?? Infinity) <= t + half) hi++;
-    const asleep = 2 * ((prefix[hi] ?? 0) - (prefix[lo] ?? 0)) > hi - lo;
-    if (!asleep) continue;
-    const last = spans[spans.length - 1];
-    if (last !== undefined && t - last[1] <= SLEEP_MAX_GAP_S) last[1] = t;
-    else spans.push([t, t]);
+    const t = (rows[i] as Sample).t;
+    const minT = t - half;
+    const maxT = t + half;
+    while (lo < n && (rows[lo] as Sample).t < minT) lo++;
+    while (hi < n && (rows[hi] as Sample).t <= maxT) hi++;
+    if (2 * ((prefix[hi] as number) - (prefix[lo] as number)) <= hi - lo) continue;
+    if (lastSpan !== null && t - lastSpan[1] <= SLEEP_MAX_GAP_S) {
+      lastSpan[1] = t;
+    } else {
+      lastSpan = [t, t];
+      spans.push(lastSpan);
+    }
   }
 
   const out: SleepPeriod[] = [];
   let k = 0;
-  for (const [start, end] of spans) {
+  for (let s = 0; s < spans.length; s++) {
+    const spanPair = spans[s] as [number, number];
+    const start = spanPair[0];
+    const end = spanPair[1];
     if (end - start + 1 < SLEEP_MIN_DURATION_S) continue;
-    while (k < n && (rows[k]?.t ?? Infinity) < start) k++;
+    while (k < n && (rows[k] as Sample).t < start) k++;
     const span = summarize(rows, k, start, end);
     k = span.next;
     if (reportsSkinTemp && span.warmSeconds < SLEEP_MIN_SKIN_TEMP_SHARE * span.seconds) continue;
@@ -111,13 +127,20 @@ interface MinuteStats {
 }
 
 export function restlessThreshold(rows: readonly Sample[], from: number, to: number): number {
-  const motion: number[] = [];
+  const len = to - from;
+  if (len <= 0) return Infinity;
+  const buf = new Float64Array(len);
+  let count = 0;
   for (let i = from; i < to; i++) {
-    const m = rows[i]?.motionG;
-    if (m !== null && m !== undefined && Number.isFinite(m) && m >= 0) motion.push(m);
+    const m = (rows[i] as Sample).motionG;
+    if (m !== null && Number.isFinite(m) && m >= 0) buf[count++] = m;
   }
-  const motionMedian = median(motion);
-  return motionMedian === null ? Infinity : Math.max(RESTLESS_MOTION_RATIO * motionMedian, RESTLESS_MOTION_FLOOR_G);
+  if (count === 0) return Infinity;
+  const view = buf.subarray(0, count);
+  view.sort();
+  const mid = count >>> 1;
+  const motionMedian = (count & 1) === 1 ? (view[mid] as number) : ((view[mid - 1] as number) + (view[mid] as number)) / 2;
+  return Math.max(RESTLESS_MOTION_RATIO * motionMedian, RESTLESS_MOTION_FLOOR_G);
 }
 
 function minuteStats(rows: readonly Sample[], from: number, to: number, minutes: number, minuteOf: (t: number) => number, restlessG: number): MinuteStats {
