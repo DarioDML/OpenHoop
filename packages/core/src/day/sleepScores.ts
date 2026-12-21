@@ -12,6 +12,7 @@ import {
   sleepStateRuns,
 } from '@openhoop/analytics';
 import type { Night, SleepStateRun } from '@openhoop/analytics';
+import { dayNumber } from '../previewSummary';
 import { phaseAt } from '../wear';
 import type { DayRecord } from '../store/types';
 import { derive, missing } from './derive';
@@ -20,28 +21,29 @@ import type { DayInputs } from './inputs';
 import { regularityRuns, regularityWindowEnd } from './regularity';
 import { runSlot } from './shadow';
 
-const DAY_MS = 86_400_000;
 const BANK_NIGHTS = 14;
 
 type SleepScoresPart = Pick<DayRecord['sleep'], 'need' | 'debt' | 'consistency' | 'score' | 'stateRuns' | 'regularity' | 'bank' | 'hrDip'>;
 
 function mainNightSpan(day: DayRecord): { onset: number; offset: number } | null {
-  const own = day.sleep.periods.filter((p) => !p.nap);
-  const first = own[0];
-  const last = own[own.length - 1];
-  return first === undefined || last === undefined ? null : { onset: first.onset, offset: last.offset };
+  const periods = day.sleep.periods;
+  let first: { onset: number; offset: number } | null = null;
+  let last: { onset: number; offset: number } | null = null;
+  for (let i = 0; i < periods.length; i++) {
+    const p = periods[i];
+    if (p === undefined || p.nap) continue;
+    if (first === null) first = p;
+    last = p;
+  }
+  return first === null || last === null ? null : { onset: first.onset, offset: last.offset };
 }
 
-function dayBefore(key: string, days: number): string {
-  return new Date(Date.parse(`${key}T00:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10);
-}
-
-function stateRunsOf(d: DayInputs): SleepStateRun[] {
+function stateRunsOf(d: DayInputs, wakeEpochs: number[]): SleepStateRun[] {
   const phase = phaseAt(d.wear);
   return sleepStateRuns({
     samples: d.samples,
     periods: d.periods,
-    wakeEpochs: d.stageEpochs.filter((e) => e.stage === 'wake').map((e) => e.t),
+    wakeEpochs,
     offWrist: (t) => phase(t) === 'off',
     from: d.start,
     to: d.end,
@@ -53,18 +55,32 @@ function ownNeedS(need: number | null, carriedDebtS: number | null): number | nu
 }
 
 function bankOf(d: DayInputs, tonight: { needS: number | null; asleepS: number | null }): DayRecord['sleep']['bank'] {
-  const byDay = new Map(d.history.map((h, i) => [h.day, { h, carried: d.history[i - 1]?.sleep.debt.value ?? null }]));
-  const nights = Array.from({ length: BANK_NIGHTS }, (_, k) => {
-    if (k === 0) return tonight;
-    const night = byDay.get(dayBefore(d.key, k));
-    return { needS: ownNeedS(night?.h.sleep.need.value ?? null, night?.carried ?? null), asleepS: night?.h.sleep.asleepS ?? null };
-  });
+  const todayNum = dayNumber(d.key);
+  const nights = new Array<{ needS: number | null; asleepS: number | null }>(BANK_NIGHTS);
+  nights[0] = tonight;
+  for (let k = 1; k < BANK_NIGHTS; k++) nights[k] = { needS: null, asleepS: null };
+  const filled = new Uint8Array(BANK_NIGHTS);
+  const history = d.history;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const h = history[i] as DayRecord;
+    const offset = todayNum - dayNumber(h.day);
+    if (offset >= BANK_NIGHTS) break;
+    if (offset >= 1 && filled[offset] === 0) {
+      filled[offset] = 1;
+      const carried = history[i - 1]?.sleep.debt.value ?? null;
+      nights[offset] = { needS: ownNeedS(h.sleep.need.value, carried), asleepS: h.sleep.asleepS };
+    }
+  }
   return derive(sleepBankS(nights));
 }
 
-function efficiencyOf(d: DayInputs, main: Night): number | null {
-  const wakeS = d.stageEpochs.length === 0 ? null : d.stageEpochs.filter((e) => e.stage === 'wake').length * STAGE_EPOCH_S;
-  const windowS = d.periods.reduce((sum, p) => (p.nap ? sum : sum + p.offset - p.onset + 1), 0);
+function efficiencyOf(d: DayInputs, main: Night, wakeCount: number): number | null {
+  const wakeS = d.stageEpochs.length === 0 ? null : wakeCount * STAGE_EPOCH_S;
+  let windowS = 0;
+  for (let i = 0; i < d.periods.length; i++) {
+    const p = d.periods[i];
+    if (p !== undefined && !p.nap) windowS += p.offset - p.onset + 1;
+  }
   return sleepEfficiencyPct(main.asleepS, main.inBedS, wakeS, windowS);
 }
 
@@ -77,7 +93,12 @@ function hrDipOf(d: DayInputs): DayRecord['sleep']['hrDip'] {
 
 export function sleepScores(d: DayInputs): SleepScoresPart {
   const { main, history, calibration } = d;
-  const stateRuns = stateRunsOf(d);
+  const wakeEpochs: number[] = [];
+  for (let i = 0; i < d.stageEpochs.length; i++) {
+    const e = d.stageEpochs[i];
+    if (e !== undefined && e.stage === 'wake') wakeEpochs.push(e.t);
+  }
+  const stateRuns = stateRunsOf(d, wakeEpochs);
   const windowEnd = regularityWindowEnd(d.start, d.periods);
   const regularity = derive(sleepRegularity(regularityRuns(history, stateRuns, windowEnd), windowEnd));
   if (main === null) {
@@ -96,12 +117,15 @@ export function sleepScores(d: DayInputs): SleepScoresPart {
   const needMs = sleepNeedMs(carried, calibration);
   const asleepMs = main.asleepS * 1000;
 
-  const earlierNights = history.flatMap((h) => {
-    const span = mainNightSpan(h);
-    return span === null ? [] : [span];
-  });
-  const consistency = sleepConsistency([...earlierNights.slice(-3), { onset: main.onset, offset: main.offset }], d.tz);
-  const input = { asleepMs, needMs, consistency: consistency.ok ? consistency.value : null, efficiency: efficiencyOf(d, main), calibration };
+  const recentThree: { onset: number; offset: number }[] = [];
+  for (let i = history.length - 1; i >= 0 && recentThree.length < 3; i--) {
+    const span = mainNightSpan(history[i] as DayRecord);
+    if (span !== null) recentThree.push(span);
+  }
+  recentThree.reverse();
+  recentThree.push({ onset: main.onset, offset: main.offset });
+  const consistency = sleepConsistency(recentThree, d.tz);
+  const input = { asleepMs, needMs, consistency: consistency.ok ? consistency.value : null, efficiency: efficiencyOf(d, main, wakeEpochs.length), calibration };
   const score = runSlot(d.slots.sleepScore, d.versions.sleepScore, input, 'sleepScore', d.shadow);
   return {
     need: { value: needMs / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed },

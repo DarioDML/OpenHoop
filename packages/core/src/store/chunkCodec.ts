@@ -57,6 +57,13 @@ export class ChunkBuilder {
     this.total += LENGTH_PREFIX + frame.length;
   }
 
+  /** Appends an already-owned immutable frame buffer without making a defensive copy. */
+  addOwned(frame: Uint8Array): void {
+    if (this.result !== null) throw new Error('This chunk is already encoded; start a new one');
+    this.list.push(frame);
+    this.total += LENGTH_PREFIX + frame.length;
+  }
+
   raw(): Uint8Array {
     const raw = new Uint8Array(this.total);
     const view = new DataView(raw.buffer);

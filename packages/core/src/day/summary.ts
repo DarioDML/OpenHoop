@@ -1,4 +1,4 @@
-import { awakeMeanHr, measuredNothing, stepDelta } from '@openhoop/analytics';
+import { HR_DIP_MIN_AWAKE_S, measuredNothing, stepDelta } from '@openhoop/analytics';
 import type { StepSample } from '@openhoop/analytics';
 import type { DayRecord, HourSteps } from '../store/types';
 import type { DayInputs } from './inputs';
@@ -9,7 +9,8 @@ export function countSteps(samples: readonly Omit<StepSample, 't'>[]): number | 
   let previous: number | null = null;
   let total = 0;
   let seen = false;
-  for (const s of samples) {
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i] as Omit<StepSample, 't'>;
     if (measuredNothing(s)) previous = null;
     if (s.steps === null) continue;
     seen = true;
@@ -22,7 +23,8 @@ export function countSteps(samples: readonly Omit<StepSample, 't'>[]): number | 
 export function stepsPerHour(samples: readonly StepSample[], tzOffsetS: number): HourSteps[] {
   const hours = new Map<number, number>();
   let previous: number | null = null;
-  for (const s of samples) {
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i] as StepSample;
     if (measuredNothing(s)) previous = null;
     if (s.steps === null) continue;
     const hour = Math.floor((s.t + tzOffsetS) / HOUR_S) * HOUR_S - tzOffsetS;
@@ -33,30 +35,66 @@ export function stepsPerHour(samples: readonly StepSample[], tzOffsetS: number):
 }
 
 export function daySummary(d: DayInputs): Pick<DayRecord, 'steps' | 'stepsByHour' | 'heartRate'> {
+  const samples = d.samples;
+  const periods = d.periods;
+  const nPeriods = periods.length;
+  const tzOffsetS = d.tz;
+  const from = d.start;
+  const to = d.end;
+
   let hrMin: number | null = null;
   let hrMax: number | null = null;
   let hrSum = 0;
   let hrCount = 0;
-  for (const s of d.samples) {
-    if (s.hr === null) continue;
-    hrMin = hrMin === null ? s.hr : Math.min(hrMin, s.hr);
-    hrMax = hrMax === null ? s.hr : Math.max(hrMax, s.hr);
-    hrSum += s.hr;
-    hrCount++;
+  let awakeSum = 0;
+  let awakeCount = 0;
+  let previousSteps: number | null = null;
+  let totalSteps = 0;
+  let seenSteps = false;
+  const hours = new Map<number, number>();
+
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i] as DayInputs['samples'][number];
+    if (s.hr !== null) {
+      const hr = s.hr;
+      if (hrMin === null || hr < hrMin) hrMin = hr;
+      if (hrMax === null || hr > hrMax) hrMax = hr;
+      hrSum += hr;
+      hrCount++;
+      if (s.t >= from && s.t < to) {
+        let sleeping = false;
+        for (let p = 0; p < nPeriods; p++) {
+          const per = periods[p] as DayInputs['periods'][number];
+          if (s.t >= per.onset && s.t < per.offset + 1) {
+            sleeping = true;
+            break;
+          }
+        }
+        if (!sleeping) {
+          awakeSum += hr;
+          awakeCount++;
+        }
+      }
+    }
+    if (measuredNothing(s)) previousSteps = null;
+    if (s.steps !== null) {
+      seenSteps = true;
+      const delta = previousSteps === null ? 0 : stepDelta(previousSteps, s.steps);
+      totalSteps += delta;
+      const hour = Math.floor((s.t + tzOffsetS) / HOUR_S) * HOUR_S - tzOffsetS;
+      hours.set(hour, (hours.get(hour) ?? 0) + delta);
+      previousSteps = s.steps;
+    }
   }
+
   return {
-    steps: countSteps(d.samples),
-    stepsByHour: stepsPerHour(d.samples, d.tz),
+    steps: seenSteps ? totalSteps : null,
+    stepsByHour: [...hours.entries()].sort((a, b) => a[0] - b[0]).map(([t, steps]) => ({ t, steps })),
     heartRate: {
       min: hrMin,
       avg: hrCount > 0 ? hrSum / hrCount : null,
       max: hrMax,
-      awakeAvg: awakeMeanHr(
-        d.samples,
-        d.periods.map((p) => ({ start: p.onset, end: p.offset + 1 })),
-        d.start,
-        d.end,
-      ),
+      awakeAvg: awakeCount >= HR_DIP_MIN_AWAKE_S ? awakeSum / awakeCount : null,
     },
   };
 }

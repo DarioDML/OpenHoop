@@ -8,6 +8,7 @@ import {
   dayStress,
   defaultScaleDose,
   detectWorkoutsV2,
+  fail,
   isZoneFloors,
   loadModelFor,
   loadSum,
@@ -19,13 +20,12 @@ import {
   sleepProblem,
   spanProblem,
   succeed,
-  zoneSeconds,
 } from '@openhoop/analytics';
-import type { Outcome, StressWindow } from '@openhoop/analytics';
+import type { Outcome, Sample, StressWindow, ZoneFloors } from '@openhoop/analytics';
 import { dayNumber } from '../previewSummary';
 import { STRESS_HISTORY_DAYS } from '../thresholds';
 import type { CadenceRecord, DayRecord, Derived, LoadTrendRecord, WorkoutRecord } from '../store/types';
-import { derive, lastValues, mean } from './derive';
+import { derive, mean } from './derive';
 import type { DayInputs } from './inputs';
 import { runSlot } from './shadow';
 
@@ -51,20 +51,91 @@ export type EffortPart = Pick<
 function restingHrFor(d: DayInputs, restingHrTonight: number | null): number {
   const profileRest = d.profile.restingHr;
   if (profileRest !== null && Number.isFinite(profileRest) && profileRest > 0) return profileRest;
-  const recent = lastValues([...d.history.map((h) => h.restingHr.value), restingHrTonight], BASELINE_DAYS);
-  return recent.length > 0 ? mean(recent) : RESTING_HR_FALLBACK;
+  const recent: number[] = [];
+  if (restingHrTonight !== null && Number.isFinite(restingHrTonight)) recent.push(restingHrTonight);
+  for (let i = d.history.length - 1; i >= 0 && recent.length < BASELINE_DAYS; i--) {
+    const v = (d.history[i] as DayRecord).restingHr.value;
+    if (v !== null && Number.isFinite(v)) recent.push(v);
+  }
+  if (recent.length === 0) return RESTING_HR_FALLBACK;
+  recent.reverse();
+  return mean(recent);
 }
 
 function dailyDoses(history: readonly DayRecord[], key: string, today: number | null): (number | null)[] {
   const last = dayNumber(key);
-  const byDay = new Map<number, number | null>();
-  for (const h of history) byDay.set(dayNumber(h.day), h.loadDose?.value ?? null);
+  const len = history.length;
+  if (len === 0) return [today];
   let first = last;
-  for (const n of byDay.keys()) if (n < first) first = n;
-  const out: (number | null)[] = [];
-  for (let n = first; n < last; n++) out.push(byDay.get(n) ?? null);
-  out.push(today);
+  const dayNums = new Int32Array(len);
+  for (let i = 0; i < len; i++) {
+    const n = dayNumber((history[i] as DayRecord).day);
+    dayNums[i] = n;
+    if (n < first) first = n;
+  }
+  const span = last - first;
+  const out = new Array<number | null>(span + 1);
+  for (let i = 0; i < span; i++) out[i] = null;
+  for (let i = 0; i < len; i++) {
+    const idx = (dayNums[i] as number) - first;
+    if (idx >= 0 && idx < span) out[idx] = (history[i] as DayRecord).loadDose?.value ?? null;
+  }
+  out[span] = today;
   return out;
+}
+
+function sampleZoneSeconds(samples: readonly Sample[], rest: number, max: number, floors: ZoneFloors | null): number[] {
+  const z = [0, 0, 0, 0, 0, 0];
+  const n = samples.length;
+  if (floors !== null) {
+    const f0 = floors[0];
+    const f1 = floors[1];
+    const f2 = floors[2];
+    const f3 = floors[3];
+    const f4 = floors[4];
+    for (let i = 0; i < n; i++) {
+      const h = (samples[i] as Sample).hr;
+      if (h === null || !Number.isFinite(h)) continue;
+      let idx = 0;
+      if (h >= f0) {
+        idx = 1;
+        if (h >= f1) {
+          idx = 2;
+          if (h >= f2) {
+            idx = 3;
+            if (h >= f3) {
+              idx = 4;
+              if (h >= f4) idx = 5;
+            }
+          }
+        }
+      }
+      z[idx] = (z[idx] as number) + 1;
+    }
+    return z;
+  }
+  const reserve = max - rest;
+  for (let i = 0; i < n; i++) {
+    const h = (samples[i] as Sample).hr;
+    if (h === null || !Number.isFinite(h)) continue;
+    const x = ((h - rest) / reserve) * 100;
+    let idx = 0;
+    if (x >= 40) {
+      idx = 1;
+      if (x >= 60) {
+        idx = 2;
+        if (x >= 70) {
+          idx = 3;
+          if (x >= 80) {
+            idx = 4;
+            if (x >= 90) idx = 5;
+          }
+        }
+      }
+    }
+    z[idx] = (z[idx] as number) + 1;
+  }
+  return z;
 }
 
 function trendRecord(outcome: ReturnType<typeof loadTrend>): LoadTrendRecord {
@@ -91,9 +162,16 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
     return { value, reason, features: { maxHr: max } };
   });
   const load = derive(runSlot(d.slots.load, d.versions.load, { minuteHr, rest, max: maxHr, calibration }, 'load', d.shadow));
-  const dose = doseWith(maxHr);
-  const loadDose = derive(dose.ok ? succeed(defaultScaleDose(model, dose.value, calibration), dose.coverage, dose.algo) : dose);
   const counted = loadSum(minuteHr, rest, maxHr, calibration, model);
+  const dose: Outcome<number> =
+    !Number.isFinite(rest) || !Number.isFinite(maxHr) || maxHr <= rest
+      ? fail('missing-signal', model.algo)
+      : minuteHr.length === 0 || counted.valid === 0
+        ? fail('no-data', model.algo)
+        : counted.valid < LOAD_MIN_VALID_MINUTES
+          ? fail('low-coverage', model.algo)
+          : succeed(counted.sum, counted.valid / minuteHr.length, model.algo);
+  const loadDose = derive(dose.ok ? succeed(defaultScaleDose(model, dose.value, calibration), dose.coverage, dose.algo) : dose);
   const loadSoFar =
     load.value === null && counted.valid > 0 && counted.valid < LOAD_MIN_VALID_MINUTES && maxHr > rest
       ? model.loadFromDose(counted.sum, calibration)
@@ -101,7 +179,7 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
 
   const floors = isZoneFloors(d.profile.zoneFloors) ? d.profile.zoneFloors : null;
   const zones: number[] =
-    floors !== null || maxHr > rest ? [...zoneSeconds(samples.map((s) => s.hr), rest, maxHr, floors)] : [0, 0, 0, 0, 0, 0];
+    floors !== null || maxHr > rest ? sampleZoneSeconds(samples, rest, maxHr, floors) : [0, 0, 0, 0, 0, 0];
   const sleepSpans = d.periods.filter((p) => sleepProblem(p.onset, p.offset) === null).map((p) => ({ start: p.onset, end: p.offset }));
   const auto: WorkoutRecord[] = detectWorkoutsV2(samples, rest, maxHr, floors, sleepSpans).map((w) => ({
     start: w.start,

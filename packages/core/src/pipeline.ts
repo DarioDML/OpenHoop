@@ -39,7 +39,7 @@ import { applySleepEdits, editsTouching, measuredNight } from './sleepEdits';
 import type { MergedSleepPeriod } from './sleepEdits';
 import { emptyWornSeconds, loadWearChanges, phaseAt, wornSeconds } from './wear';
 import type { WearChange } from './wear';
-import { bindStore } from './store/store';
+import { bindStore, parseRr, toSampleSource, toSampleState, writeDayInTx, writeSleepStagesInTx } from './store/store';
 import { MAIN_NIGHT_LATEST_TOD_S, MAIN_NIGHT_SCAN_AFTER_S, SKIN_BASELINE_MIN_DAYS } from './thresholds';
 import type {
   DayRecord,
@@ -86,6 +86,21 @@ export interface ShadowOptions extends RecomputeOptions {
   metric?: CandidateMetric;
 }
 
+const WRITE_BATCH_DAYS = 30;
+
+type RawBlockRow = {
+  t: number;
+  source: string;
+  hr: number | null;
+  rr: string;
+  steps: number | null;
+  skin_temp_c: number | null;
+  spo2_raw: number | null;
+  state: string | null;
+  motion_g: number | null;
+  chunk_id: number | null;
+};
+
 interface Context {
   store: Store;
   deviceId: number;
@@ -99,6 +114,8 @@ interface Context {
   blocks: Map<number, Block>;
   wear: WearChange[];
   activities: Interval[];
+  skewedChunks: Set<number>;
+  manualDays: Set<string>;
 }
 
 interface Block {
@@ -192,15 +209,76 @@ async function fetchBlocks(ctx: Context, firstBlock: number, lastBlock: number):
   let runStart = -1;
   const flushRun = async (runEnd: number): Promise<void> => {
     if (runStart < 0) return;
-    const rows = await ctx.store.samplesBetween(ctx.deviceId, runStart * BLOCK_S, (runEnd + 1) * BLOCK_S);
-    const byBlock = new Map<number, SampleRow[]>();
-    for (const row of rows) {
-      const index = Math.floor(row.t / BLOCK_S);
-      const bucket = byBlock.get(index);
-      if (bucket === undefined) byBlock.set(index, [row]);
-      else bucket.push(row);
+    const rows = await ctx.store.driver.all<RawBlockRow>(
+      'SELECT t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, chunk_id FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? ORDER BY t, source',
+      [ctx.deviceId, runStart * BLOCK_S, (runEnd + 1) * BLOCK_S],
+    );
+    const numBlocks = runEnd - runStart + 1;
+    const blockList = new Array<Block>(numBlocks);
+    for (let k = 0; k < numBlocks; k++) {
+      const b: Block = { samples: [], chunks: [] };
+      blockList[k] = b;
+      ctx.blocks.set(runStart + k, b);
     }
-    for (let index = runStart; index <= runEnd; index++) ctx.blocks.set(index, toBlock(byBlock.get(index) ?? []));
+    const baseBlock = runStart;
+    const rowCount = rows.length;
+    if (rowCount > 0) {
+      let best = rows[0] as RawBlockRow;
+      let bestRank = SOURCE_RANK[toSampleSource(best.source)];
+      let bestState = toSampleState(best.state);
+      let bestT = best.t;
+      for (let i = 1; i < rowCount; i++) {
+        const row = rows[i] as RawBlockRow;
+        const source = toSampleSource(row.source);
+        const state = toSampleState(row.state);
+        const rank = SOURCE_RANK[source];
+        const t = row.t;
+        if (t === bestT) {
+          if (rank < bestRank) {
+            best = row;
+            bestRank = rank;
+            bestState = state;
+          }
+          continue;
+        }
+        const bIdx = Math.floor(bestT / BLOCK_S) - baseBlock;
+        const curBlock = blockList[bIdx];
+        if (curBlock !== undefined) {
+          const hr = best.hr;
+          curBlock.samples.push({
+            t: bestT,
+            hr: hr !== null && hr >= PLAUSIBLE_HR_MIN_BPM && hr <= PLAUSIBLE_HR_MAX_BPM ? hr : null,
+            rr: parseRr(best.rr),
+            steps: best.steps,
+            skinTempC: best.skin_temp_c,
+            spo2Raw: best.spo2_raw,
+            state: bestState,
+            motionG: best.motion_g,
+          });
+          curBlock.chunks.push(best.chunk_id);
+        }
+        best = row;
+        bestRank = rank;
+        bestState = state;
+        bestT = t;
+      }
+      const bIdx = Math.floor(bestT / BLOCK_S) - baseBlock;
+      const curBlock = blockList[bIdx];
+      if (curBlock !== undefined) {
+        const hr = best.hr;
+        curBlock.samples.push({
+          t: bestT,
+          hr: hr !== null && hr >= PLAUSIBLE_HR_MIN_BPM && hr <= PLAUSIBLE_HR_MAX_BPM ? hr : null,
+          rr: parseRr(best.rr),
+          steps: best.steps,
+          skinTempC: best.skin_temp_c,
+          spo2Raw: best.spo2_raw,
+          state: bestState,
+          motionG: best.motion_g,
+        });
+        curBlock.chunks.push(best.chunk_id);
+      }
+    }
     runStart = -1;
   };
   for (let index = firstBlock; index <= lastBlock; index++) {
@@ -213,27 +291,50 @@ async function fetchBlocks(ctx: Context, firstBlock: number, lastBlock: number):
   await flushRun(lastBlock);
 }
 
-async function readWindow(ctx: Context, from: number, to: number): Promise<Loaded> {
+async function readWindow(ctx: Context, from: number, to: number, collectChunks = true): Promise<Loaded> {
   const start = Math.max(from, ctx.first);
   const end = Math.min(to, ctx.last + 1);
   const samples: Sample[] = [];
-  const chunkIds = new Set<number>();
   if (start >= end) return { samples, chunkIds: [] };
   const firstBlock = Math.floor(start / BLOCK_S);
   const lastBlock = Math.floor((end - 1) / BLOCK_S);
   await fetchBlocks(ctx, firstBlock, lastBlock);
+  const chunkIds = collectChunks ? new Set<number>() : null;
+  let lastChunk: number | null = null;
   for (let index = firstBlock; index <= lastBlock; index++) {
     const block = ctx.blocks.get(index);
-    if (block === undefined) continue;
-    for (let i = 0; i < block.samples.length; i++) {
-      const sample = block.samples[i];
-      if (sample === undefined || sample.t < start || sample.t >= end) continue;
-      samples.push(sample);
-      const chunk = block.chunks[i];
-      if (chunk !== null && chunk !== undefined) chunkIds.add(chunk);
+    if (block === undefined || block.samples.length === 0) continue;
+    const bs = block.samples;
+    const bc = block.chunks;
+    const firstS = bs[0] as Sample;
+    const lastS = bs[bs.length - 1] as Sample;
+    if (firstS.t >= start && lastS.t < end) {
+      for (let i = 0; i < bs.length; i++) {
+        samples.push(bs[i] as Sample);
+        if (chunkIds !== null) {
+          const chunk = bc[i];
+          if (chunk !== null && chunk !== undefined && chunk !== lastChunk) {
+            lastChunk = chunk;
+            chunkIds.add(chunk);
+          }
+        }
+      }
+    } else {
+      for (let i = 0; i < bs.length; i++) {
+        const sample = bs[i] as Sample;
+        if (sample.t < start || sample.t >= end) continue;
+        samples.push(sample);
+        if (chunkIds !== null) {
+          const chunk = bc[i];
+          if (chunk !== null && chunk !== undefined && chunk !== lastChunk) {
+            lastChunk = chunk;
+            chunkIds.add(chunk);
+          }
+        }
+      }
     }
   }
-  return { samples, chunkIds: [...chunkIds] };
+  return { samples, chunkIds: chunkIds === null ? [] : [...chunkIds] };
 }
 
 function evictBefore(ctx: Context, unixS: number): void {
@@ -297,7 +398,7 @@ async function mainNightOf(ctx: Context, index: number): Promise<Night<MergedSle
   const to = Math.min(midnight + SCAN_AFTER_S, ctx.last + 1);
   let found: Night<MergedSleepPeriod> | null = null;
   if (from < to) {
-    const { samples } = await readWindow(ctx, from, to);
+    const { samples } = await readWindow(ctx, from, to, false);
     found = pickMainNight(nightsOf(mergedPeriods(ctx, samples, from, to)), index, ctx.tz);
   }
   ctx.mains.set(index, found);
@@ -315,18 +416,12 @@ async function dayWindow(ctx: Context, index: number): Promise<{ start: number; 
   return { start, end };
 }
 
-async function clockOffsetFlagged(ctx: Context, chunkIds: number[]): Promise<boolean> {
-  if (chunkIds.length === 0) return false;
-  let first = Number.POSITIVE_INFINITY;
-  let last = Number.NEGATIVE_INFINITY;
-  for (const id of chunkIds) {
-    first = Math.min(first, id);
-    last = Math.max(last, id);
+function clockOffsetFlagged(ctx: Context, chunkIds: number[]): boolean {
+  if (ctx.skewedChunks.size === 0 || chunkIds.length === 0) return false;
+  for (let i = 0; i < chunkIds.length; i++) {
+    if (ctx.skewedChunks.has(chunkIds[i] as number)) return true;
   }
-  const skewed = await ctx.store.skewedChunkIds(ctx.deviceId, first, last, CLOCK_OFFSET_LIMIT_S);
-  if (skewed.length === 0) return false;
-  const inDay = new Set(chunkIds);
-  return skewed.some((id) => inDay.has(id));
+  return false;
 }
 
 interface ComputedDay {
@@ -367,7 +462,7 @@ async function computeDay(
 
   const key = formatDayIndex(index);
   const scanned = await mainNightOf(ctx, index);
-  const { samples: before } = await readWindow(ctx, start - BED_LEAD_IN_MAX_S, start);
+  const { samples: before } = await readWindow(ctx, start - BED_LEAD_IN_MAX_S, start, false);
   const periods = mergedPeriods(ctx, samples, start, end, before).filter((p) => p.onset >= start && p.onset < end);
   const main = scanned === null ? null : pickMainNight(nightsOf(periods), index, tz);
   const periodRecords: SleepPeriodRecord[] = periods.map((p) => ({
@@ -398,7 +493,7 @@ async function computeDay(
     wear: ctx.wear,
     activities: ctx.activities.filter((a) => a.end + STRESS_POST_WORKOUT_S >= start && a.start < end),
     history,
-    existing: await ctx.store.getDay(ctx.deviceId, key),
+    existing: ctx.manualDays.has(key) ? await ctx.store.getDay(ctx.deviceId, key) : null,
     profile: ctx.profile,
     calibration: ctx.calibration,
     slots,
@@ -414,7 +509,7 @@ async function computeDay(
   const summary = daySummary(d);
 
   const flags: string[] = [];
-  if (await clockOffsetFlagged(ctx, chunkIds)) flags.push('clock-offset');
+  if (clockOffsetFlagged(ctx, chunkIds)) flags.push('clock-offset');
   if (samples.length < PARTIAL_DAY_SAMPLES) flags.push('partial-day');
 
   const record: DayRecord = {
@@ -474,6 +569,14 @@ async function runDays(
   if (range === null) return [];
   const edits = await store.listSleepEdits(deviceId);
   const last = edits.reduce((latest, e) => Math.max(latest, e.offset - 1), range.last);
+  const skewedRows = await store.driver.all<{ id: number }>(
+    'SELECT id FROM raw_chunks WHERE device_id = ? AND ABS(clock_offset_s) > ?',
+    [deviceId, CLOCK_OFFSET_LIMIT_S],
+  );
+  const manualRows = await store.driver.all<{ day: string }>(
+    "SELECT DISTINCT day FROM workouts WHERE device_id = ? AND source = 'manual'",
+    [deviceId],
+  );
   const ctx: Context = {
     store,
     deviceId,
@@ -487,6 +590,8 @@ async function runDays(
     blocks: new Map(),
     wear: await loadWearChanges(store, deviceId),
     activities: await loggedActivities(store, deviceId),
+    skewedChunks: new Set(skewedRows.map((r) => r.id)),
+    manualDays: new Set(manualRows.map((r) => r.day)),
   };
   const slots = opts.slots ?? SLOTS;
   const versions = activeVersions(slots, opts.choices ?? (await loadAlgoChoices(store, slots)));
@@ -509,6 +614,18 @@ async function runDays(
 
     const total = Math.max(1, localDayIndex(to - 1, ctx.tz) - firstIndex + 1);
     const out: ShadowDay[] = [];
+    const pendingWrites: { record: DayRecord; start: number; end: number; stages: StageEpochRow[] }[] = [];
+    const flushWrites = async (): Promise<void> => {
+      if (pendingWrites.length === 0) return;
+      const batch = pendingWrites.splice(0, pendingWrites.length);
+      await store.driver.transaction(async (tx) => {
+        for (let i = 0; i < batch.length; i++) {
+          const item = batch[i] as { record: DayRecord; start: number; end: number; stages: StageEpochRow[] };
+          await writeDayInTx(tx, item.record);
+          await writeSleepStagesInTx(tx, deviceId, item.start, item.end, item.stages);
+        }
+      });
+    };
     for (let index = firstIndex; ; index++) {
       const { start, end } = await dayWindow(ctx, index);
       if (start >= to || start > last) break;
@@ -519,13 +636,14 @@ async function runDays(
       if (computed === null) continue;
       const { record } = computed;
       if (mode === 'store') {
-        await store.replaceDay(record);
-        await store.replaceSleepStages(deviceId, start, end, computed.stages);
+        pendingWrites.push({ record, start, end, stages: computed.stages });
+        if (pendingWrites.length >= WRITE_BATCH_DAYS) await flushWrites();
       }
       history.push(plausibleDay(record));
       evictBefore(ctx, Math.min(end, localMidnight(index + 2, ctx.tz) - SCAN_BEFORE_S));
       out.push({ day: record.day, start, end, record, active, values: collector?.values() ?? {} });
     }
+    await flushWrites();
     onProgress?.(total, total);
     return out;
   }
