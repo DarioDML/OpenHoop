@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 
@@ -20,19 +20,26 @@ interface Props {
 const AXIS_WIDTH = 40;
 const GAP = 3;
 
-export function BarChart({ data, height = 110, max, formatTick, startLabel, endLabel, scrubLabel, testID }: Props) {
+export const BarChart = memo(function BarChart({ data, height = 110, max, formatTick, startLabel, endLabel, scrubLabel, testID }: Props) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const scrub = useChartScrub(scrubLabel !== undefined && data.length > 0, (px) => (width <= 0 ? null : Math.min(data.length - 1, Math.max(0, Math.floor((px / width) * data.length)))));
   const active = scrub.active;
   const onLayout = (event: LayoutChangeEvent): void => setWidth(event.nativeEvent.layout.width);
 
-  const present = data.filter((v): v is number => v !== null);
-  const top = Math.max(max ?? 0, ...present, 1);
-  const bottom = Math.min(0, ...present);
-  const span = top - bottom;
-  const barW = data.length > 0 ? Math.max(2, (width - GAP * (data.length - 1)) / data.length) : 0;
-  const zeroY = (top / span) * height;
+  const { top, bottom, span, barW, zeroY } = useMemo(() => {
+    let hi = Math.max(max ?? 0, 1);
+    let lo = 0;
+    for (let i = 0; i < data.length; i++) {
+      const v = data[i];
+      if (v === null || v === undefined) continue;
+      if (v > hi) hi = v;
+      if (v < lo) lo = v;
+    }
+    const s = hi - lo;
+    const bw = data.length > 0 ? Math.max(2, (width - GAP * (data.length - 1)) / data.length) : 0;
+    return { top: hi, bottom: lo, span: s, barW: bw, zeroY: (hi / s) * height };
+  }, [data, max, width, height]);
 
   return (
     <View testID={testID} style={{ gap: 4 }}>
@@ -106,4 +113,4 @@ export function BarChart({ data, height = 110, max, formatTick, startLabel, endL
       ) : null}
     </View>
   );
-}
+});

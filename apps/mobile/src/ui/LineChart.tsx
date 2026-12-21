@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
@@ -28,15 +28,68 @@ const AXIS_WIDTH = 40;
 const PAD_Y = 8;
 const PAD_X = 6;
 
-export function LineChart({ data, height = 120, formatTick, emptyLabel, startLabel, endLabel, minSpan = 1, color, band = null, domain = null, guide = null, clamp = {}, scrubLabel, testID }: Props) {
+export const LineChart = memo(function LineChart({ data, height = 120, formatTick, emptyLabel, startLabel, endLabel, minSpan = 1, color, band = null, domain = null, guide = null, clamp = {}, scrubLabel, testID }: Props) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
-  const values = data.filter((v): v is number => v !== null);
-  const scrub = useChartScrub(scrubLabel !== undefined && values.length > 0, (px) => scrubIndex(px, width, data.length, PAD_X));
+  const bandLow = band?.low ?? null;
+  const bandHigh = band?.high ?? null;
+  const domainMin = domain?.min ?? null;
+  const domainMax = domain?.max ?? null;
+  const clampMin = clamp.min;
+  const clampMax = clamp.max;
+
+  const geometry = useMemo(() => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    let valueCount = 0;
+    let lastIndex = -1;
+    for (let i = 0; i < data.length; i++) {
+      const v = data[i];
+      if (v === null || v === undefined) continue;
+      valueCount++;
+      lastIndex = i;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    if (valueCount === 0) return null;
+    if (bandLow !== null && bandLow < lo) lo = bandLow;
+    if (bandHigh !== null && bandHigh > hi) hi = bandHigh;
+    const pad = Math.max((hi - lo) * 0.15, (minSpan - (hi - lo)) / 2, 0);
+    const flat = domainMin === null && domainMax === null && hi === lo ? flatDomain(lo, minSpan, { min: clampMin, max: clampMax }) : null;
+    const padMin = clampMin !== undefined && lo >= clampMin ? Math.max(clampMin, lo - pad) : lo - pad;
+    const padMax = clampMax !== undefined && hi <= clampMax ? Math.min(clampMax, hi + pad) : hi + pad;
+    const min = domainMin !== null ? Math.min(domainMin, lo) : (flat?.min ?? padMin);
+    const max = domainMax !== null ? Math.max(domainMax, hi) : (flat?.max ?? padMax);
+    const span = max - min || 1;
+    const plotH = height - PAD_Y * 2;
+    const x = (i: number): number => (data.length <= 1 ? width / 2 : PAD_X + (i / (data.length - 1)) * (width - PAD_X * 2));
+    const y = (v: number): number => PAD_Y + plotH - ((v - min) / span) * plotH;
+
+    const segments: string[] = [];
+    const lone: number[] = [];
+    const collectLone = data.length > 40;
+    if (width > 0) {
+      let current = '';
+      for (let i = 0; i < data.length; i++) {
+        const v = data[i];
+        if (v === null || v === undefined) {
+          if (current) segments.push(current);
+          current = '';
+        } else {
+          current += `${current ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
+          if (collectLone && (data[i - 1] ?? null) === null && (data[i + 1] ?? null) === null) lone.push(i);
+        }
+      }
+      if (current) segments.push(current);
+    }
+    return { min, max, span, plotH, segments, lone, lastIndex, lastValue: data[lastIndex] ?? null };
+  }, [data, width, height, minSpan, bandLow, bandHigh, domainMin, domainMax, clampMin, clampMax]);
+
+  const scrub = useChartScrub(scrubLabel !== undefined && geometry !== null, (px) => scrubIndex(px, width, data.length, PAD_X));
 
   const onLayout = (event: LayoutChangeEvent): void => setWidth(event.nativeEvent.layout.width);
 
-  if (values.length === 0) {
+  if (geometry === null) {
     return (
       <View style={{ height, alignItems: 'center', justifyContent: 'center' }} testID={testID}>
         <AppText variant="label" muted>
@@ -47,36 +100,9 @@ export function LineChart({ data, height = 120, formatTick, emptyLabel, startLab
   }
 
   const lineColor = color ?? colors.accent;
-  const bandLow = band?.low ?? null;
-  const bandHigh = band?.high ?? null;
-  const lo = Math.min(...values, ...(bandLow === null ? [] : [bandLow]));
-  const hi = Math.max(...values, ...(bandHigh === null ? [] : [bandHigh]));
-  const pad = Math.max((hi - lo) * 0.15, (minSpan - (hi - lo)) / 2, 0);
-  const flat = domain === null && hi === lo ? flatDomain(lo, minSpan, clamp) : null;
-  const padMin = clamp.min !== undefined && lo >= clamp.min ? Math.max(clamp.min, lo - pad) : lo - pad;
-  const padMax = clamp.max !== undefined && hi <= clamp.max ? Math.min(clamp.max, hi + pad) : hi + pad;
-  const min = domain ? Math.min(domain.min, lo) : (flat?.min ?? padMin);
-  const max = domain ? Math.max(domain.max, hi) : (flat?.max ?? padMax);
-  const span = max - min || 1;
-  const plotH = height - PAD_Y * 2;
+  const { min, max, span, plotH, segments, lone, lastIndex, lastValue } = geometry;
   const x = (i: number): number => (data.length <= 1 ? width / 2 : PAD_X + (i / (data.length - 1)) * (width - PAD_X * 2));
   const y = (v: number): number => PAD_Y + plotH - ((v - min) / span) * plotH;
-
-  const segments: string[] = [];
-  let current = '';
-  data.forEach((v, i) => {
-    if (v === null) {
-      if (current) segments.push(current);
-      current = '';
-    } else {
-      current += `${current ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
-    }
-  });
-  if (current) segments.push(current);
-
-  const lone = data.length > 40 ? data.map((v, i) => (v !== null && (data[i - 1] ?? null) === null && (data[i + 1] ?? null) === null ? i : -1)).filter((i) => i >= 0) : [];
-  const lastIndex = data.length - 1 - [...data].reverse().findIndex((v) => v !== null);
-  const lastValue = data[lastIndex] ?? null;
   const singleX = data.length <= 1 || (startLabel !== undefined && startLabel === endLabel);
 
   const active = scrub.active;
@@ -158,4 +184,4 @@ export function LineChart({ data, height = 120, formatTick, emptyLabel, startLab
       ) : null}
     </View>
   );
-}
+});
