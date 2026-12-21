@@ -87,7 +87,7 @@ export function toSampleState(value: string | null): SampleRow['state'] {
 export function parseRr(text: string): number[] {
   const len = text.length;
   if (len === 0) return [];
-  const out: number[] = [];
+  let out: number[] | null = null;
   let val = 0;
   let digits = 0;
   for (let i = 0; i < len; i++) {
@@ -97,7 +97,8 @@ export function parseRr(text: string): number[] {
       digits++;
       if (digits > 15) return text.split(',').map(Number);
     } else if (c === 44 && digits > 0) {
-      out.push(val);
+      if (out === null) out = [val];
+      else out.push(val);
       val = 0;
       digits = 0;
     } else {
@@ -105,6 +106,7 @@ export function parseRr(text: string): number[] {
     }
   }
   if (digits === 0) return text.split(',').map(Number);
+  if (out === null) return [val];
   out.push(val);
   return out;
 }

@@ -217,44 +217,27 @@ const EXPORTS: Record<ExportTable, ExportSpec> = {
   },
 };
 
+const FORMULA_START = /^[=+\-@\t\r]/;
 const PLAIN_NUMBER = /^[+-]?\d+(\.\d+)?$/;
 
 function cell(value: SqlValue | undefined): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number') return String(value);
   if (typeof value !== 'string') return '';
-  const len = value.length;
-  if (len === 0) return '';
-  const c0 = value.charCodeAt(0);
-  const needsFormulaGuard =
-    (c0 === 61 || c0 === 43 || c0 === 45 || c0 === 64 || c0 === 9 || c0 === 13) && !PLAIN_NUMBER.test(value);
-  let needsQuotes = false;
-  let hasQuote = false;
-  for (let i = 0; i < len; i++) {
-    const c = value.charCodeAt(i);
-    if (c === 34) {
-      needsQuotes = true;
-      hasQuote = true;
-    } else if (c === 44 || c === 10 || c === 13) {
-      needsQuotes = true;
-    }
-  }
-  const text = needsFormulaGuard ? `'${value}` : value;
-  if (!needsQuotes) return text;
-  return `"${hasQuote ? text.replaceAll('"', '""') : text}"`;
+  if (value.length === 0) return '';
+  const text = FORMULA_START.test(value) && !PLAIN_NUMBER.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 function formatCsvRows(columns: readonly string[], rows: readonly Record<string, SqlValue>[]): string {
   const nRows = rows.length;
   const nCols = columns.length;
   const lines = new Array<string>(nRows);
+  const colsBuf = new Array<string>(nCols);
   for (let r = 0; r < nRows; r++) {
     const row = rows[r] as Record<string, SqlValue>;
-    let line = nCols > 0 ? cell(row[columns[0] as string]) : '';
-    for (let c = 1; c < nCols; c++) {
-      line += ',' + cell(row[columns[c] as string]);
-    }
-    lines[r] = line;
+    for (let c = 0; c < nCols; c++) colsBuf[c] = cell(row[columns[c] as string]);
+    lines[r] = colsBuf.join(',');
   }
   return `${lines.join('\r\n')}\r\n`;
 }
