@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
@@ -47,7 +47,7 @@ export function elapsedTicks(spanS: number): number[] {
   return [0, ...inner, spanS];
 }
 
-export function HeartRateChart({ points, startS, endS, tzOffsetS, bands, bucketS, height = 180, emptyLabel, axis = 'clock', area = false, scrubLabel, testID }: Props) {
+export const HeartRateChart = memo(function HeartRateChart({ points, startS, endS, tzOffsetS, bands, bucketS, height = 180, emptyLabel, axis = 'clock', area = false, scrubLabel, testID }: Props) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const scrub = useChartScrub<HeartRatePoint>(scrubLabel !== undefined && points.length > 0 && width > 0, (px) =>
@@ -56,7 +56,50 @@ export function HeartRateChart({ points, startS, endS, tzOffsetS, bands, bucketS
   const active = scrub.active;
   const onLayout = (event: LayoutChangeEvent): void => setWidth(event.nativeEvent.layout.width);
 
-  if (points.length === 0) {
+  const geometry = useMemo(() => {
+    if (points.length === 0) return null;
+    let minHr = Infinity;
+    let maxHr = -Infinity;
+    for (let i = 0; i < points.length; i++) {
+      const hr = (points[i] as HeartRatePoint).hr;
+      if (hr < minHr) minHr = hr;
+      if (hr > maxHr) maxHr = hr;
+    }
+    const lo = Math.floor(minHr / 10) * 10 - 10;
+    const hi = Math.ceil(maxHr / 10) * 10 + 10;
+    const span = Math.max(1, endS - startS);
+    const plotH = height - PAD_Y * 2;
+    let path = '';
+    let fill = '';
+    if (width > 0) {
+      const x = (t: number): number => ((t - startS) / span) * width;
+      const y = (hr: number): number => PAD_Y + plotH - ((hr - lo) / (hi - lo)) * plotH;
+      let runStart: number | null = null;
+      let previous: number | null = null;
+      const closeRun = (): void => {
+        if (runStart !== null && previous !== null) fill += `L${x(previous).toFixed(1)} ${height}L${x(runStart).toFixed(1)} ${height}Z`;
+      };
+      for (let i = 0; i < points.length; i++) {
+        const point = points[i] as HeartRatePoint;
+        const connected = previous !== null && point.t - previous <= bucketS * 3;
+        const px = `${x(point.t).toFixed(1)} ${y(point.hr).toFixed(1)}`;
+        path += `${connected ? 'L' : 'M'}${px}`;
+        if (!connected) {
+          closeRun();
+          runStart = point.t;
+          fill += `M${px}`;
+        } else {
+          fill += `L${px}`;
+        }
+        previous = point.t;
+      }
+      closeRun();
+    }
+    const ticks = axis === 'elapsed' ? elapsedTicks(span) : null;
+    return { lo, hi, span, plotH, path, fill, ticks };
+  }, [points, startS, endS, bucketS, height, width, axis]);
+
+  if (geometry === null) {
     return (
       <View style={{ height, alignItems: 'center', justifyContent: 'center' }} testID={testID}>
         <AppText variant="label" muted>
@@ -66,36 +109,9 @@ export function HeartRateChart({ points, startS, endS, tzOffsetS, bands, bucketS
     );
   }
 
-  const values = points.map((p) => p.hr);
-  const lo = Math.floor(Math.min(...values) / 10) * 10 - 10;
-  const hi = Math.ceil(Math.max(...values) / 10) * 10 + 10;
-  const span = Math.max(1, endS - startS);
-  const plotH = height - PAD_Y * 2;
+  const { lo, hi, span, plotH, path, fill, ticks } = geometry;
   const x = (t: number): number => ((t - startS) / span) * width;
   const y = (hr: number): number => PAD_Y + plotH - ((hr - lo) / (hi - lo)) * plotH;
-
-  let path = '';
-  let fill = '';
-  let runStart: number | null = null;
-  let previous: number | null = null;
-  const closeRun = (): void => {
-    if (runStart !== null && previous !== null) fill += `L${x(previous).toFixed(1)} ${height}L${x(runStart).toFixed(1)} ${height}Z`;
-  };
-  for (const point of points) {
-    const connected = previous !== null && point.t - previous <= bucketS * 3;
-    const px = `${x(point.t).toFixed(1)} ${y(point.hr).toFixed(1)}`;
-    path += `${connected ? 'L' : 'M'}${px}`;
-    if (!connected) {
-      closeRun();
-      runStart = point.t;
-      fill += `M${px}`;
-    } else {
-      fill += `L${px}`;
-    }
-    previous = point.t;
-  }
-  closeRun();
-  const ticks = axis === 'elapsed' ? elapsedTicks(span) : null;
   const scrubbing = scrubLabel !== undefined;
 
   return (
@@ -177,4 +193,4 @@ export function HeartRateChart({ points, startS, endS, tzOffsetS, bands, bucketS
       )}
     </View>
   );
-}
+});

@@ -8,7 +8,18 @@ import type { BackupView } from './state';
 
 const DAY_S = 86_400;
 
-export async function loadBackupFacts(store: Pick<Store, 'getSetting'>): Promise<Pick<BackupView, 'lastCopy' | 'pairAgain' | 'restored' | 'reminder'>> {
+export async function loadBackupFacts(
+  store: Pick<Store, 'getSetting'> & Partial<Pick<Store, 'getSettings'>>,
+): Promise<Pick<BackupView, 'lastCopy' | 'pairAgain' | 'restored' | 'reminder'>> {
+  if (store.getSettings !== undefined) {
+    const map = await store.getSettings([LAST_COPY_KEY, PAIR_AGAIN_KEY, RESTORED_KEY, REMINDER_KEY]);
+    return {
+      lastCopy: parseCopySummary(map[LAST_COPY_KEY] ?? null),
+      pairAgain: map[PAIR_AGAIN_KEY] === '1',
+      restored: parseRestoredNote(map[RESTORED_KEY] ?? null),
+      reminder: parseReminder(map[REMINDER_KEY] ?? null),
+    };
+  }
   return {
     lastCopy: parseCopySummary(await store.getSetting(LAST_COPY_KEY)),
     pairAgain: (await store.getSetting(PAIR_AGAIN_KEY)) === '1',

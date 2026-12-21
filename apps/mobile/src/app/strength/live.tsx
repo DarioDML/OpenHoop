@@ -1,7 +1,7 @@
 import { lowConfidenceReps, type LoadReference } from '@openhoop/analytics';
 import type { SessionExercise, StrengthSession, StrengthSet, UpNext } from '@openhoop/core';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 
 import { useAppData, useLive, useRawLive } from '@/data/context';
@@ -65,14 +65,33 @@ import { radius, spacing, useTheme } from '@/ui/theme';
 
 const STACK_BELOW_DP = 380;
 
-function useNowMs(): number {
+function useNowMs(intervalMs = 1000, enabled = true): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    if (!enabled) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(timer);
-  }, []);
+  }, [intervalMs, enabled]);
   return now;
 }
+
+const ElapsedHeader = memo(function ElapsedHeader({ session, elapsedLabel }: { session: StrengthSession; elapsedLabel: string }) {
+  const nowMs = useNowMs(1000, true);
+  const elapsed = formatClockTimer(durationS(session, Math.floor(nowMs / 1000)));
+  return (
+    <View testID="live-elapsed" accessible accessibilityRole="header" accessibilityLabel={`${session.name}, ${elapsedLabel} ${elapsed}`}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+        <AppText variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
+          {session.name}
+        </AppText>
+        <AppText variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 0 }}>
+          {` · ${elapsed}`}
+        </AppText>
+      </View>
+    </View>
+  );
+});
 
 function useRestTimer(onEnd: () => void): { timer: RestTimer; dispatch: (event: RestEvent) => void; tick: (atMs: number) => void } {
   const [timer, setTimer] = useState<RestTimer>(REST_IDLE);
@@ -87,15 +106,17 @@ function useRestTimer(onEnd: () => void): { timer: RestTimer; dispatch: (event: 
     setTimer(after);
     if (restBuzzDue(before, after, atMs)) ended.current();
   }).current;
+  const running = timer.status === 'running';
   useEffect(() => {
+    if (!running) return undefined;
     const id = setInterval(() => tick(Date.now()), 500);
     return () => clearInterval(id);
-  }, [tick]);
-  const dispatch = (event: RestEvent): void => {
+  }, [running, tick]);
+  const dispatch = useCallback((event: RestEvent): void => {
     const next = restReducer(latest.current, event);
     latest.current = next;
     setTimer(next);
-  };
+  }, []);
   return { timer, dispatch, tick };
 }
 
@@ -115,6 +136,108 @@ function useLiveLoad(session: StrengthSession | null, heartRate: readonly HeartR
   cache.current = { points: heartRate, startedAt, endS, referenceKey: refKey, value };
   return value;
 }
+
+const LiveLoadTile = memo(function LiveLoadTile({
+  session,
+  heartRate,
+  referenceAt,
+}: {
+  session: StrengthSession;
+  heartRate: readonly HeartRatePoint[];
+  referenceAt: (atS: number) => LoadReference;
+}) {
+  const { t } = useT();
+  const labels = useStrengthLabels();
+  const nowMs = useNowMs(LOAD_STEP_S * 1000, heartRate.length > 0);
+  const load = useLiveLoad(session, heartRate, nowMs, referenceAt);
+  return (
+    <GridTile
+      label={t('strength.live.load')}
+      value={load.value === null ? null : labels.num(toDisplayLoad(load.value), 0)}
+      missing={t(liveLoadMissing(load.reason))}
+      caption={t('strength.live.loadNote')}
+      testID="live-load"
+    />
+  );
+});
+
+const RestTimerCard = memo(function RestTimerCard({
+  timer,
+  restS,
+  setRestS,
+  buzzOnRest,
+  setBuzzOnRest,
+  connected,
+  dispatch,
+}: {
+  timer: RestTimer;
+  restS: RestSeconds;
+  setRestS: (s: RestSeconds) => void;
+  buzzOnRest: boolean;
+  setBuzzOnRest: (v: boolean) => void;
+  connected: boolean;
+  dispatch: (event: RestEvent) => void;
+}) {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const nowMs = useNowMs(500, timer.status === 'running');
+  const rest = restView(timer, nowMs);
+  return (
+    <Card testID="live-rest">
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
+        <View style={{ gap: 4 }}>
+          <AppText variant="label" muted>
+            {t('strength.live.rest')}
+          </AppText>
+          <Num size={48} testID="live-rest-value">
+            {rest.remainingS === null ? '–' : formatClockTimer(rest.remainingS)}
+          </Num>
+        </View>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          {([-1, 1] as const).map((direction) => (
+            <Pressable
+              key={direction}
+              testID={direction < 0 ? 'live-rest-minus' : 'live-rest-plus'}
+              accessibilityRole="button"
+              accessibilityLabel={t(direction < 0 ? 'strength.live.restLessLabel' : 'strength.live.restMoreLabel', { seconds: REST_STEP_S })}
+              accessibilityState={{ disabled: rest.status !== 'running' }}
+              disabled={rest.status !== 'running'}
+              onPress={() => dispatch({ kind: 'adjust', atMs: Date.now(), deltaS: direction * REST_STEP_S })}
+              style={({ pressed }) => ({
+                minHeight: 44,
+                minWidth: 64,
+                paddingHorizontal: spacing.md,
+                borderRadius: radius.pill,
+                backgroundColor: colors.surfaceAlt,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: rest.status !== 'running' ? 0.4 : pressed ? 0.7 : 1,
+              })}>
+              <AppText variant="name">{t(direction < 0 ? 'strength.live.restLess' : 'strength.live.restMore', { seconds: REST_STEP_S })}</AppText>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      <ProgressBar fraction={rest.fraction} color={colors.metric.loadBright} label={t('strength.live.rest')} />
+      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+        {REST_OPTIONS_S.map((seconds) => (
+          <Pill key={seconds} label={t('strength.live.restOption', { seconds })} selected={restS === seconds} onPress={() => setRestS(seconds)} testID={`live-rest-${seconds}`} />
+        ))}
+      </View>
+      <AppText variant="caption" muted testID="live-rest-state" accessibilityLiveRegion="polite">
+        {rest.status === 'idle' ? t('strength.live.restIdle') : rest.status === 'running' ? t('strength.live.restRunning') : t('strength.live.restDone')}
+      </AppText>
+      {rest.status !== 'idle' ? <Button label={t('strength.live.restSkip')} variant="tertiary" onPress={() => dispatch({ kind: 'skip' })} testID="live-rest-skip" /> : null}
+      <ToggleRow
+        title={t('strength.live.buzz')}
+        subtitle={connected ? t('strength.live.buzzOn') : t('strength.live.buzzOff')}
+        value={buzzOnRest}
+        onChange={setBuzzOnRest}
+        testID="live-rest-buzz"
+      />
+    </Card>
+  );
+});
 
 function liveLoadMissing(reason: string | null): TranslationKey {
   if (reason === 'low-coverage') return 'strength.live.loadLow';
@@ -161,7 +284,6 @@ export default function StrengthLiveScreen() {
   const raw = useRawLive();
   const motionText = useMotionText();
   const labels = useStrengthLabels();
-  const nowMs = useNowMs();
   const session = activeSession(strength.sessions);
   const referenceAt = useLoadReference();
   const connected = device.connection === 'connected';
@@ -189,7 +311,6 @@ export default function StrengthLiveScreen() {
     if (buzzWanted.current) void bandActions.buzzIfConnected?.('target');
   });
   const heartRate = useSessionHeartRate(session, live.active ? live.heartRate : null, live.active ? live.updatedAt : null);
-  const load = useLiveLoad(session, heartRate, nowMs, referenceAt);
   const [bandReps, setBandReps] = useState<number | null>(null);
   const motionOn = motion.highRate && session !== null;
   const autoSetsOn = motionOn && motion.autoSets;
@@ -267,8 +388,6 @@ export default function StrengthLiveScreen() {
     );
   }
 
-  const nowS = Math.floor(nowMs / 1000);
-  const rest = restView(timer, nowMs);
   const total = session.sets.length;
   const exercises = groupExercises(session.exercises);
   const index = Math.min(current, Math.max(0, exercises.length - 1));
@@ -691,18 +810,7 @@ export default function StrengthLiveScreen() {
       title={session.name}
       testID="strength-live"
       close
-      center={
-        <View testID="live-elapsed" accessible accessibilityRole="header" accessibilityLabel={`${session.name}, ${t('strength.live.elapsed')} ${formatClockTimer(durationS(session, nowS))}`}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-            <AppText variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
-              {session.name}
-            </AppText>
-            <AppText variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 0 }}>
-              {` · ${formatClockTimer(durationS(session, nowS))}`}
-            </AppText>
-          </View>
-        </View>
-      }
+      center={<ElapsedHeader session={session} elapsedLabel={t('strength.live.elapsed')} />}
       hero={hero}>
       <StrengthLockScreenSync content={lockContent} handlers={lockHandlers} />
       {live.active && live.heartRate === null ? (
@@ -760,68 +868,18 @@ export default function StrengthLiveScreen() {
         </Card>
       ) : null}
 
-      <Card testID="live-rest">
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
-          <View style={{ gap: 4 }}>
-            <AppText variant="label" muted>
-              {t('strength.live.rest')}
-            </AppText>
-            <Num size={48} testID="live-rest-value">
-              {rest.remainingS === null ? '–' : formatClockTimer(rest.remainingS)}
-            </Num>
-          </View>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            {([-1, 1] as const).map((direction) => (
-              <Pressable
-                key={direction}
-                testID={direction < 0 ? 'live-rest-minus' : 'live-rest-plus'}
-                accessibilityRole="button"
-                accessibilityLabel={t(direction < 0 ? 'strength.live.restLessLabel' : 'strength.live.restMoreLabel', { seconds: REST_STEP_S })}
-                accessibilityState={{ disabled: rest.status !== 'running' }}
-                disabled={rest.status !== 'running'}
-                onPress={() => dispatch({ kind: 'adjust', atMs: Date.now(), deltaS: direction * REST_STEP_S })}
-                style={({ pressed }) => ({
-                  minHeight: 44,
-                  minWidth: 64,
-                  paddingHorizontal: spacing.md,
-                  borderRadius: radius.pill,
-                  backgroundColor: colors.surfaceAlt,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: rest.status !== 'running' ? 0.4 : pressed ? 0.7 : 1,
-                })}>
-                <AppText variant="name">{t(direction < 0 ? 'strength.live.restLess' : 'strength.live.restMore', { seconds: REST_STEP_S })}</AppText>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-        <ProgressBar fraction={rest.fraction} color={colors.metric.loadBright} label={t('strength.live.rest')} />
-        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-          {REST_OPTIONS_S.map((seconds) => (
-            <Pill key={seconds} label={t('strength.live.restOption', { seconds })} selected={restS === seconds} onPress={() => setRestS(seconds)} testID={`live-rest-${seconds}`} />
-          ))}
-        </View>
-        <AppText variant="caption" muted testID="live-rest-state" accessibilityLiveRegion="polite">
-          {rest.status === 'idle' ? t('strength.live.restIdle') : rest.status === 'running' ? t('strength.live.restRunning') : t('strength.live.restDone')}
-        </AppText>
-        {rest.status !== 'idle' ? <Button label={t('strength.live.restSkip')} variant="tertiary" onPress={() => dispatch({ kind: 'skip' })} testID="live-rest-skip" /> : null}
-        <ToggleRow
-          title={t('strength.live.buzz')}
-          subtitle={connected ? t('strength.live.buzzOn') : t('strength.live.buzzOff')}
-          value={buzzOnRest}
-          onChange={setBuzzOnRest}
-          testID="live-rest-buzz"
-        />
-      </Card>
+      <RestTimerCard
+        timer={timer}
+        restS={restS}
+        setRestS={setRestS}
+        buzzOnRest={buzzOnRest}
+        setBuzzOnRest={setBuzzOnRest}
+        connected={connected}
+        dispatch={dispatch}
+      />
 
       <StatGrid testID="live-tiles">
-        <GridTile
-          label={t('strength.live.load')}
-          value={load.value === null ? null : labels.num(toDisplayLoad(load.value), 0)}
-          missing={t(liveLoadMissing(load.reason))}
-          caption={t('strength.live.loadNote')}
-          testID="live-load"
-        />
+        <LiveLoadTile session={session} heartRate={heartRate} referenceAt={referenceAt} />
         <GridTile label={t('strength.live.volume')} value={volume.value} unit={volume.unit} caption={t('strength.live.volumeNote')} testID="live-volume" />
       </StatGrid>
 
