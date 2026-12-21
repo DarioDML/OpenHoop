@@ -77,7 +77,9 @@ export class Session {
   private sequence = 0;
   private readonly pending = new Map<string, Pending>();
   private readonly packetListeners = new Set<(packet: Packet, raw: Uint8Array) => void>();
+  private packetListenerSnapshot: readonly ((packet: Packet, raw: Uint8Array) => void)[] = [];
   private readonly disconnectListeners = new Set<() => void>();
+  private disconnectListenerSnapshot: readonly (() => void)[] = [];
   private unsubscribers: (() => Promise<void>)[] = [];
   private removeDisconnectHook: (() => void) | null = null;
   private helloInfo: HelloInfo | null = null;
@@ -214,12 +216,18 @@ export class Session {
 
   onPacket(callback: (packet: Packet, raw: Uint8Array) => void): () => void {
     this.packetListeners.add(callback);
-    return () => this.packetListeners.delete(callback);
+    this.packetListenerSnapshot = [...this.packetListeners];
+    return () => {
+      if (this.packetListeners.delete(callback)) this.packetListenerSnapshot = [...this.packetListeners];
+    };
   }
 
   onDisconnect(callback: () => void): () => void {
     this.disconnectListeners.add(callback);
-    return () => this.disconnectListeners.delete(callback);
+    this.disconnectListenerSnapshot = [...this.disconnectListeners];
+    return () => {
+      if (this.disconnectListeners.delete(callback)) this.disconnectListenerSnapshot = [...this.disconnectListeners];
+    };
   }
 
   async close(): Promise<void> {
@@ -285,7 +293,8 @@ export class Session {
       packet = { kind: 'unknown', packetType: raw[PACKET_TYPE_OFFSET] ?? 0 };
     }
     if (packet.kind === 'commandResponse') this.handleResponse(packet);
-    for (const listener of [...this.packetListeners]) listener(packet, raw);
+    const listeners = this.packetListenerSnapshot;
+    for (let i = 0; i < listeners.length; i++) (listeners[i] as (packet: Packet, raw: Uint8Array) => void)(packet, raw);
   }
 
   private handleResponse(response: CommandResponse): void {
@@ -305,7 +314,8 @@ export class Session {
     if (this.disconnected) return;
     this.disconnected = true;
     this.rejectAll(new DisconnectedError());
-    for (const listener of [...this.disconnectListeners]) listener();
+    const listeners = this.disconnectListenerSnapshot;
+    for (let i = 0; i < listeners.length; i++) (listeners[i] as () => void)();
   }
 
   private rejectAll(error: Error): void {

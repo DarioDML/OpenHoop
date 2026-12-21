@@ -2,6 +2,14 @@ import type { SqlDriver, SqlValue } from './types';
 
 const MAX_PARAMS_PER_STATEMENT = 8000;
 
+function repeatPlaceholder(placeholder: string, count: number): string {
+  if (count <= 0) return '';
+  if (count === 1) return placeholder;
+  const parts = new Array<string>(count);
+  for (let i = 0; i < count; i++) parts[i] = placeholder;
+  return parts.join(', ');
+}
+
 export async function bulkInsert(
   driver: SqlDriver,
   head: string,
@@ -9,14 +17,22 @@ export async function bulkInsert(
   rows: SqlValue[][],
   tail = '',
 ): Promise<number> {
+  const total = rows.length;
+  if (total === 0) return 0;
   const rowsPerStatement = Math.max(1, Math.floor(MAX_PARAMS_PER_STATEMENT / columnCount));
   const placeholder = `(${new Array<string>(columnCount).fill('?').join(', ')})`;
+  const fullSql = total >= rowsPerStatement ? `${head} VALUES ${repeatPlaceholder(placeholder, rowsPerStatement)}${tail}` : '';
   let changes = 0;
-  for (let start = 0; start < rows.length; start += rowsPerStatement) {
-    const batch = rows.slice(start, start + rowsPerStatement);
-    const params: SqlValue[] = [];
-    for (const row of batch) for (const value of row) params.push(value);
-    const sql = `${head} VALUES ${new Array<string>(batch.length).fill(placeholder).join(', ')}${tail}`;
+  for (let start = 0; start < total; start += rowsPerStatement) {
+    const end = start + rowsPerStatement < total ? start + rowsPerStatement : total;
+    const count = end - start;
+    const params = new Array<SqlValue>(count * columnCount);
+    let p = 0;
+    for (let i = start; i < end; i++) {
+      const row = rows[i] as SqlValue[];
+      for (let c = 0; c < columnCount; c++) params[p++] = row[c] as SqlValue;
+    }
+    const sql = count === rowsPerStatement ? fullSql : `${head} VALUES ${repeatPlaceholder(placeholder, count)}${tail}`;
     changes += (await driver.run(sql, params)).changes;
   }
   return changes;

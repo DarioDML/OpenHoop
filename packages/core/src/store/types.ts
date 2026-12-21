@@ -336,6 +336,7 @@ export interface Store {
   getDay(deviceId: number, day: string): Promise<DayRecord | null>;
   listDays(deviceId: number, fromDay: string, toDay: string): Promise<DayRecord[]>;
   getSetting(key: string): Promise<string | null>;
+  getSettings(keys: readonly string[]): Promise<Record<string, string | null>>;
   setSetting(key: string, value: string): Promise<void>;
   clearDerived(deviceId: number): Promise<void>;
   replaceSleepStages(deviceId: number, from: number, to: number, epochs: readonly StageEpochRow[]): Promise<void>;

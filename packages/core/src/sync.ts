@@ -92,7 +92,10 @@ type SyncEvent =
   | { type: 'failed'; error: CommandFailedError };
 
 class EventQueue {
+  private readonly priority: SyncEvent[] = [];
+  private priorityHead = 0;
   private readonly items: SyncEvent[] = [];
+  private itemsHead = 0;
   private waiter: ((event: SyncEvent) => void) | null = null;
   private readonly cleanups: (() => void)[] = [];
 
@@ -120,15 +123,33 @@ class EventQueue {
     if (waiter !== null) {
       this.waiter = null;
       waiter(event);
+    } else if (event.type === 'disconnect' || event.type === 'abort') {
+      this.priority.push(event);
     } else {
       this.items.push(event);
     }
   }
 
   next(timeoutMs: number): Promise<SyncEvent> {
-    const priority = this.items.findIndex((e) => e.type === 'disconnect' || e.type === 'abort');
-    const queued = priority >= 0 ? this.items.splice(priority, 1)[0] : this.items.shift();
-    if (queued !== undefined) return Promise.resolve(queued);
+    if (this.priorityHead < this.priority.length) {
+      const queued = this.priority[this.priorityHead++] as SyncEvent;
+      if (this.priorityHead === this.priority.length) {
+        this.priority.length = 0;
+        this.priorityHead = 0;
+      }
+      return Promise.resolve(queued);
+    }
+    if (this.itemsHead < this.items.length) {
+      const queued = this.items[this.itemsHead++] as SyncEvent;
+      if (this.itemsHead === this.items.length) {
+        this.items.length = 0;
+        this.itemsHead = 0;
+      } else if (this.itemsHead > 1024 && this.itemsHead * 2 >= this.items.length) {
+        this.items.splice(0, this.itemsHead);
+        this.itemsHead = 0;
+      }
+      return Promise.resolve(queued);
+    }
     return new Promise<SyncEvent>((resolve) => {
       const cancel = this.session.clock.schedule(timeoutMs, () => {
         if (this.waiter !== deliver) return;
@@ -206,36 +227,44 @@ function addFrameKind(tally: ChunkTally, deviceId: number, ownerFloor: number | 
         tally.discarded += 1;
         return;
       }
-      tally.chunk.add(raw);
-      if (packet.record.type === 'unknown') tally.unknownFrames += 1;
-      mergeSignals(tally.signals, signalsFromPacket(deviceId, packet));
-      const sample = sampleFromPacket(deviceId, packet);
-      if (sample !== null) tally.samples.push({ ...sample, source: 'history' });
+      tally.chunk.addOwned(raw);
+      const recordType = packet.record.type;
+      if (recordType === 'unknown') {
+        tally.unknownFrames += 1;
+      } else if (recordType === 'biometric') {
+        const sample = sampleFromPacket(deviceId, packet);
+        if (sample !== null) {
+          sample.source = 'history';
+          tally.samples.push(sample);
+        }
+      } else {
+        mergeSignals(tally.signals, signalsFromPacket(deviceId, packet));
+      }
       return;
     }
     case 'event':
       if (ownerFloor !== null && packet.unixS < ownerFloor) return;
-      tally.chunk.add(raw);
+      tally.chunk.addOwned(raw);
       tally.events.push(eventRowFromPacket(deviceId, packet));
       return;
     case 'packEvent': {
       if (ownerFloor !== null && packet.unixS < ownerFloor) return;
-      tally.chunk.add(raw);
+      tally.chunk.addOwned(raw);
       const row = packEventFromPacket(deviceId, packet);
       if (row !== null) tally.packEvents.push(row);
       return;
     }
     case 'console':
       if (ownerFloor !== null && packet.unixS < ownerFloor) return;
-      tally.chunk.add(raw);
+      tally.chunk.addOwned(raw);
       tally.console.push(consoleRowFromPacket(deviceId, packet));
       return;
     case 'unknown':
-      tally.chunk.add(raw);
+      tally.chunk.addOwned(raw);
       tally.unknownFrames += 1;
       return;
     default:
-      tally.chunk.add(raw);
+      tally.chunk.addOwned(raw);
   }
 }
 
