@@ -7,7 +7,7 @@ import { decodeEventDetail } from './bandEvents';
 import type { PackReading } from './batteryPack';
 import { decodePackPayload } from './batteryPack';
 import type { RecordBody } from './records';
-import { decodeRecordWithReader, rrList } from './records';
+import { decodeRecord, rrList } from './records';
 import type { FieldIndex } from './schema';
 import { readValue, schema, spec } from './schema';
 
@@ -350,30 +350,33 @@ function decodeMetadata(r: ByteReader): Packet {
 }
 
 const REC_HEADER = schema.recordHeader;
-const REC_LAYOUT = spec(REC_HEADER, 'layout');
-const REC_INDEX = spec(REC_HEADER, 'record_index');
-const REC_UNIX_S = spec(REC_HEADER, 'unix_s');
-const REC_SUBSEC = spec(REC_HEADER, 'subsec');
+const REC_LAYOUT_OFF = spec(REC_HEADER, 'layout').offset ?? 0;
+const REC_INDEX_OFF = spec(REC_HEADER, 'record_index').offset ?? 0;
+const REC_UNIX_S_OFF = spec(REC_HEADER, 'unix_s').offset ?? 0;
+const REC_SUBSEC_OFF = spec(REC_HEADER, 'subsec').offset ?? 0;
+const REC_REQUIRED_END = Math.max(REC_LAYOUT_OFF + 1, REC_INDEX_OFF + 4, REC_UNIX_S_OFF + 4);
+const REC_SUBSEC_END = REC_SUBSEC_OFF + 2;
 
-function decodeDataRecord(raw: Uint8Array, r: ByteReader, packetType: 43 | 47): Packet {
-  let layout: number | null;
-  let recordIndex: number | null;
-  let unixS: number | null;
-  try {
-    layout = readValue(r, REC_LAYOUT);
-    recordIndex = readValue(r, REC_INDEX);
-    unixS = readValue(r, REC_UNIX_S);
-  } catch (e) {
-    if (e instanceof RangeError) return unknownPacket(packetType);
-    throw e;
-  }
-  if (layout === null || recordIndex === null || unixS === null) return unknownPacket(packetType);
-  let subsec = 0;
-  try {
-    subsec = readValue(r, REC_SUBSEC) ?? 0;
-  } catch (e) {
-    if (!(e instanceof RangeError)) throw e;
-  }
+function decodeDataRecordDirect(raw: Uint8Array, packetType: 43 | 47): Packet {
+  const bodyEnd = raw.length - 4;
+  if (bodyEnd < REC_REQUIRED_END) return unknownPacket(packetType);
+  const layout = raw[REC_LAYOUT_OFF] as number;
+  const recordIndex =
+    ((raw[REC_INDEX_OFF] as number) |
+      ((raw[REC_INDEX_OFF + 1] as number) << 8) |
+      ((raw[REC_INDEX_OFF + 2] as number) << 16) |
+      ((raw[REC_INDEX_OFF + 3] as number) << 24)) >>>
+    0;
+  const unixS =
+    ((raw[REC_UNIX_S_OFF] as number) |
+      ((raw[REC_UNIX_S_OFF + 1] as number) << 8) |
+      ((raw[REC_UNIX_S_OFF + 2] as number) << 16) |
+      ((raw[REC_UNIX_S_OFF + 3] as number) << 24)) >>>
+    0;
+  const subsec =
+    bodyEnd >= REC_SUBSEC_END
+      ? (raw[REC_SUBSEC_OFF] as number) | ((raw[REC_SUBSEC_OFF + 1] as number) << 8)
+      : 0;
   return {
     kind: 'record',
     packetType,
@@ -381,7 +384,7 @@ function decodeDataRecord(raw: Uint8Array, r: ByteReader, packetType: 43 | 47): 
     recordIndex,
     unixS,
     subsec,
-    record: decodeRecordWithReader(r, raw.length, layout),
+    record: decodeRecord(raw, layout),
   };
 }
 
@@ -392,16 +395,17 @@ export function decodeFrame(raw: Uint8Array): Packet {
 
 // Only for frames that already passed validateFrame, such as the ones Reassembler hands out; anything else must go through decodeFrame.
 export function decodeValidatedFrame(raw: Uint8Array): Packet {
+  if (raw.length < 13) throw new RangeError('frame too short');
+  const packetType = raw[8] as number;
+  if (packetType === 47 || packetType === 43) {
+    return decodeDataRecordDirect(raw, packetType);
+  }
   const r = new ByteReader(raw, raw.length - 4);
-  const packetType = r.u8(8);
   switch (packetType) {
     case 36:
       return decodeCommandResponse(r);
     case 40:
       return decodeRealtime(r);
-    case 43:
-    case 47:
-      return decodeDataRecord(raw, r, packetType);
     case 48:
       return decodeEvent(r);
     case 49:

@@ -11,20 +11,38 @@ export class FrameError extends Error {
   }
 }
 
-const CRC16_TABLE: Uint16Array = (() => {
-  const table = new Uint16Array(256);
+const CRC16_TABLES: Uint16Array = (() => {
+  const tables = new Uint16Array(4 * 256);
   for (let n = 0; n < 256; n++) {
     let c = n;
     for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xa001 : c >>> 1;
-    table[n] = c;
+    tables[n] = c;
   }
-  return table;
+  for (let n = 0; n < 256; n++) {
+    let c = tables[n] as number;
+    for (let k = 1; k < 4; k++) {
+      c = (tables[c & 0xff] as number) ^ (c >>> 8);
+      tables[k * 256 + n] = c;
+    }
+  }
+  return tables;
 })();
 
 function crc16ModbusRange(data: Uint8Array, start: number, end: number): number {
-  const table = CRC16_TABLE;
+  const t = CRC16_TABLES;
   let crc = 0xffff;
-  for (let n = start; n < end; n++) crc = (table[(crc ^ (data[n] as number)) & 0xff] as number) ^ (crc >>> 8);
+  let n = start;
+  const end4 = end - 3;
+  for (; n < end4; n += 4) {
+    const b0 = (crc ^ (data[n] as number)) & 0xff;
+    const b1 = ((crc >>> 8) ^ (data[n + 1] as number)) & 0xff;
+    crc =
+      (t[768 + b0] as number) ^
+      (t[512 + b1] as number) ^
+      (t[256 + (data[n + 2] as number)] as number) ^
+      (t[data[n + 3] as number] as number);
+  }
+  for (; n < end; n++) crc = (t[(crc ^ (data[n] as number)) & 0xff] as number) ^ (crc >>> 8);
   return crc;
 }
 
