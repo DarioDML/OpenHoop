@@ -7,7 +7,7 @@ import { decodeEventDetail } from './bandEvents';
 import type { PackReading } from './batteryPack';
 import { decodePackPayload } from './batteryPack';
 import type { RecordBody } from './records';
-import { decodeRecord, rrList } from './records';
+import { decodeRecordWithReader, rrList } from './records';
 import type { FieldIndex } from './schema';
 import { readValue, schema, spec } from './schema';
 
@@ -349,20 +349,39 @@ function decodeMetadata(r: ByteReader): Packet {
   return packet;
 }
 
+const REC_HEADER = schema.recordHeader;
+const REC_LAYOUT = spec(REC_HEADER, 'layout');
+const REC_INDEX = spec(REC_HEADER, 'record_index');
+const REC_UNIX_S = spec(REC_HEADER, 'unix_s');
+const REC_SUBSEC = spec(REC_HEADER, 'subsec');
+
 function decodeDataRecord(raw: Uint8Array, r: ByteReader, packetType: 43 | 47): Packet {
-  const f = schema.recordHeader;
-  const layout = attempt(() => readValue(r, spec(f, 'layout')));
-  const recordIndex = attempt(() => readValue(r, spec(f, 'record_index')));
-  const unixS = attempt(() => readValue(r, spec(f, 'unix_s')));
+  let layout: number | null;
+  let recordIndex: number | null;
+  let unixS: number | null;
+  try {
+    layout = readValue(r, REC_LAYOUT);
+    recordIndex = readValue(r, REC_INDEX);
+    unixS = readValue(r, REC_UNIX_S);
+  } catch (e) {
+    if (e instanceof RangeError) return unknownPacket(packetType);
+    throw e;
+  }
   if (layout === null || recordIndex === null || unixS === null) return unknownPacket(packetType);
+  let subsec = 0;
+  try {
+    subsec = readValue(r, REC_SUBSEC) ?? 0;
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+  }
   return {
     kind: 'record',
     packetType,
     layout,
     recordIndex,
     unixS,
-    subsec: numberOr(r, f, 'subsec', 0),
-    record: decodeRecord(raw, layout),
+    subsec,
+    record: decodeRecordWithReader(r, raw.length, layout),
   };
 }
 
