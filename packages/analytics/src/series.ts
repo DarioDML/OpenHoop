@@ -52,14 +52,16 @@ export function nightGuard(samples: readonly Sample[], night: Night): Reason | n
 }
 
 export function median(sortedOrNot: readonly number[]): number | null {
-  if (sortedOrNot.length === 0) return null;
-  const v = sortedOrNot.slice().sort((a, b) => a - b);
-  const k = v.length;
+  const k = sortedOrNot.length;
+  if (k === 0) return null;
+  if (k === 1) return sortedOrNot[0] ?? null;
+  const v = new Float64Array(k);
+  for (let i = 0; i < k; i++) v[i] = sortedOrNot[i] as number;
+  v.sort();
   const mid = k >> 1;
-  const hi = v[mid] ?? Number.NaN;
-  if (k % 2 === 1) return hi;
-  const lo = v[mid - 1] ?? Number.NaN;
-  return (lo + hi) / 2;
+  const hi = v[mid] as number;
+  if ((k & 1) === 1) return hi;
+  return ((v[mid - 1] as number) + hi) / 2;
 }
 
 type Measured = Pick<Sample, 'steps'> & Partial<Pick<Sample, 'hr' | 'state' | 'motionG'>>;

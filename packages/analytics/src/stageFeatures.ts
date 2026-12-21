@@ -33,29 +33,44 @@ export interface StageFeatures {
 export function epochSeries(rows: readonly Sample[], start: number, epochs: number): EpochSeries {
   const hrSum = new Float64Array(epochs);
   const hrSquare = new Float64Array(epochs);
-  const hrN = new Float64Array(epochs);
+  const hrN = new Int32Array(epochs);
   const motSum = new Float64Array(epochs);
-  const motN = new Float64Array(epochs);
+  const motN = new Int32Array(epochs);
   const end = start + epochs * STAGE_EPOCH_S;
   for (let i = lowerBound(rows, start); i < rows.length; i++) {
-    const r = rows[i];
-    if (r === undefined || r.t >= end) break;
+    const r = rows[i] as Sample;
+    if (r.t >= end) break;
     const k = Math.floor((r.t - start) / STAGE_EPOCH_S);
-    if (isValidHr(r.hr)) {
-      hrSum[k] = (hrSum[k] ?? 0) + r.hr;
-      hrSquare[k] = (hrSquare[k] ?? 0) + r.hr * r.hr;
-      hrN[k] = (hrN[k] ?? 0) + 1;
+    const h = r.hr;
+    if (isValidHr(h)) {
+      hrSum[k] = (hrSum[k] as number) + h;
+      hrSquare[k] = (hrSquare[k] as number) + h * h;
+      hrN[k] = (hrN[k] as number) + 1;
     }
-    if (r.motionG !== null && Number.isFinite(r.motionG) && r.motionG >= 0) {
-      motSum[k] = (motSum[k] ?? 0) + r.motionG;
-      motN[k] = (motN[k] ?? 0) + 1;
+    const m = r.motionG;
+    if (m !== null && Number.isFinite(m) && m >= 0) {
+      motSum[k] = (motSum[k] as number) + m;
+      motN[k] = (motN[k] as number) + 1;
     }
   }
-  const mean = (sum: Float64Array, n: Float64Array): Float64Array =>
-    sum.map((s, k) => ((n[k] ?? 0) >= STAGE_MIN_VALID_S ? s / (n[k] ?? 1) : Number.NaN));
-  const hr = mean(hrSum, hrN);
-  const spread = hr.map((m, k) => (Number.isNaN(m) ? Number.NaN : Math.sqrt(Math.max((hrSquare[k] ?? 0) / (hrN[k] ?? 1) - m * m, 0))));
-  return { hr, spread, motion: mean(motSum, motN) };
+  const hr = new Float64Array(epochs);
+  const spread = new Float64Array(epochs);
+  const motion = new Float64Array(epochs);
+  for (let k = 0; k < epochs; k++) {
+    const hn = hrN[k] as number;
+    if (hn >= STAGE_MIN_VALID_S) {
+      const m = (hrSum[k] as number) / hn;
+      hr[k] = m;
+      const v = (hrSquare[k] as number) / hn - m * m;
+      spread[k] = Math.sqrt(v > 0 ? v : 0);
+    } else {
+      hr[k] = Number.NaN;
+      spread[k] = Number.NaN;
+    }
+    const mn = motN[k] as number;
+    motion[k] = mn >= STAGE_MIN_VALID_S ? (motSum[k] as number) / mn : Number.NaN;
+  }
+  return { hr, spread, motion };
 }
 
 export function hasSignal(series: EpochSeries): boolean {
@@ -141,12 +156,18 @@ export function stageFeatures(
   const beats = beatFeatures(beatMeasures(beatList(rows, start, epochs), epochs, live), epochs);
   for (const [name, column] of beats ?? []) columns.set(name, column);
   const missing = nanSeries(epochs);
-  const ordered = names.map((name) => columns.get(name) ?? missing);
-  const out: Float64Array[] = [];
-  const scored: boolean[] = [];
+  const nFeat = names.length;
+  const ordered = new Array<Float64Array>(nFeat);
+  for (let j = 0; j < nFeat; j++) ordered[j] = columns.get(names[j] as string) ?? missing;
+  const out = new Array<Float64Array>(epochs);
+  const scored = new Array<boolean>(epochs);
+  const hr = series.hr;
+  const motion = series.motion;
   for (let k = 0; k < epochs; k++) {
-    out.push(Float64Array.from(ordered, (column) => column[k] ?? Number.NaN));
-    scored.push(Number.isFinite(series.hr[k] ?? Number.NaN) && Number.isFinite(series.motion[k] ?? Number.NaN));
+    const row = new Float64Array(nFeat);
+    for (let j = 0; j < nFeat; j++) row[j] = (ordered[j] as Float64Array)[k] as number;
+    out[k] = row;
+    scored[k] = Number.isFinite(hr[k] as number) && Number.isFinite(motion[k] as number);
   }
   return { rows: out, scored };
 }

@@ -1,5 +1,5 @@
 import { CADENCE_BRISK_SPM, minuteCadence } from './cadence';
-import { sortedUnique } from './series';
+import { measuredNothing, median as seriesMedian, sortedUnique } from './series';
 import type { Sample } from './types';
 import { zoneSeconds } from './zones';
 import type { ZoneFloors } from './zones';
@@ -81,23 +81,29 @@ interface Run extends Span {
   pieces: Piece[];
 }
 
-type Awake = (t: number) => boolean;
-
-const always: Awake = () => true;
-
-function length(s: Span): number {
-  return s.end - s.start + 1;
+function lowerBound(rows: readonly Sample[], t: number): number {
+  let lo = 0;
+  let hi = rows.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if ((rows[mid] as Sample).t < t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
-function heartRateRuns(rows: readonly Sample[], rest: number, max: number, awake: Awake): Span[] {
+function heartRateRuns(rows: readonly Sample[], rest: number, max: number, sleepSpans: readonly Span[]): Span[] {
   const spans: Span[] = [];
+  const reserve = max - rest;
+  const hasSleep = sleepSpans.length > 0;
   let broken = false;
-  for (const s of rows) {
-    if (!awake(s.t)) {
+  for (let i = 0; i < rows.length; i++) {
+    const s = rows[i] as Sample;
+    if (hasSleep && inSleep(s.t, sleepSpans)) {
       broken = true;
       continue;
     }
-    if (s.hr === null || (s.hr - rest) / (max - rest) < WORKOUT_RESERVE_FRACTION) continue;
+    if (s.hr === null || (s.hr - rest) / reserve < WORKOUT_RESERVE_FRACTION) continue;
     const last = spans[spans.length - 1];
     if (last !== undefined && !broken && s.t - last.end - 1 <= WORKOUT_MAX_GAP_S) last.end = s.t;
     else spans.push({ start: s.t, end: s.t });
@@ -107,13 +113,30 @@ function heartRateRuns(rows: readonly Sample[], rest: number, max: number, awake
 }
 
 function heartRateSpans(rows: readonly Sample[], rest: number, max: number): [number, number][] {
-  return heartRateRuns(rows, rest, max, always)
+  return heartRateRuns(rows, rest, max, [])
     .filter((s) => length(s) >= WORKOUT_MIN_S)
     .map((s) => [s.start, s.end]);
 }
 
 function between(rows: readonly Sample[], start: number, end: number): Sample[] {
-  return rows.filter((r) => r.t >= start && r.t <= end);
+  const lo = lowerBound(rows, start);
+  const hi = lowerBound(rows, end + 1);
+  return rows.slice(lo, hi);
+}
+
+function sliceForCadence(rows: readonly Sample[], from: number, to: number): Sample[] {
+  const lo = lowerBound(rows, from);
+  const hi = lowerBound(rows, to);
+  let start = lo;
+  for (let j = lo - 1; j >= 0; j--) {
+    const s = rows[j] as Sample;
+    if (s.steps !== null && Number.isFinite(s.steps)) {
+      start = j;
+      break;
+    }
+    if (measuredNothing(s)) break;
+  }
+  return rows.slice(start, hi);
 }
 
 function workoutOf(rows: readonly Sample[], start: number, end: number, rest: number, max: number, floors: ZoneFloors | null): Workout | null {
@@ -140,41 +163,85 @@ export function detectWorkouts(samples: Sample[], rest: number, max: number, flo
   return out;
 }
 
+function length(s: Span): number {
+  return s.end - s.start + 1;
+}
+
 function median(values: readonly number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? (sorted[mid] ?? null) : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
+  return seriesMedian(values);
 }
 
 function motionOf(rows: readonly Sample[]): number[] {
   const out: number[] = [];
-  for (const r of rows) if (r.motionG !== null && Number.isFinite(r.motionG)) out.push(r.motionG);
+  for (let i = 0; i < rows.length; i++) {
+    const m = (rows[i] as Sample).motionG;
+    if (m !== null && Number.isFinite(m)) out.push(m);
+  }
   return out;
 }
 
+function awakeMotionMedian(rows: readonly Sample[], sleepSpans: readonly Span[]): number | null {
+  const hasSleep = sleepSpans.length > 0;
+  const out = new Float64Array(rows.length);
+  let count = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const s = rows[i] as Sample;
+    const m = s.motionG;
+    if (m === null || !Number.isFinite(m)) continue;
+    if (hasSleep && inSleep(s.t, sleepSpans)) continue;
+    out[count++] = m;
+  }
+  if (count === 0) return null;
+  const view = out.subarray(0, count);
+  view.sort();
+  const mid = count >>> 1;
+  return (count & 1) === 1 ? (view[mid] as number) : ((view[mid - 1] as number) + (view[mid] as number)) / 2;
+}
+
 function inSleep(t: number, sleepSpans: readonly Span[]): boolean {
-  return sleepSpans.some((s) => t >= s.start && t <= s.end);
+  for (let i = 0; i < sleepSpans.length; i++) {
+    const s = sleepSpans[i] as Span;
+    if (t >= s.start && t <= s.end) return true;
+  }
+  return false;
 }
 
 function sleepWithin(from: number, to: number, sleepSpans: readonly Span[]): boolean {
-  return sleepSpans.some((s) => s.start <= to && s.end >= from);
+  for (let i = 0; i < sleepSpans.length; i++) {
+    const s = sleepSpans[i] as Span;
+    if (s.start <= to && s.end >= from) return true;
+  }
+  return false;
 }
 
 function briskShare(rows: readonly Sample[], start: number, end: number): number {
-  const cadence = minuteCadence(rows, start, end + 1);
+  const cadence = minuteCadence(sliceForCadence(rows, start, end + 1), start, end + 1);
   if (cadence.length === 0) return 0;
-  return cadence.filter((spm) => spm !== null && spm >= CADENCE_BRISK_SPM).length / cadence.length;
+  let brisk = 0;
+  for (let i = 0; i < cadence.length; i++) {
+    const spm = cadence[i];
+    if (spm !== null && spm !== undefined && spm >= CADENCE_BRISK_SPM) brisk++;
+  }
+  return brisk / cadence.length;
 }
 
 function kindOf(rows: readonly Sample[], start: number, end: number): WorkoutKind | null {
   const whole = Math.floor((end - start + 1) / MINUTE_S);
-  const measured = minuteCadence(rows, start, start + whole * MINUTE_S).filter((spm): spm is number => spm !== null);
-  if (measured.length < WORKOUT_KIND_MIN_MINUTES) return null;
-  const running = measured.filter((spm) => spm >= WORKOUT_RUN_SPM).length;
-  const walking = measured.filter((spm) => spm >= CADENCE_BRISK_SPM && spm < WORKOUT_RUN_SPM).length;
-  if (running >= WORKOUT_KIND_SHARE * measured.length) return 'running';
-  if (walking >= WORKOUT_KIND_SHARE * measured.length) return 'walking';
+  const to = start + whole * MINUTE_S;
+  const cadence = minuteCadence(sliceForCadence(rows, start, to), start, to);
+  let measured = 0;
+  let running = 0;
+  let walking = 0;
+  for (let i = 0; i < cadence.length; i++) {
+    const spm = cadence[i];
+    if (spm === null || spm === undefined) continue;
+    measured++;
+    if (spm >= WORKOUT_RUN_SPM) running++;
+    else if (spm >= CADENCE_BRISK_SPM) walking++;
+  }
+  if (measured < WORKOUT_KIND_MIN_MINUTES) return null;
+  if (running >= WORKOUT_KIND_SHARE * measured) return 'running';
+  if (walking >= WORKOUT_KIND_SHARE * measured) return 'walking';
   return null;
 }
 
@@ -185,24 +252,28 @@ function cadenceRuns(rows: readonly Sample[], sleepSpans: readonly Span[]): Span
   const origin = Math.floor(first.t / MINUTE_S) * MINUTE_S;
   const runs: Span[] = [];
   let broken = false;
-  minuteCadence(rows, origin, last.t + 1).forEach((spm, k) => {
+  const cadence = minuteCadence(rows, origin, last.t + 1);
+  for (let k = 0; k < cadence.length; k++) {
+    const spm = cadence[k];
     const minute = origin + k * MINUTE_S;
     if (sleepWithin(minute, minute + MINUTE_S - 1, sleepSpans)) {
       broken = true;
-      return;
+      continue;
     }
-    if (spm === null || spm < CADENCE_BRISK_SPM) return;
+    if (spm === null || spm === undefined || spm < CADENCE_BRISK_SPM) continue;
     const previous = runs[runs.length - 1];
     if (previous !== undefined && !broken && minute - previous.end - MINUTE_S <= WORKOUT_MAX_GAP_S) previous.end = minute;
     else runs.push({ start: minute, end: minute });
     broken = false;
-  });
+  }
   const out: Span[] = [];
-  for (const run of runs) {
-    const inside = between(rows, run.start, run.end + MINUTE_S - 1);
-    const a = inside[0];
-    const b = inside[inside.length - 1];
-    if (a !== undefined && b !== undefined) out.push({ start: a.t, end: b.t });
+  for (let i = 0; i < runs.length; i++) {
+    const run = runs[i] as Span;
+    const lo = lowerBound(rows, run.start);
+    const hi = lowerBound(rows, run.end + MINUTE_S);
+    if (lo < hi) {
+      out.push({ start: (rows[lo] as Sample).t, end: (rows[hi - 1] as Sample).t });
+    }
   }
   return out;
 }
@@ -271,10 +342,9 @@ export function detectWorkoutsV2(
 ): WorkoutV2[] {
   if (!Number.isFinite(rest) || !Number.isFinite(max) || max <= rest) return [];
   const rows = sortedUnique(samples);
-  const awake: Awake = (t) => !inSleep(t, sleepSpans);
-  const awakeMedian = median(motionOf(rows.filter((r) => awake(r.t))));
+  const awakeMedian = awakeMotionMedian(rows, sleepSpans);
   const pieces: Piece[] = [
-    ...heartRateRuns(rows, rest, max, awake).map((s): Piece => ({ ...s, kind: 'hr' })),
+    ...heartRateRuns(rows, rest, max, sleepSpans).map((s): Piece => ({ ...s, kind: 'hr' })),
     ...cadenceRuns(rows, sleepSpans).map((s): Piece => ({ ...s, kind: 'cadence' })),
   ];
   const out: WorkoutV2[] = [];
