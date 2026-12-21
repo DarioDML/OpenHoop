@@ -241,62 +241,44 @@ export default function HeartRateScreen() {
   const keepsDay = viewIndex >= 0 && (steppedTo === view.day || days[viewIndex]?.heartRate.avg != null || heartRateAside(setAside, view.day).length > 0);
   const index = keepsDay ? viewIndex : latestHeartRateDayIndex(days);
   const [tab, setTab] = useState<HrTab>('24h');
-  const [points, setPoints] = useState<HeartRatePoint[]>([]);
-  const [spo2, setSpo2] = useState<Spo2Point[] | null>(null);
-  const [motion, setMotion] = useState<{ start: number; points: MotionPoint[] } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    dayStart: number;
+    points: HeartRatePoint[];
+    motion: { start: number; points: MotionPoint[] } | null;
+    spo2: Spo2Point[] | null;
+  }>({ dayStart: -1, points: [], motion: null, spo2: null });
   const day = days[index];
   const workouts = day === undefined ? [] : countedWorkouts(day.workouts, activities);
   const wantsSpo2 = tab === '24h' || tab === 'sleep';
 
   useEffect(() => {
     if (!day) {
-      setPoints([]);
+      setLoaded({ dayStart: -1, points: [], motion: null, spo2: null });
       return;
     }
     let cancelled = false;
-    heartRateBetween(day.start, day.end, BUCKET_S)
-      .then((result) => {
-        if (!cancelled) setPoints(result);
-      })
-      .catch(() => {
-        if (!cancelled) setPoints([]);
+    const night = wantsSpo2 ? windowSpan(tabWindows(day, 'sleep')) : null;
+    const hrPromise = heartRateBetween(day.start, day.end, BUCKET_S).catch((): HeartRatePoint[] => []);
+    const motionPromise = motionSeries(day.start, day.end).catch((): MotionPoint[] => []);
+    const spo2Promise: Promise<Spo2Point[] | null> =
+      night === null ? Promise.resolve(null) : spo2Between(night.from, night.to).catch((): Spo2Point[] => []);
+    void Promise.all([hrPromise, motionPromise, spo2Promise]).then(([points, motionPoints, spo2Points]) => {
+      if (cancelled) return;
+      setLoaded({
+        dayStart: day.start,
+        points,
+        motion: { start: day.start, points: motionPoints },
+        spo2: spo2Points,
       });
+    });
     return () => {
       cancelled = true;
     };
-  }, [day, heartRateBetween]);
+  }, [day, wantsSpo2, heartRateBetween, motionSeries, spo2Between]);
 
-  useEffect(() => {
-    if (!day) return;
-    let cancelled = false;
-    motionSeries(day.start, day.end)
-      .catch((): MotionPoint[] => [])
-      .then((points) => {
-        if (!cancelled) setMotion({ start: day.start, points });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [day, motionSeries]);
-
-  useEffect(() => {
-    const night = day ? windowSpan(tabWindows(day, 'sleep')) : null;
-    if (!wantsSpo2 || night === null) {
-      setSpo2(null);
-      return;
-    }
-    let cancelled = false;
-    spo2Between(night.from, night.to)
-      .then((result) => {
-        if (!cancelled) setSpo2(result);
-      })
-      .catch(() => {
-        if (!cancelled) setSpo2([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [day, wantsSpo2, spo2Between]);
+  const points = day && loaded.dayStart === day.start ? loaded.points : [];
+  const motion = loaded.motion;
+  const spo2 = day && loaded.dayStart === day.start && wantsSpo2 ? loaded.spo2 : null;
 
   const bands: ChartBand[] = day
     ? [

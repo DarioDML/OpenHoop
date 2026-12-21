@@ -443,6 +443,7 @@ export interface AppData {
   beatIntervalsCsv(fromS: number, toS: number): Promise<string>;
   sleepStagesBetween(fromS: number, toS: number): Promise<StageEpochRow[]>;
   routeFor(activityId: number): Promise<RoutePoint[]>;
+  routesFor?(activityIds: readonly number[]): Promise<Map<number, RoutePoint[]>>;
   saveSleepEdit(request: SleepEditRequest): Promise<SleepEditOutcome>;
   deleteSleepEdit(id: number): Promise<boolean>;
   removeDetectedSleep(item: EditableSleep): Promise<boolean>;
