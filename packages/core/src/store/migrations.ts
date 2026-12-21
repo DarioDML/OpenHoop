@@ -599,14 +599,15 @@ export async function migrate(driver: SqlDriver, target: number = SCHEMA_VERSION
   if (current > SCHEMA_VERSION) {
     throw new DatabaseTooNewError(current, SCHEMA_VERSION);
   }
-  for (let version = current + 1; version <= target; version++) {
-    const script = MIGRATIONS[version - 1];
-    if (script === undefined) throw new Error(`Missing migration ${version}`);
-    await driver.transaction(async (tx) => {
+  if (current >= target) return;
+  await driver.transaction(async (tx) => {
+    for (let version = current + 1; version <= target; version++) {
+      const script = MIGRATIONS[version - 1];
+      if (script === undefined) throw new Error(`Missing migration ${version}`);
       await tx.exec(script);
       await tx.exec(`PRAGMA user_version = ${version}`);
-    });
-  }
+    }
+  });
 }
 
 const SCHEMA_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
