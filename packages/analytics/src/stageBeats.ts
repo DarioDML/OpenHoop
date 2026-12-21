@@ -1,7 +1,7 @@
 import { cleanRrRelative } from './rr';
 import { lowerBound } from './series';
 import { dftPowers } from './spectrum';
-import { nanSeries, seriesMedian, subtract, windowMean, windowMedian, windowSd, windowSum } from './stageWindows';
+import { nanSeries, subtract, windowMean, windowMedian, windowSd, windowSum } from './stageWindows';
 import type { Sample } from './types';
 
 /**

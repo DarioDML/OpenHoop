@@ -420,7 +420,7 @@ export async function collectIdentityReport(opts: { writeBackupFixture?: string;
     });
     await band.connect('sim:20261219');
     await band.bond();
-    const session = new Session(band);
+    const session = new Session(band, { now: () => BASE_END_S * 1000 });
     await session.open();
     const device = await store.upsertDevice({ ...DEVICE, ownerSince: BASE_END_S - 7200 });
     const syncRes = await syncHistory(session, store, { deviceId: device.id, clockPolicy: 'store-all' });

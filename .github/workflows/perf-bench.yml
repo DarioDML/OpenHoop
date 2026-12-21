@@ -84,14 +84,19 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Generate fixed seeded SQLite fixtures (1d, 20d) and BLE streams
         run: npx tsx scripts/perf/seed-fixtures.ts --out-dir "$RUNNER_TEMP/fixtures" --days 1,20
-      - name: Run Golden Master bit-exact identity suite
+      - name: Run Golden Master bit-exact identity suite (origin/master BEFORE vs HEAD AFTER + old backup restore)
         run: |
           mkdir -p "$RUNNER_TEMP/perf-out"
-          if [ -f perf/golden-identity-before.json ]; then
-            npx tsx scripts/perf/identity-check.ts --verify perf/golden-identity-before.json --write "$RUNNER_TEMP/perf-out/golden-identity-after.json"
-          else
-            npx tsx scripts/perf/identity-check.ts --write "$RUNNER_TEMP/perf-out/golden-identity-before.json" --write-backup "$RUNNER_TEMP/perf-out/backup-before.sqlite"
-          fi
+          git fetch origin master --depth=1
+          git worktree add "$RUNNER_TEMP/before-wt" origin/master
+          mkdir -p "$RUNNER_TEMP/before-wt/scripts/perf"
+          cp scripts/perf/identity-check.ts "$RUNNER_TEMP/before-wt/scripts/perf/identity-check.ts"
+          (cd "$RUNNER_TEMP/before-wt" && npm ci --ignore-scripts && npx tsx scripts/perf/identity-check.ts --write "$RUNNER_TEMP/perf-out/golden-identity-origin-master.json" --write-backup "$RUNNER_TEMP/perf-out/backup-origin-master.sqlite")
+          git worktree remove --force "$RUNNER_TEMP/before-wt"
+          npx tsx scripts/perf/identity-check.ts \
+            --verify "$RUNNER_TEMP/perf-out/golden-identity-origin-master.json" \
+            --verify-backup "$RUNNER_TEMP/perf-out/backup-origin-master.sqlite" \
+            --write "$RUNNER_TEMP/perf-out/golden-identity-after.json"
       - name: Run existing vitest bench
         run: npm run bench | tee "$RUNNER_TEMP/perf-out/vitest-bench.txt"
       - name: Run 1d/20d package benchmark suite (Node 24 JIT + CPU profile)
