@@ -121,32 +121,58 @@ function differenceAcf1(runs: readonly BeatRun[]): number | null {
 }
 
 const N = BEAT_TIMING_SEGMENT;
-const WINDOW = Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
-const COS = Array.from({ length: N }, (_, i) => Math.cos((2 * Math.PI * i) / N));
-const SIN = Array.from({ length: N }, (_, i) => Math.sin((2 * Math.PI * i) / N));
+const CENTRE = (N - 1) / 2;
+const WINDOW = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+const COS = Float64Array.from({ length: N }, (_, i) => Math.cos((2 * Math.PI * i) / N));
+const SIN = Float64Array.from({ length: N }, (_, i) => Math.sin((2 * Math.PI * i) / N));
 const FIRST_BIN = Math.ceil(BEAT_TIMING_BAND_FROM * N);
 const LAST_BIN = N / 2;
+const BIN_COUNT = LAST_BIN - FIRST_BIN + 1;
+const SPREAD: number = (() => {
+  let s = 0;
+  for (let i = 0; i < N; i++) s += (i - CENTRE) ** 2;
+  return s;
+})();
+const BIN_COS: Float64Array = (() => {
+  const out = new Float64Array(BIN_COUNT * N);
+  for (let b = 0; b < BIN_COUNT; b++) {
+    const k = FIRST_BIN + b;
+    const off = b * N;
+    for (let i = 0; i < N; i++) out[off + i] = COS[(k * i) % N] as number;
+  }
+  return out;
+})();
+const BIN_SIN: Float64Array = (() => {
+  const out = new Float64Array(BIN_COUNT * N);
+  for (let b = 0; b < BIN_COUNT; b++) {
+    const k = FIRST_BIN + b;
+    const off = b * N;
+    for (let i = 0; i < N; i++) out[off + i] = SIN[(k * i) % N] as number;
+  }
+  return out;
+})();
+const SEG_X = new Float64Array(N);
 
 function addSegment(run: readonly number[], from: number, power: Float64Array): void {
-  const centre = (N - 1) / 2;
   let mean = 0;
-  for (let i = 0; i < N; i++) mean += (run[from + i] ?? 0) / N;
+  for (let i = 0; i < N; i++) mean += (run[from + i] as number) / N;
   let slope = 0;
-  let spread = 0;
+  for (let i = 0; i < N; i++) slope += (i - CENTRE) * (run[from + i] as number);
+  slope /= SPREAD;
   for (let i = 0; i < N; i++) {
-    slope += (i - centre) * (run[from + i] ?? 0);
-    spread += (i - centre) ** 2;
+    SEG_X[i] = (WINDOW[i] as number) * ((run[from + i] as number) - mean - slope * (i - CENTRE));
   }
-  slope /= spread;
-  const x = WINDOW.map((w, i) => w * ((run[from + i] ?? 0) - mean - slope * (i - centre)));
-  for (let k = FIRST_BIN; k <= LAST_BIN; k++) {
+  for (let b = 0; b < BIN_COUNT; b++) {
     let re = 0;
     let im = 0;
+    const off = b * N;
     for (let i = 0; i < N; i++) {
-      re += (x[i] ?? 0) * (COS[(k * i) % N] ?? 0);
-      im += (x[i] ?? 0) * (SIN[(k * i) % N] ?? 0);
+      const xv = SEG_X[i] as number;
+      re += xv * (BIN_COS[off + i] as number);
+      im += xv * (BIN_SIN[off + i] as number);
     }
-    power[k] = (power[k] ?? 0) + re * re + im * im;
+    const k = FIRST_BIN + b;
+    power[k] = (power[k] as number) + re * re + im * im;
   }
 }
 
@@ -160,7 +186,7 @@ function peakToMedian(runs: readonly BeatRun[]): number | null {
     }
   }
   if (segments < BEAT_TIMING_MIN_SEGMENTS) return null;
-  const band = Array.from(power.subarray(FIRST_BIN)).sort((a, b) => a - b);
+  const band = power.slice(FIRST_BIN).sort();
   const middle = band[band.length >> 1] ?? 0;
   const peak = band[band.length - 1] ?? 0;
   return middle > 0 ? peak / middle : null;
@@ -198,22 +224,22 @@ function stretches(samples: readonly Sample[]): number[][] {
   return out;
 }
 
-/**
- * Whether the successive differences of a night are beat-timing error rather than heart rhythm.
- *
- * Independent errors make the differences alternate: their lag-1 autocorrelation is -0.5 when the error sits in the
- * intervals and -2/3 when it sits in the beat times, whatever its size. Breathing at a slow heart rate can look the
- * same (a rhythm of f cycles per beat gives cos 2 pi f), but it stands out as a line in the spectrum of the intervals,
- * where errors are flat or rise slowly. The tiles are 5-minute windows that gave a value. One is noise only when the
- * beats of both cleaning rules say so: the step rule leaves out premature beats, which look like errors, and the
- * stricter cleaning keeps very large breathing swings, which the step rule cuts up. The night is noise when more than
- * half of the tiles are. A tile that cannot be judged counts as good.
- */
 export function noisyBeatTiming(tiles: readonly (readonly Sample[])[]): boolean {
-  if (tiles.length < BEAT_TIMING_MIN_TILES) return false;
-  const noisy = tiles.filter((tile) => {
-    const parts = stretches(tile);
-    return [stepRuns, relativeRuns].every((runsOf) => beatTiming(parts.flatMap((rr) => runsOf(rr)))?.noisy === true);
-  });
-  return noisy.length > tiles.length / 2;
+  const total = tiles.length;
+  if (total < BEAT_TIMING_MIN_TILES) return false;
+  const needed = total / 2;
+  let noisyCount = 0;
+  for (let i = 0; i < total; i++) {
+    const remaining = total - i;
+    if (noisyCount + remaining <= needed) return false;
+    const parts = stretches(tiles[i] as readonly Sample[]);
+    const step = parts.flatMap((rr) => stepRuns(rr));
+    if (beatTiming(step)?.noisy !== true) continue;
+    const rel = parts.flatMap((rr) => relativeRuns(rr));
+    if (beatTiming(rel)?.noisy === true) {
+      noisyCount++;
+      if (noisyCount > needed) return true;
+    }
+  }
+  return noisyCount > needed;
 }

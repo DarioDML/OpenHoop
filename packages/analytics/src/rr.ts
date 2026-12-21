@@ -48,42 +48,51 @@ export interface RrCleaning {
 
 function sortedMedian(values: Float64Array, count: number): number {
   for (let i = 1; i < count; i++) {
-    const v = values[i] ?? 0;
+    const v = values[i] as number;
     let j = i - 1;
-    while (j >= 0 && (values[j] ?? 0) > v) {
-      values[j + 1] = values[j] ?? 0;
+    while (j >= 0 && (values[j] as number) > v) {
+      values[j + 1] = values[j] as number;
       j--;
     }
     values[j + 1] = v;
   }
   const mid = count >> 1;
-  const hi = values[mid] ?? Number.NaN;
-  return count % 2 === 1 ? hi : ((values[mid - 1] ?? Number.NaN) + hi) / 2;
+  const hi = values[mid] as number;
+  return (count & 1) === 1 ? hi : ((values[mid - 1] as number) + hi) / 2;
 }
 
 export function cleanRrRelative(rrMs: readonly number[]): RrCleaning {
   const n = rrMs.length;
   const half = (RR_MEDIAN_SPAN - 1) >> 1;
   const near = new Float64Array(RR_MEDIAN_SPAN);
-  const normal: boolean[] = new Array<boolean>(n).fill(false);
+  const normal = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
-    const x = rrMs[i] ?? Number.NaN;
-    if (!inRrRange(x)) continue;
+    const x = rrMs[i] as number;
+    if (x < RR_MIN_MS || x > RR_MAX_MS) continue;
     let count = 0;
-    for (let j = Math.max(0, i - half); j <= Math.min(n - 1, i + half); j++) {
-      const v = rrMs[j] ?? Number.NaN;
-      if (inRrRange(v)) near[count++] = v;
+    const lo = i > half ? i - half : 0;
+    const hi = i + half < n ? i + half : n - 1;
+    for (let j = lo; j <= hi; j++) {
+      const v = rrMs[j] as number;
+      if (v >= RR_MIN_MS && v <= RR_MAX_MS) near[count++] = v;
     }
     if (count < RR_MEDIAN_MIN_VALUES) continue;
-    normal[i] = Math.abs(60_000 / x - 60_000 / sortedMedian(near, count)) <= RR_ARTEFACT_BPM;
+    if (Math.abs(60_000 / x - 60_000 / sortedMedian(near, count)) <= RR_ARTEFACT_BPM) normal[i] = 1;
   }
   const accepted: boolean[] = new Array<boolean>(n).fill(false);
   let kept = 0;
-  for (let i = RR_NORMAL_NEIGHBOURS; i < n - RR_NORMAL_NEIGHBOURS; i++) {
-    let ok = true;
-    for (let j = i - RR_NORMAL_NEIGHBOURS; j <= i + RR_NORMAL_NEIGHBOURS && ok; j++) ok = normal[j] === true;
-    accepted[i] = ok;
-    if (ok) kept++;
+  const limit = n - RR_NORMAL_NEIGHBOURS;
+  for (let i = RR_NORMAL_NEIGHBOURS; i < limit; i++) {
+    if (
+      normal[i - 2] === 1 &&
+      normal[i - 1] === 1 &&
+      normal[i] === 1 &&
+      normal[i + 1] === 1 &&
+      normal[i + 2] === 1
+    ) {
+      accepted[i] = true;
+      kept++;
+    }
   }
   return { accepted, kept, total: n };
 }
@@ -91,9 +100,10 @@ export function cleanRrRelative(rrMs: readonly number[]): RrCleaning {
 export function rmssdAccepted(rrMs: readonly number[], accepted: readonly boolean[], from = 0, to: number = rrMs.length): number | null {
   let count = 0;
   let sum = 0;
-  for (let i = from; i + 1 < to; i++) {
+  const end = to - 1;
+  for (let i = from; i < end; i++) {
     if (accepted[i] !== true || accepted[i + 1] !== true) continue;
-    const d = (rrMs[i + 1] ?? 0) - (rrMs[i] ?? 0);
+    const d = (rrMs[i + 1] as number) - (rrMs[i] as number);
     sum += d * d;
     count++;
   }

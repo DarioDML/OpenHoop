@@ -36,10 +36,54 @@ export function zoneIndex(h: number, rest: number, max: number, floors: ZoneFloo
 
 export function zoneSeconds(hr: (number | null)[], rest: number, max: number, floors: ZoneFloors | null = null): ZoneSeconds {
   const z: ZoneSeconds = [0, 0, 0, 0, 0, 0];
-  for (const h of hr) {
-    if (h === null || !Number.isFinite(h)) continue;
-    const i = zoneIndex(h, rest, max, floors);
-    z[i] = (z[i] ?? 0) + 1;
+  const n = hr.length;
+  if (floors !== null) {
+    const f0 = floors[0];
+    const f1 = floors[1];
+    const f2 = floors[2];
+    const f3 = floors[3];
+    const f4 = floors[4];
+    for (let i = 0; i < n; i++) {
+      const h = hr[i];
+      if (h === null || h === undefined || !Number.isFinite(h)) continue;
+      let idx = 0;
+      if (h >= f0) {
+        idx = 1;
+        if (h >= f1) {
+          idx = 2;
+          if (h >= f2) {
+            idx = 3;
+            if (h >= f3) {
+              idx = 4;
+              if (h >= f4) idx = 5;
+            }
+          }
+        }
+      }
+      z[idx] = (z[idx] as number) + 1;
+    }
+    return z;
+  }
+  const reserve = max - rest;
+  for (let i = 0; i < n; i++) {
+    const h = hr[i];
+    if (h === null || h === undefined || !Number.isFinite(h)) continue;
+    const x = ((h - rest) / reserve) * 100;
+    let idx = 0;
+    if (x >= 40) {
+      idx = 1;
+      if (x >= 60) {
+        idx = 2;
+        if (x >= 70) {
+          idx = 3;
+          if (x >= 80) {
+            idx = 4;
+            if (x >= 90) idx = 5;
+          }
+        }
+      }
+    }
+    z[idx] = (z[idx] as number) + 1;
   }
   return z;
 }
