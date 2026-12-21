@@ -6,17 +6,17 @@
 3. **What did not reach 20× (and why — measured floors):** End-to-end `recompute.all_20d`/`all_365d` is bounded by the C++ SQLite `samples_1hz` full-table row materialisation floor (`~102 ms/day` = `2.04 s` for 20d, `37.3 s` for 365d, now **65%** of remaining CPU). Full `backup.inspect_and_restore` (`1.00×`), `export.csv`/`export.zip` (`1.00×–1.04×`), and `store.listDays_365d` (`90.2%` in C++ `JSON.parse`) sit directly on SQLite C++ I/O, `fflate` deflate, and V8 `JSON.parse` floors.
 4. **Physical BLE radio floor:** A real WHOOP 5.0 / MG strap transfers at ~20 KB/s (`~22.3 s` per 1h / `~178.6 s` per 8h). Local reassembly + decode + commit now takes **45 ms** (1h) / **368 ms** (8h) — **0.2%** of wire time.
 5. **100% bit-identical numerical & behavioural integrity:** Every single SHA-256 hash across 3 seeds, all 9 candidate algorithm slots, BLE corruption rejection, timezone shifts, sleep edits, CSV import, 5 incremental-vs-full scenarios, exports, and restoring an `origin/master`-created SQLite backup matched **bit-for-bit** against untouched `origin/master` in CI run [`50873104281`](https://github.com/DarioDML/OpenHoop/actions/runs/50873104281). `DAY_RECORD_VERSION` (26), `SAMPLE_DECODER_VERSION` (4), `PRAGMA synchronous = FULL`, SQLCipher encryption, CRC checks, and all 6,419 mobile tests are untouched and passing.
-6. **Zero regressions:** Every regression discovered during A-B-B-A testing (byte-shift CRC32, byte-shift optical/ECG, 8-way `dftPowers` XMM spill, charCode CSV loop, `React.memo(BarChart)` spy breakage, `HeartRateScreen` `wantsSpo2` re-query) was reverted or fixed and re-verified on the same VM/emulator.
+6. **Regressions caught & remaining trade-offs:** Six regressions caught during development (byte-shift CRC32, byte-shift optical/ECG, 8-way `dftPowers` XMM spill, charCode CSV loop, `React.memo(BarChart)` spy breakage, `HeartRateScreen` `wantsSpo2` re-query) were reverted/fixed. One small interpreter-only regression remains transparently reported: `export.json_all_20d` under `--jitless` (`0.972×`, `-2.8%`, vs `+10.6%` faster under JIT); two raw-regressed Android metrics (`cold-start.mem.nativeHeapKb`, `tab-switches.gfx.renderP90`) sit inside B-vs-B noise; sequential Node VM floor drifted `-2.2%` (`floor.sqlite.raw_scan_24h_ms` `0.978×`), matching the raw `-1.0%..-2.8%` drift on `ble.crc32_2140b` and `store.heartRateBuckets_24h`.
 7. **Bundle & APK impact:** Hermes bundle `+18.0 KB` (`+0.19%`), x86_64 release APK `+14.5 KB` (`+0.04%`).
-8. **PRs opened (all left open for review, zero harness code shipped):** [#298](https://github.com/DarioDML/OpenHoop/pull/298) (`feature/perf-protocol`), [#299](https://github.com/DarioDML/OpenHoop/pull/299) (`feature/perf-analytics`), [#300](https://github.com/DarioDML/OpenHoop/pull/300) (`feature/perf-core`), [#301](https://github.com/DarioDML/OpenHoop/pull/301) (`feature/perf-mobile`, stacked on `feature/perf-core`).
-9. **Owner decisions required:** (a) Whether to merge the 4 PRs in order (#298, #299, #300, then #301); (b) whether to pursue future **owner-decision** architectural changes (e.g. splitting `AppDataContext` across 210 screens, deferring non-first-paint DB tables in `startOnce`, or changing `samples_1hz` binary/columnar storage) to break past the current C++ SQLite & cold-start floors; (c) physical WHOOP 5.0 / MG strap & iPhone verification (cannot run in CI).
-10. **Honest ceiling:** None of the core end-to-end SQLite flows can physically reach 20× without altering schema/durability (`synchronous = FULL`) or dropping data — which are explicitly forbidden. Every single optimisation here is pure zero-tradeoff engineering proven by same-VM A-B-B-A 95% bootstrap confidence intervals.
+8. **PRs opened (all left open for review, zero harness code shipped):** [#298](https://github.com/DarioDML/OpenHoop/pull/298) (`feature/perf-protocol`), [#299](https://github.com/DarioDML/OpenHoop/pull/299) (`feature/perf-analytics`), [#300](https://github.com/DarioDML/OpenHoop/pull/300) (`feature/perf-core`), [#301](https://github.com/DarioDML/OpenHoop/pull/301) (`feature/perf-mobile`, stacked on `feature/perf-core`), and [#302](https://github.com/DarioDML/OpenHoop/pull/302) (`feature/perf-docs`).
+9. **Owner decisions required:** (a) Whether to merge the 5 PRs in order (#298, #299, #300, #301, #302); (b) whether to revert `serializeJsonValue`'s JS string-escape loop in PR #300 if Hermes JSON export (`-2.8%` in `--jitless`) matters more than Node JIT JSON export (`+10.6%`); (c) whether to pursue future architectural changes (splitting `AppDataContext`, deferring non-first-paint DB reads in `startOnce`, or columnar `samples_1hz` storage) and run physical WHOOP 5.0 / MG + iPhone checks.
+10. **Honest ceiling:** None of the core end-to-end SQLite flows can physically reach 20× without altering schema/durability (`synchronous = FULL`) or dropping data — which are explicitly forbidden. Package gains are proven by sequential same-VM 95% bootstrap CIs (with measured B-vs-B noise bands), and Android gains by interleaved A-B-B-A 95% bootstrap CIs.
 
 ---
 
 ## 1. Scoreboard
 
-All package timings were measured **BEFORE (`origin/master` `177515d8`) vs AFTER (`HEAD` `2ee57462`) on the exact same GitHub Actions VM** in CI run [`50873104281`](https://github.com/DarioDML/OpenHoop/actions/runs/50873104281) (Node `v24.24.0`, 4-core `ubuntu-latest`, 20 runs with warmup discarded; 5 runs for >1 min flows; 10,000-sample seeded 95% bootstrap CI). Android timings were measured **A-B-B-A** comparing the frozen BEFORE release APK (CI run [`50415721153`](https://github.com/DarioDML/OpenHoop/actions/runs/50415721153)) against the AFTER release APK on the exact same Android 14 API 34 `x86_64` KVM emulator (R8 minified, Hermes bytecode, side-by-side `app.openhoop.mobile.perf`, 20-day demo).
+All package timings were measured **sequentially BEFORE (`origin/master` `177515d8`; PR branch merge-base `1472127b` adds docs-only PR #297) then AFTER (`HEAD` `2ee57462`) on the exact same GitHub Actions VM** in CI run [`50873104281`](https://github.com/DarioDML/OpenHoop/actions/runs/50873104281) (Node `v24.24.0`, 4-core `ubuntu-latest`, 20 runs with warmup discarded; 5 runs for >1 min flows; 10,000-sample seeded 95% bootstrap CI). Because Node suites ran sequentially rather than interleaved, unmodified `floor.sqlite.raw_scan_24h_ms` exhibited a `-2.2%` sequential VM drift (`0.978×`), which is disclosed inline alongside raw verdicts. Android timings were measured with true **interleaved A-B-B-A** comparing the frozen BEFORE release APK (CI run [`50415721153`](https://github.com/DarioDML/OpenHoop/actions/runs/50415721153)) against the AFTER release APK on the exact same Android 14 API 34 `x86_64` KVM emulator (R8 minified, Hermes bytecode, side-by-side `app.openhoop.mobile.perf`, 20-day demo).
 
 ### 1A. Packages — 1-Day & 20-Day (Node 24 JIT, Same-VM BEFORE vs AFTER)
 | Metric | History | BEFORE p50 (p90) | AFTER p50 (p90) | Factor | 95% CI | Noise (B vs B) | Floor | Verdict |
@@ -26,7 +26,7 @@ All package timings were measured **BEFORE (`origin/master` `177515d8`) vs AFTER
 | `floor.fflate.deflate_1mb_ms` | — | 35.51 (p90 36.76) ms | 35.81 (p90 36.83) ms | **0.992×** | [0.979×, 0.999×] | ±2.7% | — | floor |
 | `floor.ble.radio_1h_ms` | — | 22,320 (p90 22,320) ms | 22,320 (p90 22,320) ms | **1×** | [1×, 1×] | ±0.0% | — | floor |
 | `floor.ble.radio_8h_ms` | — | 178,560 (p90 178,560) ms | 178,560 (p90 178,560) ms | **1×** | [1×, 1×] | ±0.0% | — | floor |
-| `ble.crc32_2140b` | — | 15.25 (p90 15.34) ms | 15.70 (p90 15.84) ms | **0.972×** | [0.968×, 0.977×] | ±0.5% | — | not proven (within VM drift) |
+| `ble.crc32_2140b` | — | 15.25 (p90 15.34) ms | 15.70 (p90 15.84) ms | **0.972×** | [0.968×, 0.977×] | ±0.5% | — | regressed (raw; within -2.2% sequential VM floor drift) |
 | `ble.crc16_2140b` | — | 55.53 (p90 55.89) ms | 22.48 (p90 22.81) ms | **2.471×** | [2.463×, 2.475×] | ±0.3% | — | improved |
 | `ble.decode_biometric_124b` | — | 10.22 (p90 10.94) ms | 1.360 (p90 1.984) ms | **7.512×** | [7.129×, 7.687×] | ±5.4% | — | improved |
 | `ble.decode_ecg_1584b` | — | 2.012 (p90 2.190) ms | 1.345 (p90 1.925) ms | **1.496×** | [1.394×, 1.584×] | ±7.5% | — | improved |
@@ -50,7 +50,7 @@ All package timings were measured **BEFORE (`origin/master` `177515d8`) vs AFTER
 | `store.listDays_20d` | 20d | 1.193 (p90 1.278) ms | 1.223 (p90 1.386) ms | **0.975×** | [0.924×, 1.019×] | ±2.9% | — | not proven |
 | `store.samplesBetween_24h` | 20d | 177.4 (p90 212.9) ms | 174.8 (p90 212.2) ms | **1.015×** | [0.968×, 1.071×] | ±5.6% | 102.3 ms | not proven |
 | `store.samplesBetween_8h` | 20d | 54.36 (p90 68.44) ms | 53.34 (p90 65.89) ms | **1.019×** | [0.933×, 1.189×] | ±17.0% | — | not proven |
-| `store.heartRateBuckets_24h` | 20d | 20.48 (p90 20.65) ms | 20.86 (p90 21.10) ms | **0.982×** | [0.976×, 0.985×] | ±0.9% | — | not proven (within VM drift) |
+| `store.heartRateBuckets_24h` | 20d | 20.48 (p90 20.65) ms | 20.86 (p90 21.10) ms | **0.982×** | [0.976×, 0.985×] | ±0.9% | — | regressed (raw; within -2.2% sequential VM floor drift) |
 | `store.sampleBounds_20d` | 20d | 0.024 (p90 0.040) ms | 0.011 (p90 0.017) ms | **2.182×** | [1.958×, 2.273×] | ±11.4% | — | at floor |
 | `ingest.bulk_insert_24h` | 1d | 319.4 (p90 340.5) ms | 200.2 (p90 234.6) ms | **1.595×** | [1.526×, 1.666×] | ±8.4% | 0.419 ms | improved |
 | `sim.physiology_only_1h` | 1d | 0.962 (p90 1.619) ms | 0.957 (p90 2.008) ms | **1.005×** | [0.785×, 1.342×] | ±38.1% | — | not proven |
@@ -77,47 +77,56 @@ All package timings were measured **BEFORE (`origin/master` `177515d8`) vs AFTER
 ### 1B. Packages — 1-Day & 20-Day (`node --jitless` Hermes Proxy, Same-VM BEFORE vs AFTER)
 | Metric | History | BEFORE p50 (p90) | AFTER p50 (p90) | Factor | 95% CI | Noise | Floor | Verdict |
 |---|---:|---:|---:|---:|---|---:|---|---|
-| `ble.crc32_2140b` (`--jitless`) | — | 93.32 (p90 94.80) ms | 93.70 (p90 95.60) ms | **0.996×** | [0.994×, 0.998×] | — | Hermes proxy | not proven (within VM drift) |
-| `ble.crc16_2140b` (`--jitless`) | — | 130.3 (p90 139.7) ms | 75.25 (p90 75.95) ms | **1.732×** | [1.728×, 1.736×] | — | Hermes proxy | improved |
-| `ble.decode_biometric_124b` (`--jitless`) | — | 9.378 (p90 9.408) ms | 3.979 (p90 4.002) ms | **2.357×** | [2.351×, 2.362×] | — | Hermes proxy | improved |
-| `ble.decode_ecg_1584b` (`--jitless`) | — | 7.107 (p90 7.169) ms | 6.538 (p90 6.579) ms | **1.087×** | [1.084×, 1.089×] | — | Hermes proxy | improved |
-| `ble.decode_optical_2140b` (`--jitless`) | — | 9.724 (p90 9.828) ms | 9.611 (p90 9.712) ms | **1.012×** | [1.008×, 1.014×] | — | Hermes proxy | improved |
-| `ble.stream_reassemble_decode_1h` (`--jitless`) | — | 40.32 (p90 42.48) ms | 18.80 (p90 21.23) ms | **2.144×** | [2.136×, 2.154×] | — | Hermes proxy | improved |
-| `ble.stream_reassemble_decode_8h` (`--jitless`) | — | 318.3 (p90 319.6) ms | 152.2 (p90 152.9) ms | **2.092×** | [2.083×, 2.138×] | — | Hermes proxy | improved |
-| `analytics.sortedUnique_24h` (`--jitless`) | 1d | 3.029 (p90 3.187) ms | 3.104 (p90 3.231) ms | **0.976×** | [0.944×, 1.02×] | — | Hermes proxy | not proven (within VM drift) |
-| `analytics.sleep_detect_and_trim_24h` (`--jitless`) | 1d | 43.03 (p90 46.31) ms | 36.49 (p90 36.95) ms | **1.179×** | [1.171×, 1.188×] | — | Hermes proxy | improved |
-| `analytics.nightlyHrv_v1_8h` (`--jitless`) | 1d | 132.5 (p90 133.3) ms | 50.03 (p90 51.29) ms | **2.648×** | [2.631×, 2.657×] | — | Hermes proxy | improved |
-| `analytics.nightlyHrv_v2_8h` (`--jitless`) | 1d | 107.0 (p90 108.1) ms | 66.98 (p90 73.11) ms | **1.597×** | [1.588×, 1.606×] | — | Hermes proxy | improved |
-| `analytics.respiratoryRate_v1_8h` (`--jitless`) | 1d | 335.1 (p90 339.8) ms | 295.7 (p90 297.9) ms | **1.133×** | [1.119×, 1.147×] | — | Hermes proxy | improved |
-| `analytics.respiratoryRate_v2_8h` (`--jitless`) | 1d | 366.7 (p90 375.4) ms | 323.0 (p90 325.4) ms | **1.135×** | [1.129×, 1.15×] | — | Hermes proxy | improved |
-| `analytics.classifyStages_v2_8h` (`--jitless`) | 1d | 446.1 (p90 448.6) ms | 325.1 (p90 329.0) ms | **1.372×** | [1.364×, 1.379×] | — | Hermes proxy | improved |
-| `analytics.classifyStages_v3_8h` (`--jitless`) | 1d | 1707.3 (p90 1709.0) ms | 913.9 (p90 915.8) ms | **1.868×** | [1.864×, 1.874×] | — | Hermes proxy | improved |
-| `analytics.detectWorkouts_v2_24h` (`--jitless`) | 1d | 49.34 (p90 51.43) ms | 32.23 (p90 44.78) ms | **1.531×** | [1.51×, 1.562×] | — | Hermes proxy | improved |
-| `analytics.recoveryEvents_24h` (`--jitless`) | 1d | 55.76 (p90 56.41) ms | 32.30 (p90 32.82) ms | **1.727×** | [1.711×, 1.74×] | — | Hermes proxy | improved |
-| `analytics.dayStress_24h` (`--jitless`) | 1d | 21.33 (p90 21.69) ms | 18.98 (p90 19.34) ms | **1.123×** | [1.11×, 1.144×] | — | Hermes proxy | improved |
-| `store.listDays_1d` (`--jitless`) | 1d | 0.066 (p90 0.088) ms | 0.060 (p90 0.077) ms | **1.1×** | [1.023×, 1.188×] | — | Hermes proxy | improved |
-| `store.listDays_20d` (`--jitless`) | 20d | 0.870 (p90 0.901) ms | 0.866 (p90 0.891) ms | **1.005×** | [0.997×, 1.021×] | — | Hermes proxy | not proven (within VM drift) |
-| `store.samplesBetween_24h` (`--jitless`) | 20d | 167.0 (p90 192.8) ms | 175.2 (p90 192.3) ms | **0.953×** | [0.892×, 1.061×] | — | Hermes proxy | not proven |
-| `store.samplesBetween_8h` (`--jitless`) | 20d | 47.07 (p90 50.92) ms | 50.16 (p90 55.26) ms | **0.938×** | [0.85×, 1.049×] | — | Hermes proxy | not proven |
-| `store.heartRateBuckets_24h` (`--jitless`) | 20d | 15.30 (p90 15.41) ms | 15.40 (p90 15.52) ms | **0.993×** | [0.991×, 0.996×] | — | Hermes proxy | not proven (within VM drift) |
-| `store.sampleBounds_20d` (`--jitless`) | 20d | 0.016 (p90 0.022) ms | 0.009 (p90 0.014) ms | **1.778×** | [1.6×, 2×] | — | Hermes proxy | improved |
-| `ingest.bulk_insert_24h` (`--jitless`) | 1d | 257.1 (p90 261.4) ms | 171.9 (p90 194.4) ms | **1.495×** | [1.322×, 1.603×] | — | Hermes proxy | improved |
-| `sync.1h_transfer_and_commit` (`--jitless`) | 1d | 363.0 (p90 364.5) ms | 331.4 (p90 332.1) ms | **1.095×** | [1.092×, 1.106×] | — | Hermes proxy | improved |
-| `recompute.1d_on_1d_db` (`--jitless`) | 1d | 1455.7 (p90 1473.0) ms | 1093.3 (p90 1103.8) ms | **1.331×** | [1.322×, 1.345×] | — | Hermes proxy | improved |
-| `recompute.1d_on_20d_db` (`--jitless`) | 20d | 3034.8 (p90 3054.6) ms | 2356.6 (p90 2365.1) ms | **1.288×** | [1.278×, 1.297×] | — | Hermes proxy | improved |
-| `recompute.incremental_3d_on_20d_db` (`--jitless`) | 20d | 4325.8 (p90 4346.0) ms | 3337.6 (p90 3342.7) ms | **1.296×** | [1.294×, 1.304×] | — | Hermes proxy | improved |
-| `recompute.all_1d` (`--jitless`) | 1d | 1457.7 (p90 1476.3) ms | 1095.0 (p90 1112.9) ms | **1.331×** | [1.326×, 1.34×] | — | Hermes proxy | improved |
-| `recompute.all_20d` (`--jitless`) | 20d | 27,744 (p90 27,947) ms | 21,087 (p90 21,197) ms | **1.316×** | [1.308×, 1.326×] | — | Hermes proxy | improved |
-| `export.csv_all_1d` (`--jitless`) | 1d | 205.1 (p90 226.3) ms | 196.8 (p90 201.0) ms | **1.042×** | [1.033×, 1.073×] | — | Hermes proxy | improved |
-| `export.json_all_1d` (`--jitless`) | 1d | 286.0 (p90 302.3) ms | 283.3 (p90 302.8) ms | **1.009×** | [0.95×, 1.049×] | — | Hermes proxy | not proven (within VM drift) |
-| `export.zip_full_1d` (`--jitless`) | 1d | 2397.0 (p90 2405.2) ms | 2383.0 (p90 2392.3) ms | **1.006×** | [1.002×, 1.009×] | — | Hermes proxy | improved |
-| `export.days_json_1d` (`--jitless`) | 1d | 0.015 (p90 0.018) ms | 0.015 (p90 0.018) ms | **1×** | [0.938×, 1.067×] | — | Hermes proxy | not proven (within VM drift) |
-| `backup.inspect_and_restore_1d` (`--jitless`) | 1d | 226.2 (p90 230.0) ms | 220.7 (p90 224.2) ms | **1.025×** | [1.015×, 1.027×] | — | Hermes proxy | improved |
-| `export.csv_all_20d` (`--jitless`) | 20d | 4233.2 (p90 4237.3) ms | 4065.2 (p90 4072.3) ms | **1.041×** | [1.038×, 1.043×] | — | Hermes proxy | improved |
-| `export.json_all_20d` (`--jitless`) | 20d | 5841.1 (p90 5861.2) ms | 6010.6 (p90 6089.5) ms | **0.972×** | [0.959×, 0.977×] | — | Hermes proxy | not proven (within VM drift) |
-| `export.zip_full_20d` (`--jitless`) | 20d | 48,331 (p90 48,342) ms | 48,071 (p90 48,125) ms | **1.005×** | [1.004×, 1.006×] | — | Hermes proxy | improved |
-| `export.days_json_20d` (`--jitless`) | 20d | 0.119 (p90 0.133) ms | 0.114 (p90 0.128) ms | **1.044×** | [0.962×, 1.071×] | — | Hermes proxy | not proven (within VM drift) |
-| `backup.inspect_and_restore_20d` (`--jitless`) | 20d | 3838.7 (p90 3855.0) ms | 3828.9 (p90 3835.7) ms | **1.003×** | [1×, 1.007×] | — | Hermes proxy | not proven (within VM drift) |
+| `floor.sqlite.fsync_tx_ms` (`--jitless`) | — | 19.11 (p90 93.28) ms | 0.172 (p90 0.216) ms | **111.122×** | [1.313×, 376.282×] | — (±0.4% floor drift) | Hermes proxy | floor |
+| `floor.sqlite.raw_scan_24h_ms` (`--jitless`) | 1d | 73.38 (p90 74.03) ms | 73.66 (p90 74.27) ms | **0.996×** | [0.987×, 1.003×] | — (±0.4% floor drift) | Hermes proxy | floor |
+| `floor.fflate.deflate_1mb_ms` (`--jitless`) | — | 623.1 (p90 628.5) ms | 622.6 (p90 629.9) ms | **1.001×** | [0.999×, 1.002×] | — (±0.4% floor drift) | Hermes proxy | floor |
+| `floor.ble.radio_1h_ms` (`--jitless`) | — | 22,320 (p90 22,320) ms | 22,320 (p90 22,320) ms | **1×** | [1×, 1×] | — (±0.4% floor drift) | Hermes proxy | floor |
+| `floor.ble.radio_8h_ms` (`--jitless`) | — | 178,560 (p90 178,560) ms | 178,560 (p90 178,560) ms | **1×** | [1×, 1×] | — (±0.4% floor drift) | Hermes proxy | floor |
+| `ble.crc32_2140b` (`--jitless`) | — | 93.32 (p90 94.80) ms | 93.70 (p90 95.60) ms | **0.996×** | [0.994×, 0.998×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `ble.crc16_2140b` (`--jitless`) | — | 130.3 (p90 139.7) ms | 75.25 (p90 75.95) ms | **1.732×** | [1.728×, 1.736×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `ble.decode_biometric_124b` (`--jitless`) | — | 9.378 (p90 9.408) ms | 3.979 (p90 4.002) ms | **2.357×** | [2.351×, 2.362×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `ble.decode_ecg_1584b` (`--jitless`) | — | 7.107 (p90 7.169) ms | 6.538 (p90 6.579) ms | **1.087×** | [1.084×, 1.089×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `ble.decode_optical_2140b` (`--jitless`) | — | 9.724 (p90 9.828) ms | 9.611 (p90 9.712) ms | **1.012×** | [1.008×, 1.014×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `ble.stream_reassemble_decode_1h` (`--jitless`) | — | 40.32 (p90 42.48) ms | 18.80 (p90 21.23) ms | **2.144×** | [2.136×, 2.154×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `ble.stream_reassemble_decode_8h` (`--jitless`) | — | 318.3 (p90 319.6) ms | 152.2 (p90 152.9) ms | **2.092×** | [2.083×, 2.138×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `analytics.sortedUnique_24h` (`--jitless`) | 1d | 3.029 (p90 3.187) ms | 3.104 (p90 3.231) ms | **0.976×** | [0.944×, 1.02×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `analytics.sleep_detect_and_trim_24h` (`--jitless`) | 1d | 43.03 (p90 46.31) ms | 36.49 (p90 36.95) ms | **1.179×** | [1.171×, 1.188×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `analytics.nightlyHrv_v1_8h` (`--jitless`) | 1d | 132.5 (p90 133.3) ms | 50.03 (p90 51.29) ms | **2.648×** | [2.631×, 2.657×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `analytics.nightlyHrv_v2_8h` (`--jitless`) | 1d | 107.0 (p90 108.1) ms | 66.98 (p90 73.11) ms | **1.597×** | [1.588×, 1.606×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `analytics.respiratoryRate_v1_8h` (`--jitless`) | 1d | 335.1 (p90 339.8) ms | 295.7 (p90 297.9) ms | **1.133×** | [1.119×, 1.147×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `analytics.respiratoryRate_v2_8h` (`--jitless`) | 1d | 366.7 (p90 375.4) ms | 323.0 (p90 325.4) ms | **1.135×** | [1.129×, 1.15×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `analytics.classifyStages_v2_8h` (`--jitless`) | 1d | 446.1 (p90 448.6) ms | 325.1 (p90 329.0) ms | **1.372×** | [1.364×, 1.379×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `analytics.classifyStages_v3_8h` (`--jitless`) | 1d | 1707.3 (p90 1709.0) ms | 913.9 (p90 915.8) ms | **1.868×** | [1.864×, 1.874×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `analytics.detectWorkouts_v2_24h` (`--jitless`) | 1d | 49.34 (p90 51.43) ms | 32.23 (p90 44.78) ms | **1.531×** | [1.51×, 1.562×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `analytics.recoveryEvents_24h` (`--jitless`) | 1d | 55.76 (p90 56.41) ms | 32.30 (p90 32.82) ms | **1.727×** | [1.711×, 1.74×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `analytics.dayStress_24h` (`--jitless`) | 1d | 21.33 (p90 21.69) ms | 18.98 (p90 19.34) ms | **1.123×** | [1.11×, 1.144×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `db.size_bytes_1d` (`--jitless`) | 1d | 5,468,160 (p90 5,468,160) bytes | 5,468,160 (p90 5,468,160) bytes | **1×** | [1×, 1×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `db.size_bytes_20d` (`--jitless`) | 20d | 102,547,456 (p90 102,547,456) bytes | 102,547,456 (p90 102,547,456) bytes | **1×** | [1×, 1×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `store.listDays_1d` (`--jitless`) | 1d | 0.066 (p90 0.088) ms | 0.060 (p90 0.077) ms | **1.1×** | [1.023×, 1.188×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `store.listDays_20d` (`--jitless`) | 20d | 0.870 (p90 0.901) ms | 0.866 (p90 0.891) ms | **1.005×** | [0.997×, 1.021×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `store.samplesBetween_24h` (`--jitless`) | 20d | 167.0 (p90 192.8) ms | 175.2 (p90 192.3) ms | **0.953×** | [0.892×, 1.061×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `store.samplesBetween_8h` (`--jitless`) | 20d | 47.07 (p90 50.92) ms | 50.16 (p90 55.26) ms | **0.938×** | [0.85×, 1.049×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `store.heartRateBuckets_24h` (`--jitless`) | 20d | 15.30 (p90 15.41) ms | 15.40 (p90 15.52) ms | **0.993×** | [0.991×, 0.996×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `store.sampleBounds_20d` (`--jitless`) | 20d | 0.016 (p90 0.022) ms | 0.009 (p90 0.014) ms | **1.778×** | [1.6×, 2×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `ingest.bulk_insert_24h` (`--jitless`) | 1d | 257.1 (p90 261.4) ms | 171.9 (p90 194.4) ms | **1.495×** | [1.322×, 1.603×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `sim.physiology_only_1h` (`--jitless`) | 1d | 18.16 (p90 18.40) ms | 18.21 (p90 18.75) ms | **0.997×** | [0.992×, 1.002×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `sim.physiology_only_8h` (`--jitless`) | 1d | 151.6 (p90 152.0) ms | 152.5 (p90 154.6) ms | **0.994×** | [0.981×, 1×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `sync.1h_transfer_and_commit` (`--jitless`) | 1d | 363.0 (p90 364.5) ms | 331.4 (p90 332.1) ms | **1.095×** | [1.092×, 1.106×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `recompute.1d_on_1d_db` (`--jitless`) | 1d | 1455.7 (p90 1473.0) ms | 1093.3 (p90 1103.8) ms | **1.331×** | [1.322×, 1.345×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `recompute.1d_on_20d_db` (`--jitless`) | 20d | 3034.8 (p90 3054.6) ms | 2356.6 (p90 2365.1) ms | **1.288×** | [1.278×, 1.297×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `recompute.incremental_3d_on_20d_db` (`--jitless`) | 20d | 4325.8 (p90 4346.0) ms | 3337.6 (p90 3342.7) ms | **1.296×** | [1.294×, 1.304×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `recompute.all_1d` (`--jitless`) | 1d | 1457.7 (p90 1476.3) ms | 1095.0 (p90 1112.9) ms | **1.331×** | [1.326×, 1.34×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `recompute.all_20d` (`--jitless`) | 20d | 27,744 (p90 27,947) ms | 21,087 (p90 21,197) ms | **1.316×** | [1.308×, 1.326×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `export.csv_all_1d` (`--jitless`) | 1d | 205.1 (p90 226.3) ms | 196.8 (p90 201.0) ms | **1.042×** | [1.033×, 1.073×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `export.json_all_1d` (`--jitless`) | 1d | 286.0 (p90 302.3) ms | 283.3 (p90 302.8) ms | **1.009×** | [0.95×, 1.049×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `export.zip_full_1d` (`--jitless`) | 1d | 2397.0 (p90 2405.2) ms | 2383.0 (p90 2392.3) ms | **1.006×** | [1.002×, 1.009×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `export.days_json_1d` (`--jitless`) | 1d | 0.015 (p90 0.018) ms | 0.015 (p90 0.018) ms | **1×** | [0.938×, 1.067×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `backup.inspect_and_restore_1d` (`--jitless`) | 1d | 226.2 (p90 230.0) ms | 220.7 (p90 224.2) ms | **1.025×** | [1.015×, 1.027×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `export.csv_all_20d` (`--jitless`) | 20d | 4233.2 (p90 4237.3) ms | 4065.2 (p90 4072.3) ms | **1.041×** | [1.038×, 1.043×] | — (±0.4% floor drift) | Hermes proxy | improved |
+| `export.json_all_20d` (`--jitless`) | 20d | 5841.1 (p90 5861.2) ms | 6010.6 (p90 6089.5) ms | **0.972×** | [0.959×, 0.977×] | — (±0.4% floor drift) | Hermes proxy | regressed |
+| `export.zip_full_20d` (`--jitless`) | 20d | 48,331 (p90 48,342) ms | 48,071 (p90 48,125) ms | **1.005×** | [1.004×, 1.006×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `export.days_json_20d` (`--jitless`) | 20d | 0.119 (p90 0.133) ms | 0.114 (p90 0.128) ms | **1.044×** | [0.962×, 1.071×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
+| `backup.inspect_and_restore_20d` (`--jitless`) | 20d | 3838.7 (p90 3855.0) ms | 3828.9 (p90 3835.7) ms | **1.003×** | [1×, 1.007×] | — (±0.4% floor drift) | Hermes proxy | not proven (no B-vs-B noise) |
 
 ### 1C. Packages — 365-Day History (Node 24 JIT, Same-VM BEFORE vs AFTER)
 | Metric | History | BEFORE p50 (p90) | AFTER p50 (p90) | Factor | 95% CI | Noise (B vs B) | Floor | Verdict |
@@ -126,7 +135,7 @@ All package timings were measured **BEFORE (`origin/master` `177515d8`) vs AFTER
 | `store.listDays_365d` | 365d | 23.62 (p90 26.91) ms | 25.15 (p90 27.38) ms | **0.939×** | [0.837×, 1.133×] | ±12.9% | — | not proven |
 | `store.samplesBetween_24h` | 365d | 174.0 (p90 208.1) ms | 137.3 (p90 173.8) ms | **1.267×** | [1.132×, 1.309×] | ±16.2% | 102.3 ms (SQLite scan) | not proven |
 | `store.samplesBetween_8h` | 365d | 46.15 (p90 57.47) ms | 43.79 (p90 45.14) ms | **1.054×** | [1.027×, 1.172×] | ±12.5% | — | not proven |
-| `store.heartRateBuckets_24h` | 365d | 19.78 (p90 20.02) ms | 19.98 (p90 20.22) ms | **0.99×** | [0.982×, 0.993×] | ±0.7% | — | not proven (within VM drift) |
+| `store.heartRateBuckets_24h` | 365d | 19.78 (p90 20.02) ms | 19.98 (p90 20.22) ms | **0.99×** | [0.982×, 0.993×] | ±0.7% | — | regressed (raw; within -2.2% sequential VM floor drift) |
 | `store.sampleBounds_365d` | 365d | 0.021 (p90 0.031) ms | 0.013 (p90 0.021) ms | **1.615×** | [1.556×, 1.833×] | ±9.1% | — | at floor |
 | `recompute.1d_on_365d_db` | 365d | 940.9 (p90 1154.8) ms | 710.1 (p90 809.3) ms | **1.325×** | [1.234×, 1.415×] | ±8.4% | — | improved |
 | `recompute.incremental_3d_on_365d_db` | 365d | 1281.4 (p90 1314.4) ms | 943.0 (p90 994.9) ms | **1.359×** | [1.311×, 1.393×] | ±9.7% | — | improved |
@@ -139,15 +148,15 @@ All package timings were measured **BEFORE (`origin/master` `177515d8`) vs AFTER
 | Metric | History | BEFORE | AFTER | Factor | 95% CI | Noise | Floor | Verdict |
 |---|---:|---:|---:|---:|---|---:|---|---|
 | `mobile.startOnce_ms_1d` | 1d | 3.000 ms | 2.000 ms | **1.500×** | 5-run 1ms-quantized | ±1 ms | — | not proven |
-| `mobile.startOnce_sql_queries_1d` | 1d | 61.00 queries | 30.00 queries | **2.030×** | exact count | exact | — | improved |
+| `mobile.startOnce_sql_queries_1d` | 1d | 61.00 queries | 30.00 queries | **2.033×** | exact count | exact | — | improved |
 | `mobile.lookingBack_route_queries_1d` | 1d | 1.000 queries | 1.000 queries | **1.000×** | exact count | exact | — | not proven |
 | `mobile.lookingBack_load_ms_1d` | 1d | 1.000 ms | 0.000 ms | **∞×** | 5-run 1ms-quantized | ±1 ms | — | not proven |
 | `mobile.startOnce_ms_20d` | 20d | 2.000 ms | 1.000 ms | **2.000×** | 5-run 1ms-quantized | ±1 ms | — | not proven |
-| `mobile.startOnce_sql_queries_20d` | 20d | 61.00 queries | 30.00 queries | **2.030×** | exact count | exact | — | improved |
+| `mobile.startOnce_sql_queries_20d` | 20d | 61.00 queries | 30.00 queries | **2.033×** | exact count | exact | — | improved |
 | `mobile.lookingBack_route_queries_20d` | 20d | 7.000 queries | 7.000 queries | **1.000×** | exact count | exact | — | not proven |
 | `mobile.lookingBack_load_ms_20d` | 20d | 0.000 ms | 0.000 ms | **1.000×** | 5-run 1ms-quantized | ±1 ms | — | not proven |
 | `mobile.startOnce_ms_365d` | 365d | 2.000 ms | 1.000 ms | **2.000×** | 5-run 1ms-quantized | ±1 ms | — | not proven |
-| `mobile.startOnce_sql_queries_365d` | 365d | 61.00 queries | 30.00 queries | **2.030×** | exact count | exact | — | improved |
+| `mobile.startOnce_sql_queries_365d` | 365d | 61.00 queries | 30.00 queries | **2.033×** | exact count | exact | — | improved |
 | `mobile.lookingBack_route_queries_365d` | 365d | 122.0 queries | 122.0 queries | **1.000×** | exact count | exact | — | not proven |
 | `mobile.lookingBack_load_ms_365d` | 365d | 0.000 ms | 1.000 ms | **0.000×** | 5-run 1ms-quantized | ±1 ms | — | not proven |
 | `mobile.context_fanout_renders_per_patch` | — | 40.00 renders | 40.00 renders | **1.000×** | exact count | exact | — | not proven |
@@ -167,6 +176,7 @@ All package timings were measured **BEFORE (`origin/master` `177515d8`) vs AFTER
 | `android.cold-start.cpu.gc` | 20d | 305.0 (p90 400.0) ms | 320.0 (p90 360.0) ms | **0.953×** | [0.87×, 1.125×] | ±21.1% | — | not proven |
 | `android.cold-start.cpu.total` | 20d | 6355.0 (p90 6560.0) ms | 6425.0 (p90 6650.0) ms | **0.989×** | [0.958×, 1.016×] | ±3.3% | — | not proven |
 | `android.cold-start.mem.totalPssKb` | 20d | 224,916 (p90 268,696) KB | 232,764 (p90 253,293) KB | **0.966×** | [0.887×, 1.067×] | ±11.6% | — | not proven |
+| `android.cold-start.mem.nativeHeapKb` | 20d | 40,806 (p90 41,200) KB | 44,206 (p90 45,216) KB | **0.923×** | [0.902×, 0.997×] | ±1.4% | — | not proven (raw regressed, inside B-vs-B noise) |
 | `android.cold-start.mem.views` | 20d | 397.0 (p90 397.0) views | 397.0 (p90 397.0) views | **1×** | [1×, 1×] | ±0.0% | — | not proven |
 | `android.resume.wallMs` | 20d | 1621.5 (p90 1641.0) ms | 1629.5 (p90 1644.0) ms | **0.995×** | [0.985×, 1.007×] | ±2.4% | — | not proven |
 | `android.resume.gfx.p50` | 20d | 19.75 (p90 25.50) ms | 17.10 (p90 27.30) ms | **1.155×** | [0.695×, 1.496×] | ±169.4% | 16.67 ms (1 display frame @ 60 Hz) | not proven |
@@ -180,6 +190,7 @@ All package timings were measured **BEFORE (`origin/master` `177515d8`) vs AFTER
 | `android.tab-switches.gfx.jankyPct` | 20d | 81.25 (p90 93.75) % | 81.25 (p90 87.50) % | **1×** | [0.857×, 1.154×] | ±22.6% | — | not proven |
 | `android.tab-switches.gfx.p50` | 20d | 33.50 (p90 33.80) ms | 33.50 (p90 33.50) ms | **1×** | [0.904×, 1.134×] | ±15.8% | 16.67 ms (1 display frame @ 60 Hz) | not proven |
 | `android.tab-switches.gfx.p90` | 20d | 46.00 (p90 56.00) ms | 44.75 (p90 50.10) ms | **1.028×** | [0.814×, 1.305×] | ±26.4% | 16.67 ms (1 display frame @ 60 Hz) | not proven |
+| `android.tab-switches.gfx.renderP90` | 20d | 27.00 (p90 28.20) ms | 29.00 (p90 30.70) ms | **0.931×** | [0.872×, 0.972×] | ±19.7% | — | not proven (raw regressed, inside B-vs-B noise) |
 | `android.tab-switches.cpu.js` | 20d | 225.0 (p90 240.0) ms | 215.0 (p90 220.0) ms | **1.047×** | [0.909×, 1.119×] | ±10.5% | — | not proven |
 | `android.tab-switches.cpu.total` | 20d | 705.0 (p90 740.0) ms | 665.0 (p90 700.0) ms | **1.06×** | [0.94×, 1.123×] | ±13.9% | — | not proven |
 | `android.tab-switches.mem.totalPssKb` | 20d | 304,369 (p90 307,380) KB | 281,725 (p90 285,109) KB | **1.08×** | [1.06×, 1.098×] | ±3.5% | — | improved |
@@ -237,7 +248,7 @@ All package timings were measured **BEFORE (`origin/master` `177515d8`) vs AFTER
 - **Cause:** CPU profiles showed `finiteSorted`/`windowMedian` (`5.7%` of full recompute, O(E·W log W)), 110+ redundant prefix scans in `stagesV3`, 960 per-window array allocations in `nightlyHrv`, O(N) `.filter` scans per workout in `workouts.ts`, 14 typed arrays / 7 prefix passes in `hrr.ts`, and closure/nullish overhead under `--jitless`/Hermes.
 - **Technique:** Sliding sorted `Float64Array` `windowMedian`; O(E) monotonic deque `windowMax`/`windowMin`; single-pass `windowMean`/`windowSd`; `WeakMap`-cached flat `Float64Array` NN weights + 4-row unrolled dot products + unrolled 4-class HMM forward-backward; cached `LeadLagPrefix` in `stagesV3`; pre-flattened `rrFlat` + single-pass `windowRmssdRange` in `hrv.ts`; `Uint8Array` flags in `rr.ts`; binary-search `between`/`sliceForCadence` + single-pass `awakeMotionMedian` in `workouts.ts`; fused `Int32Array`/`Float64Array` grid in `hrr.ts`; branch-free `sleepPeriods`, `stageFeatures`, `zones`, `respiratory`, and 4-way bounds-checked `dftPowers`.
 - **Proof:** `nightlyHrv_v1_8h` **4.54×** JIT / **2.65×** `--jitless`; `classifyStages_v3_8h` **3.29×** / **1.87×**; `classifyStages_v2_8h` **3.03×** / **1.37×**; `detectWorkouts_v2_24h` **2.54×** / **1.53×**; `nightlyHrv_v2_8h` **2.02×** / **1.60×**; `sleep_detect_and_trim_24h` **1.96×** / **1.18×**; `recoveryEvents_24h` **1.73×** `--jitless` (JIT `1.65×` inside ±28.8% B-vs-B noise); `respiratoryRate_v1/v2` **1.10× / 1.06×** JIT & **1.13× / 1.14×** `--jitless`.
-- **Identity check:** Exact float addition order preserved; 100% bit-identical SHA-256 across 3 seeds and all 9 candidate algorithm slots.
+- **Identity check:** Exact float addition and multiplication order preserved (independent subagent verification caught and fixed a `NaN` range guard in `hrv.ts`/`rr.ts`, 1-ULP float associativity in `respiratory.ts` and `stages.ts`, and non-monotonic fallback in `zones.ts`); 100% bit-identical SHA-256 across 3 seeds and all 9 candidate algorithm slots.
 - **PR:** https://github.com/DarioDML/OpenHoop/pull/299
 
 ### PR #300 — `feature/perf-core` (`@openhoop/core`)
