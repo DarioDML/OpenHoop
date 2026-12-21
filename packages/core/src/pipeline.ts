@@ -213,25 +213,62 @@ async function fetchBlocks(ctx: Context, firstBlock: number, lastBlock: number):
       'SELECT t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, chunk_id FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? ORDER BY t, source',
       [ctx.deviceId, runStart * BLOCK_S, (runEnd + 1) * BLOCK_S],
     );
-    for (let index = runStart; index <= runEnd; index++) {
-      ctx.blocks.set(index, { samples: [], chunks: [] });
+    const numBlocks = runEnd - runStart + 1;
+    const blockList = new Array<Block>(numBlocks);
+    for (let k = 0; k < numBlocks; k++) {
+      const b: Block = { samples: [], chunks: [] };
+      blockList[k] = b;
+      ctx.blocks.set(runStart + k, b);
     }
-    let best: RawBlockRow | null = null;
-    let bestRank = 99;
-    let bestState: Sample['state'] = null;
-    let curBlockIndex = -1;
-    let curBlock: Block | undefined;
-    const flushBest = (): void => {
-      if (best === null) return;
-      const bIdx = Math.floor(best.t / BLOCK_S);
-      if (bIdx !== curBlockIndex) {
-        curBlockIndex = bIdx;
-        curBlock = ctx.blocks.get(bIdx);
+    const baseBlock = runStart;
+    const rowCount = rows.length;
+    if (rowCount > 0) {
+      let best = rows[0] as RawBlockRow;
+      let bestRank = SOURCE_RANK[toSampleSource(best.source)];
+      let bestState = toSampleState(best.state);
+      let bestT = best.t;
+      for (let i = 1; i < rowCount; i++) {
+        const row = rows[i] as RawBlockRow;
+        const source = toSampleSource(row.source);
+        const state = toSampleState(row.state);
+        const rank = SOURCE_RANK[source];
+        const t = row.t;
+        if (t === bestT) {
+          if (rank < bestRank) {
+            best = row;
+            bestRank = rank;
+            bestState = state;
+          }
+          continue;
+        }
+        const bIdx = Math.floor(bestT / BLOCK_S) - baseBlock;
+        const curBlock = blockList[bIdx];
+        if (curBlock !== undefined) {
+          const hr = best.hr;
+          curBlock.samples.push({
+            t: bestT,
+            hr: hr !== null && hr >= PLAUSIBLE_HR_MIN_BPM && hr <= PLAUSIBLE_HR_MAX_BPM ? hr : null,
+            rr: parseRr(best.rr),
+            steps: best.steps,
+            skinTempC: best.skin_temp_c,
+            spo2Raw: best.spo2_raw,
+            state: bestState,
+            motionG: best.motion_g,
+          });
+          curBlock.chunks.push(best.chunk_id);
+        }
+        best = row;
+        bestRank = rank;
+        bestState = state;
+        bestT = t;
       }
+      const bIdx = Math.floor(bestT / BLOCK_S) - baseBlock;
+      const curBlock = blockList[bIdx];
       if (curBlock !== undefined) {
+        const hr = best.hr;
         curBlock.samples.push({
-          t: best.t,
-          hr: validHr(best.hr),
+          t: bestT,
+          hr: hr !== null && hr >= PLAUSIBLE_HR_MIN_BPM && hr <= PLAUSIBLE_HR_MAX_BPM ? hr : null,
           rr: parseRr(best.rr),
           steps: best.steps,
           skinTempC: best.skin_temp_c,
@@ -241,26 +278,7 @@ async function fetchBlocks(ctx: Context, firstBlock: number, lastBlock: number):
         });
         curBlock.chunks.push(best.chunk_id);
       }
-    };
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i] as RawBlockRow;
-      const source = toSampleSource(row.source);
-      const state = toSampleState(row.state);
-      const rank = SOURCE_RANK[source];
-      if (best !== null && best.t === row.t) {
-        if (rank < bestRank) {
-          best = row;
-          bestRank = rank;
-          bestState = state;
-        }
-        continue;
-      }
-      if (best !== null) flushBest();
-      best = row;
-      bestRank = rank;
-      bestState = state;
     }
-    if (best !== null) flushBest();
     runStart = -1;
   };
   for (let index = firstBlock; index <= lastBlock; index++) {

@@ -329,7 +329,14 @@ export async function exportCsv(store: Store, table: ExportTable): Promise<strin
 function serializeJsonValue(value: SqlValue | undefined): string {
   if (value === null || value === undefined) return 'null';
   if (typeof value === 'number') return Number.isFinite(value) ? String(value) : 'null';
-  if (typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'string') {
+    const len = value.length;
+    for (let i = 0; i < len; i++) {
+      const c = value.charCodeAt(i);
+      if (c < 32 || c === 34 || c === 92 || c >= 0xd800) return JSON.stringify(value);
+    }
+    return `"${value}"`;
+  }
   return 'null';
 }
 
