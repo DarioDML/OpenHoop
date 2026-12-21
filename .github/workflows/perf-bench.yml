@@ -262,6 +262,13 @@ jobs:
             let m = fs.readFileSync(manifest, "utf8");
             m = m.replace(/android:scheme="openhoop"/g, "android:scheme=\"openhoop-perf\"");
             fs.writeFileSync(manifest, m);
+            const buzzManifest = "modules/phone-buzz/android/src/main/AndroidManifest.xml";
+            if (fs.existsSync(buzzManifest)) {
+              let bm = fs.readFileSync(buzzManifest, "utf8");
+              bm = bm.replace(/app\.openhoop\.permission\.BUZZ/g, "app.openhoop.permission.BUZZ_PERF");
+              bm = bm.replace(/app\.openhoop\.mobile\.buzz/g, "app.openhoop.mobile.perf.buzz");
+              fs.writeFileSync(buzzManifest, bm);
+            }
           '
       - name: Build release x86_64 APK (20-day demo history)
         working-directory: apps/mobile/android
@@ -372,6 +379,13 @@ jobs:
             let m = fs.readFileSync(manifest, "utf8");
             m = m.replace(/android:scheme="openhoop"/g, "android:scheme=\"openhoop-perf\"");
             fs.writeFileSync(manifest, m);
+            const buzzManifest = "modules/phone-buzz/android/src/main/AndroidManifest.xml";
+            if (fs.existsSync(buzzManifest)) {
+              let bm = fs.readFileSync(buzzManifest, "utf8");
+              bm = bm.replace(/app\.openhoop\.permission\.BUZZ/g, "app.openhoop.permission.BUZZ_PERF");
+              bm = bm.replace(/app\.openhoop\.mobile\.buzz/g, "app.openhoop.mobile.perf.buzz");
+              fs.writeFileSync(buzzManifest, bm);
+            }
           '
       - name: Build release arm64-v8a APK (20-day demo history)
         working-directory: apps/mobile/android
