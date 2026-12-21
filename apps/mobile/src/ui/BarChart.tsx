@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 
@@ -20,7 +20,7 @@ interface Props {
 const AXIS_WIDTH = 40;
 const GAP = 3;
 
-export const BarChart = memo(function BarChart({ data, height = 110, max, formatTick, startLabel, endLabel, scrubLabel, testID }: Props) {
+export function BarChart({ data, height = 110, max, formatTick, startLabel, endLabel, scrubLabel, testID }: Props) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const scrub = useChartScrub(scrubLabel !== undefined && data.length > 0, (px) => (width <= 0 ? null : Math.min(data.length - 1, Math.max(0, Math.floor((px / width) * data.length)))));
@@ -113,4 +113,4 @@ export const BarChart = memo(function BarChart({ data, height = 110, max, format
       ) : null}
     </View>
   );
-});
+}
