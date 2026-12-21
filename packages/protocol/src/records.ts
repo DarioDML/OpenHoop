@@ -1,5 +1,5 @@
 import { ByteReader } from './bytes';
-import { readRaw, readScaled, readValue, schema, spec } from './schema';
+import { readValue, schema, spec } from './schema';
 
 export type BandState = 'WAKE' | 'STILL' | 'SLEEP' | 'UP';
 
@@ -62,27 +62,70 @@ const LENGTH_ERROR: RecordBody = { type: 'unknown', reason: 'length' };
 
 export const GYRO_INVALID: number = schema.imu.gyroInvalid;
 
+const F32_BUF = new ArrayBuffer(4);
+const F32_U8 = new Uint8Array(F32_BUF);
+const F32_DV = new DataView(F32_BUF);
+
+function u16leAt(raw: Uint8Array, o: number): number {
+  return (raw[o] as number) | ((raw[o + 1] as number) << 8);
+}
+
+function i16leAt(raw: Uint8Array, o: number): number {
+  return (((raw[o] as number) | ((raw[o + 1] as number) << 8)) << 16) >> 16;
+}
+
+function f32leAt(raw: Uint8Array, o: number): number {
+  F32_U8[0] = raw[o] as number;
+  F32_U8[1] = raw[o + 1] as number;
+  F32_U8[2] = raw[o + 2] as number;
+  F32_U8[3] = raw[o + 3] as number;
+  return F32_DV.getFloat32(0, true);
+}
+
+function round4(v: number): number {
+  return Math.round(v * 10000) / 10000;
+}
+
+function readViewI32Array(view: DataView, offset: number, count: number): number[] {
+  const out = new Array<number>(count);
+  for (let i = 0; i < count; i++) out[i] = view.getInt32(offset + 4 * i, true);
+  return out;
+}
+
+function readViewI16Array(view: DataView, offset: number, count: number): number[] {
+  const out = new Array<number>(count);
+  for (let i = 0; i < count; i++) out[i] = view.getInt16(offset + 2 * i, true);
+  return out;
+}
+
 function readArray(r: ByteReader, offset: number, count: number, size: 2 | 4): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < count; i++) out.push(size === 2 ? r.i16(offset + 2 * i) : r.i32(offset + 4 * i));
+  const out = new Array<number>(count);
+  if (size === 2) {
+    for (let i = 0; i < count; i++) out[i] = r.i16(offset + 2 * i);
+  } else {
+    for (let i = 0; i < count; i++) out[i] = r.i32(offset + 4 * i);
+  }
   return out;
 }
 
 function cumulative(base: number, deltas: number[]): number[] {
-  const out = [base];
+  const out = new Array<number>(deltas.length + 1);
+  out[0] = base;
   let acc = base;
-  for (const d of deltas) {
-    acc += d;
-    out.push(acc);
+  for (let i = 0; i < deltas.length; i++) {
+    acc += deltas[i] as number;
+    out[i + 1] = acc;
   }
   return out;
 }
 
 export function rrList(r: ByteReader, offset: number, count: number, limit: number): number[] {
+  const n = count < limit ? count : limit;
   const out: number[] = [];
-  for (let i = 0; i < Math.min(count, limit); i++) {
+  const len = r.length;
+  for (let i = 0; i < n; i++) {
     const o = offset + 2 * i;
-    if (o + 2 > r.length) break;
+    if (o + 2 > len) break;
     const t = r.u16(o);
     if (t !== 0) out.push(t);
   }
@@ -94,55 +137,137 @@ function required(value: number | null): number {
   return value;
 }
 
-function decodeBiometric(r: ByteReader): RecordBody {
-  const f = schema.biometric.fields;
-  const get = (name: string): number | null => readValue(r, spec(f, name));
-  const stateBits = required(get('state_bits'));
-  const byte82 = required(get('spo2_byte_82'));
-  const activityRaw = required(get('activity_class'));
-  const bandIndex = (stateBits >> schema.biometric.bandShift) & schema.biometric.bandMask;
+// Pre-resolved schema field specs & offsets so hot decoders avoid per-frame DataView/ByteReader
+// allocations and Map/switch dispatch while remaining 100% driven by whoop5_protocol.json.
+const BIO_F = schema.biometric.fields;
+const BIO_STATE_BITS_OFF = spec(BIO_F, 'state_bits').offset ?? 0;
+const BIO_SPO2_82_OFF = spec(BIO_F, 'spo2_byte_82').offset ?? 0;
+const BIO_ACTIVITY = spec(BIO_F, 'activity_class');
+const BIO_ACTIVITY_OFF = BIO_ACTIVITY.offset ?? 0;
+const BIO_ACTIVITY_ENUM = BIO_ACTIVITY.enum ?? {};
+const BIO_HR_OFF = spec(BIO_F, 'heart_rate').offset ?? 0;
+const BIO_RR_COUNT_OFF = spec(BIO_F, 'rr_count').offset ?? 0;
+const BIO_STEPS_OFF = spec(BIO_F, 'step_counter').offset ?? 0;
+const BIO_DYN_ACCEL_OFF = spec(BIO_F, 'dynamic_accel_g').offset ?? 0;
+const BIO_GRAV_X_OFF = spec(BIO_F, 'gravity_x_g').offset ?? 0;
+const BIO_GRAV_Y_OFF = spec(BIO_F, 'gravity_y_g').offset ?? 0;
+const BIO_GRAV_Z_OFF = spec(BIO_F, 'gravity_z_g').offset ?? 0;
+const BIO_SKIN_TEMP = spec(BIO_F, 'skin_temp_c');
+const BIO_SKIN_TEMP_OFF = BIO_SKIN_TEMP.offset ?? 0;
+const BIO_SKIN_TEMP_SCALE = typeof BIO_SKIN_TEMP.scale === 'number' ? BIO_SKIN_TEMP.scale : 1;
+const BIO_SKIN_VALID_LO = BIO_SKIN_TEMP.valid?.[0];
+const BIO_SKIN_VALID_HI = BIO_SKIN_TEMP.valid?.[1];
+const BIO_TEMP_AUX1 = spec(BIO_F, 'temp_aux1_c');
+const BIO_TEMP_AUX1_OFF = BIO_TEMP_AUX1.offset ?? 0;
+const BIO_TEMP_AUX1_SCALE = typeof BIO_TEMP_AUX1.scale === 'number' ? BIO_TEMP_AUX1.scale : 1;
+const BIO_TEMP_AUX1_LO = BIO_TEMP_AUX1.valid?.[0];
+const BIO_TEMP_AUX1_HI = BIO_TEMP_AUX1.valid?.[1];
+const BIO_BAND_SHIFT = schema.biometric.bandShift;
+const BIO_BAND_MASK = schema.biometric.bandMask;
+const BIO_RR_OFFSET = schema.biometric.rrOffset;
+const BIO_RR_MAX = schema.biometric.rrMax;
+const BIO_SPO2_MIN = schema.biometric.spo2Min;
+const BIO_SPO2_MAX = schema.biometric.spo2Max;
+
+const OPT_F = schema.optical.blockFields;
+const OPT_COUNT = spec(OPT_F, 'count');
+const OPT_COUNT_REL = OPT_COUNT.rel ?? 0;
+const OPT_COUNT_MAX = OPT_COUNT.max ?? 0;
+const OPT_SRC_A_REL = spec(OPT_F, 'source_a').rel ?? 0;
+const OPT_DRV_A_REL = spec(OPT_F, 'drive_a').rel ?? 0;
+const OPT_SRC_B_REL = spec(OPT_F, 'source_b').rel ?? 0;
+const OPT_DRV_B_REL = spec(OPT_F, 'drive_b').rel ?? 0;
+const OPT_DET_A_REL = spec(OPT_F, 'detector_a').rel ?? 0;
+const OPT_RNG_A_REL = spec(OPT_F, 'range_a').rel ?? 0;
+const OPT_OFF_A_REL = spec(OPT_F, 'offset_a').rel ?? 0;
+const OPT_DET_B_REL = spec(OPT_F, 'detector_b').rel ?? 0;
+const OPT_RNG_B_REL = spec(OPT_F, 'range_b').rel ?? 0;
+const OPT_OFF_B_REL = spec(OPT_F, 'offset_b').rel ?? 0;
+
+const COMPACT_F = schema.compactOptical.fields;
+const COMPACT_BASE = spec(COMPACT_F, 'base');
+const COMPACT_ACC = spec(COMPACT_F, 'acceptance_raw');
+const COMPACT_WRIST = spec(COMPACT_F, 'on_wrist_raw');
+const COMPACT_BURST = spec(COMPACT_F, 'burst_counter');
+
+const ECG_QUALITY_OFF = spec(schema.ecgRaw.status, 'quality').offset ?? 0;
+const ECG_COUNT_OFF = spec(schema.ecgRaw.status, 'sample_count').offset ?? 0;
+
+function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
+  const stateBits = raw[BIO_STATE_BITS_OFF] as number;
+  const byte82 = raw[BIO_SPO2_82_OFF] as number;
+  const activityRaw = raw[BIO_ACTIVITY_OFF] as number;
+  const bandIndex = (stateBits >> BIO_BAND_SHIFT) & BIO_BAND_MASK;
+  const skinSensorC = round4(u16leAt(raw, BIO_SKIN_TEMP_OFF) * BIO_SKIN_TEMP_SCALE);
+  const skinTempC =
+    BIO_SKIN_VALID_LO !== undefined &&
+    BIO_SKIN_VALID_HI !== undefined &&
+    (skinSensorC < BIO_SKIN_VALID_LO || skinSensorC > BIO_SKIN_VALID_HI)
+      ? null
+      : skinSensorC;
+  const tempAux1Scaled = round4(i16leAt(raw, BIO_TEMP_AUX1_OFF) * BIO_TEMP_AUX1_SCALE);
+  const tempAux1C =
+    BIO_TEMP_AUX1_LO !== undefined &&
+    BIO_TEMP_AUX1_HI !== undefined &&
+    (tempAux1Scaled < BIO_TEMP_AUX1_LO || tempAux1Scaled > BIO_TEMP_AUX1_HI)
+      ? null
+      : tempAux1Scaled;
+  const rrCount = raw[BIO_RR_COUNT_OFF] as number;
+  const rrLimit = rrCount < BIO_RR_MAX ? rrCount : BIO_RR_MAX;
+  const rrMs: number[] = [];
+  for (let i = 0; i < rrLimit; i++) {
+    const o = BIO_RR_OFFSET + 2 * i;
+    if (o + 2 > bodyEnd) break;
+    const t = u16leAt(raw, o);
+    if (t !== 0) rrMs.push(t);
+  }
   return {
     type: 'biometric',
-    heartRate: required(get('heart_rate')),
-    rrMs: rrList(r, schema.biometric.rrOffset, required(get('rr_count')), schema.biometric.rrMax),
-    stepCounter: required(get('step_counter')),
-    activityClass: spec(f, 'activity_class').enum?.[String(activityRaw)] ?? `raw_${activityRaw}`,
-    dynamicAccelG: required(get('dynamic_accel_g')),
-    gravityG: [required(get('gravity_x_g')), required(get('gravity_y_g')), required(get('gravity_z_g'))],
-    skinTempC: get('skin_temp_c'),
-    skinSensorC: readScaled(r, spec(f, 'skin_temp_c')),
+    heartRate: raw[BIO_HR_OFF] as number,
+    rrMs,
+    stepCounter: u16leAt(raw, BIO_STEPS_OFF),
+    activityClass: BIO_ACTIVITY_ENUM[String(activityRaw)] ?? `raw_${activityRaw}`,
+    dynamicAccelG: f32leAt(raw, BIO_DYN_ACCEL_OFF),
+    gravityG: [f32leAt(raw, BIO_GRAV_X_OFF), f32leAt(raw, BIO_GRAV_Y_OFF), f32leAt(raw, BIO_GRAV_Z_OFF)],
+    skinTempC,
+    skinSensorC,
     spo2Byte82: byte82,
-    spo2Percent: byte82 >= schema.biometric.spo2Min && byte82 <= schema.biometric.spo2Max ? byte82 : null,
+    spo2Percent: byte82 >= BIO_SPO2_MIN && byte82 <= BIO_SPO2_MAX ? byte82 : null,
     bandState: BAND_STATES[bandIndex] ?? 'WAKE',
     stateBits,
-    tempAux1C: get('temp_aux1_c'),
+    tempAux1C,
   };
 }
 
-function decodeOptical(r: ByteReader): RecordBody {
-  const f = schema.optical.blockFields;
-  const blocks: OpticalBlock[] = [];
-  for (const base of schema.optical.blockBases) {
-    const get = (name: string): number => required(readValue(r, spec(f, name), base));
-    const count = get('count');
-    if (count > (spec(f, 'count').max ?? 0)) return LENGTH_ERROR;
-    blocks.push({
+function decodeOpticalRaw(raw: Uint8Array): RecordBody {
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.length - 4);
+  const bases = schema.optical.blockBases;
+  const slotARel = schema.optical.slotARel;
+  const slotBRel = schema.optical.slotBRel;
+  const blocks = new Array<OpticalBlock>(bases.length);
+  let rateHz = 0;
+  for (let i = 0; i < bases.length; i++) {
+    const base = bases[i] as number;
+    const count = view.getUint8(base + OPT_COUNT_REL);
+    if (count > OPT_COUNT_MAX) return LENGTH_ERROR;
+    if (count > rateHz) rateHz = count;
+    blocks[i] = {
       count,
-      sourceA: get('source_a'),
-      driveA: get('drive_a'),
-      sourceB: get('source_b'),
-      driveB: get('drive_b'),
-      detectorA: get('detector_a'),
-      rangeA: get('range_a'),
-      offsetA: get('offset_a'),
-      detectorB: get('detector_b'),
-      rangeB: get('range_b'),
-      offsetB: get('offset_b'),
-      slotA: readArray(r, base + schema.optical.slotARel, count, 4),
-      slotB: readArray(r, base + schema.optical.slotBRel, count, 4),
-    });
+      sourceA: view.getUint8(base + OPT_SRC_A_REL),
+      driveA: view.getUint16(base + OPT_DRV_A_REL, true),
+      sourceB: view.getUint8(base + OPT_SRC_B_REL),
+      driveB: view.getUint16(base + OPT_DRV_B_REL, true),
+      detectorA: view.getUint8(base + OPT_DET_A_REL),
+      rangeA: view.getUint32(base + OPT_RNG_A_REL, true),
+      offsetA: view.getInt16(base + OPT_OFF_A_REL, true),
+      detectorB: view.getUint8(base + OPT_DET_B_REL),
+      rangeB: view.getUint32(base + OPT_RNG_B_REL, true),
+      offsetB: view.getInt16(base + OPT_OFF_B_REL, true),
+      slotA: readViewI32Array(view, base + slotARel, count),
+      slotB: readViewI32Array(view, base + slotBRel, count),
+    };
   }
-  return { type: 'optical', rateHz: Math.max(0, ...blocks.map((b) => b.count)), blocks };
+  return { type: 'optical', rateHz, blocks };
 }
 
 function decodeImu(r: ByteReader): RecordBody {
@@ -163,15 +288,13 @@ function decodeImu(r: ByteReader): RecordBody {
 }
 
 function decodeCompactOptical(r: ByteReader): RecordBody {
-  const f = schema.compactOptical.fields;
-  const get = (name: string): number => required(readValue(r, spec(f, name)));
   const deltas = readArray(r, schema.compactOptical.deltaOffset, schema.compactOptical.deltaCount, 2);
   return {
     type: 'compactOptical',
-    samples: cumulative(get('base'), deltas),
-    acceptanceRaw: get('acceptance_raw'),
-    onWristRaw: get('on_wrist_raw'),
-    burstCounter: get('burst_counter'),
+    samples: cumulative(required(readValue(r, COMPACT_BASE)), deltas),
+    acceptanceRaw: required(readValue(r, COMPACT_ACC)),
+    onWristRaw: required(readValue(r, COMPACT_WRIST)),
+    burstCounter: required(readValue(r, COMPACT_BURST)),
   };
 }
 
@@ -179,37 +302,46 @@ function decodeQueued(r: ByteReader): RecordBody {
   const innerVersion = r.u8(schema.queued.innerVersionOffset);
   if (innerVersion !== 9) return { type: 'queued', innerVersion };
   const v = schema.queued.v9;
-  const deltas = readArray(r, v.delta_offset, v.delta_count, 2);
+  const count = v.delta_count;
+  const sampleBits = new Array<number>(count + 1);
+  let acc = r.u32(v.initial_offset);
+  sampleBits[0] = acc >>> 0;
+  for (let i = 0; i < count; i++) {
+    acc += r.i16(v.delta_offset + 2 * i);
+    sampleBits[i + 1] = acc >>> 0;
+  }
   return {
     type: 'queued',
     innerVersion,
     channel: r.u8(v.channel_offset),
-    sampleBits: cumulative(r.u32(v.initial_offset), deltas).map((x) => x >>> 0),
+    sampleBits,
   };
 }
 
-function decodeEcg(r: ByteReader, layout: 16 | 17): RecordBody {
-  const status = schema.ecgRaw.status;
-  const quality = required(readRaw(r, spec(status, 'quality')));
-  const count = required(readRaw(r, spec(status, 'sample_count')));
+function decodeEcgRaw(raw: Uint8Array, layout: 16 | 17): RecordBody {
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.length - 4);
+  const quality = view.getUint8(ECG_QUALITY_OFF);
+  const count = view.getUint16(ECG_COUNT_OFF, true);
   const capacity = layout === 17 ? schema.ecgFiltered.sampleCapacity : schema.ecgRaw.sampleCapacity;
   if (count > capacity) return LENGTH_ERROR;
   if (layout === 17) {
-    return { type: 'ecgFiltered', quality, samples: readArray(r, schema.ecgFiltered.sampleOffset, count, 2) };
+    return { type: 'ecgFiltered', quality, samples: readViewI16Array(view, schema.ecgFiltered.sampleOffset, count) };
   }
-  const samples: number[] = [];
+  const samples = new Array<number>(count);
+  const baseOffset = schema.ecgRaw.sampleOffset;
   for (let i = 0; i < count; i++) {
-    const o = schema.ecgRaw.sampleOffset + 3 * i;
-    const v = ((r.u8(o) & 0x03) << 16) | (r.u8(o + 1) << 8) | r.u8(o + 2);
-    samples.push(v >= 131072 ? v - 262144 : v);
+    const o = baseOffset + 3 * i;
+    const v = (((raw[o] as number) & 0x03) << 16) | ((raw[o + 1] as number) << 8) | (raw[o + 2] as number);
+    samples[i] = v >= 131072 ? v - 262144 : v;
   }
-  const leads = Math.min(r.u8(schema.ecgRaw.leadCountOffset), schema.ecgRaw.leadCapacity);
+  const leadRaw = view.getUint8(schema.ecgRaw.leadCountOffset);
+  const leads = leadRaw < schema.ecgRaw.leadCapacity ? leadRaw : schema.ecgRaw.leadCapacity;
   return {
     type: 'ecgRaw',
     quality,
     samples,
-    leadI: readArray(r, schema.ecgRaw.leadIOffset, leads, 2),
-    leadQ: readArray(r, schema.ecgRaw.leadQOffset, leads, 2),
+    leadI: readViewI16Array(view, schema.ecgRaw.leadIOffset, leads),
+    leadQ: readViewI16Array(view, schema.ecgRaw.leadQOffset, leads),
   };
 }
 
@@ -217,22 +349,21 @@ export function decodeRecord(raw: Uint8Array, layout: number): RecordBody {
   const expected = RECORD_LENGTHS.get(layout);
   if (expected === undefined) return { type: 'unknown', reason: 'layout' };
   if (raw.length !== expected) return LENGTH_ERROR;
-  const r = new ByteReader(raw, raw.length - 4);
   try {
     switch (layout) {
+      case 18:
+        return decodeBiometricRaw(raw, raw.length - 4);
+      case 20:
+        return decodeOpticalRaw(raw);
       case 16:
       case 17:
-        return decodeEcg(r, layout);
-      case 18:
-        return decodeBiometric(r);
-      case 20:
-        return decodeOptical(r);
+        return decodeEcgRaw(raw, layout);
       case 21:
-        return decodeImu(r);
+        return decodeImu(new ByteReader(raw, raw.length - 4));
       case 22:
-        return decodeQueued(r);
+        return decodeQueued(new ByteReader(raw, raw.length - 4));
       case 26:
-        return decodeCompactOptical(r);
+        return decodeCompactOptical(new ByteReader(raw, raw.length - 4));
       default:
         return { type: 'unknown', reason: 'layout' };
     }
