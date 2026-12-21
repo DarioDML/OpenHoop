@@ -58,6 +58,7 @@ import {
   listJournalNotes,
   listLabResults,
   listRoute,
+  listRoutes,
   lastVendorImportS,
   listVendorData,
   clearPregnancy,
@@ -175,7 +176,7 @@ import { AUTO_SETS_KEY, HIGH_RATE_MOTION_KEY, detectSetsFor, logSetFor, saveAuto
 import { trackHeartRateBroadcast, type HeartRateBroadcast, type SetPhase } from '@openhoop/core';
 import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausibleActivities, plausibleDay, unhandledSetAside } from '@openhoop/core';
 import type { SetAsideItem, StrengthSession } from '@openhoop/core';
-import { OBSERVED_MAX_KEY, calculationPreview, loadAlgoChoices, observedMaxHr, observedMaxUpdate, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
+import { ALGO_CHOICES_KEY, OBSERVED_MAX_KEY, calculationPreview, observedMaxHr, observedMaxUpdate, parseAlgoChoices, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
 import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S } from '@openhoop/analytics';
 import type { StreamKind } from '@openhoop/core';
 import { spanProblem, spo2Windows } from '@openhoop/analytics';
@@ -256,10 +257,9 @@ import { UPDATE_STATE_KEY, emptyUpdateState, parseUpdateState, runUpdateCheck, s
 import { adoptRestoredBand, ownerSinceAfter, PAIR_AGAIN_KEY } from './backup/bandIdentity';
 import { BackupFlow } from './backup/flow';
 import { phoneBackupHost } from './backup/host';
-import { DONATION_FOLDER_KEY } from './backup/settings';
+import { DONATION_FOLDER_KEY, LAST_COPY_KEY, REMINDER_KEY, RESTORED_KEY, parseCopySummary, parseReminder, parseRestoredNote } from './backup/settings';
 import { keptOn, removeAllKept } from './backup/keptDatabases';
 import { NO_BACKUP, type BackupActions, type BackupView } from './backup/state';
-import { loadBackupFacts } from './backup/view';
 import { parseActivityType } from './activityDerived';
 import { currentWeightKg, newestChanged } from './bodyComposition';
 import { caloriesForDay } from './energyDerived';
@@ -295,7 +295,7 @@ import { removeLeftoverShares } from './leftoverShares';
 import { HISTORY_SAMPLES_FOLDER } from './shareFolders';
 import { shareCsvFile } from './csvShare';
 import { bandEventViews } from './bandEvents';
-import { SignalMemory } from './bandSignal';
+import { SignalMemory, signalKey } from './bandSignal';
 import { historySamplesCsv, historySamplesFileName, historySamplesView, latestMainNight, type HistorySamplesView, type MainNight } from './historySamples';
 import { beatIntervalsCsvOf, hrvSeriesOf, motionPointsOf, NIGHT_STEP_S, respiratorySeriesOf, skinTempSeriesOf, type HrvPoint, type MotionPoint, type RespiratoryPoint, type SkinTempPoint } from './nightSeries';
 import { wipedState } from './wipe';
@@ -321,7 +321,7 @@ import type { SourceFile } from './vendorExport/sources';
 import { summariseImport, type VendorImportResult } from './vendorExport/summary';
 import { persistHomeLayoutVersion } from './homeLayout';
 import { USER_DATA_KEY, defaultUserData, parseUserData, serializeUserData, type UserData } from './userData';
-import { seedBodyLogFromProfile } from './weightSeed';
+import { WEIGHT_SEEDED_KEY, seedBodyLogFromProfile } from './weightSeed';
 import { buzzIfConnected } from './bandBuzz';
 import { LoadBuzzRunner } from './loadBuzzRunner';
 import { loadTargetsHidden } from './pregnancyPrefs';
@@ -663,10 +663,13 @@ export class AppController {
     };
   }
 
+  private listenerSnapshot: readonly (() => void)[] = [];
+
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
+    this.listenerSnapshot = [...this.listeners];
     return () => {
-      this.listeners.delete(listener);
+      if (this.listeners.delete(listener)) this.listenerSnapshot = [...this.listeners];
     };
   };
 
@@ -681,7 +684,8 @@ export class AppController {
     const change = this.quietRun?.hidesProgress === true && wanted.syncProgress !== undefined ? { ...wanted, syncProgress: null } : wanted;
     this.snapshot = { ...this.snapshot, ...change };
     if (changesAppData(change)) this.appDataCache = null;
-    for (const listener of [...this.listeners]) listener();
+    const listeners = this.listenerSnapshot;
+    for (let i = 0; i < listeners.length; i++) (listeners[i] as () => void)();
   }
 
   private patchDevice(): void {
@@ -776,56 +780,83 @@ export class AppController {
     this.patchBackup({ restoreUndone });
     this.publishKept();
     await this.activityStore().purgeDeleted(null);
-    const language = parseLanguage(await store.getSetting(SETTING_KEYS.language)) ?? this.snapshot.settings.language;
-    const dataSource = parseDataSource(await store.getSetting(SETTING_KEYS.dataSource));
-    const units = parseUnits(await store.getSetting(SETTING_KEYS.units));
+    const startupSettings = await store.getSettings([
+      SETTING_KEYS.language,
+      SETTING_KEYS.dataSource,
+      SETTING_KEYS.units,
+      SETTING_KEYS.birthYear,
+      SETTING_KEYS.maxHeartRate,
+      SETTING_KEYS.birthDate,
+      SETTING_KEYS.restingHeartRate,
+      SETTING_KEYS.zoneMode,
+      SETTING_KEYS.zoneFloors,
+      SETTING_KEYS.bandBleId,
+      USER_DATA_KEY,
+      NOTIFICATION_STATE_KEY,
+      UPDATE_STATE_KEY,
+      LAST_SEEN_VERSION_KEY,
+      WEIGHT_SEEDED_KEY,
+      HEALTH_CONNECT_STATE_KEY,
+      ALGO_CHOICES_KEY,
+      OBSERVED_MAX_KEY,
+      ALARM_PLAN_KEY,
+      SMART_WAKE_LOG_KEY,
+      ECG_WRIST_KEY,
+      HIGH_RATE_MOTION_KEY,
+      AUTO_SETS_KEY,
+    ]);
+    const language = parseLanguage(startupSettings[SETTING_KEYS.language] ?? null) ?? this.snapshot.settings.language;
+    const dataSource = parseDataSource(startupSettings[SETTING_KEYS.dataSource] ?? null);
+    const units = parseUnits(startupSettings[SETTING_KEYS.units] ?? null);
     const baseProfile = parseProfile(
-      await store.getSetting(SETTING_KEYS.birthYear),
-      await store.getSetting(SETTING_KEYS.maxHeartRate),
+      startupSettings[SETTING_KEYS.birthYear] ?? null,
+      startupSettings[SETTING_KEYS.maxHeartRate] ?? null,
       new Date().getFullYear(),
     );
     const profileDetails = parseProfileDetails(
       {
-        birthDate: await store.getSetting(SETTING_KEYS.birthDate),
-        restingHeartRate: await store.getSetting(SETTING_KEYS.restingHeartRate),
-        zoneMode: await store.getSetting(SETTING_KEYS.zoneMode),
-        zoneFloors: await store.getSetting(SETTING_KEYS.zoneFloors),
+        birthDate: startupSettings[SETTING_KEYS.birthDate] ?? null,
+        restingHeartRate: startupSettings[SETTING_KEYS.restingHeartRate] ?? null,
+        zoneMode: startupSettings[SETTING_KEYS.zoneMode] ?? null,
+        zoneFloors: startupSettings[SETTING_KEYS.zoneFloors] ?? null,
       },
       todayIsoDate(),
     );
     const profile = mergeProfile(baseProfile, profileDetails);
+    const rawUserData = startupSettings[USER_DATA_KEY] ?? null;
     try {
-      await persistHomeLayoutVersion(store);
+      await persistHomeLayoutVersion(store, rawUserData);
     } catch (error) {
       this.fail(error);
     }
-    const rawUserData = await store.getSetting(USER_DATA_KEY);
+    const devices = await store.listDevices();
     const userData = parseUserData(rawUserData);
-    if (rawUserData === null && (await store.listDevices()).length > 0) userData.onboardingDone = true;
-    this.notificationState = parseNotificationState(await store.getSetting(NOTIFICATION_STATE_KEY));
-    const update = parseUpdateState(await store.getSetting(UPDATE_STATE_KEY));
+    if (rawUserData === null && devices.length > 0) userData.onboardingDone = true;
+    this.notificationState = parseNotificationState(startupSettings[NOTIFICATION_STATE_KEY] ?? null);
+    const update = parseUpdateState(startupSettings[UPDATE_STATE_KEY] ?? null);
     const currentVersion = Constants.expoConfig?.version ?? '0';
-    const lastSeenVersion = await store.getSetting(LAST_SEEN_VERSION_KEY);
+    const lastSeenVersion = startupSettings[LAST_SEEN_VERSION_KEY] ?? null;
     const { show: whatsNew, saveNow } = whatsNewOnStart(lastSeenVersion, currentVersion, userData.onboardingDone, notesFor(currentVersion) !== null);
     if (saveNow) await store.setSetting(LAST_SEEN_VERSION_KEY, currentVersion);
     setNetworkPrefs(userData.network);
     setThemePreference(userData.theme);
     try {
-      await seedBodyLogFromProfile(this.app);
+      await seedBodyLogFromProfile(this.app, { seeded: startupSettings[WEIGHT_SEEDED_KEY] ?? null, rawUserData });
     } catch (error) {
       this.fail(error);
     }
     const bodyMeasurements = await listBodyMeasurements(this.app.driver);
-    const healthConnectState = parseHealthConnectState(await store.getSetting(HEALTH_CONNECT_STATE_KEY));
+    const healthConnectState = parseHealthConnectState(startupSettings[HEALTH_CONNECT_STATE_KEY] ?? null);
     const labResults = await listLabResults(this.app.driver);
     const cuffReadings = await listCuffReadings(this.app.driver);
     const vendorData = await listVendorData(this.app.driver);
     const vendorImportedAt = await lastVendorImportS(this.app.driver);
-    const algoChoices = await loadAlgoChoices(store);
-    const storedObservedMax = await store.getSetting(OBSERVED_MAX_KEY);
+    const algoChoices = parseAlgoChoices(startupSettings[ALGO_CHOICES_KEY] ?? null);
+    const storedObservedMax = startupSettings[OBSERVED_MAX_KEY] ?? null;
     const cycle = await loadCycleData(this.app.driver);
     const strength = await listStrengthData(this.app.driver);
     const journalNotes = await listJournalNotes(this.app.driver);
+    const smartLog = parseSmartWakeLog(startupSettings[SMART_WAKE_LOG_KEY] ?? null);
     this.patch({
       settings: { ...this.snapshot.settings, language, dataSource, units },
       profile,
@@ -846,16 +877,24 @@ export class AppController {
       strength,
       alarm: {
         ...this.snapshot.alarm,
-        plan: parseAlarmPlan(await store.getSetting(ALARM_PLAN_KEY)),
+        plan: parseAlarmPlan(startupSettings[ALARM_PLAN_KEY] ?? null),
         smartAvailable: this.smartWake.available(),
         batteryOptimised: this.smartWake.batteryOptimised(),
-        smartLog: parseSmartWakeLog(await store.getSetting(SMART_WAKE_LOG_KEY)),
+        smartLog,
       },
-      ecgWrist: (await store.getSetting(ECG_WRIST_KEY)) === 'right' ? 'right' : 'left',
-      motion: { ...this.snapshot.motion, highRate: (await store.getSetting(HIGH_RATE_MOTION_KEY)) === '1', autoSets: (await store.getSetting(AUTO_SETS_KEY)) === '1' },
+      ecgWrist: startupSettings[ECG_WRIST_KEY] === 'right' ? 'right' : 'left',
+      motion: {
+        ...this.snapshot.motion,
+        highRate: startupSettings[HIGH_RATE_MOTION_KEY] === '1',
+        autoSets: startupSettings[AUTO_SETS_KEY] === '1',
+      },
     });
-    if (dataSource === 'band') await this.purgeDemoRecordings();
-    await this.loadActiveDevice();
+    if (dataSource === 'band') {
+      const demo = devices.find((row) => row.bleId === DEMO_BLE_ID);
+      if (demo !== undefined) await store.deleteRecordings(demo.id);
+    }
+    const initialBleId = dataSource === 'demo' ? DEMO_BLE_ID : (startupSettings[SETTING_KEYS.bandBleId] ?? null);
+    await this.loadActiveDevice({ devices, bleId: initialBleId, smartLog });
     this.patch({ ready: true });
     void this.refreshSetMotion();
     void this.syncWorkoutStream();
@@ -946,10 +985,10 @@ export class AppController {
     return this.requireApp().store.getSetting(SETTING_KEYS.bandBleId);
   }
 
-  private async loadActiveDevice(): Promise<void> {
+  private async loadActiveDevice(preloaded?: { devices?: DeviceRow[]; bleId?: string | null; smartLog?: AlarmView['smartLog'] }): Promise<void> {
     const { store } = this.requireApp();
-    const bleId = await this.activeBleId();
-    const rows = await store.listDevices();
+    const bleId = preloaded?.bleId !== undefined ? preloaded.bleId : await this.activeBleId();
+    const rows = preloaded?.devices ?? (await store.listDevices());
     this.deviceRow = rows.find((row) => row.bleId === bleId) ?? null;
     this.lockState = 'unknown';
     this.lockDetail = null;
@@ -964,25 +1003,52 @@ export class AppController {
     this.hrBroadcast = null;
     this.clockSync = null;
     this.bandName = null;
-    this.patchBackup(await loadBackupFacts(store));
-    await this.signals.load(store, bleId);
+    const keysToRead: string[] = [
+      LAST_COPY_KEY,
+      PAIR_AGAIN_KEY,
+      RESTORED_KEY,
+      REMINDER_KEY,
+      BACKGROUND_SYNC_KEY,
+      SYNC_LOG_KEY,
+    ];
+    if (bleId !== null) keysToRead.push(signalKey(bleId));
+    if (this.deviceRow === null && this.snapshot.settings.dataSource === 'band') keysToRead.push(START_FROM_FILE_KEY);
+    if (this.deviceRow !== null) {
+      keysToRead.push(
+        hrBroadcastKey(this.deviceRow.id),
+        clockSyncKey(this.deviceRow.id),
+        bandNameKey(this.deviceRow.id),
+        armedAlarmKey(this.deviceRow.id),
+        syncBatteryKey(this.deviceRow.id),
+        this.lockKey(this.deviceRow.id),
+      );
+    }
+    const devSettings = await store.getSettings(keysToRead);
+    this.patchBackup({
+      lastCopy: parseCopySummary(devSettings[LAST_COPY_KEY] ?? null),
+      pairAgain: devSettings[PAIR_AGAIN_KEY] === '1',
+      restored: parseRestoredNote(devSettings[RESTORED_KEY] ?? null),
+      reminder: parseReminder(devSettings[REMINDER_KEY] ?? null),
+    });
+    this.signals.loadRaw(bleId === null ? null : (devSettings[signalKey(bleId)] ?? null));
     let armed: ArmedAlarm | null = null;
     let alarmEvents: AlarmView['events'] = [];
     let ecgRecordings: EcgSummary[] = [];
     let ownerSince: string | null = null;
-    const suggestedStart = this.deviceRow === null && this.snapshot.settings.dataSource === 'band' ? (await store.getSetting(START_FROM_FILE_KEY)) || null : null;
+    const suggestedStart =
+      this.deviceRow === null && this.snapshot.settings.dataSource === 'band' ? (devSettings[START_FROM_FILE_KEY] ?? null) || null : null;
     if (this.deviceRow !== null) {
       await this.loadBandReports(this.deviceRow.id);
-      this.hrBroadcast = parseHrBroadcast(await store.getSetting(hrBroadcastKey(this.deviceRow.id)));
-      this.clockSync = parseClockSync(await store.getSetting(clockSyncKey(this.deviceRow.id)));
-      this.bandName = parseBandName(await store.getSetting(bandNameKey(this.deviceRow.id)));
-      armed = parseArmedAlarm(await store.getSetting(armedAlarmKey(this.deviceRow.id)));
+      this.hrBroadcast = parseHrBroadcast(devSettings[hrBroadcastKey(this.deviceRow.id)] ?? null);
+      this.clockSync = parseClockSync(devSettings[clockSyncKey(this.deviceRow.id)] ?? null);
+      this.bandName = parseBandName(devSettings[bandNameKey(this.deviceRow.id)] ?? null);
+      armed = parseArmedAlarm(devSettings[armedAlarmKey(this.deviceRow.id)] ?? null);
       alarmEvents = await recentAlarmEvents(store, this.deviceRow.id);
       ecgRecordings = await listEcgRecordings(store.driver, this.deviceRow.id);
       const state = await store.getSyncState(this.deviceRow.id);
       this.lastSyncAt = state?.lastSyncAt ?? null;
-      this.syncBattery = parseSyncBattery(await store.getSetting(syncBatteryKey(this.deviceRow.id)));
-      const savedLock = await store.getSetting(this.lockKey(this.deviceRow.id));
+      this.syncBattery = parseSyncBattery(devSettings[syncBatteryKey(this.deviceRow.id)] ?? null);
+      const savedLock = devSettings[this.lockKey(this.deviceRow.id)] ?? null;
       if (savedLock === 'open' || savedLock === 'locked' || savedLock === 'no-data') this.lockState = savedLock;
       if (this.deviceRow.ownerSince !== null) {
         ownerSince = unixToIsoDate(this.deviceRow.ownerSince, deviceTzOffsetS(new Date()));
@@ -990,18 +1056,18 @@ export class AppController {
     }
     this.patch({ settings: { ...this.snapshot.settings, ownerSince, suggestedStart }, alarm: { ...this.snapshot.alarm, armed, events: alarmEvents, problem: null }, ecgRecordings });
     this.patchDevice();
-    this.backgroundState = parseBackgroundSync(await store.getSetting(BACKGROUND_SYNC_KEY));
-    this.syncLog = parseSyncLog(await store.getSetting(SYNC_LOG_KEY));
+    this.backgroundState = parseBackgroundSync(devSettings[BACKGROUND_SYNC_KEY] ?? null);
+    this.syncLog = parseSyncLog(devSettings[SYNC_LOG_KEY] ?? null);
     this.applyBackgroundSchedule();
     this.applyPhoneBuzz();
-    await this.refreshDays();
+    await this.refreshDays(preloaded?.smartLog);
   }
 
   private lockKey(deviceId: number): string {
     return `lock.${deviceId}`;
   }
 
-  private async refreshDays(): Promise<void> {
+  private async refreshDays(preloadedSmartLog?: AlarmView['smartLog']): Promise<void> {
     const { store } = this.requireApp();
     const row = this.deviceRow;
     const stored = row === null ? [] : await store.listDays(row.id, EARLIEST_DAY, LATEST_DAY);
@@ -1010,13 +1076,14 @@ export class AppController {
     this.dayAside = stored.flatMap(daySetAside);
     const days = stored.map(plausibleDay);
     this.patch({ days, sleepEdits, ...this.activityViews(activities, days) });
-    if (row !== null) await this.judgeSmartRings(row.id);
+    if (row !== null) await this.judgeSmartRings(row.id, preloadedSmartLog);
     void this.refreshWidgets();
   }
 
-  private async judgeSmartRings(deviceId: number): Promise<void> {
+  private async judgeSmartRings(deviceId: number, preloadedLog?: AlarmView['smartLog']): Promise<void> {
     const { store } = this.requireApp();
-    const log = parseSmartWakeLog(await store.getSetting(SMART_WAKE_LOG_KEY));
+    const log = preloadedLog ?? parseSmartWakeLog(await store.getSetting(SMART_WAKE_LOG_KEY));
+    if (!log.some((ring) => ring.morning === null)) return;
     const range = await store.sampleBounds(deviceId);
     const open = log.filter((ring) => ring.morning === null && range !== null && range.last > ring.rangAt);
     if (open.length === 0) return;
@@ -3105,9 +3172,39 @@ export class AppController {
 
   removeJournalNote = (id: number): Promise<boolean> => this.runNoteChange((driver) => deleteJournalNote(driver, id));
 
+  private isLiveActivity(activityId: number): boolean {
+    const { activities, asideActivities } = this.snapshot;
+    for (let i = 0; i < activities.length; i++) {
+      const a = activities[i];
+      if (a !== undefined && a.id === activityId && a.deletedAt === null) return true;
+    }
+    for (let i = 0; i < asideActivities.length; i++) {
+      const a = asideActivities[i];
+      if (a !== undefined && a.id === activityId && a.deletedAt === null) return true;
+    }
+    return false;
+  }
+
   routeFor = async (activityId: number): Promise<RoutePoint[]> => {
-    if (this.app === null || ![...this.snapshot.activities, ...this.snapshot.asideActivities].some((a) => a.id === activityId && a.deletedAt === null)) return [];
+    if (this.app === null || !this.isLiveActivity(activityId)) return [];
     return listRoute(this.app.driver, activityId);
+  };
+
+  routesFor = async (activityIds: readonly number[]): Promise<Map<number, RoutePoint[]>> => {
+    if (this.app === null || activityIds.length === 0) return new Map();
+    const allowed = new Set<number>();
+    const { activities, asideActivities } = this.snapshot;
+    for (let i = 0; i < activities.length; i++) {
+      const a = activities[i];
+      if (a !== undefined && a.deletedAt === null) allowed.add(a.id);
+    }
+    for (let i = 0; i < asideActivities.length; i++) {
+      const a = asideActivities[i];
+      if (a !== undefined && a.deletedAt === null) allowed.add(a.id);
+    }
+    const filtered = activityIds.filter((id) => allowed.has(id));
+    if (filtered.length === 0) return new Map();
+    return listRoutes(this.app.driver, filtered);
   };
 
   heartRateBetween = async (fromS: number, toS: number, bucketS = 60): Promise<HeartRatePoint[]> => {
@@ -3231,6 +3328,7 @@ export class AppController {
               lookBackInput(
                 { days: this.snapshot.days, activities: this.snapshot.activities, strength: this.snapshot.strength.sessions, vendor: this.snapshot.vendorData, hcSteps: this.snapshot.healthConnect.state.steps },
                 this.routeFor,
+                this.routesFor,
               ),
           )
         : [];
@@ -4158,6 +4256,7 @@ export class AppController {
       beatIntervalsCsv: this.beatIntervalsCsv,
       sleepStagesBetween: this.sleepStagesBetween,
       routeFor: this.routeFor,
+      routesFor: this.routesFor,
       saveSleepEdit: this.saveSleepEdit,
       deleteSleepEdit: this.deleteSleepEdit,
       removeDetectedSleep: this.removeDetectedSleep,

@@ -50,6 +50,10 @@ export class SignalMemory {
     this.seen = bleId === null ? null : parseSignal(await settings.getSetting(signalKey(bleId)));
   }
 
+  loadRaw(raw: string | null): void {
+    this.seen = parseSignal(raw);
+  }
+
   noteScan(found: readonly DiscoveredDevice[]): void {
     for (const device of found) {
       const rssi = knownRssi(device.rssi);
