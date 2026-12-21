@@ -8,12 +8,13 @@
   2. [PR #299](https://github.com/DarioDML/OpenHoop/pull/299) — `feature/perf-analytics` (`@openhoop/analytics`)
   3. [PR #300](https://github.com/DarioDML/OpenHoop/pull/300) — `feature/perf-core` (`@openhoop/core`)
   4. [PR #301](https://github.com/DarioDML/OpenHoop/pull/301) — `feature/perf-mobile` (`apps/mobile`, gestackt op `feature/perf-core`)
+  5. [PR #302](https://github.com/DarioDML/OpenHoop/pull/302) — `feature/perf-docs` (`docs/performance.md`)
 
 ---
 
-## 1. Before vs. After Vergelijkingstabel (Same-VM A-B-B-A)
+## 1. Before vs. After Vergelijkingstabel (Same-VM & Android A-B-B-A)
 
-Volledige tabellen voor 1d, 20d, 365d, `--jitless` (Hermes-proxy) en Android 14 API 34 KVM staan in [`docs/performance.md`](../docs/performance.md). Samenvatting van de voornaamste gemeten paden:
+Volledige tabellen voor 1d, 20d, 365d, `--jitless` (Hermes-proxy) en Android 14 API 34 KVM (inclusief alle ongewijzigde floors en raw-regressed rijen) staan in [`docs/performance.md`](../docs/performance.md). Node-pakketmetingen liepen sequentieel BEFORE→AFTER op dezelfde VM (ongewijzigde SQLite-scan floor toonde `-2.2%` sequentiële VM-drift); Android-metingen liepen geïnterleaved **A-B-B-A**. Samenvatting van de voornaamste gemeten paden:
 
 | Metriek | Before (p50) | After (p50) | Versnelling | 95% CI | Geheugen- / Floor-impact | Meetmethode |
 |---|---:|---:|---:|---|---|---|
@@ -26,9 +27,9 @@ Volledige tabellen voor 1d, 20d, 365d, `--jitless` (Hermes-proxy) en Android 14 
 | `analytics.classifyStages_v2_8h` (JIT / `--jitless`) | 75.08 / 446.1 ms | 24.79 / 325.1 ms | **3.03× / 1.37×** | [2.95×, 3.13×] / [1.36×, 1.38×] | Sliding median + monotonic max/min | Same-VM CI Node 24 |
 | `analytics.detectWorkouts_v2_24h` (JIT / `--jitless`) | 17.58 / 49.34 ms | 6.91 / 32.23 ms | **2.54× / 1.53×** | [2.50×, 2.71×] / [1.51×, 1.56×] | Binary search + single-pass `Float64Array` | Same-VM CI Node 24 |
 | `analytics.sleep_detect_and_trim_24h` | 10.01 / 43.03 ms | 5.11 / 36.49 ms | **1.96× / 1.18×** | [1.91×, 2.04×] / [1.17×, 1.19×] | Branch-free loops + `Float64Array` | Same-VM CI Node 24 |
-| `analytics.recoveryEvents_24h` | 5.51 / 55.76 ms | 3.33 / 32.30 ms | **1.65× / 1.73×** | [1.21×, 2.22×] / [1.71×, 1.74×] | 68% minder grid-geheugen (7 i.p.v. 14 arrays) | Same-VM CI Node 24 |
+| `analytics.recoveryEvents_24h` | 5.51 / 55.76 ms | 3.33 / 32.30 ms | **1.65×** *(JIT: not proven vs ±28.8% noise)* / **1.73×** (`--jitless`) | [1.21×, 2.22×] / [1.71×, 1.74×] | 68% minder grid-geheugen (7 i.p.v. 14 arrays) | Same-VM CI Node 24 |
 | `ingest.bulk_insert_24h` | 319.4 / 257.1 ms | 200.2 / 171.9 ms | **1.60× / 1.50×** | [1.53×, 1.67×] / [1.32×, 1.60×] | Prepared statement cache + flat params | Same-VM CI Node 24 |
-| `sync.1h / 8h_transfer_and_commit` | 67.3 / 508.5 ms | 45.1 / 368.0 ms | **1.49× / 1.38×** | [1.19×, 1.64×] / [1.33×, 1.41×] | O(1) EventQueue; 0.2% van BLE-radiotijd | Same-VM CI Node 24 |
+| `sync.1h / 8h_transfer_and_commit` | 67.3 / 508.5 ms | 45.1 / 368.0 ms | **1.49×** *(1h JIT: not proven vs ±23% noise)* / **1.38×** (8h) | [1.19×, 1.64×] / [1.33×, 1.41×] | O(1) EventQueue; 0.2% van BLE-radiotijd | Same-VM CI Node 24 |
 | `first_load.20d_total` | 14,992 ms | 9,973 ms | **1.50×** | [1.45×, 1.53×] | -5.0 s op 20-daagse bulk-ingest+recompute | Same-VM CI Node 24 |
 | `recompute.all_20d` (JIT / `--jitless`) | 7,715 / 27,744 ms | 5,178 / 21,087 ms | **1.49× / 1.32×** | [1.47×, 1.50×] / [1.31×, 1.33×] | 65% resterende tijd = C++ SQLite row scan floor (~2.0 s) | Same-VM CI Node 24 |
 | `recompute.all_365d` (JIT) | 125,378 ms | 87,837 ms | **1.43×** | [1.41×, 1.43×] | **-37.5 s**; SQLite scan floor = ~37.3 s | Same-VM CI Node 24 |

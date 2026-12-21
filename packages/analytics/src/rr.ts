@@ -68,7 +68,7 @@ export function cleanRrRelative(rrMs: readonly number[]): RrCleaning {
   const normal = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const x = rrMs[i] as number;
-    if (x < RR_MIN_MS || x > RR_MAX_MS) continue;
+    if (!(x >= RR_MIN_MS && x <= RR_MAX_MS)) continue;
     let count = 0;
     const lo = i > half ? i - half : 0;
     const hi = i + half < n ? i + half : n - 1;

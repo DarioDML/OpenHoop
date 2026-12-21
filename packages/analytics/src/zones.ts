@@ -43,22 +43,27 @@ export function zoneSeconds(hr: (number | null)[], rest: number, max: number, fl
     const f2 = floors[2];
     const f3 = floors[3];
     const f4 = floors[4];
+    const monotonic = f0 <= f1 && f1 <= f2 && f2 <= f3 && f3 <= f4;
     for (let i = 0; i < n; i++) {
       const h = hr[i];
       if (h === null || h === undefined || !Number.isFinite(h)) continue;
       let idx = 0;
-      if (h >= f0) {
-        idx = 1;
-        if (h >= f1) {
-          idx = 2;
-          if (h >= f2) {
-            idx = 3;
-            if (h >= f3) {
-              idx = 4;
-              if (h >= f4) idx = 5;
+      if (monotonic) {
+        if (h >= f0) {
+          idx = 1;
+          if (h >= f1) {
+            idx = 2;
+            if (h >= f2) {
+              idx = 3;
+              if (h >= f3) {
+                idx = 4;
+                if (h >= f4) idx = 5;
+              }
             }
           }
         }
+      } else {
+        idx = zoneIndex(h, rest, max, floors);
       }
       z[idx] = (z[idx] as number) + 1;
     }

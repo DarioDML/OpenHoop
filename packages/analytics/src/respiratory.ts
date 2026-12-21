@@ -29,7 +29,6 @@ interface SpectralTables {
   n: number;
   count: number;
   freqs: Float64Array;
-  freqSq: Float64Array;
   hann: Float64Array;
   cos: Float64Array;
   sin: Float64Array;
@@ -48,13 +47,11 @@ function spectralTables(windowS: number, fs: number, loHz: number, hiHz: number,
   let count = 0;
   while (loHz + count * stepHz <= hiHz + 1e-9) count++;
   const freqs = new Float64Array(count);
-  const freqSq = new Float64Array(count);
   const cos = new Float64Array(count * n);
   const sin = new Float64Array(count * n);
   for (let s = 0; s < count; s++) {
     const f = loHz + s * stepHz;
     freqs[s] = f;
-    freqSq[s] = f * f;
     const w = (2 * Math.PI * f) / fs;
     for (let m = 0; m < n; m++) {
       cos[s * n + m] = Math.cos(w * m);
@@ -68,7 +65,7 @@ function spectralTables(windowS: number, fs: number, loHz: number, hiHz: number,
     hann[m] = 0.5 - 0.5 * Math.cos((2 * Math.PI * m) / (n - 1));
     den += (m - xm) ** 2;
   }
-  const value = { n, count, freqs, freqSq, hann, cos, sin, power: new Float64Array(count), ys: new Float64Array(n), den };
+  const value = { n, count, freqs, hann, cos, sin, power: new Float64Array(count), ys: new Float64Array(n), den };
   tables = { key, value };
   return value;
 }
@@ -116,15 +113,15 @@ function spectralPeak(
   let total = 0;
   let bins = 0;
   const freqs = tab.freqs;
-  const freqSq = tab.freqSq;
   const power = tab.power;
   while (bins < tab.count && (freqs[bins] as number) <= top + 1e-9) bins++;
   dftPowers(ys, tab.cos, tab.sin, bins, power);
   for (let s = 0; s < bins; s++) {
-    const p = (power[s] as number) * (freqSq[s] as number);
+    const f = freqs[s] as number;
+    const p = (power[s] as number) * f * f;
     total += p;
     if (p > bestP) {
-      bestF = freqs[s] as number;
+      bestF = f;
       bestP = p;
     }
   }

@@ -319,14 +319,14 @@ export function forwardBackward(emissions: readonly number[][], hmm: StageHmm = 
   }
   for (let k = n - 2; k >= 0; k--) {
     const next = emissions[k + 1] as number[];
-    const n0 = (next[0] ?? 1) * b0;
-    const n1 = (next[1] ?? 1) * b1;
-    const n2 = (next[2] ?? 1) * b2;
-    const n3 = (next[3] ?? 1) * b3;
-    const nb0 = t00 * n0 + t01 * n1 + t02 * n2 + t03 * n3;
-    const nb1 = t10 * n0 + t11 * n1 + t12 * n2 + t13 * n3;
-    const nb2 = t20 * n0 + t21 * n1 + t22 * n2 + t23 * n3;
-    const nb3 = t30 * n0 + t31 * n1 + t32 * n2 + t33 * n3;
+    const nx0 = next[0] ?? 1;
+    const nx1 = next[1] ?? 1;
+    const nx2 = next[2] ?? 1;
+    const nx3 = next[3] ?? 1;
+    const nb0 = t00 * nx0 * b0 + t01 * nx1 * b1 + t02 * nx2 * b2 + t03 * nx3 * b3;
+    const nb1 = t10 * nx0 * b0 + t11 * nx1 * b1 + t12 * nx2 * b2 + t13 * nx3 * b3;
+    const nb2 = t20 * nx0 * b0 + t21 * nx1 * b1 + t22 * nx2 * b2 + t23 * nx3 * b3;
+    const nb3 = t30 * nx0 * b0 + t31 * nx1 * b1 + t32 * nx2 * b2 + t33 * nx3 * b3;
     const bs = nb0 + nb1 + nb2 + nb3;
     b0 = nb0 / bs;
     b1 = nb1 / bs;
