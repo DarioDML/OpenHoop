@@ -29,10 +29,13 @@ interface SpectralTables {
   n: number;
   count: number;
   freqs: Float64Array;
+  freqSq: Float64Array;
   hann: Float64Array;
   cos: Float64Array;
   sin: Float64Array;
   power: Float64Array;
+  ys: Float64Array;
+  den: number;
 }
 
 let tables: { key: string; value: SpectralTables } | null = null;
@@ -45,11 +48,13 @@ function spectralTables(windowS: number, fs: number, loHz: number, hiHz: number,
   let count = 0;
   while (loHz + count * stepHz <= hiHz + 1e-9) count++;
   const freqs = new Float64Array(count);
+  const freqSq = new Float64Array(count);
   const cos = new Float64Array(count * n);
   const sin = new Float64Array(count * n);
   for (let s = 0; s < count; s++) {
     const f = loHz + s * stepHz;
     freqs[s] = f;
+    freqSq[s] = f * f;
     const w = (2 * Math.PI * f) / fs;
     for (let m = 0; m < n; m++) {
       cos[s * n + m] = Math.cos(w * m);
@@ -57,61 +62,69 @@ function spectralTables(windowS: number, fs: number, loHz: number, hiHz: number,
     }
   }
   const hann = new Float64Array(n);
-  for (let m = 0; m < n; m++) hann[m] = 0.5 - 0.5 * Math.cos((2 * Math.PI * m) / (n - 1));
-  const value = { n, count, freqs, hann, cos, sin, power: new Float64Array(count) };
+  const xm = (n - 1) / 2;
+  let den = 0;
+  for (let m = 0; m < n; m++) {
+    hann[m] = 0.5 - 0.5 * Math.cos((2 * Math.PI * m) / (n - 1));
+    den += (m - xm) ** 2;
+  }
+  const value = { n, count, freqs, freqSq, hann, cos, sin, power: new Float64Array(count), ys: new Float64Array(n), den };
   tables = { key, value };
   return value;
 }
 
 function spectralPeak(
-  selT: number[],
-  selV: number[],
+  times: readonly number[],
+  values: readonly number[],
+  from: number,
+  to: number,
   start: number,
   windowS: number,
   fs: number,
-  loHz: number,
   hiHz: number,
-  stepHz: number,
+  tab: SpectralTables,
 ): { f: number; fraction: number } | null {
-  const tab = spectralTables(windowS, fs, loHz, hiHz, stepHz);
   const n = tab.n;
-  const ys = new Float64Array(n);
-  let k = 0;
+  const ys = tab.ys;
+  const hann = tab.hann;
+  const len = to - from;
+  const lastIdx = to - 2;
+  let k = from;
   for (let m = 0; m < n; m++) {
     let q = start + m / fs;
-    while (k < selT.length - 2 && (selT[k + 1] ?? Infinity) < q) k++;
-    const t0 = selT[k] ?? 0;
-    const t1 = selT[k + 1] ?? 0;
-    const v0 = selV[k] ?? 0;
-    const v1 = selV[k + 1] ?? 0;
-    q = Math.min(Math.max(q, t0), t1);
+    while (k < lastIdx && (times[k + 1] as number) < q) k++;
+    const t0 = times[k] as number;
+    const t1 = times[k + 1] as number;
+    const v0 = values[k] as number;
+    const v1 = values[k + 1] as number;
+    q = q < t0 ? t0 : q > t1 ? t1 : q;
     ys[m] = t1 > t0 ? v0 + ((v1 - v0) * (q - t0)) / (t1 - t0) : v0;
   }
   let sum = 0;
-  for (let m = 0; m < n; m++) sum += ys[m] ?? 0;
+  for (let m = 0; m < n; m++) sum += ys[m] as number;
   const mean = sum / n;
   const xm = (n - 1) / 2;
   let num = 0;
-  let den = 0;
-  for (let m = 0; m < n; m++) num += (m - xm) * ((ys[m] ?? 0) - mean);
-  for (let m = 0; m < n; m++) den += (m - xm) ** 2;
-  const slope = num / den;
+  for (let m = 0; m < n; m++) num += (m - xm) * ((ys[m] as number) - mean);
+  const slope = num / tab.den;
   for (let m = 0; m < n; m++) {
-    ys[m] = ((ys[m] ?? 0) - mean - slope * (m - xm)) * (tab.hann[m] ?? 0);
+    ys[m] = ((ys[m] as number) - mean - slope * (m - xm)) * (hann[m] as number);
   }
-  const top = Math.min(hiHz, (0.5 * selT.length) / windowS);
+  const top = Math.min(hiHz, (0.5 * len) / windowS);
   let bestF: number | null = null;
   let bestP = -1;
   let total = 0;
   let bins = 0;
-  while (bins < tab.count && (tab.freqs[bins] ?? 0) <= top + 1e-9) bins++;
-  dftPowers(ys, tab.cos, tab.sin, bins, tab.power);
+  const freqs = tab.freqs;
+  const freqSq = tab.freqSq;
+  const power = tab.power;
+  while (bins < tab.count && (freqs[bins] as number) <= top + 1e-9) bins++;
+  dftPowers(ys, tab.cos, tab.sin, bins, power);
   for (let s = 0; s < bins; s++) {
-    const f = tab.freqs[s] ?? 0;
-    const p = (tab.power[s] ?? 0) * f * f;
+    const p = (power[s] as number) * (freqSq[s] as number);
     total += p;
     if (p > bestP) {
-      bestF = f;
+      bestF = freqs[s] as number;
       bestP = p;
     }
   }
@@ -126,26 +139,28 @@ export function respiratoryWindows(rrMs: number[], options: RespiratoryOptions =
   const hiHz = options.hiHz ?? 0.5;
   const stepHz = options.stepHz ?? 0.005;
   const rr = cleanRr(rrMs);
-  const times: number[] = [];
+  const n = rr.length;
+  const times = new Array<number>(n);
   let acc = 0;
-  for (const x of rr) {
-    acc += x / 1000;
-    times.push(acc);
+  for (let idx = 0; idx < n; idx++) {
+    acc += (rr[idx] as number) / 1000;
+    times[idx] = acc;
   }
   const out: RespiratoryWindow[] = [];
-  const lastTime = times[times.length - 1];
+  const lastTime = times[n - 1];
+  const tab = spectralTables(windowS, fs, loHz, hiHz, stepHz);
+  const minBeats = Math.max(4, windowS / 3);
   let start = 0;
   let i = 0;
   while (lastTime !== undefined && start + windowS <= lastTime) {
     const end = start + windowS;
-    while (i < times.length && (times[i] ?? Infinity) < start) i++;
+    while (i < n && (times[i] as number) < start) i++;
     let j = i;
-    while (j < times.length && (times[j] ?? Infinity) < end) j++;
-    const selT = times.slice(i, j);
-    const selV = rr.slice(i, j);
-    const row: RespiratoryWindow = { startS: start, endS: end, beats: selT.length, breathsPerMin: null, peakFraction: null };
-    if (selT.length >= Math.max(4, windowS / 3)) {
-      const peak = spectralPeak(selT, selV, start, windowS, fs, loHz, hiHz, stepHz);
+    while (j < n && (times[j] as number) < end) j++;
+    const beats = j - i;
+    const row: RespiratoryWindow = { startS: start, endS: end, beats, breathsPerMin: null, peakFraction: null };
+    if (beats >= minBeats) {
+      const peak = spectralPeak(times, rr, i, j, start, windowS, fs, hiHz, tab);
       if (peak !== null) {
         row.breathsPerMin = peak.f * 60;
         row.peakFraction = peak.fraction;
@@ -193,7 +208,7 @@ export function respiratoryWindowsV2(
   const values: number[] = [];
   let acc = 0;
   for (let k = 0; k < rrMs.length; k++) {
-    const x = rrMs[k] ?? 0;
+    const x = rrMs[k] as number;
     if (Number.isFinite(x) && x > 0) acc += x / 1000;
     if (accepted[k] === true) {
       times.push(acc);
@@ -201,17 +216,20 @@ export function respiratoryWindowsV2(
     }
   }
   const out: RespiratoryWindow[] = [];
+  const tab = spectralTables(windowS, fs, loHz, hiHz, stepHz);
+  const minBeats = Math.max(4, windowS / 3);
+  const len = times.length;
   let start = 0;
   let i = 0;
   while (rrMs.length > 0 && start + windowS <= acc) {
     const end = start + windowS;
-    while (i < times.length && (times[i] ?? Infinity) < start) i++;
+    while (i < len && (times[i] as number) < start) i++;
     let j = i;
-    while (j < times.length && (times[j] ?? Infinity) < end) j++;
-    const selT = times.slice(i, j);
-    const row: RespiratoryWindow = { startS: start, endS: end, beats: selT.length, breathsPerMin: null, peakFraction: null };
-    if (selT.length >= Math.max(4, windowS / 3)) {
-      const peak = spectralPeak(selT, values.slice(i, j), start, windowS, fs, loHz, hiHz, stepHz);
+    while (j < len && (times[j] as number) < end) j++;
+    const beats = j - i;
+    const row: RespiratoryWindow = { startS: start, endS: end, beats, breathsPerMin: null, peakFraction: null };
+    if (beats >= minBeats) {
+      const peak = spectralPeak(times, values, i, j, start, windowS, fs, hiHz, tab);
       if (peak !== null) {
         row.peakFraction = peak.fraction;
         if (peak.fraction >= minPeakFraction) row.breathsPerMin = peak.f * 60;

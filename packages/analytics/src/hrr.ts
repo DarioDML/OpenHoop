@@ -24,34 +24,30 @@ export interface HrrEvent {
   hrr120: number;
 }
 
-class Prefix {
-  readonly sums: Float64Array;
-  constructor(values: ArrayLike<number>) {
-    const sums = new Float64Array(values.length + 1);
-    let sum = 0;
-    for (let i = 0; i < values.length; i++) {
-      sum += values[i] ?? 0;
-      sums[i + 1] = sum;
-    }
-    this.sums = sums;
-  }
-  over(from: number, to: number): number {
-    const a = Math.max(0, Math.min(from, this.sums.length - 1));
-    const b = Math.max(0, Math.min(to, this.sums.length - 1));
-    return b > a ? (this.sums[b] ?? 0) - (this.sums[a] ?? 0) : 0;
-  }
+function rangeFloat(sums: Float64Array, from: number, to: number): number {
+  const maxIdx = sums.length - 1;
+  const a = from < 0 ? 0 : from > maxIdx ? maxIdx : from;
+  const b = to < 0 ? 0 : to > maxIdx ? maxIdx : to;
+  return b > a ? (sums[b] as number) - (sums[a] as number) : 0;
+}
+
+function rangeInt(sums: Int32Array, from: number, to: number): number {
+  const maxIdx = sums.length - 1;
+  const a = from < 0 ? 0 : from > maxIdx ? maxIdx : from;
+  const b = to < 0 ? 0 : to > maxIdx ? maxIdx : to;
+  return b > a ? (sums[b] as number) - (sums[a] as number) : 0;
 }
 
 interface Grid {
   t0: number;
   length: number;
-  hr: Prefix;
-  hrCount: Prefix;
-  hard: Prefix;
-  motion: Prefix;
-  motionCount: Prefix;
-  stepCount: Prefix;
-  stepChange: Prefix;
+  hr: Float64Array;
+  hrCount: Int32Array;
+  hard: Int32Array;
+  motion: Float64Array;
+  motionCount: Int32Array;
+  stepCount: Int32Array;
+  stepChange: Int32Array;
 }
 
 function grid(samples: readonly Sample[], rest: number, max: number, floors: ZoneFloors | null): Grid | null {
@@ -61,62 +57,86 @@ function grid(samples: readonly Sample[], rest: number, max: number, floors: Zon
   if (first === undefined || last === undefined) return null;
   const t0 = first.t;
   const length = last.t - t0 + 1;
-  const hr = new Float64Array(length);
-  const hrCount = new Uint8Array(length);
-  const hard = new Uint8Array(length);
-  const motion = new Float64Array(length);
-  const motionCount = new Uint8Array(length);
-  const stepCount = new Uint8Array(length);
-  const stepChange = new Uint8Array(length);
+  const hr = new Float64Array(length + 1);
+  const hrCount = new Int32Array(length + 1);
+  const hard = new Int32Array(length + 1);
+  const motion = new Float64Array(length + 1);
+  const motionCount = new Int32Array(length + 1);
+  const stepCount = new Int32Array(length + 1);
+  const stepChange = new Int32Array(length + 1);
+  const reserve = max - rest;
+  const monotonicFloors =
+    floors !== null && floors[0] <= floors[1] && floors[1] <= floors[2] && floors[2] <= floors[3];
+  const hardFloor = monotonicFloors ? floors[3] : 0;
   let previousSteps: number | null = null;
-  for (const s of rows) {
-    const i = s.t - t0;
+  for (let k = 0; k < rows.length; k++) {
+    const s = rows[k] as Sample;
+    const idx = s.t - t0 + 1;
     if (s.hr !== null && Number.isFinite(s.hr)) {
-      hr[i] = s.hr;
-      hrCount[i] = 1;
-      if (zoneIndex(s.hr, rest, max, floors) >= HRR_HARD_ZONE) hard[i] = 1;
+      hr[idx] = s.hr;
+      hrCount[idx] = 1;
+      const isHard =
+        floors === null
+          ? ((s.hr - rest) / reserve) * 100 >= 80
+          : monotonicFloors
+            ? s.hr >= hardFloor
+            : zoneIndex(s.hr, rest, max, floors) >= HRR_HARD_ZONE;
+      if (isHard) hard[idx] = 1;
     }
     if (s.motionG !== null && Number.isFinite(s.motionG)) {
-      motion[i] = s.motionG;
-      motionCount[i] = 1;
+      motion[idx] = s.motionG;
+      motionCount[idx] = 1;
     }
     if (s.steps !== null && Number.isFinite(s.steps)) {
-      stepCount[i] = 1;
-      if (previousSteps !== null && s.steps !== previousSteps) stepChange[i] = 1;
+      stepCount[idx] = 1;
+      if (previousSteps !== null && s.steps !== previousSteps) stepChange[idx] = 1;
       previousSteps = s.steps;
     }
   }
-  return {
-    t0,
-    length,
-    hr: new Prefix(hr),
-    hrCount: new Prefix(hrCount),
-    hard: new Prefix(hard),
-    motion: new Prefix(motion),
-    motionCount: new Prefix(motionCount),
-    stepCount: new Prefix(stepCount),
-    stepChange: new Prefix(stepChange),
-  };
+  let hrSum = 0;
+  let hrCountSum = 0;
+  let hardSum = 0;
+  let motionSum = 0;
+  let motionCountSum = 0;
+  let stepCountSum = 0;
+  let stepChangeSum = 0;
+  for (let i = 1; i <= length; i++) {
+    hrSum += hr[i] as number;
+    hr[i] = hrSum;
+    hrCountSum += hrCount[i] as number;
+    hrCount[i] = hrCountSum;
+    hardSum += hard[i] as number;
+    hard[i] = hardSum;
+    motionSum += motion[i] as number;
+    motion[i] = motionSum;
+    motionCountSum += motionCount[i] as number;
+    motionCount[i] = motionCountSum;
+    stepCountSum += stepCount[i] as number;
+    stepCount[i] = stepCountSum;
+    stepChangeSum += stepChange[i] as number;
+    stepChange[i] = stepChangeSum;
+  }
+  return { t0, length, hr, hrCount, hard, motion, motionCount, stepCount, stepChange };
 }
 
 function meanHr(g: Grid, from: number, to: number): number | null {
-  const n = g.hrCount.over(from, to);
-  return n > 0 ? g.hr.over(from, to) / n : null;
+  const n = rangeInt(g.hrCount, from, to);
+  return n > 0 ? rangeFloat(g.hr, from, to) / n : null;
 }
 
 const STILL_NEED = HRR_MIN_COVERAGE * (HRR_STILL_S + 1);
 
 function stillFlags(g: Grid): Uint8Array {
   const flags = new Uint8Array(g.length);
-  const steps = g.stepCount.sums;
-  const moved = g.motionCount.sums;
-  const changes = g.stepChange.sums;
-  const motion = g.motion.sums;
+  const steps = g.stepCount;
+  const moved = g.motionCount;
+  const changes = g.stepChange;
+  const motion = g.motion;
   for (let i = 0, end = HRR_STILL_S + 1; end <= g.length; i++, end++) {
-    if ((steps[end] ?? 0) - (steps[i] ?? 0) < STILL_NEED) continue;
-    const motionCount = (moved[end] ?? 0) - (moved[i] ?? 0);
-    if (motionCount < STILL_NEED || (changes[end] ?? 0) - (changes[i] ?? 0) > 0) continue;
-    if (((motion[end] ?? 0) - (motion[i] ?? 0)) / motionCount <= HRR_STILL_MOTION_G) flags[i] = 1;
+    if ((steps[end] as number) - (steps[i] as number) < STILL_NEED) continue;
+    const motionCount = (moved[end] as number) - (moved[i] as number);
+    if (motionCount < STILL_NEED || (changes[end] as number) - (changes[i] as number) > 0) continue;
+    if (((motion[end] as number) - (motion[i] as number)) / motionCount <= HRR_STILL_MOTION_G) flags[i] = 1;
   }
   return flags;
 }
@@ -124,16 +144,21 @@ function stillFlags(g: Grid): Uint8Array {
 function eventAt(g: Grid, i: number, threshold: number): HrrEvent | null {
   const before = i - HRR_PEAK_WINDOW_S;
   if (before < 0 || i + COVERAGE_AFTER_S > g.length) return null;
-  const covered = g.hrCount.over(before, i + COVERAGE_AFTER_S);
+  const covered = rangeInt(g.hrCount, before, i + COVERAGE_AFTER_S);
   if (covered < HRR_MIN_COVERAGE * (HRR_PEAK_WINDOW_S + COVERAGE_AFTER_S)) return null;
   const peak = meanHr(g, before, i);
   if (peak === null || peak < threshold) return null;
-  const moved = g.stepChange.over(before, i) > 0 || (g.motionCount.over(before, i) > 0 && g.motion.over(before, i) / g.motionCount.over(before, i) > HRR_STILL_MOTION_G);
+  const mc = rangeInt(g.motionCount, before, i);
+  const moved =
+    rangeInt(g.stepChange, before, i) > 0 ||
+    (mc > 0 && rangeFloat(g.motion, before, i) / mc > HRR_STILL_MOTION_G);
   if (!moved) return null;
-  if (g.hard.over(i - HRR_HARD_WINDOW_S, i) < HRR_HARD_ZONE_S) return null;
+  if (rangeInt(g.hard, i - HRR_HARD_WINDOW_S, i) < HRR_HARD_ZONE_S) return null;
   const half = HRR_MEAN_WINDOW_S / 2;
-  const [first, second] = HRR_OFFSETS_S.map((offset) => meanHr(g, i + offset - half, i + offset + half));
-  if (first === null || first === undefined || second === null || second === undefined) return null;
+  const first = meanHr(g, i + HRR_OFFSETS_S[0] - half, i + HRR_OFFSETS_S[0] + half);
+  if (first === null) return null;
+  const second = meanHr(g, i + HRR_OFFSETS_S[1] - half, i + HRR_OFFSETS_S[1] + half);
+  if (second === null) return null;
   return { stopT: g.t0 + i, peakHr: peak, hrr60: peak - first, hrr120: peak - second };
 }
 
