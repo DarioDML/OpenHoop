@@ -336,9 +336,9 @@ jobs:
       matrix:
         include:
           - label: BEFORE
-            ref: '177515d8'
+            ref: '177515d81a0041dbf0b7669336064645d88f5f70'
           - label: AFTER
-            ref: '5c625835'
+            ref: '5c625835dfe19c9427717ad2ad3d9fbb21aedea4'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
