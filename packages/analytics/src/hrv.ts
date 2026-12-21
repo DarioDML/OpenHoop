@@ -61,7 +61,7 @@ function windowRmssdRange(rr: readonly number[], from: number, to: number, meanH
   let prev = Number.NaN;
   for (let i = from; i < to; i++) {
     const x = rr[i] as number;
-    if (x < RR_MIN_MS || x > RR_MAX_MS) continue;
+    if (!(x >= RR_MIN_MS && x <= RR_MAX_MS)) continue;
     if (Number.isNaN(prev)) {
       cleanCount++;
     } else {

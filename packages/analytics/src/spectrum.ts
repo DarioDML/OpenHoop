@@ -1,7 +1,7 @@
 /**
  * Power |X(f)|² of the series at each tabled frequency, from rows of cosine and sine twiddles (row f starts at f × series length).
  *
- * Eight frequencies share each pass over the series, so an interpreter such as Hermes pays the loop steps and series reads
+ * Four frequencies share each pass over the series, so an interpreter such as Hermes pays the loop steps and series reads
  * far less often. Every sum still adds its terms in series order, so the powers are bit-for-bit those of one frequency at a time.
  */
 export function dftPowers(series: Float64Array, cos: Float64Array, sin: Float64Array, bins: number, out: Float64Array): void {
