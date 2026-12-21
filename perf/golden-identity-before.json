@@ -1,0 +1,510 @@
+{
+  "versions": {
+    "DAY_RECORD_VERSION": 26,
+    "SAMPLE_DECODER_VERSION": 4
+  },
+  "ble": {
+    "validCount": 1200,
+    "rejectedCorrupt": 20,
+    "sha256": "7ffda04b77733ba312321af17d7ea0a70db377b787cf6b112d46eb67de2b53a4"
+  },
+  "seeds": {
+    "seed_20261219": {
+      "devices": {
+        "rows": 1,
+        "sha256": "1895b88fe1b9efcd57c30b603dc04c0347da2757cfacbe4da5f936bdf3ee3a7d"
+      },
+      "samples_1hz": {
+        "rows": 432000,
+        "sha256": "cfe28f2496c18992c6100a0d1670664f12eaa7cbde4f0dbab9832bc69bd168fe"
+      },
+      "daily_metrics": {
+        "rows": 6,
+        "sha256": "20db2a102a61a155bcd1ef9bebfb2aeab01ea362df5773003825a24b0db6033d"
+      },
+      "sleeps": {
+        "rows": 5,
+        "sha256": "f7bcd6a502e396db82726038d4619718fa550357d2fa7134c5d96588b7fb1f0a"
+      },
+      "sleep_edits": {
+        "rows": 0,
+        "sha256": "5e1cc1c4c43f254c8727a3568a922e8bd3e00d03489143933ca36d5d482c84b2"
+      },
+      "sleep_stages": {
+        "rows": 4612,
+        "sha256": "e5bfb3d30c98f48d765f32a8dadb15528258cf75284580b1e7093a22d8ebe345"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      },
+      "events": {
+        "rows": 0,
+        "sha256": "64fc607d79b589c89e22a7a5c695930c52fd504a48c197d6b55b52624a1d1a31"
+      },
+      "raw_chunks": {
+        "rows": 0,
+        "sha256": "43492664236472b8bcd7c22ce9e3b7921cfa88137c1bfe7325925e6e8747dea6"
+      }
+    },
+    "seed_1337": {
+      "devices": {
+        "rows": 1,
+        "sha256": "1895b88fe1b9efcd57c30b603dc04c0347da2757cfacbe4da5f936bdf3ee3a7d"
+      },
+      "samples_1hz": {
+        "rows": 432000,
+        "sha256": "0f69996884768cc90dc21c73cb28672a946131ecceabef796961f87cf7b13153"
+      },
+      "daily_metrics": {
+        "rows": 6,
+        "sha256": "1895e8dbb5024fbcac6288daf8d6ec1736ff93367176746fdd21c0e07351efbc"
+      },
+      "sleeps": {
+        "rows": 5,
+        "sha256": "1dca6251d60bf75ad56834f271a8001a827ae7b97faf05c53077e5c1f27d80e3"
+      },
+      "sleep_edits": {
+        "rows": 0,
+        "sha256": "5e1cc1c4c43f254c8727a3568a922e8bd3e00d03489143933ca36d5d482c84b2"
+      },
+      "sleep_stages": {
+        "rows": 4387,
+        "sha256": "eedf7683ae6d9841a10449fb305f206ccdfbc27d6c05cd4871fb22a28d72cdb3"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "f0b26b090505ea06b822b13cf165d4a92f88d4b420b4646b4f5071bde2180ac9"
+      },
+      "events": {
+        "rows": 0,
+        "sha256": "64fc607d79b589c89e22a7a5c695930c52fd504a48c197d6b55b52624a1d1a31"
+      },
+      "raw_chunks": {
+        "rows": 0,
+        "sha256": "43492664236472b8bcd7c22ce9e3b7921cfa88137c1bfe7325925e6e8747dea6"
+      }
+    },
+    "seed_42": {
+      "devices": {
+        "rows": 1,
+        "sha256": "1895b88fe1b9efcd57c30b603dc04c0347da2757cfacbe4da5f936bdf3ee3a7d"
+      },
+      "samples_1hz": {
+        "rows": 432000,
+        "sha256": "f2977a6750e9ca6e5edbacb835b387fdd3773035f6a916b7ec2d3001ac72bd03"
+      },
+      "daily_metrics": {
+        "rows": 6,
+        "sha256": "22727d2bea25a1ed2074ffe1de225a9c8b58b6a9c06150097d40be144ca080ec"
+      },
+      "sleeps": {
+        "rows": 5,
+        "sha256": "38f99b3949afdb087ff313aa11769b6c06c95a6e73ce4d1dde034b431c6cc702"
+      },
+      "sleep_edits": {
+        "rows": 0,
+        "sha256": "5e1cc1c4c43f254c8727a3568a922e8bd3e00d03489143933ca36d5d482c84b2"
+      },
+      "sleep_stages": {
+        "rows": 4786,
+        "sha256": "94c1a0507e2ab1f7c4c5b3d6685102bbb89dea607e16bb2e1924c8cf494a5e40"
+      },
+      "workouts": {
+        "rows": 3,
+        "sha256": "345bb925b46c46d57f37f864d2baebda04e8bd86d6a93cd78638f7b13a819cf9"
+      },
+      "events": {
+        "rows": 0,
+        "sha256": "64fc607d79b589c89e22a7a5c695930c52fd504a48c197d6b55b52624a1d1a31"
+      },
+      "raw_chunks": {
+        "rows": 0,
+        "sha256": "43492664236472b8bcd7c22ce9e3b7921cfa88137c1bfe7325925e6e8747dea6"
+      }
+    }
+  },
+  "algoChoices": {
+    "hrv=hrv.rmssd5m@1": {
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "d7fa8c49f0d30914c42cc959b947177196eae23a18b22378799c690761023123"
+      },
+      "sleeps": {
+        "rows": 6,
+        "sha256": "7aa31b7258576c7b40a494f507d1e3c814a3153ceec2ee01568bad1b0ceaff04"
+      },
+      "sleep_stages": {
+        "rows": 5460,
+        "sha256": "31f858530b63c8bb78899e33fbdcd590b541476861128548b3787ffe6a4f9135"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      }
+    },
+    "restingHr=rhr.low3x5m@1": {
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "18133a30ed895bf236c127fab403c87de04aec6ca7af04657d5930f54159a28d"
+      },
+      "sleeps": {
+        "rows": 6,
+        "sha256": "7aa31b7258576c7b40a494f507d1e3c814a3153ceec2ee01568bad1b0ceaff04"
+      },
+      "sleep_stages": {
+        "rows": 5460,
+        "sha256": "31f858530b63c8bb78899e33fbdcd590b541476861128548b3787ffe6a4f9135"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      }
+    },
+    "respiratory=resp.rsa@2": {
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "cda8211f3b76ba8619ad54320a71b2e892b66b20acdea5818bf7e84c26a3bfe0"
+      },
+      "sleeps": {
+        "rows": 6,
+        "sha256": "7aa31b7258576c7b40a494f507d1e3c814a3153ceec2ee01568bad1b0ceaff04"
+      },
+      "sleep_stages": {
+        "rows": 5460,
+        "sha256": "31f858530b63c8bb78899e33fbdcd590b541476861128548b3787ffe6a4f9135"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      }
+    },
+    "skinTemp=temp.night-mean@2": {
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "644583e1bf1d63088549ee0c9e23a181e1495ef62048638f52377f5e7e2c3a37"
+      },
+      "sleeps": {
+        "rows": 6,
+        "sha256": "7aa31b7258576c7b40a494f507d1e3c814a3153ceec2ee01568bad1b0ceaff04"
+      },
+      "sleep_stages": {
+        "rows": 5460,
+        "sha256": "31f858530b63c8bb78899e33fbdcd590b541476861128548b3787ffe6a4f9135"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      }
+    },
+    "readiness=readiness.rec-rhr@1": {
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "0fd9f4975a08b0bb3e169e6d28c3b917fe1f4986430248035721d2075b9520a2"
+      },
+      "sleeps": {
+        "rows": 6,
+        "sha256": "7aa31b7258576c7b40a494f507d1e3c814a3153ceec2ee01568bad1b0ceaff04"
+      },
+      "sleep_stages": {
+        "rows": 5460,
+        "sha256": "31f858530b63c8bb78899e33fbdcd590b541476861128548b3787ffe6a4f9135"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      }
+    },
+    "readiness=readiness.rec-rhr@2": {
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "cb44149a5af0618c5c690c9bc9d018be940dae02863f905c7385ec631ea98ab9"
+      },
+      "sleeps": {
+        "rows": 6,
+        "sha256": "7aa31b7258576c7b40a494f507d1e3c814a3153ceec2ee01568bad1b0ceaff04"
+      },
+      "sleep_stages": {
+        "rows": 5460,
+        "sha256": "31f858530b63c8bb78899e33fbdcd590b541476861128548b3787ffe6a4f9135"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      }
+    },
+    "maxHr=hrmax.observed60s@1": {
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "8373d834e1efa83fdb4b7b865dc759d7496e61ff44b8bf10bfce7156faed4efd"
+      },
+      "sleeps": {
+        "rows": 6,
+        "sha256": "7aa31b7258576c7b40a494f507d1e3c814a3153ceec2ee01568bad1b0ceaff04"
+      },
+      "sleep_stages": {
+        "rows": 5460,
+        "sha256": "31f858530b63c8bb78899e33fbdcd590b541476861128548b3787ffe6a4f9135"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      }
+    },
+    "load=load.sigmoid@1": {
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "e5cd72848ed8abfef55096cf27b7d4da21eea753e7b21204d149284d3009273e"
+      },
+      "sleeps": {
+        "rows": 6,
+        "sha256": "7aa31b7258576c7b40a494f507d1e3c814a3153ceec2ee01568bad1b0ceaff04"
+      },
+      "sleep_stages": {
+        "rows": 5460,
+        "sha256": "31f858530b63c8bb78899e33fbdcd590b541476861128548b3787ffe6a4f9135"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      }
+    },
+    "stages=stages.nn-ctx-hmm30s@3": {
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "fcae2138c97e05bf70ec44ae4804cbd6cc547a099dafabcaea9ae89a71ab14ae"
+      },
+      "sleeps": {
+        "rows": 6,
+        "sha256": "7aa31b7258576c7b40a494f507d1e3c814a3153ceec2ee01568bad1b0ceaff04"
+      },
+      "sleep_stages": {
+        "rows": 5460,
+        "sha256": "acd7a281de41f7b80dc56e803b9e5a465615a11501683f17b740bb78906a64cf"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      }
+    }
+  },
+  "edgeCases": {
+    "gaps_and_missing_day": {
+      "devices": {
+        "rows": 1,
+        "sha256": "18d701e8e411082ed4e67aa4df711ee1d7c31ef1b7a29172a225c21d34312652"
+      },
+      "samples_1hz": {
+        "rows": 421200,
+        "sha256": "ca99243fee29686ba6af1fbe815a2ac34a0f96f143e16891572eed1bd4e83431"
+      },
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "079b907d271f72e22471549bcdaf790e01b676fb8715a99c897a00bace9db7da"
+      },
+      "sleeps": {
+        "rows": 5,
+        "sha256": "ade98711db5e9e38552f8039240a00882b1d647f296d5d598f6fa3352b24e71b"
+      },
+      "sleep_edits": {
+        "rows": 0,
+        "sha256": "5e1cc1c4c43f254c8727a3568a922e8bd3e00d03489143933ca36d5d482c84b2"
+      },
+      "sleep_stages": {
+        "rows": 4609,
+        "sha256": "ab5602fbd140212c7fcb9804bcc01a4b61cee4a25ea4e0b55c4d0d7d164a26ee"
+      },
+      "workouts": {
+        "rows": 0,
+        "sha256": "6a5c0145a1c7cabfb02c0a916522c82a5e7cfb837944e1b793c0ba95c00cb5bd"
+      },
+      "events": {
+        "rows": 0,
+        "sha256": "64fc607d79b589c89e22a7a5c695930c52fd504a48c197d6b55b52624a1d1a31"
+      },
+      "raw_chunks": {
+        "rows": 0,
+        "sha256": "43492664236472b8bcd7c22ce9e3b7921cfa88137c1bfe7325925e6e8747dea6"
+      }
+    },
+    "timezone_change": {
+      "devices": {
+        "rows": 1,
+        "sha256": "1895b88fe1b9efcd57c30b603dc04c0347da2757cfacbe4da5f936bdf3ee3a7d"
+      },
+      "samples_1hz": {
+        "rows": 432000,
+        "sha256": "cfe28f2496c18992c6100a0d1670664f12eaa7cbde4f0dbab9832bc69bd168fe"
+      },
+      "daily_metrics": {
+        "rows": 6,
+        "sha256": "f4b3338f051424ac391dfc81baf830574d982c0eaf02773274921f87ddd3e0dd"
+      },
+      "sleeps": {
+        "rows": 5,
+        "sha256": "f7bcd6a502e396db82726038d4619718fa550357d2fa7134c5d96588b7fb1f0a"
+      },
+      "sleep_edits": {
+        "rows": 0,
+        "sha256": "5e1cc1c4c43f254c8727a3568a922e8bd3e00d03489143933ca36d5d482c84b2"
+      },
+      "sleep_stages": {
+        "rows": 4612,
+        "sha256": "e5bfb3d30c98f48d765f32a8dadb15528258cf75284580b1e7093a22d8ebe345"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "70e9c58c8e67d36585ed3a5fcb28a8cff8394a467fe284845b67d56bb1bacbc3"
+      },
+      "events": {
+        "rows": 0,
+        "sha256": "64fc607d79b589c89e22a7a5c695930c52fd504a48c197d6b55b52624a1d1a31"
+      },
+      "raw_chunks": {
+        "rows": 0,
+        "sha256": "43492664236472b8bcd7c22ce9e3b7921cfa88137c1bfe7325925e6e8747dea6"
+      }
+    },
+    "sleep_edits_and_import": {
+      "devices": {
+        "rows": 1,
+        "sha256": "18d701e8e411082ed4e67aa4df711ee1d7c31ef1b7a29172a225c21d34312652"
+      },
+      "samples_1hz": {
+        "rows": 508200,
+        "sha256": "8102908cb1b43db92a2e66ac4d0f0976cb22934413354825135bed0ffff81a59"
+      },
+      "daily_metrics": {
+        "rows": 7,
+        "sha256": "0bf37d43938adca03fc9b6f4eb57872d98ad21bb9203086c520e745059bf5209"
+      },
+      "sleeps": {
+        "rows": 7,
+        "sha256": "381e6e4b538e5e0e27ed86bbd316d5748603e718cadc64aae107e4cb1b57c3a7"
+      },
+      "sleep_edits": {
+        "rows": 2,
+        "sha256": "d5808b6fdfc43bb4826ea7832de9413cf7ae78275acb13ec1ecda08b52e28ec0"
+      },
+      "sleep_stages": {
+        "rows": 5430,
+        "sha256": "32a34e69e3821a9cc499409eb8c1935344412af695b35a2f937bfc3406999aef"
+      },
+      "workouts": {
+        "rows": 1,
+        "sha256": "1136932397b658d350a94d244f5855bd99cbd127c5293bd45e1b342d3fc64c0a"
+      },
+      "events": {
+        "rows": 0,
+        "sha256": "64fc607d79b589c89e22a7a5c695930c52fd504a48c197d6b55b52624a1d1a31"
+      },
+      "raw_chunks": {
+        "rows": 0,
+        "sha256": "43492664236472b8bcd7c22ce9e3b7921cfa88137c1bfe7325925e6e8747dea6"
+      }
+    },
+    "sim_band_sync_1h": {
+      "devices": {
+        "rows": 1,
+        "sha256": "5ba23c539d0d4c4f9f5e3d74b8911f26cdf1069f613c3bda3c74fe72ffa9eebf"
+      },
+      "samples_1hz": {
+        "rows": 3598,
+        "sha256": "08d89b8ab5f17abf18567aca0a9231d15414c1da0366843f0668ec6382c3aa1a"
+      },
+      "daily_metrics": {
+        "rows": 1,
+        "sha256": "c4d37356169c238d77ec38f89d7571f74e97053b5cce0afb2202bbcd6867ee87"
+      },
+      "sleeps": {
+        "rows": 0,
+        "sha256": "80dd724e27d1baf47ecf10df21cae7ff2d899857f11f02e0320e78cfefdef939"
+      },
+      "sleep_edits": {
+        "rows": 0,
+        "sha256": "5e1cc1c4c43f254c8727a3568a922e8bd3e00d03489143933ca36d5d482c84b2"
+      },
+      "sleep_stages": {
+        "rows": 0,
+        "sha256": "a966f703a8b94dc309297a45b6d3705504989651c8fc0ece7ab3a28fdab24a0d"
+      },
+      "workouts": {
+        "rows": 0,
+        "sha256": "6a5c0145a1c7cabfb02c0a916522c82a5e7cfb837944e1b793c0ba95c00cb5bd"
+      },
+      "events": {
+        "rows": 2,
+        "sha256": "5b6feddb681e9858dcb6b0f3048bfec73211ce37c442ae745b4c5def1fefa682"
+      },
+      "raw_chunks": {
+        "rows": 7,
+        "sha256": "f137b8ba5c6f8f011de96007d1654bf3a26d6095e337b5f29bad25934056bfa1"
+      }
+    }
+  },
+  "incrementalVsFull": {
+    "after_new_sync": {
+      "ok": true,
+      "sha256": "dd1050194e80b1886880d79b6305a610450eea60f4c1d335e724b4135a6a8a3f"
+    },
+    "after_edited_sleep": {
+      "ok": true,
+      "sha256": "b76ddf0ae8f3b2445a71f56cd00cfbf65ed431bc26a746ab47330ad98358bfee"
+    },
+    "after_changed_profile": {
+      "ok": true,
+      "sha256": "5e3a0d6c26d176b690f811453c373c7a80dbe2e5642834b49c1b02f66a3fd509"
+    },
+    "after_deleted_workout": {
+      "ok": true,
+      "sha256": "04ee3c5ad890d00bdff32874a268a23a0304d3fdfa4c0937db2d33b8fd57a5eb"
+    },
+    "after_changed_algo": {
+      "ok": true,
+      "sha256": "87c37494e59183d27050809ac9036ad8429dc1ba9f800c0e92064271b7b9784b"
+    }
+  },
+  "backupRestore": {
+    "schemaVersion": 24,
+    "tables": {
+      "devices": {
+        "rows": 1,
+        "sha256": "2f8cac1be40d40738d196ead62d09d0016d58d80f81b3b75e045090333b018b0"
+      },
+      "samples_1hz": {
+        "rows": 345600,
+        "sha256": "3503764ad0ae6d96d185c31f254efece17578e586908ece421ff34b63a441956"
+      },
+      "daily_metrics": {
+        "rows": 5,
+        "sha256": "7e89ad4910c1912e12afded4b1a76aff5dab68592f8818778a0157c188ad1c2f"
+      },
+      "sleeps": {
+        "rows": 4,
+        "sha256": "e7dc4a8b034d6827d03556f19c4089b915dda14d4cd9afe99670e506a36369b6"
+      },
+      "sleep_edits": {
+        "rows": 0,
+        "sha256": "5e1cc1c4c43f254c8727a3568a922e8bd3e00d03489143933ca36d5d482c84b2"
+      },
+      "sleep_stages": {
+        "rows": 3715,
+        "sha256": "6baef4d2a2bf386f6ca2d9eb636e26c123981a05be3e05ae323651e4ba4d8048"
+      },
+      "workouts": {
+        "rows": 2,
+        "sha256": "7521dbdeabd0c300f84d18990970a8ac303df55f29c5be44250d789f4bd169ec"
+      },
+      "events": {
+        "rows": 0,
+        "sha256": "64fc607d79b589c89e22a7a5c695930c52fd504a48c197d6b55b52624a1d1a31"
+      },
+      "raw_chunks": {
+        "rows": 0,
+        "sha256": "43492664236472b8bcd7c22ce9e3b7921cfa88137c1bfe7325925e6e8747dea6"
+      }
+    },
+    "daysExportSha256": "f2072edd4ad1807f0acb588e415a9aed05413656e6c6ed6c76cf36eb7292c197",
+    "dailyMetricsJsonSha256": "b1455ed6c3765ca53b82500bf385ab16fd90065ad0192034dcff9b885127fb80"
+  }
+}
