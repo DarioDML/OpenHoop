@@ -67,11 +67,11 @@ jobs:
           name: perf-bundle-size
           path: ${{ runner.temp }}/perf-out/bundle-size.json
 
-  # 2. Packages benchmark (JIT + --jitless + CPU profile + BEFORE-vs-BEFORE noise + Golden Master identity)
-  packages-bench:
-    name: Packages bench (JIT + jitless + identity)
+  # 2a. Packages 1d + 20d benchmark (JIT + noise + --jitless + CPU profile + Golden Master identity)
+  packages-bench-1d-20d:
+    name: Packages bench 1d/20d (JIT + jitless + noise + identity)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,8 +82,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Generate fixed seeded SQLite fixtures (1d, 20d, 365d) and BLE streams
-        run: npx tsx scripts/perf/seed-fixtures.ts --out-dir "$RUNNER_TEMP/fixtures" --days 1,20,365
+      - name: Generate fixed seeded SQLite fixtures (1d, 20d) and BLE streams
+        run: npx tsx scripts/perf/seed-fixtures.ts --out-dir "$RUNNER_TEMP/fixtures" --days 1,20
       - name: Run Golden Master bit-exact identity suite
         run: |
           mkdir -p "$RUNNER_TEMP/perf-out"
@@ -94,37 +94,82 @@ jobs:
           fi
       - name: Run existing vitest bench
         run: npm run bench | tee "$RUNNER_TEMP/perf-out/vitest-bench.txt"
-      - name: Run full package benchmark suite (Node 24 JIT + CPU profile)
+      - name: Run 1d/20d package benchmark suite (Node 24 JIT + CPU profile)
         run: |
           npx tsx scripts/perf/bench-suite.ts \
             --fixtures "$RUNNER_TEMP/fixtures" \
             --mode baseline \
-            --label run-a \
+            --label jit-1d-20d-a \
             --profile true \
-            --out "$RUNNER_TEMP/perf-out/bench-jit-a.json" \
-            --profile-out "$RUNNER_TEMP/perf-out/cpu-profiles.json"
-      - name: Run second identical JIT pass for BEFORE-vs-BEFORE noise band
+            --out "$RUNNER_TEMP/perf-out/bench-jit-1d-20d-a.json" \
+            --profile-out "$RUNNER_TEMP/perf-out/cpu-profiles-1d-20d.json"
+      - name: Run second identical 1d/20d JIT pass for BEFORE-vs-BEFORE noise band
         run: |
           npx tsx scripts/perf/bench-suite.ts \
             --fixtures "$RUNNER_TEMP/fixtures" \
             --mode noise \
-            --label run-b \
-            --out "$RUNNER_TEMP/perf-out/bench-jit-b.json"
+            --label jit-1d-20d-b \
+            --out "$RUNNER_TEMP/perf-out/bench-jit-1d-20d-b.json"
           node scripts/perf/bootstrap-stats.mjs compare-suite \
-            --before "$RUNNER_TEMP/perf-out/bench-jit-a.json" \
-            --after "$RUNNER_TEMP/perf-out/bench-jit-b.json" \
-            --out "$RUNNER_TEMP/perf-out/noise-jit.json"
-      - name: Run heavy package benchmarks under node --jitless (Hermes proxy)
+            --before "$RUNNER_TEMP/perf-out/bench-jit-1d-20d-a.json" \
+            --after "$RUNNER_TEMP/perf-out/bench-jit-1d-20d-b.json" \
+            --out "$RUNNER_TEMP/perf-out/noise-jit-1d-20d.json"
+      - name: Run heavy 1d/20d package benchmarks under node --jitless (Hermes proxy)
         run: |
           node --jitless --import tsx scripts/perf/bench-suite.ts \
             --fixtures "$RUNNER_TEMP/fixtures" \
             --jitless true \
-            --label jitless \
-            --out "$RUNNER_TEMP/perf-out/bench-jitless.json"
+            --label jitless-1d-20d \
+            --out "$RUNNER_TEMP/perf-out/bench-jitless-1d-20d.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: perf-packages-results
+          name: perf-packages-1d-20d
+          path: ${{ runner.temp }}/perf-out
+
+  # 2b. Packages 365d benchmark (JIT + noise + CPU profile on 365-day DB)
+  packages-bench-365d:
+    name: Packages bench 365d (JIT + noise + profile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Generate fixed seeded 365d SQLite fixture
+        run: npx tsx scripts/perf/seed-fixtures.ts --out-dir "$RUNNER_TEMP/fixtures" --days 365
+      - name: Run 365d benchmark pass A (+ CPU profile)
+        run: |
+          mkdir -p "$RUNNER_TEMP/perf-out"
+          npx tsx scripts/perf/bench-suite.ts \
+            --fixtures "$RUNNER_TEMP/fixtures" \
+            --only-365d true \
+            --mode baseline \
+            --label jit-365d-a \
+            --profile true \
+            --out "$RUNNER_TEMP/perf-out/bench-jit-365d-a.json" \
+            --profile-out "$RUNNER_TEMP/perf-out/cpu-profiles-365d.json"
+      - name: Run 365d benchmark pass B (noise band)
+        run: |
+          npx tsx scripts/perf/bench-suite.ts \
+            --fixtures "$RUNNER_TEMP/fixtures" \
+            --only-365d true \
+            --mode noise \
+            --label jit-365d-b \
+            --out "$RUNNER_TEMP/perf-out/bench-jit-365d-b.json"
+          node scripts/perf/bootstrap-stats.mjs compare-suite \
+            --before "$RUNNER_TEMP/perf-out/bench-jit-365d-a.json" \
+            --after "$RUNNER_TEMP/perf-out/bench-jit-365d-b.json" \
+            --out "$RUNNER_TEMP/perf-out/noise-jit-365d.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-packages-365d
           path: ${{ runner.temp }}/perf-out
 
   # 3. Mobile Jest deterministic render-count & SQL query-count benchmark

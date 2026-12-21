@@ -344,8 +344,10 @@ async function benchAnalytics(meta: FixtureMeta, jitless: boolean): Promise<Reco
     state: r.state,
     motionG: r.motionG,
   }));
-  const periods = withStillLeadIn(samples, withoutAwakeTails(samples, sleepPeriods(samples)));
-  const night = groupNights(periods)[0] ?? { periods: [{ onset: db1d.firstT, offset: db1d.firstT + 28_800 }] };
+  const rawPeriods = sleepPeriods(samples);
+  const periods = withStillLeadIn(withoutAwakeTails(rawPeriods, samples), samples);
+  const night = groupNights(periods)[0];
+  if (!night || night.periods.length === 0) throw new Error('benchAnalytics: no night detected in 1d fixture');
   const nightSpans = night.periods.map((p) => ({ onset: p.onset, offset: p.offset }));
   const sleepSpans = night.periods.map((p) => ({ start: p.onset, end: p.offset }));
   const stressInput = {
@@ -355,6 +357,12 @@ async function benchAnalytics(meta: FixtureMeta, jitless: boolean): Promise<Reco
     sleep: sleepSpans,
     activeThresholdBpm: 110,
   };
+
+  // Sanity-check that analytics benchmarks execute real non-empty signal processing
+  if (nightlyHrv(samples, night).value === null) throw new Error('benchAnalytics: nightlyHrv returned null');
+  if (nightlyHrvV2(samples, night).value === null) throw new Error('benchAnalytics: nightlyHrvV2 returned null');
+  if (respiratoryRate(samples, night).value === null) throw new Error('benchAnalytics: respiratoryRate returned null');
+  if (respiratoryRateV2(samples, night).value === null) throw new Error('benchAnalytics: respiratoryRateV2 returned null');
 
   const runs = jitless ? 10 : 20;
   const warmup = 2;
@@ -366,7 +374,7 @@ async function benchAnalytics(meta: FixtureMeta, jitless: boolean): Promise<Reco
 
   await runA('analytics.sortedUnique_24h', () => { sortedUnique(samples); });
   await runA('analytics.sleep_detect_and_trim_24h', () => {
-    withStillLeadIn(samples, withoutAwakeTails(samples, sleepPeriods(samples)));
+    withStillLeadIn(withoutAwakeTails(sleepPeriods(samples), samples), samples);
   });
   await runA('analytics.nightlyHrv_v1_8h', () => { nightlyHrv(samples, night); });
   await runA('analytics.nightlyHrv_v2_8h', () => { nightlyHrvV2(samples, night); });
@@ -458,6 +466,7 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
   }
 
   // 5a. Pure simulator physiology generation time (strictly separated from local ingest/compute)
+  if (!meta.databases['1d']) return out;
   const rSim1h = await timeRuns(() => {
     for (let s = 0; s < 3_600; s++) simulateSecond(PERF_SEED, PERF_END_S - 3_600 + s);
   }, { runs: 20, warmup: 2 });
@@ -484,7 +493,8 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
       return { tmpDb, d, s, dev, band, session };
     },
     async ({ s, dev, session }) => {
-      await syncHistory(session, s, { deviceId: dev.id });
+      const res = await syncHistory(session, s, { deviceId: dev.id, clockPolicy: 'store-all' });
+      if (res.samples < 3_500) throw new Error(`sync.1h expected >=3500 samples, got ${res.samples} (stoppedBy=${res.stoppedBy})`);
     },
     async ({ tmpDb, d, band, session }) => {
       await session.close();
@@ -515,7 +525,8 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
         return { tmpDb, d, s, dev, band, session };
       },
       async ({ s, dev, session }) => {
-        await syncHistory(session, s, { deviceId: dev.id });
+        const res = await syncHistory(session, s, { deviceId: dev.id, clockPolicy: 'store-all' });
+        if (res.samples < 28_000) throw new Error(`sync.8h expected >=28000 samples, got ${res.samples} (stoppedBy=${res.stoppedBy})`);
       },
       async ({ tmpDb, d, band, session }) => {
         await session.close();
@@ -549,7 +560,8 @@ async function benchStorageAndSync(meta: FixtureMeta, workDir: string, jitless: 
       const t1 = performance.now();
       const session = new Session(band);
       await session.open();
-      await syncHistory(session, s, { deviceId: dev.id });
+      const syncRes = await syncHistory(session, s, { deviceId: dev.id, clockPolicy: 'store-all' });
+      if (syncRes.samples < 3_500) throw new Error(`first_load.20d sync1h expected >=3500 samples, got ${syncRes.samples}`);
       await session.close();
       await band.disconnect();
       const t2 = performance.now();
@@ -831,14 +843,15 @@ async function main(): Promise<void> {
   const meta = JSON.parse(readFileSync(manifestPath, 'utf8')) as FixtureMeta;
   const jitless = process.execArgv.includes('--jitless') || opts.jitless === 'true';
   const mode = opts.mode ?? 'baseline';
+  const only365 = opts['only-365d'] === 'true';
   const workDir = join(fixturesDir, `work-${Date.now()}`);
   mkdirSync(workDir, { recursive: true });
 
   try {
-    console.log(`[bench-suite] mode=${mode} jitless=${jitless} node=${process.version} cpus=${cpus().length}`);
-    const floors = await measureFloors(meta, workDir);
-    const protocol = await benchProtocol(meta, jitless);
-    const analytics = await benchAnalytics(meta, jitless);
+    console.log(`[bench-suite] mode=${mode} jitless=${jitless} only365=${only365} node=${process.version} cpus=${cpus().length}`);
+    const floors = only365 ? {} : await measureFloors(meta, workDir);
+    const protocol = only365 ? {} : await benchProtocol(meta, jitless);
+    const analytics = only365 ? {} : await benchAnalytics(meta, jitless);
     const storageSync = await benchStorageAndSync(meta, workDir, jitless, floors);
     const recompute = await benchRecompute(meta, workDir, jitless);
     const exportsBackup = await benchExportsAndBackup(meta, workDir, jitless);
