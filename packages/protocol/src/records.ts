@@ -74,19 +74,6 @@ function i16leAt(raw: Uint8Array, o: number): number {
   return (((raw[o] as number) | ((raw[o + 1] as number) << 8)) << 16) >> 16;
 }
 
-function i32leAt(raw: Uint8Array, o: number): number {
-  return (
-    (raw[o] as number) |
-    ((raw[o + 1] as number) << 8) |
-    ((raw[o + 2] as number) << 16) |
-    ((raw[o + 3] as number) << 24)
-  );
-}
-
-function u32leAt(raw: Uint8Array, o: number): number {
-  return i32leAt(raw, o) >>> 0;
-}
-
 function f32leAt(raw: Uint8Array, o: number): number {
   F32_U8[0] = raw[o] as number;
   F32_U8[1] = raw[o + 1] as number;
@@ -99,15 +86,15 @@ function round4(v: number): number {
   return Math.round(v * 10000) / 10000;
 }
 
-function readRawI16Array(raw: Uint8Array, offset: number, count: number): number[] {
+function readViewI32Array(view: DataView, offset: number, count: number): number[] {
   const out = new Array<number>(count);
-  for (let i = 0; i < count; i++) out[i] = i16leAt(raw, offset + 2 * i);
+  for (let i = 0; i < count; i++) out[i] = view.getInt32(offset + 4 * i, true);
   return out;
 }
 
-function readRawI32Array(raw: Uint8Array, offset: number, count: number): number[] {
+function readViewI16Array(view: DataView, offset: number, count: number): number[] {
   const out = new Array<number>(count);
-  for (let i = 0; i < count; i++) out[i] = i32leAt(raw, offset + 4 * i);
+  for (let i = 0; i < count; i++) out[i] = view.getInt16(offset + 2 * i, true);
   return out;
 }
 
@@ -253,6 +240,7 @@ function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
 }
 
 function decodeOpticalRaw(raw: Uint8Array): RecordBody {
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.length - 4);
   const bases = schema.optical.blockBases;
   const slotARel = schema.optical.slotARel;
   const slotBRel = schema.optical.slotBRel;
@@ -260,23 +248,23 @@ function decodeOpticalRaw(raw: Uint8Array): RecordBody {
   let rateHz = 0;
   for (let i = 0; i < bases.length; i++) {
     const base = bases[i] as number;
-    const count = raw[base + OPT_COUNT_REL] as number;
+    const count = view.getUint8(base + OPT_COUNT_REL);
     if (count > OPT_COUNT_MAX) return LENGTH_ERROR;
     if (count > rateHz) rateHz = count;
     blocks[i] = {
       count,
-      sourceA: raw[base + OPT_SRC_A_REL] as number,
-      driveA: u16leAt(raw, base + OPT_DRV_A_REL),
-      sourceB: raw[base + OPT_SRC_B_REL] as number,
-      driveB: u16leAt(raw, base + OPT_DRV_B_REL),
-      detectorA: raw[base + OPT_DET_A_REL] as number,
-      rangeA: u32leAt(raw, base + OPT_RNG_A_REL),
-      offsetA: i16leAt(raw, base + OPT_OFF_A_REL),
-      detectorB: raw[base + OPT_DET_B_REL] as number,
-      rangeB: u32leAt(raw, base + OPT_RNG_B_REL),
-      offsetB: i16leAt(raw, base + OPT_OFF_B_REL),
-      slotA: readRawI32Array(raw, base + slotARel, count),
-      slotB: readRawI32Array(raw, base + slotBRel, count),
+      sourceA: view.getUint8(base + OPT_SRC_A_REL),
+      driveA: view.getUint16(base + OPT_DRV_A_REL, true),
+      sourceB: view.getUint8(base + OPT_SRC_B_REL),
+      driveB: view.getUint16(base + OPT_DRV_B_REL, true),
+      detectorA: view.getUint8(base + OPT_DET_A_REL),
+      rangeA: view.getUint32(base + OPT_RNG_A_REL, true),
+      offsetA: view.getInt16(base + OPT_OFF_A_REL, true),
+      detectorB: view.getUint8(base + OPT_DET_B_REL),
+      rangeB: view.getUint32(base + OPT_RNG_B_REL, true),
+      offsetB: view.getInt16(base + OPT_OFF_B_REL, true),
+      slotA: readViewI32Array(view, base + slotARel, count),
+      slotB: readViewI32Array(view, base + slotBRel, count),
     };
   }
   return { type: 'optical', rateHz, blocks };
@@ -331,12 +319,13 @@ function decodeQueued(r: ByteReader): RecordBody {
 }
 
 function decodeEcgRaw(raw: Uint8Array, layout: 16 | 17): RecordBody {
-  const quality = raw[ECG_QUALITY_OFF] as number;
-  const count = u16leAt(raw, ECG_COUNT_OFF);
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.length - 4);
+  const quality = view.getUint8(ECG_QUALITY_OFF);
+  const count = view.getUint16(ECG_COUNT_OFF, true);
   const capacity = layout === 17 ? schema.ecgFiltered.sampleCapacity : schema.ecgRaw.sampleCapacity;
   if (count > capacity) return LENGTH_ERROR;
   if (layout === 17) {
-    return { type: 'ecgFiltered', quality, samples: readRawI16Array(raw, schema.ecgFiltered.sampleOffset, count) };
+    return { type: 'ecgFiltered', quality, samples: readViewI16Array(view, schema.ecgFiltered.sampleOffset, count) };
   }
   const samples = new Array<number>(count);
   const baseOffset = schema.ecgRaw.sampleOffset;
@@ -345,14 +334,14 @@ function decodeEcgRaw(raw: Uint8Array, layout: 16 | 17): RecordBody {
     const v = (((raw[o] as number) & 0x03) << 16) | ((raw[o + 1] as number) << 8) | (raw[o + 2] as number);
     samples[i] = v >= 131072 ? v - 262144 : v;
   }
-  const leadRaw = raw[schema.ecgRaw.leadCountOffset] as number;
+  const leadRaw = view.getUint8(schema.ecgRaw.leadCountOffset);
   const leads = leadRaw < schema.ecgRaw.leadCapacity ? leadRaw : schema.ecgRaw.leadCapacity;
   return {
     type: 'ecgRaw',
     quality,
     samples,
-    leadI: readRawI16Array(raw, schema.ecgRaw.leadIOffset, leads),
-    leadQ: readRawI16Array(raw, schema.ecgRaw.leadQOffset, leads),
+    leadI: readViewI16Array(view, schema.ecgRaw.leadIOffset, leads),
+    leadQ: readViewI16Array(view, schema.ecgRaw.leadQOffset, leads),
   };
 }
 

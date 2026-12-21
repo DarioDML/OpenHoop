@@ -67,35 +67,29 @@ const CRC32_TABLES: Uint32Array = (() => {
   return tables;
 })();
 
-// Slicing-by-8 over [start, end) without allocating a DataView or subarray.
+// Slicing-by-8 using 32-bit DataView reads (far faster in both V8 JIT and --jitless/Hermes than 8 byte loads).
 function crc32Range(data: Uint8Array, start: number, end: number, previous = 0): number {
   const t = CRC32_TABLES;
+  const len = end - start;
   let crc = ~previous;
-  let n = start;
-  const end8 = end - 7;
-  for (; n < end8; n += 8) {
-    const lo =
-      crc ^
-      ((data[n] as number) |
-        ((data[n + 1] as number) << 8) |
-        ((data[n + 2] as number) << 16) |
-        ((data[n + 3] as number) << 24));
-    const hi =
-      (data[n + 4] as number) |
-      ((data[n + 5] as number) << 8) |
-      ((data[n + 6] as number) << 16) |
-      ((data[n + 7] as number) << 24);
-    crc =
-      (t[1792 + (lo & 0xff)] as number) ^
-      (t[1536 + ((lo >>> 8) & 0xff)] as number) ^
-      (t[1280 + ((lo >>> 16) & 0xff)] as number) ^
-      (t[1024 + (lo >>> 24)] as number) ^
-      (t[768 + (hi & 0xff)] as number) ^
-      (t[512 + ((hi >>> 8) & 0xff)] as number) ^
-      (t[256 + ((hi >>> 16) & 0xff)] as number) ^
-      (t[hi >>> 24] as number);
+  let n = 0;
+  if (len >= 8) {
+    const words = new DataView(data.buffer, data.byteOffset + start, len);
+    for (; n + 8 <= len; n += 8) {
+      const lo = crc ^ words.getInt32(n, true);
+      const hi = words.getInt32(n + 4, true);
+      crc =
+        (t[1792 + (lo & 0xff)] as number) ^
+        (t[1536 + ((lo >>> 8) & 0xff)] as number) ^
+        (t[1280 + ((lo >>> 16) & 0xff)] as number) ^
+        (t[1024 + (lo >>> 24)] as number) ^
+        (t[768 + (hi & 0xff)] as number) ^
+        (t[512 + ((hi >>> 8) & 0xff)] as number) ^
+        (t[256 + ((hi >>> 16) & 0xff)] as number) ^
+        (t[hi >>> 24] as number);
+    }
   }
-  for (; n < end; n++) crc = (t[(crc ^ (data[n] as number)) & 0xff] as number) ^ (crc >>> 8);
+  for (let i = start + n; i < end; i++) crc = (t[(crc ^ (data[i] as number)) & 0xff] as number) ^ (crc >>> 8);
   return (crc ^ -1) >>> 0;
 }
 
