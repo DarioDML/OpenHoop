@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: perf-${{ github.ref }}
@@ -67,11 +68,11 @@ jobs:
           name: perf-bundle-size
           path: ${{ runner.temp }}/perf-out/bundle-size.json
 
-  # 2a. Packages 1d + 20d benchmark (JIT + noise + --jitless + CPU profile + Golden Master identity)
+  # 2a. Packages 1d + 20d JIT A-B-B-A on SAME VM (origin/master vs HEAD) + Golden Master identity
   packages-bench-1d-20d:
-    name: Packages bench 1d/20d (JIT + jitless + noise + identity)
+    name: Packages bench 1d/20d JIT (same-VM BEFORE vs AFTER + identity)
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,95 +83,105 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Prepare origin/master BEFORE worktree on same VM
+        run: |
+          git fetch origin master --depth=1
+          git worktree add "$RUNNER_TEMP/before-wt" origin/master
+          mkdir -p "$RUNNER_TEMP/before-wt/scripts/perf"
+          cp -r scripts/perf/* "$RUNNER_TEMP/before-wt/scripts/perf/"
+          (cd "$RUNNER_TEMP/before-wt" && npm ci --ignore-scripts)
       - name: Generate fixed seeded SQLite fixtures (1d, 20d) and BLE streams
         run: npx tsx scripts/perf/seed-fixtures.ts --out-dir "$RUNNER_TEMP/fixtures" --days 1,20
       - name: Run Golden Master bit-exact identity suite (origin/master BEFORE vs HEAD AFTER + old backup restore)
         run: |
           mkdir -p "$RUNNER_TEMP/perf-out"
-          git fetch origin master --depth=1
-          git worktree add "$RUNNER_TEMP/before-wt" origin/master
-          mkdir -p "$RUNNER_TEMP/before-wt/scripts/perf"
-          cp scripts/perf/identity-check.ts "$RUNNER_TEMP/before-wt/scripts/perf/identity-check.ts"
-          (cd "$RUNNER_TEMP/before-wt" && npm ci --ignore-scripts && npx tsx scripts/perf/identity-check.ts --write "$RUNNER_TEMP/perf-out/golden-identity-origin-master.json" --write-backup "$RUNNER_TEMP/perf-out/backup-origin-master.sqlite")
-          git worktree remove --force "$RUNNER_TEMP/before-wt"
+          (cd "$RUNNER_TEMP/before-wt" && npx tsx scripts/perf/identity-check.ts --write "$RUNNER_TEMP/perf-out/golden-identity-origin-master.json" --write-backup "$RUNNER_TEMP/perf-out/backup-origin-master.sqlite")
           npx tsx scripts/perf/identity-check.ts \
             --verify "$RUNNER_TEMP/perf-out/golden-identity-origin-master.json" \
             --verify-backup "$RUNNER_TEMP/perf-out/backup-origin-master.sqlite" \
             --write "$RUNNER_TEMP/perf-out/golden-identity-after.json"
       - name: Run existing vitest bench
         run: npm run bench | tee "$RUNNER_TEMP/perf-out/vitest-bench.txt"
-      - name: Run 1d/20d package benchmark suite (Node 24 JIT + CPU profile)
+      - name: Same-VM BEFORE vs AFTER 1d/20d JIT benchmarks (+ noise + CPU profiles)
         run: |
-          npx tsx scripts/perf/bench-suite.ts \
-            --fixtures "$RUNNER_TEMP/fixtures" \
-            --mode baseline \
-            --label jit-1d-20d-a \
-            --profile true \
-            --out "$RUNNER_TEMP/perf-out/bench-jit-1d-20d-a.json" \
-            --profile-out "$RUNNER_TEMP/perf-out/cpu-profiles-1d-20d.json"
-      - name: Run second identical 1d/20d JIT pass for BEFORE-vs-BEFORE noise band
-        run: |
-          npx tsx scripts/perf/bench-suite.ts \
-            --fixtures "$RUNNER_TEMP/fixtures" \
-            --mode noise \
-            --label jit-1d-20d-b \
-            --out "$RUNNER_TEMP/perf-out/bench-jit-1d-20d-b.json"
-          node scripts/perf/bootstrap-stats.mjs compare-suite \
-            --before "$RUNNER_TEMP/perf-out/bench-jit-1d-20d-a.json" \
-            --after "$RUNNER_TEMP/perf-out/bench-jit-1d-20d-b.json" \
-            --out "$RUNNER_TEMP/perf-out/noise-jit-1d-20d.json"
-      - name: Run heavy 1d/20d package benchmarks under node --jitless (Hermes proxy)
-        run: |
-          node --jitless --import tsx scripts/perf/bench-suite.ts \
-            --fixtures "$RUNNER_TEMP/fixtures" \
-            --jitless true \
-            --label jitless-1d-20d \
-            --out "$RUNNER_TEMP/perf-out/bench-jitless-1d-20d.json"
+          (cd "$RUNNER_TEMP/before-wt" && npx tsx scripts/perf/bench-suite.ts --fixtures "$RUNNER_TEMP/fixtures" --mode baseline --label before-jit-a --out "$RUNNER_TEMP/perf-out/before-jit-1d-20d-a.json")
+          npx tsx scripts/perf/bench-suite.ts --fixtures "$RUNNER_TEMP/fixtures" --mode baseline --label after-jit-a --profile true --out "$RUNNER_TEMP/perf-out/after-jit-1d-20d-a.json" --profile-out "$RUNNER_TEMP/perf-out/cpu-profiles-1d-20d.json"
+          (cd "$RUNNER_TEMP/before-wt" && npx tsx scripts/perf/bench-suite.ts --fixtures "$RUNNER_TEMP/fixtures" --mode noise --label before-jit-b --out "$RUNNER_TEMP/perf-out/before-jit-1d-20d-b.json")
+          node scripts/perf/bootstrap-stats.mjs compare-suite --before "$RUNNER_TEMP/perf-out/before-jit-1d-20d-a.json" --after "$RUNNER_TEMP/perf-out/before-jit-1d-20d-b.json" --out "$RUNNER_TEMP/perf-out/noise-jit-1d-20d.json"
+          node scripts/perf/bootstrap-stats.mjs compare-suite --before "$RUNNER_TEMP/perf-out/before-jit-1d-20d-a.json" --after "$RUNNER_TEMP/perf-out/after-jit-1d-20d-a.json" --noise "$RUNNER_TEMP/perf-out/noise-jit-1d-20d.json" --out "$RUNNER_TEMP/perf-out/compare-jit-1d-20d.json"
+          git worktree remove --force "$RUNNER_TEMP/before-wt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: perf-packages-1d-20d
           path: ${{ runner.temp }}/perf-out
 
-  # 2b. Packages 365d benchmark (JIT + noise + CPU profile on 365-day DB)
+  # 2b. Packages 1d + 20d --jitless (Hermes proxy) on SAME VM (origin/master vs HEAD)
+  packages-bench-jitless:
+    name: Packages bench 1d/20d --jitless (same-VM BEFORE vs AFTER)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Prepare origin/master BEFORE worktree and fixtures
+        run: |
+          mkdir -p "$RUNNER_TEMP/perf-out"
+          git fetch origin master --depth=1
+          git worktree add "$RUNNER_TEMP/before-wt" origin/master
+          mkdir -p "$RUNNER_TEMP/before-wt/scripts/perf"
+          cp -r scripts/perf/* "$RUNNER_TEMP/before-wt/scripts/perf/"
+          (cd "$RUNNER_TEMP/before-wt" && npm ci --ignore-scripts)
+          npx tsx scripts/perf/seed-fixtures.ts --out-dir "$RUNNER_TEMP/fixtures" --days 1,20
+      - name: Same-VM BEFORE vs AFTER --jitless (Hermes proxy)
+        run: |
+          (cd "$RUNNER_TEMP/before-wt" && node --jitless --import tsx scripts/perf/bench-suite.ts --fixtures "$RUNNER_TEMP/fixtures" --jitless true --label before-jitless --out "$RUNNER_TEMP/perf-out/before-jitless-1d-20d.json")
+          node --jitless --import tsx scripts/perf/bench-suite.ts --fixtures "$RUNNER_TEMP/fixtures" --jitless true --label after-jitless --out "$RUNNER_TEMP/perf-out/after-jitless-1d-20d.json"
+          node scripts/perf/bootstrap-stats.mjs compare-suite --before "$RUNNER_TEMP/perf-out/before-jitless-1d-20d.json" --after "$RUNNER_TEMP/perf-out/after-jitless-1d-20d.json" --out "$RUNNER_TEMP/perf-out/compare-jitless-1d-20d.json"
+          git worktree remove --force "$RUNNER_TEMP/before-wt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-packages-jitless
+          path: ${{ runner.temp }}/perf-out
+
+  # 2c. Packages 365d benchmark on SAME VM (origin/master vs HEAD + CPU profile)
   packages-bench-365d:
-    name: Packages bench 365d (JIT + noise + profile)
+    name: Packages bench 365d (same-VM BEFORE vs AFTER + profile)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Generate fixed seeded 365d SQLite fixture
-        run: npx tsx scripts/perf/seed-fixtures.ts --out-dir "$RUNNER_TEMP/fixtures" --days 365
-      - name: Run 365d benchmark pass A (+ CPU profile)
+      - name: Prepare origin/master BEFORE worktree and 365d fixture
         run: |
           mkdir -p "$RUNNER_TEMP/perf-out"
-          npx tsx scripts/perf/bench-suite.ts \
-            --fixtures "$RUNNER_TEMP/fixtures" \
-            --only-365d true \
-            --mode baseline \
-            --label jit-365d-a \
-            --profile true \
-            --out "$RUNNER_TEMP/perf-out/bench-jit-365d-a.json" \
-            --profile-out "$RUNNER_TEMP/perf-out/cpu-profiles-365d.json"
-      - name: Run 365d benchmark pass B (noise band)
+          git fetch origin master --depth=1
+          git worktree add "$RUNNER_TEMP/before-wt" origin/master
+          mkdir -p "$RUNNER_TEMP/before-wt/scripts/perf"
+          cp -r scripts/perf/* "$RUNNER_TEMP/before-wt/scripts/perf/"
+          (cd "$RUNNER_TEMP/before-wt" && npm ci --ignore-scripts)
+          npx tsx scripts/perf/seed-fixtures.ts --out-dir "$RUNNER_TEMP/fixtures" --days 365
+      - name: Same-VM BEFORE vs AFTER 365d JIT benchmarks (+ CPU profile)
         run: |
-          npx tsx scripts/perf/bench-suite.ts \
-            --fixtures "$RUNNER_TEMP/fixtures" \
-            --only-365d true \
-            --mode noise \
-            --label jit-365d-b \
-            --out "$RUNNER_TEMP/perf-out/bench-jit-365d-b.json"
-          node scripts/perf/bootstrap-stats.mjs compare-suite \
-            --before "$RUNNER_TEMP/perf-out/bench-jit-365d-a.json" \
-            --after "$RUNNER_TEMP/perf-out/bench-jit-365d-b.json" \
-            --out "$RUNNER_TEMP/perf-out/noise-jit-365d.json"
+          (cd "$RUNNER_TEMP/before-wt" && npx tsx scripts/perf/bench-suite.ts --fixtures "$RUNNER_TEMP/fixtures" --only-365d true --mode baseline --label before-365d --out "$RUNNER_TEMP/perf-out/before-jit-365d.json")
+          npx tsx scripts/perf/bench-suite.ts --fixtures "$RUNNER_TEMP/fixtures" --only-365d true --mode baseline --label after-365d --profile true --out "$RUNNER_TEMP/perf-out/after-jit-365d.json" --profile-out "$RUNNER_TEMP/perf-out/cpu-profiles-365d.json"
+          node scripts/perf/bootstrap-stats.mjs compare-suite --before "$RUNNER_TEMP/perf-out/before-jit-365d.json" --after "$RUNNER_TEMP/perf-out/after-jit-365d.json" --out "$RUNNER_TEMP/perf-out/compare-jit-365d.json"
+          git worktree remove --force "$RUNNER_TEMP/before-wt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -272,12 +283,19 @@ jobs:
               json.dump({"apkBytes": size, "nativeLibs": dict(abis), "topEntries": top}, f, indent=2)
           print(f"APK size: {size / 1e6:.2f} MB")
           PY
+      - name: Download frozen BEFORE release APK from run 50415721153
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/before-apk"
+          gh run download 50415721153 -n perf-android-apk -D "$RUNNER_TEMP/before-apk"
+          ls -lh "$RUNNER_TEMP/before-apk/OpenHoop-perf-x86_64.apk"
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run BEFORE-vs-BEFORE Android emulator flows on KVM
+      - name: Run BEFORE-vs-AFTER A-B-B-A Android emulator flows on KVM
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -289,7 +307,7 @@ jobs:
             adb wait-for-device && adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
             adb shell getprop ro.product.model > "$RUNNER_TEMP/perf-android/device-info.txt"
             adb shell getprop ro.build.version.release >> "$RUNNER_TEMP/perf-android/device-info.txt"
-            node apps/mobile/scripts/perf/abba-bench.mjs --apk-a "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk" --apk-b "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk" --label-a BEFORE-A --label-b BEFORE-B --runs 6 --warmup 1 --flows cold,resume,tab-switches,scroll-today,open-heart-rate,open-sleep-ranges,open-training-trends,open-looking-back,live-workout-20s,idle-today-20s --out-dir "$RUNNER_TEMP/perf-android/abba"
+            node apps/mobile/scripts/perf/abba-bench.mjs --apk-a "$RUNNER_TEMP/before-apk/OpenHoop-perf-x86_64.apk" --apk-b "$RUNNER_TEMP/perf-apk/OpenHoop-perf-x86_64.apk" --label-a BEFORE --label-b AFTER --runs 6 --warmup 1 --flows cold,resume,tab-switches,scroll-today,open-heart-rate,open-sleep-ranges,open-training-trends,open-looking-back,live-workout-20s,idle-today-20s --out-dir "$RUNNER_TEMP/perf-android/abba"
             adb exec-out screencap -p > "$RUNNER_TEMP/perf-android/today-after.png" || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
