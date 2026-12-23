@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { singleParam } from '@/data/dailyDerived';
 import { useAppData } from '@/data/context';
-import { bestSet, exerciseHistory, lowerConfidenceOneRm, exerciseRecords, exercisesUsed, workingSets } from '@/data/strength';
+import { ONE_RM_RANGE, bestSet, exerciseHistory, lowerConfidenceOneRm, exerciseRecords, exercisesUsed, workingSets, type SetEffort } from '@/data/strength';
 import { useT } from '@/i18n/useT';
 import { weightIn } from '@/lib/units';
 import { StatRow, StatTile } from '@/ui/activity/parts';
@@ -82,6 +82,11 @@ export default function StrengthExerciseScreen() {
     if (head !== undefined && sets.every((set) => set.reps === head.reps && set.weightKg === head.weightKg)) return labels.setSummary(sets.length, head.reps, head.weightKg);
     return sets.map((set) => (set.weightKg > 0 ? t('strength.exercise.setLine', { reps: set.reps, weight: labels.weightText(set.weightKg) }) : t('strength.exercise.setLineBody', { reps: set.reps }))).join(' · ');
   };
+
+  const effortText = (effort: SetEffort): string =>
+    effort.kind === 'left'
+      ? t('strength.oneRm.effort.left', { count: labels.num(effort.repsLeft, Number.isInteger(effort.repsLeft) ? 0 : 1), value: labels.weightText(Math.round(effort.kg * 10) / 10) })
+      : t(`strength.oneRm.effort.${effort.kind}`);
 
   const hero =
     best === null ? null : (
@@ -182,8 +187,19 @@ export default function StrengthExerciseScreen() {
             <AppText variant="value" numeric testID="exercise-rm-value">
               {labels.weightText(Math.round(history.bestOneRepMax.kg * 10) / 10)}
             </AppText>
+            <AppText variant="label" muted numeric testID="exercise-rm-range">
+              {t('strength.oneRm.range', {
+                percent: Math.round(ONE_RM_RANGE * 100),
+                low: labels.kg(history.bestOneRepMax.kg * (1 - ONE_RM_RANGE)),
+                high: labels.kg(history.bestOneRepMax.kg * (1 + ONE_RM_RANGE)),
+                unit: labels.unit,
+              })}
+            </AppText>
             <AppText variant="caption" muted numeric>
               {labels.day(history.bestOneRepMax.day)}
+            </AppText>
+            <AppText variant="caption" muted numeric testID="exercise-rm-left">
+              {effortText(history.bestOneRepMax.effort)}
             </AppText>
             {lowerConfidenceOneRm(info.key) ? (
               <AppText variant="caption" muted testID="exercise-rm-lower">

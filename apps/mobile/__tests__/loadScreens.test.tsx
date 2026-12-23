@@ -167,6 +167,14 @@ describe('Load screen', () => {
     expect(ring.getByText('of 100, live')).toBeTruthy();
   });
 
+  it('says Load rests on an age estimate until a maximum heart rate is entered', async () => {
+    await render(withAppData(<LoadScreen />, 'en', { profile: { birthYear: 1990, maxHeartRate: null }, observedMaxHr: null }));
+    expect(screen.getByTestId('load-level')).toHaveTextContent(/Cardio load only.*maximum heart rate worked out from your age \(183 bpm\)/);
+    await render(withAppData(<LoadScreen />, 'en', { profile: { birthYear: 1990, maxHeartRate: 191 } }));
+    expect(screen.getByTestId('load-level')).toHaveTextContent(/Cardio load only/);
+    expect(screen.getByTestId('load-level')).not.toHaveTextContent(/worked out from your age/);
+  });
+
   it('keeps zones, heart rate, steps, calories, history and links', async () => {
     await render(withAppData(<LoadScreen />, 'en', { userData: { ...defaultUserData(), stepsGoal: 8000 } }));
     for (const zone of [1, 2, 3, 4, 5]) expect(screen.getByTestId(`load-zone-${zone}`)).toBeTruthy();

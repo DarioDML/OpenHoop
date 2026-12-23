@@ -188,7 +188,7 @@
   "profile.level.toNext.other": "{points} points to level {next}",
   "profile.level.top": "Top level reached",
   "profile.bodyAge.title": "Body age",
-  "profile.bodyAge.same": "Same as your age",
+  "profile.bodyAge.same": "About your age",
   "profile.bodyAge.younger": "{years} younger",
   "profile.bodyAge.older": "{years} older",
   "profile.bodyAge.missing.noAge": "Add your birth date",

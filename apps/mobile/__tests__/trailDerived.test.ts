@@ -34,27 +34,21 @@ function history(count: number, stepsAt: (ago: number) => number, endAgo = 1): D
 const request = (days: readonly DayRecord[], profile: Profile = PROFILE) => ({ days, profile, sessions: [], activities: [], today });
 
 describe('direction of the body age', () => {
-  it('reads younger, steady or older from a change of 0.3 years', () => {
+  it('reads younger, steady or older from a change of 2 years', () => {
     expect(trailDirection(TRAIL_STEADY_YEARS)).toBe('younger');
-    expect(trailDirection(0.29)).toBe('steady');
-    expect(trailDirection(-0.29)).toBe('steady');
+    expect(trailDirection(1.9)).toBe('steady');
+    expect(trailDirection(-1.9)).toBe('steady');
     expect(trailDirection(-TRAIL_STEADY_YEARS)).toBe('older');
   });
 
   it('decides on the change as it is shown, rounded to one decimal', () => {
-    expect(trailMove(2.0, 2.25)).toBe(0.3);
-    expect(trailDirection(trailMove(2.0, 2.25))).toBe('younger');
-    expect(trailMove(2.0, 2.27)).toBe(0.3);
-    expect(trailDirection(trailMove(2.0, 2.27))).toBe('younger');
-    expect(trailMove(2.0, 2.34)).toBe(0.3);
-    expect(trailDirection(trailMove(2.0, 2.34))).toBe('younger');
-    expect(2.3 - 2.0).toBeLessThan(0.3);
-    expect(trailMove(2.0, 2.3)).toBe(0.3);
-    expect(trailDirection(trailMove(2.0, 2.3))).toBe('younger');
-    expect(trailMove(2.25, 2.0)).toBe(-0.3);
-    expect(trailDirection(trailMove(2.27, 2.0))).toBe('older');
-    expect(trailMove(2.0, 2.24)).toBe(0.2);
-    expect(trailDirection(trailMove(2.0, 2.24))).toBe('steady');
+    expect(trailMove(1.0, 2.96)).toBe(2);
+    expect(trailDirection(trailMove(1.0, 2.96))).toBe('younger');
+    expect(trailDirection(trailMove(2.96, 1.0))).toBe('older');
+    expect(3.1 - 1.1).toBeCloseTo(2, 9);
+    expect(trailDirection(trailMove(1.1, 3.1))).toBe('younger');
+    expect(trailMove(1.0, 2.94)).toBe(1.9);
+    expect(trailDirection(trailMove(1.0, 2.94))).toBe('steady');
   });
 
   it('heads younger when the steps of the last weeks are higher than twelve weeks ago', () => {

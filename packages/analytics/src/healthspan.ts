@@ -6,9 +6,10 @@
  * HRrest - the Heart Rate Ratio Method." Eur J Appl Physiol 2004;91(1):111-115.
  *   VO2max (mL/kg/min) ≈ 15.3 × HRmax / HRrest
  * The factor came from 10 of 46 well-trained men aged 21-51 and was tested on the other 36: SEE 2.7 mL/kg/min with
- * measured HRmax, 4.7 with age-predicted HRmax. Other groups await direct validation, so the shown error is at least
- * 5 mL/kg/min, the SEE of the non-exercise model of Nes et al. 2011 (5.70 men, 5.14 women); resting-based estimates
- * read about 2 mL/kg/min high on average (Molina-Garcia et al. 2022).
+ * measured HRmax, 4.7 with age-predicted HRmax. In other groups the formula misses by more: a standard error of 18 % in
+ * men and 19 % in women (Loe et al. 2016) and a standard deviation of 7.2 mL/kg/min in recreational players (Castagna
+ * et al. 2022). The shown range of 10 mL/kg/min holds about three in four people at that spread. Resting-based
+ * estimates read about 2 mL/kg/min high on average (Molina-Garcia et al. 2022).
  *
  * Uth et al. took HRrest awake, lying in bed in the morning: the lowest one-minute average of five minutes. A heart rate
  * measured asleep is lower and would read several mL/kg/min high, so HRrest is the lowest five-minute mean while awake
@@ -29,8 +30,7 @@
  */
 
 export const UTH_FACTOR = 15.3;
-export const UTH_SEE_ML_KG_MIN = { setting: 2.7, age: 4.7 } as const;
-export const VO2_MIN_SEE_ML_KG_MIN = 5;
+export const VO2_RANGE_ML_KG_MIN = 10;
 export const VO2_WINDOW_DAYS = 14;
 export const VO2_MIN_DAYS = 5;
 export const ADULT_AGE_RANGE = { min: 18, max: 100 } as const;
@@ -51,7 +51,7 @@ export interface Vo2Inputs {
 
 export interface Vo2Estimate {
   vo2max: number;
-  seeMlKgMin: number;
+  rangeMlKgMin: number;
   inputs: Vo2Inputs;
 }
 
@@ -132,7 +132,7 @@ export function estimateVo2max(request: Vo2Request): Vo2Result {
   if (!inRange(vo2max, VO2_PLAUSIBLE_RANGE)) return { ok: false, reason: 'out-of-range', days: days.length };
   return {
     ok: true,
-    value: { vo2max, seeMlKgMin: Math.max(VO2_MIN_SEE_ML_KG_MIN, maxHrSource === 'observed' ? 0 : UTH_SEE_ML_KG_MIN[maxHrSource]), inputs: { restingHr, days: days.length, maxHr, maxHrSource, ageYears } },
+    value: { vo2max, rangeMlKgMin: VO2_RANGE_ML_KG_MIN, inputs: { restingHr, days: days.length, maxHr, maxHrSource, ageYears } },
   };
 }
 

@@ -241,7 +241,7 @@ export const CATALOGUE: readonly CatalogueItem[] = [
     read: (days, _weightKg, profile, extra) => {
       if (extra === undefined) return { kind: 'none' };
       const headline = currentBodyAge({ days, profile, sessions: extra.sessions, activities: extra.activities, today: extra.today, labResults: extra.labResults });
-      if (headline.kind === 'age') return { kind: 'number', value: headline.age, decimals: 1, unitKey: 'health.bodyAge.years', noteKey: `health.bodyAge.sourceShort.${headline.source}` };
+      if (headline.kind === 'age') return { kind: 'number', value: headline.age, decimals: 0, unitKey: 'health.bodyAge.years', noteKey: `health.bodyAge.sourceShort.${headline.source}` };
       return { kind: 'none', reasonKey: `health.bodyAge.none.${headline.reason}` };
     },
   },

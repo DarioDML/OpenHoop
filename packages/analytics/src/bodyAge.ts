@@ -59,19 +59,19 @@ export function fitnessAgeAt(vo2max: number, sex: NormSex): FitnessAgePoint | nu
 export interface FitnessAge {
   sex: NormSex;
   vo2max: number;
-  seeMlKgMin: number;
+  rangeMlKgMin: number;
   point: FitnessAgePoint;
   younger: FitnessAgePoint;
   older: FitnessAgePoint;
 }
 
-export function fitnessAge(vo2max: number, seeMlKgMin: number, sex: NormSex): FitnessAge | null {
-  if (!Number.isFinite(seeMlKgMin) || seeMlKgMin < 0) return null;
+export function fitnessAge(vo2max: number, rangeMlKgMin: number, sex: NormSex): FitnessAge | null {
+  if (!Number.isFinite(rangeMlKgMin) || rangeMlKgMin < 0) return null;
   const point = fitnessAgeAt(vo2max, sex);
-  const younger = fitnessAgeAt(vo2max + seeMlKgMin, sex);
-  const older = fitnessAgeAt(vo2max - seeMlKgMin, sex);
+  const younger = fitnessAgeAt(vo2max + rangeMlKgMin, sex);
+  const older = fitnessAgeAt(vo2max - rangeMlKgMin, sex);
   if (point === null || younger === null || older === null) return null;
-  return { sex, vo2max, seeMlKgMin, point, younger, older };
+  return { sex, vo2max, rangeMlKgMin, point, younger, older };
 }
 
 export const PHENO_AGE = {

@@ -130,7 +130,7 @@ export default function Vo2maxScreen() {
                 <AppText variant="lead" testID="vo2-class">
                   {classLine(t, level, view.norm.norm)}
                   <AppText variant="lead" muted>
-                    {` · ${t('health.vo2max.estimateSee', { see: fmt(view.result.value.seeMlKgMin, 1) })}`}
+                    {` · ${t('health.vo2max.estimateRange', { range: fmt(view.result.value.rangeMlKgMin) })}`}
                   </AppText>
                 </AppText>
               ) : (
@@ -207,7 +207,7 @@ export default function Vo2maxScreen() {
       {view.result.ok ? (
         <>
           <AppText variant="label" muted testID="vo2-error">
-            {t('health.vo2max.error', { see: fmt(view.result.value.seeMlKgMin, 1) })}
+            {t('health.vo2max.error', { range: fmt(view.result.value.rangeMlKgMin) })}
           </AppText>
           {view.day !== null ? (
             <AppText variant="caption" muted>

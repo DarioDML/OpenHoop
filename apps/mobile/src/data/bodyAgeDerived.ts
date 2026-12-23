@@ -26,7 +26,7 @@ export function latestFitnessAge(days: readonly DayRecord[], profile: Profile, s
   if (!result.ok) return { ...base, fitness: null, reason: null };
   if (sex === null) return { ...base, fitness: null, reason: 'no-sex' };
   if (sex === 'other') return { ...base, fitness: null, reason: 'other-sex' };
-  const fitness = fitnessAge(result.value.vo2max, result.value.seeMlKgMin, sex);
+  const fitness = fitnessAge(result.value.vo2max, result.value.rangeMlKgMin, sex);
   return { ...base, fitness, reason: fitness === null ? 'out-of-range' : null };
 }
 
@@ -151,6 +151,18 @@ export function currentBodyAge(request: ExposureRequest & { labResults: readonly
 export function yearsDifference(headline: BodyAgeHeadline): number | null {
   if (headline.kind !== 'age' || headline.ownAge === null) return null;
   return headline.ownAge - headline.age;
+}
+
+export const BODY_AGE_RANGE_YEARS = { effective: 4, pheno: 5 } as const satisfies Record<BodyAgeSource, number>;
+export const BODY_AGE_SAME_YEARS = 3;
+
+export type AgeGap = { kind: 'same' } | { kind: 'younger' | 'older'; years: number };
+
+export function ageGap(headline: BodyAgeHeadline): AgeGap | null {
+  const diff = yearsDifference(headline);
+  if (diff === null) return null;
+  if (Math.abs(diff) < BODY_AGE_SAME_YEARS) return { kind: 'same' };
+  return { kind: diff > 0 ? 'younger' : 'older', years: Math.round(Math.abs(diff)) };
 }
 
 export interface PhenoPoint {

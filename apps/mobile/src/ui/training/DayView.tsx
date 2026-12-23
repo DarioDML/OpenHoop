@@ -11,6 +11,7 @@ import { sliceEndingAt } from '@/data/dailyDerived';
 import { addDays, weekStart } from '@/data/derived';
 import type { HeartRateStat } from '@/data/detailSheet';
 import { activeMinutesOf } from '@/data/healthspanDerived';
+import { zoneReference } from '@/data/profile';
 import { entryOnDay, isHeartRateAside } from '@/data/setAside';
 import { durationS, finishedSessions } from '@/data/strength';
 import { termName } from '@/data/terms';
@@ -108,13 +109,15 @@ function weekActiveMinutes(days: readonly DayRecord[], day: string): number | nu
 }
 
 export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boolean }): ReactElement {
-  const { days, userData, activities, healthConnect, strength, setAside } = useAppData();
+  const { days, userData, activities, healthConnect, strength, setAside, profile, observedMaxHr, algoChoices } = useAppData();
   const { t, language } = useT();
   const { colors } = useTheme();
   const { day, index } = today;
   const hides = useHidden();
   const loadHidden = hides('load');
   const pastDay = isLatest ? null : day.day;
+  const reference = zoneReference(days, profile, day.start, observedMaxHr, algoChoices);
+  const ageMax = reference.maxSource === 'age' ? Math.round(reference.max) : null;
   const recent = sliceEndingAt(days, 14, index);
   const zoneTotal = displayedZones(day.zoneSeconds).reduce((a, b) => a + b, 0);
   const steps = stepsForDay(day, healthConnect.state.steps);
@@ -276,7 +279,7 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
         <ListRow title={t('loadx.link.plan')} href="/week?range=week" icon={{ icon: 'target', color: colors.accent, background: colors.accentSoft }} testID="training-plan" />
       </ListGroup>
 
-      <LevelNote level={PARITY.load} text={t('loadScreen.levelNote')} target={{ term: 'load', index, shown: null }} title={t('made.row.named', { name: termName('load', t) })} testID="load-level" />
+      <LevelNote level={PARITY.load} text={ageMax === null ? t('loadScreen.levelNote') : `${t('loadScreen.levelNote')} ${t('loadScreen.maxFromAge', { max: ageMax })}`} target={{ term: 'load', index, shown: null }} title={t('made.row.named', { name: termName('load', t) })} testID="load-level" />
     </>
   );
 }

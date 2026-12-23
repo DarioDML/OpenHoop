@@ -289,6 +289,7 @@
   "loadScreen.steps.noGoal": "Geen doel ingesteld",
   "loadScreen.calories.caption": "kcal · actief + in rust",
   "loadScreen.levelNote": "Alleen cardiobelasting. Belasting telt hartslagminuten, dus krachttraining komt laag uit. Het is een eigen methode op een schaal van 0 tot 100, niet vergelijkbaar met andere apps.",
+  "loadScreen.maxFromAge": "Belasting en zones steunen op een maximale hartslag die uit je leeftijd is berekend ({max} bpm). Bij veel mensen zit die er 10 slagen naast, en dat verschuift de belasting van een zware sessie met ongeveer 9 punten. Een maximum dat je in je profiel invult, komt ervoor in de plaats.",
   "loadBuzz.when": "Controleert na elke synchronisatie en tijdens een live activiteit. De band moet verbonden zijn.",
   "loadBuzz.lastSync": "Laatste synchronisatie {time}.",
   "loadBuzz.notSynced": "Je band heeft nog niet gesynchroniseerd, dus er is nog niets gecontroleerd.",

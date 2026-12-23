@@ -114,7 +114,7 @@ function Headline({ view, text }: { view: TrailView; text: TrailText }) {
   switch (view.state) {
     case 'ready': {
       number = { value: formatNumber(Math.abs(view.moved), 1, language), unit: t('health.bodyAge.years') };
-      const lead = t(`health.bodyAge.trail.lead.${view.direction}`, { weeks: view.spanWeeks, steady: formatNumber(TRAIL_STEADY_YEARS, 1, language) });
+      const lead = t(`health.bodyAge.trail.lead.${view.direction}`, { weeks: view.spanWeeks, steady: formatNumber(TRAIL_STEADY_YEARS, 0, language) });
       sub = `${lead} ${wasText(view.then.younger, view.now.younger, text)}`;
       break;
     }

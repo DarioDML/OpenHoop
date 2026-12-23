@@ -102,6 +102,15 @@ The dataset itself is not in this repository. Derived from it:
 
 - The count of false sets during real walking and housework in `docs/evidence.md`.
 
+## RELAX: six weeks of wearable and self-reported stress
+
+Source: Halmich C, Jung O, Schmoigl-Tonis M, Schranz C, Kremser W, Kunas B, Laireiter A-R. "A six-week longitudinal dataset of wearable and self-reported stress measurements in working adults". Zenodo, 2026. https://doi.org/10.5281/zenodo.18693288
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+The dataset itself is not in this repository. Derived from it:
+
+- The comparison of the stress score with how tense people said they were, in `docs/metrics/stress.md`.
+
 ## Runtime npm dependencies of the packages and the CLI
 
 The licences below are as stated in each package's own `package.json` in `node_modules`.

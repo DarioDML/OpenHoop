@@ -346,10 +346,11 @@ describe('contributor and hub wording', () => {
   });
 
   it('keeps the hub body age caption to one short line', () => {
-    expect(bodyAgeCaption({ kind: 'age', source: 'pheno', age: 40, ownAge: 43.2, day: null }, { t, language: 'en' })).toBe('Labs · 3.2 yrs younger');
-    expect(bodyAgeCaption({ kind: 'age', source: 'effective', age: 40, ownAge: 38.9, day: null }, { t, language: 'en' })).toBe('4 weeks · 1.1 yrs older');
-    expect(bodyAgeCaption({ kind: 'age', source: 'effective', age: 40, ownAge: null, day: null }, { t, language: 'en' })).toBe('Last 4 weeks');
-    expect(bodyAgeCaption({ kind: 'none', reason: 'too-few' }, { t, language: 'en' })).toBe('Needs a week of data');
+    expect(bodyAgeCaption({ kind: 'age', source: 'pheno', age: 40, ownAge: 43.2, day: null }, t)).toBe('Labs · 3 yrs younger');
+    expect(bodyAgeCaption({ kind: 'age', source: 'effective', age: 40, ownAge: 36.4, day: null }, t)).toBe('4 weeks · 4 yrs older');
+    expect(bodyAgeCaption({ kind: 'age', source: 'effective', age: 40, ownAge: 37.1, day: null }, t)).toBe('4 weeks · about your age');
+    expect(bodyAgeCaption({ kind: 'age', source: 'effective', age: 40, ownAge: null, day: null }, t)).toBe('Last 4 weeks');
+    expect(bodyAgeCaption({ kind: 'none', reason: 'too-few' }, t)).toBe('Needs a week of data');
   });
 
   it('picks the custom-zone wording for zone contributors', () => {

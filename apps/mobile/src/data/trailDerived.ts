@@ -6,7 +6,7 @@ import { exposureWindow, isFullDay, latestEffectiveAge, type ExposureRequest } f
 export const TRAIL_WEEKS = 12;
 export const TRAIL_MIN_WEEKS = 6;
 export const TRAIL_MIN_WORN_DAYS = 14;
-export const TRAIL_STEADY_YEARS = 0.3;
+export const TRAIL_STEADY_YEARS = 2;
 export const TRAIL_PAUSED_WEEKS = 2;
 export const TRAIL_MOVERS = 3;
 

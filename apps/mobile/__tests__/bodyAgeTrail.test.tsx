@@ -116,7 +116,7 @@ describe('Trail card', () => {
   it('holds steady and says what counts as steady', async () => {
     await show(STEADY);
     expect(screen.getByTestId('body-age-trail-word')).toHaveTextContent('Holding steady');
-    expect(screen.getByTestId('body-age-trail-sub')).toHaveTextContent(/Less than 0\.3 years either way counts as steady/);
+    expect(screen.getByTestId('body-age-trail-sub')).toHaveTextContent(/Less than 2 years either way counts as steady/);
     expect(screen.getByTestId('body-age-trail-pill-text')).toHaveTextContent(`Holding steady · ${spanOf(STEADY)} weeks`);
   });
 
@@ -202,7 +202,7 @@ describe('Trail explanation', () => {
     await fireEvent.press(screen.getByTestId('body-age-trail-info'));
     const sheet = screen.getByTestId('trail-sheet');
     for (const word of ['Heading younger', 'Holding steady', 'Heading older']) expect(within(sheet).getByText(word)).toBeTruthy();
-    expect(within(sheet).getByText('From the first counted week to now it moved 0.3 years or more to the younger side.')).toBeTruthy();
+    expect(within(sheet).getByText('From the first counted week to now it moved 2 years or more to the younger side.')).toBeTruthy();
     expect(within(sheet).getByTestId('trail-sheet-habit-activity')).toBeTruthy();
     expect(within(sheet).getByTestId('trail-sheet-together')).toHaveTextContent(/a birthday never moves the trail/);
     expect(within(sheet).getByText(/at least 14 of the 28 days before it and a body age could be worked out\. The direction needs 6 counted weeks out of the last 12\./)).toBeTruthy();
@@ -253,7 +253,7 @@ describe('Between blood tests', () => {
     await show([], PROFILE, [...panel('2025-09-15'), ...panel('2026-09-15', 100)]);
     expect(screen.getByTestId('body-age-trail-blood')).toHaveTextContent(/^Between blood tests.*Blood-test age rose \d\.\d years while 1\.0 years passed, 2025-09-15 to 2026-09-15\./);
     await fireEvent.press(screen.getByTestId('body-age-trail-blood'));
-    expect(screen.getByTestId('blood-sheet-result')).toHaveTextContent(/^Between your complete panels of 2025-09-15 and 2026-09-15, your blood-test age rose \d\.\d years while 1\.0 years passed\. It rose .*the calendar\.$/);
+    expect(screen.getByTestId('blood-sheet-result')).toHaveTextContent(/^Between your complete panels of 2025-09-15 and 2026-09-15, your blood-test age rose \d\.\d years while 1\.0 years passed\. The gap with the calendar is less than 5 years\. Two tests can differ that much without a real change\.$/);
     expect(screen.getByTestId('blood-sheet-calendar')).toHaveTextContent(/\+1\.0/);
     await fireEvent.press(screen.getByTestId('blood-sheet-panels'));
     expect(mockPush).toHaveBeenCalledWith('/health/labs');

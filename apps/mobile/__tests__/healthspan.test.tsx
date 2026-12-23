@@ -161,20 +161,20 @@ describe('VO2 max screen', () => {
     if (!view.result.ok) throw new Error('fixture should give an estimate');
     await render(withAppData(<Vo2maxScreen />, 'en', { profile: PROFILE, userData: MAN }));
     expect(screen.getByText(`${Math.round(view.result.value.vo2max)} mL/kg/min`)).toBeTruthy();
-    expect(screen.getByText('Typical error for most people: ±5.0 mL/kg/min or more.')).toBeTruthy();
+    expect(screen.getByText('About 3 in 4 people tested in a lab would be within ±10 mL/kg/min of this.')).toBeTruthy();
     expect(screen.getByText('Men 30 to 39: 49.1 ± 7.5 mL/kg/min (324 people)')).toBeTruthy();
     expect(screen.getByTestId('vo2-norm-position')).toBeTruthy();
     expect(screen.getByText('Predicted from age 36: 208 − 0.7 × age')).toBeTruthy();
     expect(screen.getByText(/came from 10 of 46 well-trained men/)).toBeTruthy();
     expect(screen.getByTestId('vo2-method-level')).toBeTruthy();
-    expect(screen.getByTestId('vo2-method-basis')).toHaveTextContent('Based on: Uth 2004; Tanaka 2001; Nes 2011; Molina-Garcia 2022');
+    expect(screen.getByTestId('vo2-method-basis')).toHaveTextContent('Based on: Uth 2004; Tanaka 2001; Loe 2016; Castagna 2022; Molina-Garcia 2022');
     expect(screen.getByTestId('vo2-chart')).toBeTruthy();
   });
 
   it('uses the maximum from the profile and says why there is no comparison', async () => {
     await render(withAppData(<Vo2maxScreen />, 'nl', { profile: { birthYear: null, maxHeartRate: 190 }, userData: MAN }));
     expect(screen.getByText('Uit je profiel')).toBeTruthy();
-    expect(screen.getByText('Gebruikelijke fout voor de meeste mensen: ±5,0 ml/kg/min of meer.')).toBeTruthy();
+    expect(screen.getByText('Bij ongeveer 3 op de 4 mensen ligt een labotest binnen ±10 ml/kg/min hiervan.')).toBeTruthy();
     expect(screen.getByTestId('vo2-norm-reason')).toBeTruthy();
   });
 
@@ -338,7 +338,7 @@ describe('VO2 max fitness level', () => {
     const level = fitnessLevel(view.result.value.vo2max, view.norm.norm).level;
     const name = level.charAt(0).toUpperCase() + level.slice(1);
     await render(withAppData(<Vo2maxScreen />, 'en', { profile: PROFILE, userData: MAN }));
-    expect(screen.getByTestId('vo2-class')).toHaveTextContent(new RegExp(`^${name} for men aged 30–39 · estimate ±\\d\\.\\d$`));
+    expect(screen.getByTestId('vo2-class')).toHaveTextContent(new RegExp(`^${name} for men aged 30–39 · estimate ±10$`));
     expect(screen.getByTestId(`vo2-scale-${level}-current`)).toBeTruthy();
     expect(screen.getByText(/split that group into fifths/)).toBeTruthy();
   });

@@ -33,7 +33,7 @@ function Rule({ text }: { text: string }) {
 function TrailBody({ view, text }: { view: TrailView; text: TrailText }) {
   const { t, language } = text;
   const { colors } = useTheme();
-  const steady = formatNumber(TRAIL_STEADY_YEARS, 1, language);
+  const steady = formatNumber(TRAIL_STEADY_YEARS, 0, language);
   const thenWeek = view.state === 'ready' ? view.weeks.find((w) => w.day === view.then.day) : undefined;
   const nowWeek = view.state === 'ready' ? view.weeks.find((w) => w.day === view.now.day) : undefined;
   const habits = thenWeek === undefined || nowWeek === undefined ? [] : trailChanges(thenWeek, nowWeek);
