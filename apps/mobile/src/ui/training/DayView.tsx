@@ -19,7 +19,7 @@ import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatNumber, formatShortDay } from '@/lib/format';
 import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoad, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { CaloriesTile } from '@/ui/activity/CaloriesCard';
-import { entryHref, UndoBar } from '@/ui/activity/entries';
+import { entryHref } from '@/ui/activity/entries';
 import { StatRow, StatTile } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { BarChart } from '@/ui/BarChart';
@@ -144,7 +144,6 @@ export function DayBody({ today, isLatest }: { today: LoadToday; isLatest: boole
       {loadHidden ? <HiddenScoreCard metric="load" /> : null}
       {loadHidden || hides('readiness') ? null : <ReadyCard today={today} />}
 
-      <UndoBar />
       <View style={{ gap: spacing.sm }}>
         <GuideTarget id={['training.activities', 'training.workouts']}>
           <CapHeader title={t('loadScreen.activities')} />

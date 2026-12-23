@@ -64,7 +64,6 @@ export default function BodyCompositionScreen() {
   const [invalid, setInvalid] = useState<BodyField[]>([]);
   const [saving, setSaving] = useState(false);
   const [range, setRange] = useState<string>('90');
-  const [confirmId, setConfirmId] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [goalOpen, setGoalOpen] = useState(false);
   const [goalText, setGoalText] = useState('');
@@ -123,7 +122,6 @@ export default function BodyCompositionScreen() {
     const shownWeight = units === 'metric' ? entry.weightKg.toString() : plain(weightIn(entry.weightKg, units));
     setEditBase({ text: shownWeight, kg: entry.weightKg });
     setEditingId(entry.id);
-    setConfirmId(null);
     setInvalid([]);
     setDraft({
       day: entry.day,
@@ -133,7 +131,6 @@ export default function BodyCompositionScreen() {
   };
 
   const remove = async (id: number): Promise<void> => {
-    setConfirmId(null);
     if (await removeBodyMeasurement(id)) {
       if (editingId === id) reset();
     }
@@ -378,17 +375,8 @@ export default function BodyCompositionScreen() {
                 ) : null}
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: spacing.sm }}>
-                {confirmId === entry.id ? (
-                  <>
-                    <Button label={t('health.bodyComposition.action.confirmDelete')} variant="danger" onPress={() => void remove(entry.id)} testID={`body-confirm-${entry.id}`} />
-                    <Button label={t('health.bodyComposition.action.keep')} variant="tertiary" onPress={() => setConfirmId(null)} testID={`body-keep-${entry.id}`} />
-                  </>
-                ) : (
-                  <>
-                    <Button label={t('health.bodyComposition.action.edit')} variant="tertiary" onPress={() => startEdit(entry)} testID={`body-edit-${entry.id}`} />
-                    <Button label={t('health.bodyComposition.action.delete')} variant="tertiary" onPress={() => setConfirmId(entry.id)} testID={`body-delete-${entry.id}`} />
-                  </>
-                )}
+                <Button label={t('health.bodyComposition.action.edit')} variant="tertiary" onPress={() => startEdit(entry)} testID={`body-edit-${entry.id}`} />
+                <Button label={t('health.bodyComposition.action.delete')} variant="tertiary" onPress={() => void remove(entry.id)} testID={`body-delete-${entry.id}`} />
               </View>
             </Card>
           ))

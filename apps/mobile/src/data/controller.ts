@@ -13,7 +13,6 @@ import {
   addStrengthSessionExercise,
   deleteCustomExercise,
   deleteStrengthSession,
-  deleteStrengthSet,
   deleteStrengthTemplate,
   emptyStrengthData,
   finishStrengthSession,
@@ -23,8 +22,6 @@ import {
   removeStrengthSessionExercise,
   saveStrengthTemplate,
   startStrengthSession,
-  deleteBodyMeasurement,
-  deleteJournalNote,
   deleteDataBefore,
   exportJsonParts,
   pruneRawBefore,
@@ -32,7 +29,6 @@ import {
   storageStats as readStorageStats,
   wipeAllData,
   type StorageStats,
-  deleteLabResult,
   deleteCuffReading,
   insertCuffReading,
   listCuffReadings,
@@ -63,8 +59,6 @@ import {
   listVendorData,
   clearPregnancy,
   deleteAllCycleData,
-  deletePeriod,
-  deleteSymptom,
   emptyCycleData,
   insertPeriod,
   importSamples,
@@ -172,6 +166,7 @@ import {
 } from '@openhoop/core';
 import { RawStreamError, afterSignals, computeEcgMovement, computeSessionMotion, insertSignals, listSetMotion, liveRepCount, reanalyseStaleMotion, selectWrist, setStrengthSetPhase, updateStrengthSet } from '@openhoop/core';
 import type { SetPatch, UpNext } from '@openhoop/core';
+import { removeRow, restoreRow, type RemovedRow, type UndoableTable } from '@openhoop/core';
 import { AUTO_SETS_KEY, HIGH_RATE_MOTION_KEY, detectSetsFor, logSetFor, saveAutoSets, type AutoSetsContext } from './autoSetsFlow';
 import { trackHeartRateBroadcast, type HeartRateBroadcast, type SetPhase } from '@openhoop/core';
 import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausibleActivities, plausibleDay, unhandledSetAside } from '@openhoop/core';
@@ -190,7 +185,7 @@ import { Directory } from 'expo-file-system';
 import { getLocales } from 'expo-localization';
 import { AppState, Platform } from 'react-native';
 
-import { dayEntries, DELETE_UNDO_MS, detectedMergeInput, mergeTargetStart, type MergeTarget } from './activities';
+import { dayEntries, detectedMergeInput, mergeTargetStart, type MergeTarget } from './activities';
 import { BleManagerTransport } from '@/ble/bleManagerTransport';
 import { describePacket, loggedTransport, packetLog } from '@/ble/packetLog';
 import { BleError } from '@/ble/errors';
@@ -204,7 +199,7 @@ import {
   type HcDataType,
   type HcImportedExercise,
 } from '@/lib/healthConnectMapping';
-import { digestFacts, goalFacts, localDay, reconcile, shownGoalFacts, stepsGoalFacts, syncFailedAlert, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
+import { digestFacts, goalFacts, localDay, reconcile, shownGoalFacts, stepsGoalFacts, syncFailedAlert, trimInbox, updateAlert, windDownAlert, type Alert, type InboxEntry } from '@/lib/notificationPlan';
 import { isIos } from '@/lib/platform';
 import { setThemePreference } from '@/lib/themePreference';
 import { alertActions, alertText } from '@/lib/notificationText';
@@ -378,8 +373,10 @@ import type {
   SyncCounts,
   SyncProgressView,
   ExportProgressView,
+  UndoOffer,
   UnpairResult,
 } from './types';
+import { UndoStack, undoWindowMs } from './undo';
 
 export const DEMO_SEED = 20261125;
 export const DEMO_BLE_ID = `sim:${DEMO_SEED}`;
@@ -394,7 +391,6 @@ const LATEST_DAY = '9999-12-31';
 const INCREMENTAL_RECOMPUTE_BACK_S = 2 * DAY_S;
 const MAX_DEMO_BACKLOG_DAYS = 20;
 const DEMO_WIRED_RECORDS = 3_600;
-export const UNDO_MS = DELETE_UNDO_MS;
 const PIN_WAIT_ATTEMPTS = 60;
 const PIN_WAIT_MS = 1_000;
 const NO_METRICS: ActivityMetricsRecord = { activeS: 0, load: null, loadReason: 'no-data', zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: null, maxHr: null, hrSeconds: 0, activeMinutes: null };
@@ -439,6 +435,7 @@ export interface Snapshot {
   asideActivities: ActivityRow[];
   setAside: SetAsideItem[];
   pendingDelete: PendingDelete | null;
+  undoOffer: UndoOffer | null;
   alarm: AlarmView;
   ecgRecordings: EcgSummary[];
   ecgWrist: Wrist;
@@ -598,6 +595,7 @@ export class AppController {
   private lastProgressAt = 0;
   private pendingTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingCreated = false;
+  private readonly undos = new UndoStack((undoOffer) => this.patch({ undoOffer }));
   private dayAside: SetAsideItem[] = [];
   private started = false;
   private notificationState: NotificationState = emptyNotificationState();
@@ -651,6 +649,7 @@ export class AppController {
       asideActivities: [],
       setAside: [],
       pendingDelete: null,
+      undoOffer: null,
       alarm: { plan: DEFAULT_ALARM_PLAN, armed: null, events: [], problem: null, smartAvailable: false, smartLog: [], batteryOptimised: null },
       ecgRecordings: [],
       ecgWrist: 'left',
@@ -1807,6 +1806,7 @@ export class AppController {
       },
       quiesce: () => this.dropConnection(),
       closed: () => {
+        this.undos.clear();
         this.app = null;
       },
       reopened: (app) => {
@@ -2709,7 +2709,26 @@ export class AppController {
       return updateBodyMeasurement(driver, id, input);
     });
 
-  removeBodyMeasurement = (id: number): Promise<boolean> => this.runBodyChange((driver) => deleteBodyMeasurement(driver, id, nowSeconds()));
+  /** Deletes an entry right away and keeps the row for a moment, so the deletion can be taken back. */
+  private async removeWithUndo(
+    table: UndoableTable,
+    id: number,
+    change: (task: (driver: AppStore['driver']) => Promise<boolean>) => Promise<boolean>,
+  ): Promise<boolean> {
+    const windowMs = await undoWindowMs();
+    const taken: { row: RemovedRow | null } = { row: null };
+    const done = await change(async (driver) => {
+      taken.row = await removeRow(driver, table, id, nowSeconds());
+      return taken.row !== null;
+    });
+    const { row } = taken;
+    if (row !== null) this.undos.offer(table, () => change((driver) => restoreRow(driver, row)), windowMs);
+    return done;
+  }
+
+  undoRemoval = (): Promise<void> => this.undos.undo();
+
+  removeBodyMeasurement = (id: number): Promise<boolean> => this.removeWithUndo('body_measurements', id, (task) => this.runBodyChange(task));
 
   private runLabChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
@@ -2832,7 +2851,7 @@ export class AppController {
       return updateLabResult(driver, id, input);
     });
 
-  removeLabResult = (id: number): Promise<boolean> => this.runLabChange((driver) => deleteLabResult(driver, id));
+  removeLabResult = (id: number): Promise<boolean> => this.removeWithUndo('lab_results', id, (task) => this.runLabChange(task));
 
   private runCuffChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
@@ -2867,7 +2886,7 @@ export class AppController {
       return updatePeriod(driver, id, input);
     }, false);
 
-  removePeriod = (id: number): Promise<boolean> => this.runCycleChange((driver) => deletePeriod(driver, id), false);
+  removePeriod = (id: number): Promise<boolean> => this.removeWithUndo('cycle_periods', id, (task) => this.runCycleChange(task, false));
 
   saveSymptom = (input: SymptomInput): Promise<boolean> =>
     this.runCycleChange(async (driver) => {
@@ -2875,7 +2894,7 @@ export class AppController {
       return true;
     }, false);
 
-  removeSymptom = (id: number): Promise<boolean> => this.runCycleChange((driver) => deleteSymptom(driver, id), false);
+  removeSymptom = (id: number): Promise<boolean> => this.removeWithUndo('symptom_logs', id, (task) => this.runCycleChange(task, false));
 
   savePregnancy = async (dueDay: string): Promise<boolean> => {
     const saved = await this.runCycleChange(async (driver) => {
@@ -2895,6 +2914,7 @@ export class AppController {
   removeAllCycleData = async (): Promise<boolean> => {
     const removed = await this.runCycleChange(async (driver) => {
       await deleteAllCycleData(driver);
+      this.undos.clear();
       return true;
     }, false);
     void this.refreshWidgets();
@@ -3117,7 +3137,7 @@ export class AppController {
         return logged;
       },
       updateSet: (id: number, patch: SetPatch) => this.runStrength((driver) => updateStrengthSet(driver, id, patch), false),
-      removeSet: (id: number) => this.runStrength((driver) => deleteStrengthSet(driver, id), false),
+      removeSet: (id: number) => this.removeWithUndo('strength_sets', id, (task) => this.runStrength(task, false)),
       setSetPhase: (id: number, phase: SetPhase) => this.runStrength((driver) => setStrengthSetPhase(driver, id, phase), false),
       finishSession: async (id: number) => {
         const done = await this.runStrength(async (driver) => {
@@ -3170,7 +3190,7 @@ export class AppController {
       return updateJournalNote(driver, id, input);
     });
 
-  removeJournalNote = (id: number): Promise<boolean> => this.runNoteChange((driver) => deleteJournalNote(driver, id));
+  removeJournalNote = (id: number): Promise<boolean> => this.removeWithUndo('journal_notes', id, (task) => this.runNoteChange(task));
 
   private isLiveActivity(activityId: number): boolean {
     const { activities, asideActivities } = this.snapshot;
@@ -3423,8 +3443,19 @@ export class AppController {
 
   clearInbox = (): Promise<void> =>
     this.notificationTask(async () => {
-      if (this.app === null) return;
+      const cleared = this.notificationState.inbox;
+      if (this.app === null || cleared.length === 0) return;
+      const windowMs = await undoWindowMs();
       await this.saveNotificationState({ ...this.notificationState, inbox: [] });
+      this.undos.offer(
+        'inbox',
+        () =>
+          this.notificationTask(async () => {
+            if (this.app === null) return;
+            await this.saveNotificationState({ ...this.notificationState, inbox: trimInbox([...this.notificationState.inbox, ...cleared], new Date()) });
+          }),
+        windowMs,
+      );
     });
 
   private notificationsExport(): string {
@@ -3757,6 +3788,7 @@ export class AppController {
         const device = this.deviceRow;
         if (device === null) throw new AppError('activity.error.noBand');
         const activities = this.activityStore();
+        const windowMs = await undoWindowMs();
         const now = nowSeconds();
         let id: number;
         let since: number;
@@ -3785,8 +3817,8 @@ export class AppController {
           void this.exclusive(() => (this.snapshot.pendingDelete?.id === id ? this.finishPendingDelete() : Promise.resolve())).catch((error: unknown) =>
             this.fail(error),
           );
-        }, UNDO_MS);
-        this.patch({ pendingDelete: { id, until: Date.now() + UNDO_MS } });
+        }, windowMs);
+        this.patch({ pendingDelete: { id, until: Date.now() + windowMs } });
         await this.loadActivities();
         await this.afterActivityChange(since);
         return true;
@@ -4107,6 +4139,7 @@ export class AppController {
         if (conn !== null && conn.session.isConnected && this.snapshot.alarm.armed !== null) await cancelAlarm(conn.session).catch(() => undefined);
         await this.dropConnection();
         await wipeAllData(app.driver);
+        this.undos.clear();
         await app.driver.exec('VACUUM').catch(() => undefined);
       });
       deleteAllRawSessions();
@@ -4184,7 +4217,7 @@ export class AppController {
   };
 
   private appData(): AppData {
-    const { live: _live, syncProgress: _syncProgress, pendingDelete: _pendingDelete, ecgLive: _ecgLive, rawLive: _rawLive, exportProgress: _exportProgress, ...snapshot } = this.snapshot;
+    const { live: _live, syncProgress: _syncProgress, pendingDelete: _pendingDelete, undoOffer: _undoOffer, ecgLive: _ecgLive, rawLive: _rawLive, exportProgress: _exportProgress, ...snapshot } = this.snapshot;
     return {
       ...snapshot,
       sleepEditLimits: { napMaxS: MANUAL_NAP_MAX_S, sleepMaxS: EDITED_SLEEP_MAX_S },
@@ -4265,6 +4298,7 @@ export class AppController {
       saveActivity: this.saveActivity,
       deleteActivity: this.deleteActivity,
       undoDelete: this.undoDelete,
+      undoRemoval: this.undoRemoval,
       mergeEntries: this.mergeEntries,
       splitMerged: this.splitMerged,
       clearNotice: this.clearNotice,

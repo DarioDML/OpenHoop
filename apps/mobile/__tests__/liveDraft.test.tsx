@@ -117,7 +117,7 @@ describe('live screen keeps its workout outside the app', () => {
     expect(readLiveDraft(Math.floor(Date.now() / 1000))?.pausedAt).not.toBeNull();
     expect(mockShown[mockShown.length - 1]?.elapsedFromMs).toBe(0);
 
-    await fireEvent.press(screen.getByTestId('live-stop'));
+    await fireEvent(screen.getByTestId('live-stop'), 'longPress');
     expect(readLiveDraft(Math.floor(Date.now() / 1000))).toBeNull();
     expect(mockEnd).toHaveBeenCalled();
   });
@@ -144,7 +144,7 @@ describe('live screen keeps its workout outside the app', () => {
     expect(screen.getByTestId('live-elapsed')).toHaveTextContent(/^50:0\d$/);
     expect(startLive).toHaveBeenCalled();
 
-    await fireEvent.press(screen.getByTestId('live-stop'));
+    await fireEvent(screen.getByTestId('live-stop'), 'longPress');
     expect(saveActivity).toHaveBeenCalledWith(
       expect.objectContaining({ source: 'live', type: 'hiking', start: left.startedAt, paused: left.paused }),
     );

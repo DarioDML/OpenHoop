@@ -15,6 +15,7 @@ import { useAppFonts } from '@/ui/fonts';
 import { GuideOverlay } from '@/ui/guide/GuideOverlay';
 import { GuideProvider } from '@/ui/guide/GuideProvider';
 import { darkColors, useTheme } from '@/ui/theme';
+import { UndoAnnouncer } from '@/ui/UndoBar';
 
 type ScreenOptions = NonNullable<ComponentProps<typeof Stack.Screen>['options']>;
 
@@ -64,6 +65,7 @@ function RootStack() {
     <ThemeProvider value={navTheme}>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <PageTracker />
+      <UndoAnnouncer />
       <Stack screenOptions={{ headerShown: false, presentation: 'card', contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" />
         {SHEET_ROUTES.map((name) => (

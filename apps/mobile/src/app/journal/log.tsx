@@ -101,7 +101,6 @@ export default function JournalLogScreen() {
   const [invalid, setInvalid] = useState<NoteField[]>([]);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
-  const [confirmId, setConfirmId] = useState<number | null>(null);
   const [dictationSession, setDictationSession] = useState(0);
   const [transcript, setTranscript] = useState('');
   const [overrides, setOverrides] = useState<Readonly<Record<string, boolean>>>({});
@@ -199,13 +198,11 @@ export default function JournalLogScreen() {
   const startEdit = (note: JournalNote): void => {
     endDictation();
     setEditingId(note.id);
-    setConfirmId(null);
     setInvalid([]);
     setDraft({ day: note.day, text: note.body, tags: note.tags });
   };
 
   const remove = async (id: number): Promise<void> => {
-    setConfirmId(null);
     if ((await removeJournalNote(id)) && editingId === id) reset();
   };
 
@@ -381,17 +378,8 @@ export default function JournalLogScreen() {
           shown.map((note) => (
             <JournalNoteCard key={note.id} note={note}>
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm }}>
-                {confirmId === note.id ? (
-                  <>
-                    <Button label={t('journal.log.confirmDelete')} variant="danger" onPress={() => void remove(note.id)} testID={`note-confirm-${note.id}`} />
-                    <Button label={t('journal.log.keep')} variant="tertiary" onPress={() => setConfirmId(null)} testID={`note-keep-${note.id}`} />
-                  </>
-                ) : (
-                  <>
-                    <Button label={t('common.edit')} variant="tertiary" onPress={() => startEdit(note)} testID={`note-edit-${note.id}`} />
-                    <Button label={t('common.delete')} variant="tertiary" onPress={() => setConfirmId(note.id)} testID={`note-delete-${note.id}`} />
-                  </>
-                )}
+                <Button label={t('common.edit')} variant="tertiary" onPress={() => startEdit(note)} testID={`note-edit-${note.id}`} />
+                <Button label={t('common.delete')} variant="tertiary" onPress={() => void remove(note.id)} testID={`note-delete-${note.id}`} />
               </View>
             </JournalNoteCard>
           ))

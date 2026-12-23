@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { isIos } from '@/lib/platform';
+
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 import { darkColors, lightColors, radius, spacing, useTheme } from './theme';
@@ -11,14 +13,16 @@ interface Props {
   actionLabel: string;
   onAction: () => void;
   disabled?: boolean;
+  /** Off when the message is already said elsewhere. */
+  announce?: boolean;
   testID?: string;
 }
 
 /** A short confirmation with one way back, drawn in the other theme's colours so it stands apart from the page. */
-export function Snackbar({ message, actionLabel, onAction, disabled = false, testID }: Props): ReactElement {
+export function Snackbar({ message, actionLabel, onAction, disabled = false, announce = true, testID }: Props): ReactElement {
   const { dark } = useTheme();
   const inverse = dark ? lightColors : darkColors;
-  useAnnouncement(message);
+  useAnnouncement(announce ? message : null);
   return (
     <View
       testID={testID}
@@ -37,7 +41,7 @@ export function Snackbar({ message, actionLabel, onAction, disabled = false, tes
         shadowOffset: { width: 0, height: 12 },
         elevation: 8,
       }}>
-      <AppText variant="label" color={inverse.text} style={{ flex: 1, minWidth: 0, fontWeight: '500' }}>
+      <AppText variant="label" color={inverse.text} accessibilityLiveRegion={isIos() ? undefined : 'polite'} style={{ flex: 1, minWidth: 0, fontWeight: '500' }}>
         {message}
       </AppText>
       <Pressable

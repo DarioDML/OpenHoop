@@ -3,9 +3,12 @@ import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { useUndoOffer } from '@/data/context';
+
 import { useLayout } from './layout';
 import { radius, spacing, useTheme, type Tint } from './theme';
 import { useGuideScroll } from './guide/GuideProvider';
+import { UndoBar } from './UndoBar';
 
 export const TAB_BAR_SPACE = 120;
 const BUTTON_NAV_INSET = 32;
@@ -74,8 +77,10 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const { gutter } = useLayout();
   const [scrolled, setScrolled] = useState(false);
-  const bottom = footer ? spacing.lg : insets.bottom + (withTabBar ? TAB_BAR_SPACE : spacing.xxl);
   const guideScroll = useGuideScroll();
+  const undoable = useUndoOffer() !== null && !footer;
+  const [undoHeight, setUndoHeight] = useState(0);
+  const bottom = footer ? spacing.lg : insets.bottom + (withTabBar ? TAB_BAR_SPACE : spacing.xxl) + (undoable ? undoHeight : 0);
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
     guideScroll.onScroll(event.nativeEvent.contentOffset.y);
     const next = event.nativeEvent.contentOffset.y > 4;
@@ -145,7 +150,10 @@ export function Screen({
       )}
       {footer ? (
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={-insets.bottom}>
-          <View style={{ paddingHorizontal: gutter, paddingBottom: insets.bottom + spacing.lg, paddingTop: spacing.md, gap: spacing.md }}>{footer}</View>
+          <View style={{ paddingHorizontal: gutter, paddingBottom: insets.bottom + spacing.lg, paddingTop: spacing.md, gap: spacing.md }}>
+            <UndoBar />
+            {footer}
+          </View>
         </KeyboardAvoidingView>
       ) : null}
       {scroll && scrolled && insets.top > 0 ? (
@@ -153,6 +161,15 @@ export function Screen({
       ) : null}
       {Platform.OS === 'android' && !footer && insets.bottom >= BUTTON_NAV_INSET ? (
         <View pointerEvents="none" testID="nav-bar-scrim" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: insets.bottom, backgroundColor: header ? colors.sheet : colors.background, opacity: 0.97 }} />
+      ) : null}
+      {undoable ? (
+        <View
+          testID="undo-float"
+          pointerEvents="box-none"
+          onLayout={(event) => setUndoHeight(event.nativeEvent.layout.height)}
+          style={{ position: 'absolute', left: gutter, right: gutter, bottom: insets.bottom + (withTabBar ? TAB_BAR_SPACE - spacing.xxl : spacing.lg) }}>
+          <UndoBar />
+        </View>
       ) : null}
     </View>
   );

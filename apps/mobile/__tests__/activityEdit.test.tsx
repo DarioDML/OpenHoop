@@ -149,13 +149,13 @@ describe('edit activity screen', () => {
 
   it('says that delete works right away, with the real undo time', async () => {
     await render(withAppData(<EditActivityScreen />, 'en', { activities: [activity()] }));
-    expect(screen.getByTestId('edit-delete-hint')).toHaveTextContent('Delete works right away, no need to save first. You can undo for 5 seconds.');
+    expect(screen.getByTestId('edit-delete-hint')).toHaveTextContent('Delete works right away, no need to save first. You can undo for 8 seconds.');
     expect(screen.getByTestId('form-note')).toBeTruthy();
     expect(screen.getByTestId('form-date')).toBeTruthy();
   });
 
   it('shows the hint in Dutch', async () => {
     await render(withAppData(<EditActivityScreen />, 'nl', { activities: [activity()] }));
-    expect(screen.getByTestId('edit-delete-hint')).toHaveTextContent(/5 seconden ongedaan/);
+    expect(screen.getByTestId('edit-delete-hint')).toHaveTextContent(/8 seconden ongedaan/);
   });
 });

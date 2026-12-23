@@ -43,6 +43,7 @@ import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip, type ChipTone } from '@/ui/Chip';
 import { Button } from '@/ui/controls';
+import { HoldButton } from '@/ui/HoldButton';
 import { Icon } from '@/ui/Icon';
 import { useLayout } from '@/ui/layout';
 import { ListGroup } from '@/ui/ListGroup';
@@ -83,7 +84,6 @@ export default function GpsActivityScreen() {
   const recording = useLiveRecording(type, { adoptLive: params.live === '1', gps: true });
   const gps = useRouteRecorder(type);
   const [starting, setStarting] = useState(false);
-  const [holdHint, setHoldHint] = useState(false);
   const { session, save, running, hud, heartRate, now } = recording;
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
 
@@ -164,29 +164,22 @@ export default function GpsActivityScreen() {
         <Button label={starting ? t('route.live.asking') : t('route.live.start')} icon="play" disabled={starting} onPress={() => void begin()} testID="gps-begin" />
       )
     ) : running ? (
-      <View style={{ gap: spacing.sm }}>
-        <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          {session.phase === 'running' ? (
-            <Button label={t('activity.live.pause')} icon="pause" onPress={pause} style={{ flex: 1 }} testID="gps-pause" />
-          ) : (
-            <Button label={t('activity.live.resume')} icon="play" onPress={resume} style={{ flex: 1 }} testID="gps-resume" />
-          )}
-          <Button
-            label={t('route.live.holdEnd')}
-            accessibilityLabel={t('route.live.holdEndLabel')}
-            icon="stop"
-            variant="secondary"
-            onPress={() => setHoldHint(true)}
-            onLongPress={() => void finish()}
-            style={{ flex: 1 }}
-            testID="gps-stop"
-          />
-        </View>
-        {holdHint ? (
-          <AppText variant="caption" muted style={{ textAlign: 'center' }} testID="gps-hold-hint">
-            {t('route.live.holdHint')}
-          </AppText>
-        ) : null}
+      <View style={{ flexDirection: 'row', gap: spacing.md }}>
+        {session.phase === 'running' ? (
+          <Button label={t('activity.live.pause')} icon="pause" onPress={pause} style={{ flex: 1 }} testID="gps-pause" />
+        ) : (
+          <Button label={t('activity.live.resume')} icon="play" onPress={resume} style={{ flex: 1 }} testID="gps-resume" />
+        )}
+        <HoldButton
+          label={t('route.live.holdEnd')}
+          accessibilityLabel={t('route.live.holdEndLabel')}
+          hint={t('route.live.holdHint')}
+          icon="stop"
+          variant="secondary"
+          onHold={() => void finish()}
+          style={{ flex: 1 }}
+          testID="gps-stop"
+        />
       </View>
     ) : save.kind === 'saved' ? (
       <Button label={t('activity.live.view')} onPress={() => router.replace({ pathname: '/activity/details', params: { id: String(save.id) } })} testID="gps-view" />

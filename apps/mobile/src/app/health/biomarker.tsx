@@ -38,7 +38,6 @@ export default function BiomarkerScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
   const { labResults, removeLabResult, days } = useAppData();
   const [unit, setUnit] = useState<string | null>(null);
-  const [confirmId, setConfirmId] = useState<number | null>(null);
 
   const id = typeof params.id === 'string' ? params.id : '';
   const entries = id === '' ? [] : resultsFor(labResults, id);
@@ -85,7 +84,6 @@ export default function BiomarkerScreen() {
   };
 
   const remove = async (resultId: number): Promise<void> => {
-    setConfirmId(null);
     await removeLabResult(resultId);
   };
 
@@ -249,22 +247,13 @@ export default function BiomarkerScreen() {
                 </AppText>
               )}
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: spacing.sm }}>
-                {confirmId === entry.id ? (
-                  <>
-                    <Button label={t('health.biomarker.confirmDelete')} variant="danger" onPress={() => void remove(entry.id)} testID={`biomarker-confirm-${entry.id}`} />
-                    <Button label={t('health.biomarker.keep')} variant="tertiary" onPress={() => setConfirmId(null)} testID={`biomarker-keep-${entry.id}`} />
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      label={t('health.biomarker.edit')}
-                      variant="tertiary"
-                      onPress={() => router.push({ pathname: '/health/labs-upload', params: { entry: String(entry.id) } })}
-                      testID={`biomarker-edit-${entry.id}`}
-                    />
-                    <Button label={t('health.biomarker.delete')} variant="tertiary" onPress={() => setConfirmId(entry.id)} testID={`biomarker-delete-${entry.id}`} />
-                  </>
-                )}
+                <Button
+                  label={t('health.biomarker.edit')}
+                  variant="tertiary"
+                  onPress={() => router.push({ pathname: '/health/labs-upload', params: { entry: String(entry.id) } })}
+                  testID={`biomarker-edit-${entry.id}`}
+                />
+                <Button label={t('health.biomarker.delete')} variant="tertiary" onPress={() => void remove(entry.id)} testID={`biomarker-delete-${entry.id}`} />
               </View>
             </Card>
           );

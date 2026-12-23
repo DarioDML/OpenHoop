@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useT } from '@/i18n/useT';
@@ -17,6 +17,9 @@ export interface ButtonProps {
   label: string;
   onPress: () => void;
   onLongPress?: () => void;
+  delayLongPress?: number;
+  onPressIn?: () => void;
+  onPressOut?: () => void;
   variant?: ButtonVariant;
   disabled?: boolean;
   /** Work is running: the button cannot be pressed again and shows a spinner when it takes a moment. */
@@ -30,9 +33,12 @@ export interface ButtonProps {
   reason?: string | null;
   icon?: IconName;
   compact?: boolean;
+  /** Drawn on the button's background, behind the label. */
+  underlay?: ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
 }
 
 const GLYPH = 18;
@@ -53,6 +59,9 @@ export function Button({
   label,
   onPress,
   onLongPress,
+  delayLongPress,
+  onPressIn,
+  onPressOut,
   variant = 'primary',
   disabled = false,
   busy = false,
@@ -62,9 +71,11 @@ export function Button({
   reason,
   icon,
   compact = false,
+  underlay,
   style,
   testID,
   accessibilityLabel,
+  accessibilityHint,
 }: ButtonProps): ReactElement {
   const { colors } = useTheme();
   const { t } = useT();
@@ -93,13 +104,16 @@ export function Button({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={finished ? finishedLabel : accessibilityLabel}
-      accessibilityHint={why ?? undefined}
+      accessibilityHint={why ?? accessibilityHint}
       accessibilityState={busy ? { disabled: off, busy } : { disabled: off }}
       accessibilityValue={left === null ? undefined : { min: 0, max: 100, now: Math.round((1 - left) * 100) }}
       accessibilityLiveRegion={finished ? 'polite' : undefined}
       disabled={off}
       onPress={onPress}
       onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       accessibilityActions={onLongPress === undefined ? undefined : [{ name: 'longpress' }]}
       onAccessibilityAction={onLongPress === undefined ? undefined : (event) => (event.nativeEvent.actionName === 'longpress' ? onLongPress() : undefined)}
       style={[
@@ -116,10 +130,11 @@ export function Button({
           gap: spacing.sm,
           alignItems: 'center',
           justifyContent: 'center',
-          overflow: left === null ? undefined : 'hidden',
+          overflow: left === null && underlay === undefined ? undefined : 'hidden',
         },
         reason === undefined ? style : null,
       ]}>
+      {underlay}
       {left === null ? null : (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <View testID={testID === undefined ? undefined : `${testID}-left`} style={{ alignSelf: 'flex-end', width: `${left * 100}%`, height: '100%', backgroundColor: foreground, opacity: 0.3 }} />

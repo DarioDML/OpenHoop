@@ -74,7 +74,6 @@ export default function SymptomsScreen() {
   const [saving, setSaving] = useState(false);
   const [pendingNew, setPendingNew] = useState<PeriodInput | null>(null);
   const busy = useRef(false);
-  const [confirmId, setConfirmId] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
 
   const today = todayIsoDate();
@@ -149,7 +148,6 @@ export default function SymptomsScreen() {
   };
 
   const remove = async (id: number): Promise<void> => {
-    setConfirmId(null);
     await removeSymptom(id);
   };
 
@@ -310,14 +308,7 @@ export default function SymptomsScreen() {
                   <AppText variant="body" style={{ flex: layout.narrow ? undefined : 1 }}>
                     {`${t(`health.symptoms.symptom.${entry.symptom}`)} · ${intensityLabel(entry.intensity)}`}
                   </AppText>
-                  {confirmId === entry.id ? (
-                    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                      <Button label={t('health.cycle.action.confirmDelete')} variant="danger" onPress={() => void remove(entry.id)} testID={`symptom-confirm-${entry.id}`} />
-                      <Button label={t('health.cycle.action.keep')} variant="tertiary" onPress={() => setConfirmId(null)} testID={`symptom-keep-${entry.id}`} />
-                    </View>
-                  ) : (
-                    <Button label={t('health.cycle.action.delete')} variant="tertiary" onPress={() => setConfirmId(entry.id)} testID={`symptom-delete-${entry.id}`} />
-                  )}
+                  <Button label={t('health.cycle.action.delete')} variant="tertiary" onPress={() => void remove(entry.id)} testID={`symptom-delete-${entry.id}`} />
                 </View>
               ))}
             </Card>

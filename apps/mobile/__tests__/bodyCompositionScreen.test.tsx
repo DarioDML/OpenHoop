@@ -108,17 +108,12 @@ describe('body composition screen', () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith(7, { day: '2026-11-20', weightKg: 80, bodyFatPct: 21 }));
   });
 
-  it('asks for confirmation before it deletes an entry', async () => {
+  it('deletes an entry with one tap', async () => {
     const remove = jest.fn<Promise<boolean>, [number]>(async () => true);
     await render(
       withAppData(<BodyCompositionScreen />, 'en', { userData, bodyMeasurements: [entry(3, '2026-11-20', 81)], removeBodyMeasurement: remove }),
     );
     await fireEvent.press(screen.getByTestId('body-delete-3'));
-    expect(remove).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('body-keep-3'));
-    expect(screen.getByTestId('body-delete-3')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('body-delete-3'));
-    await fireEvent.press(screen.getByTestId('body-confirm-3'));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(3));
   });
 

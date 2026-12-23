@@ -159,17 +159,13 @@ describe('biomarker detail screen', () => {
     expect(screen.getByText('6.2 mmol/L')).toBeTruthy();
   });
 
-  it('opens the edit form for an entry and asks before it deletes', async () => {
+  it('opens the edit form for an entry and deletes it with one tap', async () => {
     mockParams.id = 'glucose';
     const remove = jest.fn<Promise<boolean>, [number]>(async () => true);
     await render(withAppData(<BiomarkerScreen />, 'en', { labResults: glucoseHistory, removeLabResult: remove }));
     await fireEvent.press(screen.getByTestId('biomarker-edit-2'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/health/labs-upload', params: { entry: '2' } });
     await fireEvent.press(screen.getByTestId('biomarker-delete-2'));
-    expect(remove).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('biomarker-keep-2'));
-    await fireEvent.press(screen.getByTestId('biomarker-delete-2'));
-    await fireEvent.press(screen.getByTestId('biomarker-confirm-2'));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(2));
   });
 

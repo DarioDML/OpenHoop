@@ -188,7 +188,7 @@ describe('live GPS activity', () => {
     expect(screen.getByTestId('gps-map-off')).toHaveTextContent(/No map background/);
 
     await fireEvent.press(screen.getByTestId('gps-stop'));
-    expect(screen.getByTestId('gps-hold-hint')).toHaveTextContent('Press and hold to end the recording.');
+    expect(screen.getByTestId('gps-stop-hint')).toHaveTextContent('Press and hold to end the recording.');
     expect(saveActivity).not.toHaveBeenCalled();
     expect(screen.getByTestId('gps-stop').props.accessibilityLabel).toBe('End, press and hold');
     await fireEvent(screen.getByTestId('gps-stop'), 'longPress');

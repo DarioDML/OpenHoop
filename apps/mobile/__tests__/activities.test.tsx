@@ -639,7 +639,7 @@ describe('activity details, edit and delete with undo', () => {
     await render(withAppData(<LoadScreen />, 'en', { activities: [activity({ deletedAt: 1 })], pendingDelete: { id: 7, until: Date.now() + 4000 }, undoDelete }));
     expect(screen.getByTestId('undo-bar')).toHaveTextContent(/Activity deleted/);
     expect(screen.queryByTestId('entry-a:7')).toBeNull();
-    await fireEvent.press(screen.getByTestId('undo-delete'));
+    await fireEvent.press(screen.getByTestId('undo-bar-action'));
     expect(undoDelete).toHaveBeenCalled();
   });
 
@@ -656,8 +656,7 @@ describe('activity details, edit and delete with undo', () => {
   it('shows the undo bar on a details screen whose activity was just deleted', async () => {
     mockParams = { id: '7' };
     await render(withAppData(<ActivityDetailsScreen />, 'en', { activities: [activity({ deletedAt: 1 })], pendingDelete: { id: 7, until: Date.now() + 4000 } }));
-    expect(screen.getByTestId('activity-deleted')).toBeTruthy();
-    expect(screen.getByTestId('undo-bar')).toBeTruthy();
+    expect(within(screen.getByTestId('activity-deleted')).getByTestId('undo-bar')).toHaveTextContent(/Activity deleted/);
   });
 
   it('lists own activities with their load on the Load screen', async () => {
@@ -697,7 +696,7 @@ describe('live activity screen', () => {
     nowMs += 20_000;
     await fireEvent.press(screen.getByTestId('live-resume'));
     nowMs += 60_000;
-    await fireEvent.press(screen.getByTestId('live-stop'));
+    await fireEvent(screen.getByTestId('live-stop'), 'longPress');
     await waitFor(() => expect(stopLive).toHaveBeenCalled());
     await waitFor(() =>
       expect(saveActivity).toHaveBeenCalledWith({
@@ -743,7 +742,7 @@ describe('live activity screen', () => {
     expect(Number.isInteger(Math.round((last as number) * 10))).toBe(true);
     expect(values.every((v) => typeof v === 'number' && v >= Math.round(base * 10) / 10)).toBe(true);
     const calls = reportLiveLoad.mock.calls.length;
-    await fireEvent.press(screen.getByTestId('live-stop'));
+    await fireEvent(screen.getByTestId('live-stop'), 'longPress');
     nowMs += 1000;
     await act(async () => {
       await view.rerender(withAppData(<LiveActivityScreen />, 'en', { ...props, live: { active: true, heartRate: 180, lastRrMs: 330, updatedAt: nowMs } }));

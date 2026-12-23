@@ -10,6 +10,7 @@ import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '../AppText';
 import { Chip, type ChipTone } from '../Chip';
 import { Button } from '../controls';
+import { HoldButton } from '../HoldButton';
 import { spacing, useTheme } from '../theme';
 
 const ZONES = [0, 1, 2, 3, 4, 5] as const;
@@ -94,7 +95,16 @@ export function LiveControls({ phase, onPause, onResume, onStop, testIDPrefix }:
       ) : (
         <Button label={t('activity.live.resume')} icon="play" variant="secondary" onPress={onResume} style={{ flex: 1 }} testID={`${testIDPrefix}-resume`} />
       )}
-      <Button label={t('activity.live.stop')} icon="stop" onPress={onStop} style={{ flex: 1 }} testID={`${testIDPrefix}-stop`} />
+      <HoldButton
+        label={t('route.live.holdEnd')}
+        accessibilityLabel={t('route.live.holdEndLabel')}
+        hint={t('route.live.holdHint')}
+        icon="stop"
+        variant="primary"
+        onHold={onStop}
+        style={{ flex: 1 }}
+        testID={`${testIDPrefix}-stop`}
+      />
     </View>
   );
 }

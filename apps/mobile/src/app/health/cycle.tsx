@@ -34,6 +34,7 @@ import { StatRow, StatTile } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button, Field, Segmented } from '@/ui/controls';
+import { HoldButton } from '@/ui/HoldButton';
 import { CycleTimeline } from '@/ui/health/CycleTimeline';
 import { MetricName } from '@/ui/explain/MetricName';
 import { CycleWheel } from '@/ui/health/CycleWheel';
@@ -87,7 +88,6 @@ export default function CycleScreen() {
   const [invalid, setInvalid] = useState<PeriodField[]>([]);
   const [saving, setSaving] = useState(false);
   const [range, setRange] = useState<string>('90');
-  const [confirmId, setConfirmId] = useState<number | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const [formOpen, setFormOpen] = useState(cycle.periods.length === 0);
 
@@ -131,14 +131,12 @@ export default function CycleScreen() {
 
   const startEdit = (entry: PeriodEntry): void => {
     setEditingId(entry.id);
-    setConfirmId(null);
     setInvalid([]);
     setFormOpen(true);
     setDraft({ start: entry.startDay, end: entry.endDay ?? '', flow: entry.flow });
   };
 
   const remove = async (id: number): Promise<void> => {
-    setConfirmId(null);
     if (await removePeriod(id)) {
       if (editingId === id) reset();
     }
@@ -424,17 +422,8 @@ export default function CycleScreen() {
                   </AppText>
                 </View>
                 <View style={{ flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: spacing.sm }}>
-                  {confirmId === entry.id ? (
-                    <>
-                      <Button label={t('health.cycle.action.confirmDelete')} variant="danger" onPress={() => void remove(entry.id)} testID={`cycle-confirm-${entry.id}`} />
-                      <Button label={t('health.cycle.action.keep')} variant="tertiary" onPress={() => setConfirmId(null)} testID={`cycle-keep-${entry.id}`} />
-                    </>
-                  ) : (
-                    <>
-                      <Button label={t('health.cycle.action.edit')} variant="tertiary" onPress={() => startEdit(entry)} testID={`cycle-edit-${entry.id}`} />
-                      <Button label={t('health.cycle.action.delete')} variant="tertiary" onPress={() => setConfirmId(entry.id)} testID={`cycle-delete-${entry.id}`} />
-                    </>
-                  )}
+                  <Button label={t('health.cycle.action.edit')} variant="tertiary" onPress={() => startEdit(entry)} testID={`cycle-edit-${entry.id}`} />
+                  <Button label={t('health.cycle.action.delete')} variant="tertiary" onPress={() => void remove(entry.id)} testID={`cycle-delete-${entry.id}`} />
                 </View>
               </Card>
             );
@@ -454,7 +443,7 @@ export default function CycleScreen() {
               <AppText variant="bodyStrong" testID="cycle-wipe-warning">
                 {t('health.cycle.privacy.confirm')}
               </AppText>
-              <Button label={t('health.cycle.privacy.confirmAction')} variant="danger" onPress={() => void wipe()} testID="cycle-wipe-confirm" />
+              <HoldButton label={t('health.cycle.privacy.confirmAction')} hint={t('health.cycle.privacy.confirmHint')} onHold={() => void wipe()} testID="cycle-wipe-confirm" />
               <Button label={t('health.cycle.action.keep')} variant="tertiary" onPress={() => setConfirmAll(false)} testID="cycle-wipe-keep" />
             </>
           ) : (
