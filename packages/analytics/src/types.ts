@@ -42,7 +42,7 @@ export const ALGO = {
   hrv: 'hrv.rmssd5m@2',
   restingHr: 'rhr.min5m@1',
   respiratory: 'resp.rsa@1',
-  spo2: 'spo2.window-median@1',
+  spo2: 'spo2.window-median@2',
   skinTemp: 'temp.night-mean@1',
   sleep: 'sleep.band-state@1',
   sleepNeed: 'sleep.need@2',

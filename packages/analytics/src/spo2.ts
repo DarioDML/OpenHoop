@@ -62,13 +62,8 @@ export function nightlySpo2(samples: Sample[], night: Night): Outcome<number> {
   if (inside.length === 0) return fail('no-data', ALGO.spo2);
   const windows = allWindows(inside);
   if (windows.length === 0) return fail('missing-signal', ALGO.spo2);
-  let sum = 0;
-  let valid = 0;
-  for (const w of windows) {
-    if (w.percent === null) continue;
-    sum += w.percent;
-    valid++;
-  }
-  if (valid < SPO2_MIN_WINDOWS) return fail('low-coverage', ALGO.spo2);
-  return succeed(sum / valid, valid / windows.length, ALGO.spo2);
+  const valid = windows.flatMap((w) => (w.percent === null ? [] : [w.percent]));
+  const middle = median(valid);
+  if (middle === null || valid.length < SPO2_MIN_WINDOWS) return fail('low-coverage', ALGO.spo2);
+  return succeed(middle, valid.length / windows.length, ALGO.spo2);
 }

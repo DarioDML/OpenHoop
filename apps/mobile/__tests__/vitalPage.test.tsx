@@ -6,6 +6,7 @@ import { StyleSheet } from 'react-native';
 
 import { mainPeriod } from '@/data/dailyDerived';
 import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
+import { SPO2_WEEK_CHART_DAYS, spo2Week } from '@/data/spo2Week';
 import { translate } from '@/i18n';
 import { VITAL_SLUGS, type VitalSlug } from '@/ui/daily/metrics';
 
@@ -202,6 +203,31 @@ describe('HRV 7-day average', () => {
     mockParams = { vital: 'resting-heart-rate' };
     await render(withAppData(<VitalScreen />, 'en', { ...series, days: withTrend }));
     expect(screen.queryByTestId('card-hrv-trend')).toBeNull();
+  });
+});
+
+describe('blood oxygen 7-night average', () => {
+  it('shows the average of the last seven nights and says that one night says little', async () => {
+    mockParams = { vital: 'blood-oxygen' };
+    await render(withAppData(<VitalScreen />, 'en', series));
+    expect(screen.getByTestId('card-spo2-week')).toHaveTextContent(/7-night average/);
+    expect(screen.getByTestId('card-spo2-week-value')).toBeTruthy();
+    expect(screen.getByTestId('card-spo2-week-note')).toHaveTextContent(/One night says little/);
+  });
+
+  it('counts calendar nights and needs four of the seven', () => {
+    const base = createFixtureDays(FIXTURE_NOW)[0];
+    if (base === undefined) throw new Error('fixture has no days');
+    const night = (day: string, value: number | null): DayRecord => ({ ...base, day, spo2: { ...base.spo2, value } });
+    const three = [night('2026-11-01', 95), night('2026-11-02', 96), night('2026-11-04', 97)];
+    expect(spo2Week(three, 2)).toMatchObject({ mean: null, nights: 3 });
+    const four = [night('2026-10-20', 80), ...three, night('2026-11-05', 96)];
+    const week = spo2Week(four, 4);
+    expect(week).toMatchObject({ mean: 96, nights: 4 });
+    expect(week?.chart).toHaveLength(SPO2_WEEK_CHART_DAYS);
+    expect(week?.chart.at(-1)).toBe(96);
+    expect(week?.chart.at(-2)).toBeNull();
+    expect(spo2Week(four, 9)).toBeNull();
   });
 });
 

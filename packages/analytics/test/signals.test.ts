@@ -729,6 +729,12 @@ describe('SpO2', () => {
     expect(r).toMatchObject({ ok: true, value: 96, coverage: 0.75 });
   });
 
+  it('takes the middle window, so one low window does not pull the night down', () => {
+    const at = (k: number, percent: number) => window(T0 + k * 1200, Array.from({ length: 6 }, () => percent));
+    const night = nightOf([[T0, T0 + 5 * 1200]]);
+    expect(nightlySpo2([...at(0, 96), ...at(1, 97), ...at(2, 96), ...at(3, 82), ...at(4, 97)], night)).toMatchObject({ ok: true, value: 96, coverage: 1 });
+  });
+
   it('reports missing-signal without any SpO2 bytes', () => {
     const samples = Array.from({ length: 100 }, (_, i) => sample(T0 + i, { spo2Raw: i % 2 === 0 ? 0 : null }));
     expect(nightlySpo2(samples, nightOf([[T0, T0 + 99]]))).toMatchObject({ ok: false, reason: 'missing-signal' });

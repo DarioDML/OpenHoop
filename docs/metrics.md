@@ -13,7 +13,7 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | HRV | B | Median RMSSD of 5-minute windows that slide by 30 seconds, little movement and clean beats over at least 75 % of each; at least 20 windows, about 15 minutes of data | `hrv.ts` | Task Force 1996, Natarajan 2020, Altini 2021, Liang 2024 |
 | Resting heart rate | B | Lowest 5-minute mean in sleep | `hrv.ts` | own choice; Dial 2025 for context |
 | Breathing rate | B | Rhythm of the beat intervals in sleep; "How certain" gives the share of minutes in which breathing showed clearly | `respiratory.ts` | reference project; Fantasia (open data) for the share |
-| SpO₂ | A | Mean of the valid windows; each window is the median of what the band reports | `spo2.ts` | the band |
+| SpO₂ | A | Median of the valid windows; each window is the median of what the band reports. Its page also shows the average of the last 7 nights (at least 4) | `spo2.ts` | the band |
 | Skin temperature | A | Night mean of the band's sensor; the change is against the mean of your last 14 nights with a value (3 needed). Two other calculations can be chosen: the median of 28 nights, and an experimental one corrected with the band's second temperature sensor | `temperature.ts` | the band |
 | Sleep need, debt, Sleep score | B | Formulas and constants of the reference project, fitted on one wearer; above Load 15 the Load part of sleep need rises in a straight line, 6.2 min per point (own choice) | `sleepNeed.ts` | reference project; Watson 2015, Kitamura 2016 |
 | Sleep consistency | C | Spread of bed and wake times over the last nights | `sleepNeed.ts` | own design |
