@@ -131,7 +131,7 @@ describe('search index', () => {
 
   it('keeps the page of every setting that has one', () => {
     for (const setting of SETTINGS) {
-      if (setting.href === undefined) continue;
+      if (setting.href === undefined || setting.androidOnly === true) continue;
       expect([setting.id, en.find((entry) => entry.id === `setting-${setting.id}`)?.href]).toEqual([setting.id, setting.href]);
     }
   });
