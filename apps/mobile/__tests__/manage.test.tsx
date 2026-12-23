@@ -386,6 +386,7 @@ describe('Battery pack', () => {
   });
 
   it('shows the pack charge in the ring, charges per week and honest tiles', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
     const base = fixtureAppData();
     const chargeHistory = jest.fn(async () => [NOW_S - 2 * 86_400, NOW_S - 9 * 86_400]);
     await render(withAppData(<BatteryPackScreen />, 'en', { device: { ...base.device, batteryPack: report }, chargeHistory }));
@@ -396,6 +397,7 @@ describe('Battery pack', () => {
     expect(await screen.findByTestId('pack-charges-bars')).toBeTruthy();
     expect(chargeHistory).toHaveBeenCalled();
     expect(screen.getByText("Counted from the band's own charging events.")).toBeTruthy();
+    clock.mockRestore();
   });
 
   it('says when no charging was recorded and shows no pack charge without a report', async () => {
