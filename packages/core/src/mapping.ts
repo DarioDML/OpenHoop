@@ -11,6 +11,11 @@ export function offSkin(record: Pick<Biometric, 'skinSensorC'>): boolean {
   return c > 0 && c < WORN_MIN_SKIN_C;
 }
 
+// The band sends zero when it has no value for these two; a worn band never read zero.
+function given(value: number | null | undefined): number | null {
+  return value === null || value === undefined || value === 0 ? null : value;
+}
+
 export function eventRowFromPacket(deviceId: number, packet: Extract<Packet, { kind: 'event' }>): EventRow {
   return { deviceId, t: packet.unixS, event: packet.event, name: packet.eventName, payloadHex: toHex(packet.payload) };
 }
@@ -29,7 +34,7 @@ export function sampleFromPacket(deviceId: number, packet: Packet, chunkId: numb
   const record = packet.record;
   const source = packet.packetType === 47 ? 'history' : 'live';
   if (offSkin(record)) {
-    return { deviceId, t: packet.unixS, source, hr: null, rr: [], steps: null, skinTempC: null, spo2Raw: null, state: null, motionG: null, chunkId };
+    return { deviceId, t: packet.unixS, source, hr: null, rr: [], steps: null, skinTempC: null, spo2Raw: null, state: null, motionG: null, auxTempC: null, hrQuality: null, chunkId };
   }
   return {
     deviceId,
@@ -42,6 +47,8 @@ export function sampleFromPacket(deviceId: number, packet: Packet, chunkId: numb
     spo2Raw: record.spo2Byte82,
     state: record.bandState,
     motionG: record.dynamicAccelG,
+    auxTempC: given(record.tempAux1C),
+    hrQuality: given(record.hrQuality),
     chunkId,
   };
 }

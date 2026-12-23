@@ -27,6 +27,8 @@ describe('a band that is off the skin', () => {
       spo2Raw: null,
       state: null,
       motionG: null,
+      auxTempC: null,
+      hrQuality: null,
       chunkId: null,
     });
   });
@@ -37,6 +39,10 @@ describe('a band that is off the skin', () => {
 
   it('treats a record without a skin temperature as worn', () => {
     expect(sample(0)).toMatchObject({ hr: 150, skinTempC: null, state: 'SLEEP' });
+  });
+
+  it('keeps no second temperature or signal quality when the band sends zero', () => {
+    expect(sample(33)).toMatchObject({ auxTempC: null, hrQuality: null });
   });
 
   it('leaves the steps it counted off the skin out of the day, its hours and its cadence', () => {
@@ -54,5 +60,17 @@ describe('a band that is off the skin', () => {
   it('keeps counting across a live heart rate row, which carries no steps', () => {
     const base = { steps: 10, hr: 70, state: 'WAKE' as const, motionG: 0.1 };
     expect(countSteps([base, { ...base, steps: null, state: null, motionG: null }, { ...base, steps: 25 }])).toBe(15);
+  });
+});
+
+describe('the second temperature and the signal quality', () => {
+  it('are stored with the second they belong to', () => {
+    const frame = encodeBiometric({ recordIndex: 1, unixS: 1_700_000_000, packetType: 47, heartRate: 60, skinTempC: 33.4, tempAux1C: 31.7, hrQuality: 254, bandState: 'SLEEP' });
+    expect(sampleFromPacket(1, decodeFrame(frame))).toMatchObject({ skinTempC: 33.4, auxTempC: 31.7, hrQuality: 254 });
+  });
+
+  it('are left out while the band is off the skin', () => {
+    const frame = encodeBiometric({ recordIndex: 1, unixS: 1_700_000_000, packetType: 47, heartRate: 60, skinTempC: 7, tempAux1C: 8.1, hrQuality: 120, bandState: 'SLEEP' });
+    expect(sampleFromPacket(1, decodeFrame(frame))).toMatchObject({ auxTempC: null, hrQuality: null });
   });
 });

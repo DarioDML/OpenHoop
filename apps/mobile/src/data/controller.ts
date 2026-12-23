@@ -107,6 +107,7 @@ import {
   type RecentWake,
   stopEcg,
   type EcgSummary,
+  fillSampleColumns,
   rebuildStaleSamples,
   recomputeStaleDays,
   recomputeDays,
@@ -897,7 +898,7 @@ export class AppController {
     this.patch({ ready: true });
     void this.refreshSetMotion();
     void this.syncWorkoutStream();
-    void this.exclusive(() => this.redecodeStoredSamples());
+    void this.bringStoredSamplesUpToDate();
     if (storedObservedMax === null) void this.exclusive(() => this.afterActivityChange(null)).catch((error: unknown) => this.fail(error));
     void this.exclusive(() => this.pruneRaw());
     void finishInterruptedSwitch(this.calculationHost());
@@ -913,6 +914,22 @@ export class AppController {
     const { store } = this.requireApp();
     this.batteryPack = await latestBatteryPack(store, deviceId);
     this.bandStatus = await latestBandStatus(store, deviceId);
+  }
+
+  // Filling goes in steps with the queue free in between, so a long history does not hold up a sync.
+  private async bringStoredSamplesUpToDate(): Promise<void> {
+    try {
+      let done = false;
+      while (!done) {
+        done = await this.exclusive(async () => {
+          if (!(await fillSampleColumns(this.requireApp().store))) return false;
+          await this.redecodeStoredSamples();
+          return true;
+        });
+      }
+    } catch (error) {
+      this.fail(error);
+    }
   }
 
   private async redecodeStoredSamples(): Promise<void> {

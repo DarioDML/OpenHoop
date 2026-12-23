@@ -74,6 +74,8 @@ export class HistoryRing {
           stepCounter: s.stepCounter,
           dynamicAccelG: s.dynamicAccelG,
           skinTempC: s.skinTempC,
+          tempAux1C: s.auxTempC,
+          hrQuality: s.hrQuality,
           spo2Byte82: s.spo2Byte82,
           bandState: s.bandState,
         }),

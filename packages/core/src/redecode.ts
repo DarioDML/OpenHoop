@@ -5,7 +5,7 @@ import { DAY_RECORD_VERSION, SAMPLE_DECODER_VERSION } from './versions';
 export { DAY_RECORD_VERSION, SAMPLE_DECODER_VERSION };
 export const SAMPLE_DECODER_VERSION_KEY = 'samples.decoderVersion';
 
-function storedVersion(text: string | null): number {
+export function storedVersion(text: string | null): number {
   return text !== null && /^\d{1,9}$/.test(text) ? Number(text) : 0;
 }
 

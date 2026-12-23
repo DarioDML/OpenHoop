@@ -33,7 +33,10 @@ describe('simulateSecond', () => {
     };
     for (const [seed, expected] of Object.entries(fingerprints)) {
       const hash = createHash('sha256');
-      for (let t = BASE - 5000; t < BASE + 3 * DAY; t++) hash.update(JSON.stringify(simulateSecond(Number(seed), t)));
+      for (let t = BASE - 5000; t < BASE + 3 * DAY; t++) {
+        const { auxTempC: _auxTempC, hrQuality: _hrQuality, ...earlier } = simulateSecond(Number(seed), t);
+        hash.update(JSON.stringify(earlier));
+      }
       expect(hash.digest('hex')).toBe(expected);
     }
   }, 60_000);
@@ -59,6 +62,9 @@ describe('simulateSecond', () => {
       expect(s.stepCounter).toBeLessThanOrEqual(0xffff);
       expect(s.skinTempC).toBeGreaterThan(30);
       expect(s.skinTempC).toBeLessThan(36);
+      expect(s.auxTempC).toBeCloseTo(s.skinTempC - 1.8, 0);
+      expect(s.hrQuality).toBeGreaterThan(0);
+      expect(s.hrQuality).toBeLessThanOrEqual(255);
       expect(s.spo2Byte82 === 0 || s.spo2Byte82 >= 16).toBe(true);
     }
   });

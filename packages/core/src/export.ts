@@ -16,8 +16,8 @@ const EXPORTS: Record<ExportTable, ExportSpec> = {
     order: 'id',
   },
   samples_1hz: {
-    columns: ['device_id', 't', 'source', 'hr', 'rr', 'steps', 'skin_temp_c', 'spo2_raw', 'state', 'motion_g', 'chunk_id'],
-    select: 'device_id, t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, chunk_id',
+    columns: ['device_id', 't', 'source', 'hr', 'rr', 'steps', 'skin_temp_c', 'spo2_raw', 'state', 'motion_g', 'aux_temp_c', 'hr_quality', 'chunk_id'],
+    select: 'device_id, t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, aux_temp_dc / 10.0 AS aux_temp_c, hr_quality, chunk_id',
     order: 'device_id, t, source',
     key: ['device_id', 't', 'source'],
   },

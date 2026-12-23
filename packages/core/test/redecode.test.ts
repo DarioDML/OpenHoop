@@ -177,11 +177,12 @@ describe('SAMPLE_DECODER_VERSION', () => {
         .map((row, i) => toFrame(row, i)),
       encodeBiometric({ recordIndex: 1, unixS: 1_795_700_000, packetType: 47, heartRate: 178, rrMs: [337, 340], stepCounter: 3, skinTempC: 7.6, spo2Byte82: 160, bandState: 'SLEEP', dynamicAccelG: 1.5 }),
       encodeBiometric({ recordIndex: 2, unixS: 1_795_700_001, packetType: 47, heartRate: 0, rrMs: [], stepCounter: 0, skinTempC: 33.25, spo2Byte82: 95, bandState: 'UP', dynamicAccelG: 0 }),
+      encodeBiometric({ recordIndex: 3, unixS: 1_795_700_002, packetType: 47, heartRate: 54, rrMs: [1100], stepCounter: 0, skinTempC: 33.25, tempAux1C: 31.4, hrQuality: 252, spo2Byte82: 0, bandState: 'SLEEP', dynamicAccelG: 0 }),
     ];
     const decoded = JSON.stringify(frames.map((frame) => decodeRow(1, frame)));
     expect({ version: SAMPLE_DECODER_VERSION, digest: toHex(sha256(new TextEncoder().encode(decoded))) }).toEqual({
-      version: 4,
-      digest: '40d596721cb237f3dfa1c70a8bf43d6e612fec9978be328fe279711b1680c032',
+      version: 5,
+      digest: '3b30a02bb5d008bff77fcea6587fc601ea336adca323c5b7f159cb1ef02ba466',
     });
   });
 });
