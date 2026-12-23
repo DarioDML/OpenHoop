@@ -10,7 +10,7 @@ import { addOnsNative } from '@/lib/addOnsNative';
 import { isIos } from '@/lib/platform';
 import { netFetch } from '@/net';
 
-import { IDLE, installSteps, isWanted, setStep, subscribeSteps, unwant, want, type InstallStep } from './installSteps';
+import { IDLE, installSteps, isWanted, setStep, subscribeSteps, unwant, want, wantInstalled, type InstallStep } from './installSteps';
 
 interface Installed {
   state: AddOnState;
@@ -85,8 +85,10 @@ export function useAddOnWatch(): void {
       seen.current.set(addOn.id, state);
       if (before === undefined) continue;
       setStep(addOn.id, IDLE);
+      if (state === 'missing') unwant(addOn.id, 'installed');
+      else wantInstalled(addOn.id);
       void reviseUserData((current) => afterChange(addOn, before, state, current, isWanted(addOn.id))).then((saved) => {
-        if (saved) unwant(addOn.id);
+        if (saved) unwant(addOn.id, 'installed');
         else if (seen.current.get(addOn.id) === state) seen.current.set(addOn.id, before);
       });
     }
@@ -100,7 +102,7 @@ async function install(addOn: AddOn, state: AddOnState): Promise<void> {
   if (state === 'missing') want(addOn.id);
   setStep(addOn.id, { kind: 'busy', fraction: 0 });
   const result = await installAddOn(addOn, Constants.expoConfig?.version ?? '0', netFetch, nativeInstallDeps(), (fraction) => setStep(addOn.id, { kind: 'busy', fraction })).catch((): InstallResult => ({ ok: false, reason: 'download-failed' }));
-  if (!result.ok) unwant(addOn.id);
+  if (!result.ok) unwant(addOn.id, 'asked');
   setStep(addOn.id, result.ok ? { kind: 'closed' } : { kind: 'failed', reason: result.reason });
   checkAgain();
 }

@@ -327,6 +327,41 @@ describe('add-ons list', () => {
     expect(saved.phoneBuzz.on).toBe(true);
   });
 
+  it('still switches on when Android reports the install first and the page closes before the save', async () => {
+    let finish: (result: InstallResult) => void = () => undefined;
+    mockInstall.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await show(list, MISSING);
+    await fireEvent.press(installButton());
+    let release: () => void = () => undefined;
+    saveQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await androidReports(NO_ACCESS);
+    await act(async () => finish({ ok: true }));
+    await act(async () => openPage(null));
+    await act(async () => release());
+    expect(saved.phoneBuzz.on).toBe(true);
+  });
+
+  it('switches on again after a removal that is still being saved', async () => {
+    await show(detail, READY, true);
+    let release: () => void = () => undefined;
+    saveQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await androidReports(MISSING);
+    await fireEvent.press(installButton());
+    await act(async () => release());
+    expect(saved.phoneBuzz.on).toBe(false);
+    await androidReports(READY);
+    expect(saved.phoneBuzz.on).toBe(true);
+  });
+
   it('asks for an update and keeps a feature that is off, off', async () => {
     await show(list, OUTDATED);
     expect(screen.getByTestId('add-on-card-buzz')).toHaveTextContent(/newer OpenHoop Buzz than version 0.9/);
