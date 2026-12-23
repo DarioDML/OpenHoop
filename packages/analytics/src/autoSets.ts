@@ -1,6 +1,6 @@
 export const AUTO_SETS = {
   postureHz: 10,
-  smoothS: 0.25,
+  smoothS: 0.35,
   bridgeGapS: 3,
   scanMinRepS: 0.8,
   scanMaxRepS: 7,
@@ -20,11 +20,13 @@ export const AUTO_SETS = {
   swingRatio: 2,
   pauseCostPerS: 0.15,
   refinements: 3,
-  edgeSimilarity: 0.7,
+  edgeSimilarity: 0.6,
   otherHoldGain: 0.3,
   minReps: 3,
-  minRepS: 1.6,
-  setSimilarity: 0.82,
+  minRepS: 1.4,
+  fastRepS: 1.6,
+  fastSetSimilarity: 0.88,
+  setSimilarity: 0.78,
   shortSetReps: 4,
   shortSetSimilarity: 0.87,
   setSwingG: 0.12,
@@ -478,7 +480,8 @@ function setsIn(p: Posture, minReps: number, taken: readonly Span[]): FoundSet[]
     used.fill(1, first.from, last.to);
     const similarity = mean(reps.map((r) => r.similarity));
     if (reps.length < minReps || similarity < (reps.length <= C.shortSetReps ? C.shortSetSimilarity : C.setSimilarity) || swingG(model) < C.setSwingG) continue;
-    if (lag < C.minRepS * C.postureHz || repeatsWithinRep(repetition, first.from, last.to, lag)) continue;
+    if (lag < C.minRepS * C.postureHz || (lag < C.fastRepS * C.postureHz && similarity < C.fastSetSimilarity)) continue;
+    if (repeatsWithinRep(repetition, first.from, last.to, lag)) continue;
     const tutS = (last.to - first.from) / C.postureHz;
     found.push({
       start: timeOf(first.from),

@@ -82,6 +82,26 @@ The dataset itself is not in this repository, and nothing shipped is fitted on i
 
 - The home-night check of the sleep stage model in `docs/metrics/sleep-stages.md`, printed by `packages/analytics/test/train_stages.py --home`.
 
+## RecoFit: Exercise Recognition from Wearable Sensors
+
+Source: Microsoft, "Exercise Recognition from Wearable Sensors". https://github.com/microsoft/Exercise-Recognition-from-Wearable-Sensors
+Related paper: Morris D, Saponas TS, Guillory A, Kelner I. "RecoFit: using a wearable sensor to find, recognize, and count repetitive exercises". CHI 2014. https://doi.org/10.1145/2556288.2557116
+Licence: Community Data License Agreement, Permissive, Version 2.0, https://cdla.dev/permissive-2-0/
+
+The dataset itself is not in this repository. Derived from it:
+
+- The constants of `packages/analytics/src/autoSets.ts` that changed in version 5 of the method, chosen on half of its people.
+- The check on the other half in `docs/evidence.md`.
+
+## Capture-24: Activity tracker dataset for human activity recognition
+
+Source: Chan Chang S, Walmsley R, Gershuny J, Harms T, Thomas E, Milton K, Kelly P, Foster C, Wong A, Gray N, Haque S, Hollowell S, Doherty A. "Capture-24: Activity tracker dataset for human activity recognition". University of Oxford, 2021. https://doi.org/10.5287/bodleian:NGx0JOMP5
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+The dataset itself is not in this repository. Derived from it:
+
+- The count of false sets during real walking and housework in `docs/evidence.md`.
+
 ## Runtime npm dependencies of the packages and the CLI
 
 The licences below are as stated in each package's own `package.json` in `node_modules`.

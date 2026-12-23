@@ -23,6 +23,17 @@ describe('findSets', () => {
     expect(sets[0]?.count.confidence).toBe('high');
   });
 
+  it('counts fast reps, down to about 1.4 s each', () => {
+    const fast = (periodS: number) => concat(still({ start: 0, seconds: 10 }), lift({ start: 10, reps: 10, periodS, tiltDeg: 40 }), still({ start: 10 + Math.ceil(10 * periodS), seconds: 20 }));
+    expect(repsOf(fast(1.5))).toEqual([10]);
+    expect(repsOf(fast(1.2))).toEqual([]);
+  });
+
+  it('keeps the last, sloppier reps of a set', () => {
+    const s = concat(still({ start: 0, seconds: 10 }), lift({ start: 10, reps: 6, periodS: 3, tiltDeg: 40 }), lift({ start: 28, reps: 2, periodS: 3, tiltDeg: 28 }), still({ start: 34, seconds: 20 }));
+    expect(repsOf(s)).toEqual([8]);
+  });
+
   it('finds the sets between rest and walking, and nothing else', () => {
     const s = concat(press(0), still({ start: 15, seconds: 60 }), walk({ start: 75, seconds: 20 }), press(95), still({ start: 110, seconds: 60 }), press(170), still({ start: 185, seconds: 30 }));
     expect(repsOf(s)).toEqual([5, 5, 5]);
