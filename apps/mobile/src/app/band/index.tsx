@@ -6,6 +6,7 @@ import { useAppData, useSyncProgress } from '@/data/context';
 import { WEAR_LOCATIONS, type WearLocation } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 import { formatAgo, formatNumber } from '@/lib/format';
+import { feel } from '@/lib/haptics';
 import { AppText } from '@/ui/AppText';
 import { AutoSyncRow } from '@/ui/band/AutoSyncCard';
 import { LowBatteryCard, LowBatteryReminderRow } from '@/ui/band/LowBatteryReminder';
@@ -94,6 +95,9 @@ export default function BandScreen() {
   const syncing = device.connection === 'syncing' || syncProgress !== null;
   const [asked, setAsked] = useState(false);
   const synced = useDoneOnChange(device.lastSyncAt, syncing, asked && notice === null);
+  useEffect(() => {
+    if (synced) void feel('done');
+  }, [synced]);
   const syncNow = async (): Promise<void> => {
     setAsked(true);
     try {

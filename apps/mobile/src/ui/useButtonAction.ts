@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { feel } from '@/lib/haptics';
+
 export const DONE_MS = 1_500;
 export const SPINNER_DELAY_MS = 300;
 
@@ -64,6 +66,7 @@ export function useButtonAction(task: () => Promise<boolean>): ButtonAction {
       worked = await task();
     } finally {
       running.current = false;
+      if (worked) void feel('done');
       if (mounted.current) {
         setBusy(false);
         if (worked) flash();

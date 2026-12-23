@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAppData } from '@/data/context';
@@ -7,6 +8,7 @@ import { androidOnly, storedByPhone } from '@/data/healthStore';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatAgo } from '@/lib/format';
+import { feel } from '@/lib/haptics';
 import { HC_EXPORT_TYPES, HC_IMPORT_TYPES, isExportType, type HcDataType } from '@/lib/healthConnectMapping';
 import { isIos } from '@/lib/platform';
 import { AppText } from '@/ui/AppText';
@@ -129,7 +131,20 @@ export function HealthConnectPanel() {
   const { availability, state, syncing } = healthConnect;
   const granted = new Set(healthConnect.granted);
   const lastResults = Object.values(state.lastSync?.results ?? {});
-  const synced = useDoneOnChange(state.lastSync?.at ?? null, syncing, lastResults.length > 0 && lastResults.every((result) => result.status === 'ok'));
+  const [asked, setAsked] = useState(false);
+  const synced = useDoneOnChange(state.lastSync?.at ?? null, syncing, asked && lastResults.length > 0 && lastResults.every((result) => result.status === 'ok'));
+
+  useEffect(() => {
+    if (synced) void feel('done');
+  }, [synced]);
+  const syncNow = async (): Promise<void> => {
+    setAsked(true);
+    try {
+      await syncHealthConnect();
+    } finally {
+      setAsked(false);
+    }
+  };
 
   const ios = isIos();
 
@@ -302,7 +317,7 @@ export function HealthConnectPanel() {
         {missing.length > 0 ? <Button label={t('hc.allow')} variant="secondary" onPress={() => void requestHealthConnectAccess()} testID="hc-allow" /> : null}
         <Button
           label={syncing ? t('hc.syncing') : t('hc.syncNow')}
-          onPress={() => void syncHealthConnect()}
+          onPress={() => void syncNow()}
           busy={syncing}
           done={synced}
           doneLabel={t('hc.synced')}

@@ -7,6 +7,7 @@ import { defaultForm, matchesActivitySearch, recentActivityTypes, toActivityType
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
+import { refused } from '@/lib/refusal';
 import { ActivityGlyph } from '@/ui/activity/ActivityGlyph';
 import { ActivityTypeGrid, RecentActivityRow } from '@/ui/activity/ActivityTypeGrid';
 import { ActivityFormFields } from '@/ui/activity/entries';
@@ -43,6 +44,7 @@ export default function AddActivityScreen() {
     if (form === null) return;
     const result = validateActivityForm(form, Math.floor(Date.now() / 1000), deviceTzOffsetS(new Date()));
     if (!result.ok) {
+      refused();
       setError(result.error);
       return;
     }

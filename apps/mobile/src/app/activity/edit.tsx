@@ -25,6 +25,7 @@ import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration, formatShortDay } from '@/lib/format';
 import { unixToIsoDate } from '@/lib/dates';
+import { refused } from '@/lib/refusal';
 import { ActivityGlyph } from '@/ui/activity/ActivityGlyph';
 import { ActivityFormFields, entryTitle, useResolvedEntry, type ResolvedEntry } from '@/ui/activity/entries';
 import { NoDataScreen } from '@/ui/activity/parts';
@@ -94,6 +95,7 @@ function EditForm({ resolved }: { resolved: ResolvedEntry }) {
   const save = async (): Promise<void> => {
     const result = validateActivityForm(form, Math.floor(Date.now() / 1000), tzOffsetS);
     if (!result.ok) {
+      refused();
       setError(result.error);
       return;
     }

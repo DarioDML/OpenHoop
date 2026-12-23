@@ -163,6 +163,8 @@
   "report.open": "Openen op de projectpagina",
   "report.openNow": "Open de projectpagina",
   "report.share": "Het rapport delen of bewaren",
+  "report.copy": "Tekst kopiëren",
+  "report.copied": "Gekopieerd",
   "report.openFailed": "De pagina ging niet open. Deel of bewaar het rapport in de plaats.",
   "report.count": "{count} van {max} tekens",
   "guide.notThere": "Zie je het niet?",

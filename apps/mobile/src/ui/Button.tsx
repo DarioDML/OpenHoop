@@ -1,12 +1,12 @@
-import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactElement, ReactNode } from 'react';
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useT } from '@/i18n/useT';
 
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
+import { Pop } from './Pop';
 import { PressScale } from './PressScale';
-import { reduceMotionNow } from './reduceMotion';
 import { radius, spacing, useTheme } from './theme';
 import { useAnnouncement } from './useAnnouncement';
 import { SPINNER_DELAY_MS, useDelayed } from './useButtonAction';
@@ -42,18 +42,6 @@ export interface ButtonProps {
 }
 
 const GLYPH = 18;
-
-function DoneCheck({ color }: { color: string }): ReactElement {
-  const scale = useRef(new Animated.Value(reduceMotionNow() ? 1 : 0.6)).current;
-  useEffect(() => {
-    if (!reduceMotionNow()) Animated.spring(scale, { toValue: 1, speed: 24, bounciness: 10, useNativeDriver: true }).start();
-  }, [scale]);
-  return (
-    <Animated.View style={{ transform: [{ scale }] }}>
-      <Icon name="check" color={color} size={GLYPH} strokeWidth={2.5} />
-    </Animated.View>
-  );
-}
 
 export function Button({
   label,
@@ -143,7 +131,9 @@ export function Button({
       {spinning ? (
         <ActivityIndicator size="small" color={foreground} testID={testID === undefined ? undefined : `${testID}-spinner`} style={{ width: GLYPH, height: GLYPH }} />
       ) : finished ? (
-        <DoneCheck color={foreground} />
+        <Pop>
+          <Icon name="check" color={foreground} size={GLYPH} strokeWidth={2.5} />
+        </Pop>
       ) : icon ? (
         <Icon name={icon} color={foreground} size={GLYPH} strokeWidth={2} />
       ) : null}

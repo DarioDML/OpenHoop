@@ -6,6 +6,7 @@ import { useAppData } from '@/data/context';
 import type { RawRetentionDays } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 import { isValidIsoDate } from '@/lib/format';
+import { refused } from '@/lib/refusal';
 import { NETWORK_FEATURES, featureEnabled, type NetworkFeature } from '@/net/features';
 import { lastCopyText } from '@/ui/backup/format';
 import { useStrava } from '@/strava/context';
@@ -51,6 +52,7 @@ export function usePrivacySettings(): SectionKit {
 
   const saveOwnerSince = async (): Promise<void> => {
     if (!isValidIsoDate(ownerSince, new Date())) {
+      refused();
       setOwnerState('invalid');
       return;
     }

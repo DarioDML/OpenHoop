@@ -23,6 +23,7 @@ import { useT } from '@/i18n/useT';
 import { appNameList } from '@/lib/appNames';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatNumber, formatShortDay, formatSigned } from '@/lib/format';
+import { refused } from '@/lib/refusal';
 import { formatWeight, useUnits, weightIn, weightToKg, weightUnit } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -109,6 +110,7 @@ export default function BodyCompositionScreen() {
   const submit = async (): Promise<void> => {
     const result = validateBodyDraft({ ...draft, weight: draftWeightKg(draft.weight, units, editBase) }, todayIso());
     if (!result.ok) {
+      refused();
       setInvalid(result.invalid);
       return;
     }
@@ -144,6 +146,7 @@ export default function BodyCompositionScreen() {
     const text = goalText.trim();
     const value = GOAL_TEXT.test(text) ? weightToKg(Number(text.replace(',', '.')), units) : null;
     if (value === null || value < BODY_LIMITS.weightKg.min || value > BODY_LIMITS.weightKg.max) {
+      refused();
       setGoalInvalid(true);
       return;
     }

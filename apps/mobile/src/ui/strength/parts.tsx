@@ -24,6 +24,7 @@ import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatNumber, formatWeekdayDate } from '@/lib/format';
 import { toDisplayLoad } from '@/lib/loadDisplay';
+import { refused } from '@/lib/refusal';
 import { useUnits, weightIn, weightUnit, type Measure } from '@/lib/units';
 import { ProgressBar } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
@@ -178,11 +179,13 @@ export function ExercisePicker({ exclude = [], onPick, onClose }: PickerProps) {
   const create = async (): Promise<void> => {
     const cleaned = cleanName(name, STRENGTH_LIMITS.nameLength);
     if (cleaned === null) {
+      refused();
       setNameError('length');
       return;
     }
     const taken = exerciseRefs(strength.customExercises, labels.libraryName).some((ref) => ref.name.toLowerCase() === cleaned.toLowerCase());
     if (taken) {
+      refused();
       setNameError('exists');
       return;
     }

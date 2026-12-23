@@ -6,6 +6,7 @@ import { useAppData } from '@/data/context';
 import { emptyCuffDraft, validateCuffDraft, type CuffDraft, type CuffField } from '@/data/cuff';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
+import { refused } from '@/lib/refusal';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button, Field } from '@/ui/controls';
@@ -90,6 +91,7 @@ export default function BpCalibrationScreen() {
   const save = async (): Promise<void> => {
     const result = validateCuffDraft(draft, nowS(), offsetAt);
     if (!result.ok) {
+      refused();
       setInvalid(result.invalid);
       return;
     }

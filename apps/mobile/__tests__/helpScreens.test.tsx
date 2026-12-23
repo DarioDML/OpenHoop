@@ -24,6 +24,8 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   Link: ({ children }: { children: ReactNode }) => children,
 }));
+const mockCopy = jest.fn(async (_text: string) => true);
+jest.mock('expo-clipboard', () => ({ setStringAsync: (text: string) => mockCopy(text) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 import HomeScreen from '@/app/(tabs)/index';
@@ -357,6 +359,9 @@ describe('Report a problem', () => {
     await fireEvent(screen.getByTestId('report-part-appPhone'), 'valueChange', false);
     await fireEvent.press(screen.getByTestId('report-read'));
     expect(screen.getByTestId('report-text')).not.toHaveTextContent(/OpenHoop \d/);
+    await act(async () => fireEvent.press(screen.getByTestId('report-copy')));
+    expect(mockCopy).toHaveBeenCalledWith(screen.getByTestId('report-text').props.children);
+    expect(screen.getByTestId('report-copy')).toHaveTextContent('Copied');
     await act(async () => fireEvent.press(screen.getByTestId('help-report-share-sheet')));
     expect(share).toHaveBeenCalledWith({ message: expect.not.stringMatching(/OpenHoop \d/) as string });
     share.mockRestore();

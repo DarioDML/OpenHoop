@@ -163,6 +163,8 @@
   "report.open": "Open on the project page",
   "report.openNow": "Open the project page",
   "report.share": "Share or save the report",
+  "report.copy": "Copy the text",
+  "report.copied": "Copied",
   "report.openFailed": "The page did not open. Share or save the report instead.",
   "report.count": "{count} of {max} characters",
   "guide.notThere": "Don't see it?",

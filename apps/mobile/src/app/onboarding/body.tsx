@@ -10,6 +10,7 @@ import { useWeightKg } from '@/data/useWeight';
 import type { Sex } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 import { todayIsoDate } from '@/lib/dates';
+import { refused } from '@/lib/refusal';
 import { heightIn, heightToCm, heightUnit, weightIn, weightToKg, weightUnit } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Field, Segmented } from '@/ui/controls';
@@ -87,6 +88,7 @@ export default function BodyScreen() {
     const heightCheck = checkMeasure(height.text, measureLimits(height.units).height);
     const weightCheck = checkMeasure(weight.text, measureLimits(weight.units).weight);
     if (!birthCheck.ok || !profileCheck.ok || !heightCheck.ok || !weightCheck.ok) {
+      refused();
       setInvalid(true);
       setBirthInvalid(!birthCheck.ok);
       return;

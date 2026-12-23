@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Animated, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 
+import { feel } from '@/lib/haptics';
+
 import { AppText } from './AppText';
 import { Button, type ButtonVariant } from './Button';
 import type { IconName } from './Icon';
@@ -46,6 +48,7 @@ export function HoldButton({ label, accessibilityLabel, hint, onHold, variant = 
         onPress={() => setTooShort(true)}
         onLongPress={() => {
           setTooShort(false);
+          void feel('end');
           onHold();
         }}
         delayLongPress={HOLD_MS}

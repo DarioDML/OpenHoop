@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput } from 'react-native';
 
 import { useT } from '@/i18n/useT';
 import { AppText } from '@/ui/AppText';
+import { Shake } from '@/ui/Shake';
 import { fonts, radius, typeScale, useTheme } from '@/ui/theme';
 
 interface Props {
@@ -47,7 +48,8 @@ export function NumberStepper({ value, onChangeText, onStep, label, lessLabel, m
     </Pressable>
   );
   return (
-    <View
+    <Shake
+      on={error}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -82,6 +84,6 @@ export function NumberStepper({ value, onChangeText, onStep, label, lessLabel, m
         }}
       />
       {button(1)}
-    </View>
+    </Shake>
   );
 }
