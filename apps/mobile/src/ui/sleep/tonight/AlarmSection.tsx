@@ -99,10 +99,10 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const overrides = useMemo(() => alarmWakeOverrides({ jetLagPlan, jetLagShiftAlarm }), [jetLagPlan, jetLagShiftAlarm]);
 
   const save = useButtonAction(async () => {
-    await alarmActions.save({ ...draft, skip: alarm.plan.skip, oneDay: oneDayFor(alarm.plan.oneDay, draft.days) });
+    const outcome = await alarmActions.save({ ...draft, skip: alarm.plan.skip, oneDay: oneDayFor(alarm.plan.oneDay, draft.days) });
     setEdit(null);
     signal('alarm.saved');
-    return true;
+    return outcome === 'on-band';
   });
   const savePlan = async (plan: AlarmPlan): Promise<void> => {
     setSaving(true);
