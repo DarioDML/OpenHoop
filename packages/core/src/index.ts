@@ -32,6 +32,7 @@ export * from './day/nightNeed';
 export * from './preview';
 export * from './comparison';
 export * from './redecode';
+export { FILL_BYTES_PER_STEP, fillSampleColumns, sampleFillPending } from './fillColumns';
 export * from './retention';
 export * from './batteryPack';
 export * from './wear';

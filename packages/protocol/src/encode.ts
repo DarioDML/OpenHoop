@@ -162,6 +162,7 @@ export function encodeBiometric(
     stateBits = (stateBits & ~(schema.biometric.bandMask << shift)) | (BAND_STATES.indexOf(i.bandState) << shift);
   }
   body.put(f, 'heart_rate', i.heartRate);
+  body.put(f, 'hr_quality', i.hrQuality ?? 0);
   body.put(f, 'rr_count', rr.length);
   rr.forEach((ms, k) => body.bytesAt(schema.biometric.rrOffset + 2 * k, u16le(ms)));
   body.put(f, 'dynamic_accel_g', i.dynamicAccelG ?? 0);

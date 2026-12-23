@@ -5,6 +5,8 @@ export interface SimSecond {
   rrMs: number[];
   stepCounter: number;
   skinTempC: number;
+  auxTempC: number;
+  hrQuality: number;
   spo2Byte82: number;
   bandState: BandState;
   dynamicAccelG: number;
@@ -21,6 +23,7 @@ const SPO2_STATUS_CODES: readonly number[] = [16, 32, 128, 160];
 const STEPS_PER_DAY = 9000;
 const STEPS_SPREAD = 2000;
 const UP_S = 600;
+const AUX_COOLER_C = 1.8;
 
 const SALT = {
   onset: 1,
@@ -56,6 +59,7 @@ const SALT = {
   stepBase: 31,
   accel: 32,
   workoutHrNoise: 33,
+  hrQuality: 34,
 } as const;
 
 function mix(input: number): number {
@@ -362,11 +366,19 @@ export function simulateSecond(seed: number, unixS: number): SimSecond {
     dynamicAccelG = 0.03 + 0.04 * jitter;
   }
 
+  const clear = unit(seed, Math.floor(t / 20), SALT.hrQuality);
+  let hrQuality: number;
+  if (night !== null) hrQuality = inDropout(seed, t) ? 60 : 250 + Math.round(5 * clear);
+  else if (exercising) hrQuality = 150 + Math.round(60 * clear);
+  else hrQuality = (dynamicAccelG > 0.1 ? 190 : 215) + Math.round(35 * clear);
+
   return {
     heartRate,
     rrMs,
     stepCounter: stepCounterAt(seed, d, localSec, facts.stepsFrom, facts.stepsTo),
     skinTempC,
+    auxTempC: Math.round((skinTempC - AUX_COOLER_C) * 10) / 10,
+    hrQuality,
     spo2Byte82,
     bandState,
     dynamicAccelG: Math.round(dynamicAccelG * 1000) / 1000,

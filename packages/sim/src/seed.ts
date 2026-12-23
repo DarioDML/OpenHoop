@@ -20,7 +20,7 @@ function round4(v: number): number {
 export function historySample(deviceId: number, unixS: number, s: SimSecond): SampleRow {
   const skinSensorC = round4((Math.round(s.skinTempC / SKIN_SCALE) & 0xffff) * SKIN_SCALE);
   if (skinSensorC > 0 && skinSensorC < WORN_MIN_SKIN_C) {
-    return { deviceId, t: unixS, source: 'history', hr: null, rr: [], steps: null, skinTempC: null, spo2Raw: null, state: null, motionG: null, chunkId: null };
+    return { deviceId, t: unixS, source: 'history', hr: null, rr: [], steps: null, skinTempC: null, spo2Raw: null, state: null, motionG: null, auxTempC: null, hrQuality: null, chunkId: null };
   }
   const heartRate = s.heartRate & 0xff;
   return {
@@ -34,6 +34,8 @@ export function historySample(deviceId: number, unixS: number, s: SimSecond): Sa
     spo2Raw: s.spo2Byte82 & 0xff,
     state: s.bandState,
     motionG: Math.fround(s.dynamicAccelG),
+    auxTempC: s.auxTempC === 0 ? null : s.auxTempC,
+    hrQuality: s.hrQuality === 0 ? null : s.hrQuality,
     chunkId: null,
   };
 }

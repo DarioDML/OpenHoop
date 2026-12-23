@@ -178,6 +178,8 @@ export function toFrame(row: SampleRow, recordIndex: number): Uint8Array {
     spo2Byte82: row.spo2Raw ?? 0,
     bandState: row.state ?? 'WAKE',
     dynamicAccelG: row.motionG ?? 0,
+    tempAux1C: row.auxTempC ?? 0,
+    hrQuality: row.hrQuality ?? 0,
   });
 }
 

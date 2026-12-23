@@ -27,6 +27,8 @@ function sample(deviceId: number, t: number, over: Partial<SampleRow> = {}): Sam
     spo2Raw: 97,
     state: 'SLEEP',
     motionG: 0.01,
+    auxTempC: 31.7,
+    hrQuality: 254,
     chunkId: null,
     ...over,
   };
@@ -389,7 +391,7 @@ describe('store', () => {
   });
 
   it('round-trips sample fields including rr, nulls and sources', async () => {
-    const a = sample(device.id, 2_000, { rr: [], hr: null, state: null, steps: null, skinTempC: null, spo2Raw: null, motionG: null });
+    const a = sample(device.id, 2_000, { rr: [], hr: null, state: null, steps: null, skinTempC: null, spo2Raw: null, motionG: null, auxTempC: null, hrQuality: null });
     const b = sample(device.id, 2_000, { source: 'hrm', rr: [1_000, 950, 1_020] });
     await store.insertSamples([a, b]);
     const rows = await store.samplesBetween(device.id, 2_000, 2_001);
@@ -641,6 +643,8 @@ describe('store', () => {
     }
     const csvLines = (await exportCsv(store, 'samples_1hz')).split('\r\n');
     expect(csvLines).toHaveLength(7);
+    expect(csvLines[0]).toMatch(/motion_g,aux_temp_c,hr_quality,chunk_id$/);
+    expect(csvLines[1]).toMatch(/,31\.7,254,\d*$/);
     expect(csvLines.slice(1, 6).map((line) => line.split(',')[1])).toEqual(['1000', '1001', '1002', '1003', '1004']);
     const rows: unknown = JSON.parse(await exportJson(store, 'samples_1hz'));
     expect(Array.isArray(rows) && rows.length).toBe(5);

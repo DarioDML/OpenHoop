@@ -67,7 +67,7 @@ interface Snapshot {
 
 async function snapshot(store: Store, deviceId: number): Promise<Snapshot> {
   const samples = await store.driver.all(
-    'SELECT device_id, t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g FROM samples_1hz ORDER BY t, source',
+    'SELECT device_id, t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, aux_temp_dc, hr_quality FROM samples_1hz ORDER BY t, source',
   );
   const events = await store.driver.all('SELECT device_id, t, event, name, payload_hex FROM events ORDER BY t, event');
   const console = await store.driver.all('SELECT device_id, t, sequence, text FROM console_log ORDER BY t, sequence');

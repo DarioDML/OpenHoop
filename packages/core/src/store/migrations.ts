@@ -579,7 +579,13 @@ CREATE TABLE strength_set_tombstones (
 CREATE INDEX strength_set_tombstones_session ON strength_set_tombstones (session_id);
 `;
 
-export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24];
+// Tenths of a degree as whole numbers: 2 bytes a second instead of 8.
+const V25 = `
+ALTER TABLE samples_1hz ADD COLUMN aux_temp_dc INTEGER;
+ALTER TABLE samples_1hz ADD COLUMN hr_quality INTEGER;
+`;
+
+export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

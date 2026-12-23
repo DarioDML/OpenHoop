@@ -45,6 +45,8 @@ type SampleDb = {
   spo2_raw: number | null;
   state: string | null;
   motion_g: number | null;
+  aux_temp_dc: number | null;
+  hr_quality: number | null;
   chunk_id: number | null;
 };
 
@@ -59,7 +61,8 @@ type SyncDb = {
   total_pages: number | null;
 };
 
-const SAMPLE_COLUMNS = 'device_id, t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, chunk_id';
+const SAMPLE_COLUMNS = 'device_id, t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, aux_temp_dc, hr_quality, chunk_id';
+const SAMPLE_COLUMN_COUNT = SAMPLE_COLUMNS.split(',').length;
 
 function toDevice(row: DeviceDb): DeviceRow {
   return {
@@ -123,8 +126,14 @@ function toSample(row: SampleDb): SampleRow {
     spo2Raw: row.spo2_raw,
     state: toSampleState(row.state),
     motionG: row.motion_g,
+    auxTempC: row.aux_temp_dc === null ? null : row.aux_temp_dc / 10,
+    hrQuality: row.hr_quality,
     chunkId: row.chunk_id,
   };
+}
+
+export function tenths(value: number | null | undefined): number | null {
+  return value === null || value === undefined ? null : Math.round(value * 10);
 }
 
 function sampleParams(sample: SampleRow, chunkId: number | null): SqlValue[] {
@@ -139,6 +148,8 @@ function sampleParams(sample: SampleRow, chunkId: number | null): SqlValue[] {
     sample.spo2Raw,
     sample.state,
     sample.motionG,
+    tenths(sample.auxTempC),
+    sample.hrQuality ?? null,
     chunkId,
   ];
 }
@@ -223,7 +234,7 @@ function toSleepEdit(row: SleepEditDb): SleepEditRow {
 
 async function insertSamplesRaw(driver: SqlDriver, samples: SampleRow[], chunkId: number | null | undefined): Promise<number> {
   const rows = samples.map((s) => sampleParams(s, chunkId === undefined ? s.chunkId : chunkId));
-  return bulkInsert(driver, `INSERT OR IGNORE INTO samples_1hz (${SAMPLE_COLUMNS})`, 11, rows);
+  return bulkInsert(driver, `INSERT OR IGNORE INTO samples_1hz (${SAMPLE_COLUMNS})`, SAMPLE_COLUMN_COUNT, rows);
 }
 
 async function insertHistoryRows(driver: SqlDriver, samples: SampleRow[], extras: HistoryExtras, chunkId: number | null): Promise<void> {

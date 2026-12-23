@@ -20,6 +20,8 @@ export interface Biometric {
   bandState: BandState;
   stateBits: number;
   tempAux1C?: number | null;
+  /** How clear the heart-rate signal was, 0 to 255 as the band sends it. Inferred, see docs/provenance.md. */
+  hrQuality?: number;
 }
 
 export interface OpticalBlock {
@@ -146,6 +148,7 @@ const BIO_ACTIVITY = spec(BIO_F, 'activity_class');
 const BIO_ACTIVITY_OFF = BIO_ACTIVITY.offset ?? 0;
 const BIO_ACTIVITY_ENUM = BIO_ACTIVITY.enum ?? {};
 const BIO_HR_OFF = spec(BIO_F, 'heart_rate').offset ?? 0;
+const BIO_HR_QUALITY_OFF = spec(BIO_F, 'hr_quality').offset ?? 0;
 const BIO_RR_COUNT_OFF = spec(BIO_F, 'rr_count').offset ?? 0;
 const BIO_STEPS_OFF = spec(BIO_F, 'step_counter').offset ?? 0;
 const BIO_DYN_ACCEL_OFF = spec(BIO_F, 'dynamic_accel_g').offset ?? 0;
@@ -236,6 +239,7 @@ function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
     bandState: BAND_STATES[bandIndex] ?? 'WAKE',
     stateBits,
     tempAux1C,
+    hrQuality: raw[BIO_HR_QUALITY_OFF] as number,
   };
 }
 

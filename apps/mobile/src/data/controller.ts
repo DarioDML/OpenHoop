@@ -107,6 +107,8 @@ import {
   type RecentWake,
   stopEcg,
   type EcgSummary,
+  fillSampleColumns,
+  sampleFillPending,
   rebuildStaleSamples,
   recomputeStaleDays,
   recomputeDays,
@@ -897,9 +899,8 @@ export class AppController {
     this.patch({ ready: true });
     void this.refreshSetMotion();
     void this.syncWorkoutStream();
-    void this.exclusive(() => this.redecodeStoredSamples());
+    void this.bringStoredSamplesUpToDate();
     if (storedObservedMax === null) void this.exclusive(() => this.afterActivityChange(null)).catch((error: unknown) => this.fail(error));
-    void this.exclusive(() => this.pruneRaw());
     void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
     void this.refreshHealthConnect();
@@ -913,6 +914,23 @@ export class AppController {
     const { store } = this.requireApp();
     this.batteryPack = await latestBatteryPack(store, deviceId);
     this.bandStatus = await latestBandStatus(store, deviceId);
+  }
+
+  // Filling goes in steps with the queue free in between, so a long history does not hold up a sync.
+  private async bringStoredSamplesUpToDate(): Promise<void> {
+    try {
+      let done = false;
+      while (!done) {
+        done = await this.exclusive(async () => {
+          if (!(await fillSampleColumns(this.requireApp().store))) return false;
+          await this.redecodeStoredSamples();
+          await this.pruneRaw();
+          return true;
+        });
+      }
+    } catch (error) {
+      this.fail(error);
+    }
   }
 
   private async redecodeStoredSamples(): Promise<void> {
@@ -4126,6 +4144,7 @@ export class AppController {
     const app = this.app;
     if (app === null) return;
     try {
+      if (await sampleFillPending(app.store)) return;
       await applyRawRetention((deviceId, beforeS) => pruneRawBefore(app.store, deviceId, beforeS), this.deviceRow?.id ?? null, this.snapshot.userData.rawRetentionDays, nowSeconds());
     } catch (error) {
       this.fail(error);

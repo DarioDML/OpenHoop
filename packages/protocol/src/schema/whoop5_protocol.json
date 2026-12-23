@@ -461,6 +461,8 @@
         {"name": "rr_count", "offset": 23, "type": "u8"},
         {"name": "hr_flags", "offset": 36, "type": "u8"},
         {"name": "alt_heart_rate", "offset": 37, "type": "u8"},
+        {"name": "hr_quality", "offset": 40, "type": "u8", "experimental": true,
+         "note": "Reads as how clear the heart-rate signal is, 0 to 255. Inferred, not documented: on one MG band (50.43.2.0) it stays near 255 in quiet sleep, falls with movement, and heart rates worked out again from the optical signal agree best where it is high."},
         {"name": "dynamic_accel_g", "offset": 41, "type": "f32"},
         {"name": "gravity_x_g", "offset": 45, "type": "f32"},
         {"name": "gravity_y_g", "offset": 49, "type": "f32"},
