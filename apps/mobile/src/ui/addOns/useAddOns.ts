@@ -84,13 +84,10 @@ export function useAddOnWatch(): void {
       if (state === before) continue;
       seen.current.set(addOn.id, state);
       if (before === undefined) continue;
-      const wanted = isWanted(addOn.id);
-      unwant(addOn.id);
       setStep(addOn.id, IDLE);
-      void reviseUserData((current) => afterChange(addOn, before, state, current, wanted)).then((saved) => {
-        if (saved || seen.current.get(addOn.id) !== state) return;
-        seen.current.set(addOn.id, before);
-        if (wanted) want(addOn.id);
+      void reviseUserData((current) => afterChange(addOn, before, state, current, isWanted(addOn.id))).then((saved) => {
+        if (saved) unwant(addOn.id);
+        else if (seen.current.get(addOn.id) === state) seen.current.set(addOn.id, before);
       });
     }
   }, [ready, reviseUserData]);

@@ -60,7 +60,8 @@ const OTHER_KEY: AddOnStatus = { ...NO_ACCESS, sameKey: false };
 
 let saved: UserData;
 let change: (patch: Partial<UserData>) => Promise<boolean>;
-let storageFails = false;
+let failingSaves = 0;
+let saveQueue: Promise<unknown> = Promise.resolve();
 let openPage: (node: ReactNode) => void;
 
 /** The root of the app does this. */
@@ -91,9 +92,14 @@ async function show(first: ReactNode, status: AddOnStatus, on = false, language:
       {
         userData,
         updateUserData: change,
-        reviseUserData: async (revise) => {
-          if (storageFails) return false;
-          return change(revise(saved) ?? {});
+        reviseUserData: (revise) => {
+          const run = saveQueue.then(async () => {
+            if (failingSaves === 0) return change(revise(saved) ?? {});
+            failingSaves -= 1;
+            return false;
+          });
+          saveQueue = run;
+          return run;
         },
       },
     );
@@ -114,7 +120,8 @@ const installButton = () => screen.getByTestId('add-on-install-buzz');
 beforeEach(() => {
   jest.clearAllMocks();
   mockChanges.clear();
-  storageFails = false;
+  failingSaves = 0;
+  saveQueue = Promise.resolve();
   mockEnv.ios = false;
   mockEnv.release = true;
   mockEnv.params = { id: 'buzz' };
@@ -279,18 +286,32 @@ describe('add-ons list', () => {
   it('tries again when a change could not be saved', async () => {
     await show(list, MISSING);
     await fireEvent.press(installButton());
-    storageFails = true;
+    failingSaves = 1;
     await androidReports(NO_ACCESS);
     expect(saved.phoneBuzz.on).toBe(false);
-    storageFails = false;
     await androidReports(NO_ACCESS);
     expect(saved.phoneBuzz.on).toBe(true);
-    storageFails = true;
+    failingSaves = 1;
     await androidReports(MISSING);
     expect(saved.phoneBuzz.on).toBe(true);
-    storageFails = false;
     await androidReports(MISSING);
     expect(saved.phoneBuzz.on).toBe(false);
+  });
+
+  it('still switches on when access is given while the first save is failing', async () => {
+    await show(list, MISSING);
+    await fireEvent.press(installButton());
+    let release: () => void = () => undefined;
+    saveQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    failingSaves = 1;
+    await androidReports(NO_ACCESS);
+    await androidReports(READY);
+    expect(saved.phoneBuzz.on).toBe(false);
+    await act(async () => release());
+    expect(failingSaves).toBe(0);
+    expect(saved.phoneBuzz.on).toBe(true);
   });
 
   it('asks for an update and keeps a feature that is off, off', async () => {
