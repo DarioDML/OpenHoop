@@ -1,6 +1,6 @@
 import type { Interval, ZoneFloors } from '@openhoop/analytics';
 import type { Wrist } from '@openhoop/protocol';
-import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, MergeProblem, SetAsideItem, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
+import type { AlgoChoices, CandidateMetric, HrSignalBucket, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, MergeProblem, SetAsideItem, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
 import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SetPatch, SetPhase, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, UndoableTable, UpNext, VendorData, WorkoutRecord } from '@openhoop/core';
 
 import type { BackgroundSyncActions, BackgroundSyncView } from '@/data/backgroundSync/view';
@@ -448,6 +448,7 @@ export interface AppData {
   hrvSeries(fromS: number, toS: number): Promise<HrvPoint[]>;
   skinTempSeries(fromS: number, toS: number): Promise<SkinTempPoint[]>;
   motionSeries(fromS: number, toS: number): Promise<MotionPoint[]>;
+  heartRateSignal(fromS: number, toS: number): Promise<HrSignalBucket[]>;
   respiratorySeries(fromS: number, toS: number): Promise<RespiratoryPoint[]>;
   beatIntervalsCsv(fromS: number, toS: number): Promise<string>;
   sleepStagesBetween(fromS: number, toS: number): Promise<StageEpochRow[]>;

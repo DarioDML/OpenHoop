@@ -207,6 +207,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     hrvSeries: async () => [],
     skinTempSeries: async () => [],
     motionSeries: async () => [],
+    heartRateSignal: async () => [],
     respiratorySeries: async () => [],
     beatIntervalsCsv: async () => 'local_time,unix_s,rr_ms\r\n',
     sleepStagesBetween: async () => [],

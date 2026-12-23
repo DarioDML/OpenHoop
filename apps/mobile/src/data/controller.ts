@@ -175,7 +175,7 @@ import { ACTIVITY_MIN_S, activitySetAside, asideActivities, daySetAside, plausib
 import type { SetAsideItem, StrengthSession } from '@openhoop/core';
 import { ALGO_CHOICES_KEY, OBSERVED_MAX_KEY, calculationPreview, observedMaxHr, observedMaxUpdate, parseAlgoChoices, parseObservedMaxHr, type AlgoChoices, type CandidateMetric, type ObservedMaxHr } from '@openhoop/core';
 import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S } from '@openhoop/analytics';
-import type { StreamKind } from '@openhoop/core';
+import type { HrSignalBucket, StreamKind } from '@openhoop/core';
 import { spanProblem, spo2Windows } from '@openhoop/analytics';
 import type { Profile as AnalyticsProfile, SensorOrientation } from '@openhoop/analytics';
 import { Command, commandName, formatFirmware, type Wrist } from '@openhoop/protocol';
@@ -3289,6 +3289,12 @@ export class AppController {
     return motionPointsOf(await this.app.store.motionBuckets(row.id, fromS, toS, NIGHT_STEP_S));
   };
 
+  heartRateSignal = async (fromS: number, toS: number): Promise<HrSignalBucket[]> => {
+    const row = this.deviceRow;
+    if (this.app === null || row === null || toS <= fromS) return [];
+    return this.app.store.hrSignalBuckets(row.id, fromS, toS, NIGHT_STEP_S);
+  };
+
   respiratorySeries = async (fromS: number, toS: number): Promise<RespiratoryPoint[]> => respiratorySeriesOf(await this.samplesFor(fromS, toS), fromS, toS);
 
   beatIntervalsCsv = async (fromS: number, toS: number): Promise<string> =>
@@ -4309,6 +4315,7 @@ export class AppController {
       hrvSeries: this.hrvSeries,
       skinTempSeries: this.skinTempSeries,
       motionSeries: this.motionSeries,
+      heartRateSignal: this.heartRateSignal,
       respiratorySeries: this.respiratorySeries,
       beatIntervalsCsv: this.beatIntervalsCsv,
       sleepStagesBetween: this.sleepStagesBetween,

@@ -1,4 +1,4 @@
-import type { DayRecord } from '@openhoop/core';
+import type { DayRecord, HrSignalBucket } from '@openhoop/core';
 
 import type { HeartRatePoint, Spo2Point } from './types';
 
@@ -30,6 +30,12 @@ export function hrStats(points: readonly HeartRatePoint[]): HrStats | null {
   if (points.length === 0) return null;
   const values = points.map((p) => p.hr);
   return { min: Math.min(...values), max: Math.max(...values), avg: values.reduce((sum, v) => sum + v, 0) / values.length };
+}
+
+/** Share of the seconds with a clear heart-rate signal, 0 to 100, or null when the band's number is not known. */
+export function clearShare(buckets: readonly HrSignalBucket[]): number | null {
+  const known = buckets.reduce((sum, b) => sum + b.knownS, 0);
+  return known === 0 ? null : (100 * buckets.reduce((sum, b) => sum + b.clearS, 0)) / known;
 }
 
 export function windowSpan(windows: readonly HrWindow[]): HrWindow | null {

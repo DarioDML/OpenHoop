@@ -32,6 +32,7 @@ import HeartRateScreen from '@/app/health/heart-rate';
 const days = createFixtureDays(FIXTURE_NOW);
 const index = latestHeartRateDayIndex(days);
 const shown = days[index] as DayRecord;
+const workout: DayRecord['workouts'][number] = { start: 0, end: 0, zoneSeconds: [0, 0, 0, 0, 0], avgHr: 120, maxHr: 140, source: 'auto', label: null };
 
 function withAwake(awakeAvg: number | null): DayRecord[] {
   return days.map((d, i) => (i === index ? { ...d, heartRate: { ...d.heartRate, awakeAvg } } : d));
@@ -70,6 +71,42 @@ describe('heart rate page', () => {
   it('says so when no movement was stored', async () => {
     await render(withAppData(<HeartRateScreen />, 'en', { motionSeries: async () => [] }));
     await waitFor(() => expect(screen.getByTestId('hr-motion-none')).toHaveTextContent(translate('en', 'hr.motion.none')));
+  });
+
+  it('shows how clear the heart-rate signal was', async () => {
+    const heartRateSignal = jest.fn(async (from: number) => [
+      { t: from, knownS: 300, clearS: 300 },
+      { t: from + 300, knownS: 100, clearS: 0 },
+    ]);
+    await render(withAppData(<HeartRateScreen />, 'en', { heartRateSignal }));
+    await waitFor(() => expect(screen.getByTestId('hr-signal-trace')).toBeTruthy());
+    expect(screen.getByTestId('hr-signal-share')).toHaveTextContent(translate('en', 'hr.signal.share', { percent: '75' }));
+    expect(heartRateSignal).toHaveBeenCalledWith(shown.start, shown.end);
+  });
+
+  it('asks for exactly the workouts in the Workouts view and adds them up', async () => {
+    const workouts = [
+      { ...workout, start: shown.start + 36_007, end: shown.start + 36_247 },
+      { ...workout, start: shown.start + 50_011, end: shown.start + 50_311 },
+    ];
+    const heartRateSignal = jest.fn(async (from: number) => [{ t: from, knownS: 200, clearS: from === workouts[0]?.start ? 200 : 100 }]);
+    await render(withAppData(<HeartRateScreen />, 'en', { days: days.map((d, i) => (i === index ? { ...d, workouts } : d)), heartRateSignal }));
+    heartRateSignal.mockClear();
+    await act(async () => fireEvent.press(screen.getByTestId('hr-tab-workouts')));
+    await waitFor(() => expect(screen.getByTestId('hr-signal-share')).toHaveTextContent(translate('en', 'hr.signal.share', { percent: '75' })));
+    expect(heartRateSignal.mock.calls).toEqual(workouts.map((w) => [w.start, w.end]));
+  });
+
+  it('gives the share without a line when there is one block only', async () => {
+    await render(withAppData(<HeartRateScreen />, 'en', { heartRateSignal: async (from: number) => [{ t: from, knownS: 200, clearS: 50 }] }));
+    await waitFor(() => expect(screen.getByTestId('hr-signal-share')).toHaveTextContent(translate('en', 'hr.signal.share', { percent: '25' })));
+    expect(screen.queryByTestId('hr-signal-trace')).toBeNull();
+  });
+
+  it('says so when the signal number was not stored', async () => {
+    await render(withAppData(<HeartRateScreen />, 'en', { heartRateSignal: async () => [] }));
+    await waitFor(() => expect(screen.getByTestId('hr-signal-none')).toHaveTextContent(translate('en', 'hr.signal.none')));
+    expect(screen.queryByTestId('hr-signal-share')).toBeNull();
   });
 
   it('shows live heart rate while the band streams', async () => {

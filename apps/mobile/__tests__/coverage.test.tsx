@@ -405,6 +405,7 @@ const NEVER_SHOWN: Readonly<Record<number, Places>> = {
   14: { '/stood-out': ['stood-out-headline', 'stood-out-decided'], '/': ['card-stood-out'], '/brief': ['brief-stood-out'] },
   15: { '/band/readings': ['hello-wrist', 'hello-charging', 'hello-broadcast', 'hello-sigproc', 'hello-pcba', 'hello-read'] },
   16: { '/band/readings': ['battery-temp-ambient', 'battery-temp-cell', 'battery-temp-read'] },
+  17: { '/health/heart-rate': ['hr-signal-trace', 'hr-signal-share'] },
 };
 
 /** Section 4: a setting is its row on the page `settingHref` names, unless its control lives on another page. */

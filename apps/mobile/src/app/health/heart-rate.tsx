@@ -1,5 +1,5 @@
 import { SET_ASIDE_HEART_RATE_REASON } from '@openhoop/analytics';
-import type { DayRecord, SetAsideHeartRate } from '@openhoop/core';
+import type { DayRecord, HrSignalBucket, SetAsideHeartRate } from '@openhoop/core';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -8,7 +8,7 @@ import { countedWorkouts } from '@/data/countedWorkouts';
 import { indexOfDay } from '@/data/dailyDerived';
 import { baselineAt } from '@/data/derived';
 import { latestHeartRateDayIndex } from '@/data/healthDerived';
-import { HR_TABS, bucketSpo2, hrStats, pointsIn, restingSeries, tabWindows, windowSpan, type HrStats, type HrTab, type HrWindow } from '@/data/heartRateView';
+import { HR_TABS, bucketSpo2, clearShare, hrStats, pointsIn, restingSeries, tabWindows, windowSpan, type HrStats, type HrTab, type HrWindow } from '@/data/heartRateView';
 import { slotted, type MotionPoint } from '@/data/nightSeries';
 import { heartRateAside, isHeartRateAside } from '@/data/setAside';
 import type { HeartRatePoint, Spo2Point } from '@/data/types';
@@ -36,6 +36,8 @@ import { radius, spacing, useTheme } from '@/ui/theme';
 const SPO2_CLAMP = { max: 100 } as const;
 
 const BUCKET_S = 300;
+
+const PERCENT = { low: 0, high: 100 } as const;
 
 const DAY_ONLY: ViewRangeOptions = { ranges: ['day'], defaultRange: 'day' };
 
@@ -210,6 +212,40 @@ function MotionTrace({ points, span }: { points: readonly MotionPoint[] | null; 
   );
 }
 
+function SignalTrace({ buckets, span }: { buckets: readonly HrSignalBucket[] | null; span: { from: number; to: number } }) {
+  const { t, language } = useT();
+  const { colors } = useTheme();
+  if (buckets === null) return null;
+  const share = clearShare(buckets);
+  const data = slotted(
+    buckets.map((b) => ({ t: b.t, value: (100 * b.clearS) / b.knownS })),
+    span.from,
+    span.to,
+    BUCKET_S,
+  );
+  return (
+    <View style={{ gap: 4 }} testID="hr-signal">
+      <AppText variant="name">
+        {t('hr.signal.title')}
+      </AppText>
+      {share === null ? (
+        <AppText variant="caption" muted testID="hr-signal-none">
+          {t('hr.signal.none')}
+        </AppText>
+      ) : (
+        <>
+          {data.filter((v) => v !== null).length < 2 ? null : (
+            <Sparkline data={data} range={PERCENT} color={colors.textSoft} height={28} accessibilityLabel={t('hr.signal.label')} testID="hr-signal-trace" />
+          )}
+          <AppText variant="caption" muted testID="hr-signal-share">
+            {t('hr.signal.share', { percent: formatNumber(share, 0, language) })}
+          </AppText>
+        </>
+      )}
+    </View>
+  );
+}
+
 function Legend() {
   const { t } = useT();
   const { colors } = useTheme();
@@ -234,7 +270,7 @@ function Legend() {
 export default function HeartRateScreen() {
   const { t, language } = useT();
   const { colors } = useTheme();
-  const { days, heartRateBetween, spo2Between, motionSeries, activities, setAside } = useAppData();
+  const { days, heartRateBetween, spo2Between, motionSeries, heartRateSignal, activities, setAside } = useAppData();
   const view = useViewRange(DAY_ONLY);
   const [steppedTo, setSteppedTo] = useState<string | null>(null);
   const viewIndex = indexOfDay(days, view.day);
@@ -246,6 +282,7 @@ export default function HeartRateScreen() {
     points: HeartRatePoint[];
     motion: { start: number; points: MotionPoint[] } | null;
   }>({ dayStart: -1, points: [], motion: null });
+  const [signal, setSignal] = useState<{ dayStart: number; tab: HrTab; buckets: HrSignalBucket[] } | null>(null);
   const [spo2, setSpo2] = useState<Spo2Point[] | null>(null);
   const day = days[index];
   const workouts = day === undefined ? [] : countedWorkouts(day.workouts, activities);
@@ -272,6 +309,17 @@ export default function HeartRateScreen() {
       cancelled = true;
     };
   }, [day, heartRateBetween, motionSeries]);
+
+  useEffect(() => {
+    if (!day || tab === 'resting') return;
+    let cancelled = false;
+    void Promise.all(tabWindows(day, tab).map((w) => heartRateSignal(w.from, w.to).catch((): HrSignalBucket[] => []))).then((parts) => {
+      if (!cancelled) setSignal({ dayStart: day.start, tab, buckets: parts.flat() });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [day, tab, heartRateSignal]);
 
   useEffect(() => {
     const night = day ? windowSpan(tabWindows(day, 'sleep')) : null;
@@ -421,6 +469,7 @@ export default function HeartRateScreen() {
               />
             )}
             {span !== null && day ? <MotionTrace points={motion !== null && motion.start === day.start ? motion.points : null} span={span} /> : null}
+            {span !== null && day ? <SignalTrace buckets={signal !== null && signal.dayStart === day.start && signal.tab === tab ? signal.buckets : null} span={span} /> : null}
           </Card>
           {tab === '24h' ? <Legend /> : null}
           {tab === 'workouts' && day && workouts.length > 0 ? (
