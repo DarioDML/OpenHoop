@@ -1,10 +1,11 @@
 import { View } from 'react-native';
 
+import { BUZZ } from '@/data/addOns';
 import { useAppData } from '@/data/context';
 import type { PhoneBuzzPrefs } from '@/data/phoneBuzz';
 import { useT } from '@/i18n/useT';
 import { isIos } from '@/lib/platform';
-import { phoneBuzzNative } from '@/lib/phoneBuzzNative';
+import { useAddOn } from '@/ui/addOns/useAddOns';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -13,7 +14,6 @@ import { Icon } from '@/ui/Icon';
 import { SettingsPage } from '@/ui/manage/SettingsPage';
 import { BuzzChoices } from '@/ui/phoneBuzz/BuzzChoices';
 import { AccessCard, InstallCard, OtherKeyCard } from '@/ui/phoneBuzz/SetupCards';
-import { useAddOn } from '@/ui/phoneBuzz/useAddOn';
 import { spacing, useTheme } from '@/ui/theme';
 
 function PhoneBuzzPage() {
@@ -24,9 +24,8 @@ function PhoneBuzzPage() {
   const save = (patch: Partial<PhoneBuzzPrefs>): void => {
     void updateUserData({ phoneBuzz: { ...prefs, ...patch } });
   };
-  const { state, refresh } = useAddOn(() => {
-    if (prefs.on) save({});
-  });
+  const item = useAddOn(BUZZ);
+  const { state } = item;
 
   return (
     <SettingsPage title={t('set.phoneBuzz')} testID="phone-buzz-screen">
@@ -48,13 +47,13 @@ function PhoneBuzzPage() {
         </AppText>
       </Card>
 
-      {prefs.on && (state === 'missing' || state === 'outdated') ? <InstallCard key={state} state={state} onReturn={refresh} /> : null}
+      {prefs.on && (state === 'missing' || state === 'outdated') ? <InstallCard item={item} /> : null}
       {prefs.on && state === 'other-key' ? <OtherKeyCard /> : null}
       {prefs.on && state === 'no-access' ? <AccessCard /> : null}
       {prefs.on && state === 'ready' ? <BuzzChoices prefs={prefs} quiet={userData.notifications} onChange={save} /> : null}
 
       {state === 'missing' ? null : (
-        <Button label={t('buzz.remove')} variant="outlineDanger" icon="trash" onPress={() => void phoneBuzzNative.removeAddOn()} testID="phone-buzz-remove" />
+        <Button label={t('buzz.remove')} variant="outlineDanger" icon="trash" onPress={item.remove} testID="phone-buzz-remove" />
       )}
     </SettingsPage>
   );

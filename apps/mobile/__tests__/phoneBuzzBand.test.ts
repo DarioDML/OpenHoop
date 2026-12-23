@@ -33,12 +33,8 @@ function fakeNative() {
     },
     setHeld: () => undefined,
     sendRules: () => undefined,
-    addOn: () => ({ installed: true, versionCode: 1, sameKey: true, access: true }),
     apps: async () => [],
     test: async () => 'played',
-    openAccessSettings: () => true,
-    openAppInfo: () => true,
-    removeAddOn: () => true,
   };
   return { native, configured, cleared: () => cleared };
 }
