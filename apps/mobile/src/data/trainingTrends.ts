@@ -15,9 +15,11 @@ import { addDays } from './derived';
 
 export const LOAD_TREND_CHART_DAYS = 91;
 export const LOAD_TREND_CHART_MIN_DAYS = 7;
-export const RECOVERY_TREND_MIN = 3;
+export const RECOVERY_CHART_MIN = 3;
+export const RECOVERY_GROUP = 3;
+export const RECOVERY_TREND_MIN = RECOVERY_GROUP * 2;
 export const RECOVERY_SHOWN = 8;
-export const RECOVERY_SAME_BPM = 3;
+export const RECOVERY_SAME_BPM = 8;
 export const RECOVERY_STOP_AFTER_S = 300;
 
 const DAY_MS = 86_400_000;
@@ -139,19 +141,24 @@ export interface RecoveryCard {
   direction: RecoveryDirection | null;
 }
 
+function mean60(points: readonly RecoveryPoint[]): number {
+  return points.reduce((sum, p) => sum + p.hrr60, 0) / points.length;
+}
+
 export function recoveryCard(days: readonly DayRecord[], index: number): RecoveryCard {
   const all = recoveryTrend(days.slice(0, index + 1));
   const points = all.slice(-RECOVERY_SHOWN);
   const latest = points[points.length - 1] ?? null;
-  const first = points[0] ?? null;
   const count = points.length;
   const needed = Math.max(0, RECOVERY_TREND_MIN - all.length);
-  const average60 = count === 0 ? null : points.reduce((sum, p) => sum + p.hrr60, 0) / count;
-  if (latest === null || first === null) return { state: 'none', latest: null, points, count, needed, average60, from: null, to: null, direction: null };
+  const average60 = count === 0 ? null : mean60(points);
+  if (latest === null) return { state: 'none', latest: null, points, count, needed, average60, from: null, to: null, direction: null };
   if (all.length < RECOVERY_TREND_MIN) return { state: 'first', latest, points, count, needed, average60, from: null, to: null, direction: null };
-  const change = latest.hrr60 - first.hrr60;
+  const from = Math.round(mean60(points.slice(0, RECOVERY_GROUP)));
+  const to = Math.round(mean60(points.slice(-RECOVERY_GROUP)));
+  const change = to - from;
   const direction: RecoveryDirection = change >= RECOVERY_SAME_BPM ? 'quicker' : change <= -RECOVERY_SAME_BPM ? 'slower' : 'same';
-  return { state: 'trend', latest, points, count, needed, average60, from: first.hrr60, to: latest.hrr60, direction };
+  return { state: 'trend', latest, points, count, needed, average60, from, to, direction };
 }
 
 export type ActivityRecovery = { kind: 'measured'; event: HrrEvent } | { kind: 'moving' };

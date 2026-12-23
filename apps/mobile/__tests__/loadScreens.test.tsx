@@ -506,19 +506,32 @@ describe('training trend cards', () => {
   });
 
   it('the recovery card shows the personal trend without an age rating', async () => {
-    const days10 = trainingDays(Array.from({ length: 10 }, (_, i) => ({ dose: 200, events: [event(0, 172, 20 + i, 40 + i)] })).map((d) => d));
+    const days10 = trainingDays(Array.from({ length: 10 }, (_, i) => ({ dose: 200, events: [event(0, 172, 20 + 2 * i, 40 + i)] })).map((d) => d));
     const withStops = days10.map((d) => ({ ...d, hrRecovery: { algo: 'hrr.post-effort@1', events: (d.hrRecovery?.events ?? []).map((e) => ({ ...e, stopT: d.start + 3_600 })) } }));
     await render(withAppData(<RecoveryScreen />, 'en', { days: withStops }));
     const card = screen.getByTestId('card-hr-recovery');
     expect(within(card).getByText(/^Quicker than (in|on) /)).toBeTruthy();
-    expect(within(card).getByText('Your 1-minute drop went from 22 to 29 bpm over your last 8 hard efforts.')).toBeTruthy();
-    expect(screen.getByTestId('hrr-after1')).toHaveTextContent(/29\s*bpm/);
-    expect(screen.getByTestId('hrr-after1')).toHaveTextContent(/172 to 143/);
+    expect(within(card).getByText('The first 3 of your last 8 hard efforts dropped 26 bpm on average in 1 minute, the last 3 36 bpm. Less than 8 bpm apart counts as the same, because one reading easily varies that much.')).toBeTruthy();
+    expect(screen.getByTestId('hrr-after1')).toHaveTextContent(/38\s*bpm/);
+    expect(screen.getByTestId('hrr-after1')).toHaveTextContent(/172 to 134/);
     expect(screen.getByTestId('hrr-after2')).toHaveTextContent(/49\s*bpm/);
     expect(JSON.stringify(card)).not.toMatch(/\bage\b|for your age|mortality|risk/i);
     await fireEvent.press(screen.getByTestId('hrr-name'));
     expect(screen.getByTestId('hrr-sheet-basis')).toHaveTextContent('Based on: Fecchio 2019; Mongin 2023');
-    expect(screen.getByTestId('hrr-sheet-average')).toHaveTextContent(/25\.5|26/);
+    expect(screen.getByTestId('hrr-sheet-average')).toHaveTextContent(/31/);
+  });
+
+  it('the recovery card shows the curve but no comparison between three and five efforts', async () => {
+    const four = trainingDays([20, 40, 20, 40].map((drop) => ({ dose: 200, events: [event(0, 172, drop, 45)] })));
+    const withStops = four.map((d) => ({ ...d, hrRecovery: { algo: 'hrr.post-effort@1', events: (d.hrRecovery?.events ?? []).map((e) => ({ ...e, stopT: d.start + 3_600 })) } }));
+    await render(withAppData(<RecoveryScreen />, 'en', { days: withStops }));
+    const card = within(screen.getByTestId('card-hr-recovery'));
+    expect(card.getByText('Your latest reading')).toBeTruthy();
+    expect(card.queryByText(/Quicker|Slower/)).toBeNull();
+    expect(card.getByTestId('hrr-chart')).toBeTruthy();
+    expect(card.getByTestId('hrr-progress').props.accessibilityLabel).toBe('4 of 6 efforts');
+    await fireEvent.press(card.getByTestId('hrr-name'));
+    expect(screen.getByTestId('hrr-sheet-average')).toHaveTextContent(/30 bpm/);
   });
 
   it('the recovery card says what it needs before the first reading', async () => {
@@ -532,7 +545,7 @@ describe('training trend cards', () => {
     const withOne = [one[0] ?? last1, { ...last1, hrRecovery: { algo: 'hrr.post-effort@1', events: [event(last1.start + 3_600, 172, 28, 41)] } }];
     await render(withAppData(<RecoveryScreen />, 'en', { days: withOne }));
     expect(within(screen.getByTestId('card-hr-recovery')).getByText('Your first reading')).toBeTruthy();
-    expect(screen.getByTestId('hrr-progress').props.accessibilityLabel).toBe('1 of 3 efforts');
+    expect(screen.getByTestId('hrr-progress').props.accessibilityLabel).toBe('1 of 6 efforts');
   });
 });
 

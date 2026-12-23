@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { formatElapsed, type ActivityType } from '@/data/activityDerived';
 import { useAppData } from '@/data/context';
-import { activityRecovery, recoveryCard, RECOVERY_TREND_MIN } from '@/data/trainingTrends';
+import { activityRecovery, recoveryCard, RECOVERY_CHART_MIN } from '@/data/trainingTrends';
 import { TERMS, basisKey, termFull } from '@/data/terms';
 import type { HeartRatePoint } from '@/data/types';
 import { useT } from '@/i18n/useT';
@@ -81,9 +81,9 @@ export function ActivityRecoveryCard({ days, start, end, type, zoneSeconds }: Pr
           testID: 'detail-hrr-sheet-this',
         };
   const averageRow =
-    summary.state === 'trend' && average !== null
+    summary.count >= RECOVERY_CHART_MIN && average !== null
       ? { label: t('hrr.sheet.average'), value: t('hrr.bpm', { value: bpm(average) }), sub: t('hrr.sheet.averageSub', { count: summary.count }), testID: 'detail-hrr-sheet-average' }
-      : { label: t('hrr.sheet.average'), value: t('hrr.sheet.averageLater', { min: RECOVERY_TREND_MIN }), sub: t('hrr.sheet.averageLaterSub', { count: summary.count }), testID: 'detail-hrr-sheet-average' };
+      : { label: t('hrr.sheet.average'), value: t('hrr.sheet.averageLater', { min: RECOVERY_CHART_MIN }), sub: t('hrr.sheet.averageLaterSub', { count: summary.count }), testID: 'detail-hrr-sheet-average' };
   return (
     <Card testID="detail-hrr" style={{ gap: spacing.md }}>
       <MetricName target={target} variant="cardTitle" accessibilityLabel={t('hrr.about')} onPress={() => setOpen(true)} testID="detail-hrr-name" />

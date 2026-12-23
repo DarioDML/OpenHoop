@@ -108,24 +108,30 @@ describe('heart-rate recovery', () => {
     ]);
   });
 
-  it('needs three efforts for the trend and shows the last eight', () => {
-    expect(RECOVERY_TREND_MIN).toBe(3);
+  it('needs six efforts for the comparison and shows the last eight', () => {
+    expect(RECOVERY_TREND_MIN).toBe(6);
     expect(RECOVERY_SHOWN).toBe(8);
-    expect(recoveryCard(trainingDays([{}, {}]), 1)).toMatchObject({ state: 'none', latest: null, needed: 3 });
+    expect(recoveryCard(trainingDays([{}, {}]), 1)).toMatchObject({ state: 'none', latest: null, needed: 6 });
     const one = recoveryCard(trainingDays([{ events: [event(10, 172, 28, 41)] }, {}]), 1);
-    expect(one).toMatchObject({ state: 'first', count: 1, needed: 2, latest: { peakHr: 172, hrr60: 28, hrr120: 41 } });
+    expect(one).toMatchObject({ state: 'first', count: 1, needed: 5, latest: { peakHr: 172, hrr60: 28, hrr120: 41 } });
     const ten = trainingDays(Array.from({ length: 10 }, (_, i) => ({ events: [event(i * 100, 170, 20 + i, 40)] })));
     const card = recoveryCard(ten, 9);
-    expect(card).toMatchObject({ state: 'trend', count: 8, from: 22, to: 29, direction: 'quicker' });
+    expect(card).toMatchObject({ state: 'trend', count: 8, from: 23, to: 28, direction: 'same' });
     expect(card.points.map((p) => p.hrr60)).toEqual([22, 23, 24, 25, 26, 27, 28, 29]);
     expect(card.average60).toBeCloseTo(25.5, 9);
   });
 
-  it('calls a change of less than 3 bpm about the same', () => {
-    const days = trainingDays([28, 26, 30].map((v, i) => ({ events: [event(i, 170, v, 40)] })));
-    expect(recoveryCard(days, 2)).toMatchObject({ direction: 'same', from: 28, to: 30 });
-    const slower = trainingDays([30, 26, 26].map((v, i) => ({ events: [event(i, 170, v, 40)] })));
-    expect(recoveryCard(slower, 2).direction).toBe('slower');
+  it('compares the first three with the last three and calls less than 8 bpm the same', () => {
+    const card = (drops: number[]) => recoveryCard(trainingDays(drops.map((v, i) => ({ events: [event(i, 170, v, 40)] }))), drops.length - 1);
+    expect(card([20, 22, 24, 27, 29, 31])).toMatchObject({ state: 'trend', from: 22, to: 29, direction: 'same' });
+    expect(card([20, 22, 24, 28, 30, 32])).toMatchObject({ from: 22, to: 30, direction: 'quicker' });
+    expect(card([28, 30, 32, 20, 22, 24])).toMatchObject({ from: 30, to: 22, direction: 'slower' });
+    expect(card([22, 22, 22, 22, 22, 40])).toMatchObject({ from: 22, to: 28, direction: 'same' });
+  });
+
+  it('makes no claim before the sixth effort', () => {
+    const five = trainingDays([20, 20, 30, 40, 40].map((v, i) => ({ events: [event(i, 170, v, 45)] })));
+    expect(recoveryCard(five, 4)).toMatchObject({ state: 'first', count: 5, needed: 1, average60: 30, from: null, to: null, direction: null });
   });
 
   it('finds the reading of an activity or says the stop was not still', () => {
