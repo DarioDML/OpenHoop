@@ -167,7 +167,9 @@ describe('Load screen', () => {
     expect(ring.getByText('of 100, live')).toBeTruthy();
   });
 
-  it('leaves out the age estimate once a maximum heart rate is entered', async () => {
+  it('says Load rests on an age estimate until a maximum heart rate is entered', async () => {
+    await render(withAppData(<LoadScreen />, 'en', { profile: { birthYear: 1990, maxHeartRate: null }, observedMaxHr: null }));
+    expect(screen.getByTestId('load-level')).toHaveTextContent(/Cardio load only.*maximum heart rate worked out from your age \(183 bpm\)/);
     await render(withAppData(<LoadScreen />, 'en', { profile: { birthYear: 1990, maxHeartRate: 191 } }));
     expect(screen.getByTestId('load-level')).toHaveTextContent(/Cardio load only/);
     expect(screen.getByTestId('load-level')).not.toHaveTextContent(/worked out from your age/);
@@ -183,7 +185,7 @@ describe('Load screen', () => {
     expect(screen.getByTestId('calories-split')).toBeTruthy();
     expect(screen.getByText('Load, last 14 days')).toBeTruthy();
     expect(screen.getByTestId('range-month')).toBeTruthy();
-    expect(screen.getByTestId('load-level')).toHaveTextContent(/Cardio load only.*maximum heart rate worked out from your age \(\d{3} bpm\)/);
+    expect(screen.getByTestId('load-level')).toHaveTextContent(/Cardio load only/);
     await fireEvent.press(screen.getByTestId('steps-card'));
     await fireEvent.press(screen.getByTestId('detail-open'));
     expect(router.push).toHaveBeenCalledWith('/training/steps');
