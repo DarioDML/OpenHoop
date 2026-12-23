@@ -82,5 +82,6 @@
   "vital.usual.below": "Deze nacht: {value}% onder je gemiddelde",
   "vital.status.aboveAverage": "{value} boven je gemiddelde",
   "vital.status.belowAverage": "{value} onder je gemiddelde",
-  "vital.status.atAverage": "op je gemiddelde"
+  "vital.status.atAverage": "op je gemiddelde",
+  "vital.status.measured": "{status} (gemeten, vóór de correctie)"
 }

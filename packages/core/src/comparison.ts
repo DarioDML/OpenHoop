@@ -1,4 +1,4 @@
-import { COMPARISON_MIN_HELD_OUT, agreement, chronologicalSplit, noWorse } from '@openhoop/analytics';
+import { COMPARISON_MIN_HELD_OUT, agreement, chronologicalSplit, noWorse, usesSecondSensor } from '@openhoop/analytics';
 import type { Agreement, Series } from '@openhoop/analytics';
 import { CANDIDATE_METRICS, SLOTS } from './candidates/index';
 import type { AlgoSlot, CandidateMetric, Features, FitParams, FitRow, SkinBaselineInput, Slots } from './candidates/index';
@@ -80,12 +80,17 @@ function specsOf<I, O>(slot: AlgoSlot<I, O>): Spec[] {
   ];
 }
 
+// The change in an export is not corrected for the second sensor, so it says nothing about a change that is.
+function skinSpecs(slots: Slots): Spec[] {
+  return specsOf(slots.skinTemp).filter((spec) => !usesSecondSensor(spec.algo));
+}
+
 function specsBy(slots: Slots): Record<CandidateMetric, Spec[]> {
   return {
     hrv: specsOf(slots.hrv),
     restingHr: specsOf(slots.restingHr),
     respiratory: specsOf(slots.respiratory),
-    skinTemp: specsOf(slots.skinTemp),
+    skinTemp: skinSpecs(slots),
     readiness: specsOf(slots.readiness),
     sleepScore: specsOf(slots.sleepScore),
     maxHr: specsOf(slots.maxHr),

@@ -1,3 +1,4 @@
+import { usesSecondSensor } from '@openhoop/analytics';
 import { router, type Href } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
@@ -67,7 +68,12 @@ function shownFor(metric: MetricSlug, units: Units, language: Language, t: TFunc
   return { value: (v) => (unit === '%' ? `${number(v)}%` : `${number(v)} ${unit}`), band: (b) => (temp ? temperatureRangeIn(b, units) : b), unit };
 }
 
-function vitalSubtitle(t: TFunction, language: Language, units: Units, metric: MetricSlug, row: VitalWindowRow, range: RangeKey, change: number | null): string | null {
+interface SkinChange {
+  value: number;
+  corrected: boolean;
+}
+
+function vitalSubtitle(t: TFunction, language: Language, units: Units, metric: MetricSlug, row: VitalWindowRow, range: RangeKey, change: SkinChange | null): string | null {
   if (row.value === null) return null;
   const shown = shownFor(metric, units, language, t);
   const decimals = METRIC_SPECS[metric].decimals;
@@ -79,8 +85,8 @@ function vitalSubtitle(t: TFunction, language: Language, units: Units, metric: M
       ? t(day ? 'healthTab.dayNoRange' : 'healthTab.avgNoRange')
       : t(day ? `usual.${status}` : `healthTab.avg.${status}`, { low: formatNumber(band.low, decimals, language), high: formatNumber(band.high, decimals, language) });
   if (metric !== 'temp' || change === null) return text;
-  const delta = formatTemperatureDelta(change, units, language);
-  return `${t('usual.fromUsual', { change: `${delta.value} ${delta.unit}` })}. ${text}`;
+  const delta = formatTemperatureDelta(change.value, units, language);
+  return `${t(change.corrected ? 'usual.fromUsualCorrected' : 'usual.fromUsual', { change: `${delta.value} ${delta.unit}` })}. ${text}`;
 }
 
 interface VitalRowProps {
@@ -196,7 +202,9 @@ export default function HealthScreen() {
   const anchor = rows.reduce((best, r) => Math.max(best, r.row.lastIndex), -1);
   const progress = anchor >= 0 ? buildingProgress('normalRange', days, anchor) : null;
   const changeKey: MetricKey = 'skinTempDeviation';
-  const change = mean(nightsIn(days, window, changeKey).map((n) => n.value));
+  const changeNights = nightsIn(days, window, changeKey).filter((n) => n.value !== null);
+  const changeMean = mean(changeNights.map((n) => n.value));
+  const change: SkinChange | null = changeMean === null ? null : { value: changeMean, corrected: changeNights.some((n) => usesSecondSensor(days[n.index]?.skinTempDeviationC.algo ?? '')) };
   const vitalsTitle = t('health.vitals.title');
   const vitalsStatement = judged === 0 ? null : within === judged ? t('health.vitals.allInside', { count: judged }) : t('health.vitals.inside', { within, judged });
 

@@ -133,6 +133,7 @@ describe('comparison', () => {
     const vendor = vendorOf(days.map((d, i) => cycle(d.start, { skinTempC: abs[i] ?? null })));
     const report = buildReport(days, vendor, SLOTS).metrics.find((m) => m.metric === 'skinTemp');
     expect(report?.shared).toBe(3);
+    expect(report?.versions.map((v) => v.algo)).toEqual([ALGO.skinTemp, CANDIDATE_ALGO.skinTemp]);
     expect(report?.nights.map((n) => n.reference)).toEqual([
       expect.closeTo(33.1 - 33.2, 9),
       expect.closeTo(33.3 - (33.0 + 33.2 + 33.4 + 33.1) / 4, 9),

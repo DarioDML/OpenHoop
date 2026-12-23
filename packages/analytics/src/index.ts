@@ -63,7 +63,16 @@ export type { ReadinessNight, ReadinessResult } from './readiness';
 export { COMPARISON_MIN_HELD_OUT, LOA_Z, agreement, chronologicalSplit, concordance, noWorse } from './agreement';
 export type { Agreement, Series } from './agreement';
 export { READINESS_V2_NIGHTS, readinessV2 } from './readiness';
-export { SKIN_V2_MIN_NIGHTS, SKIN_V2_NIGHTS, skinBaselineMedian } from './temperature';
+export {
+  SKIN_V2_MIN_NIGHTS,
+  SKIN_V2_NIGHTS,
+  SKIN_V3_MIN_NIGHTS,
+  SKIN_V3_NIGHTS,
+  skinBaselineCorrected,
+  skinBaselineMedian,
+  skinNightsWithBoth,
+  usesSecondSensor,
+} from './temperature';
 export type { SkinNight } from './temperature';
 export {
   OFF_NIGHT_BASELINE_NIGHTS,

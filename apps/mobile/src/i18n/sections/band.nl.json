@@ -106,8 +106,6 @@
   "bandPage.raw.decoded.activityClassBody": "De eigen inschatting van de band van wat je doet, zoals stilzitten of wandelen.",
   "bandPage.raw.decoded.gravity": "Zwaartekrachtvector",
   "bandPage.raw.decoded.gravityBody": "In welke richting de band wijst, volgens de bewegingssensor.",
-  "bandPage.raw.decoded.secondTemp": "Tweede temperatuursensor",
-  "bandPage.raw.decoded.secondTempBody": "Een tweede temperatuurmeting van binnen in de band.",
   "bandPage.raw.decoded.ecgLeads": "ECG-afleidingskanalen",
   "bandPage.raw.decoded.ecgLeadsBody": "De afzonderlijke elektrodekanalen van een ECG-opname.",
   "bandPage.raw.decodedNote": "Bewaard in de ruwe records; nog geen scherm leest ze.",

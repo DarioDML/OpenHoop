@@ -1,4 +1,4 @@
-import { ALGO, CANDIDATE_ALGO, READINESS_NIGHTS, READINESS_V2_NIGHTS, SKIN_V2_NIGHTS, stageValidationOf } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, READINESS_NIGHTS, READINESS_V2_NIGHTS, SKIN_V2_NIGHTS, SKIN_V3_NIGHTS, skinNightsWithBoth, stageValidationOf, usesSecondSensor } from '@openhoop/analytics';
 import type { DayRecord, Derived } from '@openhoop/core';
 import { SKIN_BASELINE_NIGHTS } from '@openhoop/core/calculations';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
@@ -9,6 +9,7 @@ import type { CalculationOption } from '@/data/calculationChoice';
 import { useAppData } from '@/data/context';
 import { mainNightSpan } from '@/data/dailyDerived';
 import { baselineAt, BASELINE_DAYS, type MetricKey } from '@/data/derived';
+import { skinNight } from '@/data/progress';
 import type { TermId } from '@/data/terms';
 import type { Language, ParityLevel } from '@/data/types';
 import { countKey, isTranslationKey, type TranslationKey } from '@/i18n';
@@ -99,6 +100,7 @@ const LEAVES_OUT: Readonly<Record<string, number>> = {
   [ALGO.readiness]: READINESS_NIGHTS,
   [CANDIDATE_ALGO.readiness]: READINESS_V2_NIGHTS,
   [CANDIDATE_ALGO.skinTemp]: SKIN_V2_NIGHTS,
+  [CANDIDATE_ALGO.skinTempCorrected]: SKIN_V3_NIGHTS,
 };
 
 const STAGE_TERMS: readonly TermId[] = ['stages', 'restorative', 'latency', 'disturbances'];
@@ -217,13 +219,14 @@ function leftOutText(t: TFunction, language: Language, term: TermId, days: reado
   return text.length === 0 ? null : text.join(' ');
 }
 
-/** The skin temperature a night's change is measured from: the mean of the last nights in version 1, the median without unusual nights in version 2. */
+/** The skin temperature a night's change is measured from: the mean of the last nights in version 1, the median without unusual nights in version 2, a line through the second sensor's temperatures in version 3. */
 function skinBaselineText(t: TFunction, days: readonly DayRecord[], index: number, derived: Derived | null): string {
   const earlier = days.slice(0, Math.max(0, index));
   if (derived?.algo === CANDIDATE_ALGO.skinTemp) {
     const count = earlier.slice(-SKIN_V2_NIGHTS).filter((d) => d.offNight?.flagged !== true && d.skinTempC.value !== null).length;
     return t('made.against.skinMedian', { count });
   }
+  if (derived !== null && usesSecondSensor(derived.algo)) return t('made.against.skinSecond', { count: skinNightsWithBoth(earlier.map(skinNight)).length });
   const count = Math.min(SKIN_BASELINE_NIGHTS, earlier.filter((d) => d.skinTempC.value !== null).length);
   return t('made.against.skinMean', { count });
 }

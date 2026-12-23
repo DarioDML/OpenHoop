@@ -1,3 +1,4 @@
+import { CANDIDATE_ALGO } from '@openhoop/analytics';
 import type { EcgSummary } from '@openhoop/core';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -225,6 +226,16 @@ describe('review fixes', () => {
     await render(withAppData(<HealthScreen />, 'en', { days: warm, settings: { ...createFixtureSettings('en', FIXTURE_NOW), units: 'imperial' } }));
     await act(async () => fireEvent.press(screen.getByTestId('range-day')));
     expect(screen.getByTestId('health-vital-skin-temperature-line')).toHaveTextContent(/^\+0[.,]5 °F from your usual\./);
+  });
+
+  it('marks a corrected skin temperature change as corrected', async () => {
+    const base = createFixtureDays(FIXTURE_NOW);
+    const last = base[base.length - 1];
+    if (last === undefined) throw new Error('no day');
+    const corrected = [...base.slice(0, -1), { ...last, skinTempDeviationC: { value: 0.3, reason: null, coverage: 1, algo: CANDIDATE_ALGO.skinTempCorrected } }];
+    await render(withAppData(<HealthScreen />, 'en', { days: corrected }));
+    await act(async () => fireEvent.press(screen.getByTestId('range-day')));
+    expect(screen.getByTestId('health-vital-skin-temperature-line')).toHaveTextContent(/^\+0[.,]3 °C from your usual, corrected/);
   });
 
   it('opens on Day when a link asks for it', async () => {

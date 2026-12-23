@@ -14,7 +14,7 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | Resting heart rate | B | Lowest 5-minute mean in sleep | `hrv.ts` | own choice; Dial 2025 for context |
 | Breathing rate | B | Rhythm of the beat intervals in sleep | `respiratory.ts` | reference project |
 | SpO₂ | A | Mean of the valid windows; each window is the median of what the band reports | `spo2.ts` | the band |
-| Skin temperature | A | Night mean of the band's sensor; the change is against the mean of your last 14 nights with a value (3 needed) | `temperature.ts` | the band |
+| Skin temperature | A | Night mean of the band's sensor; the change is against the mean of your last 14 nights with a value (3 needed). Two other calculations can be chosen: the median of 28 nights, and an experimental one corrected with the band's second temperature sensor | `temperature.ts` | the band |
 | Sleep need, debt, Sleep score | B | Formulas and constants of the reference project, fitted on one wearer; above Load 15 the Load part of sleep need rises in a straight line, 6.2 min per point (own choice) | `sleepNeed.ts` | reference project; Watson 2015, Kitamura 2016 |
 | Sleep consistency | C | Spread of bed and wake times over the last nights | `sleepNeed.ts` | own design |
 | Sleep regularity | C | Sleep Regularity Index over 7 days | `regularity.ts` | Phillips 2017 |
@@ -26,7 +26,7 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 
 Night values (HRV, resting heart rate, breathing rate, SpO₂, skin temperature and the heart-rate dip) start when you lie still before sleep, up to 60 minutes before the band flags sleep.
 
-The last 28 nights means something a little different for each value. Readiness: your last 28 complete nights, unusual nights left out, however long ago. Unusual night: the last 28 calendar nights, unusual ones left out. HRV trend: the 28 latest nights with HRV that were not unusual, looking back at most 56 nights. Skin temperature change on the four-week alternative: the last 28 stored days, unusual and empty ones left out.
+The last 28 nights means something a little different for each value. Readiness: your last 28 complete nights, unusual nights left out, however long ago. Unusual night: the last 28 calendar nights, unusual ones left out. HRV trend: the 28 latest nights with HRV that were not unusual, looking back at most 56 nights. Skin temperature change on the four-week alternative: the last 28 stored days, unusual and empty ones left out; the corrected alternative uses the same 28 days and needs both temperature sensors on 7 of them.
 
 ## Scores
 

@@ -82,5 +82,6 @@
   "vital.usual.below": "This night: {value}% below your average",
   "vital.status.aboveAverage": "{value} above your average",
   "vital.status.belowAverage": "{value} below your average",
-  "vital.status.atAverage": "at your average"
+  "vital.status.atAverage": "at your average",
+  "vital.status.measured": "{status} (measured, before the correction)"
 }

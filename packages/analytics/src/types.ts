@@ -9,6 +9,7 @@ export interface Sample {
   spo2Raw: number | null;
   state: BandStateName | null;
   motionG: number | null;
+  auxTempC?: number | null;
 }
 
 export type Reason = 'no-data' | 'low-coverage' | 'no-sleep' | 'missing-signal' | 'needs-history' | 'no-profile';
@@ -74,6 +75,7 @@ export const CANDIDATE_ALGO = {
   restingHr: 'rhr.low3x5m@1',
   respiratory: 'resp.rsa@2',
   skinTemp: 'temp.night-mean@2',
+  skinTempCorrected: 'temp.night-mean@3',
   readinessV1: 'readiness.rec-rhr@1',
   readiness: 'readiness.rec-rhr@2',
   readinessMapped: 'readiness.rec-rhr@3',

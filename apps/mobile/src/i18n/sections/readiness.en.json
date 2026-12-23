@@ -121,6 +121,8 @@
   "calc.readiness.rec-rhr@1.line": "Starts from another wearer's HRV and moves to yours over months, so it reads low at first and high later.",
   "calc.temp.night-mean@2.name": "Four-week median baseline",
   "calc.temp.night-mean@2.line": "Measures the change from the middle value of your last 28 nights, leaving unusual nights out, so a few warm nights do not move your usual.",
+  "calc.temp.night-mean@3.name": "Corrected with the second sensor",
+  "calc.temp.night-mean@3.line": "Experimental. The band has a second temperature sensor. What both sensors do together is taken out, because it can come from your bedding, the room or how the strap sits. A real rise in body temperature can then look smaller too. Unusual nights keep using the measured temperature. Needs 7 earlier nights.",
   "readinessTrends.avg": "avg {value}%",
   "readinessTrends.per.week": "Weekly average",
   "readinessTrends.per.month": "Monthly average",

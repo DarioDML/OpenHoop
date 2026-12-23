@@ -90,7 +90,6 @@ describe('Band raw data', () => {
     for (const [name, line] of [
       ['Activity class', "The band's own guess of what you are doing, such as still or walking."],
       ['Gravity vector', 'Which way the band points, from the motion sensor.'],
-      ['Second temperature sensor', 'A second temperature reading from inside the band.'],
       ['ECG lead channels', 'The separate electrode channels of an ECG recording.'],
     ] as const) {
       expect(within(list).getByText(name)).toBeTruthy();
