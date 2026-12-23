@@ -4,7 +4,7 @@ import { useState, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { formatLongDay } from '@/data/dailyDerived';
-import { RECOVERY_TREND_MIN, effortType, recoveryCard, recoveryTrend, type RecoveryCard as CardModel, type RecoveryPoint } from '@/data/trainingTrends';
+import { RECOVERY_CHART_MIN, RECOVERY_GROUP, RECOVERY_SAME_BPM, RECOVERY_TREND_MIN, effortType, recoveryCard, recoveryTrend, type RecoveryCard as CardModel, type RecoveryPoint } from '@/data/trainingTrends';
 import { TERMS, basisKey, termFull, termName } from '@/data/terms';
 import type { Language } from '@/data/types';
 import type { TFunction } from '@/i18n/useT';
@@ -146,11 +146,11 @@ function RecoverySheet({ model, day, days, activities, onClose }: SheetProps): R
           sub: t('hrr.sheet.latestSub', { noun: noun(t, activities, latest, days), date: formatLongDay(latest.day, language), hrr120: bpm(latest.hrr120) }),
           testID: 'hrr-sheet-latest',
         },
-    model.state === 'trend' && model.average60 !== null
+    model.count >= RECOVERY_CHART_MIN && model.average60 !== null
       ? { label: t('hrr.sheet.average'), value: t('hrr.bpm', { value: bpm(model.average60) }), sub: t('hrr.sheet.averageSub', { count: model.count }), testID: 'hrr-sheet-average' }
       : {
           label: t('hrr.sheet.average'),
-          value: t('hrr.sheet.averageLater', { min: RECOVERY_TREND_MIN }),
+          value: t('hrr.sheet.averageLater', { min: RECOVERY_CHART_MIN }),
           sub: latest === null ? t('hrr.sheet.noneAverageSub') : t('hrr.sheet.averageLaterSub', { count: model.count }),
           testID: 'hrr-sheet-average',
         },
@@ -219,7 +219,7 @@ export function RecoveryCard({ days, index, activities }: Props): ReactElement {
             {headline(t, language, model)}
           </AppText>
           <AppText variant="label" soft>
-            {t('hrr.trendSub', { from: bpm(model.from ?? 0), to: bpm(model.to ?? 0), count: model.count })}
+            {t('hrr.trendSub', { from: bpm(model.from ?? 0), to: bpm(model.to ?? 0), group: RECOVERY_GROUP, count: model.count, same: RECOVERY_SAME_BPM })}
           </AppText>
         </View>
       ) : null}
@@ -236,13 +236,13 @@ export function RecoveryCard({ days, index, activities }: Props): ReactElement {
         </View>
       ) : null}
       {latest !== null ? <RecoveryValues peakHr={latest.peakHr} hrr60={latest.hrr60} hrr120={latest.hrr120} testID="hrr" /> : null}
-      {model.state === 'trend' && first !== undefined && middle !== undefined && latest !== null ? (
+      {model.count >= RECOVERY_CHART_MIN && first !== undefined && middle !== undefined && latest !== null ? (
         <>
           <TrendChart
             testID="hrr-chart"
             height={120}
             dots="all"
-            accessibilityLabel={t('hrr.chartLabel', { count: model.count, from: bpm(model.from ?? 0), to: bpm(model.to ?? 0) })}
+            accessibilityLabel={t('hrr.chartLabel', { count: model.count, from: bpm(first.hrr60), to: bpm(latest.hrr60) })}
             labels={[dayMonth(first.day, language), dayMonth(middle.day, language), dayMonth(latest.day, language)]}
             series={[{ data: model.points.map((p) => p.hrr60), color: colors.accent }]}
           />
