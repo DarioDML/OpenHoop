@@ -35,7 +35,7 @@ export function isWanted(id: AddOnId): boolean {
   return wanted.has(id);
 }
 
-/** A finished attempt means nothing any more once every page that showed it is closed. */
+/** Forgets a finished attempt once the last page that showed it is closed. One that ends while no page is open waits for the next page, so a failure is not missed. */
 export function subscribeSteps(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

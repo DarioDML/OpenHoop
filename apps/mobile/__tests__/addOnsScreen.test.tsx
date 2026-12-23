@@ -50,6 +50,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 import AddOnsScreen from '@/app/you/add-ons/index';
 import AddOnScreen from '@/app/you/add-ons/[id]';
+import { useAddOnWatch } from '@/ui/addOns/useAddOns';
 
 const MISSING: AddOnStatus = { installed: false, versionCode: 0, versionName: '', sameKey: false, notificationAccess: false };
 const NO_ACCESS: AddOnStatus = { installed: true, versionCode: 1, versionName: '1.0', sameKey: true, notificationAccess: false };
@@ -58,21 +59,39 @@ const OUTDATED: AddOnStatus = { ...READY, versionCode: 0, versionName: '0.9' };
 const OTHER_KEY: AddOnStatus = { ...NO_ACCESS, sameKey: false };
 
 let saved: UserData;
+let change: (patch: Partial<UserData>) => Promise<boolean>;
+let openPage: (node: ReactNode) => void;
 
-async function show(node: ReactNode, status: AddOnStatus, on = false, language: Language = 'en'): Promise<void> {
+/** The root of the app does this. */
+function Watch() {
+  useAddOnWatch();
+  return null;
+}
+
+async function show(first: ReactNode, status: AddOnStatus, on = false, language: Language = 'en'): Promise<void> {
   mockAddOns.status.mockReturnValue(status);
   const base = defaultUserData();
   const start: UserData = { ...base, phoneBuzz: { ...base.phoneBuzz, on } };
   function Host() {
     const [userData, setUserData] = useState<UserData>(start);
+    const [node, setNode] = useState<ReactNode>(first);
     saved = userData;
-    return withAppData(node, language, {
-      userData,
-      updateUserData: async (patch) => {
-        setUserData((current) => ({ ...current, ...patch }));
-        return true;
+    openPage = setNode;
+    change = async (patch) => {
+      setUserData((current) => ({ ...current, ...patch }));
+      return true;
+    };
+    return withAppData(
+      <>
+        <Watch />
+        {node}
+      </>,
+      language,
+      {
+        userData,
+        updateUserData: change,
       },
-    });
+    );
   }
   await render(<Host />);
 }
@@ -192,9 +211,63 @@ describe('add-ons list', () => {
     mockInstall.mockResolvedValue({ ok: false, reason: 'download-failed' });
     await show(list, MISSING);
     await fireEvent.press(installButton());
-    await screen.unmount();
-    await show(list, MISSING);
+    await act(async () => openPage(null));
+    await act(async () => openPage(<AddOnsScreen />));
+    expect(installButton()).toHaveTextContent('Install');
     expect(screen.queryByTestId('add-on-problem-download-failed')).toBeNull();
+  });
+
+  describe('when the page is closed during a download', () => {
+    let finish: (result: InstallResult) => void;
+    beforeEach(() => {
+      mockInstall.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+    });
+
+    it('still switches a new add-on on', async () => {
+      await show(list, MISSING);
+      await fireEvent.press(installButton());
+      await act(async () => openPage(null));
+      mockAddOns.status.mockReturnValue(NO_ACCESS);
+      await act(async () => finish({ ok: true }));
+      expect(saved.phoneBuzz.on).toBe(true);
+    });
+
+    it('leaves a feature off that was switched off meanwhile', async () => {
+      await show(list, OUTDATED, true);
+      await fireEvent.press(installButton());
+      await act(async () => openPage(null));
+      await act(async () => void change({ phoneBuzz: { ...saved.phoneBuzz, on: false } }));
+      mockAddOns.status.mockReturnValue(READY);
+      await act(async () => finish({ ok: true }));
+      expect(saved.phoneBuzz.on).toBe(false);
+    });
+
+    it('shows a failure on the next visit', async () => {
+      await show(list, MISSING);
+      await fireEvent.press(installButton());
+      await act(async () => openPage(null));
+      await act(async () => finish({ ok: false, reason: 'download-failed' }));
+      await act(async () => openPage(<AddOnsScreen />));
+      expect(screen.getByTestId('add-on-problem-download-failed')).toBeTruthy();
+    });
+  });
+
+  it('does not stay busy when an install breaks off', async () => {
+    mockInstall.mockRejectedValue(new Error('no storage'));
+    await show(list, MISSING);
+    await fireEvent.press(installButton());
+    expect(screen.getByTestId('add-on-problem-download-failed')).toBeTruthy();
+  });
+
+  it('switches off after a removal in Android itself, with no add-on page open', async () => {
+    await show(null, READY, true);
+    await androidReports(MISSING);
+    expect(saved.phoneBuzz.on).toBe(false);
   });
 
   it('asks for an update and keeps a feature that is off, off', async () => {

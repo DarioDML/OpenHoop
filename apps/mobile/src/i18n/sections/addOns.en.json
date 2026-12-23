@@ -44,7 +44,7 @@
   "addOns.other.hint": "Android asks you to confirm.",
 
   "addOns.fail.network.title": "Downloading is not allowed yet",
-  "addOns.fail.network.body": "“New versions” is off under Privacy, and add-ons use the same permission. Allow it, then come back and tap Install.",
+  "addOns.fail.network.body": "“New versions” is off under Privacy, and add-ons use the same permission. Allow it, then come back and try again.",
   "addOns.fail.download.title": "The download failed",
   "addOns.fail.download.body": "Nothing was installed. Check your internet connection and try again.",
   "addOns.fail.hash.title": "The download was not right",

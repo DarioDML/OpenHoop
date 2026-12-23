@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { AppState } from 'react-native';
 
 import { ADD_ONS, addOnState, afterChange, installAddOn, type AddOn, type AddOnId, type AddOnState } from '@/data/addOns';
+import type { InstallResult } from '@/data/apkInstall';
 import { nativeInstallDeps } from '@/data/apkInstallNative';
 import { useAppData } from '@/data/context';
 import { addOnsNative } from '@/lib/addOnsNative';
+import { isIos } from '@/lib/platform';
 import { netFetch } from '@/net';
 
 import { IDLE, installSteps, isWanted, setStep, subscribeSteps, unwant, want, type InstallStep } from './installSteps';
@@ -31,14 +33,22 @@ function read(addOn: AddOn): Installed {
   return { state: addOnState(addOn, status), versionName: status.versionName };
 }
 
+const checks = new Set<() => void>();
+
+function checkAgain(): void {
+  checks.forEach((check) => check());
+}
+
 /** Android finishes an uninstall after its dialog has closed, so a return to the app is not enough. */
 function useAndroidChanges(refresh: () => void): void {
   useEffect(() => {
+    checks.add(refresh);
     const stop = addOnsNative.onChange(refresh);
     const subscription = AppState.addEventListener('change', (app) => {
       if (app === 'active') refresh();
     });
     return () => {
+      checks.delete(refresh);
       stop();
       subscription.remove();
     };
@@ -61,50 +71,62 @@ function without(ids: ReadonlySet<AddOnId>, id: AddOnId): ReadonlySet<AddOnId> {
   return new Set([...ids].filter((other) => other !== id));
 }
 
-/** Follows every add-on and keeps its feature in step with what Android reports. */
+/** Saves what a change in Android means for the features. Mounted once at the root, so it always sees the current choices, whichever page is open. */
+export function useAddOnWatch(): void {
+  const { ready, userData, updateUserData } = useAppData();
+  const data = useRef(userData);
+  data.current = userData;
+  const seen = useRef(new Map<AddOnId, AddOnState>());
+
+  const check = useCallback((): void => {
+    if (!ready || isIos()) return;
+    for (const addOn of ADD_ONS) {
+      const { state } = read(addOn);
+      const before = seen.current.get(addOn.id);
+      if (state === before) continue;
+      seen.current.set(addOn.id, state);
+      if (before === undefined) continue;
+      const patch = afterChange(addOn, before, state, data.current, isWanted(addOn.id));
+      if (patch !== null) void updateUserData(patch);
+      unwant(addOn.id);
+      setStep(addOn.id, IDLE);
+    }
+  }, [ready, updateUserData]);
+
+  useEffect(check, [check]);
+  useAndroidChanges(check);
+}
+
+async function install(addOn: AddOn, state: AddOnState): Promise<void> {
+  if (state === 'missing') want(addOn.id);
+  setStep(addOn.id, { kind: 'busy', fraction: 0 });
+  const result = await installAddOn(addOn, Constants.expoConfig?.version ?? '0', netFetch, nativeInstallDeps(), (fraction) => setStep(addOn.id, { kind: 'busy', fraction })).catch((): InstallResult => ({ ok: false, reason: 'download-failed' }));
+  if (!result.ok) unwant(addOn.id);
+  setStep(addOn.id, result.ok ? { kind: 'closed' } : { kind: 'failed', reason: result.reason });
+  checkAgain();
+}
+
+/** Every add-on as Android has it now, with what the wearer can do about it. */
 export function useAddOns(): (addOn: AddOn) => AddOnItem {
-  const { userData, updateUserData } = useAppData();
+  const { userData } = useAppData();
   const [installed, setInstalled] = useState(readAll);
   const [removed, setRemoved] = useState<ReadonlySet<AddOnId>>(() => new Set());
   const steps = useSyncExternalStore(subscribeSteps, installSteps);
-  const seen = useRef(new Map<AddOnId, AddOnState>());
-  const save = useRef((_addOn: AddOn, _before: AddOnState | null, _after: AddOnState): void => undefined);
-  useEffect(() => {
-    save.current = (addOn, before, after) => {
-      const patch = afterChange(addOn, before, after, userData, isWanted(addOn.id));
-      if (patch !== null) void updateUserData(patch);
-    };
-  });
+  const shown = useRef(installed);
 
   const refresh = useCallback((): void => {
     const next = readAll();
-    setInstalled(next);
     for (const addOn of ADD_ONS) {
-      const { state } = next.get(addOn.id) ?? read(addOn);
-      const before = seen.current.get(addOn.id) ?? null;
+      const before = shown.current.get(addOn.id)?.state;
+      const state = next.get(addOn.id)?.state;
       if (state === before) continue;
-      seen.current.set(addOn.id, state);
-      save.current(addOn, before, state);
-      if (state !== 'missing') unwant(addOn.id);
-      if (before === null) continue;
-      setStep(addOn.id, IDLE);
       const gone = state === 'missing' && before !== 'other-key';
       setRemoved((current) => (gone ? new Set([...current, addOn.id]) : without(current, addOn.id)));
     }
+    shown.current = next;
+    setInstalled(next);
   }, []);
-
-  useEffect(refresh, [refresh]);
   useAndroidChanges(refresh);
-
-  const install = async (addOn: AddOn, state: AddOnState): Promise<void> => {
-    if (state === 'missing') want(addOn.id);
-    setRemoved((current) => without(current, addOn.id));
-    setStep(addOn.id, { kind: 'busy', fraction: 0 });
-    const result = await installAddOn(addOn, Constants.expoConfig?.version ?? '0', netFetch, nativeInstallDeps(), (fraction) => setStep(addOn.id, { kind: 'busy', fraction }));
-    setStep(addOn.id, result.ok ? { kind: 'closed' } : { kind: 'failed', reason: result.reason });
-    if (!result.ok) unwant(addOn.id);
-    refresh();
-  };
 
   return (addOn) => {
     const { state, versionName } = installed.get(addOn.id) ?? read(addOn);
@@ -115,7 +137,10 @@ export function useAddOns(): (addOn: AddOn) => AddOnItem {
       on: addOn.isOn(userData),
       step: steps.get(addOn.id) ?? IDLE,
       removed: removed.has(addOn.id),
-      install: () => install(addOn, state),
+      install: () => {
+        setRemoved((current) => without(current, addOn.id));
+        return install(addOn, state);
+      },
       remove: () => void addOnsNative.remove(addOn.packageName),
     };
   };

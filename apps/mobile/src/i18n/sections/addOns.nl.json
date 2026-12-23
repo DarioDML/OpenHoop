@@ -44,7 +44,7 @@
   "addOns.other.hint": "Android vraagt je om te bevestigen.",
 
   "addOns.fail.network.title": "Downloaden mag nog niet",
-  "addOns.fail.network.body": "“Nieuwe versies” staat uit bij Privacy, en add-ons gebruiken dezelfde toestemming. Sta het toe, kom dan terug en tik op Installeren.",
+  "addOns.fail.network.body": "“Nieuwe versies” staat uit bij Privacy, en add-ons gebruiken dezelfde toestemming. Sta het toe, kom dan terug en probeer het opnieuw.",
   "addOns.fail.download.title": "Het downloaden is mislukt",
   "addOns.fail.download.body": "Er is niets geïnstalleerd. Controleer je internetverbinding en probeer het opnieuw.",
   "addOns.fail.hash.title": "De download klopte niet",

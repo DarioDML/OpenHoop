@@ -61,6 +61,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 import PhoneBuzzScreen from '@/app/settings/phone-buzz';
 import PhoneBuzzAppsScreen from '@/app/settings/phone-buzz-apps';
+import { useAddOnWatch } from '@/ui/addOns/useAddOns';
 
 const MISSING: AddOnStatus = { installed: false, versionCode: 0, versionName: '', sameKey: false, notificationAccess: false };
 const NO_ACCESS: AddOnStatus = { installed: true, versionCode: 1, versionName: '1.0', sameKey: true, notificationAccess: false };
@@ -75,19 +76,32 @@ const listeners: ((state: AppStateStatus) => void)[] = [];
 let saved: UserData;
 let patches: Partial<UserData>[];
 
+/** The root of the app does this. */
+function Watch() {
+  useAddOnWatch();
+  return null;
+}
+
 async function show(node: ReactNode, prefs: Partial<PhoneBuzzPrefs>, language: Language = 'en'): Promise<void> {
   const start: UserData = { ...defaultUserData(), phoneBuzz: { ...defaultPhoneBuzzPrefs(), ...prefs } };
   function Host() {
     const [userData, setUserData] = useState<UserData>(start);
     saved = userData;
-    return withAppData(node, language, {
-      userData,
-      updateUserData: async (patch) => {
-        patches.push(patch);
-        setUserData((current) => ({ ...current, ...patch }));
-        return true;
+    return withAppData(
+      <>
+        <Watch />
+        {node}
+      </>,
+      language,
+      {
+        userData,
+        updateUserData: async (patch) => {
+          patches.push(patch);
+          setUserData((current) => ({ ...current, ...patch }));
+          return true;
+        },
       },
-    });
+    );
   }
   await render(<Host />);
 }
@@ -194,8 +208,10 @@ describe('phone buzz page', () => {
   });
 
   it('hands the settings over when the add-on was set up outside this page', async () => {
-    mockAddOns.status.mockReturnValue(READY);
+    mockAddOns.status.mockReturnValue(MISSING);
     await show(<PhoneBuzzScreen />, { on: true });
+    expect(patches).toEqual([]);
+    await comeBack(READY);
     expect(patches).toEqual([{ phoneBuzz: saved.phoneBuzz }]);
   });
 

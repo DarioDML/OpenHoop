@@ -10,6 +10,7 @@ import { useStealthSync } from '@/data/useStealthSync';
 import { ViewRangeProvider } from '@/data/ViewRangeProvider';
 import { PageTracker, SHEET_ROUTES } from '@/lib/openTab';
 import { StravaProvider } from '@/strava/StravaProvider';
+import { useAddOnWatch } from '@/ui/addOns/useAddOns';
 import { ExplainProvider } from '@/ui/explain/ExplainProvider';
 import { useAppFonts } from '@/ui/fonts';
 import { GuideOverlay } from '@/ui/guide/GuideOverlay';
@@ -48,6 +49,7 @@ function RootStack() {
   const { colors, dark } = useTheme();
   useNotificationOpen();
   useStealthSync();
+  useAddOnWatch();
   const base = dark ? DarkTheme : DefaultTheme;
   const navTheme: Theme = {
     ...base,
