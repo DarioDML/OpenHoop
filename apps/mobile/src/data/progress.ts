@@ -3,9 +3,13 @@ import {
   CONSISTENCY_NIGHTS,
   STRESS_BASELINE_MIN_DAYS,
   STRESS_MIN_DAY_WINDOWS,
+  SKIN_V3_MIN_NIGHTS,
   parseStressDay,
   readinessNightsNeeded,
+  skinNightsWithBoth,
+  usesSecondSensor,
 } from '@openhoop/analytics';
+import type { SkinNight } from '@openhoop/analytics';
 import { SKIN_BASELINE_MIN_DAYS, STRESS_HISTORY_DAYS } from '@openhoop/core/thresholds';
 import type { DayRecord } from '@openhoop/core';
 
@@ -39,6 +43,10 @@ function hasVital(day: DayRecord): boolean {
   return VITAL_KEYS.some((key) => metricValue(day, key) !== null);
 }
 
+export function skinNight(day: DayRecord): SkinNight {
+  return { meanC: day.skinTempC.value, auxC: day.skinTempAuxC ?? null, flagged: day.offNight?.flagged === true };
+}
+
 function count(days: readonly DayRecord[], test: (day: DayRecord) => boolean): number {
   return days.filter(test).length;
 }
@@ -70,6 +78,7 @@ function progressFor(term: BuildingTerm, days: readonly DayRecord[], index: numb
     }
     case 'skinTempChange':
       if (shown.skinTempDeviationC.reason !== 'needs-history') return null;
+      if (usesSecondSensor(shown.skinTempDeviationC.algo)) return { have: skinNightsWithBoth(before.map(skinNight)).length + 1, need: SKIN_V3_MIN_NIGHTS + 1, unit: 'nights' };
       return {
         have: count(before, (d) => d.skinTempC.value !== null) + (shown.skinTempC.value !== null ? 1 : 0),
         need: SKIN_BASELINE_MIN_DAYS + 1,

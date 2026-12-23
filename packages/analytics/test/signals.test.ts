@@ -17,11 +17,14 @@ import {
   respiratoryWindows,
   respiratoryWindowsV2,
   SKIN_V2_NIGHTS,
+  SKIN_V3_MIN_NIGHTS,
   restingHr,
   restingHrLow3,
   rmssd,
   rmssdAccepted,
+  skinBaselineCorrected,
   skinBaselineMedian,
+  usesSecondSensor,
   sleepPeriods,
   spo2Windows,
   stepRejectedShare,
@@ -739,6 +742,63 @@ describe('skin temperature', () => {
   it('needs three unflagged nights', () => {
     expect(skinBaselineMedian([...nightsAt(2, 33.1), ...nightsAt(10, null), ...nightsAt(16, 33.4, true)])).toBeNull();
     expect(skinBaselineMedian(nightsAt(3, 33.1))).toBeCloseTo(33.1, 9);
+  });
+
+  it('reports the second sensor over the same seconds, and nothing when it is mostly missing', () => {
+    const at = (share: number): Sample[] =>
+      Array.from({ length: 3600 }, (_, i) => sample(T0 + i, { skinTempC: i < 3000 ? 33 : null, auxTempC: i < 3000 * share ? 31 : i >= 3000 ? 20 : null }));
+    const auxOf = (samples: Sample[]): number | null => {
+      const r = nightlySkinTemp(samples, nightOf([[T0, T0 + 3599]]), null);
+      if (!r.ok) throw new Error(r.reason);
+      return r.value.auxC;
+    };
+    expect(auxOf(at(1))).toBeCloseTo(31, 9);
+    expect(auxOf(at(0.95))).toBeCloseTo(31, 9);
+    expect(auxOf(at(0.5))).toBeNull();
+    expect(auxOf(at(0))).toBeNull();
+  });
+
+  describe('version 3, corrected with the second sensor', () => {
+    const roomOf = [24, 27, 25, 29, 26, 30, 28, 25, 29, 24];
+    const withRoom = (count: number, slope = 0.5): SkinNight[] => Array.from({ length: count }, (_, i) => ({ meanC: 33 + slope * ((roomOf[i % 10] ?? 0) - 27), auxC: roomOf[i % 10] ?? 0 }));
+
+    it('expects a warmer skin when the second sensor is warmer', () => {
+      expect(skinBaselineCorrected(withRoom(20), 27)).toBeCloseTo(33, 1);
+      expect(skinBaselineCorrected(withRoom(20), 30)).toBeCloseTo(34.5, 1);
+      expect(skinBaselineCorrected(withRoom(20), 24)).toBeCloseTo(31.5, 1);
+    });
+
+    it('keeps the slope between 0 and 1', () => {
+      const flat = withRoom(20).map((n) => n.meanC ?? 0).reduce((a, b) => a + b, 0) / 20;
+      expect(skinBaselineCorrected(withRoom(20, -0.5), 30)).toBeCloseTo(66 - flat, 9);
+      const steep = withRoom(20, 3);
+      const meanAux = steep.reduce((a, n) => a + (n.auxC ?? 0), 0) / 20;
+      const meanSkin = steep.reduce((a, n) => a + (n.meanC ?? 0), 0) / 20;
+      expect(skinBaselineCorrected(steep, meanAux + 2)).toBeCloseTo(meanSkin + 2, 9);
+    });
+
+    it('stays near the plain mean while the second sensor has hardly varied', () => {
+      const still = Array.from({ length: 10 }, (_, i) => ({ meanC: 33 + (i % 2) * 0.4, auxC: 27 + (i % 2) * 0.02 }));
+      expect(Math.abs((skinBaselineCorrected(still, 30) ?? 0) - 33.2)).toBeLessThan(0.7);
+      expect(skinBaselineCorrected(Array.from({ length: 10 }, () => ({ meanC: 33, auxC: 27 })), 35)).toBeCloseTo(33, 9);
+    });
+
+    it('needs seven nights with both sensors that were not unusual, and tonight as well', () => {
+      expect(SKIN_V3_MIN_NIGHTS).toBe(7);
+      expect(skinBaselineCorrected(withRoom(6), 27)).toBeNull();
+      expect(skinBaselineCorrected(withRoom(7), 27)).not.toBeNull();
+      expect(skinBaselineCorrected([...withRoom(6), { meanC: 33, auxC: 27, flagged: true }, { meanC: 33 }, { meanC: null, auxC: 27 }], 27)).toBeNull();
+      expect(skinBaselineCorrected(withRoom(20), null)).toBeNull();
+    });
+
+    it('looks at the last 28 nights only', () => {
+      const old = Array.from({ length: 30 }, () => ({ meanC: 40, auxC: 27 }));
+      expect(skinBaselineCorrected([...old, ...withRoom(28)], 27)).toBeCloseTo(skinBaselineCorrected(withRoom(28), 27) ?? 0, 9);
+    });
+
+    it('is the only calculation that needs the second sensor', () => {
+      expect(Object.values({ ...ALGO, ...CANDIDATE_ALGO }).filter(usesSecondSensor)).toEqual([CANDIDATE_ALGO.skinTempCorrected]);
+    });
   });
 });
 

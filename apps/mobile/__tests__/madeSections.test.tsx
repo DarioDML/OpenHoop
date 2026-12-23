@@ -86,6 +86,14 @@ describe('the skin temperature change baseline', () => {
     await sheet('skinTempChange', [...base.slice(0, last), day]);
     expect(screen.getByTestId('made-against')).toHaveTextContent(/The middle of your skin temperature on your last \d+ nights, without unusual nights\./);
   });
+
+  it('says how many nights with both sensors the corrected change rests on', async () => {
+    const withBoth = base.slice(0, last).map((d, i) => ({ ...d, skinTempAuxC: i >= last - 9 ? 31 : null, offNight: undefined }));
+    const nights = withBoth.slice(-9).filter((d) => d.skinTempC.value !== null).length;
+    const day = { ...lastDay(), skinTempDeviationC: { value: 0.3, reason: null, coverage: 0.9, algo: CANDIDATE_ALGO.skinTempCorrected } };
+    await sheet('skinTempChange', [...withBoth, day]);
+    expect(screen.getByTestId('made-against')).toHaveTextContent(new RegExp(`second sensor measured that night, worked out from ${nights} earlier nights without unusual nights\\.`));
+  });
 });
 
 describe('the skin temperature range in the chosen unit', () => {

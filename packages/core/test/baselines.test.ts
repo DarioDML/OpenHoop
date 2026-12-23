@@ -127,7 +127,7 @@ describe('personal baselines in the pipeline', () => {
 
   it('registers the alternatives and bumps the day record version', () => {
     expect(SLOTS.readiness.candidates.map((c) => c.algo)).toEqual([CANDIDATE_ALGO.readinessV1, CANDIDATE_ALGO.readiness]);
-    expect(SLOTS.skinTemp.candidates.map((c) => c.algo)).toEqual([CANDIDATE_ALGO.skinTemp]);
+    expect(SLOTS.skinTemp.candidates.map((c) => c.algo)).toEqual([CANDIDATE_ALGO.skinTemp, CANDIDATE_ALGO.skinTempCorrected]);
     expect(DAY_RECORD_VERSION).toBeGreaterThanOrEqual(13);
   });
 
@@ -179,8 +179,9 @@ describe('personal baselines in the pipeline', () => {
     const days = await shadowDays(ordinary.store, optsOf(ordinary));
     const day = days[0];
     expect((day?.values.readiness ?? []).map((v) => v.algo)).toEqual([ALGO.readiness, CANDIDATE_ALGO.readinessV1, CANDIDATE_ALGO.readiness]);
-    expect((day?.values.skinTemp ?? []).map((v) => v.algo)).toEqual([ALGO.skinTemp, CANDIDATE_ALGO.skinTemp]);
-    for (const v of day?.values.skinTemp ?? []) expect(typeof v.features?.['baselineC']).toBe('number');
+    expect((day?.values.skinTemp ?? []).map((v) => v.algo)).toEqual([ALGO.skinTemp, CANDIDATE_ALGO.skinTemp, CANDIDATE_ALGO.skinTempCorrected]);
+    for (const v of (day?.values.skinTemp ?? []).slice(0, 2)) expect(typeof v.features?.['baselineC']).toBe('number');
+    expect(day?.values.skinTemp?.[2]).toMatchObject({ value: null, reason: 'needs-history' });
     expect(day?.values.readiness?.[0]?.value).toBe(day?.record.readiness.value);
     expect(day?.values.readiness?.[1]?.value).not.toBeCloseTo(day?.record.readiness.value ?? 0, 3);
   });

@@ -121,6 +121,8 @@
   "calc.readiness.rec-rhr@1.line": "Vertrekt van de HRV van een andere drager en schuift over maanden naar die van jou: eerst te laag, later te hoog.",
   "calc.temp.night-mean@2.name": "Mediaan van vier weken als basis",
   "calc.temp.night-mean@2.line": "Meet de verandering tegen de middelste waarde van je laatste 28 nachten, zonder ongewone nachten, zodat een paar warme nachten je gewone waarde niet verschuiven.",
+  "calc.temp.night-mean@3.name": "Gecorrigeerd met de tweede sensor",
+  "calc.temp.night-mean@3.line": "Experimenteel. De band heeft een tweede temperatuursensor. Wat beide sensoren samen doen, gaat eraf, want dat kan komen door je beddengoed, de kamer of hoe het bandje zit. Een echte stijging van je lichaamstemperatuur kan daardoor ook kleiner lijken. Ongewone nachten gebruiken nog altijd de gemeten temperatuur. Heeft 7 eerdere nachten nodig.",
   "readinessTrends.avg": "gem. {value}%",
   "readinessTrends.per.week": "Weekgemiddelde",
   "readinessTrends.per.month": "Maandgemiddelde",

@@ -94,6 +94,7 @@ function withoutNight(day: DayRecord): DayRecord {
     spo2: aside(day.spo2, reason),
     skinTempC: aside(day.skinTempC, reason),
     skinTempDeviationC: aside(day.skinTempDeviationC, reason),
+    ...(day.skinTempAuxC === undefined ? {} : { skinTempAuxC: null }),
     readiness: aside(day.readiness, reason),
     readinessContributions: null,
     ...(day.hrvTrend === undefined ? {} : { hrvTrend: { ...day.hrvTrend, reason, meanLn: null, low: null, high: null, status: null } }),

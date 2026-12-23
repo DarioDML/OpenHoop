@@ -241,6 +241,8 @@ export interface DayRecord {
   spo2: Derived;
   skinTempC: Derived;
   skinTempDeviationC: Derived;
+  /** Night mean of the band's second temperature sensor. Input for the corrected change, not a reading of its own. */
+  skinTempAuxC?: number | null;
   readiness: Derived;
   readinessCalibrating: boolean;
   readinessContributions: { hrv: number; sleep: number; rhr: number } | null;

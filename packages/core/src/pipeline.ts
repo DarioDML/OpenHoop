@@ -98,6 +98,7 @@ type RawBlockRow = {
   spo2_raw: number | null;
   state: string | null;
   motion_g: number | null;
+  aux_temp_dc: number | null;
   chunk_id: number | null;
 };
 
@@ -190,6 +191,7 @@ function toBlock(rows: SampleRow[]): Block {
       spo2Raw: row.spo2Raw,
       state: row.state,
       motionG: row.motionG,
+      auxTempC: row.auxTempC ?? null,
     });
     chunks.push(row.chunkId);
   };
@@ -210,7 +212,7 @@ async function fetchBlocks(ctx: Context, firstBlock: number, lastBlock: number):
   const flushRun = async (runEnd: number): Promise<void> => {
     if (runStart < 0) return;
     const rows = await ctx.store.driver.all<RawBlockRow>(
-      'SELECT t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, chunk_id FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? ORDER BY t, source',
+      'SELECT t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, aux_temp_dc, chunk_id FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? ORDER BY t, source',
       [ctx.deviceId, runStart * BLOCK_S, (runEnd + 1) * BLOCK_S],
     );
     const numBlocks = runEnd - runStart + 1;
@@ -254,6 +256,7 @@ async function fetchBlocks(ctx: Context, firstBlock: number, lastBlock: number):
             spo2Raw: best.spo2_raw,
             state: bestState,
             motionG: best.motion_g,
+            auxTempC: best.aux_temp_dc === null ? null : best.aux_temp_dc / 10,
           });
           curBlock.chunks.push(best.chunk_id);
         }
@@ -275,6 +278,7 @@ async function fetchBlocks(ctx: Context, firstBlock: number, lastBlock: number):
           spo2Raw: best.spo2_raw,
           state: bestState,
           motionG: best.motion_g,
+          auxTempC: best.aux_temp_dc === null ? null : best.aux_temp_dc / 10,
         });
         curBlock.chunks.push(best.chunk_id);
       }

@@ -370,6 +370,7 @@
   "made.left.oxygen": "{pct}% van de zuurstofmetingen was onduidelijk en is weggelaten.",
   "made.against.skinMean": "Het gemiddelde van je huidtemperatuur op je laatste {count} nachten.",
   "made.against.skinMedian": "Het midden van je huidtemperatuur op je laatste {count} nachten, zonder ongewone nachten.",
+  "made.against.skinSecond": "Wat je huid gewoonlijk aangeeft bij de temperatuur die de tweede sensor die nacht mat, berekend uit {count} eerdere nachten zonder ongewone nachten.",
   "made.certain.recordedEnough": "De band nam {pct}% van je tijd in bed op. Dat is genoeg.",
   "made.certain.recordedThin": "De band nam maar {pct}% van je tijd in bed op, dus lees het met voorzichtigheid.",
   "setAside.kind.workout": "Training",
