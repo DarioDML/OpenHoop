@@ -20,10 +20,10 @@ import { spacing, useTheme } from '@/ui/theme';
 function PhoneBuzzPage() {
   const { t } = useT();
   const { colors } = useTheme();
-  const { userData, updateUserData } = useAppData();
+  const { userData, reviseUserData } = useAppData();
   const prefs = userData.phoneBuzz;
   const save = (patch: Partial<PhoneBuzzPrefs>): void => {
-    void updateUserData({ phoneBuzz: { ...prefs, ...patch } });
+    void reviseUserData((current) => ({ phoneBuzz: { ...current.phoneBuzz, ...patch } }));
   };
   const turn = (on: boolean): void => {
     if (!on) unwant(BUZZ.id);

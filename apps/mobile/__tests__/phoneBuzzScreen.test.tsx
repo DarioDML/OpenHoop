@@ -84,9 +84,9 @@ function Watch() {
 
 async function show(node: ReactNode, prefs: Partial<PhoneBuzzPrefs>, language: Language = 'en'): Promise<void> {
   const start: UserData = { ...defaultUserData(), phoneBuzz: { ...defaultPhoneBuzzPrefs(), ...prefs } };
+  saved = start;
   function Host() {
     const [userData, setUserData] = useState<UserData>(start);
-    saved = userData;
     return withAppData(
       <>
         <Watch />
@@ -97,14 +97,16 @@ async function show(node: ReactNode, prefs: Partial<PhoneBuzzPrefs>, language: L
         userData,
         updateUserData: async (patch) => {
           patches.push(patch);
-          setUserData((current) => ({ ...current, ...patch }));
+          saved = { ...saved, ...patch };
+          setUserData(saved);
           return true;
         },
         reviseUserData: async (revise) => {
           const patch = revise(saved);
           if (patch === null) return true;
           patches.push(patch);
-          setUserData((current) => ({ ...current, ...patch }));
+          saved = { ...saved, ...patch };
+          setUserData(saved);
           return true;
         },
       },
@@ -228,6 +230,30 @@ describe('phone buzz page', () => {
     await fireEvent(screen.getByTestId('phone-buzz-on'), 'valueChange', false);
     await androidReports(NO_ACCESS);
     expect(saved.phoneBuzz.on).toBe(false);
+  });
+
+  it('stays off when a choice is made just as the add-on is removed', async () => {
+    mockAddOns.status.mockReturnValue(READY);
+    await show(<PhoneBuzzScreen />, { on: true });
+    const calls = screen.getByTestId('phone-buzz-calls');
+    mockAddOns.status.mockReturnValue(MISSING);
+    await act(async () => {
+      mockChanges.forEach((listener) => listener());
+      void fireEvent(calls, 'valueChange', false);
+    });
+    expect(saved.phoneBuzz).toMatchObject({ on: false, calls: false });
+  });
+
+  it('stays off when an app is chosen just as the add-on is removed', async () => {
+    mockAddOns.status.mockReturnValue(READY);
+    await show(<PhoneBuzzAppsScreen />, { on: true });
+    const mail = await screen.findByTestId('toggle-com.example.mail');
+    mockAddOns.status.mockReturnValue(MISSING);
+    await act(async () => {
+      mockChanges.forEach((listener) => listener());
+      void fireEvent(mail, 'valueChange', true);
+    });
+    expect(saved.phoneBuzz).toMatchObject({ on: false, apps: ['com.example.mail'] });
   });
 
   it('asks again when notification access was taken away', async () => {

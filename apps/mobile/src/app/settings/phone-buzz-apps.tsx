@@ -35,7 +35,7 @@ function AppIcon({ uri }: { uri: string | null }) {
 
 export default function PhoneBuzzAppsScreen() {
   const { t, language } = useT();
-  const { userData, updateUserData } = useAppData();
+  const { userData, reviseUserData } = useAppData();
   const prefs = userData.phoneBuzz;
   const [chosenAtOpen] = useState(prefs.apps);
   const [installed, setInstalled] = useState<readonly InstalledApp[] | null>(null);
@@ -57,8 +57,10 @@ export default function PhoneBuzzAppsScreen() {
   const full = prefs.apps.length >= MAX_BUZZ_APPS;
 
   const choose = (name: string, on: boolean): void => {
-    const others = prefs.apps.filter((app) => app !== name);
-    void updateUserData({ phoneBuzz: { ...prefs, apps: on ? [...others, name] : others } });
+    void reviseUserData(({ phoneBuzz }) => {
+      const others = phoneBuzz.apps.filter((app) => app !== name);
+      return { phoneBuzz: { ...phoneBuzz, apps: on ? [...others, name] : others } };
+    });
   };
 
   return (

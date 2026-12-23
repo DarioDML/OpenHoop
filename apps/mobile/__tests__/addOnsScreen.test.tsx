@@ -74,13 +74,14 @@ async function show(first: ReactNode, status: AddOnStatus, on = false, language:
   mockAddOns.status.mockReturnValue(status);
   const base = defaultUserData();
   const start: UserData = { ...base, phoneBuzz: { ...base.phoneBuzz, on } };
+  saved = start;
   function Host() {
     const [userData, setUserData] = useState<UserData>(start);
     const [node, setNode] = useState<ReactNode>(first);
-    saved = userData;
     openPage = setNode;
     change = async (patch) => {
-      setUserData((current) => ({ ...current, ...patch }));
+      saved = { ...saved, ...patch };
+      setUserData(saved);
       return true;
     };
     return withAppData(
