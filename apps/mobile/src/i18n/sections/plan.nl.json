@@ -188,7 +188,7 @@
   "profile.level.toNext.other": "Nog {points} punten tot niveau {next}",
   "profile.level.top": "Hoogste niveau bereikt",
   "profile.bodyAge.title": "Lichaamsleeftijd",
-  "profile.bodyAge.same": "Gelijk aan je leeftijd",
+  "profile.bodyAge.same": "Rond je leeftijd",
   "profile.bodyAge.younger": "{years} jonger",
   "profile.bodyAge.older": "{years} ouder",
   "profile.bodyAge.missing.noAge": "Vul je geboortedatum in",

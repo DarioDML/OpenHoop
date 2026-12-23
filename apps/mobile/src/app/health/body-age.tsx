@@ -2,15 +2,19 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import type { FitnessAge } from '@openhoop/analytics';
+
 import {
+  BODY_AGE_RANGE_YEARS,
+  BODY_AGE_SAME_YEARS,
   PHENO_WINDOW_DAYS,
+  ageGap,
   bodyAgeHeadline,
   fitnessBand,
   latestFitnessAge,
   latestPhenoAge,
   paceFromLabs,
   phenoAgeHistory,
-  yearsDifference,
   type BodyAgeHeadline,
   type FitnessAgeView,
   type FitnessBand,
@@ -61,6 +65,12 @@ function bandText(t: TFunction, band: FitnessBand, fmt: Format): string {
   return t('health.bodyAge.fitness.wide', { low: fmt(band.low), high: fmt(band.high) });
 }
 
+function pointText(t: TFunction, point: FitnessAge['point'], fmt: Format): string {
+  if (point.kind === 'younger-than') return t('health.bodyAge.fitness.below', { age: fmt(point.age) });
+  if (point.kind === 'older-than') return t('health.bodyAge.fitness.above', { age: fmt(point.age) });
+  return `${fmt(point.age)} ${t('health.bodyAge.years')}`;
+}
+
 function fitnessReason(t: TFunction, view: FitnessAgeView): string {
   if (!view.vo2.ok) return t(`health.vo2max.reason.${view.vo2.reason}`, { min: VO2_MIN_DAYS, window: VO2_WINDOW_DAYS, days: view.vo2.days });
   if (view.reason === 'out-of-range' || view.reason === null) return t('health.vo2max.reason.out-of-range');
@@ -99,7 +109,7 @@ function FitnessSection({ view, fmt }: { view: FitnessAgeView; fmt: Format }) {
               </AppText>
             ) : null}
             <AppText variant="label" muted testID="body-age-fitness-band">
-              {t('health.bodyAge.fitness.bandNote', { see: fmt(fitness.seeMlKgMin, 1) })}
+              {t('health.bodyAge.fitness.bandNote', { range: fmt(fitness.rangeMlKgMin) })}
             </AppText>
             {view.ageYears !== null ? (
               <AppText variant="caption" muted testID="body-age-fitness-own-age">
@@ -124,9 +134,10 @@ function FitnessSection({ view, fmt }: { view: FitnessAgeView; fmt: Format }) {
           <ListRow
             testID="body-age-fitness-vo2"
             title={t('health.vo2max.estimate')}
-            subtitle={t('health.vo2max.error', { see: fmt(fitness.seeMlKgMin, 1) })}
+            subtitle={t('health.vo2max.error', { range: fmt(fitness.rangeMlKgMin) })}
             value={`${fmt(fitness.vo2max, 1)} ${t('health.vo2max.unit')}`}
           />
+          <ListRow testID="body-age-fitness-middle" title={t('health.bodyAge.fitness.middle')} subtitle={t('health.bodyAge.fitness.middleNote')} value={pointText(t, fitness.point, fmt)} />
           <ListRow
             testID="body-age-fitness-norms"
             title={t('health.bodyAge.fitness.norms')}
@@ -185,6 +196,9 @@ function PhenoSection({ view, fmt }: { view: PhenoAgeView; fmt: Format }) {
             <Num size={52} unit={t('health.bodyAge.years')} unitSize={15} unitColor={colors.textMuted} testID="body-age-pheno-value">
               {fmt(view.result.value.phenoAge)}
             </Num>
+            <AppText variant="label" muted testID="body-age-pheno-range">
+              {t('health.bodyAge.range', { years: BODY_AGE_RANGE_YEARS.pheno })}
+            </AppText>
             {view.ageYears !== null ? (
               <AppText variant="label" muted testID="body-age-pheno-age">
                 {t('health.bodyAge.pheno.ageAtDraw', { age: view.ageYears })}
@@ -241,14 +255,14 @@ function Hero({ headline, pill }: { headline: BodyAgeHeadline; pill: ReactNode }
   const { colors } = useTheme();
   const { width, gutter } = useLayout();
   const size = Math.min(280, width - gutter * 2);
-  const diff = yearsDifference(headline);
+  const gap = ageGap(headline);
   const missing = headline.kind === 'age' ? null : bodyAgeMissing(headline, t);
   return (
     <View style={{ gap: spacing.md, alignItems: 'center' }}>
       <DotCloud size={size} testID="body-age-cloud">
         {headline.kind === 'age' ? (
           <Num size={88} testID="body-age-value">
-            {formatNumber(headline.age, 1, language)}
+            {formatNumber(headline.age, 0, language)}
           </Num>
         ) : (
           <AppText variant="label" style={{ textAlign: 'center', maxWidth: cloudClearWidth(size) }} testID="body-age-missing">
@@ -259,11 +273,14 @@ function Hero({ headline, pill }: { headline: BodyAgeHeadline; pill: ReactNode }
           {termName('bodyAge', t)}
         </AppText>
       </DotCloud>
-      {diff !== null ? (
-        <AppText variant="lead" color={diff >= 0 ? colors.positive : colors.warning} testID="body-age-diff" style={{ textAlign: 'center' }}>
-          {Math.abs(diff) < 0.05
-            ? t('health.bodyAge.sameAsAge')
-            : t(diff > 0 ? 'health.bodyAge.youngerThanAge' : 'health.bodyAge.olderThanAge', { years: formatNumber(Math.abs(diff), 1, language) })}
+      {gap !== null ? (
+        <AppText variant="lead" color={gap.kind === 'same' ? colors.text : gap.kind === 'younger' ? colors.positive : colors.warning} testID="body-age-diff" style={{ textAlign: 'center' }}>
+          {gap.kind === 'same' ? t('health.bodyAge.sameAsAge') : t(gap.kind === 'younger' ? 'health.bodyAge.youngerThanAge' : 'health.bodyAge.olderThanAge', { years: gap.years })}
+        </AppText>
+      ) : null}
+      {headline.kind === 'age' ? (
+        <AppText variant="label" muted style={{ textAlign: 'center' }} testID="body-age-range">
+          {`${t('health.bodyAge.range', { years: BODY_AGE_RANGE_YEARS[headline.source] })} ${t('health.bodyAge.rangeSame', { years: BODY_AGE_SAME_YEARS })}`}
         </AppText>
       ) : null}
       {pill}

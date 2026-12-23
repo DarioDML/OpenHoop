@@ -21,6 +21,8 @@ import {
   muscleLoad,
   newRecords,
   oneRepMaxSet,
+  repsLeft,
+  setEffort,
   phaseChangeVolumeKg,
   planSummary,
   restRemainingS,
@@ -155,6 +157,20 @@ describe('estimated 1RM (Epley 1985)', () => {
     expect(epleyOneRepMax(100, 0)).toBeNull();
     expect(epleyOneRepMax(100, 2.5)).toBeNull();
     expect(epleyOneRepMax(Number.NaN, 5)).toBeNull();
+  });
+});
+
+describe('reps left from the RPE of a set', () => {
+  it('reads RPE 10 as none, 8 as two and says nothing below 7', () => {
+    expect([10, 9.5, 9, 8, 7, 6.5, null].map(repsLeft)).toEqual([0, 0.5, 1, 2, 3, null, null]);
+  });
+
+  it('adds the reps left to the ones done, up to ten in all', () => {
+    expect(setEffort({ weightKg: 100, reps: 5, rpe: 8 })).toEqual({ kind: 'left', repsLeft: 2, kg: 100 * (1 + 7 / 30) });
+    expect(setEffort({ weightKg: 100, reps: 5, rpe: 10 })).toEqual({ kind: 'failure' });
+    expect(setEffort({ weightKg: 100, reps: 5, rpe: null })).toEqual({ kind: 'unknown' });
+    expect(setEffort({ weightKg: 100, reps: 9, rpe: 8 })).toEqual({ kind: 'too-many' });
+    expect(setEffort({ weightKg: 100, reps: 5, rpe: 5 })).toEqual({ kind: 'too-many' });
   });
 });
 

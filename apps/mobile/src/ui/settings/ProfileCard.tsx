@@ -34,16 +34,15 @@ function compact(value: number, language: Language): string {
   return formatNumber(value, 0, language);
 }
 
-function bodyAgeChip(t: TFunction, summary: BodyAgeSummary, language: Language): { label: string; tone: ChipTone } | null {
-  if (summary.kind !== 'value' || summary.ageYears === null) return null;
-  const diff = summary.ageYears - summary.value;
-  if (Math.abs(diff) < 0.05) return { label: t('profile.bodyAge.same'), tone: 'neutral' };
-  const years = formatNumber(Math.abs(diff), 1, language);
-  return diff > 0 ? { label: t('profile.bodyAge.younger', { years }), tone: 'positive' } : { label: t('profile.bodyAge.older', { years }), tone: 'warning' };
+function bodyAgeChip(t: TFunction, summary: BodyAgeSummary): { label: string; tone: ChipTone } | null {
+  if (summary.kind !== 'value' || summary.gap === null) return null;
+  const { gap } = summary;
+  if (gap.kind === 'same') return { label: t('profile.bodyAge.same'), tone: 'neutral' };
+  return { label: t(`profile.bodyAge.${gap.kind}`, { years: gap.years }), tone: gap.kind === 'younger' ? 'positive' : 'warning' };
 }
 
 function bodyAgeValue(summary: BodyAgeSummary, language: Language): string | null {
-  return summary.kind === 'value' ? formatNumber(summary.value, 1, language) : null;
+  return summary.kind === 'value' ? formatNumber(summary.value, 0, language) : null;
 }
 
 export function ProfileMenuRow() {
@@ -109,7 +108,7 @@ export function ProgressContent({ stats: { stats, level, runs } }: { stats: Prof
           label={t('profile.bodyAge.title')}
           value={bodyAgeValue(bodyAge, language)}
           missing={bodyAge.kind === 'missing' ? t(`profile.bodyAge.missing.${bodyAge.reason}`) : undefined}
-          chip={bodyAgeChip(t, bodyAge, language)}
+          chip={bodyAgeChip(t, bodyAge)}
           caption={bodyAge.kind === 'value' ? t(`profile.bodyAge.source.${bodyAge.source}`) : undefined}
           href="/health/body-age"
           testID="profile-body-age"

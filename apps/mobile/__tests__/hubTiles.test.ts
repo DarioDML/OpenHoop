@@ -92,7 +92,7 @@ describe('hub caption strings', () => {
     const t: TFunction = (key, params) => translate(language, key, params);
     for (const source of ['effective', 'pheno'] as const) {
       for (const ownAge of [52.3, 27.7, 40]) {
-        const caption = bodyAgeCaption({ kind: 'age', source, age: 40, ownAge, day: null }, { t, language });
+        const caption = bodyAgeCaption({ kind: 'age', source, age: 40, ownAge, day: null }, t);
         expect(caption.startsWith(translate(language, `health.hub.tile.bodyAgeSource.${source}`))).toBe(true);
         expect(Array.from(caption).length).toBeLessThanOrEqual(CAPTION_LIMIT);
       }

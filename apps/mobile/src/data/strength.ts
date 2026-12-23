@@ -429,6 +429,24 @@ export function epleyOneRepMax(weightKg: number, reps: number): number | null {
   return reps === 1 ? weightKg : weightKg * (1 + reps / 30);
 }
 
+export const ONE_RM_RANGE = 0.1;
+export const REPS_LEFT_MIN_RPE = 7;
+
+/** Zourdos et al. 2016: RPE 10 is no reps left, 9 is one, and so on. Below 7 the reps left are too uncertain to count. */
+export function repsLeft(rpe: number | null): number | null {
+  return rpe === null || rpe < REPS_LEFT_MIN_RPE || rpe > STRENGTH_LIMITS.rpe.max ? null : STRENGTH_LIMITS.rpe.max - rpe;
+}
+
+export type SetEffort = { kind: 'unknown' } | { kind: 'failure' } | { kind: 'too-many' } | { kind: 'left'; repsLeft: number; kg: number };
+
+export function setEffort(set: Pick<StrengthSet, 'weightKg' | 'reps' | 'rpe'>): SetEffort {
+  if (set.rpe === null) return { kind: 'unknown' };
+  const left = repsLeft(set.rpe);
+  if (left === 0) return { kind: 'failure' };
+  if (left === null || set.reps + left > ONE_RM_MAX_REPS) return { kind: 'too-many' };
+  return { kind: 'left', repsLeft: left, kg: set.weightKg * (1 + (set.reps + left) / 30) };
+}
+
 export const SESSION_RPE_RANGE = { min: 0, max: 10 } as const satisfies typeof CoreSessionRpeRange;
 
 export const SESSION_LOAD_MAX_S = 21_600;
@@ -591,11 +609,6 @@ export function activeSession(sessions: readonly StrengthSession[]): StrengthSes
   return found;
 }
 
-function bestOneRepMax(sets: readonly StrengthSet[]): number | null {
-  const set = oneRepMaxSet(sets);
-  return set === null ? null : epleyOneRepMax(set.weightKg, set.reps);
-}
-
 export function newRecords(session: StrengthSession, all: readonly StrengthSession[]): string[] {
   return [...new Set(sessionRecords(session, all).map((record) => record.exerciseKey))];
 }
@@ -607,11 +620,12 @@ export interface ExerciseEntry {
   volumeKg: number;
   topSet: TopSet | null;
   oneRepMaxKg: number | null;
+  oneRmEffort: SetEffort;
 }
 
 export interface ExerciseHistory {
   entries: ExerciseEntry[];
-  bestOneRepMax: { kg: number; day: string } | null;
+  bestOneRepMax: { kg: number; day: string; effort: SetEffort } | null;
   heaviest: { weightKg: number; reps: number; day: string } | null;
   totalSets: number;
 }
@@ -621,13 +635,15 @@ export function exerciseHistory(sessions: readonly StrengthSession[], exerciseKe
   for (const session of finishedSessions(sessions)) {
     const sets = session.sets.filter((set) => set.exerciseKey === exerciseKey);
     if (sets.length === 0) continue;
+    const estimated = oneRepMaxSet(workingSets(sets));
     entries.push({
       sessionId: session.id,
       day: session.day,
       sets,
       volumeKg: sessionTotals(sets).volumeKg,
       topSet: topSetOf(workingSets(sets)),
-      oneRepMaxKg: bestOneRepMax(workingSets(sets)),
+      oneRepMaxKg: estimated === null ? null : epleyOneRepMax(estimated.weightKg, estimated.reps),
+      oneRmEffort: estimated === null ? { kind: 'unknown' } : setEffort(estimated),
     });
   }
   entries.reverse();
@@ -635,7 +651,7 @@ export function exerciseHistory(sessions: readonly StrengthSession[], exerciseKe
   let heaviest: ExerciseHistory['heaviest'] = null;
   for (const entry of [...entries].reverse()) {
     if (entry.oneRepMaxKg !== null && (bestOneRepMaxEntry === null || entry.oneRepMaxKg > bestOneRepMaxEntry.kg)) {
-      bestOneRepMaxEntry = { kg: entry.oneRepMaxKg, day: entry.day };
+      bestOneRepMaxEntry = { kg: entry.oneRepMaxKg, day: entry.day, effort: entry.oneRmEffort };
     }
     for (const set of workingSets(entry.sets)) {
       if (heaviest === null || set.weightKg > heaviest.weightKg) heaviest = { weightKg: set.weightKg, reps: set.reps, day: entry.day };

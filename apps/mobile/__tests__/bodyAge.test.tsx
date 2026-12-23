@@ -58,7 +58,7 @@ describe('fitness age data', () => {
     const view = latestFitnessAge(days, PROFILE, 'male');
     if (!vo2.result.ok || view.fitness === null) throw new Error('fixture should give an estimate');
     expect(view.fitness.vo2max).toBeCloseTo(vo2.result.value.vo2max, 9);
-    expect(view.fitness.seeMlKgMin).toBe(5);
+    expect(view.fitness.rangeMlKgMin).toBe(10);
     expect(view.ageYears).toBe(45);
   });
 
@@ -69,7 +69,7 @@ describe('fitness age data', () => {
   });
 
   it('describes open-ended bands', () => {
-    const base = { sex: 'male' as const, vo2max: 50, seeMlKgMin: 4.7, point: { kind: 'age' as const, age: 33 } };
+    const base = { sex: 'male' as const, vo2max: 50, rangeMlKgMin: 4.7, point: { kind: 'age' as const, age: 33 } };
     expect(fitnessBand({ ...base, younger: { kind: 'age', age: 25 }, older: { kind: 'age', age: 45 } })).toEqual({ kind: 'range', low: 25, high: 45 });
     expect(fitnessBand({ ...base, younger: { kind: 'younger-than', age: 25 }, older: { kind: 'age', age: 40 } })).toEqual({ kind: 'below', age: 40 });
     expect(fitnessBand({ ...base, younger: { kind: 'age', age: 70 }, older: { kind: 'older-than', age: 75 } })).toEqual({ kind: 'above', age: 70 });
@@ -138,7 +138,9 @@ describe('Body age screen', () => {
     await render(withAppData(<BodyAgeScreen />, 'en', { profile: PROFILE, userData: MAN, labResults: panel() }));
     expect(screen.getByTestId('body-age-fitness')).toBeTruthy();
     expect(screen.getByTestId('body-age-fitness-value')).toBeTruthy();
-    expect(screen.getByText(/Your VO₂ max estimate ± 5.0 mL\/kg\/min/)).toBeTruthy();
+    expect(screen.getByText(/Your VO₂ max estimate ±10 mL\/kg\/min/)).toBeTruthy();
+    expect(screen.getByTestId('body-age-fitness-middle')).toHaveTextContent(/The age that fits the estimate itself/);
+    expect(screen.getByTestId('body-age-pheno-range')).toHaveTextContent('Give or take about 5 years.');
     expect(screen.getByText('Men (Loe 2013)')).toBeTruthy();
     expect(screen.getByText(`${Math.round(pheno.result.value.phenoAge)} years`)).toBeTruthy();
     expect(screen.getByText('Blood draw of 2026-11-01')).toBeTruthy();
@@ -185,7 +187,7 @@ describe('Body age hero, trail and contributors', () => {
     if (!effective.result.ok) throw new Error('expected an effective age');
     jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
     await render(withAppData(<BodyAgeScreen />, 'en', { days, profile: PROFILE, userData: MAN, labResults: panel() }));
-    expect(screen.getByTestId('body-age-value')).toHaveTextContent(effective.result.age.toFixed(1));
+    expect(screen.getByTestId('body-age-value')).toHaveTextContent(effective.result.age.toFixed(0));
     expect(screen.getByTestId('body-age-source')).toHaveTextContent(/Meeting every target gives your own age/);
     expect(screen.getByTestId('body-age-contrib-sleepHours')).toHaveTextContent(/Counts as/);
     expect(screen.getByTestId('body-age-contrib-vo2max')).toHaveTextContent(/Not counted twice: made from your resting heart rate/);
@@ -222,7 +224,7 @@ describe('Body age hero, trail and contributors', () => {
     expect(effective.result.exposures.some((e) => e.id === 'strength')).toBe(true);
     jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW.getTime());
     await render(withAppData(<BodyAgeScreen />, 'en', { days, profile: PROFILE, userData: MAN, activities }));
-    expect(screen.getByTestId('body-age-value')).toHaveTextContent(effective.result.age.toFixed(1));
+    expect(screen.getByTestId('body-age-value')).toHaveTextContent(effective.result.age.toFixed(0));
     expect(screen.getByTestId('body-age-contrib-strength')).toHaveTextContent(/Counts as/);
     expect(screen.getByTestId('body-age-contrib-strength')).not.toHaveTextContent(/no recent sessions logged/);
   });
@@ -231,16 +233,17 @@ describe('Body age hero, trail and contributors', () => {
     const pheno = latestPhenoAge(panel(), PROFILE);
     if (!pheno.result.ok) throw new Error(pheno.result.reason);
     await render(withAppData(<BodyAgeScreen />, 'en', { days: [], profile: PROFILE, userData: MAN, labResults: panel() }));
-    expect(screen.getByTestId('body-age-value')).toHaveTextContent(pheno.result.value.phenoAge.toFixed(1));
+    expect(screen.getByTestId('body-age-value')).toHaveTextContent(pheno.result.value.phenoAge.toFixed(0));
     const diff = 45 - pheno.result.value.phenoAge;
-    expect(screen.getByTestId('body-age-diff')).toHaveTextContent(`${Math.abs(diff).toFixed(1)} years ${diff > 0 ? 'younger' : 'older'} than your age`);
+    expect(screen.getByTestId('body-age-diff')).toHaveTextContent(`${Math.abs(diff).toFixed(0)} years ${diff > 0 ? 'younger' : 'older'} than your age`);
+    expect(screen.getByTestId('body-age-range')).toHaveTextContent('Give or take about 5 years. A gap of less than 3 years counts as your own age.');
     expect(screen.getByTestId('body-age-trail-blood')).toHaveTextContent(/full birth date/);
   });
 
   it('shows the change between two blood panels a year apart, without a scale of multiples', async () => {
     const labs = [...panel('2025-11-01'), ...panel('2026-11-01').map((r) => ({ ...r, id: r.id + 100 }))];
     await render(withAppData(<BodyAgeScreen />, 'en', { profile: { ...PROFILE, birthDate: '1981-03-02' }, userData: MAN, labResults: labs }));
-    expect(screen.getByTestId('body-age-trail-blood')).toHaveTextContent(/years while 1\.0 years passed, 2025-11-01 to 2026-11-01/);
+    expect(screen.getByTestId('body-age-trail-blood')).toHaveTextContent(/years while 1\.0 years passed, 2025-11-01 to 2026-11-01\. Too small to tell: two tests can differ by 5 years\./);
     expect(screen.queryByText(/×/)).toBeNull();
     expect(screen.queryByText(/pace of aging/i)).toBeNull();
   });

@@ -139,4 +139,15 @@ describe('blood-test change in words', () => {
     expect(bloodRow(pace(40, 40.5), en)).toContain('rose 0.5 years');
     expect(bloodRow(pace(40, 39.5), en)).toContain('went down 0.5 years');
   });
+
+  it('only compares with the calendar when the gap is wider than two tests can differ', () => {
+    const say = (to: number): string => bloodResult(bloodChange(pace(40, to)), en);
+    expect(say(38)).toContain('Two tests can differ that much without a real change');
+    expect(say(38)).not.toContain('while the calendar moved on');
+    expect(bloodRow(pace(40, 38), en)).toContain('Too small to tell');
+    expect(say(35)).toContain('It went down while the calendar moved on.');
+    expect(say(47)).toContain('It rose faster than the calendar.');
+    expect(bloodRow(pace(40, 47), en)).not.toContain('Too small to tell');
+    expect(bloodRow(pace(40, 38), nl)).toContain('Te klein om iets te zeggen');
+  });
 });

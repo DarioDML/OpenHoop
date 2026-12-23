@@ -1,6 +1,6 @@
 import type { ExposureId } from '@openhoop/analytics';
 
-import { PACE_MIN_DAYS, PHENO_WINDOW_DAYS, type PaceOfAging, type PhenoPoint } from '@/data/bodyAgeDerived';
+import { BODY_AGE_RANGE_YEARS, PACE_MIN_DAYS, PHENO_WINDOW_DAYS, type PaceOfAging, type PhenoPoint } from '@/data/bodyAgeDerived';
 import { addDays } from '@/data/derived';
 import { EXPOSURE_WINDOW_DAYS } from '@/data/effectiveAgeDerived';
 import { TRAIL_MIN_WEEKS, TRAIL_MIN_WORN_DAYS, TRAIL_PAUSED_WEEKS, TRAIL_WEEKS, type TrailMover, type TrailView } from '@/data/trailDerived';
@@ -98,8 +98,12 @@ export function bloodChange(pace: Extract<PaceOfAging, { ok: true }>): BloodChan
 export function bloodRow(pace: PaceOfAging, { t, language }: TrailText): string {
   if (!pace.ok) return t(`health.bodyAge.blood.reason.${pace.reason}`, { days: PACE_MIN_DAYS, draws: pace.draws });
   const change = bloodChange(pace);
-  const way = bloodWay(change.change);
-  return t(`health.bodyAge.blood.row.${way}`, bloodValues(change, language));
+  const row = t(`health.bodyAge.blood.row.${bloodWay(change.change)}`, bloodValues(change, language));
+  return withinTestSpread(change) ? `${row} ${t('health.bodyAge.blood.row.within', { years: BODY_AGE_RANGE_YEARS.pheno })}` : row;
+}
+
+function withinTestSpread(change: BloodChange): boolean {
+  return Math.abs(change.change - change.passed) < BODY_AGE_RANGE_YEARS.pheno;
 }
 
 type BloodWay = 'rose' | 'fell' | 'same';
@@ -116,17 +120,9 @@ function bloodValues(change: BloodChange, language: Language): Record<'change' |
 export function bloodResult(change: BloodChange, { t, language }: TrailText): string {
   const way = bloodWay(change.change);
   const said = t(`health.bodyAge.blood.text.${way}`, bloodValues(change, language));
-  if (way === 'same') return said;
-  const shown = (value: number): number => Number(value.toFixed(1));
-  const compare =
-    way === 'fell'
-      ? 'health.bodyAge.blood.compare.fell'
-      : shown(change.change) === shown(change.passed)
-        ? 'health.bodyAge.blood.compare.same'
-        : change.change < change.passed
-          ? 'health.bodyAge.blood.compare.slower'
-          : 'health.bodyAge.blood.compare.faster';
-  return `${said} ${t(compare)}`;
+  if (withinTestSpread(change)) return `${said} ${t('health.bodyAge.blood.compare.within', { years: BODY_AGE_RANGE_YEARS.pheno })}`;
+  if (way === 'fell') return `${said} ${t('health.bodyAge.blood.compare.fell')}`;
+  return `${said} ${t(change.change < change.passed ? 'health.bodyAge.blood.compare.slower' : 'health.bodyAge.blood.compare.faster')}`;
 }
 
 export type CheckState = 'done' | 'missing';

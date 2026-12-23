@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALGO,
   LOE_2013_NORMS,
-  UTH_SEE_ML_KG_MIN,
-  VO2_MIN_SEE_ML_KG_MIN,
+  VO2_RANGE_ML_KG_MIN,
   VO2_MIN_DAYS,
   activityPillar,
   compareToOwnBaseline,
@@ -37,7 +36,7 @@ describe('Uth heart rate ratio VO2 max', () => {
     if (!result.ok) return;
     expect(result.value.inputs).toEqual({ restingHr: 54.5, days: 6, maxHr: 180, maxHrSource: 'age', ageYears: 40 });
     expect(result.value.vo2max).toBeCloseTo((15.3 * 180) / 54.5, 9);
-    expect(result.value.seeMlKgMin).toBe(VO2_MIN_SEE_ML_KG_MIN);
+    expect(result.value.rangeMlKgMin).toBe(VO2_RANGE_ML_KG_MIN);
   });
 
   it('prefers the maximum heart rate setting', () => {
@@ -48,19 +47,17 @@ describe('Uth heart rate ratio VO2 max', () => {
     expect(result.value.inputs.maxHrSource).toBe('setting');
   });
 
-  it('the error is at least 5 for both sources', () => {
-    expect(VO2_MIN_SEE_ML_KG_MIN).toBe(5);
-    expect(UTH_SEE_ML_KG_MIN).toEqual({ setting: 2.7, age: 4.7 });
+  it('the range is ±10 for both sources', () => {
     const setting = estimateVo2max({ restingHrs: nights(50, 7), maxHrSetting: 190, observedMaxHr: null, ageYears: null });
     const age = estimateVo2max({ restingHrs: nights(50, 7), maxHrSetting: null, observedMaxHr: null, ageYears: 40 });
-    expect(setting.ok && setting.value.seeMlKgMin).toBe(5);
-    expect(age.ok && age.value.seeMlKgMin).toBe(5);
+    expect(setting.ok && setting.value.rangeMlKgMin).toBe(10);
+    expect(age.ok && age.value.rangeMlKgMin).toBe(10);
   });
 
   it('an observed maximum above the formula is used and labelled observed', () => {
     const above = estimateVo2max({ restingHrs: nights(50, 7), maxHrSetting: null, observedMaxHr: 188, ageYears: 40 });
     expect(above.ok && above.value.inputs).toMatchObject({ maxHr: 188, maxHrSource: 'observed' });
-    expect(above.ok && above.value.seeMlKgMin).toBe(5);
+    expect(above.ok && above.value.rangeMlKgMin).toBe(10);
     const below = estimateVo2max({ restingHrs: nights(50, 7), maxHrSetting: null, observedMaxHr: 175, ageYears: 40 });
     expect(below.ok && below.value.inputs).toMatchObject({ maxHr: 180, maxHrSource: 'age' });
     const noAge = estimateVo2max({ restingHrs: nights(50, 7), maxHrSetting: null, observedMaxHr: 186, ageYears: null });

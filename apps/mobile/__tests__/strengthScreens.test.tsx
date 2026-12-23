@@ -1214,12 +1214,22 @@ describe('exercise details', () => {
     mockParams = { key: 'lib:bench_press' };
     await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [DAY_1, DAY_2] }), actions())));
     expect(screen.getByTestId('exercise-rm-value')).toHaveTextContent('99 kg');
+    expect(screen.getByTestId('exercise-rm-range')).toHaveTextContent('Give or take 10 %: 89 to 109 kg');
+    expect(screen.getByTestId('exercise-rm-left')).toHaveTextContent(/Assumes no reps were left/);
     expect(screen.getByText('Estimate')).toBeTruthy();
     expect(screen.getByText(/Epley’s formula \(1985\)/)).toBeTruthy();
     expect(within(screen.getByTestId('exercise-heaviest')).getByText(/90/)).toBeTruthy();
     expect(within(screen.getByTestId('exercise-total-sets')).getByText(/4/)).toBeTruthy();
     expect(screen.getByTestId('exercise-entry-2')).toBeTruthy();
     expect(screen.getByTestId('exercise-entry-1')).toBeTruthy();
+  });
+
+  it('counts the reps left when the set has an RPE, without changing the estimate itself', async () => {
+    const lift = finished(3, '2026-11-25', NOW_S - 3_600, [{ ...set(3, 'lib:bench_press', 'Bench press', 'chest', 5, 90), rpe: 8 }]);
+    mockParams = { key: 'lib:bench_press' };
+    await render(withAppData(<StrengthExerciseScreen />, 'en', app(data({ sessions: [lift] }), actions())));
+    expect(screen.getByTestId('exercise-rm-value')).toHaveTextContent('105 kg');
+    expect(screen.getByTestId('exercise-rm-left')).toHaveTextContent('Reps left in that set, from your RPE: 2. Counting those: about 111 kg.');
   });
 
   it('leads with the best set and lists personal records', async () => {
