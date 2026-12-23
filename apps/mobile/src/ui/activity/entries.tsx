@@ -12,7 +12,6 @@ import { useT, type TFunction } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
-import { Card } from '@/ui/Card';
 import { Pill } from '@/ui/Chip';
 import { Field } from '@/ui/controls';
 import { spacing, useTheme } from '@/ui/theme';
