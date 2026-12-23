@@ -108,6 +108,7 @@ import {
   stopEcg,
   type EcgSummary,
   fillSampleColumns,
+  sampleFillPending,
   rebuildStaleSamples,
   recomputeStaleDays,
   recomputeDays,
@@ -900,7 +901,6 @@ export class AppController {
     void this.syncWorkoutStream();
     void this.bringStoredSamplesUpToDate();
     if (storedObservedMax === null) void this.exclusive(() => this.afterActivityChange(null)).catch((error: unknown) => this.fail(error));
-    void this.exclusive(() => this.pruneRaw());
     void finishInterruptedSwitch(this.calculationHost());
     void this.refreshNotifications();
     void this.refreshHealthConnect();
@@ -924,6 +924,7 @@ export class AppController {
         done = await this.exclusive(async () => {
           if (!(await fillSampleColumns(this.requireApp().store))) return false;
           await this.redecodeStoredSamples();
+          await this.pruneRaw();
           return true;
         });
       }
@@ -4143,6 +4144,7 @@ export class AppController {
     const app = this.app;
     if (app === null) return;
     try {
+      if (await sampleFillPending(app.store)) return;
       await applyRawRetention((deviceId, beforeS) => pruneRawBefore(app.store, deviceId, beforeS), this.deviceRow?.id ?? null, this.snapshot.userData.rawRetentionDays, nowSeconds());
     } catch (error) {
       this.fail(error);

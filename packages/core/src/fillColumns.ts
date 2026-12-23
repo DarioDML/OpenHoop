@@ -14,6 +14,15 @@ const CHUNKS_PER_QUERY = 20;
 const BIOMETRIC_LENGTH = RECORD_LENGTHS.get(18);
 export const FILL_SAMPLES_PER_STEP = 20_000;
 
+function needsFilling(version: number): boolean {
+  return version >= FILLABLE_FROM_VERSION && version < SAMPLE_DECODER_VERSION;
+}
+
+/** Whether stored samples still wait for values from their raw chunks, which must not be pruned until then. */
+export async function sampleFillPending(store: Store): Promise<boolean> {
+  return needsFilling(storedVersion(await store.getSetting(SAMPLE_DECODER_VERSION_KEY)));
+}
+
 /**
  * Gives stored samples the second temperature and the signal quality from their raw chunks. One call does a bounded amount
  * of work and remembers where it stopped, so a sync can run in between and an app closed half-way goes on from there.
@@ -22,8 +31,7 @@ export const FILL_SAMPLES_PER_STEP = 20_000;
 export function fillSampleColumns(store: Store, maxSamples: number = FILL_SAMPLES_PER_STEP): Promise<boolean> {
   return store.driver.transaction(async (tx) => {
     const inner = bindStore(tx);
-    const version = storedVersion(await inner.getSetting(SAMPLE_DECODER_VERSION_KEY));
-    if (version < FILLABLE_FROM_VERSION || version >= SAMPLE_DECODER_VERSION) return true;
+    if (!needsFilling(storedVersion(await inner.getSetting(SAMPLE_DECODER_VERSION_KEY)))) return true;
     let cursor = storedVersion(await inner.getSetting(FILL_CURSOR_KEY));
     let filled = 0;
     while (filled < maxSamples) {

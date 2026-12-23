@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FILL_SAMPLES_PER_STEP, SAMPLE_DECODER_VERSION, SAMPLE_DECODER_VERSION_KEY, fillSampleColumns, openStore } from '../src/index';
+import { FILL_SAMPLES_PER_STEP, SAMPLE_DECODER_VERSION, SAMPLE_DECODER_VERSION_KEY, fillSampleColumns, openStore, sampleFillPending } from '../src/index';
 import type { DeviceRow, SampleRow, Store } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 import { simulateDays, toFrame } from './sampleFactory';
@@ -90,6 +90,16 @@ describe('fillSampleColumns', () => {
     expect(await fillSampleColumns(store)).toBe(true);
     expect((await stored(deviceId)).every((s) => s.auxTempC === null)).toBe(true);
     expect(await store.getSetting(SAMPLE_DECODER_VERSION_KEY)).toBe(version);
+  });
+
+  it('says raw chunks are still needed until the last one is read', async () => {
+    expect(await sampleFillPending(store)).toBe(true);
+    expect(await fillSampleColumns(store, 1)).toBe(false);
+    expect(await sampleFillPending(store)).toBe(true);
+    while (!(await fillSampleColumns(store, 1)));
+    expect(await sampleFillPending(store)).toBe(false);
+    await store.setSetting(SAMPLE_DECODER_VERSION_KEY, '');
+    expect(await sampleFillPending(store)).toBe(false);
   });
 
   it('does a few hours of samples per step', () => {
