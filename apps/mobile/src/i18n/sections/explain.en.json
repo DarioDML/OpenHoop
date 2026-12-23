@@ -314,6 +314,7 @@
   "usual.learningOne": "Your usual shows after 1 more night",
   "usual.none": "No usual for this night yet",
   "usual.fromUsual": "{change} from your usual",
+  "usual.fromUsualCorrected": "{change} from your usual, corrected",
   "tile.tapWhy": "Tap for why",
   "level.word.A": "Measured",
   "level.word.B": "Worked out",

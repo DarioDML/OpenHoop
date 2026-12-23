@@ -23,7 +23,6 @@ import { TopBar } from '@/ui/TopBar';
 const DECODED_UNUSED: readonly { name: TranslationKey; body: TranslationKey }[] = [
   { name: 'bandPage.raw.decoded.activityClass', body: 'bandPage.raw.decoded.activityClassBody' },
   { name: 'bandPage.raw.decoded.gravity', body: 'bandPage.raw.decoded.gravityBody' },
-  { name: 'bandPage.raw.decoded.secondTemp', body: 'bandPage.raw.decoded.secondTempBody' },
   { name: 'bandPage.raw.decoded.ecgLeads', body: 'bandPage.raw.decoded.ecgLeadsBody' },
 ];
 

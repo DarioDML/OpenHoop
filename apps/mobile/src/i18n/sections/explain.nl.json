@@ -314,6 +314,7 @@
   "usual.learningOne": "Je gewone waarde verschijnt na nog 1 nacht",
   "usual.none": "Nog geen gewone waarde voor deze nacht",
   "usual.fromUsual": "{change} tegenover gewoonlijk",
+  "usual.fromUsualCorrected": "{change} tegenover gewoonlijk, gecorrigeerd",
   "tile.tapWhy": "Tik voor waarom",
   "level.word.A": "Gemeten",
   "level.word.B": "Berekend",

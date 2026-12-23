@@ -1,3 +1,4 @@
+import { usesSecondSensor } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
 
 import { baselineAt, type RangeStatus } from '@/data/derived';
@@ -42,7 +43,7 @@ export function usualView(slug: MetricSlug, days: readonly DayRecord[], index: n
     status: usualStatus(value, range),
     coverage: derived.coverage,
     learning: range === null ? buildingProgress('normalRange', days, index) : null,
-    change: delta === null ? null : t('usual.fromUsual', { change: `${delta.value} ${delta.unit}` }),
+    change: delta === null ? null : t(usesSecondSensor(day.skinTempDeviationC.algo) ? 'usual.fromUsualCorrected' : 'usual.fromUsual', { change: `${delta.value} ${delta.unit}` }),
   };
 }
 

@@ -1,3 +1,4 @@
+import { usesSecondSensor } from '@openhoop/analytics';
 import type { DayRecord, Derived } from '@openhoop/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
@@ -287,7 +288,9 @@ export default function VitalScreen() {
   const heroValue = temp ? (deviationShown?.value ?? null) : valueText;
   const heroUnit = temp ? (deviationShown?.unit ?? display.unit) : display.unit;
   const heroTarget: ExplainTarget = temp ? { term: 'skinTempChange', index, shown: { value: heroValue, unit: heroUnit, reason: deviation?.reason ?? 'no-data' }, href: null } : target;
-  const chip = statusChip(t, language, derived?.value ?? null, baseline, display, temp, units);
+  const measuredChip = statusChip(t, language, derived?.value ?? null, baseline, display, temp, units);
+  // The range is of the measured temperature, so next to a corrected change it has to say so.
+  const chip = measuredChip !== null && baseline !== null && deviation?.value != null && usesSecondSensor(deviation.algo) ? { ...measuredChip, label: t('vital.status.measured', { status: measuredChip.label }) } : measuredChip;
   const pct = percentFromBaseline(derived?.value ?? null, baseline);
 
   const nights = range === 'day' ? [] : nightsIn(days, window, spec.key);

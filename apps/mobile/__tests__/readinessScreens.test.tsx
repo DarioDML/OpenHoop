@@ -1,4 +1,4 @@
-import { ALGO } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO } from '@openhoop/analytics';
 import type { DayRecord, Derived, HrvTrendRecord, OffNightRecord } from '@openhoop/core';
 
 import { formatLongDay } from '@/data/dailyDerived';
@@ -257,6 +257,17 @@ describe('Vital page', () => {
     expect(screen.getByTestId('metric-value')).toHaveTextContent('−0.7 °F');
     expect(screen.getByTestId('metric-absolute')).toHaveTextContent('Measured skin temperature: 93.2 °F');
     expect(screen.getByTestId('baseline-range')).toHaveTextContent(/°F$/);
+    expect(screen.getByTestId('chip-status')).not.toHaveTextContent(/before the correction/);
+  });
+
+  it('says the range is of the measured temperature when the change is corrected', async () => {
+    const last = days[days.length - 1];
+    if (last === undefined) throw new Error('no fixture day');
+    const corrected = { ...last, skinTempC: { ...last.skinTempC, value: 36, reason: null }, skinTempDeviationC: { ...last.skinTempDeviationC, value: -0.1, reason: null, algo: CANDIDATE_ALGO.skinTempCorrected } };
+    mockParams = { vital: 'skin-temperature' };
+    await render(withAppData(<VitalScreen />, 'en', { days: [...days.slice(0, -1), corrected] }));
+    expect(screen.getByTestId('metric-value')).toHaveTextContent('−0.1 °C');
+    expect(screen.getByTestId('chip-status')).toHaveTextContent(/^Above your usual .* \(measured, before the correction\)$/);
   });
 });
 

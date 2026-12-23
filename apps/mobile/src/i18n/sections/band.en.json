@@ -106,8 +106,6 @@
   "bandPage.raw.decoded.activityClassBody": "The band's own guess of what you are doing, such as still or walking.",
   "bandPage.raw.decoded.gravity": "Gravity vector",
   "bandPage.raw.decoded.gravityBody": "Which way the band points, from the motion sensor.",
-  "bandPage.raw.decoded.secondTemp": "Second temperature sensor",
-  "bandPage.raw.decoded.secondTempBody": "A second temperature reading from inside the band.",
   "bandPage.raw.decoded.ecgLeads": "ECG lead channels",
   "bandPage.raw.decoded.ecgLeadsBody": "The separate electrode channels of an ECG recording.",
   "bandPage.raw.decodedNote": "Kept in the raw records; no screen reads them yet.",
