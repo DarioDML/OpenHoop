@@ -68,7 +68,7 @@
   "make.problem.cannot-save": "Ze kon daar niet bewaard worden. Probeer een andere map, of deel ze.",
   "make.problem.cannot-share": "Delen kan niet op deze telefoon. Bewaar ze in een map.",
   "make.stored": "Ik heb hem veilig bewaard. Een vergeten wachtzin kan niet hersteld worden.",
-  "make.needsPassphrase": "Typ eerst twee keer dezelfde wachtzin.",
+  "make.needsPassphrase": "Typ eerst twee keer een wachtzin van minstens {min} tekens.",
   "make.needsStored": "Vink eerst het vakje hierboven aan.",
   "make.go": "Maak de kopie",
   "make.making.title": "De kopie wordt gemaakt",

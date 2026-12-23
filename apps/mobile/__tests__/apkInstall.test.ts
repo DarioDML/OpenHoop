@@ -110,24 +110,37 @@ describe('installUpdate', () => {
 });
 
 describe('one install at a time', () => {
-  it('shares a running install instead of downloading twice', async () => {
+  it('shares a running install and how far it is, instead of downloading twice', async () => {
+    let halfway: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => {
+      halfway = resolve;
+    });
     let release1: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
       release1 = resolve;
     });
     const downloads: string[] = [];
     const d = deps({
-      download: async (url) => {
+      download: async (url, onProgress) => {
         downloads.push(url);
-        if (url.endsWith(APK_NAME)) await gate;
+        if (url.endsWith(APK_NAME)) {
+          onProgress(0.4);
+          halfway();
+          await gate;
+          onProgress(1);
+        }
         return url.endsWith(APK_NAME) ? 'file:///cache/updates/OpenHoop-android.apk' : 'file:///cache/updates/SHA256SUMS.txt';
       },
     });
+    const seen: number[] = [];
     const first = installUpdate(release(), d, () => undefined);
-    const second = installUpdate(release(), d, () => undefined);
+    await started;
+    const second = installUpdate(release(), d, (fraction) => seen.push(fraction));
+    expect(seen).toEqual([0.4]);
     release1();
     expect(await first).toEqual({ ok: true });
     expect(await second).toEqual({ ok: true });
+    expect(seen).toEqual([0.4, 1]);
     expect(downloads.filter((url) => url.endsWith(APK_NAME))).toHaveLength(1);
     expect(d.opened).toHaveLength(1);
   });

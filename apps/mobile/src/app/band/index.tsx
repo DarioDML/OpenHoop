@@ -92,7 +92,16 @@ export default function BandScreen() {
   }, [findActive]);
 
   const syncing = device.connection === 'syncing' || syncProgress !== null;
-  const synced = useDoneOnChange(device.lastSyncAt, syncing, notice === null);
+  const [asked, setAsked] = useState(false);
+  const synced = useDoneOnChange(device.lastSyncAt, syncing, asked && notice === null);
+  const syncNow = async (): Promise<void> => {
+    setAsked(true);
+    try {
+      await sync();
+    } finally {
+      setAsked(false);
+    }
+  };
   const blocked = busy !== null || device.connection === 'syncing' || device.connection === 'connecting';
   const nowS = Math.floor(Date.now() / 1000);
   const serial = device.serial ?? null;
@@ -159,7 +168,7 @@ export default function BandScreen() {
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
         <GuideTarget id="band.sync" style={{ flexGrow: 2 }}>
-          <Button label={syncing ? t('band.syncing') : t('band.sync')} onPress={() => void sync()} busy={syncing} done={synced} doneLabel={t('band.synced')} testID="sync-button" />
+          <Button label={syncing ? t('band.syncing') : t('band.sync')} onPress={() => void syncNow()} busy={syncing} done={synced} doneLabel={t('band.synced')} testID="sync-button" />
         </GuideTarget>
         {findActive ? (
           <Button label={t('device.actions.stop')} variant="soft" onPress={() => void stop()} disabled={busy !== null} testID="buzz-stop" style={{ flexGrow: 1 }} />

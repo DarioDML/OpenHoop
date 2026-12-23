@@ -1,6 +1,7 @@
 import { AccessibilityInfo } from 'react-native';
 
-let reduce = false;
+/** Holds still until the phone has answered. */
+let reduce = true;
 let watching = false;
 
 /** Starts one app-wide watch, so a control read hundreds of times over does not need its own listener. */

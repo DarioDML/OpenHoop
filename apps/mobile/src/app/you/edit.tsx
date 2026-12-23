@@ -211,7 +211,7 @@ export default function EditProfileScreen() {
     <Screen
       tint="community"
       testID="edit-profile"
-      header={<TopBar title={t('profile.edit')} right={<Button label={t('common.save')} variant="soft" compact busy={save.busy} done={save.done} onPress={() => void save.run()} testID="profile-save" />} />}>
+      header={<TopBar title={t('profile.edit')} right={<Button label={t('common.save')} variant="soft" compact busy={save.busy} done={save.done && state === 'saved'} onPress={() => void save.run()} testID="profile-save" />} />}>
       <CapHeader title={t('profile.about')} />
       <Card style={{ gap: spacing.lg }}>
         <Field label={t('profile.name')} value={name} onChangeText={touch(setName)} maxLength={40} testID="profile-name-input" />

@@ -68,7 +68,7 @@
   "make.problem.cannot-save": "It could not be saved there. Try another folder, or share it.",
   "make.problem.cannot-share": "Sharing is not possible on this phone. Save it to a folder instead.",
   "make.stored": "I have stored it somewhere safe. A forgotten passphrase cannot be recovered.",
-  "make.needsPassphrase": "Type the same passphrase twice first.",
+  "make.needsPassphrase": "First type a passphrase of at least {min} characters, twice.",
   "make.needsStored": "Tick the box above first.",
   "make.go": "Make the copy",
   "make.making.title": "Making the copy",

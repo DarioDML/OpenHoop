@@ -74,6 +74,17 @@ describe('a button that does work', () => {
     expect(task).toHaveBeenCalledTimes(2);
     await finish(true);
   });
+
+  it('does not repeat an earlier check after a try that failed', async () => {
+    const { task, finish } = pending();
+    await render(withAppData(<Saver task={task} />));
+    await fireEvent.press(screen.getByTestId('save'));
+    await finish(true);
+    expect(screen.getByText('Saved')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('save'));
+    await finish(false);
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
 });
 
 describe('a button that is off', () => {
@@ -104,7 +115,7 @@ describe('a button with progress', () => {
 describe('press effect', () => {
   it('shrinks under the finger, but only dims with Reduce Motion', async () => {
     const timing = jest.spyOn(Animated, 'timing');
-    const reduce = jest.spyOn(motion, 'reduceMotionNow');
+    const reduce = jest.spyOn(motion, 'reduceMotionNow').mockReturnValue(false);
     await render(withAppData(<Button label="Go" onPress={jest.fn()} testID="go" />));
     await fireEvent(screen.getByTestId('go'), 'pressIn');
     expect(timing).toHaveBeenCalledTimes(1);

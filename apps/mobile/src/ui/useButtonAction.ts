@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export const DONE_MS = 1_500;
 export const SPINNER_DELAY_MS = 300;
 
-/** True for a moment after `flash` is called, so a button can show that it worked. */
-export function useDoneFlash(): readonly [boolean, () => void] {
+/** True for a moment after `flash` is called, so a button can show that it worked; `reset` ends that early. */
+export function useDoneFlash(): readonly [done: boolean, flash: () => void, reset: () => void] {
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clear = (): void => {
@@ -17,7 +17,11 @@ export function useDoneFlash(): readonly [boolean, () => void] {
     setDone(true);
     timer.current = setTimeout(() => setDone(false), DONE_MS);
   }, []);
-  return [done, flash];
+  const reset = useCallback((): void => {
+    clear();
+    setDone(false);
+  }, []);
+  return [done, flash, reset];
 }
 
 /** Flashes when `value` has changed and the work behind it ended well. */
@@ -41,7 +45,7 @@ export interface ButtonAction {
 /** Runs a button's work once at a time; `task` answers whether it worked. */
 export function useButtonAction(task: () => Promise<boolean>): ButtonAction {
   const [busy, setBusy] = useState(false);
-  const [done, flash] = useDoneFlash();
+  const [done, flash, reset] = useDoneFlash();
   const running = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -53,6 +57,7 @@ export function useButtonAction(task: () => Promise<boolean>): ButtonAction {
   const run = async (): Promise<void> => {
     if (running.current) return;
     running.current = true;
+    reset();
     setBusy(true);
     let worked = false;
     try {
