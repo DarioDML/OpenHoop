@@ -314,6 +314,19 @@ describe('add-ons list', () => {
     expect(saved.phoneBuzz.on).toBe(true);
   });
 
+  it('still switches on when the page closes before the change is saved', async () => {
+    await show(list, MISSING);
+    await fireEvent.press(installButton());
+    let release: () => void = () => undefined;
+    saveQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await androidReports(NO_ACCESS);
+    await act(async () => openPage(null));
+    await act(async () => release());
+    expect(saved.phoneBuzz.on).toBe(true);
+  });
+
   it('asks for an update and keeps a feature that is off, off', async () => {
     await show(list, OUTDATED);
     expect(screen.getByTestId('add-on-card-buzz')).toHaveTextContent(/newer OpenHoop Buzz than version 0.9/);

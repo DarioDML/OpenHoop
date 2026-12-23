@@ -35,14 +35,14 @@ export function isWanted(id: AddOnId): boolean {
   return wanted.has(id);
 }
 
-/** Forgets a finished attempt once the last page that showed it is closed. One that ends while no page is open waits for the next page, so a failure is not missed. */
+/** Forgets a finished attempt once the last page that showed it is closed. One that ends while no page is open waits for the next page, so a failure is not missed. An idle step can still have a save waiting, which needs `wanted`. */
 export function subscribeSteps(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
     if (listeners.size > 0) return;
     const running = [...steps].filter(([, step]) => step.kind === 'busy');
-    for (const id of steps.keys()) if (!running.some(([busy]) => busy === id)) wanted.delete(id);
+    for (const [id, { kind }] of steps) if (kind === 'failed' || kind === 'closed') wanted.delete(id);
     steps = new Map(running);
   };
 }
