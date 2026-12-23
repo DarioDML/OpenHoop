@@ -6,10 +6,12 @@ Nederlands: [phone-buzz.nl.md](phone-buzz.nl.md)
 
 ## Set it up
 
-1. In OpenHoop, go to **You → Notifications → Phone buzzes on the band** and switch it on.
-2. Tap **Install OpenHoop Buzz** and confirm in Android. OpenHoop downloads the add-on from the same release as the app, so **New versions** must be allowed under You & settings → Privacy.
+1. In OpenHoop, go to **You & settings → Add-ons**. The card of **OpenHoop Buzz** also opens a page with what it does and what it can see.
+2. Tap **Install** and confirm in Android. OpenHoop downloads the add-on from the same release as the app, so **New versions** must be allowed under You & settings → Privacy.
 3. Tap **Open notification access** and switch on **OpenHoop Buzz**.
-4. Choose what buzzes, and tap **Test buzz**.
+4. Phone buzzes are on now. Tap **OpenHoop Buzz**, then **Choose what buzzes**, and tap **Test buzz** there.
+
+You can also start from **You & settings → Notifications → Phone buzzes on the band**. Switch it on there first, then tap **Install OpenHoop Buzz**. The other steps are the same.
 
 | What | How it buzzes |
 | --- | --- |
@@ -61,4 +63,4 @@ Everything else in OpenHoop works as before, including the band's own alarm, sma
 
 ## Remove it
 
-Tap **Remove add-on** at the bottom of the same page, or uninstall OpenHoop Buzz like any other app. Uninstalling OpenHoop does not remove the add-on.
+Go to **You & settings → Add-ons → OpenHoop Buzz** and tap **Remove add-on**, or uninstall it like any other app. Android asks you to confirm. Removing it from OpenHoop also switches phone buzzes off. Your choices are kept, and come back if you install the add-on again. Uninstalling OpenHoop does not remove the add-on.

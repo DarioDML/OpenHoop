@@ -6,20 +6,27 @@ import { AppState, type AppStateStatus } from 'react-native';
 import type { InstallResult } from '@/data/apkInstall';
 import { MAX_BUZZ_APPS, defaultPhoneBuzzPrefs, type PhoneBuzzPrefs } from '@/data/phoneBuzz';
 import { defaultUserData, type UserData } from '@/data/userData';
-import type { AddOnState } from '@/data/phoneBuzzInstall';
 import type { Language } from '@/data/types';
-import type { AddOnStatus, BuzzResult, InstalledApp } from '@/lib/phoneBuzzNative';
+import type { AddOnStatus } from '@/lib/addOnsNative';
+import type { BuzzResult, InstalledApp } from '@/lib/phoneBuzzNative';
 
 import { withAppData } from './support/appData';
 
 const mockPlatform = { ios: false, release: true };
 const mockNative = {
-  addOn: jest.fn<AddOnStatus, []>(),
   apps: jest.fn<Promise<InstalledApp[]>, []>(),
   test: jest.fn<Promise<BuzzResult>, []>(),
-  openAccessSettings: jest.fn(() => true),
-  openAppInfo: jest.fn(() => true),
-  removeAddOn: jest.fn(() => true),
+};
+const mockChanges = new Set<() => void>();
+const mockAddOns = {
+  status: jest.fn<AddOnStatus, [string]>(),
+  openNotificationAccess: jest.fn((_packageName: string, _listener: string) => true),
+  openAppInfo: jest.fn((_packageName: string) => true),
+  remove: jest.fn((_packageName: string) => true),
+  onChange: (listener: () => void) => {
+    mockChanges.add(listener);
+    return () => mockChanges.delete(listener);
+  },
 };
 const mockInstall = jest.fn<Promise<InstallResult>, []>();
 
@@ -31,8 +38,13 @@ jest.mock('@/lib/phoneBuzzNative', () => ({
   },
 }));
 jest.mock('@/data/apkInstallNative', () => ({ nativeInstallDeps: () => ({}) }));
-jest.mock('@/data/phoneBuzzInstall', () => ({
-  addOnState: jest.requireActual<{ addOnState: (status: AddOnStatus) => AddOnState }>('@/data/phoneBuzzInstall').addOnState,
+jest.mock('@/lib/addOnsNative', () => ({
+  get addOnsNative() {
+    return mockAddOns;
+  },
+}));
+jest.mock('@/data/addOns', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@/data/addOns'),
   installAddOn: () => mockInstall(),
 }));
 jest.mock('expo-router', () => ({
@@ -49,10 +61,11 @@ import * as WebBrowser from 'expo-web-browser';
 
 import PhoneBuzzScreen from '@/app/settings/phone-buzz';
 import PhoneBuzzAppsScreen from '@/app/settings/phone-buzz-apps';
+import { useAddOnWatch } from '@/ui/addOns/useAddOns';
 
-const MISSING: AddOnStatus = { installed: false, versionCode: 0, sameKey: false, access: false };
-const NO_ACCESS: AddOnStatus = { installed: true, versionCode: 1, sameKey: true, access: false };
-const READY: AddOnStatus = { ...NO_ACCESS, access: true };
+const MISSING: AddOnStatus = { installed: false, versionCode: 0, versionName: '', sameKey: false, notificationAccess: false };
+const NO_ACCESS: AddOnStatus = { installed: true, versionCode: 1, versionName: '1.0', sameKey: true, notificationAccess: false };
+const READY: AddOnStatus = { ...NO_ACCESS, notificationAccess: true };
 const APPS: InstalledApp[] = [
   { packageName: 'com.example.zebra', label: 'Zebra', icon: 'data:image/png;base64,AAAA' },
   { packageName: 'com.example.apple', label: 'apple notes', icon: 'data:image/png;base64,AAAA' },
@@ -63,38 +76,66 @@ const listeners: ((state: AppStateStatus) => void)[] = [];
 let saved: UserData;
 let patches: Partial<UserData>[];
 
+/** The root of the app does this. */
+function Watch() {
+  useAddOnWatch();
+  return null;
+}
+
 async function show(node: ReactNode, prefs: Partial<PhoneBuzzPrefs>, language: Language = 'en'): Promise<void> {
   const start: UserData = { ...defaultUserData(), phoneBuzz: { ...defaultPhoneBuzzPrefs(), ...prefs } };
+  saved = start;
   function Host() {
     const [userData, setUserData] = useState<UserData>(start);
-    saved = userData;
-    return withAppData(node, language, {
-      userData,
-      updateUserData: async (patch) => {
-        patches.push(patch);
-        setUserData((current) => ({ ...current, ...patch }));
-        return true;
+    return withAppData(
+      <>
+        <Watch />
+        {node}
+      </>,
+      language,
+      {
+        userData,
+        updateUserData: async (patch) => {
+          patches.push(patch);
+          saved = { ...saved, ...patch };
+          setUserData(saved);
+          return true;
+        },
+        reviseUserData: async (revise) => {
+          const patch = revise(saved);
+          if (patch === null) return true;
+          patches.push(patch);
+          saved = { ...saved, ...patch };
+          setUserData(saved);
+          return true;
+        },
       },
-    });
+    );
   }
   await render(<Host />);
 }
 
 async function comeBack(status: AddOnStatus): Promise<void> {
-  mockNative.addOn.mockReturnValue(status);
+  mockAddOns.status.mockReturnValue(status);
   await act(async () => listeners.forEach((listener) => listener('active')));
+}
+
+async function androidReports(status: AddOnStatus): Promise<void> {
+  mockAddOns.status.mockReturnValue(status);
+  await act(async () => mockChanges.forEach((listener) => listener()));
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockPlatform.ios = false;
   mockPlatform.release = true;
-  mockNative.addOn.mockReturnValue(MISSING);
+  mockAddOns.status.mockReturnValue(MISSING);
   mockNative.apps.mockResolvedValue(APPS);
   mockNative.test.mockResolvedValue('played');
   mockInstall.mockResolvedValue({ ok: true });
   patches = [];
   listeners.length = 0;
+  mockChanges.clear();
   jest.mocked(AppState.addEventListener).mockImplementation((_type, listener) => {
     listeners.push(listener);
     return { remove: () => undefined };
@@ -154,13 +195,13 @@ describe('phone buzz page', () => {
   });
 
   it('asks for notification access and shows the restricted settings step', async () => {
-    mockNative.addOn.mockReturnValue(NO_ACCESS);
+    mockAddOns.status.mockReturnValue(NO_ACCESS);
     await show(<PhoneBuzzScreen />, { on: true });
     await fireEvent.press(screen.getByTestId('phone-buzz-access'));
-    expect(mockNative.openAccessSettings).toHaveBeenCalledTimes(1);
+    expect(mockAddOns.openNotificationAccess).toHaveBeenCalledWith('app.openhoop.buzz', 'app.openhoop.buzz.BuzzListener');
     expect(screen.getByTestId('phone-buzz-restricted')).toHaveTextContent(/Allow restricted settings/);
     await fireEvent.press(screen.getByTestId('phone-buzz-app-info'));
-    expect(mockNative.openAppInfo).toHaveBeenCalledTimes(1);
+    expect(mockAddOns.openAppInfo).toHaveBeenCalledWith('app.openhoop.buzz');
   });
 
   it('hands the settings over as soon as the add-on is there and again once it has access', async () => {
@@ -176,13 +217,47 @@ describe('phone buzz page', () => {
   });
 
   it('hands the settings over when the add-on was set up outside this page', async () => {
-    mockNative.addOn.mockReturnValue(READY);
+    mockAddOns.status.mockReturnValue(MISSING);
     await show(<PhoneBuzzScreen />, { on: true });
+    expect(patches).toEqual([]);
+    await comeBack(READY);
     expect(patches).toEqual([{ phoneBuzz: saved.phoneBuzz }]);
   });
 
+  it('stays off when it is switched off while the add-on is being installed', async () => {
+    await show(<PhoneBuzzScreen />, { on: true });
+    await fireEvent.press(screen.getByTestId('phone-buzz-install'));
+    await fireEvent(screen.getByTestId('phone-buzz-on'), 'valueChange', false);
+    await androidReports(NO_ACCESS);
+    expect(saved.phoneBuzz.on).toBe(false);
+  });
+
+  it('stays off when a choice is made just as the add-on is removed', async () => {
+    mockAddOns.status.mockReturnValue(READY);
+    await show(<PhoneBuzzScreen />, { on: true });
+    const calls = screen.getByTestId('phone-buzz-calls');
+    mockAddOns.status.mockReturnValue(MISSING);
+    await act(async () => {
+      mockChanges.forEach((listener) => listener());
+      void fireEvent(calls, 'valueChange', false);
+    });
+    expect(saved.phoneBuzz).toMatchObject({ on: false, calls: false });
+  });
+
+  it('stays off when an app is chosen just as the add-on is removed', async () => {
+    mockAddOns.status.mockReturnValue(READY);
+    await show(<PhoneBuzzAppsScreen />, { on: true });
+    const mail = await screen.findByTestId('toggle-com.example.mail');
+    mockAddOns.status.mockReturnValue(MISSING);
+    await act(async () => {
+      mockChanges.forEach((listener) => listener());
+      void fireEvent(mail, 'valueChange', true);
+    });
+    expect(saved.phoneBuzz).toMatchObject({ on: false, apps: ['com.example.mail'] });
+  });
+
   it('asks again when notification access was taken away', async () => {
-    mockNative.addOn.mockReturnValue(READY);
+    mockAddOns.status.mockReturnValue(READY);
     await show(<PhoneBuzzScreen />, { on: true });
     await comeBack(NO_ACCESS);
     expect(screen.getByTestId('phone-buzz-access')).toBeTruthy();
@@ -190,16 +265,16 @@ describe('phone buzz page', () => {
   });
 
   it('explains an add-on that does not belong to this app', async () => {
-    mockNative.addOn.mockReturnValue({ ...READY, sameKey: false });
+    mockAddOns.status.mockReturnValue({ ...READY, sameKey: false });
     await show(<PhoneBuzzScreen />, { on: true });
     expect(screen.getByTestId('phone-buzz-other-key')).toBeTruthy();
     expect(screen.queryByTestId('phone-buzz-calls')).toBeNull();
     await fireEvent.press(screen.getByTestId('phone-buzz-remove'));
-    expect(mockNative.removeAddOn).toHaveBeenCalledTimes(1);
+    expect(mockAddOns.remove).toHaveBeenCalledWith('app.openhoop.buzz');
   });
 
   it('offers the newer add-on', async () => {
-    mockNative.addOn.mockReturnValue({ ...READY, versionCode: 0 });
+    mockAddOns.status.mockReturnValue({ ...READY, versionCode: 0 });
     await show(<PhoneBuzzScreen />, { on: true });
     expect(screen.getByTestId('phone-buzz-outdated')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('phone-buzz-install'));
@@ -207,7 +282,7 @@ describe('phone buzz page', () => {
   });
 
   it('keeps each choice once everything is ready', async () => {
-    mockNative.addOn.mockReturnValue(READY);
+    mockAddOns.status.mockReturnValue(READY);
     await show(<PhoneBuzzScreen />, { on: true, apps: ['com.example.mail'] });
     await fireEvent(screen.getByTestId('phone-buzz-calls-in-quiet'), 'valueChange', true);
     await fireEvent(screen.getByTestId('phone-buzz-alarms'), 'valueChange', false);
@@ -226,7 +301,7 @@ describe('phone buzz page', () => {
     ['held', /ECG/],
     ['off', /Pair a band/],
   ])('says in words how the test buzz went: %s', async (result, words) => {
-    mockNative.addOn.mockReturnValue(READY);
+    mockAddOns.status.mockReturnValue(READY);
     mockNative.test.mockResolvedValue(result);
     await show(<PhoneBuzzScreen />, { on: true });
     await fireEvent.press(screen.getByTestId('phone-buzz-test'));
@@ -234,11 +309,41 @@ describe('phone buzz page', () => {
   });
 
   it('keeps Remove add-on in reach while the feature is off', async () => {
-    mockNative.addOn.mockReturnValue(READY);
+    mockAddOns.status.mockReturnValue(READY);
     await show(<PhoneBuzzScreen />, { on: false });
     await fireEvent.press(screen.getByTestId('phone-buzz-remove'));
-    expect(mockNative.removeAddOn).toHaveBeenCalledTimes(1);
+    expect(mockAddOns.remove).toHaveBeenCalledWith('app.openhoop.buzz');
     expect(screen.queryByTestId('phone-buzz-calls')).toBeNull();
+  });
+
+  it('switches the feature off once Android has really removed the add-on, and keeps the choices', async () => {
+    mockAddOns.status.mockReturnValue(READY);
+    await show(<PhoneBuzzScreen />, { on: true, alarms: false, apps: ['com.example.mail'] });
+    await fireEvent.press(screen.getByTestId('phone-buzz-remove'));
+    await comeBack(READY);
+    expect(saved.phoneBuzz.on).toBe(true);
+    await androidReports(MISSING);
+    expect(saved.phoneBuzz).toEqual({ on: false, calls: true, callsInQuiet: false, alarms: false, apps: ['com.example.mail'] });
+    expect(screen.queryByTestId('phone-buzz-remove')).toBeNull();
+    expect(screen.queryByTestId('phone-buzz-install')).toBeNull();
+  });
+
+  it('changes nothing when the wearer cancels the removal', async () => {
+    mockAddOns.status.mockReturnValue(READY);
+    await show(<PhoneBuzzScreen />, { on: true });
+    const before = patches.length;
+    await fireEvent.press(screen.getByTestId('phone-buzz-remove'));
+    await comeBack(READY);
+    expect(patches).toHaveLength(before);
+    expect(screen.getByTestId('phone-buzz-calls')).toBeTruthy();
+  });
+
+  it('offers our add-on once the copy from someone else is gone', async () => {
+    mockAddOns.status.mockReturnValue({ ...READY, sameKey: false });
+    await show(<PhoneBuzzScreen />, { on: true });
+    await androidReports(MISSING);
+    expect(saved.phoneBuzz.on).toBe(true);
+    expect(screen.getByTestId('phone-buzz-install')).toBeTruthy();
   });
 
   it('only says Android only on iPhone', async () => {

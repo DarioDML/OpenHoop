@@ -6,6 +6,7 @@ import { CATALOGUE } from '@/data/healthDerived';
 import { SETTINGS, searchSettings } from '@/ui/settings/settingsIndex';
 import { TERM_IDS, termName } from '@/data/terms';
 import { translate } from '@/i18n';
+import * as platform from '@/lib/platform';
 import type { TFunction } from '@/i18n/useT';
 import type { Language } from '@/data/types';
 
@@ -64,7 +65,7 @@ describe('search index', () => {
   });
 
   it('indexes every setting and every glossary term', () => {
-    for (const setting of SETTINGS) expect(en.some((entry) => entry.id === `setting-${setting.id}`)).toBe(true);
+    for (const setting of SETTINGS.filter(({ androidOnly }) => androidOnly !== true)) expect(en.some((entry) => entry.id === `setting-${setting.id}`)).toBe(true);
     for (const id of TERM_IDS) expect(en.some((entry) => entry.id === `term-${id}`)).toBe(true);
   });
 
@@ -130,7 +131,7 @@ describe('search index', () => {
 
   it('keeps the page of every setting that has one', () => {
     for (const setting of SETTINGS) {
-      if (setting.href === undefined) continue;
+      if (setting.href === undefined || setting.androidOnly === true) continue;
       expect([setting.id, en.find((entry) => entry.id === `setting-${setting.id}`)?.href]).toEqual([setting.id, setting.href]);
     }
   });
@@ -573,6 +574,19 @@ describe('search index', () => {
       expect(found?.label).toBe(translate(language, 'youHelp.words'));
       expect(search(index, translate(language, 'set.calculation')).some((entry) => entry.id === 'setting-calculation')).toBe(true);
     }
+  });
+
+  it('finds the add-ons by any common word on Android, and never on an iPhone', () => {
+    const isIos = jest.spyOn(platform, 'isIos').mockReturnValue(false);
+    const android = { en: indexFor('en'), nl: indexFor('nl') };
+    isIos.mockReturnValue(true);
+    const iphone = indexFor('en');
+    isIos.mockRestore();
+    for (const word of ['add-ons', 'plugin', 'uninstall']) {
+      expect(paths(search(android.en, word))).toContain('/you/add-ons');
+      expect(paths(search(iphone, word))).not.toContain('/you/add-ons');
+    }
+    expect(paths(search(android.nl, 'plug-in'))).toContain('/you/add-ons');
   });
 
   it('keeps the viewed day on a setting that lives on a page that takes one', () => {

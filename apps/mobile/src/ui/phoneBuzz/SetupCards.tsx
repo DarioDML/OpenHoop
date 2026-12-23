@@ -1,15 +1,13 @@
-import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
 
 import type { InstallFailure } from '@/data/apkInstall';
-import { nativeInstallDeps } from '@/data/apkInstallNative';
-import { installAddOn, type AddOnState } from '@/data/phoneBuzzInstall';
+import { BUZZ } from '@/data/addOns';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
-import { phoneBuzzNative } from '@/lib/phoneBuzzNative';
+import { addOnsNative } from '@/lib/addOnsNative';
 import { signedWithReleaseKey } from '@/lib/updates/buildKind';
-import { netFetch } from '@/net';
+import type { AddOnItem } from '@/ui/addOns/useAddOns';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button } from '@/ui/controls';
@@ -24,34 +22,16 @@ const FAILURE_TEXT: Record<InstallFailure, TranslationKey> = {
   'install-failed': 'buzz.fail.installer',
 };
 
-interface InstallProps {
-  state: Extract<AddOnState, 'missing' | 'outdated'>;
-  onReturn: () => void;
-}
-
-export function InstallCard({ state, onReturn }: InstallProps) {
+export function InstallCard({ item }: { item: AddOnItem }) {
   const { t, language } = useT();
   const { colors } = useTheme();
   const [releaseKey] = useState(signedWithReleaseKey);
-  const [progress, setProgress] = useState<number | null>(null);
-  const [failure, setFailure] = useState<InstallFailure | null>(null);
-  const [tried, setTried] = useState(false);
-  const missing = state === 'missing';
+  const { step } = item;
+  const progress = step.kind === 'busy' ? step.fraction : null;
+  const failure = step.kind === 'failed' ? step.reason : null;
+  const tried = step.kind === 'closed';
+  const missing = item.state === 'missing';
   const guide = `${REPO_URL}/blob/master/docs/${language === 'nl' ? 'phone-buzz.nl.md' : 'phone-buzz.md'}`;
-
-  const install = async (): Promise<void> => {
-    setFailure(null);
-    setTried(false);
-    setProgress(0);
-    const result = await installAddOn(Constants.expoConfig?.version ?? '0', netFetch, nativeInstallDeps(), setProgress);
-    setProgress(null);
-    if (!result.ok) {
-      setFailure(result.reason);
-      return;
-    }
-    setTried(true);
-    onReturn();
-  };
 
   return (
     <Card style={{ gap: spacing.md }} testID={missing ? 'phone-buzz-missing' : 'phone-buzz-outdated'}>
@@ -70,7 +50,7 @@ export function InstallCard({ state, onReturn }: InstallProps) {
             label={progress === null ? t(missing ? 'buzz.install.action' : 'buzz.outdated.action') : t('update.installing', { percent: Math.round(progress * 100) })}
             icon="download"
             disabled={progress !== null}
-            onPress={() => void install()}
+            onPress={() => void item.install()}
             testID="phone-buzz-install"
           />
           <AppText variant="caption" muted>
@@ -102,6 +82,10 @@ export function InstallCard({ state, onReturn }: InstallProps) {
   );
 }
 
+function openBuzzAccess(): void {
+  if (BUZZ.listener !== null) addOnsNative.openNotificationAccess(BUZZ.packageName, BUZZ.listener);
+}
+
 export function AccessCard() {
   const { t } = useT();
   return (
@@ -111,14 +95,14 @@ export function AccessCard() {
         <AppText variant="body" soft>
           {t('buzz.access.body')}
         </AppText>
-        <Button label={t('buzz.access.action')} onPress={() => void phoneBuzzNative.openAccessSettings()} testID="phone-buzz-access" />
+        <Button label={t('buzz.access.action')} onPress={openBuzzAccess} testID="phone-buzz-access" />
       </Card>
       <Card style={{ gap: spacing.md }} testID="phone-buzz-restricted">
         <AppText variant="cardTitle">{t('buzz.restricted.title')}</AppText>
         <AppText variant="body" soft>
           {t('buzz.restricted.body')}
         </AppText>
-        <Button label={t('buzz.restricted.action')} variant="secondary" onPress={() => void phoneBuzzNative.openAppInfo()} testID="phone-buzz-app-info" />
+        <Button label={t('buzz.restricted.action')} variant="secondary" onPress={() => void addOnsNative.openAppInfo(BUZZ.packageName)} testID="phone-buzz-app-info" />
       </Card>
     </>
   );

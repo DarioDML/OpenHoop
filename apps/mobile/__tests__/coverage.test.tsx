@@ -564,6 +564,7 @@ const REACH: Readonly<Record<string, readonly [from: string, ...press: string[]]
   '/you/display': ['/you', 'you-row-display'],
   '/you/notifications': ['/you', 'you-row-notifications'],
   '/you/connections': ['/you', 'you-row-connections'],
+  '/you/add-ons': ['/you', 'you-row-addons'],
   '/you/privacy': ['/you', 'you-row-privacy'],
   '/you/backup': ['/you', 'you-row-backup'],
   '/you/developer': ['/you', 'you-row-developer'],

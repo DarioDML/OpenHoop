@@ -423,6 +423,8 @@ export interface AppData {
   previewCalculation(metric: CandidateMetric, optionAlgo: string): Promise<void>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
   updateUserData(patch: Partial<UserData>): Promise<boolean>;
+  /** Like updateUserData, but decides once every earlier save is done. Null saves nothing. */
+  reviseUserData(revise: (current: UserData) => Partial<UserData> | null): Promise<boolean>;
   saveBodyMeasurement(id: number | null, input: BodyMeasurementInput): Promise<boolean>;
   removeBodyMeasurement(id: number): Promise<boolean>;
   saveLabResult(id: number | null, input: LabResultInput): Promise<boolean>;

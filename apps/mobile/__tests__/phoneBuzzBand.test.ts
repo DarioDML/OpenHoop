@@ -33,12 +33,8 @@ function fakeNative() {
     },
     setHeld: () => undefined,
     sendRules: () => undefined,
-    addOn: () => ({ installed: true, versionCode: 1, sameKey: true, access: true }),
     apps: async () => [],
     test: async () => 'played',
-    openAccessSettings: () => true,
-    openAppInfo: () => true,
-    removeAddOn: () => true,
   };
   return { native, configured, cleared: () => cleared };
 }
@@ -74,6 +70,17 @@ describe('the band that phone buzzes go to', () => {
     await controller.getAppData().updateUserData({ phoneBuzz: { ...defaultPhoneBuzzPrefs(), on: true } });
     expect(fake.configured).toHaveLength(1);
     expect(JSON.parse(fake.configured[0] ?? '{}')).toMatchObject({ address: ADDRESS });
+  });
+
+  it('keeps a choice that is still being saved when the add-on is removed', async () => {
+    const { controller } = await started('');
+    const app = controller.getAppData();
+    const on = { ...defaultPhoneBuzzPrefs(), on: true };
+    await app.updateUserData({ phoneBuzz: on });
+    const choice = app.updateUserData({ phoneBuzz: { ...on, calls: false } });
+    const removal = app.reviseUserData((current) => ({ phoneBuzz: { ...current.phoneBuzz, on: false } }));
+    expect(await Promise.all([choice, removal])).toEqual([true, true]);
+    expect(controller.getAppData().userData.phoneBuzz).toEqual({ ...on, calls: false, on: false });
   });
 
   it('is never one that was unpaired', async () => {

@@ -5,7 +5,7 @@ OpenHoop staat niet in de Play Store of de App Store. Je installeert de app zelf
 | Bestand | Voor |
 | --- | --- |
 | `OpenHoop-android.apk` | Android-telefoons |
-| `OpenHoop-Buzz-android.apk` | Optionele add-on om [je telefoon te voelen op de band](phone-buzz.nl.md), voor Android. OpenHoop installeert die voor je als je dat aanzet |
+| `OpenHoop-Buzz-android.apk` | Optionele add-on om [je telefoon te voelen op de band](phone-buzz.nl.md), voor Android. Je installeert die vanuit OpenHoop, bij Jij en instellingen → Add-ons |
 | `OpenHoop-ios-unsigned.ipa` | iPhones |
 
 De app heeft geen account nodig en verstuurt niets. Alles blijft op je telefoon.

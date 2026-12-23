@@ -183,6 +183,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     previewCalculation: noop,
     updateSettings: noop,
     updateUserData: async () => true,
+    reviseUserData: async () => true,
     saveBodyMeasurement: async () => true,
     removeBodyMeasurement: async () => true,
     saveLabResult: async () => true,
