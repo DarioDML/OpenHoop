@@ -119,7 +119,8 @@ describe('afterChange', () => {
   it('switches the feature on when the wearer installed the add-on here', () => {
     expect(change('missing', 'no-access', false, true)).toEqual(saves(true));
     expect(change('missing', 'no-access', false, false)).toBeNull();
-    expect(change('outdated', 'ready', false, true)).toBeNull();
+    expect(change(null, 'no-access', false, true)).toEqual(saves(true));
+    expect(change('outdated', 'ready', false, false)).toBeNull();
   });
 
   it('hands the settings over again once the add-on can be reached', () => {

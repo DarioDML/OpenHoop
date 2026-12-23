@@ -6,10 +6,12 @@ English: [phone-buzz.md](phone-buzz.md)
 
 ## Instellen
 
-1. Ga in OpenHoop naar **Jij → Meldingen → Telefoon voelen op de band** en zet het aan.
-2. Tik op **Installeer OpenHoop Buzz** en bevestig in Android. OpenHoop haalt de add-on uit dezelfde release als de app, dus **Updates** moet aan staan bij Jij → Privacy en gegevens.
+1. Ga in OpenHoop naar **Jij en instellingen → Add-ons**. De kaart van **OpenHoop Buzz** opent ook een pagina met wat de add-on doet en wat hij kan zien.
+2. Tik op **Installeren** en bevestig in Android. OpenHoop haalt de add-on uit dezelfde release als de app, dus **Nieuwe versies** moet aan staan bij Jij en instellingen → Privacy.
 3. Tik op **Open meldingentoegang** en zet **OpenHoop Buzz** aan.
-4. Kies wat laat trillen en tik op **Testtrilling**.
+4. Het trillen staat nu aan. Tik op **OpenHoop Buzz**, dan op **Kies wat laat trillen**, en tik daar op **Testtrilling**.
+
+Je kunt ook beginnen bij **Jij en instellingen → Meldingen → Telefoon voelen op de band**. Die pagina heeft dezelfde stappen.
 
 | Wat | Hoe het trilt |
 | --- | --- |
@@ -61,4 +63,4 @@ Al de rest van OpenHoop werkt zoals voorheen, ook het alarm van de band zelf, sm
 
 ## Verwijderen
 
-Tik onderaan dezelfde pagina op **Verwijder de add-on**, of verwijder OpenHoop Buzz zoals elke andere app. OpenHoop verwijderen haalt de add-on niet weg.
+Ga naar **Jij en instellingen → Add-ons → OpenHoop Buzz** en tik op **Verwijder de add-on**, of verwijder hem zoals elke andere app. Android vraagt om een bevestiging. Verwijder je hem vanuit OpenHoop, dan gaat ook het trillen uit. Je keuzes blijven bewaard en komen terug als je de add-on opnieuw installeert. OpenHoop verwijderen haalt de add-on niet weg.

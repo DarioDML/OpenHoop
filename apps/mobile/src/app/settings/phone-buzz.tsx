@@ -5,7 +5,7 @@ import { useAppData } from '@/data/context';
 import type { PhoneBuzzPrefs } from '@/data/phoneBuzz';
 import { useT } from '@/i18n/useT';
 import { isIos } from '@/lib/platform';
-import { useAddOn } from '@/ui/addOns/useAddOns';
+import { useAddOns } from '@/ui/addOns/useAddOns';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -24,7 +24,7 @@ function PhoneBuzzPage() {
   const save = (patch: Partial<PhoneBuzzPrefs>): void => {
     void updateUserData({ phoneBuzz: { ...prefs, ...patch } });
   };
-  const item = useAddOn(BUZZ);
+  const item = useAddOns()(BUZZ);
   const { state } = item;
 
   return (

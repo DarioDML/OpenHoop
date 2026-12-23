@@ -2,6 +2,7 @@ import type { Href } from 'expo-router';
 
 import { translate, type TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
+import { isIos } from '@/lib/platform';
 import type { VitalRoute } from '@/ui/daily/metrics';
 import { withDay } from '@/ui/daily/useDayParam';
 import { SECTION_TITLE, SETTINGS, foldText, meaningfulWords, settingHref, type SettingDescriptor } from '@/ui/settings/settingsIndex';
@@ -494,7 +495,7 @@ export function buildSearchIndex({ t, language }: { t: TFunction; language: Lang
   const other = otherLanguage(language);
   const metrics = TERM_IDS.map((term) => metricEntry(term, t, other));
   const pages = PAGES.map((page) => pageEntry(page, t, other));
-  const settings = SETTINGS.map((setting) => settingEntry(setting, t, other));
+  const settings = SETTINGS.filter((setting) => setting.androidOnly !== true || !isIos()).map((setting) => settingEntry(setting, t, other));
   const terms = TERM_IDS.map((term) => termEntry(term, t, other));
   return [...metrics, ...pages, ...settings, ...terms].map(foldEntry);
 }

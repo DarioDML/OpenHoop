@@ -43,6 +43,7 @@ export interface IconTileStyle {
 interface RowProps {
   title: string;
   subtitle?: string;
+  subtitleColor?: string;
   icon?: IconTileStyle;
   leading?: ReactNode;
   right?: ReactNode;
@@ -57,7 +58,7 @@ interface RowProps {
   testID?: string;
 }
 
-export function ListRow({ title, subtitle, icon, leading, right, chip, value, href, onPress, chevron, destructive = false, disabled = false, expanded, testID }: RowProps) {
+export function ListRow({ title, subtitle, subtitleColor, icon, leading, right, chip, value, href, onPress, chevron, destructive = false, disabled = false, expanded, testID }: RowProps) {
   const { colors } = useTheme();
   const { compact } = useLayout();
   const chipBelow = chip !== undefined && chip !== null && compact;
@@ -92,7 +93,7 @@ export function ListRow({ title, subtitle, icon, leading, right, chip, value, hr
           titleText
         )}
         {subtitle ? (
-          <AppText variant="label" muted>
+          <AppText variant="label" muted color={subtitleColor}>
             {subtitle}
           </AppText>
         ) : null}

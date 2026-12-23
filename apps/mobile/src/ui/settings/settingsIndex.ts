@@ -3,7 +3,7 @@ import type { Href } from 'expo-router';
 import type { TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 
-export type SettingSection = 'profile' | 'progress' | 'band' | 'display' | 'notifications' | 'connections' | 'coach' | 'privacy' | 'backup' | 'help' | 'developer';
+export type SettingSection = 'profile' | 'progress' | 'band' | 'display' | 'notifications' | 'connections' | 'addons' | 'coach' | 'privacy' | 'backup' | 'help' | 'developer';
 
 export interface SettingDescriptor {
   id: string;
@@ -14,9 +14,10 @@ export interface SettingDescriptor {
   control: 'toggle' | 'segmented' | 'link' | 'button' | 'value';
   href?: Href;
   chip?: 'notBuilt' | 'notAvailable';
+  androidOnly?: true;
 }
 
-export const SETTING_SECTIONS: readonly SettingSection[] = ['profile', 'progress', 'band', 'display', 'notifications', 'connections', 'coach', 'privacy', 'backup', 'help', 'developer'];
+export const SETTING_SECTIONS: readonly SettingSection[] = ['profile', 'progress', 'band', 'display', 'notifications', 'connections', 'addons', 'coach', 'privacy', 'backup', 'help', 'developer'];
 
 export const SECTION_TITLE: Readonly<Record<SettingSection, TranslationKey>> = {
   profile: 'set.section.profile',
@@ -25,6 +26,7 @@ export const SECTION_TITLE: Readonly<Record<SettingSection, TranslationKey>> = {
   display: 'set.section.display',
   notifications: 'set.section.notifications',
   connections: 'set.section.connections',
+  addons: 'set.section.addons',
   coach: 'set.section.coach',
   privacy: 'set.section.privacy',
   backup: 'set.section.backup',
@@ -39,6 +41,7 @@ export const SECTION_PAGE: Readonly<Record<SettingSection, Href>> = {
   display: '/you/display',
   notifications: '/you/notifications',
   connections: '/you/connections',
+  addons: '/you/add-ons',
   coach: '/coach/settings',
   privacy: '/you/privacy',
   backup: '/you/backup',
@@ -133,6 +136,8 @@ export const SETTINGS: readonly SettingDescriptor[] = [
   { id: 'providerClinician', section: 'connections', label: 'set.providerClinician', sub: 'set.providerClinician.sub', keywords: ['set.kw.providers'], control: 'value', href: '/you/not-yet', chip: 'notAvailable' },
   { id: 'providerRecords', section: 'connections', label: 'set.providerRecords', sub: 'set.providerRecords.sub', keywords: ['set.kw.providers'], control: 'value', href: '/you/not-yet', chip: 'notAvailable' },
   { id: 'providerPlugin', section: 'connections', label: 'set.providerPlugin', sub: 'set.providerPlugin.sub', keywords: ['set.kw.providers'], control: 'button', href: '/you/not-yet' },
+
+  { id: 'addOns', section: 'addons', label: 'set.addOns', sub: 'set.addOns.sub', keywords: ['set.kw.addOns'], control: 'link', href: '/you/add-ons', androidOnly: true },
 
   { id: 'coachEnabled', section: 'coach', label: 'set.coachEnabled', sub: 'set.coachEnabled.sub', keywords: ['set.kw.coach'], control: 'toggle' },
   { id: 'coachSettings', section: 'coach', label: 'set.coachSettings', sub: 'set.coachSettings.sub', keywords: ['set.kw.coach'], control: 'link', href: '/coach/settings' },

@@ -116,6 +116,18 @@ describe('You & settings menu', () => {
     expect(screen.getByTestId('you-row-privacy')).toHaveTextContent(/Everything stays on this phone/);
   });
 
+  it('puts add-ons after connections on Android', async () => {
+    jest.mocked(isIos).mockReturnValue(false);
+    await render(
+      <Stateful language="en">
+        <YouScreen />
+      </Stateful>,
+    );
+    const rows = testIds(screen.toJSON()).filter((id) => /^you-row-[a-z]+$/.test(id));
+    expect(rows.slice(rows.indexOf('you-row-connections'), rows.indexOf('you-row-coach') + 1)).toEqual(['you-row-connections', 'you-row-addons', 'you-row-coach']);
+    expect(screen.getByTestId('you-row-addons')).toHaveTextContent(/1 add-on you can install/);
+  });
+
   it('opens one search for settings, numbers and help', async () => {
     await render(
       <Stateful language="en">

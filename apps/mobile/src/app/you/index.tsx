@@ -5,6 +5,8 @@ import { useT } from '@/i18n/useT';
 import { isIos } from '@/lib/platform';
 import { featureEnabled, NETWORK_FEATURES } from '@/net/features';
 import { useStrava } from '@/strava/context';
+import { menuLine } from '@/ui/addOns/addOnView';
+import { useAddOnStates } from '@/ui/addOns/useAddOns';
 import { AppHeader } from '@/ui/AppHeader';
 import { dayMonth, localDayOf } from '@/ui/backup/format';
 import { bandPaired } from '@/ui/band/missing';
@@ -84,6 +86,23 @@ function useMenuLines() {
   return { band, display, notify, connections, coach, privacy, copy };
 }
 
+function AddOnsRow() {
+  const { t } = useT();
+  const { colors } = useTheme();
+  const { userData } = useAppData();
+  const line = menuLine(useAddOnStates(), userData, t);
+  return (
+    <ListRow
+      icon={tile(colors, 'plug', 'pink')}
+      title={t('set.section.addons')}
+      subtitle={line.text}
+      subtitleColor={line.urgent ? colors.warning : undefined}
+      href="/you/add-ons"
+      testID="you-row-addons"
+    />
+  );
+}
+
 function YouMenu() {
   const { t } = useT();
   const { colors } = useTheme();
@@ -101,6 +120,7 @@ function YouMenu() {
         <ListRow icon={tile(colors, 'sun', 'plain')} title={t('set.section.display')} subtitle={lines.display} href="/you/display" testID="you-row-display" />
         <ListRow icon={tile(colors, 'bell', 'warning')} title={t('set.section.notifications')} subtitle={lines.notify} href="/you/notifications" testID="you-row-notifications" />
         <ListRow icon={tile(colors, 'link', 'positive')} title={t('set.section.connections')} subtitle={lines.connections} href="/you/connections" testID="you-row-connections" />
+        {isIos() ? null : <AddOnsRow />}
         <ListRow icon={tile(colors, 'coach', 'purple')} title={t('set.section.coach')} subtitle={lines.coach} href="/coach/settings" testID="you-row-coach" />
       </ListGroup>
       <ListGroup>

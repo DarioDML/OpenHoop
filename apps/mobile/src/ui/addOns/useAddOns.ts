@@ -1,30 +1,30 @@
 import Constants from 'expo-constants';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { ADD_ONS, addOnState, afterChange, installAddOn, type AddOn, type AddOnState } from '@/data/addOns';
-import type { InstallFailure } from '@/data/apkInstall';
+import { ADD_ONS, addOnState, afterChange, installAddOn, type AddOn, type AddOnId, type AddOnState } from '@/data/addOns';
 import { nativeInstallDeps } from '@/data/apkInstallNative';
 import { useAppData } from '@/data/context';
 import { addOnsNative } from '@/lib/addOnsNative';
 import { netFetch } from '@/net';
+
+import { IDLE, installSteps, isWanted, setStep, subscribeSteps, unwant, want, type InstallStep } from './installSteps';
 
 interface Installed {
   state: AddOnState;
   versionName: string;
 }
 
-export type InstallStep = { kind: 'idle' } | { kind: 'busy'; fraction: number } | { kind: 'failed'; reason: InstallFailure } | { kind: 'closed' };
-
 export interface AddOnItem extends Installed {
   addOn: AddOn;
+  on: boolean;
   /** 'closed' means Android's installer is gone again; with the state unchanged, nothing was installed. */
   step: InstallStep;
+  /** The wearer removed it while this page was open. */
+  removed: boolean;
   install: () => Promise<void>;
   remove: () => void;
 }
-
-const IDLE: InstallStep = { kind: 'idle' };
 
 function read(addOn: AddOn): Installed {
   const status = addOnsNative.status(addOn.packageName);
@@ -53,42 +53,70 @@ export function useAddOnStates(): readonly AddOnState[] {
   return states;
 }
 
-export function useAddOn(addOn: AddOn): AddOnItem {
+function readAll(): ReadonlyMap<AddOnId, Installed> {
+  return new Map(ADD_ONS.map((addOn) => [addOn.id, read(addOn)]));
+}
+
+function without(ids: ReadonlySet<AddOnId>, id: AddOnId): ReadonlySet<AddOnId> {
+  return new Set([...ids].filter((other) => other !== id));
+}
+
+/** Follows every add-on and keeps its feature in step with what Android reports. */
+export function useAddOns(): (addOn: AddOn) => AddOnItem {
   const { userData, updateUserData } = useAppData();
-  const [installed, setInstalled] = useState<Installed>(() => read(addOn));
-  const [step, setStep] = useState<InstallStep>(IDLE);
-  const seen = useRef<AddOnState | null>(null);
-  const wanted = useRef(false);
-  const save = useRef((_before: AddOnState | null, _after: AddOnState): void => undefined);
+  const [installed, setInstalled] = useState(readAll);
+  const [removed, setRemoved] = useState<ReadonlySet<AddOnId>>(() => new Set());
+  const steps = useSyncExternalStore(subscribeSteps, installSteps);
+  const seen = useRef(new Map<AddOnId, AddOnState>());
+  const save = useRef((_addOn: AddOn, _before: AddOnState | null, _after: AddOnState): void => undefined);
   useEffect(() => {
-    save.current = (before, after) => {
-      const patch = afterChange(addOn, before, after, userData, wanted.current);
+    save.current = (addOn, before, after) => {
+      const patch = afterChange(addOn, before, after, userData, isWanted(addOn.id));
       if (patch !== null) void updateUserData(patch);
     };
   });
 
   const refresh = useCallback((): void => {
-    const next = read(addOn);
-    const before = seen.current;
-    setInstalled((current) => (current.state === next.state && current.versionName === next.versionName ? current : next));
-    if (next.state === before) return;
-    seen.current = next.state;
-    save.current(before, next.state);
-    wanted.current = false;
-    if (before !== null) setStep(IDLE);
-  }, [addOn]);
+    const next = readAll();
+    setInstalled(next);
+    for (const addOn of ADD_ONS) {
+      const { state } = next.get(addOn.id) ?? read(addOn);
+      const before = seen.current.get(addOn.id) ?? null;
+      if (state === before) continue;
+      seen.current.set(addOn.id, state);
+      save.current(addOn, before, state);
+      if (state !== 'missing') unwant(addOn.id);
+      if (before === null) continue;
+      setStep(addOn.id, IDLE);
+      const gone = state === 'missing' && before !== 'other-key';
+      setRemoved((current) => (gone ? new Set([...current, addOn.id]) : without(current, addOn.id)));
+    }
+  }, []);
 
   useEffect(refresh, [refresh]);
   useAndroidChanges(refresh);
 
-  const install = async (): Promise<void> => {
-    wanted.current = true;
-    setStep({ kind: 'busy', fraction: 0 });
-    const result = await installAddOn(addOn, Constants.expoConfig?.version ?? '0', netFetch, nativeInstallDeps(), (fraction) => setStep({ kind: 'busy', fraction }));
-    setStep(result.ok ? { kind: 'closed' } : { kind: 'failed', reason: result.reason });
-    if (!result.ok) wanted.current = false;
+  const install = async (addOn: AddOn, state: AddOnState): Promise<void> => {
+    if (state === 'missing') want(addOn.id);
+    setRemoved((current) => without(current, addOn.id));
+    setStep(addOn.id, { kind: 'busy', fraction: 0 });
+    const result = await installAddOn(addOn, Constants.expoConfig?.version ?? '0', netFetch, nativeInstallDeps(), (fraction) => setStep(addOn.id, { kind: 'busy', fraction }));
+    setStep(addOn.id, result.ok ? { kind: 'closed' } : { kind: 'failed', reason: result.reason });
+    if (!result.ok) unwant(addOn.id);
     refresh();
   };
 
-  return { addOn, ...installed, step, install, remove: () => void addOnsNative.remove(addOn.packageName) };
+  return (addOn) => {
+    const { state, versionName } = installed.get(addOn.id) ?? read(addOn);
+    return {
+      addOn,
+      state,
+      versionName,
+      on: addOn.isOn(userData),
+      step: steps.get(addOn.id) ?? IDLE,
+      removed: removed.has(addOn.id),
+      install: () => install(addOn, state),
+      remove: () => void addOnsNative.remove(addOn.packageName),
+    };
+  };
 }

@@ -49,11 +49,11 @@ export function addOnState(addOn: AddOn, status: AddOnStatus): AddOnState {
 
 const REACHABLE: ReadonlySet<AddOnState> = new Set<AddOnState>(['no-access', 'ready']);
 
-/** What to save when Android reports another state. A reachable add-on gets its settings again, because it keeps its own copy. */
+/** What to save when Android reports another state. A reachable add-on gets its settings again, because it keeps its own copy. `wanted` means the wearer just installed it from here. */
 export function afterChange(addOn: AddOn, before: AddOnState | null, after: AddOnState, data: UserData, wanted: boolean): Partial<UserData> | null {
   if (before === after) return null;
   const on = addOn.isOn(data);
-  if (REACHABLE.has(after)) return on || (wanted && before === 'missing') ? addOn.switched(data, true) : null;
+  if (REACHABLE.has(after)) return on || wanted ? addOn.switched(data, true) : null;
   const removed = after === 'missing' && before !== null && before !== 'other-key';
   return removed && on ? addOn.switched(data, false) : null;
 }

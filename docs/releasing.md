@@ -5,7 +5,7 @@
 3. The tag run checks that the tag matches `app.json` and is on `master`, reruns CI, and builds two **unsigned** APKs: OpenHoop and its add-on OpenHoop Buzz. Signing happens in a separate job in the `release` environment, which waits for your approval and is the only place the key exists.
 4. The release gets both APKs, the IPA, `SHA256SUMS.txt` and a build-provenance attestation (`gh attestation verify <file> --repo DarioDML/OpenHoop`). Its notes are the version's section of `CHANGELOG.md`, followed by the install and checksum lines; the app shows the part before `<!-- install -->` on its Update screen. The guard stops the release when that section is missing.
 5. When the tag run succeeds, **SideStore source** reads the release's IPA and publishes `source.json` to GitHub Pages, so SideStore and AltStore offer the update. Release candidates (`v1.2.3-rc.1`) are skipped; run the workflow by hand with that tag to publish one.
-6. Before you announce the release, open **You & settings > Notifications > Phone buzzes on the band** on a phone that runs the new version and install the add-on from there. Google Play Protect can block an app with notification access, and only a phone shows that.
+6. Before you announce the release, open **You & settings > Add-ons** on a phone that runs the new version and install the add-on from there. Google Play Protect can block an app with notification access, and only a phone shows that.
 
 WHEN the add-on in `apps/mobile/buzz-addon` changes, raise its `versionCode` in `build.gradle` and that of `BUZZ` in `src/data/addOns.ts` to the same number, or phones keep the old one.
 
