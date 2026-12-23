@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FILL_SAMPLES_PER_STEP, SAMPLE_DECODER_VERSION, SAMPLE_DECODER_VERSION_KEY, fillSampleColumns, openStore, sampleFillPending } from '../src/index';
+import { FILL_BYTES_PER_STEP, SAMPLE_DECODER_VERSION, SAMPLE_DECODER_VERSION_KEY, fillSampleColumns, openStore, sampleFillPending } from '../src/index';
 import type { DeviceRow, SampleRow, Store } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 import { simulateDays, toFrame } from './sampleFactory';
@@ -59,12 +59,32 @@ describe('fillSampleColumns', () => {
   it('works in steps and goes on where it stopped', async () => {
     for (let i = 0; i < 40; i++) await commitOld((await store.upsertDevice({ ...DEVICE, bleId: `BAND-${i}` })).id);
     let steps = 1;
-    while (!(await fillSampleColumns(store, 400))) {
+    while (!(await fillSampleColumns(store, 50_000))) {
       steps++;
       expect(await store.getSetting(SAMPLE_DECODER_VERSION_KEY)).toBe('4');
     }
     expect(steps).toBeGreaterThan(5);
     for (const device of await store.listDevices()) expect(added(await stored(device.id))).toEqual(added(rows));
+  });
+
+  it.each([
+    ['holds no samples', (i: number) => Array.from({ length: 10 }, (_, k) => new Uint8Array(1_240).fill((i + k) % 256)), false],
+    ['is damaged', (i: number) => [Uint8Array.of(i)], true],
+  ] as const)('stops for a pause as well when every chunk %s', async (_name, frames, damaged) => {
+    const syncState = { deviceId, lastEndToken: null, lastSyncAt: 1, newestSampleT: null, readPage: null, writePage: null, trimPage: null, totalPages: null };
+    for (let i = 0; i < 60; i++) {
+      await store.commitChunk({ deviceId, endToken: null, frames: [...frames(i)], clockOffsetS: 0, receivedAt: 1 }, [], { events: [], console: [], unknownFrames: 0, syncState });
+    }
+    if (damaged) await store.driver.run('UPDATE raw_chunks SET frames = ? WHERE id > ?', [Uint8Array.of(0), CHUNKS]);
+    let steps = 1;
+    while (!(await fillSampleColumns(store, 50_000))) steps++;
+    expect(steps).toBeGreaterThan(5);
+    expect(added(await stored(deviceId))).toEqual(added(rows));
+  });
+
+  it('checks its budget after every chunk', async () => {
+    expect(await fillSampleColumns(store, 5_000)).toBe(false);
+    expect((await stored(deviceId)).filter((s) => s.auxTempC !== null)).toHaveLength(CHUNK);
   });
 
   it('does not bring back a second that was deleted, nor touch one that did not come from the chunk', async () => {
@@ -103,7 +123,8 @@ describe('fillSampleColumns', () => {
   });
 
   it('does a few hours of samples per step', () => {
-    expect(FILL_SAMPLES_PER_STEP).toBeGreaterThanOrEqual(3_600);
-    expect(FILL_SAMPLES_PER_STEP).toBeLessThanOrEqual(86_400);
+    const seconds = FILL_BYTES_PER_STEP / toFrame(rows[0] as SampleRow, 0).length;
+    expect(seconds).toBeGreaterThanOrEqual(3_600);
+    expect(seconds).toBeLessThanOrEqual(86_400);
   });
 });

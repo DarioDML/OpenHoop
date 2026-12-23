@@ -49,7 +49,7 @@ export interface SampleRow {
   motionG: number | null;
   /** The band's second temperature sensor, in steps of 0.1 °C. */
   auxTempC?: number | null;
-  /** How clear the heart-rate signal was, 1 to 255. */
+  /** How clear the heart-rate signal was, 1 to 255. Inferred from one band, not documented, see docs/provenance.md. */
   hrQuality?: number | null;
   chunkId: number | null;
 }
