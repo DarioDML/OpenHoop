@@ -9,6 +9,7 @@ import {
   insertPeriod,
   openStore,
   removeRow,
+  removeStrengthSessionExercise,
   restoreRow,
   startStrengthSession,
   upsertSymptom,
@@ -17,6 +18,7 @@ import type { SqlDriver, SqlValue, UndoableTable } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 
 const SET = { exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest' as const, reps: 5, weightKg: 60, rpe: 8 };
+const PLANNED = { exerciseKey: 'lib:bench_press', exerciseName: 'Bench press', muscle: 'chest' as const, sets: 3, reps: 5, weightKg: 60 };
 
 describe('taking back a deletion', () => {
   let driver: SqlDriver;
@@ -63,6 +65,17 @@ describe('taking back a deletion', () => {
     ]);
   });
 
+  it.each([
+    ['2026-11-14', '2026-11-16', false],
+    ['2026-11-15', null, true],
+  ])('does not lay a period over one entered since (%s)', async (startDay, endDay, returns) => {
+    await insertPeriod(driver, { startDay: '2026-11-10', endDay: '2026-11-14', flow: 2 }, 10);
+    const removed = await remove('cycle_periods', 1);
+    await insertPeriod(driver, { startDay, endDay, flow: 1 }, 11);
+    expect(await restoreRow(driver, removed)).toBe(returns);
+    expect(await all('cycle_periods')).toHaveLength(returns ? 2 : 1);
+  });
+
   it('leaves a symptom alone that was logged again', async () => {
     await upsertSymptom(driver, { day: '2026-11-10', symptom: 'cramps', intensity: 3 }, 10);
     const removed = await remove('symptom_logs', 1);
@@ -94,6 +107,27 @@ describe('taking back a deletion', () => {
     expect(await all('strength_sets')).toEqual(sets);
     expect(await driver.all('SELECT * FROM strength_set_motion')).toEqual(motion);
     expect(await all('strength_set_tombstones')).toEqual([]);
+  });
+
+  it('brings the exercise back too when that was taken out after its last set', async () => {
+    const id = await startStrengthSession(driver, { templateId: null, name: 'Push', day: '2026-11-25', exercises: [PLANNED] }, 1_000);
+    const set = await addStrengthSet(driver, id, SET, 1_100);
+    const exercises = await all('strength_session_exercises');
+    const removed = await remove('strength_sets', set?.id ?? 0);
+    expect(await removeStrengthSessionExercise(driver, Number(exercises[0]?.id))).toBe(true);
+    expect(await restoreRow(driver, removed)).toBe(true);
+    expect(await all('strength_session_exercises')).toEqual(exercises);
+    expect(await all('strength_sets')).toHaveLength(1);
+  });
+
+  it('does not bring back a set in a later workout that got the same id', async () => {
+    const id = await session();
+    const set = await addStrengthSet(driver, id, SET, 1_100);
+    const removed = await remove('strength_sets', set?.id ?? 0);
+    await deleteStrengthSession(driver, id);
+    expect(await startStrengthSession(driver, { templateId: null, name: 'Pull', day: '2026-11-25', exercises: [] }, 1_200)).toBe(id);
+    expect(await restoreRow(driver, removed)).toBe(false);
+    expect(await all('strength_sets')).toEqual([]);
   });
 
   it('does not bring back a set whose workout is gone', async () => {

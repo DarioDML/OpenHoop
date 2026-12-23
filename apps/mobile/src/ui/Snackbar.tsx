@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { isIos } from '@/lib/platform';
+
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 import { darkColors, lightColors, radius, spacing, useTheme } from './theme';
@@ -39,7 +41,7 @@ export function Snackbar({ message, actionLabel, onAction, disabled = false, ann
         shadowOffset: { width: 0, height: 12 },
         elevation: 8,
       }}>
-      <AppText variant="label" color={inverse.text} accessibilityLiveRegion="polite" style={{ flex: 1, minWidth: 0, fontWeight: '500' }}>
+      <AppText variant="label" color={inverse.text} accessibilityLiveRegion={isIos() ? undefined : 'polite'} style={{ flex: 1, minWidth: 0, fontWeight: '500' }}>
         {message}
       </AppText>
       <Pressable

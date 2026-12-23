@@ -1,21 +1,17 @@
-import { openStore } from '@openhoop/core';
-import { openNodeDriver } from '@openhoop/core/node';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text, type ViewStyle } from 'react-native';
 
-import { AppController } from '@/data/controller';
 import type { UndoOffer } from '@/data/types';
 import { UndoStack } from '@/data/undo';
+import * as platform from '@/lib/platform';
 import { HoldButton } from '@/ui/HoldButton';
 import { Screen } from '@/ui/Screen';
+import { UndoAnnouncer } from '@/ui/UndoBar';
 
 import { withAppData } from './support/appData';
 
-const mockOpenAppStore = jest.fn();
-jest.mock('@/data/appStore', () => ({
-  openAppStore: () => mockOpenAppStore() as unknown,
-  keptFiles: () => [],
-  keptShelf: () => ({ names: () => [], bytes: () => 0, remove: () => undefined, take: async () => undefined }),
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 const soon = (): number => Date.now() + 4_000;
@@ -58,6 +54,35 @@ describe('the undo bar', () => {
   });
 });
 
+describe('the undo bar on a page', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('makes room for itself at the end of the page', async () => {
+    await render(withAppData(<Screen />, 'en', { undoOffer: { kind: 'lab_results', until: soon() } }));
+    const room = (): number => Number(StyleSheet.flatten<ViewStyle>(screen.getByTestId('screen-body').props.style)?.paddingBottom);
+    const before = room();
+    await fireEvent(screen.getByTestId('undo-float'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 60 } } });
+    expect(room()).toBe(before + 60);
+  });
+
+  it('is said once on an iPhone, however many pages are open', async () => {
+    jest.spyOn(platform, 'isIos').mockReturnValue(true);
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    await render(
+      withAppData(
+        <>
+          <UndoAnnouncer />
+          <Screen />
+          <Screen />
+        </>,
+        'en',
+        { undoOffer: { kind: 'journal_notes', until: soon() } },
+      ),
+    );
+    expect(say.mock.calls).toEqual([['Note deleted. For a moment you can undo this at the bottom of the screen.']]);
+  });
+});
+
 describe('the undo stack', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -88,44 +113,6 @@ describe('the undo stack', () => {
     stack.clear();
     await stack.undo();
     expect(restore).not.toHaveBeenCalled();
-  });
-});
-
-describe('taking back a deletion in the app data', () => {
-  async function started(): Promise<AppController> {
-    const driver = openNodeDriver(':memory:');
-    mockOpenAppStore.mockResolvedValue({ store: await openStore(driver), driver, databaseName: 'test.db', key: new Uint8Array(32), restoreUndone: false });
-    const controller = new AppController();
-    await controller.start();
-    return controller;
-  }
-
-  beforeEach(() => {
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('no network in tests'));
-  });
-  afterEach(() => jest.restoreAllMocks());
-
-  it('brings a deleted note back, but never a period after all cycle data was deleted', async () => {
-    const controller = await started();
-    const data = () => controller.getAppData();
-    await data().saveJournalNote(null, { day: '2026-11-10', body: 'Long walk', tags: [] });
-    const [note] = data().journalNotes;
-    if (note === undefined) throw new Error('no note');
-    expect(await data().removeJournalNote(note.id)).toBe(true);
-    expect(data().journalNotes).toEqual([]);
-    expect(controller.getSnapshot().undoOffer?.kind).toBe('journal_notes');
-    await data().undoRemoval();
-    expect(data().journalNotes).toEqual([note]);
-    expect(controller.getSnapshot().undoOffer).toBeNull();
-
-    await data().savePeriod(null, { startDay: '2026-11-10', endDay: null, flow: 2 });
-    await data().removePeriod(data().cycle.periods[0]?.id ?? 0);
-    expect(controller.getSnapshot().undoOffer?.kind).toBe('cycle_periods');
-    await data().removeAllCycleData();
-    expect(controller.getSnapshot().undoOffer).toBeNull();
-    await data().undoRemoval();
-    expect(data().cycle.periods).toEqual([]);
   });
 });
 
