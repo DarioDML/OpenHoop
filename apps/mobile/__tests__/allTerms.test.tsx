@@ -33,7 +33,7 @@ describe('all terms', () => {
   it('lists every term by section with its one-liner', async () => {
     await render(wrap(<TermsScreen />));
     for (const title of ['Recovery', 'Sleep', 'Effort', 'How a number is made']) expect(screen.getByText(title)).toBeTruthy();
-    expect(within(screen.getByTestId('term-stress')).getByText('How far your heart rate and HRV drift from your calm level while you are awake and still.')).toBeTruthy();
+    expect(within(screen.getByTestId('term-stress')).getByText('How much harder your heart works than usual while you are awake and still. Not how tense you feel.')).toBeTruthy();
   });
   it('searches names and lines in the current language', async () => {
     await render(wrap(<TermsScreen />));

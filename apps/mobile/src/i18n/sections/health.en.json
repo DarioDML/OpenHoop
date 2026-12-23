@@ -1279,7 +1279,7 @@
   "stress.baselineDays": "Compared with your last {days} days",
   "stress.calibratingBody": "Stress compares you with your own normal. It needs {needed} days with at least an hour of still, awake time first.",
   "stress.calibratingTitle": "Calibrating",
-  "stress.disclaimer": "OpenHoop's own estimate, not a diagnosis. It is not a medical device and cannot tell stress from caffeine, illness, heat or alcohol, which also raise heart rate.",
+  "stress.disclaimer": "This is your heart working harder than usual at rest, not how tense you feel. Caffeine, illness, heat and alcohol raise it too. OpenHoop's own estimate, not a diagnosis, and not a medical device.",
   "stress.estimate": "Estimate",
   "stress.level.high": "High",
   "stress.level.low": "Low",

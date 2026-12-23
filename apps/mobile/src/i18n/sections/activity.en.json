@@ -289,6 +289,7 @@
   "loadScreen.steps.noGoal": "No goal set",
   "loadScreen.calories.caption": "kcal · active + resting",
   "loadScreen.levelNote": "Cardio load only. Load counts heart-rate minutes, so strength work reads low. It is our own method on a scale of 0 to 100, not comparable to other apps.",
+  "loadScreen.maxFromAge": "Load and zones rest on a maximum heart rate worked out from your age ({max} bpm). For many people that is 10 beats off, which moves the Load of a hard session by about 9 points. A maximum you enter in your profile replaces it.",
   "loadBuzz.when": "Checks after every sync and during a live activity. The band must be connected.",
   "loadBuzz.lastSync": "Last sync {time}.",
   "loadBuzz.notSynced": "Your band has not synced yet, so nothing has been checked.",

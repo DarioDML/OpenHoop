@@ -1279,7 +1279,7 @@
   "stress.baselineDays": "Vergeleken met je laatste {days} dagen",
   "stress.calibratingBody": "Stress vergelijkt je met je eigen normaal. Daarvoor zijn eerst {needed} dagen nodig met minstens een uur stille, wakkere tijd.",
   "stress.calibratingTitle": "Kalibreren",
-  "stress.disclaimer": "OpenHoops eigen schatting, geen diagnose. Het is geen medisch hulpmiddel en kan stress niet onderscheiden van cafeïne, ziekte, warmte of alcohol, die ook je hartslag verhogen.",
+  "stress.disclaimer": "Dit is je hart dat in rust harder werkt dan gewoonlijk, niet hoe gespannen je je voelt. Cafeïne, ziekte, warmte en alcohol verhogen het ook. OpenHoops eigen schatting, geen diagnose en geen medisch hulpmiddel.",
   "stress.estimate": "Schatting",
   "stress.level.high": "Hoog",
   "stress.level.low": "Laag",
