@@ -100,6 +100,13 @@ async function show(node: ReactNode, prefs: Partial<PhoneBuzzPrefs>, language: L
           setUserData((current) => ({ ...current, ...patch }));
           return true;
         },
+        reviseUserData: async (revise) => {
+          const patch = revise(saved);
+          if (patch === null) return true;
+          patches.push(patch);
+          setUserData((current) => ({ ...current, ...patch }));
+          return true;
+        },
       },
     );
   }
@@ -213,6 +220,14 @@ describe('phone buzz page', () => {
     expect(patches).toEqual([]);
     await comeBack(READY);
     expect(patches).toEqual([{ phoneBuzz: saved.phoneBuzz }]);
+  });
+
+  it('stays off when it is switched off while the add-on is being installed', async () => {
+    await show(<PhoneBuzzScreen />, { on: true });
+    await fireEvent.press(screen.getByTestId('phone-buzz-install'));
+    await fireEvent(screen.getByTestId('phone-buzz-on'), 'valueChange', false);
+    await androidReports(NO_ACCESS);
+    expect(saved.phoneBuzz.on).toBe(false);
   });
 
   it('asks again when notification access was taken away', async () => {

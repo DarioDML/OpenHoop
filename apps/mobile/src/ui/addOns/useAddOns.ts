@@ -71,11 +71,9 @@ function without(ids: ReadonlySet<AddOnId>, id: AddOnId): ReadonlySet<AddOnId> {
   return new Set([...ids].filter((other) => other !== id));
 }
 
-/** Saves what a change in Android means for the features. Mounted once at the root, so it always sees the current choices, whichever page is open. */
+/** Saves what a change in Android means for the features. Mounted once at the root, so it works whichever page is open. A save that failed is tried again at the next check. */
 export function useAddOnWatch(): void {
-  const { ready, userData, updateUserData } = useAppData();
-  const data = useRef(userData);
-  data.current = userData;
+  const { ready, reviseUserData } = useAppData();
   const seen = useRef(new Map<AddOnId, AddOnState>());
 
   const check = useCallback((): void => {
@@ -86,12 +84,16 @@ export function useAddOnWatch(): void {
       if (state === before) continue;
       seen.current.set(addOn.id, state);
       if (before === undefined) continue;
-      const patch = afterChange(addOn, before, state, data.current, isWanted(addOn.id));
-      if (patch !== null) void updateUserData(patch);
+      const wanted = isWanted(addOn.id);
       unwant(addOn.id);
       setStep(addOn.id, IDLE);
+      void reviseUserData((current) => afterChange(addOn, before, state, current, wanted)).then((saved) => {
+        if (saved || seen.current.get(addOn.id) !== state) return;
+        seen.current.set(addOn.id, before);
+        if (wanted) want(addOn.id);
+      });
     }
-  }, [ready, updateUserData]);
+  }, [ready, reviseUserData]);
 
   useEffect(check, [check]);
   useAndroidChanges(check);

@@ -11,7 +11,7 @@ Nederlands: [phone-buzz.nl.md](phone-buzz.nl.md)
 3. Tap **Open notification access** and switch on **OpenHoop Buzz**.
 4. Phone buzzes are on now. Tap **OpenHoop Buzz**, then **Choose what buzzes**, and tap **Test buzz** there.
 
-You can also start from **You & settings → Notifications → Phone buzzes on the band**. That page has the same steps.
+You can also start from **You & settings → Notifications → Phone buzzes on the band**. Switch it on there first, then tap **Install OpenHoop Buzz**. The other steps are the same.
 
 | What | How it buzzes |
 | --- | --- |

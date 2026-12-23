@@ -72,6 +72,17 @@ describe('the band that phone buzzes go to', () => {
     expect(JSON.parse(fake.configured[0] ?? '{}')).toMatchObject({ address: ADDRESS });
   });
 
+  it('keeps a choice that is still being saved when the add-on is removed', async () => {
+    const { controller } = await started('');
+    const app = controller.getAppData();
+    const on = { ...defaultPhoneBuzzPrefs(), on: true };
+    await app.updateUserData({ phoneBuzz: on });
+    const choice = app.updateUserData({ phoneBuzz: { ...on, calls: false } });
+    const removal = app.reviseUserData((current) => ({ phoneBuzz: { ...current.phoneBuzz, on: false } }));
+    expect(await Promise.all([choice, removal])).toEqual([true, true]);
+    expect(controller.getAppData().userData.phoneBuzz).toEqual({ ...on, calls: false, on: false });
+  });
+
   it('is never one that was unpaired', async () => {
     const { controller, fake } = await started('1');
     const before = fake.cleared();

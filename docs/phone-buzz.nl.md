@@ -11,7 +11,7 @@ English: [phone-buzz.md](phone-buzz.md)
 3. Tik op **Open meldingentoegang** en zet **OpenHoop Buzz** aan.
 4. Het trillen staat nu aan. Tik op **OpenHoop Buzz**, dan op **Kies wat laat trillen**, en tik daar op **Testtrilling**.
 
-Je kunt ook beginnen bij **Jij en instellingen → Meldingen → Telefoon voelen op de band**. Die pagina heeft dezelfde stappen.
+Je kunt ook beginnen bij **Jij en instellingen → Meldingen → Telefoon voelen op de band**. Zet het daar eerst aan en tik dan op **Installeer OpenHoop Buzz**. De andere stappen zijn hetzelfde.
 
 | Wat | Hoe het trilt |
 | --- | --- |

@@ -5,6 +5,7 @@ import { useAppData } from '@/data/context';
 import type { PhoneBuzzPrefs } from '@/data/phoneBuzz';
 import { useT } from '@/i18n/useT';
 import { isIos } from '@/lib/platform';
+import { unwant } from '@/ui/addOns/installSteps';
 import { useAddOns } from '@/ui/addOns/useAddOns';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -24,6 +25,10 @@ function PhoneBuzzPage() {
   const save = (patch: Partial<PhoneBuzzPrefs>): void => {
     void updateUserData({ phoneBuzz: { ...prefs, ...patch } });
   };
+  const turn = (on: boolean): void => {
+    if (!on) unwant(BUZZ.id);
+    save({ on });
+  };
   const item = useAddOns()(BUZZ);
   const { state } = item;
 
@@ -40,7 +45,7 @@ function PhoneBuzzPage() {
               {t(prefs.on ? 'buzz.status.on' : 'buzz.status.off')}
             </AppText>
           </View>
-          <Toggle label={t('set.phoneBuzz')} value={prefs.on} onChange={(on) => save({ on })} testID="phone-buzz-on" />
+          <Toggle label={t('set.phoneBuzz')} value={prefs.on} onChange={turn} testID="phone-buzz-on" />
         </View>
         <AppText variant="body" soft testID="phone-buzz-what">
           {t('buzz.what')}

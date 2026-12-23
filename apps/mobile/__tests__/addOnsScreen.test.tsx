@@ -60,6 +60,7 @@ const OTHER_KEY: AddOnStatus = { ...NO_ACCESS, sameKey: false };
 
 let saved: UserData;
 let change: (patch: Partial<UserData>) => Promise<boolean>;
+let storageFails = false;
 let openPage: (node: ReactNode) => void;
 
 /** The root of the app does this. */
@@ -90,6 +91,10 @@ async function show(first: ReactNode, status: AddOnStatus, on = false, language:
       {
         userData,
         updateUserData: change,
+        reviseUserData: async (revise) => {
+          if (storageFails) return false;
+          return change(revise(saved) ?? {});
+        },
       },
     );
   }
@@ -109,6 +114,7 @@ const installButton = () => screen.getByTestId('add-on-install-buzz');
 beforeEach(() => {
   jest.clearAllMocks();
   mockChanges.clear();
+  storageFails = false;
   mockEnv.ios = false;
   mockEnv.release = true;
   mockEnv.params = { id: 'buzz' };
@@ -270,6 +276,23 @@ describe('add-ons list', () => {
     expect(saved.phoneBuzz.on).toBe(false);
   });
 
+  it('tries again when a change could not be saved', async () => {
+    await show(list, MISSING);
+    await fireEvent.press(installButton());
+    storageFails = true;
+    await androidReports(NO_ACCESS);
+    expect(saved.phoneBuzz.on).toBe(false);
+    storageFails = false;
+    await androidReports(NO_ACCESS);
+    expect(saved.phoneBuzz.on).toBe(true);
+    storageFails = true;
+    await androidReports(MISSING);
+    expect(saved.phoneBuzz.on).toBe(true);
+    storageFails = false;
+    await androidReports(MISSING);
+    expect(saved.phoneBuzz.on).toBe(false);
+  });
+
   it('asks for an update and keeps a feature that is off, off', async () => {
     await show(list, OUTDATED);
     expect(screen.getByTestId('add-on-card-buzz')).toHaveTextContent(/newer OpenHoop Buzz than version 0.9/);
@@ -283,6 +306,7 @@ describe('add-ons list', () => {
   it('offers to remove a copy with another signature, and then to install the right one', async () => {
     await show(list, OTHER_KEY, true);
     expect(screen.queryByTestId('add-on-install-buzz')).toBeNull();
+    expect(screen.getByTestId('add-on-about-buzz')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('add-on-remove-buzz'));
     expect(mockAddOns.remove).toHaveBeenCalledWith('app.openhoop.buzz');
     await androidReports(MISSING);

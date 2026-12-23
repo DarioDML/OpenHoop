@@ -31,6 +31,7 @@ export function AddOnCard({ item }: { item: AddOnItem }) {
       <Card testID={testID}>
         <AddOnHead item={item} />
         <OtherCopy item={item} />
+        <AboutRow item={item} last />
       </Card>
     );
   }

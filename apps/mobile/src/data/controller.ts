@@ -2553,10 +2553,14 @@ export class AppController {
     }
   }
 
-  updateUserData = (patch: Partial<UserData>): Promise<boolean> => {
+  updateUserData = (patch: Partial<UserData>): Promise<boolean> => this.reviseUserData(() => patch);
+
+  private reviseUserData = (revise: (current: UserData) => Partial<UserData> | null): Promise<boolean> => {
     const run = this.userDataChain.then(async () => {
       const network = this.snapshot.userData.network;
       try {
+        const patch = revise(this.snapshot.userData);
+        if (patch === null) return true;
         const { store } = this.requireApp();
         const next = parseUserData(serializeUserData({ ...this.snapshot.userData, ...patch }));
         setNetworkPrefs(strictestPrefs(network, next.network));
@@ -4261,6 +4265,7 @@ export class AppController {
       previewCalculation: this.previewCalculation,
       updateSettings: this.updateSettings,
       updateUserData: this.updateUserData,
+      reviseUserData: this.reviseUserData,
       saveBodyMeasurement: this.saveBodyMeasurement,
       removeBodyMeasurement: this.removeBodyMeasurement,
       saveJournalNote: this.saveJournalNote,
