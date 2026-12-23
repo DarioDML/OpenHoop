@@ -127,12 +127,14 @@ describe('effort stage', () => {
     expect(trend?.fatigue).toBeGreaterThan(trend?.fitness ?? Infinity);
   });
 
-  it('counts a day missing from the history as rest and leaves out a running day', () => {
+  it('leaves a day missing from the history and a running day out of the load trend', () => {
     const samples = day([calm(36_000)]);
     const full = Array.from({ length: 30 }, (_, i) => doseDay(TODAY - 30 + i, 100));
     const gappy = full.filter((_, i) => i !== 25);
     const zeroed = full.map((d, i) => (i === 25 ? doseDay(TODAY - 30 + i, 0) : d));
-    expect(effortValues(inputs({ samples, history: gappy }), null).loadTrend).toEqual(effortValues(inputs({ samples, history: zeroed }), null).loadTrend);
+    const fatigueOf = (history: DayRecord[]): number => effortValues(inputs({ samples, history, running: true }), null).loadTrend?.fatigue ?? Number.NaN;
+    expect(fatigueOf(gappy)).toBeCloseTo(100, 6);
+    expect(fatigueOf(zeroed)).toBeLessThan(95);
     const running = effortValues(inputs({ samples, history: full, running: true }), null).loadTrend;
     expect(running).toMatchObject({ state: 'steady' });
     expect(running?.fatigue).toBeCloseTo(100, 6);

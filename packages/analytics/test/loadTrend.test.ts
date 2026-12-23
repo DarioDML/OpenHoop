@@ -95,16 +95,32 @@ describe('load trend', () => {
     expect(trend.state).toBe('steady');
   });
 
-  it('a missing day counts as rest', () => {
+  it('a missing day leaves both averages where they were', () => {
+    const base = [...steady(28, 100), ...steady(3, 150)];
+    expect(trendOf([...base, null, 100])).toEqual(trendOf([...base, 100]));
+    expect(trendOf([...base, Number.NaN, 100])).toEqual(trendOf([...base, 100]));
+  });
+
+  it('a measured day without load still counts as rest', () => {
     const base = steady(28, 100);
-    expect(trendOf([...base, null, 100])).toEqual(trendOf([...base, 0, 100]));
+    expect(trendOf([...base, 0]).fatigue).toBeLessThan(trendOf([...base, null]).fatigue);
+  });
+
+  it('two days off the wrist do not turn steady training into easing', () => {
+    expect(trendOf([...steady(28, 100), null, null]).state).toBe('steady');
+    expect(trendOf([...steady(28, 100), 0, 0]).state).toBe('easing');
+  });
+
+  it('missing days in the first four weeks do not lower the starting level', () => {
+    const doses = steady(28, 100).map((d, i) => (i % 5 === 0 ? null : d));
+    expect(trendOf(doses)).toMatchObject({ fatigue: 100, fitness: 100, state: 'steady' });
   });
 
   it('the running day is left out', () => {
     const base = [...steady(28, 100), ...steady(3, 150)];
     expect(trendOf([...base, null], true)).toEqual(trendOf(base));
     expect(trendOf([...base, 20], true)).toEqual(trendOf(base));
-    expect(trendOf([...base, null], false)).toEqual(trendOf([...base, 0]));
+    expect(trendOf([...base, 0], false)).not.toEqual(trendOf(base));
   });
 
   it('27 days need history', () => {
@@ -134,8 +150,12 @@ describe('load trend series', () => {
   it('runs on the days so far while the trend still needs history', () => {
     const series = loadTrendSeries([100, null, 100, 100], false);
     expect(series).toHaveLength(4);
-    expect(series[0]?.fatigue).toBeCloseTo(75 + (100 - 75) * (1 - Math.exp(-1 / 7)), 9);
-    expect(series[1]?.fatigue).toBeLessThan(series[0]?.fatigue ?? 0);
+    expect(series[0]?.fatigue).toBeCloseTo(100, 9);
+    expect(series[1]).toEqual(series[0]);
+    expect(loadTrendSeries([null, null], false)).toEqual([
+      { fatigue: 0, fitness: 0 },
+      { fatigue: 0, fitness: 0 },
+    ]);
     expect(loadTrendSeries([100, 100, null], true)).toHaveLength(2);
     expect(loadTrendSeries([], false)).toEqual([]);
   });

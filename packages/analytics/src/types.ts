@@ -61,7 +61,7 @@ export const ALGO = {
   sleepRegularity: 'sleep.regularity-sri@1',
   sleepBank: 'sleep.bank@1',
   hrDip: 'sleep.hr-dip@1',
-  loadTrend: 'load.trend-ewma@1',
+  loadTrend: 'load.trend-ewma@2',
   hrRecovery: 'hrr.post-effort@1',
   cadence: 'cadence.minute@1',
   maxHr: 'hrmax.profile@1',
