@@ -6,8 +6,8 @@ export { beatTiming, noisyBeatTiming, relativeRuns, stepRuns } from './beatTimin
 export type { BeatRun, BeatRuns, BeatTiming } from './beatTiming';
 export { HRV_BEAT_SHARE_PROBES, HRV_V2_MIN_BEAT_FRACTION, HRV_WINDOW_S, RHR_LOW_BLOCKS, nightlyHrv, nightlyHrvV1WithShare, nightlyHrvV2, restingHr, restingHrLow3, rmssdSeries, rmssdSeriesV2 } from './hrv';
 export type { HrvNight, RmssdPoint } from './hrv';
-export { RESP_MIN_PEAK_FRACTION, respiratoryRate, respiratoryRateV2, respiratoryWindows, respiratoryWindowsV2 } from './respiratory';
-export type { RespiratoryOptions, RespiratoryWindow } from './respiratory';
+export { RESP_CLEAR_SHARE, RESP_MIN_PEAK_FRACTION, respiratoryRate, respiratoryRateV2, respiratoryWindows, respiratoryWindowsV2 } from './respiratory';
+export type { RespiratoryNight, RespiratoryOptions, RespiratoryWindow } from './respiratory';
 export { nightlySpo2, spo2Percent, spo2Windows } from './spo2';
 export type { Spo2Window } from './spo2';
 export { nightlySkinTemp } from './temperature';

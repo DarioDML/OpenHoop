@@ -69,6 +69,16 @@ Typical error is the median of the absolute RMSSD error over the ECG value. The 
 
 The robust resting heart rate and the breathing peak gate are OpenHoop's own design: no study compares definitions of nightly resting heart rate, and no study sets a peak share for breathing windows. On seeded synthetic data a clean breathing peak holds about 0.19 of the band's power and white interval noise at most 0.09, so the gate is 0.10. Both ship as alternatives a user may choose after the preview; the default stays version 1.
 
+The same peak share says how far a night's breathing rate can be trusted. Every night stores the share of its minutes in which the peak reached 0.10 (`RESP_CLEAR_SHARE` is 0.20). It was checked on Fantasia: 40 healthy people, 20 aged 21 to 34 and 20 aged 68 to 85, lying down and awake for two hours, with the breathing rate from their own respiration signal as reference. The table gives how many people the default calculation had within 1 breath a minute, on the beats as published and with random timing errors added:
+
+| Beats | People with 20 % clear minutes or more | People below 20 % |
+| --- | --- | --- |
+| As published | 15 of 17 | 16 of 23 |
+| With 4.5 ms error per beat, three runs | 14 of 14, 13 of 13, 13 of 13 | 14 of 26, 17 of 27, 14 of 27 |
+| With 10 ms error per beat, three runs | 6 of 6, 8 of 8, 5 of 5 | 19 of 34, 16 of 32, 16 of 35 |
+
+Older people have fewer clear minutes and larger errors, but a larger share went with a smaller error within both age groups too. The limit of 20 % was picked on these same recordings, so it still needs a check on others. The people were awake, the beats came from an ECG, and no band was worn. The share changes no value; it is only shown under "How certain", and only for the default calculation: "Clear breaths only" gives a value on just a few of these recordings, too few to judge.
+
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
 | Dial MB, Hollander ME, Vatne EA, Emerson AM, Edwards NA, Hagen JA. Validation of nocturnal resting heart rate and heart rate variability in consumer wearables. Physiol Rep 13(16):e70527 | 2025 | 13 adults, 536 nights | validation study | full text | [PMC12367097](https://pmc.ncbi.nlm.nih.gov/articles/PMC12367097/) | The scale of nightly RMSSD and resting heart rate agreement against a chest-strap reference; nocturnal resting heart rate as a validated value. "Based on" line of both resting heart rate calculations |
@@ -83,6 +93,7 @@ The robust resting heart rate and the breathing peak gate are OpenHoop's own des
 | Lipponen JA, Tarvainen MP. A robust algorithm for heart rate variability time series artefact correction using novel beat classification. J Med Eng Technol 43(3):173-181 | 2019 | simulated artefacts and real ectopic beats | validation study (by the method's authors) | abstract | [PubMed 31314618](https://pubmed.ncbi.nlm.nih.gov/31314618/) | Considered and not implemented: its threshold constants could not be checked against the full text |
 | Charlton PH, Birrenkott DA, Bonnici T, Pimentel MAF, Johnson AEW, Alastruey J, Tarassenko L, Watkinson PJ, Beale R, Clifton DA. Breathing Rate Estimation From the Electrocardiogram and Photoplethysmogram: A Review. IEEE Rev Biomed Eng 11:2-20 | 2018 | 196 publications | systematic review | full text | [PubMed 29990026](https://pubmed.ncbi.nlm.nih.gov/29990026/) | Breathing rate from the rhythm breathing leaves in the beat intervals; quality checks that give no rate when the breathing modulation is too weak. "Based on" line of both breathing calculations |
 | Jung H, Kim D, Choi J, Joo EY. Validating a Consumer Smartwatch for Nocturnal Respiratory Rate Measurements in Sleep Monitoring. Sensors (Basel) 23(18):7976 | 2023 | 195 patients | validation study | abstract | [PMC10536355](https://pmc.ncbi.nlm.nih.gov/articles/PMC10536355/) | Context: a wrist device's night-mean breathing rate had a root-mean-square error of 1.13 breaths per minute against polysomnography |
+| Iyengar N, Peng C-K, Morin R, Goldberger AL, Lipsitz LA. Age-related alterations in the fractal scaling of cardiac interbeat interval dynamics. Am J Physiol 271:R1078-R1084. Data: Fantasia Database, version 1.0.0. PhysioNet | 1996, data 2003 | 40 healthy adults | open dataset | dataset and its page; article not read | [doi:10.13026/C2RG61](https://doi.org/10.13026/C2RG61) (ODC-BY 1.0) | Check of the breathing rate against a respiration signal, and the 20 % of clear minutes under "How certain" |
 
 ## Personal baselines
 

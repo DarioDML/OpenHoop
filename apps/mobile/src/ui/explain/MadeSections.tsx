@@ -1,4 +1,4 @@
-import { ALGO, CANDIDATE_ALGO, READINESS_NIGHTS, READINESS_V2_NIGHTS, SKIN_V2_NIGHTS, SKIN_V3_NIGHTS, skinNightsWithBoth, stageValidationOf, usesSecondSensor } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, RESP_CLEAR_SHARE, READINESS_NIGHTS, READINESS_V2_NIGHTS, SKIN_V2_NIGHTS, SKIN_V3_NIGHTS, skinNightsWithBoth, stageValidationOf, usesSecondSensor } from '@openhoop/analytics';
 import type { DayRecord, Derived } from '@openhoop/core';
 import { SKIN_BASELINE_NIGHTS } from '@openhoop/core/calculations';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
@@ -343,6 +343,15 @@ export function MadeCard({ term, index, method, extraLines = [], inUse, basis, f
   );
 }
 
+/** How clearly breathing showed in the beat intervals of the night, and what that meant for the error in the test. The test was done with the default calculation only. */
+function breathingText(t: TFunction, term: TermId, day: DayRecord | undefined): string | null {
+  const share = day?.respiratoryClearShare?.value ?? null;
+  if (term !== 'respiratoryRate' || share === null || day?.respiratoryRate.algo === CANDIDATE_ALGO.respiratory) return null;
+  const pct = percent(share);
+  const limit = percent(RESP_CLEAR_SHARE);
+  return t(pct >= limit ? 'made.certain.breathingClear' : 'made.certain.breathingThin', { pct, limit });
+}
+
 interface CertainProps {
   term: TermId;
   level: ParityLevel | null;
@@ -377,6 +386,7 @@ export function CertainCard({ term, level, index, notes, night }: CertainProps):
     : null;
   const rows = [
     { id: 'night', title: t(night ? 'made.certain.night' : 'made.certain.day'), body: thisOne },
+    { id: 'breathing', title: t('made.certain.breathing'), body: breathingText(t, term, day) },
     { id: 'checked', title: t('made.certain.checkedTitle'), body: checked ?? stageNote },
     { id: 'know', title: t('made.certain.know'), body: notes.length === 0 ? null : notes.join(' ') },
   ].filter((row): row is { id: string; title: string; body: string } => row.body !== null);

@@ -112,6 +112,7 @@ describe('day stages', () => {
       hrvBeatsRejected: { value: null, reason: 'no-sleep', coverage: null, algo: ALGO.hrv },
       restingHr: { value: null, reason: 'no-sleep', coverage: null, algo: ALGO.restingHr },
       respiratoryRate: { value: null, reason: 'no-sleep', coverage: null, algo: ALGO.respiratory },
+      respiratoryClearShare: { value: null, reason: 'no-sleep', coverage: null, algo: ALGO.respiratory },
       spo2: { value: null, reason: 'no-sleep', coverage: null, algo: ALGO.spo2 },
     });
     expect(restingHrTonight).toBeNull();

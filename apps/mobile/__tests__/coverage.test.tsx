@@ -174,6 +174,7 @@ const VIEWS: Readonly<Record<string, View>> = {
   '/health/vital/hrv@made': { ...vital('hrv'), press: ['metric-made'] },
   '/health/vital/resting-heart-rate': vital('resting-heart-rate'),
   '/health/vital/respiratory-rate': vital('respiratory-rate'),
+  '/health/vital/respiratory-rate@made': { ...vital('respiratory-rate'), press: ['metric-made'] },
   '/health/vital/blood-oxygen': vital('blood-oxygen'),
   '/health/vital/skin-temperature': vital('skin-temperature'),
   '/health/heart-rate': { route: '/health/heart-rate', Screen: HeartRateScreen },
@@ -406,6 +407,7 @@ const NEVER_SHOWN: Readonly<Record<number, Places>> = {
   15: { '/band/readings': ['hello-wrist', 'hello-charging', 'hello-broadcast', 'hello-sigproc', 'hello-pcba', 'hello-read'] },
   16: { '/band/readings': ['battery-temp-ambient', 'battery-temp-cell', 'battery-temp-read'] },
   17: { '/health/heart-rate': ['hr-signal-trace', 'hr-signal-share'] },
+  18: { '/health/vital/respiratory-rate': ['/health/vital/respiratory-rate@made>certain-breathing'] },
 };
 
 /** Section 4: a setting is its row on the page `settingHref` names, unless its control lives on another page. */

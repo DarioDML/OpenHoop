@@ -246,6 +246,8 @@ export interface DayRecord {
   hrvBeatsRejected?: Derived;
   restingHr: Derived;
   respiratoryRate: Derived;
+  /** Share of the night's minutes in which breathing stood out clearly, 0 to 1. */
+  respiratoryClearShare?: Derived;
   spo2: Derived;
   skinTempC: Derived;
   skinTempDeviationC: Derived;

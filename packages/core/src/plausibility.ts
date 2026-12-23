@@ -91,6 +91,7 @@ function withoutNight(day: DayRecord): DayRecord {
     ...(day.hrvBeatsRejected === undefined ? {} : { hrvBeatsRejected: aside(day.hrvBeatsRejected, reason) }),
     restingHr: aside(day.restingHr, reason),
     respiratoryRate: aside(day.respiratoryRate, reason),
+    ...(day.respiratoryClearShare === undefined ? {} : { respiratoryClearShare: aside(day.respiratoryClearShare, reason) }),
     spo2: aside(day.spo2, reason),
     skinTempC: aside(day.skinTempC, reason),
     skinTempDeviationC: aside(day.skinTempDeviationC, reason),
