@@ -12,6 +12,7 @@ import {
   nightlyHrvV2,
   nightlySkinTemp,
   nightlySpo2,
+  RESP_CLEAR_SHARE,
   respiratoryRate,
   respiratoryRateV2,
   respiratoryWindows,
@@ -571,7 +572,37 @@ describe('respiratory rate', () => {
     });
     const r = respiratoryRate(samples, wholeNight(samples));
     expect(r.ok).toBe(true);
-    if (r.ok) expect(Math.abs(r.value - bpm)).toBeLessThanOrEqual(0.3);
+    if (r.ok) expect(Math.abs(r.value.perMin - bpm)).toBeLessThanOrEqual(0.3);
+  });
+});
+
+describe('share of minutes with clear breathing', () => {
+  const shareOf = (rr: (t: number, i: number) => number): number => {
+    const samples = beatSamples({ start: T0, seconds: 3600, rr });
+    const r = respiratoryRate(samples, wholeNight(samples));
+    if (!r.ok) throw new Error(r.reason);
+    return r.value.clearShare;
+  };
+  const breath = (t: number): number => 45 * Math.sin((2 * Math.PI * 15 * t) / 60);
+
+  it('is high when breathing shows in every minute and low in noise', () => {
+    const rand = lcg(3);
+    expect(shareOf((t) => 950 + breath(t) + (rand() - 0.5) * 10)).toBeGreaterThan(0.9);
+    expect(shareOf(() => 1000 + (rand() - 0.5) * 120)).toBeLessThan(RESP_CLEAR_SHARE);
+  });
+
+  it('counts the minutes', () => {
+    const rand = lcg(4);
+    const share = shareOf((t) => (t < 1800 ? 950 + breath(t) + (rand() - 0.5) * 10 : 950 + (rand() - 0.5) * 120));
+    expect(share).toBeGreaterThan(0.4);
+    expect(share).toBeLessThan(0.6);
+  });
+
+  it('comes with the second version as well', () => {
+    const rand = lcg(5);
+    const samples = beatSamples({ start: T0, seconds: 3600, rr: (t) => 950 + breath(t) + (rand() - 0.5) * 10 });
+    const r = respiratoryRateV2(samples, wholeNight(samples));
+    expect(r.ok && r.value.clearShare).toBeGreaterThan(0.9);
   });
 });
 
@@ -603,7 +634,7 @@ describe('respiratory rate version 2', () => {
     const r = respiratoryRateV2(samples, wholeNight(samples));
     expect(r).toMatchObject({ ok: true, algo: CANDIDATE_ALGO.respiratory });
     expect(r.algo).toBe('resp.rsa@2');
-    if (r.ok) expect(Math.abs(r.value - bpm)).toBeLessThanOrEqual(0.3);
+    if (r.ok) expect(Math.abs(r.value.perMin - bpm)).toBeLessThanOrEqual(0.3);
   });
 
   it('drops windows of white R-R noise', () => {
@@ -624,7 +655,7 @@ describe('respiratory rate version 2', () => {
     const samples = beatSamples({ start: T0, seconds: 1800, rr: (_t, i) => rr[i] ?? 950 });
     const r = respiratoryRateV2(samples, wholeNight(samples));
     expect(r.ok).toBe(true);
-    if (r.ok) expect(Math.abs(r.value - 15)).toBeLessThanOrEqual(0.3);
+    if (r.ok) expect(Math.abs(r.value.perMin - 15)).toBeLessThanOrEqual(0.3);
   });
 
   it('keeps the true time when merged beats are set aside', () => {

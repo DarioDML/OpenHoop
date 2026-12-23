@@ -73,6 +73,40 @@ describe('what the band measured, per calculation', () => {
   });
 });
 
+describe('how certain the breathing rate is', () => {
+  const withShare = (value: number | null): DayRecord[] => [...base.slice(0, last), { ...lastDay(), respiratoryClearShare: { value, reason: value === null ? 'low-coverage' : null, coverage: 0.9, algo: ALGO.respiratory } }];
+
+  it('says in how many minutes breathing showed clearly', async () => {
+    await sheet('respiratoryRate', withShare(0.2));
+    expect(screen.getByTestId('certain-breathing')).toHaveTextContent(/Your breathing showed clearly in 20% of the minutes\..*about 9 in 10 of those at 20% or more/);
+  });
+
+  it('says so when it hardly showed', async () => {
+    await sheet('respiratoryRate', withShare(0.19));
+    expect(screen.getByTestId('certain-breathing')).toHaveTextContent(/clearly in only 19% of the minutes\..*only 5 to 7 in 10 of those below 20%/);
+  });
+
+  it('judges the rounded share it prints', async () => {
+    await sheet('respiratoryRate', withShare(0.196));
+    expect(screen.getByTestId('certain-breathing')).toHaveTextContent(/clearly in 20% of the minutes\..*20% or more/);
+  });
+
+  it('gives no test result for the other calculation, which was not tested', async () => {
+    const [day] = withShare(0.7).slice(-1);
+    if (day === undefined) throw new Error('no day');
+    await sheet('respiratoryRate', [...base.slice(0, last), { ...day, respiratoryRate: { ...day.respiratoryRate, algo: CANDIDATE_ALGO.respiratory } }]);
+    expect(screen.queryByTestId('certain-breathing')).toBeNull();
+  });
+
+  it('adds nothing for an unknown share or another value', async () => {
+    await sheet('respiratoryRate', withShare(null));
+    expect(screen.queryByTestId('certain-breathing')).toBeNull();
+    await screen.unmount();
+    await sheet('restingHr', withShare(0.5));
+    expect(screen.queryByTestId('certain-breathing')).toBeNull();
+  });
+});
+
 describe('the skin temperature change baseline', () => {
   it('sets the change against its own baseline, not the absolute temperature range', async () => {
     const day = { ...lastDay(), skinTempDeviationC: { value: 0.3, reason: null, coverage: 0.9, algo: ALGO.skinTemp } };

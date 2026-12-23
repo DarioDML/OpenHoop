@@ -235,6 +235,7 @@ function buildDay(i: number, epochDay: number, deviceId: number, untilS: number)
     hrvBeatsRejected: hrvOk ? derived(round(0.012 + (0.03 * ((i * 37) % 11)) / 10, 3), 'rmssd@1', hrv.coverage ?? 1) : missing(nightReason, 'rmssd@1', nightCoverage),
     restingHr,
     respiratoryRate: hrvOk ? derived(round(respRaw, 1), 'resp-rr@1', 0.85) : missing(nightReason, 'resp-rr@1', nightCoverage),
+    respiratoryClearShare: hrvOk ? derived(round(0.3 + (0.3 * ((i * 41) % 13)) / 12, 2), 'resp-rr@1', 0.85) : missing(nightReason, 'resp-rr@1', nightCoverage),
     spo2:
       i === MISSING_SPO2 || noSleep
         ? missing(noSleep ? 'no-sleep' : 'missing-signal', 'spo2@1')

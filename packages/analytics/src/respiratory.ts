@@ -8,6 +8,8 @@ export const RESP_WINDOW_S = 60;
 export const RESP_MIN_WINDOWS = 20;
 export const RESP_MIN_COVERAGE = 0.5;
 export const RESP_MIN_PEAK_FRACTION = 0.1;
+/** From this share of clear minutes the rate can be trusted, see docs/evidence.md. */
+export const RESP_CLEAR_SHARE = 0.2;
 
 export interface RespiratoryWindow {
   startS: number;
@@ -15,6 +17,12 @@ export interface RespiratoryWindow {
   beats: number;
   breathsPerMin: number | null;
   peakFraction: number | null;
+}
+
+export interface RespiratoryNight {
+  perMin: number;
+  /** Share of the minutes in which breathing stood out in the beat intervals. */
+  clearShare: number;
 }
 
 export interface RespiratoryOptions {
@@ -169,25 +177,30 @@ export function respiratoryWindows(rrMs: number[], options: RespiratoryOptions =
   return out;
 }
 
-export function respiratoryRate(samples: Sample[], night: Night): Outcome<number> {
+function clearShare(windows: readonly RespiratoryWindow[]): number {
+  return windows.filter((w) => w.peakFraction !== null && w.peakFraction >= RESP_MIN_PEAK_FRACTION).length / windows.length;
+}
+
+export function respiratoryRate(samples: Sample[], night: Night): Outcome<RespiratoryNight> {
   const guard = nightGuard(samples, night);
   if (guard !== null) return fail(guard, ALGO.respiratory);
   const slices = periodSlices(sortedUnique(samples), night);
   if (slices.every((s) => s.length === 0)) return fail('no-data', ALGO.respiratory);
   if (!slices.some((s) => s.some((x) => x.rr.length > 0))) return fail('missing-signal', ALGO.respiratory);
 
-  const rates: number[] = [];
+  const windows: RespiratoryWindow[] = [];
   for (const slice of slices) {
     const rr: number[] = [];
     for (const s of slice) for (const x of s.rr) rr.push(x);
-    for (const w of respiratoryWindows(rr)) if (w.breathsPerMin !== null) rates.push(w.breathsPerMin);
+    for (const w of respiratoryWindows(rr)) windows.push(w);
   }
+  const rates = windows.map((w) => w.breathsPerMin).filter((v): v is number => v !== null);
   const coverage = (rates.length * RESP_WINDOW_S) / nightSeconds(night);
   const value = median(rates);
   if (value === null || rates.length < RESP_MIN_WINDOWS || coverage < RESP_MIN_COVERAGE) {
     return fail('low-coverage', ALGO.respiratory);
   }
-  return succeed(value, coverage, ALGO.respiratory);
+  return succeed({ perMin: value, clearShare: clearShare(windows) }, coverage, ALGO.respiratory);
 }
 
 export function respiratoryWindowsV2(
@@ -238,7 +251,7 @@ export function respiratoryWindowsV2(
   return out;
 }
 
-export function respiratoryRateV2(samples: Sample[], night: Night, minPeakFraction: number = RESP_MIN_PEAK_FRACTION): Outcome<number> {
+export function respiratoryRateV2(samples: Sample[], night: Night, minPeakFraction: number = RESP_MIN_PEAK_FRACTION): Outcome<RespiratoryNight> {
   const algo = CANDIDATE_ALGO.respiratory;
   const guard = nightGuard(samples, night);
   if (guard !== null) return fail(guard, algo);
@@ -246,14 +259,15 @@ export function respiratoryRateV2(samples: Sample[], night: Night, minPeakFracti
   if (slices.every((s) => s.length === 0)) return fail('no-data', algo);
   if (!slices.some((s) => s.some((x) => x.rr.length > 0))) return fail('missing-signal', algo);
 
-  const rates: number[] = [];
+  const windows: RespiratoryWindow[] = [];
   for (const slice of slices) {
     const rr: number[] = [];
     for (const s of slice) for (const x of s.rr) rr.push(x);
-    for (const w of respiratoryWindowsV2(rr, { minPeakFraction })) if (w.breathsPerMin !== null) rates.push(w.breathsPerMin);
+    for (const w of respiratoryWindowsV2(rr, { minPeakFraction })) windows.push(w);
   }
+  const rates = windows.map((w) => w.breathsPerMin).filter((v): v is number => v !== null);
   const coverage = (rates.length * RESP_WINDOW_S) / nightSeconds(night);
   const value = median(rates);
   if (value === null || rates.length < RESP_MIN_WINDOWS || coverage < RESP_MIN_COVERAGE) return fail('low-coverage', algo);
-  return succeed(value, coverage, algo);
+  return succeed({ perMin: value, clearShare: clearShare(windows) }, coverage, algo);
 }

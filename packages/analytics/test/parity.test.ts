@@ -151,7 +151,7 @@ describe('parity with wearable5.0 experimental.py', () => {
     const samples = ts.map((t, i) => sample(t, { rr: c.rr[i] ?? [], hr: 57, state: 'SLEEP' }));
     const got = respiratoryRate(samples, nightOf([[c.onset, c.offset]]));
     expect(got.ok).toBe(true);
-    if (got.ok) expect(Math.abs(got.value - c.expectedMedian)).toBeLessThan(0.05);
+    if (got.ok) expect(Math.abs(got.value.perMin - c.expectedMedian)).toBeLessThan(0.05);
   });
 
   it('spo2Windows matches spo2_windows', () => {

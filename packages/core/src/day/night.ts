@@ -6,7 +6,7 @@ import type { DayInputs } from './inputs';
 import { runSlot } from './shadow';
 
 export interface NightValues {
-  part: Pick<DayRecord, 'hrv' | 'hrvBeatsRejected' | 'restingHr' | 'respiratoryRate' | 'spo2'>;
+  part: Pick<DayRecord, 'hrv' | 'hrvBeatsRejected' | 'restingHr' | 'respiratoryRate' | 'respiratoryClearShare' | 'spo2'>;
   restingHrTonight: number | null;
 }
 
@@ -25,6 +25,7 @@ export function nightValues(d: DayInputs): NightValues {
         hrvBeatsRejected: missing('no-sleep', versions.hrv.algo),
         restingHr: missing('no-sleep', versions.restingHr.algo),
         respiratoryRate: missing('no-sleep', versions.respiratory.algo),
+        respiratoryClearShare: missing('no-sleep', versions.respiratory.algo),
         spo2: missing('no-sleep', ALGO.spo2),
       },
       restingHrTonight: null,
@@ -42,7 +43,8 @@ export function nightValues(d: DayInputs): NightValues {
       hrv: derive(mapOutcome(hrv, (v) => v.rmssd), versions.hrv.algo),
       hrvBeatsRejected: beatsRejected(hrv, versions.hrv.algo),
       restingHr: derive(rhr, versions.restingHr.algo),
-      respiratoryRate: derive(respiratory, versions.respiratory.algo),
+      respiratoryRate: derive(mapOutcome(respiratory, (v) => v.perMin), versions.respiratory.algo),
+      respiratoryClearShare: derive(mapOutcome(respiratory, (v) => v.clearShare), versions.respiratory.algo),
       spo2: derive(unmeasuredAsMissing(nightlySpo2(samples, measured), measured)),
     },
     restingHrTonight: rhr.ok ? rhr.value : null,

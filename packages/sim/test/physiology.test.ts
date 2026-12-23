@@ -116,8 +116,8 @@ describe('simulateSecond', () => {
     const resp = respiratoryRate(rows, night);
     expect(resp.ok).toBe(true);
     if (resp.ok) {
-      expect(resp.value).toBeGreaterThanOrEqual(10);
-      expect(resp.value).toBeLessThanOrEqual(20);
+      expect(resp.value.perMin).toBeGreaterThanOrEqual(10);
+      expect(resp.value.perMin).toBeLessThanOrEqual(20);
     }
     const spo2 = nightlySpo2(rows, night);
     expect(spo2.ok).toBe(true);
