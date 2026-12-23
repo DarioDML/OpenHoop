@@ -185,6 +185,7 @@ export function coverageData(): AppDataOverrides {
     hrvSeries: async (from, to) => series(from, to).map((t) => ({ t, ms: 50 })),
     skinTempSeries: async (from, to) => series(from, to).map((t) => ({ t, c: 34 })),
     motionSeries: async (from, to) => series(from, to).map((t) => ({ t, g: 0.02 })),
+    heartRateSignal: async (from, to) => series(from, to).map((t) => ({ t, knownS: 300, clearS: 240 })),
     respiratorySeries: async (from, to) => series(from, to).map((t) => ({ t, perMin: 14 })),
     sleepStagesBetween: async (from, to) => series(from, to).map((t, i) => ({ t, stage: (['light', 'deep', 'rem', 'wake'] as const)[i % 4] ?? 'light' })),
     bandEvents: async () => [{ t: COVERAGE_NOW_S - 600, kind: 'wear', text: 'bandPage.event.wearOn' }],

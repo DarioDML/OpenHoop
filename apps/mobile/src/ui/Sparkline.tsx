@@ -10,6 +10,8 @@ interface Props {
   height?: number;
   width?: number;
   baseline?: boolean;
+  /** Fixed ends of the vertical scale; without it the line fills the height. */
+  range?: { low: number; high: number };
   endDot?: boolean;
   accessibilityLabel?: string;
   testID?: string;
@@ -17,11 +19,11 @@ interface Props {
 
 const PAD = 3;
 
-export function sparkPath(data: ReadonlyArray<number | null>, width: number, height: number): string[] {
+export function sparkPath(data: ReadonlyArray<number | null>, width: number, height: number, range?: { low: number; high: number }): string[] {
   const values = data.filter((v): v is number => v !== null && Number.isFinite(v));
   if (values.length === 0 || width <= 0) return [];
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
+  const lo = range?.low ?? Math.min(...values);
+  const hi = range?.high ?? Math.max(...values);
   const span = hi - lo || 1;
   const x = (i: number): number => (data.length <= 1 ? width / 2 : PAD + (i / (data.length - 1)) * (width - PAD * 2));
   const y = (v: number): number => (hi === lo ? height / 2 : height - PAD - ((v - lo) / span) * (height - PAD * 2));
@@ -39,17 +41,17 @@ export function sparkPath(data: ReadonlyArray<number | null>, width: number, hei
   return segments;
 }
 
-export function Sparkline({ data, color, height = 32, width: fixedWidth, baseline = false, endDot = false, accessibilityLabel, testID }: Props): ReactElement {
+export function Sparkline({ data, color, height = 32, width: fixedWidth, baseline = false, range, endDot = false, accessibilityLabel, testID }: Props): ReactElement {
   const { colors } = useTheme();
   const [measured, setMeasured] = useState(0);
   const width = fixedWidth ?? measured;
   const onLayout = (event: LayoutChangeEvent): void => setMeasured(event.nativeEvent.layout.width);
   const stroke = color ?? colors.accent;
-  const segments = sparkPath(data, width, height);
+  const segments = sparkPath(data, width, height, range);
   const lastIndex = data.length - 1 - [...data].reverse().findIndex((v) => v !== null);
   const values = data.filter((v): v is number => v !== null);
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
+  const lo = range?.low ?? Math.min(...values);
+  const hi = range?.high ?? Math.max(...values);
   const last = data[lastIndex] ?? null;
   const lastX = data.length <= 1 ? width / 2 : PAD + (lastIndex / (data.length - 1)) * (width - PAD * 2);
   const lastY = last === null ? 0 : hi === lo ? height / 2 : height - PAD - ((last - lo) / (hi - lo)) * (height - PAD * 2);

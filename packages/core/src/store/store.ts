@@ -1,4 +1,4 @@
-import { SLEEP_STAGES } from '@openhoop/analytics';
+import { HR_SIGNAL_CLEAR, SLEEP_STAGES } from '@openhoop/analytics';
 import type { SleepStage } from '@openhoop/analytics';
 import { ChunkIntegrityError, decodeChunk, encodeChunk } from './chunkCodec';
 import { insertSignals } from '../signals';
@@ -545,6 +545,17 @@ export function bindStore(driver: SqlDriver): Store {
         [from, bucketS, deviceId, from, to],
       );
       return rows.map((r) => ({ t: r.bucket, g: r.mean }));
+    },
+
+    async hrSignalBuckets(deviceId, from, to, bucketS) {
+      if (!Number.isInteger(bucketS) || bucketS <= 0) throw new RangeError(`bucketS must be a positive integer, got ${bucketS}`);
+      const rows = await driver.all<{ bucket: number; known: number; clear: number }>(
+        `SELECT t - ((t - ?) % ?) AS bucket, COUNT(*) AS known, SUM(hr_quality >= ?) AS clear
+         FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? AND source = 'history' AND hr > 0 AND hr_quality IS NOT NULL
+         GROUP BY bucket ORDER BY bucket`,
+        [from, bucketS, HR_SIGNAL_CLEAR, deviceId, from, to],
+      );
+      return rows.map((r) => ({ t: r.bucket, knownS: r.known, clearS: r.clear }));
     },
 
     async sampleRange(deviceId) {

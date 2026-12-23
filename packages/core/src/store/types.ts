@@ -59,6 +59,14 @@ export interface MotionBucket {
   g: number;
 }
 
+export interface HrSignalBucket {
+  t: number;
+  /** Seconds with a heart rate and a signal number. */
+  knownS: number;
+  /** Those of them with a clear signal. */
+  clearS: number;
+}
+
 export interface HeartRateBucket {
   t: number;
   hr: number;
@@ -332,6 +340,8 @@ export interface Store {
   heartRateBuckets(deviceId: number, from: number, to: number, bucketS: number): Promise<HeartRateBucket[]>;
   /** Mean movement of the history samples per bucket, counted from `from`. */
   motionBuckets(deviceId: number, from: number, to: number, bucketS: number): Promise<MotionBucket[]>;
+  /** How many history seconds with a heart rate had a clear signal, per bucket counted from `from`. */
+  hrSignalBuckets(deviceId: number, from: number, to: number, bucketS: number): Promise<HrSignalBucket[]>;
   sampleRange(deviceId: number): Promise<{ first: number; last: number; count: number } | null>;
   /** First and last sample time from the index, without counting every row as sampleRange does. */
   sampleBounds(deviceId: number): Promise<{ first: number; last: number } | null>;

@@ -151,6 +151,7 @@ Taps are counted from Today with the default Home layout. "Old places" lists eve
 | 14 | Which values stood out from the wearer's own days | Computed from the nightly and daily values against the wearer's usual nights and days | Not shown. | Today: "What stood out" card (second section, can be hidden) and its page `/stood-out`; a row in the morning brief; search | ✓ |
 | 15 | What the band reports about itself at a connection (on the wrist, charging, heart rate broadcast, signal processing version, circuit board number) | Read from the hello reply when connecting; kept until the app closes | Not decoded. | Band › Readings, section "What the band says about itself" | ✓ |
 | 16 | Ambient temperature and battery cell temperature | Stored with every battery level in event 63 | Decoded, never shown. | Band › Readings, section "Battery temperature" | ✓ |
+| 17 | How clear the heart-rate signal was, per second | Stored with every history sample; also in the sample export (`hr_quality`) | Not shown. | Health › Heart rate: signal trace and clear share under the curve | ✓ |
 
 ## 3. Screens: old route to new place
 

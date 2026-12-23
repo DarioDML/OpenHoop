@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deflateSync } from 'fflate';
+import { HR_SIGNAL_CLEAR } from '@openhoop/analytics';
 import { encodeChunk, exportCsv, exportCsvParts, exportJson, exportJsonParts, openStore } from '../src/index';
 import type { DayRecord, Derived, DeviceRow, SampleRow, SleepEditInput, Store, SyncStateRow } from '../src/index';
 import { MIGRATIONS } from '../src/store/migrations';
@@ -461,6 +462,27 @@ describe('store', () => {
     }
     expect(await store.motionBuckets(device.id, 2_000, 2_600, 300)).toEqual([]);
     await expect(store.motionBuckets(device.id, 0, 60, 0)).rejects.toThrow(RangeError);
+  });
+
+  it('hrSignalBuckets counts the history seconds with a heart rate and a clear signal', async () => {
+    const at = (t: number, hr: number | null, hrQuality: number | null, source: SampleRow['source'] = 'history'): SampleRow => sample(device.id, t, { hr, hrQuality, source });
+    await store.insertSamples([
+      at(1_000, 60, HR_SIGNAL_CLEAR),
+      at(1_001, 60, HR_SIGNAL_CLEAR - 1),
+      at(1_002, 60, null),
+      at(1_003, null, 255),
+      at(1_004, 60, 255, 'live'),
+      at(1_009, 60, 255),
+      at(1_010, 60, 120),
+      at(1_020, 60, null),
+      at(1_030, 60, 255),
+    ]);
+    expect(await store.hrSignalBuckets(device.id, 1_000, 1_030, 10)).toEqual([
+      { t: 1_000, knownS: 3, clearS: 2 },
+      { t: 1_010, knownS: 1, clearS: 0 },
+    ]);
+    expect(await store.hrSignalBuckets(device.id, 5_000, 6_000, 10)).toEqual([]);
+    await expect(store.hrSignalBuckets(device.id, 0, 60, 0)).rejects.toThrow(RangeError);
   });
 
   it('inserts a full day of samples quickly', async () => {

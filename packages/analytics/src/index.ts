@@ -13,6 +13,7 @@ export type { Spo2Window } from './spo2';
 export { nightlySkinTemp } from './temperature';
 export { BED_LEAD_IN_MAX_S, SLEEP_MAX_HR, groupNights, isAsleepSample, sleepPeriods, withBedTime, withStillLeadIn, withoutAwakeTails } from './sleep';
 export { lowerBound, measuredNothing, sortedUnique } from './series';
+export { HR_SIGNAL_CLEAR } from './hrSignal';
 export { DEFAULT_CALIBRATION, effectiveMaxHr } from './calibration';
 export type { Calibration, Profile } from './calibration';
 export {
