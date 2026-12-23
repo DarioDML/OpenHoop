@@ -362,6 +362,21 @@ describe('add-ons list', () => {
     expect(saved.phoneBuzz.on).toBe(true);
   });
 
+  it.each([1, 2])('ends switched on when it is removed and installed again %i time(s) before anything is saved', async (rounds) => {
+    await show(detail, READY, true);
+    let release: () => void = () => undefined;
+    saveQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    for (let round = 0; round < rounds; round += 1) {
+      await androidReports(MISSING);
+      await fireEvent.press(installButton());
+      await androidReports(READY);
+    }
+    await act(async () => release());
+    expect(saved.phoneBuzz.on).toBe(true);
+  });
+
   it('asks for an update and keeps a feature that is off, off', async () => {
     await show(list, OUTDATED);
     expect(screen.getByTestId('add-on-card-buzz')).toHaveTextContent(/newer OpenHoop Buzz than version 0.9/);

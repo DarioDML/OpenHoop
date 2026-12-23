@@ -74,22 +74,25 @@ function without(ids: ReadonlySet<AddOnId>, id: AddOnId): ReadonlySet<AddOnId> {
 /** Saves what a change in Android means for the features. Mounted once at the root, so it works whichever page is open. A save that failed is tried again at the next check. */
 export function useAddOnWatch(): void {
   const { ready, reviseUserData } = useAppData();
-  const seen = useRef(new Map<AddOnId, AddOnState>());
+  /** A new object per change, so a save can tell whether its change is still the newest. */
+  const seen = useRef(new Map<AddOnId, { state: AddOnState }>());
 
   const check = useCallback((): void => {
     if (!ready || isIos()) return;
     for (const addOn of ADD_ONS) {
       const { state } = read(addOn);
-      const before = seen.current.get(addOn.id);
+      const before = seen.current.get(addOn.id)?.state;
       if (state === before) continue;
-      seen.current.set(addOn.id, state);
+      const change = { state };
+      seen.current.set(addOn.id, change);
       if (before === undefined) continue;
       setStep(addOn.id, IDLE);
       if (state === 'missing') unwant(addOn.id, 'installed');
       else wantInstalled(addOn.id);
       void reviseUserData((current) => afterChange(addOn, before, state, current, isWanted(addOn.id))).then((saved) => {
+        if (seen.current.get(addOn.id) !== change) return;
         if (saved) unwant(addOn.id, 'installed');
-        else if (seen.current.get(addOn.id) === state) seen.current.set(addOn.id, before);
+        else seen.current.set(addOn.id, { state: before });
       });
     }
   }, [ready, reviseUserData]);
