@@ -77,7 +77,7 @@ export default function AddActivityScreen() {
         }
         footer={
           <GuideTarget id="activityAdd.save">
-            <Button label={t('activity.form.save')} onPress={() => void save()} disabled={saving} testID="form-save" />
+            <Button label={t('activity.form.save')} onPress={() => void save()} busy={saving} testID="form-save" />
           </GuideTarget>
         }>
         <AppText variant="label" muted>

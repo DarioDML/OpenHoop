@@ -198,6 +198,7 @@
   "activity.merge.mapLabel": "De routes op één kaart",
   "activity.merge.type": "Soort",
   "activity.merge.undoNote": "Je kunt het meteen ongedaan maken, of later weer splitsen vanuit de activiteit.",
+  "activity.merge.needsTwo": "Kies minstens twee activiteiten.",
   "activity.merge.mergedChip": "Samengevoegd uit {count}",
   "activity.merge.madeFrom": "Gemaakt van",
   "activity.merge.part": "Deel {n} · {type}",

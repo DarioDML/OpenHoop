@@ -226,6 +226,7 @@ function ShareBody({ resolved }: { resolved: ResolvedEntry }) {
           icon="download"
           variant="secondary"
           onPress={() => void save()}
+          busy={busy === 'save'}
           disabled={busy !== null}
           style={{ flex: 1 }}
           testID="share-save"
@@ -235,6 +236,7 @@ function ShareBody({ resolved }: { resolved: ResolvedEntry }) {
           icon="share"
           accessibilityLabel={t('activity.share.action')}
           onPress={() => void share()}
+          busy={busy === 'share'}
           disabled={busy !== null}
           style={{ flex: 1 }}
           testID="share-button"

@@ -91,6 +91,7 @@
   "band.lock": "Vergrendeling",
   "band.sync": "Nu synchroniseren",
   "band.syncing": "Bezig met synchroniseren…",
+  "band.synced": "Gesynchroniseerd",
   "band.pair": "Een band koppelen",
   "band.neverSynced": "Nog nooit",
   "band.unknown": "Onbekend",

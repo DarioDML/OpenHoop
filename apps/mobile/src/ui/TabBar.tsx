@@ -1,6 +1,6 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { TranslationKey } from '@/i18n';
@@ -10,6 +10,7 @@ import { useGuideTarget } from '@/ui/guide/GuideProvider';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { useLayout } from './layout';
+import { PressScale } from './PressScale';
 import { GradientFill } from './Screen';
 import { radius, useBarColors } from './theme';
 
@@ -70,7 +71,7 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
       if (!focused) onSelect(item.key);
     };
     return (
-      <Pressable
+      <PressScale
         key={item.key}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
@@ -89,7 +90,7 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
           style={{ fontSize: 11, lineHeight: 14, fontWeight: focused ? '600' : '500', textAlign: 'center' }}>
           {label}
         </AppText>
-      </Pressable>
+      </PressScale>
     );
   };
 
@@ -113,7 +114,7 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
         }}>
         {tab(0)}
         {tab(1)}
-        <Pressable
+        <PressScale
           ref={plusRef}
           accessibilityRole="button"
           accessibilityLabel={t('a11y.actionCenter')}
@@ -121,11 +122,11 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
           onPress={() => router.push('/action-center')}
           style={{ width: plusSize, height: plusSize, marginHorizontal: 2, borderRadius: radius.pill, backgroundColor: bar.plus, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="plus" color={bar.plusIcon} strokeWidth={2.5} />
-        </Pressable>
+        </PressScale>
         {tab(2)}
         {tab(3)}
       </View>
-      <Pressable
+      <PressScale
         accessibilityRole="button"
         accessibilityLabel={t('a11y.coach')}
         testID="tab-coach"
@@ -135,7 +136,7 @@ export function TabBarView({ items, onSelect }: { items: readonly TabItem[]; onS
         <View style={{ flex: 1, borderRadius: radius.pill, backgroundColor: bar.coachSurface, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="coach" color={bar.coachIcon} size={compact ? 22 : 26} />
         </View>
-      </Pressable>
+      </PressScale>
     </View>
   );
 }

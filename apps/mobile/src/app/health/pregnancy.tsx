@@ -117,7 +117,7 @@ export default function PregnancyScreen() {
       <Button
         label={pregnancy === null ? t('health.pregnancy.action.start') : t('health.pregnancy.action.update')}
         onPress={() => void submit()}
-        disabled={saving}
+        busy={saving}
         testID="pregnancy-save"
       />
     </>

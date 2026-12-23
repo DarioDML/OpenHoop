@@ -649,7 +649,7 @@ export default function StrengthBuilderScreen() {
       <AppText variant="caption" muted>
         {running ? t('strength.builder.runningHint') : t('strength.builder.saveStartHint')}
       </AppText>
-      <Button label={t('strength.builder.save')} variant="secondary" onPress={() => void save(false)} disabled={saving} testID="builder-save" />
+      <Button label={t('strength.builder.save')} variant="secondary" onPress={() => void save(false)} busy={saving} testID="builder-save" />
       {existing !== null ? (
         confirmDelete ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' }}>

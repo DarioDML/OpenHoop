@@ -385,6 +385,7 @@ export default function ReportScreen() {
           icon="download"
           variant="soft"
           onPress={() => void run('export')}
+          busy={busy === 'export'}
           disabled={blocked}
           style={{ flex: actionsStacked ? undefined : 1 }}
           testID="report-export"
@@ -393,6 +394,7 @@ export default function ReportScreen() {
           label={busy === 'share' ? t('health.report.action.preparing') : t('health.report.action.shareShort')}
           icon="share"
           onPress={() => void run('share')}
+          busy={busy === 'share'}
           disabled={blocked}
           style={{ flex: actionsStacked ? undefined : 1 }}
           testID="report-share"

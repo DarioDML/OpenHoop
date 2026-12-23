@@ -308,7 +308,7 @@ export default function CycleScreen() {
           <Button
             label={editingId === null ? t('health.cycle.action.save') : t('health.cycle.action.saveEdit')}
             onPress={() => void submit()}
-            disabled={saving}
+            busy={saving}
             testID="cycle-save"
           />
           {editingId !== null ? <Button label={t('health.cycle.action.cancel')} variant="tertiary" onPress={reset} testID="cycle-cancel" /> : null}

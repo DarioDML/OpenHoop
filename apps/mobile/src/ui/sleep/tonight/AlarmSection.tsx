@@ -24,6 +24,7 @@ import { GuideTarget, useGuideSignal } from '@/ui/guide/GuideProvider';
 import { NoteBox } from '@/ui/manage/NoteBox';
 import { Num } from '@/ui/Num';
 import { radius, spacing, useTheme } from '@/ui/theme';
+import { useButtonAction } from '@/ui/useButtonAction';
 
 const STEP_MIN = 5;
 const HOUR_MIN = 60;
@@ -97,16 +98,12 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
   const { jetLagPlan, jetLagShiftAlarm } = userData;
   const overrides = useMemo(() => alarmWakeOverrides({ jetLagPlan, jetLagShiftAlarm }), [jetLagPlan, jetLagShiftAlarm]);
 
-  const save = async (): Promise<void> => {
-    setSaving(true);
-    try {
-      await alarmActions.save({ ...draft, skip: alarm.plan.skip, oneDay: oneDayFor(alarm.plan.oneDay, draft.days) });
-      setEdit(null);
-      signal('alarm.saved');
-    } finally {
-      setSaving(false);
-    }
-  };
+  const save = useButtonAction(async () => {
+    await alarmActions.save({ ...draft, skip: alarm.plan.skip, oneDay: oneDayFor(alarm.plan.oneDay, draft.days) });
+    setEdit(null);
+    signal('alarm.saved');
+    return true;
+  });
   const savePlan = async (plan: AlarmPlan): Promise<void> => {
     setSaving(true);
     try {
@@ -143,7 +140,9 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
       ? t('alarmx.exactLine', { time })
       : t('alarmx.window', { start: windowFrom, end: time });
   const rang = lastRing(alarm.events);
-  const busy = saving || device.connection === 'syncing' || device.connection === 'connecting';
+  const bandBusy = device.connection === 'syncing' || device.connection === 'connecting';
+  const busy = saving || save.busy || bandBusy;
+  const unchanged = samePlan(draft, alarm.plan);
   const windowValue: WindowChoice = mode === 'exact' ? 'off' : `${draft.windowMin}`;
   const nowDate = new Date(nowS * 1000);
   const plainWake = nextWakeAt(draft.minutes, nowDate, draft.days);
@@ -326,7 +325,7 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
         ) : null}
       </View>
 
-      <View style={{ flexDirection: actionsStacked ? 'column' : 'row', gap: spacing.md, marginTop: spacing.sm }} testID="alarm-actions">
+      <View style={{ flexDirection: actionsStacked ? 'column' : 'row', alignItems: actionsStacked ? 'stretch' : 'flex-start', gap: spacing.md, marginTop: spacing.sm }} testID="alarm-actions">
         <Button
           label={ringing ? t('alarm.ringing') : t('alarmx.testVibration')}
           variant="soft"
@@ -337,7 +336,15 @@ export function AlarmSection({ fromPlanner }: { fromPlanner: number | null }) {
           style={actionsStacked ? undefined : { flex: 1 }}
         />
         <GuideTarget id="alarm.save" style={actionsStacked ? undefined : { flex: 1 }}>
-          <Button label={saving ? t('alarm.saving') : t('common.save')} onPress={() => void save()} disabled={busy || samePlan(draft, alarm.plan)} testID="alarm-save" />
+          <Button
+            label={save.busy ? t('alarm.saving') : t('common.save')}
+            onPress={() => void save.run()}
+            busy={save.busy}
+            done={save.done}
+            disabled={busy || unchanged}
+            reason={unchanged ? t('alarm.saveNoChange') : bandBusy ? t('alarm.saveBandBusy') : null}
+            testID="alarm-save"
+          />
         </GuideTarget>
       </View>
 

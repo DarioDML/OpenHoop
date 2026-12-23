@@ -346,7 +346,7 @@ export default function BodyCompositionScreen() {
         <Button
           label={editingId === null ? t('health.bodyComposition.action.save') : t('health.bodyComposition.action.saveEdit')}
           onPress={() => void submit()}
-          disabled={saving}
+          busy={saving}
           testID="body-save"
         />
         {editingId !== null ? <Button label={t('health.bodyComposition.action.cancel')} variant="tertiary" onPress={reset} testID="body-cancel" /> : null}

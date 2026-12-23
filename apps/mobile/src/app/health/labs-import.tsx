@@ -395,7 +395,7 @@ function ReviewList({ rows, dropped, invalid, notice, saving, onChange, onDay, o
             {notice}
           </AppText>
         ) : null}
-        <Button label={t('health.labsImport.review.save', { count: selected })} disabled={saving || selected === 0} onPress={onSave} testID="labs-import-save" />
+        <Button label={t('health.labsImport.review.save', { count: selected })} busy={saving} disabled={selected === 0} onPress={onSave} testID="labs-import-save" />
         <Button label={t('health.labsImport.review.again')} variant="tertiary" disabled={saving} onPress={onReset} testID="labs-import-again" />
       </Card>
     </View>

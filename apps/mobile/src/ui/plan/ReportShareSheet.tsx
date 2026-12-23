@@ -56,7 +56,7 @@ export function ReportShareSheet({ visible, onClose, title, range, headline, sta
       title={sheetTitle ?? t('plan.share.title')}
       subtitle={sheetSubtitle ?? t('plan.share.subtitle')}
       testID={testID}
-      footer={<Button label={sharing ? t('plan.share.sharing') : t('plan.share.action')} icon="share" onPress={() => void share()} disabled={sharing} testID={`${testID}-send`} />}>
+      footer={<Button label={sharing ? t('plan.share.sharing') : t('plan.share.action')} icon="share" onPress={() => void share()} busy={sharing} testID={`${testID}-send`} />}>
       <View ref={card} collapsable={false} style={{ backgroundColor: colors.sheet, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md, borderWidth: 1, borderColor: colors.border }}>
         <AppText variant="label" muted>
           {`OpenHoop · ${title} · ${range}`}

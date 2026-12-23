@@ -211,6 +211,8 @@
   "alarm.status.rangEarly": "Vroeger afgegaan om {time}",
   "alarm.save": "Alarm instellen",
   "alarm.saving": "Instellen…",
+  "alarm.saveBandBusy": "Wacht tot de band klaar is met synchroniseren.",
+  "alarm.saveNoChange": "Nog niets om op te slaan.",
   "alarm.status.title": "Op de band",
   "alarm.status.armed": "Gaat af {when}",
   "alarm.status.pending": "Nog niet op de band. OpenHoop zet het erop zodra het de band bereikt.",

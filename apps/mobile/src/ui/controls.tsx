@@ -1,74 +1,13 @@
-import { Platform, Pressable, Switch, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Platform, Pressable, Switch, TextInput, View, type TextInputProps } from 'react-native';
 
 import { useT } from '@/i18n/useT';
 
 import { AppText, WordFitText } from './AppText';
 import { Chip } from './Chip';
-import { Icon, type IconName } from './Icon';
+import { Icon } from './Icon';
 import { fonts, radius, spacing, typeScale, useTheme } from './theme';
 
-interface ButtonProps {
-  label: string;
-  onPress: () => void;
-  onLongPress?: () => void;
-  variant?: 'primary' | 'secondary' | 'tertiary' | 'danger' | 'soft' | 'outlineDanger';
-  disabled?: boolean;
-  icon?: IconName;
-  compact?: boolean;
-  style?: StyleProp<ViewStyle>;
-  testID?: string;
-  accessibilityLabel?: string;
-}
-
-export function Button({ label, onPress, onLongPress, variant = 'primary', disabled = false, icon, compact = false, style, testID, accessibilityLabel }: ButtonProps) {
-  const { colors } = useTheme();
-  const background =
-    variant === 'primary' ? colors.primary : variant === 'danger' ? colors.negativeSoft : variant === 'soft' ? colors.surfaceAlt : 'transparent';
-  const foreground =
-    variant === 'primary'
-      ? colors.primaryOn
-      : variant === 'tertiary'
-        ? colors.link
-        : variant === 'danger' || variant === 'outlineDanger'
-          ? colors.negative
-          : colors.text;
-  const border = variant === 'secondary' ? colors.text : variant === 'danger' || variant === 'outlineDanger' ? colors.negative : 'transparent';
-  const bordered = variant === 'secondary' || variant === 'danger' || variant === 'outlineDanger';
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      accessibilityActions={onLongPress === undefined ? undefined : [{ name: 'longpress' }]}
-      onAccessibilityAction={onLongPress === undefined ? undefined : (event) => (event.nativeEvent.actionName === 'longpress' ? onLongPress() : undefined)}
-      style={({ pressed }) => [
-        {
-          backgroundColor: background,
-          borderColor: border,
-          borderWidth: bordered ? 2 : 0,
-          opacity: disabled ? 0.4 : pressed ? 0.8 : 1,
-          borderRadius: radius.pill,
-          minHeight: compact ? 44 : 52,
-          paddingHorizontal: variant === 'tertiary' ? spacing.md : compact ? spacing.lg : spacing.xl,
-          paddingVertical: spacing.sm,
-          flexDirection: 'row',
-          gap: spacing.sm,
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        style,
-      ]}>
-      {icon ? <Icon name={icon} color={foreground} size={18} strokeWidth={2} /> : null}
-      <AppText variant="action" color={foreground} style={{ flexShrink: 1, textAlign: 'center' }}>
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
+export { Button } from './Button';
 
 interface SegmentedProps<T extends string> {
   options: ReadonlyArray<{ value: T; label: string; accessibilityLabel?: string; testID?: string }>;

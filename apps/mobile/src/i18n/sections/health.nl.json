@@ -1235,6 +1235,7 @@
   "journal.q.screensBed": "Schermen in bed?",
   "journal.q.water": "Glazen water",
   "journal.save": "Dagboek opslaan",
+  "journal.saveNeedsAnswer": "Beantwoord eerst een vraag.",
   "journal.trends.emptyBody": "Vul het dagboek een paar dagen in en je trends verschijnen hier.",
   "journal.trends.emptyTitle": "Nog geen invoer",
   "journal.trends.intro": "Hoe vaak je de afgelopen {days} dagen ja hebt geantwoord.",

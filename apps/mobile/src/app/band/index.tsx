@@ -27,6 +27,7 @@ import { SyncBanner } from '@/ui/SyncBanner';
 import { spacing, useTheme, type ColorTokens } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
 import { GuideTarget } from '@/ui/guide/GuideProvider';
+import { useDoneOnChange } from '@/ui/useButtonAction';
 
 type Busy = 'test' | 'find' | 'stop' | 'hr' | null;
 
@@ -74,7 +75,7 @@ function SettingRow({ id, kit }: { id: string; kit: SectionKit }) {
 }
 
 export default function BandScreen() {
-  const { device, days, sync, bandActions, userData, updateUserData, motion, motionActions, backup, settings } = useAppData();
+  const { device, days, sync, bandActions, userData, updateUserData, motion, motionActions, backup, settings, notice } = useAppData();
   const syncProgress = useSyncProgress();
   const { t, language } = useT();
   const { colors } = useTheme();
@@ -91,6 +92,7 @@ export default function BandScreen() {
   }, [findActive]);
 
   const syncing = device.connection === 'syncing' || syncProgress !== null;
+  const synced = useDoneOnChange(device.lastSyncAt, syncing, notice === null);
   const blocked = busy !== null || device.connection === 'syncing' || device.connection === 'connecting';
   const nowS = Math.floor(Date.now() / 1000);
   const serial = device.serial ?? null;
@@ -157,7 +159,7 @@ export default function BandScreen() {
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
         <GuideTarget id="band.sync" style={{ flexGrow: 2 }}>
-          <Button label={syncing ? t('band.syncing') : t('band.sync')} onPress={() => void sync()} disabled={syncing} testID="sync-button" />
+          <Button label={syncing ? t('band.syncing') : t('band.sync')} onPress={() => void sync()} busy={syncing} done={synced} doneLabel={t('band.synced')} testID="sync-button" />
         </GuideTarget>
         {findActive ? (
           <Button label={t('device.actions.stop')} variant="soft" onPress={() => void stop()} disabled={busy !== null} testID="buzz-stop" style={{ flexGrow: 1 }} />

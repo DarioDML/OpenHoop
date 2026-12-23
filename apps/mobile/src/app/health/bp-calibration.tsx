@@ -180,7 +180,7 @@ export default function BpCalibrationScreen() {
       <AppText variant="caption" color={error === null ? colors.textMuted : colors.negative} testID="cuff-hint">
         {error ?? t('health.bpCalibration.hint')}
       </AppText>
-      <Button label={t('health.bpCalibration.save')} onPress={() => void save()} disabled={saving} testID="cuff-save" />
+      <Button label={t('health.bpCalibration.save')} onPress={() => void save()} busy={saving} testID="cuff-save" />
 
       <Callout icon="info" tone="neutral" title={t('health.bpCalibration.ownTitle')} body={t('health.bpCalibration.ownBody')} testID="cuff-own" />
       <AppText variant="caption" muted testID="not-offered">

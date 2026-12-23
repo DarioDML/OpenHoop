@@ -352,7 +352,7 @@ export default function JournalLogScreen() {
           <AppText variant="caption" muted>
             {t('journal.log.privacy')}
           </AppText>
-          <Button label={editingId === null ? t('journal.log.save') : t('journal.log.saveEdit')} onPress={() => void submit()} disabled={saving} testID="note-save" />
+          <Button label={editingId === null ? t('journal.log.save') : t('journal.log.saveEdit')} onPress={() => void submit()} busy={saving} testID="note-save" />
           {editingId !== null ? <Button label={t('common.cancel')} variant="tertiary" onPress={reset} testID="note-cancel" /> : null}
         </Card>
       </Section>

@@ -198,6 +198,7 @@
   "activity.merge.mapLabel": "The routes on one map",
   "activity.merge.type": "Type",
   "activity.merge.undoNote": "You can undo it right after, or split it again later from the activity.",
+  "activity.merge.needsTwo": "Pick at least two activities.",
   "activity.merge.mergedChip": "Merged from {count}",
   "activity.merge.madeFrom": "Made from",
   "activity.merge.part": "Part {n} · {type}",

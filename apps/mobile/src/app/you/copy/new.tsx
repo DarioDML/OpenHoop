@@ -93,8 +93,10 @@ export default function MakeCopyScreen() {
   const problem = passphrase === '' ? null : passphraseProblem(passphrase);
   const mismatch = repeated !== '' && newPassphraseProblem(passphrase, repeated) === 'different';
   const level = passphraseStrength(passphrase);
-  const ready = newPassphraseProblem(passphrase, repeated) === null && stored;
-  const footer = <Button label={t('make.go')} onPress={() => void make()} disabled={!ready} testID="make-go" />;
+  const typed = newPassphraseProblem(passphrase, repeated) === null;
+  const footer = (
+    <Button label={t('make.go')} onPress={() => void make()} disabled={!typed || !stored} reason={!typed ? t('make.needsPassphrase') : !stored ? t('make.needsStored') : null} testID="make-go" />
+  );
 
   return (
     <SettingsPage title={t('make.title')} footer={footer} testID="make-copy">

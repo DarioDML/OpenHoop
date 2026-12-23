@@ -1235,6 +1235,7 @@
   "journal.q.screensBed": "Screens in bed?",
   "journal.q.water": "Glasses of water",
   "journal.save": "Save journal",
+  "journal.saveNeedsAnswer": "Answer a question first.",
   "journal.trends.emptyBody": "Fill in the journal for a few days and your trends show up here.",
   "journal.trends.emptyTitle": "No entries yet",
   "journal.trends.intro": "How often you answered yes in the last {days} days.",

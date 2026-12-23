@@ -15,6 +15,7 @@ import { dayMonth, localDayOf, sizeText } from '@/ui/backup/format';
 import { BusyBar, FileCard, PassphraseField, ProblemCard, TodoRow } from '@/ui/backup/parts';
 import { Card } from '@/ui/Card';
 import { Button, CheckRow } from '@/ui/controls';
+import { ProgressBar } from '@/ui/daily/bits';
 import { Icon } from '@/ui/Icon';
 import { ListGroup } from '@/ui/ListGroup';
 import { SettingsPage } from '@/ui/manage/SettingsPage';
@@ -152,12 +153,18 @@ export default function RestoreScreen() {
             <AppText variant="lead" soft>
               {t('copyRestore.restoring.body')}
             </AppText>
-            <BusyBar testID="restore-busy" />
             {restore.total > 0 ? (
-              <AppText variant="label" muted>
-                {t('copyRestore.restoring.step', { done: restore.done, total: restore.total })}
-              </AppText>
-            ) : null}
+              <>
+                <View accessible accessibilityRole="progressbar" accessibilityLabel={t('copyRestore.restoring.title')} accessibilityValue={{ min: 0, max: restore.total, now: restore.done }}>
+                  <ProgressBar fraction={restore.done / restore.total} color={colors.accent} height={10} testID="restore-progress" />
+                </View>
+                <AppText variant="label" muted>
+                  {t('copyRestore.restoring.step', { done: restore.done, total: restore.total })}
+                </AppText>
+              </>
+            ) : (
+              <BusyBar testID="restore-busy" />
+            )}
           </>
         ) : (
           <AppText variant="lead" soft testID="restore-restart">
@@ -204,6 +211,7 @@ export default function RestoreScreen() {
     const canCopyFirst = storageProblem === null && current !== null && current.days > 0;
     const copyReady = copy.kind === 'made' && copy.saved;
     const waitingForCopy = copyFirst && !copyReady;
+    const needsTyping = encrypted && passphrase === '';
     const lost = daysOnlyHere(
       days.map((record) => record.day),
       contents.lastDay,
@@ -222,7 +230,8 @@ export default function RestoreScreen() {
         label={t('copyRestore.go')}
         variant="danger"
         onPress={() => void backupActions.restore(encrypted ? passphrase : null, REPLACE_ALL_DATA)}
-        disabled={!confirmed || waitingForCopy || copy.kind === 'making' || (encrypted && passphrase === '')}
+        disabled={!confirmed || waitingForCopy || copy.kind === 'making' || needsTyping}
+        reason={waitingForCopy || copy.kind === 'making' ? t('copyRestore.needsCopy') : needsTyping ? t('copyRestore.needsPassphrase') : !confirmed ? t('copyRestore.needsConfirm') : null}
         testID="restore-go"
       />
     );

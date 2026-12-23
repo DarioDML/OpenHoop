@@ -71,7 +71,7 @@ export default function UpdateScreen() {
           <Button
             label={check === 'busy' ? t('update.checking') : t('update.check')}
             variant="secondary"
-            disabled={check === 'busy'}
+            busy={check === 'busy'}
             onPress={() => void checkNow()}
             testID="update-check"
           />
@@ -133,7 +133,8 @@ export default function UpdateScreen() {
             <Button
               label={busy ? t('update.installing', { percent: Math.round((progress ?? 0) * 100) }) : t('update.install')}
               icon="download"
-              disabled={busy}
+              busy={busy}
+              progress={progress ?? undefined}
               onPress={() => void install()}
               testID="update-install"
             />

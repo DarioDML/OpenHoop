@@ -35,6 +35,7 @@ import { Num } from '@/ui/Num';
 import { Screen } from '@/ui/Screen';
 import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
+import { useButtonAction } from '@/ui/useButtonAction';
 
 type SaveState = 'idle' | 'saved' | 'invalid' | 'zonesInvalid';
 type SexChoice = Sex | 'unset';
@@ -138,7 +139,7 @@ export default function EditProfileScreen() {
     setState('idle');
   };
 
-  const save = async (): Promise<void> => {
+  const store = async (): Promise<boolean> => {
     const metric = units === 'metric';
     const heightValue = filled(height) ? (metric ? parseWholeNumber(height) : parseDecimal(height)) : null;
     const weightValue = filled(weight) ? parseDecimal(weight) : null;
@@ -162,24 +163,24 @@ export default function EditProfileScreen() {
       (hr === null || rest === null || hr > rest);
     if (!valid) {
       setState('invalid');
-      return;
+      return false;
     }
     if (zoneMode === 'custom' && (custom === null || custom[4] >= reference.max)) {
       setState('zonesInvalid');
-      return;
+      return false;
     }
     const trimmed = name.trim().slice(0, 40);
     try {
       const stored = await updateUserData({ name: trimmed === '' ? null : trimmed, heightCm, weightKg, sex: sex === 'unset' ? null : sex, stepsGoal: goal, goals });
       if (!stored) {
         setState('idle');
-        return;
+        return false;
       }
       if (weightKg !== null && weightKg !== currentKg) {
         const entry = todayWeightEntry(bodyMeasurements, weightKg, today);
         if (!(await saveBodyMeasurement(entry.id, entry.input))) {
           setState('idle');
-          return;
+          return false;
         }
       }
       await updateProfile({
@@ -192,10 +193,12 @@ export default function EditProfileScreen() {
       });
     } catch {
       setState('idle');
-      return;
+      return false;
     }
     setState('saved');
+    return true;
   };
+  const save = useButtonAction(store);
 
   const pair = (left: ReactNode, right: ReactNode) => (
     <View style={{ flexDirection: 'row', gap: spacing.md }}>
@@ -208,7 +211,7 @@ export default function EditProfileScreen() {
     <Screen
       tint="community"
       testID="edit-profile"
-      header={<TopBar title={t('profile.edit')} right={<Button label={t('common.save')} variant="soft" compact onPress={() => void save()} testID="profile-save" />} />}>
+      header={<TopBar title={t('profile.edit')} right={<Button label={t('common.save')} variant="soft" compact busy={save.busy} done={save.done} onPress={() => void save.run()} testID="profile-save" />} />}>
       <CapHeader title={t('profile.about')} />
       <Card style={{ gap: spacing.lg }}>
         <Field label={t('profile.name')} value={name} onChangeText={touch(setName)} maxLength={40} testID="profile-name-input" />

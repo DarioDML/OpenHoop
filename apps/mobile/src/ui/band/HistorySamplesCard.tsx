@@ -124,7 +124,7 @@ export function HistorySamplesCard() {
       <TraceBlock title={t('bandPage.raw.movement')} values={view.motionG} color={colors.info} testID="history-movement" />
       <TraceBlock title={skinTitle('bandPage.raw.skin')} values={view.skinTempC} color={colors.warning} testID="history-skin" />
       <TraceBlock title={rrTitle} values={view.rrMs} color={colors.pink} testID="history-rr" />
-      <Button label={exporting ? t('bandPage.raw.exporting') : t('bandPage.raw.export')} icon="export" variant="soft" disabled={exporting} onPress={() => void share()} testID="history-export" />
+      <Button label={exporting ? t('bandPage.raw.exporting') : t('bandPage.raw.export')} icon="export" variant="soft" busy={exporting} onPress={() => void share()} testID="history-export" />
       {failed ? (
         <AppText variant="caption" color={colors.negative} testID="history-export-failed">
           {t('bandPage.raw.exportFailed')}
