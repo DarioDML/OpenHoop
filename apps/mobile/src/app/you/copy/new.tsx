@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { newPassphraseProblem, passphraseProblem, passphraseStrength } from '@/data/backup/passphrase';
+import { MIN_PASSPHRASE, newPassphraseProblem, passphraseProblem, passphraseStrength } from '@/data/backup/passphrase';
 import { useAppData } from '@/data/context';
 import { countKey, type TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -93,8 +93,10 @@ export default function MakeCopyScreen() {
   const problem = passphrase === '' ? null : passphraseProblem(passphrase);
   const mismatch = repeated !== '' && newPassphraseProblem(passphrase, repeated) === 'different';
   const level = passphraseStrength(passphrase);
-  const ready = newPassphraseProblem(passphrase, repeated) === null && stored;
-  const footer = <Button label={t('make.go')} onPress={() => void make()} disabled={!ready} testID="make-go" />;
+  const typed = newPassphraseProblem(passphrase, repeated) === null;
+  const footer = (
+    <Button label={t('make.go')} onPress={() => void make()} disabled={!typed || !stored} reason={!typed ? t('make.needsPassphrase', { min: MIN_PASSPHRASE }) : !stored ? t('make.needsStored') : null} testID="make-go" />
+  );
 
   return (
     <SettingsPage title={t('make.title')} footer={footer} testID="make-copy">

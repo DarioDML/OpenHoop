@@ -316,7 +316,9 @@ export default function DonateDataScreen() {
           <Button
             label={t('aboutx.donateData.donate')}
             icon="export"
-            disabled={busy || chosen.length === 0 || !consent}
+            busy={busy}
+            disabled={chosen.length === 0 || !consent}
+            reason={chosen.length === 0 ? t('aboutx.donateData.noneChosen') : !consent ? t('aboutx.donateData.needsConsent') : null}
             onPress={() => void donate()}
             testID="donate-data-go"
           />

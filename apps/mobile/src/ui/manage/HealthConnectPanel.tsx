@@ -17,6 +17,7 @@ import { Button } from '@/ui/controls';
 import { CapHeader } from '@/ui/ListGroup';
 import { ToggleRow } from '@/ui/manage/rows';
 import { radius, spacing, useTheme } from '@/ui/theme';
+import { useDoneOnChange } from '@/ui/useButtonAction';
 
 const TITLES: Record<HcDataType, TranslationKey> = {
   heartRate: 'hc.type.heartRate',
@@ -127,6 +128,8 @@ export function HealthConnectPanel() {
   } = useAppData();
   const { availability, state, syncing } = healthConnect;
   const granted = new Set(healthConnect.granted);
+  const lastResults = Object.values(state.lastSync?.results ?? {});
+  const synced = useDoneOnChange(state.lastSync?.at ?? null, syncing, lastResults.length > 0 && lastResults.every((result) => result.status === 'ok'));
 
   const ios = isIos();
 
@@ -300,7 +303,11 @@ export function HealthConnectPanel() {
         <Button
           label={syncing ? t('hc.syncing') : t('hc.syncNow')}
           onPress={() => void syncHealthConnect()}
-          disabled={syncing || !anyOn}
+          busy={syncing}
+          done={synced}
+          doneLabel={t('hc.synced')}
+          disabled={!anyOn}
+          reason={anyOn ? null : t('hc.syncNeedsSwitch')}
           testID="hc-sync"
         />
         {allTypes

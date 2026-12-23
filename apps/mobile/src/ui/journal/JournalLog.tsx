@@ -18,6 +18,7 @@ import { Icon } from '@/ui/Icon';
 import { CapHeader } from '@/ui/ListGroup';
 import { GradientFill } from '@/ui/Screen';
 import { radius, spacing, useTheme } from '@/ui/theme';
+import { useButtonAction } from '@/ui/useButtonAction';
 
 const WINDOW_DAYS = 14;
 
@@ -33,6 +34,7 @@ export interface JournalLogState {
   answer: (questionId: string, value: JournalAnswer) => void;
   answered: number;
   saved: boolean;
+  saving: boolean;
   save: () => Promise<void>;
 }
 
@@ -55,6 +57,12 @@ export function useJournalLog(): JournalLogState {
     setSaved(false);
   }, [day, userData.journal]);
 
+  const action = useButtonAction(async () => {
+    const stored = await updateUserData({ journal: { ...userData.journal, [day]: draft } });
+    if (stored) setSaved(true);
+    return stored;
+  });
+
   return {
     day,
     offset,
@@ -67,16 +75,24 @@ export function useJournalLog(): JournalLogState {
     },
     answered: questions.filter((q) => draft[q.id] !== undefined).length,
     saved,
-    save: async () => {
-      await updateUserData({ journal: { ...userData.journal, [day]: draft } });
-      setSaved(true);
-    },
+    saving: action.busy,
+    save: action.run,
   };
 }
 
 export function JournalSaveButton({ log }: { log: JournalLogState }): ReactElement {
   const { t } = useT();
-  return <Button label={log.saved ? t('common.saved') : t('journal.save')} onPress={() => void log.save()} disabled={log.answered === 0} testID="journal-save" />;
+  return (
+    <Button
+      label={t('journal.save')}
+      onPress={() => void log.save()}
+      busy={log.saving}
+      done={log.saved}
+      disabled={log.answered === 0}
+      reason={log.answered === 0 ? t('journal.saveNeedsAnswer') : null}
+      testID="journal-save"
+    />
+  );
 }
 
 export function JournalDayPicker({ log }: { log: JournalLogState }): ReactElement {

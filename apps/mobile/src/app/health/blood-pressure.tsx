@@ -120,7 +120,8 @@ export default function BloodPressureScreen() {
             label={exporting ? t('ecg.sharing') : t('health.bloodPressure.export')}
             icon="download"
             variant="soft"
-            disabled={exporting || cuffReadings.length === 0}
+            busy={exporting}
+            disabled={cuffReadings.length === 0}
             onPress={() => void exportCsv()}
             testID="cuff-export"
           />

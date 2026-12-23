@@ -204,7 +204,15 @@ function MergePicker({ start, all, tzOffsetS, onMerging }: { start: string; all:
           {t(problem)}
         </AppText>
       ) : null}
-      <Button testID="merge-confirm" label={t('activity.merge.confirm', { count: chosen.length })} icon="merge" disabled={busy || chosen.length < 2} onPress={() => void merge()} />
+      <Button
+        testID="merge-confirm"
+        label={t('activity.merge.confirm', { count: chosen.length })}
+        icon="merge"
+        busy={busy}
+        disabled={chosen.length < 2}
+        reason={chosen.length < 2 ? t('activity.merge.needsTwo') : null}
+        onPress={() => void merge()}
+      />
       <AppText variant="label" muted>
         {t('activity.merge.undoNote')}
       </AppText>

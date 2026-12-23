@@ -306,7 +306,7 @@ export default function LabsUploadScreen() {
           <Button
             label={editing ? t('health.labsUpload.action.saveEdit') : t('health.labsUpload.action.save')}
             onPress={() => void submit()}
-            disabled={saving}
+            busy={saving}
             testID="labs-save"
           />
           {editing ? <Button label={t('health.labsUpload.action.cancel')} variant="tertiary" onPress={leave} testID="labs-cancel" /> : null}

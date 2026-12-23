@@ -19,6 +19,7 @@ import { useNotificationSwitch } from '@/ui/manage/notificationSwitch';
 import { privacyHref } from '@/ui/privacy/AllowOnlineCard';
 import { Sheet } from '@/ui/Sheet';
 import { spacing, useTheme } from '@/ui/theme';
+import { useButtonAction } from '@/ui/useButtonAction';
 
 const MODEL_LABELS: Record<CoachModel, string> = {
   'claude-sonnet-5-5': 'Sonnet 5.5',
@@ -102,14 +103,16 @@ export default function CoachSettingsScreen() {
     setKeyState('idle');
   };
 
-  const saveKey = async (): Promise<void> => {
+  const saveKey = useButtonAction(async () => {
     if (cleanApiKey(keyDraft) === null) {
       setKeyState('invalid');
-      return;
+      return false;
     }
-    if (await controller.saveKey(keyDraft)) closeReplace();
+    const stored = await controller.saveKey(keyDraft);
+    if (stored) closeReplace();
     else setKeyDraft('');
-  };
+    return stored;
+  });
 
   const confirmRemoveKey = (): void => {
     Alert.alert(t('coach.settings.removeKeyTitle'), t('coach.settings.removeKeyBody'), [
@@ -215,7 +218,7 @@ export default function CoachSettingsScreen() {
                 hint={keyState === 'invalid' ? t('coach.settings.keyInvalid') : t('coach.settings.keyHint')}
                 testID="coach-key-input"
               />
-              <Button label={t('coach.settings.saveKey')} variant="secondary" onPress={() => void saveKey()} disabled={keyDraft.trim() === ''} testID="coach-key-save" />
+              <Button label={t('coach.settings.saveKey')} variant="secondary" onPress={() => void saveKey.run()} busy={saveKey.busy} disabled={keyDraft.trim() === ''} testID="coach-key-save" />
             </>
           ) : null}
           {state.hasKey ? (

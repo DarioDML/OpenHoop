@@ -91,6 +91,7 @@
   "band.lock": "Lock state",
   "band.sync": "Sync now",
   "band.syncing": "Syncing…",
+  "band.synced": "Synced",
   "band.pair": "Pair a band",
   "band.neverSynced": "Never",
   "band.unknown": "Unknown",

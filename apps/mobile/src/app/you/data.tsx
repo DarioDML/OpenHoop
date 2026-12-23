@@ -234,7 +234,8 @@ export default function DataScreen() {
             label={busy ? t('import.importing') : t(countKey(preview.days, 'import.importDaysOne', 'import.importDays'), { count: preview.days })}
             icon="import"
             onPress={() => void runImport()}
-            disabled={busy || preview.days === 0}
+            busy={busy}
+            disabled={preview.days === 0}
             testID="import-run"
           />
           <Button label={t('import.chooseOther')} variant="tertiary" onPress={() => void choose()} disabled={busy} testID="import-choose-other" />

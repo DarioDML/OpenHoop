@@ -211,6 +211,8 @@
   "alarm.status.rangEarly": "Rang early at {time}",
   "alarm.save": "Set alarm",
   "alarm.saving": "Setting…",
+  "alarm.saveBandBusy": "Wait until the band is done syncing.",
+  "alarm.saveNoChange": "Nothing to save yet.",
   "alarm.status.title": "On the band",
   "alarm.status.armed": "Rings {when}",
   "alarm.status.pending": "Not on the band yet. OpenHoop sets it the next time it reaches the band.",

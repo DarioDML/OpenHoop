@@ -237,7 +237,7 @@ export default function SymptomsScreen() {
         {pendingNew !== null ? (
           <Card testID="symptom-new-period">
             <AppText variant="body">{t('health.symptoms.newPeriod', { day: shortDay(pendingNew.startDay) })}</AppText>
-            <Button label={t('health.symptoms.newPeriodConfirm')} onPress={() => void submit(true)} disabled={saving} testID="symptom-new-confirm" />
+            <Button label={t('health.symptoms.newPeriodConfirm')} onPress={() => void submit(true)} busy={saving} testID="symptom-new-confirm" />
             <Button label={t('common.cancel')} variant="tertiary" onPress={() => setPendingNew(null)} testID="symptom-new-cancel" />
           </Card>
         ) : null}
@@ -288,7 +288,7 @@ export default function SymptomsScreen() {
         <AppText variant="caption" muted>
           {t('health.symptoms.replaceHint')}
         </AppText>
-        <Button label={t('health.symptoms.action.save')} onPress={() => void submit()} disabled={saving} testID="symptom-save" />
+        <Button label={t('health.symptoms.action.save')} onPress={() => void submit()} busy={saving} testID="symptom-save" />
       </Card>
 
       <Section title={t('health.symptoms.history.title')}>

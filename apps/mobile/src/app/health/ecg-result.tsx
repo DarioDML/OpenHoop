@@ -273,6 +273,7 @@ export default function EcgResultScreen() {
               icon="file"
               variant="soft"
               onPress={() => void exportPdf()}
+              busy={exporting === 'pdf'}
               disabled={!canExport}
               style={{ flex: layout.narrow ? undefined : 1, paddingHorizontal: spacing.md }}
               testID="ecg-export-pdf"
@@ -282,6 +283,7 @@ export default function EcgResultScreen() {
               icon="download"
               variant="soft"
               onPress={() => void exportCsv()}
+              busy={exporting === 'csv'}
               disabled={!canExport}
               style={{ flex: layout.narrow ? undefined : 1, paddingHorizontal: spacing.md }}
               testID="ecg-share"

@@ -53,6 +53,20 @@ describe('Haptic alarm', () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith({ ...DEFAULT_ALARM_PLAN, enabled: true, minutes: 7 * 60 + 50 }));
   });
 
+  it.each([
+    ['on-band', true],
+    ['pending', false],
+  ] as const)('shows a check only when the band took the alarm (%s)', async (outcome, checked) => {
+    const save = jest.fn(async () => outcome);
+    await render(withAppData(<HapticAlarmScreen />, 'en', { alarmActions: { ...fixtureAlarmActions(), save } }));
+    expect(screen.getByTestId('alarm-save-reason')).toHaveTextContent('Nothing to save yet.');
+    await fireEvent(screen.getByTestId('alarm-enabled'), 'valueChange', true);
+    expect(screen.queryByTestId('alarm-save-reason')).toBeNull();
+    await fireEvent.press(screen.getByTestId('alarm-save'));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(screen.queryAllByText('Saved')).toHaveLength(checked ? 1 : 0);
+  });
+
   it('says when the alarm is on the band and when it is not yet', async () => {
     const wakeAt = inHours(30);
     await render(withAppData(<HapticAlarmScreen />, 'en', { alarm: alarm({ plan: PLAN, armed: { wakeAt, armedAt: inHours(-1), confirmed: true, rangEarlyAt: null } }) }));

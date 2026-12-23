@@ -149,6 +149,7 @@ export default function StravaSettingsScreen() {
               </AppText>
               <Button
                 label={state.busy === 'connect' ? t('strava.connecting') : state.connection === 'reconnect' ? t('strava.reconnect') : t('strava.connect')}
+                busy={state.busy === 'connect'}
                 disabled={state.busy !== null || !networkOn}
                 onPress={() => void controller.connect()}
                 testID="strava-connect"

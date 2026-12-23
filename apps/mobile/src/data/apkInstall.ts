@@ -27,16 +27,32 @@ export function updateRoute(release: Release, platform: 'android' | 'ios', relea
 
 const fail = (reason: InstallFailure): InstallResult => ({ ok: false, reason });
 
-const running = new Map<string, Promise<InstallResult>>();
+interface RunningInstall {
+  result: Promise<InstallResult>;
+  fraction: number;
+  listeners: Set<(fraction: number) => void>;
+}
+
+const running = new Map<string, RunningInstall>();
 
 export function installUpdate(release: Release, deps: InstallDeps, onProgress: (fraction: number) => void, apkName: string = APK_NAME): Promise<InstallResult> {
   const current = running.get(apkName);
-  if (current !== undefined) return current;
-  const run = runInstall(release, deps, onProgress, apkName).finally(() => {
+  if (current !== undefined) {
+    current.listeners.add(onProgress);
+    onProgress(current.fraction);
+    return current.result;
+  }
+  const listeners = new Set([onProgress]);
+  const report = (fraction: number): void => {
+    const install = running.get(apkName);
+    if (install !== undefined) install.fraction = fraction;
+    listeners.forEach((listener) => listener(fraction));
+  };
+  const result = runInstall(release, deps, report, apkName).finally(() => {
     running.delete(apkName);
   });
-  running.set(apkName, run);
-  return run;
+  running.set(apkName, { result, fraction: 0, listeners });
+  return result;
 }
 
 async function runInstall(release: Release, deps: InstallDeps, onProgress: (fraction: number) => void, apkName: string): Promise<InstallResult> {

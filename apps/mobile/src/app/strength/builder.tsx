@@ -123,7 +123,7 @@ export default function StrengthBuilderScreen() {
   const [picking, setPicking] = useState(false);
   const [problems, setProblems] = useState<RowProblems>({});
   const [formError, setFormError] = useState<'name' | 'items' | 'targets' | 'tooMany' | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<'save' | 'start' | null>(null);
   const savingNow = useRef(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [description, setDescription] = useState('');
@@ -273,7 +273,7 @@ export default function StrengthBuilderScreen() {
     const input = collect();
     if (input === null) return;
     savingNow.current = true;
-    setSaving(true);
+    setSaving(start ? 'start' : 'save');
     try {
       const savedId = await strengthActions.saveTemplate(templateId, input);
       if (savedId === null) return;
@@ -285,7 +285,7 @@ export default function StrengthBuilderScreen() {
       goBack();
     } finally {
       savingNow.current = false;
-      setSaving(false);
+      setSaving(null);
     }
   };
 
@@ -529,7 +529,7 @@ export default function StrengthBuilderScreen() {
       title={title}
       testID="strength-builder"
       scrollEnabled={!dragging}
-      right={<IconButton icon="check" label={t('strength.builder.save')} color={colors.text} onPress={() => void save(false)} disabled={saving} testID="builder-save-icon" />}>
+      right={<IconButton icon="check" label={t('strength.builder.save')} color={colors.text} onPress={() => void save(false)} disabled={saving !== null} testID="builder-save-icon" />}>
       {coachNetwork && coachKey ? (
         <View style={{ gap: spacing.sm }} testID="builder-coach">
           <View style={{ justifyContent: 'center' }}>
@@ -645,11 +645,11 @@ export default function StrengthBuilderScreen() {
           {errorText}
         </AppText>
       ) : null}
-      <Button label={t('strength.builder.saveStart')} icon="play" onPress={() => void save(true)} disabled={saving || running} testID="builder-save-start" />
+      <Button label={t('strength.builder.saveStart')} icon="play" onPress={() => void save(true)} disabled={saving === 'save' || running} busy={saving === 'start'} testID="builder-save-start" />
       <AppText variant="caption" muted>
         {running ? t('strength.builder.runningHint') : t('strength.builder.saveStartHint')}
       </AppText>
-      <Button label={t('strength.builder.save')} variant="secondary" onPress={() => void save(false)} disabled={saving} testID="builder-save" />
+      <Button label={t('strength.builder.save')} variant="secondary" onPress={() => void save(false)} disabled={saving === 'start'} busy={saving === 'save'} testID="builder-save" />
       {existing !== null ? (
         confirmDelete ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' }}>
