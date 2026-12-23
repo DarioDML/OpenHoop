@@ -18,7 +18,7 @@ import { unixToIsoDate } from '@/lib/dates';
 import { formatClock, formatNumber, formatShortDay } from '@/lib/format';
 import { LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDisplay';
 import { formatDistance, useUnits } from '@/lib/units';
-import { entryTitle, kindLabel, UndoBar, useResolvedEntry, type ResolvedEntry } from '@/ui/activity/entries';
+import { entryTitle, kindLabel, useResolvedEntry, type ResolvedEntry } from '@/ui/activity/entries';
 import { ActivityRecoveryCard } from '@/ui/activity/ActivityRecoveryCard';
 import { MadeFromCard, MergeButton } from '@/ui/activity/MergeCard';
 import { NoDataScreen } from '@/ui/activity/parts';
@@ -60,7 +60,9 @@ export default function ActivityDetailsScreen() {
   if (resolved === null) {
     return pendingDelete !== null ? (
       <Screen tint="load" testID="activity-deleted" header={<TopBar title={t('activity.details.title')} />}>
-        <UndoBar />
+        <AppText variant="body" muted>
+          {t('undo.activity')}
+        </AppText>
       </Screen>
     ) : (
       <NoDataScreen title={t('activity.details.title')} notFound />

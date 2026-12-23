@@ -92,6 +92,7 @@ export function fixtureLiveData(overrides: AppDataOverrides = {}): LiveData {
     live: overrides.live ?? { active: false, heartRate: null, lastRrMs: null, updatedAt: null },
     syncProgress: overrides.syncProgress ?? null,
     pendingDelete: overrides.pendingDelete ?? null,
+    undoOffer: overrides.undoOffer ?? null,
     ecgLive: overrides.ecgLive ?? { active: false, elapsedMs: 0, samples: 0, tail: [], quality: null },
     rawLive: overrides.rawLive ?? { owners: { developer: [], workout: [] }, imu: null, optical: null },
     exportProgress: overrides.exportProgress ?? null,
@@ -103,7 +104,7 @@ export function staticLiveStore(data: LiveData): LiveDataStore {
 }
 
 export function fixtureAppData(language: Language = 'en', overrides: AppDataOverrides = {}): AppData {
-  const { live: _live, syncProgress: _syncProgress, pendingDelete: _pendingDelete, ecgLive: _ecgLive, rawLive: _rawLive, exportProgress: _exportProgress, ...appOverrides } = overrides;
+  const { live: _live, syncProgress: _syncProgress, pendingDelete: _pendingDelete, undoOffer: _undoOffer, ecgLive: _ecgLive, rawLive: _rawLive, exportProgress: _exportProgress, ...appOverrides } = overrides;
   const noop = async (): Promise<void> => undefined;
   return {
     ready: true,
@@ -243,6 +244,7 @@ export function fixtureAppData(language: Language = 'en', overrides: AppDataOver
     saveActivity: async () => 1,
     deleteActivity: async () => true,
     undoDelete: noop,
+    undoRemoval: noop,
     mergeEntries: async () => ({ ok: false, problem: 'error' }),
     splitMerged: async () => true,
     ...appOverrides,

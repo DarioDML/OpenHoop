@@ -112,14 +112,10 @@ describe('journal notes screen', () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith(7, { day: '2026-11-20', body: 'Changed', tags: ['melatonin'] }));
   });
 
-  it('asks for confirmation before it deletes a note', async () => {
+  it('deletes a note with one tap', async () => {
     const remove = jest.fn<Promise<boolean>, [number]>(async () => true);
     await render(withAppData(<JournalLogScreen />, 'en', { userData, journalNotes: [entry(3, '2026-11-20', 'Gone soon')], removeJournalNote: remove }));
     await fireEvent.press(screen.getByTestId('note-delete-3'));
-    expect(remove).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('note-keep-3'));
-    await fireEvent.press(screen.getByTestId('note-delete-3'));
-    await fireEvent.press(screen.getByTestId('note-confirm-3'));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(3));
   });
 

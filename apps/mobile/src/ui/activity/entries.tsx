@@ -1,11 +1,11 @@
 import type { WorkoutRecord } from '@openhoop/core';
 import { useLocalSearchParams, type Href } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { ACTIVITY_TYPES, resolveWorkout } from '@/data/activityDerived';
 import { dayOfActivity, entryById, entryForAside, entryForWorkout, parseIdParam, withoutAsideValues, type ActivityEntry, type ActivityForm, type EntryKind, type FormError } from '@/data/activities';
-import { useAppData, usePendingDelete } from '@/data/context';
+import { useAppData } from '@/data/context';
 import type { TranslationKey } from '@/i18n';
 import { reasonKey } from '@/i18n';
 import { useT, type TFunction } from '@/i18n/useT';
@@ -14,7 +14,7 @@ import { formatLoad } from '@/lib/loadDisplay';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Pill } from '@/ui/Chip';
-import { Button, Field } from '@/ui/controls';
+import { Field } from '@/ui/controls';
 import { spacing, useTheme } from '@/ui/theme';
 
 export function entryTitle(t: TFunction, entry: ActivityEntry): string {
@@ -42,29 +42,6 @@ export function loadText(t: TFunction, entry: ActivityEntry, language: 'nl' | 'e
   if (!entry.hasLoad) return null;
   if (entry.metrics.load !== null) return t('activity.load.value', { value: formatLoad(entry.metrics.load, language) });
   return t(reasonKey(entry.metrics.loadReason));
-}
-
-export function UndoBar() {
-  const { undoDelete } = useAppData();
-  const pendingDelete = usePendingDelete();
-  const { t } = useT();
-  const { colors } = useTheme();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (pendingDelete === null) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(id);
-  }, [pendingDelete]);
-  if (pendingDelete === null) return null;
-  const seconds = Math.max(0, Math.ceil((pendingDelete.until - now) / 1000));
-  return (
-    <Card testID="undo-bar" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surfaceAlt }}>
-      <AppText variant="body" style={{ flex: 1 }} accessibilityLiveRegion="polite">
-        {t('activity.deleted', { seconds })}
-      </AppText>
-      <Button label={t('activity.undo')} variant="tertiary" onPress={() => void undoDelete()} testID="undo-delete" />
-    </Card>
-  );
 }
 
 const FORM_ERRORS: Record<FormError, TranslationKey> = {

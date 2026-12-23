@@ -161,12 +161,10 @@ describe('cycle screen', () => {
     await fireEvent.press(screen.getByTestId('cycle-save'));
     expect(save).toHaveBeenCalledWith(7, { startDay: '2026-11-20', endDay: '2026-11-23', flow: 1 });
     await fireEvent.press(screen.getByTestId('cycle-delete-7'));
-    expect(remove).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('cycle-confirm-7'));
     expect(remove).toHaveBeenCalledWith(7);
   });
 
-  it('deletes all cycle data only after a confirmation', async () => {
+  it('deletes all cycle data only after a full hold', async () => {
     const wipe = jest.fn<Promise<boolean>, []>(async () => true);
     await render(withAppData(<CycleScreen />, 'en', { cycle: cycleData({ periods: THREE_PERIODS }), removeAllCycleData: wipe }));
     await fireEvent.press(screen.getByTestId('cycle-wipe'));
@@ -176,6 +174,9 @@ describe('cycle screen', () => {
     expect(wipe).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('cycle-wipe'));
     await fireEvent.press(screen.getByTestId('cycle-wipe-confirm'));
+    expect(wipe).not.toHaveBeenCalled();
+    expect(screen.getByTestId('cycle-wipe-confirm-hint')).toHaveTextContent('Press and hold to delete all cycle data.');
+    await fireEvent(screen.getByTestId('cycle-wipe-confirm'), 'longPress');
     expect(wipe).toHaveBeenCalledTimes(1);
   });
 
@@ -288,15 +289,13 @@ describe('symptoms screen', () => {
     expect(screen.getByTestId('symptom-predictions-reason')).toHaveTextContent(/Log your first period/);
   });
 
-  it('lists entries by day and deletes a single entry after confirming', async () => {
+  it('lists entries by day and deletes a single entry with one tap', async () => {
     const remove = jest.fn<Promise<boolean>, [number]>(async () => true);
     const symptoms = [symptom(1, '2026-11-24', 'cramps', 3), symptom(2, '2026-11-24', 'mood', 1), symptom(3, '2026-11-20', 'fatigue')];
     await render(withAppData(<SymptomsScreen />, 'nl', { cycle: cycleData({ symptoms }), removeSymptom: remove }));
     expect(within(screen.getByTestId('symptom-day-2026-11-24')).getByText('Krampen · Sterk')).toBeTruthy();
     expect(within(screen.getByTestId('symptom-day-2026-11-20')).getByText('Vermoeidheid · Matig')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('symptom-delete-2'));
-    expect(remove).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('symptom-confirm-2'));
     expect(remove).toHaveBeenCalledWith(2);
   });
 });

@@ -1,7 +1,7 @@
 import type { Interval, ZoneFloors } from '@openhoop/analytics';
 import type { Wrist } from '@openhoop/protocol';
 import type { AlgoChoices, CandidateMetric, LiveImuSecond, LiveOpticalSecond, ObservedMaxHr, MergeProblem, SetAsideItem, StorageStats, StreamKind, SyncDiagnostics, WearDetection } from '@openhoop/core';
-import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SetPatch, SetPhase, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, UpNext, VendorData, WorkoutRecord } from '@openhoop/core';
+import type { ActivityRow, ActivitySource, AlarmEvent, BandModel, BandStatus, EcgSummary, StageEpochRow, BatteryPackState, BodyMeasurement, BodyMeasurementInput, CuffReading, CuffReadingInput, CustomExerciseInput, CycleData, DayRecord, DonationDay, DonationProgress, DonationResult, EcgSymptom, JournalNote, JournalNoteInput, LabResult, LabResultInput, PeriodInput, PlannedExercise, RoutePoint, SetPatch, SetPhase, SleepEditProblem, SleepEditRow, StrengthData, StrengthSetInput, StrengthTemplateInput, SymptomInput, UndoableTable, UpNext, VendorData, WorkoutRecord } from '@openhoop/core';
 
 import type { BackgroundSyncActions, BackgroundSyncView } from '@/data/backgroundSync/view';
 import type { BackupActions, BackupView } from '@/data/backup/state';
@@ -201,6 +201,12 @@ export type DeleteTarget = { kind: 'activity'; id: number } | { kind: 'detected'
 
 export type MergeOutcome = { ok: true; id: number } | { ok: false; problem: MergeProblem | 'error' };
 
+/** The last deletion that can still be taken back. */
+export interface UndoOffer {
+  kind: UndoableTable | 'activity' | 'inbox';
+  until: number;
+}
+
 export interface PendingDelete {
   id: number;
   until: number;
@@ -324,6 +330,7 @@ export interface LiveData {
   live: LiveState;
   syncProgress: SyncProgressView | null;
   pendingDelete: PendingDelete | null;
+  undoOffer: UndoOffer | null;
   ecgLive: EcgLiveState;
   rawLive: RawLiveState;
   exportProgress: ExportProgressView | null;
@@ -452,6 +459,8 @@ export interface AppData {
   saveActivity(draft: ActivityDraft, id?: number): Promise<number | null>;
   deleteActivity(target: DeleteTarget): Promise<boolean>;
   undoDelete(): Promise<void>;
+  /** Takes back the last small deletion, as long as `undoOffer` stands. */
+  undoRemoval(): Promise<void>;
   mergeEntries(targets: readonly MergeTarget[], type?: string): Promise<MergeOutcome>;
   splitMerged(id: number): Promise<boolean>;
   clearNotice(): void;

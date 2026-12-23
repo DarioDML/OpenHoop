@@ -42,6 +42,7 @@ export * from './bodyMeasurements';
 export * from './cycle';
 export * from './cuffReadings';
 export * from './strength';
+export * from './undoable';
 export * from './autoSets';
 export * from './journalNotes';
 export * from './vendorImport';

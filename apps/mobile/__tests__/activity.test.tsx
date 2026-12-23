@@ -196,7 +196,7 @@ describe('activity screens', () => {
     expect(screen.getByText('Zone 2')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('live-begin'));
     await waitFor(() => expect(startLive).toHaveBeenCalled());
-    await fireEvent.press(screen.getByTestId('live-stop'));
+    await fireEvent(screen.getByTestId('live-stop'), 'longPress');
     await waitFor(() => expect(stopLive).toHaveBeenCalled());
     expect(await screen.findByTestId('live-short')).toBeTruthy();
   });

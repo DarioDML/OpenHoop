@@ -382,7 +382,8 @@ export function keepSeconds(original: { start: number; end: number }, edited: { 
   return end > start ? { start, end } : edited;
 }
 
-export const DELETE_UNDO_MS = 5_000;
+/** How long a deletion can be taken back. */
+export const DELETE_UNDO_MS = 8_000;
 
 export interface TimeRange {
   start: number;
