@@ -23,6 +23,7 @@ import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { todayIsoDate } from '@/lib/dates';
 import { formatShortDayIn } from '@/lib/format';
+import { refused } from '@/lib/refusal';
 import { heightIn, heightToCm, heightUnit, useUnits, weightIn, weightToKg, weightUnit } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -33,6 +34,7 @@ import { measureLimits } from '@/ui/manage/validation';
 import { MetricName } from '@/ui/explain/MetricName';
 import { Num } from '@/ui/Num';
 import { Screen } from '@/ui/Screen';
+import { Shake } from '@/ui/Shake';
 import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
 import { TopBar } from '@/ui/TopBar';
 import { useButtonAction } from '@/ui/useButtonAction';
@@ -162,10 +164,12 @@ export default function EditProfileScreen() {
       inRange(rest, RESTING_HR_LIMITS.min, RESTING_HR_LIMITS.max) &&
       (hr === null || rest === null || hr > rest);
     if (!valid) {
+      refused();
       setState('invalid');
       return false;
     }
     if (zoneMode === 'custom' && (custom === null || custom[4] >= reference.max)) {
+      refused();
       setState('zonesInvalid');
       return false;
     }
@@ -372,21 +376,25 @@ export default function EditProfileScreen() {
         {zoneMode === 'auto' ? t('profile.zones.noteAuto') : t('profile.zones.noteCustom')}
       </AppText>
       {state === 'invalid' ? (
-        <AppText variant="label" color={colors.negative} testID="profile-invalid">
-          {t('profile.invalidUnits', {
-            heightMin: limits.height.min,
-            heightMax: limits.height.max,
-            heightUnit: heightUnit(units),
-            weightMin: limits.weight.min,
-            weightMax: limits.weight.max,
-            weightUnit: weightUnit(units),
-          })}
-        </AppText>
+        <Shake on>
+          <AppText variant="label" color={colors.negative} testID="profile-invalid">
+            {t('profile.invalidUnits', {
+              heightMin: limits.height.min,
+              heightMax: limits.height.max,
+              heightUnit: heightUnit(units),
+              weightMin: limits.weight.min,
+              weightMax: limits.weight.max,
+              weightUnit: weightUnit(units),
+            })}
+          </AppText>
+        </Shake>
       ) : null}
       {state === 'zonesInvalid' ? (
-        <AppText variant="label" color={colors.negative} testID="profile-zones-invalid">
-          {t('profile.zones.invalid')}
-        </AppText>
+        <Shake on>
+          <AppText variant="label" color={colors.negative} testID="profile-zones-invalid">
+            {t('profile.zones.invalid')}
+          </AppText>
+        </Shake>
       ) : null}
       {state === 'saved' ? (
         <AppText variant="label" color={colors.positive} testID="profile-saved" accessibilityLiveRegion="polite">

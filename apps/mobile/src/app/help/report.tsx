@@ -1,3 +1,4 @@
+import { setStringAsync } from 'expo-clipboard';
 import Constants from 'expo-constants';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState, type ReactElement } from 'react';
@@ -18,6 +19,7 @@ import { Icon } from '@/ui/Icon';
 import { ListRow } from '@/ui/ListGroup';
 import { Sheet } from '@/ui/Sheet';
 import { fonts, radius, spacing, typeScale, useTheme } from '@/ui/theme';
+import { useButtonAction } from '@/ui/useButtonAction';
 
 function coverageOf(raw: string | null): number | null {
   if (raw === null) return null;
@@ -56,6 +58,7 @@ export default function ReportScreen(): ReactElement {
   const input = { topic, what, parts, facts, number };
   const draft = reportDraft(input);
   const text = reportText(draft, t);
+  const copy = useButtonAction(() => setStringAsync(text).catch(() => false));
   const views = reportPartViews({ topic, facts, number }, t);
   const toggle = (part: ReportPart, on: boolean): void => setParts((current) => ({ ...current, [part]: on }));
 
@@ -169,6 +172,7 @@ export default function ReportScreen(): ReactElement {
           </AppText>
         ) : null}
         <Button label={t('report.openNow')} icon="link" onPress={() => void openPage()} testID="report-open-now" />
+        <Button label={t('report.copy')} icon="clipboard" variant="secondary" onPress={() => void copy.run()} disabled={text === ''} busy={copy.busy} done={copy.done} doneLabel={t('report.copied')} testID="report-copy" />
         <Button label={t('report.share')} icon="upload" variant="secondary" onPress={() => void Share.share({ message: text })} testID="help-report-share-sheet" />
         <Button label={t('common.close')} variant="tertiary" onPress={() => setReading(false)} testID="report-text-close" />
       </Sheet>

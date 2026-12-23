@@ -40,7 +40,9 @@ import { lockScreen } from '@/lib/lockScreenNative';
 import { useT } from '@/i18n/useT';
 import { deviceTzOffsetS } from '@/lib/dates';
 import { formatClock } from '@/lib/format';
+import { feel } from '@/lib/haptics';
 import { toDisplayLoad } from '@/lib/loadDisplay';
+import { refused } from '@/lib/refusal';
 import { weightIn } from '@/lib/units';
 import { ProgressBar } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
@@ -48,6 +50,7 @@ import { Card } from '@/ui/Card';
 import { Chip, Pill } from '@/ui/Chip';
 import { Button, Field } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
+import { Pop } from '@/ui/Pop';
 import { useLayout } from '@/ui/layout';
 import { ToggleRow } from '@/ui/manage/rows';
 import { Num } from '@/ui/Num';
@@ -299,6 +302,7 @@ export default function StrengthLiveScreen() {
   const [current, setCurrent] = useState(0);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [seenSets] = useState(() => new Set(session?.sets.map((set) => set.id) ?? []));
   const logging = useRef(false);
   const lockLogged = useRef<string | null>(null);
   const setCount = session?.sets.length ?? 0;
@@ -415,6 +419,7 @@ export default function StrengthLiveScreen() {
   };
 
   const removeLogged = async (key: string, id: number): Promise<void> => {
+    seenSets.delete(id);
     clearPhases(key);
     await strengthActions.removeSet(id);
   };
@@ -423,6 +428,7 @@ export default function StrengthLiveScreen() {
     if (logging.current) return false;
     const result = validateSetDraft(draft, labels.units, storedKg);
     if (!result.ok) {
+      refused();
       setInvalid((existing) => ({ ...existing, [key]: result.invalid }));
       return false;
     }
@@ -433,6 +439,7 @@ export default function StrengthLiveScreen() {
       setBusy(false);
     });
     if (!saved) return false;
+    void feel('done');
     clearPhases(key);
     setDrafts((existing) => Object.fromEntries(Object.entries(existing).filter(([other]) => other !== key)));
     setInvalid((existing) => ({ ...existing, [key]: [] }));
@@ -624,7 +631,9 @@ export default function StrengthLiveScreen() {
                   {set.rpe === null ? null : <Chip label={t('strength.live.setRpe', { rpe: labels.num(set.rpe, Number.isInteger(set.rpe) ? 0 : 1) })} small />}
                 </Pressable>
                 {set.source === 'band' ? <BandMark id={set.id} low={motion.sets[set.id]?.confidence === 'low'} /> : null}
-                <Icon name="checkCircle" color={colors.positive} size={26} strokeWidth={2.2} />
+                <Pop play={set.source === 'manual' && !seenSets.has(set.id)} onPlayed={() => seenSets.add(set.id)}>
+                  <Icon name="checkCircle" color={colors.positive} size={26} strokeWidth={2.2} />
+                </Pop>
                 <Pressable
                   testID={`live-delete-set-${set.id}`}
                   accessibilityRole="button"

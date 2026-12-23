@@ -17,6 +17,7 @@ import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
 import { isIos } from '@/lib/platform';
+import { refused } from '@/lib/refusal';
 import { netFetch } from '@/net';
 import { featureEnabled } from '@/net/features';
 import { AppText } from '@/ui/AppText';
@@ -174,6 +175,7 @@ export default function LabsImportScreen() {
     if (busy.current) return;
     const checked = validateSelected(rows, today());
     if (!checked.ok) {
+      refused();
       setInvalid(checked.invalid);
       setNotice(t('health.labsImport.review.invalid'));
       return;

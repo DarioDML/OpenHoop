@@ -7,6 +7,7 @@ import { activeSeconds, hudFor, IDLE_SESSION, liveReducer, type LiveEvent, type 
 import { activeLoadReference } from '@/data/profile';
 import type { RoutePoint } from '@/data/route';
 import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
+import { feel } from '@/lib/haptics';
 import { clearLiveDraft, writeLiveDraft } from '@/lib/liveDraftStore';
 
 export const MIN_SAVE_S = 60;
@@ -83,6 +84,7 @@ export function useLiveRecording(type: ActivityType, options: LiveRecordingOptio
   const begin = async (): Promise<void> => {
     send({ kind: 'start', at: nowSeconds() });
     startedLive.current = true;
+    void feel('start');
     await startLive();
   };
 

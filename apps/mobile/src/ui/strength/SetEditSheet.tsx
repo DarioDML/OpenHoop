@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { STRENGTH_LIMITS, stepDraftValue, validateSetDraft, weightInputText, type ExerciseRef, type SetField } from '@/data/strength';
 import { useT } from '@/i18n/useT';
+import { refused } from '@/lib/refusal';
 import { weightIn } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Pill } from '@/ui/Chip';
@@ -38,6 +39,7 @@ export function SetEditSheet({ set, n, exercises, onSave, onDelete, onClose }: P
   const save = (): void => {
     const result = validateSetDraft({ reps, weight, rpe: set.rpe === null ? '' : `${set.rpe}` }, labels.units, set.weightKg);
     if (!result.ok) {
+      refused();
       setInvalid(result.invalid);
       return;
     }

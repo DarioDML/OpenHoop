@@ -24,6 +24,7 @@ import {
 } from '@/data/labs';
 import { useT } from '@/i18n/useT';
 import { todayIso } from '@/lib/format';
+import { refused } from '@/lib/refusal';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Pill } from '@/ui/Chip';
@@ -81,6 +82,7 @@ export default function LabsUploadScreen() {
   const submit = async (): Promise<void> => {
     const result = validateLabDraft(draft, today());
     if (!result.ok) {
+      refused();
       setInvalid(result.invalid);
       return;
     }

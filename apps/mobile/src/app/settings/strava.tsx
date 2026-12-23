@@ -4,6 +4,7 @@ import { Alert, Linking, View } from 'react-native';
 
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
+import { refused } from '@/lib/refusal';
 import { featureEnabled } from '@/net/features';
 import { cleanClient } from '@/strava/api';
 import { useStrava } from '@/strava/context';
@@ -36,6 +37,7 @@ export default function StravaSettingsScreen() {
 
   const saveClient = async (): Promise<void> => {
     if (cleanClient(clientId, clientSecret) === null) {
+      refused();
       setInvalid(true);
       return;
     }

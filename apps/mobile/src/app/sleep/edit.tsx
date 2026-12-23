@@ -9,6 +9,7 @@ import type { SleepEditOutcome } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { formatClock, formatDuration } from '@/lib/format';
+import { refused } from '@/lib/refusal';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -144,6 +145,7 @@ export default function EditSleepScreen() {
     if (busy || key === null) return;
     const result = draftTimes(current, day.day, tz, startText, endText);
     if (!result.ok) {
+      refused();
       setProblem(result.problem);
       return;
     }

@@ -5,6 +5,7 @@ import { useT } from '@/i18n/useT';
 import { AppText, WordFitText } from './AppText';
 import { Chip } from './Chip';
 import { Icon } from './Icon';
+import { Shake } from './Shake';
 import { fonts, radius, spacing, typeScale, useTheme } from './theme';
 
 export { Button } from './Button';
@@ -89,7 +90,7 @@ export function Field({ label, hint, error = false, suffix, style, ...rest }: Fi
       <AppText variant="label" muted>
         {label}
       </AppText>
-      <View style={{ justifyContent: 'center' }}>
+      <Shake on={error} style={{ justifyContent: 'center' }}>
         <TextInput
           inputAccessoryViewButtonLabel={t('common.done')}
           {...rest}
@@ -116,7 +117,7 @@ export function Field({ label, hint, error = false, suffix, style, ...rest }: Fi
             {suffix}
           </AppText>
         ) : null}
-      </View>
+      </Shake>
       {hint ? (
         <AppText variant="caption" color={error ? colors.negative : colors.textMuted}>
           {hint}

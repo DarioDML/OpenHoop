@@ -8,6 +8,7 @@ import type { NotificationPrefs } from '@/data/userData';
 import { useT } from '@/i18n/useT';
 import { isIos } from '@/lib/platform';
 import { DATA_AT_RISK_DAYS, clockMinutes } from '@/lib/notificationPlan';
+import { refused } from '@/lib/refusal';
 import { AppText } from '@/ui/AppText';
 import { Chip } from '@/ui/Chip';
 import { Button, Field, Toggle } from '@/ui/controls';
@@ -33,6 +34,7 @@ function QuietField({ label, value, onSave, disabled, testID }: QuietFieldProps)
   const commit = (): void => {
     const trimmed = text.trim();
     if (clockMinutes(trimmed) === null) {
+      refused();
       setInvalid(true);
       return;
     }

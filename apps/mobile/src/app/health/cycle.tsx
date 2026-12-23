@@ -29,6 +29,7 @@ import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { todayIsoDate } from '@/lib/dates';
 import { formatNumber, formatShortDay, formatSigned } from '@/lib/format';
+import { refused } from '@/lib/refusal';
 import { formatTemperatureDelta, useUnits } from '@/lib/units';
 import { StatRow, StatTile } from '@/ui/activity/parts';
 import { AppText } from '@/ui/AppText';
@@ -120,6 +121,7 @@ export default function CycleScreen() {
   const submit = async (): Promise<void> => {
     const result = validatePeriodDraft(draft, today, cycle.periods, editingId);
     if (!result.ok) {
+      refused();
       setInvalid(result.invalid);
       return;
     }

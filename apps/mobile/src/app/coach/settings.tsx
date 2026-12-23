@@ -7,6 +7,7 @@ import { cleanApiKey } from '@/coach/keyStore';
 import { COACH_MODELS, COACH_PROACTIVITY, COACH_TONES, effectiveProactivity, withProactivity, type CoachAccess, type CoachModel, type CoachPrefs, type CoachProactivity } from '@/coach/prefs';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
+import { refused } from '@/lib/refusal';
 import { featureEnabled } from '@/net/features';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -105,6 +106,7 @@ export default function CoachSettingsScreen() {
 
   const saveKey = useButtonAction(async () => {
     if (cleanApiKey(keyDraft) === null) {
+      refused();
       setKeyState('invalid');
       return false;
     }

@@ -35,6 +35,7 @@ import { moveItem } from '@/lib/reorder';
 import { weightIn } from '@/lib/units';
 import { netFetch } from '@/net';
 import { coachActive } from '@/coach/prefs';
+import { refused } from '@/lib/refusal';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button, Field } from '@/ui/controls';
@@ -232,10 +233,12 @@ export default function StrengthBuilderScreen() {
   const collect = (): { name: string; items: PlannedExercise[] } | null => {
     const cleaned = cleanName(name, STRENGTH_LIMITS.templateNameLength);
     if (cleaned === null) {
+      refused();
       setFormError('name');
       return null;
     }
     if (rows.length === 0) {
+      refused();
       setFormError('items');
       return null;
     }
@@ -258,10 +261,12 @@ export default function StrengthBuilderScreen() {
       setProblems(found);
       setExpanded((current) => new Set([...current, ...rows.filter((row) => firstBad[row.localId] !== undefined).map((row) => row.localId)]));
       setEditing((current) => ({ ...current, ...firstBad }));
+      refused();
       setFormError('targets');
       return null;
     }
     if (items.length > STRENGTH_LIMITS.items.max) {
+      refused();
       setFormError('tooMany');
       return null;
     }

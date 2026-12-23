@@ -10,6 +10,7 @@ import type { ParityLevel } from '@/data/types';
 import { useT } from '@/i18n/useT';
 import { todayIsoDate } from '@/lib/dates';
 import { formatNumber, formatShortDay } from '@/lib/format';
+import { refused } from '@/lib/refusal';
 import { temperatureDeltaIn, temperatureIn, unitText, useUnits, type UnitKey } from '@/lib/units';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
@@ -80,6 +81,7 @@ export default function PregnancyScreen() {
   const submit = async (): Promise<void> => {
     const result = validateDueDay(due, todayIsoDate());
     if (!result.ok) {
+      refused();
       setDueInvalid(true);
       return;
     }

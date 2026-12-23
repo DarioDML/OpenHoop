@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { TextInput, View, type TextInputInstance } from 'react-native';
 
 import { AppText } from '@/ui/AppText';
+import { Shake } from '@/ui/Shake';
 import { fonts, spacing, typeScale, useTheme } from '@/ui/theme';
 
 export type BirthPart = 'day' | 'month' | 'year';
@@ -62,7 +63,8 @@ export function BirthDateField({ label, day, month, year, onChange, partLabels, 
       <AppText variant="label" muted>
         {label}
       </AppText>
-      <View
+      <Shake
+        on={error}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -79,7 +81,7 @@ export function BirthDateField({ label, day, month, year, onChange, partLabels, 
         {input('month')}
         {slash}
         {input('year')}
-      </View>
+      </Shake>
       {hint ? (
         <AppText variant="caption" color={error ? colors.negative : colors.textMuted}>
           {hint}

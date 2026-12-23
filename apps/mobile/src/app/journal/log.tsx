@@ -13,6 +13,7 @@ import type { TFunction } from '@/i18n/useT';
 import { useT } from '@/i18n/useT';
 import { parseIsoDate } from '@/lib/dates';
 import { formatShortDay, todayIso } from '@/lib/format';
+import { refused } from '@/lib/refusal';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Button, Field } from '@/ui/controls';
@@ -185,6 +186,7 @@ export default function JournalLogScreen() {
   const submit = async (): Promise<void> => {
     const result = validateNoteDraft(draft, todayIso(new Date(Date.now())));
     if (!result.ok) {
+      refused();
       setInvalid(result.invalid);
       return;
     }

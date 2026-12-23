@@ -9,6 +9,7 @@ import { ALL_GROUPS, MEMORY_SECTIONS, PROFILE_GROUPS, categoryOfGroup, groupLabe
 import { memoryKey, withMemoryCategory, withoutMemoryCategories } from '@/coach/prefs';
 import { useAppData } from '@/data/context';
 import { useT } from '@/i18n/useT';
+import { refused } from '@/lib/refusal';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { MemoryForm, MemoryRow, fullText, validNote } from '@/ui/coach/memoryParts';
@@ -51,8 +52,12 @@ export default function CoachMemoryScreen() {
   const add = async (): Promise<void> => {
     if (adding === null) return;
     const kind = kindOfGroup(adding.group);
-    if (kindFull(state.memory, kind)) return;
+    if (kindFull(state.memory, kind)) {
+      refused();
+      return;
+    }
     if (!validNote(adding.text)) {
+      refused();
       setAdding({ ...adding, invalid: true });
       return;
     }
@@ -66,7 +71,11 @@ export default function CoachMemoryScreen() {
   const moveBlocked = (note: CoachMemoryNote, group: MemoryGroup): boolean => kindOfGroup(group) !== note.kind && kindFull(state.memory, kindOfGroup(group));
 
   const saveEdit = async (note: CoachMemoryNote): Promise<void> => {
-    if (editing === null || !validNote(editing.text) || moveBlocked(note, editing.group)) return;
+    if (editing === null) return;
+    if (!validNote(editing.text) || moveBlocked(note, editing.group)) {
+      refused();
+      return;
+    }
     if (!(await controller.updateMemory(editing.id, editing.text, kindOfGroup(editing.group)))) return;
     const category = categoryOfGroup(editing.group);
     if (category !== null && editing.group !== groupOf(prefs, note)) await updateUserData({ coach: withMemoryCategory(prefs, note, category, state.memory) });

@@ -23,6 +23,7 @@ import type { TranslationKey } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { todayIsoDate } from '@/lib/dates';
 import { formatShortDay } from '@/lib/format';
+import { refused } from '@/lib/refusal';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -108,16 +109,19 @@ export default function SymptomsScreen() {
     if (busy.current) return;
     const chosenDay = day.trim();
     if (!validDay) {
+      refused();
       setProblem('day');
       return;
     }
     const flowChanged = flow !== null && flow !== loggedFlow;
     if (selected.length === 0 && !flowChanged) {
+      refused();
       setProblem('symptom');
       return;
     }
     const action = flowChanged ? applyDayFlow(cycle.periods, chosenDay, flow, today) : ({ kind: 'none' } as const);
     if (action.kind === 'inside' || action.kind === 'invalid') {
+      refused();
       setProblem(action.kind === 'inside' ? 'flowInside' : 'flowInvalid');
       return;
     }
