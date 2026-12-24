@@ -26,6 +26,7 @@ describe('starting with damaged settings', () => {
   beforeEach(() => {
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     jest.spyOn(global, 'fetch').mockRejectedValue(new Error('no network in tests'));
+    jest.spyOn(global, 'setInterval').mockImplementation(() => setTimeout(() => undefined, 0));
   });
   afterEach(() => jest.restoreAllMocks());
 
