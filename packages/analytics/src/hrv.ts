@@ -76,6 +76,10 @@ class IntervalUnion {
 }
 
 function windowRmssdRange(rr: readonly number[], from: number, to: number, meanHr: number, windowS: number, afterGap: ReadonlySet<number>): number | HrvWindowRejection {
+  // Metro and Vitest turn an imported constant into a property lookup, which counts in a loop over every beat.
+  const minMs = RR_MIN_MS;
+  const maxMs = RR_MAX_MS;
+  const maxStepMs = RR_MAX_STEP_MS;
   const expectedBeats = (meanHr / 60) * windowS;
   const minClean = HRV_MIN_BEAT_FRACTION * expectedBeats;
   let cleanCount = 0;
@@ -86,12 +90,12 @@ function windowRmssdRange(rr: readonly number[], from: number, to: number, meanH
     const x = rr[i];
     if (x === undefined) throw noItem(i, rr.length);
     if (afterGap.has(i)) prev = Number.NaN;
-    if (!(x >= RR_MIN_MS && x <= RR_MAX_MS)) continue;
+    if (!(x >= minMs && x <= maxMs)) continue;
     if (Number.isNaN(prev)) {
       cleanCount++;
     } else {
       const d = x - prev;
-      if (Math.abs(d) < RR_MAX_STEP_MS) {
+      if (Math.abs(d) < maxStepMs) {
         cleanCount++;
         sum += d * d;
         diffCount++;

@@ -87,6 +87,11 @@ async function fetchBlocks({ store, engine }: Run, run: BlockRun): Promise<void>
   // Held locally: the loop runs for every stored second, and a lookup in another module costs more than the comparison.
   const ranks = SOURCE_RANK;
   const blockS = BLOCK_S;
+  const minHr = PLAUSIBLE_HR_MIN_BPM;
+  const maxHr = PLAUSIBLE_HR_MAX_BPM;
+  const sourceOf = toSampleSource;
+  const stateOf = toSampleState;
+  const beatsOf = parseRr;
   const rows = await store.driver.all<RawBlockRow>(
     'SELECT t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, aux_temp_dc, chunk_id FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? ORDER BY t, source',
     [engine.deviceId, run.first * blockS, (run.last + 1) * blockS],
@@ -102,14 +107,14 @@ async function fetchBlocks({ store, engine }: Run, run: BlockRun): Promise<void>
   const rowCount = rows.length;
   let best = rows[0];
   if (best !== undefined) {
-    let bestRank = ranks[toSampleSource(best.source)];
-    let bestState = toSampleState(best.state);
+    let bestRank = ranks[sourceOf(best.source)];
+    let bestState = stateOf(best.state);
     let bestT = best.t;
     for (let i = 1; i < rowCount; i++) {
       const row = rows[i];
       if (row === undefined) continue;
-      const source = toSampleSource(row.source);
-      const state = toSampleState(row.state);
+      const source = sourceOf(row.source);
+      const state = stateOf(row.state);
       const rank = ranks[source];
       const t = row.t;
       if (t === bestT) {
@@ -126,8 +131,8 @@ async function fetchBlocks({ store, engine }: Run, run: BlockRun): Promise<void>
         const hr = best.hr;
         curBlock.samples.push({
           t: bestT,
-          hr: hr !== null && hr >= PLAUSIBLE_HR_MIN_BPM && hr <= PLAUSIBLE_HR_MAX_BPM ? hr : null,
-          rr: parseRr(best.rr),
+          hr: hr !== null && hr >= minHr && hr <= maxHr ? hr : null,
+          rr: beatsOf(best.rr),
           steps: best.steps,
           skinTempC: best.skin_temp_c,
           spo2Raw: best.spo2_raw,
@@ -148,8 +153,8 @@ async function fetchBlocks({ store, engine }: Run, run: BlockRun): Promise<void>
       const hr = best.hr;
       curBlock.samples.push({
         t: bestT,
-        hr: hr !== null && hr >= PLAUSIBLE_HR_MIN_BPM && hr <= PLAUSIBLE_HR_MAX_BPM ? hr : null,
-        rr: parseRr(best.rr),
+        hr: hr !== null && hr >= minHr && hr <= maxHr ? hr : null,
+        rr: beatsOf(best.rr),
         steps: best.steps,
         skinTempC: best.skin_temp_c,
         spo2Raw: best.spo2_raw,
