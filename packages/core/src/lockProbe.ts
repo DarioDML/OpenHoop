@@ -1,6 +1,7 @@
 import { Command, isDataLockFirmware } from '@openhoop/protocol';
 import type { FirmwareVersion, Packet } from '@openhoop/protocol';
 import { isHistoryRecord, recordKey } from './historyLedger';
+import type { RecordKey } from './historyLedger';
 import type { Session } from './session';
 import { CommandFailedError, CommandTimeoutError, LINK_QUIET_MAX_MS, LINK_QUIET_MS } from './session';
 
@@ -58,7 +59,7 @@ function heldChunkOf(session: Session, { frames, integrityBefore }: CollectedFra
   return session.history.isCoveredBy(recordKeysOf(chunk)) ? { frames: chunk, endToken } : null;
 }
 
-export function recordKeysOf(frames: readonly HeldFrame[]): number[] {
+export function recordKeysOf(frames: readonly HeldFrame[]): RecordKey[] {
   return frames.flatMap(({ packet }) => (isHistoryRecord(packet) ? [recordKey(packet)] : []));
 }
 
@@ -186,13 +187,16 @@ export async function probeLock(session: Session): Promise<LockProbeResult> {
       await tolerateNoReply(() => session.send(Command.TOGGLE_REALTIME_HR, Uint8Array.of(0)));
     }
   } finally {
-    if (session.isConnected) {
-      // The aborted chunk's tail may still be in flight; a sync started on a busy link could mistake it for its own.
-      const quiet = waitForQuiet(session);
-      await session.post(Command.ABORT_HISTORICAL_TRANSMITS, Uint8Array.of(0));
-      await quiet;
+    try {
+      if (session.isConnected) {
+        // The aborted chunk's tail may still be in flight; a sync started on a busy link could mistake it for its own.
+        const quiet = waitForQuiet(session);
+        await session.post(Command.ABORT_HISTORICAL_TRANSMITS, Uint8Array.of(0));
+        await quiet;
+      }
+    } finally {
+      stopCollecting();
     }
-    stopCollecting();
   }
   // Only now, because damage or a record that came after the end shows that the end was early.
   const heldChunk = firstChunk();

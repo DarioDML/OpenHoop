@@ -4,7 +4,7 @@ import { MAX_CLOCK_OFFSET_S, UNDATED_BEFORE_S, isBelievable } from './clockDrift
 import { historyEmptied, loadClockRestart, noteHistoryEmptied, restartedTime, saveClockRestart } from './clockRestart';
 import type { ClockRestart } from './clockRestart';
 import { isHistoryRecord, recordKey } from './historyLedger';
-import type { HistoryFrame } from './historyLedger';
+import type { HistoryFrame, RecordKey } from './historyLedger';
 import { forgetDamagedPart, noteDamagedPart, noteSkippedHistory } from './damagedHistory';
 import { recordKeysOf } from './lockProbe';
 import type { HeldChunk, HeldFrame } from './lockProbe';
@@ -198,6 +198,8 @@ class EventQueue {
 /** The part of a long chunk that was stored before its end was seen. */
 interface StoredAhead {
   records: number;
+  /** What the newest of these parts held. A late copy comes soon, so it repeats a record of that part or of its own. */
+  keys: ReadonlySet<RecordKey>;
   discarded: number;
   missing: number;
   newestT: number | null;
@@ -216,7 +218,7 @@ interface ChunkTally {
   unknownFrames: number;
   discarded: number;
   content: number;
-  recordKeys: number[];
+  recordKeys: RecordKey[];
   /** Newest record with a real date, so that records from after a clock restart are only placed later than it. */
   datedT: number | null;
   gaps: RecordGaps;
@@ -309,7 +311,7 @@ async function hasRowOf({ events, packEvents, console: lines }: ChunkTally, driv
 /** A damaged copy, with the records it lacks taken from earlier copies of the same chunk and put back where the band sent them. */
 function completedFrom(earlier: readonly HistoryFrame[], copy: ChunkTally, rules: FrameRules): ChunkTally {
   const received = new Set(copy.recordKeys);
-  const lackingBefore = new Map<number, HeldFrame[]>();
+  const lackingBefore = new Map<RecordKey, HeldFrame[]>();
   let lacking: HeldFrame[] = [];
   for (const frame of earlier) {
     const key = recordKey(frame.packet);
@@ -578,7 +580,9 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     await storeApart(tally);
     history.settle(tally.recordKeys);
     const { ahead, samples, signals, datedT, gaps } = tally;
-    const records = (ahead?.records ?? 0) + new Set(tally.recordKeys).size;
+    const keys = new Set(tally.recordKeys);
+    const repeated = ahead === null ? 0 : [...keys].filter((key) => ahead.keys.has(key)).length;
+    const records = (ahead?.records ?? 0) + keys.size - repeated;
     history.noteStoredAhead(records);
     totals.frames += tally.chunk.frames.length;
     totals.samples += samples.length;
@@ -586,6 +590,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     totals.signalRange = widen(totals.signalRange, signalRangeOf(signals));
     tally = emptyTally(rules, {
       records,
+      keys,
       discarded: (ahead?.discarded ?? 0) + tally.discarded,
       missing: (ahead?.missing ?? 0) + gaps.missing,
       newestT: newest(ahead?.newestT ?? null, samples),

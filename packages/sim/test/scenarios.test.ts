@@ -2,7 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { describe, expect, it } from 'vitest';
 import { recomputeDays } from '@openhoop/core';
 import type { DayRecord } from '@openhoop/core';
-import { decodeFrame, toHex, validateFrame } from '@openhoop/protocol';
+import { GATT, decodeFrame, toHex, validateFrame } from '@openhoop/protocol';
 import { CALM, ChaosTransport, SCENARIO_NAMES, SeededRandom, SimClock, TapeTransport, buildScenario, recordTape, scenarioBand, scenarioFrames, tapeFromText, tapeToText } from '../src/testing/index';
 import type { Scenario, ScenarioName, TapeEntry } from '../src/testing/index';
 import { TrimWatch, assertArchiveIntact, assertStored, connectAndSync, rowCounts, storeFor, storedRows } from './replayHarness';
@@ -149,6 +149,29 @@ describe('tapes', () => {
     await assertStored(scenario, again, scenario.startS, scenario.startS + 1_190);
     await live.store.driver.close();
     await again.store.driver.close();
+  });
+
+  it('plays a command back as failed when it failed in the recording', async () => {
+    const tape: TapeEntry[] = [];
+    const scenario = buildScenario('strainSession', SEED);
+    const clock = new SimClock(scenario.nowS * 1000);
+    const chaos = new ChaosTransport(scenarioBand(scenario, () => clock.now() / 1000), new SeededRandom(SEED), clock);
+    const recorded = recordTape(chaos, tape);
+    const [found] = await recorded.scan(1_000);
+    if (found === undefined) throw new Error('simulated band not found');
+    await recorded.connect(found.id);
+    chaos.use({ ...CALM, failWrite: 1 });
+    await expect(recorded.write('service', GATT.cmdToStrap, Uint8Array.of(1, 2))).rejects.toThrow();
+    await recorded.disconnect();
+    chaos.use(CALM);
+    await expect(recorded.write('service', GATT.cmdToStrap, Uint8Array.of(3))).rejects.toThrow();
+
+    const player = new TapeTransport(tapeFromText(tapeToText(tape)));
+    await player.connect('tape');
+    await expect(player.write('service', GATT.cmdToStrap, Uint8Array.of(1, 2))).rejects.toThrow('failed in the recording');
+    await player.disconnect();
+    await expect(player.write('service', GATT.cmdToStrap, Uint8Array.of(3))).rejects.toThrow('failed in the recording');
+    expect(player.finished).toBe(true);
   });
 
   it('refuses text that is not a tape', () => {

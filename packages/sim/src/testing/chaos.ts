@@ -112,6 +112,7 @@ export class ChaosTransport implements Transport {
   private late: { channel: string; frame: Uint8Array; after: number; expiresMs: number }[] = [];
   private overdue: { frame: Uint8Array; after: number } | null = null;
   private readonly listeners = new Map<string, Set<(data: Uint8Array) => void>>();
+  private readonly upstream = new Map<string, Promise<() => Promise<void>>>();
   private cancelFlush: (() => void) | null = null;
   private spontaneous = 0;
   private historyFrames = 0;
@@ -131,6 +132,7 @@ export class ChaosTransport implements Transport {
       this.overtaken = [];
       this.brought.clear();
       this.listeners.clear();
+      this.upstream.clear();
       this.cancelFlush?.();
       this.cancelFlush = null;
     });
@@ -189,10 +191,20 @@ export class ChaosTransport implements Transport {
     const set = this.listeners.get(characteristic) ?? new Set();
     this.listeners.set(characteristic, set);
     set.add(onData);
-    const stop = await this.inner.subscribe(service, characteristic, (frame) => this.onFrame(characteristic, frame));
+    const upstream = this.upstream.get(characteristic) ?? this.inner.subscribe(service, characteristic, (frame) => this.onFrame(characteristic, frame));
+    this.upstream.set(characteristic, upstream);
+    const leave = (): boolean => {
+      if (!set.delete(onData) || set.size > 0 || this.upstream.get(characteristic) !== upstream) return false;
+      return this.upstream.delete(characteristic);
+    };
+    try {
+      await upstream;
+    } catch (error) {
+      leave();
+      throw error;
+    }
     return async () => {
-      set.delete(onData);
-      await stop();
+      if (leave()) await (await upstream)();
     };
   }
 
@@ -282,10 +294,6 @@ export class ChaosTransport implements Transport {
       this.stats.duplicated += 1;
       parts.push(frame);
     }
-    if (random.chance(plan.lateDuplicate)) {
-      this.stats.duplicated += 1;
-      this.late.push({ channel, frame, after: random.int(1, 6), expiresMs: this.clock.now() + LATE_COPY_LIFE_MS });
-    }
     this.late = this.late.filter((copy) => copy.expiresMs > this.clock.now());
     for (const copy of this.late) {
       copy.after -= 1;
@@ -295,6 +303,11 @@ export class ChaosTransport implements Transport {
       }
     }
     this.late = this.late.filter((copy) => copy.after > 0);
+    // Only now, so that it does not come together with its own frame.
+    if (random.chance(plan.lateDuplicate)) {
+      this.stats.duplicated += 1;
+      this.late.push({ channel, frame, after: random.int(1, 6), expiresMs: this.clock.now() + LATE_COPY_LIFE_MS });
+    }
 
     const held = this.held.get(channel) ?? [];
     held.push(...parts);

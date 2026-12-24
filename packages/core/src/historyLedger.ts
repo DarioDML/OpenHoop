@@ -12,19 +12,18 @@ export function isHistoryRecord(packet: Packet): packet is HistoryRecord {
   return packet.kind === 'record' && packet.packetType === 47;
 }
 
-const KINDS = 2 ** 8;
-const TIMES = 2 ** 13;
+export type RecordKey = `${number}:${number}:${number}`;
 
 /**
  * Tells records apart. The layout is part of it because each kind of record may have a numbering of its own, and the time
- * because a band that lost power may count from the start again.
+ * because a band that lost power may count from the start again. All of it together does not fit in a number.
  */
-export function recordKey({ recordIndex, unixS, layout }: HistoryRecord): number {
-  return (recordIndex * TIMES + (unixS % TIMES)) * KINDS + layout;
+export function recordKey({ recordIndex, unixS, layout }: HistoryRecord): RecordKey {
+  return `${recordIndex}:${unixS}:${layout}`;
 }
 
-function indexOf(key: number): number {
-  return Math.floor(key / (TIMES * KINDS));
+function indexOf(key: RecordKey): number {
+  return Number.parseInt(key, 10);
 }
 
 /**
@@ -53,11 +52,11 @@ const REMEMBERED_RECORDS = 2_000;
  * copy lacks it unnoticed.
  */
 export class HistoryLedger {
-  private readonly unstored = new Map<number, HistoryFrame & { request: number }>();
+  private readonly unstored = new Map<RecordKey, HistoryFrame & { request: number }>();
   /** The keys of `unstored` as the band sent them, also when a later copy fills a gap of an earlier one. */
-  private order: number[] = [];
-  private newest: number | null = null;
-  private readonly stored = new Set<number>();
+  private order: RecordKey[] = [];
+  private newest: RecordKey | null = null;
+  private readonly stored = new Set<RecordKey>();
   private readonly acknowledged = new Set<string>();
   private requests = 0;
   private heard = false;
@@ -146,7 +145,7 @@ export class HistoryLedger {
   }
 
   /** Whether a copy with these records, after a number that were stored ahead, holds all that is not stored yet, and maybe more. */
-  isCoveredBy(keys: readonly number[], storedAhead = 0): boolean {
+  isCoveredBy(keys: readonly RecordKey[], storedAhead = 0): boolean {
     if (this.overflowed || this.unstored.size > keys.length || storedAhead + keys.length < this.ahead) return false;
     const covered = new Set(keys);
     return this.order.every((key) => covered.has(key));
@@ -157,7 +156,7 @@ export class HistoryLedger {
    * those records again. They are the ones numbered below the newest erased record, or that fill the numbers from there to
    * the first record of this copy.
    */
-  straysBefore(keys: readonly number[]): HistoryFrame[] {
+  straysBefore(keys: readonly RecordKey[]): HistoryFrame[] {
     const { erasedTo } = this;
     const first = keys.reduce((least, key) => Math.min(least, indexOf(key)), Number.POSITIVE_INFINITY);
     if (keys.length === 0 || erasedTo === null || first <= erasedTo) return [];
@@ -169,7 +168,7 @@ export class HistoryLedger {
   }
 
   /** These records are in the store, or were given up. */
-  settle(keys: readonly number[]): void {
+  settle(keys: readonly RecordKey[]): void {
     if (keys.length > 0) this.storedTo = keys.reduce((most, key) => Math.max(most, indexOf(key)), 0);
     for (const key of keys) {
       this.unstored.delete(key);
@@ -183,7 +182,7 @@ export class HistoryLedger {
     }
   }
 
-  private add(key: number, frame: HistoryFrame & { request: number }): boolean {
+  private add(key: RecordKey, frame: HistoryFrame & { request: number }): boolean {
     if (this.overflowed) return false;
     if (this.unstored.size >= MAX_UNSTORED_RECORDS) {
       this.overflowed = true;
