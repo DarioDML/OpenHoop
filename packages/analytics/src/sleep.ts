@@ -86,7 +86,7 @@ export function sleepPeriods(samples: Sample[]): SleepPeriod[] {
     const start = spanPair[0];
     const end = spanPair[1];
     if (end - start + 1 < SLEEP_MIN_DURATION_S) continue;
-    while (k < n && itemAt(rows, k).t < start) k++;
+    while (k < n && (rows[k]?.t ?? Infinity) < start) k++;
     const span = summarize(rows, k, start, end);
     k = span.next;
     if (reportsSkinTemp && span.warmSeconds < SLEEP_MIN_SKIN_TEMP_SHARE * span.seconds) continue;
@@ -149,7 +149,9 @@ export function restlessThreshold(rows: readonly Sample[], from: number, to: num
   const buf = new Float64Array(len);
   let count = 0;
   for (let i = from; i < to; i++) {
-    const m = itemAt(rows, i).motionG;
+    const row = rows[i];
+    if (row === undefined) throw noItem(i, rows.length);
+    const m = row.motionG;
     if (m !== null && Number.isFinite(m) && m >= 0) buf[count++] = m;
   }
   if (count === 0) return Infinity;

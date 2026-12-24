@@ -149,10 +149,11 @@ function addLogProbabilitiesCompiled(net: CompiledNet, input: Float64Array, hidd
   const { inLen, hiddenLen, hiddenW, hiddenBias, outputW, outputBias } = net;
   const unit = STAGE_MODEL.weightUnit;
   hiddenLayer(hiddenW, hiddenBias, input, inLen, hiddenLen, unit, hidden);
-  let l0 = itemAt(outputBias, 0);
-  let l1 = itemAt(outputBias, 1);
-  let l2 = itemAt(outputBias, 2);
-  let l3 = itemAt(outputBias, 3);
+  let l0 = outputBias[0];
+  let l1 = outputBias[1];
+  let l2 = outputBias[2];
+  let l3 = outputBias[3];
+  if (l0 === undefined || l1 === undefined || l2 === undefined || l3 === undefined) throw noItem(3, outputBias.length);
   const o2 = hiddenLen + hiddenLen;
   const o3 = o2 + hiddenLen;
   for (let i = 0; i < hiddenLen; i++) {
@@ -176,10 +177,15 @@ function addLogProbabilitiesCompiled(net: CompiledNet, input: Float64Array, hidd
   if (l3 > top) top = l3;
   const sum = Math.exp(l0 - top) + Math.exp(l1 - top) + Math.exp(l2 - top) + Math.exp(l3 - top);
   const logSum = Math.log(sum);
-  total[0] = itemAt(total, 0) + l0 - top - logSum;
-  total[1] = itemAt(total, 1) + l1 - top - logSum;
-  total[2] = itemAt(total, 2) + l2 - top - logSum;
-  total[3] = itemAt(total, 3) + l3 - top - logSum;
+  const t0 = total[0];
+  const t1 = total[1];
+  const t2 = total[2];
+  const t3 = total[3];
+  if (t0 === undefined || t1 === undefined || t2 === undefined || t3 === undefined) throw noItem(3, total.length);
+  total[0] = t0 + l0 - top - logSum;
+  total[1] = t1 + l1 - top - logSum;
+  total[2] = t2 + l2 - top - logSum;
+  total[3] = t3 + l3 - top - logSum;
 }
 
 function emissions(model: StageNetwork, features: StageFeatures): number[][] {
@@ -200,7 +206,8 @@ function emissions(model: StageNetwork, features: StageFeatures): number[][] {
       out[k] = [1, 1, 1, 1];
       continue;
     }
-    const row = itemAt(rows, k);
+    const row = rows[k];
+    if (row === undefined) throw noItem(k, rows.length);
     for (let f = 0; f < count; f++) {
       const x = row[f];
       const m = mean[f];
@@ -215,11 +222,25 @@ function emissions(model: StageNetwork, features: StageFeatures): number[][] {
     total[1] = 0;
     total[2] = 0;
     total[3] = 0;
-    for (let n = 0; n < netCount; n++) addLogProbabilitiesCompiled(itemAt(nets, n), input, hidden, total);
-    const e0 = temper * (itemAt(total, 0) / netCount - itemAt(priorAdjust, 0));
-    const e1 = temper * (itemAt(total, 1) / netCount - itemAt(priorAdjust, 1));
-    const e2 = temper * (itemAt(total, 2) / netCount - itemAt(priorAdjust, 2));
-    const e3 = temper * (itemAt(total, 3) / netCount - itemAt(priorAdjust, 3));
+    for (let n = 0; n < netCount; n++) {
+      const net = nets[n];
+      if (net === undefined) throw noItem(n, netCount);
+      addLogProbabilitiesCompiled(net, input, hidden, total);
+    }
+    const t0 = total[0];
+    const t1 = total[1];
+    const t2 = total[2];
+    const t3 = total[3];
+    if (t0 === undefined || t1 === undefined || t2 === undefined || t3 === undefined) throw noItem(3, total.length);
+    const p0 = priorAdjust[0];
+    const p1 = priorAdjust[1];
+    const p2 = priorAdjust[2];
+    const p3 = priorAdjust[3];
+    if (p0 === undefined || p1 === undefined || p2 === undefined || p3 === undefined) throw noItem(3, priorAdjust.length);
+    const e0 = temper * (t0 / netCount - p0);
+    const e1 = temper * (t1 / netCount - p1);
+    const e2 = temper * (t2 / netCount - p2);
+    const e3 = temper * (t3 / netCount - p3);
     let top = e0 > e1 ? e0 : e1;
     if (e2 > top) top = e2;
     if (e3 > top) top = e3;
@@ -255,7 +276,8 @@ export function forward(emissions: readonly number[][], hmm: StageHmm = STAGE_MO
   alpha[0] = [a0, a1, a2, a3];
 
   for (let k = 1; k < n; k++) {
-    const em = itemAt(emissions, k);
+    const em = emissions[k];
+    if (em === undefined) throw noItem(k, n);
     const p0 = a0 * t00 + a1 * t10 + a2 * t20 + a3 * t30;
     const p1 = a0 * t01 + a1 * t11 + a2 * t21 + a3 * t31;
     const p2 = a0 * t02 + a1 * t12 + a2 * t22 + a3 * t32;
@@ -300,7 +322,8 @@ export function forwardBackward(emissions: readonly number[][], hmm: StageHmm = 
     out[n - 1] = [g0 / s, g1 / s, g2 / s, g3 / s];
   }
   for (let k = n - 2; k >= 0; k--) {
-    const next = itemAt(emissions, k + 1);
+    const next = emissions[k + 1];
+    if (next === undefined) throw noItem(k + 1, n);
     const nx0 = next[0] ?? 1;
     const nx1 = next[1] ?? 1;
     const nx2 = next[2] ?? 1;
@@ -314,11 +337,17 @@ export function forwardBackward(emissions: readonly number[][], hmm: StageHmm = 
     b1 = nb1 / bs;
     b2 = nb2 / bs;
     b3 = nb3 / bs;
-    const a = itemAt(alpha, k);
-    const g0 = itemAt(a, 0) * b0;
-    const g1 = itemAt(a, 1) * b1;
-    const g2 = itemAt(a, 2) * b2;
-    const g3 = itemAt(a, 3) * b3;
+    const a = alpha[k];
+    if (a === undefined) throw noItem(k, n);
+    const a0 = a[0];
+    const a1 = a[1];
+    const a2 = a[2];
+    const a3 = a[3];
+    if (a0 === undefined || a1 === undefined || a2 === undefined || a3 === undefined) throw noItem(3, a.length);
+    const g0 = a0 * b0;
+    const g1 = a1 * b1;
+    const g2 = a2 * b2;
+    const g3 = a3 * b3;
     const s = g0 + g1 + g2 + g3;
     out[k] = [g0 / s, g1 / s, g2 / s, g3 / s];
   }

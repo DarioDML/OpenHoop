@@ -1,4 +1,4 @@
-import { itemAt, noItem } from './guards';
+import { noItem } from './guards';
 import { sortedUnique } from './series';
 import type { Sample } from './types';
 import { zoneIndex } from './zones';
@@ -29,14 +29,20 @@ function rangeFloat(sums: Float64Array, from: number, to: number): number {
   const maxIdx = sums.length - 1;
   const a = from < 0 ? 0 : from > maxIdx ? maxIdx : from;
   const b = to < 0 ? 0 : to > maxIdx ? maxIdx : to;
-  return b > a ? itemAt(sums, b) - itemAt(sums, a) : 0;
+  const high = sums[b];
+  const low = sums[a];
+  if (high === undefined || low === undefined) throw noItem(b, sums.length);
+  return b > a ? high - low : 0;
 }
 
 function rangeInt(sums: Int32Array, from: number, to: number): number {
   const maxIdx = sums.length - 1;
   const a = from < 0 ? 0 : from > maxIdx ? maxIdx : from;
   const b = to < 0 ? 0 : to > maxIdx ? maxIdx : to;
-  return b > a ? itemAt(sums, b) - itemAt(sums, a) : 0;
+  const high = sums[b];
+  const low = sums[a];
+  if (high === undefined || low === undefined) throw noItem(b, sums.length);
+  return b > a ? high - low : 0;
 }
 
 interface Grid {
@@ -152,8 +158,14 @@ function stillFlags(g: Grid): Uint8Array {
     if (stepsTo === undefined || stepsFrom === undefined || movedTo === undefined || movedFrom === undefined) throw noItem(end, steps.length);
     if (stepsTo - stepsFrom < STILL_NEED) continue;
     const motionCount = movedTo - movedFrom;
-    if (motionCount < STILL_NEED || itemAt(changes, end) - itemAt(changes, i) > 0) continue;
-    if ((itemAt(motion, end) - itemAt(motion, i)) / motionCount <= HRR_STILL_MOTION_G) flags[i] = 1;
+    if (motionCount < STILL_NEED) continue;
+    const changesTo = changes[end];
+    const changesFrom = changes[i];
+    const motionTo = motion[end];
+    const motionFrom = motion[i];
+    if (changesTo === undefined || changesFrom === undefined || motionTo === undefined || motionFrom === undefined) throw noItem(end, changes.length);
+    if (changesTo - changesFrom > 0) continue;
+    if ((motionTo - motionFrom) / motionCount <= HRR_STILL_MOTION_G) flags[i] = 1;
   }
   return flags;
 }

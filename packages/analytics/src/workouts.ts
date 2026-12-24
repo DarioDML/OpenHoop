@@ -1,4 +1,4 @@
-import { itemAt } from './guards';
+import { itemAt, noItem } from './guards';
 import { CADENCE_BRISK_SPM, minuteCadence } from './cadence';
 import { measuredNothing, median as seriesMedian, sortedUnique } from './series';
 import type { Sample } from './types';
@@ -87,7 +87,9 @@ function lowerBound(rows: readonly Sample[], t: number): number {
   let hi = rows.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (itemAt(rows, mid).t < t) lo = mid + 1;
+    const row = rows[mid];
+    if (row === undefined) throw noItem(mid, rows.length);
+    if (row.t < t) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -99,7 +101,8 @@ function heartRateRuns(rows: readonly Sample[], rest: number, max: number, sleep
   const hasSleep = sleepSpans.length > 0;
   let broken = false;
   for (let i = 0; i < rows.length; i++) {
-    const s = itemAt(rows, i);
+    const s = rows[i];
+    if (s === undefined) throw noItem(i, rows.length);
     if (hasSleep && inSleep(s.t, sleepSpans)) {
       broken = true;
       continue;
@@ -175,7 +178,9 @@ function median(values: readonly number[]): number | null {
 function motionOf(rows: readonly Sample[]): number[] {
   const out: number[] = [];
   for (let i = 0; i < rows.length; i++) {
-    const m = itemAt(rows, i).motionG;
+    const row = rows[i];
+    if (row === undefined) throw noItem(i, rows.length);
+    const m = row.motionG;
     if (m !== null && Number.isFinite(m)) out.push(m);
   }
   return out;
@@ -186,7 +191,8 @@ function awakeMotionMedian(rows: readonly Sample[], sleepSpans: readonly Span[])
   const out = new Float64Array(rows.length);
   let count = 0;
   for (let i = 0; i < rows.length; i++) {
-    const s = itemAt(rows, i);
+    const s = rows[i];
+    if (s === undefined) throw noItem(i, rows.length);
     const m = s.motionG;
     if (m === null || !Number.isFinite(m)) continue;
     if (hasSleep && inSleep(s.t, sleepSpans)) continue;
@@ -201,7 +207,8 @@ function awakeMotionMedian(rows: readonly Sample[], sleepSpans: readonly Span[])
 
 function inSleep(t: number, sleepSpans: readonly Span[]): boolean {
   for (let i = 0; i < sleepSpans.length; i++) {
-    const s = itemAt(sleepSpans, i);
+    const s = sleepSpans[i];
+    if (s === undefined) throw noItem(i, sleepSpans.length);
     if (t >= s.start && t <= s.end) return true;
   }
   return false;

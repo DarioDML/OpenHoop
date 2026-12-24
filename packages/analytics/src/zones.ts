@@ -1,4 +1,4 @@
-import { itemAt } from './guards';
+import { noItem } from './guards';
 
 export type ZoneSeconds = [number, number, number, number, number, number];
 
@@ -67,7 +67,9 @@ export function zoneSeconds(hr: (number | null)[], rest: number, max: number, fl
       } else {
         idx = zoneIndex(h, rest, max, floors);
       }
-      z[idx] = itemAt(z, idx) + 1;
+      const seconds = z[idx];
+      if (seconds === undefined) throw noItem(idx, z.length);
+      z[idx] = seconds + 1;
     }
     return z;
   }
@@ -90,7 +92,9 @@ export function zoneSeconds(hr: (number | null)[], rest: number, max: number, fl
         }
       }
     }
-    z[idx] = itemAt(z, idx) + 1;
+    const seconds = z[idx];
+    if (seconds === undefined) throw noItem(idx, z.length);
+    z[idx] = seconds + 1;
   }
   return z;
 }

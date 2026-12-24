@@ -1,5 +1,8 @@
 import { int18ArrayUnchecked } from './uncheckedReads';
 
+// Bound here for the same reason as in records.ts.
+const i18Array = int18ArrayUnchecked;
+
 export function toHex(b: Uint8Array): string {
   let out = '';
   for (const v of b) out += v.toString(16).padStart(2, '0');
@@ -195,7 +198,7 @@ export class ByteReader {
   /** Signed 18-bit samples, each in the low bits of three big-endian bytes. */
   i18Array(o: number, count: number): number[] {
     this.requireArray(o, count, 3);
-    return int18ArrayUnchecked(this.raw, o, count);
+    return i18Array(this.raw, o, count);
   }
 
   i32Array(o: number, count: number): number[] {

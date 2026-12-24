@@ -1,4 +1,4 @@
-import { itemAt } from './guards';
+import { itemAt, noItem } from './guards';
 import type { Night, Reason, Sample } from './types';
 
 export function sortedUnique(samples: readonly Sample[]): readonly Sample[] {
@@ -82,7 +82,11 @@ export function median(sortedOrNot: readonly number[]): number | null {
   if (k === 0) return null;
   if (k === 1) return sortedOrNot[0] ?? null;
   const v = new Float64Array(k);
-  for (let i = 0; i < k; i++) v[i] = itemAt(sortedOrNot, i);
+  for (let i = 0; i < k; i++) {
+    const x = sortedOrNot[i];
+    if (x === undefined) throw noItem(i, k);
+    v[i] = x;
+  }
   v.sort();
   const mid = k >> 1;
   const hi = itemAt(v, mid);

@@ -1,4 +1,4 @@
-import { itemAt } from './guards';
+import { itemAt, noItem } from './guards';
 import { BEAT_TIMING_TILE_S, noisyBeatTiming } from './beatTiming';
 import { RR_MAX_MS, RR_MAX_STEP_MS, RR_MIN_MS, cleanRrRelative, rmssdAccepted, stepRejectedShare } from './rr';
 import { isValidHr, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
@@ -61,7 +61,8 @@ function windowRmssdRange(rr: readonly number[], from: number, to: number, meanH
   let sum = 0;
   let prev = Number.NaN;
   for (let i = from; i < to; i++) {
-    const x = itemAt(rr, i);
+    const x = rr[i];
+    if (x === undefined) throw noItem(i, rr.length);
     if (afterGap.has(i)) prev = Number.NaN;
     if (!(x >= RR_MIN_MS && x <= RR_MAX_MS)) continue;
     if (Number.isNaN(prev)) {
@@ -132,24 +133,36 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
     const firstBeat = new Int32Array(n + 1);
     const rrFlat: number[] = [];
     const afterGap = new Set<number>();
+    let validSeconds = 0;
+    let hrTotal = 0;
+    let lastT = Infinity;
     for (let i = 0; i < n; i++) {
-      const s = itemAt(slice, i);
+      const s = slice[i];
+      if (s === undefined) throw noItem(i, n);
       const hr = s.hr;
-      const valid = isValidHr(hr);
-      hrCount[i + 1] = itemAt(hrCount, i) + (valid ? 1 : 0);
-      hrSum[i + 1] = itemAt(hrSum, i) + (valid ? hr : 0);
+      if (isValidHr(hr)) {
+        validSeconds++;
+        hrTotal += hr;
+      }
+      hrCount[i + 1] = validSeconds;
+      hrSum[i + 1] = hrTotal;
       const srr = s.rr;
-      if (i > 0 && s.t - itemAt(slice, i - 1).t > 1) afterGap.add(rrFlat.length);
-      for (let j = 0; j < srr.length; j++) rrFlat.push(itemAt(srr, j));
+      if (s.t - lastT > 1) afterGap.add(rrFlat.length);
+      lastT = s.t;
+      for (let j = 0; j < srr.length; j++) {
+        const x = srr[j];
+        if (x === undefined) throw noItem(j, srr.length);
+        rrFlat.push(x);
+      }
       firstBeat[i + 1] = rrFlat.length;
     }
     let lo = 0;
     let hi = 0;
     for (let start = period.onset; start + HRV_WINDOW_S <= period.offset + 1; start += HRV_STEP_S) {
       const end = start + HRV_WINDOW_S;
-      while (lo < n && itemAt(slice, lo).t < start) lo++;
+      while (lo < n && (slice[lo]?.t ?? Infinity) < start) lo++;
       if (hi < lo) hi = lo;
-      while (hi < n && itemAt(slice, hi).t < end) hi++;
+      while (hi < n && (slice[hi]?.t ?? Infinity) < end) hi++;
       const count = itemAt(hrCount, hi) - itemAt(hrCount, lo);
       if (count === 0) continue;
       const meanHr = (itemAt(hrSum, hi) - itemAt(hrSum, lo)) / count;

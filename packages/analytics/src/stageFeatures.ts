@@ -65,18 +65,22 @@ export function epochSeries(rows: readonly Sample[], start: number, epochs: numb
   const spread = new Float64Array(epochs);
   const motion = new Float64Array(epochs);
   for (let k = 0; k < epochs; k++) {
-    const hn = itemAt(hrN, k);
+    const hn = hrN[k];
+    const sum = hrSum[k];
+    const square = hrSquare[k];
+    const mn = motN[k];
+    const moved = motSum[k];
+    if (hn === undefined || sum === undefined || square === undefined || mn === undefined || moved === undefined) throw noItem(k, epochs);
     if (hn >= STAGE_MIN_VALID_S) {
-      const m = itemAt(hrSum, k) / hn;
+      const m = sum / hn;
       hr[k] = m;
-      const v = itemAt(hrSquare, k) / hn - m * m;
+      const v = square / hn - m * m;
       spread[k] = Math.sqrt(v > 0 ? v : 0);
     } else {
       hr[k] = Number.NaN;
       spread[k] = Number.NaN;
     }
-    const mn = itemAt(motN, k);
-    motion[k] = mn >= STAGE_MIN_VALID_S ? itemAt(motSum, k) / mn : Number.NaN;
+    motion[k] = mn >= STAGE_MIN_VALID_S ? moved / mn : Number.NaN;
   }
   return { hr, spread, motion };
 }
@@ -172,14 +176,18 @@ export function stageFeatures(
   const hr = series.hr;
   const motion = series.motion;
   for (let k = 0; k < epochs; k++) {
-    const row = new Float64Array(nFeat);
-    for (let j = 0; j < nFeat; j++) {
-      const v = ordered[j]?.[k];
-      if (v === undefined) throw noItem(k, epochs);
+    out[k] = new Float64Array(nFeat);
+    scored[k] = Number.isFinite(hr[k]) && Number.isFinite(motion[k]);
+  }
+  for (let j = 0; j < nFeat; j++) {
+    const column = ordered[j];
+    if (column === undefined) throw noItem(j, nFeat);
+    for (let k = 0; k < epochs; k++) {
+      const v = column[k];
+      const row = out[k];
+      if (v === undefined || row === undefined) throw noItem(k, epochs);
       row[j] = v;
     }
-    out[k] = row;
-    scored[k] = Number.isFinite(itemAt(hr, k)) && Number.isFinite(itemAt(motion, k));
   }
   return { rows: out, scored };
 }

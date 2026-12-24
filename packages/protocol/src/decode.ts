@@ -12,6 +12,9 @@ import type { FieldIndex } from './schema';
 import { lengthOf, offsetOf, readValue, schema, spec } from './schema';
 import { uint16Unchecked } from './uncheckedReads';
 
+// Bound here for the same reason as in records.ts.
+const u16 = uint16Unchecked;
+
 export const HELLO_LOCK_BIT = 0x40;
 export const HELLO_LOCK_UNINIT_BIT = 0x80;
 
@@ -374,7 +377,7 @@ function decodeDataRecordDirect(raw: Uint8Array, packetType: 43 | 47): Packet {
   if (s0 === undefined || s1 === undefined || s2 === undefined || s3 === undefined) return unknownPacket(packetType);
   const recordIndex = (i0 | (i1 << 8) | (i2 << 16) | (i3 << 24)) >>> 0;
   const unixS = (s0 | (s1 << 8) | (s2 << 16) | (s3 << 24)) >>> 0;
-  const subsec = bodyEnd >= REC_SUBSEC_END ? uint16Unchecked(raw, REC_SUBSEC_OFF) : 0;
+  const subsec = bodyEnd >= REC_SUBSEC_END ? u16(raw, REC_SUBSEC_OFF) : 0;
   return {
     kind: 'record',
     packetType,

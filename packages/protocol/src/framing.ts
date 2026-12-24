@@ -2,11 +2,11 @@ import { uint16At } from './bytes';
 import { crc16ModbusRange, crc32Range } from './crc';
 import { uint16Unchecked, uint32Unchecked } from './uncheckedReads';
 
-export { crc16Modbus, crc32 } from './crc';
-
-// Bound here for the same reason as in records.ts; used only once a frame's whole length is known to be there.
+// Bound here for the same reason as in records.ts; the unchecked reads are used only once a frame's whole length is known to be there.
 const u16 = uint16Unchecked;
 const u32 = uint32Unchecked;
+const crc16 = crc16ModbusRange;
+const crc32 = crc32Range;
 
 const SOF = 0xaa;
 const FORMAT1 = 0x01;
@@ -27,8 +27,8 @@ function isValidFrameRange(raw: Uint8Array, offset: number, length: number): boo
   const declared = u16(raw, offset + 2);
   if (declared + 8 !== length) return false;
   if ((declared - 4) % 4 !== 0) return false;
-  if (crc16ModbusRange(raw, offset, offset + 6) !== u16(raw, offset + 6)) return false;
-  return crc32Range(raw, offset + BODY_OFFSET, offset + length - 4) === u32(raw, offset + length - 4);
+  if (crc16(raw, offset, offset + 6) !== u16(raw, offset + 6)) return false;
+  return crc32(raw, offset + BODY_OFFSET, offset + length - 4) === u32(raw, offset + length - 4);
 }
 
 export function validateFrame(raw: Uint8Array): void {
@@ -39,8 +39,8 @@ export function validateFrame(raw: Uint8Array): void {
     throw new FrameError(`length mismatch: declared ${declared}, got ${raw.length - 8}`);
   }
   if ((declared - 4) % 4 !== 0) throw new FrameError('body not 4-aligned');
-  if (crc16ModbusRange(raw, 0, 6) !== u16(raw, 6)) throw new FrameError('header CRC16 mismatch');
-  if (crc32Range(raw, BODY_OFFSET, raw.length - 4) !== u32(raw, raw.length - 4)) {
+  if (crc16(raw, 0, 6) !== u16(raw, 6)) throw new FrameError('header CRC16 mismatch');
+  if (crc32(raw, BODY_OFFSET, raw.length - 4) !== u32(raw, raw.length - 4)) {
     throw new FrameError('body CRC32 mismatch');
   }
 }

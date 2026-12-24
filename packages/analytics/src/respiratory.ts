@@ -1,4 +1,4 @@
-import { itemAt, noItem } from './guards';
+import { noItem } from './guards';
 import { RR_MAX_STEP_MS, cleanRrRelative, inRrRange } from './rr';
 import { dftPowers } from './spectrum';
 import { beatRuns, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
@@ -264,7 +264,8 @@ export function respiratoryWindowsV2(
   const values: number[] = [];
   let acc = 0;
   for (let k = 0; k < rrMs.length; k++) {
-    const x = itemAt(rrMs, k);
+    const x = rrMs[k];
+    if (x === undefined) throw noItem(k, rrMs.length);
     acc += options.gaps?.get(k) ?? 0;
     if (Number.isFinite(x) && x > 0) acc += x / 1000;
     if (accepted[k] === true) {

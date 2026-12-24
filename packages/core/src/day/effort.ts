@@ -114,7 +114,9 @@ function sampleZoneSeconds(samples: readonly Sample[], rest: number, max: number
           }
         }
       }
-      z[idx] = itemAt(z, idx) + 1;
+      const seconds = z[idx];
+      if (seconds === undefined) throw new RangeError(`no zone ${idx}`);
+      z[idx] = seconds + 1;
     }
     return z;
   }
@@ -137,7 +139,9 @@ function sampleZoneSeconds(samples: readonly Sample[], rest: number, max: number
         }
       }
     }
-    z[idx] = itemAt(z, idx) + 1;
+    const seconds = z[idx];
+    if (seconds === undefined) throw new RangeError(`no zone ${idx}`);
+    z[idx] = seconds + 1;
   }
   return z;
 }

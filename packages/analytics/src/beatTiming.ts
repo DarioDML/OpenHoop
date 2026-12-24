@@ -156,12 +156,23 @@ const SEG_X = new Float64Array(N);
 
 function addSegment(run: readonly number[], from: number, power: Float64Array): void {
   let mean = 0;
-  for (let i = 0; i < N; i++) mean += itemAt(run, from + i) / N;
+  for (let i = 0; i < N; i++) {
+    const x = run[from + i];
+    if (x === undefined) throw noItem(from + i, run.length);
+    mean += x / N;
+  }
   let slope = 0;
-  for (let i = 0; i < N; i++) slope += (i - CENTRE) * itemAt(run, from + i);
+  for (let i = 0; i < N; i++) {
+    const x = run[from + i];
+    if (x === undefined) throw noItem(from + i, run.length);
+    slope += (i - CENTRE) * x;
+  }
   slope /= SPREAD;
   for (let i = 0; i < N; i++) {
-    SEG_X[i] = itemAt(WINDOW, i) * (itemAt(run, from + i) - mean - slope * (i - CENTRE));
+    const w = WINDOW[i];
+    const x = run[from + i];
+    if (w === undefined || x === undefined) throw noItem(from + i, run.length);
+    SEG_X[i] = w * (x - mean - slope * (i - CENTRE));
   }
   for (let b = 0; b < BIN_COUNT; b++) {
     let re = 0;
@@ -176,7 +187,9 @@ function addSegment(run: readonly number[], from: number, power: Float64Array): 
       im += xv * s;
     }
     const k = FIRST_BIN + b;
-    power[k] = itemAt(power, k) + re * re + im * im;
+    const p = power[k];
+    if (p === undefined) throw noItem(k, power.length);
+    power[k] = p + re * re + im * im;
   }
 }
 

@@ -318,7 +318,11 @@ export function beatMeasures(beats: BeatList, epochs: number, live: boolean): Co
   for (const w of [2, 5]) out.set(`breath_${w}m`, windowMedian(spectrum.breath, w, live));
   for (const w of [2, 5, 10]) {
     const sd = windowSd(spectrum.breath, w, live);
-    for (let k = 0; k < epochs; k++) sd[k] = Math.log(itemAt(sd, k) + BREATH_SD_OFFSET);
+    for (let k = 0; k < epochs; k++) {
+      const v = sd[k];
+      if (v === undefined) throw noItem(k, epochs);
+      sd[k] = Math.log(v + BREATH_SD_OFFSET);
+    }
     out.set(`breath_sd_${w}m`, sd);
   }
   for (const w of [2, 5]) {
@@ -332,18 +336,22 @@ export function beatMeasures(beats: BeatList, epochs: number, live: boolean): Co
     const sdnn = new Float64Array(epochs);
     const rmssd = new Float64Array(epochs);
     for (let k = 0; k < epochs; k++) {
-      const bIn = itemAt(beatsIn, k);
+      const bIn = beatsIn[k];
+      const pIn = pairsIn[k];
+      const sumIn = sumWin[k];
+      const squareIn = sqWin[k];
+      const diffIn = diffWin[k];
+      if (bIn === undefined || pIn === undefined || sumIn === undefined || squareIn === undefined || diffIn === undefined) throw noItem(k, epochs);
       if (bIn >= need) {
-        const m = itemAt(sumWin, k) / bIn;
+        const m = sumIn / bIn;
         mean[k] = m;
-        const v = itemAt(sqWin, k) / bIn - m * m;
+        const v = squareIn / bIn - m * m;
         sdnn[k] = Math.log(Math.sqrt(v > 0 ? v : 0) + 1);
       } else {
         mean[k] = Number.NaN;
         sdnn[k] = Number.NaN;
       }
-      const pIn = itemAt(pairsIn, k);
-      rmssd[k] = pIn >= need ? Math.log(Math.sqrt(itemAt(diffWin, k) / pIn) + 1) : Number.NaN;
+      rmssd[k] = pIn >= need ? Math.log(Math.sqrt(diffIn / pIn) + 1) : Number.NaN;
     }
     out.set(`sdnn_${w}m`, sdnn);
     out.set(`rmssd_${w}m`, rmssd);

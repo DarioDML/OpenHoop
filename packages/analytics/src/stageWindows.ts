@@ -149,15 +149,27 @@ export function windowSd(values: Float64Array, w: number, live: boolean): Float6
   const cCounts = new Float64Array(count + 1);
   const sqSums = new Float64Array(count + 1);
   const sqCounts = new Float64Array(count + 1);
+  let cSum = 0;
+  let cCount = 0;
+  let sqSum = 0;
+  let sqCount = 0;
   for (let k = 0; k < count; k++) {
-    const c = itemAt(values, k) - shift;
-    const okC = Number.isFinite(c);
-    cSums[k + 1] = itemAt(cSums, k) + (okC ? c : 0);
-    cCounts[k + 1] = itemAt(cCounts, k) + (okC ? 1 : 0);
+    const v = values[k];
+    if (v === undefined) throw noItem(k, count);
+    const c = v - shift;
+    if (Number.isFinite(c)) {
+      cSum += c;
+      cCount++;
+    }
+    cSums[k + 1] = cSum;
+    cCounts[k + 1] = cCount;
     const sq = c * c;
-    const okSq = Number.isFinite(sq);
-    sqSums[k + 1] = itemAt(sqSums, k) + (okSq ? sq : 0);
-    sqCounts[k + 1] = itemAt(sqCounts, k) + (okSq ? 1 : 0);
+    if (Number.isFinite(sq)) {
+      sqSum += sq;
+      sqCount++;
+    }
+    sqSums[k + 1] = sqSum;
+    sqCounts[k + 1] = sqCount;
   }
   const out = new Float64Array(count);
   const leftSpan = live ? 2 * w : w;
@@ -166,10 +178,20 @@ export function windowSd(values: Float64Array, w: number, live: boolean): Float6
     const low = k > leftSpan ? k - leftSpan : 0;
     const hiRaw = k + rightSpan;
     const high = (hiRaw < count - 1 ? hiRaw : count - 1) + 1;
-    const cn = itemAt(cCounts, high) - itemAt(cCounts, low);
-    const sn = itemAt(sqCounts, high) - itemAt(sqCounts, low);
-    const mean = cn > 0 ? (itemAt(cSums, high) - itemAt(cSums, low)) / cn : Number.NaN;
-    const square = sn > 0 ? (itemAt(sqSums, high) - itemAt(sqSums, low)) / sn : Number.NaN;
+    const cCountHigh = cCounts[high];
+    const cCountLow = cCounts[low];
+    const cSumHigh = cSums[high];
+    const cSumLow = cSums[low];
+    const sqCountHigh = sqCounts[high];
+    const sqCountLow = sqCounts[low];
+    const sqSumHigh = sqSums[high];
+    const sqSumLow = sqSums[low];
+    if (cCountHigh === undefined || cCountLow === undefined || cSumHigh === undefined || cSumLow === undefined) throw noItem(high, count + 1);
+    if (sqCountHigh === undefined || sqCountLow === undefined || sqSumHigh === undefined || sqSumLow === undefined) throw noItem(high, count + 1);
+    const cn = cCountHigh - cCountLow;
+    const sn = sqCountHigh - sqCountLow;
+    const mean = cn > 0 ? (cSumHigh - cSumLow) / cn : Number.NaN;
+    const square = sn > 0 ? (sqSumHigh - sqSumLow) / sn : Number.NaN;
     const variance = square - mean * mean;
     out[k] = variance < VARIANCE_FLOOR ? 0 : Math.sqrt(variance);
   }
@@ -191,15 +213,25 @@ export function windowMax(values: Float64Array, w: number, live: boolean): Float
     const hiRaw = k + rightSpan;
     const high = (hiRaw < count - 1 ? hiRaw : count - 1) + 1;
     while (added < high) {
-      const v = itemAt(values, added);
+      const v = values[added];
+      if (v === undefined) throw noItem(added, count);
       if (Number.isFinite(v)) {
-        while (tail > head && itemAt(values, itemAt(dq, tail - 1)) <= v) tail--;
+        while (tail > head) {
+          const last = values[dq[tail - 1] ?? count];
+          if (last === undefined) throw noItem(tail - 1, tail);
+          if (!(last <= v)) break;
+          tail--;
+        }
         dq[tail++] = added;
       }
       added++;
     }
-    while (head < tail && itemAt(dq, head) < low) head++;
-    if (head < tail) out[k] = itemAt(values, itemAt(dq, head));
+    while (head < tail && (dq[head] ?? low) < low) head++;
+    if (head < tail) {
+      const v = values[dq[head] ?? count];
+      if (v === undefined) throw noItem(head, tail);
+      out[k] = v;
+    }
   }
   return out;
 }
@@ -219,16 +251,23 @@ export function windowMin(values: Float64Array, w: number, live: boolean): Float
     const hiRaw = k + rightSpan;
     const high = (hiRaw < count - 1 ? hiRaw : count - 1) + 1;
     while (added < high) {
-      const v = itemAt(values, added);
+      const v = values[added];
+      if (v === undefined) throw noItem(added, count);
       if (Number.isFinite(v)) {
-        while (tail > head && itemAt(values, itemAt(dq, tail - 1)) >= v) tail--;
+        while (tail > head) {
+          const last = values[dq[tail - 1] ?? count];
+          if (last === undefined) throw noItem(tail - 1, tail);
+          if (!(last >= v)) break;
+          tail--;
+        }
         dq[tail++] = added;
       }
       added++;
     }
-    while (head < tail && itemAt(dq, head) < low) head++;
+    while (head < tail && (dq[head] ?? low) < low) head++;
     if (head < tail) {
-      const v = itemAt(values, itemAt(dq, head));
+      const v = values[dq[head] ?? count];
+      if (v === undefined) throw noItem(head, tail);
       out[k] = v === 0 ? 0 : v;
     }
   }
@@ -254,7 +293,9 @@ export function windowMedian(values: Float64Array, w: number, live: boolean): Fl
     const high = (hiRaw < count - 1 ? hiRaw : count - 1) + 1;
 
     while (curLow < low) {
-      const v = itemAt(values, curLow++);
+      const v = values[curLow];
+      if (v === undefined) throw noItem(curLow, count);
+      curLow++;
       if (Number.isFinite(v)) {
         let lo = 0;
         let hi = len;
@@ -271,7 +312,9 @@ export function windowMedian(values: Float64Array, w: number, live: boolean): Fl
     }
 
     while (curHigh < high) {
-      const v = itemAt(values, curHigh++);
+      const v = values[curHigh];
+      if (v === undefined) throw noItem(curHigh, count);
+      curHigh++;
       if (Number.isFinite(v)) {
         let lo = 0;
         let hi = len;
@@ -290,7 +333,10 @@ export function windowMedian(values: Float64Array, w: number, live: boolean): Fl
 
     if (len > 0) {
       const mid = len >> 1;
-      out[k] = (len & 1) === 1 ? itemAt(buf, mid) : (itemAt(buf, mid - 1) + itemAt(buf, mid)) / 2;
+      const upper = buf[mid];
+      const lower = (len & 1) === 1 ? upper : buf[mid - 1];
+      if (upper === undefined || lower === undefined) throw noItem(mid, len);
+      out[k] = (len & 1) === 1 ? upper : (lower + upper) / 2;
     }
   }
   return out;
@@ -316,21 +362,25 @@ export function ranks(values: Float64Array): Float64Array {
   const rounded = new Float64Array(n);
   let finiteCount = 0;
   for (let k = 0; k < n; k++) {
-    const r = Math.round(itemAt(values, k) * RANK_SCALE) / RANK_SCALE;
+    const v = values[k];
+    if (v === undefined) throw noItem(k, n);
+    const r = Math.round(v * RANK_SCALE) / RANK_SCALE;
     rounded[k] = r;
     if (Number.isFinite(r)) finiteCount++;
   }
   const sorted = new Float64Array(finiteCount);
   let p = 0;
   for (let k = 0; k < n; k++) {
-    const r = itemAt(rounded, k);
+    const r = rounded[k];
+    if (r === undefined) throw noItem(k, n);
     if (Number.isFinite(r)) sorted[p++] = r;
   }
   sorted.sort();
   const out = new Float64Array(n);
   const denom = 2 * finiteCount;
   for (let k = 0; k < n; k++) {
-    const v = itemAt(rounded, k);
+    const v = rounded[k];
+    if (v === undefined) throw noItem(k, n);
     out[k] = Number.isFinite(v) ? (countBelow(sorted, v, false) + countBelow(sorted, v, true)) / denom : Number.NaN;
   }
   return out;

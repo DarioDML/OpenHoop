@@ -4,7 +4,8 @@ import { noItem } from './guards';
  * One rectified hidden layer: `hidden[h] = max(0, unit * (bias[h] + sum(weights[h * inLen + i] * input[i])))`.
  *
  * This is the innermost loop of sleep staging, some 14 million weights a night, so the ranges are checked once here and the
- * reads inside are asserted. Four rows share each pass; every sum still adds its terms in input order.
+ * reads inside are asserted. Four rows share each pass; every sum still adds its terms in input order. One counter gives all
+ * positions: a counter for each row made sleep staging up to 12% slower with a JIT.
  */
 export function hiddenLayer(weights: Float64Array, bias: Float64Array, input: Float64Array, inLen: number, hiddenLen: number, unit: number, hidden: Float64Array): void {
   if (input.length < inLen) throw noItem(inLen - 1, input.length);
@@ -20,12 +21,13 @@ export function hiddenLayer(weights: Float64Array, bias: Float64Array, input: Fl
     let s2 = bias[h + 2] as number;
     let s3 = bias[h + 3] as number;
     const base = h * inLen;
-    for (let i = 0, w0 = base, w1 = base + inLen, w2 = base + in2, w3 = base + in3; i < inLen; i++, w0++, w1++, w2++, w3++) {
-      const x = input[i] as number;
-      s0 += (weights[w0] as number) * x;
-      s1 += (weights[w1] as number) * x;
-      s2 += (weights[w2] as number) * x;
-      s3 += (weights[w3] as number) * x;
+    const rowEnd = base + inLen;
+    for (let w = base; w < rowEnd; w++) {
+      const x = input[w - base] as number;
+      s0 += (weights[w] as number) * x;
+      s1 += (weights[w + inLen] as number) * x;
+      s2 += (weights[w + in2] as number) * x;
+      s3 += (weights[w + in3] as number) * x;
     }
     const v0 = s0 * unit;
     const v1 = s1 * unit;
