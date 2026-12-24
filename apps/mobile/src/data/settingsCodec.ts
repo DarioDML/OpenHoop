@@ -64,13 +64,20 @@ export interface SettingsWriter {
   setSetting(key: string, value: string): Promise<void>;
 }
 
-export async function storeProfile(store: SettingsWriter, before: Profile, patch: Partial<Profile>): Promise<{ profile: Required<Profile>; recompute: boolean }> {
+export async function storeProfile(
+  store: SettingsWriter,
+  before: Profile,
+  patch: Partial<Profile>,
+  beforeRecompute?: () => Promise<void>,
+): Promise<{ profile: Required<Profile>; recompute: boolean }> {
   const profile = mergeProfile(before, patch);
+  const recompute = analyticsChanged(before, profile);
+  if (recompute) await beforeRecompute?.();
   await store.setSetting(SETTING_KEYS.birthYear, serializeOptionalInteger(profile.birthYear));
   await store.setSetting(SETTING_KEYS.maxHeartRate, serializeOptionalInteger(profile.maxHeartRate));
   await store.setSetting(SETTING_KEYS.birthDate, profile.birthDate ?? '');
   await store.setSetting(SETTING_KEYS.restingHeartRate, serializeOptionalInteger(profile.restingHeartRate));
   await store.setSetting(SETTING_KEYS.zoneMode, profile.zoneMode);
   await store.setSetting(SETTING_KEYS.zoneFloors, serializeZoneFloors(profile.zoneFloors));
-  return { profile, recompute: analyticsChanged(before, profile) };
+  return { profile, recompute };
 }
