@@ -31,11 +31,11 @@ On a Mac with Xcode, `npx expo run:ios` does the same for iOS. The app can use t
 | `packages/analytics` | Pure functions from samples to nightly values and scores. |
 | `packages/core` | Transport and storage interfaces, session, lock detection, sync engine, database schema, pipeline, export. |
 | `packages/sim` | A simulated band that speaks the real protocol, with fault injection. |
-| `packages/ble-node` | Bluetooth transport for Node on a laptop. Not tested with a real band yet. |
+| `packages/ble-node` | Bluetooth transport for Node on a laptop. Run against a WHOOP 5.0 on Windows; not tested on macOS or Linux. |
 | `apps/cli` | The laptop workbench: `npm run openhoop`. |
 | `apps/mobile` | The Expo app for Android and iOS. |
 
-Dependencies point one way: `protocol` and `analytics` depend on nothing here, `core` uses both, `sim` and `ble-node` use `core` and `protocol`, and the apps sit on top.
+Dependencies point one way: `protocol` and `analytics` depend on nothing here, `core` uses both, `sim` and `ble-node` use `core` and `protocol`, and the apps sit on top. [Architecture](ARCHITECTURE.md) shows the data flow.
 
 ## Automatic builds
 
@@ -64,7 +64,7 @@ Every APK except a release's is signed with the public debug key: fine for testi
 
 ## How iOS is checked
 
-Nobody on the project has an iPhone, so every iOS claim is checked on a GitHub-hosted Mac:
+iOS is checked on a GitHub-hosted Mac, on simulated iPhones. The app has also been used on one real iPhone ([known limits](features.md#known-limits)), which does not replace these checks:
 
 - Every screen is opened on a large and a small simulated iPhone, light and dark, in English and Dutch, with normal and larger text. The run fails when a screen does not exist, the app crashes or a permission is missing. The screenshots are kept with the run.
 - Flows are tapped through: the demo band, quick actions, sheets, keyboards, notifications, sharing, the swipe back, Apple Health permission and sync, and the self-test, which reads a lab report as text and as a scan.
