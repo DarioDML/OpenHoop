@@ -25,9 +25,9 @@ import {
   startStrengthSession,
   deleteDataBefore,
   exportJsonParts,
-  pruneRawBefore,
   chargeStartsSince,
   storageStats as readStorageStats,
+  startRawPrune,
   wipeAllData,
   type StorageStats,
   deleteCuffReading,
@@ -274,7 +274,7 @@ import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
 import { DAYS_FILE_NAME, ExportCancelledError, exportAll, shareTextFile, type ExportContent, type ExportStepProgress } from './exportData';
 import { buildDaysExport, serializeDaysExport } from '@openhoop/core/days-json';
-import { applyRawRetention, retentionChanged } from './rawRetention';
+import { RawPruneRun, applyRawRetention, retentionChanged } from './rawRetention';
 import { deleteAllRawSessions, rawSessionExports } from './rawSessions';
 import { OPENHOOP_PACKAGE, type HealthConnectApi } from './healthConnectApi';
 import { phoneHealthStore } from './healthStore';
@@ -397,6 +397,7 @@ const MAX_DEMO_BACKLOG_DAYS = 20;
 const DEMO_WIRED_RECORDS = 3_600;
 const PIN_WAIT_ATTEMPTS = 60;
 const PIN_WAIT_MS = 1_000;
+const WIPE_WAIT_MS = 30_000;
 const NO_METRICS: ActivityMetricsRecord = { activeS: 0, load: null, loadReason: 'no-data', zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: null, maxHr: null, hrSeconds: 0, activeMinutes: null };
 const STOP_NOTICES: Readonly<Partial<Record<SyncStop, TranslationKey>>> = {
   clock: 'sync.stop.clock',
@@ -609,6 +610,8 @@ export class AppController {
   private updateChain: Promise<boolean> = Promise.resolve(false);
   private healthConnectChain: Promise<void> = Promise.resolve();
   private healthConnectRun: Promise<void> | null = null;
+  private wipe: { deleting: boolean } | null = null;
+  private readonly rawPruneRun = new RawPruneRun((task) => this.exclusive(task));
   lastTimings: SyncTimings | null = null;
   private appDataCache: AppData | null = null;
 
@@ -739,6 +742,11 @@ export class AppController {
   private requireApp(): AppStore {
     if (this.app === null) throw new AppError('error.storage');
     return this.app;
+  }
+
+  private requireAppForChange(): AppStore {
+    if (this.wipe?.deleting === true) throw new AppError('error.wiping');
+    return this.requireApp();
   }
 
   private exclusive<T>(task: () => Promise<T>): Promise<T> {
@@ -1630,9 +1638,9 @@ export class AppController {
       if (result.stoppedBy === 'complete') this.backlogPages = 0;
       const computeStarted = Date.now();
       await this.recompute(deviceId, previousNewest === null ? null : previousNewest - INCREMENTAL_RECOMPUTE_BACK_S);
+      await this.syncAlarm(conn);
       await this.pruneRaw();
       await this.loadBandReports(deviceId);
-      await this.syncAlarm(conn);
       if (result.signalRange !== null) {
         await this.afterSignalsFor(deviceId, result.signalRange, conn.session.clockOffsetS() ?? 0).catch((error: unknown) => {
           this.fail(error);
@@ -2599,7 +2607,7 @@ export class AppController {
       try {
         const patch = revise(this.snapshot.userData);
         if (patch === null) return true;
-        const { store } = this.requireApp();
+        const { store } = this.requireAppForChange();
         const next = parseUserData(serializeUserData({ ...this.snapshot.userData, ...patch }));
         setNetworkPrefs(strictestPrefs(network, next.network));
         await store.setSetting(USER_DATA_KEY, serializeUserData(next));
@@ -2638,7 +2646,7 @@ export class AppController {
 
   private importBodyEntries(entries: ImportedBodyMeasurement[], withBodyFat: boolean, withLeanMass: boolean): Promise<BodyImportResult> {
     const run = this.userDataChain.then(async () => {
-      const { driver } = this.requireApp();
+      const { driver } = this.requireAppForChange();
       const before = this.snapshot.bodyMeasurements;
       const result = await importBodyMeasurements(driver, entries, nowSeconds(), { bodyFat: withBodyFat, leanMass: withLeanMass });
       if (result.saved > 0) await this.applyBodyChange(before);
@@ -2653,7 +2661,7 @@ export class AppController {
 
   private importCyclePeriods(periods: PeriodInput[]): Promise<number> {
     const run = this.userDataChain.then(async () => {
-      const { driver } = this.requireApp();
+      const { driver } = this.requireAppForChange();
       const current = await loadCycleData(driver);
       const now = nowSeconds();
       let saved = 0;
@@ -2728,7 +2736,7 @@ export class AppController {
   private runBodyChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const before = this.snapshot.bodyMeasurements;
         const done = await task(driver);
         await this.applyBodyChange(before);
@@ -2775,7 +2783,7 @@ export class AppController {
   private runLabChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const done = await task(driver);
         this.patch({ labResults: await listLabResults(driver) });
         return done;
@@ -2791,7 +2799,7 @@ export class AppController {
   importVendorFiles = (files: SourceFile[], rejected: FileReport[], options: { fromDay?: string | null } = {}): Promise<VendorImportResult | null> => {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const parsed = parseVendorSources(files);
         const written = await upsertVendorData(driver, vendorFrom(parsed.data, options.fromDay ?? null), nowSeconds());
         this.patch({ vendorData: await listVendorData(driver), vendorImportedAt: await lastVendorImportS(driver) });
@@ -2840,7 +2848,7 @@ export class AppController {
   removeVendorData = (): Promise<boolean> => {
     const run = this.userDataChain.then(async () => {
       try {
-        await clearVendorData(this.requireApp().driver);
+        await clearVendorData(this.requireAppForChange().driver);
         this.patch({ vendorData: emptyVendorData(), vendorImportedAt: null });
         return true;
       } catch (error) {
@@ -2855,7 +2863,7 @@ export class AppController {
   private runStrength<T>(task: (driver: AppStore['driver']) => Promise<T>, failed: T, changed: (result: T) => boolean = () => true): Promise<T> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const result = await task(driver);
         if (changed(result)) this.patch({ strength: await listStrengthData(driver) });
         return result;
@@ -2871,7 +2879,7 @@ export class AppController {
   private runCycleChange<T>(task: (driver: AppStore['driver']) => Promise<T>, fallback: T): Promise<T> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const result = await task(driver);
         this.patch({ cycle: await loadCycleData(driver) });
         return result;
@@ -2898,7 +2906,7 @@ export class AppController {
   private runCuffChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const done = await task(driver);
         this.patch({ cuffReadings: await listCuffReadings(driver) });
         return done;
@@ -3210,7 +3218,7 @@ export class AppController {
   private runNoteChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const done = await task(driver);
         this.patch({ journalNotes: await listJournalNotes(driver) });
         return done;
@@ -3340,6 +3348,7 @@ export class AppController {
   }
 
   private notificationTask(task: () => Promise<void>): Promise<void> {
+    if (this.wipe !== null) return Promise.resolve();
     const run = this.notificationChain.then(task).catch(() => undefined);
     this.notificationChain = run;
     return run;
@@ -3642,6 +3651,7 @@ export class AppController {
   }
 
   private healthConnectTask<T>(task: () => Promise<T>, fallback: T): Promise<T> {
+    if (this.wipe !== null) return Promise.resolve(fallback);
     const run = this.healthConnectChain.then(task).catch(() => fallback);
     this.healthConnectChain = run.then(() => undefined);
     return run;
@@ -4170,11 +4180,61 @@ export class AppController {
   private async pruneRaw(): Promise<void> {
     const app = this.app;
     if (app === null) return;
+    this.rawPruneRun.stop();
     try {
       if (await sampleFillPending(app.store)) return;
-      await applyRawRetention((deviceId, beforeS) => pruneRawBefore(app.store, deviceId, beforeS), this.deviceRow?.id ?? null, this.snapshot.userData.rawRetentionDays, nowSeconds());
+      await applyRawRetention((deviceId, beforeS) => this.rawPruneRun.start(startRawPrune(app.store, deviceId, beforeS)), this.deviceRow?.id ?? null, this.snapshot.userData.rawRetentionDays, nowSeconds());
     } catch (error) {
       this.fail(error);
+    }
+  }
+
+  // Runs on the exclusive queue. Work on the queues below never waits for that queue, or this would lock up.
+  private async quietOtherQueues(wipe: { deleting: boolean }): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const quiet = async (): Promise<void> => {
+      await this.healthConnectChain;
+      await this.notificationChain;
+      let last: Promise<void>;
+      do {
+        last = this.userDataChain;
+        await last;
+      } while (last !== this.userDataChain);
+      wipe.deleting = true;
+    };
+    const tooLong = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new AppError('error.wipeWaits')), WIPE_WAIT_MS);
+    });
+    try {
+      await Promise.race([quiet(), tooLong]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async deleteEverything(app: AppStore): Promise<void> {
+    const wipe = { deleting: false };
+    this.wipe = wipe;
+    try {
+      await this.quietOtherQueues(wipe);
+      this.rawPruneRun.stop();
+      const conn = this.conn;
+      if (conn !== null && conn.session.isConnected && this.snapshot.alarm.armed !== null) await cancelAlarm(conn.session).catch(() => undefined);
+      await this.dropConnection();
+      await wipeAllData(app.driver);
+      this.undos.clear();
+      await app.driver.exec('VACUUM').catch(() => undefined);
+      this.notificationState = emptyNotificationState();
+      const wiped = wipedState(this.snapshot);
+      setNetworkPrefs(wiped.userData.network);
+      setThemePreference(wiped.userData.theme);
+      this.deviceRow = null;
+      this.demoBand = null;
+      this.signals.clear();
+      this.connection = 'disconnected';
+      this.patch(wiped);
+    } finally {
+      this.wipe = null;
     }
   }
 
@@ -4184,14 +4244,7 @@ export class AppController {
     await this.stopLiveInternal();
     await this.streams.releaseAll();
     try {
-      await this.exclusive(async () => {
-        const conn = this.conn;
-        if (conn !== null && conn.session.isConnected && this.snapshot.alarm.armed !== null) await cancelAlarm(conn.session).catch(() => undefined);
-        await this.dropConnection();
-        await wipeAllData(app.driver);
-        this.undos.clear();
-        await app.driver.exec('VACUUM').catch(() => undefined);
-      });
+      await this.exclusive(() => this.deleteEverything(app));
       deleteAllRawSessions();
       removeAllKept(keptShelf());
       this.patchBackup({ kept: [] });
@@ -4202,15 +4255,6 @@ export class AppController {
     removeLeftoverShares();
     this.smartWake.cancel();
     await this.notifier.cancelAll().catch(() => undefined);
-    this.notificationState = emptyNotificationState();
-    const wiped = wipedState(this.snapshot);
-    setNetworkPrefs(wiped.userData.network);
-    setThemePreference(wiped.userData.theme);
-    this.deviceRow = null;
-    this.demoBand = null;
-    this.signals.clear();
-    this.connection = 'disconnected';
-    this.patch(wiped);
     await this.loadActiveDevice();
     void this.refreshWidgets();
     return true;
