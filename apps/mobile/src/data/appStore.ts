@@ -14,11 +14,11 @@ import { STRAVA_ITEMS } from '@/strava/vault';
 import { STAGING_DATABASE, newestFirst, openNewest, parseUndone, removeNewer, serializeUndone, type DatabaseFolder } from './backup/databaseFiles';
 import { folderOf } from './backup/files';
 import { KEEP_KEY, KEPT_FOLDER, parseKeep, serializeKeep, settleAfterOpen, type KeptShelf } from './backup/keptDatabases';
+import { loadOrCreateDatabaseKey } from './databaseKey';
 import { openExpoDriver, type ExpoDriver } from './expoSqliteDriver';
-import { keyToHex, parseKeyHex } from './keyHex';
+import { keyToHex } from './keyHex';
 
 const KEY_ITEM = 'openhoop.database.key';
-const KEY_BYTES = 32;
 /** A smart wake opens the database while the phone is locked; the key never leaves this phone. */
 const KEY_OPTIONS = { keychainAccessible: AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
 
@@ -31,12 +31,13 @@ export interface AppStore {
   restoreUndone: boolean;
 }
 
-async function loadOrCreateKey(): Promise<Uint8Array> {
-  const existing = parseKeyHex(await getItemAsync(KEY_ITEM, KEY_OPTIONS));
-  if (existing !== null) return existing;
-  const fresh = getRandomBytes(KEY_BYTES);
-  await setItemAsync(KEY_ITEM, keyToHex(fresh), KEY_OPTIONS);
-  return fresh;
+function loadOrCreateKey(): Promise<Uint8Array> {
+  return loadOrCreateDatabaseKey({
+    read: () => getItemAsync(KEY_ITEM, KEY_OPTIONS),
+    write: (hex) => setItemAsync(KEY_ITEM, hex, KEY_OPTIONS),
+    random: getRandomBytes,
+    hasDatabase: () => newestFirst(databaseFolder().names()).length > 0,
+  });
 }
 
 function databaseDirectory(): Directory {
