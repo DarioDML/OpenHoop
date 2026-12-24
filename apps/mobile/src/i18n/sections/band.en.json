@@ -115,6 +115,8 @@
   "bandPage.diag.unknownFramesBody": "Frames in the last sync that OpenHoop could not read",
   "bandPage.diag.missingRecords": "Missing records",
   "bandPage.diag.missingRecordsBody": "Records the band numbered in the last sync that never arrived",
+  "bandPage.diag.skippedParts": "Damaged parts passed over",
+  "bandPage.diag.skippedPartsBody": "Parts of the history that stayed damaged for days, so only their readable records were saved",
   "bandPage.diag.clockOffset": "Band clock offset",
   "bandPage.diag.clockOffsetBody": "How far the band's clock is from the phone's",
   "bandPage.diag.clockOffsetValue": "{seconds} s",

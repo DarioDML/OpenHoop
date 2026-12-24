@@ -196,6 +196,7 @@
   "sync.stop.lockNotReady": "The band did not send any history and says its lock state is not set up yet or timed out, so OpenHoop cannot tell whether it is locked. Nothing was saved and nothing was removed from the band. Sync again in a few minutes.",
   "sync.stop.pending": "The band kept sending only the end of a block of history it still holds, so that block was not saved and is still on the band. Wait a minute and sync again: the band then sends the whole block.",
   "sync.stop.corrupt": "A block of data kept arriving damaged. OpenHoop did not acknowledge that block, so it is still on the band. Everything received before it has been saved. Try again later with the band close to your phone.",
+  "sync.skippedDamaged": "A small part of the history on your band stayed damaged in several syncs over several days. OpenHoop saved what could be read and went on, so newer days come in again. There can be a short gap in that part.",
   "settings.ownerLaterTitle": "Delete older data?",
   "settings.ownerLaterBody": "You are choosing a later date. OpenHoop will delete all readings, events and log lines from before {date} and recompute your days. This cannot be undone. Raw blocks from the band are only kept whole, so a block that spans {date} stays and may still hold some readings from before it. Those no longer count anywhere.",
   "settings.ownerLaterConfirm": "Delete",

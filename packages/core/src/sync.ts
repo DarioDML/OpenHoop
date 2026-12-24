@@ -3,6 +3,7 @@ import type { DataRange, Packet } from '@openhoop/protocol';
 import { MAX_CLOCK_OFFSET_S, UNDATED_BEFORE_S, isBelievable } from './clockDrift';
 import { historyEmptied, loadClockRestart, noteHistoryEmptied, restartedTime, saveClockRestart } from './clockRestart';
 import type { ClockRestart } from './clockRestart';
+import { forgetDamagedPart, noteDamagedPart, noteSkippedHistory } from './damagedHistory';
 import type { HeldChunk } from './lockProbe';
 import { RecordGaps, saveMissingRecords } from './recordGaps';
 import { ChunkBuilder } from './store/chunkCodec';
@@ -394,7 +395,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     await saveMissingRecords(store, deviceId, missing);
   };
 
-  const commit = async (tally: ChunkTally, endToken: Uint8Array | null): Promise<void> => {
+  const commit = async (tally: ChunkTally, endToken: Uint8Array | null, alsoStore?: (inner: Store) => Promise<void>): Promise<void> => {
     totals.discardedBeforeOwner += tally.discarded;
     await countMissing(tally);
     if (tally.content === 0) return;
@@ -419,13 +420,14 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       syncState: state,
     };
     const { restart } = rules;
-    if (restart === null || restart.datedT === tally.datedT) await store.commitChunk(chunk, tally.samples, extras);
+    const next = restart === null || restart.datedT === tally.datedT ? restart : { ...restart, datedT: tally.datedT };
+    if (next === restart && alsoStore === undefined) await store.commitChunk(chunk, tally.samples, extras);
     else {
-      const next = { ...restart, datedT: tally.datedT };
       await store.driver.transaction(async (tx) => {
         const inner = bindStore(tx);
         await inner.commitChunk(chunk, tally.samples, extras);
-        await saveClockRestart(inner, deviceId, next);
+        if (next !== restart) await saveClockRestart(inner, deviceId, next);
+        await alsoStore?.(inner);
       });
       rules.restart = next;
     }
@@ -435,6 +437,15 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     totals.samples += tally.samples.length;
     totals.unknownFrames += tally.unknownFrames;
     totals.signalRange = widen(totals.signalRange, signalRangeOf(tally.signals));
+  };
+
+  /** Stores the intact records of a chunk that stays damaged. Damage among a previous owner's records is no gap in this history. */
+  const commitSkipped = async (tally: ChunkTally, endToken: Uint8Array | null): Promise<void> => {
+    if (tally.content > 0) await commit(tally, endToken, (inner) => noteSkippedHistory(inner, deviceId, nowS()));
+    else {
+      await commit(tally, endToken);
+      if (tally.discarded === 0) await noteSkippedHistory(store, deviceId, nowS());
+    }
   };
 
   try {
@@ -487,6 +498,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
   try {
     let reRequests = 0;
     let damagedAttempts = 0;
+    let forgotDamage = false;
     let open = false;
     let chunkBaseline = 0;
     let sawFrame = false;
@@ -619,20 +631,28 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       }
 
       if (isMeta(packet, 'HISTORY_END')) {
-        if (integrity !== chunkBaseline) {
+        const endToken = packet.endToken ?? null;
+        const damaged = integrity !== chunkBaseline;
+        // A chunk that is stored already only needs its acknowledgement, whatever happened to this copy of it.
+        const stored = damaged && endToken !== null && lastEndToken !== null && sameBytes(endToken, lastEndToken);
+        if (damaged && !stored) {
           damagedAttempts += 1;
-          if (damagedAttempts >= MAX_DAMAGED_ATTEMPTS) {
+          if (damagedAttempts < MAX_DAMAGED_ATTEMPTS) {
+            const stop = await restart();
+            if (stop !== null) return finish(stop);
+            continue;
+          }
+          if (endToken === null || !(await noteDamagedPart(store, deviceId, endToken, nowS()))) {
             await abortTransfer();
             return finish('corrupt');
           }
-          const stop = await restart();
-          if (stop !== null) return finish(stop);
-          continue;
         }
         addFrame(tally, rules, packet, raw);
-        const endToken = packet.endToken ?? null;
         try {
-          await commit(tally, endToken);
+          if (!damaged) await commit(tally, endToken);
+          else if (!stored) await commitSkipped(tally, endToken);
+          if (damaged || !forgotDamage) await forgetDamagedPart(store, deviceId);
+          forgotDamage = true;
         } catch (error) {
           await abortTransfer();
           throw error;

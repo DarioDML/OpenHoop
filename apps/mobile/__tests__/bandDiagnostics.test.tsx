@@ -52,7 +52,7 @@ describe('Band diagnostics', () => {
       { t: NOW_S - 60, text: '30, 11: SUPERVISOR: SOC report: 42.90' },
       { t: NOW_S - 120, text: '30, 12: WEAR: moving' },
     ]);
-    const syncDiagnostics = async () => ({ unknownFrames: 3, missingRecords: 7, clockOffsetS: -2, readPage: 120, writePage: 180, trimPage: 40 });
+    const syncDiagnostics = async () => ({ unknownFrames: 3, missingRecords: 7, skippedParts: null, clockOffsetS: -2, readPage: 120, writePage: 180, trimPage: 40 });
     openPart('console');
     const view = await render(withAppData(<BandDiagnosticsScreen />, 'en', { consoleLines, syncDiagnostics }));
     await waitFor(() => expect(screen.getByTestId('console-line-0')).toBeTruthy());
@@ -65,6 +65,7 @@ describe('Band diagnostics', () => {
     await render(withAppData(<BandDiagnosticsScreen />, 'en', { consoleLines, syncDiagnostics }));
     await waitFor(() => expect(within(screen.getByTestId('sync-unknown-frames')).getByText('3')).toBeTruthy());
     expect(within(screen.getByTestId('sync-missing-records')).getByText('7')).toBeTruthy();
+    expect(within(screen.getByTestId('sync-skipped-parts')).getByText('0')).toBeTruthy();
     expect(within(screen.getByTestId('sync-clock-offset')).getByText('-2 s')).toBeTruthy();
     expect(within(screen.getByTestId('sync-read-page')).getByText('120')).toBeTruthy();
     expect(within(screen.getByTestId('sync-write-page')).getByText('180')).toBeTruthy();
@@ -156,7 +157,7 @@ describe('Band diagnostics', () => {
     expect(screen.getByTestId('sync-loading')).toBeTruthy();
     expect(screen.queryByTestId('sync-empty')).toBeNull();
     expect(screen.queryByText('Not known yet')).toBeNull();
-    finish({ unknownFrames: null, missingRecords: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null });
+    finish({ unknownFrames: null, missingRecords: null, skippedParts: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null });
     expect(await screen.findByTestId('sync-empty')).toBeTruthy();
     expect(screen.queryByTestId('sync-loading')).toBeNull();
   });

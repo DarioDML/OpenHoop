@@ -115,6 +115,8 @@
   "bandPage.diag.unknownFramesBody": "Frames in de laatste synchronisatie die OpenHoop niet kon lezen",
   "bandPage.diag.missingRecords": "Ontbrekende records",
   "bandPage.diag.missingRecordsBody": "Records die de band in de laatste synchronisatie wel nummerde, maar die nooit aankwamen",
+  "bandPage.diag.skippedParts": "Overgeslagen beschadigde delen",
+  "bandPage.diag.skippedPartsBody": "Delen van de geschiedenis die dagenlang beschadigd bleven, zodat alleen de leesbare records zijn bewaard",
   "bandPage.diag.clockOffset": "Afwijking van de bandklok",
   "bandPage.diag.clockOffsetBody": "Hoeveel de klok van de band afwijkt van die van de telefoon",
   "bandPage.diag.clockOffsetValue": "{seconds} s",

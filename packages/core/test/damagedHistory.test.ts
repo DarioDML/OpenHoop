@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeImu, toHex } from '@openhoop/protocol';
-import { Session, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory } from '../src/index';
+import { Session, loadSkippedHistory, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory, takeSkippedNews } from '../src/index';
 import type { Packet } from '@openhoop/protocol';
 import type { Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
-import { FakeTransport, VirtualClock, biometricChunk, historyComplete, scriptBand } from './fakeTransport';
+import { FakeTransport, VirtualClock, biometricChunk, historyComplete, scriptBand, token } from './fakeTransport';
 
 const NOW_S = 1_800_000_000;
 const T0 = NOW_S - 86_400;
+const DAY_MS = 86_400_000;
 const LONG_AXIS = new Array<number>(100).fill(1);
 
 let store: Store;
@@ -24,6 +25,17 @@ beforeEach(async () => {
 afterEach(async () => {
   await store.driver.close();
 });
+
+function damaged(frame: Uint8Array): Uint8Array {
+  const out = frame.slice();
+  out[out.length - 1] = (out[out.length - 1] ?? 0) ^ 0xff;
+  return out;
+}
+
+/** Ten records of which the fourth is broken, the same way every time. */
+function brokenChunk(n: number, firstT: number): Uint8Array[] {
+  return biometricChunk(n, { firstT, count: 10 }).map((frame, i) => (i === 4 ? damaged(frame) : frame));
+}
 
 /** A band that remembers what was acknowledged from one connection to the next. */
 class Band {
@@ -60,6 +72,87 @@ class Band {
     return syncHistory(session, store, { deviceId });
   }
 }
+
+const hoursOn = (hours: number): void => clock.advance((hours * DAY_MS) / 24);
+const times = async (): Promise<number[]> => (await store.samplesBetween(deviceId, 0, NOW_S * 2)).map((row) => row.t);
+
+describe('a part of the history that stays damaged', () => {
+  it('blocks newer history only until it failed in four syncs on three days, and is then passed over with its good records kept', async () => {
+    const band = new Band([brokenChunk(0, T0), biometricChunk(1, { firstT: T0 + 100, count: 10 })]);
+    for (const wait of [0, 1, 24]) {
+      hoursOn(wait);
+      expect(await band.sync()).toMatchObject({ stoppedBy: 'corrupt', chunks: 0 });
+      expect(band.acknowledged).toEqual([]);
+      expect(await times()).toEqual([]);
+    }
+    hoursOn(24);
+    expect(await band.sync()).toMatchObject({ stoppedBy: 'complete', chunks: 2, samples: 19 });
+    expect(band.acknowledged).toEqual([toHex(token(0)), toHex(token(1))]);
+    expect(await times()).not.toContain(T0 + 3);
+    expect(await loadSkippedHistory(store, deviceId)).toMatchObject({ parts: 1 });
+    expect((await syncDiagnostics(store, deviceId)).skippedParts).toBe(1);
+    expect(await takeSkippedNews(store, deviceId)).toBe(true);
+    expect(await takeSkippedNews(store, deviceId)).toBe(false);
+  });
+
+  it('does not pass it over on the first or second day, however often the wearer tries', async () => {
+    const band = new Band([brokenChunk(0, T0)]);
+    for (let i = 0; i < 8; i++) {
+      if (i === 5) hoursOn(24);
+      expect(await band.sync()).toMatchObject({ stoppedBy: 'corrupt' });
+    }
+    expect(band.acknowledged).toEqual([]);
+    expect(await loadSkippedHistory(store, deviceId)).toBeNull();
+  });
+
+  it('does not pass it over after three failing syncs, even on three days', async () => {
+    const band = new Band([brokenChunk(0, T0)]);
+    for (let day = 0; day < 3; day++) {
+      expect(await band.sync()).toMatchObject({ stoppedBy: 'corrupt' });
+      hoursOn(24);
+    }
+    expect(band.acknowledged).toEqual([]);
+  });
+
+  it('starts counting again for another part, and after the part came through', async () => {
+    const good = biometricChunk(0, { firstT: T0, count: 10 });
+    for (let day = 0; day < 3; day++) {
+      await new Band([brokenChunk(0, T0)]).sync();
+      hoursOn(24);
+    }
+    expect(await new Band([good]).sync()).toMatchObject({ stoppedBy: 'complete', chunks: 1 });
+    expect(await new Band([brokenChunk(5, T0 + 500)]).sync()).toMatchObject({ stoppedBy: 'corrupt' });
+    expect(await new Band([brokenChunk(6, T0 + 600)]).sync()).toMatchObject({ stoppedBy: 'corrupt' });
+  });
+
+  it('counts the gap once when the acknowledgement got lost', async () => {
+    const band = new Band([brokenChunk(0, T0), biometricChunk(1, { firstT: T0 + 100, count: 10 })]);
+    for (let i = 0; i < 3; i++) {
+      await band.sync();
+      hoursOn(24);
+    }
+    band.loseAcks = true;
+    await band.sync();
+    expect(await times()).toHaveLength(9);
+    band.loseAcks = false;
+    expect(await band.sync()).toMatchObject({ stoppedBy: 'complete' });
+    expect(await loadSkippedHistory(store, deviceId)).toMatchObject({ parts: 1 });
+    expect(await times()).toHaveLength(19);
+  });
+
+  it('stores nothing from before the owner date and calls that no gap', async () => {
+    const before = T0 - 5_000;
+    const band = new Band([brokenChunk(0, before)]);
+    for (let day = 0; day < 4; day++) {
+      await band.sync();
+      hoursOn(24);
+    }
+    expect(band.acknowledged).toEqual([toHex(token(0))]);
+    expect(await times()).toEqual([]);
+    expect(await store.driver.all('SELECT id FROM raw_chunks')).toEqual([]);
+    expect(await loadSkippedHistory(store, deviceId)).toBeNull();
+  });
+});
 
 describe('a frame whose end never came', () => {
   it('asks for the chunk again instead of waiting in silence', async () => {
