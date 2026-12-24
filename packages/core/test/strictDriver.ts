@@ -1,4 +1,4 @@
-import type { SqlDriver, SqlValue } from '../src/index';
+import type { SqlDriver, SqlValue, TransactionOptions } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
 
 export class MissedTransactionHandleError extends Error {
@@ -26,11 +26,11 @@ export function strictDriver(inner: SqlDriver): SqlDriver {
       guard('all');
       return inner.all<T>(sql, params);
     },
-    async transaction<T>(fn: (tx: SqlDriver) => Promise<T>): Promise<T> {
+    async transaction<T>(fn: (tx: SqlDriver) => Promise<T>, options?: TransactionOptions): Promise<T> {
       guard('transaction');
       open += 1;
       try {
-        return await inner.transaction(fn);
+        return await inner.transaction(fn, options);
       } finally {
         open -= 1;
       }

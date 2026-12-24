@@ -191,6 +191,14 @@ describe('need breakdown', () => {
     expect(breakdown?.otherS).toBeCloseTo(30_000 - 27_834, 6);
     expect(needBreakdown([withNeed(base, { need: derived(null, 'needs-history') })], 0)).toBeNull();
   });
+
+  it('takes nothing from a day before a break of more than one day, as the stored need does', () => {
+    const previous = withNeed(before, { debt: derived(3_000) }, { load: derived(12) });
+    const today = withNeed(base, { need: derived(DEFAULT_CALIBRATION.sleepBaselineMs / 1000) });
+    const after = (daysLater: number) => needBreakdown([{ ...previous, day: addDays(today.day, -daysLater) }, today], 1);
+    expect(after(2)).toMatchObject({ debtS: 3_000, debtKnown: true, load: 12 });
+    expect(after(3)).toMatchObject({ debtS: 0, debtKnown: false, load: null, napsS: 0, otherS: 0 });
+  });
 });
 
 describe("tonight's need", () => {
@@ -242,6 +250,11 @@ describe("tonight's need", () => {
     expect(tonightNeedS(late, 1)).toBe(tonightNeedS([shown()], 0));
     expect(tonightNeed([nightless(1.5)], 0)).toBeNull();
     expect(tonightNeed([], 0)).toBeNull();
+  });
+
+  it('asks for the normal need on the first evening after weeks without the band', () => {
+    const late = [{ ...shown(), day: addDays(today.day, -21) }, nightless(1.5)];
+    expect(tonightNeed(late, 1)).toMatchObject({ totalS: DEFAULT_CALIBRATION.sleepBaselineMs / 1000, debtS: 0, debtKnown: false, load: null, napsS: 0 });
   });
 
   it('does not count a night that started this evening and is still going as a nap', () => {

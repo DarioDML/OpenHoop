@@ -2,6 +2,7 @@ import type { Calibration, Interval, Night, Profile, Sample } from '@openhoop/an
 import type { ActiveVersions, CandidateMetric, Features, Slots } from '../candidates/index';
 import type { MergedSleepPeriod } from '../sleepEdits';
 import type { DayRecord, SleepPeriodRecord, StageEpochRow } from '../store/types';
+import type { TzTimeline } from '../tzTimeline';
 import type { WearChange } from '../wear';
 
 export interface ShadowValue {
@@ -22,6 +23,7 @@ export interface DayInputs {
   start: number;
   end: number;
   tz: number;
+  zones: TzTimeline;
   year: number;
   running: boolean;
   samples: Sample[];

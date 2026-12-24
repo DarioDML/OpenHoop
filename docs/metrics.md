@@ -15,8 +15,8 @@ How the main numbers are made, in one line each. Code paths are under `packages/
 | Breathing rate | B | Rhythm of the beat intervals in sleep; "How certain" gives the share of minutes in which breathing showed clearly | `respiratory.ts` | reference project; Fantasia (open data) for the share |
 | SpO₂ | A | Median of the valid windows; each window is the median of what the band reports. Its page also shows the average of the last 7 nights (at least 4) | `spo2.ts` | the band |
 | Skin temperature | A | Night mean of the band's sensor; the change is against the mean of your last 14 nights with a value (3 needed). Two other calculations can be chosen: the median of 28 nights, and an experimental one corrected with the band's second temperature sensor | `temperature.ts` | the band |
-| Sleep need, debt, Sleep score | B | Formulas and constants of the reference project, fitted on one wearer; above Load 15 the Load part of sleep need rises in a straight line, 6.2 min per point (own choice) | `sleepNeed.ts` | reference project; Watson 2015, Kitamura 2016 |
-| Sleep consistency | C | Spread of bed and wake times over the last nights | `sleepNeed.ts` | own design |
+| Sleep need, debt, Sleep score | B | Formulas and constants of the reference project, fitted on one wearer; above Load 15 the Load part of sleep need rises in a straight line, 6.2 min per point (own choice). Debt, Load and naps carry over to the next night, also past one day without a record, but not after a longer break | `sleepNeed.ts` | reference project; Watson 2015, Kitamura 2016 |
+| Sleep consistency | C | Spread of bed and wake times, in local clock time, over up to 4 nights of the last 7 days; a trip or a clock change does not lower it | `sleepNeed.ts` | own design |
 | Sleep regularity | C | Sleep Regularity Index over 7 days | `regularity.ts` | Phillips 2017 |
 | Sleep bank | C | Running balance of sleep against need | `sleepNeed.ts` | own design; Kitamura 2016, Rajdev 2013 |
 | Heart-rate dip | C | Asleep against awake mean heart rate | `sleepNeed.ts` | Baka 2021 |

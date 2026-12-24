@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';
 
-import { defaultNetworkPrefs, featureEnabled, parseNetworkPrefs, strictestPrefs, type NetworkPrefs } from '@/net/features';
+import { NETWORK_FEATURES, type NetworkFeature, defaultNetworkPrefs, featureEnabled, parseNetworkPrefs, strictestPrefs, type NetworkPrefs } from '@/net/features';
 import { NetworkRefusedError, checkRequest, createGate, type Transport } from '@/net/gate';
 import { defaultUserData, parseUserData, serializeUserData } from '@/data/userData';
 
@@ -127,5 +127,22 @@ describe('updates feature', () => {
   it('starts off, also for prefs stored before it existed', () => {
     expect(defaultNetworkPrefs().features.updates).toBe(false);
     expect(parseNetworkPrefs({ enabled: true, features: { maps: true } }).features.updates).toBe(false);
+  });
+});
+
+describe('privacy text', () => {
+  const BULLETS: Readonly<Record<NetworkFeature, string>> = {
+    coach: 'Coach',
+    maps: 'Maps',
+    labs: 'Read lab reports with Claude',
+    strava: 'Strava',
+    updates: 'Updates',
+  };
+
+  it('has a bullet for every network feature', () => {
+    const lines = readFileSync(join(__dirname, '../../../PRIVACY.md'), 'utf8').split('\n');
+    for (const feature of NETWORK_FEATURES) {
+      expect([feature, lines.filter((line) => line.startsWith(`  - **${BULLETS[feature]}** `)).length]).toEqual([feature, 1]);
+    }
   });
 });

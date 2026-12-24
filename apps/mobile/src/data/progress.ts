@@ -10,7 +10,7 @@ import {
   usesSecondSensor,
 } from '@openhoop/analytics';
 import type { SkinNight } from '@openhoop/analytics';
-import { SKIN_BASELINE_MIN_DAYS, STRESS_HISTORY_DAYS } from '@openhoop/core/thresholds';
+import { CONSISTENCY_WINDOW_DAYS, SKIN_BASELINE_MIN_DAYS, STRESS_HISTORY_DAYS } from '@openhoop/core/thresholds';
 import type { DayRecord } from '@openhoop/core';
 
 import type { TermId } from './terms';
@@ -63,7 +63,8 @@ function progressFor(term: BuildingTerm, days: readonly DayRecord[], index: numb
       };
     case 'consistency': {
       if (shown.sleep.consistency.reason !== 'needs-history') return null;
-      const nights = count(before, (d) => mainNightSpan(d) !== null);
+      const from = addDays(shown.day, -CONSISTENCY_WINDOW_DAYS);
+      const nights = count(before, (d) => d.day >= from && mainNightSpan(d) !== null);
       return {
         have: Math.min(CONSISTENCY_NIGHTS - 1, nights) + (mainNightSpan(shown) !== null ? 1 : 0),
         need: CONSISTENCY_MIN_NIGHTS,

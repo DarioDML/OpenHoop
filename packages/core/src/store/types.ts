@@ -9,6 +9,11 @@ export interface SqlRunResult {
   lastInsertRowid: number;
 }
 
+export interface TransactionOptions {
+  /** False skips the foreign key checks: only for work that has itself removed every link to the rows it deletes. */
+  foreignKeys?: boolean;
+}
+
 export interface SqlDriver {
   exec(sql: string): Promise<void>;
   run(sql: string, params?: SqlValue[]): Promise<SqlRunResult>;
@@ -18,7 +23,7 @@ export interface SqlDriver {
    * Inside `fn` every statement must go through `tx`; calling the top-level driver there deadlocks.
    * `tx.transaction(inner)` joins the open transaction, and `tx.close()` throws.
    */
-  transaction<T>(fn: (tx: SqlDriver) => Promise<T>): Promise<T>;
+  transaction<T>(fn: (tx: SqlDriver) => Promise<T>, options?: TransactionOptions): Promise<T>;
   close(): Promise<void>;
 }
 

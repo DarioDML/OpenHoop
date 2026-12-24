@@ -54,6 +54,13 @@ it.each([
   });
 });
 
+it('counts only the nights of the last week for consistency, as the score does', () => {
+  const back = firstNightDay();
+  const earlier = (day: string) => firstNightDay({ day });
+  expect(buildingProgress('consistency', [earlier('2026-11-01'), earlier('2026-11-02'), back], 2)).toEqual({ have: 1, need: 2, unit: 'nights' });
+  expect(buildingProgress('consistency', [earlier('2026-11-02'), earlier('2026-11-25'), back], 2)).toEqual({ have: 2, need: 2, unit: 'nights' });
+});
+
 it('explains a finished day under ten hours', () => {
   const days = [firstNightDay({ day: '2026-11-26' }), firstNightDay()];
   expect(explainMissing(input('load', 'low-coverage', { days, index: 0 }))).toMatchObject({

@@ -8,6 +8,8 @@ const STORED = 0;
 const DEFLATED = 8;
 const UTF8_NAMES = 0x0800;
 const ZIP_VERSION = 20;
+const ZIP64_VERSION = 45;
+const ZIP64_FIELD = 0x0001;
 const MAX_UINT32 = 0xffff_ffff;
 const MAX_ENTRIES = 0xffff;
 
@@ -39,6 +41,7 @@ export type FileChecksum = () => Promise<Checksum | null>;
 /**
  * Every entry carries its size and checksum in its own header, without a trailing data descriptor: a reader that
  * streams the zip (the app's restore does) then never has to search the data for the end of an entry.
+ * A size or position of 4 GiB or more goes into the zip64 fields; a smaller export has none, so any tool opens it.
  */
 export interface ZipStream {
   addDeflated(name: string, parts: Parts): Promise<void>;
@@ -86,8 +89,42 @@ function dosDateTime(date: Date): { time: number; day: number } {
   };
 }
 
-function checkSize(bytes: number): void {
-  if (bytes > MAX_UINT32) throw new Error('The export is too large for a zip file');
+function setUint64(view: DataView, offset: number, value: number): void {
+  view.setUint32(offset, value % 2 ** 32, true);
+  view.setUint32(offset + 4, Math.floor(value / 2 ** 32), true);
+}
+
+function inUint32(value: number): number {
+  return Math.min(value, MAX_UINT32);
+}
+
+/** The zip64 extra field with these values; empty when there are none. */
+function zip64Field(values: readonly number[]): Uint8Array {
+  if (values.length === 0) return new Uint8Array(0);
+  const field = new Uint8Array(4 + 8 * values.length);
+  const view = new DataView(field.buffer);
+  view.setUint16(0, ZIP64_FIELD, true);
+  view.setUint16(2, 8 * values.length, true);
+  values.forEach((value, i) => setUint64(view, 4 + 8 * i, value));
+  return field;
+}
+
+/** The zip64 end record, followed by the locator that points to it. */
+function zip64End(entries: number, directoryStart: number, directoryEnd: number): Uint8Array {
+  const bytes = new Uint8Array(56 + 20);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(0, 0x0606_4b50, true);
+  setUint64(view, 4, 44);
+  view.setUint16(12, ZIP64_VERSION, true);
+  view.setUint16(14, ZIP64_VERSION, true);
+  setUint64(view, 24, entries);
+  setUint64(view, 32, entries);
+  setUint64(view, 40, directoryEnd - directoryStart);
+  setUint64(view, 48, directoryStart);
+  view.setUint32(56, 0x0706_4b50, true);
+  setUint64(view, 64, directoryEnd);
+  view.setUint32(72, 1, true);
+  return bytes;
 }
 
 async function readAll(open: () => ByteReader, onChunk: (chunk: Uint8Array) => Promise<void>, withCrc = true): Promise<Checksum> {
@@ -98,7 +135,6 @@ async function readAll(open: () => ByteReader, onChunk: (chunk: Uint8Array) => P
     for (let chunk = await reader.read(ZIP_CHUNK_BYTES); chunk.length > 0; chunk = await reader.read(ZIP_CHUNK_BYTES)) {
       if (withCrc) crc = crc32(crc, chunk);
       size += chunk.length;
-      checkSize(size);
       await onChunk(chunk);
     }
     return { crc, size };
@@ -130,7 +166,6 @@ export function zipStream(write: WriteBytes, modified: Date = new Date(), deflat
 
   const emit = async (bytes: Uint8Array): Promise<void> => {
     written += bytes.length;
-    checkSize(written);
     if (pendingBytes + bytes.length > ZIP_CHUNK_BYTES) await flush();
     if (bytes.length >= ZIP_CHUNK_BYTES) {
       for (let offset = 0; offset < bytes.length; offset += ZIP_CHUNK_BYTES) await write(bytes.slice(offset, offset + ZIP_CHUNK_BYTES));
@@ -141,20 +176,23 @@ export function zipStream(write: WriteBytes, modified: Date = new Date(), deflat
   };
 
   const localHeader = async (entry: Entry): Promise<void> => {
-    const header = new Uint8Array(30 + entry.name.length);
+    const large = Math.max(entry.size, entry.compressedSize) >= MAX_UINT32;
+    const extra = zip64Field(large ? [entry.size, entry.compressedSize] : []);
+    const header = new Uint8Array(30 + entry.name.length + extra.length);
     const view = new DataView(header.buffer);
     view.setUint32(0, 0x0403_4b50, true);
-    view.setUint16(4, ZIP_VERSION, true);
+    view.setUint16(4, large ? ZIP64_VERSION : ZIP_VERSION, true);
     view.setUint16(6, UTF8_NAMES, true);
     view.setUint16(8, entry.method, true);
     view.setUint16(10, stamp.time, true);
     view.setUint16(12, stamp.day, true);
     view.setUint32(14, entry.crc, true);
-    view.setUint32(18, entry.compressedSize, true);
-    view.setUint32(22, entry.size, true);
+    view.setUint32(18, large ? MAX_UINT32 : entry.compressedSize, true);
+    view.setUint32(22, large ? MAX_UINT32 : entry.size, true);
     view.setUint16(26, entry.name.length, true);
-    view.setUint16(28, 0, true);
+    view.setUint16(28, extra.length, true);
     header.set(entry.name, 30);
+    header.set(extra, 30 + entry.name.length);
     await emit(header);
   };
 
@@ -172,7 +210,6 @@ export function zipStream(write: WriteBytes, modified: Date = new Date(), deflat
       await parts(async (bytes) => {
         for (let offset = 0; offset < bytes.length; offset += ZIP_CHUNK_BYTES) await deflate.push(bytes.subarray(offset, offset + ZIP_CHUNK_BYTES));
         size += bytes.length;
-        checkSize(size);
       });
       const { crc, chunks: compressed } = await deflate.end();
       const compressedSize = compressed.reduce((total, chunk) => total + chunk.length, 0);
@@ -193,30 +230,36 @@ export function zipStream(write: WriteBytes, modified: Date = new Date(), deflat
     async finish() {
       const start = written;
       for (const entry of entries) {
-        const record = new Uint8Array(46 + entry.name.length);
+        const extra = zip64Field([entry.size, entry.compressedSize, entry.offset].filter((value) => value >= MAX_UINT32));
+        const version = extra.length > 0 ? ZIP64_VERSION : ZIP_VERSION;
+        const record = new Uint8Array(46 + entry.name.length + extra.length);
         const view = new DataView(record.buffer);
         view.setUint32(0, 0x0201_4b50, true);
-        view.setUint16(4, ZIP_VERSION, true);
-        view.setUint16(6, ZIP_VERSION, true);
+        view.setUint16(4, version, true);
+        view.setUint16(6, version, true);
         view.setUint16(8, UTF8_NAMES, true);
         view.setUint16(10, entry.method, true);
         view.setUint16(12, stamp.time, true);
         view.setUint16(14, stamp.day, true);
         view.setUint32(16, entry.crc, true);
-        view.setUint32(20, entry.compressedSize, true);
-        view.setUint32(24, entry.size, true);
+        view.setUint32(20, inUint32(entry.compressedSize), true);
+        view.setUint32(24, inUint32(entry.size), true);
         view.setUint16(28, entry.name.length, true);
-        view.setUint32(42, entry.offset, true);
+        view.setUint16(30, extra.length, true);
+        view.setUint32(42, inUint32(entry.offset), true);
         record.set(entry.name, 46);
+        record.set(extra, 46 + entry.name.length);
         await emit(record);
       }
+      const directoryEnd = written;
+      if (Math.max(start, directoryEnd - start) >= MAX_UINT32) await emit(zip64End(entries.length, start, directoryEnd));
       const end = new Uint8Array(22);
       const view = new DataView(end.buffer);
       view.setUint32(0, 0x0605_4b50, true);
       view.setUint16(8, entries.length, true);
       view.setUint16(10, entries.length, true);
-      view.setUint32(12, written - start, true);
-      view.setUint32(16, start, true);
+      view.setUint32(12, inUint32(directoryEnd - start), true);
+      view.setUint32(16, inUint32(start), true);
       await emit(end);
       await flush();
     },
