@@ -88,7 +88,7 @@ describe('recalculating days', () => {
   it('calculates every day after a sync that stopped halfway, also when the next sync brings nothing', async () => {
     const now = Math.floor(Date.now() / 1000);
     const band = new SimBand({ seed: 7, now: () => now, historyDays: 0.25, liveIntervalMs: 5 });
-    const ctx = context();
+    const ctx = { ...context(), nowMs: () => now * 1000 };
     const [found] = await band.scan(1);
     if (found === undefined) throw new Error('no band');
     const device = await registerDevice(store, found, { model: '5.0', ownerSince: now - 10 * 24 * HOUR_S });

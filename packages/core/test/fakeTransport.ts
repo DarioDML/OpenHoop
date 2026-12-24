@@ -158,6 +158,10 @@ export class FakeTransport implements Transport {
     for (const callback of [...this.disconnectCallbacks]) callback();
   }
 
+  listening(): number {
+    return this.disconnectCallbacks.size + this.subscribers.size;
+  }
+
   commandsSent(): number[] {
     return this.writes.map((w) => w.command);
   }

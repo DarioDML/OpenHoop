@@ -93,7 +93,7 @@ Na een volledig lege batterij begint de klok van de band opnieuw. De tijdstempel
 Twee uitwegen:
 
 - `npm run openhoop -- sync --owner-since <datum> --ignore-clock` bewaart alles, zonder filter. Er kan dan data van de vorige eigenaar tussen zitten, en de dagen krijgen de vlag `clock-offset`.
-- De klok zetten. Dat is een schrijfcommando waarvan de exacte vorm nog niet op een band bevestigd is. Het staat op de lijst hieronder en is nog niet gebouwd.
+- Synchroniseren met de app. Die meet eerst hoeveel de klok afwijkt, zet hem dan goed en geeft de records van na de herstart hun echte tijd terug, als vaststaat dat ze van jou zijn. De opdrachtregel zet de klok niet.
 
 ## Stap 5: de app
 
