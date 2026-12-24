@@ -1,3 +1,5 @@
+import { uint16At, uint32At } from './bytes';
+
 const SOF = 0xaa;
 const FORMAT1 = 0x01;
 const BODY_OFFSET = 8;
@@ -97,40 +99,26 @@ export function crc32(data: Uint8Array, previous = 0): number {
   return crc32Range(data, 0, data.length, previous);
 }
 
-function u16leAt(buf: Uint8Array, offset: number): number {
-  return (buf[offset] as number) | ((buf[offset + 1] as number) << 8);
-}
-
-function u32leAt(buf: Uint8Array, offset: number): number {
-  return (
-    ((buf[offset] as number) |
-      ((buf[offset + 1] as number) << 8) |
-      ((buf[offset + 2] as number) << 16) |
-      ((buf[offset + 3] as number) << 24)) >>>
-    0
-  );
-}
-
 function isValidFrameRange(raw: Uint8Array, offset: number, length: number): boolean {
   if (length < MIN_FRAME) return false;
   if (raw[offset] !== SOF || raw[offset + 1] !== FORMAT1) return false;
-  const declared = u16leAt(raw, offset + 2);
+  const declared = uint16At(raw, offset + 2);
   if (declared + 8 !== length) return false;
   if ((declared - 4) % 4 !== 0) return false;
-  if (crc16ModbusRange(raw, offset, offset + 6) !== u16leAt(raw, offset + 6)) return false;
-  return crc32Range(raw, offset + BODY_OFFSET, offset + length - 4) === u32leAt(raw, offset + length - 4);
+  if (crc16ModbusRange(raw, offset, offset + 6) !== uint16At(raw, offset + 6)) return false;
+  return crc32Range(raw, offset + BODY_OFFSET, offset + length - 4) === uint32At(raw, offset + length - 4);
 }
 
 export function validateFrame(raw: Uint8Array): void {
   if (raw.length < MIN_FRAME) throw new FrameError('too short');
   if (raw[0] !== SOF || raw[1] !== FORMAT1) throw new FrameError('not a format-1 frame');
-  const declared = u16leAt(raw, 2);
+  const declared = uint16At(raw, 2);
   if (declared + 8 !== raw.length) {
     throw new FrameError(`length mismatch: declared ${declared}, got ${raw.length - 8}`);
   }
   if ((declared - 4) % 4 !== 0) throw new FrameError('body not 4-aligned');
-  if (crc16ModbusRange(raw, 0, 6) !== u16leAt(raw, 6)) throw new FrameError('header CRC16 mismatch');
-  if (crc32Range(raw, BODY_OFFSET, raw.length - 4) !== u32leAt(raw, raw.length - 4)) {
+  if (crc16ModbusRange(raw, 0, 6) !== uint16At(raw, 6)) throw new FrameError('header CRC16 mismatch');
+  if (crc32Range(raw, BODY_OFFSET, raw.length - 4) !== uint32At(raw, raw.length - 4)) {
     throw new FrameError('body CRC32 mismatch');
   }
 }
@@ -237,7 +225,7 @@ export class Reassembler {
         this.discarded += start - pos;
         pos = start;
         if (end - pos < 4) break;
-        const total = u16leAt(buf, pos + 2) + 8;
+        const total = uint16At(buf, pos + 2) + 8;
         if (total < MIN_FRAME || total > MAX_FRAME) {
           this.discarded += 1;
           pos += 1;

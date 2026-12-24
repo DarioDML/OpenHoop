@@ -1,4 +1,4 @@
-import { ByteReader, attempt } from './bytes';
+import { ByteBoundsError, ByteReader, attempt, readSlice, uint16At, uint32At, uint8At } from './bytes';
 import { commandName } from './commands';
 import type { FirmwareVersion, SigprocVersion } from './firmware';
 import { validateFrame } from './framing';
@@ -9,7 +9,7 @@ import { decodePackPayload } from './batteryPack';
 import type { RecordBody } from './records';
 import { decodeRecord, rrList } from './records';
 import type { FieldIndex } from './schema';
-import { readValue, schema, spec } from './schema';
+import { lengthOf, offsetOf, readValue, schema, spec } from './schema';
 
 export const HELLO_LOCK_BIT = 0x40;
 export const HELLO_LOCK_UNINIT_BIT = 0x80;
@@ -121,7 +121,7 @@ function decodeDataRange(body: Uint8Array): DataRange | undefined {
   if (body.length < schema.dataRange.bodyLength) return undefined;
   const r = new ByteReader(body);
   const f = schema.dataRange.fields;
-  const get = (name: string): number => r.u32(spec(f, name).offset ?? 0);
+  const get = (name: string): number => r.u32(offsetOf(f, name));
   const writePage = get('write_page');
   const trimPage = get('trim_page');
   const totalPages = get('total_pages');
@@ -162,9 +162,8 @@ function decodeHello(body: Uint8Array): HelloInfo | undefined {
   const info: HelloInfo = { revision, batteryPercent: tenths / 10, unixS, firmware: { major, minor, patch, build } };
   const charging = read('charging');
   if (charging !== null) info.charging = charging !== 0;
-  const { offset: hwOffset = 0, length: hwLength = 0 } = spec(f, 'hw_version');
-  const hwVersion = attempt(() => r.bytes(hwOffset, hwLength));
-  if (hwVersion !== null) info.hwVersion = Array.from(hwVersion);
+  const hwVersion = readSlice(body, offsetOf(f, 'hw_version'), lengthOf(f, 'hw_version'));
+  if (hwVersion.ok) info.hwVersion = Array.from(hwVersion.value);
   const pcbaId = read('pcba_id');
   if (pcbaId !== null) info.pcbaId = pcbaId;
   const sigprocMajor = read('sigproc_major');
@@ -350,33 +349,20 @@ function decodeMetadata(r: ByteReader): Packet {
 }
 
 const REC_HEADER = schema.recordHeader;
-const REC_LAYOUT_OFF = spec(REC_HEADER, 'layout').offset ?? 0;
-const REC_INDEX_OFF = spec(REC_HEADER, 'record_index').offset ?? 0;
-const REC_UNIX_S_OFF = spec(REC_HEADER, 'unix_s').offset ?? 0;
-const REC_SUBSEC_OFF = spec(REC_HEADER, 'subsec').offset ?? 0;
+const REC_LAYOUT_OFF = offsetOf(REC_HEADER, 'layout');
+const REC_INDEX_OFF = offsetOf(REC_HEADER, 'record_index');
+const REC_UNIX_S_OFF = offsetOf(REC_HEADER, 'unix_s');
+const REC_SUBSEC_OFF = offsetOf(REC_HEADER, 'subsec');
 const REC_REQUIRED_END = Math.max(REC_LAYOUT_OFF + 1, REC_INDEX_OFF + 4, REC_UNIX_S_OFF + 4);
 const REC_SUBSEC_END = REC_SUBSEC_OFF + 2;
 
 function decodeDataRecordDirect(raw: Uint8Array, packetType: 43 | 47): Packet {
   const bodyEnd = raw.length - 4;
   if (bodyEnd < REC_REQUIRED_END) return unknownPacket(packetType);
-  const layout = raw[REC_LAYOUT_OFF] as number;
-  const recordIndex =
-    ((raw[REC_INDEX_OFF] as number) |
-      ((raw[REC_INDEX_OFF + 1] as number) << 8) |
-      ((raw[REC_INDEX_OFF + 2] as number) << 16) |
-      ((raw[REC_INDEX_OFF + 3] as number) << 24)) >>>
-    0;
-  const unixS =
-    ((raw[REC_UNIX_S_OFF] as number) |
-      ((raw[REC_UNIX_S_OFF + 1] as number) << 8) |
-      ((raw[REC_UNIX_S_OFF + 2] as number) << 16) |
-      ((raw[REC_UNIX_S_OFF + 3] as number) << 24)) >>>
-    0;
-  const subsec =
-    bodyEnd >= REC_SUBSEC_END
-      ? (raw[REC_SUBSEC_OFF] as number) | ((raw[REC_SUBSEC_OFF + 1] as number) << 8)
-      : 0;
+  const layout = uint8At(raw, REC_LAYOUT_OFF);
+  const recordIndex = uint32At(raw, REC_INDEX_OFF);
+  const unixS = uint32At(raw, REC_UNIX_S_OFF);
+  const subsec = bodyEnd >= REC_SUBSEC_END ? uint16At(raw, REC_SUBSEC_OFF) : 0;
   return {
     kind: 'record',
     packetType,
@@ -388,6 +374,8 @@ function decodeDataRecordDirect(raw: Uint8Array, packetType: 43 | 47): Packet {
   };
 }
 
+const SHORTEST_FRAME = 13;
+
 export function decodeFrame(raw: Uint8Array): Packet {
   validateFrame(raw);
   return decodeValidatedFrame(raw);
@@ -395,8 +383,8 @@ export function decodeFrame(raw: Uint8Array): Packet {
 
 // Only for frames that already passed validateFrame, such as the ones Reassembler hands out; anything else must go through decodeFrame.
 export function decodeValidatedFrame(raw: Uint8Array): Packet {
-  if (raw.length < 13) throw new RangeError('frame too short');
-  const packetType = raw[8] as number;
+  if (raw.length < SHORTEST_FRAME) throw new ByteBoundsError(0, SHORTEST_FRAME, raw.length);
+  const packetType = uint8At(raw, 8);
   if (packetType === 47 || packetType === 43) {
     return decodeDataRecordDirect(raw, packetType);
   }

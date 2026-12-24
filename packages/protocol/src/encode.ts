@@ -6,7 +6,7 @@ import type { PackInfo } from './batteryPack';
 import type { Biometric, OpticalBlock } from './records';
 import { BAND_STATES } from './records';
 import type { FieldIndex } from './schema';
-import { schema, spec, writeValue } from './schema';
+import { lengthOf, maxOf, offsetOf, schema, spec, writeValue } from './schema';
 
 const FRAME_BODY_OFFSET = 8;
 const FRAME_OVERHEAD = 12;
@@ -106,8 +106,7 @@ export function encodeHelloBody(i: Omit<HelloInfo, 'revision'> & { revision?: nu
   w.put(f, 'fw_patch', i.firmware.patch);
   w.put(f, 'fw_build', i.firmware.build);
   w.put(f, 'charging', i.charging === true ? 1 : 0);
-  const hw = spec(f, 'hw_version');
-  w.bytes.set((i.hwVersion ?? []).slice(0, hw.length), hw.offset);
+  w.bytes.set((i.hwVersion ?? []).slice(0, lengthOf(f, 'hw_version')), offsetOf(f, 'hw_version'));
   w.put(f, 'pcba_id', i.pcbaId ?? 0);
   w.put(f, 'sigproc_major', i.sigprocVersion?.major ?? 0);
   w.put(f, 'sigproc_minor', i.sigprocVersion?.minor ?? 0);
@@ -319,7 +318,7 @@ export type OpticalBlockInput = Omit<OpticalBlock, 'count'>;
 
 export function encodeOptical(i: { recordIndex: number; unixS: number; subsec?: number; packetType?: 43 | 47; blocks: OpticalBlockInput[] }): Uint8Array {
   const f = schema.optical.blockFields;
-  const max = spec(f, 'count').max ?? 0;
+  const max = maxOf(f, 'count');
   const bases = schema.optical.blockBases;
   if (i.blocks.length > bases.length) throw new RangeError(`at most ${bases.length} optical blocks`);
   for (const b of i.blocks) {
@@ -330,7 +329,8 @@ export function encodeOptical(i: { recordIndex: number; unixS: number; subsec?: 
   body.at(RAW_HEADER_VERSION_OFFSET, RAW_HEADER_VERSION);
   body.bytesAt(schema.optical.rateOffset, u16le(Math.max(0, ...i.blocks.map((b) => b.slotA.length))));
   i.blocks.forEach((b, n) => {
-    const base = bases[n] ?? 0;
+    const base = bases[n];
+    if (base === undefined) throw new RangeError(`no room for optical block ${n}`);
     body.put(f, 'count', b.slotA.length, base);
     body.put(f, 'source_a', b.sourceA, base);
     body.put(f, 'drive_a', b.driveA, base);
