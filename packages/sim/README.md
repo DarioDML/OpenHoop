@@ -26,10 +26,11 @@ Some losses cannot be noticed, so the tests leave them out:
 - An earlier sync stored a chunk that lacked a record without anyone noticing, the acknowledgement did not reach the band, and the next copy brings that record damaged. The chunk counts as stored, so it is acknowledged again.
 - A sync breaks off before it stored the chunk, and the copy on the next connection lacks one of the records that had arrived, unnoticed. A sync that breaks off stores no readings, because the band sends them again.
 
-Two cases lose nothing, but nothing more is acknowledged until the next connection:
+Three cases lose nothing, but nothing more is acknowledged until the next connection:
 
 - A record of an erased chunk arrives late, and the record numbers leave open which chunk it belongs to. When they are clear, the record is stored and the next chunk goes on.
 - The band sends more than 50,000 records while no sync reads them. This bounds the memory.
+- In a chunk of more than 20,000 records, a record comes again later than the stored part after its own. Only the keys of the previous stored part are remembered, so it is counted twice. If that makes the stored parts count more records than the chunk has, and this copy is not acknowledged, a later copy without the repeat is refused.
 
 The fuzz tests run with fixed seeds as part of `npx vitest run`. A failure prints its seed and the command to run only that one.
 
