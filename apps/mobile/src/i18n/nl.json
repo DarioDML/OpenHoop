@@ -173,7 +173,6 @@
   "storage.unavailable.title": "Je gegevens kunnen niet geopend worden",
   "error.noBandPaired": "Er is nog geen band gekoppeld. Koppel er een op de pagina Band, of kies de demoband bij Jij, onder Algemeen.",
   "error.bandPairAgain": "Deze telefoon is niet gekoppeld met je band. Koppel hem opnieuw op de pagina Band; je geschiedenis blijft.",
-  "error.busySyncing": "Er loopt een synchronisatie. Wacht tot die klaar is en start dan de live hartslag.",
   "error.shareUnavailable": "Delen is op dit toestel niet beschikbaar.",
   "pairing.lockedDone": "Gekoppeld, maar de band geeft zijn geschiedenis niet vrij.",
   "settings.exportWarning": "De database-kopie in de zip is niet versleuteld. Bewaar de zip zorgvuldig. De sleutel van de database zit er nooit in.",

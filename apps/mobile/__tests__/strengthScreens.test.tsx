@@ -776,6 +776,13 @@ describe('live session', () => {
     expect(screen.queryByTestId('live-hr-off')).toBeNull();
   });
 
+  it('says that live heart rate waits for the band instead of offering to start it again', async () => {
+    const live = { active: false, waiting: true, heartRate: null, lastRrMs: null, updatedAt: null };
+    await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { live })));
+    expect(screen.getByTestId('live-hr-returning')).toBeTruthy();
+    expect(screen.queryByTestId('live-hr-start')).toBeNull();
+  });
+
   it('starts the live heart rate on request', async () => {
     const startLive = jest.fn(async () => undefined);
     await render(withAppData(<StrengthLiveScreen />, 'en', app(data({ sessions: [running] }), actions(), { startLive })));

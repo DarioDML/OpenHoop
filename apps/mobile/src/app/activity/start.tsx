@@ -58,7 +58,7 @@ export default function StartActivityScreen() {
   const fmt = (v: number, d = 0): string => formatNumber(v, d, language);
 
   useEffect(() => {
-    if (!canPreview || preview.current || liveRef.current.active) return;
+    if (!canPreview || preview.current || liveRef.current.active || liveRef.current.waiting === true) return;
     preview.current = true;
     void startLive();
   }, [canPreview, startLive]);
@@ -79,7 +79,7 @@ export default function StartActivityScreen() {
   const setBroadcast = async (on: boolean): Promise<void> => {
     setBroadcastBusy(true);
     setBroadcastFailed(false);
-    const restart = liveRef.current.active && preview.current;
+    const restart = (liveRef.current.active || liveRef.current.waiting === true) && preview.current;
     try {
       if (restart) await stopLive();
       if (!(await bandActions.setHeartRateBroadcast(on))) setBroadcastFailed(true);

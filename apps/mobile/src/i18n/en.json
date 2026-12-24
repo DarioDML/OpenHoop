@@ -173,7 +173,6 @@
   "storage.unavailable.title": "Your data cannot be opened",
   "error.noBandPaired": "No band is paired yet. Pair one on the Band page, or pick the demo band on You, under General.",
   "error.bandPairAgain": "This phone is not paired with your band. Pair it again on the Band page; your history stays.",
-  "error.busySyncing": "A sync is running. Wait until it finishes, then start live heart rate.",
   "error.shareUnavailable": "Sharing is not available on this device.",
   "pairing.lockedDone": "Paired, but the band does not release its history.",
   "settings.exportWarning": "The database copy inside the zip is not encrypted. Keep the zip safe. The database key is never included.",
