@@ -2,7 +2,7 @@
 
 ## Run it
 
-You need Node 22.13 or newer. The project is developed on Node 26.
+You need Node 22.13 or a later 22, 24.3 or a later 24, or 26 and newer; Expo does not support 23 or 25. `.nvmrc` names the version CI uses. The Android app also needs JDK 17.
 
 ```
 npm install
