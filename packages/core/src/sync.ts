@@ -199,6 +199,18 @@ interface ChunkTally {
   spontaneous: { packet: Packet; raw: Uint8Array }[];
 }
 
+interface HistoryFrame {
+  packet: Extract<Packet, { kind: 'record' }>;
+  raw: Uint8Array;
+}
+
+interface BrokenCopy {
+  endToken: Uint8Array;
+  tally: ChunkTally;
+  /** True as long as nothing in it was damaged, but its start came before the sync was listening. */
+  onlyHeadMissed: boolean;
+}
+
 interface FrameRules {
   deviceId: number;
   /** Null stores everything, whatever the band dates it. */
@@ -256,6 +268,29 @@ function carryOver(damaged: ChunkTally, rules: FrameRules): ChunkTally {
   const next = emptyTally(rules);
   for (const { packet, raw } of damaged.spontaneous) addFrame(next, rules, packet, raw);
   return next;
+}
+
+/** A copy with the records that came before its start marker put back in front. */
+function withHead(head: readonly HistoryFrame[], copy: ChunkTally, rules: FrameRules): ChunkTally {
+  const taken = new Set(copy.recordKeys);
+  const out = emptyTally(rules);
+  for (const { packet, raw } of head) {
+    const key = recordKey(packet);
+    if (taken.has(key)) continue;
+    taken.add(key);
+    addFrame(out, rules, packet, raw);
+  }
+  if (out.recordKeys.length === 0) return copy;
+  for (const raw of copy.chunk.frames) addFrame(out, rules, decodeValidatedFrame(raw), raw);
+  out.discarded += copy.discarded;
+  return out;
+}
+
+function historyFrames(tally: ChunkTally): HistoryFrame[] {
+  return tally.chunk.frames.flatMap((raw) => {
+    const packet = decodeValidatedFrame(raw);
+    return isHistoryRecord(packet) ? [{ packet, raw }] : [];
+  });
 }
 
 /** A damaged copy, with the records it lacks taken from an earlier copy of the same chunk and put back where the band sent them. */
@@ -403,6 +438,9 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
 
   const previous = await store.getSyncState(deviceId);
   let lastEndToken = previous?.lastEndToken ?? null;
+  /** The records of the last stored chunk, of which late copies can still come in. Null until its end was seen in this sync. */
+  let storedKeys: ReadonlySet<number> | null = null;
+  const isStored = ({ packet }: HistoryFrame): boolean => storedKeys?.has(recordKey(packet)) === true;
   const nowS = (): number => Math.floor(session.clock.now() / 1000);
   const newestStored = previous?.newestSampleT ?? null;
   let newestSampleT = newestStored !== null && ownerFloor !== null && !isBelievable(newestStored, nowS()) ? null : newestStored;
@@ -448,6 +486,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
 
   const commit = async (tally: ChunkTally, endToken: Uint8Array | null, alsoStore?: (inner: Store) => Promise<void>): Promise<void> => {
     totals.discardedBeforeOwner += tally.discarded;
+    if (endToken !== null) storedKeys = new Set(tally.recordKeys);
     await countMissing(tally);
     if (tally.content === 0) return;
     const candidateNewest = newest(newestSampleT, tally.samples);
@@ -563,6 +602,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     let chunkBaseline = 0;
     // A record before any HISTORY_START belongs to a chunk whose head was missed; a late copy of that start must not pass it off as whole.
     let headMissed = false;
+    let head: HistoryFrame[] = [];
     let sawFrame = false;
     let sawHistory = false;
     /** Records seen since the last acknowledgement, which the band therefore still holds. */
@@ -570,12 +610,32 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     let loneEnds = 0;
     let reacknowledged = false;
     /** The last copy that arrived damaged, with what earlier copies had more. An MG sends a chunk only once per connection, so there may be no other. */
-    let broken: { endToken: Uint8Array; tally: ChunkTally } | null = null;
+    let broken: BrokenCopy | null = null;
+
+    /** Keeps what this copy brought for when the part is passed over, and what a whole copy must therefore have. */
+    const brokenCopy = (earlier: BrokenCopy | null, endToken: Uint8Array, onlyHeadMissed: boolean): BrokenCopy => {
+      session.damagedChunk.note(endToken, [...head.map(({ packet }) => recordKey(packet)), ...tally.recordKeys]);
+      const copy = withHead(head, tally, rules);
+      if (earlier === null || !sameBytes(endToken, earlier.endToken)) return { endToken, tally: copy, onlyHeadMissed };
+      return { endToken, tally: completedFrom(earlier.tally, copy, rules), onlyHeadMissed: onlyHeadMissed && earlier.onlyHeadMissed };
+    };
+    const forgetHead = (): void => {
+      head = [];
+      headMissed = false;
+    };
+    /** After the end of a chunk that is stored already. The first time the records before it are its own, later they belong to the next chunk. */
+    const keepHeadOfNext = (): void => {
+      if (storedKeys === null) {
+        storedKeys = new Set(head.map(({ packet }) => recordKey(packet)));
+        head = [];
+      }
+      headMissed = head.length > 0;
+    };
 
     const restart = async (): Promise<SyncStop | null> => {
       await abortTransfer();
       open = false;
-      headMissed = false;
+      forgetHead();
       // Events and console lines may be spontaneous rather than history, so a re-request might not bring them back.
       tally = carryOver(tally, rules);
       if (reRequests >= MAX_HISTORY_REREQUESTS) return 'corrupt';
@@ -648,7 +708,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           if (held !== null && token !== undefined && sameBytes(token, held.endToken)) {
             for (const frame of held.frames) addFrame(tally, rules, frame.packet, frame.raw);
             held = null;
-            headMissed = false;
+            forgetHead();
             try {
               await commit(tally, token);
             } catch (error) {
@@ -672,7 +732,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           if (!reacknowledged && token !== undefined && lastEndToken !== null && sameBytes(token, lastEndToken)) {
             // Already committed by a sync that lost its acknowledgement, so acknowledging it trims nothing unread.
             reacknowledged = true;
-            headMissed = false;
+            keepHeadOfNext();
             try {
               await session.acknowledgeHistory(token);
             } catch (error) {
@@ -683,8 +743,9 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
             continue;
           }
           loneEnds += 1;
+          if (token !== undefined && head.length > 0) broken = brokenCopy(broken, token, true);
           if (loneEnds >= MAX_LONE_HISTORY_ENDS) {
-            if (broken === null || token === undefined || !sameBytes(token, broken.endToken)) {
+            if (broken === null || broken.onlyHeadMissed || token === undefined || !sameBytes(token, broken.endToken)) {
               await abortTransfer();
               return finish('pending');
             }
@@ -704,7 +765,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
             tally = emptyTally(rules);
             damagedAttempts = 0;
             loneEnds = 0;
-            headMissed = false;
+            forgetHead();
             unacknowledged = false;
             totals.chunks += 1;
             progress();
@@ -730,6 +791,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           return complete(!unacknowledged && held === null);
         } else if (isHistoryRecord(packet)) {
           headMissed = true;
+          if (!isStored({ packet, raw })) head.push({ packet, raw });
         } else if (mayBeSpontaneous(packet)) {
           addFrame(tally, rules, packet, raw);
         }
@@ -745,10 +807,9 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         if (stored) rules.gaps = tally.gaps;
         if (damaged && !stored) {
           damagedAttempts += 1;
-          session.damagedChunk.note(packet.endToken, tally.recordKeys);
           if (endToken !== null) {
-            if (broken !== null && sameBytes(endToken, broken.endToken)) tally = completedFrom(broken.tally, tally, rules);
-            broken = { endToken, tally };
+            broken = brokenCopy(broken, endToken, false);
+            tally = broken.tally;
           }
           if (damagedAttempts < MAX_DAMAGED_ATTEMPTS) {
             const stop = await restart();
@@ -771,12 +832,15 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           throw error;
         }
         // This end can be a late copy that came in the middle of the next chunk, so only a new start may begin one.
-        if (stored) open = false;
+        if (stored) {
+          open = false;
+          head = [...head, ...historyFrames(tally)].filter((frame) => !isStored(frame));
+          keepHeadOfNext();
+        } else forgetHead();
         tally = stored ? carryOver(tally, rules) : emptyTally(rules);
         broken = null;
         damagedAttempts = 0;
         chunkBaseline = integrity;
-        headMissed = false;
         totals.chunks += 1;
         progress();
         if (held !== null && endToken !== null && sameBytes(endToken, held.endToken)) {

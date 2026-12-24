@@ -35,7 +35,7 @@ export interface HeldChunk {
 function holdFirstChunk(session: Session): { held: () => HeldChunk | null; stop: () => void } {
   let frames: HeldFrame[] | null = null;
   let baseline = 0;
-  let headMissed = false;
+  let headKeys: number[] = [];
   let held: HeldChunk | null = null;
   const stop = session.onPacket((packet, raw) => {
     if (held !== null || packet.kind === 'commandResponse' || packet.kind === 'realtimeHr') return;
@@ -45,17 +45,21 @@ function holdFirstChunk(session: Session): { held: () => HeldChunk | null; stop:
       return;
     }
     if (frames === null) {
-      if (isHistoryRecord(packet)) headMissed = true;
+      if (isHistoryRecord(packet)) headKeys.push(recordKey(packet));
+      else if (packet.kind === 'metadata' && packet.metaName === 'HISTORY_END' && headKeys.length > 0) {
+        session.damagedChunk.note(packet.endToken, headKeys);
+        headKeys = [];
+      }
       return;
     }
     frames.push({ packet, raw });
     if (packet.kind !== 'metadata' || packet.metaName !== 'HISTORY_END') return;
     const endToken = packet.endToken;
     const recordKeys = frames.flatMap((frame) => (isHistoryRecord(frame.packet) ? [recordKey(frame.packet)] : []));
-    if (session.integrityErrors !== baseline || headMissed || session.damagedChunk.hasMoreThan(endToken, recordKeys)) session.damagedChunk.note(endToken, recordKeys);
+    if (session.integrityErrors !== baseline || headKeys.length > 0 || session.damagedChunk.hasMoreThan(endToken, recordKeys)) session.damagedChunk.note(endToken, [...headKeys, ...recordKeys]);
     else if (endToken !== undefined) held = { frames, endToken };
     frames = null;
-    headMissed = false;
+    headKeys = [];
   });
   return { held: () => held, stop };
 }
