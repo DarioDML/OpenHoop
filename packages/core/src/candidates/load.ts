@@ -1,7 +1,7 @@
-import { DSE_LOAD_MODEL, SIGMOID_LOAD_MODEL, dayLoad } from '@openhoop/analytics';
-import type { Calibration, LoadModel, Outcome } from '@openhoop/analytics';
+import { DSE_LOAD_MODEL, SIGMOID_LOAD_MODEL, explainDayDose, loadOutcome } from '@openhoop/analytics';
+import type { Calibration, DoseBreakdown, LoadModel, Outcome } from '@openhoop/analytics';
 import type { AlgoSlot, AlgoVersion } from './types';
-import { outcomeNumber } from './types';
+import { explained, outcomeNumber } from './types';
 
 export interface LoadInput {
   minuteHr: readonly (number | null)[];
@@ -10,10 +10,18 @@ export interface LoadInput {
   calibration: Calibration;
 }
 
-export type LoadSlot = AlgoSlot<LoadInput, Outcome<number>>;
+export interface LoadBreakdown {
+  outcome: Outcome<number>;
+  dose: DoseBreakdown;
+}
 
-function versionOf(model: LoadModel): AlgoVersion<LoadInput, Outcome<number>> {
-  return { algo: model.algo, run: ({ minuteHr, rest, max, calibration }) => dayLoad(minuteHr, rest, max, calibration, model) };
+export type LoadSlot = AlgoSlot<LoadInput, Outcome<number>, LoadBreakdown>;
+
+function versionOf(model: LoadModel): AlgoVersion<LoadInput, Outcome<number>, LoadBreakdown> {
+  return explained(model.algo, ({ minuteHr, rest, max, calibration }) => {
+    const dose = explainDayDose(minuteHr, rest, max, calibration, model);
+    return { outcome: loadOutcome(dose.outcome, calibration, model), dose };
+  });
 }
 
 export const LOAD_SLOT: LoadSlot = {

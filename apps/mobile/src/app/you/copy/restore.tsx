@@ -29,6 +29,7 @@ const PROBLEM_TEXT: Readonly<Record<RestoreFailure, readonly [TranslationKey, Tr
   'no-room': ['copyRestore.room.title', 'copyRestore.room.body'],
   'cannot-read': ['copyRestore.read.title', 'copyRestore.read.body'],
   'restore-failed': ['copyRestore.failed.title', 'copyRestore.failed.body'],
+  'key-not-kept': ['copyRestore.keyNotKept.title', 'copyRestore.keyNotKept.body'],
   'still-unreadable': ['copyRestore.stillUnreadable.title', 'copyRestore.stillUnreadable.body'],
   'kept-full': ['copyRestore.keptFull.title', 'copyRestore.keptFull.body'],
   busy: ['copyRestore.busy.title', 'copyRestore.busy.body'],
@@ -140,7 +141,7 @@ export default function RestoreScreen() {
 
   const problem = restoreProblem === null ? null : PROBLEM_TEXT[restoreProblem];
   const problemCard =
-    problem === null ? null : <ProblemCard title={problem[0]} body={problem[1]} footer={restoreProblem === 'restore-failed' ? undefined : 'copyRestore.nothingChanged'} testID={`restore-problem-${restoreProblem ?? ''}`} />;
+    problem === null ? null : <ProblemCard title={problem[0]} body={problem[1]} footer={restoreProblem === 'restore-failed' || restoreProblem === 'key-not-kept' ? undefined : 'copyRestore.nothingChanged'} testID={`restore-problem-${restoreProblem ?? ''}`} />;
 
   if (restore.kind === 'restoring' || restore.kind === 'restarting' || restore.kind === 'restart-needed') {
     return (

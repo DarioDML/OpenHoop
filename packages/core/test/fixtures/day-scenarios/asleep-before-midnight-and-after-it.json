@@ -1,0 +1,78 @@
+[
+ {
+  "day": "2026-05-04",
+  "window": [
+   1777834380,
+   1777936980
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1777834380,
+    1777861799,
+    27420,
+    "night"
+   ]
+  ],
+  "need": 27834,
+  "debt": 207,
+  "consistency": "needs-history",
+  "sleepScore": 89.9337174551,
+  "bank": "needs-history",
+  "hrv": 50.5922453502,
+  "hrvBeatsRejected": 0.000168258107938,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1710,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "47c2100e",
+  "stages": "38786156"
+ },
+ {
+  "day": "2026-05-05",
+  "window": [
+   1777936980,
+   1778004000
+  ],
+  "tzOffsetS": 7200,
+  "flags": [
+   "partial-day"
+  ],
+  "periods": [
+   [
+    1777936980,
+    1777964519,
+    27540,
+    "night"
+   ]
+  ],
+  "need": 28041,
+  "debt": 250.5,
+  "consistency": 24.7222222222,
+  "sleepScore": 76.8517377316,
+  "bank": "needs-history",
+  "hrv": 50.6519656245,
+  "hrvBeatsRejected": 0.000167525233488,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1117,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "1b638883",
+  "stages": "a3836fdd"
+ }
+]

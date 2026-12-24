@@ -1,4 +1,4 @@
-import { DatabaseKeyError, loadOrCreateDatabaseKey, type DatabaseKeyHost } from '@/data/databaseKey';
+import { DatabaseKeyError, loadOrCreateDatabaseKey, storeDatabaseKey, type DatabaseKeyHost } from '@/data/databaseKey';
 import { keyToHex } from '@/data/keyHex';
 import { storageProblemOf } from '@/data/storageProblem';
 
@@ -55,5 +55,18 @@ describe('the database key', () => {
     const phone = host('abc', false);
     expect(await loadOrCreateDatabaseKey(phone)).toEqual(FRESH);
     expect(phone.written).toEqual([keyToHex(FRESH)]);
+  });
+});
+
+describe('storing the key of a restored database', () => {
+  it('replaces nothing when the old value cannot be set aside', async () => {
+    const phone = { ...host('abc', true), setAside: () => Promise.reject(new Error('key store full')) };
+    await expect(storeDatabaseKey(phone, FRESH)).rejects.toThrow('key store full');
+    expect(phone.written).toEqual([]);
+  });
+
+  it('fails when the key store does not give the key back', async () => {
+    const phone = { ...host(null, true), setAside: () => Promise.resolve() };
+    await expect(storeDatabaseKey(phone, FRESH)).rejects.toBeInstanceOf(DatabaseKeyError);
   });
 });

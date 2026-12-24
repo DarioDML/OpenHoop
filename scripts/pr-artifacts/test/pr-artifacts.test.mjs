@@ -418,6 +418,20 @@ describe('Analytics impact report', () => {
     expect(report.summary.notCompared).toBe(false);
     expect(report.body).not.toContain('NOT compared');
   });
+
+  it('does not claim unchanged values when the snapshot of the change is missing', () => {
+    const dir = makeTempDir();
+    const baseFile = join(dir, 'base.json');
+    writeFileSync(baseFile, JSON.stringify({ seed: 42, days: [{ day: '2026-06-14', readiness: 78, flags: [] }] }));
+
+    for (const opts of [{}, { headSnapshotFile: join(dir, 'missing.json') }, { baseSnapshotFile: baseFile }]) {
+      const report = buildAnalyticsReport(opts);
+      expect(report.summary.snapshotMissing).toBe(true);
+      expect(report.body).toContain('Snapshot unavailable');
+      expect(report.body).not.toContain('No score drift');
+      expect(report.body).not.toContain('0 Δ');
+    }
+  });
 });
 
 describe('Android & iOS visual reports', () => {

@@ -1,0 +1,43 @@
+[
+ {
+  "day": "2026-02-10",
+  "window": [
+   1770673980,
+   1770755700
+  ],
+  "tzOffsetS": 3600,
+  "flags": [],
+  "periods": [
+   [
+    1770673980,
+    1770701699,
+    27720,
+    "night"
+   ]
+  ],
+  "need": 30339.998831,
+  "debt": 1309.999,
+  "consistency": 92.5891203704,
+  "sleepScore": 91.7178172569,
+  "bank": 3336.22751927,
+  "hrv": 50.5757583819,
+  "hrvBeatsRejected": 0.000166444740346,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": 48.9081262833,
+  "contributions": {
+   "hrv": -12.727034479,
+   "sleep": 6.89654539573,
+   "rhr": 4.73861536657
+  },
+  "offNight": "none",
+  "load": 14.2290332224,
+  "loadSoFar": null,
+  "loadDose": 1216.62617683,
+  "loadMinutes": 1362,
+  "loadTrend": "easing",
+  "worn": "no-data",
+  "record": "4f062e59",
+  "stages": "e9fc5bc5"
+ }
+]

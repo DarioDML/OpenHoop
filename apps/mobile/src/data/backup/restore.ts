@@ -15,6 +15,8 @@ export interface RestoreHost {
   folder: DatabaseFolder;
   openScratch(): Promise<SqlDriver>;
   openStaging(): Promise<SqlDriver>;
+  /** Makes sure the next start finds the key the staging database was written with. */
+  storeKey(): Promise<void>;
   /** Stops everything that writes to the database in use. */
   quiesce(): Promise<void>;
   /** From here until the app restarts nothing writes to the database in use. */
@@ -119,6 +121,7 @@ export async function restoreFrom(host: RestoreHost, plan: RestorePlan): Promise
   await stageRestore(host, plan);
   let closing = false;
   try {
+    await host.storeKey();
     await host.quiesce();
     closing = true;
     await host.closeCurrent();
