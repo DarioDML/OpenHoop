@@ -418,6 +418,26 @@ describe('a chunk whose start was missed', () => {
     expect(await times()).toHaveLength(20);
   });
 
+  it('is taken at once when only an earlier copy was damaged', async () => {
+    const broken = second.map((frame, i) => (i === 4 ? damaged(frame) : frame));
+    const answers = [first, endOfFirst];
+    let requests = 0;
+    let sent = false;
+    const requestsAtAck: number[] = [];
+    await connected((command, endToken) => {
+      if (command === 22) return answers[(requests += 1) - 1] ?? second;
+      if (endToken === toHex(token(1))) {
+        requestsAtAck.push(requests);
+        return [historyComplete(NOW_S)];
+      }
+      if (sent) return [];
+      sent = true;
+      return broken;
+    });
+    expect(requestsAtAck).toEqual([3]);
+    expect(await times()).toHaveLength(20);
+  });
+
   it('keeps what earlier copies brought when a late end comes in between', async () => {
     const without = (n: number, late: readonly Uint8Array[] = []): Uint8Array[] => second.flatMap((frame, i) => (i === n ? [damaged(frame), ...late] : [frame]));
     await connected((command) => (command === 22 ? first : []));
