@@ -2,6 +2,6 @@
 export const SAMPLE_DECODER_VERSION = 5;
 
 // Bump when day records gain or change a value, so stored days are recomputed once.
-export const DAY_RECORD_VERSION = 30;
+export const DAY_RECORD_VERSION = 31;
 
 export { SCHEMA_VERSION } from './store/migrations';

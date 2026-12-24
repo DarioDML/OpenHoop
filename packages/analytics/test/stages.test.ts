@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALGO, STAGE_EPOCH_S, classifyRecentStages, classifyStages, stageTrace } from '../src';
+import { CANDIDATE_ALGO, STAGE_EPOCH_S, classifyRecentStages, classifyStages, stageTrace } from '../src';
 import type { Sample, SleepStage } from '../src';
 import { sample } from './helpers';
 
@@ -65,7 +65,7 @@ describe('sleep stages, parity with train_stages.py', () => {
     const result = classifyStages(nightSamples(), [span]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.algo).toBe(ALGO.stages);
+    expect(result.algo).toBe(CANDIDATE_ALGO.stagesV2);
     const expected = fixture.stages.flatMap((stage, k) => (stage === null ? [] : [{ t: T0 + k * STAGE_EPOCH_S, stage }]));
     expect(result.value.epochs).toEqual(expected);
     const total = result.value.totals.wake + result.value.totals.light + result.value.totals.deep + result.value.totals.rem;
@@ -137,14 +137,14 @@ describe('sleep stages, behaviour', () => {
   });
 
   it('gives a reason instead of stages when the data cannot support them', () => {
-    expect(classifyStages(nightSamples(), [])).toEqual({ ok: false, reason: 'no-sleep', algo: ALGO.stages });
+    expect(classifyStages(nightSamples(), [])).toEqual({ ok: false, reason: 'no-sleep', algo: CANDIDATE_ALGO.stagesV2 });
     const noHr = nightSamples().map((s) => ({ ...s, hr: null }));
-    expect(classifyStages(noHr, [span])).toEqual({ ok: false, reason: 'missing-signal', algo: ALGO.stages });
+    expect(classifyStages(noHr, [span])).toEqual({ ok: false, reason: 'missing-signal', algo: CANDIDATE_ALGO.stagesV2 });
     const noMotion = nightSamples().map((s) => ({ ...s, motionG: null }));
-    expect(classifyStages(noMotion, [span])).toEqual({ ok: false, reason: 'missing-signal', algo: ALGO.stages });
+    expect(classifyStages(noMotion, [span])).toEqual({ ok: false, reason: 'missing-signal', algo: CANDIDATE_ALGO.stagesV2 });
     const sparse = nightSamples().map((s, i) => (i % 30 < 25 && i > 3600 ? { ...s, hr: null } : s));
-    expect(classifyStages(sparse, [span])).toEqual({ ok: false, reason: 'low-coverage', algo: ALGO.stages });
-    expect(classifyRecentStages(nightSamples(), T0, T0)).toEqual({ ok: false, reason: 'no-sleep', algo: ALGO.stages });
+    expect(classifyStages(sparse, [span])).toEqual({ ok: false, reason: 'low-coverage', algo: CANDIDATE_ALGO.stagesV2 });
+    expect(classifyRecentStages(nightSamples(), T0, T0)).toEqual({ ok: false, reason: 'no-sleep', algo: CANDIDATE_ALGO.stagesV2 });
   });
 
   it('needs ten seconds of readings in an epoch', () => {

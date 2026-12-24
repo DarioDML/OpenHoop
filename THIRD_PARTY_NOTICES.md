@@ -46,7 +46,7 @@ Licence: Open Data Commons Attribution License v1.0 (ODC-By), https://opendataco
 
 The dataset itself is not in this repository. Derived from it:
 
-- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`.
+- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts` and `packages/analytics/src/stagesModelV3.ts`, fitted by `packages/analytics/test/train_stages.py` and `packages/analytics/test/train_stages_v3.py`.
 - The validation numbers in `docs/metrics/sleep-stages.md`.
 
 ## The Bitbrain Open Access Sleep (BOAS) dataset
@@ -56,7 +56,7 @@ Licence: CC0 1.0 Universal, as stated in the dataset's `dataset_description.json
 
 The dataset itself is not in this repository. Derived from it:
 
-- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`, which reads its finger pulse wave, head motion and consensus stages.
+- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts` and `packages/analytics/src/stagesModelV3.ts`, fitted by `packages/analytics/test/train_stages.py` and `packages/analytics/test/train_stages_v3.py`, which read its finger pulse wave, head motion and consensus stages.
 - The validation numbers in `docs/metrics/sleep-stages.md`.
 
 ## Haaglanden Medisch Centrum sleep staging database
@@ -68,7 +68,7 @@ Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://cre
 
 The dataset itself is not in this repository. Derived from it:
 
-- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`, which reads its ECG and stages.
+- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts` and `packages/analytics/src/stagesModelV3.ts`, fitted by `packages/analytics/test/train_stages.py` and `packages/analytics/test/train_stages_v3.py`, which read its ECG and stages.
 - The validation numbers in `docs/metrics/sleep-stages.md`.
 
 ## A Multi-Night Instantaneous Heart Rate and Accelerometry Dataset with EEG Sleep Stage Labels (BIDSleep)
@@ -78,9 +78,20 @@ Standard PhysioNet citation: Goldberger A, Amaral L, Glass L, Hausdorff J, Ivano
 Related paper: Song T-A, Zhang Y, Zhou Z, Hou L, Malekzadeh M, Behzad A, Dutta J. "AI-driven sleep staging using instantaneous heart rate and accelerometry: Insights from an Apple Watch study". IEEE Transactions on Biomedical Engineering, 2025. https://doi.org/10.1109/TBME.2025.3612158
 Licence: Open Data Commons Attribution License v1.0 (ODC-By), https://opendatacommons.org/licenses/by/1-0/
 
+The dataset itself is not in this repository. Derived from it:
+
+- The coefficients of version 3 of the sleep stages in `packages/analytics/src/stagesModelV3.ts`, fitted by `packages/analytics/test/train_stages_v3.py`.
+- The home-night checks of both sleep stage models in `docs/metrics/sleep-stages.md`.
+
+## Aalborg University Wearable Sleep Study (AAUWSS)
+
+Source: Djanian S, Nielsen TD, Nielsen SH, Bruun A. "Aalborg University Wearable Sleep Study (AAUWSS)" (version 1.1). Zenodo, 2025. https://doi.org/10.5281/zenodo.16919071
+Related paper: Djanian S, Nielsen TD, Nielsen SH, Bruun A. "Towards real-time sleep stage classification: A deep learning approach leveraging PPG and ECG". Physiological Measurement, 2026. https://doi.org/10.1088/1361-6579/ae5458
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
 The dataset itself is not in this repository, and nothing shipped is fitted on it. Derived from it:
 
-- The home-night check of the sleep stage model in `docs/metrics/sleep-stages.md`, printed by `packages/analytics/test/train_stages.py --home`.
+- The check of both sleep stage models on lab nights they had not seen, in `docs/metrics/sleep-stages.md`.
 
 ## RecoFit: Exercise Recognition from Wearable Sensors
 

@@ -769,7 +769,7 @@
   "calc.resp.rsa@1.line": "Reads your breathing from the small rhythm it leaves in your heartbeat.",
   "calc.temp.night-mean@1.line": "Compares last night's skin temperature with the average of your last 14 nights.",
   "calc.sleep.score@1.line": "Compares the sleep you got with the sleep you needed, and how regular your nights are.",
-  "calc.stages.nn-hmm30s@2.line": "Sorts every 30 seconds of your sleep into awake, light, deep or REM from your heart rate, movement and heartbeat timing around that moment.",
+  "calc.stages.nn-ctx-hmm30s@3.line": "Sorts every 30 seconds of your sleep into awake, light, deep or REM from your heart rate, movement and heartbeat timing, and weighs the 20 minutes around that moment. The night in progress uses a simpler version.",
   "calc.hrmax.profile@1.line": "Works out Load with the maximum heart rate from your profile, or 208 − 0.7 × your age when that is empty.",
   "calc.metric.maxHr": "Maximum heart rate for Load",
   "calc.load.dse-hrr@1.line": "Gives each minute more weight the higher your heart rate climbs into its reserve, and adds the minutes up for the day.",

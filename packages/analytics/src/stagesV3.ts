@@ -6,18 +6,18 @@ import type { NightPosterior, StageSpan, StagedNight } from './stages';
 import { STAGE_MODEL } from './stagesModel';
 import { STAGE_MODEL_V3 } from './stagesModelV3';
 import { mapSeries, nanSeries, ranks, seriesMedian, sortedMedian, subtract, windowMax, windowMean, windowMedian, windowMin, windowSd } from './stageWindows';
-import { CANDIDATE_ALGO } from './types';
+import { ALGO } from './types';
 import type { Outcome, Sample } from './types';
 
 /**
- * Sleep stages, candidate model stages.nn-ctx-hmm30s@3, for a finished night only. Reference: test/stage_features_v3.py and
+ * Sleep stages, standard model stages.nn-ctx-hmm30s@3, for a finished night only. Reference: test/stage_features_v3.py and
  * test/train_stages_v3.py.
  *
- * It reads the inputs of the standard model (stages.ts) plus short movements inside each epoch, motion, heart rate and variability
+ * It reads the inputs of version 2 (stages.ts) plus short movements inside each epoch, motion, heart rate and variability
  * measures against the night itself, changes in the beat measures and band means of a few inputs from 30 seconds to 15 minutes
  * before and after the epoch. A first network turns them into log-probabilities of wake / light / deep / REM; a second network reads
- * those over the 20 minutes around each epoch. The hidden Markov smoothing, the awake rule and the period handling are those of the
- * standard model, with this model's own class shares, transitions and decoder settings.
+ * those over the 20 minutes around each epoch. The hidden Markov smoothing, the awake rule and the period handling are those of
+ * version 2, with this model's own class shares, transitions and decoder settings.
  */
 
 const CLASS_COUNT = 4;
@@ -628,7 +628,7 @@ function nightPosterior(rows: readonly Sample[], series: EpochSeries, onset: num
 }
 
 export function classifyStagesV3(samples: readonly Sample[], spans: readonly StageSpan[]): Outcome<StagedNight> {
-  return stageNight(samples, spans, { algo: CANDIDATE_ALGO.stages, wakeShare: MODEL.wakeShare, posterior: nightPosterior });
+  return stageNight(samples, spans, { algo: ALGO.stages, wakeShare: MODEL.wakeShare, posterior: nightPosterior });
 }
 
 export const STAGE_V3_VALIDATION = STAGE_MODEL_V3.validation;
@@ -640,7 +640,7 @@ export interface StageValidation {
 }
 
 export function stageValidationOf(algo: string | null | undefined): StageValidation {
-  if (algo === CANDIDATE_ALGO.stages) {
+  if (algo === undefined || algo === null || algo === ALGO.stages) {
     const { nights, accuracy, kappa } = STAGE_V3_VALIDATION.lab;
     return { subjects: nights, accuracy, kappa };
   }

@@ -94,7 +94,7 @@ describe.each(variants)('sleep stages v3, parity with train_stages_v3.py, $name'
     const result = classifyStagesV3(nightSamples(variant.beats), [span]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.algo).toBe(CANDIDATE_ALGO.stages);
+    expect(result.algo).toBe(ALGO.stages);
     const expected = variant.stages.flatMap((stage, k) => (stage === null ? [] : [{ t: T0 + k * STAGE_EPOCH_S, stage }]));
     expect(result.value.epochs).toEqual(expected);
     const totals = result.value.totals;
@@ -110,12 +110,12 @@ describe('sleep stages v3, behaviour', () => {
     const result = classifyStagesV3(nightSamples(), [second, first]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.algo).toBe(CANDIDATE_ALGO.stages);
+    expect(result.algo).toBe(ALGO.stages);
     expect(result.value.epochs.every((e) => e.t + STAGE_EPOCH_S <= first.offset + 1 || e.t >= second.onset)).toBe(true);
     expect(result.value.epochs[0]?.t).toBe(T0);
   });
 
-  it('gives the same reasons as the standard model, under its own algo id', () => {
+  it('gives the same reasons as version 2, under its own algo id', () => {
     const noHr = nightSamples().map((s) => ({ ...s, hr: null }));
     const noMotion = nightSamples().map((s) => ({ ...s, motionG: null }));
     const sparse = nightSamples().map((s, i) => (i % 30 < 25 && i > 3600 ? { ...s, hr: null } : s));
@@ -127,9 +127,9 @@ describe('sleep stages v3, behaviour', () => {
       [sparse, [span], 'low-coverage'],
     ];
     for (const [samples, spans, reason] of cases) {
-      const standard = classifyStages(samples, spans);
-      expect(standard).toMatchObject({ ok: false, reason });
-      expect(classifyStagesV3(samples, spans)).toEqual({ ...standard, algo: CANDIDATE_ALGO.stages });
+      const earlier = classifyStages(samples, spans);
+      expect(earlier).toMatchObject({ ok: false, reason });
+      expect(classifyStagesV3(samples, spans)).toEqual({ ...earlier, algo: ALGO.stages });
     }
   });
 
@@ -140,8 +140,8 @@ describe('sleep stages v3, behaviour', () => {
 
 describe('stageValidationOf', () => {
   it('gives the lab result of the model that staged the night', () => {
-    expect(stageValidationOf(CANDIDATE_ALGO.stages)).toEqual({ subjects: STAGE_V3_VALIDATION.lab.nights, accuracy: STAGE_V3_VALIDATION.lab.accuracy, kappa: STAGE_V3_VALIDATION.lab.kappa });
-    expect(stageValidationOf(ALGO.stages)).toEqual({ subjects: STAGE_VALIDATION.subjects, accuracy: STAGE_VALIDATION.accuracy, kappa: STAGE_VALIDATION.kappa });
+    expect(stageValidationOf(ALGO.stages)).toEqual({ subjects: STAGE_V3_VALIDATION.lab.nights, accuracy: STAGE_V3_VALIDATION.lab.accuracy, kappa: STAGE_V3_VALIDATION.lab.kappa });
+    expect(stageValidationOf(CANDIDATE_ALGO.stagesV2)).toEqual({ subjects: STAGE_VALIDATION.subjects, accuracy: STAGE_VALIDATION.accuracy, kappa: STAGE_VALIDATION.kappa });
     expect(stageValidationOf(undefined)).toEqual(stageValidationOf(ALGO.stages));
   });
 });
