@@ -565,7 +565,7 @@
   "privacy.retentionConfirmBody": "Ruwe records ouder dan {days} dagen worden nu en na elke synchronisatie verwijderd. Ze kunnen later niet opnieuw gedecodeerd of gedoneerd worden. Waarden en scores blijven.",
   "privacy.retentionConfirm": "Verwijderen",
   "privacy.export.csv": "CSV",
-  "privacy.export.csvBody": "Waarden per seconde en dagscores, één bestand per tabel",
+  "privacy.export.csvBody": "Waarden per seconde, één bestand per maand, en dagscores, één bestand per tabel",
   "privacy.export.json": "JSON",
   "privacy.export.jsonBody": "Elke tabel als JSON, met trainingen inclusief hartslag en gps",
   "privacy.export.database": "Volledige database",

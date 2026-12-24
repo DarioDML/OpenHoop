@@ -53,7 +53,7 @@ class IntervalUnion {
   }
 }
 
-function windowRmssdRange(rr: readonly number[], from: number, to: number, meanHr: number, windowS: number): number | null {
+function windowRmssdRange(rr: readonly number[], from: number, to: number, meanHr: number, windowS: number, afterGap: ReadonlySet<number>): number | null {
   const expectedBeats = (meanHr / 60) * windowS;
   const minClean = HRV_MIN_BEAT_FRACTION * expectedBeats;
   let cleanCount = 0;
@@ -62,6 +62,7 @@ function windowRmssdRange(rr: readonly number[], from: number, to: number, meanH
   let prev = Number.NaN;
   for (let i = from; i < to; i++) {
     const x = itemAt(rr, i);
+    if (afterGap.has(i)) prev = Number.NaN;
     if (!(x >= RR_MIN_MS && x <= RR_MAX_MS)) continue;
     if (Number.isNaN(prev)) {
       cleanCount++;
@@ -79,10 +80,6 @@ function windowRmssdRange(rr: readonly number[], from: number, to: number, meanH
   return Math.sqrt(sum / diffCount);
 }
 
-function windowRmssd(rr: number[], meanHr: number, windowS: number): number | null {
-  return windowRmssdRange(rr, 0, rr.length, meanHr, windowS);
-}
-
 export function rmssdSeries(samples: readonly Sample[], windowS: number): RmssdPoint[] {
   if (!(windowS > 0)) return [];
   const sorted = sortedUnique(samples);
@@ -94,12 +91,16 @@ export function rmssdSeries(samples: readonly Sample[], windowS: number): RmssdP
     const start = origin + Math.floor(((sorted[i]?.t ?? origin) - origin) / windowS) * windowS;
     const end = start + windowS;
     const rr: number[] = [];
+    const afterGap = new Set<number>();
+    let last: number | null = null;
     let count = 0;
     let sum = 0;
     while (i < sorted.length && (sorted[i]?.t ?? Infinity) < end) {
       const s = sorted[i];
       i++;
       if (s === undefined) continue;
+      if (last !== null && s.t - last > 1) afterGap.add(rr.length);
+      last = s.t;
       if (isValidHr(s.hr)) {
         count++;
         sum += s.hr;
@@ -107,7 +108,7 @@ export function rmssdSeries(samples: readonly Sample[], windowS: number): RmssdP
       for (const x of s.rr) rr.push(x);
     }
     if (count === 0) continue;
-    const value = windowRmssd(rr, sum / count, windowS);
+    const value = windowRmssdRange(rr, 0, rr.length, sum / count, windowS, afterGap);
     if (value !== null) out.push({ t: start, rmssd: value });
   }
   return out;
@@ -130,6 +131,7 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
     const hrSum = new Float64Array(n + 1);
     const firstBeat = new Int32Array(n + 1);
     const rrFlat: number[] = [];
+    const afterGap = new Set<number>();
     for (let i = 0; i < n; i++) {
       const s = itemAt(slice, i);
       const hr = s.hr;
@@ -137,6 +139,7 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
       hrCount[i + 1] = itemAt(hrCount, i) + (valid ? 1 : 0);
       hrSum[i + 1] = itemAt(hrSum, i) + (valid ? hr : 0);
       const srr = s.rr;
+      if (i > 0 && s.t - itemAt(slice, i - 1).t > 1) afterGap.add(rrFlat.length);
       for (let j = 0; j < srr.length; j++) rrFlat.push(itemAt(srr, j));
       firstBeat[i + 1] = rrFlat.length;
     }
@@ -150,7 +153,7 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
       const count = itemAt(hrCount, hi) - itemAt(hrCount, lo);
       if (count === 0) continue;
       const meanHr = (itemAt(hrSum, hi) - itemAt(hrSum, lo)) / count;
-      const v = windowRmssdRange(rrFlat, itemAt(firstBeat, lo), itemAt(firstBeat, hi), meanHr, HRV_WINDOW_S);
+      const v = windowRmssdRange(rrFlat, itemAt(firstBeat, lo), itemAt(firstBeat, hi), meanHr, HRV_WINDOW_S, afterGap);
       if (v === null) continue;
       values.push(v);
       if ((start - period.onset) % BEAT_TIMING_TILE_S === 0) tiles.push(slice.slice(lo, hi));
@@ -173,6 +176,7 @@ export function nightlyHrvV1WithShare(samples: Sample[], night: Night): Outcome<
 
 interface CleanedBeats {
   rr: number[];
+  afterGap: Set<number>;
   firstBeat: Int32Array;
   restless: Int32Array;
   accepted: boolean[];
@@ -184,12 +188,15 @@ interface CleanedBeats {
 function cleanedBeats(slice: readonly Sample[]): CleanedBeats {
   const n = slice.length;
   const rr: number[] = [];
+  const afterGap = new Set<number>();
   const firstBeat = new Int32Array(n + 1);
   const restless = new Int32Array(n + 1);
   const restlessG = restlessThreshold(slice, 0, n);
   for (let i = 0; i < n; i++) {
     const s = slice[i];
     firstBeat[i] = rr.length;
+    const before = slice[i - 1];
+    if (s !== undefined && before !== undefined && s.t - before.t > 1) afterGap.add(rr.length);
     for (const x of s?.rr ?? []) rr.push(x);
     const motion = s?.motionG ?? null;
     restless[i + 1] = (restless[i] ?? 0) + (motion !== null && motion > restlessG ? 1 : 0);
@@ -198,7 +205,7 @@ function cleanedBeats(slice: readonly Sample[]): CleanedBeats {
   const { accepted, kept, total } = cleanRrRelative(rr);
   const acceptedMs = new Float64Array(rr.length + 1);
   for (let b = 0; b < rr.length; b++) acceptedMs[b + 1] = (acceptedMs[b] ?? 0) + (accepted[b] === true ? (rr[b] ?? 0) : 0);
-  return { rr, firstBeat, restless, accepted, acceptedMs, kept, total };
+  return { rr, afterGap, firstBeat, restless, accepted, acceptedMs, kept, total };
 }
 
 function cleanedWindowRmssd(beats: CleanedBeats, lo: number, hi: number, minAcceptedMs: number): number | null {
@@ -206,7 +213,7 @@ function cleanedWindowRmssd(beats: CleanedBeats, lo: number, hi: number, minAcce
   const from = beats.firstBeat[lo] ?? 0;
   const to = beats.firstBeat[hi] ?? 0;
   if ((beats.acceptedMs[to] ?? 0) - (beats.acceptedMs[from] ?? 0) < minAcceptedMs) return null;
-  return rmssdAccepted(beats.rr, beats.accepted, from, to);
+  return rmssdAccepted(beats.rr, beats.accepted, from, to, beats.afterGap);
 }
 
 export function rmssdSeriesV2(samples: readonly Sample[], windowS: number): RmssdPoint[] {

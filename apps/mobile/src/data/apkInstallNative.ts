@@ -3,6 +3,7 @@ import { File } from 'expo-file-system';
 import { getContentUriAsync } from 'expo-file-system/legacy';
 import { startActivityAsync } from 'expo-intent-launcher';
 
+import { apkIdentity, ownIdentity } from '@/lib/updates/buildKind';
 import { currentNetworkPrefs } from '@/net';
 import { netDownload } from '@/net/download';
 import { checkRequest } from '@/net/gate';
@@ -44,6 +45,8 @@ export function nativeInstallDeps(): InstallDeps {
     },
     readText: (uri) => new File(uri).text(),
     sha256: async (uri) => hex(await digest(CryptoDigestAlgorithm.SHA256, await new File(uri).arrayBuffer())),
+    ownIdentity,
+    inspect: apkIdentity,
     remove: async (uri) => removeFile(uri),
     openInstaller: async (uri) => {
       const data = await getContentUriAsync(uri);

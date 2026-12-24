@@ -34,13 +34,17 @@ import { daySummary } from './day/summary';
 import { packEventFromPacket, sampleFromPacket } from './mapping';
 import { observedMaxHr } from './observedMax';
 import { plausibleDay } from './plausibility';
+import { dayNumber } from './previewSummary';
 import { emptySignals, insertSignals, mergeSignals, signalRangeOf, signalsFromPacket } from './signals';
 import { applySleepEdits, editsTouching, measuredNight } from './sleepEdits';
 import type { MergedSleepPeriod } from './sleepEdits';
-import { emptyWornSeconds, loadWearChanges, phaseAt, wornSeconds } from './wear';
+import { emptyWornSeconds, loadWearChanges, phaseAt, readingGaps, wornSeconds } from './wear';
 import type { WearChange } from './wear';
-import { bindStore, parseRr, toSampleSource, toSampleState, writeDayInTx, writeSleepStagesInTx } from './store/store';
+import { ChunkIntegrityError } from './store/chunkCodec';
+import { bindStore, deleteDayInTx, parseRr, toSampleSource, toSampleState, writeDayInTx, writeSleepStagesInTx } from './store/store';
 import { MAIN_NIGHT_LATEST_TOD_S, MAIN_NIGHT_SCAN_AFTER_S, SKIN_BASELINE_MIN_DAYS } from './thresholds';
+import { loadTzTimeline, localDayStart, nightOffsetS, timeOfDay, tzOffsetAt, tzOffsetsBetween } from './tzTimeline';
+import type { TzTimeline } from './tzTimeline';
 import type {
   DayRecord,
   DeleteBeforeResult,
@@ -68,6 +72,7 @@ const CLOCK_OFFSET_LIMIT_S = 120;
 const PARTIAL_DAY_SAMPLES = 20 * HOUR_S;
 export { SKIN_BASELINE_MIN_DAYS };
 const EARLIEST_DAY = '0000-01-01';
+const LATEST_DAY = '9999-12-31';
 
 export const SOURCE_RANK: Readonly<Record<SampleSource, number>> = { history: 0, live: 1, hrm: 2 };
 
@@ -76,6 +81,7 @@ export interface RecomputeOptions {
   from: number;
   to: number;
   profile: Profile;
+  /** Used only while the device has no stored history of time zones. */
   tzOffsetS: number;
   calibration?: Calibration;
   choices?: AlgoChoices;
@@ -106,7 +112,7 @@ interface Context {
   store: Store;
   deviceId: number;
   profile: Profile;
-  tz: number;
+  zones: TzTimeline;
   calibration: Calibration;
   first: number;
   last: number;
@@ -155,14 +161,6 @@ function formatDayIndex(index: number): string {
 
 function localDayIndex(unixS: number, tz: number): number {
   return Math.floor((unixS + tz) / DAY_S);
-}
-
-function localMidnight(index: number, tz: number): number {
-  return index * DAY_S - tz;
-}
-
-function timeOfDay(unixS: number, tz: number): number {
-  return (((unixS + tz) % DAY_S) + DAY_S) % DAY_S;
 }
 
 export function dayKey(unixS: number, tzOffsetS: number): string {
@@ -350,6 +348,11 @@ function evictBefore(ctx: Context, unixS: number): void {
   for (const index of ctx.blocks.keys()) if (index < limit) ctx.blocks.delete(index);
 }
 
+function noonOffsetS(zones: TzTimeline, index: number): number {
+  const noon = index * DAY_S + 12 * HOUR_S;
+  return tzOffsetAt(zones, noon - tzOffsetAt(zones, noon));
+}
+
 type NightRole = SleepRole | null;
 
 function nightRole(night: Night<SleepPeriod & { role?: SleepRole }>): NightRole {
@@ -357,10 +360,11 @@ function nightRole(night: Night<SleepPeriod & { role?: SleepRole }>): NightRole 
   return night.periods.some((p) => p.role === 'nap') ? 'nap' : null;
 }
 
-export function pickMainNight<P extends SleepPeriod & { role?: SleepRole }>(nights: Night<P>[], index: number, tz: number): Night<P> | null {
+export function pickMainNight<P extends SleepPeriod & { role?: SleepRole }>(nights: Night<P>[], index: number, zones: TzTimeline): Night<P> | null {
   let best: Night<P> | null = null;
   let bestPromoted = false;
   for (const night of nights) {
+    const tz = nightOffsetS(zones, night.offset);
     if (localDayIndex(night.offset, tz) !== index) continue;
     const role = nightRole(night);
     if (role === 'nap') continue;
@@ -389,7 +393,7 @@ function mergedPeriods(ctx: Context, samples: Sample[], from: number, to: number
 }
 
 function wornDerived(ctx: Context, start: number, end: number, samples: readonly Sample[]): Derived {
-  const worn = wornSeconds(ctx.wear, start, end);
+  const worn = wornSeconds(ctx.wear, start, end, readingGaps(samples, start, end));
   if (worn === null || end <= start) return missing('no-data', WEAR_ALGO);
   return { value: Math.max(0, worn.wornS - emptyWornSeconds(ctx.wear, samples)), reason: null, coverage: worn.knownS / (end - start), algo: WEAR_ALGO };
 }
@@ -401,21 +405,28 @@ function nightsOf(periods: MergedSleepPeriod[]): Night<MergedSleepPeriod>[] {
 async function mainNightOf(ctx: Context, index: number): Promise<Night<MergedSleepPeriod> | null> {
   const cached = ctx.mains.get(index);
   if (cached !== undefined) return cached;
-  const midnight = localMidnight(index, ctx.tz);
-  const from = Math.max(midnight - SCAN_BEFORE_S, ctx.first);
-  const to = Math.min(midnight + SCAN_AFTER_S, ctx.last + 1);
+  const offsets = tzOffsetsBetween(ctx.zones, (index - 2) * DAY_S, (index + 2) * DAY_S);
+  const from = Math.max(index * DAY_S - Math.max(...offsets) - SCAN_BEFORE_S, ctx.first);
+  const to = Math.min(index * DAY_S - Math.min(...offsets) + SCAN_AFTER_S, ctx.last + 1);
   let found: Night<MergedSleepPeriod> | null = null;
   if (from < to) {
     const { samples } = await readWindow(ctx, from, to, false);
-    found = pickMainNight(nightsOf(mergedPeriods(ctx, samples, from, to)), index, ctx.tz);
+    found = pickMainNight(nightsOf(mergedPeriods(ctx, samples, from, to)), index, ctx.zones);
   }
   ctx.mains.set(index, found);
   return found;
 }
 
-async function boundary(ctx: Context, index: number): Promise<number> {
+async function ownBoundary(ctx: Context, index: number): Promise<number> {
   const main = await mainNightOf(ctx, index);
-  return main === null ? localMidnight(index, ctx.tz) : main.onset;
+  return main === null ? localDayStart(ctx.zones, index) : main.onset;
+}
+
+/** After a jump back over the date line a night can end on the date before the last one, so near a change no day may start before the two before it. */
+async function boundary(ctx: Context, index: number): Promise<number> {
+  const start = await ownBoundary(ctx, index);
+  if (tzOffsetsBetween(ctx.zones, (index - 4) * DAY_S, (index + 3) * DAY_S).length === 1) return start;
+  return Math.max(start, await ownBoundary(ctx, index - 1), await ownBoundary(ctx, index - 2));
 }
 
 async function dayWindow(ctx: Context, index: number): Promise<{ start: number; end: number }> {
@@ -461,7 +472,7 @@ async function computeDay(
   versions: ActiveVersions,
   shadow: ShadowSink | null,
 ): Promise<ComputedDay | null> {
-  const { tz } = ctx;
+  const { zones } = ctx;
   const { samples, chunkIds } = await readWindow(ctx, start, end);
   if (samples.length === 0) return null;
 
@@ -469,7 +480,8 @@ async function computeDay(
   const scanned = await mainNightOf(ctx, index);
   const { samples: before } = await readWindow(ctx, start - BED_LEAD_IN_MAX_S, start, false);
   const periods = mergedPeriods(ctx, samples, start, end, before).filter((p) => p.onset >= start && p.onset < end);
-  const main = scanned === null ? null : pickMainNight(nightsOf(periods), index, tz);
+  const main = scanned === null ? null : pickMainNight(nightsOf(periods), index, zones);
+  const tz = main === null ? noonOffsetS(zones, index) : nightOffsetS(zones, main.offset);
   const periodRecords: SleepPeriodRecord[] = periods.map((p) => ({
     onset: p.onset,
     offset: p.offset,
@@ -488,6 +500,7 @@ async function computeDay(
     start,
     end,
     tz,
+    zones,
     year: Number(key.slice(0, 4)),
     running: end > ctx.last,
     samples,
@@ -552,13 +565,35 @@ async function loggedActivities(store: Store, deviceId: number): Promise<Interva
 }
 
 async function firstAffectedDay(ctx: Context, from: number): Promise<number | null> {
-  const lastIndex = localDayIndex(ctx.last, ctx.tz) + 1;
-  for (let index = localDayIndex(from, ctx.tz) - 1; index <= lastIndex; index++) {
+  const lastIndex = localDayIndex(ctx.last, Math.max(...tzOffsetsBetween(ctx.zones, ctx.last - DAY_S, ctx.last + DAY_S))) + 1;
+  const firstIndex = localDayIndex(from, Math.min(...tzOffsetsBetween(ctx.zones, from - DAY_S, from + DAY_S))) - 1;
+  for (let index = firstIndex; index <= lastIndex; index++) {
     const { start, end } = await dayWindow(ctx, index);
     if (start > ctx.last) return null;
     if (end > start && end > from) return index;
   }
   return null;
+}
+
+/** A stored day whose readings all went to other days would count them twice. Days without readings, and what the wearer added by hand, are kept. */
+async function removeReplacedDays(ctx: Context, computed: readonly ShadowDay[], fromDay: string, toDay: string): Promise<void> {
+  const { store, deviceId } = ctx;
+  const written = new Set(computed.map((d) => d.day));
+  const placedEdits = new Set(computed.flatMap((d) => d.record.sleep.periods.map((p) => p.editId)));
+  const unplaced = new Set(ctx.edits.filter((e) => !e.removed && !placedEdits.has(e.id)).map((e) => e.id));
+  const replaced: string[] = [];
+  const keys = await store.driver.all<{ day: string }>('SELECT day FROM daily_metrics WHERE device_id = ? AND day >= ? AND day <= ?', [deviceId, fromDay, toDay]);
+  for (const { day: key } of keys) {
+    const day = written.has(key) || ctx.manualDays.has(key) ? null : await store.getDay(deviceId, key);
+    if (day === null || day.start > ctx.last) continue;
+    if (day.sleep.periods.some((p) => p.editId !== null && unplaced.has(p.editId))) continue;
+    const rows = await store.driver.all('SELECT 1 FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? LIMIT 1', [deviceId, day.start, day.end]);
+    if (rows.length > 0) replaced.push(day.day);
+  }
+  if (replaced.length === 0) return;
+  await store.driver.transaction(async (tx) => {
+    for (const day of replaced) await deleteDayInTx(tx, deviceId, day);
+  });
 }
 
 type DayMode = 'store' | 'shadow';
@@ -586,7 +621,7 @@ async function runDays(
     store,
     deviceId,
     profile: opts.profile,
-    tz: opts.tzOffsetS,
+    zones: (await loadTzTimeline(store, deviceId)) ?? [{ from: 0, offsetS: opts.tzOffsetS }],
     calibration: opts.calibration ?? DEFAULT_CALIBRATION,
     first: range.first,
     last,
@@ -609,15 +644,19 @@ async function runDays(
   if (from >= to) return [];
 
   for (;;) {
-    const firstIndex = await firstAffectedDay(ctx, from);
-    if (firstIndex === null) return [];
-    const history = (await store.listDays(deviceId, EARLIEST_DAY, formatDayIndex(firstIndex - 1))).map(plausibleDay);
+    const affected = await firstAffectedDay(ctx, from);
+    if (affected === null) return [];
+    const before = await store.listDays(deviceId, EARLIEST_DAY, formatDayIndex(affected - 1));
+    const affectedStart = await boundary(ctx, affected);
+    const reaching = before.filter((d) => d.end > affectedStart);
+    const firstIndex = reaching.reduce((first, d) => Math.min(first, dayNumber(d.day)), affected);
+    const history = before.filter((d) => dayNumber(d.day) < firstIndex).map(plausibleDay);
     if (history.length === 0 && from > range.first) {
       from = range.first;
       continue;
     }
 
-    const total = Math.max(1, localDayIndex(to - 1, ctx.tz) - firstIndex + 1);
+    const total = Math.max(1, localDayIndex(to - 1, tzOffsetAt(ctx.zones, to - 1)) - firstIndex + 1);
     const out: ShadowDay[] = [];
     const pendingWrites: { record: DayRecord; start: number; end: number; stages: StageEpochRow[] }[] = [];
     const flushWrites = async (): Promise<void> => {
@@ -630,7 +669,8 @@ async function runDays(
         }
       });
     };
-    for (let index = firstIndex; ; index++) {
+    let index = firstIndex;
+    for (; ; index++) {
       const { start, end } = await dayWindow(ctx, index);
       if (start >= to || start > last) break;
       onProgress?.(Math.min(index - firstIndex, total), total);
@@ -644,10 +684,11 @@ async function runDays(
         if (pendingWrites.length >= WRITE_BATCH_DAYS) await flushWrites();
       }
       history.push(plausibleDay(record));
-      evictBefore(ctx, Math.min(end, localMidnight(index + 2, ctx.tz) - SCAN_BEFORE_S));
+      evictBefore(ctx, Math.min(end, localDayStart(ctx.zones, index + 2) - SCAN_BEFORE_S));
       out.push({ day: record.day, start, end, record, active, values: collector?.values() ?? {} });
     }
     await flushWrites();
+    if (mode === 'store') await removeReplacedDays(ctx, out, formatDayIndex(firstIndex), to > last ? LATEST_DAY : formatDayIndex(index - 1));
     onProgress?.(total, total);
     return out;
   }
@@ -665,6 +706,21 @@ export async function shadowDays(
   return runDays(store, opts, 'shadow', onProgress);
 }
 
+async function sortChunks(store: Store, deviceId: number): Promise<{ readable: number[]; damaged: number[] }> {
+  const readable: number[] = [];
+  const damaged: number[] = [];
+  for (const id of await store.listChunkIds(deviceId)) {
+    try {
+      await store.readChunkFrames(id);
+      readable.push(id);
+    } catch (error) {
+      if (!(error instanceof ChunkIntegrityError)) throw error;
+      damaged.push(id);
+    }
+  }
+  return { readable, damaged };
+}
+
 export async function rebuildFromRaw(
   store: Store,
   deviceId: number,
@@ -673,11 +729,12 @@ export async function rebuildFromRaw(
     const inner = bindStore(tx);
     const device = await inner.getDevice(deviceId);
     const ownerSince = device?.ownerSince ?? null;
-    const chunkIds = await inner.listChunkIds(deviceId);
-    // History whose raw chunk was pruned has no chunk_id and cannot be rebuilt, so only chunk-backed rows are replaced.
-    await tx.run("DELETE FROM samples_1hz WHERE device_id = ? AND source = 'history' AND chunk_id IS NOT NULL", [deviceId]);
-    await tx.run('DELETE FROM imu_blocks WHERE device_id = ? AND chunk_id IS NOT NULL', [deviceId]);
-    await tx.run('DELETE FROM optical_bursts WHERE device_id = ? AND chunk_id IS NOT NULL', [deviceId]);
+    const { readable: chunkIds, damaged } = await sortChunks(inner, deviceId);
+    // History whose raw chunk was pruned has no chunk_id, and a damaged chunk has no frames any more: neither can be rebuilt, so their rows stay.
+    const replaced = `device_id = ? AND chunk_id IS NOT NULL AND chunk_id NOT IN (${damaged.join(', ')})`;
+    await tx.run(`DELETE FROM samples_1hz WHERE source = 'history' AND ${replaced}`, [deviceId]);
+    await tx.run(`DELETE FROM imu_blocks WHERE ${replaced}`, [deviceId]);
+    await tx.run(`DELETE FROM optical_bursts WHERE ${replaced}`, [deviceId]);
     await inner.clearDerived(deviceId);
     let samples = 0;
     let signalRange: { from: number; to: number } | null = null;

@@ -192,6 +192,7 @@ describe('add-ons list', () => {
     ['network-off', /Downloading is not allowed yet/],
     ['download-failed', /The download failed/],
     ['hash-mismatch', /The download was not right/],
+    ['not-ours', /not signed by the maker of this OpenHoop/],
     ['install-failed', /Android could not open the installer/],
   ])('explains %s and leaves the feature off', async (reason, text) => {
     mockInstall.mockResolvedValue({ ok: false, reason });

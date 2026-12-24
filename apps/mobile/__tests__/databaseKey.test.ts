@@ -32,6 +32,7 @@ describe('the database key', () => {
   });
 
   it.each([
+    ['missing', null],
     ['empty', ''],
     ['cut short', STORED.slice(0, 60)],
     ['too long', `${STORED}ab`],

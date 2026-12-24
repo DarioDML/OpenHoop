@@ -375,6 +375,10 @@ export async function writeDayInTx(tx: SqlDriver, day: DayRecord): Promise<void>
   }
 }
 
+export async function deleteDayInTx(tx: SqlDriver, deviceId: number, day: string): Promise<void> {
+  for (const table of ['daily_metrics', 'sleeps', 'workouts']) await tx.run(`DELETE FROM ${table} WHERE device_id = ? AND day = ?`, [deviceId, day]);
+}
+
 export async function writeSleepStagesInTx(
   tx: SqlDriver,
   deviceId: number,

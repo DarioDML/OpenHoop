@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -292,12 +292,16 @@ describe('a simulated database', () => {
 
   it('exports the database and one CSV per table', async () => {
     const target = join(dir, 'export');
+    mkdirSync(target, { recursive: true });
+    writeFileSync(join(target, 'samples_1hz.csv'), 'from an earlier export');
     const run = await cli('export', '--dir', target, '--db', db());
     expect(run.code, run.stderr).toBe(0);
+    const months = readdirSync(target).filter((name) => name.startsWith('samples_1hz'));
+    expect(months.length).toBeGreaterThan(0);
+    for (const name of months) expect(name).toMatch(/^samples_1hz_\d{4}-\d{2}\.csv$/);
     for (const name of [
       'openhoop.db',
       'devices.csv',
-      'samples_1hz.csv',
       'daily_metrics.csv',
       'sleeps.csv',
       'workouts.csv',

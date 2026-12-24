@@ -6,22 +6,22 @@ export interface DatabaseKeyHost {
   read(): Promise<string | null>;
   write(hex: string): Promise<void>;
   random(bytes: number): Uint8Array;
+  /** Whether there is a database that a new key would lock. */
   hasDatabase(): boolean;
 }
 
-/** The stored key is not a key. It is left where it is: replacing it would lock the database for good. */
+/** The stored key is missing or is not a key. Nothing is written: a new key would lock the database for good if the old one can be read again later. */
 export class DatabaseKeyError extends Error {
   constructor() {
-    super('The stored database key cannot be read');
+    super('The stored database key is missing or cannot be read');
     this.name = 'DatabaseKeyError';
   }
 }
 
 export async function loadOrCreateDatabaseKey(host: DatabaseKeyHost): Promise<Uint8Array> {
-  const stored = await host.read();
-  const existing = parseKeyHex(stored);
+  const existing = parseKeyHex(await host.read());
   if (existing !== null) return existing;
-  if (stored !== null && host.hasDatabase()) throw new DatabaseKeyError();
+  if (host.hasDatabase()) throw new DatabaseKeyError();
   const fresh = host.random(DATABASE_KEY_BYTES);
   await host.write(keyToHex(fresh));
   return fresh;

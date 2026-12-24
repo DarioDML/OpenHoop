@@ -100,6 +100,13 @@ describe('unit normalisation', () => {
     expect(normalizeUnit(raw)).toBe(label);
   });
 
+  it('does not take a word that every object knows for a unit', () => {
+    for (const word of ['constructor', 'toString', '__proto__', 'valueOf']) {
+      expect(normalizeUnit(word)).toBeNull();
+      expect(printedUnit(word)).toBeNull();
+    }
+  });
+
   it('does not guess unknown units', () => {
     expect(normalizeUnit('mEq/L')).toBeNull();
     expect(normalizeUnit('g/24u')).toBeNull();

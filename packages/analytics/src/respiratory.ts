@@ -1,7 +1,7 @@
 import { itemAt, noItem } from './guards';
-import { cleanRr, cleanRrRelative } from './rr';
+import { RR_MAX_STEP_MS, cleanRrRelative, inRrRange } from './rr';
 import { dftPowers } from './spectrum';
-import { median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
+import { beatRuns, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
 import { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 import type { Night, Outcome, Sample } from './types';
 
@@ -32,6 +32,8 @@ export interface RespiratoryOptions {
   loHz?: number;
   hiHz?: number;
   stepHz?: number;
+  /** Beats that follow missing seconds, with how many seconds were missing. */
+  gaps?: ReadonlyMap<number, number>;
 }
 
 interface SpectralTables {
@@ -179,16 +181,25 @@ export function respiratoryWindows(rrMs: number[], options: RespiratoryOptions =
   const loHz = options.loHz ?? 0.1;
   const hiHz = options.hiHz ?? 0.5;
   const stepHz = options.stepHz ?? 0.005;
-  const rr = cleanRr(rrMs);
-  const n = rr.length;
-  const times = new Array<number>(n);
+  const rr: number[] = [];
+  const times: number[] = [];
   let acc = 0;
-  for (let idx = 0; idx < n; idx++) {
-    const x = rr[idx];
-    if (x === undefined) throw noItem(idx, n);
-    acc += x / 1000;
-    times[idx] = acc;
+  let prev: number | null = null;
+  for (const [k, x] of rrMs.entries()) {
+    const missingS = options.gaps?.get(k);
+    if (missingS !== undefined) {
+      acc += missingS;
+      prev = null;
+    }
+    if (!inRrRange(x)) continue;
+    if (prev === null || Math.abs(x - prev) < RR_MAX_STEP_MS) {
+      acc += x / 1000;
+      rr.push(x);
+      times.push(acc);
+    }
+    prev = x;
   }
+  const n = rr.length;
   const out: RespiratoryWindow[] = [];
   const lastTime = times[n - 1];
   const tab = spectralTables(windowS, fs, loHz, hiHz, stepHz);
@@ -227,9 +238,7 @@ export function respiratoryRate(samples: Sample[], night: Night): Outcome<Respir
 
   const windows: RespiratoryWindow[] = [];
   for (const slice of slices) {
-    const rr: number[] = [];
-    for (const s of slice) for (const x of s.rr) rr.push(x);
-    for (const w of respiratoryWindows(rr)) windows.push(w);
+    for (const { rr, gaps } of beatRuns(slice, RESP_WINDOW_S)) for (const w of respiratoryWindows(rr, { gaps })) windows.push(w);
   }
   const rates = windows.map((w) => w.breathsPerMin).filter((v): v is number => v !== null);
   const coverage = (rates.length * RESP_WINDOW_S) / nightSeconds(night);
@@ -256,6 +265,7 @@ export function respiratoryWindowsV2(
   let acc = 0;
   for (let k = 0; k < rrMs.length; k++) {
     const x = itemAt(rrMs, k);
+    acc += options.gaps?.get(k) ?? 0;
     if (Number.isFinite(x) && x > 0) acc += x / 1000;
     if (accepted[k] === true) {
       times.push(acc);
@@ -296,9 +306,7 @@ export function respiratoryRateV2(samples: Sample[], night: Night, minPeakFracti
 
   const windows: RespiratoryWindow[] = [];
   for (const slice of slices) {
-    const rr: number[] = [];
-    for (const s of slice) for (const x of s.rr) rr.push(x);
-    for (const w of respiratoryWindowsV2(rr, { minPeakFraction })) windows.push(w);
+    for (const { rr, gaps } of beatRuns(slice, RESP_WINDOW_S)) for (const w of respiratoryWindowsV2(rr, { minPeakFraction, gaps })) windows.push(w);
   }
   const rates = windows.map((w) => w.breathsPerMin).filter((v): v is number => v !== null);
   const coverage = (rates.length * RESP_WINDOW_S) / nightSeconds(night);

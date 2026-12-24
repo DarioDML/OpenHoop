@@ -1,0 +1,35 @@
+name: Feature request
+description: Something OpenHoop should do, or do differently
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [feature list](https://github.com/DarioDML/OpenHoop/blob/master/docs/features.md) may already have it. A loose idea or a question is welcome in [Discussions](https://github.com/DarioDML/OpenHoop/discussions).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation, before the solution.
+      placeholder: |
+        I work night shifts. My main sleep starts at 8 in the morning, and I want to see it next to the shift before it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Is there a study or method behind it?
+      description: Optional. Needed before a new number or score can be built, so a link helps.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - label: I can write code for this
+        - label: I can test it with a real band

@@ -106,12 +106,19 @@ export function cleanRrRelative(rrMs: readonly number[]): RrCleaning {
   return { accepted, kept, total: n };
 }
 
-export function rmssdAccepted(rrMs: readonly number[], accepted: readonly boolean[], from = 0, to: number = rrMs.length): number | null {
+/** `afterGap` holds the beats that follow missing seconds; they are not compared with the beat before the gap. */
+export function rmssdAccepted(
+  rrMs: readonly number[],
+  accepted: readonly boolean[],
+  from = 0,
+  to: number = rrMs.length,
+  afterGap?: Pick<ReadonlySet<number>, 'has'>,
+): number | null {
   let count = 0;
   let sum = 0;
   const end = to - 1;
   for (let i = from; i < end; i++) {
-    if (accepted[i] !== true || accepted[i + 1] !== true) continue;
+    if (accepted[i] !== true || accepted[i + 1] !== true || afterGap?.has(i + 1) === true) continue;
     const x = rrMs[i];
     const y = rrMs[i + 1];
     if (x === undefined || y === undefined) throw noItem(i + 1, rrMs.length);

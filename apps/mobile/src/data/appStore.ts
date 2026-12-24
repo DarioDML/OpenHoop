@@ -31,12 +31,12 @@ export interface AppStore {
   restoreUndone: boolean;
 }
 
-function loadOrCreateKey(): Promise<Uint8Array> {
+function loadOrCreateKey(hasDatabase = (): boolean => newestFirst(databaseFolder().names()).length > 0): Promise<Uint8Array> {
   return loadOrCreateDatabaseKey({
     read: () => getItemAsync(KEY_ITEM, KEY_OPTIONS),
     write: (hex) => setItemAsync(KEY_ITEM, hex, KEY_OPTIONS),
     random: getRandomBytes,
-    hasDatabase: () => newestFirst(databaseFolder().names()).length > 0,
+    hasDatabase,
   });
 }
 
@@ -104,9 +104,9 @@ const UNDONE_KEY = 'restore.undone';
 let stagingUses = 0;
 let swapping = false;
 
-/** A database beside the one in use, with this phone's key and all in one file. */
+/** A database beside the one in use, with this phone's key and all in one file. It is there to replace that one, so a lost key is made anew. */
 export async function openStagingDatabase(): Promise<ExpoDriver> {
-  const driver = await openExpoDriver(STAGING_DATABASE, await loadOrCreateKey(), 'DELETE');
+  const driver = await openExpoDriver(STAGING_DATABASE, await loadOrCreateKey(() => false), 'DELETE');
   keepOutOfBackups(databaseDirectory().uri);
   return driver;
 }

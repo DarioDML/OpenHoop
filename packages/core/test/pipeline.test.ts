@@ -306,6 +306,41 @@ describe('pipeline', () => {
       expect(drop).toBeCloseTo(nap?.asleepS ?? -1, 6);
     });
 
+    describe('after days without the band', () => {
+      const night = (day: number, hours: number): SampleRow[] => {
+        const start = localMidnight(day) - HOUR_S;
+        return [...nightSamples(deviceId, start, hours * HOUR_S, { seed: 100 + day }), ...awakeSamples(deviceId, start + hours * HOUR_S, HOUR_S)];
+      };
+      const nightsOn = async (nights: readonly [day: number, hours: number][]): Promise<DayRecord[]> => {
+        const rows = nights.flatMap(([day, hours]) => night(day, hours));
+        await store.insertSamples(rows);
+        return recompute(rows);
+      };
+
+      it('a break of three weeks leaves no sleep debt and no bed times to compare with', async () => {
+        const days = await nightsOn([[0, 8], [1, 4], [2, 4], [24, 8]]);
+        expect(days[2]?.sleep.debt.value).toBeGreaterThan(0);
+        const back = days[3];
+        expect(back?.sleep.need.value).toBe(days[0]?.sleep.need.value);
+        expect(back?.sleep.debt.value).toBe(days[0]?.sleep.debt.value);
+        expect(back?.sleep.consistency.reason).toBe('needs-history');
+        expect(back?.sleep.score.value).toBe(days[0]?.sleep.score.value);
+      });
+
+      it('one missing day keeps the sleep debt and the bed times', async () => {
+        const days = await nightsOn([[0, 8], [1, 4], [3, 8]]);
+        const back = days[2];
+        expect(back?.sleep.need.value).toBeCloseTo(sleepNeedMs(nextNightNeedInputs(days[1] ?? null)) / 1000, 6);
+        expect(back?.sleep.need.value).toBeGreaterThan(days[0]?.sleep.need.value ?? Infinity);
+        expect(back?.sleep.consistency.reason).toBeNull();
+      });
+
+      it('two missing days drop the sleep debt', async () => {
+        const days = await nightsOn([[0, 8], [1, 4], [4, 8]]);
+        expect(days[2]?.sleep.need.value).toBe(days[0]?.sleep.need.value);
+      });
+    });
+
     it('a night crossing midnight belongs to the wake-up date', async () => {
       const night = nightSamples(deviceId, localMidnight(3) - 2 * HOUR_S, 8 * HOUR_S, { seed: 3 });
       const rows = [...night, ...awakeSamples(deviceId, localMidnight(3) + 6 * HOUR_S, 16 * HOUR_S)];
