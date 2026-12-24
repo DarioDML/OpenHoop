@@ -26,3 +26,17 @@ export async function loadOrCreateDatabaseKey(host: DatabaseKeyHost): Promise<Ui
   await host.write(keyToHex(fresh));
   return fresh;
 }
+
+export interface DatabaseKeyStore extends Pick<DatabaseKeyHost, 'read' | 'write'> {
+  setAside(value: string): Promise<void>;
+}
+
+/** Makes the key store hold this key. Another value it held is set aside before it is replaced. */
+export async function storeDatabaseKey(store: DatabaseKeyStore, key: Uint8Array): Promise<void> {
+  const hex = keyToHex(key);
+  const stored = await store.read();
+  if (stored === hex) return;
+  if (stored !== null) await store.setAside(stored);
+  await store.write(hex);
+  if ((await store.read()) !== hex) throw new DatabaseKeyError();
+}
