@@ -4,7 +4,8 @@
  *   npx tsx packages/sim/bench/bulkRecompute.ts [--days 30] [--runs 5] [--seed 42] [--db file] [--out file]
  *
  * The readings are generated once, before the clock starts. Every run is a fresh process that recalculates all days and
- * writes them, so its peak memory is its own. `--db` keeps the seeded database, to time two versions on the same input.
+ * writes them, so its peak memory is its own. `--db` keeps the seeded database, to time two versions on the same input;
+ * the seed in the report is then the one it was made with.
  * A year takes a few minutes to generate and 1.9 GB of disk, so 30 days is the default.
  */
 import { spawnSync } from 'node:child_process';
@@ -23,6 +24,7 @@ const DAY_S = 86_400;
 const TZ_S = 3_600;
 const END_S = 1_781_524_800; // 2026-06-15T12:00:00Z
 const SEED_BATCH_S = 21_600;
+const DEFAULT_SEED = 42;
 const PROFILE: Profile = { maxHr: 190, birthYear: 1995, restingHr: null };
 
 interface RunResult {
@@ -62,6 +64,28 @@ async function seedDatabase(file: string, days: number, seed: number): Promise<v
   }
 }
 
+async function storedSeed(file: string): Promise<number> {
+  const store = await openStore(openNodeDriver(file));
+  try {
+    const seed = /^SIM-(\d+)$/.exec((await store.listDevices())[0]?.serial ?? '')?.[1];
+    if (seed === undefined) throw new Error(`${file} was not made by this script`);
+    return Number(seed);
+  } finally {
+    await store.driver.close();
+  }
+}
+
+async function prepareDatabase(file: string, days: number, asked: number | null): Promise<number> {
+  if (!existsSync(file)) {
+    const seed = asked ?? DEFAULT_SEED;
+    await seedDatabase(file, days, seed);
+    return seed;
+  }
+  const seed = await storedSeed(file);
+  if (asked !== null && asked !== seed) throw new Error(`${file} was made with seed ${seed}, not ${asked}`);
+  return seed;
+}
+
 async function recalculate(file: string): Promise<RunResult> {
   const store = await openStore(openNodeDriver(file));
   try {
@@ -90,7 +114,7 @@ async function main(): Promise<void> {
     options: {
       days: { type: 'string', default: '30' },
       runs: { type: 'string', default: '5' },
-      seed: { type: 'string', default: '42' },
+      seed: { type: 'string' },
       db: { type: 'string' },
       out: { type: 'string' },
       child: { type: 'string' },
@@ -102,11 +126,11 @@ async function main(): Promise<void> {
   }
   const days = positive('days', values.days);
   const runs = positive('runs', values.runs);
-  const seed = positive('seed', values.seed);
+  const askedSeed = values.seed === undefined ? null : positive('seed', values.seed);
   const folder = values.db === undefined ? mkdtempSync(join(tmpdir(), 'openhoop-bulk-')) : null;
   const file = values.db ?? join(folder ?? '', 'bulk.db');
   try {
-    if (!existsSync(file)) await seedDatabase(file, days, seed);
+    const seed = await prepareDatabase(file, days, askedSeed);
     const results = Array.from({ length: runs }, () => recalculateInChild(file));
     const ms = median(results.map((r) => r.ms));
     const recalculated = results[0]?.days ?? 0;
