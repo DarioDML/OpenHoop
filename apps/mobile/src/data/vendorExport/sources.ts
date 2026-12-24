@@ -1,6 +1,8 @@
 import { strFromU8, unzipSync, type UnzipFileInfo } from 'fflate';
 
+import { crc32 } from '../zipStream';
 import { parseVendorTexts, type FileProblem, type FileReport, type ParsedExport, type TextFile } from './parse';
+import { listedCrcs } from './zipCrc';
 
 export interface SourceLimits {
   maxPickedBytes: number;
@@ -85,13 +87,20 @@ function expandZip(file: SourceFile, limits: SourceLimits, inflatedSoFar: number
   } catch {
     return { texts: [], problems: [problemReport(file.name, 'unreadable')], inflated: 0 };
   }
+  const crcs = listedCrcs(file.bytes);
   const texts: TextFile[] = [];
+  const problems: FileReport[] = [];
   for (const info of candidates) {
     const bytes = entries[info.name];
-    if (bytes !== undefined) texts.push({ name: baseName(info.name), text: strFromU8(bytes) });
+    if (bytes === undefined) continue;
+    if (bytes.length === info.originalSize && crc32(0, bytes) === crcs[listed.indexOf(info)]) {
+      texts.push({ name: baseName(info.name), text: strFromU8(bytes) });
+    } else {
+      problems.push(problemReport(baseName(info.name), 'unreadable'));
+    }
   }
-  if (texts.length === 0) return { texts, problems: [problemReport(file.name, 'unsupported')], inflated: 0 };
-  return { texts, problems: [], inflated: declared };
+  if (texts.length === 0 && problems.length === 0) return { texts, problems: [problemReport(file.name, 'unsupported')], inflated: 0 };
+  return { texts, problems, inflated: declared };
 }
 
 export function expandSources(files: readonly SourceFile[], limits: SourceLimits = SOURCE_LIMITS): Expanded {
