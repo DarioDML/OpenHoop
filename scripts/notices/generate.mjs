@@ -28,13 +28,16 @@ function licenceName(entry, manifest) {
   return typeof declared === 'string' && declared !== '' ? declared : 'not stated';
 }
 
+/** Packages can bundle the code of others in a subfolder, with its own licence file. Nested packages have a row of their own. */
+function licenceFiles(folder) {
+  const entries = readdirSync(folder, { withFileTypes: true }).sort((a, b) => compare(a.name, b.name));
+  const own = entries.filter((entry) => entry.isFile() && LICENCE_FILE.test(entry.name) && !/\.([cm]?[jt]sx?|json|map)$/i.test(entry.name));
+  const below = entries.filter((entry) => entry.isDirectory() && entry.name !== 'node_modules');
+  return [...own.map((entry) => join(folder, entry.name)), ...below.flatMap((entry) => licenceFiles(join(folder, entry.name)))];
+}
+
 function licenceTexts(folder) {
-  return readdirSync(folder, { withFileTypes: true })
-    .filter((file) => file.isFile() && LICENCE_FILE.test(file.name) && !/\.(js|ts|json)$/i.test(file.name))
-    .map((file) => file.name)
-    .sort(compare)
-    .map((name) => readText(join(folder, name)).trim())
-    .filter((text) => text !== '');
+  return [...new Set(licenceFiles(folder).map((path) => readText(path).trim()))].filter((text) => text !== '');
 }
 
 function collect() {
@@ -60,11 +63,7 @@ function collect() {
       }
       const folder = join(ROOT, project.folder, path);
       if (!existsSync(join(folder, 'package.json'))) {
-        if (entry.optional === true) {
-          found.licence ??= licenceName(entry);
-          continue;
-        }
-        throw new Error(`${project.folder}/${path} is not installed. Run npm ci at the root and in apps/mobile.`);
+        throw new Error(`${project.folder}/${path} is not installed. Run npm ci at the root and in apps/mobile, with optional packages.`);
       }
       found.licence = licenceName(entry, JSON.parse(readText(join(folder, 'package.json'))));
       found.texts ??= licenceTexts(folder);
@@ -97,7 +96,8 @@ function fontNames(path) {
 
 function fonts() {
   const source = readText(join(ROOT, 'apps/mobile/src/ui/fonts.ts'));
-  const files = [...source.matchAll(/from '(@expo-google-fonts\/[a-z-]+)\/(\w+)'/g)];
+  const files = [...source.matchAll(/from ['"](@expo-google-fonts\/[a-z0-9-]+)\/(\w+)['"]/g)];
+  if (files.length !== source.split('@expo-google-fonts/').length - 1) throw new Error('fonts.ts imports a font in a way this script does not read');
   const families = new Map();
   for (const [, family, weight] of files) {
     const folder = join(ROOT, 'apps/mobile/node_modules', family, weight);
@@ -150,11 +150,11 @@ function render(packages) {
   ].join('\n');
 }
 
-/** Rows written by hand in the notices must name a version that a lockfile has. */
+/** Rows written by hand in the notices must name a version that a lockfile has. Gradle libraries have a colon in their name and no lockfile. */
 function outdatedRows(locked) {
   return [...readText(join(ROOT, NOTICES)).matchAll(/^\| `([^`]+)` \| (\d[^ |]*) \|/gm)]
-    .filter(([, name, version]) => locked.has(name) && !locked.get(name).has(version))
-    .map(([, name, version]) => `${NOTICES} says ${name} ${version}; the lockfile has ${[...locked.get(name)].join(', ')}.`);
+    .filter(([, name, version]) => !name.includes(':') && locked.get(name)?.has(version) !== true)
+    .map(([, name, version]) => `${NOTICES} says ${name} ${version}; the lockfile has ${[...(locked.get(name) ?? ['no such package'])].join(', ')}.`);
 }
 
 const { packages, locked } = collect();
