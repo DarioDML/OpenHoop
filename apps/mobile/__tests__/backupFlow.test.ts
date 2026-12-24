@@ -10,6 +10,7 @@ import { RESTORED_KEY } from '@/data/backup/settings';
 import { MAX_DATABASE_BYTES, ZipLimitError, type SourceKind } from '@/data/backup/source';
 import { IDLE_BACKUP, REPLACE_ALL_DATA, type BackupFile, type BackupState, type CopySummary, type KeptDatabase, type PickedFile } from '@/data/backup/state';
 import { EXPORT_SQL } from '@/data/backup/write';
+import { DatabaseKeyNotKeptError } from '@/data/databaseKey';
 
 import { NEW_BAND, OLD_BAND, makeBackup, makePhone, type Fault, type TestPhone } from './support/restoreHost';
 
@@ -518,6 +519,14 @@ describe('restoring', () => {
     expect(bench.phone.folder.names()).toContain('openhoop.db');
     expect(bench.phone.folder.names()).not.toContain('openhoop-staging.db');
     expect(bench.removed).toEqual([]);
+  });
+
+  it('says so when the phone did not keep the key of the data in use', async () => {
+    const bench = await benchWith();
+    await toConfirm(bench, await makeBackup(sources));
+    bench.phone.host.storeKey = () => Promise.reject(new DatabaseKeyNotKeptError());
+    await bench.flow.restore(null, REPLACE_ALL_DATA);
+    expect(bench.last()).toMatchObject({ restore: { kind: 'confirm' }, restoreProblem: 'key-not-kept' });
   });
 
   it('checks the room before it starts', async () => {

@@ -146,6 +146,7 @@ export async function makePhone(fault: Fault | null = null): Promise<TestPhone> 
       await driver.exec('PRAGMA journal_mode = DELETE');
       return faulty(driver, faultPoint, 'staging');
     },
+    storeKey: async () => faultPoint.pass('storeKey'),
     quiesce: async () => faultPoint.pass('quiesce'),
     closeCurrent: async () => {
       faultPoint.pass('closeCurrent');
