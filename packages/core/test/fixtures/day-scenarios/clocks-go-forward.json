@@ -1,0 +1,226 @@
+[
+ {
+  "day": "2026-03-26",
+  "window": [
+   1774475580,
+   1774561980
+  ],
+  "tzOffsetS": 3600,
+  "flags": [],
+  "periods": [
+   [
+    1774475580,
+    1774502819,
+    27240,
+    "night"
+   ]
+  ],
+  "need": 27834,
+  "debt": 297,
+  "consistency": "needs-history",
+  "sleepScore": 89.8400343854,
+  "bank": "needs-history",
+  "hrv": 50.5593330044,
+  "hrvBeatsRejected": 0.000169369521955,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1440,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "7861dd4b",
+  "stages": "f3e5811c"
+ },
+ {
+  "day": "2026-03-27",
+  "window": [
+   1774561980,
+   1774648560
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1774561980,
+    1774589279,
+    27300,
+    "night"
+   ]
+  ],
+  "need": 28131,
+  "debt": 415.5,
+  "consistency": 99.8611111111,
+  "sleepScore": 94.4025782257,
+  "bank": "needs-history",
+  "hrv": 50.5305060961,
+  "hrvBeatsRejected": 0.000168997422789,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1443,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "1edfa02e",
+  "stages": "6d115d02"
+ },
+ {
+  "day": "2026-03-28",
+  "window": [
+   1774648560,
+   1774734780
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1774648560,
+    1774675019,
+    26460,
+    "night"
+   ]
+  ],
+  "need": 28249.5,
+  "debt": 894.75,
+  "consistency": 98.3333333333,
+  "sleepScore": 93.4929603259,
+  "bank": "needs-history",
+  "hrv": 50.5517052479,
+  "hrvBeatsRejected": 0.000174360315592,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1437,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "8792c43b",
+  "stages": "fabcc4e0"
+ },
+ {
+  "day": "2026-03-29",
+  "window": [
+   1774734780,
+   1774818360
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1774734780,
+    1774758779,
+    24000,
+    "night"
+   ]
+  ],
+  "need": 28728.75,
+  "debt": 2364.375,
+  "consistency": 94.375,
+  "sleepScore": 90.3505641407,
+  "bank": "needs-history",
+  "hrv": 50.530391482,
+  "hrvBeatsRejected": 0.000192233756248,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1393,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "4e904966",
+  "stages": "afb8f60d"
+ },
+ {
+  "day": "2026-03-30",
+  "window": [
+   1774818360,
+   1774904460
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1774818360,
+    1774844879,
+    26520,
+    "night"
+   ]
+  ],
+  "need": 30198.375,
+  "debt": 1839.187,
+  "consistency": 87.7777777778,
+  "sleepScore": 89.8489220408,
+  "bank": "needs-history",
+  "hrv": 50.4914075797,
+  "hrvBeatsRejected": 0.000173965989649,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1435,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "20ec3169",
+  "stages": "2ae8356f"
+ },
+ {
+  "day": "2026-03-31",
+  "window": [
+   1774904460,
+   1774966920
+  ],
+  "tzOffsetS": 7200,
+  "flags": [
+   "partial-day"
+  ],
+  "periods": [
+   [
+    1774904460,
+    1774930919,
+    26460,
+    "night"
+   ]
+  ],
+  "need": 29673.187,
+  "debt": 1606.593,
+  "consistency": 87.7777777778,
+  "sleepScore": 90.1422658634,
+  "bank": "needs-history",
+  "hrv": 50.4295065922,
+  "hrvBeatsRejected": 0.000174360315592,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1041,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "ddd05db3",
+  "stages": "1700a937"
+ }
+]
