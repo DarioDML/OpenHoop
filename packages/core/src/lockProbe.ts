@@ -187,13 +187,16 @@ export async function probeLock(session: Session): Promise<LockProbeResult> {
       await tolerateNoReply(() => session.send(Command.TOGGLE_REALTIME_HR, Uint8Array.of(0)));
     }
   } finally {
-    if (session.isConnected) {
-      // The aborted chunk's tail may still be in flight; a sync started on a busy link could mistake it for its own.
-      const quiet = waitForQuiet(session);
-      await session.post(Command.ABORT_HISTORICAL_TRANSMITS, Uint8Array.of(0));
-      await quiet;
+    try {
+      if (session.isConnected) {
+        // The aborted chunk's tail may still be in flight; a sync started on a busy link could mistake it for its own.
+        const quiet = waitForQuiet(session);
+        await session.post(Command.ABORT_HISTORICAL_TRANSMITS, Uint8Array.of(0));
+        await quiet;
+      }
+    } finally {
+      stopCollecting();
     }
-    stopCollecting();
   }
   // Only now, because damage or a record that came after the end shows that the end was early.
   const heldChunk = firstChunk();
