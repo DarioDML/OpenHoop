@@ -1729,6 +1729,7 @@ export class AppController {
       const syncBattery = conn.session.isConnected ? await conn.session.battery().catch(() => null) : null;
       if (syncBattery !== null) this.battery = syncBattery;
       await this.rememberSyncBattery(store, deviceId, syncBattery);
+      if (result.storeError !== undefined) throw result.storeError;
       if (result.stoppedBy === 'disconnect') throw new AppError('error.disconnected');
       if (result.stoppedBy === 'idle' && result.chunks === 0) throw new AppError(result.lockUninitialized ? 'sync.stop.lockNotReady' : 'sync.stop.idle');
       const stopNotice = STOP_NOTICES[result.stoppedBy];

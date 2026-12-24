@@ -1,5 +1,6 @@
 import { Command, GATT, Reassembler, buildCommand, decodeValidatedFrame, historyAck } from '@openhoop/protocol';
 import type { CommandGrant, DataRange, HelloInfo, Packet } from '@openhoop/protocol';
+import { HistoryLedger } from './historyLedger';
 import type { Transport } from './transport';
 
 export interface Clock {
@@ -72,6 +73,8 @@ const NOTIFY_CHANNELS = [GATT.cmdFromStrap, GATT.eventsFromStrap, GATT.dataFromS
 
 export class Session {
   readonly clock: Clock;
+  /** What this connection brought. The next one, to this band or another, starts with an empty list. */
+  history = new HistoryLedger();
   private readonly responseTimeoutMs: number;
   private readonly helloTimeoutMs: number;
   private sequence = 0;
@@ -111,6 +114,7 @@ export class Session {
 
   async open(): Promise<HelloInfo> {
     this.disconnected = false;
+    this.history = new HistoryLedger();
     this.removeDisconnectHook = this.transport.onDisconnect(() => this.handleDisconnect());
     this.cutSkippers = [];
     for (const characteristic of NOTIFY_CHANNELS) {
@@ -147,6 +151,7 @@ export class Session {
     const sequence = this.peekSequence();
     const frame = buildCommand(command, args, sequence, grant);
     this.sequence = sequence;
+    if (command === Command.SEND_HISTORICAL_DATA) this.history.noteRequest(this.integrityErrors);
     return this.dispatch(command, sequence, frame);
   }
 
@@ -154,6 +159,7 @@ export class Session {
     const sequence = this.peekSequence();
     const frame = buildCommand(command, args, sequence, grant);
     this.sequence = sequence;
+    if (command === Command.SEND_HISTORICAL_DATA) this.history.noteRequest(this.integrityErrors);
     await this.writeFrame(frame);
   }
 
@@ -161,6 +167,7 @@ export class Session {
     const sequence = this.peekSequence();
     const frame = historyAck(endToken, sequence);
     this.sequence = sequence;
+    this.history.noteAcknowledged(endToken, this.integrityErrors);
     await this.writeFrame(frame);
   }
 
@@ -315,6 +322,7 @@ export class Session {
       packet = { kind: 'unknown', packetType: raw[PACKET_TYPE_OFFSET] ?? 0 };
     }
     if (packet.kind === 'commandResponse') this.handleResponse(packet);
+    this.history.note(packet, raw);
     const listeners = this.packetListenerSnapshot;
     for (let i = 0; i < listeners.length; i++) (listeners[i] as (packet: Packet, raw: Uint8Array) => void)(packet, raw);
   }

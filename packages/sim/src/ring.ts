@@ -1,5 +1,6 @@
 import { encodeBatteryEvent, encodeBiometric, encodeConsole, encodeMetadata } from '@openhoop/protocol';
 import { simulateSecond } from './physiology';
+import type { SimSecond } from './physiology';
 
 export const PAGE_RECORDS = 14;
 export const DEFAULT_PAGES_PER_CHUNK = 40;
@@ -23,6 +24,17 @@ export function eventFrames(unixS: number): Uint8Array[] {
   ];
 }
 
+/** What the band has to say about each second; null means it recorded nothing. */
+export interface Timeline {
+  second: (seed: number, unixS: number) => SimSecond | null;
+  frames: (unixS: number) => Uint8Array[];
+}
+
+export const DEFAULT_TIMELINE: Timeline = {
+  second: simulateSecond,
+  frames: (unixS) => (hasEventsAt(unixS) ? eventFrames(unixS) : []),
+};
+
 /** Records from `firstRec` on, one a second, of which the first is from `startS`. */
 interface ClockRun {
   firstRec: number;
@@ -37,6 +49,7 @@ export class HistoryRing {
   constructor(
     readonly seed: number,
     readonly startS: number,
+    readonly timeline: Timeline = DEFAULT_TIMELINE,
   ) {
     this.run = { firstRec: 0, startS };
   }
@@ -92,23 +105,25 @@ export class HistoryRing {
     frames.push(encodeMetadata({ meta: 'HISTORY_START', unixS: this.timeOf(first) }));
     for (let rec = first; rec <= last; rec++) {
       const unixS = this.timeOf(rec);
-      const s = simulateSecond(this.seed, unixS);
-      frames.push(
-        encodeBiometric({
-          recordIndex: rec,
-          unixS,
-          heartRate: s.heartRate,
-          rrMs: s.rrMs,
-          stepCounter: s.stepCounter,
-          dynamicAccelG: s.dynamicAccelG,
-          skinTempC: s.skinTempC,
-          tempAux1C: s.auxTempC,
-          hrQuality: s.hrQuality,
-          spo2Byte82: s.spo2Byte82,
-          bandState: s.bandState,
-        }),
-      );
-      if (hasEventsAt(unixS)) frames.push(...eventFrames(unixS));
+      const s = this.timeline.second(this.seed, unixS);
+      if (s !== null) {
+        frames.push(
+          encodeBiometric({
+            recordIndex: rec,
+            unixS,
+            heartRate: s.heartRate,
+            rrMs: s.rrMs,
+            stepCounter: s.stepCounter,
+            dynamicAccelG: s.dynamicAccelG,
+            skinTempC: s.skinTempC,
+            tempAux1C: s.auxTempC,
+            hrQuality: s.hrQuality,
+            spo2Byte82: s.spo2Byte82,
+            bandState: s.bandState,
+          }),
+        );
+      }
+      frames.push(...this.timeline.frames(unixS));
     }
     frames.push(
       encodeMetadata({ meta: 'HISTORY_END', unixS: this.timeOf(last), endToken: this.token(toAbs) }),

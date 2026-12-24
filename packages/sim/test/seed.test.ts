@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Session, openStore, recomputeDays, syncHistory } from '@openhoop/core';
+import { decodeFrame, encodeBiometric } from '@openhoop/protocol';
+import { Session, openStore, recomputeDays, sampleFromPacket, syncHistory } from '@openhoop/core';
 import type { Clock, DeviceRow, Store, SyncResult } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import { NOTHING_SEEDED, SimBand, historySample, seedHistory, simulateSecond } from '../src/index';
@@ -150,6 +151,24 @@ describe('seedHistory', () => {
   it('drops empty R-R slots the way the band record decoder does', () => {
     const second = { ...simulateSecond(11, NOW_S), rrMs: [800, 0, 65_536, 900] };
     expect(historySample(1, NOW_S, second).rr).toEqual([800, 900]);
+  });
+
+  it.each([
+    { name: 'a wrist temperature that the band record has no room for', change: { auxTempC: 61 } },
+    { name: 'a wrist temperature below zero', change: { auxTempC: -0.1 } },
+    { name: 'the warmest wrist temperature', change: { auxTempC: 60 } },
+    { name: 'a wrist temperature between two steps', change: { auxTempC: 31.26 } },
+    { name: 'a skin temperature between two steps', change: { skinTempC: 33.337 } },
+    { name: 'a skin temperature out of range', change: { skinTempC: 45.01 } },
+    { name: 'no skin contact', change: { skinTempC: 9 } },
+    { name: 'large numbers', change: { heartRate: 300, stepCounter: 70_000, hrQuality: 256, spo2Byte82: 300 } },
+    { name: 'broken numbers', change: { dynamicAccelG: Number.NaN, heartRate: 61.5, stepCounter: 12.5, hrQuality: 0.4, spo2Byte82: 96.7 } },
+    { name: 'broken R-R intervals', change: { rrMs: [800.6, -1, 0, 70_000, 900] } },
+  ])('stores what the band would send for $name', ({ change }) => {
+    const second = { ...simulateSecond(11, NOW_S), ...change };
+    const { rrMs, auxTempC: tempAux1C, ...rest } = second;
+    const packet = decodeFrame(encodeBiometric({ recordIndex: 1, unixS: NOW_S, ...rest, rrMs, tempAux1C }));
+    expect(historySample(1, NOW_S, second)).toEqual(sampleFromPacket(1, packet));
   });
 
   it('writes no sync state when every second is from before the owner', async () => {
