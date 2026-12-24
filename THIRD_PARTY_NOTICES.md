@@ -135,21 +135,23 @@ The dataset itself is not in this repository. Derived from it:
 
 - The comparison of the stress score with how tense people said they were, in `docs/metrics/stress.md`.
 
-## Runtime npm dependencies of the packages and the CLI
+## npm packages and fonts
 
-The licences below are as stated in each package's own `package.json` in `node_modules`.
+[THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) lists the runtime packages of the app, the packages and the command line with their version, licence and licence text, and the copyright and licence lines of the app's three fonts (Inter, JetBrains Mono and Barlow Condensed, SIL Open Font License). It is generated from the two lockfiles: run `npm run notices` after a dependency changes. CI fails when it is out of date.
 
-| Package | Version | Licence | Used by |
+## Model weights
+
+The only model weights in this repository are the sleep stage coefficients in `packages/analytics/src/stagesModel.ts` and `packages/analytics/src/stagesModelV3.ts`. The data they were fitted on is listed above. The text recognition model used for lab reports is part of the Google ML Kit library named below.
+
+## Native Android libraries
+
+These come from Gradle, not from npm. The libraries they pull in themselves are not listed.
+
+| Library | Version | Licence | Used for |
 | --- | --- | --- | --- |
-| `fflate` | 0.8.3 | MIT | `packages/core` |
-| `@noble/hashes` | 2.4.0 | MIT | `packages/core` |
-| `@stoprocent/noble` | 2.8.0 | MIT | `packages/ble-node` |
-
-These packages have their own dependencies. Those are not inventoried here.
-
-## Mobile app
-
-The dependencies of `apps/mobile` are listed in `apps/mobile/package.json`. Their licences have not been inventoried yet.
+| `androidx.core:core-ktx` | 1.13.1 | Apache-2.0 | Android helpers in the app's own native modules |
+| `androidx.work:work-runtime` | 2.12.0 | Apache-2.0 | Background sync and smart wake |
+| `androidx.concurrent:concurrent-futures` | 1.1.0 | Apache-2.0 | Background sync and smart wake |
 
 Native libraries added by the lab report import (`apps/mobile/modules/lab-reader`, `expo-image-picker`):
 
@@ -177,4 +179,4 @@ Native library added by journal dictation (`expo-speech-recognition`):
 
 | Library | Version | Licence | Used for |
 | --- | --- | --- | --- |
-| `expo-speech-recognition` | 58.0.1 | MIT (Copyright (c) 2024 jamsch) | Turning a dictated journal note into text with the phone's own on-device speech recogniser (Android 13 and later) |
+| `expo-speech-recognition` | 58.2.0 | MIT (Copyright (c) 2024 jamsch) | Turning a dictated journal note into text with the phone's own on-device speech recogniser (Android 13 and later) |
