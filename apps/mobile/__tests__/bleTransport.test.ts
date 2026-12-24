@@ -276,6 +276,14 @@ describe('BleManagerTransport on Android', () => {
     expect(ble.requestMTU).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF', 247);
     expect(ble.write).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF', 'fd4b0001', 'fd4b0002', [0], 244);
   });
+
+  it('lets go of the band when it linked but its services could not be read', async () => {
+    ble.retrieveServices.mockRejectedValueOnce(new Error('discovery failed'));
+    const transport = new BleManagerTransport();
+    const failure = await transport.connect('AA:BB:CC:DD:EE:FF').catch((error: unknown) => error);
+    expect((failure as BleError).failure).toBe('connect');
+    expect(ble.disconnect).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF');
+  });
 });
 
 describe('forgetting the band', () => {

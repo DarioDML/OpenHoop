@@ -203,12 +203,15 @@ export class BleManagerTransport implements Transport {
 
   async connect(id: string): Promise<void> {
     await this.prepare();
+    let linked = false;
     try {
       await connectInTime(id);
+      linked = true;
       this.peripheralId = id;
       await BleManager.retrieveServices(id);
     } catch (error) {
       this.peripheralId = null;
+      if (linked) await BleManager.disconnect(id).catch(() => undefined);
       throw connectFailure(error);
     }
     this.mtu = await negotiatedMtu(id);
