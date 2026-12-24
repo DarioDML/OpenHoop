@@ -6,6 +6,8 @@ export type TapeChannel = keyof typeof CHANNELS;
 
 export type TapeEntry =
   | { kind: 'tx'; data: Uint8Array }
+  /** A command whose write failed. */
+  | { kind: 'fail'; data: Uint8Array }
   | { kind: 'rx'; channel: TapeChannel; data: Uint8Array }
   | { kind: 'drop' };
 
@@ -24,7 +26,7 @@ function channelOf(characteristic: string): TapeChannel | null {
 
 /** One line per notification, command or lost link, so a recording can be read, cut and kept as text. */
 export function tapeToText(tape: readonly TapeEntry[]): string {
-  return tape.map((e) => (e.kind === 'drop' ? 'drop' : e.kind === 'tx' ? `tx ${toHex(e.data)}` : `rx ${e.channel} ${toHex(e.data)}`)).join('\n');
+  return tape.map((e) => (e.kind === 'drop' ? 'drop' : e.kind !== 'rx' ? `${e.kind} ${toHex(e.data)}` : `rx ${e.channel} ${toHex(e.data)}`)).join('\n');
 }
 
 export function tapeFromText(text: string): TapeEntry[] {
@@ -35,12 +37,12 @@ export function tapeFromText(text: string): TapeEntry[] {
       out.push({ kind: 'drop' });
       return;
     }
-    const match = /^(?:tx|rx (cmd|event|data)) ((?:[0-9a-f]{2})*)$/.exec(line);
+    const match = /^(?:tx|(fail)|rx (cmd|event|data)) ((?:[0-9a-f]{2})*)$/.exec(line);
     if (match === null) throw new TapeError(`line ${i + 1} is not a tape line`);
-    const channel = match[1];
-    const data = fromHex(match[2] ?? '');
+    const channel = match[2];
+    const data = fromHex(match[3] ?? '');
     if (channel === 'cmd' || channel === 'event' || channel === 'data') out.push({ kind: 'rx', channel, data });
-    else out.push({ kind: 'tx', data });
+    else out.push({ kind: match[1] === 'fail' ? 'fail' : 'tx', data });
   });
   return out;
 }
@@ -56,9 +58,15 @@ export function recordTape(inner: Transport, tape: TapeEntry[]): Transport {
     read: (service, characteristic) => inner.read(service, characteristic),
     bond: () => inner.bond(),
     onDisconnect: (callback) => inner.onDisconnect(callback),
-    write: (service, characteristic, data) => {
-      tape.push({ kind: 'tx', data: data.slice() });
-      return inner.write(service, characteristic, data);
+    write: async (service, characteristic, data) => {
+      const entry: TapeEntry = { kind: 'tx', data: data.slice() };
+      tape.push(entry);
+      try {
+        await inner.write(service, characteristic, data);
+      } catch (error) {
+        tape[tape.indexOf(entry)] = { kind: 'fail', data: entry.data };
+        throw error;
+      }
     },
     subscribe: (service, characteristic, onData) => {
       const channel = channelOf(characteristic);
@@ -131,19 +139,20 @@ export class TapeTransport implements Transport {
   }
 
   async write(_service: string, _characteristic: string, data: Uint8Array): Promise<void> {
-    if (!this.connected) throw new TapeError('not connected');
     const entry = this.tape[this.at];
-    if (entry?.kind !== 'tx') throw new TapeError(`entry ${this.at} is ${entry?.kind ?? 'the end of the tape'}, but a command was sent`);
+    if (!this.connected && entry?.kind !== 'fail') throw new TapeError('not connected');
+    if (entry?.kind !== 'tx' && entry?.kind !== 'fail') throw new TapeError(`entry ${this.at} is ${entry?.kind ?? 'the end of the tape'}, but a command was sent`);
     if (!sameBytes(entry.data, data)) throw new TapeError(`command ${toHex(data)} is not the recorded ${toHex(entry.data)}`);
     this.at += 1;
     this.touch();
     queueMicrotask(() => this.play());
+    if (entry.kind === 'fail') throw new TapeError(`command ${toHex(data)} failed in the recording`);
   }
 
   private play(): void {
     for (;;) {
       const entry = this.tape[this.at];
-      if (entry === undefined || entry.kind === 'tx' || !this.connected) return;
+      if (entry === undefined || entry.kind === 'tx' || entry.kind === 'fail' || !this.connected) return;
       this.at += 1;
       this.touch();
       if (entry.kind === 'rx') this.listeners.get(CHANNELS[entry.channel])?.(entry.data);
