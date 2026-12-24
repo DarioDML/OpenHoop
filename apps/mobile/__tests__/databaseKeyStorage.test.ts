@@ -5,9 +5,13 @@ const mockFiles: string[] = [];
 const mockKeys = new Map<string, string>();
 const mockOpened: string[] = [];
 
+jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
 jest.mock('expo-file-system', () => {
   class MockFile {
-    constructor(readonly name: string) {}
+    readonly name: string;
+    constructor(name: string) {
+      this.name = name;
+    }
   }
   class MockDirectory {
     readonly uri = 'file:///databases';
