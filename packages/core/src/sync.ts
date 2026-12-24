@@ -56,6 +56,8 @@ export interface SyncOptions {
   idleTimeoutMs?: number;
   clockPolicy?: 'strict' | 'store-all';
   heldChunk?: HeldChunk | null;
+  /** Called once the held chunk is in the store; until then the caller has the only copy the band will give on this link. */
+  onHeldStored?: () => void;
   released?: boolean;
   /** Compresses and hashes each chunk off the JavaScript thread; without it the chunk is encoded in JavaScript. */
   compressChunk?: ChunkCompressor;
@@ -557,6 +559,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
               await abortTransfer();
               throw error;
             }
+            opts.onHeldStored?.();
             tally = emptyTally(rules);
             totals.chunks += 1;
             progress();
@@ -628,7 +631,10 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         chunkBaseline = integrity;
         totals.chunks += 1;
         progress();
-        if (held !== null && endToken !== null && sameBytes(endToken, held.endToken)) held = null;
+        if (held !== null && endToken !== null && sameBytes(endToken, held.endToken)) {
+          held = null;
+          opts.onHeldStored?.();
+        }
         if (endToken !== null) {
           unacknowledged = false;
           try {

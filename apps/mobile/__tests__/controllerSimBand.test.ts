@@ -1,5 +1,6 @@
 import { openStore } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
+import { Command } from '@openhoop/protocol';
 import type { SimBand as SimBandType, SimOptions } from '@openhoop/sim';
 
 import { ALARM_PLAN_KEY, DEFAULT_ALARM_PLAN, serializeAlarmPlan } from '@/data/alarm';
@@ -289,5 +290,36 @@ describe('live heart rate that goes on until the wearer stops it', () => {
     expect(connect).not.toHaveBeenCalled();
     expect(controller.getSnapshot().live.waiting).toBeUndefined();
     expect(controller.getSnapshot().live.active).toBe(false);
+  }, 60_000);
+});
+
+describe('the speed of the link', () => {
+  it('is fast while live or history runs and slow in between', async () => {
+    const { controller, band } = await connected();
+    let fast: boolean | null = null;
+    const during: (boolean | null)[] = [];
+    Object.assign(band, {
+      setTransferSpeed: async (on: boolean) => {
+        fast = on;
+      },
+    });
+    const write = band.write.bind(band);
+    jest.spyOn(band, 'write').mockImplementation((service, characteristic, data) => {
+      if (data[10] === Command.SEND_HISTORICAL_DATA || data[10] === Command.HISTORICAL_DATA_RESULT) during.push(fast);
+      return write(service, characteristic, data);
+    });
+
+    await controller.startLive();
+    expect(fast).toBe(true);
+    await controller.stopLive();
+    await until(() => fast === false);
+
+    await controller.sync();
+    expect(during.length).toBeGreaterThan(1);
+    expect(during.every((speed) => speed === true)).toBe(true);
+    await until(() => fast === false);
+
+    expect(await controller.getAppData().bandActions.buzz('test')).toBe(true);
+    expect(fast).toBe(false);
   }, 60_000);
 });

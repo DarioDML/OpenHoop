@@ -1303,6 +1303,17 @@ export class AppController {
     });
   }
 
+  /** Call it inside the exclusive queue, so a slow link is never set after a transfer asked for a fast one. */
+  private async matchLinkSpeed(): Promise<void> {
+    const conn = this.conn;
+    if (conn === null || !conn.session.isConnected) return;
+    await conn.transport.setTransferSpeed?.(this.linkInUse());
+  }
+
+  private settleLinkSpeed(): void {
+    void this.exclusive(() => this.matchLinkSpeed()).catch(() => undefined);
+  }
+
   private linkInUse(): boolean {
     return this.syncRun !== null || this.wakeRuns > 0 || this.bandTaken();
   }
@@ -1474,6 +1485,7 @@ export class AppController {
     if (source === 'band' && ownerSince === null) throw new AppError('error.ownerSinceMissing');
     this.setConnection('connecting');
     const transport = await this.transportFor(source);
+    let opened: Session | null = null;
     try {
       await transport.connect(bleId);
       if ((await transport.bond()) === 'refused') throw new BleError('bond-refused');
@@ -1482,6 +1494,7 @@ export class AppController {
       const known = existing ?? (afterRestore ? await adoptRestoredBand(store, { bleId, serial: info.serial, model: toModel(info.model) }) : null);
       const logged = loggedTransport(transport);
       const session = new Session(logged, { now: () => Date.now(), ...(isIos() && source === 'band' ? { helloTimeoutMs: IOS_PAIRING_WAIT_MS } : {}) });
+      opened = session;
       session.onPacket((packet, raw) => {
         packetLog.record('rx', describePacket(packet), raw);
         this.streams.onPacket(session, packet);
@@ -1518,6 +1531,7 @@ export class AppController {
       return conn;
     } catch (error) {
       this.conn = null;
+      await opened?.close();
       try {
         await transport.disconnect();
       } catch {
@@ -1620,6 +1634,7 @@ export class AppController {
       this.syncRun = null;
       this.quietRun = null;
       void this.beginLive(true);
+      this.settleLinkSpeed();
       void this.releaseIdleLink();
       void this.loadBuzz.check(this.loadBuzz.todayLoad());
     });
@@ -1646,6 +1661,7 @@ export class AppController {
       this.patch({ syncProgress: this.progressView('connecting', 0, null, 0, 0) });
       await this.requireOwnerSince();
       const conn = await this.ensureConnection();
+      await this.matchLinkSpeed();
       const deviceId = conn.deviceId;
       await this.setClockBeforeSync(conn);
       await repairFutureDates(store, deviceId, nowSeconds(), () => this.recompute(deviceId, null));
@@ -1667,11 +1683,12 @@ export class AppController {
       this.patch({ syncProgress: this.progressView('transfer', 0, 0, 0, 0) });
       await markRecomputeOwed(store, deviceId, since ?? 0);
       const seeded = await this.seedDemoBacklog(deviceId, conn, backlogRecords, pages, quiet?.signal);
-      const heldChunk = conn.heldChunk;
-      conn.heldChunk = null;
       const result = await syncHistory(conn.session, store, {
         deviceId,
-        heldChunk,
+        heldChunk: conn.heldChunk,
+        onHeldStored: () => {
+          conn.heldChunk = null;
+        },
         signal: quiet?.signal,
         released: conn.released,
         compressChunk: nativeChunkCompressor,
@@ -1847,6 +1864,7 @@ export class AppController {
         await this.loadActiveDevice();
         await this.probe(conn);
         await this.takeHello(conn);
+        await this.matchLinkSpeed();
       } catch (error) {
         throw toAppError(error);
       }
@@ -1971,7 +1989,12 @@ export class AppController {
         this.liveEnded(abort);
         return;
       }
-      const conn = await this.exclusive(async () => (abort.signal.aborted ? null : this.ensureConnection()));
+      const conn = await this.exclusive(async () => {
+        if (abort.signal.aborted) return null;
+        const opened = await this.ensureConnection();
+        await this.matchLinkSpeed();
+        return opened;
+      });
       if (conn === null || abort.signal.aborted) {
         this.liveEnded(abort);
         return;
@@ -2015,6 +2038,7 @@ export class AppController {
     this.liveAbort = null;
     const wish = this.liveWish;
     this.patch({ live: wish === null ? IDLE_LIVE : WAITING_LIVE });
+    this.settleLinkSpeed();
     if (wish === null || this.syncRun !== null) return;
     if (abort.signal.aborted) void this.beginLive(true);
     else this.planLive(wish);
@@ -2104,7 +2128,13 @@ export class AppController {
       return false;
     }
     try {
-      await this.exclusive(async () => task(await this.ensureConnection()));
+      await this.exclusive(async () => {
+        try {
+          await task(await this.ensureConnection());
+        } finally {
+          await this.matchLinkSpeed();
+        }
+      });
       return true;
     } catch (error) {
       if (error instanceof AlarmError) this.patch({ notice: alarmProblem(error) });
@@ -2228,6 +2258,7 @@ export class AppController {
       await this.runSmartWakeCheck();
     } finally {
       this.wakeRuns -= 1;
+      this.settleLinkSpeed();
       await this.releaseIdleLink();
     }
   };
@@ -2359,6 +2390,7 @@ export class AppController {
     getSetting: (key) => this.requireApp().store.getSetting(key),
     setSetting: (key, value) => this.requireApp().store.setSetting(key, value),
     busy: () => ({ ecg: this.ecgAbort !== null, syncing: this.syncRun !== null }),
+    matchLinkSpeed: () => this.matchLinkSpeed(),
     storeImu: (deviceId, second) => {
       const row = { deviceId, t: Math.floor(second.t), rateHz: second.rateHz, accel: second.accel, gyro: second.gyro };
       void insertSignals(this.requireApp().store.driver, { imu: [row], optical: [] }, null).catch((error: unknown) => this.fail(error));
@@ -2422,6 +2454,7 @@ export class AppController {
     try {
       return await this.exclusive(async () => {
         const conn = await this.ensureConnection();
+        await this.matchLinkSpeed();
         const { store } = this.requireApp();
         await store.setSetting(ecgCleanupKey(conn.deviceId), '1');
         const capture = await recordEcg(conn.session, {
@@ -2447,6 +2480,7 @@ export class AppController {
       return null;
     } finally {
       this.ecgAbort = null;
+      this.settleLinkSpeed();
       this.phoneBuzz.setHeld(false);
       this.patch({ ecgLive: IDLE_ECG });
     }

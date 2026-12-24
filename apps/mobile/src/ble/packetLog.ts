@@ -150,6 +150,7 @@ export function loggedTransport(inner: Transport, log: PacketLog = packetLog): T
         onData(data);
       }),
     bond: () => inner.bond(),
+    setTransferSpeed: async (fast) => inner.setTransferSpeed?.(fast),
     onDisconnect: (callback) => inner.onDisconnect(callback),
   };
 }
