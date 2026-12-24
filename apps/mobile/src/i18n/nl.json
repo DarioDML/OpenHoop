@@ -135,7 +135,7 @@
   "settings.sourceHint": "De demoband is een simulatie in de app. Er gaat niets over het netwerk.",
   "settings.ownerSince": "Je draagt de band sinds",
   "settings.export": "Export",
-  "settings.exportBody": "Deelt een zip met een CSV per tabel en een kopie van de database, bijvoorbeeld als back-up.",
+  "settings.exportBody": "Deelt een zip met een CSV per tabel, de waarden per seconde per maand, en een kopie van de database, bijvoorbeeld als back-up.",
   "settings.about": "Over OpenHoop",
   "about.version": "Versie {version}",
   "about.local": "Alles blijft op je telefoon: geen account, geen server, geen netwerkverkeer.",

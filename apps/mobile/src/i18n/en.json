@@ -135,7 +135,7 @@
   "settings.sourceHint": "The demo band is a simulation inside the app. Nothing goes over the network.",
   "settings.ownerSince": "You have worn the band since",
   "settings.export": "Export",
-  "settings.exportBody": "Shares a zip with one CSV per table and a copy of the database, for example as a backup.",
+  "settings.exportBody": "Shares a zip with one CSV per table, the per-second values per month, and a copy of the database, for example as a backup.",
   "settings.about": "About OpenHoop",
   "about.version": "Version {version}",
   "about.local": "Everything stays on your phone: no account, no server, no network traffic.",
