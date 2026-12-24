@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Profile } from '@openhoop/analytics';
 import { encodeConsole, encodeEvent } from '@openhoop/protocol';
 import { deflateSync, strFromU8, strToU8, unzipSync } from 'fflate';
+import { itemAt } from '@openhoop/protocol/guards';
 import {
   DONATION_TABLE_FILES,
   DonationAbortedError,
@@ -46,8 +47,8 @@ async function seedBand(store: Store, row: Omit<DeviceRow, 'id'>): Promise<numbe
       syncState: syncState(deviceId),
     });
   }
-  const first = rows[0] as SampleRow;
-  const last = rows[rows.length - 1] as SampleRow;
+  const first = itemAt(rows, 0);
+  const last = itemAt(rows, rows.length - 1);
   await recomputeDays(store, { deviceId, from: first.t, to: last.t + 1, profile: PROFILE, tzOffsetS: TZ_S });
   return deviceId;
 }
@@ -200,7 +201,7 @@ describe('buildDonation', () => {
 
   it('reports days that lost their frames and refuses an empty donation', async () => {
     await expect(buildDonation(input({ sinks: memorySinks(), days: ['2000-01-01'] }))).rejects.toBeInstanceOf(DonationEmptyError);
-    const result = await buildDonation(input({ sinks: memorySinks(), days: [days[0] as string, '2000-01-01'] }));
+    const result = await buildDonation(input({ sinks: memorySinks(), days: [itemAt(days, 0), '2000-01-01'] }));
     expect(result.skippedDays).toEqual(['2000-01-01']);
     expect(result.days).toEqual([days[0]]);
   });

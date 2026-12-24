@@ -1,5 +1,6 @@
 import { FrameError, PACK_SOC_EVENT, decodeFrame, type Packet } from '@openhoop/protocol';
 
+import { recordOf } from '@openhoop/protocol/guards';
 import { consoleSpans, type ConsolePiece, type ConsoleSpan } from '../consoleLines';
 import type { DeviceRow } from '../store/types';
 
@@ -47,9 +48,7 @@ const CONSOLE_IDENTITY_TEXT: readonly RegExp[] = [
 ];
 
 export function emptyRemovalCounts(): RemovalCounts {
-  const counts = {} as RemovalCounts;
-  for (const reason of REMOVAL_REASONS) counts[reason] = 0;
-  return counts;
+  return recordOf(REMOVAL_REASONS, () => 0);
 }
 
 const MAC_ADDRESS = /^[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}$/;

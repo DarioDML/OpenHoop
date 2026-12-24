@@ -1,5 +1,6 @@
 import { HR_SIGNAL_CLEAR, SLEEP_STAGES } from '@openhoop/analytics';
 import type { SleepStage } from '@openhoop/analytics';
+import { isOneOf, isRecord } from '@openhoop/protocol/guards';
 import { ChunkIntegrityError, decodeChunk, encodeChunk } from './chunkCodec';
 import { insertSignals } from '../signals';
 import { bulkInsert } from './bulk';
@@ -168,13 +169,11 @@ function toSyncState(row: SyncDb): SyncStateRow {
 }
 
 function isDayRecord(value: unknown): value is DayRecord {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as { deviceId?: unknown; day?: unknown };
-  return typeof candidate.deviceId === 'number' && typeof candidate.day === 'string';
+  return isRecord(value) && typeof value.deviceId === 'number' && typeof value.day === 'string';
 }
 
 function isSleepStage(value: string): value is SleepStage {
-  return (SLEEP_STAGES as readonly string[]).includes(value);
+  return isOneOf(SLEEP_STAGES, value);
 }
 
 function isSleepSource(value: unknown): value is SleepSource {
@@ -521,7 +520,8 @@ export function bindStore(driver: SqlDriver): Store {
         [deviceId, from, to],
       );
       const out = new Array<SampleRow>(rows.length);
-      for (let i = 0; i < rows.length; i++) out[i] = toSample(rows[i] as SampleDb);
+      let i = 0;
+      for (const row of rows) out[i++] = toSample(row);
       return out;
     },
 
@@ -614,9 +614,7 @@ export function bindStore(driver: SqlDriver): Store {
         'SELECT record FROM daily_metrics WHERE device_id = ? AND day >= ? AND day <= ? ORDER BY day',
         [deviceId, fromDay, toDay],
       );
-      const out = new Array<DayRecord>(rows.length);
-      for (let i = 0; i < rows.length; i++) out[i] = parseDayRecord((rows[i] as { record: string }).record);
-      return out;
+      return rows.map((row) => parseDayRecord(row.record));
     },
 
     async getSetting(key) {
@@ -627,7 +625,7 @@ export function bindStore(driver: SqlDriver): Store {
     async getSettings(keys) {
       const out: Record<string, string | null> = {};
       if (keys.length === 0) return out;
-      for (let i = 0; i < keys.length; i++) out[keys[i] as string] = null;
+      for (const key of keys) out[key] = null;
       const CHUNK = 900;
       for (let start = 0; start < keys.length; start += CHUNK) {
         const batch = keys.slice(start, start + CHUNK);

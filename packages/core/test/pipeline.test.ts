@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ALGO, CANDIDATE_ALGO, STAGE_EPOCH_S, STAGE_MIN_COVERAGE, sleepNeedMs } from '@openhoop/analytics';
 import type { Profile } from '@openhoop/analytics';
+import { itemAt } from '@openhoop/protocol/guards';
 import { bindStore, dayKey, deleteDataBefore, exportCsv, newestFrameTime, nextNightNeedInputs, openStore, rebuildFromRaw, recomputeDays, saveAlgoChoice, stepsPerHour } from '../src/index';
 import type { DayRecord, DeviceRow, SampleRow, Store, SyncStateRow } from '../src/index';
 import { openStrictDriver } from './strictDriver';
@@ -765,7 +766,7 @@ describe('pipeline', () => {
         );
         archived += stored.length;
       }
-      const hrm: SampleRow = { ...(rows[100] as SampleRow), source: 'hrm', hr: 99, rr: [] };
+      const hrm: SampleRow = { ...itemAt(rows, 100), source: 'hrm', hr: 99, rr: [] };
       await store.insertSamples([hrm]);
 
       const opts = { deviceId, ...range(rows), profile: PROFILE, tzOffsetS: TZ_S };
@@ -818,7 +819,7 @@ describe('pipeline', () => {
         [],
         { events: [], console: [], unknownFrames: 0, syncState: syncState(deviceId) },
       );
-      await store.upsertDevice({ ...DEVICE, ownerSince: (rows[4] as SampleRow).t });
+      await store.upsertDevice({ ...DEVICE, ownerSince: itemAt(rows, 4).t });
       expect(await rebuildFromRaw(store, deviceId)).toEqual({ chunks: 1, samples: 6, signalRange: null });
     });
   });
@@ -836,7 +837,7 @@ describe('pipeline', () => {
     it('records how long the band was worn each day', async () => {
       const rows = simulateDays(deviceId, { days: 2 });
       await store.insertSamples(rows);
-      const on = (rows[0] as SampleRow).t;
+      const on = itemAt(rows, 0).t;
       const off = on + 30 * HOUR_S;
       await wearEvents([
         { t: on, event: 9 },
@@ -853,15 +854,15 @@ describe('pipeline', () => {
 
     it('does not count seconds in which the band measured nothing because it was off the skin', async () => {
       const rows = simulateDays(deviceId, { days: 2 });
-      const from = (rows[0] as SampleRow).t + 20 * HOUR_S;
+      const from = itemAt(rows, 0).t + 20 * HOUR_S;
       const blank = rows.map((r): SampleRow =>
         r.t >= from && r.t < from + HOUR_S ? { ...r, hr: null, rr: [], steps: null, skinTempC: null, spo2Raw: null, state: null, motionG: null } : r,
       );
       await store.insertSamples(blank);
-      await wearEvents([{ t: (rows[0] as SampleRow).t, event: 9 }]);
+      await wearEvents([{ t: itemAt(rows, 0).t, event: 9 }]);
       const days = await recompute(blank);
       const total = days.reduce((sum, d) => sum + (d.worn?.value ?? 0), 0);
-      const span = days.reduce((sum, d) => sum + d.end - Math.max(d.start, (rows[0] as SampleRow).t), 0);
+      const span = days.reduce((sum, d) => sum + d.end - Math.max(d.start, itemAt(rows, 0).t), 0);
       expect(total).toBe(span - HOUR_S);
     });
 
@@ -904,8 +905,8 @@ describe('pipeline', () => {
           ),
         );
       }
-      expect(newestFrameTime(chunks[0]?.map((row, i) => toFrame(row, i)) ?? [])).toBe((rows[9] as SampleRow).t);
-      const cut = (rows[15] as SampleRow).t;
+      expect(newestFrameTime(chunks[0]?.map((row, i) => toFrame(row, i)) ?? [])).toBe(itemAt(rows, 9).t);
+      const cut = itemAt(rows, 15).t;
       await recompute(rows);
 
       const result = await store.driver.transaction(async (tx) => {
@@ -916,7 +917,7 @@ describe('pipeline', () => {
 
       expect(result).toEqual({ samples: 15, events: 0, console: 0, chunks: 1 });
       expect(await store.listChunkIds(deviceId)).toEqual([ids[1], ids[2]]);
-      expect(await store.sampleRange(deviceId)).toEqual({ first: cut, last: (rows[29] as SampleRow).t, count: 15 });
+      expect(await store.sampleRange(deviceId)).toEqual({ first: cut, last: itemAt(rows, 29).t, count: 15 });
       expect(await storedDays()).toEqual([]);
       expect(await rebuildFromRaw(store, deviceId)).toEqual({ chunks: 2, samples: 15, signalRange: null });
     });

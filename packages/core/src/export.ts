@@ -234,10 +234,11 @@ function formatCsvRows(columns: readonly string[], rows: readonly Record<string,
   const nCols = columns.length;
   const lines = new Array<string>(nRows);
   const colsBuf = new Array<string>(nCols);
-  for (let r = 0; r < nRows; r++) {
-    const row = rows[r] as Record<string, SqlValue>;
-    for (let c = 0; c < nCols; c++) colsBuf[c] = cell(row[columns[c] as string]);
-    lines[r] = colsBuf.join(',');
+  let r = 0;
+  for (const row of rows) {
+    let c = 0;
+    for (const column of columns) colsBuf[c++] = cell(row[column]);
+    lines[r++] = colsBuf.join(',');
   }
   return `${lines.join('\r\n')}\r\n`;
 }
@@ -326,23 +327,17 @@ function serializeJsonValue(value: SqlValue | undefined): string {
 export async function exportJsonParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS, onRows = ignoreRows): Promise<void> {
   const spec = exportSpec(table);
   const cols = spec.columns;
-  const nCols = cols.length;
-  const prefixes = new Array<string>(nCols);
-  for (let c = 0; c < nCols; c++) {
-    prefixes[c] = c === 0 ? `{"${cols[c] as string}":` : `,"${cols[c] as string}":`;
-  }
+  const fields = cols.map((column, c) => ({ column, prefix: `${c === 0 ? '{' : ','}"${column}":` }));
   let first = true;
   await onPart('[');
   await eachPage(store, table, spec, pageRows, async (rows) => {
     const nRows = rows.length;
     const objects = new Array<string>(nRows);
-    for (let r = 0; r < nRows; r++) {
-      const row = rows[r] as Record<string, SqlValue>;
+    let r = 0;
+    for (const row of rows) {
       let s = '';
-      for (let c = 0; c < nCols; c++) {
-        s += (prefixes[c] as string) + serializeJsonValue(row[cols[c] as string]);
-      }
-      objects[r] = nCols === 0 ? '{}' : `${s}}`;
+      for (const { column, prefix } of fields) s += prefix + serializeJsonValue(row[column]);
+      objects[r++] = fields.length === 0 ? '{}' : `${s}}`;
     }
     await onPart(`${first ? '' : ','}${objects.join(',')}`);
     first = false;

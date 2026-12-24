@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { encodeBiometric, encodeImu, toHex } from '@openhoop/protocol';
+import { itemAt } from '@openhoop/protocol/guards';
 import {
   ChunkIntegrityError,
   DAY_RECORD_VERSION,
@@ -100,7 +101,7 @@ describe('rebuildStaleSamples', () => {
 
   it('skips a device without raw chunks and keeps its samples', async () => {
     const other = (await store.upsertDevice({ ...DEVICE, bleId: 'DD:EE:FF' })).id;
-    const hrm: SampleRow = { ...(rows[0] as SampleRow), deviceId: other, source: 'hrm', hr: 70, rr: [], chunkId: null };
+    const hrm: SampleRow = { ...itemAt(rows, 0), deviceId: other, source: 'hrm', hr: 70, rr: [], chunkId: null };
     await store.insertSamples([hrm]);
     expect(await rebuildStaleSamples(store, recompute)).toEqual([deviceId]);
     expect(await store.sampleRange(other)).toMatchObject({ count: 1 });
