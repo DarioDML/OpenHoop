@@ -68,12 +68,17 @@ interface Setup {
   attempt: (index: number) => { probe: boolean; syncs: number; abortAfterFrames: number | null };
 }
 
+const OWN_EVENT_AGE_S = 60;
+
 /** Notes the band's own events from the first history request until the band says it is done. */
 class EventWatch {
   seen = new Set<string>();
   private open = false;
 
-  constructor(private readonly sent: Set<string>) {}
+  constructor(
+    private readonly sent: Set<string>,
+    private readonly nowS: () => number,
+  ) {}
 
   readonly onCommand = (frame: Uint8Array): void => {
     if (frame[10] === Command.SEND_HISTORICAL_DATA) this.open = true;
@@ -86,7 +91,9 @@ class EventWatch {
       if (packet.kind === 'metadata' && packet.metaName === 'HISTORY_COMPLETE') this.open = false;
       if (packet.kind !== 'event' || packet.event !== SPONTANEOUS_EVENT) return;
       this.sent.add(toHex(raw));
-      if (this.open) this.seen.add(`${packet.unixS}|${packet.event}|${toHex(packet.payload)}`);
+      // The band dates its own events now. An invented frame can be the same kind of event with any date, and a sync leaves out what it cannot believe.
+      const own = Math.abs(packet.unixS - this.nowS()) <= OWN_EVENT_AGE_S;
+      if (this.open && own) this.seen.add(`${packet.unixS}|${packet.event}|${toHex(packet.payload)}`);
     });
   };
 }
@@ -98,7 +105,7 @@ async function survive(seed: number, setup: Setup): Promise<void> {
   const target = await storeFor(scenario);
   const watch = new TrimWatch(scenario, target);
   const sent = new Set<string>();
-  const events = new EventWatch(sent);
+  const events = new EventWatch(sent, () => clock.now() / 1000);
   let framesSeen = 0;
   let abort: { controller: AbortController; after: number } | null = null;
   const band = scenarioBand(scenario, () => clock.now() / 1000, { recordsPerChunk: setup.recordsPerChunk, chunkOncePerLink: setup.oncePerLink === true });
