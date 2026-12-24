@@ -7,13 +7,18 @@ type Settings = Pick<Store, 'getSetting' | 'setSetting'>;
 const LONGEST_GAP = 3_600;
 
 class Steps {
-  private last: number | null = null;
   missing = 0;
+
+  constructor(private last: number | null = null) {}
 
   add(index: number): void {
     const step = this.last === null ? 1 : index - this.last;
     if (step > 1 && step <= LONGEST_GAP) this.missing += step - 1;
     this.last = index;
+  }
+
+  next(): Steps {
+    return new Steps(this.last);
   }
 }
 
@@ -22,14 +27,21 @@ class Steps {
  * numbering of its own, so both ways of counting run and the lower one is reported.
  */
 export class RecordGaps {
-  private readonly all = new Steps();
-  private readonly byLayout = new Map<number, Steps>();
+  constructor(
+    private readonly all = new Steps(),
+    private readonly byLayout = new Map<number, Steps>(),
+  ) {}
 
   add(packet: Extract<Packet, { kind: 'record' }>): void {
     this.all.add(packet.recordIndex);
     const own = this.byLayout.get(packet.layout) ?? new Steps();
     own.add(packet.recordIndex);
     this.byLayout.set(packet.layout, own);
+  }
+
+  /** A count for the chunk after this one, which also sees records missing between the two. */
+  next(): RecordGaps {
+    return new RecordGaps(this.all.next(), new Map([...this.byLayout].map(([layout, steps]) => [layout, steps.next()])));
   }
 
   get missing(): number {

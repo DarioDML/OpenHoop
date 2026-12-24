@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeImu, toHex } from '@openhoop/protocol';
-import { Session, loadSkippedHistory, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory, takeSkippedNews } from '../src/index';
+import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeImu, encodeMetadata, toHex } from '@openhoop/protocol';
+import { Session, loadSkippedHistory, noteSkippedHistory, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory, takeSkippedNews } from '../src/index';
 import type { Packet } from '@openhoop/protocol';
 import type { Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
+import { bindStore } from '../src/store/store';
 import { FakeTransport, VirtualClock, biometricChunk, historyComplete, scriptBand, token } from './fakeTransport';
 
 const NOW_S = 1_800_000_000;
@@ -41,18 +42,29 @@ function brokenChunk(n: number, firstT: number): Uint8Array[] {
 class Band {
   acknowledged: string[] = [];
   loseAcks = false;
+  private served = false;
+  private serving = false;
 
-  constructor(private chunks: Uint8Array[][]) {}
+  /** With `oncePerLink` it sends a chunk whole once per connection. Later requests bring only its end, and the next chunk then needs a request of its own, as on an MG. */
+  constructor(
+    private chunks: Uint8Array[][],
+    private readonly oncePerLink = false,
+  ) {}
 
   async sync(): Promise<SyncResult> {
     const transport = new FakeTransport();
+    this.served = false;
     const serve = (emit: (characteristic: string, frame: Uint8Array) => void): void => {
-      for (const frame of this.chunks[0] ?? [historyComplete(NOW_S)]) emit(GATT.dataFromStrap, frame);
+      const all = this.chunks[0];
+      const again = this.oncePerLink && this.served;
+      this.served = true;
+      for (const frame of again && all !== undefined ? all.slice(-1) : this.chunks[0] ?? [historyComplete(NOW_S)]) emit(GATT.dataFromStrap, frame);
     };
     scriptBand(transport, {
       clock,
       onCommand: (out, emit) => {
         if (out.command === 22) {
+          this.serving = !this.oncePerLink || !this.served;
           serve(emit);
           return true;
         }
@@ -63,7 +75,8 @@ class Band {
         }
         this.acknowledged.push(toHex(out.args.slice(1, 9)));
         this.chunks = this.chunks.slice(1);
-        serve(emit);
+        this.served = false;
+        if (this.serving) serve(emit);
         return true;
       },
     });
@@ -140,6 +153,40 @@ describe('a part of the history that stays damaged', () => {
     expect(await times()).toHaveLength(19);
   });
 
+  it('is passed over in the same way by a band that sends each chunk only once per connection', async () => {
+    const band = new Band([brokenChunk(0, T0), biometricChunk(1, { firstT: T0 + 100, count: 10 })], true);
+    for (const wait of [0, 1, 24]) {
+      hoursOn(wait);
+      expect(await band.sync()).toMatchObject({ stoppedBy: 'corrupt', chunks: 0 });
+      expect(band.acknowledged).toEqual([]);
+    }
+    hoursOn(24);
+    expect(await band.sync()).toMatchObject({ stoppedBy: 'complete', chunks: 2, samples: 19 });
+    expect(band.acknowledged).toEqual([toHex(token(0)), toHex(token(1))]);
+    expect(await loadSkippedHistory(store, deviceId)).toMatchObject({ parts: 1 });
+  });
+
+  it('does not wait for days again when nothing in it could be read and the acknowledgement got lost', async () => {
+    const unreadable = biometricChunk(0, { firstT: T0, count: 10 }).map((frame, i, all) => (i === 0 || i === all.length - 1 ? frame : damaged(frame)));
+    const band = new Band([unreadable, biometricChunk(1, { firstT: T0 + 100, count: 10 })]);
+    for (let i = 0; i < 3; i++) {
+      await band.sync();
+      hoursOn(24);
+    }
+    band.loseAcks = true;
+    await band.sync();
+    band.loseAcks = false;
+    expect(await band.sync()).toMatchObject({ stoppedBy: 'complete', samples: 10 });
+    expect(await loadSkippedHistory(store, deviceId)).toMatchObject({ parts: 1 });
+  });
+
+  it('is told again when another part is passed over while the first is being told', async () => {
+    await noteSkippedHistory(store, deviceId, NOW_S);
+    const [news] = await Promise.all([takeSkippedNews(store, deviceId), store.driver.transaction((tx) => noteSkippedHistory(bindStore(tx), deviceId, NOW_S + 1))]);
+    expect(news).toBe(true);
+    expect(await loadSkippedHistory(store, deviceId)).toEqual({ parts: 2, lastAt: NOW_S + 1, told: false });
+  });
+
   it('stores nothing from before the owner date and calls that no gap', async () => {
     const before = T0 - 5_000;
     const band = new Band([brokenChunk(0, before)]);
@@ -191,6 +238,18 @@ describe('records that never arrive', () => {
     const chunk = biometricChunk(0, { firstT: T0, count: 100 });
     expect(await sync(chunk.filter((_, i) => i < 20 || i > 24))).toBe(5);
     expect(await sync(biometricChunk(1, { firstT: T0 + 500, count: 10 }))).toBe(0);
+  });
+
+  it('are also counted between two chunks, once, and not left standing after a sync without any', async () => {
+    const at = (first: number): Uint8Array[] => [
+      encodeMetadata({ meta: 'HISTORY_START', unixS: T0 + first }),
+      ...Array.from({ length: 10 }, (_, i) => encodeBiometric({ recordIndex: first + i, unixS: T0 + first + i, heartRate: 60 })),
+      encodeMetadata({ meta: 'HISTORY_END', unixS: T0 + first + 9, endToken: token(first) }),
+    ];
+    expect(await new Band([at(0), at(13), at(23)]).sync()).toMatchObject({ stoppedBy: 'complete', chunks: 3 });
+    expect((await syncDiagnostics(store, deviceId)).missingRecords).toBe(3);
+    expect(await new Band([]).sync()).toMatchObject({ stoppedBy: 'complete', chunks: 0 });
+    expect((await syncDiagnostics(store, deviceId)).missingRecords).toBe(0);
   });
 
   it('are not made up when each kind of record has a numbering of its own', async () => {

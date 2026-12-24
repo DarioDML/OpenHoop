@@ -1,4 +1,5 @@
 import { toHex } from '@openhoop/protocol';
+import { bindStore } from './store/store';
 import type { Store } from './store/types';
 
 type Settings = Pick<Store, 'getSetting' | 'setSetting'>;
@@ -77,9 +78,12 @@ export async function noteSkippedHistory(settings: Settings, deviceId: number, n
 }
 
 /** True the first time it is asked after a part was skipped. */
-export async function takeSkippedNews(settings: Settings, deviceId: number): Promise<boolean> {
-  const skipped = await loadSkippedHistory(settings, deviceId);
-  if (skipped === null || skipped.told) return false;
-  await settings.setSetting(skippedKey(deviceId), JSON.stringify({ ...skipped, told: true }));
-  return true;
+export function takeSkippedNews(store: Store, deviceId: number): Promise<boolean> {
+  return store.driver.transaction(async (tx) => {
+    const settings = bindStore(tx);
+    const skipped = await loadSkippedHistory(settings, deviceId);
+    if (skipped === null || skipped.told) return false;
+    await settings.setSetting(skippedKey(deviceId), JSON.stringify({ ...skipped, told: true }));
+    return true;
+  });
 }
