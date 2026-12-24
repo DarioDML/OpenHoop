@@ -206,7 +206,7 @@ describe('history sync over a bad link', () => {
 
   it.each([
     { name: 'survives everything at once', seeds: 45, oncePerLink: false },
-    { name: 'survives all that with a band that sends a chunk only once per connection', seeds: 25, oncePerLink: true },
+    { name: 'survives one whole copy per connection', seeds: 25, oncePerLink: true },
   ])('$name', async ({ name, seeds, oncePerLink }) => {
     await forEachSeed(name, FILE, fuzzSeeds(seeds), (seed) => {
       const random = new SeededRandom(seed);
