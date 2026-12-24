@@ -1,5 +1,6 @@
 import { Command, GATT, Reassembler, buildCommand, decodeValidatedFrame, historyAck } from '@openhoop/protocol';
 import type { CommandGrant, DataRange, HelloInfo, Packet } from '@openhoop/protocol';
+import { DamagedChunk } from './damagedChunk';
 import type { Transport } from './transport';
 
 export interface Clock {
@@ -72,6 +73,7 @@ const NOTIFY_CHANNELS = [GATT.cmdFromStrap, GATT.eventsFromStrap, GATT.dataFromS
 
 export class Session {
   readonly clock: Clock;
+  readonly damagedChunk = new DamagedChunk();
   private readonly responseTimeoutMs: number;
   private readonly helloTimeoutMs: number;
   private sequence = 0;

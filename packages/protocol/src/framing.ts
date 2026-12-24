@@ -21,13 +21,17 @@ export class FrameError extends Error {
   }
 }
 
+function isValidHeader(raw: Uint8Array, offset: number): boolean {
+  return crc16(raw, offset, offset + 6) === u16(raw, offset + 6);
+}
+
 function isValidFrameRange(raw: Uint8Array, offset: number, length: number): boolean {
   if (length < MIN_FRAME || offset + length > raw.length) return false;
   if (raw[offset] !== SOF || raw[offset + 1] !== FORMAT1) return false;
   const declared = u16(raw, offset + 2);
   if (declared + 8 !== length) return false;
   if ((declared - 4) % 4 !== 0) return false;
-  if (crc16(raw, offset, offset + 6) !== u16(raw, offset + 6)) return false;
+  if (!isValidHeader(raw, offset)) return false;
   return crc32(raw, offset + BODY_OFFSET, offset + length - 4) === u32(raw, offset + length - 4);
 }
 
@@ -164,7 +168,13 @@ export class Reassembler {
           pos += 1;
           continue;
         }
-        if (end - pos < total) break;
+        if (end - pos < total) {
+          // A damaged length would otherwise hold back every intact frame behind it until that many bytes came in.
+          if (end - pos < BODY_OFFSET || isValidHeader(buf, pos)) break;
+          this.discarded += 1;
+          pos += 1;
+          continue;
+        }
         if (!isValidFrameRange(buf, pos, total)) {
           this.discarded += 1;
           pos += 1;

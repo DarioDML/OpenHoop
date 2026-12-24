@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeImu, encodeMetadata, toHex } from '@openhoop/protocol';
-import { Session, loadSkippedHistory, noteSkippedHistory, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory, takeSkippedNews } from '../src/index';
+import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeEvent, encodeImu, encodeMetadata, toHex } from '@openhoop/protocol';
+import { Session, imuBetween, loadSkippedHistory, noteSkippedHistory, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory, takeSkippedNews } from '../src/index';
 import type { Packet } from '@openhoop/protocol';
 import type { Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
+import { noteDamagedPart } from '../src/damagedHistory';
 import { bindStore } from '../src/store/store';
 import { FakeTransport, VirtualClock, biometricChunk, historyComplete, scriptBand, token } from './fakeTransport';
 
@@ -138,6 +139,18 @@ describe('a part of the history that stays damaged', () => {
     expect(await new Band([brokenChunk(6, T0 + 600)]).sync()).toMatchObject({ stoppedBy: 'corrupt' });
   });
 
+  it('forgets the earlier failures of a part once it came through', async () => {
+    const nextDay = (day: number): number => T0 + day * 86_400;
+    for (let day = 0; day < 3; day++) expect(await noteDamagedPart(store, deviceId, token(0), nextDay(day))).toBe(false);
+    expect(await new Band([biometricChunk(0, { firstT: T0, count: 10 })]).sync()).toMatchObject({ stoppedBy: 'complete', chunks: 1 });
+    expect(await noteDamagedPart(store, deviceId, token(0), nextDay(3))).toBe(false);
+  });
+
+  it('does not count the failures of one part for another', async () => {
+    for (let day = 0; day < 3; day++) await noteDamagedPart(store, deviceId, token(0), T0 + day * 86_400);
+    expect(await noteDamagedPart(store, deviceId, token(1), T0 + 3 * 86_400)).toBe(false);
+  });
+
   it('counts the gap once when the acknowledgement got lost', async () => {
     const band = new Band([brokenChunk(0, T0), biometricChunk(1, { firstT: T0 + 100, count: 10 })]);
     for (let i = 0; i < 3; i++) {
@@ -198,6 +211,90 @@ describe('a part of the history that stays damaged', () => {
     expect(await times()).toEqual([]);
     expect(await store.driver.all('SELECT id FROM raw_chunks')).toEqual([]);
     expect(await loadSkippedHistory(store, deviceId)).toBeNull();
+  });
+});
+
+describe('copies that arrive more than once', () => {
+  const connect = async (answer: (command: number, args: Uint8Array) => Uint8Array[]): Promise<SyncResult> => {
+    const transport = new FakeTransport();
+    scriptBand(transport, {
+      clock,
+      onCommand: (out, emit) => {
+        if (out.command !== 22 && out.command !== 23) return false;
+        for (const frame of answer(out.command, out.args.slice(1, 9))) emit(GATT.dataFromStrap, frame);
+        return true;
+      },
+    });
+    const session = new Session(transport, { clock });
+    await session.open();
+    return syncHistory(session, store, { deviceId });
+  };
+
+  it('does not lose the damage in a chunk to a late copy of the end of the chunk before it', async () => {
+    const first = biometricChunk(0, { firstT: T0, count: 10 });
+    const second = biometricChunk(1, { firstT: T0 + 100, count: 10 });
+    const spoiled = second.flatMap((frame, i) => (i === 3 ? [damaged(frame), ...first.slice(-1)] : [frame]));
+    const storedAtAck: number[] = [];
+    let requests = 0;
+    let acknowledgedFirst = false;
+    const result = await connect((command, acknowledged) => {
+      if (command === 22) return (requests += 1) === 1 ? first : second;
+      if (toHex(acknowledged) === toHex(token(0))) {
+        if (acknowledgedFirst) return [];
+        acknowledgedFirst = true;
+        return spoiled;
+      }
+      storedAtAck.push(requests);
+      return [historyComplete(NOW_S)];
+    });
+    expect(result.stoppedBy).toBe('complete');
+    expect(await times()).toHaveLength(20);
+    expect(storedAtAck).toEqual([2]);
+  });
+
+  it('keeps every record that arrived intact in any copy when the part is passed over', async () => {
+    const chunk = biometricChunk(0, { firstT: T0, count: 10 });
+    let copies = 0;
+    const answer = (command: number): Uint8Array[] => {
+      if (command === 23) return [historyComplete(NOW_S)];
+      copies += 1;
+      const bad = 4 + (copies % 3);
+      return chunk.map((frame, i) => (i === bad ? damaged(frame) : frame));
+    };
+    for (let day = 0; day < 3; day++) {
+      expect(await connect(answer)).toMatchObject({ stoppedBy: 'corrupt' });
+      hoursOn(24);
+    }
+    expect(await connect(answer)).toMatchObject({ stoppedBy: 'complete' });
+    expect(await times()).toHaveLength(10);
+  });
+
+  it('tells records apart that share a number but not a kind', async () => {
+    const heart = biometricChunk(0, { firstT: T0, count: 4 });
+    const motion = (i: number): Uint8Array => encodeImu({ recordIndex: i, unixS: T0 + i, accel: [LONG_AXIS, LONG_AXIS, LONG_AXIS], gyro: [LONG_AXIS, LONG_AXIS, LONG_AXIS] });
+    const chunk = heart.flatMap((frame, i) => (i >= 1 && i <= 4 ? [frame, motion(i - 1)] : [frame]));
+    let copies = 0;
+    const answer = (command: number): Uint8Array[] => {
+      if (command === 23) return [historyComplete(NOW_S)];
+      copies += 1;
+      const bad = 2 + (copies % 3) * 2;
+      return chunk.map((frame, i) => (i === bad ? damaged(frame) : frame));
+    };
+    for (let day = 0; day < 4; day++) {
+      await connect(answer);
+      hoursOn(24);
+    }
+    expect(await times()).toHaveLength(4);
+    expect(await imuBetween(store.driver, deviceId, T0, T0 + 10)).toHaveLength(4);
+  });
+
+  it('keeps an event of the band itself from a damaged copy of a chunk that is stored already', async () => {
+    const chunk = biometricChunk(0, { firstT: T0, count: 10 });
+    await expect(connect((command) => (command === 22 ? chunk : [historyComplete(NOW_S)]))).resolves.toMatchObject({ chunks: 1 });
+    const event = encodeEvent({ event: 14, unixS: T0 + 500 });
+    const again = chunk.flatMap((frame, i) => (i === 3 ? [damaged(frame), event] : [frame]));
+    expect(await connect((command) => (command === 22 ? again : [historyComplete(NOW_S)]))).toMatchObject({ stoppedBy: 'complete' });
+    expect((await store.eventsOf(deviceId, [14])).map((e) => e.t)).toEqual([T0 + 500]);
   });
 });
 

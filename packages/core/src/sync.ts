@@ -1,10 +1,11 @@
-import { Command, isDataLockFirmware } from '@openhoop/protocol';
+import { Command, decodeValidatedFrame, isDataLockFirmware } from '@openhoop/protocol';
 import type { DataRange, Packet } from '@openhoop/protocol';
 import { MAX_CLOCK_OFFSET_S, UNDATED_BEFORE_S, isBelievable } from './clockDrift';
 import { historyEmptied, loadClockRestart, noteHistoryEmptied, restartedTime, saveClockRestart } from './clockRestart';
 import type { ClockRestart } from './clockRestart';
+import { isHistoryRecord, recordKey } from './damagedChunk';
 import { forgetDamagedPart, noteDamagedPart, noteSkippedHistory } from './damagedHistory';
-import type { HeldChunk } from './lockProbe';
+import type { HeldChunk, HeldFrame } from './lockProbe';
 import { RecordGaps, saveMissingRecords } from './recordGaps';
 import { ChunkBuilder } from './store/chunkCodec';
 import type { ChunkCompressor } from './store/chunkCodec';
@@ -160,6 +161,7 @@ class EventQueue {
       }
       return Promise.resolve(queued);
     }
+    if (timeoutMs <= 0) return Promise.resolve({ type: 'idle' });
     return new Promise<SyncEvent>((resolve) => {
       const cancel = this.session.clock.schedule(timeoutMs, () => {
         if (this.waiter !== deliver) return;
@@ -190,6 +192,7 @@ interface ChunkTally {
   unknownFrames: number;
   discarded: number;
   content: number;
+  recordKeys: number[];
   /** Newest record with a real date, so that records from after a clock restart are only placed later than it. */
   datedT: number | null;
   gaps: RecordGaps;
@@ -221,6 +224,7 @@ function emptyTally(rules: Pick<FrameRules, 'restart' | 'gaps'>): ChunkTally {
     unknownFrames: 0,
     discarded: 0,
     content: 0,
+    recordKeys: [],
     datedT: rules.restart?.datedT ?? null,
     gaps: rules.gaps.next(),
     restartOffsetS: null,
@@ -239,16 +243,57 @@ function isMeta(packet: Packet, name: string): packet is Extract<Packet, { kind:
 function addFrame(tally: ChunkTally, rules: FrameRules, packet: Packet, raw: Uint8Array): void {
   const before = tally.chunk.frames.length;
   if (packet.kind === 'record') tally.gaps.add(packet);
+  if (isHistoryRecord(packet)) tally.recordKeys.push(recordKey(packet));
   addFrameKind(tally, rules, packet, raw);
   if (tally.chunk.frames.length === before) return;
   if (!isChunkMarker(packet)) tally.content += 1;
-  if (packet.kind === 'event' || packet.kind === 'console') tally.spontaneous.push({ packet, raw });
+  if (mayBeSpontaneous(packet)) tally.spontaneous.push({ packet, raw });
+}
+
+function mayBeSpontaneous(packet: Packet): boolean {
+  return packet.kind === 'event' || packet.kind === 'console';
 }
 
 function carryOver(damaged: ChunkTally, rules: FrameRules): ChunkTally {
   const next = emptyTally(rules);
   for (const { packet, raw } of damaged.spontaneous) addFrame(next, rules, packet, raw);
   return next;
+}
+
+/** A damaged copy, with the records it lacks taken from an earlier copy of the same chunk and put back where the band sent them. */
+function completedFrom(earlier: ChunkTally, copy: ChunkTally, rules: FrameRules): ChunkTally {
+  const received = new Set(copy.recordKeys);
+  const lackingBefore = new Map<number, HeldFrame[]>();
+  let lacking: HeldFrame[] = [];
+  for (const raw of earlier.chunk.frames) {
+    const packet = decodeValidatedFrame(raw);
+    if (!isHistoryRecord(packet)) continue;
+    const key = recordKey(packet);
+    if (!received.has(key)) lacking.push({ packet, raw });
+    else if (lacking.length > 0) {
+      lackingBefore.set(key, lacking);
+      lacking = [];
+    }
+  }
+  if (lacking.length === 0 && lackingBefore.size === 0) return copy;
+  const out = emptyTally(rules);
+  const add = (frames: readonly HeldFrame[]): void => {
+    for (const { packet, raw } of frames) addFrame(out, rules, packet, raw);
+  };
+  for (const raw of copy.chunk.frames) {
+    const packet = decodeValidatedFrame(raw);
+    if (isHistoryRecord(packet)) {
+      const key = recordKey(packet);
+      add(lackingBefore.get(key) ?? []);
+      lackingBefore.delete(key);
+    }
+    addFrame(out, rules, packet, raw);
+  }
+  // Also what stood before a record that is not stored, such as one from before the owner date.
+  for (const frames of lackingBefore.values()) add(frames);
+  add(lacking);
+  out.discarded = copy.discarded;
+  return out;
 }
 
 /** The time to store a frame under, 'raw' to keep its bytes without a reading, or null to discard it. */
@@ -496,6 +541,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       },
     );
   };
+  let tally = emptyTally(rules);
   const drainUntilQuiet = async (): Promise<'quiet' | 'disconnect' | 'abort'> => {
     const until = session.clock.now() + LINK_QUIET_MAX_MS;
     for (;;) {
@@ -504,6 +550,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       const event = await queue.next(Math.min(LINK_QUIET_MS, left));
       if (event.type === 'disconnect' || event.type === 'abort') return event.type;
       if (event.type === 'idle') return 'quiet';
+      if (event.type === 'frame' && mayBeSpontaneous(event.packet)) addFrame(tally, rules, event.packet, event.raw);
     }
   };
 
@@ -516,19 +563,21 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     let forgotDamage = false;
     let open = false;
     let chunkBaseline = 0;
+    // A record before any HISTORY_START belongs to a chunk whose head was missed; a late copy of that start must not pass it off as whole.
+    let headMissed = false;
     let sawFrame = false;
     let sawHistory = false;
     /** Records seen since the last acknowledgement, which the band therefore still holds. */
     let unacknowledged = false;
     let loneEnds = 0;
     let reacknowledged = false;
-    let tally = emptyTally(rules);
-    /** The last copy that arrived damaged. An MG sends a chunk only once per connection, so there may be no other. */
+    /** The last copy that arrived damaged, with what earlier copies had more. An MG sends a chunk only once per connection, so there may be no other. */
     let broken: { endToken: Uint8Array; tally: ChunkTally } | null = null;
 
     const restart = async (): Promise<SyncStop | null> => {
       await abortTransfer();
       open = false;
+      headMissed = false;
       // Events and console lines may be spontaneous rather than history, so a re-request might not bring them back.
       tally = carryOver(tally, rules);
       if (reRequests >= MAX_HISTORY_REREQUESTS) return 'corrupt';
@@ -540,8 +589,14 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     };
 
     request();
+    // Events the band sends on its own must not put off giving up on history that never comes.
+    let waitingSince = session.clock.now();
+    let onlyChatter = false;
     for (;;) {
-      const event = await queue.next(askAgain && !sawHistory ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs);
+      if (!onlyChatter) waitingSince = session.clock.now();
+      onlyChatter = false;
+      const patienceMs = askAgain && !sawHistory ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs;
+      const event = await queue.next(patienceMs - Math.max(0, session.clock.now() - waitingSince));
       if (event.type === 'disconnect') return finish('disconnect');
       if (event.type === 'abort') {
         await abortTransfer();
@@ -580,6 +635,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       sawFrame = true;
       const { packet, raw, integrity } = event;
       if (packet.kind === 'record' || packet.kind === 'metadata') sawHistory = true;
+      else onlyChatter = true;
       if (packet.kind === 'record') unacknowledged = true;
 
       if (!open) {
@@ -594,6 +650,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           if (held !== null && token !== undefined && sameBytes(token, held.endToken)) {
             for (const frame of held.frames) addFrame(tally, rules, frame.packet, frame.raw);
             held = null;
+            headMissed = false;
             try {
               await commit(tally, token);
             } catch (error) {
@@ -617,6 +674,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           if (!reacknowledged && token !== undefined && lastEndToken !== null && sameBytes(token, lastEndToken)) {
             // Already committed by a sync that lost its acknowledgement, so acknowledging it trims nothing unread.
             reacknowledged = true;
+            headMissed = false;
             try {
               await session.acknowledgeHistory(token);
             } catch (error) {
@@ -648,6 +706,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
             tally = emptyTally(rules);
             damagedAttempts = 0;
             loneEnds = 0;
+            headMissed = false;
             unacknowledged = false;
             totals.chunks += 1;
             progress();
@@ -671,7 +730,9 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
             progress();
           }
           return complete(!unacknowledged && held === null);
-        } else if (packet.kind === 'event' || packet.kind === 'console') {
+        } else if (isHistoryRecord(packet)) {
+          headMissed = true;
+        } else if (mayBeSpontaneous(packet)) {
           addFrame(tally, rules, packet, raw);
         }
         continue;
@@ -679,13 +740,18 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
 
       if (isMeta(packet, 'HISTORY_END')) {
         const endToken = packet.endToken ?? null;
-        const damaged = integrity !== chunkBaseline;
+        const endsEarly = session.damagedChunk.hasMoreThan(packet.endToken, tally.recordKeys);
+        const damaged = integrity !== chunkBaseline || headMissed || endsEarly;
         // A chunk that is stored already only needs its acknowledgement, whatever happened to this copy of it.
         const stored = damaged && endToken !== null && lastEndToken !== null && sameBytes(endToken, lastEndToken);
         if (stored) rules.gaps = tally.gaps;
         if (damaged && !stored) {
           damagedAttempts += 1;
-          if (endToken !== null) broken = { endToken, tally };
+          session.damagedChunk.note(packet.endToken, tally.recordKeys);
+          if (endToken !== null) {
+            if (broken !== null && sameBytes(endToken, broken.endToken)) tally = completedFrom(broken.tally, tally, rules);
+            broken = { endToken, tally };
+          }
           if (damagedAttempts < MAX_DAMAGED_ATTEMPTS) {
             const stop = await restart();
             if (stop !== null) return finish(stop);
@@ -706,10 +772,13 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           await abortTransfer();
           throw error;
         }
-        tally = emptyTally(rules);
+        // This end can be a late copy that came in the middle of the next chunk, so only a new start may begin one.
+        if (stored) open = false;
+        tally = stored ? carryOver(tally, rules) : emptyTally(rules);
         broken = null;
         damagedAttempts = 0;
         chunkBaseline = integrity;
+        headMissed = false;
         totals.chunks += 1;
         progress();
         if (held !== null && endToken !== null && sameBytes(endToken, held.endToken)) {
@@ -730,7 +799,8 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       if (isMeta(packet, 'HISTORY_COMPLETE')) {
         requested = false;
         const intact = integrity === chunkBaseline;
-        if (tally.content > 0 && intact) {
+        if (!intact) tally = carryOver(tally, rules);
+        if (tally.content > 0) {
           addFrame(tally, rules, packet, raw);
           await commit(tally, null);
           progress();

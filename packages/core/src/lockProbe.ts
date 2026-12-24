@@ -1,5 +1,6 @@
 import { Command, isDataLockFirmware } from '@openhoop/protocol';
 import type { FirmwareVersion, Packet } from '@openhoop/protocol';
+import { isHistoryRecord, recordKey } from './damagedChunk';
 import type { Session } from './session';
 import { CommandFailedError, CommandTimeoutError, LINK_QUIET_MAX_MS, LINK_QUIET_MS } from './session';
 
@@ -34,6 +35,7 @@ export interface HeldChunk {
 function holdFirstChunk(session: Session): { held: () => HeldChunk | null; stop: () => void } {
   let frames: HeldFrame[] | null = null;
   let baseline = 0;
+  let headMissed = false;
   let held: HeldChunk | null = null;
   const stop = session.onPacket((packet, raw) => {
     if (held !== null || packet.kind === 'commandResponse' || packet.kind === 'realtimeHr') return;
@@ -42,12 +44,18 @@ function holdFirstChunk(session: Session): { held: () => HeldChunk | null; stop:
       baseline = session.integrityErrors;
       return;
     }
-    if (frames === null) return;
+    if (frames === null) {
+      if (isHistoryRecord(packet)) headMissed = true;
+      return;
+    }
     frames.push({ packet, raw });
     if (packet.kind !== 'metadata' || packet.metaName !== 'HISTORY_END') return;
     const endToken = packet.endToken;
-    if (endToken !== undefined && session.integrityErrors === baseline) held = { frames, endToken };
+    const recordKeys = frames.flatMap((frame) => (isHistoryRecord(frame.packet) ? [recordKey(frame.packet)] : []));
+    if (session.integrityErrors !== baseline || headMissed || session.damagedChunk.hasMoreThan(endToken, recordKeys)) session.damagedChunk.note(endToken, recordKeys);
+    else if (endToken !== undefined) held = { frames, endToken };
     frames = null;
+    headMissed = false;
   });
   return { held: () => held, stop };
 }
