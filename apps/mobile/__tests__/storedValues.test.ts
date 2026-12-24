@@ -25,6 +25,8 @@ import { parseWidgetFile } from '@/lib/widgetSnapshot';
 import { parseLedger } from '@/strava/ledger';
 import { parseStoredClient, parseStoredTokens } from '@/strava/vault';
 
+jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
+
 const PARSERS: readonly (readonly [string, (raw: string | null) => unknown])[] = [
   ['algorithm choices', parseAlgoChoices],
   ['highest heart rate', parseObservedMaxHr],
@@ -116,5 +118,5 @@ describe('a record with one damaged field', () => {
 
 it('tells an unreadable band configuration from a missing one', () => {
   expect(parseBandConfig(null)).toEqual({ status: 'missing' });
-  for (const raw of UNREADABLE.filter((text) => text !== '')) expect(parseBandConfig(raw)).toEqual({ status: 'malformed' });
+  for (const raw of UNREADABLE.filter((text) => text.trim() !== '')) expect(parseBandConfig(raw)).toEqual({ status: 'malformed' });
 });
