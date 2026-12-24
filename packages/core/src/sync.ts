@@ -196,6 +196,8 @@ class EventQueue {
 /** The part of a long chunk that was stored before its end was seen. */
 interface StoredAhead {
   records: number;
+  /** What the newest of these parts held. A late copy comes soon, so it repeats a record of that part or of its own. */
+  keys: ReadonlySet<RecordKey>;
   discarded: number;
   missing: number;
   newestT: number | null;
@@ -576,7 +578,9 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     await storeApart(tally);
     history.settle(tally.recordKeys);
     const { ahead, samples, signals, datedT, gaps } = tally;
-    const records = (ahead?.records ?? 0) + new Set(tally.recordKeys).size;
+    const keys = new Set(tally.recordKeys);
+    const repeated = ahead === null ? 0 : [...keys].filter((key) => ahead.keys.has(key)).length;
+    const records = (ahead?.records ?? 0) + keys.size - repeated;
     history.noteStoredAhead(records);
     totals.frames += tally.chunk.frames.length;
     totals.samples += samples.length;
@@ -584,6 +588,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     totals.signalRange = widen(totals.signalRange, signalRangeOf(signals));
     tally = emptyTally(rules, {
       records,
+      keys,
       discarded: (ahead?.discarded ?? 0) + tally.discarded,
       missing: (ahead?.missing ?? 0) + gaps.missing,
       newestT: newest(ahead?.newestT ?? null, samples),

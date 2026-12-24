@@ -462,6 +462,12 @@ describe('a chunk that is stored in parts because it is long', () => {
     expect(await counts(await connect([damaged, short, short]))).toMatchObject({ stops: ['corrupt'], acknowledged: 0 });
   });
 
+  it('takes a whole copy after a record that came twice, once in each of two parts', async () => {
+    const two = biometricChunk(0, { firstT: T0, count: 2 * RECORDS_PER_WRITE - 1 });
+    const repeated = [...two.slice(0, RECORDS_PER_WRITE + 1), ...two.slice(RECORDS_PER_WRITE, -1), bad(r0), E];
+    expect(await counts(await connect([repeated, two]))).toMatchObject({ stops: ['complete'], acknowledged: 1, requests: 2, stored: 2 * RECORDS_PER_WRITE - 1 });
+  });
+
   it('does not take twice the first part for more than that', async () => {
     const twice = [start, ...rest.slice(0, RECORDS_PER_WRITE - 1), r0, bad(r0), E];
     const once = [start, ...rest.slice(0, RECORDS_PER_WRITE - 1), E];
