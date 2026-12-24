@@ -23,7 +23,10 @@ export function recordKey({ recordIndex, unixS, layout }: HistoryRecord): number
   return (recordIndex * TIMES + (unixS % TIMES)) * KINDS + layout;
 }
 
-/** Many times a chunk, which is about 560 records. A band that sends this much without an end will not send one. */
+/**
+ * A bound on memory. A real band was seen to send 55 to 90 notifications per chunk, the simulated one 560 records. A chunk
+ * above this could not be read by any sync: nothing is lost, but it blocks what comes after it.
+ */
 export const MAX_UNSTORED_RECORDS = 10_000;
 /** Late copies come within a second, so only the newest stored records need to be known. */
 const REMEMBERED_RECORDS = 2_000;

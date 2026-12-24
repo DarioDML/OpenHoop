@@ -149,6 +149,11 @@ describe('a chunk is acknowledged only when every record that arrived is stored'
     expect((await connect([[S, r0, r1, r2, E], whole], { probe: true })).storedAtAck).toEqual([ALL]);
   });
 
+  it('does not use the copy that the lock check held when a damaged one brings a record it lacks', async () => {
+    const { storedAtAck, requests } = await connect([[S, r0, r1, r2, E], [S, r0, bad(r1), r2, r3, E], whole], { probe: true });
+    expect({ storedAtAck, requests }).toEqual({ storedAtAck: [ALL], requests: 3 });
+  });
+
   it('does not ask again for a chunk because the end of the one before comes in the middle of it', async () => {
     const second = biometricChunk(1, { firstT: T0 + 100, count: 4 });
     const transport = new FakeTransport();
