@@ -4,6 +4,7 @@ import { Session, imuBetween, loadSkippedHistory, noteSkippedHistory, openStore,
 import type { Packet } from '@openhoop/protocol';
 import type { Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
+import { noteDamagedPart } from '../src/damagedHistory';
 import { bindStore } from '../src/store/store';
 import { FakeTransport, VirtualClock, biometricChunk, historyComplete, scriptBand, token } from './fakeTransport';
 
@@ -136,6 +137,18 @@ describe('a part of the history that stays damaged', () => {
     expect(await new Band([good]).sync()).toMatchObject({ stoppedBy: 'complete', chunks: 1 });
     expect(await new Band([brokenChunk(5, T0 + 500)]).sync()).toMatchObject({ stoppedBy: 'corrupt' });
     expect(await new Band([brokenChunk(6, T0 + 600)]).sync()).toMatchObject({ stoppedBy: 'corrupt' });
+  });
+
+  it('forgets the earlier failures of a part once it came through', async () => {
+    const nextDay = (day: number): number => T0 + day * 86_400;
+    for (let day = 0; day < 3; day++) expect(await noteDamagedPart(store, deviceId, token(0), nextDay(day))).toBe(false);
+    expect(await new Band([biometricChunk(0, { firstT: T0, count: 10 })]).sync()).toMatchObject({ stoppedBy: 'complete', chunks: 1 });
+    expect(await noteDamagedPart(store, deviceId, token(0), nextDay(3))).toBe(false);
+  });
+
+  it('does not count the failures of one part for another', async () => {
+    for (let day = 0; day < 3; day++) await noteDamagedPart(store, deviceId, token(0), T0 + day * 86_400);
+    expect(await noteDamagedPart(store, deviceId, token(1), T0 + 3 * 86_400)).toBe(false);
   });
 
   it('counts the gap once when the acknowledgement got lost', async () => {
