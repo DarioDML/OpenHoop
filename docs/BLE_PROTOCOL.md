@@ -42,7 +42,7 @@ Implemented in `packages/protocol/src/framing.ts` (`wrapFrame`, `validateFrame`,
 
 A valid frame is at least 16 bytes, has a declared length that matches the received length, and a padded body whose length is a multiple of 4 (`(declared − 4) % 4 == 0`). `wrapFrame` defaults to destination `0x01`, source `0x00`; `buildCommand` uses destination `0x00`, source `0x01`.
 
-The upper limit of 4096 bytes is a rule of `Reassembler`, which every frame from the band passes. `validateFrame` has no upper limit and accepts a longer frame that is otherwise valid.
+The upper limit of 4096 bytes is a rule of `Reassembler`, which every frame from the band passes. `validateFrame` does not enforce it and accepts a longer frame that is otherwise valid, up to the 65,540 bytes that the 16-bit length field allows.
 
 A frame may arrive split over several notifications, or several frames in one. `Reassembler` keeps a buffer per characteristic, looks for `AA 01`, and checks the length and both checksums. When a candidate fails, it moves on one byte and counts the skipped bytes in `discardedBytes`. A candidate that is still incomplete but whose header checksum is wrong fails at once, so a damaged length does not hold back the frames behind it. A frame that was cut off after a good header is given up with `skipCut`.
 
