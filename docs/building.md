@@ -35,7 +35,7 @@ On a Mac with Xcode, `npx expo run:ios` does the same for iOS. The app can use t
 | `apps/cli` | The laptop workbench: `npm run openhoop`. |
 | `apps/mobile` | The Expo app for Android and iOS. |
 
-Dependencies point one way: `protocol` and `analytics` depend on nothing here, `core` uses both, `sim` and `ble-node` use `core` and `protocol`, and the apps sit on top.
+Dependencies point one way: `protocol` and `analytics` depend on nothing here, `core` uses both, `sim` and `ble-node` use `core` and `protocol`, and the apps sit on top. [Architecture](ARCHITECTURE.md) shows the data flow.
 
 ## Automatic builds
 

@@ -1,6 +1,6 @@
 # Provenance of protocol facts
 
-Every protocol fact the code relies on, where it is used, where it comes from, and whether it has been checked on the author's own hardware. Most rows are still "no". A row marked "yes" was checked on the author's MG band (firmware 50.43.2.0).
+Every protocol fact the code relies on, where it is used, where it comes from, and whether it has been checked on the author's own hardware. Most rows are still "no". The frames and offsets themselves are described in [the BLE protocol](BLE_PROTOCOL.md). A row marked "yes" was checked on the author's MG band (firmware 50.43.2.0).
 
 Sources are files and sections of the MIT-licensed reference project `wearable5.0` at commit `8ab57dcd2f72a23f0cf9348c8a9a8cb40ed44fe8`: `FINDINGS.md` (cited as "FINDINGS section n"), `re/SCORE_MODELS.md`, `re/score_formulas.py`, and the schema `whoop5_protocol.json` (copied to `packages/protocol/src/schema/`). The schema tags each fact with an evidence tier:
 

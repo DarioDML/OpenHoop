@@ -1,6 +1,6 @@
 # The protocol, and what we do not know yet
 
-For anyone who wants to read a WHOOP 5.0 or MG band over Bluetooth, or help work out what its bytes mean. This page shows how a frame is built, what OpenHoop decodes, and which questions are open. Those carry the tag **[HELP WANTED]**.
+For anyone who wants to read a WHOOP 5.0 or MG band over Bluetooth, or help work out what its bytes mean. This page shows how a frame is built, what OpenHoop decodes, and which questions are open. Those carry the tag **[HELP WANTED]**. If you are writing code against the protocol, the developer reference with every offset, command and sync rule as the code has them is [BLE_PROTOCOL.md](BLE_PROTOCOL.md).
 
 This page is the map. The territory is in three places:
 
