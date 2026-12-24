@@ -14,7 +14,7 @@ The facts come from other open-source projects, from an analysis of the official
 
 Where this page and the code disagree, the code is right. Please report it.
 
-All numbers in a frame are little-endian, except the 18-bit samples of the raw ECG record. Offsets count from the first byte of the frame.
+All numbers in a frame are little-endian, except the 18-bit samples of the raw ECG record. Offsets count from the first byte of the frame, unless the text says otherwise.
 
 ## Try it without a band
 
@@ -130,7 +130,7 @@ A good answer says what you did with the band, which bytes changed and how often
 - **Layout 18**, the record behind almost every number: bytes 21, 32 to 35, 38, 39, 65 to 68, 83 to 105, 110 to 112 and 117 to 119.
 - **Layout 18, named but not used:** `hr_flags` (36), `alt_heart_rate` (37), `cadence_raw` (59), `hw_step_counter` (61), `sw_override` (64), `temp_aux2_c` (71), three status words (75, 77, 79), four optical values (106 to 109) and a float (113). Do they mean what their names say?
 - **Layout 22:** what the inner versions other than 9 hold.
-- **Events:** the content of event 116 and event 124; bytes 4 to 7 of event 110; event 112 apart from the reboot reason; the number at 24 in event 62; and bytes 15, 17, 18, 21 and 26 of event 120, and its state 4.
+- **Events**, counted from the start of the event's content (frame byte 20): the content of event 116 and event 124; bytes 4 to 7 of event 110; event 112 apart from the reboot reason; the number at 24 in event 62; and bytes 15, 17, 18, 21 and 26 of event 120, and its state 4.
 
 ### Meanings we inferred **[HELP WANTED]**
 

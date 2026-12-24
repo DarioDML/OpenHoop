@@ -137,11 +137,11 @@ flowchart LR
   db --> cli["Command line<br/>apps/cli"]
 ```
 
-The band gives each stretch of history once. OpenHoop therefore stores a stretch before it tells the band that it has it. The raw frames are kept too, unless you choose to remove older ones, so a better decoder can read them again. The parts that read bytes and compute scores have no dependencies, run without a phone and are tested without a band.
+The band gives each stretch of history once. OpenHoop therefore stores a stretch before it tells the band that it has it. The raw frames are kept too, so a better decoder can read them again. You can choose to remove older ones, and anything from before the date you say the band became yours is never stored. The parts that read bytes and compute scores have no dependencies, run without a phone and are tested without a band.
 
 ## Privacy
 
-Nothing leaves the phone unless you ask for it. There is no telemetry. Network access is off until you switch on one feature (update checks, coach, maps or Strava), and then goes only to that feature's fixed address. Details in [PRIVACY.md](PRIVACY.md).
+Nothing leaves the phone unless you ask for it. There is no telemetry. Network access is off until you switch on one feature (update checks, coach, maps or Strava), and then goes only to the fixed addresses that [PRIVACY.md](PRIVACY.md) lists for that feature.
 
 ## Documentation
 
