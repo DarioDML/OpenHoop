@@ -474,6 +474,23 @@ export interface SyncTimings {
 const SYNC_FAILURES_NOT_ALERTED = new Set<TranslationKey>(['error.noBandPaired', 'error.ownerSinceMissing', 'error.bandPairAgain']);
 
 const IDLE_LIVE: LiveState = { active: false, heartRate: null, lastRrMs: null, updatedAt: null, dayLoad: null };
+const WAITING_LIVE: LiveState = { ...IDLE_LIVE, waiting: true };
+const LIVE_RETRY_MS = 5_000;
+const LIVE_RETRY_MAX_MS = 60_000;
+const LIVE_NEEDS_WEARER = new Set<TranslationKey>([
+  'error.noBandPaired',
+  'error.ownerSinceMissing',
+  'error.bandPairAgain',
+  'error.bluetoothPermission',
+  'error.bluetoothUnavailable',
+  'error.bondRefused',
+]);
+
+interface LiveWish {
+  retryMs: number;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
 const BUZZ_LOOPS: Readonly<Record<BandBuzz, number>> = { test: TEST_BUZZ_LOOPS, target: TEST_BUZZ_LOOPS, top: WARN_BUZZ_LOOPS, find: FIND_BAND_LOOPS };
 const IDLE_ECG: EcgLiveState = { active: false, elapsedMs: 0, samples: 0, tail: [], quality: null };
 const ECG_PROGRESS_MS = 200;
@@ -581,6 +598,7 @@ export class AppController {
   private backgroundState: BackgroundSyncState = NO_BACKGROUND_SYNC;
   private backgroundTrigger: BackgroundTrigger = 'background';
   private liveAbort: AbortController | null = null;
+  private liveWish: LiveWish | null = null;
   private exportAbort: AbortController | null = null;
   private wakeRuns = 0;
   private liveRun: Promise<void> | null = null;
@@ -1545,6 +1563,7 @@ export class AppController {
     ).finally(() => {
       this.syncRun = null;
       this.quietRun = null;
+      void this.beginLive(true);
       void this.releaseIdleLink();
       void this.loadBuzz.check(this.loadBuzz.todayLoad());
     });
@@ -1750,7 +1769,7 @@ export class AppController {
       const ownerSinceUnix = ownerSinceToUnix(ownerSince, tz);
       if (ownerSinceUnix === null) throw new AppError('pairing.sinceInvalid');
       const { store } = this.requireApp();
-      await this.stopLiveInternal();
+      await this.endLive();
       await this.dropConnection();
       await this.signals.atPairing(store, bandId);
       try {
@@ -1774,7 +1793,7 @@ export class AppController {
       const { store } = this.requireApp();
       const bleId = this.snapshot.settings.dataSource === 'band' ? await this.activeBleId() : null;
       if (bleId === null || this.snapshot.backup.pairAgain) throw new AppError('error.noBandPaired');
-      await this.stopLiveInternal();
+      await this.endLive();
       await this.streams.releaseAll();
       const { outcome, alarmCleared } = await this.exclusive(async () => {
         let cleared = this.snapshot.alarm.armed === null;
@@ -1820,7 +1839,7 @@ export class AppController {
       app: () => this.app,
       exclusive: (task) => this.exclusive(task),
       settle: async () => {
-        await this.stopLiveInternal();
+        await this.endLive();
         await this.streams.releaseAll();
       },
       quiesce: () => this.dropConnection(),
@@ -1849,43 +1868,99 @@ export class AppController {
     }
   }
 
+  private forgetLiveWish(): void {
+    if (this.liveWish !== null && this.liveWish.timer !== null) clearTimeout(this.liveWish.timer);
+    this.liveWish = null;
+  }
+
+  private async endLive(): Promise<void> {
+    this.forgetLiveWish();
+    await this.stopLiveInternal();
+    this.patch({ live: IDLE_LIVE });
+  }
+
   startLive = async (): Promise<void> => {
+    this.forgetLiveWish();
+    const wish: LiveWish = { retryMs: LIVE_RETRY_MS, timer: null };
+    this.liveWish = wish;
     await this.yieldQuietSync();
-    if (this.liveAbort !== null) return;
-    if (this.syncRun !== null) {
-      this.fail(new AppError('error.busySyncing'));
+    if (this.liveWish !== wish) return;
+    if (this.syncRun !== null) this.patch({ live: WAITING_LIVE });
+    else await this.beginLive(false);
+  };
+
+  /** Live goes on until the wearer ends it: after a sync, or once a lost band is back, it starts again without a notice. */
+  private async beginLive(silent: boolean): Promise<void> {
+    const wish = this.liveWish;
+    if (wish === null || this.liveAbort !== null || this.syncRun !== null) return;
+    if (wish.timer !== null) clearTimeout(wish.timer);
+    wish.timer = null;
+    if (silent && this.ecgAbort !== null) {
+      this.planLive(wish);
       return;
     }
     const abort = new AbortController();
     this.liveAbort = abort;
     try {
-      const conn = await this.exclusive(() => this.ensureConnection());
+      if (silent && !(await this.liveReachable())) {
+        this.liveEnded(abort);
+        return;
+      }
+      const conn = await this.exclusive(async () => (abort.signal.aborted ? null : this.ensureConnection()));
+      if (conn === null || abort.signal.aborted) {
+        this.liveEnded(abort);
+        return;
+      }
       const { store } = this.requireApp();
-      this.patch({ live: { active: true, heartRate: null, lastRrMs: null, updatedAt: null, dayLoad: null } });
+      this.patch({ live: { ...IDLE_LIVE, active: true } });
       this.liveRun = recordHeartRate(conn.transport, store, {
         deviceId: conn.deviceId,
         signal: abort.signal,
         broadcast: this.liveBroadcast(conn),
         bandStream: this.lockState === 'locked' ? undefined : conn.session,
         onWriteError: (error) => this.fail(error),
-        onBeat: (heartRate, rrMs) =>
-          this.patch({ live: nextLive(this.snapshot.live, heartRate, rrMs, Date.now()) }),
+        onBeat: (heartRate, rrMs) => {
+          if (this.liveWish !== null) this.liveWish.retryMs = LIVE_RETRY_MS;
+          this.patch({ live: nextLive(this.snapshot.live, heartRate, rrMs, Date.now()) });
+        },
       }).then(
         () => undefined,
         (error: unknown) => {
-          this.fail(error);
+          if (!silent) this.fail(error);
         },
       );
-      void this.liveRun.finally(() => {
-        if (this.liveAbort === abort) this.liveAbort = null;
-        this.patch({ live: IDLE_LIVE });
-      });
+      void this.liveRun.then(() => this.liveEnded(abort));
     } catch (error) {
-      this.liveAbort = null;
-      this.patch({ live: IDLE_LIVE });
-      this.fail(error);
+      const { key } = silent || abort.signal.aborted ? toAppError(error) : this.fail(error);
+      if (!abort.signal.aborted && LIVE_NEEDS_WEARER.has(key)) this.forgetLiveWish();
+      this.liveEnded(abort);
     }
-  };
+  }
+
+  private async liveReachable(): Promise<boolean> {
+    const bleId = this.deviceRow?.bleId;
+    if (bleId === undefined) return true;
+    const problem = await this.reachProblem(bleId).catch((): ReachProblem => 'bluetooth-off');
+    if (problem !== null && problem !== 'bluetooth-off') this.forgetLiveWish();
+    return problem === null;
+  }
+
+  private liveEnded(abort: AbortController): void {
+    this.liveAbort = null;
+    const wish = this.liveWish;
+    this.patch({ live: wish === null ? IDLE_LIVE : WAITING_LIVE });
+    if (wish === null || this.syncRun !== null) return;
+    if (abort.signal.aborted) void this.beginLive(true);
+    else this.planLive(wish);
+  }
+
+  private planLive(wish: LiveWish): void {
+    wish.timer = setTimeout(() => {
+      wish.timer = null;
+      void this.beginLive(true);
+    }, wish.retryMs);
+    wish.retryMs = Math.min(wish.retryMs * 2, LIVE_RETRY_MAX_MS);
+  }
 
   private liveBroadcast(conn: Connection): HeartRateBroadcast | undefined {
     const plan = liveBroadcastPlan(this.hrBroadcast);
@@ -2419,10 +2494,7 @@ export class AppController {
     await this.storeConfigSnapshot(serializeSnapshot(applyConfigWrite(snapshot, kind, key, result.before, result.after, nowSeconds())));
   }
 
-  stopLive = async (): Promise<void> => {
-    await this.stopLiveInternal();
-    this.patch({ live: IDLE_LIVE });
-  };
+  stopLive = (): Promise<void> => this.endLive();
 
   updateProfile = async (patch: Partial<Profile>): Promise<void> => {
     const { store } = this.requireApp();
@@ -2550,7 +2622,7 @@ export class AppController {
 
   private async switchSource(source: DataSource): Promise<void> {
     const { store } = this.requireApp();
-    await this.stopLiveInternal();
+    await this.endLive();
     await this.exclusive(async () => {
       await this.dropConnection();
       await store.setSetting(SETTING_KEYS.dataSource, source);
@@ -4163,7 +4235,7 @@ export class AppController {
   deleteAllData = async (): Promise<boolean> => {
     const app = this.requireApp();
     if (this.snapshot.backup.restoreUndone) await this.backupFlow.acceptRestoreUndone().catch(() => undefined);
-    await this.stopLiveInternal();
+    await this.endLive();
     await this.streams.releaseAll();
     try {
       await this.exclusive(async () => {
