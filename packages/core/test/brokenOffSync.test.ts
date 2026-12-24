@@ -45,12 +45,14 @@ interface Run {
 }
 
 /** `script` answers a request for history. Once a chunk is acknowledged there is nothing left. */
-async function sync(script: (emit: Emit, transport: FakeTransport) => void, opts: Partial<SyncOptions> = {}): Promise<Run> {
+async function sync(script: (emit: Emit, transport: FakeTransport) => void, opts: Partial<SyncOptions> = {}, onRange?: { script: (emit: Emit, transport: FakeTransport) => void; pagesBehind?: number }): Promise<Run> {
   const transport = new FakeTransport();
   const acknowledged: string[] = [];
   scriptBand(transport, {
     clock,
+    pagesBehind: onRange?.pagesBehind ?? 40,
     onCommand: (out, emit) => {
+      if (out.command === 34) onRange?.script(emit, transport);
       if (out.command !== 22 && out.command !== 23) return false;
       emit(GATT.cmdFromStrap, reply(out));
       if (out.command === 22) script(emit, transport);
@@ -126,6 +128,39 @@ describe('a sync that breaks off in the middle of a chunk', () => {
     await sync((emit) => send(emit, [...chunk.slice(0, 3), event(T0 - 5_000)]));
     expect(await count('events')).toBe(0);
     expect(await count('raw_chunks')).toBe(0);
+  });
+});
+
+describe('an event that arrives while the band is asked how much history it has', () => {
+  const early = (emit: Emit): void => emit(GATT.eventsFromStrap, event(T0 + 60));
+
+  it('is kept when history follows', async () => {
+    const { result } = await sync(healthy, {}, { script: early });
+    expect(result).toMatchObject({ stoppedBy: 'complete', samples: 10 });
+    expect(await eventTimes()).toEqual([T0 + 3, T0 + 60]);
+  });
+
+  it('is kept when there is no history', async () => {
+    const { result } = await sync(healthy, {}, { script: early, pagesBehind: 0 });
+    expect(result).toMatchObject({ stoppedBy: 'complete', chunks: 0 });
+    expect(await eventTimes()).toEqual([T0 + 60]);
+  });
+
+  it('is kept when the link drops', async () => {
+    const { result } = await sync(healthy, {}, {
+      script: (emit, transport) => {
+        early(emit);
+        transport.dropLink();
+      },
+    });
+    expect(result.stoppedBy).toBe('disconnect');
+    expect(await eventTimes()).toEqual([T0 + 60]);
+  });
+
+  it('takes no history from before its own request', async () => {
+    const { result, acknowledged } = await sync(healthy, {}, { script: (emit) => send(emit, biometricChunk(5, { firstT: T0 + 500, count: 3 })) });
+    expect(result).toMatchObject({ stoppedBy: 'complete', samples: 10 });
+    expect(acknowledged).toEqual([toHex(token(0))]);
   });
 });
 

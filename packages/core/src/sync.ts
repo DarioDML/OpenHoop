@@ -567,11 +567,41 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     await forgetDamagedPart(store, deviceId);
   };
 
+  let tally = emptyTally(rules);
+  /** Stores what the band may not send again. Nothing is acknowledged and the sync state stays, so the next sync asks for the same chunk. */
+  const keepEvents = async (unhandled: readonly HeldFrame[]): Promise<void> => {
+    for (const { packet, raw } of unhandled) addFrame(tally, rules, packet, raw);
+    const loose = emptyTally(rules);
+    for (const { packet, raw } of tally.spontaneous) {
+      const alone = emptyTally(rules);
+      addFrame(alone, rules, packet, raw);
+      if (!(await hasRowOf(alone, store.driver))) addFrame(loose, rules, packet, raw);
+    }
+    if (loose.content === 0) return;
+    const { events, packEvents, console } = loose;
+    const unchanged = (await store.getSyncState(deviceId)) ?? { deviceId, lastEndToken: null, lastSyncAt: null, newestSampleT: null, readPage: null, writePage: null, trimPage: null, totalPages: null };
+    await store.commitChunk(
+      { deviceId, endToken: null, frames: loose.chunk.frames, encoded: await loose.chunk.encodeWith(opts.compressChunk), clockOffsetS: session.clockOffsetS(), restartOffsetS: loose.restartOffsetS, receivedAt: nowS() },
+      [],
+      { events, packEvents, console, signals: loose.signals, unknownFrames: 0, syncState: unchanged },
+    );
+  };
+
+  // History that comes before our own request belongs to an earlier transfer, but an event is not sent again.
+  const early: HeldFrame[] = [];
+  const stopEarly = session.onPacket((packet, raw) => {
+    if (mayBeSpontaneous(packet)) early.push({ packet, raw });
+  });
   try {
     range = await session.dataRange();
   } catch (error) {
-    if (error instanceof DisconnectedError) return finish('disconnect');
+    if (error instanceof DisconnectedError) {
+      await keepEvents(early);
+      return finish('disconnect');
+    }
     if (!(error instanceof CommandFailedError)) throw error;
+  } finally {
+    stopEarly();
   }
   // An answer without any history proves nothing when the band said it still holds some.
   const complete = async (nothingLeft: boolean): Promise<SyncResult> => {
@@ -579,7 +609,11 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     if (nothingLeft && missing === null) await saveMissingRecords(store, deviceId, 0);
     return finish('complete');
   };
-  if (range?.pagesBehind === 0) return complete(true);
+  if (range?.pagesBehind === 0) {
+    await keepEvents(early);
+    return complete(true);
+  }
+  for (const { packet, raw } of early) addFrame(tally, rules, packet, raw);
 
   const queue = new EventQueue(session, opts.signal);
   let requested = false;
@@ -601,7 +635,6 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       },
     );
   };
-  let tally = emptyTally(rules);
   const drainUntilQuiet = async (): Promise<'quiet' | 'disconnect' | 'abort'> => {
     const until = session.clock.now() + LINK_QUIET_MAX_MS;
     for (;;) {
@@ -614,26 +647,8 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     }
   };
 
-  /** Stores what the band may not send again. Nothing is acknowledged and the sync state stays, so the next sync asks for the same chunk. */
-  const keepEvents = async (): Promise<void> => {
-    for (const { packet, raw } of queue.rest()) addFrame(tally, rules, packet, raw);
-    const loose = emptyTally(rules);
-    for (const { packet, raw } of tally.spontaneous) {
-      const alone = emptyTally(rules);
-      addFrame(alone, rules, packet, raw);
-      if (!(await hasRowOf(alone, store.driver))) addFrame(loose, rules, packet, raw);
-    }
-    if (loose.content === 0) return;
-    const { events, packEvents, console } = loose;
-    const unchanged = (await store.getSyncState(deviceId)) ?? { deviceId, lastEndToken: null, lastSyncAt: null, newestSampleT: null, readPage: null, writePage: null, trimPage: null, totalPages: null };
-    await store.commitChunk(
-      { deviceId, endToken: null, frames: loose.chunk.frames, encoded: await loose.chunk.encodeWith(opts.compressChunk), clockOffsetS: session.clockOffsetS(), restartOffsetS: loose.restartOffsetS, receivedAt: nowS() },
-      [],
-      { events, packEvents, console, signals: loose.signals, unknownFrames: 0, syncState: unchanged },
-    );
-  };
   const breakOff = async (stoppedBy: SyncStop): Promise<SyncResult> => {
-    await keepEvents();
+    await keepEvents(queue.rest());
     return finish(stoppedBy);
   };
 
