@@ -3,6 +3,7 @@ import { GATT, decodeFrame, encodeBiometric } from '@openhoop/protocol';
 import { Session, openStore, probeLock, syncHistory } from '../src/index';
 import type { SqlDriver, SqlValue, Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
+import { historyEmptied } from '../src/clockRestart';
 import { noteDamagedPart } from '../src/damagedHistory';
 import { HistoryLedger, MAX_UNSTORED_RECORDS, recordKey } from '../src/historyLedger';
 import type { HistoryRecord } from '../src/historyLedger';
@@ -69,6 +70,8 @@ interface LinkOptions {
   syncs?: number;
   onRequest?: (transport: FakeTransport, request: number) => void;
   dropAtAck?: boolean;
+  /** What the band sends after an acknowledgement. */
+  next?: readonly Uint8Array[];
 }
 
 /** One connection, on which each request gets the next answer. After an acknowledgement nothing is left. */
@@ -89,7 +92,7 @@ async function connect(answers: readonly (readonly Uint8Array[])[], opts: LinkOp
       if (opts.dropAtAck === true) transport.dropLink();
       void seconds().then((stored) => {
         storedAtAck.push(stored);
-        for (const frame of NOTHING_LEFT) emit(GATT.dataFromStrap, frame);
+        for (const frame of opts.next ?? NOTHING_LEFT) emit(GATT.dataFromStrap, frame);
       });
       return true;
     },
@@ -133,6 +136,44 @@ describe('a chunk is acknowledged only when every record that arrived is stored'
     };
     const link = await connect([[S, r0, bad(r1), bad(r2), bad(r3), E], [S, r0, E]], { onRequest: rest });
     expect(link).toMatchObject({ storedAtAck: [ALL], requests: 2 });
+  });
+
+  it('waits for the rest as well when nothing of the first copy was intact', async () => {
+    const rest = (transport: FakeTransport, request: number): void => {
+      if (request === 2) clock.schedule(1_500, () => [r1, r2, r3, E].forEach((frame) => transport.notify(GATT.dataFromStrap, frame)));
+    };
+    expect((await connect([whole.map(bad), [S, r0, E]], { syncs: 2, onRequest: rest })).storedAtAck).toEqual([ALL]);
+  });
+
+  it('takes the whole copy when the one that the lock check held turns out to lack a record', async () => {
+    expect((await connect([[S, r0, r1, r2, E], whole], { probe: true })).storedAtAck).toEqual([ALL]);
+  });
+
+  it('does not ask again for a chunk because the end of the one before comes in the middle of it', async () => {
+    const second = biometricChunk(1, { firstT: T0 + 100, count: 4 });
+    const transport = new FakeTransport();
+    scriptBand(transport, { clock, chunks: [whole, [...second.slice(0, 3), E, ...second.slice(3)]], complete: historyComplete(NOW_S) });
+    const session = new Session(transport, { clock });
+    await session.open();
+    expect(await syncHistory(session, store, { deviceId })).toMatchObject({ samples: 8 });
+    expect(transport.commandsSent().filter((command) => command === 22)).toHaveLength(1);
+  });
+
+  it('stops asking when the band keeps sending the end of a chunk it was told to erase', async () => {
+    await connect([whole], { dropAtAck: true });
+    const link = await connect(Array.from({ length: 40 }, () => [E]), { next: [] });
+    expect(link.results[0]?.stoppedBy).toBe('pending');
+    expect(link.requests).toBeLessThan(10);
+  });
+
+  it.each([
+    { name: 'nothing', after: [], emptied: true },
+    { name: 'a record without an end', after: [r0], emptied: false },
+    { name: 'a damaged record', after: [bad(r0)], emptied: false },
+  ])('knows whether the band is empty when it says so after $name', async ({ after, emptied }) => {
+    const first = biometricChunk(1, { firstT: T0 + 100, count: 4 });
+    expect((await connect([first], { next: [S, ...after, ...NOTHING_LEFT] })).results[0]).toMatchObject({ stoppedBy: 'complete', chunks: 1 });
+    expect(await historyEmptied(store, deviceId, T0 - 1_000)).toBe(emptied);
   });
 
   it('waits for the rest when a record comes while the chunk is being stored', async () => {

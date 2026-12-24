@@ -101,10 +101,6 @@ export class HistoryLedger {
     this.newest = key;
   }
 
-  isStored(packet: HistoryRecord): boolean {
-    return this.stored.has(recordKey(packet));
-  }
-
   /** Whether these are all the records that are not stored yet, and maybe more. */
   isCoveredBy(keys: readonly number[]): boolean {
     if (this.overflowed || this.unstored.size > keys.length) return false;

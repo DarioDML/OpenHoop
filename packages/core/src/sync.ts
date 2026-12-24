@@ -762,10 +762,8 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           started = true;
           loneEnds = 0;
         } else if (!started) {
-          if (isHistoryRecord(packet)) {
-            headMissed = true;
-            if (history.isStored(packet)) continue;
-          } else if (!mayBeSpontaneous(packet)) continue;
+          if (isHistoryRecord(packet)) headMissed = true;
+          else if (!mayBeSpontaneous(packet)) continue;
         }
         addFrame(tally, rules, packet, raw);
         continue;
