@@ -280,6 +280,27 @@ describe('syncHistory after the lock probe', () => {
     expect(await sampleCount()).toBe(30);
   });
 
+  it('keeps the held chunk with the caller when the sync stops before it was stored', async () => {
+    const { session } = await band({ onCommand: pendingAckBand(chunks(), historyComplete(T0 + 500)) });
+    const probe = await probeLock(session);
+    let stored = 0;
+    const opts = {
+      deviceId,
+      heldChunk: probe.heldChunk,
+      onHeldStored: (): void => {
+        stored += 1;
+      },
+    };
+
+    const stopped = await syncHistory(session, store, { ...opts, signal: AbortSignal.abort() });
+    expect(stopped).toMatchObject({ chunks: 0, stoppedBy: 'abort' });
+    expect(stored).toBe(0);
+
+    const result = await syncHistory(session, store, opts);
+    expect(result).toMatchObject({ chunks: 3, samples: 30, stoppedBy: 'complete' });
+    expect(stored).toBe(1);
+  });
+
   it('without the held chunk it cannot get past the pending chunk and acknowledges nothing', async () => {
     const { session } = await band({ onCommand: pendingAckBand(chunks(), historyComplete(T0 + 500)) });
     await probeLock(session);

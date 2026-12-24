@@ -1613,11 +1613,12 @@ export class AppController {
       const startedAt = Date.now();
       this.patch({ syncProgress: this.progressView('transfer', 0, 0, 0, 0) });
       const seeded = await this.seedDemoBacklog(deviceId, conn, backlogRecords, pages, quiet?.signal);
-      const heldChunk = conn.heldChunk;
-      conn.heldChunk = null;
       const result = await syncHistory(conn.session, store, {
         deviceId,
-        heldChunk,
+        heldChunk: conn.heldChunk,
+        onHeldStored: () => {
+          conn.heldChunk = null;
+        },
         signal: quiet?.signal,
         released: conn.released,
         compressChunk: nativeChunkCompressor,
