@@ -577,6 +577,22 @@ describe('syncHistory', () => {
     expect((await store.eventsOf(deviceId, [9])).map((e) => e.t)).toEqual([T0 + 70]);
   });
 
+  it('keeps a band event that arrives after the last chunk when noise follows it', async () => {
+    const { session } = await band({
+      chunks: [biometricChunk(0, { firstT: T0, count: 4 })],
+      onCommand: (out, emit) => {
+        if (out.command !== 23) return false;
+        emit(GATT.eventsFromStrap, encodeEvent({ event: 9, unixS: T0 + 70 }));
+        emit(GATT.dataFromStrap, new Uint8Array(20));
+        emit(GATT.dataFromStrap, historyComplete(T0 + 80));
+        return true;
+      },
+    });
+    const result = await syncHistory(session, store, { deviceId });
+    expect(result).toMatchObject({ chunks: 1, samples: 4, stoppedBy: 'complete' });
+    expect((await store.eventsOf(deviceId, [9])).map((e) => e.t)).toEqual([T0 + 70]);
+  });
+
   it('ignores the tail of an earlier transfer, re-requests, and ends like a clean run', async () => {
     const chunks = [0, 1, 2].map((n) => biometricChunk(n, { firstT: T0 + n * 100, count: 10 }));
     const strayTail = (chunks[0] ?? []).slice(5);

@@ -574,7 +574,8 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       }
       if (isMeta(packet, 'HISTORY_COMPLETE')) {
         requested = false;
-        if (tally.content > 0 && integrity === chunkBaseline) {
+        if (integrity !== chunkBaseline) tally = carryOver(tally, deviceId, ownerFloor);
+        if (tally.content > 0) {
           addFrame(tally, deviceId, ownerFloor, packet, raw);
           await commit(tally, null);
           progress();
