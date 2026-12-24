@@ -46,7 +46,7 @@ export function sampleFromPacket(deviceId: number, packet: Packet, chunkId: numb
     skinTempC: record.skinTempC,
     spo2Raw: record.spo2Byte82,
     state: record.bandState,
-    motionG: record.dynamicAccelG,
+    motionG: Number.isFinite(record.dynamicAccelG) ? record.dynamicAccelG : null,
     auxTempC: given(record.tempAux1C),
     hrQuality: given(record.hrQuality),
     chunkId,

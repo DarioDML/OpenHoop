@@ -1,4 +1,4 @@
-import { openStore } from '@openhoop/core';
+import { noteSkippedHistory, openStore } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import { Command } from '@openhoop/protocol';
 import type { SimBand as SimBandType, SimOptions } from '@openhoop/sim';
@@ -160,6 +160,20 @@ describe('days in the future', () => {
     await controller.sync();
     expect(controller.getSnapshot().days.length).toBeGreaterThan(0);
     expect((await store.getSyncState(deviceId))?.newestSampleT ?? 0).toBeLessThanOrEqual(nowS + 120);
+  }, 60_000);
+});
+
+describe('a part of the history that was passed over because it stayed damaged', () => {
+  it('is told once after a sync', async () => {
+    const { controller, store } = await connected();
+    const deviceId = (await store.listDevices())[0]?.id ?? 0;
+    await noteSkippedHistory(store, deviceId, Math.floor(Date.now() / 1000));
+    await controller.sync();
+    expect(controller.getSnapshot().notice).toMatchObject({ key: 'sync.skippedDamaged' });
+    controller.clearNotice();
+    await controller.sync();
+    expect(controller.getSnapshot().notice).toBeNull();
+    expect(await controller.getAppData().syncDiagnostics()).toMatchObject({ skippedParts: 1 });
   }, 60_000);
 });
 
