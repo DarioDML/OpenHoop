@@ -45,10 +45,14 @@ Before anything is scored:
 - A heart rate outside 25 to 230 bpm counts as missing.
 - A record with a skin temperature above 0 and below 15 °C (`WORN_MIN_SKIN_C`) was not on a wrist: all its readings are dropped (`packages/core/src/mapping.ts`).
 - A second the wear history calls off the wrist cannot be sleep.
+- A reading dated more than 120 s after the phone's time is left out: a clock was wrong when it was made.
+- Where seconds are missing, the beats on either side are not compared with each other, and five minutes or more without readings do not count as worn.
 
-A **day** runs from the onset of its main night to the onset of the next day's main night, or from local midnight when a day has no main night. So a day holds one night and the waking hours that follow it. Days are computed oldest first, and each sees the earlier day records.
+A **day** runs from the onset of its main night to the onset of the next day's main night, or from local midnight when a day has no main night. So a day holds one night and the waking hours that follow it. Near a change of time zone, a day does not start before the two days before it. Days are computed oldest first, and each sees the earlier day records.
 
-The **main night** of a date is, among the nights that end on that date before 15:00 local time (`MAIN_NIGHT_LATEST_TOD_S`), the one with the most time asleep. A night you marked as the main sleep wins regardless of the time; a night you marked as a nap never counts.
+The **main night** of a date is, among the nights that end on that date before 15:00 local time in the zone the night was slept in, see below (`MAIN_NIGHT_LATEST_TOD_S`), the one with the most time asleep. A night you marked as the main sleep wins regardless of the time; a night you marked as a nap never counts.
+
+**Time zones.** The app and the command line remember each change of the phone's offset (`packages/core/src/tzTimeline.ts`), so an earlier day keeps the zone it was lived in. A day record takes the offset at its main night's wake-up, or at noon without one. A phone may notice a new zone only after you wake: when a night would end too late in the old zone, the offset noticed within 6 hours is tried. Without a stored history, the one offset the caller passes counts for every day.
 
 Stored values that cannot be right (a sleep period over 20 hours, a workout over 24 hours, a heart-rate summary outside 25 to 230 bpm) stay stored but are left out of baselines and totals.
 
@@ -97,7 +101,7 @@ strain(L) = 25995.162137 · L^0.728090984 · e^(0.167421361 · L)     for L ≤ 
 ```
 
 - 27,834,000 ms is 7 h 43 min 54 s.
-- `debt`, `load` (0 to 21, not the shown 0 to 100) and `naps` (time asleep) come from the previous stored day. With no earlier day all three are 0; a missing Load counts as 0.
+- `debt`, `load` (0 to 21, not the shown 0 to 100) and `naps` (time asleep) come from the previous stored day, when that day is at most 2 calendar days before this one (one day without the band is bridged). With no such day all three are 0; a missing Load counts as 0.
 
 ### Sleep debt
 
@@ -109,7 +113,7 @@ The cap is 2 h 7 min 48 s. `asleep` is the main night's.
 
 ### Sleep consistency
 
-`sleepConsistency` takes the main nights of up to the last 3 earlier days that have one, plus tonight, and needs 2 in total. For the clock times of falling asleep, and again of waking, it takes the mean absolute deviation from their mean (times are unwrapped across midnight). With M the average of those two in minutes:
+`sleepConsistency` takes the main nights of up to 3 earlier days of the last 7 that have one, plus tonight, and needs 2 in total. For the local clock times of falling asleep (each night in its own zone, so a trip or a clock change does not count), and again of waking, it takes the mean absolute deviation from their mean (times are unwrapped across midnight). With M the average of those two in minutes:
 
 ```
 consistency = clamp(100 − M / 1.8, 0, 100)
@@ -327,5 +331,5 @@ One minute less of data (599) gives `low-coverage`. The same day under `load.sig
 - **Stages are untested on this band.** See [the limits](metrics/sleep-stages.md#limits-that-matter-for-this-band).
 - **Wrist beats are noisy.** RMSSD from optical beats reads high against a chest ECG; see [Beat quality](evidence.md#beat-quality). Compare your own nights, not another device's number.
 - **Readiness is relative.** 50 means usual for you, not good. A slow drift moves the baseline with it, and an unchanged bad stretch becomes usual.
-- **The time zone** is one offset per computation: local dates and clock times use it for every day computed.
+- **The time zone** history is only what the phone noticed. After a trip the exact moment of the change is unknown, so it counts from when it was noticed.
 - **Not medical.** No value here diagnoses, treats or monitors a condition.

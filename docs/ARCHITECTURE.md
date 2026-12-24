@@ -46,7 +46,7 @@ flowchart TD
 
 The packages must also run inside the app, so `eslint.config.js` refuses Node globals and `node:` imports in them. Node-only code sits behind `@openhoop/core/node` and in `ble-node`. The app is installed separately (`apps/mobile/package.json`) and reads the packages' source directly.
 
-The boundary between the band and everything else is the `Transport` interface in `packages/core/src/transport.ts`: scan, connect, services, read, write, subscribe, bond and disconnect. Three things implement it: the app's Bluetooth layer (`apps/mobile/src/ble`), `ble-node`, and `SimBand`.
+The boundary between the band and everything else is the `Transport` interface in `packages/core/src/transport.ts`: scan, connect, services, read, write, subscribe, bond and disconnect, and optionally reading the signal strength and choosing a fast or a slower link. Three things implement it: the app's Bluetooth layer (`apps/mobile/src/ble`), `ble-node`, and `SimBand`.
 
 ## From band to screen
 
@@ -71,7 +71,7 @@ flowchart LR
 1. **Framing.** Each notify characteristic has its own `Reassembler`, which checks both checksums and resynchronises after damaged bytes.
 2. **Decoding.** `Session` turns frames into packets (`decodeValidatedFrame`) and matches command replies.
 3. **Storing.** A history sync stores each chunk's raw frames, the samples decoded from them, events, console lines and sync state together. The raw frames let a later decoder read old data again (`rebuildFromRaw`, `redecode.ts`) for as long as they are kept.
-4. **Scoring.** `recomputeDays` (`packages/core/src/pipeline.ts`) rebuilds daily results from the stored samples, starting from the earliest day that new data affects. Which algorithm runs for each metric can be chosen; see [ALGORITHMS.md](ALGORITHMS.md).
+4. **Scoring.** `recomputeDays` (`packages/core/src/pipeline.ts`) rebuilds daily results from the stored samples, starting from the earliest day that new data affects. The sync paths of the app and the command line note that a calculation is owed before new data comes in (`recomputeOwed.ts`), so one that was cut off is finished by a later run. Which algorithm runs for each metric can be chosen; see [ALGORITHMS.md](ALGORITHMS.md).
 5. **Showing.** The app's controller (`apps/mobile/src/data/controller.ts`) holds the state the screens read. Screens live in `apps/mobile/src/app` (Expo Router).
 
 ## History sync
@@ -113,7 +113,7 @@ A damaged chunk is asked for again; a failed commit stops the sync with the erro
 | App | `expo-sqlite` built with SQLCipher (`apps/mobile/src/data/expoSqliteDriver.ts`) | Yes |
 | CLI and tests | `node:sqlite` (`packages/core/src/node`) | **No** |
 
-In the app, a random 32-byte key is made on first start and kept in the system's secure storage (`apps/mobile/src/data/appStore.ts`). On iPhone it is readable after the first unlock and never leaves that phone, so a background run can open the database while the screen is locked.
+In the app, a random 32-byte key is made on first start and kept in the system's secure storage (`apps/mobile/src/data/appStore.ts`). If that key is missing or unreadable while there is a database, the app stops with an error instead of making a new one, which would lock the data for good. On iPhone it is readable after the first unlock and never leaves that phone, so a background run can open the database while the screen is locked.
 
 Not encrypted: the database copy inside an export, raw recordings you start yourself, the small widget file and a settings file you make. Backups for moving to a new phone are encrypted with your passphrase. [PRIVACY.md](../PRIVACY.md) is the full list, including everything that can leave the phone. Network requests from the app pass one gate (`apps/mobile/src/net`) that refuses them unless the feature is switched on.
 

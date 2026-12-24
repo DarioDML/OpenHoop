@@ -117,7 +117,7 @@ Nederlands: [OpenHoop installeren](docs/install.nl.md).
 
 ### Try it without a band
 
-On a laptop with Node 22.13 or newer, the simulated band fills a database with two days and prints them:
+On a laptop with Node 22.13, 24.3 or 26 and newer (not 23 or 25), the simulated band fills a database with two days and prints them:
 
 ```
 git clone https://github.com/DarioDML/OpenHoop && cd OpenHoop && npm install

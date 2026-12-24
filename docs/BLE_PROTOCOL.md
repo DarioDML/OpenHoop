@@ -226,12 +226,15 @@ aa 01 74 00 01 00 3f b1  2f 12 80 07 00 00 00 80
 
 - It needs a device with an owner start time (`OwnerSinceRequiredError` otherwise).
 - With the default `strict` clock policy, it stops with `clock` unless the band clock is within 120 s of the phone. A band clock that restarted near zero would otherwise date new records before the owner start time.
+- When the app sets a clock that had restarted, it first notes how far off it was (`clockRestart.ts`). Records dated in that stretch are moved to their real time, but only when an earlier sync read the band to its end under this owner date and the order of the records proves they are the owner's. Otherwise they are discarded.
 - It reads `GET_DATA_RANGE` first. If no pages are behind, the sync is complete.
 - A commit holds the raw frames, decoded samples, events and sync state, including the end token, in one transaction. If it fails, the transfer is aborted and nothing is acknowledged, so the band keeps the data.
 
 Records dated before the owner start time are not stored (`strict` policy). A chunk made only of such records is acknowledged without being stored; `discardedBeforeOwner` counts them.
 
-A stored chunk is its frames, each prefixed with a `u32` length, compressed with raw DEFLATE, with a SHA-256 of the uncompressed bytes (`packages/core/src/store/chunkCodec.ts`). Reading it back verifies the hash (`ChunkIntegrityError`).
+A record dated more than 120 s ahead of the phone gets no reading. Its raw frame is kept when the band was read to its end before under this owner date; otherwise it is discarded and counted the same way.
+
+A stored chunk is its frames, each prefixed with a `u32` length, compressed with raw DEFLATE, with a SHA-256 of the uncompressed bytes (`packages/core/src/store/chunkCodec.ts`). Reading it back verifies the hash (`ChunkIntegrityError`). A rebuild from raw data passes over a damaged chunk and leaves the rows that came from it as they are.
 
 ### When things go wrong
 
@@ -257,7 +260,7 @@ Events and console lines can arrive on their own, so a re-request carries them o
 
 - It listens on the standard `2a37` characteristic. When a session is passed, it also turns on the band's own stream (`TOGGLE_REALTIME_HR`, packet 40) and turns it off afterwards.
 - If the standard characteristic stays silent for 3 s, the band's heart rate broadcast (`TOGGLE_GENERIC_HR_PROFILE`) is switched on for this run only.
-- Whichever source sends first is used. Readings are gathered into one-second rows with source `hrm` and written at most every 10 s.
+- Whichever source sends first is used. Readings are gathered into one-second rows with source `hrm` and written at most every 10 s. A failed write is tried again with the next batch, and at most 21,600 seconds wait in memory. When the link is lost, the app tries to start the stream again, first after 5 s, then doubling up to 60 s.
 
 `parseHeartRateMeasurement` (`hrm.ts`) reads the flags byte (`0x01` 16-bit heart rate, `0x08` energy field, `0x10` R-R present) and reads R-R values as milliseconds. The Bluetooth specification says 1/1024 s; the reference project's captures say otherwise for this band. *Not verified on own hardware.*
 
