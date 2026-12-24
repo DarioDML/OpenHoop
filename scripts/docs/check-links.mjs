@@ -22,10 +22,18 @@ function prose(text) {
   return out;
 }
 
+function withoutTags(text) {
+  let rest = text;
+  let before;
+  do {
+    before = rest;
+    rest = before.replace(/<[^>]*>/g, '');
+  } while (rest !== before);
+  return rest;
+}
+
 function slug(heading) {
-  return heading
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]*>/g, '')
+  return withoutTags(heading.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1'))
     .trim()
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
