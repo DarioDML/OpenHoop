@@ -1,3 +1,4 @@
+import { ByteReader, viewOf } from '@openhoop/protocol';
 import type { Packet } from '@openhoop/protocol';
 import { bulkInsert } from './store/bulk';
 import type { SqlDriver, SqlValue } from './store/types';
@@ -79,19 +80,17 @@ export function packImu(s: ImuSecond): Uint8Array {
   return out;
 }
 
-function readAxes(view: DataView, at: number, n: number): Axes {
-  const axes: Axes = [[], [], []];
-  for (let a = 0; a < 3; a++) for (let k = 0; k < n; k++) axes[a]?.push(view.getInt16(at + 2 * (a * n + k), true));
-  return axes;
+function readAxes(r: ByteReader, at: number, n: number): Axes {
+  return [r.i16Array(at, n), r.i16Array(at + 2 * n, n), r.i16Array(at + 4 * n, n)];
 }
 
 export function unpackImu(deviceId: number, t: number, data: Uint8Array): ImuSecond {
   if (data.length < IMU_HEADER || data[0] !== PACK_VERSION) throw new SignalFormatError('unknown motion format');
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  const na = view.getUint16(2, true);
-  const ng = view.getUint16(4, true);
+  const r = new ByteReader(data);
+  const na = r.u16(2);
+  const ng = r.u16(4);
   if (data.length !== IMU_HEADER + 6 * na + 6 * ng) throw new SignalFormatError('motion length mismatch');
-  return { deviceId, t, rateHz: data[1] ?? 0, accel: readAxes(view, IMU_HEADER, na), gyro: readAxes(view, IMU_HEADER + 6 * na, ng) };
+  return { deviceId, t, rateHz: r.u8(1), accel: readAxes(r, IMU_HEADER, na), gyro: readAxes(r, IMU_HEADER + 6 * na, ng) };
 }
 
 export function packOptical(s: OpticalSecond): Uint8Array {
@@ -121,38 +120,33 @@ export function packOptical(s: OpticalSecond): Uint8Array {
   return out;
 }
 
-function readSlot(view: DataView, at: number, n: number): number[] {
-  const out: number[] = [];
-  for (let k = 0; k < n; k++) out.push(view.getInt32(at + 4 * k, true));
-  return out;
-}
-
 export function unpackOptical(deviceId: number, t: number, data: Uint8Array): OpticalSecond {
   if (data.length < OPTICAL_HEADER || data[0] !== PACK_VERSION) throw new SignalFormatError('unknown optical format');
-  const layout = data[1];
-  if (layout !== 20 && layout !== 26) throw new SignalFormatError(`unknown optical layout ${String(layout)}`);
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const r = new ByteReader(data);
+  const layout = r.u8(1);
+  if (layout !== 20 && layout !== 26) throw new SignalFormatError(`unknown optical layout ${layout}`);
   const blocks: StoredOpticalBlock[] = [];
+  const blockCount = r.u8(3);
   let at = OPTICAL_HEADER;
-  for (let n = 0; n < (data[3] ?? 0); n++) {
+  for (let n = 0; n < blockCount; n++) {
     if (at + BLOCK_HEADER > data.length) throw new SignalFormatError('optical block header cut short');
-    const countA = view.getUint16(at + 8, true);
-    const countB = view.getUint16(at + 10, true);
+    const countA = r.u16(at + 8);
+    const countB = r.u16(at + 10);
     const samplesAt = at + BLOCK_HEADER;
     if (samplesAt + 4 * (countA + countB) > data.length) throw new SignalFormatError('optical samples cut short');
     blocks.push({
-      sourceA: view.getUint8(at),
-      driveA: view.getUint16(at + 1, true),
-      detectorA: view.getUint8(at + 3),
-      sourceB: view.getUint8(at + 4),
-      driveB: view.getUint16(at + 5, true),
-      detectorB: view.getUint8(at + 7),
-      slotA: readSlot(view, samplesAt, countA),
-      slotB: readSlot(view, samplesAt + 4 * countA, countB),
+      sourceA: r.u8(at),
+      driveA: r.u16(at + 1),
+      detectorA: r.u8(at + 3),
+      sourceB: r.u8(at + 4),
+      driveB: r.u16(at + 5),
+      detectorB: r.u8(at + 7),
+      slotA: r.i32Array(samplesAt, countA),
+      slotB: r.i32Array(samplesAt + 4 * countA, countB),
     });
     at = samplesAt + 4 * (countA + countB);
   }
-  return { deviceId, t, layout, rateHz: data[2] ?? 0, blocks };
+  return { deviceId, t, layout, rateHz: r.u8(2), blocks };
 }
 
 export function signalsFromPacket(deviceId: number, packet: Packet): SignalRows {
@@ -240,7 +234,7 @@ export interface StoredAccelSecond {
 
 function unpackAccel(t: number, data: Uint8Array): StoredAccelSecond {
   if (data.length < IMU_HEADER || data[0] !== PACK_VERSION) throw new SignalFormatError('unknown motion format');
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const view = viewOf(data);
   const n = view.getUint16(2, true);
   if (data.length !== IMU_HEADER + 6 * n + 6 * view.getUint16(4, true)) throw new SignalFormatError('motion length mismatch');
   const axis = (a: number): Float64Array => {
