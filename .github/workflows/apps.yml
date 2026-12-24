@@ -488,7 +488,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh extension install github/gh-pr-artifact --pin v0.5.1
-          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet pillow || true
+          python3 -m pip install --quiet --user --break-system-packages --require-hashes --only-binary :all: -r scripts/pr-artifacts/requirements.txt \
+            || echo "::warning::Pillow was not installed, so there are no contact sheets."
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
