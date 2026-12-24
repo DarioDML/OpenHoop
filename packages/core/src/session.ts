@@ -81,7 +81,9 @@ export class Session {
   private readonly disconnectListeners = new Set<() => void>();
   private disconnectListenerSnapshot: readonly (() => void)[] = [];
   private unsubscribers: (() => Promise<void>)[] = [];
+  private cutSkippers: (() => boolean)[] = [];
   private removeDisconnectHook: (() => void) | null = null;
+  private releasing: Promise<void> = Promise.resolve();
   private helloInfo: HelloInfo | null = null;
   private offsetS: number | null = null;
   private disconnected = false;
@@ -110,16 +112,26 @@ export class Session {
   async open(): Promise<HelloInfo> {
     this.disconnected = false;
     this.removeDisconnectHook = this.transport.onDisconnect(() => this.handleDisconnect());
+    this.cutSkippers = [];
     for (const characteristic of NOTIFY_CHANNELS) {
       const reassembler = new Reassembler();
-      const unsubscribe = await this.transport.subscribe(GATT.service, characteristic, (data) => {
-        let counted = reassembler.discardedBytes;
-        reassembler.feedEach(data, (frame) => {
-          this.discardedBytes += reassembler.discardedBytes - counted;
-          counted = reassembler.discardedBytes;
-          this.handleFrame(frame);
-        });
+      let counted = 0;
+      const count = (): void => {
         this.discardedBytes += reassembler.discardedBytes - counted;
+        counted = reassembler.discardedBytes;
+      };
+      const take = (frame: Uint8Array): void => {
+        count();
+        this.handleFrame(frame);
+      };
+      const unsubscribe = await this.transport.subscribe(GATT.service, characteristic, (data) => {
+        reassembler.feedEach(data, take);
+        count();
+      });
+      this.cutSkippers.push(() => {
+        const skipped = reassembler.skipCut(take);
+        count();
+        return skipped;
       });
       this.unsubscribers.push(unsubscribe);
     }
@@ -214,6 +226,11 @@ export class Session {
     return this.discardedBytes + this.undecodableFrames;
   }
 
+  /** Gives up on frames whose end never came, so that what the band sent after them is read. False when there were none. */
+  skipCutFrames(): boolean {
+    return this.cutSkippers.map((skip) => skip()).includes(true);
+  }
+
   onPacket(callback: (packet: Packet, raw: Uint8Array) => void): () => void {
     this.packetListeners.add(callback);
     this.packetListenerSnapshot = [...this.packetListeners];
@@ -230,10 +247,15 @@ export class Session {
     };
   }
 
+  /** Ends the session for everything that still waits on it, the same way a lost link does. */
   async close(): Promise<void> {
+    this.handleDisconnect();
+    await this.releasing;
+  }
+
+  private async release(): Promise<void> {
     this.removeDisconnectHook?.();
     this.removeDisconnectHook = null;
-    this.rejectAll(new DisconnectedError());
     const unsubscribers = this.unsubscribers;
     this.unsubscribers = [];
     for (const unsubscribe of unsubscribers) {
@@ -313,6 +335,7 @@ export class Session {
   private handleDisconnect(): void {
     if (this.disconnected) return;
     this.disconnected = true;
+    this.releasing = this.release();
     this.rejectAll(new DisconnectedError());
     const listeners = this.disconnectListenerSnapshot;
     for (let i = 0; i < listeners.length; i++) (listeners[i] as () => void)();

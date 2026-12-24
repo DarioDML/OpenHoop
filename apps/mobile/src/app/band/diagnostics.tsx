@@ -114,6 +114,8 @@ function SyncPart() {
     <>
       <ListGroup>
         {syncRow(t('bandPage.diag.unknownFrames'), t('bandPage.diag.unknownFramesBody'), known(sync?.unknownFrames), 'sync-unknown-frames')}
+        {syncRow(t('bandPage.diag.missingRecords'), t('bandPage.diag.missingRecordsBody'), known(sync?.missingRecords), 'sync-missing-records')}
+        {syncRow(t('bandPage.diag.skippedParts'), t('bandPage.diag.skippedPartsBody'), known(syncEmpty ? null : (sync?.skippedParts ?? 0)), 'sync-skipped-parts')}
         {syncRow(t('bandPage.diag.clockOffset'), t('bandPage.diag.clockOffsetBody'), offset === null ? known(null) : t('bandPage.diag.clockOffsetValue', { seconds: offset }), 'sync-clock-offset')}
         {syncRow(t('bandPage.diag.readPage'), t('bandPage.diag.readPageBody'), known(sync?.readPage), 'sync-read-page')}
         {syncRow(t('bandPage.diag.writePage'), t('bandPage.diag.writePageBody'), known(sync?.writePage), 'sync-write-page')}

@@ -47,6 +47,8 @@ export * from './wear';
 export * from './bandStatus';
 export * from './batteryHealth';
 export * from './syncDiagnostics';
+export * from './recordGaps';
+export * from './damagedHistory';
 export * from './bodyMeasurements';
 export * from './cycle';
 export * from './cuffReadings';

@@ -32,6 +32,8 @@ export interface StreamHost {
   getSetting(key: string): Promise<string | null>;
   setSetting(key: string, value: string): Promise<void>;
   busy(): { ecg: boolean; syncing: boolean };
+  /** Runs inside the exclusive queue, after the streams were switched. */
+  matchLinkSpeed(): Promise<void>;
   storeImu(deviceId: number, second: LiveImuSecond): void;
   publish(state: RawLiveState): void;
   report(error: unknown): void;
@@ -210,6 +212,7 @@ export class RawStreamManager {
         conn = await this.host.connect();
       }
       await this.reconcileWith(conn, report);
+      await this.host.matchLinkSpeed();
     });
   }
 

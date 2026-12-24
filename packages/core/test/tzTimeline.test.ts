@@ -67,6 +67,36 @@ describe('the stored history of time zones', () => {
     expect(writes).toBe(1);
   });
 
+  it('notices a new zone again after a change that was noted under a wrong date in the future', async () => {
+    await store.replaceDay(blankDay(0, { deviceId }));
+    await noteTzOffset(store, deviceId, dayStartAt(1), constant(1));
+    await noteTzOffset(store, deviceId, dayStartAt(400), constant(5));
+    await noteTzOffset(store, deviceId, dayStartAt(2), constant(1));
+    expect(await stored()).toEqual([{ from: dayStartAt(0), offsetS: HOUR_S }]);
+    await noteTzOffset(store, deviceId, dayStartAt(3), constant(-8));
+    expect(await stored()).toEqual([
+      { from: dayStartAt(0), offsetS: HOUR_S },
+      { from: dayStartAt(3), offsetS: -8 * HOUR_S },
+    ]);
+  });
+
+  it('keeps a real trip when the date of the phone goes back to before it', async () => {
+    for (let i = 0; i < 6; i++) await store.replaceDay(blankDay(i, { deviceId, tzOffsetS: (i < 3 ? 1 : 9) * HOUR_S }));
+    await noteTzOffset(store, deviceId, dayStartAt(6), constant(9));
+    const trip = await stored();
+    await noteTzOffset(store, deviceId, dayStartAt(1), constant(9));
+    expect(await stored()).toEqual(trip);
+  });
+
+  it('keeps the zones of the stored days when the clock of the phone was never set', async () => {
+    for (let i = 0; i < 6; i++) await store.replaceDay(blankDay(i, { deviceId, tzOffsetS: (i < 3 ? 1 : 9) * HOUR_S }));
+    await noteTzOffset(store, deviceId, 5_000, constant(0));
+    expect(await stored()).toEqual([
+      { from: dayStartAt(0), offsetS: HOUR_S },
+      { from: dayStartAt(3), offsetS: 9 * HOUR_S },
+    ]);
+  });
+
   it('keeps one history per band', async () => {
     const other = (await store.upsertDevice({ ...DEVICE, bleId: 'DD:EE:FF' })).id;
     await store.replaceDay(blankDay(0, { deviceId }));
