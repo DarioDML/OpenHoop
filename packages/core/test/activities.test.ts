@@ -127,11 +127,13 @@ describe('movement during sleep', () => {
   const moved = async (asleep: { start: number; end: number }[]): Promise<number> =>
     (await computeActivityMetrics(store, device.id, { start: T0, end: T0 + 1800 }, [], REST, asleep)).activeMinutes?.moveMlPerKg ?? 0;
 
-  it('counts no movement energy for the part of an activity that was slept', async () => {
+  it('counts no movement energy for the minutes of an activity whose middle was slept', async () => {
     const awake = await moved([]);
     expect(awake).toBeGreaterThan(0);
     expect(await moved([{ start: T0 + 900, end: T0 + 7200 }])).toBeCloseTo(awake / 2, 5);
     expect(await moved([{ start: T0 - 600, end: T0 + 1800 }])).toBe(0);
+    expect(await moved([{ start: T0 + 870, end: T0 + 7200 }])).toBeCloseTo((awake * 14) / 30, 5);
+    expect(await moved([{ start: T0 + 871, end: T0 + 7200 }])).toBeCloseTo((awake * 15) / 30, 5);
     expect(await moved([{ start: T0 - 7200, end: T0 }])).toBeCloseTo(awake, 5);
   });
 

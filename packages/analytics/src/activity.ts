@@ -156,9 +156,9 @@ function segmentSteps(points: readonly HrPoint[], segments: readonly Interval[])
   return segments.flatMap((seg) => minuteCadence(counted, seg.start, seg.end));
 }
 
-function segmentMotion(points: readonly HrPoint[], segments: readonly Interval[]): (number | null)[] {
+function segmentMotion(points: readonly HrPoint[], segments: readonly Interval[], asleep: readonly Interval[]): (number | null)[] {
   if (!points.some((p) => p.motionG !== null && p.motionG !== undefined)) return [];
-  return segments.flatMap((seg) => minuteMotion(points, seg.start, seg.end));
+  return segments.flatMap((seg) => minuteMotion(points, seg.start, seg.end, asleep));
 }
 
 function inSegments(t: number, segments: readonly Interval[]): boolean {
@@ -189,6 +189,7 @@ export function activityMetrics(
   c: Calibration = DEFAULT_CALIBRATION,
   floors: ZoneFloors | null = null,
   model: LoadModel = DSE_LOAD_MODEL,
+  asleep: readonly Interval[] = [],
 ): ActivityMetrics {
   const segments = activeSegments(window, paused);
   const activeS = segments.reduce((sum, s) => sum + (s.end - s.start), 0);
@@ -219,7 +220,7 @@ export function activityMetrics(
     avgHr: hrs.length === 0 ? null : total / hrs.length,
     maxHr: peak,
     hrSeconds: hrs.length,
-    activeMinutes: activeMinutes(minuteHr, rest, max, segmentSteps(points, segments), segmentMotion(points, segments)),
+    activeMinutes: activeMinutes(minuteHr, rest, max, segmentSteps(points, segments), segmentMotion(points, segments, asleep)),
   };
 }
 

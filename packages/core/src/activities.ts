@@ -285,20 +285,15 @@ export function sleepSpans(days: readonly { sleep: Pick<DayRecord['sleep'], 'per
   return days.flatMap((day) => day.sleep.periods.filter((p) => sleepProblem(p.onset, p.offset) === null).map((p) => ({ start: p.onset, end: p.offset })));
 }
 
-function withoutSleepMotion(points: HrPoint[], window: Interval, asleep: readonly Interval[]): HrPoint[] {
-  const inside = asleep.filter((s) => s.end > window.start && s.start < window.end);
-  if (inside.length === 0) return points;
-  return points.map((p) => (inside.some((s) => p.t >= s.start && p.t < s.end) ? { ...p, motionG: null } : p));
-}
-
 export function metricsFromPoints(
   points: readonly HrPoint[],
   window: Interval,
   paused: readonly Interval[],
   ref: LoadReference,
   calibration: Calibration = DEFAULT_CALIBRATION,
+  asleep: readonly Interval[] = [],
 ): ActivityMetricsRecord {
-  const m = activityMetrics(points, window, paused, ref.rest, ref.max, calibration, ref.zoneFloors ?? null, loadModelFor(ref.loadAlgo));
+  const m = activityMetrics(points, window, paused, ref.rest, ref.max, calibration, ref.zoneFloors ?? null, loadModelFor(ref.loadAlgo), asleep);
   return {
     activeS: m.activeS,
     load: m.load.ok ? m.load.value : null,
@@ -321,7 +316,8 @@ export async function computeActivityMetrics(
   calibration: Calibration = DEFAULT_CALIBRATION,
 ): Promise<ActivityMetricsRecord> {
   const rows = await store.samplesBetween(deviceId, window.start, window.end);
-  return metricsFromPoints(withoutSleepMotion(heartRatePoints(rows), window, asleep), window, paused, ref, calibration);
+  const sleptIn = asleep.filter((s) => s.end > window.start && s.start < window.end);
+  return metricsFromPoints(heartRatePoints(rows), window, paused, ref, calibration, sleptIn);
 }
 
 export type MergeProblem = 'too-few' | 'missing' | 'deleted' | 'other-device' | 'days-apart' | 'too-long' | 'too-many-pauses' | 'route-too-large';
