@@ -4,7 +4,7 @@ import { MAX_CLOCK_OFFSET_S, UNDATED_BEFORE_S, isBelievable } from './clockDrift
 import { historyEmptied, loadClockRestart, noteHistoryEmptied, restartedTime, saveClockRestart } from './clockRestart';
 import type { ClockRestart } from './clockRestart';
 import { isHistoryRecord, recordKey } from './historyLedger';
-import type { HistoryFrame } from './historyLedger';
+import type { HistoryFrame, RecordKey } from './historyLedger';
 import { forgetDamagedPart, noteDamagedPart, noteSkippedHistory } from './damagedHistory';
 import { recordKeysOf } from './lockProbe';
 import type { HeldChunk, HeldFrame } from './lockProbe';
@@ -214,7 +214,7 @@ interface ChunkTally {
   unknownFrames: number;
   discarded: number;
   content: number;
-  recordKeys: number[];
+  recordKeys: RecordKey[];
   /** Newest record with a real date, so that records from after a clock restart are only placed later than it. */
   datedT: number | null;
   gaps: RecordGaps;
@@ -307,7 +307,7 @@ async function hasRowOf({ events, packEvents, console: lines }: ChunkTally, driv
 /** A damaged copy, with the records it lacks taken from earlier copies of the same chunk and put back where the band sent them. */
 function completedFrom(earlier: readonly HistoryFrame[], copy: ChunkTally, rules: FrameRules): ChunkTally {
   const received = new Set(copy.recordKeys);
-  const lackingBefore = new Map<number, HeldFrame[]>();
+  const lackingBefore = new Map<RecordKey, HeldFrame[]>();
   let lacking: HeldFrame[] = [];
   for (const frame of earlier) {
     const key = recordKey(frame.packet);

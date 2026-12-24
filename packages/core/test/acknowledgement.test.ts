@@ -232,6 +232,16 @@ describe('a chunk is acknowledged only when every record that arrived is stored'
     expect(link).toMatchObject({ storedAtAck: [[0, 1, 2], ALL], results: [{ stoppedBy: 'disconnect' }] });
   });
 
+  it.each([8_192, 5 * 8_192])('tells a record from one with the same number %i s earlier', async (later) => {
+    const again = biometricChunk(1, { firstT: T0 + later, count: 4, firstIndex: 0 });
+    const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => {
+      if (acknowledgement === 1) return [...again.slice(0, 3), E, ...again.slice(3)];
+      return acknowledgement === 2 ? [] : NOTHING_LEFT;
+    };
+    expect((await connect([whole], { onAck })).results[0]).toMatchObject({ stoppedBy: 'complete', chunks: 2 });
+    expect((await store.samplesBetween(deviceId, T0 + later, T0 + later + 10)).map((sample) => sample.t - T0 - later)).toEqual(ALL);
+  });
+
   it('is not held up by a record that came after its chunk was erased', async () => {
     const clean = [nextS, q0, q1, q2, q3, nextE];
     const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? [r3, nextS, q0, bad(q1), q2, q3, nextE] : NOTHING_LEFT);

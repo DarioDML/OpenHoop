@@ -1,6 +1,7 @@
 import { Command, isDataLockFirmware } from '@openhoop/protocol';
 import type { FirmwareVersion, Packet } from '@openhoop/protocol';
 import { isHistoryRecord, recordKey } from './historyLedger';
+import type { RecordKey } from './historyLedger';
 import type { Session } from './session';
 import { CommandFailedError, CommandTimeoutError, LINK_QUIET_MAX_MS, LINK_QUIET_MS } from './session';
 
@@ -58,7 +59,7 @@ function heldChunkOf(session: Session, { frames, integrityBefore }: CollectedFra
   return session.history.isCoveredBy(recordKeysOf(chunk)) ? { frames: chunk, endToken } : null;
 }
 
-export function recordKeysOf(frames: readonly HeldFrame[]): number[] {
+export function recordKeysOf(frames: readonly HeldFrame[]): RecordKey[] {
   return frames.flatMap(({ packet }) => (isHistoryRecord(packet) ? [recordKey(packet)] : []));
 }
 
