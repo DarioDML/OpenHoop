@@ -1,3 +1,4 @@
+import { RECORD_LENGTHS, wrapFrame } from '@openhoop/protocol';
 import type { SeededRandom } from './random';
 
 export const DAMAGE_KINDS = ['truncate', 'flipBits', 'headerCrc', 'bodyCrc', 'length'] as const;
@@ -46,6 +47,21 @@ export function garbage(random: SeededRandom, maxLength = 40): Uint8Array {
     out[3] = random.int(0, 0x0f);
   }
   return out;
+}
+
+const FRAME_OVERHEAD = 12;
+const RECORD_TYPE = 47;
+const STRANGE_TYPES = [RECORD_TYPE, RECORD_TYPE, 40, 43, 48, 50, 51, 52, 54, 200] as const;
+
+/** Good checksums around invented contents. Never metadata: a made-up end of a chunk would be a real one to the reader. */
+export function strangeFrame(random: SeededRandom): Uint8Array {
+  const type = random.pick(STRANGE_TYPES);
+  const known = [...RECORD_LENGTHS][random.int(0, RECORD_LENGTHS.size - 1)];
+  const record = type === RECORD_TYPE && known !== undefined && random.chance(0.7) ? { layout: known[0], length: known[1] } : null;
+  const body = random.bytes(record === null ? random.int(1, 300) : record.length - FRAME_OVERHEAD);
+  body[0] = type;
+  if (record !== null) body[1] = record.layout;
+  return wrapFrame(body);
 }
 
 export type Splitter = 'whole' | 'oneByte' | 'smallMtu' | 'mtu' | 'random';

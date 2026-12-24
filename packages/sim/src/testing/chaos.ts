@@ -1,6 +1,6 @@
 import type { BondResult, Clock, DiscoveredDevice, GattService, Transport } from '@openhoop/core';
 import { GATT, concat, encodeEvent } from '@openhoop/protocol';
-import { DAMAGE_KINDS, damage, garbage, split } from './mutate';
+import { DAMAGE_KINDS, damage, garbage, split, strangeFrame } from './mutate';
 import type { DamageKind, Splitter } from './mutate';
 import type { SeededRandom } from './random';
 
@@ -8,13 +8,17 @@ import type { SeededRandom } from './random';
 export interface ChaosPlan {
   damage: Readonly<Record<DamageKind, number>>;
   duplicate: number;
-  /** A copy that turns up a few frames later. */
+  /** A copy that turns up a few frames later, but never after the link has been silent: Bluetooth keeps notifications in order. */
   lateDuplicate: number;
+  /** A history record that comes a few records late, so its timestamp is out of order. */
+  reorder: number;
   garbage: number;
   emptyNotification: number;
   /** Joins the frame with the ones after it into one notification. */
   coalesce: number;
   splitter: Splitter;
+  /** A frame with good checksums and invented contents, on the history channel. */
+  strange: number;
   /** A valid event of the band's own on the events channel. */
   spontaneousEvent: number;
   /** Per command. */
@@ -29,10 +33,12 @@ export const CALM: ChaosPlan = {
   damage: { truncate: 0, flipBits: 0, headerCrc: 0, bodyCrc: 0, length: 0 },
   duplicate: 0,
   lateDuplicate: 0,
+  reorder: 0,
   garbage: 0,
   emptyNotification: 0,
   coalesce: 0,
   splitter: 'whole',
+  strange: 0,
   spontaneousEvent: 0,
   loseWrite: 0,
   failWrite: 0,
@@ -50,6 +56,8 @@ export interface ChaosStats {
   frames: number;
   damaged: number;
   duplicated: number;
+  reordered: number;
+  strange: number;
   garbage: number;
   empty: number;
   coalesced: number;
@@ -62,22 +70,28 @@ export interface ChaosStats {
 export interface ChaosHooks {
   /** Runs before a command goes to the band; a rejection keeps it from being sent. */
   beforeWrite?: (frame: Uint8Array) => Promise<void>;
+  /** Every intact frame that enters the link, also the strange ones. */
   onSourceFrame?: (frame: Uint8Array) => void;
 }
 
 const CHANNELS: readonly string[] = [GATT.cmdFromStrap, GATT.eventsFromStrap, GATT.dataFromStrap];
 export const SPONTANEOUS_EVENT = 14;
 const FLUSH_MS = 1;
+const LATE_COPY_LIFE_MS = 1_000;
+const TYPE_OFFSET = 8;
+const RECORD_TYPE = 47;
+const MAX_RECORDS_LATE = 5;
 
 /** Sits between a band that sends one whole frame per notification and the code under test, and spoils the link. */
 export class ChaosTransport implements Transport {
-  readonly stats: ChaosStats = { frames: 0, damaged: 0, duplicated: 0, garbage: 0, empty: 0, coalesced: 0, notifications: 0, lostWrites: 0, failedWrites: 0, cuts: 0 };
+  readonly stats: ChaosStats = { frames: 0, damaged: 0, duplicated: 0, reordered: 0, strange: 0, garbage: 0, empty: 0, coalesced: 0, notifications: 0, lostWrites: 0, failedWrites: 0, cuts: 0 };
   /** What listeners threw. A real Bluetooth stack would report these as uncaught. */
   readonly listenerErrors: unknown[] = [];
   private plan: ChaosPlan = CALM;
   private framesLeft: number | null = null;
   private held = new Map<string, Uint8Array[]>();
-  private late: { channel: string; frame: Uint8Array; after: number }[] = [];
+  private late: { channel: string; frame: Uint8Array; after: number; expiresMs: number }[] = [];
+  private overdue: { frame: Uint8Array; after: number } | null = null;
   private readonly listeners = new Map<string, Set<(data: Uint8Array) => void>>();
   private cancelFlush: (() => void) | null = null;
   private spontaneous = 0;
@@ -91,6 +105,7 @@ export class ChaosTransport implements Transport {
     inner.onDisconnect(() => {
       this.held.clear();
       this.late = [];
+      this.overdue = null;
       this.listeners.clear();
       this.cancelFlush?.();
       this.cancelFlush = null;
@@ -160,6 +175,35 @@ export class ChaosTransport implements Transport {
     this.clock.touch();
     this.stats.frames += 1;
     this.hooks.onSourceFrame?.(frame);
+    if (channel !== GATT.dataFromStrap) {
+      this.relay(channel, frame);
+      return;
+    }
+    if (this.plan.strange > 0 && this.random.chance(this.plan.strange)) {
+      const strange = strangeFrame(this.random);
+      this.stats.strange += 1;
+      this.hooks.onSourceFrame?.(strange);
+      this.relay(channel, strange);
+    }
+    const isRecord = frame[TYPE_OFFSET] === RECORD_TYPE;
+    const { overdue } = this;
+    if (overdue !== null) {
+      overdue.after -= 1;
+      if (isRecord) this.relay(channel, frame);
+      if (!isRecord || overdue.after === 0) {
+        this.overdue = null;
+        this.relay(channel, overdue.frame);
+      }
+      if (!isRecord) this.relay(channel, frame);
+    } else if (isRecord && this.plan.reorder > 0 && this.random.chance(this.plan.reorder)) {
+      this.stats.reordered += 1;
+      this.overdue = { frame, after: this.random.int(1, MAX_RECORDS_LATE) };
+    } else {
+      this.relay(channel, frame);
+    }
+  }
+
+  private relay(channel: string, frame: Uint8Array): void {
     const { plan, random } = this;
     if (random.chance(plan.spontaneousEvent)) this.sendSpontaneous();
 
@@ -177,8 +221,9 @@ export class ChaosTransport implements Transport {
     }
     if (random.chance(plan.lateDuplicate)) {
       this.stats.duplicated += 1;
-      this.late.push({ channel, frame, after: random.int(1, 6) });
+      this.late.push({ channel, frame, after: random.int(1, 6), expiresMs: this.clock.now() + LATE_COPY_LIFE_MS });
     }
+    this.late = this.late.filter((copy) => copy.expiresMs > this.clock.now());
     for (const copy of this.late) {
       copy.after -= 1;
       if (copy.after === 0) {

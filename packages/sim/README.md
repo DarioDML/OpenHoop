@@ -9,4 +9,20 @@ npm run openhoop -- days --db ./openhoop-data/demo.db
 
 `physiology.ts` makes the heart, motion and sleep of an invented wearer from a seed. Nothing in here comes from a real person.
 
+## Replay and fuzz tests
+
+`src/testing` (import it as `@openhoop/sim/testing`) replays invented history through the real reassembly, decoder, sync and store, on a clock that never waits.
+
+- `buildScenario(name, seed)` makes a full night, a night with wake windows, a hard training session, a gap with the band off, or several days at once. The same seed gives the same bytes.
+- `ChaosTransport` spoils the link: damaged, duplicated and late frames, noise, odd notification sizes, lost writes and lost connections.
+- `recordTape` and `TapeTransport` keep what went over a link as text and play it back.
+
+The fuzz tests run with fixed seeds as part of `npx vitest run`. A failure prints its seed and the command to run only that one.
+
+| Variable | What it does |
+| --- | --- |
+| `OPENHOOP_FUZZ_SEED=7` | runs seed 7 alone |
+| `OPENHOOP_FUZZ_RUNS=10` | runs ten times as many seeds |
+| `OPENHOOP_FUZZ_REPORT=1` | prints what the sync fuzz did to the link (with `--reporter=verbose`) |
+
 Uses `protocol` and `core`. Licence: Apache-2.0.
