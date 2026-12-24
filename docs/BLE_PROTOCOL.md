@@ -27,7 +27,7 @@ The short UUIDs are standard 16-bit Bluetooth UUIDs written in full in the code.
 
 ## Frame format
 
-Implemented in `packages/protocol/src/framing.ts` (`wrapFrame`, `validateFrame`, `Reassembler`).
+Implemented in `packages/protocol/src/framing.ts` (`wrapFrame`, `validateFrame`, `Reassembler`), with the two checksums in `crc.ts` next to it.
 
 | Offset | Size | Field |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ Implemented in `packages/protocol/src/framing.ts` (`wrapFrame`, `validateFrame`,
 
 A valid frame is 16 to 4096 bytes, has a declared length that matches the received length, and a padded body whose length is a multiple of 4 (`(declared − 4) % 4 == 0`). `wrapFrame` defaults to destination `0x01`, source `0x00`; `buildCommand` uses destination `0x00`, source `0x01`.
 
-A frame may arrive split over several notifications, or several frames in one. `Reassembler` keeps a buffer per characteristic, looks for `AA 01`, and checks the length and both checksums. When a candidate fails, it moves on one byte and counts the skipped bytes in `discardedBytes`.
+A frame may arrive split over several notifications, or several frames in one. `Reassembler` keeps a buffer per characteristic, looks for `AA 01`, and checks the length and both checksums. When a candidate fails, it moves on one byte and counts the skipped bytes in `discardedBytes`. A candidate that is still incomplete but whose header checksum is wrong fails at once, so a damaged length does not hold back the frames behind it. A frame that was cut off after a good header is given up with `skipCut`.
 
 *Provenance: reference schema and findings, checked there against donated captures; not verified on own hardware.*
 
@@ -174,6 +174,8 @@ Packet 43 and 47 share a header (schema `data_record_header`):
 
 Each known layout has one frame length, listed with its content under [record layouts](PROTOCOL.md#record-layouts) and in `RECORD_LENGTHS`. A frame of another length decodes as `unknown` with reason `length`; an unlisted layout with reason `layout`. In both cases a history sync still stores the frame.
 
+The decoders in `records.ts` check that the bytes are there before they read them, either read by read (`ByteReader` in `bytes.ts`, which stops before the CRC32) or once for a whole range, after which `uncheckedReads.ts` reads it. A field that does not fit makes the record `unknown` with reason `length`.
+
 ### R18, the biometric summary
 
 | Offset | Field | Notes |
@@ -228,7 +230,18 @@ aa 01 74 00 01 00 3f b1  2f 12 80 07 00 00 00 80
 - With the default `strict` clock policy, it stops with `clock` unless the band clock is within 120 s of the phone. A band clock that restarted near zero would otherwise date new records before the owner start time.
 - When the app sets a clock that had restarted, it first notes how far off it was (`clockRestart.ts`). Records dated in that stretch are moved to their real time, but only when an earlier sync read the band to its end under this owner date and the order of the records proves they are the owner's. Otherwise they are discarded.
 - It reads `GET_DATA_RANGE` first. If no pages are behind, the sync is complete.
-- A commit holds the raw frames, decoded samples, events and sync state, including the end token, in one transaction. If it fails, the transfer is aborted and nothing is acknowledged, so the band keeps the data.
+- A commit holds the raw frames, decoded samples, events and sync state, including the end token, in one transaction. If it fails, the transfer is aborted and that chunk is not acknowledged, so the band keeps the data.
+
+### When a chunk may be acknowledged
+
+The band erases what is acknowledged, and its start and end markers can be lost, repeated or late like any other frame. So the markers do not decide what was received. Each connection keeps one list of the history records (packet 47) that arrived intact since its first history request and are not stored yet (`packages/core/src/historyLedger.ts`).
+
+A chunk is acknowledged only when every record that arrived is stored and nothing was damaged. A record that is left out on purpose, such as one from before the owner date, counts as dealt with. The exceptions are a chunk that stays damaged (below) and a repeated end of a chunk that is already stored or acknowledged.
+
+- A copy of a chunk is not taken as whole when its start was missed, when bytes were damaged since the copy began, or when the list holds a record that the copy did not bring. It is asked for again.
+- When a chunk is asked for again, a late copy of an end marker can cut it short. An end is then trusted only after the link has been quiet. If more records arrive while a chunk is being stored, it is not acknowledged yet either.
+- A chunk longer than 10,000 records is stored in parts. The parts leave the sync state alone, so the next sync asks for the same chunk, and only its end decides about the acknowledgement.
+- A sync that breaks off stores the events and console lines it has not stored yet, not the unfinished readings, because the band sends them again. If that write fails, the result carries `storeError`.
 
 Records dated before the owner start time are not stored (`strict` policy). A chunk made only of such records is acknowledged without being stored; `discardedBeforeOwner` counts them.
 
@@ -240,21 +253,34 @@ A stored chunk is its frames, each prefixed with a `u32` length, compressed with
 
 | Situation | What happens | Result |
 | --- | --- | --- |
-| Damaged bytes or an undecodable frame inside a chunk | Abort, wait for the link to be quiet (2 s, at most 10 s), request again; no acknowledgement | After 3 damaged attempts in a row see below; `corrupt` after 20 re-requests in total |
-| `HISTORY_END` without a matching start | An already committed token is acknowledged once; otherwise request again | `pending` after 3 |
-| No frame for 15 s | Inside a chunk, first give up on a frame whose end never came and read what follows it; otherwise abort | `idle` |
+| A chunk arrives damaged or incomplete | Abort, wait for the link to be quiet (2 s, at most 10 s), request again; no acknowledgement | After 3 such copies see below; `corrupt` after 20 re-requests in one sync |
+| `HISTORY_END` without a matching start | The end of a chunk acknowledged on this connection is acknowledged again. The end of the last chunk that was stored is acknowledged after storing what has arrived since. Otherwise request again | `pending` after 3, unless the same chunk had arrived damaged |
+| No frame for 15 s | Inside a chunk, first give up on a frame whose end never came and read what follows it; otherwise abort. Events alone put this off only inside a chunk, and at most to eight times as long | `idle` |
 | No frame at all and the band says it is locked, or has data-lock firmware (50.43 or later) | | `locked` |
 | Band says its lock state is not set up | | `idle` with `lockUninitialized` |
+| More than 50,000 records received and not stored | Abort; nothing more is acknowledged on this connection | `corrupt` |
 | Disconnect | | `disconnect` |
 | Stopped by the caller | Abort | `abort` |
 
 Events and console lines can arrive on their own, so a re-request carries them over to the next attempt.
 
-**A chunk that stays damaged** (`damagedHistory.ts`). After 3 damaged attempts, or when a damaged copy is followed only by the chunk's end, the sync counts against that end token and stops with `corrupt`. Once the same token has failed in at least 4 syncs on at least 3 different days, the intact records are stored, the chunk is acknowledged and the sync goes on; Diagnostics counts the passed-over part. A damaged copy of a chunk that is already stored only needs its acknowledgement. The two limits are OpenHoop's own, and no band has shown permanent damage yet; see [band.md](band.md#history-that-arrives-damaged).
+**A chunk that stays damaged** (`damagedHistory.ts`). After 3 damaged copies in one sync, or when a damaged copy is followed only by the chunk's end, the sync counts against that end token and stops with `corrupt`. Once the same token has failed in at least 4 syncs on at least 3 different calendar dates (UTC), the intact records are stored, taken from the earlier copies too, the chunk is acknowledged and the sync goes on; Diagnostics counts the passed-over part. The two limits are OpenHoop's own, and no band has shown permanent damage yet; see [band.md](band.md#history-that-arrives-damaged).
+
+**Known limits.** Some losses cannot be noticed, so the tests leave them out:
+
+- The first end of a chunk overtakes its last records, and they come only after the acknowledgement or never because the link drops. A pause after every end would catch some of these, but it would make every sync slower.
+- A record comes damaged, and the band then sends the chunk again without that record, with a start and an end and nothing damaged. A damaged frame does not say which record it was. Only a repeat without any record is refused.
+- An earlier sync stored a chunk that lacked a record without anyone noticing, the acknowledgement did not reach the band, and the next copy brings that record damaged. The chunk counts as stored, so it is acknowledged again.
+- A sync breaks off before it stored the chunk, and the copy on the next connection lacks one of the records that had arrived, unnoticed. A sync that breaks off stores no readings, because the band sends them again.
+
+Two cases lose nothing, but nothing more is acknowledged until the next connection:
+
+- A record of an erased chunk arrives late, and the record numbers leave open which chunk it belongs to. When they are clear, the record is stored and the next chunk goes on.
+- The band sends more than 50,000 records while no sync reads them. This bounds the memory.
 
 The sync also counts the records the band numbered that never arrived (`recordGaps.ts`). The count is for information only.
 
-`probeLock` (`packages/core/src/lockProbe.ts`) tells whether history is being withheld without acknowledging anything: it reads the lock status and data range, asks for history and keeps the first chunk back, and if nothing comes, tries live heart rate. Its waits are 8 s for history, 6 s for heart rate and 10 s for the end of a chunk. It reports `open`, `locked` or `no-data`.
+`probeLock` (`packages/core/src/lockProbe.ts`) tells whether history is being withheld without acknowledging anything: it reads the lock status and data range, asks for history, aborts once the first chunk has come, and if nothing comes, tries live heart rate. A chunk that arrived undamaged, with every record that came, is handed to the next sync, because the band may not send it again on the same connection. Its waits are 8 s for history, 6 s for heart rate and 10 s for the end of a chunk. It reports `open`, `locked` or `no-data`.
 
 *Provenance: metadata and acknowledgement layouts are not verified on own hardware. The silence of a locked band after a history request was captured on an MG.*
 
@@ -273,6 +299,7 @@ The sync also counts the records the band numbered that never arrived (`recordGa
 | Error | When |
 | --- | --- |
 | `FrameError` | `validateFrame` rejects a frame |
+| `ByteBoundsError` (a `RangeError`) | A read in `bytes.ts` reaches past the end. `readUint8`, `readUint16LE`, `readUint32LE` and `readSlice` return the same fields as a result instead of throwing |
 | `ForbiddenCommandError`, `ConfirmationRequiredError` | `buildCommand` refuses a command |
 | `CommandTimeoutError`, `CommandFailedError`, `DisconnectedError` | A request gets no answer, a failure answer, or the link drops |
 | `ChunkIntegrityError` | A stored chunk does not match its hash |

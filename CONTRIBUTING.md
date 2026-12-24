@@ -74,12 +74,14 @@ Only documentation changed? Then you can leave these to the checks on the pull r
 
 The packages and the command line are tested with Vitest (`packages/*/test`, `apps/cli/test`), the app with Jest (`apps/mobile/__tests__`). One file or folder: add its path, as in `npm test -- packages/protocol`. A fix comes with a test that fails without it. Use the simulated band (`packages/sim`) rather than hand-made bytes where you can, and remember that it cannot show what a real band does.
 
+A change to reassembly, decoding or history sync also has to pass the replay and fuzz tests in `packages/sim`. They use fixed seeds and run with `npx vitest run`; a failure prints its seed and the command that runs only that one. `packages/sim/README.md` describes them.
+
 ## Commits and pull requests
 
 - One topic per pull request, branched from `master` as `feature/...` or `fix/...`.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) and say why.
 - Say what changed, what you checked and what you did not. For protocol changes, say on which band and firmware.
-- TypeScript is strict: no `any`, no non-null assertions.
+- TypeScript is strict: no `any`, no non-null assertions, and no type assertions other than `as const`. Prove a type with a guard, narrowing or a generic. Lint enforces this in the sources under `packages/` and `apps/`; `eslint.config.js` lists the few files that are exempt.
 
 ## Reporting
 

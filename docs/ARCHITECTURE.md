@@ -15,7 +15,7 @@ The wire format is in [BLE_PROTOCOL.md](BLE_PROTOCOL.md), the scoring mathematic
 
 | Path | Package | What it holds |
 | --- | --- | --- |
-| `packages/protocol` | `@openhoop/protocol` | Frames, commands, record decoders and encoders, the GATT table |
+| `packages/protocol` | `@openhoop/protocol` | Frames, commands, record decoders and encoders, the GATT table, and small type guards (`@openhoop/protocol/guards`) |
 | `packages/analytics` | `@openhoop/analytics` | Pure calculations: sleep, HRV, Readiness, Load and more |
 | `packages/core` | `@openhoop/core` | Session, history sync, live heart rate, the SQLite store, the engine that makes days out of readings, and the pipeline between the store and that engine |
 | `packages/sim` | `@openhoop/sim` | A simulated band and synthetic history |
@@ -44,7 +44,7 @@ flowchart TD
   core --> analytics
 ```
 
-The packages must also run inside the app, so `eslint.config.js` refuses Node globals and `node:` imports in them. Node-only code sits behind `@openhoop/core/node` and in `ble-node`. The app is installed separately (`apps/mobile/package.json`) and reads the packages' source directly.
+The packages must also run inside the app, so `eslint.config.js` refuses Node globals and Node imports in them. Node-only code sits behind `@openhoop/core/node` and in `ble-node`. The app is installed separately (`apps/mobile/package.json`) and reads the packages' source directly.
 
 The boundary between the band and everything else is the `Transport` interface in `packages/core/src/transport.ts`: scan, connect, services, read, write, subscribe, bond and disconnect, and optionally reading the signal strength and choosing a fast or a slower link. Three things implement it: the app's Bluetooth layer (`apps/mobile/src/ble`), `ble-node`, and `SimBand`.
 
@@ -92,11 +92,11 @@ sequenceDiagram
     B-->>S: HISTORY_START
     B-->>S: record, event and console frames
     B-->>S: HISTORY_END with end token
-    alt chunk arrived whole
+    alt nothing damaged and every record that arrived is stored
       S->>D: commitChunk (one transaction)
       D-->>S: committed
       S->>B: HISTORICAL_DATA_RESULT with end token
-    else damaged, or the commit failed
+    else damaged, incomplete, or the commit failed
       S->>B: ABORT_HISTORICAL_TRANSMITS
       Note over S,B: not acknowledged, the band keeps the data
     end
@@ -104,7 +104,7 @@ sequenceDiagram
   B-->>S: HISTORY_COMPLETE
 ```
 
-A damaged chunk is asked for again, and one that stays damaged for days is stored as far as it can be read and passed over; a failed commit stops the sync with the error. The limits, the lost-acknowledgement case and lock detection are in [BLE_PROTOCOL.md](BLE_PROTOCOL.md#history-sync).
+Start and end markers can be lost or repeated, so each connection keeps its own list of the records that arrived (`historyLedger.ts`), and that list decides. A damaged chunk is asked for again. One that fails in at least four syncs on at least three calendar dates is stored as far as it can be read and passed over. A failed commit stops the sync with the error. The rule, its known limits and lock detection are in [BLE_PROTOCOL.md](BLE_PROTOCOL.md#history-sync).
 
 ## Storage and encryption
 
@@ -147,4 +147,4 @@ Treat background sync as best effort. On a real iPhone it is still being tested;
 
 `packages/sim` holds `SimBand`, a `Transport` that answers like a band: it speaks the same frames, keeps a ring of history pages, and produces synthetic physiology from a seed. It can also be locked, refuse bonding, run its clock wrong, drop an acknowledgement, corrupt notifications or disconnect mid-transfer.
 
-It is what the tests, the app's demo mode and `npm run openhoop -- sim` run on. It is a model built from the same understanding as the code, so it cannot show that a real band behaves this way.
+It is what the tests, the app's demo mode and `npm run openhoop -- sim` run on. `@openhoop/sim/testing` (`packages/sim/src/testing`) adds replay and fuzz tools: seeded scenarios, a transport that damages, loses, repeats and delays frames, and recorded tapes, all run through the real reassembly, decoder, sync and store on a clock that never waits. `packages/sim/README.md` says what they check and which losses they leave out. It is a model built from the same understanding as the code, so it cannot show that a real band behaves this way.
