@@ -37,7 +37,7 @@ The app from its first day to its year story. Screens from the demo band, with i
 
 - **You can see where a number comes from.** Every score explains itself, with the method and the studies behind it. Two ways to calculate something? Compare them on your own nights and pick one.
 - **It says "I don't know".** When a night has too little data, you get the reason instead of a guess.
-- **It was checked against a sleep lab.** On 31 public lab nights the sleep stages agreed 73 % of the time, and the page also says [where they fall short](docs/metrics/sleep-stages.md). Those people wore another watch, not this band.
+- **It was checked against a sleep lab.** On 31 public lab nights the sleep stages agreed 74 % of the time, and the page also says [where they fall short](docs/metrics/sleep-stages.md). Those people wore another watch, not this band.
 - **You can hide the scores.** Stealth mode keeps recording while you find out how you feel first.
 - **Your data is really yours.** Encrypted on the phone, and you can take all of it out, down to your sleep stage for every 30 seconds.
 

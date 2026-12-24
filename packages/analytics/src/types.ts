@@ -54,7 +54,7 @@ export const ALGO = {
   workouts: 'workouts.bouts@4',
   energy: 'energy.keytel-mifflin@2',
   stress: 'stress.hr-hrv-z5m@2',
-  stages: 'stages.nn-hmm30s@2',
+  stages: 'stages.nn-ctx-hmm30s@3',
   strengthMotion: 'strength.motion@5',
   ecgMovement: 'ecg.movement-p75@1',
   hrvTrend: 'hrv.trend7d@1',
@@ -82,7 +82,7 @@ export const CANDIDATE_ALGO = {
   sleepScore: 'sleep.score@2',
   maxHr: 'hrmax.observed60s@1',
   load: 'load.sigmoid@1',
-  stages: 'stages.nn-ctx-hmm30s@3',
+  stagesV2: 'stages.nn-hmm30s@2',
 } as const;
 
 export type AlgoId = (typeof ALGO)[keyof typeof ALGO];

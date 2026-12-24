@@ -2,11 +2,14 @@ import { sortedUnique } from './series';
 import { STAGE_EPOCH_S, epochSeries, hasSignal, stageFeatures } from './stageFeatures';
 import type { EpochSeries, StageFeatures } from './stageFeatures';
 import { STAGE_MODEL } from './stagesModel';
-import { ALGO, fail, succeed } from './types';
+import { CANDIDATE_ALGO, fail, succeed } from './types';
 import type { Outcome, Sample } from './types';
 
 /**
- * Sleep stages, OpenHoop's own method (parity C). Not the vendor's stages and not a polysomnogram.
+ * Sleep stages version 2, OpenHoop's own method (parity C). Finished nights use version 3 (stagesV3.ts) unless this one is chosen; a
+ * night in progress always uses the live network here.
+ *
+ * Not the vendor's stages and not a polysomnogram.
  *
  * Thirty-second epochs from three signals the band delivers: heart rate, wrist motion and beat intervals. Every feature is
  * expressed against the night itself: heart rate against its median of the hour on either side, its variability and the motion
@@ -22,7 +25,7 @@ import type { Outcome, Sample } from './types';
  *
  * Fitted with packages/analytics/test/train_stages.py on three open datasets: sleep-accel (Walch 2019, watch heart rate and wrist
  * acceleration), BOAS (López-Larraz 2024, finger pulse and head motion; only wake / NREM / REM of its labels) and HMC (Alvarez-Estevez
- * 2021, ECG, no motion). Only the coefficients ship here. No dataset has wrist motion and beat intervals with lab stages at once.
+ * 2021, ECG, no motion). Only the coefficients ship here. None of the three has wrist motion and beat intervals at once.
  */
 
 export type SleepStage = (typeof STAGE_MODEL.classes)[number];
@@ -432,7 +435,7 @@ export function stageNight(samples: readonly Sample[], spans: readonly StageSpan
 }
 
 const STANDARD_NIGHT: NightStager = {
-  algo: ALGO.stages,
+  algo: CANDIDATE_ALGO.stagesV2,
   wakeShare: STAGE_MODEL.wakeShare,
   posterior: (rows, series, onset) => {
     const features = stageFeatures(rows, series, onset, STAGE_MODEL.night.features, false);
@@ -451,10 +454,10 @@ export function classifyStages(samples: readonly Sample[], spans: readonly Stage
  */
 export function classifyRecentStages(samples: readonly Sample[], onset: number, now: number, count = 10): Outcome<RecentStageEpoch[]> {
   const epochs = Math.floor((now - onset) / STAGE_EPOCH_S);
-  if (epochs <= 0) return fail('no-sleep', ALGO.stages);
+  if (epochs <= 0) return fail('no-sleep', CANDIDATE_ALGO.stagesV2);
   const rows = sortedUnique(samples);
   const series = epochSeries(rows, onset, epochs);
-  if (!hasSignal(series)) return fail('missing-signal', ALGO.stages);
+  if (!hasSignal(series)) return fail('missing-signal', CANDIDATE_ALGO.stagesV2);
   const features = stageFeatures(rows, series, onset, STAGE_MODEL.live.features, true);
   const alpha = forward(emissions(STAGE_MODEL.live, features));
   const out: RecentStageEpoch[] = [];
@@ -467,8 +470,8 @@ export function classifyRecentStages(samples: readonly Sample[], onset: number, 
       probabilities: [a[0] ?? 0, a[1] ?? 0, a[2] ?? 0, a[3] ?? 0],
     });
   }
-  if (out.length === 0) return fail('low-coverage', ALGO.stages);
-  return succeed(out, out.length / Math.min(count, epochs), ALGO.stages);
+  if (out.length === 0) return fail('low-coverage', CANDIDATE_ALGO.stagesV2);
+  return succeed(out, out.length / Math.min(count, epochs), CANDIDATE_ALGO.stagesV2);
 }
 
 export const STAGE_VALIDATION = STAGE_MODEL.validation;

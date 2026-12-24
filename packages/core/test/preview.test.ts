@@ -195,7 +195,7 @@ describe('calculation preview', () => {
     expect(slot('respiratory', CANDIDATE_ALGO.respiratory)).toEqual({ kind: 'any-night' });
     expect(slot('skinTemp', CANDIDATE_ALGO.skinTemp)).toEqual({ kind: 'any-night' });
     expect(slot('sleepScore', CANDIDATE_ALGO.sleepScore)).toEqual({ kind: 'any-night' });
-    expect(slot('stages', CANDIDATE_ALGO.stages)).toEqual({ kind: 'any-night' });
+    expect(slot('stages', CANDIDATE_ALGO.stagesV2)).toEqual({ kind: 'any-night' });
     expect(slot('hrv', 'unknown@1')).toEqual({ kind: 'any-night' });
   });
 

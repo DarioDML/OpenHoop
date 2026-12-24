@@ -78,9 +78,20 @@ Standard PhysioNet citation: Goldberger A, Amaral L, Glass L, Hausdorff J, Ivano
 Related paper: Song T-A, Zhang Y, Zhou Z, Hou L, Malekzadeh M, Behzad A, Dutta J. "AI-driven sleep staging using instantaneous heart rate and accelerometry: Insights from an Apple Watch study". IEEE Transactions on Biomedical Engineering, 2025. https://doi.org/10.1109/TBME.2025.3612158
 Licence: Open Data Commons Attribution License v1.0 (ODC-By), https://opendatacommons.org/licenses/by/1-0/
 
+The dataset itself is not in this repository. Derived from it:
+
+- The coefficients of version 3 of the sleep stages in `packages/analytics/src/stagesModelV3.ts`, fitted by `packages/analytics/test/train_stages_v3.py`.
+- The home-night checks of both sleep stage models in `docs/metrics/sleep-stages.md`.
+
+## Aalborg University Wearable Sleep Study (AAUWSS)
+
+Source: Djanian S, Nielsen TD, Nielsen SH, Bruun A. "Aalborg University Wearable Sleep Study (AAUWSS)" (version 1.1). Zenodo, 2025. https://doi.org/10.5281/zenodo.16919071
+Related paper: Djanian S, Nielsen TD, Nielsen SH, Bruun A. "Towards real-time sleep stage classification: A deep learning approach leveraging PPG and ECG". Physiological Measurement, 2026. https://doi.org/10.1088/1361-6579/ae5458
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
 The dataset itself is not in this repository, and nothing shipped is fitted on it. Derived from it:
 
-- The home-night check of the sleep stage model in `docs/metrics/sleep-stages.md`, printed by `packages/analytics/test/train_stages.py --home`.
+- The check of both sleep stage models on lab nights they had not seen, in `docs/metrics/sleep-stages.md`.
 
 ## RecoFit: Exercise Recognition from Wearable Sensors
 

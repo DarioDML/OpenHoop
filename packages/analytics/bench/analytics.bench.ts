@@ -1,5 +1,5 @@
 import { test } from 'vitest';
-import { activityMetrics, classifyRecentStages, classifyStages, nightlyHrv, nightlyHrvV2, projectDayLoad, respiratoryRate, sortedUnique } from '../src';
+import { activityMetrics, classifyRecentStages, classifyStages, classifyStagesV3, nightlyHrv, nightlyHrvV2, projectDayLoad, respiratoryRate, sortedUnique } from '../src';
 import type { HrPoint, Interval, Sample } from '../src';
 import { beatSamples, nightOf, sample } from '../test/helpers';
 
@@ -61,6 +61,9 @@ test('stages', async ({ bench }) => {
   await bench.compare(
     bench('classifyStages, 8 h night with beats', () => {
       classifyStages(stageSamples, [{ onset: 0, offset: NIGHT_S - 1 }]);
+    }),
+    bench('classifyStagesV3, 8 h night with beats', () => {
+      classifyStagesV3(stageSamples, [{ onset: 0, offset: NIGHT_S - 1 }]);
     }),
     bench('classifyRecentStages, 8 h night with beats', () => {
       classifyRecentStages(stageSamples, 0, NIGHT_S, 4);

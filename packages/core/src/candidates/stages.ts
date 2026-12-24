@@ -18,8 +18,8 @@ export function restorativeShare(outcome: Outcome<StagedNight>): ShadowNumber {
 
 export const STAGES_SLOT: StagesSlot = {
   metric: 'stages',
-  current: { algo: ALGO.stages, run: ({ samples, spans }) => classifyStages(samples, spans) },
-  candidates: [{ algo: CANDIDATE_ALGO.stages, run: ({ samples, spans }) => classifyStagesV3(samples, spans) }],
+  current: { algo: ALGO.stages, run: ({ samples, spans }) => classifyStagesV3(samples, spans) },
+  candidates: [{ algo: CANDIDATE_ALGO.stagesV2, run: ({ samples, spans }) => classifyStages(samples, spans) }],
   probes: [],
   fitted: [],
   valueOf: restorativeShare,

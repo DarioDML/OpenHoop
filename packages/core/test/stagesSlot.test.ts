@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { ALGO, CANDIDATE_ALGO, fail, succeed } from '@openhoop/analytics';
 import type { StagedNight } from '@openhoop/analytics';
-import { SLOTS, STAGES_SLOT, alternativesOf, restorativeShare } from '../src/index';
+import { SLOTS, STAGES_SLOT, activeVersions, alternativesOf, parseAlgoChoices, restorativeShare } from '../src/index';
 
 function night(light: number, deep: number, rem: number): StagedNight {
   return { epochs: [], totals: { wake: 30, light, deep, rem } };
 }
 
 describe('the sleep stages choice', () => {
-  it('keeps the standard model and offers the wider look as its one alternative', () => {
+  it('uses the wider look and offers the earlier model as its one alternative', () => {
     expect(SLOTS.stages).toBe(STAGES_SLOT);
-    expect(STAGES_SLOT.current.algo).toBe(ALGO.stages);
-    expect(alternativesOf(SLOTS, 'stages')).toEqual([CANDIDATE_ALGO.stages]);
+    expect(STAGES_SLOT.current.algo).toBe('stages.nn-ctx-hmm30s@3');
+    expect(alternativesOf(SLOTS, 'stages')).toEqual([CANDIDATE_ALGO.stagesV2]);
+  });
+
+  it('keeps the wider look for someone who had chosen it before it became the standard', () => {
+    const choices = parseAlgoChoices('{"stages":"stages.nn-ctx-hmm30s@3"}');
+    expect(choices).toEqual({});
+    expect(activeVersions(SLOTS, choices).stages.algo).toBe('stages.nn-ctx-hmm30s@3');
+    expect(activeVersions(SLOTS, parseAlgoChoices('{"stages":"stages.nn-hmm30s@2"}')).stages.algo).toBe('stages.nn-hmm30s@2');
   });
 
   it('compares models by the deep and REM share of sleep', () => {
