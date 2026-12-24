@@ -557,6 +557,26 @@ describe('syncHistory', () => {
     expect((await store.samplesBetween(deviceId, T0, T0 + 100)).map((s) => s.t)).toEqual([T0, T0 + 1, T0 + 2, T0 + 3]);
   });
 
+  it('keeps a band event that arrives while the link settles before a re-request', async () => {
+    const { stream } = damagedChunk();
+    let requests = 0;
+    const { session, clock } = await band({
+      chunks: [biometricChunk(0, { firstT: T0, count: 4 })],
+      complete: historyComplete(T0 + 60),
+      onCommand: (out, emit) => {
+        if (out.command === 20) clock.schedule(500, () => emit(GATT.eventsFromStrap, encodeEvent({ event: 9, unixS: T0 + 70 })));
+        if (out.command !== 22) return false;
+        requests += 1;
+        if (requests > 1) return false;
+        for (const frame of stream) emit(GATT.dataFromStrap, frame);
+        return true;
+      },
+    });
+    const result = await syncHistory(session, store, { deviceId });
+    expect(result).toMatchObject({ chunks: 1, samples: 4, stoppedBy: 'complete' });
+    expect((await store.eventsOf(deviceId, [9])).map((e) => e.t)).toEqual([T0 + 70]);
+  });
+
   it('ignores the tail of an earlier transfer, re-requests, and ends like a clean run', async () => {
     const chunks = [0, 1, 2].map((n) => biometricChunk(n, { firstT: T0 + n * 100, count: 10 }));
     const strayTail = (chunks[0] ?? []).slice(5);

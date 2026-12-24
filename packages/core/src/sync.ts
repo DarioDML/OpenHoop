@@ -211,7 +211,11 @@ function addFrame(tally: ChunkTally, deviceId: number, ownerFloor: number | null
   addFrameKind(tally, deviceId, ownerFloor, packet, raw);
   if (tally.chunk.frames.length === before) return;
   if (!isChunkMarker(packet)) tally.content += 1;
-  if (packet.kind === 'event' || packet.kind === 'console') tally.spontaneous.push({ packet, raw });
+  if (mayBeSpontaneous(packet)) tally.spontaneous.push({ packet, raw });
+}
+
+function mayBeSpontaneous(packet: Packet): boolean {
+  return packet.kind === 'event' || packet.kind === 'console';
 }
 
 function carryOver(damaged: ChunkTally, deviceId: number, ownerFloor: number | null): ChunkTally {
@@ -390,6 +394,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       },
     );
   };
+  let tally = emptyTally();
   const drainUntilQuiet = async (): Promise<'quiet' | 'disconnect' | 'abort'> => {
     const until = session.clock.now() + LINK_QUIET_MAX_MS;
     for (;;) {
@@ -398,6 +403,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       const event = await queue.next(Math.min(LINK_QUIET_MS, left));
       if (event.type === 'disconnect' || event.type === 'abort') return event.type;
       if (event.type === 'idle') return 'quiet';
+      if (event.type === 'frame' && mayBeSpontaneous(event.packet)) addFrame(tally, deviceId, ownerFloor, event.packet, event.raw);
     }
   };
 
@@ -413,7 +419,6 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     let sawHistory = false;
     let loneEnds = 0;
     let reacknowledged = false;
-    let tally = emptyTally();
 
     const restart = async (): Promise<SyncStop | null> => {
       await abortTransfer();
@@ -526,7 +531,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
             progress();
           }
           return finish('complete');
-        } else if (packet.kind === 'event' || packet.kind === 'console') {
+        } else if (mayBeSpontaneous(packet)) {
           addFrame(tally, deviceId, ownerFloor, packet, raw);
         }
         continue;
