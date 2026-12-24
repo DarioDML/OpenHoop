@@ -42,7 +42,7 @@
    1792702140,
    1792788360
   ],
-  "tzOffsetS": 3600,
+  "tzOffsetS": 7200,
   "flags": [],
   "periods": [
    [
@@ -70,7 +70,7 @@
   "loadMinutes": 1437,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "ecb49a31",
+  "record": "4d9c5161",
   "stages": "2d92e7b7"
  },
  {
@@ -79,7 +79,7 @@
    1792788360,
    1792875720
   ],
-  "tzOffsetS": 3600,
+  "tzOffsetS": 7200,
   "flags": [],
   "periods": [
    [
@@ -107,7 +107,7 @@
   "loadMinutes": 1456,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "71446026",
+  "record": "926f003e",
   "stages": "1f974783"
  },
  {
@@ -128,8 +128,8 @@
   ],
   "need": 28616.25,
   "debt": 0,
-  "consistency": 92.3263888889,
-  "sleepScore": 93.5235457458,
+  "consistency": 96.9791666667,
+  "sleepScore": 94.621042968,
   "bank": "needs-history",
   "hrv": 50.457636458,
   "hrvBeatsRejected": 0.000155345838673,
@@ -144,7 +144,7 @@
   "loadMinutes": 1507,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "3fce9fdb",
+  "record": "72244358",
   "stages": "bd242d76"
  },
  {
@@ -165,8 +165,8 @@
   ],
   "need": 27834,
   "debt": 147,
-  "consistency": 80.9722222222,
-  "sleepScore": 90.2241857495,
+  "consistency": 93.9930555556,
+  "sleepScore": 93.2955399161,
   "bank": "needs-history",
   "hrv": 50.584430563,
   "hrvBeatsRejected": 0.000167518217606,
@@ -181,7 +181,7 @@
   "loadMinutes": 1419,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "0803ac9f",
+  "record": "d21209a3",
   "stages": "57205e11"
  },
  {
@@ -204,8 +204,8 @@
   ],
   "need": 27981,
   "debt": 880.5,
-  "consistency": 84.1666666667,
-  "sleepScore": 90.1584662945,
+  "consistency": 93.9236111111,
+  "sleepScore": 92.45993435,
   "bank": "needs-history",
   "hrv": 50.5309263459,
   "hrvBeatsRejected": 0.000175955659174,
@@ -220,7 +220,7 @@
   "loadMinutes": 1037,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "24f44051",
+  "record": "59dc88d5",
   "stages": "cdf00645"
  }
 ]

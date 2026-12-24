@@ -2,11 +2,12 @@ import { sortedUnique } from '@openhoop/analytics';
 import type { Interval, Sample } from '@openhoop/analytics';
 import { plausibleDay } from '../plausibility';
 import type { DayRecord, SleepEdit } from '../store/types';
-import { localDayIndex } from './calendar';
+import { tzOffsetsBetween } from '../tzTimeline';
+import { DAY_S, dayNumber, localDayIndex } from './calendar';
 import { engineContext, newestTime } from './context';
-import type { EngineSettings } from './context';
+import type { EngineContext, EngineSettings } from './context';
 import { computeDay, dayWindow } from './day';
-import type { ComputedDay } from './day';
+import type { ComputedDay, DayWindow } from './day';
 import type { WearChange } from './wear';
 
 export interface ComputeDaysInput extends EngineSettings {
@@ -18,6 +19,17 @@ export interface ComputeDaysInput extends EngineSettings {
   edits?: readonly SleepEdit[];
   wear?: readonly WearChange[];
   activities?: readonly Interval[];
+}
+
+/** The dates a reading at this time can belong to, wherever the wearer was around it. */
+export function datesAround(ctx: EngineContext, unixS: number): { first: number; last: number } {
+  const offsets = tzOffsetsBetween(ctx.zones, unixS - DAY_S, unixS + DAY_S);
+  return { first: localDayIndex(unixS, Math.min(...offsets)) - 1, last: localDayIndex(unixS, Math.max(...offsets)) + 1 };
+}
+
+/** The first day to calculate again: the first affected one, or an earlier stored day that reaches into it. */
+export function firstToCompute(affected: DayWindow, before: readonly DayRecord[]): number {
+  return before.filter((d) => d.end > affected.start).reduce((first, d) => Math.min(first, dayNumber(d.day)), affected.index);
 }
 
 /** Every day of a set of readings, in date order: the calculation of `recomputeDays` without a store. */
@@ -38,13 +50,17 @@ export function computeDays(input: ComputeDaysInput): ComputedDay[] {
   ctx.blocks.fill(samples);
 
   const from = Math.max(input.from ?? first.t, first.t);
+  let index = datesAround(ctx, from).first;
+  let affected = dayWindow(ctx, index);
+  while (affected.start <= ctx.last && (affected.end <= affected.start || affected.end <= from)) affected = dayWindow(ctx, ++index);
+  const before = (input.history ?? []).filter((d) => dayNumber(d.day) < index);
+  index = firstToCompute(affected, before);
+  const history = before.filter((d) => dayNumber(d.day) < index).map(plausibleDay);
   const out: ComputedDay[] = [];
-  let history: DayRecord[] | null = null;
-  for (let index = localDayIndex(from, ctx.tz) - 1; ; index++) {
+  for (; ; index++) {
     const window = dayWindow(ctx, index);
     if (window.start > ctx.last) return out;
-    if (window.end <= window.start || window.end <= from) continue;
-    history ??= (input.history ?? []).filter((d) => d.day < window.key).map(plausibleDay);
+    if (window.end <= window.start) continue;
     const day = computeDay(ctx, window, history);
     if (day === null) continue;
     out.push(day);

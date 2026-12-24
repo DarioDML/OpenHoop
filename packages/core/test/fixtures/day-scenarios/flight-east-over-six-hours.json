@@ -5,7 +5,7 @@
    1770695580,
    1770783000
   ],
-  "tzOffsetS": 3600,
+  "tzOffsetS": -18000,
   "flags": [],
   "periods": [
    [
@@ -33,7 +33,7 @@
   "loadMinutes": 1457,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "18ce8cc2",
+  "record": "68dba155",
   "stages": "8ecf7c3f"
  },
  {
@@ -42,7 +42,7 @@
    1770783000,
    1770868560
   ],
-  "tzOffsetS": 3600,
+  "tzOffsetS": -18000,
   "flags": [],
   "periods": [
    [
@@ -70,7 +70,7 @@
   "loadMinutes": 1426,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "891758d4",
+  "record": "77dd5303",
   "stages": "2e448695"
  },
  {
@@ -79,7 +79,7 @@
    1770868560,
    1770933060
   ],
-  "tzOffsetS": 3600,
+  "tzOffsetS": -18000,
   "flags": [
    "partial-day"
   ],
@@ -109,7 +109,7 @@
   "loadMinutes": 1075,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "849949c8",
+  "record": "117e6d77",
   "stages": "1f7d641a"
  },
  {
@@ -130,8 +130,8 @@
   ],
   "need": 28361.25,
   "debt": 830.625,
-  "consistency": 22.4305555556,
-  "sleepScore": 75.6712173003,
+  "consistency": 95.2083333333,
+  "sleepScore": 92.8380395225,
   "bank": "needs-history",
   "hrv": 50.5732390663,
   "hrvBeatsRejected": 0.000172801105927,
@@ -146,7 +146,7 @@
   "loadMinutes": 1463,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "40de08f6",
+  "record": "59ada334",
   "stages": "4742a937"
  },
  {
@@ -167,8 +167,8 @@
   ],
   "need": 28664.625,
   "debt": 412.312,
-  "consistency": 0,
-  "sleepScore": 70.8590299035,
+  "consistency": 93.2638888889,
+  "sleepScore": 92.8581160146,
   "bank": "needs-history",
   "hrv": 50.5617478682,
   "hrvBeatsRejected": 0.000165727543918,
@@ -183,7 +183,7 @@
   "loadMinutes": 1416,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "c9e10ba3",
+  "record": "9e2a939d",
   "stages": "cb023d1d"
  },
  {
@@ -206,8 +206,8 @@
   ],
   "need": 28246.312,
   "debt": 383.156,
-  "consistency": 25.6597222222,
-  "sleepScore": 76.9363262367,
+  "consistency": 94.2708333333,
+  "sleepScore": 93.1203151256,
   "bank": "needs-history",
   "hrv": 50.7354787411,
   "hrvBeatsRejected": 0.000167883824393,
@@ -222,7 +222,7 @@
   "loadMinutes": 1058,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "e21e6949",
+  "record": "a02db43d",
   "stages": "6ae9bd63"
  }
 ]

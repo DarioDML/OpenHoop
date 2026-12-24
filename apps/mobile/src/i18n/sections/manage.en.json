@@ -565,7 +565,7 @@
   "privacy.retentionConfirmBody": "Raw records older than {days} days are removed now and after every sync. They cannot be decoded again later or donated. Readings and scores stay.",
   "privacy.retentionConfirm": "Remove",
   "privacy.export.csv": "CSV",
-  "privacy.export.csvBody": "Per-second vitals and daily scores, one file per table",
+  "privacy.export.csvBody": "Per-second vitals, one file per month, and daily scores, one file per table",
   "privacy.export.json": "JSON",
   "privacy.export.jsonBody": "Every table as JSON, workouts with heart rate and GPS included",
   "privacy.export.database": "Full database",

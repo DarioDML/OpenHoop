@@ -1,6 +1,6 @@
 import type { Profile } from '@openhoop/analytics';
 import { ALGO } from '@openhoop/analytics';
-import type { DayRecord, Derived, SampleRow, WearChange } from '../src/index';
+import type { DayRecord, Derived, SampleRow, TzTimeline, WearChange } from '../src/index';
 import { blankDay, dayKeyAt } from './dayFactory';
 import { awakeSamples, lcg, nightSamples } from './sampleFactory';
 
@@ -13,6 +13,8 @@ const NEW_YORK_S = -5 * HOUR_S;
 export interface Stretch {
   /** The offset the wearer's phone had, and with it the one the app recomputed with. */
   tzOffsetS: number;
+  /** What the app had noted about the wearer's zones by then; without it, `tzOffsetS` counts for every day. */
+  zones?: TzTimeline;
   rows: SampleRow[];
 }
 
@@ -136,11 +138,13 @@ function clockChange(deviceId: number, firstUtcMidnight: number, from: number, t
     wake: n.wake - (i < before ? from : to),
   }));
   const changed = nights[before]?.bed ?? 0;
+  const start = { from: nights[0]?.bed ?? 0, offsetS: from };
+  const change = { from: during ? firstUtcMidnight + before * DAY_S + HOUR_S : (nights[before - 1]?.wake ?? 0) + 8 * HOUR_S, offsetS: to };
   const rows = timeline(deviceId, nights, (nights[nights.length - 1]?.wake ?? 0) + 10 * HOUR_S);
   return {
     stretches: [
-      { tzOffsetS: from, rows: rows.filter((r) => r.t < changed) },
-      { tzOffsetS: to, rows: rows.filter((r) => r.t >= changed) },
+      { tzOffsetS: from, zones: [start], rows: rows.filter((r) => r.t < changed) },
+      { tzOffsetS: to, zones: [start, change], rows: rows.filter((r) => r.t >= changed) },
     ],
   };
 }
@@ -171,7 +175,9 @@ function threeDays(deviceId: number, naps: readonly { at: number; seconds: numbe
 
 function afterHistory(deviceId: number, days: number, seed: number): ScenarioData {
   const nights = localNights(utcMidnightAt(LATE), 1, CET_S, 51).map((n) => ({ ...n, workoutHr: 152 }));
-  return { stretches: [{ tzOffsetS: CET_S, rows: timeline(deviceId, nights, wakeOf(nights) + 15 * HOUR_S) }], history: syntheticHistory(deviceId, LATE, days, seed) };
+  const history = syntheticHistory(deviceId, LATE, days, seed);
+  const bed = nights[0]?.bed ?? 0;
+  return { stretches: [{ tzOffsetS: CET_S, rows: timeline(deviceId, nights, wakeOf(nights) + 15 * HOUR_S) }], history: history.map((d) => ({ ...d, end: Math.min(d.end, bed) })) };
 }
 
 function withGap(deviceId: number): SampleRow[] {

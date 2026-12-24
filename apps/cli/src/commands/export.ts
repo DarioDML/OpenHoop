@@ -1,7 +1,7 @@
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
-import { consoleLinesCsv, exportCsv } from '@openhoop/core';
-import type { ExportTable } from '@openhoop/core';
+import { consoleLinesCsv, exportCsvParts, exportFiles } from '@openhoop/core';
+import type { ExportTable, SampleMonth, Store } from '@openhoop/core';
 import { CliError, UsageError } from '../args';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
@@ -47,6 +47,27 @@ async function exportDays(ctx: Context, dir: string): Promise<CommandResult> {
   return { json: { dir, files: [{ file, bytes }] } };
 }
 
+async function writeCsv(store: Store, table: ExportTable, month: SampleMonth | null, file: string): Promise<number> {
+  const handle = await open(file, 'w');
+  let bytes = 0;
+  try {
+    await exportCsvParts(
+      store,
+      table,
+      async (text) => {
+        await handle.writeFile(text, 'utf8');
+        bytes += Buffer.byteLength(text);
+      },
+      undefined,
+      undefined,
+      month,
+    );
+  } finally {
+    await handle.close();
+  }
+  return bytes;
+}
+
 async function run(ctx: Context): Promise<CommandResult> {
   const dir = resolveExportDir(ctx.args.string('dir'));
   if (ctx.dbPath === ':memory:') throw new CliError('there is nothing to export from an in-memory database');
@@ -60,10 +81,11 @@ async function run(ctx: Context): Promise<CommandResult> {
   await store.driver.run('VACUUM INTO ?', [target]);
   const files: { file: string; bytes: number }[] = [{ file: target, bytes: (await stat(target)).size }];
   for (const table of TABLES) {
-    const csv = await exportCsv(store, table);
-    const file = join(dir, `${table}.csv`);
-    await writeFile(file, csv, 'utf8');
-    files.push({ file, bytes: Buffer.byteLength(csv) });
+    await rm(join(dir, `${table}.csv`), { force: true });
+    for (const { name, month } of await exportFiles(store, table)) {
+      const file = join(dir, `${name}.csv`);
+      files.push({ file, bytes: await writeCsv(store, table, month, file) });
+    }
   }
   const linesCsv = await consoleLinesCsv(store);
   const linesFile = join(dir, 'console_lines.csv');
@@ -76,7 +98,7 @@ async function run(ctx: Context): Promise<CommandResult> {
 
 export const exportCommand: Command = {
   name: 'export',
-  summary: 'Write the database and one CSV file per table; with --days only your days',
+  summary: 'Write the database and CSV files, the per-second samples per month; with --days only your days',
   usage: ['export --dir <path>', 'export --days --dir <path>'],
   options: { dir: { type: 'string' }, days: { type: 'boolean' } },
   bluetooth: false,

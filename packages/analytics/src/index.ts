@@ -52,7 +52,7 @@ export {
   sleepScoreRaw,
   strainNeedMs,
 } from './sleepNeed';
-export type { SleepBankBreakdown, SleepBankNight, SleepConsistencyBreakdown, SleepNeedBreakdown, SleepScoreBreakdown, SleepScoreParts } from './sleepNeed';
+export type { ConsistencyNight, SleepBankBreakdown, SleepBankNight, SleepConsistencyBreakdown, SleepNeedBreakdown, SleepScoreBreakdown, SleepScoreParts } from './sleepNeed';
 export {
   SRI_MAX_PAIRS,
   SRI_MIN_PAIRS,

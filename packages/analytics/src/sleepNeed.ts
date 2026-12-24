@@ -148,16 +148,24 @@ function meanAbsoluteDeviation(clock: number[]): number {
   return unwrapped.reduce((a, b) => a + Math.abs(b - mean), 0) / unwrapped.length;
 }
 
+export interface ConsistencyNight {
+  onset: number;
+  offset: number;
+  onsetTzS: number;
+  offsetTzS: number;
+}
+
 export interface SleepConsistencyBreakdown {
   outcome: Outcome<number>;
-  nights: readonly { onset: number; offset: number }[];
+  nights: readonly ConsistencyNight[];
   neededNights: number;
   /** Mean absolute deviation of the clock times, in minutes; null with too few nights. */
   onsetDeviationMin: number | null;
   offsetDeviationMin: number | null;
 }
 
-export function explainSleepConsistency(nights: readonly { onset: number; offset: number }[], tzOffsetS: number): SleepConsistencyBreakdown {
+/** Compares local clock times, so a trip or a clock change does not count as irregular. */
+export function explainSleepConsistency(nights: readonly ConsistencyNight[]): SleepConsistencyBreakdown {
   const recent = nights
     .filter((n) => Number.isFinite(n.onset) && Number.isFinite(n.offset))
     .sort((a, b) => a.onset - b.onset)
@@ -166,15 +174,15 @@ export function explainSleepConsistency(nights: readonly { onset: number; offset
   if (recent.length < CONSISTENCY_MIN_NIGHTS) {
     return { ...base, outcome: fail('needs-history', ALGO.sleepConsistency), onsetDeviationMin: null, offsetDeviationMin: null };
   }
-  const onsetDeviationMin = meanAbsoluteDeviation(recent.map((n) => clockMinutes(n.onset, tzOffsetS)));
-  const offsetDeviationMin = meanAbsoluteDeviation(recent.map((n) => clockMinutes(n.offset, tzOffsetS)));
+  const onsetDeviationMin = meanAbsoluteDeviation(recent.map((n) => clockMinutes(n.onset, n.onsetTzS)));
+  const offsetDeviationMin = meanAbsoluteDeviation(recent.map((n) => clockMinutes(n.offset, n.offsetTzS)));
   const mad = (onsetDeviationMin + offsetDeviationMin) / 2;
   const score = Math.min(100, Math.max(0, 100 - mad / CONSISTENCY_MINUTES_PER_POINT));
   return { ...base, outcome: succeed(score, recent.length / CONSISTENCY_NIGHTS, ALGO.sleepConsistency), onsetDeviationMin, offsetDeviationMin };
 }
 
-export function sleepConsistency(nights: { onset: number; offset: number }[], tzOffsetS: number): Outcome<number> {
-  return explainSleepConsistency(nights, tzOffsetS).outcome;
+export function sleepConsistency(nights: readonly ConsistencyNight[]): Outcome<number> {
+  return explainSleepConsistency(nights).outcome;
 }
 
 export const SLEEP_EFFICIENCY_GOOD = 85;

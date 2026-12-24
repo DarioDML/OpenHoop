@@ -1,3 +1,5 @@
+import { timeOfDay } from '../tzTimeline';
+
 export const DAY_S = 86_400;
 const DAY_MS = 86_400_000;
 
@@ -24,14 +26,6 @@ export function formatDayIndex(index: number): string {
 
 export function localDayIndex(unixS: number, tzOffsetS: number): number {
   return Math.floor((unixS + tzOffsetS) / DAY_S);
-}
-
-export function localMidnight(index: number, tzOffsetS: number): number {
-  return index * DAY_S - tzOffsetS;
-}
-
-export function timeOfDay(unixS: number, tzOffsetS: number): number {
-  return (((unixS + tzOffsetS) % DAY_S) + DAY_S) % DAY_S;
 }
 
 export function minuteOfDay(unixS: number, tzOffsetS: number): number {

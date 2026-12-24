@@ -13,11 +13,13 @@ import { daySummary } from '../day/summary';
 import { measuredNight } from '../sleepEdits';
 import type { MergedSleepPeriod } from '../sleepEdits';
 import type { DayRecord, Derived, SleepPeriodRecord, SleepStagesSummary, StageEpochRow } from '../store/types';
+import { nightOffsetS, tzOffsetAt } from '../tzTimeline';
+import type { TzTimeline } from '../tzTimeline';
 import type { Span } from './blocks';
 import type { DayBreakdown } from './breakdown';
-import { formatDayIndex, localMidnight } from './calendar';
+import { DAY_S, formatDayIndex } from './calendar';
 import type { EngineContext, MainNight } from './context';
-import { mainNightOf, mergedPeriods, nightsOf, pickMainNight } from './nights';
+import { dayStart, mainNightOf, mergedPeriods, nightsOf, pickMainNight } from './nights';
 import { emptyWornSeconds, wornSeconds } from './wear';
 
 const WEAR_ALGO = 'wear.time@1';
@@ -36,13 +38,14 @@ export interface ComputedDay {
   breakdown: DayBreakdown;
 }
 
-function boundary(ctx: EngineContext, index: number): number {
-  return mainNightOf(ctx, index)?.onset ?? localMidnight(index, ctx.tz);
+function noonOffsetS(zones: TzTimeline, index: number): number {
+  const noon = index * DAY_S + DAY_S / 2;
+  return tzOffsetAt(zones, noon - tzOffsetAt(zones, noon));
 }
 
 /** A day runs from falling asleep to falling asleep the next night, or from midnight where a night is missing. */
 export function dayWindow(ctx: EngineContext, index: number): DayWindow {
-  return { index, key: formatDayIndex(index), start: boundary(ctx, index), end: Math.min(boundary(ctx, index + 1), ctx.last + 1) };
+  return { index, key: formatDayIndex(index), start: dayStart(ctx, index), end: Math.min(dayStart(ctx, index + 1), ctx.last + 1) };
 }
 
 /** The readings `computeDay` uses for a day: its own window and the hour before it, for the time in bed. */
@@ -94,7 +97,7 @@ const NO_EXTRAS: DayExtras = { existing: null, shadow: null };
  * Null when the window has no readings.
  */
 export function computeDay(ctx: EngineContext, window: DayWindow, history: readonly DayRecord[], { existing, shadow }: DayExtras = NO_EXTRAS): ComputedDay | null {
-  const { tz } = ctx;
+  const { zones } = ctx;
   const { index, key, start, end } = window;
   const { samples, chunkIds } = ctx.blocks.read({ from: start, to: end });
   if (samples.length === 0) return null;
@@ -102,7 +105,8 @@ export function computeDay(ctx: EngineContext, window: DayWindow, history: reado
   const scanned = mainNightOf(ctx, index);
   const { samples: before } = ctx.blocks.read({ from: start - BED_LEAD_IN_MAX_S, to: start }, false);
   const periods = mergedPeriods(ctx, samples, { from: start, to: end }, before).filter((p) => p.onset >= start && p.onset < end);
-  const main = scanned === null ? null : pickMainNight(nightsOf(periods), index, tz);
+  const main = scanned === null ? null : pickMainNight(nightsOf(periods), index, zones);
+  const tz = main === null ? noonOffsetS(zones, index) : nightOffsetS(zones, main.offset);
   const periodRecords = periods.map((p) => periodRecord(p, main));
   const stages = nightStages(ctx, samples, main, shadow);
 
@@ -111,6 +115,7 @@ export function computeDay(ctx: EngineContext, window: DayWindow, history: reado
     start,
     end,
     tz,
+    zones,
     year: Number(key.slice(0, 4)),
     running: end > ctx.last,
     samples,

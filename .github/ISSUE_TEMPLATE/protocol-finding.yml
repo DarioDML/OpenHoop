@@ -1,0 +1,71 @@
+name: Protocol finding
+description: You worked out what a byte, event, command or setting of the band means, or saw one behave differently.
+title: "Protocol: "
+labels: ["band-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. The [open questions](https://github.com/DarioDML/OpenHoop/blob/master/docs/PROTOCOL.md#open-questions) are a good place to look first.
+
+        **Issues are public.** Do not attach a whole capture: it holds your serial number and your health data. [What you can post](https://github.com/DarioDML/OpenHoop/blob/master/docs/PROTOCOL.md#what-you-can-post) says what to leave out. When in doubt, describe it in words.
+  - type: input
+    id: subject
+    attributes:
+      label: What is it about?
+      placeholder: "Event 116 / layout 18, byte 65 / command 151"
+    validations:
+      required: true
+  - type: dropdown
+    id: band
+    attributes:
+      label: Band
+      options:
+        - WHOOP 5.0
+        - WHOOP MG
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Band firmware
+      description: Shown on the Band page and by `triage`
+      placeholder: "50.43.2.0"
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: What did you find, and how?
+      description: What you did with the band, what changed in the bytes, and how often you saw it.
+      placeholder: |
+        Put the band on the charger and took it off again, five times. Byte 4 went from 0 to 1 each time, within a second.
+    validations:
+      required: true
+  - type: textarea
+    id: bytes
+    attributes:
+      label: The bytes
+      description: Only the bytes that matter, with their offsets. No whole frames, no lines from the exported file, no `triage` output.
+      render: text
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where does this come from?
+      description: It is written down in docs/provenance.md with the fact.
+      options:
+        - I saw it on my own band
+        - Another open-source project (link it above)
+        - A guess I would like someone to check
+    validations:
+      required: true
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send
+      options:
+        - label: I read what you can post, and this holds no serial number, Bluetooth address, band name or health data.
+          required: true
+        - label: This holds no vendor code or files, and nothing about getting around the data lock.
+          required: true

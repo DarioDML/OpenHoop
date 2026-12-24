@@ -42,7 +42,7 @@
    1774561980,
    1774648560
   ],
-  "tzOffsetS": 7200,
+  "tzOffsetS": 3600,
   "flags": [],
   "periods": [
    [
@@ -70,7 +70,7 @@
   "loadMinutes": 1443,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "1edfa02e",
+  "record": "e01f6826",
   "stages": "6d115d02"
  },
  {
@@ -79,7 +79,7 @@
    1774648560,
    1774734780
   ],
-  "tzOffsetS": 7200,
+  "tzOffsetS": 3600,
   "flags": [],
   "periods": [
    [
@@ -107,7 +107,7 @@
   "loadMinutes": 1437,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "8792c43b",
+  "record": "f3931a63",
   "stages": "fabcc4e0"
  },
  {
@@ -128,8 +128,8 @@
   ],
   "need": 28728.75,
   "debt": 2364.375,
-  "consistency": 94.375,
-  "sleepScore": 90.3505641407,
+  "consistency": 98.4027777778,
+  "sleepScore": 91.3006363629,
   "bank": "needs-history",
   "hrv": 50.530391482,
   "hrvBeatsRejected": 0.000192233756248,
@@ -144,7 +144,7 @@
   "loadMinutes": 1393,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "4e904966",
+  "record": "986b7811",
   "stages": "afb8f60d"
  },
  {
@@ -165,8 +165,8 @@
   ],
   "need": 30198.375,
   "debt": 1839.187,
-  "consistency": 87.7777777778,
-  "sleepScore": 89.8489220408,
+  "consistency": 97.4305555556,
+  "sleepScore": 92.125819263,
   "bank": "needs-history",
   "hrv": 50.4914075797,
   "hrvBeatsRejected": 0.000173965989649,
@@ -181,7 +181,7 @@
   "loadMinutes": 1435,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "20ec3169",
+  "record": "50756d64",
   "stages": "2ae8356f"
  },
  {
@@ -204,8 +204,8 @@
   ],
   "need": 29673.187,
   "debt": 1606.593,
-  "consistency": 87.7777777778,
-  "sleepScore": 90.1422658634,
+  "consistency": 97.2222222222,
+  "sleepScore": 92.370021419,
   "bank": "needs-history",
   "hrv": 50.4295065922,
   "hrvBeatsRejected": 0.000174360315592,
@@ -220,7 +220,7 @@
   "loadMinutes": 1041,
   "loadTrend": "needs-history",
   "worn": "no-data",
-  "record": "ddd05db3",
+  "record": "1782633d",
   "stages": "1700a937"
  }
 ]

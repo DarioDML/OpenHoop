@@ -1,4 +1,4 @@
-import { rebuildFromRaw, recomputeDays } from '@openhoop/core';
+import { noteTzOffset, rebuildFromRaw, recomputeDays } from '@openhoop/core';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
 import { localDateEndToUnix, localDateToUnix } from '../dates';
@@ -11,6 +11,7 @@ async function run(ctx: Context): Promise<CommandResult> {
   const toText = ctx.args.string('to');
   const rebuild = ctx.args.flag('rebuild');
 
+  await noteTzOffset(store, device.id, Math.floor(ctx.nowMs() / 1000), () => ctx.tzOffsetS);
   let rebuilt: { chunks: number; samples: number } | null = null;
   if (rebuild) {
     ctx.log('Rebuilding samples and derived data from the raw archive...');

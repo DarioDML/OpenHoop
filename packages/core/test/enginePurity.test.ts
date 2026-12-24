@@ -87,7 +87,7 @@ describe('the engine is pure', () => {
 
   it('covers the formulas, the day stages and the versions they choose from', () => {
     expect(names).toEqual(
-      expect.arrayContaining(['analytics/src/hrv.ts', 'analytics/src/readiness.ts', 'core/src/day/effort.ts', 'core/src/day/sleepScores.ts', 'core/src/candidates/hrv.ts', 'core/src/engine/day.ts', 'core/src/sleepEdits.ts']),
+      expect.arrayContaining(['analytics/src/hrv.ts', 'analytics/src/readiness.ts', 'core/src/day/effort.ts', 'core/src/day/sleepScores.ts', 'core/src/candidates/hrv.ts', 'core/src/engine/day.ts', 'core/src/sleepEdits.ts', 'core/src/tzTimeline.ts']),
     );
   });
 
@@ -121,7 +121,7 @@ describe('the engine is pure', () => {
     it('gives the same days', () => {
       const stretch = dayScenarios(1).find((s) => s.name === 'two naps')?.build().stretches[0];
       if (stretch === undefined) throw new Error('missing scenario');
-      const input = { deviceId: 1, samples: samplesFromRows(stretch.rows), profile: SCENARIO_PROFILE, tzOffsetS: stretch.tzOffsetS };
+      const input = { deviceId: 1, samples: samplesFromRows(stretch.rows), profile: SCENARIO_PROFILE, zones: [{ from: 0, offsetS: stretch.tzOffsetS }] };
       const expected = computeDays(input);
       const refuse = (): never => {
         throw new Error('the engine asked for the time');

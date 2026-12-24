@@ -80,7 +80,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Health Connect and Apple Health, per data type; on Android also sleep stages, active calories and steps out, and exercise sessions, lean body mass and menstruation in
 - Strava upload through your own API application
 - Your settings and what the app knows about your band as one small file, on its own or inside a CSV, JSON or full export; choose it on another phone, see what would change and apply it. Settings on the band itself are only compared, never written
-- Export of the whole database and one CSV file per table; import of the official app's export for comparison
+- Export of the whole database and one CSV or JSON file for each main table, with one file per month (in UTC) for the per-second values; import of the official app's export for comparison
 - Your days as one JSON file, straight from the phone or from a computer, [for your own AI assistant](ai-assistant.md)
 - Phone buzzes on the band (Android, off by default): calls, phone alarms and timers, and the apps you pick buzz the band; a double tap stops it. Needs a small add-on. See [Phone buzzes](phone-buzz.md)
 - Add-ons (Android): one page under You & settings that lists the small extra apps for OpenHoop, what each one does and can see, and lets you install, update and remove them

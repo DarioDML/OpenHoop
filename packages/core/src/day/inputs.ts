@@ -3,6 +3,7 @@ import type { ActiveVersions, CandidateMetric, Features, Slots } from '../candid
 import type { MergedSleepPeriod } from '../sleepEdits';
 import type { DayRecord, SleepPeriodRecord, StageEpochRow } from '../store/types';
 import type { WearChange } from '../engine/wear';
+import type { TzTimeline } from '../tzTimeline';
 
 export interface ShadowValue {
   algo: string;
@@ -22,6 +23,7 @@ export interface DayInputs {
   start: number;
   end: number;
   tz: number;
+  zones: TzTimeline;
   year: number;
   running: boolean;
   samples: Sample[];

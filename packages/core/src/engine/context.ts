@@ -5,6 +5,7 @@ import { SLOTS, activeVersions } from '../candidates/index';
 import type { ActiveVersions, Slots } from '../candidates/index';
 import type { MergedSleepPeriod } from '../sleepEdits';
 import type { SleepEdit } from '../store/types';
+import type { TzTimeline } from '../tzTimeline';
 import { SampleBlocks } from './blocks';
 import type { WearChange } from './wear';
 
@@ -13,8 +14,8 @@ export type MainNight = Night<MergedSleepPeriod>;
 export interface EngineSettings {
   deviceId: number;
   profile: Profile;
-  /** Seconds east of UTC. The engine never looks a time zone up. */
-  tzOffsetS: number;
+  /** The offset the wearer's phone had, and from when. The engine never looks a time zone up. */
+  zones: TzTimeline;
   calibration?: Calibration;
   choices?: AlgoChoices;
   slots?: Slots;
@@ -35,7 +36,7 @@ export interface EngineReadings {
 export interface EngineContext extends EngineReadings {
   deviceId: number;
   profile: Profile;
-  tz: number;
+  zones: TzTimeline;
   calibration: Calibration;
   slots: Slots;
   versions: ActiveVersions;
@@ -54,7 +55,7 @@ export function engineContext(settings: EngineSettings, readings: EngineReadings
     ...readings,
     deviceId: settings.deviceId,
     profile: settings.profile,
-    tz: settings.tzOffsetS,
+    zones: settings.zones,
     calibration: settings.calibration ?? DEFAULT_CALIBRATION,
     slots,
     versions: activeVersions(slots, settings.choices ?? {}),

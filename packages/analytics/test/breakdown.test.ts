@@ -139,9 +139,11 @@ describe('Sleep', () => {
   });
 
   it('shows how far bed and wake times were apart', () => {
-    const nights = [0, 1, 2, 3].map((i) => ({ onset: i * 86_400 + (i % 2) * 3_600, offset: i * 86_400 + 28_800 }));
-    expect(explainSleepConsistency(nights, 0)).toMatchObject({ nights, onsetDeviationMin: 30, offsetDeviationMin: 0 });
-    expect(explainSleepConsistency(nights.slice(0, 1), 0)).toMatchObject({ outcome: { ok: false, reason: 'needs-history' }, onsetDeviationMin: null });
+    const nights = [0, 1, 2, 3].map((i) => ({ onset: i * 86_400 + (i % 2) * 3_600, offset: i * 86_400 + 28_800, onsetTzS: 0, offsetTzS: 0 }));
+    expect(explainSleepConsistency(nights)).toMatchObject({ nights, onsetDeviationMin: 30, offsetDeviationMin: 0 });
+    const aHourOn = nights.map((n, i) => (i % 2 === 0 ? n : { ...n, onsetTzS: -3_600 }));
+    expect(explainSleepConsistency(aHourOn)).toMatchObject({ onsetDeviationMin: 0, offsetDeviationMin: 0 });
+    expect(explainSleepConsistency(nights.slice(0, 1))).toMatchObject({ outcome: { ok: false, reason: 'needs-history' }, onsetDeviationMin: null });
   });
 
   it('weighs the short nights of the bank by how long ago they were', () => {

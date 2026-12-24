@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ALGO, CANDIDATE_ALGO, DEFAULT_CALIBRATION, LOAD_MIN_VALID_MINUTES, READINESS_CALIBRATING_NIGHTS, READINESS_NIGHTS } from '@openhoop/analytics';
-import type { DayRecord, DeviceRow } from '../src/index';
-import { explainDays, openStore, recomputeDays } from '../src/index';
+import type { DayRecord, DeviceRow, TzTimeline } from '../src/index';
+import { explainDays, openStore, recomputeDays, serializeTzTimeline, tzTimelineKey } from '../src/index';
 import { computeDays } from '../src/engine/index';
 import type { ComputeDaysInput, ComputedDay } from '../src/engine/index';
 import { samplesFromRows } from '../src/engine/samples';
 import { RECOMPUTE_BACK_S, SCENARIO_PROFILE, dayScenarios, syntheticHistory } from './dayScenarios';
-import type { ScenarioData } from './dayScenarios';
+import type { ScenarioData, Stretch } from './dayScenarios';
 import { openStrictDriver } from './strictDriver';
 
 const DEVICE_ID = 1;
@@ -19,6 +19,10 @@ function scenario(name: string): ScenarioData {
   return found.build();
 }
 
+function zonesOf({ zones, tzOffsetS }: Stretch): TzTimeline {
+  return zones ?? [{ from: 0, offsetS: tzOffsetS }];
+}
+
 function inputOf(name: string, extra: Partial<ComputeDaysInput> = {}): ComputeDaysInput {
   const { stretches, history, wear } = scenario(name);
   const last = stretches[stretches.length - 1];
@@ -27,7 +31,7 @@ function inputOf(name: string, extra: Partial<ComputeDaysInput> = {}): ComputeDa
     deviceId: DEVICE_ID,
     samples: samplesFromRows(stretches.flatMap((s) => s.rows)),
     profile: SCENARIO_PROFILE,
-    tzOffsetS: last.tzOffsetS,
+    zones: zonesOf(last),
     ...(history === undefined ? {} : { history }),
     ...(wear === undefined ? {} : { wear }),
     ...extra,
@@ -43,7 +47,7 @@ function at(days: readonly ComputedDay[], index: number): ComputedDay {
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
 
 describe('computeDays', () => {
-  it.each(['nine days from nothing', 'forty earlier days', 'noisy beats', 'two naps', 'days without readings', 'band off for an afternoon', 'clocks go back'])(
+  it.each(['nine days from nothing', 'forty earlier days', 'noisy beats', 'two naps', 'days without readings', 'band off for an afternoon', 'clocks go forward', 'clocks go back', 'flight west over six hours', 'flight east over six hours'])(
     '%s: gives the days the store pipeline stores',
     async (name) => {
       const input = inputOf(name);
@@ -57,7 +61,8 @@ describe('computeDays', () => {
         const events = wear.map(({ t, phase }) => ({ deviceId: id, t, event: phase === 'on' ? 9 : 10, name: 'WRIST', payloadHex: '' }));
         const syncState = { deviceId: id, lastEndToken: null, lastSyncAt: null, newestSampleT: null, readPage: null, writePage: null, trimPage: null, totalPages: null };
         await store.commitHistory([], { events, console: [], syncState });
-        const opts = { deviceId: id, from: rows[0]?.t ?? 0, to: (rows.at(-1)?.t ?? 0) + 1, profile: SCENARIO_PROFILE, tzOffsetS: input.tzOffsetS };
+        await store.setSetting(tzTimelineKey(id), serializeTzTimeline(input.zones));
+        const opts = { deviceId: id, from: rows[0]?.t ?? 0, to: (rows.at(-1)?.t ?? 0) + 1, profile: SCENARIO_PROFILE, tzOffsetS: 0 };
         const recomputed = await recomputeDays(store, opts);
         const days = computeDays(input);
         expect(days.map((d) => d.record)).toEqual(recomputed);
@@ -102,7 +107,7 @@ describe('computeDays', () => {
   it('reads the wall clock of its argument: the same readings on another offset end up on other dates', () => {
     const input = inputOf('day 1, no history');
     expect(computeDays(input).map((d) => d.record.day)).toEqual(['2026-05-04']);
-    expect(computeDays({ ...input, tzOffsetS: input.tzOffsetS - 12 * 3_600 }).map((d) => d.record.day)).toContain('2026-05-03');
+    expect(computeDays({ ...input, zones: [{ from: 0, offsetS: -10 * 3_600 }] }).map((d) => d.record.day)).toContain('2026-05-03');
   });
 });
 
@@ -239,32 +244,35 @@ describe('breakdown of a day', () => {
 function daysAsSynced(name: string): DayRecord[] {
   const { stretches } = scenario(name);
   const days: DayRecord[] = [];
-  for (const { rows, tzOffsetS } of stretches) {
+  for (const stretch of stretches) {
+    const { rows } = stretch;
     const samples = samplesFromRows(stretches.flatMap((s) => s.rows).filter((r) => r.t <= (rows.at(-1)?.t ?? 0)));
-    const computed = computeDays({ deviceId: DEVICE_ID, samples, from: (rows[0]?.t ?? 0) - RECOMPUTE_BACK_S, history: days, profile: SCENARIO_PROFILE, tzOffsetS }).map((d) => d.record);
+    const computed = computeDays({ deviceId: DEVICE_ID, samples, from: (rows[0]?.t ?? 0) - RECOMPUTE_BACK_S, history: days, profile: SCENARIO_PROFILE, zones: zonesOf(stretch) }).map((d) => d.record);
     const first = computed[0]?.day ?? '';
     days.splice(days.filter((d) => d.day < first).length, days.length, ...computed);
   }
   return days;
 }
 
-describe('known problems, for the owner to decide on', () => {
-  it.fails.each(['clocks go forward', 'clocks go back'])('%s: unchanged local bedtimes keep their Sleep consistency', (name) => {
+describe('days across time zones and breaks', () => {
+  it.each(['clocks go forward', 'clocks go back', 'flight west over six hours', 'flight east over six hours'])('%s: unchanged local bedtimes keep their Sleep consistency', (name) => {
     for (const day of daysAsSynced(name).slice(-3)) expect(day.sleep.consistency.value).toBeGreaterThan(90);
   });
 
-  it.fails('days before the clocks went back keep the offset they were lived in when the app recomputes after the change', () => {
+  it('days before the clocks went back keep the offset they were lived in when the app recomputes after the change', () => {
     const days = daysAsSynced('clocks go back');
-    expect(days.filter((d) => d.day < '2026-10-25').map((d) => d.tzOffsetS)).toEqual([7_200, 7_200, 7_200]);
+    expect(days.map((d) => d.tzOffsetS)).toEqual([7_200, 7_200, 7_200, 3_600, 3_600, 3_600]);
   });
 
-  it('the first night after four days without readings still carries the debt and Load of the last day before them', () => {
+  it('shows the clock each bed time and wake time was judged by', () => {
+    const night = at(computeDays(inputOf('clocks go back')), 3).breakdown.sleep.consistency?.nights.at(-1);
+    expect(night).toMatchObject({ onsetTzS: 7_200, offsetTzS: 3_600 });
+  });
+
+  it('the first night after four days without readings carries no debt or Load from before them', () => {
     const days = computeDays(inputOf('days without readings'));
-    const index = days.findIndex((d) => d.record.day === '2026-05-10');
-    const before = at(days, index - 1).record;
-    const { need, needFrom } = at(days, index).breakdown.sleep;
-    expect(needFrom).toBe(before.day);
-    expect(Date.parse('2026-05-10') - Date.parse(before.day)).toBeGreaterThan(3 * 86_400_000);
-    expect(need?.totalMs).toBeGreaterThan(DEFAULT_CALIBRATION.sleepBaselineMs);
+    const { need, needFrom } = at(days, days.findIndex((d) => d.record.day === '2026-05-10')).breakdown.sleep;
+    expect(needFrom).toBeNull();
+    expect(need).toMatchObject({ debtMs: 0, load: 0, strainMs: 0, totalMs: DEFAULT_CALIBRATION.sleepBaselineMs });
   });
 });

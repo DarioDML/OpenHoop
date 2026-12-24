@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { openStore, recomputeDays } from '../src/index';
+import { openStore, recomputeDays, serializeTzTimeline, tzTimelineKey } from '../src/index';
 import type { DayRecord, Derived, DeviceRow, EventRow, StageEpochRow, Store } from '../src/index';
 import { RECOMPUTE_BACK_S, SCENARIO_PROFILE, dayScenarios } from './dayScenarios';
-import type { ScenarioData } from './dayScenarios';
+import type { ScenarioData, Stretch } from './dayScenarios';
 import { openStrictDriver } from './strictDriver';
 
 const DEVICE: Omit<DeviceRow, 'id'> = {
@@ -43,10 +43,11 @@ async function storeOf(scenario: ScenarioData): Promise<Store> {
   return store;
 }
 
-async function recompute(store: Store, rows: ScenarioData['stretches'][number]['rows'], tzOffsetS: number): Promise<DayRecord[]> {
+async function recompute(store: Store, { rows, tzOffsetS, zones }: Stretch): Promise<DayRecord[]> {
   const first = rows[0];
   const last = rows[rows.length - 1];
   if (first === undefined || last === undefined) throw new Error('no rows');
+  if (zones !== undefined) await store.setSetting(tzTimelineKey(DEVICE_ID), serializeTzTimeline(zones));
   return recomputeDays(store, { deviceId: DEVICE_ID, from: first.t - RECOMPUTE_BACK_S, to: last.t + 1, profile: SCENARIO_PROFILE, tzOffsetS });
 }
 
@@ -99,16 +100,16 @@ describe('day scenarios', () => {
     const scenario = build();
     const store = await storeOf(scenario);
     try {
-      for (const { rows, tzOffsetS } of scenario.stretches) {
-        await store.insertSamples(rows);
-        await recompute(store, rows, tzOffsetS);
+      for (const stretch of scenario.stretches) {
+        await store.insertSamples(stretch.rows);
+        await recompute(store, stretch);
       }
       const once = await stored(store);
       await expect(`${text(digest(once, scenario.history?.length ?? 0), 1)}\n`).toMatchFileSnapshot(`./fixtures/day-scenarios/${name.replaceAll(/[^a-z0-9]+/gi, '-')}.json`);
 
       const last = scenario.stretches[scenario.stretches.length - 1];
       if (last === undefined) throw new Error('no stretch');
-      await recompute(store, last.rows, last.tzOffsetS);
+      await recompute(store, last);
       expect(await stored(store)).toEqual(once);
     } finally {
       await store.driver.close();
