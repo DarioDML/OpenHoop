@@ -23,11 +23,15 @@ export function recordKey({ recordIndex, unixS, layout }: HistoryRecord): number
   return (recordIndex * TIMES + (unixS % TIMES)) * KINDS + layout;
 }
 
+function indexOf(key: number): number {
+  return Math.floor(key / (TIMES * KINDS));
+}
+
 /**
- * A bound on memory. A real band was seen to send 55 to 90 notifications per chunk, the simulated one 560 records. A chunk
- * above this could not be read by any sync: nothing is lost, but it blocks what comes after it.
+ * A bound on memory. A sync stores what it reads long before this, so only a band that keeps sending while nobody reads
+ * gets here. Nothing is acknowledged on that connection any more, and the next one starts afresh.
  */
-export const MAX_UNSTORED_RECORDS = 10_000;
+export const MAX_UNSTORED_RECORDS = 50_000;
 /** Late copies come within a second, so only the newest stored records need to be known. */
 const REMEMBERED_RECORDS = 2_000;
 
@@ -40,6 +44,13 @@ const REMEMBERED_RECORDS = 2_000;
  *
  * What never reaches the app cannot be in here. If the first end of a chunk overtakes its last records and they come only
  * after the acknowledgement, or never because the link drops, those records are lost.
+ *
+ * Damage only tells that something came, not what. So a damaged record is also lost if the band sends its chunk again
+ * without it, from start to end and undamaged, or if an earlier sync stored the chunk without it, unnoticed, and the band
+ * did not get the acknowledgement.
+ *
+ * The list ends with the connection, because the band sends the whole chunk again on the next one. A record is lost if that
+ * copy lacks it unnoticed.
  */
 export class HistoryLedger {
   private readonly unstored = new Map<number, HistoryFrame & { request: number }>();
@@ -53,6 +64,26 @@ export class HistoryLedger {
   private damageBefore = 0;
   private repeating = false;
   private overflowed = false;
+  private damaged = false;
+  private ahead = 0;
+  private count = 0;
+  private storedTo: number | null = null;
+  private erasedTo: number | null = null;
+
+  /** How often a record came that this request had not brought yet. */
+  get arrivals(): number {
+    return this.count;
+  }
+
+  /** An earlier request brought damage since the last acknowledgement, so records can exist that are not in this list. */
+  get mayLackRecords(): boolean {
+    return this.damaged;
+  }
+
+  /** The most records of the pending chunk that were stored before its end was seen. */
+  get storedAhead(): number {
+    return this.ahead;
+  }
 
   /** A chunk that is asked for again can be cut short by a late copy of an end marker. */
   get mayEndEarly(): boolean {
@@ -72,7 +103,8 @@ export class HistoryLedger {
   }
 
   noteRequest(integrityErrors: number): void {
-    this.repeating = this.heard || (this.requests > 0 && integrityErrors !== this.damageBefore);
+    this.damaged = this.requests > 0 && integrityErrors !== this.damageBefore;
+    this.repeating = this.heard || this.damaged;
     if (this.requests === 0) this.damageBefore = integrityErrors;
     this.requests += 1;
     this.newest = null;
@@ -83,6 +115,9 @@ export class HistoryLedger {
     this.acknowledged.add(endToken.join());
     this.heard = false;
     this.repeating = false;
+    this.damaged = false;
+    this.ahead = 0;
+    this.erasedTo = this.storedTo;
     this.damageBefore = integrityErrors;
   }
 
@@ -102,17 +137,40 @@ export class HistoryLedger {
     if (known !== undefined) known.request = this.requests;
     else if (!this.add(key, { packet, raw, request: this.requests })) return;
     this.newest = key;
+    this.count += 1;
   }
 
-  /** Whether these are all the records that are not stored yet, and maybe more. */
-  isCoveredBy(keys: readonly number[]): boolean {
-    if (this.overflowed || this.unstored.size > keys.length) return false;
+  /** A long chunk is stored in parts. Their keys are not remembered, only how many there were, which bounds the memory. */
+  noteStoredAhead(count: number): void {
+    this.ahead = Math.max(this.ahead, count);
+  }
+
+  /** Whether a copy with these records, after a number that were stored ahead, holds all that is not stored yet, and maybe more. */
+  isCoveredBy(keys: readonly number[], storedAhead = 0): boolean {
+    if (this.overflowed || this.unstored.size > keys.length || storedAhead + keys.length < this.ahead) return false;
     const covered = new Set(keys);
     return this.order.every((key) => covered.has(key));
   }
 
+  /**
+   * What a copy with these records lacks, if that belongs to chunks that were erased before it came. No copy will bring
+   * those records again. They are the ones numbered below the newest erased record, or that fill the numbers from there to
+   * the first record of this copy.
+   */
+  straysBefore(keys: readonly number[]): HistoryFrame[] {
+    const { erasedTo } = this;
+    const first = keys.reduce((least, key) => Math.min(least, indexOf(key)), Number.POSITIVE_INFINITY);
+    if (keys.length === 0 || erasedTo === null || first <= erasedTo) return [];
+    const received = new Set(keys);
+    const lacking = this.frames.filter(({ packet }) => !received.has(recordKey(packet)));
+    const later = new Set(lacking.flatMap(({ packet }) => (packet.recordIndex > erasedTo ? [packet.recordIndex] : [])));
+    const fillsTheGap = later.size === first - erasedTo - 1 && [...later].every((index) => index < first);
+    return later.size === 0 || fillsTheGap ? lacking : [];
+  }
+
   /** These records are in the store, or were given up. */
   settle(keys: readonly number[]): void {
+    if (keys.length > 0) this.storedTo = keys.reduce((most, key) => Math.max(most, indexOf(key)), 0);
     for (const key of keys) {
       this.unstored.delete(key);
       this.stored.add(key);
