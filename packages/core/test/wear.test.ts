@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { openStore, phaseAt, wearChanges, wornSeconds } from '../src/index';
+import { openStore, phaseAt, readingGaps, recomputeDays, wearChanges, wornSeconds } from '../src/index';
 import type { DeviceRow, EventRow, Store, SyncStateRow, WearChange } from '../src/index';
+import { awakeSamples } from './sampleFactory';
 import { openStrictDriver } from './strictDriver';
 
 const DEVICE: Omit<DeviceRow, 'id'> = {
@@ -89,6 +90,41 @@ describe('wear timeline', () => {
     expect(wornSeconds(changes, 0, 1000)).toEqual({ wornS: 300, knownS: 900 });
     expect(wornSeconds(changes, 200, 300)).toEqual({ wornS: 100, knownS: 100 });
     expect(wornSeconds(changes, 500, 700)).toEqual({ wornS: 0, knownS: 200 });
+  });
+
+  it('leaves out a stretch without readings, unless the band was off the wrist', () => {
+    const changes: WearChange[] = [
+      { t: 0, phase: 'on' },
+      { t: 6_000, phase: 'off' },
+    ];
+    const silent = [
+      { start: 1_000, end: 3_000 },
+      { start: 5_000, end: 7_000 },
+    ];
+    expect(wornSeconds(changes, 0, 10_000, silent)).toEqual({ wornS: 3_000, knownS: 7_000 });
+    expect(wornSeconds(changes, 2_000, 4_000, silent)).toEqual({ wornS: 1_000, knownS: 1_000 });
+  });
+
+  it('finds only long stretches without readings, also at both ends', () => {
+    const at = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => ({ t: from + i }));
+    expect(readingGaps([...at(400, 1_000), ...at(1_299, 2_000), ...at(2_400, 2_800)], 0, 3_000)).toEqual([
+      { start: 0, end: 400 },
+      { start: 2_000, end: 2_400 },
+    ]);
+    expect(readingGaps([], 0, 3_000)).toEqual([{ start: 0, end: 3_000 }]);
+  });
+
+  it('counts 14 worn hours on a day with 10 hours without readings, and all 24 on a full day', async () => {
+    const store = await openStore(openStrictDriver());
+    const { id: deviceId } = await store.upsertDevice(DEVICE);
+    const midnight = Date.UTC(2026, 2, 1) / 1000;
+    const hours = (from: number, to: number) => awakeSamples(deviceId, midnight + from * 3_600, (to - from) * 3_600);
+    await store.commitHistory([...hours(0, 10), ...hours(20, 48)], { events: [{ ...row(midnight, 9), deviceId }], console: [], syncState: syncState(deviceId) });
+    const days = await recomputeDays(store, { deviceId, from: 0, to: Number.MAX_SAFE_INTEGER, profile: { maxHr: 190, birthYear: null, restingHr: null }, tzOffsetS: 0 });
+    expect(days.map((d) => d.worn?.value)).toEqual([14 * 3_600, 24 * 3_600]);
+    expect(days[0]?.worn?.coverage).toBeCloseTo(14 / 24, 6);
+    expect(days[1]?.worn?.coverage).toBe(1);
+    await store.driver.close();
   });
 
   it('knows nothing about a window before the first change', () => {

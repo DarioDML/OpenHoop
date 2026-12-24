@@ -25,6 +25,11 @@ export function ownerSinceToUnix(iso: string, tzOffsetS: number): number | null 
   return Math.floor(Date.UTC(parts.y, parts.m - 1, parts.d) / 1000) - tzOffsetS;
 }
 
+/** The owner date is stored as the midnight of the zone it was entered in; noon of that day has the same date in the zones around it. */
+export function ownerSinceToIsoDate(unixS: number, tzOffsetS: number): string {
+  return unixToIsoDate(unixS + DAY_S / 2, tzOffsetS);
+}
+
 export function unixToIsoDate(unixS: number, tzOffsetS: number): string {
   const date = new Date((unixS + tzOffsetS) * 1000);
   return `${date.getUTCFullYear().toString().padStart(4, '0')}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;

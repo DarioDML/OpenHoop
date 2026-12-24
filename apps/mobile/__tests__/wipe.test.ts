@@ -22,4 +22,21 @@ describe('delete all data', () => {
     expect(after.userData.pregnancyPrefs).toEqual(defaultPregnancyPrefs());
     expect(after.settings).toMatchObject({ dataSource: 'demo', ownerSince: null, units: 'metric' });
   });
+
+  it('forgets the values that are kept in memory beside the settings', () => {
+    const before = fixtureAppData('en', {
+      observedMaxHr: { bpm: 188, activityId: 1, at: 1_795_700_000 },
+      algoChoices: { hrv: 'candidate' },
+      motion: { highRate: true, autoSets: true, bandRecording: true, sets: {} },
+      ecgWrist: 'right',
+      vendorImportedAt: 1_795_700_000,
+    });
+    expect(wipedState(before)).toMatchObject({
+      observedMaxHr: null,
+      algoChoices: {},
+      motion: { highRate: false, autoSets: false, bandRecording: false, sets: {} },
+      ecgWrist: 'left',
+      vendorImportedAt: null,
+    });
+  });
 });

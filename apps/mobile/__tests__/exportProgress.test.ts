@@ -99,7 +99,7 @@ describe('export progress', () => {
     await driver.close();
   });
 
-  const smallPages = (parts: typeof exportCsvParts): typeof exportCsvParts => (s, table, onPart, _pageRows, onRows) => parts(s, table, onPart, 40, onRows);
+  const smallPages = (parts: typeof exportCsvParts): typeof exportCsvParts => (s, table, onPart, _pageRows, onRows, month) => parts(s, table, onPart, 40, onRows, month);
 
   it('estimates samples from each band first and last second and counts the other tables', async () => {
     expect(await exportRowEstimate(store, 'samples_1hz')).toBe(250);
@@ -122,8 +122,23 @@ describe('export progress', () => {
     const [zip] = mockShared;
     if (zip === undefined) throw new Error('no zip shared');
     const files = unzipSync(zip);
-    expect(Object.keys(files).sort()).toEqual(EXPORT_TABLES.map((table) => `${table}.csv`).sort());
-    expect(strFromU8(files['samples_1hz.csv'] ?? new Uint8Array(0))).toBe(await exportCsv(store, 'samples_1hz'));
+    expect(Object.keys(files).sort()).toEqual(EXPORT_TABLES.map((table) => (table === 'samples_1hz' ? 'samples_1hz_1970-01.csv' : `${table}.csv`)).sort());
+    expect(strFromU8(files['samples_1hz_1970-01.csv'] ?? new Uint8Array(0))).toBe(await exportCsv(store, 'samples_1hz'));
+  });
+
+  it('writes the per-second samples as one file per month, as CSV and as JSON, and still counts to the whole', async () => {
+    const march = Date.UTC(2026, 2, 1) / 1000;
+    for (const t of [march - 1, march, march + 1]) await driver.run('INSERT INTO samples_1hz (device_id, t, source, hr, rr) VALUES (1, ?, ?, 61, ?)', [t, 'history', '']);
+    const seen: (ExportStepProgress | null)[] = [];
+    await exportAll(app, exportCsvParts, {}, { content: 'csv', estimate: async () => 1, onProgress: (progress) => seen.push(progress) });
+    await exportAll(app, exportCsvParts, {}, { content: 'json', jsonFor: exportJsonParts });
+    const [csv, json] = mockShared.map((zip) => unzipSync(zip));
+    const samples = (files: Record<string, Uint8Array> | undefined): string[] => Object.keys(files ?? {}).filter((name) => name.startsWith('samples_1hz'));
+    expect(samples(csv)).toEqual(['samples_1hz_1970-01.csv', 'samples_1hz_2026-02.csv', 'samples_1hz_2026-03.csv']);
+    expect(samples(json)).toEqual(['samples_1hz_1970-01.json', 'samples_1hz_2026-02.json', 'samples_1hz_2026-03.json']);
+    expect(strFromU8(csv?.['samples_1hz_2026-03.csv'] ?? new Uint8Array(0)).split('\r\n')).toHaveLength(4);
+    expect(JSON.parse(strFromU8(json?.['samples_1hz_2026-02.json'] ?? new Uint8Array(0)))).toMatchObject([{ t: march - 1, hr: 61 }]);
+    expect(seen.at(-2)).toEqual({ step: 'tables', fraction: 1 });
   });
 
   it('counts JSON rows the same way', async () => {

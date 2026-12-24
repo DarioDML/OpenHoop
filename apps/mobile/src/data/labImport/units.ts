@@ -56,6 +56,9 @@ const UNIT_LABELS: Readonly<Record<string, string>> = {
   '/mm³': '/µL',
 };
 
+/** A Map, so that a printed word such as "constructor" finds nothing. */
+const UNIT_LOOKUP: ReadonlyMap<string, string> = new Map(Object.entries(UNIT_LABELS));
+
 function unitKey(raw: string): string {
   return raw
     .replace(/\s+/g, '')
@@ -68,7 +71,7 @@ function unitKey(raw: string): string {
 export function normalizeUnit(raw: string): string | null {
   const key = unitKey(raw);
   if (key === '') return null;
-  return UNIT_LABELS[key] ?? null;
+  return UNIT_LOOKUP.get(key) ?? null;
 }
 
 export function unitFits(id: BiomarkerId, label: string): boolean {
