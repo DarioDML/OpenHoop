@@ -10,6 +10,7 @@ import {
   offNight,
 } from '@openhoop/analytics';
 import type { HrvTrendNight, OffNightHistory } from '@openhoop/analytics';
+import { itemAt } from '@openhoop/protocol/guards';
 import { dayNumber } from '../previewSummary';
 import type { DayRecord, HrvTrendRecord, OffNightRecord } from '../store/types';
 import type { DayInputs } from './inputs';
@@ -33,17 +34,17 @@ function calendarNightsWindow<T>(
 ): T[] {
   const len = history.length;
   if (len === 0) return [];
-  const firstNum = dayNumber((history[0] as DayRecord).day);
+  const firstNum = dayNumber(itemAt(history, 0).day);
   const startNum = Math.max(firstNum, todayNum - maxTailDays);
   // Find first history index with dayNumber >= startNum by scanning backwards (history is sorted ascending).
   let startIdx = len;
-  while (startIdx > 0 && dayNumber((history[startIdx - 1] as DayRecord).day) >= startNum) {
+  while (startIdx > 0 && dayNumber(itemAt(history, startIdx - 1).day) >= startNum) {
     startIdx--;
   }
   const out: T[] = [];
   let previous = startNum - 1;
   for (let i = startIdx; i < len; i++) {
-    const day = history[i] as DayRecord;
+    const day = itemAt(history, i);
     const n = dayNumber(day.day);
     for (let k = previous + 1; k < n; k++) out.push(empty);
     out.push(of(day));
@@ -60,7 +61,7 @@ function offNightTailDays(history: readonly DayRecord[], todayNum: number): numb
   let expected = todayNum - 1;
   let runDays = 0;
   for (let i = history.length - 1; i >= 0; i--) {
-    const day = history[i] as DayRecord;
+    const day = itemAt(history, i);
     const n = dayNumber(day.day);
     if (n !== expected || !flaggedOf(day)) break;
     runDays++;

@@ -224,13 +224,14 @@ async function fetchBlocks(ctx: Context, firstBlock: number, lastBlock: number):
     }
     const baseBlock = runStart;
     const rowCount = rows.length;
-    if (rowCount > 0) {
-      let best = rows[0] as RawBlockRow;
+    let best = rows[0];
+    if (best !== undefined) {
       let bestRank = SOURCE_RANK[toSampleSource(best.source)];
       let bestState = toSampleState(best.state);
       let bestT = best.t;
       for (let i = 1; i < rowCount; i++) {
-        const row = rows[i] as RawBlockRow;
+        const row = rows[i];
+        if (row === undefined) continue;
         const source = toSampleSource(row.source);
         const state = toSampleState(row.state);
         const rank = SOURCE_RANK[source];
@@ -310,11 +311,14 @@ async function readWindow(ctx: Context, from: number, to: number, collectChunks 
     if (block === undefined || block.samples.length === 0) continue;
     const bs = block.samples;
     const bc = block.chunks;
-    const firstS = bs[0] as Sample;
-    const lastS = bs[bs.length - 1] as Sample;
+    const firstS = bs[0];
+    const lastS = bs[bs.length - 1];
+    if (firstS === undefined || lastS === undefined) continue;
     if (firstS.t >= start && lastS.t < end) {
       for (let i = 0; i < bs.length; i++) {
-        samples.push(bs[i] as Sample);
+        const sample = bs[i];
+        if (sample === undefined) continue;
+        samples.push(sample);
         if (chunkIds !== null) {
           const chunk = bc[i];
           if (chunk !== null && chunk !== undefined && chunk !== lastChunk) {
@@ -325,8 +329,8 @@ async function readWindow(ctx: Context, from: number, to: number, collectChunks 
       }
     } else {
       for (let i = 0; i < bs.length; i++) {
-        const sample = bs[i] as Sample;
-        if (sample.t < start || sample.t >= end) continue;
+        const sample = bs[i];
+        if (sample === undefined || sample.t < start || sample.t >= end) continue;
         samples.push(sample);
         if (chunkIds !== null) {
           const chunk = bc[i];
@@ -422,10 +426,7 @@ async function dayWindow(ctx: Context, index: number): Promise<{ start: number; 
 
 function clockOffsetFlagged(ctx: Context, chunkIds: number[]): boolean {
   if (ctx.skewedChunks.size === 0 || chunkIds.length === 0) return false;
-  for (let i = 0; i < chunkIds.length; i++) {
-    if (ctx.skewedChunks.has(chunkIds[i] as number)) return true;
-  }
-  return false;
+  return chunkIds.some((id) => ctx.skewedChunks.has(id));
 }
 
 interface ComputedDay {
@@ -623,8 +624,7 @@ async function runDays(
       if (pendingWrites.length === 0) return;
       const batch = pendingWrites.splice(0, pendingWrites.length);
       await store.driver.transaction(async (tx) => {
-        for (let i = 0; i < batch.length; i++) {
-          const item = batch[i] as { record: DayRecord; start: number; end: number; stages: StageEpochRow[] };
+        for (const item of batch) {
           await writeDayInTx(tx, item.record);
           await writeSleepStagesInTx(tx, deviceId, item.start, item.end, item.stages);
         }

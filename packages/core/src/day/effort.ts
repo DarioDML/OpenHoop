@@ -24,6 +24,7 @@ import {
   succeed,
 } from '@openhoop/analytics';
 import type { Outcome, Sample, StressWindow, ZoneFloors } from '@openhoop/analytics';
+import { itemAt } from '@openhoop/protocol/guards';
 import { dayNumber } from '../previewSummary';
 import { STRESS_HISTORY_DAYS } from '../thresholds';
 import type { CadenceRecord, DayRecord, Derived, LoadTrendRecord, MovingRecord, WorkoutRecord } from '../store/types';
@@ -57,7 +58,7 @@ function restingHrFor(d: DayInputs, restingHrTonight: number | null): number {
   const recent: number[] = [];
   if (restingHrTonight !== null && Number.isFinite(restingHrTonight)) recent.push(restingHrTonight);
   for (let i = d.history.length - 1; i >= 0 && recent.length < BASELINE_DAYS; i--) {
-    const v = (d.history[i] as DayRecord).restingHr.value;
+    const v = itemAt(d.history, i).restingHr.value;
     if (v !== null && Number.isFinite(v)) recent.push(v);
   }
   if (recent.length === 0) return RESTING_HR_FALLBACK;
@@ -72,7 +73,7 @@ function dailyDoses(history: readonly DayRecord[], key: string, today: number | 
   let first = last;
   const dayNums = new Int32Array(len);
   for (let i = 0; i < len; i++) {
-    const n = dayNumber((history[i] as DayRecord).day);
+    const n = dayNumber(itemAt(history, i).day);
     dayNums[i] = n;
     if (n < first) first = n;
   }
@@ -80,8 +81,8 @@ function dailyDoses(history: readonly DayRecord[], key: string, today: number | 
   const out = new Array<number | null>(span + 1);
   for (let i = 0; i < span; i++) out[i] = null;
   for (let i = 0; i < len; i++) {
-    const idx = (dayNums[i] as number) - first;
-    if (idx >= 0 && idx < span) out[idx] = (history[i] as DayRecord).loadDose?.value ?? null;
+    const idx = itemAt(dayNums, i) - first;
+    if (idx >= 0 && idx < span) out[idx] = itemAt(history, i).loadDose?.value ?? null;
   }
   out[span] = today;
   return out;
@@ -97,8 +98,8 @@ function sampleZoneSeconds(samples: readonly Sample[], rest: number, max: number
     const f3 = floors[3];
     const f4 = floors[4];
     for (let i = 0; i < n; i++) {
-      const h = (samples[i] as Sample).hr;
-      if (h === null || !Number.isFinite(h)) continue;
+      const h = samples[i]?.hr;
+      if (h === undefined || h === null || !Number.isFinite(h)) continue;
       let idx = 0;
       if (h >= f0) {
         idx = 1;
@@ -113,14 +114,14 @@ function sampleZoneSeconds(samples: readonly Sample[], rest: number, max: number
           }
         }
       }
-      z[idx] = (z[idx] as number) + 1;
+      z[idx] = itemAt(z, idx) + 1;
     }
     return z;
   }
   const reserve = max - rest;
   for (let i = 0; i < n; i++) {
-    const h = (samples[i] as Sample).hr;
-    if (h === null || !Number.isFinite(h)) continue;
+    const h = samples[i]?.hr;
+    if (h === undefined || h === null || !Number.isFinite(h)) continue;
     const x = ((h - rest) / reserve) * 100;
     let idx = 0;
     if (x >= 40) {
@@ -136,7 +137,7 @@ function sampleZoneSeconds(samples: readonly Sample[], rest: number, max: number
         }
       }
     }
-    z[idx] = (z[idx] as number) + 1;
+    z[idx] = itemAt(z, idx) + 1;
   }
   return z;
 }

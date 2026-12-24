@@ -12,6 +12,7 @@ import {
   sleepStateRuns,
 } from '@openhoop/analytics';
 import type { Night, SleepStateRun } from '@openhoop/analytics';
+import { itemAt } from '@openhoop/protocol/guards';
 import { dayNumber } from '../previewSummary';
 import { phaseAt } from '../wear';
 import type { DayRecord } from '../store/types';
@@ -62,7 +63,7 @@ function bankOf(d: DayInputs, tonight: { needS: number | null; asleepS: number |
   const filled = new Uint8Array(BANK_NIGHTS);
   const history = d.history;
   for (let i = history.length - 1; i >= 0; i--) {
-    const h = history[i] as DayRecord;
+    const h = itemAt(history, i);
     const offset = todayNum - dayNumber(h.day);
     if (offset >= BANK_NIGHTS) break;
     if (offset >= 1 && filled[offset] === 0) {
@@ -119,7 +120,7 @@ export function sleepScores(d: DayInputs): SleepScoresPart {
 
   const recentThree: { onset: number; offset: number }[] = [];
   for (let i = history.length - 1; i >= 0 && recentThree.length < 3; i--) {
-    const span = mainNightSpan(history[i] as DayRecord);
+    const span = mainNightSpan(itemAt(history, i));
     if (span !== null) recentThree.push(span);
   }
   recentThree.reverse();

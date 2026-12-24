@@ -1,10 +1,11 @@
 import type { Outcome } from '@openhoop/analytics';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 export const CANDIDATE_METRICS = ['hrv', 'restingHr', 'respiratory', 'skinTemp', 'readiness', 'sleepScore', 'maxHr', 'load', 'stages'] as const;
 export type CandidateMetric = (typeof CANDIDATE_METRICS)[number];
 
 export function isCandidateMetric(value: string): value is CandidateMetric {
-  return (CANDIDATE_METRICS as readonly string[]).includes(value);
+  return isOneOf(CANDIDATE_METRICS, value);
 }
 
 export type FirstDiffers = { kind: 'any-night' } | { kind: 'after-nights'; nights: number } | { kind: 'observed-max' };
