@@ -23,6 +23,17 @@ describe('watchForClosedPipe', () => {
     expect(closed()).toBe(true);
   });
 
+  it('calls onClose once, however many writes fail after the pipe closes', () => {
+    const stream = new EventEmitter();
+    let calls = 0;
+    watchForClosedPipe(stream, () => {
+      calls += 1;
+    });
+    stream.emit('error', writeError('EPIPE'));
+    stream.emit('error', writeError('EPIPE'));
+    expect(calls).toBe(1);
+  });
+
   it('still throws any other write error', () => {
     const stream = new EventEmitter();
     const closed = watchForClosedPipe(stream);
@@ -80,4 +91,12 @@ describe.concurrent('a reader that stops early', () => {
     expect(run.stderr).not.toContain('EPIPE');
     expect(run.stderr).not.toContain('Error');
   }, 60_000);
+
+  it('stops live early instead of waiting for --seconds', async () => {
+    const started = Date.now();
+    const run = await cliClosedEarly('live', '--sim', '--seconds', '120', '--db', join(dir, 'live.db'));
+    expect(Date.now() - started).toBeLessThan(60_000);
+    expect(run.signal).toBeNull();
+    expect(run.stderr).not.toContain('EPIPE');
+  }, 90_000);
 });

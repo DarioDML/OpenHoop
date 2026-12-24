@@ -40,6 +40,11 @@ export interface Context {
   deviceSelector: string | undefined;
   tzOffsetS: number;
   log(line: string): void;
+  /**
+   * Aborts when nobody reads the output any more (the reader of a pipe closed it).
+   * A command that runs until a time limit should stop early on it.
+   */
+  outputClosed: AbortSignal;
   nowMs(): number;
   store(): Promise<Store>;
   transport(overrides?: { historyDays?: number; seed?: number }): Promise<TransportHandle>;
@@ -51,6 +56,8 @@ export interface Context {
 export interface Sink {
   stdout(text: string): void;
   stderr(text: string): void;
+  /** Aborts when the reader of stdout has gone. Never aborts when left out. */
+  outputClosed?: AbortSignal;
 }
 
 function readSimSettings(args: ParsedArgs): SimSettings | null {
@@ -117,6 +124,7 @@ export function createContext(args: ParsedArgs, sink: Sink): Context {
     deviceSelector: args.string('device'),
     tzOffsetS: -new Date().getTimezoneOffset() * 60,
     log: (line) => (json ? sink.stderr(`${line}\n`) : sink.stdout(`${line}\n`)),
+    outputClosed: sink.outputClosed ?? new AbortController().signal,
     nowMs: () => Date.now(),
 
     async store() {

@@ -76,9 +76,11 @@ function flush(stream: NodeJS.WriteStream): Promise<void> {
 }
 
 async function runFromProcess(): Promise<void> {
-  const stdoutClosed = watchForClosedPipe(process.stdout);
+  const outputClosed = new AbortController();
+  const stdoutClosed = watchForClosedPipe(process.stdout, () => outputClosed.abort());
   const stderrClosed = watchForClosedPipe(process.stderr);
   const code = await main(process.argv.slice(2), {
+    outputClosed: outputClosed.signal,
     stdout: (text) => {
       if (!stdoutClosed()) process.stdout.write(text);
     },
