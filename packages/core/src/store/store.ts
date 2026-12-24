@@ -5,6 +5,7 @@ import { ChunkIntegrityError, decodeChunk, encodeChunk } from './chunkCodec';
 import { UNDATED_BEFORE_S } from '../clockDrift';
 import { forgetHistoryProof } from '../clockRestart';
 import { insertSignals } from '../signals';
+import { believableEdit } from '../sleepEdits';
 import { bulkInsert } from './bulk';
 import { migrate } from './migrations';
 import type {
@@ -704,7 +705,7 @@ export function bindStore(driver: SqlDriver): Store {
 
     async listSleepEdits(deviceId) {
       const rows = await driver.all<SleepEditDb>('SELECT * FROM sleep_edits WHERE device_id = ? ORDER BY onset, id', [deviceId]);
-      return rows.map(toSleepEdit);
+      return rows.map(toSleepEdit).filter(believableEdit);
     },
 
     async saveSleepEdit(edit) {
