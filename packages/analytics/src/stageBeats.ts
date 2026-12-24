@@ -1,3 +1,4 @@
+import { itemAt, noItem } from './guards';
 import { cleanRrRelative } from './rr';
 import { lowerBound } from './series';
 import { dftPowers } from './spectrum';
@@ -74,7 +75,7 @@ function spectrumTables(): SpectrumTables {
     hann[n] = 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (SPECTRUM_N - 1));
     centredSquares += (n - centre) ** 2;
     for (let f = 0; f < FREQ_COUNT; f++) {
-      const angle = (2 * Math.PI * (freq[f] as number) * n) / FS;
+      const angle = (2 * Math.PI * itemAt(freq, f) * n) / FS;
       cos[f * SPECTRUM_N + n] = Math.cos(angle);
       sin[f * SPECTRUM_N + n] = Math.sin(angle);
     }
@@ -96,8 +97,8 @@ export function beatList(rows: readonly Sample[], start: number, epochs: number)
     const rr = row.rr;
     const relT = row.t - start;
     for (let j = 0; j < rr.length; j++) {
-      const x = rr[j] as number;
-      if (!Number.isFinite(x) || x <= 0) continue;
+      const x = rr[j];
+      if (x === undefined || !Number.isFinite(x) || x <= 0) continue;
       out.second.push(relT);
       out.rr.push(x);
     }
@@ -113,8 +114,10 @@ function placeBeats(beats: BeatList): { times: Float64Array; joined: Uint8Array 
   const secArr = beats.second;
   let before = Number.NEGATIVE_INFINITY;
   for (let i = 0; i < n; i++) {
-    const second = secArr[i] as number;
-    const t = before + (rrArr[i] as number) / 1000;
+    const second = secArr[i];
+    const rr = rrArr[i];
+    if (second === undefined || rr === undefined) throw noItem(i, n);
+    const t = before + rr / 1000;
     const fits = t >= second - ANCHOR_EARLY_S && t <= second + ANCHOR_LATE_S;
     before = fits ? t : Math.max(second + ANCHOR_OFFSET_S, before + MIN_STEP_S);
     joined[i] = fits ? 1 : 0;
@@ -134,20 +137,30 @@ function tachogram(times: Float64Array, rr: readonly number[], accepted: readonl
   let p = 0;
   for (let i = 0; i < n; i++) {
     if (accepted[i] !== true) continue;
-    t[p] = times[i] as number;
-    v[p] = rr[i] as number;
+    const time = times[i];
+    const x = rr[i];
+    if (time === undefined || x === undefined) throw noItem(i, n);
+    t[p] = time;
+    v[p] = x;
     p++;
   }
   let next = 0;
   for (let i = 0; i < steps; i++) {
     const q = (i + 0.5) / FS;
-    while (next < kept && (t[next] as number) < q) next++;
+    while (next < kept) {
+      const time = t[next];
+      if (time === undefined) throw noItem(next, kept);
+      if (!(time < q)) break;
+      next++;
+    }
     if (next === 0 || next >= kept) continue;
-    const t0 = t[next - 1] as number;
-    const t1 = t[next] as number;
+    const t0 = t[next - 1];
+    const t1 = t[next];
+    const v0 = v[next - 1];
+    const v1 = v[next];
+    if (t0 === undefined || t1 === undefined || v0 === undefined || v1 === undefined) throw noItem(next, kept);
     if (t1 - t0 > MAX_BEAT_GAP_S) continue;
-    const v0 = v[next - 1] as number;
-    out[i] = v0 + (((v[next] as number) - v0) * (q - t0)) / (t1 - t0);
+    out[i] = v0 + ((v1 - v0) * (q - t0)) / (t1 - t0);
   }
   return out;
 }
@@ -186,7 +199,8 @@ function spectra(series: Float64Array, epochs: number, live: boolean): Spectra {
     let sum = 0;
     for (let n = 0; n < SPECTRUM_N; n++) {
       const idx = startIdx + n;
-      const v = idx >= 0 && idx < seriesLen ? (series[idx] as number) : Number.NaN;
+      const v = idx >= 0 && idx < seriesLen ? series[idx] : Number.NaN;
+      if (v === undefined) throw noItem(idx, seriesLen);
       piece[n] = v;
       if (Number.isNaN(v)) continue;
       count++;
@@ -196,13 +210,19 @@ function spectra(series: Float64Array, epochs: number, live: boolean): Spectra {
     const mean = sum / count;
     let slope = 0;
     for (let n = 0; n < SPECTRUM_N; n++) {
-      const v = piece[n] as number;
+      const v = piece[n];
+      if (v === undefined) throw noItem(n, SPECTRUM_N);
       const d = Number.isNaN(v) ? 0 : v - mean;
       piece[n] = d;
       slope += (n - centre) * d;
     }
     slope /= tab.centredSquares;
-    for (let n = 0; n < SPECTRUM_N; n++) piece[n] = ((piece[n] as number) - slope * (n - centre)) * (hann[n] as number);
+    for (let n = 0; n < SPECTRUM_N; n++) {
+      const v = piece[n];
+      const w = hann[n];
+      if (v === undefined || w === undefined) throw noItem(n, SPECTRUM_N);
+      piece[n] = (v - slope * (n - centre)) * w;
+    }
     dftPowers(piece, tab.cos, tab.sin, FREQ_COUNT, power);
     summarise(power, tab, breathScratch, out, k);
   }
@@ -218,14 +238,16 @@ function summarise(power: Float64Array, tab: SpectrumTables, breath: Float64Arra
   let best = -1;
   const freqSq = tab.freqSq;
   for (let f = 0; f < FREQ_COUNT; f++) {
-    const p = power[f] as number;
+    const p = power[f];
+    const square = freqSq[f];
+    if (p === undefined || square === undefined) throw noItem(f, FREQ_COUNT);
     if (f < LF_TO) {
       lf += p;
       if (f < VLF_TO) vlf += p;
       continue;
     }
     hf += p;
-    const b = p * (freqSq[f] as number);
+    const b = p * square;
     breath[f] = b;
     total += b;
     if (b > best) {
@@ -237,7 +259,8 @@ function summarise(power: Float64Array, tab: SpectrumTables, breath: Float64Arra
   let near = 0;
   let entropy = 0;
   for (let f = HF_FROM; f < FREQ_COUNT; f++) {
-    const b = breath[f] as number;
+    const b = breath[f];
+    if (b === undefined) throw noItem(f, FREQ_COUNT);
     const diff = f - top;
     if (diff >= -PEAK_BINS && diff <= PEAK_BINS) near += b;
     const share = b / total + 1e-12;
@@ -251,7 +274,7 @@ function summarise(power: Float64Array, tab: SpectrumTables, breath: Float64Arra
   out.vlf[k] = Math.log(vlf + 1) - Math.log(lf + hf + 1);
   out.peak[k] = near / total;
   out.entropy[k] = entropy;
-  out.breath[k] = tab.freq[top] as number;
+  out.breath[k] = itemAt(tab.freq, top);
 }
 
 /** The beat measures of every epoch before they are referenced to the night; null when the night has no beats. */
@@ -267,16 +290,26 @@ export function beatMeasures(beats: BeatList, epochs: number, live: boolean): Co
   const diff = new Float64Array(epochs);
   const rrArr = beats.rr;
   for (let i = 0; i < rrArr.length; i++) {
-    const k = Math.floor((times[i] as number) / EPOCH_S);
+    const time = times[i];
+    const rr = rrArr[i];
+    if (time === undefined || rr === undefined) throw noItem(i, rrArr.length);
+    const k = Math.floor(time / EPOCH_S);
     if (accepted[i] !== true || k < 0 || k >= epochs) continue;
-    const rr = rrArr[i] as number;
-    n[k] = (n[k] as number) + 1;
-    sum[k] = (sum[k] as number) + rr;
-    square[k] = (square[k] as number) + rr * rr;
+    const nk = n[k];
+    const sumK = sum[k];
+    const squareK = square[k];
+    if (nk === undefined || sumK === undefined || squareK === undefined) throw noItem(k, epochs);
+    n[k] = nk + 1;
+    sum[k] = sumK + rr;
+    square[k] = squareK + rr * rr;
     if (i === 0 || accepted[i - 1] !== true || joined[i] !== 1) continue;
-    pairs[k] = (pairs[k] as number) + 1;
-    const d = rr - (rrArr[i - 1] as number);
-    diff[k] = (diff[k] as number) + d * d;
+    const pairsK = pairs[k];
+    const diffK = diff[k];
+    const before = rrArr[i - 1];
+    if (pairsK === undefined || diffK === undefined || before === undefined) throw noItem(k, epochs);
+    pairs[k] = pairsK + 1;
+    const d = rr - before;
+    diff[k] = diffK + d * d;
   }
   const out: Columns = new Map();
   for (const name of ['hf', 'lf', 'lfhf', 'vlf', 'peak', 'entropy'] as const) {
@@ -285,7 +318,7 @@ export function beatMeasures(beats: BeatList, epochs: number, live: boolean): Co
   for (const w of [2, 5]) out.set(`breath_${w}m`, windowMedian(spectrum.breath, w, live));
   for (const w of [2, 5, 10]) {
     const sd = windowSd(spectrum.breath, w, live);
-    for (let k = 0; k < epochs; k++) sd[k] = Math.log((sd[k] as number) + BREATH_SD_OFFSET);
+    for (let k = 0; k < epochs; k++) sd[k] = Math.log(itemAt(sd, k) + BREATH_SD_OFFSET);
     out.set(`breath_sd_${w}m`, sd);
   }
   for (const w of [2, 5]) {
@@ -299,18 +332,18 @@ export function beatMeasures(beats: BeatList, epochs: number, live: boolean): Co
     const sdnn = new Float64Array(epochs);
     const rmssd = new Float64Array(epochs);
     for (let k = 0; k < epochs; k++) {
-      const bIn = beatsIn[k] as number;
+      const bIn = itemAt(beatsIn, k);
       if (bIn >= need) {
-        const m = (sumWin[k] as number) / bIn;
+        const m = itemAt(sumWin, k) / bIn;
         mean[k] = m;
-        const v = (sqWin[k] as number) / bIn - m * m;
+        const v = itemAt(sqWin, k) / bIn - m * m;
         sdnn[k] = Math.log(Math.sqrt(v > 0 ? v : 0) + 1);
       } else {
         mean[k] = Number.NaN;
         sdnn[k] = Number.NaN;
       }
-      const pIn = pairsIn[k] as number;
-      rmssd[k] = pIn >= need ? Math.log(Math.sqrt((diffWin[k] as number) / pIn) + 1) : Number.NaN;
+      const pIn = itemAt(pairsIn, k);
+      rmssd[k] = pIn >= need ? Math.log(Math.sqrt(itemAt(diffWin, k) / pIn) + 1) : Number.NaN;
     }
     out.set(`sdnn_${w}m`, sdnn);
     out.set(`rmssd_${w}m`, rmssd);
@@ -329,7 +362,7 @@ export function beatFeatures(measures: Columns | null, epochs: number): Columns 
   for (let k = 0; k < epochs; k++) {
     let ok = true;
     for (let c = 0; c < cols.length; c++) {
-      if (!Number.isFinite((cols[c] as Float64Array)[k] as number)) {
+      if (!Number.isFinite(cols[c]?.[k])) {
         ok = false;
         break;
       }
@@ -345,19 +378,28 @@ export function beatFeatures(measures: Columns | null, epochs: number): Columns 
   for (const [name, column] of measures) {
     let p = 0;
     for (let k = 0; k < epochs; k++) {
-      if (complete[k] === 1) scratch[p++] = column[k] as number;
+      if (complete[k] !== 1) continue;
+      const v = column[k];
+      if (v === undefined) throw noItem(k, epochs);
+      scratch[p++] = v;
     }
     scratch.sort();
     const mid = usable >> 1;
-    const middle = (usable & 1) === 1 ? (scratch[mid] as number) : ((scratch[mid - 1] as number) + (scratch[mid] as number)) / 2;
-    for (let i = 0; i < usable; i++) scratch[i] = Math.abs((scratch[i] as number) - middle);
+    const middle = (usable & 1) === 1 ? itemAt(scratch, mid) : (itemAt(scratch, mid - 1) + itemAt(scratch, mid)) / 2;
+    for (let i = 0; i < usable; i++) {
+      const v = scratch[i];
+      if (v === undefined) throw noItem(i, usable);
+      scratch[i] = Math.abs(v - middle);
+    }
     scratch.sort();
-    const mad = (usable & 1) === 1 ? (scratch[mid] as number) : ((scratch[mid - 1] as number) + (scratch[mid] as number)) / 2;
+    const mad = (usable & 1) === 1 ? itemAt(scratch, mid) : (itemAt(scratch, mid - 1) + itemAt(scratch, mid)) / 2;
     const spread = Math.max(MAD_SCALE * mad, MAD_FLOOR);
     const normed = new Float64Array(epochs);
     for (let k = 0; k < epochs; k++) {
       if (complete[k] === 1) {
-        const z = ((column[k] as number) - middle) / spread;
+        const v = column[k];
+        if (v === undefined) throw noItem(k, epochs);
+        const z = (v - middle) / spread;
         normed[k] = z < -Z_CAP ? -Z_CAP : z > Z_CAP ? Z_CAP : z;
       } else {
         normed[k] = Number.NaN;

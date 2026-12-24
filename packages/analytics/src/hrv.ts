@@ -1,3 +1,4 @@
+import { itemAt } from './guards';
 import { BEAT_TIMING_TILE_S, noisyBeatTiming } from './beatTiming';
 import { RR_MAX_MS, RR_MAX_STEP_MS, RR_MIN_MS, cleanRrRelative, rmssdAccepted, stepRejectedShare } from './rr';
 import { isValidHr, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
@@ -60,7 +61,7 @@ function windowRmssdRange(rr: readonly number[], from: number, to: number, meanH
   let sum = 0;
   let prev = Number.NaN;
   for (let i = from; i < to; i++) {
-    const x = rr[i] as number;
+    const x = itemAt(rr, i);
     if (!(x >= RR_MIN_MS && x <= RR_MAX_MS)) continue;
     if (Number.isNaN(prev)) {
       cleanCount++;
@@ -130,26 +131,26 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
     const firstBeat = new Int32Array(n + 1);
     const rrFlat: number[] = [];
     for (let i = 0; i < n; i++) {
-      const s = slice[i] as Sample;
+      const s = itemAt(slice, i);
       const hr = s.hr;
       const valid = isValidHr(hr);
-      hrCount[i + 1] = (hrCount[i] as number) + (valid ? 1 : 0);
-      hrSum[i + 1] = (hrSum[i] as number) + (valid ? hr : 0);
+      hrCount[i + 1] = itemAt(hrCount, i) + (valid ? 1 : 0);
+      hrSum[i + 1] = itemAt(hrSum, i) + (valid ? hr : 0);
       const srr = s.rr;
-      for (let j = 0; j < srr.length; j++) rrFlat.push(srr[j] as number);
+      for (let j = 0; j < srr.length; j++) rrFlat.push(itemAt(srr, j));
       firstBeat[i + 1] = rrFlat.length;
     }
     let lo = 0;
     let hi = 0;
     for (let start = period.onset; start + HRV_WINDOW_S <= period.offset + 1; start += HRV_STEP_S) {
       const end = start + HRV_WINDOW_S;
-      while (lo < n && (slice[lo] as Sample).t < start) lo++;
+      while (lo < n && itemAt(slice, lo).t < start) lo++;
       if (hi < lo) hi = lo;
-      while (hi < n && (slice[hi] as Sample).t < end) hi++;
-      const count = (hrCount[hi] as number) - (hrCount[lo] as number);
+      while (hi < n && itemAt(slice, hi).t < end) hi++;
+      const count = itemAt(hrCount, hi) - itemAt(hrCount, lo);
       if (count === 0) continue;
-      const meanHr = ((hrSum[hi] as number) - (hrSum[lo] as number)) / count;
-      const v = windowRmssdRange(rrFlat, firstBeat[lo] as number, firstBeat[hi] as number, meanHr, HRV_WINDOW_S);
+      const meanHr = (itemAt(hrSum, hi) - itemAt(hrSum, lo)) / count;
+      const v = windowRmssdRange(rrFlat, itemAt(firstBeat, lo), itemAt(firstBeat, hi), meanHr, HRV_WINDOW_S);
       if (v === null) continue;
       values.push(v);
       if ((start - period.onset) % BEAT_TIMING_TILE_S === 0) tiles.push(slice.slice(lo, hi));

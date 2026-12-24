@@ -1,3 +1,5 @@
+import { itemAt } from './guards';
+
 export type ZoneSeconds = [number, number, number, number, number, number];
 
 export const ZONE_EDGES_PERCENT = [40, 60, 70, 80, 90] as const;
@@ -65,7 +67,7 @@ export function zoneSeconds(hr: (number | null)[], rest: number, max: number, fl
       } else {
         idx = zoneIndex(h, rest, max, floors);
       }
-      z[idx] = (z[idx] as number) + 1;
+      z[idx] = itemAt(z, idx) + 1;
     }
     return z;
   }
@@ -88,7 +90,7 @@ export function zoneSeconds(hr: (number | null)[], rest: number, max: number, fl
         }
       }
     }
-    z[idx] = (z[idx] as number) + 1;
+    z[idx] = itemAt(z, idx) + 1;
   }
   return z;
 }

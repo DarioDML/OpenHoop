@@ -1,3 +1,4 @@
+import { itemAt, noItem } from './guards';
 import { RR_MAX_STEP_MS, cleanRrRelative, inRrRange } from './rr';
 import type { Sample } from './types';
 
@@ -138,7 +139,7 @@ const BIN_COS: Float64Array = (() => {
   for (let b = 0; b < BIN_COUNT; b++) {
     const k = FIRST_BIN + b;
     const off = b * N;
-    for (let i = 0; i < N; i++) out[off + i] = COS[(k * i) % N] as number;
+    for (let i = 0; i < N; i++) out[off + i] = itemAt(COS, (k * i) % N);
   }
   return out;
 })();
@@ -147,7 +148,7 @@ const BIN_SIN: Float64Array = (() => {
   for (let b = 0; b < BIN_COUNT; b++) {
     const k = FIRST_BIN + b;
     const off = b * N;
-    for (let i = 0; i < N; i++) out[off + i] = SIN[(k * i) % N] as number;
+    for (let i = 0; i < N; i++) out[off + i] = itemAt(SIN, (k * i) % N);
   }
   return out;
 })();
@@ -155,24 +156,27 @@ const SEG_X = new Float64Array(N);
 
 function addSegment(run: readonly number[], from: number, power: Float64Array): void {
   let mean = 0;
-  for (let i = 0; i < N; i++) mean += (run[from + i] as number) / N;
+  for (let i = 0; i < N; i++) mean += itemAt(run, from + i) / N;
   let slope = 0;
-  for (let i = 0; i < N; i++) slope += (i - CENTRE) * (run[from + i] as number);
+  for (let i = 0; i < N; i++) slope += (i - CENTRE) * itemAt(run, from + i);
   slope /= SPREAD;
   for (let i = 0; i < N; i++) {
-    SEG_X[i] = (WINDOW[i] as number) * ((run[from + i] as number) - mean - slope * (i - CENTRE));
+    SEG_X[i] = itemAt(WINDOW, i) * (itemAt(run, from + i) - mean - slope * (i - CENTRE));
   }
   for (let b = 0; b < BIN_COUNT; b++) {
     let re = 0;
     let im = 0;
     const off = b * N;
     for (let i = 0; i < N; i++) {
-      const xv = SEG_X[i] as number;
-      re += xv * (BIN_COS[off + i] as number);
-      im += xv * (BIN_SIN[off + i] as number);
+      const xv = SEG_X[i];
+      const c = BIN_COS[off + i];
+      const s = BIN_SIN[off + i];
+      if (xv === undefined || c === undefined || s === undefined) throw noItem(off + i, BIN_COS.length);
+      re += xv * c;
+      im += xv * s;
     }
     const k = FIRST_BIN + b;
-    power[k] = (power[k] as number) + re * re + im * im;
+    power[k] = itemAt(power, k) + re * re + im * im;
   }
 }
 
@@ -232,7 +236,7 @@ export function noisyBeatTiming(tiles: readonly (readonly Sample[])[]): boolean 
   for (let i = 0; i < total; i++) {
     const remaining = total - i;
     if (noisyCount + remaining <= needed) return false;
-    const parts = stretches(tiles[i] as readonly Sample[]);
+    const parts = stretches(itemAt(tiles, i));
     const step = parts.flatMap((rr) => stepRuns(rr));
     if (beatTiming(step)?.noisy !== true) continue;
     const rel = parts.flatMap((rr) => relativeRuns(rr));
