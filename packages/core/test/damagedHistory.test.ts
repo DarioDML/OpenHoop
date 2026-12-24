@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeImu } from '@openhoop/protocol';
-import { Session, openStore, sampleFromPacket, signalsFromPacket, syncHistory } from '../src/index';
+import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeImu, toHex } from '@openhoop/protocol';
+import { Session, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory } from '../src/index';
 import type { Packet } from '@openhoop/protocol';
-import type { Store } from '../src/index';
+import type { Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
 import { FakeTransport, VirtualClock, biometricChunk, historyComplete, scriptBand } from './fakeTransport';
 
@@ -24,6 +24,42 @@ beforeEach(async () => {
 afterEach(async () => {
   await store.driver.close();
 });
+
+/** A band that remembers what was acknowledged from one connection to the next. */
+class Band {
+  acknowledged: string[] = [];
+  loseAcks = false;
+
+  constructor(private chunks: Uint8Array[][]) {}
+
+  async sync(): Promise<SyncResult> {
+    const transport = new FakeTransport();
+    const serve = (emit: (characteristic: string, frame: Uint8Array) => void): void => {
+      for (const frame of this.chunks[0] ?? [historyComplete(NOW_S)]) emit(GATT.dataFromStrap, frame);
+    };
+    scriptBand(transport, {
+      clock,
+      onCommand: (out, emit) => {
+        if (out.command === 22) {
+          serve(emit);
+          return true;
+        }
+        if (out.command !== 23) return false;
+        if (this.loseAcks) {
+          transport.dropLink();
+          return true;
+        }
+        this.acknowledged.push(toHex(out.args.slice(1, 9)));
+        this.chunks = this.chunks.slice(1);
+        serve(emit);
+        return true;
+      },
+    });
+    const session = new Session(transport, { clock });
+    await session.open();
+    return syncHistory(session, store, { deviceId });
+  }
+}
 
 describe('a frame whose end never came', () => {
   it('asks for the chunk again instead of waiting in silence', async () => {
@@ -49,6 +85,25 @@ describe('a frame whose end never came', () => {
     await session.open();
     expect(await syncHistory(session, store, { deviceId })).toMatchObject({ stoppedBy: 'complete', chunks: 1, samples: 5 });
     expect(requests).toBe(2);
+  });
+});
+
+describe('records that never arrive', () => {
+  const sync = async (frames: Uint8Array[]): Promise<number | null> => {
+    expect(await new Band([frames]).sync()).toMatchObject({ stoppedBy: 'complete', chunks: 1 });
+    return (await syncDiagnostics(store, deviceId)).missingRecords;
+  };
+
+  it('are counted and never block the chunk', async () => {
+    const chunk = biometricChunk(0, { firstT: T0, count: 100 });
+    expect(await sync(chunk.filter((_, i) => i < 20 || i > 24))).toBe(5);
+    expect(await sync(biometricChunk(1, { firstT: T0 + 500, count: 10 }))).toBe(0);
+  });
+
+  it('are not made up when each kind of record has a numbering of its own', async () => {
+    const heart = biometricChunk(0, { firstT: T0, count: 6 });
+    const mixed = heart.flatMap((frame, i) => (i > 0 && i < 7 ? [frame, encodeImu({ recordIndex: 40 + i, unixS: T0 + i, accel: [[1], [1], [1]], gyro: [[1], [1], [1]] })] : [frame]));
+    expect(await sync(mixed)).toBe(0);
   });
 });
 

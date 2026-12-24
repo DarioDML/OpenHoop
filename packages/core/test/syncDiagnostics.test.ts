@@ -32,14 +32,14 @@ describe('syncDiagnostics', () => {
   }
 
   it('knows nothing before the first sync', async () => {
-    expect(await syncDiagnostics(store, deviceId)).toEqual({ unknownFrames: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null });
+    expect(await syncDiagnostics(store, deviceId)).toEqual({ unknownFrames: null, missingRecords: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null });
   });
 
   it('counts undecodable frames over the chunks of the last sync only, with its clock offset and page pointers', async () => {
     await chunk(T0, 9, 4);
     await chunk(T0 + 86_400, 2, 3);
     await chunk(T0 + 86_430, 1, -2, { readPage: 120, writePage: 180, trimPage: 40 });
-    expect(await syncDiagnostics(store, deviceId)).toEqual({ unknownFrames: 3, clockOffsetS: -2, readPage: 120, writePage: 180, trimPage: 40 });
+    expect(await syncDiagnostics(store, deviceId)).toEqual({ unknownFrames: 3, missingRecords: null, clockOffsetS: -2, readPage: 120, writePage: 180, trimPage: 40 });
   });
 
   it('takes the newest clock offset the last sync has, even when the newest chunk has none', async () => {

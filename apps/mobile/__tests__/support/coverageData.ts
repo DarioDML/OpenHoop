@@ -191,7 +191,7 @@ export function coverageData(): AppDataOverrides {
     sleepStagesBetween: async (from, to) => series(from, to).map((t, i) => ({ t, stage: (['light', 'deep', 'rem', 'wake'] as const)[i % 4] ?? 'light' })),
     bandEvents: async () => [{ t: COVERAGE_NOW_S - 600, kind: 'wear', text: 'bandPage.event.wearOn' }],
     consoleLines: async () => [{ t: COVERAGE_NOW_S - 600, text: 'demo console line' }],
-    syncDiagnostics: async () => ({ unknownFrames: 2, clockOffsetS: 1, readPage: 10, writePage: 12, trimPage: 8 }),
+    syncDiagnostics: async () => ({ unknownFrames: 2, missingRecords: 0, clockOffsetS: 1, readPage: 10, writePage: 12, trimPage: 8 }),
     wearDetection: async () => ({ t: COVERAGE_NOW_S, opticalNear: 8, opticalRatio: 9, ambient: 1, skinTempC: 33 }),
     lastSignal: () => ({ rssi: -60, at: COVERAGE_NOW_S, source: 'connection' }),
     historySamples: async () => ({ from: COVERAGE_NOW_S - 8 * 3600, to: COVERAGE_NOW_S, samples: 3, motionG: [0.1, 0.2, 0.1], skinTempC: [33, 34, 33], rrMs: [1000, 1100, 1000], skinRange: { low: 33, high: 34 }, rrRange: { low: 1000, high: 1100 } }),

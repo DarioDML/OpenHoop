@@ -4,6 +4,7 @@ import { MAX_CLOCK_OFFSET_S, UNDATED_BEFORE_S, isBelievable } from './clockDrift
 import { historyEmptied, loadClockRestart, noteHistoryEmptied, restartedTime, saveClockRestart } from './clockRestart';
 import type { ClockRestart } from './clockRestart';
 import type { HeldChunk } from './lockProbe';
+import { RecordGaps, saveMissingRecords } from './recordGaps';
 import { ChunkBuilder } from './store/chunkCodec';
 import type { ChunkCompressor } from './store/chunkCodec';
 import { consoleRowFromPacket, eventRowFromPacket, packEventFromPacket, sampleFromPacket } from './mapping';
@@ -186,6 +187,7 @@ interface ChunkTally {
   content: number;
   /** Newest record with a real date, so that records from after a clock restart are only placed later than it. */
   datedT: number | null;
+  gaps: RecordGaps;
   /** Set when the chunk holds records whose time was corrected. */
   restartOffsetS: number | null;
   spontaneous: { packet: Packet; raw: Uint8Array }[];
@@ -213,6 +215,7 @@ function emptyTally(rules: Pick<FrameRules, 'restart'>): ChunkTally {
     discarded: 0,
     content: 0,
     datedT: rules.restart?.datedT ?? null,
+    gaps: new RecordGaps(),
     restartOffsetS: null,
     spontaneous: [],
   };
@@ -228,6 +231,7 @@ function isMeta(packet: Packet, name: string): packet is Extract<Packet, { kind:
 
 function addFrame(tally: ChunkTally, rules: FrameRules, packet: Packet, raw: Uint8Array): void {
   const before = tally.chunk.frames.length;
+  if (packet.kind === 'record') tally.gaps.add(packet);
   addFrameKind(tally, rules, packet, raw);
   if (tally.chunk.frames.length === before) return;
   if (!isChunkMarker(packet)) tally.content += 1;
@@ -360,6 +364,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     nowS,
   };
   const { ownerSince } = device;
+  let missing: number | null = null;
   let range: DataRange | null = null;
 
   const progress = (): void =>
@@ -383,8 +388,15 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     totalPages: range?.totalPages ?? previous?.totalPages ?? null,
   });
 
+  const countMissing = async (tally: ChunkTally): Promise<void> => {
+    if (missing !== null && tally.gaps.missing === 0) return;
+    missing = (missing ?? 0) + tally.gaps.missing;
+    await saveMissingRecords(store, deviceId, missing);
+  };
+
   const commit = async (tally: ChunkTally, endToken: Uint8Array | null): Promise<void> => {
     totals.discardedBeforeOwner += tally.discarded;
+    await countMissing(tally);
     if (tally.content === 0) return;
     const candidateNewest = newest(newestSampleT, tally.samples);
     const state = syncState(endToken);
