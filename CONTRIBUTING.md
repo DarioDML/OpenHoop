@@ -2,6 +2,24 @@
 
 Thanks for looking. Reports from real bands help most, code is welcome, and a question is fine too.
 
+## With a band
+
+- **Say how it went.** A [band report](https://github.com/DarioDML/OpenHoop/issues/new?template=band-report.yml) helps even when nothing worked. Another firmware, another phone and a 5.0 are worth the most.
+- **Run `triage` on macOS or Linux.** Only Windows was tried. The command reads and changes nothing on the band: `npm run openhoop -- triage`. Tell us in words how far it got. Do not paste its output or the snapshot file it saves: they hold the serial number and name of your band.
+- **Answer an open question.** [The protocol map](docs/PROTOCOL.md#open-questions) lists the bytes and events nobody has explained, and how to report one without giving away your own data.
+- **Donate data.** [Donate your data](docs/donate-data.md) explains what goes in, what the app takes out, and that the result is public health data linked to your GitHub account.
+
+## Without a band
+
+The simulated band speaks the same protocol, so all of this works on a laptop:
+
+- **Screens, texts and accessibility** in `apps/mobile`, with the demo band.
+- **Scores and their tests** in `packages/analytics`: plain functions from samples to numbers.
+- **Exports and imports** in `packages/core`.
+- **The command line** in `apps/cli`.
+- **The simulated band itself** in `packages/sim`. Its nights are almost alike, and real ones are not.
+- **Documentation.** If you got stuck, that is a bug in the text.
+
 ## Where does my change go?
 
 | Your change | Goes in |
@@ -37,29 +55,18 @@ npm install && npm test
 cd apps/mobile && npm install && npm test
 ```
 
-The app is its own npm project and reads the packages by path, so install the root first.
+The app is its own npm project and reads the packages by path, so install the root first. The second line is only needed for the phone app. Running the app itself needs the Android SDK, or a Mac with Xcode.
 
 You do not need a band: the simulated band speaks the same protocol, and the app has a demo band.
 
 ## Before you open a pull request
 
-In the root, for the packages and the command line:
-
 ```
-npm run lint
-npm run typecheck
-npm test
+npm run lint && npm run typecheck && npm test
+cd apps/mobile && npx expo customize tsconfig.json && npm run typecheck && npm test
 ```
 
-In `apps/mobile`:
-
-```
-npx expo customize tsconfig.json
-npx tsc --noEmit
-npm test
-```
-
-The first line generates Expo Router's route types, as CI does, so that the type check catches a link to a screen that does not exist. Without it the check passes locally and fails on the pull request. If it changes `tsconfig.json`, leave that change out of your commit.
+Only documentation changed? Then you can leave these to the checks on the pull request. `npx expo customize tsconfig.json` makes the list of screens that the typecheck compares links with; without it a wrong link passes on your computer and fails on the pull request. If it changes `tsconfig.json`, leave that change out of your commit.
 
 ## Tests
 
@@ -74,7 +81,7 @@ The packages and the command line are tested with Vitest (`packages/*/test`, `ap
 
 ## Reporting
 
-- A bug or a number that looks wrong: [open an issue](https://github.com/DarioDML/OpenHoop/issues/new/choose). Leave out health values and serial numbers you do not want to be public.
+- A bug or a number that looks wrong: [open an issue](https://github.com/DarioDML/OpenHoop/issues/new/choose). Issues are public: leave out health values and serial numbers.
 - A security problem: see [SECURITY.md](SECURITY.md).
 - A change in how something works for users: open an issue first, so nobody builds the wrong thing.
 

@@ -1,8 +1,10 @@
 # BLE protocol
 
-How OpenHoop talks to a WHOOP 5.0 or MG, as implemented in `packages/protocol` and `packages/core`. This page describes what the code does, not everything a band can do. Where each fact comes from, and whether it was checked on real hardware, is in [provenance.md](provenance.md). Most of it was not. What has been run on which band is in [band.md](band.md).
+The developer reference: the services, offsets, commands, sync rules and errors as `packages/protocol` and `packages/core` implement them. For an introduction, a frame taken apart byte by byte, how to try it without a band and the open questions, start with [PROTOCOL.md](PROTOCOL.md).
 
-All multi-byte integers are little-endian. "Frame offset" means the byte position counted from the start marker.
+This page describes what the code does, not everything a band can do. Where each fact comes from, and whether it was checked on real hardware, is in [provenance.md](provenance.md). Most of it was not. What has been run on which band is in [band.md](band.md).
+
+Multi-byte integers are little-endian, except the 18-bit samples of the raw ECG record. "Frame offset" means the byte position counted from the start marker.
 
 ## GATT services and characteristics
 
@@ -48,31 +50,7 @@ A frame may arrive split over several notifications, or several frames in one. `
 
 A command body is packet type `35`, a sequence byte, the command number, then the arguments (`buildCommand` in `packages/protocol/src/commands.ts`).
 
-### Worked example
-
-The first frame `Session.open()` sends is `GET_HELLO` (145) with the single argument `1`:
-
-```ts
-buildCommand(Command.GET_HELLO, Uint8Array.of(1), 1)
-```
-
-```text
-aa 01 08 00 00 01 e6 71 23 01 91 01 36 3e 5c 8d
-```
-
-| Bytes | Meaning |
-| --- | --- |
-| `aa 01` | Start marker, format 1 |
-| `08 00` | Declared length 8, so the frame is 16 bytes |
-| `00 01` | Destination 0, source 1 |
-| `e6 71` | CRC16 `0x71E6` over the six bytes before it |
-| `23` | Packet type 35, command |
-| `01` | Sequence 1 |
-| `91` | Command 145, `GET_HELLO` |
-| `01` | Argument |
-| `36 3e 5c 8d` | CRC32 `0x8D5C3E36` over `23 01 91 01` |
-
-This is the golden vector in `packages/protocol/test/commands.test.ts`.
+`GET_HELLO` is taken apart byte by byte in [PROTOCOL.md](PROTOCOL.md#a-frame); it is also the golden vector in `packages/protocol/test/commands.test.ts`.
 
 ### Command classes
 
@@ -148,19 +126,7 @@ Offsets here are inside the body (frame offset 13 is body offset 0).
 
 ## Packet types
 
-The body starts with the packet type at frame offset 8. `decodeValidatedFrame` handles:
-
-| Type | Name | Decoded as |
-| --- | --- | --- |
-| 36 | Command response | `commandResponse` |
-| 40 | Realtime data | `realtimeHr` |
-| 43 | Realtime raw data | `record` |
-| 47 | Historical data | `record` |
-| 48 | Event | `event` |
-| 49 | Metadata | `metadata` |
-| 50 | Console log | `console` |
-| 54 | Battery pack event | `packEvent` |
-| other | | `unknown`; a history sync still stores the frame |
+The body starts with the packet type at frame offset 8; [PROTOCOL.md](PROTOCOL.md#packet-types) names them all. `decodeValidatedFrame` returns `commandResponse` (36), `realtimeHr` (40), `record` (43 and 47), `event` (48), `metadata` (49), `console` (50), `packEvent` (54) and `unknown` for any other type. A history sync stores unknown frames too.
 
 ### Realtime heart rate (40)
 
@@ -206,17 +172,7 @@ Packet 43 and 47 share a header (schema `data_record_header`):
 | 15 | Clock `u32` |
 | 19 | Sub-second `u16` |
 
-Each known layout has one frame length. A frame of another length decodes as `unknown` with reason `length`; an unlisted layout with reason `layout`. In both cases a history sync still stores the frame.
-
-| Layout | Frame length | Content |
-| --- | --- | --- |
-| 16 | 1584 | Raw ECG |
-| 17 | 240 | Filtered ECG |
-| 18 | 124 | Biometric summary, one per second |
-| 20 | 2140 | Optical blocks |
-| 21 | 1244 | Accelerometer and gyroscope |
-| 22 | 188 | Queued channel record |
-| 26 | 88 | Compact optical window |
+Each known layout has one frame length, listed with its content under [record layouts](PROTOCOL.md#record-layouts) and in `RECORD_LENGTHS`. A frame of another length decodes as `unknown` with reason `length`; an unlisted layout with reason `layout`. In both cases a history sync still stores the frame.
 
 ### R18, the biometric summary
 
@@ -255,7 +211,7 @@ aa 01 74 00 01 00 3f b1  2f 12 80 07 00 00 00 80
 
 ### Other layouts
 
-- **R16** (raw ECG): quality `u8`@21, state bits @22, sample count `u16`@32, up to 500 samples of 3 bytes from @34 (18-bit two's complement), lead count @1534, lead I from @1535, lead Q from @1557 (up to 11 `i16` each).
+- **R16** (raw ECG, big-endian samples): quality `u8`@21, state bits @22, sample count `u16`@32, up to 500 samples of 3 bytes from @34 (18-bit two's complement), lead count @1534, lead I from @1535, lead Q from @1557 (up to 11 `i16` each).
 - **R17** (filtered ECG): the same status bytes, up to 100 `i16` samples from @34.
 - **R20** (optical): five blocks starting at 26, 448, 870, 1292 and 1714; relative to a block: count `u8`@0 (at most 50), source and drive for two LEDs @1–6, two detectors with range and offset @7–20, `i32` samples from @21 and @221.
 - **R21** (motion): rate `u8`@22, accelerometer count `u16`@24, gyroscope count `u16`@630, `i16` axes from 28, 228, 428 and 640, 840, 1040 (at most 100 each). Gyroscope `-32768` means invalid. The scales used are 1/4096 g and 1/16.384 °/s per step.
@@ -266,14 +222,12 @@ aa 01 74 00 01 00 3f b1  2f 12 80 07 00 00 00 80
 
 ## History sync
 
-`syncHistory` in `packages/core/src/sync.ts`. It needs a device with an owner start time (`OwnerSinceRequiredError` otherwise).
+`syncHistory` in `packages/core/src/sync.ts`. The order (ask, receive a chunk, store it, only then acknowledge) is in [PROTOCOL.md](PROTOCOL.md#how-history-is-read). In detail:
 
-1. With the default `strict` clock policy, stop with `clock` unless the band clock is within 120 s of the phone. A band clock that restarted near zero would otherwise date new records before the owner start time.
-2. Read `GET_DATA_RANGE`. If no pages are behind, the sync is complete.
-3. Send `SEND_HISTORICAL_DATA`.
-4. Collect the frames between `HISTORY_START` and `HISTORY_END`.
-5. At `HISTORY_END`, **commit the chunk to the store first** (raw frames, decoded samples, events and sync state, including the end token, in one transaction), **then** acknowledge with the end token. If the commit fails, the transfer is aborted and nothing is acknowledged, so the band keeps the data.
-6. Repeat until `HISTORY_COMPLETE`.
+- It needs a device with an owner start time (`OwnerSinceRequiredError` otherwise).
+- With the default `strict` clock policy, it stops with `clock` unless the band clock is within 120 s of the phone. A band clock that restarted near zero would otherwise date new records before the owner start time.
+- It reads `GET_DATA_RANGE` first. If no pages are behind, the sync is complete.
+- A commit holds the raw frames, decoded samples, events and sync state, including the end token, in one transaction. If it fails, the transfer is aborted and nothing is acknowledged, so the band keeps the data.
 
 Records dated before the owner start time are not stored (`strict` policy). A chunk made only of such records is acknowledged without being stored; `discardedBeforeOwner` counts them.
 
@@ -319,6 +273,4 @@ Events and console lines can arrive on their own, so a re-request carries them o
 
 `Session.integrityErrors` counts skipped bytes plus frames that could not be decoded. The history sync uses it to spot damage.
 
-## Trying it without a band
-
-`packages/sim` holds a `SimBand` that speaks these frames, including locks, dropped acknowledgements and damaged notifications. See [ARCHITECTURE.md](ARCHITECTURE.md#the-simulated-band).
+To try any of this without a band, see [PROTOCOL.md](PROTOCOL.md#try-it-without-a-band) and [the simulated band](ARCHITECTURE.md#the-simulated-band).
