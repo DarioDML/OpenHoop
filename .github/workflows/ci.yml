@@ -323,14 +323,25 @@ jobs:
             npx tsx scripts/pr-artifacts/sim-snapshot.ts --days 10 --seed 42 --out "$out/head-snapshot.json"
             cp scripts/pr-artifacts/sim-snapshot.ts "$RUNNER_TEMP/sim-snapshot.ts"
           fi
-          if git checkout --force "$BASE_SHA" 2>/dev/null; then
+          not_compared() {
+            rm -f "$out/base-snapshot.json"
+            echo "::warning title=Health values NOT compared::$1"
+          }
+          if git checkout --force "$BASE_SHA"; then
             if [ "$RUN_SIM" = true ]; then
-              npx tsx "$RUNNER_TEMP/sim-snapshot.ts" --days 10 --seed 42 --out "$out/base-snapshot.json" || true
+              # The head's script has to run inside the checkout: there it is an ES module and finds the base's packages.
+              mkdir -p scripts/pr-artifacts
+              cp "$RUNNER_TEMP/sim-snapshot.ts" scripts/pr-artifacts/sim-snapshot.head.ts
+              npx tsx scripts/pr-artifacts/sim-snapshot.head.ts --days 10 --seed 42 --out "$out/base-snapshot.json" \
+                || not_compared "The snapshot script failed on the base commit; its log is above."
+              rm scripts/pr-artifacts/sim-snapshot.head.ts
             fi
             if [ -n "$BENCH_TARGETS" ]; then
               # shellcheck disable=SC2086
               npx vitest bench --run $BENCH_TARGETS --reporter=verbose --reporter=json --outputFile.json="$out/base-bench.json" || true
             fi
+          elif [ "$RUN_SIM" = true ]; then
+            not_compared "The base commit could not be checked out."
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
