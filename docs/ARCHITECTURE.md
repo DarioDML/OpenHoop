@@ -102,7 +102,7 @@ sequenceDiagram
   B-->>S: HISTORY_COMPLETE
 ```
 
-A damaged chunk is asked for again; a failed commit stops the sync with the error. The limits, the lost-acknowledgement case and lock detection are in [BLE_PROTOCOL.md](BLE_PROTOCOL.md#history-sync).
+A damaged chunk is asked for again, and one that stays damaged for days is stored as far as it can be read and passed over; a failed commit stops the sync with the error. The limits, the lost-acknowledgement case and lock detection are in [BLE_PROTOCOL.md](BLE_PROTOCOL.md#history-sync).
 
 ## Storage and encryption
 

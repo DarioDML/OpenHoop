@@ -240,15 +240,19 @@ A stored chunk is its frames, each prefixed with a `u32` length, compressed with
 
 | Situation | What happens | Result |
 | --- | --- | --- |
-| Damaged bytes or an undecodable frame inside a chunk | Abort, wait for the link to be quiet (2 s, at most 10 s), request again; no acknowledgement | `corrupt` after 3 damaged attempts in a row, or after 20 re-requests in total |
+| Damaged bytes or an undecodable frame inside a chunk | Abort, wait for the link to be quiet (2 s, at most 10 s), request again; no acknowledgement | After 3 damaged attempts in a row see below; `corrupt` after 20 re-requests in total |
 | `HISTORY_END` without a matching start | An already committed token is acknowledged once; otherwise request again | `pending` after 3 |
-| No frame for 15 s | Abort | `idle` |
+| No frame for 15 s | Inside a chunk, first give up on a frame whose end never came and read what follows it; otherwise abort | `idle` |
 | No frame at all and the band says it is locked, or has data-lock firmware (50.43 or later) | | `locked` |
 | Band says its lock state is not set up | | `idle` with `lockUninitialized` |
 | Disconnect | | `disconnect` |
 | Stopped by the caller | Abort | `abort` |
 
 Events and console lines can arrive on their own, so a re-request carries them over to the next attempt.
+
+**A chunk that stays damaged** (`damagedHistory.ts`). After 3 damaged attempts, or when a damaged copy is followed only by the chunk's end, the sync counts against that end token and stops with `corrupt`. Once the same token has failed in at least 4 syncs on at least 3 different days, the intact records are stored, the chunk is acknowledged and the sync goes on; Diagnostics counts the passed-over part. A damaged copy of a chunk that is already stored only needs its acknowledgement. The two limits are OpenHoop's own, and no band has shown permanent damage yet; see [band.md](band.md#history-that-arrives-damaged).
+
+The sync also counts the records the band numbered that never arrived (`recordGaps.ts`). The count is for information only.
 
 `probeLock` (`packages/core/src/lockProbe.ts`) tells whether history is being withheld without acknowledging anything: it reads the lock status and data range, asks for history and keeps the first chunk back, and if nothing comes, tries live heart rate. Its waits are 8 s for history, 6 s for heart rate and 10 s for the end of a chunk. It reports `open`, `locked` or `no-data`.
 
