@@ -112,6 +112,9 @@ import {
   sampleFillPending,
   rebuildStaleSamples,
   noteTzOffset,
+  clearOwedRecompute,
+  loadOwedRecompute,
+  markRecomputeOwed,
   recomputeStaleDays,
   recomputeDays,
   recordHeartRate,
@@ -963,7 +966,8 @@ export class AppController {
           this.fail(error);
         });
       }
-      if (rebuilt.length === 0 && recomputed.length === 0) return;
+      const finished = await this.finishOwedDays();
+      if (rebuilt.length === 0 && recomputed.length === 0 && !finished) return;
       if (this.deviceRow !== null) await this.loadBandReports(this.deviceRow.id);
       this.patch({ syncProgress: null });
       this.patchDevice();
@@ -971,6 +975,19 @@ export class AppController {
       this.patch({ syncProgress: null });
       this.fail(error);
     }
+  }
+
+  /** A sync, a profile change or a calculation that was cut off leaves days behind that no later sync looks back to. */
+  private async finishOwedDays(): Promise<boolean> {
+    const { store } = this.requireApp();
+    let finished = false;
+    for (const device of await store.listDevices()) {
+      const owed = await loadOwedRecompute(store, device.id);
+      if (owed === null) continue;
+      await this.recompute(device.id, owed.from);
+      finished = true;
+    }
+    return finished;
   }
 
   private async rewriteExportedHeartRate(): Promise<void> {
@@ -1592,6 +1609,7 @@ export class AppController {
       await this.setClockBeforeSync(conn);
       const before = await store.getSyncState(deviceId);
       const previousNewest = before?.newestSampleT ?? null;
+      const since = previousNewest === null ? null : previousNewest - INCREMENTAL_RECOMPUTE_BACK_S;
       let backlogRecords: number | null = null;
       const pages: TransferPages = { total: null, newestOnBandS: null, firstSampleS: null };
       try {
@@ -1606,6 +1624,7 @@ export class AppController {
       this.setConnection('syncing');
       const startedAt = Date.now();
       this.patch({ syncProgress: this.progressView('transfer', 0, 0, 0, 0) });
+      await markRecomputeOwed(store, deviceId, since ?? 0);
       const seeded = await this.seedDemoBacklog(deviceId, conn, backlogRecords, pages, quiet?.signal);
       const heldChunk = conn.heldChunk;
       conn.heldChunk = null;
@@ -1629,7 +1648,7 @@ export class AppController {
       }
       if (result.stoppedBy === 'complete') this.backlogPages = 0;
       const computeStarted = Date.now();
-      await this.recompute(deviceId, previousNewest === null ? null : previousNewest - INCREMENTAL_RECOMPUTE_BACK_S);
+      await this.recompute(deviceId, since);
       await this.pruneRaw();
       await this.loadBandReports(deviceId);
       await this.syncAlarm(conn);
@@ -1728,12 +1747,15 @@ export class AppController {
     });
   }
 
-  private async recompute(deviceId: number, since: number | null, onProgress?: (done: number, total: number) => void, choices?: AlgoChoices): Promise<void> {
+  private async recompute(deviceId: number, asked: number | null, onProgress?: (done: number, total: number) => void, choices?: AlgoChoices): Promise<void> {
     const { store } = this.requireApp();
     await this.noteTimeZone();
+    let owed = await markRecomputeOwed(store, deviceId, asked ?? 0);
+    const since = owed.from === 0 ? null : owed.from;
     this.patch({ syncProgress: this.progressView('compute', this.snapshot.syncProgress?.chunks ?? 0, null, 0, 0) });
     const raised = await this.refreshObservedMax(deviceId, since);
     const from = raised && (choices ?? this.snapshot.algoChoices).maxHr === CANDIDATE_ALGO.maxHr ? null : since;
+    if (from === null && since !== null) owed = await markRecomputeOwed(store, deviceId, 0);
     await recomputeDays(
       store,
       {
@@ -1747,6 +1769,7 @@ export class AppController {
       onProgress,
     );
     await this.refreshActivityMetrics(deviceId, from, choices);
+    await clearOwedRecompute(store, deviceId, owed);
     await this.refreshDays();
   }
 
@@ -2444,9 +2467,11 @@ export class AppController {
 
   updateProfile = async (patch: Partial<Profile>): Promise<void> => {
     const { store } = this.requireApp();
-    const { profile, recompute } = await storeProfile(store, this.snapshot.profile, patch);
-    this.patch({ profile });
     const deviceId = this.deviceRow?.id;
+    const { profile, recompute } = await storeProfile(store, this.snapshot.profile, patch, async () => {
+      if (deviceId !== undefined) await markRecomputeOwed(store, deviceId, 0);
+    });
+    this.patch({ profile });
     if (deviceId === undefined || !recompute) return;
     void this.exclusive(async () => {
       this.patch({ syncProgress: this.progressView('compute', 0, null, 0, 0) });
