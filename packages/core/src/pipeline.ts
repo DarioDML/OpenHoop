@@ -40,6 +40,7 @@ import { applySleepEdits, editsTouching, measuredNight } from './sleepEdits';
 import type { MergedSleepPeriod } from './sleepEdits';
 import { emptyWornSeconds, loadWearChanges, phaseAt, readingGaps, wornSeconds } from './wear';
 import type { WearChange } from './wear';
+import { ChunkIntegrityError } from './store/chunkCodec';
 import { bindStore, deleteDayInTx, parseRr, toSampleSource, toSampleState, writeDayInTx, writeSleepStagesInTx } from './store/store';
 import { MAIN_NIGHT_LATEST_TOD_S, MAIN_NIGHT_SCAN_AFTER_S, SKIN_BASELINE_MIN_DAYS } from './thresholds';
 import { loadTzTimeline, localDayStart, nightOffsetS, timeOfDay, tzOffsetAt, tzOffsetsBetween } from './tzTimeline';
@@ -705,6 +706,21 @@ export async function shadowDays(
   return runDays(store, opts, 'shadow', onProgress);
 }
 
+async function sortChunks(store: Store, deviceId: number): Promise<{ readable: number[]; damaged: number[] }> {
+  const readable: number[] = [];
+  const damaged: number[] = [];
+  for (const id of await store.listChunkIds(deviceId)) {
+    try {
+      await store.readChunkFrames(id);
+      readable.push(id);
+    } catch (error) {
+      if (!(error instanceof ChunkIntegrityError)) throw error;
+      damaged.push(id);
+    }
+  }
+  return { readable, damaged };
+}
+
 export async function rebuildFromRaw(
   store: Store,
   deviceId: number,
@@ -713,11 +729,12 @@ export async function rebuildFromRaw(
     const inner = bindStore(tx);
     const device = await inner.getDevice(deviceId);
     const ownerSince = device?.ownerSince ?? null;
-    const chunkIds = await inner.listChunkIds(deviceId);
-    // History whose raw chunk was pruned has no chunk_id and cannot be rebuilt, so only chunk-backed rows are replaced.
-    await tx.run("DELETE FROM samples_1hz WHERE device_id = ? AND source = 'history' AND chunk_id IS NOT NULL", [deviceId]);
-    await tx.run('DELETE FROM imu_blocks WHERE device_id = ? AND chunk_id IS NOT NULL', [deviceId]);
-    await tx.run('DELETE FROM optical_bursts WHERE device_id = ? AND chunk_id IS NOT NULL', [deviceId]);
+    const { readable: chunkIds, damaged } = await sortChunks(inner, deviceId);
+    // History whose raw chunk was pruned has no chunk_id, and a damaged chunk has no frames any more: neither can be rebuilt, so their rows stay.
+    const replaced = `device_id = ? AND chunk_id IS NOT NULL AND chunk_id NOT IN (${damaged.join(', ')})`;
+    await tx.run(`DELETE FROM samples_1hz WHERE source = 'history' AND ${replaced}`, [deviceId]);
+    await tx.run(`DELETE FROM imu_blocks WHERE ${replaced}`, [deviceId]);
+    await tx.run(`DELETE FROM optical_bursts WHERE ${replaced}`, [deviceId]);
     await inner.clearDerived(deviceId);
     let samples = 0;
     let signalRange: { from: number; to: number } | null = null;
