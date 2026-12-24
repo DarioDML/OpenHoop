@@ -1,4 +1,4 @@
-import { DAY_RECORD_VERSION, DAY_RECORD_VERSION_KEY, openStore, parseTzTimeline, recomputeDays, tzTimelineKey, type DayRecord, type SampleRow, type Store } from '@openhoop/core';
+import { DAY_RECORD_VERSION, DAY_RECORD_VERSION_KEY, openStore, parseTzTimeline, tzTimelineKey, type DayRecord, type recomputeDays, type SampleRow, type Store } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import { AppState, type AppStateStatus } from 'react-native';
 
