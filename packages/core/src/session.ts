@@ -83,6 +83,7 @@ export class Session {
   private unsubscribers: (() => Promise<void>)[] = [];
   private cutSkippers: (() => boolean)[] = [];
   private removeDisconnectHook: (() => void) | null = null;
+  private releasing: Promise<void> = Promise.resolve();
   private helloInfo: HelloInfo | null = null;
   private offsetS: number | null = null;
   private disconnected = false;
@@ -246,10 +247,15 @@ export class Session {
     };
   }
 
+  /** Ends the session for everything that still waits on it, the same way a lost link does. */
   async close(): Promise<void> {
+    this.handleDisconnect();
+    await this.releasing;
+  }
+
+  private async release(): Promise<void> {
     this.removeDisconnectHook?.();
     this.removeDisconnectHook = null;
-    this.rejectAll(new DisconnectedError());
     const unsubscribers = this.unsubscribers;
     this.unsubscribers = [];
     for (const unsubscribe of unsubscribers) {
@@ -329,6 +335,7 @@ export class Session {
   private handleDisconnect(): void {
     if (this.disconnected) return;
     this.disconnected = true;
+    this.releasing = this.release();
     this.rejectAll(new DisconnectedError());
     const listeners = this.disconnectListenerSnapshot;
     for (let i = 0; i < listeners.length; i++) (listeners[i] as () => void)();
