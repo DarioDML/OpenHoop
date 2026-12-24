@@ -26,7 +26,7 @@ async function run(ctx: Context): Promise<CommandResult> {
   const to = toText === undefined ? range.last + 1 : localDateEndToUnix(toText, ctx.tzOffsetS, '--to');
   const profile = await ctx.loadProfile();
   ctx.log('Recomputing days...');
-  const days = await recomputeDays(store, { deviceId: device.id, from, to, profile, tzOffsetS: ctx.tzOffsetS });
+  const days = await recomputeDays(store, { deviceId: device.id, from, to, profile, tzOffsetS: ctx.tzOffsetS, nowS: Math.floor(ctx.nowMs() / 1000) });
   const first = days[0]?.day ?? null;
   const last = days[days.length - 1]?.day ?? null;
   ctx.log(days.length === 0 ? 'No days fall in that range.' : `Recomputed ${days.length} days, ${first} to ${last}`);

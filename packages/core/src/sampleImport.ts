@@ -1,3 +1,4 @@
+import { newestDelivered } from './futureDates';
 import type { ImportedSample } from './sampleCsv';
 import type { SampleRow, Store } from './store/types';
 import { OwnerSinceRequiredError } from './sync';
@@ -12,12 +13,12 @@ export interface SampleImportResult {
 
 // Seconds the band already delivered stay as they are: the rows go in as history without a chunk and never replace one.
 // A row newer than the band's newest delivered second is refused, because the sync would then drop the band's own row for it.
-export async function importSamples(store: Store, deviceId: number, rows: readonly ImportedSample[]): Promise<SampleImportResult> {
+export async function importSamples(store: Store, deviceId: number, rows: readonly ImportedSample[], nowS: number): Promise<SampleImportResult> {
   const device = await store.getDevice(deviceId);
   if (device === null) throw new Error(`device ${deviceId} is not in the store`);
   const ownerSince = device.ownerSince;
   if (ownerSince === null) throw new OwnerSinceRequiredError(deviceId);
-  const newest = (await store.getSyncState(deviceId))?.newestSampleT ?? null;
+  const newest = await newestDelivered(store, deviceId, nowS);
   const owned = rows.filter((row) => row.t >= ownerSince);
   const kept = owned.filter((row) => newest !== null && row.t <= newest);
   const samples: SampleRow[] = kept.map((row) => ({ deviceId, source: 'history', spo2Raw: null, chunkId: null, ...row }));

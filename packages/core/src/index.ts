@@ -12,6 +12,7 @@ export * from './sync';
 export { UNDATED_BEFORE_S, isBelievable, latestBelievableS } from './clockDrift';
 export { forgetHistoryProof, loadClockRestart, rememberClockRestart } from './clockRestart';
 export type { ClockRestart } from './clockRestart';
+export * from './futureDates';
 export * from './live';
 export * from './deviceInfo';
 export * from './config';

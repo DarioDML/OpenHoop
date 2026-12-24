@@ -111,8 +111,10 @@ import {
   fillSampleColumns,
   sampleFillPending,
   forgetHistoryProof,
+  isBelievable,
   rebuildStaleSamples,
   rememberClockRestart,
+  repairFutureDates,
   recomputeStaleDays,
   recomputeDays,
   recordHeartRate,
@@ -944,12 +946,14 @@ export class AppController {
         await this.rewriteExportedHeartRate();
       });
       const recomputed = await recomputeStaleDays(store, (deviceId) => (rebuilt.includes(deviceId) ? Promise.resolve() : this.recompute(deviceId, null)));
+      const active = this.deviceRow?.id;
+      const repaired = active !== undefined && (await repairFutureDates(store, active, nowSeconds(), () => this.recompute(active, null)));
       for (const deviceId of rebuilt) {
         await this.afterSignalsFor(deviceId, { from: 0, to: nowSeconds() + DAY_S }, 0).catch((error: unknown) => {
           this.fail(error);
         });
       }
-      if (rebuilt.length === 0 && recomputed.length === 0) return;
+      if (rebuilt.length === 0 && recomputed.length === 0 && !repaired) return;
       if (this.deviceRow !== null) await this.loadBandReports(this.deviceRow.id);
       this.patch({ syncProgress: null });
       this.patchDevice();
@@ -1090,7 +1094,8 @@ export class AppController {
   private async refreshDays(preloadedSmartLog?: AlarmView['smartLog']): Promise<void> {
     const { store } = this.requireApp();
     const row = this.deviceRow;
-    const stored = row === null ? [] : await store.listDays(row.id, EARLIEST_DAY, LATEST_DAY);
+    const nowS = nowSeconds();
+    const stored = row === null ? [] : (await store.listDays(row.id, EARLIEST_DAY, LATEST_DAY)).filter((day) => isBelievable(day.start, nowS));
     const sleepEdits = row === null ? [] : await store.listSleepEdits(row.id);
     const activities = row === null ? [] : await this.activityStore().list(row.id);
     this.dayAside = stored.flatMap(daySetAside);
@@ -1575,6 +1580,7 @@ export class AppController {
       const conn = await this.ensureConnection();
       const deviceId = conn.deviceId;
       await this.setClockBeforeSync(conn);
+      await repairFutureDates(store, deviceId, nowSeconds(), () => this.recompute(deviceId, null));
       const before = await store.getSyncState(deviceId);
       const previousNewest = before?.newestSampleT ?? null;
       let backlogRecords: number | null = null;
@@ -1724,6 +1730,7 @@ export class AppController {
         deviceId,
         from: from ?? 0,
         to: Number.MAX_SAFE_INTEGER,
+        nowS: nowSeconds(),
         profile: this.analyticsProfile(),
         tzOffsetS: deviceTzOffsetS(new Date()),
         choices,
@@ -2381,7 +2388,9 @@ export class AppController {
   }
 
   private async setClockBeforeSync(conn: Connection): Promise<void> {
-    if (clockTrusted(conn.session.clockOffsetS())) return;
+    // Read again: on a link that stayed open, the phone's own date may have been corrected since.
+    const offsetS = await conn.session.readClockOffset().catch(() => conn.session.clockOffsetS());
+    if (clockTrusted(offsetS)) return;
     try {
       await this.syncClockOn(conn);
     } catch (error) {
@@ -2801,7 +2810,7 @@ export class AppController {
         let from: number | null = null;
         for (const file of files) {
           const parsed = parseSampleCsv(file.text, nowSeconds());
-          const done = await importSamples(store, row.id, parsed.rows);
+          const done = await importSamples(store, row.id, parsed.rows, nowSeconds());
           total.added += done.added;
           total.present += done.present;
           total.skipped += parsed.invalid + done.beforeOwner + done.afterNewest;

@@ -20,6 +20,7 @@ import {
   rebuildFromRaw,
   recomputeDays,
   rememberClockRestart,
+  repairFutureDates,
   syncBandClock,
   syncHistory,
 } from '../src/index';
@@ -280,7 +281,7 @@ describe('history recorded after the band clock restarted', () => {
     band.restart();
     band.wear(45);
     await sync();
-    const days = await recomputeDays(store, { deviceId, from: 0, to: Number.MAX_SAFE_INTEGER, profile: { maxHr: 190, birthYear: null, restingHr: null }, tzOffsetS: 0 });
+    const days = await recomputeDays(store, { deviceId, from: 0, to: Number.MAX_SAFE_INTEGER, nowS: band.nowS(), profile: { maxHr: 190, birthYear: null, restingHr: null }, tzOffsetS: 0 });
     expect(days).toHaveLength(1);
     expect(days[0]?.flags).not.toContain('clock-offset');
   });
@@ -416,6 +417,75 @@ describe('records of a previous owner', () => {
     band.wear(30);
     await sync();
     expect(await times()).toHaveLength(5);
+  });
+});
+
+describe('records dated in the future', () => {
+  const wrongDate = 30 * DAY_S;
+
+  it('keep their raw bytes but give no reading, so the newest second stays the real one', async () => {
+    await ownedBand();
+    await sync();
+    band.offsetS = wrongDate;
+    band.wear(10);
+    band.wear(1, 'event');
+    band.offsetS = 0;
+    band.wear(9);
+    const chunks = (await store.listChunkIds(deviceId)).length;
+    const result = await sync();
+    expect(result).toMatchObject({ stoppedBy: 'complete', samples: 9 });
+    expect(await store.listChunkIds(deviceId)).toHaveLength(chunks + 2);
+    expect((await store.getSyncState(deviceId))?.newestSampleT).toBe(band.nowS());
+    expect(await store.eventsOf(deviceId, [9])).toEqual([]);
+    const before = await samples();
+    clock.advance(60 * DAY_S * 1000);
+    await rebuildFromRaw(store, deviceId);
+    expect(await samples()).toEqual(before);
+  });
+
+  it('are discarded while records of a previous owner may still be on the band', async () => {
+    band.offsetS = wrongDate;
+    band.wear(10);
+    band.offsetS = 0;
+    expect(await sync()).toMatchObject({ stoppedBy: 'complete', samples: 0, discardedBeforeOwner: 10 });
+    expect(await store.listChunkIds(deviceId)).toEqual([]);
+  });
+
+  it('are cleared from a database that already has them, and the days since are calculated again', async () => {
+    await ownedBand();
+    await sync();
+    const real = band.nowS();
+    const wrong = real + wrongDate;
+    const row: SampleRow = { deviceId, t: wrong, source: 'history', hr: 60, rr: [], steps: null, skinTempC: null, spo2Raw: null, state: null, motionG: null, chunkId: null };
+    const state = await store.getSyncState(deviceId);
+    if (state === null) throw new Error('no sync state');
+    await store.commitChunk(
+      { deviceId, endToken: null, frames: [encodeBiometric({ recordIndex: 1, unixS: wrong, heartRate: 60 })], clockOffsetS: 0, receivedAt: real },
+      [row],
+      { events: [{ deviceId, t: wrong, event: 9, name: 'x', payloadHex: '' }], console: [], unknownFrames: 0, syncState: { ...state, newestSampleT: wrong } },
+    );
+    const profile = { maxHr: 190, birthYear: null, restingHr: null };
+    const all = { deviceId, from: 0, to: Number.MAX_SAFE_INTEGER, profile, tzOffsetS: 0 };
+    await recomputeDays(store, all);
+    expect(await store.listDays(deviceId, '0000-01-01', '9999-12-31')).toHaveLength(2);
+    expect(await recomputeDays(store, { ...all, nowS: real })).toHaveLength(1);
+
+    const recompute = async (): Promise<void> => void (await recomputeDays(store, { ...all, nowS: real }));
+    await expect(repairFutureDates(store, deviceId, real, () => Promise.reject(new Error('killed')))).rejects.toThrow('killed');
+    expect(await repairFutureDates(store, deviceId, real, recompute)).toBe(true);
+    expect((await store.listDays(deviceId, '0000-01-01', '9999-12-31')).map((d) => d.start <= real)).toEqual([true]);
+    expect((await times()).at(-1)).toBe(real);
+    expect(await store.eventsOf(deviceId, [9])).toEqual([]);
+    expect((await store.getSyncState(deviceId))?.newestSampleT).toBe(real);
+    expect(await repairFutureDates(store, deviceId, real, recompute)).toBe(false);
+  });
+
+  it('do not take good readings along when the phone itself runs behind', async () => {
+    await ownedBand();
+    await sync();
+    const before = await samples();
+    await repairFutureDates(store, deviceId, band.nowS() - DAY_S, () => Promise.resolve());
+    expect(await samples()).toEqual(before);
   });
 });
 

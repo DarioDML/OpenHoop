@@ -15,7 +15,7 @@ import type { Calibration, Interval, Night, Profile, Sample, SleepPeriod } from 
 import { FrameError, decodeFrame } from '@openhoop/protocol';
 import type { Packet } from '@openhoop/protocol';
 import { bindActivityStore } from './activities';
-import { isBelievable } from './clockDrift';
+import { isBelievable, latestBelievableS } from './clockDrift';
 import { placedPacket } from './clockRestart';
 import { finishedSessionSpans } from './strength';
 import { loadAlgoChoices } from './algoChoices';
@@ -74,6 +74,8 @@ const EARLIEST_DAY = '0000-01-01';
 export const SOURCE_RANK: Readonly<Record<SampleSource, number>> = { history: 0, live: 1, hrm: 2 };
 
 export interface RecomputeOptions {
+  /** The phone's time. Readings dated later are left out: a clock was wrong when they were made. */
+  nowS?: number;
   deviceId: number;
   from: number;
   to: number;
@@ -574,7 +576,9 @@ async function runDays(
   const range = await store.sampleBounds(deviceId);
   if (range === null) return [];
   const edits = await store.listSleepEdits(deviceId);
-  const last = edits.reduce((latest, e) => Math.max(latest, e.offset - 1), range.last);
+  const newest = edits.reduce((latest, e) => Math.max(latest, e.offset - 1), range.last);
+  const last = Math.min(newest, (opts.nowS === undefined ? null : latestBelievableS(opts.nowS)) ?? newest);
+  if (range.first > last) return [];
   const skewedRows = await store.driver.all<{ id: number }>(
     'SELECT id FROM raw_chunks WHERE device_id = ? AND ABS(clock_offset_s) > ?',
     [deviceId, CLOCK_OFFSET_LIMIT_S],
