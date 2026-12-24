@@ -551,6 +551,11 @@ function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
 
+/** Days and the highest heart rate read only these fields of an activity. */
+function sameTimes(a: ActivityInput, b: ActivityInput): boolean {
+  return a.start === b.start && a.end === b.end && JSON.stringify(a.paused) === JSON.stringify(b.paused);
+}
+
 export class AppController {
   private snapshot: Snapshot;
   private readonly listeners = new Set<() => void>();
@@ -3836,7 +3841,9 @@ export class AppController {
                 await saveRoute(tx, row.id, route);
                 return row;
               });
-        if (input.source === 'live') {
+        if (previous !== null && previous.deletedAt === null && sameTimes(previous, input)) {
+          await this.loadActivities();
+        } else if (input.source === 'live') {
           this.patch({ syncProgress: this.progressView('compute', 0, null, 0, 0) });
           try {
             await this.recompute(device.id, since);
