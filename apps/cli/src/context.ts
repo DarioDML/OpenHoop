@@ -6,6 +6,7 @@ import type { Store, Transport } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import { NobleTransport } from '@openhoop/ble-node';
 import { parseFirmware } from '@openhoop/protocol';
+import { isRecord } from '@openhoop/protocol/guards';
 import { SimBand } from '@openhoop/sim';
 import { UsageError } from './args';
 import type { ParsedArgs } from './args';
@@ -84,7 +85,16 @@ function resolveDbPath(args: ParsedArgs): string {
   return text === ':memory:' ? text : resolve(text);
 }
 
-function parseProfile(text: string | null): Profile {
+interface Limits {
+  min: number;
+  max: number;
+}
+
+export function profileLimits(nowMs: number): { birthYear: Limits; maxHr: Limits; restingHr: Limits } {
+  return { birthYear: { min: 1900, max: new Date(nowMs).getFullYear() - 5 }, maxHr: { min: 120, max: 230 }, restingHr: { min: 25, max: 120 } };
+}
+
+function parseProfile(text: string | null, nowMs: number): Profile {
   const empty: Profile = { maxHr: null, birthYear: null, restingHr: null };
   if (text === null) return empty;
   let parsed: unknown;
@@ -93,13 +103,10 @@ function parseProfile(text: string | null): Profile {
   } catch {
     return empty;
   }
-  if (typeof parsed !== 'object' || parsed === null) return empty;
-  const candidate = parsed as Record<string, unknown>;
-  const pick = (name: string): number | null => {
-    const value = candidate[name];
-    return typeof value === 'number' && Number.isFinite(value) ? value : null;
-  };
-  return { maxHr: pick('maxHr'), birthYear: pick('birthYear'), restingHr: pick('restingHr') };
+  if (!isRecord(parsed)) return empty;
+  const pick = (value: unknown, { min, max }: Limits): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : null);
+  const limits = profileLimits(nowMs);
+  return { maxHr: pick(parsed.maxHr, limits.maxHr), birthYear: pick(parsed.birthYear, limits.birthYear), restingHr: pick(parsed.restingHr, limits.restingHr) };
 }
 
 export function createContext(args: ParsedArgs, sink: Sink): Context {
@@ -149,7 +156,7 @@ export function createContext(args: ParsedArgs, sink: Sink): Context {
     },
 
     async loadProfile() {
-      return parseProfile(await (await context.store()).getSetting(PROFILE_KEY));
+      return parseProfile(await (await context.store()).getSetting(PROFILE_KEY), context.nowMs());
     },
 
     async saveProfile(profile) {
