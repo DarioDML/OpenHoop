@@ -17,7 +17,7 @@ The wire format is in [BLE_PROTOCOL.md](BLE_PROTOCOL.md), the scoring mathematic
 | --- | --- | --- |
 | `packages/protocol` | `@openhoop/protocol` | Frames, commands, record decoders and encoders, the GATT table |
 | `packages/analytics` | `@openhoop/analytics` | Pure calculations: sleep, HRV, Readiness, Load and more |
-| `packages/core` | `@openhoop/core` | Session, history sync, live heart rate, the SQLite store, and the day pipeline that feeds analytics |
+| `packages/core` | `@openhoop/core` | Session, history sync, live heart rate, the SQLite store, the engine that makes days out of readings, and the pipeline between the store and that engine |
 | `packages/sim` | `@openhoop/sim` | A simulated band and synthetic history |
 | `packages/ble-node` | `@openhoop/ble-node` | Laptop Bluetooth for Node |
 | `apps/cli` | | The `openhoop` command line |
@@ -61,8 +61,10 @@ flowchart LR
   sync --> store[(SQLite store)]
   live --> store
   store --> pipeline[recomputeDays]
-  pipeline --> analytics[analytics functions]
-  analytics --> pipeline
+  pipeline --> engine[Calculation engine]
+  engine --> analytics[analytics functions]
+  analytics --> engine
+  engine --> pipeline
   pipeline --> store
   store --> controller[App controller]
   controller --> ui[Screens, widgets, notifications]
@@ -71,7 +73,7 @@ flowchart LR
 1. **Framing.** Each notify characteristic has its own `Reassembler`, which checks both checksums and resynchronises after damaged bytes.
 2. **Decoding.** `Session` turns frames into packets (`decodeValidatedFrame`) and matches command replies.
 3. **Storing.** A history sync stores each chunk's raw frames, the samples decoded from them, events, console lines and sync state together. The raw frames let a later decoder read old data again (`rebuildFromRaw`, `redecode.ts`) for as long as they are kept.
-4. **Scoring.** `recomputeDays` (`packages/core/src/pipeline.ts`) rebuilds daily results from the stored samples, starting from the earliest day that new data affects. The sync paths of the app and the command line note that a calculation is owed before new data comes in (`recomputeOwed.ts`), so one that was cut off is finished by a later run. Which algorithm runs for each metric can be chosen; see [ALGORITHMS.md](ALGORITHMS.md).
+4. **Scoring.** `recomputeDays` (`packages/core/src/pipeline.ts`) reads the stored samples, hands them to the engine in `packages/core/src/engine` and writes the days that come out, starting from the earliest day that new data affects. The engine reads no store, clock, locale or time zone: all of that is passed in, and a test fails if it changes (`enginePurity.test.ts`). Each day also comes with a breakdown of what its Sleep, HRV, Readiness and Load are made of; `explainDays` returns it without storing anything, and no screen shows it yet. The sync paths of the app and the command line note that a calculation is owed before new data comes in (`recomputeOwed.ts`), so one that was cut off is finished by a later run. Which algorithm runs for each metric can be chosen; see [ALGORITHMS.md](ALGORITHMS.md).
 5. **Showing.** The app's controller (`apps/mobile/src/data/controller.ts`) holds the state the screens read. Screens live in `apps/mobile/src/app` (Expo Router).
 
 ## History sync

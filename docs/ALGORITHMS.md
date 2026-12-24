@@ -2,7 +2,7 @@
 
 The full arithmetic behind Sleep, HRV, Readiness and Load, as the code computes them. [Metrics](metrics.md) is the short overview, [Evidence](evidence.md) lists the studies and how deeply each was read, and [Levels](metrics/levels.md) explains the levels A to D.
 
-The pure functions live in `packages/analytics` (`@openhoop/analytics`). `packages/core` (`@openhoop/core`) decides which samples, nights and earlier days each one gets, in `src/day/` and `src/pipeline.ts`. The app and the command line call the same code.
+The pure functions live in `packages/analytics` (`@openhoop/analytics`). `packages/core` (`@openhoop/core`) decides which samples, nights and earlier days each one gets: `src/engine/` makes the days, with the values of one day in `src/day/`, and `src/pipeline.ts` reads the store for it and writes the result. The app and the command line call the same code.
 
 OpenHoop's scores are its own. They do not reproduce the vendor's, and none has been validated for clinical use.
 
@@ -41,16 +41,16 @@ The input is one `Sample` per second (`packages/analytics/src/types.ts`): heart 
 
 Before anything is scored:
 
-- When a second is stored more than once, history wins over the live stream, and the live stream over the standard heart rate profile (`SOURCE_RANK`).
+- When a second is stored more than once, history wins over the live stream, and the live stream over the standard heart rate profile (`SOURCE_RANK` in `packages/core/src/engine/samples.ts`).
 - A heart rate outside 25 to 230 bpm counts as missing.
 - A record with a skin temperature above 0 and below 15 °C (`WORN_MIN_SKIN_C`) was not on a wrist: all its readings are dropped (`packages/core/src/mapping.ts`).
 - A second the wear history calls off the wrist cannot be sleep.
 - A reading dated more than 120 s after the phone's time is left out: a clock was wrong when it was made.
 - Where seconds are missing, the beats on either side are not compared with each other, and five minutes or more without readings do not count as worn.
 
-A **day** runs from the onset of its main night to the onset of the next day's main night, or from local midnight when a day has no main night. So a day holds one night and the waking hours that follow it. Near a change of time zone, a day does not start before the two days before it. Days are computed oldest first, and each sees the earlier day records.
+A **day** runs from the onset of its main night to the onset of the next day's main night, or from local midnight when a day has no main night. So a day holds one night and the waking hours that follow it (`dayWindow` in `engine/day.ts`). Near a change of time zone, a day does not start before the two days before it. Days are computed oldest first, and each sees the earlier day records.
 
-The **main night** of a date is, among the nights that end on that date before 15:00 local time in the zone the night was slept in, see below (`MAIN_NIGHT_LATEST_TOD_S`), the one with the most time asleep. A night you marked as the main sleep wins regardless of the time; a night you marked as a nap never counts.
+The **main night** of a date is, among the nights that end on that date before 15:00 local time in the zone the night was slept in, see below (`MAIN_NIGHT_LATEST_TOD_S`), the one with the most time asleep. A night you marked as the main sleep wins regardless of the time; a night you marked as a nap never counts (`pickMainNight` in `engine/nights.ts`).
 
 **Time zones.** The app and the command line remember each change of the phone's offset (`packages/core/src/tzTimeline.ts`), so an earlier day keeps the zone it was lived in. A day record takes the offset at its main night's wake-up, or at noon without one. A phone may notice a new zone only after you wake: when a night would end too late in the old zone, the offset noticed within 6 hours is tried. Without a stored history, the one offset the caller passes counts for every day.
 

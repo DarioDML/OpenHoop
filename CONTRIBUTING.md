@@ -26,7 +26,7 @@ The simulated band speaks the same protocol, so all of this works on a laptop:
 | --- | --- |
 | Bytes on the wire: frames, commands, records, events | `packages/protocol` |
 | How a number is computed from samples | `packages/analytics` |
-| Storage, sync, the session with the band, export, recomputing days | `packages/core` |
+| Storage, sync, the session with the band, export, which readings and earlier days make a day (`src/engine`) | `packages/core` |
 | The simulated band | `packages/sim` |
 | Bluetooth on a laptop | `packages/ble-node` |
 | The laptop command line | `apps/cli` |
