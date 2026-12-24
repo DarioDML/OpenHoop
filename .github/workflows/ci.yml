@@ -273,7 +273,7 @@ jobs:
             --base-sha "$BASE_SHA" \
             --out "$out/project-audit.json"
           run_sim=false
-          if grep -qE '^packages/(analytics|core|sim)/' "$out/changed-files.txt"; then
+          if grep -qE '^(packages/(protocol|analytics|core|sim)/|scripts/pr-artifacts/sim-snapshot\.ts$|\.github/workflows/ci\.yml$)' "$out/changed-files.txt"; then
             run_sim=true
           fi
           targets=()
@@ -317,7 +317,8 @@ jobs:
           mkdir -p "$out"
           if [ -n "$BENCH_TARGETS" ]; then
             # shellcheck disable=SC2086
-            npx vitest bench --run $BENCH_TARGETS --reporter=verbose --reporter=json --outputFile.json="$out/bench.json" || true
+            npx vitest bench --run $BENCH_TARGETS --reporter=verbose --reporter=json --outputFile.json="$out/bench.json" \
+              || echo "::warning title=Benchmarks incomplete::A benchmark of this pull request failed; its log is above."
           fi
           if [ "$RUN_SIM" = true ]; then
             npx tsx scripts/pr-artifacts/sim-snapshot.ts --days 10 --seed 42 --out "$out/head-snapshot.json"
@@ -338,7 +339,8 @@ jobs:
             fi
             if [ -n "$BENCH_TARGETS" ]; then
               # shellcheck disable=SC2086
-              npx vitest bench --run $BENCH_TARGETS --reporter=verbose --reporter=json --outputFile.json="$out/base-bench.json" || true
+              npx vitest bench --run $BENCH_TARGETS --reporter=verbose --reporter=json --outputFile.json="$out/base-bench.json" \
+                || echo "::warning title=Speed NOT compared::A benchmark failed on the base commit; its log is above."
             fi
           elif [ "$RUN_SIM" = true ]; then
             not_compared "The base commit could not be checked out."
