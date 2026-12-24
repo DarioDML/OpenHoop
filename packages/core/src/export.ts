@@ -78,9 +78,9 @@ const EXPORTS: Record<ExportTable, ExportSpec> = {
     key: ['device_id', 't', 'sequence'],
   },
   raw_chunks: {
-    columns: ['id', 'device_id', 'received_at', 'clock_offset_s', 'frame_count', 'unknown_frames', 'end_token', 'sha256'],
+    columns: ['id', 'device_id', 'received_at', 'clock_offset_s', 'restart_offset_s', 'frame_count', 'unknown_frames', 'end_token', 'sha256'],
     select:
-      'id, device_id, received_at, clock_offset_s, frame_count, unknown_frames, hex(end_token) AS end_token, hex(sha256) AS sha256',
+      'id, device_id, received_at, clock_offset_s, restart_offset_s, frame_count, unknown_frames, hex(end_token) AS end_token, hex(sha256) AS sha256',
     order: 'device_id, id',
     key: ['device_id', 'id'],
   },

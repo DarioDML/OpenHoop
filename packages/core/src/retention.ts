@@ -30,7 +30,7 @@ export function pruneRawBefore(store: Store, deviceId: number, t: number): Promi
     let frames = 0;
     for (const { id } of candidates) {
       if (retained.has(id)) continue;
-      const rows = await tx.all<{ frames: Uint8Array; sha256: Uint8Array; frame_count: number }>('SELECT frames, sha256, frame_count FROM raw_chunks WHERE id = ?', [id]);
+      const rows = await tx.all<{ frames: Uint8Array; sha256: Uint8Array; frame_count: number; restart_offset_s: number | null }>('SELECT frames, sha256, frame_count, restart_offset_s FROM raw_chunks WHERE id = ?', [id]);
       const row = rows[0];
       if (row === undefined) continue;
       let decoded: Uint8Array[];
@@ -40,7 +40,7 @@ export function pruneRawBefore(store: Store, deviceId: number, t: number): Promi
         if (error instanceof ChunkIntegrityError) continue;
         throw error;
       }
-      const newest = newestFrameTime(decoded);
+      const newest = newestFrameTime(decoded, row.restart_offset_s);
       if (newest === null || newest >= t) continue;
       for (const table of CHUNK_REFERENCES) await tx.run(`UPDATE ${table} SET chunk_id = NULL WHERE chunk_id = ?`, [id]);
       chunks += (await tx.run('DELETE FROM raw_chunks WHERE id = ?', [id])).changes;

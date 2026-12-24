@@ -110,7 +110,9 @@ import {
   type EcgSummary,
   fillSampleColumns,
   sampleFillPending,
+  forgetHistoryProof,
   rebuildStaleSamples,
+  rememberClockRestart,
   recomputeStaleDays,
   recomputeDays,
   recordHeartRate,
@@ -1755,6 +1757,7 @@ export class AppController {
       await this.signals.atPairing(store, bandId);
       try {
         const conn = await this.openConnection(bandId, ownerSinceUnix);
+        await forgetHistoryProof(store.driver, conn.deviceId);
         if (this.snapshot.settings.dataSource === 'band') {
           await store.setSetting(SETTING_KEYS.bandBleId, bandId);
           await store.setSetting(PAIR_AGAIN_KEY, '');
@@ -2357,7 +2360,9 @@ export class AppController {
     let record: ClockSyncRecord;
     let failure: AppError | null = null;
     try {
-      const result = await syncBandClock(conn.session, Date.now());
+      const result = await syncBandClock(conn.session, Date.now(), {
+        beforeSet: (offsetS) => rememberClockRestart(store, conn.deviceId, offsetS, nowSeconds()),
+      });
       record = { at: nowSeconds(), outcome: result.set ? 'set' : 'in-sync', beforeS: result.beforeS, afterS: result.afterS };
     } catch (error) {
       if (!(error instanceof ClockSyncError) && !(error instanceof CommandFailedError)) throw error;

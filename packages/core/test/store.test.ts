@@ -230,7 +230,7 @@ describe('store', () => {
     );
     expect(await store.readChunkFrames(id)).toEqual(frames);
     expect(await store.listChunkIds(device.id)).toEqual([id]);
-    expect(await store.getChunkMeta(id)).toEqual({ deviceId: device.id, clockOffsetS: 10_800, receivedAt: 123 });
+    expect(await store.getChunkMeta(id)).toEqual({ deviceId: device.id, clockOffsetS: 10_800, restartOffsetS: null, receivedAt: 123 });
     expect(await store.getChunkMeta(id + 1)).toBeNull();
     const stored = await store.samplesBetween(device.id, 0, 5_000);
     expect(stored.map((s) => s.chunkId)).toEqual([id, id]);

@@ -15,6 +15,8 @@ import type { Calibration, Interval, Night, Profile, Sample, SleepPeriod } from 
 import { FrameError, decodeFrame } from '@openhoop/protocol';
 import type { Packet } from '@openhoop/protocol';
 import { bindActivityStore } from './activities';
+import { isBelievable } from './clockDrift';
+import { placedPacket } from './clockRestart';
 import { finishedSessionSpans } from './strength';
 import { loadAlgoChoices } from './algoChoices';
 import type { AlgoChoices } from './algoChoices';
@@ -685,9 +687,13 @@ export async function rebuildFromRaw(
       const rows: SampleRow[] = [];
       const packRows: PackEventRow[] = [];
       const signals = emptySignals();
+      const meta = await inner.getChunkMeta(chunkId);
+      const readAt = meta === null ? null : meta.receivedAt + Math.max(0, meta.clockOffsetS ?? 0);
       for (const frame of await inner.readChunkFrames(chunkId)) {
-        const packet = tryDecode(frame);
-        if (packet === null) continue;
+        const decoded = tryDecode(frame);
+        if (decoded === null) continue;
+        const packet = placedPacket(decoded, meta?.restartOffsetS ?? null);
+        if (readAt !== null && 'unixS' in packet && !isBelievable(packet.unixS, readAt)) continue;
         const pack = packEventFromPacket(deviceId, packet);
         if (pack !== null && (ownerSince === null || pack.t >= ownerSince)) packRows.push(pack);
         if (packet.kind === 'record' && (ownerSince === null || packet.unixS >= ownerSince)) mergeSignals(signals, signalsFromPacket(deviceId, packet));
@@ -714,10 +720,11 @@ function tryDecode(frame: Uint8Array): Packet | null {
   }
 }
 
-export function newestFrameTime(frames: Uint8Array[]): number | null {
+export function newestFrameTime(frames: Uint8Array[], restartOffsetS: number | null = null): number | null {
   let newest: number | null = null;
   for (const frame of frames) {
-    const packet = tryDecode(frame);
+    const decoded = tryDecode(frame);
+    const packet = decoded === null ? null : placedPacket(decoded, restartOffsetS);
     if (packet === null || !('unixS' in packet)) continue;
     if (newest === null || packet.unixS > newest) newest = packet.unixS;
   }
