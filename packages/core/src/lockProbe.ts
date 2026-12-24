@@ -1,6 +1,6 @@
 import { Command, isDataLockFirmware } from '@openhoop/protocol';
 import type { FirmwareVersion, Packet } from '@openhoop/protocol';
-import { isHistoryRecord, recordKey } from './damagedChunk';
+import { isHistoryRecord, recordKey } from './historyLedger';
 import type { Session } from './session';
 import { CommandFailedError, CommandTimeoutError, LINK_QUIET_MAX_MS, LINK_QUIET_MS } from './session';
 
@@ -32,36 +32,34 @@ export interface HeldChunk {
   endToken: Uint8Array;
 }
 
-function holdFirstChunk(session: Session): { held: () => HeldChunk | null; stop: () => void } {
-  let frames: HeldFrame[] | null = null;
-  let baseline = 0;
-  let headKeys: number[] = [];
-  let held: HeldChunk | null = null;
+interface CollectedFrames {
+  frames: HeldFrame[];
+  integrityBefore: number;
+  stop: () => void;
+}
+
+function collectFrames(session: Session): CollectedFrames {
+  const frames: HeldFrame[] = [];
+  const integrityBefore = session.integrityErrors;
   const stop = session.onPacket((packet, raw) => {
-    if (held !== null || packet.kind === 'commandResponse' || packet.kind === 'realtimeHr') return;
-    if (packet.kind === 'metadata' && packet.metaName === 'HISTORY_START') {
-      frames = [{ packet, raw }];
-      baseline = session.integrityErrors;
-      return;
-    }
-    if (frames === null) {
-      if (isHistoryRecord(packet)) headKeys.push(recordKey(packet));
-      else if (packet.kind === 'metadata' && packet.metaName === 'HISTORY_END' && headKeys.length > 0) {
-        session.damagedChunk.note(packet.endToken, headKeys);
-        headKeys = [];
-      }
-      return;
-    }
-    frames.push({ packet, raw });
-    if (packet.kind !== 'metadata' || packet.metaName !== 'HISTORY_END') return;
-    const endToken = packet.endToken;
-    const recordKeys = frames.flatMap((frame) => (isHistoryRecord(frame.packet) ? [recordKey(frame.packet)] : []));
-    if (session.integrityErrors !== baseline || headKeys.length > 0 || session.damagedChunk.hasMoreThan(endToken, recordKeys)) session.damagedChunk.note(endToken, [...headKeys, ...recordKeys]);
-    else if (endToken !== undefined) held = { frames, endToken };
-    frames = null;
-    headKeys = [];
+    if (packet.kind !== 'commandResponse' && packet.kind !== 'realtimeHr') frames.push({ packet, raw });
   });
-  return { held: () => held, stop };
+  return { frames, integrityBefore, stop };
+}
+
+/** The frames from the first start to the first end, if they hold every history record that came and nothing was damaged. */
+function heldChunkOf(session: Session, { frames, integrityBefore }: CollectedFrames): HeldChunk | null {
+  const start = frames.findIndex(({ packet }) => packet.kind === 'metadata' && packet.metaName === 'HISTORY_START');
+  const end = frames.findIndex(({ packet }) => packet.kind === 'metadata' && packet.metaName === 'HISTORY_END');
+  const last = frames[end]?.packet;
+  const endToken = last?.kind === 'metadata' ? last.endToken : undefined;
+  if (start === -1 || end < start || endToken === undefined || session.integrityErrors !== integrityBefore) return null;
+  const chunk = frames.slice(start, end + 1);
+  return session.history.isCoveredBy(recordKeysOf(chunk)) ? { frames: chunk, endToken } : null;
+}
+
+export function recordKeysOf(frames: readonly HeldFrame[]): number[] {
+  return frames.flatMap(({ packet }) => (isHistoryRecord(packet) ? [recordKey(packet)] : []));
 }
 
 // A sync still detects a lock on its own: no history from data-lock firmware ends it as 'locked'.
@@ -163,12 +161,15 @@ export async function probeLock(session: Session): Promise<LockProbeResult> {
   const askedHistory = pagesBehind === null || pagesBehind > 0;
   let sawHistory = false;
   let sawRealtime = false;
-  let heldChunk: HeldChunk | null = null;
+  let firstChunk: () => HeldChunk | null = () => null;
+  let stopCollecting: () => void = () => undefined;
   try {
     if (askedHistory) {
       const firstData = waitForPacket(session, isHistoryData, HISTORY_WAIT_MS);
       const chunkEnd = waitForPacket(session, isChunkEnd, HISTORY_WAIT_MS + CHUNK_END_WAIT_MS);
-      const holder = holdFirstChunk(session);
+      const collector = collectFrames(session);
+      stopCollecting = collector.stop;
+      firstChunk = () => heldChunkOf(session, collector);
       try {
         await session.post(Command.SEND_HISTORICAL_DATA, Uint8Array.of(0));
         sawHistory = await firstData.seen;
@@ -177,8 +178,6 @@ export async function probeLock(session: Session): Promise<LockProbeResult> {
       } finally {
         firstData.cancel();
         chunkEnd.cancel();
-        holder.stop();
-        heldChunk = holder.held();
       }
     } else {
       const wait = waitForPacket(session, (p) => p.kind === 'realtimeHr', REALTIME_WAIT_MS);
@@ -193,7 +192,10 @@ export async function probeLock(session: Session): Promise<LockProbeResult> {
       await session.post(Command.ABORT_HISTORICAL_TRANSMITS, Uint8Array.of(0));
       await quiet;
     }
+    stopCollecting();
   }
+  // Only now, because damage or a record that came after the end shows that the end was early.
+  const heldChunk = firstChunk();
   const waitedMs = session.clock.now() - started;
   // Without a backlog, silence from realtime heart rate only means the band is not worn, unless GET_HELLO rev 3 reports locked.
   // A band that says its lock state is not set up has not said it withholds data, so silence is not read as locked either.

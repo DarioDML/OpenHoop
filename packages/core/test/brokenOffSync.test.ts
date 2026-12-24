@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GATT, encodeConsole, encodeEvent, toHex } from '@openhoop/protocol';
+import { GATT, encodeBiometric, encodeConsole, encodeEvent, toHex } from '@openhoop/protocol';
 import { Session, loadMissingRecords, openStore, syncHistory } from '../src/index';
-import type { Store, SyncOptions, SyncResult } from '../src/index';
+import type { SqlDriver, SqlValue, Store, SyncOptions, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
 import { FakeTransport, VirtualClock, biometricChunk, historyComplete, reply, scriptBand, token } from './fakeTransport';
 import type { Emit } from './fakeTransport';
@@ -13,10 +13,22 @@ const EVENT = 14;
 let store: Store;
 let deviceId: number;
 let clock: VirtualClock;
+let storeIsFull = false;
 
 beforeEach(async () => {
   clock = new VirtualClock(NOW_S * 1000);
-  store = await openStore(openNodeDriver(':memory:'));
+  storeIsFull = false;
+  const inner = openNodeDriver(':memory:');
+  const driver: SqlDriver = {
+    exec: (sql) => inner.exec(sql),
+    run: (sql, params) => inner.run(sql, params),
+    all<T extends Record<string, SqlValue>>(sql: string, params?: SqlValue[]): Promise<T[]> {
+      return inner.all<T>(sql, params);
+    },
+    transaction: (work) => (storeIsFull ? Promise.reject(new Error('disk full')) : inner.transaction(work)),
+    close: () => inner.close(),
+  };
+  store = await openStore(driver);
   const device = await store.upsertDevice({ bleId: 'AA:BB', name: null, model: '5.0', firmware: '50.38.1.0', serial: null, ownerSince: T0 - 1_000, configSnapshot: null });
   deviceId = device.id;
 });
@@ -124,6 +136,21 @@ describe('a sync that breaks off in the middle of a chunk', () => {
     expect(await loadMissingRecords(store, deviceId)).toBe(missing);
   });
 
+  const fails = new AbortController();
+  it.each([
+    { stop: 'disconnect', end: (transport: FakeTransport): void => transport.dropLink() },
+    { stop: 'abort', end: (): void => fails.abort(), signal: fails.signal },
+    { stop: 'idle', end: (): void => undefined },
+  ])('still says why it broke off when the events cannot be stored, and that they were not: $stop', async ({ stop, end, signal }) => {
+    const { result } = await sync((emit, transport) => {
+      send(emit, withEvent.slice(0, 8));
+      storeIsFull = true;
+      end(transport);
+    }, signal === undefined ? {} : { signal });
+    expect(result.stoppedBy).toBe(stop);
+    expect(result.storeError?.message).toBe('disk full');
+  });
+
   it('keeps no event from before the owner date', async () => {
     await sync((emit) => send(emit, [...chunk.slice(0, 3), event(T0 - 5_000)]));
     expect(await count('events')).toBe(0);
@@ -157,6 +184,17 @@ describe('an event that arrives while the band is asked how much history it has'
     expect(await eventTimes()).toEqual([T0 + 60]);
   });
 
+  it('still says that the link dropped when it cannot be stored', async () => {
+    const { result } = await sync(healthy, {}, {
+      script: (emit, transport) => {
+        early(emit);
+        storeIsFull = true;
+        transport.dropLink();
+      },
+    });
+    expect(result).toMatchObject({ stoppedBy: 'disconnect', storeError: new Error('disk full') });
+  });
+
   it('takes no history from before its own request', async () => {
     const { result, acknowledged } = await sync(healthy, {}, { script: (emit) => send(emit, biometricChunk(5, { firstT: T0 + 500, count: 3 })) });
     expect(result).toMatchObject({ stoppedBy: 'complete', samples: 10 });
@@ -178,9 +216,13 @@ describe('a chunk that holds only events for a while', () => {
     expect(await count('events')).toBe(40);
   });
 
-  it('is given up in the end when only events keep coming', async () => {
+  const live = (n: number): Uint8Array => encodeBiometric({ packetType: 43, recordIndex: 9_000 + n, unixS: T0 + 500 + n, heartRate: 61 });
+  it.each([
+    { what: 'events', make: (n: number): Uint8Array => event(T0 + 20 + n) },
+    { what: 'live records', make: live },
+  ])('is given up in the end when only $what keep coming', async ({ make }) => {
     const started = clock.now();
-    const { result } = await sync((emit) => slowly(emit, [...chunk.slice(0, 5), ...Array.from({ length: 400 }, (_, i) => event(T0 + 20 + i))], 2_000));
+    const { result } = await sync((emit) => slowly(emit, [...chunk.slice(0, 5), ...Array.from({ length: 400 }, (_, i) => make(i))], 2_000));
     expect(result.stoppedBy).toBe('idle');
     expect(clock.now() - started).toBeLessThan(180_000);
   });

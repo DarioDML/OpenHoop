@@ -3,8 +3,10 @@ import type { DataRange, Packet } from '@openhoop/protocol';
 import { MAX_CLOCK_OFFSET_S, UNDATED_BEFORE_S, isBelievable } from './clockDrift';
 import { historyEmptied, loadClockRestart, noteHistoryEmptied, restartedTime, saveClockRestart } from './clockRestart';
 import type { ClockRestart } from './clockRestart';
-import { isHistoryRecord, recordKey } from './damagedChunk';
+import { isHistoryRecord, recordKey } from './historyLedger';
+import type { HistoryFrame } from './historyLedger';
 import { forgetDamagedPart, noteDamagedPart, noteSkippedHistory } from './damagedHistory';
+import { recordKeysOf } from './lockProbe';
 import type { HeldChunk, HeldFrame } from './lockProbe';
 import { RecordGaps, saveMissingRecords } from './recordGaps';
 import { ChunkBuilder } from './store/chunkCodec';
@@ -53,6 +55,8 @@ export interface SyncResult {
   /** The band sent nothing and said its lock state is not set up or timed out. */
   lockUninitialized: boolean;
   signalRange: { from: number; to: number } | null;
+  /** Set when the sync broke off and the band events of the unfinished chunk could not be stored. */
+  storeError?: Error;
 }
 
 export interface SyncOptions {
@@ -79,10 +83,6 @@ function widen(a: { from: number; to: number } | null, b: { from: number; to: nu
   if (a === null) return b;
   if (b === null) return a;
   return { from: Math.min(a.from, b.from), to: Math.max(a.to, b.to) };
-}
-
-function endTokenOf(packet: Packet): Uint8Array | undefined {
-  return packet.kind === 'metadata' ? packet.endToken : undefined;
 }
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
@@ -209,18 +209,6 @@ interface ChunkTally {
   spontaneous: { packet: Packet; raw: Uint8Array }[];
 }
 
-interface HistoryFrame {
-  packet: Extract<Packet, { kind: 'record' }>;
-  raw: Uint8Array;
-}
-
-interface BrokenCopy {
-  endToken: Uint8Array;
-  tally: ChunkTally;
-  /** True as long as nothing in it was damaged, but its start came before the sync was listening. */
-  onlyHeadMissed: boolean;
-}
-
 interface FrameRules {
   deviceId: number;
   /** Null stores everything, whatever the band dates it. */
@@ -280,19 +268,11 @@ function carryOver(damaged: ChunkTally, rules: FrameRules): ChunkTally {
   return next;
 }
 
-/** A copy with the records that came before its start marker put back in front. */
-function withHead(head: readonly HistoryFrame[], copy: ChunkTally, rules: FrameRules): ChunkTally {
-  const taken = new Set(copy.recordKeys);
+/** The same copy, open for more frames after it was encoded. */
+function reopened(copy: ChunkTally, rules: FrameRules): ChunkTally {
   const out = emptyTally(rules);
-  for (const { packet, raw } of head) {
-    const key = recordKey(packet);
-    if (taken.has(key)) continue;
-    taken.add(key);
-    addFrame(out, rules, packet, raw);
-  }
-  if (out.recordKeys.length === 0) return copy;
   for (const raw of copy.chunk.frames) addFrame(out, rules, decodeValidatedFrame(raw), raw);
-  out.discarded += copy.discarded;
+  out.discarded = copy.discarded;
   return out;
 }
 
@@ -309,23 +289,14 @@ async function hasRowOf({ events, packEvents, console: lines }: ChunkTally, driv
   return true;
 }
 
-function historyFrames(tally: ChunkTally): HistoryFrame[] {
-  return tally.chunk.frames.flatMap((raw) => {
-    const packet = decodeValidatedFrame(raw);
-    return isHistoryRecord(packet) ? [{ packet, raw }] : [];
-  });
-}
-
-/** A damaged copy, with the records it lacks taken from an earlier copy of the same chunk and put back where the band sent them. */
-function completedFrom(earlier: ChunkTally, copy: ChunkTally, rules: FrameRules): ChunkTally {
+/** A damaged copy, with the records it lacks taken from earlier copies of the same chunk and put back where the band sent them. */
+function completedFrom(earlier: readonly HistoryFrame[], copy: ChunkTally, rules: FrameRules): ChunkTally {
   const received = new Set(copy.recordKeys);
   const lackingBefore = new Map<number, HeldFrame[]>();
   let lacking: HeldFrame[] = [];
-  for (const raw of earlier.chunk.frames) {
-    const packet = decodeValidatedFrame(raw);
-    if (!isHistoryRecord(packet)) continue;
-    const key = recordKey(packet);
-    if (!received.has(key)) lacking.push({ packet, raw });
+  for (const frame of earlier) {
+    const key = recordKey(frame.packet);
+    if (!received.has(key)) lacking.push(frame);
     else if (lacking.length > 0) {
       lackingBefore.set(key, lacking);
       lacking = [];
@@ -348,7 +319,7 @@ function completedFrom(earlier: ChunkTally, copy: ChunkTally, rules: FrameRules)
   // Also what stood before a record that is not stored, such as one from before the owner date.
   for (const frames of lackingBefore.values()) add(frames);
   add(lacking);
-  out.discarded = copy.discarded;
+  out.discarded += copy.discarded;
   return out;
 }
 
@@ -461,9 +432,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
 
   const previous = await store.getSyncState(deviceId);
   let lastEndToken = previous?.lastEndToken ?? null;
-  /** The records of the last stored chunk, of which late copies can still come in. Null until its end was seen in this sync. */
-  let storedKeys: ReadonlySet<number> | null = null;
-  const isStored = ({ packet }: HistoryFrame): boolean => storedKeys?.has(recordKey(packet)) === true;
+  const { history } = session;
   const nowS = (): number => Math.floor(session.clock.now() / 1000);
   const newestStored = previous?.newestSampleT ?? null;
   let newestSampleT = newestStored !== null && ownerFloor !== null && !isBelievable(newestStored, nowS()) ? null : newestStored;
@@ -509,9 +478,8 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
 
   const commit = async (tally: ChunkTally, endToken: Uint8Array | null, alsoStore?: (inner: Store) => Promise<void>): Promise<void> => {
     totals.discardedBeforeOwner += tally.discarded;
-    if (endToken !== null) storedKeys = new Set(tally.recordKeys);
     await countMissing(tally);
-    if (tally.content === 0) return;
+    if (tally.content === 0) return history.settle(tally.recordKeys);
     const candidateNewest = newest(newestSampleT, tally.samples);
     const state = syncState(endToken);
     state.newestSampleT = candidateNewest;
@@ -544,6 +512,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       });
       rules.restart = next;
     }
+    history.settle(tally.recordKeys);
     newestSampleT = candidateNewest;
     if (endToken !== null) lastEndToken = endToken;
     totals.frames += tally.chunk.frames.length;
@@ -568,7 +537,18 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
   };
 
   let tally = emptyTally(rules);
-  /** Stores what the band may not send again. Nothing is acknowledged and the sync state stays, so the next sync asks for the same chunk. */
+  /** Stores frames apart from their chunk. The sync state stays, so the next sync asks for the same chunk. */
+  const storeApart = async (loose: ChunkTally): Promise<void> => {
+    if (loose.content === 0) return;
+    const { samples, events, packEvents, console, signals, unknownFrames } = loose;
+    const unchanged = (await store.getSyncState(deviceId)) ?? { deviceId, lastEndToken: null, lastSyncAt: null, newestSampleT: null, readPage: null, writePage: null, trimPage: null, totalPages: null };
+    await store.commitChunk(
+      { deviceId, endToken: null, frames: loose.chunk.frames, encoded: await loose.chunk.encodeWith(opts.compressChunk), clockOffsetS: session.clockOffsetS(), restartOffsetS: loose.restartOffsetS, receivedAt: nowS() },
+      samples,
+      { events, packEvents, console, signals, unknownFrames, syncState: unchanged },
+    );
+  };
+  /** Stores what the band may not send again. */
   const keepEvents = async (unhandled: readonly HeldFrame[]): Promise<void> => {
     for (const { packet, raw } of unhandled) addFrame(tally, rules, packet, raw);
     const loose = emptyTally(rules);
@@ -577,14 +557,16 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       addFrame(alone, rules, packet, raw);
       if (!(await hasRowOf(alone, store.driver))) addFrame(loose, rules, packet, raw);
     }
-    if (loose.content === 0) return;
-    const { events, packEvents, console } = loose;
-    const unchanged = (await store.getSyncState(deviceId)) ?? { deviceId, lastEndToken: null, lastSyncAt: null, newestSampleT: null, readPage: null, writePage: null, trimPage: null, totalPages: null };
-    await store.commitChunk(
-      { deviceId, endToken: null, frames: loose.chunk.frames, encoded: await loose.chunk.encodeWith(opts.compressChunk), clockOffsetS: session.clockOffsetS(), restartOffsetS: loose.restartOffsetS, receivedAt: nowS() },
-      [],
-      { events, packEvents, console, signals: loose.signals, unknownFrames: 0, syncState: unchanged },
-    );
+    await storeApart(loose);
+  };
+  /** The caller still gets the reason the sync broke off, because it goes on with what was stored before. */
+  const breakOffWith = async (unhandled: readonly HeldFrame[], stoppedBy: SyncStop): Promise<SyncResult> => {
+    try {
+      await keepEvents(unhandled);
+    } catch (error) {
+      totals.storeError = error instanceof Error ? error : new Error(String(error));
+    }
+    return finish(stoppedBy);
   };
 
   // History that comes before our own request belongs to an earlier transfer, but an event is not sent again.
@@ -595,10 +577,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
   try {
     range = await session.dataRange();
   } catch (error) {
-    if (error instanceof DisconnectedError) {
-      await keepEvents(early);
-      return finish('disconnect');
-    }
+    if (error instanceof DisconnectedError) return breakOffWith(early, 'disconnect');
     if (!(error instanceof CommandFailedError)) throw error;
   } finally {
     stopEarly();
@@ -610,7 +589,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     return finish('complete');
   };
   if (range?.pagesBehind === 0) {
-    await keepEvents(early);
+    await breakOffWith(early, 'complete');
     return complete(true);
   }
   for (const { packet, raw } of early) addFrame(tally, rules, packet, raw);
@@ -647,10 +626,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     }
   };
 
-  const breakOff = async (stoppedBy: SyncStop): Promise<SyncResult> => {
-    await keepEvents(queue.rest());
-    return finish(stoppedBy);
-  };
+  const breakOff = (stoppedBy: SyncStop): Promise<SyncResult> => breakOffWith(queue.rest(), stoppedBy);
 
   let held = opts.heldChunk ?? null;
   const released = opts.released === true || held !== null;
@@ -659,54 +635,51 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     let reRequests = 0;
     let damagedAttempts = 0;
     let forgotDamage = false;
-    let open = false;
-    let chunkBaseline = 0;
-    // A record before any HISTORY_START belongs to a chunk whose head was missed; a late copy of that start must not pass it off as whole.
-    let headMissed = false;
-    let head: HistoryFrame[] = [];
-    let sawFrame = false;
-    let sawHistory = false;
-    /** Records seen since the last acknowledgement, which the band therefore still holds. */
-    let unacknowledged = false;
+    /** The chunk that came with its start but damaged. One of which only the start was missed is never passed over. */
+    let damagedToken: Uint8Array | null = null;
     let loneEnds = 0;
     let reacknowledged = false;
-    /** The last copy that arrived damaged, with what earlier copies had more. An MG sends a chunk only once per connection, so there may be no other. */
-    let broken: BrokenCopy | null = null;
+    // This copy of the chunk. It runs from a request on a quiet link, or from an acknowledgement, because markers can be lost, repeated or late.
+    let started = false;
+    let headMissed = false;
+    let integrityBefore = 0;
+    /** An end that was not trusted yet, because the rest of the chunk may still be on its way. */
+    let earlyEnd: Extract<SyncEvent, { type: 'frame' }> | null = null;
+    let sawFrame = false;
+    let sawHistory = false;
 
-    /** Keeps what this copy brought for when the part is passed over, and what a whole copy must therefore have. */
-    const brokenCopy = (earlier: BrokenCopy | null, endToken: Uint8Array, onlyHeadMissed: boolean): BrokenCopy => {
-      session.damagedChunk.note(endToken, [...head.map(({ packet }) => recordKey(packet)), ...tally.recordKeys]);
-      const copy = withHead(head, tally, rules);
-      if (earlier === null || !sameBytes(endToken, earlier.endToken)) return { endToken, tally: copy, onlyHeadMissed };
-      return { endToken, tally: completedFrom(earlier.tally, copy, rules), onlyHeadMissed: onlyHeadMissed && earlier.onlyHeadMissed };
-    };
-    const forgetHead = (): void => {
-      head = [];
+    const beginCopy = (): void => {
       headMissed = false;
-    };
-    /** After the end of a chunk that is stored already. The first time the records before it are its own, later they belong to the next chunk. */
-    const keepHeadOfNext = (integrity: number): void => {
-      if (storedKeys === null) {
-        storedKeys = new Set(head.map(({ packet }) => recordKey(packet)));
-        forgetHead();
-      } else headMissed ||= head.length > 0 || integrity !== chunkBaseline;
+      earlyEnd = null;
+      integrityBefore = session.integrityErrors;
     };
 
     const restart = async (): Promise<SyncStop | null> => {
       await abortTransfer();
-      open = false;
-      forgetHead();
       // Events and console lines may be spontaneous rather than history, so a re-request might not bring them back.
       tally = carryOver(tally, rules);
       if (reRequests >= MAX_HISTORY_REREQUESTS) return 'corrupt';
       reRequests += 1;
       const drained = await drainUntilQuiet();
       if (drained !== 'quiet') return drained;
-      chunkBaseline = session.integrityErrors;
+      started = false;
+      beginCopy();
       request();
       return null;
     };
 
+    /** False when the link is gone. */
+    const acknowledge = async (endToken: Uint8Array): Promise<boolean> => {
+      try {
+        await session.acknowledgeHistory(endToken);
+        return true;
+      } catch (error) {
+        if (error instanceof DisconnectedError) return false;
+        throw error;
+      }
+    };
+
+    beginCopy();
     request();
     // Events the band sends on its own must not put off giving up on history that never comes.
     let waitingSince = session.clock.now();
@@ -715,9 +688,9 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     for (;;) {
       if (!onlyChatter) waitingSince = session.clock.now();
       onlyChatter = false;
-      const patienceMs = askAgain && !sawHistory ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs;
-      const leftMs = waitingSince + (midChunk ? CHATTER_PATIENCE : 1) * patienceMs - session.clock.now();
-      const event = await queue.next(Math.min(patienceMs, leftMs));
+      const patienceMs = earlyEnd !== null ? LINK_QUIET_MS : askAgain && !sawHistory ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs;
+      const longestMs = earlyEnd !== null ? LINK_QUIET_MAX_MS : (midChunk ? CHATTER_PATIENCE : 1) * patienceMs;
+      let event: SyncEvent = await queue.next(Math.min(patienceMs, waitingSince + longestMs - session.clock.now()));
       if (event.type === 'disconnect') return breakOff('disconnect');
       if (event.type === 'abort') {
         await abortTransfer();
@@ -728,218 +701,175 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         await abortTransfer();
         throw event.error;
       }
+      const linkIsQuiet = event.type === 'idle';
       if (event.type === 'idle') {
         // The end of the chunk can be hidden behind a frame whose own end never came.
-        if (open && session.skipCutFrames()) continue;
-        await abortTransfer();
-        if (askAgain && !sawHistory) {
-          askAgain = false;
-          const drained = await drainUntilQuiet();
-          if (drained !== 'quiet') return breakOff(drained);
-          request();
-          continue;
-        }
-        const silent = !sawFrame && !released;
-        if (silent && session.hello?.locked === undefined && session.isConnected) {
-          try {
-            await session.helloStatus();
-          } catch (error) {
-            if (error instanceof DisconnectedError) return breakOff('disconnect');
-            throw error;
+        if (started && session.skipCutFrames()) continue;
+        if (earlyEnd === null) {
+          await abortTransfer();
+          if (askAgain && !sawHistory) {
+            askAgain = false;
+            const drained = await drainUntilQuiet();
+            if (drained !== 'quiet') return breakOff(drained);
+            beginCopy();
+            request();
+            continue;
           }
+          const silent = !sawFrame && !released;
+          if (silent && session.hello?.locked === undefined && session.isConnected) {
+            try {
+              await session.helloStatus();
+            } catch (error) {
+              if (error instanceof DisconnectedError) return breakOff('disconnect');
+              throw error;
+            }
+          }
+          const hello = session.hello;
+          if (!silent || hello === null) return breakOff('idle');
+          if (hello.lockUninitialized === true) return { ...(await breakOff('idle')), lockUninitialized: true };
+          return breakOff(hello.locked === true || isDataLockFirmware(hello.firmware) ? 'locked' : 'idle');
         }
-        const hello = session.hello;
-        if (!silent || hello === null) return breakOff('idle');
-        if (hello.lockUninitialized === true) return { ...(await breakOff('idle')), lockUninitialized: true };
-        return breakOff(hello.locked === true || isDataLockFirmware(hello.firmware) ? 'locked' : 'idle');
+        event = earlyEnd;
+        earlyEnd = null;
       }
       sawFrame = true;
       const { packet, raw, integrity } = event;
-      if (packet.kind === 'record' || packet.kind === 'metadata') {
+      if (isHistoryRecord(packet) || packet.kind === 'metadata') {
         sawHistory = true;
         midChunk = !isMeta(packet, 'HISTORY_END');
       } else onlyChatter = true;
-      if (packet.kind === 'record') unacknowledged = true;
 
-      if (!open) {
-        if (isMeta(packet, 'HISTORY_START')) {
-          open = true;
-          unacknowledged = false;
-          loneEnds = 0;
-          chunkBaseline = integrity;
-          addFrame(tally, rules, packet, raw);
-        } else if (isMeta(packet, 'HISTORY_END')) {
-          const token = endTokenOf(event.packet);
-          if (held !== null && token !== undefined && sameBytes(token, held.endToken)) {
-            for (const frame of held.frames) addFrame(tally, rules, frame.packet, frame.raw);
-            held = null;
-            forgetHead();
-            try {
-              await commit(tally, token);
-            } catch (error) {
-              await abortTransfer();
-              throw error;
-            }
-            opts.onHeldStored?.();
-            tally = emptyTally(rules);
-            totals.chunks += 1;
-            progress();
-            try {
-              await session.acknowledgeHistory(token);
-            } catch (error) {
-              if (error instanceof DisconnectedError) return breakOff('disconnect');
-              throw error;
-            }
-            // Answering a request with only the pending HISTORY_END ends that transfer, so the next chunk needs a new one.
-            request();
-            continue;
-          }
-          if (!reacknowledged && token !== undefined && lastEndToken !== null && sameBytes(token, lastEndToken)) {
-            // Already committed by a sync that lost its acknowledgement, so acknowledging it trims nothing unread.
-            reacknowledged = true;
-            keepHeadOfNext(integrity);
-            try {
-              await session.acknowledgeHistory(token);
-            } catch (error) {
-              if (error instanceof DisconnectedError) return breakOff('disconnect');
-              throw error;
-            }
-            request();
-            continue;
-          }
-          loneEnds += 1;
-          if (token !== undefined && head.length > 0) broken = brokenCopy(broken, token, true);
-          if (loneEnds >= MAX_LONE_HISTORY_ENDS) {
-            if (broken === null || broken.onlyHeadMissed || token === undefined || !sameBytes(token, broken.endToken)) {
-              await abortTransfer();
-              return breakOff('pending');
-            }
-            if (!(await noteDamagedPart(store, deviceId, token, nowS()))) {
-              await abortTransfer();
-              return breakOff('corrupt');
-            }
-            for (const { packet: later, raw: bytes } of tally.spontaneous.slice(broken.tally.spontaneous.length)) addFrame(broken.tally, rules, later, bytes);
-            addFrame(broken.tally, rules, packet, raw);
-            try {
-              await commitSkipped(broken.tally, token);
-            } catch (error) {
-              await abortTransfer();
-              throw error;
-            }
-            broken = null;
-            tally = emptyTally(rules);
-            damagedAttempts = 0;
-            loneEnds = 0;
-            forgetHead();
-            unacknowledged = false;
-            totals.chunks += 1;
-            progress();
-            try {
-              await session.acknowledgeHistory(token);
-            } catch (error) {
-              if (error instanceof DisconnectedError) return breakOff('disconnect');
-              throw error;
-            }
-            request();
-            continue;
-          }
-          // The head of this chunk was sent before our request opened the transfer, so acknowledging it would trim unread data.
-          const stop = await restart();
-          if (stop !== null) return breakOff(stop);
-        } else if (isMeta(packet, 'HISTORY_COMPLETE')) {
-          requested = false;
-          if (tally.content > 0) {
-            addFrame(tally, rules, packet, raw);
-            await commit(tally, null);
-            progress();
-          }
-          return complete(!unacknowledged && held === null);
-        } else if (isHistoryRecord(packet)) {
-          headMissed = true;
-          if (!isStored({ packet, raw })) head.push({ packet, raw });
-        } else if (mayBeSpontaneous(packet)) {
-          addFrame(tally, rules, packet, raw);
-        }
-        continue;
+      if (history.isFull) {
+        await abortTransfer();
+        return breakOff('corrupt');
       }
 
-      if (isMeta(packet, 'HISTORY_END')) {
-        const endToken = packet.endToken ?? null;
-        const endsEarly = session.damagedChunk.hasMoreThan(packet.endToken, tally.recordKeys);
-        const damaged = integrity !== chunkBaseline || headMissed || endsEarly;
-        // A chunk that is stored already only needs its acknowledgement, whatever happened to this copy of it.
-        const stored = damaged && endToken !== null && lastEndToken !== null && sameBytes(endToken, lastEndToken);
-        if (stored) rules.gaps = tally.gaps;
-        if (damaged && !stored) {
-          damagedAttempts += 1;
-          if (endToken !== null) {
-            broken = brokenCopy(broken, endToken, false);
-            tally = broken.tally;
-          }
-          if (damagedAttempts < MAX_DAMAGED_ATTEMPTS) {
-            const stop = await restart();
-            if (stop !== null) return breakOff(stop);
-            continue;
-          }
-          if (endToken === null || !(await noteDamagedPart(store, deviceId, endToken, nowS()))) {
-            await abortTransfer();
-            return breakOff('corrupt');
-          }
-        }
-        addFrame(tally, rules, packet, raw);
-        try {
-          if (!damaged) await commit(tally, endToken);
-          else if (!stored) await commitSkipped(tally, endToken);
-          if (!stored && !forgotDamage) {
-            await forgetDamagedPart(store, deviceId);
-            forgotDamage = true;
-          }
-        } catch (error) {
-          await abortTransfer();
-          throw error;
-        }
-        // This end can be a late copy that came in the middle of the next chunk, so only a new start may begin one.
-        if (stored) {
-          open = false;
-          head = [...head, ...historyFrames(tally)].filter((frame) => !isStored(frame));
-          keepHeadOfNext(integrity);
-          tally = carryOver(tally, rules);
-        } else {
-          forgetHead();
-          tally = emptyTally(rules);
-          broken = null;
-          damagedAttempts = 0;
-        }
-        chunkBaseline = integrity;
-        totals.chunks += 1;
-        progress();
-        if (held !== null && endToken !== null && sameBytes(endToken, held.endToken)) {
-          held = null;
-          opts.onHeldStored?.();
-        }
-        if (endToken !== null) {
-          unacknowledged = false;
-          try {
-            await session.acknowledgeHistory(endToken);
-          } catch (error) {
-            if (error instanceof DisconnectedError) return breakOff('disconnect');
-            throw error;
-          }
-        }
-        continue;
-      }
-      if (isMeta(packet, 'HISTORY_COMPLETE')) {
+      if (packet.kind === 'metadata' && packet.metaName === 'HISTORY_COMPLETE') {
         requested = false;
-        const intact = integrity === chunkBaseline;
-        if (!intact) tally = carryOver(tally, rules);
+        const damaged = integrity > integrityBefore;
+        const nothingLeft = history.isEmpty && !damaged && held === null;
+        if (!started || damaged) tally = carryOver(tally, rules);
         if (tally.content > 0) {
           addFrame(tally, rules, packet, raw);
           await commit(tally, null);
           progress();
         }
-        return complete(intact && !unacknowledged && held === null);
+        return complete(nothingLeft);
       }
-      addFrame(tally, rules, packet, raw);
+
+      if (!isMeta(packet, 'HISTORY_END')) {
+        if (isMeta(packet, 'HISTORY_START')) {
+          started = true;
+          loneEnds = 0;
+        } else if (!started) {
+          if (isHistoryRecord(packet)) {
+            headMissed = true;
+            if (history.isStored(packet)) continue;
+          } else if (!mayBeSpontaneous(packet)) continue;
+        }
+        addFrame(tally, rules, packet, raw);
+        continue;
+      }
+
+      const endToken = packet.endToken ?? null;
+      const wasStarted: boolean = started;
+      if (endToken !== null && history.wasAcknowledged(endToken) && (started || !reacknowledged)) {
+        // Either a late copy of this end or a lost acknowledgement. What came before it may belong to the next chunk.
+        if (history.isEmpty) tally = carryOver(tally, rules);
+        if (!(await acknowledge(endToken))) return breakOff('disconnect');
+        if (!started) {
+          reacknowledged = true;
+          request();
+        }
+        continue;
+      }
+
+      const intact = started && !headMissed && session.integrityErrors === integrityBefore && history.isCoveredBy(tally.recordKeys);
+      const heldFrames = held !== null && endToken !== null && sameBytes(endToken, held.endToken) && history.isCoveredBy(recordKeysOf(held.frames)) ? held.frames : null;
+      if (intact && heldFrames === null && history.mayEndEarly && !linkIsQuiet) {
+        earlyEnd = event;
+        continue;
+      }
+
+      const storedEarlier = !intact && heldFrames === null && endToken !== null && lastEndToken !== null && sameBytes(endToken, lastEndToken) && !history.wasAcknowledged(endToken);
+      const before: { totals: SyncResult; missing: number | null; gaps: RecordGaps; lastEndToken: Uint8Array | null } = { totals: { ...totals }, missing, gaps: rules.gaps, lastEndToken };
+      if (intact || heldFrames !== null) {
+        if (intact) addFrame(tally, rules, packet, raw);
+        else {
+          tally = carryOver(tally, rules);
+          for (const frame of heldFrames ?? []) addFrame(tally, rules, frame.packet, frame.raw);
+        }
+        try {
+          await commit(tally, endToken);
+          if (!forgotDamage) await forgetDamagedPart(store, deviceId);
+          forgotDamage = true;
+        } catch (error) {
+          await abortTransfer();
+          throw error;
+        }
+      } else if (storedEarlier) {
+        // This copy may still bring a record that the earlier one lacked without anyone noticing.
+        const leftOver = emptyTally(rules);
+        for (const frame of history.frames) addFrame(leftOver, rules, frame.packet, frame.raw);
+        await storeApart(leftOver);
+        history.settle(leftOver.recordKeys);
+        rules.gaps = tally.gaps;
+        started = false;
+      } else {
+        if (started) {
+          damagedAttempts += 1;
+          damagedToken = endToken ?? damagedToken;
+        } else loneEnds += 1;
+        if (started ? damagedAttempts < MAX_DAMAGED_ATTEMPTS : loneEnds < MAX_LONE_HISTORY_ENDS) {
+          const stop = await restart();
+          if (stop !== null) return breakOff(stop);
+          continue;
+        }
+        if (!started && (endToken === null || damagedToken === null || !sameBytes(endToken, damagedToken))) {
+          await abortTransfer();
+          return breakOff('pending');
+        }
+        if (endToken === null || !(await noteDamagedPart(store, deviceId, endToken, nowS()))) {
+          await abortTransfer();
+          return breakOff('corrupt');
+        }
+        tally = completedFrom(history.frames, tally, rules);
+        addFrame(tally, rules, packet, raw);
+        try {
+          await commitSkipped(tally, endToken);
+        } catch (error) {
+          await abortTransfer();
+          throw error;
+        }
+      }
+
+      if (!history.isEmpty || (intact && session.integrityErrors !== integrityBefore)) {
+        // More of this chunk came while it was being stored, so its end was early and it may not be erased yet.
+        Object.assign(totals, before.totals);
+        missing = before.missing;
+        rules.gaps = before.gaps;
+        tally = reopened(tally, rules);
+        lastEndToken = before.lastEndToken;
+        await store.setSyncState(syncState(null));
+        started = wasStarted;
+        earlyEnd = event;
+        continue;
+      }
+      if (wasStarted || !storedEarlier) totals.chunks += 1;
+      progress();
+      if (held !== null && endToken !== null && sameBytes(endToken, held.endToken)) {
+        held = null;
+        opts.onHeldStored?.();
+      }
+      tally = storedEarlier ? carryOver(tally, rules) : emptyTally(rules);
+      damagedAttempts = 0;
+      damagedToken = null;
+      loneEnds = 0;
+      beginCopy();
+      if (endToken === null) continue;
+      if (!(await acknowledge(endToken))) return breakOff('disconnect');
+      // Answering a request with only the pending HISTORY_END ends that transfer, so the next chunk needs a new one.
+      if (!wasStarted) request();
     }
   } finally {
     queue.close();
