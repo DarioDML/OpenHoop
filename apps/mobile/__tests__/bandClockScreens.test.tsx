@@ -25,7 +25,7 @@ function appData(overrides: Partial<AppData> = {}, device: Partial<DeviceStatus>
   return { device: { ...createFixtureDevice(new Date()), name: 'MG', bandName: { name: 'Band A', at: NOW_S }, ...device }, ...overrides };
 }
 
-const diagnostics = (clockOffsetS: number | null) => async () => ({ unknownFrames: null, clockOffsetS, readPage: null, writePage: null, trimPage: null });
+const diagnostics = (clockOffsetS: number | null) => async () => ({ unknownFrames: null, missingRecords: null, skippedParts: null, clockOffsetS, readPage: null, writePage: null, trimPage: null });
 
 describe('Band clock screen', () => {
   it('shows a small offset as fine and sets the clock on request', async () => {

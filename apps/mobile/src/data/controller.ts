@@ -42,6 +42,7 @@ import {
   latestConsoleLines,
   recentBandEvents,
   syncDiagnostics as readSyncDiagnostics,
+  takeSkippedNews,
   type SyncDiagnostics,
   latestWearDetection,
   type WearDetection,
@@ -805,6 +806,7 @@ export class AppController {
       void this.noteTimeZone().catch(() => undefined);
       this.refreshSmartAvailable();
       this.refreshBackgroundView();
+      void this.tellSkippedHistory();
       void this.foregroundSync();
       void this.motionActionSet.detectSets();
     });
@@ -944,6 +946,7 @@ export class AppController {
     this.patch({ ready: true });
     void this.refreshSetMotion();
     void this.syncWorkoutStream();
+    void this.tellSkippedHistory();
     void this.bringStoredSamplesUpToDate();
     if (storedObservedMax === null) void this.exclusive(() => this.afterActivityChange(null)).catch((error: unknown) => this.fail(error));
     void finishInterruptedSwitch(this.calculationHost());
@@ -1732,6 +1735,7 @@ export class AppController {
       if (stopNotice !== undefined) throw new AppError(stopNotice);
       runResult = resultOfStop(result.stoppedBy);
       await this.forgetBackgroundFailures();
+      await this.tellSkippedHistory();
     } catch (error) {
       const silent = quiet?.isSilent === true;
       const appError = silent ? toAppError(error) : this.fail(error);
@@ -1752,6 +1756,13 @@ export class AppController {
       this.patch({ syncProgress: null });
       this.patchDevice();
     }
+  }
+
+  private async tellSkippedHistory(): Promise<void> {
+    const deviceId = this.deviceRow?.id;
+    if (this.app === null || deviceId === undefined || AppState.currentState === 'background') return;
+    const news = await takeSkippedNews(this.app.store, deviceId).catch(() => false);
+    if (news) this.patch({ notice: { key: 'sync.skippedDamaged' } });
   }
 
   /** The demo band hands its backlog over directly; only its newest hour goes through a normal sync. */
@@ -4303,7 +4314,7 @@ export class AppController {
   };
 
   syncDiagnostics = async (): Promise<SyncDiagnostics> => {
-    const unknown: SyncDiagnostics = { unknownFrames: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null };
+    const unknown: SyncDiagnostics = { unknownFrames: null, missingRecords: null, skippedParts: null, clockOffsetS: null, readPage: null, writePage: null, trimPage: null };
     if (this.app === null || this.deviceRow === null) return unknown;
     return readSyncDiagnostics(this.app.store, this.deviceRow.id);
   };
