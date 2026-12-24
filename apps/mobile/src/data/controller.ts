@@ -317,7 +317,7 @@ import { parseVendorSources } from './vendorExport/sources';
 import type { FileReport } from './vendorExport/parse';
 import type { SourceFile } from './vendorExport/sources';
 import { summariseImport, type VendorImportResult } from './vendorExport/summary';
-import { persistHomeLayoutVersion } from './homeLayout';
+import { keepUnreadableUserData, persistHomeLayoutVersion } from './homeLayout';
 import { USER_DATA_KEY, defaultUserData, parseUserData, serializeUserData, type UserData } from './userData';
 import { WEIGHT_SEEDED_KEY, seedBodyLogFromProfile } from './weightSeed';
 import { buzzIfConnected } from './bandBuzz';
@@ -825,14 +825,16 @@ export class AppController {
     );
     const profile = mergeProfile(baseProfile, profileDetails);
     const rawUserData = startupSettings[USER_DATA_KEY] ?? null;
+    let unreadable = false;
     try {
+      unreadable = await keepUnreadableUserData(store, rawUserData);
       await persistHomeLayoutVersion(store, rawUserData);
     } catch (error) {
       this.fail(error);
     }
     const devices = await store.listDevices();
     const userData = parseUserData(rawUserData);
-    if (rawUserData === null && devices.length > 0) userData.onboardingDone = true;
+    if ((rawUserData === null || unreadable) && devices.length > 0) userData.onboardingDone = true;
     this.notificationState = parseNotificationState(startupSettings[NOTIFICATION_STATE_KEY] ?? null);
     const update = parseUpdateState(startupSettings[UPDATE_STATE_KEY] ?? null);
     const currentVersion = Constants.expoConfig?.version ?? '0';

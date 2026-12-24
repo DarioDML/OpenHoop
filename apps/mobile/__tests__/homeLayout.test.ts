@@ -1,5 +1,5 @@
 import { HOME_LAYOUT_VERSION, HOME_SECTIONS, USER_DATA_KEY, defaultUserData, parseUserData, serializeUserData, type HomeSection } from '@/data/userData';
-import { persistHomeLayoutVersion } from '@/data/homeLayout';
+import { UNREADABLE_USER_DATA_KEY, keepUnreadableUserData, persistHomeLayoutVersion } from '@/data/homeLayout';
 
 const OLD: HomeSection[] = ['summary', 'brief', 'coach', 'live', 'myDay', 'week', 'tonight', 'dashboard'];
 
@@ -70,5 +70,19 @@ describe('the version is written at the first load', () => {
       expect(await persistHomeLayoutVersion(store)).toBe(false);
       expect(setSetting).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('saved data that cannot be read', () => {
+  it.each([['cut short', '{"name":"Test","journal":{"2026-01-0'], ['a list', '[1]'], ['text', '"x"']])('is set aside as it was when it is %s', async (_name, raw) => {
+    const { store, setSetting } = memoryStore(raw);
+    expect(await keepUnreadableUserData(store, raw)).toBe(true);
+    expect(setSetting.mock.calls).toEqual([[UNREADABLE_USER_DATA_KEY, raw]]);
+  });
+
+  it.each([['nothing saved', null], ['an empty value', ''], ['a readable record', '{"name":"Test"}'], ['a record from a newer version', '{"homeLayoutVersion":99,"later":{}}']])('leaves %s alone', async (_name, raw) => {
+    const { store, setSetting } = memoryStore(raw);
+    expect(await keepUnreadableUserData(store, raw)).toBe(false);
+    expect(setSetting).not.toHaveBeenCalled();
   });
 });

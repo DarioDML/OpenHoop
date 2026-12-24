@@ -10,6 +10,15 @@ function readRecord(raw: string | null): Readonly<Record<string, Json>> | null {
   return isRecord(parsed) ? parsed : null;
 }
 
+export const UNREADABLE_USER_DATA_KEY = 'user.data.unreadable';
+
+/** Sets saved data that cannot be read aside, before the defaults shown in its place are saved over it. */
+export async function keepUnreadableUserData(store: Pick<Settings, 'setSetting'>, raw: string | null): Promise<boolean> {
+  if (raw === null || raw === '' || readRecord(raw) !== null) return false;
+  await store.setSetting(UNREADABLE_USER_DATA_KEY, raw);
+  return true;
+}
+
 export async function persistHomeLayoutVersion(store: Settings, preloadedRaw?: string | null): Promise<boolean> {
   const raw = preloadedRaw !== undefined ? preloadedRaw : await store.getSetting(USER_DATA_KEY);
   const record = readRecord(raw);
