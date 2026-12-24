@@ -11,6 +11,27 @@ const portable = {
   },
 };
 
+const noAssertions = {
+  files: ['packages/*/src/**/*.ts', 'apps/cli/src/**/*.ts', 'apps/mobile/src/**/*.{ts,tsx}'],
+  // The first four check a whole range once and then assert the reads inside it, for speed; a SQL driver cannot know its caller's row type.
+  ignores: [
+    'packages/protocol/src/crc.ts',
+    'packages/protocol/src/uncheckedReads.ts',
+    'packages/analytics/src/spectrum.ts',
+    'packages/analytics/src/hiddenLayer.ts',
+    'packages/core/src/node/sqliteDriver.ts',
+  ],
+  rules: {
+    'no-restricted-syntax': [
+      'error',
+      {
+        selector: 'TSAsExpression:not([typeAnnotation.typeName.name="const"]), TSTypeAssertion',
+        message: 'Prove the type with a guard, narrowing or a generic instead of asserting it; see guards.ts in packages/protocol and packages/analytics.',
+      },
+    ],
+  },
+};
+
 const mobileReact = {
   files: ['apps/mobile/**/*.{ts,tsx}'],
   plugins: { 'react-hooks': reactHooks },
@@ -61,6 +82,7 @@ export default tseslint.config(
     },
   },
   portable,
+  noAssertions,
   mobileReact,
   mobileCommonJs,
   nodeScripts,
