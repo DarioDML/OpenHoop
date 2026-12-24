@@ -64,7 +64,7 @@ The app from its first day to its year story. Screens from the demo band, with i
 | Cost | Free, no paid tier | [A membership](https://www.whoop.com/us/en/membership/) |
 | Without a membership | The app keeps working, but on recent firmware the band stops giving history when [its certificate runs out](docs/band.md#the-data-lock). Live heart rate stays | WHOOP [no longer collects, uploads or analyses your data](https://support.whoop.com/s/article/Canceling-Your-Membership?language=en_US) |
 | Where the numbers are made | On your phone | With WHOOP, after an upload |
-| Getting your data out | The whole database, one CSV per table, or JSON, on the phone at any time | [CSV files by email](https://support.whoop.com/s/article/How-to-Export-Your-Data) |
+| Getting your data out | The whole database, one CSV per main table, or JSON, on the phone at any time | [CSV files by email](https://support.whoop.com/s/article/How-to-Export-Your-Data) |
 | How a score is made | [Method, studies and source code](docs/metrics.md) | The vendor's own scores |
 | Firmware updates for the band | Never | Yes |
 | Bands it was tried on | Two | All of them |
@@ -141,7 +141,7 @@ The band gives each stretch of history once. OpenHoop therefore stores a stretch
 
 ## Privacy
 
-Nothing leaves the phone unless you ask for it. There is no telemetry. Network access is off until you switch on one feature (update checks, coach, maps or Strava), and then goes only to the fixed addresses that [PRIVACY.md](PRIVACY.md) lists for that feature.
+Nothing leaves the phone unless you ask for it. There is no telemetry. Network access is off until you switch on one feature (update checks, coach, reading lab reports with Claude, maps or Strava), and then goes only to the fixed addresses that [PRIVACY.md](PRIVACY.md) lists for that feature.
 
 ## Documentation
 
