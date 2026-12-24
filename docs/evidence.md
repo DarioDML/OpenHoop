@@ -337,6 +337,8 @@ Sleep stages written to Health Connect use its stage constants (awake 1, light 4
 
 The main sleep of a day is the longest night that ends on that day before 15:00. A correction can mark one sleep as the main sleep or as a nap: a sleep marked main wins over every unmarked night that ends on the same day, also after 15:00 and when it is shorter, and a sleep marked as a nap is never the main sleep. A sleep can only be made the main sleep when it ends before 18:00, because the day boundary is searched up to 18 hours after midnight. These rules are own design.
 
+Each day and night is placed in the time zone the phone had then, also when old days are calculated again after a trip or a clock change. The app notes the phone's offset at the start, on returning to the app, on background wakes and at each sync, and keeps the changes per band. After a trip only the moment the phone noticed the new zone is known, so a night that would end after 15:00 in the old zone also counts as the main sleep when it ends before 15:00 in a zone noticed within 6 hours after waking. A day in which you fly west lasts longer and one in which you fly east is shorter; days never overlap.
+
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design; no study sets these rules | 2026 | not applicable | own design | not applicable | [`pipeline.ts`](../packages/core/src/pipeline.ts) | Choosing the main sleep with a marked main sleep or nap, and the 18:00 limit for making a sleep the main sleep |

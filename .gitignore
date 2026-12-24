@@ -17,3 +17,12 @@ __pycache__/
 reports/
 research_notes/
 docs/superpowers/
+# The app's own exports and backups, signing keys and Bluetooth captures
+*.ohbackup
+openhoop-export*.zip
+openhoop_days.json
+!apps/cli/test/__snapshots__/openhoop_days.json
+*.jks
+*.keystore
+*.p12
+*.btsnoop

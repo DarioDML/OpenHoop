@@ -7,4 +7,6 @@ module.exports = {
     '^\\./NativeHealthConnect$': '<rootDir>/jest/nativeHealthConnect.js',
   },
   modulePaths: ['<rootDir>/node_modules'],
+  // A whole screen can take more than the default 5 s to render on a slow or busy computer.
+  testTimeout: 30_000,
 };

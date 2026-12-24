@@ -28,6 +28,7 @@ export * from './ongoingNight';
 export * from './candidates/index';
 export * from './algoChoices';
 export * from './pipeline';
+export * from './tzTimeline';
 export type * from './day/inputs';
 export * from './day/shadow';
 export { regularityRuns, regularityWindowEnd } from './day/regularity';

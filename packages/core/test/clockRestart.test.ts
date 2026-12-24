@@ -304,6 +304,17 @@ describe('history recorded after the band clock restarted', () => {
     await deleteDataBefore(store, deviceId, band.nowS() + 1);
     expect(await store.listChunkIds(deviceId)).toEqual([]);
   });
+
+  it('keeps raw data that nothing points to until its real date is old enough', async () => {
+    const real = band.nowS();
+    const syncState = { deviceId, lastSyncAt: real, lastEndToken: null, newestSampleT: real, readPage: null, writePage: null, trimPage: null, totalPages: null };
+    const frames = [encodeImu({ recordIndex: 1, unixS: 500, accel: STILL, gyro: STILL })];
+    const id = await store.commitChunk({ deviceId, endToken: null, frames, clockOffsetS: 0, restartOffsetS: 500 - real, receivedAt: real }, [], { events: [], console: [], syncState, unknownFrames: 0 });
+    await pruneRawBefore(store, deviceId, real);
+    expect(await store.listChunkIds(deviceId)).toEqual([id]);
+    await pruneRawBefore(store, deviceId, real + 1);
+    expect(await store.listChunkIds(deviceId)).toEqual([]);
+  });
 });
 
 describe('two restarts', () => {

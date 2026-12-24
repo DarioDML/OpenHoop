@@ -283,6 +283,29 @@ export function driverContract(open: () => Promise<SqlDriver>): ContractCheck[] 
         }),
     },
     {
+      name: 'skips the foreign key checks only in a transaction that asks for it, also after it fails',
+      run: () =>
+        withDriver(open, async (driver) => {
+          await driver.exec('CREATE TABLE p (id INTEGER PRIMARY KEY); CREATE TABLE c (p INTEGER REFERENCES p(id)); INSERT INTO p VALUES (1), (2); INSERT INTO c VALUES (1), (2)');
+          const refused = async (): Promise<boolean> =>
+            driver.run('DELETE FROM p WHERE id = 2').then(
+              () => false,
+              () => true,
+            );
+          assert(await refused(), 'foreign keys are on at the start');
+          await driver.transaction((tx) => tx.run('DELETE FROM p WHERE id = 1'), { foreignKeys: false });
+          assert(await refused(), 'foreign keys are on again after the transaction');
+          let failed = false;
+          try {
+            await driver.transaction(() => Promise.reject(new Rollback()), { foreignKeys: false });
+          } catch (error) {
+            failed = error instanceof Rollback;
+          }
+          assert(failed, 'the error of the transaction is passed on');
+          assert(await refused(), 'foreign keys are on again after a failed transaction');
+        }),
+    },
+    {
       name: '50 concurrent read-modify-write transactions all count',
       run: () =>
         withDriver(open, async (driver) => {

@@ -1,5 +1,5 @@
-import { copySchemaVersion } from '@openhoop/core';
-import type { ExportTable, Store } from '@openhoop/core';
+import { copySchemaVersion, exportFiles } from '@openhoop/core';
+import type { ExportTable, SampleMonth, Store } from '@openhoop/core';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { strToU8 } from 'fflate';
@@ -137,7 +137,7 @@ export type ExportContent = 'all' | 'csv' | 'json' | 'database' | 'sessions' | '
 export type TextSink = (text: string) => Promise<void>;
 export type RowCounter = (rows: number) => void;
 /** Hands a table over in parts, so no single read or write has to hold the whole of a large table. */
-export type TableParts = (store: Store, table: ExportTable, onPart: TextSink, pageRows?: number, onRows?: RowCounter) => Promise<void>;
+export type TableParts = (store: Store, table: ExportTable, onPart: TextSink, pageRows?: number, onRows?: RowCounter, month?: SampleMonth | null) => Promise<void>;
 export type RowEstimate = (store: Store, table: ExportTable) => Promise<number>;
 
 /** 'tables' moves with the rows written; the database copy is one step that cannot tell how far it is. */
@@ -234,7 +234,9 @@ export async function exportAll(
             done += rows;
             report({ step: 'tables', fraction: fraction() });
           };
-          await addText(zip, `${table}.${tables.extension}`, (onPart) => tables.parts(app.store, table, onPart, undefined, onRows), stopIfCancelled);
+          for (const { name, month } of await exportFiles(app.store, table)) {
+            await addText(zip, `${name}.${tables.extension}`, (onPart) => tables.parts(app.store, table, onPart, undefined, onRows, month), stopIfCancelled);
+          }
         }
       }
       if (kept.length > 0) report({ step: 'database', fraction: null });

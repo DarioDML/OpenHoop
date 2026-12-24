@@ -1,5 +1,5 @@
 import type { BondResult, DayRecord, DeviceRow, DiscoveredDevice, Store, SyncOptions, SyncResult, Transport } from '@openhoop/core';
-import { MAX_CLOCK_OFFSET_S, Session, recomputeDays, repairFutureDates, syncHistory } from '@openhoop/core';
+import { MAX_CLOCK_OFFSET_S, Session, noteTzOffset, recomputeDays, repairFutureDates, syncHistory } from '@openhoop/core';
 import type { HelloInfo } from '@openhoop/protocol';
 import { formatFirmware } from '@openhoop/protocol';
 import type { Context } from './context';
@@ -108,6 +108,7 @@ export async function syncAndRecompute(
   clockPolicy: NonNullable<SyncOptions['clockPolicy']> = 'strict',
 ): Promise<SyncReport> {
   const nowS = Math.floor(ctx.nowMs() / 1000);
+  await noteTzOffset(store, deviceId, nowS, () => ctx.tzOffsetS);
   const recompute = async (from: number, to: number): Promise<DayRecord[]> =>
     recomputeDays(store, { deviceId, from, to, nowS, profile: await ctx.loadProfile(), tzOffsetS: ctx.tzOffsetS });
   await repairFutureDates(store, deviceId, nowS, async () => void (await recompute(0, Number.MAX_SAFE_INTEGER)));
