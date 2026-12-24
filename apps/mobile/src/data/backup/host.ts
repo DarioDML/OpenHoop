@@ -3,7 +3,7 @@ import { storageStats, summarizeDatabase } from '@openhoop/core';
 import { todayIsoDate } from '@/lib/dates';
 import { restartApp } from '@/lib/restartApp';
 
-import { closeAppStore, databaseFolder, databaseKeyForAttach, giveUpRestore, keepingStaging, keptDirectory, keptShelf, openStagingDatabase, reopenAppStore, type AppStore } from '../appStore';
+import { closeAppStore, databaseFolder, databaseKeyForAttach, giveUpRestore, keepingStaging, keptDirectory, keptShelf, openStagingDatabase, reopenAppStore, storeStagingKey, type AppStore } from '../appStore';
 import { openMemoryDriver } from '../expoSqliteDriver';
 import { installId } from '../installId';
 import { SETTING_KEYS } from '../settingsCodec';
@@ -39,6 +39,7 @@ export function phoneBackupHost(links: BackupLinks): BackupHost {
       },
       openScratch: openMemoryDriver,
       openStaging: openStagingDatabase,
+      storeKey: storeStagingKey,
       quiesce: links.quiesce,
       closeCurrent: async () => {
         const app = links.app();

@@ -14,11 +14,13 @@ import { STRAVA_ITEMS } from '@/strava/vault';
 import { STAGING_DATABASE, newestFirst, openNewest, parseUndone, removeNewer, serializeUndone, type DatabaseFolder } from './backup/databaseFiles';
 import { folderOf } from './backup/files';
 import { KEEP_KEY, KEPT_FOLDER, parseKeep, serializeKeep, settleAfterOpen, type KeptShelf } from './backup/keptDatabases';
-import { loadOrCreateDatabaseKey } from './databaseKey';
+import { DATABASE_KEY_BYTES, loadOrCreateDatabaseKey, storeDatabaseKey, type DatabaseKeyStore } from './databaseKey';
 import { openExpoDriver, type ExpoDriver } from './expoSqliteDriver';
-import { keyToHex } from './keyHex';
+import { keyToHex, parseKeyHex } from './keyHex';
 
 const KEY_ITEM = 'openhoop.database.key';
+/** What the key store held before a restore put another key there. */
+const REPLACED_KEY_ITEM = 'openhoop.database.key.replaced';
 /** A smart wake opens the database while the phone is locked; the key never leaves this phone. */
 const KEY_OPTIONS = { keychainAccessible: AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
 
@@ -31,13 +33,28 @@ export interface AppStore {
   restoreUndone: boolean;
 }
 
-function loadOrCreateKey(hasDatabase = (): boolean => newestFirst(databaseFolder().names()).length > 0): Promise<Uint8Array> {
-  return loadOrCreateDatabaseKey({
-    read: () => getItemAsync(KEY_ITEM, KEY_OPTIONS),
-    write: (hex) => setItemAsync(KEY_ITEM, hex, KEY_OPTIONS),
-    random: getRandomBytes,
-    hasDatabase,
-  });
+const keyStore: DatabaseKeyStore = {
+  read: () => getItemAsync(KEY_ITEM, KEY_OPTIONS),
+  write: (hex) => setItemAsync(KEY_ITEM, hex, KEY_OPTIONS),
+  setAside: (value) => setItemAsync(REPLACED_KEY_ITEM, value, KEY_OPTIONS),
+};
+
+/** The key that opened the database since the app started. The key store may lose or damage its copy in the meantime. */
+let openedKey: Uint8Array | null = null;
+/** A restore opens the staging database twice, with one key. */
+let stagingKey: Uint8Array | null = null;
+
+function loadOrCreateKey(): Promise<Uint8Array> {
+  return loadOrCreateDatabaseKey({ ...keyStore, random: getRandomBytes, hasDatabase: () => newestFirst(databaseFolder().names()).length > 0 });
+}
+
+async function keyInUse(): Promise<Uint8Array | null> {
+  await opening?.catch(() => undefined);
+  return openedKey;
+}
+
+async function newStagingKey(): Promise<Uint8Array> {
+  return (await keyInUse()) ?? parseKeyHex(await keyStore.read()) ?? getRandomBytes(DATABASE_KEY_BYTES);
 }
 
 function databaseDirectory(): Directory {
@@ -80,7 +97,7 @@ export function keptFiles(): File[] {
 
 /** The key as SQLCipher takes it when a kept database is attached; it goes to the database and nowhere else. */
 export async function databaseKeyForAttach(): Promise<string> {
-  return `x'${keyToHex(await loadOrCreateKey())}'`;
+  return `x'${keyToHex((await keyInUse()) ?? (await loadOrCreateKey()))}'`;
 }
 
 /** The iOS keychain outlives the app, so a reinstall would find the last owner's coach key and sign-ins. The database key stays: it opens nothing without its file. */
@@ -104,11 +121,27 @@ const UNDONE_KEY = 'restore.undone';
 let stagingUses = 0;
 let swapping = false;
 
-/** A database beside the one in use, with this phone's key and all in one file. It is there to replace that one, so a lost key is made anew. */
+/**
+ * A database beside the one in use, with the same key and all in one file. When none could be opened and the stored
+ * key is lost, it gets a new key, which is only stored by `storeStagingKey`.
+ */
 export async function openStagingDatabase(): Promise<ExpoDriver> {
-  const driver = await openExpoDriver(STAGING_DATABASE, await loadOrCreateKey(() => false), 'DELETE');
+  stagingKey ??= await newStagingKey();
+  const driver = await openExpoDriver(STAGING_DATABASE, stagingKey, 'DELETE');
   keepOutOfBackups(databaseDirectory().uri);
   return driver;
+}
+
+/** The next start needs the key of the staging database, so it must be stored before that database takes over. */
+export async function storeStagingKey(): Promise<void> {
+  if (stagingKey === null) throw new Error('There is no restored database to use');
+  await storeDatabaseKey(keyStore, stagingKey);
+}
+
+/** After a restore that did not take over, the key store must still hold the key of the database in use. */
+async function settleStagingKey(): Promise<void> {
+  if (stagingKey !== null && openedKey !== null && !swapping) await storeDatabaseKey(keyStore, openedKey).catch(() => undefined);
+  stagingKey = null;
 }
 
 /** While a restore is being built, opening the store must leave its file alone. */
@@ -118,6 +151,7 @@ export async function keepingStaging<T>(work: () => Promise<T>): Promise<T> {
     return await work();
   } finally {
     stagingUses -= 1;
+    if (stagingUses === 0) await settleStagingKey();
   }
 }
 
@@ -154,8 +188,9 @@ export function openAppStore(): Promise<AppStore> {
   if (opening === null) {
     opening = (async () => {
       await forgetPreviousInstall();
-      const key = await loadOrCreateKey();
+      const key = openedKey ?? (await loadOrCreateKey());
       const { name, opened, undone } = await openNewest(databaseFolder(), (file) => openDatabase(file, key));
+      openedKey = key;
       const plan = parseKeep(await opened.store.getSetting(KEEP_KEY));
       const before = parseUndone(await opened.store.getSetting(UNDONE_KEY));
       const { left, waiting } = await settleAfterOpen(databaseFolder(), keptShelf(), name, plan, undone, before, stagingUses === 0);
