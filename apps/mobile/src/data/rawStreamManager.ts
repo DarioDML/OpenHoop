@@ -93,10 +93,10 @@ export class RawStreamManager {
     return this.bandWanted;
   }
 
-  async start(owner: StreamOwner, kinds: readonly StreamKind[]): Promise<boolean> {
+  async start(owner: StreamOwner, kinds: readonly StreamKind[], report: (error: unknown) => void = this.host.report): Promise<boolean> {
     const busy = this.host.busy();
     if (busy.ecg || (owner === 'developer' && busy.syncing)) {
-      this.host.report(new StreamBusyError());
+      report(new StreamBusyError());
       return false;
     }
     const newly = this.owners.claim(owner, kinds, this.host.now());
@@ -106,11 +106,11 @@ export class RawStreamManager {
     }
     this.publishOwners();
     try {
-      await this.queue();
+      await this.queue(report);
     } catch (error) {
       this.owners.releaseKinds(owner, newly);
       this.publishOwners();
-      this.host.report(error);
+      report(error);
       return false;
     }
     return kinds.every((kind) => this.confirmed.has(kind) && this.owners.kindsOf(owner).includes(kind));
@@ -140,12 +140,12 @@ export class RawStreamManager {
     return on ? true : !this.bandMayBeOn;
   }
 
-  async reassert(owner: StreamOwner): Promise<boolean> {
+  async reassert(owner: StreamOwner, report: (error: unknown) => void = this.host.report): Promise<boolean> {
     const kinds = this.owners.kindsOf(owner);
     if (kinds.length === 0) return false;
     for (const kind of kinds) this.confirmed.delete(kind);
     try {
-      await this.queue();
+      await this.queue(report);
     } catch {
       return false;
     }
@@ -202,14 +202,14 @@ export class RawStreamManager {
     }
   }
 
-  private queue(): Promise<void> {
+  private queue(report: (error: unknown) => void = this.host.report): Promise<void> {
     return this.host.exclusive(async () => {
       let conn = this.host.current();
       if (conn === null || !conn.session.isConnected) {
         if (this.owners.active().length === 0 && !this.bandWanted) return;
         conn = await this.host.connect();
       }
-      await this.reconcileWith(conn);
+      await this.reconcileWith(conn, report);
     });
   }
 
@@ -224,7 +224,7 @@ export class RawStreamManager {
     });
   }
 
-  private async reconcileWith(conn: StreamConnection): Promise<void> {
+  private async reconcileWith(conn: StreamConnection, report: (error: unknown) => void = this.host.report): Promise<void> {
     const session = conn.session;
     for (const kind of this.plan().off) {
       if (!session.isConnected) break;
@@ -257,7 +257,7 @@ export class RawStreamManager {
         this.owners.dropKind(kind);
         this.mayBeOn.delete(kind);
         this.clearLive([kind]);
-        this.host.report(error);
+        report(error);
       }
     }
     if (this.plan().startBand && session.isConnected) {

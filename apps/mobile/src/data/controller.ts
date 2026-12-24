@@ -329,6 +329,7 @@ import { activeSession, selectsWrist, sensorOrientationFor } from './strength';
 import type { RawLiveState } from './rawLive';
 import { RawStreamManager, StreamBusyError } from './rawStreamManager';
 import type { StreamOwner } from './rawStreamPolicy';
+import { StreamRetry } from './streamRetry';
 import { SETTING_KEYS, parseDataSource, parseLanguage, parseProfile, parseProfileDetails, parseUnits, storeProfile } from './settingsCodec';
 import { START_FROM_FILE_KEY, applySettingsPlan, settingsNowOf } from './settingsFile/apply';
 import { SETTINGS_FILE_NAME, bandFactsOf, buildSettingsFile, planSettings, type SettingsFile } from './settingsFile/file';
@@ -3020,6 +3021,7 @@ export class AppController {
   private readonly strengthActionSet: StrengthActions = this.strengthActions();
 
   private resumingStream = false;
+  private readonly streamRetry = new StreamRetry();
 
   private recomputeAfterSession(id: number): void {
     const session = this.snapshot.strength.sessions.find((s) => s.id === id);
@@ -3045,6 +3047,7 @@ export class AppController {
         return false;
       }
       this.patch({ motion: { ...this.snapshot.motion, highRate: on } });
+      this.streamRetry.reset();
       await this.syncWorkoutStream();
       return true;
     },
@@ -3073,10 +3076,11 @@ export class AppController {
     },
     liveReps: () => (this.autoSetsContext().on ? Promise.resolve(null) : this.liveRepCount()),
     resumeStream: async () => {
-      if (this.resumingStream || this.workoutSession() === null) return;
+      const session = this.workoutSession();
+      if (this.resumingStream || session === null || !this.streamRetry.due(session.id, Date.now())) return;
       this.resumingStream = true;
       try {
-        if (this.streams.hasOwner('workout')) await this.streams.reassert('workout');
+        if (this.streams.hasOwner('workout')) this.streamRetry.note(session.id, await this.streams.reassert('workout', this.reportStream(session.id)), Date.now());
         else await this.syncWorkoutStream();
       } finally {
         this.resumingStream = false;
@@ -3105,9 +3109,19 @@ export class AppController {
     return open;
   }
 
+  private reportStream(sessionId: number): (error: unknown) => void {
+    const known = this.streamRetry.failed(sessionId);
+    return (error) => {
+      if (!known) this.fail(streamProblem(error));
+    };
+  }
+
   private async syncWorkoutStream(): Promise<void> {
-    if (this.workoutSession() !== null) {
-      if (!this.streams.hasOwner('workout') && this.ecgAbort === null) await this.streams.start('workout', ['imu']);
+    const session = this.workoutSession();
+    if (session !== null) {
+      if (!this.streams.hasOwner('workout') && this.ecgAbort === null) {
+        this.streamRetry.note(session.id, await this.streams.start('workout', ['imu'], this.reportStream(session.id)), Date.now());
+      }
       return;
     }
     if (this.streams.hasOwner('workout')) await this.streams.stop('workout');

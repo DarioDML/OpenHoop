@@ -255,6 +255,15 @@ describe('raw stream manager', () => {
     expect(h.reports.length).toBe(before);
   });
 
+  it('hands the reason of a failed start to the caller that asked for it', async () => {
+    const h = setup();
+    h.failConnect(true);
+    const own: unknown[] = [];
+    expect(await h.manager.start('workout', ['imu'], (error) => own.push(error))).toBe(false);
+    expect(own).toHaveLength(1);
+    expect(h.reports).toHaveLength(0);
+  });
+
   it('releaseAll switches every stream off', async () => {
     const h = setup();
     await h.manager.start('developer', ['imu', 'optical']);
