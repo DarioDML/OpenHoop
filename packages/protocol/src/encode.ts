@@ -2,6 +2,7 @@ import { concat } from './bytes';
 import type { HelloInfo } from './decode';
 import { HELLO_LOCK_BIT, HELLO_LOCK_UNINIT_BIT } from './decode';
 import { wrapFrame } from './framing';
+import { itemAt } from './guards';
 import type { PackInfo } from './batteryPack';
 import type { Biometric, OpticalBlock } from './records';
 import { BAND_STATES } from './records';
@@ -309,8 +310,8 @@ export function encodeImu(i: {
   body.at(schema.imu.rateOffset, i.rateHz ?? 100);
   body.bytesAt(schema.imu.accelCountOffset, u16le(na));
   body.bytesAt(schema.imu.gyroCountOffset, u16le(ng));
-  i.accel.forEach((axis, a) => axis.forEach((v, k) => body.i16((schema.imu.accelOffsets[a] ?? 0) + 2 * k, v)));
-  i.gyro.forEach((axis, a) => axis.forEach((v, k) => body.i16((schema.imu.gyroOffsets[a] ?? 0) + 2 * k, v)));
+  i.accel.forEach((axis, a) => axis.forEach((v, k) => body.i16(itemAt(schema.imu.accelOffsets, a) + 2 * k, v)));
+  i.gyro.forEach((axis, a) => axis.forEach((v, k) => body.i16(itemAt(schema.imu.gyroOffsets, a) + 2 * k, v)));
   return body.frame();
 }
 
@@ -352,10 +353,9 @@ export function encodeCompactOptical(i: { recordIndex: number; unixS: number; pa
   const c = schema.compactOptical;
   if (i.samples.length !== c.deltaCount + 1) throw new RangeError(`a compact optical record holds ${c.deltaCount + 1} samples`);
   const body = recordBody(c.length, 26, 0, i);
-  const [base = 0] = i.samples;
   body.put(c.fields, 'burst_counter', i.burstCounter ?? 0);
-  body.put(c.fields, 'base', base);
-  for (let k = 1; k < i.samples.length; k++) body.i16(c.deltaOffset + 2 * (k - 1), (i.samples[k] ?? 0) - (i.samples[k - 1] ?? 0));
+  body.put(c.fields, 'base', itemAt(i.samples, 0));
+  for (let k = 1; k < i.samples.length; k++) body.i16(c.deltaOffset + 2 * (k - 1), itemAt(i.samples, k) - itemAt(i.samples, k - 1));
   body.put(c.fields, 'on_wrist_raw', 1);
   return body.frame();
 }
